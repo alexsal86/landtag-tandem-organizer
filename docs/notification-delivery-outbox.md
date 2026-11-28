@@ -248,6 +248,34 @@ an `receipt_status` ablesbar. Wer die Grenze anders ziehen will, ruft
 `resolve_stale_notification_delivery_receipts(interval '…')` mit eigener Frist
 auf.
 
+### Receipt-Kennung
+
+Der Receipt-Abruf ist ein eigener Versuch und bekommt deshalb eine eigene
+Kennung – wie die Zustellung selbst:
+
+1. `claim_notification_delivery_receipts` setzt `receipt_claim_token` (neue UUID
+   je Abruf) und gibt sie an den Worker zurück.
+2. `check-mobile-push-receipts` reicht sie als `_receipt_token` an
+   `finish_notification_delivery_receipt`.
+3. Verbucht wird nur, wenn die Kennung zum laufenden Abruf gehört **und** die
+   Zeile offen ist (`status = 'sent'`, `receipt_status = 'pending'`). Sonst
+   Rückgabe `false` und keine Änderung.
+
+Damit kann ein verspäteter Abruf nicht mehr
+
+- eine als `unknown` abgeschlossene Zustellung wieder auf `ok` setzen,
+- einen `error` samt `status = 'failed'` auf eine bereits bestätigte Zeile
+  schreiben,
+- ein verbuchtes Ergebnis überschreiben,
+- ein Gerät deaktivieren: Die Deaktivierung hängt am erfolgreichen Verbuchen,
+  nicht am abgewiesenen Ergebnis.
+
+Jede Verbuchung – auch „noch kein Receipt“ – verbraucht die Kennung; der nächste
+Abruf bekommt eine neue. `resolve_stale_notification_delivery_receipts` leert sie
+mit, sodass ein überfälliger Abruf die Zeile danach nicht mehr verändern kann.
+Ohne Kennung prüft die Funktion weiterhin, dass die Zeile offen ist; diesen Weg
+nutzen nur interne Aufrufe.
+
 ## Ruhezeiten und Nachholen
 
 Die Ruhezeiten-Logik der Entscheidungs-Meldungen gilt beim Einstellen **und**
@@ -506,6 +534,24 @@ zurückgerollten Transaktion:
 Der Szenario-Schritt heißt `delivery-receipts`. Nicht geprüft: ein echter
 `push/getReceipts`-Aufruf und die tatsächliche Anzeige auf einem Gerät – der
 Test belegt nur die Verbuchung der Frist.
+
+### Receipt-Kennung
+
+`notification_delivery_receipt_token_selftest(p_tenant)` prüft in einer
+zurückgerollten Transaktion:
+
+- der Receipt-Abruf liefert eine Kennung, und diese verbucht `ok`,
+- ein zweiter Abschluss mit derselben Kennung ändert nichts mehr,
+- nach einem neuen Abruf wird die alte Kennung abgewiesen, die neue verbucht,
+- ein spätes `ok` nach der Frist lässt `unknown` und `status = 'sent'`
+  unverändert,
+- ein spätes `error` mit `DeviceNotRegistered` kippt ein bestätigtes Receipt
+  nicht und lässt das Gerät aktiv,
+- „noch kein Receipt“ gilt als verbucht und gibt die Kennung frei,
+- das Abschließen als `unknown` leert die Kennung.
+
+Der Szenario-Schritt heißt `delivery-receipt-token`. Nicht geprüft: ein echter
+`push/getReceipts`-Aufruf; der Test bildet nur die Verbuchung ab.
 
 Nicht geprüft: ein zweiter echter Mandant mit eigenen Zustellungen (die
 Mandantentrennung belegt die Zeilenzahl der Sicht), echte Push-Zustellungen im

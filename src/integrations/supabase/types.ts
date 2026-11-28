@@ -19659,6 +19659,7 @@ export type Database = {
         Returns: {
           delivery_id: string
           provider_message_id: string
+          receipt_claim_token: string
           target_id: string
           tenant_id: string
           user_id: string
@@ -19681,8 +19682,9 @@ export type Database = {
           _status: string
           _error?: string | null
           _invalidate_target?: boolean
+          _receipt_token?: string | null
         }
-        Returns: undefined
+        Returns: boolean
       }
       skip_stale_notification_deliveries: { Args: never; Returns: number }
       dispatch_notification_deliveries: { Args: { _limit?: number }; Returns: boolean }

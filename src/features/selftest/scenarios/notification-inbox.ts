@@ -31,6 +31,7 @@ export const notificationInboxScenario: TestScenario = {
     "Vor jedem Versuch wird die Zustellberechtigung neu geprüft: Nach einem Büroaustritt, abgeschaltetem Push, abgemeldetem Gerät, Gelesen-Status oder einer zurückgezogenen Entscheidung wird nicht gesendet, in Ruhezeiten wird bis zu deren Ende gewartet",
     "Jeder Zustellversuch hat eine eigene Kennung: Eine verspätete Rückmeldung eines älteren Workers wird abgewiesen, nur der laufende Versuch verbucht, und jede Beendigung verbraucht die Kennung",
     "Ein dauerhaft nicht abrufbares Receipt wird nach sechs Stunden als ungeklärt (unknown) abgeschlossen und nicht weiter abgefragt; frische und bestätigte Receipts bleiben unberührt",
+    "Auch der Receipt-Abruf hat eine eigene Kennung: Ein verspätetes Receipt-Ergebnis wird abgewiesen, abgeschlossene Receipts bleiben unverändert und ein abgelöster Abruf deaktiviert kein Gerät",
   ],
   limitations: [
     "Die Zustellung je Fach-Trigger (Aufgaben, Termine, Nachrichten, Freigaben) prüft das Szenario nicht; es erzeugt seine Benachrichtigung direkt über die Inbox-Tabelle.",
@@ -41,6 +42,7 @@ export const notificationInboxScenario: TestScenario = {
     "Die erneute Zustellprüfung läuft gegen die echten Regeln des Büros, aber mit angelegten Testzeilen: Austritt, Ruhezeitverschiebung und Rückzug werden in der Transaktion erzeugt und zurückgerollt, nicht in der Oberfläche bedient.",
     "Die Versuchskennung belegt nur, dass eine verspätete Rückmeldung nichts mehr ändert; ob der Kanal denselben Push nach einem Absturz tatsächlich ein zweites Mal sendet, kann kein Test ausschließen – die Outbox liefert mindestens einmal.",
     "Ein erfolgreiches Receipt belegt die Übergabe an APNs/FCM, nicht die Anzeige auf dem Gerät; die Anzeige selbst kann kein Selbsttest prüfen.",
+    "Die Receipt-Kennung belegt nur, dass ein verspäteter Abruf nichts mehr ändert; ein echter Receipt-Abruf gegen Expo läuft im Selbsttest nicht.",
     "Der Sofort-Anstoß wird über seine Entscheidung geprüft (kritischer Typ, offene Zustellung, kein zweiter Anspruch); der HTTP-Aufruf an den Worker entsteht im Selbsttest nicht, weil die Transaktion zurückgerollt wird.",
     "Die Warnung der Zustelllage ist eine Anzeige im System-Puls; sie versendet selbst keine Meldung an einen Administrator.",
     "Die Kennzahlen-Sicht prüft nur den eigenen Mandanten; ein zweiter echter Mandant mit eigenen Zustellungen wird nicht angelegt, die Trennung belegt nur die Zeilenzahl der Sicht für das angemeldete Konto.",
@@ -390,6 +392,22 @@ export const notificationInboxScenario: TestScenario = {
           message: report?.ok === true
             ? "Ein nach sieben Stunden noch fehlendes Receipt wird als ungeklärt abgeschlossen und nicht weiter abgefragt; frische und bestätigte Receipts bleiben unberührt."
             : report?.message ?? "Die Prüfung der Receipt-Frist ist fehlgeschlagen.",
+          details: report?.checks ?? null,
+        };
+      },
+    },
+    {
+      id: "delivery-receipt-token", label: "Zustell-Outbox: verspätetes Receipt-Ergebnis wird abgewiesen", kind: "workflow",
+      run: async ctx => {
+        const { data, error } = await supabase.rpc("notification_delivery_receipt_token_selftest", { p_tenant: ctx.tenantId });
+        if (error) return { ok: false, message: describeError(error) };
+        const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
+        if (report?.skipped) return { ok: true, message: report.skipped };
+        return {
+          ok: report?.ok === true,
+          message: report?.ok === true
+            ? "Ein verspäteter Receipt-Abruf ändert nichts mehr: doppeltes Verbuchen bleibt wirkungslos, ein abgelöstes Ergebnis wird abgewiesen, „unknown“ und „ok“ lassen sich nicht überschreiben und das Gerät bleibt aktiv."
+            : report?.message ?? "Die Prüfung der Receipt-Kennung ist fehlgeschlagen.",
           details: report?.checks ?? null,
         };
       },

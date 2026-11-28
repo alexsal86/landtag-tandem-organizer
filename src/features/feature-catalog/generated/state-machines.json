@@ -5,7 +5,7 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/migrations",
-    "migrationCount": 1042,
+    "migrationCount": 1044,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
@@ -4630,28 +4630,32 @@
           "value": "error",
           "sources": [
             "check:supabase/migrations/20261128302000_notification_delivery_receipt_resolution.sql",
-            "write:supabase/migrations/20261128260000_notification_delivery_outbox.sql"
+            "write:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
+            "write:supabase/migrations/20261128303000_notification_delivery_receipt_token.sql"
           ]
         },
         {
           "value": "ok",
           "sources": [
             "check:supabase/migrations/20261128302000_notification_delivery_receipt_resolution.sql",
-            "write:supabase/migrations/20261128260000_notification_delivery_outbox.sql"
+            "write:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
+            "write:supabase/migrations/20261128303000_notification_delivery_receipt_token.sql"
           ]
         },
         {
           "value": "pending",
           "sources": [
             "check:supabase/migrations/20261128302000_notification_delivery_receipt_resolution.sql",
-            "write:supabase/migrations/20261128302000_notification_delivery_receipt_resolution.sql"
+            "write:supabase/migrations/20261128302000_notification_delivery_receipt_resolution.sql",
+            "write:supabase/migrations/20261128303000_notification_delivery_receipt_token.sql"
           ]
         },
         {
           "value": "unknown",
           "sources": [
             "check:supabase/migrations/20261128302000_notification_delivery_receipt_resolution.sql",
-            "write:supabase/migrations/20261128302000_notification_delivery_receipt_resolution.sql"
+            "write:supabase/migrations/20261128302000_notification_delivery_receipt_resolution.sql",
+            "write:supabase/migrations/20261128303000_notification_delivery_receipt_token.sql"
           ]
         }
       ],
@@ -4663,7 +4667,8 @@
           "kind": "write",
           "param": null,
           "sources": [
-            "supabase/migrations/20261128260000_notification_delivery_outbox.sql"
+            "supabase/migrations/20261128260000_notification_delivery_outbox.sql",
+            "supabase/migrations/20261128303000_notification_delivery_receipt_token.sql"
           ],
           "guards": []
         },
@@ -4673,7 +4678,18 @@
           "kind": "write",
           "param": null,
           "sources": [
-            "supabase/migrations/20261128260000_notification_delivery_outbox.sql"
+            "supabase/migrations/20261128260000_notification_delivery_outbox.sql",
+            "supabase/migrations/20261128303000_notification_delivery_receipt_token.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "unknown",
+          "kind": "write",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261128303000_notification_delivery_receipt_token.sql"
           ],
           "guards": []
         },
@@ -4685,7 +4701,8 @@
           "kind": "write",
           "param": null,
           "sources": [
-            "supabase/migrations/20261128302000_notification_delivery_receipt_resolution.sql"
+            "supabase/migrations/20261128302000_notification_delivery_receipt_resolution.sql",
+            "supabase/migrations/20261128303000_notification_delivery_receipt_token.sql"
           ],
           "guards": []
         }
@@ -4727,7 +4744,8 @@
           "severity": "info",
           "states": [
             "error",
-            "ok"
+            "ok",
+            "unknown"
           ],
           "message": "Schreibvorgänge ohne belegten Ausgangszustand; die Kante bleibt gerichtet, aber ohne Quelle."
         }
@@ -4745,7 +4763,8 @@
             "check:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
             "write:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
             "write:supabase/migrations/20261128292000_notification_delivery_abandoned_cleanup.sql",
-            "write:supabase/migrations/20261128301000_notification_delivery_claim_token.sql"
+            "write:supabase/migrations/20261128301000_notification_delivery_claim_token.sql",
+            "write:supabase/migrations/20261128303000_notification_delivery_receipt_token.sql"
           ]
         },
         {
@@ -4797,7 +4816,8 @@
           "param": null,
           "sources": [
             "supabase/migrations/20261128260000_notification_delivery_outbox.sql",
-            "supabase/migrations/20261128301000_notification_delivery_claim_token.sql"
+            "supabase/migrations/20261128301000_notification_delivery_claim_token.sql",
+            "supabase/migrations/20261128303000_notification_delivery_receipt_token.sql"
           ],
           "guards": []
         },

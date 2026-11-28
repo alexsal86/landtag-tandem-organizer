@@ -563,7 +563,7 @@
         "notification_delivery_is_urgent",
         "notification_dispatch_payload",
         "request_notification_delivery_dispatch",
-        "dispatch_notification_deliveries", "notification_delivery_health_selftest", "fail_abandoned_notification_deliveries", "notification_delivery_cleanup_selftest", "settle_notification_deliveries", "notification_delivery_permission_selftest", "notification_delivery_claim_token_selftest", "resolve_stale_notification_delivery_receipts", "notification_delivery_receipt_resolution_selftest", "notify_push_on_insert", "audit_contact_field_updates", "audit_letter_changes", "audit_user_role_changes", "audit_document_deletion", "audit_gdpr_request_changes"],
+        "dispatch_notification_deliveries", "notification_delivery_health_selftest", "fail_abandoned_notification_deliveries", "notification_delivery_cleanup_selftest", "settle_notification_deliveries", "notification_delivery_permission_selftest", "notification_delivery_claim_token_selftest", "resolve_stale_notification_delivery_receipts", "notification_delivery_receipt_resolution_selftest", "notification_delivery_receipt_token_selftest", "notify_push_on_insert", "audit_contact_field_updates", "audit_letter_changes", "audit_user_role_changes", "audit_document_deletion", "audit_gdpr_request_changes"],
       "tables": ["notifications", "notification_deliveries", "notification_delivery_health", "audit_log_entries", "push_subscriptions"],
       "roles": ["system"],
       "limitations": ["Reine Querschnittsfunktion; den zugehörigen Fachfunktionen untergeordnet, kein eigenständiger Fachumfang."],

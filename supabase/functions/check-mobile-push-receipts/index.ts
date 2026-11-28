@@ -15,6 +15,8 @@ interface ReceiptRow {
   target_id: string;
   user_id: string;
   tenant_id: string;
+  /** Kennung dieses Abrufs; ohne sie verbucht die Datenbank ein verspätetes Ergebnis. */
+  receipt_claim_token: string | null;
 }
 
 interface ExpoReceipt {
@@ -71,6 +73,7 @@ serve(withSafeHandler("check-mobile-push-receipts", async (req) => {
         await supabase.rpc("finish_notification_delivery_receipt", {
           _delivery_id: row.delivery_id,
           _status: "pending",
+          _receipt_token: row.receipt_claim_token,
         });
         continue;
       }
@@ -80,6 +83,7 @@ serve(withSafeHandler("check-mobile-push-receipts", async (req) => {
         await supabase.rpc("finish_notification_delivery_receipt", {
           _delivery_id: row.delivery_id,
           _status: "ok",
+          _receipt_token: row.receipt_claim_token,
         });
         continue;
       }
@@ -91,6 +95,8 @@ serve(withSafeHandler("check-mobile-push-receipts", async (req) => {
         _status: "error",
         _error: detail.slice(0, 500),
         _invalidate_target: detail === "DeviceNotRegistered",
+        // Ein abgelöster Abruf darf weder den Status noch das Gerät ändern.
+        _receipt_token: row.receipt_claim_token,
       });
     }
 
