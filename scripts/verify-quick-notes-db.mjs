@@ -197,6 +197,26 @@ await test('metadata patches are idempotent, need the current revision and rejec
  await assert.rejects(patch(id(305), a, 5, '{"revision":99}'), /Nicht erlaubte Felder/);
  await assert.rejects(db.exec(`update quick_notes set revision=99 where id='${n1}'`), /permission denied/);
 });
+await test('gewährte Update-Spalten entsprechen exakt der RPC-Whitelist', async () => {
+ const granted = (await value(`select string_agg(attname, ',' order by attname) as value
+   from pg_attribute
+   where attrelid = 'public.quick_notes'::regclass and attnum > 0 and not attisdropped
+     and has_column_privilege('authenticated', 'public.quick_notes', attname, 'UPDATE')`)).split(',').filter(Boolean);
+ const definition = await value(`select pg_get_functiondef(p.oid) as value from pg_proc p
+   where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' and p.proname = 'update_quick_note'`);
+ const block = definition.match(/allowed text\[\] := array\[([\s\S]*?)\]/);
+ assert.ok(block, 'Die Whitelist von update_quick_note muss als allowed-Array lesbar sein');
+ const whitelist = [...new Set([...block[1].matchAll(/'([a-z0-9_]+)'/g)].map(match => match[1]))].sort();
+ assert.ok(whitelist.length >= 20, `Whitelist unerwartet kurz (${whitelist.length}) – die Prüfung wäre sonst leer`);
+ assert.ok(whitelist.includes('deleted_at') && whitelist.includes('permanent_delete_at'),
+   'Papierkorb-Felder gehören bewusst in beide Listen');
+ assert.equal(granted.length, new Set(granted).size, 'Jede Spalte darf nur einmal gewährt sein');
+ assert.deepEqual(granted.slice().sort(), whitelist,
+   'Spaltenrechte und RPC-Whitelist müssen dieselben Felder nennen');
+ assert.equal(await value(`select has_table_privilege('authenticated', 'public.quick_notes', 'UPDATE') as value`), false,
+   'Nur Spaltenrechte, kein Tabellenrecht');
+ assert.equal(await value(`select has_table_privilege('authenticated', 'public.quick_notes', 'DELETE') as value`), false);
+});
 await test('Papierkorb ist ein Spaltenupdate; endgültig löschen nur über die RPC', async () => {
  const created = await save({note:id(43),op:id(107),create:true,title:'Papierkorb'});
  const base = created.revision;

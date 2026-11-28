@@ -203,6 +203,12 @@ Der Selbsttest `quick-note-lifecycle` prüft denselben Pfad im Mandanten:
 Inhaltsupdate, Versions- und Quittungsinsert müssen scheitern, ein veralteter
 Revisionsstand muss `PT409` liefern.
 
+Der Harness vergleicht zusätzlich die tatsächlich gewährten Update-Spalten
+(`has_column_privilege` für `authenticated`) mit dem `allowed`-Array der
+installierten `update_quick_note`-Fassung. Beide Listen müssen exakt gleich
+sein; ein Tabellenrecht auf `UPDATE` oder `DELETE` darf daneben nicht bestehen.
+So fallen neue Spalten in der einen Liste auf, bevor sie in der anderen fehlen.
+
 ## Offline application shell
 
 The existing unified push/COI service worker also caches the public application
