@@ -208,6 +208,26 @@ Expo bestätigt in zwei Stufen:
    - Fehler → `receipt_status = 'error'`, Zustellung `failed`; bei
      `DeviceNotRegistered` wird das Gerät deaktiviert.
 
+### Was der Worker als Ergebnis meldet
+
+Die Antwort von `check-mobile-push-receipts` zählt nur, was die Datenbank
+wirklich verbucht hat:
+
+- `ok`, `failed` und `pending` erhöhen sich erst, wenn
+  `finish_notification_delivery_receipt` `true` zurückgibt – also nach dem
+  tatsächlichen Schreiben der Zeile,
+- ein abgewiesenes Ergebnis (abgelöste Kennung, bereits abgeschlossene oder
+  nicht mehr zugestellte Zeile, Fehler der RPC) zählt als `rejected` und in
+  keiner Erfolgszahl,
+- `claimed` bleibt die Zahl der beanspruchten Zeilen; weil jede Zeile in genau
+  einen Zweig läuft, gilt `ok + failed + pending + rejected = claimed`.
+
+Zuvor zählte der Worker, bevor die Verbuchung bestätigt war: Ein abgewiesener
+Abruf erschien als Erfolg, und die Antwort meldete Verbuchungen, die es nicht
+gab. Für die Überwachung ist `rejected` das Signal für einen überholten Abruf –
+die Zeile selbst bleibt dabei unverändert und wird im nächsten Lauf erneut
+abgefragt.
+
 ### Was ein Receipt belegt – und was nicht
 
 Ein erfolgreiches Receipt belegt die **Übergabe an APNs bzw. FCM**. Es belegt
@@ -551,7 +571,9 @@ zurückgerollten Transaktion:
 - das Abschließen als `unknown` leert die Kennung.
 
 Der Szenario-Schritt heißt `delivery-receipt-token`. Nicht geprüft: ein echter
-`push/getReceipts`-Aufruf; der Test bildet nur die Verbuchung ab.
+`push/getReceipts`-Aufruf; der Test bildet nur die Verbuchung ab. Die Zählung im
+Worker selbst (`ok`/`failed`/`pending`/`rejected`) hat keinen eigenen Test – sie
+setzt auf der geprüften Rückgabe von `finish_notification_delivery_receipt` auf.
 
 Nicht geprüft: ein zweiter echter Mandant mit eigenen Zustellungen (die
 Mandantentrennung belegt die Zeilenzahl der Sicht), echte Push-Zustellungen im
