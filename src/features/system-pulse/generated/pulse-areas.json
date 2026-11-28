@@ -972,6 +972,10 @@
               "label": "Notiz mit Priorität, Farbe und Schlagworten anlegen"
             },
             {
+              "id": "single-write-path",
+              "label": "Notizen: Inhalt nur über die Speicher-RPC, Historie und Quittungen gesperrt"
+            },
+            {
               "id": "pin",
               "label": "Anheften + Priorität erhöhen"
             },

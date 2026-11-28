@@ -342,6 +342,9 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 ### `quicknotes.manage`
 
+- Inhalt und Titel sind für Clients nur über save_quick_note schreibbar (Spaltenrechte); jede Inhaltsänderung erzeugt eine Versionszeile. Metadaten laufen über update_quick_note mit Revisionsvergleich.
+- Verknüpfungs-, Jour-fixe-, Besprechungs- und Papierkorbpfade schreiben weiterhin direkt auf erlaubte Spalten, weil sie unter Invoker-RLS laufen müssen; sie können Inhalt, Eigentümer, Mandant und Revision nicht ändern.
+- Versionshistorie und Schreibquittungen sind für Clients nur lesbar; schreiben darf sie ausschließlich die SECURITY-DEFINER-Funktion save_quick_note.
 - Das Szenario prüft den Lebenszyklus, nicht jede Teilen-Variante.
 - Die Meldungstypen note_follow_up und quick_note_shared werden je Mandant per Migration nachgezogen und für neue Mandanten per Tenant-Trigger angelegt; der Selbsttest prüft nur den aktuellen Mandanten.
 - Freigabe-Meldungen entstehen per Trigger auf quick_note_shares im Mandanten der Notiz. Erwähnungen in Vorgangs-Interaktionen meldet der Trigger auf case_item_interactions ebenfalls dort, wo der Vorgang liegt.

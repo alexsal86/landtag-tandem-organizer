@@ -2,7 +2,6 @@ import { useState } from "react";
 import { format, addDays } from "date-fns";
 import { de } from "date-fns/locale";
 import type { DropResult } from "@hello-pangea/dnd";
-import { supabase } from "@/integrations/supabase/client";
 import { notify } from "@/lib/notify";
 import { getErrorMessage } from "@/utils/errorHandler";
 import type { QuickNote } from "./types";
@@ -20,8 +19,7 @@ export function useQuickNoteActions(data: ReturnType<typeof useQuickNotesData>, 
     const archived = await apply(id, { is_archived: true, archived_at: new Date().toISOString() }, "Notiz archiviert");
     if (archived) notify.success("Notiz im Archiv", { action: { label: "Rückgängig", onClick: () => {
       void (async () => {
-        const { error } = await supabase.from("quick_notes").update({ is_archived: false, archived_at: null }).eq("id", id).eq("tenant_id", data.repository.scope.tenantId).eq("user_id", data.repository.scope.userId).select().single();
-        if (error) { notify.error(getErrorMessage(error)); return; }
+        await data.patchNote({ id, patch: { is_archived: false, archived_at: null } });
         await data.repository.refreshNote(id);
       })().catch(error => notify.error(getErrorMessage(error)));
     } } });

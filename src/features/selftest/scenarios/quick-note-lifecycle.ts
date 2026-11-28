@@ -181,6 +181,49 @@ export const quickNoteLifecycleScenario: TestScenario = {
       },
     },
     {
+      id: "single-write-path", label: "Notizen: Inhalt nur über die Speicher-RPC, Historie und Quittungen gesperrt", kind: "workflow",
+      run: async (ctx) => {
+        const id = ctx.data.noteId as string;
+        const { data: current, error: readError } = await supabase.from("quick_notes").select("revision, title").eq("id", id).single();
+        if (readError || !current) return { ok: false, message: describeError(readError) };
+        const denied = (result: { error: { code?: string; message: string } | null }) =>
+          Boolean(result.error) && (result.error?.code === "42501" || /permission denied/i.test(result.error?.message ?? ""));
+        const title = current.title ?? "";
+        const directContent = await supabase.from("quick_notes").update({ content: "<p>direkt geschrieben</p>" }).eq("id", id).select();
+        const directVersion = await supabase.from("quick_note_versions").insert({ note_id: id, tenant_id: ctx.tenantId, user_id: ctx.userId, content: "gefälschte Version" });
+        const directReceipt = await supabase.from("quick_note_write_receipts").insert({
+          operation_id: crypto.randomUUID(), user_id: ctx.userId, tenant_id: ctx.tenantId, note_id: id, result: { forged: true },
+        });
+        const stale = await supabase.rpc("save_quick_note", {
+          p_tenant_id: ctx.tenantId, p_note_id: id, p_operation_id: crypto.randomUUID(), p_actor_id: ctx.userId,
+          p_title: title, p_content: "<p>veralteter Stand</p>", p_base_revision: (current.revision ?? 0) - 1,
+        });
+        const checks = {
+          contentDirectDenied: denied(directContent),
+          versionInsertDenied: denied(directVersion),
+          receiptInsertDenied: denied(directReceipt),
+          staleRevisionRejected: stale.error?.code === "PT409",
+        };
+        const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        const ok = failed.length === 0;
+        return {
+          ok,
+          message: ok
+            ? "Inhalte sind nur über save_quick_note schreibbar; Historie und Quittungen sind für Clients gesperrt, veraltete Stände werden als Konflikt abgewiesen."
+            : `Schreibpfad weicht ab: ${failed.join(", ")}.`,
+          details: {
+            checks,
+            errors: {
+              directContent: directContent.error?.message,
+              directVersion: directVersion.error?.message,
+              directReceipt: directReceipt.error?.message,
+              stale: stale.error?.message,
+            },
+          },
+        };
+      },
+    },
+    {
       id: "pin", label: "Anheften + Priorität erhöhen",
       run: async (ctx) => {
         const id = ctx.data.noteId as string;

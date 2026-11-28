@@ -97,6 +97,48 @@ und Fehlerbehebung erschweren. Die Entscheidung lautet daher:
   Offline-Bedienung und den Wiederherstellungsweg und braucht eine eigene
   Entscheidung; es ist hier nicht vorbereitet.
 
+## Einheitlicher Schreibpfad (verbindlich)
+
+Vor `20261128310000_quick_note_single_write_path.sql` prüfte nur
+`save_quick_note` den Revisionsstand. Direkte Tabellenupdates konnten `title` und
+`content` ändern, ohne eine Version zu schreiben, und Clients durften Versionen
+und Schreibquittungen selbst einfügen – damit war Historie fälschbar und eine
+vorab hinterlegte Quittung konnte einen Schreibvorgang vortäuschen.
+
+| Schreibart | Weg | Prüfung |
+| --- | --- | --- |
+| Inhalt und Titel (`title`, `content`) | ausschließlich `save_quick_note` | Revisionsvergleich, Version je Änderung, Belegquittung |
+| Metadaten der Notizoberfläche (pinnen, Farbe, Priorität, Archiv, Wiedervorlage, Papierkorb, Verknüpfung) | `update_quick_note(p_tenant_id, p_note_id, p_base_revision, p_patch)` | Revisionsvergleich, Feld-Whitelist, Zugriffsprüfung |
+| Verknüpfungspflege, Jour fixe, Besprechungsergebnis, Papierkorb | direkte Spaltenupdates unter Invoker-RLS | Spaltenrechte ohne `title`, `content`, `revision`, `user_id`, `tenant_id`; Trigger prüft Mandantenbezug und Feldgrenzen |
+| Versionshistorie, Schreibquittungen | nur innerhalb von `save_quick_note` | Clients haben ausschließlich `select`; `insert`, `update`, `delete` sind entzogen |
+| Löschen | `delete_quick_note_with_links` | räumt Verknüpfungen mit ab; direktes `delete` ist entzogen |
+
+Weitere Regeln:
+
+- Der Revisionsstand ist unteilbar: Der Trigger lehnt Rückschritte und Sprünge
+  mit `PT409` und der Marke `NOTE_CONFLICT` ab. `revision` ist für Clients keine
+  schreibbare Spalte.
+- `update_quick_note` nimmt nur die Metadatenfelder an. `title`, `content`,
+  `revision`, `user_id` und `tenant_id` im Patch werden mit „Nicht erlaubte
+  Felder“ abgewiesen; Inhalte gehören in `save_quick_note`.
+- `save_quick_note` ist `security definer`, weil nur sie Versionen und
+  Quittungen schreiben darf. Mandant, Mitgliedschaft, Bearbeitungsrecht und
+  Akteur (`p_actor_id = auth.uid()`) prüft sie weiterhin selbst.
+- Die Feldgrenzen für freigegebene Notizen und Besprechungsteilnehmer bleiben
+  im Trigger; sie gelten auch für Aufrufe über die RPCs.
+
+Verifikation gegen eine echte Engine (PGlite), inklusive der neuen Rechte- und
+Revisionsfälle:
+
+```sh
+npm install --no-save --no-audit --no-fund --legacy-peer-deps @electric-sql/pglite
+node scripts/verify-quick-notes-db.mjs ./node_modules/@electric-sql/pglite/dist/index.js
+```
+
+Der Selbsttest `quick-note-lifecycle` prüft denselben Pfad im Mandanten:
+Inhaltsupdate, Versions- und Quittungsinsert müssen scheitern, ein veralteter
+Revisionsstand muss `PT409` liefern.
+
 ## Offline application shell
 
 The existing unified push/COI service worker also caches the public application

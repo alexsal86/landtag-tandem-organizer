@@ -6,7 +6,7 @@ import type { NoteWrite } from "./storage";
 import { noteStorage } from "./storage";
 import { fetchNotes, sendWrite } from "./api";
 
-const mocks = vi.hoisted(() => ({ single: vi.fn(), channel: vi.fn(), removeChannel: vi.fn() }));
+const mocks = vi.hoisted(() => ({ rpc: vi.fn(), channel: vi.fn(), removeChannel: vi.fn() }));
 vi.mock("./storage", () => ({
   scopeKey: (scope: { userId: string; tenantId: string }) => `${scope.userId}:${scope.tenantId}`,
   noteStorage: { writes: vi.fn(), putWrite: vi.fn(), completeWrite: vi.fn(), deleteWrite: vi.fn(), readSnapshot: vi.fn(), writeSnapshot: vi.fn(), removeSnapshot: vi.fn() },
@@ -14,7 +14,7 @@ vi.mock("./storage", () => ({
 vi.mock("./api", () => ({ fetchNotes: vi.fn(), sendWrite: vi.fn(), parseNote: (value: unknown) => value, isNetworkError: (error: unknown) => error instanceof TypeError }));
 vi.mock("@/integrations/supabase/client", () => {
   const query = { update: () => query, eq: () => query, select: () => query, single: mocks.single };
-  return { supabase: { from: () => query, channel: mocks.channel, removeChannel: mocks.removeChannel } };
+  return { supabase: { from: () => query, rpc: mocks.rpc, channel: mocks.channel, removeChannel: mocks.removeChannel } };
 });
 const scope = { userId: "user", tenantId: "tenant" };
 const base: QuickNote = { id: "note", tenant_id: "tenant", user_id: "user", revision: 4, title: "Titel", content: "Original", color: null, is_pinned: false, created_at: "2026-11-04T10:00:00Z", updated_at: "2026-11-04T10:00:00Z" };
@@ -131,7 +131,7 @@ describe("shared cache and mutations", () => {
     connected = true;
     client.setQueryData(notesKey(scope), [base, { ...base, id: "other", content: "Andere Änderung" }]);
     let reject!: (reason: Error) => void;
-    mocks.single.mockReturnValueOnce(new Promise((_resolve, fail) => { reject = fail; }));
+    mocks.rpc.mockReturnValueOnce(new Promise((_resolve, fail) => { reject = fail; }));
     const request = repo.patch("note", { is_pinned: true });
     await vi.waitFor(() => expect(repo.getNotes()[0].is_pinned).toBe(true));
     reject(new Error("Keine Berechtigung"));

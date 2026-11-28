@@ -24,6 +24,7 @@ create table meetings(id uuid primary key, tenant_id uuid, title text, meeting_d
 create table meeting_participants(meeting_id uuid, user_id uuid);
 create table quick_notes(id uuid primary key default gen_random_uuid(),user_id uuid not null,title text,content text not null,
  color text default '#3b82f6',color_full_card boolean default false,is_pinned boolean default false,priority_level integer default 0,
+ category text, tags text[], jour_fixe_reserved_meeting_id uuid,
  created_at timestamptz default now(), updated_at timestamptz default now(),
  task_id uuid references tasks on delete set null, decision_id uuid references task_decisions on delete set null,
  case_item_id uuid references case_items on delete set null, meeting_id uuid references meetings on delete set null,
@@ -67,6 +68,11 @@ for (const migration of ['20261104120000_delete_quick_note_with_links_atomically
 // Migration die installierte Fassung liest und sich wiederholen lassen muss.
 const conflictCode = await readFile(new URL('../supabase/migrations/20261128110000_note_conflict_pt409.sql', import.meta.url), 'utf8');
 await db.exec(conflictCode); await db.exec(conflictCode);
+// Ein Schreibpfad: Inhalte nur über save_quick_note, Historie und Quittungen nur
+// lesbar, Metadaten mit Revisionsvergleich. Zweimal, damit die Migration
+// wiederholbar bleibt.
+const singleWritePath = await readFile(new URL('../supabase/migrations/20261128310000_quick_note_single_write_path.sql', import.meta.url), 'utf8');
+await db.exec(singleWritePath); await db.exec(singleWritePath);
 let passed = 0;
 const test = async (name, work) => { await work(); passed++; console.log(`PASS ${name}`); };
 const actor = async user => db.exec(`reset role; set role authenticated; set test.uid='${user ?? ''}';`);
@@ -103,8 +109,8 @@ await actor(a);
 await test('cross-tenant shares and links are rejected at the database', async () => {
  await assert.rejects(db.exec(`insert into quick_note_shares(note_id,shared_by_user_id,shared_with_user_id) values('${n3}','${a}','${c}')`), /row-level security/);
  await assert.rejects(db.exec(`update quick_notes set task_id='${task2}' where id='${n1}'`), /anderem Mandanten/);
- await assert.rejects(db.exec(`update quick_notes set tenant_id='${t2}' where id='${n1}'`), /unveränderlich/);
- await assert.rejects(db.exec(`update quick_notes set user_id='${b}' where id='${n1}'`), /unveränderlich/);
+ await assert.rejects(db.exec(`update quick_notes set tenant_id='${t2}' where id='${n1}'`), /permission denied/);
+ await assert.rejects(db.exec(`update quick_notes set user_id='${b}' where id='${n1}'`), /permission denied/);
 });
 await test('save snapshots history atomically and rejects stale revisions', async () => {
  const saved=await save(); assert.equal(saved.revision,1); assert.equal(saved.content,'Edited');
@@ -130,7 +136,8 @@ await test('same-tenant editor can save, but cannot reassign or archive shared n
  await save({user:b,op:id(105),revision:1,content:'Shared edit'});
  await assert.rejects(db.exec(`update quick_notes set is_archived=true where id='${n1}'`), /nur Inhalts/);
  await assert.rejects(db.exec(`update quick_notes set meeting_result='Forged result' where id='${n1}'`), /Nur Besprechungsteilnehmer/);
- await assert.rejects(db.exec(`update quick_notes set user_id='${b}' where id='${n1}'`), /unveränderlich/);
+ await assert.rejects(db.exec(`update quick_notes set user_id='${b}' where id='${n1}'`), /permission denied/);
+ await assert.rejects(value(`select update_quick_note('${t1}','${n1}',1,'{"tenant_id":"${t2}"}'::jsonb) as value`), /Nicht erlaubte Felder/);
 });
 await db.exec(`reset role; insert into meeting_participants values('${id(51)}','${b}');`);
 await actor(b);
@@ -154,6 +161,30 @@ await test('public meeting policy cannot bypass the anonymous tenant boundary', 
  catch(error) { assert.match(error.message,/permission denied/); }
 });
 // Force the final delete step to fail after the linked task has been deleted.
+await actor(a);
+await test('direct content writes are denied; content only moves through the save RPC', async () => {
+ await assert.rejects(db.exec(`update quick_notes set content='direkt' where id='${n1}'`), /permission denied/);
+ await assert.rejects(db.exec(`update quick_notes set title='direkt' where id='${n1}'`), /permission denied/);
+ assert.equal(await value(`select content as value from quick_notes where id='${n1}'`),'Shared edit');
+ const saved = await save({op:id(106),revision:3,content:'Nur über RPC'});
+ assert.equal(saved.content,'Nur über RPC'); assert.equal(saved.revision,4);
+});
+await test('history and write receipts are read-only for clients', async () => {
+ await assert.rejects(db.exec(`insert into quick_note_versions(note_id,user_id,content) values('${n1}','${a}','gefälscht')`), /permission denied/);
+ await assert.rejects(db.exec(`insert into quick_note_write_receipts(operation_id,user_id,tenant_id,note_id,result)
+   values('${id(201)}','${a}','${t1}','${n1}','{}'::jsonb)`), /permission denied/);
+ await assert.rejects(db.exec(`delete from quick_note_versions where note_id='${n1}'`), /permission denied/);
+ assert.equal(await value(`select count(*)::int as value from quick_note_versions where note_id='${n1}'`),4);
+});
+await test('metadata patches need the current revision and reject content', async () => {
+ const patched = JSON.parse(JSON.stringify(await value(`select update_quick_note('${t1}','${n1}',4,'{"is_pinned":true}'::jsonb) as value`)));
+ assert.equal(patched.is_pinned,true); assert.equal(patched.revision,5);
+ await assert.rejects(value(`select update_quick_note('${t1}','${n1}',4,'{"is_pinned":false}'::jsonb) as value`),
+   error => error.code === 'PT409' && /NOTE_CONFLICT/.test(error.message));
+ await assert.rejects(value(`select update_quick_note('${t1}','${n1}',5,'{"content":"umgang"}'::jsonb) as value`), /Nicht erlaubte Felder/);
+ await assert.rejects(value(`select update_quick_note('${t1}','${n1}',5,'{"revision":99}'::jsonb) as value`), /Nicht erlaubte Felder/);
+ await assert.rejects(db.exec(`update quick_notes set revision=99 where id='${n1}'`), /permission denied/);
+});
 await db.exec(`reset role; create function test_reject_delete() returns trigger language plpgsql as $$ begin if new.deleted_at is not null then raise exception 'simulated final failure'; end if; return new; end $$;
 create trigger reject_delete before update on quick_notes for each row execute function test_reject_delete();`);
 await actor(a);

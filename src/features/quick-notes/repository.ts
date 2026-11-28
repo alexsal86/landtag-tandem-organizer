@@ -1,6 +1,6 @@
 import { toggleChecklistItem } from "./checklists";
 import { QueryClient } from "@tanstack/react-query";
-import type { Database } from "@/integrations/supabase/types";
+import type { Database, Json } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import { getErrorMessage } from "@/utils/errorHandler";
 import { fetchNotes, isNetworkError, parseNote, sendWrite } from "./api";
@@ -226,9 +226,13 @@ export class QuickNotesRepository {
       if (!before) throw new Error("Notiz nicht gefunden");
       this.setNotes(old => patch.is_archived || patch.deleted_at ? old.filter(n => n.id !== noteId) : old.map(n => n.id === noteId ? { ...n, ...patch } as QuickNote : n));
       try {
-        let request = supabase.from("quick_notes").update(patch).eq("id", noteId).eq("tenant_id", this.scope.tenantId);
-        if (before.revision !== undefined) request = request.eq("revision", before.revision);
-        const { data, error } = await request.select().single();
+        if (before.revision === undefined) throw new Error("Notizstand nicht geladen");
+        // Metadaten laufen über denselben serverseitigen Pfad wie Inhalte und
+        // werden dort mit dem gelesenen Revisionsstand verglichen.
+        const { data, error } = await supabase.rpc("update_quick_note", {
+          p_tenant_id: this.scope.tenantId, p_note_id: noteId,
+          p_base_revision: before.revision, p_patch: patch as Json,
+        });
         if (error) throw error;
         const saved = parseNote(data);
         this.setNotes(old => patch.is_archived || patch.deleted_at ? old.filter(n => n.id !== noteId) : old.map(n => n.id === noteId ? { ...n, ...saved } : n));

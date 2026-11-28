@@ -21805,6 +21805,15 @@ export type Database = {
         }
         Returns: undefined
       }
+      update_quick_note: {
+        Args: {
+          p_base_revision: number
+          p_note_id: string
+          p_patch: Json
+          p_tenant_id: string
+        }
+        Returns: Json
+      }
       update_waiting_routine_steps: {
         Args: { _run_id: string }
         Returns: number
