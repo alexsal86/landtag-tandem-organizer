@@ -84,7 +84,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 ## Funktionsdetails
 
 ### `redaktion.planner` — Social-Media-Planung
-Plant Beiträge im Kalender, ordnet Kanäle und Varianten zu und führt den Redaktionsstatus. Board, Kalender, Karte und Editor lesen einen gemeinsamen Status; ein Ladefehler zeigt das Board mit Meldung und Wiederholen statt einer leeren Planung. Bearbeiten öffnet als eigenes Seitenpanel mit fest stehender Aktionsleiste statt als Block unter dem Kalender. Filter, Suche und Sortierung stehen in der URL und überleben Neuladen und geteilte Links.
+Plant Beiträge im Kalender, ordnet Kanäle und Varianten zu und führt den Redaktionsstatus. Board, Kalender, Karte und Editor lesen einen gemeinsamen Status; ein Ladefehler zeigt das Board mit Meldung und Wiederholen statt einer leeren Planung. Bearbeiten öffnet als eigenes Seitenpanel mit fest stehender Aktionsleiste statt als Block unter dem Kalender. Filter, Suche und Sortierung stehen in der URL und überleben Neuladen und geteilte Links. Der Kalender braucht keinen Hover: Anlegen und Notiz sind immer sichtbar, mindestens 44 px groß und mit Tastatur erreichbar; Beiträge und Notizen öffnen sich auch mit Enter oder Leertaste.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -94,7 +94,7 @@ Plant Beiträge im Kalender, ordnet Kanäle und Varianten zu und führt den Reda
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`
 - **Routen:** `/mywork?tab=redaktion`, `/redaktion`
 - **Frontend-Komponenten:** `src/features/redaktion/components/RedaktionFeature.tsx`, `src/features/redaktion/components/PlannerBoard/index.tsx`, `src/features/redaktion/components/PlannerBoard/editorTarget.ts`, `src/features/redaktion/components/PlannerBoard/plannerBoardState.ts`, `src/features/redaktion/components/PlannerBoard/plannerFilters.ts`, `src/features/redaktion/components/PlannerCalendarGrid.tsx`
-- **Services:** `src/features/redaktion/status.ts`
+- **Services:** `src/features/redaktion/status.ts`, `src/features/redaktion/utils/plannerA11y.ts`
 - **Hooks:** `src/features/redaktion/hooks/useSocialPlannerItems.ts`
 - **Edge Functions:** —
 - **Datenbankfunktionen:** —
@@ -112,6 +112,7 @@ Plant Beiträge im Kalender, ordnet Kanäle und Varianten zu und führt den Reda
 - src/features/redaktion/hooks/useSocialPlannerItems.ts
 - src/features/redaktion/status.ts
 - src/features/redaktion/components/PlannerBoard/plannerBoardState.ts
+- src/features/redaktion/utils/plannerA11y.ts
 
 **Bekannte Einschränkungen**
 
@@ -120,6 +121,7 @@ Plant Beiträge im Kalender, ordnet Kanäle und Varianten zu und führt den Reda
 - Statusbezeichnungen, Farben und das Datenbankpaar aus workflow_status und approval_state kommen aus src/features/redaktion/status.ts; ein Test der Darstellung im Browser fehlt.
 - Dass Bearbeiten als Seitenpanel öffnet, ist als reine Regel (Öffnen nur für den gewählten, noch geladenen Beitrag) im Szenario Geschäftsregeln abgesichert; Fokusführung, Breite und Aktionsleiste im Browser prüft kein Test.
 - Der URL-Zustand der Filter ist als reine Regel abgesichert (auch das Zurücksetzen und das Verwerfen ungültiger Werte); dass die Adresszeile beim Tippen im Browser mitläuft, prüft kein Test.
+- Dass Anlegen und Notiz im Kalender nie hinter Hover liegen, mindestens 44 px hoch sind und Karten per Enter/Leertaste öffnen, ist als reine Regel (plannerA11y) im Szenario Geschäftsregeln abgesichert; die tatsächliche Darstellung, Fokusführung und Bedienung auf Touchgeräten prüft kein Browsertest.
 
 **Offene Prüfpunkte**
 
@@ -250,8 +252,8 @@ Zeigt Redaktionstermine und besondere Tage und versendet Erinnerungen für gepla
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `system`
 - **Routen:** —
-- **Frontend-Komponenten:** `src/features/redaktion/components/Kalenderansicht.tsx`
-- **Services:** `src/features/redaktion/utils/fetchSpecialDays.ts`, `src/features/redaktion/utils/plannerRules.ts`
+- **Frontend-Komponenten:** `src/features/redaktion/components/Kalenderansicht.tsx`, `src/features/redaktion/components/PlannerCalendarGrid.tsx`
+- **Services:** `src/features/redaktion/utils/fetchSpecialDays.ts`, `src/features/redaktion/utils/plannerRules.ts`, `src/features/redaktion/utils/plannerA11y.ts`
 - **Hooks:** —
 - **Edge Functions:** `social-planner-reminders`
 - **Datenbankfunktionen:** —
@@ -270,7 +272,7 @@ Zeigt Redaktionstermine und besondere Tage und versendet Erinnerungen für gepla
 
 **Bekannte Einschränkungen**
 
-- Keine.
+- Anlegen und Notiz stehen im Kalender immer sichtbar und mindestens 44 px groß; die Bedienung auf Touchgeräten, die Tastaturführung und der Versand der Erinnerungen werden nicht über die Oberfläche geprüft.
 
 **Offene Prüfpunkte**
 

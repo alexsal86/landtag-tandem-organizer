@@ -26,6 +26,11 @@ import {
 } from "@/features/redaktion/status";
 import { computeCropRect, isCrowdedDay, parseTopicDrop, rescheduleToDay } from "@/features/redaktion/utils/plannerRules";
 import { validateVariant } from "@/features/redaktion/components/PlannerBoard/utils";
+import {
+  isPlannerCardActivationKey,
+  PLANNER_CREATE_TARGETS,
+  PLANNER_NOTE_COLOR_TARGET_PX,
+} from "@/features/redaktion/utils/plannerA11y";
 import { approvalOptions, canDecideApproval, changeRequestDueDate } from "@/features/redaktion/approval";
 import { defaultStepSetting, previewRoutine, readStepSettings, resolveRoutineDates, validateStepGraph, validateRoutineWorkflow } from "@/features/automation/routineWorkflow";
 import { routineEntityLink, routineStepLabel } from "@/features/automation/routinePackages";
@@ -754,6 +759,24 @@ export const workflowRulesScenario: TestScenario = {
         };
         const ok = Object.values(checks).every(Boolean);
         return { ok, message: ok ? "Board, Kalender und Editor lesen denselben Status; die Freigabe wird nur noch über diesen Status geschrieben." : "Gemeinsame Statusquelle weicht ab.", details: checks };
+      },
+    },
+    {
+      id: "redaktion-kalender-bedienung", label: "Redaktion: Kalender ohne Hover per Touch und Tastatur bedienbar", kind: "logic",
+      run: async () => {
+        const targets = Object.values(PLANNER_CREATE_TARGETS);
+        const checks = {
+          createActionsAlwaysVisible: targets.length === 2 && targets.every((target) => !target.hiddenUntilHover),
+          largeCreateTargets: targets.every((target) => target.minTargetPx >= 44),
+          labelledCreateTargets: targets.every((target) => target.label.length > 0 && target.ariaLabel.length > 0),
+          namedAsInUi: PLANNER_CREATE_TARGETS.post.label === "Post" && PLANNER_CREATE_TARGETS.note.label === "Notiz",
+          enterActivates: isPlannerCardActivationKey("Enter"),
+          spaceActivates: isPlannerCardActivationKey(" ") && isPlannerCardActivationKey("Spacebar"),
+          otherKeysIgnored: !isPlannerCardActivationKey("Tab") && !isPlannerCardActivationKey("a") && !isPlannerCardActivationKey("Escape"),
+          colorTargetsTouchable: PLANNER_NOTE_COLOR_TARGET_PX >= 32,
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return { ok, message: ok ? "Anlegen und Notiz stehen immer sichtbar mit mindestens 44 px im Kalender; Karten öffnen sich per Enter und Leertaste wie per Klick." : "Bedienregeln des Kalenders weichen ab.", details: checks };
       },
     },
     {

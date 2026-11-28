@@ -3158,6 +3158,10 @@
               "label": "Redaktion: ein Status aus Board, Kalender und Freigabe"
             },
             {
+              "id": "redaktion-kalender-bedienung",
+              "label": "Redaktion: Kalender ohne Hover per Touch und Tastatur bedienbar"
+            },
+            {
               "id": "topic-entity-junctions",
               "label": "Zentrale Themen: Kontakte, Dokumente und Fallakten nutzen Junctions"
             },

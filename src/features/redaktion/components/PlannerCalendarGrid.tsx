@@ -21,6 +21,7 @@ import { PLANNER_ITEM_MIME, PlannerPostCard } from "./PlannerPostCard";
 import { isCrowdedDay, parseTopicDrop, PLANNER_TOPIC_MIME } from "@/features/redaktion/utils/plannerRules";
 import { PlannerNoteCard } from "./PlannerNoteCard";
 import { NOTE_COLORS, type PlannerNote } from "@/features/redaktion/hooks/usePlannerNotes";
+import { PLANNER_CREATE_TARGETS, PLANNER_NOTE_COLOR_TARGET_PX } from "@/features/redaktion/utils/plannerA11y";
 import type { SocialPlannerItem } from "@/features/redaktion/hooks/useSocialPlannerItems";
 import type { SpecialDay } from "@/utils/dashboard/specialDays";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -101,6 +102,7 @@ function DayCell({
 
   const today = isToday(day);
   const dateKey = format(day, "yyyy-MM-dd");
+  const dayLabel = format(day, "EEE d. MMM", { locale: de });
 
   const handleAddNote = useCallback(async () => {
     if (!newNoteText.trim()) return;
@@ -115,7 +117,7 @@ function DayCell({
 
   return (
     <div
-      className={`group/cell relative flex flex-col border-r border-b ${
+      className={`relative flex flex-col border-r border-b ${
         view === "week" ? "min-h-[calc(50vh-140px)]" : "min-h-[60px]"
       } ${isCurrentMonth ? "bg-background" : "bg-muted/30"} ${
         today ? "ring-2 ring-inset ring-primary/30" : ""
@@ -172,28 +174,32 @@ function DayCell({
       )}
 
       <div className="px-1.5 pb-1">
-        <div className="flex gap-1.5 opacity-0 transition-opacity group-hover/cell:opacity-100">
+        <div className="grid gap-1 sm:flex sm:gap-1.5">
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            className="h-8 flex-1 gap-1.5 rounded-md border border-dashed border-border/70 text-muted-foreground hover:text-foreground hover:bg-muted/50"
+            aria-label={`${PLANNER_CREATE_TARGETS.post.ariaLabel} (${dayLabel})`}
+            style={{ minHeight: PLANNER_CREATE_TARGETS.post.minTargetPx }}
+            className="h-auto w-full flex-1 gap-1.5 rounded-md border border-dashed border-border/70 px-2 py-2 text-sm text-muted-foreground hover:text-foreground hover:bg-muted/50"
             onClick={(e) => {
               e.stopPropagation();
               onCreateAtSlot?.(day);
             }}
           >
-            <Pencil className="h-3.5 w-3.5" />
-            <span className="text-[13px]">Post</span>
+            <Pencil className="h-4 w-4" aria-hidden="true" />
+            <span>{PLANNER_CREATE_TARGETS.post.label}</span>
           </Button>
           <Popover open={noteOpen} onOpenChange={setNoteOpen}>
             <PopoverTrigger
               type="button"
-              className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "h-8 flex-1 gap-1.5 rounded-md border border-dashed border-border/70 text-muted-foreground hover:text-foreground hover:bg-muted/50")}
+              aria-label={`${PLANNER_CREATE_TARGETS.note.ariaLabel} (${dayLabel})`}
+              style={{ minHeight: PLANNER_CREATE_TARGETS.note.minTargetPx }}
+              className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "h-auto w-full flex-1 gap-1.5 rounded-md border border-dashed border-border/70 px-2 py-2 text-sm text-muted-foreground hover:text-foreground hover:bg-muted/50")}
               onClick={(e) => e.stopPropagation()}
             >
-              <FileText className="h-3.5 w-3.5" />
-              <span className="text-[13px]">Notiz</span>
+              <FileText className="h-4 w-4" aria-hidden="true" />
+              <span>{PLANNER_CREATE_TARGETS.note.label}</span>
             </PopoverTrigger>
             <PopoverContent className="w-64 space-y-2" onClick={(e) => e.stopPropagation()}>
               <Textarea
@@ -202,12 +208,18 @@ function DayCell({
                 onChange={(e) => setNewNoteText(e.target.value)}
                 className="min-h-[60px] text-xs"
               />
-              <div className="flex items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {NOTE_COLORS.map((c) => (
                   <button
                     key={c.value}
                     type="button"
-                    className={`h-5 w-5 rounded-full border-2 ${c.bg} ${
+                    aria-label={`Farbe ${c.label}`}
+                    aria-pressed={newNoteColor === c.value}
+                    style={{
+                      minHeight: PLANNER_NOTE_COLOR_TARGET_PX,
+                      minWidth: PLANNER_NOTE_COLOR_TARGET_PX,
+                    }}
+                    className={`rounded-full border-2 ${c.bg} ${
                       newNoteColor === c.value ? "ring-2 ring-primary ring-offset-1" : ""
                     }`}
                     onClick={() => setNewNoteColor(c.value)}

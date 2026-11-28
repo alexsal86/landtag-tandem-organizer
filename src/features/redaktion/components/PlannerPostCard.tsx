@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
 import type { SocialPlannerItem } from "@/features/redaktion/hooks/useSocialPlannerItems";
 import { plannerStatusColor, plannerStatusLabel } from "@/features/redaktion/status";
+import { isPlannerCardActivationKey } from "@/features/redaktion/utils/plannerA11y";
 
 const CHANNEL_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   instagram: Instagram,
@@ -32,8 +33,16 @@ export const PlannerPostCard = memo(function PlannerPostCard({ item, onClick }: 
   return (
     <div
       data-social-planner-item-id={item.id}
-      className="cursor-grab active:cursor-grabbing rounded-md border bg-card p-2 shadow-sm transition-shadow hover:shadow-md text-xs space-y-1.5"
+      className="cursor-grab active:cursor-grabbing rounded-md border bg-card p-2 shadow-sm transition-shadow hover:shadow-md text-xs space-y-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      aria-label={onClick ? `Beitrag „${item.topic}“ bearbeiten` : undefined}
       onClick={onClick}
+      onKeyDown={(e) => {
+        if (!onClick || !isPlannerCardActivationKey(e.key)) return;
+        e.preventDefault();
+        onClick();
+      }}
       draggable
       onDragStart={(e) => {
         e.dataTransfer.setData(PLANNER_ITEM_MIME, item.id);

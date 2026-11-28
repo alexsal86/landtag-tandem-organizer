@@ -9,7 +9,7 @@
       "id": "redaktion.planner",
       "subarea": "Social Planner",
       "name": "Social-Media-Planung",
-      "description": "Plant Beiträge im Kalender, ordnet Kanäle und Varianten zu und führt den Redaktionsstatus. Board, Kalender, Karte und Editor lesen einen gemeinsamen Status; ein Ladefehler zeigt das Board mit Meldung und Wiederholen statt einer leeren Planung. Bearbeiten öffnet als eigenes Seitenpanel mit fest stehender Aktionsleiste statt als Block unter dem Kalender. Filter, Suche und Sortierung stehen in der URL und überleben Neuladen und geteilte Links.",
+      "description": "Plant Beiträge im Kalender, ordnet Kanäle und Varianten zu und führt den Redaktionsstatus. Board, Kalender, Karte und Editor lesen einen gemeinsamen Status; ein Ladefehler zeigt das Board mit Meldung und Wiederholen statt einer leeren Planung. Bearbeiten öffnet als eigenes Seitenpanel mit fest stehender Aktionsleiste statt als Block unter dem Kalender. Filter, Suche und Sortierung stehen in der URL und überleben Neuladen und geteilte Links. Der Kalender braucht keinen Hover: Anlegen und Notiz sind immer sichtbar, mindestens 44 px groß und mit Tastatur erreichbar; Beiträge und Notizen öffnen sich auch mit Enter oder Leertaste.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -19,7 +19,8 @@
         "src/features/redaktion/components/RedaktionFeature.tsx",
         "src/features/redaktion/hooks/useSocialPlannerItems.ts",
         "src/features/redaktion/status.ts",
-        "src/features/redaktion/components/PlannerBoard/plannerBoardState.ts"
+        "src/features/redaktion/components/PlannerBoard/plannerBoardState.ts",
+        "src/features/redaktion/utils/plannerA11y.ts"
       ],
       "routes": [
         "/mywork?tab=redaktion",
@@ -37,7 +38,8 @@
         "src/features/redaktion/hooks/useSocialPlannerItems.ts"
       ],
       "services": [
-        "src/features/redaktion/status.ts"
+        "src/features/redaktion/status.ts",
+        "src/features/redaktion/utils/plannerA11y.ts"
       ],
       "tables": [
         "social_content_items",
@@ -62,7 +64,8 @@
         "Der Ladezustand mit Fehlermeldung und Wiederholen ist als reine Regel im Szenario Geschäftsregeln abgesichert; die Darstellung im Browser prüft kein Test.",
         "Statusbezeichnungen, Farben und das Datenbankpaar aus workflow_status und approval_state kommen aus src/features/redaktion/status.ts; ein Test der Darstellung im Browser fehlt.",
         "Dass Bearbeiten als Seitenpanel öffnet, ist als reine Regel (Öffnen nur für den gewählten, noch geladenen Beitrag) im Szenario Geschäftsregeln abgesichert; Fokusführung, Breite und Aktionsleiste im Browser prüft kein Test.",
-        "Der URL-Zustand der Filter ist als reine Regel abgesichert (auch das Zurücksetzen und das Verwerfen ungültiger Werte); dass die Adresszeile beim Tippen im Browser mitläuft, prüft kein Test."
+        "Der URL-Zustand der Filter ist als reine Regel abgesichert (auch das Zurücksetzen und das Verwerfen ungültiger Werte); dass die Adresszeile beim Tippen im Browser mitläuft, prüft kein Test.",
+        "Dass Anlegen und Notiz im Kalender nie hinter Hover liegen, mindestens 44 px hoch sind und Karten per Enter/Leertaste öffnen, ist als reine Regel (plannerA11y) im Szenario Geschäftsregeln abgesichert; die tatsächliche Darstellung, Fokusführung und Bedienung auf Touchgeräten prüft kein Browsertest."
       ]
     },
     {
@@ -202,11 +205,13 @@
         "supabase/functions/social-planner-reminders/index.ts"
       ],
       "components": [
-        "src/features/redaktion/components/Kalenderansicht.tsx"
+        "src/features/redaktion/components/Kalenderansicht.tsx",
+        "src/features/redaktion/components/PlannerCalendarGrid.tsx"
       ],
       "services": [
         "src/features/redaktion/utils/fetchSpecialDays.ts",
-        "src/features/redaktion/utils/plannerRules.ts"
+        "src/features/redaktion/utils/plannerRules.ts",
+        "src/features/redaktion/utils/plannerA11y.ts"
       ],
       "edgeFunctions": [
         "social-planner-reminders"
@@ -221,7 +226,10 @@
         "mitarbeiter",
         "system"
       ],
-      "dependsOn": ["redaktion.planner"]
+      "dependsOn": ["redaktion.planner"],
+      "limitations": [
+        "Anlegen und Notiz stehen im Kalender immer sichtbar und mindestens 44 px groß; die Bedienung auf Touchgeräten, die Tastaturführung und der Versand der Erinnerungen werden nicht über die Oberfläche geprüft."
+      ]
     },
     {
       "id": "press.releases",

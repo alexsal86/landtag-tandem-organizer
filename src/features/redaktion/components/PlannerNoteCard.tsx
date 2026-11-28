@@ -5,6 +5,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
 import { getColorClasses, NOTE_COLORS, type PlannerNote } from "@/features/redaktion/hooks/usePlannerNotes";
+import { isPlannerCardActivationKey } from "@/features/redaktion/utils/plannerA11y";
 
 interface Props {
   note: PlannerNote;
@@ -33,18 +34,27 @@ export const PlannerNoteCard = memo(function PlannerNoteCard({ note, onUpdate, o
     }
   }, [content, isOwner, note.content, note.id, onUpdate]);
 
+  const startEditing = useCallback(() => {
+    if (!isOwner) return;
+    setEditing(true);
+    window.setTimeout(() => inputRef.current?.focus(), 0);
+  }, [isOwner]);
+
   return (
     <div
       className={cn(
-        "group relative rounded-2xl border p-3 transition-colors",
+        "group relative rounded-2xl border p-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         colors.border,
         editing ? colors.bgActive : colors.bg,
       )}
-      onClick={() => {
-        if (isOwner) {
-          setEditing(true);
-          window.setTimeout(() => inputRef.current?.focus(), 0);
-        }
+      role={!editing && isOwner ? "button" : undefined}
+      tabIndex={!editing && isOwner ? 0 : undefined}
+      aria-label={!editing && isOwner ? "Notiz bearbeiten" : undefined}
+      onClick={startEditing}
+      onKeyDown={(e) => {
+        if (editing || !isOwner || !isPlannerCardActivationKey(e.key)) return;
+        e.preventDefault();
+        startEditing();
       }}
     >
       {editing && isOwner ? (

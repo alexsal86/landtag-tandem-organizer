@@ -112,6 +112,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `workflow-rules` | `redaktion-filter-url` | Redaktion: Filter, Suche und Sortierung stehen in der URL | logic | — |
 | `workflow-rules` | `redaktion-freigabe-verlauf` | Redaktion: Freigabeverlauf zeigt Aktionen und Zustandswechsel in Reihenfolge | logic | — |
 | `workflow-rules` | `redaktion-statusquelle` | Redaktion: ein Status aus Board, Kalender und Freigabe | logic | — |
+| `workflow-rules` | `redaktion-kalender-bedienung` | Redaktion: Kalender ohne Hover per Touch und Tastatur bedienbar | logic | — |
 | `workflow-rules` | `topic-entity-junctions` | Zentrale Themen: Kontakte, Dokumente und Fallakten nutzen Junctions | logic | — |
 | `workflow-rules` | `topic-module-rules` | Zentrale Themen: Modulregeln begrenzen Auswahl und Anlage | logic | — |
 

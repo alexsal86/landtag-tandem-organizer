@@ -299,7 +299,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `events.legacy-rsvp` — Legacy-Einladungslinks (veraltet)
 - `cases.legacy-routes` — Legacy-Vorgangsrouten (veraltet)
 
-## Funktionen mit Einschränkungen oder offenen Punkten (130)
+## Funktionen mit Einschränkungen oder offenen Punkten (131)
 
 ### `mywork.dashboard`
 
@@ -558,6 +558,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Statusbezeichnungen, Farben und das Datenbankpaar aus workflow_status und approval_state kommen aus src/features/redaktion/status.ts; ein Test der Darstellung im Browser fehlt.
 - Dass Bearbeiten als Seitenpanel öffnet, ist als reine Regel (Öffnen nur für den gewählten, noch geladenen Beitrag) im Szenario Geschäftsregeln abgesichert; Fokusführung, Breite und Aktionsleiste im Browser prüft kein Test.
 - Der URL-Zustand der Filter ist als reine Regel abgesichert (auch das Zurücksetzen und das Verwerfen ungültiger Werte); dass die Adresszeile beim Tippen im Browser mitläuft, prüft kein Test.
+- Dass Anlegen und Notiz im Kalender nie hinter Hover liegen, mindestens 44 px hoch sind und Karten per Enter/Leertaste öffnen, ist als reine Regel (plannerA11y) im Szenario Geschäftsregeln abgesichert; die tatsächliche Darstellung, Fokusführung und Bedienung auf Touchgeräten prüft kein Browsertest.
 
 ### `redaktion.approval`
 
@@ -569,6 +570,10 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 ### `redaktion.themenspeicher`
 
 - Das Szenario legt ein Thema im Themenspeicher an und verwendet es für den Beitrag. Hashtag-Sets und der Transfer-Dialog werden nicht geprüft.
+
+### `redaktion.calendar-reminders`
+
+- Anlegen und Notiz stehen im Kalender immer sichtbar und mindestens 44 px groß; die Bedienung auf Touchgeräten, die Tastaturführung und der Versand der Erinnerungen werden nicht über die Oberfläche geprüft.
 
 ### `chat.matrix-bot`
 
