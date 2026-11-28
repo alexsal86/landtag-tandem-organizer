@@ -19688,6 +19688,15 @@ export type Database = {
       notification_delivery_outbox_selftest: { Args: { p_tenant: string }; Returns: Json }
       notification_delivery_health_selftest: { Args: { p_tenant: string }; Returns: Json }
       notification_delivery_cleanup_selftest: { Args: { p_tenant: string }; Returns: Json }
+      notification_delivery_permission_selftest: { Args: { p_tenant: string }; Returns: Json }
+      notification_delivery_verdict: {
+        Args: { _delivery_id: string; _at?: string | null }
+        Returns: { verdict: string; reason: string; defer_until: string }[]
+      }
+      settle_notification_deliveries: {
+        Args: { _at?: string | null; _limit?: number | null }
+        Returns: Json
+      }
       fail_abandoned_notification_deliveries: { Args: { _lease?: string | null }; Returns: number }
       decision_quiet_push_catchup_selftest: {
         Args: { p_tenant: string }

@@ -5,7 +5,7 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/migrations",
-    "migrationCount": 1036,
+    "migrationCount": 1038,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
@@ -4739,7 +4739,8 @@
           "sources": [
             "check:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
             "default:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
-            "write:supabase/migrations/20261128260000_notification_delivery_outbox.sql"
+            "write:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
+            "write:supabase/migrations/20261128300000_notification_delivery_permission_recheck.sql"
           ]
         },
         {
@@ -4747,7 +4748,8 @@
           "sources": [
             "check:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
             "write:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
-            "write:supabase/migrations/20261128292000_notification_delivery_abandoned_cleanup.sql"
+            "write:supabase/migrations/20261128292000_notification_delivery_abandoned_cleanup.sql",
+            "write:supabase/migrations/20261128300000_notification_delivery_permission_recheck.sql"
           ]
         },
         {
@@ -4761,7 +4763,8 @@
           "value": "skipped",
           "sources": [
             "check:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
-            "write:supabase/migrations/20261128260000_notification_delivery_outbox.sql"
+            "write:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
+            "write:supabase/migrations/20261128300000_notification_delivery_permission_recheck.sql"
           ]
         }
       ],
@@ -4805,7 +4808,8 @@
           "kind": "write",
           "param": null,
           "sources": [
-            "supabase/migrations/20261128260000_notification_delivery_outbox.sql"
+            "supabase/migrations/20261128260000_notification_delivery_outbox.sql",
+            "supabase/migrations/20261128300000_notification_delivery_permission_recheck.sql"
           ],
           "guards": []
         },
@@ -4838,6 +4842,32 @@
           "param": null,
           "sources": [
             "supabase/migrations/20261128260000_notification_delivery_outbox.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": [
+            "pending",
+            "processing"
+          ],
+          "to": "pending",
+          "kind": "write",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261128300000_notification_delivery_permission_recheck.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": [
+            "pending",
+            "processing"
+          ],
+          "to": "skipped",
+          "kind": "write",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261128300000_notification_delivery_permission_recheck.sql"
           ],
           "guards": []
         },
@@ -5685,6 +5715,7 @@
             "insert:supabase/migrations/20261110160000_routine_workflow_runtime.sql",
             "insert:supabase/migrations/20261110170000_routine_deputies_relative_deadlines.sql",
             "insert:supabase/migrations/20261113150000_employee_hr_lifecycle.sql",
+            "insert:supabase/migrations/20261128300100_notification_delivery_permission_selftest.sql",
             "write:supabase/migrations/20260209100456_1f1d79dc-a773-4379-82bd-99a16d806d49.sql",
             "write:supabase/migrations/20261128210000_decision_notification_tenant.sql",
             "guard:supabase/migrations/20261128217000_decision_lifecycle_notifications.sql",
@@ -5695,6 +5726,7 @@
           "value": "archived",
           "sources": [
             "check:supabase/migrations/20260209094422_7cce038b-0e7e-4f45-931d-19b0fc237929.sql",
+            "insert:supabase/migrations/20261128300100_notification_delivery_permission_selftest.sql",
             "write:supabase/migrations/20251008092243_13bc77ce-3770-4a50-b88c-2444fb69206c.sql",
             "write:supabase/migrations/20260209100456_1f1d79dc-a773-4379-82bd-99a16d806d49.sql",
             "write:supabase/migrations/20261128210000_decision_notification_tenant.sql",
@@ -5723,6 +5755,7 @@
       ],
       "initialStates": [
         "active",
+        "archived",
         "open"
       ],
       "transitions": [
@@ -5750,7 +5783,18 @@
             "supabase/migrations/20261110150000_typed_office_routine_steps.sql",
             "supabase/migrations/20261110160000_routine_workflow_runtime.sql",
             "supabase/migrations/20261110170000_routine_deputies_relative_deadlines.sql",
-            "supabase/migrations/20261113150000_employee_hr_lifecycle.sql"
+            "supabase/migrations/20261113150000_employee_hr_lifecycle.sql",
+            "supabase/migrations/20261128300100_notification_delivery_permission_selftest.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "archived",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261128300100_notification_delivery_permission_selftest.sql"
           ],
           "guards": []
         },

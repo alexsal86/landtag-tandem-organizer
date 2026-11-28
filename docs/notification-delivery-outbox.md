@@ -169,18 +169,73 @@ Expo bestätigt in zwei Stufen:
 
 ## Ruhezeiten und Nachholen
 
-Die Ruhezeiten-Logik der Entscheidungs-Meldungen bleibt unverändert: Sie
-verhindert das Einstellen einer Zustellzeile, nicht den Versand.
-`dispatch_deferred_decision_pushes()` setzt nach Ende der Ruhezeit nur noch die
-Zustellzeilen; den Versand übernimmt die Outbox. Die Spalten
-`push_deferred_until` und `push_catchup_sent_at` behalten ihre Bedeutung
+Die Ruhezeiten-Logik der Entscheidungs-Meldungen gilt beim Einstellen **und**
+vor jedem Versuch (siehe unten): Fällt eine Zustellung in eine Ruhezeit, wartet
+sie bis zu deren Ende. `dispatch_deferred_decision_pushes()` setzt nach Ende
+der Ruhezeit nur noch die Zustellzeilen; den Versand übernimmt die Outbox. Die
+Spalten `push_deferred_until` und `push_catchup_sent_at` behalten ihre Bedeutung
 („wann wurde der Nachhol-Lauf verbucht“), `is_pushed` heißt jetzt aber
 ausschließlich „mindestens ein Kanal hat bestätigt“.
 
+## Erneute Prüfung vor jedem Versuch
+
+Zwischen dem Einstellen und einem Versuch Minuten oder Stunden später kann sich
+vieles geändert haben: Jemand verlässt das Büro, schaltet Push für einen
+Meldungstyp ab, verschiebt seine Ruhezeiten, meldet sein Gerät ab, liest die
+Meldung in der Inbox, oder die Entscheidung dahinter ist zurückgezogen. Im
+parlamentarischen Alltag mit Personalwechsel und Rücknahmen ist das kein
+Randfall, sondern der Regelfall – und ein Datenschutzthema: Eine Meldung darf
+niemanden mehr erreichen, der sie nicht mehr bekommen soll.
+
+Deshalb beantwortet `notification_delivery_verdict(delivery_id, at)` für eine
+Zustellzeile jederzeit drei mögliche Antworten – `send`, `skip`, `defer` – mit
+Begründung und, bei `defer`, dem Zeitpunkt des Weiterversands:
+
+| Prüfung | Ergebnis |
+|---|---|
+| Meldung existiert nicht mehr, ist gelesen oder abgelaufen | `skip` |
+| Empfänger ist kein aktives Büromitglied mehr | `skip` |
+| Web-Abo oder Mobilgerät ist nicht mehr aktiv | `skip` |
+| `push_enabled` oder `is_enabled` des Meldungstyps ist aus | `skip` |
+| Entscheidung existiert nicht mehr oder ist archiviert (zurückgezogen/abgeschlossen) – außer bei den Meldungen, die genau das ankündigen (`task_decision_withdrawn`, `task_decision_completed`) | `skip` |
+| Ruhezeit aktiv und Einzelmeldung derzeit nicht vorgesehen | `defer` bis zum Ende der Ruhezeit |
+| Zustellfrequenz `off`/`digest` ohne Ruhezeit | `skip` (der Digest übernimmt) |
+| sonst | `send` |
+
+Die Prüfung nutzt dieselben Funktionen wie das Einstellen
+(`decision_push_allowed`, `decision_quiet_hours_active`,
+`decision_quiet_hours_end_at`, `is_tenant_member`) – nur mit dem heutigen Stand
+und den heutigen Einstellungen. Kritische Typen bleiben wie bisher von den
+Ruhezeiten ausgenommen.
+
+`settle_notification_deliveries(at, limit)` wendet das Urteil an:
+
+- `skip` → `status = 'skipped'`, `claimed_at` leer, Begründung in `last_error`,
+  kein weiterer Versuch; der Versuchszähler bleibt unverändert,
+- `defer` → bleibt `pending`, `next_attempt_at` ist das Ende der Ruhezeit
+  (mindestens eine Minute in der Zukunft),
+- `send` → Zeile bleibt unangetastet.
+
+Betrachtet werden nur Zeilen, die als Nächstes an der Reihe sind: fällige
+`pending`-Zeilen und verwaiste `processing`-Zeilen mit abgelaufener Lease. Ein
+gerade laufender Versuch wird nie mitten im Sendevorgang abgeschrieben.
+
+Angestoßen wird die Prüfung an zwei Stellen:
+
+1. `claim_notification_deliveries` räumt vor jedem Anspruch auf. Damit gilt die
+   Prüfung für **jeden** Versuch, auch für den fünften.
+2. `dispatch_notification_deliveries` (Minutenriss) prüft ebenfalls – also auch
+   dann, wenn der Worker nicht erreichbar ist. Ein Büroaustritt wirkt damit
+   spätestens eine Minute später, unabhängig von `pg_net`.
+
+Eine Zustellung, die wegen fehlender Berechtigung übersprungen wurde, bleibt als
+`skipped` mit Begründung sichtbar – sie verschwindet nicht spurlos, zählt aber
+nicht als Fehlschlag in der Zustelllage.
+
 ## Betrieb
 
-- Cron: `dispatch-notification-deliveries` (jede Minute, schließt zuvor
-  abgebrochene Zustellungen ab) und
+- Cron: `dispatch-notification-deliveries` (jede Minute, prüft die
+  Zustellberechtigung neu und schließt abgebrochene Zustellungen ab) und
   `check-mobile-push-receipts` (alle fünf Minuten). Beide Funktionen brauchen
   `pg_cron`, `pg_net` und die Vault-Einträge `supabase_url`/`project_url` sowie
   `service_role_key`. Fehlt die Konfiguration, bleibt die Zeile `pending` und
@@ -308,6 +363,29 @@ fünften Versuch nach und prüft in einer zurückgerollten Transaktion:
 Der Szenario-Schritt heißt `delivery-cleanup`. Nicht geprüft: ein echter
 Worker-Absturz und ein echter Cron-Lauf; der Test bildet nur deren Zeitverhalten
 ab.
+
+### Erneute Zustellberechtigung
+
+`notification_delivery_permission_selftest(p_tenant)` stellt die vier
+Alltagsfälle nach und prüft in einer zurückgerollten Transaktion:
+
+- im berechtigten Zustand lautet das Urteil `send`,
+- abgeschaltetes Push (`push_enabled = false`) → `skip` mit Push-Begründung,
+- abgemeldetes Web-Abo → `skip`,
+- inzwischen gelesene Meldung → `skip`,
+- ausgetretenes Mitglied → `skip` mit Mitgliedschaftsbegründung, nach der
+  Rückkehr wieder `send`,
+- zurückgezogene (archivierte) Entscheidung → `skip`, die Meldung über den
+  Rückzug selbst bleibt `send`,
+- nachträglich verschobene Ruhezeiten → `defer` mit einem Ende in der Zukunft,
+- die Bereinigung verbucht den Austritt als `skipped` mit Begründung, lässt die
+  berechtigte Zeile `pending` und die Ruhezeit-Zeile wartend,
+- der Anspruch nimmt die übersprungene Zeile nicht mehr mit, die berechtigte
+  schon.
+
+Der Szenario-Schritt heißt `delivery-permission`. Nicht geprüft: ein echter
+Push-Versand und die Bedienung der Einstellungen in der Oberfläche – der Test
+erzeugt Austritt, Ruhezeitverschiebung und Rückzug direkt in der Datenbank.
 
 Nicht geprüft: ein zweiter echter Mandant mit eigenen Zustellungen (die
 Mandantentrennung belegt die Zeilenzahl der Sicht), echte Push-Zustellungen im

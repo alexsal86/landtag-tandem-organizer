@@ -48,7 +48,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 | Szenario | Titel | deklarierte Tabellen | deklarierte Prüfungen | letzter Lauf |
 |---|---|---:|---:|---|
-| `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | 2 | 12 | — |
+| `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | 2 | 13 | — |
 | `security-hardening` | Sicherheitsregeln: Porträtdateien und E-Mail-Inhalte | 0 | 4 | — |
 
 ## Selbsttest-Schritte
@@ -67,6 +67,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `notification-inbox` | `delivery-health-rules` | Zustelllage: Schwellen und Warnung | logic | — |
 | `notification-inbox` | `delivery-health` | Zustelllage: Kennzahlen-Sicht je Mandant | workflow | — |
 | `notification-inbox` | `delivery-cleanup` | Zustell-Outbox: abgebrochener letzter Versuch wird beendet | workflow | — |
+| `notification-inbox` | `delivery-permission` | Zustell-Outbox: Berechtigung vor jedem Versuch prüfen | workflow | — |
 | `security-hardening` | `preview-worker-safety` | Vorschau ohne App-Shell-Cache; produktiver Push bleibt verfügbar | logic | — |
 | `security-hardening` | `portrait-files` | Porträtdateien: WebP-Signatur, RIFF-Länge und Pflichtmaße | logic | — |
 | `security-hardening` | `portrait-source` | Porträtquelle: nur http(s) ohne Zugangsdaten und mit Feldgrenzen | logic | — |
@@ -90,6 +91,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 10. Die Kennzahlen-Sicht fasst je Mandant offene, in Zustellung befindliche und endgültig fehlgeschlagene Zustellungen zusammen und nennt das Alter der ältesten offenen Zustellung
 11. Eine unbestätigte kritische Meldung wird nach der Kulanzzeit zur roten Warnung; vorher bleibt sie ein Prüfhinweis, und die Schwellen prüft ein reiner Logikschritt
 12. Ein im fünften Versuch abgebrochener Zustellversuch bleibt nicht in Zustellung hängen: Nach Ablauf der Lease wird er endgültig fehlgeschlagen, während ein laufender Versuch und eine Zeile mit Restbudget unangetastet bleiben
+13. Vor jedem Versuch wird die Zustellberechtigung neu geprüft: Nach einem Büroaustritt, abgeschaltetem Push, abgemeldetem Gerät, Gelesen-Status oder einer zurückgezogenen Entscheidung wird nicht gesendet, in Ruhezeiten wird bis zu deren Ende gewartet
 
 ### `security-hardening`
 
@@ -210,7 +212,7 @@ Versendet E-Mails über zentrale Vorlagen, protokolliert Zustellungen und verarb
 - Zentrale Vorlagenpflege und Versand sind über mehrere Funktionen verteilt; eine vollständige Liste der Absender liegt nicht zentral vor.
 
 ### `integration.push` — Push-Benachrichtigungen
-Stellt Push-Zustellungen über eine persistente Outbox je Meldung, Kanal und Zielgerät ein, verbucht den Status erst nach bestätigtem Versand, wiederholt Fehler mit exponentiellem Backoff, holt für Mobile die Expo-Receipts ab und übersetzt die interne Meldungspriorität in gültige Kanalwerte (Expo default/high, Web-Push-Urgency low/normal/high) und schließt Zustellungen ab, deren letzter Versuch abgebrochen ist, statt sie dauerhaft in Zustellung zu lassen.
+Stellt Push-Zustellungen über eine persistente Outbox je Meldung, Kanal und Zielgerät ein, verbucht den Status erst nach bestätigtem Versand, wiederholt Fehler mit exponentiellem Backoff, holt für Mobile die Expo-Receipts ab und übersetzt die interne Meldungspriorität in gültige Kanalwerte (Expo default/high, Web-Push-Urgency low/normal/high) schließt Zustellungen ab, deren letzter Versuch abgebrochen ist, und prüft vor jedem Versuch erneut, ob die Zustellung noch berechtigt ist (Mitgliedschaft, Gerät, Einstellungen, Ruhezeiten, Entscheidungszustand).
 
 - **Kategorie:** integration
 - **Implementierung:** implementiert
@@ -223,7 +225,7 @@ Stellt Push-Zustellungen über eine persistente Outbox je Meldung, Kanal und Zie
 - **Services:** —
 - **Hooks:** —
 - **Edge Functions:** `dispatch-notification-deliveries`, `check-mobile-push-receipts`, `dispatch-mobile-push`, `send-push-notification`, `push-notification-worker`, `register-mobile-push-token`
-- **Datenbankfunktionen:** `enqueue_notification_deliveries`, `claim_notification_deliveries`, `finish_notification_delivery`, `skip_stale_notification_deliveries`, `dispatch_notification_deliveries`, `claim_notification_delivery_receipts`, `finish_notification_delivery_receipt`, `dispatch_notification_receipts`, `notification_delivery_outbox_selftest`, `notification_delivery_is_urgent`, `notification_dispatch_payload`, `request_notification_delivery_dispatch`, `fail_abandoned_notification_deliveries`, `notification_delivery_cleanup_selftest`, `dispatch_deferred_decision_pushes`, `track_employee_settings_changes`, `touch_mobile_push_tokens`
+- **Datenbankfunktionen:** `enqueue_notification_deliveries`, `claim_notification_deliveries`, `finish_notification_delivery`, `skip_stale_notification_deliveries`, `dispatch_notification_deliveries`, `claim_notification_delivery_receipts`, `finish_notification_delivery_receipt`, `dispatch_notification_receipts`, `notification_delivery_outbox_selftest`, `notification_delivery_is_urgent`, `notification_dispatch_payload`, `request_notification_delivery_dispatch`, `fail_abandoned_notification_deliveries`, `notification_delivery_cleanup_selftest`, `notification_delivery_verdict`, `settle_notification_deliveries`, `notification_delivery_permission_selftest`, `dispatch_deferred_decision_pushes`, `track_employee_settings_changes`, `touch_mobile_push_tokens`
 - **Tabellen:** `push_subscriptions`, `mobile_push_tokens`, `notifications`, `notification_deliveries`
 - **Abhängigkeiten:** `platform.notification-dispatch`
 - **Selbsttests:** `notification-inbox`
@@ -239,6 +241,7 @@ Stellt Push-Zustellungen über eine persistente Outbox je Meldung, Kanal und Zie
 - supabase/functions/check-mobile-push-receipts/index.ts
 - supabase/functions/_shared/pushPriority.ts
 - supabase/migrations/20261128292000_notification_delivery_abandoned_cleanup.sql
+- supabase/migrations/20261128300000_notification_delivery_permission_recheck.sql
 - supabase/functions/_shared/pushPriority.test.ts
 
 **Bekannte Einschränkungen**
