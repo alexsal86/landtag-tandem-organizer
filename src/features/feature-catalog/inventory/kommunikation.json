@@ -9,7 +9,7 @@
       "id": "redaktion.planner",
       "subarea": "Social Planner",
       "name": "Social-Media-Planung",
-      "description": "Plant Beiträge im Kalender, ordnet Kanäle und Varianten zu und führt den Redaktionsstatus. Board, Kalender, Karte und Editor lesen einen gemeinsamen Status; ein Ladefehler zeigt das Board mit Meldung und Wiederholen statt einer leeren Planung. Bearbeiten öffnet als eigenes Seitenpanel mit fest stehender Aktionsleiste statt als Block unter dem Kalender.",
+      "description": "Plant Beiträge im Kalender, ordnet Kanäle und Varianten zu und führt den Redaktionsstatus. Board, Kalender, Karte und Editor lesen einen gemeinsamen Status; ein Ladefehler zeigt das Board mit Meldung und Wiederholen statt einer leeren Planung. Bearbeiten öffnet als eigenes Seitenpanel mit fest stehender Aktionsleiste statt als Block unter dem Kalender. Filter, Suche und Sortierung stehen in der URL und überleben Neuladen und geteilte Links.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -30,6 +30,7 @@
         "src/features/redaktion/components/PlannerBoard/index.tsx",
         "src/features/redaktion/components/PlannerBoard/editorTarget.ts",
         "src/features/redaktion/components/PlannerBoard/plannerBoardState.ts",
+        "src/features/redaktion/components/PlannerBoard/plannerFilters.ts",
         "src/features/redaktion/components/PlannerCalendarGrid.tsx"
       ],
       "hooks": [
@@ -60,14 +61,15 @@
         "Der Selbsttest prüft Anlegen von Thema und Beitrag, Kanalzuordnung und Kanalvariante über die echten Tabellen; Kalenderansicht, Board-Bedienung und Echtzeit-Aktualisierung werden nicht über die Oberfläche geprüft.",
         "Der Ladezustand mit Fehlermeldung und Wiederholen ist als reine Regel im Szenario Geschäftsregeln abgesichert; die Darstellung im Browser prüft kein Test.",
         "Statusbezeichnungen, Farben und das Datenbankpaar aus workflow_status und approval_state kommen aus src/features/redaktion/status.ts; ein Test der Darstellung im Browser fehlt.",
-        "Dass Bearbeiten als Seitenpanel öffnet, ist als reine Regel (Öffnen nur für den gewählten, noch geladenen Beitrag) im Szenario Geschäftsregeln abgesichert; Fokusführung, Breite und Aktionsleiste im Browser prüft kein Test."
+        "Dass Bearbeiten als Seitenpanel öffnet, ist als reine Regel (Öffnen nur für den gewählten, noch geladenen Beitrag) im Szenario Geschäftsregeln abgesichert; Fokusführung, Breite und Aktionsleiste im Browser prüft kein Test.",
+        "Der URL-Zustand der Filter ist als reine Regel abgesichert (auch das Zurücksetzen und das Verwerfen ungültiger Werte); dass die Adresszeile beim Tippen im Browser mitläuft, prüft kein Test."
       ]
     },
     {
       "id": "redaktion.approval",
       "subarea": "Social Planner",
       "name": "Social-Media-Freigabe",
-      "description": "Führt Beiträge durch Freigabe, fordert Änderungen an, protokolliert Entscheidungen und benachrichtigt Beteiligte. Der Reiter Redaktion ist auch in der Abgeordnetenansicht erreichbar, damit Freigaben nicht am fehlenden Zugang scheitern. Freigabe und Rücknahme laufen über denselben Status wie die Planung; eine Ablehnung wird als Änderungswunsch mit Begründung und Frist festgehalten.",
+      "description": "Führt Beiträge durch Freigabe, fordert Änderungen an, protokolliert Entscheidungen und benachrichtigt Beteiligte. Der Reiter Redaktion ist auch in der Abgeordnetenansicht erreichbar, damit Freigaben nicht am fehlenden Zugang scheitern. Freigabe und Rücknahme laufen über denselben Status wie die Planung; eine Ablehnung wird als Änderungswunsch mit Begründung und Frist festgehalten. Der Freigabe-Reiter zeigt das protokollierte Ereignis (wer, wann, Zustandswechsel) aus social_content_approval_events.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
@@ -77,10 +79,13 @@
         "src/features/redaktion/approval.ts",
         "src/features/redaktion/hooks/useApprovalComments.ts",
         "src/components/my-work/myWorkTabs.ts",
-        "src/features/dashboard/components/MyWorkView.tsx"
+        "src/features/dashboard/components/MyWorkView.tsx",
+        "src/features/redaktion/approvalEvents.ts",
+        "src/features/redaktion/hooks/useApprovalEvents.ts"
       ],
       "services": [
         "src/features/redaktion/approval.ts",
+        "src/features/redaktion/approvalEvents.ts",
         "src/features/redaktion/status.ts"
       ],
       "rpcs": [
@@ -108,7 +113,8 @@
       "limitations": [
         "Einreichen, Freigeben, Änderungswunsch mit Folgeaufgabe und das automatische Wiederöffnen nach geänderter Kanaltext-Zeile laufen im Selbsttest über die echten Trigger und RPCs samt Protokoll. Freie Kommentare ohne Änderungswunsch, Emoji-Reaktionen, die Push-Zustellung der Meldungen sowie Matrix-Chat und externe Veröffentlichung prüft das Szenario nicht. Den Fallback ohne hinterlegte verantwortliche Person (Aufgabe an die anlegende Person) prüft das Szenario nicht; es setzt von Anfang an eine verantwortliche Person und belegt die Auflösung über profiles.id zur Login-ID.",
         "Dass Abgeordnete den Reiter Redaktion in ihrer Ansicht sehen, prüft das Szenario Geschäftsregeln als reine Navigationsregel; ein Browsertest der Abgeordnetenansicht fehlt.",
-        "Der Editor schreibt Freigabe und Board-Status nur noch gemeinsam über den gewählten Status. Eine Ablehnung ohne Änderungswunsch ist nicht mehr direkt wählbar; das Szenario prüft weiterhin den Weg über request_social_post_changes."
+        "Der Editor schreibt Freigabe und Board-Status nur noch gemeinsam über den gewählten Status. Eine Ablehnung ohne Änderungswunsch ist nicht mehr direkt wählbar; das Szenario prüft weiterhin den Weg über request_social_post_changes.",
+        "Der Freigabeverlauf ist nur lesbar und wird beim Öffnen des Reiters sowie nach Kommentar und Änderungswunsch neu geladen; eine Echtzeit-Aktualisierung des Protokolls ist nicht abonniert. Die Anzeige selbst prüft kein Browsertest."
       ]
     },
     {

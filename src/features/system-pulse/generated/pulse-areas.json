@@ -3146,6 +3146,14 @@
               "label": "Redaktion: Bearbeiten im Seitenpanel folgt dem gewählten Beitrag"
             },
             {
+              "id": "redaktion-filter-url",
+              "label": "Redaktion: Filter, Suche und Sortierung stehen in der URL"
+            },
+            {
+              "id": "redaktion-freigabe-verlauf",
+              "label": "Redaktion: Freigabeverlauf zeigt Aktionen und Zustandswechsel in Reihenfolge"
+            },
+            {
               "id": "redaktion-statusquelle",
               "label": "Redaktion: ein Status aus Board, Kalender und Freigabe"
             },

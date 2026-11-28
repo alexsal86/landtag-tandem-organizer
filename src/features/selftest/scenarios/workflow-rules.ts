@@ -10,6 +10,13 @@ import { getMyWorkNavigationTabs, type TabValue } from "@/components/my-work/myW
 import { derivePlannerLoadState } from "@/features/redaktion/components/PlannerBoard/plannerBoardState";
 import { resolvePlannerEditorTarget } from "@/features/redaktion/components/PlannerBoard/editorTarget";
 import {
+  DEFAULT_PLANNER_FILTERS,
+  hasActivePlannerFilters,
+  parsePlannerFilters,
+  plannerFiltersToSearchParams,
+} from "@/features/redaktion/components/PlannerBoard/plannerFilters";
+import { approvalEventLabel, approvalEventTransition, sortApprovalEventsNewestFirst } from "@/features/redaktion/approvalEvents";
+import {
   derivePlannerStatus,
   PLANNER_STATUS_DEFINITIONS,
   plannerStatusColor,
@@ -655,6 +662,62 @@ export const workflowRulesScenario: TestScenario = {
         };
         const ok = Object.values(checks).every(Boolean);
         return { ok, message: ok ? "Das Bearbeitungs-Panel öffnet nur den gewählten Beitrag und schließt sich, sobald er nicht mehr in der Liste steht." : "Panel-Zustand weicht ab.", details: checks };
+      },
+    },
+    {
+      id: "redaktion-filter-url", label: "Redaktion: Filter, Suche und Sortierung stehen in der URL", kind: "logic",
+      run: async () => {
+        const base = new URLSearchParams("tab=redaktion&highlight=post-1");
+        const chosen = {
+          ...DEFAULT_PLANNER_FILTERS,
+          channel: "ch-1",
+          status: "approved",
+          format: "story" as const,
+          search: "  Wahlkreis  ",
+          sort: "campaign_phase" as const,
+        };
+        const encoded = plannerFiltersToSearchParams(chosen, base);
+        const decoded = parsePlannerFilters(encoded);
+        const dirty = new URLSearchParams("tab=redaktion&socialStatus=approved&socialSearch=x&socialSort=topic");
+        const cleared = plannerFiltersToSearchParams(DEFAULT_PLANNER_FILTERS, dirty);
+        const invalid = parsePlannerFilters(new URLSearchParams("socialStatus=unbekannt&socialFormat=video&socialSort=zufall"));
+        const defaults = plannerFiltersToSearchParams(DEFAULT_PLANNER_FILTERS, new URLSearchParams("tab=redaktion"));
+        const checks = {
+          keepsForeignParams: encoded.get("tab") === "redaktion" && encoded.get("highlight") === "post-1",
+          roundTrip: decoded.channel === "ch-1" && decoded.status === "approved"
+            && decoded.format === "story" && decoded.sort === "campaign_phase",
+          trimsSearch: decoded.search === "Wahlkreis",
+          defaultsNotWritten: [...defaults.keys()].every((key) => !key.startsWith("social")),
+          inactiveByDefault: !hasActivePlannerFilters(parsePlannerFilters(defaults)),
+          clearsFilters: !hasActivePlannerFilters(parsePlannerFilters(cleared))
+            && ![...cleared.keys()].some((key) => key.startsWith("social")),
+          invalidFallsBack: invalid.status === "all" && invalid.format === "all" && invalid.sort === "scheduled",
+          activeWhenSet: hasActivePlannerFilters(decoded),
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return { ok, message: ok ? "Filter, Suche und Sortierung überstehen Neuladen und Links; nur gesetzte Werte stehen in der URL." : "URL-Zustand der Board-Filter weicht ab.", details: checks };
+      },
+    },
+    {
+      id: "redaktion-freigabe-verlauf", label: "Redaktion: Freigabeverlauf zeigt Aktionen und Zustandswechsel in Reihenfolge", kind: "logic",
+      run: async () => {
+        const events = [
+          { id: "a", action: "submitted", from_state: "draft", to_state: "pending_approval", created_at: "2026-11-01T09:00:00.000Z" },
+          { id: "b", action: "approved", from_state: "pending_approval", to_state: "approved", created_at: "2026-11-03T09:00:00.000Z" },
+          { id: "c", action: "reopened", from_state: "approved", to_state: "pending_approval", created_at: "2026-11-02T09:00:00.000Z" },
+        ];
+        const sorted = sortApprovalEventsNewestFirst(events).map((event) => event.id);
+        const checks = {
+          labelsComplete: (["submitted", "approved", "rejected", "reopened", "reset"] as const)
+            .every((action) => approvalEventLabel(action).length > 0),
+          unknownActionVisible: approvalEventLabel("unbekannt") === "unbekannt" && approvalEventLabel(null) === "Ereignis",
+          germanTransition: approvalEventTransition(events[0]) === "Entwurf → Angefragt",
+          missingStateTolerated: approvalEventTransition({ from_state: null, to_state: "approved" }) === "Freigegeben",
+          newestFirst: sorted.join(",") === "b,c,a",
+          noMutation: events[0].id === "a" && events[2].id === "c",
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return { ok, message: ok ? "Der Verlauf benennt alle Protokollaktionen, übersetzt Zustände und zeigt die neueste Entscheidung zuerst." : "Freigabeverlauf weicht ab.", details: checks };
       },
     },
     {

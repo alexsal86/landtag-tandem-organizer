@@ -84,7 +84,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 ## Funktionsdetails
 
 ### `redaktion.planner` — Social-Media-Planung
-Plant Beiträge im Kalender, ordnet Kanäle und Varianten zu und führt den Redaktionsstatus. Board, Kalender, Karte und Editor lesen einen gemeinsamen Status; ein Ladefehler zeigt das Board mit Meldung und Wiederholen statt einer leeren Planung. Bearbeiten öffnet als eigenes Seitenpanel mit fest stehender Aktionsleiste statt als Block unter dem Kalender.
+Plant Beiträge im Kalender, ordnet Kanäle und Varianten zu und führt den Redaktionsstatus. Board, Kalender, Karte und Editor lesen einen gemeinsamen Status; ein Ladefehler zeigt das Board mit Meldung und Wiederholen statt einer leeren Planung. Bearbeiten öffnet als eigenes Seitenpanel mit fest stehender Aktionsleiste statt als Block unter dem Kalender. Filter, Suche und Sortierung stehen in der URL und überleben Neuladen und geteilte Links.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -93,7 +93,7 @@ Plant Beiträge im Kalender, ordnet Kanäle und Varianten zu und führt den Reda
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`
 - **Routen:** `/mywork?tab=redaktion`, `/redaktion`
-- **Frontend-Komponenten:** `src/features/redaktion/components/RedaktionFeature.tsx`, `src/features/redaktion/components/PlannerBoard/index.tsx`, `src/features/redaktion/components/PlannerBoard/editorTarget.ts`, `src/features/redaktion/components/PlannerBoard/plannerBoardState.ts`, `src/features/redaktion/components/PlannerCalendarGrid.tsx`
+- **Frontend-Komponenten:** `src/features/redaktion/components/RedaktionFeature.tsx`, `src/features/redaktion/components/PlannerBoard/index.tsx`, `src/features/redaktion/components/PlannerBoard/editorTarget.ts`, `src/features/redaktion/components/PlannerBoard/plannerBoardState.ts`, `src/features/redaktion/components/PlannerBoard/plannerFilters.ts`, `src/features/redaktion/components/PlannerCalendarGrid.tsx`
 - **Services:** `src/features/redaktion/status.ts`
 - **Hooks:** `src/features/redaktion/hooks/useSocialPlannerItems.ts`
 - **Edge Functions:** —
@@ -119,13 +119,14 @@ Plant Beiträge im Kalender, ordnet Kanäle und Varianten zu und führt den Reda
 - Der Ladezustand mit Fehlermeldung und Wiederholen ist als reine Regel im Szenario Geschäftsregeln abgesichert; die Darstellung im Browser prüft kein Test.
 - Statusbezeichnungen, Farben und das Datenbankpaar aus workflow_status und approval_state kommen aus src/features/redaktion/status.ts; ein Test der Darstellung im Browser fehlt.
 - Dass Bearbeiten als Seitenpanel öffnet, ist als reine Regel (Öffnen nur für den gewählten, noch geladenen Beitrag) im Szenario Geschäftsregeln abgesichert; Fokusführung, Breite und Aktionsleiste im Browser prüft kein Test.
+- Der URL-Zustand der Filter ist als reine Regel abgesichert (auch das Zurücksetzen und das Verwerfen ungültiger Werte); dass die Adresszeile beim Tippen im Browser mitläuft, prüft kein Test.
 
 **Offene Prüfpunkte**
 
 - Keine.
 
 ### `redaktion.approval` — Social-Media-Freigabe
-Führt Beiträge durch Freigabe, fordert Änderungen an, protokolliert Entscheidungen und benachrichtigt Beteiligte. Der Reiter Redaktion ist auch in der Abgeordnetenansicht erreichbar, damit Freigaben nicht am fehlenden Zugang scheitern. Freigabe und Rücknahme laufen über denselben Status wie die Planung; eine Ablehnung wird als Änderungswunsch mit Begründung und Frist festgehalten.
+Führt Beiträge durch Freigabe, fordert Änderungen an, protokolliert Entscheidungen und benachrichtigt Beteiligte. Der Reiter Redaktion ist auch in der Abgeordnetenansicht erreichbar, damit Freigaben nicht am fehlenden Zugang scheitern. Freigabe und Rücknahme laufen über denselben Status wie die Planung; eine Ablehnung wird als Änderungswunsch mit Begründung und Frist festgehalten. Der Freigabe-Reiter zeigt das protokollierte Ereignis (wer, wann, Zustandswechsel) aus social_content_approval_events.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -135,7 +136,7 @@ Führt Beiträge durch Freigabe, fordert Änderungen an, protokolliert Entscheid
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`
 - **Routen:** —
 - **Frontend-Komponenten:** —
-- **Services:** `src/features/redaktion/approval.ts`, `src/features/redaktion/status.ts`
+- **Services:** `src/features/redaktion/approval.ts`, `src/features/redaktion/approvalEvents.ts`, `src/features/redaktion/status.ts`
 - **Hooks:** —
 - **Edge Functions:** —
 - **Datenbankfunktionen:** `request_social_post_changes`, `notify_social_post_approved`, `queue_social_content_reapproval`, `reopen_social_content_after_variant_change`, `enforce_social_content_approval_permissions`, `log_social_content_approval_event`
@@ -153,12 +154,15 @@ Führt Beiträge durch Freigabe, fordert Änderungen an, protokolliert Entscheid
 - src/features/redaktion/hooks/useApprovalComments.ts
 - src/components/my-work/myWorkTabs.ts
 - src/features/dashboard/components/MyWorkView.tsx
+- src/features/redaktion/approvalEvents.ts
+- src/features/redaktion/hooks/useApprovalEvents.ts
 
 **Bekannte Einschränkungen**
 
 - Einreichen, Freigeben, Änderungswunsch mit Folgeaufgabe und das automatische Wiederöffnen nach geänderter Kanaltext-Zeile laufen im Selbsttest über die echten Trigger und RPCs samt Protokoll. Freie Kommentare ohne Änderungswunsch, Emoji-Reaktionen, die Push-Zustellung der Meldungen sowie Matrix-Chat und externe Veröffentlichung prüft das Szenario nicht. Den Fallback ohne hinterlegte verantwortliche Person (Aufgabe an die anlegende Person) prüft das Szenario nicht; es setzt von Anfang an eine verantwortliche Person und belegt die Auflösung über profiles.id zur Login-ID.
 - Dass Abgeordnete den Reiter Redaktion in ihrer Ansicht sehen, prüft das Szenario Geschäftsregeln als reine Navigationsregel; ein Browsertest der Abgeordnetenansicht fehlt.
 - Der Editor schreibt Freigabe und Board-Status nur noch gemeinsam über den gewählten Status. Eine Ablehnung ohne Änderungswunsch ist nicht mehr direkt wählbar; das Szenario prüft weiterhin den Weg über request_social_post_changes.
+- Der Freigabeverlauf ist nur lesbar und wird beim Öffnen des Reiters sowie nach Kommentar und Änderungswunsch neu geladen; eine Echtzeit-Aktualisierung des Protokolls ist nicht abonniert. Die Anzeige selbst prüft kein Browsertest.
 
 **Offene Prüfpunkte**
 

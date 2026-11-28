@@ -35,6 +35,14 @@ import type { PlannerFormatFilter, SocialPlannerDraftPayload } from "./types";
 import { inferFormatType } from "./utils";
 import { derivePlannerLoadState } from "./plannerBoardState";
 import { resolvePlannerEditorTarget } from "./editorTarget";
+import {
+  DEFAULT_PLANNER_FILTERS,
+  hasActivePlannerFilters,
+  parsePlannerFilters,
+  plannerFiltersToSearchParams,
+  type PlannerFilters,
+  type PlannerSortValue,
+} from "./plannerFilters";
 import { getErrorMessage } from "@/utils/errorHandler";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
@@ -51,7 +59,7 @@ interface PlannerBoardProps {
 }
 
 export function PlannerBoard({ specialDays = [], topicSidebar }: PlannerBoardProps) {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { users } = useTenantUsers();
   const { topics, createTopic } = useTopicBacklog();
   const { campaigns } = useSocialCampaigns();
@@ -59,14 +67,13 @@ export function PlannerBoard({ specialDays = [], topicSidebar }: PlannerBoardPro
   const { notes, createNote, updateNote, deleteNote } = usePlannerNotes();
   debugConsole.log("[PlannerBoard] render", { hasUsers: !!users, topicsCount: topics?.length, itemsCount: items?.length, channelsCount: channels?.length, loading });
 
-  const [channelFilter, setChannelFilter] = useState<string>("all");
-  const [ownerFilter, setOwnerFilter] = useState<string>("all");
-  const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [formatFilter, setFormatFilter] = useState<PlannerFormatFilter>("all");
-  const [campaignFilter, setCampaignFilter] = useState<string>("all");
-  const [pillarFilter, setPillarFilter] = useState<string>("all");
-  const [tagSearch, setTagSearch] = useState("");
-  const [sortBy, setSortBy] = useState<(typeof SORT_OPTIONS)[number]["value"]>("scheduled");
+  // Filter, Suche und Sortierung stehen in der URL: Neuladen, Zurück und geteilte Links
+  // zeigen dieselbe Ansicht. Die URL bleibt alleinige Quelle, es gibt keinen zweiten Zustand.
+  const filters = useMemo(() => parsePlannerFilters(searchParams), [searchParams]);
+  const updateFilters = useCallback((patch: Partial<PlannerFilters>) => {
+    const nextFilters = { ...parsePlannerFilters(searchParams), ...patch };
+    setSearchParams(plannerFiltersToSearchParams(nextFilters, searchParams), { replace: true });
+  }, [searchParams, setSearchParams]);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [deleteItemId, setDeleteItemId] = useState<string | null>(null);
@@ -94,17 +101,17 @@ export function PlannerBoard({ specialDays = [], topicSidebar }: PlannerBoardPro
   );
 
   const filteredItems = useMemo(() => {
-    const search = tagSearch.trim().toLowerCase();
+    const search = filters.search.trim().toLowerCase();
     const userNames = new Map(users.map((user) => [user.id, user.display_name]));
 
     return items
       .filter((item) => {
-        if (channelFilter !== "all" && !item.channel_ids.includes(channelFilter)) return false;
-        if (ownerFilter !== "all" && item.responsible_user_id !== ownerFilter) return false;
-        if (statusFilter !== "all" && item.workflow_status !== statusFilter) return false;
-        if (formatFilter !== "all" && inferFormatType(item) !== formatFilter) return false;
-        if (campaignFilter !== "all" && item.campaign_id !== campaignFilter) return false;
-        if (pillarFilter !== "all" && item.content_pillar !== pillarFilter) return false;
+        if (filters.channel !== "all" && !item.channel_ids.includes(filters.channel)) return false;
+        if (filters.owner !== "all" && item.responsible_user_id !== filters.owner) return false;
+        if (filters.status !== "all" && item.workflow_status !== filters.status) return false;
+        if (filters.format !== "all" && inferFormatType(item) !== filters.format) return false;
+        if (filters.campaign !== "all" && item.campaign_id !== filters.campaign) return false;
+        if (filters.pillar !== "all" && item.content_pillar !== filters.pillar) return false;
         if (!search) return true;
 
         return (
@@ -116,9 +123,9 @@ export function PlannerBoard({ specialDays = [], topicSidebar }: PlannerBoardPro
       })
       .map((item) => ({ ...item, responsible_user_name: item.responsible_user_id ? userNames.get(item.responsible_user_id) || null : null }))
       .sort((a, b) => {
-        if (sortBy === "topic") return a.topic.localeCompare(b.topic);
-        if (sortBy === "status") return a.workflow_status.localeCompare(b.workflow_status);
-        if (sortBy === "campaign_phase") {
+        if (filters.sort === "topic") return a.topic.localeCompare(b.topic);
+        if (filters.sort === "status") return a.workflow_status.localeCompare(b.workflow_status);
+        if (filters.sort === "campaign_phase") {
           const getPhaseRank = (item: SocialPlannerItem) => {
             if (!item.campaign_start_date || !item.campaign_end_date) return 3;
             const now = new Date();
@@ -135,7 +142,7 @@ export function PlannerBoard({ specialDays = [], topicSidebar }: PlannerBoardPro
         const bTime = b.scheduled_for ? new Date(b.scheduled_for).getTime() : Number.MAX_SAFE_INTEGER;
         return aTime - bTime;
       });
-  }, [items, channelFilter, ownerFilter, statusFilter, formatFilter, campaignFilter, pillarFilter, tagSearch, sortBy, users]);
+  }, [items, filters, users]);
 
   const handleSaveItem = useCallback(async (itemId: string, payload: SocialPlannerDraftPayload) => {
     await updateItem(itemId, payload);
@@ -263,16 +270,7 @@ export function PlannerBoard({ specialDays = [], topicSidebar }: PlannerBoardPro
     }
   }, [deleteItem, deleteItemId, editingItemId, toast]);
 
-  const clearFilters = () => {
-    setChannelFilter("all");
-    setOwnerFilter("all");
-    setStatusFilter("all");
-    setFormatFilter("all");
-    setCampaignFilter("all");
-    setPillarFilter("all");
-    setTagSearch("");
-    setSortBy("scheduled");
-  };
+  const clearFilters = () => updateFilters(DEFAULT_PLANNER_FILTERS);
 
   const handleCalendarScheduleUpdate = useCallback(async (itemId: string, isoDate: string) => {
     try {
@@ -282,7 +280,7 @@ export function PlannerBoard({ specialDays = [], topicSidebar }: PlannerBoardPro
     }
   }, [updateItem, toast]);
 
-  const hasActiveFilters = channelFilter !== "all" || ownerFilter !== "all" || statusFilter !== "all" || formatFilter !== "all" || campaignFilter !== "all" || pillarFilter !== "all" || tagSearch.trim().length > 0 || sortBy !== "scheduled";
+  const hasActiveFilters = hasActivePlannerFilters(filters);
 
   const loadState = derivePlannerLoadState({ loading, error: loadError, itemCount: items.length });
 
@@ -359,28 +357,28 @@ export function PlannerBoard({ specialDays = [], topicSidebar }: PlannerBoardPro
                       </Button>
                     )}
                   </div>
-                  <Select value={channelFilter} onValueChange={setChannelFilter}>
+                  <Select value={filters.channel} onValueChange={(value) => updateFilters({ channel: value })}>
                     <SelectTrigger><SelectValue placeholder="Kanal" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">Alle Kanäle</SelectItem>
                       {channels.map((channel) => <SelectItem key={channel.id} value={channel.id}>{channel.name}</SelectItem>)}
                     </SelectContent>
                   </Select>
-                  <Select value={ownerFilter} onValueChange={setOwnerFilter}>
+                  <Select value={filters.owner} onValueChange={(value) => updateFilters({ owner: value })}>
                     <SelectTrigger><SelectValue placeholder="Verantwortlich" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">Alle Verantwortlichen</SelectItem>
                       {users.map((user) => <SelectItem key={user.id} value={user.id}>{user.display_name}</SelectItem>)}
                     </SelectContent>
                   </Select>
-                  <Select value={statusFilter} onValueChange={setStatusFilter}>
+                  <Select value={filters.status} onValueChange={(value) => updateFilters({ status: value })}>
                     <SelectTrigger><SelectValue placeholder="Status" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">Alle Status</SelectItem>
                       {STATUS_COLUMNS.map((status) => <SelectItem key={status.id} value={status.id}>{status.title}</SelectItem>)}
                     </SelectContent>
                   </Select>
-                  <Select value={formatFilter} onValueChange={(value) => setFormatFilter(value as PlannerFormatFilter)}>
+                  <Select value={filters.format} onValueChange={(value) => updateFilters({ format: value as PlannerFormatFilter })}>
                     <SelectTrigger><SelectValue placeholder="Format" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">Alle Formate</SelectItem>
@@ -388,22 +386,22 @@ export function PlannerBoard({ specialDays = [], topicSidebar }: PlannerBoardPro
                       <SelectItem value="feed">Nur Feed</SelectItem>
                     </SelectContent>
                   </Select>
-                  <Select value={campaignFilter} onValueChange={setCampaignFilter}>
+                  <Select value={filters.campaign} onValueChange={(value) => updateFilters({ campaign: value })}>
                     <SelectTrigger><SelectValue placeholder="Kampagne" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">Alle Kampagnen</SelectItem>
                       {campaigns.map((campaign) => <SelectItem key={campaign.id} value={campaign.id}>{campaign.name}</SelectItem>)}
                     </SelectContent>
                   </Select>
-                  <Select value={pillarFilter} onValueChange={setPillarFilter}>
+                  <Select value={filters.pillar} onValueChange={(value) => updateFilters({ pillar: value })}>
                     <SelectTrigger><SelectValue placeholder="Content-Pillar" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">Alle Pillars</SelectItem>
                       {CONTENT_PILLAR_OPTIONS.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}
                     </SelectContent>
                   </Select>
-                  <Input value={tagSearch} onChange={(event) => setTagSearch(event.target.value)} placeholder="Thema/Tag suchen" />
-                  <Select value={sortBy} onValueChange={(value) => setSortBy(value as (typeof SORT_OPTIONS)[number]["value"])}>
+                  <Input value={filters.search} onChange={(event) => updateFilters({ search: event.target.value })} placeholder="Thema/Tag suchen" />
+                  <Select value={filters.sort} onValueChange={(value) => updateFilters({ sort: value as PlannerSortValue })}>
                     <SelectTrigger><SelectValue placeholder="Sortierung" /></SelectTrigger>
                     <SelectContent>
                       {SORT_OPTIONS.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
