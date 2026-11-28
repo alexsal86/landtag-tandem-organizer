@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { unauthorizedResponse, withSafeHandler } from "../_shared/security.ts";
+import { toExpoPriority } from "../_shared/pushPriority.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.52.0";
 
 interface PushPayload {
@@ -7,7 +8,9 @@ interface PushPayload {
   title: string;
   message: string;
   data?: Record<string, unknown>;
-  priority?: "high" | "normal" | "low";
+  /** Interne Priorität der Meldung (`low` | `medium` | `high` | `urgent`); sie wird
+   *  über _shared/pushPriority in einen Expo-Wert übersetzt. */
+  priority?: string;
   /** Gesetzt, wenn der Aufruf aus der Zustell-Outbox kommt. */
   delivery_id?: string;
   target_id?: string;
@@ -67,7 +70,9 @@ serve(withSafeHandler("dispatch-mobile-push", async (req) => {
       title: body.title,
       body: body.message,
       data: body.data ?? {},
-      priority: body.priority ?? "high",
+      // Expo kennt nur `default` und `high`; die internen Werte `medium` und
+      // `urgent` sind dort ungültig und müssen übersetzt werden.
+      priority: toExpoPriority(body.priority),
     }));
 
     const resp = await fetch("https://exp.host/--/api/v2/push/send", {

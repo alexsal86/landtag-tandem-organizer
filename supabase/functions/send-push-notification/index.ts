@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1'
 import { requireServiceRole, corsHeaders as sharedCorsHeaders } from "../_shared/security.ts";
+import { toWebPushUrgency } from "../_shared/pushPriority.ts";
 
 import { withSafeHandler } from "../_shared/security.ts";
 const corsHeaders = {
@@ -250,7 +251,9 @@ async function sendWebPush(
   payload: string,
   vapidPublicKey: string,
   vapidPrivateKey: CryptoKey,
-  vapidSubject: string
+  vapidSubject: string,
+  // RFC 8030: very-low | low | normal | high – aus der Meldungspriorität abgeleitet.
+  urgency: string
 ): Promise<{ success: boolean; status?: number; error?: string }> {
   try {
     // Parse endpoint URL to get audience
@@ -275,7 +278,7 @@ async function sendWebPush(
         'Content-Encoding': 'aes128gcm',
         'Content-Type': 'application/octet-stream',
         'TTL': '86400',
-        'Urgency': 'normal',
+        'Urgency': urgency,
       },
       body: encrypted.body as unknown as BodyInit,
     });
@@ -445,12 +448,15 @@ serve(withSafeHandler("send-push-notification", async (req) => {
 
     let sentCount = 0;
     let failedCount = 0;
+    // Die Dringlichkeit folgt der Meldung (urgent/high → high, low → low),
+    // statt für jede Meldung „normal“ zu behaupten.
+    const urgency = toWebPushUrgency(body.priority);
 
     for (const sub of subscriptions) {
       console.log(`📤 Sending to user ${sub.user_id}...`);
 
       const result = await sendWebPush(
-        sub, notificationPayload, vapidPublicKey, vapidPrivateKey, vapidSubject
+        sub, notificationPayload, vapidPublicKey, vapidPrivateKey, vapidSubject, urgency
       );
 
       if (result.success) {

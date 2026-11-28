@@ -208,7 +208,7 @@ Versendet E-Mails über zentrale Vorlagen, protokolliert Zustellungen und verarb
 - Zentrale Vorlagenpflege und Versand sind über mehrere Funktionen verteilt; eine vollständige Liste der Absender liegt nicht zentral vor.
 
 ### `integration.push` — Push-Benachrichtigungen
-Stellt Push-Zustellungen über eine persistente Outbox je Meldung, Kanal und Zielgerät ein, verbucht den Status erst nach bestätigtem Versand, wiederholt Fehler mit exponentiellem Backoff und holt für Mobile die Expo-Receipts ab.
+Stellt Push-Zustellungen über eine persistente Outbox je Meldung, Kanal und Zielgerät ein, verbucht den Status erst nach bestätigtem Versand, wiederholt Fehler mit exponentiellem Backoff, holt für Mobile die Expo-Receipts ab und übersetzt die interne Meldungspriorität in gültige Kanalwerte (Expo default/high, Web-Push-Urgency low/normal/high).
 
 - **Kategorie:** integration
 - **Implementierung:** implementiert
@@ -235,6 +235,8 @@ Stellt Push-Zustellungen über eine persistente Outbox je Meldung, Kanal und Zie
 - supabase/migrations/20261128260000_notification_delivery_outbox.sql
 - supabase/functions/dispatch-notification-deliveries/index.ts
 - supabase/functions/check-mobile-push-receipts/index.ts
+- supabase/functions/_shared/pushPriority.ts
+- supabase/functions/_shared/pushPriority.test.ts
 
 **Bekannte Einschränkungen**
 

@@ -98,6 +98,27 @@ Fach-Trigger) warten weiterhin auf den Minutenlauf; sie sind nicht
 zeitkritisch, und ein Anstoß je Meldung würde bei Bündeln viele Aufrufe
 erzeugen.
 
+## Prioritäten
+
+`notifications.priority` ist eine interne Skala (`low`, `medium`, `high`,
+`urgent`) und **kein** Kanalwert. Beide Kanäle übersetzen sie über
+`supabase/functions/_shared/pushPriority.ts`:
+
+| Meldung | Expo (`priority`) | Web Push (`Urgency`) |
+|---|---|---|
+| `urgent` | `high` | `high` |
+| `high` | `high` | `high` |
+| `medium` | `default` | `normal` |
+| `low` | `default` | `low` |
+| unbekannt/leer | `default` | `normal` |
+
+Expo kennt nur zwei Stufen; `default` ist dort gleichbedeutend mit `normal`.
+Unbekannte Werte werden auf `medium` abgebildet statt durchgereicht, damit ein
+Tippfehler keine Meldung verliert. Vorher gingen `medium` und `urgent`
+unübersetzt an Expo, und der Web-Push setzte `Urgency` unabhängig von der
+Meldung fest auf `normal` – eine Frist erreichte das Gerät damit wie eine
+beiläufige Notiz.
+
 ## Retry und Backoff
 
 - Höchstens fünf Versuche je Zustellung.
