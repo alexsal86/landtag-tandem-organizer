@@ -19691,6 +19691,12 @@ export type Database = {
       notification_delivery_health_selftest: { Args: { p_tenant: string }; Returns: Json }
       notification_delivery_cleanup_selftest: { Args: { p_tenant: string }; Returns: Json }
       notification_delivery_permission_selftest: { Args: { p_tenant: string }; Returns: Json }
+      notification_delivery_claim_token_selftest: { Args: { p_tenant: string }; Returns: Json }
+      notification_delivery_receipt_resolution_selftest: { Args: { p_tenant: string }; Returns: Json }
+      resolve_stale_notification_delivery_receipts: {
+        Args: { _max_age?: string | null }
+        Returns: number
+      }
       notification_delivery_verdict: {
         Args: { _delivery_id: string; _at?: string | null }
         Returns: { verdict: string; reason: string; defer_until: string }[]

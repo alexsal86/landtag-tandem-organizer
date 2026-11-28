@@ -5,7 +5,7 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/migrations",
-    "migrationCount": 1040,
+    "migrationCount": 1042,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
@@ -4629,21 +4629,29 @@
         {
           "value": "error",
           "sources": [
-            "check:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
+            "check:supabase/migrations/20261128302000_notification_delivery_receipt_resolution.sql",
             "write:supabase/migrations/20261128260000_notification_delivery_outbox.sql"
           ]
         },
         {
           "value": "ok",
           "sources": [
-            "check:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
+            "check:supabase/migrations/20261128302000_notification_delivery_receipt_resolution.sql",
             "write:supabase/migrations/20261128260000_notification_delivery_outbox.sql"
           ]
         },
         {
           "value": "pending",
           "sources": [
-            "check:supabase/migrations/20261128260000_notification_delivery_outbox.sql"
+            "check:supabase/migrations/20261128302000_notification_delivery_receipt_resolution.sql",
+            "write:supabase/migrations/20261128302000_notification_delivery_receipt_resolution.sql"
+          ]
+        },
+        {
+          "value": "unknown",
+          "sources": [
+            "check:supabase/migrations/20261128302000_notification_delivery_receipt_resolution.sql",
+            "write:supabase/migrations/20261128302000_notification_delivery_receipt_resolution.sql"
           ]
         }
       ],
@@ -4668,6 +4676,18 @@
             "supabase/migrations/20261128260000_notification_delivery_outbox.sql"
           ],
           "guards": []
+        },
+        {
+          "from": [
+            "pending"
+          ],
+          "to": "unknown",
+          "kind": "write",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261128302000_notification_delivery_receipt_resolution.sql"
+          ],
+          "guards": []
         }
       ],
       "guards": [],
@@ -4685,19 +4705,20 @@
           "message": "Kein Spalten-Default und kein literaler INSERT belegt einen Startzustand."
         },
         {
-          "kind": "isoliert",
-          "severity": "info",
+          "kind": "unerreichbar",
+          "severity": "warn",
           "states": [
             "pending"
           ],
-          "message": "Zustände ohne jede Verbindung im belegten Graphen."
+          "message": "Zustände ohne belegten Eingang: weder Startzustand noch Ziel eines Übergangs."
         },
         {
           "kind": "sackgasse",
           "severity": "info",
           "states": [
             "error",
-            "ok"
+            "ok",
+            "unknown"
           ],
           "message": "Zustände mit Eingang, aber ohne belegten ausgehenden Übergang (möglicher Endzustand)."
         },
@@ -4709,14 +4730,6 @@
             "ok"
           ],
           "message": "Schreibvorgänge ohne belegten Ausgangszustand; die Kante bleibt gerichtet, aber ohne Quelle."
-        },
-        {
-          "kind": "unerreichbar",
-          "severity": "info",
-          "states": [
-            "pending"
-          ],
-          "message": "Zustände ohne belegten Eingang; der Graph enthält noch keinen Übergang mit Ausgangszustand, daher keine Aussage über Erreichbarkeit."
         }
       ]
     },

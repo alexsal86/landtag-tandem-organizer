@@ -136,7 +136,7 @@
       "id": "integration.push",
       "subarea": "Benachrichtigungen",
       "name": "Push-Benachrichtigungen",
-      "description": "Stellt Push-Zustellungen über eine persistente Outbox je Meldung, Kanal und Zielgerät ein, verbucht den Status erst nach bestätigtem Versand, wiederholt Fehler mit exponentiellem Backoff, holt für Mobile die Expo-Receipts ab und übersetzt die interne Meldungspriorität in gültige Kanalwerte (Expo default/high, Web-Push-Urgency low/normal/high) schließt Zustellungen ab, deren letzter Versuch abgebrochen ist, prüft vor jedem Versuch erneut, ob die Zustellung noch berechtigt ist (Mitgliedschaft, Gerät, Einstellungen, Ruhezeiten, Entscheidungszustand), und verbucht Rückmeldungen nur für den laufenden Versuch (Versuchskennung statt garantierter Einmalzustellung).",
+      "description": "Stellt Push-Zustellungen über eine persistente Outbox je Meldung, Kanal und Zielgerät ein, verbucht den Status erst nach bestätigtem Versand, wiederholt Fehler mit exponentiellem Backoff, holt für Mobile die Expo-Receipts ab und übersetzt die interne Meldungspriorität in gültige Kanalwerte (Expo default/high, Web-Push-Urgency low/normal/high) schließt Zustellungen ab, deren letzter Versuch abgebrochen ist, prüft vor jedem Versuch erneut, ob die Zustellung noch berechtigt ist (Mitgliedschaft, Gerät, Einstellungen, Ruhezeiten, Entscheidungszustand), und verbucht Rückmeldungen nur für den laufenden Versuch (Versuchskennung statt garantierter Einmalzustellung); ein Receipt belegt die Übergabe an APNs/FCM und wird nach Frist als ungeklärt abgeschlossen.",
       "category": "integration",
       "implementationStatus": "implementiert",
       "integrationStatus": "system",
@@ -151,6 +151,7 @@
         "supabase/migrations/20261128292000_notification_delivery_abandoned_cleanup.sql",
         "supabase/migrations/20261128300000_notification_delivery_permission_recheck.sql",
         "supabase/migrations/20261128301000_notification_delivery_claim_token.sql",
+        "supabase/migrations/20261128302000_notification_delivery_receipt_resolution.sql",
         "supabase/functions/_shared/pushPriority.test.ts"
       ],
       "edgeFunctions": [
@@ -180,6 +181,8 @@
         "settle_notification_deliveries",
         "notification_delivery_permission_selftest",
         "notification_delivery_claim_token_selftest",
+        "resolve_stale_notification_delivery_receipts",
+        "notification_delivery_receipt_resolution_selftest",
         "dispatch_deferred_decision_pushes",
         "track_employee_settings_changes",
         "touch_mobile_push_tokens"

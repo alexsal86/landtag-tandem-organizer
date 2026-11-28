@@ -203,10 +203,50 @@ Expo bestätigt in zwei Stufen:
 2. `check-mobile-push-receipts` läuft alle fünf Minuten, beansprucht offene
    Receipts (`claim_notification_delivery_receipts`) und fragt
    `push/getReceipts` ab. Ergebnis:
-   - `ok` → `receipt_status = 'ok'` (Gerätezustellung belegt)
+   - `ok` → `receipt_status = 'ok'`
    - noch nicht verfügbar → bleibt `pending`, nächste Abfrage nach fünf Minuten
    - Fehler → `receipt_status = 'error'`, Zustellung `failed`; bei
      `DeviceNotRegistered` wird das Gerät deaktiviert.
+
+### Was ein Receipt belegt – und was nicht
+
+Ein erfolgreiches Receipt belegt die **Übergabe an APNs bzw. FCM**. Es belegt
+**nicht**, dass die Meldung auf dem Gerät angezeigt wurde: Betriebssystem und
+Nutzer entscheiden darüber (Fokus-Modus, Stummschaltung, Energiesparmodus,
+Zusammenfassung mehrerer Pushs, deaktivierte Mitteilungen der App). Die Outbox
+formuliert deshalb bewusst „für das Gerät angenommen“ und nicht „zugestellt“.
+
+Damit ist auch die Reichweite der Kennzahlen begrenzt: `receipt_status = 'ok'`
+heißt „der Push-Dienst hat die Meldung angenommen“, nicht „die Person hat sie
+gesehen“. Für „gesehen“ gibt es das Gelesen-Merkmal der Inbox – nicht den Push.
+
+### Frist für nicht verfügbare Receipts
+
+Ein Receipt, das innerhalb der Aufbewahrung von Expo nicht auftaucht, kommt
+auch später nicht. Ohne Frist hätte `claim_notification_delivery_receipts` die
+Zeile endlos alle fünf Minuten erneut angefragt und die Meldung wäre für immer
+„unbestätigt“ geblieben.
+
+Deshalb schließt `resolve_stale_notification_delivery_receipts(_max_age)`
+solche Zeilen ab:
+
+- betroffen sind Mobile-Zustellungen mit `status = 'sent'` und
+  `receipt_status = 'pending'`, deren `sent_at` älter als die Frist ist
+  (Standard: sechs Stunden – deutlich über der üblichen Verfügbarkeit),
+- Ergebnis ist `receipt_status = 'unknown'` mit `receipt_checked_at`; die
+  Zustellung bleibt `sent`, weil das Ticket angenommen war,
+- die Zeile wird nicht weiter abgefragt,
+- eine Frist unter einer Stunde wird mit `22023` abgewiesen.
+
+Die Frist greift an zwei Stellen: `dispatch_notification_receipts` (Minutenriss,
+auch ohne Vault-Konfiguration) und `claim_notification_delivery_receipts` selbst.
+Damit kann keine Zeile weiterlaufen, auch wenn der Cron-Lauf ausfällt.
+
+`unknown` ist ein regulärer Abschluss, kein Fehler: Die Zustelllage zählt solche
+Zeilen nicht mehr als unbestätigt (sie sind abgeschlossen), und der Zustand ist
+an `receipt_status` ablesbar. Wer die Grenze anders ziehen will, ruft
+`resolve_stale_notification_delivery_receipts(interval '…')` mit eigener Frist
+auf.
 
 ## Ruhezeiten und Nachholen
 
@@ -306,7 +346,7 @@ bleiben unverändert.
 | `processing_count` | vom Worker beansprucht (`processing`), Rückmeldung steht aus |
 | `failed_count` | endgültig fehlgeschlagen (5 Versuche, 4xx oder Receipt-Fehler) |
 | `oldest_open_at`, `oldest_open_age_seconds` | Zeitpunkt und Alter der ältesten offenen Zustellung |
-| `urgent_unconfirmed_count` | kritische Meldungen ohne Bestätigung: `pending`/`processing`/`failed` und Mobile-Zustellungen, deren Receipt noch fehlt |
+| `urgent_unconfirmed_count` | kritische Meldungen ohne Bestätigung: `pending`/`processing`/`failed` und Mobile-Zustellungen, deren Receipt noch fehlt (`unknown` zählt nicht – abgeschlossen) |
 | `urgent_unconfirmed_since` | Zeitpunkt der ältesten davon – Grundlage der Warnung |
 
 Mandanten ohne Zustellungen erscheinen nicht; die Oberfläche liest das als
@@ -449,6 +489,23 @@ der Annahme nach und prüft in einer zurückgerollten Transaktion:
 Der Szenario-Schritt heißt `delivery-claim-token`. Nicht geprüft: ein echter
 Push, der doppelt beim Dienst ankommt – der Test belegt nur, dass die zweite
 Rückmeldung nichts mehr ändert, nicht dass der Kanal sie nicht erneut sendet.
+
+### Receipt-Frist
+
+`notification_delivery_receipt_resolution_selftest(p_tenant)` prüft in einer
+zurückgerollten Transaktion:
+
+- eine Mobile-Zustellung mit überfälligem Receipt (sieben Stunden) wird
+  `unknown` und behält `receipt_status`-Zeitstempel sowie `status = 'sent'`,
+- eine frische Zustellung (zwei Minuten) bleibt `pending`,
+- eine bereits bestätigte bleibt `ok`,
+- der Receipt-Abruf nimmt die abgeschlossene Zeile nicht mehr mit, die frische
+  schon,
+- eine Frist unter einer Stunde wird mit `22023` abgewiesen.
+
+Der Szenario-Schritt heißt `delivery-receipts`. Nicht geprüft: ein echter
+`push/getReceipts`-Aufruf und die tatsächliche Anzeige auf einem Gerät – der
+Test belegt nur die Verbuchung der Frist.
 
 Nicht geprüft: ein zweiter echter Mandant mit eigenen Zustellungen (die
 Mandantentrennung belegt die Zeilenzahl der Sicht), echte Push-Zustellungen im
