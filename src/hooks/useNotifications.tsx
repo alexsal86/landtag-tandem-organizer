@@ -8,6 +8,14 @@ import { toast } from './use-toast';
 import { debugConsole } from '@/utils/debugConsole';
 import type { UnknownRecord } from '@/utils/typeSafety';
 import { notify } from "@/lib/notify";
+import {
+  DEFAULT_NOTIFICATION_FILTERS,
+  NOTIFICATION_PAGE_SIZE,
+  notificationPageRange,
+  notificationSearchOr,
+  type NotificationFilters,
+  type NotificationStatusFilter,
+} from '@/features/notifications/historyQuery';
 import { registerAppServiceWorker } from '@/lib/appServiceWorker';
 
 export interface NotificationFeedbackContext {
@@ -118,7 +126,7 @@ type NotificationRow = {
   tenant_id?: string | null;
 };
 
-type NotificationUpdateRow = Pick<NotificationRow, 'id' | 'is_read'>;
+export type { NotificationFilters, NotificationStatusFilter };
 type NotificationInsertPayload = RealtimePostgresChangesPayload<NotificationRow> & { eventType: 'INSERT' };
 type NotificationUpdatePayload = RealtimePostgresChangesPayload<NotificationRow> & { eventType: 'UPDATE' };
 
@@ -184,6 +192,9 @@ export const useNotifications = () => {
   tenantRef.current = tenantId;
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState<number>(0);
+  const [totalCount, setTotalCount] = useState<number>(0);
+  const [page, setPage] = useState<number>(1);
+  const [filters, setFilters] = useState<NotificationFilters>(DEFAULT_NOTIFICATION_FILTERS);
   const [loading, setLoading] = useState<boolean>(false);
   const [pushSupported, setPushSupported] = useState<boolean>(false);
   const [pushPermission, setPushPermission] = useState<NotificationPermission>('default');
@@ -205,14 +216,19 @@ export const useNotifications = () => {
     if (!user || !tenantId) {
       setNotifications([]);
       setUnreadCount(0);
+      setTotalCount(0);
       setLoading(false);
       return;
     }
 
     const scopeTenant = tenantId;
+    const { page: pageIndex, from, to } = notificationPageRange(page);
+    const searchOr = notificationSearchOr(filters.search);
     setLoading(true);
     try {
-      const { data, error } = await supabase
+      // Filter und Blättern passieren in der Datenbank: Die Seite enthält nur
+      // die sichtbaren Zeilen, die Gesamtzahl liefert `count` mit.
+      let listQuery = supabase
         .from('notifications')
         .select(`
           id,
@@ -224,19 +240,47 @@ export const useNotifications = () => {
           created_at,
           navigation_context,
           notification_types(name, label)
-        `)
+        `, { count: 'exact' })
+        .eq('user_id', user.id)
+        .eq('tenant_id', tenantId);
+
+      if (filters.status === 'unread') listQuery = listQuery.eq('is_read', false);
+      if (filters.status === 'read') listQuery = listQuery.eq('is_read', true);
+      if (searchOr) {
+        listQuery = listQuery.or(searchOr);
+      }
+
+      // Der Ungelesen-Zähler ist eine eigene Zählabfrage und damit unabhängig
+      // davon, welche Seite gerade geladen ist oder wie viele Zeilen sie hat.
+      const unreadQuery = supabase
+        .from('notifications')
+        .select('id', { count: 'exact', head: true })
         .eq('user_id', user.id)
         .eq('tenant_id', tenantId)
-        .order('created_at', { ascending: false })
-        .limit(50);
+        .eq('is_read', false);
 
-      if (error) throw error;
+      const [listResult, unreadResult] = await Promise.all([
+        listQuery.order('created_at', { ascending: false }).range(from, to),
+        unreadQuery,
+      ]);
+
+      if (listResult.error) throw listResult.error;
       if (tenantRef.current !== scopeTenant) return;
 
-      const notificationRows: NotificationRow[] = (data ?? []) as NotificationRow[];
-      const mappedNotifications = notificationRows.map(mapNotificationRow);
-      setNotifications(mappedNotifications);
-      setUnreadCount(mappedNotifications.filter((notification: Notification) => !notification.is_read).length);
+      const notificationRows: NotificationRow[] = (listResult.data ?? []) as NotificationRow[];
+      setNotifications(notificationRows.map(mapNotificationRow));
+      setTotalCount(listResult.count ?? notificationRows.length);
+
+      if (unreadResult.error) {
+        debugConsole.error('Error counting unread notifications:', unreadResult.error.message, unreadResult.error);
+      } else if (tenantRef.current === scopeTenant) {
+        setUnreadCount(unreadResult.count ?? 0);
+      }
+
+      // Eine gelöschte letzte Seite darf nicht als leere Historie stehen bleiben.
+      if (pageIndex > 1 && (listResult.count ?? 0) > 0 && from >= (listResult.count ?? 0)) {
+        setPage(1);
+      }
     } catch (error: unknown) {
       if (tenantRef.current !== scopeTenant) return;
       const errorMessage = error instanceof Error ? error.message : String(error);
@@ -252,7 +296,40 @@ export const useNotifications = () => {
       if (tenantRef.current === scopeTenant) setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id, tenantId, toast]);
+  }, [user?.id, tenantId, toast, filters, page]);
+
+  /** Holt die Gesamtzahl ungelesener Meldungen neu aus der Datenbank. */
+  const refreshUnreadCount = useCallback(async (): Promise<void> => {
+    if (!user || !tenantId) {
+      setUnreadCount(0);
+      return;
+    }
+
+    const scopeTenant = tenantId;
+    try {
+      const { count, error } = await supabase
+        .from('notifications')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', user.id)
+        .eq('tenant_id', tenantId)
+        .eq('is_read', false);
+
+      if (error) throw error;
+      if (tenantRef.current === scopeTenant) setUnreadCount(count ?? 0);
+    } catch (error: unknown) {
+      debugConsole.error('Error counting unread notifications:', error);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, tenantId]);
+
+  const changeFilters = useCallback((next: Partial<NotificationFilters>): void => {
+    setFilters((previous: NotificationFilters) => ({ ...previous, ...next }));
+    setPage(1);
+  }, []);
+
+  const changePage = useCallback((next: number): void => {
+    setPage(Math.max(1, next));
+  }, []);
 
   const markAsRead = useCallback(async (notificationId: string): Promise<void> => {
     if (!user || !tenantId) {
@@ -339,8 +416,7 @@ export const useNotifications = () => {
       return;
     }
 
-    const hasUnread = notifications.some((notification: Notification) => !notification.is_read);
-    if (!hasUnread) {
+    if (unreadCount === 0) {
       return;
     }
 
@@ -353,27 +429,17 @@ export const useNotifications = () => {
     setUnreadCount(0);
 
     try {
-      const { data: unreadNotifications, error: fetchError } = await supabase
-        .from('notifications')
-        .select('id, is_read')
-        .eq('user_id', user.id)
-        .eq('tenant_id', tenantId)
-        .eq('is_read', false);
-
-      if (fetchError) throw fetchError;
-
-      const unreadRows: NotificationUpdateRow[] = (unreadNotifications ?? []) as NotificationUpdateRow[];
-      if (unreadRows.length === 0) {
-        return;
-      }
-
+      // Gefiltertes Update statt Liste aller IDs: Die Datenbank markiert auch
+      // Meldungen als gelesen, die gerade auf keiner geladenen Seite stehen.
       const { error } = await supabase
         .from('notifications')
         .update({
           is_read: true,
           read_at: new Date().toISOString(),
         })
-        .in('id', unreadRows.map((notification: NotificationUpdateRow) => notification.id));
+        .eq('user_id', user.id)
+        .eq('tenant_id', tenantId)
+        .eq('is_read', false);
 
       if (error) throw error;
 
@@ -397,13 +463,14 @@ export const useNotifications = () => {
       } else {
         setNotifications(previousNotifications);
         setUnreadCount(previousUnreadCount);
+        void refreshUnreadCount();
 
         notify.error('Fehler', {
           description: 'Benachrichtigungen konnten nicht als gelesen markiert werden.'
 });
       }
     }
-  }, [user, tenantId, toast, notifications, unreadCount, loadNotifications]);
+  }, [user, tenantId, toast, notifications, unreadCount, loadNotifications, refreshUnreadCount]);
 
   const urlBase64ToUint8Array = (base64String: string): Uint8Array => {
     const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -939,6 +1006,12 @@ export const useNotifications = () => {
   return {
     notifications,
     unreadCount,
+    totalCount,
+    page,
+    pageSize: NOTIFICATION_PAGE_SIZE,
+    filters,
+    setPage: changePage,
+    setFilters: changeFilters,
     loading,
     pushSupported,
     pushPermission,

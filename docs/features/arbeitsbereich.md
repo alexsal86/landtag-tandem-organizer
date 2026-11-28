@@ -61,7 +61,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 |---|---|---:|---:|---|
 | `appointment-briefing-lifecycle` | Briefing-Lifecycle (vergeben → Aufgabe → vorlegen → freigeben) | 3 | 5 | — |
 | `decision-lifecycle` | Entscheidungs-Lifecycle (active → open → archived) | 13 | 14 | — |
-| `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | 3 | 17 | — |
+| `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | 3 | 18 | — |
 | `quick-note-lifecycle` | Notizen-Lifecycle (Anlegen → Priorität → Anheften → Aufgabe → Archiv) | 4 | 0 | — |
 | `task-lifecycle` | Aufgaben-Lifecycle (Zuweisung → Frist → Entscheidung → Jour fixe → erledigt) | 6 | 8 | — |
 | `task-stafette-lifecycle` | Aufgaben-Stafette (Am Zug, Wiedervorlage, Freigabe) | 5 | 8 | — |
@@ -134,6 +134,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `notification-inbox` | `access-boundary` | Fremde Benachrichtigungen bleiben unlesbar und unverändert | db | — |
 | `notification-inbox` | `tenant-rpc` | Mandantengebundene Meldung nur im eigenen Büro | db | — |
 | `notification-inbox` | `delivery-outbox` | Zustell-Outbox: Enqueue, Bestätigung, Backoff und Receipt | workflow | — |
+| `notification-inbox` | `history-paging` | Verlauf: Ungelesen-Zähler, Seitenbereich und Suche | logic | — |
 | `notification-inbox` | `delivery-health-rules` | Zustelllage: Schwellen und Warnung | logic | — |
 | `notification-inbox` | `delivery-health` | Zustelllage: Kennzahlen-Sicht je Mandant | workflow | — |
 | `notification-inbox` | `delivery-cleanup` | Zustell-Outbox: abgebrochener letzter Versuch wird beendet | workflow | — |
@@ -245,6 +246,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 15. Ein dauerhaft nicht abrufbares Receipt wird nach sechs Stunden als ungeklärt (unknown) abgeschlossen und nicht weiter abgefragt; frische und bestätigte Receipts bleiben unberührt
 16. Auch der Receipt-Abruf hat eine eigene Kennung: Ein verspätetes Receipt-Ergebnis wird abgewiesen, abgeschlossene Receipts bleiben unverändert und ein abgelöster Abruf deaktiviert kein Gerät
 17. Push-Meldungen zeigen ohne eigene Wahl nur einen neutralen Hinweis; voller Text, neutraler Hinweis und textloser Hinweis sind je Person wählbar, und die Meldung in der App bleibt vollständig
+18. Der Ungelesen-Zähler stammt aus einer eigenen Zählabfrage und nicht aus der geladenen Seite; Blättern und Filtern der Historie übernimmt die Datenbank
 
 ### `quick-note-lifecycle`
 
@@ -503,7 +505,7 @@ Bündelt persönliche Aufgaben und fällige Vorgänge, die Unterschriftenmappe u
 - Keine.
 
 ### `notifications.inbox` — Benachrichtigungen lesen und als gelesen markieren
-Zeigt In-App-Benachrichtigungen, ungelesene Zähler und Deep-Links in den auslösenden Fachbereich; Lesen wird pro Nutzer persistiert. Liste, Ungelesen-Zähler, Realtime-Kanal sowie Gelesen-Markieren und Löschen sind auf den aktiven Mandanten begrenzt; beim Mandantenwechsel werden sie geleert und neu geladen. Meldungen aus dem Client laufen über create_tenant_notification und tragen den Mandanten des Fachobjekts; die Funktion weist Fremdmandanten mit 42501 ab. Jeder clientseitig erzeugte Meldungstyp ist im Büro geseedet und hat ein ausdrückliches Deep-Link-Ziel. Die Kategorie-Schlüssel entsprechen den Anzeige-Gruppen der Einstellungsseite (calendar, cases, documents, editorial, team …).
+Zeigt In-App-Benachrichtigungen, ungelesene Zähler und Deep-Links in den auslösenden Fachbereich; Lesen wird pro Nutzer persistiert. Liste, Ungelesen-Zähler, Realtime-Kanal sowie Gelesen-Markieren und Löschen sind auf den aktiven Mandanten begrenzt; beim Mandantenwechsel werden sie geleert und neu geladen. Meldungen aus dem Client laufen über create_tenant_notification und tragen den Mandanten des Fachobjekts; die Funktion weist Fremdmandanten mit 42501 ab. Jeder clientseitig erzeugte Meldungstyp ist im Büro geseedet und hat ein ausdrückliches Deep-Link-Ziel. Die Kategorie-Schlüssel entsprechen den Anzeige-Gruppen der Einstellungsseite (calendar, cases, documents, editorial, team …). Der Ungelesen-Zähler kommt aus einer eigenen Zählabfrage (head + count) und hängt damit weder an der Seitengröße noch am Filter; die Historie lädt seitenweise (25 je Seite) und filtert nach Status und Suchbegriff in der Datenbank.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -523,7 +525,7 @@ Zeigt In-App-Benachrichtigungen, ungelesene Zähler und Deep-Links in den auslö
 - **Unit-Tests:** —
 - **Integrationstests:** —
 - **Browser-Tests:** —
-- **Dokumentation:** `docs/ci-quality-gates.md`, `docs/tenant-notifications.md`
+- **Dokumentation:** `docs/ci-quality-gates.md`, `docs/tenant-notifications.md`, `docs/notification-history.md`
 
 **Nachweise im Quellcode**
 
@@ -533,10 +535,11 @@ Zeigt In-App-Benachrichtigungen, ungelesene Zähler und Deep-Links in den auslö
 - scripts/check-notification-types.mjs
 - src/features/selftest/notificationTypeExpectations.ts
 - supabase/migrations/20261128214000_create_tenant_notification.sql
+- src/features/notifications/historyQuery.ts
 
 **Bekannte Einschränkungen**
 
-- Erzeugen, Gelesen-Markieren und Zurücksetzen laufen über die Inbox-Tabelle; die Zustellung je Fach-Trigger (Aufgaben, Termine, Nachrichten, Freigaben) sowie Push und Oberfläche prüft das Szenario nicht. Die mandantenscharfe Begrenzung von Liste, Zähler und Realtime ist eine Client-Regel und wird dort nicht geprüft. Der Schritt notification-types prüft nur die Existenz der Typen im Büro, nicht ihre Auslösung; check:notification-types prüft Seed, Client-Aufrufe und Deep-Link-Ziele statisch.
+- Erzeugen, Gelesen-Markieren und Zurücksetzen laufen über die Inbox-Tabelle; die Zustellung je Fach-Trigger (Aufgaben, Termine, Nachrichten, Freigaben) sowie Push und Oberfläche prüft das Szenario nicht. Die mandantenscharfe Begrenzung von Liste, Zähler und Realtime ist eine Client-Regel und wird dort nicht geprüft. Der Schritt notification-types prüft nur die Existenz der Typen im Büro, nicht ihre Auslösung; check:notification-types prüft Seed, Client-Aufrufe und Deep-Link-Ziele statisch. Blättern, Zähler und Suche prüft der Selbsttest nur als reine Rechnung (Seitenbereich, Seitenzahl, Suchausdruck); Abfrageergebnis, Zählwert und Oberfläche prüft er nicht.
 
 **Offene Prüfpunkte**
 

@@ -49,6 +49,10 @@ class MockQueryBuilder {
 
   order = vi.fn((_column: string, _options?: unknown) => this);
 
+  range = vi.fn((_from: number, _to: number) => this);
+
+  or = vi.fn((_expression: string) => this);
+
   returns = vi.fn(() => this);
 
   single = vi.fn(() => Promise.resolve(this.resolve()));

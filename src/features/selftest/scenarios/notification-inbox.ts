@@ -6,6 +6,9 @@ import { describeError } from "../verify";
 import {
   assessDeliveryHealth, normalizeDeliveryHealth, type DeliveryHealthRow,
 } from "@/features/notifications/deliveryHealth";
+import {
+  NOTIFICATION_PAGE_SIZE, notificationPageCount, notificationPageRange, notificationSearchOr,
+} from "@/features/notifications/historyQuery";
 
 const tag = (run: string, label: string) => `${SELFTEST_PREFIX} ${label} (${run})`;
 
@@ -33,6 +36,7 @@ export const notificationInboxScenario: TestScenario = {
     "Ein dauerhaft nicht abrufbares Receipt wird nach sechs Stunden als ungeklärt (unknown) abgeschlossen und nicht weiter abgefragt; frische und bestätigte Receipts bleiben unberührt",
     "Auch der Receipt-Abruf hat eine eigene Kennung: Ein verspätetes Receipt-Ergebnis wird abgewiesen, abgeschlossene Receipts bleiben unverändert und ein abgelöster Abruf deaktiviert kein Gerät",
     "Push-Meldungen zeigen ohne eigene Wahl nur einen neutralen Hinweis; voller Text, neutraler Hinweis und textloser Hinweis sind je Person wählbar, und die Meldung in der App bleibt vollständig",
+    "Der Ungelesen-Zähler stammt aus einer eigenen Zählabfrage und nicht aus der geladenen Seite; Blättern und Filtern der Historie übernimmt die Datenbank",
   ],
   limitations: [
     "Die Zustellung je Fach-Trigger (Aufgaben, Termine, Nachrichten, Freigaben) prüft das Szenario nicht; es erzeugt seine Benachrichtigung direkt über die Inbox-Tabelle.",
@@ -46,6 +50,7 @@ export const notificationInboxScenario: TestScenario = {
     "Die Receipt-Kennung belegt nur, dass ein verspäteter Abruf nichts mehr ändert; ein echter Receipt-Abruf gegen Expo läuft im Selbsttest nicht.",
     "Der Sofort-Anstoß wird über seine Entscheidung geprüft (kritischer Typ, offene Zustellung, kein zweiter Anspruch); der HTTP-Aufruf an den Worker entsteht im Selbsttest nicht, weil die Transaktion zurückgerollt wird.",
     "Der Vertraulichkeitsmodus wird an der Übergabe an die Kanäle geprüft (Titel und Text im Claim); wie ein Sperrbildschirm die gekürzte Meldung tatsächlich darstellt, prüft kein Test.",
+    "Der Schritt zur Historie prüft nur die reine Rechnung (Seitenbereich, Seitenzahl, Suchfilter); die Abfragen gegen Supabase, das Zählergebnis und die Oberfläche führt kein Selbsttest aus.",
     "Die Warnung der Zustelllage ist eine Anzeige im System-Puls; sie versendet selbst keine Meldung an einen Administrator.",
     "Die Kennzahlen-Sicht prüft nur den eigenen Mandanten; ein zweiter echter Mandant mit eigenen Zustellungen wird nicht angelegt, die Trennung belegt nur die Zeilenzahl der Sicht für das angemeldete Konto.",
     "Die Bereinigung hängender Zustellungen wird über ihr Zeitverhalten geprüft (junge Lease schont, abgelaufene Lease beendet); ein echter Worker-Absturz und ein echter Cron-Lauf entstehen dabei nicht.",
@@ -257,6 +262,33 @@ export const notificationInboxScenario: TestScenario = {
             ? "Zustellzeilen entstehen je Kanal und Gerät, der Status folgt der Kanalrückmeldung, Fehlversuche warten mit Backoff und Mobile-Receipts entscheiden über die Gerätezustellung."
             : report?.message ?? "Die Outbox-Prüfung ist fehlgeschlagen.",
           details: report?.checks ?? null,
+        };
+      },
+    },
+    {
+      id: "history-paging", label: "Verlauf: Ungelesen-Zähler, Seitenbereich und Suche", kind: "logic",
+      run: async () => {
+        // Die Zahlen kommen aus der Datenbank; hier zählt nur die reine Rechnung.
+        const first = notificationPageRange(1);
+        const third = notificationPageRange(3);
+        const clamped = notificationPageRange(0);
+        const search = notificationSearchOr("  Frist, 40 %  ");
+
+        const checks = {
+          firstPage: first.page === 1 && first.from === 0 && first.to === NOTIFICATION_PAGE_SIZE - 1,
+          thirdPage: third.from === 2 * NOTIFICATION_PAGE_SIZE && third.to === 3 * NOTIFICATION_PAGE_SIZE - 1,
+          neverBelowFirst: clamped.page === 1 && clamped.from === 0,
+          pageCount: notificationPageCount(120) === 5 && notificationPageCount(0) === 1,
+          searchSeparators: search === "title.ilike.%Frist 40%,message.ilike.%Frist 40%",
+          emptySearch: notificationSearchOr("   ") === null,
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return {
+          ok,
+          message: ok
+            ? "Seiten sind 1-basiert und höchstens so groß wie die Seitengröße, der leere Verlauf bleibt Seite 1 von 1, und Suchbegriffe mit Filterzeichen werden entschärft."
+            : "Seitenbereich, Seitenzahl oder Suchfilter weichen von der vereinbarten Rechnung ab.",
+          details: checks,
         };
       },
     },

@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef } from 'react';
+import { useState, useMemo, useRef, useEffect } from 'react';
 import type { ChangeEvent, MouseEvent, JSX } from 'react';
 import { formatDistanceToNow, format } from 'date-fns';
 import { de } from 'date-fns/locale';
@@ -395,37 +395,45 @@ function NotificationDisplaySettings(): JSX.Element {
 }
 
 export function NotificationsPage(): JSX.Element {
-  const { notifications, unreadCount, markAsRead, markAllAsRead, deleteNotification } = useNotifications();
+  const {
+    notifications,
+    unreadCount,
+    totalCount,
+    page,
+    pageSize,
+    filters,
+    setPage,
+    setFilters,
+    loading,
+    markAsRead,
+    markAllAsRead,
+    deleteNotification,
+  } = useNotifications();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<NotificationsPageTab>('all');
-  const [filterStatus, setFilterStatus] = useState<NotificationFilterStatus>('all');
-  const [searchQuery, setSearchQuery] = useState('');
+  // Das Eingabefeld bleibt sofort bedienbar; gesucht wird serverseitig, deshalb
+  // erst nach kurzer Pause, damit nicht jede Tasteneingabe eine Abfrage auslöst.
+  const [searchQuery, setSearchQuery] = useState(filters.search);
+  const pageCount = Math.max(1, Math.ceil(totalCount / pageSize));
 
-  const filteredNotifications = useMemo(() => {
-    let filtered = notifications;
-    if (filterStatus === 'unread') filtered = filtered.filter((notification: Notification) => !notification.is_read);
-    if (filterStatus === 'read') filtered = filtered.filter((notification: Notification) => notification.is_read);
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      filtered = filtered.filter((notification: Notification) =>
-        notification.title.toLowerCase().includes(q) ||
-        notification.message.toLowerCase().includes(q)
-      );
-    }
-    return filtered;
-  }, [notifications, filterStatus, searchQuery]);
+  useEffect(() => {
+    const timer = setTimeout(() => setFilters({ search: searchQuery }), 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery, setFilters]);
 
   const notificationsStatusText = useMemo(() => {
-    const basis = `${filteredNotifications.length} von ${notifications.length} Benachrichtigungen sichtbar.`;
-    if (searchQuery.trim()) {
-      return `${basis} Suchbegriff: ${searchQuery.trim()}.`;
+    if (totalCount === 0) {
+      return 'Keine Benachrichtigungen gefunden.';
     }
-    if (filterStatus !== 'all') {
-      const filterLabel = filterStatus === 'unread' ? 'Ungelesen' : 'Gelesen';
-      return `${basis} Filter: ${filterLabel}.`;
+    const parts = [`${notifications.length} von ${totalCount} Benachrichtigungen auf Seite ${page} von ${pageCount} sichtbar.`];
+    if (filters.search.trim()) {
+      parts.push(`Suchbegriff: ${filters.search.trim()}.`);
     }
-    return basis;
-  }, [filteredNotifications.length, notifications.length, searchQuery, filterStatus]);
+    if (filters.status !== 'all') {
+      parts.push(`Filter: ${filters.status === 'unread' ? 'Ungelesen' : 'Gelesen'}.`);
+    }
+    return parts.join(' ');
+  }, [notifications.length, totalCount, page, pageCount, filters.search, filters.status]);
 
   return (
     <div className="p-6">
@@ -468,9 +476,9 @@ export function NotificationsPage(): JSX.Element {
                   className="pl-10"
                 />
               </div>
-              <Select value={filterStatus} onValueChange={(value: string) => {
+              <Select value={filters.status} onValueChange={(value: string) => {
                 if (isNotificationFilterStatus(value)) {
-                  setFilterStatus(value);
+                  setFilters({ status: value });
                 }
               }}>
                 <SelectTrigger className="w-40">
@@ -497,16 +505,18 @@ export function NotificationsPage(): JSX.Element {
             {/* Notification list */}
             <Card>
               <CardContent className="p-0">
-                {filteredNotifications.length === 0 ? (
+                {notifications.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-12 text-center">
                     <Bell className="h-10 w-10 text-muted-foreground mb-3" />
                     <p className="text-muted-foreground">
-                      {searchQuery ? 'Keine Benachrichtigungen gefunden' : 'Keine Benachrichtigungen vorhanden'}
+                      {filters.status !== 'all' || filters.search.trim()
+                        ? 'Keine Benachrichtigungen gefunden'
+                        : 'Keine Benachrichtigungen vorhanden'}
                     </p>
                   </div>
                 ) : (
                   <div className="divide-y">
-                    {filteredNotifications.map((notification: Notification) => {
+                    {notifications.map((notification: Notification) => {
                       const Icon = getNotificationIcon(notification.notification_types?.name || 'default');
                       const notificationData = notification.data ?? null;
                       return (
@@ -581,6 +591,35 @@ export function NotificationsPage(): JSX.Element {
                 )}
               </CardContent>
             </Card>
+
+            {/* Serverseitiges Blättern: die Zahlen kommen aus der Datenbank. */}
+            <div className="flex items-center justify-between gap-3 mt-4">
+              <p className="text-xs text-muted-foreground">
+                {totalCount === 0
+                  ? 'Keine Benachrichtigungen'
+                  : `Seite ${page} von ${pageCount} · ${totalCount} ${totalCount === 1 ? 'Benachrichtigung' : 'Benachrichtigungen'}`}
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPage(page - 1)}
+                  disabled={loading || page <= 1}
+                >
+                  <ArrowDownRight className="h-4 w-4 mr-1 rotate-45" />
+                  Zurück
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPage(page + 1)}
+                  disabled={loading || page >= pageCount}
+                >
+                  Weiter
+                  <ArrowUpRight className="h-4 w-4 ml-1" />
+                </Button>
+              </div>
+            </div>
           </TabsContent>
 
           <TabsContent value="settings">
