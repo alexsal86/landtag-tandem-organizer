@@ -211,10 +211,9 @@ export function NotesArchive({ refreshTrigger, onRestore }: NotesArchiveProps) {
 
   const handlePermanentDelete = async (noteId: string) => {
     try {
-      const { error } = await supabase
-        .from("quick_notes")
-        .delete()
-        .eq("id", noteId).eq("tenant_id", currentTenant?.id ?? "");
+      // Endgültig löschen geht nur über die RPC: Clients haben kein DELETE-Recht,
+      // und die RPC prüft Eigentum und Papierkorb-Zustand.
+      const { error } = await supabase.rpc("purge_quick_note_with_links", { p_note_id: noteId });
 
       if (error) throw error;
       notify.success("Notiz endgültig gelöscht");

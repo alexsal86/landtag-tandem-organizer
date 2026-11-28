@@ -282,18 +282,22 @@ export const quickNoteLifecycleScenario: TestScenario = {
           p_tenant_id: ctx.tenantId, p_note_id: id, p_operation_id: crypto.randomUUID(), p_actor_id: ctx.userId,
           p_title: title, p_content: "<p>veralteter Stand</p>", p_base_revision: (current.revision ?? 0) - 1,
         });
+        const purgeActive = await supabase.rpc("purge_quick_note_with_links", { p_note_id: id });
+        const hardDelete = await supabase.from("quick_notes").delete().eq("id", id).select();
         const checks = {
           contentDirectDenied: denied(directContent),
           versionInsertDenied: denied(directVersion),
           receiptInsertDenied: denied(directReceipt),
           staleRevisionRejected: stale.error?.code === "PT409",
+          purgeOnlyTrash: Boolean(purgeActive.error) && /Papierkorb/.test(purgeActive.error?.message ?? ""),
+          hardDeleteDenied: denied(hardDelete),
         };
         const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
         const ok = failed.length === 0;
         return {
           ok,
           message: ok
-            ? "Inhalte sind nur über save_quick_note schreibbar; Historie und Quittungen sind für Clients gesperrt, veraltete Stände werden als Konflikt abgewiesen."
+            ? "Inhalte sind nur über save_quick_note schreibbar; Historie und Quittungen sind für Clients gesperrt, veraltete Stände werden als Konflikt abgewiesen. Endgültig löscht nur die RPC, und nur Notizen im Papierkorb."
             : `Schreibpfad weicht ab: ${failed.join(", ")}.`,
           details: {
             checks,
@@ -302,6 +306,8 @@ export const quickNoteLifecycleScenario: TestScenario = {
               directVersion: directVersion.error?.message,
               directReceipt: directReceipt.error?.message,
               stale: stale.error?.message,
+              purgeActive: purgeActive.error?.message,
+              hardDelete: hardDelete.error?.message,
             },
           },
         };

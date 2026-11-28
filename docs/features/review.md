@@ -343,7 +343,8 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 ### `quicknotes.manage`
 
 - Inhalt und Titel sind für Clients nur über save_quick_note schreibbar (Spaltenrechte); jede Inhaltsänderung erzeugt eine Versionszeile. Metadaten laufen über update_quick_note mit Revisionsvergleich.
-- Verknüpfungs-, Jour-fixe-, Besprechungs- und Papierkorbpfade schreiben weiterhin direkt auf erlaubte Spalten, weil sie unter Invoker-RLS laufen müssen; sie können Inhalt, Eigentümer, Mandant und Revision nicht ändern.
+- Verknüpfungs-, Jour-fixe- und Besprechungspfade schreiben weiterhin direkt auf erlaubte Spalten, weil sie unter Invoker-RLS laufen müssen; sie können Inhalt, Eigentümer, Mandant und Revision nicht ändern.
+- Der Papierkorb setzt deleted_at und permanent_delete_at als schmales Spaltenupdate; update_quick_note nimmt nur aktive Notizen an. Wiederherstellen und Friständern im Archiv nutzen deshalb die Spaltenrechte, endgültig löscht nur purge_quick_note_with_links (eigene Notiz im Papierkorb, Verknüpfungen bleiben).
 - Versionshistorie und Schreibquittungen sind für Clients nur lesbar; schreiben darf sie ausschließlich die SECURITY-DEFINER-Funktion save_quick_note.
 - Das Szenario prüft den Lebenszyklus, nicht jede Teilen-Variante.
 - Die Meldungstypen note_follow_up und quick_note_shared werden je Mandant per Migration nachgezogen und für neue Mandanten per Tenant-Trigger angelegt; der Selbsttest prüft nur den aktuellen Mandanten.

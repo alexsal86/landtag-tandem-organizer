@@ -76,6 +76,9 @@ await db.exec(singleWritePath); await db.exec(singleWritePath);
 // Metadaten tragen jetzt eine Vorgangskennung und sind wiederholungssicher.
 const metadataOffline = await readFile(new URL('../supabase/migrations/20261128320000_quick_note_metadata_offline.sql', import.meta.url), 'utf8');
 await db.exec(metadataOffline); await db.exec(metadataOffline);
+// Endgültiges Löschen aus dem Papierkorb ist ein eigener, geprüfter Weg.
+const trashAndPurge = await readFile(new URL('../supabase/migrations/20261128330000_quick_note_trash_and_purge.sql', import.meta.url), 'utf8');
+await db.exec(trashAndPurge); await db.exec(trashAndPurge);
 let passed = 0;
 const test = async (name, work) => { await work(); passed++; console.log(`PASS ${name}`); };
 const actor = async user => db.exec(`reset role; set role authenticated; set test.uid='${user ?? ''}';`);
@@ -193,6 +196,19 @@ await test('metadata patches are idempotent, need the current revision and rejec
  await assert.rejects(patch(id(304), a, 5, '{"content":"umgang"}'), /Nicht erlaubte Felder/);
  await assert.rejects(patch(id(305), a, 5, '{"revision":99}'), /Nicht erlaubte Felder/);
  await assert.rejects(db.exec(`update quick_notes set revision=99 where id='${n1}'`), /permission denied/);
+});
+await test('Papierkorb ist ein Spaltenupdate; endgültig löschen nur über die RPC', async () => {
+ const created = await save({note:id(43),op:id(107),create:true,title:'Papierkorb'});
+ const base = created.revision;
+ const trashed = JSON.parse(JSON.stringify(await value(`select update_quick_note('${t1}','${id(43)}','${id(307)}','${a}',${base},'{"deleted_at":"2026-11-28T11:00:00Z","permanent_delete_at":"2026-12-28T11:00:00Z"}'::jsonb) as value`)));
+ assert.ok(trashed.deleted_at,'Der Papierkorb setzt deleted_at'); assert.ok(trashed.permanent_delete_at);
+ await assert.rejects(value(`select update_quick_note('${t1}','${id(43)}','${id(308)}','${a}',${trashed.revision},'{"deleted_at":"2026-11-28T12:00:00Z"}'::jsonb) as value`),
+   /Keine Bearbeitungsberechtigung/);
+ await assert.rejects(value(`select purge_quick_note_with_links('${n1}') as value`), /Nur eigene Notizen im Papierkorb/);
+ await assert.rejects(db.exec(`delete from quick_notes where id='${id(43)}'`), /permission denied/);
+ await value(`select purge_quick_note_with_links('${id(43)}') as value`);
+ assert.equal(await value(`select count(*)::int as value from quick_notes where id='${id(43)}'`),0);
+ assert.equal(await value(`select count(*)::int as value from quick_note_versions where note_id='${id(43)}'`),0,'Versionen hängen an der Notiz');
 });
 await db.exec(`reset role; create function test_reject_delete() returns trigger language plpgsql as $$ begin if new.deleted_at is not null then raise exception 'simulated final failure'; end if; return new; end $$;
 create trigger reject_delete before update on quick_notes for each row execute function test_reject_delete();`);

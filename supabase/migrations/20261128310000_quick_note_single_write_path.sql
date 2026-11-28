@@ -20,8 +20,16 @@
 --  5. Der Trigger verbietet Revisionssprünge und -rückschritte (PT409).
 --
 -- Direkte Metadatenupdates bleiben für die Pfade erlaubt, die unter Invoker-RLS
--- laufen müssen (Verknüpfungen, Jour fixe, Besprechungsergebnis, Papierkorb);
+-- laufen müssen (Verknüpfungen, Jour fixe, Besprechungsergebnis);
 -- sie können Inhalt, Eigentümer, Mandant und Revision nicht berühren.
+--
+-- Der Papierkorb ist bewusst kein Löschen: `deleted_at` und
+-- `permanent_delete_at` bleiben als schmaler Spaltenweg schreibbar (Archiv:
+-- Wiederherstellen, Frist ändern), und `update_quick_note` setzt dieselben
+-- Felder für aktive Notizen. Eine Zeile entfernt nur
+-- `purge_quick_note_with_links` (eigene Notiz im Papierkorb);
+-- `delete_quick_note_with_links` verschiebt eine aktive Notiz in den Papierkorb
+-- und behandelt dabei verknüpfte Aufgabe, Entscheidung, Vorgang oder Besprechung.
 
 -- 1. Inhalte und Identität sind keine direkten Schreibfelder mehr.
 revoke update on public.quick_notes from authenticated, anon;
@@ -32,7 +40,9 @@ grant update (
   pending_for_jour_fixe, permanent_delete_at, priority_level, tags, task_archived_info,
   task_id, topic_backlog_id
 ) on public.quick_notes to authenticated;
--- Löschen geht nur über delete_quick_note_with_links (räumt Verknüpfungen mit ab).
+-- Kein direktes DELETE: aktive Notizen verschiebt delete_quick_note_with_links in
+-- den Papierkorb (mit Verknüpfungsbehandlung), endgültig entfernt
+-- purge_quick_note_with_links (20261128330000) nur eigene Notizen im Papierkorb.
 revoke delete on public.quick_notes from authenticated, anon;
 
 -- 2. Nur die Schreib-RPC legt Versionen und Quittungen an.

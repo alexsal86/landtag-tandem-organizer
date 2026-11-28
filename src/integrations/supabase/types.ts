@@ -19812,6 +19812,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      purge_quick_note_with_links: {
+        Args: { p_note_id: string }
+        Returns: undefined
+      }
       delete_team_fun_facts: { Args: { p_tenant: string }; Returns: undefined }
       delete_weekly_answer: {
         Args: { p_tenant: string; p_week: string }

@@ -162,16 +162,26 @@ vorab hinterlegte Quittung konnte einen Schreibvorgang vortäuschen.
 | Schreibart | Weg | Prüfung |
 | --- | --- | --- |
 | Inhalt und Titel (`title`, `content`) | ausschließlich `save_quick_note` | Revisionsvergleich, Version je Änderung, Belegquittung |
-| Metadaten der Notizoberfläche (pinnen, Farbe, Priorität, Archiv, Wiedervorlage, Papierkorb, Verknüpfung) | `update_quick_note(p_tenant_id, p_note_id, p_operation_id, p_actor_id, p_base_revision, p_patch)` | Revisionsvergleich, Feld-Whitelist, Zugriffsprüfung, Vorgangsquittung |
-| Verknüpfungspflege, Jour fixe, Besprechungsergebnis, Papierkorb | direkte Spaltenupdates unter Invoker-RLS | Spaltenrechte ohne `title`, `content`, `revision`, `user_id`, `tenant_id`; Trigger prüft Mandantenbezug und Feldgrenzen |
+| Metadaten der Notizoberfläche (pinnen, Farbe, Priorität, Archiv, Wiedervorlage, Verknüpfung) | `update_quick_note(p_tenant_id, p_note_id, p_operation_id, p_actor_id, p_base_revision, p_patch)` | Revisionsvergleich, Feld-Whitelist, Zugriffsprüfung, Vorgangsquittung; **nur aktive Notizen** (`deleted_at is null`) |
+| Verknüpfungspflege, Jour fixe, Besprechungsergebnis | direkte Spaltenupdates unter Invoker-RLS | Spaltenrechte ohne `title`, `content`, `revision`, `user_id`, `tenant_id`; Trigger prüft Mandantenbezug und Feldgrenzen |
+| Papierkorb – **kein Löschen** | `update_quick_note` bei aktiven Notizen; im Archiv schmale Spaltenupdates auf `deleted_at` und `permanent_delete_at` (Wiederherstellen, Frist ändern) | `deleted_at`/`permanent_delete_at` sind absichtlich direkt schreibbar; die Zeile bleibt bestehen |
+| In den Papierkorb mit Verknüpfungsbehandlung | `delete_quick_note_with_links` | setzt `deleted_at`/`permanent_delete_at`, behandelt optional Aufgabe, Entscheidung, Vorgang und Besprechung – löscht keine Zeile |
+| Endgültig löschen | `purge_quick_note_with_links` | nur die eigene Notiz und nur im Papierkorb; Verknüpfungen bleiben bestehen; direktes `delete` ist entzogen |
 | Versionshistorie, Schreibquittungen | nur innerhalb von `save_quick_note` | Clients haben ausschließlich `select`; `insert`, `update`, `delete` sind entzogen |
-| Löschen | `delete_quick_note_with_links` | räumt Verknüpfungen mit ab; direktes `delete` ist entzogen |
 
 Weitere Regeln:
 
 - Der Revisionsstand ist unteilbar: Der Trigger lehnt Rückschritte und Sprünge
   mit `PT409` und der Marke `NOTE_CONFLICT` ab. `revision` ist für Clients keine
   schreibbare Spalte.
+- Der Papierkorb ist kein Löschen, sondern ein Zustand aus `deleted_at` und
+  `permanent_delete_at`. `update_quick_note` nimmt deshalb nur aktive Notizen an;
+  Wiederherstellen und Friständerung im Archiv laufen über die schmalen
+  Spaltenrechte. Diese Ausnahme ist gewollt und im PGlite-Harness festgehalten.
+- Eine Zeile entfernt ausschließlich `purge_quick_note_with_links` (eigene Notiz
+  im Papierkorb). `delete_quick_note_with_links` verschiebt eine aktive Notiz in
+  den Papierkorb und behandelt dabei Verknüpfungen; ein direktes `delete` bleibt
+  entzogen.
 - `update_quick_note` nimmt nur die Metadatenfelder an. `title`, `content`,
   `revision`, `user_id` und `tenant_id` im Patch werden mit „Nicht erlaubte
   Felder“ abgewiesen; Inhalte gehören in `save_quick_note`.
