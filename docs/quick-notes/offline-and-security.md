@@ -1,5 +1,7 @@
 # Quick Notes: storage, synchronization and tenant boundaries
 
+Wachstum, Pagination, Aufbewahrung und Suche: [scaling.md](./scaling.md).
+
 ## Behavior
 
 - TanStack Query shares a cache keyed by authenticated user and selected tenant.

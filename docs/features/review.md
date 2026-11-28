@@ -348,6 +348,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Das Szenario prüft den Lebenszyklus, nicht jede Teilen-Variante.
 - Die Meldungstypen note_follow_up und quick_note_shared werden je Mandant per Migration nachgezogen und für neue Mandanten per Tenant-Trigger angelegt; der Selbsttest prüft nur den aktuellen Mandanten.
 - Freigabe-Meldungen entstehen per Trigger auf quick_note_shares im Mandanten der Notiz. Erwähnungen in Vorgangs-Interaktionen meldet der Trigger auf case_item_interactions ebenfalls dort, wo der Vorgang liegt.
+- Wachstum: list_quick_notes lädt alle aktiven Notizen ohne Pagination, Versionen und Schreibquittungen haben keine Aufbewahrungsfrist, der Papierkorb wird nicht geleert und die Notizsuche filtert im Client. Schwellen und Stufenplan in docs/quick-notes/scaling.md; nichts davon ist umgesetzt.
 
 ### `quicknotes.offline`
 

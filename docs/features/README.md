@@ -15,7 +15,7 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | Teilweise implementiert | 2 |
 | Deaktiviert | 0 |
 | Potenziell verwaist | 0 |
-| Prüfkandidaten (offene Punkte) | 52 |
+| Prüfkandidaten (offene Punkte) | 53 |
 | Funktionen mit Selbsttest | 156 |
 | Funktionen mit Unit-Test | 72 |
 | Funktionen mit Integrationstest | 7 |

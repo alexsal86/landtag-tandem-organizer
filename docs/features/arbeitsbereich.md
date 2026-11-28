@@ -655,7 +655,7 @@ Erfasst Notizen mit Priorität, Anheften, Verknüpfungen zu Entscheidungen und A
 
 **Offene Prüfpunkte**
 
-- Keine.
+- Wachstum: list_quick_notes lädt alle aktiven Notizen ohne Pagination, Versionen und Schreibquittungen haben keine Aufbewahrungsfrist, der Papierkorb wird nicht geleert und die Notizsuche filtert im Client. Schwellen und Stufenplan in docs/quick-notes/scaling.md; nichts davon ist umgesetzt.
 
 ### `quicknotes.offline` — Offline-Synchronisation für Schnellnotizen
 Hält Notizen lokal vor, synchronisiert Schreibvorgänge mit Belegquittungen und zeigt den Sync-Status an.
