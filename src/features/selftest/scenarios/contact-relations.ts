@@ -64,6 +64,7 @@ export const contactRelationsScenario: TestScenario = {
     "Briefingwissen wird angelegt, geändert und gelöscht",
     "Eine Förderung mit Beteiligung des Kontakts wird angelegt, gelesen und doppelte Beteiligungen sind gesperrt",
     "Archivieren setzt archived_at, blendet den Kontakt aus der aktiven Liste aus, zählt ihn im Archiv und die Wiederherstellung räumt den Status wieder ab",
+    "Ein archivierter Kontakt bleibt Mitglied seiner Verteiler, wird beim Versand aber übersprungen, während aktive Mitglieder Empfänger bleiben",
     "Die gesicherte Kontaktlesung liefert den eigenen Kontakt und keine Zeilen aus fremden Büros",
     "Zusammenführen verschiebt Themen und Briefingwissen mit und löscht den Zweitkontakt",
   ],
@@ -634,6 +635,39 @@ export const contactRelationsScenario: TestScenario = {
         const counts = await supabase.rpc("get_contact_counts", { p_tenant_id: ctx.tenantId });
         const countsPayload = counts.data as unknown as { archiveCount?: number } | null;
 
+        // Versand über Verteiler: Die Mitgliedschaft bleibt erhalten (sonst würde
+        // die Wiederherstellung sie nicht zurückbringen), der Versand überspringt
+        // archivierte Kontakte aber. Dieselbe zweistufige Regel nutzt
+        // send-document-email: Mitglieder lesen, archivierte Kontakte abziehen.
+        const activePeer = await supabase.from("contacts").insert({
+          name: stamp(ctx.runId, "Aktiver Verteilerkontakt"), user_id: ctx.userId, tenant_id: ctx.tenantId,
+          email: "aktiver.verteilerkontakt@example.org", category: "citizen", notes: SELFTEST_MARKER,
+        }).select("id").single();
+        if (activePeer.error || !activePeer.data) return { ok: false, message: describeError(activePeer.error) };
+        ctx.trackRecord({ table: "contacts", id: activePeer.data.id });
+
+        const archiveList = await supabase.from("distribution_lists").insert({
+          user_id: ctx.userId, tenant_id: ctx.tenantId,
+          name: stamp(ctx.runId, "Archiv-Verteiler"), description: SELFTEST_MARKER, topic: "Netzwerk",
+        }).select("id").single();
+        if (archiveList.error || !archiveList.data) return { ok: false, message: describeError(archiveList.error) };
+        ctx.trackRecord({ table: "distribution_lists", id: archiveList.data.id });
+
+        const archiveMembers = await supabase.from("distribution_list_members").insert([
+          { distribution_list_id: archiveList.data.id, contact_id: archiveContactId },
+          { distribution_list_id: archiveList.data.id, contact_id: activePeer.data.id },
+        ]).select("id");
+        if (archiveMembers.error || !archiveMembers.data) return { ok: false, message: describeError(archiveMembers.error) };
+        archiveMembers.data.forEach((row) => ctx.trackRecord({ table: "distribution_list_members", id: row.id }));
+
+        const memberRows = await supabase.from("distribution_list_members")
+          .select("contact_id").eq("distribution_list_id", archiveList.data.id);
+        const memberIds = [...new Set((memberRows.data ?? []).map((row) => row.contact_id))];
+        const archivedMembers = await supabase.from("contacts").select("id")
+          .eq("tenant_id", ctx.tenantId).in("id", memberIds).not("archived_at", "is", null);
+        const archivedMemberIds = new Set((archivedMembers.data ?? []).map((row) => row.id));
+        const addressedIds = memberIds.filter((id) => !archivedMemberIds.has(id));
+
         const secondArchive = await supabase.rpc("archive_contact", {
           p_contact_id: archiveContactId, p_reason: "nochmal",
         });
@@ -652,6 +686,10 @@ export const contactRelationsScenario: TestScenario = {
           imArchivFilter: (archivedList.data ?? []).length === 1
             && archivedList.data?.[0]?.archive_reason === "Selbsttest Archiv",
           gezaehlt: (countsPayload?.archiveCount ?? 0) >= 1,
+          mitgliedschaftBleibt: !memberRows.error && memberIds.length === 2,
+          archivierterNichtAngeschrieben: addressedIds.length === 1
+            && addressedIds[0] === activePeer.data.id,
+          archivierterErkannt: archivedMemberIds.has(archiveContactId),
           doppeltesArchivierenIdempotent: !secondArchive.error && secondStatus === "already_archived",
           wiederhergestellt: !restored.error && restoreStatus === "restored"
             && after.data?.archived_at === null && after.data?.archive_reason === null,
@@ -660,9 +698,9 @@ export const contactRelationsScenario: TestScenario = {
         return {
           ok: failed.length === 0,
           message: failed.length === 0
-            ? "Archivieren blendet den Kontakt aus, zählt ihn im Archiv, ist idempotent und die Wiederherstellung räumt den Status vollständig ab."
+            ? "Archivieren blendet den Kontakt aus, zählt ihn im Archiv, ist idempotent, lässt Verteiler-Mitgliedschaften stehen, überspringt ihn beim Versand und die Wiederherstellung räumt den Status vollständig ab."
             : `Fehlgeschlagen: ${failed.join(", ")}`,
-          details: { ...checks, archiveCount: countsPayload?.archiveCount },
+          details: { ...checks, archiveCount: countsPayload?.archiveCount, addressedIds },
         };
       },
     },

@@ -99,7 +99,39 @@ serve(withSafeHandler("send-document-email", async (req) => {
       if (listError) {
         console.error("Distribution list error:", listError);
       } else if (listMembers) {
+        // Archivierte Kontakte bleiben in ihren Verteilern (damit die
+        // Wiederherstellung sie zurückbringt), werden aber nicht mehr
+        // angeschrieben. Dieselbe Regel gilt in der Empfängerauswahl der
+        // Oberfläche; ohne diese Prüfung würde ein Archiv nichts bewirken.
+        const memberContactIds = [
+          ...new Set(listMembers.map((member: any) => member.contact_id).filter(Boolean)),
+        ] as string[];
+        const archivedContactIds = new Set<string>();
+        if (memberContactIds.length > 0) {
+          const { data: archivedRows, error: archivedError } = await userReader
+            .from("contacts")
+            .select("id")
+            .eq("tenant_id", tenant_id)
+            .in("id", memberContactIds)
+            .not("archived_at", "is", null);
+          if (archivedError) {
+            // Nicht raten: ohne geprüften Archivstatus würde der Versand
+            // womöglich genau die Kontakte anschreiben, die archiviert sind.
+            console.error("Archived contacts error:", archivedError);
+            return new Response(
+              JSON.stringify({ error: "Archivstatus der Verteilerempfänger nicht prüfbar" }),
+              { status: 500, headers: { "Content-Type": "application/json", ...corsHeaders } },
+            );
+          }
+          (archivedRows ?? []).forEach((row: any) => archivedContactIds.add(row.id));
+        }
+
+        let skippedArchived = 0;
         listMembers.forEach((member: any) => {
+          if (member.contact_id && archivedContactIds.has(member.contact_id)) {
+            skippedArchived += 1;
+            return;
+          }
           if (member.contacts?.email && member.contacts.tenant_id === tenant_id) {
             allRecipients.push({
               email: member.contacts.email,
@@ -107,6 +139,9 @@ serve(withSafeHandler("send-document-email", async (req) => {
             });
           }
         });
+        if (skippedArchived > 0) {
+          console.log(`Skipped ${skippedArchived} archived distribution list member(s)`);
+        }
       }
     }
 

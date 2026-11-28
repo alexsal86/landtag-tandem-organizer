@@ -303,7 +303,9 @@ export function useEmailComposer() {
 
   const fetchContacts = async () => {
     try {
-      const { data, error } = await supabase.from("contacts").select("id, name, email, organization, avatar_url, phone").eq("tenant_id", currentTenant!.id).not("email", "is", null).order("name");
+      // Archivierte Kontakte werden nicht mehr angeschrieben und tauchen deshalb
+      // auch nicht in der Empfängerauswahl auf (der Versand filtert zusätzlich).
+      const { data, error } = await supabase.from("contacts").select("id, name, email, organization, avatar_url, phone").eq("tenant_id", currentTenant!.id).is("archived_at", null).not("email", "is", null).order("name");
       if (error) throw error;
       setContacts((data || []) as Contact[]);
     } catch (error: unknown) {

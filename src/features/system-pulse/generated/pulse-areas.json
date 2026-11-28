@@ -153,6 +153,7 @@
             "Briefingwissen wird angelegt, geändert und gelöscht",
             "Eine Förderung mit Beteiligung des Kontakts wird angelegt, gelesen und doppelte Beteiligungen sind gesperrt",
             "Archivieren setzt archived_at, blendet den Kontakt aus der aktiven Liste aus, zählt ihn im Archiv und die Wiederherstellung räumt den Status wieder ab",
+            "Ein archivierter Kontakt bleibt Mitglied seiner Verteiler, wird beim Versand aber übersprungen, während aktive Mitglieder Empfänger bleiben",
             "Die gesicherte Kontaktlesung liefert den eigenen Kontakt und keine Zeilen aus fremden Büros",
             "Zusammenführen verschiebt Themen und Briefingwissen mit und löscht den Zweitkontakt"
           ],

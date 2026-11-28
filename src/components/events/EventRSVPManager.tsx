@@ -250,7 +250,8 @@ export const EventRSVPManager = ({ eventPlanningId, eventTitle }: EventRSVPManag
       }
 
       const contactIds = members.map((m: Record<string, any>) => m.contact_id);
-      const { data: contacts } = await supabase.from('contacts').select('id, first_name, last_name, email').in('id', contactIds);
+      // Archivierte Kontakte bleiben im Verteiler, werden aber nicht eingeladen.
+      const { data: contacts } = await supabase.from('contacts').select('id, first_name, last_name, email').in('id', contactIds).is('archived_at', null);
 
       let added = 0;
       (contacts || []).forEach((c: Record<string, any>) => {

@@ -153,7 +153,7 @@
       "id": "contacts.archive",
       "subarea": "Stammdaten",
       "name": "Kontakte archivieren und wiederherstellen",
-      "description": "Archiviert Kontakte über archived_at mit optionalem Grund: sie verschwinden aus Listen, Auswahlfeldern und Zählern, bleiben aber lesbar, behalten alle Verknüpfungen und sind wiederherstellbar. Endgültiges Löschen bleibt der DSGVO-Pfad.",
+      "description": "Archiviert Kontakte über archived_at mit optionalem Grund: sie verschwinden aus Listen, Auswahlfeldern und Zählern und werden über Verteiler nicht mehr angeschrieben, bleiben aber lesbar, behalten alle Verknüpfungen samt Verteiler-Mitgliedschaften und sind wiederherstellbar. Endgültiges Löschen bleibt der DSGVO-Pfad.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",

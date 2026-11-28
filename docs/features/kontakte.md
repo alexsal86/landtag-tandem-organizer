@@ -58,7 +58,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | Szenario | Titel | deklarierte Tabellen | deklarierte Prüfungen | letzter Lauf |
 |---|---|---:|---:|---|
 | `contact-lifecycle` | Kontakt-Lifecycle (Anlegen → Kategorie/Tags → Aktivität → Suche) | 3 | 0 | — |
-| `contact-relations` | Kontakt-Beziehungen (Datenschutz → Themen → Duplikate → Sammelaktion → Verteiler → Wissen → Förderungen) | 13 | 23 | — |
+| `contact-relations` | Kontakt-Beziehungen (Datenschutz → Themen → Duplikate → Sammelaktion → Verteiler → Wissen → Förderungen) | 13 | 24 | — |
 
 ## Selbsttest-Schritte
 
@@ -122,8 +122,9 @@ Keine Prüfungen deklariert.
 19. Briefingwissen wird angelegt, geändert und gelöscht
 20. Eine Förderung mit Beteiligung des Kontakts wird angelegt, gelesen und doppelte Beteiligungen sind gesperrt
 21. Archivieren setzt archived_at, blendet den Kontakt aus der aktiven Liste aus, zählt ihn im Archiv und die Wiederherstellung räumt den Status wieder ab
-22. Die gesicherte Kontaktlesung liefert den eigenen Kontakt und keine Zeilen aus fremden Büros
-23. Zusammenführen verschiebt Themen und Briefingwissen mit und löscht den Zweitkontakt
+22. Ein archivierter Kontakt bleibt Mitglied seiner Verteiler, wird beim Versand aber übersprungen, während aktive Mitglieder Empfänger bleiben
+23. Die gesicherte Kontaktlesung liefert den eigenen Kontakt und keine Zeilen aus fremden Büros
+24. Zusammenführen verschiebt Themen und Briefingwissen mit und löscht den Zweitkontakt
 
 ## Funktionsdetails
 
@@ -237,7 +238,7 @@ Zeigt Stammdaten, Aktivitäten, Dokumente, Finanzierungen, Themen, Vorgänge und
 - Keine.
 
 ### `contacts.archive` — Kontakte archivieren und wiederherstellen
-Archiviert Kontakte über archived_at mit optionalem Grund: sie verschwinden aus Listen, Auswahlfeldern und Zählern, bleiben aber lesbar, behalten alle Verknüpfungen und sind wiederherstellbar. Endgültiges Löschen bleibt der DSGVO-Pfad.
+Archiviert Kontakte über archived_at mit optionalem Grund: sie verschwinden aus Listen, Auswahlfeldern und Zählern und werden über Verteiler nicht mehr angeschrieben, bleiben aber lesbar, behalten alle Verknüpfungen samt Verteiler-Mitgliedschaften und sind wiederherstellbar. Endgültiges Löschen bleibt der DSGVO-Pfad.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert

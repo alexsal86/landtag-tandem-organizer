@@ -487,9 +487,10 @@ export default function ContactDetail() {
           <DialogHeader>
             <DialogTitle>Kontakt archivieren?</DialogTitle>
             <DialogDescription>
-              {contact.name} verschwindet aus Kontaktliste, Auswahlfeldern und Verteilern, bleibt aber
-              mit allen Aktivitäten, Dokumenten und Verknüpfungen erhalten und ist jederzeit
-              wiederherstellbar. Zum endgültigen Löschen nutzen Sie den DSGVO-Löschantrag.
+              {contact.name} verschwindet aus Kontaktliste und Auswahlfeldern und wird über Verteiler
+              nicht mehr angeschrieben. Die Mitgliedschaften bleiben für eine Wiederherstellung
+              bestehen, ebenso alle Aktivitäten, Dokumente und Verknüpfungen. Zum endgültigen Löschen
+              nutzen Sie den DSGVO-Löschantrag.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
