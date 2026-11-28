@@ -12459,6 +12459,87 @@ export type Database = {
           },
         ]
       }
+      notification_deliveries: {
+        Row: {
+          attempts: number
+          channel: string
+          claimed_at: string | null
+          created_at: string
+          failed_at: string | null
+          id: string
+          last_error: string | null
+          next_attempt_at: string
+          notification_id: string
+          provider_message_id: string | null
+          provider_status: string | null
+          receipt_checked_at: string | null
+          receipt_status: string | null
+          sent_at: string | null
+          status: string
+          target_id: string
+          tenant_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          attempts?: number
+          channel: string
+          claimed_at?: string | null
+          created_at?: string
+          failed_at?: string | null
+          id?: string
+          last_error?: string | null
+          next_attempt_at?: string
+          notification_id: string
+          provider_message_id?: string | null
+          provider_status?: string | null
+          receipt_checked_at?: string | null
+          receipt_status?: string | null
+          sent_at?: string | null
+          status?: string
+          target_id: string
+          tenant_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          attempts?: number
+          channel?: string
+          claimed_at?: string | null
+          created_at?: string
+          failed_at?: string | null
+          id?: string
+          last_error?: string | null
+          next_attempt_at?: string
+          notification_id?: string
+          provider_message_id?: string | null
+          provider_status?: string | null
+          receipt_checked_at?: string | null
+          receipt_status?: string | null
+          sent_at?: string | null
+          status?: string
+          target_id?: string
+          tenant_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_deliveries_notification_id_fkey"
+            columns: ["notification_id"]
+            isOneToOne: false
+            referencedRelation: "notifications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notification_deliveries_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notifications: {
         Row: {
           created_at: string
@@ -19540,6 +19621,55 @@ export type Database = {
         Args: { _at?: string; _deliver?: boolean }
         Returns: number
       }
+      claim_notification_deliveries: {
+        Args: { _limit?: number; _notification_id?: string }
+        Returns: {
+          attempts: number
+          channel: string
+          data: Json
+          delivery_id: string
+          message: string
+          notification_id: string
+          priority: string
+          target_id: string
+          tenant_id: string
+          title: string
+          user_id: string
+        }[]
+      }
+      claim_notification_delivery_receipts: {
+        Args: { _limit?: number; _delivery_id?: string }
+        Returns: {
+          delivery_id: string
+          provider_message_id: string
+          target_id: string
+          tenant_id: string
+          user_id: string
+        }[]
+      }
+      finish_notification_delivery: {
+        Args: {
+          _delivery_id: string
+          _outcome: string
+          _error?: string | null
+          _provider_status?: string | null
+          _provider_message_id?: string | null
+        }
+        Returns: undefined
+      }
+      finish_notification_delivery_receipt: {
+        Args: {
+          _delivery_id: string
+          _status: string
+          _error?: string | null
+          _invalidate_target?: boolean
+        }
+        Returns: undefined
+      }
+      skip_stale_notification_deliveries: { Args: never; Returns: number }
+      dispatch_notification_deliveries: { Args: { _limit?: number }; Returns: boolean }
+      dispatch_notification_receipts: { Args: { _limit?: number }; Returns: boolean }
+      notification_delivery_outbox_selftest: { Args: { p_tenant: string }; Returns: Json }
       decision_quiet_push_catchup_selftest: {
         Args: { p_tenant: string }
         Returns: Json

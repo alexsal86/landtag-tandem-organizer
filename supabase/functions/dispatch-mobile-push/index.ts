@@ -1,11 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { unauthorizedResponse } from "../_shared/security.ts";
+import { unauthorizedResponse, withSafeHandler } from "../_shared/security.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.52.0";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
 
 interface PushPayload {
   user_id: string;
@@ -13,6 +8,9 @@ interface PushPayload {
   message: string;
   data?: Record<string, unknown>;
   priority?: "high" | "normal" | "low";
+  /** Gesetzt, wenn der Aufruf aus der Zustell-Outbox kommt. */
+  delivery_id?: string;
+  target_id?: string;
 }
 
 interface ExpoTicket {
@@ -22,38 +20,44 @@ interface ExpoTicket {
   details?: { error?: string };
 }
 
-serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-
-
+serve(withSafeHandler("dispatch-mobile-push", async (req) => {
   // Only the notifications DB trigger (server credential) may dispatch pushes;
   // signed-in users must never choose recipients or content directly.
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
   const bearer = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (!key || bearer !== key) return unauthorizedResponse();
+
   try {
     const url = Deno.env.get("SUPABASE_URL")!;
     const sb = createClient(url, key);
 
     const body = (await req.json()) as PushPayload;
     if (!body.user_id || !body.title || !body.message) {
-      return new Response(JSON.stringify({ error: "user_id, title, message required" }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return json({ error: "user_id, title, message required" }, 400);
     }
 
-    const { data: tokens, error: tErr } = await sb
+    const deliveryId = typeof body.delivery_id === "string" ? body.delivery_id : null;
+    const targetId = typeof body.target_id === "string" ? body.target_id : null;
+
+    let query = sb
       .from("mobile_push_tokens")
       .select("token, platform, id")
       .eq("user_id", body.user_id)
       .eq("is_active", true);
+    if (deliveryId && targetId) query = query.eq("id", targetId);
+
+    const { data: tokens, error: tErr } = await query;
 
     if (tErr) throw tErr;
     if (!tokens || tokens.length === 0) {
-      return new Response(JSON.stringify({ sent: 0, reason: "no_tokens" }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      if (deliveryId) {
+        await sb.rpc("finish_notification_delivery", {
+          _delivery_id: deliveryId,
+          _outcome: "skipped",
+          _error: "Kein aktives Mobile-Gerät für dieses Zielgerät",
+        });
+      }
+      return json({ sent: 0, reason: "no_tokens" });
     }
 
     type TokenRow = { token: string; platform: string; id: string };
@@ -76,8 +80,14 @@ serve(async (req) => {
       body: JSON.stringify(messages),
     });
 
-    const json = (await resp.json()) as { data?: ExpoTicket[]; errors?: unknown };
-    const tickets = json.data ?? [];
+    if (!resp.ok) {
+      // Kein Ticket: die Outbox-Zeile bleibt offen und der Worker versucht es erneut.
+      throw new Error(`Expo push/send HTTP ${resp.status}`);
+    }
+
+    const jsonBody = (await resp.json()) as { data?: ExpoTicket[] | ExpoTicket; errors?: unknown };
+    const raw = jsonBody.data;
+    const tickets: ExpoTicket[] = Array.isArray(raw) ? raw : raw ? [raw] : [];
 
     // Deactivate tokens that Expo reports as invalid
     const tokenList = tokens as TokenRow[];
@@ -92,14 +102,48 @@ serve(async (req) => {
       await sb.from("mobile_push_tokens").update({ is_active: false }).in("id", toDeactivate);
     }
 
-    return new Response(JSON.stringify({ sent: tickets.length, tickets, deactivated: toDeactivate.length }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
-  } catch (e) {
-    console.error("dispatch-mobile-push error", e);
-    return new Response(JSON.stringify({ error: "Internal server error" }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    // Eine Outbox-Zeile betrifft genau ein Gerät: Das Ticket entscheidet über den
+    // Zustellstatus. Erst das Receipt belegt später die Gerätezustellung.
+    if (deliveryId) {
+      const ticket = tickets[0];
+      if (!ticket) {
+        await sb.rpc("finish_notification_delivery", {
+          _delivery_id: deliveryId,
+          _outcome: "retry",
+          _error: "Expo hat kein Ticket zurückgegeben",
+        });
+      } else if (ticket.status === "ok") {
+        await sb.rpc("finish_notification_delivery", {
+          _delivery_id: deliveryId,
+          _outcome: "sent",
+          _provider_status: "ok",
+          _provider_message_id: ticket.id ?? null,
+        });
+      } else {
+        const detail = ticket.details?.error ?? ticket.message ?? "Expo-Ticket-Fehler";
+        const permanent = detail === "DeviceNotRegistered"
+          || detail === "InvalidCredentials"
+          || detail === "MessageTooBig"
+          || detail === "MismatchSenderId";
+        await sb.rpc("finish_notification_delivery", {
+          _delivery_id: deliveryId,
+          _outcome: permanent ? "failed" : "retry",
+          _error: detail,
+          _provider_status: "error",
+        });
+      }
+    }
+
+    return json({ sent: tickets.length, tickets, deactivated: toDeactivate.length });
+  } catch (error) {
+    console.error("dispatch-mobile-push error", error);
+    return json({ error: "Internal server error" }, 500);
   }
-});
+}));
+
+function json(payload: unknown, status = 200): Response {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}

@@ -5,12 +5,12 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/migrations",
-    "migrationCount": 1027,
+    "migrationCount": 1029,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
   },
-  "machineCount": 54,
+  "machineCount": 56,
   "anomalies": [],
   "machines": [
     {
@@ -4621,6 +4621,258 @@
       ]
     },
     {
+      "id": "notification_deliveries.receipt_status",
+      "table": "notification_deliveries",
+      "column": "receipt_status",
+      "enumType": null,
+      "states": [
+        {
+          "value": "error",
+          "sources": [
+            "check:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
+            "write:supabase/migrations/20261128260000_notification_delivery_outbox.sql"
+          ]
+        },
+        {
+          "value": "ok",
+          "sources": [
+            "check:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
+            "write:supabase/migrations/20261128260000_notification_delivery_outbox.sql"
+          ]
+        },
+        {
+          "value": "pending",
+          "sources": [
+            "check:supabase/migrations/20261128260000_notification_delivery_outbox.sql"
+          ]
+        }
+      ],
+      "initialStates": [],
+      "transitions": [
+        {
+          "from": null,
+          "to": "error",
+          "kind": "write",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261128260000_notification_delivery_outbox.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "ok",
+          "kind": "write",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261128260000_notification_delivery_outbox.sql"
+          ],
+          "guards": []
+        }
+      ],
+      "guards": [],
+      "reconciliation": null,
+      "limitations": [
+        "Kein Trigger im Migrationsbestand gefunden; Übergänge sind nicht durch Trigger abgesichert.",
+        "Übergänge ohne belegten Ausgangszustand sind mit \"from\": null gekennzeichnet.",
+        "Kein Startzustand belegt; der Eintritt in die Maschine ist nicht nachweisbar."
+      ],
+      "findings": [
+        {
+          "kind": "kein-startzustand",
+          "severity": "warn",
+          "states": [],
+          "message": "Kein Spalten-Default und kein literaler INSERT belegt einen Startzustand."
+        },
+        {
+          "kind": "isoliert",
+          "severity": "info",
+          "states": [
+            "pending"
+          ],
+          "message": "Zustände ohne jede Verbindung im belegten Graphen."
+        },
+        {
+          "kind": "sackgasse",
+          "severity": "info",
+          "states": [
+            "error",
+            "ok"
+          ],
+          "message": "Zustände mit Eingang, aber ohne belegten ausgehenden Übergang (möglicher Endzustand)."
+        },
+        {
+          "kind": "unbelegter-start",
+          "severity": "info",
+          "states": [
+            "error",
+            "ok"
+          ],
+          "message": "Schreibvorgänge ohne belegten Ausgangszustand; die Kante bleibt gerichtet, aber ohne Quelle."
+        },
+        {
+          "kind": "unerreichbar",
+          "severity": "info",
+          "states": [
+            "pending"
+          ],
+          "message": "Zustände ohne belegten Eingang; der Graph enthält noch keinen Übergang mit Ausgangszustand, daher keine Aussage über Erreichbarkeit."
+        }
+      ]
+    },
+    {
+      "id": "notification_deliveries.status",
+      "table": "notification_deliveries",
+      "column": "status",
+      "enumType": null,
+      "states": [
+        {
+          "value": "failed",
+          "sources": [
+            "check:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
+            "write:supabase/migrations/20261128260000_notification_delivery_outbox.sql"
+          ]
+        },
+        {
+          "value": "pending",
+          "sources": [
+            "check:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
+            "default:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
+            "write:supabase/migrations/20261128260000_notification_delivery_outbox.sql"
+          ]
+        },
+        {
+          "value": "processing",
+          "sources": [
+            "check:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
+            "write:supabase/migrations/20261128260000_notification_delivery_outbox.sql"
+          ]
+        },
+        {
+          "value": "sent",
+          "sources": [
+            "check:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
+            "write:supabase/migrations/20261128260000_notification_delivery_outbox.sql"
+          ]
+        },
+        {
+          "value": "skipped",
+          "sources": [
+            "check:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
+            "write:supabase/migrations/20261128260000_notification_delivery_outbox.sql"
+          ]
+        }
+      ],
+      "initialStates": [
+        "pending"
+      ],
+      "transitions": [
+        {
+          "from": null,
+          "to": "failed",
+          "kind": "write",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261128260000_notification_delivery_outbox.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "pending",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261128260000_notification_delivery_outbox.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "pending",
+          "kind": "write",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261128260000_notification_delivery_outbox.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "processing",
+          "kind": "write",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261128260000_notification_delivery_outbox.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "sent",
+          "kind": "write",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261128260000_notification_delivery_outbox.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "skipped",
+          "kind": "write",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261128260000_notification_delivery_outbox.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": [
+            "pending"
+          ],
+          "to": "skipped",
+          "kind": "write",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261128260000_notification_delivery_outbox.sql"
+          ],
+          "guards": []
+        }
+      ],
+      "guards": [],
+      "reconciliation": null,
+      "limitations": [
+        "Kein Trigger im Migrationsbestand gefunden; Übergänge sind nicht durch Trigger abgesichert.",
+        "Übergänge ohne belegten Ausgangszustand sind mit \"from\": null gekennzeichnet."
+      ],
+      "findings": [
+        {
+          "kind": "sackgasse",
+          "severity": "info",
+          "states": [
+            "failed",
+            "processing",
+            "sent",
+            "skipped"
+          ],
+          "message": "Zustände mit Eingang, aber ohne belegten ausgehenden Übergang (möglicher Endzustand)."
+        },
+        {
+          "kind": "unbelegter-start",
+          "severity": "info",
+          "states": [
+            "failed",
+            "pending",
+            "processing",
+            "sent",
+            "skipped"
+          ],
+          "message": "Schreibvorgänge ohne belegten Ausgangszustand; die Kante bleibt gerichtet, aber ohne Quelle."
+        }
+      ]
+    },
+    {
       "id": "parliament_protocols.processing_status",
       "table": "parliament_protocols",
       "column": "processing_status",
@@ -6515,6 +6767,11 @@
     {
       "table": "messages",
       "column": "status",
+      "reason": "keine belegten Zustandswerte"
+    },
+    {
+      "table": "notification_deliveries",
+      "column": "provider_status",
       "reason": "keine belegten Zustandswerte"
     },
     {

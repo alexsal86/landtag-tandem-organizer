@@ -2260,12 +2260,16 @@
             "Zurücksetzen setzt die Benachrichtigung wieder auf ungelesen und leert read_at",
             "Alle clientseitig erzeugten Meldungstypen sind im Büro aktiv vorhanden",
             "Fremde Benachrichtigungen liefern keine Zeilen, und ein Update mit fremdem Nutzerbezug ändert die eigene Zeile nicht",
-            "Die mandantengebundene Meldung entsteht im eigenen Mandanten und wird für einen fremden Mandanten mit 42501 abgewiesen"
+            "Die mandantengebundene Meldung entsteht im eigenen Mandanten und wird für einen fremden Mandanten mit 42501 abgewiesen",
+            "Die Zustell-Outbox legt je Kanal und Zielgerät eine Zeile an, setzt den Status erst nach bestätigtem Versand und wiederholt Fehler mit Backoff",
+            "Ein Mobile-Ticket bleibt bis zum Receipt offen; ein Receipt-Fehler beendet die Zustellung und deaktiviert das Gerät"
           ],
           "tables": [
-            "notifications"
+            "notifications",
+            "notification_deliveries"
           ],
           "features": [
+            "integration.push",
             "notifications.inbox"
           ],
           "steps": [
@@ -2292,6 +2296,10 @@
             {
               "id": "tenant-rpc",
               "label": "Mandantengebundene Meldung nur im eigenen Büro"
+            },
+            {
+              "id": "delivery-outbox",
+              "label": "Zustell-Outbox: Enqueue, Bestätigung, Backoff und Receipt"
             }
           ]
         }

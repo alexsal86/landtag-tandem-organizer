@@ -485,6 +485,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `meetings` | organisation, termine |
 | `message_confirmations` | arbeitsbereich, kommunikation |
 | `news_articles` | kommunikation, verwaltung |
+| `notification_deliveries` | schnittstellen, verwaltung |
 | `parlis_ministry_lines` | organisation, vorgaenge |
 | `parlis_ministry_topics` | organisation, vorgaenge |
 | `party_associations` | kontakte, wahl |
@@ -521,6 +522,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `batch-geocode-contacts` | schnittstellen |
 | `check-egress-anomaly` | schnittstellen |
 | `check-meeting-reminders` | organisation |
+| `check-mobile-push-receipts` | schnittstellen |
 | `collect-egress-metrics` | schnittstellen |
 | `create-admin-user` | verwaltung |
 | `create-daily-appointment-feedback` | termine |
@@ -529,6 +531,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `dispatch-decision-invitations` | entscheidungen |
 | `dispatch-decision-notification-emails` | entscheidungen |
 | `dispatch-mobile-push` | schnittstellen |
+| `dispatch-notification-deliveries` | schnittstellen |
 | `execute-annual-tasks` | automation |
 | `extract-photo-data` | wahl |
 | `fetch-karlsruhe-districts` | wahl |

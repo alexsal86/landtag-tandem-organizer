@@ -62,6 +62,12 @@ verify_jwt = true
 [functions.send-push-notification]
 verify_jwt = false
 
+[functions.dispatch-notification-deliveries]
+verify_jwt = false
+
+[functions.check-mobile-push-receipts]
+verify_jwt = false
+
 [functions.create-demo-users]
 verify_jwt = true
 

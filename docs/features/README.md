@@ -16,16 +16,16 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | Deaktiviert | 0 |
 | Potenziell verwaist | 0 |
 | Prüfkandidaten (offene Punkte) | 52 |
-| Funktionen mit Selbsttest | 152 |
+| Funktionen mit Selbsttest | 153 |
 | Funktionen mit Unit-Test | 71 |
 | Funktionen mit Integrationstest | 7 |
 | Funktionen mit Browser-Test | 4 |
 | Funktionen mit Security-Test | 1 |
-| Funktionen ohne zugeordneten Test | 86 |
+| Funktionen ohne zugeordneten Test | 85 |
 | Funktionen ohne Dokumentationsverweis | 177 |
-| Funktionen mit bekannten Einschränkungen | 106 |
+| Funktionen mit bekannten Einschränkungen | 107 |
 | Nicht nachweisbar eingebundene Funktionen | 1 |
-| Technische Zuordnungen | 1448 |
+| Technische Zuordnungen | 1460 |
 
 ## Funktionsbereiche
 
@@ -36,7 +36,7 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | [Automatisierung & Workflows](./automation.md) | 8 | 15 | 15 | 9 | 8 |
 | [Dokumente, Briefe & Annotationen](./dokumente.md) | 3 | 18 | 18 | 2 | 14 |
 | [Entscheidungen](./entscheidungen.md) | 9 | 23 | 23 | 3 | 9 |
-| [Externe Schnittstellen](./schnittstellen.md) | 7 | 10 | 10 | 7 | 5 |
+| [Externe Schnittstellen](./schnittstellen.md) | 7 | 10 | 10 | 6 | 5 |
 | [Jour fixe, Dossiers & Themen](./organisation.md) | 5 | 19 | 18 | 10 | 16 |
 | [Kontakte & Netzwerk](./kontakte.md) | 10 | 16 | 16 | 0 | 12 |
 | [Meine Arbeit & Benachrichtigungen](./arbeitsbereich.md) | 8 | 17 | 16 | 5 | 12 |
@@ -87,13 +87,13 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 
 | Abdeckung | Funktionen |
 |---|---:|
-| Selbsttest | 132 |
+| Selbsttest | 133 |
 | Unit-Test | 41 |
 | Integrationstest | 5 |
 | Browser-Test | 0 |
 | Security-Test | 1 |
 | teilweise | 17 |
-| kein Test | 86 |
+| kein Test | 85 |
 | ungeprüft | 0 |
 
 ## Konsistenz

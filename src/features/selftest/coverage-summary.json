@@ -2,8 +2,8 @@
   "schemaVersion": 2,
   "source": "src/integrations/supabase/types.ts",
   "counts": {
-    "total": 370,
-    "scenario": 113,
+    "total": 371,
+    "scenario": 114,
     "deferred": 112,
     "excluded": 141,
     "missing": 4,
@@ -1718,7 +1718,8 @@
       "id": "notification-inbox",
       "title": "Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze)",
       "touches": [
-        "notifications"
+        "notifications",
+        "notification_deliveries"
       ],
       "features": [
         "notifications",
@@ -1737,6 +1738,22 @@
             "priority",
             "is_read",
             "read_at"
+          ]
+        },
+        {
+          "table": "notification_deliveries",
+          "columns": [
+            "notification_id",
+            "tenant_id",
+            "user_id",
+            "channel",
+            "target_id",
+            "status",
+            "attempts",
+            "next_attempt_at",
+            "sent_at",
+            "receipt_status",
+            "last_error"
           ]
         }
       ],
@@ -4435,6 +4452,14 @@
         "kind": "excluded",
         "expiresOn": "2027-06-30"
       }
+    },
+    {
+      "table": "notification_deliveries",
+      "status": "scenario",
+      "scenarios": [
+        "notification-inbox"
+      ],
+      "exception": null
     },
     {
       "table": "notification_navigation_mapping",

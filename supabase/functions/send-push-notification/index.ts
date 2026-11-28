@@ -334,6 +334,10 @@ serve(withSafeHandler("send-push-notification", async (req) => {
     const isTestRequest = body.test || body.type === 'test';
     const isFromTrigger = body.from_trigger === true;
     const targetUserId = body.user_id || null;
+    // Eine Zeile der Zustell-Outbox nennt genau eine Meldung und ein Zielgerät.
+    // Ohne delivery_id bleibt der bisherige Streuversand erhalten.
+    const deliveryId = typeof body.delivery_id === 'string' ? body.delivery_id : null;
+    const targetId = typeof body.target_id === 'string' ? body.target_id : null;
 
     // ── TEST REQUEST ────────────────────────────────────────────────
     if (isTestRequest) {
@@ -398,6 +402,9 @@ serve(withSafeHandler("send-push-notification", async (req) => {
       query = query.eq('user_id', targetUserId);
       console.log(`🎯 Filtering for user: ${targetUserId}`);
     }
+    if (deliveryId && targetId) {
+      query = query.eq('id', targetId);
+    }
 
     const { data: subscriptions, error } = await query;
 
@@ -410,6 +417,13 @@ serve(withSafeHandler("send-push-notification", async (req) => {
 
     if (!subscriptions?.length) {
       console.log(`📋 No active subscriptions found for user: ${targetUserId || 'ALL'}. ${isFromTrigger ? '(triggered by DB insert — user likely has not enabled push notifications in settings)' : ''}`);
+      if (deliveryId) {
+        await supabaseAdmin.rpc('finish_notification_delivery', {
+          _delivery_id: deliveryId,
+          _outcome: 'skipped',
+          _error: 'Kein aktives Web-Push-Abo für dieses Zielgerät',
+        });
+      }
       return new Response(JSON.stringify({
         success: true, sent: 0, failed: 0, total_subscriptions: 0,
         message: `No active push subscriptions found${targetUserId ? ` for user ${targetUserId}` : ''}`
@@ -443,6 +457,15 @@ serve(withSafeHandler("send-push-notification", async (req) => {
         sentCount++;
         console.log(`✅ Push sent (status ${result.status})`);
 
+        // Erst die Bestätigung des Push-Dienstes belegt die Zustellung.
+        if (deliveryId) {
+          await supabaseAdmin.rpc('finish_notification_delivery', {
+            _delivery_id: deliveryId,
+            _outcome: 'sent',
+            _provider_status: String(result.status ?? ''),
+          });
+        }
+
         // Only create DB notification if NOT from trigger (avoid loop)
         if (!isFromTrigger && sub.user_id) {
           await supabaseAdmin.from('notifications').insert({
@@ -465,6 +488,16 @@ serve(withSafeHandler("send-push-notification", async (req) => {
             .from('push_subscriptions')
             .update({ is_active: false })
             .eq('id', sub.id);
+        }
+
+        if (deliveryId) {
+          const permanent = result.status === 410 || result.status === 404;
+          await supabaseAdmin.rpc('finish_notification_delivery', {
+            _delivery_id: deliveryId,
+            _outcome: permanent ? 'failed' : 'retry',
+            _error: result.error ?? `HTTP ${result.status ?? 'unbekannt'}`,
+            _provider_status: result.status ? String(result.status) : null,
+          });
         }
       }
     }

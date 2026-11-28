@@ -136,32 +136,45 @@
       "id": "integration.push",
       "subarea": "Benachrichtigungen",
       "name": "Push-Benachrichtigungen",
-      "description": "Registriert Push-Token, versendet Push-Nachrichten für Benachrichtigungen und räumt veraltete Tokens auf.",
+      "description": "Stellt Push-Zustellungen über eine persistente Outbox je Meldung, Kanal und Zielgerät ein, verbucht den Status erst nach bestätigtem Versand, wiederholt Fehler mit exponentiellem Backoff und holt für Mobile die Expo-Receipts ab.",
       "category": "integration",
       "implementationStatus": "implementiert",
       "integrationStatus": "system",
-      "coverage": "keine",
+      "coverage": "selftest",
+      "scenarios": ["notification-inbox"],
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
-        "supabase/functions/dispatch-mobile-push/index.ts",
-        "supabase/functions/push-notification-worker/index.ts"
+        "supabase/migrations/20261128260000_notification_delivery_outbox.sql",
+        "supabase/functions/dispatch-notification-deliveries/index.ts",
+        "supabase/functions/check-mobile-push-receipts/index.ts"
       ],
       "edgeFunctions": [
+        "dispatch-notification-deliveries",
+        "check-mobile-push-receipts",
         "dispatch-mobile-push",
         "send-push-notification",
         "push-notification-worker",
         "register-mobile-push-token"
       ],
       "rpcs": [
-        "dispatch_mobile_push_on_notification",
-        "notify_push_on_insert",
+        "enqueue_notification_deliveries",
+        "claim_notification_deliveries",
+        "finish_notification_delivery",
+        "skip_stale_notification_deliveries",
+        "dispatch_notification_deliveries",
+        "claim_notification_delivery_receipts",
+        "finish_notification_delivery_receipt",
+        "dispatch_notification_receipts",
+        "notification_delivery_outbox_selftest",
+        "dispatch_deferred_decision_pushes",
         "track_employee_settings_changes",
         "touch_mobile_push_tokens"
       ],
       "tables": [
         "push_subscriptions",
         "mobile_push_tokens",
-        "notifications"
+        "notifications",
+        "notification_deliveries"
       ],
       "roles": [
         "system",
@@ -170,7 +183,12 @@
         "mitarbeiter"
       ],
       "docs": [
+        "docs/notification-delivery-outbox.md",
         "docs/security-function-matrix.md"
+      ],
+      "limitations": [
+        "Ein echter Web-Push, Expo-Versand und Receipt-Abruf ist in dieser Umgebung nicht ausgeführt; der Selbsttest prüft Enqueue, Status, Backoff und Receipt-Verbuchung in der Datenbank.",
+        "Der Altpfad ohne delivery_id bleibt für direkte Aufrufe bestehen; der reguläre Weg ist die Outbox."
       ],
       "dependsOn": ["platform.notification-dispatch"]
     },

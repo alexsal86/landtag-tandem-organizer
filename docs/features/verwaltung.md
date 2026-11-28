@@ -62,7 +62,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Datenbanktabellen
 
-`action_permissions`, `appointment_categories`, `appointment_requests`, `audit_log_entries`, `bulk_action_audit`, `case_items`, `contacts`, `data_lint_findings`, `document_categories`, `edge_function_cache`, `email_templates`, `field_permissions`, `gdpr_requests`, `information_blocks`, `login_customization`, `news_articles`, `notifications`, `planning_templates`, `press_releases`, `profiles`, `push_subscriptions`, `security_audit_snapshots`, `selftest_runs`, `sender_information`, `superadmin_users`, `system_health`, `task_categories`, `task_statuses`, `tenant_collaborations`, `tenant_feature_flags`, `tenant_onboarding_checklist_items`, `tenant_onboarding_slides`, `tenants`, `todo_categories`, `user_onboarding_state`, `user_roles`, `user_sessions`, `user_status`, `user_tenant_memberships`, `v_rls_coverage`, `workflow_runs`
+`action_permissions`, `appointment_categories`, `appointment_requests`, `audit_log_entries`, `bulk_action_audit`, `case_items`, `contacts`, `data_lint_findings`, `document_categories`, `edge_function_cache`, `email_templates`, `field_permissions`, `gdpr_requests`, `information_blocks`, `login_customization`, `news_articles`, `notification_deliveries`, `notifications`, `planning_templates`, `press_releases`, `profiles`, `push_subscriptions`, `security_audit_snapshots`, `selftest_runs`, `sender_information`, `superadmin_users`, `system_health`, `task_categories`, `task_statuses`, `tenant_collaborations`, `tenant_feature_flags`, `tenant_onboarding_checklist_items`, `tenant_onboarding_slides`, `tenants`, `todo_categories`, `user_onboarding_state`, `user_roles`, `user_sessions`, `user_status`, `user_tenant_memberships`, `v_rls_coverage`, `workflow_runs`
 
 ## Selbsttest-Szenarien
 
@@ -1084,8 +1084,8 @@ Erzeugt Benachrichtigungen, Push-Aufträge und Audit-Einträge aus Datenbankänd
 - **Services:** `src/lib/appServiceWorker.ts`
 - **Hooks:** —
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `create_notification`, `handle_task_notifications`, `handle_document_notifications`, `handle_meeting_notifications`, `handle_message_notifications`, `handle_appointment_notifications`, `handle_leave_request_notifications`, `notify_push_on_insert`, `audit_contact_field_updates`, `audit_letter_changes`, `audit_user_role_changes`, `audit_document_deletion`, `audit_gdpr_request_changes`
-- **Tabellen:** `notifications`, `audit_log_entries`, `push_subscriptions`
+- **Datenbankfunktionen:** `create_notification`, `handle_task_notifications`, `handle_document_notifications`, `handle_meeting_notifications`, `handle_message_notifications`, `handle_appointment_notifications`, `handle_leave_request_notifications`, `enqueue_notification_deliveries`, `dispatch_notification_deliveries`, `notify_push_on_insert`, `audit_contact_field_updates`, `audit_letter_changes`, `audit_user_role_changes`, `audit_document_deletion`, `audit_gdpr_request_changes`
+- **Tabellen:** `notifications`, `notification_deliveries`, `audit_log_entries`, `push_subscriptions`
 - **Abhängigkeiten:** —
 - **Selbsttests:** `security-hardening`
 - **Unit-Tests:** `src/lib/appServiceWorker.test.ts`

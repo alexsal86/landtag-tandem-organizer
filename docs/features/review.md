@@ -16,7 +16,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Prüfkandidat ohne Funktionszuordnung (rpc): insert_sample_contacts
 - Prüfkandidat ohne Funktionszuordnung (rpc): storage_folder_uuid
 
-## Funktionen ohne zugeordneten Test (86)
+## Funktionen ohne zugeordneten Test (85)
 
 - `mywork.tabs` — Meine Arbeit – Bereichsnavigation und Einstellungen
 - `mywork.navigation-previews` — Vorschauen für Kalender, Aufgaben, Akten, Chat und Kontakte
@@ -63,7 +63,6 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `drucksachen.view` — Drucksachen anzeigen
 - `facts.manage` — Fakten und Argumente pflegen
 - `integration.calendar-sync` — Externe Kalender synchronisieren
-- `integration.push` — Push-Benachrichtigungen
 - `integration.geocoding` — Adress-Geocoding
 - `integration.ai-suggestions` — KI-Vorschläge für Vorbereitung und Eingang
 - `integration.transcription` — Sprachaufnahme transkribieren
@@ -298,7 +297,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `events.legacy-rsvp` — Legacy-Einladungslinks (veraltet)
 - `cases.legacy-routes` — Legacy-Vorgangsrouten (veraltet)
 
-## Funktionen mit Einschränkungen oder offenen Punkten (133)
+## Funktionen mit Einschränkungen oder offenen Punkten (134)
 
 ### `mywork.dashboard`
 
@@ -710,6 +709,11 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 - Ein echter Mailversand ist in dieser Umgebung nicht geprüft; Zustellbarkeit und Bounce-Verhalten sind offen.
 - Zentrale Vorlagenpflege und Versand sind über mehrere Funktionen verteilt; eine vollständige Liste der Absender liegt nicht zentral vor.
+
+### `integration.push`
+
+- Ein echter Web-Push, Expo-Versand und Receipt-Abruf ist in dieser Umgebung nicht ausgeführt; der Selbsttest prüft Enqueue, Status, Backoff und Receipt-Verbuchung in der Datenbank.
+- Der Altpfad ohne delivery_id bleibt für direkte Aufrufe bestehen; der reguläre Weg ist die Outbox.
 
 ### `integration.ai-suggestions`
 

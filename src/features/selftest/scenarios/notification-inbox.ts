@@ -10,7 +10,7 @@ export const notificationInboxScenario: TestScenario = {
   id: "notification-inbox",
   title: "Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze)",
   description: "Erzeugt eine echte In-App-Benachrichtigung im eigenen Büro, markiert sie als gelesen, setzt sie wieder auf ungelesen zurück und prüft, dass fremde Benachrichtigungen weder lesbar noch über einen fremden Nutzerbezug änderbar sind.",
-  touches: ["notifications"],
+  touches: ["notifications", "notification_deliveries"],
   features: ["notifications", "dashboard"],
   checks: [
     "Eine Benachrichtigung wird mit Mandant, Typ und Deep-Link-Daten angelegt und ist ungelesen",
@@ -19,15 +19,19 @@ export const notificationInboxScenario: TestScenario = {
     "Alle clientseitig erzeugten Meldungstypen sind im Büro aktiv vorhanden",
     "Fremde Benachrichtigungen liefern keine Zeilen, und ein Update mit fremdem Nutzerbezug ändert die eigene Zeile nicht",
     "Die mandantengebundene Meldung entsteht im eigenen Mandanten und wird für einen fremden Mandanten mit 42501 abgewiesen",
+    "Die Zustell-Outbox legt je Kanal und Zielgerät eine Zeile an, setzt den Status erst nach bestätigtem Versand und wiederholt Fehler mit Backoff",
+    "Ein Mobile-Ticket bleibt bis zum Receipt offen; ein Receipt-Fehler beendet die Zustellung und deaktiviert das Gerät",
   ],
   limitations: [
     "Die Zustellung je Fach-Trigger (Aufgaben, Termine, Nachrichten, Freigaben) prüft das Szenario nicht; es erzeugt seine Benachrichtigung direkt über die Inbox-Tabelle.",
     "Push-Versand, Glocke, Realtime-Aktualisierung und die Oberfläche der Benachrichtigungsseite werden nicht geprüft.",
     "Der Schritt braucht mindestens einen aktiven Benachrichtigungstyp im Büro; fehlt er, meldet das Szenario das als Befund statt still zu bestehen.",
     "Die mandantengebundene Meldung wird nur mit dem eigenen Mandanten und einem zufälligen Fremdmandanten geprüft; die Zustellung an einzelne Empfängerrollen deckt sie nicht ab.",
+    "Der Outbox-Schritt prüft Statuswechsel, Backoff und Receipt-Verbuchung in der Datenbank; ein echter Push-Versand, Expo-Receipts und der Cron-Lauf werden nicht ausgeführt.",
   ],
   writes: [
     { table: "notifications", columns: ["tenant_id", "user_id", "notification_type_id", "title", "message", "data", "priority", "is_read", "read_at"] },
+    { table: "notification_deliveries", columns: ["notification_id", "tenant_id", "user_id", "channel", "target_id", "status", "attempts", "next_attempt_at", "sent_at", "receipt_status", "last_error"] },
   ],
   steps: [
     {
@@ -216,6 +220,22 @@ export const notificationInboxScenario: TestScenario = {
             ? "Die Meldung entsteht im eigenen Mandanten; ein fremder Mandant wird mit 42501 abgewiesen."
             : `Fremder Mandant wurde nicht abgewiesen (${foreign.error?.code ?? "ohne Fehler"}).`,
           details: { ownId: own.data, foreignError: foreign.error?.code ?? null },
+        };
+      },
+    },
+    {
+      id: "delivery-outbox", label: "Zustell-Outbox: Enqueue, Bestätigung, Backoff und Receipt", kind: "workflow",
+      run: async ctx => {
+        const { data, error } = await supabase.rpc("notification_delivery_outbox_selftest", { p_tenant: ctx.tenantId });
+        if (error) return { ok: false, message: describeError(error) };
+        const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
+        if (report?.skipped) return { ok: true, message: report.skipped };
+        return {
+          ok: report?.ok === true,
+          message: report?.ok === true
+            ? "Zustellzeilen entstehen je Kanal und Gerät, der Status folgt der Kanalrückmeldung, Fehlversuche warten mit Backoff und Mobile-Receipts entscheiden über die Gerätezustellung."
+            : report?.message ?? "Die Outbox-Prüfung ist fehlgeschlagen.",
+          details: report?.checks ?? null,
         };
       },
     },

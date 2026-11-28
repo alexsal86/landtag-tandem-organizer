@@ -4,7 +4,7 @@ _Auto-generiert mit `npm run update:selftest-coverage`._
 
 Quelle: `src/integrations/supabase/types.ts`. Die Angaben beschreiben deklarierte Prüfumfänge, keine erfolgreichen Testläufe und keine Code-Coverage.
 
-Von 370 Tabellen haben 113 ein registriertes Szenario; 4 sind noch nicht eingeordnet. 253 sind befristet ausgenommen, davon 112 als Ausbau offen und 141 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
+Von 371 Tabellen haben 114 ein registriertes Szenario; 4 sind noch nicht eingeordnet. 253 sind befristet ausgenommen, davon 112 als Ausbau offen und 141 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
 
 ## Szenarien
 
@@ -36,7 +36,7 @@ Von 370 Tabellen haben 113 ein registriertes Szenario; 4 sind noch nicht eingeor
 | `knowledge-lifecycle` | Wissen: Fragen, Antworten und manuelle Prüfung | knowledge_questions, knowledge_question_events, knowledge_qa_notification_deliveries |
 | `letter-lifecycle` | Brief-Lifecycle (Entwurf → Prüfung → Freigabe → Archiv und Folgeaufgabe) | letters, letter_attachments, letter_collaborators, letter_comments, documents, tasks |
 | `meeting-lifecycle` | Meeting-Lifecycle (vollständig + Field-Verifikation) | meetings, meeting_templates, meeting_protocol_details, meeting_protocol_addenda, meeting_agenda_items, meeting_agenda_documents, meeting_participants, appointments, tasks |
-| `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | notifications |
+| `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | notifications, notification_deliveries |
 | `onboarding-hr` | HR-Onboarding und Offboarding | employee_lifecycle, employee_hr_templates, routine_package_runs, routine_package_steps, employee_hr_evidence, employee_hr_gdpr_declarations, employee_hr_reminder_log, notification_types, notifications, tasks, subtasks |
 | `parlis` | Parlamentarische Vorgänge | Keine (reine Regeln) |
 | `poll-lifecycle` | Terminabstimmung (Gewinner-Slot übernehmen + Nachfassen) | appointment_polls, poll_time_slots, poll_participants, appointments, appointment_guests |
@@ -295,6 +295,7 @@ Von 370 Tabellen haben 113 ein registriertes Szenario; 4 sind noch nicht eingeor
 | `news_article_states` | Ausgenommen bis 2027-06-30 | — |
 | `news_articles` | Ausgenommen bis 2027-06-30 | — |
 | `news_email_templates` | Ausgenommen bis 2027-06-30 | — |
+| `notification_deliveries` | Szenario vorhanden | notification-inbox |
 | `notification_navigation_mapping` | Ausgenommen bis 2027-06-30 | — |
 | `notification_types` | Szenario vorhanden | onboarding-hr |
 | `notifications` | Szenario vorhanden | decision-lifecycle, notification-inbox, onboarding-hr, social-content-lifecycle |
@@ -566,6 +567,7 @@ Diese Manifeste sind keine Messung ausgeführter Assertions.
 - meeting-lifecycle: `appointments`: title, description, start_time, end_time, category, status, user_id, tenant_id, meeting_id
 - meeting-lifecycle: `tasks`: title, description, status, priority, user_id, tenant_id
 - notification-inbox: `notifications`: tenant_id, user_id, notification_type_id, title, message, data, priority, is_read, read_at
+- notification-inbox: `notification_deliveries`: notification_id, tenant_id, user_id, channel, target_id, status, attempts, next_attempt_at, sent_at, receipt_status, last_error
 - poll-lifecycle: `appointment_polls`: title, description, deadline, status, user_id, tenant_id, confirmed_slot_id, confirmed_appointment_id
 - poll-lifecycle: `poll_time_slots`: poll_id, start_time, end_time, order_index
 - poll-lifecycle: `poll_participants`: poll_id, email, name, is_external, token

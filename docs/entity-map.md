@@ -2,13 +2,13 @@
 
 _Auto-generiert mit `npm run update:feature-catalog` aus den Fremdschlüsseln in `src/integrations/supabase/types.ts`. Nicht von Hand bearbeiten._
 
-370 Tabellen, 515 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
+371 Tabellen, 517 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
 
 ## Zentrale Tabellen
 
 Tabellen mit mindestens drei eingehenden Verweisen.
 
-### `tenants` — 152 eingehende Verweise
+### `tenants` — 153 eingehende Verweise
 
 | Von | Spalte |
 |---|---|
@@ -103,6 +103,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `news_article_states` | `tenant_id` |
 | `news_articles` | `tenant_id` |
 | `news_email_templates` | `tenant_id` |
+| `notification_deliveries` | `tenant_id` |
 | `notification_types` | `tenant_id` |
 | `notifications` | `tenant_id` |
 | `parlis_ministry_assignments` | `tenant_id` |
@@ -597,6 +598,14 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `ministry_history_links` | `predecessor_id` |
 | `ministry_history_links` | `successor_id` |
 
+### `notifications` — 3 eingehende Verweise
+
+| Von | Spalte |
+|---|---|
+| `appointment_reminder_dispatches` | `notification_id` |
+| `decision_notification_email_dispatches` | `notification_id` |
+| `notification_deliveries` | `notification_id` |
+
 ### `parliament_protocols` — 3 eingehende Verweise
 
 | Von | Spalte |
@@ -981,6 +990,8 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `news_article_states` | `tenant_id` | `tenants` |
 | `news_articles` | `tenant_id` | `tenants` |
 | `news_email_templates` | `tenant_id` | `tenants` |
+| `notification_deliveries` | `notification_id` | `notifications` |
+| `notification_deliveries` | `tenant_id` | `tenants` |
 | `notification_types` | `tenant_id` | `tenants` |
 | `notifications` | `notification_type_id` | `notification_types` |
 | `notifications` | `tenant_id` | `tenants` |

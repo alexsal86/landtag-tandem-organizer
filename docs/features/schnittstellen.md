@@ -8,14 +8,14 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 - Funktionen: **10** in **7** Unterbereichen
 - implementiert: **10**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
-- ohne zugeordneten Test: **7**
+- ohne zugeordneten Test: **6**
 - ohne Dokumentationsverweis: **5**
 
 ## Funktionen
 
 | Funktion | Unterbereich | Kategorie | Implementierung | Einbindung | Abdeckung |
 |---|---|---|---|---|---|
-| `integration.push` Push-Benachrichtigungen | Benachrichtigungen | integration | implementiert | systemseitig | kein Test |
+| `integration.push` Push-Benachrichtigungen | Benachrichtigungen | integration | implementiert | systemseitig | Selbsttest |
 | `integration.edge-contract-tests` Edge-Function-Vertragstests | Betrieb | sicherheit | implementiert | nicht anwendbar | Security-Test |
 | `integration.egress-monitoring` Egress-Überwachung | Betrieb | sicherheit | implementiert | systemseitig | kein Test |
 | `integration.email` Transaktions-E-Mail-Versand | E-Mail | integration | implementiert | systemseitig | Selbsttest |
@@ -42,12 +42,13 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Datenbanktabellen
 
-`appointment_preparations`, `appointments`, `calendar_sync_settings`, `contacts`, `egress_anomalies`, `egress_metrics`, `election_districts`, `email_logs`, `email_templates`, `external_calendars`, `external_events`, `letters`, `mobile_push_tokens`, `notifications`, `press_releases`, `push_subscriptions`, `quick_notes`, `scheduled_emails`, `social_assets`, `system_health`, `tasks`
+`appointment_preparations`, `appointments`, `calendar_sync_settings`, `contacts`, `egress_anomalies`, `egress_metrics`, `election_districts`, `email_logs`, `email_templates`, `external_calendars`, `external_events`, `letters`, `mobile_push_tokens`, `notification_deliveries`, `notifications`, `press_releases`, `push_subscriptions`, `quick_notes`, `scheduled_emails`, `social_assets`, `system_health`, `tasks`
 
 ## Selbsttest-Szenarien
 
 | Szenario | Titel | deklarierte Tabellen | deklarierte Prüfungen | letzter Lauf |
 |---|---|---:|---:|---|
+| `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | 2 | 8 | — |
 | `security-hardening` | Sicherheitsregeln: Porträtdateien und E-Mail-Inhalte | 0 | 4 | — |
 
 ## Selbsttest-Schritte
@@ -56,6 +57,13 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 
 | Szenario | Schritt | Bezeichnung | Art | letzter Lauf |
 |---|---|---|---|---|
+| `notification-inbox` | `create-notification` | Benachrichtigung erzeugen | db | — |
+| `notification-inbox` | `notification-types` | Alle vom Client erzeugten Meldungstypen existieren im Büro | db | — |
+| `notification-inbox` | `mark-read` | Benachrichtigung als gelesen markieren | db | — |
+| `notification-inbox` | `reset-unread` | Benachrichtigung wieder auf ungelesen zurücksetzen | db | — |
+| `notification-inbox` | `access-boundary` | Fremde Benachrichtigungen bleiben unlesbar und unverändert | db | — |
+| `notification-inbox` | `tenant-rpc` | Mandantengebundene Meldung nur im eigenen Büro | db | — |
+| `notification-inbox` | `delivery-outbox` | Zustell-Outbox: Enqueue, Bestätigung, Backoff und Receipt | workflow | — |
 | `security-hardening` | `preview-worker-safety` | Vorschau ohne App-Shell-Cache; produktiver Push bleibt verfügbar | logic | — |
 | `security-hardening` | `portrait-files` | Porträtdateien: WebP-Signatur, RIFF-Länge und Pflichtmaße | logic | — |
 | `security-hardening` | `portrait-source` | Porträtquelle: nur http(s) ohne Zugangsdaten und mit Feldgrenzen | logic | — |
@@ -64,6 +72,17 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `security-hardening` | `email-html` | E-Mail-HTML: maskieren, sichere Links und entfernte aktive Inhalte | logic | — |
 
 ## Deklarierter Prüfumfang
+
+### `notification-inbox`
+
+1. Eine Benachrichtigung wird mit Mandant, Typ und Deep-Link-Daten angelegt und ist ungelesen
+2. Als-gelesen-Markieren setzt is_read und read_at und ist erneut lesbar
+3. Zurücksetzen setzt die Benachrichtigung wieder auf ungelesen und leert read_at
+4. Alle clientseitig erzeugten Meldungstypen sind im Büro aktiv vorhanden
+5. Fremde Benachrichtigungen liefern keine Zeilen, und ein Update mit fremdem Nutzerbezug ändert die eigene Zeile nicht
+6. Die mandantengebundene Meldung entsteht im eigenen Mandanten und wird für einen fremden Mandanten mit 42501 abgewiesen
+7. Die Zustell-Outbox legt je Kanal und Zielgerät eine Zeile an, setzt den Status erst nach bestätigtem Versand und wiederholt Fehler mit Backoff
+8. Ein Mobile-Ticket bleibt bis zum Receipt offen; ein Receipt-Fehler beendet die Zustellung und deaktiviert das Gerät
 
 ### `security-hardening`
 
@@ -184,36 +203,38 @@ Versendet E-Mails über zentrale Vorlagen, protokolliert Zustellungen und verarb
 - Zentrale Vorlagenpflege und Versand sind über mehrere Funktionen verteilt; eine vollständige Liste der Absender liegt nicht zentral vor.
 
 ### `integration.push` — Push-Benachrichtigungen
-Registriert Push-Token, versendet Push-Nachrichten für Benachrichtigungen und räumt veraltete Tokens auf.
+Stellt Push-Zustellungen über eine persistente Outbox je Meldung, Kanal und Zielgerät ein, verbucht den Status erst nach bestätigtem Versand, wiederholt Fehler mit exponentiellem Backoff und holt für Mobile die Expo-Receipts ab.
 
 - **Kategorie:** integration
 - **Implementierung:** implementiert
 - **Einbindung:** systemseitig
-- **Testabdeckung:** kein Test
+- **Testabdeckung:** Selbsttest
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `system`, `abgeordneter`, `bueroleitung`, `mitarbeiter`
 - **Routen:** —
 - **Frontend-Komponenten:** —
 - **Services:** —
 - **Hooks:** —
-- **Edge Functions:** `dispatch-mobile-push`, `send-push-notification`, `push-notification-worker`, `register-mobile-push-token`
-- **Datenbankfunktionen:** `dispatch_mobile_push_on_notification`, `notify_push_on_insert`, `track_employee_settings_changes`, `touch_mobile_push_tokens`
-- **Tabellen:** `push_subscriptions`, `mobile_push_tokens`, `notifications`
+- **Edge Functions:** `dispatch-notification-deliveries`, `check-mobile-push-receipts`, `dispatch-mobile-push`, `send-push-notification`, `push-notification-worker`, `register-mobile-push-token`
+- **Datenbankfunktionen:** `enqueue_notification_deliveries`, `claim_notification_deliveries`, `finish_notification_delivery`, `skip_stale_notification_deliveries`, `dispatch_notification_deliveries`, `claim_notification_delivery_receipts`, `finish_notification_delivery_receipt`, `dispatch_notification_receipts`, `notification_delivery_outbox_selftest`, `dispatch_deferred_decision_pushes`, `track_employee_settings_changes`, `touch_mobile_push_tokens`
+- **Tabellen:** `push_subscriptions`, `mobile_push_tokens`, `notifications`, `notification_deliveries`
 - **Abhängigkeiten:** `platform.notification-dispatch`
-- **Selbsttests:** —
+- **Selbsttests:** `notification-inbox`
 - **Unit-Tests:** —
 - **Integrationstests:** —
 - **Browser-Tests:** —
-- **Dokumentation:** `docs/security-function-matrix.md`
+- **Dokumentation:** `docs/notification-delivery-outbox.md`, `docs/security-function-matrix.md`
 
 **Nachweise im Quellcode**
 
-- supabase/functions/dispatch-mobile-push/index.ts
-- supabase/functions/push-notification-worker/index.ts
+- supabase/migrations/20261128260000_notification_delivery_outbox.sql
+- supabase/functions/dispatch-notification-deliveries/index.ts
+- supabase/functions/check-mobile-push-receipts/index.ts
 
 **Bekannte Einschränkungen**
 
-- Keine.
+- Ein echter Web-Push, Expo-Versand und Receipt-Abruf ist in dieser Umgebung nicht ausgeführt; der Selbsttest prüft Enqueue, Status, Backoff und Receipt-Verbuchung in der Datenbank.
+- Der Altpfad ohne delivery_id bleibt für direkte Aufrufe bestehen; der reguläre Weg ist die Outbox.
 
 **Offene Prüfpunkte**
 

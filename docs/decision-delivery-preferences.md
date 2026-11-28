@@ -33,10 +33,12 @@ Ruhezeiten und `off`. Die typbezogene Abschaltung über
 
 Wird ein Push ausschließlich wegen der Ruhezeit unterdrückt, setzt der zentrale
 Push-Trigger `push_deferred_until` auf das Ende der Ruhezeit. Der alle fünf Minuten
-laufende `dispatch_deferred_decision_pushes()` holt die Meldung danach genau einmal
-nach; bereits gelesene oder inzwischen ungültige Meldungen werden übersprungen.
-Einzelmeldungen im Modus „gebündelt“ bleiben vom Catch-up ausgenommen, weil der
-Digest sie bündelt. Details: [decision-quiet-push-catchup.md](decision-quiet-push-catchup.md).
+laufende `dispatch_deferred_decision_pushes()` stellt die Meldung danach genau einmal
+in die Zustell-Outbox; bereits gelesene oder inzwischen ungültige Meldungen werden
+übersprungen. Einzelmeldungen im Modus „gebündelt“ bleiben vom Catch-up ausgenommen,
+weil der Digest sie bündelt. Details:
+[decision-quiet-push-catchup.md](decision-quiet-push-catchup.md) und
+[notification-delivery-outbox.md](notification-delivery-outbox.md).
 
 ## E-Mail-Kanal
 

@@ -14,13 +14,16 @@ einzeln gepusht; für sie übernimmt der Digest die Zustellung.
    das Ende der Ruhezeit. Die Meldung selbst bleibt ungelesen in der App.
 3. `dispatch_deferred_decision_pushes()` läuft alle fünf Minuten. Fällige
    Meldungen werden unter einer Advisory Lock und mit `FOR UPDATE SKIP LOCKED`
-   beansprucht: `push_deferred_until` wird vor dem externen Aufruf geleert und
-   `push_catchup_sent_at` gesetzt.
+   beansprucht: `push_deferred_until` wird geleert, `push_catchup_sent_at`
+   gesetzt und je aktivem Kanal eine Zeile in `notification_deliveries`
+   eingestellt. Der Lauf sendet nicht selbst.
 4. Gelesene oder verfallene Meldungen werden nicht nachgeholt; ihre Pufferung
    wird ohne Push entfernt. Ohne aktiven Kanal oder bei inzwischen geändertem
-   Modus wird ebenfalls nicht gesendet.
-5. Web- und Mobile-Push nutzen denselben Nachhol-Lauf. Der Mobile-Trigger prüft
-   Ruhezeiten und Modus ebenfalls, damit kein Kanal die Sperre umgeht.
+   Modus wird ebenfalls keine Zustellzeile eingestellt.
+5. Web- und Mobile-Push nutzen denselben Nachhol-Lauf und dieselbe Outbox. Der
+   Outbox-Trigger prüft Ruhezeiten und Modus ebenfalls, damit kein Kanal die
+   Sperre umgeht. Den Versand und die Statusverbuchung übernimmt
+   [notification-delivery-outbox.md](notification-delivery-outbox.md).
 
 ## Doppelzustellungen
 

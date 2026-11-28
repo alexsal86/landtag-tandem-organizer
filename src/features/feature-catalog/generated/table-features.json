@@ -2867,6 +2867,18 @@
       "area": "kommunikation"
     }
   ],
+  "notification_deliveries": [
+    {
+      "id": "integration.push",
+      "name": "Push-Benachrichtigungen",
+      "area": "schnittstellen"
+    },
+    {
+      "id": "platform.notification-dispatch",
+      "name": "Benachrichtigungs- und Audit-Trigger",
+      "area": "verwaltung"
+    }
+  ],
   "notification_navigation_mapping": [
     {
       "id": "notifications.inbox",

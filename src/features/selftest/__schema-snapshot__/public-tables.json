@@ -240,6 +240,7 @@
   "news_article_states",
   "news_articles",
   "news_email_templates",
+  "notification_deliveries",
   "notification_navigation_mapping",
   "notification_types",
   "notifications",

@@ -9,7 +9,7 @@ ausgegeben.
 
 | Bereich | Inhalt |
 |---|---|
-| `deliveries` | `in_app` (Meldungen im Zeitraum), `push` (`is_pushed` oder `push_sent_at`), `email_sent`/`email_failed` aus `decision_invitation_dispatches`, `email_notifications_sent`/`email_notifications_failed` aus `decision_notification_email_dispatches` |
+| `deliveries` | `in_app` (Meldungen im Zeitraum), `push` (`is_pushed` oder `push_sent_at` – seit der Zustell-Outbox nur noch bestätigte Push-Zustellungen), `email_sent`/`email_failed` aus `decision_invitation_dispatches`, `email_notifications_sent`/`email_notifications_failed` aus `decision_notification_email_dispatches` |
 | `opt_out_by_type` | je Entscheidungstyp: deaktivierte Einstellungen, aktive Mitglieder und Quote |
 | `first_response` | Anzahl ausgewerteter Entscheidungen, durchschnittliche und mediane Minuten von der ersten Teilnehmerzeile bis zur ersten Antwort |
 | `nudges` | Anzahl Anstupser, Antworten innerhalb von 24 Stunden danach und Trefferquote |

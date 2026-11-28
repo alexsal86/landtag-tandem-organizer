@@ -549,8 +549,8 @@
       "services": ["src/lib/appServiceWorker.ts"],
       "unitTests": ["src/lib/appServiceWorker.test.ts"],
       "scenarios": ["security-hardening"],
-      "rpcs": ["create_notification", "handle_task_notifications", "handle_document_notifications", "handle_meeting_notifications", "handle_message_notifications", "handle_appointment_notifications", "handle_leave_request_notifications", "notify_push_on_insert", "audit_contact_field_updates", "audit_letter_changes", "audit_user_role_changes", "audit_document_deletion", "audit_gdpr_request_changes"],
-      "tables": ["notifications", "audit_log_entries", "push_subscriptions"],
+      "rpcs": ["create_notification", "handle_task_notifications", "handle_document_notifications", "handle_meeting_notifications", "handle_message_notifications", "handle_appointment_notifications", "handle_leave_request_notifications", "enqueue_notification_deliveries", "dispatch_notification_deliveries", "notify_push_on_insert", "audit_contact_field_updates", "audit_letter_changes", "audit_user_role_changes", "audit_document_deletion", "audit_gdpr_request_changes"],
+      "tables": ["notifications", "notification_deliveries", "audit_log_entries", "push_subscriptions"],
       "roles": ["system"],
       "limitations": ["Reine Querschnittsfunktion; den zugehörigen Fachfunktionen untergeordnet, kein eigenständiger Fachumfang."],
       "reviewPoints": ["Die Liste der Trigger ist exemplarisch und nicht vollständig aus allen 881 Migrationen rekonstruiert."]
