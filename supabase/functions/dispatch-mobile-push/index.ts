@@ -46,6 +46,12 @@ serve(withSafeHandler("dispatch-mobile-push", async (req) => {
     const targetId = typeof body.target_id === "string" ? body.target_id : null;
     const claimToken = typeof body.claim_token === "string" ? body.claim_token : null;
 
+    // Verbucht wird ausschließlich mit der Kennung des laufenden Versuchs; ohne
+    // sie bleibt die Zeile offen, statt ein Ergebnis zu überschreiben.
+    if (deliveryId && !claimToken) {
+      return json({ error: "claim_token fehlt; Ergebnis wird nicht verbucht" }, 400);
+    }
+
     let query = sb
       .from("mobile_push_tokens")
       .select("token, platform, id")

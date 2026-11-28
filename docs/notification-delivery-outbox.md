@@ -184,15 +184,19 @@ Lease abgeschlossen und erscheint in der Zustelllage als fehlgeschlagen.
 1. `claim_notification_deliveries` setzt `processing`, zählt `attempts` und
    würfelt `claim_token`; die Kennung geht mit der Zeile an den Worker.
 2. Der Worker reicht sie im Aufruf an den Kanal weiter (`claim_token`).
-3. Der Kanal verbucht sein Ergebnis mit `finish_notification_delivery(...,
-   _claim_token)`; die Datenbank verbucht nur, wenn die Kennung zum laufenden
-   Versuch gehört, die Zeile `processing` ist und die Kennung noch nicht
-   verbraucht wurde. Sonst Rückgabe `false`, keine Änderung.
+3. Der Kanal verbucht sein Ergebnis mit `finish_notification_delivery(_delivery_id,
+   _claim_token, …)`; die Kennung ist der zweite **Pflichtparameter**. Die
+   Datenbank verbucht nur, wenn die Kennung zum laufenden Versuch gehört, die
+   Zeile `processing` ist und die Kennung noch nicht verbraucht wurde. Sonst
+   Rückgabe `false`, keine Änderung.
 4. Absturz nach der Annahme: Nach zehn Minuten übernimmt ein neuer Lauf mit
    neuer Kennung. Meldet sich der alte Lauf später, wird er abgewiesen.
 
-Ohne Kennung (`_claim_token` leer) verbucht die Funktion wie bisher. Diesen Weg
-nutzen nur interne Aufrufe; die Zustellkette reicht die Kennung immer mit.
+Ein Aufruf ohne Kennung ist nicht möglich – die Funktion hat an dieser Stelle
+keinen Vorgabewert –, und eine ausdrücklich leere Kennung wird mit `22023`
+abgewiesen. Damit kann kein Worker, der das Feld vergessen hat, ein Ergebnis
+verbuchen; ein Kanal ohne Kennung antwortet mit `400`, die Zeile bleibt offen
+und der nächste Lauf übernimmt sie.
 
 ## Mobile-Receipts
 
@@ -293,8 +297,8 @@ Damit kann ein verspäteter Abruf nicht mehr
 Jede Verbuchung – auch „noch kein Receipt“ – verbraucht die Kennung; der nächste
 Abruf bekommt eine neue. `resolve_stale_notification_delivery_receipts` leert sie
 mit, sodass ein überfälliger Abruf die Zeile danach nicht mehr verändern kann.
-Ohne Kennung prüft die Funktion weiterhin, dass die Zeile offen ist; diesen Weg
-nutzen nur interne Aufrufe.
+Auch hier ist die Kennung Pflicht: `finish_notification_delivery_receipt(_delivery_id,
+_receipt_token, …)`; eine fehlende Kennung wird mit `22023` abgewiesen.
 
 ## Ruhezeiten und Nachholen
 
@@ -590,3 +594,22 @@ Nicht geprüft: ein zweiter echter Mandant mit eigenen Zustellungen (die
 Mandantentrennung belegt die Zeilenzahl der Sicht), echte Push-Zustellungen im
 Bestand und die Darstellung der Kachel im Browser – die Kachel ist nur durch
 Unit- und Komponententests mit gemockter Sicht abgedeckt.
+
+### Pflichtkennung
+
+`notification_delivery_token_required_selftest(p_tenant)` prüft in einer
+zurückgerollten Transaktion, dass die Kennung in allen drei Verbuchungswegen
+Pflicht ist:
+
+- `finish_notification_delivery`, `finish_decision_notification_email_dispatch`
+  und `finish_notification_delivery_receipt` führen die Kennung als zweiten
+  Parameter und ohne Vorgabewert,
+- ein Aufruf mit leerer Kennung endet mit `22023`, die Zeile bleibt
+  `processing` mit ihrer Kennung,
+- eine fremde Kennung liefert `false` und ändert nichts,
+- die eigene Kennung verbucht weiterhin normal (`sent`).
+
+Der Szenario-Schritt heißt `finish-token-required`. Nicht geprüft: ein Worker
+in einer älteren Version, der die Kennung gar nicht mitschickt – er scheitert
+bereits am fehlenden Parameter der Funktion und an der `400`-Antwort der beiden
+Push-Kanäle.

@@ -26,8 +26,9 @@ interface DeliveryRow {
   message: string;
   priority: string;
   data: Record<string, unknown> | null;
-  /** Kennung des laufenden Versuchs; der Kanal gibt sie beim Verbuchen zurück. */
-  claim_token: string | null;
+  /** Kennung des laufenden Versuchs; der Kanal gibt sie beim Verbuchen zurück.
+   *  Der Claim setzt sie immer, das Verbuchen verlangt sie. */
+  claim_token: string;
 }
 
 const CHANNEL_FUNCTION: Record<DeliveryRow["channel"], string> = {

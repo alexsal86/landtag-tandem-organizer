@@ -1083,7 +1083,7 @@ Führt den vollständigen, versionierten Funktionskatalog, gleicht ihn mit Route
 - Der Katalog ist so vollständig wie die manuelle Inventarisierung; heuristische Lücken werden im Review-Bericht ausgewiesen.
 
 ### `platform.notification-dispatch` — Benachrichtigungs- und Audit-Trigger
-Erzeugt Benachrichtigungen, Push-Aufträge und Audit-Einträge aus Datenbankänderungen über zentrale Trigger-Funktionen. Der kombinierte App-/Push-Worker nutzt eine gemeinsame Registrierung, die Entwicklung und Vorschau ausschließt und nur eigene Shell-Caches bereinigt; separate Messaging-Worker bleiben unangetastet. Die Zustelllage je Mandant fasst die Kennzahlen-Sicht notification_delivery_health zusammen (offen, in Zustellung, fehlgeschlagen, Alter der ältesten offenen Zustellung, unbestätigte kritische Meldungen sowie offene und fehlgeschlagene Entscheidungs-E-Mails mit dem Alter der ältesten offenen E-Mail).
+Erzeugt Benachrichtigungen, Push-Aufträge und Audit-Einträge aus Datenbankänderungen über zentrale Trigger-Funktionen. Der kombinierte App-/Push-Worker nutzt eine gemeinsame Registrierung, die Entwicklung und Vorschau ausschließt und nur eigene Shell-Caches bereinigt; separate Messaging-Worker bleiben unangetastet. Die Zustelllage je Mandant fasst die Kennzahlen-Sicht notification_delivery_health zusammen (offen, in Zustellung, fehlgeschlagen, Alter der ältesten offenen Zustellung, unbestätigte kritische Meldungen sowie offene und fehlgeschlagene Entscheidungs-E-Mails mit dem Alter der ältesten offenen E-Mail). Beim Verbuchen eines Ergebnisses ist die Versuchskennung in allen drei Wegen Pflicht (zweiter Parameter, kein Vorgabewert); eine leere Kennung wird mit 22023 abgewiesen, sodass ein veralteter oder unvollständiger Aufruf keinen Zustand überschreibt.
 
 - **Kategorie:** technisch
 - **Implementierung:** implementiert
@@ -1096,7 +1096,7 @@ Erzeugt Benachrichtigungen, Push-Aufträge und Audit-Einträge aus Datenbankänd
 - **Services:** `src/lib/appServiceWorker.ts`
 - **Hooks:** —
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `create_notification`, `handle_task_notifications`, `handle_document_notifications`, `handle_meeting_notifications`, `handle_message_notifications`, `handle_appointment_notifications`, `handle_leave_request_notifications`, `enqueue_notification_deliveries`, `notification_delivery_is_urgent`, `notification_dispatch_payload`, `request_notification_delivery_dispatch`, `dispatch_notification_deliveries`, `notification_delivery_health_selftest`, `fail_abandoned_notification_deliveries`, `notification_delivery_cleanup_selftest`, `settle_notification_deliveries`, `notification_delivery_permission_selftest`, `notification_delivery_claim_token_selftest`, `resolve_stale_notification_delivery_receipts`, `notification_delivery_receipt_resolution_selftest`, `notification_delivery_receipt_token_selftest`, `notify_push_on_insert`, `audit_contact_field_updates`, `audit_letter_changes`, `audit_user_role_changes`, `audit_document_deletion`, `audit_gdpr_request_changes`
+- **Datenbankfunktionen:** `create_notification`, `handle_task_notifications`, `handle_document_notifications`, `handle_meeting_notifications`, `handle_message_notifications`, `handle_appointment_notifications`, `handle_leave_request_notifications`, `enqueue_notification_deliveries`, `notification_delivery_is_urgent`, `notification_dispatch_payload`, `request_notification_delivery_dispatch`, `dispatch_notification_deliveries`, `notification_delivery_health_selftest`, `fail_abandoned_notification_deliveries`, `notification_delivery_cleanup_selftest`, `settle_notification_deliveries`, `notification_delivery_permission_selftest`, `notification_delivery_claim_token_selftest`, `finish_notification_delivery`, `finish_notification_delivery_receipt`, `notification_delivery_token_required_selftest`, `resolve_stale_notification_delivery_receipts`, `notification_delivery_receipt_resolution_selftest`, `notification_delivery_receipt_token_selftest`, `notify_push_on_insert`, `audit_contact_field_updates`, `audit_letter_changes`, `audit_user_role_changes`, `audit_document_deletion`, `audit_gdpr_request_changes`
 - **Tabellen:** `notifications`, `notification_deliveries`, `notification_delivery_health`, `audit_log_entries`, `push_subscriptions`
 - **Abhängigkeiten:** —
 - **Selbsttests:** `security-hardening`
@@ -1108,6 +1108,9 @@ Erzeugt Benachrichtigungen, Push-Aufträge und Audit-Einträge aus Datenbankänd
 **Nachweise im Quellcode**
 
 - supabase/migrations
+- supabase/migrations/20261128304800_notification_finish_token_required.sql
+- supabase/migrations/20261128304900_notification_finish_token_selftests.sql
+- supabase/migrations/20261128305000_notification_finish_token_selftest.sql
 - supabase/functions/_shared/security.ts
 
 **Bekannte Einschränkungen**

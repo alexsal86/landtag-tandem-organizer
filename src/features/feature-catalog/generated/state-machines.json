@@ -5,7 +5,7 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/migrations",
-    "migrationCount": 1054,
+    "migrationCount": 1057,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
@@ -1669,6 +1669,7 @@
             "default:supabase/migrations/20261128254000_decision_notification_email.sql",
             "insert:supabase/migrations/20261128304500_decision_notification_email_expiry_selftest.sql",
             "insert:supabase/migrations/20261128304700_decision_notification_email_membership_selftest.sql",
+            "insert:supabase/migrations/20261128305000_notification_finish_token_selftest.sql",
             "write:supabase/migrations/20261128304100_decision_notification_email_claim_token_selftest.sql",
             "write:supabase/migrations/20261128304400_decision_notification_email_expiry.sql",
             "write:supabase/migrations/20261128304600_decision_notification_email_membership.sql"
@@ -1717,7 +1718,8 @@
           "sources": [
             "supabase/migrations/20261128254000_decision_notification_email.sql",
             "supabase/migrations/20261128304500_decision_notification_email_expiry_selftest.sql",
-            "supabase/migrations/20261128304700_decision_notification_email_membership_selftest.sql"
+            "supabase/migrations/20261128304700_decision_notification_email_membership_selftest.sql",
+            "supabase/migrations/20261128305000_notification_finish_token_selftest.sql"
           ],
           "guards": []
         },
@@ -4693,7 +4695,8 @@
           "sources": [
             "check:supabase/migrations/20261128302000_notification_delivery_receipt_resolution.sql",
             "write:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
-            "write:supabase/migrations/20261128303000_notification_delivery_receipt_token.sql"
+            "write:supabase/migrations/20261128303000_notification_delivery_receipt_token.sql",
+            "write:supabase/migrations/20261128304800_notification_finish_token_required.sql"
           ]
         },
         {
@@ -4701,7 +4704,8 @@
           "sources": [
             "check:supabase/migrations/20261128302000_notification_delivery_receipt_resolution.sql",
             "write:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
-            "write:supabase/migrations/20261128303000_notification_delivery_receipt_token.sql"
+            "write:supabase/migrations/20261128303000_notification_delivery_receipt_token.sql",
+            "write:supabase/migrations/20261128304800_notification_finish_token_required.sql"
           ]
         },
         {
@@ -4717,7 +4721,8 @@
           "sources": [
             "check:supabase/migrations/20261128302000_notification_delivery_receipt_resolution.sql",
             "write:supabase/migrations/20261128302000_notification_delivery_receipt_resolution.sql",
-            "write:supabase/migrations/20261128303000_notification_delivery_receipt_token.sql"
+            "write:supabase/migrations/20261128303000_notification_delivery_receipt_token.sql",
+            "write:supabase/migrations/20261128304800_notification_finish_token_required.sql"
           ]
         }
       ],
@@ -4730,7 +4735,8 @@
           "param": null,
           "sources": [
             "supabase/migrations/20261128260000_notification_delivery_outbox.sql",
-            "supabase/migrations/20261128303000_notification_delivery_receipt_token.sql"
+            "supabase/migrations/20261128303000_notification_delivery_receipt_token.sql",
+            "supabase/migrations/20261128304800_notification_finish_token_required.sql"
           ],
           "guards": []
         },
@@ -4741,7 +4747,8 @@
           "param": null,
           "sources": [
             "supabase/migrations/20261128260000_notification_delivery_outbox.sql",
-            "supabase/migrations/20261128303000_notification_delivery_receipt_token.sql"
+            "supabase/migrations/20261128303000_notification_delivery_receipt_token.sql",
+            "supabase/migrations/20261128304800_notification_finish_token_required.sql"
           ],
           "guards": []
         },
@@ -4751,7 +4758,8 @@
           "kind": "write",
           "param": null,
           "sources": [
-            "supabase/migrations/20261128303000_notification_delivery_receipt_token.sql"
+            "supabase/migrations/20261128303000_notification_delivery_receipt_token.sql",
+            "supabase/migrations/20261128304800_notification_finish_token_required.sql"
           ],
           "guards": []
         },
@@ -4826,7 +4834,8 @@
             "write:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
             "write:supabase/migrations/20261128292000_notification_delivery_abandoned_cleanup.sql",
             "write:supabase/migrations/20261128301000_notification_delivery_claim_token.sql",
-            "write:supabase/migrations/20261128303000_notification_delivery_receipt_token.sql"
+            "write:supabase/migrations/20261128303000_notification_delivery_receipt_token.sql",
+            "write:supabase/migrations/20261128304800_notification_finish_token_required.sql"
           ]
         },
         {
@@ -4834,9 +4843,11 @@
           "sources": [
             "check:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
             "default:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
+            "insert:supabase/migrations/20261128305000_notification_finish_token_selftest.sql",
             "write:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
             "write:supabase/migrations/20261128300000_notification_delivery_permission_recheck.sql",
-            "write:supabase/migrations/20261128301000_notification_delivery_claim_token.sql"
+            "write:supabase/migrations/20261128301000_notification_delivery_claim_token.sql",
+            "write:supabase/migrations/20261128304800_notification_finish_token_required.sql"
           ]
         },
         {
@@ -4854,7 +4865,8 @@
           "sources": [
             "check:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
             "write:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
-            "write:supabase/migrations/20261128301000_notification_delivery_claim_token.sql"
+            "write:supabase/migrations/20261128301000_notification_delivery_claim_token.sql",
+            "write:supabase/migrations/20261128304800_notification_finish_token_required.sql"
           ]
         },
         {
@@ -4863,7 +4875,8 @@
             "check:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
             "write:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
             "write:supabase/migrations/20261128300000_notification_delivery_permission_recheck.sql",
-            "write:supabase/migrations/20261128301000_notification_delivery_claim_token.sql"
+            "write:supabase/migrations/20261128301000_notification_delivery_claim_token.sql",
+            "write:supabase/migrations/20261128304800_notification_finish_token_required.sql"
           ]
         }
       ],
@@ -4879,7 +4892,8 @@
           "sources": [
             "supabase/migrations/20261128260000_notification_delivery_outbox.sql",
             "supabase/migrations/20261128301000_notification_delivery_claim_token.sql",
-            "supabase/migrations/20261128303000_notification_delivery_receipt_token.sql"
+            "supabase/migrations/20261128303000_notification_delivery_receipt_token.sql",
+            "supabase/migrations/20261128304800_notification_finish_token_required.sql"
           ],
           "guards": []
         },
@@ -4889,7 +4903,8 @@
           "kind": "initial",
           "param": null,
           "sources": [
-            "supabase/migrations/20261128260000_notification_delivery_outbox.sql"
+            "supabase/migrations/20261128260000_notification_delivery_outbox.sql",
+            "supabase/migrations/20261128305000_notification_finish_token_selftest.sql"
           ],
           "guards": []
         },
@@ -4900,7 +4915,8 @@
           "param": null,
           "sources": [
             "supabase/migrations/20261128260000_notification_delivery_outbox.sql",
-            "supabase/migrations/20261128301000_notification_delivery_claim_token.sql"
+            "supabase/migrations/20261128301000_notification_delivery_claim_token.sql",
+            "supabase/migrations/20261128304800_notification_finish_token_required.sql"
           ],
           "guards": []
         },
@@ -4923,7 +4939,8 @@
           "param": null,
           "sources": [
             "supabase/migrations/20261128260000_notification_delivery_outbox.sql",
-            "supabase/migrations/20261128301000_notification_delivery_claim_token.sql"
+            "supabase/migrations/20261128301000_notification_delivery_claim_token.sql",
+            "supabase/migrations/20261128304800_notification_finish_token_required.sql"
           ],
           "guards": []
         },
@@ -4934,7 +4951,8 @@
           "param": null,
           "sources": [
             "supabase/migrations/20261128260000_notification_delivery_outbox.sql",
-            "supabase/migrations/20261128301000_notification_delivery_claim_token.sql"
+            "supabase/migrations/20261128301000_notification_delivery_claim_token.sql",
+            "supabase/migrations/20261128304800_notification_finish_token_required.sql"
           ],
           "guards": []
         },

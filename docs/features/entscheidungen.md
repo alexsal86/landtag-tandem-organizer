@@ -125,6 +125,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `notification-inbox` | `email-expiry` | Entscheidungs-E-Mail: zu alte Zeilen werden abgeschlossen | workflow | — |
 | `notification-inbox` | `email-claim-token` | Entscheidungs-E-Mail: verspäteter Versand wird abgewiesen | workflow | — |
 | `notification-inbox` | `email-membership` | Entscheidungs-E-Mail: Austritt aus dem Büro stoppt den Versand | workflow | — |
+| `notification-inbox` | `finish-token-required` | Zustell-Outbox: Verbuchen ohne Versuchskennung wird abgewiesen | workflow | — |
 | `task-lifecycle` | `status-registry` | Status-Registry führt die fünf Kernstatus | db | — |
 | `task-lifecycle` | `create` | Aufgabe anlegen | db | — |
 | `task-lifecycle` | `document-link` | Dokument an Aufgabe hängen und wieder lösen | db | — |
@@ -531,7 +532,7 @@ Freiwilliger morgendlicher Überblick über alle offenen Entscheidungen einer Pe
 - Keine.
 
 ### `decisions.notification-email` — Entscheidungs-Meldungen per E-Mail
-Stellt Entscheidungs-Meldungen für Personen mit aktiviertem E-Mail-Schalter in eine Outbox und versendet sie über Resend. Der Versand folgt der Zustellfrequenz (gebündelt heißt Digest-Mail, aus heißt keine Einzelmail), stellt während der Ruhezeiten zurück verbucht Erfolg, Übersprung oder Fehlversuch. Jeder Versand läuft mit eigener Versuchskennung: Nur der laufende Versuch einer Zeile in Bearbeitung verbucht, abgewiesene Rückmeldungen erscheinen getrennt als abgelehnt, hängende letzte Versuche schließt die Bereinigung vor dem Claim ab, und Zeilen älter als sieben Tage enden mit Begründung als übersprungen statt dauerhaft offen zu bleiben. Vor jedem Versuch wird außerdem die Büromitgliedschaft erneut geprüft wie bei Push: Wer das Büro verlassen hat, bekommt keine eingeplante Meldung mehr; die Zeile endet übersprungen mit Begründung. Fehlende Adresse und abgeschalteter Schalter werden übersprungen statt als Fehler gezählt.
+Stellt Entscheidungs-Meldungen für Personen mit aktiviertem E-Mail-Schalter in eine Outbox und versendet sie über Resend. Der Versand folgt der Zustellfrequenz (gebündelt heißt Digest-Mail, aus heißt keine Einzelmail), stellt während der Ruhezeiten zurück verbucht Erfolg, Übersprung oder Fehlversuch. Jeder Versand läuft mit eigener Versuchskennung: Sie ist beim Verbuchen Pflicht (zweiter Parameter, leere Kennung wird mit 22023 abgewiesen), nur der laufende Versuch einer Zeile in Bearbeitung verbucht, abgewiesene Rückmeldungen erscheinen getrennt als abgelehnt, hängende letzte Versuche schließt die Bereinigung vor dem Claim ab, und Zeilen älter als sieben Tage enden mit Begründung als übersprungen statt dauerhaft offen zu bleiben. Vor jedem Versuch wird außerdem die Büromitgliedschaft erneut geprüft wie bei Push: Wer das Büro verlassen hat, bekommt keine eingeplante Meldung mehr; die Zeile endet übersprungen mit Begründung. Fehlende Adresse und abgeschalteter Schalter werden übersprungen statt als Fehler gezählt.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -563,6 +564,7 @@ Stellt Entscheidungs-Meldungen für Personen mit aktiviertem E-Mail-Schalter in 
 - supabase/migrations/20261128304500_decision_notification_email_expiry_selftest.sql
 - supabase/migrations/20261128304600_decision_notification_email_membership.sql
 - supabase/migrations/20261128304700_decision_notification_email_membership_selftest.sql
+- supabase/migrations/20261128304800_notification_finish_token_required.sql
 - supabase/functions/dispatch-decision-notification-emails/index.ts
 - src/components/notifications/NotificationSettings.tsx
 - src/features/selftest/scenarios/decision-lifecycle.ts

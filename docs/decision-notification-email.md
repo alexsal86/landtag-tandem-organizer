@@ -34,6 +34,12 @@ derselben Kennung ist damit wirkungslos. Das schützt vor dem Fall, der vorher o
 war: Ein abgestürzter Lauf meldet sich später und setzt eine bereits verbuchte Zeile
 zurück auf `pending` (Doppelmail) oder überschreibt ein neueres Ergebnis.
 
+Die Kennung ist **Pflicht**: `finish_decision_notification_email_dispatch(_dispatch_id,
+_claim_token, _outcome, …)` – sie steht an zweiter Stelle und hat keinen
+Vorgabewert; ein Aufruf mit leerer Kennung wird mit `22023` abgewiesen. Ohne
+Kennung kann also kein Versuch etwas verbuchen, auch kein älterer Worker ohne
+Kennung im Aufruf.
+
 Die Antwort des Workers zählt nur verbuchte Ergebnisse: `sent`, `skipped` und `retry`
 erhöhen sich erst nach `true`, abgewiesene Rückmeldungen erscheinen getrennt als
 `rejected`. Weil jede Zeile in genau einen Zweig läuft, gilt

@@ -19672,21 +19672,21 @@ export type Database = {
       finish_notification_delivery: {
         Args: {
           _delivery_id: string
+          _claim_token: string
           _outcome: string
           _error?: string | null
           _provider_status?: string | null
           _provider_message_id?: string | null
-          _claim_token?: string | null
         }
         Returns: boolean
       }
       finish_notification_delivery_receipt: {
         Args: {
           _delivery_id: string
+          _receipt_token: string
           _status: string
           _error?: string | null
           _invalidate_target?: boolean
-          _receipt_token?: string | null
         }
         Returns: boolean
       }
@@ -19699,6 +19699,7 @@ export type Database = {
       notification_delivery_cleanup_selftest: { Args: { p_tenant: string }; Returns: Json }
       notification_delivery_permission_selftest: { Args: { p_tenant: string }; Returns: Json }
       notification_delivery_claim_token_selftest: { Args: { p_tenant: string }; Returns: Json }
+      notification_delivery_token_required_selftest: { Args: { p_tenant: string }; Returns: Json }
       notification_delivery_receipt_resolution_selftest: { Args: { p_tenant: string }; Returns: Json }
       decision_notification_email_claim_token_selftest: { Args: { p_tenant: string }; Returns: Json }
       decision_notification_email_expiry_selftest: { Args: { p_tenant: string }; Returns: Json }
@@ -19723,9 +19724,9 @@ export type Database = {
       finish_decision_notification_email_dispatch: {
         Args: {
           _dispatch_id: string
+          _claim_token: string
           _outcome: string
           _error?: string | null
-          _claim_token?: string | null
         }
         Returns: boolean
       }

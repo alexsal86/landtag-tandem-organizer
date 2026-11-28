@@ -2388,6 +2388,10 @@
             {
               "id": "email-membership",
               "label": "Entscheidungs-E-Mail: Austritt aus dem Büro stoppt den Versand"
+            },
+            {
+              "id": "finish-token-required",
+              "label": "Zustell-Outbox: Verbuchen ohne Versuchskennung wird abgewiesen"
             }
           ]
         }

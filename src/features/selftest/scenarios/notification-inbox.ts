@@ -476,5 +476,21 @@ export const notificationInboxScenario: TestScenario = {
         };
       },
     },
+    {
+      id: "finish-token-required", label: "Zustell-Outbox: Verbuchen ohne Versuchskennung wird abgewiesen", kind: "workflow",
+      run: async ctx => {
+        const { data, error } = await supabase.rpc("notification_delivery_token_required_selftest", { p_tenant: ctx.tenantId });
+        if (error) return { ok: false, message: describeError(error) };
+        const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
+        if (report?.skipped) return { ok: true, message: report.skipped };
+        return {
+          ok: report?.ok === true,
+          message: report?.ok === true
+            ? "Push, E-Mail und Receipt verlangen die Versuchskennung als Pflichtparameter: ohne Kennung wird nichts verbucht, eine fremde Kennung wird abgewiesen, die eigene verbucht normal."
+            : report?.message ?? "Die Prüfung der Pflichtkennung ist fehlgeschlagen.",
+          details: report?.checks ?? null,
+        };
+      },
+    },
   ],
 };

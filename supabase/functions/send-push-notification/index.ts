@@ -340,10 +340,18 @@ serve(withSafeHandler("send-push-notification", async (req) => {
     // Eine Zeile der Zustell-Outbox nennt genau eine Meldung und ein Zielgerät.
     // Ohne delivery_id bleibt der bisherige Streuversand erhalten.
     const deliveryId = typeof body.delivery_id === 'string' ? body.delivery_id : null;
-    // Kennung des Versuchs: Ohne sie verbucht die Datenbank nur den laufenden
-    // Versuch; ein verspäteter älterer Lauf wird abgewiesen.
+    // Kennung des Versuchs: Verbucht wird ausschließlich mit der Kennung des
+    // laufenden Versuchs; ein verspäteter älterer Lauf wird abgewiesen.
     const claimToken = typeof body.claim_token === 'string' ? body.claim_token : null;
     const targetId = typeof body.target_id === 'string' ? body.target_id : null;
+
+    // Eine Zeile ohne Kennung bleibt offen, statt ein Ergebnis zu überschreiben.
+    if (deliveryId && !claimToken) {
+      return new Response(JSON.stringify({
+        success: false,
+        error: 'claim_token fehlt; Ergebnis wird nicht verbucht',
+      }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
 
     // ── TEST REQUEST ────────────────────────────────────────────────
     if (isTestRequest) {
