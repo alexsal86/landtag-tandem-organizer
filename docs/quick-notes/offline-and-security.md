@@ -30,6 +30,73 @@
   directly, with undo. Future scheduled follow-ups and pending local writes are
   excluded from cleanup suggestions. Nothing is automatically archived.
 
+## Datenschutz lokal gespeicherter Notizen (verbindlich)
+
+Notizinhalte liegen als Offline-Kopie in IndexedDB (`landtagsos-quick-notes`,
+Scopes `userId:tenantId`) und als Editor-Entwurf in localStorage
+(`quick-note-draft:userId:tenantId:scope`). Die Trennung nach Benutzer und
+Mandant ist eine Zugriffsgrenze, **keine** Verschlüsselung: wer das Browserprofil
+lesen kann, kann die Inhalte lesen. Deshalb gelten die folgenden Regeln; sie sind
+in `src/features/quick-notes/localRetention.ts` und `localCleanup.ts` umgesetzt
+und im Selbsttest `quick-note-lifecycle` als Logikschritte geprüft.
+
+### R1 – Bereinigung bei Abmeldung
+
+Die Abmeldung löscht die lokale Kopie des abgemeldeten Benutzers: alle
+Offline-Snapshots und wartenden Schreibvorgänge seiner Scopes sowie alle seine
+Entwürfe – über alle Arbeitsbereiche, aber nie die eines anderen Benutzers im
+selben Browser. Nicht übertragene Schreibvorgänge werden vorher gezählt; ist die
+Warteschlange nicht leer, verlangt die Oberfläche eine ausdrückliche Bestätigung
+(„Trotzdem abmelden“), damit kein offline erfasster Text unbemerkt verschwindet.
+Ein `SIGNED_OUT`-Ereignis ohne diesen Weg (z. B. abgelaufene Sitzung) räumt
+nichts ab; die Daten verfallen dann über R3 oder über „Lokale Kopie löschen“.
+
+### R2 – Geteilte und verlorene Geräte
+
+- „Lokale Kopie löschen“ auf `/notes` entfernt Offline-Kopien, wartende
+  Änderungen und Entwürfe des angemeldeten Benutzers aus diesem Browser. Danach
+  abmelden, damit auch die Sitzung endet.
+- Ein Gerät gilt als geteilt, sobald sich mehr als eine Person anmeldet: jede
+  Person meldet sich ab, statt das Fenster offen zu lassen. Die Offline-Kopie
+  ist personenbezogen, der Browser-Cache der Anwendung nicht.
+- Ein verlorenes Gerät wird über den Sitzungsentzug im Backend behandelt; die
+  lokale Kopie lässt sich von hier aus **nicht** löschen. Das ist die in
+  „Offline application shell“ beschriebene Grenze: ein Berechtigungsentzug
+  erreicht ein bereits gespeichertes Gerät nicht. Deshalb begrenzen R1 und R3
+  die Lebensdauer der Kopie, statt sie für unbegrenzt zu halten.
+- Bildschirmsperre und Geräteverschlüsselung bleiben vorausgesetzt; die App
+  ersetzt sie nicht.
+
+### R3 – Ablaufdauer
+
+| Lokale Daten | Frist | Verhalten |
+| --- | --- | --- |
+| Offline-Kopie des Serverstands (IndexedDB-Snapshot) | 14 Tage | Beim Lesen verworfen und gelöscht; ohne Verbindung erscheint die Notizliste leer. |
+| Editor-Entwurf (localStorage) | 30 Tage nach letzter Änderung | Beim Öffnen des Editors gelöscht; der Entwurf wird nicht mehr angeboten. |
+| Wartende Schreibvorgänge (Outbox) | keine automatische Frist | Sie sind ungesendete Arbeit. Sie verschwinden nur durch erfolgreiche Synchronisierung, ausdrückliche Bestätigung bei der Abmeldung oder „Lokale Kopie löschen“. |
+
+Bestände aus der Zeit vor dieser Regel haben keinen Zeitstempel. Sie bleiben
+lesbar und erhalten bei der ersten Lesung einen Zeitstempel, altern also ab
+diesem Moment. Nach einem erfolgreichen Online-Laden wird die Kopie ohnehin neu
+geschrieben.
+
+### R4 – Verschlüsselung: bewusst nicht umgesetzt
+
+Für den Offline-Betrieb muss der Schlüssel ohne Eingabe verfügbar sein. Ein im
+selben Browserprofil gespeicherter Schlüssel (auch nicht-exportierbar über
+WebCrypto) schützt deshalb nicht gegen genau die Fälle, die hier zählen: offene
+Sitzung, entsperrtes Gerät, Kopie des Profils. Er würde nur Datei-Ebene
+einzelner Datenbankdateien abschirmen und dafür Synchronisierung, Konfliktauflösung
+und Fehlerbehebung erschweren. Die Entscheidung lautet daher:
+
+- **Keine Scheinverschlüsselung** mit einem im Browser abgelegten Schlüssel.
+- Schutz kommt aus Datensparsamkeit (nur Serverstand und eigener Entwurf),
+  kurzer Lebensdauer (R3) und vollständiger Bereinigung (R1/R2).
+- Eine echte Verbesserung wäre ein benutzerseitiges Geheimnis (Passphrase oder
+  WebAuthn-PRF), aus dem der Schlüssel abgeleitet wird. Das ändert die
+  Offline-Bedienung und den Wiederherstellungsweg und braucht eine eigene
+  Entscheidung; es ist hier nicht vorbereitet.
+
 ## Offline application shell
 
 The existing unified push/COI service worker also caches the public application
@@ -46,7 +113,8 @@ actor identity, sharing permissions and revisions for every queued write. A
 revocation while disconnected cannot retract a local copy already on the device;
 on confirmed authorization failure the server-content snapshot is removed, while
 unsynced local work remains recoverable. Clearing browser site data removes local
-copies and unsynced work.
+copies and unsynced work. Abmeldung und „Lokale Kopie löschen“ entfernen sie
+gezielt; die Fristen aus R3 begrenzen den Rest.
 
 ## Migration and rollout
 

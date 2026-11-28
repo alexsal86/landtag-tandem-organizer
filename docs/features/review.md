@@ -104,7 +104,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `knowledge.collaboration` — Kollaborative Wissensbearbeitung
 - `knowledge.management` — Wissensverwaltung
 
-## Funktionen ohne Dokumentationsverweis (176)
+## Funktionen ohne Dokumentationsverweis (175)
 
 - `mywork.dashboard.today-priorities` — Heute zuerst
 - `mywork.tabs` — Meine Arbeit – Bereichsnavigation und Einstellungen
@@ -113,7 +113,6 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `mywork.navigation-previews` — Vorschauen für Kalender, Aufgaben, Akten, Chat und Kontakte
 - `notifications.preferences` — Benachrichtigungseinstellungen und Stummschaltung
 - `search.global` — Globale Suche und Befehlspalette
-- `quicknotes.offline` — Offline-Synchronisation für Schnellnotizen
 - `quicknotes.checklists` — Checklisten in Schnellnotizen
 - `quicknotes.drag-sort` — Notizen per Drag-and-drop sortieren
 - `quicknotes.page` — Eigene Notizseite mit Deep Links
@@ -350,6 +349,11 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 ### `quicknotes.offline`
 
 - Offline-Verhalten ist nur über Unit-Tests belegt; ein echter Browser-Offline-Test existiert nicht.
+- Die lokale Kopie ist nicht verschlüsselt. Schutz entsteht aus Datensparsamkeit, Fristen (Snapshot 14 Tage, Entwurf 30 Tage) und Bereinigung bei Abmeldung bzw. über „Lokale Kopie löschen“; ein Schlüssel, der ohne Eingabe im Browserprofil liegt, wäre keine echte Vertraulichkeitsgrenze.
+- Ein Berechtigungsentzug erreicht ein bereits gespeichertes Gerät nicht. Die Offline-Kopie verschwindet dort erst durch Abmeldung, manuelle Löschung oder Fristablauf.
+- Wartende Schreibvorgänge laufen ohne automatische Frist ab, weil das Löschen ungesendeter Arbeit Datenverlust wäre; sie werden beim Abmelden bestätigt und verworfen.
+- Offline-Verhalten ist nur über Unit-Tests belegt; ein echter Browser-Offline-Test existiert nicht.
+- Die Aufbewahrungsregeln (14/30 Tage, Bereinigung nur für den abgemeldeten Benutzer) sind als Logikschritte im Szenario quick-note-lifecycle geprüft; das Löschen selbst in IndexedDB und localStorage prüft kein automatisierter Test.
 
 ### `quicknotes.page`
 

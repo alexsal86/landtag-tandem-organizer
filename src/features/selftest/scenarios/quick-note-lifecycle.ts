@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { TestScenario } from "../types";
 import { SELFTEST_MARKER, SELFTEST_PREFIX } from "../runner";
 import { describeError, expectFields } from "../verify";
+import { DRAFT_MAX_AGE_MS, SNAPSHOT_MAX_AGE_MS, createSnapshot, draftStorageKey, isRetentionExpired, parseDraft, parseSnapshot, planLocalPurge } from "@/features/quick-notes/localRetention";
 
 export const quickNoteLifecycleScenario: TestScenario = {
   id: "quick-note-lifecycle",
@@ -60,6 +61,70 @@ export const quickNoteLifecycleScenario: TestScenario = {
             ? "Benachrichtigungen verlinken auf /notes; der Quick-Notes-Reiter in Meine Arbeit bleibt erreichbar."
             : "Notiz-Deep-Link oder Quick-Notes-Einstieg weicht von /notes ab.",
           details: { paths, expected, captureTabStays, legacyTabMapsToCapture },
+        };
+      },
+    },
+    {
+      id: "local-retention", label: "Notizen: lokale Kopien und Entwürfe verfallen nach fester Frist", kind: "logic",
+      run: async () => {
+        const day = 24 * 60 * 60 * 1000;
+        const now = Date.UTC(2026, 10, 28, 12);
+        const envelope = createSnapshot([], now);
+        const parsed = parseSnapshot(envelope);
+        const legacy = parseSnapshot([{ id: "alt" }]);
+        const checks = {
+          snapshotFresh: !isRetentionExpired(now - 13 * day, SNAPSHOT_MAX_AGE_MS, now),
+          snapshotExpired: isRetentionExpired(now - 15 * day, SNAPSHOT_MAX_AGE_MS, now),
+          draftFresh: !isRetentionExpired(now - 29 * day, DRAFT_MAX_AGE_MS, now),
+          draftExpired: isRetentionExpired(now - 31 * day, DRAFT_MAX_AGE_MS, now),
+          untouchedLegacySurvives: !isRetentionExpired(undefined, SNAPSHOT_MAX_AGE_MS, now),
+          envelopeRoundTrip: parsed?.storedAt === now && parsed.notes.length === 0,
+          legacyListReadable: legacy?.notes.length === 1 && legacy.storedAt === undefined,
+          draftShape: parseDraft({ title: "T", content: "<p>C</p>", updatedAt: now })?.updatedAt === now
+            && parseDraft({ title: "T" }) === null,
+        };
+        const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        const ok = failed.length === 0;
+        return {
+          ok,
+          message: ok
+            ? "Offline-Kopien verfallen nach 14 Tagen, Entwürfe nach 30 Tagen; Altbestand bleibt lesbar und altert ab der ersten Lesung."
+            : `Aufbewahrungsfrist weicht ab: ${failed.join(", ")}.`,
+          details: { checks, snapshotDays: SNAPSHOT_MAX_AGE_MS / day, draftDays: DRAFT_MAX_AGE_MS / day },
+        };
+      },
+    },
+    {
+      id: "local-purge-scope", label: "Notizen: lokale Bereinigung trifft nur den abgemeldeten Benutzer", kind: "logic",
+      run: async () => {
+        const plan = planLocalPurge({
+          userId: "alice",
+          snapshotScopes: ["alice:tenant-a", "alice:tenant-b", "alicia:tenant-a"],
+          outboxScopes: ["alice:tenant-a", "alice:tenant-c", "bob:tenant-a"],
+          draftKeys: [
+            draftStorageKey("alice", "tenant-a", "capture"),
+            draftStorageKey("alice", "tenant-b", "edit:1"),
+            draftStorageKey("alicia", "tenant-a", "capture"),
+            "theme",
+          ],
+        });
+        const checks = {
+          snapshots: plan.snapshotScopes.join(",") === "alice:tenant-a,alice:tenant-b",
+          outbox: plan.outboxScopes.join(",") === "alice:tenant-a,alice:tenant-c",
+          drafts: plan.draftKeys.length === 2
+            && plan.draftKeys.every(key => key.startsWith("quick-note-draft:alice:")),
+          foreignUserKept: !plan.snapshotScopes.some(scope => scope.startsWith("alicia:"))
+            && !plan.outboxScopes.includes("bob:tenant-a"),
+          unrelatedStorageKept: !plan.draftKeys.includes("theme"),
+        };
+        const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        const ok = failed.length === 0;
+        return {
+          ok,
+          message: ok
+            ? "Abmeldung löscht alle Arbeitsbereiche des Benutzers, aber keine fremden Profile und keine fremden Speicherbereiche."
+            : `Bereinigung greift falsch: ${failed.join(", ")}.`,
+          details: { checks, plan },
         };
       },
     },

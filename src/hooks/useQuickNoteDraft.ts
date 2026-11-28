@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { useTenant } from "@/hooks/useTenant";
+import { DRAFT_MAX_AGE_MS, draftStorageKey, isRetentionExpired, parseDraft, pruneExpiredDrafts } from "@/features/quick-notes/localRetention";
 
 type Draft = { title: string; content: string; baseRevision?: number };
 const EMPTY: Draft = { title: "", content: "" };
@@ -10,13 +11,14 @@ export function useQuickNoteDraft(scope: string, initial: Draft = EMPTY) {
   const { user } = useAuth();
   const { currentTenant } = useTenant();
   const key = user?.id && currentTenant?.id
-    ? `quick-note-draft:${user.id}:${currentTenant.id}:${scope}` : null;
+    ? draftStorageKey(user.id, currentTenant.id, scope) : null;
+  // Abgelaufene Entwürfe verschwinden, bevor der Editor sie wieder anbietet.
+  useEffect(() => { if (user?.id) pruneExpiredDrafts(user.id); }, [user?.id]);
   const stored = (() => {
     try {
-      const value: unknown = key ? JSON.parse(localStorage.getItem(key) || "null") : null;
-      if (value && typeof value === "object" && "title" in value && "content" in value &&
-          typeof value.title === "string" && typeof value.content === "string") {
-        return { title: value.title, content: value.content, baseRevision: "baseRevision" in value && typeof value.baseRevision === "number" ? value.baseRevision : undefined };
+      const draft = parseDraft(key ? JSON.parse(localStorage.getItem(key) || "null") : null);
+      if (draft && !isRetentionExpired(draft.updatedAt, DRAFT_MAX_AGE_MS)) {
+        return { title: draft.title, content: draft.content, baseRevision: draft.baseRevision };
       }
     } catch { /* A blocked or malformed store must not prevent editing. */ }
     return null;
@@ -28,7 +30,7 @@ export function useQuickNoteDraft(scope: string, initial: Draft = EMPTY) {
     setState({ key, value: next });
     try {
       if (key) {
-        if (next.title || next.content) localStorage.setItem(key, JSON.stringify(next));
+        if (next.title || next.content) localStorage.setItem(key, JSON.stringify({ ...next, updatedAt: Date.now() }));
         else localStorage.removeItem(key);
       }
       setFailed(false);

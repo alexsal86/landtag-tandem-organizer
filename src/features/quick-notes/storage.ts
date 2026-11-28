@@ -1,4 +1,5 @@
 import type { QuickNote } from "./types";
+import { SNAPSHOT_MAX_AGE_MS, createSnapshot, isRetentionExpired, parseSnapshot } from "./localRetention";
 
 export type NoteScope = { userId: string; tenantId: string };
 export const scopeKey = ({ userId, tenantId }: NoteScope) => `${userId}:${tenantId}`;
@@ -53,10 +54,57 @@ async function transaction<T>(store: "snapshots" | "outbox", mode: IDBTransactio
 }
 export const noteStorage = {
   async readSnapshot(scope: string): Promise<QuickNote[] | undefined> {
-    return transaction("snapshots", "readonly", store => store.get(scope));
+    const parsed = parseSnapshot(await transaction<unknown>("snapshots", "readonly", store => store.get(scope)));
+    if (!parsed) return undefined;
+    if (isRetentionExpired(parsed.storedAt, SNAPSHOT_MAX_AGE_MS)) {
+      await noteStorage.removeSnapshot(scope);
+      return undefined;
+    }
+    // Altbestand ohne Zeitstempel: ab jetzt altert die Kopie mit.
+    if (parsed.storedAt === undefined) await noteStorage.writeSnapshot(scope, parsed.notes);
+    return parsed.notes;
   },
   async writeSnapshot(scope: string, notes: QuickNote[]) {
-    await transaction("snapshots", "readwrite", store => store.put(notes, scope));
+    await transaction("snapshots", "readwrite", store => store.put(createSnapshot(notes), scope));
+  },
+  async snapshotScopes(): Promise<string[]> {
+    const keys = await transaction<IDBValidKey[]>("snapshots", "readonly", store => store.getAllKeys());
+    return keys.map(String);
+  },
+  async outboxScopes(): Promise<string[]> {
+    const writes = await transaction<NoteWrite[]>("outbox", "readonly", store => store.getAll());
+    return [...new Set(writes.map(write => write.scope))];
+  },
+  async allWrites(): Promise<NoteWrite[]> {
+    return transaction<NoteWrite[]>("outbox", "readonly", store => store.getAll());
+  },
+  /** Entfernt Offline-Kopie und wartende Schreibvorgänge genau eines Scopes. */
+  async deleteScope(scope: string): Promise<{ snapshot: boolean; writes: number }> {
+    const db = await openDatabase();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(["snapshots", "outbox"], "readwrite");
+      let snapshot = false;
+      let writes = 0;
+      const snapshots = tx.objectStore("snapshots");
+      const existing = snapshots.get(scope);
+      existing.onsuccess = () => {
+        if (existing.result !== undefined) {
+          snapshot = true;
+          snapshots.delete(scope);
+        }
+      };
+      const outbox = tx.objectStore("outbox");
+      const keys = outbox.index("scope").getAllKeys(scope);
+      keys.onsuccess = () => {
+        for (const key of keys.result as IDBValidKey[]) {
+          outbox.delete(key);
+          writes += 1;
+        }
+      };
+      tx.oncomplete = () => resolve({ snapshot, writes });
+      tx.onerror = () => reject(tx.error ?? existing.error ?? keys.error);
+      tx.onabort = () => reject(tx.error ?? new Error("Lokale Bereinigung abgebrochen"));
+    });
   },
   async removeSnapshot(scope: string) {
     await transaction("snapshots", "readwrite", store => store.delete(scope));

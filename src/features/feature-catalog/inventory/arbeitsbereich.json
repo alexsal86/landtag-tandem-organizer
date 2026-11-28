@@ -524,7 +524,12 @@
         "src/features/quick-notes/storage.ts",
         "src/features/quick-notes/repository.ts",
         "src/features/quick-notes/QuickNotesSyncStatus.tsx",
-        "scripts/viteQuickNotesOffline.ts"
+        "scripts/viteQuickNotesOffline.ts",
+        "src/features/quick-notes/localRetention.ts",
+        "src/features/quick-notes/localCleanup.ts",
+        "src/hooks/useAuth.tsx",
+        "src/components/navigation/appNavigation/SidebarFooter.tsx",
+        "src/pages/QuickNotes.tsx"
       ],
       "components": [
         "src/features/quick-notes/QuickNotesSyncStatus.tsx"
@@ -545,12 +550,25 @@
         "mitarbeiter",
         "praktikant"
       ],
+      "scenarios": [
+        "quick-note-lifecycle"
+      ],
       "unitTests": [
         "src/features/quick-notes/repository.test.ts",
         "src/features/quick-notes/tenant-offline.test.tsx"
       ],
+      "docs": [
+        "docs/quick-notes"
+      ],
+      "limitations": [
+        "Offline-Verhalten ist nur über Unit-Tests belegt; ein echter Browser-Offline-Test existiert nicht.",
+        "Die lokale Kopie ist nicht verschlüsselt. Schutz entsteht aus Datensparsamkeit, Fristen (Snapshot 14 Tage, Entwurf 30 Tage) und Bereinigung bei Abmeldung bzw. über „Lokale Kopie löschen“; ein Schlüssel, der ohne Eingabe im Browserprofil liegt, wäre keine echte Vertraulichkeitsgrenze.",
+        "Ein Berechtigungsentzug erreicht ein bereits gespeichertes Gerät nicht. Die Offline-Kopie verschwindet dort erst durch Abmeldung, manuelle Löschung oder Fristablauf.",
+        "Wartende Schreibvorgänge laufen ohne automatische Frist ab, weil das Löschen ungesendeter Arbeit Datenverlust wäre; sie werden beim Abmelden bestätigt und verworfen."
+      ],
       "reviewPoints": [
-        "Offline-Verhalten ist nur über Unit-Tests belegt; ein echter Browser-Offline-Test existiert nicht."
+        "Offline-Verhalten ist nur über Unit-Tests belegt; ein echter Browser-Offline-Test existiert nicht.",
+        "Die Aufbewahrungsregeln (14/30 Tage, Bereinigung nur für den abgemeldeten Benutzer) sind als Logikschritte im Szenario quick-note-lifecycle geprüft; das Löschen selbst in IndexedDB und localStorage prüft kein automatisierter Test."
       ]
     },
     {

@@ -939,6 +939,7 @@
           ],
           "features": [
             "quicknotes.manage",
+            "quicknotes.offline",
             "quicknotes.page"
           ],
           "steps": [
@@ -949,6 +950,14 @@
             {
               "id": "note-deep-links",
               "label": "Notizen: Deep Links zeigen auf die eigene Notizseite"
+            },
+            {
+              "id": "local-retention",
+              "label": "Notizen: lokale Kopien und Entwürfe verfallen nach fester Frist"
+            },
+            {
+              "id": "local-purge-scope",
+              "label": "Notizen: lokale Bereinigung trifft nur den abgemeldeten Benutzer"
             },
             {
               "id": "notification-types",

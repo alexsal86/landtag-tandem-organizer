@@ -8,6 +8,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { logAuditEvent, AuditActions } from "@/hooks/useAuditLog";
 import { debugConsole } from "@/utils/debugConsole";
 import { safeRemoveItem } from "@/utils/storage";
+import { purgeLocalNoteData } from "@/features/quick-notes/localCleanup";
 
 interface AuthContextType {
   user: User | null;
@@ -224,6 +225,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
     const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
     if (signOutError) {
       throw signOutError;
+    }
+
+    // Lokale Notizinhalte überleben die Abmeldung nicht. Nicht übertragene
+    // Änderungen sind vorher in der Oberfläche bestätigt worden.
+    if (activeUser?.id) {
+      try {
+        await purgeLocalNoteData(activeUser.id);
+      } catch (error: unknown) {
+        debugConsole.warn("Lokale Notizen konnten nicht gelöscht werden:", error);
+      }
     }
   };
 

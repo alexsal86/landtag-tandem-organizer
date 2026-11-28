@@ -9,7 +9,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 - Funktionen: **17** in **8** Unterbereichen
 - implementiert: **16**, teilweise: **1**, deaktiviert: **0**, potenziell verwaist: **0**
 - ohne zugeordneten Test: **5**
-- ohne Dokumentationsverweis: **12**
+- ohne Dokumentationsverweis: **11**
 
 ## Funktionen
 
@@ -143,6 +143,8 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `notification-inbox` | `email-claim-token` | Entscheidungs-E-Mail: verspäteter Versand wird abgewiesen | workflow | — |
 | `quick-note-lifecycle` | `dictation-commands` | Notizen: Diktatbefehle und Rechtszitate erkennen | logic | — |
 | `quick-note-lifecycle` | `note-deep-links` | Notizen: Deep Links zeigen auf die eigene Notizseite | logic | — |
+| `quick-note-lifecycle` | `local-retention` | Notizen: lokale Kopien und Entwürfe verfallen nach fester Frist | logic | — |
+| `quick-note-lifecycle` | `local-purge-scope` | Notizen: lokale Bereinigung trifft nur den abgemeldeten Benutzer | logic | — |
 | `quick-note-lifecycle` | `notification-types` | Notiz-Meldungstypen sind für den Mandanten geseedet | db | — |
 | `quick-note-lifecycle` | `share-notification-tenant` | Notiz-Freigabe meldet im Mandanten der Notiz | db | — |
 | `quick-note-lifecycle` | `create` | Notiz mit Priorität, Farbe und Schlagworten anlegen | db | — |
@@ -666,11 +668,11 @@ Hält Notizen lokal vor, synchronisiert Schreibvorgänge mit Belegquittungen und
 - **Datenbankfunktionen:** —
 - **Tabellen:** `quick_notes`, `quick_note_write_receipts`, `quick_note_versions`
 - **Abhängigkeiten:** —
-- **Selbsttests:** —
+- **Selbsttests:** `quick-note-lifecycle`
 - **Unit-Tests:** `src/features/quick-notes/repository.test.ts`, `src/features/quick-notes/tenant-offline.test.tsx`
 - **Integrationstests:** —
 - **Browser-Tests:** —
-- **Dokumentation:** —
+- **Dokumentation:** `docs/quick-notes`
 
 **Nachweise im Quellcode**
 
@@ -678,14 +680,23 @@ Hält Notizen lokal vor, synchronisiert Schreibvorgänge mit Belegquittungen und
 - src/features/quick-notes/repository.ts
 - src/features/quick-notes/QuickNotesSyncStatus.tsx
 - scripts/viteQuickNotesOffline.ts
+- src/features/quick-notes/localRetention.ts
+- src/features/quick-notes/localCleanup.ts
+- src/hooks/useAuth.tsx
+- src/components/navigation/appNavigation/SidebarFooter.tsx
+- src/pages/QuickNotes.tsx
 
 **Bekannte Einschränkungen**
 
-- Keine.
+- Offline-Verhalten ist nur über Unit-Tests belegt; ein echter Browser-Offline-Test existiert nicht.
+- Die lokale Kopie ist nicht verschlüsselt. Schutz entsteht aus Datensparsamkeit, Fristen (Snapshot 14 Tage, Entwurf 30 Tage) und Bereinigung bei Abmeldung bzw. über „Lokale Kopie löschen“; ein Schlüssel, der ohne Eingabe im Browserprofil liegt, wäre keine echte Vertraulichkeitsgrenze.
+- Ein Berechtigungsentzug erreicht ein bereits gespeichertes Gerät nicht. Die Offline-Kopie verschwindet dort erst durch Abmeldung, manuelle Löschung oder Fristablauf.
+- Wartende Schreibvorgänge laufen ohne automatische Frist ab, weil das Löschen ungesendeter Arbeit Datenverlust wäre; sie werden beim Abmelden bestätigt und verworfen.
 
 **Offene Prüfpunkte**
 
 - Offline-Verhalten ist nur über Unit-Tests belegt; ein echter Browser-Offline-Test existiert nicht.
+- Die Aufbewahrungsregeln (14/30 Tage, Bereinigung nur für den abgemeldeten Benutzer) sind als Logikschritte im Szenario quick-note-lifecycle geprüft; das Löschen selbst in IndexedDB und localStorage prüft kein automatisierter Test.
 
 ### `quicknotes.checklists` — Checklisten in Schnellnotizen
 Wandelt Notizinhalte in Checklisten um und hält Erledigt-Zustände beim Speichern stabil.
