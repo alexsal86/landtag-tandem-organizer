@@ -185,7 +185,7 @@
       "integrationStatus": "rollenabhaengig",
       "coverage": "integration",
       "testResult": "bestanden",
-      "evidence": ["src/components/administration/GdprRequestsManager.tsx", "supabase/functions/gdpr-process/index.ts", "supabase/migrations/20261128260000_case_timeline_append_only_and_confidentiality.sql", "supabase/functions/_shared/gdprAnonymize.ts", "src/features/contacts/privacy/anonymization.ts", "supabase/migrations/20261128120000_audit_gdpr_request_events.sql"],
+      "evidence": ["src/components/administration/GdprRequestsManager.tsx", "supabase/functions/gdpr-process/index.ts", "supabase/migrations/20261128290000_case_timeline_append_only_and_confidentiality.sql", "supabase/functions/_shared/gdprAnonymize.ts", "src/features/contacts/privacy/anonymization.ts", "supabase/migrations/20261128120000_audit_gdpr_request_events.sql"],
       "components": ["src/components/administration/GdprRequestsManager.tsx"],
       "edgeFunctions": ["gdpr-process"],
       "rpcs": ["approve_gdpr_delete", "record_audit_entry", "audit_gdpr_request_changes", "gdpr_check_four_eyes", "gdpr_set_updated_at", "purge_case_item_timeline"],

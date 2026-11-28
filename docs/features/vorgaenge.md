@@ -380,7 +380,7 @@ Zeigt Statuswechsel, Übergaben, Aufgaben und Interaktionen chronologisch und pr
 - src/features/cases/items/timeline.test.ts
 - src/features/cases/items/timelineEvents.ts
 - src/features/cases/items/timelineEvents.test.ts
-- supabase/migrations/20261128260000_case_timeline_append_only_and_confidentiality.sql
+- supabase/migrations/20261128290000_case_timeline_append_only_and_confidentiality.sql
 
 **Bekannte Einschränkungen**
 
@@ -417,7 +417,7 @@ Setzt die Vertraulichkeitsstufe durch: public und internal folgen der bisherigen
 
 - src/features/cases/items/visibility.ts
 - src/features/cases/items/visibility.test.ts
-- supabase/migrations/20261128260000_case_timeline_append_only_and_confidentiality.sql
+- supabase/migrations/20261128290000_case_timeline_append_only_and_confidentiality.sql
 
 **Bekannte Einschränkungen**
 

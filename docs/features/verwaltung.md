@@ -518,7 +518,7 @@ Verwaltet Löschanträge mit Vier-Augen-Freigabe durch die Datenbank und atomare
 
 - src/components/administration/GdprRequestsManager.tsx
 - supabase/functions/gdpr-process/index.ts
-- supabase/migrations/20261128260000_case_timeline_append_only_and_confidentiality.sql
+- supabase/migrations/20261128290000_case_timeline_append_only_and_confidentiality.sql
 - supabase/functions/_shared/gdprAnonymize.ts
 - src/features/contacts/privacy/anonymization.ts
 - supabase/migrations/20261128120000_audit_gdpr_request_events.sql
