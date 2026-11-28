@@ -2379,6 +2379,10 @@
             {
               "id": "email-claim-token",
               "label": "Entscheidungs-E-Mail: verspäteter Versand wird abgewiesen"
+            },
+            {
+              "id": "email-membership",
+              "label": "Entscheidungs-E-Mail: Austritt aus dem Büro stoppt den Versand"
             }
           ]
         }

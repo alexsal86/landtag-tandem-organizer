@@ -460,5 +460,21 @@ export const notificationInboxScenario: TestScenario = {
         };
       },
     },
+    {
+      id: "email-membership", label: "Entscheidungs-E-Mail: Austritt aus dem Büro stoppt den Versand", kind: "workflow",
+      run: async ctx => {
+        const { data, error } = await supabase.rpc("decision_notification_email_membership_selftest", { p_tenant: ctx.tenantId });
+        if (error) return { ok: false, message: describeError(error) };
+        const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
+        if (report?.skipped) return { ok: true, message: report.skipped };
+        return {
+          ok: report?.ok === true,
+          message: report?.ok === true
+            ? "Wer das Büro verlassen hat, bekommt keine eingeplante E-Mail mehr: Die Zeile endet übersprungen mit derselben Begründung wie bei Push, auch während einer Ruhezeit; ein laufender Versuch und abgeschlossene Zeilen bleiben unberührt."
+            : report?.message ?? "Die Prüfung der E-Mail-Mitgliedschaft ist fehlgeschlagen.",
+          details: report?.checks ?? null,
+        };
+      },
+    },
   ],
 };

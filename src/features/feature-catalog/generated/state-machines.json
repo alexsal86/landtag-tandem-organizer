@@ -5,7 +5,7 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/migrations",
-    "migrationCount": 1052,
+    "migrationCount": 1054,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
@@ -1668,8 +1668,10 @@
             "check:supabase/migrations/20261128254000_decision_notification_email.sql",
             "default:supabase/migrations/20261128254000_decision_notification_email.sql",
             "insert:supabase/migrations/20261128304500_decision_notification_email_expiry_selftest.sql",
+            "insert:supabase/migrations/20261128304700_decision_notification_email_membership_selftest.sql",
             "write:supabase/migrations/20261128304100_decision_notification_email_claim_token_selftest.sql",
-            "write:supabase/migrations/20261128304400_decision_notification_email_expiry.sql"
+            "write:supabase/migrations/20261128304400_decision_notification_email_expiry.sql",
+            "write:supabase/migrations/20261128304600_decision_notification_email_membership.sql"
           ]
         },
         {
@@ -1677,23 +1679,27 @@
           "sources": [
             "check:supabase/migrations/20261128254000_decision_notification_email.sql",
             "insert:supabase/migrations/20261128304500_decision_notification_email_expiry_selftest.sql",
+            "insert:supabase/migrations/20261128304700_decision_notification_email_membership_selftest.sql",
             "write:supabase/migrations/20261128254000_decision_notification_email.sql",
             "write:supabase/migrations/20261128304000_decision_notification_email_claim_token.sql",
-            "write:supabase/migrations/20261128304400_decision_notification_email_expiry.sql"
+            "write:supabase/migrations/20261128304400_decision_notification_email_expiry.sql",
+            "write:supabase/migrations/20261128304600_decision_notification_email_membership.sql"
           ]
         },
         {
           "value": "sent",
           "sources": [
             "check:supabase/migrations/20261128254000_decision_notification_email.sql",
-            "insert:supabase/migrations/20261128304500_decision_notification_email_expiry_selftest.sql"
+            "insert:supabase/migrations/20261128304500_decision_notification_email_expiry_selftest.sql",
+            "insert:supabase/migrations/20261128304700_decision_notification_email_membership_selftest.sql"
           ]
         },
         {
           "value": "skipped",
           "sources": [
             "check:supabase/migrations/20261128254000_decision_notification_email.sql",
-            "write:supabase/migrations/20261128304400_decision_notification_email_expiry.sql"
+            "write:supabase/migrations/20261128304400_decision_notification_email_expiry.sql",
+            "write:supabase/migrations/20261128304600_decision_notification_email_membership.sql"
           ]
         }
       ],
@@ -1710,7 +1716,8 @@
           "param": null,
           "sources": [
             "supabase/migrations/20261128254000_decision_notification_email.sql",
-            "supabase/migrations/20261128304500_decision_notification_email_expiry_selftest.sql"
+            "supabase/migrations/20261128304500_decision_notification_email_expiry_selftest.sql",
+            "supabase/migrations/20261128304700_decision_notification_email_membership_selftest.sql"
           ],
           "guards": []
         },
@@ -1730,7 +1737,8 @@
           "kind": "initial",
           "param": null,
           "sources": [
-            "supabase/migrations/20261128304500_decision_notification_email_expiry_selftest.sql"
+            "supabase/migrations/20261128304500_decision_notification_email_expiry_selftest.sql",
+            "supabase/migrations/20261128304700_decision_notification_email_membership_selftest.sql"
           ],
           "guards": []
         },
@@ -1742,7 +1750,8 @@
           "sources": [
             "supabase/migrations/20261128254000_decision_notification_email.sql",
             "supabase/migrations/20261128304000_decision_notification_email_claim_token.sql",
-            "supabase/migrations/20261128304400_decision_notification_email_expiry.sql"
+            "supabase/migrations/20261128304400_decision_notification_email_expiry.sql",
+            "supabase/migrations/20261128304600_decision_notification_email_membership.sql"
           ],
           "guards": []
         },
@@ -1752,7 +1761,8 @@
           "kind": "initial",
           "param": null,
           "sources": [
-            "supabase/migrations/20261128304500_decision_notification_email_expiry_selftest.sql"
+            "supabase/migrations/20261128304500_decision_notification_email_expiry_selftest.sql",
+            "supabase/migrations/20261128304700_decision_notification_email_membership_selftest.sql"
           ],
           "guards": []
         },
@@ -1765,7 +1775,8 @@
           "kind": "write",
           "param": null,
           "sources": [
-            "supabase/migrations/20261128304400_decision_notification_email_expiry.sql"
+            "supabase/migrations/20261128304400_decision_notification_email_expiry.sql",
+            "supabase/migrations/20261128304600_decision_notification_email_membership.sql"
           ],
           "guards": []
         },

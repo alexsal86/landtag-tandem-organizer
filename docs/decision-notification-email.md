@@ -12,8 +12,9 @@ E-Mail über Resend. E-Mail ist ein Opt-in und standardmäßig aus
    `task_decision_%` genau eine Zeile in `decision_notification_email_dispatches` an,
    wenn `email_enabled` **und** `is_enabled` der Person für diesen Typ gelten.
 3. Der alle fünf Minuten laufende Aufruf
-   `dispatch_decision_notification_email_dispatches` schließt zuerst hängende letzte
-   Versuche ab und stößt danach den Worker `dispatch-decision-notification-emails` an.
+   `dispatch_decision_notification_email_dispatches` schließt zuerst zu alte Zeilen,
+   hängende letzte Versuche und Zeilen ohne aktive Büromitgliedschaft ab und stößt
+   danach den Worker `dispatch-decision-notification-emails` an.
    Der Worker übernimmt fällige Zeilen atomar
    (`claim_decision_notification_email_dispatches`, `FOR UPDATE SKIP LOCKED`), prüft
    die Einstellung erneut, holt die Adresse aus `auth.users`, rendert Titel, Text und
@@ -78,6 +79,30 @@ abgeschaltet“; beides ist derselbe Endzustand, aber die Begründung in
 `last_error` unterscheidet sie. In der Zustelllage zählt eine solche Zeile nicht
 mehr als offen.
 
+### Wer nicht mehr im Büro ist, bekommt nichts mehr
+
+Die Mitgliedschaft im Büro wurde bisher nur beim Einstellen geprüft. Wer das Büro
+verließ, bekam eine bereits eingeplante Meldung trotzdem per E-Mail – der Worker
+prüfte vor dem Versand nur die persönlichen Einstellungen. Push macht das anders:
+Dort prüft `notification_delivery_verdict` bei jedem Versuch `is_tenant_member`.
+E-Mail folgt jetzt derselben Regel mit derselben Begründung:
+
+- `settle_decision_notification_email_dispatches(_limit)` schließt offene Zeilen
+  (`pending` – auch zurückgestellte – und abgestürzte `processing`) von Personen ohne
+  aktive Mitgliedschaft als **`skipped`** ab, mit `processed_at`, leerer Kennung und
+  der Begründung „Empfänger ist kein aktives Büromitglied mehr“.
+- Der Claim ruft die Bereinigung selbst auf, bevor er Kandidaten auswählt. Jeder
+  Versuch prüft die Berechtigung damit erneut, auch bei direktem Aufruf ohne den
+  Fünf-Minuten-Lauf.
+- Der Fünf-Minuten-Lauf ruft sie ebenfalls auf, nach dem Abschluss zu alter Zeilen
+  und hängender letzter Versuche.
+- Ein gerade laufender Versuch wird nicht angefasst: Erst nach Ablauf der Lease
+  (zehn Minuten) gilt ein `processing` als abgestürzt und wird bereinigt.
+
+Eine Ruhezeit ist kein Aufschub für jemanden, der nicht mehr im Büro ist – auch
+zurückgestellte Zeilen enden `skipped`. Kehrt die Person ins Büro zurück, gilt das
+sofort für neue Zeilen; bereits abgeschlossene bleiben abgeschlossen.
+
 ## Frequenz und Ruhezeiten
 
 - `immediate`: jede aktivierte Meldung geht sofort per E-Mail raus.
@@ -131,6 +156,14 @@ eine einen Tag alte bleibt offen, eine bereits abgeschlossene bleibt unberührt,
 der Claim schließt die alte Zeile ab statt sie auszuliefern und liefert die
 frische, und eine zu kurze Frist wird mit `22023` abgewiesen. Der
 Szenario-Schritt heißt `email-expiry`.
+
+`decision_notification_email_membership_selftest` prüft die Berechtigung in einer
+zurückgerollten Transaktion: Mit Mitgliedschaft bleibt eine Zeile offen, nach dem
+Austritt wird sie `skipped` mit Begründung (Zeitpunkt gesetzt, Kennung und Lease
+geleert), auch eine zurückgestellte Zeile endet so, `sent` und ein gerade laufender
+Versuch bleiben unberührt, nach der Rückkehr ins Büro bleibt eine neue Zeile offen,
+und der Claim liefert eine Zeile nach dem Austritt nicht mehr aus. Der
+Szenario-Schritt heißt `email-membership`.
 
 `notification_delivery_health_email_selftest` prüft die Kennzahlen in einer
 zurückgerollten Transaktion: offene Zeilen (`pending`, `processing`) zählen,
