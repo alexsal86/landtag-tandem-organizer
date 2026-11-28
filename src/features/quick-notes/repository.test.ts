@@ -126,18 +126,58 @@ describe("offline notes and sync", () => {
     expect(repo.getNotes()).toEqual([]); expect(snapshots.has("user:tenant")).toBe(false);
   });
 });
-describe("shared cache and mutations", () => {
-  it("rolls back only the failed optimistic mutation, preserving unrelated notes", async () => {
-    connected = true;
-    client.setQueryData(notesKey(scope), [base, { ...base, id: "other", content: "Andere Änderung" }]);
-    let reject!: (reason: Error) => void;
-    mocks.rpc.mockReturnValueOnce(new Promise((_resolve, fail) => { reject = fail; }));
-    const request = repo.patch("note", { is_pinned: true });
-    await vi.waitFor(() => expect(repo.getNotes()[0].is_pinned).toBe(true));
-    reject(new Error("Keine Berechtigung"));
-    await expect(request).rejects.toThrow("Keine Berechtigung");
-    expect(repo.getNotes().find(note => note.id === "other")?.content).toBe("Andere Änderung");
+describe("offline metadata", () => {
+  it("queues a metadata change offline and restores it after a fresh repository mounts", async () => {
+    await repo.patch("note", { is_pinned: true, priority_level: 3 });
+    expect(sendWrite).not.toHaveBeenCalled();
+    expect(writes.size).toBe(1);
+    expect(repo.getNotes().find(note => note.id === "note")?.is_pinned).toBe(true);
+    const fresh = new QuickNotesRepository(scope, new QueryClient());
+    const restored = (await fresh.read()).find(note => note.id === "note");
+    expect(restored?.is_pinned).toBe(true);
+    expect(restored?.priority_level).toBe(3);
+    expect(restored?.content).toBe("Original");
   });
+  it("sends a queued metadata change with its operation id and clears the outbox", async () => {
+    await repo.patch("note", { is_pinned: true });
+    connected = true;
+    vi.mocked(sendWrite).mockResolvedValueOnce({ ...base, is_pinned: true, revision: 5 });
+    await repo.sync();
+    expect(vi.mocked(sendWrite).mock.calls[0][1].kind).toBe("patch");
+    expect(writes.size).toBe(0);
+    expect(repo.getNotes()[0].is_pinned).toBe(true);
+  });
+  it("reapplies metadata onto a newer revision instead of reporting a conflict", async () => {
+    await repo.patch("note", { color: "#ffffff" });
+    connected = true;
+    vi.mocked(sendWrite).mockRejectedValueOnce({ message: "NOTE_CONFLICT: Die Notiz wurde inzwischen geändert" });
+    vi.mocked(fetchNotes).mockResolvedValueOnce([{ ...base, revision: 9, content: "Fremder Stand" }]);
+    vi.mocked(sendWrite).mockImplementationOnce(async (_scopeArg, write) => ({
+      ...base, revision: (write.baseRevision ?? 0) + 1, color: "#ffffff", content: "Fremder Stand",
+    }));
+    await repo.sync();
+    expect(vi.mocked(sendWrite).mock.calls[1][1].baseRevision).toBe(9);
+    expect(writes.size).toBe(0);
+    expect(repo.getNotes()[0].color).toBe("#ffffff");
+  });
+  it("keeps an archived note restorable while the archive is still queued", async () => {
+    await repo.patch("note", { is_archived: true, archived_at: "2026-11-28T10:00:00.000Z" });
+    expect(repo.getNotes().find(note => note.id === "note")).toBeUndefined();
+    await repo.patch("note", { is_archived: false, archived_at: null });
+    expect(repo.getNotes().find(note => note.id === "note")?.is_archived).toBe(false);
+    expect(repo.getSnapshot().writes).toHaveLength(2);
+  });
+  it("reports a failed metadata change as error and allows discarding it", async () => {
+    await repo.patch("note", { is_pinned: true });
+    connected = true;
+    vi.mocked(sendWrite).mockRejectedValueOnce({ message: "Keine Berechtigung" });
+    await repo.sync();
+    expect(repo.getSnapshot().writes[0].status).toBe("error");
+    await repo.discard(repo.getSnapshot().writes[0]);
+    expect(repo.getSnapshot().writes).toHaveLength(0);
+  });
+});
+describe("shared cache and mutations", () => {
   it("shares one realtime channel across consumers and closes it after the last consumer", async () => {
     const stop1 = repo.acquire(); const stop2 = repo.acquire();
     expect(mocks.channel).toHaveBeenCalledTimes(1);

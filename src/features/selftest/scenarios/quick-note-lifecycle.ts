@@ -7,6 +7,10 @@ import { supabase } from "@/integrations/supabase/client";
 import type { TestScenario } from "../types";
 import { SELFTEST_MARKER, SELFTEST_PREFIX } from "../runner";
 import { describeError, expectFields } from "../verify";
+import type { QuickNote } from "@/features/quick-notes/types";
+import type { NoteWrite } from "@/features/quick-notes/storage";
+import { overlayWrites } from "@/features/quick-notes/overlay";
+import { summarizeNoteSync } from "@/features/quick-notes/syncStatus";
 import { DRAFT_MAX_AGE_MS, SNAPSHOT_MAX_AGE_MS, createSnapshot, draftStorageKey, isRetentionExpired, parseDraft, parseSnapshot, planLocalPurge } from "@/features/quick-notes/localRetention";
 
 export const quickNoteLifecycleScenario: TestScenario = {
@@ -61,6 +65,48 @@ export const quickNoteLifecycleScenario: TestScenario = {
             ? "Benachrichtigungen verlinken auf /notes; der Quick-Notes-Reiter in Meine Arbeit bleibt erreichbar."
             : "Notiz-Deep-Link oder Quick-Notes-Einstieg weicht von /notes ab.",
           details: { paths, expected, captureTabStays, legacyTabMapsToCapture },
+        };
+      },
+    },
+    {
+      id: "offline-metadata", label: "Notizen: Metadaten offline vormerken, Status sauber trennen", kind: "logic",
+      run: async () => {
+        const createdAt = "2026-11-28T10:00:00.000Z";
+        const scope = { userId: "u1", tenantId: "t1" };
+        const note = {
+          id: "n1", tenant_id: "t1", user_id: "u1", revision: 4, title: "Titel", content: "<p>Inhalt</p>",
+          color: null, color_full_card: false, is_pinned: false, priority_level: 0, is_archived: false,
+          created_at: createdAt, updated_at: createdAt,
+        } as unknown as QuickNote;
+        const write = (status: NoteWrite["status"], patch: Record<string, unknown>, error?: string) => ({
+          id: "w1", scope: "u1:t1", noteId: "n1", kind: "patch" as const, title: null, content: "",
+          patch, createdAt, status, error,
+        }) as NoteWrite;
+        const overlaid = overlayWrites([note], [write("pending", { is_pinned: true, priority_level: 3 })], scope);
+        const archived = overlayWrites([note], [write("pending", { is_archived: true })], scope);
+        const pending = summarizeNoteSync([write("pending", { is_pinned: true })], true, false);
+        const offline = summarizeNoteSync([write("pending", { is_pinned: true })], false, false);
+        const failed = summarizeNoteSync([write("error", { is_pinned: true }, "Keine Berechtigung")], true, false);
+        const conflict = summarizeNoteSync([write("conflict", {})], true, false);
+        const checks = {
+          metadataApplied: overlaid[0]?.is_pinned === true && overlaid[0]?.priority_level === 3,
+          contentUntouched: overlaid[0]?.content === "<p>Inhalt</p>" && overlaid[0]?.title === "Titel",
+          archivedHidden: archived.length === 0,
+          offlineIsNormal: offline.state === "offline" && offline.problemCount === 0,
+          pendingIsNotProblem: pending.state === "pending" && pending.problemCount === 0 && pending.label.includes("wartend"),
+          errorIsSeparate: failed.state === "error" && failed.errors.length === 1 && failed.conflicts.length === 0
+            && failed.label.includes("fehlgeschlagen"),
+          conflictIsSeparate: conflict.state === "conflict" && conflict.conflicts.length === 1 && conflict.errors.length === 0
+            && conflict.label.includes("Konflikt"),
+        };
+        const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        const ok = failedChecks.length === 0;
+        return {
+          ok,
+          message: ok
+            ? "Metadaten wirken lokal, ändern den Text nicht, und der Status unterscheidet wartend, fehlgeschlagen und Konflikt."
+            : `Offline-Metadaten oder Statusanzeige weichen ab: ${failedChecks.join(", ")}.`,
+          details: { checks, labels: { pending: pending.label, offline: offline.label, failed: failed.label, conflict: conflict.label } },
         };
       },
     },

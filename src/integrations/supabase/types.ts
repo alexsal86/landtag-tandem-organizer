@@ -21807,8 +21807,10 @@ export type Database = {
       }
       update_quick_note: {
         Args: {
+          p_actor_id: string
           p_base_revision: number
           p_note_id: string
+          p_operation_id: string
           p_patch: Json
           p_tenant_id: string
         }

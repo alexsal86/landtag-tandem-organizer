@@ -1,35 +1,18 @@
 import { toggleChecklistItem } from "./checklists";
 import { QueryClient } from "@tanstack/react-query";
-import type { Database, Json } from "@/integrations/supabase/types";
+import type { Database } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import { getErrorMessage } from "@/utils/errorHandler";
 import { fetchNotes, isNetworkError, parseNote, sendWrite } from "./api";
 import { noteStorage, scopeKey, type NoteScope, type NoteWrite } from "./storage";
+import { overlayWrites } from "./overlay";
 import type { QuickNote } from "./types";
+
+export { overlayWrites };
 
 export const notesKey = (scope: NoteScope) => ["quick-notes", scope.userId, scope.tenantId] as const;
 export type NotePatch = Database["public"]["Tables"]["quick_notes"]["Update"];
 export type SyncState = { writes: NoteWrite[]; online: boolean; syncing: boolean; error: string | null };
-export function overlayWrites(notes: QuickNote[], writes: NoteWrite[], scope: NoteScope): QuickNote[] {
-  const result = new Map(notes.map(note => [note.id, note]));
-  for (const write of writes) {
-    if (write.scope !== scopeKey(scope)) continue;
-    const old = result.get(write.noteId);
-    // Keep revoked/deleted shared notes out of the list; the pending operation
-    // remains visible in the outbox so its local text can be rescued.
-    if (!old && write.kind !== "create") continue;
-    const failure = writes.find(other => other.noteId === write.noteId && other.status !== "pending");
-    result.set(write.noteId, {
-      id: write.noteId, color: write.color ?? null,
-      is_pinned: write.isPinned ?? false, created_at: write.createdAt, updated_at: write.createdAt,
-      user_id: scope.userId, tenant_id: scope.tenantId, revision: 0,
-      ...old, title: write.title, content: write.content,
-      sync_status: failure?.status ?? write.status, sync_error: failure?.error ?? write.error,
-    });
-  }
-  return [...result.values()];
-}
-
 export class QuickNotesRepository {
   readonly key;
   private scopeId;
@@ -40,6 +23,9 @@ export class QuickNotesRepository {
   private stop?: () => void;
   private broadcast?: BroadcastChannel;
   private ownRevisions = new Map<string, Map<number, number>>();
+  // Letzter bekannter Stand je Notiz: erlaubt „Archivieren rückgängig“ und
+  // Metadatenänderungen, nachdem die Notiz aus der Liste verschwunden ist.
+  private knownNotes = new Map<string, QuickNote>();
   private checklistQueue = new Map<string, Promise<unknown>>();
   private patchQueue = new Map<string, Promise<unknown>>();
   constructor(readonly scope: NoteScope, private client: QueryClient) {
@@ -54,7 +40,12 @@ export class QuickNotesRepository {
   }
   getNotes = () => this.client.getQueryData<QuickNote[]>(this.key) ?? [];
   setNotes = (update: QuickNote[] | ((notes: QuickNote[]) => QuickNote[])) => {
-    this.client.setQueryData<QuickNote[]>(this.key, old => typeof update === "function" ? update(old ?? []) : update);
+    this.client.setQueryData<QuickNote[]>(this.key, old => {
+      for (const note of old ?? []) this.knownNotes.set(note.id, note);
+      const next = typeof update === "function" ? update(old ?? []) : update;
+      for (const note of next) this.knownNotes.set(note.id, note);
+      return next;
+    });
   };
   private async persist() {
     try { await noteStorage.writeSnapshot(this.scopeId, this.getNotes()); }
@@ -109,8 +100,9 @@ export class QuickNotesRepository {
     })], writes, this.scope));
     await this.persist();
   }
-  async queue(input: { note?: QuickNote; title: string | null; content: string; color?: string | null; isPinned?: boolean }) {
+  async queue(input: { note?: QuickNote; title?: string | null; content?: string; color?: string | null; isPinned?: boolean; patch?: NotePatch }) {
     if (input.note?.tenant_id && input.note.tenant_id !== this.scope.tenantId) throw new Error("Notiz gehört zu einem anderen Arbeitsbereich");
+    if (input.patch && !input.note) throw new Error("Notiz nicht gefunden");
     await this.client.cancelQueries({ queryKey: this.key });
     const writes = await this.refreshWrites();
     const noteId = input.note?.id ?? crypto.randomUUID();
@@ -123,10 +115,15 @@ export class QuickNotesRepository {
     while (baseRevision !== undefined && lineage?.has(baseRevision) && !seenRevisions.has(baseRevision)) {
       seenRevisions.add(baseRevision); baseRevision = lineage.get(baseRevision);
     }
+    const isPatch = input.patch !== undefined;
     const write: NoteWrite = {
       id: crypto.randomUUID(), scope: this.scopeId, noteId,
-      kind: input.note ? "edit" : "create", title: input.title, content: input.content,
-      color: input.color, isPinned: input.isPinned,
+      kind: isPatch ? "patch" : input.note ? "edit" : "create",
+      title: isPatch ? input.note?.title ?? null : input.title ?? null,
+      content: isPatch ? input.note?.content ?? "" : input.content ?? "",
+      ...(isPatch
+        ? { patch: input.patch as Record<string, unknown> }
+        : { color: input.color, isPinned: input.isPinned }),
       baseRevision: predecessor ? undefined : baseRevision,
       dependsOn: predecessor?.id, createdAt: new Date().toISOString(), status: "pending",
     };
@@ -171,7 +168,23 @@ export class QuickNotesRepository {
             } catch (error) {
               if (isNetworkError(error)) { this.emit({ error: "Synchronisierung wartet auf eine Verbindung" }); return; }
               const message = getErrorMessage(error);
-              const failed: NoteWrite = { ...write, status: /NOTE_CONFLICT|inzwischen geändert/i.test(message) ? "conflict" : "error", error: message };
+              const conflict = /NOTE_CONFLICT|inzwischen geändert/i.test(message);
+              // Metadaten sind feldweise und unabhängig vom Text: einen fremden
+              // Stand einmalig übernehmen und dieselbe Änderung erneut setzen,
+              // statt den Nutzer mit einem Konflikt ohne Textentscheidung zu
+              // blockieren. Textänderungen bleiben echte Konflikte.
+              if (conflict && write.kind === "patch" && !write.rebased) {
+                const fresh = await fetchNotes(this.scope.tenantId, write.noteId).catch(() => null);
+                const latest = fresh?.find(note => note.id === write.noteId);
+                if (latest?.revision !== undefined && latest.revision !== write.baseRevision) {
+                  await noteStorage.putWrite({ ...write, baseRevision: latest.revision, rebased: true });
+                  this.setNotes(old => [...old.filter(note => note.id !== write.noteId), latest]);
+                  await this.persist();
+                  progress = true;
+                  continue;
+                }
+              }
+              const failed: NoteWrite = { ...write, status: conflict ? "conflict" : "error", error: message };
               await noteStorage.putWrite(failed);
               const pending = await this.refreshWrites();
               this.setNotes(old => overlayWrites(old, pending, this.scope));
@@ -193,6 +206,13 @@ export class QuickNotesRepository {
     await noteStorage.putWrite({ ...write, status: "pending", error: undefined });
     await this.refreshWrites();
     await this.sync();
+  }
+  /** Verwirft eine fehlgeschlagene Metadatenänderung, ohne den Serverstand zu ändern. */
+  async discard(write: NoteWrite) {
+    if (write.scope !== this.scopeId) return;
+    await noteStorage.deleteWrite(write.id);
+    await this.refreshWrites();
+    if (navigator.onLine) await this.refreshNote(write.noteId).catch(() => {});
   }
   async rescue(write: NoteWrite) {
     if (write.scope !== this.scopeId) return;
@@ -219,30 +239,24 @@ export class QuickNotesRepository {
   patch(noteId: string, patch: NotePatch) {
     const previous = this.patchQueue.get(noteId) ?? Promise.resolve();
     const next = previous.catch(() => {}).then(async () => {
-      if (!navigator.onLine) throw new Error("Diese Aktion benötigt eine Verbindung. Dein Text bleibt lokal gespeichert.");
-      if ((await this.refreshWrites()).some(write => write.noteId === noteId)) throw new Error("Bitte die Synchronisierung dieser Notiz abwarten");
+      // Metadaten wandern wie Text in die lokale Warteschlange und werden danach
+      // übertragen. Damit funktionieren Priorität, Farbe, Wiedervorlage,
+      // Anheften und Archivieren auch ohne Verbindung.
       await this.client.cancelQueries({ queryKey: this.key });
-      const before = this.getNotes().find(note => note.id === noteId);
-      if (!before) throw new Error("Notiz nicht gefunden");
-      this.setNotes(old => patch.is_archived || patch.deleted_at ? old.filter(n => n.id !== noteId) : old.map(n => n.id === noteId ? { ...n, ...patch } as QuickNote : n));
-      try {
-        if (before.revision === undefined) throw new Error("Notizstand nicht geladen");
-        // Metadaten laufen über denselben serverseitigen Pfad wie Inhalte und
-        // werden dort mit dem gelesenen Revisionsstand verglichen.
-        const { data, error } = await supabase.rpc("update_quick_note", {
-          p_tenant_id: this.scope.tenantId, p_note_id: noteId,
-          p_base_revision: before.revision, p_patch: patch as Json,
-        });
-        if (error) throw error;
-        const saved = parseNote(data);
-        this.setNotes(old => patch.is_archived || patch.deleted_at ? old.filter(n => n.id !== noteId) : old.map(n => n.id === noteId ? { ...n, ...saved } : n));
-        await this.persist();
-        return saved;
-      } catch (error) {
-        this.setNotes(old => [...old.filter(n => n.id !== noteId), before]);
-        void this.refreshNote(noteId).catch(() => {});
-        throw error;
+      let before = this.getNotes().find(note => note.id === noteId);
+      if (!before) {
+        // Archivieren blendet die Notiz aus der Liste aus. Ein direktes
+        // „Rückgängig“ kennt nur die ID und holt den letzten Stand zurück.
+        const known = this.knownNotes.get(noteId);
+        if (known && (patch.is_archived === false || patch.deleted_at === null)) {
+          this.setNotes(old => [...old.filter(note => note.id !== noteId), known]);
+          before = known;
+        }
       }
+      if (!before) throw new Error("Notiz nicht gefunden");
+      this.knownNotes.set(before.id, before);
+      await this.queue({ note: before, patch });
+      return before;
     });
     this.patchQueue.set(noteId, next);
     void next.finally(() => { if (this.patchQueue.get(noteId) === next) this.patchQueue.delete(noteId); }).catch(() => {});

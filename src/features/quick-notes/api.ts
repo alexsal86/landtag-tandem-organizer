@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
+import type { Json } from "@/integrations/supabase/types";
 import type { QuickNote } from "./types";
 import type { NoteScope, NoteWrite } from "./storage";
 
@@ -28,6 +29,18 @@ export async function fetchNotes(tenantId: string, noteId?: string, signal?: Abo
   return schema.array().parse(data);
 }
 export async function sendWrite(scope: NoteScope, write: NoteWrite): Promise<QuickNote> {
+  if (write.kind === "patch") {
+    if (write.baseRevision === undefined) throw new Error("Notizstand nicht geladen");
+    // Metadaten tragen dieselbe Vorgangskennung wie Textänderungen, damit eine
+    // verlorene Antwort beim Wiederholen keine zweite Revision erzeugt.
+    const { data, error } = await supabase.rpc("update_quick_note", {
+      p_tenant_id: scope.tenantId, p_note_id: write.noteId, p_operation_id: write.id,
+      p_actor_id: scope.userId, p_base_revision: write.baseRevision,
+      p_patch: (write.patch ?? {}) as Json,
+    });
+    if (error) throw error;
+    return parseNote(data);
+  }
   const { data, error } = await supabase.rpc("save_quick_note", {
     p_actor_id: scope.userId, p_tenant_id: scope.tenantId, p_note_id: write.noteId, p_operation_id: write.id,
     p_title: write.title, p_content: write.content, p_create: write.kind === "create",

@@ -9,9 +9,19 @@ Wachstum, Pagination, Aufbewahrung und Suche: [scaling.md](./scaling.md).
   request. Metadata actions optimistically patch one cached note and roll back
   that note on failure. Realtime reads only the changed note; sharing changes,
   reconnects and explicit external refreshes revalidate access.
-- Creation and text edits commit to an IndexedDB outbox before clearing the input.
-  They sync on connection recovery, while the app is open, and every 30 seconds.
-  This does not promise background execution after the browser has closed.
+- Creation, text edits and metadata changes (priority, colour, follow-up date,
+  pinning, archiving, trash) commit to an IndexedDB outbox first and reach the
+  server through `save_quick_note` or `update_quick_note`. They sync on connection
+  recovery, while the app is open, and every 30 seconds. This does not promise
+  background execution after the browser has closed.
+- A queued metadata change carries its operation ID and base revision. A lost
+  response is retried without a second revision; if the note moved on, the patch
+  is reapplied once to the newer revision (metadata is field-scoped), while a text
+  change stays a conflict for the person to decide.
+- The sync status separates three cases: queued changes (normal, waiting for a
+  connection), failed changes (retryable, with the server message) and real
+  conflicts (only for text, with “keep my text as a new note”). Metadata failures
+  can also be discarded.
 - Each operation has a stable UUID and a database receipt. A transaction records
   the receipt with the write and version snapshot. Retries return the receipt;
   they cannot create duplicate notes or versions. Dependent offline edits are
@@ -110,7 +120,7 @@ vorab hinterlegte Quittung konnte einen Schreibvorgang vortäuschen.
 | Schreibart | Weg | Prüfung |
 | --- | --- | --- |
 | Inhalt und Titel (`title`, `content`) | ausschließlich `save_quick_note` | Revisionsvergleich, Version je Änderung, Belegquittung |
-| Metadaten der Notizoberfläche (pinnen, Farbe, Priorität, Archiv, Wiedervorlage, Papierkorb, Verknüpfung) | `update_quick_note(p_tenant_id, p_note_id, p_base_revision, p_patch)` | Revisionsvergleich, Feld-Whitelist, Zugriffsprüfung |
+| Metadaten der Notizoberfläche (pinnen, Farbe, Priorität, Archiv, Wiedervorlage, Papierkorb, Verknüpfung) | `update_quick_note(p_tenant_id, p_note_id, p_operation_id, p_actor_id, p_base_revision, p_patch)` | Revisionsvergleich, Feld-Whitelist, Zugriffsprüfung, Vorgangsquittung |
 | Verknüpfungspflege, Jour fixe, Besprechungsergebnis, Papierkorb | direkte Spaltenupdates unter Invoker-RLS | Spaltenrechte ohne `title`, `content`, `revision`, `user_id`, `tenant_id`; Trigger prüft Mandantenbezug und Feldgrenzen |
 | Versionshistorie, Schreibquittungen | nur innerhalb von `save_quick_note` | Clients haben ausschließlich `select`; `insert`, `update`, `delete` sind entzogen |
 | Löschen | `delete_quick_note_with_links` | räumt Verknüpfungen mit ab; direktes `delete` ist entzogen |

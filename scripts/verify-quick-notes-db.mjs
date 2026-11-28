@@ -73,6 +73,9 @@ await db.exec(conflictCode); await db.exec(conflictCode);
 // wiederholbar bleibt.
 const singleWritePath = await readFile(new URL('../supabase/migrations/20261128310000_quick_note_single_write_path.sql', import.meta.url), 'utf8');
 await db.exec(singleWritePath); await db.exec(singleWritePath);
+// Metadaten tragen jetzt eine Vorgangskennung und sind wiederholungssicher.
+const metadataOffline = await readFile(new URL('../supabase/migrations/20261128320000_quick_note_metadata_offline.sql', import.meta.url), 'utf8');
+await db.exec(metadataOffline); await db.exec(metadataOffline);
 let passed = 0;
 const test = async (name, work) => { await work(); passed++; console.log(`PASS ${name}`); };
 const actor = async user => db.exec(`reset role; set role authenticated; set test.uid='${user ?? ''}';`);
@@ -137,7 +140,7 @@ await test('same-tenant editor can save, but cannot reassign or archive shared n
  await assert.rejects(db.exec(`update quick_notes set is_archived=true where id='${n1}'`), /nur Inhalts/);
  await assert.rejects(db.exec(`update quick_notes set meeting_result='Forged result' where id='${n1}'`), /Nur Besprechungsteilnehmer/);
  await assert.rejects(db.exec(`update quick_notes set user_id='${b}' where id='${n1}'`), /permission denied/);
- await assert.rejects(value(`select update_quick_note('${t1}','${n1}',1,'{"tenant_id":"${t2}"}'::jsonb) as value`), /Nicht erlaubte Felder/);
+ await assert.rejects(value(`select update_quick_note('${t1}','${n1}','${id(306)}','${b}',1,'{"tenant_id":"${t2}"}'::jsonb) as value`), /Nicht erlaubte Felder/);
 });
 await db.exec(`reset role; insert into meeting_participants values('${id(51)}','${b}');`);
 await actor(b);
@@ -176,13 +179,19 @@ await test('history and write receipts are read-only for clients', async () => {
  await assert.rejects(db.exec(`delete from quick_note_versions where note_id='${n1}'`), /permission denied/);
  assert.equal(await value(`select count(*)::int as value from quick_note_versions where note_id='${n1}'`),4);
 });
-await test('metadata patches need the current revision and reject content', async () => {
- const patched = JSON.parse(JSON.stringify(await value(`select update_quick_note('${t1}','${n1}',4,'{"is_pinned":true}'::jsonb) as value`)));
+await test('metadata patches are idempotent, need the current revision and reject content', async () => {
+ const patch = async (op, actor, revision, body) =>
+   value(`select update_quick_note('${t1}','${n1}','${op}','${actor}',${revision},'${body}'::jsonb) as value`);
+ const patched = JSON.parse(JSON.stringify(await patch(id(301), a, 4, '{"is_pinned":true}')));
  assert.equal(patched.is_pinned,true); assert.equal(patched.revision,5);
- await assert.rejects(value(`select update_quick_note('${t1}','${n1}',4,'{"is_pinned":false}'::jsonb) as value`),
+ const retried = JSON.parse(JSON.stringify(await patch(id(301), a, 4, '{"is_pinned":true}')));
+ assert.equal(retried.revision,5,'Eine wiederholte Antwort erzeugt keine zweite Revision');
+ assert.equal(await value(`select count(*)::int as value from quick_note_write_receipts where operation_id='${id(301)}'`),1);
+ await assert.rejects(patch(id(302), a, 4, '{"is_pinned":false}'),
    error => error.code === 'PT409' && /NOTE_CONFLICT/.test(error.message));
- await assert.rejects(value(`select update_quick_note('${t1}','${n1}',5,'{"content":"umgang"}'::jsonb) as value`), /Nicht erlaubte Felder/);
- await assert.rejects(value(`select update_quick_note('${t1}','${n1}',5,'{"revision":99}'::jsonb) as value`), /Nicht erlaubte Felder/);
+ await assert.rejects(patch(id(303), b, 5, '{"is_pinned":false}'), /Benutzer hat sich geändert/);
+ await assert.rejects(patch(id(304), a, 5, '{"content":"umgang"}'), /Nicht erlaubte Felder/);
+ await assert.rejects(patch(id(305), a, 5, '{"revision":99}'), /Nicht erlaubte Felder/);
  await assert.rejects(db.exec(`update quick_notes set revision=99 where id='${n1}'`), /permission denied/);
 });
 await db.exec(`reset role; create function test_reject_delete() returns trigger language plpgsql as $$ begin if new.deleted_at is not null then raise exception 'simulated final failure'; end if; return new; end $$;

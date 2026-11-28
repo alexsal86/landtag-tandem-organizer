@@ -7,7 +7,11 @@ export type NoteWrite = {
   id: string;
   scope: string;
   noteId: string;
-  kind: "create" | "edit";
+  kind: "create" | "edit" | "patch";
+  /** Nur bei kind "patch": die lokal gesetzten Metadatenfelder. */
+  patch?: Record<string, unknown>;
+  /** Nach einem Revisionskonflikt einmalig auf den neuen Stand gehoben. */
+  rebased?: boolean;
   title: string | null;
   content: string;
   color?: string | null;

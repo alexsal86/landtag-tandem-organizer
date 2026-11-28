@@ -952,6 +952,10 @@
               "label": "Notizen: Deep Links zeigen auf die eigene Notizseite"
             },
             {
+              "id": "offline-metadata",
+              "label": "Notizen: Metadaten offline vormerken, Status sauber trennen"
+            },
+            {
               "id": "local-retention",
               "label": "Notizen: lokale Kopien und Entwürfe verfallen nach fester Frist"
             },

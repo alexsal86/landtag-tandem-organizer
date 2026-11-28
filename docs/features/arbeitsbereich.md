@@ -143,6 +143,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `notification-inbox` | `email-claim-token` | Entscheidungs-E-Mail: verspäteter Versand wird abgewiesen | workflow | — |
 | `quick-note-lifecycle` | `dictation-commands` | Notizen: Diktatbefehle und Rechtszitate erkennen | logic | — |
 | `quick-note-lifecycle` | `note-deep-links` | Notizen: Deep Links zeigen auf die eigene Notizseite | logic | — |
+| `quick-note-lifecycle` | `offline-metadata` | Notizen: Metadaten offline vormerken, Status sauber trennen | logic | — |
 | `quick-note-lifecycle` | `local-retention` | Notizen: lokale Kopien und Entwürfe verfallen nach fester Frist | logic | — |
 | `quick-note-lifecycle` | `local-purge-scope` | Notizen: lokale Bereinigung trifft nur den abgemeldeten Benutzer | logic | — |
 | `quick-note-lifecycle` | `notification-types` | Notiz-Meldungstypen sind für den Mandanten geseedet | db | — |
@@ -658,7 +659,7 @@ Erfasst Notizen mit Priorität, Anheften, Verknüpfungen zu Entscheidungen und A
 - Wachstum: list_quick_notes lädt alle aktiven Notizen ohne Pagination, Versionen und Schreibquittungen haben keine Aufbewahrungsfrist, der Papierkorb wird nicht geleert und die Notizsuche filtert im Client. Schwellen und Stufenplan in docs/quick-notes/scaling.md; nichts davon ist umgesetzt.
 
 ### `quicknotes.offline` — Offline-Synchronisation für Schnellnotizen
-Hält Notizen lokal vor, synchronisiert Schreibvorgänge mit Belegquittungen und zeigt den Sync-Status an.
+Hält Notizen lokal vor, synchronisiert Text- und Metadatenänderungen mit Belegquittungen und zeigt den Sync-Status getrennt nach wartend, fehlgeschlagen und Konflikt an.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -684,6 +685,8 @@ Hält Notizen lokal vor, synchronisiert Schreibvorgänge mit Belegquittungen und
 
 - src/features/quick-notes/storage.ts
 - src/features/quick-notes/repository.ts
+- src/features/quick-notes/overlay.ts
+- src/features/quick-notes/syncStatus.ts
 - src/features/quick-notes/QuickNotesSyncStatus.tsx
 - scripts/viteQuickNotesOffline.ts
 - src/features/quick-notes/localRetention.ts
@@ -691,10 +694,13 @@ Hält Notizen lokal vor, synchronisiert Schreibvorgänge mit Belegquittungen und
 - src/hooks/useAuth.tsx
 - src/components/navigation/appNavigation/SidebarFooter.tsx
 - src/pages/QuickNotes.tsx
+- supabase/migrations/20261128320000_quick_note_metadata_offline.sql
 
 **Bekannte Einschränkungen**
 
 - Offline-Verhalten ist nur über Unit-Tests belegt; ein echter Browser-Offline-Test existiert nicht.
+- Metadaten (Priorität, Farbe, Wiedervorlage, Anheften, Archiv, Papierkorb) werden lokal vorgemerkt und mit Vorgangskennung übertragen; Verknüpfungs-, Jour-fixe- und Besprechungspfade brauchen weiterhin eine Verbindung.
+- Ein Metadatenkonflikt wird einmalig auf den neuen Revisionsstand gehoben; ein Textkonflikt bleibt eine Entscheidung des Nutzers (Text als neue Notiz sichern).
 - Die lokale Kopie ist nicht verschlüsselt. Schutz entsteht aus Datensparsamkeit, Fristen (Snapshot 14 Tage, Entwurf 30 Tage) und Bereinigung bei Abmeldung bzw. über „Lokale Kopie löschen“; ein Schlüssel, der ohne Eingabe im Browserprofil liegt, wäre keine echte Vertraulichkeitsgrenze.
 - Ein Berechtigungsentzug erreicht ein bereits gespeichertes Gerät nicht. Die Offline-Kopie verschwindet dort erst durch Abmeldung, manuelle Löschung oder Fristablauf.
 - Wartende Schreibvorgänge laufen ohne automatische Frist ab, weil das Löschen ungesendeter Arbeit Datenverlust wäre; sie werden beim Abmelden bestätigt und verworfen.
