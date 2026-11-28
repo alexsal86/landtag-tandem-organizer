@@ -3340,6 +3340,11 @@
       "id": "quicknotes.offline",
       "name": "Offline-Synchronisation für Schnellnotizen",
       "area": "arbeitsbereich"
+    },
+    {
+      "id": "quicknotes.retention",
+      "name": "Aufbewahrung und Grenzen für Notizen",
+      "area": "arbeitsbereich"
     }
   ],
   "quick_note_write_receipts": [
@@ -3351,6 +3356,11 @@
     {
       "id": "quicknotes.offline",
       "name": "Offline-Synchronisation für Schnellnotizen",
+      "area": "arbeitsbereich"
+    },
+    {
+      "id": "quicknotes.retention",
+      "name": "Aufbewahrung und Grenzen für Notizen",
       "area": "arbeitsbereich"
     }
   ],
@@ -3378,6 +3388,11 @@
     {
       "id": "quicknotes.offline",
       "name": "Offline-Synchronisation für Schnellnotizen",
+      "area": "arbeitsbereich"
+    },
+    {
+      "id": "quicknotes.retention",
+      "name": "Aufbewahrung und Grenzen für Notizen",
       "area": "arbeitsbereich"
     }
   ],

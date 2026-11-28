@@ -6,6 +6,7 @@ import { getErrorMessage } from "@/utils/errorHandler";
 import { fetchNotes, isNetworkError, parseNote, sendWrite } from "./api";
 import { noteStorage, scopeKey, type NoteScope, type NoteWrite } from "./storage";
 import { overlayWrites } from "./overlay";
+import { noteLengthError } from "./limits";
 import type { QuickNote } from "./types";
 
 export { overlayWrites };
@@ -103,6 +104,12 @@ export class QuickNotesRepository {
   async queue(input: { note?: QuickNote; title?: string | null; content?: string; color?: string | null; isPinned?: boolean; patch?: NotePatch }) {
     if (input.note?.tenant_id && input.note.tenant_id !== this.scope.tenantId) throw new Error("Notiz gehört zu einem anderen Arbeitsbereich");
     if (input.patch && !input.note) throw new Error("Notiz nicht gefunden");
+    if (input.patch === undefined) {
+      // Dieselbe Grenze wie die CHECK-Constraint, aber als verständliche Meldung
+      // bevor der Text im lokalen Ausgangskorb landet.
+      const lengthError = noteLengthError(input.title ?? null, input.content ?? "");
+      if (lengthError) throw new Error(lengthError);
+    }
     await this.client.cancelQueries({ queryKey: this.key });
     const writes = await this.refreshWrites();
     const noteId = input.note?.id ?? crypto.randomUUID();

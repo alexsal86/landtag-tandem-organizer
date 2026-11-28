@@ -93,6 +93,16 @@ lesbar und erhalten bei der ersten Lesung einen Zeitstempel, altern also ab
 diesem Moment. Nach einem erfolgreichen Online-Laden wird die Kopie ohnehin neu
 geschrieben.
 
+### R3a – Serverseitige Aufbewahrung und Grenzen
+
+Die Offline-Kopie ist begrenzt (R3); der Serverbestand seit Stufe 1 ebenfalls:
+Schreibquittungen nach 30 Tagen, Papierkorb nach `permanent_delete_at`,
+Versionen auf die letzten 20 je Notiz und 90 Tage (neueste bleibt immer),
+Inhalt höchstens 100.000 und Titel höchstens 300 Zeichen. Die Details, die
+Stapelgrenzen und der offene `validate constraint`-Schritt stehen in
+[scaling.md](scaling.md); die Längen prüft die Oberfläche vor dem lokalen
+Speichern mit denselben Werten.
+
 ### R4 – Verschlüsselung: bewusst nicht umgesetzt
 
 Für den Offline-Betrieb muss der Schlüssel ohne Eingabe verfügbar sein. Ein im

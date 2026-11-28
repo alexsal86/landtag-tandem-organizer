@@ -941,7 +941,8 @@
             "privacy.local-data",
             "quicknotes.manage",
             "quicknotes.offline",
-            "quicknotes.page"
+            "quicknotes.page",
+            "quicknotes.retention"
           ],
           "steps": [
             {
@@ -955,6 +956,10 @@
             {
               "id": "offline-metadata",
               "label": "Notizen: Metadaten offline vormerken, Status sauber trennen"
+            },
+            {
+              "id": "quick-note-retention",
+              "label": "Notizen: Aufbewahrung und Längen sind begrenzt"
             },
             {
               "id": "local-data-cleanup",

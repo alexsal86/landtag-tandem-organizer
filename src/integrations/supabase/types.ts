@@ -19846,6 +19846,19 @@ export type Database = {
         Args: { p_note_id: string }
         Returns: undefined
       }
+      cleanup_quick_note_receipts: {
+        Args: { p_days?: number; p_limit?: number }
+        Returns: number
+      }
+      prune_quick_note_versions: {
+        Args: { p_days?: number; p_keep?: number; p_limit?: number }
+        Returns: number
+      }
+      purge_quick_note_trash: {
+        Args: { p_limit?: number }
+        Returns: number
+      }
+      run_quick_note_retention: { Args: never; Returns: Json }
       delete_team_fun_facts: { Args: { p_tenant: string }; Returns: undefined }
       delete_weekly_answer: {
         Args: { p_tenant: string; p_week: string }

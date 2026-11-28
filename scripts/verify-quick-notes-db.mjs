@@ -9,7 +9,7 @@ const db = new PGlite();
 const id = n => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
 const [a,b,c,unknown,t1,t2,n1,n2,n3,n4,task1,task2] = [1,2,3,4,11,12,21,22,23,24,31,32].map(id);
 await db.exec(`
-create role anon; create role authenticated;
+create role anon; create role authenticated; create role service_role;
 create schema auth;
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid',true),'')::uuid $$;
 grant usage on schema auth to authenticated;
@@ -31,9 +31,9 @@ create table quick_notes(id uuid primary key default gen_random_uuid(),user_id u
  topic_backlog_id uuid, task_archived_info jsonb, decision_archived_info jsonb, meeting_archived_info jsonb,
  is_archived boolean default false, archived_at timestamptz, deleted_at timestamptz, permanent_delete_at timestamptz,
  follow_up_date timestamptz,pending_for_jour_fixe boolean default false,added_to_meeting_at timestamptz,meeting_result text);
-create table quick_note_shares(id uuid primary key default gen_random_uuid(), note_id uuid references quick_notes, shared_by_user_id uuid, shared_with_user_id uuid, permission_type text default 'view');
+create table quick_note_shares(id uuid primary key default gen_random_uuid(), note_id uuid references quick_notes on delete cascade, shared_by_user_id uuid, shared_with_user_id uuid, permission_type text default 'view');
 create table quick_note_global_shares(id uuid primary key default gen_random_uuid(), user_id uuid, shared_with_user_id uuid, permission_type text default 'view', constraint unique_global_share unique(user_id,shared_with_user_id));
-create table quick_note_versions(id uuid primary key default gen_random_uuid(),note_id uuid references quick_notes, user_id uuid, title text,content text,created_at timestamptz default now());
+create table quick_note_versions(id uuid primary key default gen_random_uuid(),note_id uuid references quick_notes on delete cascade, user_id uuid, title text,content text,created_at timestamptz default now());
 create function update_note_timestamp() returns trigger language plpgsql as $$ begin new.updated_at := now(); return new; end $$;
 create trigger update_quick_notes_updated_at before update on quick_notes for each row execute function update_note_timestamp();
 alter table quick_notes enable row level security;
@@ -79,6 +79,9 @@ await db.exec(metadataOffline); await db.exec(metadataOffline);
 // Endgültiges Löschen aus dem Papierkorb ist ein eigener, geprüfter Weg.
 const trashAndPurge = await readFile(new URL('../supabase/migrations/20261128330000_quick_note_trash_and_purge.sql', import.meta.url), 'utf8');
 await db.exec(trashAndPurge); await db.exec(trashAndPurge);
+// Stufe 1: Quittungen, Papierkorb und Versionen begrenzen, Längen prüfen.
+const retentionAndLimits = await readFile(new URL('../supabase/migrations/20261128340000_quick_note_retention_and_limits.sql', import.meta.url), 'utf8');
+await db.exec(retentionAndLimits); await db.exec(retentionAndLimits);
 let passed = 0;
 const test = async (name, work) => { await work(); passed++; console.log(`PASS ${name}`); };
 const actor = async user => db.exec(`reset role; set role authenticated; set test.uid='${user ?? ''}';`);
@@ -229,6 +232,55 @@ await test('Papierkorb ist ein Spaltenupdate; endgültig löschen nur über die 
  await value(`select purge_quick_note_with_links('${id(43)}') as value`);
  assert.equal(await value(`select count(*)::int as value from quick_notes where id='${id(43)}'`),0);
  assert.equal(await value(`select count(*)::int as value from quick_note_versions where note_id='${id(43)}'`),0,'Versionen hängen an der Notiz');
+});
+await db.exec('reset role');
+await test('Aufbewahrung räumt Quittungen, Papierkorb und Versionen begrenzt auf', async () => {
+ // Quittungen: nur die 40 Tage alte verschwindet, frische bleiben.
+ await db.exec(`update quick_note_write_receipts set created_at = now() - interval '40 days' where operation_id = '${id(103)}'`);
+ const receiptsBefore = await value('select count(*)::int as value from quick_note_write_receipts');
+ assert.equal(await value('select cleanup_quick_note_receipts(30) as value'), 1);
+ assert.equal(await value('select count(*)::int as value from quick_note_write_receipts'), receiptsBefore - 1);
+ assert.equal(await value(`select count(*)::int as value from quick_note_write_receipts where operation_id = '${id(103)}'`), 0);
+ await assert.rejects(value('select cleanup_quick_note_receipts(3) as value'), /mindestens 7 Tage/);
+
+ // Versionen: 25 alte (100+ Tage) → nur die neuesten 20 bleiben, die neueste immer.
+ await db.exec(`insert into quick_note_versions(note_id,tenant_id,user_id,content,created_at)
+   select '${n3}','${t1}','${a}','Alt', now() - (interval '100 days' + (g || ' days')::interval)
+   from generate_series(1,25) g`);
+ const newestOld = await value(`select id::text as value from quick_note_versions where note_id='${n3}'
+   order by created_at desc, id desc limit 1`);
+ assert.equal(await value('select prune_quick_note_versions() as value'), 5);
+ assert.equal(await value(`select count(*)::int as value from quick_note_versions where note_id='${n3}'`), 20);
+ assert.equal(await value(`select count(*)::int as value from quick_note_versions where id='${newestOld}'`), 1,
+   'Die neueste Version bleibt auch jenseits der Frist');
+
+ // 22 frische Versionen bleiben vollständig, obwohl es mehr als 20 sind.
+ const freshBefore = await value(`select count(*)::int as value from quick_note_versions where note_id='${n2}'`);
+ await db.exec(`insert into quick_note_versions(note_id,tenant_id,user_id,content,created_at)
+   select '${n2}','${t2}','${a}','Neu', now() - (g || ' minutes')::interval from generate_series(1,22) g`);
+ assert.equal(await value('select prune_quick_note_versions() as value'), 0);
+ assert.equal(await value(`select count(*)::int as value from quick_note_versions where note_id='${n2}'`), freshBefore + 22);
+
+ // Papierkorb: fällige Zeile samt Versionen weg, spätere bleibt.
+ await db.exec(`insert into quick_notes(id,user_id,tenant_id,title,content,deleted_at,permanent_delete_at) values
+   ('${id(44)}','${a}','${t1}','Fällig','x', now() - interval '31 days', now() - interval '1 day'),
+   ('${id(45)}','${a}','${t1}','Später','x', now() - interval '1 day', now() + interval '29 days')`);
+ await db.exec(`insert into quick_note_versions(note_id,tenant_id,user_id,content) values('${id(44)}','${t1}','${a}','x')`);
+ assert.equal(await value('select purge_quick_note_trash() as value'), 1);
+ assert.equal(await value(`select count(*)::int as value from quick_notes where id='${id(44)}'`), 0);
+ assert.equal(await value(`select count(*)::int as value from quick_note_versions where note_id='${id(44)}'`), 0,
+   'Versionen hängen an der gelöschten Notiz');
+ assert.equal(await value(`select count(*)::int as value from quick_notes where id='${id(45)}'`), 1);
+ const summary = JSON.parse(JSON.stringify(await value('select run_quick_note_retention() as value')));
+ assert.ok(typeof summary.receipts === 'number' && typeof summary.trash === 'number' && typeof summary.versions === 'number');
+});
+await actor(a);
+await test('Längengrenzen lehnen zu lange Titel und Inhalte ab, ohne zu kürzen', async () => {
+ await assert.rejects(save({ note: id(46), op: id(108), create: true, title: 'T'.repeat(301) }), /quick_notes_title_length/);
+ await assert.rejects(save({ note: id(47), op: id(109), create: true, title: 'T', content: 'x'.repeat(100001) }), /quick_notes_content_length/);
+ assert.equal(await value(`select count(*)::int as value from quick_notes where id in ('${id(46)}','${id(47)}')`), 0);
+ const boundary = await save({ note: id(48), op: id(110), create: true, title: 'T'.repeat(300), content: 'x'.repeat(100000) });
+ assert.equal(boundary.title.length, 300); assert.equal(boundary.content.length, 100000);
 });
 await db.exec(`reset role; create function test_reject_delete() returns trigger language plpgsql as $$ begin if new.deleted_at is not null then raise exception 'simulated final failure'; end if; return new; end $$;
 create trigger reject_delete before update on quick_notes for each row execute function test_reject_delete();`);

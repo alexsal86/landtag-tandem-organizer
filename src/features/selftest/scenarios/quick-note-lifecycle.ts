@@ -12,6 +12,7 @@ import type { NoteWrite } from "@/features/quick-notes/storage";
 import { overlayWrites } from "@/features/quick-notes/overlay";
 import { summarizeNoteSync } from "@/features/quick-notes/syncStatus";
 import { classifyLocalDataKey, matrixCryptoStoreNames, planLocalDataPurge } from "@/features/privacy/localData";
+import { QUICK_NOTE_LIMITS, noteLengthError, planVersionRetention } from "@/features/quick-notes/limits";
 import { DRAFT_MAX_AGE_MS, SNAPSHOT_MAX_AGE_MS, createSnapshot, draftStorageKey, isRetentionExpired, parseDraft, parseSnapshot, planLocalPurge } from "@/features/quick-notes/localRetention";
 
 export const quickNoteLifecycleScenario: TestScenario = {
@@ -108,6 +109,37 @@ export const quickNoteLifecycleScenario: TestScenario = {
             ? "Metadaten wirken lokal, ändern den Text nicht, und der Status unterscheidet wartend, fehlgeschlagen und Konflikt."
             : `Offline-Metadaten oder Statusanzeige weichen ab: ${failedChecks.join(", ")}.`,
           details: { checks, labels: { pending: pending.label, offline: offline.label, failed: failed.label, conflict: conflict.label } },
+        };
+      },
+    },
+    {
+      id: "quick-note-retention", label: "Notizen: Aufbewahrung und Längen sind begrenzt", kind: "logic",
+      run: async () => {
+        const day = 24 * 60 * 60 * 1000;
+        const now = Date.parse("2026-11-28T12:00:00.000Z");
+        const old = Array.from({ length: 25 }, (_, index) => ({ id: `alt-${index}`, createdAt: now - (100 + index) * day }));
+        const recent = Array.from({ length: 25 }, (_, index) => ({ id: `neu-${index}`, createdAt: now - index * day }));
+        const oldPlan = planVersionRetention(old, { now });
+        const recentPlan = planVersionRetention(recent, { now });
+        const onlyOld = planVersionRetention([{ id: "einzige", createdAt: now - 400 * day }], { now });
+        const checks = {
+          newestAlwaysKept: onlyOld.kept.includes("einzige") && onlyOld.dropped.length === 0,
+          oldBeyondTwentyDropped: oldPlan.dropped.length === 5 && oldPlan.kept.length === 20
+            && !oldPlan.dropped.includes("alt-0"),
+          recentKept: recentPlan.dropped.length === 0 && recentPlan.kept.length === 25,
+          titleBoundary: noteLengthError("T".repeat(QUICK_NOTE_LIMITS.title), "x") === null
+            && noteLengthError("T".repeat(QUICK_NOTE_LIMITS.title + 1), "x") !== null,
+          contentBoundary: noteLengthError("Titel", "x".repeat(QUICK_NOTE_LIMITS.content)) === null
+            && noteLengthError("Titel", "x".repeat(QUICK_NOTE_LIMITS.content + 1)) !== null,
+        };
+        const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        const ok = failedChecks.length === 0;
+        return {
+          ok,
+          message: ok
+            ? "Versionen bleiben auf 20 bzw. 90 Tage begrenzt (neueste immer), Titel und Inhalt haben feste Obergrenzen."
+            : `Aufbewahrung oder Längen weichen ab: ${failedChecks.join(", ")}.`,
+          details: { checks, oldPlan, recentPlan },
         };
       },
     },

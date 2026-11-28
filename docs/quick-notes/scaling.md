@@ -1,8 +1,8 @@
 # Notizen: Wachstum, Pagination und Suche
 
-Status: **Strategie entschieden, nichts davon umgesetzt** (Stand 28.11.2026).
-Dieses Dokument legt Zielwerte, Auslöser und die Reihenfolge fest. Es ist keine
-Zusage, dass eine Stufe schon läuft; der Umsetzungsstand steht je Stufe dabei.
+Status: **Stufe 1 (1.1–1.4) umgesetzt** (Stand 28.11.2026); Stufe 0, 1.5, 2
+und 3 sind offen. Dieses Dokument legt Zielwerte, Auslöser und die Reihenfolge
+fest. Der Umsetzungsstand steht je Stufe dabei.
 
 ## 1. Ist-Zustand (aus dem Code belegt)
 
@@ -12,10 +12,10 @@ Zusage, dass eine Stufe schon läuft; der Umsetzungsstand steht je Stufe dabei.
 | Index | `quick_notes_tenant_active (tenant_id, updated_at desc)` passt nicht zur Sortierung der Liste. | ebd. |
 | Client | Eine Abfrage, `staleTime` 30 s, `gcTime` 15 min, Refetch bei Fensterfokus; Realtime aktualisiert einzelne Notizen. | `useQuickNotesData.ts` |
 | Inhaltsänderungen | Autosave nach 1,2 s Inaktivität; jede Änderung an `title`/`content` schreibt eine **vollständige** Versionszeile. | `useQuickNoteEditor.ts`, `save_quick_note` |
-| Versionen | Ein Index `(note_id, created_at desc)`, **keine** Aufbewahrungsregel. | `20260128124041_…` |
-| Schreibquittungen | Eine Zeile je Vorgang; `result` enthält die **ganze Notiz** als `jsonb` (zweite Inhaltskopie). Nur der Primärschlüssel ist indiziert, nichts räumt auf. | `quick_note_write_receipts` |
-| Papierkorb | `permanent_delete_at` wird auf +30 Tage gesetzt, aber **kein Lauf löscht** die Zeile danach. | `delete_quick_note_with_links` |
-| Größe | `content text` ohne Längenbegrenzung; `title` ebenfalls. | Tabelle `quick_notes` |
+| Versionen | Aufbewahrung seit Stufe 1: letzte 20 je Notiz und alles der letzten 90 Tage, neueste immer; täglicher Lauf. | `20261128340000_quick_note_retention_and_limits.sql` |
+| Schreibquittungen | Eine Zeile je Vorgang; `result` enthält weiterhin die ganze Notiz. Seit Stufe 1 löscht ein täglicher Lauf alles älter als 30 Tage; Index auf `created_at`. | ebd. |
+| Papierkorb | `permanent_delete_at` wird auf +30 Tage gesetzt; seit Stufe 1 löscht ein täglicher Lauf fällige Zeilen endgültig (Versionen und Quittungen per Cascade). | ebd. |
+| Größe | Seit Stufe 1: `content ≤ 100.000` und `title ≤ 300` Zeichen als CHECK (`not valid`, Altbestand ungeprüft), zusätzlich clientseitig vor dem Absenden. | Tabelle `quick_notes`, `src/features/quick-notes/limits.ts` |
 | Suche | Die Notizsuche filtert die **geladene Liste im Client**; die globale Suche ist ein PostgREST-Fan-out ohne Volltextindex. | `MyWorkNotesList.tsx`, `GlobalSearchCommand.tsx` |
 
 Rechenbeispiel für die Dimensionierung: 200 Personen × 500 aktive Notizen × 4 KB
@@ -66,7 +66,7 @@ select 'quittungen' as art, note_id, count(*) from quick_note_write_receipts gro
 
 Ergebnis wird vor jeder Stufe erhoben und im Änderungscommit festgehalten.
 
-### Stufe 1 – Aufräumen und begrenzen (unsichtbar) · Aufwand S/M · Umsetzung: offen
+### Stufe 1 – Aufräumen und begrenzen (unsichtbar) · Aufwand S/M · Umsetzung: 1.1–1.4 umgesetzt, 1.5 offen
 
 1. **Schreibquittungen nach 30 Tagen löschen.** Die Quittung dient der
    Wiederholungssicherheit eines Transports (Sekunden bis Minuten), nicht der
@@ -87,8 +87,20 @@ Ergebnis wird vor jeder Stufe erhoben und im Änderungscommit festgehalten.
    `{id, revision, updated_at, title}` reduzieren, sobald der Client die Quittung
    nicht mehr als vollständige Notiz liest.
 
-Vorschlag für 1–3 (Muster wie `cleanup_stale_news_articles`, **nicht
-eingespielt**):
+**Umsetzung (28.11.2026):** `20261128340000_quick_note_retention_and_limits.sql`
+legt die Funktionen `cleanup_quick_note_receipts(30, 5000)`,
+`purge_quick_note_trash(5000)`, `prune_quick_note_versions(20, 90, 5000)` und
+den Einstieg `run_quick_note_retention()` an. Der tägliche pg_cron-Lauf
+(`quick-note-retention`, 03:05) wird nur angelegt, wenn die Erweiterung
+vorhanden ist; alle Funktionen sind `security definer` und nur für
+`service_role` ausführbar. Stapelgrenze 5.000 Zeilen je Lauf. Die Längengrenzen
+liegen als `check ... not valid` an `quick_notes`: neue und geänderte Zeilen
+werden sofort geprüft, der Altbestand erst nach Sichtung der Stufe-0-Zahlen über
+`validate constraint`; es gibt keine stille Kürzung. Die Oberfläche prüft
+dieselben Werte vor dem lokalen Speichern (`limits.ts`). PGlite-Harness und
+Selbsttest (`quick-note-retention`) prüfen Grenzen und Aufbewahrungslogik.
+
+Der ursprüngliche Vorschlag für 1–3 (Muster wie `cleanup_stale_news_articles`):
 
 ```sql
 create index if not exists quick_note_write_receipts_created_idx

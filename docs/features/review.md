@@ -295,7 +295,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `events.legacy-rsvp` — Legacy-Einladungslinks (veraltet)
 - `cases.legacy-routes` — Legacy-Vorgangsrouten (veraltet)
 
-## Funktionen mit Einschränkungen oder offenen Punkten (135)
+## Funktionen mit Einschränkungen oder offenen Punkten (136)
 
 ### `mywork.dashboard`
 
@@ -349,7 +349,16 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Das Szenario prüft den Lebenszyklus, nicht jede Teilen-Variante.
 - Die Meldungstypen note_follow_up und quick_note_shared werden je Mandant per Migration nachgezogen und für neue Mandanten per Tenant-Trigger angelegt; der Selbsttest prüft nur den aktuellen Mandanten.
 - Freigabe-Meldungen entstehen per Trigger auf quick_note_shares im Mandanten der Notiz. Erwähnungen in Vorgangs-Interaktionen meldet der Trigger auf case_item_interactions ebenfalls dort, wo der Vorgang liegt.
-- Wachstum: list_quick_notes lädt alle aktiven Notizen ohne Pagination, Versionen und Schreibquittungen haben keine Aufbewahrungsfrist, der Papierkorb wird nicht geleert und die Notizsuche filtert im Client. Schwellen und Stufenplan in docs/quick-notes/scaling.md; nichts davon ist umgesetzt.
+- Wachstum: list_quick_notes lädt alle aktiven Notizen ohne Pagination, und die Notizsuche filtert im Client. Stufe 1 (Aufbewahrung, Papierkorb-Leerung, Längen) ist umgesetzt; Stufen 0, 2 und 3 stehen in docs/quick-notes/scaling.md noch aus.
+
+### `quicknotes.retention`
+
+- Die Längengrenzen liegen als CHECK mit NOT VALID an: neue und geänderte Zeilen werden geprüft, der Altbestand erst nach Sichtung der Stufe-0-Zahlen über VALIDATE CONSTRAINT. Es wird nichts still gekürzt.
+- Der Papierkorb-Lauf löscht nur die Notiz samt Versionen und Quittungen. Verknüpfte Aufgaben und Entscheidungen bleiben bestehen; ihre source_id zeigt danach ins Leere und wird nicht automatisch bereinigt.
+- Der pg_cron-Lauf wird nur angelegt, wenn die Erweiterung vorhanden ist. Ob er in der Produktion läuft, prüft kein automatisierter Test; der Harness ruft die Funktionen direkt auf.
+- Die Längenprüfung in der Oberfläche und die CHECK-Constraints nennen dieselben Werte, sind aber nicht automatisch gegeneinander geprüft; der Harness prüft die Datenbankgrenzen, der Unit-Test die Clientwerte.
+- Die Stapelgrenze von 5.000 Zeilen je Lauf ist nicht gemessen; bei sehr großem Rückstand braucht es mehrere Läufe.
+- Stufe 1.5 (kleinere Quittungsnutzlast) ist bewusst offen und braucht zuerst eine Client-Änderung.
 
 ### `quicknotes.offline`
 

@@ -6,8 +6,8 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Kennzahlen
 
-- Funktionen: **18** in **9** Unterbereichen
-- implementiert: **17**, teilweise: **1**, deaktiviert: **0**, potenziell verwaist: **0**
+- Funktionen: **19** in **9** Unterbereichen
+- implementiert: **18**, teilweise: **1**, deaktiviert: **0**, potenziell verwaist: **0**
 - ohne zugeordneten Test: **5**
 - ohne Dokumentationsverweis: **11**
 
@@ -26,6 +26,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `mywork.personal-sidebar` Persönliche Sidebar und Focus Mode | Navigation | technisch | implementiert | UI | Integrationstest |
 | `mywork.navigation-previews` Vorschauen für Kalender, Aufgaben, Akten, Chat und Kontakte | Navigation | fachlich | implementiert | UI | kein Test |
 | `profile.edit` Eigenes Profil bearbeiten | Profil | fachlich | implementiert | UI | kein Test |
+| `quicknotes.retention` Aufbewahrung und Grenzen für Notizen | Schnellnotizen | sicherheit | implementiert | systemseitig | Unit-Test |
 | `quicknotes.checklists` Checklisten in Schnellnotizen | Schnellnotizen | fachlich | implementiert | UI | Unit-Test |
 | `quicknotes.page` Eigene Notizseite mit Deep Links | Schnellnotizen | fachlich | implementiert | UI | Selbsttest |
 | `quicknotes.drag-sort` Notizen per Drag-and-drop sortieren | Schnellnotizen | fachlich | implementiert | UI | Unit-Test |
@@ -149,6 +150,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `quick-note-lifecycle` | `dictation-commands` | Notizen: Diktatbefehle und Rechtszitate erkennen | logic | — |
 | `quick-note-lifecycle` | `note-deep-links` | Notizen: Deep Links zeigen auf die eigene Notizseite | logic | — |
 | `quick-note-lifecycle` | `offline-metadata` | Notizen: Metadaten offline vormerken, Status sauber trennen | logic | — |
+| `quick-note-lifecycle` | `quick-note-retention` | Notizen: Aufbewahrung und Längen sind begrenzt | logic | — |
 | `quick-note-lifecycle` | `local-data-cleanup` | Lokale Daten: sensible Bestände verlassen das Gerät bei Abmeldung | logic | — |
 | `quick-note-lifecycle` | `local-retention` | Notizen: lokale Kopien und Entwürfe verfallen nach fester Frist | logic | — |
 | `quick-note-lifecycle` | `local-purge-scope` | Notizen: lokale Bereinigung trifft nur den abgemeldeten Benutzer | logic | — |
@@ -668,7 +670,48 @@ Erfasst Notizen mit Priorität, Anheften, Verknüpfungen zu Entscheidungen und A
 
 **Offene Prüfpunkte**
 
-- Wachstum: list_quick_notes lädt alle aktiven Notizen ohne Pagination, Versionen und Schreibquittungen haben keine Aufbewahrungsfrist, der Papierkorb wird nicht geleert und die Notizsuche filtert im Client. Schwellen und Stufenplan in docs/quick-notes/scaling.md; nichts davon ist umgesetzt.
+- Wachstum: list_quick_notes lädt alle aktiven Notizen ohne Pagination, und die Notizsuche filtert im Client. Stufe 1 (Aufbewahrung, Papierkorb-Leerung, Längen) ist umgesetzt; Stufen 0, 2 und 3 stehen in docs/quick-notes/scaling.md noch aus.
+
+### `quicknotes.retention` — Aufbewahrung und Grenzen für Notizen
+Begrenzt den Serverbestand ohne sichtbare Verhaltensänderung: Schreibquittungen verschwinden nach 30 Tagen, fällige Papierkorb-Notizen werden endgültig gelöscht (Versionen und Quittungen per Cascade), Versionen bleiben auf die letzten 20 je Notiz und 90 Tage begrenzt (neueste immer), Titel und Inhalt haben feste Längengrenzen. Die Läufe sind auf 5.000 Zeilen begrenzt und laufen täglich über pg_cron; die Oberfläche prüft dieselben Längen vor dem lokalen Speichern.
+
+- **Kategorie:** sicherheit
+- **Implementierung:** implementiert
+- **Einbindung:** systemseitig
+- **Testabdeckung:** Unit-Test
+- **Letztes Testergebnis:** bestanden (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
+- **Routen:** —
+- **Frontend-Komponenten:** —
+- **Services:** `src/features/quick-notes/limits.ts`
+- **Hooks:** —
+- **Edge Functions:** —
+- **Datenbankfunktionen:** `cleanup_quick_note_receipts`, `purge_quick_note_trash`, `prune_quick_note_versions`, `run_quick_note_retention`
+- **Tabellen:** `quick_notes`, `quick_note_versions`, `quick_note_write_receipts`
+- **Abhängigkeiten:** —
+- **Selbsttests:** `quick-note-lifecycle`
+- **Unit-Tests:** `src/features/quick-notes/limits.test.ts`
+- **Integrationstests:** —
+- **Browser-Tests:** —
+- **Dokumentation:** `docs/quick-notes/scaling.md`, `docs/quick-notes/offline-and-security.md`
+
+**Nachweise im Quellcode**
+
+- supabase/migrations/20261128340000_quick_note_retention_and_limits.sql
+- src/features/quick-notes/limits.ts
+- scripts/verify-quick-notes-db.mjs
+
+**Bekannte Einschränkungen**
+
+- Die Längengrenzen liegen als CHECK mit NOT VALID an: neue und geänderte Zeilen werden geprüft, der Altbestand erst nach Sichtung der Stufe-0-Zahlen über VALIDATE CONSTRAINT. Es wird nichts still gekürzt.
+- Der Papierkorb-Lauf löscht nur die Notiz samt Versionen und Quittungen. Verknüpfte Aufgaben und Entscheidungen bleiben bestehen; ihre source_id zeigt danach ins Leere und wird nicht automatisch bereinigt.
+- Der pg_cron-Lauf wird nur angelegt, wenn die Erweiterung vorhanden ist. Ob er in der Produktion läuft, prüft kein automatisierter Test; der Harness ruft die Funktionen direkt auf.
+- Die Längenprüfung in der Oberfläche und die CHECK-Constraints nennen dieselben Werte, sind aber nicht automatisch gegeneinander geprüft; der Harness prüft die Datenbankgrenzen, der Unit-Test die Clientwerte.
+- Die Stapelgrenze von 5.000 Zeilen je Lauf ist nicht gemessen; bei sehr großem Rückstand braucht es mehrere Läufe.
+
+**Offene Prüfpunkte**
+
+- Stufe 1.5 (kleinere Quittungsnutzlast) ist bewusst offen und braucht zuerst eine Client-Änderung.
 
 ### `quicknotes.offline` — Offline-Synchronisation für Schnellnotizen
 Hält Notizen lokal vor, synchronisiert Text- und Metadatenänderungen mit Belegquittungen und zeigt den Sync-Status getrennt nach wartend, fehlgeschlagen und Konflikt an.

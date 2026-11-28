@@ -520,7 +520,7 @@
         "docs/quick-notes"
       ],
       "reviewPoints": [
-        "Wachstum: list_quick_notes lädt alle aktiven Notizen ohne Pagination, Versionen und Schreibquittungen haben keine Aufbewahrungsfrist, der Papierkorb wird nicht geleert und die Notizsuche filtert im Client. Schwellen und Stufenplan in docs/quick-notes/scaling.md; nichts davon ist umgesetzt."
+        "Wachstum: list_quick_notes lädt alle aktiven Notizen ohne Pagination, und die Notizsuche filtert im Client. Stufe 1 (Aufbewahrung, Papierkorb-Leerung, Längen) ist umgesetzt; Stufen 0, 2 und 3 stehen in docs/quick-notes/scaling.md noch aus."
       ],
       "limitations": [
         "Inhalt und Titel sind für Clients nur über save_quick_note schreibbar (Spaltenrechte); jede Inhaltsänderung erzeugt eine Versionszeile. Metadaten laufen über update_quick_note mit Revisionsvergleich.",
@@ -530,6 +530,62 @@
         "Das Szenario prüft den Lebenszyklus, nicht jede Teilen-Variante.",
         "Die Meldungstypen note_follow_up und quick_note_shared werden je Mandant per Migration nachgezogen und für neue Mandanten per Tenant-Trigger angelegt; der Selbsttest prüft nur den aktuellen Mandanten.",
         "Freigabe-Meldungen entstehen per Trigger auf quick_note_shares im Mandanten der Notiz. Erwähnungen in Vorgangs-Interaktionen meldet der Trigger auf case_item_interactions ebenfalls dort, wo der Vorgang liegt."
+      ]
+    },
+    {
+      "id": "quicknotes.retention",
+      "subarea": "Schnellnotizen",
+      "name": "Aufbewahrung und Grenzen für Notizen",
+      "description": "Begrenzt den Serverbestand ohne sichtbare Verhaltensänderung: Schreibquittungen verschwinden nach 30 Tagen, fällige Papierkorb-Notizen werden endgültig gelöscht (Versionen und Quittungen per Cascade), Versionen bleiben auf die letzten 20 je Notiz und 90 Tage begrenzt (neueste immer), Titel und Inhalt haben feste Längengrenzen. Die Läufe sind auf 5.000 Zeilen begrenzt und laufen täglich über pg_cron; die Oberfläche prüft dieselben Längen vor dem lokalen Speichern.",
+      "category": "sicherheit",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "system",
+      "coverage": "unit",
+      "testResult": "bestanden",
+      "evidence": [
+        "supabase/migrations/20261128340000_quick_note_retention_and_limits.sql",
+        "src/features/quick-notes/limits.ts",
+        "scripts/verify-quick-notes-db.mjs"
+      ],
+      "services": [
+        "src/features/quick-notes/limits.ts"
+      ],
+      "rpcs": [
+        "cleanup_quick_note_receipts",
+        "purge_quick_note_trash",
+        "prune_quick_note_versions",
+        "run_quick_note_retention"
+      ],
+      "tables": [
+        "quick_notes",
+        "quick_note_versions",
+        "quick_note_write_receipts"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter",
+        "praktikant"
+      ],
+      "scenarios": [
+        "quick-note-lifecycle"
+      ],
+      "unitTests": [
+        "src/features/quick-notes/limits.test.ts"
+      ],
+      "docs": [
+        "docs/quick-notes/scaling.md",
+        "docs/quick-notes/offline-and-security.md"
+      ],
+      "reviewPoints": [
+        "Stufe 1.5 (kleinere Quittungsnutzlast) ist bewusst offen und braucht zuerst eine Client-Änderung."
+      ],
+      "limitations": [
+        "Die Längengrenzen liegen als CHECK mit NOT VALID an: neue und geänderte Zeilen werden geprüft, der Altbestand erst nach Sichtung der Stufe-0-Zahlen über VALIDATE CONSTRAINT. Es wird nichts still gekürzt.",
+        "Der Papierkorb-Lauf löscht nur die Notiz samt Versionen und Quittungen. Verknüpfte Aufgaben und Entscheidungen bleiben bestehen; ihre source_id zeigt danach ins Leere und wird nicht automatisch bereinigt.",
+        "Der pg_cron-Lauf wird nur angelegt, wenn die Erweiterung vorhanden ist. Ob er in der Produktion läuft, prüft kein automatisierter Test; der Harness ruft die Funktionen direkt auf.",
+        "Die Längenprüfung in der Oberfläche und die CHECK-Constraints nennen dieselben Werte, sind aber nicht automatisch gegeneinander geprüft; der Harness prüft die Datenbankgrenzen, der Unit-Test die Clientwerte.",
+        "Die Stapelgrenze von 5.000 Zeilen je Lauf ist nicht gemessen; bei sehr großem Rückstand braucht es mehrere Läufe."
       ]
     },
     {
