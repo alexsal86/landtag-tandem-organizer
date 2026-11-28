@@ -136,7 +136,7 @@
       "id": "integration.push",
       "subarea": "Benachrichtigungen",
       "name": "Push-Benachrichtigungen",
-      "description": "Stellt Push-Zustellungen über eine persistente Outbox je Meldung, Kanal und Zielgerät ein, verbucht den Status erst nach bestätigtem Versand, wiederholt Fehler mit exponentiellem Backoff, holt für Mobile die Expo-Receipts ab und übersetzt die interne Meldungspriorität in gültige Kanalwerte (Expo default/high, Web-Push-Urgency low/normal/high).",
+      "description": "Stellt Push-Zustellungen über eine persistente Outbox je Meldung, Kanal und Zielgerät ein, verbucht den Status erst nach bestätigtem Versand, wiederholt Fehler mit exponentiellem Backoff, holt für Mobile die Expo-Receipts ab und übersetzt die interne Meldungspriorität in gültige Kanalwerte (Expo default/high, Web-Push-Urgency low/normal/high) und schließt Zustellungen ab, deren letzter Versuch abgebrochen ist, statt sie dauerhaft in Zustellung zu lassen.",
       "category": "integration",
       "implementationStatus": "implementiert",
       "integrationStatus": "system",
@@ -148,6 +148,7 @@
         "supabase/functions/dispatch-notification-deliveries/index.ts",
         "supabase/functions/check-mobile-push-receipts/index.ts",
         "supabase/functions/_shared/pushPriority.ts",
+        "supabase/migrations/20261128292000_notification_delivery_abandoned_cleanup.sql",
         "supabase/functions/_shared/pushPriority.test.ts"
       ],
       "edgeFunctions": [
@@ -171,6 +172,8 @@
         "notification_delivery_is_urgent",
         "notification_dispatch_payload",
         "request_notification_delivery_dispatch",
+        "fail_abandoned_notification_deliveries",
+        "notification_delivery_cleanup_selftest",
         "dispatch_deferred_decision_pushes",
         "track_employee_settings_changes",
         "touch_mobile_push_tokens"

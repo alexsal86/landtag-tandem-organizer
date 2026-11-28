@@ -5,7 +5,7 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/migrations",
-    "migrationCount": 1034,
+    "migrationCount": 1036,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
@@ -4730,7 +4730,8 @@
           "value": "failed",
           "sources": [
             "check:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
-            "write:supabase/migrations/20261128260000_notification_delivery_outbox.sql"
+            "write:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
+            "write:supabase/migrations/20261128292000_notification_delivery_abandoned_cleanup.sql"
           ]
         },
         {
@@ -4745,7 +4746,8 @@
           "value": "processing",
           "sources": [
             "check:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
-            "write:supabase/migrations/20261128260000_notification_delivery_outbox.sql"
+            "write:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
+            "write:supabase/migrations/20261128292000_notification_delivery_abandoned_cleanup.sql"
           ]
         },
         {
@@ -4838,6 +4840,18 @@
             "supabase/migrations/20261128260000_notification_delivery_outbox.sql"
           ],
           "guards": []
+        },
+        {
+          "from": [
+            "processing"
+          ],
+          "to": "failed",
+          "kind": "write",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261128292000_notification_delivery_abandoned_cleanup.sql"
+          ],
+          "guards": []
         }
       ],
       "guards": [],
@@ -4852,7 +4866,6 @@
           "severity": "info",
           "states": [
             "failed",
-            "processing",
             "sent",
             "skipped"
           ],

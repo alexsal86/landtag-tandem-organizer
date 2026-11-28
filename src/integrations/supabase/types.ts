@@ -19687,6 +19687,8 @@ export type Database = {
       dispatch_notification_receipts: { Args: { _limit?: number }; Returns: boolean }
       notification_delivery_outbox_selftest: { Args: { p_tenant: string }; Returns: Json }
       notification_delivery_health_selftest: { Args: { p_tenant: string }; Returns: Json }
+      notification_delivery_cleanup_selftest: { Args: { p_tenant: string }; Returns: Json }
+      fail_abandoned_notification_deliveries: { Args: { _lease?: string | null }; Returns: number }
       decision_quiet_push_catchup_selftest: {
         Args: { p_tenant: string }
         Returns: Json

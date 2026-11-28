@@ -127,6 +127,32 @@ beiläufige Notiz.
 - Nach dem fünften Fehlversuch bleibt die Zeile `failed` mit `last_error`
   stehen; sie wird nicht weiter versucht.
 
+### Abgebrochener letzter Versuch
+
+`claim_notification_deliveries` nimmt nur Zeilen mit `attempts < 5`. Bricht der
+Worker genau im fünften Versuch ab (Crash, Timeout, Deployment), steht die Zeile
+mit `attempts = 5` in `processing` – kein Claim greift sie mehr an, und ohne
+Gegenmaßnahme bliebe die Meldung dauerhaft „in Zustellung“.
+
+Deshalb beendet `fail_abandoned_notification_deliveries(_lease)` solche Zeilen
+endgültig:
+
+- betroffen sind ausschließlich `status = 'processing'` **und** `attempts >= 5`,
+- erst nach Ablauf der Lease (Standard zehn Minuten, gerechnet ab
+  `claimed_at`); ein noch laufender fünfter Versuch bleibt unangetastet,
+- Ergebnis ist `failed` mit `failed_at`, geleertem `claimed_at` und dem
+  Fehlertext „Worker hat den letzten Versuch nicht abgeschlossen“ (ein
+  vorhandener Kanal-Fehler davor bleibt erhalten),
+- Zeilen mit Restbudget (`attempts < 5`) fasst die Bereinigung nicht an; sie
+  übernimmt nach Ablauf der Lease weiterhin der Claim mit Backoff,
+- eine Lease unter einer Minute wird mit `22023` abgewiesen, damit niemand
+  versehentlich laufende Versuche abschreibt.
+
+Der Minutenlauf `dispatch_notification_deliveries()` ruft die Bereinigung vor
+dem Zustellaufruf auf – auch dann, wenn `pg_net` oder die Vault-Konfiguration
+fehlt. Eine hängende Zeile ist damit spätestens eine Minute nach Ablauf der
+Lease abgeschlossen und erscheint in der Zustelllage als fehlgeschlagen.
+
 ## Mobile-Receipts
 
 Expo bestätigt in zwei Stufen:
@@ -153,7 +179,8 @@ ausschließlich „mindestens ein Kanal hat bestätigt“.
 
 ## Betrieb
 
-- Cron: `dispatch-notification-deliveries` (jede Minute) und
+- Cron: `dispatch-notification-deliveries` (jede Minute, schließt zuvor
+  abgebrochene Zustellungen ab) und
   `check-mobile-push-receipts` (alle fünf Minuten). Beide Funktionen brauchen
   `pg_cron`, `pg_net` und die Vault-Einträge `supabase_url`/`project_url` sowie
   `service_role_key`. Fehlt die Konfiguration, bleibt die Zeile `pending` und
@@ -263,6 +290,24 @@ Das Szenario `notification-inbox` prüft zusätzlich zwei Schritte:
 `delivery-health-rules` (Logik: Schwellen und Warntexte ohne Datenbank) und
 `delivery-health` (die Sicht ist für den Client lesbar, liefert nur den eigenen
 Mandanten und plausible Zahlen, und die RPC-Prüfung besteht).
+
+### Bereinigung hängender Zustellungen
+
+`notification_delivery_cleanup_selftest(p_tenant)` stellt den Abbruch im
+fünften Versuch nach und prüft in einer zurückgerollten Transaktion:
+
+- nach fünf Beanspruchungen ohne Verbuchung steht die Zeile in `processing`
+  mit `attempts = 5`,
+- eine junge Lease lässt sie stehen (der Worker könnte noch laufen),
+- nach abgelaufener Lease wird sie `failed`, `claimed_at` ist leer und der
+  Abbruch steht in `last_error`,
+- ein weiterer Claim liefert für sie keine Zeile mehr,
+- eine Zeile mit `attempts = 1` bleibt `processing` und wird beim nächsten
+  Claim mit `attempts = 2` übernommen.
+
+Der Szenario-Schritt heißt `delivery-cleanup`. Nicht geprüft: ein echter
+Worker-Absturz und ein echter Cron-Lauf; der Test bildet nur deren Zeitverhalten
+ab.
 
 Nicht geprüft: ein zweiter echter Mandant mit eigenen Zustellungen (die
 Mandantentrennung belegt die Zeilenzahl der Sicht), echte Push-Zustellungen im

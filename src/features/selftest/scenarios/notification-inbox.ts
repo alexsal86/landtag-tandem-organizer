@@ -27,6 +27,7 @@ export const notificationInboxScenario: TestScenario = {
     "Kritische Meldungen (Frist, Friständerung, Rückzug, Alarm) stoßen die Outbox sofort an, andere warten auf den Cron, und ein zweiter Anstoß sendet dieselbe Zustellung nicht erneut",
     "Die Kennzahlen-Sicht fasst je Mandant offene, in Zustellung befindliche und endgültig fehlgeschlagene Zustellungen zusammen und nennt das Alter der ältesten offenen Zustellung",
     "Eine unbestätigte kritische Meldung wird nach der Kulanzzeit zur roten Warnung; vorher bleibt sie ein Prüfhinweis, und die Schwellen prüft ein reiner Logikschritt",
+    "Ein im fünften Versuch abgebrochener Zustellversuch bleibt nicht in Zustellung hängen: Nach Ablauf der Lease wird er endgültig fehlgeschlagen, während ein laufender Versuch und eine Zeile mit Restbudget unangetastet bleiben",
   ],
   limitations: [
     "Die Zustellung je Fach-Trigger (Aufgaben, Termine, Nachrichten, Freigaben) prüft das Szenario nicht; es erzeugt seine Benachrichtigung direkt über die Inbox-Tabelle.",
@@ -37,6 +38,7 @@ export const notificationInboxScenario: TestScenario = {
     "Der Sofort-Anstoß wird über seine Entscheidung geprüft (kritischer Typ, offene Zustellung, kein zweiter Anspruch); der HTTP-Aufruf an den Worker entsteht im Selbsttest nicht, weil die Transaktion zurückgerollt wird.",
     "Die Warnung der Zustelllage ist eine Anzeige im System-Puls; sie versendet selbst keine Meldung an einen Administrator.",
     "Die Kennzahlen-Sicht prüft nur den eigenen Mandanten; ein zweiter echter Mandant mit eigenen Zustellungen wird nicht angelegt, die Trennung belegt nur die Zeilenzahl der Sicht für das angemeldete Konto.",
+    "Die Bereinigung hängender Zustellungen wird über ihr Zeitverhalten geprüft (junge Lease schont, abgelaufene Lease beendet); ein echter Worker-Absturz und ein echter Cron-Lauf entstehen dabei nicht.",
   ],
   writes: [
     { table: "notifications", columns: ["tenant_id", "user_id", "notification_type_id", "title", "message", "data", "priority", "is_read", "read_at"] },
@@ -319,6 +321,22 @@ export const notificationInboxScenario: TestScenario = {
             ? `Die Kennzahlen-Sicht liefert für das eigene Büro ${health.open} offene, ${health.processing} in Zustellung und ${health.failed} fehlgeschlagene Zustellungen (${assessment.level}).`
             : `Die Zustelllage ist unplausibel: ${numbersOk ? "" : "Kennzahlen fehlen oder sind negativ. "}${warningConsistent ? "" : "Eine kritische Meldung ist ohne Zeitpunkt gezählt. "}${report?.message ?? "Die Sichtprüfung ist fehlgeschlagen."}`,
           details: { view: row, checks: report?.checks ?? null },
+        };
+      },
+    },
+    {
+      id: "delivery-cleanup", label: "Zustell-Outbox: abgebrochener letzter Versuch wird beendet", kind: "workflow",
+      run: async ctx => {
+        const { data, error } = await supabase.rpc("notification_delivery_cleanup_selftest", { p_tenant: ctx.tenantId });
+        if (error) return { ok: false, message: describeError(error) };
+        const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
+        if (report?.skipped) return { ok: true, message: report.skipped };
+        return {
+          ok: report?.ok === true,
+          message: report?.ok === true
+            ? "Ein im fünften Versuch abgebrochener Zustellversuch wird nach Ablauf der Lease endgültig beendet; ein laufender Versuch und eine Zeile mit Restbudget bleiben unangetastet."
+            : report?.message ?? "Die Bereinigung hängender Zustellungen ist fehlgeschlagen.",
+          details: report?.checks ?? null,
         };
       },
     },
