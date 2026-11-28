@@ -162,7 +162,7 @@ export function SystemPulse({ gaps, gapsState }: Props) {
     enabled: Boolean(currentTenant?.id),
     queryFn: async () => {
       const { data, error } = await supabase.from("notification_delivery_health")
-        .select("open_count,processing_count,failed_count,oldest_open_at,oldest_open_age_seconds,urgent_unconfirmed_count,urgent_unconfirmed_since")
+        .select("open_count,processing_count,failed_count,oldest_open_at,oldest_open_age_seconds,urgent_unconfirmed_count,urgent_unconfirmed_since,email_open_count,email_failed_count,email_oldest_open_at,email_oldest_open_age_seconds")
         .eq("tenant_id", currentTenant!.id)
         .maybeSingle();
       if (error) throw error;
@@ -387,16 +387,16 @@ export function SystemPulse({ gaps, gapsState }: Props) {
           <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
             <h3 className="flex items-center gap-1.5 text-xs font-medium">
               <Send aria-hidden className="h-3.5 w-3.5 text-muted-foreground" />
-              Zustell-Outbox (Push)
+              Zustell-Outbox (Push und E-Mail)
               <span aria-hidden className={cn("h-2 w-2 rounded-full", dot[deliveryAssessment.level])} />
             </h3>
             <span className="text-[11px] text-muted-foreground">
               {deliveryLoading ? "Zustelllage wird geladen …"
                 : deliveryUnknown ? "Zustelllage unbekannt – die Kennzahlen-Abfrage ist fehlgeschlagen."
-                  : "offene und bestätigte Push-Zustellungen dieses Büros"}
+                  : "offene und bestätigte Push-Zustellungen sowie offene Entscheidungs-E-Mails dieses Büros"}
             </span>
           </div>
-          <dl className="grid grid-cols-2 gap-2 px-3 py-2 text-xs sm:grid-cols-4">
+          <dl className="grid grid-cols-2 gap-2 px-3 py-2 text-xs sm:grid-cols-3">
             {[
               { label: "Offen", value: String(deliveryHealth.open) },
               { label: "In Zustellung", value: String(deliveryHealth.processing) },
@@ -405,6 +405,8 @@ export function SystemPulse({ gaps, gapsState }: Props) {
                 label: "Älteste offene",
                 value: deliveryHealth.oldestOpenAgeSeconds === null ? "keine" : formatAge(deliveryHealth.oldestOpenAgeSeconds),
               },
+              { label: "E-Mail offen", value: String(deliveryHealth.emailOpen) },
+              { label: "E-Mail fehlgeschlagen", value: String(deliveryHealth.emailFailed) },
             ].map((entry) => (
               <div key={entry.label}>
                 <dt className="text-[11px] text-muted-foreground">{entry.label}</dt>

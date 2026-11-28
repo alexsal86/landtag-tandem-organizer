@@ -578,7 +578,7 @@ Zeigt RLS-Lücken, Policies, Snapshots und Audit-Trail als eigenständige Sicher
 - Funktionen ohne Tabellenbezug erhalten keinen RLS-Bezug; ob das fachlich korrekt ist, bleibt je Funktion zu prüfen.
 
 ### `admin.system-pulse` — System-Puls
-Bildet alle registrierten Selbsttest-Szenarien in fachlichen Bereichen ab und zeigt je Funktionsbereich die letzten funktionalen Selbsttest-Ergebnisse als Ampel, startet die zugeordneten Szenarien aus der Detailkarte im Hintergrund, stellt die deklarierten Szenario-Schritte als Prozesskette mit gespeicherten Schritt-Ergebnissen dar und nennt bei fehlgeschlagenen Schritten Prüfpunkt, Fehlercode und Kurzdetails, führt ein fehlgeschlagenes Aufräumen als eigene Zeile mit der gespeicherten Aufräummeldung auf, statt es hinter einem pauschalen „Test fehlgeschlagen“ zu verbergen, listet alle fehlgeschlagenen Tests als kompakte Tabelle oberhalb der Bereichskacheln mit Bereich, geprüftem Schritt und Fehler auf und testet sie über einen je Szenario gebündelten Button direkt an der Zeile nach, ohne den Bereich erst zu öffnen, nennt darunter in einer einklappbaren Übersicht für jeden durchführbaren Test die zwei langsamsten Teilabschnitte mit Dauer und sortiert den langsamsten Abschnitt nach oben, erklärt die Bedeutung der Ampelfarben, zeigt je Workflow Testname, Zeitpunkt, Dauer, Beschreibung und Prüfumfang, bewertet Frische, App-Version, Demo- und Aufräumstatus, nennt Abdeckung und Verlauf, erlaubt gezielte Nachläufe und verknüpft betroffene Katalogfunktionen sowie RLS-Befunde, während RLS-Lücken als eigene Kennzahl getrennt von den Testergebnissen aus; darunter fasst eine eigene Kachel die Zustelllage der Push-Outbox mit offenen, in Zustellung befindlichen und endgültig fehlgeschlagenen Zustellungen, dem Alter der ältesten offenen Zustellung und einer Warnung zusammen, sobald eine kritische Meldung ohne Bestätigung bleibt.
+Bildet alle registrierten Selbsttest-Szenarien in fachlichen Bereichen ab und zeigt je Funktionsbereich die letzten funktionalen Selbsttest-Ergebnisse als Ampel, startet die zugeordneten Szenarien aus der Detailkarte im Hintergrund, stellt die deklarierten Szenario-Schritte als Prozesskette mit gespeicherten Schritt-Ergebnissen dar und nennt bei fehlgeschlagenen Schritten Prüfpunkt, Fehlercode und Kurzdetails, führt ein fehlgeschlagenes Aufräumen als eigene Zeile mit der gespeicherten Aufräummeldung auf, statt es hinter einem pauschalen „Test fehlgeschlagen“ zu verbergen, listet alle fehlgeschlagenen Tests als kompakte Tabelle oberhalb der Bereichskacheln mit Bereich, geprüftem Schritt und Fehler auf und testet sie über einen je Szenario gebündelten Button direkt an der Zeile nach, ohne den Bereich erst zu öffnen, nennt darunter in einer einklappbaren Übersicht für jeden durchführbaren Test die zwei langsamsten Teilabschnitte mit Dauer und sortiert den langsamsten Abschnitt nach oben, erklärt die Bedeutung der Ampelfarben, zeigt je Workflow Testname, Zeitpunkt, Dauer, Beschreibung und Prüfumfang, bewertet Frische, App-Version, Demo- und Aufräumstatus, nennt Abdeckung und Verlauf, erlaubt gezielte Nachläufe und verknüpft betroffene Katalogfunktionen sowie RLS-Befunde, während RLS-Lücken als eigene Kennzahl getrennt von den Testergebnissen aus; darunter fasst eine eigene Kachel die Zustelllage von Push-Outbox und Entscheidungs-E-Mails zusammen: offene, in Zustellung befindliche und endgültig fehlgeschlagene Zustellungen, offene und fehlgeschlagene E-Mail-Zeilen, das Alter der ältesten offenen Zustellung je Kanal und eine Warnung, sobald eine kritische Meldung ohne Bestätigung bleibt oder eine E-Mail endgültig scheitert.
 
 - **Kategorie:** administrativ
 - **Implementierung:** implementiert
@@ -591,7 +591,7 @@ Bildet alle registrierten Selbsttest-Szenarien in fachlichen Bereichen ab und ze
 - **Services:** `scripts/build-pulse-areas.mjs`
 - **Hooks:** —
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `get_latest_selftest_runs`, `get_selftest_run_history`, `notification_delivery_health_selftest`
+- **Datenbankfunktionen:** `get_latest_selftest_runs`, `get_selftest_run_history`, `notification_delivery_health_selftest`, `notification_delivery_health_email_selftest`
 - **Tabellen:** `selftest_runs`, `notification_delivery_health`
 - **Abhängigkeiten:** `admin.security-cockpit`, `admin.selftest-center`
 - **Selbsttests:** —
@@ -610,6 +610,8 @@ Bildet alle registrierten Selbsttest-Szenarien in fachlichen Bereichen ab und ze
 - src/features/notifications/deliveryHealth.ts
 - supabase/migrations/20261128280000_notification_delivery_health.sql
 - supabase/migrations/20261128281000_notification_delivery_health_selftest.sql
+- supabase/migrations/20261128304200_notification_delivery_health_email.sql
+- supabase/migrations/20261128304300_notification_delivery_health_email_selftest.sql
 - supabase/migrations/20261125170000_get_latest_selftest_runs.sql
 - supabase/migrations/20261125180000_latest_selftest_runs_steps.sql
 - supabase/migrations/20261125190000_latest_selftest_runs_run_meta.sql
@@ -626,8 +628,8 @@ Bildet alle registrierten Selbsttest-Szenarien in fachlichen Bereichen ab und ze
 - Die Übersicht der längsten Testabschnitte misst die gespeicherten Schritt-Dauern des neuesten Laufs je Szenario; Tests ohne Dauer bleiben ohne Abschnitte gelistet, und die Laufzeit der Schritte außerhalb des Tests (Aufräumen) zählt nicht dazu.
 - Ausgeführt wurden Unit-, Generator- und Komponententests mit gemocktem RPC; RPC-Antwort, angewendete Migration und Darstellung im Browser wurden nicht gegen ein laufendes Backend geprüft.
 - Die Ampel zeigt den neuesten Lauf je Szenario über alle Mitglieder des Mandanten, nicht nur den letzten Lauf des angemeldeten Nutzers.
-- Die Zustellkachel liest die Kennzahlen-Sicht notification_delivery_health und zeigt nur Zahlen und eine Anzeige-Warnung; sie versendet selbst keine Meldung an einen Administrator.
-- Die Kachel bewertet Schwellen (15 Minuten offen, 5 Minuten Kulanz für kritische Meldungen) nach der Uhr des Browsers; eine verstellte Client-Uhr verschiebt das angezeigte Alter.
+- Die Zustellkachel liest die Kennzahlen-Sicht notification_delivery_health und zeigt nur Zahlen und eine Anzeige-Warnung; sie versendet selbst keine Meldung an einen Administrator. E-Mail-Zeilen erscheinen ohne eigene Resend-Rückmeldung: „fehlgeschlagen“ heißt, dass der Versand dreimal scheiterte, nicht dass der Empfänger die Mail nicht bekommen hat.
+- Die Kachel bewertet Schwellen (15 Minuten offen, 5 Minuten Kulanz für kritische Meldungen) nach der Uhr des Browsers; eine verstellte Client-Uhr verschiebt das angezeigte Alter. Dieselben 15 Minuten gelten für offene E-Mail-Zeilen.
 
 **Offene Prüfpunkte**
 
@@ -1081,7 +1083,7 @@ Führt den vollständigen, versionierten Funktionskatalog, gleicht ihn mit Route
 - Der Katalog ist so vollständig wie die manuelle Inventarisierung; heuristische Lücken werden im Review-Bericht ausgewiesen.
 
 ### `platform.notification-dispatch` — Benachrichtigungs- und Audit-Trigger
-Erzeugt Benachrichtigungen, Push-Aufträge und Audit-Einträge aus Datenbankänderungen über zentrale Trigger-Funktionen. Der kombinierte App-/Push-Worker nutzt eine gemeinsame Registrierung, die Entwicklung und Vorschau ausschließt und nur eigene Shell-Caches bereinigt; separate Messaging-Worker bleiben unangetastet. Die Zustelllage je Mandant fasst die Kennzahlen-Sicht notification_delivery_health zusammen (offen, in Zustellung, fehlgeschlagen, Alter der ältesten offenen Zustellung, unbestätigte kritische Meldungen).
+Erzeugt Benachrichtigungen, Push-Aufträge und Audit-Einträge aus Datenbankänderungen über zentrale Trigger-Funktionen. Der kombinierte App-/Push-Worker nutzt eine gemeinsame Registrierung, die Entwicklung und Vorschau ausschließt und nur eigene Shell-Caches bereinigt; separate Messaging-Worker bleiben unangetastet. Die Zustelllage je Mandant fasst die Kennzahlen-Sicht notification_delivery_health zusammen (offen, in Zustellung, fehlgeschlagen, Alter der ältesten offenen Zustellung, unbestätigte kritische Meldungen sowie offene und fehlgeschlagene Entscheidungs-E-Mails mit dem Alter der ältesten offenen E-Mail).
 
 - **Kategorie:** technisch
 - **Implementierung:** implementiert

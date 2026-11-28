@@ -365,6 +365,22 @@ export const notificationInboxScenario: TestScenario = {
       },
     },
     {
+      id: "delivery-health-email", label: "Zustelllage: E-Mail-Zeilen sind sichtbar", kind: "workflow",
+      run: async ctx => {
+        const { data, error } = await supabase.rpc("notification_delivery_health_email_selftest", { p_tenant: ctx.tenantId });
+        if (error) return { ok: false, message: describeError(error) };
+        const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
+        if (report?.skipped) return { ok: true, message: report.skipped };
+        return {
+          ok: report?.ok === true,
+          message: report?.ok === true
+            ? "Die Zustelllage zählt offene und fehlgeschlagene Entscheidungs-E-Mails und liefert das Alter der ältesten offenen E-Mail; abgeschlossene Zeilen bleiben außen vor."
+            : report?.message ?? "Die Prüfung der E-Mail-Kennzahlen ist fehlgeschlagen.",
+          details: report?.checks ?? null,
+        };
+      },
+    },
+    {
       id: "delivery-claim-token", label: "Zustell-Outbox: verspätete Rückmeldung wird abgewiesen", kind: "workflow",
       run: async ctx => {
         const { data, error } = await supabase.rpc("notification_delivery_claim_token_selftest", { p_tenant: ctx.tenantId });

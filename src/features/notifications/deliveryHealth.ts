@@ -1,9 +1,10 @@
 /**
  * Bewertung der Zustelllage aus `notification_delivery_health`.
  *
- * Die Sicht liefert nur Zahlen; ob daraus „alles in Ordnung“, „prüfen“ oder
- * „Fehler“ wird, entscheidet diese reine Regel – damit Puls und Selbsttest
- * dieselben Schwellen benutzen und die Entscheidung ohne Datenbank prüfbar ist.
+ * Die Sicht liefert nur Zahlen – für Push und für Entscheidungs-E-Mails; ob
+ * daraus „alles in Ordnung“, „prüfen“ oder „Fehler“ wird, entscheidet diese
+ * reine Regel. Beide Kanäle laufen über dieselben Schwellen, damit Puls und
+ * Selbsttest die Entscheidung ohne Datenbank prüfen können.
  */
 
 export type DeliveryHealthLevel = "green" | "yellow" | "red" | "grey";
@@ -17,6 +18,10 @@ export interface DeliveryHealthRow {
   oldest_open_age_seconds: number | null;
   urgent_unconfirmed_count: number | null;
   urgent_unconfirmed_since: string | null;
+  email_open_count: number | null;
+  email_failed_count: number | null;
+  email_oldest_open_at: string | null;
+  email_oldest_open_age_seconds: number | null;
 }
 
 export interface DeliveryHealth {
@@ -26,6 +31,11 @@ export interface DeliveryHealth {
   oldestOpenAgeSeconds: number | null;
   urgentUnconfirmed: number;
   urgentUnconfirmedAgeSeconds: number | null;
+  /** Entscheidungs-E-Mails: offen (`pending` oder `processing`). */
+  emailOpen: number;
+  /** Entscheidungs-E-Mails: endgültig fehlgeschlagen. */
+  emailFailed: number;
+  emailOldestOpenAgeSeconds: number | null;
 }
 
 /**
@@ -68,6 +78,13 @@ export function normalizeDeliveryHealth(
     ? Math.round(row.oldest_open_age_seconds)
     : null;
 
+  // Ältere Zeilen der Sicht (vor den E-Mail-Spalten) liefern hier `undefined`.
+  const emailOldestOpenAgeSeconds = typeof row?.email_oldest_open_age_seconds === "number"
+    && Number.isFinite(row.email_oldest_open_age_seconds)
+    && row.email_oldest_open_age_seconds >= 0
+    ? Math.round(row.email_oldest_open_age_seconds)
+    : null;
+
   return {
     open: count(row?.open_count),
     processing: count(row?.processing_count),
@@ -75,6 +92,9 @@ export function normalizeDeliveryHealth(
     oldestOpenAgeSeconds,
     urgentUnconfirmed: count(row?.urgent_unconfirmed_count),
     urgentUnconfirmedAgeSeconds: ageSeconds(row?.urgent_unconfirmed_since, now),
+    emailOpen: count(row?.email_open_count),
+    emailFailed: count(row?.email_failed_count),
+    emailOldestOpenAgeSeconds,
   };
 }
 
@@ -104,12 +124,15 @@ export interface DeliveryHealthAssessment {
  * Ampel der Zustelllage. Reihenfolge der Gründe = Schwere:
  *
  * 1. `failed > 0` ist immer rot: Diese Zustellung wird nicht mehr versucht.
- * 2. Eine unbestätigte kritische Meldung (Frist, Friständerung, Rückzug,
+ * 2. Eine fehlgeschlagene Entscheidungs-E-Mail ist genauso rot: Die Zeile wird
+ *    nach drei Versuchen nicht mehr angefasst.
+ * 3. Eine unbestätigte kritische Meldung (Frist, Friständerung, Rückzug,
  *    Alarm), die älter als die Kulanzzeit ist, ist rot – genau dafür gibt es
  *    den Sofort-Anstoß. Ist sie jünger, ist sie gelb („wird gerade zugestellt“).
  *    Ein unbekanntes Alter zählt als Warnung, nicht als Entwarnung.
- * 3. Eine offene Zustellung älter als 15 Minuten ist gelb.
- * 4. Sonst grün.
+ * 4. Eine offene Zustellung – Push wie E-Mail – älter als 15 Minuten ist gelb:
+ *    dieselbe Schwelle für beide Kanäle.
+ * 5. Sonst grün.
  */
 export function assessDeliveryHealth(health: DeliveryHealth): DeliveryHealthAssessment {
   const reasons: string[] = [];
@@ -120,6 +143,13 @@ export function assessDeliveryHealth(health: DeliveryHealth): DeliveryHealthAsse
     reasons.push(health.failed === 1
       ? "1 Zustellung ist endgültig fehlgeschlagen"
       : `${health.failed} Zustellungen sind endgültig fehlgeschlagen`);
+  }
+
+  if (health.emailFailed > 0) {
+    level = "red";
+    reasons.push(health.emailFailed === 1
+      ? "1 E-Mail-Zustellung ist endgültig fehlgeschlagen"
+      : `${health.emailFailed} E-Mail-Zustellungen sind endgültig fehlgeschlagen`);
   }
 
   if (health.urgentUnconfirmed > 0) {
@@ -141,6 +171,14 @@ export function assessDeliveryHealth(health: DeliveryHealth): DeliveryHealthAsse
   if (health.oldestOpenAgeSeconds !== null && health.oldestOpenAgeSeconds >= STALE_OPEN_SECONDS) {
     if (level === "green") level = "yellow";
     reasons.push(`Älteste offene Zustellung ist ${formatAge(health.oldestOpenAgeSeconds)} alt`);
+  }
+
+  if (
+    health.emailOldestOpenAgeSeconds !== null
+    && health.emailOldestOpenAgeSeconds >= STALE_OPEN_SECONDS
+  ) {
+    if (level === "green") level = "yellow";
+    reasons.push(`Älteste offene E-Mail-Zustellung ist ${formatAge(health.emailOldestOpenAgeSeconds)} alt`);
   }
 
   return { level, warning: reasons[0] ?? null, reasons };

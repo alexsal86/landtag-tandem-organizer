@@ -2340,6 +2340,10 @@
               "label": "Zustell-Outbox: Berechtigung vor jedem Versuch prüfen"
             },
             {
+              "id": "delivery-health-email",
+              "label": "Zustelllage: E-Mail-Zeilen sind sichtbar"
+            },
+            {
               "id": "delivery-claim-token",
               "label": "Zustell-Outbox: verspätete Rückmeldung wird abgewiesen"
             },

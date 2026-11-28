@@ -2901,6 +2901,11 @@
       "area": "verwaltung"
     },
     {
+      "id": "decisions.notification-email",
+      "name": "Entscheidungs-Meldungen per E-Mail",
+      "area": "entscheidungen"
+    },
+    {
       "id": "platform.notification-dispatch",
       "name": "Benachrichtigungs- und Audit-Trigger",
       "area": "verwaltung"

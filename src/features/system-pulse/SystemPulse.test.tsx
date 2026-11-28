@@ -84,6 +84,10 @@ describe("SystemPulse: selftest_runs", () => {
       oldest_open_age_seconds: 720,
       urgent_unconfirmed_count: 1,
       urgent_unconfirmed_since: ago(11 * 60_000),
+      email_open_count: 2,
+      email_failed_count: 0,
+      email_oldest_open_at: ago(4 * 60_000),
+      email_oldest_open_age_seconds: 240,
     }));
     renderPulse();
 
@@ -92,6 +96,7 @@ describe("SystemPulse: selftest_runs", () => {
     await waitFor(() => expect(within(panel).getByText("3")).toBeInTheDocument());
     expect(within(panel).getByText("1")).toBeInTheDocument();
     expect(within(panel).getByText("12 Min.")).toBeInTheDocument();
+    expect(within(panel).getByText("E-Mail offen")).toBeInTheDocument();
     expect(within(panel).getByRole("alert")).toHaveTextContent(/kritische Meldung ist seit 11 Min. ohne Bestätigung/);
   });
 

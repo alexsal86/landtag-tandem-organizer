@@ -487,6 +487,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `message_confirmations` | arbeitsbereich, kommunikation |
 | `news_articles` | kommunikation, verwaltung |
 | `notification_deliveries` | schnittstellen, verwaltung |
+| `notification_delivery_health` | entscheidungen, verwaltung |
 | `parlis_ministry_lines` | organisation, vorgaenge |
 | `parlis_ministry_topics` | organisation, vorgaenge |
 | `party_associations` | kontakte, wahl |

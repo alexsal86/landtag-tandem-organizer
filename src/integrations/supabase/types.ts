@@ -18925,6 +18925,10 @@ export type Database = {
       }
       notification_delivery_health: {
         Row: {
+          email_failed_count: number | null
+          email_oldest_open_age_seconds: number | null
+          email_oldest_open_at: string | null
+          email_open_count: number | null
           failed_count: number | null
           oldest_open_age_seconds: number | null
           oldest_open_at: string | null
@@ -19691,6 +19695,7 @@ export type Database = {
       dispatch_notification_receipts: { Args: { _limit?: number }; Returns: boolean }
       notification_delivery_outbox_selftest: { Args: { p_tenant: string }; Returns: Json }
       notification_delivery_health_selftest: { Args: { p_tenant: string }; Returns: Json }
+      notification_delivery_health_email_selftest: { Args: { p_tenant: string }; Returns: Json }
       notification_delivery_cleanup_selftest: { Args: { p_tenant: string }; Returns: Json }
       notification_delivery_permission_selftest: { Args: { p_tenant: string }; Returns: Json }
       notification_delivery_claim_token_selftest: { Args: { p_tenant: string }; Returns: Json }

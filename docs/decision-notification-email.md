@@ -67,6 +67,15 @@ Vault-Konfiguration); sie hängt nicht am HTTP-Aufruf.
 - Ruhezeiten verwerfen keine Mail: `decision_quiet_hours_end_at` setzt `defer_until`,
   der Worker übernimmt die Zeile erst nach Ende der Ruhezeit.
 
+## Zustelllage
+
+Offene und endgültig fehlgeschlagene E-Mail-Zeilen stehen in der Kennzahlen-Sicht
+`notification_delivery_health` (`email_open_count`, `email_failed_count`,
+`email_oldest_open_at`, `email_oldest_open_age_seconds`). Die Kachel
+„Zustell-Outbox (Push und E-Mail)“ im System-Puls zeigt sie und bewertet sie mit
+denselben Schwellen wie Push: fehlgeschlagen ist rot, offen älter als 15 Minuten
+ist gelb. Die Outbox-Tabelle selbst bleibt service-role-only.
+
 ## Oberfläche
 
 In den Benachrichtigungseinstellungen zeigen nur Entscheidungs-Meldungstypen einen
@@ -91,6 +100,12 @@ Digest-Modus (aber Mail für die Digest-Meldung), sofortige Mail für das Ergebn
 Erstellers, Erwähnungen trotz Modus `off`, Zurückstellen während der Ruhezeiten samt
 Ausbleiben im selben Lauf sowie Übernahme und Verbuchung als `sent`. Der
 Szenario-Schritt heißt `notification-email`.
+
+`notification_delivery_health_email_selftest` prüft die Kennzahlen in einer
+zurückgerollten Transaktion: offene Zeilen (`pending`, `processing`) zählen,
+`failed` zählt getrennt, `sent`/`skipped` bleiben außen vor, und das Alter der
+ältesten offenen E-Mail kommt aus der Sicht. Der Szenario-Schritt heißt
+`delivery-health-email`.
 
 `decision_notification_email_claim_token_selftest` prüft die Versuchskennung in einer
 zurückgerollten Transaktion: Claim vergibt eine Kennung, eine falsche Kennung wird

@@ -396,29 +396,40 @@ bleiben unverändert.
 | `oldest_open_at`, `oldest_open_age_seconds` | Zeitpunkt und Alter der ältesten offenen Zustellung |
 | `urgent_unconfirmed_count` | kritische Meldungen ohne Bestätigung: `pending`/`processing`/`failed` und Mobile-Zustellungen, deren Receipt noch fehlt (`unknown` zählt nicht – abgeschlossen) |
 | `urgent_unconfirmed_since` | Zeitpunkt der ältesten davon – Grundlage der Warnung |
+| `email_open_count` | Entscheidungs-E-Mails mit `status = 'pending'` oder `'processing'` |
+| `email_failed_count` | endgültig fehlgeschlagene Entscheidungs-E-Mails (3 Versuche) |
+| `email_oldest_open_at`, `email_oldest_open_age_seconds` | Zeitpunkt und Alter der ältesten offenen E-Mail-Zeile |
 
-Mandanten ohne Zustellungen erscheinen nicht; die Oberfläche liest das als
-Nullen, nicht als unbekannte Lage. Wer die Sicht als Dienstrolle oder direkt
+E-Mail-Zeilen kommen aus `decision_notification_email_dispatches`; „überfällig“
+ist keine eigene Spalte, sondern die Bewertung im Puls (siehe unten). Ein
+Mandant mit E-Mail-Zeilen, aber ohne Push-Zustellungen, erscheint jetzt ebenfalls
+– vorher fehlte seine Zeile ganz. Mandanten ohne Zustellungen in beiden Kanälen
+erscheinen nicht; die Oberfläche liest das als Nullen, nicht als unbekannte
+Lage. Wer die Sicht als Dienstrolle oder direkt
 in der Datenbank abfragt, erhält keine Zeilen (`auth.uid()` fehlt) und liest
 stattdessen `notification_deliveries`.
 
 ### Kachel im System-Puls
 
 `SystemPulse.tsx` zeigt unter den fehlgeschlagenen Selbsttests die Kachel
-„Zustell-Outbox (Push)“ mit den vier Kennzahlen Offen, In Zustellung,
-Fehlgeschlagen und Älteste offene. Die Bewertung kommt aus
+„Zustell-Outbox (Push und E-Mail)“ mit Offen, In Zustellung, Fehlgeschlagen,
+Älteste offene, E-Mail offen und E-Mail fehlgeschlagen. Die Bewertung kommt aus
 `src/features/notifications/deliveryHealth.ts` (reine Funktion, dieselbe im
-Selbsttest):
+Selbsttest) und benutzt für beide Kanäle dieselben Schwellen:
 
 | Lage | Ampel | Text |
 |---|---|---|
 | `failed_count > 0` | rot | „N Zustellungen sind endgültig fehlgeschlagen“ |
+| `email_failed_count > 0` | rot | „N E-Mail-Zustellungen sind endgültig fehlgeschlagen“ |
 | kritische Meldung ohne Bestätigung, älter als 5 Minuten | rot | „… ist seit X ohne Bestätigung“ |
 | dieselbe Meldung jünger als 5 Minuten | gelb | „… wird seit X zugestellt“ |
 | offene Zustellung älter als 15 Minuten | gelb | „Älteste offene Zustellung ist X alt“ |
+| offene E-Mail älter als 15 Minuten | gelb | „Älteste offene E-Mail-Zustellung ist X alt“ |
 | sonst | grün | keine Warnung |
 
-Ein unbekanntes Alter einer unbestätigten kritischen Meldung gilt bewusst als
+Fehlgeschlagene E-Mails zählen sofort rot, weil die Zeile nach drei Versuchen
+nicht mehr angefasst wird – sie ist so endgültig wie eine fehlgeschlagene
+Push-Zustellung. Ein unbekanntes Alter einer unbestätigten kritischen Meldung gilt bewusst als
 rot: Eine fehlende Zeitangabe ist keine Entwarnung. Die Kulanzzeit von fünf
 Minuten deckt Anstoß, Worker-Lauf und Kanalrückmeldung ab; die 15 Minuten für
 offene Zustellungen liegen deutlich über dem Minutenriss des Cron und über dem

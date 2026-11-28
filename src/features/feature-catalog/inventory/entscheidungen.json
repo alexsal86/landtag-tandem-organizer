@@ -439,6 +439,7 @@
       ],
       "tables": [
         "decision_notification_email_dispatches",
+        "notification_delivery_health",
         "notifications",
         "notification_types",
         "user_notification_settings",
@@ -460,7 +461,7 @@
         "docs/decision-notification-email.md"
       ],
       "limitations": [
-        "Nicht geprüft: echter Resend-Versand, echter Cron-Lauf und die Browserdarstellung; die Zählung im Worker (abgelehnte Rückmeldungen) hat keinen eigenen Test und setzt auf der geprüften boolean-Rückgabe der Verbuchung auf. Andere Bereiche als Entscheidungen versenden weiterhin keine E-Mail; dort zeigt die Oberfläche bewusst keinen Schalter."
+        "Offene und fehlgeschlagene Zeilen erscheinen in der Kennzahlen-Sicht notification_delivery_health und damit in der Zustellkachel des System-Puls. Nicht geprüft: echter Resend-Versand, echter Cron-Lauf und die Browserdarstellung; die Zählung im Worker (abgelehnte Rückmeldungen) hat keinen eigenen Test und setzt auf der geprüften boolean-Rückgabe der Verbuchung auf. Andere Bereiche als Entscheidungen versenden weiterhin keine E-Mail; dort zeigt die Oberfläche bewusst keinen Schalter."
       ]
     },
     {

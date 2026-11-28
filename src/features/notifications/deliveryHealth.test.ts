@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  URGENT_UNCONFIRMED_GRACE_SECONDS, assessDeliveryHealth, formatAge, normalizeDeliveryHealth,
+  STALE_OPEN_SECONDS, URGENT_UNCONFIRMED_GRACE_SECONDS, assessDeliveryHealth, formatAge,
+  normalizeDeliveryHealth,
 } from "./deliveryHealth";
 
 const now = Date.parse("2026-11-28T12:00:00.000Z");
@@ -11,6 +12,7 @@ describe("normalizeDeliveryHealth", () => {
     expect(normalizeDeliveryHealth(null, now)).toEqual({
       open: 0, processing: 0, failed: 0, oldestOpenAgeSeconds: null,
       urgentUnconfirmed: 0, urgentUnconfirmedAgeSeconds: null,
+      emailOpen: 0, emailFailed: 0, emailOldestOpenAgeSeconds: null,
     });
     expect(assessDeliveryHealth(normalizeDeliveryHealth(null, now)).level).toBe("green");
   });
@@ -25,6 +27,25 @@ describe("normalizeDeliveryHealth", () => {
     expect(health.failed).toBe(0);
     expect(health.oldestOpenAgeSeconds).toBeNull();
     expect(health.urgentUnconfirmed).toBe(2);
+  });
+
+  it("liest E-Mail-Zeilen auch dann, wenn die Sicht sie noch nicht liefert", () => {
+    const health = normalizeDeliveryHealth({
+      open_count: 1, oldest_open_age_seconds: 30,
+    }, now);
+    expect(health.emailOpen).toBe(0);
+    expect(health.emailFailed).toBe(0);
+    expect(health.emailOldestOpenAgeSeconds).toBeNull();
+    expect(assessDeliveryHealth(health).level).toBe("green");
+  });
+
+  it("übernimmt offene, fehlgeschlagene und das Alter der ältesten E-Mail", () => {
+    const health = normalizeDeliveryHealth({
+      email_open_count: 2, email_failed_count: 1, email_oldest_open_age_seconds: 1_260,
+    }, now);
+    expect(health.emailOpen).toBe(2);
+    expect(health.emailFailed).toBe(1);
+    expect(health.emailOldestOpenAgeSeconds).toBe(1_260);
   });
 
   it("berechnet das Alter der ältesten kritischen Meldung aus dem Zeitpunkt der Sicht", () => {
@@ -77,6 +98,25 @@ describe("assessDeliveryHealth", () => {
     }, now));
     expect(assessment.level).toBe("yellow");
     expect(assessment.warning).toBe("Älteste offene Zustellung ist 20 Min. alt");
+  });
+
+  it("meldet fehlgeschlagene E-Mail-Zustellungen rot", () => {
+    const assessment = assessDeliveryHealth(normalizeDeliveryHealth({ email_failed_count: 2 }, now));
+    expect(assessment.level).toBe("red");
+    expect(assessment.warning).toBe("2 E-Mail-Zustellungen sind endgültig fehlgeschlagen");
+  });
+
+  it("stuft eine überfällige offene E-Mail mit derselben Schwelle wie Push als Prüffall ein", () => {
+    const fresh = assessDeliveryHealth(normalizeDeliveryHealth({
+      email_open_count: 1, email_oldest_open_age_seconds: STALE_OPEN_SECONDS - 60,
+    }, now));
+    expect(fresh.level).toBe("green");
+
+    const stale = assessDeliveryHealth(normalizeDeliveryHealth({
+      email_open_count: 1, email_oldest_open_age_seconds: STALE_OPEN_SECONDS + 300,
+    }, now));
+    expect(stale.level).toBe("yellow");
+    expect(stale.warning).toBe("Älteste offene E-Mail-Zustellung ist 20 Min. alt");
   });
 
   it("nennt bei mehreren Gründen zuerst den schwersten", () => {
