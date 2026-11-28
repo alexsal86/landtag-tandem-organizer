@@ -68,6 +68,13 @@ verify_jwt = false
 [functions.check-mobile-push-receipts]
 verify_jwt = false
 
+# verify_jwt bleibt beim Plattform-Standard (true): Der Zustell-Worker und die
+# Cron-Dispatcher rufen mit dem Service-Role-JWT auf, das die Plattform prüft;
+# zusätzlich vergleicht die Funktion den Bearer exakt mit
+# SUPABASE_SERVICE_ROLE_KEY und weist alles andere mit 401 ab.
+[functions.dispatch-mobile-push]
+verify_jwt = true
+
 [functions.create-demo-users]
 verify_jwt = true
 
