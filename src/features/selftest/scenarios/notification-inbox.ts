@@ -21,6 +21,7 @@ export const notificationInboxScenario: TestScenario = {
     "Die mandantengebundene Meldung entsteht im eigenen Mandanten und wird für einen fremden Mandanten mit 42501 abgewiesen",
     "Die Zustell-Outbox legt je Kanal und Zielgerät eine Zeile an, setzt den Status erst nach bestätigtem Versand und wiederholt Fehler mit Backoff",
     "Ein Mobile-Ticket bleibt bis zum Receipt offen; ein Receipt-Fehler beendet die Zustellung und deaktiviert das Gerät",
+    "Kritische Meldungen (Frist, Friständerung, Rückzug, Alarm) stoßen die Outbox sofort an, andere warten auf den Cron, und ein zweiter Anstoß sendet dieselbe Zustellung nicht erneut",
   ],
   limitations: [
     "Die Zustellung je Fach-Trigger (Aufgaben, Termine, Nachrichten, Freigaben) prüft das Szenario nicht; es erzeugt seine Benachrichtigung direkt über die Inbox-Tabelle.",
@@ -28,10 +29,11 @@ export const notificationInboxScenario: TestScenario = {
     "Der Schritt braucht mindestens einen aktiven Benachrichtigungstyp im Büro; fehlt er, meldet das Szenario das als Befund statt still zu bestehen.",
     "Die mandantengebundene Meldung wird nur mit dem eigenen Mandanten und einem zufälligen Fremdmandanten geprüft; die Zustellung an einzelne Empfängerrollen deckt sie nicht ab.",
     "Der Outbox-Schritt prüft Statuswechsel, Backoff und Receipt-Verbuchung in der Datenbank; ein echter Push-Versand, Expo-Receipts und der Cron-Lauf werden nicht ausgeführt.",
+    "Der Sofort-Anstoß wird über seine Entscheidung geprüft (kritischer Typ, offene Zustellung, kein zweiter Anspruch); der HTTP-Aufruf an den Worker entsteht im Selbsttest nicht, weil die Transaktion zurückgerollt wird.",
   ],
   writes: [
     { table: "notifications", columns: ["tenant_id", "user_id", "notification_type_id", "title", "message", "data", "priority", "is_read", "read_at"] },
-    { table: "notification_deliveries", columns: ["notification_id", "tenant_id", "user_id", "channel", "target_id", "status", "attempts", "next_attempt_at", "sent_at", "receipt_status", "last_error"] },
+    { table: "notification_deliveries", columns: ["notification_id", "tenant_id", "user_id", "channel", "target_id", "status", "attempts", "next_attempt_at", "sent_at", "receipt_status", "last_error", "dispatch_requested_at"] },
   ],
   steps: [
     {

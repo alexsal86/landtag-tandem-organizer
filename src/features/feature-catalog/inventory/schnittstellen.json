@@ -166,6 +166,9 @@
         "finish_notification_delivery_receipt",
         "dispatch_notification_receipts",
         "notification_delivery_outbox_selftest",
+        "notification_delivery_is_urgent",
+        "notification_dispatch_payload",
+        "request_notification_delivery_dispatch",
         "dispatch_deferred_decision_pushes",
         "track_employee_settings_changes",
         "touch_mobile_push_tokens"

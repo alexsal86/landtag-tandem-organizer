@@ -1765,7 +1765,8 @@
             "next_attempt_at",
             "sent_at",
             "receipt_status",
-            "last_error"
+            "last_error",
+            "dispatch_requested_at"
           ]
         }
       ],

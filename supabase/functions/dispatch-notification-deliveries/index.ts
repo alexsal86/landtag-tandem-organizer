@@ -5,9 +5,11 @@
 // bestätigt das Ergebnis; dieser Worker verbucht ausschließlich dann einen
 // temporären Fehler, wenn der Kanal gar nicht antwortet.
 //
-// Der Lauf wird von pg_cron jede Minute angestoßen (dispatch_notification_deliveries)
-// und ist beliebig oft wiederholbar: claim_notification_deliveries markiert die
-// Zeile atomar als processing, bevor der externe Aufruf passiert.
+// Angestoßen wird der Lauf zweifach: bei einer kritischen Meldung (Frist, Rückzug,
+// Alarm) direkt durch den Insert-Trigger mit `notification_id`, sonst jede Minute
+// durch pg_cron. Beide Wege sind beliebig oft wiederholbar und zurren sich nicht
+// gegenseitig an: claim_notification_deliveries markiert die Zeile atomar als
+// processing, bevor der externe Aufruf passiert.
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.52.0";
 import { requireServiceRole, unauthorizedResponse, withSafeHandler } from "../_shared/security.ts";
@@ -47,10 +49,19 @@ serve(withSafeHandler("dispatch-notification-deliveries", async (req) => {
   let retried = 0;
 
   try {
-    const body = (await req.json().catch(() => ({}))) as { limit?: number };
+    const body = (await req.json().catch(() => ({}))) as { limit?: number; notification_id?: string };
     const limit = Number.isFinite(body.limit) ? Math.min(Math.max(Number(body.limit), 1), 200) : 50;
+    // Kritische Meldungen kommen mit ihrer ID und beanspruchen nur deren Zeilen;
+    // der Cron-Lauf ohne ID arbeitet alle fälligen Zustellungen ab.
+    const notificationId = typeof body.notification_id === "string"
+      && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.notification_id)
+      ? body.notification_id
+      : null;
 
-    const { data, error } = await supabase.rpc("claim_notification_deliveries", { _limit: limit });
+    const { data, error } = await supabase.rpc("claim_notification_deliveries", {
+      _limit: limit,
+      _notification_id: notificationId,
+    });
     if (error) throw error;
 
     const rows = (data ?? []) as DeliveryRow[];

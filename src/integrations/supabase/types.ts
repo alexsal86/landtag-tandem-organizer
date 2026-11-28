@@ -12465,6 +12465,7 @@ export type Database = {
           channel: string
           claimed_at: string | null
           created_at: string
+          dispatch_requested_at: string | null
           failed_at: string | null
           id: string
           last_error: string | null
@@ -12486,6 +12487,7 @@ export type Database = {
           channel: string
           claimed_at?: string | null
           created_at?: string
+          dispatch_requested_at?: string | null
           failed_at?: string | null
           id?: string
           last_error?: string | null
@@ -12507,6 +12509,7 @@ export type Database = {
           channel?: string
           claimed_at?: string | null
           created_at?: string
+          dispatch_requested_at?: string | null
           failed_at?: string | null
           id?: string
           last_error?: string | null

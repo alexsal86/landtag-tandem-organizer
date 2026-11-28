@@ -40,7 +40,8 @@ derselben Zustellung ist damit wirkungslos.
    auf `notifications`) prüft wie bisher Typ, Einstellungen, Mandant,
    Zustellfrequenz und Ruhezeiten. Danach stellt er je aktivem Web-Abo und je
    aktivem Mobile-Gerät eine Zeile mit `status = 'pending'` ein. Er sendet
-   nichts.
+   nichts. Bei einer kritischen Meldung stößt er den Worker zusätzlich sofort an
+   (siehe unten).
 2. `dispatch_notification_deliveries()` läuft jede Minute über pg_cron. Der Lauf
    markiert gelesene, abgelaufene oder mehr als einen Tag alte Meldungen als
    `skipped` und stößt die Edge Function `dispatch-notification-deliveries` an.
@@ -59,6 +60,43 @@ derselben Zustellung ist damit wirkungslos.
 5. Antwortet der Kanal gar nicht (HTTP-Fehler, Timeout), verbucht der Worker
    `retry`. Bleibt eine Zeile in `processing` hängen, übernimmt sie der nächste
    Lauf nach zehn Minuten erneut (At-least-once).
+
+## Sofortiger Anstoß kritischer Meldungen
+
+Der Minutenriss des Cron ist für Fristen, Rückzüge und Alarme zu langsam. Diese
+Meldungen werden deshalb direkt beim Einstellen angestoßen:
+
+- Kritisch sind `task_decision_deadline_reminder` (Frist-Erinnerung),
+  `task_decision_deadline_changed` (Frist geändert), `task_decision_withdrawn`
+  (Rückzug) und `task_decision_trigger_alert` (Alarm) –
+  `notification_delivery_is_urgent`. Es sind dieselben Typen, die auch von
+  Ruhezeiten und Zustellfrequenz ausgenommen sind.
+- Nach dem Einstellen prüft der Trigger `notification_dispatch_payload`: Es gibt
+  nur dann ein Anstoß-Paket (`notification_id`, `limit`), wenn die Meldung
+  kritisch ist **und** noch eine offene Zustellzeile hat. Leere oder bereits
+  beanspruchte Meldungen lösen nichts aus.
+- `request_notification_delivery_dispatch` queued den HTTP-Aufruf über `pg_net`
+  und kehrt sofort zurück; ausgeliefert wird er nach dem Commit der
+  einstellenden Transaktion. Die Transaktion wartet also nicht auf den Worker.
+- `notification_deliveries.dispatch_requested_at` hält fest, wann der Anstoß
+  angefordert wurde. Der Wert belegt keine Zustellung – das tut weiterhin nur
+  `status`/`sent_at` nach der Kanalrückmeldung.
+- Fehlt `pg_net`, fehlt die Vault-Konfiguration oder scheitert die Verbindung,
+  bleibt es bei einer Warnung im Postgres-Log. Der Cron-Lauf holt die Zeile
+  spätestens eine Minute später.
+
+**Keine Doppelzustellung.** Beide Wege rufen denselben Claim auf:
+`claim_notification_deliveries` setzt die Zeile unter `FOR UPDATE SKIP LOCKED`
+auf `processing`. Ein paralleler oder wiederholter Anstoß findet keine offene
+Zeile mehr (`notification_dispatch_payload` liefert dann `NULL`) und schickt
+nichts. Läuft der Cron gleichzeitig, überspringt er die bereits beanspruchten
+Zeilen. Eine Meldung mit mehreren Geräten wird trotzdem je Gerät genau einmal
+zugestellt.
+
+Nicht kritische Meldungen (Kommentar, Erwähnung, Digest, Einladung,
+Fach-Trigger) warten weiterhin auf den Minutenlauf; sie sind nicht
+zeitkritisch, und ein Anstoß je Meldung würde bei Bündeln viele Aufrufe
+erzeugen.
 
 ## Retry und Backoff
 
@@ -104,8 +142,8 @@ ausschließlich „mindestens ein Kanal hat bestätigt“.
   Projekt-IDs im Client.
 - Die Outbox ist service-role-only (`REVOKE ALL` für `anon`/`authenticated`);
   Clients lesen oder schreiben sie nicht.
-- Beobachtung: `notification_deliveries` nach `status`, `attempts` und
-  `last_error` filtern. Die bisherige Kennzahl „Push“ in
+- Beobachtung: `notification_deliveries` nach `status`, `attempts`,
+  `dispatch_requested_at` und `last_error` filtern. Die bisherige Kennzahl „Push“ in
   `notification_metrics` zählt nur noch bestätigte Zustellungen
   (`is_pushed`/`push_sent_at`).
 
@@ -122,8 +160,15 @@ zurückgerollten Transaktion:
 - ein Receipt-Fehler beendet die Zustellung und deaktiviert das Gerät,
 - ein Fehlversuch wartet (Backoff) und wird vorher nicht erneut beansprucht,
 - nach fünf Versuchen bleibt `failed`,
-- gelesene Meldungen werden übersprungen.
+- gelesene Meldungen werden übersprungen,
+- die vier kritischen Typen werden erkannt, andere nicht,
+- eine kritische Meldung wird beim Einstellen verbucht (`dispatch_requested_at`)
+  und hat ein Anstoß-Paket; eine nicht kritische nicht,
+- ein zweiter Anspruch auf dieselbe kritische Zustellung liefert keine Zeile
+  mehr (keine Doppelzustellung), solange sie in `processing` steht.
 
 Der Szenario-Schritt heißt `delivery-outbox` im Szenario `notification-inbox`.
-Nicht geprüft: echter Web-Push, echter Expo-Versand, echter Receipt-Abruf und
-der Cron-Lauf.
+Nicht geprüft: echter Web-Push, echter Expo-Versand, echter Receipt-Abruf, der
+Cron-Lauf und der HTTP-Aufruf des Sofort-Anstoßes. Der Selbsttest prüft die
+Entscheidung (kritischer Typ, offene Zeile, einmaliger Anspruch) und rollt die
+Transaktion zurück; ein echter Aufruf an den Worker entsteht dabei nicht.

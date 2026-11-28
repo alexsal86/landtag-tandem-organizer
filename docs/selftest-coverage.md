@@ -568,7 +568,7 @@ Diese Manifeste sind keine Messung ausgeführter Assertions.
 - meeting-lifecycle: `appointments`: title, description, start_time, end_time, category, status, user_id, tenant_id, meeting_id
 - meeting-lifecycle: `tasks`: title, description, status, priority, user_id, tenant_id
 - notification-inbox: `notifications`: tenant_id, user_id, notification_type_id, title, message, data, priority, is_read, read_at
-- notification-inbox: `notification_deliveries`: notification_id, tenant_id, user_id, channel, target_id, status, attempts, next_attempt_at, sent_at, receipt_status, last_error
+- notification-inbox: `notification_deliveries`: notification_id, tenant_id, user_id, channel, target_id, status, attempts, next_attempt_at, sent_at, receipt_status, last_error, dispatch_requested_at
 - poll-lifecycle: `appointment_polls`: title, description, deadline, status, user_id, tenant_id, confirmed_slot_id, confirmed_appointment_id
 - poll-lifecycle: `poll_time_slots`: poll_id, start_time, end_time, order_index
 - poll-lifecycle: `poll_participants`: poll_id, email, name, is_external, token

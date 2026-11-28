@@ -48,7 +48,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 | Szenario | Titel | deklarierte Tabellen | deklarierte Prüfungen | letzter Lauf |
 |---|---|---:|---:|---|
-| `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | 2 | 8 | — |
+| `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | 2 | 9 | — |
 | `security-hardening` | Sicherheitsregeln: Porträtdateien und E-Mail-Inhalte | 0 | 4 | — |
 
 ## Selbsttest-Schritte
@@ -83,6 +83,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 6. Die mandantengebundene Meldung entsteht im eigenen Mandanten und wird für einen fremden Mandanten mit 42501 abgewiesen
 7. Die Zustell-Outbox legt je Kanal und Zielgerät eine Zeile an, setzt den Status erst nach bestätigtem Versand und wiederholt Fehler mit Backoff
 8. Ein Mobile-Ticket bleibt bis zum Receipt offen; ein Receipt-Fehler beendet die Zustellung und deaktiviert das Gerät
+9. Kritische Meldungen (Frist, Friständerung, Rückzug, Alarm) stoßen die Outbox sofort an, andere warten auf den Cron, und ein zweiter Anstoß sendet dieselbe Zustellung nicht erneut
 
 ### `security-hardening`
 
@@ -216,7 +217,7 @@ Stellt Push-Zustellungen über eine persistente Outbox je Meldung, Kanal und Zie
 - **Services:** —
 - **Hooks:** —
 - **Edge Functions:** `dispatch-notification-deliveries`, `check-mobile-push-receipts`, `dispatch-mobile-push`, `send-push-notification`, `push-notification-worker`, `register-mobile-push-token`
-- **Datenbankfunktionen:** `enqueue_notification_deliveries`, `claim_notification_deliveries`, `finish_notification_delivery`, `skip_stale_notification_deliveries`, `dispatch_notification_deliveries`, `claim_notification_delivery_receipts`, `finish_notification_delivery_receipt`, `dispatch_notification_receipts`, `notification_delivery_outbox_selftest`, `dispatch_deferred_decision_pushes`, `track_employee_settings_changes`, `touch_mobile_push_tokens`
+- **Datenbankfunktionen:** `enqueue_notification_deliveries`, `claim_notification_deliveries`, `finish_notification_delivery`, `skip_stale_notification_deliveries`, `dispatch_notification_deliveries`, `claim_notification_delivery_receipts`, `finish_notification_delivery_receipt`, `dispatch_notification_receipts`, `notification_delivery_outbox_selftest`, `notification_delivery_is_urgent`, `notification_dispatch_payload`, `request_notification_delivery_dispatch`, `dispatch_deferred_decision_pushes`, `track_employee_settings_changes`, `touch_mobile_push_tokens`
 - **Tabellen:** `push_subscriptions`, `mobile_push_tokens`, `notifications`, `notification_deliveries`
 - **Abhängigkeiten:** `platform.notification-dispatch`
 - **Selbsttests:** `notification-inbox`
