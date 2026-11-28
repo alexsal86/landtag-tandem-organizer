@@ -3,6 +3,9 @@ import { REQUIRED_NOTIFICATION_TYPES } from "../notificationTypeExpectations";
 import type { TestScenario } from "../types";
 import { SELFTEST_PREFIX } from "../runner";
 import { describeError } from "../verify";
+import {
+  assessDeliveryHealth, normalizeDeliveryHealth, type DeliveryHealthRow,
+} from "@/features/notifications/deliveryHealth";
 
 const tag = (run: string, label: string) => `${SELFTEST_PREFIX} ${label} (${run})`;
 
@@ -22,6 +25,8 @@ export const notificationInboxScenario: TestScenario = {
     "Die Zustell-Outbox legt je Kanal und Zielgerät eine Zeile an, setzt den Status erst nach bestätigtem Versand und wiederholt Fehler mit Backoff",
     "Ein Mobile-Ticket bleibt bis zum Receipt offen; ein Receipt-Fehler beendet die Zustellung und deaktiviert das Gerät",
     "Kritische Meldungen (Frist, Friständerung, Rückzug, Alarm) stoßen die Outbox sofort an, andere warten auf den Cron, und ein zweiter Anstoß sendet dieselbe Zustellung nicht erneut",
+    "Die Kennzahlen-Sicht fasst je Mandant offene, in Zustellung befindliche und endgültig fehlgeschlagene Zustellungen zusammen und nennt das Alter der ältesten offenen Zustellung",
+    "Eine unbestätigte kritische Meldung wird nach der Kulanzzeit zur roten Warnung; vorher bleibt sie ein Prüfhinweis, und die Schwellen prüft ein reiner Logikschritt",
   ],
   limitations: [
     "Die Zustellung je Fach-Trigger (Aufgaben, Termine, Nachrichten, Freigaben) prüft das Szenario nicht; es erzeugt seine Benachrichtigung direkt über die Inbox-Tabelle.",
@@ -30,6 +35,8 @@ export const notificationInboxScenario: TestScenario = {
     "Die mandantengebundene Meldung wird nur mit dem eigenen Mandanten und einem zufälligen Fremdmandanten geprüft; die Zustellung an einzelne Empfängerrollen deckt sie nicht ab.",
     "Der Outbox-Schritt prüft Statuswechsel, Backoff und Receipt-Verbuchung in der Datenbank; ein echter Push-Versand, Expo-Receipts und der Cron-Lauf werden nicht ausgeführt.",
     "Der Sofort-Anstoß wird über seine Entscheidung geprüft (kritischer Typ, offene Zustellung, kein zweiter Anspruch); der HTTP-Aufruf an den Worker entsteht im Selbsttest nicht, weil die Transaktion zurückgerollt wird.",
+    "Die Warnung der Zustelllage ist eine Anzeige im System-Puls; sie versendet selbst keine Meldung an einen Administrator.",
+    "Die Kennzahlen-Sicht prüft nur den eigenen Mandanten; ein zweiter echter Mandant mit eigenen Zustellungen wird nicht angelegt, die Trennung belegt nur die Zeilenzahl der Sicht für das angemeldete Konto.",
   ],
   writes: [
     { table: "notifications", columns: ["tenant_id", "user_id", "notification_type_id", "title", "message", "data", "priority", "is_read", "read_at"] },
@@ -238,6 +245,80 @@ export const notificationInboxScenario: TestScenario = {
             ? "Zustellzeilen entstehen je Kanal und Gerät, der Status folgt der Kanalrückmeldung, Fehlversuche warten mit Backoff und Mobile-Receipts entscheiden über die Gerätezustellung."
             : report?.message ?? "Die Outbox-Prüfung ist fehlgeschlagen.",
           details: report?.checks ?? null,
+        };
+      },
+    },
+    {
+      id: "delivery-health-rules", label: "Zustelllage: Schwellen und Warnung", kind: "logic",
+      run: async () => {
+        // Fester Zeitpunkt: Die Prüfung darf nicht davon abhängen, wann sie läuft.
+        const at = Date.parse("2026-11-28T12:00:00.000Z");
+        const since = (seconds: number) => new Date(at - seconds * 1000).toISOString();
+        const quiet = assessDeliveryHealth(normalizeDeliveryHealth(null, at));
+        const fresh = assessDeliveryHealth(normalizeDeliveryHealth(
+          { open_count: 1, urgent_unconfirmed_count: 1, urgent_unconfirmed_since: since(60) }, at,
+        ));
+        const stuck = assessDeliveryHealth(normalizeDeliveryHealth(
+          { urgent_unconfirmed_count: 1, urgent_unconfirmed_since: since(600) }, at,
+        ));
+        const failed = assessDeliveryHealth(normalizeDeliveryHealth({ failed_count: 2 }, at));
+        const stale = assessDeliveryHealth(normalizeDeliveryHealth(
+          { open_count: 1, oldest_open_age_seconds: 1_200 }, at,
+        ));
+
+        const checks = {
+          emptyGreen: quiet.level === "green" && quiet.warning === null,
+          freshUrgentYellow: fresh.level === "yellow" && (fresh.warning ?? "").includes("zugestellt"),
+          stuckUrgentRed: stuck.level === "red" && (stuck.warning ?? "").includes("ohne Bestätigung"),
+          failedRed: failed.level === "red" && (failed.warning ?? "").includes("fehlgeschlagen"),
+          staleOpenYellow: stale.level === "yellow" && (stale.warning ?? "").includes("alt"),
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return {
+          ok,
+          message: ok
+            ? "Fehlgeschlagene Zustellungen sind rot, eine unbestätigte kritische Meldung wird nach der Kulanzzeit rot und davor gelb, und eine lange offene Zustellung bleibt ein Prüfhinweis."
+            : "Die Schwellen der Zustelllage weichen von der vereinbarten Bewertung ab.",
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "delivery-health", label: "Zustelllage: Kennzahlen-Sicht je Mandant", kind: "workflow",
+      run: async ctx => {
+        const view = await supabase.from("notification_delivery_health")
+          .select("tenant_id,open_count,processing_count,failed_count,oldest_open_age_seconds,urgent_unconfirmed_count,urgent_unconfirmed_since")
+          .eq("tenant_id", ctx.tenantId)
+          .maybeSingle();
+        if (view.error) return { ok: false, message: `Zustelllage lesen: ${describeError(view.error)}` };
+
+        const row = (view.data ?? null) as (DeliveryHealthRow & { tenant_id?: string | null }) | null;
+        const numbers = [
+          row?.open_count, row?.processing_count, row?.failed_count,
+          row?.oldest_open_age_seconds, row?.urgent_unconfirmed_count,
+        ];
+        const numbersOk = numbers.every(value => value === null || value === undefined || (typeof value === "number" && value >= 0))
+          && (row === null || row.tenant_id === ctx.tenantId);
+        // Eine Warnung braucht ein Alter: Zählt die Sicht eine unbestätigte
+        // kritische Meldung, muss sie auch deren Zeitpunkt nennen.
+        const warningConsistent = !row
+          || (row.urgent_unconfirmed_count ?? 0) === 0
+          || row.urgent_unconfirmed_since !== null;
+
+        const { data, error } = await supabase.rpc("notification_delivery_health_selftest", { p_tenant: ctx.tenantId });
+        if (error) return { ok: false, message: describeError(error) };
+        const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
+        if (report?.skipped) return { ok: true, message: report.skipped };
+
+        const health = normalizeDeliveryHealth(row);
+        const assessment = assessDeliveryHealth(health);
+        const ok = report?.ok === true && numbersOk && warningConsistent;
+        return {
+          ok,
+          message: ok
+            ? `Die Kennzahlen-Sicht liefert für das eigene Büro ${health.open} offene, ${health.processing} in Zustellung und ${health.failed} fehlgeschlagene Zustellungen (${assessment.level}).`
+            : `Die Zustelllage ist unplausibel: ${numbersOk ? "" : "Kennzahlen fehlen oder sind negativ. "}${warningConsistent ? "" : "Eine kritische Meldung ist ohne Zeitpunkt gezählt. "}${report?.message ?? "Die Sichtprüfung ist fehlgeschlagen."}`,
+          details: { view: row, checks: report?.checks ?? null },
         };
       },
     },

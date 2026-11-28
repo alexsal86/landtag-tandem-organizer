@@ -2894,6 +2894,18 @@
       "area": "verwaltung"
     }
   ],
+  "notification_delivery_health": [
+    {
+      "id": "admin.system-pulse",
+      "name": "System-Puls",
+      "area": "verwaltung"
+    },
+    {
+      "id": "platform.notification-dispatch",
+      "name": "Benachrichtigungs- und Audit-Trigger",
+      "area": "verwaltung"
+    }
+  ],
   "notification_navigation_mapping": [
     {
       "id": "notifications.inbox",

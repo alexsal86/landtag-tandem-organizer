@@ -18923,6 +18923,19 @@ export type Database = {
         }
         Relationships: []
       }
+      notification_delivery_health: {
+        Row: {
+          failed_count: number | null
+          oldest_open_age_seconds: number | null
+          oldest_open_at: string | null
+          open_count: number | null
+          processing_count: number | null
+          tenant_id: string | null
+          urgent_unconfirmed_count: number | null
+          urgent_unconfirmed_since: string | null
+        }
+        Relationships: []
+      }
       parlis_deputy_profiles: {
         Row: {
           deputy_name: string | null
@@ -19673,6 +19686,7 @@ export type Database = {
       dispatch_notification_deliveries: { Args: { _limit?: number }; Returns: boolean }
       dispatch_notification_receipts: { Args: { _limit?: number }; Returns: boolean }
       notification_delivery_outbox_selftest: { Args: { p_tenant: string }; Returns: Json }
+      notification_delivery_health_selftest: { Args: { p_tenant: string }; Returns: Json }
       decision_quiet_push_catchup_selftest: {
         Args: { p_tenant: string }
         Returns: Json

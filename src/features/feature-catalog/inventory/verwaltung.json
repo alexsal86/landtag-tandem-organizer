@@ -247,7 +247,7 @@
       "id": "admin.system-pulse",
       "subarea": "Qualität",
       "name": "System-Puls",
-      "description": "Bildet alle registrierten Selbsttest-Szenarien in fachlichen Bereichen ab und zeigt je Funktionsbereich die letzten funktionalen Selbsttest-Ergebnisse als Ampel, startet die zugeordneten Szenarien aus der Detailkarte im Hintergrund, stellt die deklarierten Szenario-Schritte als Prozesskette mit gespeicherten Schritt-Ergebnissen dar und nennt bei fehlgeschlagenen Schritten Prüfpunkt, Fehlercode und Kurzdetails, führt ein fehlgeschlagenes Aufräumen als eigene Zeile mit der gespeicherten Aufräummeldung auf, statt es hinter einem pauschalen „Test fehlgeschlagen“ zu verbergen, listet alle fehlgeschlagenen Tests als kompakte Tabelle oberhalb der Bereichskacheln mit Bereich, geprüftem Schritt und Fehler auf und testet sie über einen je Szenario gebündelten Button direkt an der Zeile nach, ohne den Bereich erst zu öffnen, nennt darunter in einer einklappbaren Übersicht für jeden durchführbaren Test die zwei langsamsten Teilabschnitte mit Dauer und sortiert den langsamsten Abschnitt nach oben, erklärt die Bedeutung der Ampelfarben, zeigt je Workflow Testname, Zeitpunkt, Dauer, Beschreibung und Prüfumfang, bewertet Frische, App-Version, Demo- und Aufräumstatus, nennt Abdeckung und Verlauf, erlaubt gezielte Nachläufe und verknüpft betroffene Katalogfunktionen sowie RLS-Befunde, während RLS-Lücken als eigene Kennzahl getrennt von den Testergebnissen aus.",
+      "description": "Bildet alle registrierten Selbsttest-Szenarien in fachlichen Bereichen ab und zeigt je Funktionsbereich die letzten funktionalen Selbsttest-Ergebnisse als Ampel, startet die zugeordneten Szenarien aus der Detailkarte im Hintergrund, stellt die deklarierten Szenario-Schritte als Prozesskette mit gespeicherten Schritt-Ergebnissen dar und nennt bei fehlgeschlagenen Schritten Prüfpunkt, Fehlercode und Kurzdetails, führt ein fehlgeschlagenes Aufräumen als eigene Zeile mit der gespeicherten Aufräummeldung auf, statt es hinter einem pauschalen „Test fehlgeschlagen“ zu verbergen, listet alle fehlgeschlagenen Tests als kompakte Tabelle oberhalb der Bereichskacheln mit Bereich, geprüftem Schritt und Fehler auf und testet sie über einen je Szenario gebündelten Button direkt an der Zeile nach, ohne den Bereich erst zu öffnen, nennt darunter in einer einklappbaren Übersicht für jeden durchführbaren Test die zwei langsamsten Teilabschnitte mit Dauer und sortiert den langsamsten Abschnitt nach oben, erklärt die Bedeutung der Ampelfarben, zeigt je Workflow Testname, Zeitpunkt, Dauer, Beschreibung und Prüfumfang, bewertet Frische, App-Version, Demo- und Aufräumstatus, nennt Abdeckung und Verlauf, erlaubt gezielte Nachläufe und verknüpft betroffene Katalogfunktionen sowie RLS-Befunde, während RLS-Lücken als eigene Kennzahl getrennt von den Testergebnissen aus; darunter fasst eine eigene Kachel die Zustelllage der Push-Outbox mit offenen, in Zustellung befindlichen und endgültig fehlgeschlagenen Zustellungen, dem Alter der ältesten offenen Zustellung und einer Warnung zusammen, sobald eine kritische Meldung ohne Bestätigung bleibt.",
       "category": "administrativ",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
@@ -259,6 +259,9 @@
         "src/features/system-pulse/pulse-areas.config.json",
         "src/features/system-pulse/generated/pulse-areas.json",
         "scripts/build-pulse-areas.mjs",
+        "src/features/notifications/deliveryHealth.ts",
+        "supabase/migrations/20261128280000_notification_delivery_health.sql",
+        "supabase/migrations/20261128281000_notification_delivery_health_selftest.sql",
         "supabase/migrations/20261125170000_get_latest_selftest_runs.sql",
         "supabase/migrations/20261125180000_latest_selftest_runs_steps.sql",
         "supabase/migrations/20261125190000_latest_selftest_runs_run_meta.sql",
@@ -268,17 +271,20 @@
         "src/features/system-pulse/SystemPulse.tsx",
         "src/features/system-pulse/pulse.ts",
         "src/features/system-pulse/pulse-areas.config.json",
-        "src/features/system-pulse/generated/pulse-areas.json"
+        "src/features/system-pulse/generated/pulse-areas.json",
+        "src/features/notifications/deliveryHealth.ts"
       ],
       "services": [
         "scripts/build-pulse-areas.mjs"
       ],
       "rpcs": [
         "get_latest_selftest_runs",
-        "get_selftest_run_history"
+        "get_selftest_run_history",
+        "notification_delivery_health_selftest"
       ],
       "tables": [
-        "selftest_runs"
+        "selftest_runs",
+        "notification_delivery_health"
       ],
       "roles": [
         "admin",
@@ -291,10 +297,12 @@
       "unitTests": [
         "src/features/system-pulse/pulse.test.ts",
         "src/features/system-pulse/SystemPulse.test.tsx",
+        "src/features/notifications/deliveryHealth.test.ts",
         "scripts/__tests__/pulse-areas.test.mjs"
       ],
       "docs": [
-        "docs/selftest-center.md"
+        "docs/selftest-center.md",
+        "docs/notification-delivery-outbox.md"
       ],
       "limitations": [
         "Die Testhistorie lädt über get_latest_selftest_runs und get_selftest_run_history; beide RPCs sowie die Qualitätsfelder app_version, keep_data und cleanup sind im Backend vorhanden (per PostgREST geprüft). Fehlen sie in einer Umgebung, zeigt die Karte „Testlage unbekannt“ statt serverseitiger Ergebnisse.",
@@ -305,7 +313,9 @@
         "Die Fehlertabelle über den Bereichskacheln zeigt nur den neuesten gespeicherten Lauf je Szenario; ältere Läufe ohne Schrittliste erscheinen dort als eine Zeile „gesamter Testlauf“.",
         "Die Übersicht der längsten Testabschnitte misst die gespeicherten Schritt-Dauern des neuesten Laufs je Szenario; Tests ohne Dauer bleiben ohne Abschnitte gelistet, und die Laufzeit der Schritte außerhalb des Tests (Aufräumen) zählt nicht dazu.",
         "Ausgeführt wurden Unit-, Generator- und Komponententests mit gemocktem RPC; RPC-Antwort, angewendete Migration und Darstellung im Browser wurden nicht gegen ein laufendes Backend geprüft.",
-        "Die Ampel zeigt den neuesten Lauf je Szenario über alle Mitglieder des Mandanten, nicht nur den letzten Lauf des angemeldeten Nutzers."
+        "Die Ampel zeigt den neuesten Lauf je Szenario über alle Mitglieder des Mandanten, nicht nur den letzten Lauf des angemeldeten Nutzers.",
+        "Die Zustellkachel liest die Kennzahlen-Sicht notification_delivery_health und zeigt nur Zahlen und eine Anzeige-Warnung; sie versendet selbst keine Meldung an einen Administrator.",
+        "Die Kachel bewertet Schwellen (15 Minuten offen, 5 Minuten Kulanz für kritische Meldungen) nach der Uhr des Browsers; eine verstellte Client-Uhr verschiebt das angezeigte Alter."
       ],
       "reviewPoints": [
         "Migration vor Inbetriebnahme anwenden; ohne sie bleibt die Testlage unbekannt.",
@@ -539,7 +549,7 @@
       "id": "platform.notification-dispatch",
       "subarea": "Technische Basisfunktionen",
       "name": "Benachrichtigungs- und Audit-Trigger",
-      "description": "Erzeugt Benachrichtigungen, Push-Aufträge und Audit-Einträge aus Datenbankänderungen über zentrale Trigger-Funktionen. Der kombinierte App-/Push-Worker nutzt eine gemeinsame Registrierung, die Entwicklung und Vorschau ausschließt und nur eigene Shell-Caches bereinigt; separate Messaging-Worker bleiben unangetastet.",
+      "description": "Erzeugt Benachrichtigungen, Push-Aufträge und Audit-Einträge aus Datenbankänderungen über zentrale Trigger-Funktionen. Der kombinierte App-/Push-Worker nutzt eine gemeinsame Registrierung, die Entwicklung und Vorschau ausschließt und nur eigene Shell-Caches bereinigt; separate Messaging-Worker bleiben unangetastet. Die Zustelllage je Mandant fasst die Kennzahlen-Sicht notification_delivery_health zusammen (offen, in Zustellung, fehlgeschlagen, Alter der ältesten offenen Zustellung, unbestätigte kritische Meldungen).",
       "category": "technisch",
       "implementationStatus": "implementiert",
       "integrationStatus": "system",
@@ -553,8 +563,8 @@
         "notification_delivery_is_urgent",
         "notification_dispatch_payload",
         "request_notification_delivery_dispatch",
-        "dispatch_notification_deliveries", "notify_push_on_insert", "audit_contact_field_updates", "audit_letter_changes", "audit_user_role_changes", "audit_document_deletion", "audit_gdpr_request_changes"],
-      "tables": ["notifications", "notification_deliveries", "audit_log_entries", "push_subscriptions"],
+        "dispatch_notification_deliveries", "notification_delivery_health_selftest", "notify_push_on_insert", "audit_contact_field_updates", "audit_letter_changes", "audit_user_role_changes", "audit_document_deletion", "audit_gdpr_request_changes"],
+      "tables": ["notifications", "notification_deliveries", "notification_delivery_health", "audit_log_entries", "push_subscriptions"],
       "roles": ["system"],
       "limitations": ["Reine Querschnittsfunktion; den zugehörigen Fachfunktionen untergeordnet, kein eigenständiger Fachumfang."],
       "reviewPoints": ["Die Liste der Trigger ist exemplarisch und nicht vollständig aus allen 881 Migrationen rekonstruiert."]

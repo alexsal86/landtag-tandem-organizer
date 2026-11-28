@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Activity, AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ChevronDown, ExternalLink, RotateCw, Shield } from "lucide-react";
+import { Activity, AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ChevronDown, ExternalLink, RotateCw, Send, Shield } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { featureCatalogHref } from "@/features/feature-catalog/securityLinks";
 import { detailsTruncationNote, stepDiagnostic } from "@/features/selftest/stepDiagnostics";
 import { loadScenarioSuite, runAndSaveScenarioSuite } from "@/features/selftest/suite";
+import {
+  assessDeliveryHealth, formatAge, normalizeDeliveryHealth, type DeliveryHealthRow,
+} from "@/features/notifications/deliveryHealth";
 import {
   PULSE_AREAS, PULSE_GROUPS, areaAssessment, assessRun, consecutiveFailures, durationTrend,
   failedTestRows, gapSummary, historyByScenario, latestRunDetails, latestRuns, latestRunSteps, mergeRuns,
@@ -152,6 +155,22 @@ export function SystemPulse({ gaps, gapsState }: Props) {
     staleTime: 60_000,
   });
 
+  // Zustelllage: eigene Kennzahlen-Sicht, weil die Outbox selbst service-role-only
+  // ist. Ohne Zeile hat der Mandant keine Zustellungen – das ist grün, nicht unbekannt.
+  const deliveryHealthQuery = useQuery({
+    queryKey: ["notification_delivery_health", currentTenant?.id],
+    enabled: Boolean(currentTenant?.id),
+    queryFn: async () => {
+      const { data, error } = await supabase.from("notification_delivery_health")
+        .select("open_count,processing_count,failed_count,oldest_open_at,oldest_open_age_seconds,urgent_unconfirmed_count,urgent_unconfirmed_since")
+        .eq("tenant_id", currentTenant!.id)
+        .maybeSingle();
+      if (error) throw error;
+      return (data ?? null) as DeliveryHealthRow | null;
+    },
+    staleTime: 30_000,
+  });
+
   useEffect(() => { setLiveRuns({}); setOpenStep(null); setOnlyFailed(false); }, [currentTenant?.id]);
 
   const runs = useMemo(
@@ -161,6 +180,10 @@ export function SystemPulse({ gaps, gapsState }: Props) {
   const stepsByScenario = useMemo(() => latestRunSteps(runsQuery.data ?? []), [runsQuery.data]);
   const runDetails = useMemo(() => latestRunDetails(runsQuery.data ?? []), [runsQuery.data]);
   const histories = useMemo(() => historyByScenario(historyQuery.data ?? []), [historyQuery.data]);
+  const deliveryHealth = useMemo(() => normalizeDeliveryHealth(deliveryHealthQuery.data ?? null), [deliveryHealthQuery.data]);
+  const deliveryAssessment = useMemo(() => assessDeliveryHealth(deliveryHealth), [deliveryHealth]);
+  const deliveryUnknown = Boolean(currentTenant?.id) && deliveryHealthQuery.isError;
+  const deliveryLoading = Boolean(currentTenant?.id) && deliveryHealthQuery.isPending;
   const loadingRuns = Boolean(currentTenant?.id) && runsQuery.isPending;
   const unknownRuns = !currentTenant?.id || runsQuery.isError;
   const failedRows = useMemo(
@@ -354,6 +377,52 @@ export function SystemPulse({ gaps, gapsState }: Props) {
                 </TableBody>
               </Table>
             </div>
+          )}
+        </section>
+        <section
+          data-testid="delivery-health"
+          aria-label="Zustell-Outbox"
+          className={cn("rounded-lg border", deliveryAssessment.level === "red" && "border-destructive/40")}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
+            <h3 className="flex items-center gap-1.5 text-xs font-medium">
+              <Send aria-hidden className="h-3.5 w-3.5 text-muted-foreground" />
+              Zustell-Outbox (Push)
+              <span aria-hidden className={cn("h-2 w-2 rounded-full", dot[deliveryAssessment.level])} />
+            </h3>
+            <span className="text-[11px] text-muted-foreground">
+              {deliveryLoading ? "Zustelllage wird geladen …"
+                : deliveryUnknown ? "Zustelllage unbekannt – die Kennzahlen-Abfrage ist fehlgeschlagen."
+                  : "offene und bestätigte Push-Zustellungen dieses Büros"}
+            </span>
+          </div>
+          <dl className="grid grid-cols-2 gap-2 px-3 py-2 text-xs sm:grid-cols-4">
+            {[
+              { label: "Offen", value: String(deliveryHealth.open) },
+              { label: "In Zustellung", value: String(deliveryHealth.processing) },
+              { label: "Fehlgeschlagen", value: String(deliveryHealth.failed) },
+              {
+                label: "Älteste offene",
+                value: deliveryHealth.oldestOpenAgeSeconds === null ? "keine" : formatAge(deliveryHealth.oldestOpenAgeSeconds),
+              },
+            ].map((entry) => (
+              <div key={entry.label}>
+                <dt className="text-[11px] text-muted-foreground">{entry.label}</dt>
+                <dd className="tabular-nums font-medium">{deliveryLoading || deliveryUnknown ? "—" : entry.value}</dd>
+              </div>
+            ))}
+          </dl>
+          {!deliveryLoading && !deliveryUnknown && deliveryAssessment.warning && (
+            <p
+              role="alert"
+              className={cn(
+                "flex items-start gap-1.5 border-t px-3 py-2 text-xs",
+                deliveryAssessment.level === "red" ? "text-destructive" : "text-warning",
+              )}
+            >
+              <AlertTriangle aria-hidden className="mt-0.5 h-3 w-3 shrink-0" />
+              <span>{deliveryAssessment.warning}</span>
+            </p>
           )}
         </section>
         <section data-testid="pulse-slowest" aria-label="Längste Testabschnitte" className="rounded-lg border">

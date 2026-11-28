@@ -6,10 +6,11 @@ import { PULSE_AREAS } from "./pulse";
 import { SystemPulse } from "./SystemPulse";
 
 const rpc = vi.hoisted(() => vi.fn());
+const from = vi.hoisted(() => vi.fn());
 const runSuite = vi.hoisted(() => vi.fn());
 const saveRun = vi.hoisted(() => vi.fn());
 
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc } }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc, from } }));
 vi.mock("@/features/selftest/registry", () => ({
   SELFTEST_SCENARIOS: [
     {
@@ -44,8 +45,15 @@ const tile = (name: RegExp) => screen.getAllByRole("button", { name })
   .find((button) => button.hasAttribute("aria-expanded"))!;
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 
+/** Antwort der Kennzahlen-Sicht; `null` = das Büro hat keine Zustellungen. */
+const healthRow = (row: Record<string, unknown> | null) => ({
+  select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: row, error: null }) }) }),
+});
+
 beforeEach(() => {
   rpc.mockReset();
+  from.mockReset();
+  from.mockImplementation(() => healthRow(null));
   runSuite.mockReset();
   saveRun.mockReset();
 });
@@ -61,6 +69,30 @@ describe("SystemPulse: selftest_runs", () => {
     expect(within(failedTests).getByText(/Fehler werden geladen/)).toBeInTheDocument();
     expect(screen.getAllByText("wird geladen …")).toHaveLength(PULSE_AREAS.length);
     expect(screen.queryByText("Noch nie getestet")).not.toBeInTheDocument();
+  });
+
+  it("zeigt die Zustelllage mit Kennzahlen und warnt bei einer unbestätigten kritischen Meldung", async () => {
+    rpc.mockImplementation((name: string) => Promise.resolve(
+      name === "get_selftest_run_history" ? { data: [], error: null } : { data: [], error: null },
+    ));
+    from.mockImplementation(() => healthRow({
+      tenant_id: "tenant-1",
+      open_count: 3,
+      processing_count: 1,
+      failed_count: 0,
+      oldest_open_at: ago(12 * 60_000),
+      oldest_open_age_seconds: 720,
+      urgent_unconfirmed_count: 1,
+      urgent_unconfirmed_since: ago(11 * 60_000),
+    }));
+    renderPulse();
+
+    const panel = await screen.findByTestId("delivery-health");
+    expect(from).toHaveBeenCalledWith("notification_delivery_health");
+    await waitFor(() => expect(within(panel).getByText("3")).toBeInTheDocument());
+    expect(within(panel).getByText("1")).toBeInTheDocument();
+    expect(within(panel).getByText("12 Min.")).toBeInTheDocument();
+    expect(within(panel).getByRole("alert")).toHaveTextContent(/kritische Meldung ist seit 11 Min. ohne Bestätigung/);
   });
 
   it("zeigt bei einem Abfragefehler auf allen Kacheln 'unbekannt' statt 'Noch nie getestet'", async () => {

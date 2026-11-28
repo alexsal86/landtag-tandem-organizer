@@ -815,6 +815,8 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Die Übersicht der längsten Testabschnitte misst die gespeicherten Schritt-Dauern des neuesten Laufs je Szenario; Tests ohne Dauer bleiben ohne Abschnitte gelistet, und die Laufzeit der Schritte außerhalb des Tests (Aufräumen) zählt nicht dazu.
 - Ausgeführt wurden Unit-, Generator- und Komponententests mit gemocktem RPC; RPC-Antwort, angewendete Migration und Darstellung im Browser wurden nicht gegen ein laufendes Backend geprüft.
 - Die Ampel zeigt den neuesten Lauf je Szenario über alle Mitglieder des Mandanten, nicht nur den letzten Lauf des angemeldeten Nutzers.
+- Die Zustellkachel liest die Kennzahlen-Sicht notification_delivery_health und zeigt nur Zahlen und eine Anzeige-Warnung; sie versendet selbst keine Meldung an einen Administrator.
+- Die Kachel bewertet Schwellen (15 Minuten offen, 5 Minuten Kulanz für kritische Meldungen) nach der Uhr des Browsers; eine verstellte Client-Uhr verschiebt das angezeigte Alter.
 - Migration vor Inbetriebnahme anwenden; ohne sie bleibt die Testlage unbekannt.
 - SVG-Flusspfeile und Live-Aktualisierung sind nicht im Browser geprüft.
 

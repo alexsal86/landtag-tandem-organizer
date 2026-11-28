@@ -146,6 +146,56 @@ ausschließlich „mindestens ein Kanal hat bestätigt“.
   `dispatch_requested_at` und `last_error` filtern. Die bisherige Kennzahl „Push“ in
   `notification_metrics` zählt nur noch bestätigte Zustellungen
   (`is_pushed`/`push_sent_at`).
+- Zustelllage je Büro: `notification_delivery_health` (siehe unten).
+
+## Monitoring: Kennzahlen-Sicht und Puls-Kachel
+
+Die Outbox selbst bleibt service-role-only. Damit Betrieb und Administration
+trotzdem sehen, ob Zustellungen hängen, gibt es die Sicht
+`notification_delivery_health`. Sie hat **eine Zeile je Mandant** und filtert
+über `is_tenant_member(auth.uid(), tenant_id)`; die Tabellenrechte der Outbox
+bleiben unverändert.
+
+| Spalte | Bedeutung |
+|---|---|
+| `open_count` | Zustellungen mit `status = 'pending'` (noch nicht beansprucht) |
+| `processing_count` | vom Worker beansprucht (`processing`), Rückmeldung steht aus |
+| `failed_count` | endgültig fehlgeschlagen (5 Versuche, 4xx oder Receipt-Fehler) |
+| `oldest_open_at`, `oldest_open_age_seconds` | Zeitpunkt und Alter der ältesten offenen Zustellung |
+| `urgent_unconfirmed_count` | kritische Meldungen ohne Bestätigung: `pending`/`processing`/`failed` und Mobile-Zustellungen, deren Receipt noch fehlt |
+| `urgent_unconfirmed_since` | Zeitpunkt der ältesten davon – Grundlage der Warnung |
+
+Mandanten ohne Zustellungen erscheinen nicht; die Oberfläche liest das als
+Nullen, nicht als unbekannte Lage. Wer die Sicht als Dienstrolle oder direkt
+in der Datenbank abfragt, erhält keine Zeilen (`auth.uid()` fehlt) und liest
+stattdessen `notification_deliveries`.
+
+### Kachel im System-Puls
+
+`SystemPulse.tsx` zeigt unter den fehlgeschlagenen Selbsttests die Kachel
+„Zustell-Outbox (Push)“ mit den vier Kennzahlen Offen, In Zustellung,
+Fehlgeschlagen und Älteste offene. Die Bewertung kommt aus
+`src/features/notifications/deliveryHealth.ts` (reine Funktion, dieselbe im
+Selbsttest):
+
+| Lage | Ampel | Text |
+|---|---|---|
+| `failed_count > 0` | rot | „N Zustellungen sind endgültig fehlgeschlagen“ |
+| kritische Meldung ohne Bestätigung, älter als 5 Minuten | rot | „… ist seit X ohne Bestätigung“ |
+| dieselbe Meldung jünger als 5 Minuten | gelb | „… wird seit X zugestellt“ |
+| offene Zustellung älter als 15 Minuten | gelb | „Älteste offene Zustellung ist X alt“ |
+| sonst | grün | keine Warnung |
+
+Ein unbekanntes Alter einer unbestätigten kritischen Meldung gilt bewusst als
+rot: Eine fehlende Zeitangabe ist keine Entwarnung. Die Kulanzzeit von fünf
+Minuten deckt Anstoß, Worker-Lauf und Kanalrückmeldung ab; die 15 Minuten für
+offene Zustellungen liegen deutlich über dem Minutenriss des Cron und über dem
+ersten Backoff.
+
+Die Warnung ist eine **Anzeige**: Sie erscheint im System-Puls und versendet
+selbst keine Meldung an einen Administrator. Wer zusätzlich einen Alarm will,
+braucht dafür einen eigenen Kanal (z. B. eine kritische Meldung an die
+Administration), nicht diese Sicht.
 
 ## Prüfung
 
@@ -172,3 +222,28 @@ Nicht geprüft: echter Web-Push, echter Expo-Versand, echter Receipt-Abruf, der
 Cron-Lauf und der HTTP-Aufruf des Sofort-Anstoßes. Der Selbsttest prüft die
 Entscheidung (kritischer Typ, offene Zeile, einmaliger Anspruch) und rollt die
 Transaktion zurück; ein echter Aufruf an den Worker entsteht dabei nicht.
+
+### Kennzahlen-Sicht
+
+`notification_delivery_health_selftest(p_tenant)` prüft die Sicht in einer
+zurückgerollten Transaktion und arbeitet mit Differenzen zum Ausgangsstand,
+damit echte Zustellungen des Mandanten die Erwartung nicht verschieben:
+
+- die Sicht zeigt genau eine Zeile – den eigenen Mandanten –, obwohl zuvor
+  fremde Mandanten ausgefiltert werden,
+- eine offene Zeile erhöht `open_count`, das Alter der ältesten offenen
+  Zustellung ist messbar (zehn Minuten zurückdatiert),
+- Beanspruchen erhöht `processing_count`, die Zeile bleibt aber unbestätigt
+  (`urgent_unconfirmed_count` unverändert),
+- ein endgültiger Fehler erhöht `failed_count` und verlässt `open_count`,
+- eine kritische Meldung zählt als unbestätigt und nennt ihren Zeitpunkt.
+
+Das Szenario `notification-inbox` prüft zusätzlich zwei Schritte:
+`delivery-health-rules` (Logik: Schwellen und Warntexte ohne Datenbank) und
+`delivery-health` (die Sicht ist für den Client lesbar, liefert nur den eigenen
+Mandanten und plausible Zahlen, und die RPC-Prüfung besteht).
+
+Nicht geprüft: ein zweiter echter Mandant mit eigenen Zustellungen (die
+Mandantentrennung belegt die Zeilenzahl der Sicht), echte Push-Zustellungen im
+Bestand und die Darstellung der Kachel im Browser – die Kachel ist nur durch
+Unit- und Komponententests mit gemockter Sicht abgedeckt.
