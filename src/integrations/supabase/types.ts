@@ -3789,73 +3789,6 @@ export type Database = {
           },
         ]
       }
-      decision_notification_email_dispatches: {
-        Row: {
-          attempts: number
-          claimed_at: string | null
-          created_at: string
-          decision_id: string | null
-          defer_until: string | null
-          id: string
-          last_error: string | null
-          notification_id: string
-          processed_at: string | null
-          status: string
-          tenant_id: string
-          user_id: string
-        }
-        Insert: {
-          attempts?: number
-          claimed_at?: string | null
-          created_at?: string
-          decision_id?: string | null
-          defer_until?: string | null
-          id?: string
-          last_error?: string | null
-          notification_id: string
-          processed_at?: string | null
-          status?: string
-          tenant_id: string
-          user_id: string
-        }
-        Update: {
-          attempts?: number
-          claimed_at?: string | null
-          created_at?: string
-          decision_id?: string | null
-          defer_until?: string | null
-          id?: string
-          last_error?: string | null
-          notification_id?: string
-          processed_at?: string | null
-          status?: string
-          tenant_id?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "decision_notification_email_dispatches_decision_id_fkey"
-            columns: ["decision_id"]
-            isOneToOne: false
-            referencedRelation: "task_decisions"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "decision_notification_email_dispatches_notification_id_fkey"
-            columns: ["notification_id"]
-            isOneToOne: true
-            referencedRelation: "notifications"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "decision_notification_email_dispatches_tenant_id_fkey"
-            columns: ["tenant_id"]
-            isOneToOne: false
-            referencedRelation: "tenants"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       decision_deadline_reminders: {
         Row: {
           decision_id: string
@@ -3937,6 +3870,185 @@ export type Database = {
         }
         Relationships: []
       }
+      decision_invitation_dispatches: {
+        Row: {
+          attempts: number
+          claimed_at: string | null
+          created_at: string
+          decision_id: string
+          id: string
+          last_error: string | null
+          participant_id: string
+          processed_at: string | null
+          status: string
+          tenant_id: string
+          user_id: string
+        }
+        Insert: {
+          attempts?: number
+          claimed_at?: string | null
+          created_at?: string
+          decision_id: string
+          id?: string
+          last_error?: string | null
+          participant_id: string
+          processed_at?: string | null
+          status?: string
+          tenant_id: string
+          user_id: string
+        }
+        Update: {
+          attempts?: number
+          claimed_at?: string | null
+          created_at?: string
+          decision_id?: string
+          id?: string
+          last_error?: string | null
+          participant_id?: string
+          processed_at?: string | null
+          status?: string
+          tenant_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "decision_invitation_dispatches_decision_id_fkey"
+            columns: ["decision_id"]
+            isOneToOne: false
+            referencedRelation: "task_decisions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "decision_invitation_dispatches_participant_id_fkey"
+            columns: ["participant_id"]
+            isOneToOne: true
+            referencedRelation: "task_decision_participants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "decision_invitation_dispatches_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      decision_matrix_messages: {
+        Row: {
+          created_at: string | null
+          decision_id: string | null
+          id: string
+          matrix_event_id: string
+          matrix_room_id: string
+          participant_id: string | null
+          responded_via_matrix: boolean | null
+          sent_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          decision_id?: string | null
+          id?: string
+          matrix_event_id: string
+          matrix_room_id: string
+          participant_id?: string | null
+          responded_via_matrix?: boolean | null
+          sent_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          decision_id?: string | null
+          id?: string
+          matrix_event_id?: string
+          matrix_room_id?: string
+          participant_id?: string | null
+          responded_via_matrix?: boolean | null
+          sent_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "decision_matrix_messages_decision_id_fkey"
+            columns: ["decision_id"]
+            isOneToOne: false
+            referencedRelation: "task_decisions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "decision_matrix_messages_participant_id_fkey"
+            columns: ["participant_id"]
+            isOneToOne: false
+            referencedRelation: "task_decision_participants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      decision_notification_email_dispatches: {
+        Row: {
+          attempts: number
+          claimed_at: string | null
+          created_at: string
+          decision_id: string | null
+          defer_until: string | null
+          id: string
+          last_error: string | null
+          notification_id: string
+          processed_at: string | null
+          status: string
+          tenant_id: string
+          user_id: string
+        }
+        Insert: {
+          attempts?: number
+          claimed_at?: string | null
+          created_at?: string
+          decision_id?: string | null
+          defer_until?: string | null
+          id?: string
+          last_error?: string | null
+          notification_id: string
+          processed_at?: string | null
+          status?: string
+          tenant_id: string
+          user_id: string
+        }
+        Update: {
+          attempts?: number
+          claimed_at?: string | null
+          created_at?: string
+          decision_id?: string | null
+          defer_until?: string | null
+          id?: string
+          last_error?: string | null
+          notification_id?: string
+          processed_at?: string | null
+          status?: string
+          tenant_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "decision_notification_email_dispatches_decision_id_fkey"
+            columns: ["decision_id"]
+            isOneToOne: false
+            referencedRelation: "task_decisions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "decision_notification_email_dispatches_notification_id_fkey"
+            columns: ["notification_id"]
+            isOneToOne: true
+            referencedRelation: "notifications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "decision_notification_email_dispatches_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       decision_notification_preferences: {
         Row: {
           daily_digest_enabled: boolean
@@ -4007,119 +4119,6 @@ export type Database = {
             columns: ["tenant_id"]
             isOneToOne: false
             referencedRelation: "tenants"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      decision_invitation_dispatches: {
-        Row: {
-          attempts: number
-          claimed_at: string | null
-          created_at: string
-          decision_id: string
-          id: string
-          last_error: string | null
-          participant_id: string
-          processed_at: string | null
-          status: string
-          tenant_id: string
-          user_id: string
-        }
-        Insert: {
-          attempts?: number
-          claimed_at?: string | null
-          created_at?: string
-          decision_id: string
-          id?: string
-          last_error?: string | null
-          participant_id: string
-          processed_at?: string | null
-          status?: string
-          tenant_id: string
-          user_id: string
-        }
-        Update: {
-          attempts?: number
-          claimed_at?: string | null
-          created_at?: string
-          decision_id?: string
-          id?: string
-          last_error?: string | null
-          participant_id?: string
-          processed_at?: string | null
-          status?: string
-          tenant_id?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "decision_invitation_dispatches_decision_id_fkey"
-            columns: ["decision_id"]
-            isOneToOne: false
-            referencedRelation: "task_decisions"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "decision_invitation_dispatches_participant_id_fkey"
-            columns: ["participant_id"]
-            isOneToOne: true
-            referencedRelation: "task_decision_participants"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "decision_invitation_dispatches_tenant_id_fkey"
-            columns: ["tenant_id"]
-            isOneToOne: false
-            referencedRelation: "tenants"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-
-      decision_matrix_messages: {
-        Row: {
-          created_at: string | null
-          decision_id: string | null
-          id: string
-          matrix_event_id: string
-          matrix_room_id: string
-          participant_id: string | null
-          responded_via_matrix: boolean | null
-          sent_at: string | null
-        }
-        Insert: {
-          created_at?: string | null
-          decision_id?: string | null
-          id?: string
-          matrix_event_id: string
-          matrix_room_id: string
-          participant_id?: string | null
-          responded_via_matrix?: boolean | null
-          sent_at?: string | null
-        }
-        Update: {
-          created_at?: string | null
-          decision_id?: string | null
-          id?: string
-          matrix_event_id?: string
-          matrix_room_id?: string
-          participant_id?: string | null
-          responded_via_matrix?: boolean | null
-          sent_at?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "decision_matrix_messages_decision_id_fkey"
-            columns: ["decision_id"]
-            isOneToOne: false
-            referencedRelation: "task_decisions"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "decision_matrix_messages_participant_id_fkey"
-            columns: ["participant_id"]
-            isOneToOne: false
-            referencedRelation: "task_decision_participants"
             referencedColumns: ["id"]
           },
         ]
@@ -12459,90 +12458,6 @@ export type Database = {
           },
         ]
       }
-      notification_deliveries: {
-        Row: {
-          attempts: number
-          channel: string
-          claimed_at: string | null
-          created_at: string
-          dispatch_requested_at: string | null
-          failed_at: string | null
-          id: string
-          last_error: string | null
-          next_attempt_at: string
-          notification_id: string
-          provider_message_id: string | null
-          provider_status: string | null
-          receipt_checked_at: string | null
-          receipt_status: string | null
-          sent_at: string | null
-          status: string
-          target_id: string
-          tenant_id: string
-          updated_at: string
-          user_id: string
-        }
-        Insert: {
-          attempts?: number
-          channel: string
-          claimed_at?: string | null
-          created_at?: string
-          dispatch_requested_at?: string | null
-          failed_at?: string | null
-          id?: string
-          last_error?: string | null
-          next_attempt_at?: string
-          notification_id: string
-          provider_message_id?: string | null
-          provider_status?: string | null
-          receipt_checked_at?: string | null
-          receipt_status?: string | null
-          sent_at?: string | null
-          status?: string
-          target_id: string
-          tenant_id: string
-          updated_at?: string
-          user_id: string
-        }
-        Update: {
-          attempts?: number
-          channel?: string
-          claimed_at?: string | null
-          created_at?: string
-          dispatch_requested_at?: string | null
-          failed_at?: string | null
-          id?: string
-          last_error?: string | null
-          next_attempt_at?: string
-          notification_id?: string
-          provider_message_id?: string | null
-          provider_status?: string | null
-          receipt_checked_at?: string | null
-          receipt_status?: string | null
-          sent_at?: string | null
-          status?: string
-          target_id?: string
-          tenant_id?: string
-          updated_at?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "notification_deliveries_notification_id_fkey"
-            columns: ["notification_id"]
-            isOneToOne: false
-            referencedRelation: "notifications"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "notification_deliveries_tenant_id_fkey"
-            columns: ["tenant_id"]
-            isOneToOne: false
-            referencedRelation: "tenants"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       notifications: {
         Row: {
           created_at: string
@@ -18096,24 +18011,6 @@ export type Database = {
           },
         ]
       }
-      user_notification_privacy: {
-        Row: {
-          mode: string
-          updated_at: string
-          user_id: string
-        }
-        Insert: {
-          mode?: string
-          updated_at?: string
-          user_id: string
-        }
-        Update: {
-          mode?: string
-          updated_at?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
       user_onboarding_state: {
         Row: {
           checklist_dismissed_at: string | null
@@ -18941,23 +18838,6 @@ export type Database = {
         }
         Relationships: []
       }
-      notification_delivery_health: {
-        Row: {
-          email_failed_count: number | null
-          email_oldest_open_age_seconds: number | null
-          email_oldest_open_at: string | null
-          email_open_count: number | null
-          failed_count: number | null
-          oldest_open_age_seconds: number | null
-          oldest_open_at: string | null
-          open_count: number | null
-          processing_count: number | null
-          tenant_id: string | null
-          urgent_unconfirmed_count: number | null
-          urgent_unconfirmed_since: string | null
-        }
-        Relationships: []
-      }
       parlis_deputy_profiles: {
         Row: {
           deputy_name: string | null
@@ -19069,6 +18949,10 @@ export type Database = {
         Args: { p_task_id: string; p_user_id: string }
         Returns: string
       }
+      archive_contact: {
+        Args: { p_contact_id: string; p_reason?: string }
+        Returns: Json
+      }
       archive_employee_year_stats: {
         Args: { target_year: number }
         Returns: number
@@ -19120,19 +19004,6 @@ export type Database = {
       }
       batch_task_stafette_preview: {
         Args: { _action: string; _task_ids: string[]; _tenant_id: string }
-        Returns: Json
-      }
-      archive_contact: {
-        Args: {
-          p_contact_id: string
-          p_reason?: string | null
-        }
-        Returns: Json
-      }
-      unarchive_contact: {
-        Args: {
-          p_contact_id: string
-        }
         Returns: Json
       }
       bulk_update_contact_fields: {
@@ -19201,11 +19072,44 @@ export type Database = {
         Args: { _column: string; _table: string; _user_id: string }
         Returns: boolean
       }
+      case_interaction_mention_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
       check_and_archive_decision: {
         Args: { p_decision_id: string }
         Returns: undefined
       }
       claim_calendar_sync: { Args: { _setting_id: string }; Returns: string }
+      claim_decision_invitation_dispatches: {
+        Args: { _limit?: number }
+        Returns: {
+          decision_description: string
+          decision_id: string
+          decision_title: string
+          dispatch_id: string
+          participant_id: string
+          participant_token: string
+          task_title: string
+          tenant_id: string
+          user_id: string
+        }[]
+      }
+      claim_decision_notification_email_dispatches: {
+        Args: { _limit?: number }
+        Returns: {
+          decision_id: string
+          dispatch_id: string
+          message: string
+          notification_id: string
+          notification_type_id: string
+          priority: string
+          tenant_id: string
+          title: string
+          type_name: string
+          user_id: string
+        }[]
+      }
       claim_jour_fixe_reservations: {
         Args: { _meeting_id: string }
         Returns: number
@@ -19484,10 +19388,6 @@ export type Database = {
         }
         Returns: string
       }
-      create_preparation_followup: {
-        Args: { _point_id?: string; _preparation_id: string }
-        Returns: string
-      }
       create_briefing_follow_up_task: {
         Args: {
           _appointment_id: string
@@ -19591,23 +19491,23 @@ export type Database = {
             }
             Returns: string
           }
-      create_tenant_notification: {
-        Args: {
-          data_param?: Json
-          message_param: string
-          priority_param?: string
-          tenant_id_param: string
-          title_param: string
-          type_name: string
-          user_id_param: string
-        }
-        Returns: string | null
-      }
       create_poll_notification: {
         Args: {
           _notification_type: string
           _participant_id: string
           _poll_id: string
+        }
+        Returns: string
+      }
+      create_tenant_notification: {
+        Args: {
+          data_param?: Json
+          message_param: string
+          priority_param?: string
+          tenant_id_param?: string
+          title_param: string
+          type_name: string
+          user_id_param: string
         }
         Returns: string
       }
@@ -19620,194 +19520,6 @@ export type Database = {
         }
         Returns: Json
       }
-      decision_digest_selftest: { Args: { p_tenant: string }; Returns: Json }
-      decision_invitation_dispatch_selftest: { Args: { p_tenant: string }; Returns: Json }
-      decision_delivery_preference_selftest: { Args: { p_tenant: string }; Returns: Json }
-      decision_daily_digest_selftest: { Args: { p_tenant: string }; Returns: Json }
-      decision_digest_result_actor_selftest: { Args: { p_tenant: string }; Returns: Json }
-      decision_result_counts: { Args: { _decision_id: string }; Returns: Json }
-      decision_result_summary: { Args: { _decision_id: string }; Returns: string }
-      decision_result_summary_selftest: { Args: { p_tenant: string }; Returns: Json }
-      dispatch_decision_daily_digests: { Args: { _at?: string }; Returns: number }
-      set_decision_daily_digest: { Args: { _tenant_id: string; _enabled: boolean }; Returns: Json }
-      decision_digest_items_selftest: { Args: { p_tenant: string }; Returns: Json }
-      decision_deadline_reminder_selftest: { Args: { p_tenant: string }; Returns: Json }
-      decision_deadline_rearm_selftest: { Args: { p_tenant: string }; Returns: Json }
-      decision_notification_email_selftest: { Args: { p_tenant: string }; Returns: Json }
-      decision_creator_deadline_warning_selftest: { Args: { p_tenant: string }; Returns: Json }
-      decision_inbox_hygiene_selftest: { Args: { p_tenant: string }; Returns: Json }
-      mark_decision_request_notifications_read: {
-        Args: { _decision_id: string }
-        Returns: number
-      }
-      decision_quiet_hours_active: {
-        Args: { _user_id: string; _tenant_id: string; _type_name: string; _at?: string }
-        Returns: boolean
-      }
-      dispatch_decision_deadline_reminders: { Args: { _at?: string }; Returns: number }
-      decision_mention_notification_selftest: { Args: { p_tenant: string }; Returns: Json }
-      decision_notification_metrics_selftest: { Args: { p_tenant: string }; Returns: Json }
-      decision_comment_mentions: {
-        Args: { _content: string; _tenant_id: string }
-        Returns: { user_id: string }[]
-      }
-      decision_push_allowed: {
-        Args: { _user_id: string; _tenant_id: string; _type_name: string; _at?: string }
-        Returns: boolean
-      }
-      decision_quiet_hours_end_at: {
-        Args: { _user_id: string; _tenant_id: string; _type_name: string; _at?: string }
-        Returns: string | null
-      }
-      dispatch_deferred_decision_pushes: {
-        Args: { _at?: string; _deliver?: boolean }
-        Returns: number
-      }
-      claim_notification_deliveries: {
-        Args: { _limit?: number; _notification_id?: string }
-        Returns: {
-          attempts: number
-          channel: string
-          claim_token: string
-          data: Json
-          delivery_id: string
-          message: string
-          notification_id: string
-          priority: string
-          target_id: string
-          tenant_id: string
-          title: string
-          user_id: string
-        }[]
-      }
-      claim_notification_delivery_receipts: {
-        Args: { _limit?: number; _delivery_id?: string }
-        Returns: {
-          delivery_id: string
-          provider_message_id: string
-          receipt_claim_token: string
-          target_id: string
-          tenant_id: string
-          user_id: string
-        }[]
-      }
-      finish_notification_delivery: {
-        Args: {
-          _delivery_id: string
-          _claim_token: string
-          _outcome: string
-          _error?: string | null
-          _provider_status?: string | null
-          _provider_message_id?: string | null
-        }
-        Returns: boolean
-      }
-      finish_notification_delivery_receipt: {
-        Args: {
-          _delivery_id: string
-          _receipt_token: string
-          _status: string
-          _error?: string | null
-          _invalidate_target?: boolean
-        }
-        Returns: boolean
-      }
-      skip_stale_notification_deliveries: { Args: never; Returns: number }
-      dispatch_notification_deliveries: { Args: { _limit?: number }; Returns: boolean }
-      dispatch_notification_receipts: { Args: { _limit?: number }; Returns: boolean }
-      notification_delivery_outbox_selftest: { Args: { p_tenant: string }; Returns: Json }
-      notification_delivery_health_selftest: { Args: { p_tenant: string }; Returns: Json }
-      notification_delivery_health_email_selftest: { Args: { p_tenant: string }; Returns: Json }
-      notification_delivery_cleanup_selftest: { Args: { p_tenant: string }; Returns: Json }
-      notification_delivery_permission_selftest: { Args: { p_tenant: string }; Returns: Json }
-      notification_delivery_claim_token_selftest: { Args: { p_tenant: string }; Returns: Json }
-      notification_delivery_token_required_selftest: { Args: { p_tenant: string }; Returns: Json }
-      notification_privacy_mode_selftest: { Args: { p_tenant: string }; Returns: Json }
-      notification_push_text: {
-        Args: { _user_id: string; _title: string; _message: string }
-        Returns: { title: string; message: string }[]
-      }
-      set_notification_privacy_mode: { Args: { _mode: string }; Returns: string }
-      notification_delivery_receipt_resolution_selftest: { Args: { p_tenant: string }; Returns: Json }
-      notification_delivery_receipt_token_selftest: { Args: { p_tenant: string }; Returns: Json }
-      decision_nudge_selftest: { Args: { p_tenant: string }; Returns: Json }
-      decision_notification_email_claim_token_selftest: { Args: { p_tenant: string }; Returns: Json }
-      decision_notification_email_expiry_selftest: { Args: { p_tenant: string }; Returns: Json }
-      decision_notification_email_membership_selftest: { Args: { p_tenant: string }; Returns: Json }
-      claim_decision_notification_email_dispatches: {
-        Args: { _limit?: number }
-        Returns: {
-          attempts: number
-          claim_token: string
-          decision_id: string | null
-          dispatch_id: string
-          message: string
-          notification_id: string
-          notification_type_id: string
-          priority: string
-          tenant_id: string
-          title: string
-          type_name: string
-          user_id: string
-        }[]
-      }
-      finish_decision_notification_email_dispatch: {
-        Args: {
-          _dispatch_id: string
-          _claim_token: string
-          _outcome: string
-          _error?: string | null
-        }
-        Returns: boolean
-      }
-      fail_abandoned_decision_notification_email_dispatches: { Args: { _lease?: string | null }; Returns: number }
-      skip_stale_decision_notification_email_dispatches: {
-        Args: { _max_age?: string | null }
-        Returns: number
-      }
-      settle_decision_notification_email_dispatches: {
-        Args: { _limit?: number | null }
-        Returns: Json
-      }
-      dispatch_decision_notification_email_dispatches: {
-        Args: { _lease?: string | null; _limit?: number; _max_age?: string | null }
-        Returns: boolean
-      }
-      resolve_stale_notification_delivery_receipts: {
-        Args: { _max_age?: string | null }
-        Returns: number
-      }
-      notification_delivery_verdict: {
-        Args: { _delivery_id: string; _at?: string | null }
-        Returns: { verdict: string; reason: string; defer_until: string }[]
-      }
-      settle_notification_deliveries: {
-        Args: { _at?: string | null; _limit?: number | null }
-        Returns: Json
-      }
-      fail_abandoned_notification_deliveries: { Args: { _lease?: string | null }; Returns: number }
-      decision_quiet_push_catchup_selftest: {
-        Args: { p_tenant: string }
-        Returns: Json
-      }
-      set_decision_notification_preference: {
-        Args: { _tenant_id: string; _delivery_mode: string }
-        Returns: Json
-      }
-      notification_metrics: { Args: { _tenant_id: string; _days?: number }; Returns: Json }
-      decision_notification_actions_selftest: { Args: { p_tenant: string }; Returns: Json }
-      respond_to_decision: {
-        Args: { _decision_id: string; _response_type: string; _comment?: string }
-        Returns: Json
-      }
-      flush_decision_notification_digests: { Args: never; Returns: number }
-      set_decision_notification_timing: {
-        Args: { _tenant_id: string; _reaction_minutes: number; _digest_minutes: number }
-        Returns: Json
-      }
-      decision_lifecycle_notification_selftest: { Args: { p_tenant: string }; Returns: Json }
-      request_decision_email_invites: { Args: { _decision_id: string }; Returns: boolean }
-      decision_notification_selftest: { Args: { p_tenant: string }; Returns: Json }
       decide_appointment_request: {
         Args: {
           _briefing?: string
@@ -19818,6 +19530,123 @@ export type Database = {
           _request_id: string
         }
         Returns: string
+      }
+      decision_comment_mentions: {
+        Args: { _content: string; _tenant_id: string }
+        Returns: {
+          user_id: string
+        }[]
+      }
+      decision_creator_deadline_warning_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_daily_digest_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_deadline_rearm_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_deadline_reminder_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_delivery_preference_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_digest_items_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_digest_result_actor_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_digest_selftest: { Args: { p_tenant: string }; Returns: Json }
+      decision_inbox_hygiene_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_invitation_dispatch_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_lifecycle_notification_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_mention_notification_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_notification_actions_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_notification_email_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_notification_metrics_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_notification_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_nudge_selftest: { Args: { p_tenant: string }; Returns: Json }
+      decision_open_question_stats: {
+        Args: { _at?: string; _decision_id: string }
+        Returns: Json
+      }
+      decision_push_allowed: {
+        Args: {
+          _at?: string
+          _tenant_id: string
+          _type_name: string
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      decision_question_age_label: {
+        Args: { _at?: string; _since: string }
+        Returns: string
+      }
+      decision_quiet_hours_active: {
+        Args: {
+          _at?: string
+          _tenant_id: string
+          _type_name: string
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      decision_quiet_hours_end_at: {
+        Args: {
+          _at?: string
+          _tenant_id: string
+          _type_name: string
+          _user_id: string
+        }
+        Returns: string
+      }
+      decision_quiet_push_catchup_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_response_label: { Args: { _key: string }; Returns: string }
+      decision_result_counts: { Args: { _decision_id: string }; Returns: Json }
+      decision_result_summary: {
+        Args: { _decision_id: string }
+        Returns: string
+      }
+      decision_result_summary_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
       }
       delete_config_item: {
         Args: { _expected_refs: number; _id: string; _table: string }
@@ -19842,27 +19671,22 @@ export type Database = {
         }
         Returns: undefined
       }
-      purge_quick_note_with_links: {
-        Args: { p_note_id: string }
-        Returns: undefined
-      }
-      cleanup_quick_note_receipts: {
-        Args: { p_days?: number; p_limit?: number }
-        Returns: number
-      }
-      prune_quick_note_versions: {
-        Args: { p_days?: number; p_keep?: number; p_limit?: number }
-        Returns: number
-      }
-      purge_quick_note_trash: {
-        Args: { p_limit?: number }
-        Returns: number
-      }
-      run_quick_note_retention: { Args: never; Returns: Json }
       delete_team_fun_facts: { Args: { p_tenant: string }; Returns: undefined }
       delete_weekly_answer: {
         Args: { p_tenant: string; p_week: string }
         Returns: undefined
+      }
+      dispatch_decision_daily_digests: {
+        Args: { _at?: string }
+        Returns: number
+      }
+      dispatch_decision_deadline_reminders: {
+        Args: { _at?: string }
+        Returns: number
+      }
+      dispatch_deferred_decision_pushes: {
+        Args: { _at?: string; _deliver?: boolean }
+        Returns: number
       }
       dispatch_due_appointment_reminders: {
         Args: { _limit?: number }
@@ -20085,6 +19909,15 @@ export type Database = {
         Args: { _setting_id: string; _slot: string; _success: boolean }
         Returns: undefined
       }
+      finish_decision_invitation_dispatch: {
+        Args: { _dispatch_id: string; _error?: string; _success: boolean }
+        Returns: undefined
+      }
+      finish_decision_notification_email_dispatch: {
+        Args: { _dispatch_id: string; _error?: string; _outcome: string }
+        Returns: undefined
+      }
+      flush_decision_notification_digests: { Args: never; Returns: number }
       generate_current_year_stats: {
         Args: { p_tenant_id: string }
         Returns: Json
@@ -20218,8 +20051,8 @@ export type Database = {
         Args: { _decision_ids?: string[]; _tenant_id: string }
         Returns: {
           decision_id: string
-          nudge_note: string
           nudge_count: number
+          nudge_note: string
           nudged_at: string
           nudged_by_name: string
           title: string
@@ -20301,14 +20134,6 @@ export type Database = {
       get_globally_shared_user_ids: {
         Args: { _user_id: string }
         Returns: string[]
-      }
-      get_latest_employee_meetings: {
-        Args: { p_employee_ids: string[] }
-        Returns: {
-          employee_id: string
-          meeting_date: string
-          meeting_id: string
-        }[]
       }
       get_latest_selftest_runs: {
         Args: { p_tenant_id: string }
@@ -21101,6 +20926,19 @@ export type Database = {
         }
         Returns: undefined
       }
+      log_decision_notification_error: {
+        Args: {
+          _decision_id: string
+          _message: string
+          _source: string
+          _tenant_id: string
+        }
+        Returns: undefined
+      }
+      mark_decision_request_notifications_read: {
+        Args: { _decision_id: string }
+        Returns: number
+      }
       mark_message_read: {
         Args: {
           is_for_all_param: boolean
@@ -21164,6 +21002,30 @@ export type Database = {
       next_recurrence_date: {
         Args: { _base: string; _rule: string }
         Returns: string
+      }
+      notification_delivery_cleanup_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      notification_delivery_health_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      notification_delivery_outbox_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      notification_delivery_receipt_resolution_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      notification_delivery_token_required_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      notification_metrics: {
+        Args: { _days?: number; _tenant_id: string }
+        Returns: Json
       }
       nudge_dashboard_decision: {
         Args: { _decision_id: string; _note?: string }
@@ -21263,6 +21125,10 @@ export type Database = {
         Returns: boolean
       }
       quick_note_owned: { Args: { p_note_id: string }; Returns: boolean }
+      quick_note_share_notification_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
       read_secured_contacts: {
         Args: { _ids?: string[]; _tenant_id?: string }
         Returns: {
@@ -21441,6 +21307,10 @@ export type Database = {
         Args: { _contact_id: string; _tenant_id: string }
         Returns: string
       }
+      request_decision_email_invites: {
+        Args: { _decision_id: string }
+        Returns: boolean
+      }
       request_protocol_acknowledgement: {
         Args: { p_meeting_id: string }
         Returns: undefined
@@ -21489,6 +21359,14 @@ export type Database = {
         }
       }
       resolve_history_faction: { Args: { value: string }; Returns: string }
+      respond_to_decision: {
+        Args: {
+          _comment?: string
+          _decision_id: string
+          _response_type: string
+        }
+        Returns: Json
+      }
       respond_to_meeting_invitation: {
         Args: { _meeting_id: string; _status: string }
         Returns: {
@@ -21737,6 +21615,22 @@ export type Database = {
         Args: { period: string }
         Returns: undefined
       }
+      set_decision_daily_digest: {
+        Args: { _enabled: boolean; _tenant_id: string }
+        Returns: Json
+      }
+      set_decision_notification_preference: {
+        Args: { _delivery_mode: string; _tenant_id: string }
+        Returns: Json
+      }
+      set_decision_notification_timing: {
+        Args: {
+          _digest_minutes: number
+          _reaction_minutes: number
+          _tenant_id: string
+        }
+        Returns: Json
+      }
       set_employee_responsibility: {
         Args: {
           p_kind: string
@@ -21805,22 +21699,6 @@ export type Database = {
         }[]
       }
       topic_mention_selftest: { Args: { p_tenant: string }; Returns: Json }
-      topic_catalog_conversion_selftest: { Args: { p_tenant: string }; Returns: Json }
-      case_interaction_mention_selftest: { Args: { p_tenant: string }; Returns: Json }
-      case_item_access_selftest: { Args: { p_tenant: string }; Returns: Json }
-      can_manage_case_item_visibility: {
-        Args: { _case_item_id: string; _user_id: string }
-        Returns: boolean
-      }
-      purge_case_item_timeline: {
-        Args: { p_case_item_ids: string[] }
-        Returns: number
-      }
-      user_can_edit_case_item: {
-        Args: { _case_item_id: string; _user_id: string }
-        Returns: boolean
-      }
-      quick_note_share_notification_selftest: { Args: { p_tenant: string }; Returns: Json }
       topic_module_settings_selftest: {
         Args: { p_tenant: string }
         Returns: Json
@@ -21843,6 +21721,7 @@ export type Database = {
           total: number
         }[]
       }
+      unarchive_contact: { Args: { p_contact_id: string }; Returns: Json }
       undo_contact_bulk_action: { Args: { _audit_id: string }; Returns: number }
       undo_task_batch_action: { Args: { _batch_id: string }; Returns: number }
       update_contact_usage: {
@@ -21866,17 +21745,6 @@ export type Database = {
           _text?: string
         }
         Returns: undefined
-      }
-      update_quick_note: {
-        Args: {
-          p_actor_id: string
-          p_base_revision: number
-          p_note_id: string
-          p_operation_id: string
-          p_patch: Json
-          p_tenant_id: string
-        }
-        Returns: Json
       }
       update_waiting_routine_steps: {
         Args: { _run_id: string }
