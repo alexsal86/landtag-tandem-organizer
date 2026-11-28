@@ -496,7 +496,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 ### `decisions.notification-email`
 
-- Nicht geprüft: echter Resend-Versand, echter Cron-Lauf und die Browserdarstellung. Andere Bereiche als Entscheidungen versenden weiterhin keine E-Mail; dort zeigt die Oberfläche bewusst keinen Schalter.
+- Nicht geprüft: echter Resend-Versand, echter Cron-Lauf und die Browserdarstellung; die Zählung im Worker (abgelehnte Rückmeldungen) hat keinen eigenen Test und setzt auf der geprüften boolean-Rückgabe der Verbuchung auf. Andere Bereiche als Entscheidungen versenden weiterhin keine E-Mail; dort zeigt die Oberfläche bewusst keinen Schalter.
 
 ### `decisions.deadline-reminders`
 

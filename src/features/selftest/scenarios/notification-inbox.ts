@@ -412,5 +412,21 @@ export const notificationInboxScenario: TestScenario = {
         };
       },
     },
+    {
+      id: "email-claim-token", label: "Entscheidungs-E-Mail: verspäteter Versand wird abgewiesen", kind: "workflow",
+      run: async ctx => {
+        const { data, error } = await supabase.rpc("decision_notification_email_claim_token_selftest", { p_tenant: ctx.tenantId });
+        if (error) return { ok: false, message: describeError(error) };
+        const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
+        if (report?.skipped) return { ok: true, message: report.skipped };
+        return {
+          ok: report?.ok === true,
+          message: report?.ok === true
+            ? "Jeder E-Mail-Versand hat seine eigene Kennung: Doppeltes Verbuchen bleibt wirkungslos, eine abgelöste Kennung wird abgewiesen, ein hängender Versuch mit Restbudget wird erneut übernommen und ein abgebrochener letzter Versuch wird von der Bereinigung abgeschlossen."
+            : report?.message ?? "Die Prüfung der E-Mail-Versuchskennung ist fehlgeschlagen.",
+          details: report?.checks ?? null,
+        };
+      },
+    },
   ],
 };

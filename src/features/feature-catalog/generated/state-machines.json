@@ -5,7 +5,7 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/migrations",
-    "migrationCount": 1044,
+    "migrationCount": 1046,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
@@ -1658,21 +1658,24 @@
         {
           "value": "failed",
           "sources": [
-            "check:supabase/migrations/20261128254000_decision_notification_email.sql"
+            "check:supabase/migrations/20261128254000_decision_notification_email.sql",
+            "write:supabase/migrations/20261128304000_decision_notification_email_claim_token.sql"
           ]
         },
         {
           "value": "pending",
           "sources": [
             "check:supabase/migrations/20261128254000_decision_notification_email.sql",
-            "default:supabase/migrations/20261128254000_decision_notification_email.sql"
+            "default:supabase/migrations/20261128254000_decision_notification_email.sql",
+            "write:supabase/migrations/20261128304100_decision_notification_email_claim_token_selftest.sql"
           ]
         },
         {
           "value": "processing",
           "sources": [
             "check:supabase/migrations/20261128254000_decision_notification_email.sql",
-            "write:supabase/migrations/20261128254000_decision_notification_email.sql"
+            "write:supabase/migrations/20261128254000_decision_notification_email.sql",
+            "write:supabase/migrations/20261128304000_decision_notification_email_claim_token.sql"
           ]
         },
         {
@@ -1704,11 +1707,34 @@
         },
         {
           "from": null,
+          "to": "pending",
+          "kind": "write",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261128304100_decision_notification_email_claim_token_selftest.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
           "to": "processing",
           "kind": "write",
           "param": null,
           "sources": [
-            "supabase/migrations/20261128254000_decision_notification_email.sql"
+            "supabase/migrations/20261128254000_decision_notification_email.sql",
+            "supabase/migrations/20261128304000_decision_notification_email_claim_token.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": [
+            "processing"
+          ],
+          "to": "failed",
+          "kind": "write",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261128304000_decision_notification_email_claim_token.sql"
           ],
           "guards": []
         }
@@ -1721,10 +1747,18 @@
       ],
       "findings": [
         {
+          "kind": "unerreichbar",
+          "severity": "warn",
+          "states": [
+            "sent",
+            "skipped"
+          ],
+          "message": "Zustände ohne belegten Eingang: weder Startzustand noch Ziel eines Übergangs."
+        },
+        {
           "kind": "isoliert",
           "severity": "info",
           "states": [
-            "failed",
             "sent",
             "skipped"
           ],
@@ -1734,8 +1768,8 @@
           "kind": "sackgasse",
           "severity": "info",
           "states": [
-            "pending",
-            "processing"
+            "failed",
+            "pending"
           ],
           "message": "Zustände mit Eingang, aber ohne belegten ausgehenden Übergang (möglicher Endzustand)."
         },
@@ -1743,19 +1777,10 @@
           "kind": "unbelegter-start",
           "severity": "info",
           "states": [
+            "pending",
             "processing"
           ],
           "message": "Schreibvorgänge ohne belegten Ausgangszustand; die Kante bleibt gerichtet, aber ohne Quelle."
-        },
-        {
-          "kind": "unerreichbar",
-          "severity": "info",
-          "states": [
-            "failed",
-            "sent",
-            "skipped"
-          ],
-          "message": "Zustände ohne belegten Eingang; der Graph enthält noch keinen Übergang mit Ausgangszustand, daher keine Aussage über Erreichbarkeit."
         }
       ]
     },

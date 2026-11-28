@@ -19695,6 +19695,38 @@ export type Database = {
       notification_delivery_permission_selftest: { Args: { p_tenant: string }; Returns: Json }
       notification_delivery_claim_token_selftest: { Args: { p_tenant: string }; Returns: Json }
       notification_delivery_receipt_resolution_selftest: { Args: { p_tenant: string }; Returns: Json }
+      decision_notification_email_claim_token_selftest: { Args: { p_tenant: string }; Returns: Json }
+      claim_decision_notification_email_dispatches: {
+        Args: { _limit?: number }
+        Returns: {
+          attempts: number
+          claim_token: string
+          decision_id: string | null
+          dispatch_id: string
+          message: string
+          notification_id: string
+          notification_type_id: string
+          priority: string
+          tenant_id: string
+          title: string
+          type_name: string
+          user_id: string
+        }[]
+      }
+      finish_decision_notification_email_dispatch: {
+        Args: {
+          _dispatch_id: string
+          _outcome: string
+          _error?: string | null
+          _claim_token?: string | null
+        }
+        Returns: boolean
+      }
+      fail_abandoned_decision_notification_email_dispatches: { Args: { _lease?: string | null }; Returns: number }
+      dispatch_decision_notification_email_dispatches: {
+        Args: { _lease?: string | null; _limit?: number }
+        Returns: boolean
+      }
       resolve_stale_notification_delivery_receipts: {
         Args: { _max_age?: string | null }
         Returns: number

@@ -4,7 +4,9 @@
 // Datenbank übernimmt fällige Zeilen atomar; dieser Worker prüft die
 // Empfänger-Einstellung erneut, holt die Adresse aus auth.users, rendert die
 // Meldung und versendet sie über Resend. Erfolg, Übersprung und Fehler werden
-// in der Outbox verbucht.
+// in der Outbox verbucht – mit der Versuchskennung aus dem Claim. Gezählt wird
+// nur, was die Datenbank verbucht hat; ein abgewiesenes Ergebnis (abgelöster
+// Versuch, bereits abgeschlossene Zeile) läuft als `rejected`.
 //
 // Benötigte Secrets: RESEND_API_KEY sowie eine App-URL
 // (PUBLIC_APP_URL / APP_URL / SITE_URL / VITE_PUBLIC_APP_URL).
@@ -33,6 +35,7 @@ interface EmailDispatchRow {
   message: string | null;
   priority: string | null;
   decision_id: string | null;
+  claim_token: string;
 }
 
 const toOrigin = (value: string | null | undefined): string => {
@@ -112,6 +115,39 @@ const handler = async (req: Request): Promise<Response> => {
   const rows = (data ?? []) as EmailDispatchRow[];
   const results: Array<Record<string, unknown>> = [];
 
+  // Nur eine Zeile in `processing` mit passender Kennung wird verbucht; die
+  // Rückgabe der Datenbank entscheidet, ob gezählt wird.
+  let sent = 0;
+  let skipped = 0;
+  let retry = 0;
+  let rejected = 0;
+
+  const record = async (
+    row: EmailDispatchRow,
+    outcome: "sent" | "skipped" | "retry",
+    error: string | null,
+  ): Promise<boolean> => {
+    try {
+      const { data: written, error: rpcError } = await supabase.rpc(
+        "finish_decision_notification_email_dispatch",
+        {
+          _dispatch_id: row.dispatch_id,
+          _outcome: outcome,
+          _error: error,
+          _claim_token: row.claim_token,
+        },
+      );
+      if (rpcError) {
+        console.error("E-Mail-Verbuchung fehlgeschlagen:", row.dispatch_id, rpcError.message);
+        return false;
+      }
+      return written === true;
+    } catch (recordError) {
+      console.error("E-Mail-Verbuchung nicht möglich:", row.dispatch_id, recordError);
+      return false;
+    }
+  };
+
   for (const row of rows) {
     try {
       // Einstellung erneut prüfen: zwischen Einstellen und Versand kann die
@@ -128,24 +164,26 @@ const handler = async (req: Request): Promise<Response> => {
       }
 
       if (!settings || settings.email_enabled !== true || settings.is_enabled !== true) {
-        await supabase.rpc("finish_decision_notification_email_dispatch", {
-          _dispatch_id: row.dispatch_id,
-          _outcome: "skipped",
-          _error: "E-Mail im Profil abgeschaltet",
-        });
-        results.push({ dispatchId: row.dispatch_id, status: "skipped_by_settings" });
+        if (await record(row, "skipped", "E-Mail im Profil abgeschaltet")) {
+          skipped += 1;
+          results.push({ dispatchId: row.dispatch_id, status: "skipped_by_settings" });
+        } else {
+          rejected += 1;
+          results.push({ dispatchId: row.dispatch_id, status: "rejected" });
+        }
         continue;
       }
 
       const { data: authUser, error: authError } = await supabase.auth.admin.getUserById(row.user_id);
       const recipientEmail = authUser?.user?.email ?? "";
       if (authError || !recipientEmail) {
-        await supabase.rpc("finish_decision_notification_email_dispatch", {
-          _dispatch_id: row.dispatch_id,
-          _outcome: "skipped",
-          _error: "Keine E-Mail-Adresse",
-        });
-        results.push({ dispatchId: row.dispatch_id, status: "skipped_no_address" });
+        if (await record(row, "skipped", "Keine E-Mail-Adresse")) {
+          skipped += 1;
+          results.push({ dispatchId: row.dispatch_id, status: "skipped_no_address" });
+        } else {
+          rejected += 1;
+          results.push({ dispatchId: row.dispatch_id, status: "rejected" });
+        }
         continue;
       }
 
@@ -164,30 +202,33 @@ const handler = async (req: Request): Promise<Response> => {
         throw new Error(sendError.message ?? "Resend-Fehler");
       }
 
-      await supabase.rpc("finish_decision_notification_email_dispatch", {
-        _dispatch_id: row.dispatch_id,
-        _outcome: "sent",
-        _error: null,
-      });
-      results.push({ dispatchId: row.dispatch_id, status: "sent" });
+      if (await record(row, "sent", null)) {
+        sent += 1;
+        results.push({ dispatchId: row.dispatch_id, status: "sent" });
+      } else {
+        rejected += 1;
+        results.push({ dispatchId: row.dispatch_id, status: "rejected" });
+      }
     } catch (dispatchError) {
       const message = dispatchError instanceof Error ? dispatchError.message : String(dispatchError);
       console.error("Entscheidungs-Meldung per E-Mail fehlgeschlagen:", row.dispatch_id, message);
-      await supabase.rpc("finish_decision_notification_email_dispatch", {
-        _dispatch_id: row.dispatch_id,
-        _outcome: "retry",
-        _error: message,
-      });
-      results.push({ dispatchId: row.dispatch_id, status: "retry", error: message });
+      if (await record(row, "retry", message)) {
+        retry += 1;
+        results.push({ dispatchId: row.dispatch_id, status: "retry", error: message });
+      } else {
+        rejected += 1;
+        results.push({ dispatchId: row.dispatch_id, status: "rejected", error: message });
+      }
     }
   }
 
   return jsonResponse({
     success: true,
     claimed: rows.length,
-    sent: results.filter((entry) => entry.status === "sent").length,
-    skipped: results.filter((entry) => String(entry.status).startsWith("skipped")).length,
-    retry: results.filter((entry) => entry.status === "retry").length,
+    sent,
+    skipped,
+    retry,
+    rejected,
     results,
   }, 200);
 };

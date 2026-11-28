@@ -11,14 +11,49 @@ E-Mail über Resend. E-Mail ist ein Opt-in und standardmäßig aus
 2. Der Trigger `enqueue_decision_notification_email` legt für Typen
    `task_decision_%` genau eine Zeile in `decision_notification_email_dispatches` an,
    wenn `email_enabled` **und** `is_enabled` der Person für diesen Typ gelten.
-3. Der alle fünf Minuten laufende Worker `dispatch-decision-notification-emails`
-   übernimmt fällige Zeilen atomar (`claim_decision_notification_email_dispatches`,
-   `FOR UPDATE SKIP LOCKED`), prüft die Einstellung erneut, holt die Adresse aus
-   `auth.users`, rendert Titel, Text und Link zur Entscheidung und versendet über
-   Resend.
+3. Der alle fünf Minuten laufende Aufruf
+   `dispatch_decision_notification_email_dispatches` schließt zuerst hängende letzte
+   Versuche ab und stößt danach den Worker `dispatch-decision-notification-emails` an.
+   Der Worker übernimmt fällige Zeilen atomar
+   (`claim_decision_notification_email_dispatches`, `FOR UPDATE SKIP LOCKED`), prüft
+   die Einstellung erneut, holt die Adresse aus `auth.users`, rendert Titel, Text und
+   Link zur Entscheidung und versendet über Resend.
 4. `finish_decision_notification_email_dispatch` verbucht `sent`, `skipped` oder
    `retry`. Nach drei Fehlversuchen bleibt die Zeile `failed`; fehlende Adresse und
    abgeschalteter Schalter werden als `skipped` verbucht, nicht als Fehler.
+
+### Versuchskennung
+
+Jeder Claim würfelt `claim_token` und gibt sie an den Worker zurück. Verbucht wird
+nur eine Zeile, die noch `processing` ist **und** deren Kennung zum laufenden Versuch
+gehört; die Funktion meldet mit `boolean`, ob sie verbucht hat (`false` = nichts
+geschrieben). Jede Beendigung – gesendet, übersprungen, wiederholt, fehlgeschlagen
+oder von der Bereinigung abgeschlossen – leert die Kennung, ein zweiter Abschluss mit
+derselben Kennung ist damit wirkungslos. Das schützt vor dem Fall, der vorher offen
+war: Ein abgestürzter Lauf meldet sich später und setzt eine bereits verbuchte Zeile
+zurück auf `pending` (Doppelmail) oder überschreibt ein neueres Ergebnis.
+
+Die Antwort des Workers zählt nur verbuchte Ergebnisse: `sent`, `skipped` und `retry`
+erhöhen sich erst nach `true`, abgewiesene Rückmeldungen erscheinen getrennt als
+`rejected`. Weil jede Zeile in genau einen Zweig läuft, gilt
+`sent + skipped + retry + rejected = claimed`.
+
+### Hängende Versuche
+
+Ein Absturz nach dem Claim hinterlässt `status = 'processing'`. Zwei Fälle:
+
+- **Restbudget** (`attempts < 3`): Der nächste Claim übernimmt die Zeile nach Ablauf
+  der Lease (zehn Minuten) mit neuer Kennung. Der abgestürzte Lauf wird mit seiner
+  alten Kennung abgewiesen.
+- **Letzter Versuch** (`attempts >= 3`): Kein Claim nimmt die Zeile mehr. Der
+  Fünf-Minuten-Lauf ruft deshalb
+  `fail_abandoned_decision_notification_email_dispatches()` **vor** dem Claim auf: Die
+  Zeile wird nach Ablauf der Lease `failed` mit dem Vermerk „Worker hat den letzten
+  Versuch nicht abgeschlossen“. Eine Lease unter einer Minute wird mit `22023`
+  abgewiesen, damit niemand versehentlich laufende Versuche abschreibt.
+
+Die Bereinigung läuft auch dann, wenn kein Weckruf möglich ist (fehlende
+Vault-Konfiguration); sie hängt nicht am HTTP-Aufruf.
 
 ## Frequenz und Ruhezeiten
 
@@ -57,5 +92,15 @@ Erstellers, Erwähnungen trotz Modus `off`, Zurückstellen während der Ruhezeit
 Ausbleiben im selben Lauf sowie Übernahme und Verbuchung als `sent`. Der
 Szenario-Schritt heißt `notification-email`.
 
+`decision_notification_email_claim_token_selftest` prüft die Versuchskennung in einer
+zurückgerollten Transaktion: Claim vergibt eine Kennung, eine falsche Kennung wird
+abgewiesen, die richtige verbucht genau einmal, `retry` gibt die Zeile mit neuer
+Kennung frei und die alte Kennung wird danach abgewiesen, ein hängender dritter
+Versuch bleibt innerhalb der Lease unangetastet und wird nach Ablauf als `failed`
+abgeschlossen (spätes Verbuchen danach abgewiesen), ein hängender Versuch mit
+Restbudget wird erneut beansprucht, und eine zu kurze Lease wird mit `22023`
+abgewiesen. Der Szenario-Schritt heißt `email-claim-token`.
+
 Nicht geprüft: echter Resend-Versand, echter Cron-Lauf und die Darstellung der
-Einstellungen im Browser.
+Einstellungen im Browser. Die Zählung im Worker (`rejected`) hat keinen eigenen Test;
+sie setzt auf der geprüften `boolean`-Rückgabe der Verbuchung auf.

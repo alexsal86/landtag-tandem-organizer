@@ -2290,6 +2290,7 @@
             "notification_deliveries"
           ],
           "features": [
+            "decisions.notification-email",
             "integration.push",
             "notifications.inbox"
           ],
@@ -2349,6 +2350,10 @@
             {
               "id": "delivery-receipt-token",
               "label": "Zustell-Outbox: verspätetes Receipt-Ergebnis wird abgewiesen"
+            },
+            {
+              "id": "email-claim-token",
+              "label": "Entscheidungs-E-Mail: verspäteter Versand wird abgewiesen"
             }
           ]
         }

@@ -64,6 +64,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | Szenario | Titel | deklarierte Tabellen | deklarierte Prüfungen | letzter Lauf |
 |---|---|---:|---:|---|
 | `decision-lifecycle` | Entscheidungs-Lifecycle (active → open → archived) | 13 | 14 | — |
+| `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | 2 | 16 | — |
 | `task-lifecycle` | Aufgaben-Lifecycle (Zuweisung → Frist → Entscheidung → Jour fixe → erledigt) | 6 | 8 | — |
 
 ## Selbsttest-Schritte
@@ -106,6 +107,21 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `decision-lifecycle` | `verify` | Verifikation | db | — |
 | `decision-lifecycle` | `nudge-boundary` | Fremde oder unbekannte Entscheidung lässt sich nicht anstupsen | workflow | — |
 | `decision-lifecycle` | `nudge-open-decision` | Offene Entscheidung anmahnen: Eintrag, Meldung und 24-Stunden-Sperre | workflow | — |
+| `notification-inbox` | `create-notification` | Benachrichtigung erzeugen | db | — |
+| `notification-inbox` | `notification-types` | Alle vom Client erzeugten Meldungstypen existieren im Büro | db | — |
+| `notification-inbox` | `mark-read` | Benachrichtigung als gelesen markieren | db | — |
+| `notification-inbox` | `reset-unread` | Benachrichtigung wieder auf ungelesen zurücksetzen | db | — |
+| `notification-inbox` | `access-boundary` | Fremde Benachrichtigungen bleiben unlesbar und unverändert | db | — |
+| `notification-inbox` | `tenant-rpc` | Mandantengebundene Meldung nur im eigenen Büro | db | — |
+| `notification-inbox` | `delivery-outbox` | Zustell-Outbox: Enqueue, Bestätigung, Backoff und Receipt | workflow | — |
+| `notification-inbox` | `delivery-health-rules` | Zustelllage: Schwellen und Warnung | logic | — |
+| `notification-inbox` | `delivery-health` | Zustelllage: Kennzahlen-Sicht je Mandant | workflow | — |
+| `notification-inbox` | `delivery-cleanup` | Zustell-Outbox: abgebrochener letzter Versuch wird beendet | workflow | — |
+| `notification-inbox` | `delivery-permission` | Zustell-Outbox: Berechtigung vor jedem Versuch prüfen | workflow | — |
+| `notification-inbox` | `delivery-claim-token` | Zustell-Outbox: verspätete Rückmeldung wird abgewiesen | workflow | — |
+| `notification-inbox` | `delivery-receipts` | Zustell-Outbox: fehlendes Receipt wird nach Frist abgeschlossen | workflow | — |
+| `notification-inbox` | `delivery-receipt-token` | Zustell-Outbox: verspätetes Receipt-Ergebnis wird abgewiesen | workflow | — |
+| `notification-inbox` | `email-claim-token` | Entscheidungs-E-Mail: verspäteter Versand wird abgewiesen | workflow | — |
 | `task-lifecycle` | `status-registry` | Status-Registry führt die fünf Kernstatus | db | — |
 | `task-lifecycle` | `create` | Aufgabe anlegen | db | — |
 | `task-lifecycle` | `document-link` | Dokument an Aufgabe hängen und wieder lösen | db | — |
@@ -139,6 +155,25 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 12. Die Wirkungsansicht sortiert Abschaltungen nach Quote, erkennt Push-Lücken und stellt Trigger-Alarme nach oben
 13. Der Tagesüberblick nennt offene Rückfragen einer eigenen Entscheidung samt Alter der ältesten
 14. Teilnehmer-Insert stellt genau eine Einladungs-Versandzeile ein, die der Worker übernimmt und verbucht
+
+### `notification-inbox`
+
+1. Eine Benachrichtigung wird mit Mandant, Typ und Deep-Link-Daten angelegt und ist ungelesen
+2. Als-gelesen-Markieren setzt is_read und read_at und ist erneut lesbar
+3. Zurücksetzen setzt die Benachrichtigung wieder auf ungelesen und leert read_at
+4. Alle clientseitig erzeugten Meldungstypen sind im Büro aktiv vorhanden
+5. Fremde Benachrichtigungen liefern keine Zeilen, und ein Update mit fremdem Nutzerbezug ändert die eigene Zeile nicht
+6. Die mandantengebundene Meldung entsteht im eigenen Mandanten und wird für einen fremden Mandanten mit 42501 abgewiesen
+7. Die Zustell-Outbox legt je Kanal und Zielgerät eine Zeile an, setzt den Status erst nach bestätigtem Versand und wiederholt Fehler mit Backoff
+8. Ein Mobile-Ticket bleibt bis zum Receipt offen; ein Receipt-Fehler beendet die Zustellung und deaktiviert das Gerät
+9. Kritische Meldungen (Frist, Friständerung, Rückzug, Alarm) stoßen die Outbox sofort an, andere warten auf den Cron, und ein zweiter Anstoß sendet dieselbe Zustellung nicht erneut
+10. Die Kennzahlen-Sicht fasst je Mandant offene, in Zustellung befindliche und endgültig fehlgeschlagene Zustellungen zusammen und nennt das Alter der ältesten offenen Zustellung
+11. Eine unbestätigte kritische Meldung wird nach der Kulanzzeit zur roten Warnung; vorher bleibt sie ein Prüfhinweis, und die Schwellen prüft ein reiner Logikschritt
+12. Ein im fünften Versuch abgebrochener Zustellversuch bleibt nicht in Zustellung hängen: Nach Ablauf der Lease wird er endgültig fehlgeschlagen, während ein laufender Versuch und eine Zeile mit Restbudget unangetastet bleiben
+13. Vor jedem Versuch wird die Zustellberechtigung neu geprüft: Nach einem Büroaustritt, abgeschaltetem Push, abgemeldetem Gerät, Gelesen-Status oder einer zurückgezogenen Entscheidung wird nicht gesendet, in Ruhezeiten wird bis zu deren Ende gewartet
+14. Jeder Zustellversuch hat eine eigene Kennung: Eine verspätete Rückmeldung eines älteren Workers wird abgewiesen, nur der laufende Versuch verbucht, und jede Beendigung verbraucht die Kennung
+15. Ein dauerhaft nicht abrufbares Receipt wird nach sechs Stunden als ungeklärt (unknown) abgeschlossen und nicht weiter abgefragt; frische und bestätigte Receipts bleiben unberührt
+16. Auch der Receipt-Abruf hat eine eigene Kennung: Ein verspätetes Receipt-Ergebnis wird abgewiesen, abgeschlossene Receipts bleiben unverändert und ein abgelöster Abruf deaktiviert kein Gerät
 
 ### `task-lifecycle`
 
@@ -493,7 +528,7 @@ Freiwilliger morgendlicher Überblick über alle offenen Entscheidungen einer Pe
 - Keine.
 
 ### `decisions.notification-email` — Entscheidungs-Meldungen per E-Mail
-Stellt Entscheidungs-Meldungen für Personen mit aktiviertem E-Mail-Schalter in eine Outbox und versendet sie über Resend. Der Versand folgt der Zustellfrequenz (gebündelt heißt Digest-Mail, aus heißt keine Einzelmail), stellt während der Ruhezeiten zurück und verbucht Erfolg, Übersprung oder Fehlversuch. Fehlende Adresse und abgeschalteter Schalter werden übersprungen statt als Fehler gezählt.
+Stellt Entscheidungs-Meldungen für Personen mit aktiviertem E-Mail-Schalter in eine Outbox und versendet sie über Resend. Der Versand folgt der Zustellfrequenz (gebündelt heißt Digest-Mail, aus heißt keine Einzelmail), stellt während der Ruhezeiten zurück verbucht Erfolg, Übersprung oder Fehlversuch. Jeder Versand läuft mit eigener Versuchskennung: Nur der laufende Versuch einer Zeile in Bearbeitung verbucht, abgewiesene Rückmeldungen erscheinen getrennt als abgelehnt, und hängende letzte Versuche schließt die Bereinigung vor dem Claim ab. Fehlende Adresse und abgeschalteter Schalter werden übersprungen statt als Fehler gezählt.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -506,10 +541,10 @@ Stellt Entscheidungs-Meldungen für Personen mit aktiviertem E-Mail-Schalter in 
 - **Services:** —
 - **Hooks:** —
 - **Edge Functions:** `dispatch-decision-notification-emails`
-- **Datenbankfunktionen:** `enqueue_decision_notification_email`, `claim_decision_notification_email_dispatches`, `finish_decision_notification_email_dispatch`, `decision_quiet_hours_end_at`, `decision_notification_email_selftest`
+- **Datenbankfunktionen:** `enqueue_decision_notification_email`, `claim_decision_notification_email_dispatches`, `finish_decision_notification_email_dispatch`, `decision_quiet_hours_end_at`, `decision_notification_email_selftest`, `fail_abandoned_decision_notification_email_dispatches`, `dispatch_decision_notification_email_dispatches`, `decision_notification_email_claim_token_selftest`
 - **Tabellen:** `decision_notification_email_dispatches`, `notifications`, `notification_types`, `user_notification_settings`, `decision_notification_preferences`
 - **Abhängigkeiten:** `decisions.notification-digest`
-- **Selbsttests:** `decision-lifecycle`
+- **Selbsttests:** `decision-lifecycle`, `notification-inbox`
 - **Unit-Tests:** —
 - **Integrationstests:** —
 - **Browser-Tests:** —
@@ -519,13 +554,16 @@ Stellt Entscheidungs-Meldungen für Personen mit aktiviertem E-Mail-Schalter in 
 
 - supabase/migrations/20261128254000_decision_notification_email.sql
 - supabase/migrations/20261128255000_decision_notification_email_selftest.sql
+- supabase/migrations/20261128304000_decision_notification_email_claim_token.sql
+- supabase/migrations/20261128304100_decision_notification_email_claim_token_selftest.sql
 - supabase/functions/dispatch-decision-notification-emails/index.ts
 - src/components/notifications/NotificationSettings.tsx
 - src/features/selftest/scenarios/decision-lifecycle.ts
+- src/features/selftest/scenarios/notification-inbox.ts
 
 **Bekannte Einschränkungen**
 
-- Nicht geprüft: echter Resend-Versand, echter Cron-Lauf und die Browserdarstellung. Andere Bereiche als Entscheidungen versenden weiterhin keine E-Mail; dort zeigt die Oberfläche bewusst keinen Schalter.
+- Nicht geprüft: echter Resend-Versand, echter Cron-Lauf und die Browserdarstellung; die Zählung im Worker (abgelehnte Rückmeldungen) hat keinen eigenen Test und setzt auf der geprüften boolean-Rückgabe der Verbuchung auf. Andere Bereiche als Entscheidungen versenden weiterhin keine E-Mail; dort zeigt die Oberfläche bewusst keinen Schalter.
 
 **Offene Prüfpunkte**
 

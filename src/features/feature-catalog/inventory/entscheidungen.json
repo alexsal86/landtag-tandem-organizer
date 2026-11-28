@@ -405,7 +405,7 @@
       "id": "decisions.notification-email",
       "subarea": "Meldungen",
       "name": "Entscheidungs-Meldungen per E-Mail",
-      "description": "Stellt Entscheidungs-Meldungen für Personen mit aktiviertem E-Mail-Schalter in eine Outbox und versendet sie über Resend. Der Versand folgt der Zustellfrequenz (gebündelt heißt Digest-Mail, aus heißt keine Einzelmail), stellt während der Ruhezeiten zurück und verbucht Erfolg, Übersprung oder Fehlversuch. Fehlende Adresse und abgeschalteter Schalter werden übersprungen statt als Fehler gezählt.",
+      "description": "Stellt Entscheidungs-Meldungen für Personen mit aktiviertem E-Mail-Schalter in eine Outbox und versendet sie über Resend. Der Versand folgt der Zustellfrequenz (gebündelt heißt Digest-Mail, aus heißt keine Einzelmail), stellt während der Ruhezeiten zurück verbucht Erfolg, Übersprung oder Fehlversuch. Jeder Versand läuft mit eigener Versuchskennung: Nur der laufende Versuch einer Zeile in Bearbeitung verbucht, abgewiesene Rückmeldungen erscheinen getrennt als abgelehnt, und hängende letzte Versuche schließt die Bereinigung vor dem Claim ab. Fehlende Adresse und abgeschalteter Schalter werden übersprungen statt als Fehler gezählt.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
@@ -414,9 +414,12 @@
       "evidence": [
         "supabase/migrations/20261128254000_decision_notification_email.sql",
         "supabase/migrations/20261128255000_decision_notification_email_selftest.sql",
+        "supabase/migrations/20261128304000_decision_notification_email_claim_token.sql",
+        "supabase/migrations/20261128304100_decision_notification_email_claim_token_selftest.sql",
         "supabase/functions/dispatch-decision-notification-emails/index.ts",
         "src/components/notifications/NotificationSettings.tsx",
-        "src/features/selftest/scenarios/decision-lifecycle.ts"
+        "src/features/selftest/scenarios/decision-lifecycle.ts",
+        "src/features/selftest/scenarios/notification-inbox.ts"
       ],
       "components": [
         "src/components/notifications/NotificationSettings.tsx"
@@ -429,7 +432,10 @@
         "claim_decision_notification_email_dispatches",
         "finish_decision_notification_email_dispatch",
         "decision_quiet_hours_end_at",
-        "decision_notification_email_selftest"
+        "decision_notification_email_selftest",
+        "fail_abandoned_decision_notification_email_dispatches",
+        "dispatch_decision_notification_email_dispatches",
+        "decision_notification_email_claim_token_selftest"
       ],
       "tables": [
         "decision_notification_email_dispatches",
@@ -447,13 +453,14 @@
         "decisions.notification-digest"
       ],
       "scenarios": [
-        "decision-lifecycle"
+        "decision-lifecycle",
+        "notification-inbox"
       ],
       "docs": [
         "docs/decision-notification-email.md"
       ],
       "limitations": [
-        "Nicht geprüft: echter Resend-Versand, echter Cron-Lauf und die Browserdarstellung. Andere Bereiche als Entscheidungen versenden weiterhin keine E-Mail; dort zeigt die Oberfläche bewusst keinen Schalter."
+        "Nicht geprüft: echter Resend-Versand, echter Cron-Lauf und die Browserdarstellung; die Zählung im Worker (abgelehnte Rückmeldungen) hat keinen eigenen Test und setzt auf der geprüften boolean-Rückgabe der Verbuchung auf. Andere Bereiche als Entscheidungen versenden weiterhin keine E-Mail; dort zeigt die Oberfläche bewusst keinen Schalter."
       ]
     },
     {
