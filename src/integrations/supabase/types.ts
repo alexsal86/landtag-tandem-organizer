@@ -19466,6 +19466,10 @@ export type Database = {
         }
         Returns: string
       }
+      create_preparation_followup: {
+        Args: { _point_id?: string; _preparation_id: string }
+        Returns: string
+      }
       create_briefing_follow_up_task: {
         Args: {
           _appointment_id: string
@@ -19701,6 +19705,8 @@ export type Database = {
       notification_delivery_claim_token_selftest: { Args: { p_tenant: string }; Returns: Json }
       notification_delivery_token_required_selftest: { Args: { p_tenant: string }; Returns: Json }
       notification_delivery_receipt_resolution_selftest: { Args: { p_tenant: string }; Returns: Json }
+      notification_delivery_receipt_token_selftest: { Args: { p_tenant: string }; Returns: Json }
+      decision_nudge_selftest: { Args: { p_tenant: string }; Returns: Json }
       decision_notification_email_claim_token_selftest: { Args: { p_tenant: string }; Returns: Json }
       decision_notification_email_expiry_selftest: { Args: { p_tenant: string }; Returns: Json }
       decision_notification_email_membership_selftest: { Args: { p_tenant: string }; Returns: Json }
@@ -20258,6 +20264,14 @@ export type Database = {
       get_globally_shared_user_ids: {
         Args: { _user_id: string }
         Returns: string[]
+      }
+      get_latest_employee_meetings: {
+        Args: { p_employee_ids: string[] }
+        Returns: {
+          employee_id: string
+          meeting_date: string
+          meeting_id: string
+        }[]
       }
       get_latest_selftest_runs: {
         Args: { p_tenant_id: string }
@@ -21754,6 +21768,7 @@ export type Database = {
         }[]
       }
       topic_mention_selftest: { Args: { p_tenant: string }; Returns: Json }
+      topic_catalog_conversion_selftest: { Args: { p_tenant: string }; Returns: Json }
       case_interaction_mention_selftest: { Args: { p_tenant: string }; Returns: Json }
       case_item_access_selftest: { Args: { p_tenant: string }; Returns: Json }
       can_manage_case_item_visibility: {
