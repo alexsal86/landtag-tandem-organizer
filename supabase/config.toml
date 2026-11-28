@@ -220,3 +220,45 @@ verify_jwt = true
 
 [functions.propose-task-from-intake]
 verify_jwt = true
+
+# ── Nachgezogene Klassifikation (bisher ohne Eintrag) ─────────────────────
+# Alle zwölf bleiben bei verify_jwt = true, also beim Plattform-Standard für
+# nicht konfigurierte Bundles: Das Deployment-Verhalten ändert sich dadurch
+# nicht. Jede Funktion schützt sich zusätzlich selbst (Service-Role-Bearer,
+# Nutzer-JWT oder Teilnehmer-Token) – siehe docs/security-function-matrix.md.
+
+[functions.check-egress-anomaly]
+verify_jwt = true
+
+[functions.collect-egress-metrics]
+verify_jwt = true
+
+[functions.dispatch-decision-invitations]
+verify_jwt = true
+
+[functions.extract-photo-data]
+verify_jwt = true
+
+[functions.gdpr-process]
+verify_jwt = true
+
+[functions.get-poll-by-token]
+verify_jwt = true
+
+[functions.register-mobile-push-token]
+verify_jwt = true
+
+[functions.selftest-backup-pointer]
+verify_jwt = true
+
+[functions.social-planner-reminders]
+verify_jwt = true
+
+[functions.submit-poll-response-by-token]
+verify_jwt = true
+
+[functions.sync-dossier-external-sources]
+verify_jwt = true
+
+[functions.transcribe-voice-note]
+verify_jwt = true

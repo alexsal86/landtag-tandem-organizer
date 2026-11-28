@@ -1,6 +1,6 @@
 # Security Function Matrix
 
-Stand: 2026-11-09
+Stand: 2026-11-28
 
 Diese Matrix klassifiziert alle Supabase Edge Functions nach Sicherheitsmodell.
 
@@ -29,6 +29,18 @@ Diese Matrix klassifiziert alle Supabase Edge Functions nach Sicherheitsmodell.
 | dispatch-notification-deliveries   |      false | internal-scheduled | Service-Role-Prüfung; nur Cron (pg_cron jede Minute); beansprucht Outbox-Zeilen atomar und übergibt sie an den Kanal                                                                                                                                             |
 | check-mobile-push-receipts         |      false | internal-scheduled | Service-Role-Prüfung; nur Cron (pg_cron alle 5 Minuten); ruft Expo-Receipts ab und deaktiviert abgemeldete Geräte                                                                                                                                             |
 | dispatch-mobile-push               |       true | internal-scheduled | Service-Role-Prüfung im Handler (Bearer muss exakt SUPABASE_SERVICE_ROLE_KEY entsprechen); Aufruf nur aus dem Zustell-Worker (eine Zustellung = ein Gerät) und den Cron-Dispatchern, nie aus dem Browser; verbucht Ticket/Receipt in der Outbox und deaktiviert Geräte bei DeviceNotRegistered |
+| check-egress-anomaly | true | internal-scheduled | Service-Role-Prüfung (requireServiceRole); liest Egress-Kennzahlen über die Management-API; nur Cron/Administration, nie aus dem Browser |
+| collect-egress-metrics | true | internal-scheduled | Service-Role-Prüfung oder angemeldeter Nutzer mit requireAuth; sammelt Egress-Kennzahlen; kein Rollenwechsel, keine Nutzlast |
+| dispatch-decision-invitations | true | internal-scheduled | Service-Role-Prüfung plus x-decision-dispatch-secret beim Weiterreichen; legt Einladungen und Erinnerungen aus der Datenbank an |
+| extract-photo-data | true | authenticated | Authorization-Header und auth.getUser mit 401 vor jedem Zugriff; liest nur Daten des angemeldeten Nutzers |
+| gdpr-process | true | authenticated | requireAuth vor jedem Schritt; schließt DSGVO-Export/Löschung nur für den Antragsteller bzw. geprüfte Administration ab |
+| get-poll-by-token | true | authenticated | Öffentlich erreichbarer Teilnehmer-Endpunkt: die Plattform verlangt ein gültiges JWT (Anon-Key des Projekts), autorisiert wird über das Teilnehmer-Token in Query/Body; nur lesend |
+| register-mobile-push-token | true | authenticated | Authorization-Header und auth.getUser mit 401; registriert oder entfernt Push-Token ausschließlich für das eigene Konto |
+| selftest-backup-pointer | true | internal-scheduled | Service-Role-Prüfung (requireServiceRole); setzt ausschließlich den Backup-Zeiger über die Management-API |
+| social-planner-reminders | true | internal-scheduled | Service-Role-Prüfung (requireServiceRole); erzeugt Erinnerungen im Social-Planer, nur Scheduler |
+| submit-poll-response-by-token | true | authenticated | Öffentlich erreichbarer Teilnehmer-Endpunkt: Plattform-JWT (Anon-Key) plus Teilnehmer-Token im Body, das gegen poll_participants geprüft wird; schreibt nur eigene Antworten |
+| sync-dossier-external-sources | true | internal-scheduled | Interne Aufrufe mit x-automation-secret, direkte Aufrufe nur mit requireAuth; aktualisiert Dossier-Quellen, keine freie Zielwahl |
+| transcribe-voice-note | true | authenticated | Authorization-Header und auth.getUser mit 401; Transkription nur für angemeldete Nutzer |
 | create-demo-users                 |       true | authenticated      | JWT erforderlich                                                                                                                                                                                          |
 | create-admin-user                 |       true | authenticated      | JWT erforderlich                                                                                                                                                                                          |
 | sync-external-calendar            |       true | authenticated      | JWT erforderlich                                                                                                                                                                                          |
