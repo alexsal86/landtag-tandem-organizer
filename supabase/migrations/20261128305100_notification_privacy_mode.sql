@@ -131,7 +131,13 @@ COMMENT ON FUNCTION public.set_notification_privacy_mode(text) IS
   'Setzt den Vertraulichkeitsmodus der angemeldeten Person (full, generic, hidden). Jeder andere Wert wird mit 22023 abgewiesen.';
 
 -- ── Durchsetzung an der Übergabe an die Kanäle ────────────────────────────
--- Unverändert in Auswahl und Verbuchung; Titel und Text kommen jetzt aus
+-- Grundlage ist die Fassung aus `20261128301000_notification_delivery_claim_token`
+-- (Neuanlage mit `claim_token`), nicht die ältere aus 20261128300000: Jeder
+-- Beanspruchung würfelt weiterhin eine neue Kennung, und die Rückgabe enthält
+-- sie. Sonst könnten die Worker ihr Ergebnis nicht mehr verbuchen, weil
+-- `finish_notification_delivery` eine gültige Kennung verlangt. Auswahl,
+-- Lease, Versuchszähler, Berechtigungsprüfung und Verbuchung bleiben
+-- unverändert; nur Titel und Text kommen zusätzlich aus
 -- `notification_push_text`. Die Meldung selbst bleibt vollständig.
 
 CREATE OR REPLACE FUNCTION public.claim_notification_deliveries(
@@ -149,7 +155,8 @@ RETURNS TABLE (
   title text,
   message text,
   priority text,
-  data jsonb
+  data jsonb,
+  claim_token uuid
 )
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -177,13 +184,15 @@ BEGIN
     SET status = 'processing',
         attempts = d.attempts + 1,
         claimed_at = now(),
+        claim_token = gen_random_uuid(),
         updated_at = now()
     FROM candidate c
     WHERE d.id = c.id
     RETURNING d.*
   )
   SELECT c.id, c.notification_id, c.tenant_id, c.user_id, c.channel, c.target_id,
-         c.attempts, t.title, t.message, n.priority, coalesce(n.data, '{}'::jsonb)
+         c.attempts, t.title, t.message, n.priority, coalesce(n.data, '{}'::jsonb),
+         c.claim_token
   FROM claimed c
   JOIN public.notifications n ON n.id = c.notification_id
   CROSS JOIN LATERAL public.notification_push_text(c.user_id, n.title, n.message) t;
@@ -193,4 +202,4 @@ REVOKE ALL ON FUNCTION public.claim_notification_deliveries(integer, uuid) FROM 
 GRANT EXECUTE ON FUNCTION public.claim_notification_deliveries(integer, uuid) TO service_role;
 
 COMMENT ON FUNCTION public.claim_notification_deliveries(integer, uuid) IS
-  'Beansprucht fällige Zustellungen und liefert Titel und Text bereits nach dem Vertraulichkeitsmodus der Person. Davor prüft sie die Berechtigung erneut.';
+  'Beansprucht fällige Zustellungen mit neuer Claim-Kennung und liefert Titel und Text bereits nach dem Vertraulichkeitsmodus der Person. Davor prüft sie die Berechtigung erneut.';

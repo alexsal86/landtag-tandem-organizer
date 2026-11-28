@@ -25,6 +25,8 @@ DECLARE
   v_in_app_title text;
   v_in_app_message text;
   v_rejected boolean := false;
+  v_finish_ok boolean := false;
+  v_finish_repeat boolean := true;
   v_checks jsonb := '{}'::jsonb;
   v_ok boolean;
 BEGIN
@@ -76,7 +78,7 @@ BEGIN
     VALUES (v_notification_default, p_tenant, v_actor, 'web_push', v_subscription, 'pending', now())
     ON CONFLICT (notification_id, channel, target_id) DO NOTHING;
 
-    SELECT c.title, c.message INTO v_default
+    SELECT c.* INTO v_default
     FROM public.claim_notification_deliveries(10, v_notification_default) c;
 
     v_checks := v_checks || jsonb_build_object(
@@ -105,7 +107,7 @@ BEGIN
     VALUES (v_notification_full, p_tenant, v_actor, 'web_push', v_subscription, 'pending', now())
     ON CONFLICT (notification_id, channel, target_id) DO NOTHING;
 
-    SELECT c.title, c.message INTO v_full
+    SELECT c.* INTO v_full
     FROM public.claim_notification_deliveries(10, v_notification_full) c;
 
     v_checks := v_checks || jsonb_build_object(
@@ -129,7 +131,7 @@ BEGIN
     VALUES (v_notification_hidden, p_tenant, v_actor, 'web_push', v_subscription, 'pending', now())
     ON CONFLICT (notification_id, channel, target_id) DO NOTHING;
 
-    SELECT c.title, c.message INTO v_hidden
+    SELECT c.* INTO v_hidden
     FROM public.claim_notification_deliveries(10, v_notification_hidden) c;
 
     v_checks := v_checks || jsonb_build_object(
@@ -138,6 +140,30 @@ BEGIN
         AND coalesce(v_hidden.message, '') = ''
         AND coalesce((SELECT n.is_read = false AND n.title = 'Vertraulich: Personalie'
                       FROM public.notifications n WHERE n.id = v_notification_hidden), false)
+    );
+
+    -- Die Maskierung darf die Kennung des Zustellversuchs nicht verdrängen:
+    -- Ohne sie könnten die Worker ihr Ergebnis nicht mehr verbuchen.
+    v_checks := v_checks || jsonb_build_object(
+      'claim_token_returned',
+        v_default.claim_token IS NOT NULL
+        AND v_full.claim_token IS NOT NULL
+        AND v_hidden.claim_token IS NOT NULL
+        AND v_default.claim_token <> v_full.claim_token
+        AND v_full.claim_token <> v_hidden.claim_token,
+      'claim_token_stored',
+        coalesce((SELECT d.claim_token = v_hidden.claim_token AND d.status = 'processing'
+                  FROM public.notification_deliveries d
+                  WHERE d.id = v_hidden.delivery_id), false)
+    );
+
+    -- Mit der gelieferten Kennung lässt sich das Ergebnis verbuchen, mit einer
+    -- bereits verbrauchten nicht mehr.
+    v_finish_ok := public.finish_notification_delivery(v_hidden.delivery_id, v_hidden.claim_token, 'sent');
+    v_finish_repeat := public.finish_notification_delivery(v_hidden.delivery_id, v_hidden.claim_token, 'sent');
+
+    v_checks := v_checks || jsonb_build_object(
+      'claim_token_bookable', v_finish_ok AND NOT v_finish_repeat
     );
 
     -- Unbekannter Modus wird abgewiesen und ändert nichts.

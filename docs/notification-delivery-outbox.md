@@ -319,7 +319,12 @@ Schutz gilt am Gerät):
 
 Durchgesetzt wird das an der Übergabe an die Kanäle: `claim_notification_deliveries`
 liefert Titel und Text bereits über `notification_push_text`, Web-Push und Expo
-senden unverändert, was sie bekommen. Die Meldung selbst (`notifications`), die
+senden unverändert, was sie bekommen. Die Maskierung ändert nur diese beiden
+Textspalten: Auswahl, Lease, Versuchszähler, Berechtigungsprüfung und die
+Claim-Kennung bleiben wie in `20261128301000_notification_delivery_claim_token` –
+jeder Beanspruchung würfelt weiterhin `claim_token`, und die Rückgabe enthält ihn.
+Sonst könnte kein Worker sein Ergebnis verbuchen, weil
+`finish_notification_delivery` die Kennung als zweiten Pflichtparameter verlangt. Die Meldung selbst (`notifications`), die
 Inbox und der E-Mail-Versand bleiben vollständig – der Modus betrifft nur die
 Anzeige außerhalb der angemeldeten Sitzung.
 
