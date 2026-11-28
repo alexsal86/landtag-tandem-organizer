@@ -6,6 +6,17 @@ import { ALLOWED_TRANSITIONS, canTransitionStatus, LETTER_STATUSES } from "@/com
 import { CORE_TASK_STATUS_KEYS, missingCoreTaskStatuses, TASK_STATUSES } from "@/components/tasks/types";
 import { canDecide } from "@/features/appointment-requests/logic";
 import { isOnResubmission, MINISTRY_RESPONSE_DAYS, withAutoDeadline, type TriageItem } from "@/features/cases/items/ball";
+import { getMyWorkNavigationTabs, type TabValue } from "@/components/my-work/myWorkTabs";
+import { derivePlannerLoadState } from "@/features/redaktion/components/PlannerBoard/plannerBoardState";
+import { resolvePlannerEditorTarget } from "@/features/redaktion/components/PlannerBoard/editorTarget";
+import {
+  derivePlannerStatus,
+  PLANNER_STATUS_DEFINITIONS,
+  plannerStatusColor,
+  plannerStatusLabel,
+  plannerStatusOptions,
+  toDbPlannerStatus,
+} from "@/features/redaktion/status";
 import { computeCropRect, isCrowdedDay, parseTopicDrop, rescheduleToDay } from "@/features/redaktion/utils/plannerRules";
 import { validateVariant } from "@/features/redaktion/components/PlannerBoard/utils";
 import { approvalOptions, canDecideApproval, changeRequestDueDate } from "@/features/redaktion/approval";
@@ -590,6 +601,96 @@ export const workflowRulesScenario: TestScenario = {
         };
         const ok = Object.values(checks).every(Boolean);
         return { ok, message: ok ? "Freigabe-Regeln korrekt." : "Freigabe-Regel weicht ab.", details: checks };
+      },
+    },
+    {
+      id: "redaktion-zugaenge", label: "Redaktion: Abgeordnete erreichen ihre Freigaben, Jour fixe bleibt Büro", kind: "logic",
+      run: async () => {
+        const tabs: Array<{ value: TabValue }> = [
+          { value: "dashboard" },
+          { value: "jourFixe" },
+          { value: "redaktion" },
+          { value: "tasks" },
+        ];
+        const deputy = getMyWorkNavigationTabs(tabs, true).map((tab) => tab.value);
+        const team = getMyWorkNavigationTabs(tabs, false).map((tab) => tab.value);
+        const checks = {
+          deputySeesRedaktion: deputy.includes("redaktion"),
+          deputyKeepsOrder: deputy.join(",") === "dashboard,redaktion,tasks",
+          deputyHidesJourFixe: !deputy.includes("jourFixe"),
+          teamUnchanged: team.join(",") === tabs.map((tab) => tab.value).join(","),
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return { ok, message: ok ? "Abgeordnete sehen den Reiter Redaktion; die übrige Navigation bleibt unverändert." : "Sichtbarkeit der Redaktions-Reiter weicht ab.", details: checks };
+      },
+    },
+    {
+      id: "redaktion-ladefehler", label: "Redaktion: Ladefehler zeigt Meldung und Wiederholen statt leeres Board", kind: "logic",
+      run: async () => {
+        const checks = {
+          errorInsteadOfEmpty: derivePlannerLoadState({ loading: false, error: "Netzwerkfehler", itemCount: 0 }) === "error",
+          errorInsteadOfReady: derivePlannerLoadState({ loading: false, error: "Netzwerkfehler", itemCount: 3 }) === "error",
+          loadingWithoutError: derivePlannerLoadState({ loading: true, error: null, itemCount: 0 }) === "loading",
+          emptyOnlyWithoutError: derivePlannerLoadState({ loading: false, error: null, itemCount: 0 }) === "empty",
+          readyWithItems: derivePlannerLoadState({ loading: false, error: null, itemCount: 3 }) === "ready",
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return { ok, message: ok ? "Ein Ladefehler gewinnt gegen Leer- und Ladezustand; nur fehlerfrei leere Planungen gelten als leer." : "Ladezustand des Redaktionsboards weicht ab.", details: checks };
+      },
+    },
+    {
+      id: "redaktion-editor-panel", label: "Redaktion: Bearbeiten im Seitenpanel folgt dem gewählten Beitrag", kind: "logic",
+      run: async () => {
+        const items = [{ id: "post-a" }, { id: "post-b" }];
+        const closedWithoutSelection = resolvePlannerEditorTarget(items, null);
+        const opened = resolvePlannerEditorTarget(items, "post-b");
+        const deletedElsewhere = resolvePlannerEditorTarget([], "post-b");
+        const partialId = resolvePlannerEditorTarget(items, "post");
+        const checks = {
+          closedWithoutSelection: !closedWithoutSelection.isOpen && closedWithoutSelection.item === null,
+          opensSelectedPost: opened.isOpen && opened.item?.id === "post-b",
+          closesWhenPostDisappears: !deletedElsewhere.isOpen && deletedElsewhere.item === null,
+          noPartialMatch: !partialId.isOpen,
+          openOnlyWithItem: opened.isOpen === (opened.item !== null),
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return { ok, message: ok ? "Das Bearbeitungs-Panel öffnet nur den gewählten Beitrag und schließt sich, sobald er nicht mehr in der Liste steht." : "Panel-Zustand weicht ab.", details: checks };
+      },
+    },
+    {
+      id: "redaktion-statusquelle", label: "Redaktion: ein Status aus Board, Kalender und Freigabe", kind: "logic",
+      run: async () => {
+        const roundTrip = PLANNER_STATUS_DEFINITIONS.every((definition) => {
+          const db = toDbPlannerStatus(definition.id);
+          return derivePlannerStatus(db.workflow_status, db.approval_state ?? "draft") === definition.id;
+        });
+        const optionFor = (options: ReturnType<typeof plannerStatusOptions>, id: string) =>
+          options.find((option) => option.id === id);
+        const team = plannerStatusOptions({ hasAdminAccess: false, currentApprovalState: "draft" });
+        const admin = plannerStatusOptions({ hasAdminAccess: true, currentApprovalState: "draft" });
+        const teamOnApproved = plannerStatusOptions({ hasAdminAccess: false, currentApprovalState: "approved" });
+        const checks = {
+          statusTableComplete: PLANNER_STATUS_DEFINITIONS.length === 6
+            && new Set(PLANNER_STATUS_DEFINITIONS.map((definition) => definition.id)).size === 6,
+          roundTrip,
+          onePairForReview: toDbPlannerStatus("in_review").workflow_status === "approval"
+            && toDbPlannerStatus("in_review").approval_state === "pending_approval",
+          approveWritesDecision: toDbPlannerStatus("approved").workflow_status === "approval"
+            && toDbPlannerStatus("approved").approval_state === "approved",
+          planningKeepsApproval: toDbPlannerStatus("scheduled").approval_state === undefined
+            && toDbPlannerStatus("published").approval_state === undefined,
+          derivesOnlyWithDecision: derivePlannerStatus("approval", "pending_approval") === "in_review"
+            && derivePlannerStatus("approval", "approved") === "approved",
+          unknownFallsBack: derivePlannerStatus("legacy", "draft") === "ideas"
+            && derivePlannerStatus(null, null) === "ideas",
+          labelsAndColorsComplete: PLANNER_STATUS_DEFINITIONS.every((definition) =>
+            plannerStatusLabel(definition.id).length > 0 && plannerStatusColor(definition.id).length > 0),
+          teamCannotApprove: optionFor(team, "approved")?.disabled === true
+            && optionFor(admin, "approved")?.disabled === false,
+          approvedStaysVisible: optionFor(teamOnApproved, "approved")?.disabled === false,
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return { ok, message: ok ? "Board, Kalender und Editor lesen denselben Status; die Freigabe wird nur noch über diesen Status geschrieben." : "Gemeinsame Statusquelle weicht ab.", details: checks };
       },
     },
     {

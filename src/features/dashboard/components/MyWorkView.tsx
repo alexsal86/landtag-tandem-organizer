@@ -19,7 +19,7 @@ import { NavigationIslandTrack, navigationIslandClass, navigationIslandItemClass
 import { WorkspaceToolbar } from "@/components/layout/WorkspaceToolbar";
 import { MyWorkTabErrorState } from "@/components/my-work/MyWorkTabErrorState";
 import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
-import { MY_WORK_TAB_VISIT_CONTEXTS } from "@/components/my-work/myWorkTabs";
+import { getMyWorkNavigationTabs, MY_WORK_TAB_VISIT_CONTEXTS } from "@/components/my-work/myWorkTabs";
 import { useMyWorkActiveTab } from "@/components/my-work/hooks/useMyWorkActiveTab";
 import { useMyWorkShellData } from "@/components/my-work/hooks/useMyWorkShellData";
 import { trackPageVisit } from "@/hooks/useRecentlyVisited";
@@ -55,9 +55,7 @@ export function MyWorkView() {
   });
 
 
-  const navigationTabs = isDeputyView
-    ? visibleTabs.filter(tab => tab.value !== "jourFixe" && tab.value !== "redaktion")
-    : visibleTabs;
+  const navigationTabs = getMyWorkNavigationTabs(visibleTabs, isDeputyView);
 
   const { newCounts, markTabAsVisited, refreshCounts } = useMyWorkNewCounts();
   const { openApprovals, isEnabled: isRedaktionEnabled } = useOpenApprovalCount();

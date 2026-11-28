@@ -3133,6 +3133,22 @@
               "label": "Redaktion: Freigabe nur durch Leitung, Änderungswunsch mit Frist"
             },
             {
+              "id": "redaktion-zugaenge",
+              "label": "Redaktion: Abgeordnete erreichen ihre Freigaben, Jour fixe bleibt Büro"
+            },
+            {
+              "id": "redaktion-ladefehler",
+              "label": "Redaktion: Ladefehler zeigt Meldung und Wiederholen statt leeres Board"
+            },
+            {
+              "id": "redaktion-editor-panel",
+              "label": "Redaktion: Bearbeiten im Seitenpanel folgt dem gewählten Beitrag"
+            },
+            {
+              "id": "redaktion-statusquelle",
+              "label": "Redaktion: ein Status aus Board, Kalender und Freigabe"
+            },
+            {
               "id": "topic-entity-junctions",
               "label": "Zentrale Themen: Kontakte, Dokumente und Fallakten nutzen Junctions"
             },

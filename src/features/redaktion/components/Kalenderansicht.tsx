@@ -6,31 +6,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { SocialPlannerItem, PlannerWorkflowStatus } from "@/features/redaktion/hooks/useSocialPlannerItems";
+import type { SocialPlannerItem } from "@/features/redaktion/hooks/useSocialPlannerItems";
+import { plannerStatusColor, plannerStatusLabel } from "@/features/redaktion/status";
 import type { PlannerNote } from "@/features/redaktion/hooks/usePlannerNotes";
 import { type SpecialDay } from "@/utils/dashboard/specialDays";
 import { PlannerCalendarGrid } from "./PlannerCalendarGrid";
 import { PLANNER_ITEM_MIME } from "./PlannerPostCard";
 import { rescheduleToDay } from "@/features/redaktion/utils/plannerRules";
 import { notify } from "@/lib/notify";
-
-const STATUS_COLORS: Record<PlannerWorkflowStatus, string> = {
-  ideas: "hsl(var(--muted-foreground))",
-  in_progress: "hsl(var(--primary))",
-  in_review: "hsl(35 90% 50%)",
-  approved: "hsl(142 70% 45%)",
-  scheduled: "hsl(262 80% 55%)",
-  published: "hsl(142 70% 35%)",
-};
-
-const STATUS_LABELS: Record<PlannerWorkflowStatus, string> = {
-  ideas: "Idee",
-  in_progress: "In Arbeit",
-  in_review: "In Freigabe",
-  approved: "Freigegeben",
-  scheduled: "Geplant",
-  published: "Veröffentlicht",
-};
 
 function inferFormatType(item: SocialPlannerItem): "story" | "feed" | "other" {
   const normalized = [item.format, item.topic, item.draft_text].filter(Boolean).join(" ").toLowerCase();
@@ -164,8 +147,8 @@ export function Kalenderansicht({ items, onUpdateSchedule, onEditItem, onCreateA
                 <div className="space-y-1">
                   <p className="font-medium leading-tight">{item.topic}</p>
                   <div className="flex items-center gap-1">
-                    <Badge variant="secondary" className="text-[10px]" style={{ backgroundColor: STATUS_COLORS[item.workflow_status], color: "white" }}>
-                      {STATUS_LABELS[item.workflow_status]}
+                    <Badge variant="secondary" className="text-[10px]" style={{ backgroundColor: plannerStatusColor(item.workflow_status), color: "white" }}>
+                      {plannerStatusLabel(item.workflow_status)}
                     </Badge>
                     <Badge variant="outline" className="text-[10px]">{inferFormatType(item) === "story" ? "Story" : inferFormatType(item) === "feed" ? "Feed" : "Format offen"}</Badge>
                     {item.content_pillar && <Badge variant="secondary" className="text-[10px]">{item.content_pillar}</Badge>}

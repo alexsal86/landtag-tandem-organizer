@@ -5,8 +5,9 @@ import { useTenant } from "@/hooks/useTenant";
 import { useCurrentProfileId } from "@/hooks/useCurrentProfileId";
 import { getErrorMessage } from "@/utils/errorHandler";
 import type { Database, Json } from "@/integrations/supabase/types";
+import { derivePlannerStatus, toDbPlannerStatus, type PlannerWorkflowStatus } from "@/features/redaktion/status";
 
-export type PlannerWorkflowStatus = "ideas" | "in_progress" | "in_review" | "approved" | "scheduled" | "published";
+export type { PlannerWorkflowStatus } from "@/features/redaktion/status";
 
 export interface SocialPlannerItem {
   id: string;
@@ -75,40 +76,6 @@ export interface SocialContentVariant {
   published_at?: string | null;
 }
 
-// DB workflow_status values: idea, draft, approval, scheduled, published
-// UI workflow_status values: ideas, in_progress, in_review, approved, scheduled, published
-const STATUS_FROM_DB: Record<string, PlannerWorkflowStatus> = {
-  idea: "ideas",
-  draft: "in_progress",
-  approval: "in_review", // default; refined by approval_state below
-  scheduled: "scheduled",
-  published: "published",
-};
-
-const STATUS_TO_DB: Record<PlannerWorkflowStatus, string> = {
-  ideas: "idea",
-  in_progress: "draft",
-  in_review: "approval",
-  approved: "approval",
-  scheduled: "scheduled",
-  published: "published",
-};
-
-// DB approval_state values: draft, pending_approval, approved, rejected
-const APPROVAL_TO_DB: Record<PlannerWorkflowStatus, string | undefined> = {
-  ideas: undefined,
-  in_progress: undefined,
-  in_review: "pending_approval",
-  approved: "approved",
-  scheduled: undefined,
-  published: undefined,
-};
-
-function deriveUiStatus(dbWorkflowStatus: string, dbApprovalState: string): PlannerWorkflowStatus {
-  if (dbWorkflowStatus === "approval" && dbApprovalState === "approved") return "approved";
-  return STATUS_FROM_DB[dbWorkflowStatus] || "ideas";
-}
-
 export function useSocialPlannerItems() {
   const { user } = useAuth();
   const { currentTenant } = useTenant();
@@ -116,17 +83,20 @@ export function useSocialPlannerItems() {
   const [items, setItems] = useState<SocialPlannerItem[]>([]);
   const [channels, setChannels] = useState<PlannerChannel[]>([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const loadItems = useCallback(async () => {
     if (!user?.id || !currentTenant?.id) {
       setItems([]);
       setChannels([]);
+      setError(null);
       setLoading(false);
       return;
     }
 
     try {
       setLoading(true);
+      setError(null);
 
       const [
         { data: itemRows, error: itemError },
@@ -255,7 +225,7 @@ export function useSocialPlannerItems() {
             campaign_start_date: campaignData?.start_date || null,
             campaign_end_date: campaignData?.end_date || null,
             content_pillar: row.content_pillar || topicData?.content_pillar || null,
-            workflow_status: deriveUiStatus(row.workflow_status, row.approval_state),
+            workflow_status: derivePlannerStatus(row.workflow_status, row.approval_state),
             approval_state: row.approval_state || "draft",
             approved_at: row.approved_at ?? null,
             approved_by_name: row.approved_by ? approverNameById.get(row.approved_by) ?? null : null,
@@ -290,7 +260,9 @@ export function useSocialPlannerItems() {
         }),
       );
     } catch (error) {
-      console.error("Error loading social planner items:", getErrorMessage(error), error);
+      const message = getErrorMessage(error);
+      console.error("Error loading social planner items:", message, error);
+      setError(message);
     } finally {
       setLoading(false);
     }
@@ -329,6 +301,7 @@ export function useSocialPlannerItems() {
       if (!user?.id || !currentTenant?.id || !profileId) throw new Error("Anmeldung oder aktives Team fehlt. Bitte erneut anmelden.");
 
       const uiStatus = payload.workflow_status || "ideas";
+      const dbStatus = toDbPlannerStatus(uiStatus);
       const id = crypto.randomUUID();
       const { error } = await supabase
         .from("social_content_items")
@@ -337,8 +310,8 @@ export function useSocialPlannerItems() {
           tenant_id: currentTenant.id,
           created_by: profileId,
           topic_backlog_id: payload.topic_backlog_id,
-          workflow_status: STATUS_TO_DB[uiStatus],
-          approval_state: APPROVAL_TO_DB[uiStatus] || payload.approval_state || "draft",
+          workflow_status: dbStatus.workflow_status,
+          approval_state: dbStatus.approval_state ?? payload.approval_state ?? "draft",
           format: payload.format || null,
           content_goal: payload.content_goal || null,
           format_variant: payload.format_variant || payload.format || null,
@@ -419,9 +392,9 @@ export function useSocialPlannerItems() {
     const dbPatch: Database["public"]["Tables"]["social_content_items"]["Update"] = {};
 
     if (patch.workflow_status) {
-      dbPatch.workflow_status = STATUS_TO_DB[patch.workflow_status];
-      const approvalForStatus = APPROVAL_TO_DB[patch.workflow_status];
-      if (approvalForStatus) dbPatch.approval_state = approvalForStatus;
+      const dbStatus = toDbPlannerStatus(patch.workflow_status);
+      dbPatch.workflow_status = dbStatus.workflow_status;
+      if (dbStatus.approval_state) dbPatch.approval_state = dbStatus.approval_state;
     }
     if (typeof patch.approval_state !== "undefined") dbPatch.approval_state = patch.approval_state;
     if (typeof patch.responsible_user_id !== "undefined") dbPatch.responsible_user_id = patch.responsible_user_id;
@@ -645,6 +618,7 @@ export function useSocialPlannerItems() {
       items,
       channels,
       loading,
+      error,
       loadItems,
       createItem,
       updateItem,
@@ -652,6 +626,6 @@ export function useSocialPlannerItems() {
       deleteItem,
       reassignTopic,
     }),
-    [items, channels, loading, loadItems, createItem, updateItem, updateItemChannels, deleteItem, reassignTopic],
+    [items, channels, loading, error, loadItems, createItem, updateItem, updateItemChannels, deleteItem, reassignTopic],
   );
 }

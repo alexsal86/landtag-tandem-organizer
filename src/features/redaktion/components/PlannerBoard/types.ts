@@ -19,7 +19,8 @@ export type SocialPlannerDraftPayload = {
   notes: string | null;
   responsible_user_id: string | null;
   scheduled_for: string | null;
-  approval_state: string;
+  /** Wird nicht mehr einzeln gesetzt: der Status bestimmt das Datenbankpaar. */
+  approval_state?: string;
   workflow_status: PlannerWorkflowStatus;
   hashtags: string[];
   hashtags_in_comment: boolean;

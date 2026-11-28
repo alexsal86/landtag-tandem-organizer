@@ -4,6 +4,7 @@ import { Instagram, Facebook, Linkedin, Twitter } from "@/components/icons/Socia
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
 import type { SocialPlannerItem } from "@/features/redaktion/hooks/useSocialPlannerItems";
+import { plannerStatusColor, plannerStatusLabel } from "@/features/redaktion/status";
 
 const CHANNEL_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   instagram: Instagram,
@@ -12,24 +13,6 @@ const CHANNEL_ICONS: Record<string, React.ComponentType<{ className?: string }>>
   x: Twitter,
   twitter: Twitter,
   newsletter: Mail,
-};
-
-const STATUS_COLORS: Record<string, string> = {
-  ideas: "hsl(var(--muted-foreground))",
-  in_progress: "hsl(var(--primary))",
-  in_review: "hsl(35 90% 50%)",
-  approved: "hsl(142 70% 45%)",
-  scheduled: "hsl(262 80% 55%)",
-  published: "hsl(142 70% 35%)",
-};
-
-const STATUS_LABELS: Record<string, string> = {
-  ideas: "Idee",
-  in_progress: "In Arbeit",
-  in_review: "In Freigabe",
-  approved: "Freigegeben",
-  scheduled: "Geplant",
-  published: "Veröffentlicht",
 };
 
 export const PLANNER_ITEM_MIME = "application/x-planner-item";
@@ -113,8 +96,8 @@ export const PlannerPostCard = memo(function PlannerPostCard({ item, onClick }: 
       {/* Status and responsible person below the post content. */}
       <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[10px] leading-snug text-muted-foreground">
         <span className="inline-flex items-center gap-1">
-          <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: STATUS_COLORS[item.workflow_status] }} aria-hidden="true" />
-          {STATUS_LABELS[item.workflow_status] || item.workflow_status}
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: plannerStatusColor(item.workflow_status) }} aria-hidden="true" />
+          {plannerStatusLabel(item.workflow_status)}
         </span>
         <span aria-hidden="true">·</span>
         <span className="min-w-0 break-words">{item.responsible_user_name || (item.responsible_user_id ? "Zugewiesen" : "Nicht zugewiesen")}</span>

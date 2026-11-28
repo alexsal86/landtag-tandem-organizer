@@ -1,9 +1,10 @@
 import { type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Filter, Plus } from "lucide-react";
+import { AlertTriangle, Check, Filter, Plus } from "lucide-react";
 import { format } from "date-fns";
 import { useSearchParams } from "react-router-dom";
 import { Kalenderansicht } from "../Kalenderansicht";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent } from "@/components/ui/card";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -11,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { useTenantUsers } from "@/hooks/useTenantUsers";
 import { toast } from "@/hooks/use-toast";
 import {
@@ -31,6 +33,8 @@ import {
 } from "./constants";
 import type { PlannerFormatFilter, SocialPlannerDraftPayload } from "./types";
 import { inferFormatType } from "./utils";
+import { derivePlannerLoadState } from "./plannerBoardState";
+import { resolvePlannerEditorTarget } from "./editorTarget";
 import { getErrorMessage } from "@/utils/errorHandler";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
@@ -51,7 +55,7 @@ export function PlannerBoard({ specialDays = [], topicSidebar }: PlannerBoardPro
   const { users } = useTenantUsers();
   const { topics, createTopic } = useTopicBacklog();
   const { campaigns } = useSocialCampaigns();
-  const { items, channels, loading, loadItems, updateItem, createItem, deleteItem, reassignTopic } = useSocialPlannerItems();
+  const { items, channels, loading, error: loadError, loadItems, updateItem, createItem, deleteItem, reassignTopic } = useSocialPlannerItems();
   const { notes, createNote, updateNote, deleteNote } = usePlannerNotes();
   debugConsole.log("[PlannerBoard] render", { hasUsers: !!users, topicsCount: topics?.length, itemsCount: items?.length, channelsCount: channels?.length, loading });
 
@@ -65,7 +69,6 @@ export function PlannerBoard({ specialDays = [], topicSidebar }: PlannerBoardPro
   const [sortBy, setSortBy] = useState<(typeof SORT_OPTIONS)[number]["value"]>("scheduled");
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
-  const [editScrollRequest, setEditScrollRequest] = useState(0);
   const [deleteItemId, setDeleteItemId] = useState<string | null>(null);
   const [createTemplate, setCreateTemplate] = useState("none");
   const [createTopicId, setCreateTopicId] = useState<string | null>(null);
@@ -78,10 +81,8 @@ export function PlannerBoard({ specialDays = [], topicSidebar }: PlannerBoardPro
   const skipCreateFocusRestore = useRef(false);
   const pendingTopicDrops = useRef(new Set<string>());
 
-  const editingItem = useMemo(
-    () => items.find((item) => item.id === editingItemId) || null,
-    [editingItemId, items],
-  );
+  const editorTarget = resolvePlannerEditorTarget(items, editingItemId);
+  const editingItem = editorTarget.item;
   const deleteCandidate = useMemo(
     () => items.find((item) => item.id === deleteItemId) || null,
     [deleteItemId, items],
@@ -202,7 +203,6 @@ export function PlannerBoard({ specialDays = [], topicSidebar }: PlannerBoardPro
 
       skipCreateFocusRestore.current = true;
       setEditingItemId(createdItem.id);
-      setEditScrollRequest((request) => request + 1);
       setIsCreateDialogOpen(false);
       resetCreateDialog();
       notify.success("Inhalt angelegt");
@@ -284,6 +284,8 @@ export function PlannerBoard({ specialDays = [], topicSidebar }: PlannerBoardPro
 
   const hasActiveFilters = channelFilter !== "all" || ownerFilter !== "all" || statusFilter !== "all" || formatFilter !== "all" || campaignFilter !== "all" || pillarFilter !== "all" || tagSearch.trim().length > 0 || sortBy !== "scheduled";
 
+  const loadState = derivePlannerLoadState({ loading, error: loadError, itemCount: items.length });
+
   useEffect(() => {
     const highlightId = searchParams.get("highlight");
     if (!highlightId || items.length === 0) return;
@@ -327,10 +329,7 @@ export function PlannerBoard({ specialDays = [], topicSidebar }: PlannerBoardPro
           onDropTopic={(topicId, date) => { void handleTopicDrop(topicId, date); }}
           items={filteredItems}
           onUpdateSchedule={handleCalendarScheduleUpdate}
-          onEditItem={(itemId) => {
-            setEditingItemId(itemId);
-            setEditScrollRequest((request) => request + 1);
-          }}
+          onEditItem={(itemId) => setEditingItemId(itemId)}
           onCreateAtSlot={(date) => {
             resetCreateDialog();
             setCreateScheduledDate(format(date, "yyyy-MM-dd"));
@@ -420,34 +419,67 @@ export function PlannerBoard({ specialDays = [], topicSidebar }: PlannerBoardPro
           )}
         />
 
-        {loading && <p className="mt-3 text-xs text-muted-foreground">Lade Social-Planer…</p>}
+        {loadState === "loading" && <p className="mt-3 text-xs text-muted-foreground">Lade Social-Planer…</p>}
+        {loadState === "error" && (
+          <Alert variant="destructive" className="mt-3">
+            <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+            <AlertTitle>Social-Planer konnte nicht geladen werden</AlertTitle>
+            <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+              <span>{loadError}</span>
+              <Button size="sm" variant="outline" disabled={loading} onClick={() => void loadItems()}>
+                Erneut laden
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
+        {loadState === "empty" && (
+          <p className="mt-3 text-sm text-muted-foreground">
+            Noch keine Beiträge geplant. Lege mit „Neuer Inhalt“ den ersten Beitrag an.
+          </p>
+        )}
       </CardContent>
       </Card>
 
       {topicSidebar && <aside aria-label="Themenspeicher" className={workspaceStyles.sidebar}>{topicSidebar}</aside>}
-      {editingItem && (
-        <aside aria-label="Beitrag bearbeiten" className={topicSidebar ? workspaceStyles.editor : "w-full min-w-0"}>
-        <Suspense fallback={<div className="rounded-lg border bg-card p-6" role="status">Lade Beitragsbearbeitung…</div>}>
-          <SocialPlannerEditPanel
-            key={editingItem.id}
-            item={editingItem}
-            scrollRequest={editScrollRequest}
-            open={editingItem !== null}
-            users={users}
-            channels={channels}
-            campaigns={campaigns}
-            tagSuggestions={allTagSuggestions}
-            topics={topics}
-            onReassignTopic={reassignTopic}
-            onOpenChange={(open) => {
-              if (!open) setEditingItemId(null);
-            }}
-            onSave={handleSaveItem}
-            onApprovalChanged={loadItems}
-          />
-        </Suspense>
-        </aside>
-      )}
+
+      {/* Bearbeiten als eigenes Seitenpanel statt als Block unter dem Kalender. */}
+      <Sheet
+        open={editorTarget.isOpen}
+        onOpenChange={(open) => {
+          if (!open) setEditingItemId(null);
+        }}
+      >
+        {editingItem && (
+          <SheetContent
+            side="right"
+            className="flex w-full flex-col gap-0 overflow-y-auto border-l p-0 sm:max-w-3xl xl:max-w-4xl"
+          >
+            <SheetTitle className="sr-only">Beitrag bearbeiten</SheetTitle>
+            <SheetDescription className="sr-only">
+              Inhalte, Briefing und Freigabe des gewählten Beitrags pflegen.
+            </SheetDescription>
+            <Suspense fallback={<div className="p-6" role="status">Lade Beitragsbearbeitung…</div>}>
+              <SocialPlannerEditPanel
+                key={editingItem.id}
+                item={editingItem}
+                open
+                panelMode
+                users={users}
+                channels={channels}
+                campaigns={campaigns}
+                tagSuggestions={allTagSuggestions}
+                topics={topics}
+                onReassignTopic={reassignTopic}
+                onOpenChange={(open) => {
+                  if (!open) setEditingItemId(null);
+                }}
+                onSave={handleSaveItem}
+                onApprovalChanged={loadItems}
+              />
+            </Suspense>
+          </SheetContent>
+        )}
+      </Sheet>
 
       <AlertDialog open={!!deleteCandidate} onOpenChange={(open) => { if (!open) setDeleteItemId(null); }}>
         <AlertDialogContent>

@@ -1,13 +1,8 @@
-import type { PlannerWorkflowStatus, SocialContentMediaType, SocialContentPlatformStatus } from "@/features/redaktion/hooks/useSocialPlannerItems";
+import type { SocialContentMediaType, SocialContentPlatformStatus } from "@/features/redaktion/hooks/useSocialPlannerItems";
+import { PLANNER_STATUS_DEFINITIONS } from "@/features/redaktion/status";
 
-export const STATUS_COLUMNS: Array<{ id: PlannerWorkflowStatus; title: string }> = [
-  { id: "ideas", title: "Ideen" },
-  { id: "in_progress", title: "In Arbeit" },
-  { id: "in_review", title: "In Freigabe" },
-  { id: "approved", title: "Freigegeben" },
-  { id: "scheduled", title: "Geplant" },
-  { id: "published", title: "Veröffentlicht" },
-];
+/** Board-Spalten und Statusfilter – direkt aus der gemeinsamen Statusquelle. */
+export const STATUS_COLUMNS = PLANNER_STATUS_DEFINITIONS.map(({ id, title }) => ({ id, title }));
 
 export const SORT_OPTIONS = [
   { value: "scheduled", label: "Veröffentlichungsfenster" },
@@ -17,13 +12,6 @@ export const SORT_OPTIONS = [
 ] as const;
 
 export const CONTENT_PILLAR_OPTIONS = ["informieren", "mobilisieren", "service"] as const;
-
-export const APPROVAL_LABELS: Record<string, string> = {
-  draft: "Entwurf",
-  pending_approval: "Angefragt",
-  approved: "Freigegeben",
-  rejected: "Abgelehnt",
-};
 
 export const CONTENT_GOAL_OPTIONS = [
   "informieren",

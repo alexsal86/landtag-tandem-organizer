@@ -1,7 +1,7 @@
 import { format } from "date-fns";
 import { de } from "date-fns/locale";
 import styles from "./SocialPlannerEditPanel.module.css";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { CalendarDays, CheckCircle2, CheckSquare, ClipboardList, Lock, MessageSquare, Pencil, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -21,13 +21,11 @@ import {
 } from "@/features/redaktion/hooks/useSocialPlannerItems";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  APPROVAL_LABELS,
   ASSET_OPTIONS,
   CONTENT_GOAL_OPTIONS,
   CONTENT_PILLAR_OPTIONS,
   FORMAT_VARIANT_CHAR_LIMITS,
   FORMAT_VARIANT_OPTIONS,
-  STATUS_COLUMNS,
   TEMPLATE_OPTIONS,
 } from "./constants";
 import type { SocialPlannerDraftPayload, SocialPlannerTemplateId } from "./types";
@@ -35,7 +33,8 @@ import { validateVariant, applyTemplateToState } from "./utils";
 import { BriefingGroup } from "./BriefingGroup";
 import { ComposerSection } from "./ComposerSection";
 import { ImageCropDialog } from "./ImageCropDialog";
-import { approvalOptions, isApprovalLocked } from "@/features/redaktion/approval";
+import { isApprovalLocked } from "@/features/redaktion/approval";
+import { plannerStatusOptions, plannerStatusTitle } from "@/features/redaktion/status";
 import { useResolvedUserRole } from "@/hooks/useResolvedUserRole";
 import { effectiveCaption } from "@/features/redaktion/utils/plannerRules";
 import { HashtagSetPicker } from "./HashtagSetPicker";
@@ -48,7 +47,8 @@ import { notify } from "@/lib/notify";
 export interface SocialPlannerEditPanelProps {
   item: SocialPlannerItem | null;
   open: boolean;
-  scrollRequest?: number;
+  /** Im Seitenpanel: ohne eigene Karte, mit fest stehender Aktionsleiste. */
+  panelMode?: boolean;
   users: Array<{ id: string; display_name: string }>;
   channels: Array<{ id: string; name: string; slug: string }>;
   campaigns: Array<{ id: string; name: string }>;
@@ -62,22 +62,9 @@ export interface SocialPlannerEditPanelProps {
   onApprovalChanged?: () => Promise<void> | void;
 }
 
-export default function SocialPlannerEditPanel({ item, open, scrollRequest = 0, users, channels, campaigns, tagSuggestions, topics, onOpenChange, onSave, onReassignTopic, onApprovalChanged }: SocialPlannerEditPanelProps) {
+export default function SocialPlannerEditPanel({ item, open, panelMode = false, users, channels, campaigns, tagSuggestions, topics, onOpenChange, onSave, onReassignTopic, onApprovalChanged }: SocialPlannerEditPanelProps) {
   const { user } = useAuth();
   const { hasAdminAccess } = useResolvedUserRole();
-  const panelRef = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    if (!open || !item?.id) return;
-    // Wait until the lazy-loaded editor occupies its full space before scrolling.
-    const frame = window.requestAnimationFrame(() => {
-      panelRef.current?.scrollIntoView({
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-        block: "start",
-      });
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [open, item?.id, scrollRequest]);
 
   const [selectedTemplate, setSelectedTemplate] = useState<string>("none");
   const [topic, setTopic] = useState("");
@@ -97,7 +84,6 @@ export default function SocialPlannerEditPanel({ item, open, scrollRequest = 0, 
   const [notesValue, setNotesValue] = useState("");
   const [responsibleUserId, setResponsibleUserId] = useState<string>("none");
   const [scheduledDate, setScheduledDate] = useState("");
-  const [approvalState, setApprovalState] = useState("draft");
   const [workflowStatus, setWorkflowStatus] = useState<PlannerWorkflowStatus>("ideas");
   const [hashtags, setHashtags] = useState<string[]>([]);
   const [hashtagsInComment, setHashtagsInComment] = useState(false);
@@ -138,7 +124,6 @@ export default function SocialPlannerEditPanel({ item, open, scrollRequest = 0, 
     setNotesValue(item.notes || "");
     setResponsibleUserId(item.responsible_user_id || "none");
     setScheduledDate(item.scheduled_for ? item.scheduled_for.slice(0, 16) : "");
-    setApprovalState(item.approval_state || "draft");
     setWorkflowStatus(item.workflow_status);
     setHashtags(item.hashtags || []);
     setHashtagsInComment(item.hashtags_in_comment ?? false);
@@ -281,7 +266,6 @@ export default function SocialPlannerEditPanel({ item, open, scrollRequest = 0, 
         notes: notesValue.trim() || null,
         responsible_user_id: responsibleUserId === "none" ? null : responsibleUserId,
         scheduled_for: scheduledDate ? new Date(scheduledDate).toISOString() : null,
-        approval_state: approvalState,
         workflow_status: workflowStatus,
         hashtags,
         hashtags_in_comment: hashtagsInComment,
@@ -297,7 +281,7 @@ export default function SocialPlannerEditPanel({ item, open, scrollRequest = 0, 
     } finally {
       setIsSaving(false);
     }
-  }, [item, topic, tagsValue, selectedChannels, formatValue, contentGoal, formatVariant, assetRequirements, approvalRequired, publishLink, performanceNotes, hookValue, coreMessage, draftText, ctaValue, notesValue, responsibleUserId, scheduledDate, approvalState, workflowStatus, hashtags, hashtagsInComment, altText, imageUrl, variantsByChannel, campaignId, contentPillar, channels, onSave, onOpenChange]);
+  }, [item, topic, tagsValue, selectedChannels, formatValue, contentGoal, formatVariant, assetRequirements, approvalRequired, publishLink, performanceNotes, hookValue, coreMessage, draftText, ctaValue, notesValue, responsibleUserId, scheduledDate, workflowStatus, hashtags, hashtagsInComment, altText, imageUrl, variantsByChannel, campaignId, contentPillar, channels, onSave, onOpenChange]);
 
   const handleReassignTopic = useCallback(async () => {
     if (!item || reassignTopicId === "none") return;
@@ -315,16 +299,23 @@ export default function SocialPlannerEditPanel({ item, open, scrollRequest = 0, 
 
   if (!open || !item) return null;
 
+  // Eine Statusquelle: der gespeicherte Freigabezustand wird nur gelesen, geschrieben wird
+  // ausschließlich über den gewählten Status (workflow_status + approval_state zusammen).
+  const approvalState = item.approval_state || "draft";
   const approvalLocked = isApprovalLocked(hasAdminAccess, approvalState);
+  const statusOptions = plannerStatusOptions({ hasAdminAccess, currentApprovalState: approvalState });
 
   return (
     <>
-      <section ref={panelRef} className={cn(styles.editor, "scroll-mt-4 rounded-2xl border bg-card text-card-foreground shadow-sm")}>
+      <section className={cn(
+        styles.editor,
+        panelMode ? "flex min-h-full flex-col bg-card text-card-foreground" : "scroll-mt-4 rounded-2xl border bg-card text-card-foreground shadow-sm",
+      )}>
         <header className="flex items-start justify-between gap-3 px-6 pt-5">
           <div>
           <div className="mb-1 flex flex-wrap items-center gap-2">
             <h2 className="text-xl font-semibold">Beitrag bearbeiten</h2>
-            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">{STATUS_COLUMNS.find((status) => status.id === workflowStatus)?.title}</span>
+            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">{plannerStatusTitle(workflowStatus)}</span>
             {scheduledDate && <span className="rounded-full border bg-muted/40 px-2 py-0.5 text-xs text-muted-foreground">{format(new Date(scheduledDate), "EEE, d. MMM", { locale: de })}</span>}
           </div>
           <p className="text-sm text-muted-foreground">
@@ -587,12 +578,14 @@ export default function SocialPlannerEditPanel({ item, open, scrollRequest = 0, 
             </div>
 
             <div className="space-y-2">
-              <Label>Freigabestatus</Label>
-              <Select value={approvalState} onValueChange={setApprovalState} disabled={approvalLocked}>
-                <SelectTrigger><SelectValue placeholder="Freigabestatus wählen" /></SelectTrigger>
+              <Label>Status</Label>
+              <Select value={workflowStatus} onValueChange={(value) => setWorkflowStatus(value as PlannerWorkflowStatus)} disabled={approvalLocked}>
+                <SelectTrigger><SelectValue placeholder="Status wählen" /></SelectTrigger>
                 <SelectContent>
-                  {approvalOptions(hasAdminAccess, approvalState).map((value) => (
-                    <SelectItem key={value} value={value}>{APPROVAL_LABELS[value] ?? value}</SelectItem>
+                  {statusOptions.map((status) => (
+                    <SelectItem key={status.id} value={status.id} disabled={status.disabled}>
+                      {status.title}
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -600,8 +593,8 @@ export default function SocialPlannerEditPanel({ item, open, scrollRequest = 0, 
                 {approvalLocked
                   ? "Freigabe ist bestätigt und gesperrt – nur Büroleitung oder Abgeordnete können sie zurücknehmen."
                   : hasAdminAccess
-                    ? "Du entscheidest über die Freigabe; wer und wann wird automatisch protokolliert."
-                    : "Du reichst zur Freigabe ein oder nimmst zurück auf Entwurf. Entscheiden Büroleitung und Abgeordnete."}
+                    ? "Der Status führt Board- und Freigabestand zusammen; Freigabe und Rücknahme werden protokolliert."
+                    : "„In Freigabe“ reicht ein, „In Arbeit“ oder „Ideen“ nimmt zurück. Freigeben entscheiden Büroleitung und Abgeordnete."}
               </p>
               {approvalState === "approved" && item.approved_at && (
                 <p className="flex items-center gap-1 text-xs text-muted-foreground">
@@ -609,20 +602,6 @@ export default function SocialPlannerEditPanel({ item, open, scrollRequest = 0, 
                   Freigegeben{item.approved_by_name ? ` von ${item.approved_by_name}` : ""} am {format(new Date(item.approved_at), "dd.MM.yyyy HH:mm", { locale: de })}
                 </p>
               )}
-            </div>
-
-            <div className="space-y-2">
-              <Label>Status im Board</Label>
-              <Select value={workflowStatus} onValueChange={(value) => setWorkflowStatus(value as PlannerWorkflowStatus)} disabled={approvalLocked}>
-                <SelectTrigger><SelectValue placeholder="Status wählen" /></SelectTrigger>
-                <SelectContent>
-                  {STATUS_COLUMNS.map((status) => (
-                    <SelectItem key={status.id} value={status.id} disabled={status.id === "approved" && !hasAdminAccess}>
-                      {status.title}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
             </div>
 
             <div className="space-y-2">
@@ -661,7 +640,10 @@ export default function SocialPlannerEditPanel({ item, open, scrollRequest = 0, 
           </TabsContent>
         </Tabs>
 
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t bg-card px-6 py-3.5">
+        <div className={cn(
+          "flex flex-wrap items-center justify-end gap-2 border-t bg-card px-6 py-3.5",
+          panelMode && "sticky bottom-0 z-10",
+        )}>
           <Button
             type="button"
             variant="outline"
@@ -720,8 +702,7 @@ export default function SocialPlannerEditPanel({ item, open, scrollRequest = 0, 
             notes: notesValue.trim() || null,
             responsible_user_id: responsibleUserId === "none" ? null : responsibleUserId,
             scheduled_for: scheduledDate ? new Date(scheduledDate).toISOString() : null,
-            approval_state: approvalState,
-            workflow_status: "published",
+                workflow_status: "published",
             hashtags,
             hashtags_in_comment: hashtagsInComment,
             alt_text: altText.trim() || null,

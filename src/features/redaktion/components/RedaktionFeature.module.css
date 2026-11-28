@@ -1,10 +1,9 @@
 .workspace { container-type: inline-size; }
-.layout { display: grid; grid-template-areas: "calendar" "topics" "editor"; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.layout { display: grid; grid-template-areas: "calendar" "topics"; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 .calendar { grid-area: calendar; min-width: 0; }
 .sidebar { --topic-height-constrained: 0; grid-area: topics; min-width: 0; border: 1px solid hsl(var(--border)); border-radius: var(--radius); background: hsl(var(--card)); }
-.editor { grid-area: editor; min-width: 0; }
 @container (min-width: 1000px) {
-  .layout { grid-template-areas: "calendar topics" "editor editor"; grid-template-columns: minmax(0, 1fr) clamp(360px, 30cqi, 420px); }
+  .layout { grid-template-areas: "calendar topics"; grid-template-columns: minmax(0, 1fr) clamp(360px, 30cqi, 420px); }
   .sidebar { --topic-height-constrained: 1; position: relative; align-self: stretch; min-height: 0; }
   .sidebar > section { position: absolute; inset: 0; }
 }
