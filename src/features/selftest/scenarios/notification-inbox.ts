@@ -13,7 +13,7 @@ export const notificationInboxScenario: TestScenario = {
   id: "notification-inbox",
   title: "Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze)",
   description: "Erzeugt eine echte In-App-Benachrichtigung im eigenen Büro, markiert sie als gelesen, setzt sie wieder auf ungelesen zurück und prüft, dass fremde Benachrichtigungen weder lesbar noch über einen fremden Nutzerbezug änderbar sind.",
-  touches: ["notifications", "notification_deliveries"],
+  touches: ["notifications", "notification_deliveries", "user_notification_privacy"],
   features: ["notifications", "dashboard"],
   checks: [
     "Eine Benachrichtigung wird mit Mandant, Typ und Deep-Link-Daten angelegt und ist ungelesen",
@@ -32,6 +32,7 @@ export const notificationInboxScenario: TestScenario = {
     "Jeder Zustellversuch hat eine eigene Kennung: Eine verspätete Rückmeldung eines älteren Workers wird abgewiesen, nur der laufende Versuch verbucht, und jede Beendigung verbraucht die Kennung",
     "Ein dauerhaft nicht abrufbares Receipt wird nach sechs Stunden als ungeklärt (unknown) abgeschlossen und nicht weiter abgefragt; frische und bestätigte Receipts bleiben unberührt",
     "Auch der Receipt-Abruf hat eine eigene Kennung: Ein verspätetes Receipt-Ergebnis wird abgewiesen, abgeschlossene Receipts bleiben unverändert und ein abgelöster Abruf deaktiviert kein Gerät",
+    "Push-Meldungen zeigen ohne eigene Wahl nur einen neutralen Hinweis; voller Text, neutraler Hinweis und textloser Hinweis sind je Person wählbar, und die Meldung in der App bleibt vollständig",
   ],
   limitations: [
     "Die Zustellung je Fach-Trigger (Aufgaben, Termine, Nachrichten, Freigaben) prüft das Szenario nicht; es erzeugt seine Benachrichtigung direkt über die Inbox-Tabelle.",
@@ -44,6 +45,7 @@ export const notificationInboxScenario: TestScenario = {
     "Ein erfolgreiches Receipt belegt die Übergabe an APNs/FCM, nicht die Anzeige auf dem Gerät; die Anzeige selbst kann kein Selbsttest prüfen.",
     "Die Receipt-Kennung belegt nur, dass ein verspäteter Abruf nichts mehr ändert; ein echter Receipt-Abruf gegen Expo läuft im Selbsttest nicht.",
     "Der Sofort-Anstoß wird über seine Entscheidung geprüft (kritischer Typ, offene Zustellung, kein zweiter Anspruch); der HTTP-Aufruf an den Worker entsteht im Selbsttest nicht, weil die Transaktion zurückgerollt wird.",
+    "Der Vertraulichkeitsmodus wird an der Übergabe an die Kanäle geprüft (Titel und Text im Claim); wie ein Sperrbildschirm die gekürzte Meldung tatsächlich darstellt, prüft kein Test.",
     "Die Warnung der Zustelllage ist eine Anzeige im System-Puls; sie versendet selbst keine Meldung an einen Administrator.",
     "Die Kennzahlen-Sicht prüft nur den eigenen Mandanten; ein zweiter echter Mandant mit eigenen Zustellungen wird nicht angelegt, die Trennung belegt nur die Zeilenzahl der Sicht für das angemeldete Konto.",
     "Die Bereinigung hängender Zustellungen wird über ihr Zeitverhalten geprüft (junge Lease schont, abgelaufene Lease beendet); ein echter Worker-Absturz und ein echter Cron-Lauf entstehen dabei nicht.",
@@ -488,6 +490,22 @@ export const notificationInboxScenario: TestScenario = {
           message: report?.ok === true
             ? "Push, E-Mail und Receipt verlangen die Versuchskennung als Pflichtparameter: ohne Kennung wird nichts verbucht, eine fremde Kennung wird abgewiesen, die eigene verbucht normal."
             : report?.message ?? "Die Prüfung der Pflichtkennung ist fehlgeschlagen.",
+          details: report?.checks ?? null,
+        };
+      },
+    },
+    {
+      id: "notification-privacy", label: "Vertraulichkeit: Sperrbildschirm zeigt standardmäßig keinen Inhalt", kind: "workflow",
+      run: async ctx => {
+        const { data, error } = await supabase.rpc("notification_privacy_mode_selftest", { p_tenant: ctx.tenantId });
+        if (error) return { ok: false, message: describeError(error) };
+        const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
+        if (report?.skipped) return { ok: true, message: report.skipped };
+        return {
+          ok: report?.ok === true,
+          message: report?.ok === true
+            ? "Ohne eigene Wahl geht nur ein neutraler Hinweis an den Sperrbildschirm, „voller Text“ gibt Titel und Text weiter, „nur Hinweis“ lässt den Text weg – die Meldung in der App bleibt vollständig."
+            : report?.message ?? "Die Prüfung des Vertraulichkeitsmodus ist fehlgeschlagen.",
           details: report?.checks ?? null,
         };
       },

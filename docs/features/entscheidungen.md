@@ -64,7 +64,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | Szenario | Titel | deklarierte Tabellen | deklarierte Prüfungen | letzter Lauf |
 |---|---|---:|---:|---|
 | `decision-lifecycle` | Entscheidungs-Lifecycle (active → open → archived) | 13 | 14 | — |
-| `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | 2 | 16 | — |
+| `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | 3 | 17 | — |
 | `task-lifecycle` | Aufgaben-Lifecycle (Zuweisung → Frist → Entscheidung → Jour fixe → erledigt) | 6 | 8 | — |
 
 ## Selbsttest-Schritte
@@ -126,6 +126,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `notification-inbox` | `email-claim-token` | Entscheidungs-E-Mail: verspäteter Versand wird abgewiesen | workflow | — |
 | `notification-inbox` | `email-membership` | Entscheidungs-E-Mail: Austritt aus dem Büro stoppt den Versand | workflow | — |
 | `notification-inbox` | `finish-token-required` | Zustell-Outbox: Verbuchen ohne Versuchskennung wird abgewiesen | workflow | — |
+| `notification-inbox` | `notification-privacy` | Vertraulichkeit: Sperrbildschirm zeigt standardmäßig keinen Inhalt | workflow | — |
 | `task-lifecycle` | `status-registry` | Status-Registry führt die fünf Kernstatus | db | — |
 | `task-lifecycle` | `create` | Aufgabe anlegen | db | — |
 | `task-lifecycle` | `document-link` | Dokument an Aufgabe hängen und wieder lösen | db | — |
@@ -178,6 +179,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 14. Jeder Zustellversuch hat eine eigene Kennung: Eine verspätete Rückmeldung eines älteren Workers wird abgewiesen, nur der laufende Versuch verbucht, und jede Beendigung verbraucht die Kennung
 15. Ein dauerhaft nicht abrufbares Receipt wird nach sechs Stunden als ungeklärt (unknown) abgeschlossen und nicht weiter abgefragt; frische und bestätigte Receipts bleiben unberührt
 16. Auch der Receipt-Abruf hat eine eigene Kennung: Ein verspätetes Receipt-Ergebnis wird abgewiesen, abgeschlossene Receipts bleiben unverändert und ein abgelöster Abruf deaktiviert kein Gerät
+17. Push-Meldungen zeigen ohne eigene Wahl nur einen neutralen Hinweis; voller Text, neutraler Hinweis und textloser Hinweis sind je Person wählbar, und die Meldung in der App bleibt vollständig
 
 ### `task-lifecycle`
 

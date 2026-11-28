@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import type { ChangeEvent, JSX } from 'react';
 import { debugConsole } from '@/utils/debugConsole';
-import { Clock, Mail, Smartphone, ChevronDown, ChevronRight, Inbox } from 'lucide-react';
+import { Clock, Mail, Smartphone, ChevronDown, ChevronRight, Inbox, ShieldCheck } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
@@ -10,6 +10,11 @@ import { Input } from '@/components/ui/input';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useNotifications } from '@/hooks/useNotifications';
+import {
+  NOTIFICATION_PRIVACY_MODE_OPTIONS,
+  useNotificationPrivacyMode,
+} from '@/hooks/useNotificationPrivacyMode';
+import type { NotificationPrivacyMode } from '@/hooks/useNotificationPrivacyMode';
 import type { NotificationType } from '@/hooks/useNotifications';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -225,6 +230,12 @@ export const NotificationSettings = (): JSX.Element => {
   const { user } = useAuth();
   const { currentTenant } = useTenant();
   const { pushSupported, pushPermission, requestPushPermission, subscribeToPush } = useNotifications();
+  const {
+    mode: privacyMode,
+    loading: privacyLoading,
+    saving: privacySaving,
+    setMode: savePrivacyMode,
+  } = useNotificationPrivacyMode();
 
   const [settings, setSettings] = useState<NotificationTypeSettings[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
@@ -687,6 +698,58 @@ export const NotificationSettings = (): JSX.Element => {
           <Button onClick={(): void => void updateQuietHours()} disabled={loading}>
             Ruhezeiten speichern
           </Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <ShieldCheck className="h-5 w-5" />
+            Sperrbildschirm und Vertraulichkeit
+          </CardTitle>
+          <CardDescription>
+            Push-Meldungen erscheinen auch ohne Anmeldung auf dem Sperrbildschirm. Standardmäßig
+            zeigen sie keinen Inhalt; Details stehen erst nach der Anmeldung in der App. Die
+            Einstellung gilt für Sie persönlich auf allen Geräten.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="max-w-sm space-y-2">
+            <Label htmlFor="notification-privacy-mode">Anzeige außerhalb der App</Label>
+            <Select
+              value={privacyMode}
+              onValueChange={(value: string): void => {
+                if (value === privacyMode) return;
+                void savePrivacyMode(value as NotificationPrivacyMode).then(
+                  () => notify.success('Gespeichert', {
+                    description: 'Der Vertraulichkeitsmodus gilt ab der nächsten Meldung.',
+                  }),
+                  (error: unknown) => {
+                    debugConsole.error('Error saving notification privacy mode:', error);
+                    notify.error('Fehler', { description: 'Vertraulichkeitsmodus konnte nicht gespeichert werden.' });
+                  },
+                );
+              }}
+              disabled={!user || privacyLoading || privacySaving}
+            >
+              <SelectTrigger id="notification-privacy-mode">
+                <SelectValue placeholder="Modus wählen" />
+              </SelectTrigger>
+              <SelectContent>
+                {NOTIFICATION_PRIVACY_MODE_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              {NOTIFICATION_PRIVACY_MODE_OPTIONS.find((option) => option.value === privacyMode)?.description}
+            </p>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            In der App, in der Benachrichtigungsliste und in E-Mails bleibt die Meldung vollständig.
+          </p>
         </CardContent>
       </Card>
 

@@ -18096,6 +18096,24 @@ export type Database = {
           },
         ]
       }
+      user_notification_privacy: {
+        Row: {
+          mode: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          mode?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          mode?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_onboarding_state: {
         Row: {
           checklist_dismissed_at: string | null
@@ -19704,6 +19722,12 @@ export type Database = {
       notification_delivery_permission_selftest: { Args: { p_tenant: string }; Returns: Json }
       notification_delivery_claim_token_selftest: { Args: { p_tenant: string }; Returns: Json }
       notification_delivery_token_required_selftest: { Args: { p_tenant: string }; Returns: Json }
+      notification_privacy_mode_selftest: { Args: { p_tenant: string }; Returns: Json }
+      notification_push_text: {
+        Args: { _user_id: string; _title: string; _message: string }
+        Returns: { title: string; message: string }[]
+      }
+      set_notification_privacy_mode: { Args: { _mode: string }; Returns: string }
       notification_delivery_receipt_resolution_selftest: { Args: { p_tenant: string }; Returns: Json }
       notification_delivery_receipt_token_selftest: { Args: { p_tenant: string }; Returns: Json }
       decision_nudge_selftest: { Args: { p_tenant: string }; Returns: Json }

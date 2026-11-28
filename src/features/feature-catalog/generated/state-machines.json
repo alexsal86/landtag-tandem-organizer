@@ -5,7 +5,7 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/migrations",
-    "migrationCount": 1058,
+    "migrationCount": 1060,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
@@ -4844,6 +4844,7 @@
             "check:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
             "default:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
             "insert:supabase/migrations/20261128305000_notification_finish_token_selftest.sql",
+            "insert:supabase/migrations/20261128305200_notification_privacy_selftest.sql",
             "write:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
             "write:supabase/migrations/20261128300000_notification_delivery_permission_recheck.sql",
             "write:supabase/migrations/20261128301000_notification_delivery_claim_token.sql",
@@ -4857,7 +4858,8 @@
             "write:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
             "write:supabase/migrations/20261128292000_notification_delivery_abandoned_cleanup.sql",
             "write:supabase/migrations/20261128300000_notification_delivery_permission_recheck.sql",
-            "write:supabase/migrations/20261128301000_notification_delivery_claim_token.sql"
+            "write:supabase/migrations/20261128301000_notification_delivery_claim_token.sql",
+            "write:supabase/migrations/20261128305100_notification_privacy_mode.sql"
           ]
         },
         {
@@ -4904,7 +4906,8 @@
           "param": null,
           "sources": [
             "supabase/migrations/20261128260000_notification_delivery_outbox.sql",
-            "supabase/migrations/20261128305000_notification_finish_token_selftest.sql"
+            "supabase/migrations/20261128305000_notification_finish_token_selftest.sql",
+            "supabase/migrations/20261128305200_notification_privacy_selftest.sql"
           ],
           "guards": []
         },
@@ -4928,7 +4931,8 @@
           "sources": [
             "supabase/migrations/20261128260000_notification_delivery_outbox.sql",
             "supabase/migrations/20261128300000_notification_delivery_permission_recheck.sql",
-            "supabase/migrations/20261128301000_notification_delivery_claim_token.sql"
+            "supabase/migrations/20261128301000_notification_delivery_claim_token.sql",
+            "supabase/migrations/20261128305100_notification_privacy_mode.sql"
           ],
           "guards": []
         },

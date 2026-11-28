@@ -300,6 +300,38 @@ mit, sodass ein überfälliger Abruf die Zeile danach nicht mehr verändern kann
 Auch hier ist die Kennung Pflicht: `finish_notification_delivery_receipt(_delivery_id,
 _receipt_token, …)`; eine fehlende Kennung wird mit `22023` abgewiesen.
 
+## Vertraulichkeit auf dem Sperrbildschirm
+
+Eine Push-Meldung erscheint auf dem Sperrbildschirm, bevor sich jemand angemeldet
+hat. Titel und Text einer Entscheidungs-, Personal- oder Terminmeldung sind dort
+für jeden lesbar, der das Gerät in die Hand bekommt. Deshalb gilt **standardmäßig**
+ein datensparsamer Modus: Der Sperrbildschirm zeigt nur „Neue Benachrichtigung“
+und den Hinweis „Details in der App – bitte nach der Anmeldung öffnen.“
+
+`user_notification_privacy` hält je **Person** einen Modus (nicht je Büro – der
+Schutz gilt am Gerät):
+
+| Modus | Sperrbildschirm |
+| --- | --- |
+| `generic` (Standard, auch ohne Zeile) | neutraler Titel und Hinweis, kein Inhalt |
+| `hidden` | nur neutraler Titel, kein Text |
+| `full` | Titel und Text wie in der App |
+
+Durchgesetzt wird das an der Übergabe an die Kanäle: `claim_notification_deliveries`
+liefert Titel und Text bereits über `notification_push_text`, Web-Push und Expo
+senden unverändert, was sie bekommen. Die Meldung selbst (`notifications`), die
+Inbox und der E-Mail-Versand bleiben vollständig – der Modus betrifft nur die
+Anzeige außerhalb der angemeldeten Sitzung.
+
+Gesetzt wird er ausschließlich über `set_notification_privacy_mode(_mode)`; die
+Funktion schreibt immer die angemeldete Person und weist unbekannte Werte mit
+`22023` ab. In den Benachrichtigungseinstellungen steht dafür die Karte
+„Sperrbildschirm und Vertraulichkeit“.
+
+Nicht abgedeckt: Inhalte in `data` (etwa IDs) und der Absendertext – sie
+tauchen auf dem Sperrbildschirm nicht auf. Wer den vollen Text will, wählt `full`
+bewusst.
+
 ## Ruhezeiten und Nachholen
 
 Die Ruhezeiten-Logik der Entscheidungs-Meldungen gilt beim Einstellen **und**
@@ -594,6 +626,22 @@ Nicht geprüft: ein zweiter echter Mandant mit eigenen Zustellungen (die
 Mandantentrennung belegt die Zeilenzahl der Sicht), echte Push-Zustellungen im
 Bestand und die Darstellung der Kachel im Browser – die Kachel ist nur durch
 Unit- und Komponententests mit gemockter Sicht abgedeckt.
+
+### Vertraulichkeitsmodus
+
+`notification_privacy_mode_selftest(p_tenant)` prüft in einer zurückgerollten
+Transaktion an derselben Übergabe, an der die Kanäle ihre Texte bekommen:
+
+- ohne gespeicherte Wahl ist der Titel neutral, der Text enthält den Inhalt
+  nicht, und die Meldung in der App bleibt vollständig,
+- `full` gibt Titel und Text unverändert weiter,
+- `hidden` liefert einen neutralen Titel ohne Text,
+- ein unbekannter Modus wird mit `22023` abgewiesen und ändert nichts,
+- die gespeicherte Zeile gehört der angemeldeten Person.
+
+Der Szenario-Schritt heißt `notification-privacy`. Nicht geprüft: die
+tatsächliche Darstellung auf einem Sperrbildschirm und die Bedienung der Karte
+im Browser.
 
 ### Pflichtkennung
 

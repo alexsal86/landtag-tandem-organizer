@@ -52,7 +52,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Datenbanktabellen
 
-`appointment_contacts`, `appointment_preparations`, `appointments`, `case_file_contacts`, `case_files`, `case_items`, `contacts`, `dashboard_layouts`, `external_events`, `message_confirmations`, `notification_navigation_mapping`, `notification_types`, `notifications`, `profiles`, `quick_note_global_shares`, `quick_note_shares`, `quick_note_versions`, `quick_note_write_receipts`, `quick_notes`, `search_analytics`, `task_assignees`, `task_snoozes`, `tasks`, `user_mywork_settings`, `user_navigation_visits`, `user_notification_settings`, `user_planning_preferences`, `user_preferences`, `user_sessions`, `user_tenant_memberships`, `widget_configurations`
+`appointment_contacts`, `appointment_preparations`, `appointments`, `case_file_contacts`, `case_files`, `case_items`, `contacts`, `dashboard_layouts`, `external_events`, `message_confirmations`, `notification_navigation_mapping`, `notification_types`, `notifications`, `profiles`, `quick_note_global_shares`, `quick_note_shares`, `quick_note_versions`, `quick_note_write_receipts`, `quick_notes`, `search_analytics`, `task_assignees`, `task_snoozes`, `tasks`, `user_mywork_settings`, `user_navigation_visits`, `user_notification_privacy`, `user_notification_settings`, `user_planning_preferences`, `user_preferences`, `user_sessions`, `user_tenant_memberships`, `widget_configurations`
 
 ## Selbsttest-Szenarien
 
@@ -60,7 +60,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 |---|---|---:|---:|---|
 | `appointment-briefing-lifecycle` | Briefing-Lifecycle (vergeben → Aufgabe → vorlegen → freigeben) | 3 | 5 | — |
 | `decision-lifecycle` | Entscheidungs-Lifecycle (active → open → archived) | 13 | 14 | — |
-| `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | 2 | 16 | — |
+| `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | 3 | 17 | — |
 | `quick-note-lifecycle` | Notizen-Lifecycle (Anlegen → Priorität → Anheften → Aufgabe → Archiv) | 4 | 0 | — |
 | `task-lifecycle` | Aufgaben-Lifecycle (Zuweisung → Frist → Entscheidung → Jour fixe → erledigt) | 6 | 8 | — |
 | `task-stafette-lifecycle` | Aufgaben-Stafette (Am Zug, Wiedervorlage, Freigabe) | 5 | 8 | — |
@@ -145,6 +145,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `notification-inbox` | `email-claim-token` | Entscheidungs-E-Mail: verspäteter Versand wird abgewiesen | workflow | — |
 | `notification-inbox` | `email-membership` | Entscheidungs-E-Mail: Austritt aus dem Büro stoppt den Versand | workflow | — |
 | `notification-inbox` | `finish-token-required` | Zustell-Outbox: Verbuchen ohne Versuchskennung wird abgewiesen | workflow | — |
+| `notification-inbox` | `notification-privacy` | Vertraulichkeit: Sperrbildschirm zeigt standardmäßig keinen Inhalt | workflow | — |
 | `quick-note-lifecycle` | `dictation-commands` | Notizen: Diktatbefehle und Rechtszitate erkennen | logic | — |
 | `quick-note-lifecycle` | `note-deep-links` | Notizen: Deep Links zeigen auf die eigene Notizseite | logic | — |
 | `quick-note-lifecycle` | `offline-metadata` | Notizen: Metadaten offline vormerken, Status sauber trennen | logic | — |
@@ -241,6 +242,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 14. Jeder Zustellversuch hat eine eigene Kennung: Eine verspätete Rückmeldung eines älteren Workers wird abgewiesen, nur der laufende Versuch verbucht, und jede Beendigung verbraucht die Kennung
 15. Ein dauerhaft nicht abrufbares Receipt wird nach sechs Stunden als ungeklärt (unknown) abgeschlossen und nicht weiter abgefragt; frische und bestätigte Receipts bleiben unberührt
 16. Auch der Receipt-Abruf hat eine eigene Kennung: Ein verspätetes Receipt-Ergebnis wird abgewiesen, abgeschlossene Receipts bleiben unverändert und ein abgelöster Abruf deaktiviert kein Gerät
+17. Push-Meldungen zeigen ohne eigene Wahl nur einen neutralen Hinweis; voller Text, neutraler Hinweis und textloser Hinweis sind je Person wählbar, und die Meldung in der App bleibt vollständig
 
 ### `quick-note-lifecycle`
 
@@ -539,7 +541,7 @@ Zeigt In-App-Benachrichtigungen, ungelesene Zähler und Deep-Links in den auslö
 - Benachrichtigungen entstehen über viele Datenbank-Trigger; die Zuordnung ist bereichsübergreifend und nicht vollständig je Trigger geprüft.
 
 ### `notifications.preferences` — Benachrichtigungseinstellungen und Stummschaltung
-Steuert Anzeige- und Versandpräferenzen je Benachrichtigungstyp und verwaltet zurückgestellte Fristen.
+Steuert Anzeige- und Versandpräferenzen je Benachrichtigungstyp, den Vertraulichkeitsmodus für den Sperrbildschirm und verwaltet zurückgestellte Fristen. Push-Meldungen zeigen ohne eigene Wahl nur einen neutralen Hinweis; voller Text, neutraler Hinweis oder gar kein Text sind je Person wählbar und werden beim Claim durchgesetzt.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -550,12 +552,12 @@ Steuert Anzeige- und Versandpräferenzen je Benachrichtigungstyp und verwaltet z
 - **Routen:** —
 - **Frontend-Komponenten:** `src/components/notifications/NotificationSettings.tsx`, `src/components/notifications/SnoozeManagementSidebar.tsx`
 - **Services:** —
-- **Hooks:** `src/hooks/useNotificationDisplayPreferences.ts`, `src/hooks/useSnoozeDeadline.ts`
+- **Hooks:** `src/hooks/useNotificationDisplayPreferences.ts`, `src/hooks/useNotificationPrivacyMode.ts`, `src/hooks/useSnoozeDeadline.ts`
 - **Edge Functions:** —
-- **Datenbankfunktionen:** —
-- **Tabellen:** `user_notification_settings`, `task_snoozes`
+- **Datenbankfunktionen:** `set_notification_privacy_mode`, `notification_privacy_mode_selftest`
+- **Tabellen:** `user_notification_settings`, `user_notification_privacy`, `task_snoozes`
 - **Abhängigkeiten:** —
-- **Selbsttests:** `task-stafette-lifecycle`
+- **Selbsttests:** `task-stafette-lifecycle`, `notification-inbox`
 - **Unit-Tests:** —
 - **Integrationstests:** —
 - **Browser-Tests:** —
@@ -565,10 +567,13 @@ Steuert Anzeige- und Versandpräferenzen je Benachrichtigungstyp und verwaltet z
 
 - src/components/notifications/NotificationSettings.tsx
 - src/hooks/useNotificationDisplayPreferences.ts
+- src/hooks/useNotificationPrivacyMode.ts
+- supabase/migrations/20261128305100_notification_privacy_mode.sql
+- supabase/migrations/20261128305200_notification_privacy_selftest.sql
 
 **Bekannte Einschränkungen**
 
-- Geprüft ist die Wiedervorlage je Person in task_snoozes (genau ein Ziel, Aufräumen). user_notification_settings und die Stummschaltung je Benachrichtigungstyp haben im Selbsttest keinen Schritt; sie werden nur über die Oberfläche gesetzt.
+- Geprüft ist die Wiedervorlage je Person in task_snoozes (genau ein Ziel, Aufräumen) sowie der Vertraulichkeitsmodus an der Übergabe an die Kanäle. user_notification_settings und die Stummschaltung je Benachrichtigungstyp haben im Selbsttest keinen Schritt; sie werden nur über die Oberfläche gesetzt. Wie der Sperrbildschirm die gekürzte Meldung tatsächlich darstellt, prüft kein Test.
 
 **Offene Prüfpunkte**
 

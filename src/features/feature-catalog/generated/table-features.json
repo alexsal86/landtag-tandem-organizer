@@ -4426,6 +4426,18 @@
       "area": "arbeitsbereich"
     }
   ],
+  "user_notification_privacy": [
+    {
+      "id": "notifications.preferences",
+      "name": "Benachrichtigungseinstellungen und Stummschaltung",
+      "area": "arbeitsbereich"
+    },
+    {
+      "id": "platform.notification-dispatch",
+      "name": "Benachrichtigungs- und Audit-Trigger",
+      "area": "verwaltung"
+    }
+  ],
   "user_notification_settings": [
     {
       "id": "decisions.delivery-preferences",

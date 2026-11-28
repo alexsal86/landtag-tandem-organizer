@@ -4,7 +4,7 @@ _Auto-generiert mit `npm run update:selftest-coverage`._
 
 Quelle: `src/integrations/supabase/types.ts`. Die Angaben beschreiben deklarierte Prüfumfänge, keine erfolgreichen Testläufe und keine Code-Coverage.
 
-Von 371 Tabellen haben 115 ein registriertes Szenario; 4 sind noch nicht eingeordnet. 252 sind befristet ausgenommen, davon 112 als Ausbau offen und 140 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
+Von 372 Tabellen haben 116 ein registriertes Szenario; 4 sind noch nicht eingeordnet. 252 sind befristet ausgenommen, davon 112 als Ausbau offen und 140 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
 
 ## Szenarien
 
@@ -36,7 +36,7 @@ Von 371 Tabellen haben 115 ein registriertes Szenario; 4 sind noch nicht eingeor
 | `knowledge-lifecycle` | Wissen: Fragen, Antworten und manuelle Prüfung | knowledge_questions, knowledge_question_events, knowledge_qa_notification_deliveries |
 | `letter-lifecycle` | Brief-Lifecycle (Entwurf → Prüfung → Freigabe → Archiv und Folgeaufgabe) | letters, letter_attachments, letter_collaborators, letter_comments, documents, tasks |
 | `meeting-lifecycle` | Meeting-Lifecycle (vollständig + Field-Verifikation) | meetings, meeting_templates, meeting_protocol_details, meeting_protocol_addenda, meeting_agenda_items, meeting_agenda_documents, meeting_participants, appointments, tasks |
-| `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | notifications, notification_deliveries |
+| `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | notifications, notification_deliveries, user_notification_privacy |
 | `onboarding-hr` | HR-Onboarding und Offboarding | employee_lifecycle, employee_hr_templates, routine_package_runs, routine_package_steps, employee_hr_evidence, employee_hr_gdpr_declarations, employee_hr_reminder_log, notification_types, notifications, tasks, subtasks |
 | `parlis` | Parlamentarische Vorgänge | Keine (reine Regeln) |
 | `poll-lifecycle` | Terminabstimmung (Gewinner-Slot übernehmen + Nachfassen) | appointment_polls, poll_time_slots, poll_participants, appointments, appointment_guests |
@@ -409,6 +409,7 @@ Von 371 Tabellen haben 115 ein registriertes Szenario; 4 sind noch nicht eingeor
 | `topics` | Szenario vorhanden | contact-relations, topic-linking |
 | `user_mywork_settings` | Ausgenommen bis 2027-06-30 | — |
 | `user_navigation_visits` | Ausgenommen bis 2027-06-30 | — |
+| `user_notification_privacy` | Szenario vorhanden | notification-inbox |
 | `user_notification_settings` | Ausgenommen bis 2027-06-30 | — |
 | `user_onboarding_state` | Ausstehend bis 2027-06-30 | — |
 | `user_planning_preferences` | Ausgenommen bis 2027-06-30 | — |
