@@ -6,7 +6,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 
 ## Funktionen je Rolle
 
-### `abgeordneter` — 198 Funktionen
+### `abgeordneter` — 199 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.tabs` — Meine Arbeit – Bereichsnavigation und Einstellungen
@@ -174,6 +174,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `cases.link-letter` — Vorgang mit Brief verknüpfen
 - `cases.link-decision` — Vorgang mit Entscheidung verknüpfen
 - `cases.close-archive` — Vorgang abschließen und archivieren
+- `cases.delete` — Vorgang löschen
 - `cases.legacy-routes` — Legacy-Vorgangsrouten
 - `casefiles.manage` — Fallakte anlegen und führen
 - `casefiles.status-workflow` — Fallakten-Status und Bearbeitungsstatus
@@ -207,7 +208,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.global-question` — Globale Wissensfrage aus jedem Bereich
 - `knowledge.persons` — Wissenspersonen und Zuständigkeit
 
-### `bueroleitung` — 243 Funktionen
+### `bueroleitung` — 244 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -416,6 +417,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `cases.link-decision` — Vorgang mit Entscheidung verknüpfen
 - `cases.escalation` — Eskalationsvorschläge
 - `cases.close-archive` — Vorgang abschließen und archivieren
+- `cases.delete` — Vorgang löschen
 - `cases.legacy-routes` — Legacy-Vorgangsrouten
 - `casefiles.manage` — Fallakte anlegen und führen
 - `casefiles.status-workflow` — Fallakten-Status und Bearbeitungsstatus
@@ -453,7 +455,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.persons` — Wissenspersonen und Zuständigkeit
 - `knowledge.management` — Wissensverwaltung
 
-### `mitarbeiter` — 203 Funktionen
+### `mitarbeiter` — 204 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -628,6 +630,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `cases.link-letter` — Vorgang mit Brief verknüpfen
 - `cases.link-decision` — Vorgang mit Entscheidung verknüpfen
 - `cases.close-archive` — Vorgang abschließen und archivieren
+- `cases.delete` — Vorgang löschen
 - `cases.legacy-routes` — Legacy-Vorgangsrouten
 - `casefiles.manage` — Fallakte anlegen und führen
 - `casefiles.status-workflow` — Fallakten-Status und Bearbeitungsstatus
@@ -915,6 +918,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `casefiles.status-workflow` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `cases.close-archive` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `cases.create` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
+| `cases.delete` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `cases.escalation` | `system`, `bueroleitung` |
 | `cases.handover` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `cases.interactions` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |

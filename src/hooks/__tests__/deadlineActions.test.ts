@@ -37,6 +37,17 @@ describe('deadline mutations', () => {
     await changeDeadline({ ...base, type: 'decision' }, 'complete');
     expect(query.update).toHaveBeenCalledWith(expect.objectContaining({ status: 'archived', archived_by: 'actor' }));
   });
+  it('closes a case deadline with the completion note the database requires', async () => {
+    const query = mockQuery();
+    await changeDeadline({ ...base, type: 'case' }, 'complete');
+    expect(supabase.from).toHaveBeenCalledWith('case_items');
+    expect(query.update).toHaveBeenCalledWith(expect.objectContaining({
+      status: 'erledigt',
+      completed_at: expect.any(String),
+      completion_note: expect.stringContaining('Fristenliste'),
+    }));
+    expect(query.eq).toHaveBeenCalledWith('due_at', base.dueDate);
+  });
   it('discards only the deadline and restores it without overwriting a new date', async () => {
     const query = mockQuery();
     const undo = await changeDeadline(base, 'discard');

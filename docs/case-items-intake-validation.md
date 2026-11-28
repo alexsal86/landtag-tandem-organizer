@@ -56,6 +56,34 @@ Diese Regeln beschreiben die erwartete Validierung für die neuen strukturierten
 - Pflicht: `summary`
 - Empfohlen: `source_reference` oder strukturierte Angaben im `intake_payload`
 
+## Abschluss
+
+Ein Vorgang gilt nur dann als `erledigt`, wenn **Abschlussnotiz und Abgeschlossen-am**
+gesetzt sind. Die Regel steht doppelt: als CHECK-Constraint
+`case_items_completion_required_when_done` in der Datenbank und als reine Funktion
+`caseCompletionPatch` in `src/features/cases/items/completion.ts`.
+
+- Der Vorgangs-Workspace fordert beides im Formular an und bricht den Speichervorgang
+  mit derselben Meldung ab.
+- Die Fristenliste im Dashboard schließt über `caseDeadlineCompletionPatch()` und
+  schreibt dabei eine dokumentierte Herkunft („Frist aus der Fristenliste am
+  TT.MM.JJJJ erledigt.“). Ohne diesen Patch lief die Aktion in die Constraint und
+  meldete einen Fehler, statt den Vorgang zu schließen.
+- Der Selbsttest prüft beide Wege: `completion-constraint` weist den Abschluss ohne
+  Notiz ab (Fehlercode `23514`) und schließt danach mit dem Fristenlisten-Patch.
+
+## Löschen
+
+Löschen ist Hartlöschung und nur der Person erlaubt, die den Vorgang angelegt hat
+(RLS-Policy `Users can delete own case items`). Die Oberfläche prüft dieselbe Regel
+vorher über `canDeleteCaseItem` in `src/features/cases/items/deletion.ts` und verweist
+auf „Archivieren“. Schlägt das Löschen trotzdem fehl (RLS, Netzwerk), setzt der
+Workspace die Liste auf den vorherigen Stand zurück und meldet keinen Erfolg.
+
+Für abgeschlossene Fälle ist **Archivieren** der vorgesehene Weg: Es bleiben Verlauf,
+Interaktionen und Beteiligte erhalten, während die Hartlöschung sie per
+`ON DELETE CASCADE` mitnimmt.
+
 ## Benachrichtigungen bei Erwähnungen in Interaktionen
 
 Erwähnte Personen (`data-lexical-mention-user-id` im HTML von `details`) werden vom

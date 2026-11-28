@@ -105,9 +105,39 @@ Abweisung einer unbekannten Anfrage, generischer Trigger und den IP-Helfer.
    Meldung nur bei aktivem Büro) sind nicht Teil dieses Harness; für
    `securityEventFetch.ts` gibt es `src/integrations/supabase/securityEventFetch.test.ts`.
 6. **Betrieb.** Keine Aussage zu Nebenläufigkeit, Laufzeit von Backfill und
-   Indexanlage auf großen Tabellen, Aufbewahrung/Anonymisierung (existiert weiterhin
-   nicht) und zur Speichergröße durch `to_jsonb(NEW/OLD)` im generischen Trigger.
+   Indexanlage auf großen Tabellen und zur Speichergröße durch `to_jsonb(NEW/OLD)` im
+   generischen Trigger. Die Anonymisierung der Kontakt- und Vorgangsdaten ist unten
+   beschrieben, aber nicht Teil dieses Harness.
 
 Die Grenzen 1–3 sind der Grund, warum eine grüne Ausgabe dieses Skripts **kein**
 Nachweis für Mandantentrennung oder Berechtigungswirkung ist – nur für die
 Schreiblogik der Funktionen.
+
+## Was die DSGVO-Löschung anonymisiert
+
+`gdpr-process` (Aktion `delete`) anonymisiert nach der Freigabe in dieser Reihenfolge
+und bricht bei einem Fehler ab, statt eine unvollständige Löschung als erledigt zu
+melden:
+
+1. **Kontaktstammdaten** in `contacts` (Name, E-Mail, Telefon, Adresse, Notizen,
+   soziale Profile, Geburtstag, Koordinaten).
+2. **Freitexte am Kontakt** in `contact_briefing_memory.content`.
+3. **Vorgänge des Kontakts** (`case_items.contact_id`): `subject`, `summary`,
+   `resolution_summary`, `completion_note`, `reporter_name`, `reporter_contact`.
+4. **Personenbezug im `intake_payload`**: `contact_name`, `contact_detail`,
+   `contact_email`, `contact_phone`, `matched_contact_id` werden entfernt; fachliche
+   Felder (Kategorie, Zuständige, Verlauf) bleiben stehen.
+5. **Interaktionen** der betroffenen Vorgänge: `summary`, `subject`, `details`.
+   `case_item_interactions` hat bewusst keine eigene `contact_id`; die Zuordnung läuft
+   über `case_item_id`. Eine frühere Fassung zielte auf eine Spalte `content`, die es
+   nicht gibt, und ließ die Texte unbemerkt stehen.
+
+Die Feldlisten liegen in `supabase/functions/_shared/gdprAnonymize.ts` und werden über
+`src/features/contacts/privacy/anonymization.ts` an den Selbsttest weitergereicht. Der
+Schritt `gdpr-fields` im Szenario `case-item-lifecycle` prüft die Listen gegen das
+echte Schema, damit ein Feldname nicht wieder ins Leere zeigt.
+
+Nicht abgedeckt: Vorgänge ohne `contact_id` (nur `reporter_name`/`reporter_contact`)
+werden über den Kontaktbezug nicht gefunden, und der Löschlauf selbst läuft mit
+Service-Role außerhalb des Selbsttests. Der Export nutzt dieselbe Zuordnung über
+`case_item_id`, damit Interaktionen im ZIP nicht fehlen.

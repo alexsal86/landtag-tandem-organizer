@@ -6,16 +6,17 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Kennzahlen
 
-- Funktionen: **21** in **7** Unterbereichen
-- implementiert: **20**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
+- Funktionen: **22** in **7** Unterbereichen
+- implementiert: **21**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
 - ohne zugeordneten Test: **2**
-- ohne Dokumentationsverweis: **16**
+- ohne Dokumentationsverweis: **15**
 
 ## Funktionen
 
 | Funktion | Unterbereich | Kategorie | Implementierung | Einbindung | Abdeckung |
 |---|---|---|---|---|---|
 | `cases.close-archive` Vorgang abschließen und archivieren | Abschluss | fachlich | implementiert | rollenabhängig | Selbsttest |
+| `cases.delete` Vorgang löschen | Abschluss | fachlich | implementiert | rollenabhängig | Unit-Test |
 | `cases.escalation` Eskalationsvorschläge | Bearbeitung | automatisiert | implementiert | systemseitig | kein Test |
 | `cases.interactions` Kontakte und Interaktionen am Vorgang | Bearbeitung | fachlich | implementiert | UI | Selbsttest |
 | `cases.timeline` Vorgangs-Timeline und Änderungsprotokoll | Bearbeitung | fachlich | implementiert | UI | Unit-Test |
@@ -60,7 +61,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | Szenario | Titel | deklarierte Tabellen | deklarierte Prüfungen | letzter Lauf |
 |---|---|---:|---:|---|
 | `case-file-lifecycle` | Fallakte mit Folgetabellen (Container) im Unterschied zum Vorgang | 17 | 10 | — |
-| `case-item-lifecycle` | Vorgangs-Lifecycle (Am Zug → Schritt → Wiedervorlage → Entscheidung → Tageszettel → Abschluss) | 9 | 5 | — |
+| `case-item-lifecycle` | Vorgangs-Lifecycle (Am Zug → Schritt → Wiedervorlage → Entscheidung → Tageszettel → Abschluss) | 9 | 7 | — |
 | `parlis` | Parlamentarische Vorgänge | 0 | 15 | — |
 
 ## Selbsttest-Schritte
@@ -82,8 +83,10 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `case-file-lifecycle` | `vorgang-vs-akte` | Unterschied zum Vorgang: eigener Ball, geerbte Sichtbarkeit | db | — |
 | `case-file-lifecycle` | `delete-detaches` | Akte löschen: Folgetabellen weg, Vorgang bleibt | db | — |
 | `case-item-lifecycle` | `rules` | Regeln prüfen: Schritt, Wiedervorlage, Fristen (ohne Datenbank) | logic | — |
+| `case-item-lifecycle` | `completion-delete-rules` | Abschluss-, Lösch- und Anonymisierungsregeln (ohne Datenbank) | logic | — |
 | `case-item-lifecycle` | `create` | Vorgang anlegen + Standardwerte (Büro am Zug, kein Schritt) | db | — |
 | `case-item-lifecycle` | `interactions` | Interaktionen erfassen (Anruf, Mail, Treffen) | db | — |
+| `case-item-lifecycle` | `gdpr-fields` | DSGVO-Feldliste zeigt auf vorhandene Spalten | db | — |
 | `case-item-lifecycle` | `interaction-mention` | Erwähnung in Interaktion → Meldung im Mandanten des Vorgangs | db | — |
 | `case-item-lifecycle` | `draft-no-resubmission` | Am Zug nur vorbereiten → keine Wiedervorlage | db | — |
 | `case-item-lifecycle` | `set-step` | Schritt festlegen mit Frist → Wiedervorlage + Verlauf | db | — |
@@ -96,6 +99,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `case-item-lifecycle` | `jour-fixe` | Auf Jour fixe setzen | db | — |
 | `case-item-lifecycle` | `onsite` | Ortstermin anfragen (Eingang per: Vorgang) | db | — |
 | `case-item-lifecycle` | `step-done` | Schritt erledigt → Schritt leer, „Schritt festlegen“ erscheint wieder | db | — |
+| `case-item-lifecycle` | `completion-constraint` | Abschluss ohne Abschlussnotiz wird abgewiesen, Fristenlisten-Patch schließt | db | — |
 | `case-item-lifecycle` | `complete` | Vorgang abschließen | db | — |
 | `case-item-lifecycle` | `tenant-boundary` | Vorgang lässt sich keinem fremden Büro zuordnen | workflow | — |
 | `parlis` | `parlis-ministry-current-period` | Administration führt nur die Ministerien der laufenden Wahlperiode | logic | — |
@@ -133,10 +137,12 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 ### `case-item-lifecycle`
 
 1. Geschäftsregeln für Wiedervorlage und Fristen
-2. Übergabe über die Anwendungs-RPC
-3. Entscheidung und Abstimmung
-4. Tageszettel-Link nach erneutem Laden
-5. Vorgang bleibt im eigenen Büro
+2. Abschlussregel (Notiz + Zeitpunkt) und Löschregel (nur Ersteller)
+3. DSGVO-Feldliste deckt vorhandene Spalten
+4. Übergabe über die Anwendungs-RPC
+5. Entscheidung und Abstimmung
+6. Tageszettel-Link nach erneutem Laden
+7. Vorgang bleibt im eigenen Büro
 
 ### `parlis`
 
@@ -519,7 +525,7 @@ Erkennt liegengebliebene Vorgänge und schlägt Eskalationen vor, ohne sie autom
 - Der Vorschlagsalgorithmus ist nicht durch einen Test abgedeckt.
 
 ### `cases.close-archive` — Vorgang abschließen und archivieren
-Schließt Vorgänge nach dokumentierter Reaktion, erledigt offene Schritte und archiviert sie mit Verlauf.
+Schließt Vorgänge nach dokumentierter Reaktion, erledigt offene Schritte und archiviert sie mit Verlauf. Abschlussnotiz und Abgeschlossen-am sind Pflicht (Datenbank-Constraint); die Fristenliste im Dashboard erzeugt denselben Patch mit dokumentierter Herkunft, statt den Vorgang ohne Notiz zu schließen.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -529,26 +535,65 @@ Schließt Vorgänge nach dokumentierter Reaktion, erledigt offene Schritte und a
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`
 - **Routen:** —
 - **Frontend-Komponenten:** `src/features/cases/items/components/CaseItemsArchiveSheet.tsx`
-- **Services:** —
+- **Services:** `src/features/cases/items/completion.ts`
 - **Hooks:** —
 - **Edge Functions:** —
 - **Datenbankfunktionen:** `complete_case_step_on_archive`, `require_resolution_interaction_on_case_close`
 - **Tabellen:** `case_items`, `case_item_timeline`, `tasks`
 - **Abhängigkeiten:** `cases.steps`, `cases.interactions`
 - **Selbsttests:** `case-item-lifecycle`
-- **Unit-Tests:** —
+- **Unit-Tests:** `src/features/cases/items/completion.test.ts`
 - **Integrationstests:** —
 - **Browser-Tests:** —
-- **Dokumentation:** —
+- **Dokumentation:** `docs/case-items-intake-validation.md`
 
 **Nachweise im Quellcode**
 
 - src/features/cases/items/pages/CaseItemDetail.tsx
 - src/features/cases/items/components/CaseItemsArchiveSheet.tsx
+- src/features/cases/items/completion.ts
+- src/hooks/useDeadlineActions.ts
 
 **Bekannte Einschränkungen**
 
+- Der Abschluss aus der Fristenliste dokumentiert die Herkunft im Text der Abschlussnotiz; eine inhaltliche Würdigung des Falls ersetzt das nicht.
+
+**Offene Prüfpunkte**
+
 - Keine.
+
+### `cases.delete` — Vorgang löschen
+Löscht einen Vorgang nach Bestätigung. Die Oberfläche prüft vorher dieselbe Regel wie die Datenbank (nur der Ersteller darf löschen) und meldet einen Fehlschlag als Fehlschlag, statt die Zeile optimistisch aus der Liste zu nehmen.
+
+- **Kategorie:** fachlich
+- **Implementierung:** implementiert
+- **Einbindung:** rollenabhängig
+- **Testabdeckung:** Unit-Test
+- **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`
+- **Routen:** —
+- **Frontend-Komponenten:** `src/components/my-work/MyWorkCasesWorkspace.tsx`
+- **Services:** `src/features/cases/items/deletion.ts`
+- **Hooks:** —
+- **Edge Functions:** —
+- **Datenbankfunktionen:** —
+- **Tabellen:** `case_items`, `case_item_interactions`, `case_item_timeline`, `case_item_participants`
+- **Abhängigkeiten:** `cases.create`
+- **Selbsttests:** —
+- **Unit-Tests:** `src/features/cases/items/deletion.test.ts`
+- **Integrationstests:** —
+- **Browser-Tests:** —
+- **Dokumentation:** `docs/case-items-intake-validation.md`
+
+**Nachweise im Quellcode**
+
+- src/components/my-work/MyWorkCasesWorkspace.tsx
+- src/features/cases/items/deletion.ts
+- src/features/cases/items/deletion.test.ts
+
+**Bekannte Einschränkungen**
+
+- Harte Löschung: Interaktionen, Verlauf und Beteiligte folgen per ON DELETE CASCADE; für abgeschlossene Fälle ist Archivieren der vorgesehene Weg.
 
 **Offene Prüfpunkte**
 

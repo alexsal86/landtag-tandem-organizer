@@ -179,13 +179,13 @@
       "id": "admin.gdpr",
       "subarea": "Datenschutz",
       "name": "DSGVO-Löschanträge",
-      "description": "Verwaltet Löschanträge mit Vier-Augen-Freigabe durch die Datenbank und atomarem Claim vor destruktiver Ausführung. Anlegen und Zurückziehen eines Antrags, die Freigabe und die Ausführung von Löschung oder Export werden als eigene Audit-Ereignisse mit Büro und Urheber protokolliert.",
+      "description": "Verwaltet Löschanträge mit Vier-Augen-Freigabe durch die Datenbank und atomarem Claim vor destruktiver Ausführung. Anlegen und Zurückziehen eines Antrags, die Freigabe und die Ausführung von Löschung oder Export werden als eigene Audit-Ereignisse mit Büro und Urheber protokolliert. Die Ausführung anonymisiert Kontaktstammdaten sowie die Freitexte der zugehörigen Vorgänge (Betreff, Zusammenfassung, Abschlussnotiz, Meldeangaben, Intake-Personenbezug) und Interaktionen; die Feldlisten liegen in einer gemeinsamen Regeldatei und werden gegen das echte Schema geprüft.",
       "category": "sicherheit",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
       "coverage": "integration",
       "testResult": "bestanden",
-      "evidence": ["src/components/administration/GdprRequestsManager.tsx", "supabase/functions/gdpr-process/index.ts", "supabase/migrations/20261128120000_audit_gdpr_request_events.sql"],
+      "evidence": ["src/components/administration/GdprRequestsManager.tsx", "supabase/functions/gdpr-process/index.ts", "supabase/functions/_shared/gdprAnonymize.ts", "src/features/contacts/privacy/anonymization.ts", "supabase/migrations/20261128120000_audit_gdpr_request_events.sql"],
       "components": ["src/components/administration/GdprRequestsManager.tsx"],
       "edgeFunctions": ["gdpr-process"],
       "rpcs": ["approve_gdpr_delete", "record_audit_entry", "audit_gdpr_request_changes", "gdpr_check_four_eyes", "gdpr_set_updated_at"],
@@ -193,7 +193,11 @@
       "roles": ["admin", "superadmin"],
       "docs": ["docs/disaster-recovery.md", "docs/audit-writepath.md"],
       "integrationTests": ["scripts/test-audit-writepath.mjs"],
+      "unitTests": ["src/features/contacts/privacy/anonymization.test.ts"],
+      "scenarios": ["case-item-lifecycle"],
       "limitations": [
+        "Der Löschlauf selbst ist nicht Teil des Selbsttests: die Edge Function läuft mit Service-Role. Geprüft werden die Feldlisten gegen das echte Schema und das Entfernen des Personenbezugs im Intake-Payload.",
+        "Vorgänge ohne contact_id (reine Meldeangaben) werden über reporter_name/reporter_contact anonymisiert, aber nicht über den Kontaktbezug gefunden.",
         "Der Vier-Augen-Trigger selbst wird nicht in PGlite geprüft: scripts/test-audit-writepath.mjs deckt Statuswechsel, Freigabe-Ereignis und das Anlegen/Zurückziehen von Anträgen ab; die Regel prüfen scripts/test-gdpr-personal-approval.sql und scripts/test-gdpr-subject-rule.mjs.",
         "Das Audit-Ereignis eines Antrags enthält bewusst keine Personendaten (keine E-Mail, kein Name, kein Kontaktbezug)."
       ]

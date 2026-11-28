@@ -723,6 +723,8 @@
           "description": "Durchläuft einen Vorgang so, wie das Büro ihn bearbeitet: Interaktionen, „Wer ist am Zug?“, Schritt festlegen, Wiedervorlage, Ministeriumsfrist, Übergabe, Entscheidung mit Abstimmung, Tageszettel-Link, Jour fixe, Ortstermin, Schritt erledigt und Abschluss. Regel-Schritte prüfen die Logik ohne Datenbank.",
           "checks": [
             "Geschäftsregeln für Wiedervorlage und Fristen",
+            "Abschlussregel (Notiz + Zeitpunkt) und Löschregel (nur Ersteller)",
+            "DSGVO-Feldliste deckt vorhandene Spalten",
             "Übergabe über die Anwendungs-RPC",
             "Entscheidung und Abstimmung",
             "Tageszettel-Link nach erneutem Laden",
@@ -740,6 +742,7 @@
             "tasks"
           ],
           "features": [
+            "admin.gdpr",
             "cases.close-archive",
             "cases.create",
             "cases.handover",
@@ -752,12 +755,20 @@
               "label": "Regeln prüfen: Schritt, Wiedervorlage, Fristen (ohne Datenbank)"
             },
             {
+              "id": "completion-delete-rules",
+              "label": "Abschluss-, Lösch- und Anonymisierungsregeln (ohne Datenbank)"
+            },
+            {
               "id": "create",
               "label": "Vorgang anlegen + Standardwerte (Büro am Zug, kein Schritt)"
             },
             {
               "id": "interactions",
               "label": "Interaktionen erfassen (Anruf, Mail, Treffen)"
+            },
+            {
+              "id": "gdpr-fields",
+              "label": "DSGVO-Feldliste zeigt auf vorhandene Spalten"
             },
             {
               "id": "interaction-mention",
@@ -806,6 +817,10 @@
             {
               "id": "step-done",
               "label": "Schritt erledigt → Schritt leer, „Schritt festlegen“ erscheint wieder"
+            },
+            {
+              "id": "completion-constraint",
+              "label": "Abschluss ohne Abschlussnotiz wird abgewiesen, Fristenlisten-Patch schließt"
             },
             {
               "id": "complete",

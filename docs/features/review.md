@@ -105,7 +105,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `knowledge.collaboration` — Kollaborative Wissensbearbeitung
 - `knowledge.management` — Wissensverwaltung
 
-## Funktionen ohne Dokumentationsverweis (178)
+## Funktionen ohne Dokumentationsverweis (177)
 
 - `mywork.dashboard.today-priorities` — Heute zuerst
 - `mywork.tabs` — Meine Arbeit – Bereichsnavigation und Einstellungen
@@ -249,7 +249,6 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `cases.link-letter` — Vorgang mit Brief verknüpfen
 - `cases.link-decision` — Vorgang mit Entscheidung verknüpfen
 - `cases.escalation` — Eskalationsvorschläge
-- `cases.close-archive` — Vorgang abschließen und archivieren
 - `cases.legacy-routes` — Legacy-Vorgangsrouten
 - `casefiles.status-workflow` — Fallakten-Status und Bearbeitungsstatus
 - `casefiles.links` — Fallakte verknüpfen (Dokumente, Kontakte, Themen, Notizen)
@@ -299,7 +298,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `events.legacy-rsvp` — Legacy-Einladungslinks (veraltet)
 - `cases.legacy-routes` — Legacy-Vorgangsrouten (veraltet)
 
-## Funktionen mit Einschränkungen oder offenen Punkten (131)
+## Funktionen mit Einschränkungen oder offenen Punkten (133)
 
 ### `mywork.dashboard`
 
@@ -788,6 +787,8 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 ### `admin.gdpr`
 
+- Der Löschlauf selbst ist nicht Teil des Selbsttests: die Edge Function läuft mit Service-Role. Geprüft werden die Feldlisten gegen das echte Schema und das Entfernen des Personenbezugs im Intake-Payload.
+- Vorgänge ohne contact_id (reine Meldeangaben) werden über reporter_name/reporter_contact anonymisiert, aber nicht über den Kontaktbezug gefunden.
 - Der Vier-Augen-Trigger selbst wird nicht in PGlite geprüft: scripts/test-audit-writepath.mjs deckt Statuswechsel, Freigabe-Ereignis und das Anlegen/Zurückziehen von Anträgen ab; die Regel prüfen scripts/test-gdpr-personal-approval.sql und scripts/test-gdpr-subject-rule.mjs.
 - Das Audit-Ereignis eines Antrags enthält bewusst keine Personendaten (keine E-Mail, kein Name, kein Kontaktbezug).
 
@@ -859,6 +860,14 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 ### `cases.escalation`
 
 - Der Vorschlagsalgorithmus ist nicht durch einen Test abgedeckt.
+
+### `cases.close-archive`
+
+- Der Abschluss aus der Fristenliste dokumentiert die Herkunft im Text der Abschlussnotiz; eine inhaltliche Würdigung des Falls ersetzt das nicht.
+
+### `cases.delete`
+
+- Harte Löschung: Interaktionen, Verlauf und Beteiligte folgen per ON DELETE CASCADE; für abgeschlossene Fälle ist Archivieren der vorgesehene Weg.
 
 ### `cases.legacy-routes`
 

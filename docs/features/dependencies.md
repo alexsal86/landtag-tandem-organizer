@@ -211,6 +211,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `cases.escalation` | `cases.triage` |
 | `cases.close-archive` | `cases.steps` |
 | `cases.close-archive` | `cases.interactions` |
+| `cases.delete` | `cases.create` |
 | `casefiles.status-workflow` | `casefiles.manage` |
 | `casefiles.links` | `casefiles.manage` |
 | `casefiles.links` | `documents.upload-version` |

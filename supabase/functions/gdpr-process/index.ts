@@ -4,6 +4,11 @@
 import JSZip from "https://esm.sh/jszip@3.10.1";
 import { requireAuth, withSafeHandler } from "../_shared/security.ts";
 import { createServiceRoleClient } from "../_shared/supabase.ts";
+import {
+  caseInteractionAnonymizationPatch,
+  caseItemAnonymizationPatch,
+  stripCaseIntakePii,
+} from "../_shared/gdprAnonymize.ts";
 import { hasPersonalDeletionApproval } from "./approval.ts";
 
 const corsHeaders = {
@@ -174,10 +179,23 @@ async function runExport(admin: any, request: any) {
 
   const ids = contacts.map((c) => c.id);
 
+  // Interaktionen hängen über den Vorgang am Kontakt; die Tabelle hat bewusst
+  // keine eigene contact_id. Ohne diesen Umweg fehlten sie im Export.
+  let caseItemIds: string[] = [];
+  if (ids.length) {
+    const { data, error } = await admin
+      .from("case_items")
+      .select("id")
+      .eq("tenant_id", tenantId)
+      .in("contact_id", ids);
+    if (error) console.warn(`skip case_items ids: ${error.message}`);
+    else caseItemIds = (data ?? []).map((row: { id: string }) => row.id);
+  }
+
   // Best-effort: collect related data from common tables. Skip if table missing/RLS denies.
   const related: Array<{ table: string; filter: any }> = [
     { table: "case_items", filter: ids.length ? { in: ["contact_id", ids] } : null },
-    { table: "case_item_interactions", filter: ids.length ? { in: ["contact_id", ids] } : null },
+    { table: "case_item_interactions", filter: caseItemIds.length ? { in: ["case_item_id", caseItemIds] } : null },
     { table: "letters", filter: ids.length ? { in: ["contact_id", ids] } : null },
     { table: "appointments", filter: null }, // skip large
     { table: "call_logs", filter: email ? { eq: ["caller_phone", email] } : null },
@@ -260,18 +278,57 @@ async function runAnonymize(admin: any, request: any) {
   if (error) throw error;
   summary.contacts_anonymized = 1;
 
-  // Free-text fields in related tables
-  const blanks: Array<{ table: string; field: string }> = [
-    { table: "case_item_interactions", field: "content" },
-    { table: "contact_briefing_memory", field: "content" },
-  ];
-  for (const b of blanks) {
-    const { error: e2, count } = await admin
-      .from(b.table)
-      .update({ [b.field]: "[entfernt nach DSGVO]" }, { count: "exact" })
-      .eq("contact_id", contactId)
-      .eq("tenant_id", tenantId);
-    if (!e2) summary[b.table] = count ?? 0;
+  // Freitexte am Kontakt selbst (Tabelle mit eigener contact_id).
+  const { error: memoryError, count: memoryCount } = await admin
+    .from("contact_briefing_memory")
+    .update({ content: "[entfernt nach DSGVO]" }, { count: "exact" })
+    .eq("contact_id", contactId)
+    .eq("tenant_id", tenantId);
+  if (memoryError) throw new Error(`contact_briefing_memory anonymisieren: ${memoryError.message}`);
+  summary.contact_briefing_memory = memoryCount ?? 0;
+
+  // Vorgänge des Kontakts: Betreff, Zusammenfassung, Abschlussnotiz, Meldeangaben
+  // und der Personenbezug im Intake-Payload.
+  const { data: caseRows, error: caseReadError } = await admin
+    .from("case_items")
+    .select("id,intake_payload")
+    .eq("tenant_id", tenantId)
+    .eq("contact_id", contactId);
+  if (caseReadError) throw new Error(`case_items lesen: ${caseReadError.message}`);
+
+  const caseItemIds: string[] = (caseRows ?? []).map((row: { id: string }) => row.id);
+  if (caseItemIds.length) {
+    const { error: caseUpdateError } = await admin
+      .from("case_items")
+      .update(caseItemAnonymizationPatch())
+      .eq("tenant_id", tenantId)
+      .in("id", caseItemIds);
+    if (caseUpdateError) throw new Error(`case_items anonymisieren: ${caseUpdateError.message}`);
+    summary.case_items_anonymized = caseItemIds.length;
+
+    let intakeUpdated = 0;
+    for (const row of caseRows ?? []) {
+      const { payload, removed } = stripCaseIntakePii(row.intake_payload);
+      if (!removed.length) continue;
+      const { error } = await admin
+        .from("case_items")
+        .update({ intake_payload: payload })
+        .eq("tenant_id", tenantId)
+        .eq("id", row.id);
+      if (error) throw new Error(`case_items intake anonymisieren: ${error.message}`);
+      intakeUpdated += 1;
+    }
+    summary.case_item_intake_anonymized = intakeUpdated;
+
+    // Interaktionen hängen am Vorgang, nicht am Kontakt.
+    const { data: clearedInteractions, error: interactionError } = await admin
+      .from("case_item_interactions")
+      .update(caseInteractionAnonymizationPatch())
+      .eq("tenant_id", tenantId)
+      .in("case_item_id", caseItemIds)
+      .select("id");
+    if (interactionError) throw new Error(`case_item_interactions anonymisieren: ${interactionError.message}`);
+    summary.case_item_interactions_anonymized = (clearedInteractions ?? []).length;
   }
 
   return summary;

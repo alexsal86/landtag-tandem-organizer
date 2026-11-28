@@ -70,6 +70,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 |---|---|---:|---:|---|
 | `access-boundaries` | Zugriffsschutz (Bürogrenzen und Entscheiderrolle) | 1 | 4 | — |
 | `admin-controls` | Adminregeln: Feldschutz, Aktionen, Export, Rücknahme und Feeds | 0 | 4 | — |
+| `case-item-lifecycle` | Vorgangs-Lifecycle (Am Zug → Schritt → Wiedervorlage → Entscheidung → Tageszettel → Abschluss) | 9 | 7 | — |
 | `security-hardening` | Sicherheitsregeln: Porträtdateien und E-Mail-Inhalte | 0 | 4 | — |
 
 ## Selbsttest-Schritte
@@ -95,6 +96,26 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `admin-controls` | `field-modes` | Leseregeln liefern erlauben, Feld ausblenden oder Datensatz sperren | workflow | — |
 | `admin-controls` | `foreign-action` | Aktionsprüfung kann nicht für eine fremde Identität aufgerufen werden | workflow | — |
 | `admin-controls` | `invalid-bulk` | Leere Sammelaktion und unbekannte Rücknahme verändern keine Kontakte | workflow | — |
+| `case-item-lifecycle` | `rules` | Regeln prüfen: Schritt, Wiedervorlage, Fristen (ohne Datenbank) | logic | — |
+| `case-item-lifecycle` | `completion-delete-rules` | Abschluss-, Lösch- und Anonymisierungsregeln (ohne Datenbank) | logic | — |
+| `case-item-lifecycle` | `create` | Vorgang anlegen + Standardwerte (Büro am Zug, kein Schritt) | db | — |
+| `case-item-lifecycle` | `interactions` | Interaktionen erfassen (Anruf, Mail, Treffen) | db | — |
+| `case-item-lifecycle` | `gdpr-fields` | DSGVO-Feldliste zeigt auf vorhandene Spalten | db | — |
+| `case-item-lifecycle` | `interaction-mention` | Erwähnung in Interaktion → Meldung im Mandanten des Vorgangs | db | — |
+| `case-item-lifecycle` | `draft-no-resubmission` | Am Zug nur vorbereiten → keine Wiedervorlage | db | — |
+| `case-item-lifecycle` | `set-step` | Schritt festlegen mit Frist → Wiedervorlage + Verlauf | db | — |
+| `case-item-lifecycle` | `office-task` | Büroschritt erzeugt genau eine verknüpfte Aufgabe | workflow | — |
+| `case-item-lifecycle` | `reverse-task` | Aufgabe erledigen schließt den zugehörigen Vorgangsschritt | workflow | — |
+| `case-item-lifecycle` | `ministry` | Am Zug: Ministerium (21-Tage-Frist + Verlauf) | db | — |
+| `case-item-lifecycle` | `handover` | Übergabe an zweite Person über Freigabe-Funktion | workflow | — |
+| `case-item-lifecycle` | `decision` | Entscheidung anfordern + abstimmen | db | — |
+| `case-item-lifecycle` | `dayslip` | Auf Tageszettel → Link übersteht erneutes Laden | db | — |
+| `case-item-lifecycle` | `jour-fixe` | Auf Jour fixe setzen | db | — |
+| `case-item-lifecycle` | `onsite` | Ortstermin anfragen (Eingang per: Vorgang) | db | — |
+| `case-item-lifecycle` | `step-done` | Schritt erledigt → Schritt leer, „Schritt festlegen“ erscheint wieder | db | — |
+| `case-item-lifecycle` | `completion-constraint` | Abschluss ohne Abschlussnotiz wird abgewiesen, Fristenlisten-Patch schließt | db | — |
+| `case-item-lifecycle` | `complete` | Vorgang abschließen | db | — |
+| `case-item-lifecycle` | `tenant-boundary` | Vorgang lässt sich keinem fremden Büro zuordnen | workflow | — |
 | `security-hardening` | `preview-worker-safety` | Vorschau ohne App-Shell-Cache; produktiver Push bleibt verfügbar | logic | — |
 | `security-hardening` | `portrait-files` | Porträtdateien: WebP-Signatur, RIFF-Länge und Pflichtmaße | logic | — |
 | `security-hardening` | `portrait-source` | Porträtquelle: nur http(s) ohne Zugangsdaten und mit Feldgrenzen | logic | — |
@@ -117,6 +138,16 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 2. Private Feedziele abgewiesen
 3. Beide Feldlesemodi im aktuellen Büro
 4. Fremde Aktion und ungültige Rücknahme abgewiesen
+
+### `case-item-lifecycle`
+
+1. Geschäftsregeln für Wiedervorlage und Fristen
+2. Abschlussregel (Notiz + Zeitpunkt) und Löschregel (nur Ersteller)
+3. DSGVO-Feldliste deckt vorhandene Spalten
+4. Übergabe über die Anwendungs-RPC
+5. Entscheidung und Abstimmung
+6. Tageszettel-Link nach erneutem Laden
+7. Vorgang bleibt im eigenen Büro
 
 ### `security-hardening`
 
@@ -457,7 +488,7 @@ Protokolliert Massenänderungen, erlaubt Rücknahme und räumt alte Audit-Eintr�
 - Keine.
 
 ### `admin.gdpr` — DSGVO-Löschanträge
-Verwaltet Löschanträge mit Vier-Augen-Freigabe durch die Datenbank und atomarem Claim vor destruktiver Ausführung. Anlegen und Zurückziehen eines Antrags, die Freigabe und die Ausführung von Löschung oder Export werden als eigene Audit-Ereignisse mit Büro und Urheber protokolliert.
+Verwaltet Löschanträge mit Vier-Augen-Freigabe durch die Datenbank und atomarem Claim vor destruktiver Ausführung. Anlegen und Zurückziehen eines Antrags, die Freigabe und die Ausführung von Löschung oder Export werden als eigene Audit-Ereignisse mit Büro und Urheber protokolliert. Die Ausführung anonymisiert Kontaktstammdaten sowie die Freitexte der zugehörigen Vorgänge (Betreff, Zusammenfassung, Abschlussnotiz, Meldeangaben, Intake-Personenbezug) und Interaktionen; die Feldlisten liegen in einer gemeinsamen Regeldatei und werden gegen das echte Schema geprüft.
 
 - **Kategorie:** sicherheit
 - **Implementierung:** implementiert
@@ -473,8 +504,8 @@ Verwaltet Löschanträge mit Vier-Augen-Freigabe durch die Datenbank und atomare
 - **Datenbankfunktionen:** `approve_gdpr_delete`, `record_audit_entry`, `audit_gdpr_request_changes`, `gdpr_check_four_eyes`, `gdpr_set_updated_at`
 - **Tabellen:** `gdpr_requests`, `contacts`, `audit_log_entries`
 - **Abhängigkeiten:** —
-- **Selbsttests:** —
-- **Unit-Tests:** —
+- **Selbsttests:** `case-item-lifecycle`
+- **Unit-Tests:** `src/features/contacts/privacy/anonymization.test.ts`
 - **Integrationstests:** `scripts/test-audit-writepath.mjs`
 - **Browser-Tests:** —
 - **Dokumentation:** `docs/disaster-recovery.md`, `docs/audit-writepath.md`
@@ -483,10 +514,14 @@ Verwaltet Löschanträge mit Vier-Augen-Freigabe durch die Datenbank und atomare
 
 - src/components/administration/GdprRequestsManager.tsx
 - supabase/functions/gdpr-process/index.ts
+- supabase/functions/_shared/gdprAnonymize.ts
+- src/features/contacts/privacy/anonymization.ts
 - supabase/migrations/20261128120000_audit_gdpr_request_events.sql
 
 **Bekannte Einschränkungen**
 
+- Der Löschlauf selbst ist nicht Teil des Selbsttests: die Edge Function läuft mit Service-Role. Geprüft werden die Feldlisten gegen das echte Schema und das Entfernen des Personenbezugs im Intake-Payload.
+- Vorgänge ohne contact_id (reine Meldeangaben) werden über reporter_name/reporter_contact anonymisiert, aber nicht über den Kontaktbezug gefunden.
 - Der Vier-Augen-Trigger selbst wird nicht in PGlite geprüft: scripts/test-audit-writepath.mjs deckt Statuswechsel, Freigabe-Ereignis und das Anlegen/Zurückziehen von Anträgen ab; die Regel prüfen scripts/test-gdpr-personal-approval.sql und scripts/test-gdpr-subject-rule.mjs.
 - Das Audit-Ereignis eines Antrags enthält bewusst keine Personendaten (keine E-Mail, kein Name, kein Kontaktbezug).
 

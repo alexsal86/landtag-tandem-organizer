@@ -9,6 +9,13 @@ import {
 } from "@/features/cases/items/ball";
 import { appendEntries, normalizeStore } from "@/components/dayslip/daySlipState";
 import { parseTimelineEvents } from "@/components/my-work/cases/workspace/utils/timeline";
+import { caseCompletionPatch, caseDeadlineCompletionPatch } from "@/features/cases/items/completion";
+import { canDeleteCaseItem } from "@/features/cases/items/deletion";
+import {
+  CASE_INTERACTION_PII_FIELDS,
+  CASE_ITEM_PII_FIELDS,
+  stripCaseIntakePii,
+} from "@/features/contacts/privacy/anonymization";
 import { testDay } from "../fixtures";
 
 const tag = (run: string, label: string) => `${SELFTEST_PREFIX} ${label} (${run})`;
@@ -55,7 +62,7 @@ export const caseItemLifecycleScenario: TestScenario = {
   touches: ["case_items", "case_item_interactions", "case_item_handover_log", "task_decisions", "task_decision_participants", "task_decision_responses", "appointment_requests", "day_slips", "tasks"],
   features: ["case-items", "decisions", "dayslip", "appointment-requests"],
   requiredRoles: ["abgeordneter", "bueroleitung"],
-  checks: ["Geschäftsregeln für Wiedervorlage und Fristen", "Übergabe über die Anwendungs-RPC", "Entscheidung und Abstimmung", "Tageszettel-Link nach erneutem Laden", "Vorgang bleibt im eigenen Büro"],
+  checks: ["Geschäftsregeln für Wiedervorlage und Fristen", "Abschlussregel (Notiz + Zeitpunkt) und Löschregel (nur Ersteller)", "DSGVO-Feldliste deckt vorhandene Spalten", "Übergabe über die Anwendungs-RPC", "Entscheidung und Abstimmung", "Tageszettel-Link nach erneutem Laden", "Vorgang bleibt im eigenen Büro"],
   limitations: ["Keine Bedienprüfung der Vorgangsoberfläche", "Übergabe benötigt eine zweite aktive Person im Büro"],
   collectArtifacts: async (ctx) => {
     const id = ctx.data.caseItemId as string | undefined;
@@ -97,6 +104,28 @@ export const caseItemLifecycleScenario: TestScenario = {
       },
     },
     {
+      id: "completion-delete-rules", label: "Abschluss-, Lösch- und Anonymisierungsregeln (ohne Datenbank)", kind: "logic", critical: false,
+      run: async () => {
+        const now = new Date(2026, 10, 28, 10, 0);
+        const fails: string[] = [];
+        if (caseCompletionPatch(now, "   ")) fails.push("Abschluss ohne Notiz wurde erzeugt");
+        if (caseCompletionPatch(null, "erledigt")) fails.push("Abschluss ohne Zeitpunkt wurde erzeugt");
+        if (caseCompletionPatch("kein Datum", "erledigt")) fails.push("Abschluss mit ungültigem Datum wurde erzeugt");
+        const deadlinePatch = caseDeadlineCompletionPatch(now);
+        if (!deadlinePatch || deadlinePatch.status !== "erledigt" || !deadlinePatch.completion_note.trim()
+          || Number.isNaN(Date.parse(deadlinePatch.completed_at))) {
+          fails.push("Fristenlisten-Abschluss verletzt die Abschlussregel");
+        }
+        if (!canDeleteCaseItem({ user_id: "ich" }, "ich")) fails.push("Ersteller darf nicht löschen");
+        if (canDeleteCaseItem({ user_id: "ich" }, "kollegin")) fails.push("Fremde Person darf löschen");
+        if (canDeleteCaseItem({ user_id: "ich" }, null)) fails.push("Ohne Anmeldung darf gelöscht werden");
+        const stripped = stripCaseIntakePii({ category: "Kategorie", assignee_ids: ["a"], contact_name: "Name", contact_email: "mail" });
+        if (stripped.removed.length !== 2 || "contact_name" in stripped.payload) fails.push("Personenbezug im Intake bleibt stehen");
+        if (stripped.payload.category !== "Kategorie") fails.push("Fachfelder im Intake wurden entfernt");
+        return fails.length ? { ok: false, message: fails.join(" · ") } : { ok: true, message: "Abschluss-, Lösch- und Anonymisierungsregeln bestanden." };
+      },
+    },
+    {
       id: "create", label: "Vorgang anlegen + Standardwerte (Büro am Zug, kein Schritt)", critical: true,
       run: wrap(async (ctx) => {
         const insert = { subject: tag(ctx.runId, "Vorgang"), summary: `${SELFTEST_MARKER} Selbsttest`, user_id: ctx.userId, tenant_id: ctx.tenantId };
@@ -120,6 +149,16 @@ export const caseItemLifecycleScenario: TestScenario = {
           ctx.trackRecord({ table: "case_item_interactions", id: data.id });
         }
         return { ok: true, message: "3 Interaktionen gespeichert." };
+      }),
+    },
+    {
+      id: "gdpr-fields", label: "DSGVO-Feldliste zeigt auf vorhandene Spalten", kind: "db", critical: false,
+      run: wrap(async () => {
+        const caseRead = await supabase.from("case_items").select(CASE_ITEM_PII_FIELDS.join(", ")).limit(1);
+        if (caseRead.error) return { ok: false, message: `case_items: ${describeError(caseRead.error)}` };
+        const interactionRead = await supabase.from("case_item_interactions").select(CASE_INTERACTION_PII_FIELDS.join(", ")).limit(1);
+        if (interactionRead.error) return { ok: false, message: `case_item_interactions: ${describeError(interactionRead.error)}` };
+        return { ok: true, message: `${CASE_ITEM_PII_FIELDS.length} Vorgangs- und ${CASE_INTERACTION_PII_FIELDS.length} Interaktionsfelder existieren.` };
       }),
     },
     {
@@ -301,6 +340,21 @@ export const caseItemLifecycleScenario: TestScenario = {
         const row = await load(id);
         if (stepState(row) !== "none" || isOnResubmission(row)) return { ok: false, message: "Schritt nicht geleert oder noch auf Wiedervorlage." };
         return events(row).some((e) => e.title === "Schritt erledigt") ? { ok: true, message: "Schritt erledigt und im Verlauf." } : { ok: false, message: "Verlaufseintrag fehlt." };
+      }),
+    },
+    {
+      id: "completion-constraint", label: "Abschluss ohne Abschlussnotiz wird abgewiesen, Fristenlisten-Patch schließt",
+      run: wrap(async (ctx) => {
+        const id = ctx.data.caseItemId as string;
+        const { error: blocked } = await supabase.from("case_items")
+          .update({ status: "erledigt", completed_at: new Date().toISOString() }).eq("id", id);
+        if (!blocked) return { ok: false, message: "Abschluss ohne Abschlussnotiz wurde gespeichert — Constraint fehlt!" };
+        if (blocked.code !== "23514") return { ok: false, message: `Unerwarteter Fehler statt Constraint: ${describeError(blocked)}` };
+        const completion = caseDeadlineCompletionPatch();
+        if (!completion) return { ok: false, message: "Abschluss-Patch fehlt." };
+        const { error } = await supabase.from("case_items").update(completion).eq("id", id);
+        if (error) return { ok: false, message: `Abschluss aus der Fristenliste scheitert: ${describeError(error)}` };
+        return expectFields("case_items", id, completion, "Abschluss aus der Fristenliste");
       }),
     },
     {

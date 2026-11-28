@@ -389,20 +389,21 @@ export const useCaseItems = () => {
 
   const deleteCaseItem = async (id: string) => {
     try {
-      const { error } = await supabase.from("case_items").delete().eq("id", id);
+      // `.select()` macht sichtbar, ob wirklich eine Zeile gelöscht wurde: eine von RLS
+      // verworfene DELETE-Anweisung liefert keinen Fehler, sondern null Zeilen.
+      const { data, error } = await supabase.from("case_items").delete().eq("id", id).select("id");
 
       if (error) throw error;
-
-      notify.success("Erfolgreich", {
-        description: "Vorgang wurde gelöscht."
-});
+      if (!data || data.length === 0) {
+        throw new Error("Keine Zeile gelöscht – fehlende Berechtigung oder der Vorgang existiert nicht mehr.");
+      }
 
       await fetchCaseItems();
       return true;
     } catch (error) {
       debugConsole.error("Error deleting case item:", error);
       notify.error("Fehler", {
-        description: "Vorgang konnte nicht gelöscht werden."
+        description: error instanceof Error ? error.message : "Vorgang konnte nicht gelöscht werden."
 });
       return false;
     }

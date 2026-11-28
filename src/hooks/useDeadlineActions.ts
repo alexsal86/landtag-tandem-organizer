@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { notify } from '@/lib/notify';
+import { caseDeadlineCompletionPatch } from '@/features/cases/items/completion';
 import type { DeadlineItem } from '@/types/dashboardDeadlines';
 
 export type DeadlineAction = 'complete' | 'discard';
@@ -30,8 +31,19 @@ export async function changeDeadline(item: DeadlineItem, action: DeadlineAction)
       await checked(await supabase.from('quick_notes').update({ follow_up_date: null }).eq('id', item.id).eq('follow_up_date', item.dueDate).select('id').single());
       return async () => { await checked(await supabase.from('quick_notes').update({ follow_up_date: item.dueDate }).eq('id', item.id).is('follow_up_date', null).select('id').single()); };
     case 'case':
-      await checked(await supabase.from('case_items').update(discard ? { due_at: null } : { status: 'erledigt', completed_at: new Date().toISOString() }).eq('id', item.id).eq('due_at', item.dueDate).select('id').single());
-      return discard ? async () => { await checked(await supabase.from('case_items').update({ due_at: item.dueDate }).eq('id', item.id).is('due_at', null).select('id').single()); } : undefined;
+      if (discard) {
+        await checked(await supabase.from('case_items').update({ due_at: null }).eq('id', item.id).eq('due_at', item.dueDate).select('id').single());
+        return async () => { await checked(await supabase.from('case_items').update({ due_at: item.dueDate }).eq('id', item.id).is('due_at', null).select('id').single()); };
+      }
+      // Die Datenbank verlangt bei „erledigt“ eine Abschlussnotiz und einen Zeitpunkt
+      // (case_items_completion_required_when_done). Die Fristenliste dokumentiert den
+      // Abschluss deshalb selbst, statt die Constraint zu verletzen.
+      {
+        const completion = caseDeadlineCompletionPatch();
+        if (!completion) throw new Error('Abschluss konnte nicht erzeugt werden.');
+        await checked(await supabase.from('case_items').update(completion).eq('id', item.id).eq('due_at', item.dueDate).select('id').single());
+      }
+      return undefined;
     case 'caseAction':
       // Completing a next step clears it; the case itself stays open.
       await checked(await supabase.from('case_items').update(discard ? { next_action_due_at: null } : { next_action_label: null, next_action_due_at: null }).eq('id', item.id).eq('next_action_due_at', item.dueDate).select('id').single());

@@ -685,6 +685,11 @@
   ],
   "case_item_interactions": [
     {
+      "id": "cases.delete",
+      "name": "Vorgang löschen",
+      "area": "vorgaenge"
+    },
+    {
       "id": "cases.interactions",
       "name": "Kontakte und Interaktionen am Vorgang",
       "area": "vorgaenge"
@@ -694,6 +699,11 @@
     {
       "id": "cases.create",
       "name": "Vorgang erfassen",
+      "area": "vorgaenge"
+    },
+    {
+      "id": "cases.delete",
+      "name": "Vorgang löschen",
       "area": "vorgaenge"
     }
   ],
@@ -706,6 +716,11 @@
     {
       "id": "cases.create",
       "name": "Vorgang erfassen",
+      "area": "vorgaenge"
+    },
+    {
+      "id": "cases.delete",
+      "name": "Vorgang löschen",
       "area": "vorgaenge"
     },
     {
@@ -770,6 +785,11 @@
     {
       "id": "cases.create",
       "name": "Vorgang erfassen",
+      "area": "vorgaenge"
+    },
+    {
+      "id": "cases.delete",
+      "name": "Vorgang löschen",
       "area": "vorgaenge"
     },
     {

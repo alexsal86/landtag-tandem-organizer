@@ -30,6 +30,7 @@ import { toEditorHtml } from "@/components/my-work/utils/editorContent";
 import { createLetterFromCase } from "@/features/cases/items/caseLetter";
 import { useResolvedUserRole } from "@/hooks/useResolvedUserRole";
 import { CaseHandoverDialog } from "@/components/my-work/cases/workspace/CaseHandoverDialog";
+import { CASE_DELETE_FORBIDDEN_MESSAGE, canDeleteCaseItem } from "@/features/cases/items/deletion";
 import { CaseItemBallPanel, CaseItemQuickActions, type BallPatch } from "@/components/my-work/cases/workspace/CaseItemBallPanel";
 import { countTriage, matchesTriage, ballMeta, withAutoDeadline, ballChangeEvents, isOnResubmission, type TriageFilter } from "@/features/cases/items/ball";
 import { CaseItemList, type CaseItemSortKey, type SortDirection } from "@/components/my-work/cases/workspace/CaseItemList";
@@ -152,15 +153,28 @@ export function MyWorkCasesWorkspace() {
     if (!deleteConfirmItemId) return;
     const id = deleteConfirmItemId;
     setDeleteConfirmItemId(null);
-    // If this item is open in detail, close it
+    const target = caseItems.find((row) => row.id === id);
+    if (!target) return;
+    // Dieselbe Regel wie die RLS-Policy: löschen darf nur, wer den Vorgang angelegt hat.
+    if (!canDeleteCaseItem(target, user?.id)) {
+      notify.error("Löschen nicht erlaubt", { description: CASE_DELETE_FORBIDDEN_MESSAGE });
+      return;
+    }
+    const snapshot = caseItems;
+    setCaseItems((current) => current.filter((row) => row.id !== id));
+    const deleted = await deleteCaseItem(id);
+    if (!deleted) {
+      // Fehlschlag (RLS, Netzwerk) heißt nicht „gelöscht“: Liste zurücksetzen, Meldung
+      // kommt aus dem Hook. Detailansicht bleibt offen, weil nichts gelöscht wurde.
+      setCaseItems(snapshot);
+      return;
+    }
     if (detailItemId === id) {
       setDetailItemId(null);
       setEditableCaseItem(null);
     }
-    setCaseItems((current) => current.filter((row) => row.id !== id));
-    await deleteCaseItem(id);
     notify.success("Vorgang gelöscht");
-  }, [deleteConfirmItemId, detailItemId, setEditableCaseItem, setCaseItems, deleteCaseItem]);
+  }, [deleteConfirmItemId, caseItems, user?.id, detailItemId, setEditableCaseItem, setCaseItems, deleteCaseItem]);
 
 
   const handleArchiveCaseItem = useCallback(async (item: CaseItem) => {
