@@ -4,7 +4,7 @@ _Auto-generiert mit `npm run update:selftest-coverage`._
 
 Quelle: `src/integrations/supabase/types.ts`. Die Angaben beschreiben deklarierte Prüfumfänge, keine erfolgreichen Testläufe und keine Code-Coverage.
 
-Von 371 Tabellen haben 114 ein registriertes Szenario; 4 sind noch nicht eingeordnet. 253 sind befristet ausgenommen, davon 112 als Ausbau offen und 141 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
+Von 371 Tabellen haben 115 ein registriertes Szenario; 4 sind noch nicht eingeordnet. 252 sind befristet ausgenommen, davon 112 als Ausbau offen und 140 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
 
 ## Szenarien
 
@@ -17,7 +17,7 @@ Von 371 Tabellen haben 114 ein registriertes Szenario; 4 sind noch nicht eingeor
 | `appointment-lifecycle` | Termin-Lifecycle (Kalender + Briefing + Feedback) | appointments, appointment_preparations, appointment_feedback |
 | `appointment-request-lifecycle` | Terminanfragen-Lifecycle (Eingang → Sperre → Entscheidung → Termin) | appointment_requests, appointments |
 | `case-file-lifecycle` | Fallakte mit Folgetabellen (Container) im Unterschied zum Vorgang | case_files, case_file_participants, case_file_status_history, case_file_notes, case_file_timeline, case_file_contacts, case_file_documents, documents, case_file_tasks, case_file_appointments, case_file_letters, document_contacts, case_items, contacts, tasks, appointments, letters |
-| `case-item-lifecycle` | Vorgangs-Lifecycle (Am Zug → Schritt → Wiedervorlage → Entscheidung → Tageszettel → Abschluss) | case_items, case_item_interactions, case_item_handover_log, task_decisions, task_decision_participants, task_decision_responses, appointment_requests, day_slips, tasks |
+| `case-item-lifecycle` | Vorgangs-Lifecycle (Am Zug → Schritt → Wiedervorlage → Entscheidung → Tageszettel → Abschluss) | case_items, case_item_timeline, case_item_interactions, case_item_handover_log, task_decisions, task_decision_participants, task_decision_responses, appointment_requests, day_slips, tasks |
 | `contact-lifecycle` | Kontakt-Lifecycle (Anlegen → Kategorie/Tags → Aktivität → Suche) | contacts, contact_activities, contact_usage_stats |
 | `contact-relations` | Kontakt-Beziehungen (Datenschutz → Themen → Duplikate → Sammelaktion → Verteiler → Wissen → Förderungen) | contacts, contact_activities, contact_topics, topics, call_logs, distribution_lists, distribution_list_members, gdpr_requests, map_flags, map_flag_types, contact_briefing_memory, fundings, funding_participants |
 | `daily-briefing-lifecycle` | Tages-Briefings (Vortag-Regel) | daily_briefings |
@@ -106,7 +106,7 @@ Von 371 Tabellen haben 114 ein registriertes Szenario; 4 sind noch nicht eingeor
 | `case_item_handover_log` | Szenario vorhanden | case-item-lifecycle |
 | `case_item_interactions` | Szenario vorhanden | case-item-lifecycle |
 | `case_item_participants` | Ausgenommen bis 2027-06-30 | — |
-| `case_item_timeline` | Ausgenommen bis 2027-06-30 | — |
+| `case_item_timeline` | Szenario vorhanden | case-item-lifecycle |
 | `case_item_topics` | Szenario vorhanden | topic-linking |
 | `case_items` | Szenario vorhanden | case-file-lifecycle, case-item-lifecycle, topic-linking |
 | `celebration_animations` | Ausgenommen bis 2027-06-30 | — |
@@ -434,7 +434,7 @@ Jede Ausnahme verlangt eine Begründung und ein Ablaufdatum. Abgelaufene, unbegr
 |---|---|---|---|
 | Ausgenommen | 2027-06-30 | 24 Tabellen | Technische Infrastruktur-, Push-, Cache- oder Protokolltabelle ohne eigenen fachlichen Workflow; geprüft wird die auslösende Funktion. |
 | Ausgenommen | 2027-06-30 | 56 Tabellen | Konfigurations-, Lookup- oder Einstellungstabelle; das fachlich relevante Verhalten prüfen die Szenarien der zugehörigen Funktion. |
-| Ausgenommen | 2027-06-30 | 27 Tabellen | Audit-, Verlaufs- oder Versionsprotokoll; wird von Datenbankfunktionen geschrieben und im Szenario der auslösenden Funktion mitgeprüft. |
+| Ausgenommen | 2027-06-30 | 26 Tabellen | Audit-, Verlaufs- oder Versionsprotokoll; wird von Datenbankfunktionen geschrieben und im Szenario der auslösenden Funktion mitgeprüft. |
 | Ausgenommen | 2027-06-30 | 34 Tabellen | Reine Verknüpfungstabelle ohne eigene Fachlogik; die Beziehung entsteht im Szenario der zugehörigen Funktion. |
 | Ausstehend | 2027-06-30 | 12 Tabellen | Sicherheits-, Onboarding- oder Automationsablauf: Für diese Tabelle fehlt ein eigenes Szenario; der Ausbau ist geplant. |
 | Ausstehend | 2027-06-30 | 8 Tabellen | Knowledge 11–14 nutzen eine gezielte Abnahme-Suite; ein Live-Selbsttest-Szenario für diese Tabelle steht aus. |
@@ -506,6 +506,7 @@ Diese Manifeste sind keine Messung ausgeführter Assertions.
 - case-file-lifecycle: `appointments`: title, user_id, tenant_id, start_time, end_time, category, status
 - case-file-lifecycle: `letters`: title, subject, content, content_html, status, created_by, tenant_id, recipient_name, recipient_address, letter_date
 - case-item-lifecycle: `case_items`: subject, summary, user_id, tenant_id, status, ball_owner, next_action_label, next_action_due_at, next_action_assignee_id, intake_payload, pending_for_jour_fixe, completion_note, completed_at, resolution_summary
+- case-item-lifecycle: `case_item_timeline`: case_item_id, tenant_id, event_type, title, description, metadata, created_by
 - case-item-lifecycle: `case_item_interactions`: case_item_id, tenant_id, interaction_type, direction, interaction_at, summary, visibility, created_by
 - case-item-lifecycle: `case_item_handover_log`: case_item_id, tenant_id, from_user_id, to_user_id, handed_over_by
 - case-item-lifecycle: `task_decisions`: title, description, status, created_by, tenant_id, case_item_id

@@ -103,3 +103,56 @@ Arbeitsbereich.
   die Fallakte (`/casefiles?caseFileId=…`).
 - `case_interaction_mention_selftest(p_tenant)` prüft die Zustellung mit einer echten
   Interaktion und rollt sie anschließend zurück.
+
+## Verlauf: eine Quelle, append-only
+
+Der Verlauf eines Vorgangs lebt in `case_item_timeline`. Jede Zeile trägt
+`case_item_id`, `tenant_id`, `event_type`, `title`, `description`, `metadata` und
+`created_by`; `metadata` hält Zeitpunkt, Statuswert, Interaktionstyp, zuständige
+Person und Dokumente des Ereignisses.
+
+- Clients schreiben nur noch `INSERT` (RLS: Zugriff auf den Vorgang und
+  `created_by = auth.uid()`). `UPDATE` und `DELETE` sind für `authenticated`
+  entzogen; zusätzlich weist der Trigger `case_item_timeline_append_only`
+  Änderungen ab. Korrekturen erscheinen als neuer Eintrag.
+- Der JSON-Verlauf in `case_items.intake_payload.timeline_events` ist ein
+  **Anzeige-Cache**. Der Trigger `mirror_case_item_timeline_event` spiegelt jede
+  neue Zeile dorthin, damit die bestehende Anzeige unverändert bleibt; auch
+  Eskalationsereignisse des Hintergrundjobs werden so sichtbar (als `system`).
+- Der Trigger `guard_case_item_timeline_cache` schützt den Cache: Fehlt der
+  Schlüssel in einem Update, wird der alte Stand übernommen; ein abweichender
+  Stand wird abgewiesen. Ältere Clients, die den unveränderten Array
+  mitsenden, funktionieren weiter, können Geschichte aber nicht mehr überschreiben.
+- „Schritt erledigt“, „Wer ist am Zug?“-Wechsel, Interaktionen und
+  Entscheidungsereignisse schreiben eine Zeile und aktualisieren den lokalen
+  Zustand aus der zurückgegebenen Zeile.
+- Löschen ist allein dem DSGVO-Pfad vorbehalten:
+  `purge_case_item_timeline(uuid[])` (nur `service_role`, gesetzt über
+  `app.case_timeline_purge`) leert Tabelle und Cache gemeinsam. Die Hartlöschung
+  eines Vorgangs räumt den Verlauf über `ON DELETE CASCADE` mit ab.
+- Der Selbsttest `timeline-append-only` prüft, dass Ändern und Löschen mit
+  `42501` scheitern und der neue Eintrag im Anzeige-Cache erscheint.
+
+## Vertraulichkeit und Schreibrechte
+
+`case_items.confidentiality_level` steuert jetzt den Zugriff, nicht nur die
+Anzeige. Die Regeln liegen in SQL-Helfern und werden von der Oberfläche gespiegelt:
+
+| Stufe | Lesen | Schreiben |
+| --- | --- | --- |
+| `public`, `internal`, leer | wie bisher: Ersteller, zuständige Person, Büroleitung, Teilnehmende, Fallaktenzugriff, `visible_to_all` | Ersteller, zuständige Person, Büroleitung, Teilnehmende mit `owner`/`editor` |
+| `restricted` | zusätzlich nur Teilnehmende mit `owner`/`editor` (unabhängig von `visible_to_all`) | wie oben |
+| `strictly_confidential` | nur Ersteller, zuständige Person, Büroleitung | wie oben |
+
+- `user_can_access_case_item` setzt diese Stufen durch; `user_can_edit_case_item`
+  entscheidet über `UPDATE` auf `case_items` (Policy „Users can update case items
+  they may edit“).
+- `can_manage_case_item_visibility` und der Trigger `guard_case_item_visibility`
+  erlauben das Ändern von `visible_to_all` und `confidentiality_level` nur
+  Ersteller, zuständiger Person und Büroleitung. Die Oberfläche prüft dieselbe
+  Regel über `canManageCaseItemVisibility` und blendet den Kontextmenü-Eintrag
+  „Öffentlich machen“ für fremde Vorgänge aus.
+- `case_item_access_selftest(p_tenant)` prüft die Regeln mit einer echten zweiten
+  Person im Büro (strenge Stufe unsichtbar, `restricted` lesbar/schreibbar je
+  Teilnehmerrolle) und rollt die Testdaten zurück. Gibt es keine zweite aktive
+  Person, meldet der Schritt „skipped“ statt eines falschen Erfolgs.

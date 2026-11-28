@@ -21665,6 +21665,19 @@ export type Database = {
       }
       topic_mention_selftest: { Args: { p_tenant: string }; Returns: Json }
       case_interaction_mention_selftest: { Args: { p_tenant: string }; Returns: Json }
+      case_item_access_selftest: { Args: { p_tenant: string }; Returns: Json }
+      can_manage_case_item_visibility: {
+        Args: { _case_item_id: string; _user_id: string }
+        Returns: boolean
+      }
+      purge_case_item_timeline: {
+        Args: { p_case_item_ids: string[] }
+        Returns: number
+      }
+      user_can_edit_case_item: {
+        Args: { _case_item_id: string; _user_id: string }
+        Returns: boolean
+      }
       quick_note_share_notification_selftest: { Args: { p_tenant: string }; Returns: Json }
       topic_module_settings_selftest: {
         Args: { p_tenant: string }

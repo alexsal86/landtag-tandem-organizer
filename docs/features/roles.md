@@ -6,7 +6,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 
 ## Funktionen je Rolle
 
-### `abgeordneter` — 199 Funktionen
+### `abgeordneter` — 200 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.tabs` — Meine Arbeit – Bereichsnavigation und Einstellungen
@@ -170,6 +170,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `cases.steps` — Vorgangsschritte und Aufgaben
 - `cases.interactions` — Kontakte und Interaktionen am Vorgang
 - `cases.timeline` — Vorgangs-Timeline und Änderungsprotokoll
+- `cases.confidentiality` — Vertraulichkeitsstufen und Schreibrechte am Vorgang
 - `cases.link-appointment` — Vorgang mit Termin verknüpfen
 - `cases.link-letter` — Vorgang mit Brief verknüpfen
 - `cases.link-decision` — Vorgang mit Entscheidung verknüpfen
@@ -208,7 +209,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.global-question` — Globale Wissensfrage aus jedem Bereich
 - `knowledge.persons` — Wissenspersonen und Zuständigkeit
 
-### `bueroleitung` — 244 Funktionen
+### `bueroleitung` — 245 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -412,6 +413,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `cases.steps` — Vorgangsschritte und Aufgaben
 - `cases.interactions` — Kontakte und Interaktionen am Vorgang
 - `cases.timeline` — Vorgangs-Timeline und Änderungsprotokoll
+- `cases.confidentiality` — Vertraulichkeitsstufen und Schreibrechte am Vorgang
 - `cases.link-appointment` — Vorgang mit Termin verknüpfen
 - `cases.link-letter` — Vorgang mit Brief verknüpfen
 - `cases.link-decision` — Vorgang mit Entscheidung verknüpfen
@@ -455,7 +457,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.persons` — Wissenspersonen und Zuständigkeit
 - `knowledge.management` — Wissensverwaltung
 
-### `mitarbeiter` — 204 Funktionen
+### `mitarbeiter` — 205 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -626,6 +628,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `cases.steps` — Vorgangsschritte und Aufgaben
 - `cases.interactions` — Kontakte und Interaktionen am Vorgang
 - `cases.timeline` — Vorgangs-Timeline und Änderungsprotokoll
+- `cases.confidentiality` — Vertraulichkeitsstufen und Schreibrechte am Vorgang
 - `cases.link-appointment` — Vorgang mit Termin verknüpfen
 - `cases.link-letter` — Vorgang mit Brief verknüpfen
 - `cases.link-decision` — Vorgang mit Entscheidung verknüpfen
@@ -917,6 +920,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `casefiles.notes` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `casefiles.status-workflow` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `cases.close-archive` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
+| `cases.confidentiality` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `cases.create` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `cases.delete` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `cases.escalation` | `system`, `bueroleitung` |

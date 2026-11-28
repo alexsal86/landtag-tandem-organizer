@@ -329,6 +329,13 @@ async function runAnonymize(admin: any, request: any) {
       .select("id");
     if (interactionError) throw new Error(`case_item_interactions anonymisieren: ${interactionError.message}`);
     summary.case_item_interactions_anonymized = (clearedInteractions ?? []).length;
+
+    // Der Verlauf ist append-only; gelöscht wird nur über die kontrollierte Funktion,
+    // die Tabelle und Anzeige-Cache gemeinsam bereinigt.
+    const { data: purgedTimeline, error: timelineError } = await admin
+      .rpc("purge_case_item_timeline", { p_case_item_ids: caseItemIds });
+    if (timelineError) throw new Error(`case_item_timeline bereinigen: ${timelineError.message}`);
+    summary.case_item_timeline_purged = typeof purgedTimeline === "number" ? purgedTimeline : 0;
   }
 
   return summary;

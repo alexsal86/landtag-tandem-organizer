@@ -722,6 +722,8 @@
           "title": "Vorgangs-Lifecycle (Am Zug → Schritt → Wiedervorlage → Entscheidung → Tageszettel → Abschluss)",
           "description": "Durchläuft einen Vorgang so, wie das Büro ihn bearbeitet: Interaktionen, „Wer ist am Zug?“, Schritt festlegen, Wiedervorlage, Ministeriumsfrist, Übergabe, Entscheidung mit Abstimmung, Tageszettel-Link, Jour fixe, Ortstermin, Schritt erledigt und Abschluss. Regel-Schritte prüfen die Logik ohne Datenbank.",
           "checks": [
+            "Verlauf ist append-only und erscheint im Anzeige-Cache",
+            "Vertraulichkeitsstufen und Schreibrechte gelten für eine zweite Person",
             "Geschäftsregeln für Wiedervorlage und Fristen",
             "Abschlussregel (Notiz + Zeitpunkt) und Löschregel (nur Ersteller)",
             "DSGVO-Feldliste deckt vorhandene Spalten",
@@ -732,6 +734,7 @@
           ],
           "tables": [
             "case_items",
+            "case_item_timeline",
             "case_item_interactions",
             "case_item_handover_log",
             "task_decisions",
@@ -744,10 +747,12 @@
           "features": [
             "admin.gdpr",
             "cases.close-archive",
+            "cases.confidentiality",
             "cases.create",
             "cases.handover",
             "cases.interactions",
-            "cases.link-decision"
+            "cases.link-decision",
+            "cases.timeline"
           ],
           "steps": [
             {
@@ -817,6 +822,14 @@
             {
               "id": "step-done",
               "label": "Schritt erledigt → Schritt leer, „Schritt festlegen“ erscheint wieder"
+            },
+            {
+              "id": "timeline-append-only",
+              "label": "Verlauf ist append-only: Ändern und Löschen werden abgewiesen"
+            },
+            {
+              "id": "access-rules",
+              "label": "Vertraulichkeit: strenge Stufe bleibt außen vor, Teilnehmerrolle steuert Schreiben"
             },
             {
               "id": "completion-constraint",

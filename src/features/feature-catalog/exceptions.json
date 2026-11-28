@@ -6,6 +6,21 @@
       "kind": "page",
       "key": "src/pages/NotFound.tsx",
       "reason": "Technische Fallback-Seite für unbekannte Routen ohne eigenständigen fachlichen Funktionsumfang; Verhalten wird durch den Router bestimmt."
+    },
+    {
+      "kind": "rpc",
+      "key": "case_timeline_event_json",
+      "reason": "Reine Abbildungsfunktion für den gespiegelten Verlauf; wird ausschließlich von den Triggern case_item_timeline_append_only/mirror_case_item_timeline_event und im Migrationsbackfill aufgerufen, nie direkt von der Oberfläche."
+    },
+    {
+      "kind": "rpc",
+      "key": "mirror_case_item_timeline_event",
+      "reason": "Triggerfunktion auf case_item_timeline; fachlich gehört sie zu cases.timeline, ist aber kein aufrufbarer Endpunkt."
+    },
+    {
+      "kind": "rpc",
+      "key": "case_item_timeline_append_only",
+      "reason": "Triggerfunktion, die Änderungen und Löschungen am Verlauf abweist; kein aufrufbarer Endpunkt, geprüft über den Selbsttestschritt timeline-append-only."
     }
   ]
 }

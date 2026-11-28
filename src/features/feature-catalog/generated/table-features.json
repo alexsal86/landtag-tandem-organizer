@@ -697,6 +697,11 @@
   ],
   "case_item_participants": [
     {
+      "id": "cases.confidentiality",
+      "name": "Vertraulichkeitsstufen und Schreibrechte am Vorgang",
+      "area": "vorgaenge"
+    },
+    {
       "id": "cases.create",
       "name": "Vorgang erfassen",
       "area": "vorgaenge"
@@ -708,6 +713,11 @@
     }
   ],
   "case_item_timeline": [
+    {
+      "id": "admin.gdpr",
+      "name": "DSGVO-Löschanträge",
+      "area": "verwaltung"
+    },
     {
       "id": "cases.close-archive",
       "name": "Vorgang abschließen und archivieren",
@@ -780,6 +790,11 @@
     {
       "id": "cases.close-archive",
       "name": "Vorgang abschließen und archivieren",
+      "area": "vorgaenge"
+    },
+    {
+      "id": "cases.confidentiality",
+      "name": "Vertraulichkeitsstufen und Schreibrechte am Vorgang",
       "area": "vorgaenge"
     },
     {

@@ -231,7 +231,8 @@ Die Spalten zählen **zugeordnete** Prüfungen, nicht bestandene Läufe. „Erge
 | `cases.delete` | vorgaenge | fachlich | implementiert | rollenabhängig | Unit-Test | nicht-ausgefuehrt | 0 | 1 | 0 | 0 | ja |
 | `cases.escalation` | vorgaenge | automatisiert | implementiert | systemseitig | kein Test | nicht-ausgefuehrt | 0 | 0 | 0 | 0 | nein |
 | `cases.interactions` | vorgaenge | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | ja |
-| `cases.timeline` | vorgaenge | fachlich | implementiert | UI | Unit-Test | unbekannt | 0 | 1 | 0 | 0 | nein |
+| `cases.confidentiality` | vorgaenge | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 1 | 0 | 0 | ja |
+| `cases.timeline` | vorgaenge | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 2 | 0 | 0 | ja |
 | `cases.steps` | vorgaenge | fachlich | implementiert | systemseitig | Unit-Test | unbekannt | 0 | 1 | 0 | 0 | nein |
 | `cases.legacy-routes` | vorgaenge | fachlich | veraltet | UI | kein Test | nicht-ausgefuehrt | 0 | 0 | 0 | 0 | nein |
 | `cases.create` | vorgaenge | fachlich | implementiert | rollenabhängig | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | ja |

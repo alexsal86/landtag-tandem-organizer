@@ -202,6 +202,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `cases.interactions` | `cases.create` |
 | `cases.interactions` | `contacts.create` |
 | `cases.timeline` | `cases.create` |
+| `cases.confidentiality` | `cases.create` |
 | `cases.link-appointment` | `cases.create` |
 | `cases.link-appointment` | `calendar.create-appointment` |
 | `cases.link-letter` | `letters.create` |
@@ -449,6 +450,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `appointment_preparations` | arbeitsbereich, schnittstellen, termine |
 | `audit_log_entries` | kontakte, verwaltung, vorgaenge |
 | `bulk_action_audit` | aufgaben, kontakte, verwaltung |
+| `case_item_timeline` | aufgaben, verwaltung, vorgaenge |
 | `external_events` | arbeitsbereich, schnittstellen, termine |
 | `letters` | dokumente, schnittstellen, vorgaenge |
 | `notification_types` | arbeitsbereich, entscheidungen, vorgaenge |
@@ -467,7 +469,6 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `case_file_documents` | dokumente, vorgaenge |
 | `case_file_tasks` | aufgaben, vorgaenge |
 | `case_files` | arbeitsbereich, vorgaenge |
-| `case_item_timeline` | aufgaben, vorgaenge |
 | `case_item_topics` | organisation, vorgaenge |
 | `committees` | mitarbeit, organisation |
 | `dashboard_decision_nudges` | aufgaben, entscheidungen |

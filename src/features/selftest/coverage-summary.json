@@ -3,11 +3,11 @@
   "source": "src/integrations/supabase/types.ts",
   "counts": {
     "total": 371,
-    "scenario": 114,
+    "scenario": 115,
     "deferred": 112,
-    "excluded": 141,
+    "excluded": 140,
     "missing": 4,
-    "exceptions": 253
+    "exceptions": 252
   },
   "exceptionGroups": [
     {
@@ -114,7 +114,6 @@
         "automation_rule_run_steps",
         "automation_rule_runs",
         "automation_rule_versions",
-        "case_item_timeline",
         "dossier_position_versions",
         "dossier_source_watchers",
         "email_logs",
@@ -716,6 +715,7 @@
       "title": "Vorgangs-Lifecycle (Am Zug → Schritt → Wiedervorlage → Entscheidung → Tageszettel → Abschluss)",
       "touches": [
         "case_items",
+        "case_item_timeline",
         "case_item_interactions",
         "case_item_handover_log",
         "task_decisions",
@@ -749,6 +749,18 @@
             "completion_note",
             "completed_at",
             "resolution_summary"
+          ]
+        },
+        {
+          "table": "case_item_timeline",
+          "columns": [
+            "case_item_id",
+            "tenant_id",
+            "event_type",
+            "title",
+            "description",
+            "metadata",
+            "created_by"
           ]
         },
         {
@@ -2812,12 +2824,11 @@
     },
     {
       "table": "case_item_timeline",
-      "status": "excluded",
-      "scenarios": [],
-      "exception": {
-        "kind": "excluded",
-        "expiresOn": "2027-06-30"
-      }
+      "status": "scenario",
+      "scenarios": [
+        "case-item-lifecycle"
+      ],
+      "exception": null
     },
     {
       "table": "case_item_topics",

@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import type { Json } from "@/integrations/supabase/types";
+import type { Json, TablesUpdate } from "@/integrations/supabase/types";
 import type { TestContext, TestScenario, StepResult } from "../types";
 import { SELFTEST_MARKER, SELFTEST_PREFIX } from "../runner";
 import { describeError, expectFields } from "../verify";
@@ -11,6 +11,7 @@ import { appendEntries, normalizeStore } from "@/components/dayslip/daySlipState
 import { parseTimelineEvents } from "@/components/my-work/cases/workspace/utils/timeline";
 import { caseCompletionPatch, caseDeadlineCompletionPatch } from "@/features/cases/items/completion";
 import { canDeleteCaseItem } from "@/features/cases/items/deletion";
+import { toCaseTimelineInsert } from "@/features/cases/items/timelineEvents";
 import {
   CASE_INTERACTION_PII_FIELDS,
   CASE_ITEM_PII_FIELDS,
@@ -32,19 +33,23 @@ function events(row: Row) {
   return parseTimelineEvents((row.intake_payload ?? null) as Parameters<typeof parseTimelineEvents>[0]);
 }
 
-/** Schreibt Feld-Patch + daraus abgeleitete Verlaufseinträge — derselbe Pfad wie „Schritt festlegen“ in der UI. */
+/** Schreibt Feld-Patch + Verlaufseinträge in case_item_timeline — derselbe Pfad wie „Schritt festlegen“ in der UI. */
 async function applyBallPatch(ctx: TestContext, patch: Partial<TriageItem>, now = new Date()): Promise<{ titles: string[] }> {
   const id = ctx.data.caseItemId as string;
   const prev = await load(id);
   const autoPatch = withAutoDeadline(prev, patch, now);
   const ev = ballChangeEvents(prev, autoPatch, () => null, now);
-  const payload = (prev.intake_payload ?? {}) as Record<string, unknown>;
-  const existing = Array.isArray(payload.timeline_events) ? payload.timeline_events : [];
-  const added = ev.map((e) => ({ id: crypto.randomUUID(), type: "system", title: e.title, note: e.note, actorName: "Selbsttest", timestamp: now.toISOString() }));
-  const { error } = await supabase.from("case_items")
-    .update({ ...autoPatch, ball_owner: autoPatch.ball_owner ?? undefined, intake_payload: { ...payload, timeline_events: [...existing, ...added] } as unknown as Json })
-    .eq("id", id);
+  const { error } = await supabase.from("case_items").update(autoPatch as unknown as TablesUpdate<"case_items">).eq("id", id);
   if (error) throw new Error(describeError(error));
+  if (ev.length) {
+    const { error: eventError } = await supabase.from("case_item_timeline").insert(
+      ev.map((e) => toCaseTimelineInsert(
+        { caseItemId: id, tenantId: ctx.tenantId, createdBy: ctx.userId },
+        { type: "system", title: e.title, note: e.note, timestamp: now.toISOString() },
+      )),
+    );
+    if (eventError) throw new Error(describeError(eventError));
+  }
   return { titles: ev.map((e) => e.title) };
 }
 
@@ -59,10 +64,10 @@ export const caseItemLifecycleScenario: TestScenario = {
   title: "Vorgangs-Lifecycle (Am Zug → Schritt → Wiedervorlage → Entscheidung → Tageszettel → Abschluss)",
   description:
     "Durchläuft einen Vorgang so, wie das Büro ihn bearbeitet: Interaktionen, „Wer ist am Zug?“, Schritt festlegen, Wiedervorlage, Ministeriumsfrist, Übergabe, Entscheidung mit Abstimmung, Tageszettel-Link, Jour fixe, Ortstermin, Schritt erledigt und Abschluss. Regel-Schritte prüfen die Logik ohne Datenbank.",
-  touches: ["case_items", "case_item_interactions", "case_item_handover_log", "task_decisions", "task_decision_participants", "task_decision_responses", "appointment_requests", "day_slips", "tasks"],
+  touches: ["case_items", "case_item_timeline", "case_item_interactions", "case_item_handover_log", "task_decisions", "task_decision_participants", "task_decision_responses", "appointment_requests", "day_slips", "tasks"],
   features: ["case-items", "decisions", "dayslip", "appointment-requests"],
   requiredRoles: ["abgeordneter", "bueroleitung"],
-  checks: ["Geschäftsregeln für Wiedervorlage und Fristen", "Abschlussregel (Notiz + Zeitpunkt) und Löschregel (nur Ersteller)", "DSGVO-Feldliste deckt vorhandene Spalten", "Übergabe über die Anwendungs-RPC", "Entscheidung und Abstimmung", "Tageszettel-Link nach erneutem Laden", "Vorgang bleibt im eigenen Büro"],
+  checks: ["Verlauf ist append-only und erscheint im Anzeige-Cache", "Vertraulichkeitsstufen und Schreibrechte gelten für eine zweite Person", "Geschäftsregeln für Wiedervorlage und Fristen", "Abschlussregel (Notiz + Zeitpunkt) und Löschregel (nur Ersteller)", "DSGVO-Feldliste deckt vorhandene Spalten", "Übergabe über die Anwendungs-RPC", "Entscheidung und Abstimmung", "Tageszettel-Link nach erneutem Laden", "Vorgang bleibt im eigenen Büro"],
   limitations: ["Keine Bedienprüfung der Vorgangsoberfläche", "Übergabe benötigt eine zweite aktive Person im Büro"],
   collectArtifacts: async (ctx) => {
     const id = ctx.data.caseItemId as string | undefined;
@@ -73,6 +78,7 @@ export const caseItemLifecycleScenario: TestScenario = {
   },
   writes: [
     { table: "case_items", columns: ["subject", "summary", "user_id", "tenant_id", "status", "ball_owner", "next_action_label", "next_action_due_at", "next_action_assignee_id", "intake_payload", "pending_for_jour_fixe", "completion_note", "completed_at", "resolution_summary"] },
+    { table: "case_item_timeline", columns: ["case_item_id", "tenant_id", "event_type", "title", "description", "metadata", "created_by"] },
     { table: "case_item_interactions", columns: ["case_item_id", "tenant_id", "interaction_type", "direction", "interaction_at", "summary", "visibility", "created_by"] },
     { table: "case_item_handover_log", columns: ["case_item_id", "tenant_id", "from_user_id", "to_user_id", "handed_over_by"] },
     { table: "task_decisions", columns: ["title", "description", "status", "created_by", "tenant_id", "case_item_id"] },
@@ -332,14 +338,59 @@ export const caseItemLifecycleScenario: TestScenario = {
       run: wrap(async (ctx) => {
         const id = ctx.data.caseItemId as string;
         const prev = await load(id);
-        const payload = (prev.intake_payload ?? {}) as Record<string, unknown>;
-        const existing = Array.isArray(payload.timeline_events) ? payload.timeline_events : [];
-        const done = { id: crypto.randomUUID(), type: "system", title: "Schritt erledigt", note: prev.next_action_label, actorName: "Selbsttest", timestamp: new Date().toISOString() };
-        const { error } = await supabase.from("case_items").update({ next_action_label: null, next_action_due_at: null, intake_payload: { ...payload, timeline_events: [...existing, done] } as unknown as Json }).eq("id", id);
+        const { error } = await supabase.from("case_items").update({ next_action_label: null, next_action_due_at: null }).eq("id", id);
         if (error) return { ok: false, message: describeError(error) };
+        const { error: eventError } = await supabase.from("case_item_timeline").insert(
+          toCaseTimelineInsert(
+            { caseItemId: id, tenantId: ctx.tenantId, createdBy: ctx.userId },
+            { type: "system", title: "Schritt erledigt", note: prev.next_action_label },
+          ),
+        );
+        if (eventError) return { ok: false, message: describeError(eventError) };
         const row = await load(id);
         if (stepState(row) !== "none" || isOnResubmission(row)) return { ok: false, message: "Schritt nicht geleert oder noch auf Wiedervorlage." };
-        return events(row).some((e) => e.title === "Schritt erledigt") ? { ok: true, message: "Schritt erledigt und im Verlauf." } : { ok: false, message: "Verlaufseintrag fehlt." };
+        return events(row).some((e) => e.title === "Schritt erledigt")
+          ? { ok: true, message: "Schritt erledigt und im gespiegelten Verlauf." }
+          : { ok: false, message: "Verlaufseintrag fehlt im Anzeige-Cache." };
+      }),
+    },
+    {
+      id: "timeline-append-only", label: "Verlauf ist append-only: Ändern und Löschen werden abgewiesen", kind: "workflow",
+      run: wrap(async (ctx) => {
+        const id = ctx.data.caseItemId as string;
+        const { data, error } = await supabase.from("case_item_timeline")
+          .insert(toCaseTimelineInsert(
+            { caseItemId: id, tenantId: ctx.tenantId, createdBy: ctx.userId },
+            { type: "system", title: "Selbsttest Verlaufssperre" },
+          ))
+          .select("id").single();
+        if (error || !data) return { ok: false, message: describeError(error) };
+
+        const { error: updateError } = await supabase.from("case_item_timeline").update({ title: "geändert" }).eq("id", data.id);
+        if (!updateError) return { ok: false, message: "Ein Verlaufseintrag ließ sich ändern — Append-only fehlt!" };
+        const { error: deleteError } = await supabase.from("case_item_timeline").delete().eq("id", data.id);
+        if (!deleteError) return { ok: false, message: "Ein Verlaufseintrag ließ sich löschen — Append-only fehlt!" };
+        if (updateError.code !== "42501" || deleteError.code !== "42501") {
+          return { ok: false, message: `Unerwarteter Fehler statt Sperre: ${describeError(updateError)} / ${describeError(deleteError)}` };
+        }
+
+        const row = await load(id);
+        return events(row).some((e) => e.title === "Selbsttest Verlaufssperre")
+          ? { ok: true, message: "Ändern und Löschen verweigert; neuer Eintrag erscheint im Verlauf." }
+          : { ok: false, message: "Neuer Eintrag fehlt im gespiegelten Verlauf." };
+      }),
+    },
+    {
+      id: "access-rules", label: "Vertraulichkeit: strenge Stufe bleibt außen vor, Teilnehmerrolle steuert Schreiben", kind: "workflow",
+      run: wrap(async (ctx) => {
+        const { data, error } = await supabase.rpc("case_item_access_selftest", { p_tenant: ctx.tenantId });
+        if (error) return { ok: false, message: describeError(error) };
+        const result = data as { ok?: boolean; skipped?: string; checks?: unknown } | null;
+        if (!result) return { ok: false, message: "Kein Ergebnis vom Zugriffstest." };
+        if (result.skipped) return { ok: true, message: result.skipped, details: result };
+        return result.ok
+          ? { ok: true, message: "Zugriffs- und Schreibregeln greifen für eine zweite Person.", details: result }
+          : { ok: false, message: "Zugriffsregeln greifen nicht wie erwartet.", details: result };
       }),
     },
     {

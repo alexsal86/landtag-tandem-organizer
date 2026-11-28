@@ -65,6 +65,8 @@ type CaseItemListProps = {
   handleQuickStatusChange: (item: CaseItem, newStatus: string) => Promise<void>;
   handleQuickPriorityChange: (item: CaseItem, newPriority: string) => Promise<void>;
   handleQuickVisibilityChange: (item: CaseItem, nextPublic: boolean) => Promise<void>;
+  /** Nur Ersteller, zuständige Person oder Büroleitung dürfen die Sichtbarkeit ändern. */
+  canChangeVisibility: (item: CaseItem) => boolean;
   handleUnlinkFromFile: (item: CaseItem) => Promise<void>;
   handleQuickLinkToFile: (item: CaseItem, caseFileId: string) => Promise<void>;
   openDecisionCreator: (itemId: string) => void;
@@ -210,10 +212,12 @@ export function CaseItemList(props: CaseItemListProps) {
                 ))}
               </ContextMenuSubContent>
             </ContextMenuSub>
-            <ContextMenuItem onClick={() => props.runAsync(() => props.handleQuickVisibilityChange(item, !item.visible_to_all))}>
-              <Globe className="mr-2 h-3 w-3" />
-              {item.visible_to_all ? "Nicht öffentlich machen" : "Öffentlich machen"}
-            </ContextMenuItem>
+            {props.canChangeVisibility(item) && (
+              <ContextMenuItem onClick={() => props.runAsync(() => props.handleQuickVisibilityChange(item, !item.visible_to_all))}>
+                <Globe className="mr-2 h-3 w-3" />
+                {item.visible_to_all ? "Nicht öffentlich machen" : "Öffentlich machen"}
+              </ContextMenuItem>
+            )}
             <ContextMenuSeparator />
             <ContextMenuSub>
               <ContextMenuSubTrigger>Akte zuordnen</ContextMenuSubTrigger>

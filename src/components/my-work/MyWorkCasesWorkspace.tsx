@@ -31,6 +31,8 @@ import { createLetterFromCase } from "@/features/cases/items/caseLetter";
 import { useResolvedUserRole } from "@/hooks/useResolvedUserRole";
 import { CaseHandoverDialog } from "@/components/my-work/cases/workspace/CaseHandoverDialog";
 import { CASE_DELETE_FORBIDDEN_MESSAGE, canDeleteCaseItem } from "@/features/cases/items/deletion";
+import { toCaseTimelineInsert, toTimelineEvent } from "@/features/cases/items/timelineEvents";
+import { CASE_VISIBILITY_FORBIDDEN_MESSAGE, canManageCaseItemVisibility } from "@/features/cases/items/visibility";
 import { CaseItemBallPanel, CaseItemQuickActions, type BallPatch } from "@/components/my-work/cases/workspace/CaseItemBallPanel";
 import { countTriage, matchesTriage, ballMeta, withAutoDeadline, ballChangeEvents, isOnResubmission, type TriageFilter } from "@/features/cases/items/ball";
 import { CaseItemList, type CaseItemSortKey, type SortDirection } from "@/components/my-work/cases/workspace/CaseItemList";
@@ -101,7 +103,7 @@ export function MyWorkCasesWorkspace() {
   const workflow = useCaseWorkflow(detailItemId);
   const [detailFileId, setDetailFileId] = useState<string | null>(null);
   const [detailTab, setDetailTab] = useState<"overview" | "timeline" | "documents">("overview");
-  const { editableCaseItem, setEditableCaseItem, updateEdit, deleteTimelineEvent } = useCaseItemEdit();
+  const { editableCaseItem, setEditableCaseItem, updateEdit } = useCaseItemEdit();
   const [itemSort, setItemSort] = useState<CaseWorkspaceSort>({
     primary: { key: "received", direction: "desc" },
     secondary: { enabled: false, direction: "asc" },
@@ -485,16 +487,34 @@ export function MyWorkCasesWorkspace() {
   const buildSystemEvents = (item: CaseItem, patch: BallPatch): TimelineEvent[] =>
     ballChangeEvents(item, patch, (id) => (id ? teamUsers.find((u) => u.id === id)?.name ?? null : null)).map((e) => ({ ...makeSystemEvent(e.title, e.note), responsibleName: e.responsibleName }));
   /** Hängt einen einzelnen Systemeintrag (Brief, Jour fixe, Entscheidung …) an den Verlauf an. */
+  /**
+   * Verlaufseinträge entstehen append-only in `case_item_timeline`. Der JSON-Verlauf
+   * in `intake_payload` wird von der Datenbank gespiegelt; Clients schreiben ihn nicht.
+   */
+  const appendTimelineEvent = async (
+    caseItemId: string,
+    tenantIdValue: string | undefined,
+    event: Parameters<typeof toCaseTimelineInsert>[1],
+  ) => {
+    if (!user?.id || !tenantIdValue) return null;
+    const { data, error } = await supabase
+      .from("case_item_timeline")
+      .insert(toCaseTimelineInsert({ caseItemId, tenantId: tenantIdValue, createdBy: user.id }, event))
+      .select("id, event_type, title, description, metadata, created_at")
+      .single();
+    if (error || !data) {
+      notify.error("Verlaufseintrag konnte nicht gespeichert werden.");
+      return null;
+    }
+    const mapped = toTimelineEvent(data);
+    if (detailItemId === caseItemId) {
+      setEditableCaseItem((prev) => prev ? { ...prev, timelineEvents: [...prev.timelineEvents, mapped] } : prev);
+    }
+    return mapped;
+  };
+
   const logSystemEvent = async (item: CaseItem, title: string, note?: string) => {
-    const event = makeSystemEvent(title, note);
-    const intakePayload = { ...item.intake_payload, timeline_events: [...parseTimelineEvents(item.intake_payload), event] };
-    const ok = await applyItemOptimisticUpdate(
-      item.id,
-      (row) => ({ ...row, intake_payload: intakePayload }),
-      () => supabase.from("case_items").update({ intake_payload: intakePayload as unknown as TablesUpdate<"case_items">["intake_payload"] }).eq("id", item.id),
-      "Verlaufseintrag konnte nicht gespeichert werden.",
-    );
-    if (ok && detailItemId === item.id) setEditableCaseItem((prev) => prev ? { ...prev, timelineEvents: [...prev.timelineEvents, event] } : prev);
+    await appendTimelineEvent(item.id, tenantId, { type: "system", title, note });
   };
 
   // Wiedervorlage fällig: einmal im Verlauf vermerken, wenn ein Vorgang zurückkehrt.
@@ -513,19 +533,18 @@ export function MyWorkCasesWorkspace() {
   const handleBallChange = async (item: CaseItem, rawPatch: BallPatch) => {
     const autoPatch = withAutoDeadline(item, rawPatch);
     const systemEvents = buildSystemEvents(item, autoPatch);
-    const intakePayload = systemEvents.length
-      ? { ...item.intake_payload, timeline_events: [...parseTimelineEvents(item.intake_payload), ...systemEvents] }
-      : null;
-    const patch = intakePayload ? { ...autoPatch, intake_payload: intakePayload } : autoPatch;
     const ok = await applyItemOptimisticUpdate(
       item.id,
-      (row) => ({ ...row, ...patch }),
-      () => supabase.from("case_items").update({ ...autoPatch, ...(intakePayload ? { intake_payload: intakePayload as unknown as TablesUpdate<"case_items">["intake_payload"] } : {}) }).eq("id", item.id),
+      (row) => ({ ...row, ...autoPatch }),
+      () => supabase.from("case_items").update(autoPatch).eq("id", item.id),
       "Änderung konnte nicht gespeichert werden.",
     );
-    if (ok) void queryClient.invalidateQueries({ queryKey: ["case-workflow"] });
-    if (ok && systemEvents.length && detailItemId === item.id) setEditableCaseItem((prev) => prev ? { ...prev, timelineEvents: [...prev.timelineEvents, ...systemEvents] } : prev);
-    if (ok && patch.ball_owner) notify.success(`Am Zug: ${ballMeta(patch.ball_owner).label}${patch.next_action_due_at && !rawPatch.next_action_due_at ? " · Fristvorschlag gesetzt" : ""}`);
+    if (!ok) return;
+    void queryClient.invalidateQueries({ queryKey: ["case-workflow"] });
+    for (const event of systemEvents) {
+      await appendTimelineEvent(item.id, tenantId, { type: "system", title: event.title, note: event.note, responsibleName: event.responsibleName });
+    }
+    if (autoPatch.ball_owner) notify.success(`Am Zug: ${ballMeta(autoPatch.ball_owner).label}${autoPatch.next_action_due_at && !rawPatch.next_action_due_at ? " · Fristvorschlag gesetzt" : ""}`);
   };
 
   const handleHandover = async (ids: string[], toUserId: string) => {
@@ -544,6 +563,11 @@ export function MyWorkCasesWorkspace() {
   };
 
   const handleQuickVisibilityChange = async (item: CaseItem, nextPublic: boolean) => {
+    // Dieselbe Regel wie der Datenbank-Trigger guard_case_item_visibility.
+    if (!canManageCaseItemVisibility(item, user?.id, canHandover)) {
+      notify.error("Sichtbarkeit nicht änderbar", { description: CASE_VISIBILITY_FORBIDDEN_MESSAGE });
+      return;
+    }
     const ok = await applyItemOptimisticUpdate(
       item.id,
       (row) => ({ ...row, visible_to_all: nextPublic }),
@@ -887,22 +911,13 @@ export function MyWorkCasesWorkspace() {
       title = `${fallbackTypeLabel} mit ${contact}`;
     }
 
-    const nextTimelineEvents = editableCaseItem.interactionType === "dokument"
-      ? editableCaseItem.timelineEvents
-      : [...editableCaseItem.timelineEvents, {
-        id: crypto.randomUUID(),
-        type: "interaktion" as const,
-        title,
-        note: normalizeRichTextValue(editableCaseItem.interactionNote) || undefined,
-        interactionType: editableCaseItem.interactionType as TimelineEvent["interactionType"],
-        timestamp: formatInteractionTimestamp(editableCaseItem.interactionDateTime),
-      }];
+    const payloadWithoutTimeline = { ...((detailItem?.intake_payload as unknown as Record<string, unknown> | null | undefined) ?? {}) };
+    delete payloadWithoutTimeline.timeline_events;
     const nextInteractionDocuments = uploadedDocuments.length > 0
       ? [...editableCaseItem.interactionDocuments, ...uploadedDocuments].sort((a, b) => a.title.localeCompare(b.title, "de", { sensitivity: "base" }))
       : editableCaseItem.interactionDocuments;
     const nextIntakePayload = {
-      ...((detailItem?.intake_payload as unknown as Record<string, unknown> | null | undefined) ?? {}),
-      timeline_events: nextTimelineEvents,
+      ...payloadWithoutTimeline,
       interaction_documents: nextInteractionDocuments,
     };
 
@@ -915,8 +930,17 @@ export function MyWorkCasesWorkspace() {
     );
     if (!saved) return false;
 
+    if (editableCaseItem.interactionType && editableCaseItem.interactionType !== "dokument") {
+      await appendTimelineEvent(detailItemId, tenantId, {
+        type: "interaktion",
+        title,
+        note: normalizeRichTextValue(editableCaseItem.interactionNote) || undefined,
+        interactionType: editableCaseItem.interactionType,
+        timestamp: formatInteractionTimestamp(editableCaseItem.interactionDateTime),
+      });
+    }
+
     updateEdit({
-      timelineEvents: nextTimelineEvents,
       interactionDocuments: nextInteractionDocuments,
       interactionContact: "",
       interactionDateTime: "",
@@ -928,7 +952,7 @@ export function MyWorkCasesWorkspace() {
         : "Interaktion gespeichert.",
     );
     return true;
-  }, [applyItemOptimisticUpdate, currentTenant?.id, detailItem, detailItemId, editableCaseItem, formatInteractionTimestamp, teamUsers, tenantId, updateEdit, user?.id]);
+  }, [appendTimelineEvent, applyItemOptimisticUpdate, currentTenant?.id, detailItem, detailItemId, editableCaseItem, formatInteractionTimestamp, teamUsers, tenantId, updateEdit, user?.id]);
 
   const handleRequestDecision = useCallback(() => {
     if (!editableCaseItem || !detailItemId) return;
@@ -941,45 +965,35 @@ export function MyWorkCasesWorkspace() {
     if (!detailItemId || !editableCaseItem) return;
     // Set status to "entscheidung_abwartend" and add timeline event
     const previousStatus = editableCaseItem.status;
-    setEditableCaseItem((prev) => prev ? {
-      ...prev,
-      status: "entscheidung_abwartend",
-      timelineEvents: [...prev.timelineEvents, {
-        id: typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
-        type: "entscheidung" as const,
-        title: "Entscheidung erstellt",
-        note: `Vorheriger Status: ${getStatusMeta(previousStatus).label}`,
-        timestamp: new Date().toISOString(),
-        statusValue: previousStatus,
-      }],
-    } : prev);
+    setEditableCaseItem((prev) => prev ? { ...prev, status: "entscheidung_abwartend" } : prev);
     setCaseItems((prev) => prev.map((row) => row.id === detailItemId ? { ...row, status: "entscheidung_abwartend" as CaseItem['status'] } : row));
+    await appendTimelineEvent(detailItemId, tenantId, {
+      type: "entscheidung",
+      title: "Entscheidung erstellt",
+      note: `Vorheriger Status: ${getStatusMeta(previousStatus).label}`,
+      statusValue: previousStatus,
+    });
     // Reload decisions for this item
     await loadLinkedDecisions(detailItemId);
     void queryClient.invalidateQueries({ queryKey: ["case-workflow"] });
-  }, [detailItemId, editableCaseItem, getStatusMeta, loadLinkedDecisions, setCaseItems, queryClient]);
+  }, [appendTimelineEvent, detailItemId, editableCaseItem, getStatusMeta, loadLinkedDecisions, setCaseItems, setEditableCaseItem, queryClient, tenantId]);
 
   const handleDecisionReceived = useCallback(() => {
     if (!editableCaseItem || editableCaseItem.status !== "entscheidung_abwartend") return;
     const decisionEvent = [...editableCaseItem.timelineEvents].reverse().find((event) => event.type === "entscheidung" && event.statusValue);
     const fallback = "in_klaerung";
     const restoredStatus = decisionEvent?.statusValue || fallback;
-    setEditableCaseItem((prev) => prev ? {
-      ...prev,
-      status: restoredStatus,
-      timelineEvents: [...prev.timelineEvents, {
-        id: typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
+    setEditableCaseItem((prev) => prev ? { ...prev, status: restoredStatus } : prev);
+    if (detailItemId) {
+      void appendTimelineEvent(detailItemId, tenantId, {
         type: "status",
         title: "Entscheidung eingegangen",
         note: `Status zurück auf ${getStatusMeta(restoredStatus).label}`,
-        timestamp: new Date().toISOString(),
         statusValue: restoredStatus,
-      }],
-    } : prev);
-    if (detailItemId) {
+      });
       setCaseItems((prev) => prev.map((row) => row.id === detailItemId ? { ...row, status: restoredStatus as CaseItem['status'] } : row));
     }
-  }, [detailItemId, editableCaseItem, getStatusMeta, setCaseItems]);
+  }, [appendTimelineEvent, detailItemId, editableCaseItem, getStatusMeta, setCaseItems, setEditableCaseItem, tenantId]);
 
   const timelineEntries = useMemo<TimelineEntry[]>(() => {
     if (!editableCaseItem) return [];
@@ -1017,8 +1031,8 @@ export function MyWorkCasesWorkspace() {
       icon: event.type === "entscheidung" ? Gavel : event.type === "system" ? History : interactionTypeOptions.find((option) => option.value === event.interactionType)?.icon,
       actorName: event.responsibleName ?? event.actorName ?? responsibleName,
       isSystem: event.type === "system",
-      canDelete: event.type !== "system",
-      onDelete: () => deleteTimelineEvent(event.id),
+      // Verlaufseinträge sind unveränderlich; Korrekturen erscheinen als neuer Eintrag.
+      canDelete: false,
     })));
 
     entries.push(...(workflow.data?.events ?? []).map((event) => ({
@@ -1026,7 +1040,7 @@ export function MyWorkCasesWorkspace() {
     })));
 
     return entries.sort((a, b) => toTimeSafe(a.timestamp) - toTimeSafe(b.timestamp));
-  }, [deleteTimelineEvent, detailItem, editableCaseItem, workflow.data, teamUsers]);
+  }, [detailItem, editableCaseItem, workflow.data, teamUsers]);
 
 
   const handleDownloadInteractionDocument = useCallback(async (document: CaseItemInteractionDocument) => {
@@ -1100,11 +1114,13 @@ export function MyWorkCasesWorkspace() {
 
     const { contactName: parsedName, contactDetail: parsedDetail } = parseContactPerson(editableCaseItem.contactPerson);
 
+    // Der Verlauf ist serverseitig append-only; der gespeicherte Stand wird nicht überschrieben.
+    const payloadWithoutTimeline = { ...(detailItem?.intake_payload || {}) };
+    delete payloadWithoutTimeline.timeline_events;
     const intakePayload: CaseItemIntakePayload = {
-      ...(detailItem?.intake_payload || {}),
+      ...payloadWithoutTimeline,
       category: editableCaseItem.category,
       assignee_ids: editableCaseItem.assigneeIds,
-      timeline_events: editableCaseItem.timelineEvents,
       interaction_documents: editableCaseItem.interactionDocuments,
       contact_name: parsedName,
       contact_detail: parsedDetail,
@@ -1160,33 +1176,24 @@ export function MyWorkCasesWorkspace() {
                       teamUsers={teamUsers}
                       onChange={(patch) => runAsync(() => handleBallChange(detailItem, patch))}
                       onCompleteStep={async (label) => {
-                        const event: TimelineEvent = {
-                          id: crypto.randomUUID(),
-                          type: "system",
-                          actorName: actorName(),
-                          responsibleName: teamUsers.find((member) => member.id === (detailItem.next_action_assignee_id ?? detailItem.owner_user_id))?.name,
-                          title: "Schritt erledigt",
-                          note: [label, detailItem.next_action_assignee_id ? `Zuständig: ${teamUsers.find((member) => member.id === detailItem.next_action_assignee_id)?.name || detailItem.next_action_assignee_id}` : null, `Am Zug: ${ballMeta(detailItem.ball_owner).short}`, detailItem.next_action_due_at ? `Frist: ${formatDateSafe(detailItem.next_action_due_at, "dd.MM.yyyy")}` : null].filter(Boolean).join(" · "),
-                          timestamp: new Date().toISOString(),
-                        };
-                        const intakePayload = {
-                          ...detailItem.intake_payload,
-                          timeline_events: [...parseTimelineEvents(detailItem.intake_payload), event],
-                        };
                         const patch = {
                           next_action_label: null,
                           next_action_due_at: null,
                           next_action_assignee_id: null,
-                          intake_payload: intakePayload,
                         };
                         const ok = await applyItemOptimisticUpdate(
                           detailItem.id,
                           (row) => ({ ...row, ...patch }),
-                          () => supabase.from("case_items").update({ ...patch, intake_payload: intakePayload as unknown as TablesUpdate<"case_items">["intake_payload"] }).eq("id", detailItem.id),
+                          () => supabase.from("case_items").update(patch).eq("id", detailItem.id),
                           "Schritt konnte nicht als erledigt gespeichert werden.",
                         );
                         if (ok) {
-                          setEditableCaseItem((prev) => prev ? { ...prev, timelineEvents: [...prev.timelineEvents, event] } : prev);
+                          await appendTimelineEvent(detailItem.id, tenantId, {
+                            type: "system",
+                            title: "Schritt erledigt",
+                            responsibleName: teamUsers.find((member) => member.id === (detailItem.next_action_assignee_id ?? detailItem.owner_user_id))?.name,
+                            note: [label, detailItem.next_action_assignee_id ? `Zuständig: ${teamUsers.find((member) => member.id === detailItem.next_action_assignee_id)?.name || detailItem.next_action_assignee_id}` : null, `Am Zug: ${ballMeta(detailItem.ball_owner).short}`, detailItem.next_action_due_at ? `Frist: ${formatDateSafe(detailItem.next_action_due_at, "dd.MM.yyyy")}` : null].filter(Boolean).join(" · "),
+                          });
                           notify.success("Schritt erledigt. Bitte Ball weitergeben oder nächsten Schritt eintragen.");
                         }
                         return ok;
@@ -1260,6 +1267,7 @@ export function MyWorkCasesWorkspace() {
                 openMeetingSelector={(itemId) => { setMeetingSelectorItemId(itemId); setIsMeetingSelectorOpen(true); }}
                 handleArchiveCaseItem={handleArchiveCaseItem}
                 onDeleteCaseItem={setDeleteConfirmItemId}
+                canChangeVisibility={(item) => canManageCaseItemVisibility(item, user?.id, canHandover)}
                 hasMoreItems={hasMoreItems}
                 loadingMoreItems={loadingMoreItems}
                 loadMoreItems={loadMoreItems}

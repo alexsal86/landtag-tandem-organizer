@@ -9,7 +9,7 @@ Dieser Bericht trennt **eindeutig nachweisbare Inkonsistenzen** von **heuristisc
 Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie werden hier nicht dupliziert. Dieser Bericht listet die verbleibenden Review-Hinweise und Prüfkandidaten.
 
 - Review-Hinweise: **2**
-- Nicht zugeordnete Objekte: **3**, davon ohne Ausnahme: **2**
+- Nicht zugeordnete Objekte: **6**, davon ohne Ausnahme: **2**
 
 ### Review-Hinweise
 
@@ -104,7 +104,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `knowledge.collaboration` — Kollaborative Wissensbearbeitung
 - `knowledge.management` — Wissensverwaltung
 
-## Funktionen ohne Dokumentationsverweis (177)
+## Funktionen ohne Dokumentationsverweis (176)
 
 - `mywork.dashboard.today-priorities` — Heute zuerst
 - `mywork.tabs` — Meine Arbeit – Bereichsnavigation und Einstellungen
@@ -243,7 +243,6 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `admin.maintenance` — Wartungs- und Aufräumläufe
 - `platform.notification-dispatch` — Benachrichtigungs- und Audit-Trigger
 - `cases.steps` — Vorgangsschritte und Aufgaben
-- `cases.timeline` — Vorgangs-Timeline und Änderungsprotokoll
 - `cases.link-appointment` — Vorgang mit Termin verknüpfen
 - `cases.link-letter` — Vorgang mit Brief verknüpfen
 - `cases.link-decision` — Vorgang mit Entscheidung verknüpfen
@@ -964,3 +963,6 @@ Ausnahmen liegen versioniert in `src/features/feature-catalog/exceptions.json`; 
 | Art | Objekt | Begründung |
 |---|---|---|
 | page | `src/pages/NotFound.tsx` | Technische Fallback-Seite für unbekannte Routen ohne eigenständigen fachlichen Funktionsumfang; Verhalten wird durch den Router bestimmt. |
+| rpc | `case_timeline_event_json` | Reine Abbildungsfunktion für den gespiegelten Verlauf; wird ausschließlich von den Triggern case_item_timeline_append_only/mirror_case_item_timeline_event und im Migrationsbackfill aufgerufen, nie direkt von der Oberfläche. |
+| rpc | `mirror_case_item_timeline_event` | Triggerfunktion auf case_item_timeline; fachlich gehört sie zu cases.timeline, ist aber kein aufrufbarer Endpunkt. |
+| rpc | `case_item_timeline_append_only` | Triggerfunktion, die Änderungen und Löschungen am Verlauf abweist; kein aufrufbarer Endpunkt, geprüft über den Selbsttestschritt timeline-append-only. |

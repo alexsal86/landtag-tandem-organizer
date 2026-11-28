@@ -6,10 +6,10 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Kennzahlen
 
-- Funktionen: **22** in **7** Unterbereichen
-- implementiert: **21**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
+- Funktionen: **23** in **7** Unterbereichen
+- implementiert: **22**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
 - ohne zugeordneten Test: **2**
-- ohne Dokumentationsverweis: **15**
+- ohne Dokumentationsverweis: **14**
 
 ## Funktionen
 
@@ -19,7 +19,8 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `cases.delete` Vorgang löschen | Abschluss | fachlich | implementiert | rollenabhängig | Unit-Test |
 | `cases.escalation` Eskalationsvorschläge | Bearbeitung | automatisiert | implementiert | systemseitig | kein Test |
 | `cases.interactions` Kontakte und Interaktionen am Vorgang | Bearbeitung | fachlich | implementiert | UI | Selbsttest |
-| `cases.timeline` Vorgangs-Timeline und Änderungsprotokoll | Bearbeitung | fachlich | implementiert | UI | Unit-Test |
+| `cases.confidentiality` Vertraulichkeitsstufen und Schreibrechte am Vorgang | Bearbeitung | fachlich | implementiert | UI | Selbsttest |
+| `cases.timeline` Vorgangs-Timeline und Änderungsprotokoll | Bearbeitung | fachlich | implementiert | UI | Selbsttest |
 | `cases.steps` Vorgangsschritte und Aufgaben | Bearbeitung | fachlich | implementiert | systemseitig | Unit-Test |
 | `cases.legacy-routes` Legacy-Vorgangsrouten | Erfassung | fachlich | veraltet | UI | kein Test |
 | `cases.create` Vorgang erfassen | Erfassung | fachlich | implementiert | rollenabhängig | Selbsttest |
@@ -61,7 +62,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | Szenario | Titel | deklarierte Tabellen | deklarierte Prüfungen | letzter Lauf |
 |---|---|---:|---:|---|
 | `case-file-lifecycle` | Fallakte mit Folgetabellen (Container) im Unterschied zum Vorgang | 17 | 10 | — |
-| `case-item-lifecycle` | Vorgangs-Lifecycle (Am Zug → Schritt → Wiedervorlage → Entscheidung → Tageszettel → Abschluss) | 9 | 7 | — |
+| `case-item-lifecycle` | Vorgangs-Lifecycle (Am Zug → Schritt → Wiedervorlage → Entscheidung → Tageszettel → Abschluss) | 10 | 9 | — |
 | `parlis` | Parlamentarische Vorgänge | 0 | 15 | — |
 
 ## Selbsttest-Schritte
@@ -99,6 +100,8 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `case-item-lifecycle` | `jour-fixe` | Auf Jour fixe setzen | db | — |
 | `case-item-lifecycle` | `onsite` | Ortstermin anfragen (Eingang per: Vorgang) | db | — |
 | `case-item-lifecycle` | `step-done` | Schritt erledigt → Schritt leer, „Schritt festlegen“ erscheint wieder | db | — |
+| `case-item-lifecycle` | `timeline-append-only` | Verlauf ist append-only: Ändern und Löschen werden abgewiesen | workflow | — |
+| `case-item-lifecycle` | `access-rules` | Vertraulichkeit: strenge Stufe bleibt außen vor, Teilnehmerrolle steuert Schreiben | workflow | — |
 | `case-item-lifecycle` | `completion-constraint` | Abschluss ohne Abschlussnotiz wird abgewiesen, Fristenlisten-Patch schließt | db | — |
 | `case-item-lifecycle` | `complete` | Vorgang abschließen | db | — |
 | `case-item-lifecycle` | `tenant-boundary` | Vorgang lässt sich keinem fremden Büro zuordnen | workflow | — |
@@ -136,13 +139,15 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 
 ### `case-item-lifecycle`
 
-1. Geschäftsregeln für Wiedervorlage und Fristen
-2. Abschlussregel (Notiz + Zeitpunkt) und Löschregel (nur Ersteller)
-3. DSGVO-Feldliste deckt vorhandene Spalten
-4. Übergabe über die Anwendungs-RPC
-5. Entscheidung und Abstimmung
-6. Tageszettel-Link nach erneutem Laden
-7. Vorgang bleibt im eigenen Büro
+1. Verlauf ist append-only und erscheint im Anzeige-Cache
+2. Vertraulichkeitsstufen und Schreibrechte gelten für eine zweite Person
+3. Geschäftsregeln für Wiedervorlage und Fristen
+4. Abschlussregel (Notiz + Zeitpunkt) und Löschregel (nur Ersteller)
+5. DSGVO-Feldliste deckt vorhandene Spalten
+6. Übergabe über die Anwendungs-RPC
+7. Entscheidung und Abstimmung
+8. Tageszettel-Link nach erneutem Laden
+9. Vorgang bleibt im eigenen Büro
 
 ### `parlis`
 
@@ -347,32 +352,72 @@ Erfasst Gespräche, E-Mails und Notizen mit Sichtbarkeitsstufe und verlangt vor 
 - Keine.
 
 ### `cases.timeline` — Vorgangs-Timeline und Änderungsprotokoll
-Zeigt Statuswechsel, Übergaben, Aufgaben und Interaktionen chronologisch und protokolliert lebenszyklusrelevante Änderungen.
+Zeigt Statuswechsel, Übergaben, Aufgaben und Interaktionen chronologisch und protokolliert lebenszyklusrelevante Änderungen. Der Verlauf entsteht serverseitig append-only in case_item_timeline; der JSON-Verlauf im Intake-Payload ist nur noch ein vom Trigger gespiegelter Anzeige-Cache und lässt sich von Clients weder überschreiben noch kürzen. Löschen ist ausschließlich dem DSGVO-Pfad vorbehalten.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
 - **Einbindung:** UI
-- **Testabdeckung:** Unit-Test
-- **Letztes Testergebnis:** unbekannt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Testabdeckung:** Selbsttest
+- **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`
 - **Routen:** —
 - **Frontend-Komponenten:** —
-- **Services:** `src/features/cases/items/timeline.ts`
+- **Services:** `src/features/cases/items/timeline.ts`, `src/features/cases/items/timelineEvents.ts`
 - **Hooks:** —
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `audit_case_item_lifecycle_changes`
+- **Datenbankfunktionen:** `audit_case_item_lifecycle_changes`, `purge_case_item_timeline`
 - **Tabellen:** `case_item_timeline`, `audit_log_entries`
 - **Abhängigkeiten:** `cases.create`
-- **Selbsttests:** —
-- **Unit-Tests:** `src/features/cases/items/timeline.test.ts`
+- **Selbsttests:** `case-item-lifecycle`
+- **Unit-Tests:** `src/features/cases/items/timeline.test.ts`, `src/features/cases/items/timelineEvents.test.ts`
 - **Integrationstests:** —
 - **Browser-Tests:** —
-- **Dokumentation:** —
+- **Dokumentation:** `docs/case-items-intake-validation.md`
 
 **Nachweise im Quellcode**
 
 - src/features/cases/items/timeline.ts
 - src/features/cases/items/timeline.test.ts
+- src/features/cases/items/timelineEvents.ts
+- src/features/cases/items/timelineEvents.test.ts
+- supabase/migrations/20261128260000_case_timeline_append_only_and_confidentiality.sql
+
+**Bekannte Einschränkungen**
+
+- Keine.
+
+**Offene Prüfpunkte**
+
+- Keine.
+
+### `cases.confidentiality` — Vertraulichkeitsstufen und Schreibrechte am Vorgang
+Setzt die Vertraulichkeitsstufe durch: public und internal folgen der bisherigen Sichtbarkeit, restricted sehen nur Ersteller, zuständige Person, Büroleitung und Teilnehmende mit Rolle owner/editor, strictly_confidential nur Ersteller, zuständige Person und Büroleitung. Schreiben und das Ändern von Sichtbarkeit oder Stufe sind an dieselben Rollen gebunden; die Oberfläche blendet den Sichtbarkeitsbefehl für fremde Vorgänge aus.
+
+- **Kategorie:** fachlich
+- **Implementierung:** implementiert
+- **Einbindung:** UI
+- **Testabdeckung:** Selbsttest
+- **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`
+- **Routen:** —
+- **Frontend-Komponenten:** —
+- **Services:** `src/features/cases/items/visibility.ts`
+- **Hooks:** —
+- **Edge Functions:** —
+- **Datenbankfunktionen:** `user_can_access_case_item`, `can_manage_case_item_visibility`, `case_item_access_selftest`
+- **Tabellen:** `case_items`, `case_item_participants`
+- **Abhängigkeiten:** `cases.create`
+- **Selbsttests:** `case-item-lifecycle`
+- **Unit-Tests:** `src/features/cases/items/visibility.test.ts`
+- **Integrationstests:** —
+- **Browser-Tests:** —
+- **Dokumentation:** `docs/case-items-intake-validation.md`
+
+**Nachweise im Quellcode**
+
+- src/features/cases/items/visibility.ts
+- src/features/cases/items/visibility.test.ts
+- supabase/migrations/20261128260000_case_timeline_append_only_and_confidentiality.sql
 
 **Bekannte Einschränkungen**
 

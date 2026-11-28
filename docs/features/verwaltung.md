@@ -62,7 +62,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Datenbanktabellen
 
-`action_permissions`, `appointment_categories`, `appointment_requests`, `audit_log_entries`, `bulk_action_audit`, `case_items`, `contacts`, `data_lint_findings`, `document_categories`, `edge_function_cache`, `email_templates`, `field_permissions`, `gdpr_requests`, `information_blocks`, `login_customization`, `news_articles`, `notification_deliveries`, `notifications`, `planning_templates`, `press_releases`, `profiles`, `push_subscriptions`, `security_audit_snapshots`, `selftest_runs`, `sender_information`, `superadmin_users`, `system_health`, `task_categories`, `task_statuses`, `tenant_collaborations`, `tenant_feature_flags`, `tenant_onboarding_checklist_items`, `tenant_onboarding_slides`, `tenants`, `todo_categories`, `user_onboarding_state`, `user_roles`, `user_sessions`, `user_status`, `user_tenant_memberships`, `v_rls_coverage`, `workflow_runs`
+`action_permissions`, `appointment_categories`, `appointment_requests`, `audit_log_entries`, `bulk_action_audit`, `case_item_timeline`, `case_items`, `contacts`, `data_lint_findings`, `document_categories`, `edge_function_cache`, `email_templates`, `field_permissions`, `gdpr_requests`, `information_blocks`, `login_customization`, `news_articles`, `notification_deliveries`, `notifications`, `planning_templates`, `press_releases`, `profiles`, `push_subscriptions`, `security_audit_snapshots`, `selftest_runs`, `sender_information`, `superadmin_users`, `system_health`, `task_categories`, `task_statuses`, `tenant_collaborations`, `tenant_feature_flags`, `tenant_onboarding_checklist_items`, `tenant_onboarding_slides`, `tenants`, `todo_categories`, `user_onboarding_state`, `user_roles`, `user_sessions`, `user_status`, `user_tenant_memberships`, `v_rls_coverage`, `workflow_runs`
 
 ## Selbsttest-Szenarien
 
@@ -70,7 +70,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 |---|---|---:|---:|---|
 | `access-boundaries` | Zugriffsschutz (Bürogrenzen und Entscheiderrolle) | 1 | 4 | — |
 | `admin-controls` | Adminregeln: Feldschutz, Aktionen, Export, Rücknahme und Feeds | 0 | 4 | — |
-| `case-item-lifecycle` | Vorgangs-Lifecycle (Am Zug → Schritt → Wiedervorlage → Entscheidung → Tageszettel → Abschluss) | 9 | 7 | — |
+| `case-item-lifecycle` | Vorgangs-Lifecycle (Am Zug → Schritt → Wiedervorlage → Entscheidung → Tageszettel → Abschluss) | 10 | 9 | — |
 | `security-hardening` | Sicherheitsregeln: Porträtdateien und E-Mail-Inhalte | 0 | 4 | — |
 
 ## Selbsttest-Schritte
@@ -113,6 +113,8 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `case-item-lifecycle` | `jour-fixe` | Auf Jour fixe setzen | db | — |
 | `case-item-lifecycle` | `onsite` | Ortstermin anfragen (Eingang per: Vorgang) | db | — |
 | `case-item-lifecycle` | `step-done` | Schritt erledigt → Schritt leer, „Schritt festlegen“ erscheint wieder | db | — |
+| `case-item-lifecycle` | `timeline-append-only` | Verlauf ist append-only: Ändern und Löschen werden abgewiesen | workflow | — |
+| `case-item-lifecycle` | `access-rules` | Vertraulichkeit: strenge Stufe bleibt außen vor, Teilnehmerrolle steuert Schreiben | workflow | — |
 | `case-item-lifecycle` | `completion-constraint` | Abschluss ohne Abschlussnotiz wird abgewiesen, Fristenlisten-Patch schließt | db | — |
 | `case-item-lifecycle` | `complete` | Vorgang abschließen | db | — |
 | `case-item-lifecycle` | `tenant-boundary` | Vorgang lässt sich keinem fremden Büro zuordnen | workflow | — |
@@ -141,13 +143,15 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 
 ### `case-item-lifecycle`
 
-1. Geschäftsregeln für Wiedervorlage und Fristen
-2. Abschlussregel (Notiz + Zeitpunkt) und Löschregel (nur Ersteller)
-3. DSGVO-Feldliste deckt vorhandene Spalten
-4. Übergabe über die Anwendungs-RPC
-5. Entscheidung und Abstimmung
-6. Tageszettel-Link nach erneutem Laden
-7. Vorgang bleibt im eigenen Büro
+1. Verlauf ist append-only und erscheint im Anzeige-Cache
+2. Vertraulichkeitsstufen und Schreibrechte gelten für eine zweite Person
+3. Geschäftsregeln für Wiedervorlage und Fristen
+4. Abschlussregel (Notiz + Zeitpunkt) und Löschregel (nur Ersteller)
+5. DSGVO-Feldliste deckt vorhandene Spalten
+6. Übergabe über die Anwendungs-RPC
+7. Entscheidung und Abstimmung
+8. Tageszettel-Link nach erneutem Laden
+9. Vorgang bleibt im eigenen Büro
 
 ### `security-hardening`
 
@@ -488,7 +492,7 @@ Protokolliert Massenänderungen, erlaubt Rücknahme und räumt alte Audit-Eintr�
 - Keine.
 
 ### `admin.gdpr` — DSGVO-Löschanträge
-Verwaltet Löschanträge mit Vier-Augen-Freigabe durch die Datenbank und atomarem Claim vor destruktiver Ausführung. Anlegen und Zurückziehen eines Antrags, die Freigabe und die Ausführung von Löschung oder Export werden als eigene Audit-Ereignisse mit Büro und Urheber protokolliert. Die Ausführung anonymisiert Kontaktstammdaten sowie die Freitexte der zugehörigen Vorgänge (Betreff, Zusammenfassung, Abschlussnotiz, Meldeangaben, Intake-Personenbezug) und Interaktionen; die Feldlisten liegen in einer gemeinsamen Regeldatei und werden gegen das echte Schema geprüft.
+Verwaltet Löschanträge mit Vier-Augen-Freigabe durch die Datenbank und atomarem Claim vor destruktiver Ausführung. Anlegen und Zurückziehen eines Antrags, die Freigabe und die Ausführung von Löschung oder Export werden als eigene Audit-Ereignisse mit Büro und Urheber protokolliert. Die Ausführung anonymisiert Kontaktstammdaten sowie die Freitexte der zugehörigen Vorgänge (Betreff, Zusammenfassung, Abschlussnotiz, Meldeangaben, Intake-Personenbezug) und Interaktionen; die Feldlisten liegen in einer gemeinsamen Regeldatei und werden gegen das echte Schema geprüft. Den append-only Vorgangsverlauf entfernt sie über die kontrollierte Funktion purge_case_item_timeline, die Tabelle und Anzeige-Cache gemeinsam bereinigt.
 
 - **Kategorie:** sicherheit
 - **Implementierung:** implementiert
@@ -501,8 +505,8 @@ Verwaltet Löschanträge mit Vier-Augen-Freigabe durch die Datenbank und atomare
 - **Services:** —
 - **Hooks:** —
 - **Edge Functions:** `gdpr-process`
-- **Datenbankfunktionen:** `approve_gdpr_delete`, `record_audit_entry`, `audit_gdpr_request_changes`, `gdpr_check_four_eyes`, `gdpr_set_updated_at`
-- **Tabellen:** `gdpr_requests`, `contacts`, `audit_log_entries`
+- **Datenbankfunktionen:** `approve_gdpr_delete`, `record_audit_entry`, `audit_gdpr_request_changes`, `gdpr_check_four_eyes`, `gdpr_set_updated_at`, `purge_case_item_timeline`
+- **Tabellen:** `gdpr_requests`, `contacts`, `audit_log_entries`, `case_item_timeline`
 - **Abhängigkeiten:** —
 - **Selbsttests:** `case-item-lifecycle`
 - **Unit-Tests:** `src/features/contacts/privacy/anonymization.test.ts`
@@ -514,6 +518,7 @@ Verwaltet Löschanträge mit Vier-Augen-Freigabe durch die Datenbank und atomare
 
 - src/components/administration/GdprRequestsManager.tsx
 - supabase/functions/gdpr-process/index.ts
+- supabase/migrations/20261128260000_case_timeline_append_only_and_confidentiality.sql
 - supabase/functions/_shared/gdprAnonymize.ts
 - src/features/contacts/privacy/anonymization.ts
 - supabase/migrations/20261128120000_audit_gdpr_request_events.sql

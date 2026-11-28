@@ -127,7 +127,6 @@ export const COVERAGE_EXCEPTIONS: CoverageExceptionGroup[] = [
       "automation_rule_run_steps",
       "automation_rule_runs",
       "automation_rule_versions",
-      "case_item_timeline",
       "dossier_position_versions",
       "dossier_source_watchers",
       "email_logs",
