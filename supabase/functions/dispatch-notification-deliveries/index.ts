@@ -26,6 +26,8 @@ interface DeliveryRow {
   message: string;
   priority: string;
   data: Record<string, unknown> | null;
+  /** Kennung des laufenden Versuchs; der Kanal gibt sie beim Verbuchen zurück. */
+  claim_token: string | null;
 }
 
 const CHANNEL_FUNCTION: Record<DeliveryRow["channel"], string> = {
@@ -85,6 +87,7 @@ serve(withSafeHandler("dispatch-notification-deliveries", async (req) => {
           _delivery_id: row.delivery_id,
           _outcome: "retry",
           _error: reason.slice(0, 500),
+          _claim_token: row.claim_token,
         });
       }
     }
@@ -118,6 +121,9 @@ async function sendToChannel(row: DeliveryRow, url: string, key: string): Promis
       // Die Meldungszeile existiert bereits (Outbox schreibt in notifications);
       // der Kanal darf sie nicht ein zweites Mal anlegen.
       from_trigger: true,
+      // Nur diese Kennung darf das Ergebnis dieses Versuchs verbuchen. Meldet
+      // sich ein älterer, abgestürzter Lauf später, weist die Datenbank ihn ab.
+      claim_token: row.claim_token,
     }),
   });
 

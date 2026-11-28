@@ -19642,6 +19642,7 @@ export type Database = {
         Returns: {
           attempts: number
           channel: string
+          claim_token: string
           data: Json
           delivery_id: string
           message: string
@@ -19670,8 +19671,9 @@ export type Database = {
           _error?: string | null
           _provider_status?: string | null
           _provider_message_id?: string | null
+          _claim_token?: string | null
         }
-        Returns: undefined
+        Returns: boolean
       }
       finish_notification_delivery_receipt: {
         Args: {

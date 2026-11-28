@@ -47,10 +47,13 @@ derselben Zustellung ist damit wirkungslos.
    `skipped` und stößt die Edge Function `dispatch-notification-deliveries` an.
 3. Die Edge Function beansprucht fällige Zeilen mit
    `claim_notification_deliveries` (`FOR UPDATE SKIP LOCKED`, `attempts + 1`,
-   `status = 'processing'`) und ruft den Kanal auf:
+   `status = 'processing'`, neue `claim_token`) und ruft den Kanal auf:
    - `web_push` → `send-push-notification`
    - `mobile_push` → `dispatch-mobile-push`
-4. Der Kanal verbucht das Ergebnis über `finish_notification_delivery`:
+   Die Versuchskennung reist mit (`claim_token`) und ist der einzige Schlüssel,
+   mit dem der Kanal sein Ergebnis verbuchen kann.
+4. Der Kanal verbucht das Ergebnis über `finish_notification_delivery(...,
+   _claim_token)`; nur der laufende Versuch darf verbuchen:
    - bestätigt → `sent`, `sent_at`, `provider_status`; **erst jetzt** setzt die
      Funktion `notifications.is_pushed` und `push_sent_at`.
    - temporärer Fehler → `pending` mit Backoff.
@@ -85,13 +88,36 @@ Meldungen werden deshalb direkt beim Einstellen angestoßen:
   bleibt es bei einer Warnung im Postgres-Log. Der Cron-Lauf holt die Zeile
   spätestens eine Minute später.
 
-**Keine Doppelzustellung.** Beide Wege rufen denselben Claim auf:
-`claim_notification_deliveries` setzt die Zeile unter `FOR UPDATE SKIP LOCKED`
-auf `processing`. Ein paralleler oder wiederholter Anstoß findet keine offene
-Zeile mehr (`notification_dispatch_payload` liefert dann `NULL`) und schickt
-nichts. Läuft der Cron gleichzeitig, überspringt er die bereits beanspruchten
-Zeilen. Eine Meldung mit mehreren Geräten wird trotzdem je Gerät genau einmal
-zugestellt.
+**Parallele Doppelzustellungen verhindert der Claim.** Beide Wege rufen
+denselben Claim auf: `claim_notification_deliveries` setzt die Zeile unter
+`FOR UPDATE SKIP LOCKED` auf `processing`. Ein paralleler oder wiederholter
+Anstoß findet keine offene Zeile mehr (`notification_dispatch_payload` liefert
+dann `NULL`) und schickt nichts. Läuft der Cron gleichzeitig, überspringt er die
+bereits beanspruchten Zeilen.
+
+**Eine garantierte Einmalzustellung gibt es trotzdem nicht.** Die Outbox
+liefert *mindestens einmal*: Nimmt der Push-Dienst einen Push an und stürzt der
+Worker ab, bevor er das Ergebnis verbucht, bleibt die Zeile `processing`, wird
+nach Ablauf der Lease erneut beansprucht und derselbe Push geht ein zweites Mal
+raus. Das lässt sich mit einem externen Kanal nicht ausschließen – der Dienst
+kennt unsere Transaktion nicht. Ebenso kann ein Kanal mit mehreren Zielgeräten
+je Gerät eine Zeile haben, die unabhängig zugestellt wird.
+
+Was die Outbox stattdessen zusichert:
+
+- je Versuch genau eine Kennung (`notification_deliveries.claim_token`),
+- nur die Rückmeldung des **laufenden** Versuchs wird verbucht; ein verspäteter
+  älterer Worker wird mit `false` abgewiesen und kann weder eine neuere
+  Zustellung überschreiben noch eine bereits abgeschlossene erneut als
+  „gesendet“ markieren,
+- jede Beendigung (gesendet, wiederholt, fehlgeschlagen, übersprungen, durch die
+  Bereinigung abgeschlossen) verbraucht die Kennung; ein zweiter Abschluss mit
+  derselben Kennung ändert nichts.
+
+Die Folge ist eine bewusste Abwägung: Im Zweifel eine doppelte Meldung statt
+einer verlorenen. Für Fristen und Rückzüge ist das die richtige Richtung – und
+der Grund, warum dieselbe Meldung auf dem Gerät erkennbar bleibt (gleiche
+Meldungs-ID in `data`) statt als neue Meldung zu erscheinen.
 
 Nicht kritische Meldungen (Kommentar, Erwähnung, Digest, Einladung,
 Fach-Trigger) warten weiterhin auf den Minutenlauf; sie sind nicht
@@ -152,6 +178,21 @@ Der Minutenlauf `dispatch_notification_deliveries()` ruft die Bereinigung vor
 dem Zustellaufruf auf – auch dann, wenn `pg_net` oder die Vault-Konfiguration
 fehlt. Eine hängende Zeile ist damit spätestens eine Minute nach Ablauf der
 Lease abgeschlossen und erscheint in der Zustelllage als fehlgeschlagen.
+
+### Versuchskennung im Ablauf
+
+1. `claim_notification_deliveries` setzt `processing`, zählt `attempts` und
+   würfelt `claim_token`; die Kennung geht mit der Zeile an den Worker.
+2. Der Worker reicht sie im Aufruf an den Kanal weiter (`claim_token`).
+3. Der Kanal verbucht sein Ergebnis mit `finish_notification_delivery(...,
+   _claim_token)`; die Datenbank verbucht nur, wenn die Kennung zum laufenden
+   Versuch gehört, die Zeile `processing` ist und die Kennung noch nicht
+   verbraucht wurde. Sonst Rückgabe `false`, keine Änderung.
+4. Absturz nach der Annahme: Nach zehn Minuten übernimmt ein neuer Lauf mit
+   neuer Kennung. Meldet sich der alte Lauf später, wird er abgewiesen.
+
+Ohne Kennung (`_claim_token` leer) verbucht die Funktion wie bisher. Diesen Weg
+nutzen nur interne Aufrufe; die Zustellkette reicht die Kennung immer mit.
 
 ## Mobile-Receipts
 
@@ -386,6 +427,28 @@ Alltagsfälle nach und prüft in einer zurückgerollten Transaktion:
 Der Szenario-Schritt heißt `delivery-permission`. Nicht geprüft: ein echter
 Push-Versand und die Bedienung der Einstellungen in der Oberfläche – der Test
 erzeugt Austritt, Ruhezeitverschiebung und Rückzug direkt in der Datenbank.
+
+### Versuchskennung
+
+`notification_delivery_claim_token_selftest(p_tenant)` stellt den Absturz nach
+der Annahme nach und prüft in einer zurückgerollten Transaktion:
+
+- der Claim liefert eine Kennung,
+- nach Ablauf der Lease vergibt der nächste Claim eine andere Kennung,
+- die verspätete Rückmeldung des ersten Laufs wird abgewiesen (`false`) und
+  lässt die Zeile `processing` mit der Kennung des zweiten Laufs,
+- die Kennung des laufenden Versuchs verbucht `sent`,
+- ein zweiter Abschluss mit derselben Kennung wird abgewiesen und ändert den
+  Status nicht mehr,
+- eine Wiederholung (`retry`) gibt die Kennung frei,
+- ein abgebrochener fünfter Versuch verliert seine Kennung, wenn die
+  Bereinigung ihn abschließt,
+- eine übersprungene Zustellung (Meldung inzwischen gelesen) verliert ihre
+  Kennung ebenfalls.
+
+Der Szenario-Schritt heißt `delivery-claim-token`. Nicht geprüft: ein echter
+Push, der doppelt beim Dienst ankommt – der Test belegt nur, dass die zweite
+Rückmeldung nichts mehr ändert, nicht dass der Kanal sie nicht erneut sendet.
 
 Nicht geprüft: ein zweiter echter Mandant mit eigenen Zustellungen (die
 Mandantentrennung belegt die Zeilenzahl der Sicht), echte Push-Zustellungen im

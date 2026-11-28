@@ -14,6 +14,9 @@ interface PushPayload {
   /** Gesetzt, wenn der Aufruf aus der Zustell-Outbox kommt. */
   delivery_id?: string;
   target_id?: string;
+  /** Kennung des laufenden Zustellversuchs; verspätete Rückmeldungen älterer
+   *  Läufe werden damit abgewiesen. */
+  claim_token?: string;
 }
 
 interface ExpoTicket {
@@ -41,6 +44,7 @@ serve(withSafeHandler("dispatch-mobile-push", async (req) => {
 
     const deliveryId = typeof body.delivery_id === "string" ? body.delivery_id : null;
     const targetId = typeof body.target_id === "string" ? body.target_id : null;
+    const claimToken = typeof body.claim_token === "string" ? body.claim_token : null;
 
     let query = sb
       .from("mobile_push_tokens")
@@ -58,6 +62,7 @@ serve(withSafeHandler("dispatch-mobile-push", async (req) => {
           _delivery_id: deliveryId,
           _outcome: "skipped",
           _error: "Kein aktives Mobile-Gerät für dieses Zielgerät",
+          _claim_token: claimToken,
         });
       }
       return json({ sent: 0, reason: "no_tokens" });
@@ -116,6 +121,7 @@ serve(withSafeHandler("dispatch-mobile-push", async (req) => {
           _delivery_id: deliveryId,
           _outcome: "retry",
           _error: "Expo hat kein Ticket zurückgegeben",
+          _claim_token: claimToken,
         });
       } else if (ticket.status === "ok") {
         await sb.rpc("finish_notification_delivery", {
@@ -123,6 +129,7 @@ serve(withSafeHandler("dispatch-mobile-push", async (req) => {
           _outcome: "sent",
           _provider_status: "ok",
           _provider_message_id: ticket.id ?? null,
+          _claim_token: claimToken,
         });
       } else {
         const detail = ticket.details?.error ?? ticket.message ?? "Expo-Ticket-Fehler";
@@ -135,6 +142,7 @@ serve(withSafeHandler("dispatch-mobile-push", async (req) => {
           _outcome: permanent ? "failed" : "retry",
           _error: detail,
           _provider_status: "error",
+          _claim_token: claimToken,
         });
       }
     }

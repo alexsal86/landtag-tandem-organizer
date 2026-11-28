@@ -340,6 +340,9 @@ serve(withSafeHandler("send-push-notification", async (req) => {
     // Eine Zeile der Zustell-Outbox nennt genau eine Meldung und ein Zielgerät.
     // Ohne delivery_id bleibt der bisherige Streuversand erhalten.
     const deliveryId = typeof body.delivery_id === 'string' ? body.delivery_id : null;
+    // Kennung des Versuchs: Ohne sie verbucht die Datenbank nur den laufenden
+    // Versuch; ein verspäteter älterer Lauf wird abgewiesen.
+    const claimToken = typeof body.claim_token === 'string' ? body.claim_token : null;
     const targetId = typeof body.target_id === 'string' ? body.target_id : null;
 
     // ── TEST REQUEST ────────────────────────────────────────────────
@@ -425,6 +428,7 @@ serve(withSafeHandler("send-push-notification", async (req) => {
           _delivery_id: deliveryId,
           _outcome: 'skipped',
           _error: 'Kein aktives Web-Push-Abo für dieses Zielgerät',
+          _claim_token: claimToken,
         });
       }
       return new Response(JSON.stringify({
@@ -469,6 +473,7 @@ serve(withSafeHandler("send-push-notification", async (req) => {
             _delivery_id: deliveryId,
             _outcome: 'sent',
             _provider_status: String(result.status ?? ''),
+            _claim_token: claimToken,
           });
         }
 
@@ -503,6 +508,7 @@ serve(withSafeHandler("send-push-notification", async (req) => {
             _outcome: permanent ? 'failed' : 'retry',
             _error: result.error ?? `HTTP ${result.status ?? 'unbekannt'}`,
             _provider_status: result.status ? String(result.status) : null,
+            _claim_token: claimToken,
           });
         }
       }
