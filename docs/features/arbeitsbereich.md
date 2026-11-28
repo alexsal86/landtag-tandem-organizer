@@ -6,8 +6,8 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Kennzahlen
 
-- Funktionen: **17** in **8** Unterbereichen
-- implementiert: **16**, teilweise: **1**, deaktiviert: **0**, potenziell verwaist: **0**
+- Funktionen: **18** in **9** Unterbereichen
+- implementiert: **17**, teilweise: **1**, deaktiviert: **0**, potenziell verwaist: **0**
 - ohne zugeordneten Test: **5**
 - ohne Dokumentationsverweis: **11**
 
@@ -17,6 +17,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 |---|---|---|---|---|---|
 | `notifications.inbox` Benachrichtigungen lesen und als gelesen markieren | Benachrichtigungen | fachlich | implementiert | UI | Selbsttest |
 | `notifications.preferences` Benachrichtigungseinstellungen und Stummschaltung | Benachrichtigungen | fachlich | implementiert | UI | teilweise |
+| `privacy.local-data` Lokale Daten bei Abmeldung bereinigen | Datenschutz lokal | sicherheit | implementiert | UI | Unit-Test |
 | `mywork.dashboard.today-priorities` Heute zuerst | Meine Arbeit | fachlich | implementiert | rollenabhängig | Selbsttest |
 | `mywork.tabs` Meine Arbeit – Bereichsnavigation und Einstellungen | Meine Arbeit | fachlich | implementiert | UI | kein Test |
 | `mywork.dashboard` Meine Arbeit – Dashboard | Meine Arbeit | fachlich | implementiert | rollenabhängig | Selbsttest |
@@ -40,6 +41,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 - Benachrichtigungen
 - Suche
 - Schnellnotizen
+- Datenschutz lokal
 - Zugang
 - Profil
 - Mobile
@@ -145,6 +147,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `quick-note-lifecycle` | `dictation-commands` | Notizen: Diktatbefehle und Rechtszitate erkennen | logic | — |
 | `quick-note-lifecycle` | `note-deep-links` | Notizen: Deep Links zeigen auf die eigene Notizseite | logic | — |
 | `quick-note-lifecycle` | `offline-metadata` | Notizen: Metadaten offline vormerken, Status sauber trennen | logic | — |
+| `quick-note-lifecycle` | `local-data-cleanup` | Lokale Daten: sensible Bestände verlassen das Gerät bei Abmeldung | logic | — |
 | `quick-note-lifecycle` | `local-retention` | Notizen: lokale Kopien und Entwürfe verfallen nach fester Frist | logic | — |
 | `quick-note-lifecycle` | `local-purge-scope` | Notizen: lokale Bereinigung trifft nur den abgemeldeten Benutzer | logic | — |
 | `quick-note-lifecycle` | `notification-types` | Notiz-Meldungstypen sind für den Mandanten geseedet | db | — |
@@ -702,7 +705,7 @@ Hält Notizen lokal vor, synchronisiert Text- und Metadatenänderungen mit Beleg
 - Offline-Verhalten ist nur über Unit-Tests belegt; ein echter Browser-Offline-Test existiert nicht.
 - Metadaten (Priorität, Farbe, Wiedervorlage, Anheften, Archiv, Papierkorb) werden lokal vorgemerkt und mit Vorgangskennung übertragen; Verknüpfungs-, Jour-fixe- und Besprechungspfade brauchen weiterhin eine Verbindung.
 - Ein Metadatenkonflikt wird einmalig auf den neuen Revisionsstand gehoben; ein Textkonflikt bleibt eine Entscheidung des Nutzers (Text als neue Notiz sichern).
-- Die lokale Kopie ist nicht verschlüsselt. Schutz entsteht aus Datensparsamkeit, Fristen (Snapshot 14 Tage, Entwurf 30 Tage) und Bereinigung bei Abmeldung bzw. über „Lokale Kopie löschen“; ein Schlüssel, der ohne Eingabe im Browserprofil liegt, wäre keine echte Vertraulichkeitsgrenze.
+- Die lokale Kopie ist nicht verschlüsselt. Schutz entsteht aus Datensparsamkeit, Fristen (Snapshot 14 Tage, Entwurf 30 Tage) und Bereinigung bei Abmeldung bzw. über „Lokale Kopie löschen“ (siehe privacy.local-data); ein Schlüssel, der ohne Eingabe im Browserprofil liegt, wäre keine echte Vertraulichkeitsgrenze.
 - Ein Berechtigungsentzug erreicht ein bereits gespeichertes Gerät nicht. Die Offline-Kopie verschwindet dort erst durch Abmeldung, manuelle Löschung oder Fristablauf.
 - Wartende Schreibvorgänge laufen ohne automatische Frist ab, weil das Löschen ungesendeter Arbeit Datenverlust wäre; sie werden beim Abmelden bestätigt und verworfen.
 
@@ -710,6 +713,48 @@ Hält Notizen lokal vor, synchronisiert Text- und Metadatenänderungen mit Beleg
 
 - Offline-Verhalten ist nur über Unit-Tests belegt; ein echter Browser-Offline-Test existiert nicht.
 - Die Aufbewahrungsregeln (14/30 Tage, Bereinigung nur für den abgemeldeten Benutzer) sind als Logikschritte im Szenario quick-note-lifecycle geprüft; das Löschen selbst in IndexedDB und localStorage prüft kein automatisierter Test.
+
+### `privacy.local-data` — Lokale Daten bei Abmeldung bereinigen
+Entfernt beim Abmelden und über „Lokale Kopie löschen“ neben der Notiz-Kopie auch Matrix-Wiederherstellungsschlüssel und -Gerätekennung, Tageszettel-Kopien samt kontolosen Altbeständen, letzte Suchbegriffe, zuletzt besuchte Seiten, den eigenen Benachrichtigungston, Arbeitsbereichs-Zwischenspeicher und Selbsttest-Berichte. Die Zuordnung liegt in einer Regeldatei, die fremde Benutzer und reine Einstellungen unangetastet lässt; die Löschung des Matrix-Schlüsselspeichers in IndexedDB wird angefordert.
+
+- **Kategorie:** sicherheit
+- **Implementierung:** implementiert
+- **Einbindung:** UI
+- **Testabdeckung:** Unit-Test
+- **Letztes Testergebnis:** bestanden (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
+- **Routen:** `/notes`
+- **Frontend-Komponenten:** —
+- **Services:** `src/features/privacy/localData.ts`
+- **Hooks:** —
+- **Edge Functions:** —
+- **Datenbankfunktionen:** —
+- **Tabellen:** —
+- **Abhängigkeiten:** —
+- **Selbsttests:** `quick-note-lifecycle`
+- **Unit-Tests:** `src/features/privacy/localData.test.ts`
+- **Integrationstests:** —
+- **Browser-Tests:** —
+- **Dokumentation:** `docs/quick-notes/offline-and-security.md`
+
+**Nachweise im Quellcode**
+
+- src/features/privacy/localData.ts
+- src/features/privacy/localCleanup.ts
+- src/features/quick-notes/localCleanup.ts
+- src/hooks/useAuth.tsx
+- src/pages/QuickNotes.tsx
+
+**Bekannte Einschränkungen**
+
+- Das tatsächliche Löschen in localStorage und IndexedDB prüft kein automatisierter Test; geprüft sind Zuordnung, Auswahl, Fremdschutz und die Löschung der kleinen Schlüssel im Unit-Test.
+- Ein Matrix-Schlüsselspeicher, der von einer offenen Verbindung blockiert wird, verschwindet erst, wenn der Browser die Verbindung schließt; die Bereinigung wartet nicht darauf und meldet dann eine geringere Anzahl.
+- Nicht zuordenbare Altbestände (ältere Tageszettel) werden bei jeder Bereinigung mit entfernt; ein späterer Import ist nicht mehr möglich.
+- Der Service-Worker-Cache (öffentliche Anwendungshülle), Sitzungscookies und der Browser-Verlauf außerhalb der App sind nicht Teil der Bereinigung.
+
+**Offene Prüfpunkte**
+
+- Der Browser-Cache der Anwendung bleibt bewusst erhalten; er enthält nur die öffentliche Hülle, keine Notizinhalte oder Matrix-Schlüssel.
 
 ### `quicknotes.checklists` — Checklisten in Schnellnotizen
 Wandelt Notizinhalte in Checklisten um und hält Erledigt-Zustände beim Speichern stabil.

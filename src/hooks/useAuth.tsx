@@ -8,7 +8,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { logAuditEvent, AuditActions } from "@/hooks/useAuditLog";
 import { debugConsole } from "@/utils/debugConsole";
 import { safeRemoveItem } from "@/utils/storage";
-import { purgeLocalNoteData } from "@/features/quick-notes/localCleanup";
+import { purgeLocalUserData } from "@/features/privacy/localCleanup";
 
 interface AuthContextType {
   user: User | null;
@@ -227,13 +227,18 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
       throw signOutError;
     }
 
-    // Lokale Notizinhalte überleben die Abmeldung nicht. Nicht übertragene
-    // Änderungen sind vorher in der Oberfläche bestätigt worden.
+    // Lokale Bestände überleben die Abmeldung nicht: Notiz-Kopie, Entwürfe,
+    // Matrix-Zugang und -Schlüsselspeicher, Tageszettel, Suchverlauf,
+    // Benachrichtigungston, Selbsttest-Berichte. Nicht übertragene Änderungen
+    // sind vorher in der Oberfläche bestätigt worden.
     if (activeUser?.id) {
       try {
-        await purgeLocalNoteData(activeUser.id);
+        const cleanup = await purgeLocalUserData(activeUser.id);
+        if (cleanup.notesError) {
+          debugConsole.warn("Lokale Notizen konnten nicht vollständig gelöscht werden:", cleanup.notesError);
+        }
       } catch (error: unknown) {
-        debugConsole.warn("Lokale Notizen konnten nicht gelöscht werden:", error);
+        debugConsole.warn("Lokale Daten konnten nicht gelöscht werden:", error);
       }
     }
   };

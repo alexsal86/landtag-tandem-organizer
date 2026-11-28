@@ -11,6 +11,7 @@ import type { QuickNote } from "@/features/quick-notes/types";
 import type { NoteWrite } from "@/features/quick-notes/storage";
 import { overlayWrites } from "@/features/quick-notes/overlay";
 import { summarizeNoteSync } from "@/features/quick-notes/syncStatus";
+import { classifyLocalDataKey, matrixCryptoStoreNames, planLocalDataPurge } from "@/features/privacy/localData";
 import { DRAFT_MAX_AGE_MS, SNAPSHOT_MAX_AGE_MS, createSnapshot, draftStorageKey, isRetentionExpired, parseDraft, parseSnapshot, planLocalPurge } from "@/features/quick-notes/localRetention";
 
 export const quickNoteLifecycleScenario: TestScenario = {
@@ -107,6 +108,43 @@ export const quickNoteLifecycleScenario: TestScenario = {
             ? "Metadaten wirken lokal, ändern den Text nicht, und der Status unterscheidet wartend, fehlgeschlagen und Konflikt."
             : `Offline-Metadaten oder Statusanzeige weichen ab: ${failedChecks.join(", ")}.`,
           details: { checks, labels: { pending: pending.label, offline: offline.label, failed: failed.label, conflict: conflict.label } },
+        };
+      },
+    },
+    {
+      id: "local-data-cleanup", label: "Lokale Daten: sensible Bestände verlassen das Gerät bei Abmeldung", kind: "logic",
+      run: async () => {
+        const keys = [
+          "matrix_recovery_key:u1", "matrix_recovery_key:u2", "matrix_device_id:u1",
+          "day-slip-v2:u1:t1", "day-slip-v2:u2:t1", "day-slip-v2", "day-slip-recurring-v2",
+          "global-search-recent", "nav-recently-visited", "custom_notification_sound",
+          "selftest:runs:v2:t1:u1", "selftest:runs:v2:t1:u2",
+          "quick-note-draft:u1:t1:capture", "theme",
+        ];
+        const planned = planLocalDataPurge(keys, "u1").map(entry => entry.key);
+        const plannedSet = new Set(planned);
+        const checks = {
+          recoveryKeyIsSecret: classifyLocalDataKey("matrix_recovery_key:u1", "u1")?.category === "secret"
+            && plannedSet.has("matrix_recovery_key:u1") && plannedSet.has("matrix_device_id:u1"),
+          ownDaySlipCovered: plannedSet.has("day-slip-v2:u1:t1") && plannedSet.has("day-slip-v2")
+            && plannedSet.has("day-slip-recurring-v2"),
+          activityAndSoundCovered: plannedSet.has("global-search-recent") && plannedSet.has("nav-recently-visited")
+            && plannedSet.has("custom_notification_sound") && plannedSet.has("selftest:runs:v2:t1:u1"),
+          foreignUserUntouched: !plannedSet.has("matrix_recovery_key:u2") && !plannedSet.has("day-slip-v2:u2:t1")
+            && !plannedSet.has("selftest:runs:v2:t1:u2"),
+          draftsNotDoubleCounted: !plannedSet.has("quick-note-draft:u1:t1:capture")
+            && !plannedSet.has("theme"),
+          matrixStoresAddressed: matrixCryptoStoreNames("u1").every(name => name.includes("u1")),
+          noDuplicates: planned.length === plannedSet.size,
+        };
+        const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        const ok = failedChecks.length === 0;
+        return {
+          ok,
+          message: ok
+            ? "Wiederherstellungsschlüssel, Tageszettel, Verläufe und Ton sind der Bereinigung zugeordnet; fremde Benutzer bleiben unberührt."
+            : `Lokale Bereinigung lässt Bestände liegen: ${failedChecks.join(", ")}.`,
+          details: { planned, checks },
         };
       },
     },

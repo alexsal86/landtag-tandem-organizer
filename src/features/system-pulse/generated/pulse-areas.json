@@ -938,6 +938,7 @@
             "task_decision_participants"
           ],
           "features": [
+            "privacy.local-data",
             "quicknotes.manage",
             "quicknotes.offline",
             "quicknotes.page"
@@ -954,6 +955,10 @@
             {
               "id": "offline-metadata",
               "label": "Notizen: Metadaten offline vormerken, Status sauber trennen"
+            },
+            {
+              "id": "local-data-cleanup",
+              "label": "Lokale Daten: sensible Bestände verlassen das Gerät bei Abmeldung"
             },
             {
               "id": "local-retention",

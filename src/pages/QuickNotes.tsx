@@ -7,7 +7,7 @@ import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { QuickNotesWorkspace } from "@/features/quick-notes/components/QuickNotesWorkspace";
-import { purgeLocalNoteData } from "@/features/quick-notes/localCleanup";
+import { purgeLocalUserData } from "@/features/privacy/localCleanup";
 import { useAuth } from "@/hooks/useAuth";
 import { trackPageVisit } from "@/hooks/useRecentlyVisited";
 import { notify } from "@/lib/notify";
@@ -31,10 +31,14 @@ export default function QuickNotes() {
     if (!user?.id) return;
     setPurging(true);
     try {
-      const result = await purgeLocalNoteData(user.id);
+      const result = await purgeLocalUserData(user.id);
       client.removeQueries({ queryKey: ["quick-notes"] });
       setPurgeOpen(false);
-      notify.success(`Lokale Notizkopie gelöscht (${result.snapshotScopes} Arbeitsbereiche, ${result.outboxWrites} wartende Änderungen, ${result.drafts} Entwürfe).`);
+      const further = result.entries.reduce((sum, entry) => sum + entry.removed, 0);
+      notify.success(`Lokale Daten gelöscht: ${result.notes.snapshotScopes} Arbeitsbereiche, ${result.notes.outboxWrites} wartende Änderungen, ${result.notes.drafts} Entwürfe, ${further} weitere Bestände, ${result.matrixStores} Matrix-Speicher.`);
+      if (result.notesError) {
+        notify.warning("Die Notiz-Kopie konnte nicht vollständig gelöscht werden.", { description: result.notesError });
+      }
     } catch (error) {
       notify.error(getErrorMessage(error));
     } finally {
@@ -48,7 +52,7 @@ export default function QuickNotes() {
         className="mx-auto w-full max-w-6xl pb-0"
         actions={user?.id ? (
           <Button type="button" variant="ghost" size="sm" onClick={() => setPurgeOpen(true)}
-            title="Entfernt Offline-Kopien, wartende Änderungen und Entwürfe aus diesem Browser">
+            title="Entfernt Offline-Kopien, Entwürfe, Matrix-Zugang, Tageszettel, Suchverlauf und weitere lokale Bestände aus diesem Browser">
             <Trash2 aria-hidden="true" />
             <span className="hidden lg:inline">Lokale Kopie löschen</span>
           </Button>
@@ -70,9 +74,9 @@ export default function QuickNotes() {
       <AlertDialog open={purgeOpen} onOpenChange={open => { if (!purging) setPurgeOpen(open); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Lokale Notizkopie von diesem Gerät löschen?</AlertDialogTitle>
+            <AlertDialogTitle>Lokale Daten von diesem Gerät löschen?</AlertDialogTitle>
             <AlertDialogDescription>
-              Entfernt die Offline-Kopien aller Arbeitsbereiche, noch nicht übertragene Änderungen und gespeicherte Entwürfe dieses Browsers. Die Notizen selbst bleiben im Arbeitsbereich erhalten. Auf einem geteilten oder verlorenen Gerät ist das der richtige Schritt; melde dich danach ab.
+              Entfernt aus diesem Browser: die Offline-Kopien aller Arbeitsbereiche, noch nicht übertragene Änderungen, gespeicherte Entwürfe, den Matrix-Wiederherstellungsschlüssel samt Matrix-Schlüsselspeicher, Tageszettel-Kopien (auch ältere ohne Kontobezug), letzte Suchbegriffe, zuletzt besuchte Seiten und den eigenen Benachrichtigungston. Die Daten in den Arbeitsbereichen bleiben erhalten. Auf einem geteilten oder verlorenen Gerät ist das der richtige Schritt; melde dich danach ab.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

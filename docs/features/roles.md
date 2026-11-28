@@ -6,7 +6,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 
 ## Funktionen je Rolle
 
-### `abgeordneter` — 200 Funktionen
+### `abgeordneter` — 201 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.tabs` — Meine Arbeit – Bereichsnavigation und Einstellungen
@@ -17,6 +17,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `search.global` — Globale Suche und Befehlspalette
 - `quicknotes.manage` — Schnellnotizen anlegen, bearbeiten und verlinken
 - `quicknotes.offline` — Offline-Synchronisation für Schnellnotizen
+- `privacy.local-data` — Lokale Daten bei Abmeldung bereinigen
 - `quicknotes.checklists` — Checklisten in Schnellnotizen
 - `quicknotes.drag-sort` — Notizen per Drag-and-drop sortieren
 - `quicknotes.page` — Eigene Notizseite mit Deep Links
@@ -209,7 +210,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.global-question` — Globale Wissensfrage aus jedem Bereich
 - `knowledge.persons` — Wissenspersonen und Zuständigkeit
 
-### `bueroleitung` — 245 Funktionen
+### `bueroleitung` — 246 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -221,6 +222,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `search.global` — Globale Suche und Befehlspalette
 - `quicknotes.manage` — Schnellnotizen anlegen, bearbeiten und verlinken
 - `quicknotes.offline` — Offline-Synchronisation für Schnellnotizen
+- `privacy.local-data` — Lokale Daten bei Abmeldung bereinigen
 - `quicknotes.checklists` — Checklisten in Schnellnotizen
 - `quicknotes.drag-sort` — Notizen per Drag-and-drop sortieren
 - `quicknotes.page` — Eigene Notizseite mit Deep Links
@@ -457,7 +459,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.persons` — Wissenspersonen und Zuständigkeit
 - `knowledge.management` — Wissensverwaltung
 
-### `mitarbeiter` — 205 Funktionen
+### `mitarbeiter` — 206 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -469,6 +471,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `search.global` — Globale Suche und Befehlspalette
 - `quicknotes.manage` — Schnellnotizen anlegen, bearbeiten und verlinken
 - `quicknotes.offline` — Offline-Synchronisation für Schnellnotizen
+- `privacy.local-data` — Lokale Daten bei Abmeldung bereinigen
 - `quicknotes.checklists` — Checklisten in Schnellnotizen
 - `quicknotes.drag-sort` — Notizen per Drag-and-drop sortieren
 - `quicknotes.page` — Eigene Notizseite mit Deep Links
@@ -665,7 +668,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.persons` — Wissenspersonen und Zuständigkeit
 - `knowledge.management` — Wissensverwaltung
 
-### `praktikant` — 44 Funktionen
+### `praktikant` — 45 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -677,6 +680,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `search.global` — Globale Suche und Befehlspalette
 - `quicknotes.manage` — Schnellnotizen anlegen, bearbeiten und verlinken
 - `quicknotes.offline` — Offline-Synchronisation für Schnellnotizen
+- `privacy.local-data` — Lokale Daten bei Abmeldung bereinigen
 - `quicknotes.checklists` — Checklisten in Schnellnotizen
 - `quicknotes.drag-sort` — Notizen per Drag-and-drop sortieren
 - `quicknotes.page` — Eigene Notizseite mit Deep Links
@@ -1094,6 +1098,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `polls.respond` | `oeffentlich`, `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `press.ghost` | `bueroleitung`, `mitarbeiter` |
 | `press.releases` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
+| `privacy.local-data` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `profile.edit` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `quicknotes.checklists` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `quicknotes.drag-sort` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |

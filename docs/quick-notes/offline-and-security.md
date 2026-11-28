@@ -55,9 +55,10 @@ und im Selbsttest `quick-note-lifecycle` als Logikschritte geprüft.
 ### R1 – Bereinigung bei Abmeldung
 
 Die Abmeldung löscht die lokale Kopie des abgemeldeten Benutzers: alle
-Offline-Snapshots und wartenden Schreibvorgänge seiner Scopes sowie alle seine
-Entwürfe – über alle Arbeitsbereiche, aber nie die eines anderen Benutzers im
-selben Browser. Nicht übertragene Schreibvorgänge werden vorher gezählt; ist die
+Offline-Snapshots und wartenden Schreibvorgänge seiner Scopes, alle seine
+Entwürfe sowie die in R5 genannten Bestände (Matrix-Zugang, Tageszettel,
+Suchverlauf, Ton, Selbsttest-Berichte) – über alle Arbeitsbereiche, aber nie die
+eines anderen Benutzers im selben Browser. Nicht übertragene Schreibvorgänge werden vorher gezählt; ist die
 Warteschlange nicht leer, verlangt die Oberfläche eine ausdrückliche Bestätigung
 („Trotzdem abmelden“), damit kein offline erfasster Text unbemerkt verschwindet.
 Ein `SIGNED_OUT`-Ereignis ohne diesen Weg (z. B. abgelaufene Sitzung) räumt
@@ -66,8 +67,8 @@ nichts ab; die Daten verfallen dann über R3 oder über „Lokale Kopie löschen
 ### R2 – Geteilte und verlorene Geräte
 
 - „Lokale Kopie löschen“ auf `/notes` entfernt Offline-Kopien, wartende
-  Änderungen und Entwürfe des angemeldeten Benutzers aus diesem Browser. Danach
-  abmelden, damit auch die Sitzung endet.
+  Änderungen, Entwürfe und die in R5 genannten Bestände des angemeldeten
+  Benutzers aus diesem Browser. Danach abmelden, damit auch die Sitzung endet.
 - Ein Gerät gilt als geteilt, sobald sich mehr als eine Person anmeldet: jede
   Person meldet sich ab, statt das Fenster offen zu lassen. Die Offline-Kopie
   ist personenbezogen, der Browser-Cache der Anwendung nicht.
@@ -108,6 +109,47 @@ und Fehlerbehebung erschweren. Die Entscheidung lautet daher:
   WebAuthn-PRF), aus dem der Schlüssel abgeleitet wird. Das ändert die
   Offline-Bedienung und den Wiederherstellungsweg und braucht eine eigene
   Entscheidung; es ist hier nicht vorbereitet.
+
+### R5 – Weitere sensible lokale Bestände
+
+Die Notiz-Kopie ist nicht der einzige Inhalt im Browserprofil. Dieselbe
+Bereinigung (Abmeldung und „Lokale Kopie löschen“) entfernt deshalb auch:
+
+| Bestand | Schlüssel | Behandlung |
+| --- | --- | --- |
+| Matrix-Wiederherstellungsschlüssel | `matrix_recovery_key:<userId>` | Geheimnis; entsperrt den Ende-zu-Ende-Schlüsselbund. Wird entfernt – danach hilft nur der anderswo notierte Schlüssel. |
+| Matrix-Gerätekennung | `matrix_device_id:<userId>` | Wird entfernt; das Gerät muss sich neu anmelden. |
+| Matrix-Schlüsselbund (IndexedDB) | `matrix-js-sdk:crypto:<userId>`, `matrix-rust-sdk-crypto-<userId>` | Löschung wird angefordert. Eine noch offene Matrix-Verbindung kann sie bis zum Schließen blockieren; die Bereinigung wartet nicht darauf. |
+| Tageszettel-Kopie | `day-slip-v2:<userId>:<tenantId>` | Enthält Tagesinhalte samt ungesendeter Änderungen. Wird entfernt. |
+| Ältere Tageszettel ohne Kontobezug | `day-slip-v2`, `day-slip-recurring-v2`, `day-slip-day-templates-v1` | Nicht zuordenbar und deshalb bei jeder Bereinigung entfernt. Ein späterer Import ist danach nicht mehr möglich. |
+| Letzte Suchbegriffe | `global-search-recent` | Können Namen, Vorgänge und Themen enthalten. Werden entfernt. |
+| Zuletzt besuchte Seiten | `nav-recently-visited` | Wird entfernt. |
+| Eigener Benachrichtigungston | `custom_notification_sound` | Audiodatei als Data-URL. Wird entfernt. |
+| Ausgeblendete Sondertage, Matrix-Ungelesen-Zähler | `mywork-dashboard-special-day-dismissals`, `matrix_unread_count` | Werden entfernt. |
+| Zwischengespeicherte Arbeitsbereiche | `tenant-memberships:<userId>` | Wird entfernt; die Liste kommt beim nächsten Anmelden vom Server. |
+| Selbsttest-Berichte | `selftest:runs:v2:<tenantId>:<userId>` | Enthalten Prüfnamen und Fehlermeldungen. Werden entfernt. |
+
+Regeln und Grenzen:
+
+- Notiz-Entwürfe (`quick-note-draft:`) zählt und löscht die Notiz-Bereinigung;
+  die Registratur fasst sie bewusst nicht an, damit nichts doppelt gezählt wird.
+- Reine Einstellungen bleiben: Theme, Sidebar-Breite, Spaltenansichten,
+  Feature-Flags und Favoriten enthalten keinen Arbeitsinhalt.
+- Fremde Benutzer im selben Browserprofil bleiben unberührt. Ausnahme sind die
+  nicht zuordenbaren Altbestände oben: sie lassen sich keinem Konto beweisen und
+  werden nicht unbegrenzt aufbewahrt.
+- Nicht Teil der Bereinigung: der Service-Worker-Cache (nur die öffentliche
+  Anwendungshülle), Sitzungscookies (sie enden mit der Abmeldung) und der
+  Browser-Verlauf außerhalb der App.
+- Die Reihenfolge ist absichtlich: zuerst die kleinen Schlüssel (gelingen auch
+  bei blockiertem IndexedDB), dann Notiz-Snapshots und Ausgangskorb, zuletzt der
+  Matrix-Schlüsselspeicher.
+
+Umgesetzt in `src/features/privacy/localData.ts` (Regeln, Auswahl, Löschung) und
+`src/features/privacy/localCleanup.ts` (gemeinsame Reihenfolge). Geprüft durch
+`src/features/privacy/localData.test.ts` und den Selbsttest-Schritt
+`local-data-cleanup`; das tatsächliche Löschen im Browser prüft kein
+automatisierter Test.
 
 ## Einheitlicher Schreibpfad (verbindlich)
 
