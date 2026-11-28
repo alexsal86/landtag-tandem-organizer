@@ -429,6 +429,22 @@ export const notificationInboxScenario: TestScenario = {
       },
     },
     {
+      id: "email-expiry", label: "Entscheidungs-E-Mail: zu alte Zeilen werden abgeschlossen", kind: "workflow",
+      run: async ctx => {
+        const { data, error } = await supabase.rpc("decision_notification_email_expiry_selftest", { p_tenant: ctx.tenantId });
+        if (error) return { ok: false, message: describeError(error) };
+        const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
+        if (report?.skipped) return { ok: true, message: report.skipped };
+        return {
+          ok: report?.ok === true,
+          message: report?.ok === true
+            ? "Zeilen älter als sieben Tage enden als abgeschlossen mit Begründung statt still pending zu bleiben; frische Zeilen bleiben offen, und der Claim wendet die Frist selbst an."
+            : report?.message ?? "Die Prüfung des E-Mail-Verfalls ist fehlgeschlagen.",
+          details: report?.checks ?? null,
+        };
+      },
+    },
+    {
       id: "email-claim-token", label: "Entscheidungs-E-Mail: verspäteter Versand wird abgewiesen", kind: "workflow",
       run: async ctx => {
         const { data, error } = await supabase.rpc("decision_notification_email_claim_token_selftest", { p_tenant: ctx.tenantId });

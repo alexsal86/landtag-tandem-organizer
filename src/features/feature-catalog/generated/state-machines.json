@@ -5,7 +5,7 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/migrations",
-    "migrationCount": 1048,
+    "migrationCount": 1050,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
@@ -1667,32 +1667,40 @@
           "sources": [
             "check:supabase/migrations/20261128254000_decision_notification_email.sql",
             "default:supabase/migrations/20261128254000_decision_notification_email.sql",
-            "write:supabase/migrations/20261128304100_decision_notification_email_claim_token_selftest.sql"
+            "insert:supabase/migrations/20261128304500_decision_notification_email_expiry_selftest.sql",
+            "write:supabase/migrations/20261128304100_decision_notification_email_claim_token_selftest.sql",
+            "write:supabase/migrations/20261128304400_decision_notification_email_expiry.sql"
           ]
         },
         {
           "value": "processing",
           "sources": [
             "check:supabase/migrations/20261128254000_decision_notification_email.sql",
+            "insert:supabase/migrations/20261128304500_decision_notification_email_expiry_selftest.sql",
             "write:supabase/migrations/20261128254000_decision_notification_email.sql",
-            "write:supabase/migrations/20261128304000_decision_notification_email_claim_token.sql"
+            "write:supabase/migrations/20261128304000_decision_notification_email_claim_token.sql",
+            "write:supabase/migrations/20261128304400_decision_notification_email_expiry.sql"
           ]
         },
         {
           "value": "sent",
           "sources": [
-            "check:supabase/migrations/20261128254000_decision_notification_email.sql"
+            "check:supabase/migrations/20261128254000_decision_notification_email.sql",
+            "insert:supabase/migrations/20261128304500_decision_notification_email_expiry_selftest.sql"
           ]
         },
         {
           "value": "skipped",
           "sources": [
-            "check:supabase/migrations/20261128254000_decision_notification_email.sql"
+            "check:supabase/migrations/20261128254000_decision_notification_email.sql",
+            "write:supabase/migrations/20261128304400_decision_notification_email_expiry.sql"
           ]
         }
       ],
       "initialStates": [
-        "pending"
+        "pending",
+        "processing",
+        "sent"
       ],
       "transitions": [
         {
@@ -1701,7 +1709,8 @@
           "kind": "initial",
           "param": null,
           "sources": [
-            "supabase/migrations/20261128254000_decision_notification_email.sql"
+            "supabase/migrations/20261128254000_decision_notification_email.sql",
+            "supabase/migrations/20261128304500_decision_notification_email_expiry_selftest.sql"
           ],
           "guards": []
         },
@@ -1718,11 +1727,45 @@
         {
           "from": null,
           "to": "processing",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261128304500_decision_notification_email_expiry_selftest.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "processing",
           "kind": "write",
           "param": null,
           "sources": [
             "supabase/migrations/20261128254000_decision_notification_email.sql",
-            "supabase/migrations/20261128304000_decision_notification_email_claim_token.sql"
+            "supabase/migrations/20261128304000_decision_notification_email_claim_token.sql",
+            "supabase/migrations/20261128304400_decision_notification_email_expiry.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "sent",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261128304500_decision_notification_email_expiry_selftest.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": [
+            "pending",
+            "processing"
+          ],
+          "to": "skipped",
+          "kind": "write",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261128304400_decision_notification_email_expiry.sql"
           ],
           "guards": []
         },
@@ -1747,29 +1790,12 @@
       ],
       "findings": [
         {
-          "kind": "unerreichbar",
-          "severity": "warn",
-          "states": [
-            "sent",
-            "skipped"
-          ],
-          "message": "Zustände ohne belegten Eingang: weder Startzustand noch Ziel eines Übergangs."
-        },
-        {
-          "kind": "isoliert",
-          "severity": "info",
-          "states": [
-            "sent",
-            "skipped"
-          ],
-          "message": "Zustände ohne jede Verbindung im belegten Graphen."
-        },
-        {
           "kind": "sackgasse",
           "severity": "info",
           "states": [
             "failed",
-            "pending"
+            "sent",
+            "skipped"
           ],
           "message": "Zustände mit Eingang, aber ohne belegten ausgehenden Übergang (möglicher Endzustand)."
         },

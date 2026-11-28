@@ -405,7 +405,7 @@
       "id": "decisions.notification-email",
       "subarea": "Meldungen",
       "name": "Entscheidungs-Meldungen per E-Mail",
-      "description": "Stellt Entscheidungs-Meldungen für Personen mit aktiviertem E-Mail-Schalter in eine Outbox und versendet sie über Resend. Der Versand folgt der Zustellfrequenz (gebündelt heißt Digest-Mail, aus heißt keine Einzelmail), stellt während der Ruhezeiten zurück verbucht Erfolg, Übersprung oder Fehlversuch. Jeder Versand läuft mit eigener Versuchskennung: Nur der laufende Versuch einer Zeile in Bearbeitung verbucht, abgewiesene Rückmeldungen erscheinen getrennt als abgelehnt, und hängende letzte Versuche schließt die Bereinigung vor dem Claim ab. Fehlende Adresse und abgeschalteter Schalter werden übersprungen statt als Fehler gezählt.",
+      "description": "Stellt Entscheidungs-Meldungen für Personen mit aktiviertem E-Mail-Schalter in eine Outbox und versendet sie über Resend. Der Versand folgt der Zustellfrequenz (gebündelt heißt Digest-Mail, aus heißt keine Einzelmail), stellt während der Ruhezeiten zurück verbucht Erfolg, Übersprung oder Fehlversuch. Jeder Versand läuft mit eigener Versuchskennung: Nur der laufende Versuch einer Zeile in Bearbeitung verbucht, abgewiesene Rückmeldungen erscheinen getrennt als abgelehnt, hängende letzte Versuche schließt die Bereinigung vor dem Claim ab, und Zeilen älter als sieben Tage enden mit Begründung als übersprungen statt dauerhaft offen zu bleiben. Fehlende Adresse und abgeschalteter Schalter werden übersprungen statt als Fehler gezählt.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
@@ -416,6 +416,8 @@
         "supabase/migrations/20261128255000_decision_notification_email_selftest.sql",
         "supabase/migrations/20261128304000_decision_notification_email_claim_token.sql",
         "supabase/migrations/20261128304100_decision_notification_email_claim_token_selftest.sql",
+        "supabase/migrations/20261128304400_decision_notification_email_expiry.sql",
+        "supabase/migrations/20261128304500_decision_notification_email_expiry_selftest.sql",
         "supabase/functions/dispatch-decision-notification-emails/index.ts",
         "src/components/notifications/NotificationSettings.tsx",
         "src/features/selftest/scenarios/decision-lifecycle.ts",
@@ -435,6 +437,8 @@
         "decision_notification_email_selftest",
         "fail_abandoned_decision_notification_email_dispatches",
         "dispatch_decision_notification_email_dispatches",
+        "skip_stale_decision_notification_email_dispatches",
+        "decision_notification_email_expiry_selftest",
         "decision_notification_email_claim_token_selftest"
       ],
       "tables": [

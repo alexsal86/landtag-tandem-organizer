@@ -122,6 +122,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `notification-inbox` | `delivery-claim-token` | Zustell-Outbox: verspätete Rückmeldung wird abgewiesen | workflow | — |
 | `notification-inbox` | `delivery-receipts` | Zustell-Outbox: fehlendes Receipt wird nach Frist abgeschlossen | workflow | — |
 | `notification-inbox` | `delivery-receipt-token` | Zustell-Outbox: verspätetes Receipt-Ergebnis wird abgewiesen | workflow | — |
+| `notification-inbox` | `email-expiry` | Entscheidungs-E-Mail: zu alte Zeilen werden abgeschlossen | workflow | — |
 | `notification-inbox` | `email-claim-token` | Entscheidungs-E-Mail: verspäteter Versand wird abgewiesen | workflow | — |
 | `task-lifecycle` | `status-registry` | Status-Registry führt die fünf Kernstatus | db | — |
 | `task-lifecycle` | `create` | Aufgabe anlegen | db | — |
@@ -529,7 +530,7 @@ Freiwilliger morgendlicher Überblick über alle offenen Entscheidungen einer Pe
 - Keine.
 
 ### `decisions.notification-email` — Entscheidungs-Meldungen per E-Mail
-Stellt Entscheidungs-Meldungen für Personen mit aktiviertem E-Mail-Schalter in eine Outbox und versendet sie über Resend. Der Versand folgt der Zustellfrequenz (gebündelt heißt Digest-Mail, aus heißt keine Einzelmail), stellt während der Ruhezeiten zurück verbucht Erfolg, Übersprung oder Fehlversuch. Jeder Versand läuft mit eigener Versuchskennung: Nur der laufende Versuch einer Zeile in Bearbeitung verbucht, abgewiesene Rückmeldungen erscheinen getrennt als abgelehnt, und hängende letzte Versuche schließt die Bereinigung vor dem Claim ab. Fehlende Adresse und abgeschalteter Schalter werden übersprungen statt als Fehler gezählt.
+Stellt Entscheidungs-Meldungen für Personen mit aktiviertem E-Mail-Schalter in eine Outbox und versendet sie über Resend. Der Versand folgt der Zustellfrequenz (gebündelt heißt Digest-Mail, aus heißt keine Einzelmail), stellt während der Ruhezeiten zurück verbucht Erfolg, Übersprung oder Fehlversuch. Jeder Versand läuft mit eigener Versuchskennung: Nur der laufende Versuch einer Zeile in Bearbeitung verbucht, abgewiesene Rückmeldungen erscheinen getrennt als abgelehnt, hängende letzte Versuche schließt die Bereinigung vor dem Claim ab, und Zeilen älter als sieben Tage enden mit Begründung als übersprungen statt dauerhaft offen zu bleiben. Fehlende Adresse und abgeschalteter Schalter werden übersprungen statt als Fehler gezählt.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -542,7 +543,7 @@ Stellt Entscheidungs-Meldungen für Personen mit aktiviertem E-Mail-Schalter in 
 - **Services:** —
 - **Hooks:** —
 - **Edge Functions:** `dispatch-decision-notification-emails`
-- **Datenbankfunktionen:** `enqueue_decision_notification_email`, `claim_decision_notification_email_dispatches`, `finish_decision_notification_email_dispatch`, `decision_quiet_hours_end_at`, `decision_notification_email_selftest`, `fail_abandoned_decision_notification_email_dispatches`, `dispatch_decision_notification_email_dispatches`, `decision_notification_email_claim_token_selftest`
+- **Datenbankfunktionen:** `enqueue_decision_notification_email`, `claim_decision_notification_email_dispatches`, `finish_decision_notification_email_dispatch`, `decision_quiet_hours_end_at`, `decision_notification_email_selftest`, `fail_abandoned_decision_notification_email_dispatches`, `dispatch_decision_notification_email_dispatches`, `skip_stale_decision_notification_email_dispatches`, `decision_notification_email_expiry_selftest`, `decision_notification_email_claim_token_selftest`
 - **Tabellen:** `decision_notification_email_dispatches`, `notification_delivery_health`, `notifications`, `notification_types`, `user_notification_settings`, `decision_notification_preferences`
 - **Abhängigkeiten:** `decisions.notification-digest`
 - **Selbsttests:** `decision-lifecycle`, `notification-inbox`
@@ -557,6 +558,8 @@ Stellt Entscheidungs-Meldungen für Personen mit aktiviertem E-Mail-Schalter in 
 - supabase/migrations/20261128255000_decision_notification_email_selftest.sql
 - supabase/migrations/20261128304000_decision_notification_email_claim_token.sql
 - supabase/migrations/20261128304100_decision_notification_email_claim_token_selftest.sql
+- supabase/migrations/20261128304400_decision_notification_email_expiry.sql
+- supabase/migrations/20261128304500_decision_notification_email_expiry_selftest.sql
 - supabase/functions/dispatch-decision-notification-emails/index.ts
 - src/components/notifications/NotificationSettings.tsx
 - src/features/selftest/scenarios/decision-lifecycle.ts

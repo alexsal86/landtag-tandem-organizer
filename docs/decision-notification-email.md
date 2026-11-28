@@ -55,6 +55,29 @@ Ein Absturz nach dem Claim hinterlässt `status = 'processing'`. Zwei Fälle:
 Die Bereinigung läuft auch dann, wenn kein Weckruf möglich ist (fehlende
 Vault-Konfiguration); sie hängt nicht am HTTP-Aufruf.
 
+### Zeilen, die zu alt sind
+
+Zeilen, die älter als sieben Tage sind, wurden bisher vom Claim stillschweigend
+übersprungen: kein Versand, kein Fehler, kein Abschluss – sie blieben für immer
+`pending` und behaupteten, noch zugestellt zu werden. Jetzt bekommen sie einen
+Abschluss wie bei Push (`skipped` für alte Zustellungen):
+
+- `skip_stale_decision_notification_email_dispatches(_max_age)` schließt offene
+  Zeilen (`pending`, `processing`) älter als die Frist als **`skipped`** ab, mit
+  `processed_at`, leerer Kennung und der Begründung „Nicht mehr versendet: älter
+  als 7 Tage“ in `last_error`; eine Frist unter einem Tag wird mit `22023`
+  abgewiesen.
+- Der Claim ruft die Bereinigung selbst auf, bevor er Kandidaten auswählt, und
+  filtert nicht mehr nach Alter. Die Frist gilt damit auch bei direkten Aufrufen
+  ohne den 5-Minuten-Lauf; ein alter Datensatz wird nie spät versendet.
+- Der 5-Minuten-Lauf ruft sie zusätzlich vor dem Abschluss hängender letzter
+  Versuche und vor dem Weckruf auf.
+
+`skipped` heißt hier bewusst „nicht mehr versendet“ und nicht „Empfänger
+abgeschaltet“; beides ist derselbe Endzustand, aber die Begründung in
+`last_error` unterscheidet sie. In der Zustelllage zählt eine solche Zeile nicht
+mehr als offen.
+
 ## Frequenz und Ruhezeiten
 
 - `immediate`: jede aktivierte Meldung geht sofort per E-Mail raus.
@@ -100,6 +123,14 @@ Digest-Modus (aber Mail für die Digest-Meldung), sofortige Mail für das Ergebn
 Erstellers, Erwähnungen trotz Modus `off`, Zurückstellen während der Ruhezeiten samt
 Ausbleiben im selben Lauf sowie Übernahme und Verbuchung als `sent`. Der
 Szenario-Schritt heißt `notification-email`.
+
+`decision_notification_email_expiry_selftest` prüft den Verfall in einer
+zurückgerollten Transaktion: eine acht Tage alte offene Zeile wird `skipped` mit
+Begründung und ohne Kennung, eine acht Tage alte Zeile in Bearbeitung ebenso,
+eine einen Tag alte bleibt offen, eine bereits abgeschlossene bleibt unberührt,
+der Claim schließt die alte Zeile ab statt sie auszuliefern und liefert die
+frische, und eine zu kurze Frist wird mit `22023` abgewiesen. Der
+Szenario-Schritt heißt `email-expiry`.
 
 `notification_delivery_health_email_selftest` prüft die Kennzahlen in einer
 zurückgerollten Transaktion: offene Zeilen (`pending`, `processing`) zählen,

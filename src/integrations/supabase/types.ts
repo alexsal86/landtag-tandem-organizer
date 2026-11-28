@@ -19701,6 +19701,7 @@ export type Database = {
       notification_delivery_claim_token_selftest: { Args: { p_tenant: string }; Returns: Json }
       notification_delivery_receipt_resolution_selftest: { Args: { p_tenant: string }; Returns: Json }
       decision_notification_email_claim_token_selftest: { Args: { p_tenant: string }; Returns: Json }
+      decision_notification_email_expiry_selftest: { Args: { p_tenant: string }; Returns: Json }
       claim_decision_notification_email_dispatches: {
         Args: { _limit?: number }
         Returns: {
@@ -19728,8 +19729,12 @@ export type Database = {
         Returns: boolean
       }
       fail_abandoned_decision_notification_email_dispatches: { Args: { _lease?: string | null }; Returns: number }
+      skip_stale_decision_notification_email_dispatches: {
+        Args: { _max_age?: string | null }
+        Returns: number
+      }
       dispatch_decision_notification_email_dispatches: {
-        Args: { _lease?: string | null; _limit?: number }
+        Args: { _lease?: string | null; _limit?: number; _max_age?: string | null }
         Returns: boolean
       }
       resolve_stale_notification_delivery_receipts: {
