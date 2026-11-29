@@ -3,6 +3,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.52.0';
 
 import { withSafeHandler } from "../_shared/security.ts";
 import { requireTenantAccess } from "../_shared/tenant-access.ts";
+import { revokeMatrixAccessForUser, type MatrixCredentialRow, type MatrixRevocationReport } from "../_shared/matrixRevocation.ts";
 import {
   seedStandardData,
   cloneTenantData,
@@ -53,6 +54,47 @@ async function hasPlatformAdminAccess(supabaseAdmin: any, user: any): Promise<bo
   }
 
   return Boolean(data);
+}
+
+/**
+ * Sperrt die gespeicherten Matrix-Zugänge eines Kontos am Homeserver und
+ * entfernt erst danach die Zeilen. Wirft nicht: Ein nicht erreichbarer
+ * Homeserver darf das Ausscheiden nicht verhindern; der Bericht landet im
+ * Audit-Protokoll und in der Antwort.
+ */
+async function revokeMatrixCredentials(
+  supabaseAdmin: any,
+  input: { userId: string; tenantId: string | null },
+): Promise<MatrixRevocationReport | { error: string }> {
+  try {
+    return await revokeMatrixAccessForUser({
+      userId: input.userId,
+      tenantId: input.tenantId,
+      store: {
+        list: async ({ userId, tenantId }) => {
+          let query = supabaseAdmin
+            .from('matrix_credentials')
+            .select('user_id, tenant_id, matrix_user_id, access_token, homeserver_url')
+            .eq('user_id', userId);
+          if (tenantId) query = query.eq('tenant_id', tenantId);
+          const { data, error } = await query;
+          if (error) throw error;
+          return (data ?? []) as MatrixCredentialRow[];
+        },
+        remove: async ({ userId, tenantId }) => {
+          const { error } = await supabaseAdmin
+            .from('matrix_credentials')
+            .delete()
+            .eq('user_id', userId)
+            .eq('tenant_id', tenantId);
+          if (error) throw error;
+        },
+      },
+    });
+  } catch (error) {
+    console.error('Matrix revocation failed:', error);
+    return { error: error instanceof Error ? error.message : String(error) };
+  }
 }
 
 async function logAdminAction(
@@ -376,16 +418,20 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
 
         if (error) throw error;
 
+        // Ausscheiden: Der Matrix-Zugang dieses Arbeitsbereichs wird am
+        // Homeserver abgemeldet, damit ein kopierter Token nicht weiter gilt.
+        const matrixRevocation = await revokeMatrixCredentials(supabaseAdmin, { userId, tenantId });
+
         await logAdminAction(
           supabaseAdmin,
           user.id,
           user.email,
           'platform_admin.remove_tenant_membership',
-          { target_user_id: userId },
+          { target_user_id: userId, matrix_revocation: matrixRevocation },
           tenantId,
         );
 
-        return new Response(JSON.stringify({ success: true }), {
+        return new Response(JSON.stringify({ success: true, matrixRevocation }), {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         });
       }
@@ -427,6 +473,11 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
 
         console.log(`Deleting user ${userId}`);
 
+        // Vor dem Löschen: Die Matrix-Zeilen verschwänden per Cascade, der
+        // Zugangstoken bliebe am Homeserver aber gültig. Deshalb alle Zugänge
+        // des Kontos abmelden, erst danach den Benutzer löschen.
+        const matrixRevocation = await revokeMatrixCredentials(supabaseAdmin, { userId, tenantId: null });
+
         // Delete user from auth (cascades to profiles, roles, etc.)
         const { error } = await supabaseAdmin.auth.admin.deleteUser(userId);
         if (error) {
@@ -439,11 +490,11 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
           user.id,
           user.email,
           'platform_admin.delete_user',
-          { target_user_id: userId },
+          { target_user_id: userId, matrix_revocation: matrixRevocation },
           tenantId ?? callerMembership?.tenant_id ?? null,
         );
 
-        return new Response(JSON.stringify({ success: true }), {
+        return new Response(JSON.stringify({ success: true, matrixRevocation }), {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         });
       }

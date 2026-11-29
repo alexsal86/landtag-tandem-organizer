@@ -30,11 +30,14 @@ der Wert in eine eigene Tabelle und die Spalte entfällt.
 | `access_token` | Matrix-Zugangstoken (Geheimnis). |
 | `homeserver_url` | Homeserver des Zugangs. |
 
-Zugriff: RLS mit `user_id = auth.uid()` für SELECT, INSERT, UPDATE und DELETE;
-Schreiben zusätzlich nur in ein Büro, in dem die Person Mitglied ist
-(`get_user_tenant_ids`). `anon` hat keine Rechte. Es gibt bewusst keine
-büroweite Policy – auch Kolleginnen und Kollegen im selben Arbeitsbereich sehen
-fremde Zeilen nicht.
+Zugriff: RLS mit `user_id = auth.uid()` **und** aktiver Mitgliedschaft im
+Büro der Zeile (`get_user_tenant_ids`) für SELECT, INSERT, UPDATE und DELETE.
+Die Mitgliedschaftsprüfung beim Lesen kam mit
+`supabase/migrations/20261129140000_matrix_credentials_membership_read.sql`:
+Vorher genügte `user_id = auth.uid()`, sodass ausgeschiedene Mitarbeitende ihre
+Zugangsdaten eines früheren Arbeitsbereichs weiter abrufen konnten. `anon` hat
+keine Rechte. Es gibt bewusst keine büroweite Policy – auch Kolleginnen und
+Kollegen im selben Arbeitsbereich sehen fremde Zeilen nicht.
 
 ## Lesestellen im Client
 
@@ -49,11 +52,45 @@ keine Geheimnisse sind und die Oberfläche sie ohne Zugangsdaten anzeigen darf.
 Der lokale Wiederherstellungsschlüssel liegt weiterhin nur im Browser; seine
 Zuordnung zum Konto regelt `docs/quick-notes/offline-and-security.md` (R5).
 
+## Ausscheiden
+
+Beim Entfernen aus einem Arbeitsbereich (`removeTenantMembership`) und beim
+Löschen eines Benutzers (`deleteUser`) läuft in `manage-tenant-user` ein
+serverseitiger Sperrprozess aus `supabase/functions/_shared/matrixRevocation.ts`:
+
+1. Alle Zugangszeilen des Kontos (bzw. nur die des Arbeitsbereichs) werden
+geladen.
+2. Jede Sitzung wird mit dem gespeicherten Token am Homeserver abgemeldet
+(`POST /_matrix/client/v3/logout/all`). Damit werden alle Geräte und Tokens
+dieses Zugangs ungültig, auch ein bereits kopierter Token.
+3. Erst danach wird die Zeile gelöscht. Antwortet der Homeserver mit
+`M_UNKNOWN_TOKEN`, gilt der Zugang als schon gesperrt und die Zeile ebenfalls
+weg. Schlägt die Abmeldung fehl (Homeserver nicht erreichbar, HTTP-Fehler),
+bleibt die Zeile für einen neuen Versuch liegen.
+
+Der Bericht (`revoked`, `alreadyInvalid`, `failed`, `keptRows`) steht im
+Audit-Protokoll und in der Antwort der Edge Function; ein nicht erreichbarer
+Homeserver verhindert das Ausscheiden nicht. Beim Löschen eines Benutzers läuft
+die Sperrung **vor** dem Löschen, weil die Zeilen sonst per Cascade
+verschwänden und der Token am Homeserver gültig bliebe.
+
+Grenzen: Das Sperren braucht einen erreichbaren Homeserver und gilt nur für
+Zugänge, die in `matrix_credentials` liegen. Ein Zugang, den jemand außerhalb
+der App angelegt hat, ist der Anwendung unbekannt. Fehlgeschlagene Abmeldungen
+werden protokolliert, aber nicht automatisch wiederholt; ein erneutes Entfernen
+aus dem Arbeitsbereich startet den Versuch erneut.
+
 ## Absicherung
 
 - Selbsttest `access-boundaries`, Schritt `own-matrix-token-only`: prüft mit der
-  aktuellen Anmeldung, dass keine fremde Zeile lesbar ist und dass `profiles`
-  die Spalte `matrix_access_token` nicht mehr liefert.
+  aktuellen Anmeldung, dass keine fremde Zeile lesbar ist, dass jede gelesene
+  Zeile in einem Büro mit aktiver Mitgliedschaft liegt und dass `profiles` die
+  Spalte `matrix_access_token` nicht mehr liefert.
+- Selbsttest `access-boundaries`, Schritt `matrix-offboarding-revocation`:
+  prüft die reinen Regeln der Sperrung (URL, Antwortklassifizierung,
+  Löschfreigabe, Begrenzung auf den verlassenen Arbeitsbereich, liegen
+  bleibende Zeile bei Fehlschlag) mit erfundenen Zeilen und ohne Netzwerk.
+  Unit-Test: `src/features/privacy/matrix-credentials-revocation.test.ts`.
 - Die Tabelle ist in `COVERAGE_EXCEPTIONS` eingeordnet, weil ein schreibender
   Selbsttest echte Zugangsdaten überschreiben würde.
 - Ein erneutes Hinzufügen der Spalte zu `profiles` lässt den Selbsttest
