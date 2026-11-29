@@ -6,10 +6,10 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Kennzahlen
 
-- Funktionen: **18** in **12** Unterbereichen
-- implementiert: **18**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
+- Funktionen: **19** in **12** Unterbereichen
+- implementiert: **19**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
 - ohne zugeordneten Test: **1**
-- ohne Dokumentationsverweis: **9**
+- ohne Dokumentationsverweis: **10**
 
 ## Funktionen
 
@@ -19,6 +19,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `tasks.complete` Aufgabe abschließen | Bearbeitung | fachlich | implementiert | rollenabhängig | Selbsttest |
 | `tasks.edit` Aufgabe bearbeiten | Bearbeitung | fachlich | implementiert | rollenabhängig | Selbsttest |
 | `tasks.subtasks` Unteraufgaben | Bearbeitung | fachlich | implementiert | UI | Selbsttest |
+| `tasks.quick-capture` Aufgabe als Einzeiler erfassen (Token-Chips) | Erfassung | fachlich | implementiert | rollenabhängig | Selbsttest |
 | `tasks.create` Aufgabe erstellen | Erfassung | fachlich | implementiert | rollenabhängig | Selbsttest |
 | `tasks.nudge` Aufgabe anmahnen und Erinnerungen versenden | Erinnerungen | automatisiert | implementiert | systemseitig | Selbsttest |
 | `tasks.snooze` Aufgabe zurückstellen (Wiedervorlage) | Fristen | fachlich | implementiert | UI | Selbsttest |
@@ -64,7 +65,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `annual-task-stafette` | Jahresaufgabe → Büroaufgabe → Jahresabschluss | 3 | 5 | — |
 | `decision-lifecycle` | Entscheidungs-Lifecycle (active → open → archived) | 13 | 14 | — |
 | `task-lifecycle` | Aufgaben-Lifecycle (Zuweisung → Frist → Entscheidung → Jour fixe → erledigt) | 6 | 8 | — |
-| `task-stafette-lifecycle` | Aufgaben-Stafette (Am Zug, Wiedervorlage, Freigabe) | 5 | 8 | — |
+| `task-stafette-lifecycle` | Aufgaben-Stafette (Am Zug, Wiedervorlage, Freigabe) | 5 | 9 | — |
 
 ## Selbsttest-Schritte
 
@@ -142,6 +143,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `task-stafette-lifecycle` | `template-subtasks` | Vorlage legt Hauptaufgabe mit verknüpften Unteraufgaben an | logic | — |
 | `task-stafette-lifecycle` | `week-review` | Wochenreview findet fehlende Schritte, namenlose Bälle, Stille und Duplikate | logic | — |
 | `task-stafette-lifecycle` | `task-command` | Einzeiler-Befehle und SLA-Stufen | logic | — |
+| `task-stafette-lifecycle` | `quick-capture` | Einzeiler-Erfassung: Chips für morgen, !hoch, @Name, #Kategorie, 45min | logic | — |
 | `task-stafette-lifecycle` | `batch-create` | Sammelaktion: Aufgabe ohne Frist wird übersprungen | db | — |
 | `task-stafette-lifecycle` | `batch-keeps-step` | Sammelaktion: Freigabe behält den vorhandenen nächsten Schritt | db | — |
 | `task-stafette-lifecycle` | `batch-undo` | Sammelaktion: Frist +1 Woche samt Rücknahme | db | — |
@@ -196,10 +198,11 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 2. Verlaufseinträge bei Übergaben und Erledigungen
 3. Sammelaktionen: Vorschau ohne erfundene Frist, ohne überschriebene Schritte, mit Rücknahme
 4. Wochenreview, Eskalationsgründe, Einzeiler-Befehle und SLA-Stufen als reine Regeln
-5. Mehrfachzuweisung hält task_assignees und assigned_to synchron
-6. Vertretungsübergabe verschiebt nur eigene Bälle und verweigert Selbstübergabe
-7. Anstupsen: 24-Stunden-Sperre in der Datenbank und Quittung im Verlauf
-8. Wiedervorlage kennt genau ein Ziel; Archivieren räumt sie mit ab, Wiederherstellen bringt die Aufgabe zurück
+5. Einzeiler-Erfassung: Kürzel werden zu Chips, Unbekanntes bleibt im Titel
+6. Mehrfachzuweisung hält task_assignees und assigned_to synchron
+7. Vertretungsübergabe verschiebt nur eigene Bälle und verweigert Selbstübergabe
+8. Anstupsen: 24-Stunden-Sperre in der Datenbank und Quittung im Verlauf
+9. Wiedervorlage kennt genau ein Ziel; Archivieren räumt sie mit ab, Wiederherstellen bringt die Aufgabe zurück
 
 ## Funktionsdetails
 
@@ -235,6 +238,46 @@ Legt eine Aufgabe mit Titel, Beschreibung, Fälligkeit, Priorität, Kategorie, E
 **Bekannte Einschränkungen**
 
 - Das Szenario deckt den Standardpfad ab, nicht jede Feldkombination.
+
+**Offene Prüfpunkte**
+
+- Keine.
+
+### `tasks.quick-capture` — Aufgabe als Einzeiler erfassen (Token-Chips)
+Ein Tippfeld über der Aufgabenliste erkennt beim Tippen die Kürzel heute/morgen/übermorgen, !hoch/!mittel/!niedrig, @Name, #Kategorie und 45min als Chips und legt mit Enter eine Aufgabe an. Die Erkennung ist eine reine Funktion; unbekannte Personen, Kategorien und Kürzel bleiben wörtlich im Titel stehen, damit nichts verloren geht.
+
+- **Kategorie:** fachlich
+- **Implementierung:** implementiert
+- **Einbindung:** rollenabhängig
+- **Testabdeckung:** Selbsttest
+- **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
+- **Routen:** —
+- **Frontend-Komponenten:** `src/components/my-work/tasks/workspace/TaskQuickCapture.tsx`, `src/components/my-work/tasks/workspace/TaskStafetteWorkspace.tsx`
+- **Services:** —
+- **Hooks:** —
+- **Edge Functions:** —
+- **Datenbankfunktionen:** —
+- **Tabellen:** `tasks`
+- **Abhängigkeiten:** —
+- **Selbsttests:** `task-stafette-lifecycle`
+- **Unit-Tests:** —
+- **Integrationstests:** —
+- **Browser-Tests:** —
+- **Dokumentation:** —
+
+**Nachweise im Quellcode**
+
+- src/features/tasks/stafette.ts
+- src/components/my-work/tasks/workspace/TaskQuickCapture.tsx
+- src/features/tasks/stafette.test.ts
+- src/features/selftest/scenarios/task-stafette-lifecycle.ts
+
+**Bekannte Einschränkungen**
+
+- Der Aufwand in Minuten hat kein eigenes Datenfeld und wird als Zeile „Aufwand: N Min.“ in der Beschreibung abgelegt.
+- Die Erfassung ersetzt den Posteingang-Dialog nicht; Text, Foto und Sprachnotiz laufen weiterhin dort.
+- Ein Kürzel ohne Treffer bleibt als Text im Titel und wird als offener Chip markiert.
 
 **Offene Prüfpunkte**
 

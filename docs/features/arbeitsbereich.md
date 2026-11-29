@@ -65,7 +65,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | 6 | 19 | — |
 | `quick-note-lifecycle` | Notizen-Lifecycle (Anlegen → Priorität → Anheften → Aufgabe → Archiv) | 4 | 0 | — |
 | `task-lifecycle` | Aufgaben-Lifecycle (Zuweisung → Frist → Entscheidung → Jour fixe → erledigt) | 6 | 8 | — |
-| `task-stafette-lifecycle` | Aufgaben-Stafette (Am Zug, Wiedervorlage, Freigabe) | 5 | 8 | — |
+| `task-stafette-lifecycle` | Aufgaben-Stafette (Am Zug, Wiedervorlage, Freigabe) | 5 | 9 | — |
 
 ## Selbsttest-Schritte
 
@@ -211,6 +211,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `task-stafette-lifecycle` | `template-subtasks` | Vorlage legt Hauptaufgabe mit verknüpften Unteraufgaben an | logic | — |
 | `task-stafette-lifecycle` | `week-review` | Wochenreview findet fehlende Schritte, namenlose Bälle, Stille und Duplikate | logic | — |
 | `task-stafette-lifecycle` | `task-command` | Einzeiler-Befehle und SLA-Stufen | logic | — |
+| `task-stafette-lifecycle` | `quick-capture` | Einzeiler-Erfassung: Chips für morgen, !hoch, @Name, #Kategorie, 45min | logic | — |
 | `task-stafette-lifecycle` | `batch-create` | Sammelaktion: Aufgabe ohne Frist wird übersprungen | db | — |
 | `task-stafette-lifecycle` | `batch-keeps-step` | Sammelaktion: Freigabe behält den vorhandenen nächsten Schritt | db | — |
 | `task-stafette-lifecycle` | `batch-undo` | Sammelaktion: Frist +1 Woche samt Rücknahme | db | — |
@@ -291,10 +292,11 @@ Keine Prüfungen deklariert.
 2. Verlaufseinträge bei Übergaben und Erledigungen
 3. Sammelaktionen: Vorschau ohne erfundene Frist, ohne überschriebene Schritte, mit Rücknahme
 4. Wochenreview, Eskalationsgründe, Einzeiler-Befehle und SLA-Stufen als reine Regeln
-5. Mehrfachzuweisung hält task_assignees und assigned_to synchron
-6. Vertretungsübergabe verschiebt nur eigene Bälle und verweigert Selbstübergabe
-7. Anstupsen: 24-Stunden-Sperre in der Datenbank und Quittung im Verlauf
-8. Wiedervorlage kennt genau ein Ziel; Archivieren räumt sie mit ab, Wiederherstellen bringt die Aufgabe zurück
+5. Einzeiler-Erfassung: Kürzel werden zu Chips, Unbekanntes bleibt im Titel
+6. Mehrfachzuweisung hält task_assignees und assigned_to synchron
+7. Vertretungsübergabe verschiebt nur eigene Bälle und verweigert Selbstübergabe
+8. Anstupsen: 24-Stunden-Sperre in der Datenbank und Quittung im Verlauf
+9. Wiedervorlage kennt genau ein Ziel; Archivieren räumt sie mit ab, Wiederherstellen bringt die Aufgabe zurück
 
 ## Funktionsdetails
 

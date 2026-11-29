@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { checklistEvents, parseChecklist, groupByZone, isTaskReminderFor, parseTaskTimeline, shiftDay, stafetteEvents, type StafetteEvent, parseTaskBatchPreview, taskBatchPreview, TASK_BATCH_LIMIT, type TaskBatchAction, type TaskBatchItem, type TaskBatchPreview, type TaskCommand } from "@/features/tasks/stafette";
+import { TaskQuickCapture } from "./TaskQuickCapture";
 import { TaskTriageList } from "./TaskTriageList";
 import { TaskBatchDialog } from "./TaskBatchDialog";
 import { TaskCommandPalette } from "./TaskCommandPalette";
@@ -20,6 +21,7 @@ import { TaskDetailView, type TaskPatch } from "./TaskDetailView";
 
 interface Props {
   userId?: string;
+  tenantId?: string;
   tasks: MyWorkTask[];
   profiles: Array<{ user_id: string; display_name: string | null }>;
   onReload: () => void | Promise<void>;
@@ -37,7 +39,7 @@ const taskFilters = [
   { id: "all", label: "Alle", zones: ["nudged", "mine", "waiting", "resubmission"] },
 ] as const;
 
-export function TaskStafetteWorkspace({ userId, tasks, profiles, onReload, onComplete, onDecision, onJourFixe, onCreate, modeControls, snoozes }: Props) {
+export function TaskStafetteWorkspace({ userId, tenantId, tasks, profiles, onReload, onComplete, onDecision, onJourFixe, onCreate, modeControls, snoozes }: Props) {
   const [clock, setClock] = useState(() => new Date());
   useEffect(() => {
     const timer = window.setInterval(() => setClock(new Date()), 30_000);
@@ -367,6 +369,12 @@ export function TaskStafetteWorkspace({ userId, tasks, profiles, onReload, onCom
       </div>
       <div className="grid min-h-0 flex-1 auto-rows-max grid-cols-1 lg:auto-rows-auto lg:grid-cols-[minmax(260px,1fr)_minmax(0,3fr)]">
         <div className="flex min-h-0 min-w-0 flex-col">
+            <TaskQuickCapture
+              tenantId={tenantId ?? selected?.tenant_id ?? tasks[0]?.tenant_id}
+              userId={userId}
+              profiles={profiles}
+              onCreated={onReload}
+            />
             <div className="h-80 min-h-0 lg:h-auto lg:flex-1">
               <TaskTriageList resubmissionsOpen={resubmissionsOpen} onResubmissionsOpenChange={setResubmissionsOpen} snoozes={snoozes} onCreate={onCreate} onComplete={onComplete} zones={zones} visibleZones={filter.zones} selectedId={selected?.id ?? null} onSelect={setSelectedId} decisionLabel={decisionLabel} nameOf={nameOf} selection={selection} onToggleSelect={toggleSelect} onSelectAll={(ids) => setSelection(new Set(ids))} onClearSelection={() => setSelection(new Set())} onBatch={requestBatch} />
             </div>

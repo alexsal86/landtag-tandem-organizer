@@ -57,6 +57,44 @@
       ]
     },
     {
+      "id": "tasks.quick-capture",
+      "subarea": "Erfassung",
+      "name": "Aufgabe als Einzeiler erfassen (Token-Chips)",
+      "description": "Ein Tippfeld über der Aufgabenliste erkennt beim Tippen die Kürzel heute/morgen/übermorgen, !hoch/!mittel/!niedrig, @Name, #Kategorie und 45min als Chips und legt mit Enter eine Aufgabe an. Die Erkennung ist eine reine Funktion; unbekannte Personen, Kategorien und Kürzel bleiben wörtlich im Titel stehen, damit nichts verloren geht.",
+      "category": "fachlich",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "rollenabhaengig",
+      "coverage": "selftest",
+      "testResult": "nicht-ausgefuehrt",
+      "evidence": [
+        "src/features/tasks/stafette.ts",
+        "src/components/my-work/tasks/workspace/TaskQuickCapture.tsx",
+        "src/features/tasks/stafette.test.ts",
+        "src/features/selftest/scenarios/task-stafette-lifecycle.ts"
+      ],
+      "components": [
+        "src/components/my-work/tasks/workspace/TaskQuickCapture.tsx",
+        "src/components/my-work/tasks/workspace/TaskStafetteWorkspace.tsx"
+      ],
+      "tables": [
+        "tasks"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter",
+        "praktikant"
+      ],
+      "scenarios": [
+        "task-stafette-lifecycle"
+      ],
+      "limitations": [
+        "Der Aufwand in Minuten hat kein eigenes Datenfeld und wird als Zeile „Aufwand: N Min.“ in der Beschreibung abgelegt.",
+        "Die Erfassung ersetzt den Posteingang-Dialog nicht; Text, Foto und Sprachnotiz laufen weiterhin dort.",
+        "Ein Kürzel ohne Treffer bleibt als Text im Titel und wird als offener Chip markiert."
+      ]
+    },
+    {
       "id": "tasks.edit",
       "subarea": "Bearbeitung",
       "name": "Aufgabe bearbeiten",

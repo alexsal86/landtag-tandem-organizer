@@ -4173,6 +4173,11 @@
       "area": "aufgaben"
     },
     {
+      "id": "tasks.quick-capture",
+      "name": "Aufgabe als Einzeiler erfassen (Token-Chips)",
+      "area": "aufgaben"
+    },
+    {
       "id": "tasks.recurring",
       "name": "Wiederkehrende Aufgabe",
       "area": "aufgaben"

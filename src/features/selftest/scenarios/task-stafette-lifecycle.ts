@@ -1,4 +1,4 @@
-import { canNudge, checklistEvents, isNudgeActive, shiftDay, isReminderDue, groupByZone, isOnResubmission, parseTaskBatchPreview, parseTaskCommand, slaLevel, stafetteEvents, taskZone, weekReview, type StafetteTask } from "@/features/tasks/stafette";
+import { canNudge, checklistEvents, isNudgeActive, shiftDay, isReminderDue, groupByZone, isOnResubmission, parseQuickCapture, parseTaskBatchPreview, parseTaskCommand, slaLevel, stafetteEvents, taskZone, weekReview, type StafetteTask } from "@/features/tasks/stafette";
 import { TASK_TEMPLATES, buildTemplateRows, nextRecurrenceDate, subtaskProgress, taskTemplateFromAutomationRule, validateTaskTemplate } from "@/features/tasks/templates";
 import { supabase } from "@/integrations/supabase/client";
 import { SELFTEST_MARKER, SELFTEST_PREFIX } from "../runner";
@@ -20,6 +20,7 @@ export const taskStafetteLifecycleScenario: TestScenario = {
     "Verlaufseinträge bei Übergaben und Erledigungen",
     "Sammelaktionen: Vorschau ohne erfundene Frist, ohne überschriebene Schritte, mit Rücknahme",
     "Wochenreview, Eskalationsgründe, Einzeiler-Befehle und SLA-Stufen als reine Regeln",
+    "Einzeiler-Erfassung: Kürzel werden zu Chips, Unbekanntes bleibt im Titel",
     "Mehrfachzuweisung hält task_assignees und assigned_to synchron",
     "Vertretungsübergabe verschiebt nur eigene Bälle und verweigert Selbstübergabe",
     "Anstupsen: 24-Stunden-Sperre in der Datenbank und Quittung im Verlauf",
@@ -176,6 +177,26 @@ export const taskStafetteLifecycleScenario: TestScenario = {
           && parseTaskCommand("kein Befehl") === null
           && slaLevel(7) === "critical" && slaLevel(3) === "warn" && slaLevel(0) === "ok";
         return { ok, message: ok ? "Befehle und SLA-Schwellen korrekt." : "Befehlsparser weicht ab." };
+      },
+    },
+    {
+      id: "quick-capture", label: "Einzeiler-Erfassung: Chips für morgen, !hoch, @Name, #Kategorie, 45min", kind: "logic",
+      run: async () => {
+        const people = [{ id: "u1", name: "Lena Fischer" }];
+        const draft = parseQuickCapture("Rückruf @Lena #Ausschuss !hoch morgen 45min", { now: NOW, people });
+        const open = parseQuickCapture("Termin @Unbekannt", { now: NOW, people });
+        const ok = draft.title === "Rückruf"
+          && draft.chips.length === 5
+          && draft.chips.every((chip) => chip.resolved)
+          && draft.dueDate === "2026-11-08"
+          && draft.priority === "high"
+          && draft.assigneeId === "u1"
+          && draft.category === "committee"
+          && draft.minutes === 45
+          && open.title === "Termin @Unbekannt"
+          && open.chips[0]?.resolved === false
+          && parseQuickCapture("morgen !hoch", { now: NOW, people }).canCreate === false;
+        return { ok, message: ok ? "Einzeiler-Erfassung erkennt und trennt die Kürzel korrekt." : "Erkennung weicht ab.", details: draft };
       },
     },
     {

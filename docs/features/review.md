@@ -108,7 +108,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `knowledge.collaboration` — Kollaborative Wissensbearbeitung
 - `knowledge.management` — Wissensverwaltung
 
-## Funktionen ohne Dokumentationsverweis (175)
+## Funktionen ohne Dokumentationsverweis (176)
 
 - `mywork.dashboard.today-priorities` — Heute zuerst
 - `mywork.tabs` — Meine Arbeit – Bereichsnavigation und Einstellungen
@@ -122,6 +122,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `quicknotes.page` — Eigene Notizseite mit Deep Links
 - `platform.self-registration` — Öffentliche Selbstregistrierung
 - `profile.edit` — Eigenes Profil bearbeiten
+- `tasks.quick-capture` — Aufgabe als Einzeiler erfassen (Token-Chips)
 - `tasks.edit` — Aufgabe bearbeiten
 - `tasks.assign` — Aufgabe zuweisen
 - `tasks.ball-owner` — Wer ist am Zug? (Ball-Owner)
@@ -300,7 +301,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `events.legacy-rsvp` — Legacy-Einladungslinks (veraltet)
 - `cases.legacy-routes` — Legacy-Vorgangsrouten (veraltet)
 
-## Funktionen mit Einschränkungen oder offenen Punkten (139)
+## Funktionen mit Einschränkungen oder offenen Punkten (140)
 
 ### `mywork.dashboard`
 
@@ -444,6 +445,12 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 ### `tasks.create`
 
 - Das Szenario deckt den Standardpfad ab, nicht jede Feldkombination.
+
+### `tasks.quick-capture`
+
+- Der Aufwand in Minuten hat kein eigenes Datenfeld und wird als Zeile „Aufwand: N Min.“ in der Beschreibung abgelegt.
+- Die Erfassung ersetzt den Posteingang-Dialog nicht; Text, Foto und Sprachnotiz laufen weiterhin dort.
+- Ein Kürzel ohne Treffer bleibt als Text im Titel und wird als offener Chip markiert.
 
 ### `tasks.edit`
 

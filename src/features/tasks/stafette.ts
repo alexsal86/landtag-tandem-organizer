@@ -400,6 +400,191 @@ export function describeTaskCommand(command: TaskCommand, nameOf?: (query: strin
   return "Aufgabe abschließen";
 }
 
+export type QuickCaptureTokenKind = "due" | "priority" | "assignee" | "category" | "minutes";
+export type QuickCapturePriority = "high" | "medium" | "low";
+
+export interface QuickCapturePerson { id: string; name: string }
+export interface QuickCaptureCategory { id: string; label: string }
+
+/** Dieselben Kategorien wie im Posteingang-Dialog, damit beide Wege dasselbe schreiben. */
+export const TASK_QUICK_CATEGORIES: readonly QuickCaptureCategory[] = [
+  { id: "legislation", label: "Gesetzgebung" },
+  { id: "committee", label: "Ausschuss" },
+  { id: "constituency", label: "Wahlkreis" },
+  { id: "personal", label: "Persönlich" },
+];
+
+export const QUICK_CAPTURE_PRIORITY_LABELS: Record<QuickCapturePriority, string> = {
+  high: "Hoch",
+  medium: "Mittel",
+  low: "Niedrig",
+};
+
+export const TASK_QUICK_CAPTURE_HINT = "morgen · !hoch · @Name · #Kategorie · 45min";
+
+export interface QuickCaptureChip {
+  kind: QuickCaptureTokenKind;
+  raw: string;
+  label: string;
+  /** False: als Kürzel gelesen, aber ohne Treffer – der Text bleibt im Titel stehen. */
+  resolved: boolean;
+  start: number;
+  end: number;
+}
+
+export interface QuickCaptureDraft {
+  /** Der Text ohne erkannte Kürzel; Unbekanntes bleibt wörtlich erhalten. */
+  title: string;
+  chips: QuickCaptureChip[];
+  dueDate: string | null;
+  priority: QuickCapturePriority | null;
+  assigneeId: string | null;
+  assigneeName: string | null;
+  category: string | null;
+  categoryLabel: string | null;
+  minutes: number | null;
+  canCreate: boolean;
+}
+
+const QUICK_CAPTURE_DAYS = new Map<string, number>([
+  ["heute", 0],
+  ["morgen", 1],
+  ["übermorgen", 2],
+  ["uebermorgen", 2],
+]);
+
+const QUICK_CAPTURE_PRIORITIES = new Map<string, QuickCapturePriority>([
+  ["hoch", "high"],
+  ["high", "high"],
+  ["mittel", "medium"],
+  ["medium", "medium"],
+  ["niedrig", "low"],
+  ["low", "low"],
+]);
+
+const normalizeQuickCapture = (value: string) => value.trim().toLocaleLowerCase("de-DE");
+
+/**
+ * Exakter Name, dann eindeutiger Anfang, dann eindeutiger Namensrest („Müller“) –
+ * zwei Personen namens „Max“ bleiben offen, statt eine davon zu raten.
+ */
+export function matchQuickCapturePerson(name: string, people: QuickCapturePerson[]): QuickCapturePerson | null {
+  const needle = normalizeQuickCapture(name);
+  if (!needle) return null;
+  const exact = people.filter((person) => normalizeQuickCapture(person.name) === needle);
+  if (exact.length === 1) return exact[0];
+  const prefixed = people.filter((person) => normalizeQuickCapture(person.name).startsWith(needle));
+  if (prefixed.length === 1) return prefixed[0];
+  const contained = people.filter((person) => normalizeQuickCapture(person.name).includes(needle));
+  return contained.length === 1 ? contained[0] : null;
+}
+
+/** Kürzel dürfen die Kennung ("ausschuss") oder die Bezeichnung ("Ausschuss") treffen. */
+export function matchQuickCaptureCategory(
+  name: string,
+  categories: readonly QuickCaptureCategory[] = TASK_QUICK_CATEGORIES,
+): QuickCaptureCategory | null {
+  const needle = normalizeQuickCapture(name);
+  if (!needle) return null;
+  const exact = categories.filter(
+    (category) => normalizeQuickCapture(category.id) === needle || normalizeQuickCapture(category.label) === needle,
+  );
+  if (exact.length === 1) return exact[0];
+  const prefixed = categories.filter((category) => normalizeQuickCapture(category.label).startsWith(needle));
+  return prefixed.length === 1 ? prefixed[0] : null;
+}
+
+const shortDay = (day: string) => {
+  const d = parseDay(day);
+  return `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.`;
+};
+
+/**
+ * Liest die Einzeiler-Erfassung, ohne etwas zu schreiben: „Rückruf @Lena #Ausschuss !hoch
+ * morgen 45min“ ergibt Titel „Rückruf“ plus fünf Chips. Nicht erkannte Kürzel bleiben
+ * wörtlich im Titel, damit beim Tippen nichts verschwindet.
+ */
+export function parseQuickCapture(
+  input: string,
+  options: { now?: Date; people?: QuickCapturePerson[]; categories?: readonly QuickCaptureCategory[] } = {},
+): QuickCaptureDraft {
+  const now = options.now ?? new Date();
+  const people = options.people ?? [];
+  const categories = options.categories ?? TASK_QUICK_CATEGORIES;
+  const chips: QuickCaptureChip[] = [];
+  const kept: string[] = [];
+  let dueDate: string | null = null;
+  let priority: QuickCapturePriority | null = null;
+  let assignee: QuickCapturePerson | null = null;
+  let category: QuickCaptureCategory | null = null;
+  let minutes: number | null = null;
+
+  for (const match of input.matchAll(/\S+/g)) {
+    const raw = match[0];
+    const start = match.index ?? 0;
+    const end = start + raw.length;
+    const word = raw.toLocaleLowerCase("de-DE");
+    const chip = (kind: QuickCaptureTokenKind, label: string, resolved = true) => {
+      chips.push({ kind, raw, label, resolved, start, end });
+    };
+
+    if (!assignee && raw.length > 1 && raw.startsWith("@")) {
+      const person = matchQuickCapturePerson(raw.slice(1), people);
+      if (person) {
+        assignee = person;
+        chip("assignee", person.name);
+        continue;
+      }
+      chip("assignee", raw, false);
+    } else if (!category && raw.length > 1 && raw.startsWith("#")) {
+      const found = matchQuickCaptureCategory(raw.slice(1), categories);
+      if (found) {
+        category = found;
+        chip("category", found.label);
+        continue;
+      }
+      chip("category", raw, false);
+    } else if (!priority && raw.length > 1 && raw.startsWith("!")) {
+      const value = QUICK_CAPTURE_PRIORITIES.get(word.slice(1));
+      if (value) {
+        priority = value;
+        chip("priority", QUICK_CAPTURE_PRIORITY_LABELS[value]);
+        continue;
+      }
+      chip("priority", raw, false);
+    } else if (minutes === null && /^\d{1,3}(?:min|m)$/.test(word)) {
+      const value = Number(word.replace(/(?:min|m)$/, ""));
+      if (value >= 1 && value <= 600) {
+        minutes = value;
+        chip("minutes", `${value} Min.`);
+        continue;
+      }
+    } else if (dueDate === null) {
+      const days = QUICK_CAPTURE_DAYS.get(word);
+      if (days !== undefined) {
+        dueDate = shiftDay(null, days, now);
+        chip("due", `${raw.charAt(0).toLocaleUpperCase("de-DE")}${raw.slice(1)} · ${shortDay(dueDate)}`);
+        continue;
+      }
+    }
+    kept.push(raw);
+  }
+
+  const title = kept.join(" ").trim();
+  return {
+    title,
+    chips,
+    dueDate,
+    priority,
+    assigneeId: assignee?.id ?? null,
+    assigneeName: assignee?.name ?? null,
+    category: category?.id ?? null,
+    categoryLabel: category?.label ?? null,
+    minutes,
+    canCreate: title.length > 0,
+  };
+}
+
 /** Shift a YYYY-MM-DD date (or today, if empty) by n days. */
 export function shiftDay(day: string | null | undefined, days: number, now: Date = new Date()): string {
   const base = day ? parseDay(day) : dayStart(now);

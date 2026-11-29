@@ -50,7 +50,7 @@ describe("Erinnerungen", () => {
   });
 });
 
-import { canNudge, checklistEvents, isNudgeActive, shiftDay, batchPreviewSummary, describeBatchItem, groupBatchSkips, parseTaskBatchPreview, taskBatchPreview, ballAssigneeLabel, daysWaiting, describeTaskCommand, escalationFor, isStalledTask, parseTaskCommand, slaLevel, weekReview } from "./stafette";
+import { canNudge, checklistEvents, isNudgeActive, shiftDay, batchPreviewSummary, describeBatchItem, groupBatchSkips, parseTaskBatchPreview, taskBatchPreview, ballAssigneeLabel, daysWaiting, describeTaskCommand, escalationFor, isStalledTask, parseTaskCommand, parseQuickCapture, slaLevel, weekReview } from "./stafette";
 describe("Anstupsen, Checkliste, Stapel", () => {
   const now = new Date(2026, 10, 7, 10, 0);
   it("Angestupste Aufgabe steht beim Empfänger ganz oben, beim Absender nicht", () => {
@@ -153,6 +153,37 @@ describe("Wochenreview, Eskalation und Befehle", () => {
 
   it("SLA-Stufen: drei Tage fallen auf, sieben sind der Engpass", () => {
     expect([slaLevel(0), slaLevel(2), slaLevel(3), slaLevel(6), slaLevel(7)]).toEqual(["ok", "ok", "warn", "warn", "critical"]);
+  });
+
+  it("Einzeiler-Erfassung: Kürzel werden zu Chips und verlassen den Titel", () => {
+    const people = [{ id: "u1", name: "Lena Fischer" }];
+    const draft = parseQuickCapture("Rückruf @Lena #Ausschuss !hoch morgen 45min", { now, people });
+    expect(draft.title).toBe("Rückruf");
+    expect(draft.dueDate).toBe("2026-11-08");
+    expect(draft.priority).toBe("high");
+    expect(draft.assigneeId).toBe("u1");
+    expect(draft.category).toBe("committee");
+    expect(draft.minutes).toBe(45);
+    expect(draft.chips.map((chip) => chip.kind)).toEqual(["assignee", "category", "priority", "due", "minutes"]);
+    expect(draft.chips.every((chip) => chip.resolved)).toBe(true);
+    expect(draft.canCreate).toBe(true);
+  });
+
+  it("Einzeiler-Erfassung: Unbekanntes bleibt im Titel und ist als offen markiert", () => {
+    const draft = parseQuickCapture("Termin @Unbekannt #Wissen", { now, people: [] });
+    expect(draft.title).toBe("Termin @Unbekannt #Wissen");
+    expect(draft.assigneeId).toBeNull();
+    expect(draft.category).toBeNull();
+    expect(draft.chips.map((chip) => chip.resolved)).toEqual([false, false]);
+  });
+
+  it("Einzeiler-Erfassung: mehrdeutige Namen bleiben offen, Kürzel brauchen einen Titel", () => {
+    const people = [{ id: "u1", name: "Max Müller" }, { id: "u2", name: "Max Mustermann" }];
+    expect(parseQuickCapture("@Max", { now, people }).assigneeId).toBeNull();
+    expect(parseQuickCapture("@Müller", { now, people }).assigneeId).toBe("u1");
+    expect(parseQuickCapture("#ausschuss", { now, people }).category).toBe("committee");
+    expect(parseQuickCapture("Anruf 45m", { now, people }).minutes).toBe(45);
+    expect(parseQuickCapture("morgen !hoch", { now, people }).canCreate).toBe(false);
   });
 
   it("Einzeiler-Befehle werden erkannt", () => {

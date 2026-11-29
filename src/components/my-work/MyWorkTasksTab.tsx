@@ -308,6 +308,7 @@ export function MyWorkTasksTab() {
         <div className="flex-1 min-h-0 flex flex-col">
           <TaskStafetteWorkspace
             userId={user?.id}
+            tenantId={currentTenant?.id}
             tasks={uniqueTopLevel}
             profiles={profiles ?? []}
             onReload={loadTasks}

@@ -6,7 +6,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 
 ## Funktionen je Rolle
 
-### `abgeordneter` — 202 Funktionen
+### `abgeordneter` — 203 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.tabs` — Meine Arbeit – Bereichsnavigation und Einstellungen
@@ -26,6 +26,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `profile.edit` — Eigenes Profil bearbeiten
 - `mobile.app` — Mobile App (Expo)
 - `tasks.create` — Aufgabe erstellen
+- `tasks.quick-capture` — Aufgabe als Einzeiler erfassen (Token-Chips)
 - `tasks.edit` — Aufgabe bearbeiten
 - `tasks.complete` — Aufgabe abschließen
 - `tasks.assign` — Aufgabe zuweisen
@@ -211,7 +212,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.global-question` — Globale Wissensfrage aus jedem Bereich
 - `knowledge.persons` — Wissenspersonen und Zuständigkeit
 
-### `bueroleitung` — 247 Funktionen
+### `bueroleitung` — 248 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -232,6 +233,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `profile.edit` — Eigenes Profil bearbeiten
 - `mobile.app` — Mobile App (Expo)
 - `tasks.create` — Aufgabe erstellen
+- `tasks.quick-capture` — Aufgabe als Einzeiler erfassen (Token-Chips)
 - `tasks.edit` — Aufgabe bearbeiten
 - `tasks.complete` — Aufgabe abschließen
 - `tasks.assign` — Aufgabe zuweisen
@@ -461,7 +463,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.persons` — Wissenspersonen und Zuständigkeit
 - `knowledge.management` — Wissensverwaltung
 
-### `mitarbeiter` — 207 Funktionen
+### `mitarbeiter` — 208 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -482,6 +484,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `profile.edit` — Eigenes Profil bearbeiten
 - `mobile.app` — Mobile App (Expo)
 - `tasks.create` — Aufgabe erstellen
+- `tasks.quick-capture` — Aufgabe als Einzeiler erfassen (Token-Chips)
 - `tasks.edit` — Aufgabe bearbeiten
 - `tasks.complete` — Aufgabe abschließen
 - `tasks.assign` — Aufgabe zuweisen
@@ -671,7 +674,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.persons` — Wissenspersonen und Zuständigkeit
 - `knowledge.management` — Wissensverwaltung
 
-### `praktikant` — 46 Funktionen
+### `praktikant` — 47 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -691,6 +694,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `platform.auth` — Anmeldung und Sitzung
 - `profile.edit` — Eigenes Profil bearbeiten
 - `tasks.create` — Aufgabe erstellen
+- `tasks.quick-capture` — Aufgabe als Einzeiler erfassen (Token-Chips)
 - `tasks.edit` — Aufgabe bearbeiten
 - `tasks.complete` — Aufgabe abschließen
 - `tasks.assign` — Aufgabe zuweisen
@@ -1133,6 +1137,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `tasks.link-decision` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `tasks.link-document` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `tasks.nudge` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `system` |
+| `tasks.quick-capture` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `tasks.recurring` | `system` |
 | `tasks.search-filter` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `tasks.snooze` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
