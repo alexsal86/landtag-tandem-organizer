@@ -60,25 +60,30 @@ export async function fetchNotes(tenantId: string, noteId?: string, signal?: Abo
   if (error) throw error;
   return schema.array().parse(data);
 }
-export async function sendWrite(scope: NoteScope, write: NoteWrite): Promise<QuickNote> {
+export async function sendWrite(scope: NoteScope, write: NoteWrite, signal?: AbortSignal): Promise<QuickNote> {
   if (write.kind === "patch") {
     if (write.baseRevision === undefined) throw new Error("Notizstand nicht geladen");
     // Metadaten tragen dieselbe Vorgangskennung wie Textänderungen, damit eine
     // verlorene Antwort beim Wiederholen keine zweite Revision erzeugt.
-    const { data, error } = await supabase.rpc("update_quick_note", {
+    let request = supabase.rpc("update_quick_note", {
       p_tenant_id: scope.tenantId, p_note_id: write.noteId, p_operation_id: write.id,
       p_actor_id: scope.userId, p_base_revision: write.baseRevision,
       p_patch: (write.patch ?? {}) as Json,
     });
+    // Das Abmelde-Zeitlimit bricht damit die Anfrage selbst ab, nicht nur das Warten.
+    if (signal) request = request.abortSignal(signal);
+    const { data, error } = await request;
     if (error) throw error;
     return parseNote(data);
   }
-  const { data, error } = await supabase.rpc("save_quick_note", {
+  let request = supabase.rpc("save_quick_note", {
     p_actor_id: scope.userId, p_tenant_id: scope.tenantId, p_note_id: write.noteId, p_operation_id: write.id,
     p_title: write.title, p_content: write.content, p_create: write.kind === "create",
     ...(write.baseRevision === undefined ? {} : { p_base_revision: write.baseRevision }),
-    p_color: write.color, p_is_pinned: write.isPinned,
+    p_color: write.color, p_isPinned: write.isPinned,
   });
+  if (signal) request = request.abortSignal(signal);
+  const { data, error } = await request;
   if (error) throw error;
   return parseNote(data);
 }

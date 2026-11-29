@@ -31,11 +31,11 @@ export function useQuickNotesData(refreshTrigger?: number, active = true) {
   });
   useEffect(() => enabled ? repository.acquire() : undefined, [repository, enabled]);
   // Die Abmeldung überträgt wartende Notizänderungen begrenzt, bevor sie den
-  // verbleibenden Verlust zählt.
+  // verbleibenden Verlust zählt. Das Signal bricht den Lauf beim Zeitlimit ab.
   useEffect(() => enabled ? registerLocalFlush({
     id: `quick-notes:${user?.id ?? ""}:${tenantId}`,
     label: "Notizen",
-    flush: () => repository.sync(),
+    flush: signal => repository.sync(signal),
   }) : undefined, [repository, enabled]);
   // External refresh requests remain compatible; ordinary mutations update one
   // cached note and never route through this full-list refresh.

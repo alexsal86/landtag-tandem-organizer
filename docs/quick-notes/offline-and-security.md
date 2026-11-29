@@ -125,9 +125,13 @@ Die Abmeldung folgt einer festen Reihenfolge (`src/features/privacy/signOutSeque
    übertragen, bevor etwas gelöscht wird. Notizen melden ihren Flush aus
    `useQuickNotesData`, Tageszettel aus `useDaySlipPersistence`; die Abmeldung
    kennt sie über `registerLocalFlush` (`src/features/privacy/localSync.ts`).
-   Jeder Flush hat ein Budget (Standard 4 s). Ein hängender Server oder ein
-   blockierter Speicher bricht die Abmeldung nicht ab: Der Hinweis nennt dann,
-   dass nicht alles übertragen werden konnte.
+   Jeder Flush hat ein Budget (Standard 4 s) und ein eigenes **AbortSignal**
+   (R1i). Läuft das Budget ab, wird der Lauf abgebrochen – das Signal reicht bis
+   in die Supabase-Anfrage –, statt nur das Warten zu beenden. Vor jedem
+   weiteren Schreibvorgang prüft die Synchronisation Abbruch, Schreibsperre und
+   aktuelles Konto. Ein hängender Server oder ein blockierter Speicher bricht
+   die Abmeldung nicht ab: Der Hinweis nennt dann, dass nicht alles übertragen
+   werden konnte.
 2. **Verbleibenden Verlust zählen und warnen.** Erst nach dem Sync wird gezählt –
    erfolgreich Übertragenes löst keine Warnung mehr aus. Der Hinweis nennt den
    Matrix-Schlüssel ohne bestätigte Kopie (R1/R1a), wartende Notiz- und
@@ -463,6 +467,45 @@ Fehlern, Problemtexte, optionaler globaler Zustand, Wiederholung). Nicht
 geprüft: ein echter Kontowechsel im Browser mit sichtbaren Resten des vorherigen
 Kontos; Cache und Kanäle werden über injizierte Schritte geprüft, nicht gegen
 einen laufenden Supabase-Client.
+
+### R1i – Synchronisation wirklich abbrechen
+
+Das Abmelde-Budget beendete bisher nur das **Warten** auf den Flush; der
+Hintergrundlauf konnte danach weiterarbeiten und nach der Bereinigung erneut
+lokale Daten erzeugen oder mit einer beendeten Sitzung schreiben. Deshalb
+(`src/features/privacy/localSync.ts`, `syncSessionState.ts`):
+
+- **AbortSignal je Flush.** `flushLocalChanges` startet jeden Flush mit einem
+eigenen `AbortController`. Beim Ablauf des Budgets wird er abgebrochen; der
+Lauf erhält das Signal und reicht es bis in die Supabase-Anfrage weiter
+(`.abortSignal(...)` in `sendWrite` und beim Tageszettel-Upsert). Ein Lauf, der
+das Signal ignoriert, wird als `timeout` gemeldet, ohne dass die Abmeldung
+wartet – aber er schreibt danach nicht mehr, weil jeder weitere Schritt den
+Zustand prüft.
+- **Verbindliche Schreibprüfung.** `syncWriteAllowed` verlangt: nicht
+abgebrochen, lokale Schreiber nicht gesperrt und die beobachtete Sitzung ist
+die erwartete (eine noch nicht beobachtete Sitzung blockiert den Start nicht).
+`syncWriteAllowedNow` verbindet das mit dem Abbruchsignal und der Schreibsperre;
+Notiz-Synchronisation und Tageszettel fragen es **vor jedem Schreibvorgang** –
+auch nach einer Serverantwort, bevor sie den Ausgangskorb leeren, den Cache
+aktualisieren oder die lokale Kopie schreiben.
+- **Sitzungsende bricht ab.** `useAuth` meldet jede beobachtete Sitzung an
+`noteActiveSessionUser`; `null` (Abmeldung, abgelaufenes Token, widerrufene
+Sitzung) bricht alle laufenden Aufträge über `abortActiveLocalSync` ab. Ein
+Kontowechsel lässt den alten Lauf nicht weiterschreiben, weil die erwartete
+Sitzung nicht mehr passt.
+- **Ergebnis getrennt.** Ein Abbruch durch das Sitzungsende erscheint als
+`aborted` („Sitzung endet“), ein Budgetablauf als `timeout`; ein echter Fehler
+bleibt `failed`. Die Abmeldung fährt in allen Fällen fort und zählt danach den
+verbleibenden Verlust.
+
+Geprüft im Selbsttest-Schritt `abortable-sync` sowie in
+`src/features/privacy/syncSessionState.test.ts` und
+`src/features/privacy/signOutSequence.test.ts` (Signal erreicht den Flush und
+wird ausgelöst, Abbruch endet den Lauf, Gate-Regeln, getrennte Status). Nicht
+geprüft: ein echter Ablauf mit laufender Supabase-Anfrage im Browser; das
+AbortSignal wird an die Anfrage übergeben, aber der Netzabbruch selbst ist nicht
+automatisiert beobachtet.
 
 ### R2 – Geteilte und verlorene Geräte
 

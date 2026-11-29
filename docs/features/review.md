@@ -402,6 +402,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Der geräteweite Rust-Crypto-Speicher wird nur gelöscht, wenn das Konto Matrix nutzt (Zuordnung vorhanden). Ein Speicher, der von einer offenen Verbindung blockiert wird, verschwindet erst, wenn der Browser die Verbindung schließt; die Bereinigung wartet nicht darauf und meldet dann eine geringere Anzahl.
 - Nicht zuordenbare Altbestände (ältere Tageszettel) werden bei jeder Bereinigung mit entfernt; ein späterer Import ist nicht mehr möglich.
 - Den Reset des Arbeitsspeichers prüft nur die reine Ablaufregel (sessionMemoryReset.test.ts, Selbsttest-Schritt session-memory-reset); ob nach einem echten Kontowechsel im Browser tatsächlich keine Daten des vorherigen Kontos mehr sichtbar sind, prüft kein automatisierter Test. Cache und Realtime-Kanäle werden über injizierte Schritte geprüft, nicht gegen einen laufenden Supabase-Client.
+- Das Abbrechen der Synchronisation prüfen nur die Regeln (syncSessionState.test.ts, signOutSequence.test.ts, Selbsttest-Schritt abortable-sync): Signal erreicht den Flush, Gate blockiert nach Abbruch/Sperre/Kontowechsel, Status getrennt. Ob eine echte Supabase-Anfrage im Browser mit dem AbortSignal tatsächlich abgebrochen wird, prüft kein automatisierter Test.
 - Der Service-Worker-Cache (öffentliche Anwendungshülle), Sitzungscookies und der Browser-Verlauf außerhalb der App sind nicht Teil der Bereinigung.
 - Der Browser-Cache der Anwendung bleibt bewusst erhalten; er enthält nur die öffentliche Hülle, keine Notizinhalte oder Matrix-Schlüssel.
 - Die Abmeldung läuft nur ohne Rückfrage, wenn weder ein unbestätigter Matrix-Wiederherstellungsschlüssel noch wartende Notiz- oder Tageszetteländerungen auf dem Gerät liegen. Neue Abmeldewege müssen useSignOutGuard verwenden, sonst verschwindet der Schlüssel wieder stillschweigend.
@@ -410,6 +411,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Ein neuer lokaler Schreibpfad prüft `localWritesAllowed()` aus `localWriteLock`; sonst kann ein Tab nach der Bereinigung Daten wiederherstellen. Die Sperre wird bei einer echten neuen Anmeldung (SIGNED_IN) oder nach einer gescheiterten Abmeldung aufgehoben (`shouldReleaseLocalWritesAfterSignOut`), nicht durch Zeitablauf.
 - Ein neuer Weg, der eine Sitzung beendet, gehört auf den zentralen Ablauf: bestätigte Abmeldung über `performSignOut`, jedes andere Ende über `runSessionEndCleanup` mit `reason` und `countPending`. Wer selbst nur `supabase.auth.signOut` aufruft, lässt lokale Bestände liegen und verliert ungesendete Änderungen, ohne sie zu benennen.
 - Ein neuer globaler Zustand außerhalb des Query-Caches (Provider-State mit Kontobezug) muss sich mit `registerSessionStateReset` für die Abmeldung anmelden; sonst überlebt er den Kontowechsel im selben Tab.
+- Ein neuer Flush meldet sich mit `registerLocalFlush` an und muss das übergebene AbortSignal beachten: vor jedem Schreibvorgang `syncWriteAllowedNow(konto, signal)` prüfen und das Signal an die Anfrage weitergeben; sonst arbeitet er nach dem Zeitlimit weiter.
 
 ### `quicknotes.page`
 

@@ -28,6 +28,7 @@ import { resetSessionMemory } from "@/features/privacy/sessionMemory";
 import { describeSessionMemoryReset } from "@/features/privacy/sessionMemoryReset";
 import { buildSignOutCleanupReport, cleanupNeedsAttention, retrySignOutCleanupReport, type SignOutCleanupReport } from "@/features/privacy/signOutCleanupReport";
 import { planSessionRemoval, planSessionTracking, readDeviceId, sessionIdFromAccessToken, type SessionIdentity } from "@/features/privacy/sessionIdentity";
+import { noteActiveSessionUser } from "@/features/privacy/syncSessionState";
 
 interface AuthContextType {
   user: User | null;
@@ -238,6 +239,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
       sessionExpiresAt.current = nextSession?.expires_at ?? sessionExpiresAt.current;
 
       const nextUserId = nextSession?.user?.id ?? null;
+      // Vor jedem weiteren Schreibvorgang einer laufenden Synchronisation
+      // prüfbar: Ohne Sitzung enden die Aufträge sofort, ein Kontowechsel
+      // lässt den alten Lauf nicht weiterschreiben.
+      noteActiveSessionUser(nextUserId);
 
       if (event === "SIGNED_IN" && nextUserId && nextUserId !== previousUserId) {
         // Only track on genuine sign-in (user changed), not token refresh
@@ -272,11 +277,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
         setAuthError((error as { message?: string })?.message ?? "Fehler beim Laden der Sitzung");
         setSession(null);
         setUser(null);
+        noteActiveSessionUser(null);
         setLoading(false);
         return;
       }
 
       const existingSession = data.session ?? null;
+      noteActiveSessionUser(existingSession?.user?.id ?? null);
       setSession(existingSession);
       setUser(existingSession?.user ?? null);
       setLoading(false);

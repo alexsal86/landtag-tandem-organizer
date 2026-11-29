@@ -5,6 +5,7 @@ import { DEFAULT_DAY_TEMPLATES, DEFAULT_WEEKDAY_TEMPLATES, STORAGE_KEY, normaliz
 import { normalizeStore } from "../daySlipState";
 import { registerLocalFlush } from "@/features/privacy/localSync";
 import { localWritesAllowed } from "@/features/privacy/localWriteLock";
+import { syncWriteAllowedNow, trackLocalSync } from "@/features/privacy/syncSessionState";
 
 export type SaveStatus = "loading" | "saving" | "saved" | "error";
 interface Cache {
@@ -51,6 +52,7 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
   const active = useRef(true);
   const loading = useRef<Promise<void> | null>(null);
   const saving = useRef<Promise<boolean> | null>(null);
+  const savingAbort = useRef<AbortController | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const retryCount = useRef(0);
 
@@ -65,29 +67,49 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
     setSaveError(error && typeof error === "object" && "message" in error ? String(error.message) : String(error));
   }, []);
 
-  const flush = useCallback((): Promise<boolean> => {
-    if (saving.current) return saving.current;
+  const flush = useCallback((signal?: AbortSignal): Promise<boolean> => {
+    if (saving.current) {
+      // Ein bereits laufender Speichervorgang übernimmt den Abbruch des Aufrufs.
+      if (signal) {
+        if (signal.aborted) savingAbort.current?.abort(signal.reason);
+        else signal.addEventListener("abort", () => savingAbort.current?.abort(signal.reason), { once: true });
+      }
+      return saving.current;
+    }
     if (!readyRef.current) return Promise.resolve(false);
     if (timer.current) clearTimeout(timer.current);
     if (!dirty.current.size && !settingsVersion.current) {
       if (active.current) { setSaveStatus("saved"); setSaveError(null); }
       return Promise.resolve(true);
     }
+    const controller = new AbortController();
+    savingAbort.current = controller;
+    // Ein Sitzungsende bricht auch einen regulären Speicherlauf ab.
+    const untrack = trackLocalSync(controller);
+    const abortSignal = controller.signal;
+    if (signal) {
+      if (signal.aborted) controller.abort(signal.reason);
+      else signal.addEventListener("abort", () => controller.abort(signal.reason), { once: true });
+    }
     const run = async () => {
       try {
         if (active.current) { setSaveStatus("saving"); setSaveError(null); }
         // Versions prevent a response from clearing edits made while the request was in flight.
         while (dirty.current.size || settingsVersion.current) {
+          // Vor jedem weiteren Schreibvorgang: abgebrochen, gesperrt oder anderes Konto?
+          if (!syncWriteAllowedNow(userId, abortSignal)) return false;
           const versions = new Map(dirty.current);
           const rows = [...versions.keys()].filter(key => storeRef.current[key]).map(key => ({ user_id: userId, tenant_id: tenantId, day_key: key, data: storeRef.current[key] as unknown as Json, updated_at: new Date().toISOString() }));
           if (rows.length) {
-            const { error } = await supabase.from("day_slips").upsert(rows, { onConflict: "user_id,day_key" });
+            // Das Signal bricht die Anfrage selbst ab, nicht nur das Warten.
+            const { error } = await supabase.from("day_slips").upsert(rows, { onConflict: "user_id,day_key" }).abortSignal(abortSignal);
             if (error) throw error;
           }
+          if (!syncWriteAllowedNow(userId, abortSignal)) return false;
           versions.forEach((version, key) => { if (dirty.current.get(key) === version) dirty.current.delete(key); });
           const preferenceVersion = settingsVersion.current;
           if (preferenceVersion) {
-            const { error } = await supabase.from("user_preferences").upsert({ user_id: userId, tenant_id: tenantId, key: "dayslip_settings_v3", value: settingsRef.current as unknown as Json, updated_at: new Date().toISOString() }, { onConflict: "user_id,tenant_id,key" });
+            const { error } = await supabase.from("user_preferences").upsert({ user_id: userId, tenant_id: tenantId, key: "dayslip_settings_v3", value: settingsRef.current as unknown as Json, updated_at: new Date().toISOString() }, { onConflict: "user_id,tenant_id,key" }).abortSignal(abortSignal);
             if (error) throw error;
             if (settingsVersion.current === preferenceVersion) settingsVersion.current = 0;
           }
@@ -99,10 +121,13 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
         if (active.current) { setSaveStatus("saved"); setSaveError(null); }
         return true;
       } catch (error) {
+        // Ein Abbruch ist kein Speicherfehler: Der Lauf endet, der Rest bleibt
+        // in der Warteschlange und wird nicht als Fehler gemeldet.
+        if (abortSignal.aborted || !syncWriteAllowedNow(userId, abortSignal)) return false;
         reportError(error);
         // The local queue is retained for manual retry, reconnect and the next session.
         return false;
-      } finally { saving.current = null; }
+      } finally { saving.current = null; savingAbort.current = null; untrack(); }
     };
     saving.current = run();
     return saving.current;
@@ -221,7 +246,7 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
   useEffect(() => registerLocalFlush({
     id: `day-slip:${userId}:${tenantId}`,
     label: "Tageszettel",
-    flush: async () => { await flush(); },
+    flush: async signal => { await flush(signal); },
   }), [userId, tenantId, flush]);
   return { store, storeRef, setStore, settings, setSettings, ready, saveStatus, saveError, flush, retrySave };
 }

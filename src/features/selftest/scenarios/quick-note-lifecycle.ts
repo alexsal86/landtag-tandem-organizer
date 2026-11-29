@@ -19,6 +19,7 @@ import { createHandshake, foreignSignOutDecision, prunePeers, runForeignSignOut,
 import { localWritesAllowed, lockLocalWrites, unlockLocalWrites } from "@/features/privacy/localWriteLock";
 import { planSessionEndCleanup, runSessionEndCleanup } from "@/features/privacy/sessionEndCleanup";
 import { runSessionMemoryReset } from "@/features/privacy/sessionMemoryReset";
+import { assertSyncWriteAllowed, syncWriteAllowed, SyncSessionEndedError } from "@/features/privacy/syncSessionState";
 import {
   hasForcedSignOutLoss,
   planForcedSignOutDisposition,
@@ -793,6 +794,63 @@ export const quickNoteLifecycleScenario: TestScenario = {
             ? "Die Abmeldung überträgt zuerst begrenzt, zählt danach den verbleibenden Verlust samt Entwürfen, trennt Matrix awaited, prüft das Löschen und beendet die Sitzung in jedem Fall."
             : `Abmeldereihenfolge weicht ab: ${failedChecks.join(", ")}.`,
           details: { checks, calls, callsOnFailure, bounded, leftovers },
+        };
+      },
+    },
+    {
+      id: "abortable-sync", label: "Abmelden: laufende Synchronisation wirklich abbrechen", kind: "logic",
+      run: async () => {
+        const user = "8a1c6f6e-5b2d-4f1e-9a3c-7d4b2e1f0c3a";
+        // 1. Das Zeitlimit löst das AbortSignal aus; der Flush beendet sich,
+        //    statt im Hintergrund weiterzuschreiben.
+        const signals: AbortSignal[] = [];
+        let stopped = false;
+        const unregister = registerLocalFlush({
+          id: "selftest-abortable",
+          label: "Abbrechbar",
+          flush: signal => new Promise<void>(resolve => {
+            signals.push(signal);
+            signal.addEventListener("abort", () => { stopped = true; resolve(); }, { once: true });
+          }),
+        });
+        const timed = await flushLocalChanges({ budgetMs: 25 });
+        unregister();
+        const seen = signals[0];
+        // 2. Vor jedem weiteren Schreibvorgang wird der Sitzungszustand geprüft:
+        //    Abbruch, Schreibsperre, fremdes Konto oder fehlendes Konto stoppen.
+        const gate = {
+          noSessionYetAllowed: syncWriteAllowed({ aborted: false, writesLocked: false, sessionUserId: null, expectedUserId: user }),
+          sameSessionAllowed: syncWriteAllowed({ aborted: false, writesLocked: false, sessionUserId: user, expectedUserId: user }),
+          otherAccountBlocked: !syncWriteAllowed({ aborted: false, writesLocked: false, sessionUserId: "02b1c4f2-andere", expectedUserId: user }),
+          abortBlocked: !syncWriteAllowed({ aborted: true, writesLocked: false, sessionUserId: user, expectedUserId: user }),
+          lockBlocked: !syncWriteAllowed({ aborted: false, writesLocked: true, sessionUserId: user, expectedUserId: user }),
+          missingAccountBlocked: !syncWriteAllowed({ aborted: false, writesLocked: false, sessionUserId: null, expectedUserId: "" }),
+        };
+        const controller = new AbortController();
+        controller.abort("Zeitlimit");
+        let assertStops = false;
+        try {
+          assertSyncWriteAllowed(user, controller.signal);
+        } catch (error) {
+          assertStops = error instanceof SyncSessionEndedError;
+        }
+        const checks = {
+          timedOut: timed.outcomes[0]?.status === "timeout",
+          signalDelivered: seen?.aborted === true,
+          flushStopped: stopped,
+          noteNamesTimeout: timed.note.includes("Zeitlimit"),
+          gate: gate.noSessionYetAllowed && gate.sameSessionAllowed && gate.otherAccountBlocked
+            && gate.abortBlocked && gate.lockBlocked && gate.missingAccountBlocked,
+          assertStops,
+        };
+        const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        const ok = failedChecks.length === 0;
+        return {
+          ok,
+          message: ok
+            ? "Das Abmelde-Zeitlimit bricht die laufende Synchronisation über ein AbortSignal wirklich ab; vor jedem weiteren Schreibvorgang prüft sie Abbruch, Schreibsperre und aktuelles Konto und endet sonst, statt nach der Bereinigung weiterzuschreiben."
+            : `Abbrechbare Synchronisation weicht ab: ${failedChecks.join(", ")}.`,
+          details: { checks, timed, gate },
         };
       },
     },

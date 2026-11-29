@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { flushLocalChanges, registerLocalFlush, resetLocalFlushes, type LocalFlushStatus, type LocalSyncSummary } from "./localSync";
 import { prepareSignOut, performSignOut, verifyLocalCleanup } from "./signOutSequence";
+import { noteActiveSessionUser, resetSyncSessionStateForTests } from "./syncSessionState";
 import { matrixOwnerKey } from "./localData";
 
 const USER = "8a1c6f6e-5b2d-4f1e-9a3c-7d4b2e1f0c3a";
@@ -14,7 +15,10 @@ const summary = (statuses: { id: string; status: LocalFlushStatus }[]): LocalSyn
 });
 
 describe("begrenzte Übertragung vor der Abmeldung", () => {
-  afterEach(() => resetLocalFlushes());
+  afterEach(() => {
+    resetLocalFlushes();
+    resetSyncSessionStateForTests();
+  });
 
   it("meldet Erfolg, Fehler und Zeitlimit getrennt", async () => {
     registerLocalFlush({ id: "ok", label: "Notizen", flush: async () => undefined });
@@ -29,6 +33,43 @@ describe("begrenzte Übertragung vor der Abmeldung", () => {
     // Das Budget wird eingehalten; ein hängender Flush blockiert die Abmeldung nicht.
     expect(elapsed).toBeLessThan(1500);
     expect(result.note).toContain("Zeitlimit");
+  });
+
+  it("bricht beim Zeitlimit den laufenden Flush selbst ab, nicht nur das Warten", async () => {
+    const seenSignals: AbortSignal[] = [];
+    let stopped = false;
+    registerLocalFlush({
+      id: "zaehlt",
+      label: "Notizen",
+      flush: signal => new Promise(resolve => {
+        seenSignals.push(signal);
+        signal.addEventListener("abort", () => { stopped = true; resolve(undefined); }, { once: true });
+      }),
+    });
+
+    const result = await flushLocalChanges({ budgetMs: 30 });
+
+    expect(seenSignals[0]?.aborted).toBe(true);
+    expect(stopped).toBe(true);
+    expect(result.outcomes[0].status).toBe("timeout");
+  });
+
+  it("meldet einen Abbruch durch das Sitzungsende getrennt vom Zeitlimit", async () => {
+    noteActiveSessionUser(USER);
+    registerLocalFlush({
+      id: "notizen",
+      label: "Notizen",
+      flush: signal => new Promise<void>((_, reject) => {
+        signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+      }),
+    });
+
+    const running = flushLocalChanges({ budgetMs: 5000 });
+    noteActiveSessionUser(null);
+    const result = await running;
+
+    expect(result.outcomes[0].status).toBe("aborted");
+    expect(result.note).toContain("Sitzung endet");
   });
 
   it("zählt den Verlust erst nach dem Sync und schließt Entwürfe ein", async () => {

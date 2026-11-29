@@ -1,10 +1,12 @@
 /**
- * Bounded Synchronisierung vor der Abmeldung.
+ * Abbrechbare, zeitlich begrenzte Synchronisierung vor der Abmeldung.
  *
- * Beim Abmelden wird das Browserprofil gelöscht. Damit nicht übertragene
- * Änderungen nicht nur „schnell noch“ verschwinden, versucht die Abmeldung
- * zuerst, wartende Notizänderungen und Tageszettel zu übertragen – aber
- * begrenzt: Ein hängender Server darf die Abmeldung nicht blockieren.
+ * Das Zeitlimit beendet nicht mehr nur das Warten: Jeder Flush erhält ein
+ * eigenes `AbortSignal`, das beim Ablauf des Budgets – und beim Sitzungsende –
+ * ausgelöst wird. Die Flushes reichen es bis in die Supabase-Anfrage weiter
+ * und prüfen vor jedem weiteren Schreibvorgang den Sitzungszustand
+ * (`syncSessionState`). Ein hängender oder langsamer Lauf kann damit nach der
+ * Bereinigung keine lokalen Daten mehr erzeugen.
  *
  * Komponenten, die lokale Änderungen übertragen, melden ihren Flush hier an
  * (`registerLocalFlush`); die Abmeldung kennt sie dadurch, ohne selbst in die
@@ -12,11 +14,13 @@
  * Ergebnis) sind rein und im Selbsttest prüfbar.
  */
 
+import { trackLocalSync } from "./syncSessionState";
+
 export const DEFAULT_SYNC_BUDGET_MS = 4000;
 
 export type LocalFlushTarget = { id: string; label: string };
 
-export type LocalFlushStatus = "synced" | "failed" | "timeout";
+export type LocalFlushStatus = "synced" | "failed" | "timeout" | "aborted";
 
 export type LocalFlushOutcome = {
   id: string;
@@ -32,12 +36,20 @@ export type LocalSyncSummary = {
   note: string;
 };
 
-type Flusher = LocalFlushTarget & { flush: () => Promise<unknown> };
+type Flusher = LocalFlushTarget & { flush: (signal: AbortSignal) => Promise<unknown> };
 
 const flushers = new Map<string, Flusher>();
 
-/** Meldet einen Flush an; die Rückgabe meldet ihn wieder ab. */
-export function registerLocalFlush(target: { id: string; label: string; flush: () => Promise<unknown> }): () => void {
+/**
+ * Meldet einen Flush an; die Rückgabe meldet ihn wieder ab. Der Flush erhält
+ * ein `AbortSignal` und muss es beachten: keine weitere Anfrage und keinen
+ * weiteren lokalen Schreibvorgang nach dem Abbruch.
+ */
+export function registerLocalFlush(target: {
+  id: string;
+  label: string;
+  flush: (signal: AbortSignal) => Promise<unknown>;
+}): () => void {
   flushers.set(target.id, target);
   return () => {
     if (flushers.get(target.id) === target) flushers.delete(target.id);
@@ -55,23 +67,70 @@ class SyncTimeout extends Error {
   }
 }
 
-function withTimeout<T>(work: Promise<T>, budgetMs: number): Promise<T> {
+/**
+ * Wartet auf die Arbeit, endet aber beim Abbruch des Signals. Der abgebrochene
+ * Lauf erhält das Signal; er kann nicht mehr in den Ablauf zurückschreiben,
+ * weil alle Schreibvorgänge denselben Zustand prüfen.
+ */
+function raceAbort<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) return Promise.reject(signal.reason);
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new SyncTimeout(budgetMs)), Math.max(0, budgetMs));
+    const onAbort = (): void => reject(signal.reason);
+    signal.addEventListener("abort", onAbort, { once: true });
     work.then(
-      value => { clearTimeout(timer); resolve(value); },
-      error => { clearTimeout(timer); reject(error); },
+      value => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(value);
+      },
+      error => {
+        signal.removeEventListener("abort", onAbort);
+        reject(error);
+      },
     );
   });
+}
+
+function outcomeFor(target: Flusher, budgetMs: number): Promise<LocalFlushOutcome> {
+  const controller = new AbortController();
+  const untrack = trackLocalSync(controller);
+  const timer = setTimeout(() => {
+    if (!controller.signal.aborted) controller.abort(new SyncTimeout(budgetMs));
+  }, Math.max(0, budgetMs));
+  return raceAbort(Promise.resolve(target.flush(controller.signal)), controller.signal)
+    .then((): LocalFlushOutcome => ({ id: target.id, label: target.label, status: "synced" }))
+    .catch((error: unknown): LocalFlushOutcome => {
+      if (controller.signal.aborted) {
+        const reason = controller.signal.reason;
+        const timedOut = reason instanceof SyncTimeout;
+        return {
+          id: target.id,
+          label: target.label,
+          status: timedOut ? "timeout" : "aborted",
+          error: error instanceof Error ? error.message : String(reason),
+        };
+      }
+      return {
+        id: target.id,
+        label: target.label,
+        status: "failed",
+        error: error instanceof Error ? error.message : String(error),
+      };
+    })
+    .finally(() => {
+      clearTimeout(timer);
+      untrack();
+    });
 }
 
 function summarize(budgetMs: number, outcomes: LocalFlushOutcome[]): LocalSyncSummary {
   const failed = outcomes.filter(outcome => outcome.status === "failed").length;
   const timedOut = outcomes.filter(outcome => outcome.status === "timeout").length;
+  const aborted = outcomes.filter(outcome => outcome.status === "aborted").length;
   const synced = outcomes.filter(outcome => outcome.status === "synced").length;
   let note = "";
   if (!outcomes.length) note = "";
-  else if (timedOut > 0) note = "Wartende Änderungen konnten vor der Abmeldung nicht vollständig übertragen werden (Zeitlimit).";
+  else if (aborted > 0) note = "Wartende Änderungen wurden abgebrochen, weil die Sitzung endet.";
+  else if (timedOut > 0) note = "Wartende Änderungen konnten vor der Abmeldung nicht vollständig übertragen werden (Zeitlimit); der Lauf wurde abgebrochen.";
   else if (failed > 0) note = "Wartende Änderungen konnten vor der Abmeldung nicht vollständig übertragen werden.";
   else if (synced > 0) note = "Wartende Änderungen wurden vor der Abmeldung übertragen.";
   return { budgetMs, outcomes, note };
@@ -79,22 +138,15 @@ function summarize(budgetMs: number, outcomes: LocalFlushOutcome[]): LocalSyncSu
 
 /**
  * Überträgt alle angemeldeten Flushes parallel, jeder höchstens `budgetMs`.
- * Ein hängender Flush wird nach dem Budget als `timeout` gemeldet; die
- * Abmeldung fährt fort. Fehler einzelner Flushes stoppen die anderen nicht.
+ * Beim Ablauf wird der jeweilige Lauf über sein `AbortSignal` abgebrochen und
+ * als `timeout` gemeldet; die Abmeldung fährt fort. Ein Sitzungsende kann
+ * laufende Läufe zusätzlich als `aborted` beenden. Fehler einzelner Flushes
+ * stoppen die anderen nicht.
  */
 export async function flushLocalChanges(options: { budgetMs?: number } = {}): Promise<LocalSyncSummary> {
   const budgetMs = Math.max(0, Math.trunc(options.budgetMs ?? DEFAULT_SYNC_BUDGET_MS));
   const targets = [...flushers.values()];
-  const outcomes = await Promise.all(targets.map(async (target): Promise<LocalFlushOutcome> => {
-    try {
-      await withTimeout(Promise.resolve(target.flush()), budgetMs);
-      return { id: target.id, label: target.label, status: "synced" };
-    } catch (error) {
-      const timedOut = error instanceof SyncTimeout;
-      const message = error instanceof Error ? error.message : String(error);
-      return { id: target.id, label: target.label, status: timedOut ? "timeout" : "failed", error: message };
-    }
-  }));
+  const outcomes = await Promise.all(targets.map(target => outcomeFor(target, budgetMs)));
   return summarize(budgetMs, outcomes);
 }
 

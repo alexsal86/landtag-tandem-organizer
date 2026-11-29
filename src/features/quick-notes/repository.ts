@@ -8,7 +8,17 @@ import { NOTE_PAGE_SIZE, appendNotePage, type NoteCursor } from "./pagination";
 import { noteStorage, scopeKey, type NoteScope, type NoteWrite } from "./storage";
 import { overlayWrites } from "./overlay";
 import { noteLengthError } from "./limits";
+import { syncWriteAllowedNow, trackLocalSync } from "@/features/privacy/syncSessionState";
+import { localWritesAllowed } from "@/features/privacy/localWriteLock";
 import type { QuickNote } from "./types";
+
+/** Verbindet ein äußeres Abbruchsignal (Abmelde-Zeitlimit) mit dem eigenen Lauf. */
+const linkAbort = (source: AbortSignal | undefined, onAbort: () => void): (() => void) => {
+  if (!source) return () => {};
+  if (source.aborted) { onAbort(); return () => {}; }
+  source.addEventListener("abort", onAbort, { once: true });
+  return () => source.removeEventListener("abort", onAbort);
+};
 
 export { overlayWrites };
 
@@ -31,6 +41,7 @@ export class QuickNotesRepository {
   private cursor: NoteCursor | null = null;
   private loadingMore = false;
   private running: Promise<void> | null = null;
+  private syncController: AbortController | null = null;
   private refs = 0;
   private stop?: () => void;
   private broadcast?: BroadcastChannel;
@@ -52,6 +63,8 @@ export class QuickNotesRepository {
   }
   getNotes = () => this.client.getQueryData<QuickNote[]>(this.key) ?? [];
   setNotes = (update: QuickNote[] | ((notes: QuickNote[]) => QuickNote[])) => {
+    // Nach der Abmeldung darf kein nachlaufender Lauf den geleerten Cache füllen.
+    if (!localWritesAllowed()) return;
     this.client.setQueryData<QuickNote[]>(this.key, old => {
       for (const note of old ?? []) this.knownNotes.set(note.id, note);
       const next = typeof update === "function" ? update(old ?? []) : update;
@@ -60,6 +73,8 @@ export class QuickNotesRepository {
     });
   };
   private async persist() {
+    // Eine laufende Abmeldung löscht die Kopie; sie darf nicht neu entstehen.
+    if (!localWritesAllowed()) return;
     try { await noteStorage.writeSnapshot(this.scopeId, this.getNotes()); }
     catch (error) { this.emit({ error: `Notiz-Cache nicht verfügbar: ${getErrorMessage(error)}` }); }
   }
@@ -208,26 +223,42 @@ export class QuickNotesRepository {
     void this.sync();
     return { id: noteId };
   }
-  sync = () => {
-    if (this.running) return this.running;
+  sync = (signal?: AbortSignal) => {
+    if (this.running) {
+      // Ein bereits laufender Durchlauf übernimmt den Abbruch des neuen Aufrufs.
+      linkAbort(signal, () => this.syncController?.abort(signal?.reason));
+      return this.running;
+    }
+    const controller = new AbortController();
+    this.syncController = controller;
+    // Ein Sitzungsende bricht auch einen regulären Hintergrundlauf ab.
+    const untrack = trackLocalSync(controller);
+    const unlink = linkAbort(signal, () => controller.abort(signal?.reason));
+    const abortSignal = controller.signal;
     const work = async () => {
       if (!navigator.onLine) { this.emit({ online: false }); return; }
       this.emit({ syncing: true, online: true });
       try {
         let progress = true;
         while (progress && navigator.onLine) {
+          // Vor jedem Durchlauf: Abgebrochen, gesperrt oder anderes Konto?
+          if (!syncWriteAllowedNow(this.scope.userId, abortSignal)) return;
           progress = false;
           const writes = await this.refreshWrites();
           for (const write of writes) {
+            if (!syncWriteAllowedNow(this.scope.userId, abortSignal)) return;
             if (write.status !== "pending" || write.dependsOn || writes.some(other => other.noteId === write.noteId && other.status !== "pending")) continue;
             try {
-              const saved = await sendWrite(this.scope, write);
+              const saved = await sendWrite(this.scope, write, abortSignal);
+              // Die Antwort eines abgebrochenen Laufs darf nichts mehr schreiben.
+              if (!syncWriteAllowedNow(this.scope.userId, abortSignal)) return;
               await noteStorage.completeWrite(write, saved.revision ?? 0);
               if (write.baseRevision !== undefined && saved.revision !== undefined && saved.revision !== write.baseRevision) {
                 const lineage = this.ownRevisions.get(write.noteId) ?? new Map<number, number>();
                 lineage.set(write.baseRevision, saved.revision);
                 this.ownRevisions.set(write.noteId, lineage);
               }
+              if (!syncWriteAllowedNow(this.scope.userId, abortSignal)) return;
               const pending = await this.refreshWrites();
               this.setNotes(old => overlayWrites([
                 ...old.filter(n => n.id !== saved.id),
@@ -238,6 +269,9 @@ export class QuickNotesRepository {
               this.emit({ error: null });
               this.announce();
             } catch (error) {
+              // Ein Abbruch (Zeitlimit oder Sitzungsende) beendet den Lauf, statt
+              // die Änderung als Fehler zu markieren oder zu wiederholen.
+              if (abortSignal.aborted || !syncWriteAllowedNow(this.scope.userId, abortSignal)) return;
               if (isNetworkError(error)) { this.emit({ error: "Synchronisierung wartet auf eine Verbindung" }); return; }
               const message = getErrorMessage(error);
               const conflict = /NOTE_CONFLICT|inzwischen geändert/i.test(message);
@@ -270,7 +304,7 @@ export class QuickNotesRepository {
     // Web Locks serialize tabs. The operation receipt also makes transport retries
     // safe on browsers without Web Locks and after a crash during acknowledgement.
     this.running = (navigator.locks ? navigator.locks.request(`quick-notes:${this.scopeId}`, work).then(() => undefined) : work())
-      .finally(() => { this.running = null; });
+      .finally(() => { this.running = null; this.syncController = null; unlink(); untrack(); });
     return this.running;
   };
   async retry(write: NoteWrite) {
