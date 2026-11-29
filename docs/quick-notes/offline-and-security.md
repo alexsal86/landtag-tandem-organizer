@@ -458,12 +458,24 @@ Homeserver nicht weiter gelten.
 - **`manage-tenant-user` bleibt unverändert.** Es meldet weiterhin sofort ab;
   die dabei angelegte Anforderung findet später keine Zeile mehr und schließt
   sich selbst.
+- **Abmelden entwertet den Zugang ebenfalls.** `revoke-matrix-session` nimmt
+  die Supabase-Sitzung der Person, liest nur die eigenen Zeilen aus
+  `matrix_credentials` (RLS), meldet den Token mit `/logout/all` am Homeserver
+  ab und löscht die Zeile erst nach Bestätigung oder `M_UNKNOWN_TOKEN`. Der
+  Client ruft die Funktion vor dem lokalen Trennen auf, awaited sie mit einem
+  Zeitlimit von 4 s und führt die Abmeldung auch bei Fehlschlag fort. Das
+  Ergebnis erscheint als eigener Schritt „Matrix-Server-Zugang“ im
+  Abmeldebericht; ein nicht erreichbarer Homeserver lässt den Schritt offen,
+  statt eine Entwertung vorzutäuschen.
 
 Geprüft im Selbsttest-Schritt `matrix-offboarding-revocation` (Regeln für
 Schließen und Offenhalten) und in
-`src/features/privacy/matrixRevocationQueue.test.ts`. Nicht geprüft: die
-Migration, der Trigger und der Cron-Lauf gegen eine echte Datenbank sowie ein
-Homeserver, der beim ersten Versuch nicht antwortet.
+`src/features/privacy/matrixRevocationQueue.test.ts`. Für die Abmeldung prüfen
+`matrix-server-revocation` und `matrixServerRevocation.test.ts` Erfolg,
+already-invalid, Fehlschlag, Zeitlimit und den Abbruch bei neuer Sitzung.
+Nicht geprüft: die Migration, der Trigger und der Cron-Lauf gegen eine echte
+Datenbank, ein echter Aufruf von `revoke-matrix-session` gegen einen Homeserver
+sowie ein Homeserver, der beim ersten Versuch nicht antwortet.
 
 ### R1g – Push-Zustellung endet mit dem Gerät
 

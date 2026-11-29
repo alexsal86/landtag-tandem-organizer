@@ -452,7 +452,7 @@ Versendet News-Artikel als E-Mail auf Basis von Vorlagen.
 - Keine.
 
 ### `chat.messages` — Interner Chat über Matrix
-Stellt Räume, Nachrichten, Reaktionen, Anhänge und Lesestatus über den Matrix-Client bereit. Der Matrix-Zugangstoken liegt in `matrix_credentials` und ist über RLS nur für die eigene user_id lesbar – und nur in einem Büro, in dem die Person aktive Mitglied ist; beim Ausscheiden meldet der Server den Zugang am Homeserver ab (`_shared/matrixRevocation.ts`), bevor die Zeile entfällt. Die Policy stützt die Leseberechtigung ausdrücklich auf `user_belongs_to_tenant` (aktive Mitgliedschaft); unabhängig vom Weg des Ausscheidens legt ein Trigger auf `user_tenant_memberships` eine Anforderung in `matrix_revocation_outbox` an, die `revoke-matrix-access` regelmäßig abarbeitet und erst schließt, wenn keine Zugangszeile mehr liegt – ein nicht erreichbarer Homeserver wird dadurch erneut versucht statt nur protokolliert. Die Sicherungsbestätigung des Wiederherstellungsschlüssels ist technisch belegt: Secret Storage bereit, Rücklesetest der gespeicherten Geheimnisse mit dem Schlüssel, aktive und vertrauenswürdige Schlüsselsicherung mit passendem Schlüssel (`matrixBackupVerification`); ohne diesen Nachweis lässt der Dialog nicht bestätigen. Tokens, die vor der Trennung von `profiles` gespeichert wurden, standen büroweit lesbar und tragen `legacy_exposed`: Die Oberfläche benutzt sie nicht mehr, verlangt eine neue Anmeldung und die Aktion `revokeLegacyMatrixCredentials` meldet sie kontrolliert am Homeserver ab. Matrix-ID und Homeserver bleiben am Profil, weil sie keine Geheimnisse sind. Die Spalte `profiles.matrix_access_token` entfällt.
+Stellt Räume, Nachrichten, Reaktionen, Anhänge und Lesestatus über den Matrix-Client bereit. Der Matrix-Zugangstoken liegt in `matrix_credentials` und ist über RLS nur für die eigene user_id lesbar – und nur in einem Büro, in dem die Person aktive Mitglied ist; beim Ausscheiden meldet der Server den Zugang am Homeserver ab (`_shared/matrixRevocation.ts`), bevor die Zeile entfällt. Die Policy stützt die Leseberechtigung ausdrücklich auf `user_belongs_to_tenant` (aktive Mitgliedschaft); unabhängig vom Weg des Ausscheidens legt ein Trigger auf `user_tenant_memberships` eine Anforderung in `matrix_revocation_outbox` an, die `revoke-matrix-access` regelmäßig abarbeitet und erst schließt, wenn keine Zugangszeile mehr liegt – ein nicht erreichbarer Homeserver wird dadurch erneut versucht statt nur protokolliert. Die Sicherungsbestätigung des Wiederherstellungsschlüssels ist technisch belegt: Secret Storage bereit, Rücklesetest der gespeicherten Geheimnisse mit dem Schlüssel, aktive und vertrauenswürdige Schlüsselsicherung mit passendem Schlüssel (`matrixBackupVerification`); ohne diesen Nachweis lässt der Dialog nicht bestätigen. Tokens, die vor der Trennung von `profiles` gespeichert wurden, standen büroweit lesbar und tragen `legacy_exposed`: Die Oberfläche benutzt sie nicht mehr, verlangt eine neue Anmeldung und die Aktion `revokeLegacyMatrixCredentials` meldet sie kontrolliert am Homeserver ab. Matrix-ID und Homeserver bleiben am Profil, weil sie keine Geheimnisse sind. Die Spalte `profiles.matrix_access_token` entfällt. Beim Abmelden wird der eigene Zugang zusätzlich best-effort und awaited mit Zeitlimit über `revoke-matrix-session` am Homeserver entwertet (`logout/all`); erst nach Bestätigung oder `M_UNKNOWN_TOKEN` entfällt die Zugangszeile. Ein Fehlschlag oder Zeitlimit verhindert die lokale Abmeldung nicht, sondern erscheint als eigener Schritt „Matrix-Server-Zugang“ im Abmeldebericht.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -464,7 +464,7 @@ Stellt Räume, Nachrichten, Reaktionen, Anhänge und Lesestatus über den Matrix
 - **Frontend-Komponenten:** `src/components/chat/MatrixChatView.tsx`, `src/components/chat/ChatMessages.tsx`, `src/components/chat/RoomList.tsx`
 - **Services:** —
 - **Hooks:** `src/hooks/useMatrixClient.tsx`, `src/hooks/useMessagesRealtime.tsx`
-- **Edge Functions:** `revoke-matrix-access`
+- **Edge Functions:** `revoke-matrix-access`, `revoke-matrix-session`
 - **Datenbankfunktionen:** `mark_message_read`, `send_message`
 - **Tabellen:** `messages`, `message_recipients`, `message_confirmations`, `matrix_credentials`, `matrix_revocation_outbox`
 - **Abhängigkeiten:** —
@@ -488,7 +488,10 @@ Stellt Räume, Nachrichten, Reaktionen, Anhänge und Lesestatus über den Matrix
 - supabase/migrations/20261129170000_matrix_credentials_active_membership_policy.sql
 - supabase/migrations/20261129171000_matrix_revocation_outbox.sql
 - supabase/functions/revoke-matrix-access/index.ts
+- supabase/functions/revoke-matrix-session/index.ts
 - src/features/privacy/matrixRevocationQueue.test.ts
+- src/features/privacy/matrixServerRevocation.ts
+- src/features/privacy/matrixServerRevocation.test.ts
 - src/features/privacy/matrixCredentialTrust.ts
 - src/features/privacy/matrixBackupVerification.ts
 - src/features/privacy/matrix-backup-verification.test.ts
@@ -506,6 +509,7 @@ Stellt Räume, Nachrichten, Reaktionen, Anhänge und Lesestatus über den Matrix
 - Ob ein belasteter Token tatsächlich abgerufen wurde, lässt sich nicht feststellen; die Markierung unterstellt die nicht ausschließbare Offenlegung für alle vor der Trennung gespeicherten Tokens.
 - Die Sicherungsprüfung belegt den Serverzustand (Secret Storage, lesbare Geheimnisse, vertrauenswürdige Schlüsselsicherung), nicht den Aufbewahrungsort der Kopie: Ob der Nutzer den Schlüssel wirklich sicher abgelegt hat, bleibt seine Angabe.
 - Ein echter Wiederherstellungstest auf einem zweiten Gerät läuft nicht automatisiert; geprüft sind die Regeln mit erfundenen CryptoApi-Antworten (Selbsttest-Schritt recovery-key-backup-verification, Unit-Test).
+- Die serverseitige Entwertung beim Abmelden ist als Zeitlimit-, Erfolgs- und Fehlerregel geprüft (Selbsttest-Schritt matrix-server-revocation, matrixServerRevocation.test.ts); der echte Aufruf von revoke-matrix-session gegen einen Homeserver ist nicht automatisiert getestet. Ohne erreichbaren Homeserver bleibt die Zugangszeile liegen und der Schritt im Abmeldebericht offen.
 
 **Offene Prüfpunkte**
 

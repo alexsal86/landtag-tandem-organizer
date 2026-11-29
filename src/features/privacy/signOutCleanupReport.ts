@@ -20,6 +20,7 @@ import { planLocalDataPurge } from "./localData";
 export type SignOutCleanupStep =
   | "local-data"
   | "matrix"
+  | "matrix-server"
   | "push"
   | "memory"
   | "session-row";
@@ -27,6 +28,7 @@ export type SignOutCleanupStep =
 export const SIGN_OUT_CLEANUP_STEP_LABELS: Record<SignOutCleanupStep, string> = {
   "local-data": "Lokale Daten",
   matrix: "Matrix",
+  "matrix-server": "Matrix-Server-Zugang",
   push: "Push-Zustellung",
   memory: "Arbeitsspeicher",
   "session-row": "Sitzungszeile",

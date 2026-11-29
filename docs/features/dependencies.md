@@ -570,6 +570,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `reset-user-mfa` | verwaltung |
 | `respond-public-event-invitation` | veranstaltungen |
 | `revoke-matrix-access` | kommunikation |
+| `revoke-matrix-session` | kommunikation |
 | `run-automation-rule` | automation |
 | `run-scheduled-automation-rules` | automation |
 | `run-workflow-cron` | automation |

@@ -25,7 +25,7 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | Funktionen ohne Dokumentationsverweis | 175 |
 | Funktionen mit bekannten Einschränkungen | 114 |
 | Nicht nachweisbar eingebundene Funktionen | 1 |
-| Technische Zuordnungen | 1535 |
+| Technische Zuordnungen | 1536 |
 
 ## Funktionsbereiche
 

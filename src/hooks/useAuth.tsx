@@ -32,6 +32,7 @@ import {
 } from "@/features/privacy/signOutCleanupReport";
 import { planSessionTracking, readDeviceId, sessionIdFromAccessToken, type SessionIdentity } from "@/features/privacy/sessionIdentity";
 import { removeSessionRowAfterSignOut } from "@/features/privacy/sessionRowRemoval";
+import { revokeMatrixServerSessionForSignOut } from "@/features/privacy/matrixServerRevocation";
 import { noteActiveSessionUser } from "@/features/privacy/syncSessionState";
 import { enqueuePendingCleanup, removePendingCleanup } from "@/features/privacy/pendingCleanup";
 import {
@@ -502,6 +503,22 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
       for (const problem of pushRelease.problems) {
         debugConsole.warn("Abmeldung: Push-Zustellung:", problem);
       }
+      // Vor dem lokalen Trennen den Token am Homeserver entwerten. Best-effort
+      // und mit Zeitlimit: Ein nicht erreichbarer Server verhindert die
+      // Abmeldung nicht, bleibt aber als eigener Schritt sichtbar.
+      const matrixServer = usesMatrix
+        ? await revokeMatrixServerSessionForSignOut({
+          timeoutMs: 4_000,
+          shouldContinue: () => cleanupLease.isCurrent(),
+          invoke: options => supabase.functions.invoke("revoke-matrix-session", {
+            body: {},
+            ...(options?.signal ? { signal: options.signal } : {}),
+          }),
+        })
+        : { status: "skipped" as const, problems: [] as string[] };
+      for (const problem of matrixServer.problems) {
+        debugConsole.warn("Abmeldung: Matrix-Server-Zugang:", problem);
+      }
       const result = await performSignOut({
         userId: activeUser?.id ?? "",
         before,
@@ -572,6 +589,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
         after: listLocalDataKeys(),
         failures: [
           ...pushRelease.problems.map(message => ({ step: "push" as const, message })),
+          ...matrixServer.problems.map(message => ({ step: "matrix-server" as const, message })),
           ...result.problems.map(message => ({ step: "local-data" as const, message })),
           ...(memoryReset?.problems ?? []).map(message => ({ step: "memory" as const, message })),
           ...(sessionRowProblem ? [{ step: "session-row" as const, message: sessionRowProblem }] : []),
@@ -716,6 +734,40 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
         results.matrix = { ok: true };
       } catch (error: unknown) {
         results.matrix = { ok: false, problems: [`Matrix konnte nicht getrennt werden: ${error instanceof Error ? error.message : String(error)}`] };
+      }
+    }
+
+    if (steps.has("matrix-server") && retryLease.isCurrent()) {
+      const accessToken = retryContext?.accessToken ?? null;
+      const url = String(import.meta.env.VITE_SUPABASE_URL ?? "");
+      const anonKey = String(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? "");
+      if (!accessToken || !url || !anonKey) {
+        results["matrix-server"] = {
+          ok: false,
+          problems: ["Matrix-Zugang kann ohne gültigen Anmeldetoken nicht mehr am Server entwertet werden."],
+        };
+      } else {
+        const server = await revokeMatrixServerSessionForSignOut({
+          timeoutMs: 4_000,
+          shouldContinue: () => retryLease.isCurrent(),
+          invoke: options => fetch(`${url}/functions/v1/revoke-matrix-session`, {
+            method: "POST",
+            headers: {
+              apikey: anonKey,
+              Authorization: `Bearer ${accessToken}`,
+              "Content-Type": "application/json",
+            },
+            body: "{}",
+            signal: options?.signal,
+          }).then(async response => ({
+            data: await response.json().catch(() => null),
+            error: response.ok ? null : { message: `HTTP ${response.status}` },
+          })),
+        });
+        results["matrix-server"] = {
+          ok: server.status === "revoked" || server.status === "already-invalid" || server.status === "skipped",
+          problems: server.problems,
+        };
       }
     }
 

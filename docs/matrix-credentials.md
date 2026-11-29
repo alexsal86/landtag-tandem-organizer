@@ -122,6 +122,15 @@ Homeserver verhindert das Ausscheiden nicht. Beim Löschen eines Benutzers läuf
 die Sperrung **vor** dem Löschen, weil die Zeilen sonst per Cascade
 verschwänden und der Token am Homeserver gültig bliebe.
 
+## Abmelden
+
+`revoke-matrix-session` entwertet den eigenen Zugang auch bei einer normalen
+Abmeldung, solange die Supabase-Sitzung noch gilt. Die Edge Function liest die
+eigenen Zeilen (RLS), ruft für jede `/logout/all` auf und löscht die Zeile erst
+nach Bestätigung oder `M_UNKNOWN_TOKEN`. Der Client wartet höchstens 4 s;
+Fehler und Zeitlimit verhindern die Abmeldung nicht, sondern stehen als Schritt
+„Matrix-Server-Zugang“ im Abmeldebericht.
+
 Grenzen: Das Sperren braucht einen erreichbaren Homeserver und gilt nur für
 Zugänge, die in `matrix_credentials` liegen. Ein Zugang, den jemand außerhalb
 der App angelegt hat, ist der Anwendung unbekannt. Fehlgeschlagene Abmeldungen

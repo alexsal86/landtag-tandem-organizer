@@ -660,6 +660,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Ob ein belasteter Token tatsächlich abgerufen wurde, lässt sich nicht feststellen; die Markierung unterstellt die nicht ausschließbare Offenlegung für alle vor der Trennung gespeicherten Tokens.
 - Die Sicherungsprüfung belegt den Serverzustand (Secret Storage, lesbare Geheimnisse, vertrauenswürdige Schlüsselsicherung), nicht den Aufbewahrungsort der Kopie: Ob der Nutzer den Schlüssel wirklich sicher abgelegt hat, bleibt seine Angabe.
 - Ein echter Wiederherstellungstest auf einem zweiten Gerät läuft nicht automatisiert; geprüft sind die Regeln mit erfundenen CryptoApi-Antworten (Selbsttest-Schritt recovery-key-backup-verification, Unit-Test).
+- Die serverseitige Entwertung beim Abmelden ist als Zeitlimit-, Erfolgs- und Fehlerregel geprüft (Selbsttest-Schritt matrix-server-revocation, matrixServerRevocation.test.ts); der echte Aufruf von revoke-matrix-session gegen einen Homeserver ist nicht automatisiert getestet. Ohne erreichbaren Homeserver bleibt die Zugangszeile liegen und der Schritt im Abmeldebericht offen.
 
 ### `chat.matrix-bot`
 

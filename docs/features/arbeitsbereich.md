@@ -172,6 +172,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `quick-note-lifecycle` | `abortable-sync` | Abmelden: laufende Synchronisation wirklich abbrechen | logic | — |
 | `quick-note-lifecycle` | `signout-cleanup-notice` | Abmelden: Reste ausdrücklich melden und erneut bereinigen | logic | — |
 | `quick-note-lifecycle` | `cleanup-session-binding` | Schneller Kontowechsel: Bereinigung bleibt an die alte Sitzung gebunden | logic | — |
+| `quick-note-lifecycle` | `matrix-server-revocation` | Abmelden entwertet den Matrix-Zugang am Homeserver | logic | — |
 | `quick-note-lifecycle` | `recovery-key-backup` | Matrix-Schlüssel: einmal anzeigen, Kopie bestätigen, sonst warnen | logic | — |
 | `quick-note-lifecycle` | `recovery-key-backup-verification` | Schlüsselsicherung: technisch geprüft statt bestätigt | logic | — |
 | `quick-note-lifecycle` | `local-purge-scope` | Notizen: lokale Bereinigung trifft nur den abgemeldeten Benutzer | logic | — |

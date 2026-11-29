@@ -260,6 +260,11 @@ verify_jwt = true
 [functions.revoke-matrix-access]
 verify_jwt = false
 
+# Eigene Abmeldung: nur mit gültiger Supabase-Sitzung; entwertet den eigenen
+# Matrix-Token am Homeserver und entfernt erst danach die Zugangszeile.
+[functions.revoke-matrix-session]
+verify_jwt = true
+
 [functions.submit-poll-response-by-token]
 verify_jwt = true
 

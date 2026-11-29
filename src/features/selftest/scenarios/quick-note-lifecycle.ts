@@ -29,6 +29,7 @@ import {
 import { isCurrentSessionRow, planSessionRemoval, planSessionTracking, readDeviceId, sessionIdFromAccessToken } from "@/features/privacy/sessionIdentity";
 import { removeSessionRowAfterSignOut } from "@/features/privacy/sessionRowRemoval";
 import { activeCleanupSession, captureCleanupLease, noActiveSessionLease, resetActiveCleanupSession, setActiveCleanupSession } from "@/features/privacy/cleanupSessionBinding";
+import { revokeMatrixServerSessionForSignOut } from "@/features/privacy/matrixServerRevocation";
 import { assessSignOutRisk, performSignOut, prepareSignOut, verifyLocalCleanup } from "@/features/privacy/signOutSequence";
 import { PENDING_CLEANUP_STORAGE_KEY, enqueuePendingCleanup, listPendingCleanups, planPendingCleanups, removePendingCleanup, runPendingCleanupQueue } from "@/features/privacy/pendingCleanup";
 import { SIGN_OUT_RECHECK_NOTE, signOutRiskIncreased, signOutRiskOf } from "@/features/privacy/signOutRecheck";
@@ -1178,6 +1179,41 @@ export const quickNoteLifecycleScenario: TestScenario = {
             ? "Asynchrone Bereinigungen tragen eine Lease auf Konto und Sitzungskennung: Nach dem Sitzungsende dürfen sie ohne Anmeldung weiterlaufen, eine neue Anmeldung – auch dieselbe Person in einer neuen Sitzung – macht sie ungültig, und Hintergrundarbeit ohne Sitzung stoppt beim ersten Login."
             : `Sitzungsbindung der Bereinigung weicht ab: ${failedChecks.join(", ")}.`,
           details: { checks },
+        };
+      },
+    },
+    {
+      id: "matrix-server-revocation", label: "Abmelden entwertet den Matrix-Zugang am Homeserver", kind: "logic",
+      run: async () => {
+        const revoked = await revokeMatrixServerSessionForSignOut({
+          invoke: async () => ({ data: { report: { revoked: 1, alreadyInvalid: 0, failed: 0, keptRows: 0, outcomes: [] } } }),
+        });
+        const alreadyInvalid = await revokeMatrixServerSessionForSignOut({
+          invoke: async () => ({ data: { report: { revoked: 0, alreadyInvalid: 1, failed: 0, keptRows: 0, outcomes: [] } } }),
+        });
+        const failed = await revokeMatrixServerSessionForSignOut({
+          invoke: async () => ({
+            data: { report: { revoked: 0, alreadyInvalid: 0, failed: 1, keptRows: 1, outcomes: [{ tenantId: "t1", status: "failed", error: "Homeserver nicht erreichbar" }] } },
+          }),
+        });
+        const skipped = await revokeMatrixServerSessionForSignOut({
+          invoke: async () => { throw new Error("darf nicht aufgerufen werden"); },
+          shouldContinue: () => false,
+        });
+        const checks = {
+          revoked: revoked.status === "revoked" && revoked.problems.length === 0,
+          alreadyInvalid: alreadyInvalid.status === "already-invalid" && alreadyInvalid.problems.length === 0,
+          failureIsVisible: failed.status === "failed" && failed.problems.join(" ").includes("Homeserver nicht erreichbar"),
+          abortBeforeCall: skipped.status === "skipped" && skipped.problems.length === 0,
+        };
+        const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        const ok = failedChecks.length === 0;
+        return {
+          ok,
+          message: ok
+            ? "Die Abmeldung entwertet den Matrix-Zugang best-effort am Homeserver: bestätigte Abmeldung und bereits ungültiger Token gelten als erledigt, ein Fehlschlag bleibt mit Arbeitsbereich und Grund im Abmeldebericht, und eine neue Sitzung verhindert den Aufruf."
+            : `Matrix-Server-Entwertung weicht ab: ${failedChecks.join(", ")}.`,
+          details: { checks, revoked, alreadyInvalid, failed, skipped },
         };
       },
     },

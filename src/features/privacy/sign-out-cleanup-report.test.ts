@@ -8,6 +8,7 @@ import {
   plannedCleanupKeys,
   remainingCleanupKeys,
   retrySignOutCleanupReport,
+  SIGN_OUT_CLEANUP_STEP_LABELS,
 } from "./signOutCleanupReport";
 
 const USER = "8a1c6f6e-5b2d-4f1e-9a3c-7d4b2e1f0c3a";
@@ -65,6 +66,17 @@ describe("Reste nach der Abmeldung", () => {
     expect(matrix.resolved).toBe(false);
     expect(describeCleanupRemainder(matrix)).toContain("1 offener Schritt");
     expect(matrix.failures).toEqual([{ step: "matrix", message: "Zeitlimit" }]);
+
+    const matrixServer = buildSignOutCleanupReport({
+      userId: USER,
+      before,
+      after: [],
+      failures: [{ step: "matrix-server", message: "Matrix-Zugang nicht bestätigt" }],
+    });
+    expect(matrixServer.resolved).toBe(false);
+    expect(matrixServer.failures).toEqual([{ step: "matrix-server", message: "Matrix-Zugang nicht bestätigt" }]);
+    expect(describeCleanupRemainder(matrixServer)).toContain("1 offener Schritt");
+    expect(SIGN_OUT_CLEANUP_STEP_LABELS["matrix-server"]).toBe("Matrix-Server-Zugang");
   });
 
   it("zählt den zweiten Lauf und wird erst sauber, wenn nichts mehr offen ist", () => {
