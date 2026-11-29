@@ -19555,6 +19555,10 @@ export type Database = {
         Args: { p_kind: string; p_region_kind?: string; p_topic: string }
         Returns: Json
       }
+      topic_catalog_conversion_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
       core_task_status_keys: { Args: never; Returns: string[] }
       create_appointment_poll_with_details: {
         Args: {
@@ -19687,6 +19691,10 @@ export type Database = {
           type_name: string
           user_id_param: string
         }
+        Returns: string
+      }
+      create_preparation_followup: {
+        Args: { _preparation_id: string; _point_id?: string | null }
         Returns: string
       }
       create_work_decision: {
@@ -20385,6 +20393,14 @@ export type Database = {
           status: string
           steps: Json
           total_steps: number
+        }[]
+      }
+      get_latest_employee_meetings: {
+        Args: { p_employee_ids: string[] }
+        Returns: {
+          employee_id: string
+          meeting_id: string
+          meeting_date: string
         }[]
       }
       get_meeting_protocol_participants: {
