@@ -23,6 +23,7 @@ import { de } from "date-fns/locale";
 import { TenantProvisioningWizard } from "./tenant-wizard/TenantProvisioningWizard";
 import { TenantHealthBadges } from "./tenant-wizard/TenantHealthBadges";
 import { CloneDataDrawer } from "./tenant-wizard/CloneDataDrawer";
+import { LegacyMatrixRevocationCard } from "./LegacyMatrixRevocationCard";
 
 import {
   BUNDESLAENDER,
@@ -453,6 +454,7 @@ export function SuperadminTenantManagement(): React.JSX.Element {
             <TabsTrigger value="tenants">Tenants</TabsTrigger>
             <TabsTrigger value="users">Benutzer</TabsTrigger>
             <TabsTrigger value="create-user">Neuer Benutzer</TabsTrigger>
+            <TabsTrigger value="matrix-legacy">Matrix-Altbestand</TabsTrigger>
           </TabsList>
 
           {/* TAB: Tenants */}
@@ -705,6 +707,11 @@ export function SuperadminTenantManagement(): React.JSX.Element {
                 </TableBody>
               </Table>
             )}
+          </TabsContent>
+
+          {/* TAB: Matrix-Altbestand */}
+          <TabsContent value="matrix-legacy">
+            <LegacyMatrixRevocationCard />
           </TabsContent>
 
           {/* TAB: Create User */}

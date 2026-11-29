@@ -4,6 +4,7 @@ import { scopeTenantUrl } from "@/integrations/supabase/tenantScopeFetch";
 import { resolveTenantMembership, canForceCalendarResync } from "../../../../supabase/functions/_shared/tenant-policy";
 import { classifyMatrixLogout, matrixLogoutAllUrl, planMatrixRevocationQueueOutcome, revokeLegacyExposedMatrixAccess, revokeMatrixAccessForUser, shouldDeleteMatrixCredential, type MatrixCredentialRow } from "../../../../supabase/functions/_shared/matrixRevocation";
 import { matrixCredentialNeedsReauth, matrixCredentialUsable } from "@/features/privacy/matrixCredentialTrust";
+import { canConfirmLegacyRevocation, failedLegacyRevocationOutcomes, legacyRevocationNeedsAttention, legacyRevocationRequest, legacyRevocationResultText, parseLegacyRevocationReport } from "@/features/privacy/legacyMatrixRevocation";
 import { mayClearSessionTable, sessionRevocationOutcome, sessionRevocationRequest } from "../../../../supabase/functions/_shared/sessionRevocation";
 import { SELFTEST_PREFIX } from "../runner";
 import { describeError, expectFields } from "../verify";
@@ -13,7 +14,7 @@ export const accessBoundariesScenario: TestScenario = {
   id: "access-boundaries", title: "Zugriffsschutz (Bürogrenzen und Entscheiderrolle)",
   description: "Prüft Schreibsperren mit der aktuellen Anmeldung und die Entscheidung einer Terminanfrage gemäß der tatsächlichen Rolle.",
   features: ["appointment-requests", "permissions"], touches: ["appointment_requests"],
-  checks: ["Fachdatenabfragen werden zentral auf das aktive Büro begrenzt", "Schreibversuch mit fremder Büro-ID scheitert am Client-Schutz oder an RLS", "Unberechtigte Rolle darf nicht entscheiden", "Berechtigte Rolle darf ablehnen", "Matrix-Zugangstoken ist nur für die eigene user_id lesbar", "Gelesene Matrix-Zugangsdaten liegen nur in Büros mit aktiver Mitgliedschaft", "Ausscheiden meldet den Matrix-Zugang am Homeserver ab, entfernt erst danach die Zeile und wiederholt fehlgeschlagene Sperrungen", "Von allen Geräten abmelden widerruft über das JWT und meldet Erfolg erst nach Bestätigung", "Altbestand der Matrix-Tokens wird nicht mehr verwendet und kontrolliert widerrufen"],
+  checks: ["Fachdatenabfragen werden zentral auf das aktive Büro begrenzt", "Schreibversuch mit fremder Büro-ID scheitert am Client-Schutz oder an RLS", "Unberechtigte Rolle darf nicht entscheiden", "Berechtigte Rolle darf ablehnen", "Matrix-Zugangstoken ist nur für die eigene user_id lesbar", "Gelesene Matrix-Zugangsdaten liegen nur in Büros mit aktiver Mitgliedschaft", "Ausscheiden meldet den Matrix-Zugang am Homeserver ab, entfernt erst danach die Zeile und wiederholt fehlgeschlagene Sperrungen", "Von allen Geräten abmelden widerruft über das JWT und meldet Erfolg erst nach Bestätigung",         "Altbestand der Matrix-Tokens wird nicht mehr verwendet und kontrolliert widerrufen", "Die Verwaltung zählt den Altbestand zuerst im Trockenlauf, widerruft erst nach Bestätigung und meldet widerrufene, fehlgeschlagene und verbliebene Zeilen"],
   limitations: ["Getestet wird die aktuelle Rolle. Für die vollständige Rollenmatrix mit beiden Testkonten ausführen.", "Lesetrennung zweier existierender Büros erfordert eine separate Testumgebung mit zwei Konten."],
   steps: [
     {
@@ -210,6 +211,51 @@ export const accessBoundariesScenario: TestScenario = {
             ? "Belastete Alt-Tokens werden nicht mehr verwendet, im Trockenlauf nur gezählt und erst im Lauf nach der Homeserver-Abmeldung entfernt; fehlgeschlagene bleiben für einen neuen Versuch liegen."
             : `Altbestand-Sperrung weicht ab: ${failedChecks.join(", ")}.`,
           details: { checks, dry, applied, kept },
+        };
+      },
+    },
+    {
+      id: "legacy-matrix-revocation-flow", label: "Altbestand in der Verwaltung: erst Trockenlauf, dann bestätigter Widerruf mit Ergebnis", kind: "logic",
+      run: async () => {
+        const dry = parseLegacyRevocationReport({
+          candidates: 3, dryRun: true, revoked: 0, alreadyInvalid: 0, failed: 0, keptRows: 3, outcomes: [],
+        });
+        const empty = parseLegacyRevocationReport({
+          candidates: 0, dryRun: true, revoked: 0, alreadyInvalid: 0, failed: 0, keptRows: 0, outcomes: [],
+        });
+        const applied = parseLegacyRevocationReport({
+          candidates: 3, dryRun: false, revoked: 2, alreadyInvalid: 0, failed: 1, keptRows: 1,
+          outcomes: [
+            { tenantId: "t-a", status: "revoked" },
+            { tenantId: "t-b", status: "failed", error: "HTTP 502" },
+            { tenantId: "t-c", status: "revoked" },
+          ],
+        });
+        const checks = {
+          dryRunCountsOnly: dry !== null && dry.candidates === 3 && dry.dryRun
+            && dry.revoked === 0 && dry.keptRows === 3,
+          confirmOnlyAfterDryRun: canConfirmLegacyRevocation(dry),
+          noConfirmWithoutCandidates: !canConfirmLegacyRevocation(empty),
+          noSecondConfirmOnResult: !canConfirmLegacyRevocation(applied),
+          requestKeepsDryRunExplicit: legacyRevocationRequest(true).dryRun
+            && !legacyRevocationRequest(false).dryRun
+            && legacyRevocationRequest(false).action === "revokeLegacyMatrixCredentials",
+          resultNamesRevokedFailedKept: applied !== null
+            && legacyRevocationResultText(applied) === "2 widerrufen, 1 fehlgeschlagen, 1 Zeile verblieben",
+          resultNeedsAttention: applied !== null && legacyRevocationNeedsAttention(applied),
+          failureNamesArea: applied !== null
+            && failedLegacyRevocationOutcomes(applied)[0]?.error === "HTTP 502",
+          malformedRejected: parseLegacyRevocationReport({ dryRun: true }) === null
+            && parseLegacyRevocationReport({ candidates: -1, dryRun: true, revoked: 0, alreadyInvalid: 0, failed: 0, keptRows: 0 }) === null,
+        };
+        const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        const ok = failedChecks.length === 0;
+        return {
+          ok,
+          message: ok
+            ? "Die Verwaltung zählt den Matrix-Altbestand zuerst im Trockenlauf, bietet den echten Widerruf nur mit Kandidaten und Bestätigung an und meldet widerrufene, fehlgeschlagene und verbliebene Zeilen samt fehlgeschlagenen Arbeitsbereichen."
+            : `Altbestand-Widerruf in der Verwaltung weicht ab: ${failedChecks.join(", ")}.`,
+          details: { checks, dry, empty, applied },
         };
       },
     },

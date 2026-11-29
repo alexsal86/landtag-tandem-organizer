@@ -86,6 +86,14 @@ nichts gelöscht. Im Lauf wird jeder belastete Token mit
 entfernt; Fehlschläge bleiben für einen neuen Versuch liegen. Der Bericht steht
 im Audit-Protokoll (`platform_admin.revoke_legacy_matrix_credentials`).
 
+In der Oberfläche liegt die Aktion im Superadmin-Bereich unter
+System-Verwaltung → Tab „Matrix-Altbestand“ (`LegacyMatrixRevocationCard`):
+„Trockenlauf starten“ ruft die Aktion mit `dryRun: true` auf und zeigt nur die
+Anzahl der belasteten Tokens. Erst danach erscheint „Jetzt widerrufen (n)“ mit
+einer Bestätigung; der echte Lauf ist an mindestens einen Kandidaten gebunden.
+Das Ergebnis nennt widerrufene, fehlgeschlagene und verbliebene Zeilen sowie
+die fehlgeschlagenen Arbeitsbereiche mit Grund.
+
 Grenzen: Der Lauf braucht einen erreichbaren Homeserver und wird nicht
 automatisch wiederholt oder zeitgesteuert gestartet. Ein bereits kopierter
 Token ist bis zur Abmeldung weiterhin gültig – die Markierung verhindert nur

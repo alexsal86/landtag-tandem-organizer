@@ -68,7 +68,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 | Szenario | Titel | deklarierte Tabellen | deklarierte Prüfungen | letzter Lauf |
 |---|---|---:|---:|---|
-| `access-boundaries` | Zugriffsschutz (Bürogrenzen und Entscheiderrolle) | 1 | 9 | — |
+| `access-boundaries` | Zugriffsschutz (Bürogrenzen und Entscheiderrolle) | 1 | 10 | — |
 | `admin-controls` | Adminregeln: Feldschutz, Aktionen, Export, Rücknahme und Feeds | 0 | 4 | — |
 | `case-item-lifecycle` | Vorgangs-Lifecycle (Am Zug → Schritt → Wiedervorlage → Entscheidung → Tageszettel → Abschluss) | 10 | 9 | — |
 | `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | 6 | 19 | — |
@@ -85,6 +85,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `access-boundaries` | `own-matrix-token-only` | Matrix-Zugangstoken: nur eigene Zeile lesbar, keine Spalte in profiles | workflow | — |
 | `access-boundaries` | `matrix-offboarding-revocation` | Ausscheiden sperrt Matrix-Zugänge am Homeserver | logic | — |
 | `access-boundaries` | `legacy-matrix-token-revocation` | Altbestand der Matrix-Tokens: nicht verwenden, kontrolliert widerrufen | logic | — |
+| `access-boundaries` | `legacy-matrix-revocation-flow` | Altbestand in der Verwaltung: erst Trockenlauf, dann bestätigter Widerruf mit Ergebnis | logic | — |
 | `access-boundaries` | `global-signout-contract` | Von allen Geräten abmelden: JWT-Widerruf, Erfolg erst nach Bestätigung | logic | — |
 | `access-boundaries` | `admin-sort-guard` | Konfigurationssortierung: Rollenprüfung und Tabellen-Whitelist | workflow | — |
 | `access-boundaries` | `calendar-schedule` | Kalenderplan: Minuten, Sommerzeit und Wiederholungsstunde | workflow | — |
@@ -166,6 +167,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 7. Ausscheiden meldet den Matrix-Zugang am Homeserver ab, entfernt erst danach die Zeile und wiederholt fehlgeschlagene Sperrungen
 8. Von allen Geräten abmelden widerruft über das JWT und meldet Erfolg erst nach Bestätigung
 9. Altbestand der Matrix-Tokens wird nicht mehr verwendet und kontrolliert widerrufen
+10. Die Verwaltung zählt den Altbestand zuerst im Trockenlauf, widerruft erst nach Bestätigung und meldet widerrufene, fehlgeschlagene und verbliebene Zeilen
 
 ### `admin-controls`
 
@@ -835,7 +837,7 @@ Zeigt Tabellen- und Datenbankgrößen sowie Betriebskennzahlen.
 - Keine.
 
 ### `admin.tenants` — Mandantenverwaltung
-Verwaltet Büros, Mitgliedschaften und Gesundheitskennzahlen; Superadmins legen neue Büros ausschließlich im Provisioning-Wizard an (Standard, Vorlage, leer) und sehen die offenen Übergabeschritte je Büro. Beim Entfernen aus einem Büro und beim Löschen eines Benutzers werden gespeicherte Matrix-Zugänge am Homeserver abgemeldet und erst danach entfernt. Die Aktion `revokeLegacyMatrixCredentials` widerruft zusätzlich den vor der Trennung von `profiles` gespeicherten Matrix-Altbestand (Standard ist ein Trockenlauf).
+Verwaltet Büros, Mitgliedschaften und Gesundheitskennzahlen; Superadmins legen neue Büros ausschließlich im Provisioning-Wizard an (Standard, Vorlage, leer) und sehen die offenen Übergabeschritte je Büro. Beim Entfernen aus einem Büro und beim Löschen eines Benutzers werden gespeicherte Matrix-Zugänge am Homeserver abgemeldet und erst danach entfernt. Die Aktion `revokeLegacyMatrixCredentials` widerruft zusätzlich den vor der Trennung von `profiles` gespeicherten Matrix-Altbestand (Standard ist ein Trockenlauf). Im Superadmin-Bereich steht dafür der Tab „Matrix-Altbestand“ (`LegacyMatrixRevocationCard`) bereit: Der Trockenlauf zeigt nur die Anzahl der belasteten Tokens, der echte Widerruf erscheint erst nach dieser Vorschau mit mindestens einem Kandidaten und einer ausdrücklichen Bestätigung und meldet danach widerrufene, fehlgeschlagene und verbliebene Zeilen samt fehlgeschlagenen Arbeitsbereichen.
 
 - **Kategorie:** administrativ
 - **Implementierung:** implementiert
@@ -844,7 +846,7 @@ Verwaltet Büros, Mitgliedschaften und Gesundheitskennzahlen; Superadmins legen 
 - **Letztes Testergebnis:** unbekannt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `superadmin`, `admin`
 - **Routen:** —
-- **Frontend-Komponenten:** `src/components/administration/SuperadminTenantManagement.tsx`, `src/components/administration/tenant-wizard`, `src/components/administration/tenant-wizard/TenantHandoverChecklist.tsx`
+- **Frontend-Komponenten:** `src/components/administration/SuperadminTenantManagement.tsx`, `src/components/administration/LegacyMatrixRevocationCard.tsx`, `src/components/administration/tenant-wizard`, `src/components/administration/tenant-wizard/TenantHandoverChecklist.tsx`
 - **Services:** `src/components/administration/tenant-wizard/steps.ts`
 - **Hooks:** —
 - **Edge Functions:** `manage-tenant-user`, `create-admin-user`, `create-demo-users`
@@ -852,7 +854,7 @@ Verwaltet Büros, Mitgliedschaften und Gesundheitskennzahlen; Superadmins legen 
 - **Tabellen:** `tenants`, `user_tenant_memberships`, `tenant_collaborations`, `superadmin_users`
 - **Abhängigkeiten:** —
 - **Selbsttests:** —
-- **Unit-Tests:** `src/components/administration/tenant-wizard/steps.test.ts`
+- **Unit-Tests:** `src/components/administration/tenant-wizard/steps.test.ts`, `src/features/privacy/legacyMatrixRevocation.test.ts`
 - **Integrationstests:** `scripts/test-tenant-provisioning.mjs`
 - **Browser-Tests:** —
 - **Dokumentation:** `docs/rollenrechte-matrix.md`
@@ -860,6 +862,8 @@ Verwaltet Büros, Mitgliedschaften und Gesundheitskennzahlen; Superadmins legen 
 **Nachweise im Quellcode**
 
 - src/components/administration/SuperadminTenantManagement.tsx
+- src/components/administration/LegacyMatrixRevocationCard.tsx
+- src/features/privacy/legacyMatrixRevocation.ts
 - src/components/administration/tenant-wizard
 - src/components/administration/tenant-wizard/TenantHandoverChecklist.tsx
 - src/components/administration/tenant-wizard/steps.test.ts
@@ -875,7 +879,7 @@ Verwaltet Büros, Mitgliedschaften und Gesundheitskennzahlen; Superadmins legen 
 - Standard-Seed und Klon werden in scripts/test-tenant-provisioning.mjs gegen die generierten Typen geprüft (erfundene und fehlende Pflichtspalten). Briefanlässe entsprechen der App-Liste aus LetterOccasionManager.
 - Logo und Kalender stehen in der Mandantenzeile nicht als Kennzahl bereit und werden dort nicht bewertet.
 - Die Matrix-Sperrung beim Ausscheiden (manage-tenant-user → `_shared/matrixRevocation.ts`) ist als Regel im Selbsttest und Unit-Test geprüft, nicht gegen einen echten Homeserver. Schlägt die Abmeldung fehl, bleibt die Zugangszeile liegen und nur Audit-Protokoll und Antwort zeigen es; wiederholt wird sie erst beim nächsten Entfernen.
-- Der Widerruf des Matrix-Altbestands läuft nur auf ausdrückliche Admin-Anforderung (Standard: Trockenlauf) und ist weder zeitgesteuert noch wiederholend; ein bereits kopierter Token bleibt bis zur Abmeldung am Homeserver gültig.
+- Der Widerruf des Matrix-Altbestands läuft nur auf ausdrückliche Admin-Anforderung (Standard: Trockenlauf) und ist weder zeitgesteuert noch wiederholend; ein bereits kopierter Token bleibt bis zur Abmeldung am Homeserver gültig. Der Oberflächenablauf ist als Regel geprüft (legacyMatrixRevocation.test.ts, Selbsttest-Schritt legacy-matrix-revocation-flow), nicht im Browser gegen einen echten Homeserver; Fehlschläge bleiben für einen erneuten Lauf liegen, ein automatischer Wiederholungsversuch fehlt.
 
 **Offene Prüfpunkte**
 
