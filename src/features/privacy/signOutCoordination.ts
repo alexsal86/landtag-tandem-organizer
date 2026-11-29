@@ -36,11 +36,29 @@ export const SIGN_OUT_MARKER_TTL_MS = 24 * 60 * 60 * 1000;
 export type SignOutAckOutcome = "ok" | "skipped" | "failed";
 
 export type SignOutHello = { type: "signout-hello"; tabId: string; at: number };
-export type SignOutBegin = { type: "signout-begin"; tabId: string; userId: string; at: number };
+/**
+ * Eine Abmeldung ist an Konto, Sitzung und **einen** Vorgang gebunden.
+ *
+ * `sessionId` ist die Supabase-Sitzung, aus der die Abmeldung stammt (oder
+ * `null`, wenn sie sich nicht ermitteln ließ). `operationId` ist eindeutig je
+ * Abmeldeprozess und verhindert, dass eine wiederholte oder verspätete Meldung
+ * eine zweite Bereinigung auslöst. Beide Felder sind Pflicht; Meldungen ohne
+ * sie werden verworfen.
+ */
+export type SignOutBegin = {
+  type: "signout-begin";
+  tabId: string;
+  userId: string;
+  sessionId: string | null;
+  operationId: string;
+  at: number;
+};
 export type SignOutAck = {
   type: "signout-ack";
   tabId: string;
   userId: string;
+  /** Antwort auf genau diesen Vorgang, nicht auf irgendeine Abmeldung. */
+  operationId: string;
   at: number;
   outcome: SignOutAckOutcome;
 };
@@ -50,22 +68,48 @@ const isTabId = (value: unknown): value is string => typeof value === "string" &
 const isTimestamp = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value > 0;
 const isOutcome = (value: unknown): value is SignOutAckOutcome =>
   value === "ok" || value === "skipped" || value === "failed";
+const isOperationId = (value: unknown): value is string =>
+  typeof value === "string" && value.length > 0 && value.length <= 96;
+const isSessionId = (value: unknown): value is string | null =>
+  value === null || (typeof value === "string" && value.length > 0 && value.length <= 256);
 
-/** Validiert eine fremde Meldung; alles Unbekannte wird verworfen. */
+/** Eindeutige Vorgangskennung je Abmeldeprozess (Fallback ohne `randomUUID`). */
+export function newSignOutOperationId(): string {
+  try {
+    return crypto.randomUUID();
+  } catch {
+    return `op-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  }
+}
+
+/**
+ * Validiert eine fremde Meldung; alles Unbekannte wird verworfen. Eine
+ * Abmeldung ohne Konto, Sitzungsfeld oder Vorgangskennung gilt als ungültig –
+ * so kann weder eine unvollständige noch eine wiederholte Nachricht eine
+ * Bereinigung auslösen.
+ */
 export function signOutMessage(raw: unknown): SignOutMessage | null {
   if (!raw || typeof raw !== "object") return null;
   const value = raw as Record<string, unknown>;
   if (!isTabId(value.tabId) || !isTimestamp(value.at)) return null;
   if (value.type === "signout-hello") return { type: "signout-hello", tabId: value.tabId, at: value.at };
   if (!isTabId(value.userId)) return null;
+  if (!isOperationId(value.operationId)) return null;
   if (value.type === "signout-begin") {
-    return { type: "signout-begin", tabId: value.tabId, userId: value.userId, at: value.at };
+    if (!("sessionId" in value) || !isSessionId(value.sessionId)) return null;
+    return {
+      type: "signout-begin", tabId: value.tabId, userId: value.userId,
+      sessionId: value.sessionId, operationId: value.operationId, at: value.at,
+    };
   }
   if (value.type === "signout-ack") {
     // Ältere Tabs ohne Ergebnis gelten als bestätigt; fremde Werte fliegen raus.
     const outcome = value.outcome === undefined ? "ok" : value.outcome;
     if (!isOutcome(outcome)) return null;
-    return { type: "signout-ack", tabId: value.tabId, userId: value.userId, at: value.at, outcome };
+    return {
+      type: "signout-ack", tabId: value.tabId, userId: value.userId,
+      operationId: value.operationId, at: value.at, outcome,
+    };
   }
   return null;
 }
@@ -74,8 +118,14 @@ export function signOutHelloMessage(tabId: string, at = Date.now()): SignOutHell
   return { type: "signout-hello", tabId, at };
 }
 
-export function signOutBeginMessage(userId: string, tabId: string, at = Date.now()): SignOutBegin {
-  return { type: "signout-begin", tabId, userId, at };
+export function signOutBeginMessage(
+  userId: string,
+  tabId: string,
+  at = Date.now(),
+  operationId = newSignOutOperationId(),
+  sessionId: string | null = null,
+): SignOutBegin {
+  return { type: "signout-begin", tabId, userId, sessionId, operationId, at };
 }
 
 export function signOutAckMessage(
@@ -83,8 +133,9 @@ export function signOutAckMessage(
   tabId: string,
   at = Date.now(),
   outcome: SignOutAckOutcome = "ok",
+  operationId = "selftest-operation",
 ): SignOutAck {
-  return { type: "signout-ack", tabId, userId, at, outcome };
+  return { type: "signout-ack", tabId, userId, operationId, at, outcome };
 }
 
 /** Entfernt Tabs, die sich zu lange nicht gemeldet haben. */
@@ -198,7 +249,7 @@ export function shouldReleaseLocalWritesAfterSignOut(input: {
   return input.signOutFailed;
 }
 
-export type ForeignSignOutReason = "own-account" | "different-account" | "no-session";
+export type ForeignSignOutReason = "own-account" | "different-account" | "different-session" | "no-session";
 
 export type ForeignSignOutDecision = {
   /** `true` nur, wenn die Abmeldung genau das hier angemeldete Konto betrifft. */
@@ -213,13 +264,23 @@ export type ForeignSignOutDecision = {
  * dessen Schreiber sperren und dessen Matrix-Verbindung trennen – die
  * Abmeldung des einen Kontos hätte ein fremdes Konto lahmgelegt. Ist hier
  * niemand angemeldet, gibt es ebenfalls nichts zu tun.
+ *
+ * Zusätzlich bindet die Sitzung das Ereignis: Sind die Sitzung des Absenders
+ * und die eigene bekannt und verschieden, gehört die Abmeldung zu einer
+ * anderen Anmeldung desselben Kontos und wird nicht übernommen. Unbekannte
+ * Sitzungen blockieren nicht (ältere Token ohne Sitzungskennung).
  */
 export function foreignSignOutDecision(input: {
   messageUserId: string;
   ownUserId: string | null;
+  messageSessionId?: string | null;
+  ownSessionId?: string | null;
 }): ForeignSignOutDecision {
   if (!input.ownUserId) return { handle: false, reason: "no-session" };
   if (input.messageUserId !== input.ownUserId) return { handle: false, reason: "different-account" };
+  if (input.messageSessionId && input.ownSessionId && input.messageSessionId !== input.ownSessionId) {
+    return { handle: false, reason: "different-session" };
+  }
   return { handle: true, reason: "own-account" };
 }
 
@@ -256,6 +317,9 @@ const reasonText = (error: unknown): string => (error instanceof Error ? error.m
 export async function runForeignSignOut(input: {
   messageUserId: string;
   ownUserId: string | null;
+  /** Sitzung des Absenders und eigene Sitzung; binden das Ereignis. */
+  messageSessionId?: string | null;
+  ownSessionId?: string | null;
   lockWrites: (userId: string) => void;
   /** Deaktiviert Push-Abos und mobile Tokens dieses Geräts. */
   releasePush?: () => Promise<void>;
@@ -263,7 +327,12 @@ export async function runForeignSignOut(input: {
   purgeLocal?: () => Promise<void>;
   endSession: () => Promise<void>;
 }): Promise<ForeignSignOutOutcome> {
-  const decision = foreignSignOutDecision({ messageUserId: input.messageUserId, ownUserId: input.ownUserId });
+  const decision = foreignSignOutDecision({
+    messageUserId: input.messageUserId,
+    ownUserId: input.ownUserId,
+    messageSessionId: input.messageSessionId,
+    ownSessionId: input.ownSessionId,
+  });
   if (!decision.handle) {
     return {
       handled: false,
@@ -351,6 +420,10 @@ export type SignOutAnnouncement = HandshakeResult & {
 export async function runSignOutAnnouncement(input: {
   tabId: string;
   userId: string;
+  /** Supabase-Sitzung der Abmeldung (oder `null`, wenn unbekannt). */
+  sessionId?: string | null;
+  /** Eindeutige Kennung dieses Abmeldeprozesses. */
+  operationId?: string;
   peers: readonly string[];
   timeoutMs?: number;
   post: (message: SignOutMessage) => void;
@@ -361,15 +434,22 @@ export async function runSignOutAnnouncement(input: {
 }): Promise<SignOutAnnouncement> {
   const timeoutMs = Math.max(0, Math.trunc(input.timeoutMs ?? SIGN_OUT_ACK_TIMEOUT_MS));
   const startedAt = input.now();
+  const operationId = input.operationId ?? newSignOutOperationId();
   const handshake = createHandshake({ tabId: input.tabId, peers: input.peers, timeoutMs, startedAt });
   const unsubscribe = input.subscribe(message => {
-    if (message.type === "signout-ack" && message.userId === input.userId) {
+    // Nur Bestätigungen genau dieses Vorgangs und Kontos zählen; eine Antwort
+    // auf eine andere Abmeldung darf diesen Handshake nicht abschließen.
+    if (
+      message.type === "signout-ack"
+      && message.userId === input.userId
+      && message.operationId === operationId
+    ) {
       handshake.ack(message.tabId, message.at, message.outcome);
     }
   });
   const step = Math.max(1, Math.trunc(input.stepMs ?? 25));
   try {
-    input.post(signOutBeginMessage(input.userId, input.tabId, startedAt));
+    input.post(signOutBeginMessage(input.userId, input.tabId, startedAt, operationId, input.sessionId ?? null));
     while (!handshake.complete() && !handshake.timedOut(input.now())) {
       await input.sleep(step);
     }

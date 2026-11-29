@@ -170,12 +170,27 @@ einen **eigenen** BroadcastChannel `landtagsos:signout` (nicht den Notiz-Kanal):
 
 - **Anwesenheit.** Jeder Tab meldet sich beim Start, alle 6 s und beim
   Sichtbarwerden (`signout-hello`). Tabs ohne Meldung seit 12 s gelten als weg.
-- **Kontozuordnung.** Jeder empfangende Tab prüft zuerst
+- **Kontozuordnung und Bindung.** Jeder empfangende Tab prüft zuerst
   `foreignSignOutDecision`: Betrifft die Abmeldung sein eigenes Konto? Ist dort
   niemand angemeldet oder ein anderes Konto, bleibt alles unangetastet – keine
   Sperre, kein Trennen, keine Sitzungsbeendigung; der Tab bestätigt `skipped`.
   Sonst würde die Abmeldung des einen Kontos ein fremdes Konto im selben
-  Browserprofil lahmlegen.
+  Browserprofil lahmlegen. Dieselbe Prüfung läuft ausdrücklich am Kanalrand
+  (`isOwnAccount`), **bevor** der Ablauf startet.
+- **Konto, Sitzung und Vorgang.** Jede Abmeldemeldung trägt `userId`, `sessionId`
+  (die Supabase-Sitzung des Absenders, sonst `null`) und `operationId`
+  (eindeutig je Abmeldeprozess). `signOutMessage` verwirft Meldungen ohne
+  Vorgangskennung, ohne Sitzungsfeld oder mit unbekanntem Typ. Bestätigungen
+  zählen nur für genau diesen Vorgang und dieses Konto; der Kanal führt jede
+  Vorgangskennung höchstens einmal aus, sodass eine wiederholte oder verspätete
+  Meldung keine zweite Bereinigung auslöst. Der Merker leitet seine Kennung
+  stabil aus Konto und Zeitpunkt ab (`marker:<userId>:<at>`). Sind die Sitzung
+  des Absenders und die eigene bekannt und verschieden, gehört die Abmeldung zu
+  einer anderen Anmeldung desselben Kontos und wird nicht übernommen
+  (`different-session`); unbekannte Sitzungen blockieren nicht. Grenze: Der
+  Kanal ist same-origin und signiert nichts – ein bereits kompromittierter Tab
+  desselben Browserprofils könnte Meldungen fälschen, hätte lokal aber ohnehin
+  vollen Zugriff.
 - **Ablauf im fremden Tab.** Der abmeldende Tab schreibt zuerst den Merker
   (unten), sperrt seine eigenen Schreiber und meldet `signout-begin`. Die
   anderen Tabs durchlaufen `runForeignSignOut` in fester Reihenfolge: Sperre
@@ -184,7 +199,7 @@ einen **eigenen** BroadcastChannel `landtagsos:signout` (nicht den Notiz-Kanal):
   trennen, eigene Reste räumen, **eigene Sitzung beenden** – sonst bliebe der
   Tab angemeldet, obwohl das Konto überall abgemeldet wurde. Fehler werden
   gesammelt, nicht geworfen; erst danach senden sie `signout-ack` mit dem
-  Ergebnis (`ok`, `skipped`, `failed`). Der abmeldende Tab wartet höchstens
+  Ergebnis (`ok`, `skipped`, `failed`) samt `operationId`. Der abmeldende Tab wartet höchstens
   700 ms auf Bestätigungen, fährt auch bei stummen Tabs fort und protokolliert
   fehlgeschlagene Tabs getrennt, statt sie als bestätigt zu zählen
   (`src/features/privacy/signOutCoordination.ts`).

@@ -367,7 +367,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
     let sessionEnded = false;
     let signOutFailed = false;
     try {
-      const announcement = await announceSignOutAcrossTabs(activeUser?.id ?? "").catch(() => {
+      const announcement = await announceSignOutAcrossTabs(activeUser?.id ?? "", {
+        sessionId: sessionIdFromAccessToken(session?.access_token),
+      }).catch(() => {
         signOutFailed = true;
         return null;
       });

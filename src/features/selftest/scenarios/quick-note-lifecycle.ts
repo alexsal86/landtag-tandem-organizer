@@ -474,15 +474,21 @@ export const quickNoteLifecycleScenario: TestScenario = {
       id: "multi-tab-signout", label: "Mehr-Tab-Abmeldung: Handshake, Sperrflag und Nachbereitung", kind: "logic",
       run: async () => {
         const user = "7c9d1e2f-selftest-tabs";
-        // 1. Meldungen: nur vollständige, fremde Meldungen zählen.
-        const validBegin = { type: "signout-begin", tabId: "tab-fremd", userId: user, at: 1000 } as const;
+        // 1. Meldungen: nur vollständige, an Konto, Sitzung und Vorgang
+        //    gebundene fremde Meldungen zählen.
+        const validBegin = {
+          type: "signout-begin", tabId: "tab-fremd", userId: user,
+          sessionId: "sitzung-fremd", operationId: "vorgang-1", at: 1000,
+        } as const;
         const messages = {
           beginAccepted: signOutMessage(validBegin)?.type === "signout-begin",
           helloAccepted: signOutMessage({ type: "signout-hello", tabId: "tab-fremd", at: 1000 })?.type === "signout-hello",
           junkRejected: signOutMessage(null) === null
             && signOutMessage("signout-begin") === null
             && signOutMessage({ type: "signout-begin", tabId: "tab-fremd", at: 1000 }) === null
-            && signOutMessage({ type: "signout-begin", tabId: "tab-fremd", userId: user, at: "jetzt" }) === null,
+            && signOutMessage({ type: "signout-begin", tabId: "tab-fremd", userId: user, at: "jetzt" }) === null
+            && signOutMessage({ ...validBegin, operationId: undefined }) === null
+            && signOutMessage({ ...validBegin, sessionId: undefined }) === null,
           peersPruned: Object.keys(prunePeers({ alt: 1000, frisch: 9000 }, 10_000, 5_000)).join(",") === "frisch",
         };
         // 2. Handshake: eigene und unbekannte Antworten zählen nicht, Zeitlimit greift.
@@ -502,11 +508,31 @@ export const quickNoteLifecycleScenario: TestScenario = {
         let confirmingClock = 0;
         let listener: ((message: SignOutMessage) => void) | null = null;
         const confirmed = await runSignOutAnnouncement({
-          tabId: "tab-selbst", userId: user, peers: ["tab-a"], timeoutMs: 300, stepMs: 10,
+          tabId: "tab-selbst", userId: user, operationId: "vorgang-bestaetigt",
+          sessionId: "sitzung-selbst", peers: ["tab-a"], timeoutMs: 300, stepMs: 10,
           post: () => {},
           subscribe: handler => { listener = handler; return () => { listener = null; }; },
-          sleep: async ms => { confirmingClock += ms; listener?.({ type: "signout-ack", tabId: "tab-a", userId: user, at: confirmingClock, outcome: "ok" }); },
+          sleep: async ms => {
+            confirmingClock += ms;
+            listener?.({ type: "signout-ack", tabId: "tab-a", userId: user, operationId: "vorgang-bestaetigt", at: confirmingClock, outcome: "ok" });
+          },
           now: () => confirmingClock,
+        });
+        // Eine Antwort auf einen anderen Vorgang bestätigt diesen nicht.
+        let wrongClock = 0;
+        const wrongOperation = await runSignOutAnnouncement({
+          tabId: "tab-selbst", userId: user, operationId: "vorgang-richtig",
+          peers: ["tab-a"], timeoutMs: 20, stepMs: 10,
+          post: () => {},
+          subscribe: handler => {
+            const unsubscribe = handler;
+            const timer = setTimeout(() => unsubscribe({
+              type: "signout-ack", tabId: "tab-a", userId: user, operationId: "vorgang-falsch", at: 1, outcome: "ok",
+            }), 0);
+            return () => clearTimeout(timer);
+          },
+          sleep: async ms => { wrongClock += ms; await new Promise<void>(resolve => { setTimeout(resolve, 0); }); },
+          now: () => wrongClock,
         });
         // 4. Verpasste Abmeldung nur aus dieser Sitzung nachholen.
         const adopt = {
@@ -539,6 +565,15 @@ export const quickNoteLifecycleScenario: TestScenario = {
           otherAccountUntouched: !foreignOther.handled && foreignOther.reason === "different-account"
             && foreignOther.ack === "skipped" && foreignOtherCalls.length === 0,
           withoutSessionSkipped: !foreignSignOutDecision({ messageUserId: user, ownUserId: null }).handle,
+          otherSessionSkipped: !foreignSignOutDecision({
+            messageUserId: user, ownUserId: user, messageSessionId: "sitzung-a", ownSessionId: "sitzung-b",
+          }).handle,
+          sameSessionHandled: foreignSignOutDecision({
+            messageUserId: user, ownUserId: user, messageSessionId: "sitzung-a", ownSessionId: "sitzung-a",
+          }).handle,
+          unknownSessionHandled: foreignSignOutDecision({
+            messageUserId: user, ownUserId: user, messageSessionId: null, ownSessionId: "sitzung-b",
+          }).handle,
         };
         // 5. Sperrflag: Schreiben blockiert, bis es ausdrücklich aufgehoben wird.
         const allowedBefore = localWritesAllowed();
@@ -570,8 +605,12 @@ export const quickNoteLifecycleScenario: TestScenario = {
           completeAfterAllAcks: complete,
           silentTabTimesOut: silent.timedOut.join(",") === "tab-stumm" && silent.waitedMs >= 60,
           confirmationEndsWait: confirmed.acknowledged.join(",") === "tab-a" && confirmed.timedOut.length === 0 && listener === null,
+          operationBinding: wrongOperation.acknowledged.length === 0
+            && wrongOperation.timedOut.join(",") === "tab-a",
           adoptRules: adopt.fromThisSession && adopt.fromBeforeSession && adopt.withoutMarker && adopt.tooOld,
-          accountRules: accountRules.ownHandledInOrder && accountRules.otherAccountUntouched && accountRules.withoutSessionSkipped,
+          accountRules: accountRules.ownHandledInOrder && accountRules.otherAccountUntouched
+            && accountRules.withoutSessionSkipped && accountRules.otherSessionSkipped
+            && accountRules.sameSessionHandled && accountRules.unknownSessionHandled,
           lockBlocksWrites: allowedBefore && blockedWhileLocked && allowedAfter,
           failedSignOutReleasesLock: releaseRules.keepWhenEnded && releaseRules.keepWhenUnknown
             && releaseRules.releaseWhenFailed && lockReleasedAfterFailure,
@@ -581,9 +620,9 @@ export const quickNoteLifecycleScenario: TestScenario = {
         return {
           ok,
           message: ok
-            ? "Die Mehr-Tab-Abmeldung übernimmt nur die Abmeldung des eigenen Kontos, prüft Meldungen, wartet begrenzt auf Bestätigungen, fährt bei stummen Tabs fort, holt verpasste Abmeldungen nach, sperrt lokale Schreiber bis zur Aufhebung und gibt die Sperre nach einer gescheiterten Abmeldung wieder frei."
+            ? "Die Mehr-Tab-Abmeldung übernimmt nur die Abmeldung des eigenen Kontos und derselben Sitzung, verlangt je Abmeldung eine Vorgangskennung, zählt nur passende Bestätigungen, fährt bei stummen Tabs fort, holt verpasste Abmeldungen nach, sperrt lokale Schreiber bis zur Aufhebung und gibt die Sperre nach einer gescheiterten Abmeldung wieder frei."
             : `Mehr-Tab-Abmeldung weicht ab: ${failedChecks.join(", ")}.`,
-          details: { checks, silent, confirmed, foreignOwn, accountRules },
+          details: { checks, silent, confirmed, wrongOperation, foreignOwn, accountRules },
         };
       },
     },

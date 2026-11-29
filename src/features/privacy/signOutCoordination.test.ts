@@ -29,14 +29,26 @@ const USER = "8a1c6f6e-5b2d-4f1e-9a3c-7d4b2e1f0c3a";
 describe("Meldungen der Mehr-Tab-Abmeldung", () => {
   it("akzeptiert nur vollständige Meldungen", () => {
     expect(signOutMessage(signOutHelloMessage("tab-a", 1000))).toEqual({ type: "signout-hello", tabId: "tab-a", at: 1000 });
-    expect(signOutMessage(signOutBeginMessage(USER, "tab-a", 1000))).toMatchObject({ type: "signout-begin", userId: USER });
-    expect(signOutMessage(signOutAckMessage(USER, "tab-b", 1200))).toMatchObject({ type: "signout-ack", tabId: "tab-b" });
+    expect(signOutMessage(signOutBeginMessage(USER, "tab-a", 1000))).toMatchObject({
+      type: "signout-begin", userId: USER, sessionId: null, operationId: expect.any(String),
+    });
+    expect(signOutMessage(signOutAckMessage(USER, "tab-b", 1200))).toMatchObject({
+      type: "signout-ack", tabId: "tab-b", operationId: "selftest-operation",
+    });
+    const begin = { type: "signout-begin", tabId: "tab-a", userId: USER, sessionId: "s", operationId: "op", at: 1000 };
+    expect(signOutMessage(begin)).toEqual(begin);
     expect(signOutMessage(null)).toBeNull();
     expect(signOutMessage("signout-begin")).toBeNull();
     expect(signOutMessage({ type: "signout-begin", tabId: "tab-a", at: 1000 })).toBeNull();
     expect(signOutMessage({ type: "signout-begin", tabId: "", userId: USER, at: 1000 })).toBeNull();
     expect(signOutMessage({ type: "signout-begin", tabId: "tab-a", userId: USER, at: "jetzt" })).toBeNull();
     expect(signOutMessage({ type: "unbekannt", tabId: "tab-a", userId: USER, at: 1000 })).toBeNull();
+    // Ohne Vorgangskennung oder ohne Sitzungsfeld ist die Abmeldung ungültig.
+    expect(signOutMessage({ ...begin, operationId: undefined })).toBeNull();
+    expect(signOutMessage({ ...begin, operationId: "" })).toBeNull();
+    expect(signOutMessage({ ...begin, sessionId: undefined })).toBeNull();
+    expect(signOutMessage({ ...begin, sessionId: 42 })).toBeNull();
+    expect(signOutMessage({ type: "signout-ack", tabId: "tab-b", userId: USER, at: 1000 })).toBeNull();
   });
 
   it("vergisst Tabs, die sich zu lange nicht gemeldet haben", () => {
@@ -74,7 +86,8 @@ describe("Handshake", () => {
       sleep: async ms => { clock += ms; },
       now: () => clock,
     });
-    expect(posted[0]).toMatchObject({ type: "signout-begin", userId: USER });
+    expect(posted[0]).toMatchObject({ type: "signout-begin", userId: USER, sessionId: null });
+    expect(posted[0]?.type === "signout-begin" && posted[0].operationId.length > 0).toBe(true);
     expect(announcement.timedOut).toEqual(["tab-b"]);
     expect(announcement.waitedMs).toBeGreaterThanOrEqual(60);
     expect(announcement.supported).toBe(true);
@@ -86,6 +99,8 @@ describe("Handshake", () => {
     const announcement = await runSignOutAnnouncement({
       tabId: "tab-a",
       userId: USER,
+      sessionId: "sitzung-a",
+      operationId: "vorgang-1",
       peers: ["tab-b", "tab-c"],
       timeoutMs: 500,
       stepMs: 10,
@@ -93,14 +108,36 @@ describe("Handshake", () => {
       subscribe: listener => { handler = listener; return () => { handler = null; }; },
       sleep: async ms => {
         clock += ms;
-        if (clock === 10) handler?.(signOutAckMessage(USER, "tab-b", 10));
-        if (clock === 20) handler?.(signOutAckMessage(USER, "tab-c", 20));
+        if (clock === 10) handler?.(signOutAckMessage(USER, "tab-b", 10, "ok", "vorgang-1"));
+        if (clock === 20) handler?.(signOutAckMessage(USER, "tab-c", 20, "ok", "vorgang-1"));
       },
       now: () => clock,
     });
     expect(announcement.acknowledged).toEqual(["tab-b", "tab-c"]);
     expect(announcement.timedOut).toEqual([]);
     expect(handler).toBeNull(); // Zuhörer werden wieder abgemeldet
+  });
+
+  it("zählt nur Bestätigungen zu genau diesem Vorgang", async () => {
+    let clock = 0;
+    const announcement = await runSignOutAnnouncement({
+      tabId: "tab-a",
+      userId: USER,
+      operationId: "vorgang-1",
+      peers: ["tab-b"],
+      timeoutMs: 20,
+      stepMs: 10,
+      post: () => {},
+      subscribe: listener => {
+        listener(signOutAckMessage(USER, "tab-b", 1, "ok", "vorgang-2"));
+        listener(signOutAckMessage("02b1c4f2-1111-4a2a-8f5e-0b7a1c9d2e3f", "tab-b", 2, "ok", "vorgang-1"));
+        return () => {};
+      },
+      sleep: async ms => { clock += ms; },
+      now: () => clock,
+    });
+    expect(announcement.acknowledged).toEqual([]);
+    expect(announcement.timedOut).toEqual(["tab-b"]);
   });
 
   it("unterscheidet übersprungene und fehlgeschlagene Bestätigungen", () => {
@@ -128,6 +165,24 @@ describe("fremde Abmeldung im eigenen Tab", () => {
       const decision = foreignSignOutDecision({ messageUserId: USER, ownUserId });
       expect({ name, handle: decision.handle, reason: decision.reason }).toEqual({ name, handle, reason });
     }
+  });
+
+  it("bindet die Abmeldung an die eigene Sitzung", () => {
+    const same = foreignSignOutDecision({
+      messageUserId: USER, ownUserId: USER, messageSessionId: "sitzung-a", ownSessionId: "sitzung-a",
+    });
+    expect(same).toEqual({ handle: true, reason: "own-account" });
+    const other = foreignSignOutDecision({
+      messageUserId: USER, ownUserId: USER, messageSessionId: "sitzung-a", ownSessionId: "sitzung-b",
+    });
+    expect(other).toEqual({ handle: false, reason: "different-session" });
+    // Unbekannte Sitzungen (ältere Token, Merker) blockieren nicht.
+    expect(foreignSignOutDecision({
+      messageUserId: USER, ownUserId: USER, messageSessionId: null, ownSessionId: "sitzung-b",
+    }).handle).toBe(true);
+    expect(foreignSignOutDecision({
+      messageUserId: USER, ownUserId: USER, messageSessionId: "sitzung-a", ownSessionId: null,
+    }).handle).toBe(true);
   });
 
   it("lässt ein fremdes Konto unangetastet", async () => {
@@ -166,6 +221,22 @@ describe("fremde Abmeldung im eigenen Tab", () => {
       ack: "ok",
     });
     expect(outcome.errors).toEqual([]);
+  });
+
+  it("lässt eine Abmeldung aus einer anderen Sitzung unangetastet", async () => {
+    const calls: string[] = [];
+    const outcome = await runForeignSignOut({
+      messageUserId: USER,
+      ownUserId: USER,
+      messageSessionId: "sitzung-a",
+      ownSessionId: "sitzung-b",
+      lockWrites: () => { calls.push("lock"); },
+      disconnectMatrix: async () => { calls.push("matrix"); },
+      purgeLocal: async () => { calls.push("purge"); },
+      endSession: async () => { calls.push("session"); },
+    });
+    expect(calls).toEqual([]);
+    expect(outcome).toMatchObject({ handled: false, reason: "different-session", ack: "skipped" });
   });
 
   it("sammelt Fehler und bestätigt sie, ohne die Sitzungsbeendigung zu überspringen", async () => {
@@ -211,7 +282,9 @@ describe("Ersatzlösung ohne BroadcastChannel", () => {
   });
 
   it("liest nur echte Abmelde-Merker", () => {
-    expect(signOutMarkerMessage(`local_data_signout:${USER}`, "1700000000000")).toMatchObject({ userId: USER, at: 1_700_000_000_000 });
+    expect(signOutMarkerMessage(`local_data_signout:${USER}`, "1700000000000")).toMatchObject({
+      userId: USER, at: 1_700_000_000_000, sessionId: null, operationId: `marker:${USER}:1700000000000`,
+    });
     expect(signOutMarkerMessage("theme", "1700000000000")).toBeNull();
     expect(signOutMarkerMessage("local_data_signout:", "1700000000000")).toBeNull();
     expect(signOutMarkerMessage(`local_data_signout:${USER}`, "nie")).toBeNull();
@@ -225,6 +298,47 @@ describe("Ersatzlösung ohne BroadcastChannel", () => {
     expect(announcement.supported).toBe(false);
     expect(localSignOutMarker(USER)).not.toBeNull();
     expect(localWritesAllowed()).toBe(false);
+  });
+
+  it("prüft die Kontozugehörigkeit am Kanal, bevor der Ablauf startet", async () => {
+    vi.stubGlobal("BroadcastChannel", undefined);
+    resetSignOutChannel();
+    const handled: string[] = [];
+    startSignOutChannel({
+      isOwnAccount: message => message.userId === USER,
+      onForeignAnnounce: message => { handled.push(message.userId); return { handled: true, ack: "ok" }; },
+    });
+    window.dispatchEvent(new StorageEvent("storage", {
+      key: `local_data_signout:02b1c4f2-1111-4a2a-8f5e-0b7a1c9d2e3f`,
+      newValue: "1700000000000",
+      storageArea: window.localStorage,
+    }));
+    await new Promise<void>(resolve => { setTimeout(resolve, 0); });
+    expect(handled).toEqual([]);
+  });
+
+  it("führt jede Vorgangskennung nur einmal aus", async () => {
+    vi.stubGlobal("BroadcastChannel", undefined);
+    resetSignOutChannel();
+    const handled: number[] = [];
+    startSignOutChannel({
+      onForeignAnnounce: message => { handled.push(message.at); return { handled: true, ack: "ok" }; },
+    });
+    const dispatch = (at: number) => {
+      window.dispatchEvent(new StorageEvent("storage", {
+        key: `local_data_signout:${USER}`,
+        newValue: String(at),
+        storageArea: window.localStorage,
+      }));
+    };
+    dispatch(1_700_000_000_000);
+    dispatch(1_700_000_000_000);
+    await new Promise<void>(resolve => { setTimeout(resolve, 0); });
+    expect(handled).toEqual([1_700_000_000_000]);
+    // Eine spätere, echte Abmeldung ist ein neuer Vorgang.
+    dispatch(1_700_000_000_001);
+    await new Promise<void>(resolve => { setTimeout(resolve, 0); });
+    expect(handled).toEqual([1_700_000_000_000, 1_700_000_000_001]);
   });
 
   it("übernimmt die Abmeldung aus dem Merker-Schreibvorgang eines anderen Tabs", async () => {

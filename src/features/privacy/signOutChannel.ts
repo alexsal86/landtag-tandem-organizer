@@ -26,6 +26,7 @@ import {
   SIGN_OUT_CHANNEL_NAME,
   SIGN_OUT_PEER_TTL_MS,
   knownPeerIds,
+  newSignOutOperationId,
   prunePeers,
   runSignOutAnnouncement,
   signOutAckMessage,
@@ -41,11 +42,19 @@ import {
 export type SignOutChannelController = {
   tabId: string;
   /** Meldet die Abmeldung und wartet begrenzt auf Bestätigungen. */
-  announce: (userId: string, options?: { timeoutMs?: number }) => Promise<SignOutAnnouncement>;
+  announce: (
+    userId: string,
+    options?: { timeoutMs?: number; sessionId?: string | null },
+  ) => Promise<SignOutAnnouncement>;
   /** Aktuell anwesende andere Tabs. */
   peers: () => string[];
   stop: () => void;
 };
+
+/** Vorgangskennung, die aus einem Abmelde-Merker abgeleitet wird. */
+export function signOutMarkerOperationId(userId: string, at: number): string {
+  return `marker:${userId}:${at}`;
+}
 
 type Handlers = {
   /**
@@ -55,6 +64,12 @@ type Handlers = {
   onForeignAnnounce: (
     message: SignOutBegin,
   ) => Promise<Partial<ForeignSignOutOutcome> | void> | Partial<ForeignSignOutOutcome> | void;
+  /**
+   * Ausdrückliche Kontoprüfung am empfangenden Rand. Fehlt sie, prüft erst
+   * `runForeignSignOut`; ist sie gesetzt und `false`, wird der Ablauf gar nicht
+   * erst aufgerufen und nur `skipped` bestätigt.
+   */
+  isOwnAccount?: (message: SignOutBegin) => boolean;
 };
 
 let controller: SignOutChannelController | null = null;
@@ -88,7 +103,16 @@ export function signOutMarkerMessage(key: string | null, value: string | null): 
   const userId = key.slice(LOCAL_SIGN_OUT_MARKER_PREFIX.length);
   const at = value === null ? NaN : Number(value);
   if (!userId || !Number.isFinite(at) || at <= 0) return null;
-  return { type: "signout-begin", tabId: `storage-${userId.slice(0, 32)}`, userId, at };
+  // Der Merker trägt keine eigene Sitzung; seine Vorgangskennung ist aus
+  // Konto und Zeitpunkt abgeleitet und damit je Abmeldung stabil.
+  return {
+    type: "signout-begin",
+    tabId: `storage-${userId.slice(0, 32)}`,
+    userId,
+    sessionId: null,
+    operationId: signOutMarkerOperationId(userId, at),
+    at,
+  };
 }
 
 export function startSignOutChannel(handlers: Handlers): SignOutChannelController {
@@ -110,9 +134,16 @@ export function startSignOutChannel(handlers: Handlers): SignOutChannelControlle
    * vertrauen.
    */
   const adopt = (message: SignOutBegin): void => {
-    const key = `${message.userId}:${message.at}`;
-    if (handled.has(key)) return;
-    handled.add(key);
+    // Eine Vorgangskennung läuft genau einmal; Wiederholungen und verspätete
+    // Kopien derselben Abmeldung lösen keine zweite Bereinigung aus.
+    if (handled.has(message.operationId)) return;
+    handled.add(message.operationId);
+    // Kontozugehörigkeit vor jedem Nebeneffekt prüfen. Ein fremdes Konto -
+    // oder eine andere Sitzung desselben Kontos - bleibt unangetastet.
+    if (handlers.isOwnAccount && !handlers.isOwnAccount(message)) {
+      post(signOutAckMessage(message.userId, tabId, Date.now(), "skipped", message.operationId));
+      return;
+    }
     void (async () => {
       let outcome: SignOutAckOutcome = "failed";
       try {
@@ -120,7 +151,7 @@ export function startSignOutChannel(handlers: Handlers): SignOutChannelControlle
       } catch {
         outcome = "failed";
       }
-      post(signOutAckMessage(message.userId, tabId, Date.now(), outcome));
+      post(signOutAckMessage(message.userId, tabId, Date.now(), outcome, message.operationId));
     })();
   };
 
@@ -187,6 +218,8 @@ export function startSignOutChannel(handlers: Handlers): SignOutChannelControlle
       return runSignOutAnnouncement({
         tabId,
         userId,
+        sessionId: options?.sessionId ?? null,
+        operationId: newSignOutOperationId(),
         peers: knownPeerIds(peers, tabId),
         timeoutMs: options?.timeoutMs,
         post,
@@ -219,7 +252,7 @@ export function startSignOutChannel(handlers: Handlers): SignOutChannelControlle
  */
 export async function announceSignOutAcrossTabs(
   userId: string,
-  options: { timeoutMs?: number } = {},
+  options: { timeoutMs?: number; sessionId?: string | null } = {},
 ): Promise<SignOutAnnouncement> {
   const active = controller;
   if (!active) {

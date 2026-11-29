@@ -19,15 +19,19 @@ import { debugConsole } from "@/utils/debugConsole";
 import { useAuth } from "@/hooks/useAuth";
 import { localSignOutMarker } from "./localData";
 import { lockLocalWrites, restoreLocalWriteLock } from "./localWriteLock";
-import { runForeignSignOut, shouldAdoptSignOut, type SignOutBegin } from "./signOutCoordination";
-import { startSignOutChannel } from "./signOutChannel";
+import { foreignSignOutDecision, runForeignSignOut, shouldAdoptSignOut, type SignOutBegin } from "./signOutCoordination";
+import { signOutMarkerOperationId, startSignOutChannel } from "./signOutChannel";
+import { sessionIdFromAccessToken } from "./sessionIdentity";
 import { disconnectMatrixForSignOut } from "./signOutSequence";
 import { purgeLocalUserData } from "./localCleanup";
 import { releasePushForDevice } from "@/features/notifications/pushDeviceRelease";
 
 export function SignOutCoordinator(): null {
-  const { user } = useAuth();
+  const { user, session } = useAuth();
   const userId = user?.id ?? null;
+  // Die eigene Sitzung bindet fremde Abmeldeereignisse: Nur eine Abmeldung aus
+  // derselben Sitzung (oder ohne bekannte Sitzung) darf diesen Tab beenden.
+  const sessionId = sessionIdFromAccessToken(session?.access_token);
   const sessionStartedAt = useRef(Date.now());
   const knownUser = useRef<string | null>(null);
 
@@ -51,6 +55,8 @@ export function SignOutCoordinator(): null {
       const outcome = await runForeignSignOut({
         messageUserId: message.userId,
         ownUserId: userId,
+        messageSessionId: message.sessionId,
+        ownSessionId: sessionId,
         lockWrites: id => lockLocalWrites(id, "Abmeldung in einem anderen Tab"),
         // Auch dieser Tab erhält sonst weiter Push-Meldungen des abgemeldeten Kontos.
         releasePush: async () => { await releasePushForDevice(message.userId); },
@@ -70,10 +76,26 @@ export function SignOutCoordinator(): null {
     const catchUp = async () => {
       const markerAt = localSignOutMarker(userId);
       if (!shouldAdoptSignOut({ markerAt, sessionStartedAt: sessionStartedAt.current, now: Date.now() })) return;
-      await adoptForeign({ type: "signout-begin", tabId: "catch-up", userId, at: markerAt ?? Date.now() });
+      const at = markerAt ?? Date.now();
+      await adoptForeign({
+        type: "signout-begin",
+        tabId: "catch-up",
+        userId,
+        sessionId: null,
+        operationId: signOutMarkerOperationId(userId, at),
+        at,
+      });
     };
 
     const channel = startSignOutChannel({
+      // Ausdrückliche Kontoprüfung am empfangenden Rand: Ein anderes Konto oder
+      // eine andere Sitzung löst keinen Ablauf aus und wird nur `skipped` bestätigt.
+      isOwnAccount: message => foreignSignOutDecision({
+        messageUserId: message.userId,
+        ownUserId: userId,
+        messageSessionId: message.sessionId,
+        ownSessionId: sessionId,
+      }).handle,
       onForeignAnnounce: adoptForeign,
     });
 
@@ -89,7 +111,7 @@ export function SignOutCoordinator(): null {
       window.removeEventListener("focus", onVisible);
       window.removeEventListener("pageshow", onVisible);
     };
-  }, [userId]);
+  }, [sessionId, userId]);
 
   return null;
 }
