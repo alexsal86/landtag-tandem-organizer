@@ -25,7 +25,6 @@ export const SIGN_OUT_PEER_TTL_MS = 12_000;
 /** Wartezeit auf Bestätigungen, bevor die Abmeldung fortfährt. */
 export const SIGN_OUT_ACK_TIMEOUT_MS = 700;
 /** So lange gilt ein Abmelde-Merker für Nachzügler-Tabs. */
-export const SIGN_OUT_MARKER_TTL_MS = 24 * 60 * 60 * 1000;
 
 /**
  * `ok`: Der Tab hat gesperrt, getrennt, geräumt und seine Sitzung beendet.
@@ -214,19 +213,21 @@ export function createHandshake(input: {
 }
 
 /**
- * Soll dieser Tab eine Abmeldung nachholen? Ja, wenn der Merker aus einer
- * früheren Sitzung dieses Tabs stammt (nicht älter als die TTL) und seit dem
- * Start dieser Sitzung gesetzt wurde.
+ * Soll dieser Tab eine Abmeldung nachholen? Ja, wenn der Merker seit dem Start
+ * dieser Sitzung gesetzt wurde.
+ *
+ * Eine Zeitgrenze gibt es bewusst nicht mehr: Ein Tab kann Tage im
+ * Hintergrund schlafen. Der Merker bleibt für ihn gültig, und die dauerhafte
+ * Warteschlange (`pendingCleanup.ts`) sorgt dafür, dass die Bereinigung auch
+ * ohne offenen Tab beim nächsten Anwendungsstart nachgeholt wird. Ein späterer
+ * Sitzungsstart setzt `sessionStartedAt` nach vorn; ein alter Merker wird dann
+ * nicht mehr übernommen.
  */
 export function shouldAdoptSignOut(input: {
   markerAt: number | null;
   sessionStartedAt: number;
-  now: number;
-  markerTtlMs?: number;
 }): boolean {
   if (input.markerAt === null || !Number.isFinite(input.markerAt)) return false;
-  const ttl = input.markerTtlMs ?? SIGN_OUT_MARKER_TTL_MS;
-  if (input.now - input.markerAt > ttl) return false;
   return input.markerAt >= input.sessionStartedAt;
 }
 

@@ -23,6 +23,7 @@
  */
 
 import { localWritesAllowed } from "./localWriteLock";
+import { PENDING_CLEANUP_STORAGE_KEY } from "./pendingCleanup";
 
 export type LocalDataCategory = "secret" | "content" | "activity" | "preference";
 
@@ -206,6 +207,15 @@ export const LOCAL_DATA_RULES: LocalDataRule[] = [
     disposition: "keep",
     patterns: ["local_data_signout:*"],
     match: (key, identity) => key === `${LOCAL_SIGN_OUT_MARKER_PREFIX}${identity.userId}`,
+  },
+  {
+    id: "pending-cleanup-queue",
+    label: "Auftrag für eine ausstehende Nachbereinigung (Konto, Grund, Versuche)",
+    category: "activity",
+    ownership: "unowned",
+    disposition: "keep",
+    patterns: ["local_data_cleanup_pending"],
+    match: key => key === PENDING_CLEANUP_STORAGE_KEY,
   },
   {
     id: "local-write-lock",
@@ -669,6 +679,13 @@ export function matrixRecoveryKeyBackupState(keys: string[], userId: string): Ma
 export const LOCAL_SIGN_OUT_MARKER_PREFIX = "local_data_signout:";
 
 /**
+ * Warteschlange ausstehender Nachbereinigungen. Sie gehört bewusst keinem
+ * Konto (bleibt also beim Löschen stehen) und enthält nur Konto-ID, Grund und
+ * Versuche, keine Inhalte.
+ */
+export { PENDING_CLEANUP_STORAGE_KEY };
+
+/**
  * Bleibender Merker „hier wurde abgemeldet“. Er überlebt die Bereinigung
  * absichtlich: Ein Tab, der das Kanal-Ereignis verpasst hat (Suspended,
  * bfcache), erkennt daran beim nächsten Sichtbarwerden, dass er lokale
@@ -710,7 +727,12 @@ export function clearLocalSignOutMarker(userId: string): boolean {
   }
 }
 
-/** Entfernt einen Merker, der älter als die Nachholfrist ist. */
+/**
+ * Entfernt einen sehr alten Merker, bevor eine neue Abmeldung ihn
+ * überschreibt. Für das Nachholen selbst gibt es keine Frist mehr: Die
+ * dauerhafte Warteschlange (`pendingCleanup.ts`) trägt die Bereinigung auch
+ * dann, wenn kein Tab mehr offen ist.
+ */
 export function clearStaleLocalSignOutMarker(userId: string, now = Date.now(), ttlMs = 24 * 60 * 60 * 1000): boolean {
   const at = localSignOutMarker(userId);
   if (at === null || now - at <= ttlMs) return false;

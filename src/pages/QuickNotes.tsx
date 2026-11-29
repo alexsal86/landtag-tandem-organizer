@@ -9,6 +9,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { QuickNotesWorkspace } from "@/features/quick-notes/components/QuickNotesWorkspace";
 import { purgeLocalUserData } from "@/features/privacy/localCleanup";
 import { useAuth } from "@/hooks/useAuth";
+import { removePendingCleanup } from "@/features/privacy/pendingCleanup";
 import { trackPageVisit } from "@/hooks/useRecentlyVisited";
 import { notify } from "@/lib/notify";
 import { getErrorMessage } from "@/utils/errorHandler";
@@ -37,7 +38,10 @@ export default function QuickNotes() {
       const further = result.entries.reduce((sum, entry) => sum + entry.removed, 0);
       notify.success(`Lokale Daten gelöscht: ${result.notes.snapshotScopes} Arbeitsbereiche, ${result.notes.outboxWrites} wartende Änderungen, ${result.notes.drafts} Entwürfe, ${further} weitere Bestände, ${result.matrixStores} Matrix-Speicher.`);
       if (result.notesError) {
+        // Ein ausstehender Auftrag bleibt dann für den nächsten Start stehen.
         notify.warning("Die Notiz-Kopie konnte nicht vollständig gelöscht werden.", { description: result.notesError });
+      } else {
+        removePendingCleanup(user.id);
       }
     } catch (error) {
       notify.error(getErrorMessage(error));

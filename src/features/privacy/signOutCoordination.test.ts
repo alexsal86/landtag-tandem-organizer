@@ -259,10 +259,11 @@ describe("fremde Abmeldung im eigenen Tab", () => {
 
 describe("verpasste Abmeldung nachholen", () => {
   it("erkennt nur Abmeldungen aus der laufenden Sitzung", () => {
-    expect(shouldAdoptSignOut({ markerAt: 5000, sessionStartedAt: 1000, now: 6000 })).toBe(true);
-    expect(shouldAdoptSignOut({ markerAt: 900, sessionStartedAt: 1000, now: 6000 })).toBe(false);
-    expect(shouldAdoptSignOut({ markerAt: null, sessionStartedAt: 1000, now: 6000 })).toBe(false);
-    expect(shouldAdoptSignOut({ markerAt: 5000, sessionStartedAt: 1000, now: 5000 + 25 * 60 * 60 * 1000 })).toBe(false);
+    expect(shouldAdoptSignOut({ markerAt: 5000, sessionStartedAt: 1000 })).toBe(true);
+    expect(shouldAdoptSignOut({ markerAt: 900, sessionStartedAt: 1000 })).toBe(false);
+    expect(shouldAdoptSignOut({ markerAt: null, sessionStartedAt: 1000 })).toBe(false);
+    // Keine Zeitgrenze: ein lange schlafender Tab holt die Abmeldung nach.
+    expect(shouldAdoptSignOut({ markerAt: 5000, sessionStartedAt: 1000 })).toBe(true);
   });
 
   it("schreibt und liest den Merker", () => {

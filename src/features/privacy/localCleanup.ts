@@ -28,7 +28,10 @@ export type LocalUserDataCleanup = {
  * nur, wenn dieses Konto überhaupt Matrix nutzt – sonst bliebe er für eine
  * andere Person im selben Browserprofil unangetastet.
  */
-export async function purgeLocalUserData(userId: string): Promise<LocalUserDataCleanup> {
+export async function purgeLocalUserData(
+  userId: string,
+  options: { includeMatrixStores?: boolean; forceMatrixStores?: boolean } = {},
+): Promise<LocalUserDataCleanup> {
   const keys = listLocalDataKeys();
   const identity = localDataIdentity(userId, keys);
   // Zuerst die kleinen Schlüssel: Sie gelingen auch dann, wenn der
@@ -41,6 +44,14 @@ export async function purgeLocalUserData(userId: string): Promise<LocalUserDataC
   } catch (error) {
     notesError = getErrorMessage(error);
   }
-  const matrixStores = identity.matrixUserIds.length > 0 ? await deleteMatrixCryptoStores() : 0;
+  // Ist ein anderes Konto angemeldet, gehört der geräteweite Speicher
+  // möglicherweise zu diesem; dann bleibt er unangetastet.
+  const includeMatrixStores = options.includeMatrixStores ?? true;
+  // `forceMatrixStores` räumt einen geräteweiten Speicher auch dann ab, wenn die
+  // Zuordnungsschlüssel eines früheren, unvollständigen Laufs schon fehlen.
+  // Nur ohne angemeldetes Konto zulässig; dann nutzt ihn niemand.
+  const shouldDeleteStores = includeMatrixStores
+    && (identity.matrixUserIds.length > 0 || options.forceMatrixStores === true);
+  const matrixStores = shouldDeleteStores ? await deleteMatrixCryptoStores() : 0;
   return { notes, entries, matrixStores, notesError };
 }

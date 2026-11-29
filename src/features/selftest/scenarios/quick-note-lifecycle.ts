@@ -28,6 +28,7 @@ import {
 } from "@/features/privacy/forcedSignOutPolicy";
 import { isCurrentSessionRow, planSessionRemoval, planSessionTracking, readDeviceId, sessionIdFromAccessToken } from "@/features/privacy/sessionIdentity";
 import { assessSignOutRisk, performSignOut, prepareSignOut, verifyLocalCleanup } from "@/features/privacy/signOutSequence";
+import { PENDING_CLEANUP_STORAGE_KEY, enqueuePendingCleanup, listPendingCleanups, planPendingCleanups, removePendingCleanup, runPendingCleanupQueue } from "@/features/privacy/pendingCleanup";
 import { SIGN_OUT_RECHECK_NOTE, signOutRiskIncreased, signOutRiskOf } from "@/features/privacy/signOutRecheck";
 import { QUICK_NOTE_LIMITS, noteLengthError, planVersionRetention } from "@/features/quick-notes/limits";
 import { NOTE_PAGE_SIZE, appendNotePage, noteCursorOf, parseNoteCursor } from "@/features/quick-notes/pagination";
@@ -536,10 +537,11 @@ export const quickNoteLifecycleScenario: TestScenario = {
         });
         // 4. Verpasste Abmeldung nur aus dieser Sitzung nachholen.
         const adopt = {
-          fromThisSession: shouldAdoptSignOut({ markerAt: 5000, sessionStartedAt: 1000, now: 6000 }),
-          fromBeforeSession: !shouldAdoptSignOut({ markerAt: 900, sessionStartedAt: 1000, now: 6000 }),
-          withoutMarker: !shouldAdoptSignOut({ markerAt: null, sessionStartedAt: 1000, now: 6000 }),
-          tooOld: !shouldAdoptSignOut({ markerAt: 5000, sessionStartedAt: 1000, now: 5000 + 25 * 60 * 60 * 1000 }),
+          fromThisSession: shouldAdoptSignOut({ markerAt: 5000, sessionStartedAt: 1000 }),
+          fromBeforeSession: !shouldAdoptSignOut({ markerAt: 900, sessionStartedAt: 1000 }),
+          withoutMarker: !shouldAdoptSignOut({ markerAt: null, sessionStartedAt: 1000 }),
+          // Keine Zeitgrenze mehr: Ein lange schlafender Tab holt die Abmeldung nach.
+          afterLongSleep: shouldAdoptSignOut({ markerAt: 5000, sessionStartedAt: 1000 }),
         };
         // 4b. Fremde Abmeldung: nur das eigene Konto wird übernommen – und dann
         //     in fester Reihenfolge: Sperre vor jedem await, Matrix, Reste,
@@ -607,7 +609,7 @@ export const quickNoteLifecycleScenario: TestScenario = {
           confirmationEndsWait: confirmed.acknowledged.join(",") === "tab-a" && confirmed.timedOut.length === 0 && listener === null,
           operationBinding: wrongOperation.acknowledged.length === 0
             && wrongOperation.timedOut.join(",") === "tab-a",
-          adoptRules: adopt.fromThisSession && adopt.fromBeforeSession && adopt.withoutMarker && adopt.tooOld,
+          adoptRules: adopt.fromThisSession && adopt.fromBeforeSession && adopt.withoutMarker && adopt.afterLongSleep,
           accountRules: accountRules.ownHandledInOrder && accountRules.otherAccountUntouched
             && accountRules.withoutSessionSkipped && accountRules.otherSessionSkipped
             && accountRules.sameSessionHandled && accountRules.unknownSessionHandled,
@@ -624,6 +626,65 @@ export const quickNoteLifecycleScenario: TestScenario = {
             : `Mehr-Tab-Abmeldung weicht ab: ${failedChecks.join(", ")}.`,
           details: { checks, silent, confirmed, wrongOperation, foreignOwn, accountRules },
         };
+      },
+    },
+    {
+      id: "pending-cleanup", label: "Ausstehende Nachbereinigung: ohne Anmeldung beim Start abschließen", kind: "logic",
+      run: async () => {
+        const userA = "pending-selftest-a";
+        const userB = "pending-selftest-b";
+        const saved = localStorage.getItem(PENDING_CLEANUP_STORAGE_KEY);
+        try {
+          removePendingCleanup(userA);
+          removePendingCleanup(userB);
+          const queued = enqueuePendingCleanup(userA, "signout", 1000)
+            && enqueuePendingCleanup(userA, "session-ended", 900)
+            && enqueuePendingCleanup(userB, "signout", 2000);
+          const stored = listPendingCleanups();
+          const checks = {
+            queuedAndPersisted: queued && localStorage.getItem(PENDING_CLEANUP_STORAGE_KEY) !== null,
+            oneEntryPerAccountKeepsReason: stored.length === 2
+              && stored[0]?.userId === userA && stored[0]?.at === 900
+              && stored[0]?.reason === "session-ended",
+            skipsSignedInAccount: planPendingCleanups({
+              entries: stored, activeUserId: userA, attempted: new Set(),
+            }).map(entry => entry.userId).join(",") === userB,
+          };
+          const calls: Array<{ userId: string; matrix: boolean }> = [];
+          const run = await runPendingCleanupQueue({
+            activeUserId: null,
+            entries: stored,
+            purge: async (userId, includeMatrixStores) => {
+              calls.push({ userId, matrix: includeMatrixStores });
+              return userId === userA ? [] : ["Lokale Notizen konnten nicht vollständig gelöscht werden"];
+            },
+          });
+          const remaining = listPendingCleanups();
+          const failed = remaining.find(entry => entry.userId === userB);
+          const runRules = {
+            runsWithoutSessionInOrder: calls.map(call => call.userId).join(",") === `${userA},${userB}`
+              && calls.every(call => call.matrix),
+            removesOnlyClean: !remaining.some(entry => entry.userId === userA)
+              && run.ran[0]?.removed === true && run.ran[1]?.removed === false,
+            keepsFailureWithAttempt: failed?.attempts === 1
+              && failed.lastProblems[0] === "Lokale Notizen konnten nicht vollständig gelöscht werden",
+          };
+          const all = { ...checks, ...runRules };
+          const failedChecks = Object.entries(all).filter(([, ok]) => !ok).map(([name]) => name);
+          const ok = failedChecks.length === 0;
+          return {
+            ok,
+            message: ok
+              ? "Die Nachbereinigung liegt als auftragsbezogene Warteschlange ohne Anmeldung vor, überspringt das aktive Konto, löscht nur mit sauberer Prüfung und hält Fehlversuche für den nächsten Start fest."
+              : `Ausstehende Nachbereinigung weicht ab: ${failedChecks.join(", ")}.`,
+            details: { checks: all, run },
+          };
+        } finally {
+          removePendingCleanup(userA);
+          removePendingCleanup(userB);
+          if (saved === null) localStorage.removeItem(PENDING_CLEANUP_STORAGE_KEY);
+          else localStorage.setItem(PENDING_CLEANUP_STORAGE_KEY, saved);
+        }
       },
     },
     {

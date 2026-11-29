@@ -228,17 +228,37 @@ einen **eigenen** BroadcastChannel `landtagsos:signout` (nicht den Notiz-Kanal):
 - **Nachbereinigung.** Der Merker `local_data_signout:<userId>` (nicht
   geheim, bleibt absichtlich liegen) hält die Abmeldung fest. Ein Tab, der das
   Ereignis verpasst hat (Suspended, bfcache, älterer Tab), liest ihn bei
-  `visibilitychange`, `focus` und `pageshow`: Liegt er innerhalb dieser Sitzung
-  und ist jünger als 24 h, läuft derselbe Ablauf wie bei der Kanalmeldung –
-  Sperre, Matrix trennen, Reste räumen, eigene Sitzung beenden.
+  `visibilitychange`, `focus` und `pageshow`: Wurde er seit dem Start dieser
+  Sitzung gesetzt, läuft derselbe Ablauf wie bei der Kanalmeldung – Sperre,
+  Matrix trennen, Reste räumen, eigene Sitzung beenden. Eine Zeitgrenze gibt es
+  nicht mehr; ein späterer Sitzungsstart macht einen alten Merker von selbst
+  unwirksam.
+- **Dauerhafte Warteschlange.** Ein Merker erreicht nur offene Tabs mit
+  bekanntem Konto. Deshalb steht jede ausstehende Bereinigung zusätzlich in
+  `local_data_cleanup_pending` (`pendingCleanup.ts`): Konto-ID, Zeitpunkt,
+  Grund (`signout`/`session-ended`), Versuche und die letzten Problemtexte –
+  keine Inhalte, höchstens zehn Einträge, bewusst ohne Kontozuordnung, damit
+  die Löschung sie stehen lässt. Eingetragen wird sie synchron zu Beginn der
+  Abmeldung und vor jedem `await` eines Sitzungsendes. `PendingCleanupRunner`
+  arbeitet sie nach dem Anwendungsstart genau einmal ab, sobald die Anmeldung
+  geklärt ist, und braucht dafür **keine** Sitzung: Löschen, gegen den Plan
+  prüfen, erst bei sauberem Ergebnis austragen; sonst Versuch und Probleme
+  festhalten und beim nächsten Start erneut versuchen. Das gerade angemeldete
+  Konto wird übersprungen (seine Bestände gehören zur laufenden Sitzung), und
+  der geräteweite Matrix-Schlüsselspeicher wird nur ohne Anmeldung gelöscht –
+  sonst könnte er zu einer anderen Person im selben Browserprofil gehören.
 
 Grenzen: Ohne BroadcastChannel (ältere Browser, eingebettete Ansichten) gibt es
 keine Bestätigungen und kein Warten; dann tragen Merker und `storage`-Ereignis
 die Abmeldung in die anderen Tabs, mit derselben Sperre und Sitzungsbeendigung.
 Ein `storage`-Ereignis kommt nur in anderen Tabs desselben Browserprofils an,
 nicht in einem Tab, der gerade eingefroren ist – den erreicht der Merker beim
-nächsten Sichtbarwerden. Ein
+nächsten Sichtbarwerden; startet der Browser erst Tage später wieder, trägt die
+Warteschlange die Bereinigung. Ein
 abgestürzter Tab kann nicht bestätigen – die Abmeldung wartet nur das Zeitlimit.
+Ohne Sitzung lässt sich ein Push-Abo nicht mehr serverseitig freigeben; die
+Warteschlange führt diesen Schritt nicht nach, weil sie ihn nicht autorisieren
+kann.
 Eine Sperre in einem Tab, der nie wieder aktiv wird, bleibt bis zum Schließen
 des Tabs bestehen; das ist gewollt, weil dieser Tab nichts mehr schreiben darf.
 Ein Abmelde-Ereignis wird nicht zurückgenommen: Haben andere Tabs bereits
@@ -644,7 +664,8 @@ Bereinigung (Abmeldung und „Lokale Kopie löschen“) entfernt deshalb auch:
 | Entwürfe im Wahlkreis-Editor | `election-editor-drafts:v1:<userId>` | Teilweise ausgefüllte Formulare. Werden entfernt; veröffentlichte Daten bleiben. |
 | Heutige Notiz-Nachfassungen | `quick-note-follow-ups:<userId>:<tenantId>:<tag>` | Werden entfernt; die Nachfassungen sind nur eine Tageshilfe. |
 | Selbsttest-Berichte | `selftest:runs:v2:<tenantId>:<userId>` | Enthalten Prüfnamen und Fehlermeldungen. Werden entfernt. |
-| Abmelde-Merker | `local_data_signout:<userId>` | Kein Geheimnis, nur ein Zeitstempel. Bleibt absichtlich liegen (max. 24 h), damit schlafende Tabs die Abmeldung nachholen können (R1c). |
+| Abmelde-Merker | `local_data_signout:<userId>` | Kein Geheimnis, nur ein Zeitstempel. Bleibt absichtlich liegen, damit schlafende Tabs die Abmeldung nachholen können; eine Zeitgrenze gibt es nicht (R1c). |
+| Ausstehende Nachbereinigung | `local_data_cleanup_pending` | Konto-ID, Zeitpunkt, Grund und Versuche, keine Inhalte. Bleibt ohne Anmeldung liegen und wird beim nächsten Start abgearbeitet (R1c); höchstens zehn Einträge. |
 | Schreibsperre (pro Tab) | `local_write_lock:<userId>` in `sessionStorage` | Kein Geheimnis, nur Grund und Zeitpunkt. Bleibt bis zur nächsten echten Anmeldung oder bis die Abmeldung scheitert; verhindert, dass ein Tab nach der Bereinigung weiter schreibt (R1c). |
 
 Regeln und Grenzen:

@@ -11,6 +11,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppHeadManager } from "@/components/navigation/AppHeadManager";
 import { SignOutCoordinator } from "@/features/privacy/SignOutCoordinator";
 import { SignOutCleanupNotice } from "@/features/privacy/SignOutCleanupNotice";
+import { PendingCleanupRunner } from "@/features/privacy/PendingCleanupRunner";
 import { WorkspaceViewProvider } from "@/contexts/WorkspaceViewContext";
 
 export const AppProviders = ({ children }: PropsWithChildren): React.JSX.Element => (
@@ -24,6 +25,7 @@ export const AppProviders = ({ children }: PropsWithChildren): React.JSX.Element
                 <TooltipProvider>
                   <AppHeadManager />
                   <SignOutCoordinator />
+                  <PendingCleanupRunner />
                   <SignOutCleanupNotice />
                   <WorkspaceViewProvider>{children}</WorkspaceViewProvider>
                 </TooltipProvider>

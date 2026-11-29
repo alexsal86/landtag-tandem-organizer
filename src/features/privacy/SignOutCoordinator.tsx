@@ -75,7 +75,7 @@ export function SignOutCoordinator(): null {
 
     const catchUp = async () => {
       const markerAt = localSignOutMarker(userId);
-      if (!shouldAdoptSignOut({ markerAt, sessionStartedAt: sessionStartedAt.current, now: Date.now() })) return;
+      if (!shouldAdoptSignOut({ markerAt, sessionStartedAt: sessionStartedAt.current })) return;
       const at = markerAt ?? Date.now();
       await adoptForeign({
         type: "signout-begin",

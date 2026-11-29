@@ -29,6 +29,7 @@ import { describeSessionMemoryReset } from "@/features/privacy/sessionMemoryRese
 import { buildSignOutCleanupReport, cleanupNeedsAttention, retrySignOutCleanupReport, type SignOutCleanupReport } from "@/features/privacy/signOutCleanupReport";
 import { planSessionRemoval, planSessionTracking, readDeviceId, sessionIdFromAccessToken, type SessionIdentity } from "@/features/privacy/sessionIdentity";
 import { noteActiveSessionUser } from "@/features/privacy/syncSessionState";
+import { enqueuePendingCleanup, removePendingCleanup } from "@/features/privacy/pendingCleanup";
 
 interface AuthContextType {
   user: User | null;
@@ -160,6 +161,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
         return;
       }
       sessionEndCleanupRunning.current = true;
+      // Der Auftrag überlebt diese Sitzung und wird beim nächsten Start
+      // abgearbeitet, falls die Bereinigung hier nicht vollständig gelingt.
+      enqueuePendingCleanup(endedUserId, "session-ended");
       try {
         const before = listLocalDataKeys();
         const usesMatrix = before.some(
@@ -225,6 +229,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
           loss: result.loss,
         });
         if (cleanupNeedsAttention(report)) setSignOutCleanup(report);
+        // Der Auftrag ist auch dann erledigt, wenn nur verworfene Änderungen
+        // gemeldet werden; offen bleibt er allein bei Resten oder Problemen.
+        if (report.resolved) removePendingCleanup(endedUserId);
       } catch (error: unknown) {
         debugConsole.error("Sitzungsende: Aufräumen fehlgeschlagen:", error);
       } finally {
@@ -311,6 +318,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
     // Das `SIGNED_OUT` dieser Abmeldung gehört zum regulären Ablauf; der räumt
     // selbst auf und darf nicht zusätzlich das Sitzungsende-Aufräumen starten.
     deliberateSignOut.current = true;
+    // Schon vor dem ersten `await` festhalten: Auch wenn dieser Tab danach
+    // geschlossen wird, arbeitet der nächste Anwendungsstart den Auftrag ab.
+    if (activeUser?.id) enqueuePendingCleanup(activeUser.id, "signout");
     if (activeUser?.email) {
       logAuditEvent({
         action: AuditActions.LOGOUT,
@@ -435,6 +445,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
       if (activeUser?.id && cleanupNeedsAttention(cleanupReport)) {
         setSignOutCleanup(cleanupReport);
       }
+      if (activeUser?.id && cleanupReport.resolved) removePendingCleanup(activeUser.id);
       sessionEnded = result.sessionEnded && !result.sessionError;
       if (result.sessionError) {
         throw new Error(result.sessionError);
@@ -462,7 +473,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
     const problems = cleanup.notesError
       ? [`Lokale Notizen konnten nicht vollständig gelöscht werden: ${cleanup.notesError}`]
       : [];
-    setSignOutCleanup(retrySignOutCleanupReport(report, { after: listLocalDataKeys(), problems }));
+    const next = retrySignOutCleanupReport(report, { after: listLocalDataKeys(), problems });
+    setSignOutCleanup(next);
+    if (next.resolved) removePendingCleanup(report.userId);
   };
 
   const dismissSignOutCleanup = (): void => setSignOutCleanup(null);
