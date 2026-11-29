@@ -1,6 +1,6 @@
 # Security Function Matrix
 
-Stand: 2026-11-28
+Stand: 2026-11-29
 
 Diese Matrix klassifiziert alle Supabase Edge Functions nach Sicherheitsmodell.
 
@@ -38,6 +38,7 @@ Diese Matrix klassifiziert alle Supabase Edge Functions nach Sicherheitsmodell.
 | register-mobile-push-token | true | authenticated | Authorization-Header und auth.getUser mit 401; registriert oder entfernt Push-Token ausschließlich für das eigene Konto |
 | selftest-backup-pointer | true | internal-scheduled | Service-Role-Prüfung (requireServiceRole); setzt ausschließlich den Backup-Zeiger über die Management-API |
 | social-planner-reminders | true | internal-scheduled | Service-Role-Prüfung (requireServiceRole); erzeugt Erinnerungen im Social-Planer, nur Scheduler |
+| revoke-matrix-access | false | internal-scheduled | Gemeinsames Secret (`MATRIX_REVOCATION_SECRET`, Header `x-revocation-secret`) oder Service-Role; arbeitet ausschließlich `matrix_revocation_outbox` ab, keine Client-Aufrufe |
 | submit-poll-response-by-token | true | authenticated | Öffentlich erreichbarer Teilnehmer-Endpunkt: Plattform-JWT (Anon-Key) plus Teilnehmer-Token im Body, das gegen poll_participants geprüft wird; schreibt nur eigene Antworten |
 | sync-dossier-external-sources | true | internal-scheduled | Interne Aufrufe mit x-automation-secret, direkte Aufrufe nur mit requireAuth; aktualisiert Dossier-Quellen, keine freie Zielwahl |
 | transcribe-voice-note | true | authenticated | Authorization-Header und auth.getUser mit 401; Transkription nur für angemeldete Nutzer |

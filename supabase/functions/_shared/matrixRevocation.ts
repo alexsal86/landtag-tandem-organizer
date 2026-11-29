@@ -149,6 +149,41 @@ export async function revokeMatrixAccessForUser(input: {
   return { revoked, alreadyInvalid, failed, keptRows, outcomes };
 }
 
+export type MatrixRevocationQueueDecision = {
+  /** `true`: nichts mehr zu sperren – die Anforderung darf geschlossen werden. */
+  resolve: boolean;
+  /** Grund für den nächsten Versuch; `null`, wenn geschlossen wird. */
+  error: string | null;
+};
+
+/**
+ * Ergebnis eines Sperrversuchs für die Outbox (`matrix_revocation_outbox`).
+ *
+ * Geschlossen wird erst, wenn keine Zugangszeile mehr liegen bleibt. Ein
+ * nicht erreichbarer Homeserver, eine fehlgeschlagene Abmeldung oder ein
+ * Fehler beim Auflisten halten die Anforderung offen – der nächste Lauf
+ * versucht es erneut, statt den Token still gültig zu lassen.
+ */
+export function planMatrixRevocationQueueOutcome(input: {
+  report?: MatrixRevocationReport | null;
+  error?: string | null;
+}): MatrixRevocationQueueDecision {
+  const failure = (input.error ?? "").trim();
+  if (failure) return { resolve: false, error: failure };
+  const report = input.report;
+  if (!report) return { resolve: false, error: "Kein Sperrbericht" };
+  if (report.keptRows === 0 && report.failed === 0) return { resolve: true, error: null };
+  const failures = report.outcomes
+    .filter(outcome => outcome.status === "failed")
+    .map(outcome => `${outcome.tenantId}: ${outcome.error ?? "unbekannter Fehler"}`);
+  return {
+    resolve: false,
+    error: failures.length > 0
+      ? failures.join("; ")
+      : `${report.keptRows} Matrix-Zugangszeile(n) blieben liegen`,
+  };
+}
+
 export type LegacyMatrixCredentialStore = {
   /** Alle Zeilen mit `legacy_exposed = true`, kontoübergreifend. */
   listExposed: () => Promise<MatrixCredentialRow[]>;

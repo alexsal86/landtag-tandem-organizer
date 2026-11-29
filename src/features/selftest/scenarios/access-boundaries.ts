@@ -2,7 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { canDecide } from "@/features/appointment-requests/logic";
 import { scopeTenantUrl } from "@/integrations/supabase/tenantScopeFetch";
 import { resolveTenantMembership, canForceCalendarResync } from "../../../../supabase/functions/_shared/tenant-policy";
-import { classifyMatrixLogout, matrixLogoutAllUrl, revokeLegacyExposedMatrixAccess, revokeMatrixAccessForUser, shouldDeleteMatrixCredential, type MatrixCredentialRow } from "../../../../supabase/functions/_shared/matrixRevocation";
+import { classifyMatrixLogout, matrixLogoutAllUrl, planMatrixRevocationQueueOutcome, revokeLegacyExposedMatrixAccess, revokeMatrixAccessForUser, shouldDeleteMatrixCredential, type MatrixCredentialRow } from "../../../../supabase/functions/_shared/matrixRevocation";
 import { matrixCredentialNeedsReauth, matrixCredentialUsable } from "@/features/privacy/matrixCredentialTrust";
 import { mayClearSessionTable, sessionRevocationOutcome, sessionRevocationRequest } from "../../../../supabase/functions/_shared/sessionRevocation";
 import { SELFTEST_PREFIX } from "../runner";
@@ -13,7 +13,7 @@ export const accessBoundariesScenario: TestScenario = {
   id: "access-boundaries", title: "Zugriffsschutz (Bürogrenzen und Entscheiderrolle)",
   description: "Prüft Schreibsperren mit der aktuellen Anmeldung und die Entscheidung einer Terminanfrage gemäß der tatsächlichen Rolle.",
   features: ["appointment-requests", "permissions"], touches: ["appointment_requests"],
-  checks: ["Fachdatenabfragen werden zentral auf das aktive Büro begrenzt", "Schreibversuch mit fremder Büro-ID scheitert am Client-Schutz oder an RLS", "Unberechtigte Rolle darf nicht entscheiden", "Berechtigte Rolle darf ablehnen", "Matrix-Zugangstoken ist nur für die eigene user_id lesbar", "Gelesene Matrix-Zugangsdaten liegen nur in Büros mit aktiver Mitgliedschaft", "Ausscheiden meldet den Matrix-Zugang am Homeserver ab und entfernt erst danach die Zeile", "Von allen Geräten abmelden widerruft über das JWT und meldet Erfolg erst nach Bestätigung", "Altbestand der Matrix-Tokens wird nicht mehr verwendet und kontrolliert widerrufen"],
+  checks: ["Fachdatenabfragen werden zentral auf das aktive Büro begrenzt", "Schreibversuch mit fremder Büro-ID scheitert am Client-Schutz oder an RLS", "Unberechtigte Rolle darf nicht entscheiden", "Berechtigte Rolle darf ablehnen", "Matrix-Zugangstoken ist nur für die eigene user_id lesbar", "Gelesene Matrix-Zugangsdaten liegen nur in Büros mit aktiver Mitgliedschaft", "Ausscheiden meldet den Matrix-Zugang am Homeserver ab, entfernt erst danach die Zeile und wiederholt fehlgeschlagene Sperrungen", "Von allen Geräten abmelden widerruft über das JWT und meldet Erfolg erst nach Bestätigung", "Altbestand der Matrix-Tokens wird nicht mehr verwendet und kontrolliert widerrufen"],
   limitations: ["Getestet wird die aktuelle Rolle. Für die vollständige Rollenmatrix mit beiden Testkonten ausführen.", "Lesetrennung zweier existierender Büros erfordert eine separate Testumgebung mit zwei Konten."],
   steps: [
     {
@@ -139,6 +139,15 @@ export const accessBoundariesScenario: TestScenario = {
           },
           fetchImpl: (async () => { throw new Error("Homeserver nicht erreichbar"); }) as unknown as typeof fetch,
         });
+        // Der Scheduler-Lauf schließt die Sperranforderung erst, wenn nichts
+        // mehr liegt; ein nicht erreichbarer Homeserver bleibt offen für einen
+        // neuen Versuch (statt nur protokolliert zu werden).
+        const queue = {
+          cleanResolves: planMatrixRevocationQueueOutcome({ report: scoped }).resolve,
+          failureStaysOpen: !planMatrixRevocationQueueOutcome({ report: failedRun }).resolve,
+          failureNamesReason: (planMatrixRevocationQueueOutcome({ report: failedRun }).error ?? "").includes("Homeserver nicht erreichbar"),
+          errorStaysOpen: !planMatrixRevocationQueueOutcome({ error: "Datenbank nicht erreichbar" }).resolve,
+        };
         const checks = {
           ...url,
           ...classification,
@@ -146,15 +155,16 @@ export const accessBoundariesScenario: TestScenario = {
           onlyLeftTenant: scoped.revoked === 1 && scoped.failed === 0 && removed.join(",") === "t-buero",
           tokenFromRow: calls.length === 1 && calls[0].includes("Bearer tok-buero"),
           failedKeepsCredential: failedRun.failed === 1 && failedRun.keptRows === 1 && removedFailed.length === 0,
+          ...queue,
         };
         const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
         const ok = failedChecks.length === 0;
         return {
           ok,
           message: ok
-            ? "Ausscheiden meldet nur den Matrix-Zugang des Arbeitsbereichs am Homeserver ab, entfernt nur gesperrte Zeilen und lässt fehlgeschlagene für einen neuen Versuch liegen."
+            ? "Ausscheiden meldet nur den Matrix-Zugang des Arbeitsbereichs am Homeserver ab, entfernt nur gesperrte Zeilen, lässt fehlgeschlagene für einen neuen Versuch liegen und schließt die Sperranforderung erst, wenn nichts mehr offen ist."
             : `Matrix-Sperrung beim Ausscheiden weicht ab: ${failedChecks.join(", ")}.`,
-          details: { checks, scoped, failedRun },
+          details: { checks, scoped, failedRun, queue },
         };
       },
     },

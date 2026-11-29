@@ -218,6 +218,7 @@
   "map_routes",
   "matrix_bot_logs",
   "matrix_morning_settings",
+  "matrix_revocation_outbox",
   "matrix_subscriptions",
   "matrix_widget_callback_requests",
   "matrix_widget_improvement_triggers",

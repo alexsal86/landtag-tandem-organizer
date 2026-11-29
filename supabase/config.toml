@@ -254,6 +254,11 @@ verify_jwt = true
 [functions.social-planner-reminders]
 verify_jwt = true
 
+# Scheduler-Aufruf mit gemeinsamem Secret (x-revocation-secret) oder Service-Role;
+# siehe docs/security-function-matrix.md (internal-scheduled).
+[functions.revoke-matrix-access]
+verify_jwt = false
+
 [functions.submit-poll-response-by-token]
 verify_jwt = true
 

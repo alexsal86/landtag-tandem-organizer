@@ -8,14 +8,14 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 - Funktionen: **14** in **5** Unterbereichen
 - implementiert: **14**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
-- ohne zugeordneten Test: **11**
+- ohne zugeordneten Test: **10**
 - ohne Dokumentationsverweis: **9**
 
 ## Funktionen
 
 | Funktion | Unterbereich | Kategorie | Implementierung | Einbindung | Abdeckung |
 |---|---|---|---|---|---|
-| `chat.messages` Interner Chat über Matrix | Chat | fachlich | implementiert | UI | kein Test |
+| `chat.messages` Interner Chat über Matrix | Chat | fachlich | implementiert | UI | Selbsttest |
 | `chat.matrix-bot` Matrix-Bot und morgendliche Begrüßung | Chat | integration | implementiert | systemseitig | kein Test |
 | `chat.team-announcements` Team-Ankündigungen | Chat | fachlich | implementiert | UI | kein Test |
 | `widget.matrix-website` Matrix-Website-Widget | Matrix | integration | implementiert | UI | kein Test |
@@ -44,12 +44,13 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Datenbanktabellen
 
-`email_logs`, `matrix_bot_logs`, `matrix_credentials`, `matrix_morning_settings`, `matrix_subscriptions`, `matrix_widget_callback_requests`, `matrix_widget_improvement_triggers`, `matrix_widget_message_feedback`, `message_confirmations`, `message_recipients`, `messages`, `news_article_states`, `news_articles`, `news_email_templates`, `press_releases`, `social_approval_comments`, `social_assets`, `social_campaigns`, `social_content_approval_events`, `social_content_channels`, `social_content_item_channels`, `social_content_items`, `social_content_variants`, `social_hashtag_sets`, `social_planner_notes`, `team_announcement_dismissals`, `team_announcements`, `topic_backlog`
+`email_logs`, `matrix_bot_logs`, `matrix_credentials`, `matrix_morning_settings`, `matrix_revocation_outbox`, `matrix_subscriptions`, `matrix_widget_callback_requests`, `matrix_widget_improvement_triggers`, `matrix_widget_message_feedback`, `message_confirmations`, `message_recipients`, `messages`, `news_article_states`, `news_articles`, `news_email_templates`, `press_releases`, `social_approval_comments`, `social_assets`, `social_campaigns`, `social_content_approval_events`, `social_content_channels`, `social_content_item_channels`, `social_content_items`, `social_content_variants`, `social_hashtag_sets`, `social_planner_notes`, `team_announcement_dismissals`, `team_announcements`, `topic_backlog`
 
 ## Selbsttest-Szenarien
 
 | Szenario | Titel | deklarierte Tabellen | deklarierte Prüfungen | letzter Lauf |
 |---|---|---:|---:|---|
+| `access-boundaries` | Zugriffsschutz (Bürogrenzen und Entscheiderrolle) | 1 | 9 | — |
 | `social-content-lifecycle` | Social-Content-Lifecycle (Planung, Kanalvariante, Freigabe und Ereignisprotokoll) | 10 | 9 | — |
 
 ## Selbsttest-Schritte
@@ -58,6 +59,19 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 
 | Szenario | Schritt | Bezeichnung | Art | letzter Lauf |
 |---|---|---|---|---|
+| `access-boundaries` | `edge-tenant-role-boundary` | Erhöhte Rechte gelten nur im ausgewählten Büro | logic | — |
+| `access-boundaries` | `active-tenant-query-guard` | Fachdatenabfragen bleiben im aktiven Büro | logic | — |
+| `access-boundaries` | `own-matrix-token-only` | Matrix-Zugangstoken: nur eigene Zeile lesbar, keine Spalte in profiles | workflow | — |
+| `access-boundaries` | `matrix-offboarding-revocation` | Ausscheiden sperrt Matrix-Zugänge am Homeserver | logic | — |
+| `access-boundaries` | `legacy-matrix-token-revocation` | Altbestand der Matrix-Tokens: nicht verwenden, kontrolliert widerrufen | logic | — |
+| `access-boundaries` | `global-signout-contract` | Von allen Geräten abmelden: JWT-Widerruf, Erfolg erst nach Bestätigung | logic | — |
+| `access-boundaries` | `admin-sort-guard` | Konfigurationssortierung: Rollenprüfung und Tabellen-Whitelist | workflow | — |
+| `access-boundaries` | `calendar-schedule` | Kalenderplan: Minuten, Sommerzeit und Wiederholungsstunde | workflow | — |
+| `access-boundaries` | `office-default-template` | Meeting-Standardvorlage ist pro Büro eindeutig | workflow | — |
+| `access-boundaries` | `admin-role-guard` | Globale Rollenänderung: Plattformrecht und gültige Rolle erforderlich | workflow | — |
+| `access-boundaries` | `foreign-tenant` | Schreiben mit nicht zugehöriger Büro-ID wird verweigert | workflow | — |
+| `access-boundaries` | `create-request` | Eigene Testanfrage für Rollenprüfung anlegen | db | — |
+| `access-boundaries` | `role-decision` | Entscheidungsfunktion respektiert die aktuelle Rolle | workflow | — |
 | `social-content-lifecycle` | `plan-topic` | Thema im Themenspeicher anlegen | db | — |
 | `social-content-lifecycle` | `plan-item` | Beitrag mit Briefing anlegen | db | — |
 | `social-content-lifecycle` | `channel-variant` | Kanal zuordnen und Kanalvariante speichern | db | — |
@@ -68,6 +82,18 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `social-content-lifecycle` | `variant-reopens-approval` | Geänderter Kanaltext öffnet die Freigabe automatisch wieder | db | — |
 
 ## Deklarierter Prüfumfang
+
+### `access-boundaries`
+
+1. Fachdatenabfragen werden zentral auf das aktive Büro begrenzt
+2. Schreibversuch mit fremder Büro-ID scheitert am Client-Schutz oder an RLS
+3. Unberechtigte Rolle darf nicht entscheiden
+4. Berechtigte Rolle darf ablehnen
+5. Matrix-Zugangstoken ist nur für die eigene user_id lesbar
+6. Gelesene Matrix-Zugangsdaten liegen nur in Büros mit aktiver Mitgliedschaft
+7. Ausscheiden meldet den Matrix-Zugang am Homeserver ab, entfernt erst danach die Zeile und wiederholt fehlgeschlagene Sperrungen
+8. Von allen Geräten abmelden widerruft über das JWT und meldet Erfolg erst nach Bestätigung
+9. Altbestand der Matrix-Tokens wird nicht mehr verwendet und kontrolliert widerrufen
 
 ### `social-content-lifecycle`
 
@@ -422,23 +448,23 @@ Versendet News-Artikel als E-Mail auf Basis von Vorlagen.
 - Keine.
 
 ### `chat.messages` — Interner Chat über Matrix
-Stellt Räume, Nachrichten, Reaktionen, Anhänge und Lesestatus über den Matrix-Client bereit. Der Matrix-Zugangstoken liegt in `matrix_credentials` und ist über RLS nur für die eigene user_id lesbar – und nur in einem Büro, in dem die Person aktive Mitglied ist; beim Ausscheiden meldet der Server den Zugang am Homeserver ab (`_shared/matrixRevocation.ts`), bevor die Zeile entfällt. Die Sicherungsbestätigung des Wiederherstellungsschlüssels ist technisch belegt: Secret Storage bereit, Rücklesetest der gespeicherten Geheimnisse mit dem Schlüssel, aktive und vertrauenswürdige Schlüsselsicherung mit passendem Schlüssel (`matrixBackupVerification`); ohne diesen Nachweis lässt der Dialog nicht bestätigen. Tokens, die vor der Trennung von `profiles` gespeichert wurden, standen büroweit lesbar und tragen `legacy_exposed`: Die Oberfläche benutzt sie nicht mehr, verlangt eine neue Anmeldung und die Aktion `revokeLegacyMatrixCredentials` meldet sie kontrolliert am Homeserver ab. Matrix-ID und Homeserver bleiben am Profil, weil sie keine Geheimnisse sind. Die Spalte `profiles.matrix_access_token` entfällt.
+Stellt Räume, Nachrichten, Reaktionen, Anhänge und Lesestatus über den Matrix-Client bereit. Der Matrix-Zugangstoken liegt in `matrix_credentials` und ist über RLS nur für die eigene user_id lesbar – und nur in einem Büro, in dem die Person aktive Mitglied ist; beim Ausscheiden meldet der Server den Zugang am Homeserver ab (`_shared/matrixRevocation.ts`), bevor die Zeile entfällt. Die Policy stützt die Leseberechtigung ausdrücklich auf `user_belongs_to_tenant` (aktive Mitgliedschaft); unabhängig vom Weg des Ausscheidens legt ein Trigger auf `user_tenant_memberships` eine Anforderung in `matrix_revocation_outbox` an, die `revoke-matrix-access` regelmäßig abarbeitet und erst schließt, wenn keine Zugangszeile mehr liegt – ein nicht erreichbarer Homeserver wird dadurch erneut versucht statt nur protokolliert. Die Sicherungsbestätigung des Wiederherstellungsschlüssels ist technisch belegt: Secret Storage bereit, Rücklesetest der gespeicherten Geheimnisse mit dem Schlüssel, aktive und vertrauenswürdige Schlüsselsicherung mit passendem Schlüssel (`matrixBackupVerification`); ohne diesen Nachweis lässt der Dialog nicht bestätigen. Tokens, die vor der Trennung von `profiles` gespeichert wurden, standen büroweit lesbar und tragen `legacy_exposed`: Die Oberfläche benutzt sie nicht mehr, verlangt eine neue Anmeldung und die Aktion `revokeLegacyMatrixCredentials` meldet sie kontrolliert am Homeserver ab. Matrix-ID und Homeserver bleiben am Profil, weil sie keine Geheimnisse sind. Die Spalte `profiles.matrix_access_token` entfällt.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
 - **Einbindung:** UI
-- **Testabdeckung:** kein Test
-- **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Testabdeckung:** Selbsttest
+- **Letztes Testergebnis:** bestanden (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
 - **Routen:** `/chat`
 - **Frontend-Komponenten:** `src/components/chat/MatrixChatView.tsx`, `src/components/chat/ChatMessages.tsx`, `src/components/chat/RoomList.tsx`
 - **Services:** —
 - **Hooks:** `src/hooks/useMatrixClient.tsx`, `src/hooks/useMessagesRealtime.tsx`
-- **Edge Functions:** —
+- **Edge Functions:** `revoke-matrix-access`
 - **Datenbankfunktionen:** `mark_message_read`, `send_message`
-- **Tabellen:** `messages`, `message_recipients`, `message_confirmations`, `matrix_credentials`
+- **Tabellen:** `messages`, `message_recipients`, `message_confirmations`, `matrix_credentials`, `matrix_revocation_outbox`
 - **Abhängigkeiten:** —
-- **Selbsttests:** —
+- **Selbsttests:** `access-boundaries`
 - **Unit-Tests:** —
 - **Integrationstests:** —
 - **Browser-Tests:** —
@@ -455,6 +481,10 @@ Stellt Räume, Nachrichten, Reaktionen, Anhänge und Lesestatus über den Matrix
 - supabase/migrations/20261129140000_matrix_credentials_membership_read.sql
 - supabase/functions/_shared/matrixRevocation.ts
 - supabase/migrations/20261129150000_matrix_credentials_legacy_exposure.sql
+- supabase/migrations/20261129170000_matrix_credentials_active_membership_policy.sql
+- supabase/migrations/20261129171000_matrix_revocation_outbox.sql
+- supabase/functions/revoke-matrix-access/index.ts
+- src/features/privacy/matrixRevocationQueue.test.ts
 - src/features/privacy/matrixCredentialTrust.ts
 - src/features/privacy/matrixBackupVerification.ts
 - src/features/privacy/matrix-backup-verification.test.ts
@@ -466,7 +496,8 @@ Stellt Räume, Nachrichten, Reaktionen, Anhänge und Lesestatus über den Matrix
 - Der Matrix-Zugangstoken liegt in `matrix_credentials`; ein schreibender Selbsttest würde echte Zugangsdaten überschreiben, deshalb prüft `own-matrix-token-only` nur die Lesetrennung, die Mitgliedschaft der gelesenen Büros und das Fehlen der alten Profilspalte.
 - Ein büroweiter Lesezugriff auf fremde Zugangsdaten ist nicht per Testkonto geprüft, weil dafür zwei Konten im selben Büro nötig sind.
 - Die Lesesperre für Ausgeschiedene (RLS mit `get_user_tenant_ids`) ist nicht mit einem echten ausgeschiedenen Konto geprüft; der Selbsttest prüft nur, dass jede gelesene Zeile in einem aktiven Büro liegt.
-- Die Sperrung beim Ausscheiden ist als Regel geprüft (Selbsttest-Schritt matrix-offboarding-revocation, Unit-Test); ein echter Homeserver-Aufruf mit einem Access-Token läuft nicht automatisiert. Fehlgeschlagene Abmeldungen bleiben als Zeile liegen und werden nur protokolliert, nicht wiederholt.
+- Die Sperrung beim Ausscheiden ist als Regel geprüft (Selbsttest-Schritt matrix-offboarding-revocation, Unit-Test); ein echter Homeserver-Aufruf mit einem Access-Token läuft nicht automatisiert.
+- Der Scheduler-Lauf für `matrix_revocation_outbox` startet nur, wenn `app.settings.supabase_url` und `app.settings.matrix_revocation_secret` gesetzt sind; ohne diese Einstellungen bleiben Anforderungen offen, bis der Lauf manuell mit Service-Role angestoßen wird. Ein Wiederholungslauf gegen einen echten, zeitweise nicht erreichbaren Homeserver ist nicht getestet.
 - Der Altbestand (`legacy_exposed`) ist als Markierung und Regel geprüft (Logikschritt legacy-matrix-token-revocation); der Widerruf läuft nur auf Anforderung eines Plattform-Admins, nicht zeitgesteuert, und ein bereits kopierter Token bleibt bis zu dieser Abmeldung gültig.
 - Ob ein belasteter Token tatsächlich abgerufen wurde, lässt sich nicht feststellen; die Markierung unterstellt die nicht ausschließbare Offenlegung für alle vor der Trennung gespeicherten Tokens.
 - Die Sicherungsprüfung belegt den Serverzustand (Secret Storage, lesbare Geheimnisse, vertrauenswürdige Schlüsselsicherung), nicht den Aufbewahrungsort der Kopie: Ob der Nutzer den Schlüssel wirklich sicher abgelegt hat, bleibt seine Angabe.

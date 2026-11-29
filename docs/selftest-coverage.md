@@ -4,7 +4,7 @@ _Auto-generiert mit `npm run update:selftest-coverage`._
 
 Quelle: `src/integrations/supabase/types.ts`. Die Angaben beschreiben deklarierte Prüfumfänge, keine erfolgreichen Testläufe und keine Code-Coverage.
 
-Von 372 Tabellen haben 116 ein registriertes Szenario; 4 sind noch nicht eingeordnet. 252 sind befristet ausgenommen, davon 112 als Ausbau offen und 140 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
+Von 373 Tabellen haben 116 ein registriertes Szenario; 5 sind noch nicht eingeordnet. 252 sind befristet ausgenommen, davon 112 als Ausbau offen und 140 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
 
 ## Szenarien
 
@@ -273,6 +273,7 @@ Von 372 Tabellen haben 116 ein registriertes Szenario; 4 sind noch nicht eingeor
 | `map_routes` | Ausstehend bis 2027-03-31 | — |
 | `matrix_bot_logs` | Ausgenommen bis 2027-06-30 | — |
 | `matrix_morning_settings` | Ausgenommen bis 2027-06-30 | — |
+| `matrix_revocation_outbox` | Einordnung fehlt | — |
 | `matrix_subscriptions` | Ausgenommen bis 2027-06-30 | — |
 | `matrix_widget_callback_requests` | Ausgenommen bis 2027-06-30 | — |
 | `matrix_widget_improvement_triggers` | Ausgenommen bis 2027-06-30 | — |
@@ -451,7 +452,6 @@ Diese implementierten Fachfunktionen haben laut Funktionskatalog keine Selbsttes
 
 | Funktion | Name | Bereich | Tabellen |
 |---|---|---|---|
-| `chat.messages` | Interner Chat über Matrix | kommunikation | messages, message_recipients, message_confirmations, matrix_credentials |
 | `chat.team-announcements` | Team-Ankündigungen | kommunikation | team_announcements, team_announcement_dismissals |
 | `dossiers.capture-radar` | Schnellerfassung und Mein Radar | organisation | dossiers, dossier_entries |
 | `dossiers.entries` | Dossier-Einträge und Timeline | organisation | dossier_entries, dossiers |

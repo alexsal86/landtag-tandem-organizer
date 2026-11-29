@@ -362,12 +362,12 @@
       "id": "chat.messages",
       "subarea": "Chat",
       "name": "Interner Chat über Matrix",
-      "description": "Stellt Räume, Nachrichten, Reaktionen, Anhänge und Lesestatus über den Matrix-Client bereit. Der Matrix-Zugangstoken liegt in `matrix_credentials` und ist über RLS nur für die eigene user_id lesbar – und nur in einem Büro, in dem die Person aktive Mitglied ist; beim Ausscheiden meldet der Server den Zugang am Homeserver ab (`_shared/matrixRevocation.ts`), bevor die Zeile entfällt. Die Sicherungsbestätigung des Wiederherstellungsschlüssels ist technisch belegt: Secret Storage bereit, Rücklesetest der gespeicherten Geheimnisse mit dem Schlüssel, aktive und vertrauenswürdige Schlüsselsicherung mit passendem Schlüssel (`matrixBackupVerification`); ohne diesen Nachweis lässt der Dialog nicht bestätigen. Tokens, die vor der Trennung von `profiles` gespeichert wurden, standen büroweit lesbar und tragen `legacy_exposed`: Die Oberfläche benutzt sie nicht mehr, verlangt eine neue Anmeldung und die Aktion `revokeLegacyMatrixCredentials` meldet sie kontrolliert am Homeserver ab. Matrix-ID und Homeserver bleiben am Profil, weil sie keine Geheimnisse sind. Die Spalte `profiles.matrix_access_token` entfällt.",
+      "description": "Stellt Räume, Nachrichten, Reaktionen, Anhänge und Lesestatus über den Matrix-Client bereit. Der Matrix-Zugangstoken liegt in `matrix_credentials` und ist über RLS nur für die eigene user_id lesbar – und nur in einem Büro, in dem die Person aktive Mitglied ist; beim Ausscheiden meldet der Server den Zugang am Homeserver ab (`_shared/matrixRevocation.ts`), bevor die Zeile entfällt. Die Policy stützt die Leseberechtigung ausdrücklich auf `user_belongs_to_tenant` (aktive Mitgliedschaft); unabhängig vom Weg des Ausscheidens legt ein Trigger auf `user_tenant_memberships` eine Anforderung in `matrix_revocation_outbox` an, die `revoke-matrix-access` regelmäßig abarbeitet und erst schließt, wenn keine Zugangszeile mehr liegt – ein nicht erreichbarer Homeserver wird dadurch erneut versucht statt nur protokolliert. Die Sicherungsbestätigung des Wiederherstellungsschlüssels ist technisch belegt: Secret Storage bereit, Rücklesetest der gespeicherten Geheimnisse mit dem Schlüssel, aktive und vertrauenswürdige Schlüsselsicherung mit passendem Schlüssel (`matrixBackupVerification`); ohne diesen Nachweis lässt der Dialog nicht bestätigen. Tokens, die vor der Trennung von `profiles` gespeichert wurden, standen büroweit lesbar und tragen `legacy_exposed`: Die Oberfläche benutzt sie nicht mehr, verlangt eine neue Anmeldung und die Aktion `revokeLegacyMatrixCredentials` meldet sie kontrolliert am Homeserver ab. Matrix-ID und Homeserver bleiben am Profil, weil sie keine Geheimnisse sind. Die Spalte `profiles.matrix_access_token` entfällt.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
-      "coverage": "keine",
-      "testResult": "nicht-ausgefuehrt",
+      "coverage": "selftest",
+      "testResult": "bestanden",
       "evidence": [
         "src/components/chat/MatrixChatView.tsx",
         "src/hooks/useMatrixClient.tsx",
@@ -378,6 +378,10 @@
         "supabase/migrations/20261129140000_matrix_credentials_membership_read.sql",
         "supabase/functions/_shared/matrixRevocation.ts",
         "supabase/migrations/20261129150000_matrix_credentials_legacy_exposure.sql",
+        "supabase/migrations/20261129170000_matrix_credentials_active_membership_policy.sql",
+        "supabase/migrations/20261129171000_matrix_revocation_outbox.sql",
+        "supabase/functions/revoke-matrix-access/index.ts",
+        "src/features/privacy/matrixRevocationQueue.test.ts",
         "src/features/privacy/matrixCredentialTrust.ts",
         "src/features/privacy/matrixBackupVerification.ts",
         "src/features/privacy/matrix-backup-verification.test.ts",
@@ -403,7 +407,14 @@
         "messages",
         "message_recipients",
         "message_confirmations",
-        "matrix_credentials"
+        "matrix_credentials",
+        "matrix_revocation_outbox"
+      ],
+      "edgeFunctions": [
+        "revoke-matrix-access"
+      ],
+      "scenarios": [
+        "access-boundaries"
       ],
       "roles": [
         "abgeordneter",
@@ -419,7 +430,8 @@
         "Der Matrix-Zugangstoken liegt in `matrix_credentials`; ein schreibender Selbsttest würde echte Zugangsdaten überschreiben, deshalb prüft `own-matrix-token-only` nur die Lesetrennung, die Mitgliedschaft der gelesenen Büros und das Fehlen der alten Profilspalte.",
         "Ein büroweiter Lesezugriff auf fremde Zugangsdaten ist nicht per Testkonto geprüft, weil dafür zwei Konten im selben Büro nötig sind.",
         "Die Lesesperre für Ausgeschiedene (RLS mit `get_user_tenant_ids`) ist nicht mit einem echten ausgeschiedenen Konto geprüft; der Selbsttest prüft nur, dass jede gelesene Zeile in einem aktiven Büro liegt.",
-        "Die Sperrung beim Ausscheiden ist als Regel geprüft (Selbsttest-Schritt matrix-offboarding-revocation, Unit-Test); ein echter Homeserver-Aufruf mit einem Access-Token läuft nicht automatisiert. Fehlgeschlagene Abmeldungen bleiben als Zeile liegen und werden nur protokolliert, nicht wiederholt.",
+        "Die Sperrung beim Ausscheiden ist als Regel geprüft (Selbsttest-Schritt matrix-offboarding-revocation, Unit-Test); ein echter Homeserver-Aufruf mit einem Access-Token läuft nicht automatisiert.",
+        "Der Scheduler-Lauf für `matrix_revocation_outbox` startet nur, wenn `app.settings.supabase_url` und `app.settings.matrix_revocation_secret` gesetzt sind; ohne diese Einstellungen bleiben Anforderungen offen, bis der Lauf manuell mit Service-Role angestoßen wird. Ein Wiederholungslauf gegen einen echten, zeitweise nicht erreichbaren Homeserver ist nicht getestet.",
         "Der Altbestand (`legacy_exposed`) ist als Markierung und Regel geprüft (Logikschritt legacy-matrix-token-revocation); der Widerruf läuft nur auf Anforderung eines Plattform-Admins, nicht zeitgesteuert, und ein bereits kopierter Token bleibt bis zu dieser Abmeldung gültig.",
         "Ob ein belasteter Token tatsächlich abgerufen wurde, lässt sich nicht feststellen; die Markierung unterstellt die nicht ausschließbare Offenlegung für alle vor der Trennung gespeicherten Tokens.",
         "Die Sicherungsprüfung belegt den Serverzustand (Secret Storage, lesbare Geheimnisse, vertrauenswürdige Schlüsselsicherung), nicht den Aufbewahrungsort der Kopie: Ob der Nutzer den Schlüssel wirklich sicher abgelegt hat, bleibt seine Angabe.",

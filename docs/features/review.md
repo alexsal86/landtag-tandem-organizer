@@ -8,18 +8,20 @@ Dieser Bericht trennt **eindeutig nachweisbare Inkonsistenzen** von **heuristisc
 
 Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie werden hier nicht dupliziert. Dieser Bericht listet die verbleibenden Review-Hinweise und Prüfkandidaten.
 
-- Review-Hinweise: **5**
-- Nicht zugeordnete Objekte: **9**, davon ohne Ausnahme: **5**
+- Review-Hinweise: **7**
+- Nicht zugeordnete Objekte: **11**, davon ohne Ausnahme: **7**
 
 ### Review-Hinweise
 
+- Prüfkandidat ohne Funktionszuordnung (rpc): enqueue_matrix_revocation_on_membership_end
 - Prüfkandidat ohne Funktionszuordnung (rpc): insert_sample_contacts
 - Prüfkandidat ohne Funktionszuordnung (rpc): private.case_item_access_selftest
 - Prüfkandidat ohne Funktionszuordnung (rpc): private.notification_delivery_health_rows
 - Prüfkandidat ohne Funktionszuordnung (rpc): reset_matrix_credential_legacy_exposure
+- Prüfkandidat ohne Funktionszuordnung (rpc): resolve_matrix_revocation_outbox
 - Prüfkandidat ohne Funktionszuordnung (rpc): storage_folder_uuid
 
-## Funktionen ohne zugeordneten Test (83)
+## Funktionen ohne zugeordneten Test (82)
 
 - `mywork.tabs` — Meine Arbeit – Bereichsnavigation und Einstellungen
 - `mywork.navigation-previews` — Vorschauen für Kalender, Aufgaben, Akten, Chat und Kontakte
@@ -46,7 +48,6 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `press.ghost` — Pressemitteilung nach Ghost veröffentlichen
 - `news.articles` — News-Artikel und Lesestatus
 - `news.email` — News per E-Mail versenden
-- `chat.messages` — Interner Chat über Matrix
 - `news.matrix` — News über Matrix verteilen
 - `chat.matrix-bot` — Matrix-Bot und morgendliche Begrüßung
 - `chat.team-announcements` — Team-Ankündigungen
@@ -633,7 +634,8 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Der Matrix-Zugangstoken liegt in `matrix_credentials`; ein schreibender Selbsttest würde echte Zugangsdaten überschreiben, deshalb prüft `own-matrix-token-only` nur die Lesetrennung, die Mitgliedschaft der gelesenen Büros und das Fehlen der alten Profilspalte.
 - Ein büroweiter Lesezugriff auf fremde Zugangsdaten ist nicht per Testkonto geprüft, weil dafür zwei Konten im selben Büro nötig sind.
 - Die Lesesperre für Ausgeschiedene (RLS mit `get_user_tenant_ids`) ist nicht mit einem echten ausgeschiedenen Konto geprüft; der Selbsttest prüft nur, dass jede gelesene Zeile in einem aktiven Büro liegt.
-- Die Sperrung beim Ausscheiden ist als Regel geprüft (Selbsttest-Schritt matrix-offboarding-revocation, Unit-Test); ein echter Homeserver-Aufruf mit einem Access-Token läuft nicht automatisiert. Fehlgeschlagene Abmeldungen bleiben als Zeile liegen und werden nur protokolliert, nicht wiederholt.
+- Die Sperrung beim Ausscheiden ist als Regel geprüft (Selbsttest-Schritt matrix-offboarding-revocation, Unit-Test); ein echter Homeserver-Aufruf mit einem Access-Token läuft nicht automatisiert.
+- Der Scheduler-Lauf für `matrix_revocation_outbox` startet nur, wenn `app.settings.supabase_url` und `app.settings.matrix_revocation_secret` gesetzt sind; ohne diese Einstellungen bleiben Anforderungen offen, bis der Lauf manuell mit Service-Role angestoßen wird. Ein Wiederholungslauf gegen einen echten, zeitweise nicht erreichbaren Homeserver ist nicht getestet.
 - Der Altbestand (`legacy_exposed`) ist als Markierung und Regel geprüft (Logikschritt legacy-matrix-token-revocation); der Widerruf läuft nur auf Anforderung eines Plattform-Admins, nicht zeitgesteuert, und ein bereits kopierter Token bleibt bis zu dieser Abmeldung gültig.
 - Ob ein belasteter Token tatsächlich abgerufen wurde, lässt sich nicht feststellen; die Markierung unterstellt die nicht ausschließbare Offenlegung für alle vor der Trennung gespeicherten Tokens.
 - Die Sicherungsprüfung belegt den Serverzustand (Secret Storage, lesbare Geheimnisse, vertrauenswürdige Schlüsselsicherung), nicht den Aufbewahrungsort der Kopie: Ob der Nutzer den Schlüssel wirklich sicher abgelegt hat, bleibt seine Angabe.
@@ -1015,14 +1017,16 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 - Keine.
 
-### Datenbankfunktionen ohne Zuordnung (5)
+### Datenbankfunktionen ohne Zuordnung (7)
 
 Diese Liste ist heuristisch gefiltert (technische Präfixe gelten als Hilfsfunktionen). Sie ist ein Prüfauftrag, keine automatische Aussage über Verwaistheit.
 
+- `enqueue_matrix_revocation_on_membership_end` (supabase/migrations/20261129171000_matrix_revocation_outbox.sql)
 - `insert_sample_contacts` (supabase/migrations/20250725220743-5efa0a86-327e-45df-a74c-0bf535959ecc.sql)
 - `private.case_item_access_selftest` (supabase/migrations/20261128235016_9d52057e-c4b6-47b6-8507-c36764abcca7.sql)
 - `private.notification_delivery_health_rows` (supabase/migrations/20261128235500_dfc9fdad-8221-4c19-92b5-47f2ff968a4b.sql)
 - `reset_matrix_credential_legacy_exposure` (supabase/migrations/20261129150000_matrix_credentials_legacy_exposure.sql)
+- `resolve_matrix_revocation_outbox` (supabase/migrations/20261129171000_matrix_revocation_outbox.sql)
 - `storage_folder_uuid` (src/integrations/supabase/types.ts)
 
 ### Registrierte Selbsttests ohne Funktionszuordnung (0)

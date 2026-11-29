@@ -16,16 +16,16 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | Deaktiviert | 0 |
 | Potenziell verwaist | 0 |
 | Prüfkandidaten (offene Punkte) | 55 |
-| Funktionen mit Selbsttest | 159 |
+| Funktionen mit Selbsttest | 160 |
 | Funktionen mit Unit-Test | 76 |
 | Funktionen mit Integrationstest | 7 |
 | Funktionen mit Browser-Test | 4 |
 | Funktionen mit Security-Test | 1 |
-| Funktionen ohne zugeordneten Test | 83 |
+| Funktionen ohne zugeordneten Test | 82 |
 | Funktionen ohne Dokumentationsverweis | 174 |
 | Funktionen mit bekannten Einschränkungen | 113 |
 | Nicht nachweisbar eingebundene Funktionen | 1 |
-| Technische Zuordnungen | 1532 |
+| Technische Zuordnungen | 1533 |
 
 ## Funktionsbereiche
 
@@ -41,7 +41,7 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | [Kontakte & Netzwerk](./kontakte.md) | 10 | 16 | 16 | 0 | 12 |
 | [Meine Arbeit & Benachrichtigungen](./arbeitsbereich.md) | 9 | 19 | 18 | 4 | 11 |
 | [Mitarbeit, Personal & Zeit](./mitarbeit.md) | 5 | 20 | 20 | 3 | 14 |
-| [Redaktion, News & Chat](./kommunikation.md) | 5 | 14 | 14 | 11 | 9 |
+| [Redaktion, News & Chat](./kommunikation.md) | 5 | 14 | 14 | 10 | 9 |
 | [Termine, Anfragen & Briefings](./termine.md) | 8 | 17 | 17 | 4 | 11 |
 | [Veranstaltungen & Umfragen](./veranstaltungen.md) | 3 | 9 | 8 | 2 | 6 |
 | [Vorgänge & Fallakten](./vorgaenge.md) | 7 | 23 | 22 | 2 | 14 |
@@ -87,18 +87,18 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 
 | Abdeckung | Funktionen |
 |---|---:|
-| Selbsttest | 136 |
+| Selbsttest | 137 |
 | Unit-Test | 43 |
 | Integrationstest | 5 |
 | Browser-Test | 0 |
 | Security-Test | 1 |
 | teilweise | 17 |
-| kein Test | 83 |
+| kein Test | 82 |
 | ungeprüft | 0 |
 
 ## Konsistenz
 
-Der Generator inventarisiert Routen, Edge Functions, wirksame Datenbankfunktionen, Tabellen, Testszenarien und Testdateien. Aktuell **5** nicht zugeordnete Prüfkandidaten und **5** Review-Hinweise. Eindeutige Inkonsistenzen brechen `npm run check:feature-catalog` ab; Details: [Prüfbericht](./review.md).
+Der Generator inventarisiert Routen, Edge Functions, wirksame Datenbankfunktionen, Tabellen, Testszenarien und Testdateien. Aktuell **7** nicht zugeordnete Prüfkandidaten und **7** Review-Hinweise. Eindeutige Inkonsistenzen brechen `npm run check:feature-catalog` ab; Details: [Prüfbericht](./review.md).
 
 ## Dokumentation
 

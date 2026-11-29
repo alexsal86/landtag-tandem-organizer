@@ -2687,6 +2687,13 @@
       "area": "kommunikation"
     }
   ],
+  "matrix_revocation_outbox": [
+    {
+      "id": "chat.messages",
+      "name": "Interner Chat über Matrix",
+      "area": "kommunikation"
+    }
+  ],
   "matrix_subscriptions": [
     {
       "id": "chat.matrix-bot",

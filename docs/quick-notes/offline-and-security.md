@@ -310,6 +310,50 @@ Upsert-/Löschbereich, „aktuell“ nur für die eigene Sitzung). Nicht geprüf
 Unique-Index und das Löschen in der Datenbank selbst sowie ein echter Lauf mit
 zwei Geräten.
 
+### R1f – Matrix-Zugang beim Ausscheiden
+
+Der Matrix-Zugangstoken ist ein vollwertiges Login. Zwei Dinge müssen deshalb
+beim Ausscheiden gelten: Er darf nicht mehr lesbar sein, und er darf am
+Homeserver nicht weiter gelten.
+
+- **Lesen nur mit aktiver Mitgliedschaft.** `matrix_credentials` prüft in
+  SELECT, INSERT, UPDATE und DELETE `user_id = auth.uid() AND
+  public.user_belongs_to_tenant(tenant_id)`
+  (`20261129170000_matrix_credentials_active_membership_policy.sql`).
+  `user_belongs_to_tenant` ist SECURITY DEFINER mit festem `search_path` und
+  verlangt `is_active = true`; wer ausgeschieden ist, sieht auch die eigene
+  Zeile nicht mehr. Die frühere Prüfung über `get_user_tenant_ids` bleibt
+  funktional gleich, die Bedingung steht jetzt aber sichtbar in der Policy.
+- **Sperren unabhängig vom Weg des Ausscheidens.** Ein Trigger auf
+  `user_tenant_memberships` legt beim Setzen von `is_active = false` und beim
+  Löschen der Mitgliedschaft eine Anforderung in `matrix_revocation_outbox`
+  an – aber nur, wenn für dieses Konto und Büro noch ein Token liegt
+  (`20261129171000_matrix_revocation_outbox.sql`). Damit greift die Sperrung
+  auch, wenn nicht `manage-tenant-user` benutzt wird (direkte SQL-Änderung,
+  künftiger Offboarding-Pfad).
+- **Wiederholbar statt einmalig protokolliert.** `revoke-matrix-access`
+  beansprucht offene Anforderungen (`claim_matrix_revocation_outbox`, `FOR
+  UPDATE SKIP LOCKED`, hängende Ansprüche nach 10 Minuten erneut), meldet jedes
+  Token über `revokeMatrixAccessForUser` am Homeserver ab (`/logout/all`) und
+  löscht die Zeile erst nach Bestätigung. Die Anforderung wird nur geschlossen,
+  wenn keine Zeile liegen bleibt; ein nicht erreichbarer Homeserver bleibt
+  offen und wird beim nächsten Lauf erneut versucht
+  (`planMatrixRevocationQueueOutcome`).
+- **Aufruf.** Cron stößt den Lauf alle 10 Minuten an, sobald
+  `app.settings.supabase_url` und `app.settings.matrix_revocation_secret`
+  gesetzt sind; manuell geht es mit der Service-Role. `verify_jwt = false` ist
+  dokumentiert (`docs/security-function-matrix.md`, internal-scheduled); der
+  Zugriff hängt am gemeinsamen Secret bzw. an der Service-Role.
+- **`manage-tenant-user` bleibt unverändert.** Es meldet weiterhin sofort ab;
+  die dabei angelegte Anforderung findet später keine Zeile mehr und schließt
+  sich selbst.
+
+Geprüft im Selbsttest-Schritt `matrix-offboarding-revocation` (Regeln für
+Schließen und Offenhalten) und in
+`src/features/privacy/matrixRevocationQueue.test.ts`. Nicht geprüft: die
+Migration, der Trigger und der Cron-Lauf gegen eine echte Datenbank sowie ein
+Homeserver, der beim ersten Versuch nicht antwortet.
+
 ### R2 – Geteilte und verlorene Geräte
 
 - „Lokale Kopie löschen“ auf `/notes` entfernt Offline-Kopien, wartende

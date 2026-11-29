@@ -2,13 +2,13 @@
 
 _Auto-generiert mit `npm run update:feature-catalog` aus den Fremdschlüsseln in `src/integrations/supabase/types.ts`. Nicht von Hand bearbeiten._
 
-372 Tabellen, 517 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
+373 Tabellen, 518 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
 
 ## Zentrale Tabellen
 
 Tabellen mit mindestens drei eingehenden Verweisen.
 
-### `tenants` — 153 eingehende Verweise
+### `tenants` — 154 eingehende Verweise
 
 | Von | Spalte |
 |---|---|
@@ -94,6 +94,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `map_flags` | `tenant_id` |
 | `map_layers` | `tenant_id` |
 | `map_routes` | `tenant_id` |
+| `matrix_revocation_outbox` | `tenant_id` |
 | `matrix_subscriptions` | `tenant_id` |
 | `matrix_widget_improvement_triggers` | `tenant_id` |
 | `matrix_widget_message_feedback` | `tenant_id` |
@@ -965,6 +966,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `map_flags` | `tenant_id` | `tenants` |
 | `map_layers` | `tenant_id` | `tenants` |
 | `map_routes` | `tenant_id` | `tenants` |
+| `matrix_revocation_outbox` | `tenant_id` | `tenants` |
 | `matrix_subscriptions` | `tenant_id` | `tenants` |
 | `matrix_widget_callback_requests` | `task_id` | `tasks` |
 | `matrix_widget_improvement_triggers` | `feedback_id` | `matrix_widget_message_feedback` |

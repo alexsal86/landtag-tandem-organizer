@@ -162,7 +162,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 4. Berechtigte Rolle darf ablehnen
 5. Matrix-Zugangstoken ist nur für die eigene user_id lesbar
 6. Gelesene Matrix-Zugangsdaten liegen nur in Büros mit aktiver Mitgliedschaft
-7. Ausscheiden meldet den Matrix-Zugang am Homeserver ab und entfernt erst danach die Zeile
+7. Ausscheiden meldet den Matrix-Zugang am Homeserver ab, entfernt erst danach die Zeile und wiederholt fehlgeschlagene Sperrungen
 8. Von allen Geräten abmelden widerruft über das JWT und meldet Erfolg erst nach Bestätigung
 9. Altbestand der Matrix-Tokens wird nicht mehr verwendet und kontrolliert widerrufen
 
