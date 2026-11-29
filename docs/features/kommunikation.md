@@ -422,7 +422,7 @@ Versendet News-Artikel als E-Mail auf Basis von Vorlagen.
 - Keine.
 
 ### `chat.messages` — Interner Chat über Matrix
-Stellt Räume, Nachrichten, Reaktionen, Anhänge und Lesestatus über den Matrix-Client bereit. Der Matrix-Zugangstoken liegt in `matrix_credentials` und ist über RLS nur für die eigene user_id lesbar – und nur in einem Büro, in dem die Person aktive Mitglied ist; beim Ausscheiden meldet der Server den Zugang am Homeserver ab (`_shared/matrixRevocation.ts`), bevor die Zeile entfällt. Matrix-ID und Homeserver bleiben am Profil, weil sie keine Geheimnisse sind. Die Spalte `profiles.matrix_access_token` entfällt.
+Stellt Räume, Nachrichten, Reaktionen, Anhänge und Lesestatus über den Matrix-Client bereit. Der Matrix-Zugangstoken liegt in `matrix_credentials` und ist über RLS nur für die eigene user_id lesbar – und nur in einem Büro, in dem die Person aktive Mitglied ist; beim Ausscheiden meldet der Server den Zugang am Homeserver ab (`_shared/matrixRevocation.ts`), bevor die Zeile entfällt. Tokens, die vor der Trennung von `profiles` gespeichert wurden, standen büroweit lesbar und tragen `legacy_exposed`: Die Oberfläche benutzt sie nicht mehr, verlangt eine neue Anmeldung und die Aktion `revokeLegacyMatrixCredentials` meldet sie kontrolliert am Homeserver ab. Matrix-ID und Homeserver bleiben am Profil, weil sie keine Geheimnisse sind. Die Spalte `profiles.matrix_access_token` entfällt.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -454,6 +454,9 @@ Stellt Räume, Nachrichten, Reaktionen, Anhänge und Lesestatus über den Matrix
 - supabase/migrations/20261129130000_matrix_credentials_table.sql
 - supabase/migrations/20261129140000_matrix_credentials_membership_read.sql
 - supabase/functions/_shared/matrixRevocation.ts
+- supabase/migrations/20261129150000_matrix_credentials_legacy_exposure.sql
+- src/features/privacy/matrixCredentialTrust.ts
+- src/features/privacy/matrix-credential-trust.test.ts
 - src/features/privacy/matrix-credentials-revocation.test.ts
 
 **Bekannte Einschränkungen**
@@ -462,6 +465,8 @@ Stellt Räume, Nachrichten, Reaktionen, Anhänge und Lesestatus über den Matrix
 - Ein büroweiter Lesezugriff auf fremde Zugangsdaten ist nicht per Testkonto geprüft, weil dafür zwei Konten im selben Büro nötig sind.
 - Die Lesesperre für Ausgeschiedene (RLS mit `get_user_tenant_ids`) ist nicht mit einem echten ausgeschiedenen Konto geprüft; der Selbsttest prüft nur, dass jede gelesene Zeile in einem aktiven Büro liegt.
 - Die Sperrung beim Ausscheiden ist als Regel geprüft (Selbsttest-Schritt matrix-offboarding-revocation, Unit-Test); ein echter Homeserver-Aufruf mit einem Access-Token läuft nicht automatisiert. Fehlgeschlagene Abmeldungen bleiben als Zeile liegen und werden nur protokolliert, nicht wiederholt.
+- Der Altbestand (`legacy_exposed`) ist als Markierung und Regel geprüft (Logikschritt legacy-matrix-token-revocation); der Widerruf läuft nur auf Anforderung eines Plattform-Admins, nicht zeitgesteuert, und ein bereits kopierter Token bleibt bis zu dieser Abmeldung gültig.
+- Ob ein belasteter Token tatsächlich abgerufen wurde, lässt sich nicht feststellen; die Markierung unterstellt die nicht ausschließbare Offenlegung für alle vor der Trennung gespeicherten Tokens.
 
 **Offene Prüfpunkte**
 

@@ -2,7 +2,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { canDecide } from "@/features/appointment-requests/logic";
 import { scopeTenantUrl } from "@/integrations/supabase/tenantScopeFetch";
 import { resolveTenantMembership, canForceCalendarResync } from "../../../../supabase/functions/_shared/tenant-policy";
-import { classifyMatrixLogout, matrixLogoutAllUrl, revokeMatrixAccessForUser, shouldDeleteMatrixCredential, type MatrixCredentialRow } from "../../../../supabase/functions/_shared/matrixRevocation";
+import { classifyMatrixLogout, matrixLogoutAllUrl, revokeLegacyExposedMatrixAccess, revokeMatrixAccessForUser, shouldDeleteMatrixCredential, type MatrixCredentialRow } from "../../../../supabase/functions/_shared/matrixRevocation";
+import { matrixCredentialNeedsReauth, matrixCredentialUsable } from "@/features/privacy/matrixCredentialTrust";
 import { mayClearSessionTable, sessionRevocationOutcome, sessionRevocationRequest } from "../../../../supabase/functions/_shared/sessionRevocation";
 import { SELFTEST_PREFIX } from "../runner";
 import { describeError, expectFields } from "../verify";
@@ -12,7 +13,7 @@ export const accessBoundariesScenario: TestScenario = {
   id: "access-boundaries", title: "Zugriffsschutz (Bürogrenzen und Entscheiderrolle)",
   description: "Prüft Schreibsperren mit der aktuellen Anmeldung und die Entscheidung einer Terminanfrage gemäß der tatsächlichen Rolle.",
   features: ["appointment-requests", "permissions"], touches: ["appointment_requests"],
-  checks: ["Fachdatenabfragen werden zentral auf das aktive Büro begrenzt", "Schreibversuch mit fremder Büro-ID scheitert am Client-Schutz oder an RLS", "Unberechtigte Rolle darf nicht entscheiden", "Berechtigte Rolle darf ablehnen", "Matrix-Zugangstoken ist nur für die eigene user_id lesbar", "Gelesene Matrix-Zugangsdaten liegen nur in Büros mit aktiver Mitgliedschaft", "Ausscheiden meldet den Matrix-Zugang am Homeserver ab und entfernt erst danach die Zeile", "Von allen Geräten abmelden widerruft über das JWT und meldet Erfolg erst nach Bestätigung"],
+  checks: ["Fachdatenabfragen werden zentral auf das aktive Büro begrenzt", "Schreibversuch mit fremder Büro-ID scheitert am Client-Schutz oder an RLS", "Unberechtigte Rolle darf nicht entscheiden", "Berechtigte Rolle darf ablehnen", "Matrix-Zugangstoken ist nur für die eigene user_id lesbar", "Gelesene Matrix-Zugangsdaten liegen nur in Büros mit aktiver Mitgliedschaft", "Ausscheiden meldet den Matrix-Zugang am Homeserver ab und entfernt erst danach die Zeile", "Von allen Geräten abmelden widerruft über das JWT und meldet Erfolg erst nach Bestätigung", "Altbestand der Matrix-Tokens wird nicht mehr verwendet und kontrolliert widerrufen"],
   limitations: ["Getestet wird die aktuelle Rolle. Für die vollständige Rollenmatrix mit beiden Testkonten ausführen.", "Lesetrennung zweier existierender Büros erfordert eine separate Testumgebung mit zwei Konten."],
   steps: [
     {
@@ -154,6 +155,51 @@ export const accessBoundariesScenario: TestScenario = {
             ? "Ausscheiden meldet nur den Matrix-Zugang des Arbeitsbereichs am Homeserver ab, entfernt nur gesperrte Zeilen und lässt fehlgeschlagene für einen neuen Versuch liegen."
             : `Matrix-Sperrung beim Ausscheiden weicht ab: ${failedChecks.join(", ")}.`,
           details: { checks, scoped, failedRun },
+        };
+      },
+    },
+    {
+      id: "legacy-matrix-token-revocation", label: "Altbestand der Matrix-Tokens: nicht verwenden, kontrolliert widerrufen", kind: "logic",
+      run: async () => {
+        const trust = {
+          legacyRejected: !matrixCredentialUsable({ access_token: "tok-alt", legacy_exposed: true }),
+          legacyNeedsReauth: matrixCredentialNeedsReauth({ access_token: "tok-alt", legacy_exposed: true }),
+          freshUsable: matrixCredentialUsable({ access_token: "tok-neu", legacy_exposed: false }),
+        };
+        const legacyRows: MatrixCredentialRow[] = [
+          { user_id: "u1", tenant_id: "t-a", matrix_user_id: "@a:b", access_token: "tok-alt-a", homeserver_url: "https://matrix.org", legacy_exposed: true },
+          { user_id: "u2", tenant_id: "t-b", matrix_user_id: null, access_token: "tok-alt-b", homeserver_url: "https://matrix.org", legacy_exposed: true },
+        ];
+        let calls = 0;
+        const dry = await revokeLegacyExposedMatrixAccess({
+          store: { listExposed: async () => legacyRows, remove: async () => { throw new Error("darf nicht löschen"); } },
+          fetchImpl: (async () => { calls += 1; return new Response("{}", { status: 200 }); }) as typeof fetch,
+        });
+        const removed: string[] = [];
+        const applied = await revokeLegacyExposedMatrixAccess({
+          dryRun: false,
+          store: { listExposed: async () => legacyRows, remove: async ({ tenantId }) => { removed.push(tenantId); } },
+          fetchImpl: (async () => new Response("{}", { status: 200 })) as typeof fetch,
+        });
+        const kept = await revokeLegacyExposedMatrixAccess({
+          dryRun: false,
+          store: { listExposed: async () => legacyRows.slice(0, 1), remove: async () => { throw new Error("darf nicht löschen"); } },
+          fetchImpl: (async () => { throw new Error("Homeserver nicht erreichbar"); }) as unknown as typeof fetch,
+        });
+        const checks = {
+          ...trust,
+          dryRunOnlyCounts: dry.dryRun && dry.candidates === 2 && calls === 0 && dry.revoked === 0,
+          appliedRevokesAndDeletes: !applied.dryRun && applied.revoked === 2 && applied.keptRows === 0 && removed.join(",") === "t-a,t-b",
+          failureKeepsRow: kept.failed === 1 && kept.keptRows === 1,
+        };
+        const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        const ok = failedChecks.length === 0;
+        return {
+          ok,
+          message: ok
+            ? "Belastete Alt-Tokens werden nicht mehr verwendet, im Trockenlauf nur gezählt und erst im Lauf nach der Homeserver-Abmeldung entfernt; fehlgeschlagene bleiben für einen neuen Versuch liegen."
+            : `Altbestand-Sperrung weicht ab: ${failedChecks.join(", ")}.`,
+          details: { checks, dry, applied, kept },
         };
       },
     },

@@ -23,6 +23,8 @@ export type MatrixCredentialRow = {
   matrix_user_id: string | null;
   access_token: string;
   homeserver_url: string | null;
+  /** Token aus der Zeit der büroweit lesbaren Profilspalte. */
+  legacy_exposed?: boolean;
 };
 
 export type MatrixRevocationStatus = "revoked" | "already_invalid" | "failed";
@@ -145,4 +147,61 @@ export async function revokeMatrixAccessForUser(input: {
     }
   }
   return { revoked, alreadyInvalid, failed, keptRows, outcomes };
+}
+
+export type LegacyMatrixCredentialStore = {
+  /** Alle Zeilen mit `legacy_exposed = true`, kontoübergreifend. */
+  listExposed: () => Promise<MatrixCredentialRow[]>;
+  remove: (input: { userId: string; tenantId: string }) => Promise<void>;
+};
+
+export type LegacyRevocationReport = {
+  /** Wie viele belastete Tokens gefunden wurden. */
+  candidates: number;
+  dryRun: boolean;
+  revoked: number;
+  alreadyInvalid: number;
+  failed: number;
+  keptRows: number;
+  outcomes: MatrixRevocationOutcome[];
+};
+
+/**
+ * Widerruft den gesamten Altbestand: Tokens, die vor der Trennung von
+ * `profiles` für das ganze Büro lesbar waren. `dryRun` (Standard) zählt nur;
+ * erst mit `dryRun: false` wird am Homeserver abgemeldet und gelöscht.
+ */
+export async function revokeLegacyExposedMatrixAccess(input: {
+  store: LegacyMatrixCredentialStore;
+  dryRun?: boolean;
+  fetchImpl?: typeof fetch;
+  timeoutMs?: number;
+}): Promise<LegacyRevocationReport> {
+  const dryRun = input.dryRun !== false;
+  const rows = await input.store.listExposed();
+  if (dryRun) {
+    return { candidates: rows.length, dryRun, revoked: 0, alreadyInvalid: 0, failed: 0, keptRows: rows.length, outcomes: [] };
+  }
+  const outcomes: MatrixRevocationOutcome[] = [];
+  let revoked = 0;
+  let alreadyInvalid = 0;
+  let failed = 0;
+  let keptRows = 0;
+  for (const row of rows) {
+    const outcome = await revokeMatrixCredential(row, { fetchImpl: input.fetchImpl, timeoutMs: input.timeoutMs });
+    outcomes.push(outcome);
+    if (outcome.status === "revoked") revoked += 1;
+    if (outcome.status === "already_invalid") alreadyInvalid += 1;
+    if (outcome.status === "failed") failed += 1;
+    if (!shouldDeleteMatrixCredential(outcome.status)) {
+      keptRows += 1;
+      continue;
+    }
+    try {
+      await input.store.remove({ userId: row.user_id, tenantId: row.tenant_id });
+    } catch {
+      keptRows += 1;
+    }
+  }
+  return { candidates: rows.length, dryRun, revoked, alreadyInvalid, failed, keptRows, outcomes };
 }

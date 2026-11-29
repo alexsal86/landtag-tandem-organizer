@@ -52,6 +52,46 @@ keine Geheimnisse sind und die Oberfläche sie ohne Zugangsdaten anzeigen darf.
 Der lokale Wiederherstellungsschlüssel liegt weiterhin nur im Browser; seine
 Zuordnung zum Konto regelt `docs/quick-notes/offline-and-security.md` (R5).
 
+## Altbestand (mögliche Offenlegung)
+
+Die Migration `20261129130000` hat die Tokens unverändert aus
+`profiles.matrix_access_token` übernommen. Diese Spalte war für alle aktiven
+Mitglieder eines Büros lesbar; ob ein Token damals abgerufen wurde, lässt sich
+nicht feststellen. Eine Offenlegung ist damit **nicht ausschließbar**, deshalb
+gelten alle zu diesem Zeitpunkt gespeicherten Tokens als belastet.
+
+`supabase/migrations/20261129150000_matrix_credentials_legacy_exposure.sql`:
+
+- `legacy_exposed` markiert jeden Token aus dieser Zeit; neue Zeilen starten mit
+  `false`.
+- Ein Trigger setzt die Markierung zurück, sobald sich `access_token` ändert –
+  ein neuer Token ist eine neue Anmeldung.
+
+Verhalten der Anwendung: `src/features/privacy/matrixCredentialTrust.ts` prüft
+`matrixCredentialUsable`. Markierte Tokens werden von Chat-Verbindung und
+Unread-Zähler nicht mehr benutzt; das Matrix-Formular füllt sie nicht vor und
+zeigt den Hinweis, sich neu anzumelden. Beim Speichern eines neuen Tokens wird
+`legacy_exposed: false` mitgeschrieben.
+
+Serverseitiger Widerruf (Aktion `revokeLegacyMatrixCredentials` in
+`manage-tenant-user`, nur Plattform-Admins):
+
+```json
+{ "action": "revokeLegacyMatrixCredentials", "dryRun": true }
+```
+
+Ohne `dryRun: false` wird nur gezählt (`candidates`), nichts abgemeldet und
+nichts gelöscht. Im Lauf wird jeder belastete Token mit
+`POST /_matrix/client/v3/logout/all` abgemeldet und die Zeile erst danach
+entfernt; Fehlschläge bleiben für einen neuen Versuch liegen. Der Bericht steht
+im Audit-Protokoll (`platform_admin.revoke_legacy_matrix_credentials`).
+
+Grenzen: Der Lauf braucht einen erreichbaren Homeserver und wird nicht
+automatisch wiederholt oder zeitgesteuert gestartet. Ein bereits kopierter
+Token ist bis zur Abmeldung weiterhin gültig – die Markierung verhindert nur
+seine weitere Verwendung in der Anwendung. Wer den Altbestand tatsächlich
+abgerufen hat, lässt sich nicht ermitteln.
+
 ## Ausscheiden
 
 Beim Entfernen aus einem Arbeitsbereich (`removeTenantMembership`) und beim

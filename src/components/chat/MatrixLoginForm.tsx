@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { debugConsole } from '@/utils/debugConsole';
-import { Loader2, Save, TestTube, CheckCircle, XCircle, Link2, ShieldCheck, LogIn, ChevronDown } from 'lucide-react';
+import { Loader2, Save, TestTube, CheckCircle, XCircle, Link2, ShieldCheck, LogIn, ChevronDown, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -13,6 +13,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useMatrixClient } from '@/contexts/MatrixClientContext';
 import { notify } from "@/lib/notify";
 import { rememberMatrixOwner, rememberMatrixRecoveryKeyConfirmed } from "@/features/privacy/localData";
+import { matrixCredentialNeedsReauth } from "@/features/privacy/matrixCredentialTrust";
 
 export function MatrixLoginForm() {
   const { user } = useAuth();
@@ -33,6 +34,7 @@ export function MatrixLoginForm() {
   const [matrixUserId, setMatrixUserId] = useState('');
   const [password, setPassword] = useState('');
   const [accessToken, setAccessToken] = useState('');
+  const [needsReauth, setNeedsReauth] = useState(false);
   const [homeserverUrl, setHomeserverUrl] = useState('https://matrix.org');
   const [deviceId, setDeviceId] = useState('');
   const [recoveryKey, setRecoveryKey] = useState('');
@@ -60,7 +62,7 @@ export function MatrixLoginForm() {
             .maybeSingle(),
           supabase
             .from('matrix_credentials')
-            .select('access_token, homeserver_url')
+            .select('access_token, homeserver_url, legacy_exposed')
             .eq('user_id', user.id)
             .eq('tenant_id', currentTenant.id)
             .maybeSingle(),
@@ -68,8 +70,12 @@ export function MatrixLoginForm() {
 
         if (profile || credential) {
           const loadedUserId = profile?.matrix_user_id || '';
+          // Belasteter Altbestand wird gemeldet, aber nicht vorbefüllt: Der
+          // Token gilt als möglicherweise offengelegt und muss neu entstehen.
+          const legacy = matrixCredentialNeedsReauth(credential);
+          setNeedsReauth(legacy);
           setMatrixUserId(loadedUserId);
-          setAccessToken(credential?.access_token || '');
+          setAccessToken(legacy ? '' : credential?.access_token || '');
           setHomeserverUrl(credential?.homeserver_url || profile?.matrix_homeserver_url || 'https://matrix.org');
           if (loadedUserId) {
             setDeviceId(localStorage.getItem(`matrix_device_id:${loadedUserId}`) || '');
@@ -170,6 +176,7 @@ export function MatrixLoginForm() {
           matrix_user_id: confirmedUserId,
           access_token: newAccessToken,
           homeserver_url: effectiveHomeserver,
+          legacy_exposed: false,
           updated_at: new Date().toISOString(),
         }, { onConflict: 'user_id,tenant_id' });
       if (credentialError) throw new Error(`Matrix-Zugangsdaten konnten nicht gespeichert werden: ${credentialError.message}`);
@@ -254,6 +261,7 @@ export function MatrixLoginForm() {
           matrix_user_id: matrixUserId.trim(),
           access_token: accessToken.trim(),
           homeserver_url: homeserverUrl.trim(),
+          legacy_exposed: false,
           updated_at: new Date().toISOString(),
         }, { onConflict: 'user_id,tenant_id' });
       if (credentialError) throw credentialError;
@@ -389,6 +397,15 @@ export function MatrixLoginForm() {
             <CheckCircle className="h-4 w-4 text-palette-green" />
             <AlertDescription className="text-palette-green">
               Verbunden als {credentials?.userId}
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {needsReauth && (
+          <Alert variant="destructive">
+            <AlertTriangle className="h-4 w-4" />
+            <AlertDescription>
+              Der gespeicherte Matrix-Zugang stammt aus der Zeit, in der das Token für das ganze Büro sichtbar war. Er wird nicht mehr verwendet – bitte melden Sie sich mit Ihrem Matrix-Passwort neu an.
             </AlertDescription>
           </Alert>
         )}

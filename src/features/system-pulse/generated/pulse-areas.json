@@ -3365,7 +3365,8 @@
             "Matrix-Zugangstoken ist nur für die eigene user_id lesbar",
             "Gelesene Matrix-Zugangsdaten liegen nur in Büros mit aktiver Mitgliedschaft",
             "Ausscheiden meldet den Matrix-Zugang am Homeserver ab und entfernt erst danach die Zeile",
-            "Von allen Geräten abmelden widerruft über das JWT und meldet Erfolg erst nach Bestätigung"
+            "Von allen Geräten abmelden widerruft über das JWT und meldet Erfolg erst nach Bestätigung",
+            "Altbestand der Matrix-Tokens wird nicht mehr verwendet und kontrolliert widerrufen"
           ],
           "tables": [
             "appointment_requests"
@@ -3391,6 +3392,10 @@
             {
               "id": "matrix-offboarding-revocation",
               "label": "Ausscheiden sperrt Matrix-Zugänge am Homeserver"
+            },
+            {
+              "id": "legacy-matrix-token-revocation",
+              "label": "Altbestand der Matrix-Tokens: nicht verwenden, kontrolliert widerrufen"
             },
             {
               "id": "global-signout-contract",

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   classifyMatrixLogout,
   matrixLogoutAllUrl,
+  revokeLegacyExposedMatrixAccess,
   revokeMatrixAccessForUser,
   revokeMatrixCredential,
   shouldDeleteMatrixCredential,
@@ -121,5 +122,58 @@ describe("Sperren beim Ausscheiden", () => {
     const outcome = await revokeMatrixCredential(row("t-buero", ""));
     expect(outcome.status).toBe("failed");
     expect(outcome.error).toContain("Zugangstoken");
+  });
+});
+
+describe("Altbestand widerrufen", () => {
+  const legacy = (tenantId: string, token: string): MatrixCredentialRow => ({ ...row(tenantId, token), legacy_exposed: true });
+
+  it("zählt im Trockenlauf nur und ruft keinen Homeserver", async () => {
+    let removed = 0;
+    let calls = 0;
+    const report = await revokeLegacyExposedMatrixAccess({
+      store: {
+        listExposed: async () => [legacy("t-a", "tok-a"), legacy("t-b", "tok-b")],
+        remove: async () => { removed += 1; },
+      },
+      fetchImpl: (async () => { calls += 1; return new Response("{}", { status: 200 }); }) as typeof fetch,
+    });
+    expect(report.dryRun).toBe(true);
+    expect(report.candidates).toBe(2);
+    expect(calls).toBe(0);
+    expect(removed).toBe(0);
+    expect(report.keptRows).toBe(2);
+  });
+
+  it("meldet im Lauf jeden Token ab und löscht danach die Zeile", async () => {
+    const removed: string[] = [];
+    const report = await revokeLegacyExposedMatrixAccess({
+      dryRun: false,
+      store: {
+        listExposed: async () => [legacy("t-a", "tok-a"), legacy("t-b", "tok-b")],
+        remove: async ({ tenantId }) => { removed.push(tenantId); },
+      },
+      fetchImpl: (async () => new Response("{}", { status: 200 })) as typeof fetch,
+    });
+    expect(report.dryRun).toBe(false);
+    expect(report.revoked).toBe(2);
+    expect(report.failed).toBe(0);
+    expect(report.keptRows).toBe(0);
+    expect(removed).toEqual(["t-a", "t-b"]);
+  });
+
+  it("behält Zeilen, deren Abmeldung scheitert", async () => {
+    const removed: string[] = [];
+    const report = await revokeLegacyExposedMatrixAccess({
+      dryRun: false,
+      store: {
+        listExposed: async () => [legacy("t-a", "tok-a")],
+        remove: async ({ tenantId }) => { removed.push(tenantId); },
+      },
+      fetchImpl: (async () => { throw new Error("offline"); }) as unknown as typeof fetch,
+    });
+    expect(report.failed).toBe(1);
+    expect(report.keptRows).toBe(1);
+    expect(removed).toEqual([]);
   });
 });

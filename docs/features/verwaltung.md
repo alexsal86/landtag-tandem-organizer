@@ -68,7 +68,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 | Szenario | Titel | deklarierte Tabellen | deklarierte Prüfungen | letzter Lauf |
 |---|---|---:|---:|---|
-| `access-boundaries` | Zugriffsschutz (Bürogrenzen und Entscheiderrolle) | 1 | 8 | — |
+| `access-boundaries` | Zugriffsschutz (Bürogrenzen und Entscheiderrolle) | 1 | 9 | — |
 | `admin-controls` | Adminregeln: Feldschutz, Aktionen, Export, Rücknahme und Feeds | 0 | 4 | — |
 | `case-item-lifecycle` | Vorgangs-Lifecycle (Am Zug → Schritt → Wiedervorlage → Entscheidung → Tageszettel → Abschluss) | 10 | 9 | — |
 | `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | 3 | 19 | — |
@@ -84,6 +84,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `access-boundaries` | `active-tenant-query-guard` | Fachdatenabfragen bleiben im aktiven Büro | logic | — |
 | `access-boundaries` | `own-matrix-token-only` | Matrix-Zugangstoken: nur eigene Zeile lesbar, keine Spalte in profiles | workflow | — |
 | `access-boundaries` | `matrix-offboarding-revocation` | Ausscheiden sperrt Matrix-Zugänge am Homeserver | logic | — |
+| `access-boundaries` | `legacy-matrix-token-revocation` | Altbestand der Matrix-Tokens: nicht verwenden, kontrolliert widerrufen | logic | — |
 | `access-boundaries` | `global-signout-contract` | Von allen Geräten abmelden: JWT-Widerruf, Erfolg erst nach Bestätigung | logic | — |
 | `access-boundaries` | `admin-sort-guard` | Konfigurationssortierung: Rollenprüfung und Tabellen-Whitelist | workflow | — |
 | `access-boundaries` | `calendar-schedule` | Kalenderplan: Minuten, Sommerzeit und Wiederholungsstunde | workflow | — |
@@ -163,6 +164,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 6. Gelesene Matrix-Zugangsdaten liegen nur in Büros mit aktiver Mitgliedschaft
 7. Ausscheiden meldet den Matrix-Zugang am Homeserver ab und entfernt erst danach die Zeile
 8. Von allen Geräten abmelden widerruft über das JWT und meldet Erfolg erst nach Bestätigung
+9. Altbestand der Matrix-Tokens wird nicht mehr verwendet und kontrolliert widerrufen
 
 ### `admin-controls`
 
@@ -832,7 +834,7 @@ Zeigt Tabellen- und Datenbankgrößen sowie Betriebskennzahlen.
 - Keine.
 
 ### `admin.tenants` — Mandantenverwaltung
-Verwaltet Büros, Mitgliedschaften und Gesundheitskennzahlen; Superadmins legen neue Büros ausschließlich im Provisioning-Wizard an (Standard, Vorlage, leer) und sehen die offenen Übergabeschritte je Büro. Beim Entfernen aus einem Büro und beim Löschen eines Benutzers werden gespeicherte Matrix-Zugänge am Homeserver abgemeldet und erst danach entfernt.
+Verwaltet Büros, Mitgliedschaften und Gesundheitskennzahlen; Superadmins legen neue Büros ausschließlich im Provisioning-Wizard an (Standard, Vorlage, leer) und sehen die offenen Übergabeschritte je Büro. Beim Entfernen aus einem Büro und beim Löschen eines Benutzers werden gespeicherte Matrix-Zugänge am Homeserver abgemeldet und erst danach entfernt. Die Aktion `revokeLegacyMatrixCredentials` widerruft zusätzlich den vor der Trennung von `profiles` gespeicherten Matrix-Altbestand (Standard ist ein Trockenlauf).
 
 - **Kategorie:** administrativ
 - **Implementierung:** implementiert
@@ -872,6 +874,7 @@ Verwaltet Büros, Mitgliedschaften und Gesundheitskennzahlen; Superadmins legen 
 - Standard-Seed und Klon werden in scripts/test-tenant-provisioning.mjs gegen die generierten Typen geprüft (erfundene und fehlende Pflichtspalten). Briefanlässe entsprechen der App-Liste aus LetterOccasionManager.
 - Logo und Kalender stehen in der Mandantenzeile nicht als Kennzahl bereit und werden dort nicht bewertet.
 - Die Matrix-Sperrung beim Ausscheiden (manage-tenant-user → `_shared/matrixRevocation.ts`) ist als Regel im Selbsttest und Unit-Test geprüft, nicht gegen einen echten Homeserver. Schlägt die Abmeldung fehl, bleibt die Zugangszeile liegen und nur Audit-Protokoll und Antwort zeigen es; wiederholt wird sie erst beim nächsten Entfernen.
+- Der Widerruf des Matrix-Altbestands läuft nur auf ausdrückliche Admin-Anforderung (Standard: Trockenlauf) und ist weder zeitgesteuert noch wiederholend; ein bereits kopierter Token bleibt bis zur Abmeldung am Homeserver gültig.
 
 **Offene Prüfpunkte**
 

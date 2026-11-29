@@ -3,6 +3,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useTenant } from '@/hooks/useTenant';
 import { supabase } from '@/integrations/supabase/client';
 import { safeGetItem, safeSetItem } from '@/utils/storage';
+import { matrixCredentialUsable } from '@/features/privacy/matrixCredentialTrust';
 
 interface ChatRoomPreview {
   roomId: string;
@@ -75,16 +76,18 @@ export function MatrixUnreadProvider({ children }: { children: ReactNode }) {
     const load = async () => {
       const { data: credential } = await supabase
         .from('matrix_credentials')
-        .select('access_token, homeserver_url')
+        .select('access_token, homeserver_url, legacy_exposed')
         .eq('user_id', user.id)
         .eq('tenant_id', currentTenant.id)
         .maybeSingle();
 
       if (cancelled) return;
-      if (credential?.access_token) {
+      // Belasteter Altbestand zählt nicht: Kein /sync mit einem Token, der
+      // früher für das ganze Büro lesbar war.
+      if (matrixCredentialUsable(credential)) {
         setCredentials({
           scope,
-          accessToken: credential.access_token,
+          accessToken: credential?.access_token ?? '',
           homeserverUrl: credential.homeserver_url || 'https://matrix.org',
         });
       } else {

@@ -11319,6 +11319,7 @@ export type Database = {
           access_token: string
           created_at: string
           homeserver_url: string
+          legacy_exposed: boolean
           matrix_user_id: string | null
           tenant_id: string
           updated_at: string
@@ -11328,6 +11329,7 @@ export type Database = {
           access_token: string
           created_at?: string
           homeserver_url?: string
+          legacy_exposed?: boolean
           matrix_user_id?: string | null
           tenant_id: string
           updated_at?: string
@@ -11337,6 +11339,7 @@ export type Database = {
           access_token?: string
           created_at?: string
           homeserver_url?: string
+          legacy_exposed?: boolean
           matrix_user_id?: string | null
           tenant_id?: string
           updated_at?: string

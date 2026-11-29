@@ -12,6 +12,7 @@ import type { MatrixCreateRoomOptions, MatrixMessage, MatrixReactionSummary } fr
 import { safeGetItem, safeSetItem, safeRemoveItem } from '@/utils/storage';
 import { MATRIX_CRYPTO_STORE_NAMES, rememberMatrixOwner, rememberMatrixRecoveryKeyConfirmed } from '@/features/privacy/localData';
 import { registerMatrixShutdown } from '@/features/privacy/signOutSequence';
+import { matrixCredentialUsable } from '@/features/privacy/matrixCredentialTrust';
 import { MatrixRecoveryKeyDialog } from '@/components/chat/MatrixRecoveryKeyDialog';
 
 import type {
@@ -178,20 +179,22 @@ export function MatrixClientProvider({ children }: MatrixClientProviderProps): R
             .maybeSingle(),
           supabase
             .from('matrix_credentials')
-            .select('access_token, homeserver_url')
+            .select('access_token, homeserver_url, legacy_exposed')
             .eq('user_id', user.id)
             .eq('tenant_id', currentTenant.id)
             .maybeSingle(),
         ]);
 
-        if (profile?.matrix_user_id && credential?.access_token) {
+        // Altbestand aus der Zeit der büroweit lesbaren Profilspalte wird nicht
+        // mehr benutzt; der Chat verlangt eine neue Anmeldung.
+        if (profile?.matrix_user_id && matrixCredentialUsable(credential)) {
           // Bindet die Matrix-ID an dieses Konto, damit Abmeldung und Bereinigung
           // die Geheimnisse unter der richtigen ID finden.
           rememberMatrixOwner(profile.matrix_user_id, user.id);
           const storedDeviceId = safeGetItem(`matrix_device_id:${profile.matrix_user_id}`) || undefined;
           setCredentials({
             userId: profile.matrix_user_id,
-            accessToken: credential.access_token,
+            accessToken: credential?.access_token ?? '',
             homeserverUrl: credential.homeserver_url || profile.matrix_homeserver_url || 'https://matrix.org',
             deviceId: storedDeviceId,
           });

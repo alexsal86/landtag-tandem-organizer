@@ -3,7 +3,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.52.0';
 
 import { withSafeHandler } from "../_shared/security.ts";
 import { requireTenantAccess } from "../_shared/tenant-access.ts";
-import { revokeMatrixAccessForUser, type MatrixCredentialRow, type MatrixRevocationReport } from "../_shared/matrixRevocation.ts";
+import { revokeLegacyExposedMatrixAccess, revokeMatrixAccessForUser, type LegacyRevocationReport, type MatrixCredentialRow, type MatrixRevocationReport } from "../_shared/matrixRevocation.ts";
 import {
   seedStandardData,
   cloneTenantData,
@@ -93,6 +93,43 @@ async function revokeMatrixCredentials(
     });
   } catch (error) {
     console.error('Matrix revocation failed:', error);
+    return { error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/**
+ * Altbestand der Matrix-Zugänge: Tokens aus der Zeit der büroweit lesbaren
+ * Profilspalte. Ohne `dryRun: false` wird nur gezählt; sonst werden sie am
+ * Homeserver abgemeldet und erst danach entfernt.
+ */
+async function revokeLegacyMatrixCredentials(
+  supabaseAdmin: any,
+  input: { dryRun: boolean },
+): Promise<LegacyRevocationReport | { error: string }> {
+  try {
+    return await revokeLegacyExposedMatrixAccess({
+      dryRun: input.dryRun,
+      store: {
+        listExposed: async () => {
+          const { data, error } = await supabaseAdmin
+            .from('matrix_credentials')
+            .select('user_id, tenant_id, matrix_user_id, access_token, homeserver_url, legacy_exposed')
+            .eq('legacy_exposed', true);
+          if (error) throw error;
+          return (data ?? []) as MatrixCredentialRow[];
+        },
+        remove: async ({ userId, tenantId }) => {
+          const { error } = await supabaseAdmin
+            .from('matrix_credentials')
+            .delete()
+            .eq('user_id', userId)
+            .eq('tenant_id', tenantId);
+          if (error) throw error;
+        },
+      },
+    });
+  } catch (error) {
+    console.error('Legacy matrix revocation failed:', error);
     return { error: error instanceof Error ? error.message : String(error) };
   }
 }
@@ -495,6 +532,27 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
         );
 
         return new Response(JSON.stringify({ success: true, matrixRevocation }), {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+
+      case 'revokeLegacyMatrixCredentials': {
+        // Nur Plattform-Admins: Der Altbestand stand für jedes Mitglied eines
+        // Büros lesbar in profiles; die Offenlegung ist nicht ausschließbar.
+        if (!isPlatformAdmin) {
+          throw new HttpError(403, 'Insufficient permissions');
+        }
+        const dryRun = body.dryRun !== false;
+        const report = await revokeLegacyMatrixCredentials(supabaseAdmin, { dryRun });
+        await logAdminAction(
+          supabaseAdmin,
+          user.id,
+          user.email,
+          'platform_admin.revoke_legacy_matrix_credentials',
+          { dry_run: dryRun, report },
+          null,
+        );
+        return new Response(JSON.stringify({ success: true, dryRun, report }), {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         });
       }
