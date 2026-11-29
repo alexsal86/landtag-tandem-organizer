@@ -161,6 +161,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `quick-note-lifecycle` | `multi-tab-signout` | Mehr-Tab-Abmeldung: Handshake, Sperrflag und Nachbereitung | logic | — |
 | `quick-note-lifecycle` | `signout-sequence` | Abmelden: erst begrenzt synchronisieren, dann zählen, dann Matrix trennen und immer abmelden | logic | — |
 | `quick-note-lifecycle` | `recovery-key-backup` | Matrix-Schlüssel: einmal anzeigen, Kopie bestätigen, sonst warnen | logic | — |
+| `quick-note-lifecycle` | `recovery-key-backup-verification` | Schlüsselsicherung: technisch geprüft statt bestätigt | logic | — |
 | `quick-note-lifecycle` | `local-purge-scope` | Notizen: lokale Bereinigung trifft nur den abgemeldeten Benutzer | logic | — |
 | `quick-note-lifecycle` | `notification-types` | Notiz-Meldungstypen sind für den Mandanten geseedet | db | — |
 | `quick-note-lifecycle` | `share-notification-tenant` | Notiz-Freigabe meldet im Mandanten der Notiz | db | — |

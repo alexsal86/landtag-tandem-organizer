@@ -1,4 +1,5 @@
 import { getCoiCapabilityStatus } from '@/lib/coiRuntime';
+import { failedRecoveryBackupCheck } from '@/features/privacy/matrixBackupVerification';
 import type { MatrixMessage } from '@/types/matrix';
 import type {
   MatrixClientContextType,
@@ -94,6 +95,7 @@ export const defaultMatrixClientContext: MatrixClientContextType = {
   resetCryptoStore: noopAsync,
   recoveryKeySetup: null,
   createRecoveryKey: noopAsync,
-  confirmRecoveryKeyBackup: noopRejectSas,
+  verifyRecoveryKeyBackup: async () => failedRecoveryBackupCheck('Matrix ist nicht verbunden.'),
+  confirmRecoveryKeyBackup: noopAsync,
   dismissRecoveryKeySetup: noopRejectSas,
 };

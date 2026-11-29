@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, Copy, KeyRound } from "lucide-react";
+import { Check, Copy, KeyRound, Loader2, RefreshCw } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -12,12 +12,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RECOVERY_PASSPHRASE_MIN_LENGTH, recoveryPassphraseError } from "@/features/privacy/localData";
+import type { RecoveryBackupCheck } from "@/features/privacy/matrixBackupVerification";
 import type { MatrixRecoveryKeySetup } from "@/contexts/matrix/types";
 
 export type MatrixRecoveryKeyDialogProps = {
   setup: MatrixRecoveryKeySetup;
   onCreate: (passphrase?: string) => Promise<void>;
-  onConfirm: () => void;
+  /** Prüft die Sicherung technisch (Secret Storage, Rücklesetest, Key Backup). */
+  onVerify: () => Promise<RecoveryBackupCheck>;
+  onConfirm: () => Promise<void>;
   onDismiss: () => void;
 };
 
@@ -28,15 +31,22 @@ export type MatrixRecoveryKeyDialogProps = {
  * Abmelden unwiederbringlich verloren, deshalb entsteht der Schlüssel nicht
  * mehr still im Hintergrund.
  *
+ * „Ich habe eine Kopie“ ist keine bloße Angabe mehr: Der Dialog zeigt das
+ * Ergebnis der technischen Prüfung (Secret Storage bereit, gespeicherte
+ * Geheimnisse mit diesem Schlüssel lesbar, Schlüsselsicherung vertrauenswürdig)
+ * und lässt erst dann bestätigen.
+ *
  * „Später“ schließt nur den Hinweis: Der Schlüssel bleibt dann unbestätigt und
  * die Abmeldung warnt weiterhin davor.
  */
-export function MatrixRecoveryKeyDialog({ setup, onCreate, onConfirm, onDismiss }: MatrixRecoveryKeyDialogProps) {
+export function MatrixRecoveryKeyDialog({ setup, onCreate, onVerify, onConfirm, onDismiss }: MatrixRecoveryKeyDialogProps) {
   const [passphrase, setPassphrase] = useState("");
   const [askPassphrase, setAskPassphrase] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [verifying, setVerifying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [check, setCheck] = useState<RecoveryBackupCheck | null>(setup.verification ?? null);
 
   const create = async (withPassphrase: boolean) => {
     setError(null);
@@ -57,6 +67,32 @@ export function MatrixRecoveryKeyDialog({ setup, onCreate, onConfirm, onDismiss 
     }
   };
 
+  const recheck = async () => {
+    setVerifying(true);
+    setError(null);
+    try {
+      const result = await onVerify();
+      setCheck(result);
+      if (!result.ok) setError(result.problems[0] ?? "Die Sicherung ist noch nicht bestätigt.");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Die Sicherung konnte nicht geprüft werden.");
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  const confirm = async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      await onConfirm();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Die Sicherung ist nicht bestätigt.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const copy = async () => {
     if (!setup.recoveryKey) return;
     try {
@@ -66,6 +102,9 @@ export function MatrixRecoveryKeyDialog({ setup, onCreate, onConfirm, onDismiss 
       setError("Kopieren war nicht möglich – bitte den Schlüssel von Hand abschreiben.");
     }
   };
+
+  const verified = check?.ok === true;
+  const blocked = check !== null && !check.ok;
 
   return (
     <AlertDialog open>
@@ -100,6 +139,28 @@ export function MatrixRecoveryKeyDialog({ setup, onCreate, onConfirm, onDismiss 
                   : "Die Passphrase-Option entfällt, sobald der Schlüssel erzeugt ist."}
               </span>
             </div>
+
+            {verified ? (
+              <p className="text-xs text-palette-green">
+                Sicherung geprüft: Secret Storage ist bereit, die gespeicherten Geheimnisse lassen sich mit diesem
+                Schlüssel lesen und die Schlüsselsicherung ist vertrauenswürdig.
+              </p>
+            ) : (
+              <div className="space-y-2 rounded-md border border-destructive/40 bg-destructive/5 p-3">
+                <p className="text-xs font-medium text-destructive">
+                  {blocked ? "Die Sicherung ist noch nicht bestätigt:" : "Die Sicherung wird geprüft."}
+                </p>
+                {blocked ? (
+                  <ul className="list-disc space-y-1 pl-4 text-xs text-destructive">
+                    {check?.problems.map(problem => <li key={problem}>{problem}</li>)}
+                  </ul>
+                ) : null}
+                <Button type="button" variant="outline" size="sm" onClick={() => void recheck()} disabled={verifying || busy}>
+                  {verifying ? <Loader2 className="animate-spin" aria-hidden="true" /> : <RefreshCw aria-hidden="true" />}
+                  Erneut prüfen
+                </Button>
+              </div>
+            )}
           </div>
         ) : askPassphrase ? (
           <div className="space-y-2">
@@ -126,7 +187,7 @@ export function MatrixRecoveryKeyDialog({ setup, onCreate, onConfirm, onDismiss 
             Später
           </Button>
           {setup.recoveryKey ? (
-            <Button type="button" onClick={onConfirm}>
+            <Button type="button" onClick={() => void confirm()} disabled={busy || verifying || blocked}>
               <Check aria-hidden="true" />
               Ich habe eine Kopie
             </Button>

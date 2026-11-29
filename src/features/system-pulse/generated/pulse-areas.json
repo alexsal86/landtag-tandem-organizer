@@ -994,6 +994,10 @@
               "label": "Matrix-Schlüssel: einmal anzeigen, Kopie bestätigen, sonst warnen"
             },
             {
+              "id": "recovery-key-backup-verification",
+              "label": "Schlüsselsicherung: technisch geprüft statt bestätigt"
+            },
+            {
               "id": "local-purge-scope",
               "label": "Notizen: lokale Bereinigung trifft nur den abgemeldeten Benutzer"
             },

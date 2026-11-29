@@ -13,6 +13,7 @@ import { overlayWrites } from "@/features/quick-notes/overlay";
 import { summarizeNoteSync } from "@/features/quick-notes/syncStatus";
 import { LOCAL_DATA_DYNAMIC_KEY_SITES, LOCAL_DATA_RULES, LOCAL_DATA_STORES, classifyLocalDataKey, clearLocalSignOutMarker, countPendingDaySlips, localDataIdentity, localSignOutMarker, markLocalSignOut, matchesLocalDataPattern, matrixCryptoStoreNames, matrixRecoveryConfirmationKey, matrixRecoveryKeyBackupState, planLocalDataPurge, planSignOutWarning, recoveryPassphraseError, storedLocalDataCleanupTargets } from "@/features/privacy/localData";
 import { flushLocalChanges, registerLocalFlush } from "@/features/privacy/localSync";
+import { readRecoveryBackupFacts, verifyRecoveryBackup } from "@/features/privacy/matrixBackupVerification";
 import { createHandshake, prunePeers, runSignOutAnnouncement, shouldAdoptSignOut, shouldReleaseLocalWritesAfterSignOut, signOutMessage, type SignOutMessage } from "@/features/privacy/signOutCoordination";
 import { localWritesAllowed, lockLocalWrites, unlockLocalWrites } from "@/features/privacy/localWriteLock";
 import { performSignOut, prepareSignOut, verifyLocalCleanup } from "@/features/privacy/signOutSequence";
@@ -597,6 +598,51 @@ export const quickNoteLifecycleScenario: TestScenario = {
             ? "Der Schlüssel wird erst nach der Wahl erzeugt, die Kopie ausdrücklich bestätigt; ohne Bestätigung warnt die Abmeldung, mit Bestätigung nicht."
             : `Schlüssel-Sicherung weicht ab: ${failedChecks.join(", ")}.`,
           details: { checks, unconfirmed, confirmed },
+        };
+      },
+    },
+    {
+      id: "recovery-key-backup-verification", label: "Schlüsselsicherung: technisch geprüft statt bestätigt", kind: "logic",
+      run: async () => {
+        const goodFacts = {
+          secretStorage: { ready: true, defaultKeyId: "key-1", secretStorageKeyValidityMap: { "m.cross_signing.master": true, "m.megolm_backup.v1": true } },
+          activeBackupVersion: "7",
+          backupTrust: { trusted: true, matchesDecryptionKey: true },
+        };
+        const ready = verifyRecoveryBackup(goodFacts);
+        const noSecretStorage = verifyRecoveryBackup({ ...goodFacts, secretStorage: { ready: false } });
+        const unreadableSecrets = verifyRecoveryBackup({
+          ...goodFacts,
+          secretStorage: { ...goodFacts.secretStorage, secretStorageKeyValidityMap: { "m.cross_signing.master": true, "m.megolm_backup.v1": false } },
+        });
+        const noBackup = verifyRecoveryBackup({ ...goodFacts, activeBackupVersion: null, backupTrust: null });
+        const untrusted = verifyRecoveryBackup({ ...goodFacts, backupTrust: { trusted: false, matchesDecryptionKey: true } });
+        const wrongKey = verifyRecoveryBackup({ ...goodFacts, backupTrust: { trusted: true, matchesDecryptionKey: false } });
+        const apiFailure = await readRecoveryBackupFacts({
+          getSecretStorageStatus: async () => { throw new Error("kaputt"); },
+          getActiveSessionBackupVersion: async () => { throw new Error("kaputt"); },
+          getKeyBackupInfo: async () => ({ version: "7" }),
+          isKeyBackupTrusted: async () => { throw new Error("kaputt"); },
+        });
+        const checks = {
+          readyNeedsEverything: ready.ok && ready.problems.length === 0 && ready.verified.storedSecretsReadable,
+          withoutSecretStorageBlocked: !noSecretStorage.ok
+            && noSecretStorage.problems.includes("Secret Storage ist nicht eingerichtet oder nicht entsperrt."),
+          unreadableSecretBlocked: !unreadableSecrets.ok && !unreadableSecrets.verified.storedSecretsReadable,
+          withoutBackupBlocked: !noBackup.ok
+            && noBackup.problems.includes("Es ist keine aktive Schlüsselsicherung eingerichtet."),
+          untrustedBlocked: !untrusted.ok && untrusted.problems.some(problem => problem.includes("vertrauenswürdigen Gerät")),
+          wrongKeyBlocked: !wrongKey.ok && wrongKey.problems.some(problem => problem.includes("passt nicht")),
+          readErrorsNeverSucceed: verifyRecoveryBackup(apiFailure).ok === false && apiFailure.secretStorage === null,
+        };
+        const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        const ok = failedChecks.length === 0;
+        return {
+          ok,
+          message: ok
+            ? "Die Sicherung gilt nur als bestätigt, wenn Secret Storage bereit ist, die gespeicherten Geheimnisse mit dem Schlüssel lesbar sind und eine vertrauenswürdige Schlüsselsicherung passt; Lesefehler sind Fehlschläge."
+            : `Sicherungsprüfung weicht ab: ${failedChecks.join(", ")}.`,
+          details: { checks, ready, noSecretStorage, unreadableSecrets, noBackup, untrusted, wrongKey },
         };
       },
     },

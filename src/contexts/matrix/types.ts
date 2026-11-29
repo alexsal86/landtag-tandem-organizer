@@ -2,6 +2,7 @@ import * as sdk from 'matrix-js-sdk';
 import type { EmittedEvents } from 'matrix-js-sdk/lib/client';
 import { VerificationPhase, type Verifier } from 'matrix-js-sdk/lib/crypto-api/verification';
 import type { MatrixCreateRoomOptions, MatrixMessage, MatrixReactionSummary, MatrixReplyPreview } from '@/types/matrix';
+import type { RecoveryBackupCheck } from '@/features/privacy/matrixBackupVerification';
 
 // ─── Interfaces ──────────────────────────────────────────────────────────────
 
@@ -169,6 +170,8 @@ export interface MatrixRecoveryKeySetup {
   recoveryKey: string | null;
   /** Der Schlüssel wurde aus einer Passphrase abgeleitet statt zufällig erzeugt. */
   fromPassphrase: boolean;
+  /** Technischer Nachweis der Sicherung; `null`, solange noch nicht geprüft. */
+  verification?: RecoveryBackupCheck | null;
 }
 
 export interface MatrixClientContextType {
@@ -208,6 +211,9 @@ export interface MatrixClientContextType {
   /** Offener Schritt der Schlüssel-Einrichtung; `null`, wenn nichts anzuzeigen ist. */
   recoveryKeySetup: MatrixRecoveryKeySetup | null;
   createRecoveryKey: (passphrase?: string) => Promise<void>;
-  confirmRecoveryKeyBackup: () => void;
+  /** Prüft Secret Storage, Rücklesetest und Schlüsselsicherung erneut. */
+  verifyRecoveryKeyBackup: () => Promise<RecoveryBackupCheck>;
+  /** Bestätigt erst nach erfolgreicher technischer Prüfung. */
+  confirmRecoveryKeyBackup: () => Promise<void>;
   dismissRecoveryKeySetup: () => void;
 }

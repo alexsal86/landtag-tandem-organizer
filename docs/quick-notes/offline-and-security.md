@@ -94,10 +94,28 @@ der Schlüssel **genau einmal** angezeigt – mit Kopierfunktion und der Aufford
 
 Ist der Secret Storage bereits eingerichtet (etwa von einem anderen Gerät), wird
 nichts erzeugt: Der Schlüssel wird wie bisher im Matrix-Formular eingetragen. Wer
-ihn dort speichert, hat ihn zur Hand – das zählt ebenfalls als bestätigte Kopie. Die
-Bestätigung ist eine Aussage des Nutzers, keine Prüfung des Aufbewahrungsorts –
-sie wird mit den Matrix-Geheimnissen gelöscht (R5), damit ein später neu erzeugter
-Schlüssel nicht als bestätigt gilt.
+ihn dort speichert, hat ihn zur Hand – das zählt ebenfalls als bestätigte Kopie.
+
+**Die Bestätigung ist seit dem Sicherheitsfix technisch belegt.**
+`src/features/privacy/matrixBackupVerification.ts` prüft nach dem Einrichten und
+erneut beim Bestätigen:
+
+- Secret Storage ist bereit und hat einen Standardschlüssel.
+- Rücklesetest: `secretStorageKeyValidityMap` bestätigt, dass die gespeicherten
+  Geheimnisse `m.cross_signing.master` und `m.megolm_backup.v1` sich mit genau
+  diesem Wiederherstellungsschlüssel entschlüsseln lassen.
+- Es gibt eine aktive Schlüsselsicherung, sie ist von einem vertrauenswürdigen
+  Gerät signiert (`trusted`) und der lokale Schlüssel passt dazu
+  (`matchesDecryptionKey`).
+
+Scheitert einer dieser Punkte, zeigt der Dialog die Gründe, bietet „Erneut
+prüfen“ an und lässt „Ich habe eine Kopie“ nicht zu. Fehler beim Einrichten von
+Secret Storage, Cross-Signing oder Key Backup werden damit nicht mehr nur
+protokolliert. `confirmRecoveryKeyBackup` prüft vor dem Schreiben von
+`matrix_recovery_key_confirmed:<matrixId>` noch einmal gegen den aktuellen
+Serverstand; erst dann endet die Warnung aus R1. Die Bestätigung wird mit den
+Matrix-Geheimnissen gelöscht (R5), damit ein später neu erzeugter Schlüssel nicht
+als bestätigt gilt.
 
 ### R1b – Reihenfolge beim Abmelden
 

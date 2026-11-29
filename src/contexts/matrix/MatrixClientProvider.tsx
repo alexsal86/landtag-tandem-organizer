@@ -13,6 +13,13 @@ import { safeGetItem, safeSetItem, safeRemoveItem } from '@/utils/storage';
 import { MATRIX_CRYPTO_STORE_NAMES, rememberMatrixOwner, rememberMatrixRecoveryKeyConfirmed } from '@/features/privacy/localData';
 import { registerMatrixShutdown } from '@/features/privacy/signOutSequence';
 import { matrixCredentialUsable } from '@/features/privacy/matrixCredentialTrust';
+import {
+  failedRecoveryBackupCheck,
+  readRecoveryBackupFacts,
+  verifyRecoveryBackup,
+  type RecoveryBackupCheck,
+  type RecoveryCryptoApi,
+} from '@/features/privacy/matrixBackupVerification';
 import { MatrixRecoveryKeyDialog } from '@/components/chat/MatrixRecoveryKeyDialog';
 
 import type {
@@ -97,6 +104,7 @@ export function MatrixClientProvider({ children }: MatrixClientProviderProps): R
   const authPasswordRef = useRef<string | undefined>(undefined);
   const clientRef = useRef<sdk.MatrixClient | null>(null);
   const createRecoveryKeyRef = useRef<((passphrase?: string) => Promise<void>) | null>(null);
+  const verifyRecoveryBackupRef = useRef<(() => Promise<RecoveryBackupCheck>) | null>(null);
   const listenersRef = useRef<MatrixEventListener[]>([]);
   const refreshInFlightRef = useRef<Set<string>>(new Set());
   const historyLoadInFlightRef = useRef<Set<string>>(new Set());
@@ -380,6 +388,31 @@ export function MatrixClientProvider({ children }: MatrixClientProviderProps): R
         try { await cryptoApi.checkKeyBackupAndEnable(); matrixLogger.log('Key backup checked/enabled'); } catch (e) { matrixLogger.warn('checkKeyBackupAndEnable failed (non-critical):', e); }
       };
 
+      /**
+       * Technischer Nachweis statt Angabe: Secret Storage, Rücklesetest der
+       * gespeicherten Geheimnisse und eine vertrauenswürdige Schlüsselsicherung.
+       * Mehrere Versuche, weil ein gerade angelegtes Backup erst beim nächsten
+       * Serverabgleich sichtbar wird; ein Fehlschlag wird nie zu Erfolg.
+       */
+      const verifyRecoveryBackupNow = async (attempts = 5): Promise<RecoveryBackupCheck> => {
+        const cryptoApi = clientRef.current?.getCrypto();
+        if (!cryptoApi) return failedRecoveryBackupCheck('Matrix ist nicht verbunden.');
+        let last = failedRecoveryBackupCheck('Die Schlüsselsicherung wurde nicht geprüft.');
+        const tries = Math.max(1, attempts);
+        for (let attempt = 0; attempt < tries; attempt += 1) {
+          try {
+            await cryptoApi.checkKeyBackupAndEnable();
+          } catch {
+            /* Der Zustand unten zeigt, ob die Sicherung trotzdem steht. */
+          }
+          last = verifyRecoveryBackup(await readRecoveryBackupFacts(cryptoApi as unknown as RecoveryCryptoApi));
+          if (last.ok) return last;
+          if (attempt < tries - 1) await new Promise(resolve => setTimeout(resolve, 500));
+        }
+        return last;
+      };
+      verifyRecoveryBackupRef.current = () => verifyRecoveryBackupNow();
+
       // Die Oberfläche erzeugt den Schlüssel erst nach der Wahl (zufällig oder
       // aus einer Passphrase) und zeigt ihn dann genau einmal an.
       createRecoveryKeyRef.current = async (passphrase?: string) => {
@@ -391,7 +424,10 @@ export function MatrixClientProvider({ children }: MatrixClientProviderProps): R
         if (!encoded) throw new Error('Matrix konnte keinen Wiederherstellungsschlüssel erzeugen.');
         safeSetItem(`matrix_recovery_key:${creds.userId}`, encoded);
         await bootstrapCryptoSecrets(cryptoApi, creds.userId, authPasswordRef.current, { privateKey: key.privateKey, encodedPrivateKey: encoded });
-        setRecoveryKeySetup({ matrixUserId: creds.userId, recoveryKey: encoded, fromPassphrase: Boolean(trimmed) });
+        // Der Schlüssel wird angezeigt, gilt aber erst nach dieser Prüfung als
+        // gesichert: Fehler beim Einrichten bleiben sichtbar statt im Log.
+        const verification = await verifyRecoveryBackupNow();
+        setRecoveryKeySetup({ matrixUserId: creds.userId, recoveryKey: encoded, fromPassphrase: Boolean(trimmed), verification });
       };
 
       await bootstrapCryptoSecrets(matrixClient.getCrypto(), creds.userId, uiaPassword);
@@ -668,6 +704,7 @@ export function MatrixClientProvider({ children }: MatrixClientProviderProps): R
     setLastVerificationError(null);
     setRecoveryKeySetup(null);
     createRecoveryKeyRef.current = null;
+    verifyRecoveryBackupRef.current = null;
     connectCalledRef.current = false;
   }, []);
 
@@ -1063,11 +1100,28 @@ export function MatrixClientProvider({ children }: MatrixClientProviderProps): R
     await factory(passphrase);
   }, []);
 
-  const confirmRecoveryKeyBackup = useCallback(() => {
-    if (!recoveryKeySetup?.recoveryKey) return;
-    rememberMatrixRecoveryKeyConfirmed(recoveryKeySetup.matrixUserId);
+  const verifyRecoveryKeyBackup = useCallback(async (): Promise<RecoveryBackupCheck> => {
+    const verifier = verifyRecoveryBackupRef.current;
+    if (!verifier) return failedRecoveryBackupCheck('Matrix ist nicht verbunden.');
+    return verifier();
+  }, []);
+
+  const confirmRecoveryKeyBackup = useCallback(async () => {
+    const setup = recoveryKeySetup;
+    if (!setup?.recoveryKey) throw new Error('Es gibt keinen Wiederherstellungsschlüssel zum Bestätigen.');
+    // Bestätigen heißt: Die Sicherung ist technisch nachgewiesen, nicht nur
+    // angeklickt. Die Prüfung läuft hier erneut, damit ein späterer Serverstand
+    // zählt.
+    const check = await verifyRecoveryKeyBackup();
+    if (!check.ok) {
+      setRecoveryKeySetup({ ...setup, verification: check });
+      throw new Error(check.problems.join(' '));
+    }
+    if (!rememberMatrixRecoveryKeyConfirmed(setup.matrixUserId)) {
+      throw new Error('Die Bestätigung konnte nicht gespeichert werden.');
+    }
     setRecoveryKeySetup(null);
-  }, [recoveryKeySetup]);
+  }, [recoveryKeySetup, verifyRecoveryKeyBackup]);
 
   const dismissRecoveryKeySetup = useCallback(() => setRecoveryKeySetup(null), []);
 
@@ -1087,7 +1141,7 @@ export function MatrixClientProvider({ children }: MatrixClientProviderProps): R
     sendReadReceiptForLatestVisibleEvent, addReaction, removeReaction, createRoom,
     requestSelfVerification, activeSasVerification, confirmSasVerification, rejectSasVerification,
     lastVerificationError, resetCryptoStore,
-    recoveryKeySetup, createRecoveryKey, confirmRecoveryKeyBackup, dismissRecoveryKeySetup,
+    recoveryKeySetup, createRecoveryKey, verifyRecoveryKeyBackup, confirmRecoveryKeyBackup, dismissRecoveryKeySetup,
   };
 
   return (
@@ -1097,6 +1151,7 @@ export function MatrixClientProvider({ children }: MatrixClientProviderProps): R
         <MatrixRecoveryKeyDialog
           setup={recoveryKeySetup}
           onCreate={createRecoveryKey}
+          onVerify={verifyRecoveryKeyBackup}
           onConfirm={confirmRecoveryKeyBackup}
           onDismiss={dismissRecoveryKeySetup}
         />
