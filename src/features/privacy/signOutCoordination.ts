@@ -22,17 +22,23 @@
 export const SIGN_OUT_CHANNEL_NAME = "landtagsos:signout";
 /** Ein Tab gilt so lange als anwesend, wie er sich gemeldet hat. */
 export const SIGN_OUT_PEER_TTL_MS = 12_000;
-/** Wartezeit auf Bestätigungen, bevor die Abmeldung fortfährt. */
+/** Wartezeit auf die Sperrbestätigung der anderen Tabs, bevor der Leiter räumt. */
 export const SIGN_OUT_ACK_TIMEOUT_MS = 700;
+/** So lange wartet ein gesperrter Tab auf das Ergebnis des verantwortlichen Tabs. */
+export const SIGN_OUT_RESULT_TIMEOUT_MS = 30_000;
 /** So lange gilt ein Abmelde-Merker für Nachzügler-Tabs. */
 
 /**
- * `ok`: Der Tab hat gesperrt, getrennt, geräumt und seine Sitzung beendet.
+ * `locked`: Der Tab hat seine Schreiber gesperrt und wartet auf das Ergebnis
+ * des verantwortlichen Tabs. Nur dieser eine Tab räumt und beendet die
+ * gemeinsame Sitzung.
+ * `ok`: Rückmeldung eines älteren Tabs, der den vollständigen Ablauf noch
+ * selbst ausgeführt hat.
  * `skipped`: Die Abmeldung betraf ein anderes Konto (oder hier ist niemand
  * angemeldet) – bewusst nichts getan, aber gesehen.
- * `failed`: Der Tab hat es versucht und ist nicht vollständig durchgekommen.
+ * `failed`: Der Tab konnte nicht einmal seine Schreiber sperren.
  */
-export type SignOutAckOutcome = "ok" | "skipped" | "failed";
+export type SignOutAckOutcome = "locked" | "ok" | "skipped" | "failed";
 
 export type SignOutHello = { type: "signout-hello"; tabId: string; at: number };
 /**
@@ -61,12 +67,39 @@ export type SignOutAck = {
   at: number;
   outcome: SignOutAckOutcome;
 };
-export type SignOutMessage = SignOutHello | SignOutBegin | SignOutAck;
+export type SignOutResultOutcome = "ok" | "failed";
+
+/**
+ * Ergebnis des verantwortlichen Tabs. Die anderen Tabs haben nur gesperrt und
+ * übernehmen jetzt: `ok` beendet ihre lokale Sitzung ohne eigenen Aufräumlauf,
+ * `failed` gibt ihre Sperre wieder frei, weil die Sitzung weiterlebt.
+ */
+export type SignOutResult = {
+  type: "signout-result";
+  tabId: string;
+  userId: string;
+  operationId: string;
+  at: number;
+  outcome: SignOutResultOutcome;
+  sessionEnded: boolean;
+};
+
+export type SignOutMessage = SignOutHello | SignOutBegin | SignOutAck | SignOutResult;
+
+/**
+ * Was ein gesperrter Tab mit dem Ergebnis tut: Nur eine wirklich beendete
+ * Sitzung wird übernommen. Meldet der Leiter einen Fehlschlag (oder ist die
+ * Sitzung nicht beendet), bleibt dieser Tab angemeldet und gibt seine Sperre
+ * frei, statt die gemeinsame Sitzung selbst zu beenden.
+ */
+export function signOutResultAction(result: Pick<SignOutResult, "outcome" | "sessionEnded">): "adopt" | "release" {
+  return result.outcome === "ok" && result.sessionEnded ? "adopt" : "release";
+}
 
 const isTabId = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.length <= 64;
 const isTimestamp = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value > 0;
 const isOutcome = (value: unknown): value is SignOutAckOutcome =>
-  value === "ok" || value === "skipped" || value === "failed";
+  value === "locked" || value === "ok" || value === "skipped" || value === "failed";
 const isOperationId = (value: unknown): value is string =>
   typeof value === "string" && value.length > 0 && value.length <= 96;
 const isSessionId = (value: unknown): value is string | null =>
@@ -110,6 +143,15 @@ export function signOutMessage(raw: unknown): SignOutMessage | null {
       operationId: value.operationId, at: value.at, outcome,
     };
   }
+  if (value.type === "signout-result") {
+    if (value.outcome !== "ok" && value.outcome !== "failed") return null;
+    if (typeof value.sessionEnded !== "boolean") return null;
+    return {
+      type: "signout-result", tabId: value.tabId, userId: value.userId,
+      operationId: value.operationId, at: value.at,
+      outcome: value.outcome, sessionEnded: value.sessionEnded,
+    };
+  }
   return null;
 }
 
@@ -131,10 +173,21 @@ export function signOutAckMessage(
   userId: string,
   tabId: string,
   at = Date.now(),
-  outcome: SignOutAckOutcome = "ok",
+  outcome: SignOutAckOutcome = "locked",
   operationId = "selftest-operation",
 ): SignOutAck {
   return { type: "signout-ack", tabId, userId, operationId, at, outcome };
+}
+
+export function signOutResultMessage(
+  userId: string,
+  tabId: string,
+  operationId: string,
+  sessionEnded: boolean,
+  outcome: SignOutResultOutcome = sessionEnded ? "ok" : "failed",
+  at = Date.now(),
+): SignOutResult {
+  return { type: "signout-result", tabId, userId, operationId, at, outcome, sessionEnded };
 }
 
 /** Entfernt Tabs, die sich zu lange nicht gemeldet haben. */
@@ -154,9 +207,11 @@ export function knownPeerIds(peers: Record<string, number>, tabId: string): stri
 export type HandshakeResult = {
   peers: string[];
   acknowledged: string[];
+  /** Tabs, die die Abmeldung gesehen und nur gesperrt haben. */
+  locked: string[];
   /** Tabs, die die Abmeldung gesehen, aber bewusst nicht übernommen haben. */
   skipped: string[];
-  /** Tabs, die es versucht haben und nicht vollständig durchkamen. */
+  /** Tabs, die nicht einmal sperren konnten. */
   failed: string[];
   timedOut: string[];
   timeoutMs: number;
@@ -187,8 +242,8 @@ export function createHandshake(input: {
   const startedAt = input.startedAt ?? Date.now();
   const peers = [...new Set(input.peers.filter(peer => peer !== input.tabId))].sort();
   const outcomes = new Map<string, SignOutAckOutcome>();
-  const withOutcome = (outcome: SignOutAckOutcome): string[] =>
-    peers.filter(peer => outcomes.get(peer) === outcome);
+  const withOutcome = (...wanted: SignOutAckOutcome[]): string[] =>
+    peers.filter(peer => wanted.includes(outcomes.get(peer) ?? "failed"));
   return {
     ack: (tabId, at = Date.now(), outcome = "ok") => {
       if (tabId === input.tabId || !peers.includes(tabId)) return false;
@@ -202,7 +257,9 @@ export function createHandshake(input: {
     result: now => {
       return {
         peers,
-        acknowledged: withOutcome("ok"),
+        // `locked` ist die neue, `ok` die alte vollständige Bestätigung.
+        acknowledged: withOutcome("locked", "ok"),
+        locked: withOutcome("locked"),
         skipped: withOutcome("skipped"),
         failed: withOutcome("failed"),
         timedOut: now - startedAt >= timeoutMs ? peers.filter(peer => !outcomes.has(peer)) : [],
@@ -285,49 +342,42 @@ export function foreignSignOutDecision(input: {
   return { handle: true, reason: "own-account" };
 }
 
-export type ForeignSignOutOutcome = {
+const reasonText = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+export type ForeignSignOutPreparation = {
   handled: boolean;
   reason: ForeignSignOutReason;
   locked: boolean;
-  /** Push-Ziele dieses Geräts deaktiviert (Abo, mobiler Token). */
-  pushReleased: boolean;
-  matrixDisconnected: boolean;
-  purged: boolean;
-  sessionEnded: boolean;
-  errors: string[];
+  /** `locked` = nur gesperrt und wartet auf das Ergebnis des Leiters. */
   ack: SignOutAckOutcome;
+  error?: string;
 };
 
-const reasonText = (error: unknown): string => (error instanceof Error ? error.message : String(error));
-
 /**
- * Was ein Tab bei einer fremden Abmeldung tut – in verbindlicher Reihenfolge:
+ * Was ein anderer Tab bei einer fremden Abmeldung tut – und was **nicht**:
  *
- * 1. Konto prüfen. Betrifft es ein anderes Konto oder ist niemand angemeldet,
- *    passiert **nichts** (keine Sperre, kein Trennen, keine Sitzungsbeendigung).
+ * 1. Konto und Sitzung prüfen. Betrifft es ein anderes Konto oder ist niemand
+ *    angemeldet, passiert nichts (`skipped`).
  * 2. Schreibsperre setzen – synchron und vor jedem `await`, damit zwischen
  *    Meldung und Sperre kein Tipp-Event mehr schreiben kann.
- * 3. Push-Zustellung dieses Geräts freigeben, Matrix trennen, optional eigene
- *    Reste räumen.
- * 4. Eigene Sitzung beenden – sonst bliebe der Tab angemeldet, obwohl das
- *    Konto überall abgemeldet wurde.
+ * 3. Mit `locked` bestätigen und auf das Ergebnis des verantwortlichen Tabs
+ *    warten. Dieser Tab trennt **nicht** Matrix, räumt **nicht** und beendet
+ *    **nicht** die gemeinsame Sitzung: Mehrere Tabs würden sonst gleichzeitig
+ *    löschen und dieselbe Sitzung beenden, während der Leiter noch mitten in
+ *    seiner Bereinigung steckt.
  *
- * Fehler werden gesammelt statt geworfen: Ein einzelner Fehlschlag darf die
- * restlichen Schritte und die Bestätigung nicht verhindern.
+ * Das Ergebnis übernimmt anschließend `adoptCoordinatedSignOut` (Sitzung
+ * lokal beenden) bzw. `releaseCoordinatedSignOut` (Sperre freigeben, wenn der
+ * Leiter gescheitert ist).
  */
-export async function runForeignSignOut(input: {
+export function prepareForeignSignOut(input: {
   messageUserId: string;
   ownUserId: string | null;
   /** Sitzung des Absenders und eigene Sitzung; binden das Ereignis. */
   messageSessionId?: string | null;
   ownSessionId?: string | null;
   lockWrites: (userId: string) => void;
-  /** Deaktiviert Push-Abos und mobile Tokens dieses Geräts. */
-  releasePush?: () => Promise<void>;
-  disconnectMatrix: () => Promise<void>;
-  purgeLocal?: () => Promise<void>;
-  endSession: () => Promise<void>;
-}): Promise<ForeignSignOutOutcome> {
+}): ForeignSignOutPreparation {
   const decision = foreignSignOutDecision({
     messageUserId: input.messageUserId,
     ownUserId: input.ownUserId,
@@ -335,78 +385,25 @@ export async function runForeignSignOut(input: {
     ownSessionId: input.ownSessionId,
   });
   if (!decision.handle) {
-    return {
-      handled: false,
-      reason: decision.reason,
-      locked: false,
-      pushReleased: false,
-      matrixDisconnected: false,
-      purged: false,
-      sessionEnded: false,
-      errors: [],
-      ack: "skipped",
-    };
+    return { handled: false, reason: decision.reason, locked: false, ack: "skipped" };
   }
-
-  const errors: string[] = [];
-  let locked = false;
   try {
     input.lockWrites(input.messageUserId);
-    locked = true;
+    return { handled: true, reason: "own-account", locked: true, ack: "locked" };
   } catch (error) {
-    errors.push(`Lokale Schreiber nicht gesperrt: ${reasonText(error)}`);
+    return {
+      handled: true,
+      reason: "own-account",
+      locked: false,
+      ack: "failed",
+      error: reasonText(error),
+    };
   }
-
-  let pushReleased = false;
-  if (input.releasePush) {
-    try {
-      await input.releasePush();
-      pushReleased = true;
-    } catch (error) {
-      errors.push(`Push-Zustellung nicht freigegeben: ${reasonText(error)}`);
-    }
-  }
-
-  let matrixDisconnected = false;
-  try {
-    await input.disconnectMatrix();
-    matrixDisconnected = true;
-  } catch (error) {
-    errors.push(`Matrix nicht getrennt: ${reasonText(error)}`);
-  }
-
-  let purged = false;
-  if (input.purgeLocal) {
-    try {
-      await input.purgeLocal();
-      purged = true;
-    } catch (error) {
-      errors.push(`Lokale Reste nicht geräumt: ${reasonText(error)}`);
-    }
-  }
-
-  let sessionEnded = false;
-  try {
-    await input.endSession();
-    sessionEnded = true;
-  } catch (error) {
-    errors.push(`Sitzung nicht beendet: ${reasonText(error)}`);
-  }
-
-  return {
-    handled: true,
-    reason: "own-account",
-    locked,
-    pushReleased,
-    matrixDisconnected,
-    purged,
-    sessionEnded,
-    errors,
-    ack: errors.length === 0 ? "ok" : "failed",
-  };
 }
 
 export type SignOutAnnouncement = HandshakeResult & {
+  /** Kennung dieses Vorgangs; das Ergebnis wird damit an die Tabs gesendet. */
+  operationId: string;
   /** `false`, wenn der Browser keinen BroadcastChannel hat. */
   supported: boolean;
   /** Länge des tatsächlichen Wartens in ms. */
@@ -455,7 +452,7 @@ export async function runSignOutAnnouncement(input: {
       await input.sleep(step);
     }
     const result = handshake.result(input.now());
-    return { ...result, supported: true, waitedMs: input.now() - startedAt };
+    return { ...result, operationId, supported: true, waitedMs: input.now() - startedAt };
   } finally {
     unsubscribe();
   }

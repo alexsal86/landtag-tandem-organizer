@@ -16,7 +16,7 @@ import { LOCAL_DATA_DYNAMIC_KEY_SITES, LOCAL_DATA_RULES, LOCAL_DATA_STORES, clas
 import { flushLocalChanges, registerLocalFlush } from "@/features/privacy/localSync";
 import { readRecoveryBackupFacts, verifyRecoveryBackup } from "@/features/privacy/matrixBackupVerification";
 import { buildSignOutCleanupReport, cleanupNeedsAttention, describeCleanupRemainder, retrySignOutCleanupReport } from "@/features/privacy/signOutCleanupReport";
-import { createHandshake, foreignSignOutDecision, prunePeers, runForeignSignOut, runSignOutAnnouncement, shouldAdoptSignOut, shouldReleaseLocalWritesAfterSignOut, signOutMessage, type SignOutMessage } from "@/features/privacy/signOutCoordination";
+import { createHandshake, foreignSignOutDecision, prepareForeignSignOut, prunePeers, runSignOutAnnouncement, shouldAdoptSignOut, shouldReleaseLocalWritesAfterSignOut, signOutMessage, signOutResultAction, signOutResultMessage, type SignOutMessage } from "@/features/privacy/signOutCoordination";
 import { localWritesAllowed, lockLocalWrites, unlockLocalWrites } from "@/features/privacy/localWriteLock";
 import { planSessionEndCleanup, runSessionEndCleanup } from "@/features/privacy/sessionEndCleanup";
 import { runSessionMemoryReset } from "@/features/privacy/sessionMemoryReset";
@@ -507,6 +507,12 @@ export const quickNoteLifecycleScenario: TestScenario = {
             && signOutMessage({ ...validBegin, operationId: undefined }) === null
             && signOutMessage({ ...validBegin, sessionId: undefined }) === null,
           peersPruned: Object.keys(prunePeers({ alt: 1000, frisch: 9000 }, 10_000, 5_000)).join(",") === "frisch",
+          resultAccepted: signOutMessage(signOutResultMessage(user, "tab-selbst", "vorgang", true))?.type === "signout-result",
+          resultWithoutSessionStateRejected: signOutMessage({
+            type: "signout-result", tabId: "tab-selbst", userId: user, operationId: "vorgang", at: 1000, outcome: "ok",
+          }) === null,
+          resultAdoptsOnlyEndedSession: signOutResultAction(signOutResultMessage(user, "tab-selbst", "vorgang", true)) === "adopt"
+            && signOutResultAction(signOutResultMessage(user, "tab-selbst", "vorgang", false, "failed")) === "release",
         };
         // 2. Handshake: eigene und unbekannte Antworten zählen nicht, Zeitlimit greift.
         const handshake = createHandshake({ tabId: "tab-selbst", peers: ["tab-a", "tab-b"], timeoutMs: 100, startedAt: 0 });
@@ -531,7 +537,7 @@ export const quickNoteLifecycleScenario: TestScenario = {
           subscribe: handler => { listener = handler; return () => { listener = null; }; },
           sleep: async ms => {
             confirmingClock += ms;
-            listener?.({ type: "signout-ack", tabId: "tab-a", userId: user, operationId: "vorgang-bestaetigt", at: confirmingClock, outcome: "ok" });
+            listener?.({ type: "signout-ack", tabId: "tab-a", userId: user, operationId: "vorgang-bestaetigt", at: confirmingClock, outcome: "locked" });
           },
           now: () => confirmingClock,
         });
@@ -559,27 +565,28 @@ export const quickNoteLifecycleScenario: TestScenario = {
           // Keine Zeitgrenze mehr: Ein lange schlafender Tab holt die Abmeldung nach.
           afterLongSleep: shouldAdoptSignOut({ markerAt: 5000, sessionStartedAt: 1000 }),
         };
-        // 4b. Fremde Abmeldung: nur das eigene Konto wird übernommen – und dann
-        //     in fester Reihenfolge: Sperre vor jedem await, Matrix, Reste,
-        //     Sitzung. Ein anderes Konto bleibt unangetastet.
+        // 4b. Fremde Abmeldung: nur das eigene Konto wird gesperrt; Matrix,
+        //     Bestände und gemeinsame Sitzung bleiben beim verantwortlichen
+        //     Tab. Ein anderes Konto bleibt unangetastet.
         const foreignCalls: string[] = [];
-        const foreignOwn = await runForeignSignOut({
+        const foreignOwn = prepareForeignSignOut({
           messageUserId: user, ownUserId: user,
           lockWrites: () => { foreignCalls.push("lock"); },
-          disconnectMatrix: async () => { foreignCalls.push("matrix"); throw new Error("kein Netz"); },
-          purgeLocal: async () => { foreignCalls.push("purge"); },
-          endSession: async () => { foreignCalls.push("session"); },
+        });
+        const lockFailure = prepareForeignSignOut({
+          messageUserId: user, ownUserId: user,
+          lockWrites: () => { throw new Error("Speicher blockiert"); },
         });
         const foreignOtherCalls: string[] = [];
-        const foreignOther = await runForeignSignOut({
+        const foreignOther = prepareForeignSignOut({
           messageUserId: user, ownUserId: "02b1c4f2-selbsttest-anderes",
           lockWrites: () => { foreignOtherCalls.push("lock"); },
-          disconnectMatrix: async () => { foreignOtherCalls.push("matrix"); },
-          endSession: async () => { foreignOtherCalls.push("session"); },
         });
         const accountRules = {
-          ownHandledInOrder: foreignOwn.handled && foreignOwn.sessionEnded
-            && foreignOwn.ack === "failed" && foreignCalls.join(",") === "lock,matrix,purge,session",
+          ownOnlyLocks: foreignOwn.handled && foreignOwn.locked && foreignOwn.ack === "locked"
+            && foreignCalls.join(",") === "lock",
+          lockFailureReported: lockFailure.handled && !lockFailure.locked
+            && lockFailure.ack === "failed" && lockFailure.error === "Speicher blockiert",
           otherAccountUntouched: !foreignOther.handled && foreignOther.reason === "different-account"
             && foreignOther.ack === "skipped" && foreignOtherCalls.length === 0,
           withoutSessionSkipped: !foreignSignOutDecision({ messageUserId: user, ownUserId: null }).handle,
@@ -622,11 +629,15 @@ export const quickNoteLifecycleScenario: TestScenario = {
           timeoutBoundary: timeoutAt,
           completeAfterAllAcks: complete,
           silentTabTimesOut: silent.timedOut.join(",") === "tab-stumm" && silent.waitedMs >= 60,
-          confirmationEndsWait: confirmed.acknowledged.join(",") === "tab-a" && confirmed.timedOut.length === 0 && listener === null,
+          confirmationEndsWait: confirmed.locked.join(",") === "tab-a"
+            && confirmed.acknowledged.join(",") === "tab-a"
+            && confirmed.timedOut.length === 0 && confirmed.operationId === "vorgang-bestaetigt"
+            && listener === null,
           operationBinding: wrongOperation.acknowledged.length === 0
             && wrongOperation.timedOut.join(",") === "tab-a",
           adoptRules: adopt.fromThisSession && adopt.fromBeforeSession && adopt.withoutMarker && adopt.afterLongSleep,
-          accountRules: accountRules.ownHandledInOrder && accountRules.otherAccountUntouched
+          accountRules: accountRules.ownOnlyLocks && accountRules.lockFailureReported
+            && accountRules.otherAccountUntouched
             && accountRules.withoutSessionSkipped && accountRules.otherSessionSkipped
             && accountRules.sameSessionHandled && accountRules.unknownSessionHandled,
           lockBlocksWrites: allowedBefore && blockedWhileLocked && allowedAfter,
@@ -638,7 +649,7 @@ export const quickNoteLifecycleScenario: TestScenario = {
         return {
           ok,
           message: ok
-            ? "Die Mehr-Tab-Abmeldung übernimmt nur die Abmeldung des eigenen Kontos und derselben Sitzung, verlangt je Abmeldung eine Vorgangskennung, zählt nur passende Bestätigungen, fährt bei stummen Tabs fort, holt verpasste Abmeldungen nach, sperrt lokale Schreiber bis zur Aufhebung und gibt die Sperre nach einer gescheiterten Abmeldung wieder frei."
+            ? "Die Mehr-Tab-Abmeldung lässt nur den verantwortlichen Tab aufräumen und die Sitzung beenden; alle anderen sperren ihre Schreiber, bestätigen `locked` und übernehmen das Ergebnis. Sie übernimmt nur das eigene Konto und dieselbe Sitzung, verlangt je Abmeldung eine Vorgangskennung, zählt nur passende Bestätigungen, fährt bei stummen Tabs fort und gibt die Sperre nach einer gescheiterten Abmeldung wieder frei."
             : `Mehr-Tab-Abmeldung weicht ab: ${failedChecks.join(", ")}.`,
           details: { checks, silent, confirmed, wrongOperation, foreignOwn, accountRules },
         };

@@ -25,6 +25,7 @@ import {
   SIGN_OUT_ACK_TIMEOUT_MS,
   SIGN_OUT_CHANNEL_NAME,
   SIGN_OUT_PEER_TTL_MS,
+  SIGN_OUT_RESULT_TIMEOUT_MS,
   knownPeerIds,
   newSignOutOperationId,
   prunePeers,
@@ -32,11 +33,13 @@ import {
   signOutAckMessage,
   signOutHelloMessage,
   signOutMessage,
-  type ForeignSignOutOutcome,
+  signOutResultMessage,
   type SignOutAckOutcome,
   type SignOutAnnouncement,
   type SignOutBegin,
   type SignOutMessage,
+  type SignOutResult,
+  type SignOutResultOutcome,
 } from "./signOutCoordination";
 
 export type SignOutChannelController = {
@@ -46,6 +49,13 @@ export type SignOutChannelController = {
     userId: string,
     options?: { timeoutMs?: number; sessionId?: string | null },
   ) => Promise<SignOutAnnouncement>;
+  /** Meldet das Ergebnis des verantwortlichen Tabs an die gesperrten Tabs. */
+  publishResult: (input: {
+    userId: string;
+    operationId: string;
+    sessionEnded: boolean;
+    outcome: SignOutResultOutcome;
+  }) => void;
   /** Aktuell anwesende andere Tabs. */
   peers: () => string[];
   stop: () => void;
@@ -58,16 +68,19 @@ export function signOutMarkerOperationId(userId: string, at: number): string {
 
 type Handlers = {
   /**
-   * Konto prüfen, Sperren, Matrix trennen, räumen, Sitzung beenden – die
-   * Bestätigung sendet der Kanal danach mit dem zurückgegebenen Ergebnis.
+   * Konto prüfen und **synchron** sperren; der Kanal bestätigt `locked` und
+   * wartet auf das Ergebnis des verantwortlichen Tabs. Kein Matrix-Trennen,
+   * kein Löschen, kein Sitzungsende in diesem Tab.
    */
-  onForeignAnnounce: (
-    message: SignOutBegin,
-  ) => Promise<Partial<ForeignSignOutOutcome> | void> | Partial<ForeignSignOutOutcome> | void;
+  onForeignAnnounce: (message: SignOutBegin) => SignOutAckOutcome;
+  /** Ergebnis des Leiters übernehmen bzw. die Sperre freigeben. */
+  onForeignResult?: (message: SignOutResult) => Promise<void> | void;
+  /** Der Leiter meldet sich nicht: Sperre freigeben, Sitzung nicht beenden. */
+  onForeignResultTimeout?: (message: SignOutBegin) => Promise<void> | void;
   /**
    * Ausdrückliche Kontoprüfung am empfangenden Rand. Fehlt sie, prüft erst
-   * `runForeignSignOut`; ist sie gesetzt und `false`, wird der Ablauf gar nicht
-   * erst aufgerufen und nur `skipped` bestätigt.
+   * `prepareForeignSignOut`; ist sie gesetzt und `false`, wird der Ablauf gar
+   * nicht erst aufgerufen und nur `skipped` bestätigt.
    */
   isOwnAccount?: (message: SignOutBegin) => boolean;
 };
@@ -85,16 +98,6 @@ function newTabId(): string {
   } catch {
     return `tab-${Date.now()}-${Math.random().toString(36).slice(2)}`;
   }
-}
-
-/** Ergebnis der fremden Abmeldung als Bestätigung – ohne Angabe gilt „ok“. */
-function ackOutcome(value: unknown): SignOutAckOutcome {
-  if (!value || typeof value !== "object") return "ok";
-  const result = value as Partial<ForeignSignOutOutcome>;
-  if (result.ack === "ok" || result.ack === "skipped" || result.ack === "failed") return result.ack;
-  if (result.handled === false) return "skipped";
-  if (Array.isArray(result.errors) && result.errors.length > 0) return "failed";
-  return "ok";
 }
 
 /** Merker-Schlüssel in die Abmeldung übersetzen, die er beschreibt. */
@@ -121,6 +124,12 @@ export function startSignOutChannel(handlers: Handlers): SignOutChannelControlle
   const listeners = new Set<(message: SignOutMessage) => void>();
   let peers: Record<string, number> = { [tabId]: Date.now() };
   const handled = new Set<string>();
+  /** Gesperrte Vorgänge, die auf das Ergebnis des Leiters warten. */
+  const pending = new Map<string, { userId: string; timer: number }>();
+  const clearPending = (): void => {
+    for (const entry of pending.values()) window.clearTimeout(entry.timer);
+    pending.clear();
+  };
   const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(SIGN_OUT_CHANNEL_NAME);
 
   const post = (message: SignOutMessage): void => {
@@ -128,14 +137,13 @@ export function startSignOutChannel(handlers: Handlers): SignOutChannelControlle
   };
 
   /**
-   * Führt eine fremde Abmeldung genau einmal aus und bestätigt danach mit dem
-   * tatsächlichen Ergebnis. Ein Fehler im Ablauf wird als „failed“ bestätigt,
-   * damit der abmeldende Tab es sieht, statt auf eine stumme Bestätigung zu
-   * vertrauen.
+   * Sperrt eine fremde Abmeldung genau einmal und bestätigt **sofort**. Die
+   * Bereinigung und das Sitzungsende bleiben allein beim verantwortlichen Tab;
+   * dieser Tab wartet begrenzt auf dessen Ergebnis.
    */
   const adopt = (message: SignOutBegin): void => {
     // Eine Vorgangskennung läuft genau einmal; Wiederholungen und verspätete
-    // Kopien derselben Abmeldung lösen keine zweite Bereinigung aus.
+    // Kopien derselben Abmeldung lösen keine zweite Sperre aus.
     if (handled.has(message.operationId)) return;
     handled.add(message.operationId);
     // Kontozugehörigkeit vor jedem Nebeneffekt prüfen. Ein fremdes Konto -
@@ -144,15 +152,28 @@ export function startSignOutChannel(handlers: Handlers): SignOutChannelControlle
       post(signOutAckMessage(message.userId, tabId, Date.now(), "skipped", message.operationId));
       return;
     }
-    void (async () => {
-      let outcome: SignOutAckOutcome = "failed";
-      try {
-        outcome = ackOutcome(await handlers.onForeignAnnounce(message));
-      } catch {
-        outcome = "failed";
-      }
-      post(signOutAckMessage(message.userId, tabId, Date.now(), outcome, message.operationId));
-    })();
+    let outcome: SignOutAckOutcome = "failed";
+    try {
+      outcome = handlers.onForeignAnnounce(message) ?? "locked";
+    } catch {
+      outcome = "failed";
+    }
+    post(signOutAckMessage(message.userId, tabId, Date.now(), outcome, message.operationId));
+    if (outcome !== "locked") return;
+    const timer = window.setTimeout(() => {
+      pending.delete(message.operationId);
+      try { void handlers.onForeignResultTimeout?.(message); } catch { /* Kein Ergebnis. */ }
+    }, SIGN_OUT_RESULT_TIMEOUT_MS);
+    pending.set(message.operationId, { userId: message.userId, timer });
+  };
+
+  /** Ergebnis des Leiters genau an den gesperrten Vorgang weitergeben. */
+  const receiveResult = (message: SignOutResult): void => {
+    const entry = pending.get(message.operationId);
+    if (!entry || entry.userId !== message.userId) return;
+    window.clearTimeout(entry.timer);
+    pending.delete(message.operationId);
+    try { void handlers.onForeignResult?.(message); } catch { /* Sperre bleibt bis zum Timeout. */ }
   };
 
   let stopHeartbeat: (() => void) | null = null;
@@ -173,6 +194,10 @@ export function startSignOutChannel(handlers: Handlers): SignOutChannelControlle
       for (const listener of listeners) {
         try { listener(message); } catch { /* Ein Listener darf den Handshake nicht aufhalten. */ }
       }
+      if (message.type === "signout-result") {
+        receiveResult(message);
+        return;
+      }
       if (message.type !== "signout-begin") return;
       adopt(message);
     };
@@ -191,6 +216,10 @@ export function startSignOutChannel(handlers: Handlers): SignOutChannelControlle
   // einzige Weg, mit dem ein Tab von der Abmeldung erfährt; mit Kanal sichert
   // es verlorene Nachrichten ab. `storage` feuert nur in fremden Tabs.
   const onStorage = (event: StorageEvent) => {
+    // Mit Kanal trägt `signout-begin` dieselbe Abmeldung; der Merker würde sie
+    // ein zweites Mal (mit anderer Vorgangskennung) sperren. Ohne Kanal ist er
+    // der einzige Weg zu den anderen Tabs.
+    if (channel) return;
     const message = signOutMarkerMessage(event.key, event.newValue);
     if (message) adopt(message);
   };
@@ -208,9 +237,9 @@ export function startSignOutChannel(handlers: Handlers): SignOutChannelControlle
         // Ohne Kanal gibt es keine Bestätigungen; Merker und `storage`-Ereignis
         // tragen die Abmeldung in die anderen Tabs.
         return {
-          peers: [], acknowledged: [], skipped: [], failed: [], timedOut: [],
+          peers: [], acknowledged: [], locked: [], skipped: [], failed: [], timedOut: [],
           timeoutMs: options?.timeoutMs ?? SIGN_OUT_ACK_TIMEOUT_MS,
-          supported: false, waitedMs: 0,
+          operationId: newSignOutOperationId(), supported: false, waitedMs: 0,
         };
       }
       const at = Date.now();
@@ -231,11 +260,17 @@ export function startSignOutChannel(handlers: Handlers): SignOutChannelControlle
         now: () => Date.now(),
       });
     },
+    publishResult: input => {
+      post(signOutResultMessage(
+        input.userId, tabId, input.operationId, input.sessionEnded, input.outcome,
+      ));
+    },
     peers: () => (channel ? knownPeerIds(prunePeers(peers, Date.now()), tabId) : []),
     stop: () => {
       stopHeartbeat?.();
       window.removeEventListener("storage", onStorage);
       listeners.clear();
+      clearPending();
       try { channel?.close(); } catch { /* Schon geschlossen. */ }
       if (controller === active) controller = null;
     },
@@ -259,12 +294,36 @@ export async function announceSignOutAcrossTabs(
     markLocalSignOut(userId);
     if (userId) lockLocalWrites(userId, "Abmeldung läuft");
     return {
-      peers: [], acknowledged: [], skipped: [], failed: [], timedOut: [],
+      peers: [], acknowledged: [], locked: [], skipped: [], failed: [], timedOut: [],
       timeoutMs: options.timeoutMs ?? SIGN_OUT_ACK_TIMEOUT_MS,
-      supported: false, waitedMs: 0,
+      operationId: newSignOutOperationId(), supported: false, waitedMs: 0,
     };
   }
   return active.announce(userId, options);
+}
+
+/** Meldet das Ergebnis der eigenen Abmeldung an die gesperrten Tabs. */
+export function publishSignOutResult(input: {
+  userId: string;
+  operationId: string;
+  sessionEnded: boolean;
+  outcome: SignOutResultOutcome;
+}): void {
+  if (controller) {
+    controller.publishResult(input);
+    return;
+  }
+  // Das eigene `SIGNED_OUT` kann den Koordinator dieses Tabs bereits beendet
+  // haben. Die gesperrten Tabs brauchen das Ergebnis trotzdem; ein kurzer
+  // eigener Kanal überträgt es ohne Zustand.
+  if (typeof BroadcastChannel === "undefined") return;
+  try {
+    const channel = new BroadcastChannel(SIGN_OUT_CHANNEL_NAME);
+    channel.postMessage(signOutResultMessage(
+      input.userId, "signout-leader", input.operationId, input.sessionEnded, input.outcome,
+    ));
+    window.setTimeout(() => { try { channel.close(); } catch { /* bereits zu. */ } }, 0);
+  } catch { /* Kein Kanal verfügbar. */ }
 }
 
 /** Nur für Tests: Kanal zurücksetzen. */

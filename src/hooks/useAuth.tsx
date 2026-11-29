@@ -1,4 +1,4 @@
-import React, { useState, useEffect, createContext, useContext, useRef } from "react";
+import React, { useState, useEffect, createContext, useContext, useRef, useCallback } from "react";
 import type {
   Session,
   User,
@@ -22,7 +22,7 @@ import { releasePushForDevice } from "@/features/notifications/pushDeviceRelease
 import { disconnectMatrixForSignOut, performSignOut } from "@/features/privacy/signOutSequence";
 import { lockLocalWrites, unlockLocalWrites } from "@/features/privacy/localWriteLock";
 import { lastSessionEndCleanup, noteSessionEndCleanup, planSessionEndCleanup, runSessionEndCleanup } from "@/features/privacy/sessionEndCleanup";
-import { announceSignOutAcrossTabs } from "@/features/privacy/signOutChannel";
+import { announceSignOutAcrossTabs, publishSignOutResult } from "@/features/privacy/signOutChannel";
 import { shouldReleaseLocalWritesAfterSignOut } from "@/features/privacy/signOutCoordination";
 import { resetSessionMemory } from "@/features/privacy/sessionMemory";
 import { describeSessionMemoryReset } from "@/features/privacy/sessionMemoryReset";
@@ -37,6 +37,12 @@ interface AuthContextType {
   loading: boolean;
   authError: string | null;
   signOut: () => Promise<void>;
+  /** Ein anderer Tab ist verantwortlich; dieser Tab sperrt nur und wartet. */
+  expectCoordinatedSignOut: (userId: string) => void;
+  /** Ergebnis `ok`: lokale Sitzung ohne zweiten Aufräumlauf beenden. */
+  adoptCoordinatedSignOut: (userId: string) => Promise<void>;
+  /** Ergebnis `failed`: Sperre freigeben, Sitzung dieses Tabs bleibt bestehen. */
+  releaseCoordinatedSignOut: (userId: string) => void;
   /** Reste auf diesem Gerät nach der Abmeldung; `null`, wenn nichts offen ist. */
   signOutCleanup: SignOutCleanupReport | null;
   /** Startet die Bereinigung für das abgemeldete Konto erneut. */
@@ -133,13 +139,20 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
   const [signOutCleanup, setSignOutCleanup] = useState<SignOutCleanupReport | null>(null);
   /** Läuft gerade die reguläre Abmeldung? Dann räumt sie selbst auf. */
   const deliberateSignOut = useRef(false);
+  /**
+   * Konto, dessen Abmeldung ein anderer Tab verantwortlich ausführt. Dieses
+   * Tab sperrt nur und übernimmt danach das Ergebnis; ein `SIGNED_OUT` darf
+   * hier keinen zweiten, konkurrierenden Aufräumlauf starten.
+   */
+  const coordinatedSignOut = useRef<string | null>(null);
+  /** Zuletzt angemeldetes Konto, auch außerhalb des Auth-Listeners. */
+  const previousUserId = useRef<string | null>(null);
   /** Verhindert zwei gleichzeitige Aufräumläufe nach einem Sitzungsende. */
   const sessionEndCleanupRunning = useRef(false);
   /** Ablaufzeit der zuletzt gesehenen Sitzung (Sekunden, Supabase-Format). */
   const sessionExpiresAt = useRef<number | null>(null);
 
   useEffect((): (() => void) => {
-    let previousUserId: string | null = null;
 
     /**
      * Sitzung ohne reguläre Abmeldung beendet (Token abgelaufen, Sitzung
@@ -251,9 +264,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
       // lässt den alten Lauf nicht weiterschreiben.
       noteActiveSessionUser(nextUserId);
 
-      if (event === "SIGNED_IN" && nextUserId && nextUserId !== previousUserId) {
+      if (event === "SIGNED_IN" && nextUserId && nextUserId !== previousUserId.current) {
         // Only track on genuine sign-in (user changed), not token refresh
-        previousUserId = nextUserId;
+        previousUserId.current = nextUserId;
+        coordinatedSignOut.current = null;
         // Eine echte neue Anmeldung hebt die Schreibsperre der letzten Abmeldung auf.
         unlockLocalWrites();
         const sessionId = sessionIdFromAccessToken(nextSession?.access_token);
@@ -267,8 +281,19 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
           void updateLastActive(nextUserId, sessionId);
         }, 0);
       } else if (event === "SIGNED_OUT") {
-        const endedUserId = previousUserId;
-        previousUserId = null;
+        const endedUserId = previousUserId.current;
+        previousUserId.current = null;
+        // Der verantwortliche Tab hat Matrix, Bestände und Sitzung bereits
+        // aufgeräumt. Dieser Tab setzt nur seinen Arbeitsspeicher zurück.
+        if (endedUserId && coordinatedSignOut.current === endedUserId) {
+          coordinatedSignOut.current = null;
+          // Der Leiter entscheidet über die Warteschlange: Ist seine
+          // Bereinigung unvollständig, bleibt der Auftrag für den nächsten
+          // Start bestehen. Dieser Tab löscht ihn nicht.
+          noteSessionEndCleanup(endedUserId);
+          void resetSessionMemory();
+          return;
+        }
         if (endedUserId) void cleanUpEndedSession(endedUserId);
       }
     };
@@ -298,7 +323,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
 
       const existingUserId = existingSession?.user?.id;
       if (existingUserId) {
-        previousUserId = existingUserId;
+        previousUserId.current = existingUserId;
         // Beim Laden/Neuladen die eigene Zeile sichern (falls sie fehlt) und
         // auffrischen – weiterhin nur für diese Sitzung.
         const sessionId = sessionIdFromAccessToken(existingSession?.access_token);
@@ -376,6 +401,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
     // stehen.
     let sessionEnded = false;
     let signOutFailed = false;
+    /** Kennung, mit der die gesperrten Tabs das Ergebnis erhalten. */
+    let operationId: string | null = null;
     try {
       const announcement = await announceSignOutAcrossTabs(activeUser?.id ?? "", {
         sessionId: sessionIdFromAccessToken(session?.access_token),
@@ -383,6 +410,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
         signOutFailed = true;
         return null;
       });
+      operationId = announcement?.operationId ?? null;
       if (announcement?.timedOut.length) {
         debugConsole.warn("Abmeldung: keine Bestätigung von Tab(s)", announcement.timedOut.join(", "));
       }
@@ -454,6 +482,19 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
       signOutFailed = true;
       throw error;
     } finally {
+      // Die anderen Tabs haben nur gesperrt; sie erfahren hier, ob sie die
+      // lokale Sitzung übernehmen oder ihre Sperre wieder freigeben dürfen.
+      if (activeUser?.id && operationId) {
+        publishSignOutResult({
+          userId: activeUser.id,
+          operationId,
+          sessionEnded,
+          // Das Ergebnis richtet sich nach der tatsächlich beendeten Sitzung,
+          // nicht nach einem Fehler beim Ankündigen: Nur dann dürfen die
+          // anderen Tabs übernehmen.
+          outcome: sessionEnded ? "ok" : "failed",
+        });
+      }
       if (shouldReleaseLocalWritesAfterSignOut({ sessionEnded, signOutFailed })) {
         if (activeUser?.id) clearLocalSignOutMarker(activeUser.id);
         unlockLocalWrites();
@@ -465,6 +506,49 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
       deliberateSignOut.current = false;
     }
   };
+
+  const expectCoordinatedSignOut = useCallback((userId: string): void => {
+    coordinatedSignOut.current = userId;
+  }, []);
+
+  /**
+   * Ergebnis des verantwortlichen Tabs übernehmen, ohne selbst Matrix zu
+   * trennen, Bestände zu löschen oder die gemeinsame Sitzung erneut zu beenden.
+   * Ein späteres `SIGNED_OUT` findet den Merker und startet keinen zweiten Lauf.
+   */
+  const adoptCoordinatedSignOut = useCallback(async (userId: string): Promise<void> => {
+    coordinatedSignOut.current = userId;
+    // Die Warteschlange gehört dem verantwortlichen Tab; hier nichts entfernen.
+    noteSessionEndCleanup(userId);
+    const memoryReset = await resetSessionMemory();
+    const memoryResetText = describeSessionMemoryReset(memoryReset);
+    if (memoryResetText) debugConsole.warn("Übernommene Abmeldung:", memoryResetText);
+    // Der Auth-Listener soll dieses Ende nicht noch einmal als fremdes
+    // Sitzungsende einordnen; Übernahme und Merker sind hier bereits gesetzt.
+    previousUserId.current = null;
+    setSession(null);
+    setUser(null);
+    setLoading(false);
+    noteActiveSessionUser(null);
+    try {
+      // Die Sitzung wurde vom Leiter bereits entfernt; dieser Aufruf räumt nur
+      // den lokalen Client/Speicher dieses Tabs auf und darf keinen Serverruf
+      // auslösen (scope: local).
+      const { error } = await supabase.auth.signOut({ scope: "local" });
+      if (error) debugConsole.warn("Übernommene Abmeldung: lokale Sitzung war bereits beendet:", error.message);
+    } catch (error: unknown) {
+      debugConsole.warn("Übernommene Abmeldung: lokale Sitzung konnte nicht zurückgesetzt werden:", error);
+    } finally {
+      coordinatedSignOut.current = null;
+    }
+  }, []);
+
+  const releaseCoordinatedSignOut = useCallback((userId: string): void => {
+    if (coordinatedSignOut.current !== userId) return;
+    coordinatedSignOut.current = null;
+    unlockLocalWrites();
+    debugConsole.warn("Abmeldung im anderen Tab fehlgeschlagen: lokale Schreibsperre wieder freigegeben.");
+  }, []);
 
   const retrySignOutCleanup = async (): Promise<void> => {
     const report = signOutCleanup;
@@ -486,6 +570,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
     loading,
     authError,
     signOut,
+    expectCoordinatedSignOut,
+    adoptCoordinatedSignOut,
+    releaseCoordinatedSignOut,
     signOutCleanup,
     retrySignOutCleanup,
     dismissSignOutCleanup,

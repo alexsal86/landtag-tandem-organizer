@@ -3,7 +3,7 @@ import {
   createHandshake,
   foreignSignOutDecision,
   knownPeerIds,
-  runForeignSignOut,
+  prepareForeignSignOut,
   prunePeers,
   runSignOutAnnouncement,
   shouldAdoptSignOut,
@@ -12,6 +12,8 @@ import {
   signOutBeginMessage,
   signOutHelloMessage,
   signOutMessage,
+  signOutResultAction,
+  signOutResultMessage,
   type SignOutMessage,
 } from "./signOutCoordination";
 import { clearLocalSignOutMarker, localSignOutMarker, markLocalSignOut } from "./localData";
@@ -49,6 +51,10 @@ describe("Meldungen der Mehr-Tab-Abmeldung", () => {
     expect(signOutMessage({ ...begin, sessionId: undefined })).toBeNull();
     expect(signOutMessage({ ...begin, sessionId: 42 })).toBeNull();
     expect(signOutMessage({ type: "signout-ack", tabId: "tab-b", userId: USER, at: 1000 })).toBeNull();
+    const result = signOutResultMessage(USER, "tab-a", "op", true);
+    expect(signOutMessage(result)).toEqual(result);
+    expect(signOutMessage({ ...result, sessionEnded: "ja" })).toBeNull();
+    expect(signOutMessage({ ...result, outcome: "locked" })).toBeNull();
   });
 
   it("vergisst Tabs, die sich zu lange nicht gemeldet haben", () => {
@@ -185,75 +191,59 @@ describe("fremde Abmeldung im eigenen Tab", () => {
     }).handle).toBe(true);
   });
 
-  it("lässt ein fremdes Konto unangetastet", async () => {
+  it("lässt ein fremdes Konto unangetastet", () => {
     const calls: string[] = [];
-    const outcome = await runForeignSignOut({
+    const outcome = prepareForeignSignOut({
       messageUserId: USER,
       ownUserId: "02b1c4f2-1111-4a2a-8f5e-0b7a1c9d2e3f",
       lockWrites: () => { calls.push("lock"); },
-      disconnectMatrix: async () => { calls.push("matrix"); },
-      purgeLocal: async () => { calls.push("purge"); },
-      endSession: async () => { calls.push("session"); },
     });
     expect(calls).toEqual([]);
     expect(outcome).toMatchObject({ handled: false, reason: "different-account", ack: "skipped" });
-    expect(outcome.errors).toEqual([]);
   });
 
-  it("sperrt vor dem Trennen, räumt und beendet die eigene Sitzung", async () => {
+  it("sperrt im eigenen Konto nur und wartet auf das Ergebnis des Leiters", () => {
     const calls: string[] = [];
-    const outcome = await runForeignSignOut({
+    const outcome = prepareForeignSignOut({
       messageUserId: USER,
       ownUserId: USER,
       lockWrites: id => { calls.push(`lock:${id}`); },
-      disconnectMatrix: async () => { calls.push("matrix"); },
-      purgeLocal: async () => { calls.push("purge"); },
-      endSession: async () => { calls.push("session"); },
     });
-    expect(calls).toEqual([`lock:${USER}`, "matrix", "purge", "session"]);
+    // Keine weiteren Schritte: kein Matrix-Trennen, kein Löschen, kein
+    // Sitzungsende in diesem Tab – nur die synchrone Sperre.
+    expect(calls).toEqual([`lock:${USER}`]);
     expect(outcome).toMatchObject({
-      handled: true,
-      reason: "own-account",
-      locked: true,
-      matrixDisconnected: true,
-      purged: true,
-      sessionEnded: true,
-      ack: "ok",
+      handled: true, reason: "own-account", locked: true, ack: "locked",
     });
-    expect(outcome.errors).toEqual([]);
   });
 
-  it("lässt eine Abmeldung aus einer anderen Sitzung unangetastet", async () => {
+  it("lässt eine Abmeldung aus einer anderen Sitzung unangetastet", () => {
     const calls: string[] = [];
-    const outcome = await runForeignSignOut({
+    const outcome = prepareForeignSignOut({
       messageUserId: USER,
       ownUserId: USER,
       messageSessionId: "sitzung-a",
       ownSessionId: "sitzung-b",
       lockWrites: () => { calls.push("lock"); },
-      disconnectMatrix: async () => { calls.push("matrix"); },
-      purgeLocal: async () => { calls.push("purge"); },
-      endSession: async () => { calls.push("session"); },
     });
     expect(calls).toEqual([]);
     expect(outcome).toMatchObject({ handled: false, reason: "different-session", ack: "skipped" });
   });
 
-  it("sammelt Fehler und bestätigt sie, ohne die Sitzungsbeendigung zu überspringen", async () => {
-    const calls: string[] = [];
-    const outcome = await runForeignSignOut({
+  it("übernimmt nur ein bestätigtes Sitzungsende, sonst gibt er die Sperre frei", () => {
+    expect(signOutResultAction(signOutResultMessage(USER, "tab-a", "op", true))).toBe("adopt");
+    const failed = signOutResultMessage(USER, "tab-a", "op", false, "failed");
+    expect(signOutResultAction(failed)).toBe("release");
+  });
+
+  it("bestätigt eine fehlgeschlagene Sperre als failed", () => {
+    const outcome = prepareForeignSignOut({
       messageUserId: USER,
       ownUserId: USER,
-      lockWrites: () => { calls.push("lock"); },
-      disconnectMatrix: async () => { calls.push("matrix"); throw new Error("kein Netz"); },
-      purgeLocal: async () => { calls.push("purge"); },
-      endSession: async () => { calls.push("session"); },
+      lockWrites: () => { throw new Error("Speicher blockiert"); },
     });
-    expect(calls).toEqual(["lock", "matrix", "purge", "session"]);
-    expect(outcome.ack).toBe("failed");
-    expect(outcome.sessionEnded).toBe(true);
-    expect(outcome.errors).toHaveLength(1);
-    expect(outcome.errors[0]).toContain("Matrix nicht getrennt");
+    expect(outcome).toMatchObject({ handled: true, locked: false, ack: "failed" });
+    expect(outcome.error).toContain("Speicher blockiert");
   });
 });
 
@@ -307,7 +297,7 @@ describe("Ersatzlösung ohne BroadcastChannel", () => {
     const handled: string[] = [];
     startSignOutChannel({
       isOwnAccount: message => message.userId === USER,
-      onForeignAnnounce: message => { handled.push(message.userId); return { handled: true, ack: "ok" }; },
+      onForeignAnnounce: message => { handled.push(message.userId); return "locked"; },
     });
     window.dispatchEvent(new StorageEvent("storage", {
       key: `local_data_signout:02b1c4f2-1111-4a2a-8f5e-0b7a1c9d2e3f`,
@@ -323,7 +313,7 @@ describe("Ersatzlösung ohne BroadcastChannel", () => {
     resetSignOutChannel();
     const handled: number[] = [];
     startSignOutChannel({
-      onForeignAnnounce: message => { handled.push(message.at); return { handled: true, ack: "ok" }; },
+      onForeignAnnounce: message => { handled.push(message.at); return "locked"; },
     });
     const dispatch = (at: number) => {
       window.dispatchEvent(new StorageEvent("storage", {
@@ -347,7 +337,7 @@ describe("Ersatzlösung ohne BroadcastChannel", () => {
     resetSignOutChannel();
     const handled: string[] = [];
     startSignOutChannel({
-      onForeignAnnounce: message => { handled.push(message.userId); return { handled: true, ack: "ok" }; },
+      onForeignAnnounce: message => { handled.push(message.userId); return "locked"; },
     });
     const dispatch = (key: string, newValue: string) => {
       window.dispatchEvent(new StorageEvent("storage", { key, newValue, storageArea: window.localStorage }));

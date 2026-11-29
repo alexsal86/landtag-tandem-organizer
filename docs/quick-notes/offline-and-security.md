@@ -191,25 +191,35 @@ einen **eigenen** BroadcastChannel `landtagsos:signout` (nicht den Notiz-Kanal):
   Kanal ist same-origin und signiert nichts – ein bereits kompromittierter Tab
   desselben Browserprofils könnte Meldungen fälschen, hätte lokal aber ohnehin
   vollen Zugriff.
-- **Ablauf im fremden Tab.** Der abmeldende Tab schreibt zuerst den Merker
+- **Ein verantwortlicher Tab.** Der abmeldende Tab schreibt zuerst den Merker
   (unten), sperrt seine eigenen Schreiber und meldet `signout-begin`. Die
-  anderen Tabs durchlaufen `runForeignSignOut` in fester Reihenfolge: Sperre
-  setzen (synchron, vor jedem `await`, damit kein Tipp-Event dazwischen
-  schreibt), Matrix über dieselbe awaited Funktion wie die eigene Abmeldung
-  trennen, eigene Reste räumen, **eigene Sitzung beenden** – sonst bliebe der
-  Tab angemeldet, obwohl das Konto überall abgemeldet wurde. Fehler werden
-  gesammelt, nicht geworfen; erst danach senden sie `signout-ack` mit dem
-  Ergebnis (`ok`, `skipped`, `failed`) samt `operationId`. Der abmeldende Tab wartet höchstens
-  700 ms auf Bestätigungen, fährt auch bei stummen Tabs fort und protokolliert
-  fehlgeschlagene Tabs getrennt, statt sie als bestätigt zu zählen
+  anderen Tabs prüfen Konto und Sitzung und rufen `prepareForeignSignOut`:
+  Sie setzen **nur** die Schreibsperre (synchron, vor jedem `await`) und
+  bestätigen mit `locked`. Sie trennen kein Matrix, räumen nichts und beenden
+  die gemeinsame Sitzung nicht. Genau das war der Fehler: Mehrere Tabs löschten
+  und beendeten dieselbe Sitzung, während der abmeldende Tab noch mitten in
+  seiner Bereinigung steckte.
+- **Ergebnis übernehmen.** Nach der Sperrbestätigung wartet jeder andere Tab
+  begrenzt (30 s) auf `signout-result`. Der verantwortliche Tab trennt Matrix,
+  räumt die Bestände und beendet die Sitzung allein; danach sendet er `ok`
+  (Sitzung beendet) oder `failed`. `ok` beendet im wartenden Tab nur die lokale
+  Sitzung/den Arbeitsspeicher ohne zweiten Aufräumlauf (`adoptCoordinatedSignOut`);
+  `failed` gibt seine Sperre wieder frei, ohne die Sitzung anzutasten. Bleibt
+  das Ergebnis aus, prüft der Tab nach der Frist, ob die Sitzung noch lebt:
+  lebt sie, gibt er die Sperre frei; ist sie weg, übernimmt er das Ergebnis.
+  Der abmeldende Tab wartet höchstens 700 ms auf die Sperrbestätigungen, fährt
+  auch bei stummen Tabs fort und protokolliert fehlgeschlagene Tabs getrennt,
+  statt sie als bestätigt zu zählen
   (`src/features/privacy/signOutCoordination.ts`).
 - **Ohne BroadcastChannel.** Der abmeldende Tab setzt Merker **und** eigene
   Schreibsperre selbst. Jeder andere Tab hört auf das `storage`-Ereignis von
-  `local_data_signout:<userId>` und führt denselben Ablauf aus (Kontoprüfung,
-  Sperre, Matrix, Reste, Sitzung). Es gibt dann keine Bestätigung und kein
-  Warten – aber dieselbe Sperre und dieselbe Sitzungsbeendigung. Dasselbe
-  `storage`-Ereignis sichert auch Tabs mit Kanal zusätzlich ab, falls eine
-  Kanalnachricht verloren geht (`src/features/privacy/signOutChannel.ts`).
+  `local_data_signout:<userId>`, prüft das Konto und sperrt seine Schreiber; er
+  beendet die Sitzung nicht selbst. Das Ende der gemeinsamen Sitzung erreicht
+  ihn über Supabase (`SIGNED_OUT`), ohne zweiten Aufräumlauf. Es gibt dann
+  keine Sperrbestätigung und kein Ergebnis über den Kanal; bleibt die Sperre
+  ohne Sitzungsende, gibt er sie nach der Frist wieder frei
+  (`src/features/privacy/signOutChannel.ts`). Mit Kanal wird der Merker nicht
+  zusätzlich ausgewertet, damit dieselbe Abmeldung nicht zweimal sperrt.
 - **Sperrflag.** `src/features/privacy/localWriteLock.ts` hält die Sperre im
   Modul und zusätzlich in `sessionStorage` (`local_write_lock:<userId>`, pro Tab,
   kein Geheimnis). Sie überlebt ein Neuladen mitten in der Abmeldung und wird
@@ -229,10 +239,12 @@ einen **eigenen** BroadcastChannel `landtagsos:signout` (nicht den Notiz-Kanal):
   geheim, bleibt absichtlich liegen) hält die Abmeldung fest. Ein Tab, der das
   Ereignis verpasst hat (Suspended, bfcache, älterer Tab), liest ihn bei
   `visibilitychange`, `focus` und `pageshow`: Wurde er seit dem Start dieser
-  Sitzung gesetzt, läuft derselbe Ablauf wie bei der Kanalmeldung – Sperre,
-  Matrix trennen, Reste räumen, eigene Sitzung beenden. Eine Zeitgrenze gibt es
-  nicht mehr; ein späterer Sitzungsstart macht einen alten Merker von selbst
-  unwirksam.
+  Sitzung gesetzt, sperrt er seine Schreiber und prüft, ob die gemeinsame
+  Sitzung schon weg ist. Ist sie weg, übernimmt er das Ergebnis; lebt sie noch,
+  gibt er die Sperre nach der Ergebnis-Frist wieder frei. Er beendet die
+  Sitzung nie selbst – das bleibt beim verantwortlichen Tab. Eine Zeitgrenze
+  für den Merker gibt es nicht mehr; ein späterer Sitzungsstart macht einen
+  alten Merker von selbst unwirksam.
 - **Dauerhafte Warteschlange.** Ein Merker erreicht nur offene Tabs mit
   bekanntem Konto. Deshalb steht jede ausstehende Bereinigung zusätzlich in
   `local_data_cleanup_pending` (`pendingCleanup.ts`): Konto-ID, Zeitpunkt,
@@ -249,9 +261,11 @@ einen **eigenen** BroadcastChannel `landtagsos:signout` (nicht den Notiz-Kanal):
   sonst könnte er zu einer anderen Person im selben Browserprofil gehören.
 
 Grenzen: Ohne BroadcastChannel (ältere Browser, eingebettete Ansichten) gibt es
-keine Bestätigungen und kein Warten; dann tragen Merker und `storage`-Ereignis
-die Abmeldung in die anderen Tabs, mit derselben Sperre und Sitzungsbeendigung.
-Ein `storage`-Ereignis kommt nur in anderen Tabs desselben Browserprofils an,
+keine Sperrbestätigungen und kein Ergebnis über den Kanal; dann tragen Merker
+und `storage`-Ereignis die Abmeldung in die anderen Tabs, die nur sperren. Das
+Ende der gemeinsamen Sitzung erreicht sie über Supabase (`SIGNED_OUT`), ohne
+einen zweiten Aufräumlauf; bleibt die Sperre ohne Sitzungsende, fällt sie nach
+der Frist. Ein `storage`-Ereignis kommt nur in anderen Tabs desselben Browserprofils an,
 nicht in einem Tab, der gerade eingefroren ist – den erreicht der Merker beim
 nächsten Sichtbarwerden; startet der Browser erst Tage später wieder, trägt die
 Warteschlange die Bereinigung. Ein
@@ -451,9 +465,10 @@ abgemeldeten Person sehen. Jetzt gilt
 - **Erneutes Anmelden aktiviert wieder.** `subscribeToPush` schreibt die Zeile
   mit `device_id` und `is_active: true`; `useNotifications` löst das nach einer
   Anmeldung still aus, sobald die Push-Berechtigung vorliegt (einmal je Konto).
-- **Alle Abmeldewege.** Die bestätigte Abmeldung, das Sitzungsende ohne
-  Abmeldung und der fremde Tab (`runForeignSignOut`) rufen dieselbe Freigabe
-  auf.
+- **Alle Abmeldewege.** Die bestätigte Abmeldung und das Sitzungsende ohne
+  Abmeldung rufen dieselbe Freigabe auf. Ein fremder Tab beendet die Sitzung
+  nicht selbst; der verantwortliche Tab führt die Freigabe aus, der fremde Tab
+  übernimmt nur das Ergebnis.
 
 Geprüft im Selbsttest-Schritt `push-device-binding` und in
 `src/features/notifications/pushDeviceBinding.test.ts` (Freigabe nur mit Konto
