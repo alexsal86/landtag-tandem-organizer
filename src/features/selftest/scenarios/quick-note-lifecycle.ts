@@ -26,7 +26,8 @@ import {
   type ForcedSignOutPending,
 } from "@/features/privacy/forcedSignOutPolicy";
 import { isCurrentSessionRow, planSessionRemoval, planSessionTracking, readDeviceId, sessionIdFromAccessToken } from "@/features/privacy/sessionIdentity";
-import { performSignOut, prepareSignOut, verifyLocalCleanup } from "@/features/privacy/signOutSequence";
+import { assessSignOutRisk, performSignOut, prepareSignOut, verifyLocalCleanup } from "@/features/privacy/signOutSequence";
+import { SIGN_OUT_RECHECK_NOTE, signOutRiskIncreased, signOutRiskOf } from "@/features/privacy/signOutRecheck";
 import { QUICK_NOTE_LIMITS, noteLengthError, planVersionRetention } from "@/features/quick-notes/limits";
 import { NOTE_PAGE_SIZE, appendNotePage, noteCursorOf, parseNoteCursor } from "@/features/quick-notes/pagination";
 import { DRAFT_MAX_AGE_MS, SNAPSHOT_MAX_AGE_MS, createSnapshot, draftStorageKey, isRetentionExpired, parseDraft, parseSnapshot, planLocalPurge } from "@/features/quick-notes/localRetention";
@@ -407,6 +408,53 @@ export const quickNoteLifecycleScenario: TestScenario = {
             ? "Die Abmeldung verlangt eine Bestätigung, solange der Matrix-Wiederherstellungsschlüssel auf dem Gerät liegt oder Notiz- bzw. Tageszetteländerungen warten; der Hinweis nennt die Folgen ohne zweite Kopie."
             : `Abmelde-Warnung weicht ab: ${failedChecks.join(", ")}.`,
           details: { checks, withKey, quiet, pendingOnly, both, daySlips },
+        };
+      },
+    },
+    {
+      id: "signout-recheck", label: "Abmelden: nach der Bestätigung erneut prüfen und erneut warnen", kind: "logic",
+      run: async () => {
+        const user = "8a1c6f6e-5b2d-4f1e-9a3c-7d4b2e1f0c3a";
+        // 1. Nach der Bestätigung werden die Schreiber gesperrt, dann wird der
+        //    Bestand erneut gezählt – ohne erneute Synchronisation.
+        lockLocalWrites(user, "Selbsttest Abmeldung bestätigt");
+        const blockedAfterConfirm = !localWritesAllowed();
+        const afterConfirm = await assessSignOutRisk({
+          userId: user,
+          countPendingWrites: async () => 2,
+          keys: () => [],
+        });
+        unlockLocalWrites();
+        const shown = afterConfirm.warning;
+        // 2. Zunahme löst die zweite Warnung aus; Gleichstand oder Rückgang nicht.
+        const grown = planSignOutWarning({ keys: [], userId: user, pendingWrites: 3 });
+        const same = planSignOutWarning({ keys: [], userId: user, pendingWrites: 2 });
+        const fewer = planSignOutWarning({ keys: [], userId: user, pendingWrites: 1 });
+        const newKey = planSignOutWarning({
+          keys: [`matrix_recovery_key:@anna:matrix.org`, `matrix_owner:@anna:matrix.org:${user}`],
+          userId: user,
+          pendingWrites: 2,
+        });
+        const checks = {
+          lockedBeforeRecheck: blockedAfterConfirm,
+          countedAfterConfirm: afterConfirm.warning.pendingWrites === 2 && afterConfirm.warning.required,
+          warnsOnGrowth: signOutRiskIncreased(signOutRiskOf(shown), signOutRiskOf(grown)),
+          noRepeatForSame: !signOutRiskIncreased(signOutRiskOf(shown), signOutRiskOf(same)),
+          noRepeatForLess: !signOutRiskIncreased(signOutRiskOf(shown), signOutRiskOf(fewer)),
+          warnsWithoutPrevious: signOutRiskIncreased(null, signOutRiskOf(shown)),
+          warnsOnNewKey: signOutRiskIncreased(signOutRiskOf(shown), signOutRiskOf(newKey)),
+          locksAgainReleased: localWritesAllowed(),
+          noteExplainsRecheck: SIGN_OUT_RECHECK_NOTE.includes("erneut geprüft")
+            && SIGN_OUT_RECHECK_NOTE.includes("weitere Änderungen"),
+        };
+        const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        const ok = failedChecks.length === 0;
+        return {
+          ok,
+          message: ok
+            ? "Nach der Bestätigung werden die lokalen Schreiber gesperrt und der Bestand erneut geprüft: Sind seit der Anzeige weitere Änderungen entstanden, erscheint ein aktualisierter Hinweis; bei Gleichstand oder Rückgang meldet die App ohne erneute Warnung ab, und ein Abbruch gibt die Sperre wieder frei."
+            : `Erneute Prüfung vor der Abmeldung weicht ab: ${failedChecks.join(", ")}.`,
+          details: { checks, afterConfirm, grown, same, fewer, newKey },
         };
       },
     },

@@ -26,13 +26,41 @@ import {
 } from "./localData";
 import { DEFAULT_SYNC_BUDGET_MS, flushLocalChanges, type LocalSyncSummary } from "./localSync";
 
-export type SignOutPreparation = {
-  sync: LocalSyncSummary;
+export type SignOutRiskAssessment = {
   warning: SignOutWarning;
   pendingWrites: number;
   pendingDaySlips: PendingDaySlipChanges;
   pendingDrafts: number;
 };
+
+export type SignOutPreparation = SignOutRiskAssessment & {
+  sync: LocalSyncSummary;
+};
+
+/**
+ * Zählt den aktuell gefährdeten Bestand und baut die Warnung – ohne zu
+ * synchronisieren. Wird einmal vor der Anzeige und nach der Bestätigung erneut
+ * aufgerufen, damit die Warnung zum tatsächlichen Stand passt.
+ */
+export async function assessSignOutRisk(input: {
+  userId: string;
+  countPendingWrites: () => Promise<number>;
+  keys?: () => string[];
+}): Promise<SignOutRiskAssessment> {
+  const keys = (input.keys ?? listLocalDataKeys)();
+  const pendingWrites = await input.countPendingWrites().catch(() => 0);
+  const pendingDaySlips = countPendingDaySlips(input.userId, keys);
+  const pendingDrafts = countPendingDrafts(keys, input.userId);
+  const warning = planSignOutWarning({
+    keys,
+    userId: input.userId,
+    pendingWrites,
+    pendingDaySlipDays: pendingDaySlips.days,
+    pendingDaySlipSettings: pendingDaySlips.settingsDirty,
+    pendingDrafts,
+  });
+  return { warning, pendingWrites, pendingDaySlips, pendingDrafts };
+}
 
 export type LocalCleanupReport = {
   notesError?: string;
@@ -91,19 +119,12 @@ export async function prepareSignOut(input: {
   const sync = input.sync
     ? await input.sync(budgetMs)
     : await flushLocalChanges({ budgetMs });
-  const keys = (input.keys ?? listLocalDataKeys)();
-  const pendingWrites = await input.countPendingWrites().catch(() => 0);
-  const pendingDaySlips = countPendingDaySlips(input.userId, keys);
-  const pendingDrafts = countPendingDrafts(keys, input.userId);
-  const warning = planSignOutWarning({
-    keys,
+  const assessment = await assessSignOutRisk({
     userId: input.userId,
-    pendingWrites,
-    pendingDaySlipDays: pendingDaySlips.days,
-    pendingDaySlipSettings: pendingDaySlips.settingsDirty,
-    pendingDrafts,
+    countPendingWrites: input.countPendingWrites,
+    keys: input.keys,
   });
-  return { sync, warning, pendingWrites, pendingDaySlips, pendingDrafts };
+  return { sync, ...assessment };
 }
 
 /**

@@ -507,6 +507,46 @@ geprüft: ein echter Ablauf mit laufender Supabase-Anfrage im Browser; das
 AbortSignal wird an die Anfrage übergeben, aber der Netzabbruch selbst ist nicht
 automatisiert beobachtet.
 
+### R1j – Keine veraltete Warnung vor der Löschung
+
+Die Warnung wurde bisher **vor** dem Dialog gezählt und blieb während der
+Bestätigung stehen. In dieser Zeit – besonders in anderen Tabs desselben
+Browserprofils – konnten weitere Entwürfe, wartende Notizänderungen oder
+Tageszettel entstehen; die angezeigte Warnung passte dann nicht mehr zum
+Bestand, der gleich gelöscht wird.
+
+Deshalb (`src/features/privacy/useSignOutGuard.tsx`,
+`signOutRecheck.ts`, `assessSignOutRisk` in `signOutSequence.ts`):
+
+- **Nach der Bestätigung zuerst sperren.** `lockLocalWrites` läuft synchron vor
+  jedem `await`; die zentralen Schreibpfade und jede Synchronisation prüfen die
+  Sperre (R1i). In dieser Zeit entsteht in diesem Tab nichts Neues mehr, und
+  andere Tabs schreiben nicht mehr in die gemeinsame Warteschlange, sobald die
+  Mehr-Tab-Abmeldung sie sperrt.
+- **Bestand erneut zählen.** `assessSignOutRisk` liest Schlüssel, wartende
+  Notiz-Schreibvorgänge, Tageszettel und Entwürfe erneut – ohne erneute
+  Synchronisation, damit die zweite Prüfung nicht wieder am Zeitlimit hängt.
+- **Nur bei Zunahme erneut warnen.** `signOutRiskIncreased` vergleicht die
+  Zahlen der angezeigten Warnung mit dem neuen Stand. Mehr Notizänderungen,
+  Tageszettel, Einstellungen oder Entwürfe sowie ein neu unbestätigter
+  Matrix-Schlüssel lösen einen aktualisierten Hinweis aus; Gleichstand oder
+  Rückgang melden ohne zweite Rückfrage ab. Wurde vorher **keine** Warnung
+  angezeigt und ist inzwischen ein Risiko entstanden, erscheint sie jetzt.
+- **Abbruch gibt die Sperre frei.** Wer die zweite Warnung abbricht, bleibt
+  angemeldet; `unlockLocalWrites` hebt die nur für die Prüfung gesetzte Sperre
+  wieder auf. Nach der zweiten Bestätigung läuft die Abmeldung bereits gesperrt
+  weiter; die Sperre bleibt bis zum Sitzungsende (oder fällt bei einer
+  gescheiterten Abmeldung zurück, R1).
+
+Geprüft im Selbsttest-Schritt `signout-recheck` und in
+`src/features/privacy/signOutRecheck.test.ts` (Vergleichsregel, Zunahme je
+Bestand, Gleichstand/Rückgang, neuer Schlüssel) sowie in
+`signOutSequence.test.ts` (`assessSignOutRisk` zählt ohne Sync). Nicht geprüft:
+der Dialogablauf im Browser mit zwei echten Tabs; die verbleibende Lücke
+zwischen zweiter Prüfung und Mehr-Tab-Sperre ist wenige Millisekunden groß,
+aber nicht null, weil das Sperren anderer Tabs erst mit der Abmeldung
+ausgestrahlt wird (kein reines Sperr-Signal im Kanal).
+
 ### R2 – Geteilte und verlorene Geräte
 
 - „Lokale Kopie löschen“ auf `/notes` entfernt Offline-Kopien, wartende

@@ -983,6 +983,10 @@
               "label": "Abmelden: Warnung vor Matrix-Schlüssel, Notizen und Tageszetteln"
             },
             {
+              "id": "signout-recheck",
+              "label": "Abmelden: nach der Bestätigung erneut prüfen und erneut warnen"
+            },
+            {
               "id": "multi-tab-signout",
               "label": "Mehr-Tab-Abmeldung: Handshake, Sperrflag und Nachbereitung"
             },

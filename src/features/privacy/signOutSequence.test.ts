@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { flushLocalChanges, registerLocalFlush, resetLocalFlushes, type LocalFlushStatus, type LocalSyncSummary } from "./localSync";
-import { prepareSignOut, performSignOut, verifyLocalCleanup } from "./signOutSequence";
+import { assessSignOutRisk, prepareSignOut, performSignOut, verifyLocalCleanup } from "./signOutSequence";
 import { noteActiveSessionUser, resetSyncSessionStateForTests } from "./syncSessionState";
 import { matrixOwnerKey } from "./localData";
 
@@ -84,6 +84,20 @@ describe("begrenzte Übertragung vor der Abmeldung", () => {
     expect(preparation.pendingDrafts).toBe(1);
     expect(preparation.warning.required).toBe(true);
     expect(preparation.warning.description).toContain("Entwurf");
+  });
+
+  it("zählt den gefährdeten Bestand erneut, ohne noch einmal zu synchronisieren", async () => {
+    const assessment = await assessSignOutRisk({
+      userId: USER,
+      countPendingWrites: async () => 2,
+      keys: () => [OWNER, `quick-note-draft:${USER}:t1:capture`],
+    });
+
+    expect(assessment.pendingWrites).toBe(2);
+    expect(assessment.pendingDrafts).toBe(1);
+    expect(assessment.warning.required).toBe(true);
+    expect(assessment.warning.pendingWrites).toBe(2);
+    expect(assessment.warning.pendingDrafts).toBe(1);
   });
 
   it("fragt nicht nach, wenn der Sync alles übertragen hat und nichts offen ist", async () => {
