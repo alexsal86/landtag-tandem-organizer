@@ -101,4 +101,46 @@ describe("Abgelaufenes Sitzungsende räumen", () => {
     expect(result.problems.join(" ")).toContain("gesperrt");
     expect(result.problems.join(" ")).toContain("IndexedDB blockiert");
   });
+
+  it("zählt ungesendete Änderungen vor dem Löschen und gibt sie als Verlust zurück", async () => {
+    const calls: string[] = [];
+    const result = await runSessionEndCleanup({
+      userId: USER,
+      before: ["global-search-recent"],
+      reason: "expired",
+      markSignOut: () => { calls.push("mark"); },
+      lockWrites: () => { calls.push("lock"); },
+      countPending: async () => {
+        calls.push("count");
+        return { noteWrites: 1, daySlipDays: 0, daySlipSettings: false, drafts: 2, recoveryKeyUnconfirmed: false };
+      },
+      disconnectMatrix: async () => { calls.push("matrix"); },
+      purge: async () => { calls.push("purge"); return { matrixStores: 0 }; },
+      after: () => { calls.push("after"); return ["theme"]; },
+    });
+    // Gezählt wird nach der Sperre und vor dem Löschen – sonst wäre die Meldung leer.
+    expect(calls).toEqual(["mark", "lock", "count", "matrix", "purge", "after"]);
+    expect(result.loss?.reason).toBe("expired");
+    expect(result.loss?.discard.total).toBe(3);
+    expect(result.loss?.uploadAttempted).toBe(false);
+    expect(result.problems).toEqual([]);
+  });
+
+  it("räumt auch weiter, wenn die Zählung scheitert, und meldet nur das Problem", async () => {
+    const calls: string[] = [];
+    const result = await runSessionEndCleanup({
+      userId: USER,
+      before: ["global-search-recent"],
+      markSignOut: () => { calls.push("mark"); },
+      lockWrites: () => { calls.push("lock"); },
+      countPending: async () => { throw new Error("Ausgangskorb nicht lesbar"); },
+      disconnectMatrix: async () => { calls.push("matrix"); },
+      purge: async () => { calls.push("purge"); return { matrixStores: 0 }; },
+      after: () => { calls.push("after"); return ["theme"]; },
+    });
+    expect(calls).toEqual(["mark", "lock", "matrix", "purge", "after"]);
+    expect(result.loss).toBeUndefined();
+    expect(result.cleanup).toBeDefined();
+    expect(result.problems.join(" ")).toContain("Ausgangskorb nicht lesbar");
+  });
 });

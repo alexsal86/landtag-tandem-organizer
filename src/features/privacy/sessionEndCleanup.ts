@@ -17,6 +17,12 @@
  */
 
 import { listLocalDataKeys } from "./localData";
+import {
+  planForcedSignOutDisposition,
+  type ForcedSignOutEndReason,
+  type ForcedSignOutLoss,
+  type ForcedSignOutPending,
+} from "./forcedSignOutPolicy";
 import { verifyLocalCleanup, type LocalCleanupReport } from "./signOutSequence";
 
 /** So lange gilt ein bereits aufgeräumtes Sitzungsende als erledigt. */
@@ -99,6 +105,8 @@ export type SessionEndCleanupResult = {
   locked: boolean;
   matrixDisconnected: boolean;
   cleanup?: LocalCleanupReport;
+  /** Was an ungesendeten Änderungen verworfen wurde (Richtlinie unten). */
+  loss?: ForcedSignOutLoss;
   problems: string[];
   matrixError?: string;
 };
@@ -111,18 +119,32 @@ const reasonText = (error: unknown): string => (error instanceof Error ? error.m
  *
  * 1. Merker setzen, damit andere Tabs dieselbe Abmeldung übernehmen,
  * 2. Schreibsperre setzen (synchron, vor jedem `await`),
- * 3. Matrix trennen,
- * 4. lokale Bestände löschen und gegen den Plan prüfen,
- * 5. Reste als Problem zurückgeben, damit die Oberfläche sie meldet.
+ * 3. ungesendete Änderungen **vor** dem Löschen zählen und nach der Richtlinie
+ *    in `forcedSignOutPolicy` behandeln (kein Upload ohne Sitzung,
+ *    sofortiges Löschen, Verlust benennen),
+ * 4. Matrix trennen,
+ * 5. lokale Bestände löschen und gegen den Plan prüfen,
+ * 6. Reste als Problem zurückgeben, damit die Oberfläche sie meldet.
+ *
+ * Der Lauf ist idempotent: Der Löschplan wird aus den vorhandenen Schlüsseln
+ * abgeleitet, jeder Schritt ist wiederholbar, und ein zweiter Lauf auf demselben
+ * Stand findet nichts mehr zu löschen und verwirft nichts erneut (die Zählung
+ * liefert dann Nullen).
  *
  * Fehler werden gesammelt: Ein fehlgeschlagenes Trennen verhindert das Löschen
- * nicht, und ein fehlgeschlagenes Löschen verhindert die Prüfung nicht.
+ * nicht, und ein fehlgeschlagenes Löschen verhindert die Prüfung nicht. Auch
+ * eine fehlgeschlagene Zählung stoppt die Bereinigung nicht – dann fehlt nur
+ * die Verlustmeldung.
  */
 export async function runSessionEndCleanup(input: {
   userId: string;
   before: string[];
+  /** Grund des Sitzungsendes; bestimmt nur den Text der Verlustmeldung. */
+  reason?: ForcedSignOutEndReason;
   markSignOut: () => void;
   lockWrites: () => void;
+  /** Zählt die ungesendeten Bestände; läuft nach der Sperre, vor dem Löschen. */
+  countPending?: () => Promise<ForcedSignOutPending>;
   disconnectMatrix: () => Promise<void>;
   purge: () => Promise<LocalCleanupReport>;
   after?: () => string[];
@@ -130,6 +152,7 @@ export async function runSessionEndCleanup(input: {
 }): Promise<SessionEndCleanupResult> {
   const problems: string[] = [];
   let matrixError: string | undefined;
+  let loss: ForcedSignOutLoss | undefined;
   let marked = false;
   let locked = false;
 
@@ -145,6 +168,17 @@ export async function runSessionEndCleanup(input: {
     locked = true;
   } catch (error) {
     problems.push(`Lokale Schreiber konnten nicht gesperrt werden: ${reasonText(error)}`);
+  }
+
+  if (input.countPending) {
+    try {
+      loss = planForcedSignOutDisposition({
+        reason: input.reason ?? "ended-elsewhere",
+        pending: await input.countPending(),
+      });
+    } catch (error) {
+      problems.push(`Ungesendete Änderungen konnten nicht gezählt werden: ${reasonText(error)}`);
+    }
   }
 
   let matrixDisconnected = false;
@@ -176,5 +210,5 @@ export async function runSessionEndCleanup(input: {
     }
   }
 
-  return { marked, locked, matrixDisconnected, cleanup, problems, matrixError };
+  return { marked, locked, matrixDisconnected, cleanup, loss, problems, matrixError };
 }

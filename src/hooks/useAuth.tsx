@@ -8,7 +8,16 @@ import { logAuditEvent, AuditActions } from "@/hooks/useAuditLog";
 import { debugConsole } from "@/utils/debugConsole";
 import { safeRemoveItem } from "@/utils/storage";
 import { purgeLocalUserData } from "@/features/privacy/localCleanup";
-import { clearLocalSignOutMarker, listLocalDataKeys, markLocalSignOut, matrixCryptoStoreNames } from "@/features/privacy/localData";
+import {
+  clearLocalSignOutMarker,
+  countPendingDaySlips,
+  countPendingDrafts,
+  listLocalDataKeys,
+  markLocalSignOut,
+  matrixCryptoStoreNames,
+  matrixRecoveryKeyBackupState,
+} from "@/features/privacy/localData";
+import { countPendingNoteWrites } from "@/features/quick-notes/localCleanup";
 import { disconnectMatrixForSignOut, performSignOut } from "@/features/privacy/signOutSequence";
 import { lockLocalWrites, unlockLocalWrites } from "@/features/privacy/localWriteLock";
 import { lastSessionEndCleanup, noteSessionEndCleanup, planSessionEndCleanup, runSessionEndCleanup } from "@/features/privacy/sessionEndCleanup";
@@ -155,8 +164,23 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
         const result = await runSessionEndCleanup({
           userId: endedUserId,
           before,
+          // Der Grund steuert nur den Text der Verlustmeldung; beides – abgelaufen
+          // und anderweitig beendet – behandelt ungesendete Änderungen gleich.
+          reason: plan.reason === "expired" ? "expired" : "ended-elsewhere",
           markSignOut: () => { markLocalSignOut(endedUserId); },
           lockWrites: () => { lockLocalWrites(endedUserId, `Sitzung beendet (${plan.reason})`); },
+          // Zählen, bevor gelöscht wird: Was jetzt noch ungesendet liegt, wird
+          // nach der Richtlinie verworfen, weil die Sitzung nicht mehr schreiben darf.
+          countPending: async () => {
+            const daySlips = countPendingDaySlips(endedUserId, before);
+            return {
+              noteWrites: await countPendingNoteWrites(endedUserId),
+              daySlipDays: daySlips.days,
+              daySlipSettings: daySlips.settingsDirty,
+              drafts: countPendingDrafts(before, endedUserId),
+              recoveryKeyUnconfirmed: matrixRecoveryKeyBackupState(before, endedUserId) === "unconfirmed",
+            };
+          },
           disconnectMatrix: disconnectMatrixForSignOut,
           purge: async () => {
             const cleanup = await purgeLocalUserData(endedUserId);
@@ -180,6 +204,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
           after: listLocalDataKeys(),
           problems: result.problems,
           matrixError: result.matrixError,
+          loss: result.loss,
         });
         if (cleanupNeedsAttention(report)) setSignOutCleanup(report);
       } catch (error: unknown) {

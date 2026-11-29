@@ -18,6 +18,11 @@ import { buildSignOutCleanupReport, cleanupNeedsAttention, describeCleanupRemain
 import { createHandshake, foreignSignOutDecision, prunePeers, runForeignSignOut, runSignOutAnnouncement, shouldAdoptSignOut, shouldReleaseLocalWritesAfterSignOut, signOutMessage, type SignOutMessage } from "@/features/privacy/signOutCoordination";
 import { localWritesAllowed, lockLocalWrites, unlockLocalWrites } from "@/features/privacy/localWriteLock";
 import { planSessionEndCleanup, runSessionEndCleanup } from "@/features/privacy/sessionEndCleanup";
+import {
+  hasForcedSignOutLoss,
+  planForcedSignOutDisposition,
+  type ForcedSignOutPending,
+} from "@/features/privacy/forcedSignOutPolicy";
 import { isCurrentSessionRow, planSessionRemoval, planSessionTracking, readDeviceId, sessionIdFromAccessToken } from "@/features/privacy/sessionIdentity";
 import { performSignOut, prepareSignOut, verifyLocalCleanup } from "@/features/privacy/signOutSequence";
 import { QUICK_NOTE_LIMITS, noteLengthError, planVersionRetention } from "@/features/quick-notes/limits";
@@ -549,7 +554,27 @@ export const quickNoteLifecycleScenario: TestScenario = {
           purge: async () => { calls.push("purge"); return { matrixStores: 0 }; },
           after: () => { calls.push("after"); return ["theme"]; },
         });
-        // 3. Ein Matrixfehler hält das Löschen nicht auf und wird gemeldet.
+        // 3. Ungesendete Änderungen werden vor dem Löschen gezählt und nach
+        //    der Richtlinie verworfen: kein Upload ohne Sitzung, Verlust benannt.
+        const countCalls: string[] = [];
+        const unsent: ForcedSignOutPending = {
+          noteWrites: 2, daySlipDays: 1, daySlipSettings: false, drafts: 3, recoveryKeyUnconfirmed: false,
+        };
+        const withPending = await runSessionEndCleanup({
+          userId: user,
+          before: ["global-search-recent", "theme"],
+          reason: "expired",
+          markSignOut: () => { countCalls.push("mark"); },
+          lockWrites: () => { countCalls.push("lock"); },
+          countPending: async () => { countCalls.push("count"); return unsent; },
+          disconnectMatrix: async () => { countCalls.push("matrix"); },
+          purge: async () => { countCalls.push("purge"); return { matrixStores: 0 }; },
+          after: () => { countCalls.push("after"); return ["theme"]; },
+        });
+        const policyInput = { reason: "ended-elsewhere" as const, pending: { ...unsent, recoveryKeyUnconfirmed: true } };
+        const policyFirst = planForcedSignOutDisposition(policyInput);
+        const policySecond = planForcedSignOutDisposition(policyInput);
+        // 4. Ein Matrixfehler hält das Löschen nicht auf und wird gemeldet.
         const matrixFailed = await runSessionEndCleanup({
           userId: user,
           before: ["theme"],
@@ -564,6 +589,16 @@ export const quickNoteLifecycleScenario: TestScenario = {
           order: calls.join(",") === "mark,lock,matrix,purge,after",
           clean: result.problems.length === 0 && result.matrixError === undefined
             && result.marked && result.locked && result.matrixDisconnected,
+          unsentCountedBeforePurge: countCalls.join(",") === "mark,lock,count,matrix,purge,after",
+          unsentDiscarded: withPending.loss?.discard.total === 6
+            && withPending.loss?.recoveryKeyLost === false
+            && withPending.problems.length === 0,
+          noUploadWithoutSession: withPending.loss?.uploadAttempted === false
+            && policyFirst.uploadAttempted === false,
+          lossReported: hasForcedSignOutLoss(withPending.loss)
+            && Boolean(withPending.loss?.description.includes("sofort gelöscht"))
+            && Boolean(policyFirst.description.includes("Matrix-Wiederherstellungsschlüssel")),
+          policyIdempotent: JSON.stringify(policySecond) === JSON.stringify(policyFirst),
           matrixErrorDoesNotStopPurge: matrixFailed.cleanup !== undefined
             && matrixFailed.matrixError === "kein Netz" && matrixFailed.problems.length === 0,
         };
@@ -572,9 +607,9 @@ export const quickNoteLifecycleScenario: TestScenario = {
         return {
           ok,
           message: ok
-            ? "Ein Sitzungsende ohne Abmeldung (abgelaufenes Token, widerrufene Sitzung) setzt Merker und Schreibsperre, trennt Matrix, löscht die lokalen Bestände, prüft sie und meldet Reste; die reguläre Abmeldung und ein bereits aufgeräumtes Ende lösen keinen zweiten Lauf aus."
+            ? "Ein Sitzungsende ohne Abmeldung (abgelaufenes Token, widerrufene Sitzung) setzt Merker und Schreibsperre, zählt ungesendete Änderungen vor dem Löschen und verwirft sie nach der Richtlinie (kein Upload ohne Sitzung, sofortiges Löschen, Verlust gemeldet), trennt Matrix, löscht die lokalen Bestände, prüft sie und meldet Reste; die reguläre Abmeldung und ein bereits aufgeräumtes Ende lösen keinen zweiten Lauf aus."
             : `Sitzungsende-Aufräumen weicht ab: ${failedChecks.join(", ")}.`,
-          details: { checks, result, matrixFailed },
+          details: { checks, result, withPending, matrixFailed, policyFirst },
         };
       },
     },

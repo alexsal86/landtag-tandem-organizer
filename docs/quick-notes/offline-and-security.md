@@ -253,20 +253,42 @@ Sitzungsbeendigung, weil die Sitzung schon weg ist
   Kontos und prüft sie gegen den Löschplan. Der Arbeitsbereichsschlüssel
   (`currentTenantId`, `currentTenantId_<userId>`) fällt mit weg. Fehler werden
   gesammelt: Ein fehlgeschlagenes Trennen verhindert das Löschen nicht.
-- **Reste werden gemeldet.** Bleibt etwas liegen, erscheint dieselbe Meldung
-  mit „Erneut bereinigen“ wie nach einer Abmeldung (`signOutCleanupReport`,
-  `SignOutCleanupNotice`); das Debug-Log bleibt zusätzlich.
-- **Kein zweiter Lauf.** `useAuth` merkt sich den laufenden regulären Abmelde-
-  vorgang (`deliberateSignOut`), damit dessen `SIGNED_OUT` nicht doppelt
-  aufräumt, und notiert ein abgeschlossenes Aufräumen pro Konto, damit ein spät
-  eintreffendes Ereignis oder die Sitzungsbeendigung aus dem Mehr-Tab-Ablauf
-  keinen zweiten Lauf startet.
+- **Ungesendete Änderungen bei erzwungenem Ende.** Ohne eigene Abmeldung
+  gibt es weder einen begrenzten Sync noch eine Bestätigung vorher; die
+  Anmeldedaten, die einen Upload autorisieren würden, sind bereits weg. Deshalb
+  gilt eine ausdrückliche Richtlinie (`src/features/privacy/forcedSignOutPolicy.ts`):
+  **kein Übertragungsversuch** (`uploadAttempts: 0`), **sofortiges Löschen**
+  statt Warten auf die Fristen (Offline-Kopie 14 Tage, Entwurf 30 Tage gelten nur
+  für angemeldete Sitzungen), und der Verlust wird **gezählt und benannt**.
+  Gezählt wird nach der Schreibsperre und **vor** dem Löschen
+  (`countPending`: wartende Notiz-Schreibvorgänge, Tageszettel-Tage und
+  -Einstellungen, Entwürfe aus Notizen/Büro-Feedback/Wahlkreis-Editor, Matrix-
+  Schlüssel ohne bestätigte zweite Kopie). Scheitert die Zählung, läuft die
+  Bereinigung weiter; es fehlt dann nur die Verlustmeldung.
+- **Reste und Verluste werden gemeldet.** Bleibt etwas liegen, erscheint die
+  Meldung mit „Erneut bereinigen“ wie nach einer Abmeldung. Hat ein
+  Sitzungsende ungesendete Änderungen verworfen, zeigt dieselbe Meldung den
+  Grund (abgelaufen oder anderweitig beendet) und was verloren ist – ohne
+  Wiederholungsknopf, denn ohne Sitzung gibt es nichts nachzuholen
+  (`cleanupNoticeKind` liefert `leftover`, `session-ended` oder `completed`).
+  Das Debug-Log bleibt zusätzlich.
+- **Kein zweiter Lauf, idempotent.** `useAuth` merkt sich den laufenden
+  regulären Abmeldevorgang (`deliberateSignOut`), damit dessen `SIGNED_OUT`
+  nicht doppelt aufräumt, und notiert ein abgeschlossenes Aufräumen pro Konto,
+  damit ein spät eintreffendes Ereignis oder die Sitzungsbeendigung aus dem
+  Mehr-Tab-Ablauf keinen zweiten Lauf startet. Der Lauf selbst ist wiederholbar:
+  Der Löschplan wird aus den vorhandenen Schlüsseln abgeleitet, jeder Schritt
+  ist idempotent, und ein zweiter Lauf auf demselben Stand findet nichts mehr
+  und verwirft nichts erneut (die Zählung liefert dann Nullen).
 
-Geprüft im Selbsttest-Schritt `session-end-cleanup` und in
-`src/features/privacy/sessionEndCleanup.test.ts` (Regeln, Reihenfolge,
-Fehlersammlung, Restmeldung). Nicht geprüft: ein echtes abgelaufenes Token oder
+Geprüft im Selbsttest-Schritt `session-end-cleanup` (Regeln, Reihenfolge,
+Zählung vor dem Löschen, kein Upload ohne Sitzung, idempotente Richtlinie) und
+in `src/features/privacy/sessionEndCleanup.test.ts` sowie
+`src/features/privacy/forcedSignOutPolicy.test.ts` (Zählung, Fristen,
+Schlüsselhinweis, Meldung). Nicht geprüft: ein echtes abgelaufenes Token oder
 eine serverseitig widerrufene Sitzung im Browser – der Auslöser ist ein
-Supabase-Ereignis, das kein automatisierter Test erzeugt.
+Supabase-Ereignis, das kein automatisierter Test erzeugt; ebenso ungeprüft ist,
+ob die Meldung im Browser nach dem Sitzungsende tatsächlich erscheint.
 
 ### R1e – Sitzungen je Anmeldung, nicht je User-Agent
 

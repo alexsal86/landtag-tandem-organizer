@@ -11,6 +11,7 @@
  * damit der Selbsttest sie ohne Browser prüfen kann.
  */
 
+import { hasForcedSignOutLoss, type ForcedSignOutLoss } from "./forcedSignOutPolicy";
 import { planLocalDataPurge } from "./localData";
 
 export type SignOutCleanupReport = {
@@ -25,6 +26,12 @@ export type SignOutCleanupReport = {
   at: number;
   /** `true`, wenn nichts mehr offen ist und die Meldung nur noch bestätigt. */
   resolved: boolean;
+  /**
+   * Nur bei einem Sitzungsende ohne Abmeldung: was ungesendet blieb und nach
+   * der Richtlinie verworfen wurde. `resolved` bezieht sich weiter allein auf
+   * liegengebliebene Bestände – verworfene Änderungen sind kein Rest.
+   */
+  loss?: ForcedSignOutLoss;
 };
 
 const DRAFT_PREFIX = "quick-note-draft:";
@@ -50,6 +57,8 @@ export function buildSignOutCleanupReport(input: {
   after: readonly string[];
   problems?: readonly string[];
   matrixError?: string;
+  /** Sitzungsende ohne Abmeldung: verworfene ungesendete Änderungen. */
+  loss?: ForcedSignOutLoss;
   at?: number;
 }): SignOutCleanupReport {
   const plannedKeys = plannedCleanupKeys(input.before, input.userId);
@@ -61,6 +70,7 @@ export function buildSignOutCleanupReport(input: {
     matrixError: input.matrixError,
     attempts: 1,
     at: input.at ?? Date.now(),
+    loss: input.loss,
   });
 }
 
@@ -86,9 +96,26 @@ function settleReport(report: Omit<SignOutCleanupReport, "resolved">): SignOutCl
   };
 }
 
-/** Muss der Nutzer davon erfahren und erneut bereinigen können? */
+/**
+ * Muss der Nutzer davon erfahren? Ja, wenn Bestände liegen blieben – dann mit
+ * „Erneut bereinigen“ – oder wenn ein Sitzungsende ungesendete Änderungen
+ * verworfen hat (dann nur zur Kenntnis, es gibt nichts zu wiederholen).
+ */
 export function cleanupNeedsAttention(report: SignOutCleanupReport | null): boolean {
-  return report !== null && !report.resolved;
+  if (report === null) return false;
+  return !report.resolved || hasForcedSignOutLoss(report.loss);
+}
+
+/**
+ * `leftover`: Es liegen Bestände auf dem Gerät (Wiederholung anbieten).
+ * `session-ended`: Das Sitzungsende hat ungesendete Änderungen verworfen.
+ * `completed`: Alles gelöscht, nichts zu melden.
+ */
+export type CleanupNoticeKind = "leftover" | "session-ended" | "completed";
+
+export function cleanupNoticeKind(report: SignOutCleanupReport): CleanupNoticeKind {
+  if (!report.resolved) return "leftover";
+  return hasForcedSignOutLoss(report.loss) ? "session-ended" : "completed";
 }
 
 /** Kurztext für die Meldung; leer, wenn nichts offen ist. */

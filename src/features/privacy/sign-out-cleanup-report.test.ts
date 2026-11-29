@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { planForcedSignOutDisposition } from "./forcedSignOutPolicy";
 import {
   buildSignOutCleanupReport,
   cleanupNeedsAttention,
+  cleanupNoticeKind,
   describeCleanupRemainder,
   plannedCleanupKeys,
   remainingCleanupKeys,
@@ -85,5 +87,32 @@ describe("Reste nach der Abmeldung", () => {
     expect(third.remaining).toEqual([]);
     expect(third.problems).toEqual([]);
     expect(third.resolved).toBe(true);
+  });
+
+  it("meldet verworfene ungesendete Änderungen, ohne sie als Rest zu zählen", () => {
+    const loss = planForcedSignOutDisposition({
+      reason: "expired",
+      pending: { noteWrites: 1, daySlipDays: 0, daySlipSettings: false, drafts: 1, recoveryKeyUnconfirmed: false },
+    });
+    const report = buildSignOutCleanupReport({ userId: USER, before, after: [], loss });
+    // Alles gelöscht: kein Rest, aber der Verlust muss gemeldet werden.
+    expect(report.remaining).toEqual([]);
+    expect(report.resolved).toBe(true);
+    expect(cleanupNeedsAttention(report)).toBe(true);
+    expect(cleanupNoticeKind(report)).toBe("session-ended");
+    expect(describeCleanupRemainder(report)).toBe("");
+
+    const leftover = buildSignOutCleanupReport({
+      userId: USER,
+      before,
+      after: [`quick-note-draft:${USER}:tenant-a:note-1`],
+      loss,
+    });
+    // Liegengebliebene Bestände haben Vorrang: erst wiederholen, dann melden.
+    expect(cleanupNoticeKind(leftover)).toBe("leftover");
+
+    const clean = buildSignOutCleanupReport({ userId: USER, before, after: [] });
+    expect(cleanupNoticeKind(clean)).toBe("completed");
+    expect(cleanupNeedsAttention(clean)).toBe(false);
   });
 });
