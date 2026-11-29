@@ -4,6 +4,7 @@ import type { Json } from "@/integrations/supabase/types";
 import { DEFAULT_DAY_TEMPLATES, DEFAULT_WEEKDAY_TEMPLATES, STORAGE_KEY, normalizeDayTemplates, normalizeWeekdayTemplates, type DaySlipSettings, type DaySlipStore } from "../dayslipTypes";
 import { normalizeStore } from "../daySlipState";
 import { registerLocalFlush } from "@/features/privacy/localSync";
+import { localWritesAllowed } from "@/features/privacy/localWriteLock";
 
 export type SaveStatus = "loading" | "saving" | "saved" | "error";
 interface Cache {
@@ -54,6 +55,8 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
   const retryCount = useRef(0);
 
   const cache = useCallback(() => {
+    // Während einer Abmeldung entsteht keine neue Tageszettel-Kopie.
+    if (!localWritesAllowed()) return;
     localStorage.setItem(cacheKey, JSON.stringify({ store: storeRef.current, settings: settingsRef.current, dirtyDays: [...dirty.current.keys()], settingsDirty: settingsVersion.current > 0 } satisfies Cache));
   }, [cacheKey]);
   const reportError = useCallback((error: unknown) => {

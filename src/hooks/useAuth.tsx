@@ -11,6 +11,8 @@ import { safeRemoveItem } from "@/utils/storage";
 import { purgeLocalUserData } from "@/features/privacy/localCleanup";
 import { listLocalDataKeys, matrixCryptoStoreNames } from "@/features/privacy/localData";
 import { disconnectMatrixForSignOut, performSignOut } from "@/features/privacy/signOutSequence";
+import { unlockLocalWrites } from "@/features/privacy/localWriteLock";
+import { announceSignOutAcrossTabs } from "@/features/privacy/signOutChannel";
 
 interface AuthContextType {
   user: User | null;
@@ -145,6 +147,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
       if (event === "SIGNED_IN" && nextUserId && nextUserId !== previousUserId) {
         // Only track on genuine sign-in (user changed), not token refresh
         previousUserId = nextUserId;
+        // Eine echte neue Anmeldung hebt die Schreibsperre der letzten Abmeldung auf.
+        unlockLocalWrites();
         setTimeout((): void => {
           void trackSession(nextUserId);
         }, 0);
@@ -229,6 +233,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
     // jedem Fall, auch wenn Trennen oder Löschen fehlschlägt. Wartende Notizen
     // und Tageszettel wurden vorher in der Oberfläche begrenzt übertragen, und
     // nur der verbleibende Verlust wurde bestätigt.
+    // Mehr-Tab-Abmeldung: eigene Schreiber sperren, Merker setzen und die
+    // anderen Tabs bitten, ihre Schreiber anzuhalten und Matrix zu trennen.
+    // Ein stummer Tab hält die Abmeldung nur bis zum Zeitlimit auf.
+    const announcement = await announceSignOutAcrossTabs(activeUser?.id ?? "").catch(() => null);
+    if (announcement?.timedOut.length) {
+      debugConsole.warn("Abmeldung: keine Bestätigung von Tab(s)", announcement.timedOut.join(", "));
+    }
+
     const before = listLocalDataKeys();
     // Nur wenn dieses Konto Matrix nutzt (Zuordnung vorhanden), gehört der
     // geräteweite Schlüsselspeicher zu ihm und wird gelöscht.

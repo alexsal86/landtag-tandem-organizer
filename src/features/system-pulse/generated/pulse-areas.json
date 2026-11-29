@@ -982,6 +982,10 @@
               "label": "Abmelden: Warnung vor Matrix-Schlüssel, Notizen und Tageszetteln"
             },
             {
+              "id": "multi-tab-signout",
+              "label": "Mehr-Tab-Abmeldung: Handshake, Sperrflag und Nachbereitung"
+            },
+            {
               "id": "signout-sequence",
               "label": "Abmelden: erst begrenzt synchronisieren, dann zählen, dann Matrix trennen und immer abmelden"
             },

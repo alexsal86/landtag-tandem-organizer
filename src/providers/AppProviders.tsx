@@ -9,6 +9,7 @@ import { NotificationProvider } from "@/contexts/NotificationContext";
 import { AppSettingsProvider } from "@/hooks/useAppSettings";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppHeadManager } from "@/components/navigation/AppHeadManager";
+import { SignOutCoordinator } from "@/features/privacy/SignOutCoordinator";
 import { WorkspaceViewProvider } from "@/contexts/WorkspaceViewContext";
 
 export const AppProviders = ({ children }: PropsWithChildren): React.JSX.Element => (
@@ -21,6 +22,7 @@ export const AppProviders = ({ children }: PropsWithChildren): React.JSX.Element
               <NotificationProvider>
                 <TooltipProvider>
                   <AppHeadManager />
+                  <SignOutCoordinator />
                   <WorkspaceViewProvider>{children}</WorkspaceViewProvider>
                 </TooltipProvider>
               </NotificationProvider>

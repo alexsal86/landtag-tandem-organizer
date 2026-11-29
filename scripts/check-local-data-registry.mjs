@@ -16,8 +16,22 @@
  */
 
 import { readdirSync, readFileSync } from 'node:fs';
+import { register } from 'node:module';
 import { join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
+
+// Node lädt TypeScript ohne Bundler, ergänzt aber keine Endungen. Das Register
+// importiert seine Nachbarmodule ohne `.ts` (so wie der Bundler es auflöst);
+// dieser Hook ergänzt die Endung beim Import des Registers.
+register(`data:text/javascript,${encodeURIComponent(`
+export async function resolve(specifier, context, next) {
+  try { return await next(specifier, context); }
+  catch (error) {
+    if (specifier.startsWith('.') && !/\\.[a-z]+$/.test(specifier)) return next(specifier + '.ts', context);
+    throw error;
+  }
+}
+`)}`);
 
 const ROOT = process.cwd();
 const SRC = join(ROOT, 'src');

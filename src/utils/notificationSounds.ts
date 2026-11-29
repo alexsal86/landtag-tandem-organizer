@@ -1,4 +1,5 @@
 import { debugConsole } from '@/utils/debugConsole';
+import { localWritesAllowed } from '@/features/privacy/localWriteLock';
 
 export const NOTIFICATION_SOUNDS = [
   { value: 'ping', label: 'Ping' },
@@ -119,6 +120,8 @@ export function hasCustomSound(): boolean {
 }
 
 export function saveCustomSound(dataUrl: string): void {
+  // Während einer Abmeldung wird kein eigener Ton mehr gespeichert.
+  if (!localWritesAllowed()) return;
   localStorage.setItem('custom_notification_sound', dataUrl);
 }
 

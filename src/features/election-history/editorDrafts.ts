@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { isRecord } from '@/utils/typeSafety';
 import { safeGetItem } from '@/utils/storage';
+import { localWritesAllowed } from '@/features/privacy/localWriteLock';
 import type { FormValues, HistoryEntity } from './model';
 
 export interface ElectionEditorDraft {
@@ -33,6 +34,8 @@ export function useElectionEditorDrafts(userId: string) {
   const [storageFailed, setStorageFailed] = useState(false);
   const persist = useCallback((next: Record<string, ElectionEditorDraft>) => {
     setDrafts(next);
+    // Während einer Abmeldung entsteht kein neuer Entwurf im lokalen Speicher.
+    if (!localWritesAllowed()) return;
     try {
       if (Object.keys(next).length) localStorage.setItem(storageKey, JSON.stringify(next));
       else localStorage.removeItem(storageKey);

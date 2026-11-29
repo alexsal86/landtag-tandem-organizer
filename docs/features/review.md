@@ -385,6 +385,9 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Das awaited Trennen von Matrix stützt sich auf `crypto.stop()` und `stopClient()` der SDK, die synchron sind; gewartet wird auf das bestätigte Löschen des Schlüsselspeichers (`onsuccess`/`onblocked`, mit Zeitlimit). Blockiert eine offene Verbindung, meldet die Prüfung das als Problem.
 - Ob der Ablauf in der Oberfläche sichtbar richtig läuft (Dialog nach dem Sync, Reihenfolge im Browser, Sitzungsende bei Fehlern), prüft kein automatisierter Test; geprüft sind Reihenfolge, Budget, Verifikation und „Sitzung endet immer“ mit injizierten Abhängigkeiten (Selbsttest-Schritt signout-sequence, Unit-Test signOutSequence.test.ts).
 - Probleme beim Trennen, Löschen oder Prüfen landen im Debug-Log; die Oberfläche meldet weiterhin nur Erfolg oder Fehler der Abmeldung.
+- Der echte Kanal-Handshake zwischen zwei Tabs ist nicht automatisiert geprüft; geprüft sind Meldungsformat, Peer-Alterung, Handshake, Zeitlimit, Nachholregel und Sperrflag. Ohne BroadcastChannel gibt es keine Bestätigungen, dann trägt allein der Merker die Nachbereinigung.
+- Die Schreibsperre deckt die zentralen Pfade (Storage-Wrapper, Notiz-Offline-Kopie und Ausgangskorb, Tageszettel-Cache, Notiz-/Feedback-/Wahlkreis-Entwürfe, eigener Ton, Matrix-Zuordnung). Zähler-Marker für Benachrichtigungen und Navigation prüfen sie nicht; sie werden von der Nachbereinigung entfernt.
+- Ein abgestürzter Tab kann nicht bestätigen; die Abmeldung wartet nur das Zeitlimit. Eine Sperre bleibt in einem nie wieder aktiven Tab bis zum Schließen bestehen.
 - Die Zuordnung `matrix_owner:<matrixId>:<userId>` entsteht erst beim nächsten Laden oder Speichern der Matrix-Zugangsdaten. Matrix-Geheimnisse aus der Zeit davor bleiben liegen, bis diese Zuordnung existiert; sie werden bewusst nicht geraten, weil sie zu einer anderen Person im selben Browserprofil gehören könnten.
 - Der geräteweite Rust-Crypto-Speicher wird nur gelöscht, wenn das Konto Matrix nutzt (Zuordnung vorhanden). Ein Speicher, der von einer offenen Verbindung blockiert wird, verschwindet erst, wenn der Browser die Verbindung schließt; die Bereinigung wartet nicht darauf und meldet dann eine geringere Anzahl.
 - Nicht zuordenbare Altbestände (ältere Tageszettel) werden bei jeder Bereinigung mit entfernt; ein späterer Import ist nicht mehr möglich.
@@ -393,6 +396,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Die Abmeldung läuft nur ohne Rückfrage, wenn weder ein unbestätigter Matrix-Wiederherstellungsschlüssel noch wartende Notiz- oder Tageszetteländerungen auf dem Gerät liegen. Neue Abmeldewege müssen useSignOutGuard verwenden, sonst verschwindet der Schlüssel wieder stillschweigend.
 - Ein neuer lokaler Bestand gehört zuerst ins Register: `npm run check:local-data-registry` muss grün sein, sonst scheitert die Prüfung an jedem nicht deklarierten localStorage-Schlüssel und an jeder nicht deklarierten IndexedDB-Datenbank.
 - Abmeldewege dürfen die Reihenfolge nicht umgehen: erst begrenzt synchronisieren, dann zählen und warnen, dann `performSignOut` (Matrix trennen, löschen, prüfen, Sitzung immer beenden). Wer direkt `supabase.auth.signOut` aufruft, verliert lokale Bestände ohne Prüfung.
+- Ein neuer lokaler Schreibpfad prüft `localWritesAllowed()` aus `localWriteLock`; sonst kann ein Tab nach der Bereinigung Daten wiederherstellen. Die Sperre wird nur bei einer echten neuen Anmeldung (SIGNED_IN) aufgehoben, nicht durch Zeitablauf.
 
 ### `quicknotes.page`
 

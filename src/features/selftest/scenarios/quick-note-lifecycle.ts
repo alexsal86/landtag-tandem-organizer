@@ -13,6 +13,8 @@ import { overlayWrites } from "@/features/quick-notes/overlay";
 import { summarizeNoteSync } from "@/features/quick-notes/syncStatus";
 import { LOCAL_DATA_DYNAMIC_KEY_SITES, LOCAL_DATA_RULES, LOCAL_DATA_STORES, classifyLocalDataKey, countPendingDaySlips, localDataIdentity, matchesLocalDataPattern, matrixCryptoStoreNames, matrixRecoveryConfirmationKey, matrixRecoveryKeyBackupState, planLocalDataPurge, planSignOutWarning, recoveryPassphraseError, storedLocalDataCleanupTargets } from "@/features/privacy/localData";
 import { flushLocalChanges, registerLocalFlush } from "@/features/privacy/localSync";
+import { createHandshake, prunePeers, runSignOutAnnouncement, shouldAdoptSignOut, signOutMessage, type SignOutMessage } from "@/features/privacy/signOutCoordination";
+import { localWritesAllowed, lockLocalWrites, unlockLocalWrites } from "@/features/privacy/localWriteLock";
 import { performSignOut, prepareSignOut, verifyLocalCleanup } from "@/features/privacy/signOutSequence";
 import { QUICK_NOTE_LIMITS, noteLengthError, planVersionRetention } from "@/features/quick-notes/limits";
 import { NOTE_PAGE_SIZE, appendNotePage, noteCursorOf, parseNoteCursor } from "@/features/quick-notes/pagination";
@@ -394,6 +396,79 @@ export const quickNoteLifecycleScenario: TestScenario = {
             ? "Die Abmeldung verlangt eine Bestätigung, solange der Matrix-Wiederherstellungsschlüssel auf dem Gerät liegt oder Notiz- bzw. Tageszetteländerungen warten; der Hinweis nennt die Folgen ohne zweite Kopie."
             : `Abmelde-Warnung weicht ab: ${failedChecks.join(", ")}.`,
           details: { checks, withKey, quiet, pendingOnly, both, daySlips },
+        };
+      },
+    },
+    {
+      id: "multi-tab-signout", label: "Mehr-Tab-Abmeldung: Handshake, Sperrflag und Nachbereitung", kind: "logic",
+      run: async () => {
+        const user = "7c9d1e2f-selftest-tabs";
+        // 1. Meldungen: nur vollständige, fremde Meldungen zählen.
+        const validBegin = { type: "signout-begin", tabId: "tab-fremd", userId: user, at: 1000 } as const;
+        const messages = {
+          beginAccepted: signOutMessage(validBegin)?.type === "signout-begin",
+          helloAccepted: signOutMessage({ type: "signout-hello", tabId: "tab-fremd", at: 1000 })?.type === "signout-hello",
+          junkRejected: signOutMessage(null) === null
+            && signOutMessage("signout-begin") === null
+            && signOutMessage({ type: "signout-begin", tabId: "tab-fremd", at: 1000 }) === null
+            && signOutMessage({ type: "signout-begin", tabId: "tab-fremd", userId: user, at: "jetzt" }) === null,
+          peersPruned: Object.keys(prunePeers({ alt: 1000, frisch: 9000 }, 10_000, 5_000)).join(",") === "frisch",
+        };
+        // 2. Handshake: eigene und unbekannte Antworten zählen nicht, Zeitlimit greift.
+        const handshake = createHandshake({ tabId: "tab-selbst", peers: ["tab-a", "tab-b"], timeoutMs: 100, startedAt: 0 });
+        const selfIgnored = handshake.ack("tab-selbst") === false && handshake.ack("tab-x") === false;
+        handshake.ack("tab-a", 10);
+        const partial = !handshake.complete() && handshake.missing().join(",") === "tab-b";
+        const timeoutAt = handshake.timedOut(99) === false && handshake.timedOut(100) === true;
+        handshake.ack("tab-b", 50);
+        const complete = handshake.complete();
+        // 3. Ein stummer Tab blockiert nicht: nach dem Budget geht es weiter.
+        let clock = 0;
+        const silent = await runSignOutAnnouncement({
+          tabId: "tab-selbst", userId: user, peers: ["tab-stumm"], timeoutMs: 60, stepMs: 20,
+          post: () => {}, subscribe: () => () => {}, sleep: async ms => { clock += ms; }, now: () => clock,
+        });
+        let confirmingClock = 0;
+        let listener: ((message: SignOutMessage) => void) | null = null;
+        const confirmed = await runSignOutAnnouncement({
+          tabId: "tab-selbst", userId: user, peers: ["tab-a"], timeoutMs: 300, stepMs: 10,
+          post: () => {},
+          subscribe: handler => { listener = handler; return () => { listener = null; }; },
+          sleep: async ms => { confirmingClock += ms; listener?.({ type: "signout-ack", tabId: "tab-a", userId: user, at: confirmingClock }); },
+          now: () => confirmingClock,
+        });
+        // 4. Verpasste Abmeldung nur aus dieser Sitzung nachholen.
+        const adopt = {
+          fromThisSession: shouldAdoptSignOut({ markerAt: 5000, sessionStartedAt: 1000, now: 6000 }),
+          fromBeforeSession: !shouldAdoptSignOut({ markerAt: 900, sessionStartedAt: 1000, now: 6000 }),
+          withoutMarker: !shouldAdoptSignOut({ markerAt: null, sessionStartedAt: 1000, now: 6000 }),
+          tooOld: !shouldAdoptSignOut({ markerAt: 5000, sessionStartedAt: 1000, now: 5000 + 25 * 60 * 60 * 1000 }),
+        };
+        // 5. Sperrflag: Schreiben blockiert, bis es ausdrücklich aufgehoben wird.
+        const allowedBefore = localWritesAllowed();
+        lockLocalWrites(user, "Selbsttest Mehr-Tab");
+        const blockedWhileLocked = !localWritesAllowed();
+        unlockLocalWrites();
+        const allowedAfter = localWritesAllowed();
+        const checks = {
+          ...messages,
+          selfIgnored,
+          partialAck: partial,
+          timeoutBoundary: timeoutAt,
+          completeAfterAllAcks: complete,
+          silentTabTimesOut: silent.timedOut.join(",") === "tab-stumm" && silent.waitedMs >= 60,
+          confirmationEndsWait: confirmed.acknowledged.join(",") === "tab-a" && confirmed.timedOut.length === 0 && listener === null,
+          adoptRules: adopt.fromThisSession && adopt.fromBeforeSession && adopt.withoutMarker && adopt.tooOld,
+          lockBlocksWrites: allowedBefore && blockedWhileLocked && allowedAfter,
+        };
+        const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        const ok = failedChecks.length === 0;
+        return {
+          ok,
+          message: ok
+            ? "Die Mehr-Tab-Abmeldung prüft Meldungen, wartet begrenzt auf Bestätigungen, fährt bei stummen Tabs fort, holt verpasste Abmeldungen nach und sperrt lokale Schreiber bis zur Aufhebung."
+            : `Mehr-Tab-Abmeldung weicht ab: ${failedChecks.join(", ")}.`,
+          details: { checks, silent, confirmed },
         };
       },
     },

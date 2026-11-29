@@ -22,6 +22,8 @@
  * ließe sich weder warnen noch gezielt löschen.
  */
 
+import { localWritesAllowed } from "./localWriteLock";
+
 export type LocalDataCategory = "secret" | "content" | "activity" | "preference";
 
 /**
@@ -126,6 +128,8 @@ export function rememberMatrixOwner(
   const matrix = matrixUserId?.trim();
   const owner = userId?.trim();
   if (!matrix || !owner || !matrix.startsWith("@") || !matrix.includes(":")) return false;
+  // Während einer Abmeldung entsteht keine neue Zuordnung mehr.
+  if (!localWritesAllowed()) return false;
   try {
     localStorage.setItem(matrixOwnerKey(matrix, owner), "1");
     return true;
@@ -142,6 +146,7 @@ export function matrixRecoveryConfirmationKey(matrixUserId: string): string {
 export function rememberMatrixRecoveryKeyConfirmed(matrixUserId: string | null | undefined): boolean {
   const matrix = matrixUserId?.trim();
   if (!matrix || !matrix.startsWith("@")) return false;
+  if (!localWritesAllowed()) return false;
   try {
     localStorage.setItem(matrixRecoveryConfirmationKey(matrix), "1");
     return true;
@@ -192,6 +197,24 @@ export const LOCAL_DATA_RULES: LocalDataRule[] = [
     disposition: "purge",
     patterns: ["matrix_device_id:*"],
     match: (key, identity) => isOwnMatrixSecret(key, MATRIX_DEVICE_PREFIX, identity),
+  },
+  {
+    id: "local-signout-marker",
+    label: "Merker für eine Abmeldung in einem anderen Tab",
+    category: "activity",
+    ownership: "user",
+    disposition: "keep",
+    patterns: ["local_data_signout:*"],
+    match: (key, identity) => key === `${LOCAL_SIGN_OUT_MARKER_PREFIX}${identity.userId}`,
+  },
+  {
+    id: "local-write-lock",
+    label: "Sperrflag für lokale Schreiber (pro Tab)",
+    category: "activity",
+    ownership: "user",
+    disposition: "keep",
+    patterns: ["local_write_lock:*"],
+    match: key => key.startsWith("local_write_lock:"),
   },
   {
     id: "supabase-auth-session",
@@ -632,6 +655,47 @@ export function matrixRecoveryKeyBackupState(keys: string[], userId: string): Ma
     confirmedKey = true;
   }
   return confirmedKey ? "confirmed" : "none";
+}
+
+export const LOCAL_SIGN_OUT_MARKER_PREFIX = "local_data_signout:";
+
+/**
+ * Bleibender Merker „hier wurde abgemeldet“. Er überlebt die Bereinigung
+ * absichtlich: Ein Tab, der das Kanal-Ereignis verpasst hat (Suspended,
+ * bfcache), erkennt daran beim nächsten Sichtbarwerden, dass er lokale
+ * Schreiber sperren, Matrix trennen und nachbereinigen muss.
+ */
+export function markLocalSignOut(userId: string, at = Date.now()): boolean {
+  if (!userId) return false;
+  try {
+    // Bewusst am Schreib-Sperrflag vorbei: der Merker entsteht genau dann.
+    localStorage.setItem(`${LOCAL_SIGN_OUT_MARKER_PREFIX}${userId}`, String(at));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function localSignOutMarker(userId: string): number | null {
+  try {
+    const raw = localStorage.getItem(`${LOCAL_SIGN_OUT_MARKER_PREFIX}${userId}`);
+    const value = raw === null ? NaN : Number(raw);
+    return Number.isFinite(value) && value > 0 ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Entfernt einen Merker, der älter als die Nachholfrist ist. */
+export function clearStaleLocalSignOutMarker(userId: string, now = Date.now(), ttlMs = 24 * 60 * 60 * 1000): boolean {
+  const at = localSignOutMarker(userId);
+  if (at === null || now - at <= ttlMs) return false;
+  try {
+    localStorage.removeItem(`${LOCAL_SIGN_OUT_MARKER_PREFIX}${userId}`);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export const RECOVERY_PASSPHRASE_MIN_LENGTH = 12;

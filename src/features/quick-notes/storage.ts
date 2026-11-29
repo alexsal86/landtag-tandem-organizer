@@ -1,5 +1,6 @@
 import type { QuickNote } from "./types";
 import { SNAPSHOT_MAX_AGE_MS, createSnapshot, isRetentionExpired, parseSnapshot } from "./localRetention";
+import { localWritesAllowed } from "@/features/privacy/localWriteLock";
 
 export type NoteScope = { userId: string; tenantId: string };
 export const scopeKey = ({ userId, tenantId }: NoteScope) => `${userId}:${tenantId}`;
@@ -69,6 +70,8 @@ export const noteStorage = {
     return parsed.notes;
   },
   async writeSnapshot(scope: string, notes: QuickNote[]) {
+    // Gesperrt während der Abmeldung: keine neue Offline-Kopie anlegen.
+    if (!localWritesAllowed()) return;
     await transaction("snapshots", "readwrite", store => store.put(createSnapshot(notes), scope));
   },
   async snapshotScopes(): Promise<string[]> {
@@ -129,6 +132,8 @@ export const noteStorage = {
     return ordered;
   },
   async putWrite(write: NoteWrite) {
+    // Gesperrt während der Abmeldung: keine neuen Einträge im Ausgangskorb.
+    if (!localWritesAllowed()) return;
     await transaction("outbox", "readwrite", store => store.put(write));
   },
   async completeWrite(write: NoteWrite, revision: number) {

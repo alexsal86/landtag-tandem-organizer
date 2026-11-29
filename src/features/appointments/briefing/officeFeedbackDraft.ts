@@ -1,3 +1,5 @@
+import { localWritesAllowed } from "@/features/privacy/localWriteLock";
+
 const prefix = "office-feedback-draft:";
 
 export function officeFeedbackDraftKey(tenant: string, user: string, event: string) {
@@ -11,6 +13,8 @@ export function readOfficeFeedbackDraft(key: string | undefined): string {
 }
 
 export function writeOfficeFeedbackDraft(key: string, value: string) {
+  // Während einer Abmeldung entsteht kein neuer Entwurf.
+  if (!localWritesAllowed()) return;
   if (value) localStorage.setItem(key, value);
   else localStorage.removeItem(key);
 }

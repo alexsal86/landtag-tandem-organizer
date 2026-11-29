@@ -127,6 +127,46 @@ Geprüft wird das ohne Browser im Selbsttest-Schritt `signout-sequence`
 (Reihenfolge, Budget, „Sitzung endet immer“, Restbestände) und in
 `src/features/privacy/signOutSequence.test.ts`.
 
+### R1c – Mehrere Tabs
+
+Ein Browserprofil hat oft mehrere Tabs. Löscht einer davon die lokalen Bestände,
+darf kein anderer Tab weiter schreiben oder Matrix offen halten. Deshalb gibt es
+einen **eigenen** BroadcastChannel `landtagsos:signout` (nicht den Notiz-Kanal):
+
+- **Anwesenheit.** Jeder Tab meldet sich beim Start, alle 6 s und beim
+  Sichtbarwerden (`signout-hello`). Tabs ohne Meldung seit 12 s gelten als weg.
+- **Handshake.** Der abmeldende Tab schreibt zuerst den Merker (unten), sperrt
+  seine eigenen Schreiber und meldet `signout-begin`. Die anderen Tabs sperren
+  sofort ihre Schreiber, trennen Matrix über dieselbe awaited Funktion wie die
+  eigene Abmeldung und senden danach `signout-ack`. Der abmeldende Tab wartet
+  höchstens 700 ms auf Bestätigungen und fährt auch dann fort, wenn ein Tab
+  stumm bleibt (`src/features/privacy/signOutCoordination.ts`).
+- **Sperrflag.** `src/features/privacy/localWriteLock.ts` hält die Sperre im
+  Modul und zusätzlich in `sessionStorage` (`local_write_lock:<userId>`, pro Tab,
+  kein Geheimnis). Sie überlebt ein Neuladen mitten in der Abmeldung und wird
+  nur durch eine echte neue Anmeldung (`SIGNED_IN`) aufgehoben. Geprüft wird sie
+  in den zentralen Schreibern: `safeSetItem`/`safeStringify`, Offline-Kopien und
+  Ausgangskorb der Notizen, Tageszettel-Cache, Notiz-, Büro-Feedback- und
+  Wahlkreis-Entwürfe, eigener Benachrichtigungston und die Matrix-Zuordnung samt
+  Schlüsselbestätigung. Zähler-Marker (Benachrichtigungen, Navigation) sind
+  bewusst nicht gesperrt; sie sind unowned und werden bei der Nachbereinigung
+  ohnehin entfernt.
+- **Nachbereinigung.** Der Merker `local_data_signout:<userId>` (nicht
+  geheim, bleibt absichtlich liegen) hält die Abmeldung fest. Ein Tab, der das
+  Ereignis verpasst hat (Suspended, bfcache, älterer Tab), liest ihn bei
+  `visibilitychange`, `focus` und `pageshow`: Liegt er innerhalb dieser Sitzung
+  und ist jünger als 24 h, sperrt der Tab seine Schreiber, trennt Matrix und
+  räumt die Reste des Kontos nach.
+
+Grenzen: Ohne BroadcastChannel (ältere Browser, eingebettete Ansichten) gibt es
+keine Bestätigungen; dann trägt allein der Merker die Nachbereinigung. Ein
+abgestürzter Tab kann nicht bestätigen – die Abmeldung wartet nur das Zeitlimit.
+Eine Sperre in einem Tab, der nie wieder aktiv wird, bleibt bis zum Schließen
+des Tabs bestehen; das ist gewollt, weil dieser Tab nichts mehr schreiben darf.
+Die Regeln sind im Selbsttest-Schritt `multi-tab-signout` und in
+`src/features/privacy/signOutCoordination.test.ts` geprüft; der echte
+Kanal-Handshake zwischen zwei Tabs ist nicht automatisiert geprüft.
+
 ### R2 – Geteilte und verlorene Geräte
 
 - „Lokale Kopie löschen“ auf `/notes` entfernt Offline-Kopien, wartende
@@ -209,6 +249,8 @@ Bereinigung (Abmeldung und „Lokale Kopie löschen“) entfernt deshalb auch:
 | Entwürfe im Wahlkreis-Editor | `election-editor-drafts:v1:<userId>` | Teilweise ausgefüllte Formulare. Werden entfernt; veröffentlichte Daten bleiben. |
 | Heutige Notiz-Nachfassungen | `quick-note-follow-ups:<userId>:<tenantId>:<tag>` | Werden entfernt; die Nachfassungen sind nur eine Tageshilfe. |
 | Selbsttest-Berichte | `selftest:runs:v2:<tenantId>:<userId>` | Enthalten Prüfnamen und Fehlermeldungen. Werden entfernt. |
+| Abmelde-Merker | `local_data_signout:<userId>` | Kein Geheimnis, nur ein Zeitstempel. Bleibt absichtlich liegen (max. 24 h), damit schlafende Tabs die Abmeldung nachholen können (R1c). |
+| Schreibsperre (pro Tab) | `local_write_lock:<userId>` in `sessionStorage` | Kein Geheimnis, nur Grund und Zeitpunkt. Bleibt bis zur nächsten echten Anmeldung; verhindert, dass ein Tab nach der Bereinigung weiter schreibt (R1c). |
 
 Regeln und Grenzen:
 
