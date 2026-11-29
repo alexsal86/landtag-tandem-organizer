@@ -9,7 +9,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 - Funktionen: **14** in **5** Unterbereichen
 - implementiert: **14**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
 - ohne zugeordneten Test: **11**
-- ohne Dokumentationsverweis: **10**
+- ohne Dokumentationsverweis: **9**
 
 ## Funktionen
 
@@ -44,7 +44,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Datenbanktabellen
 
-`email_logs`, `matrix_bot_logs`, `matrix_morning_settings`, `matrix_subscriptions`, `matrix_widget_callback_requests`, `matrix_widget_improvement_triggers`, `matrix_widget_message_feedback`, `message_confirmations`, `message_recipients`, `messages`, `news_article_states`, `news_articles`, `news_email_templates`, `press_releases`, `social_approval_comments`, `social_assets`, `social_campaigns`, `social_content_approval_events`, `social_content_channels`, `social_content_item_channels`, `social_content_items`, `social_content_variants`, `social_hashtag_sets`, `social_planner_notes`, `team_announcement_dismissals`, `team_announcements`, `topic_backlog`
+`email_logs`, `matrix_bot_logs`, `matrix_credentials`, `matrix_morning_settings`, `matrix_subscriptions`, `matrix_widget_callback_requests`, `matrix_widget_improvement_triggers`, `matrix_widget_message_feedback`, `message_confirmations`, `message_recipients`, `messages`, `news_article_states`, `news_articles`, `news_email_templates`, `press_releases`, `social_approval_comments`, `social_assets`, `social_campaigns`, `social_content_approval_events`, `social_content_channels`, `social_content_item_channels`, `social_content_items`, `social_content_variants`, `social_hashtag_sets`, `social_planner_notes`, `team_announcement_dismissals`, `team_announcements`, `topic_backlog`
 
 ## Selbsttest-Szenarien
 
@@ -422,7 +422,7 @@ Versendet News-Artikel als E-Mail auf Basis von Vorlagen.
 - Keine.
 
 ### `chat.messages` — Interner Chat über Matrix
-Stellt Räume, Nachrichten, Reaktionen, Anhänge und Lesestatus über den Matrix-Client bereit.
+Stellt Räume, Nachrichten, Reaktionen, Anhänge und Lesestatus über den Matrix-Client bereit. Der Matrix-Zugangstoken liegt in `matrix_credentials` und ist über RLS nur für die eigene user_id lesbar; Matrix-ID und Homeserver bleiben am Profil, weil sie keine Geheimnisse sind. Die Spalte `profiles.matrix_access_token` entfällt.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -436,22 +436,27 @@ Stellt Räume, Nachrichten, Reaktionen, Anhänge und Lesestatus über den Matrix
 - **Hooks:** `src/hooks/useMatrixClient.tsx`, `src/hooks/useMessagesRealtime.tsx`
 - **Edge Functions:** —
 - **Datenbankfunktionen:** `mark_message_read`, `send_message`
-- **Tabellen:** `messages`, `message_recipients`, `message_confirmations`
+- **Tabellen:** `messages`, `message_recipients`, `message_confirmations`, `matrix_credentials`
 - **Abhängigkeiten:** —
 - **Selbsttests:** —
 - **Unit-Tests:** —
 - **Integrationstests:** —
 - **Browser-Tests:** —
-- **Dokumentation:** —
+- **Dokumentation:** `docs/matrix-credentials.md`
 
 **Nachweise im Quellcode**
 
 - src/components/chat/MatrixChatView.tsx
 - src/hooks/useMatrixClient.tsx
+- src/contexts/matrix/MatrixClientProvider.tsx
+- src/contexts/MatrixUnreadContext.tsx
+- src/components/chat/MatrixLoginForm.tsx
+- supabase/migrations/20261129130000_matrix_credentials_table.sql
 
 **Bekannte Einschränkungen**
 
-- Keine.
+- Der Matrix-Zugangstoken liegt in `matrix_credentials`; ein schreibender Selbsttest würde echte Zugangsdaten überschreiben, deshalb prüft `own-matrix-token-only` nur die Lesetrennung und das Fehlen der alten Profilspalte.
+- Ein büroweiter Lesezugriff auf fremde Zugangsdaten ist nicht per Testkonto geprüft, weil dafür zwei Konten im selben Büro nötig sind.
 
 **Offene Prüfpunkte**
 

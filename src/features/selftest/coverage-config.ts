@@ -25,6 +25,14 @@ export interface CoverageExceptionGroup {
 export const COVERAGE_EXCEPTIONS: CoverageExceptionGroup[] = [
   {
     kind: "excluded",
+    reason: "Zugangsdaten-Speicher je Benutzer; die Zeilentrennung prüft der Schritt own-matrix-token-only in access-boundaries, ein schreibender Selbsttest würde echte Zugangsdaten überschreiben.",
+    expiresOn: "2027-06-30",
+    tables: [
+      "matrix_credentials",
+    ],
+  },
+  {
+    kind: "excluded",
     reason: "Technische Infrastruktur-, Push-, Cache- oder Protokolltabelle ohne eigenen fachlichen Workflow; geprüft wird die auslösende Funktion.",
     expiresOn: "2027-06-30",
     tables: [

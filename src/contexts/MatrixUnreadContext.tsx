@@ -73,19 +73,19 @@ export function MatrixUnreadProvider({ children }: { children: ReactNode }) {
 
     let cancelled = false;
     const load = async () => {
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('matrix_access_token, matrix_homeserver_url')
+      const { data: credential } = await supabase
+        .from('matrix_credentials')
+        .select('access_token, homeserver_url')
         .eq('user_id', user.id)
         .eq('tenant_id', currentTenant.id)
         .maybeSingle();
 
       if (cancelled) return;
-      if (profile?.matrix_access_token) {
+      if (credential?.access_token) {
         setCredentials({
           scope,
-          accessToken: profile.matrix_access_token,
-          homeserverUrl: profile.matrix_homeserver_url || 'https://matrix.org',
+          accessToken: credential.access_token,
+          homeserverUrl: credential.homeserver_url || 'https://matrix.org',
         });
       } else {
         setCredentials(null);

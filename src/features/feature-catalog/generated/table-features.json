@@ -2673,6 +2673,13 @@
       "area": "kommunikation"
     }
   ],
+  "matrix_credentials": [
+    {
+      "id": "chat.messages",
+      "name": "Interner Chat über Matrix",
+      "area": "kommunikation"
+    }
+  ],
   "matrix_morning_settings": [
     {
       "id": "chat.matrix-bot",

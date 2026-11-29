@@ -2,14 +2,22 @@
   "schemaVersion": 2,
   "source": "src/integrations/supabase/types.ts",
   "counts": {
-    "total": 372,
+    "total": 373,
     "scenario": 116,
     "deferred": 112,
-    "excluded": 140,
+    "excluded": 141,
     "missing": 4,
-    "exceptions": 252
+    "exceptions": 253
   },
   "exceptionGroups": [
+    {
+      "kind": "excluded",
+      "reason": "Zugangsdaten-Speicher je Benutzer; die Zeilentrennung prüft der Schritt own-matrix-token-only in access-boundaries, ein schreibender Selbsttest würde echte Zugangsdaten überschreiben.",
+      "expiresOn": "2027-06-30",
+      "tables": [
+        "matrix_credentials"
+      ]
+    },
     {
       "kind": "excluded",
       "reason": "Technische Infrastruktur-, Push-, Cache- oder Protokolltabelle ohne eigenen fachlichen Workflow; geprüft wird die auslösende Funktion.",
@@ -4277,6 +4285,15 @@
       }
     },
     {
+      "table": "matrix_credentials",
+      "status": "excluded",
+      "scenarios": [],
+      "exception": {
+        "kind": "excluded",
+        "expiresOn": "2027-06-30"
+      }
+    },
+    {
       "table": "matrix_morning_settings",
       "status": "excluded",
       "scenarios": [],
@@ -5650,7 +5667,8 @@
       "tables": [
         "messages",
         "message_recipients",
-        "message_confirmations"
+        "message_confirmations",
+        "matrix_credentials"
       ]
     },
     {

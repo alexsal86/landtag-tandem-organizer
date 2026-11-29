@@ -11314,6 +11314,44 @@ export type Database = {
         }
         Relationships: []
       }
+      matrix_credentials: {
+        Row: {
+          access_token: string
+          created_at: string
+          homeserver_url: string
+          matrix_user_id: string | null
+          tenant_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          access_token: string
+          created_at?: string
+          homeserver_url?: string
+          matrix_user_id?: string | null
+          tenant_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          access_token?: string
+          created_at?: string
+          homeserver_url?: string
+          matrix_user_id?: string | null
+          tenant_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "matrix_credentials_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       matrix_morning_settings: {
         Row: {
           created_at: string
@@ -13588,7 +13626,6 @@ export type Database = {
           dashboard_cover_image_url: string | null
           display_name: string | null
           id: string
-          matrix_access_token: string | null
           matrix_homeserver_url: string | null
           matrix_user_id: string | null
           tenant_id: string
@@ -13605,7 +13642,6 @@ export type Database = {
           dashboard_cover_image_url?: string | null
           display_name?: string | null
           id?: string
-          matrix_access_token?: string | null
           matrix_homeserver_url?: string | null
           matrix_user_id?: string | null
           tenant_id: string
@@ -13622,7 +13658,6 @@ export type Database = {
           dashboard_cover_image_url?: string | null
           display_name?: string | null
           id?: string
-          matrix_access_token?: string | null
           matrix_homeserver_url?: string | null
           matrix_user_id?: string | null
           tenant_id?: string

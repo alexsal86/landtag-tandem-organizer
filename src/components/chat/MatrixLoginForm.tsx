@@ -51,18 +51,26 @@ export function MatrixLoginForm() {
       if (!user || !currentTenant?.id) return;
 
       try {
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('matrix_user_id, matrix_access_token, matrix_homeserver_url')
-          .eq('user_id', user.id)
-          .eq('tenant_id', currentTenant.id)
-          .maybeSingle();
+        const [{ data: profile }, { data: credential }] = await Promise.all([
+          supabase
+            .from('profiles')
+            .select('matrix_user_id, matrix_homeserver_url')
+            .eq('user_id', user.id)
+            .eq('tenant_id', currentTenant.id)
+            .maybeSingle(),
+          supabase
+            .from('matrix_credentials')
+            .select('access_token, homeserver_url')
+            .eq('user_id', user.id)
+            .eq('tenant_id', currentTenant.id)
+            .maybeSingle(),
+        ]);
 
-        if (profile) {
-          const loadedUserId = profile.matrix_user_id || '';
+        if (profile || credential) {
+          const loadedUserId = profile?.matrix_user_id || '';
           setMatrixUserId(loadedUserId);
-          setAccessToken(profile.matrix_access_token || '');
-          setHomeserverUrl(profile.matrix_homeserver_url || 'https://matrix.org');
+          setAccessToken(credential?.access_token || '');
+          setHomeserverUrl(credential?.homeserver_url || profile?.matrix_homeserver_url || 'https://matrix.org');
           if (loadedUserId) {
             setDeviceId(localStorage.getItem(`matrix_device_id:${loadedUserId}`) || '');
             setRecoveryKey(localStorage.getItem(`matrix_recovery_key:${loadedUserId}`) || '');
@@ -142,16 +150,29 @@ export function MatrixLoginForm() {
       setMatrixUserId(confirmedUserId);
       setHomeserverUrl(effectiveHomeserver);
 
-      // Save to Supabase
-      await supabase
+      // Matrix-ID und Homeserver ans Profil, den Token in die eigene,
+      // nur für dieses Konto lesbare Tabelle.
+      const { error: profileError } = await supabase
         .from('profiles')
         .update({
           matrix_user_id: confirmedUserId,
-          matrix_access_token: newAccessToken,
           matrix_homeserver_url: effectiveHomeserver,
         })
         .eq('user_id', user.id)
         .eq('tenant_id', currentTenant.id);
+      if (profileError) throw profileError;
+
+      const { error: credentialError } = await supabase
+        .from('matrix_credentials')
+        .upsert({
+          user_id: user.id,
+          tenant_id: currentTenant.id,
+          matrix_user_id: confirmedUserId,
+          access_token: newAccessToken,
+          homeserver_url: effectiveHomeserver,
+          updated_at: new Date().toISOString(),
+        }, { onConflict: 'user_id,tenant_id' });
+      if (credentialError) throw new Error(`Matrix-Zugangsdaten konnten nicht gespeichert werden: ${credentialError.message}`);
 
       // Persist device ID locally
       if (newDeviceId) {
@@ -218,13 +239,24 @@ export function MatrixLoginForm() {
         .from('profiles')
         .update({
           matrix_user_id: matrixUserId.trim(),
-          matrix_access_token: accessToken.trim(),
           matrix_homeserver_url: homeserverUrl.trim()
         })
         .eq('user_id', user.id)
         .eq('tenant_id', currentTenant.id);
 
       if (error) throw error;
+
+      const { error: credentialError } = await supabase
+        .from('matrix_credentials')
+        .upsert({
+          user_id: user.id,
+          tenant_id: currentTenant.id,
+          matrix_user_id: matrixUserId.trim(),
+          access_token: accessToken.trim(),
+          homeserver_url: homeserverUrl.trim(),
+          updated_at: new Date().toISOString(),
+        }, { onConflict: 'user_id,tenant_id' });
+      if (credentialError) throw credentialError;
 
       const sanitizedUserId = matrixUserId.trim();
       rememberMatrixOwner(sanitizedUserId, user.id);

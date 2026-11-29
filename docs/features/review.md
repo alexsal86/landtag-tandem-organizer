@@ -106,7 +106,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `knowledge.collaboration` — Kollaborative Wissensbearbeitung
 - `knowledge.management` — Wissensverwaltung
 
-## Funktionen ohne Dokumentationsverweis (175)
+## Funktionen ohne Dokumentationsverweis (174)
 
 - `mywork.dashboard.today-priorities` — Heute zuerst
 - `mywork.tabs` — Meine Arbeit – Bereichsnavigation und Einstellungen
@@ -166,7 +166,6 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `press.releases` — Pressemitteilungen erstellen und freigeben
 - `news.articles` — News-Artikel und Lesestatus
 - `news.email` — News per E-Mail versenden
-- `chat.messages` — Interner Chat über Matrix
 - `chat.matrix-bot` — Matrix-Bot und morgendliche Begrüßung
 - `chat.team-announcements` — Team-Ankündigungen
 - `contacts.edit` — Kontakt bearbeiten
@@ -297,7 +296,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `events.legacy-rsvp` — Legacy-Einladungslinks (veraltet)
 - `cases.legacy-routes` — Legacy-Vorgangsrouten (veraltet)
 
-## Funktionen mit Einschränkungen oder offenen Punkten (136)
+## Funktionen mit Einschränkungen oder offenen Punkten (137)
 
 ### `mywork.dashboard`
 
@@ -605,6 +604,11 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 ### `redaktion.calendar-reminders`
 
 - Anlegen und Notiz stehen im Kalender immer sichtbar und mindestens 44 px groß; die Bedienung auf Touchgeräten, die Tastaturführung und der Versand der Erinnerungen werden nicht über die Oberfläche geprüft.
+
+### `chat.messages`
+
+- Der Matrix-Zugangstoken liegt in `matrix_credentials`; ein schreibender Selbsttest würde echte Zugangsdaten überschreiben, deshalb prüft `own-matrix-token-only` nur die Lesetrennung und das Fehlen der alten Profilspalte.
+- Ein büroweiter Lesezugriff auf fremde Zugangsdaten ist nicht per Testkonto geprüft, weil dafür zwei Konten im selben Büro nötig sind.
 
 ### `chat.matrix-bot`
 

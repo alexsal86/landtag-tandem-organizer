@@ -22,8 +22,8 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | Funktionen mit Browser-Test | 4 |
 | Funktionen mit Security-Test | 1 |
 | Funktionen ohne zugeordneten Test | 85 |
-| Funktionen ohne Dokumentationsverweis | 175 |
-| Funktionen mit bekannten Einschränkungen | 110 |
+| Funktionen ohne Dokumentationsverweis | 174 |
+| Funktionen mit bekannten Einschränkungen | 111 |
 | Nicht nachweisbar eingebundene Funktionen | 1 |
 | Technische Zuordnungen | 1531 |
 
@@ -41,7 +41,7 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | [Kontakte & Netzwerk](./kontakte.md) | 10 | 16 | 16 | 0 | 12 |
 | [Meine Arbeit & Benachrichtigungen](./arbeitsbereich.md) | 9 | 19 | 18 | 5 | 11 |
 | [Mitarbeit, Personal & Zeit](./mitarbeit.md) | 5 | 20 | 20 | 3 | 14 |
-| [Redaktion, News & Chat](./kommunikation.md) | 5 | 14 | 14 | 11 | 10 |
+| [Redaktion, News & Chat](./kommunikation.md) | 5 | 14 | 14 | 11 | 9 |
 | [Termine, Anfragen & Briefings](./termine.md) | 8 | 17 | 17 | 4 | 11 |
 | [Veranstaltungen & Umfragen](./veranstaltungen.md) | 3 | 9 | 8 | 2 | 6 |
 | [Vorgänge & Fallakten](./vorgaenge.md) | 7 | 23 | 22 | 2 | 14 |

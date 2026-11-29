@@ -10,7 +10,7 @@ export const accessBoundariesScenario: TestScenario = {
   id: "access-boundaries", title: "Zugriffsschutz (Bürogrenzen und Entscheiderrolle)",
   description: "Prüft Schreibsperren mit der aktuellen Anmeldung und die Entscheidung einer Terminanfrage gemäß der tatsächlichen Rolle.",
   features: ["appointment-requests", "permissions"], touches: ["appointment_requests"],
-  checks: ["Fachdatenabfragen werden zentral auf das aktive Büro begrenzt", "Schreibversuch mit fremder Büro-ID scheitert am Client-Schutz oder an RLS", "Unberechtigte Rolle darf nicht entscheiden", "Berechtigte Rolle darf ablehnen"],
+  checks: ["Fachdatenabfragen werden zentral auf das aktive Büro begrenzt", "Schreibversuch mit fremder Büro-ID scheitert am Client-Schutz oder an RLS", "Unberechtigte Rolle darf nicht entscheiden", "Berechtigte Rolle darf ablehnen", "Matrix-Zugangstoken ist nur für die eigene user_id lesbar"],
   limitations: ["Getestet wird die aktuelle Rolle. Für die vollständige Rollenmatrix mit beiden Testkonten ausführen.", "Lesetrennung zweier existierender Büros erfordert eine separate Testumgebung mit zwei Konten."],
   steps: [
     {
@@ -49,6 +49,32 @@ export const accessBoundariesScenario: TestScenario = {
           foreignBlocked,
         };
         return { ok: Object.values(checks).every(Boolean), message: "Zentrale Mandantenfilter ergänzen, begrenzen und sperren wie vorgesehen.", details: checks };
+      },
+    },
+    {
+      id: "own-matrix-token-only", label: "Matrix-Zugangstoken: nur eigene Zeile lesbar, keine Spalte in profiles", kind: "workflow",
+      run: async (ctx) => {
+        const credentials = await supabase.from("matrix_credentials").select("user_id").limit(500);
+        if (credentials.error) return { ok: false, message: describeError(credentials.error) };
+        const foreign = (credentials.data ?? []).filter(row => row.user_id !== ctx.userId).length;
+        if (foreign > 0) {
+          return { ok: false, message: "Fremde Matrix-Zugangsdaten sind lesbar.", details: { foreign } };
+        }
+        // Der Token war früher eine Spalte in profiles; ein select('*') zeigt, ob
+        // sie zurückkommt – unabhängig von der generierten Typdatei.
+        const profiles = await supabase.from("profiles").select("*").limit(20);
+        if (profiles.error) return { ok: false, message: describeError(profiles.error) };
+        const rows = profiles.data ?? [];
+        if (rows.length === 0) return { ok: false, message: "Kein eigenes Profil gefunden – Spalte nicht prüfbar." };
+        const leaked = rows.filter(row => Object.prototype.hasOwnProperty.call(row, "matrix_access_token")).length;
+        const ok = leaked === 0;
+        return {
+          ok,
+          message: ok
+            ? `Nur eigene Matrix-Zugangsdaten lesbar (${credentials.data?.length ?? 0} Zeilen); profiles führt kein Token mehr.`
+            : "profiles liefert weiterhin ein Matrix-Token.",
+          details: { ownCredentialRows: credentials.data?.length ?? 0, profilesChecked: rows.length, leaked },
+        };
       },
     },
     {

@@ -362,7 +362,7 @@
       "id": "chat.messages",
       "subarea": "Chat",
       "name": "Interner Chat über Matrix",
-      "description": "Stellt Räume, Nachrichten, Reaktionen, Anhänge und Lesestatus über den Matrix-Client bereit.",
+      "description": "Stellt Räume, Nachrichten, Reaktionen, Anhänge und Lesestatus über den Matrix-Client bereit. Der Matrix-Zugangstoken liegt in `matrix_credentials` und ist über RLS nur für die eigene user_id lesbar; Matrix-ID und Homeserver bleiben am Profil, weil sie keine Geheimnisse sind. Die Spalte `profiles.matrix_access_token` entfällt.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -370,7 +370,14 @@
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
         "src/components/chat/MatrixChatView.tsx",
-        "src/hooks/useMatrixClient.tsx"
+        "src/hooks/useMatrixClient.tsx",
+        "src/contexts/matrix/MatrixClientProvider.tsx",
+        "src/contexts/MatrixUnreadContext.tsx",
+        "src/components/chat/MatrixLoginForm.tsx",
+        "supabase/migrations/20261129130000_matrix_credentials_table.sql"
+      ],
+      "docs": [
+        "docs/matrix-credentials.md"
       ],
       "routes": [
         "/chat"
@@ -387,7 +394,8 @@
       "tables": [
         "messages",
         "message_recipients",
-        "message_confirmations"
+        "message_confirmations",
+        "matrix_credentials"
       ],
       "roles": [
         "abgeordneter",
@@ -398,6 +406,10 @@
       "rpcs": [
         "mark_message_read",
         "send_message"
+      ],
+      "limitations": [
+        "Der Matrix-Zugangstoken liegt in `matrix_credentials`; ein schreibender Selbsttest würde echte Zugangsdaten überschreiben, deshalb prüft `own-matrix-token-only` nur die Lesetrennung und das Fehlen der alten Profilspalte.",
+        "Ein büroweiter Lesezugriff auf fremde Zugangsdaten ist nicht per Testkonto geprüft, weil dafür zwei Konten im selben Büro nötig sind."
       ]
     },
     {

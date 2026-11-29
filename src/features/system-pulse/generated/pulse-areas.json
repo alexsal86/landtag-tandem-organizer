@@ -3345,7 +3345,8 @@
             "Fachdatenabfragen werden zentral auf das aktive Büro begrenzt",
             "Schreibversuch mit fremder Büro-ID scheitert am Client-Schutz oder an RLS",
             "Unberechtigte Rolle darf nicht entscheiden",
-            "Berechtigte Rolle darf ablehnen"
+            "Berechtigte Rolle darf ablehnen",
+            "Matrix-Zugangstoken ist nur für die eigene user_id lesbar"
           ],
           "tables": [
             "appointment_requests"
@@ -3363,6 +3364,10 @@
             {
               "id": "active-tenant-query-guard",
               "label": "Fachdatenabfragen bleiben im aktiven Büro"
+            },
+            {
+              "id": "own-matrix-token-only",
+              "label": "Matrix-Zugangstoken: nur eigene Zeile lesbar, keine Spalte in profiles"
             },
             {
               "id": "admin-sort-guard",
