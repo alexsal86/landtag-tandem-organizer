@@ -1,5 +1,10 @@
 # Roadmap Aufgaben
 
+# Ausstehende Migrationen einspielen (28.11.2026)
+- [x] 34 Dateien ab `20261128260000` gegen die Live-Objekte abgeglichen; Teilinstallation mit fehlender zentraler Zustelltabelle festgestellt.
+- [x] Vollständige Kette in Dateireihenfolge eingespielt: Zustell-Outbox, Vorgangs-Zeitleiste, Quick Notes und Selbsttestfunktionen.
+- [x] Live geprüft: zentrale Tabellen/Spalten, verbindliche Versuchskennungen, Sicherheits-Hüllen, Quick-Notes-Rechte und vier aktive Zeitjobs vorhanden; angemeldete Selbsttests nicht ausgeführt.
+
 # Vorgang, Dark Theme und Preview (27.11.2026)
 - [x] Vorhandene Sofortspeicherung und inbound-Selbsttest geprüft; Erfassen gegen Doppelklick gesichert und Bürofilter ergänzt.
 - [x] Dark-Mode-Karten/Popovers angehoben und Sonnenblumen-Schalter ins Sidebar-Benutzermenü aufgenommen.

@@ -3985,6 +3985,7 @@ export type Database = {
       decision_notification_email_dispatches: {
         Row: {
           attempts: number
+          claim_token: string | null
           claimed_at: string | null
           created_at: string
           decision_id: string | null
@@ -3999,6 +4000,7 @@ export type Database = {
         }
         Insert: {
           attempts?: number
+          claim_token?: string | null
           claimed_at?: string | null
           created_at?: string
           decision_id?: string | null
@@ -4013,6 +4015,7 @@ export type Database = {
         }
         Update: {
           attempts?: number
+          claim_token?: string | null
           claimed_at?: string | null
           created_at?: string
           decision_id?: string | null
@@ -12393,6 +12396,96 @@ export type Database = {
           },
         ]
       }
+      notification_deliveries: {
+        Row: {
+          attempts: number
+          channel: string
+          claim_token: string | null
+          claimed_at: string | null
+          created_at: string
+          dispatch_requested_at: string | null
+          failed_at: string | null
+          id: string
+          last_error: string | null
+          next_attempt_at: string
+          notification_id: string
+          provider_message_id: string | null
+          provider_status: string | null
+          receipt_checked_at: string | null
+          receipt_claim_token: string | null
+          receipt_status: string | null
+          sent_at: string | null
+          status: string
+          target_id: string
+          tenant_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          attempts?: number
+          channel: string
+          claim_token?: string | null
+          claimed_at?: string | null
+          created_at?: string
+          dispatch_requested_at?: string | null
+          failed_at?: string | null
+          id?: string
+          last_error?: string | null
+          next_attempt_at?: string
+          notification_id: string
+          provider_message_id?: string | null
+          provider_status?: string | null
+          receipt_checked_at?: string | null
+          receipt_claim_token?: string | null
+          receipt_status?: string | null
+          sent_at?: string | null
+          status?: string
+          target_id: string
+          tenant_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          attempts?: number
+          channel?: string
+          claim_token?: string | null
+          claimed_at?: string | null
+          created_at?: string
+          dispatch_requested_at?: string | null
+          failed_at?: string | null
+          id?: string
+          last_error?: string | null
+          next_attempt_at?: string
+          notification_id?: string
+          provider_message_id?: string | null
+          provider_status?: string | null
+          receipt_checked_at?: string | null
+          receipt_claim_token?: string | null
+          receipt_status?: string | null
+          sent_at?: string | null
+          status?: string
+          target_id?: string
+          tenant_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_deliveries_notification_id_fkey"
+            columns: ["notification_id"]
+            isOneToOne: false
+            referencedRelation: "notifications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notification_deliveries_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notification_navigation_mapping: {
         Row: {
           created_at: string
@@ -17961,6 +18054,24 @@ export type Database = {
         }
         Relationships: []
       }
+      user_notification_privacy: {
+        Row: {
+          mode: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          mode?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          mode?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_notification_settings: {
         Row: {
           created_at: string
@@ -18838,6 +18949,23 @@ export type Database = {
         }
         Relationships: []
       }
+      notification_delivery_health: {
+        Row: {
+          email_failed_count: number | null
+          email_oldest_open_age_seconds: number | null
+          email_oldest_open_at: string | null
+          email_open_count: number | null
+          failed_count: number | null
+          oldest_open_age_seconds: number | null
+          oldest_open_at: string | null
+          open_count: number | null
+          processing_count: number | null
+          tenant_id: string | null
+          urgent_unconfirmed_count: number | null
+          urgent_unconfirmed_since: string | null
+        }
+        Relationships: []
+      }
       parlis_deputy_profiles: {
         Row: {
           deputy_name: string | null
@@ -19040,6 +19168,10 @@ export type Database = {
         Args: { _document_id: string; _user_id: string }
         Returns: boolean
       }
+      can_manage_case_item_visibility: {
+        Args: { _case_item_id: string; _user_id: string }
+        Returns: boolean
+      }
       can_manage_dashboard: {
         Args: { dashboard_id: string; user_id: string }
         Returns: boolean
@@ -19076,6 +19208,19 @@ export type Database = {
         Args: { p_tenant: string }
         Returns: Json
       }
+      case_item_access_selftest: { Args: { p_tenant: string }; Returns: Json }
+      case_timeline_event_json: {
+        Args: {
+          p_actor_name?: string
+          p_created_at: string
+          p_description: string
+          p_event_type: string
+          p_id: string
+          p_metadata: Json
+          p_title: string
+        }
+        Returns: Json
+      }
       check_and_archive_decision: {
         Args: { p_decision_id: string }
         Returns: undefined
@@ -19098,6 +19243,7 @@ export type Database = {
       claim_decision_notification_email_dispatches: {
         Args: { _limit?: number }
         Returns: {
+          claim_token: string
           decision_id: string
           dispatch_id: string
           message: string
@@ -19114,6 +19260,34 @@ export type Database = {
         Args: { _meeting_id: string }
         Returns: number
       }
+      claim_notification_deliveries: {
+        Args: { _limit?: number; _notification_id?: string }
+        Returns: {
+          attempts: number
+          channel: string
+          claim_token: string
+          data: Json
+          delivery_id: string
+          message: string
+          notification_id: string
+          priority: string
+          target_id: string
+          tenant_id: string
+          title: string
+          user_id: string
+        }[]
+      }
+      claim_notification_delivery_receipts: {
+        Args: { _delivery_id?: string; _limit?: number }
+        Returns: {
+          delivery_id: string
+          provider_message_id: string
+          receipt_claim_token: string
+          target_id: string
+          tenant_id: string
+          user_id: string
+        }[]
+      }
       claim_poll_followup: {
         Args: {
           _claim_timeout_minutes?: number
@@ -19124,6 +19298,10 @@ export type Database = {
       }
       cleanup_bulk_action_audit: { Args: never; Returns: number }
       cleanup_edge_function_cache: { Args: never; Returns: number }
+      cleanup_quick_note_receipts: {
+        Args: { p_days?: number; p_limit?: number }
+        Returns: number
+      }
       cleanup_stale_news_articles: {
         Args: { retention_days?: number }
         Returns: number
@@ -19586,6 +19764,18 @@ export type Database = {
         Args: { p_tenant: string }
         Returns: Json
       }
+      decision_notification_email_claim_token_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_notification_email_expiry_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_notification_email_membership_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
       decision_notification_email_selftest: {
         Args: { p_tenant: string }
         Returns: Json
@@ -19684,6 +19874,10 @@ export type Database = {
         Args: { _at?: string }
         Returns: number
       }
+      dispatch_decision_notification_email_dispatches: {
+        Args: { _lease?: string; _limit?: number; _max_age?: string }
+        Returns: boolean
+      }
       dispatch_deferred_decision_pushes: {
         Args: { _at?: string; _deliver?: boolean }
         Returns: number
@@ -19706,6 +19900,14 @@ export type Database = {
       dispatch_due_knowledge_reviews: { Args: never; Returns: number }
       dispatch_due_task_reminders: { Args: never; Returns: number }
       dispatch_employee_preparation_reminders: { Args: never; Returns: number }
+      dispatch_notification_deliveries: {
+        Args: { _limit?: number }
+        Returns: boolean
+      }
+      dispatch_notification_receipts: {
+        Args: { _limit?: number }
+        Returns: boolean
+      }
       dispatch_office_feedback_reminders: { Args: never; Returns: undefined }
       dispatch_scheduled_emails_if_due: { Args: never; Returns: undefined }
       dispatch_settled_topic_mentions: {
@@ -19868,6 +20070,14 @@ export type Database = {
         }
         Returns: Json
       }
+      fail_abandoned_decision_notification_email_dispatches: {
+        Args: { _lease?: string }
+        Returns: number
+      }
+      fail_abandoned_notification_deliveries: {
+        Args: { _lease?: string }
+        Returns: number
+      }
       field_read_rule: {
         Args: { _column: string; _table: string; _tenant: string }
         Returns: string
@@ -19914,8 +20124,34 @@ export type Database = {
         Returns: undefined
       }
       finish_decision_notification_email_dispatch: {
-        Args: { _dispatch_id: string; _error?: string; _outcome: string }
-        Returns: undefined
+        Args: {
+          _claim_token: string
+          _dispatch_id: string
+          _error?: string
+          _outcome: string
+        }
+        Returns: boolean
+      }
+      finish_notification_delivery: {
+        Args: {
+          _claim_token: string
+          _delivery_id: string
+          _error?: string
+          _outcome: string
+          _provider_message_id?: string
+          _provider_status?: string
+        }
+        Returns: boolean
+      }
+      finish_notification_delivery_receipt: {
+        Args: {
+          _delivery_id: string
+          _error?: string
+          _invalidate_target?: boolean
+          _receipt_token: string
+          _status: string
+        }
+        Returns: boolean
       }
       flush_decision_notification_digests: { Args: never; Returns: number }
       generate_current_year_stats: {
@@ -21003,7 +21239,15 @@ export type Database = {
         Args: { _base: string; _rule: string }
         Returns: string
       }
+      notification_delivery_claim_token_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
       notification_delivery_cleanup_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      notification_delivery_health_email_selftest: {
         Args: { p_tenant: string }
         Returns: Json
       }
@@ -21011,7 +21255,15 @@ export type Database = {
         Args: { p_tenant: string }
         Returns: Json
       }
+      notification_delivery_is_urgent: {
+        Args: { _type_name: string }
+        Returns: boolean
+      }
       notification_delivery_outbox_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      notification_delivery_permission_selftest: {
         Args: { p_tenant: string }
         Returns: Json
       }
@@ -21019,13 +21271,40 @@ export type Database = {
         Args: { p_tenant: string }
         Returns: Json
       }
+      notification_delivery_receipt_token_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
       notification_delivery_token_required_selftest: {
         Args: { p_tenant: string }
+        Returns: Json
+      }
+      notification_delivery_verdict: {
+        Args: { _at?: string; _delivery_id: string }
+        Returns: {
+          defer_until: string
+          reason: string
+          verdict: string
+        }[]
+      }
+      notification_dispatch_payload: {
+        Args: { _notification_id: string }
         Returns: Json
       }
       notification_metrics: {
         Args: { _days?: number; _tenant_id: string }
         Returns: Json
+      }
+      notification_privacy_mode_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      notification_push_text: {
+        Args: { _message: string; _title: string; _user_id: string }
+        Returns: {
+          message: string
+          title: string
+        }[]
       }
       nudge_dashboard_decision: {
         Args: { _decision_id: string; _note?: string }
@@ -21111,6 +21390,19 @@ export type Database = {
       poll_followup_send_key: {
         Args: { _attempt: number; _participant_id: string; _poll_id: string }
         Returns: string
+      }
+      prune_quick_note_versions: {
+        Args: { p_days?: number; p_keep?: number; p_limit?: number }
+        Returns: number
+      }
+      purge_case_item_timeline: {
+        Args: { p_case_item_ids: string[] }
+        Returns: number
+      }
+      purge_quick_note_trash: { Args: { p_limit?: number }; Returns: number }
+      purge_quick_note_with_links: {
+        Args: { p_note_id: string }
+        Returns: undefined
       }
       queue_social_content_reapproval: {
         Args: { _event_id?: string; _item_id: string }
@@ -21311,6 +21603,10 @@ export type Database = {
         Args: { _decision_id: string }
         Returns: boolean
       }
+      request_notification_delivery_dispatch: {
+        Args: { _notification_id: string }
+        Returns: boolean
+      }
       request_protocol_acknowledgement: {
         Args: { p_meeting_id: string }
         Returns: undefined
@@ -21359,6 +21655,10 @@ export type Database = {
         }
       }
       resolve_history_faction: { Args: { value: string }; Returns: string }
+      resolve_stale_notification_delivery_receipts: {
+        Args: { _max_age?: string }
+        Returns: number
+      }
       respond_to_decision: {
         Args: {
           _comment?: string
@@ -21399,6 +21699,7 @@ export type Database = {
           scope: string
         }[]
       }
+      run_quick_note_retention: { Args: never; Returns: Json }
       save_employee_hr_gdpr_declaration: {
         Args: { p_expected_version: string; p_tenant: string; p_text: string }
         Returns: string
@@ -21438,11 +21739,11 @@ export type Database = {
       save_quick_note: {
         Args: {
           p_actor_id: string
-          p_base_revision?: number
-          p_color?: string
+          p_base_revision: number
+          p_color: string
           p_content: string
-          p_create?: boolean
-          p_is_pinned?: boolean
+          p_create: boolean
+          p_is_pinned: boolean
           p_note_id: string
           p_operation_id: string
           p_tenant_id: string
@@ -21641,6 +21942,23 @@ export type Database = {
         }
         Returns: string
       }
+      set_notification_privacy_mode: {
+        Args: { _mode: string }
+        Returns: string
+      }
+      settle_decision_notification_email_dispatches: {
+        Args: { _limit?: number }
+        Returns: Json
+      }
+      settle_notification_deliveries: {
+        Args: { _at?: string; _limit?: number }
+        Returns: Json
+      }
+      skip_stale_decision_notification_email_dispatches: {
+        Args: { _max_age?: string }
+        Returns: number
+      }
+      skip_stale_notification_deliveries: { Args: never; Returns: number }
       snapshot_rls_coverage: { Args: never; Returns: string }
       snapshot_rls_coverage_internal: { Args: never; Returns: string }
       spawn_annual_task_to_stafette: {
@@ -21746,6 +22064,17 @@ export type Database = {
         }
         Returns: undefined
       }
+      update_quick_note: {
+        Args: {
+          p_actor_id: string
+          p_base_revision: number
+          p_note_id: string
+          p_operation_id: string
+          p_patch: Json
+          p_tenant_id: string
+        }
+        Returns: Json
+      }
       update_waiting_routine_steps: {
         Args: { _run_id: string }
         Returns: number
@@ -21769,6 +22098,10 @@ export type Database = {
       }
       user_can_access_task_decision: {
         Args: { _decision_id: string; _user_id: string }
+        Returns: boolean
+      }
+      user_can_edit_case_item: {
+        Args: { _case_item_id: string; _user_id: string }
         Returns: boolean
       }
       user_has_tenant_access: {
