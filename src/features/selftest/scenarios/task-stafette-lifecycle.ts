@@ -20,7 +20,7 @@ export const taskStafetteLifecycleScenario: TestScenario = {
     "Verlaufseinträge bei Übergaben und Erledigungen",
     "Sammelaktionen: Vorschau ohne erfundene Frist, ohne überschriebene Schritte, mit Rücknahme",
     "Wochenreview, Eskalationsgründe, Einzeiler-Befehle und SLA-Stufen als reine Regeln",
-    "Einzeiler-Erfassung: Kürzel werden zu Chips, Kategorien aus dem Mandanten, mehrdeutige Namen, Unbekanntes bleibt im Titel",
+    "Einzeiler-Erfassung: Kürzel werden zu Chips, Kategorien aus dem Mandanten, Aufgabenpakete per *Paket, Unbekanntes bleibt im Titel",
     "Mehrfachzuweisung hält task_assignees und assigned_to synchron",
     "Vertretungsübergabe verschiebt nur eigene Bälle und verweigert Selbstübergabe",
     "Anstupsen: 24-Stunden-Sperre in der Datenbank und Quittung im Verlauf",
@@ -193,7 +193,14 @@ export const taskStafetteLifecycleScenario: TestScenario = {
         const open = parseQuickCapture("Termin @Unbekannt", { now: NOW, people, categories });
         const multi = parseQuickCapture("@Lena Fischer Rückruf", { now: NOW, people, categories });
         const ambiguous = quickCaptureSuggestions("@Ma", people, 3);
-        const ok = multi.title === "Rückruf"
+        const templates = [{ id: "t1", title: "Redeentwurf", dueInDays: 7, subtaskCount: 4 }];
+        const packageDraft = parseQuickCapture("*Redeentwurf @Lena morgen", { now: NOW, people, categories, templates });
+        const ok = packageDraft.templateId === "t1"
+          && packageDraft.templateSubtaskCount === 4
+          && packageDraft.title === ""
+          && packageDraft.chips.map((chip) => chip.kind).join(",") === "template,assignee,due"
+          && parseQuickCapture("*Unbekannt", { now: NOW, people, categories, templates }).templateId === null
+          && multi.title === "Rückruf"
           && multi.assigneeId === "u1"
           && ambiguous?.ambiguous === true
           && ambiguous.matches.length === 2
@@ -214,7 +221,7 @@ export const taskStafetteLifecycleScenario: TestScenario = {
           && open.title === "Termin @Unbekannt"
           && open.chips[0]?.resolved === false
           && parseQuickCapture("morgen !hoch", { now: NOW, people, categories }).canCreate === false;
-        return { ok, message: ok ? "Einzeiler-Erfassung erkennt Kürzel, Mandanten-Kategorien und mehrdeutige Namen korrekt." : "Erkennung weicht ab.", details: { draft, custom, unknown, multi, ambiguous } };
+        return { ok, message: ok ? "Einzeiler-Erfassung erkennt Kürzel, Mandanten-Kategorien, mehrdeutige Namen und Aufgabenpakete korrekt." : "Erkennung weicht ab.", details: { draft, custom, unknown, multi, ambiguous, packageDraft } };
       },
     },
     {

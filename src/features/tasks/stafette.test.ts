@@ -207,6 +207,29 @@ describe("Wochenreview, Eskalation und Befehle", () => {
     expect(draft.chips[0].raw).toBe("@Lena Fischer");
   });
 
+  it("Einzeiler-Erfassung: *Paket löst Aufgabenpakete auf und nennt die Unteraufgaben", () => {
+    const templates = [
+      { id: "t1", title: "Redeentwurf", dueInDays: 7, subtaskCount: 4 },
+      { id: "t2", title: "Redeentwurf Landtag", dueInDays: 3, subtaskCount: 2 },
+    ];
+    const draft = parseQuickCapture("*Redeentwurf @Lena morgen", {
+      now,
+      people: [{ id: "u1", name: "Lena Fischer" }],
+      templates,
+    });
+    expect(draft.templateId).toBe("t1");
+    expect(draft.templateTitle).toBe("Redeentwurf");
+    expect(draft.templateSubtaskCount).toBe(4);
+    expect(draft.title).toBe("");
+    expect(draft.chips.map((chip) => chip.kind)).toEqual(["template", "assignee", "due"]);
+    expect(parseQuickCapture("*Landtag", { now, templates }).templateId).toBe("t2");
+    expect(parseQuickCapture("*Rede", { now, templates }).templateId).toBeNull();
+    const unknown = parseQuickCapture("*Unbekannt", { now, templates });
+    expect(unknown.templateId).toBeNull();
+    expect(unknown.title).toBe("*Unbekannt");
+    expect(unknown.chips[0].resolved).toBe(false);
+  });
+
   it("Einzeiler-Erfassung: Kategorien kommen aus dem Mandanten und behalten ihre Farbe", () => {
     const categories = [
       { id: "presse", label: "Presse", color: "#e11d48" },

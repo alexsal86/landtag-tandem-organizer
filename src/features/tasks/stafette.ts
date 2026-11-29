@@ -400,11 +400,12 @@ export function describeTaskCommand(command: TaskCommand, nameOf?: (query: strin
   return "Aufgabe abschließen";
 }
 
-export type QuickCaptureTokenKind = "due" | "priority" | "assignee" | "category" | "minutes";
+export type QuickCaptureTokenKind = "due" | "priority" | "assignee" | "category" | "minutes" | "template";
 export type QuickCapturePriority = "high" | "medium" | "low";
 
 export interface QuickCapturePerson { id: string; name: string }
 export interface QuickCaptureCategory { id: string; label: string; color?: string | null }
+export interface QuickCaptureTemplate { id: string; title: string; dueInDays: number; subtaskCount: number }
 
 /** Rückfallliste, wenn kein Mandantenkatalog übergeben wird; die Oberfläche nutzt task_categories. */
 export const TASK_QUICK_CATEGORIES: readonly QuickCaptureCategory[] = [
@@ -445,6 +446,10 @@ export interface QuickCaptureDraft {
   category: string | null;
   categoryLabel: string | null;
   minutes: number | null;
+  templateId: string | null;
+  templateTitle: string | null;
+  templateDueInDays: number | null;
+  templateSubtaskCount: number | null;
   canCreate: boolean;
 }
 
@@ -582,6 +587,18 @@ export function quickCaptureSuggestions(
   return { ...mention, matches, ambiguous: matches.length > 1, exact };
 }
 
+/** Vorlagenname exakt, dann eindeutiger Anfang, dann eindeutiger Namensrest. */
+export function matchQuickCaptureTemplate(name: string, templates: QuickCaptureTemplate[]): QuickCaptureTemplate | null {
+  const needle = normalizeQuickCapture(name);
+  if (!needle) return null;
+  const exact = templates.filter((template) => normalizeQuickCapture(template.title) === needle);
+  if (exact.length === 1) return exact[0];
+  const prefixed = templates.filter((template) => normalizeQuickCapture(template.title).startsWith(needle));
+  if (prefixed.length === 1) return prefixed[0];
+  const contained = templates.filter((template) => normalizeQuickCapture(template.title).includes(needle));
+  return contained.length === 1 ? contained[0] : null;
+}
+
 const shortDay = (day: string) => {
   const d = parseDay(day);
   return `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.`;
@@ -594,17 +611,19 @@ const shortDay = (day: string) => {
  */
 export function parseQuickCapture(
   input: string,
-  options: { now?: Date; people?: QuickCapturePerson[]; categories?: readonly QuickCaptureCategory[] } = {},
+  options: { now?: Date; people?: QuickCapturePerson[]; categories?: readonly QuickCaptureCategory[]; templates?: QuickCaptureTemplate[] } = {},
 ): QuickCaptureDraft {
   const now = options.now ?? new Date();
   const people = options.people ?? [];
   const categories = options.categories ?? TASK_QUICK_CATEGORIES;
+  const templates = options.templates ?? [];
   const chips: QuickCaptureChip[] = [];
   const kept: string[] = [];
   let dueDate: string | null = null;
   let priority: QuickCapturePriority | null = null;
   let assignee: QuickCapturePerson | null = null;
   let category: QuickCaptureCategory | null = null;
+  let template: QuickCaptureTemplate | null = null;
   let minutes: number | null = null;
 
   const tokens = [...input.matchAll(/\S+/g)];
@@ -646,6 +665,14 @@ export function parseQuickCapture(
         continue;
       }
       chip("category", raw, false);
+    } else if (!template && raw.length > 1 && raw.startsWith("*")) {
+      const found = matchQuickCaptureTemplate(raw.slice(1), templates);
+      if (found) {
+        template = found;
+        chip("template", found.title);
+        continue;
+      }
+      chip("template", raw, false);
     } else if (!priority && raw.length > 1 && raw.startsWith("!")) {
       const value = QUICK_CAPTURE_PRIORITIES.get(word.slice(1));
       if (value) {
@@ -683,6 +710,10 @@ export function parseQuickCapture(
     category: category?.id ?? null,
     categoryLabel: category?.label ?? null,
     minutes,
+    templateId: template?.id ?? null,
+    templateTitle: template?.title ?? null,
+    templateDueInDays: template?.dueInDays ?? null,
+    templateSubtaskCount: template?.subtaskCount ?? null,
     canCreate: title.length > 0,
   };
 }

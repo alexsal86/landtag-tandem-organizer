@@ -1,16 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, Plus, Timer, Tag, User, Zap, type LucideIcon } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { CalendarDays, Package, Plus, Timer, Tag, User, Zap, type LucideIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useTaskCategories } from "@/hooks/useTaskCategories";
 import { notify } from "@/lib/notify";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { berlinDayKey } from "@/utils/berlinDate";
+import { taskTemplateFromAutomationRule } from "@/features/tasks/templates";
 import {
   matchQuickCapturePerson,
   parseQuickCapture,
   quickCaptureSuggestions,
   TASK_QUICK_CAPTURE_HINT,
   type QuickCaptureChip,
+  type QuickCaptureTemplate,
   type QuickCaptureTokenKind,
 } from "@/features/tasks/stafette";
 
@@ -20,6 +24,7 @@ const CHIP_ICONS: Record<QuickCaptureTokenKind, LucideIcon> = {
   assignee: User,
   category: Tag,
   minutes: Timer,
+  template: Package,
 };
 
 function Chip({ chip }: { chip: QuickCaptureChip }) {
@@ -47,6 +52,8 @@ function Chip({ chip }: { chip: QuickCaptureChip }) {
   );
 }
 
+const shortDay = (day: string) => `${day.slice(8, 10)}.${day.slice(5, 7)}.`;
+
 interface Props {
   tenantId?: string;
   userId?: string;
@@ -63,6 +70,30 @@ export function TaskQuickCapture({ tenantId, userId, profiles, onCreated }: Prop
   const [highlight, setHighlight] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const { data: taskCategories } = useTaskCategories();
+
+  // Aufgabenpakete sind manuelle Automatisierungsregeln mit genau einer Paketaktion.
+  const { data: templateRules } = useQuery({
+    queryKey: ["automation-task-packages", tenantId, "active"],
+    enabled: Boolean(tenantId),
+    queryFn: async () => {
+      const { data, error } = await supabase.from("automation_rules")
+        .select("id,name,description,module,trigger_type,enabled,actions")
+        .eq("tenant_id", tenantId!).eq("module", "tasks").eq("trigger_type", "manual").eq("enabled", true)
+        .order("name");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
+  const templates = useMemo(
+    () => (templateRules ?? []).flatMap((rule): QuickCaptureTemplate[] => {
+      const template = taskTemplateFromAutomationRule(rule);
+      return template?.id
+        ? [{ id: template.id, title: template.title, dueInDays: template.dueInDays, subtaskCount: template.subtasks.length }]
+        : [];
+    }),
+    [templateRules],
+  );
 
   const people = useMemo(
     () =>
@@ -83,8 +114,8 @@ export function TaskQuickCapture({ tenantId, userId, profiles, onCreated }: Prop
   );
 
   const draft = useMemo(
-    () => parseQuickCapture(value, { people, categories }),
-    [value, people, categories],
+    () => parseQuickCapture(value, { people, categories, templates }),
+    [value, people, categories, templates],
   );
 
   const suggestions = useMemo(
@@ -97,6 +128,9 @@ export function TaskQuickCapture({ tenantId, userId, profiles, onCreated }: Prop
   const mentionResolves = !!suggestions && !!matchQuickCapturePerson(suggestions.query, people);
   const defaultCategory = categories.find((category) => category.id === "personal") ?? categories[0] ?? null;
   const unknownCategory = draft.chips.find((chip) => chip.kind === "category" && !chip.resolved);
+  const unknownTemplate = draft.chips.find((chip) => chip.kind === "template" && !chip.resolved);
+  const isPackage = !!draft.templateId;
+  const startDay = draft.dueDate ?? berlinDayKey(new Date());
 
   const pickPerson = (name: string) => {
     if (!suggestions) return;
@@ -112,13 +146,78 @@ export function TaskQuickCapture({ tenantId, userId, profiles, onCreated }: Prop
     });
   };
 
+  const reset = () => {
+    setValue("");
+    setCaret(0);
+  };
+
+  /** Chips gehören zur Hauptaufgabe; das Protokoll des Laufs nennt ihre ID. */
+  const applyChipsToParent = async (runId: string | undefined) => {
+    const patch: Record<string, string> = {};
+    if (draft.assigneeId) patch.ball_assignee_id = draft.assigneeId;
+    if (draft.category) patch.category = draft.category;
+    if (draft.priority) patch.priority = draft.priority;
+    if (draft.title) patch.title = draft.title;
+    if (!runId || Object.keys(patch).length === 0) return;
+    const { data: run } = await supabase.from("automation_rule_runs")
+      .select("result_payload").eq("id", runId).maybeSingle();
+    const timeline = (run?.result_payload as { timeline?: Array<{ type?: string; parent_task_id?: string | null }> } | null)?.timeline ?? [];
+    const parentId = timeline.find((entry) => entry?.type === "task_package" && entry.parent_task_id)?.parent_task_id ?? null;
+    if (!parentId) {
+      notify.warning("Paket angelegt, Angaben nicht übernommen", { description: "Die Hauptaufgabe war im Lauf-Protokoll nicht auffindbar." });
+      return;
+    }
+    const { error } = await supabase.from("tasks").update(patch).eq("id", parentId);
+    if (error) notify.warning("Paket angelegt, Angaben nicht übernommen", { description: error.message });
+  };
+
+  const createPackage = async () => {
+    if (!draft.templateId || !tenantId || !userId) return;
+    setSaving(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("run-automation-rule", {
+        body: {
+          ruleId: draft.templateId,
+          tenant_id: tenantId,
+          dryRun: false,
+          idempotencyKey: crypto.randomUUID(),
+          sourcePayload: { trigger_event: "manual", start_date: startDay },
+        },
+      });
+      if (error) throw error;
+      const runId = (data as { runId?: string } | null)?.runId;
+      await applyChipsToParent(runId);
+      const subtasks = draft.templateSubtaskCount ?? 0;
+      notify.success(`Paket „${draft.templateTitle}“ angelegt`, {
+        description: subtasks > 0 ? `1 Haupt- und ${subtasks} Unteraufgaben` : "1 Hauptaufgabe ohne Unteraufgaben",
+      });
+      reset();
+      await onCreated();
+    } catch (error) {
+      notify.error("Aufgabenpaket konnte nicht angelegt werden", {
+        description: error instanceof Error ? error.message : undefined,
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const create = async () => {
-    if (!draft.canCreate || saving) return;
+    if (saving) return;
     if (unknownCategory) {
       notify.info(`„${unknownCategory.raw}“ ist keine Kategorie dieses Büros – bitte anpassen oder entfernen.`);
       return;
     }
+    if (unknownTemplate) {
+      notify.info(`„${unknownTemplate.raw}“ ist kein eindeutiges Aufgabenpaket dieses Büros – bitte präzisieren oder entfernen.`);
+      return;
+    }
     if (ambiguous) return;
+    if (isPackage) {
+      await createPackage();
+      return;
+    }
+    if (!draft.canCreate) return;
     if (!tenantId || !userId) return;
     setSaving(true);
     try {
@@ -138,8 +237,7 @@ export function TaskQuickCapture({ tenantId, userId, profiles, onCreated }: Prop
       notify.success("Aufgabe angelegt", {
         description: [draft.title, draft.categoryLabel ?? defaultCategory?.label].filter(Boolean).join(" · "),
       });
-      setValue("");
-      setCaret(0);
+      reset();
       await onCreated();
     } catch (error) {
       notify.error("Aufgabe konnte nicht angelegt werden", {
@@ -179,6 +277,8 @@ export function TaskQuickCapture({ tenantId, userId, profiles, onCreated }: Prop
     void create();
   };
 
+  const canSubmit = (draft.canCreate || isPackage) && !unknownCategory && !unknownTemplate && !ambiguous;
+
   return (
     <div className="shrink-0 px-3 pt-3">
       <div className="flex items-center gap-2 rounded-xl border border-input px-3 focus-within:ring-1 focus-within:ring-ring">
@@ -205,7 +305,7 @@ export function TaskQuickCapture({ tenantId, userId, profiles, onCreated }: Prop
           aria-controls="task-quick-capture-people"
           className="border-0 bg-transparent shadow-none focus-visible:ring-0"
         />
-        {draft.canCreate && !unknownCategory && !ambiguous && <span className="shrink-0 text-xs text-muted-foreground">↵</span>}
+        {canSubmit && <span className="shrink-0 text-xs text-muted-foreground">↵</span>}
       </div>
       {listOpen && (
         <div id="task-quick-capture-people" role="listbox" aria-label="Personen vorschlagen" className="mt-2 overflow-hidden rounded-lg border bg-popover shadow-sm">
@@ -242,9 +342,23 @@ export function TaskQuickCapture({ tenantId, userId, profiles, onCreated }: Prop
             ))}
           </div>
         )}
+        {isPackage && (
+          <p className="mt-1 px-1 text-caption text-muted-foreground">
+            Start {shortDay(startDay)} · Frist in {draft.templateDueInDays} Tagen ·{" "}
+            {(draft.templateSubtaskCount ?? 0) > 0
+              ? `legt 1 Haupt- und ${draft.templateSubtaskCount} Unteraufgaben an`
+              : "legt 1 Hauptaufgabe ohne Unteraufgaben an"}
+            {draft.title ? ` · Hauptaufgabe: „${draft.title}“` : ` · Hauptaufgabe: „${draft.templateTitle}“`}
+            {draft.minutes ? " · Minuten werden bei Paketen nicht übernommen" : ""}
+          </p>
+        )}
         {unknownCategory ? (
           <p className="mt-1 px-1 text-caption text-destructive">
             „{unknownCategory.raw}“ ist keine Kategorie dieses Büros – bitte anpassen oder entfernen.
+          </p>
+        ) : unknownTemplate ? (
+          <p className="mt-1 px-1 text-caption text-destructive">
+            „{unknownTemplate.raw}“ ist kein eindeutiges Aufgabenpaket dieses Büros – bitte präzisieren oder entfernen.
           </p>
         ) : !draft.category ? (
           <p className="mt-1 px-1 text-caption text-muted-foreground">
@@ -253,7 +367,7 @@ export function TaskQuickCapture({ tenantId, userId, profiles, onCreated }: Prop
         ) : null}
       </div>
       <p id="task-quick-capture-hint" className="mt-1 px-1 text-caption text-muted-foreground">
-        Enter legt an · {TASK_QUICK_CAPTURE_HINT} · Text mit Foto oder Sprachnotiz weiter über „Posteingang → Aufgabe“
+        Enter legt an · {TASK_QUICK_CAPTURE_HINT} · *Paket startet ein Aufgabenpaket · Posteingang → Aufgabe für Fotos und Sprachnotizen
       </p>
     </div>
   );

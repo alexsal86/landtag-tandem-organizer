@@ -453,6 +453,8 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Ein Kürzel ohne Treffer bleibt als Text im Titel und wird als offener Chip markiert; eine unbekannte Kategorie verhindert das Anlegen, bis sie korrigiert ist.
 - tasks.category führt weiterhin die alte Prüfliste der sieben Bestandswerte; eine mandanteneigene Kategorie außerhalb dieser Liste wird von der Datenbank abgelehnt.
 - Die Personenvorschläge filtern über Namensanfänge und sind auf sechs Einträge begrenzt; Tastaturauswahl nur bei mehrdeutiger oder unaufgelöster Eingabe, sonst legt Enter direkt an.
+- Bei *Paket bestimmt die Vorlage Titel, Beschreibung und Unteraufgaben; ein mitgetippter Text ersetzt nur den Titel der Hauptaufgabe. Die Minutenangabe wird bei Paketen nicht übernommen.
+- Die Chips werden nach dem Lauf über die Hauptaufgaben-ID aus dem Lauf-Protokoll gesetzt; ist sie nicht auffindbar, bleibt das Paket bestehen und die Oberfläche warnt sichtbar.
 
 ### `tasks.edit`
 

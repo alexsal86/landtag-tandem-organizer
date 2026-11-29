@@ -198,7 +198,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 2. Verlaufseinträge bei Übergaben und Erledigungen
 3. Sammelaktionen: Vorschau ohne erfundene Frist, ohne überschriebene Schritte, mit Rücknahme
 4. Wochenreview, Eskalationsgründe, Einzeiler-Befehle und SLA-Stufen als reine Regeln
-5. Einzeiler-Erfassung: Kürzel werden zu Chips, Kategorien aus dem Mandanten, mehrdeutige Namen, Unbekanntes bleibt im Titel
+5. Einzeiler-Erfassung: Kürzel werden zu Chips, Kategorien aus dem Mandanten, Aufgabenpakete per *Paket, Unbekanntes bleibt im Titel
 6. Mehrfachzuweisung hält task_assignees und assigned_to synchron
 7. Vertretungsübergabe verschiebt nur eigene Bälle und verweigert Selbstübergabe
 8. Anstupsen: 24-Stunden-Sperre in der Datenbank und Quittung im Verlauf
@@ -244,7 +244,7 @@ Legt eine Aufgabe mit Titel, Beschreibung, Fälligkeit, Priorität, Kategorie, E
 - Keine.
 
 ### `tasks.quick-capture` — Aufgabe als Einzeiler erfassen (Token-Chips)
-Ein Tippfeld über der Aufgabenliste erkennt beim Tippen die Kürzel heute/morgen/übermorgen, !hoch/!mittel/!niedrig, @Name, #Kategorie und 45min als Chips und legt mit Enter eine Aufgabe an. #Kategorie wird gegen die aktiven Kategorien des Mandanten (task_categories) nach Name oder Bezeichnung aufgelöst und zeigt deren Farbe im Chip; ohne Kategorie-Token nennt die Oberfläche den tatsächlich verwendeten Standard. Zu @Name schlägt das Feld passende Personen vor; passen mehrere, nennt es die Trefferzahl und Enter wählt aus, statt einen Namen zu raten. Mehrteilige Namen wie „Lena Fischer“ bleiben ein Token und verschwinden vollständig aus dem Titel. Die Erkennung ist eine reine Funktion; unbekannte Personen und Kürzel bleiben wörtlich im Titel stehen, eine unbekannte Kategorie blockiert das Anlegen statt still unter dem Standard zu speichern.
+Ein Tippfeld über der Aufgabenliste erkennt beim Tippen die Kürzel heute/morgen/übermorgen, !hoch/!mittel/!niedrig, @Name, #Kategorie und 45min als Chips und legt mit Enter eine Aufgabe an. #Kategorie wird gegen die aktiven Kategorien des Mandanten (task_categories) nach Name oder Bezeichnung aufgelöst und zeigt deren Farbe im Chip; ohne Kategorie-Token nennt die Oberfläche den tatsächlich verwendeten Standard. Zu @Name schlägt das Feld passende Personen vor; passen mehrere, nennt es die Trefferzahl und Enter wählt aus, statt einen Namen zu raten. Mehrteilige Namen wie „Lena Fischer“ bleiben ein Token und verschwinden vollständig aus dem Titel. Mit *Paket startet ein Kürzel ein vorhandenes Aufgabenpaket über run-automation-rule; die Vorschau nennt Starttag, Frist und Anzahl der Unteraufgaben, und Zuständigkeit, Kategorie und Priorität werden anschließend auf die Hauptaufgabe geschrieben. Die Erkennung ist eine reine Funktion; unbekannte Kürzel bleiben wörtlich im Titel stehen, eine unbekannte Kategorie oder Vorlage blockiert das Anlegen statt still unter dem Standard zu speichern.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -254,7 +254,7 @@ Ein Tippfeld über der Aufgabenliste erkennt beim Tippen die Kürzel heute/morge
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
 - **Routen:** —
 - **Frontend-Komponenten:** `src/components/my-work/tasks/workspace/TaskQuickCapture.tsx`, `src/components/my-work/tasks/workspace/TaskStafetteWorkspace.tsx`
-- **Services:** —
+- **Services:** `supabase/functions/run-automation-rule/index.ts`
 - **Hooks:** `src/hooks/useTaskCategories.ts`
 - **Edge Functions:** —
 - **Datenbankfunktionen:** —
@@ -280,6 +280,8 @@ Ein Tippfeld über der Aufgabenliste erkennt beim Tippen die Kürzel heute/morge
 - Ein Kürzel ohne Treffer bleibt als Text im Titel und wird als offener Chip markiert; eine unbekannte Kategorie verhindert das Anlegen, bis sie korrigiert ist.
 - tasks.category führt weiterhin die alte Prüfliste der sieben Bestandswerte; eine mandanteneigene Kategorie außerhalb dieser Liste wird von der Datenbank abgelehnt.
 - Die Personenvorschläge filtern über Namensanfänge und sind auf sechs Einträge begrenzt; Tastaturauswahl nur bei mehrdeutiger oder unaufgelöster Eingabe, sonst legt Enter direkt an.
+- Bei *Paket bestimmt die Vorlage Titel, Beschreibung und Unteraufgaben; ein mitgetippter Text ersetzt nur den Titel der Hauptaufgabe. Die Minutenangabe wird bei Paketen nicht übernommen.
+- Die Chips werden nach dem Lauf über die Hauptaufgaben-ID aus dem Lauf-Protokoll gesetzt; ist sie nicht auffindbar, bleibt das Paket bestehen und die Oberfläche warnt sichtbar.
 
 **Offene Prüfpunkte**
 
