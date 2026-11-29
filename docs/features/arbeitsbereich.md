@@ -156,6 +156,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `quick-note-lifecycle` | `quick-note-pagination` | Notizen: Seiten folgen dem Keyset-Cursor ohne Lücken | logic | — |
 | `quick-note-lifecycle` | `local-data-cleanup` | Lokale Daten: sensible Bestände verlassen das Gerät bei Abmeldung | logic | — |
 | `quick-note-lifecycle` | `local-retention` | Notizen: lokale Kopien und Entwürfe verfallen nach fester Frist | logic | — |
+| `quick-note-lifecycle` | `signout-warning` | Abmelden: Warnung vor Matrix-Schlüssel und wartenden Notizen | logic | — |
 | `quick-note-lifecycle` | `local-purge-scope` | Notizen: lokale Bereinigung trifft nur den abgemeldeten Benutzer | logic | — |
 | `quick-note-lifecycle` | `notification-types` | Notiz-Meldungstypen sind für den Mandanten geseedet | db | — |
 | `quick-note-lifecycle` | `share-notification-tenant` | Notiz-Freigabe meldet im Mandanten der Notiz | db | — |
@@ -777,7 +778,7 @@ Hält Notizen lokal vor, synchronisiert Text- und Metadatenänderungen mit Beleg
 - Die Aufbewahrungsregeln (14/30 Tage, Bereinigung nur für den abgemeldeten Benutzer) sind als Logikschritte im Szenario quick-note-lifecycle geprüft; das Löschen selbst in IndexedDB und localStorage prüft kein automatisierter Test.
 
 ### `privacy.local-data` — Lokale Daten bei Abmeldung bereinigen
-Entfernt beim Abmelden und über „Lokale Kopie löschen“ neben der Notiz-Kopie auch Matrix-Wiederherstellungsschlüssel und -Gerätekennung, Tageszettel-Kopien samt kontolosen Altbeständen, letzte Suchbegriffe, zuletzt besuchte Seiten, den eigenen Benachrichtigungston, Arbeitsbereichs-Zwischenspeicher und Selbsttest-Berichte. Die Zuordnung liegt in einer Regeldatei, die fremde Benutzer und reine Einstellungen unangetastet lässt; die Löschung des Matrix-Schlüsselspeichers in IndexedDB wird angefordert.
+Entfernt beim Abmelden und über „Lokale Kopie löschen“ neben der Notiz-Kopie auch Matrix-Wiederherstellungsschlüssel und -Gerätekennung, Tageszettel-Kopien samt kontolosen Altbeständen, letzte Suchbegriffe, zuletzt besuchte Seiten, den eigenen Benachrichtigungston, Arbeitsbereichs-Zwischenspeicher und Selbsttest-Berichte. Die Zuordnung liegt in einer Regeldatei, die fremde Benutzer und reine Einstellungen unangetastet lässt; die Löschung des Matrix-Schlüsselspeichers in IndexedDB wird angefordert. Vor der Abmeldung warnt die Oberfläche ausdrücklich, solange der Matrix-Wiederherstellungsschlüssel auf dem Gerät liegt: ohne zweite Kopie ist der Zugang zu verschlüsselten Nachrichten danach unwiederbringlich verloren. Desktop- und Mobilnavigation teilen dieselbe Warnregel.
 
 - **Kategorie:** sicherheit
 - **Implementierung:** implementiert
@@ -803,13 +804,17 @@ Entfernt beim Abmelden und über „Lokale Kopie löschen“ neben der Notiz-Kop
 
 - src/features/privacy/localData.ts
 - src/features/privacy/localCleanup.ts
+- src/features/privacy/useSignOutGuard.tsx
 - src/features/quick-notes/localCleanup.ts
 - src/hooks/useAuth.tsx
+- src/components/navigation/appNavigation/SidebarFooter.tsx
+- src/components/navigation/MobileHeader.tsx
 - src/pages/QuickNotes.tsx
 
 **Bekannte Einschränkungen**
 
-- Das tatsächliche Löschen in localStorage und IndexedDB prüft kein automatisierter Test; geprüft sind Zuordnung, Auswahl, Fremdschutz und die Löschung der kleinen Schlüssel im Unit-Test.
+- Das tatsächliche Löschen in localStorage und IndexedDB prüft kein automatisierter Test; geprüft sind Zuordnung, Auswahl, Fremdschutz, die Warnregel vor der Abmeldung und die Löschung der kleinen Schlüssel im Unit-Test.
+- Ob der Warnhinweis in der Oberfläche erscheint, prüft kein automatisierter Test; geprüft ist die reine Regel planSignOutWarning (Logikschritt signout-warning) und die gemeinsame Nutzung in Desktop- und Mobilnavigation.
 - Ein Matrix-Schlüsselspeicher, der von einer offenen Verbindung blockiert wird, verschwindet erst, wenn der Browser die Verbindung schließt; die Bereinigung wartet nicht darauf und meldet dann eine geringere Anzahl.
 - Nicht zuordenbare Altbestände (ältere Tageszettel) werden bei jeder Bereinigung mit entfernt; ein späterer Import ist nicht mehr möglich.
 - Der Service-Worker-Cache (öffentliche Anwendungshülle), Sitzungscookies und der Browser-Verlauf außerhalb der App sind nicht Teil der Bereinigung.
@@ -817,6 +822,7 @@ Entfernt beim Abmelden und über „Lokale Kopie löschen“ neben der Notiz-Kop
 **Offene Prüfpunkte**
 
 - Der Browser-Cache der Anwendung bleibt bewusst erhalten; er enthält nur die öffentliche Hülle, keine Notizinhalte oder Matrix-Schlüssel.
+- Die Abmeldung läuft nur ohne Rückfrage, wenn weder der Matrix-Wiederherstellungsschlüssel noch wartende Notizänderungen auf dem Gerät liegen. Neue Abmeldewege müssen useSignOutGuard verwenden, sonst verschwindet der Schlüssel wieder stillschweigend.
 
 ### `quicknotes.checklists` — Checklisten in Schnellnotizen
 Wandelt Notizinhalte in Checklisten um und hält Erledigt-Zustände beim Speichern stabil.

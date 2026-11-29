@@ -125,6 +125,63 @@ export function classifyLocalDataKey(key: string, userId: string): LocalDataRule
   return LOCAL_DATA_RULES.find(rule => rule.match(key, userId));
 }
 
+/**
+ * Liegt der Matrix-Wiederherstellungsschlüssel dieser Person auf diesem Gerät?
+ * Der Schlüssel ist ein Geheimnis: ohne zweite Kopie ist er nach dem Löschen
+ * nicht wiederherstellbar, verschlüsselte Nachrichten bleiben dann gesperrt.
+ */
+export function hasMatrixRecoveryKey(keys: string[], userId: string): boolean {
+  return keys.includes(`matrix_recovery_key:${userId}`);
+}
+
+export type SignOutWarning = {
+  required: boolean;
+  losesRecoveryKey: boolean;
+  pendingWrites: number;
+  title: string;
+  description: string;
+  confirmLabel: string;
+};
+
+/**
+ * Entscheidet, ob die Abmeldung bestätigt werden muss, und formuliert den Text.
+ * Reine Regel, damit der Selbsttest dieselbe Zusage prüft wie die Oberfläche:
+ * der Matrix-Schlüssel verschwindet bei der Abmeldung, deshalb wird vorher
+ * deutlich gewarnt; wartende Notizänderungen kommen im selben Hinweis.
+ */
+export function planSignOutWarning(input: { keys: string[]; userId: string; pendingWrites: number }): SignOutWarning {
+  const losesRecoveryKey = hasMatrixRecoveryKey(input.keys, input.userId);
+  const pendingWrites = Math.max(0, Math.trunc(input.pendingWrites));
+  const parts: string[] = [];
+  if (losesRecoveryKey) {
+    parts.push(
+      "Beim Abmelden werden der Matrix-Wiederherstellungsschlüssel und der Matrix-Schlüsselspeicher von diesem Gerät gelöscht. "
+      + "Ohne eine zweite Kopie des Schlüssels (sicher notiert, als Passphrase hinterlegt oder auf einem anderen angemeldeten Gerät) "
+      + "bleiben verschlüsselte Nachrichten danach unwiederbringlich gesperrt.",
+    );
+  }
+  if (pendingWrites > 0) {
+    parts.push(
+      `Auf diesem Gerät ${pendingWrites === 1 ? "liegt eine Notizänderung" : `liegen ${pendingWrites} Notizänderungen`}, `
+      + `die noch nicht übertragen ${pendingWrites === 1 ? "ist" : "sind"}. Beim Abmelden wird die lokale Notizkopie gelöscht; `
+      + "diese Änderungen sind danach weg. Mit Verbindung werden sie vorher automatisch synchronisiert.",
+    );
+  }
+  const title = losesRecoveryKey && pendingWrites > 0
+    ? "Abmelden löscht Notizen und Matrix-Schlüssel"
+    : losesRecoveryKey
+      ? "Matrix-Wiederherstellungsschlüssel wird gelöscht"
+      : "Nicht übertragene Notizen bleiben zurück?";
+  return {
+    required: losesRecoveryKey || pendingWrites > 0,
+    losesRecoveryKey,
+    pendingWrites,
+    title,
+    description: parts.join(" "),
+    confirmLabel: "Trotzdem abmelden",
+  };
+}
+
 export type LocalDataPurgeEntry = { id: string; label: string; category: LocalDataCategory; removed: number };
 
 /** Plant die Löschung, ohne etwas anzufassen – so prüfbar wie die anderen Regeln. */

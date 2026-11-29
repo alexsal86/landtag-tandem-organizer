@@ -65,6 +65,13 @@ Suchverlauf, Ton, Selbsttest-Berichte) – über alle Arbeitsbereiche, aber nie 
 eines anderen Benutzers im selben Browser. Nicht übertragene Schreibvorgänge werden vorher gezählt; ist die
 Warteschlange nicht leer, verlangt die Oberfläche eine ausdrückliche Bestätigung
 („Trotzdem abmelden“), damit kein offline erfasster Text unbemerkt verschwindet.
+Derselbe Hinweis erscheint, sobald der Matrix-Wiederherstellungsschlüssel auf dem
+Gerät liegt (`matrix_recovery_key:<userId>`): Er und der Matrix-Schlüsselspeicher
+werden bei der Abmeldung gelöscht; ohne eine zweite Kopie des Schlüssels bleiben
+verschlüsselte Nachrichten danach unwiederbringlich gesperrt. Ohne Rückfrage
+läuft die Abmeldung nur, wenn weder wartende Änderungen noch dieser Schlüssel
+vorhanden sind. Desktop- und Mobilnavigation teilen dieselbe Regel
+(`useSignOutGuard`), damit kein Abmeldeweg die Warnung überspringt.
 Ein `SIGNED_OUT`-Ereignis ohne diesen Weg (z. B. abgelaufene Sitzung) räumt
 nichts ab; die Daten verfallen dann über R3 oder über „Lokale Kopie löschen“.
 
@@ -131,7 +138,7 @@ Bereinigung (Abmeldung und „Lokale Kopie löschen“) entfernt deshalb auch:
 
 | Bestand | Schlüssel | Behandlung |
 | --- | --- | --- |
-| Matrix-Wiederherstellungsschlüssel | `matrix_recovery_key:<userId>` | Geheimnis; entsperrt den Ende-zu-Ende-Schlüsselbund. Wird entfernt – danach hilft nur der anderswo notierte Schlüssel. |
+| Matrix-Wiederherstellungsschlüssel | `matrix_recovery_key:<userId>` | Geheimnis; entsperrt den Ende-zu-Ende-Schlüsselbund. Wird entfernt – danach hilft nur eine zweite Kopie (sicher notiert, als Passphrase hinterlegt oder auf einem anderen angemeldeten Gerät). Die Abmeldung warnt vorher ausdrücklich (R1); „Lokale Kopie löschen“ nennt ihn im Dialog. |
 | Matrix-Gerätekennung | `matrix_device_id:<userId>` | Wird entfernt; das Gerät muss sich neu anmelden. |
 | Matrix-Schlüsselbund (IndexedDB) | `matrix-js-sdk:crypto:<userId>`, `matrix-rust-sdk-crypto-<userId>` | Löschung wird angefordert. Eine noch offene Matrix-Verbindung kann sie bis zum Schließen blockieren; die Bereinigung wartet nicht darauf. |
 | Tageszettel-Kopie | `day-slip-v2:<userId>:<tenantId>` | Enthält Tagesinhalte samt ungesendeter Änderungen. Wird entfernt. |
@@ -158,6 +165,12 @@ Regeln und Grenzen:
 - Die Reihenfolge ist absichtlich: zuerst die kleinen Schlüssel (gelingen auch
   bei blockiertem IndexedDB), dann Notiz-Snapshots und Ausgangskorb, zuletzt der
   Matrix-Schlüsselspeicher.
+- Der Matrix-Wiederherstellungsschlüssel ist der einzige Bestand, dessen Verlust
+  sich ohne zweite Kopie auch mit den Serverdaten nicht beheben lässt. Deshalb
+  ist die Abmeldung bestätigungspflichtig, solange er auf dem Gerät liegt, und
+  der Warntext nennt Schlüssel, Schlüsselspeicher und die Folge für verschlüsselte
+  Nachrichten. Eine abgelaufene Sitzung (`SIGNED_OUT` ohne Abmeldeweg) löscht ihn
+  nicht, weil dann keine Bereinigung läuft.
 
 Umgesetzt in `src/features/privacy/localData.ts` (Regeln, Auswahl, Löschung) und
 `src/features/privacy/localCleanup.ts` (gemeinsame Reihenfolge). Geprüft durch
@@ -240,7 +253,9 @@ revocation while disconnected cannot retract a local copy already on the device;
 on confirmed authorization failure the server-content snapshot is removed, while
 unsynced local work remains recoverable. Clearing browser site data removes local
 copies and unsynced work. Abmeldung und „Lokale Kopie löschen“ entfernen sie
-gezielt; die Fristen aus R3 begrenzen den Rest.
+gezielt; die Fristen aus R3 begrenzen den Rest. Signing out warns explicitly
+before it deletes the Matrix recovery key and the crypto store, because without
+a second copy of that key encrypted messages stay locked for good.
 
 ## Migration and rollout
 

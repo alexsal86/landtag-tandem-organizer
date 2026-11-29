@@ -376,11 +376,13 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 ### `privacy.local-data`
 
-- Das tatsächliche Löschen in localStorage und IndexedDB prüft kein automatisierter Test; geprüft sind Zuordnung, Auswahl, Fremdschutz und die Löschung der kleinen Schlüssel im Unit-Test.
+- Das tatsächliche Löschen in localStorage und IndexedDB prüft kein automatisierter Test; geprüft sind Zuordnung, Auswahl, Fremdschutz, die Warnregel vor der Abmeldung und die Löschung der kleinen Schlüssel im Unit-Test.
+- Ob der Warnhinweis in der Oberfläche erscheint, prüft kein automatisierter Test; geprüft ist die reine Regel planSignOutWarning (Logikschritt signout-warning) und die gemeinsame Nutzung in Desktop- und Mobilnavigation.
 - Ein Matrix-Schlüsselspeicher, der von einer offenen Verbindung blockiert wird, verschwindet erst, wenn der Browser die Verbindung schließt; die Bereinigung wartet nicht darauf und meldet dann eine geringere Anzahl.
 - Nicht zuordenbare Altbestände (ältere Tageszettel) werden bei jeder Bereinigung mit entfernt; ein späterer Import ist nicht mehr möglich.
 - Der Service-Worker-Cache (öffentliche Anwendungshülle), Sitzungscookies und der Browser-Verlauf außerhalb der App sind nicht Teil der Bereinigung.
 - Der Browser-Cache der Anwendung bleibt bewusst erhalten; er enthält nur die öffentliche Hülle, keine Notizinhalte oder Matrix-Schlüssel.
+- Die Abmeldung läuft nur ohne Rückfrage, wenn weder der Matrix-Wiederherstellungsschlüssel noch wartende Notizänderungen auf dem Gerät liegen. Neue Abmeldewege müssen useSignOutGuard verwenden, sonst verschwindet der Schlüssel wieder stillschweigend.
 
 ### `quicknotes.page`
 

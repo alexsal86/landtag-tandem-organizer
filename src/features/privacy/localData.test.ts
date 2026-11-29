@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   classifyLocalDataKey,
+  hasMatrixRecoveryKey,
   matrixCryptoStoreNames,
   planLocalDataPurge,
+  planSignOutWarning,
   purgeLocalDataKeys,
 } from "./localData";
 
@@ -30,6 +32,30 @@ describe("sensible lokale Bestände", () => {
     expect(classifyLocalDataKey("selftest:runs:v2:t1:u2", "u1")).toBeUndefined();
     expect(classifyLocalDataKey("theme", "u1")).toBeUndefined();
     expect(classifyLocalDataKey("featureFlags", "u1")).toBeUndefined();
+  });
+
+  it("warnt vor der Abmeldung, wenn der Matrix-Schlüssel oder Notizänderungen verloren gehen", () => {
+    const withKey = planSignOutWarning({ keys: ["matrix_recovery_key:u1"], userId: "u1", pendingWrites: 0 });
+    expect(withKey).toMatchObject({ required: true, losesRecoveryKey: true, confirmLabel: "Trotzdem abmelden" });
+    expect(withKey.title).toContain("Matrix");
+    expect(withKey.description).toContain("zweite Kopie");
+    expect(withKey.description).toContain("unwiederbringlich");
+
+    const quiet = planSignOutWarning({ keys: ["theme"], userId: "u1", pendingWrites: 0 });
+    expect(quiet.required).toBe(false);
+    expect(quiet.description).toBe("");
+
+    expect(planSignOutWarning({ keys: ["matrix_recovery_key:u2"], userId: "u1", pendingWrites: 0 }).required).toBe(false);
+
+    const pendingOnly = planSignOutWarning({ keys: [], userId: "u1", pendingWrites: 2 });
+    expect(pendingOnly).toMatchObject({ required: true, losesRecoveryKey: false });
+    expect(pendingOnly.description).toContain("2 Notizänderungen");
+
+    const both = planSignOutWarning({ keys: ["matrix_recovery_key:u1"], userId: "u1", pendingWrites: 1 });
+    expect(both.title).toContain("Notizen");
+    expect(both.description).toContain("Matrix-Wiederherstellungsschlüssel");
+    expect(both.description).toContain("eine Notizänderung");
+    expect(hasMatrixRecoveryKey(["matrix_recovery_key:u1"], "u1")).toBe(true);
   });
 
   it("zählt Notiz-Entwürfe nicht doppelt", () => {

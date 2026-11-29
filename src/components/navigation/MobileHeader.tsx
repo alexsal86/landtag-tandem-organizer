@@ -9,6 +9,7 @@ import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/com
 import { AppNavigation } from "@/components/navigation/AppNavigation";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { useAuth } from "@/hooks/useAuth";
+import { useSignOutGuard } from "@/features/privacy/useSignOutGuard";
 import { useAppSettings } from "@/hooks/useAppSettings";
 import { useSidebarProfile } from "./appNavigation/useNavPanelData";
 import {
@@ -37,6 +38,9 @@ function MobileNavigation() {
     await signOut();
     navigate('/auth');
   };
+  // Auch hier warnen: die Abmeldung löscht den Matrix-Wiederherstellungsschlüssel
+  // und wartende Notizänderungen.
+  const { requestSignOut, dialog: signOutDialog } = useSignOutGuard(user?.id, handleSignOut);
 
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-[hsl(var(--nav))] text-[hsl(var(--nav-foreground))] pt-safe-top px-safe">
@@ -123,7 +127,7 @@ function MobileNavigation() {
                 Einstellungen
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={handleSignOut}>
+              <DropdownMenuItem onClick={() => void requestSignOut()}>
                 <LogOut className="mr-2 h-4 w-4" />
                 Abmelden
               </DropdownMenuItem>
@@ -131,6 +135,7 @@ function MobileNavigation() {
           </DropdownMenu>
         </div>
       </div>
+      {signOutDialog}
     </header>
   );
 }

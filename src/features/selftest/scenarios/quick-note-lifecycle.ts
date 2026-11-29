@@ -11,7 +11,7 @@ import type { QuickNote } from "@/features/quick-notes/types";
 import type { NoteWrite } from "@/features/quick-notes/storage";
 import { overlayWrites } from "@/features/quick-notes/overlay";
 import { summarizeNoteSync } from "@/features/quick-notes/syncStatus";
-import { classifyLocalDataKey, matrixCryptoStoreNames, planLocalDataPurge } from "@/features/privacy/localData";
+import { classifyLocalDataKey, matrixCryptoStoreNames, planLocalDataPurge, planSignOutWarning } from "@/features/privacy/localData";
 import { QUICK_NOTE_LIMITS, noteLengthError, planVersionRetention } from "@/features/quick-notes/limits";
 import { NOTE_PAGE_SIZE, appendNotePage, noteCursorOf, parseNoteCursor } from "@/features/quick-notes/pagination";
 import { DRAFT_MAX_AGE_MS, SNAPSHOT_MAX_AGE_MS, createSnapshot, draftStorageKey, isRetentionExpired, parseDraft, parseSnapshot, planLocalPurge } from "@/features/quick-notes/localRetention";
@@ -263,6 +263,39 @@ export const quickNoteLifecycleScenario: TestScenario = {
             ? "Offline-Kopien verfallen nach 14 Tagen, Entwürfe nach 30 Tagen; Altbestand bleibt lesbar und altert ab der ersten Lesung."
             : `Aufbewahrungsfrist weicht ab: ${failed.join(", ")}.`,
           details: { checks, snapshotDays: SNAPSHOT_MAX_AGE_MS / day, draftDays: DRAFT_MAX_AGE_MS / day },
+        };
+      },
+    },
+    {
+      id: "signout-warning", label: "Abmelden: Warnung vor Matrix-Schlüssel und wartenden Notizen", kind: "logic",
+      run: async () => {
+        const withKey = planSignOutWarning({ keys: ["matrix_recovery_key:u1", "theme"], userId: "u1", pendingWrites: 0 });
+        const quiet = planSignOutWarning({ keys: ["theme", "nav-recently-visited"], userId: "u1", pendingWrites: 0 });
+        const foreign = planSignOutWarning({ keys: ["matrix_recovery_key:u2"], userId: "u1", pendingWrites: 0 });
+        const pendingOnly = planSignOutWarning({ keys: [], userId: "u1", pendingWrites: 2 });
+        const both = planSignOutWarning({ keys: ["matrix_recovery_key:u1"], userId: "u1", pendingWrites: 1 });
+        const checks = {
+          recoveryKeyBlocksSignOut: withKey.required && withKey.losesRecoveryKey,
+          titleNamesKey: withKey.title.includes("Matrix") && withKey.confirmLabel === "Trotzdem abmelden",
+          explainsIrreversibility: /zweite Kopie/.test(withKey.description)
+            && /unwiederbringlich/.test(withKey.description)
+            && /Schlüsselspeicher/.test(withKey.description),
+          noWarningWithoutRisk: !quiet.required && quiet.description === "",
+          foreignKeyDoesNotWarn: !foreign.required,
+          pendingStillWarns: pendingOnly.required && !pendingOnly.losesRecoveryKey
+            && pendingOnly.description.includes("2 Notizänderungen"),
+          bothReasonsCombined: both.required && both.title.includes("Notizen")
+            && both.description.includes("Matrix-Wiederherstellungsschlüssel")
+            && both.description.includes("eine Notizänderung"),
+        };
+        const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        const ok = failedChecks.length === 0;
+        return {
+          ok,
+          message: ok
+            ? "Die Abmeldung verlangt eine Bestätigung, solange der Matrix-Wiederherstellungsschlüssel auf dem Gerät liegt oder Notizänderungen warten; der Hinweis nennt die Folgen ohne zweite Kopie."
+            : `Abmelde-Warnung weicht ab: ${failedChecks.join(", ")}.`,
+          details: { checks, withKey, quiet, pendingOnly, both },
         };
       },
     },

@@ -5,8 +5,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { SunflowerThemeToggle } from "@/components/ui/sunflower-theme-toggle";
 import { UserStatusSelector } from "@/components/status/UserStatusSelector";
 import { HelpDialog } from "../HelpDialog";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { countPendingNoteWrites } from "@/features/quick-notes/localCleanup";
+import { useSignOutGuard } from "@/features/privacy/useSignOutGuard";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/hooks/useAuth";
 import { useUserStatus } from "@/hooks/useUserStatus";
@@ -28,7 +27,6 @@ export function SidebarFooter({
   onToggle?: () => void;
 }) {
   const [helpOpen, setHelpOpen] = useState(false);
-  const [pendingNoteWrites, setPendingNoteWrites] = useState(0);
   const helpTrigger = useRef<HTMLButtonElement>(null);
   const { user, signOut } = useAuth();
   const { currentStatus, getStatusDisplay } = useUserStatus();
@@ -48,16 +46,10 @@ export function SidebarFooter({
       notify.error("Fehler beim Abmelden");
     }
   };
-  // Die Abmeldung löscht die lokale Notizkopie. Nicht übertragene Änderungen
-  // gehen dabei verloren und müssen vorher bestätigt werden.
-  const requestSignOut = async () => {
-    const pending = user?.id ? await countPendingNoteWrites(user.id) : 0;
-    if (pending === 0) {
-      await handleSignOut();
-      return;
-    }
-    setPendingNoteWrites(pending);
-  };
+  // Die Abmeldung löscht die lokale Notizkopie und den Matrix-Wiederherstellungs-
+  // schlüssel. Beides ist ohne zweite Kopie nicht wiederherstellbar, deshalb
+  // verlangt die Abmeldung vorher eine ausdrückliche Bestätigung.
+  const { requestSignOut, dialog: signOutDialog } = useSignOutGuard(user?.id, handleSignOut);
 
   return (
     <footer className="mission-footer">
@@ -117,22 +109,7 @@ export function SidebarFooter({
           </SidebarIconButton>
         )}
       </div>
-      <AlertDialog open={pendingNoteWrites > 0} onOpenChange={open => { if (!open) setPendingNoteWrites(0); }}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Nicht übertragene Notizen bleiben zurück?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Auf diesem Gerät {pendingNoteWrites === 1 ? "liegt eine Notizänderung" : `liegen ${pendingNoteWrites} Notizänderungen`}, die noch nicht übertragen {pendingNoteWrites === 1 ? "ist" : "sind"}. Beim Abmelden wird die lokale Notizkopie gelöscht; diese Änderungen sind danach weg. Mit Verbindung werden sie vorher automatisch synchronisiert.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Abbrechen</AlertDialogCancel>
-            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => { setPendingNoteWrites(0); void handleSignOut(); }}>
-              Trotzdem abmelden
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {signOutDialog}
       <HelpDialog open={helpOpen} onOpenChange={setHelpOpen} onFollowHint={onFollowHelpHint} returnFocusRef={helpTrigger} />
     </footer>
   );
