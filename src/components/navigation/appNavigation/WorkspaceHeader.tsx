@@ -16,16 +16,16 @@ export function WorkspaceHeader({ compact, onNavigate }: { compact: boolean; onN
     <div className="mission-header">
       <Link to="/mywork" onClick={onNavigate} className="mission-logo" aria-label="Startseite öffnen">
         {app_logo_url
-          ? <img src={app_logo_url} alt="" crossOrigin="anonymous" className="size-8 object-contain" />
-          : <Home className="size-4" aria-hidden="true" />}
+          ? <img src={app_logo_url} alt="" crossOrigin="anonymous" className="size-full object-contain" />
+          : <Home className="size-[20.8px]" aria-hidden="true" />}
       </Link>
-      {!compact && (
+      <div className="mission-brand-viewport" aria-hidden={compact}>
         <div className="mission-brand">
           <span title={app_name}>{app_name || "LandtagsOS"}</span>
           {app_subtitle && <small title={app_subtitle}>{app_subtitle}</small>}
           {!loading && <small className="mission-view-name">{viewName}</small>}
         </div>
-      )}
+      </div>
       <div className="mission-header-actions">
         {setView && (
           <DropdownMenu>

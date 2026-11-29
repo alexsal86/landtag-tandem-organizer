@@ -77,20 +77,45 @@
 }
 
 .mission-top { padding: 12px 11px 7px; }
-.mission-header { display: flex; align-items: flex-start; gap: 8px; min-height: 50px; }
+.mission-header {
+  --mission-logo-size: 41.6px;
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 50px;
+  overflow: clip;
+}
 .mission-logo {
   display: grid;
   place-items: center;
   flex: none;
-  width: 32px;
-  height: 32px;
+  width: var(--mission-logo-size);
+  height: var(--mission-logo-size);
   margin-top: 1px;
   border-radius: 7px;
   background: var(--mission-accent);
   color: var(--mission-accent-fg);
 }
 .mission-logo:has(img) { background: transparent; }
-.mission-brand { flex: 1; min-width: 0; }
+.mission-brand-viewport {
+  position: absolute;
+  inset: 0 54px auto calc(var(--mission-logo-size) + 8px);
+  overflow: hidden;
+}
+.mission-brand {
+  min-width: 0;
+  transition: transform 220ms cubic-bezier(.2, .7, .2, 1), opacity 180ms ease;
+}
+.mission-sidebar-compact .mission-brand-viewport {
+  min-width: 120px;
+  pointer-events: none;
+}
+.mission-sidebar-compact .mission-brand {
+  transform: translateX(-100%);
+  opacity: 0;
+}
 .mission-brand > * { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .mission-brand > span { font-size: 15px; font-weight: 670; line-height: 19px; }
 .mission-brand small { font-size: 11px; line-height: 14px; color: var(--mission-icon); }
@@ -306,15 +331,15 @@
 .mission-footer-actions { display: flex; flex: none; gap: 1px; }
 .mission-sidebar-mobile .mission-footer { padding-bottom: max(7px, env(safe-area-inset-bottom)); }
 
-.mission-sidebar-compact .mission-top, .mission-sidebar-compact .mission-scroll { padding-inline: 3px; }
-.mission-sidebar-compact .mission-top { padding-top: 4px; padding-bottom: 4px; }
+.mission-sidebar-compact .mission-scroll { padding-inline: 3px; }
+.mission-sidebar-compact .mission-top { padding: 4px 2px; }
 .mission-sidebar-compact .mission-header, .mission-sidebar-compact .mission-header-actions,
 .mission-sidebar-compact .mission-footer, .mission-sidebar-compact .mission-footer-actions {
   flex-direction: column;
   align-items: center;
   gap: 1px;
 }
-.mission-sidebar-compact .mission-logo { width: 32px; height: 30px; margin: 0; }
+.mission-sidebar-compact .mission-logo { margin: 0; }
 .mission-sidebar-compact .mission-icon { width: 100%; min-width: 30px; }
 .mission-sidebar-compact .mission-header-actions { width: 100%; }
 .mission-sidebar-compact .mission-scroll > section + section { margin-top: 3px; }
