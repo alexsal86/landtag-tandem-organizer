@@ -6,13 +6,15 @@ import { STALE_TIME } from "@/lib/query-cache";
 export interface TaskCategoryOption {
   name: string;
   label: string;
+  /** Mandantenfarbe aus task_categories; die Chips der Einzeiler-Erfassung nutzen sie. */
+  color?: string | null;
 }
 
 export const DEFAULT_TASK_CATEGORIES: TaskCategoryOption[] = [
-  { name: "legislation", label: "Gesetzgebung" },
-  { name: "committee", label: "Ausschuss" },
-  { name: "constituency", label: "Wahlkreis" },
-  { name: "personal", label: "Persönlich" },
+  { name: "legislation", label: "Gesetzgebung", color: "#3b82f6" },
+  { name: "committee", label: "Ausschuss", color: "#8b5cf6" },
+  { name: "constituency", label: "Wahlkreis", color: "#22c55e" },
+  { name: "personal", label: "Persönlich", color: "#6b7280" },
 ];
 
 export function useTaskCategories() {
@@ -26,7 +28,7 @@ export function useTaskCategories() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("task_categories")
-        .select("name, label")
+        .select("name, label, color")
         .eq("tenant_id", currentTenant!.id)
         .eq("is_active", true)
         .order("order_index");

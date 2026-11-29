@@ -211,7 +211,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `task-stafette-lifecycle` | `template-subtasks` | Vorlage legt Hauptaufgabe mit verknüpften Unteraufgaben an | logic | — |
 | `task-stafette-lifecycle` | `week-review` | Wochenreview findet fehlende Schritte, namenlose Bälle, Stille und Duplikate | logic | — |
 | `task-stafette-lifecycle` | `task-command` | Einzeiler-Befehle und SLA-Stufen | logic | — |
-| `task-stafette-lifecycle` | `quick-capture` | Einzeiler-Erfassung: Chips für morgen, !hoch, @Name, #Kategorie, 45min | logic | — |
+| `task-stafette-lifecycle` | `quick-capture` | Einzeiler-Erfassung: Chips für morgen, !hoch, @Name, #Kategorie (Mandant), 45min | logic | — |
 | `task-stafette-lifecycle` | `batch-create` | Sammelaktion: Aufgabe ohne Frist wird übersprungen | db | — |
 | `task-stafette-lifecycle` | `batch-keeps-step` | Sammelaktion: Freigabe behält den vorhandenen nächsten Schritt | db | — |
 | `task-stafette-lifecycle` | `batch-undo` | Sammelaktion: Frist +1 Woche samt Rücknahme | db | — |
@@ -292,7 +292,7 @@ Keine Prüfungen deklariert.
 2. Verlaufseinträge bei Übergaben und Erledigungen
 3. Sammelaktionen: Vorschau ohne erfundene Frist, ohne überschriebene Schritte, mit Rücknahme
 4. Wochenreview, Eskalationsgründe, Einzeiler-Befehle und SLA-Stufen als reine Regeln
-5. Einzeiler-Erfassung: Kürzel werden zu Chips, Unbekanntes bleibt im Titel
+5. Einzeiler-Erfassung: Kürzel werden zu Chips, Kategorien aus dem Mandanten, Unbekanntes bleibt im Titel
 6. Mehrfachzuweisung hält task_assignees und assigned_to synchron
 7. Vertretungsübergabe verschiebt nur eigene Bälle und verweigert Selbstübergabe
 8. Anstupsen: 24-Stunden-Sperre in der Datenbank und Quittung im Verlauf

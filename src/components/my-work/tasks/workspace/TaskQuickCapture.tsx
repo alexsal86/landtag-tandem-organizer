@@ -1,13 +1,13 @@
 import { useMemo, useState } from "react";
 import { CalendarDays, Plus, Timer, Tag, User, Zap, type LucideIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useTaskCategories } from "@/hooks/useTaskCategories";
 import { notify } from "@/lib/notify";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import {
   parseQuickCapture,
   TASK_QUICK_CAPTURE_HINT,
-  TASK_QUICK_CATEGORIES,
   type QuickCaptureChip,
   type QuickCaptureTokenKind,
 } from "@/features/tasks/stafette";
@@ -35,7 +35,11 @@ function Chip({ chip }: { chip: QuickCaptureChip }) {
           : "border-dashed border-muted-foreground/60 text-muted-foreground",
       )}
     >
-      <Icon aria-hidden="true" className="size-3" />
+      {chip.kind === "category" && chip.color ? (
+        <span aria-hidden="true" className="size-2 rounded-full" style={{ backgroundColor: chip.color }} />
+      ) : (
+        <Icon aria-hidden="true" className="size-3" />
+      )}
       {chip.label}
     </span>
   );
@@ -52,6 +56,17 @@ interface Props {
 export function TaskQuickCapture({ tenantId, userId, profiles, onCreated }: Props) {
   const [value, setValue] = useState("");
   const [saving, setSaving] = useState(false);
+  const { data: taskCategories } = useTaskCategories();
+
+  // #Kategorie kommt aus dem Mandantenkatalog (task_categories), nicht aus einer festen Liste.
+  const categories = useMemo(
+    () => (taskCategories ?? []).map((category) => ({
+      id: category.name,
+      label: category.label,
+      color: category.color ?? null,
+    })),
+    [taskCategories],
+  );
 
   const draft = useMemo(
     () =>
@@ -59,13 +74,21 @@ export function TaskQuickCapture({ tenantId, userId, profiles, onCreated }: Prop
         people: profiles.flatMap((profile) =>
           profile.display_name ? [{ id: profile.user_id, name: profile.display_name }] : [],
         ),
-        categories: TASK_QUICK_CATEGORIES,
+        categories,
       }),
-    [value, profiles],
+    [value, profiles, categories],
   );
 
+  const defaultCategory = categories.find((category) => category.id === "personal") ?? categories[0] ?? null;
+  const unknownCategory = draft.chips.find((chip) => chip.kind === "category" && !chip.resolved);
+
   const create = async () => {
-    if (!draft.canCreate || !tenantId || !userId || saving) return;
+    if (!draft.canCreate || saving) return;
+    if (unknownCategory) {
+      notify.info(`„${unknownCategory.raw}“ ist keine Kategorie dieses Büros – bitte anpassen oder entfernen.`);
+      return;
+    }
+    if (!tenantId || !userId) return;
     setSaving(true);
     try {
       const { error } = await supabase.from("tasks").insert({
@@ -75,13 +98,15 @@ export function TaskQuickCapture({ tenantId, userId, profiles, onCreated }: Prop
         description: draft.minutes ? `Aufwand: ${draft.minutes} Min.` : null,
         status: "todo",
         priority: draft.priority ?? "medium",
-        category: draft.category ?? "personal",
+        category: draft.category ?? defaultCategory?.id ?? "personal",
         due_date: draft.dueDate ? new Date(`${draft.dueDate}T12:00:00`).toISOString() : null,
         ball_owner: "office",
         ball_assignee_id: draft.assigneeId,
       });
       if (error) throw error;
-      notify.success("Aufgabe angelegt", { description: draft.title });
+      notify.success("Aufgabe angelegt", {
+        description: [draft.title, draft.categoryLabel ?? defaultCategory?.label].filter(Boolean).join(" · "),
+      });
       setValue("");
       await onCreated();
     } catch (error) {
@@ -111,15 +136,26 @@ export function TaskQuickCapture({ tenantId, userId, profiles, onCreated }: Prop
           aria-describedby="task-quick-capture-hint"
           className="border-0 bg-transparent shadow-none focus-visible:ring-0"
         />
-        {draft.canCreate && <span className="shrink-0 text-xs text-muted-foreground">↵</span>}
+        {draft.canCreate && !unknownCategory && <span className="shrink-0 text-xs text-muted-foreground">↵</span>}
       </div>
-      {draft.chips.length > 0 && (
-        <div role="list" aria-label="Erkannte Angaben" className="mt-2 flex flex-wrap gap-1.5">
-          {draft.chips.map((chip) => (
-            <Chip key={`${chip.kind}-${chip.start}`} chip={chip} />
-          ))}
-        </div>
-      )}
+      <div aria-live="polite">
+        {draft.chips.length > 0 && (
+          <div role="list" aria-label="Erkannte Angaben" className="mt-2 flex flex-wrap gap-1.5">
+            {draft.chips.map((chip) => (
+              <Chip key={`${chip.kind}-${chip.start}`} chip={chip} />
+            ))}
+          </div>
+        )}
+        {unknownCategory ? (
+          <p className="mt-1 px-1 text-caption text-destructive">
+            „{unknownCategory.raw}“ ist keine Kategorie dieses Büros – bitte anpassen oder entfernen.
+          </p>
+        ) : !draft.category ? (
+          <p className="mt-1 px-1 text-caption text-muted-foreground">
+            Ohne #Kategorie: {defaultCategory?.label ?? "Persönlich"} (Standard)
+          </p>
+        ) : null}
+      </div>
       <p id="task-quick-capture-hint" className="mt-1 px-1 text-caption text-muted-foreground">
         Enter legt an · {TASK_QUICK_CAPTURE_HINT} · Text mit Foto oder Sprachnotiz weiter über „Posteingang → Aufgabe“
       </p>

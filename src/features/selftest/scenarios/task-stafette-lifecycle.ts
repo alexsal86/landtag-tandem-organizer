@@ -20,7 +20,7 @@ export const taskStafetteLifecycleScenario: TestScenario = {
     "Verlaufseinträge bei Übergaben und Erledigungen",
     "Sammelaktionen: Vorschau ohne erfundene Frist, ohne überschriebene Schritte, mit Rücknahme",
     "Wochenreview, Eskalationsgründe, Einzeiler-Befehle und SLA-Stufen als reine Regeln",
-    "Einzeiler-Erfassung: Kürzel werden zu Chips, Unbekanntes bleibt im Titel",
+    "Einzeiler-Erfassung: Kürzel werden zu Chips, Kategorien aus dem Mandanten, Unbekanntes bleibt im Titel",
     "Mehrfachzuweisung hält task_assignees und assigned_to synchron",
     "Vertretungsübergabe verschiebt nur eigene Bälle und verweigert Selbstübergabe",
     "Anstupsen: 24-Stunden-Sperre in der Datenbank und Quittung im Verlauf",
@@ -180,11 +180,17 @@ export const taskStafetteLifecycleScenario: TestScenario = {
       },
     },
     {
-      id: "quick-capture", label: "Einzeiler-Erfassung: Chips für morgen, !hoch, @Name, #Kategorie, 45min", kind: "logic",
+      id: "quick-capture", label: "Einzeiler-Erfassung: Chips für morgen, !hoch, @Name, #Kategorie (Mandant), 45min", kind: "logic",
       run: async () => {
         const people = [{ id: "u1", name: "Lena Fischer" }];
-        const draft = parseQuickCapture("Rückruf @Lena #Ausschuss !hoch morgen 45min", { now: NOW, people });
-        const open = parseQuickCapture("Termin @Unbekannt", { now: NOW, people });
+        const categories = [
+          { id: "presse", label: "Presse", color: "#e11d48" },
+          { id: "committee", label: "Ausschuss", color: "#8b5cf6" },
+        ];
+        const draft = parseQuickCapture("Rückruf @Lena #Ausschuss !hoch morgen 45min", { now: NOW, people, categories });
+        const custom = parseQuickCapture("#presse Notiz", { now: NOW, people, categories });
+        const unknown = parseQuickCapture("Termin #Wissen", { now: NOW, people, categories });
+        const open = parseQuickCapture("Termin @Unbekannt", { now: NOW, people, categories });
         const ok = draft.title === "Rückruf"
           && draft.chips.length === 5
           && draft.chips.every((chip) => chip.resolved)
@@ -193,10 +199,15 @@ export const taskStafetteLifecycleScenario: TestScenario = {
           && draft.assigneeId === "u1"
           && draft.category === "committee"
           && draft.minutes === 45
+          && custom.category === "presse"
+          && custom.categoryLabel === "Presse"
+          && custom.chips[0]?.color === "#e11d48"
+          && unknown.category === null
+          && unknown.title === "Termin #Wissen"
           && open.title === "Termin @Unbekannt"
           && open.chips[0]?.resolved === false
-          && parseQuickCapture("morgen !hoch", { now: NOW, people }).canCreate === false;
-        return { ok, message: ok ? "Einzeiler-Erfassung erkennt und trennt die Kürzel korrekt." : "Erkennung weicht ab.", details: draft };
+          && parseQuickCapture("morgen !hoch", { now: NOW, people, categories }).canCreate === false;
+        return { ok, message: ok ? "Einzeiler-Erfassung erkennt Kürzel und Mandanten-Kategorien korrekt." : "Erkennung weicht ab.", details: { draft, custom, unknown } };
       },
     },
     {

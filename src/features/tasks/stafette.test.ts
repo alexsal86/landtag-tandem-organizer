@@ -169,6 +169,24 @@ describe("Wochenreview, Eskalation und Befehle", () => {
     expect(draft.canCreate).toBe(true);
   });
 
+  it("Einzeiler-Erfassung: Kategorien kommen aus dem Mandanten und behalten ihre Farbe", () => {
+    const categories = [
+      { id: "presse", label: "Presse", color: "#e11d48" },
+      { id: "personal", label: "Persönlich", color: "#6b7280" },
+    ];
+    const byName = parseQuickCapture("#presse Termin vorbereiten", { now, people: [], categories });
+    expect(byName.title).toBe("Termin vorbereiten");
+    expect(byName.category).toBe("presse");
+    expect(byName.categoryLabel).toBe("Presse");
+    expect(byName.chips[0].color).toBe("#e11d48");
+    const byLabel = parseQuickCapture("Termin vorbereiten #Persönlich", { now, people: [], categories });
+    expect(byLabel.category).toBe("personal");
+    const unknown = parseQuickCapture("Termin vorbereiten #Wissen", { now, people: [], categories });
+    expect(unknown.category).toBeNull();
+    expect(unknown.title).toBe("Termin vorbereiten #Wissen");
+    expect(unknown.chips[0].resolved).toBe(false);
+  });
+
   it("Einzeiler-Erfassung: Unbekanntes bleibt im Titel und ist als offen markiert", () => {
     const draft = parseQuickCapture("Termin @Unbekannt #Wissen", { now, people: [] });
     expect(draft.title).toBe("Termin @Unbekannt #Wissen");

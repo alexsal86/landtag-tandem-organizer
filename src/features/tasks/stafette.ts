@@ -404,14 +404,14 @@ export type QuickCaptureTokenKind = "due" | "priority" | "assignee" | "category"
 export type QuickCapturePriority = "high" | "medium" | "low";
 
 export interface QuickCapturePerson { id: string; name: string }
-export interface QuickCaptureCategory { id: string; label: string }
+export interface QuickCaptureCategory { id: string; label: string; color?: string | null }
 
-/** Dieselben Kategorien wie im Posteingang-Dialog, damit beide Wege dasselbe schreiben. */
+/** Rückfallliste, wenn kein Mandantenkatalog übergeben wird; die Oberfläche nutzt task_categories. */
 export const TASK_QUICK_CATEGORIES: readonly QuickCaptureCategory[] = [
-  { id: "legislation", label: "Gesetzgebung" },
-  { id: "committee", label: "Ausschuss" },
-  { id: "constituency", label: "Wahlkreis" },
-  { id: "personal", label: "Persönlich" },
+  { id: "legislation", label: "Gesetzgebung", color: "#3b82f6" },
+  { id: "committee", label: "Ausschuss", color: "#8b5cf6" },
+  { id: "constituency", label: "Wahlkreis", color: "#22c55e" },
+  { id: "personal", label: "Persönlich", color: "#6b7280" },
 ];
 
 export const QUICK_CAPTURE_PRIORITY_LABELS: Record<QuickCapturePriority, string> = {
@@ -430,6 +430,8 @@ export interface QuickCaptureChip {
   resolved: boolean;
   start: number;
   end: number;
+  /** Nur bei Kategorie-Chips: Farbe aus dem Mandantenkatalog. */
+  color?: string | null;
 }
 
 export interface QuickCaptureDraft {
@@ -540,7 +542,7 @@ export function parseQuickCapture(
       const found = matchQuickCaptureCategory(raw.slice(1), categories);
       if (found) {
         category = found;
-        chip("category", found.label);
+        chips.push({ kind: "category", raw, label: found.label, resolved: true, start, end, color: found.color ?? null });
         continue;
       }
       chip("category", raw, false);

@@ -450,7 +450,8 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 - Der Aufwand in Minuten hat kein eigenes Datenfeld und wird als Zeile „Aufwand: N Min.“ in der Beschreibung abgelegt.
 - Die Erfassung ersetzt den Posteingang-Dialog nicht; Text, Foto und Sprachnotiz laufen weiterhin dort.
-- Ein Kürzel ohne Treffer bleibt als Text im Titel und wird als offener Chip markiert.
+- Ein Kürzel ohne Treffer bleibt als Text im Titel und wird als offener Chip markiert; eine unbekannte Kategorie verhindert das Anlegen, bis sie korrigiert ist.
+- tasks.category führt weiterhin die alte Prüfliste der sieben Bestandswerte; eine mandanteneigene Kategorie außerhalb dieser Liste wird von der Datenbank abgelehnt.
 
 ### `tasks.edit`
 

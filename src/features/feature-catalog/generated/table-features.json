@@ -3725,6 +3725,11 @@
       "area": "aufgaben"
     },
     {
+      "id": "tasks.quick-capture",
+      "name": "Aufgabe als Einzeiler erfassen (Token-Chips)",
+      "area": "aufgaben"
+    },
+    {
       "id": "tasks.search-filter",
       "name": "Aufgaben suchen, filtern und sortieren",
       "area": "aufgaben"

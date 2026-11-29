@@ -143,7 +143,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `task-stafette-lifecycle` | `template-subtasks` | Vorlage legt Hauptaufgabe mit verknüpften Unteraufgaben an | logic | — |
 | `task-stafette-lifecycle` | `week-review` | Wochenreview findet fehlende Schritte, namenlose Bälle, Stille und Duplikate | logic | — |
 | `task-stafette-lifecycle` | `task-command` | Einzeiler-Befehle und SLA-Stufen | logic | — |
-| `task-stafette-lifecycle` | `quick-capture` | Einzeiler-Erfassung: Chips für morgen, !hoch, @Name, #Kategorie, 45min | logic | — |
+| `task-stafette-lifecycle` | `quick-capture` | Einzeiler-Erfassung: Chips für morgen, !hoch, @Name, #Kategorie (Mandant), 45min | logic | — |
 | `task-stafette-lifecycle` | `batch-create` | Sammelaktion: Aufgabe ohne Frist wird übersprungen | db | — |
 | `task-stafette-lifecycle` | `batch-keeps-step` | Sammelaktion: Freigabe behält den vorhandenen nächsten Schritt | db | — |
 | `task-stafette-lifecycle` | `batch-undo` | Sammelaktion: Frist +1 Woche samt Rücknahme | db | — |
@@ -198,7 +198,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 2. Verlaufseinträge bei Übergaben und Erledigungen
 3. Sammelaktionen: Vorschau ohne erfundene Frist, ohne überschriebene Schritte, mit Rücknahme
 4. Wochenreview, Eskalationsgründe, Einzeiler-Befehle und SLA-Stufen als reine Regeln
-5. Einzeiler-Erfassung: Kürzel werden zu Chips, Unbekanntes bleibt im Titel
+5. Einzeiler-Erfassung: Kürzel werden zu Chips, Kategorien aus dem Mandanten, Unbekanntes bleibt im Titel
 6. Mehrfachzuweisung hält task_assignees und assigned_to synchron
 7. Vertretungsübergabe verschiebt nur eigene Bälle und verweigert Selbstübergabe
 8. Anstupsen: 24-Stunden-Sperre in der Datenbank und Quittung im Verlauf
@@ -244,7 +244,7 @@ Legt eine Aufgabe mit Titel, Beschreibung, Fälligkeit, Priorität, Kategorie, E
 - Keine.
 
 ### `tasks.quick-capture` — Aufgabe als Einzeiler erfassen (Token-Chips)
-Ein Tippfeld über der Aufgabenliste erkennt beim Tippen die Kürzel heute/morgen/übermorgen, !hoch/!mittel/!niedrig, @Name, #Kategorie und 45min als Chips und legt mit Enter eine Aufgabe an. Die Erkennung ist eine reine Funktion; unbekannte Personen, Kategorien und Kürzel bleiben wörtlich im Titel stehen, damit nichts verloren geht.
+Ein Tippfeld über der Aufgabenliste erkennt beim Tippen die Kürzel heute/morgen/übermorgen, !hoch/!mittel/!niedrig, @Name, #Kategorie und 45min als Chips und legt mit Enter eine Aufgabe an. #Kategorie wird gegen die aktiven Kategorien des Mandanten (task_categories) nach Name oder Bezeichnung aufgelöst und zeigt deren Farbe im Chip; ohne Kategorie-Token nennt die Oberfläche den tatsächlich verwendeten Standard. Die Erkennung ist eine reine Funktion; unbekannte Personen und Kürzel bleiben wörtlich im Titel stehen, eine unbekannte Kategorie blockiert das Anlegen statt still unter dem Standard zu speichern.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -255,10 +255,10 @@ Ein Tippfeld über der Aufgabenliste erkennt beim Tippen die Kürzel heute/morge
 - **Routen:** —
 - **Frontend-Komponenten:** `src/components/my-work/tasks/workspace/TaskQuickCapture.tsx`, `src/components/my-work/tasks/workspace/TaskStafetteWorkspace.tsx`
 - **Services:** —
-- **Hooks:** —
+- **Hooks:** `src/hooks/useTaskCategories.ts`
 - **Edge Functions:** —
 - **Datenbankfunktionen:** —
-- **Tabellen:** `tasks`
+- **Tabellen:** `tasks`, `task_categories`
 - **Abhängigkeiten:** —
 - **Selbsttests:** `task-stafette-lifecycle`
 - **Unit-Tests:** —
@@ -277,7 +277,8 @@ Ein Tippfeld über der Aufgabenliste erkennt beim Tippen die Kürzel heute/morge
 
 - Der Aufwand in Minuten hat kein eigenes Datenfeld und wird als Zeile „Aufwand: N Min.“ in der Beschreibung abgelegt.
 - Die Erfassung ersetzt den Posteingang-Dialog nicht; Text, Foto und Sprachnotiz laufen weiterhin dort.
-- Ein Kürzel ohne Treffer bleibt als Text im Titel und wird als offener Chip markiert.
+- Ein Kürzel ohne Treffer bleibt als Text im Titel und wird als offener Chip markiert; eine unbekannte Kategorie verhindert das Anlegen, bis sie korrigiert ist.
+- tasks.category führt weiterhin die alte Prüfliste der sieben Bestandswerte; eine mandanteneigene Kategorie außerhalb dieser Liste wird von der Datenbank abgelehnt.
 
 **Offene Prüfpunkte**
 
