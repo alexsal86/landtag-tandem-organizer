@@ -1,14 +1,14 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { notify } from "@/lib/notify";
-import { taskTemplateFromAutomationRule, type TaskTemplate } from "@/features/tasks/templates";
+import type { TaskTemplate } from "@/features/tasks/templates";
 import { EmptyState, LoadingState } from "@/components/ui-patterns";
 import { berlinDayKey } from "@/utils/berlinDate";
+import { useTaskPackageTemplates } from "./useTaskPackageStart";
 
 interface Props { userId?: string; tenantId?: string; onCreated: () => void }
 // Vorbelegung als Berliner Kalendertag, damit die Frist zwischen 00:00 und 02:00 nicht rutscht.
@@ -18,21 +18,8 @@ export function TaskTemplateButton({ userId, tenantId, onCreated }: Props) {
   const [open, setOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [startDate, setStartDate] = useState(today);
-  const { data: templates = [], isLoading, error } = useQuery({
-    queryKey: ["automation-task-packages", tenantId, "active"],
-    enabled: Boolean(open && tenantId),
-    queryFn: async () => {
-      const { data, error } = await supabase.from("automation_rules")
-        .select("id,name,description,module,trigger_type,enabled,actions")
-        .eq("tenant_id", tenantId!).eq("module", "tasks").eq("trigger_type", "manual").eq("enabled", true)
-        .order("name");
-      if (error) throw error;
-      return data.flatMap(rule => {
-        const template = taskTemplateFromAutomationRule(rule);
-        return template ? [template] : [];
-      });
-    },
-  });
+  // Gleiche Abfrage wie in der Einzeiler-Erfassung: volle Vorlagen mit Unteraufgaben.
+  const { data: templates = [], isLoading, error } = useTaskPackageTemplates(tenantId, open);
 
   const apply = async (template: TaskTemplate) => {
     if (!userId || !tenantId || !template.id || !startDate) return;

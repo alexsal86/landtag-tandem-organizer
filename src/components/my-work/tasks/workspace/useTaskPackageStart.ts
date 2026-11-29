@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { notify } from "@/lib/notify";
-import { taskTemplateFromAutomationRule } from "@/features/tasks/templates";
+import { taskTemplateFromAutomationRule, type TaskTemplate } from "@/features/tasks/templates";
 import type { QuickCaptureTemplate } from "@/features/tasks/stafette";
 
 export interface TaskPackageStartInput {
@@ -33,32 +33,40 @@ async function applyChipsToParent(runId: string | undefined, patch: Record<strin
 }
 
 /**
- * Lädt die manuellen Aufgabenpakete des Büros und startet sie über den bestehenden
- * Automatisierungslauf; Zuständigkeit, Kategorie, Priorität und ein abweichender
- * Titel werden anschließend auf die Hauptaufgabe geschrieben.
+ * Eine Abfrage für Dialog und Einzeiler: volle Vorlagen, damit beide unter demselben
+ * Query-Schlüssel dieselben Objekte mit Unteraufgaben sehen.
  */
-export function useTaskPackageStart(tenantId?: string) {
-  const { data: rules } = useQuery({
+export function useTaskPackageTemplates(tenantId?: string, enabled = true) {
+  return useQuery({
     queryKey: ["automation-task-packages", tenantId, "active"],
-    enabled: Boolean(tenantId),
-    queryFn: async () => {
+    enabled: Boolean(tenantId) && enabled,
+    queryFn: async (): Promise<TaskTemplate[]> => {
       const { data, error } = await supabase.from("automation_rules")
         .select("id,name,description,module,trigger_type,enabled,actions")
         .eq("tenant_id", tenantId!).eq("module", "tasks").eq("trigger_type", "manual").eq("enabled", true)
         .order("name");
       if (error) throw error;
-      return data ?? [];
+      return (data ?? []).flatMap((rule) => {
+        const template = taskTemplateFromAutomationRule(rule);
+        return template ? [template] : [];
+      });
     },
   });
+}
+
+/**
+ * Startet die manuellen Aufgabenpakete des Büros über den bestehenden
+ * Automatisierungslauf; Zuständigkeit, Kategorie, Priorität und ein abweichender
+ * Titel werden anschließend auf die Hauptaufgabe geschrieben.
+ */
+export function useTaskPackageStart(tenantId?: string) {
+  const { data: fullTemplates } = useTaskPackageTemplates(tenantId);
 
   const templates = useMemo(
-    () => (rules ?? []).flatMap((rule): QuickCaptureTemplate[] => {
-      const template = taskTemplateFromAutomationRule(rule);
-      return template?.id
-        ? [{ id: template.id, title: template.title, dueInDays: template.dueInDays, subtaskCount: template.subtasks.length }]
-        : [];
-    }),
-    [rules],
+    () => (fullTemplates ?? []).flatMap((template): QuickCaptureTemplate[] => template.id
+      ? [{ id: template.id, title: template.title, dueInDays: template.dueInDays, subtaskCount: template.subtasks.length }]
+      : []),
+    [fullTemplates],
   );
 
   const startPackage = async (input: TaskPackageStartInput): Promise<boolean> => {
