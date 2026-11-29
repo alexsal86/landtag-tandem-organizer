@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import type { QuickNote } from "./types";
 import type { NoteScope, NoteWrite } from "./storage";
+import { NOTE_PAGE_SIZE, parseNoteCursor, type NoteCursor } from "./pagination";
 
 const optionalId = z.string().nullable().optional().transform(value => value ?? undefined);
 const schema = z.object({
@@ -21,6 +22,37 @@ const schema = z.object({
   meetings: z.object({ title: z.string(), meeting_date: z.string(), status: z.string().nullable() }).nullable().optional(),
 });
 export const parseNote = (value: unknown): QuickNote => schema.parse(value);
+const cursorSchema = z.object({ is_pinned: z.boolean(), created_at: z.string(), id: z.string() });
+const pageSchema = z.object({ notes: schema.array(), next_cursor: cursorSchema.nullable().optional() });
+const countsSchema = z.object({ total: z.number(), by_filter: z.record(z.string(), z.number()).optional() });
+export type NotePage = { notes: QuickNote[]; nextCursor: NoteCursor | null };
+export type NoteCounts = { total: number; byFilter: Partial<Record<string, number>> };
+/** Eine Seite der aktiven Liste über den Keyset-Cursor (Stufe 2). */
+export async function fetchNotesPage(
+  tenantId: string,
+  options: { limit?: number; cursor?: NoteCursor | null } = {},
+  signal?: AbortSignal,
+): Promise<NotePage> {
+  let request = supabase.rpc("list_quick_notes_page", {
+    p_tenant_id: tenantId,
+    p_limit: options.limit ?? NOTE_PAGE_SIZE,
+    ...(options.cursor ? { p_cursor: options.cursor } : {}),
+  });
+  if (signal) request = request.abortSignal(signal);
+  const { data, error } = await request;
+  if (error) throw error;
+  const parsed = pageSchema.parse(data);
+  return { notes: parsed.notes, nextCursor: parseNoteCursor(parsed.next_cursor) };
+}
+/** Zähler für die Filter, unabhängig von der geladenen Seite. */
+export async function fetchNoteCounts(tenantId: string, signal?: AbortSignal): Promise<NoteCounts> {
+  let request = supabase.rpc("count_quick_notes", { p_tenant_id: tenantId });
+  if (signal) request = request.abortSignal(signal);
+  const { data, error } = await request;
+  if (error) throw error;
+  const parsed = countsSchema.parse(data);
+  return { total: parsed.total, byFilter: parsed.by_filter ?? {} };
+}
 export async function fetchNotes(tenantId: string, noteId?: string, signal?: AbortSignal): Promise<QuickNote[]> {
   let request = supabase.rpc("list_quick_notes", { p_tenant_id: tenantId, ...(noteId ? { p_note_id: noteId } : {}) });
   if (signal) request = request.abortSignal(signal);

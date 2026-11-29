@@ -962,6 +962,10 @@
               "label": "Notizen: Aufbewahrung und Längen sind begrenzt"
             },
             {
+              "id": "quick-note-pagination",
+              "label": "Notizen: Seiten folgen dem Keyset-Cursor ohne Lücken"
+            },
+            {
               "id": "local-data-cleanup",
               "label": "Lokale Daten: sensible Bestände verlassen das Gerät bei Abmeldung"
             },

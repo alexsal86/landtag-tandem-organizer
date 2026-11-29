@@ -152,6 +152,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `quick-note-lifecycle` | `note-deep-links` | Notizen: Deep Links zeigen auf die eigene Notizseite | logic | — |
 | `quick-note-lifecycle` | `offline-metadata` | Notizen: Metadaten offline vormerken, Status sauber trennen | logic | — |
 | `quick-note-lifecycle` | `quick-note-retention` | Notizen: Aufbewahrung und Längen sind begrenzt | logic | — |
+| `quick-note-lifecycle` | `quick-note-pagination` | Notizen: Seiten folgen dem Keyset-Cursor ohne Lücken | logic | — |
 | `quick-note-lifecycle` | `local-data-cleanup` | Lokale Daten: sensible Bestände verlassen das Gerät bei Abmeldung | logic | — |
 | `quick-note-lifecycle` | `local-retention` | Notizen: lokale Kopien und Entwürfe verfallen nach fester Frist | logic | — |
 | `quick-note-lifecycle` | `local-purge-scope` | Notizen: lokale Bereinigung trifft nur den abgemeldeten Benutzer | logic | — |
@@ -639,7 +640,7 @@ Erfasst Notizen mit Priorität, Anheften, Verknüpfungen zu Entscheidungen und A
 - **Services:** —
 - **Hooks:** `src/features/quick-notes/useQuickNoteActions.ts`, `src/features/quick-notes/useQuickNoteEditor.ts`, `src/features/quick-notes/useQuickNoteLinks.ts`, `src/features/quick-notes/useQuickNoteFollowUps.ts`, `src/features/quick-notes/useQuickNotesData.ts`, `supabase/migrations/20261125140000_topic_mention_selftest.sql`
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `save_quick_note`, `update_quick_note`, `delete_quick_note_with_links`, `purge_quick_note_with_links`, `list_quick_notes`, `quick_note_access`, `create_note_work`, `quick_note_member`, `quick_note_owned`, `topic_mention_selftest`, `quick_note_share_notification_selftest`
+- **Datenbankfunktionen:** `save_quick_note`, `update_quick_note`, `delete_quick_note_with_links`, `purge_quick_note_with_links`, `list_quick_notes`, `list_quick_notes_page`, `count_quick_notes`, `quick_note_list_row`, `quick_note_access`, `create_note_work`, `quick_note_member`, `quick_note_owned`, `topic_mention_selftest`, `quick_note_share_notification_selftest`
 - **Tabellen:** `quick_notes`, `quick_note_shares`, `quick_note_global_shares`, `quick_note_versions`, `quick_note_write_receipts`, `notification_types`
 - **Abhängigkeiten:** —
 - **Selbsttests:** `quick-note-lifecycle`
@@ -659,6 +660,8 @@ Erfasst Notizen mit Priorität, Anheften, Verknüpfungen zu Entscheidungen und A
 - supabase/migrations/20261128170000_quick_note_share_notification_tenant.sql
 - supabase/migrations/20261128310000_quick_note_single_write_path.sql
 - supabase/migrations/20261128330000_quick_note_trash_and_purge.sql
+- supabase/migrations/20261129090000_quick_note_keyset_pagination.sql
+- src/features/quick-notes/pagination.ts
 - scripts/verify-quick-notes-db.mjs
 
 **Bekannte Einschränkungen**
@@ -667,13 +670,14 @@ Erfasst Notizen mit Priorität, Anheften, Verknüpfungen zu Entscheidungen und A
 - Verknüpfungs-, Jour-fixe- und Besprechungspfade schreiben weiterhin direkt auf erlaubte Spalten, weil sie unter Invoker-RLS laufen müssen; sie können Inhalt, Eigentümer, Mandant und Revision nicht ändern.
 - Der Papierkorb setzt deleted_at und permanent_delete_at als schmales Spaltenupdate; update_quick_note nimmt nur aktive Notizen an. Wiederherstellen und Friständern im Archiv nutzen deshalb die Spaltenrechte, endgültig löscht nur purge_quick_note_with_links (eigene Notiz im Papierkorb, Verknüpfungen bleiben).
 - Versionshistorie und Schreibquittungen sind für Clients nur lesbar; schreiben darf sie ausschließlich die SECURITY-DEFINER-Funktion save_quick_note.
+- Pagination ist Keyset, kein Offset: Anheften verschiebt Zeilen über Seitengrenzen, der Cursor bleibt stabil, und bis zum Neuladen kann eine Notiz auf zwei Seiten auftauchen. Filter und Suche gelten nur für die geladenen Seiten; die Zähler aus count_quick_notes zählen dagegen alle aktiven Notizen.
 - Das Szenario prüft den Lebenszyklus, nicht jede Teilen-Variante.
 - Die Meldungstypen note_follow_up und quick_note_shared werden je Mandant per Migration nachgezogen und für neue Mandanten per Tenant-Trigger angelegt; der Selbsttest prüft nur den aktuellen Mandanten.
 - Freigabe-Meldungen entstehen per Trigger auf quick_note_shares im Mandanten der Notiz. Erwähnungen in Vorgangs-Interaktionen meldet der Trigger auf case_item_interactions ebenfalls dort, wo der Vorgang liegt.
 
 **Offene Prüfpunkte**
 
-- Wachstum: list_quick_notes lädt alle aktiven Notizen ohne Pagination, und die Notizsuche filtert im Client. Stufe 1 (Aufbewahrung, Papierkorb-Leerung, Längen) ist umgesetzt; Stufen 0, 2 und 3 stehen in docs/quick-notes/scaling.md noch aus.
+- Wachstum: Die Liste lädt 50er-Seiten über list_quick_notes_page und einen Keyset-Cursor; list_quick_notes bleibt ohne Limit für Einzelnotiz-Aufrufe. Filterzähler kommen aus count_quick_notes, Filter und Suche wirken aber weiterhin nur auf die geladenen Seiten. Stufen 0, 1.5 und 3 stehen in docs/quick-notes/scaling.md noch aus.
 
 ### `quicknotes.retention` — Aufbewahrung und Grenzen für Notizen
 Begrenzt den Serverbestand ohne sichtbare Verhaltensänderung: Schreibquittungen verschwinden nach 30 Tagen, fällige Papierkorb-Notizen werden endgültig gelöscht (Versionen und Quittungen per Cascade), Versionen bleiben auf die letzten 20 je Notiz und 90 Tage begrenzt (neueste immer), Titel und Inhalt haben feste Längengrenzen. Die Läufe sind auf 5.000 Zeilen begrenzt und laufen täglich über pg_cron; die Oberfläche prüft dieselben Längen vor dem lokalen Speichern.

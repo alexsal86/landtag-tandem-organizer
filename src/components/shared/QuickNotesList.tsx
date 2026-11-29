@@ -79,16 +79,23 @@ export function QuickNotesList({
 
   const matches = (note: QuickNote) => matchesNoteFilter(note, filter, colorFilter);
   const visibleNotes = hook.filteredNotes.filter(matches);
+  // Zähler aus count_quick_notes gelten für alle Seiten (Stufe 2). Farbfilter und
+  // Suche wirken lokal auf die geladenen Seiten und zählen deshalb lokal.
+  const serverCounts = hook.noteCounts;
+  const useServerCounts = Boolean(serverCounts) && !colorFilter && !effectiveSearchQuery?.trim();
   const filterCounts = useMemo(() => {
     const counts: QuickNoteCounts["byFilter"] = {};
-    if (onCountsChange) {
-      const now = new Date();
-      for (const { value } of QUICK_NOTE_FILTERS) {
-        counts[value] = hook.filteredNotes.filter(note => matchesNoteFilter(note, value, colorFilter, now)).length;
-      }
+    if (!onCountsChange) return counts;
+    if (serverCounts && !colorFilter && !effectiveSearchQuery?.trim()) {
+      for (const { value } of QUICK_NOTE_FILTERS) counts[value] = serverCounts.byFilter[value] ?? 0;
+      return counts;
+    }
+    const now = new Date();
+    for (const { value } of QUICK_NOTE_FILTERS) {
+      counts[value] = hook.filteredNotes.filter(note => matchesNoteFilter(note, value, colorFilter, now)).length;
     }
     return counts;
-  }, [hook.filteredNotes, colorFilter, onCountsChange]);
+  }, [serverCounts, effectiveSearchQuery, hook.filteredNotes, colorFilter, onCountsChange]);
   const [isDragging, setIsDragging] = useState(false);
   const [draggedNoteId, setDraggedNoteId] = useState<string | null>(null);
   const [hoveredPriority, setHoveredPriority] = useState<number | null>(null);
@@ -104,7 +111,7 @@ export function QuickNotesList({
     if (!onCountsChange) return;
     const nextCounts = {
       filteredCount: visibleNotes.length,
-      totalCount: hook.notes.length,
+      totalCount: useServerCounts && serverCounts ? serverCounts.total : hook.notes.length,
       byFilter: filterCounts,
     };
     const previous = lastCounts.current;
@@ -113,7 +120,7 @@ export function QuickNotesList({
         QUICK_NOTE_FILTERS.every(({ value }) => previous.byFilter[value] === nextCounts.byFilter[value])) return;
     lastCounts.current = nextCounts;
     onCountsChange(nextCounts);
-  }, [visibleNotes.length, hook.notes.length, filterCounts, onCountsChange]);
+  }, [visibleNotes.length, hook.notes.length, useServerCounts, serverCounts, filterCounts, onCountsChange]);
 
   useEffect(() => {
     if (!onVisibleIdsChange) return;
@@ -361,6 +368,14 @@ export function QuickNotesList({
       />
   );
 
+  const loadMoreButton = hook.hasMore ? (
+    <div className="flex justify-center py-2">
+      <Button variant="outline" size="sm" disabled={hook.loadingMore} onClick={() => { void hook.loadMoreNotes(); }}>
+        {hook.loadingMore ? "Lädt …" : "Mehr laden"}
+      </Button>
+    </div>
+  ) : null;
+
   if (layout === "grid") {
     const byPriority = (a: QuickNote, b: QuickNote) =>
       (b.priority_level || 0) - (a.priority_level || 0) ||
@@ -449,6 +464,7 @@ export function QuickNotesList({
               <CollapsibleContent className="mt-2">{board(scheduled, true)}</CollapsibleContent>
             </Collapsible>
           )}
+          {loadMoreButton}
         </div>
         {dialogs}
       </>
@@ -562,6 +578,8 @@ export function QuickNotesList({
                 </Collapsible>
               </>
             )}
+
+            {loadMoreButton}
           </div>
         </DragDropContext>
       </ScrollArea>

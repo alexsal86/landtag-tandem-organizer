@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { useTenant } from "@/hooks/useTenant";
 import { getNotesRepository, type NotePatch } from "./repository";
+import { fetchNoteCounts, type NoteCounts } from "./api";
 
 export function useQuickNotesData(refreshTrigger?: number, active = true) {
   const { user } = useAuth();
@@ -19,6 +20,14 @@ export function useQuickNotesData(refreshTrigger?: number, active = true) {
     staleTime: 30_000, gcTime: 15 * 60_000, networkMode: "always", retry: false,
     refetchOnWindowFocus: true,
   });
+  // Zähler kommen aus einer eigenen, schlanken RPC: die geladene Seite kennt
+  // nicht alle Notizen (Stufe 2, docs/quick-notes/scaling.md).
+  const tenantId = currentTenant?.id ?? "";
+  const countsQuery = useQuery<NoteCounts>({
+    queryKey: [...repository.key, "counts"], enabled,
+    queryFn: ({ signal }) => fetchNoteCounts(tenantId, signal),
+    staleTime: 30_000, gcTime: 15 * 60_000, networkMode: "always", retry: false,
+  });
   useEffect(() => enabled ? repository.acquire() : undefined, [repository, enabled]);
   // External refresh requests remain compatible; ordinary mutations update one
   // cached note and never route through this full-list refresh.
@@ -31,9 +40,12 @@ export function useQuickNotesData(refreshTrigger?: number, active = true) {
     return repository.queue(input);
   }, networkMode: "always" });
   const loadNotes = useCallback(async () => { await client.invalidateQueries({ queryKey: repository.key }); }, [client, repository]);
+  const loadMore = useCallback(async () => repository.loadMore(), [repository]);
   return {
     notes: enabled ? query.data ?? [] : [], loading: enabled && query.isPending,
     error: query.error, sync, repository, loadNotes,
+    hasMore: sync.hasMore, loadingMore: sync.loadingMore, loadMore,
+    counts: countsQuery.data ?? null,
     setNotes: repository.setNotes,
     patchNote: patchMutation.mutateAsync,
     queueNote: queueMutation.mutateAsync,

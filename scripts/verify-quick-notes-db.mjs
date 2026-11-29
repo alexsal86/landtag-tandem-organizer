@@ -82,6 +82,9 @@ await db.exec(trashAndPurge); await db.exec(trashAndPurge);
 // Stufe 1: Quittungen, Papierkorb und Versionen begrenzen, Längen prüfen.
 const retentionAndLimits = await readFile(new URL('../supabase/migrations/20261128340000_quick_note_retention_and_limits.sql', import.meta.url), 'utf8');
 await db.exec(retentionAndLimits); await db.exec(retentionAndLimits);
+// Stufe 2: Keyset-Seiten und getrennte Zähler; die alte Liste bleibt unverändert.
+const keysetPagination = await readFile(new URL('../supabase/migrations/20261129090000_quick_note_keyset_pagination.sql', import.meta.url), 'utf8');
+await db.exec(keysetPagination); await db.exec(keysetPagination);
 let passed = 0;
 const test = async (name, work) => { await work(); passed++; console.log(`PASS ${name}`); };
 const actor = async user => db.exec(`reset role; set role authenticated; set test.uid='${user ?? ''}';`);
@@ -281,6 +284,79 @@ await test('Längengrenzen lehnen zu lange Titel und Inhalte ab, ohne zu kürzen
  assert.equal(await value(`select count(*)::int as value from quick_notes where id in ('${id(46)}','${id(47)}')`), 0);
  const boundary = await save({ note: id(48), op: id(110), create: true, title: 'T'.repeat(300), content: 'x'.repeat(100000) });
  assert.equal(boundary.title.length, 300); assert.equal(boundary.content.length, 100000);
+});
+await db.exec('reset role');
+await test('Seiten-RPC folgt dem Keyset-Cursor, die alte Liste bleibt vollständig', async () => {
+ // Acht zusätzliche aktive Notizen, gemischt angeheftet; eine ohne Anheft-Wert
+ // und eine mit fälliger Wiedervorlage für die Zähler.
+ const rows = [
+  [60, 'true', '2026-11-01T10:00:00Z'], [61, 'true', '2026-11-05T10:00:00Z'], [62, 'true', '2026-11-10T10:00:00Z'],
+  [63, 'false', '2026-11-25T10:00:00Z'], [64, 'false', '2026-11-22T10:00:00Z'], [65, 'false', '2026-11-20T10:00:00Z'],
+  [66, 'false', '2026-11-18T10:00:00Z'], [67, 'null', '2026-11-17T10:00:00Z'],
+ ];
+ await db.exec(`insert into quick_notes(id,user_id,tenant_id,title,content,is_pinned,created_at) values
+  ${rows.map(([n, pinned, created]) => `('${id(n)}','${a}','${t1}','Seite ${n}','x',${pinned},'${created}')`).join(',')}`);
+ await db.exec(`insert into quick_notes(id,user_id,tenant_id,title,content,follow_up_date) values('${id(68)}','${a}','${t1}','Fällig','x', now() - interval '1 day')`);
+ await actor(a);
+ const all = await list(t1);
+ assert.ok(all.length > 6, `Für die Seitentests sind zu wenige aktive Notizen geladen (${all.length})`);
+ const page = async (limit = 3, cursor = null) => JSON.parse(JSON.stringify(await value(
+   `select list_quick_notes_page('${t1}', ${limit}, ${cursor ? `'${JSON.stringify(cursor)}'::jsonb` : 'null'}) as value`)));
+ const pageIds = async (result) => result.notes.map(note => note.id);
+
+ const first = await page();
+ assert.equal(first.limit, 3);
+ assert.deepEqual(await pageIds(first), all.slice(0, 3).map(note => note.id));
+ assert.ok(first.next_cursor, 'Die erste Seite einer längeren Liste braucht einen Cursor');
+ assert.equal(first.next_cursor.id, all[2].id);
+ assert.equal(first.next_cursor.is_pinned, Boolean(all[2].is_pinned));
+ assert.equal(Date.parse(first.next_cursor.created_at), Date.parse(all[2].created_at));
+
+ const second = await page(3, first.next_cursor);
+ const firstIds = await pageIds(first);
+ const secondIds = await pageIds(second);
+ assert.deepEqual(secondIds, all.slice(3, 6).map(note => note.id));
+ assert.ok(secondIds.every(note => !firstIds.includes(note)), 'Seiten überlappen nicht');
+
+ // Alle Seiten ablaufen: jede Notiz genau einmal, in derselben Reihenfolge.
+ const walked = []; let cursor = null; let guard = 0;
+ do {
+  const result = await page(2, cursor);
+  walked.push(...(await pageIds(result)));
+  cursor = result.next_cursor;
+ } while (cursor && ++guard < 50);
+ assert.deepEqual(walked, all.map(note => note.id), 'Der Cursor lauft lückenlos durch alle Notizen');
+ assert.equal(new Set(walked).size, walked.length, 'Keine Notiz erscheint auf zwei Seiten');
+ assert.equal(cursor, null, 'Die letzte Seite liefert keinen Cursor');
+
+ // Grenzen und ungültige Cursor.
+ assert.equal((await page(0)).limit, 1);
+ assert.equal((await page(500)).limit, 200);
+ const wide = await page(500);
+ assert.deepEqual(await pageIds(wide), all.map(note => note.id));
+ assert.equal(wide.next_cursor, null);
+ await assert.rejects(value(`select list_quick_notes_page('${t1}', 3, '{"id":"${n1}","is_pinned":true}'::jsonb) as value`), /Ungültiger Cursor/);
+ await assert.rejects(value(`select list_quick_notes_page('${t1}', 3, '{"id":"${n1}","is_pinned":true,"created_at":"kein Datum"}'::jsonb) as value`), /Ungültiger Cursor/);
+ await assert.rejects(value(`select list_quick_notes_page('${t1}', 3, '"cursor"'::jsonb) as value`), /Ungültiger Cursor/);
+ assert.equal(await value(`select count(*)::int as value from pg_indexes where indexname = 'quick_notes_tenant_page_idx'`), 1,
+  'Der Teilindex für die Seitensortierung existiert');
+
+ // Fremder Mandant und fehlende Mitgliedschaft bleiben gesperrt.
+ await actor(c);
+ await assert.rejects(value(`select list_quick_notes_page('${t1}', 3) as value`), /Kein Zugriff/);
+ await assert.rejects(value(`select count_quick_notes('${t1}') as value`), /Kein Zugriff/);
+ await actor(a);
+
+ // Zähler kommen aus einer eigenen RPC und decken alle Seiten ab.
+ const counts = JSON.parse(JSON.stringify(await value(`select count_quick_notes('${t1}') as value`)));
+ assert.equal(counts.total, all.length, 'Der Gesamtzähler zählt alle aktiven Notizen, nicht nur die Seite');
+ assert.equal(counts.by_filter.all, all.length);
+ assert.equal(counts.by_filter.pinned, all.filter(note => note.is_pinned).length);
+ assert.equal(counts.by_filter.open + counts.by_filter.linked, all.length, 'Offen und Verknüpft teilen die Liste');
+ assert.ok(counts.by_filter.shared >= 1, 'Die geteilte Notiz zählt als geteilt');
+ assert.ok(counts.by_filter.due >= 1, 'Die fällige Wiedervorlage zählt als fällig');
+ assert.ok(counts.by_filter.stale >= 1, 'Die seit September unveränderte Notiz zählt als älter denn 30 Tage');
+ assert.ok(all.some(note => note.id === n3), 'Die alte Notiz bleibt in der Liste');
 });
 await db.exec(`reset role; create function test_reject_delete() returns trigger language plpgsql as $$ begin if new.deleted_at is not null then raise exception 'simulated final failure'; end if; return new; end $$;
 create trigger reject_delete before update on quick_notes for each row execute function test_reject_delete();`);

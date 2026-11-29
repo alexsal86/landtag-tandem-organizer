@@ -13,6 +13,7 @@ import { overlayWrites } from "@/features/quick-notes/overlay";
 import { summarizeNoteSync } from "@/features/quick-notes/syncStatus";
 import { classifyLocalDataKey, matrixCryptoStoreNames, planLocalDataPurge } from "@/features/privacy/localData";
 import { QUICK_NOTE_LIMITS, noteLengthError, planVersionRetention } from "@/features/quick-notes/limits";
+import { NOTE_PAGE_SIZE, appendNotePage, noteCursorOf, parseNoteCursor } from "@/features/quick-notes/pagination";
 import { DRAFT_MAX_AGE_MS, SNAPSHOT_MAX_AGE_MS, createSnapshot, draftStorageKey, isRetentionExpired, parseDraft, parseSnapshot, planLocalPurge } from "@/features/quick-notes/localRetention";
 
 export const quickNoteLifecycleScenario: TestScenario = {
@@ -140,6 +141,61 @@ export const quickNoteLifecycleScenario: TestScenario = {
             ? "Versionen bleiben auf 20 bzw. 90 Tage begrenzt (neueste immer), Titel und Inhalt haben feste Obergrenzen."
             : `Aufbewahrung oder Längen weichen ab: ${failedChecks.join(", ")}.`,
           details: { checks, oldPlan, recentPlan },
+        };
+      },
+    },
+    {
+      id: "quick-note-pagination", label: "Notizen: Seiten folgen dem Keyset-Cursor ohne Lücken", kind: "logic",
+      run: async () => {
+        // Dieselbe Reihenfolge wie list_quick_notes_page: angeheftet, dann neueste, dann ID.
+        const order = (left: { id: string; is_pinned: boolean; created_at: string }, right: typeof left) =>
+          Number(right.is_pinned) - Number(left.is_pinned)
+          || Date.parse(right.created_at) - Date.parse(left.created_at)
+          || right.id.localeCompare(left.id);
+        const notes = [
+          { id: "a1", is_pinned: false, created_at: "2026-11-20T10:00:00.000Z" },
+          { id: "p1", is_pinned: true, created_at: "2026-11-01T10:00:00.000Z" },
+          { id: "p2", is_pinned: true, created_at: "2026-11-05T10:00:00.000Z" },
+          { id: "a2", is_pinned: false, created_at: "2026-11-25T10:00:00.000Z" },
+          { id: "a3", is_pinned: false, created_at: "2026-11-22T10:00:00.000Z" },
+          { id: "p3", is_pinned: true, created_at: "2026-11-10T10:00:00.000Z" },
+          { id: "a4", is_pinned: false, created_at: "2026-11-18T10:00:00.000Z" },
+        ];
+        const ordered = [...notes].sort(order);
+        const first = ordered.slice(0, 3);
+        const cursor = noteCursorOf(first[first.length - 1]);
+        const second = ordered.filter(note => order(note, cursor) > 0).slice(0, 3);
+        const third = ordered.filter(note => order(note, second[2] ?? cursor) > 0);
+        const asNotes = (rows: typeof notes) => rows.map(row => ({
+          id: row.id, created_at: row.created_at, is_pinned: row.is_pinned,
+        })) as unknown as QuickNote[];
+        const merged = appendNotePage(asNotes(first), [...asNotes(first), ...asNotes(second)]);
+        const checks = {
+          pageSizeIsFifty: NOTE_PAGE_SIZE === 50,
+          pinnedFirst: first.map(note => note.id).join(",") === "p3,p2,p1",
+          cursorIsLastRow: cursor.id === "p1" && cursor.is_pinned === true
+            && cursor.created_at === "2026-11-01T10:00:00.000Z",
+          nextPageContinues: second.map(note => note.id).join(",") === "a2,a3,a1",
+          noOverlap: second.every(note => !first.some(previous => previous.id === note.id)),
+          allPagesCoverAll: [...first, ...second, ...third].map(note => note.id).sort().join(",") === notes.map(note => note.id).sort().join(","),
+          duplicateDropped: merged.length === first.length + second.length
+            && merged.map(note => note.id).join(",") === "p3,p2,p1,a2,a3,a1",
+          cursorRoundTrip: JSON.stringify(parseNoteCursor(noteCursorOf(first[0]))) === JSON.stringify(noteCursorOf(first[0])),
+          invalidCursorsRejected: parseNoteCursor(null) === null
+            && parseNoteCursor("p1") === null
+            && parseNoteCursor({ id: "p1", is_pinned: true }) === null
+            && parseNoteCursor({ id: "p1", is_pinned: "true", created_at: "2026-11-01T10:00:00.000Z" }) === null
+            && parseNoteCursor({ id: "p1", is_pinned: true, created_at: "kein Datum" }) === null,
+          lastPageHasNoCursor: parseNoteCursor(undefined) === null,
+        };
+        const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        const ok = failedChecks.length === 0;
+        return {
+          ok,
+          message: ok
+            ? "Seiten folgen dem Cursor aus Anheftung, Zeitpunkt und ID: keine Lücken, keine Doppelten, ungültige Cursor werden abgewiesen."
+            : `Keyset-Pagination weicht ab: ${failedChecks.join(", ")}.`,
+          details: { checks, first, second, third, cursor },
         };
       },
     },

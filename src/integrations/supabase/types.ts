@@ -21148,8 +21148,16 @@ export type Database = {
         Args: { _deputy_view?: boolean; _tenant: string }
         Returns: Json
       }
+      count_quick_notes: {
+        Args: { p_tenant_id: string }
+        Returns: Json
+      }
       list_quick_notes: {
         Args: { p_note_id?: string; p_tenant_id: string }
+        Returns: Json
+      }
+      list_quick_notes_page: {
+        Args: { p_cursor?: Json; p_limit?: number; p_tenant_id: string }
         Returns: Json
       }
       list_task_deputy_ids: { Args: { p_tenant_id: string }; Returns: string[] }

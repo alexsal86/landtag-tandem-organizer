@@ -5,10 +5,14 @@ Wachstum, Pagination, Aufbewahrung und Suche: [scaling.md](./scaling.md).
 ## Behavior
 
 - TanStack Query shares a cache keyed by authenticated user and selected tenant.
-  `list_quick_notes` returns the active own/shared notes and display metadata in one
-  request. Metadata actions optimistically patch one cached note and roll back
-  that note on failure. Realtime reads only the changed note; sharing changes,
-  reconnects and explicit external refreshes revalidate access.
+  `list_quick_notes_page` returns the active own/shared notes and display metadata
+  in 50-note keyset pages; “Mehr laden” appends the next page, and filter counters
+  come from `count_quick_notes` (all active notes, not just the loaded pages).
+  `list_quick_notes` stays unlimited for single-note reads in the editor and the
+  conflict rebase, so no existing caller loses notes. Metadata actions
+  optimistically patch one cached note and roll back that note on failure.
+  Realtime reads only the changed note; sharing changes, reconnects and explicit
+  external refreshes revalidate access and reload the pages already shown.
 - Creation, text edits and metadata changes (priority, colour, follow-up date,
   pinning, archiving, trash) commit to an IndexedDB outbox first and reach the
   server through `save_quick_note` or `update_quick_note`. They sync on connection

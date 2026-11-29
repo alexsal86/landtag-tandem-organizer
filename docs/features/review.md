@@ -8,12 +8,14 @@ Dieser Bericht trennt **eindeutig nachweisbare Inkonsistenzen** von **heuristisc
 
 Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie werden hier nicht dupliziert. Dieser Bericht listet die verbleibenden Review-Hinweise und Prüfkandidaten.
 
-- Review-Hinweise: **2**
-- Nicht zugeordnete Objekte: **6**, davon ohne Ausnahme: **2**
+- Review-Hinweise: **4**
+- Nicht zugeordnete Objekte: **8**, davon ohne Ausnahme: **4**
 
 ### Review-Hinweise
 
 - Prüfkandidat ohne Funktionszuordnung (rpc): insert_sample_contacts
+- Prüfkandidat ohne Funktionszuordnung (rpc): private.case_item_access_selftest
+- Prüfkandidat ohne Funktionszuordnung (rpc): private.notification_delivery_health_rows
 - Prüfkandidat ohne Funktionszuordnung (rpc): storage_folder_uuid
 
 ## Funktionen ohne zugeordneten Test (85)
@@ -346,10 +348,11 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Verknüpfungs-, Jour-fixe- und Besprechungspfade schreiben weiterhin direkt auf erlaubte Spalten, weil sie unter Invoker-RLS laufen müssen; sie können Inhalt, Eigentümer, Mandant und Revision nicht ändern.
 - Der Papierkorb setzt deleted_at und permanent_delete_at als schmales Spaltenupdate; update_quick_note nimmt nur aktive Notizen an. Wiederherstellen und Friständern im Archiv nutzen deshalb die Spaltenrechte, endgültig löscht nur purge_quick_note_with_links (eigene Notiz im Papierkorb, Verknüpfungen bleiben).
 - Versionshistorie und Schreibquittungen sind für Clients nur lesbar; schreiben darf sie ausschließlich die SECURITY-DEFINER-Funktion save_quick_note.
+- Pagination ist Keyset, kein Offset: Anheften verschiebt Zeilen über Seitengrenzen, der Cursor bleibt stabil, und bis zum Neuladen kann eine Notiz auf zwei Seiten auftauchen. Filter und Suche gelten nur für die geladenen Seiten; die Zähler aus count_quick_notes zählen dagegen alle aktiven Notizen.
 - Das Szenario prüft den Lebenszyklus, nicht jede Teilen-Variante.
 - Die Meldungstypen note_follow_up und quick_note_shared werden je Mandant per Migration nachgezogen und für neue Mandanten per Tenant-Trigger angelegt; der Selbsttest prüft nur den aktuellen Mandanten.
 - Freigabe-Meldungen entstehen per Trigger auf quick_note_shares im Mandanten der Notiz. Erwähnungen in Vorgangs-Interaktionen meldet der Trigger auf case_item_interactions ebenfalls dort, wo der Vorgang liegt.
-- Wachstum: list_quick_notes lädt alle aktiven Notizen ohne Pagination, und die Notizsuche filtert im Client. Stufe 1 (Aufbewahrung, Papierkorb-Leerung, Längen) ist umgesetzt; Stufen 0, 2 und 3 stehen in docs/quick-notes/scaling.md noch aus.
+- Wachstum: Die Liste lädt 50er-Seiten über list_quick_notes_page und einen Keyset-Cursor; list_quick_notes bleibt ohne Limit für Einzelnotiz-Aufrufe. Filterzähler kommen aus count_quick_notes, Filter und Suche wirken aber weiterhin nur auf die geladenen Seiten. Stufen 0, 1.5 und 3 stehen in docs/quick-notes/scaling.md noch aus.
 
 ### `quicknotes.retention`
 
@@ -969,11 +972,13 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 - Keine.
 
-### Datenbankfunktionen ohne Zuordnung (2)
+### Datenbankfunktionen ohne Zuordnung (4)
 
 Diese Liste ist heuristisch gefiltert (technische Präfixe gelten als Hilfsfunktionen). Sie ist ein Prüfauftrag, keine automatische Aussage über Verwaistheit.
 
 - `insert_sample_contacts` (supabase/migrations/20250725220743-5efa0a86-327e-45df-a74c-0bf535959ecc.sql)
+- `private.case_item_access_selftest` (supabase/migrations/20261128235016_9d52057e-c4b6-47b6-8507-c36764abcca7.sql)
+- `private.notification_delivery_health_rows` (supabase/migrations/20261128235500_dfc9fdad-8221-4c19-92b5-47f2ff968a4b.sql)
 - `storage_folder_uuid` (src/integrations/supabase/types.ts)
 
 ### Registrierte Selbsttests ohne Funktionszuordnung (0)

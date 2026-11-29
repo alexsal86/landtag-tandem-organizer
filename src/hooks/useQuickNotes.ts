@@ -26,7 +26,7 @@ export function useQuickNotes(refreshTrigger?: number, controlledSearchQuery?: s
   const { currentTenant } = useTenant();
 
   const data = useQuickNotesData(refreshTrigger);
-  const { notes, loading, loadNotes, repository } = data;
+  const { notes, loading, loadNotes, repository, counts } = data;
   const [internalSearchQuery, setInternalSearchQuery] = useState("");
   const [expandedNotes, setExpandedNotes] = useState<Set<string>>(new Set());
   const [expandedDetails, setExpandedDetails] = useState<Set<string>>(new Set());
@@ -87,6 +87,7 @@ export function useQuickNotes(refreshTrigger?: number, controlledSearchQuery?: s
     expandedNotes, expandedDetails, followUpExpanded, setFollowUpExpanded,
     scheduledFollowUpsExpanded, setScheduledFollowUpsExpanded,
     toggleNoteExpand, toggleDetailsExpand, loadNotes, patchNote: data.patchNote,
+    noteCounts: counts, hasMore: data.hasMore, loadingMore: data.loadingMore, loadMoreNotes: data.loadMore,
     toggleChecklist: (id: string, index: number) => repository.toggleChecklist(id, index),
   };
 }

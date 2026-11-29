@@ -3,7 +3,8 @@ import { QueryClient } from "@tanstack/react-query";
 import type { Database } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import { getErrorMessage } from "@/utils/errorHandler";
-import { fetchNotes, isNetworkError, parseNote, sendWrite } from "./api";
+import { fetchNotes, fetchNotesPage, isNetworkError, parseNote, sendWrite } from "./api";
+import { NOTE_PAGE_SIZE, appendNotePage, type NoteCursor } from "./pagination";
 import { noteStorage, scopeKey, type NoteScope, type NoteWrite } from "./storage";
 import { overlayWrites } from "./overlay";
 import { noteLengthError } from "./limits";
@@ -13,12 +14,22 @@ export { overlayWrites };
 
 export const notesKey = (scope: NoteScope) => ["quick-notes", scope.userId, scope.tenantId] as const;
 export type NotePatch = Database["public"]["Tables"]["quick_notes"]["Update"];
-export type SyncState = { writes: NoteWrite[]; online: boolean; syncing: boolean; error: string | null };
+export type SyncState = {
+  writes: NoteWrite[]; online: boolean; syncing: boolean; error: string | null;
+  /** Es gibt eine weitere Seite über den Keyset-Cursor (Stufe 2). */
+  hasMore: boolean;
+  loadingMore: boolean;
+};
 export class QuickNotesRepository {
   readonly key;
   private scopeId;
   private listeners = new Set<() => void>();
-  private state: SyncState = { writes: [], online: navigator.onLine, syncing: false, error: null };
+  private state: SyncState = { writes: [], online: navigator.onLine, syncing: false, error: null, hasMore: false, loadingMore: false };
+  // Geladene Seiten und Cursor der letzten Zeile; ein Neuladen holt genau so
+  // viele Seiten wie zuvor, damit „Mehr laden“ bei Fensterfokus nicht springt.
+  private pages = 1;
+  private cursor: NoteCursor | null = null;
+  private loadingMore = false;
   private running: Promise<void> | null = null;
   private refs = 0;
   private stop?: () => void;
@@ -64,7 +75,7 @@ export class QuickNotesRepository {
       return overlayWrites(cached ?? [], writes, this.scope);
     }
     try {
-      const notes = await fetchNotes(this.scope.tenantId, undefined, signal);
+      const notes = await this.readPages(signal);
       let writes: NoteWrite[] = [];
       try { writes = await this.refreshWrites(); } catch (error) { this.emit({ error: getErrorMessage(error) }); }
       const existing = this.getNotes();
@@ -85,6 +96,60 @@ export class QuickNotesRepository {
       const cached = await noteStorage.readSnapshot(this.scopeId);
       this.emit({ error: "Verbindung unterbrochen. Angezeigt werden lokal gespeicherte Notizen." });
       return overlayWrites(cached ?? [], await this.refreshWrites(), this.scope);
+    }
+  }
+  /** Holt so viele Seiten, wie zuvor geladen waren; die erste Seite immer. */
+  private async readPages(signal?: AbortSignal) {
+    const target = Math.max(1, this.pages);
+    let notes: QuickNote[] = [];
+    let cursor: NoteCursor | null = null;
+    let fetched = 0;
+    let hasMore = false;
+    do {
+      const page = await fetchNotesPage(this.scope.tenantId, { limit: NOTE_PAGE_SIZE, cursor }, signal);
+      notes = appendNotePage(notes, page.notes);
+      cursor = page.nextCursor;
+      hasMore = Boolean(cursor);
+      fetched += 1;
+    } while (hasMore && fetched < target);
+    this.pages = Math.max(1, fetched);
+    this.cursor = cursor;
+    this.emit({ hasMore });
+    return notes;
+  }
+  /**
+   * Lädt die nächste Seite hinter dem Cursor der letzten Zeile. Anheften kann
+   * Zeilen über die Seitengrenze schieben – der Cursor bleibt trotzdem stabil,
+   * weil er an den Werten hängt, nicht am Offset.
+   */
+  async loadMore() {
+    if (!navigator.onLine) {
+      this.emit({ error: "Weitere Notizen brauchen eine Verbindung." });
+      return 0;
+    }
+    if (this.loadingMore || !this.state.hasMore) return 0;
+    this.loadingMore = true;
+    this.emit({ loadingMore: true });
+    try {
+      const page = await fetchNotesPage(this.scope.tenantId, { limit: NOTE_PAGE_SIZE, cursor: this.cursor });
+      this.cursor = page.nextCursor;
+      this.pages += 1;
+      const writes = await this.refreshWrites().catch(() => this.state.writes);
+      let added = 0;
+      this.setNotes(old => {
+        const merged = appendNotePage(old, overlayWrites(page.notes, writes, this.scope));
+        added = merged.length - old.length;
+        return merged;
+      });
+      await this.persist();
+      this.emit({ hasMore: Boolean(this.cursor), error: null });
+      return added;
+    } catch (error) {
+      this.emit({ error: `Weitere Notizen nicht geladen: ${getErrorMessage(error)}` });
+      return 0;
+    } finally {
+      this.loadingMore = false;
+      this.emit({ loadingMore: false });
     }
   }
   async removeCachedNote(id: string) {

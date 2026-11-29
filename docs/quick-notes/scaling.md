@@ -1,16 +1,17 @@
 # Notizen: Wachstum, Pagination und Suche
 
-Status: **Stufe 1 (1.1–1.4) umgesetzt** (Stand 28.11.2026); Stufe 0, 1.5, 2
-und 3 sind offen. Dieses Dokument legt Zielwerte, Auslöser und die Reihenfolge
-fest. Der Umsetzungsstand steht je Stufe dabei.
+Status: **Stufe 1 (1.1–1.4) und Stufe 2 umgesetzt** (Stand 29.11.2026);
+Stufe 0, 1.5 und 3 sind offen. Dieses Dokument legt Zielwerte, Auslöser und die
+Reihenfolge fest. Der Umsetzungsstand steht je Stufe dabei.
 
 ## 1. Ist-Zustand (aus dem Code belegt)
 
 | Bereich | Verhalten heute | Fundstelle |
 | --- | --- | --- |
-| Aktive Liste | Ein `jsonb` mit **allen** aktiven Notizen des Mandanten. Je Zeile drei Unterabfragen (Eigentümerprofil, Besprechung, Freigaben + Anzahl). `order by is_pinned desc, created_at desc`, **kein `limit`**. | `list_quick_notes` in `20261104220000_quick_notes_tenants_and_sync.sql` |
-| Index | `quick_notes_tenant_active (tenant_id, updated_at desc)` passt nicht zur Sortierung der Liste. | ebd. |
-| Client | Eine Abfrage, `staleTime` 30 s, `gcTime` 15 min, Refetch bei Fensterfokus; Realtime aktualisiert einzelne Notizen. | `useQuickNotesData.ts` |
+| Aktive Liste | Seit Stufe 2 liefert `list_quick_notes_page` 50er-Seiten über einen Keyset-Cursor (`is_pinned desc, created_at desc, id desc`). `list_quick_notes` bleibt ohne Limit für Einzelnotiz-Aufrufe (Editor, Konflikt-Rebase) und liefert weiterhin alle aktiven Notizen in derselben Zeilenform. | `20261129090000_quick_note_keyset_pagination.sql` |
+| Zähler | `count_quick_notes` zählt Alle/Angeheftet/Fällig/Geteilt/Offen/Verknüpft/Älter als 30 Tage über **alle** aktiven Notizen; die geladene Seite taugt nicht als Zählquelle. | ebd. |
+| Index | `quick_notes_tenant_page_idx (tenant_id, coalesce(is_pinned,false) desc, created_at desc, id desc) where deleted_at is null and not coalesce(is_archived,false)`; `quick_notes_tenant_active (tenant_id, updated_at desc)` bleibt für Papierkorb-/Archivsichten. | ebd. |
+| Client | Seitenweise Abfrage mit „Mehr laden“, `staleTime` 30 s, `gcTime` 15 min, Refetch bei Fensterfokus lädt genau die zuvor geladenen Seiten; Realtime aktualisiert einzelne Notizen. | `useQuickNotesData.ts`, `QuickNotesList.tsx` |
 | Inhaltsänderungen | Autosave nach 1,2 s Inaktivität; jede Änderung an `title`/`content` schreibt eine **vollständige** Versionszeile. | `useQuickNoteEditor.ts`, `save_quick_note` |
 | Versionen | Aufbewahrung seit Stufe 1: letzte 20 je Notiz und alles der letzten 90 Tage, neueste immer; täglicher Lauf. | `20261128340000_quick_note_retention_and_limits.sql` |
 | Schreibquittungen | Eine Zeile je Vorgang; `result` enthält weiterhin die ganze Notiz. Seit Stufe 1 löscht ein täglicher Lauf alles älter als 30 Tage; Index auf `created_at`. | ebd. |
@@ -134,7 +135,7 @@ end $$;
 -- cron: täglich 03:15 bzw. 03:25, nur wenn pg_extension 'pg_cron' vorhanden ist
 ```
 
-### Stufe 2 – Pagination · Aufwand M · Umsetzung: offen
+### Stufe 2 – Pagination · Aufwand M · Umsetzung: umgesetzt (29.11.2026)
 
 - **Keyset statt Offset.** Sortierschlüssel `(is_pinned desc, created_at desc,
   id desc)`; Cursor sind die drei Werte der letzten Zeile. Offset-Pagination
@@ -155,6 +156,21 @@ end $$;
   Der Cursor bleibt trotzdem stabil, weil er an den Werten hängt, nicht am
   Offset; einzelne Notizen können zwischen zwei Seiten erscheinen, bis neu
   geladen wird.
+
+**Umsetzung (29.11.2026):** `20261129090000_quick_note_keyset_pagination.sql`
+legt den Teilindex, die Zeilenfunktion `quick_note_list_row` (beide Listen-RPCs
+nutzen sie, damit die Zeilenform nicht auseinanderläuft),
+`list_quick_notes_page(p_tenant_id, p_limit default 50, p_cursor jsonb default
+null)` und `count_quick_notes(p_tenant_id)` an. `list_quick_notes` behält
+Signatur und vollständigen Rückgabewert ohne Limit; nur die Sortierung nutzt
+jetzt `coalesce(is_pinned,false)`, damit Altbestand ohne Anheft-Wert nicht vor
+angehefteten Notizen landet. Die Seitengröße ist auf 1–200 begrenzt, ein
+ungültiger Cursor wird mit `22023` abgewiesen. Der Client lädt 50er-Seiten,
+zeigt am Listenende „Mehr laden“ und bezieht die Filterzähler aus
+`count_quick_notes`. Filter und Suche wirken weiterhin auf die geladenen Seiten;
+seitenübergreifende Suche ist Stufe 3. Der PGlite-Harness prüft den vollständigen
+Seitendurchlauf (lückenlos, ohne Doppelte), die Cursor-Werte, die Grenzen, die
+Zähler und dass fremde Mandanten gesperrt bleiben.
 
 ### Stufe 3 – Leichte Liste und serverseitige Volltextsuche · Aufwand M/L · Umsetzung: offen
 
@@ -203,6 +219,11 @@ end $$;
 - **Stufe 2**: `explain (analyze, buffers)` für die erste und eine tiefe Seite;
   Nachweis, dass der neue Index genutzt wird und keine Sortierung im Speicher
   stattfindet. Nutzlast der Antwort messen (Byte-Größe der ersten Seite).
+  Im PGlite-Harness nachgewiesen: Existenz des Teilindex, lückenloser
+  Seitendurchlauf über den Cursor, Abwesenheit von Doppelten, Cursor-Grenzen und
+  Zählerdeckung. **Nicht** nachgewiesen: die Indexnutzung im Ausführungsplan –
+  dafür fehlen in der Cloud-Umgebung echte Mandantendaten und ein
+  `explain (analyze)` auf Produktionsgröße; das bleibt Teil der Stufe-0-Messung.
 - **Stufe 3**: Trefferquote gegen einen festen Fragensatz, `explain` für den
   GIN-Index, und ein Selbsttest-Schritt, der eine Suche im Mandanten gegen
   Freigaben und fremde Mandanten prüft.

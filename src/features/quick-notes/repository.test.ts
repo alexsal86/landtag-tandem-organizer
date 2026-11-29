@@ -4,14 +4,14 @@ import { QuickNotesRepository, notesKey, overlayWrites } from "./repository";
 import type { QuickNote } from "./types";
 import type { NoteWrite } from "./storage";
 import { noteStorage } from "./storage";
-import { fetchNotes, sendWrite } from "./api";
+import { fetchNotes, fetchNotesPage, sendWrite } from "./api";
 
 const mocks = vi.hoisted(() => ({ rpc: vi.fn(), channel: vi.fn(), removeChannel: vi.fn() }));
 vi.mock("./storage", () => ({
   scopeKey: (scope: { userId: string; tenantId: string }) => `${scope.userId}:${scope.tenantId}`,
   noteStorage: { writes: vi.fn(), putWrite: vi.fn(), completeWrite: vi.fn(), deleteWrite: vi.fn(), readSnapshot: vi.fn(), writeSnapshot: vi.fn(), removeSnapshot: vi.fn() },
 }));
-vi.mock("./api", () => ({ fetchNotes: vi.fn(), sendWrite: vi.fn(), parseNote: (value: unknown) => value, isNetworkError: (error: unknown) => error instanceof TypeError }));
+vi.mock("./api", () => ({ fetchNotes: vi.fn(), fetchNotesPage: vi.fn(), sendWrite: vi.fn(), parseNote: (value: unknown) => value, isNetworkError: (error: unknown) => error instanceof TypeError }));
 vi.mock("@/integrations/supabase/client", () => {
   const query = { update: () => query, eq: () => query, select: () => query, single: mocks.single };
   return { supabase: { from: () => query, rpc: mocks.rpc, channel: mocks.channel, removeChannel: mocks.removeChannel } };
@@ -38,6 +38,7 @@ beforeEach(() => {
   vi.mocked(noteStorage.writeSnapshot).mockImplementation(async (key, notes) => { snapshots.set(key, clone(notes)); });
   vi.mocked(noteStorage.removeSnapshot).mockImplementation(async key => { snapshots.delete(key); });
   vi.mocked(fetchNotes).mockResolvedValue([base]);
+  vi.mocked(fetchNotesPage).mockResolvedValue({ notes: [base], nextCursor: null });
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(notesKey(scope), [base]);
   repo = new QuickNotesRepository(scope, client);
@@ -121,7 +122,7 @@ describe("offline notes and sync", () => {
   });
   it("discards cached server content after a confirmed authorization error", async () => {
     snapshots.set("user:tenant", [base]); connected = true;
-    vi.mocked(fetchNotes).mockRejectedValueOnce({ message: "Kein Zugriff", code: "42501" });
+    vi.mocked(fetchNotesPage).mockRejectedValueOnce({ message: "Kein Zugriff", code: "42501" });
     await expect(repo.read()).rejects.toMatchObject({ code: "42501" });
     expect(repo.getNotes()).toEqual([]); expect(snapshots.has("user:tenant")).toBe(false);
   });
