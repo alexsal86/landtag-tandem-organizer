@@ -32,10 +32,8 @@ describe('useLoginCustomization', () => {
       accent_color: '#E6007E',
       tagline: 'Ihre politische Arbeit. Organisiert.',
       welcome_text: 'Willkommen bei LandtagsOS',
-      registration_enabled: true,
       password_reset_enabled: true,
     };
     expect(defaults.primary_color).toBe('#57ab27');
-    expect(defaults.registration_enabled).toBe(true);
   });
 });

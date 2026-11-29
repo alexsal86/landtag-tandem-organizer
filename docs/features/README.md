@@ -8,7 +8,7 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 
 | Kennzahl | Wert |
 |---|---:|
-| Erfasste Funktionen | 285 |
+| Erfasste Funktionen | 286 |
 | Funktionsbereiche | 16 |
 | Unterbereiche | 115 |
 | Implementiert | 281 |
@@ -17,13 +17,13 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | Potenziell verwaist | 0 |
 | Prüfkandidaten (offene Punkte) | 55 |
 | Funktionen mit Selbsttest | 160 |
-| Funktionen mit Unit-Test | 76 |
+| Funktionen mit Unit-Test | 77 |
 | Funktionen mit Integrationstest | 7 |
 | Funktionen mit Browser-Test | 4 |
 | Funktionen mit Security-Test | 1 |
 | Funktionen ohne zugeordneten Test | 82 |
-| Funktionen ohne Dokumentationsverweis | 174 |
-| Funktionen mit bekannten Einschränkungen | 113 |
+| Funktionen ohne Dokumentationsverweis | 175 |
+| Funktionen mit bekannten Einschränkungen | 114 |
 | Nicht nachweisbar eingebundene Funktionen | 1 |
 | Technische Zuordnungen | 1534 |
 
@@ -39,7 +39,7 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | [Externe Schnittstellen](./schnittstellen.md) | 7 | 10 | 10 | 6 | 5 |
 | [Jour fixe, Dossiers & Themen](./organisation.md) | 5 | 19 | 18 | 10 | 16 |
 | [Kontakte & Netzwerk](./kontakte.md) | 10 | 16 | 16 | 0 | 12 |
-| [Meine Arbeit & Benachrichtigungen](./arbeitsbereich.md) | 9 | 19 | 18 | 4 | 11 |
+| [Meine Arbeit & Benachrichtigungen](./arbeitsbereich.md) | 9 | 20 | 18 | 4 | 12 |
 | [Mitarbeit, Personal & Zeit](./mitarbeit.md) | 5 | 20 | 20 | 3 | 14 |
 | [Redaktion, News & Chat](./kommunikation.md) | 5 | 14 | 14 | 10 | 9 |
 | [Termine, Anfragen & Briefings](./termine.md) | 8 | 17 | 17 | 4 | 11 |
@@ -56,7 +56,7 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | administrativ | 26 |
 | automatisiert | 21 |
 | integration | 27 |
-| sicherheit | 17 |
+| sicherheit | 18 |
 | technisch | 4 |
 
 ## Implementierungsstatus
@@ -68,7 +68,7 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | deaktiviert | 0 |
 | verwaist | 0 |
 | veraltet | 2 |
-| entfernt | 0 |
+| entfernt | 1 |
 | unklar | 0 |
 
 ## Einbindungsstatus
@@ -81,14 +81,14 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | Feature Flag | 1 |
 | ohne Einbindung | 1 |
 | ungeprüft | 0 |
-| nicht anwendbar | 3 |
+| nicht anwendbar | 4 |
 
 ## Testabdeckung
 
 | Abdeckung | Funktionen |
 |---|---:|
 | Selbsttest | 137 |
-| Unit-Test | 43 |
+| Unit-Test | 44 |
 | Integrationstest | 5 |
 | Browser-Test | 0 |
 | Security-Test | 1 |

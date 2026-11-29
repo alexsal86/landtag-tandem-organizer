@@ -38,7 +38,6 @@ declare module '@supabase/supabase-js' {
     getSession(): Promise<{ data: { session: Session | null }; error: AuthError | null }>;
     updateUser(attributes: Record<string, unknown>): Promise<{ data: { user: User | null }; error: AuthError | null }>;
     signInWithPassword(credentials: { email: string; password: string }): Promise<AuthTokenResponsePassword>;
-    signUp(credentials: { email: string; password: string; options?: { emailRedirectTo?: string; data?: Record<string, unknown> } }): Promise<AuthResponse>;
     signOut(options?: { scope?: 'global' | 'local' | 'others' }): Promise<{ error: AuthError | null }>;
     onAuthStateChange(callback: (event: AuthChangeEvent, session: Session | null) => void): {
       data: { subscription: Subscription };
@@ -50,7 +49,10 @@ declare module '@supabase/supabase-js' {
       verify(params: Record<string, unknown>): Promise<unknown>;
       unenroll(params: Record<string, unknown>): Promise<unknown>;
       listFactors(): Promise<MFAListFactorsResponse>;
-      getAuthenticatorAssuranceLevel(): Promise<unknown>;
+      getAuthenticatorAssuranceLevel(): Promise<
+        | { data: { currentLevel: 'aal1' | 'aal2' | null; nextLevel: 'aal1' | 'aal2' | null }; error: null }
+        | { data: null; error: AuthError }
+      >;
       challengeAndVerify(params: { factorId: string; code: string }): Promise<{ data: object | null; error: AuthError | null }>;
       [key: string]: unknown;
     };

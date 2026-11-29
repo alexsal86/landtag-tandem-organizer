@@ -1,20 +1,18 @@
 import { useState, useEffect } from "react";
 import type { FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Loader2 } from "lucide-react";
-import { useToast } from "@/components/ui/use-toast";
 import { useLoginCustomization } from "@/hooks/useLoginCustomization";
 import { logAuditEvent, AuditActions } from "@/hooks/useAuditLog";
 import { useFavicon } from "@/hooks/useFavicon";
-import { notify } from "@/lib/notify";
+import { getLoginDestination } from "@/router/loginDestination";
 
 type AuthError = { message: string };
 type MFAFactor = { id?: string; status?: string };
@@ -24,10 +22,6 @@ type VerifiedMfaFactor = MFAFactor & { status: "verified" };
 const isVerifiedFactor = (factor: MFAFactor): factor is VerifiedMfaFactor => factor.status === "verified";
 
 const getAuthErrorMessage = (error: AuthError): string => {
-  if (error.message.includes("User already registered")) {
-    return "Diese E-Mail-Adresse ist bereits registriert. Bitte versuchen Sie sich anzumelden.";
-  }
-
   if (error.message.includes("Invalid login credentials")) {
     return "Ungültige Anmeldedaten. Bitte überprüfen Sie E-Mail und Passwort.";
   }
@@ -38,71 +32,61 @@ const getAuthErrorMessage = (error: AuthError): string => {
 const Auth = (): React.JSX.Element => {
   const [email, setEmail] = useState<string>("");
   const [password, setPassword] = useState<string>("");
-  const [displayName, setDisplayName] = useState<string>("");
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string>("");
   const [showMfaChallenge, setShowMfaChallenge] = useState<boolean>(false);
   const [mfaCode, setMfaCode] = useState<string>("");
   const [factorId, setFactorId] = useState<string>("");
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const destination = getLoginDestination(searchParams.get("redirect"));
   const { customization, isLoading: customLoading } = useLoginCustomization();
 
   useFavicon(customization.logo_url ?? undefined);
 
-  useEffect((): void => {
+  useEffect(() => {
+    let active = true;
+
     const checkUser = async (): Promise<void> => {
       const {
         data: { session },
         error: sessionError,
       }: { data: { session: Session | null }; error: AuthError | null } = await supabase.auth.getSession();
 
+      if (!active) return;
       if (sessionError) {
         setError(sessionError.message);
         return;
       }
+      if (!session) return;
 
-      if (session) {
-        navigate("/");
+      const { data, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (!active) return;
+      if (assuranceError) {
+        setError(assuranceError.message);
+        return;
       }
+      if (data.nextLevel === "aal2" && data.currentLevel !== "aal2") {
+        const { data: factors, error: factorsError } = await supabase.auth.mfa.listFactors();
+        if (!active) return;
+        const factor = (factors?.all ?? []).find(isVerifiedFactor);
+        if (factorsError || !factor?.id) {
+          setError(factorsError?.message ?? "Es wurde kein MFA-Faktor gefunden.");
+          return;
+        }
+        setFactorId(factor.id);
+        setShowMfaChallenge(true);
+        return;
+      }
+
+      navigate(destination, { replace: true });
     };
 
     void checkUser();
-  }, [navigate]);
-
-  const handleSignUp = async (e: FormEvent<HTMLFormElement>): Promise<void> => {
-    e.preventDefault();
-    setLoading(true);
-    setError("");
-
-    const redirectUrl = `${window.location.origin}/`;
-
-    const { error: signUpError } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        emailRedirectTo: redirectUrl,
-        data: {
-          display_name: displayName,
-        },
-      },
-    });
-
-    setLoading(false);
-
-    if (signUpError) {
-      setError(getAuthErrorMessage(signUpError));
-      return;
-    }
-
-    logAuditEvent({
-      action: AuditActions.SIGNUP,
-      email,
-      details: { display_name: displayName },
-    });
-    notify.success("Registrierung erfolgreich", {
-      description: "Bitte überprüfen Sie Ihre E-Mail für den Bestätigungslink."
-});
-  };
+    return () => {
+      active = false;
+    };
+  }, [destination, navigate]);
 
   const handleSignIn = async (e: FormEvent<HTMLFormElement>): Promise<void> => {
     e.preventDefault();
@@ -147,7 +131,7 @@ const Auth = (): React.JSX.Element => {
       email,
       details: { mfa_used: false },
     });
-    navigate("/");
+    navigate(destination, { replace: true });
   };
 
   const handleMfaVerify = async (e: FormEvent<HTMLFormElement>): Promise<void> => {
@@ -183,7 +167,7 @@ const Auth = (): React.JSX.Element => {
         details: { mfa_used: true },
       });
 
-      navigate("/");
+      navigate(destination, { replace: true });
     } catch (mfaError: unknown) {
       logAuditEvent({
         action: AuditActions.MFA_FAILED,
@@ -260,163 +244,98 @@ const Auth = (): React.JSX.Element => {
 
         <Card className="w-full max-w-md shadow-elegant animate-scale-in-bounce border-0">
           <CardContent className="pt-6">
-            <Tabs defaultValue="signin" className="w-full">
-              <TabsList className="grid w-full grid-cols-2 mb-6">
-                <TabsTrigger value="signin">Anmelden</TabsTrigger>
-                {customization.registration_enabled && <TabsTrigger value="signup">Registrieren</TabsTrigger>}
-              </TabsList>
-
-              <TabsContent value="signin">
-                {!showMfaChallenge ? (
-                  <form onSubmit={handleSignIn} className="space-y-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="signin-email">E-Mail</Label>
-                      <Input
-                        id="signin-email"
-                        type="email"
-                        value={email}
-                        onChange={(e: React.ChangeEvent<HTMLInputElement>): void => setEmail(e.target.value)}
-                        required
-                        placeholder="ihre.email@beispiel.de"
-                        className="transition-all focus:ring-2 focus:ring-primary"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="signin-password">Passwort</Label>
-                      <Input
-                        id="signin-password"
-                        type="password"
-                        value={password}
-                        onChange={(e: React.ChangeEvent<HTMLInputElement>): void => setPassword(e.target.value)}
-                        required
-                        placeholder="Ihr Passwort"
-                        className="transition-all focus:ring-2 focus:ring-primary"
-                      />
-                    </div>
-                    {error && (
-                      <Alert variant="destructive">
-                        <AlertDescription>{error}</AlertDescription>
-                      </Alert>
-                    )}
-                    <Button
-                      type="submit"
-                      className="w-full font-semibold"
-                      disabled={loading}
-                      style={{ backgroundColor: customization.primary_color ?? "#57ab27" }}
-                    >
-                      {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                      Anmelden
-                    </Button>
-                  </form>
-                ) : (
-                  <form onSubmit={handleMfaVerify} className="space-y-4">
-                    <div className="text-center mb-4">
-                      <h3 className="font-semibold text-lg mb-2">Zwei-Faktor-Authentifizierung</h3>
-                      <p className="text-sm text-muted-foreground">Geben Sie den 6-stelligen Code aus Ihrer Authenticator-App ein</p>
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="mfa-code">6-stelliger Code</Label>
-                      <Input
-                        id="mfa-code"
-                        type="text"
-                        inputMode="numeric"
-                        maxLength={6}
-                        value={mfaCode}
-                        onChange={(e: React.ChangeEvent<HTMLInputElement>): void => setMfaCode(e.target.value.replace(/\D/g, ""))}
-                        required
-                        placeholder="000000"
-                        className="text-center text-2xl tracking-widest font-mono transition-all focus:ring-2 focus:ring-primary"
-                        autoFocus
-                      />
-                    </div>
-                    {error && (
-                      <Alert variant="destructive">
-                        <AlertDescription>{error}</AlertDescription>
-                      </Alert>
-                    )}
-                    <Button
-                      type="submit"
-                      className="w-full font-semibold"
-                      disabled={loading || mfaCode.length !== 6}
-                      style={{ backgroundColor: customization.primary_color ?? "#57ab27" }}
-                    >
-                      {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                      Verifizieren
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="w-full"
-                      onClick={(): void => {
-                        setShowMfaChallenge(false);
-                        setMfaCode("");
-                        setFactorId("");
-                        setError("");
-                      }}
-                    >
-                      Zurück
-                    </Button>
-                  </form>
+            <h2 className="mb-6 text-center text-lg font-semibold">Anmelden</h2>
+            {!showMfaChallenge ? (
+              <form onSubmit={handleSignIn} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="signin-email">E-Mail</Label>
+                  <Input
+                    id="signin-email"
+                    type="email"
+                    value={email}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>): void => setEmail(e.target.value)}
+                    required
+                    placeholder="ihre.email@beispiel.de"
+                    className="transition-all focus:ring-2 focus:ring-primary"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="signin-password">Passwort</Label>
+                  <Input
+                    id="signin-password"
+                    type="password"
+                    value={password}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>): void => setPassword(e.target.value)}
+                    required
+                    placeholder="Ihr Passwort"
+                    className="transition-all focus:ring-2 focus:ring-primary"
+                  />
+                </div>
+                {error && (
+                  <Alert variant="destructive">
+                    <AlertDescription>{error}</AlertDescription>
+                  </Alert>
                 )}
-              </TabsContent>
-
-              {customization.registration_enabled && (
-                <TabsContent value="signup">
-                  <form onSubmit={handleSignUp} className="space-y-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="signup-name">Anzeigename</Label>
-                      <Input
-                        id="signup-name"
-                        type="text"
-                        value={displayName}
-                        onChange={(e: React.ChangeEvent<HTMLInputElement>): void => setDisplayName(e.target.value)}
-                        placeholder="Ihr Name"
-                        className="transition-all focus:ring-2 focus:ring-primary"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="signup-email">E-Mail</Label>
-                      <Input
-                        id="signup-email"
-                        type="email"
-                        value={email}
-                        onChange={(e: React.ChangeEvent<HTMLInputElement>): void => setEmail(e.target.value)}
-                        required
-                        placeholder="ihre.email@beispiel.de"
-                        className="transition-all focus:ring-2 focus:ring-primary"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="signup-password">Passwort</Label>
-                      <Input
-                        id="signup-password"
-                        type="password"
-                        value={password}
-                        onChange={(e: React.ChangeEvent<HTMLInputElement>): void => setPassword(e.target.value)}
-                        required
-                        placeholder="Mindestens 6 Zeichen"
-                        minLength={6}
-                        className="transition-all focus:ring-2 focus:ring-primary"
-                      />
-                    </div>
-                    {error && (
-                      <Alert variant="destructive">
-                        <AlertDescription>{error}</AlertDescription>
-                      </Alert>
-                    )}
-                    <Button
-                      type="submit"
-                      className="w-full font-semibold"
-                      disabled={loading}
-                      style={{ backgroundColor: customization.primary_color ?? "#57ab27" }}
-                    >
-                      {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                      Registrieren
-                    </Button>
-                  </form>
-                </TabsContent>
-              )}
-            </Tabs>
+                <Button
+                  type="submit"
+                  className="w-full font-semibold"
+                  disabled={loading}
+                  style={{ backgroundColor: customization.primary_color ?? "#57ab27" }}
+                >
+                  {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Anmelden
+                </Button>
+              </form>
+            ) : (
+              <form onSubmit={handleMfaVerify} className="space-y-4">
+                <div className="text-center mb-4">
+                  <h3 className="font-semibold text-lg mb-2">Zwei-Faktor-Authentifizierung</h3>
+                  <p className="text-sm text-muted-foreground">Geben Sie den 6-stelligen Code aus Ihrer Authenticator-App ein</p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="mfa-code">6-stelliger Code</Label>
+                  <Input
+                    id="mfa-code"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={mfaCode}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>): void => setMfaCode(e.target.value.replace(/\D/g, ""))}
+                    required
+                    placeholder="000000"
+                    className="text-center text-2xl tracking-widest font-mono transition-all focus:ring-2 focus:ring-primary"
+                    autoFocus
+                  />
+                </div>
+                {error && (
+                  <Alert variant="destructive">
+                    <AlertDescription>{error}</AlertDescription>
+                  </Alert>
+                )}
+                <Button
+                  type="submit"
+                  className="w-full font-semibold"
+                  disabled={loading || mfaCode.length !== 6}
+                  style={{ backgroundColor: customization.primary_color ?? "#57ab27" }}
+                >
+                  {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Verifizieren
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="w-full"
+                  onClick={(): void => {
+                    setShowMfaChallenge(false);
+                    setMfaCode("");
+                    setFactorId("");
+                    setError("");
+                  }}
+                >
+                  Zurück
+                </Button>
+              </form>
+            )}
 
             <div className="mt-6 text-center text-sm text-muted-foreground lg:hidden">{customization.footer_text ?? "© 2025 LandtagsOS"}</div>
           </CardContent>

@@ -70,7 +70,7 @@ export default function LoginScreen(): React.JSX.Element {
       const redirectTo = Linking.createURL('/auth/callback');
       const { error } = await supabase.auth.signInWithOtp({
         email: email.trim(),
-        options: { emailRedirectTo: redirectTo },
+        options: { emailRedirectTo: redirectTo, shouldCreateUser: false },
       });
       if (error) Alert.alert('Magic Link', error.message);
       else Alert.alert('Mail unterwegs', 'Login-Link geöffnet, dann zur App zurück.');

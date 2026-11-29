@@ -1,5 +1,5 @@
 import { TenantModuleGate } from "@/components/shared/TenantModuleGate";
-import { Navigate, Outlet } from "react-router-dom";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 
 /**
@@ -9,6 +9,7 @@ import { useAuth } from "@/hooks/useAuth";
  */
 export function ProtectedRoute() {
   const { user, loading } = useAuth();
+  const { pathname, search, hash } = useLocation();
 
   if (loading) {
     return (
@@ -19,8 +20,8 @@ export function ProtectedRoute() {
   }
 
   if (!user) {
-    const redirect = window.location.pathname + window.location.search;
-    const to = redirect && redirect !== "/" ? `/auth?redirect=${encodeURIComponent(redirect)}` : "/auth";
+    const redirect = pathname + search + hash;
+    const to = redirect !== "/" ? `/auth?redirect=${encodeURIComponent(redirect)}` : "/auth";
     return <Navigate to={to} replace />;
   }
 

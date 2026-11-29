@@ -1,7 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import React from 'react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+
+vi.mock("@/components/shared/TenantModuleGate", () => ({
+  TenantModuleGate: ({ children }: { children: React.ReactNode }) => children,
+}));
 
 // Mock useAuth
 vi.mock('@/hooks/useAuth', () => ({
@@ -12,6 +16,11 @@ import { useAuth } from '@/hooks/useAuth';
 import { ProtectedRoute } from '../ProtectedRoute';
 
 const mockUseAuth = vi.mocked(useAuth);
+
+function AuthDestination() {
+  const { search } = useLocation();
+  return <div>{new URLSearchParams(search).get('redirect')}</div>;
+}
 
 describe('ProtectedRoute', () => {
   it('zeigt einen Spinner während des Ladens', () => {
@@ -49,17 +58,17 @@ describe('ProtectedRoute', () => {
     });
 
     render(
-      <MemoryRouter initialEntries={['/dashboard']}>
+      <MemoryRouter initialEntries={['/dashboard?tab=offen#aufgabe']}>
         <Routes>
           <Route element={<ProtectedRoute />}>
             <Route path="/dashboard" element={<div>Dashboard</div>} />
           </Route>
-          <Route path="/auth" element={<div>Auth-Seite</div>} />
+          <Route path="/auth" element={<AuthDestination />} />
         </Routes>
       </MemoryRouter>
     );
 
-    expect(screen.getByText('Auth-Seite')).toBeDefined();
+    expect(screen.getByText('/dashboard?tab=offen#aufgabe')).toBeDefined();
     expect(screen.queryByText('Dashboard')).toBeNull();
   });
 

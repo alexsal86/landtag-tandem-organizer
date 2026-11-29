@@ -30,7 +30,6 @@ export function LoginCustomization() {
     welcome_text: 'Willkommen bei LandtagsOS',
     footer_text: '© 2025 LandtagsOS',
     social_login_enabled: false,
-    registration_enabled: true,
     password_reset_enabled: true
   });
   const [imagePickerOpen, setImagePickerOpen] = useState(false);
@@ -73,7 +72,7 @@ export function LoginCustomization() {
       // Load login customization
       const { data: customData } = await supabase
         .from('login_customization')
-        .select('background_image_url, background_position, background_attribution, primary_color, accent_color, tagline, welcome_text, footer_text, social_login_enabled, registration_enabled, password_reset_enabled')
+        .select('background_image_url, background_position, background_attribution, primary_color, accent_color, tagline, welcome_text, footer_text, social_login_enabled, password_reset_enabled')
         .eq('tenant_id', currentTenant.id)
         .maybeSingle();
 
@@ -88,7 +87,6 @@ export function LoginCustomization() {
           welcome_text: customData.welcome_text || customization.welcome_text,
           footer_text: customData.footer_text || customization.footer_text,
           social_login_enabled: customData.social_login_enabled ?? false,
-          registration_enabled: customData.registration_enabled ?? true,
           password_reset_enabled: customData.password_reset_enabled ?? true
         });
       }
@@ -121,7 +119,6 @@ export function LoginCustomization() {
         welcome_text: customization.welcome_text,
         footer_text: customization.footer_text,
         social_login_enabled: customization.social_login_enabled,
-        registration_enabled: customization.registration_enabled,
         password_reset_enabled: customization.password_reset_enabled,
       };
       const { error } = await supabase
@@ -285,21 +282,6 @@ export function LoginCustomization() {
           </TabsContent>
 
           <TabsContent value="settings" className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="space-y-0.5">
-                <Label>Registrierung aktivieren</Label>
-                <p className="text-sm text-muted-foreground">
-                  Neue Benutzer können sich selbst registrieren
-                </p>
-              </div>
-              <Switch
-                checked={customization.registration_enabled}
-                onCheckedChange={(checked) => 
-                  setCustomization({ ...customization, registration_enabled: checked })
-                }
-              />
-            </div>
-
             <div className="flex items-center justify-between">
               <div className="space-y-0.5">
                 <Label>Passwort-Reset aktivieren</Label>

@@ -34,10 +34,11 @@ file_size_limit = "50MiB"
 
 [auth]
 enabled = true
+enable_signup = false
 port = 54328
 
 [auth.email]
-enable_signup = true
+enable_signup = false
 double_confirm_changes = true
 enable_confirmations = false
 

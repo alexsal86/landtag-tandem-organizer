@@ -947,6 +947,10 @@
           ],
           "steps": [
             {
+              "id": "login-destination",
+              "label": "Anmeldung: interne Rücksprungziele prüfen"
+            },
+            {
               "id": "dictation-commands",
               "label": "Notizen: Diktatbefehle und Rechtszitate erkennen"
             },

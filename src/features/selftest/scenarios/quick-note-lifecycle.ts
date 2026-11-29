@@ -1,4 +1,5 @@
 import { formatDictatedText, parseSpeechInput } from '@/lib/speechCommandUtils';
+import { getLoginDestination } from "@/router/loginDestination";
 import { buildQuickNoteHref } from "@/lib/appTargets";
 import { buildDeepLinkPath } from "@/utils/notificationDeepLinks";
 import { LEGACY_TAB_MAP, MY_WORK_TABS } from "@/components/my-work/myWorkTabs";
@@ -44,6 +45,17 @@ export const quickNoteLifecycleScenario: TestScenario = {
   ],
   links: () => [{ label: "Notizen öffnen", href: "/notes" }],
   steps: [
+    {
+      id: "login-destination", label: "Anmeldung: interne Rücksprungziele prüfen", kind: "logic",
+      run: async () => {
+        const internal = "/notes?filter=offen#notiz";
+        const blocked = ["https://example.org", "//example.org", "/%2Fexample.org", "/auth", "/%61uth", "/a/..//example.org"];
+        const ok = getLoginDestination(internal) === internal
+          && getLoginDestination(null) === "/"
+          && blocked.every((target) => getLoginDestination(target) === "/");
+        return { ok, message: ok ? "Interner Deep Link erhalten und fremde Ziele verworfen." : "Rücksprungziel falsch ausgewertet." };
+      },
+    },
     {
       id: "dictation-commands", label: "Notizen: Diktatbefehle und Rechtszitate erkennen", kind: "logic",
       run: async () => {

@@ -47,7 +47,6 @@ export const AuditActions = {
   LOGIN_SUCCESS: 'auth.login_success',
   LOGIN_FAILED: 'auth.login_failed',
   LOGOUT: 'auth.logout',
-  SIGNUP: 'auth.signup',
   PASSWORD_CHANGED: 'auth.password_changed',
   MFA_VERIFIED: 'auth.mfa_verified',
   MFA_FAILED: 'auth.mfa_failed',

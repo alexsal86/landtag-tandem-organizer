@@ -108,7 +108,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `knowledge.collaboration` — Kollaborative Wissensbearbeitung
 - `knowledge.management` — Wissensverwaltung
 
-## Funktionen ohne Dokumentationsverweis (174)
+## Funktionen ohne Dokumentationsverweis (175)
 
 - `mywork.dashboard.today-priorities` — Heute zuerst
 - `mywork.tabs` — Meine Arbeit – Bereichsnavigation und Einstellungen
@@ -120,6 +120,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `quicknotes.checklists` — Checklisten in Schnellnotizen
 - `quicknotes.drag-sort` — Notizen per Drag-and-drop sortieren
 - `quicknotes.page` — Eigene Notizseite mit Deep Links
+- `platform.self-registration` — Öffentliche Selbstregistrierung
 - `profile.edit` — Eigenes Profil bearbeiten
 - `tasks.edit` — Aufgabe bearbeiten
 - `tasks.assign` — Aufgabe zuweisen
@@ -293,12 +294,13 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 - Keine.
 
-## Deaktivierte, veraltete und entfernte Funktionen (2)
+## Deaktivierte, veraltete und entfernte Funktionen (3)
 
+- `platform.self-registration` — Öffentliche Selbstregistrierung (entfernt)
 - `events.legacy-rsvp` — Legacy-Einladungslinks (veraltet)
 - `cases.legacy-routes` — Legacy-Vorgangsrouten (veraltet)
 
-## Funktionen mit Einschränkungen oder offenen Punkten (138)
+## Funktionen mit Einschränkungen oder offenen Punkten (139)
 
 ### `mywork.dashboard`
 
@@ -425,6 +427,10 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Altbestände ohne `session_id` lassen sich keiner laufenden Sitzung mehr zuordnen; sie verschwinden erst mit der 30-Tage-Bereinigung der Sitzungsliste, nicht beim Abmelden.
 - Trägt ein Zugriffstoken keine Sitzungskennung (sehr altes Token), wird keine Zeile angelegt; die Sitzungsliste zeigt diese Anmeldung dann nicht.
 - Der Login ist in den Browser-Smokes öffentlich geprüft, aber ohne echtes Testkonto nicht erfolgreich durchlaufen.
+
+### `platform.self-registration`
+
+- Der automatisierte Test prüft den Web-Login. Die gehostete Supabase-Einstellung wird getrennt über /auth/v1/settings geprüft.
 
 ### `mobile.app`
 

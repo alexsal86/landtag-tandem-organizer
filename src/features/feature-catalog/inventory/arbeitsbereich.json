@@ -900,7 +900,7 @@
       "id": "platform.auth",
       "subarea": "Zugang",
       "name": "Anmeldung und Sitzung",
-      "description": "Meldet Benutzer an, stellt die Sitzung wieder her und leitet auf die geschützte Arbeitsfläche weiter. Jede Anmeldung ist eine eigene Zeile in `user_sessions`, geschlüsselt über die Supabase-Sitzungskennung `(user_id, session_id)` aus dem Zugriffstoken statt über den User-Agent; ein zusätzlicher Geräte-Identifier (`device_id`, zufällig je Browserprofil) dient nur der Wiedererkennung dieses Browsers. Zwei Rechner mit gleichem User-Agent bleiben damit getrennt, `is_current` gilt nur für die laufende Sitzung (eine neue Anmeldung setzt andere Geräte nicht zurück), und das Abmelden löscht genau die eigene Zeile – ersatzweise über `device_id`, nie über den User-Agent. Altbestände ohne Sitzungskennung werden nicht umgedeutet, sondern als „Ältere Sitzung“ angezeigt und von der 30-Tage-Bereinigung entfernt.",
+      "description": "Meldet Benutzer an, stellt die Sitzung wieder her und öffnet nach vollständiger Anmeldung einschließlich Zwei-Faktor-Abfrage die ursprünglich aufgerufene interne Seite mit Parametern und Sprungmarke. Ohne gültiges Rücksprungziel öffnet sich die Startseite. Jede Anmeldung ist eine eigene Zeile in `user_sessions`, geschlüsselt über die Supabase-Sitzungskennung `(user_id, session_id)` aus dem Zugriffstoken statt über den User-Agent; ein zusätzlicher Geräte-Identifier (`device_id`, zufällig je Browserprofil) dient nur der Wiedererkennung dieses Browsers. Zwei Rechner mit gleichem User-Agent bleiben damit getrennt, `is_current` gilt nur für die laufende Sitzung (eine neue Anmeldung setzt andere Geräte nicht zurück), und das Abmelden löscht genau die eigene Zeile – ersatzweise über `device_id`, nie über den User-Agent. Altbestände ohne Sitzungskennung werden nicht umgedeutet, sondern als „Ältere Sitzung“ angezeigt und von der 30-Tage-Bereinigung entfernt.",
       "category": "sicherheit",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -910,12 +910,16 @@
         "src/pages/Auth.tsx",
         "src/hooks/useAuth.tsx",
         "src/router/ProtectedRoute.tsx",
+        "src/router/loginDestination.ts",
+        "src/router/__tests__/AuthRedirect.test.tsx",
         "src/features/privacy/sessionIdentity.ts",
         "src/features/privacy/sessionIdentity.test.ts",
         "src/components/account/ActiveSessionsCard.tsx",
         "supabase/migrations/20261129160000_user_sessions_session_identity.sql"
       ],
       "unitTests": [
+        "src/router/__tests__/AuthRedirect.test.tsx",
+        "src/router/__tests__/ProtectedRoute.test.tsx",
         "src/features/privacy/sessionIdentity.test.ts"
       ],
       "scenarios": [
@@ -955,6 +959,29 @@
       ],
       "reviewPoints": [
         "Der Login ist in den Browser-Smokes öffentlich geprüft, aber ohne echtes Testkonto nicht erfolgreich durchlaufen."
+      ]
+    },
+    {
+      "id": "platform.self-registration",
+      "subarea": "Zugang",
+      "name": "Öffentliche Selbstregistrierung",
+      "description": "Die öffentliche Kontoerstellung und ihr Administrationsschalter wurden entfernt. Supabase deaktiviert öffentliche Registrierungen, der mobile Magic Link meldet nur bestehende Benutzer an. Berechtigte Administratoren können weiterhin Konten anlegen.",
+      "category": "sicherheit",
+      "implementationStatus": "entfernt",
+      "integrationStatus": "nicht-anwendbar",
+      "coverage": "unit",
+      "testResult": "bestanden",
+      "evidence": [
+        "src/pages/Auth.tsx",
+        "src/components/administration/LoginCustomization.tsx",
+        "apps/mobile/app/login.tsx",
+        "supabase/config.toml"
+      ],
+      "unitTests": [
+        "src/router/__tests__/AuthRedirect.test.tsx"
+      ],
+      "limitations": [
+        "Der automatisierte Test prüft den Web-Login. Die gehostete Supabase-Einstellung wird getrennt über /auth/v1/settings geprüft."
       ]
     },
     {

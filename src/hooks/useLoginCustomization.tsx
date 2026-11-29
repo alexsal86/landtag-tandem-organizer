@@ -14,7 +14,6 @@ interface LoginCustomization {
   welcome_text: string | null;
   footer_text: string | null;
   social_login_enabled: boolean | null;
-  registration_enabled: boolean | null;
   password_reset_enabled: boolean | null;
   background_attribution: { photographerName?: string; photographerUrl?: string } | null;
 }
@@ -29,7 +28,6 @@ const DEFAULT_CUSTOMIZATION: Partial<LoginCustomization> = {
   welcome_text: 'Willkommen bei LandtagsOS',
   footer_text: '© 2025 LandtagsOS',
   social_login_enabled: false,
-  registration_enabled: true,
   password_reset_enabled: true,
   background_attribution: null
 };
@@ -59,7 +57,7 @@ export const useLoginCustomization = () => {
 
       const { data: customData } = await supabase
         .from('login_customization')
-        .select('id, tenant_id, logo_url, background_image_url, background_position, background_attribution, primary_color, accent_color, tagline, welcome_text, footer_text, social_login_enabled, registration_enabled, password_reset_enabled')
+        .select('id, tenant_id, logo_url, background_image_url, background_position, background_attribution, primary_color, accent_color, tagline, welcome_text, footer_text, social_login_enabled, password_reset_enabled')
         .limit(1)
         .maybeSingle();
 

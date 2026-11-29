@@ -6,10 +6,10 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Kennzahlen
 
-- Funktionen: **19** in **9** Unterbereichen
+- Funktionen: **20** in **9** Unterbereichen
 - implementiert: **18**, teilweise: **1**, deaktiviert: **0**, potenziell verwaist: **0**
 - ohne zugeordneten Test: **4**
-- ohne Dokumentationsverweis: **11**
+- ohne Dokumentationsverweis: **12**
 
 ## Funktionen
 
@@ -34,6 +34,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `quicknotes.manage` Schnellnotizen anlegen, bearbeiten und verlinken | Schnellnotizen | fachlich | implementiert | UI | Selbsttest |
 | `search.global` Globale Suche und Befehlspalette | Suche | fachlich | implementiert | UI | Integrationstest |
 | `platform.auth` Anmeldung und Sitzung | Zugang | sicherheit | implementiert | UI | Selbsttest |
+| `platform.self-registration` Öffentliche Selbstregistrierung | Zugang | sicherheit | entfernt | nicht anwendbar | Unit-Test |
 
 ## Unterbereiche
 
@@ -150,6 +151,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `notification-inbox` | `delivery-policy` | Zustellrichtlinie: Ruhezeiten gelten in allen Fachbereichen | workflow | — |
 | `notification-inbox` | `notification-privacy` | Vertraulichkeit: Sperrbildschirm zeigt standardmäßig keinen Inhalt | workflow | — |
 | `notification-inbox` | `push-device-binding` | Push-Zustellung endet mit Gerät und Sitzung, Anmeldung aktiviert sie wieder | logic | — |
+| `quick-note-lifecycle` | `login-destination` | Anmeldung: interne Rücksprungziele prüfen | logic | — |
 | `quick-note-lifecycle` | `dictation-commands` | Notizen: Diktatbefehle und Rechtszitate erkennen | logic | — |
 | `quick-note-lifecycle` | `note-deep-links` | Notizen: Deep Links zeigen auf die eigene Notizseite | logic | — |
 | `quick-note-lifecycle` | `offline-metadata` | Notizen: Metadaten offline vormerken, Status sauber trennen | logic | — |
@@ -1006,7 +1008,7 @@ Ordnet angeheftete Notizen per Ziehen neu und persistiert die Reihenfolge.
 - Keine.
 
 ### `platform.auth` — Anmeldung und Sitzung
-Meldet Benutzer an, stellt die Sitzung wieder her und leitet auf die geschützte Arbeitsfläche weiter. Jede Anmeldung ist eine eigene Zeile in `user_sessions`, geschlüsselt über die Supabase-Sitzungskennung `(user_id, session_id)` aus dem Zugriffstoken statt über den User-Agent; ein zusätzlicher Geräte-Identifier (`device_id`, zufällig je Browserprofil) dient nur der Wiedererkennung dieses Browsers. Zwei Rechner mit gleichem User-Agent bleiben damit getrennt, `is_current` gilt nur für die laufende Sitzung (eine neue Anmeldung setzt andere Geräte nicht zurück), und das Abmelden löscht genau die eigene Zeile – ersatzweise über `device_id`, nie über den User-Agent. Altbestände ohne Sitzungskennung werden nicht umgedeutet, sondern als „Ältere Sitzung“ angezeigt und von der 30-Tage-Bereinigung entfernt.
+Meldet Benutzer an, stellt die Sitzung wieder her und öffnet nach vollständiger Anmeldung einschließlich Zwei-Faktor-Abfrage die ursprünglich aufgerufene interne Seite mit Parametern und Sprungmarke. Ohne gültiges Rücksprungziel öffnet sich die Startseite. Jede Anmeldung ist eine eigene Zeile in `user_sessions`, geschlüsselt über die Supabase-Sitzungskennung `(user_id, session_id)` aus dem Zugriffstoken statt über den User-Agent; ein zusätzlicher Geräte-Identifier (`device_id`, zufällig je Browserprofil) dient nur der Wiedererkennung dieses Browsers. Zwei Rechner mit gleichem User-Agent bleiben damit getrennt, `is_current` gilt nur für die laufende Sitzung (eine neue Anmeldung setzt andere Geräte nicht zurück), und das Abmelden löscht genau die eigene Zeile – ersatzweise über `device_id`, nie über den User-Agent. Altbestände ohne Sitzungskennung werden nicht umgedeutet, sondern als „Ältere Sitzung“ angezeigt und von der 30-Tage-Bereinigung entfernt.
 
 - **Kategorie:** sicherheit
 - **Implementierung:** implementiert
@@ -1023,7 +1025,7 @@ Meldet Benutzer an, stellt die Sitzung wieder her und leitet auf die geschützte
 - **Tabellen:** `profiles`, `user_sessions`, `user_tenant_memberships`
 - **Abhängigkeiten:** —
 - **Selbsttests:** `quick-note-lifecycle`
-- **Unit-Tests:** `src/features/privacy/sessionIdentity.test.ts`
+- **Unit-Tests:** `src/router/__tests__/AuthRedirect.test.tsx`, `src/router/__tests__/ProtectedRoute.test.tsx`, `src/features/privacy/sessionIdentity.test.ts`
 - **Integrationstests:** —
 - **Browser-Tests:** —
 - **Dokumentation:** `docs/ci-quality-gates.md`
@@ -1033,6 +1035,8 @@ Meldet Benutzer an, stellt die Sitzung wieder her und leitet auf die geschützte
 - src/pages/Auth.tsx
 - src/hooks/useAuth.tsx
 - src/router/ProtectedRoute.tsx
+- src/router/loginDestination.ts
+- src/router/__tests__/AuthRedirect.test.tsx
 - src/features/privacy/sessionIdentity.ts
 - src/features/privacy/sessionIdentity.test.ts
 - src/components/account/ActiveSessionsCard.tsx
@@ -1047,6 +1051,44 @@ Meldet Benutzer an, stellt die Sitzung wieder her und leitet auf die geschützte
 **Offene Prüfpunkte**
 
 - Der Login ist in den Browser-Smokes öffentlich geprüft, aber ohne echtes Testkonto nicht erfolgreich durchlaufen.
+
+### `platform.self-registration` — Öffentliche Selbstregistrierung
+Die öffentliche Kontoerstellung und ihr Administrationsschalter wurden entfernt. Supabase deaktiviert öffentliche Registrierungen, der mobile Magic Link meldet nur bestehende Benutzer an. Berechtigte Administratoren können weiterhin Konten anlegen.
+
+- **Kategorie:** sicherheit
+- **Implementierung:** entfernt
+- **Einbindung:** nicht anwendbar
+- **Testabdeckung:** Unit-Test
+- **Letztes Testergebnis:** bestanden (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Rollen:** Keine besondere Rolle deklariert
+- **Routen:** —
+- **Frontend-Komponenten:** —
+- **Services:** —
+- **Hooks:** —
+- **Edge Functions:** —
+- **Datenbankfunktionen:** —
+- **Tabellen:** —
+- **Abhängigkeiten:** —
+- **Selbsttests:** —
+- **Unit-Tests:** `src/router/__tests__/AuthRedirect.test.tsx`
+- **Integrationstests:** —
+- **Browser-Tests:** —
+- **Dokumentation:** —
+
+**Nachweise im Quellcode**
+
+- src/pages/Auth.tsx
+- src/components/administration/LoginCustomization.tsx
+- apps/mobile/app/login.tsx
+- supabase/config.toml
+
+**Bekannte Einschränkungen**
+
+- Der automatisierte Test prüft den Web-Login. Die gehostete Supabase-Einstellung wird getrennt über /auth/v1/settings geprüft.
+
+**Offene Prüfpunkte**
+
+- Keine.
 
 ### `profile.edit` — Eigenes Profil bearbeiten
 Ändert Profildaten, Benachrichtigungspräferenzen und persönliche Anzeigeeinstellungen.
