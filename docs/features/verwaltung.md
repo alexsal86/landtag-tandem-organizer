@@ -71,6 +71,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `access-boundaries` | Zugriffsschutz (Bürogrenzen und Entscheiderrolle) | 1 | 4 | — |
 | `admin-controls` | Adminregeln: Feldschutz, Aktionen, Export, Rücknahme und Feeds | 0 | 4 | — |
 | `case-item-lifecycle` | Vorgangs-Lifecycle (Am Zug → Schritt → Wiedervorlage → Entscheidung → Tageszettel → Abschluss) | 10 | 9 | — |
+| `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | 3 | 19 | — |
 | `security-hardening` | Sicherheitsregeln: Porträtdateien und E-Mail-Inhalte | 0 | 4 | — |
 
 ## Selbsttest-Schritte
@@ -118,6 +119,28 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `case-item-lifecycle` | `completion-constraint` | Abschluss ohne Abschlussnotiz wird abgewiesen, Fristenlisten-Patch schließt | db | — |
 | `case-item-lifecycle` | `complete` | Vorgang abschließen | db | — |
 | `case-item-lifecycle` | `tenant-boundary` | Vorgang lässt sich keinem fremden Büro zuordnen | workflow | — |
+| `notification-inbox` | `create-notification` | Benachrichtigung erzeugen | db | — |
+| `notification-inbox` | `notification-types` | Alle vom Client erzeugten Meldungstypen existieren im Büro | db | — |
+| `notification-inbox` | `mark-read` | Benachrichtigung als gelesen markieren | db | — |
+| `notification-inbox` | `reset-unread` | Benachrichtigung wieder auf ungelesen zurücksetzen | db | — |
+| `notification-inbox` | `access-boundary` | Fremde Benachrichtigungen bleiben unlesbar und unverändert | db | — |
+| `notification-inbox` | `tenant-rpc` | Mandantengebundene Meldung nur im eigenen Büro | db | — |
+| `notification-inbox` | `delivery-outbox` | Zustell-Outbox: Enqueue, Bestätigung, Backoff und Receipt | workflow | — |
+| `notification-inbox` | `history-paging` | Verlauf: Ungelesen-Zähler, Seitenbereich und Suche | logic | — |
+| `notification-inbox` | `delivery-health-rules` | Zustelllage: Schwellen und Warnung | logic | — |
+| `notification-inbox` | `delivery-health` | Zustelllage: Kennzahlen-Sicht je Mandant | workflow | — |
+| `notification-inbox` | `delivery-cleanup` | Zustell-Outbox: abgebrochener letzter Versuch wird beendet | workflow | — |
+| `notification-inbox` | `delivery-permission` | Zustell-Outbox: Berechtigung vor jedem Versuch prüfen | workflow | — |
+| `notification-inbox` | `delivery-health-email` | Zustelllage: E-Mail-Zeilen sind sichtbar | workflow | — |
+| `notification-inbox` | `delivery-claim-token` | Zustell-Outbox: verspätete Rückmeldung wird abgewiesen | workflow | — |
+| `notification-inbox` | `delivery-receipts` | Zustell-Outbox: fehlendes Receipt wird nach Frist abgeschlossen | workflow | — |
+| `notification-inbox` | `delivery-receipt-token` | Zustell-Outbox: verspätetes Receipt-Ergebnis wird abgewiesen | workflow | — |
+| `notification-inbox` | `email-expiry` | Entscheidungs-E-Mail: zu alte Zeilen werden abgeschlossen | workflow | — |
+| `notification-inbox` | `email-claim-token` | Entscheidungs-E-Mail: verspäteter Versand wird abgewiesen | workflow | — |
+| `notification-inbox` | `email-membership` | Entscheidungs-E-Mail: Austritt aus dem Büro stoppt den Versand | workflow | — |
+| `notification-inbox` | `finish-token-required` | Zustell-Outbox: Verbuchen ohne Versuchskennung wird abgewiesen | workflow | — |
+| `notification-inbox` | `delivery-policy` | Zustellrichtlinie: Ruhezeiten gelten in allen Fachbereichen | workflow | — |
+| `notification-inbox` | `notification-privacy` | Vertraulichkeit: Sperrbildschirm zeigt standardmäßig keinen Inhalt | workflow | — |
 | `security-hardening` | `preview-worker-safety` | Vorschau ohne App-Shell-Cache; produktiver Push bleibt verfügbar | logic | — |
 | `security-hardening` | `portrait-files` | Porträtdateien: WebP-Signatur, RIFF-Länge und Pflichtmaße | logic | — |
 | `security-hardening` | `portrait-source` | Porträtquelle: nur http(s) ohne Zugangsdaten und mit Feldgrenzen | logic | — |
@@ -152,6 +175,28 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 7. Entscheidung und Abstimmung
 8. Tageszettel-Link nach erneutem Laden
 9. Vorgang bleibt im eigenen Büro
+
+### `notification-inbox`
+
+1. Eine Benachrichtigung wird mit Mandant, Typ und Deep-Link-Daten angelegt und ist ungelesen
+2. Als-gelesen-Markieren setzt is_read und read_at und ist erneut lesbar
+3. Zurücksetzen setzt die Benachrichtigung wieder auf ungelesen und leert read_at
+4. Alle clientseitig erzeugten Meldungstypen sind im Büro aktiv vorhanden
+5. Fremde Benachrichtigungen liefern keine Zeilen, und ein Update mit fremdem Nutzerbezug ändert die eigene Zeile nicht
+6. Die mandantengebundene Meldung entsteht im eigenen Mandanten und wird für einen fremden Mandanten mit 42501 abgewiesen
+7. Die Zustell-Outbox legt je Kanal und Zielgerät eine Zeile an, setzt den Status erst nach bestätigtem Versand und wiederholt Fehler mit Backoff
+8. Ein Mobile-Ticket bleibt bis zum Receipt offen; ein Receipt-Fehler beendet die Zustellung und deaktiviert das Gerät
+9. Kritische Meldungen (Frist, Friständerung, Rückzug, Alarm) stoßen die Outbox sofort an, andere warten auf den Cron, und ein zweiter Anstoß sendet dieselbe Zustellung nicht erneut
+10. Die Kennzahlen-Sicht fasst je Mandant offene, in Zustellung befindliche und endgültig fehlgeschlagene Zustellungen zusammen und nennt das Alter der ältesten offenen Zustellung
+11. Eine unbestätigte kritische Meldung wird nach der Kulanzzeit zur roten Warnung; vorher bleibt sie ein Prüfhinweis, und die Schwellen prüft ein reiner Logikschritt
+12. Ein im fünften Versuch abgebrochener Zustellversuch bleibt nicht in Zustellung hängen: Nach Ablauf der Lease wird er endgültig fehlgeschlagen, während ein laufender Versuch und eine Zeile mit Restbudget unangetastet bleiben
+13. Vor jedem Versuch wird die Zustellberechtigung neu geprüft: Nach einem Büroaustritt, abgeschaltetem Push, abgemeldetem Gerät, Gelesen-Status oder einer zurückgezogenen Entscheidung wird nicht gesendet, in Ruhezeiten wird bis zu deren Ende gewartet
+14. Jeder Zustellversuch hat eine eigene Kennung: Eine verspätete Rückmeldung eines älteren Workers wird abgewiesen, nur der laufende Versuch verbucht, und jede Beendigung verbraucht die Kennung
+15. Ein dauerhaft nicht abrufbares Receipt wird nach sechs Stunden als ungeklärt (unknown) abgeschlossen und nicht weiter abgefragt; frische und bestätigte Receipts bleiben unberührt
+16. Auch der Receipt-Abruf hat eine eigene Kennung: Ein verspätetes Receipt-Ergebnis wird abgewiesen, abgeschlossene Receipts bleiben unverändert und ein abgelöster Abruf deaktiviert kein Gerät
+17. Push-Meldungen zeigen ohne eigene Wahl nur einen neutralen Hinweis; voller Text, neutraler Hinweis und textloser Hinweis sind je Person wählbar, und die Meldung in der App bleibt vollständig
+18. Ruhezeiten und die persönliche Push-Einstellung gelten in allen Fachbereichen gleich; nur die begründeten kritischen Meldungen (Frist, Friständerung, Rückzug, Alarm) werden nie zurückgestellt
+19. Der Ungelesen-Zähler stammt aus einer eigenen Zählabfrage und nicht aus der geladenen Seite; Blättern und Filtern der Historie übernimmt die Datenbank
 
 ### `security-hardening`
 
@@ -1083,7 +1128,7 @@ Führt den vollständigen, versionierten Funktionskatalog, gleicht ihn mit Route
 - Der Katalog ist so vollständig wie die manuelle Inventarisierung; heuristische Lücken werden im Review-Bericht ausgewiesen.
 
 ### `platform.notification-dispatch` — Benachrichtigungs- und Audit-Trigger
-Erzeugt Benachrichtigungen, Push-Aufträge und Audit-Einträge aus Datenbankänderungen über zentrale Trigger-Funktionen. Der kombinierte App-/Push-Worker nutzt eine gemeinsame Registrierung, die Entwicklung und Vorschau ausschließt und nur eigene Shell-Caches bereinigt; separate Messaging-Worker bleiben unangetastet. Die Zustelllage je Mandant fasst die Kennzahlen-Sicht notification_delivery_health zusammen (offen, in Zustellung, fehlgeschlagen, Alter der ältesten offenen Zustellung, unbestätigte kritische Meldungen sowie offene und fehlgeschlagene Entscheidungs-E-Mails mit dem Alter der ältesten offenen E-Mail). Beim Verbuchen eines Ergebnisses ist die Versuchskennung in allen drei Wegen Pflicht (zweiter Parameter, kein Vorgabewert); eine leere Kennung wird mit 22023 abgewiesen, sodass ein veralteter oder unvollständiger Aufruf keinen Zustand überschreibt. Push-Titel und -Text gehen bereits gekürzt an die Kanäle: Ohne eigene Wahl zeigt der Sperrbildschirm nur einen neutralen Hinweis (notification_push_text). Die Maskierung von Titel und Text ersetzt ausschließlich diese beiden Spalten der Claim-Rückgabe; Auswahl, Lease, Versuchszähler, Berechtigungsprüfung und die je Versuch gewürfelte Claim-Kennung bleiben unverändert, damit die Worker ihr Ergebnis weiterhin verbuchen können.
+Erzeugt Benachrichtigungen, Push-Aufträge und Audit-Einträge aus Datenbankänderungen über zentrale Trigger-Funktionen. Der kombinierte App-/Push-Worker nutzt eine gemeinsame Registrierung, die Entwicklung und Vorschau ausschließt und nur eigene Shell-Caches bereinigt; separate Messaging-Worker bleiben unangetastet. Die Zustelllage je Mandant fasst die Kennzahlen-Sicht notification_delivery_health zusammen (offen, in Zustellung, fehlgeschlagen, Alter der ältesten offenen Zustellung, unbestätigte kritische Meldungen sowie offene und fehlgeschlagene Entscheidungs-E-Mails mit dem Alter der ältesten offenen E-Mail). Beim Verbuchen eines Ergebnisses ist die Versuchskennung in allen drei Wegen Pflicht (zweiter Parameter, kein Vorgabewert); eine leere Kennung wird mit 22023 abgewiesen, sodass ein veralteter oder unvollständiger Aufruf keinen Zustand überschreibt. Push-Titel und -Text gehen bereits gekürzt an die Kanäle: Ohne eigene Wahl zeigt der Sperrbildschirm nur einen neutralen Hinweis (notification_push_text). Die Maskierung von Titel und Text ersetzt ausschließlich diese beiden Spalten der Claim-Rückgabe; Auswahl, Lease, Versuchszähler, Berechtigungsprüfung und die je Versuch gewürfelte Claim-Kennung bleiben unverändert, damit die Worker ihr Ergebnis weiterhin verbuchen können. Ruhezeiten, persönliche Push-Einstellung und die begründeten Ausnahmen (Frist, Friständerung, Rückzug, Alarm) regelt eine zentrale Richtlinie für alle Fachbereiche: Einstellen, Urteil vor jedem Versuch und Nachholen rufen dieselben Funktionen auf, und nur die Liste in notification_delivery_type_is_critical darf eine Meldung von der Ruhezeit ausnehmen.
 
 - **Kategorie:** technisch
 - **Implementierung:** implementiert
@@ -1096,10 +1141,10 @@ Erzeugt Benachrichtigungen, Push-Aufträge und Audit-Einträge aus Datenbankänd
 - **Services:** `src/lib/appServiceWorker.ts`
 - **Hooks:** —
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `create_notification`, `handle_task_notifications`, `handle_document_notifications`, `handle_meeting_notifications`, `handle_message_notifications`, `handle_appointment_notifications`, `handle_leave_request_notifications`, `enqueue_notification_deliveries`, `notification_delivery_is_urgent`, `notification_dispatch_payload`, `request_notification_delivery_dispatch`, `dispatch_notification_deliveries`, `notification_delivery_health_selftest`, `fail_abandoned_notification_deliveries`, `notification_delivery_cleanup_selftest`, `settle_notification_deliveries`, `notification_delivery_permission_selftest`, `notification_delivery_claim_token_selftest`, `finish_notification_delivery`, `finish_notification_delivery_receipt`, `notification_delivery_token_required_selftest`, `notification_push_text`, `set_notification_privacy_mode`, `notification_privacy_mode_selftest`, `resolve_stale_notification_delivery_receipts`, `notification_delivery_receipt_resolution_selftest`, `notification_delivery_receipt_token_selftest`, `notify_push_on_insert`, `audit_contact_field_updates`, `audit_letter_changes`, `audit_user_role_changes`, `audit_document_deletion`, `audit_gdpr_request_changes`
+- **Datenbankfunktionen:** `create_notification`, `handle_task_notifications`, `handle_document_notifications`, `handle_meeting_notifications`, `handle_message_notifications`, `handle_appointment_notifications`, `handle_leave_request_notifications`, `enqueue_notification_deliveries`, `notification_delivery_is_urgent`, `notification_dispatch_payload`, `request_notification_delivery_dispatch`, `dispatch_notification_deliveries`, `notification_delivery_health_selftest`, `notification_delivery_type_is_critical`, `notification_quiet_hours_window`, `notification_quiet_hours_active`, `notification_quiet_hours_end_at`, `notification_delivery_mode`, `notification_push_allowed`, `notification_delivery_policy_selftest`, `dispatch_deferred_notification_pushes`, `dispatch_deferred_decision_pushes`, `fail_abandoned_notification_deliveries`, `notification_delivery_cleanup_selftest`, `settle_notification_deliveries`, `notification_delivery_permission_selftest`, `notification_delivery_claim_token_selftest`, `finish_notification_delivery`, `finish_notification_delivery_receipt`, `notification_delivery_token_required_selftest`, `notification_push_text`, `set_notification_privacy_mode`, `notification_privacy_mode_selftest`, `resolve_stale_notification_delivery_receipts`, `notification_delivery_receipt_resolution_selftest`, `notification_delivery_receipt_token_selftest`, `notify_push_on_insert`, `audit_contact_field_updates`, `audit_letter_changes`, `audit_user_role_changes`, `audit_document_deletion`, `audit_gdpr_request_changes`
 - **Tabellen:** `notifications`, `notification_deliveries`, `notification_delivery_health`, `user_notification_privacy`, `audit_log_entries`, `push_subscriptions`
 - **Abhängigkeiten:** —
-- **Selbsttests:** `security-hardening`
+- **Selbsttests:** `security-hardening`, `notification-inbox`
 - **Unit-Tests:** `src/lib/appServiceWorker.test.ts`
 - **Integrationstests:** —
 - **Browser-Tests:** —
@@ -1111,6 +1156,8 @@ Erzeugt Benachrichtigungen, Push-Aufträge und Audit-Einträge aus Datenbankänd
 - supabase/migrations/20261128304800_notification_finish_token_required.sql
 - supabase/migrations/20261128304900_notification_finish_token_selftests.sql
 - supabase/migrations/20261128305000_notification_finish_token_selftest.sql
+- supabase/migrations/20261128305300_notification_delivery_policy.sql
+- supabase/migrations/20261128305400_notification_delivery_policy_selftest.sql
 - supabase/functions/_shared/security.ts
 
 **Bekannte Einschränkungen**

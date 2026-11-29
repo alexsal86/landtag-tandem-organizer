@@ -43,3 +43,9 @@ Der Szenario-Schritt heißt `quiet-push-catchup`.
 
 Nicht geprüft: echter Cron-Lauf, tatsächlicher Push-Versand, Mobile-Zustellung
 und das Verhalten bei einer Änderung der Ruhezeiten während des Nachholfensters.
+
+> Weiterentwicklung: Der Nachhol-Lauf heißt seit
+> `20261128305300_notification_delivery_policy.sql`
+> `dispatch_deferred_notification_pushes` und gilt für alle Fachbereiche;
+> `dispatch_deferred_decision_pushes` bleibt als Weiterleitung erhalten. Siehe
+> [notification-delivery-policy.md](notification-delivery-policy.md).

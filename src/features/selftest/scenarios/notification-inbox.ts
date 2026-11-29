@@ -36,6 +36,7 @@ export const notificationInboxScenario: TestScenario = {
     "Ein dauerhaft nicht abrufbares Receipt wird nach sechs Stunden als ungeklärt (unknown) abgeschlossen und nicht weiter abgefragt; frische und bestätigte Receipts bleiben unberührt",
     "Auch der Receipt-Abruf hat eine eigene Kennung: Ein verspätetes Receipt-Ergebnis wird abgewiesen, abgeschlossene Receipts bleiben unverändert und ein abgelöster Abruf deaktiviert kein Gerät",
     "Push-Meldungen zeigen ohne eigene Wahl nur einen neutralen Hinweis; voller Text, neutraler Hinweis und textloser Hinweis sind je Person wählbar, und die Meldung in der App bleibt vollständig",
+    "Ruhezeiten und die persönliche Push-Einstellung gelten in allen Fachbereichen gleich; nur die begründeten kritischen Meldungen (Frist, Friständerung, Rückzug, Alarm) werden nie zurückgestellt",
     "Der Ungelesen-Zähler stammt aus einer eigenen Zählabfrage und nicht aus der geladenen Seite; Blättern und Filtern der Historie übernimmt die Datenbank",
   ],
   limitations: [
@@ -50,6 +51,7 @@ export const notificationInboxScenario: TestScenario = {
     "Die Receipt-Kennung belegt nur, dass ein verspäteter Abruf nichts mehr ändert; ein echter Receipt-Abruf gegen Expo läuft im Selbsttest nicht.",
     "Der Sofort-Anstoß wird über seine Entscheidung geprüft (kritischer Typ, offene Zustellung, kein zweiter Anspruch); der HTTP-Aufruf an den Worker entsteht im Selbsttest nicht, weil die Transaktion zurückgerollt wird.",
     "Der Vertraulichkeitsmodus wird an der Übergabe an die Kanäle geprüft (Titel und Text im Claim); wie ein Sperrbildschirm die gekürzte Meldung tatsächlich darstellt, prüft kein Test.",
+    "Die Zustellrichtlinie wird an der Datenbank geprüft (Einstellen, Urteil vor dem Versuch, Nachholen); die Ruhezeiten-Oberfläche und ein echter Push über Nacht werden nicht ausgeführt.",
     "Der Schritt zur Historie prüft nur die reine Rechnung (Seitenbereich, Seitenzahl, Suchfilter); die Abfragen gegen Supabase, das Zählergebnis und die Oberfläche führt kein Selbsttest aus.",
     "Die Warnung der Zustelllage ist eine Anzeige im System-Puls; sie versendet selbst keine Meldung an einen Administrator.",
     "Die Kennzahlen-Sicht prüft nur den eigenen Mandanten; ein zweiter echter Mandant mit eigenen Zustellungen wird nicht angelegt, die Trennung belegt nur die Zeilenzahl der Sicht für das angemeldete Konto.",
@@ -522,6 +524,22 @@ export const notificationInboxScenario: TestScenario = {
           message: report?.ok === true
             ? "Push, E-Mail und Receipt verlangen die Versuchskennung als Pflichtparameter: ohne Kennung wird nichts verbucht, eine fremde Kennung wird abgewiesen, die eigene verbucht normal."
             : report?.message ?? "Die Prüfung der Pflichtkennung ist fehlgeschlagen.",
+          details: report?.checks ?? null,
+        };
+      },
+    },
+    {
+      id: "delivery-policy", label: "Zustellrichtlinie: Ruhezeiten gelten in allen Fachbereichen", kind: "workflow",
+      run: async ctx => {
+        const { data, error } = await supabase.rpc("notification_delivery_policy_selftest", { p_tenant: ctx.tenantId });
+        if (error) return { ok: false, message: describeError(error) };
+        const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
+        if (report?.skipped) return { ok: true, message: report.skipped };
+        return {
+          ok: report?.ok === true,
+          message: report?.ok === true
+            ? "Eine gespeicherte Ruhezeit stellt Meldungen in jedem Fachbereich zurück – auch wenn sie nur an einem anderen Meldungstyp steht. Kritische Meldungen gehen trotzdem sofort raus, abgeschaltetes Push blockiert überall, und nach dem Ende der Ruhezeit werden die Zustellungen nachgeholt."
+            : report?.message ?? "Die Prüfung der Zustellrichtlinie ist fehlgeschlagen.",
           details: report?.checks ?? null,
         };
       },

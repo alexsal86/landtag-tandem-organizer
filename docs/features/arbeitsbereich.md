@@ -61,7 +61,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 |---|---|---:|---:|---|
 | `appointment-briefing-lifecycle` | Briefing-Lifecycle (vergeben → Aufgabe → vorlegen → freigeben) | 3 | 5 | — |
 | `decision-lifecycle` | Entscheidungs-Lifecycle (active → open → archived) | 13 | 14 | — |
-| `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | 3 | 18 | — |
+| `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | 3 | 19 | — |
 | `quick-note-lifecycle` | Notizen-Lifecycle (Anlegen → Priorität → Anheften → Aufgabe → Archiv) | 4 | 0 | — |
 | `task-lifecycle` | Aufgaben-Lifecycle (Zuweisung → Frist → Entscheidung → Jour fixe → erledigt) | 6 | 8 | — |
 | `task-stafette-lifecycle` | Aufgaben-Stafette (Am Zug, Wiedervorlage, Freigabe) | 5 | 8 | — |
@@ -147,6 +147,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `notification-inbox` | `email-claim-token` | Entscheidungs-E-Mail: verspäteter Versand wird abgewiesen | workflow | — |
 | `notification-inbox` | `email-membership` | Entscheidungs-E-Mail: Austritt aus dem Büro stoppt den Versand | workflow | — |
 | `notification-inbox` | `finish-token-required` | Zustell-Outbox: Verbuchen ohne Versuchskennung wird abgewiesen | workflow | — |
+| `notification-inbox` | `delivery-policy` | Zustellrichtlinie: Ruhezeiten gelten in allen Fachbereichen | workflow | — |
 | `notification-inbox` | `notification-privacy` | Vertraulichkeit: Sperrbildschirm zeigt standardmäßig keinen Inhalt | workflow | — |
 | `quick-note-lifecycle` | `dictation-commands` | Notizen: Diktatbefehle und Rechtszitate erkennen | logic | — |
 | `quick-note-lifecycle` | `note-deep-links` | Notizen: Deep Links zeigen auf die eigene Notizseite | logic | — |
@@ -247,7 +248,8 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 15. Ein dauerhaft nicht abrufbares Receipt wird nach sechs Stunden als ungeklärt (unknown) abgeschlossen und nicht weiter abgefragt; frische und bestätigte Receipts bleiben unberührt
 16. Auch der Receipt-Abruf hat eine eigene Kennung: Ein verspätetes Receipt-Ergebnis wird abgewiesen, abgeschlossene Receipts bleiben unverändert und ein abgelöster Abruf deaktiviert kein Gerät
 17. Push-Meldungen zeigen ohne eigene Wahl nur einen neutralen Hinweis; voller Text, neutraler Hinweis und textloser Hinweis sind je Person wählbar, und die Meldung in der App bleibt vollständig
-18. Der Ungelesen-Zähler stammt aus einer eigenen Zählabfrage und nicht aus der geladenen Seite; Blättern und Filtern der Historie übernimmt die Datenbank
+18. Ruhezeiten und die persönliche Push-Einstellung gelten in allen Fachbereichen gleich; nur die begründeten kritischen Meldungen (Frist, Friständerung, Rückzug, Alarm) werden nie zurückgestellt
+19. Der Ungelesen-Zähler stammt aus einer eigenen Zählabfrage und nicht aus der geladenen Seite; Blättern und Filtern der Historie übernimmt die Datenbank
 
 ### `quick-note-lifecycle`
 
@@ -547,7 +549,7 @@ Zeigt In-App-Benachrichtigungen, ungelesene Zähler und Deep-Links in den auslö
 - Benachrichtigungen entstehen über viele Datenbank-Trigger; die Zuordnung ist bereichsübergreifend und nicht vollständig je Trigger geprüft.
 
 ### `notifications.preferences` — Benachrichtigungseinstellungen und Stummschaltung
-Steuert Anzeige- und Versandpräferenzen je Benachrichtigungstyp, den Vertraulichkeitsmodus für den Sperrbildschirm und verwaltet zurückgestellte Fristen. Push-Meldungen zeigen ohne eigene Wahl nur einen neutralen Hinweis; voller Text, neutraler Hinweis oder gar kein Text sind je Person wählbar und werden beim Claim durchgesetzt.
+Steuert Anzeige- und Versandpräferenzen je Benachrichtigungstyp, den Vertraulichkeitsmodus für den Sperrbildschirm und verwaltet zurückgestellte Fristen. Push-Meldungen zeigen ohne eigene Wahl nur einen neutralen Hinweis; voller Text, neutraler Hinweis oder gar kein Text sind je Person wählbar und werden beim Claim durchgesetzt. Ruhezeiten und der Push-Schalter gelten über alle Fachbereiche hinweg: Eine gespeicherte Ruhezeit wirkt auch für Meldungstypen ohne eigene Zeile, abgeschaltetes Push blockiert überall, und nur die begründeten kritischen Meldungen (Frist, Friständerung, Rückzug, Alarm) sind ausgenommen.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -576,10 +578,12 @@ Steuert Anzeige- und Versandpräferenzen je Benachrichtigungstyp, den Vertraulic
 - src/hooks/useNotificationPrivacyMode.ts
 - supabase/migrations/20261128305100_notification_privacy_mode.sql
 - supabase/migrations/20261128305200_notification_privacy_selftest.sql
+- supabase/migrations/20261128305300_notification_delivery_policy.sql
+- supabase/migrations/20261128305400_notification_delivery_policy_selftest.sql
 
 **Bekannte Einschränkungen**
 
-- Geprüft ist die Wiedervorlage je Person in task_snoozes (genau ein Ziel, Aufräumen) sowie der Vertraulichkeitsmodus an der Übergabe an die Kanäle. user_notification_settings und die Stummschaltung je Benachrichtigungstyp haben im Selbsttest keinen Schritt; sie werden nur über die Oberfläche gesetzt. Wie der Sperrbildschirm die gekürzte Meldung tatsächlich darstellt, prüft kein Test.
+- Geprüft ist die Wiedervorlage je Person in task_snoozes (genau ein Ziel, Aufräumen) sowie der Vertraulichkeitsmodus an der Übergabe an die Kanäle. user_notification_settings und die Stummschaltung je Benachrichtigungstyp werden nur über die Oberfläche gesetzt; die Wirkung von Ruhezeit und Push-Schalter prüft der Schritt delivery-policy in notification-inbox an der Datenbank. Wie der Sperrbildschirm die gekürzte Meldung tatsächlich darstellt, prüft kein Test.
 
 **Offene Prüfpunkte**
 

@@ -356,7 +356,7 @@
       "id": "notifications.preferences",
       "subarea": "Benachrichtigungen",
       "name": "Benachrichtigungseinstellungen und Stummschaltung",
-      "description": "Steuert Anzeige- und Versandpräferenzen je Benachrichtigungstyp, den Vertraulichkeitsmodus für den Sperrbildschirm und verwaltet zurückgestellte Fristen. Push-Meldungen zeigen ohne eigene Wahl nur einen neutralen Hinweis; voller Text, neutraler Hinweis oder gar kein Text sind je Person wählbar und werden beim Claim durchgesetzt.",
+      "description": "Steuert Anzeige- und Versandpräferenzen je Benachrichtigungstyp, den Vertraulichkeitsmodus für den Sperrbildschirm und verwaltet zurückgestellte Fristen. Push-Meldungen zeigen ohne eigene Wahl nur einen neutralen Hinweis; voller Text, neutraler Hinweis oder gar kein Text sind je Person wählbar und werden beim Claim durchgesetzt. Ruhezeiten und der Push-Schalter gelten über alle Fachbereiche hinweg: Eine gespeicherte Ruhezeit wirkt auch für Meldungstypen ohne eigene Zeile, abgeschaltetes Push blockiert überall, und nur die begründeten kritischen Meldungen (Frist, Friständerung, Rückzug, Alarm) sind ausgenommen.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -367,7 +367,9 @@
         "src/hooks/useNotificationDisplayPreferences.ts",
         "src/hooks/useNotificationPrivacyMode.ts",
         "supabase/migrations/20261128305100_notification_privacy_mode.sql",
-        "supabase/migrations/20261128305200_notification_privacy_selftest.sql"
+        "supabase/migrations/20261128305200_notification_privacy_selftest.sql",
+        "supabase/migrations/20261128305300_notification_delivery_policy.sql",
+        "supabase/migrations/20261128305400_notification_delivery_policy_selftest.sql"
       ],
       "components": [
         "src/components/notifications/NotificationSettings.tsx",
@@ -398,7 +400,7 @@
         "notification-inbox"
       ],
       "limitations": [
-        "Geprüft ist die Wiedervorlage je Person in task_snoozes (genau ein Ziel, Aufräumen) sowie der Vertraulichkeitsmodus an der Übergabe an die Kanäle. user_notification_settings und die Stummschaltung je Benachrichtigungstyp haben im Selbsttest keinen Schritt; sie werden nur über die Oberfläche gesetzt. Wie der Sperrbildschirm die gekürzte Meldung tatsächlich darstellt, prüft kein Test."
+        "Geprüft ist die Wiedervorlage je Person in task_snoozes (genau ein Ziel, Aufräumen) sowie der Vertraulichkeitsmodus an der Übergabe an die Kanäle. user_notification_settings und die Stummschaltung je Benachrichtigungstyp werden nur über die Oberfläche gesetzt; die Wirkung von Ruhezeit und Push-Schalter prüft der Schritt delivery-policy in notification-inbox an der Datenbank. Wie der Sperrbildschirm die gekürzte Meldung tatsächlich darstellt, prüft kein Test."
       ]
     },
     {

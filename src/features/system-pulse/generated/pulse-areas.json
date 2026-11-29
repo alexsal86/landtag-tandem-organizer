@@ -2316,6 +2316,7 @@
             "Ein dauerhaft nicht abrufbares Receipt wird nach sechs Stunden als ungeklärt (unknown) abgeschlossen und nicht weiter abgefragt; frische und bestätigte Receipts bleiben unberührt",
             "Auch der Receipt-Abruf hat eine eigene Kennung: Ein verspätetes Receipt-Ergebnis wird abgewiesen, abgeschlossene Receipts bleiben unverändert und ein abgelöster Abruf deaktiviert kein Gerät",
             "Push-Meldungen zeigen ohne eigene Wahl nur einen neutralen Hinweis; voller Text, neutraler Hinweis und textloser Hinweis sind je Person wählbar, und die Meldung in der App bleibt vollständig",
+            "Ruhezeiten und die persönliche Push-Einstellung gelten in allen Fachbereichen gleich; nur die begründeten kritischen Meldungen (Frist, Friständerung, Rückzug, Alarm) werden nie zurückgestellt",
             "Der Ungelesen-Zähler stammt aus einer eigenen Zählabfrage und nicht aus der geladenen Seite; Blättern und Filtern der Historie übernimmt die Datenbank"
           ],
           "tables": [
@@ -2327,7 +2328,8 @@
             "decisions.notification-email",
             "integration.push",
             "notifications.inbox",
-            "notifications.preferences"
+            "notifications.preferences",
+            "platform.notification-dispatch"
           ],
           "steps": [
             {
@@ -2409,6 +2411,10 @@
             {
               "id": "finish-token-required",
               "label": "Zustell-Outbox: Verbuchen ohne Versuchskennung wird abgewiesen"
+            },
+            {
+              "id": "delivery-policy",
+              "label": "Zustellrichtlinie: Ruhezeiten gelten in allen Fachbereichen"
             },
             {
               "id": "notification-privacy",

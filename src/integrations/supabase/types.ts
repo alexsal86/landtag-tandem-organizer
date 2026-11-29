@@ -21307,6 +21307,10 @@ export type Database = {
         Args: { p_tenant: string }
         Returns: Json
       }
+      notification_delivery_policy_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
       notification_push_text: {
         Args: { _message: string; _title: string; _user_id: string }
         Returns: {

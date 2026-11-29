@@ -339,13 +339,25 @@ bewusst.
 
 ## Ruhezeiten und Nachholen
 
-Die Ruhezeiten-Logik der Entscheidungs-Meldungen gilt beim Einstellen **und**
-vor jedem Versuch (siehe unten): Fällt eine Zustellung in eine Ruhezeit, wartet
-sie bis zu deren Ende. `dispatch_deferred_decision_pushes()` setzt nach Ende
-der Ruhezeit nur noch die Zustellzeilen; den Versand übernimmt die Outbox. Die
-Spalten `push_deferred_until` und `push_catchup_sent_at` behalten ihre Bedeutung
-(„wann wurde der Nachhol-Lauf verbucht“), `is_pushed` heißt jetzt aber
+Ruhezeiten, persönliche Push-Einstellung und die begründeten Ausnahmen regelt
+seit `20261128305300_notification_delivery_policy.sql` eine zentrale Richtlinie
+für **alle** Fachbereiche – nicht mehr nur für `task_decision_%`. Details:
+[notification-delivery-policy.md](notification-delivery-policy.md).
+
+Sie gilt beim Einstellen **und** vor jedem Versuch (siehe unten): Fällt eine
+Zustellung in eine Ruhezeit, wartet sie bis zu deren Ende.
+`dispatch_deferred_notification_pushes()` setzt nach Ende der Ruhezeit für jeden
+zurückgestellten Typ nur noch die Zustellzeilen; den Versand übernimmt die
+Outbox. `dispatch_deferred_decision_pushes()` bleibt als Weiterleitung erhalten.
+Die Spalten `push_deferred_until` und `push_catchup_sent_at` behalten ihre
+Bedeutung („wann wurde der Nachhol-Lauf verbucht“), `is_pushed` heißt jetzt aber
 ausschließlich „mindestens ein Kanal hat bestätigt“.
+
+Kritisch – und damit von der Ruhezeit ausgenommen – sind ausschließlich
+`task_decision_deadline_reminder`, `task_decision_deadline_changed`,
+`task_decision_withdrawn` und `task_decision_trigger_alert`
+(`notification_delivery_type_is_critical`). Die Liste ist die einzige Stelle für
+Ausnahmen.
 
 ## Erneute Prüfung vor jedem Versuch
 
@@ -647,6 +659,24 @@ Transaktion an derselben Übergabe, an der die Kanäle ihre Texte bekommen:
 Der Szenario-Schritt heißt `notification-privacy`. Nicht geprüft: die
 tatsächliche Darstellung auf einem Sperrbildschirm und die Bedienung der Karte
 im Browser.
+
+### Zentrale Zustellrichtlinie
+
+`notification_delivery_policy_selftest(p_tenant)` prüft in einer
+zurückgerollten Transaktion, dass Ruhezeit und Push-Einstellung in jedem
+Fachbereich gleich wirken:
+
+- eine typgenaue Ruhezeit stellt die Meldung zurück (keine Zustellzeile,
+  `push_deferred_until` gesetzt),
+- eine nur an einem anderen Meldungstyp gespeicherte Ruhezeit wirkt auch hier,
+- eine kritische Meldung geht trotz Ruhezeit sofort raus,
+- abgeschaltetes Push blockiert in jedem Fachbereich,
+- das Urteil vor dem Versuch stellt fremde Fachbereiche zurück und sendet
+  kritische Meldungen,
+- der Nachhol-Lauf stellt die Zustellzeilen nach dem Ende der Ruhezeit ein.
+
+Der Szenario-Schritt heißt `delivery-policy`. Nicht geprüft: die
+Ruhezeiten-Oberfläche, ein echter Push über Nacht und ein echter Cron-Lauf.
 
 ### Pflichtkennung
 
