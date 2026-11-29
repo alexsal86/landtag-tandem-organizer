@@ -11,7 +11,7 @@ import type { QuickNote } from "@/features/quick-notes/types";
 import type { NoteWrite } from "@/features/quick-notes/storage";
 import { overlayWrites } from "@/features/quick-notes/overlay";
 import { summarizeNoteSync } from "@/features/quick-notes/syncStatus";
-import { classifyLocalDataKey, matrixCryptoStoreNames, planLocalDataPurge, planSignOutWarning } from "@/features/privacy/localData";
+import { classifyLocalDataKey, countPendingDaySlips, localDataIdentity, matrixCryptoStoreNames, planLocalDataPurge, planSignOutWarning } from "@/features/privacy/localData";
 import { QUICK_NOTE_LIMITS, noteLengthError, planVersionRetention } from "@/features/quick-notes/limits";
 import { NOTE_PAGE_SIZE, appendNotePage, noteCursorOf, parseNoteCursor } from "@/features/quick-notes/pagination";
 import { DRAFT_MAX_AGE_MS, SNAPSHOT_MAX_AGE_MS, createSnapshot, draftStorageKey, isRetentionExpired, parseDraft, parseSnapshot, planLocalPurge } from "@/features/quick-notes/localRetention";
@@ -202,27 +202,51 @@ export const quickNoteLifecycleScenario: TestScenario = {
     {
       id: "local-data-cleanup", label: "Lokale Daten: sensible Bestände verlassen das Gerät bei Abmeldung", kind: "logic",
       run: async () => {
+        // Matrix-Geheimnisse tragen die Matrix-ID; die Bereinigung arbeitet mit der Supabase-ID.
+        const user = "8a1c6f6e-5b2d-4f1e-9a3c-7d4b2e1f0c3a";
+        const matrixId = "@anna:matrix.org";
+        const foreignUser = "1f2e3d4c-9b8a-4b2e-8d1c-0a2b4c6d8e0f";
+        const foreignMatrixId = "@bob:matrix.org";
+        const owner = `matrix_owner:${matrixId}:${user}`;
+        const foreignOwner = `matrix_owner:${foreignMatrixId}:${foreignUser}`;
+        const recovery = `matrix_recovery_key:${matrixId}`;
+        const ownDaySlip = `day-slip-v2:${user}:t1`;
         const keys = [
-          "matrix_recovery_key:u1", "matrix_recovery_key:u2", "matrix_device_id:u1",
-          "day-slip-v2:u1:t1", "day-slip-v2:u2:t1", "day-slip-v2", "day-slip-recurring-v2",
+          recovery, `matrix_device_id:${matrixId}`, owner,
+          `matrix_recovery_key:${foreignMatrixId}`, foreignOwner,
+          ownDaySlip, `day-slip-v2:${foreignUser}:t1`, "day-slip-v2", "day-slip-recurring-v2",
           "global-search-recent", "nav-recently-visited", "custom_notification_sound",
-          "selftest:runs:v2:t1:u1", "selftest:runs:v2:t1:u2",
-          "quick-note-draft:u1:t1:capture", "theme",
+          `selftest:runs:v2:t1:${user}`, `selftest:runs:v2:t1:${foreignUser}`,
+          `quick-note-draft:${user}:t1:capture`, "theme",
         ];
-        const planned = planLocalDataPurge(keys, "u1").map(entry => entry.key);
+        const identity = localDataIdentity(user, keys);
+        const planned = planLocalDataPurge(keys, user).map(entry => entry.key);
         const plannedSet = new Set(planned);
+        const pendingDaySlips = countPendingDaySlips(user, [ownDaySlip, `day-slip-v2:${foreignUser}:t1`], key => (
+          key === ownDaySlip
+            ? JSON.stringify({ dirtyDays: ["2026-11-28", "2026-11-29"], settingsDirty: true })
+            : JSON.stringify({ dirtyDays: ["2026-11-27"], settingsDirty: true })
+        ));
         const checks = {
-          recoveryKeyIsSecret: classifyLocalDataKey("matrix_recovery_key:u1", "u1")?.category === "secret"
-            && plannedSet.has("matrix_recovery_key:u1") && plannedSet.has("matrix_device_id:u1"),
-          ownDaySlipCovered: plannedSet.has("day-slip-v2:u1:t1") && plannedSet.has("day-slip-v2")
+          matrixIdentityBound: identity.matrixUserIds.length === 1 && identity.matrixUserIds[0] === matrixId,
+          recoveryKeyIsSecret: classifyLocalDataKey(recovery, identity)?.category === "secret"
+            && plannedSet.has(recovery) && plannedSet.has(`matrix_device_id:${matrixId}`)
+            && plannedSet.has(owner),
+          // ohne Zuordnung bleibt ein Altbestand liegen, statt fremde Geheimnisse zu löschen
+          matrixKeyWithoutOwnerUnplanned: planLocalDataPurge([`matrix_recovery_key:${matrixId}`], user).length === 0,
+          ownDaySlipCovered: plannedSet.has(ownDaySlip) && plannedSet.has("day-slip-v2")
             && plannedSet.has("day-slip-recurring-v2"),
           activityAndSoundCovered: plannedSet.has("global-search-recent") && plannedSet.has("nav-recently-visited")
-            && plannedSet.has("custom_notification_sound") && plannedSet.has("selftest:runs:v2:t1:u1"),
-          foreignUserUntouched: !plannedSet.has("matrix_recovery_key:u2") && !plannedSet.has("day-slip-v2:u2:t1")
-            && !plannedSet.has("selftest:runs:v2:t1:u2"),
-          draftsNotDoubleCounted: !plannedSet.has("quick-note-draft:u1:t1:capture")
+            && plannedSet.has("custom_notification_sound") && plannedSet.has(`selftest:runs:v2:t1:${user}`),
+          foreignUserUntouched: !plannedSet.has(`matrix_recovery_key:${foreignMatrixId}`)
+            && !plannedSet.has(foreignOwner) && !plannedSet.has(`day-slip-v2:${foreignUser}:t1`)
+            && !plannedSet.has(`selftest:runs:v2:t1:${foreignUser}`),
+          draftsNotDoubleCounted: !plannedSet.has(`quick-note-draft:${user}:t1:capture`)
             && !plannedSet.has("theme"),
-          matrixStoresAddressed: matrixCryptoStoreNames("u1").every(name => name.includes("u1")),
+          matrixStoresAreReal: matrixCryptoStoreNames().length === 2
+            && matrixCryptoStoreNames().includes("matrix-js-sdk::matrix-sdk-crypto")
+            && matrixCryptoStoreNames().includes("matrix-js-sdk::matrix-sdk-crypto-meta"),
+          pendingDaySlipsCounted: pendingDaySlips.days === 2 && pendingDaySlips.settingsDirty,
           noDuplicates: planned.length === plannedSet.size,
         };
         const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
@@ -232,7 +256,7 @@ export const quickNoteLifecycleScenario: TestScenario = {
           message: ok
             ? "Wiederherstellungsschlüssel, Tageszettel, Verläufe und Ton sind der Bereinigung zugeordnet; fremde Benutzer bleiben unberührt."
             : `Lokale Bereinigung lässt Bestände liegen: ${failedChecks.join(", ")}.`,
-          details: { planned, checks },
+          details: { planned, checks, pendingDaySlips },
         };
       },
     },
@@ -267,13 +291,25 @@ export const quickNoteLifecycleScenario: TestScenario = {
       },
     },
     {
-      id: "signout-warning", label: "Abmelden: Warnung vor Matrix-Schlüssel und wartenden Notizen", kind: "logic",
+      id: "signout-warning", label: "Abmelden: Warnung vor Matrix-Schlüssel, Notizen und Tageszetteln", kind: "logic",
       run: async () => {
-        const withKey = planSignOutWarning({ keys: ["matrix_recovery_key:u1", "theme"], userId: "u1", pendingWrites: 0 });
-        const quiet = planSignOutWarning({ keys: ["theme", "nav-recently-visited"], userId: "u1", pendingWrites: 0 });
-        const foreign = planSignOutWarning({ keys: ["matrix_recovery_key:u2"], userId: "u1", pendingWrites: 0 });
-        const pendingOnly = planSignOutWarning({ keys: [], userId: "u1", pendingWrites: 2 });
-        const both = planSignOutWarning({ keys: ["matrix_recovery_key:u1"], userId: "u1", pendingWrites: 1 });
+        const user = "8a1c6f6e-5b2d-4f1e-9a3c-7d4b2e1f0c3a";
+        const matrixId = "@anna:matrix.org";
+        const foreignUser = "1f2e3d4c-9b8a-4b2e-8d1c-0a2b4c6d8e0f";
+        const foreignMatrixId = "@bob:matrix.org";
+        const key = `matrix_recovery_key:${matrixId}`;
+        const owner = `matrix_owner:${matrixId}:${user}`;
+        const withKey = planSignOutWarning({ keys: [key, owner, "theme"], userId: user, pendingWrites: 0 });
+        const quiet = planSignOutWarning({ keys: ["theme", "nav-recently-visited"], userId: user, pendingWrites: 0 });
+        const foreign = planSignOutWarning({
+          keys: [`matrix_recovery_key:${foreignMatrixId}`, `matrix_owner:${foreignMatrixId}:${foreignUser}`],
+          userId: user,
+          pendingWrites: 0,
+        });
+        const pendingOnly = planSignOutWarning({ keys: [], userId: user, pendingWrites: 2 });
+        const both = planSignOutWarning({ keys: [key, owner], userId: user, pendingWrites: 1 });
+        const daySlips = planSignOutWarning({ keys: [], userId: user, pendingWrites: 0, pendingDaySlipDays: 3 });
+        const daySlipSettings = planSignOutWarning({ keys: [], userId: user, pendingWrites: 0, pendingDaySlipSettings: true });
         const checks = {
           recoveryKeyBlocksSignOut: withKey.required && withKey.losesRecoveryKey,
           titleNamesKey: withKey.title.includes("Matrix") && withKey.confirmLabel === "Trotzdem abmelden",
@@ -284,6 +320,9 @@ export const quickNoteLifecycleScenario: TestScenario = {
           foreignKeyDoesNotWarn: !foreign.required,
           pendingStillWarns: pendingOnly.required && !pendingOnly.losesRecoveryKey
             && pendingOnly.description.includes("2 Notizänderungen"),
+          daySlipsWarn: daySlips.required && !daySlips.losesRecoveryKey
+            && daySlips.title.includes("Tageszettel") && daySlips.description.includes("3 Tageszettel"),
+          daySlipSettingsWarn: daySlipSettings.required && daySlipSettings.description.includes("Einstellungen"),
           bothReasonsCombined: both.required && both.title.includes("Notizen")
             && both.description.includes("Matrix-Wiederherstellungsschlüssel")
             && both.description.includes("eine Notizänderung"),
@@ -293,9 +332,9 @@ export const quickNoteLifecycleScenario: TestScenario = {
         return {
           ok,
           message: ok
-            ? "Die Abmeldung verlangt eine Bestätigung, solange der Matrix-Wiederherstellungsschlüssel auf dem Gerät liegt oder Notizänderungen warten; der Hinweis nennt die Folgen ohne zweite Kopie."
+            ? "Die Abmeldung verlangt eine Bestätigung, solange der Matrix-Wiederherstellungsschlüssel auf dem Gerät liegt oder Notiz- bzw. Tageszetteländerungen warten; der Hinweis nennt die Folgen ohne zweite Kopie."
             : `Abmelde-Warnung weicht ab: ${failedChecks.join(", ")}.`,
-          details: { checks, withKey, quiet, pendingOnly, both },
+          details: { checks, withKey, quiet, pendingOnly, both, daySlips },
         };
       },
     },

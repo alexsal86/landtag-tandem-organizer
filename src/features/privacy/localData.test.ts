@@ -1,96 +1,226 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   classifyLocalDataKey,
+  countPendingDaySlips,
+  deleteMatrixCryptoStores,
   hasMatrixRecoveryKey,
+  localDataIdentity,
   matrixCryptoStoreNames,
+  matrixOwnerKey,
+  parseDaySlipPending,
   planLocalDataPurge,
   planSignOutWarning,
   purgeLocalDataKeys,
+  rememberMatrixOwner,
 } from "./localData";
+
+// Realistische Kennungen: Matrix-Geheimnisse liegen unter der Matrix-ID, die
+// Bereinigung arbeitet mit der Supabase-ID.
+const MATRIX_ID = "@anna:matrix.org";
+const USER = "8a1c6f6e-5b2d-4f1e-9a3c-7d4b2e1f0c3a";
+const FOREIGN_MATRIX_ID = "@bob:matrix.org";
+const FOREIGN_USER = "1f2e3d4c-9b8a-4b2e-8d1c-0a2b4c6d8e0f";
+const OWNER = matrixOwnerKey(MATRIX_ID, USER);
+const FOREIGN_OWNER = matrixOwnerKey(FOREIGN_MATRIX_ID, FOREIGN_USER);
+
+const identityOf = (keys: string[], userId = USER) => localDataIdentity(userId, keys);
 
 describe("sensible lokale Bestände", () => {
   beforeEach(() => localStorage.clear());
 
   it("ordnet Geheimnisse, Inhalte und Verläufe den passenden Regeln zu", () => {
-    expect(classifyLocalDataKey("matrix_recovery_key:u1", "u1")).toMatchObject({
+    const identity = identityOf([OWNER]);
+    expect(classifyLocalDataKey(`matrix_recovery_key:${MATRIX_ID}`, identity)).toMatchObject({
       id: "matrix-recovery-key",
       category: "secret",
       ownership: "user",
     });
-    expect(classifyLocalDataKey("matrix_device_id:u1", "u1")?.category).toBe("secret");
-    expect(classifyLocalDataKey("day-slip-v2:u1:t1", "u1")?.id).toBe("day-slip-cache");
-    expect(classifyLocalDataKey("day-slip-v2", "u1")).toMatchObject({ id: "day-slip-legacy", ownership: "unowned" });
-    expect(classifyLocalDataKey("global-search-recent", "u1")?.category).toBe("activity");
-    expect(classifyLocalDataKey("nav-recently-visited", "u1")?.category).toBe("activity");
-    expect(classifyLocalDataKey("custom_notification_sound", "u1")?.category).toBe("content");
-    expect(classifyLocalDataKey("selftest:runs:v2:t1:u1", "u1")?.id).toBe("selftest-runs");
+    expect(classifyLocalDataKey(`matrix_device_id:${MATRIX_ID}`, identity)?.category).toBe("secret");
+    expect(classifyLocalDataKey(OWNER, identity)?.id).toBe("matrix-owner");
+    expect(classifyLocalDataKey(`day-slip-v2:${USER}:t1`, identity)?.id).toBe("day-slip-cache");
+    expect(classifyLocalDataKey("day-slip-v2", identity)).toMatchObject({ id: "day-slip-legacy", ownership: "unowned" });
+    expect(classifyLocalDataKey("global-search-recent", identity)?.category).toBe("activity");
+    expect(classifyLocalDataKey("nav-recently-visited", identity)?.category).toBe("activity");
+    expect(classifyLocalDataKey("custom_notification_sound", identity)?.category).toBe("content");
+    expect(classifyLocalDataKey(`selftest:runs:v2:t1:${USER}`, identity)?.id).toBe("selftest-runs");
+  });
+
+  it("findet Matrix-Geheimnisse über die Matrix-ID, nicht über die Supabase-ID", () => {
+    const identity = identityOf([OWNER]);
+    const recoveryKeys = [`matrix_recovery_key:${MATRIX_ID}`, OWNER, "theme"];
+
+    expect(hasMatrixRecoveryKey(recoveryKeys, USER)).toBe(true);
+    // Der Schlüssel trägt die Matrix-ID: mit der Supabase-ID allein ist er nicht auffindbar.
+    expect(hasMatrixRecoveryKey([`matrix_recovery_key:${MATRIX_ID}`], USER)).toBe(false);
+    expect(classifyLocalDataKey(`matrix_recovery_key:${MATRIX_ID}`, identityOf([]))).toBeUndefined();
   });
 
   it("lässt fremde Benutzer und reine Einstellungen unangetastet", () => {
-    expect(classifyLocalDataKey("matrix_recovery_key:u2", "u1")).toBeUndefined();
-    expect(classifyLocalDataKey("day-slip-v2:u2:t1", "u1")).toBeUndefined();
-    expect(classifyLocalDataKey("selftest:runs:v2:t1:u2", "u1")).toBeUndefined();
-    expect(classifyLocalDataKey("theme", "u1")).toBeUndefined();
-    expect(classifyLocalDataKey("featureFlags", "u1")).toBeUndefined();
+    const identity = identityOf([OWNER]);
+    expect(classifyLocalDataKey(`matrix_recovery_key:${FOREIGN_MATRIX_ID}`, identity)).toBeUndefined();
+    expect(classifyLocalDataKey(FOREIGN_OWNER, identity)).toBeUndefined();
+    expect(classifyLocalDataKey(`day-slip-v2:${FOREIGN_USER}:t1`, identity)).toBeUndefined();
+    expect(classifyLocalDataKey(`selftest:runs:v2:t1:${FOREIGN_USER}`, identity)).toBeUndefined();
+    expect(classifyLocalDataKey("theme", identity)).toBeUndefined();
+    expect(classifyLocalDataKey("featureFlags", identity)).toBeUndefined();
+  });
+
+  it("merkt sich die Zuordnung Matrix-ID → Konto ohne Geheimnis", () => {
+    expect(rememberMatrixOwner(MATRIX_ID, USER)).toBe(true);
+    expect(localStorage.getItem(OWNER)).toBe("1");
+    expect(localStorage.getItem(OWNER)).not.toContain("recovery");
+
+    expect(rememberMatrixOwner("anna", USER)).toBe(false);
+    expect(rememberMatrixOwner("", USER)).toBe(false);
+    expect(rememberMatrixOwner(MATRIX_ID, "")).toBe(false);
+
+    localStorage.clear();
+    // Ohne Zuordnung bleibt ein Altbestand liegen: er lässt sich keinem Konto beweisen.
+    localStorage.setItem(`matrix_recovery_key:${MATRIX_ID}`, "geheim");
+    expect(purgeLocalDataKeys(USER)).toEqual([]);
+    expect(localStorage.getItem(`matrix_recovery_key:${MATRIX_ID}`)).toBe("geheim");
   });
 
   it("warnt vor der Abmeldung, wenn der Matrix-Schlüssel oder Notizänderungen verloren gehen", () => {
-    const withKey = planSignOutWarning({ keys: ["matrix_recovery_key:u1"], userId: "u1", pendingWrites: 0 });
+    const keys = [`matrix_recovery_key:${MATRIX_ID}`, OWNER];
+    const withKey = planSignOutWarning({ keys, userId: USER, pendingWrites: 0 });
     expect(withKey).toMatchObject({ required: true, losesRecoveryKey: true, confirmLabel: "Trotzdem abmelden" });
     expect(withKey.title).toContain("Matrix");
     expect(withKey.description).toContain("zweite Kopie");
     expect(withKey.description).toContain("unwiederbringlich");
 
-    const quiet = planSignOutWarning({ keys: ["theme"], userId: "u1", pendingWrites: 0 });
+    const quiet = planSignOutWarning({ keys: ["theme"], userId: USER, pendingWrites: 0 });
     expect(quiet.required).toBe(false);
     expect(quiet.description).toBe("");
 
-    expect(planSignOutWarning({ keys: ["matrix_recovery_key:u2"], userId: "u1", pendingWrites: 0 }).required).toBe(false);
+    const foreign = planSignOutWarning({
+      keys: [`matrix_recovery_key:${FOREIGN_MATRIX_ID}`, FOREIGN_OWNER],
+      userId: USER,
+      pendingWrites: 0,
+    });
+    expect(foreign.required).toBe(false);
 
-    const pendingOnly = planSignOutWarning({ keys: [], userId: "u1", pendingWrites: 2 });
+    const pendingOnly = planSignOutWarning({ keys: [], userId: USER, pendingWrites: 2 });
     expect(pendingOnly).toMatchObject({ required: true, losesRecoveryKey: false });
     expect(pendingOnly.description).toContain("2 Notizänderungen");
 
-    const both = planSignOutWarning({ keys: ["matrix_recovery_key:u1"], userId: "u1", pendingWrites: 1 });
+    const both = planSignOutWarning({ keys, userId: USER, pendingWrites: 1 });
     expect(both.title).toContain("Notizen");
     expect(both.description).toContain("Matrix-Wiederherstellungsschlüssel");
     expect(both.description).toContain("eine Notizänderung");
-    expect(hasMatrixRecoveryKey(["matrix_recovery_key:u1"], "u1")).toBe(true);
+  });
+
+  it("bezieht ungesendete Tageszettel in die Warnung ein", () => {
+    const daySlip = `day-slip-v2:${USER}:t1`;
+    expect(parseDaySlipPending(JSON.stringify({ dirtyDays: ["2026-11-28", "2026-11-29"], settingsDirty: true })))
+      .toEqual({ days: 2, settingsDirty: true });
+    expect(parseDaySlipPending(JSON.stringify({ dirtyDays: ["2026-11-28", "2026-11-28"] })))
+      .toEqual({ days: 1, settingsDirty: false });
+    expect(parseDaySlipPending("{kaputt")).toEqual({ days: 0, settingsDirty: false });
+    expect(parseDaySlipPending(null)).toEqual({ days: 0, settingsDirty: false });
+
+    const pending = countPendingDaySlips(
+      USER,
+      [daySlip, `day-slip-v2:${USER}:t2`, `day-slip-v2:${FOREIGN_USER}:t1`, "theme"],
+      key => {
+        if (key === daySlip) return JSON.stringify({ dirtyDays: ["2026-11-28"], settingsDirty: false });
+        if (key === `day-slip-v2:${USER}:t2`) return JSON.stringify({ dirtyDays: [], settingsDirty: true });
+        return JSON.stringify({ dirtyDays: ["2026-11-27"], settingsDirty: true });
+      },
+    );
+    expect(pending).toEqual({ days: 1, settingsDirty: true });
+
+    const daySlipWarning = planSignOutWarning({
+      keys: [],
+      userId: USER,
+      pendingWrites: 0,
+      pendingDaySlipDays: 2,
+      pendingDaySlipSettings: false,
+    });
+    expect(daySlipWarning).toMatchObject({ required: true, losesRecoveryKey: false, pendingDaySlipDays: 2 });
+    expect(daySlipWarning.title).toContain("Tageszettel");
+    expect(daySlipWarning.description).toContain("2 Tageszettel");
+
+    const single = planSignOutWarning({ keys: [], userId: USER, pendingWrites: 0, pendingDaySlipDays: 1 });
+    expect(single.description).toContain("liegt ein Tageszettel");
+
+    const settingsOnly = planSignOutWarning({ keys: [], userId: USER, pendingWrites: 0, pendingDaySlipSettings: true });
+    expect(settingsOnly.required).toBe(true);
+    expect(settingsOnly.description).toContain("Einstellungen");
+
+    const withKey = planSignOutWarning({
+      keys: [`matrix_recovery_key:${MATRIX_ID}`, OWNER],
+      userId: USER,
+      pendingWrites: 0,
+      pendingDaySlipDays: 1,
+    });
+    expect(withKey.title).toContain("Tageszettel");
+    expect(withKey.description).toContain("Matrix-Wiederherstellungsschlüssel");
   });
 
   it("zählt Notiz-Entwürfe nicht doppelt", () => {
-    expect(classifyLocalDataKey("quick-note-draft:u1:t1:capture", "u1")).toBeUndefined();
+    expect(classifyLocalDataKey(`quick-note-draft:${USER}:t1:capture`, identityOf([OWNER]))).toBeUndefined();
   });
 
   it("entfernt nur geplante Schlüssel und meldet die Anzahl je Bestand", () => {
-    localStorage.setItem("matrix_recovery_key:u1", "geheim");
-    localStorage.setItem("matrix_recovery_key:u2", "fremd");
-    localStorage.setItem("day-slip-v2:u1:t1", "{}");
-    localStorage.setItem("day-slip-v2:u2:t1", "{}");
+    localStorage.setItem(`matrix_recovery_key:${MATRIX_ID}`, "geheim");
+    localStorage.setItem(`matrix_device_id:${MATRIX_ID}`, "DEVICE");
+    localStorage.setItem(OWNER, "1");
+    localStorage.setItem(`matrix_recovery_key:${FOREIGN_MATRIX_ID}`, "fremd");
+    localStorage.setItem(FOREIGN_OWNER, "1");
+    localStorage.setItem(`day-slip-v2:${USER}:t1`, "{}");
+    localStorage.setItem(`day-slip-v2:${FOREIGN_USER}:t1`, "{}");
     localStorage.setItem("global-search-recent", "[]");
     localStorage.setItem("theme", "dark");
 
-    const entries = purgeLocalDataKeys("u1");
+    const entries = purgeLocalDataKeys(USER);
 
-    expect(localStorage.getItem("matrix_recovery_key:u1")).toBeNull();
-    expect(localStorage.getItem("day-slip-v2:u1:t1")).toBeNull();
+    expect(localStorage.getItem(`matrix_recovery_key:${MATRIX_ID}`)).toBeNull();
+    expect(localStorage.getItem(`matrix_device_id:${MATRIX_ID}`)).toBeNull();
+    expect(localStorage.getItem(OWNER)).toBeNull();
+    expect(localStorage.getItem(`day-slip-v2:${USER}:t1`)).toBeNull();
     expect(localStorage.getItem("global-search-recent")).toBeNull();
-    expect(localStorage.getItem("matrix_recovery_key:u2")).toBe("fremd");
-    expect(localStorage.getItem("day-slip-v2:u2:t1")).toBe("{}");
+    expect(localStorage.getItem(`matrix_recovery_key:${FOREIGN_MATRIX_ID}`)).toBe("fremd");
+    expect(localStorage.getItem(FOREIGN_OWNER)).toBe("1");
+    expect(localStorage.getItem(`day-slip-v2:${FOREIGN_USER}:t1`)).toBe("{}");
     expect(localStorage.getItem("theme")).toBe("dark");
     expect(entries.find(entry => entry.id === "matrix-recovery-key")).toMatchObject({ removed: 1, category: "secret" });
-    expect(entries.reduce((sum, entry) => sum + entry.removed, 0)).toBe(3);
+    expect(entries.reduce((sum, entry) => sum + entry.removed, 0)).toBe(5);
   });
 
-  it("plant jeden Schlüssel nur einmal und nennt die Matrix-Speicher", () => {
-    const planned = planLocalDataPurge(
-      ["matrix_recovery_key:u1", "matrix_recovery_key:u1", "day-slip-v2", "theme"],
-      "u1",
-    );
-    expect(planned.map(entry => entry.key)).toEqual(["matrix_recovery_key:u1", "day-slip-v2"]);
-    expect(matrixCryptoStoreNames("u1")).toEqual([
-      "matrix-js-sdk:crypto:u1",
-      "matrix-rust-sdk-crypto-u1",
+  it("plant jeden Schlüssel nur einmal und nennt die echten Matrix-Speicher", () => {
+    const recovery = `matrix_recovery_key:${MATRIX_ID}`;
+    const planned = planLocalDataPurge([recovery, recovery, OWNER, "day-slip-v2", "theme"], USER);
+    expect(planned.map(entry => entry.key)).toEqual([recovery, OWNER, "day-slip-v2"]);
+    // Geräteweiter Rust-Crypto-Store samt Metadatenbank, ohne Benutzer-ID.
+    expect(matrixCryptoStoreNames()).toEqual([
+      "matrix-js-sdk::matrix-sdk-crypto",
+      "matrix-js-sdk::matrix-sdk-crypto-meta",
     ]);
+  });
+
+  it("fordert die Löschung für beide echten Datenbanken an", async () => {
+    const deleted: string[] = [];
+    const original = globalThis.indexedDB;
+    Object.defineProperty(globalThis, "indexedDB", {
+      configurable: true,
+      value: {
+        deleteDatabase: (name: string) => {
+          deleted.push(name);
+          const request: { onsuccess?: () => void; onerror?: () => void; onblocked?: () => void } = {};
+          setTimeout(() => request.onsuccess?.(), 0);
+          return request;
+        },
+      },
+    });
+    try {
+      expect(await deleteMatrixCryptoStores()).toBe(2);
+      expect(deleted).toEqual([
+        "matrix-js-sdk::matrix-sdk-crypto",
+        "matrix-js-sdk::matrix-sdk-crypto-meta",
+      ]);
+    } finally {
+      Object.defineProperty(globalThis, "indexedDB", { configurable: true, value: original });
+    }
   });
 });

@@ -12,6 +12,7 @@ import { useTenant } from '@/hooks/useTenant';
 import { supabase } from '@/integrations/supabase/client';
 import { useMatrixClient } from '@/contexts/MatrixClientContext';
 import { notify } from "@/lib/notify";
+import { rememberMatrixOwner } from "@/features/privacy/localData";
 
 export function MatrixLoginForm() {
   const { user } = useAuth();
@@ -156,6 +157,9 @@ export function MatrixLoginForm() {
       if (newDeviceId) {
         localStorage.setItem(`matrix_device_id:${confirmedUserId}`, newDeviceId);
       }
+      // Matrix-Geheimnisse tragen die Matrix-ID; die Zuordnung zum Konto lässt
+      // die Abmeldung warnen und gezielt löschen.
+      rememberMatrixOwner(confirmedUserId, user.id);
 
       // Connect: UIA-Passwort wird nicht persistent gespeichert, aber temporär im Speicher/Request verwendet.
       await connect(
@@ -223,6 +227,7 @@ export function MatrixLoginForm() {
       if (error) throw error;
 
       const sanitizedUserId = matrixUserId.trim();
+      rememberMatrixOwner(sanitizedUserId, user.id);
       const trimmedDeviceId = deviceId.trim();
       const trimmedRecoveryKey = recoveryKey.trim();
       if (trimmedDeviceId) {

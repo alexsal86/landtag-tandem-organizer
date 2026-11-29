@@ -4,7 +4,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { countPendingNoteWrites } from "@/features/quick-notes/localCleanup";
-import { listLocalDataKeys, planSignOutWarning, type SignOutWarning } from "./localData";
+import { countPendingDaySlips, listLocalDataKeys, planSignOutWarning, type SignOutWarning } from "./localData";
 
 /**
  * Prüft vor dem Abmelden, ob lokale Bestände unwiederbringlich verschwinden –
@@ -21,7 +21,14 @@ export function useSignOutGuard(userId: string | undefined, confirm: () => Promi
       return;
     }
     const pendingWrites = await countPendingNoteWrites(userId).catch(() => 0);
-    const plan = planSignOutWarning({ keys: listLocalDataKeys(), userId, pendingWrites });
+    const daySlips = countPendingDaySlips(userId);
+    const plan = planSignOutWarning({
+      keys: listLocalDataKeys(),
+      userId,
+      pendingWrites,
+      pendingDaySlipDays: daySlips.days,
+      pendingDaySlipSettings: daySlips.settingsDirty,
+    });
     if (!plan.required) {
       await confirm();
       return;

@@ -66,12 +66,15 @@ eines anderen Benutzers im selben Browser. Nicht übertragene Schreibvorgänge w
 Warteschlange nicht leer, verlangt die Oberfläche eine ausdrückliche Bestätigung
 („Trotzdem abmelden“), damit kein offline erfasster Text unbemerkt verschwindet.
 Derselbe Hinweis erscheint, sobald der Matrix-Wiederherstellungsschlüssel auf dem
-Gerät liegt (`matrix_recovery_key:<userId>`): Er und der Matrix-Schlüsselspeicher
+Gerät liegt (`matrix_recovery_key:<matrixId>`): Er und der Matrix-Schlüsselspeicher
 werden bei der Abmeldung gelöscht; ohne eine zweite Kopie des Schlüssels bleiben
-verschlüsselte Nachrichten danach unwiederbringlich gesperrt. Ohne Rückfrage
-läuft die Abmeldung nur, wenn weder wartende Änderungen noch dieser Schlüssel
-vorhanden sind. Desktop- und Mobilnavigation teilen dieselbe Regel
-(`useSignOutGuard`), damit kein Abmeldeweg die Warnung überspringt.
+verschlüsselte Nachrichten danach unwiederbringlich gesperrt. Ungesendete
+Tageszettel nennt der Hinweis ebenfalls: Die Kopie hält die betroffenen Tage
+(`dirtyDays`) und noch nicht übertragene Einstellungen, die mit ihr verschwinden.
+Ohne Rückfrage läuft die Abmeldung nur, wenn weder wartende Notiz- oder
+Tageszetteländerungen noch dieser Schlüssel vorhanden sind. Desktop- und
+Mobilnavigation teilen dieselbe Regel (`useSignOutGuard`), damit kein Abmeldeweg
+die Warnung überspringt.
 Ein `SIGNED_OUT`-Ereignis ohne diesen Weg (z. B. abgelaufene Sitzung) räumt
 nichts ab; die Daten verfallen dann über R3 oder über „Lokale Kopie löschen“.
 
@@ -138,10 +141,11 @@ Bereinigung (Abmeldung und „Lokale Kopie löschen“) entfernt deshalb auch:
 
 | Bestand | Schlüssel | Behandlung |
 | --- | --- | --- |
-| Matrix-Wiederherstellungsschlüssel | `matrix_recovery_key:<userId>` | Geheimnis; entsperrt den Ende-zu-Ende-Schlüsselbund. Wird entfernt – danach hilft nur eine zweite Kopie (sicher notiert, als Passphrase hinterlegt oder auf einem anderen angemeldeten Gerät). Die Abmeldung warnt vorher ausdrücklich (R1); „Lokale Kopie löschen“ nennt ihn im Dialog. |
-| Matrix-Gerätekennung | `matrix_device_id:<userId>` | Wird entfernt; das Gerät muss sich neu anmelden. |
-| Matrix-Schlüsselbund (IndexedDB) | `matrix-js-sdk:crypto:<userId>`, `matrix-rust-sdk-crypto-<userId>` | Löschung wird angefordert. Eine noch offene Matrix-Verbindung kann sie bis zum Schließen blockieren; die Bereinigung wartet nicht darauf. |
-| Tageszettel-Kopie | `day-slip-v2:<userId>:<tenantId>` | Enthält Tagesinhalte samt ungesendeter Änderungen. Wird entfernt. |
+| Matrix-Wiederherstellungsschlüssel | `matrix_recovery_key:<matrixId>` | Geheimnis; entsperrt den Ende-zu-Ende-Schlüsselbund. Wird entfernt – danach hilft nur eine zweite Kopie (sicher notiert, als Passphrase hinterlegt oder auf einem anderen angemeldeten Gerät). Die Abmeldung warnt vorher ausdrücklich (R1); „Lokale Kopie löschen“ nennt ihn im Dialog. |
+| Matrix-Gerätekennung | `matrix_device_id:<matrixId>` | Wird entfernt; das Gerät muss sich neu anmelden. |
+| Zuordnung Matrix-ID → Konto | `matrix_owner:<matrixId>:<userId>` | Enthält kein Geheimnis, nur beide Kennungen. Sie ist nötig, weil die Matrix-Geheimnisse unter der Matrix-ID liegen, die Bereinigung aber mit der Supabase-ID arbeitet; ohne sie ließen sich Warnung und Löschung nicht zuordnen. Wird mit den Matrix-Geheimnissen entfernt. |
+| Matrix-Schlüsselbund (IndexedDB) | `matrix-js-sdk::matrix-sdk-crypto`, `matrix-js-sdk::matrix-sdk-crypto-meta` | Geräteweiter Rust-Crypto-Store samt Metadatenbank, ohne Benutzer-ID. Wird nur gelöscht, wenn dieses Konto Matrix nutzt (Zuordnung vorhanden), damit eine andere Person im selben Browserprofil ihre Schlüssel behält. Eine noch offene Matrix-Verbindung kann die Löschung bis zum Schließen blockieren; die Bereinigung wartet nicht darauf. |
+| Tageszettel-Kopie | `day-slip-v2:<userId>:<tenantId>` | Enthält Tagesinhalte samt ungesendeter Änderungen (`dirtyDays`, `settingsDirty`). Wird entfernt; die Abmeldung warnt vorher, wenn solche Änderungen warten (R1). |
 | Ältere Tageszettel ohne Kontobezug | `day-slip-v2`, `day-slip-recurring-v2`, `day-slip-day-templates-v1` | Nicht zuordenbar und deshalb bei jeder Bereinigung entfernt. Ein späterer Import ist danach nicht mehr möglich. |
 | Letzte Suchbegriffe | `global-search-recent` | Können Namen, Vorgänge und Themen enthalten. Werden entfernt. |
 | Zuletzt besuchte Seiten | `nav-recently-visited` | Wird entfernt. |
@@ -159,6 +163,9 @@ Regeln und Grenzen:
 - Fremde Benutzer im selben Browserprofil bleiben unberührt. Ausnahme sind die
   nicht zuordenbaren Altbestände oben: sie lassen sich keinem Konto beweisen und
   werden nicht unbegrenzt aufbewahrt.
+- Matrix-Geheimnisse ohne Zuordnung (Stand vor dieser Regel) bleiben liegen, bis
+  die Matrix-Zugangsdaten das nächste Mal geladen oder gespeichert werden; dann
+  entsteht die Zuordnung und der nächste Abmeldeweg findet sie.
 - Nicht Teil der Bereinigung: der Service-Worker-Cache (nur die öffentliche
   Anwendungshülle), Sitzungscookies (sie enden mit der Abmeldung) und der
   Browser-Verlauf außerhalb der App.

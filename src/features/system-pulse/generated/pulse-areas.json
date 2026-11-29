@@ -975,7 +975,7 @@
             },
             {
               "id": "signout-warning",
-              "label": "Abmelden: Warnung vor Matrix-Schlüssel und wartenden Notizen"
+              "label": "Abmelden: Warnung vor Matrix-Schlüssel, Notizen und Tageszetteln"
             },
             {
               "id": "local-purge-scope",

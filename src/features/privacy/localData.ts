@@ -6,6 +6,11 @@
  * löschen“ mit verschwinden müssen: Matrix-Zugang, Tageszettel, Suchverlauf,
  * Benachrichtigungston, Selbsttest-Berichte. Die Regeln sind rein und werden im
  * Selbsttest unabhängig von `localStorage` geprüft.
+ *
+ * Matrix-Geheimnisse liegen unter der Matrix-ID (`@name:server`), die
+ * Bereinigung arbeitet aber mit der Supabase-Benutzerkennung. Deshalb merkt
+ * sich das Gerät die Zuordnung beider Kennungen (`matrix_owner:`) – ohne sie
+ * ließe sich weder warnen noch gezielt löschen.
  */
 
 export type LocalDataCategory = "secret" | "content" | "activity";
@@ -18,16 +23,86 @@ export type LocalDataCategory = "secret" | "content" | "activity";
  */
 export type LocalDataOwnership = "user" | "unowned";
 
+/** Wer auf diesem Gerät zu wem gehört: Supabase-Konto und zugeordnete Matrix-IDs. */
+export type LocalDataIdentity = {
+  userId: string;
+  matrixUserIds: readonly string[];
+};
+
 export type LocalDataRule = {
   id: string;
   label: string;
   category: LocalDataCategory;
   ownership: LocalDataOwnership;
   /** Reine Prüfung: sagt nur, ob der Schlüssel zu dieser Regel und Person gehört. */
-  match: (key: string, userId: string) => boolean;
+  match: (key: string, identity: LocalDataIdentity) => boolean;
 };
 
 const DAY_SLIP_PREFIX = "day-slip-v2:";
+const MATRIX_OWNER_PREFIX = "matrix_owner:";
+const MATRIX_RECOVERY_PREFIX = "matrix_recovery_key:";
+const MATRIX_DEVICE_PREFIX = "matrix_device_id:";
+
+/**
+ * Name des Eintrags, der eine Matrix-ID diesem Supabase-Konto zuordnet. Er
+ * enthält kein Geheimnis, nur beide Kennungen, und wird mit den
+ * Matrix-Geheimnissen gelöscht.
+ */
+export function matrixOwnerKey(matrixUserId: string, userId: string): string {
+  return `${MATRIX_OWNER_PREFIX}${matrixUserId}:${userId}`;
+}
+
+function parseMatrixOwner(key: string): { matrixUserId: string; userId: string } | null {
+  if (!key.startsWith(MATRIX_OWNER_PREFIX)) return null;
+  const rest = key.slice(MATRIX_OWNER_PREFIX.length);
+  // Matrix-IDs enthalten selbst Doppelpunkte (`@name:server`); die Supabase-ID
+  // steht dahinter und enthält keine.
+  const splitAt = rest.lastIndexOf(":");
+  if (splitAt <= 0 || splitAt === rest.length - 1) return null;
+  return { matrixUserId: rest.slice(0, splitAt), userId: rest.slice(splitAt + 1) };
+}
+
+/**
+ * Hält fest, dass die Matrix-Geheimnisse unter `matrixUserId` zu diesem Konto
+ * gehören. Wird beim Laden und Speichern der Matrix-Zugangsdaten aufgerufen.
+ */
+export function rememberMatrixOwner(
+  matrixUserId: string | null | undefined,
+  userId: string | null | undefined,
+): boolean {
+  const matrix = matrixUserId?.trim();
+  const owner = userId?.trim();
+  if (!matrix || !owner || !matrix.startsWith("@") || !matrix.includes(":")) return false;
+  try {
+    localStorage.setItem(matrixOwnerKey(matrix, owner), "1");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Matrix-IDs, die dieses Gerät dem Konto zuordnet. */
+export function matrixUserIdsFor(userId: string, keys: string[]): string[] {
+  const ids = new Set<string>();
+  for (const key of keys) {
+    const parsed = parseMatrixOwner(key);
+    if (parsed?.userId === userId) ids.add(parsed.matrixUserId);
+  }
+  return [...ids];
+}
+
+export function localDataIdentity(userId: string, keys: string[] = listLocalDataKeys()): LocalDataIdentity {
+  return { userId, matrixUserIds: matrixUserIdsFor(userId, keys) };
+}
+
+function isOwnMatrixSecret(key: string, prefix: string, identity: LocalDataIdentity): boolean {
+  if (!key.startsWith(prefix)) return false;
+  return identity.matrixUserIds.includes(key.slice(prefix.length));
+}
+
+function isDaySlipCacheKey(key: string, userId: string): boolean {
+  return key.startsWith(DAY_SLIP_PREFIX) && key.slice(DAY_SLIP_PREFIX.length).startsWith(`${userId}:`);
+}
 
 export const LOCAL_DATA_RULES: LocalDataRule[] = [
   {
@@ -35,21 +110,28 @@ export const LOCAL_DATA_RULES: LocalDataRule[] = [
     label: "Matrix-Wiederherstellungsschlüssel",
     category: "secret",
     ownership: "user",
-    match: (key, userId) => key === `matrix_recovery_key:${userId}`,
+    match: (key, identity) => isOwnMatrixSecret(key, MATRIX_RECOVERY_PREFIX, identity),
   },
   {
     id: "matrix-device-id",
     label: "Matrix-Gerätekennung",
     category: "secret",
     ownership: "user",
-    match: (key, userId) => key === `matrix_device_id:${userId}`,
+    match: (key, identity) => isOwnMatrixSecret(key, MATRIX_DEVICE_PREFIX, identity),
+  },
+  {
+    id: "matrix-owner",
+    label: "Zuordnung der Matrix-ID zum Konto",
+    category: "activity",
+    ownership: "user",
+    match: (key, identity) => parseMatrixOwner(key)?.userId === identity.userId,
   },
   {
     id: "day-slip-cache",
     label: "Tageszettel-Kopie",
     category: "content",
     ownership: "user",
-    match: (key, userId) => key.startsWith(DAY_SLIP_PREFIX) && key.slice(DAY_SLIP_PREFIX.length).startsWith(`${userId}:`),
+    match: (key, identity) => isDaySlipCacheKey(key, identity.userId),
   },
   {
     id: "day-slip-legacy",
@@ -105,14 +187,14 @@ export const LOCAL_DATA_RULES: LocalDataRule[] = [
     label: "Zwischengespeicherte Arbeitsbereiche",
     category: "activity",
     ownership: "user",
-    match: (key, userId) => key === `tenant-memberships:${userId}`,
+    match: (key, identity) => key === `tenant-memberships:${identity.userId}`,
   },
   {
     id: "selftest-runs",
     label: "Selbsttest-Berichte",
     category: "activity",
     ownership: "user",
-    match: (key, userId) => key.startsWith("selftest:runs:") && key.endsWith(`:${userId}`),
+    match: (key, identity) => key.startsWith("selftest:runs:") && key.endsWith(`:${identity.userId}`),
   },
 ];
 
@@ -121,23 +203,65 @@ export const LOCAL_DATA_RULES: LocalDataRule[] = [
  * (`quick-note-draft:`) fehlen bewusst: sie zählt und löscht bereits die
  * Notiz-Bereinigung, sonst würden sie doppelt gezählt.
  */
-export function classifyLocalDataKey(key: string, userId: string): LocalDataRule | undefined {
-  return LOCAL_DATA_RULES.find(rule => rule.match(key, userId));
+export function classifyLocalDataKey(key: string, identity: LocalDataIdentity): LocalDataRule | undefined {
+  return LOCAL_DATA_RULES.find(rule => rule.match(key, identity));
 }
 
 /**
- * Liegt der Matrix-Wiederherstellungsschlüssel dieser Person auf diesem Gerät?
+ * Legt der Matrix-Wiederherstellungsschlüssel dieser Person auf dem Gerät?
  * Der Schlüssel ist ein Geheimnis: ohne zweite Kopie ist er nach dem Löschen
  * nicht wiederherstellbar, verschlüsselte Nachrichten bleiben dann gesperrt.
  */
 export function hasMatrixRecoveryKey(keys: string[], userId: string): boolean {
-  return keys.includes(`matrix_recovery_key:${userId}`);
+  const identity = localDataIdentity(userId, keys);
+  return keys.some(key => isOwnMatrixSecret(key, MATRIX_RECOVERY_PREFIX, identity));
+}
+
+export type PendingDaySlipChanges = { days: number; settingsDirty: boolean };
+
+/**
+ * Liest aus einer Tageszettel-Kopie, was noch nicht übertragen wurde. Der
+ * Cache hält die betroffenen Tage und die Einstellungen; beim Abmelden
+ * verschwindet beides mit der Kopie.
+ */
+export function parseDaySlipPending(raw: string | null): PendingDaySlipChanges {
+  if (!raw) return { days: 0, settingsDirty: false };
+  try {
+    const parsed = JSON.parse(raw) as { dirtyDays?: unknown; settingsDirty?: unknown };
+    const days = Array.isArray(parsed.dirtyDays)
+      ? new Set(parsed.dirtyDays.filter(day => typeof day === "string")).size
+      : 0;
+    return { days, settingsDirty: parsed.settingsDirty === true };
+  } catch {
+    return { days: 0, settingsDirty: false };
+  }
+}
+
+/** Zählt ungesendete Tageszettel-Änderungen dieses Kontos über alle Arbeitsbereiche. */
+export function countPendingDaySlips(
+  userId: string,
+  keys: string[] = listLocalDataKeys(),
+  read: (key: string) => string | null = key => localStorage.getItem(key),
+): PendingDaySlipChanges {
+  let days = 0;
+  let settingsDirty = false;
+  for (const key of keys) {
+    if (!isDaySlipCacheKey(key, userId)) continue;
+    let raw: string | null = null;
+    try { raw = read(key); } catch { /* Blockierter Speicher: nichts zu zählen. */ }
+    const pending = parseDaySlipPending(raw);
+    days += pending.days;
+    settingsDirty = settingsDirty || pending.settingsDirty;
+  }
+  return { days, settingsDirty };
 }
 
 export type SignOutWarning = {
   required: boolean;
   losesRecoveryKey: boolean;
   pendingWrites: number;
+  pendingDaySlipDays: number;
+  pendingDaySlipSettings: boolean;
   title: string;
   description: string;
   confirmLabel: string;
@@ -147,11 +271,21 @@ export type SignOutWarning = {
  * Entscheidet, ob die Abmeldung bestätigt werden muss, und formuliert den Text.
  * Reine Regel, damit der Selbsttest dieselbe Zusage prüft wie die Oberfläche:
  * der Matrix-Schlüssel verschwindet bei der Abmeldung, deshalb wird vorher
- * deutlich gewarnt; wartende Notizänderungen kommen im selben Hinweis.
+ * deutlich gewarnt; wartende Notizänderungen und ungesendete Tageszettel kommen
+ * im selben Hinweis.
  */
-export function planSignOutWarning(input: { keys: string[]; userId: string; pendingWrites: number }): SignOutWarning {
+export function planSignOutWarning(input: {
+  keys: string[];
+  userId: string;
+  pendingWrites: number;
+  pendingDaySlipDays?: number;
+  pendingDaySlipSettings?: boolean;
+}): SignOutWarning {
   const losesRecoveryKey = hasMatrixRecoveryKey(input.keys, input.userId);
   const pendingWrites = Math.max(0, Math.trunc(input.pendingWrites));
+  const pendingDaySlipDays = Math.max(0, Math.trunc(input.pendingDaySlipDays ?? 0));
+  const pendingDaySlipSettings = input.pendingDaySlipSettings === true;
+  const losesDaySlips = pendingDaySlipDays > 0 || pendingDaySlipSettings;
   const parts: string[] = [];
   if (losesRecoveryKey) {
     parts.push(
@@ -167,15 +301,32 @@ export function planSignOutWarning(input: { keys: string[]; userId: string; pend
       + "diese Änderungen sind danach weg. Mit Verbindung werden sie vorher automatisch synchronisiert.",
     );
   }
+  if (losesDaySlips) {
+    const settingsNote = pendingDaySlipSettings ? " samt noch nicht übertragener Einstellungen" : "";
+    parts.push(
+      pendingDaySlipDays > 0
+        ? `Auf diesem Gerät ${pendingDaySlipDays === 1 ? "liegt ein Tageszettel" : `liegen ${pendingDaySlipDays} Tageszettel`} `
+          + `mit noch nicht übertragenen Änderungen${settingsNote}. Beim Abmelden wird die lokale Tageszettel-Kopie gelöscht; `
+          + "diese Einträge sind danach weg. Mit Verbindung werden sie vorher automatisch gespeichert."
+        : "Auf diesem Gerät liegen noch nicht übertragene Tageszettel-Einstellungen. Beim Abmelden wird die lokale "
+          + "Tageszettel-Kopie gelöscht; die Einstellungen sind danach weg.",
+    );
+  }
   const title = losesRecoveryKey && pendingWrites > 0
     ? "Abmelden löscht Notizen und Matrix-Schlüssel"
-    : losesRecoveryKey
-      ? "Matrix-Wiederherstellungsschlüssel wird gelöscht"
-      : "Nicht übertragene Notizen bleiben zurück?";
+    : losesRecoveryKey && losesDaySlips
+      ? "Abmelden löscht Tageszettel und Matrix-Schlüssel"
+      : losesRecoveryKey
+        ? "Matrix-Wiederherstellungsschlüssel wird gelöscht"
+        : pendingWrites > 0
+          ? "Nicht übertragene Notizen bleiben zurück?"
+          : "Nicht übertragene Tageszettel bleiben zurück?";
   return {
-    required: losesRecoveryKey || pendingWrites > 0,
+    required: losesRecoveryKey || pendingWrites > 0 || losesDaySlips,
     losesRecoveryKey,
     pendingWrites,
+    pendingDaySlipDays,
+    pendingDaySlipSettings,
     title,
     description: parts.join(" "),
     confirmLabel: "Trotzdem abmelden",
@@ -186,11 +337,12 @@ export type LocalDataPurgeEntry = { id: string; label: string; category: LocalDa
 
 /** Plant die Löschung, ohne etwas anzufassen – so prüfbar wie die anderen Regeln. */
 export function planLocalDataPurge(keys: string[], userId: string): { key: string; rule: LocalDataRule }[] {
+  const identity = localDataIdentity(userId, keys);
   const planned: { key: string; rule: LocalDataRule }[] = [];
   const seen = new Set<string>();
   for (const key of keys) {
     if (seen.has(key)) continue;
-    const rule = classifyLocalDataKey(key, userId);
+    const rule = classifyLocalDataKey(key, identity);
     if (!rule) continue;
     seen.add(key);
     planned.push({ key, rule });
@@ -212,8 +364,8 @@ export function listLocalDataKeys(): string[] {
 }
 
 /** Entfernt die zugeordneten Bestände dieses Benutzers aus localStorage. */
-export function purgeLocalDataKeys(userId: string): LocalDataPurgeEntry[] {
-  const planned = planLocalDataPurge(listLocalDataKeys(), userId);
+export function purgeLocalDataKeys(userId: string, keys: string[] = listLocalDataKeys()): LocalDataPurgeEntry[] {
+  const planned = planLocalDataPurge(keys, userId);
   const entries = new Map<string, LocalDataPurgeEntry>();
   for (const { key, rule } of planned) {
     const entry = entries.get(rule.id) ?? { id: rule.id, label: rule.label, category: rule.category, removed: 0 };
@@ -226,11 +378,19 @@ export function purgeLocalDataKeys(userId: string): LocalDataPurgeEntry[] {
   return [...entries.values()].filter(entry => entry.removed > 0);
 }
 
-/** IndexedDB-Namen, in denen der Matrix-Schlüsselbund (E2E-Schlüssel) liegt. */
-export const MATRIX_CRYPTO_STORE_HINTS = ["matrix-js-sdk:crypto", "rust-crypto", "matrix-sdk-crypto"] as const;
+/**
+ * IndexedDB-Namen des Matrix-Schlüsselbunds. Der Rust-Crypto-Store der
+ * matrix-js-sdk ist geräteweit und trägt keine Benutzer-ID: `initRustCrypto`
+ * legt genau diese beiden Datenbanken an, die Metadatenbank mit dem Zusatz
+ * `-meta`. Andere Namen existieren in der Anwendung nicht.
+ */
+export const MATRIX_CRYPTO_STORE_NAMES = [
+  "matrix-js-sdk::matrix-sdk-crypto",
+  "matrix-js-sdk::matrix-sdk-crypto-meta",
+] as const;
 
-export function matrixCryptoStoreNames(userId: string): string[] {
-  return [`matrix-js-sdk:crypto:${userId}`, `matrix-rust-sdk-crypto-${userId}`];
+export function matrixCryptoStoreNames(): string[] {
+  return [...MATRIX_CRYPTO_STORE_NAMES];
 }
 
 function deleteDatabase(name: string): Promise<boolean> {
@@ -256,23 +416,13 @@ function deleteDatabase(name: string): Promise<boolean> {
 }
 
 /**
- * Löscht die Matrix-Schlüsselspeicher dieses Benutzers. Gibt die Anzahl der
+ * Löscht die geräteweiten Matrix-Schlüsselspeicher. Gibt die Anzahl der
  * tatsächlich bestätigten Löschungen zurück; blockierte Speicher werden später
  * vom Browser entfernt, sobald die Verbindung geschlossen ist.
  */
-export async function deleteMatrixCryptoStores(userId: string): Promise<number> {
-  const names = new Set(matrixCryptoStoreNames(userId));
-  try {
-    if (typeof indexedDB.databases === "function") {
-      for (const database of await indexedDB.databases()) {
-        const name = database.name;
-        if (!name || !name.includes(userId)) continue;
-        if (MATRIX_CRYPTO_STORE_HINTS.some(hint => name.includes(hint))) names.add(name);
-      }
-    }
-  } catch { /* Ohne `databases()` bleiben die bekannten Namen. */ }
+export async function deleteMatrixCryptoStores(): Promise<number> {
   let removed = 0;
-  for (const name of names) {
+  for (const name of MATRIX_CRYPTO_STORE_NAMES) {
     if (await deleteDatabase(name)) removed += 1;
   }
   return removed;

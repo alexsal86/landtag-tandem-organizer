@@ -10,6 +10,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { getCoiCapabilityStatus } from '@/lib/coiRuntime';
 import type { MatrixCreateRoomOptions, MatrixMessage, MatrixReactionSummary } from '@/types/matrix';
 import { safeGetItem, safeSetItem, safeRemoveItem } from '@/utils/storage';
+import { MATRIX_CRYPTO_STORE_NAMES, rememberMatrixOwner } from '@/features/privacy/localData';
 
 import type {
   MatrixCredentials,
@@ -95,6 +96,9 @@ export function MatrixClientProvider({ children }: MatrixClientProviderProps): R
   const historyLoadInFlightRef = useRef<Set<string>>(new Set());
   const messagesRoomLruRef = useRef<string[]>([]);
   const keyBackupActivatedRef = useRef(false);
+  // Supabase-Konto zu den Matrix-Geheimnissen, die unter der Matrix-ID liegen.
+  const authUserIdRef = useRef<string | undefined>(undefined);
+  authUserIdRef.current = user?.id;
 
   const touchRoomInLru = useCallback((roomId: string) => {
     const lru = messagesRoomLruRef.current;
@@ -166,6 +170,9 @@ export function MatrixClientProvider({ children }: MatrixClientProviderProps): R
           .maybeSingle();
 
         if (profile?.matrix_user_id && profile?.matrix_access_token) {
+          // Bindet die Matrix-ID an dieses Konto, damit Abmeldung und Bereinigung
+          // die Geheimnisse unter der richtigen ID finden.
+          rememberMatrixOwner(profile.matrix_user_id, user.id);
           const storedDeviceId = safeGetItem(`matrix_device_id:${profile.matrix_user_id}`) || undefined;
           setCredentials({
             userId: profile.matrix_user_id,
@@ -190,6 +197,7 @@ export function MatrixClientProvider({ children }: MatrixClientProviderProps): R
     setConnectionError(null);
 
     try {
+      rememberMatrixOwner(creds.userId, authUserIdRef.current);
       const deviceStorageKey = `matrix_device_id:${creds.userId}`;
       const resolveDeviceId = async (opts?: { ignoreCached?: boolean }) => {
         const cachedDeviceId = opts?.ignoreCached
@@ -239,15 +247,14 @@ export function MatrixClientProvider({ children }: MatrixClientProviderProps): R
       });
       clientRef.current = matrixClient;
 
-      const clearLocalCryptoStores = async (userId: string) => {
+      const clearLocalCryptoStores = async () => {
         try {
           if (typeof indexedDB.databases === 'function') {
             const databases = await indexedDB.databases();
             const cryptoDbs = databases.filter(db => db.name && (db.name.includes('matrix-js-sdk:crypto') || db.name.includes('rust-crypto') || db.name.includes('matrix-sdk-crypto')));
             for (const db of cryptoDbs) { if (db.name) { indexedDB.deleteDatabase(db.name); matrixLogger.log('Cleared stale crypto DB:', db.name); } }
           } else {
-            const knownNames = [`matrix-js-sdk:crypto:${userId}`, `matrix-rust-sdk-crypto-${userId}`];
-            for (const name of knownNames) { try { indexedDB.deleteDatabase(name); } catch {} }
+            for (const name of MATRIX_CRYPTO_STORE_NAMES) { try { indexedDB.deleteDatabase(name); } catch {} }
           }
         } catch (e) { matrixLogger.warn('Could not clear crypto stores:', e); }
       };
@@ -258,7 +265,7 @@ export function MatrixClientProvider({ children }: MatrixClientProviderProps): R
           if (!resp.ok) {
             matrixLogger.warn('Stored device no longer exists on server, creating new device');
             safeRemoveItem(`matrix_device_id:${creds.userId}`);
-            await clearLocalCryptoStores(creds.userId);
+            await clearLocalCryptoStores();
             localDeviceId = await resolveDeviceId({ ignoreCached: true });
             matrixClient = sdk.createClient({ baseUrl: creds.homeserverUrl, accessToken: creds.accessToken, userId: creds.userId, deviceId: localDeviceId, cryptoCallbacks: { getSecretStorageKey } });
             clientRef.current = matrixClient;
@@ -528,7 +535,7 @@ export function MatrixClientProvider({ children }: MatrixClientProviderProps): R
       if (otkCollisionDetected) {
         matrixLogger.warn('[Matrix] Auto-recovering from OTK collision: clearing crypto stores and reconnecting...');
         matrixClient.stopClient();
-        await clearLocalCryptoStores(creds.userId);
+        await clearLocalCryptoStores();
         safeRemoveItem(`matrix_device_id:${creds.userId}`);
         localDeviceId = await resolveDeviceId({ ignoreCached: true });
         matrixClient = sdk.createClient({ baseUrl: creds.homeserverUrl, accessToken: creds.accessToken, userId: creds.userId, deviceId: localDeviceId, cryptoCallbacks: { getSecretStorageKey } });
@@ -949,9 +956,7 @@ export function MatrixClientProvider({ children }: MatrixClientProviderProps): R
         for (const db of cryptoDbs) { if (db.name) { indexedDB.deleteDatabase(db.name); matrixLogger.log('Deleted crypto DB:', db.name); } }
       } else { throw new Error('databases() not available'); }
     } catch {
-      const userId = credentials?.userId || '';
-      const knownNames = [`matrix-js-sdk:crypto:${userId}`, `matrix-rust-sdk-crypto-${userId}`];
-      for (const name of knownNames) { try { indexedDB.deleteDatabase(name); } catch {} }
+      for (const name of MATRIX_CRYPTO_STORE_NAMES) { try { indexedDB.deleteDatabase(name); } catch {} }
     }
 
     const userId = credentials?.userId || '';
