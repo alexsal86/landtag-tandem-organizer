@@ -426,18 +426,18 @@
       "id": "admin.users-sessions",
       "subarea": "Mandanten",
       "name": "Benutzer, MFA und Sitzungen",
-      "description": "Legt Benutzer an, setzt MFA zurück und meldet Sitzungen global ab. Der globale Widerruf nutzt das JWT des Aufrufers statt der Benutzer-ID, wertet die Antwort des Auth-Servers aus und meldet Erfolg erst nach bestätigtem Widerruf; die Sitzungstabelle wird erst danach geleert.",
+      "description": "Legt Benutzer an, setzt MFA zurück und meldet Sitzungen global ab. Der globale Widerruf nutzt das JWT des Aufrufers statt der Benutzer-ID, wertet die Antwort des Auth-Servers aus und meldet Erfolg erst nach bestätigtem Widerruf; die Sitzungstabelle wird erst danach geleert. Nach bestätigtem Widerruf führt die Oberfläche sofort die eigene Abmeldung aus (`runGlobalSignOut` → `useSignOutGuard` → `signOut`), statt nur die Liste neu zu laden; scheitert der Widerruf, bleibt die lokale Sitzung bestehen und die vorbereitete Schreibsperre wird freigegeben.",
       "category": "administrativ",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
       "coverage": "unit",
       "testResult": "unbekannt",
-      "evidence": ["src/components/admin/NewUserForm.tsx", "src/components/admin/TwoFactorSettings.tsx", "src/components/account/ActiveSessionsCard.tsx", "supabase/functions/global-logout/index.ts", "supabase/functions/_shared/sessionRevocation.ts"],
+      "evidence": ["src/components/admin/NewUserForm.tsx", "src/components/admin/TwoFactorSettings.tsx", "src/components/account/ActiveSessionsCard.tsx", "src/features/privacy/globalSignOut.ts", "src/features/privacy/useSignOutGuard.tsx", "supabase/functions/global-logout/index.ts", "supabase/functions/_shared/sessionRevocation.ts"],
       "components": ["src/components/admin/NewUserForm.tsx", "src/components/admin/TwoFactorSettings.tsx", "src/components/account/ActiveSessionsCard.tsx"],
-      "unitTests": ["src/features/privacy/session-revocation.test.ts"],
+      "unitTests": ["src/features/privacy/session-revocation.test.ts", "src/features/privacy/globalSignOut.test.ts"],
       "limitations": [
         "Der Widerruf ist als Vertrag geprüft (Selbsttest-Schritt global-signout-contract, Unit-Test): Bearer-JWT statt Benutzer-ID, Fehler als 502, Sitzungstabelle erst nach Bestätigung. Ein echter Aufruf gegen GoTrue mit zwei Geräten läuft nicht automatisiert.",
-        "Scheitert nur das Leeren von user_sessions, bleibt der Widerruf gültig; die Antwort meldet dann success mit sessionTableCleared: false statt eines Fehlers."
+        "Scheitert nur das Leeren von user_sessions, bleibt der Widerruf gültig; die Antwort meldet dann success mit sessionTableCleared: false statt eines Fehlers. Ein bereits ausgestelltes Access-Token eines anderen Geräts kann GoTrue nicht zurückrufen; es bleibt bis zu seinem Ablauf gültig, nur die Erneuerung ist gesperrt. Der lokale Abschluss nach dem Widerruf ist als Regel geprüft (globalSignOut.test.ts, Selbsttest-Schritt global-signout-local-completion), nicht im Browser mit zwei Geräten."
       ],
       "edgeFunctions": ["reset-user-mfa", "global-logout", "create-admin-user"],
       "tables": ["profiles", "user_sessions", "user_status"],

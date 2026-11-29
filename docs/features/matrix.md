@@ -216,7 +216,7 @@ Die Spalten zählen **zugeordnete** Prüfungen, nicht bestandene Läufe. „Erge
 | `admin.templates-senders` | verwaltung | administrativ | implementiert | rollenabhängig | kein Test | nicht-ausgefuehrt | 0 | 0 | 0 | 0 | nein |
 | `admin.configuration` | verwaltung | administrativ | implementiert | rollenabhängig | kein Test | nicht-ausgefuehrt | 0 | 0 | 0 | 0 | nein |
 | `admin.onboarding-login` | verwaltung | administrativ | implementiert | rollenabhängig | kein Test | nicht-ausgefuehrt | 0 | 0 | 0 | 0 | nein |
-| `admin.users-sessions` | verwaltung | administrativ | implementiert | rollenabhängig | Unit-Test | unbekannt | 0 | 1 | 0 | 0 | ja |
+| `admin.users-sessions` | verwaltung | administrativ | implementiert | rollenabhängig | Unit-Test | unbekannt | 0 | 2 | 0 | 0 | ja |
 | `admin.tenants` | verwaltung | administrativ | implementiert | rollenabhängig | Unit-Test | unbekannt | 0 | 2 | 1 | 0 | ja |
 | `admin.feature-catalog` | verwaltung | administrativ | implementiert | rollenabhängig | Unit-Test | unbekannt | 0 | 7 | 0 | 0 | ja |
 | `admin.selftest-center` | verwaltung | administrativ | implementiert | rollenabhängig | Unit-Test | nicht-ausgefuehrt | 0 | 3 | 0 | 1 | ja |

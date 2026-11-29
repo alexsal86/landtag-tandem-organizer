@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useCallback, useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +11,9 @@ import { isCurrentSessionRow, sessionIdFromAccessToken } from "@/features/privac
 import { format, formatDistanceToNow } from "date-fns";
 import { de } from "date-fns/locale";
 import { notify } from "@/lib/notify";
+import { useSignOutGuard } from "@/features/privacy/useSignOutGuard";
+import { unlockLocalWrites } from "@/features/privacy/localWriteLock";
+import { GLOBAL_SIGN_OUT_TOKEN_NOTE, runGlobalSignOut } from "@/features/privacy/globalSignOut";
 
 type UserSession = Database["public"]["Tables"]["user_sessions"]["Row"];
 type SessionDeviceDescriptor = { icon: typeof Monitor; label: string };
@@ -41,7 +44,7 @@ function parseDeviceInfo(ua: string | null): SessionDeviceDescriptor {
 }
 
 export function ActiveSessionsCard(): React.JSX.Element {
-  const { user, session } = useAuth();
+  const { user, session, signOut } = useAuth();
   // „Aktuell“ ist die Zeile dieser Supabase-Sitzung – nicht irgendeine Zeile
   // mit `is_current` oder demselben User-Agent.
   const currentSessionId = sessionIdFromAccessToken(session?.access_token);
@@ -87,28 +90,45 @@ export function ActiveSessionsCard(): React.JSX.Element {
     void loadSessions();
   }, [user?.id]);
 
-  const handleLogoutAll = async (): Promise<void> => {
+  /**
+   * Nach dem bestätigten serverseitigen Widerruf läuft die eigene Abmeldung
+   * sofort mit: Sie beendet diese Sitzung samt lokaler Bestände, statt nur die
+   * Liste neu zu laden. Die Reihenfolge und der Fehlerfall stehen in
+   * `runGlobalSignOut`; die vorherige Warnung samt Sync und Schreibsperre kommt
+   * aus `useSignOutGuard`.
+   */
+  const handleLogoutAll = useCallback(async (): Promise<void> => {
     setLoggingOut(true);
     try {
-      const { error } = await supabase.functions.invoke("global-logout", {
-        method: "POST",
+      await runGlobalSignOut({
+        revokeSessions: async () => {
+          const { data, error } = await supabase.functions.invoke("global-logout", {
+            method: "POST",
+          });
+          if (error) throw error;
+          const payload = data as { success?: boolean; error?: string } | null;
+          if (!payload?.success) {
+            throw new Error(payload?.error || "Sitzungen konnten nicht widerrufen werden.");
+          }
+        },
+        localSignOut: signOut,
+        releaseWriteLock: unlockLocalWrites,
       });
 
-      if (error) throw error;
-
       notify.success("Abgemeldet", {
-        description: "Sie wurden auf allen Geräten abgemeldet."
-});
-
-      await loadSessions();
+        description: `Sie wurden auf allen Geräten abgemeldet; dieses Gerät ist sofort abgemeldet. ${GLOBAL_SIGN_OUT_TOKEN_NOTE}`,
+      });
     } catch (error: unknown) {
+      debugConsole.error("Globale Abmeldung:", error);
       notify.error("Fehler", {
-        description: `Abmeldung fehlgeschlagen: ${error instanceof Error ? error.message : "Unbekannter Fehler"}`
-});
+        description: `Abmeldung fehlgeschlagen: ${error instanceof Error ? error.message : "Unbekannter Fehler"}`,
+      });
     } finally {
       setLoggingOut(false);
     }
-  };
+  }, [signOut]);
+
+  const { requestSignOut, dialog: signOutDialog } = useSignOutGuard(user?.id, handleLogoutAll);
 
   if (loading) {
     return (
@@ -135,7 +155,7 @@ export function ActiveSessionsCard(): React.JSX.Element {
             Aktive Sitzungen ({sessions.length})
           </span>
           {sessions.length > 1 && (
-            <Button variant="destructive" size="sm" onClick={handleLogoutAll} disabled={loggingOut}>
+            <Button variant="destructive" size="sm" onClick={() => void requestSignOut()} disabled={loggingOut}>
               <LogOut className="h-3.5 w-3.5 mr-1" />
               {loggingOut ? "Abmelden..." : "Von allen abmelden"}
             </Button>
@@ -181,6 +201,7 @@ export function ActiveSessionsCard(): React.JSX.Element {
           })
         )}
       </CardContent>
+      {signOutDialog}
     </Card>
   );
 }

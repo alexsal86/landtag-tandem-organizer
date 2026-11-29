@@ -927,7 +927,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 ### `admin.users-sessions`
 
 - Der Widerruf ist als Vertrag geprüft (Selbsttest-Schritt global-signout-contract, Unit-Test): Bearer-JWT statt Benutzer-ID, Fehler als 502, Sitzungstabelle erst nach Bestätigung. Ein echter Aufruf gegen GoTrue mit zwei Geräten läuft nicht automatisiert.
-- Scheitert nur das Leeren von user_sessions, bleibt der Widerruf gültig; die Antwort meldet dann success mit sessionTableCleared: false statt eines Fehlers.
+- Scheitert nur das Leeren von user_sessions, bleibt der Widerruf gültig; die Antwort meldet dann success mit sessionTableCleared: false statt eines Fehlers. Ein bereits ausgestelltes Access-Token eines anderen Geräts kann GoTrue nicht zurückrufen; es bleibt bis zu seinem Ablauf gültig, nur die Erneuerung ist gesperrt. Der lokale Abschluss nach dem Widerruf ist als Regel geprüft (globalSignOut.test.ts, Selbsttest-Schritt global-signout-local-completion), nicht im Browser mit zwei Geräten.
 
 ### `admin.configuration`
 

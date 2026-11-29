@@ -5,6 +5,7 @@ import { resolveTenantMembership, canForceCalendarResync } from "../../../../sup
 import { classifyMatrixLogout, matrixLogoutAllUrl, planMatrixRevocationQueueOutcome, revokeLegacyExposedMatrixAccess, revokeMatrixAccessForUser, shouldDeleteMatrixCredential, type MatrixCredentialRow } from "../../../../supabase/functions/_shared/matrixRevocation";
 import { matrixCredentialNeedsReauth, matrixCredentialUsable } from "@/features/privacy/matrixCredentialTrust";
 import { canConfirmLegacyRevocation, failedLegacyRevocationOutcomes, legacyRevocationNeedsAttention, legacyRevocationRequest, legacyRevocationResultText, parseLegacyRevocationReport } from "@/features/privacy/legacyMatrixRevocation";
+import { GLOBAL_SIGN_OUT_TOKEN_NOTE, runGlobalSignOut } from "@/features/privacy/globalSignOut";
 import { mayClearSessionTable, sessionRevocationOutcome, sessionRevocationRequest } from "../../../../supabase/functions/_shared/sessionRevocation";
 import { SELFTEST_PREFIX } from "../runner";
 import { describeError, expectFields } from "../verify";
@@ -14,7 +15,7 @@ export const accessBoundariesScenario: TestScenario = {
   id: "access-boundaries", title: "Zugriffsschutz (Bürogrenzen und Entscheiderrolle)",
   description: "Prüft Schreibsperren mit der aktuellen Anmeldung und die Entscheidung einer Terminanfrage gemäß der tatsächlichen Rolle.",
   features: ["appointment-requests", "permissions"], touches: ["appointment_requests"],
-  checks: ["Fachdatenabfragen werden zentral auf das aktive Büro begrenzt", "Schreibversuch mit fremder Büro-ID scheitert am Client-Schutz oder an RLS", "Unberechtigte Rolle darf nicht entscheiden", "Berechtigte Rolle darf ablehnen", "Matrix-Zugangstoken ist nur für die eigene user_id lesbar", "Gelesene Matrix-Zugangsdaten liegen nur in Büros mit aktiver Mitgliedschaft", "Ausscheiden meldet den Matrix-Zugang am Homeserver ab, entfernt erst danach die Zeile und wiederholt fehlgeschlagene Sperrungen", "Von allen Geräten abmelden widerruft über das JWT und meldet Erfolg erst nach Bestätigung",         "Altbestand der Matrix-Tokens wird nicht mehr verwendet und kontrolliert widerrufen", "Die Verwaltung zählt den Altbestand zuerst im Trockenlauf, widerruft erst nach Bestätigung und meldet widerrufene, fehlgeschlagene und verbliebene Zeilen"],
+  checks: ["Fachdatenabfragen werden zentral auf das aktive Büro begrenzt", "Schreibversuch mit fremder Büro-ID scheitert am Client-Schutz oder an RLS", "Unberechtigte Rolle darf nicht entscheiden", "Berechtigte Rolle darf ablehnen", "Matrix-Zugangstoken ist nur für die eigene user_id lesbar", "Gelesene Matrix-Zugangsdaten liegen nur in Büros mit aktiver Mitgliedschaft", "Ausscheiden meldet den Matrix-Zugang am Homeserver ab, entfernt erst danach die Zeile und wiederholt fehlgeschlagene Sperrungen", "Von allen Geräten abmelden widerruft über das JWT und meldet Erfolg erst nach Bestätigung",         "Altbestand der Matrix-Tokens wird nicht mehr verwendet und kontrolliert widerrufen",         "Die Verwaltung zählt den Altbestand zuerst im Trockenlauf, widerruft erst nach Bestätigung und meldet widerrufene, fehlgeschlagene und verbliebene Zeilen", "Von allen abmelden widerruft serverseitig und beendet danach sofort die lokale Sitzung"],
   limitations: ["Getestet wird die aktuelle Rolle. Für die vollständige Rollenmatrix mit beiden Testkonten ausführen.", "Lesetrennung zweier existierender Büros erfordert eine separate Testumgebung mit zwei Konten."],
   steps: [
     {
@@ -281,6 +282,46 @@ export const accessBoundariesScenario: TestScenario = {
             ? "Der globale Widerruf nutzt das JWT des Aufrufers, weist eine Benutzer-ID ab, meldet Fehler als 502 und räumt die Sitzungstabelle erst nach bestätigtem Widerruf."
             : `Widerruf-Vertrag weicht ab: ${failedChecks.join(", ")}.`,
           details: checks,
+        };
+      },
+    },
+    {
+      id: "global-signout-local-completion", label: "Von allen abmelden: Widerruf zuerst, dann die eigene Sitzung beenden", kind: "logic",
+      run: async () => {
+        const order: string[] = [];
+        const applied = await runGlobalSignOut({
+          revokeSessions: async () => { order.push("revoke"); },
+          localSignOut: async () => { order.push("local"); },
+          releaseWriteLock: () => { order.push("unlock"); },
+        });
+        const failedOrder: string[] = [];
+        let failure: unknown = null;
+        try {
+          await runGlobalSignOut({
+            revokeSessions: async () => { failedOrder.push("revoke"); throw new Error("Auth-Server nicht erreichbar"); },
+            localSignOut: async () => { failedOrder.push("local"); },
+            releaseWriteLock: () => { failedOrder.push("unlock"); },
+          });
+        } catch (error) {
+          failure = error;
+        }
+        const checks = {
+          revokeBeforeLocal: order.join(",") === "revoke,local",
+          bothStepsReported: applied.revoked && applied.signedOut,
+          failureSkipsLocalSignOut: failedOrder.join(",") === "revoke,unlock",
+          failureKeepsSessionAndReports: failure instanceof Error
+            && failure.message === "Auth-Server nicht erreichbar",
+          tokenWindowNamed: GLOBAL_SIGN_OUT_TOKEN_NOTE.includes("bis zu ihrem Ablauf gültig")
+            && GLOBAL_SIGN_OUT_TOKEN_NOTE.includes("Erneuerung ist gesperrt"),
+        };
+        const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        const ok = failedChecks.length === 0;
+        return {
+          ok,
+          message: ok
+            ? "Von allen abmelden widerruft zuerst serverseitig und beendet danach sofort die lokale Sitzung; scheitert der Widerruf, bleibt die Sitzung bestehen und die vorbereitete Schreibsperre wird freigegeben."
+            : `Lokaler Abschluss der globalen Abmeldung weicht ab: ${failedChecks.join(", ")}.`,
+          details: { checks, order, failedOrder, failure },
         };
       },
     },

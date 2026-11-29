@@ -359,7 +359,13 @@ Deshalb (`src/features/privacy/sessionIdentity.ts`,
 - **Abmelden löscht genau eine Zeile.** `planSessionRemoval` wählt die eigene
   `session_id`; nur ohne Sitzungskennung greift ersatzweise `device_id`, sonst
   wird nichts gelöscht. `global-logout` leert weiterhin bewusst das ganze
-  Konto (serverseitiger Widerruf).
+  Konto (serverseitiger Widerruf). Danach führt die Oberfläche sofort die
+  eigene Abmeldung aus (`runGlobalSignOut` → `useSignOutGuard` → `signOut`),
+  statt nur die Sitzungsliste neu zu laden; dieses Gerät benutzt den Token also
+  nicht weiter. Scheitert der Widerruf, bleibt die lokale Sitzung bestehen und
+  die vorbereitete Schreibsperre wird freigegeben. Ein bereits ausgestelltes
+  Access-Token eines **anderen** Geräts kann GoTrue nicht zurückrufen: Es bleibt
+  bis zu seinem Ablauf gültig, nur die Erneuerung ist gesperrt.
 - **Altbestände.** Vorhandene Zeilen haben keine `session_id`; sie werden nicht
   nachträglich mit einer erfundenen Kennung versehen, von der 30-Tage-
   Bereinigung der Sitzungsliste entfernt und in der Oberfläche als „Ältere

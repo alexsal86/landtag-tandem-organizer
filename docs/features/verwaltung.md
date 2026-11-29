@@ -68,7 +68,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 | Szenario | Titel | deklarierte Tabellen | deklarierte Prüfungen | letzter Lauf |
 |---|---|---:|---:|---|
-| `access-boundaries` | Zugriffsschutz (Bürogrenzen und Entscheiderrolle) | 1 | 10 | — |
+| `access-boundaries` | Zugriffsschutz (Bürogrenzen und Entscheiderrolle) | 1 | 11 | — |
 | `admin-controls` | Adminregeln: Feldschutz, Aktionen, Export, Rücknahme und Feeds | 0 | 4 | — |
 | `case-item-lifecycle` | Vorgangs-Lifecycle (Am Zug → Schritt → Wiedervorlage → Entscheidung → Tageszettel → Abschluss) | 10 | 9 | — |
 | `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | 6 | 19 | — |
@@ -87,6 +87,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `access-boundaries` | `legacy-matrix-token-revocation` | Altbestand der Matrix-Tokens: nicht verwenden, kontrolliert widerrufen | logic | — |
 | `access-boundaries` | `legacy-matrix-revocation-flow` | Altbestand in der Verwaltung: erst Trockenlauf, dann bestätigter Widerruf mit Ergebnis | logic | — |
 | `access-boundaries` | `global-signout-contract` | Von allen Geräten abmelden: JWT-Widerruf, Erfolg erst nach Bestätigung | logic | — |
+| `access-boundaries` | `global-signout-local-completion` | Von allen abmelden: Widerruf zuerst, dann die eigene Sitzung beenden | logic | — |
 | `access-boundaries` | `admin-sort-guard` | Konfigurationssortierung: Rollenprüfung und Tabellen-Whitelist | workflow | — |
 | `access-boundaries` | `calendar-schedule` | Kalenderplan: Minuten, Sommerzeit und Wiederholungsstunde | workflow | — |
 | `access-boundaries` | `office-default-template` | Meeting-Standardvorlage ist pro Büro eindeutig | workflow | — |
@@ -168,6 +169,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 8. Von allen Geräten abmelden widerruft über das JWT und meldet Erfolg erst nach Bestätigung
 9. Altbestand der Matrix-Tokens wird nicht mehr verwendet und kontrolliert widerrufen
 10. Die Verwaltung zählt den Altbestand zuerst im Trockenlauf, widerruft erst nach Bestätigung und meldet widerrufene, fehlgeschlagene und verbliebene Zeilen
+11. Von allen abmelden widerruft serverseitig und beendet danach sofort die lokale Sitzung
 
 ### `admin-controls`
 
@@ -886,7 +888,7 @@ Verwaltet Büros, Mitgliedschaften und Gesundheitskennzahlen; Superadmins legen 
 - Keine.
 
 ### `admin.users-sessions` — Benutzer, MFA und Sitzungen
-Legt Benutzer an, setzt MFA zurück und meldet Sitzungen global ab. Der globale Widerruf nutzt das JWT des Aufrufers statt der Benutzer-ID, wertet die Antwort des Auth-Servers aus und meldet Erfolg erst nach bestätigtem Widerruf; die Sitzungstabelle wird erst danach geleert.
+Legt Benutzer an, setzt MFA zurück und meldet Sitzungen global ab. Der globale Widerruf nutzt das JWT des Aufrufers statt der Benutzer-ID, wertet die Antwort des Auth-Servers aus und meldet Erfolg erst nach bestätigtem Widerruf; die Sitzungstabelle wird erst danach geleert. Nach bestätigtem Widerruf führt die Oberfläche sofort die eigene Abmeldung aus (`runGlobalSignOut` → `useSignOutGuard` → `signOut`), statt nur die Liste neu zu laden; scheitert der Widerruf, bleibt die lokale Sitzung bestehen und die vorbereitete Schreibsperre wird freigegeben.
 
 - **Kategorie:** administrativ
 - **Implementierung:** implementiert
@@ -903,7 +905,7 @@ Legt Benutzer an, setzt MFA zurück und meldet Sitzungen global ab. Der globale 
 - **Tabellen:** `profiles`, `user_sessions`, `user_status`
 - **Abhängigkeiten:** —
 - **Selbsttests:** —
-- **Unit-Tests:** `src/features/privacy/session-revocation.test.ts`
+- **Unit-Tests:** `src/features/privacy/session-revocation.test.ts`, `src/features/privacy/globalSignOut.test.ts`
 - **Integrationstests:** —
 - **Browser-Tests:** —
 - **Dokumentation:** `docs/security-function-matrix.md`
@@ -913,13 +915,15 @@ Legt Benutzer an, setzt MFA zurück und meldet Sitzungen global ab. Der globale 
 - src/components/admin/NewUserForm.tsx
 - src/components/admin/TwoFactorSettings.tsx
 - src/components/account/ActiveSessionsCard.tsx
+- src/features/privacy/globalSignOut.ts
+- src/features/privacy/useSignOutGuard.tsx
 - supabase/functions/global-logout/index.ts
 - supabase/functions/_shared/sessionRevocation.ts
 
 **Bekannte Einschränkungen**
 
 - Der Widerruf ist als Vertrag geprüft (Selbsttest-Schritt global-signout-contract, Unit-Test): Bearer-JWT statt Benutzer-ID, Fehler als 502, Sitzungstabelle erst nach Bestätigung. Ein echter Aufruf gegen GoTrue mit zwei Geräten läuft nicht automatisiert.
-- Scheitert nur das Leeren von user_sessions, bleibt der Widerruf gültig; die Antwort meldet dann success mit sessionTableCleared: false statt eines Fehlers.
+- Scheitert nur das Leeren von user_sessions, bleibt der Widerruf gültig; die Antwort meldet dann success mit sessionTableCleared: false statt eines Fehlers. Ein bereits ausgestelltes Access-Token eines anderen Geräts kann GoTrue nicht zurückrufen; es bleibt bis zu seinem Ablauf gültig, nur die Erneuerung ist gesperrt. Der lokale Abschluss nach dem Widerruf ist als Regel geprüft (globalSignOut.test.ts, Selbsttest-Schritt global-signout-local-completion), nicht im Browser mit zwei Geräten.
 
 **Offene Prüfpunkte**
 
