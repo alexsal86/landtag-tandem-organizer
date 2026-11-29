@@ -26,7 +26,9 @@
  *
  * Jeder Schritt läuft auch dann, wenn ein vorheriger scheitert; Fehler werden
  * gesammelt statt geworfen. Die Funktion ist wiederholbar: Ein zweiter Lauf
- * auf bereits geleertem Stand ist folgenlos.
+ * auf bereits geleertem Stand ist folgenlos. Wird währenddessen eine andere
+ * Sitzung aktiv, prüft `shouldContinue` vor jedem Schritt und stoppt, bevor
+ * der Cache oder Zustände der neuen Sitzung geleert werden.
  *
  * Die Regeln sind rein (Transport, Cache und Zustände werden injiziert), damit
  * Selbsttest und Abmeldeablauf dieselbe Zusage prüfen.
@@ -75,35 +77,44 @@ export async function runSessionMemoryReset(input: {
   stopRealtime: () => Promise<void>;
   clearCache: () => void;
   resetGlobalState?: () => void | string[];
+  /** Prüft vor jedem Schritt, ob noch dieselbe Sitzung bereinigt wird. */
+  shouldContinue?: () => boolean;
 }): Promise<SessionMemoryResetResult> {
   const problems: string[] = [];
+  const mayContinue = (): boolean => input.shouldContinue?.() ?? true;
 
   let canceledQueries = false;
-  try {
-    await input.cancelQueries();
-    canceledQueries = true;
-  } catch (error) {
-    problems.push(`Laufende Abfragen konnten nicht abgebrochen werden: ${reasonText(error)}`);
+  if (mayContinue()) {
+    try {
+      await input.cancelQueries();
+      canceledQueries = true;
+    } catch (error) {
+      problems.push(`Laufende Abfragen konnten nicht abgebrochen werden: ${reasonText(error)}`);
+    }
   }
 
   let realtimeEnded = false;
-  try {
-    await input.stopRealtime();
-    realtimeEnded = true;
-  } catch (error) {
-    problems.push(`Realtime-Verbindungen konnten nicht beendet werden: ${reasonText(error)}`);
+  if (mayContinue()) {
+    try {
+      await input.stopRealtime();
+      realtimeEnded = true;
+    } catch (error) {
+      problems.push(`Realtime-Verbindungen konnten nicht beendet werden: ${reasonText(error)}`);
+    }
   }
 
   let cacheCleared = false;
-  try {
-    input.clearCache();
-    cacheCleared = true;
-  } catch (error) {
-    problems.push(`Zwischengespeicherte Daten konnten nicht geleert werden: ${reasonText(error)}`);
+  if (mayContinue()) {
+    try {
+      input.clearCache();
+      cacheCleared = true;
+    } catch (error) {
+      problems.push(`Zwischengespeicherte Daten konnten nicht geleert werden: ${reasonText(error)}`);
+    }
   }
 
   let globalStateReset = false;
-  if (input.resetGlobalState) {
+  if (input.resetGlobalState && mayContinue()) {
     try {
       const reported = input.resetGlobalState();
       if (Array.isArray(reported)) {

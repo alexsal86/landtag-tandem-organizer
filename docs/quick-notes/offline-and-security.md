@@ -265,6 +265,22 @@ einen **eigenen** BroadcastChannel `landtagsos:signout` (nicht den Notiz-Kanal):
   Konto wird übersprungen (seine Bestände gehören zur laufenden Sitzung), und
   der geräteweite Matrix-Schlüsselspeicher wird nur ohne Anmeldung gelöscht –
   sonst könnte er zu einer anderen Person im selben Browserprofil gehören.
+- **Sitzungsbindung bei schnellem Kontowechsel.** Die Bereinigung läuft
+  asynchron, eine Anmeldung kann unmittelbar danach beginnen. Deshalb hält
+  `cleanupSessionBinding` die aktive Sitzung als Konto plus Sitzungskennung
+  (aus dem Token, nur im Arbeitsspeicher). Jeder Lauf nimmt eine Lease auf:
+  Sie bleibt gültig, solange keine Sitzung aktiv ist oder noch die erwartete
+  Sitzung läuft, und wird ungültig, sobald eine andere Sitzung – auch dieselbe
+  Person in einer neuen Sitzung – aktiv wird. Vor jedem weiteren Schritt wird
+  sie geprüft: lokale Löschung, geräteweiter Matrix-Speicher, Push-Freigabe,
+  Arbeitsspeicher-Reset, Sitzungszeilen-Löschung und das Beenden der Sitzung
+  brechen dann ab. Insbesondere meldet der alte Ablauf keine neue Sitzung ab,
+  leert nicht deren Query-Cache und deaktiviert nicht deren Push-Ziele. Der
+  Auftrag bleibt in `local_data_cleanup_pending` und läuft beim nächsten Start
+  ohne Anmeldung weiter; der Hintergrundläufer löscht den geräteweiten
+  Matrix-Speicher nur, solange immer noch niemand angemeldet ist. Die Lease
+  gilt auch für „Erneut bereinigen“: eine inzwischen aktive neue Sitzung lässt
+  die Wiederholung mit einer Meldung abbrechen, statt deren Zustand zu ändern.
 
 Grenzen: Ohne BroadcastChannel (ältere Browser, eingebettete Ansichten) gibt es
 keine Sperrbestätigungen und kein Ergebnis über den Kanal; dann tragen Merker
@@ -289,7 +305,9 @@ Die Regeln sind im Selbsttest-Schritt `multi-tab-signout` und in
 `src/features/privacy/signOutCoordination.test.ts` geprüft (Kontozuordnung,
 Reihenfolge, Fehlersammlung, Merker-Übersetzung, Sperre ohne Kanal); der echte
 Kanal-Handshake und das `storage`-Ereignis zwischen zwei Tabs sind nicht
-automatisiert geprüft.
+automatisiert geprüft. Die Sitzungsbindung prüfen der Logikschritt
+`cleanup-session-binding` und `src/features/privacy/cleanupSessionBinding.test.ts`;
+ein echter schneller Kontowechsel im Browser ist nicht automatisiert geprüft.
 
 ### R1d – Sitzung endet ohne Abmeldung
 

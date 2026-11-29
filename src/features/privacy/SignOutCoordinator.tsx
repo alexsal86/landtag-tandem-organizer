@@ -90,7 +90,7 @@ export function SignOutCoordinator(): null {
         return;
       }
       // Der Leiter hat Matrix, Bestände und Sitzung bereits aufgeräumt.
-      await adoptCoordinatedSignOut(message.userId);
+      await adoptCoordinatedSignOut(message.userId, message.sessionId);
     };
 
     const handleResultTimeout = async (message: SignOutBegin): Promise<void> => {
@@ -101,7 +101,7 @@ export function SignOutCoordinator(): null {
         releaseCoordinatedSignOut(message.userId);
         return;
       }
-      await adoptCoordinatedSignOut(message.userId);
+      await adoptCoordinatedSignOut(message.userId, message.sessionId);
     };
 
     let catchUpTimer: number | null = null;
@@ -112,7 +112,7 @@ export function SignOutCoordinator(): null {
       lockLocalWrites(userId, "Abmeldung in einem anderen Tab");
       const { data } = await supabase.auth.getSession();
       if (!data.session) {
-        await adoptCoordinatedSignOut(userId);
+        await adoptCoordinatedSignOut(userId, sessionId);
         return;
       }
       // Der Leiter kann noch mitten im Aufräumen sein. Nach der Frist wird nur
@@ -122,7 +122,7 @@ export function SignOutCoordinator(): null {
         catchUpTimer = null;
         void supabase.auth.getSession().then(result => {
           if (result.data.session) releaseCoordinatedSignOut(userId);
-          else void adoptCoordinatedSignOut(userId);
+          else void adoptCoordinatedSignOut(userId, sessionId);
         });
       }, SIGN_OUT_RESULT_TIMEOUT_MS);
     };

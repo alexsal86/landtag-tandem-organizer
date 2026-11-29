@@ -102,7 +102,7 @@ async function deactivateTargets(deviceId: string, accessToken?: string | null):
 export async function releasePushForDevice(
   userId: string | null,
   deviceId: string | null = readDeviceId(),
-  options: { accessToken?: string | null } = {},
+  options: { accessToken?: string | null; shouldContinue?: () => boolean } = {},
 ): Promise<PushDeviceReleaseResult> {
   return runPushDeviceRelease({
     userId,
@@ -110,5 +110,6 @@ export async function releasePushForDevice(
     deactivate: id => deactivateTargets(id, options.accessToken),
     unsubscribe: unsubscribeBrowserPush,
     closeNotifications: closeShownPushNotifications,
+    shouldContinue: options.shouldContinue,
   });
 }

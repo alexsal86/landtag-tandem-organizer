@@ -91,6 +91,25 @@ describe("runSessionMemoryReset", () => {
     expect(result.problems).toEqual(["Meldungsliste nicht zurückgesetzt"]);
   });
 
+  it("stoppt bei einer neuen Sitzung vor dem Leeren des Caches", async () => {
+    const calls: string[] = [];
+    let current = true;
+    const result = await runSessionMemoryReset({
+      cancelQueries: async () => { calls.push("cancel"); current = false; },
+      stopRealtime: async () => { calls.push("realtime"); },
+      clearCache: () => { calls.push("clear"); },
+      resetGlobalState: () => { calls.push("global"); },
+      shouldContinue: () => current,
+    });
+
+    expect(calls).toEqual(["cancel"]);
+    expect(result.canceledQueries).toBe(true);
+    expect(result.realtimeEnded).toBe(false);
+    expect(result.cacheCleared).toBe(false);
+    expect(result.globalStateReset).toBe(false);
+    expect(result.problems).toEqual([]);
+  });
+
   it("behandelt einen fehlenden globalen Zustand als erledigt und ist wiederholbar", async () => {
     const calls: string[] = [];
     const input = {

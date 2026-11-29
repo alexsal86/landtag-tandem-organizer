@@ -34,6 +34,10 @@ import { planSessionTracking, readDeviceId, sessionIdFromAccessToken, type Sessi
 import { removeSessionRowAfterSignOut } from "@/features/privacy/sessionRowRemoval";
 import { noteActiveSessionUser } from "@/features/privacy/syncSessionState";
 import { enqueuePendingCleanup, removePendingCleanup } from "@/features/privacy/pendingCleanup";
+import {
+  activeCleanupSession, captureCleanupLease, cleanupLeaseFor, endedSessionLease,
+  setActiveCleanupSession, type CleanupSessionBinding, type CleanupSessionLease,
+} from "@/features/privacy/cleanupSessionBinding";
 
 interface AuthContextType {
   user: User | null;
@@ -44,7 +48,7 @@ interface AuthContextType {
   /** Ein anderer Tab ist verantwortlich; dieser Tab sperrt nur und wartet. */
   expectCoordinatedSignOut: (userId: string) => void;
   /** Ergebnis `ok`: lokale Sitzung ohne zweiten Aufräumlauf beenden. */
-  adoptCoordinatedSignOut: (userId: string) => Promise<void>;
+  adoptCoordinatedSignOut: (userId: string, sessionId?: string | null) => Promise<void>;
   /** Ergebnis `failed`: Sperre freigeben, Sitzung dieses Tabs bleibt bestehen. */
   releaseCoordinatedSignOut: (userId: string) => void;
   /** Reste auf diesem Gerät nach der Abmeldung; `null`, wenn nichts offen ist. */
@@ -64,6 +68,20 @@ const sessionIdentityOf = (userId: string, sessionId: string | null): SessionIde
   sessionId,
   deviceId: readDeviceId(),
 });
+
+/**
+ * Kennung der Sitzung für die Bereinigungsbindung. Fehlt die SID im Token,
+ * dient der Access-Token als opaker Schlüssel – er bleibt nur im
+ * Arbeitsspeicher und wird nie gespeichert oder protokolliert.
+ */
+const cleanupBindingOf = (session: Session | null): CleanupSessionBinding | null => {
+  const userId = session?.user?.id;
+  if (!userId) return null;
+  return {
+    userId,
+    sessionKey: sessionIdFromAccessToken(session.access_token) ?? session.access_token,
+  };
+};
 
 /**
  * Legt die Sitzungszeile dieser Anmeldung an bzw. frischt sie auf.
@@ -152,6 +170,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
   /** Nur im Arbeitsspeicher, nie im Bericht: Token für eine Wiederholung der Sitzungszeile. */
   const signedOutSessionForRetry = useRef<{
     userId: string; sessionId: string | null; deviceId: string; accessToken: string | null;
+    lease: CleanupSessionLease;
   } | null>(null);
   /** Zuletzt angemeldetes Konto, auch außerhalb des Auth-Listeners. */
   const previousUserId = useRef<string | null>(null);
@@ -168,8 +187,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
      * bestätigten Abmeldung, nur ohne Sitzungsbeendigung. Reste werden wie dort
      * gemeldet, statt nur im Debug-Log zu landen.
      */
-    const cleanUpEndedSession = async (endedUserId: string): Promise<void> => {
+    const cleanUpEndedSession = async (endedUserId: string, lease: CleanupSessionLease): Promise<void> => {
       if (sessionEndCleanupRunning.current) return;
+      // Eine inzwischen begonnene andere Sitzung gehört nicht zu diesem Lauf.
+      if (!lease.isCurrent()) return;
       const plan = planSessionEndCleanup({
         userId: endedUserId,
         deliberate: deliberateSignOut.current,
@@ -210,28 +231,42 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
               recoveryKeyUnconfirmed: matrixRecoveryKeyBackupState(before, endedUserId) === "unconfirmed",
             };
           },
-          disconnectMatrix: disconnectMatrixForSignOut,
+          disconnectMatrix: async () => {
+            if (lease.isCurrent()) await disconnectMatrixForSignOut();
+          },
           purge: async () => {
-            const cleanup = await purgeLocalUserData(endedUserId);
+            if (!lease.isCurrent()) return { matrixStores: 0 };
+            const cleanup = await purgeLocalUserData(endedUserId, {
+              shouldDeleteMatrixStores: () => lease.isCurrent(),
+            });
             return { notesError: cleanup.notesError, matrixStores: cleanup.matrixStores };
           },
           expectedMatrixStores: usesMatrix ? matrixCryptoStoreNames().length : 0,
         });
+        if (!lease.isCurrent()) {
+          // Eine neue Anmeldung ist aktiv: Der alte Auftrag bleibt in der
+          // Warteschlange und läuft beim nächsten Start ohne Sitzung weiter.
+          return;
+        }
         // Der Arbeitsbereich gehörte zur Sitzung; ohne Sitzung ist er keiner.
         safeRemoveItem("currentTenantId");
         safeRemoveItem(`currentTenantId_${endedUserId}`);
         noteSessionEndCleanup(endedUserId);
         // Push-Zustellung dieses Geräts freigeben: Die Sitzung ist weg, das
         // Browser-Abo und angezeigte Meldungen verschwinden trotzdem lokal.
-        const push = await releasePushForDevice(endedUserId);
+        const push = await releasePushForDevice(endedUserId, readDeviceId(), {
+          shouldContinue: () => lease.isCurrent(),
+        });
         if (push.problems.length > 0) {
           debugConsole.warn("Sitzungsende: Push-Zustellung:", push.problems.join(" "));
         }
         // Ohne Sitzung darf auch im Arbeitsspeicher nichts des Kontos bleiben:
         // laufende Abfragen abbrechen, Realtime beenden, Cache und globale
         // Zustände zurücksetzen.
-        const memoryReset = await resetSessionMemory();
-        const memoryResetText = describeSessionMemoryReset(memoryReset);
+        const memoryReset = lease.isCurrent()
+          ? await resetSessionMemory({ shouldContinue: () => lease.isCurrent() })
+          : null;
+        const memoryResetText = memoryReset ? describeSessionMemoryReset(memoryReset) : "";
         if (memoryResetText) {
           debugConsole.warn("Sitzungsende:", memoryResetText);
         }
@@ -248,11 +283,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
           failures: [
             ...result.problems.map(message => ({ step: "local-data" as const, message })),
             ...push.problems.map(message => ({ step: "push" as const, message })),
-            ...memoryReset.problems.map(message => ({ step: "memory" as const, message })),
+            ...(memoryReset?.problems ?? []).map(message => ({ step: "memory" as const, message })),
           ],
           matrixError: result.matrixError,
           loss: result.loss,
         });
+        if (!lease.isCurrent()) return;
         if (cleanupNeedsAttention(report)) setSignOutCleanup(report);
         // Der Auftrag ist auch dann erledigt, wenn nur verworfene Änderungen
         // gemeldet werden; offen bleibt er allein bei Resten oder Problemen.
@@ -265,6 +301,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
     };
 
     const handleAuthStateChange: OnAuthStateChangeCallback = (event, nextSession) => {
+      const endedBinding = activeCleanupSession();
+      // Jede Statusänderung bindet künftige Bereinigungen an genau diese
+      // Sitzung; eine neue Anmeldung macht die Lease des alten Laufs ungültig.
+      setActiveCleanupSession(cleanupBindingOf(nextSession));
       setSession(nextSession);
       setUser(nextSession?.user ?? null);
       setLoading(false);
@@ -280,16 +320,27 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
         // Only track on genuine sign-in (user changed), not token refresh
         previousUserId.current = nextUserId;
         coordinatedSignOut.current = null;
+        // Der alte Bereinigungsbericht enthält Schlüssel des vorherigen Kontos
+        // und gehört nicht auf den Bildschirm der neuen Sitzung. Der Auftrag
+        // bleibt in der Warteschlange und wird ohne Anmeldung nachgeholt.
+        setSignOutCleanup(null);
+        signedOutSessionForRetry.current = null;
         // Eine echte neue Anmeldung hebt die Schreibsperre der letzten Abmeldung auf.
         unlockLocalWrites();
         const sessionId = sessionIdFromAccessToken(nextSession?.access_token);
+        const binding = cleanupBindingOf(nextSession);
+        const lease = binding ? cleanupLeaseFor(binding) : null;
         setTimeout((): void => {
+          if (!lease || !lease.isCurrent()) return;
           void trackSession(nextUserId, sessionId);
         }, 0);
       } else if (event === "TOKEN_REFRESHED" && nextUserId) {
         // Just update last_active, don't create new session
         const sessionId = sessionIdFromAccessToken(nextSession?.access_token);
+        const binding = cleanupBindingOf(nextSession);
+        const lease = binding ? cleanupLeaseFor(binding) : null;
         setTimeout((): void => {
+          if (!lease || !lease.isCurrent()) return;
           void updateLastActive(nextUserId, sessionId);
         }, 0);
       } else if (event === "SIGNED_OUT") {
@@ -303,10 +354,20 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
           // Bereinigung unvollständig, bleibt der Auftrag für den nächsten
           // Start bestehen. Dieser Tab löscht ihn nicht.
           noteSessionEndCleanup(endedUserId);
-          void resetSessionMemory();
+          const lease = endedBinding && endedBinding.userId === endedUserId
+            ? endedSessionLease(endedBinding)
+            : captureCleanupLease(endedUserId);
+          if (lease.isCurrent()) {
+            void resetSessionMemory({ shouldContinue: () => lease.isCurrent() });
+          }
           return;
         }
-        if (endedUserId) void cleanUpEndedSession(endedUserId);
+        if (endedUserId) {
+          const lease = endedBinding && endedBinding.userId === endedUserId
+            ? endedSessionLease(endedBinding)
+            : captureCleanupLease(endedUserId);
+          void cleanUpEndedSession(endedUserId, lease);
+        }
       }
     };
 
@@ -319,6 +380,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
       if (error) {
         debugConsole.error("Error loading initial session:", error);
         setAuthError((error as { message?: string })?.message ?? "Fehler beim Laden der Sitzung");
+        setActiveCleanupSession(null);
         setSession(null);
         setUser(null);
         noteActiveSessionUser(null);
@@ -327,6 +389,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
       }
 
       const existingSession = data.session ?? null;
+      setActiveCleanupSession(cleanupBindingOf(existingSession));
       noteActiveSessionUser(existingSession?.user?.id ?? null);
       setSession(existingSession);
       setUser(existingSession?.user ?? null);
@@ -339,7 +402,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
         // Beim Laden/Neuladen die eigene Zeile sichern (falls sie fehlt) und
         // auffrischen – weiterhin nur für diese Sitzung.
         const sessionId = sessionIdFromAccessToken(existingSession?.access_token);
+        const binding = cleanupBindingOf(existingSession);
+        const lease = binding ? cleanupLeaseFor(binding) : null;
         setTimeout((): void => {
+          if (!lease || !lease.isCurrent()) return;
           void trackSession(existingUserId, sessionId);
         }, 0);
       }
@@ -393,8 +459,15 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
     // gebraucht; erst dann darf die Geräteübersicht die Zeile verlieren.
     const signedOutAccessToken = session?.access_token ?? null;
     const signedOutSessionId = sessionIdFromAccessToken(signedOutAccessToken);
+    // Alle folgenden asynchronen Schritte bleiben an genau diese Sitzung
+    // gebunden. Meldet sich jemand schneller neu an, brechen sie ab, statt den
+    // Zustand der neuen Sitzung zu leeren oder deren Push abzumelden.
+    const cleanupLease = captureCleanupLease(activeUser?.id ?? "");
     signedOutSessionForRetry.current = activeUser?.id
-      ? { userId: activeUser.id, sessionId: signedOutSessionId, deviceId: readDeviceId(), accessToken: signedOutAccessToken }
+      ? {
+        userId: activeUser.id, sessionId: signedOutSessionId, deviceId: readDeviceId(),
+        accessToken: signedOutAccessToken, lease: cleanupLease,
+      }
       : null;
     let sessionRowProblem: string | null = null;
     try {
@@ -423,20 +496,32 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
       // Die Sitzung ist hier noch gültig: Jetzt lassen sich Push-Abo und mobile
       // Tokens dieses Geräts deaktivieren. Die eigene Sitzungszeile wurde oben
       // bereits gelöscht; der Trigger hat die Ziele dann schon freigegeben.
-      const pushRelease = await releasePushForDevice(activeUser?.id ?? null);
+      const pushRelease = await releasePushForDevice(activeUser?.id ?? null, readDeviceId(), {
+        shouldContinue: () => cleanupLease.isCurrent(),
+      });
       for (const problem of pushRelease.problems) {
         debugConsole.warn("Abmeldung: Push-Zustellung:", problem);
       }
       const result = await performSignOut({
         userId: activeUser?.id ?? "",
         before,
-        disconnectMatrix: disconnectMatrixForSignOut,
+        disconnectMatrix: async () => {
+          if (cleanupLease.isCurrent()) await disconnectMatrixForSignOut();
+        },
         purge: async () => {
-          if (!activeUser?.id) return { matrixStores: 0 };
-          const cleanup = await purgeLocalUserData(activeUser.id);
+          if (!activeUser?.id || !cleanupLease.isCurrent()) return { matrixStores: 0 };
+          const cleanup = await purgeLocalUserData(activeUser.id, {
+            shouldDeleteMatrixStores: () => cleanupLease.isCurrent(),
+          });
           return { notesError: cleanup.notesError, matrixStores: cleanup.matrixStores };
         },
         endSession: async () => {
+          // Nicht die neue Sitzung abmelden, die inzwischen im selben Client
+          // aktiv ist. Der alte Lauf endet dann als Fehlschlag und die neue
+          // Anmeldung bleibt unangetastet.
+          if (!cleanupLease.isCurrent()) {
+            throw new Error("Sitzungswechsel während der Abmeldung: die neue Sitzung bleibt angemeldet.");
+          }
           const { error } = await supabase.auth.signOut({ scope: "local" });
           if (error) throw error;
         },
@@ -451,7 +536,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
       // zu seinem Ablauf gültig und autorisiert genau diesen DELETE; scheitert
       // die Abmeldung, bleibt die Zeile unangetastet.
       sessionEnded = result.sessionEnded && !result.sessionError;
-      if (sessionEnded && activeUser?.id) {
+      if (sessionEnded && activeUser?.id && cleanupLease.isCurrent()) {
         const removal = await removeSessionRowAfterSignOut({
           userId: activeUser.id,
           sessionEnded,
@@ -466,8 +551,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
           debugConsole.warn("Abmeldung: Sitzungszeile:", removal.problem);
         }
       }
-      const memoryReset = await resetSessionMemory();
-      const memoryResetText = describeSessionMemoryReset(memoryReset);
+      const memoryReset = cleanupLease.isCurrent()
+        ? await resetSessionMemory({ shouldContinue: () => cleanupLease.isCurrent() })
+        : null;
+      const memoryResetText = memoryReset ? describeSessionMemoryReset(memoryReset) : "";
       if (memoryResetText) {
         debugConsole.warn("Abmeldung:", memoryResetText);
       }
@@ -486,15 +573,15 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
         failures: [
           ...pushRelease.problems.map(message => ({ step: "push" as const, message })),
           ...result.problems.map(message => ({ step: "local-data" as const, message })),
-          ...memoryReset.problems.map(message => ({ step: "memory" as const, message })),
+          ...(memoryReset?.problems ?? []).map(message => ({ step: "memory" as const, message })),
           ...(sessionRowProblem ? [{ step: "session-row" as const, message: sessionRowProblem }] : []),
         ],
         matrixError: result.matrixError,
       });
-      if (activeUser?.id && cleanupNeedsAttention(cleanupReport)) {
-        setSignOutCleanup(cleanupReport);
+      if (activeUser?.id && cleanupLease.isCurrent()) {
+        if (cleanupNeedsAttention(cleanupReport)) setSignOutCleanup(cleanupReport);
+        if (cleanupReport.resolved) removePendingCleanup(activeUser.id);
       }
-      if (activeUser?.id && cleanupReport.resolved) removePendingCleanup(activeUser.id);
       if (result.sessionError) {
         throw new Error(result.sessionError);
       }
@@ -536,13 +623,25 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
    * trennen, Bestände zu löschen oder die gemeinsame Sitzung erneut zu beenden.
    * Ein späteres `SIGNED_OUT` findet den Merker und startet keinen zweiten Lauf.
    */
-  const adoptCoordinatedSignOut = useCallback(async (userId: string): Promise<void> => {
+  const adoptCoordinatedSignOut = useCallback(async (userId: string, sessionId?: string | null): Promise<void> => {
+    // Ohne Sitzungskennung bleibt nur die Vorsicht: Die Übernahme läuft dann
+    // ausschließlich, wenn bereits keine Sitzung mehr aktiv ist. Eine neue
+    // Anmeldung darf ein verspätetes Ergebnis nie übernehmen.
+    const lease = cleanupLeaseFor({ userId, sessionKey: sessionId ?? "" });
+    if (!lease.isCurrent()) return;
     coordinatedSignOut.current = userId;
+    setActiveCleanupSession(null);
     // Die Warteschlange gehört dem verantwortlichen Tab; hier nichts entfernen.
     noteSessionEndCleanup(userId);
-    const memoryReset = await resetSessionMemory();
-    const memoryResetText = describeSessionMemoryReset(memoryReset);
+    const memoryReset = lease.isCurrent()
+      ? await resetSessionMemory({ shouldContinue: () => lease.isCurrent() })
+      : null;
+    const memoryResetText = memoryReset ? describeSessionMemoryReset(memoryReset) : "";
     if (memoryResetText) debugConsole.warn("Übernommene Abmeldung:", memoryResetText);
+    if (!lease.isCurrent()) {
+      coordinatedSignOut.current = null;
+      return;
+    }
     // Der Auth-Listener soll dieses Ende nicht noch einmal als fremdes
     // Sitzungsende einordnen; Übernahme und Merker sind hier bereits gesetzt.
     previousUserId.current = null;
@@ -553,7 +652,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
     try {
       // Die Sitzung wurde vom Leiter bereits entfernt; dieser Aufruf räumt nur
       // den lokalen Client/Speicher dieses Tabs auf und darf keinen Serverruf
-      // auslösen (scope: local).
+      // auslösen (scope: local). Eine inzwischen neue Sitzung wird nicht beendet.
+      if (!lease.isCurrent()) {
+        coordinatedSignOut.current = null;
+        return;
+      }
       const { error } = await supabase.auth.signOut({ scope: "local" });
       if (error) debugConsole.warn("Übernommene Abmeldung: lokale Sitzung war bereits beendet:", error.message);
     } catch (error: unknown) {
@@ -587,9 +690,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
     const retryContext = signedOutSessionForRetry.current?.userId === report.userId
       ? signedOutSessionForRetry.current
       : null;
+    const retryLease = retryContext?.lease
+      ?? cleanupLeaseFor({ userId: report.userId, sessionKey: "" });
+    if (!retryLease.isCurrent()) {
+      throw new Error("Die Bereinigung gehört zu einer beendeten Sitzung; eine neue Anmeldung ist aktiv.");
+    }
 
-    if (steps.has("local-data")) {
-      const cleanup = await purgeLocalUserData(report.userId);
+    if (steps.has("local-data") && retryLease.isCurrent()) {
+      const cleanup = await purgeLocalUserData(report.userId, {
+        shouldDeleteMatrixStores: () => retryLease.isCurrent(),
+      });
       const afterLocal = listLocalDataKeys();
       const remaining = remainingCleanupKeys(report.plannedKeys, afterLocal);
       results["local-data"] = {
@@ -600,7 +710,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
       };
     }
 
-    if (steps.has("matrix")) {
+    if (steps.has("matrix") && retryLease.isCurrent()) {
       try {
         await disconnectMatrixForSignOut();
         results.matrix = { ok: true };
@@ -609,22 +719,23 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
       }
     }
 
-    if (steps.has("push")) {
+    if (steps.has("push") && retryLease.isCurrent()) {
       const push = await releasePushForDevice(report.userId, readDeviceId(), {
         accessToken: retryContext?.accessToken ?? null,
+        shouldContinue: () => retryLease.isCurrent(),
       });
       results.push = { ok: push.problems.length === 0, problems: push.problems };
     }
 
-    if (steps.has("memory")) {
-      const memory = await resetSessionMemory();
+    if (steps.has("memory") && retryLease.isCurrent()) {
+      const memory = await resetSessionMemory({ shouldContinue: () => retryLease.isCurrent() });
       results.memory = {
         ok: memory.problems.length === 0,
         problems: memory.problems.length > 0 ? [describeSessionMemoryReset(memory)] : [],
       };
     }
 
-    if (steps.has("session-row")) {
+    if (steps.has("session-row") && retryLease.isCurrent()) {
       const removal = await removeSessionRowAfterSignOut({
         userId: report.userId,
         sessionEnded: true,
@@ -640,6 +751,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
       };
     }
 
+    if (!retryLease.isCurrent()) {
+      throw new Error("Während der Bereinigung wurde eine neue Sitzung aktiv; die Wiederholung wurde abgebrochen.");
+    }
     const next = retrySignOutCleanupReport(report, { after: listLocalDataKeys(), results });
     setSignOutCleanup(next);
     if (next.resolved) removePendingCleanup(report.userId);

@@ -89,6 +89,28 @@ describe("Push-Zustellung an Gerät und Sitzung binden", () => {
     expect(result.problems.join(" ")).toContain("keine Sitzung");
   });
 
+  it("bricht bei einer neuen Sitzung vor dem nächsten Schritt ab", async () => {
+    const calls: string[] = [];
+    let current = true;
+    const result = await runPushDeviceRelease({
+      userId: USER,
+      deviceId: DEVICE,
+      deactivate: async () => {
+        calls.push("deactivate");
+        current = false;
+        return { subscriptions: 1, tokens: 0, deliveriesSkipped: 0 };
+      },
+      unsubscribe: async () => { calls.push("unsubscribe"); return true; },
+      closeNotifications: async () => { calls.push("close"); return 1; },
+      shouldContinue: () => current,
+    });
+    expect(calls).toEqual(["deactivate"]);
+    expect(result.released).toBe(false);
+    expect(result.aborted).toBe(true);
+    expect(result.problems).toEqual([]);
+    expect(describePushDeviceRelease(result)).toBe("");
+  });
+
   it("tut ohne Konto oder Gerät nichts und ist wiederholbar", async () => {
     const calls: string[] = [];
     const skipped = await runPushDeviceRelease({

@@ -25,7 +25,7 @@
  * Adapter (Supabase, Service Worker) liegen in `pushDeviceRelease.ts`.
  */
 
-export type PushDeviceReleaseReason = "no-user" | "no-device" | "bound";
+export type PushDeviceReleaseReason = "no-user" | "no-device" | "bound" | "aborted";
 
 export type PushDeviceReleasePlan = {
   /** `true` nur mit Konto **und** Gerätekennung. */
@@ -115,6 +115,8 @@ export type PushDeviceReleaseResult = {
   /** Anzahl geschlossener, bereits angezeigter Benachrichtigungen. */
   notificationsClosed: number;
   problems: string[];
+  /** Eine neue Sitzung wurde aktiv; der Lauf hat vor dem nächsten Schritt gestoppt. */
+  aborted?: boolean;
 };
 
 const reasonText = (error: unknown): string => (error instanceof Error ? error.message : String(error));
@@ -143,10 +145,16 @@ export async function runPushDeviceRelease(input: {
   deactivate: (deviceId: string) => Promise<PushTargetDeactivation>;
   unsubscribe?: () => Promise<boolean>;
   closeNotifications?: () => Promise<number>;
+  /** Bricht vor dem nächsten Schritt ab, wenn die Sitzung nicht mehr passt. */
+  shouldContinue?: () => boolean;
 }): Promise<PushDeviceReleaseResult> {
   const plan = planPushDeviceRelease({ userId: input.userId, deviceId: input.deviceId });
   if (!plan.release) {
     return { released: false, reason: plan.reason, unsubscribed: false, notificationsClosed: 0, problems: [] };
+  }
+  const mayContinue = (): boolean => input.shouldContinue?.() ?? true;
+  if (!mayContinue()) {
+    return { released: false, reason: "aborted", unsubscribed: false, notificationsClosed: 0, problems: [], aborted: true };
   }
 
   const deviceId = input.deviceId as string;
@@ -163,6 +171,10 @@ export async function runPushDeviceRelease(input: {
     problems.push(`Push-Ziele dieses Geräts konnten nicht deaktiviert werden: ${reasonText(error)}`);
   }
 
+  if (!mayContinue()) {
+    return { released: false, reason: "aborted", deactivated, unsubscribed: false, notificationsClosed: 0, problems, aborted: true };
+  }
+
   let unsubscribed = false;
   if (input.unsubscribe) {
     try {
@@ -170,6 +182,10 @@ export async function runPushDeviceRelease(input: {
     } catch (error) {
       problems.push(`Browser-Push-Abo konnte nicht abgemeldet werden: ${reasonText(error)}`);
     }
+  }
+
+  if (!mayContinue()) {
+    return { released: false, reason: "aborted", deactivated, unsubscribed, notificationsClosed: 0, problems, aborted: true };
   }
 
   let notificationsClosed = 0;

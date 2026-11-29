@@ -53,8 +53,11 @@ const resetGlobalState = (): string[] => {
  * den gesamten Query-Cache und setzt die registrierten globalen Zustände
  * zurück. Fehler werden gesammelt und im Ergebnis gemeldet, nicht geworfen.
  */
-export async function resetSessionMemory(): Promise<SessionMemoryResetResult> {
+export async function resetSessionMemory(
+  options: { shouldContinue?: () => boolean } = {},
+): Promise<SessionMemoryResetResult> {
   return runSessionMemoryReset({
+    shouldContinue: options.shouldContinue,
     cancelQueries: async () => {
       await queryClient.cancelQueries();
     },

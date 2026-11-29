@@ -28,6 +28,7 @@ import {
 } from "@/features/privacy/forcedSignOutPolicy";
 import { isCurrentSessionRow, planSessionRemoval, planSessionTracking, readDeviceId, sessionIdFromAccessToken } from "@/features/privacy/sessionIdentity";
 import { removeSessionRowAfterSignOut } from "@/features/privacy/sessionRowRemoval";
+import { activeCleanupSession, captureCleanupLease, noActiveSessionLease, resetActiveCleanupSession, setActiveCleanupSession } from "@/features/privacy/cleanupSessionBinding";
 import { assessSignOutRisk, performSignOut, prepareSignOut, verifyLocalCleanup } from "@/features/privacy/signOutSequence";
 import { PENDING_CLEANUP_STORAGE_KEY, enqueuePendingCleanup, listPendingCleanups, planPendingCleanups, removePendingCleanup, runPendingCleanupQueue } from "@/features/privacy/pendingCleanup";
 import { SIGN_OUT_RECHECK_NOTE, signOutRiskIncreased, signOutRiskOf } from "@/features/privacy/signOutRecheck";
@@ -1136,6 +1137,47 @@ export const quickNoteLifecycleScenario: TestScenario = {
             ? "Reste der Abmeldung werden dem Nutzer gemeldet, jeder fehlgeschlagene Teilschritt bleibt einzeln gespeichert, und eine Wiederholung ersetzt nur den tatsächlich wiederholten Schritt; Erfolg gilt erst ohne Reste und ohne offene Schritte."
             : `Bereinigungsmeldung weicht ab: ${failedChecks.join(", ")}.`,
           details: { checks, leftover, clean, blocked, retried, split, localOnly, pushRetried },
+        };
+      },
+    },
+    {
+      id: "cleanup-session-binding", label: "Schneller Kontowechsel: Bereinigung bleibt an die alte Sitzung gebunden", kind: "logic",
+      run: async () => {
+        const anna = "8a1c6f6e-5b2d-4f1e-9a3c-7d4b2e1f0c3a";
+        const bea = "b1c2d3e4-5f60-4718-9a2b-3c4d5e6f7a8b";
+        const previousBinding = activeCleanupSession();
+        resetActiveCleanupSession();
+        setActiveCleanupSession({ userId: anna, sessionKey: "sid-anna" });
+        const lease = captureCleanupLease(anna);
+        const validDuringOldSession = lease.isCurrent();
+        setActiveCleanupSession({ userId: bea, sessionKey: "sid-bea" });
+        const blockedByOtherAccount = !lease.isCurrent();
+        setActiveCleanupSession({ userId: anna, sessionKey: "sid-anna-neu" });
+        const blockedByNewSession = !lease.isCurrent();
+        resetActiveCleanupSession();
+        const noSessionLease = noActiveSessionLease();
+        const allowedWithoutLogin = noSessionLease.isCurrent();
+        setActiveCleanupSession({ userId: bea, sessionKey: "sid-bea" });
+        const blockedAfterLogin = !noSessionLease.isCurrent();
+        resetActiveCleanupSession();
+        // Der Selbsttest läuft in der echten Anwendung: die aktive Sitzung
+        // wiederherstellen, damit spätere Bereinigungen nicht entwaffnet sind.
+        setActiveCleanupSession(previousBinding);
+        const checks = {
+          validDuringOldSession,
+          blockedByOtherAccount,
+          blockedByNewSession,
+          allowedWithoutLogin,
+          blockedAfterLogin,
+        };
+        const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        const ok = failedChecks.length === 0;
+        return {
+          ok,
+          message: ok
+            ? "Asynchrone Bereinigungen tragen eine Lease auf Konto und Sitzungskennung: Nach dem Sitzungsende dürfen sie ohne Anmeldung weiterlaufen, eine neue Anmeldung – auch dieselbe Person in einer neuen Sitzung – macht sie ungültig, und Hintergrundarbeit ohne Sitzung stoppt beim ersten Login."
+            : `Sitzungsbindung der Bereinigung weicht ab: ${failedChecks.join(", ")}.`,
+          details: { checks },
         };
       },
     },

@@ -12,6 +12,7 @@
 
 import { listLocalDataKeys, localDataIdentity, matrixCryptoStoreNames } from "./localData";
 import { purgeLocalUserData } from "./localCleanup";
+import { noActiveSessionLease } from "./cleanupSessionBinding";
 import { verifyLocalCleanup } from "./signOutSequence";
 import {
   runPendingCleanupQueue,
@@ -29,6 +30,10 @@ async function purgeAndVerify(userId: string, includeMatrixStores: boolean): Pro
   const cleanup = await purgeLocalUserData(userId, {
     includeMatrixStores,
     forceMatrixStores: includeMatrixStores,
+    // Zwischen dem Start und dem awaited Notiz-Löschen kann sich jemand
+    // anmelden. Dann gehört der geräteweite Matrix-Speicher möglicherweise
+    // schon der neuen Sitzung und bleibt unangetastet.
+    shouldDeleteMatrixStores: () => noActiveSessionLease().isCurrent(),
   });
   const problems = verifyLocalCleanup({
     before,

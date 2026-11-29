@@ -30,7 +30,12 @@ export type LocalUserDataCleanup = {
  */
 export async function purgeLocalUserData(
   userId: string,
-  options: { includeMatrixStores?: boolean; forceMatrixStores?: boolean } = {},
+  options: {
+    includeMatrixStores?: boolean;
+    forceMatrixStores?: boolean;
+    /** Wird nach dem awaited Notiz-Löschen erneut gefragt; eine neue Sitzung stoppt den geräteweiten Speicher. */
+    shouldDeleteMatrixStores?: () => boolean;
+  } = {},
 ): Promise<LocalUserDataCleanup> {
   const keys = listLocalDataKeys();
   const identity = localDataIdentity(userId, keys);
@@ -51,7 +56,8 @@ export async function purgeLocalUserData(
   // Zuordnungsschlüssel eines früheren, unvollständigen Laufs schon fehlen.
   // Nur ohne angemeldetes Konto zulässig; dann nutzt ihn niemand.
   const shouldDeleteStores = includeMatrixStores
-    && (identity.matrixUserIds.length > 0 || options.forceMatrixStores === true);
+    && (identity.matrixUserIds.length > 0 || options.forceMatrixStores === true)
+    && (options.shouldDeleteMatrixStores?.() ?? true);
   const matrixStores = shouldDeleteStores ? await deleteMatrixCryptoStores() : 0;
   return { notes, entries, matrixStores, notesError };
 }
