@@ -5,7 +5,7 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/migrations",
-    "migrationCount": 1093,
+    "migrationCount": 1094,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
@@ -4911,7 +4911,8 @@
             "write:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
             "write:supabase/migrations/20261128300000_notification_delivery_permission_recheck.sql",
             "write:supabase/migrations/20261128301000_notification_delivery_claim_token.sql",
-            "write:supabase/migrations/20261128304800_notification_finish_token_required.sql"
+            "write:supabase/migrations/20261128304800_notification_finish_token_required.sql",
+            "write:supabase/migrations/20261129190000_push_targets_device_signout.sql"
           ]
         },
         {
@@ -4953,7 +4954,8 @@
             "write:supabase/migrations/20261128260000_notification_delivery_outbox.sql",
             "write:supabase/migrations/20261128300000_notification_delivery_permission_recheck.sql",
             "write:supabase/migrations/20261128301000_notification_delivery_claim_token.sql",
-            "write:supabase/migrations/20261128304800_notification_finish_token_required.sql"
+            "write:supabase/migrations/20261128304800_notification_finish_token_required.sql",
+            "write:supabase/migrations/20261129190000_push_targets_device_signout.sql"
           ]
         }
       ],
@@ -5064,7 +5066,8 @@
           "param": null,
           "sources": [
             "supabase/migrations/20261128234546_cbd099ca-993d-4a12-9f32-938684845445.sql",
-            "supabase/migrations/20261128260000_notification_delivery_outbox.sql"
+            "supabase/migrations/20261128260000_notification_delivery_outbox.sql",
+            "supabase/migrations/20261129190000_push_targets_device_signout.sql"
           ],
           "guards": []
         },

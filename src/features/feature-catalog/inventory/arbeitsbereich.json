@@ -356,7 +356,7 @@
       "id": "notifications.preferences",
       "subarea": "Benachrichtigungen",
       "name": "Benachrichtigungseinstellungen und Stummschaltung",
-      "description": "Steuert Anzeige- und Versandpräferenzen je Benachrichtigungstyp, den Vertraulichkeitsmodus für den Sperrbildschirm und verwaltet zurückgestellte Fristen. Push-Meldungen zeigen ohne eigene Wahl nur einen neutralen Hinweis; voller Text, neutraler Hinweis oder gar kein Text sind je Person wählbar und werden beim Claim durchgesetzt. Ruhezeiten und der Push-Schalter gelten über alle Fachbereiche hinweg: Eine gespeicherte Ruhezeit wirkt auch für Meldungstypen ohne eigene Zeile, abgeschaltetes Push blockiert überall, und nur die begründeten kritischen Meldungen (Frist, Friständerung, Rückzug, Alarm) sind ausgenommen.",
+      "description": "Steuert Anzeige- und Versandpräferenzen je Benachrichtigungstyp, den Vertraulichkeitsmodus für den Sperrbildschirm und verwaltet zurückgestellte Fristen. Push-Meldungen zeigen ohne eigene Wahl nur einen neutralen Hinweis; voller Text, neutraler Hinweis oder gar kein Text sind je Person wählbar und werden beim Claim durchgesetzt. Ruhezeiten und der Push-Schalter gelten über alle Fachbereiche hinweg: Eine gespeicherte Ruhezeit wirkt auch für Meldungstypen ohne eigene Zeile, abgeschaltetes Push blockiert überall, und nur die begründeten kritischen Meldungen (Frist, Friständerung, Rückzug, Alarm) sind ausgenommen. Push-Abos und mobile Tokens hängen am Gerät: Jede Registrierung trägt die Gerätekennung (`device_id`, dieselbe wie in `user_sessions`), die Abmeldung deaktiviert über `deactivate_my_push_targets` nur die Ziele dieses Geräts und überspringt dessen offene Zustellungen, meldet das Browser-Abo ab und schließt bereits angezeigte Meldungen; ein Trigger auf `user_sessions` gibt die Zustellung auch dann frei, wenn der Client nicht mehr dazu kommt. Erneutes Anmelden aktiviert dieselbe Zeile wieder (`pushDeviceBinding`, `pushDeviceRelease`, Migration 20261129190000).",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -369,7 +369,11 @@
         "supabase/migrations/20261128305100_notification_privacy_mode.sql",
         "supabase/migrations/20261128305200_notification_privacy_selftest.sql",
         "supabase/migrations/20261128305300_notification_delivery_policy.sql",
-        "supabase/migrations/20261128305400_notification_delivery_policy_selftest.sql"
+        "supabase/migrations/20261128305400_notification_delivery_policy_selftest.sql",
+        "supabase/migrations/20261129190000_push_targets_device_signout.sql",
+        "src/features/notifications/pushDeviceBinding.ts",
+        "src/features/notifications/pushDeviceRelease.ts",
+        "src/features/notifications/pushDeviceBinding.test.ts"
       ],
       "components": [
         "src/components/notifications/NotificationSettings.tsx",
@@ -382,12 +386,16 @@
       ],
       "rpcs": [
         "set_notification_privacy_mode",
-        "notification_privacy_mode_selftest"
+        "notification_privacy_mode_selftest",
+        "deactivate_my_push_targets"
       ],
       "tables": [
         "user_notification_settings",
         "user_notification_privacy",
-        "task_snoozes"
+        "task_snoozes",
+        "push_subscriptions",
+        "mobile_push_tokens",
+        "user_sessions"
       ],
       "roles": [
         "abgeordneter",
@@ -400,7 +408,7 @@
         "notification-inbox"
       ],
       "limitations": [
-        "Geprüft ist die Wiedervorlage je Person in task_snoozes (genau ein Ziel, Aufräumen) sowie der Vertraulichkeitsmodus an der Übergabe an die Kanäle. user_notification_settings und die Stummschaltung je Benachrichtigungstyp werden nur über die Oberfläche gesetzt; die Wirkung von Ruhezeit und Push-Schalter prüft der Schritt delivery-policy in notification-inbox an der Datenbank. Wie der Sperrbildschirm die gekürzte Meldung tatsächlich darstellt, prüft kein Test."
+        "Geprüft ist die Wiedervorlage je Person in task_snoozes (genau ein Ziel, Aufräumen) sowie der Vertraulichkeitsmodus an der Übergabe an die Kanäle. user_notification_settings und die Stummschaltung je Benachrichtigungstyp werden nur über die Oberfläche gesetzt; die Wirkung von Ruhezeit und Push-Schalter prüft der Schritt delivery-policy in notification-inbox an der Datenbank. Die Gerätebindung der Push-Zustellung ist als Regel geprüft (pushDeviceBinding.test.ts, Schritt push-device-binding): Freigabe nur mit Konto und Gerätekennung, Zeile mit `device_id` und `is_active`, Reihenfolge Deaktivieren/Abmelden/Schließen, Weiterlaufen bei gescheiterter Datenbankfreigabe und folgenlose Wiederholung. Nicht geprüft: ein echter Push an ein echtes Gerät, das tatsächlicher Schließen angezeigter Meldungen im Browser, das Deaktivieren durch den Trigger in der Datenbank und das Abmelden eines FCM-/APNs-Tokens auf dem Mobilgerät. Wie der Sperrbildschirm die gekürzte Meldung tatsächlich darstellt, prüft kein Test."
       ]
     },
     {

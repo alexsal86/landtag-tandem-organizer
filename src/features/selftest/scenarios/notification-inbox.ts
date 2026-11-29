@@ -9,6 +9,9 @@ import {
 import {
   NOTIFICATION_PAGE_SIZE, notificationPageCount, notificationPageRange, notificationSearchOr,
 } from "@/features/notifications/historyQuery";
+import {
+  base64FromBytes, planPushDeviceRelease, pushSubscriptionRow, runPushDeviceRelease,
+} from "@/features/notifications/pushDeviceBinding";
 
 const tag = (run: string, label: string) => `${SELFTEST_PREFIX} ${label} (${run})`;
 
@@ -16,7 +19,7 @@ export const notificationInboxScenario: TestScenario = {
   id: "notification-inbox",
   title: "Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze)",
   description: "Erzeugt eine echte In-App-Benachrichtigung im eigenen Büro, markiert sie als gelesen, setzt sie wieder auf ungelesen zurück und prüft, dass fremde Benachrichtigungen weder lesbar noch über einen fremden Nutzerbezug änderbar sind.",
-  touches: ["notifications", "notification_deliveries", "user_notification_privacy"],
+  touches: ["notifications", "notification_deliveries", "user_notification_privacy", "push_subscriptions", "mobile_push_tokens", "user_sessions"],
   features: ["notifications", "dashboard"],
   checks: [
     "Eine Benachrichtigung wird mit Mandant, Typ und Deep-Link-Daten angelegt und ist ungelesen",
@@ -557,6 +560,74 @@ export const notificationInboxScenario: TestScenario = {
             ? "Ohne eigene Wahl geht nur ein neutraler Hinweis an den Sperrbildschirm, „voller Text“ gibt Titel und Text weiter, „nur Hinweis“ lässt den Text weg – die Meldung in der App bleibt vollständig."
             : report?.message ?? "Die Prüfung des Vertraulichkeitsmodus ist fehlgeschlagen.",
           details: report?.checks ?? null,
+        };
+      },
+    },
+    {
+      id: "push-device-binding", label: "Push-Zustellung endet mit Gerät und Sitzung, Anmeldung aktiviert sie wieder", kind: "logic",
+      run: async () => {
+        const user = "5d2e8b7a-selftest-push-device";
+        const device = "geraet-selbsttest";
+        // 1. Freigeben nur mit Konto und Gerätekennung – sonst würde ein fremdes Gerät getroffen.
+        const plans = {
+          bound: planPushDeviceRelease({ userId: user, deviceId: device }).release,
+          withoutUser: planPushDeviceRelease({ userId: null, deviceId: device }).reason === "no-user",
+          withoutDevice: planPushDeviceRelease({ userId: user, deviceId: "   " }).reason === "no-device",
+        };
+        // 2. Jede Registrierung trägt die Gerätekennung und ist aktiv (Anmeldung aktiviert sie).
+        const row = pushSubscriptionRow({
+          userId: user, deviceId: device, endpoint: "https://push.invalid/selftest",
+          p256dh: new Uint8Array([1, 2, 3]), auth: new Uint8Array([4]), userAgent: "Selbsttest",
+        });
+        const binding = row?.device_id === device && row?.is_active === true
+          && row?.p256dh_key === base64FromBytes(new Uint8Array([1, 2, 3]));
+        const withoutKeys = pushSubscriptionRow({
+          userId: user, deviceId: device, endpoint: "https://push.invalid/selftest",
+          p256dh: null, auth: new Uint8Array([4]), userAgent: null,
+        }) === null;
+        // 3. Reihenfolge und Verhalten: Ziele deaktivieren, Abo abmelden, Anzeigen schließen.
+        const calls: string[] = [];
+        const release = await runPushDeviceRelease({
+          userId: user, deviceId: device,
+          deactivate: async (id) => {
+            calls.push(`deactivate:${id}`);
+            return { subscriptions: 1, tokens: 1, deliveriesSkipped: 2 };
+          },
+          unsubscribe: async () => { calls.push("unsubscribe"); return true; },
+          closeNotifications: async () => { calls.push("close"); return 2; },
+        });
+        const failedDb = await runPushDeviceRelease({
+          userId: user, deviceId: device,
+          deactivate: async () => { throw new Error("keine Sitzung"); },
+          unsubscribe: async () => true,
+          closeNotifications: async () => 1,
+        });
+        const second = await runPushDeviceRelease({
+          userId: user, deviceId: device,
+          deactivate: async () => ({ subscriptions: 0, tokens: 0, deliveriesSkipped: 0 }),
+          unsubscribe: async () => false,
+          closeNotifications: async () => 0,
+        });
+        const checks = {
+          ...plans,
+          binding,
+          withoutKeys,
+          order: calls.join(",") === `deactivate:${device},unsubscribe,close`,
+          counted: release.deactivated?.subscriptions === 1 && release.deactivated?.tokens === 1
+            && release.deactivated?.deliveriesSkipped === 2 && release.notificationsClosed === 2,
+          localStepsSurviveDbFailure: failedDb.released && failedDb.unsubscribed
+            && failedDb.notificationsClosed === 1 && failedDb.problems.length === 1,
+          idempotent: second.released && second.problems.length === 0
+            && second.deactivated?.subscriptions === 0 && second.notificationsClosed === 0,
+        };
+        const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        const ok = failedChecks.length === 0;
+        return {
+          ok,
+          message: ok
+            ? "Ein Push-Abo trägt die Gerätekennung und ist aktiv; beim Abmelden werden nur die Ziele dieses Geräts deaktiviert, offene Zustellungen übersprungen, das Browser-Abo abgemeldet und angezeigte Meldungen geschlossen – auch wenn die Datenbankfreigabe scheitert. Erneutes Anmelden aktiviert dieselbe Zeile wieder."
+            : `Gerätebindung der Push-Zustellung weicht ab: ${failedChecks.join(", ")}.`,
+          details: { checks, row, release, failedDb, second },
         };
       },
     },

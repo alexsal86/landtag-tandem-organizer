@@ -455,6 +455,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `letters` | dokumente, schnittstellen, vorgaenge |
 | `notification_types` | arbeitsbereich, entscheidungen, vorgaenge |
 | `press_releases` | kommunikation, schnittstellen, verwaltung |
+| `push_subscriptions` | arbeitsbereich, schnittstellen, verwaltung |
 | `regions` | kontakte, mitarbeit, organisation |
 | `routine_package_runs` | aufgaben, automation, mitarbeit |
 | `routine_package_steps` | aufgaben, automation, mitarbeit |
@@ -485,6 +486,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `meeting_agenda_items` | organisation, termine |
 | `meetings` | organisation, termine |
 | `message_confirmations` | arbeitsbereich, kommunikation |
+| `mobile_push_tokens` | arbeitsbereich, schnittstellen |
 | `news_articles` | kommunikation, verwaltung |
 | `notification_deliveries` | schnittstellen, verwaltung |
 | `notification_delivery_health` | entscheidungen, verwaltung |
@@ -495,7 +497,6 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `poll_time_slots` | termine, veranstaltungen |
 | `protocol_sessions` | organisation, wahl |
 | `protocol_speeches` | organisation, wahl |
-| `push_subscriptions` | schnittstellen, verwaltung |
 | `quick_notes` | arbeitsbereich, schnittstellen |
 | `scheduled_emails` | automation, schnittstellen |
 | `sender_information` | dokumente, verwaltung |

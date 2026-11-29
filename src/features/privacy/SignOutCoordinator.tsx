@@ -23,6 +23,7 @@ import { runForeignSignOut, shouldAdoptSignOut, type SignOutBegin } from "./sign
 import { startSignOutChannel } from "./signOutChannel";
 import { disconnectMatrixForSignOut } from "./signOutSequence";
 import { purgeLocalUserData } from "./localCleanup";
+import { releasePushForDevice } from "@/features/notifications/pushDeviceRelease";
 
 export function SignOutCoordinator(): null {
   const { user } = useAuth();
@@ -51,6 +52,8 @@ export function SignOutCoordinator(): null {
         messageUserId: message.userId,
         ownUserId: userId,
         lockWrites: id => lockLocalWrites(id, "Abmeldung in einem anderen Tab"),
+        // Auch dieser Tab erhält sonst weiter Push-Meldungen des abgemeldeten Kontos.
+        releasePush: async () => { await releasePushForDevice(message.userId); },
         disconnectMatrix: disconnectMatrixForSignOut,
         purgeLocal: async () => { await purgeLocalUserData(message.userId); },
         endSession: async () => {

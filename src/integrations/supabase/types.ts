@@ -13894,6 +13894,7 @@ export type Database = {
         Row: {
           auth_key: string
           created_at: string
+          device_id: string | null
           endpoint: string
           id: string
           is_active: boolean
@@ -13905,6 +13906,7 @@ export type Database = {
         Insert: {
           auth_key: string
           created_at?: string
+          device_id?: string | null
           endpoint: string
           id?: string
           is_active?: boolean
@@ -13916,6 +13918,7 @@ export type Database = {
         Update: {
           auth_key?: string
           created_at?: string
+          device_id?: string | null
           endpoint?: string
           id?: string
           is_active?: boolean
@@ -19749,6 +19752,10 @@ export type Database = {
           p_note_id?: string
           p_participants: string[]
         }
+        Returns: Json
+      }
+      deactivate_my_push_targets: {
+        Args: { p_device_id: string }
         Returns: Json
       }
       decide_appointment_request: {

@@ -227,6 +227,8 @@ export type ForeignSignOutOutcome = {
   handled: boolean;
   reason: ForeignSignOutReason;
   locked: boolean;
+  /** Push-Ziele dieses Geräts deaktiviert (Abo, mobiler Token). */
+  pushReleased: boolean;
   matrixDisconnected: boolean;
   purged: boolean;
   sessionEnded: boolean;
@@ -243,7 +245,8 @@ const reasonText = (error: unknown): string => (error instanceof Error ? error.m
  *    passiert **nichts** (keine Sperre, kein Trennen, keine Sitzungsbeendigung).
  * 2. Schreibsperre setzen – synchron und vor jedem `await`, damit zwischen
  *    Meldung und Sperre kein Tipp-Event mehr schreiben kann.
- * 3. Matrix trennen, optional eigene Reste räumen.
+ * 3. Push-Zustellung dieses Geräts freigeben, Matrix trennen, optional eigene
+ *    Reste räumen.
  * 4. Eigene Sitzung beenden – sonst bliebe der Tab angemeldet, obwohl das
  *    Konto überall abgemeldet wurde.
  *
@@ -254,6 +257,8 @@ export async function runForeignSignOut(input: {
   messageUserId: string;
   ownUserId: string | null;
   lockWrites: (userId: string) => void;
+  /** Deaktiviert Push-Abos und mobile Tokens dieses Geräts. */
+  releasePush?: () => Promise<void>;
   disconnectMatrix: () => Promise<void>;
   purgeLocal?: () => Promise<void>;
   endSession: () => Promise<void>;
@@ -264,6 +269,7 @@ export async function runForeignSignOut(input: {
       handled: false,
       reason: decision.reason,
       locked: false,
+      pushReleased: false,
       matrixDisconnected: false,
       purged: false,
       sessionEnded: false,
@@ -279,6 +285,16 @@ export async function runForeignSignOut(input: {
     locked = true;
   } catch (error) {
     errors.push(`Lokale Schreiber nicht gesperrt: ${reasonText(error)}`);
+  }
+
+  let pushReleased = false;
+  if (input.releasePush) {
+    try {
+      await input.releasePush();
+      pushReleased = true;
+    } catch (error) {
+      errors.push(`Push-Zustellung nicht freigegeben: ${reasonText(error)}`);
+    }
   }
 
   let matrixDisconnected = false;
@@ -311,6 +327,7 @@ export async function runForeignSignOut(input: {
     handled: true,
     reason: "own-account",
     locked,
+    pushReleased,
     matrixDisconnected,
     purged,
     sessionEnded,

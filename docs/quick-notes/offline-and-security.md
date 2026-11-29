@@ -376,6 +376,49 @@ Schließen und Offenhalten) und in
 Migration, der Trigger und der Cron-Lauf gegen eine echte Datenbank sowie ein
 Homeserver, der beim ersten Versuch nicht antwortet.
 
+### R1g – Push-Zustellung endet mit dem Gerät
+
+Ein Web-Push-Abo und ein mobiler Token gehörten bisher nur einem Konto, nicht
+einem Gerät: Nach der Abmeldung blieben beide Zeilen aktiv, und auf einem
+gemeinsam genutzten Rechner konnte die nächste Person weiterhin Meldungen der
+abgemeldeten Person sehen. Jetzt gilt
+(`src/features/notifications/pushDeviceBinding.ts`,
+`pushDeviceRelease.ts`, `20261129190000_push_targets_device_signout.sql`):
+
+- **Jede Registrierung trägt die Gerätekennung.** `push_subscriptions` hat eine
+  Spalte `device_id`; `mobile_push_tokens` hatte sie bereits. Geschrieben wird
+  sie aus `readDeviceId()` – dieselbe zufällige Kennung wie in `user_sessions`,
+  damit Abo, Sitzungszeile und Abmeldung dasselbe Gerät bezeichnen.
+- **Abmelden deaktiviert nur dieses Gerät.** `deactivate_my_push_targets`
+  (SECURITY DEFINER, prüft `auth.uid()`) setzt Abo und mobilen Token auf
+  `is_active = false` und markiert offene Zustellzeilen des Geräts als
+  `skipped`, damit eine bereits eingestellte Meldung nicht nachgeliefert wird.
+  Andere Geräte des Kontos bleiben unberührt.
+- **Auch ohne Client.** Ein Trigger auf `user_sessions` gibt die Zustellung frei,
+  sobald die letzte Sitzungszeile eines Geräts verschwindet (Abmeldung,
+  serverseitiger Entzug, Aufräumen). Eine zweite Sitzung desselben Geräts hält
+  sie am Leben.
+- **Anzeigen verschwinden.** `releasePushForDevice` meldet zusätzlich das
+  Browser-Abo ab (`pushManager.getSubscription().unsubscribe()`) und schließt
+  bereits angezeigte Benachrichtigungen (`getNotifications()`). Schlägt die
+  Datenbankfreigabe fehl – etwa weil das Token schon abgelaufen ist –, laufen
+  die lokalen Schritte trotzdem; das Problem wird gesammelt und gemeldet.
+- **Erneutes Anmelden aktiviert wieder.** `subscribeToPush` schreibt die Zeile
+  mit `device_id` und `is_active: true`; `useNotifications` löst das nach einer
+  Anmeldung still aus, sobald die Push-Berechtigung vorliegt (einmal je Konto).
+- **Alle Abmeldewege.** Die bestätigte Abmeldung, das Sitzungsende ohne
+  Abmeldung und der fremde Tab (`runForeignSignOut`) rufen dieselbe Freigabe
+  auf.
+
+Geprüft im Selbsttest-Schritt `push-device-binding` und in
+`src/features/notifications/pushDeviceBinding.test.ts` (Freigabe nur mit Konto
+und Gerätekennung, Zeilenform, Reihenfolge, Weiterlaufen bei Fehlern,
+folgenlose Wiederholung). Nicht geprüft: ein echter Push an ein echtes Gerät,
+das tatsächliche Schließen angezeigter Meldungen im Browser, der Trigger in der
+Datenbank und das Abmelden eines FCM-/APNs-Tokens auf dem Mobilgerät (dort
+verhindert die Datenbankfreigabe die Zustellung, der Client meldet den Token
+nicht selbst ab).
+
 ### R2 – Geteilte und verlorene Geräte
 
 - „Lokale Kopie löschen“ auf `/notes` entfernt Offline-Kopien, wartende

@@ -2359,7 +2359,10 @@
           "tables": [
             "notifications",
             "notification_deliveries",
-            "user_notification_privacy"
+            "user_notification_privacy",
+            "push_subscriptions",
+            "mobile_push_tokens",
+            "user_sessions"
           ],
           "features": [
             "decisions.notification-email",
@@ -2456,6 +2459,10 @@
             {
               "id": "notification-privacy",
               "label": "Vertraulichkeit: Sperrbildschirm zeigt standardmäßig keinen Inhalt"
+            },
+            {
+              "id": "push-device-binding",
+              "label": "Push-Zustellung endet mit Gerät und Sitzung, Anmeldung aktiviert sie wieder"
             }
           ]
         }

@@ -8,15 +8,17 @@ Dieser Bericht trennt **eindeutig nachweisbare Inkonsistenzen** von **heuristisc
 
 Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie werden hier nicht dupliziert. Dieser Bericht listet die verbleibenden Review-Hinweise und Prüfkandidaten.
 
-- Review-Hinweise: **7**
-- Nicht zugeordnete Objekte: **11**, davon ohne Ausnahme: **7**
+- Review-Hinweise: **9**
+- Nicht zugeordnete Objekte: **13**, davon ohne Ausnahme: **9**
 
 ### Review-Hinweise
 
+- Prüfkandidat ohne Funktionszuordnung (rpc): deactivate_push_targets
 - Prüfkandidat ohne Funktionszuordnung (rpc): enqueue_matrix_revocation_on_membership_end
 - Prüfkandidat ohne Funktionszuordnung (rpc): insert_sample_contacts
 - Prüfkandidat ohne Funktionszuordnung (rpc): private.case_item_access_selftest
 - Prüfkandidat ohne Funktionszuordnung (rpc): private.notification_delivery_health_rows
+- Prüfkandidat ohne Funktionszuordnung (rpc): release_push_targets_on_session_end
 - Prüfkandidat ohne Funktionszuordnung (rpc): reset_matrix_credential_legacy_exposure
 - Prüfkandidat ohne Funktionszuordnung (rpc): resolve_matrix_revocation_outbox
 - Prüfkandidat ohne Funktionszuordnung (rpc): storage_folder_uuid
@@ -331,7 +333,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 ### `notifications.preferences`
 
-- Geprüft ist die Wiedervorlage je Person in task_snoozes (genau ein Ziel, Aufräumen) sowie der Vertraulichkeitsmodus an der Übergabe an die Kanäle. user_notification_settings und die Stummschaltung je Benachrichtigungstyp werden nur über die Oberfläche gesetzt; die Wirkung von Ruhezeit und Push-Schalter prüft der Schritt delivery-policy in notification-inbox an der Datenbank. Wie der Sperrbildschirm die gekürzte Meldung tatsächlich darstellt, prüft kein Test.
+- Geprüft ist die Wiedervorlage je Person in task_snoozes (genau ein Ziel, Aufräumen) sowie der Vertraulichkeitsmodus an der Übergabe an die Kanäle. user_notification_settings und die Stummschaltung je Benachrichtigungstyp werden nur über die Oberfläche gesetzt; die Wirkung von Ruhezeit und Push-Schalter prüft der Schritt delivery-policy in notification-inbox an der Datenbank. Die Gerätebindung der Push-Zustellung ist als Regel geprüft (pushDeviceBinding.test.ts, Schritt push-device-binding): Freigabe nur mit Konto und Gerätekennung, Zeile mit `device_id` und `is_active`, Reihenfolge Deaktivieren/Abmelden/Schließen, Weiterlaufen bei gescheiterter Datenbankfreigabe und folgenlose Wiederholung. Nicht geprüft: ein echter Push an ein echtes Gerät, das tatsächlicher Schließen angezeigter Meldungen im Browser, das Deaktivieren durch den Trigger in der Datenbank und das Abmelden eines FCM-/APNs-Tokens auf dem Mobilgerät. Wie der Sperrbildschirm die gekürzte Meldung tatsächlich darstellt, prüft kein Test.
 
 ### `search.global`
 
@@ -1019,14 +1021,16 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 - Keine.
 
-### Datenbankfunktionen ohne Zuordnung (7)
+### Datenbankfunktionen ohne Zuordnung (9)
 
 Diese Liste ist heuristisch gefiltert (technische Präfixe gelten als Hilfsfunktionen). Sie ist ein Prüfauftrag, keine automatische Aussage über Verwaistheit.
 
+- `deactivate_push_targets` (supabase/migrations/20261129190000_push_targets_device_signout.sql)
 - `enqueue_matrix_revocation_on_membership_end` (supabase/migrations/20261129171000_matrix_revocation_outbox.sql)
 - `insert_sample_contacts` (supabase/migrations/20250725220743-5efa0a86-327e-45df-a74c-0bf535959ecc.sql)
 - `private.case_item_access_selftest` (supabase/migrations/20261128235016_9d52057e-c4b6-47b6-8507-c36764abcca7.sql)
 - `private.notification_delivery_health_rows` (supabase/migrations/20261128235500_dfc9fdad-8221-4c19-92b5-47f2ff968a4b.sql)
+- `release_push_targets_on_session_end` (supabase/migrations/20261129190000_push_targets_device_signout.sql)
 - `reset_matrix_credential_legacy_exposure` (supabase/migrations/20261129150000_matrix_credentials_legacy_exposure.sql)
 - `resolve_matrix_revocation_outbox` (supabase/migrations/20261129171000_matrix_revocation_outbox.sql)
 - `storage_folder_uuid` (src/integrations/supabase/types.ts)

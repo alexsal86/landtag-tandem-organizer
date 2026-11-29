@@ -18,6 +18,7 @@ import {
   matrixRecoveryKeyBackupState,
 } from "@/features/privacy/localData";
 import { countPendingNoteWrites } from "@/features/quick-notes/localCleanup";
+import { releasePushForDevice } from "@/features/notifications/pushDeviceRelease";
 import { disconnectMatrixForSignOut, performSignOut } from "@/features/privacy/signOutSequence";
 import { lockLocalWrites, unlockLocalWrites } from "@/features/privacy/localWriteLock";
 import { lastSessionEndCleanup, noteSessionEndCleanup, planSessionEndCleanup, runSessionEndCleanup } from "@/features/privacy/sessionEndCleanup";
@@ -192,6 +193,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
         safeRemoveItem("currentTenantId");
         safeRemoveItem(`currentTenantId_${endedUserId}`);
         noteSessionEndCleanup(endedUserId);
+        // Push-Zustellung dieses Geräts freigeben: Die Sitzung ist weg, das
+        // Browser-Abo und angezeigte Meldungen verschwinden trotzdem lokal.
+        const push = await releasePushForDevice(endedUserId);
+        if (push.problems.length > 0) {
+          debugConsole.warn("Sitzungsende: Push-Zustellung:", push.problems.join(" "));
+        }
         if (result.matrixError) {
           debugConsole.warn("Sitzungsende: Matrix konnte nicht sauber getrennt werden:", result.matrixError);
         }
@@ -202,7 +209,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
           userId: endedUserId,
           before,
           after: listLocalDataKeys(),
-          problems: result.problems,
+          problems: [...result.problems, ...push.problems],
           matrixError: result.matrixError,
           loss: result.loss,
         });
@@ -360,6 +367,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
       const usesMatrix = Boolean(activeUser?.id) && before.some(
         key => key.startsWith("matrix_owner:") && key.endsWith(`:${activeUser?.id}`),
       );
+      // Die Sitzung ist hier noch gültig: Jetzt lassen sich Push-Abo und mobile
+      // Tokens dieses Geräts deaktivieren. Die eigene Sitzungszeile wurde oben
+      // bereits gelöscht; der Trigger hat die Ziele dann schon freigegeben.
+      const pushRelease = await releasePushForDevice(activeUser?.id ?? null);
+      for (const problem of pushRelease.problems) {
+        debugConsole.warn("Abmeldung: Push-Zustellung:", problem);
+      }
       const result = await performSignOut({
         userId: activeUser?.id ?? "",
         before,
@@ -387,7 +401,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
         userId: activeUser?.id ?? "",
         before,
         after: listLocalDataKeys(),
-        problems: result.problems,
+        problems: [...pushRelease.problems, ...result.problems],
         matrixError: result.matrixError,
       });
       if (activeUser?.id && cleanupNeedsAttention(cleanupReport)) {

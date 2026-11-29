@@ -4,7 +4,7 @@ _Auto-generiert mit `npm run update:selftest-coverage`._
 
 Quelle: `src/integrations/supabase/types.ts`. Die Angaben beschreiben deklarierte Prüfumfänge, keine erfolgreichen Testläufe und keine Code-Coverage.
 
-Von 373 Tabellen haben 116 ein registriertes Szenario; 5 sind noch nicht eingeordnet. 252 sind befristet ausgenommen, davon 112 als Ausbau offen und 140 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
+Von 373 Tabellen haben 119 ein registriertes Szenario; 5 sind noch nicht eingeordnet. 249 sind befristet ausgenommen, davon 112 als Ausbau offen und 137 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
 
 ## Szenarien
 
@@ -36,7 +36,7 @@ Von 373 Tabellen haben 116 ein registriertes Szenario; 5 sind noch nicht eingeor
 | `knowledge-lifecycle` | Wissen: Fragen, Antworten und manuelle Prüfung | knowledge_questions, knowledge_question_events, knowledge_qa_notification_deliveries |
 | `letter-lifecycle` | Brief-Lifecycle (Entwurf → Prüfung → Freigabe → Archiv und Folgeaufgabe) | letters, letter_attachments, letter_collaborators, letter_comments, documents, tasks |
 | `meeting-lifecycle` | Meeting-Lifecycle (vollständig + Field-Verifikation) | meetings, meeting_templates, meeting_protocol_details, meeting_protocol_addenda, meeting_agenda_items, meeting_agenda_documents, meeting_participants, appointments, tasks |
-| `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | notifications, notification_deliveries, user_notification_privacy |
+| `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | notifications, notification_deliveries, user_notification_privacy, push_subscriptions, mobile_push_tokens, user_sessions |
 | `onboarding-hr` | HR-Onboarding und Offboarding | employee_lifecycle, employee_hr_templates, routine_package_runs, routine_package_steps, employee_hr_evidence, employee_hr_gdpr_declarations, employee_hr_reminder_log, notification_types, notifications, tasks, subtasks |
 | `parlis` | Parlamentarische Vorgänge | Keine (reine Regeln) |
 | `poll-lifecycle` | Terminabstimmung (Gewinner-Slot übernehmen + Nachfassen) | appointment_polls, poll_time_slots, poll_participants, appointments, appointment_guests |
@@ -292,7 +292,7 @@ Von 373 Tabellen haben 116 ein registriertes Szenario; 5 sind noch nicht eingeor
 | `ministry_history_entries` | Einordnung fehlt | — |
 | `ministry_history_lines` | Einordnung fehlt | — |
 | `ministry_history_links` | Einordnung fehlt | — |
-| `mobile_push_tokens` | Ausgenommen bis 2027-06-30 | — |
+| `mobile_push_tokens` | Szenario vorhanden | notification-inbox |
 | `news_article_states` | Ausgenommen bis 2027-06-30 | — |
 | `news_articles` | Ausgenommen bis 2027-06-30 | — |
 | `news_email_templates` | Ausgenommen bis 2027-06-30 | — |
@@ -326,7 +326,7 @@ Von 373 Tabellen haben 116 ein registriertes Szenario; 5 sind noch nicht eingeor
 | `protocol_sessions` | Ausstehend bis 2027-03-31 | — |
 | `protocol_speeches` | Ausstehend bis 2027-03-31 | — |
 | `public_holidays` | Ausstehend bis 2027-03-31 | — |
-| `push_subscriptions` | Ausgenommen bis 2027-06-30 | — |
+| `push_subscriptions` | Szenario vorhanden | notification-inbox |
 | `quick_note_global_shares` | Ausstehend bis 2027-03-31 | — |
 | `quick_note_shares` | Ausstehend bis 2027-03-31 | — |
 | `quick_note_topic_mention_deliveries` | Ausgenommen bis 2027-06-30 | — |
@@ -416,7 +416,7 @@ Von 373 Tabellen haben 116 ein registriertes Szenario; 5 sind noch nicht eingeor
 | `user_planning_preferences` | Ausgenommen bis 2027-06-30 | — |
 | `user_preferences` | Ausgenommen bis 2027-06-30 | — |
 | `user_roles` | Ausgenommen bis 2027-06-30 | — |
-| `user_sessions` | Ausgenommen bis 2027-06-30 | — |
+| `user_sessions` | Szenario vorhanden | notification-inbox |
 | `user_status` | Ausgenommen bis 2027-06-30 | — |
 | `user_tenant_memberships` | Ausgenommen bis 2027-06-30 | — |
 | `vacation_checklist_responses` | Ausstehend bis 2027-03-31 | — |

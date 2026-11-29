@@ -2863,6 +2863,11 @@
       "id": "integration.push",
       "name": "Push-Benachrichtigungen",
       "area": "schnittstellen"
+    },
+    {
+      "id": "notifications.preferences",
+      "name": "Benachrichtigungseinstellungen und Stummschaltung",
+      "area": "arbeitsbereich"
     }
   ],
   "news_article_states": [
@@ -3323,6 +3328,11 @@
       "id": "integration.push",
       "name": "Push-Benachrichtigungen",
       "area": "schnittstellen"
+    },
+    {
+      "id": "notifications.preferences",
+      "name": "Benachrichtigungseinstellungen und Stummschaltung",
+      "area": "arbeitsbereich"
     },
     {
       "id": "platform.notification-dispatch",
@@ -4542,6 +4552,11 @@
       "id": "admin.users-sessions",
       "name": "Benutzer, MFA und Sitzungen",
       "area": "verwaltung"
+    },
+    {
+      "id": "notifications.preferences",
+      "name": "Benachrichtigungseinstellungen und Stummschaltung",
+      "area": "arbeitsbereich"
     },
     {
       "id": "platform.auth",

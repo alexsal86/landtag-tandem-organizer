@@ -53,7 +53,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Datenbanktabellen
 
-`appointment_contacts`, `appointment_preparations`, `appointments`, `case_file_contacts`, `case_files`, `case_items`, `contacts`, `dashboard_layouts`, `external_events`, `message_confirmations`, `notification_navigation_mapping`, `notification_types`, `notifications`, `profiles`, `quick_note_global_shares`, `quick_note_shares`, `quick_note_versions`, `quick_note_write_receipts`, `quick_notes`, `search_analytics`, `task_assignees`, `task_snoozes`, `tasks`, `user_mywork_settings`, `user_navigation_visits`, `user_notification_privacy`, `user_notification_settings`, `user_planning_preferences`, `user_preferences`, `user_sessions`, `user_tenant_memberships`, `widget_configurations`
+`appointment_contacts`, `appointment_preparations`, `appointments`, `case_file_contacts`, `case_files`, `case_items`, `contacts`, `dashboard_layouts`, `external_events`, `message_confirmations`, `mobile_push_tokens`, `notification_navigation_mapping`, `notification_types`, `notifications`, `profiles`, `push_subscriptions`, `quick_note_global_shares`, `quick_note_shares`, `quick_note_versions`, `quick_note_write_receipts`, `quick_notes`, `search_analytics`, `task_assignees`, `task_snoozes`, `tasks`, `user_mywork_settings`, `user_navigation_visits`, `user_notification_privacy`, `user_notification_settings`, `user_planning_preferences`, `user_preferences`, `user_sessions`, `user_tenant_memberships`, `widget_configurations`
 
 ## Selbsttest-Szenarien
 
@@ -61,7 +61,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 |---|---|---:|---:|---|
 | `appointment-briefing-lifecycle` | Briefing-Lifecycle (vergeben → Aufgabe → vorlegen → freigeben) | 3 | 5 | — |
 | `decision-lifecycle` | Entscheidungs-Lifecycle (active → open → archived) | 13 | 14 | — |
-| `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | 3 | 19 | — |
+| `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | 6 | 19 | — |
 | `quick-note-lifecycle` | Notizen-Lifecycle (Anlegen → Priorität → Anheften → Aufgabe → Archiv) | 4 | 0 | — |
 | `task-lifecycle` | Aufgaben-Lifecycle (Zuweisung → Frist → Entscheidung → Jour fixe → erledigt) | 6 | 8 | — |
 | `task-stafette-lifecycle` | Aufgaben-Stafette (Am Zug, Wiedervorlage, Freigabe) | 5 | 8 | — |
@@ -149,6 +149,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `notification-inbox` | `finish-token-required` | Zustell-Outbox: Verbuchen ohne Versuchskennung wird abgewiesen | workflow | — |
 | `notification-inbox` | `delivery-policy` | Zustellrichtlinie: Ruhezeiten gelten in allen Fachbereichen | workflow | — |
 | `notification-inbox` | `notification-privacy` | Vertraulichkeit: Sperrbildschirm zeigt standardmäßig keinen Inhalt | workflow | — |
+| `notification-inbox` | `push-device-binding` | Push-Zustellung endet mit Gerät und Sitzung, Anmeldung aktiviert sie wieder | logic | — |
 | `quick-note-lifecycle` | `dictation-commands` | Notizen: Diktatbefehle und Rechtszitate erkennen | logic | — |
 | `quick-note-lifecycle` | `note-deep-links` | Notizen: Deep Links zeigen auf die eigene Notizseite | logic | — |
 | `quick-note-lifecycle` | `offline-metadata` | Notizen: Metadaten offline vormerken, Status sauber trennen | logic | — |
@@ -558,7 +559,7 @@ Zeigt In-App-Benachrichtigungen, ungelesene Zähler und Deep-Links in den auslö
 - Benachrichtigungen entstehen über viele Datenbank-Trigger; die Zuordnung ist bereichsübergreifend und nicht vollständig je Trigger geprüft.
 
 ### `notifications.preferences` — Benachrichtigungseinstellungen und Stummschaltung
-Steuert Anzeige- und Versandpräferenzen je Benachrichtigungstyp, den Vertraulichkeitsmodus für den Sperrbildschirm und verwaltet zurückgestellte Fristen. Push-Meldungen zeigen ohne eigene Wahl nur einen neutralen Hinweis; voller Text, neutraler Hinweis oder gar kein Text sind je Person wählbar und werden beim Claim durchgesetzt. Ruhezeiten und der Push-Schalter gelten über alle Fachbereiche hinweg: Eine gespeicherte Ruhezeit wirkt auch für Meldungstypen ohne eigene Zeile, abgeschaltetes Push blockiert überall, und nur die begründeten kritischen Meldungen (Frist, Friständerung, Rückzug, Alarm) sind ausgenommen.
+Steuert Anzeige- und Versandpräferenzen je Benachrichtigungstyp, den Vertraulichkeitsmodus für den Sperrbildschirm und verwaltet zurückgestellte Fristen. Push-Meldungen zeigen ohne eigene Wahl nur einen neutralen Hinweis; voller Text, neutraler Hinweis oder gar kein Text sind je Person wählbar und werden beim Claim durchgesetzt. Ruhezeiten und der Push-Schalter gelten über alle Fachbereiche hinweg: Eine gespeicherte Ruhezeit wirkt auch für Meldungstypen ohne eigene Zeile, abgeschaltetes Push blockiert überall, und nur die begründeten kritischen Meldungen (Frist, Friständerung, Rückzug, Alarm) sind ausgenommen. Push-Abos und mobile Tokens hängen am Gerät: Jede Registrierung trägt die Gerätekennung (`device_id`, dieselbe wie in `user_sessions`), die Abmeldung deaktiviert über `deactivate_my_push_targets` nur die Ziele dieses Geräts und überspringt dessen offene Zustellungen, meldet das Browser-Abo ab und schließt bereits angezeigte Meldungen; ein Trigger auf `user_sessions` gibt die Zustellung auch dann frei, wenn der Client nicht mehr dazu kommt. Erneutes Anmelden aktiviert dieselbe Zeile wieder (`pushDeviceBinding`, `pushDeviceRelease`, Migration 20261129190000).
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -571,8 +572,8 @@ Steuert Anzeige- und Versandpräferenzen je Benachrichtigungstyp, den Vertraulic
 - **Services:** —
 - **Hooks:** `src/hooks/useNotificationDisplayPreferences.ts`, `src/hooks/useNotificationPrivacyMode.ts`, `src/hooks/useSnoozeDeadline.ts`
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `set_notification_privacy_mode`, `notification_privacy_mode_selftest`
-- **Tabellen:** `user_notification_settings`, `user_notification_privacy`, `task_snoozes`
+- **Datenbankfunktionen:** `set_notification_privacy_mode`, `notification_privacy_mode_selftest`, `deactivate_my_push_targets`
+- **Tabellen:** `user_notification_settings`, `user_notification_privacy`, `task_snoozes`, `push_subscriptions`, `mobile_push_tokens`, `user_sessions`
 - **Abhängigkeiten:** —
 - **Selbsttests:** `task-stafette-lifecycle`, `notification-inbox`
 - **Unit-Tests:** —
@@ -589,10 +590,14 @@ Steuert Anzeige- und Versandpräferenzen je Benachrichtigungstyp, den Vertraulic
 - supabase/migrations/20261128305200_notification_privacy_selftest.sql
 - supabase/migrations/20261128305300_notification_delivery_policy.sql
 - supabase/migrations/20261128305400_notification_delivery_policy_selftest.sql
+- supabase/migrations/20261129190000_push_targets_device_signout.sql
+- src/features/notifications/pushDeviceBinding.ts
+- src/features/notifications/pushDeviceRelease.ts
+- src/features/notifications/pushDeviceBinding.test.ts
 
 **Bekannte Einschränkungen**
 
-- Geprüft ist die Wiedervorlage je Person in task_snoozes (genau ein Ziel, Aufräumen) sowie der Vertraulichkeitsmodus an der Übergabe an die Kanäle. user_notification_settings und die Stummschaltung je Benachrichtigungstyp werden nur über die Oberfläche gesetzt; die Wirkung von Ruhezeit und Push-Schalter prüft der Schritt delivery-policy in notification-inbox an der Datenbank. Wie der Sperrbildschirm die gekürzte Meldung tatsächlich darstellt, prüft kein Test.
+- Geprüft ist die Wiedervorlage je Person in task_snoozes (genau ein Ziel, Aufräumen) sowie der Vertraulichkeitsmodus an der Übergabe an die Kanäle. user_notification_settings und die Stummschaltung je Benachrichtigungstyp werden nur über die Oberfläche gesetzt; die Wirkung von Ruhezeit und Push-Schalter prüft der Schritt delivery-policy in notification-inbox an der Datenbank. Die Gerätebindung der Push-Zustellung ist als Regel geprüft (pushDeviceBinding.test.ts, Schritt push-device-binding): Freigabe nur mit Konto und Gerätekennung, Zeile mit `device_id` und `is_active`, Reihenfolge Deaktivieren/Abmelden/Schließen, Weiterlaufen bei gescheiterter Datenbankfreigabe und folgenlose Wiederholung. Nicht geprüft: ein echter Push an ein echtes Gerät, das tatsächlicher Schließen angezeigter Meldungen im Browser, das Deaktivieren durch den Trigger in der Datenbank und das Abmelden eines FCM-/APNs-Tokens auf dem Mobilgerät. Wie der Sperrbildschirm die gekürzte Meldung tatsächlich darstellt, prüft kein Test.
 
 **Offene Prüfpunkte**
 

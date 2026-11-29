@@ -17,6 +17,8 @@ import {
   type NotificationStatusFilter,
 } from '@/features/notifications/historyQuery';
 import { registerAppServiceWorker } from '@/lib/appServiceWorker';
+import { readDeviceId } from '@/features/privacy/sessionIdentity';
+import { pushSubscriptionRow } from '@/features/notifications/pushDeviceBinding';
 
 export interface NotificationFeedbackContext {
   target?: {
@@ -526,31 +528,25 @@ export const useNotifications = () => {
       let subscription = await pushManager.getSubscription();
 
       // If we have an existing browser subscription, try to REPAIR the DB record
-      // instead of destroying the subscription first
+      // instead of destroying the subscription first. Die Zeile trägt die
+      // Gerätekennung; nach einer Abmeldung wird sie hier wieder aktiviert.
       if (subscription) {
         step = 'repair-db';
-        const p256dh = subscription.getKey('p256dh');
-        const auth = subscription.getKey('auth');
+        const row = pushSubscriptionRow({
+          userId: user.id,
+          deviceId: readDeviceId(),
+          endpoint: subscription.endpoint,
+          p256dh: subscription.getKey('p256dh'),
+          auth: subscription.getKey('auth'),
+          userAgent: navigator.userAgent,
+        });
 
-        if (p256dh && auth) {
-          const p256dhBase64 = btoa(String.fromCharCode(...new Uint8Array(p256dh)));
-          const authBase64 = btoa(String.fromCharCode(...new Uint8Array(auth)));
-
+        if (row) {
           const { error } = await supabase
             .from('push_subscriptions')
-            .upsert(
-              {
-                user_id: user.id,
-                endpoint: subscription.endpoint,
-                p256dh_key: p256dhBase64,
-                auth_key: authBase64,
-                user_agent: navigator.userAgent,
-                is_active: true,
-              },
-              {
-                onConflict: 'user_id,endpoint',
-              },
-            );
+            .upsert(row, {
+              onConflict: 'user_id,endpoint',
+            });
 
           if (error) {
             debugConsole.error('❌ DB repair error:', error);
@@ -612,32 +608,27 @@ export const useNotifications = () => {
 
       if (subscription) {
         step = 'db-upsert';
-        const p256dh = subscription.getKey('p256dh');
-        const auth = subscription.getKey('auth');
+        // Gerätekennung und Aktivierung gehören in dieselbe Zeile: Nur so trifft
+        // die Abmeldung dieses Geräts genau dieses Abo.
+        const row = pushSubscriptionRow({
+          userId: user.id,
+          deviceId: readDeviceId(),
+          endpoint: subscription.endpoint,
+          p256dh: subscription.getKey('p256dh'),
+          auth: subscription.getKey('auth'),
+          userAgent: navigator.userAgent,
+        });
 
-        if (!p256dh || !auth) {
+        if (!row) {
           debugConsole.error('❌ Invalid subscription keys');
           throw new Error('Invalid subscription keys');
         }
 
-        const p256dhBase64 = btoa(String.fromCharCode(...new Uint8Array(p256dh)));
-        const authBase64 = btoa(String.fromCharCode(...new Uint8Array(auth)));
-
         const { error } = await supabase
           .from('push_subscriptions')
-          .upsert(
-            {
-              user_id: user.id,
-              endpoint: subscription.endpoint,
-              p256dh_key: p256dhBase64,
-              auth_key: authBase64,
-              user_agent: navigator.userAgent,
-              is_active: true,
-            },
-            {
-              onConflict: 'user_id,endpoint',
-            },
-          );
+          .upsert(row, {
+            onConflict: 'user_id,endpoint',
+          });
 
         if (error) {
           debugConsole.error('❌ Database error:', error);
@@ -667,6 +658,23 @@ export const useNotifications = () => {
       throw error;
     }
   }, [user, pushSupported, pushPermission, toast, getPushRegistration]);
+
+  // Die Abmeldung deaktiviert die Zustellung dieses Geräts. Eine neue Anmeldung
+  // bindet dasselbe Gerät wieder an das Konto und aktiviert sie erneut – einmal
+  // je Konto, still und ohne Nachfrage (die Berechtigung liegt bereits vor).
+  const pushReactivatedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!user) {
+      pushReactivatedFor.current = null;
+      return;
+    }
+    if (!pushSupported || pushPermission !== 'granted') return;
+    if (pushReactivatedFor.current === user.id) return;
+    pushReactivatedFor.current = user.id;
+    void subscribeToPush({ silent: true }).catch((error: unknown) => {
+      debugConsole.warn('Push nach erneuter Anmeldung nicht aktiviert:', error);
+    });
+  }, [user, pushSupported, pushPermission, subscribeToPush]);
 
   const requestPushPermission = useCallback(async (): Promise<boolean> => {
     if (!pushSupported) {

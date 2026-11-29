@@ -3,11 +3,11 @@
   "source": "src/integrations/supabase/types.ts",
   "counts": {
     "total": 373,
-    "scenario": 116,
+    "scenario": 119,
     "deferred": 112,
-    "excluded": 140,
+    "excluded": 137,
     "missing": 5,
-    "exceptions": 252
+    "exceptions": 249
   },
   "exceptionGroups": [
     {
@@ -1740,7 +1740,10 @@
       "touches": [
         "notifications",
         "notification_deliveries",
-        "user_notification_privacy"
+        "user_notification_privacy",
+        "push_subscriptions",
+        "mobile_push_tokens",
+        "user_sessions"
       ],
       "features": [
         "notifications",
@@ -4446,12 +4449,11 @@
     },
     {
       "table": "mobile_push_tokens",
-      "status": "excluded",
-      "scenarios": [],
-      "exception": {
-        "kind": "excluded",
-        "expiresOn": "2027-06-30"
-      }
+      "status": "scenario",
+      "scenarios": [
+        "notification-inbox"
+      ],
+      "exception": null
     },
     {
       "table": "news_article_states",
@@ -4750,12 +4752,11 @@
     },
     {
       "table": "push_subscriptions",
-      "status": "excluded",
-      "scenarios": [],
-      "exception": {
-        "kind": "excluded",
-        "expiresOn": "2027-06-30"
-      }
+      "status": "scenario",
+      "scenarios": [
+        "notification-inbox"
+      ],
+      "exception": null
     },
     {
       "table": "quick_note_global_shares",
@@ -5558,12 +5559,11 @@
     },
     {
       "table": "user_sessions",
-      "status": "excluded",
-      "scenarios": [],
-      "exception": {
-        "kind": "excluded",
-        "expiresOn": "2027-06-30"
-      }
+      "status": "scenario",
+      "scenarios": [
+        "notification-inbox"
+      ],
+      "exception": null
     },
     {
       "table": "user_status",
@@ -5912,6 +5912,9 @@
   ],
   "errors": [
     "Ausnahme für unbekannte Tabelle: matrix_credentials",
+    "Ausnahme für mobile_push_tokens ist überflüssig: bereits durch notification-inbox gedeckt.",
+    "Ausnahme für push_subscriptions ist überflüssig: bereits durch notification-inbox gedeckt.",
+    "Ausnahme für user_sessions ist überflüssig: bereits durch notification-inbox gedeckt.",
     "Neue Tabelle ohne Einordnung: matrix_revocation_outbox",
     "Neue Tabelle ohne Einordnung: ministry_history_changes",
     "Neue Tabelle ohne Einordnung: ministry_history_entries",
