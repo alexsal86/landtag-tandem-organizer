@@ -47,7 +47,7 @@ export type SignOutChannelController = {
   /** Meldet die Abmeldung und wartet begrenzt auf Bestätigungen. */
   announce: (
     userId: string,
-    options?: { timeoutMs?: number; sessionId?: string | null },
+    options?: { timeoutMs?: number; sessionId?: string | null; operationId?: string },
   ) => Promise<SignOutAnnouncement>;
   /** Meldet das Ergebnis des verantwortlichen Tabs an die gesperrten Tabs. */
   publishResult: (input: {
@@ -239,7 +239,7 @@ export function startSignOutChannel(handlers: Handlers): SignOutChannelControlle
         return {
           peers: [], acknowledged: [], locked: [], skipped: [], failed: [], timedOut: [],
           timeoutMs: options?.timeoutMs ?? SIGN_OUT_ACK_TIMEOUT_MS,
-          operationId: newSignOutOperationId(), supported: false, waitedMs: 0,
+          operationId: options?.operationId ?? newSignOutOperationId(), supported: false, waitedMs: 0,
         };
       }
       const at = Date.now();
@@ -248,7 +248,7 @@ export function startSignOutChannel(handlers: Handlers): SignOutChannelControlle
         tabId,
         userId,
         sessionId: options?.sessionId ?? null,
-        operationId: newSignOutOperationId(),
+        operationId: options?.operationId ?? newSignOutOperationId(),
         peers: knownPeerIds(peers, tabId),
         timeoutMs: options?.timeoutMs,
         post,
@@ -287,7 +287,7 @@ export function startSignOutChannel(handlers: Handlers): SignOutChannelControlle
  */
 export async function announceSignOutAcrossTabs(
   userId: string,
-  options: { timeoutMs?: number; sessionId?: string | null } = {},
+  options: { timeoutMs?: number; sessionId?: string | null; operationId?: string } = {},
 ): Promise<SignOutAnnouncement> {
   const active = controller;
   if (!active) {
@@ -296,7 +296,7 @@ export async function announceSignOutAcrossTabs(
     return {
       peers: [], acknowledged: [], locked: [], skipped: [], failed: [], timedOut: [],
       timeoutMs: options.timeoutMs ?? SIGN_OUT_ACK_TIMEOUT_MS,
-      operationId: newSignOutOperationId(), supported: false, waitedMs: 0,
+      operationId: options?.operationId ?? newSignOutOperationId(), supported: false, waitedMs: 0,
     };
   }
   return active.announce(userId, options);

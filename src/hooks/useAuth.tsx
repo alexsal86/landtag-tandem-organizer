@@ -23,7 +23,7 @@ import { disconnectMatrixForSignOut, performSignOut } from "@/features/privacy/s
 import { lockLocalWrites, unlockLocalWrites } from "@/features/privacy/localWriteLock";
 import { lastSessionEndCleanup, noteSessionEndCleanup, planSessionEndCleanup, runSessionEndCleanup } from "@/features/privacy/sessionEndCleanup";
 import { announceSignOutAcrossTabs, publishSignOutResult } from "@/features/privacy/signOutChannel";
-import { shouldReleaseLocalWritesAfterSignOut } from "@/features/privacy/signOutCoordination";
+import { newSignOutOperationId, shouldReleaseLocalWritesAfterSignOut } from "@/features/privacy/signOutCoordination";
 import { resetSessionMemory } from "@/features/privacy/sessionMemory";
 import { describeSessionMemoryReset } from "@/features/privacy/sessionMemoryReset";
 import { buildSignOutCleanupReport, cleanupNeedsAttention, retrySignOutCleanupReport, type SignOutCleanupReport } from "@/features/privacy/signOutCleanupReport";
@@ -402,15 +402,17 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
     let sessionEnded = false;
     let signOutFailed = false;
     /** Kennung, mit der die gesperrten Tabs das Ergebnis erhalten. */
-    let operationId: string | null = null;
+    const operationId = newSignOutOperationId();
     try {
       const announcement = await announceSignOutAcrossTabs(activeUser?.id ?? "", {
         sessionId: sessionIdFromAccessToken(session?.access_token),
+        operationId,
       }).catch(() => {
         signOutFailed = true;
         return null;
       });
-      operationId = announcement?.operationId ?? null;
+      // Auch wenn die Ankündigung scheitert, kennen die Tabs den Vorgang aus
+      // der gesendeten `signout-begin`; das Ergebnis erreicht sie trotzdem.
       if (announcement?.timedOut.length) {
         debugConsole.warn("Abmeldung: keine Bestätigung von Tab(s)", announcement.timedOut.join(", "));
       }
@@ -484,7 +486,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
     } finally {
       // Die anderen Tabs haben nur gesperrt; sie erfahren hier, ob sie die
       // lokale Sitzung übernehmen oder ihre Sperre wieder freigeben dürfen.
-      if (activeUser?.id && operationId) {
+      if (activeUser?.id) {
         publishSignOutResult({
           userId: activeUser.id,
           operationId,
