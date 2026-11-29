@@ -16,6 +16,9 @@ import { useMyWorkTasksData } from "@/hooks/useMyWorkTasksData";
 import { useResolvedUserRole } from "@/hooks/useResolvedUserRole";
 import { useTenant } from "@/hooks/useTenant";
 import { buildTodayPriorities, selectTodayPriorities, type TodayPriority } from "./todayPriorities";
+import { canDecide } from "@/features/appointment-requests/logic";
+import { openAppointmentRequestDetail } from "@/features/appointment-requests/events";
+import { useNextJourFixeDate, useOpenAppointmentRequests } from "@/features/appointment-requests/useAppointmentRequests";
 import { useTodayPriorityDecisions } from "./useTodayPriorityDecisions";
 
 type Props = {
@@ -93,6 +96,9 @@ function TodayPriorities({ deadlines, tenantId, userId, office }: {
   const decisions = useTodayPriorityDecisions(userId, tenantId);
   const briefings = usePendingBriefings(office);
   const { query: debriefs, update } = useOfficeDebriefInbox(false, office);
+  const requests = useOpenAppointmentRequests();
+  const nextJourFixe = useNextJourFixeDate();
+  const { role } = useResolvedUserRole();
   const [active, setActive] = useState<TodayPriority | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [now, setNow] = useState(() => new Date());
@@ -109,13 +115,15 @@ function TodayPriorities({ deadlines, tenantId, userId, office }: {
   }, []);
 
   const loading = tasks.isLoading || decisions.isLoading
-    || (office && (briefings.isLoading || debriefs.isLoading || deadlines.isLoading));
+    || (office && (briefings.isLoading || debriefs.isLoading || deadlines.isLoading || requests.isLoading));
   const failed = [
     (tasks.error || tasks.recommendationsIncomplete) && "Aufgaben",
     decisions.error && "Entscheidungen",
     office && briefings.isError && "Briefings",
     office && debriefs.isError && "Nachbereitungen",
     office && (deadlines.isError || deadlines.failedSources.length > 0) && "Fristen",
+    requests.isError && "Terminanfragen",
+    nextJourFixe.isError && "Jour fixe",
   ].filter(Boolean);
 
   const entries = buildTodayPriorities({
@@ -125,11 +133,18 @@ function TodayPriorities({ deadlines, tenantId, userId, office }: {
     reports: office ? debriefs.data?.reports : undefined,
     missing: office ? debriefs.data?.missing : undefined,
     deadlines: office ? deadlines.recommendationItems : undefined,
-  }, { now, userId, tenantId, snoozes: tasks.taskSnoozes });
+    appointmentRequests: requests.data,
+  }, { now, userId, tenantId, snoozes: tasks.taskSnoozes,
+    nextJourFixeDate: nextJourFixe.data ?? null, canDecideAppointmentRequests: canDecide(role) });
   const selection = selectTodayPriorities(entries, expanded);
   // Keep an open dialog usable even when its recommendation drops out of the selected seven.
   const target = active && (entries.find(entry => entry.id === active.id)?.target ?? active.target);
   const review = entries.find(entry => entry.id === active?.id)?.target;
+  // Terminanfragen öffnen ihren Dialog über den bestehenden Host; alle andere Ziele laufen über `active`.
+  const openEntry = (entry: TodayPriority) => {
+    if (entry.target.kind === "request") { openAppointmentRequestDetail(entry.target.requestId); return; }
+    setActive(entry);
+  };
 
   return (
     <Card className="rounded-dashboard-card border-border/60 shadow-dashboard-card">
@@ -151,6 +166,8 @@ function TodayPriorities({ deadlines, tenantId, userId, office }: {
           onRetry={() => {
             tasks.refetch();
             decisions.refetch();
+            void requests.refetch();
+            void nextJourFixe.refetch();
             if (office) { void briefings.refetch(); void debriefs.refetch(); deadlines.refetch(); }
           }} />}
         {loading && !entries.length && <LoadingState variant="list" rows={2} />}
@@ -159,11 +176,11 @@ function TodayPriorities({ deadlines, tenantId, userId, office }: {
             : !selection.todayCount && <p className="text-sm text-muted-foreground">Aktuell keine zeitkritischen Handlungspunkte.</p>
         )}
         <div id={listId}>
-          <PriorityGroup title="Heute relevant" count={selection.todayCount} rows={selection.today} onOpen={setActive} />
+          <PriorityGroup title="Heute relevant" count={selection.todayCount} rows={selection.today} onOpen={openEntry} />
           {selection.hiddenUrgentCount > 0 && <p className="mt-2 text-sm font-medium">
             {selection.hiddenUrgentCount} weitere heute relevante {selection.hiddenUrgentCount === 1 ? "Empfehlung" : "Punkte"}
           </p>}
-          <PriorityGroup additional start={selection.today.length + 1} title="Wenn noch Zeit ist" count={selection.additionalCount} rows={selection.additional} onOpen={setActive} />
+          <PriorityGroup additional start={selection.today.length + 1} title="Wenn noch Zeit ist" count={selection.additionalCount} rows={selection.additional} onOpen={openEntry} />
         </div>
         {selection.totalCount > selection.today.length + selection.additional.length || expanded ? (
           <Button variant="ghost" size="sm" className="mt-2" aria-controls={listId} aria-expanded={expanded}

@@ -1,7 +1,7 @@
 import { isPersonalCaseAction } from "@/features/cases/items/ball";
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { groupDeadlineItems } from '@/utils/deadlineFormatting';
+import { groupDeadlineItems, isPersonalEventDeadline } from '@/utils/deadlineFormatting';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useTenant } from '@/hooks/useTenant';
@@ -168,6 +168,26 @@ const fetchDeadlineItems = async (userId: string, tenantId?: string): Promise<De
   const planningDeadlines = collect(planningDeadlinesRes, 'Veranstaltungen');
   const caseActions = collect(caseActionsRes, 'Nächste Schritte');
 
+  // Mitwirkende mit Bearbeitungsrecht handeln an einer Veranstaltung persönlich;
+  // rein lesende Mitwirkung bleibt beim allgemeinen Fristen-Widget.
+  const planningIds = [...new Set(planningDeadlines
+    .map((assignment) => pickFirst<EventPlanningRelation>(assignment.event_plannings)?.id)
+    .filter((id): id is string => Boolean(id)))];
+  let editablePlanningIds = new Set<string>();
+  if (planningIds.length > 0) {
+    const { data, error } = await supabase.from('event_planning_collaborators')
+      .select('event_planning_id')
+      .eq('user_id', userId)
+      .eq('can_edit', true)
+      .in('event_planning_id', planningIds);
+    if (error) {
+      // Nur die Mitwirkung fehlt; die Fristen selbst bleiben sichtbar.
+      failedSources.push('Veranstaltungs-Mitwirkung');
+    } else {
+      editablePlanningIds = new Set((data ?? []).map((row) => row.event_planning_id));
+    }
+  }
+
   const caseStepIds = [...new Set(tasks
     .filter(task => task.source_type === 'case_step' && task.source_id)
     .map(task => task.source_id!))];
@@ -254,6 +274,7 @@ const fetchDeadlineItems = async (userId: string, tenantId?: string): Promise<De
           planningId: planning?.id ?? assignment.event_planning_id ?? undefined,
           checklistItemId: checklistItem?.id,
           canSnooze: planning?.user_id === userId,
+          personalAction: isPersonalEventDeadline(planning, editablePlanningIds, userId),
         };
       })),
   ];

@@ -62,6 +62,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 |---|---|---:|---:|---|
 | `appointment-briefing-lifecycle` | Briefing-Lifecycle (vergeben → Aufgabe → vorlegen → freigeben) | 3 | 5 | — |
 | `decision-lifecycle` | Entscheidungs-Lifecycle (active → open → archived) | 13 | 14 | — |
+| `event-planning-lifecycle` | Event-Planung (komplett: Termine, Speaker, Checkliste, Timeline) | 6 | 0 | — |
 | `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | 6 | 19 | — |
 | `quick-note-lifecycle` | Notizen-Lifecycle (Anlegen → Priorität → Anheften → Aufgabe → Archiv) | 4 | 0 | — |
 | `task-lifecycle` | Aufgaben-Lifecycle (Zuweisung → Frist → Entscheidung → Jour fixe → erledigt) | 6 | 8 | — |
@@ -128,6 +129,14 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `decision-lifecycle` | `verify` | Verifikation | db | — |
 | `decision-lifecycle` | `nudge-boundary` | Fremde oder unbekannte Entscheidung lässt sich nicht anstupsen | workflow | — |
 | `decision-lifecycle` | `nudge-open-decision` | Offene Entscheidung anmahnen: Eintrag, Meldung und 24-Stunden-Sperre | workflow | — |
+| `event-planning-lifecycle` | `create-event-planning` | Event-Planung anlegen | db | — |
+| `event-planning-lifecycle` | `create-dates` | Zwei Terminoptionen (eine bestätigt) | db | — |
+| `event-planning-lifecycle` | `create-speakers` | Speaker (2) | db | — |
+| `event-planning-lifecycle` | `create-contact` | Ansprechpartner anlegen | db | — |
+| `event-planning-lifecycle` | `create-checklist` | Checkliste mit social_media + rsvp Items | db | — |
+| `event-planning-lifecycle` | `create-timeline` | Timeline-Zuweisung für erstes Item | db | — |
+| `event-planning-lifecycle` | `deadline-personal-action` | Veranstaltungsfrist zählt für Leitung und Bearbeitung, nicht für Lesende | logic | — |
+| `event-planning-lifecycle` | `verify` | Vollständigkeit prüfen | db | — |
 | `notification-inbox` | `create-notification` | Benachrichtigung erzeugen | db | — |
 | `notification-inbox` | `notification-types` | Alle vom Client erzeugten Meldungstypen existieren im Büro | db | — |
 | `notification-inbox` | `mark-read` | Benachrichtigung als gelesen markieren | db | — |
@@ -249,6 +258,10 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 13. Der Tagesüberblick nennt offene Rückfragen einer eigenen Entscheidung samt Alter der ältesten
 14. Teilnehmer-Insert stellt genau eine Einladungs-Versandzeile ein, die der Worker übernimmt und verbucht
 
+### `event-planning-lifecycle`
+
+Keine Prüfungen deklariert.
+
 ### `notification-inbox`
 
 1. Eine Benachrichtigung wird mit Mandant, Typ und Deep-Link-Daten angelegt und ist ungelesen
@@ -339,7 +352,7 @@ Aggregiert Fristen, Termine, Aufgaben, Entscheidungen und Jour-fixe-Hinweise auf
 - Kein Szenario prüft die Dashboard-Aggregation selbst; die Zuordnung stützt sich auf die dort erzeugten Datensätze.
 
 ### `mywork.dashboard.today-priorities` — Heute zuerst
-Empfiehlt im Dashboard der Mitarbeiteransicht bis zu sieben persönlich zugängliche Aktionen aus Aufgaben und Stafette, Fristen, Briefings, Nachbereitungen und Entscheidungen. Trennt heute relevante und ergänzende Vorschläge und zeigt auf Wunsch die vollständige Liste.
+Empfiehlt im Dashboard der Mitarbeiteransicht bis zu sieben persönlich zugängliche Aktionen aus Aufgaben und Stafette, Fristen, Briefings, Nachbereitungen und Entscheidungen. Veranstaltungsfristen zählen dabei als persönliche Aktion, wenn die Person die Planung führt oder mit Bearbeitungsrecht mitwirkt; rein lesende Mitwirkung bleibt ausschließlich im allgemeinen Fristen-Widget. Eilige Terminanfragen stehen mit den übrigen Handlungsschritten in derselben Liste, sofern die Person entscheiden darf oder die Anfrage erfasst hat. Trennt heute relevante und ergänzende Vorschläge und zeigt auf Wunsch die vollständige Liste.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -355,7 +368,7 @@ Empfiehlt im Dashboard der Mitarbeiteransicht bis zu sieben persönlich zugängl
 - **Datenbankfunktionen:** `list_office_debriefs`, `update_office_debrief`, `get_my_work_decisions`
 - **Tabellen:** —
 - **Abhängigkeiten:** `mywork.dashboard`, `appointments.briefing`, `appointments.debrief`
-- **Selbsttests:** `appointment-briefing-lifecycle`
+- **Selbsttests:** `appointment-briefing-lifecycle`, `event-planning-lifecycle`
 - **Unit-Tests:** `src/components/my-work/todayPriorities.test.ts`, `src/components/my-work/TodayPrioritiesCard.test.tsx`
 - **Integrationstests:** —
 - **Browser-Tests:** —

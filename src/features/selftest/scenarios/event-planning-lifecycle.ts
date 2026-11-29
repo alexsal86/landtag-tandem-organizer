@@ -2,6 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { TestScenario } from "../types";
 import { SELFTEST_MARKER, SELFTEST_PREFIX } from "../runner";
 import { describeError, expectFields } from "../verify";
+import { isPersonalEventDeadline } from "@/utils/deadlineFormatting";
 
 const title = (run: string, label: string) => `${SELFTEST_PREFIX} ${label} (${run})`;
 
@@ -151,6 +152,21 @@ export const eventPlanningLifecycleScenario: TestScenario = {
         if (error || !data) return { ok: false, message: describeError(error) };
         ctx.trackRecord({ table: "event_planning_timeline_assignments", id: data.id });
         return expectFields("event_planning_timeline_assignments", data.id, payload, "Timeline");
+      },
+    },
+    {
+      id: "deadline-personal-action",
+      label: "Veranstaltungsfrist zählt für Leitung und Bearbeitung, nicht für Lesende",
+      kind: "logic",
+      run: async () => {
+        const ok = isPersonalEventDeadline({ id: "plan", user_id: "leitung" }, new Set(), "leitung")
+          && isPersonalEventDeadline({ id: "plan", user_id: "leitung" }, new Set(["plan"]), "mitarbeit")
+          && !isPersonalEventDeadline({ id: "plan", user_id: "leitung" }, new Set(), "mitarbeit")
+          && !isPersonalEventDeadline(undefined, new Set(["plan"]), "mitarbeit");
+        return {
+          ok,
+          message: ok ? "Veranstaltungsfristen sind für Leitung und Bearbeitung persönlich." : "Persönlichkeitsregel weicht ab.",
+        };
       },
     },
     {

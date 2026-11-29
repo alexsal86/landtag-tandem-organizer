@@ -5,6 +5,7 @@ import { isOnResubmission, isTaskReminderFor, stepState, taskZone } from "@/feat
 import { type DebriefEvent, type DebriefReport, debriefReceivedAt } from "@/features/appointments/briefing/officeDebriefInbox";
 import { getTaskAssigneeIds } from "@/lib/taskAssignees";
 import { buildCaseItemHref, buildQuickNoteHref, buildSearchHref } from "@/lib/appTargets";
+import { isUrgent, type AppointmentRequest } from "@/features/appointment-requests/logic";
 import type { DeadlineItem } from "@/types/dashboardDeadlines";
 import { berlinClock, berlinDateShort, berlinDateTimeToInstant, berlinDayKey, berlinDaysSince, shiftBerlinDay, berlinStartOfDay } from "@/utils/berlinDate";
 
@@ -24,7 +25,8 @@ type Target =
   | { kind: "briefing"; briefing: Briefing }
   | { kind: "report"; report: DebriefReport }
   | { kind: "followUp"; event: DebriefEvent }
-  | { kind: "review"; items: DeadlineItem[] };
+  | { kind: "review"; items: DeadlineItem[] }
+  | { kind: "request"; requestId: string };
 
 type Deadline = { at: number; day: string; timed: boolean; label: string };
 export type TodayPriority = {
@@ -88,7 +90,16 @@ export function compareTodayPriorities(a: TodayPriority, b: TodayPriority): numb
     || a.id.localeCompare(b.id);
 }
 
-type TaskContext = { userId: string; tenantId: string; now: Date; snoozes: Record<string, string> };
+type TaskContext = {
+  userId: string;
+  tenantId: string;
+  now: Date;
+  snoozes: Record<string, string>;
+  /** Nächster Jour fixe als Berliner Kalendertag; ohne Termin gilt die 7-Tage-Regel. */
+  nextJourFixeDate?: string | null;
+  /** Abgeordnete und Büroleitung dürfen Terminanfragen entscheiden. */
+  canDecideAppointmentRequests?: boolean;
+};
 
 const isOpenTask = (task: MyWorkTask) => !["completed", "archived", "cancelled", "canceled"].includes(task.status);
 
@@ -132,6 +143,7 @@ type Sources = {
   reports?: DebriefReport[];
   missing?: DebriefEvent[];
   deadlines?: DeadlineItem[];
+  appointmentRequests?: AppointmentRequest[];
 };
 
 export function buildTodayPriorities(sources: Sources, context: TaskContext): TodayPriority[] {
@@ -198,6 +210,22 @@ export function buildTodayPriorities(sources: Sources, context: TaskContext): To
   }
   if (cleanup.length) put({ id: "deadline-review", source: "deadline-review", title: "Alte Fristen prüfen", type: "Fristen",
     rank: 8, reason: "Wiedervorlagen seit mehr als 30 Tagen offen", action: "Aufräumen", target: { kind: "review", items: cleanup } });
+
+  // Eilige Terminanfragen konkurrieren mit den übrigen Handlungsschritten, statt nur
+  // in der eigenen Kachel zu stehen. Zuständig ist, wer entscheiden darf oder die Anfrage erfasst hat.
+  for (const request of sources.appointmentRequests ?? []) {
+    if (request.status !== "open") continue;
+    if (!context.canDecideAppointmentRequests && request.created_by !== userId) continue;
+    if (!isUrgent(request, context.nextJourFixeDate ?? null, now)) continue;
+    const due = earliest(
+      readPriorityDeadline(request.response_deadline, "Antwortfrist", "berlin"),
+      readPriorityDeadline(request.requested_date, "Terminwunsch", "berlin"),
+    );
+    put({ id: `request:${request.id}`, source: request.id, title: request.title, type: "Terminanfrage",
+      rank: due && due.day <= today ? 0 : 4, due,
+      reason: due ? deadlineReason(due, now) : "Vor dem nächsten Jour fixe zu entscheiden",
+      action: "Anfrage öffnen", target: { kind: "request", requestId: request.id } });
+  }
 
 
   for (const briefing of sources.briefings ?? []) {

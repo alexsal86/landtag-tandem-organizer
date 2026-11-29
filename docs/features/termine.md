@@ -108,6 +108,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `appointment-request-lifecycle` | `guard` | Direkte Statusänderung wird blockiert | db | — |
 | `appointment-request-lifecycle` | `decide` | Über Freigabe-Funktion zusagen → Termin entsteht | workflow | — |
 | `appointment-request-lifecycle` | `repeat-decision` | Erneute Zusage wird abgewiesen; kein doppelter Termin | workflow | — |
+| `appointment-request-lifecycle` | `urgent-in-today-priorities` | Eilige Anfrage steht zwischen den Handlungsschritten – nur bei Zuständigkeit | logic | — |
 | `daily-briefing-lifecycle` | `relative-read-day` | Lesebestätigung unterscheidet heute und gestern in Berlin | logic | — |
 | `daily-briefing-lifecycle` | `read-ahead` | Vorliegende Tagesbriefings vorab lesen | logic | — |
 | `daily-briefing-lifecycle` | `collapse-read-briefing` | Nur gelesene Tagesbriefings einklappen | logic | — |
@@ -429,7 +430,7 @@ Erzeugt ICS-Einladungen, versendet sie und stempelt den Versand am Termin.
 - Keine.
 
 ### `appointments.requests` — Terminanfrage stellen und entscheiden
-Erfasst Terminanfragen in einer eigenen Tabelle; nur die Entscheiderrolle darf über decide_appointment_request zusagen und damit atomar einen Termin erzeugen.
+Erfasst Terminanfragen in einer eigenen Tabelle; nur die Entscheiderrolle darf über decide_appointment_request zusagen und damit atomar einen Termin erzeugen. Eilige offene Anfragen (vor dem nächsten Jour fixe, sonst innerhalb von sieben Tagen) erscheinen zusätzlich zwischen den Handlungsschritten von „Heute zuerst“ – für Entscheider und für die Person, die die Anfrage erfasst hat.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert

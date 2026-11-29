@@ -508,6 +508,10 @@
             {
               "id": "repeat-decision",
               "label": "Erneute Zusage wird abgewiesen; kein doppelter Termin"
+            },
+            {
+              "id": "urgent-in-today-priorities",
+              "label": "Eilige Anfrage steht zwischen den Handlungsschritten – nur bei Zuständigkeit"
             }
           ]
         },
@@ -3195,7 +3199,8 @@
           "features": [
             "events.checklist",
             "events.plan",
-            "events.speakers-documents"
+            "events.speakers-documents",
+            "mywork.dashboard.today-priorities"
           ],
           "steps": [
             {
@@ -3221,6 +3226,10 @@
             {
               "id": "create-timeline",
               "label": "Timeline-Zuweisung für erstes Item"
+            },
+            {
+              "id": "deadline-personal-action",
+              "label": "Veranstaltungsfrist zählt für Leitung und Bearbeitung, nicht für Lesende"
             },
             {
               "id": "verify",

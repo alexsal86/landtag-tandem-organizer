@@ -18,6 +18,10 @@ vi.mock("@/hooks/useMyWorkTasksData", () => ({
     error: sources.tasksError, refetch: sources.refetch }),
 }));
 vi.mock("./useTodayPriorityDecisions", () => ({ useTodayPriorityDecisions: () => ({ items: [], refetch: vi.fn() }) }));
+vi.mock("@/features/appointment-requests/useAppointmentRequests", () => ({
+  useOpenAppointmentRequests: () => ({ data: [], isLoading: false, isError: false, refetch: vi.fn() }),
+  useNextJourFixeDate: () => ({ data: null, isLoading: false, isError: false, refetch: vi.fn() }),
+}));
 vi.mock("@/features/appointments/briefing/PendingBriefingNotice", () => ({ usePendingBriefings: () => ({ refetch: vi.fn() }) }));
 vi.mock("@/features/appointments/briefing/useOfficeDebriefInbox", () => ({ useOfficeDebriefInbox: () => ({ query: { refetch: vi.fn() } }) }));
 vi.mock("@/features/appointments/briefing/CompactBriefingEditor", () => ({ CompactBriefingEditor: () => null }));

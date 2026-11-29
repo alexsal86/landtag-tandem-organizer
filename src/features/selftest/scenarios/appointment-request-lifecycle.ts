@@ -2,6 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { TestScenario } from "../types";
 import { SELFTEST_MARKER, SELFTEST_PREFIX } from "../runner";
 import { describeError, expectFields } from "../verify";
+import { buildTodayPriorities } from "@/components/my-work/todayPriorities";
 
 export const appointmentRequestLifecycleScenario: TestScenario = {
   id: "appointment-request-lifecycle",
@@ -68,6 +69,35 @@ export const appointmentRequestLifecycleScenario: TestScenario = {
         if (appointments.error) return { ok: false, message: describeError(appointments.error) };
         for (const record of appointments.data ?? []) ctx.trackRecord({ table: "appointments", id: record.id });
         return { ok: appointments.data?.length === 1, message: `${appointments.data?.length ?? 0} Termine nach wiederholter Zusage.`, details: { expected: 1, actual: appointments.data?.length } };
+      },
+    },
+    {
+      id: "urgent-in-today-priorities",
+      label: "Eilige Anfrage steht zwischen den Handlungsschritten – nur bei Zuständigkeit",
+      kind: "logic",
+      run: async () => {
+        const request = {
+          id: "request-selftest", tenant_id: "office", created_by: "erfasst-von", title: "Terminanfrage",
+          requester: null, channel: "email" as const, requested_date: "2026-11-26", requested_time: null,
+          duration_minutes: 60, location: null, response_deadline: null, notes: null, recommendation: null,
+          recommendation_note: null, status: "open" as const, appointment_id: null, created_at: "2026-11-20T08:00:00Z",
+        };
+        const context = { userId: "abgeordneter", tenantId: "office", now: new Date("2026-11-26T10:00:00+01:00"), snoozes: {},
+          nextJourFixeDate: "2026-12-01", canDecideAppointmentRequests: true };
+        const decider = buildTodayPriorities({ appointmentRequests: [request] }, context);
+        const creator = buildTodayPriorities({ appointmentRequests: [request] },
+          { ...context, userId: "erfasst-von", canDecideAppointmentRequests: false });
+        const stranger = buildTodayPriorities({ appointmentRequests: [request] },
+          { ...context, userId: "unbeteiligt", canDecideAppointmentRequests: false });
+        const afterJourFixe = buildTodayPriorities({ appointmentRequests: [{ ...request, requested_date: "2026-12-03" }] }, context);
+        const ok = decider.length === 1 && decider[0].rank === 0 && decider[0].target.kind === "request"
+          && creator.length === 1 && stranger.length === 0 && afterJourFixe.length === 0;
+        return {
+          ok,
+          message: ok ? "Eilige Terminanfrage erscheint bei den Handlungsschritten, Unbeteiligte sehen sie nicht."
+            : "Einordnung der Terminanfrage weicht ab.",
+          details: { decider: decider.map((entry) => [entry.id, entry.rank]), creator: creator.length, stranger: stranger.length, afterJourFixe: afterJourFixe.length },
+        };
       },
     },
   ],

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildTodayPriorities, compareTodayPriorities, readPriorityDeadline, selectTodayPriorities, taskRecommendation } from "./todayPriorities";
 import type { MyWorkTask } from "@/hooks/useMyWorkTasksData";
 import type { DebriefReport } from "@/features/appointments/briefing/officeDebriefInbox";
+import type { AppointmentRequest } from "@/features/appointment-requests/logic";
 
 const now = new Date("2026-11-26T10:00:00+01:00");
 const context = { userId: "me", tenantId: "office", now, snoozes: {} };
@@ -13,6 +14,13 @@ const decision = { id: "vote", title: "Vote", status: "open", created_by: "autho
   isParticipant: true, hasResponded: false, response_deadline: null };
 const briefing = { id: "appointment", title: "Briefing", start_time: "2026-11-26T16:00:00+01:00",
   briefing_due_at: "2026-11-26T15:00:00+01:00", briefing_assignee_id: "me" };
+const appointmentRequest = (id: string, fields: Partial<AppointmentRequest> = {}): AppointmentRequest => ({
+  id, tenant_id: "office", created_by: "author", title: "Terminanfrage", requester: null,
+  channel: "email", requested_date: "2026-11-26", requested_time: null, duration_minutes: 60,
+  location: null, response_deadline: null, notes: null, recommendation: null, recommendation_note: null,
+  status: "open", appointment_id: null, created_at: now.toISOString(), ...fields,
+});
+const requestContext = { ...context, nextJourFixeDate: "2026-12-01", canDecideAppointmentRequests: true };
 const report: DebriefReport = {
   id: "report", title: "Termin", appointment_id: "past", received_at: "2026-11-24T12:00:00Z",
   starts_at: "2026-11-24T10:00:00Z", deputy_name: null, notes: "Bericht", entered_by: null, source: null,
@@ -108,6 +116,27 @@ describe("Heute zuerst", () => {
         task("separate", { source_type: "appointment_feedback", source_id: report.id, next_action: "Aktenablage" })],
     }, context);
     expect(result.map(entry => [entry.id, entry.rank])).toEqual([["task:commitment", 0], ["task:separate", 7]]);
+  });
+
+  it("places an urgent appointment request next to the other handlungs, but only for the responsible person", () => {
+    const request = appointmentRequest("req");
+    const decider = buildTodayPriorities({ appointmentRequests: [request] }, requestContext);
+    expect(decider).toHaveLength(1);
+    expect(decider[0]).toMatchObject({ id: "request:req", rank: 0, type: "Terminanfrage", target: { kind: "request", requestId: "req" } });
+    expect(decider[0].reason).toBe("Terminwunsch heute");
+
+    // Wer die Anfrage erfasst hat, ist zuständig; Unbeteiligte ohne Entscheiderrolle nicht.
+    expect(buildTodayPriorities({ appointmentRequests: [request] },
+      { ...requestContext, userId: "author", canDecideAppointmentRequests: false })).toHaveLength(1);
+    expect(buildTodayPriorities({ appointmentRequests: [request] },
+      { ...requestContext, userId: "unbeteiligt", canDecideAppointmentRequests: false })).toHaveLength(0);
+  });
+
+  it("keeps later appointment requests in the additional group and drops requests after the next Jour fixe", () => {
+    const later = buildTodayPriorities({ appointmentRequests: [appointmentRequest("later", { requested_date: "2026-11-28" })] }, requestContext);
+    expect(later.map(entry => [entry.id, entry.rank])).toEqual([["request:later", 4]]);
+    const afterJourFixe = buildTodayPriorities({ appointmentRequests: [appointmentRequest("after", { requested_date: "2026-12-03" })] }, requestContext);
+    expect(afterJourFixe).toEqual([]);
   });
 
   it.each([0, 2, 4, 7, 9])("fills to seven and reports hidden urgent items with %s urgent", count => {

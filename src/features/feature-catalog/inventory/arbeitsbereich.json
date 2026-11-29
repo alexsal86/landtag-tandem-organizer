@@ -69,7 +69,7 @@
       "id": "mywork.dashboard.today-priorities",
       "subarea": "Meine Arbeit",
       "name": "Heute zuerst",
-      "description": "Empfiehlt im Dashboard der Mitarbeiteransicht bis zu sieben persönlich zugängliche Aktionen aus Aufgaben und Stafette, Fristen, Briefings, Nachbereitungen und Entscheidungen. Trennt heute relevante und ergänzende Vorschläge und zeigt auf Wunsch die vollständige Liste.",
+      "description": "Empfiehlt im Dashboard der Mitarbeiteransicht bis zu sieben persönlich zugängliche Aktionen aus Aufgaben und Stafette, Fristen, Briefings, Nachbereitungen und Entscheidungen. Veranstaltungsfristen zählen dabei als persönliche Aktion, wenn die Person die Planung führt oder mit Bearbeitungsrecht mitwirkt; rein lesende Mitwirkung bleibt ausschließlich im allgemeinen Fristen-Widget. Eilige Terminanfragen stehen mit den übrigen Handlungsschritten in derselben Liste, sofern die Person entscheiden darf oder die Anfrage erfasst hat. Trennt heute relevante und ergänzende Vorschläge und zeigt auf Wunsch die vollständige Liste.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
@@ -101,7 +101,8 @@
         "praktikant"
       ],
       "scenarios": [
-        "appointment-briefing-lifecycle"
+        "appointment-briefing-lifecycle",
+        "event-planning-lifecycle"
       ],
       "dependsOn": [
         "mywork.dashboard",
