@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { Target } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { LoadingState, WidgetLoadWarning } from "@/components/ui-patterns";
@@ -33,11 +34,22 @@ export function TodayPrioritiesCard({ deadlines, deputyView }: Props) {
     deputy={deputyView && isAbgeordneter} deadlines={deadlines} />;
 }
 
-function PriorityGroup({ title, count, rows, onOpen, additional }: {
+const priorityChipColors: Record<string, string> = {
+  Briefing: "bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-200",
+  Zusage: "bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
+  Rückläufer: "bg-violet-50 text-violet-800 dark:bg-violet-950 dark:text-violet-200",
+  Nachfrage: "bg-blue-50 text-blue-800 dark:bg-blue-950 dark:text-blue-200",
+  Nachfassen: "bg-blue-50 text-blue-800 dark:bg-blue-950 dark:text-blue-200",
+};
+
+const priorityActionClass = "col-start-2 justify-self-end min-h-9 h-auto whitespace-normal rounded-full bg-slate-100 py-1.5 text-foreground hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 @min-[27rem]:col-start-4 @min-[27rem]:row-start-1";
+
+function PriorityGroup({ title, count, rows, onOpen, start = 1, additional }: {
   title: string;
   count: number;
   rows: TodayPriority[];
   onOpen: (entry: TodayPriority) => void;
+  start?: number;
   additional?: boolean;
 }) {
   if (!rows.length) return null;
@@ -45,19 +57,26 @@ function PriorityGroup({ title, count, rows, onOpen, additional }: {
     <section className="mt-4" aria-label={title}>
       <h4 className="text-sm font-semibold">{title} · {count}</h4>
       {additional && <p className="mt-0.5 text-xs text-muted-foreground">Weitere Empfehlungen · keine zusätzliche Frist für heute.</p>}
-      <ol className="mt-2 divide-y border-t">
-        {rows.map(row => (
-          <li key={row.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
-            <div className="min-w-0 grow basis-40">
+      <ol role="list" start={start} className="mt-2 list-none divide-y border-t">
+        {rows.map((row, index) => (
+          <li key={row.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 py-3 @min-[27rem]:grid-cols-[auto_auto_minmax(0,1fr)_auto]">
+            <span aria-hidden="true" className="col-start-1 row-start-1 inline-flex size-7 items-center justify-center rounded-full bg-slate-100 text-sm font-semibold tabular-nums dark:bg-slate-800">
+              {start + index}
+            </span>
+            <span className={cn(
+              "col-start-2 row-start-1 justify-self-start rounded-full px-2.5 py-1 text-xs font-medium",
+              priorityChipColors[row.type] ?? "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200",
+            )}>{row.type}</span>
+            <div className="col-start-2 row-start-2 min-w-0 @min-[27rem]:col-start-3 @min-[27rem]:row-start-1">
               <p className="break-words text-sm font-semibold">{row.title}</p>
-              <p className="mt-0.5 break-words text-xs text-muted-foreground">{row.type} · {row.reason}</p>
+              <p className="mt-0.5 break-words text-xs text-muted-foreground">{row.reason}</p>
             </div>
             {row.target.kind === "link" ? (
-              <Button asChild size="sm" variant="secondary" className="rounded-full">
+              <Button asChild size="sm" variant="ghost" className={priorityActionClass}>
                 <Link to={row.target.href} aria-label={`${row.action}: ${row.title}`}>{row.action}</Link>
               </Button>
             ) : (
-              <Button size="sm" variant="secondary" className="rounded-full"
+              <Button size="sm" variant="ghost" className={priorityActionClass}
                 aria-label={`${row.action}: ${row.title}`} onClick={() => onOpen(row)}>{row.action}</Button>
             )}
           </li>
@@ -122,12 +141,19 @@ function TodayPriorities({ deadlines, tenantId, userId, office, deputy }: {
   return (
     <Card className="rounded-dashboard-card border-border/60 shadow-dashboard-card">
       <CardHeader className="px-5 pb-2 pt-5">
-        <h3 className="inline-flex items-center gap-2 text-card-title">
-          <Target className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /> Heute zuerst
-        </h3>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <h3 className="inline-flex items-center gap-2 text-card-title">
+            <Target className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /> Heute zuerst
+          </h3>
+          {(!loading && !failed.length || selection.totalCount > 0) && (
+            <p className="ml-auto text-sm tabular-nums text-muted-foreground">
+              {selection.totalCount} {selection.totalCount === 1 ? "Punkt" : "Punkte"}
+            </p>
+          )}
+        </div>
         <p className="text-sm text-muted-foreground">Was heute zählt – und was du sinnvoll vorarbeiten kannst.</p>
       </CardHeader>
-      <CardContent className="px-5 pb-5 pt-0">
+      <CardContent className="@container px-5 pb-5 pt-0">
         {failed.length > 0 && <WidgetLoadWarning message={`Unvollständige Übersicht · ${failed.join(", ")} konnten nicht vollständig geladen werden.`}
           onRetry={() => {
             tasks.refetch();
@@ -145,7 +171,7 @@ function TodayPriorities({ deadlines, tenantId, userId, office, deputy }: {
           {selection.hiddenUrgentCount > 0 && <p className="mt-2 text-sm font-medium">
             {selection.hiddenUrgentCount} weitere heute relevante {selection.hiddenUrgentCount === 1 ? "Empfehlung" : "Punkte"}
           </p>}
-          <PriorityGroup additional title="Wenn noch Zeit ist" count={selection.additionalCount} rows={selection.additional} onOpen={setActive} />
+          <PriorityGroup additional start={selection.today.length + 1} title="Wenn noch Zeit ist" count={selection.additionalCount} rows={selection.additional} onOpen={setActive} />
         </div>
         {selection.totalCount > selection.today.length + selection.additional.length || expanded ? (
           <Button variant="ghost" size="sm" className="mt-2" aria-controls={listId} aria-expanded={expanded}

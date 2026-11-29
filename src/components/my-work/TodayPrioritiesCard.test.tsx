@@ -50,10 +50,16 @@ describe("TodayPrioritiesCard", () => {
     renderCard();
     const today = within(screen.getByRole("region", { name: "Heute relevant" }));
     expect(today.getAllByRole("listitem")).toHaveLength(7);
+    expect(screen.getByText("10 Punkte")).toBeInTheDocument();
+    expect(within(today.getAllByRole("listitem")[0]).getByText("1")).toBeVisible();
+    expect(within(today.getAllByRole("listitem")[0]).getByText("Aufgabe", { exact: true })).toBeVisible();
     expect(screen.getByText("2 weitere heute relevante Punkte")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Wenn noch Zeit ist" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Alle anzeigen" }));
     expect(today.getAllByRole("listitem")).toHaveLength(9);
+    const optional = within(screen.getByRole("region", { name: "Wenn noch Zeit ist" }));
+    expect(optional.getByRole("list")).toHaveAttribute("start", "10");
+    expect(optional.getByText("10")).toBeVisible();
     expect(screen.getByRole("link", { name: "Aufgabe öffnen: Aufgabe optional" })).toHaveAttribute("href", "/tasks?task=optional");
   });
 
