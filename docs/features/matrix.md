@@ -8,7 +8,7 @@ Die Spalten zählen **zugeordnete** Prüfungen, nicht bestandene Läufe. „Erge
 |---|---|---|---|---|---|---|---:|---:|---:|---:|---|
 | `notifications.inbox` | arbeitsbereich | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | ja |
 | `notifications.preferences` | arbeitsbereich | fachlich | implementiert | UI | teilweise | nicht-ausgefuehrt | 2 | 0 | 0 | 0 | nein |
-| `privacy.local-data` | arbeitsbereich | sicherheit | implementiert | UI | Unit-Test | bestanden | 1 | 6 | 0 | 0 | ja |
+| `privacy.local-data` | arbeitsbereich | sicherheit | implementiert | UI | Unit-Test | bestanden | 1 | 7 | 0 | 0 | ja |
 | `mywork.dashboard.today-priorities` | arbeitsbereich | fachlich | implementiert | rollenabhängig | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | nein |
 | `mywork.tabs` | arbeitsbereich | fachlich | implementiert | UI | kein Test | nicht-ausgefuehrt | 0 | 0 | 0 | 0 | nein |
 | `mywork.dashboard` | arbeitsbereich | fachlich | implementiert | rollenabhängig | Selbsttest | nicht-ausgefuehrt | 2 | 0 | 0 | 0 | ja |

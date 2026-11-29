@@ -419,6 +419,51 @@ Datenbank und das Abmelden eines FCM-/APNs-Tokens auf dem Mobilgerät (dort
 verhindert die Datenbankfreigabe die Zustellung, der Client meldet den Token
 nicht selbst ab).
 
+### R1h – Zwischengespeicherte Daten im Arbeitsspeicher
+
+Der globale React-Query-Client (`src/providers/queryClient.ts`) hält
+Abfrageergebnisse standardmäßig bis zu 15 Minuten (`gcTime`, `staleTime` 5
+Minuten), und die Realtime-Kanäle der Anwendung bleiben offen, solange die
+Seite läuft. Der Abmeldeprozess leerte diesen Speicher bisher nicht ausdrücklich.
+Bei einem Kontowechsel im selben Tab konnte der nächste Nutzer deshalb kurz
+Daten des vorherigen Kontos sehen, wenn ein Cache-Schlüssel nicht ausreichend
+an Konto und Mandant gebunden war.
+
+Deshalb (`src/features/privacy/sessionMemoryReset.ts` und `sessionMemory.ts`):
+
+- **Verbindliche Reihenfolge.** `runSessionMemoryReset` bricht zuerst laufende
+  Abfragen ab, beendet dann alle Realtime-Kanäle dieses Tabs, leert danach den
+  gesamten Query-Cache und setzt zuletzt die registrierten globalen Zustände
+  zurück. Realtime endet **vor** dem Leeren, weil ein spätes Ereignis sonst mit
+  den noch gültigen Anmeldedaten nachlädt und den frischen Cache wieder füllt;
+  das Abbrechen verhindert, dass eine verspätete Antwort hineingeschrieben wird.
+- **Ganzer Client statt Schlüsselliste.** Geleert wird der gesamte Client samt
+  Mutationen (`queryClient.clear()`), nicht nur Schlüssel mit erkennbarer
+  Konto- oder Mandantenkennung – genau die unzureichend gebundenen Schlüssel
+  sind das Risiko.
+- **Realtime endet.** `supabase.removeAllChannels()` beendet alle Kanäle dieses
+  Tabs; nach einer neuen Anmeldung abonnieren die Hooks neu. Andere Tabs und
+  Geräte bleiben unberührt.
+- **Globale Zustände.** Zustände außerhalb des Caches melden ihr Zurücksetzen
+  über `registerSessionStateReset` an. Die Meldungsliste des
+  Benachrichtigungs-Providers setzt dabei Liste, Ungelesen- und Gesamtzähler,
+  Seite und Filter zurück.
+- **Beide Abmeldewege.** Die bestätigte Abmeldung (`useAuth.signOut`) und das
+  Sitzungsende ohne Abmeldung (`cleanUpEndedSession`) rufen denselben Reset; ein
+  fremder Tab endet seine Sitzung und läuft dort durch das
+  Sitzungsende-Aufräumen. Fehler eines Schritts halten die übrigen nicht auf,
+  werden gesammelt und als Problem im Abmeldebericht geführt.
+- **Nicht Teil des Resets.** Der Abmeldebericht (`signOutCleanup`) bleibt im
+  Speicher, sonst gäbe es nichts zu melden; die Schreibsperre bleibt bis zur
+  nächsten echten Anmeldung bestehen.
+
+Geprüft im Selbsttest-Schritt `session-memory-reset` und in
+`src/features/privacy/sessionMemoryReset.test.ts` (Reihenfolge, Weiterlaufen bei
+Fehlern, Problemtexte, optionaler globaler Zustand, Wiederholung). Nicht
+geprüft: ein echter Kontowechsel im Browser mit sichtbaren Resten des vorherigen
+Kontos; Cache und Kanäle werden über injizierte Schritte geprüft, nicht gegen
+einen laufenden Supabase-Client.
+
 ### R2 – Geteilte und verlorene Geräte
 
 - „Lokale Kopie löschen“ auf `/notes` entfernt Offline-Kopien, wartende

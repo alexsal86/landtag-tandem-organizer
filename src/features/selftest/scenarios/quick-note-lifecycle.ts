@@ -18,6 +18,7 @@ import { buildSignOutCleanupReport, cleanupNeedsAttention, describeCleanupRemain
 import { createHandshake, foreignSignOutDecision, prunePeers, runForeignSignOut, runSignOutAnnouncement, shouldAdoptSignOut, shouldReleaseLocalWritesAfterSignOut, signOutMessage, type SignOutMessage } from "@/features/privacy/signOutCoordination";
 import { localWritesAllowed, lockLocalWrites, unlockLocalWrites } from "@/features/privacy/localWriteLock";
 import { planSessionEndCleanup, runSessionEndCleanup } from "@/features/privacy/sessionEndCleanup";
+import { runSessionMemoryReset } from "@/features/privacy/sessionMemoryReset";
 import {
   hasForcedSignOutLoss,
   planForcedSignOutDisposition,
@@ -610,6 +611,65 @@ export const quickNoteLifecycleScenario: TestScenario = {
             ? "Ein Sitzungsende ohne Abmeldung (abgelaufenes Token, widerrufene Sitzung) setzt Merker und Schreibsperre, zählt ungesendete Änderungen vor dem Löschen und verwirft sie nach der Richtlinie (kein Upload ohne Sitzung, sofortiges Löschen, Verlust gemeldet), trennt Matrix, löscht die lokalen Bestände, prüft sie und meldet Reste; die reguläre Abmeldung und ein bereits aufgeräumtes Ende lösen keinen zweiten Lauf aus."
             : `Sitzungsende-Aufräumen weicht ab: ${failedChecks.join(", ")}.`,
           details: { checks, result, withPending, matrixFailed, policyFirst },
+        };
+      },
+    },
+    {
+      id: "session-memory-reset", label: "Abmelden: Arbeitsspeicher ohne fremde Kontodaten", kind: "logic",
+      run: async () => {
+        // 1. Verbindliche Reihenfolge: Abfragen abbrechen, Realtime beenden,
+        //    Cache leeren, globale Zustände zurücksetzen. Realtime endet vor
+        //    dem Leeren, damit kein spätes Ereignis den Cache neu füllt.
+        const calls: string[] = [];
+        const clean = await runSessionMemoryReset({
+          cancelQueries: async () => { calls.push("cancel"); },
+          stopRealtime: async () => { calls.push(`realtime:${calls.includes("clear") ? "nach-clear" : "vor-clear"}`); },
+          clearCache: () => { calls.push("clear"); },
+          resetGlobalState: () => { calls.push("global"); },
+        });
+        // 2. Ein Fehlschlag hält die restlichen Schritte nicht auf; die Gründe
+        //    werden gesammelt, und gemeldete Zustandsprobleme kommen dazu.
+        const failingCalls: string[] = [];
+        const failing = await runSessionMemoryReset({
+          cancelQueries: async () => { failingCalls.push("cancel"); throw new Error("Abbruch fehlgeschlagen"); },
+          stopRealtime: async () => { failingCalls.push("realtime"); throw new Error("Kanal bleibt offen"); },
+          clearCache: () => { failingCalls.push("clear"); },
+          resetGlobalState: () => { failingCalls.push("global"); return ["Meldungsliste nicht zurückgesetzt"]; },
+        });
+        // 3. Ohne registrierten globalen Zustand ist der letzte Schritt
+        //    optional, und ein zweiter Lauf auf geleertem Stand ist folgenlos.
+        const minimalCalls: string[] = [];
+        const minimalInput = {
+          cancelQueries: async () => { minimalCalls.push("cancel"); },
+          stopRealtime: async () => { minimalCalls.push("realtime"); },
+          clearCache: () => { minimalCalls.push("clear"); },
+        };
+        const minimal = await runSessionMemoryReset(minimalInput);
+        const repeated = await runSessionMemoryReset(minimalInput);
+        const checks = {
+          order: calls.join(",") === "cancel,realtime:vor-clear,clear,global",
+          allStepsReported: clean.canceledQueries && clean.realtimeEnded
+            && clean.cacheCleared && clean.globalStateReset && clean.problems.length === 0,
+          failuresDoNotStop: failingCalls.join(",") === "cancel,realtime,clear,global"
+            && !failing.canceledQueries && !failing.realtimeEnded
+            && failing.cacheCleared && failing.globalStateReset,
+          problemsNamed: failing.problems.length === 3
+            && failing.problems.some(problem => problem.includes("Abbruch fehlgeschlagen"))
+            && failing.problems.some(problem => problem.includes("Kanal bleibt offen"))
+            && failing.problems.some(problem => problem.includes("Meldungsliste")),
+          optionalGlobalReset: minimalCalls.join(",") === "cancel,realtime,clear"
+            && minimal.globalStateReset === false && minimal.problems.length === 0,
+          repeatable: repeated.problems.length === 0 && repeated.cacheCleared
+            && minimalCalls.length === 6,
+        };
+        const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        const ok = failedChecks.length === 0;
+        return {
+          ok,
+          message: ok
+            ? "Bei jeder Abmeldung werden laufende Abfragen abgebrochen, Realtime-Verbindungen vor dem Leeren des Caches beendet, der gesamte Query-Cache geleert und registrierte globale Zustände zurückgesetzt; Fehler eines Schritts halten die übrigen nicht auf, werden benannt und ein zweiter Lauf ist folgenlos."
+            : `Arbeitsspeicher-Reset weicht ab: ${failedChecks.join(", ")}.`,
+          details: { checks, clean, failing, minimal, repeated },
         };
       },
     },

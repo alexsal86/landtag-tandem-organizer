@@ -401,6 +401,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Die Zuordnung `matrix_owner:<matrixId>:<userId>` entsteht erst beim nächsten Laden oder Speichern der Matrix-Zugangsdaten. Matrix-Geheimnisse aus der Zeit davor bleiben liegen, bis diese Zuordnung existiert; sie werden bewusst nicht geraten, weil sie zu einer anderen Person im selben Browserprofil gehören könnten.
 - Der geräteweite Rust-Crypto-Speicher wird nur gelöscht, wenn das Konto Matrix nutzt (Zuordnung vorhanden). Ein Speicher, der von einer offenen Verbindung blockiert wird, verschwindet erst, wenn der Browser die Verbindung schließt; die Bereinigung wartet nicht darauf und meldet dann eine geringere Anzahl.
 - Nicht zuordenbare Altbestände (ältere Tageszettel) werden bei jeder Bereinigung mit entfernt; ein späterer Import ist nicht mehr möglich.
+- Den Reset des Arbeitsspeichers prüft nur die reine Ablaufregel (sessionMemoryReset.test.ts, Selbsttest-Schritt session-memory-reset); ob nach einem echten Kontowechsel im Browser tatsächlich keine Daten des vorherigen Kontos mehr sichtbar sind, prüft kein automatisierter Test. Cache und Realtime-Kanäle werden über injizierte Schritte geprüft, nicht gegen einen laufenden Supabase-Client.
 - Der Service-Worker-Cache (öffentliche Anwendungshülle), Sitzungscookies und der Browser-Verlauf außerhalb der App sind nicht Teil der Bereinigung.
 - Der Browser-Cache der Anwendung bleibt bewusst erhalten; er enthält nur die öffentliche Hülle, keine Notizinhalte oder Matrix-Schlüssel.
 - Die Abmeldung läuft nur ohne Rückfrage, wenn weder ein unbestätigter Matrix-Wiederherstellungsschlüssel noch wartende Notiz- oder Tageszetteländerungen auf dem Gerät liegen. Neue Abmeldewege müssen useSignOutGuard verwenden, sonst verschwindet der Schlüssel wieder stillschweigend.
@@ -408,6 +409,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Abmeldewege dürfen die Reihenfolge nicht umgehen: erst begrenzt synchronisieren, dann zählen und warnen, dann `performSignOut` (Matrix trennen, löschen, prüfen, Sitzung immer beenden). Wer direkt `supabase.auth.signOut` aufruft, verliert lokale Bestände ohne Prüfung.
 - Ein neuer lokaler Schreibpfad prüft `localWritesAllowed()` aus `localWriteLock`; sonst kann ein Tab nach der Bereinigung Daten wiederherstellen. Die Sperre wird bei einer echten neuen Anmeldung (SIGNED_IN) oder nach einer gescheiterten Abmeldung aufgehoben (`shouldReleaseLocalWritesAfterSignOut`), nicht durch Zeitablauf.
 - Ein neuer Weg, der eine Sitzung beendet, gehört auf den zentralen Ablauf: bestätigte Abmeldung über `performSignOut`, jedes andere Ende über `runSessionEndCleanup` mit `reason` und `countPending`. Wer selbst nur `supabase.auth.signOut` aufruft, lässt lokale Bestände liegen und verliert ungesendete Änderungen, ohne sie zu benennen.
+- Ein neuer globaler Zustand außerhalb des Query-Caches (Provider-State mit Kontobezug) muss sich mit `registerSessionStateReset` für die Abmeldung anmelden; sonst überlebt er den Kontowechsel im selben Tab.
 
 ### `quicknotes.page`
 

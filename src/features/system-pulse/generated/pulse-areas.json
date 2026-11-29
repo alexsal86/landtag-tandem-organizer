@@ -991,6 +991,10 @@
               "label": "Sitzungsende ohne Abmeldung: Ablauf und Widerruf räumen auf"
             },
             {
+              "id": "session-memory-reset",
+              "label": "Abmelden: Arbeitsspeicher ohne fremde Kontodaten"
+            },
+            {
               "id": "session-identity",
               "label": "Sitzungen je Supabase-Sitzung statt je User-Agent"
             },

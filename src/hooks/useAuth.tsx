@@ -24,6 +24,8 @@ import { lockLocalWrites, unlockLocalWrites } from "@/features/privacy/localWrit
 import { lastSessionEndCleanup, noteSessionEndCleanup, planSessionEndCleanup, runSessionEndCleanup } from "@/features/privacy/sessionEndCleanup";
 import { announceSignOutAcrossTabs } from "@/features/privacy/signOutChannel";
 import { shouldReleaseLocalWritesAfterSignOut } from "@/features/privacy/signOutCoordination";
+import { resetSessionMemory } from "@/features/privacy/sessionMemory";
+import { describeSessionMemoryReset } from "@/features/privacy/sessionMemoryReset";
 import { buildSignOutCleanupReport, cleanupNeedsAttention, retrySignOutCleanupReport, type SignOutCleanupReport } from "@/features/privacy/signOutCleanupReport";
 import { planSessionRemoval, planSessionTracking, readDeviceId, sessionIdFromAccessToken, type SessionIdentity } from "@/features/privacy/sessionIdentity";
 
@@ -199,6 +201,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
         if (push.problems.length > 0) {
           debugConsole.warn("Sitzungsende: Push-Zustellung:", push.problems.join(" "));
         }
+        // Ohne Sitzung darf auch im Arbeitsspeicher nichts des Kontos bleiben:
+        // laufende Abfragen abbrechen, Realtime beenden, Cache und globale
+        // Zustände zurücksetzen.
+        const memoryReset = await resetSessionMemory();
+        const memoryResetText = describeSessionMemoryReset(memoryReset);
+        if (memoryResetText) {
+          debugConsole.warn("Sitzungsende:", memoryResetText);
+        }
         if (result.matrixError) {
           debugConsole.warn("Sitzungsende: Matrix konnte nicht sauber getrennt werden:", result.matrixError);
         }
@@ -209,7 +219,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
           userId: endedUserId,
           before,
           after: listLocalDataKeys(),
-          problems: [...result.problems, ...push.problems],
+          problems: [...result.problems, ...push.problems, ...memoryReset.problems],
           matrixError: result.matrixError,
           loss: result.loss,
         });
@@ -389,6 +399,15 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
         },
         expectedMatrixStores: usesMatrix ? matrixCryptoStoreNames().length : 0,
       });
+      // Nach dem Sitzungsende darf der Arbeitsspeicher nichts des Kontos mehr
+      // halten: laufende Abfragen abbrechen, Realtime-Kanäle beenden, den
+      // gesamten Query-Cache leeren und globale Zustände zurücksetzen. Das
+      // schließt die Lücke beim Kontowechsel im selben Tab.
+      const memoryReset = await resetSessionMemory();
+      const memoryResetText = describeSessionMemoryReset(memoryReset);
+      if (memoryResetText) {
+        debugConsole.warn("Abmeldung:", memoryResetText);
+      }
       if (result.matrixError) {
         debugConsole.warn("Matrix konnte nicht sauber getrennt werden:", result.matrixError);
       }
@@ -401,7 +420,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
         userId: activeUser?.id ?? "",
         before,
         after: listLocalDataKeys(),
-        problems: [...pushRelease.problems, ...result.problems],
+        problems: [...pushRelease.problems, ...result.problems, ...memoryReset.problems],
         matrixError: result.matrixError,
       });
       if (activeUser?.id && cleanupNeedsAttention(cleanupReport)) {

@@ -19,6 +19,7 @@ import {
 import { registerAppServiceWorker } from '@/lib/appServiceWorker';
 import { readDeviceId } from '@/features/privacy/sessionIdentity';
 import { pushSubscriptionRow } from '@/features/notifications/pushDeviceBinding';
+import { registerSessionStateReset } from '@/features/privacy/sessionMemory';
 
 export interface NotificationFeedbackContext {
   target?: {
@@ -925,6 +926,19 @@ export const useNotifications = () => {
     setNotifications([]);
     setUnreadCount(0);
   }, [tenantId, user?.id]);
+
+  // Die Meldungsliste liegt außerhalb des Query-Caches im Speicher. Sie wird
+  // bei der Abmeldung ausdrücklich samt Zählern, Seite und Filtern zurückgesetzt,
+  // damit ein anschließender Kontowechsel nichts des vorherigen Kontos zeigt.
+  const resetInboxState = useCallback((): void => {
+    setNotifications([]);
+    setUnreadCount(0);
+    setTotalCount(0);
+    setPage(1);
+    setFilters(DEFAULT_NOTIFICATION_FILTERS);
+    setLoading(false);
+  }, []);
+  useEffect(() => registerSessionStateReset(resetInboxState), [resetInboxState]);
 
   useEffect(() => {
     void loadNotifications();
