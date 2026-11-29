@@ -49,7 +49,7 @@ serve(async (req: Request) => {
     let failed = 0;
 
     for (const row of items || []) {
-      const item = row as {
+      const item = row as unknown as {
         id: string;
         tenant_id: string;
         responsible_user_id: string;

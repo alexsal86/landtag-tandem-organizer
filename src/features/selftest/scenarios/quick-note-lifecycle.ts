@@ -436,7 +436,7 @@ export const quickNoteLifecycleScenario: TestScenario = {
           tabId: "tab-selbst", userId: user, peers: ["tab-a"], timeoutMs: 300, stepMs: 10,
           post: () => {},
           subscribe: handler => { listener = handler; return () => { listener = null; }; },
-          sleep: async ms => { confirmingClock += ms; listener?.({ type: "signout-ack", tabId: "tab-a", userId: user, at: confirmingClock }); },
+          sleep: async ms => { confirmingClock += ms; listener?.({ type: "signout-ack", tabId: "tab-a", userId: user, at: confirmingClock, outcome: "ok" }); },
           now: () => confirmingClock,
         });
         // 4. Verpasste Abmeldung nur aus dieser Sitzung nachholen.

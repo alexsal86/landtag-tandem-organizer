@@ -718,7 +718,7 @@ export function MatrixClientProvider({ children }: MatrixClientProviderProps): R
     const mc = clientRef.current;
     if (mc) {
       try {
-        mc.getCrypto()?.stop();
+        (mc.getCrypto() as { stop?: () => void } | undefined)?.stop?.();
       } catch (error) {
         matrixLogger.warn('Matrix crypto stop failed (non-critical):', error);
       }
