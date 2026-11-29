@@ -292,7 +292,7 @@ Keine Prüfungen deklariert.
 2. Verlaufseinträge bei Übergaben und Erledigungen
 3. Sammelaktionen: Vorschau ohne erfundene Frist, ohne überschriebene Schritte, mit Rücknahme
 4. Wochenreview, Eskalationsgründe, Einzeiler-Befehle und SLA-Stufen als reine Regeln
-5. Einzeiler-Erfassung: Kürzel werden zu Chips, Kategorien aus dem Mandanten, Unbekanntes bleibt im Titel
+5. Einzeiler-Erfassung: Kürzel werden zu Chips, Kategorien aus dem Mandanten, mehrdeutige Namen, Unbekanntes bleibt im Titel
 6. Mehrfachzuweisung hält task_assignees und assigned_to synchron
 7. Vertretungsübergabe verschiebt nur eigene Bälle und verweigert Selbstübergabe
 8. Anstupsen: 24-Stunden-Sperre in der Datenbank und Quittung im Verlauf

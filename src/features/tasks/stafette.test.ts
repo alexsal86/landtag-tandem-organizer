@@ -50,7 +50,7 @@ describe("Erinnerungen", () => {
   });
 });
 
-import { canNudge, checklistEvents, isNudgeActive, shiftDay, batchPreviewSummary, describeBatchItem, groupBatchSkips, parseTaskBatchPreview, taskBatchPreview, ballAssigneeLabel, daysWaiting, describeTaskCommand, escalationFor, isStalledTask, parseTaskCommand, parseQuickCapture, slaLevel, weekReview } from "./stafette";
+import { canNudge, checklistEvents, isNudgeActive, shiftDay, batchPreviewSummary, describeBatchItem, groupBatchSkips, parseTaskBatchPreview, taskBatchPreview, ballAssigneeLabel, daysWaiting, describeTaskCommand, escalationFor, isStalledTask, parseTaskCommand, parseQuickCapture, quickCaptureMentionAt, quickCaptureSuggestions, slaLevel, weekReview } from "./stafette";
 describe("Anstupsen, Checkliste, Stapel", () => {
   const now = new Date(2026, 10, 7, 10, 0);
   it("Angestupste Aufgabe steht beim Empfänger ganz oben, beim Absender nicht", () => {
@@ -167,6 +167,44 @@ describe("Wochenreview, Eskalation und Befehle", () => {
     expect(draft.chips.map((chip) => chip.kind)).toEqual(["assignee", "category", "priority", "due", "minutes"]);
     expect(draft.chips.every((chip) => chip.resolved)).toBe(true);
     expect(draft.canCreate).toBe(true);
+  });
+
+  it("Einzeiler-Erfassung: @-Vorschläge melden Mehrdeutigkeit statt zu raten", () => {
+    const people = [
+      { id: "u1", name: "Max Müller" },
+      { id: "u2", name: "Max Mustermann" },
+      { id: "u3", name: "Lena Fischer" },
+    ];
+    const input = "Rückruf @Ma";
+    const ambiguous = quickCaptureSuggestions(input, people, input.length);
+    expect(ambiguous?.query).toBe("Ma");
+    expect(ambiguous?.ambiguous).toBe(true);
+    expect(ambiguous?.matches.map((person) => person.name)).toEqual(["Max Müller", "Max Mustermann"]);
+
+    const single = "@Le";
+    expect(quickCaptureSuggestions(single, people, single.length)).toMatchObject({ ambiguous: false, exact: false });
+    expect(quickCaptureSuggestions(single, people, single.length)?.matches.map((p) => p.name)).toEqual(["Lena Fischer"]);
+
+    const exact = "@Lena Fischer";
+    expect(quickCaptureSuggestions(exact, people, exact.length)?.exact).toBe(true);
+    expect(quickCaptureSuggestions(exact, people, exact.length)?.matches).toHaveLength(1);
+
+    expect(quickCaptureSuggestions("@Unbekannt", people, 11)?.matches).toEqual([]);
+    expect(quickCaptureSuggestions("@Lena Rückruf", people, 13)).toBeNull();
+    expect(quickCaptureSuggestions("@Lena Fi", people, 8)?.query).toBe("Lena Fi");
+    expect(quickCaptureMentionAt("@Lena", 5)).toMatchObject({ query: "Lena", start: 0, end: 5 });
+    expect(quickCaptureMentionAt("@Lena Fischer", 13, people)).toMatchObject({ query: "Lena Fischer", start: 0, end: 13 });
+    expect(quickCaptureMentionAt("@Lena Rückruf", 5)).toBeNull();
+    expect(quickCaptureMentionAt("ohne Namen", 10)).toBeNull();
+  });
+
+  it("Einzeiler-Erfassung: Namen mit Leerzeichen bleiben ein Token", () => {
+    const people = [{ id: "u1", name: "Lena Fischer" }];
+    const draft = parseQuickCapture("@Lena Fischer Rückruf", { now, people });
+    expect(draft.title).toBe("Rückruf");
+    expect(draft.assigneeId).toBe("u1");
+    expect(draft.chips).toHaveLength(1);
+    expect(draft.chips[0].raw).toBe("@Lena Fischer");
   });
 
   it("Einzeiler-Erfassung: Kategorien kommen aus dem Mandanten und behalten ihre Farbe", () => {

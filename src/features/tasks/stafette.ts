@@ -466,6 +466,15 @@ const QUICK_CAPTURE_PRIORITIES = new Map<string, QuickCapturePriority>([
 
 const normalizeQuickCapture = (value: string) => value.trim().toLocaleLowerCase("de-DE");
 
+/** Anfang des ganzen Namens oder Anfang eines Namensworts – „Le“ trifft Lena, nicht Müller. */
+const quickCaptureNameMatches = (name: string, needle: string): boolean => {
+  if (!needle) return true;
+  const normalized = normalizeQuickCapture(name);
+  if (normalized.startsWith(needle)) return true;
+  if (needle.includes(" ")) return false;
+  return normalized.split(/\s+/).some((word) => word.startsWith(needle));
+};
+
 /**
  * Exakter Name, dann eindeutiger Anfang, dann eindeutiger Namensrest („Müller“) –
  * zwei Personen namens „Max“ bleiben offen, statt eine davon zu raten.
@@ -496,6 +505,83 @@ export function matchQuickCaptureCategory(
   return prefixed.length === 1 ? prefixed[0] : null;
 }
 
+export interface QuickCaptureMention {
+  /** Was nach dem @ bis zum Cursor getippt wurde. */
+  query: string;
+  start: number;
+  end: number;
+}
+
+export interface QuickCaptureSuggestions extends QuickCaptureMention {
+  matches: QuickCapturePerson[];
+  /** Mehr als eine Person passt – dann darf Enter nicht raten. */
+  ambiguous: boolean;
+  /** Der getippte Text ist bereits der volle Name einer Person. */
+  exact: boolean;
+}
+
+/**
+ * Der @-Token, in dem der Cursor steht – auch über Leerzeichen hinweg, solange der Text
+ * noch eine Person trifft („@Lena Fi“). Ein abgeschlossener Token hinter einem Leerzeichen
+ * liefert nichts, damit die Liste beim Weitertippen nicht im Weg steht.
+ */
+export function quickCaptureMentionAt(
+  input: string,
+  caret: number = input.length,
+  people: QuickCapturePerson[] = [],
+): QuickCaptureMention | null {
+  const pos = Math.max(0, Math.min(caret, input.length));
+  const tokens = [...input.matchAll(/\S+/g)];
+  const current = tokens.findIndex((token) => {
+    const start = token.index ?? 0;
+    return start <= pos && pos <= start + token[0].length;
+  });
+  if (current < 0) return null;
+  const currentToken = tokens[current];
+  const end = (currentToken.index ?? 0) + currentToken[0].length;
+  if (pos === end && /\s/.test(input[pos] ?? "")) return null;
+
+  for (let index = current; index >= 0 && current - index <= 3; index -= 1) {
+    const token = tokens[index];
+    if (!token[0].startsWith("@")) continue;
+    const start = token.index ?? 0;
+    const query = input.slice(start + 1, pos);
+    // Über mehrere Wörter nur, wenn der Text noch auf mindestens eine Person passt.
+    const spansWords = index !== current;
+    const matchesPerson = people.some((person) => quickCaptureNameMatches(person.name, normalizeQuickCapture(query)));
+    if (!spansWords || (query.includes(" ") && matchesPerson)) return { query, start, end };
+    return null;
+  }
+  return null;
+}
+
+/**
+ * Personenvorschläge für den @-Token am Cursor: Teiltreffer, Anfangstreffer zuerst.
+ * Mehr als ein Treffer wird ausdrücklich als mehrdeutig gemeldet, statt einen Namen zu raten.
+ */
+export function quickCaptureSuggestions(
+  input: string,
+  people: QuickCapturePerson[],
+  caret: number = input.length,
+  limit = 6,
+): QuickCaptureSuggestions | null {
+  const mention = quickCaptureMentionAt(input, caret, people);
+  if (!mention) return null;
+  const needle = normalizeQuickCapture(mention.query);
+  const candidates = needle
+    ? people.filter((person) => quickCaptureNameMatches(person.name, needle))
+    : people;
+  const matches = [...candidates]
+    .sort((a, b) => {
+      const aStarts = normalizeQuickCapture(a.name).startsWith(needle) ? 0 : 1;
+      const bStarts = normalizeQuickCapture(b.name).startsWith(needle) ? 0 : 1;
+      return aStarts - bStarts || a.name.localeCompare(b.name, "de");
+    })
+    .slice(0, limit);
+  const exact = !!needle && people.some((person) => normalizeQuickCapture(person.name) === needle);
+  return { ...mention, matches, ambiguous: matches.length > 1, exact };
+}
+
 const shortDay = (day: string) => {
   const d = parseDay(day);
   return `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.`;
@@ -521,7 +607,9 @@ export function parseQuickCapture(
   let category: QuickCaptureCategory | null = null;
   let minutes: number | null = null;
 
-  for (const match of input.matchAll(/\S+/g)) {
+  const tokens = [...input.matchAll(/\S+/g)];
+  for (let index = 0; index < tokens.length; index += 1) {
+    const match = tokens[index];
     const raw = match[0];
     const start = match.index ?? 0;
     const end = start + raw.length;
@@ -531,10 +619,22 @@ export function parseQuickCapture(
     };
 
     if (!assignee && raw.length > 1 && raw.startsWith("@")) {
-      const person = matchQuickCapturePerson(raw.slice(1), people);
+      // Namen mit Leerzeichen: das längste folgende Wortpaket, das noch eine Person trifft.
+      let person = matchQuickCapturePerson(raw.slice(1), people);
+      let consumed = 1;
+      for (let extra = 1; person && index + extra < tokens.length && extra <= 3; extra += 1) {
+        const next = tokens[index + extra];
+        const longer = matchQuickCapturePerson(input.slice(start + 1, (next.index ?? 0) + next[0].length), people);
+        if (!longer) break;
+        person = longer;
+        consumed = extra + 1;
+      }
       if (person) {
+        const last = tokens[index + consumed - 1];
+        const endPos = (last.index ?? 0) + last[0].length;
+        chips.push({ kind: "assignee", raw: input.slice(start, endPos), label: person.name, resolved: true, start, end: endPos });
         assignee = person;
-        chip("assignee", person.name);
+        index += consumed - 1;
         continue;
       }
       chip("assignee", raw, false);

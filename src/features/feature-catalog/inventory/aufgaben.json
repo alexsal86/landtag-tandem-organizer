@@ -60,7 +60,7 @@
       "id": "tasks.quick-capture",
       "subarea": "Erfassung",
       "name": "Aufgabe als Einzeiler erfassen (Token-Chips)",
-      "description": "Ein Tippfeld über der Aufgabenliste erkennt beim Tippen die Kürzel heute/morgen/übermorgen, !hoch/!mittel/!niedrig, @Name, #Kategorie und 45min als Chips und legt mit Enter eine Aufgabe an. #Kategorie wird gegen die aktiven Kategorien des Mandanten (task_categories) nach Name oder Bezeichnung aufgelöst und zeigt deren Farbe im Chip; ohne Kategorie-Token nennt die Oberfläche den tatsächlich verwendeten Standard. Die Erkennung ist eine reine Funktion; unbekannte Personen und Kürzel bleiben wörtlich im Titel stehen, eine unbekannte Kategorie blockiert das Anlegen statt still unter dem Standard zu speichern.",
+      "description": "Ein Tippfeld über der Aufgabenliste erkennt beim Tippen die Kürzel heute/morgen/übermorgen, !hoch/!mittel/!niedrig, @Name, #Kategorie und 45min als Chips und legt mit Enter eine Aufgabe an. #Kategorie wird gegen die aktiven Kategorien des Mandanten (task_categories) nach Name oder Bezeichnung aufgelöst und zeigt deren Farbe im Chip; ohne Kategorie-Token nennt die Oberfläche den tatsächlich verwendeten Standard. Zu @Name schlägt das Feld passende Personen vor; passen mehrere, nennt es die Trefferzahl und Enter wählt aus, statt einen Namen zu raten. Mehrteilige Namen wie „Lena Fischer“ bleiben ein Token und verschwinden vollständig aus dem Titel. Die Erkennung ist eine reine Funktion; unbekannte Personen und Kürzel bleiben wörtlich im Titel stehen, eine unbekannte Kategorie blockiert das Anlegen statt still unter dem Standard zu speichern.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
@@ -96,7 +96,8 @@
         "Der Aufwand in Minuten hat kein eigenes Datenfeld und wird als Zeile „Aufwand: N Min.“ in der Beschreibung abgelegt.",
         "Die Erfassung ersetzt den Posteingang-Dialog nicht; Text, Foto und Sprachnotiz laufen weiterhin dort.",
         "Ein Kürzel ohne Treffer bleibt als Text im Titel und wird als offener Chip markiert; eine unbekannte Kategorie verhindert das Anlegen, bis sie korrigiert ist.",
-        "tasks.category führt weiterhin die alte Prüfliste der sieben Bestandswerte; eine mandanteneigene Kategorie außerhalb dieser Liste wird von der Datenbank abgelehnt."
+        "tasks.category führt weiterhin die alte Prüfliste der sieben Bestandswerte; eine mandanteneigene Kategorie außerhalb dieser Liste wird von der Datenbank abgelehnt.",
+        "Die Personenvorschläge filtern über Namensanfänge und sind auf sechs Einträge begrenzt; Tastaturauswahl nur bei mehrdeutiger oder unaufgelöster Eingabe, sonst legt Enter direkt an."
       ]
     },
     {
