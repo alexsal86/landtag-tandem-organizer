@@ -370,9 +370,15 @@ Deshalb (`src/features/privacy/sessionIdentity.ts`,
   Wiederherstellen wird die eigene Zeile per Upsert gesichert; auf „nicht
   aktuell“ gesetzt werden nur ältere Zeilen desselben `device_id`, nie die
   anderer Geräte.
-- **Abmelden löscht genau eine Zeile.** `planSessionRemoval` wählt die eigene
-  `session_id`; nur ohne Sitzungskennung greift ersatzweise `device_id`, sonst
-  wird nichts gelöscht. `global-logout` leert weiterhin bewusst das ganze
+- **Abmelden löscht genau eine Zeile – erst nach dem Ende.** `planSessionRemoval`
+  wählt die eigene `session_id`; nur ohne Sitzungskennung greift ersatzweise
+  `device_id`, sonst wird nichts gelöscht. Gelöscht wird **erst nach**
+  bestätigtem `supabase.auth.signOut({ scope: "local" })` mit dem noch bis
+  `exp` gültigen Access-Token (`removeSessionRowAfterSignOut`). Scheitert die
+  Abmeldung, bleibt die Zeile in der Geräteübersicht. Scheitert nur der DELETE
+  nach dem Ende, bleibt sie stehen und erscheint im Abmeldebericht; die
+  30-Tage-Bereinigung der Sitzungsliste entfernt sie später.
+  `global-logout` leert weiterhin bewusst das ganze
   Konto (serverseitiger Widerruf). Danach führt die Oberfläche sofort die
   eigene Abmeldung aus (`runGlobalSignOut` → `useSignOutGuard` → `signOut`),
   statt nur die Sitzungsliste neu zu laden; dieses Gerät benutzt den Token also

@@ -908,7 +908,7 @@
       "id": "platform.auth",
       "subarea": "Zugang",
       "name": "Anmeldung und Sitzung",
-      "description": "Meldet Benutzer an, stellt die Sitzung wieder her und öffnet nach vollständiger Anmeldung einschließlich Zwei-Faktor-Abfrage die ursprünglich aufgerufene interne Seite mit Parametern und Sprungmarke. Ohne gültiges Rücksprungziel öffnet sich die Startseite. Jede Anmeldung ist eine eigene Zeile in `user_sessions`, geschlüsselt über die Supabase-Sitzungskennung `(user_id, session_id)` aus dem Zugriffstoken statt über den User-Agent; ein zusätzlicher Geräte-Identifier (`device_id`, zufällig je Browserprofil) dient nur der Wiedererkennung dieses Browsers. Zwei Rechner mit gleichem User-Agent bleiben damit getrennt, `is_current` gilt nur für die laufende Sitzung (eine neue Anmeldung setzt andere Geräte nicht zurück), und das Abmelden löscht genau die eigene Zeile – ersatzweise über `device_id`, nie über den User-Agent. Altbestände ohne Sitzungskennung werden nicht umgedeutet, sondern als „Ältere Sitzung“ angezeigt und von der 30-Tage-Bereinigung entfernt.",
+      "description": "Meldet Benutzer an, stellt die Sitzung wieder her und öffnet nach vollständiger Anmeldung einschließlich Zwei-Faktor-Abfrage die ursprünglich aufgerufene interne Seite mit Parametern und Sprungmarke. Ohne gültiges Rücksprungziel öffnet sich die Startseite. Jede Anmeldung ist eine eigene Zeile in `user_sessions`, geschlüsselt über die Supabase-Sitzungskennung `(user_id, session_id)` aus dem Zugriffstoken statt über den User-Agent; ein zusätzlicher Geräte-Identifier (`device_id`, zufällig je Browserprofil) dient nur der Wiedererkennung dieses Browsers. Zwei Rechner mit gleichem User-Agent bleiben damit getrennt, `is_current` gilt nur für die laufende Sitzung (eine neue Anmeldung setzt andere Geräte nicht zurück), und das Abmelden löscht genau die eigene Zeile – ersatzweise über `device_id`, nie über den User-Agent – aber erst nach bestätigtem lokalen Sitzungsende mit dem noch gültigen Access-Token (`removeSessionRowAfterSignOut`); scheitert die Abmeldung, bleibt die Zeile sichtbar. Altbestände ohne Sitzungskennung werden nicht umgedeutet, sondern als „Ältere Sitzung“ angezeigt und von der 30-Tage-Bereinigung entfernt.",
       "category": "sicherheit",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -922,13 +922,16 @@
         "src/router/__tests__/AuthRedirect.test.tsx",
         "src/features/privacy/sessionIdentity.ts",
         "src/features/privacy/sessionIdentity.test.ts",
+        "src/features/privacy/sessionRowRemoval.ts",
+        "src/features/privacy/sessionRowRemoval.test.ts",
         "src/components/account/ActiveSessionsCard.tsx",
         "supabase/migrations/20261129160000_user_sessions_session_identity.sql"
       ],
       "unitTests": [
         "src/router/__tests__/AuthRedirect.test.tsx",
         "src/router/__tests__/ProtectedRoute.test.tsx",
-        "src/features/privacy/sessionIdentity.test.ts"
+        "src/features/privacy/sessionIdentity.test.ts",
+        "src/features/privacy/sessionRowRemoval.test.ts"
       ],
       "scenarios": [
         "quick-note-lifecycle"
@@ -961,7 +964,7 @@
         "docs/ci-quality-gates.md"
       ],
       "limitations": [
-        "Der Unique-Index `(user_id, session_id)` und das Löschen der Sitzungszeile sind nur als Regeln geprüft; die Datenbankmigration und ein echter Lauf mit zwei Geräten sind nicht automatisiert getestet.",
+        "Der Unique-Index `(user_id, session_id)`, der Löschzeitpunkt und der DELETE mit dem alten Token sind als Regeln geprüft (sessionRowRemoval.test.ts, Logikschritt session-row-after-signout); die Datenbankmigration und ein echter Lauf mit zwei Geräten sind nicht automatisiert getestet. Scheitert der DELETE nach dem Sitzungsende, bleibt die Zeile bis zur 30-Tage-Bereinigung stehen.",
         "Altbestände ohne `session_id` lassen sich keiner laufenden Sitzung mehr zuordnen; sie verschwinden erst mit der 30-Tage-Bereinigung der Sitzungsliste, nicht beim Abmelden.",
         "Trägt ein Zugriffstoken keine Sitzungskennung (sehr altes Token), wird keine Zeile angelegt; die Sitzungsliste zeigt diese Anmeldung dann nicht."
       ],

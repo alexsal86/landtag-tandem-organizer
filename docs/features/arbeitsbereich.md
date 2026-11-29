@@ -167,6 +167,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `quick-note-lifecycle` | `session-end-cleanup` | Sitzungsende ohne Abmeldung: Ablauf und Widerruf räumen auf | logic | — |
 | `quick-note-lifecycle` | `session-memory-reset` | Abmelden: Arbeitsspeicher ohne fremde Kontodaten | logic | — |
 | `quick-note-lifecycle` | `session-identity` | Sitzungen je Supabase-Sitzung statt je User-Agent | logic | — |
+| `quick-note-lifecycle` | `session-row-after-signout` | Sitzungszeile erst nach bestätigtem Sitzungsende löschen | logic | — |
 | `quick-note-lifecycle` | `signout-sequence` | Abmelden: erst begrenzt synchronisieren, dann zählen, dann Matrix trennen und immer abmelden | logic | — |
 | `quick-note-lifecycle` | `abortable-sync` | Abmelden: laufende Synchronisation wirklich abbrechen | logic | — |
 | `quick-note-lifecycle` | `signout-cleanup-notice` | Abmelden: Reste ausdrücklich melden und erneut bereinigen | logic | — |
@@ -1016,7 +1017,7 @@ Ordnet angeheftete Notizen per Ziehen neu und persistiert die Reihenfolge.
 - Keine.
 
 ### `platform.auth` — Anmeldung und Sitzung
-Meldet Benutzer an, stellt die Sitzung wieder her und öffnet nach vollständiger Anmeldung einschließlich Zwei-Faktor-Abfrage die ursprünglich aufgerufene interne Seite mit Parametern und Sprungmarke. Ohne gültiges Rücksprungziel öffnet sich die Startseite. Jede Anmeldung ist eine eigene Zeile in `user_sessions`, geschlüsselt über die Supabase-Sitzungskennung `(user_id, session_id)` aus dem Zugriffstoken statt über den User-Agent; ein zusätzlicher Geräte-Identifier (`device_id`, zufällig je Browserprofil) dient nur der Wiedererkennung dieses Browsers. Zwei Rechner mit gleichem User-Agent bleiben damit getrennt, `is_current` gilt nur für die laufende Sitzung (eine neue Anmeldung setzt andere Geräte nicht zurück), und das Abmelden löscht genau die eigene Zeile – ersatzweise über `device_id`, nie über den User-Agent. Altbestände ohne Sitzungskennung werden nicht umgedeutet, sondern als „Ältere Sitzung“ angezeigt und von der 30-Tage-Bereinigung entfernt.
+Meldet Benutzer an, stellt die Sitzung wieder her und öffnet nach vollständiger Anmeldung einschließlich Zwei-Faktor-Abfrage die ursprünglich aufgerufene interne Seite mit Parametern und Sprungmarke. Ohne gültiges Rücksprungziel öffnet sich die Startseite. Jede Anmeldung ist eine eigene Zeile in `user_sessions`, geschlüsselt über die Supabase-Sitzungskennung `(user_id, session_id)` aus dem Zugriffstoken statt über den User-Agent; ein zusätzlicher Geräte-Identifier (`device_id`, zufällig je Browserprofil) dient nur der Wiedererkennung dieses Browsers. Zwei Rechner mit gleichem User-Agent bleiben damit getrennt, `is_current` gilt nur für die laufende Sitzung (eine neue Anmeldung setzt andere Geräte nicht zurück), und das Abmelden löscht genau die eigene Zeile – ersatzweise über `device_id`, nie über den User-Agent – aber erst nach bestätigtem lokalen Sitzungsende mit dem noch gültigen Access-Token (`removeSessionRowAfterSignOut`); scheitert die Abmeldung, bleibt die Zeile sichtbar. Altbestände ohne Sitzungskennung werden nicht umgedeutet, sondern als „Ältere Sitzung“ angezeigt und von der 30-Tage-Bereinigung entfernt.
 
 - **Kategorie:** sicherheit
 - **Implementierung:** implementiert
@@ -1033,7 +1034,7 @@ Meldet Benutzer an, stellt die Sitzung wieder her und öffnet nach vollständige
 - **Tabellen:** `profiles`, `user_sessions`, `user_tenant_memberships`
 - **Abhängigkeiten:** —
 - **Selbsttests:** `quick-note-lifecycle`
-- **Unit-Tests:** `src/router/__tests__/AuthRedirect.test.tsx`, `src/router/__tests__/ProtectedRoute.test.tsx`, `src/features/privacy/sessionIdentity.test.ts`
+- **Unit-Tests:** `src/router/__tests__/AuthRedirect.test.tsx`, `src/router/__tests__/ProtectedRoute.test.tsx`, `src/features/privacy/sessionIdentity.test.ts`, `src/features/privacy/sessionRowRemoval.test.ts`
 - **Integrationstests:** —
 - **Browser-Tests:** —
 - **Dokumentation:** `docs/ci-quality-gates.md`
@@ -1047,12 +1048,14 @@ Meldet Benutzer an, stellt die Sitzung wieder her und öffnet nach vollständige
 - src/router/__tests__/AuthRedirect.test.tsx
 - src/features/privacy/sessionIdentity.ts
 - src/features/privacy/sessionIdentity.test.ts
+- src/features/privacy/sessionRowRemoval.ts
+- src/features/privacy/sessionRowRemoval.test.ts
 - src/components/account/ActiveSessionsCard.tsx
 - supabase/migrations/20261129160000_user_sessions_session_identity.sql
 
 **Bekannte Einschränkungen**
 
-- Der Unique-Index `(user_id, session_id)` und das Löschen der Sitzungszeile sind nur als Regeln geprüft; die Datenbankmigration und ein echter Lauf mit zwei Geräten sind nicht automatisiert getestet.
+- Der Unique-Index `(user_id, session_id)`, der Löschzeitpunkt und der DELETE mit dem alten Token sind als Regeln geprüft (sessionRowRemoval.test.ts, Logikschritt session-row-after-signout); die Datenbankmigration und ein echter Lauf mit zwei Geräten sind nicht automatisiert getestet. Scheitert der DELETE nach dem Sitzungsende, bleibt die Zeile bis zur 30-Tage-Bereinigung stehen.
 - Altbestände ohne `session_id` lassen sich keiner laufenden Sitzung mehr zuordnen; sie verschwinden erst mit der 30-Tage-Bereinigung der Sitzungsliste, nicht beim Abmelden.
 - Trägt ein Zugriffstoken keine Sitzungskennung (sehr altes Token), wird keine Zeile angelegt; die Sitzungsliste zeigt diese Anmeldung dann nicht.
 

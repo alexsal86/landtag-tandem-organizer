@@ -27,7 +27,8 @@ import { newSignOutOperationId, shouldReleaseLocalWritesAfterSignOut } from "@/f
 import { resetSessionMemory } from "@/features/privacy/sessionMemory";
 import { describeSessionMemoryReset } from "@/features/privacy/sessionMemoryReset";
 import { buildSignOutCleanupReport, cleanupNeedsAttention, retrySignOutCleanupReport, type SignOutCleanupReport } from "@/features/privacy/signOutCleanupReport";
-import { planSessionRemoval, planSessionTracking, readDeviceId, sessionIdFromAccessToken, type SessionIdentity } from "@/features/privacy/sessionIdentity";
+import { planSessionTracking, readDeviceId, sessionIdFromAccessToken, type SessionIdentity } from "@/features/privacy/sessionIdentity";
+import { removeSessionRowAfterSignOut } from "@/features/privacy/sessionRowRemoval";
 import { noteActiveSessionUser } from "@/features/privacy/syncSessionState";
 import { enqueuePendingCleanup, removePendingCleanup } from "@/features/privacy/pendingCleanup";
 
@@ -359,32 +360,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
       safeRemoveItem(`currentTenantId_${activeUser.id}`);
     }
 
-    if (activeUser?.id) {
-      try {
-        // Genau die Sitzungszeile dieser Anmeldung löschen – nicht jede Zeile
-        // mit demselben User-Agent (das traf auch andere Rechner).
-        const scope = planSessionRemoval({
-          userId: activeUser.id,
-          sessionId: sessionIdFromAccessToken(session?.access_token),
-          deviceId: readDeviceId(),
-        });
-        if (scope.by === "none") {
-          debugConsole.warn("Abmeldung: keine Sitzungszeile zuzuordnen.");
-        } else {
-          const ownedRows = supabase.from("user_sessions").delete().eq("user_id", activeUser.id);
-          const { error: deleteSessionError } = await (scope.by === "session"
-            ? ownedRows.eq("session_id", scope.sessionId)
-            : ownedRows.eq("device_id", scope.deviceId));
-
-          if (deleteSessionError) {
-            throw deleteSessionError;
-          }
-        }
-      } catch (error: unknown) {
-        debugConsole.error("Error removing session:", error);
-      }
-    }
-
     // Reihenfolge (verbindlich): Matrix ausdrücklich und awaited trennen, dann
     // lokale Bestände löschen und das Ergebnis prüfen – die Sitzung endet in
     // jedem Fall, auch wenn Trennen oder Löschen fehlschlägt. Wartende Notizen
@@ -403,6 +378,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
     let signOutFailed = false;
     /** Kennung, mit der die gesperrten Tabs das Ergebnis erhalten. */
     const operationId = newSignOutOperationId();
+    // Der Token wird für das Löschen der Sitzungszeile **nach** dem Ende
+    // gebraucht; erst dann darf die Geräteübersicht die Zeile verlieren.
+    const signedOutAccessToken = session?.access_token ?? null;
+    const signedOutSessionId = sessionIdFromAccessToken(signedOutAccessToken);
+    let sessionRowProblem: string | null = null;
     try {
       const announcement = await announceSignOutAcrossTabs(activeUser?.id ?? "", {
         sessionId: sessionIdFromAccessToken(session?.access_token),
@@ -452,6 +432,26 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
       // halten: laufende Abfragen abbrechen, Realtime-Kanäle beenden, den
       // gesamten Query-Cache leeren und globale Zustände zurücksetzen. Das
       // schließt die Lücke beim Kontowechsel im selben Tab.
+      // Erst nach bestätigtem Authentifizierungsende die eigene Zeile aus der
+      // Geräteübersicht entfernen. Der eben beendete Access-Token bleibt bis
+      // zu seinem Ablauf gültig und autorisiert genau diesen DELETE; scheitert
+      // die Abmeldung, bleibt die Zeile unangetastet.
+      sessionEnded = result.sessionEnded && !result.sessionError;
+      if (sessionEnded && activeUser?.id) {
+        const removal = await removeSessionRowAfterSignOut({
+          userId: activeUser.id,
+          sessionEnded,
+          sessionId: signedOutSessionId,
+          deviceId: readDeviceId(),
+          accessToken: signedOutAccessToken,
+          url: String(import.meta.env.VITE_SUPABASE_URL ?? ""),
+          anonKey: String(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? ""),
+        });
+        if (removal.problem) {
+          sessionRowProblem = removal.problem;
+          debugConsole.warn("Abmeldung: Sitzungszeile:", removal.problem);
+        }
+      }
       const memoryReset = await resetSessionMemory();
       const memoryResetText = describeSessionMemoryReset(memoryReset);
       if (memoryResetText) {
@@ -469,14 +469,18 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
         userId: activeUser?.id ?? "",
         before,
         after: listLocalDataKeys(),
-        problems: [...pushRelease.problems, ...result.problems, ...memoryReset.problems],
+        problems: [
+          ...pushRelease.problems,
+          ...result.problems,
+          ...memoryReset.problems,
+          ...(sessionRowProblem ? [sessionRowProblem] : []),
+        ],
         matrixError: result.matrixError,
       });
       if (activeUser?.id && cleanupNeedsAttention(cleanupReport)) {
         setSignOutCleanup(cleanupReport);
       }
       if (activeUser?.id && cleanupReport.resolved) removePendingCleanup(activeUser.id);
-      sessionEnded = result.sessionEnded && !result.sessionError;
       if (result.sessionError) {
         throw new Error(result.sessionError);
       }

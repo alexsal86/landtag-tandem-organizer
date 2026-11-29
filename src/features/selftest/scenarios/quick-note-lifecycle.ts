@@ -27,6 +27,7 @@ import {
   type ForcedSignOutPending,
 } from "@/features/privacy/forcedSignOutPolicy";
 import { isCurrentSessionRow, planSessionRemoval, planSessionTracking, readDeviceId, sessionIdFromAccessToken } from "@/features/privacy/sessionIdentity";
+import { removeSessionRowAfterSignOut } from "@/features/privacy/sessionRowRemoval";
 import { assessSignOutRisk, performSignOut, prepareSignOut, verifyLocalCleanup } from "@/features/privacy/signOutSequence";
 import { PENDING_CLEANUP_STORAGE_KEY, enqueuePendingCleanup, listPendingCleanups, planPendingCleanups, removePendingCleanup, runPendingCleanupQueue } from "@/features/privacy/pendingCleanup";
 import { SIGN_OUT_RECHECK_NOTE, signOutRiskIncreased, signOutRiskOf } from "@/features/privacy/signOutRecheck";
@@ -905,6 +906,48 @@ export const quickNoteLifecycleScenario: TestScenario = {
             ? "Jede Anmeldung ist eine eigene Sitzungszeile über die Supabase-Sitzungskennung; zwei Rechner mit gleichem User-Agent bleiben getrennt, beim Abmelden wird nur die eigene Zeile gelöscht, und nur die laufende Sitzung gilt als aktuell."
             : `Sitzungsidentität weicht ab: ${failedChecks.join(", ")}.`,
           details: { checks, planA, planB },
+        };
+      },
+    },
+    {
+      id: "session-row-after-signout", label: "Sitzungszeile erst nach bestätigtem Sitzungsende löschen", kind: "logic",
+      run: async () => {
+        const user = "8a1c6f6e-5b2d-4f1e-9a3c-7d4b2e1f0c3a";
+        const sessionId = "selbsttest-sitzung";
+        const calls: Array<{ url: string; auth: string }> = [];
+        const fetchOk = (async (url: string, init: RequestInit) => {
+          calls.push({ url, auth: String((init.headers as Record<string, string>).Authorization) });
+          return new Response(null, { status: 204 });
+        }) as unknown as typeof fetch;
+        const base = {
+          userId: user, sessionId, deviceId: "selbsttest-geraet", accessToken: "selbsttest-token",
+          url: "https://beispiel.supabase.co", anonKey: "anon", fetchImpl: fetchOk,
+        } as const;
+        // Vor dem bestätigten Ende: kein DELETE, die Zeile bleibt sichtbar.
+        const before = await removeSessionRowAfterSignOut({ ...base, sessionEnded: false });
+        const callsBeforeEnd = calls.length;
+        // Erst danach genau die eigene Zeile mit dem alten Token löschen.
+        const after = await removeSessionRowAfterSignOut({ ...base, sessionEnded: true });
+        const rejected = await removeSessionRowAfterSignOut({
+          ...base, sessionEnded: true,
+          fetchImpl: (async () => new Response(null, { status: 401 })) as unknown as typeof fetch,
+        });
+        const checks = {
+          noDeleteBeforeConfirmedEnd: !before.attempted && callsBeforeEnd === 0,
+          deletesOwnSessionAfterEnd: after.removed && calls.length === 1
+            && calls[0]?.url.includes(`session_id=eq.${sessionId}`)
+            && calls[0]?.auth === "Bearer selbsttest-token",
+          rejectionReported: !rejected.removed && rejected.problem?.includes("HTTP 401") === true,
+          noDeleteWithoutToken: !(await removeSessionRowAfterSignOut({ ...base, sessionEnded: true, accessToken: null })).removed,
+        };
+        const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        const ok = failedChecks.length === 0;
+        return {
+          ok,
+          message: ok
+            ? "Die eigene Sitzungszeile bleibt während der Abmeldung bestehen und wird erst nach bestätigtem Sitzungsende mit dem noch gültigen Access-Token gelöscht; scheitert die Abmeldung, bleibt sie sichtbar."
+            : `Sitzungszeile weicht ab: ${failedChecks.join(", ")}.`,
+          details: { checks, calls, before, after, rejected },
         };
       },
     },
