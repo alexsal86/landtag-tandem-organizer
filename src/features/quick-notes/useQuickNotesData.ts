@@ -4,6 +4,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useTenant } from "@/hooks/useTenant";
 import { getNotesRepository, type NotePatch } from "./repository";
 import { fetchNoteCounts, type NoteCounts } from "./api";
+import { registerLocalFlush } from "@/features/privacy/localSync";
 
 export function useQuickNotesData(refreshTrigger?: number, active = true) {
   const { user } = useAuth();
@@ -29,6 +30,13 @@ export function useQuickNotesData(refreshTrigger?: number, active = true) {
     staleTime: 30_000, gcTime: 15 * 60_000, networkMode: "always", retry: false,
   });
   useEffect(() => enabled ? repository.acquire() : undefined, [repository, enabled]);
+  // Die Abmeldung überträgt wartende Notizänderungen begrenzt, bevor sie den
+  // verbleibenden Verlust zählt.
+  useEffect(() => enabled ? registerLocalFlush({
+    id: `quick-notes:${user?.id ?? ""}:${tenantId}`,
+    label: "Notizen",
+    flush: () => repository.sync(),
+  }) : undefined, [repository, enabled]);
   // External refresh requests remain compatible; ordinary mutations update one
   // cached note and never route through this full-list refresh.
   useEffect(() => {

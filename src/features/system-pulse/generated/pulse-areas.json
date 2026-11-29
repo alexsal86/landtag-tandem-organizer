@@ -982,6 +982,10 @@
               "label": "Abmelden: Warnung vor Matrix-Schlüssel, Notizen und Tageszetteln"
             },
             {
+              "id": "signout-sequence",
+              "label": "Abmelden: erst begrenzt synchronisieren, dann zählen, dann Matrix trennen und immer abmelden"
+            },
+            {
               "id": "recovery-key-backup",
               "label": "Matrix-Schlüssel: einmal anzeigen, Kopie bestätigen, sonst warnen"
             },

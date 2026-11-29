@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { DEFAULT_DAY_TEMPLATES, DEFAULT_WEEKDAY_TEMPLATES, STORAGE_KEY, normalizeDayTemplates, normalizeWeekdayTemplates, type DaySlipSettings, type DaySlipStore } from "../dayslipTypes";
 import { normalizeStore } from "../daySlipState";
+import { registerLocalFlush } from "@/features/privacy/localSync";
 
 export type SaveStatus = "loading" | "saving" | "saved" | "error";
 interface Cache {
@@ -212,5 +213,12 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
   }, [cache, flush, load]);
 
   const retrySave = useCallback(async () => { retryCount.current = 0; if (!readyRef.current) await load(); return flush(); }, [load, flush]);
+  // Die Abmeldung überträgt wartende Tageszettel begrenzt, bevor sie den
+  // verbleibenden Verlust zählt.
+  useEffect(() => registerLocalFlush({
+    id: `day-slip:${userId}:${tenantId}`,
+    label: "Tageszettel",
+    flush: async () => { await flush(); },
+  }), [userId, tenantId, flush]);
   return { store, storeRef, setStore, settings, setSettings, ready, saveStatus, saveError, flush, retrySave };
 }

@@ -4,51 +4,71 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { countPendingNoteWrites } from "@/features/quick-notes/localCleanup";
-import { countPendingDaySlips, listLocalDataKeys, planSignOutWarning, type SignOutWarning } from "./localData";
+import { listLocalDataKeys, type SignOutWarning } from "./localData";
+import { prepareSignOut } from "./signOutSequence";
+
+type GuardState = {
+  warning: SignOutWarning;
+  /** Was die begrenzte Übertragung vorher erreicht hat. */
+  syncNote: string;
+};
 
 /**
- * Prüft vor dem Abmelden, ob lokale Bestände unwiederbringlich verschwinden –
- * vor allem der Matrix-Wiederherstellungsschlüssel, ohne den verschlüsselte
- * Nachrichten nach dem Löschen nicht mehr lesbar sind. `confirm` führt die
- * Abmeldung aus; ohne Warnbedarf läuft sie direkt. Der Hinweis ist bewusst
- * bestätigungspflichtig und nicht wegklickbar.
+ * Abmeldung in der richtigen Reihenfolge: zuerst werden wartende Notiz- und
+ * Tageszetteländerungen begrenzt übertragen, erst danach wird der **verbleibende**
+ * Verlust gezählt. Gewarnt wird vor dem Matrix-Schlüssel ohne bestätigte Kopie,
+ * vor noch wartenden Änderungen und vor Entwürfen. `confirm` führt die Abmeldung
+ * aus; ohne Warnbedarf läuft sie direkt.
  */
 export function useSignOutGuard(userId: string | undefined, confirm: () => Promise<void>) {
-  const [warning, setWarning] = useState<SignOutWarning | null>(null);
+  const [state, setState] = useState<GuardState | null>(null);
+  const [running, setRunning] = useState(false);
+
   const requestSignOut = useCallback(async () => {
     if (!userId) {
       await confirm();
       return;
     }
-    const pendingWrites = await countPendingNoteWrites(userId).catch(() => 0);
-    const daySlips = countPendingDaySlips(userId);
-    const plan = planSignOutWarning({
-      keys: listLocalDataKeys(),
+    const preparation = await prepareSignOut({
       userId,
-      pendingWrites,
-      pendingDaySlipDays: daySlips.days,
-      pendingDaySlipSettings: daySlips.settingsDirty,
+      countPendingWrites: () => countPendingNoteWrites(userId).catch(() => 0),
+      keys: listLocalDataKeys,
     });
-    if (!plan.required) {
+    if (!preparation.warning.required) {
       await confirm();
       return;
     }
-    setWarning(plan);
+    setState({ warning: preparation.warning, syncNote: preparation.sync.note });
   }, [userId, confirm]);
+
+  const finish = useCallback(async () => {
+    if (running) return;
+    setRunning(true);
+    try {
+      await confirm();
+    } finally {
+      setRunning(false);
+    }
+  }, [confirm, running]);
+
   const dialog = (
-    <AlertDialog open={warning !== null} onOpenChange={open => { if (!open) setWarning(null); }}>
+    <AlertDialog open={state !== null} onOpenChange={open => { if (!open && !running) setState(null); }}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{warning?.title ?? "Abmelden?"}</AlertDialogTitle>
-          <AlertDialogDescription>{warning?.description ?? ""}</AlertDialogDescription>
+          <AlertDialogTitle>{state?.warning.title ?? "Abmelden?"}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {state?.syncNote ? <span className="block text-muted-foreground">{state.syncNote}</span> : null}
+            {state?.warning.description ?? ""}
+          </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Abbrechen</AlertDialogCancel>
+          <AlertDialogCancel disabled={running}>Abbrechen</AlertDialogCancel>
           <AlertDialogAction
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            onClick={() => { setWarning(null); void confirm(); }}
+            disabled={running}
+            onClick={() => { setState(null); void finish(); }}
           >
-            {warning?.confirmLabel ?? "Trotzdem abmelden"}
+            {state?.warning.confirmLabel ?? "Trotzdem abmelden"}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

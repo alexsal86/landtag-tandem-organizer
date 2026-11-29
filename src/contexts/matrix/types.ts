@@ -182,6 +182,11 @@ export interface MatrixClientContextType {
   credentials: MatrixCredentials | null;
   connect: (credentials: MatrixCredentials, options?: ConnectOptions) => Promise<void>;
   disconnect: () => void;
+  /**
+   * Trennt Matrix ausdrücklich und wartet auf das Ende von Crypto und Client.
+   * Die Abmeldung nutzt diesen Weg, bevor sie den Schlüsselspeicher löscht.
+   */
+  disconnectMatrix: () => Promise<void>;
   sendMessage: (roomId: string, message: string, replyToEventId?: string) => Promise<void>;
   refreshMessages: (roomId: string, limit?: number) => void;
   loadOlderMessages: (roomId: string, pages?: number) => Promise<void>;

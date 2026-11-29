@@ -73,6 +73,7 @@ export const defaultMatrixClientContext: MatrixClientContextType = {
   credentials: null,
   connect: noopAsync,
   disconnect: noopRejectSas,
+  disconnectMatrix: noopAsync,
   sendMessage: noopAsync,
   refreshMessages: noopRefreshMessages,
   loadOlderMessages: noopAsync,

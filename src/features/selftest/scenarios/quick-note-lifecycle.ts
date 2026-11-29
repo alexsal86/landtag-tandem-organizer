@@ -12,6 +12,8 @@ import type { NoteWrite } from "@/features/quick-notes/storage";
 import { overlayWrites } from "@/features/quick-notes/overlay";
 import { summarizeNoteSync } from "@/features/quick-notes/syncStatus";
 import { LOCAL_DATA_DYNAMIC_KEY_SITES, LOCAL_DATA_RULES, LOCAL_DATA_STORES, classifyLocalDataKey, countPendingDaySlips, localDataIdentity, matchesLocalDataPattern, matrixCryptoStoreNames, matrixRecoveryConfirmationKey, matrixRecoveryKeyBackupState, planLocalDataPurge, planSignOutWarning, recoveryPassphraseError, storedLocalDataCleanupTargets } from "@/features/privacy/localData";
+import { flushLocalChanges, registerLocalFlush } from "@/features/privacy/localSync";
+import { performSignOut, prepareSignOut, verifyLocalCleanup } from "@/features/privacy/signOutSequence";
 import { QUICK_NOTE_LIMITS, noteLengthError, planVersionRetention } from "@/features/quick-notes/limits";
 import { NOTE_PAGE_SIZE, appendNotePage, noteCursorOf, parseNoteCursor } from "@/features/quick-notes/pagination";
 import { DRAFT_MAX_AGE_MS, SNAPSHOT_MAX_AGE_MS, createSnapshot, draftStorageKey, isRetentionExpired, parseDraft, parseSnapshot, planLocalPurge } from "@/features/quick-notes/localRetention";
@@ -392,6 +394,82 @@ export const quickNoteLifecycleScenario: TestScenario = {
             ? "Die Abmeldung verlangt eine Bestätigung, solange der Matrix-Wiederherstellungsschlüssel auf dem Gerät liegt oder Notiz- bzw. Tageszetteländerungen warten; der Hinweis nennt die Folgen ohne zweite Kopie."
             : `Abmelde-Warnung weicht ab: ${failedChecks.join(", ")}.`,
           details: { checks, withKey, quiet, pendingOnly, both, daySlips },
+        };
+      },
+    },
+    {
+      id: "signout-sequence", label: "Abmelden: erst begrenzt synchronisieren, dann zählen, dann Matrix trennen und immer abmelden", kind: "logic",
+      run: async () => {
+        const user = "8a1c6f6e-5b2d-4f1e-9a3c-7d4b2e1f0c3a";
+        const matrixId = "@anna:matrix.org";
+        const owner = `matrix_owner:${matrixId}:${user}`;
+        // 1. Der Sync läuft vor dem Zählen.
+        let synced = false;
+        let countedAfterSync = false;
+        const preparation = await prepareSignOut({
+          userId: user,
+          budgetMs: 50,
+          sync: async () => { synced = true; return { budgetMs: 50, outcomes: [], note: "Wartende Änderungen wurden vor der Abmeldung übertragen." }; },
+          countPendingWrites: async () => { countedAfterSync = synced; return 0; },
+          keys: () => [owner, `quick-note-draft:${user}:t1:capture`, `office-feedback-draft:t1:${user}:e1`],
+        });
+        // 2. Ein hängender Flush blockiert die Abmeldung nicht (Budget 30 ms).
+        const unregisterHang = registerLocalFlush({ id: "selftest-hang", label: "Hänger", flush: () => new Promise<void>(() => {}) });
+        const unregisterOk = registerLocalFlush({ id: "selftest-ok", label: "Notizen", flush: async () => undefined });
+        const syncStarted = Date.now();
+        const bounded = await flushLocalChanges({ budgetMs: 30 });
+        const syncElapsed = Date.now() - syncStarted;
+        unregisterHang(); unregisterOk();
+        // 3. Reihenfolge: Matrix awaited trennen, löschen, prüfen, Sitzung beenden.
+        const calls: string[] = [];
+        const ordered = await performSignOut({
+          userId: user,
+          before: [owner, `matrix_recovery_key:${matrixId}`],
+          disconnectMatrix: async () => { calls.push("matrix"); },
+          purge: async () => { calls.push("purge"); return { matrixStores: 2 }; },
+          after: () => [],
+          expectedMatrixStores: 2,
+          endSession: async () => { calls.push("session"); },
+        });
+        // 4. Auch bei Fehlern endet die Sitzung; Restbestände werden gemeldet.
+        const callsOnFailure: string[] = [];
+        const failed = await performSignOut({
+          userId: user,
+          before: [],
+          disconnectMatrix: async () => { callsOnFailure.push("matrix"); },
+          purge: async () => { throw new Error("Speicher blockiert"); },
+          endSession: async () => { callsOnFailure.push("session"); },
+        });
+        const leftovers = verifyLocalCleanup({
+          before: [`quick-note-draft:${user}:t1:capture`],
+          after: [`quick-note-draft:${user}:t1:capture`],
+          userId: user,
+          cleanup: { matrixStores: 1 },
+          expectedMatrixStores: 2,
+        });
+        const checks = {
+          syncRunsFirst: synced && countedAfterSync,
+          draftsCountedAfterSync: preparation.pendingDrafts === 2
+            && preparation.warning.required
+            && preparation.warning.description.includes("Entwürfe"),
+          boundedSync: bounded.outcomes.some(outcome => outcome.id === "selftest-hang" && outcome.status === "timeout")
+            && bounded.outcomes.some(outcome => outcome.id === "selftest-ok" && outcome.status === "synced")
+            && syncElapsed < 1500,
+          orderMatrixPurgeSession: calls.join(",") === "matrix,purge,session",
+          sessionAlwaysEnds: callsOnFailure.join(",") === "matrix,session"
+            && failed.sessionEnded && failed.problems.join(" ").includes("Speicher blockiert"),
+          leftoversReported: leftovers.join(" ").includes("blieben nach der Abmeldung liegen")
+            && leftovers.join(" ").includes("Schlüsselspeicher blieb belegt"),
+          cleanRunHasNoProblems: ordered.problems.length === 0 && ordered.sessionEnded,
+        };
+        const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        const ok = failedChecks.length === 0;
+        return {
+          ok,
+          message: ok
+            ? "Die Abmeldung überträgt zuerst begrenzt, zählt danach den verbleibenden Verlust samt Entwürfen, trennt Matrix awaited, prüft das Löschen und beendet die Sitzung in jedem Fall."
+            : `Abmeldereihenfolge weicht ab: ${failedChecks.join(", ")}.`,
+          details: { checks, calls, callsOnFailure, bounded, leftovers },
         };
       },
     },

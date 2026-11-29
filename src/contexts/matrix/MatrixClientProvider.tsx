@@ -11,6 +11,7 @@ import { getCoiCapabilityStatus } from '@/lib/coiRuntime';
 import type { MatrixCreateRoomOptions, MatrixMessage, MatrixReactionSummary } from '@/types/matrix';
 import { safeGetItem, safeSetItem, safeRemoveItem } from '@/utils/storage';
 import { MATRIX_CRYPTO_STORE_NAMES, rememberMatrixOwner, rememberMatrixRecoveryKeyConfirmed } from '@/features/privacy/localData';
+import { registerMatrixShutdown } from '@/features/privacy/signOutSequence';
 import { MatrixRecoveryKeyDialog } from '@/components/chat/MatrixRecoveryKeyDialog';
 
 import type {
@@ -667,6 +668,33 @@ export function MatrixClientProvider({ children }: MatrixClientProviderProps): R
     connectCalledRef.current = false;
   }, []);
 
+  /**
+   * Ausdrückliches, awaitbares Trennen für die Abmeldung. `crypto.stop()` und
+   * `stopClient()` sind synchron; sie stoppen Crypto und schließen den Store.
+   * Das Warten auf das tatsächliche Schließen übernimmt die Löschung, die auf
+   * `onsuccess`/`onblocked` der Datenbank wartet und das Ergebnis meldet.
+   */
+  const disconnectMatrix = useCallback(async () => {
+    const mc = clientRef.current;
+    if (mc) {
+      try {
+        mc.getCrypto()?.stop();
+      } catch (error) {
+        matrixLogger.warn('Matrix crypto stop failed (non-critical):', error);
+      }
+      try {
+        mc.stopClient();
+      } catch (error) {
+        matrixLogger.warn('Matrix stopClient failed (non-critical):', error);
+      }
+      // Ein Makrotask, damit die angestoßenen Schließvorgänge laufen können.
+      await new Promise<void>(resolve => { setTimeout(resolve, 0); });
+    }
+    disconnect();
+  }, [disconnect]);
+
+  useEffect(() => registerMatrixShutdown(disconnectMatrix), [disconnectMatrix]);
+
   const refreshMessages = useCallback((roomId: string, limit: number = MAX_CACHED_MESSAGES) => {
     const refreshStartedAt = performance.now();
     const mc = clientRef.current;
@@ -1051,7 +1079,7 @@ export function MatrixClientProvider({ children }: MatrixClientProviderProps): R
 
   const value: MatrixClientContextType = {
     client, isConnected, isConnecting, connectionError, cryptoEnabled, e2eeDiagnostics, rooms, credentials,
-    connect, disconnect, sendMessage, refreshMessages, loadOlderMessages, totalUnreadCount,
+    connect, disconnect, disconnectMatrix, sendMessage, refreshMessages, loadOlderMessages, totalUnreadCount,
     roomMessages: messages, roomHistoryState, typingUsers, sendTypingNotification,
     sendReadReceiptForLatestVisibleEvent, addReaction, removeReaction, createRoom,
     requestSelfVerification, activeSasVerification, confirmSasVerification, rejectSasVerification,

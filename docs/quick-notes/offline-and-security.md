@@ -99,6 +99,34 @@ Bestätigung ist eine Aussage des Nutzers, keine Prüfung des Aufbewahrungsorts 
 sie wird mit den Matrix-Geheimnissen gelöscht (R5), damit ein später neu erzeugter
 Schlüssel nicht als bestätigt gilt.
 
+### R1b – Reihenfolge beim Abmelden
+
+Die Abmeldung folgt einer festen Reihenfolge (`src/features/privacy/signOutSequence.ts`):
+
+1. **Begrenzt synchronisieren.** Wartende Notizänderungen und Tageszettel werden
+   übertragen, bevor etwas gelöscht wird. Notizen melden ihren Flush aus
+   `useQuickNotesData`, Tageszettel aus `useDaySlipPersistence`; die Abmeldung
+   kennt sie über `registerLocalFlush` (`src/features/privacy/localSync.ts`).
+   Jeder Flush hat ein Budget (Standard 4 s). Ein hängender Server oder ein
+   blockierter Speicher bricht die Abmeldung nicht ab: Der Hinweis nennt dann,
+   dass nicht alles übertragen werden konnte.
+2. **Verbleibenden Verlust zählen und warnen.** Erst nach dem Sync wird gezählt –
+   erfolgreich Übertragenes löst keine Warnung mehr aus. Der Hinweis nennt den
+   Matrix-Schlüssel ohne bestätigte Kopie (R1/R1a), wartende Notiz- und
+   Tageszetteländerungen und **Entwürfe** (`quick-note-draft:`,
+   `office-feedback-draft:`, `election-editor-drafts:`).
+3. **Trennen, löschen, prüfen, abmelden.** Nach der Bestätigung trennt die
+   Abmeldung Matrix ausdrücklich (`crypto.stop()` + `stopClient()`, awaited),
+   löscht die lokalen Bestände und prüft das Ergebnis: kein geplanter Schlüssel
+   darf übrig bleiben, kein Notiz-Entwurf dieses Kontos, und der Matrix-Speicher
+   muss bestätigt gelöscht sein. Die Sitzung wird **in jedem Fall** beendet –
+   auch wenn Trennen oder Löschen fehlschlägt; Probleme landen im Debug-Log und
+   in der Prüfung, nicht in einer abgebrochenen Abmeldung.
+
+Geprüft wird das ohne Browser im Selbsttest-Schritt `signout-sequence`
+(Reihenfolge, Budget, „Sitzung endet immer“, Restbestände) und in
+`src/features/privacy/signOutSequence.test.ts`.
+
 ### R2 – Geteilte und verlorene Geräte
 
 - „Lokale Kopie löschen“ auf `/notes` entfernt Offline-Kopien, wartende
@@ -201,7 +229,8 @@ Regeln und Grenzen:
   Browser-Verlauf außerhalb der App.
 - Die Reihenfolge ist absichtlich: zuerst die kleinen Schlüssel (gelingen auch
   bei blockiertem IndexedDB), dann Notiz-Snapshots und Ausgangskorb, zuletzt der
-  Matrix-Schlüsselspeicher.
+  Matrix-Schlüsselspeicher. Vor allem liegt die begrenzte Übertragung (R1b),
+  damit nur der tatsächlich verbleibende Verlust gelöscht wird.
 - Der Matrix-Wiederherstellungsschlüssel ist der einzige Bestand, dessen Verlust
   sich ohne zweite Kopie auch mit den Serverdaten nicht beheben lässt. Deshalb
   ist die Abmeldung bestätigungspflichtig, solange er auf dem Gerät liegt, und

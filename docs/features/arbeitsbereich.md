@@ -158,6 +158,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `quick-note-lifecycle` | `local-data-registry` | Lokale Daten: ein Register für alle Bestände, Wächter gegen Lücken | logic | — |
 | `quick-note-lifecycle` | `local-retention` | Notizen: lokale Kopien und Entwürfe verfallen nach fester Frist | logic | — |
 | `quick-note-lifecycle` | `signout-warning` | Abmelden: Warnung vor Matrix-Schlüssel, Notizen und Tageszetteln | logic | — |
+| `quick-note-lifecycle` | `signout-sequence` | Abmelden: erst begrenzt synchronisieren, dann zählen, dann Matrix trennen und immer abmelden | logic | — |
 | `quick-note-lifecycle` | `recovery-key-backup` | Matrix-Schlüssel: einmal anzeigen, Kopie bestätigen, sonst warnen | logic | — |
 | `quick-note-lifecycle` | `local-purge-scope` | Notizen: lokale Bereinigung trifft nur den abgemeldeten Benutzer | logic | — |
 | `quick-note-lifecycle` | `notification-types` | Notiz-Meldungstypen sind für den Mandanten geseedet | db | — |
@@ -780,7 +781,7 @@ Hält Notizen lokal vor, synchronisiert Text- und Metadatenänderungen mit Beleg
 - Die Aufbewahrungsregeln (14/30 Tage, Bereinigung nur für den abgemeldeten Benutzer) sind als Logikschritte im Szenario quick-note-lifecycle geprüft; das Löschen selbst in IndexedDB und localStorage prüft kein automatisierter Test.
 
 ### `privacy.local-data` — Lokale Daten bei Abmeldung bereinigen
-Entfernt beim Abmelden und über „Lokale Kopie löschen“ neben der Notiz-Kopie auch Matrix-Wiederherstellungsschlüssel und -Gerätekennung, Tageszettel-Kopien samt kontolosen Altbeständen, letzte Suchbegriffe, zuletzt besuchte Seiten, den eigenen Benachrichtigungston, Arbeitsbereichs-Zwischenspeicher und Selbsttest-Berichte. Die Zuordnung liegt in einer Regeldatei, die fremde Benutzer und reine Einstellungen unangetastet lässt. Die Matrix-Geheimnisse tragen die Matrix-ID; die beim Laden und Speichern der Zugangsdaten geschriebene Zuordnung `matrix_owner:<matrixId>:<userId>` bindet sie an das Supabase-Konto, sodass Warnung und Löschung den Schlüssel tatsächlich finden. Gelöscht wird der echte geräteweite Rust-Crypto-Speicher (`matrix-js-sdk::matrix-sdk-crypto` samt `-meta`), sofern das Konto Matrix nutzt. Vor der Abmeldung warnt die Oberfläche ausdrücklich, solange der Matrix-Wiederherstellungsschlüssel auf dem Gerät liegt und keine zweite Kopie bestätigt ist: ohne zweite Kopie ist der Zugang zu verschlüsselten Nachrichten danach unwiederbringlich verloren. Der Schlüssel entsteht nicht mehr still: Der Dialog lässt ihn zufällig oder aus einer Passphrase erzeugen, zeigt ihn genau einmal mit Kopierfunktion und verlangt die Bestätigung „Ich habe eine Kopie“; erst diese Bestätigung beendet die Warnung, „Später“ lässt sie bestehen. In denselben Hinweis fließen ungesendete Notizänderungen und ungesendete Tageszettel (betroffene Tage und Einstellungen). Desktop- und Mobilnavigation teilen dieselbe Warnregel. Alle lokalen Bestände stehen in einem Register (`LOCAL_DATA_RULES`): jede Regel deklariert Schlüsselformen, Zuordnung und Behandlung (`purge`, `keep` für reine Einstellungen, `other-cleanup` für die Notiz-Kopie), dazu kommen die IndexedDB-Datenbanken (`LOCAL_DATA_STORES`) und die Stellen mit erst zur Laufzeit entstehenden Schlüsseln. Damit sind auch die vorher fehlenden Entwürfe `office-feedback-draft:` und `election-editor-drafts:` erfasst; sie verschwinden beim Abmelden mit. Ein Abdeckungswächter liest den Quelltext und schlägt fehl, sobald ein localStorage-Schlüssel oder eine IndexedDB-Datenbank benutzt wird, die im Register fehlt.
+Entfernt beim Abmelden und über „Lokale Kopie löschen“ neben der Notiz-Kopie auch Matrix-Wiederherstellungsschlüssel und -Gerätekennung, Tageszettel-Kopien samt kontolosen Altbeständen, letzte Suchbegriffe, zuletzt besuchte Seiten, den eigenen Benachrichtigungston, Arbeitsbereichs-Zwischenspeicher und Selbsttest-Berichte. Die Zuordnung liegt in einer Regeldatei, die fremde Benutzer und reine Einstellungen unangetastet lässt. Die Matrix-Geheimnisse tragen die Matrix-ID; die beim Laden und Speichern der Zugangsdaten geschriebene Zuordnung `matrix_owner:<matrixId>:<userId>` bindet sie an das Supabase-Konto, sodass Warnung und Löschung den Schlüssel tatsächlich finden. Gelöscht wird der echte geräteweite Rust-Crypto-Speicher (`matrix-js-sdk::matrix-sdk-crypto` samt `-meta`), sofern das Konto Matrix nutzt. Die Abmeldung folgt einer festen Reihenfolge: erst begrenzt synchronisieren (Notizen und Tageszettel, mit Zeitbudget; ein hängender Flush bricht nicht ab), dann den verbleibenden Verlust zählen und warnen, dann Matrix ausdrücklich und awaited trennen, löschen, das Ergebnis prüfen und die Sitzung in jedem Fall beenden. Gewarnt wird, solange der Matrix-Wiederherstellungsschlüssel auf dem Gerät liegt und keine zweite Kopie bestätigt ist: ohne zweite Kopie ist der Zugang zu verschlüsselten Nachrichten danach unwiederbringlich verloren. Der Schlüssel entsteht nicht mehr still: Der Dialog lässt ihn zufällig oder aus einer Passphrase erzeugen, zeigt ihn genau einmal mit Kopierfunktion und verlangt die Bestätigung „Ich habe eine Kopie“; erst diese Bestätigung beendet die Warnung, „Später“ lässt sie bestehen. In denselben Hinweis fließen ungesendete Notizänderungen und ungesendete Tageszettel (betroffene Tage und Einstellungen). Desktop- und Mobilnavigation teilen dieselbe Warnregel. Alle lokalen Bestände stehen in einem Register (`LOCAL_DATA_RULES`): jede Regel deklariert Schlüsselformen, Zuordnung und Behandlung (`purge`, `keep` für reine Einstellungen, `other-cleanup` für die Notiz-Kopie), dazu kommen die IndexedDB-Datenbanken (`LOCAL_DATA_STORES`) und die Stellen mit erst zur Laufzeit entstehenden Schlüsseln. Damit sind auch die vorher fehlenden Entwürfe `office-feedback-draft:` und `election-editor-drafts:` erfasst; sie verschwinden beim Abmelden mit. Ein Abdeckungswächter liest den Quelltext und schlägt fehl, sobald ein localStorage-Schlüssel oder eine IndexedDB-Datenbank benutzt wird, die im Register fehlt.
 
 - **Kategorie:** sicherheit
 - **Implementierung:** implementiert
@@ -797,7 +798,7 @@ Entfernt beim Abmelden und über „Lokale Kopie löschen“ neben der Notiz-Kop
 - **Tabellen:** —
 - **Abhängigkeiten:** —
 - **Selbsttests:** `quick-note-lifecycle`
-- **Unit-Tests:** `src/features/privacy/localData.test.ts`
+- **Unit-Tests:** `src/features/privacy/localData.test.ts`, `src/features/privacy/signOutSequence.test.ts`
 - **Integrationstests:** —
 - **Browser-Tests:** —
 - **Dokumentation:** `docs/quick-notes/offline-and-security.md`
@@ -806,6 +807,8 @@ Entfernt beim Abmelden und über „Lokale Kopie löschen“ neben der Notiz-Kop
 
 - src/features/privacy/localData.ts
 - src/features/privacy/localCleanup.ts
+- src/features/privacy/signOutSequence.ts
+- src/features/privacy/localSync.ts
 - src/features/privacy/useSignOutGuard.tsx
 - src/features/quick-notes/localCleanup.ts
 - src/hooks/useAuth.tsx
@@ -826,6 +829,9 @@ Entfernt beim Abmelden und über „Lokale Kopie löschen“ neben der Notiz-Kop
 - Die Bestätigung ist eine Angabe des Nutzers, keine Prüfung, ob die Kopie tatsächlich lesbar aufbewahrt wurde.
 - Der Abdeckungswächter prüft den Quelltext unter src/ ohne Tests und löst Schlüssel über String-Konstanten und Template-Literale auf; Schlüssel, die eine Bibliothek selbst verwaltet (Theme, Supabase-Sitzung), sind deklariert, erscheinen aber nicht als Fundstelle. Ob ein Browser tatsächlich einen Schlüssel setzt, prüft er nicht.
 - Für feste Schlüsselformen prüft der Selbsttest, dass die Form zur eigenen Regel gehört; bei Formen mit variablem Teil gilt die Zuordnung über `match` und die Fundstellen-Liste, nicht eine automatische Probe.
+- Das awaited Trennen von Matrix stützt sich auf `crypto.stop()` und `stopClient()` der SDK, die synchron sind; gewartet wird auf das bestätigte Löschen des Schlüsselspeichers (`onsuccess`/`onblocked`, mit Zeitlimit). Blockiert eine offene Verbindung, meldet die Prüfung das als Problem.
+- Ob der Ablauf in der Oberfläche sichtbar richtig läuft (Dialog nach dem Sync, Reihenfolge im Browser, Sitzungsende bei Fehlern), prüft kein automatisierter Test; geprüft sind Reihenfolge, Budget, Verifikation und „Sitzung endet immer“ mit injizierten Abhängigkeiten (Selbsttest-Schritt signout-sequence, Unit-Test signOutSequence.test.ts).
+- Probleme beim Trennen, Löschen oder Prüfen landen im Debug-Log; die Oberfläche meldet weiterhin nur Erfolg oder Fehler der Abmeldung.
 - Die Zuordnung `matrix_owner:<matrixId>:<userId>` entsteht erst beim nächsten Laden oder Speichern der Matrix-Zugangsdaten. Matrix-Geheimnisse aus der Zeit davor bleiben liegen, bis diese Zuordnung existiert; sie werden bewusst nicht geraten, weil sie zu einer anderen Person im selben Browserprofil gehören könnten.
 - Der geräteweite Rust-Crypto-Speicher wird nur gelöscht, wenn das Konto Matrix nutzt (Zuordnung vorhanden). Ein Speicher, der von einer offenen Verbindung blockiert wird, verschwindet erst, wenn der Browser die Verbindung schließt; die Bereinigung wartet nicht darauf und meldet dann eine geringere Anzahl.
 - Nicht zuordenbare Altbestände (ältere Tageszettel) werden bei jeder Bereinigung mit entfernt; ein späterer Import ist nicht mehr möglich.
@@ -836,6 +842,7 @@ Entfernt beim Abmelden und über „Lokale Kopie löschen“ neben der Notiz-Kop
 - Der Browser-Cache der Anwendung bleibt bewusst erhalten; er enthält nur die öffentliche Hülle, keine Notizinhalte oder Matrix-Schlüssel.
 - Die Abmeldung läuft nur ohne Rückfrage, wenn weder ein unbestätigter Matrix-Wiederherstellungsschlüssel noch wartende Notiz- oder Tageszetteländerungen auf dem Gerät liegen. Neue Abmeldewege müssen useSignOutGuard verwenden, sonst verschwindet der Schlüssel wieder stillschweigend.
 - Ein neuer lokaler Bestand gehört zuerst ins Register: `npm run check:local-data-registry` muss grün sein, sonst scheitert die Prüfung an jedem nicht deklarierten localStorage-Schlüssel und an jeder nicht deklarierten IndexedDB-Datenbank.
+- Abmeldewege dürfen die Reihenfolge nicht umgehen: erst begrenzt synchronisieren, dann zählen und warnen, dann `performSignOut` (Matrix trennen, löschen, prüfen, Sitzung immer beenden). Wer direkt `supabase.auth.signOut` aufruft, verliert lokale Bestände ohne Prüfung.
 
 ### `quicknotes.checklists` — Checklisten in Schnellnotizen
 Wandelt Notizinhalte in Checklisten um und hält Erledigt-Zustände beim Speichern stabil.

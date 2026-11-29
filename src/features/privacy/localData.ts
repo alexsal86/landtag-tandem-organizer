@@ -648,6 +648,22 @@ export function recoveryPassphraseError(passphrase: string): string | null {
 
 export type PendingDaySlipChanges = { days: number; settingsDirty: boolean };
 
+/** Regeln, die Entwürfe ohne Serverstand beschreiben; sie zählen vor der Abmeldung mit. */
+export const LOCAL_DATA_DRAFT_RULE_IDS = ["quick-note-draft", "office-feedback-draft", "election-editor-drafts"] as const;
+
+/**
+ * Zählt noch nicht abgeschickte Entwürfe dieses Kontos – Notizen, Büro-Feedback
+ * und Wahlkreis-Editor. Sie lassen sich nach der Abmeldung nicht wiederherstellen
+ * und gehören deshalb in den Abmeldehinweis.
+ */
+export function countPendingDrafts(keys: string[], userId: string): number {
+  const identity = localDataIdentity(userId, keys);
+  return keys.filter(key => {
+    const rule = classifyLocalDataKey(key, identity);
+    return Boolean(rule && (LOCAL_DATA_DRAFT_RULE_IDS as readonly string[]).includes(rule.id));
+  }).length;
+}
+
 /**
  * Liest aus einer Tageszettel-Kopie, was noch nicht übertragen wurde. Der
  * Cache hält die betroffenen Tage und die Einstellungen; beim Abmelden
@@ -691,6 +707,7 @@ export type SignOutWarning = {
   pendingWrites: number;
   pendingDaySlipDays: number;
   pendingDaySlipSettings: boolean;
+  pendingDrafts: number;
   title: string;
   description: string;
   confirmLabel: string;
@@ -709,6 +726,7 @@ export function planSignOutWarning(input: {
   pendingWrites: number;
   pendingDaySlipDays?: number;
   pendingDaySlipSettings?: boolean;
+  pendingDrafts?: number;
 }): SignOutWarning {
   // Nur warnen, solange keine zweite Kopie bestätigt ist: Wer den Schlüssel
   // gesichert hat, verliert beim Abmelden nichts.
@@ -716,6 +734,7 @@ export function planSignOutWarning(input: {
   const pendingWrites = Math.max(0, Math.trunc(input.pendingWrites));
   const pendingDaySlipDays = Math.max(0, Math.trunc(input.pendingDaySlipDays ?? 0));
   const pendingDaySlipSettings = input.pendingDaySlipSettings === true;
+  const pendingDrafts = Math.max(0, Math.trunc(input.pendingDrafts ?? 0));
   const losesDaySlips = pendingDaySlipDays > 0 || pendingDaySlipSettings;
   const parts: string[] = [];
   if (losesRecoveryKey) {
@@ -744,6 +763,14 @@ export function planSignOutWarning(input: {
           + "Tageszettel-Kopie gelöscht; die Einstellungen sind danach weg.",
     );
   }
+  if (pendingDrafts > 0) {
+    parts.push(
+      `Auf diesem Gerät ${pendingDrafts === 1 ? "liegt ein Entwurf" : `liegen ${pendingDrafts} Entwürfe`} `
+      + `(Notizen, Büro-Feedback oder Wahlkreis-Editor), ${pendingDrafts === 1 ? "der" : "die"} noch nicht abgeschickt `
+      + `${pendingDrafts === 1 ? "wurde" : "wurden"}. Beim Abmelden ${pendingDrafts === 1 ? "wird er" : "werden sie"} verworfen; `
+      + `einen Serverstand gibt es dafür nicht.`,
+    );
+  }
   const title = losesRecoveryKey && pendingWrites > 0
     ? "Abmelden löscht Notizen und Matrix-Schlüssel"
     : losesRecoveryKey && losesDaySlips
@@ -752,13 +779,16 @@ export function planSignOutWarning(input: {
         ? "Matrix-Wiederherstellungsschlüssel wird gelöscht"
         : pendingWrites > 0
           ? "Nicht übertragene Notizen bleiben zurück?"
-          : "Nicht übertragene Tageszettel bleiben zurück?";
+          : losesDaySlips
+            ? "Nicht übertragene Tageszettel bleiben zurück?"
+            : "Nicht abgeschickte Entwürfe werden verworfen";
   return {
-    required: losesRecoveryKey || pendingWrites > 0 || losesDaySlips,
+    required: losesRecoveryKey || pendingWrites > 0 || losesDaySlips || pendingDrafts > 0,
     losesRecoveryKey,
     pendingWrites,
     pendingDaySlipDays,
     pendingDaySlipSettings,
+    pendingDrafts,
     title,
     description: parts.join(" "),
     confirmLabel: "Trotzdem abmelden",

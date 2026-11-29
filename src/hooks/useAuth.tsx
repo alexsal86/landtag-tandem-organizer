@@ -9,6 +9,8 @@ import { logAuditEvent, AuditActions } from "@/hooks/useAuditLog";
 import { debugConsole } from "@/utils/debugConsole";
 import { safeRemoveItem } from "@/utils/storage";
 import { purgeLocalUserData } from "@/features/privacy/localCleanup";
+import { listLocalDataKeys, matrixCryptoStoreNames } from "@/features/privacy/localData";
+import { disconnectMatrixForSignOut, performSignOut } from "@/features/privacy/signOutSequence";
 
 interface AuthContextType {
   user: User | null;
@@ -222,24 +224,40 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
       }
     }
 
-    const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
-    if (signOutError) {
-      throw signOutError;
-    }
-
-    // Lokale Bestände überleben die Abmeldung nicht: Notiz-Kopie, Entwürfe,
-    // Matrix-Zugang und -Schlüsselspeicher, Tageszettel, Suchverlauf,
-    // Benachrichtigungston, Selbsttest-Berichte. Nicht übertragene Änderungen
-    // sind vorher in der Oberfläche bestätigt worden.
-    if (activeUser?.id) {
-      try {
+    // Reihenfolge (verbindlich): Matrix ausdrücklich und awaited trennen, dann
+    // lokale Bestände löschen und das Ergebnis prüfen – die Sitzung endet in
+    // jedem Fall, auch wenn Trennen oder Löschen fehlschlägt. Wartende Notizen
+    // und Tageszettel wurden vorher in der Oberfläche begrenzt übertragen, und
+    // nur der verbleibende Verlust wurde bestätigt.
+    const before = listLocalDataKeys();
+    // Nur wenn dieses Konto Matrix nutzt (Zuordnung vorhanden), gehört der
+    // geräteweite Schlüsselspeicher zu ihm und wird gelöscht.
+    const usesMatrix = Boolean(activeUser?.id) && before.some(
+      key => key.startsWith("matrix_owner:") && key.endsWith(`:${activeUser?.id}`),
+    );
+    const result = await performSignOut({
+      userId: activeUser?.id ?? "",
+      before,
+      disconnectMatrix: disconnectMatrixForSignOut,
+      purge: async () => {
+        if (!activeUser?.id) return { matrixStores: 0 };
         const cleanup = await purgeLocalUserData(activeUser.id);
-        if (cleanup.notesError) {
-          debugConsole.warn("Lokale Notizen konnten nicht vollständig gelöscht werden:", cleanup.notesError);
-        }
-      } catch (error: unknown) {
-        debugConsole.warn("Lokale Daten konnten nicht gelöscht werden:", error);
-      }
+        return { notesError: cleanup.notesError, matrixStores: cleanup.matrixStores };
+      },
+      endSession: async () => {
+        const { error } = await supabase.auth.signOut({ scope: "local" });
+        if (error) throw error;
+      },
+      expectedMatrixStores: usesMatrix ? matrixCryptoStoreNames().length : 0,
+    });
+    if (result.matrixError) {
+      debugConsole.warn("Matrix konnte nicht sauber getrennt werden:", result.matrixError);
+    }
+    for (const problem of result.problems) {
+      debugConsole.warn("Abmeldung:", problem);
+    }
+    if (result.sessionError) {
+      throw new Error(result.sessionError);
     }
   };
 
