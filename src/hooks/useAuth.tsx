@@ -1,4 +1,4 @@
-import React, { useState, useEffect, createContext, useContext } from "react";
+import React, { useState, useEffect, createContext, useContext, useRef } from "react";
 import type {
   Session,
   User,
@@ -9,9 +9,10 @@ import { logAuditEvent, AuditActions } from "@/hooks/useAuditLog";
 import { debugConsole } from "@/utils/debugConsole";
 import { safeRemoveItem } from "@/utils/storage";
 import { purgeLocalUserData } from "@/features/privacy/localCleanup";
-import { clearLocalSignOutMarker, listLocalDataKeys, matrixCryptoStoreNames } from "@/features/privacy/localData";
+import { clearLocalSignOutMarker, listLocalDataKeys, markLocalSignOut, matrixCryptoStoreNames } from "@/features/privacy/localData";
 import { disconnectMatrixForSignOut, performSignOut } from "@/features/privacy/signOutSequence";
-import { unlockLocalWrites } from "@/features/privacy/localWriteLock";
+import { lockLocalWrites, unlockLocalWrites } from "@/features/privacy/localWriteLock";
+import { lastSessionEndCleanup, noteSessionEndCleanup, planSessionEndCleanup, runSessionEndCleanup } from "@/features/privacy/sessionEndCleanup";
 import { announceSignOutAcrossTabs } from "@/features/privacy/signOutChannel";
 import { shouldReleaseLocalWritesAfterSignOut } from "@/features/privacy/signOutCoordination";
 import { buildSignOutCleanupReport, cleanupNeedsAttention, retrySignOutCleanupReport, type SignOutCleanupReport } from "@/features/privacy/signOutCleanupReport";
@@ -141,14 +142,83 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
   const [loading, setLoading] = useState<boolean>(true);
   const [authError, setAuthError] = useState<string | null>(null);
   const [signOutCleanup, setSignOutCleanup] = useState<SignOutCleanupReport | null>(null);
+  /** Läuft gerade die reguläre Abmeldung? Dann räumt sie selbst auf. */
+  const deliberateSignOut = useRef(false);
+  /** Verhindert zwei gleichzeitige Aufräumläufe nach einem Sitzungsende. */
+  const sessionEndCleanupRunning = useRef(false);
+  /** Ablaufzeit der zuletzt gesehenen Sitzung (Sekunden, Supabase-Format). */
+  const sessionExpiresAt = useRef<number | null>(null);
 
   useEffect((): (() => void) => {
     let previousUserId: string | null = null;
+
+    /**
+     * Sitzung ohne reguläre Abmeldung beendet (Token abgelaufen, Sitzung
+     * widerrufen, anderswo beendet): derselbe Aufräumablauf wie nach einer
+     * bestätigten Abmeldung, nur ohne Sitzungsbeendigung. Reste werden wie dort
+     * gemeldet, statt nur im Debug-Log zu landen.
+     */
+    const cleanUpEndedSession = async (endedUserId: string): Promise<void> => {
+      if (sessionEndCleanupRunning.current) return;
+      const plan = planSessionEndCleanup({
+        userId: endedUserId,
+        deliberate: deliberateSignOut.current,
+        expiresAtSeconds: sessionExpiresAt.current,
+        now: Date.now(),
+        handledAt: lastSessionEndCleanup(endedUserId),
+      });
+      if (!plan.run) {
+        if (plan.reason === "deliberate") debugConsole.warn("Sitzungsende während der Abmeldung: Aufräumen läuft dort.");
+        return;
+      }
+      sessionEndCleanupRunning.current = true;
+      try {
+        const before = listLocalDataKeys();
+        const usesMatrix = before.some(
+          key => key.startsWith("matrix_owner:") && key.endsWith(`:${endedUserId}`),
+        );
+        const result = await runSessionEndCleanup({
+          userId: endedUserId,
+          before,
+          markSignOut: () => { markLocalSignOut(endedUserId); },
+          lockWrites: () => { lockLocalWrites(endedUserId, `Sitzung beendet (${plan.reason})`); },
+          disconnectMatrix: disconnectMatrixForSignOut,
+          purge: async () => {
+            const cleanup = await purgeLocalUserData(endedUserId);
+            return { notesError: cleanup.notesError, matrixStores: cleanup.matrixStores };
+          },
+          expectedMatrixStores: usesMatrix ? matrixCryptoStoreNames().length : 0,
+        });
+        // Der Arbeitsbereich gehörte zur Sitzung; ohne Sitzung ist er keiner.
+        safeRemoveItem("currentTenantId");
+        safeRemoveItem(`currentTenantId_${endedUserId}`);
+        noteSessionEndCleanup(endedUserId);
+        if (result.matrixError) {
+          debugConsole.warn("Sitzungsende: Matrix konnte nicht sauber getrennt werden:", result.matrixError);
+        }
+        for (const problem of result.problems) {
+          debugConsole.warn("Sitzungsende:", problem);
+        }
+        const report = buildSignOutCleanupReport({
+          userId: endedUserId,
+          before,
+          after: listLocalDataKeys(),
+          problems: result.problems,
+          matrixError: result.matrixError,
+        });
+        if (cleanupNeedsAttention(report)) setSignOutCleanup(report);
+      } catch (error: unknown) {
+        debugConsole.error("Sitzungsende: Aufräumen fehlgeschlagen:", error);
+      } finally {
+        sessionEndCleanupRunning.current = false;
+      }
+    };
 
     const handleAuthStateChange: OnAuthStateChangeCallback = (event, nextSession) => {
       setSession(nextSession);
       setUser(nextSession?.user ?? null);
       setLoading(false);
+      sessionExpiresAt.current = nextSession?.expires_at ?? sessionExpiresAt.current;
 
       const nextUserId = nextSession?.user?.id ?? null;
 
@@ -166,7 +236,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
           void updateLastActive(nextUserId);
         }, 0);
       } else if (event === "SIGNED_OUT") {
+        const endedUserId = previousUserId;
         previousUserId = null;
+        if (endedUserId) void cleanUpEndedSession(endedUserId);
       }
     };
 
@@ -189,6 +261,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
       setSession(existingSession);
       setUser(existingSession?.user ?? null);
       setLoading(false);
+      sessionExpiresAt.current = existingSession?.expires_at ?? null;
 
       const existingUserId = existingSession?.user?.id;
       if (existingUserId) {
@@ -207,6 +280,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
 
   const signOut = async (): Promise<void> => {
     const activeUser = user;
+    // Das `SIGNED_OUT` dieser Abmeldung gehört zum regulären Ablauf; der räumt
+    // selbst auf und darf nicht zusätzlich das Sitzungsende-Aufräumen starten.
+    deliberateSignOut.current = true;
     if (activeUser?.email) {
       logAuditEvent({
         action: AuditActions.LOGOUT,
@@ -316,6 +392,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
         unlockLocalWrites();
         debugConsole.warn("Abmeldung fehlgeschlagen: lokale Schreibsperre wieder freigegeben.");
       }
+      // Ein spät eintreffendes `SIGNED_OUT` dieser Abmeldung findet bereits
+      // aufgeräumt vor und startet keinen zweiten Lauf.
+      if (sessionEnded && activeUser?.id) noteSessionEndCleanup(activeUser.id);
+      deliberateSignOut.current = false;
     }
   };
 

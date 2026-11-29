@@ -232,6 +232,42 @@ Reihenfolge, Fehlersammlung, Merker-Übersetzung, Sperre ohne Kanal); der echte
 Kanal-Handshake und das `storage`-Ereignis zwischen zwei Tabs sind nicht
 automatisiert geprüft.
 
+### R1d – Sitzung endet ohne Abmeldung
+
+Ein `SIGNED_OUT` kommt nicht nur nach „Abmelden“: Das Zugriffstoken kann
+abgelaufen sein und die Erneuerung fehlschlagen, eine Administratorin kann die
+Sitzung widerrufen, oder ein anderes Gerät hat sie beendet. Für diesen Fall gilt
+derselbe Aufräumablauf wie nach einer bestätigten Abmeldung – nur ohne
+Sitzungsbeendigung, weil die Sitzung schon weg ist
+(`src/features/privacy/sessionEndCleanup.ts`):
+
+- **Wann aufgeräumt wird.** `planSessionEndCleanup` räumt auf, wenn eine
+  Sitzung endet und weder die reguläre Abmeldung läuft noch für dasselbe Konto
+  gerade schon aufgeräumt wurde (30 s). Abgelaufen heißt: `expires_at` (Sekunden,
+  Supabase-Format) liegt hinter jetzt; sonst gilt die Sitzung als anderweitig
+  beendet oder widerrufen. Beides löst denselben Lauf aus – auch ohne bekannten
+  Ablaufzeitpunkt.
+- **Ablauf.** `runSessionEndCleanup` setzt zuerst den Merker (damit die anderen
+  Tabs dieselbe Abmeldung übernehmen) und die Schreibsperre – beides synchron
+  vor jedem `await` –, trennt dann Matrix, löscht die lokalen Bestände dieses
+  Kontos und prüft sie gegen den Löschplan. Der Arbeitsbereichsschlüssel
+  (`currentTenantId`, `currentTenantId_<userId>`) fällt mit weg. Fehler werden
+  gesammelt: Ein fehlgeschlagenes Trennen verhindert das Löschen nicht.
+- **Reste werden gemeldet.** Bleibt etwas liegen, erscheint dieselbe Meldung
+  mit „Erneut bereinigen“ wie nach einer Abmeldung (`signOutCleanupReport`,
+  `SignOutCleanupNotice`); das Debug-Log bleibt zusätzlich.
+- **Kein zweiter Lauf.** `useAuth` merkt sich den laufenden regulären Abmelde-
+  vorgang (`deliberateSignOut`), damit dessen `SIGNED_OUT` nicht doppelt
+  aufräumt, und notiert ein abgeschlossenes Aufräumen pro Konto, damit ein spät
+  eintreffendes Ereignis oder die Sitzungsbeendigung aus dem Mehr-Tab-Ablauf
+  keinen zweiten Lauf startet.
+
+Geprüft im Selbsttest-Schritt `session-end-cleanup` und in
+`src/features/privacy/sessionEndCleanup.test.ts` (Regeln, Reihenfolge,
+Fehlersammlung, Restmeldung). Nicht geprüft: ein echtes abgelaufenes Token oder
+eine serverseitig widerrufene Sitzung im Browser – der Auslöser ist ein
+Supabase-Ereignis, das kein automatisierter Test erzeugt.
+
 ### R2 – Geteilte und verlorene Geräte
 
 - „Lokale Kopie löschen“ auf `/notes` entfernt Offline-Kopien, wartende

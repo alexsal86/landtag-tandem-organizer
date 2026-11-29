@@ -17,6 +17,7 @@ import { readRecoveryBackupFacts, verifyRecoveryBackup } from "@/features/privac
 import { buildSignOutCleanupReport, cleanupNeedsAttention, describeCleanupRemainder, retrySignOutCleanupReport } from "@/features/privacy/signOutCleanupReport";
 import { createHandshake, foreignSignOutDecision, prunePeers, runForeignSignOut, runSignOutAnnouncement, shouldAdoptSignOut, shouldReleaseLocalWritesAfterSignOut, signOutMessage, type SignOutMessage } from "@/features/privacy/signOutCoordination";
 import { localWritesAllowed, lockLocalWrites, unlockLocalWrites } from "@/features/privacy/localWriteLock";
+import { planSessionEndCleanup, runSessionEndCleanup } from "@/features/privacy/sessionEndCleanup";
 import { performSignOut, prepareSignOut, verifyLocalCleanup } from "@/features/privacy/signOutSequence";
 import { QUICK_NOTE_LIMITS, noteLengthError, planVersionRetention } from "@/features/quick-notes/limits";
 import { NOTE_PAGE_SIZE, appendNotePage, noteCursorOf, parseNoteCursor } from "@/features/quick-notes/pagination";
@@ -515,6 +516,64 @@ export const quickNoteLifecycleScenario: TestScenario = {
             ? "Die Mehr-Tab-Abmeldung übernimmt nur die Abmeldung des eigenen Kontos, prüft Meldungen, wartet begrenzt auf Bestätigungen, fährt bei stummen Tabs fort, holt verpasste Abmeldungen nach, sperrt lokale Schreiber bis zur Aufhebung und gibt die Sperre nach einer gescheiterten Abmeldung wieder frei."
             : `Mehr-Tab-Abmeldung weicht ab: ${failedChecks.join(", ")}.`,
           details: { checks, silent, confirmed, foreignOwn, accountRules },
+        };
+      },
+    },
+    {
+      id: "session-end-cleanup", label: "Sitzungsende ohne Abmeldung: Ablauf und Widerruf räumen auf", kind: "logic",
+      run: async () => {
+        const user = "5d2e8b7a-selftest-session-end";
+        const now = 1_800_000_000_000;
+        // 1. Wann räumt ein Sitzungsende auf? Nicht während der regulären
+        //    Abmeldung, nicht ohne Benutzer, nicht doppelt – aber immer bei
+        //    abgelaufener (Sekunden!) oder anderweitig beendeter Sitzung.
+        const plans = {
+          deliberateSkips: !planSessionEndCleanup({ userId: user, deliberate: true, now }).run,
+          withoutUserSkips: !planSessionEndCleanup({ userId: null, deliberate: false, now }).run,
+          expiredRuns: planSessionEndCleanup({ userId: user, deliberate: false, expiresAtSeconds: now / 1000 - 60, now }).reason === "expired",
+          revokedRuns: planSessionEndCleanup({ userId: user, deliberate: false, expiresAtSeconds: now / 1000 + 3600, now }).reason === "ended-elsewhere",
+          unknownExpiryRuns: planSessionEndCleanup({ userId: user, deliberate: false, expiresAtSeconds: null, now }).run,
+          deduped: !planSessionEndCleanup({ userId: user, deliberate: false, now, handledAt: now - 1000 }).run
+            && planSessionEndCleanup({ userId: user, deliberate: false, now, handledAt: now - 60_000 }).run,
+        };
+        // 2. Der Ablauf ist derselbe wie nach einer bestätigten Abmeldung:
+        //    Merker und Sperre vor jedem await, dann Matrix, Löschen, Prüfen.
+        const calls: string[] = [];
+        const result = await runSessionEndCleanup({
+          userId: user,
+          before: ["global-search-recent", "theme"],
+          markSignOut: () => { calls.push("mark"); },
+          lockWrites: () => { calls.push("lock"); },
+          disconnectMatrix: async () => { calls.push("matrix"); },
+          purge: async () => { calls.push("purge"); return { matrixStores: 0 }; },
+          after: () => { calls.push("after"); return ["theme"]; },
+        });
+        // 3. Ein Matrixfehler hält das Löschen nicht auf und wird gemeldet.
+        const matrixFailed = await runSessionEndCleanup({
+          userId: user,
+          before: ["theme"],
+          markSignOut: () => {},
+          lockWrites: () => {},
+          disconnectMatrix: async () => { throw new Error("kein Netz"); },
+          purge: async () => ({ matrixStores: 0 }),
+          after: () => ["theme"],
+        });
+        const checks = {
+          ...plans,
+          order: calls.join(",") === "mark,lock,matrix,purge,after",
+          clean: result.problems.length === 0 && result.matrixError === undefined
+            && result.marked && result.locked && result.matrixDisconnected,
+          matrixErrorDoesNotStopPurge: matrixFailed.cleanup !== undefined
+            && matrixFailed.matrixError === "kein Netz" && matrixFailed.problems.length === 0,
+        };
+        const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        const ok = failedChecks.length === 0;
+        return {
+          ok,
+          message: ok
+            ? "Ein Sitzungsende ohne Abmeldung (abgelaufenes Token, widerrufene Sitzung) setzt Merker und Schreibsperre, trennt Matrix, löscht die lokalen Bestände, prüft sie und meldet Reste; die reguläre Abmeldung und ein bereits aufgeräumtes Ende lösen keinen zweiten Lauf aus."
+            : `Sitzungsende-Aufräumen weicht ab: ${failedChecks.join(", ")}.`,
+          details: { checks, result, matrixFailed },
         };
       },
     },

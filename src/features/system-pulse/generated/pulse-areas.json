@@ -986,6 +986,10 @@
               "label": "Mehr-Tab-Abmeldung: Handshake, Sperrflag und Nachbereitung"
             },
             {
+              "id": "session-end-cleanup",
+              "label": "Sitzungsende ohne Abmeldung: Ablauf und Widerruf räumen auf"
+            },
+            {
               "id": "signout-sequence",
               "label": "Abmelden: erst begrenzt synchronisieren, dann zählen, dann Matrix trennen und immer abmelden"
             },
