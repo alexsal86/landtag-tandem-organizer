@@ -15,7 +15,7 @@ import { summarizeNoteSync } from "@/features/quick-notes/syncStatus";
 import { LOCAL_DATA_DYNAMIC_KEY_SITES, LOCAL_DATA_RULES, LOCAL_DATA_STORES, classifyLocalDataKey, clearLocalSignOutMarker, countPendingDaySlips, localDataIdentity, localSignOutMarker, markLocalSignOut, matchesLocalDataPattern, matrixCryptoStoreNames, matrixRecoveryConfirmationKey, matrixRecoveryKeyBackupState, planLocalDataPurge, planSignOutWarning, recoveryPassphraseError, storedLocalDataCleanupTargets } from "@/features/privacy/localData";
 import { flushLocalChanges, registerLocalFlush } from "@/features/privacy/localSync";
 import { readRecoveryBackupFacts, verifyRecoveryBackup } from "@/features/privacy/matrixBackupVerification";
-import { buildSignOutCleanupReport, cleanupNeedsAttention, describeCleanupRemainder, retrySignOutCleanupReport } from "@/features/privacy/signOutCleanupReport";
+import { buildSignOutCleanupReport, cleanupNeedsAttention, describeCleanupNotice, describeCleanupRemainder, retrySignOutCleanupReport } from "@/features/privacy/signOutCleanupReport";
 import { createHandshake, foreignSignOutDecision, prepareForeignSignOut, prunePeers, runSignOutAnnouncement, shouldAdoptSignOut, shouldReleaseLocalWritesAfterSignOut, signOutMessage, signOutResultAction, signOutResultMessage, type SignOutMessage } from "@/features/privacy/signOutCoordination";
 import { localWritesAllowed, lockLocalWrites, unlockLocalWrites } from "@/features/privacy/localWriteLock";
 import { planSessionEndCleanup, runSessionEndCleanup } from "@/features/privacy/sessionEndCleanup";
@@ -916,14 +916,13 @@ export const quickNoteLifecycleScenario: TestScenario = {
       run: async () => {
         const user = "8a1c6f6e-5b2d-4f1e-9a3c-7d4b2e1f0c3a";
         const sessionId = "selbsttest-sitzung";
-        const calls: Array<{ url: string; auth: string }> = [];
-        const fetchOk = (async (url: string, init: RequestInit) => {
-          calls.push({ url, auth: String((init.headers as Record<string, string>).Authorization) });
-          return new Response(null, { status: 204 });
-        }) as unknown as typeof fetch;
+        const calls: Array<{ userId: string; accessToken: string; scope: { by: string; sessionId?: string } }> = [];
+        const deleteRow = async (request: { userId: string; accessToken: string; scope: { by: string; sessionId?: string } }) => {
+          calls.push(request);
+          return { ok: true, status: 204 };
+        };
         const base = {
-          userId: user, sessionId, deviceId: "selbsttest-geraet", accessToken: "selbsttest-token",
-          url: "https://beispiel.supabase.co", anonKey: "anon", fetchImpl: fetchOk,
+          userId: user, sessionId, deviceId: "selbsttest-geraet", accessToken: "selbsttest-token", deleteRow,
         } as const;
         // Vor dem bestätigten Ende: kein DELETE, die Zeile bleibt sichtbar.
         const before = await removeSessionRowAfterSignOut({ ...base, sessionEnded: false });
@@ -932,13 +931,15 @@ export const quickNoteLifecycleScenario: TestScenario = {
         const after = await removeSessionRowAfterSignOut({ ...base, sessionEnded: true });
         const rejected = await removeSessionRowAfterSignOut({
           ...base, sessionEnded: true,
-          fetchImpl: (async () => new Response(null, { status: 401 })) as unknown as typeof fetch,
+          deleteRow: async () => ({ ok: false, status: 401 }),
         });
         const checks = {
           noDeleteBeforeConfirmedEnd: !before.attempted && callsBeforeEnd === 0,
           deletesOwnSessionAfterEnd: after.removed && calls.length === 1
-            && calls[0]?.url.includes(`session_id=eq.${sessionId}`)
-            && calls[0]?.auth === "Bearer selbsttest-token",
+            && calls[0]?.userId === user
+            && calls[0]?.scope.by === "session"
+            && calls[0]?.scope.sessionId === sessionId
+            && calls[0]?.accessToken === "selbsttest-token",
           rejectionReported: !rejected.removed && rejected.problem?.includes("HTTP 401") === true,
           noDeleteWithoutToken: !(await removeSessionRowAfterSignOut({ ...base, sessionEnded: true, accessToken: null })).removed,
         };
@@ -1118,9 +1119,16 @@ export const quickNoteLifecycleScenario: TestScenario = {
         const pushRetried = retrySignOutCleanupReport(localOnly, {
           after: [], results: { push: { ok: true } }, at: 3000,
         });
+        const splitNotice = describeCleanupNotice(split);
+        const leftoverNotice = describeCleanupNotice(leftover);
         const checks = {
           leftoverNeedsAttention: !leftover.resolved && cleanupNeedsAttention(leftover)
             && leftover.remaining.length === 1 && describeCleanupRemainder(leftover).includes("1 lokaler Bestand"),
+          noticeSeparatesStepsFromLeftovers: splitNotice.title === "Offene Schritte bei der Abmeldung"
+            && !/lokal|Bestände/i.test(splitNotice.description)
+            && splitNotice.description.includes("Teilschritte")
+            && leftoverNotice.title === "Lokale Daten blieben zurück"
+            && leftoverNotice.description.includes("lokalen Bestände"),
           cleanIsQuiet: clean.resolved && !cleanupNeedsAttention(clean) && describeCleanupRemainder(clean) === "",
           deleteErrorNeedsAttention: cleanupNeedsAttention(blocked) && describeCleanupRemainder(blocked).includes("offener Schritt"),
           retrySettles: retried.attempts === 2 && retried.resolved && retried.remaining.length === 0
@@ -1137,7 +1145,7 @@ export const quickNoteLifecycleScenario: TestScenario = {
           message: ok
             ? "Reste der Abmeldung werden dem Nutzer gemeldet, jeder fehlgeschlagene Teilschritt bleibt einzeln gespeichert, und eine Wiederholung ersetzt nur den tatsächlich wiederholten Schritt; Erfolg gilt erst ohne Reste und ohne offene Schritte."
             : `Bereinigungsmeldung weicht ab: ${failedChecks.join(", ")}.`,
-          details: { checks, leftover, clean, blocked, retried, split, localOnly, pushRetried },
+          details: { checks, leftover, clean, blocked, retried, split, localOnly, pushRetried, splitNotice, leftoverNotice },
         };
       },
     },

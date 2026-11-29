@@ -31,7 +31,7 @@ import {
   retrySignOutCleanupReport, type SignOutCleanupReport, type SignOutCleanupStep,
 } from "@/features/privacy/signOutCleanupReport";
 import { planSessionTracking, readDeviceId, sessionIdFromAccessToken, type SessionIdentity } from "@/features/privacy/sessionIdentity";
-import { removeSessionRowAfterSignOut } from "@/features/privacy/sessionRowRemoval";
+import { authorizedSessionDeleteFetch, removeSessionRowAfterSignOut, type SessionRowDelete } from "@/features/privacy/sessionRowRemoval";
 import { revokeMatrixServerSessionForSignOut } from "@/features/privacy/matrixServerRevocation";
 import { noteActiveSessionUser } from "@/features/privacy/syncSessionState";
 import { enqueuePendingCleanup, removePendingCleanup } from "@/features/privacy/pendingCleanup";
@@ -152,6 +152,20 @@ const updateLastActive = async (userId: string, sessionId: string | null): Promi
   } catch (error: unknown) {
     debugConsole.error("Error updating last active:", error);
   }
+};
+
+const deleteOwnSessionRow: SessionRowDelete = async ({ userId, accessToken, scope }) => {
+  // Die konfigurierte Verbindung liefert Adresse und Schlüssel; nur diese eine
+  // Anfrage erhält den noch gültigen Token der beendeten Sitzung.
+  const query = supabase
+    .from("user_sessions", { fetch: authorizedSessionDeleteFetch(accessToken) })
+    .delete()
+    .eq("user_id", userId);
+  const scoped = scope.by === "session"
+    ? query.eq("session_id", scope.sessionId)
+    : query.eq("device_id", scope.deviceId);
+  const { error, status } = await scoped;
+  return { ok: !error, status, message: error?.message };
 };
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }): React.JSX.Element => {
@@ -560,8 +574,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
           sessionId: signedOutSessionId,
           deviceId: readDeviceId(),
           accessToken: signedOutAccessToken,
-          url: String(import.meta.env.VITE_SUPABASE_URL ?? ""),
-          anonKey: String(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? ""),
+          deleteRow: deleteOwnSessionRow,
         });
         if (removal.problem) {
           sessionRowProblem = removal.problem;
@@ -794,8 +807,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
         sessionId: retryContext?.sessionId ?? null,
         deviceId: retryContext?.deviceId ?? readDeviceId(),
         accessToken: retryContext?.accessToken ?? null,
-        url: String(import.meta.env.VITE_SUPABASE_URL ?? ""),
-        anonKey: String(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? ""),
+        deleteRow: deleteOwnSessionRow,
       });
       results["session-row"] = {
         ok: removal.removed,

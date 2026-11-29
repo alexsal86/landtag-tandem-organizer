@@ -8,6 +8,11 @@
  * noch gültig und authentifiziert diesen einen DELETE; ohne ihn bliebe die
  * Zeile stehen.
  *
+ * Der Aufrufer übergibt die Löschfunktion der bereits konfigurierten
+ * Supabase-Verbindung. Dadurch braucht dieser Schritt weder eine eigene
+ * Adresse noch einen eigenen Schlüssel aus `VITE_SUPABASE_*`; der alte Token
+ * wird nur für genau diesen einen Aufruf vorangestellt.
+ *
  * Die Regel ist vom Browser getrennt, damit der Selbsttest prüfen kann:
  * ohne bestätigtes Sitzungsende wird nichts gelöscht, mit ihm genau die eigene
  * Zeile (Sitzungskennung, sonst Gerätekennung – nie der User-Agent).
@@ -15,18 +20,51 @@
 
 import { planSessionRemoval } from "./sessionIdentity";
 
+export type SessionRowRemovalScope =
+  | { by: "session"; sessionId: string }
+  | { by: "device"; deviceId: string };
+
+export type SessionRowDeleteRequest = {
+  userId: string;
+  /** Access-Token der beendeten Sitzung; bleibt bis `exp` gültig. */
+  accessToken: string;
+  scope: SessionRowRemovalScope;
+};
+
+export type SessionRowDeleteResult = {
+  ok: boolean;
+  status?: number;
+  message?: string;
+};
+
+export type SessionRowDelete = (request: SessionRowDeleteRequest) => Promise<SessionRowDeleteResult>;
+
 export type RemoveSessionRowInput = {
   userId: string;
   /** Erst `true`, wenn das Authentifizierungsende bestätigt ist. */
   sessionEnded: boolean;
   sessionId: string | null;
   deviceId: string | null;
-  /** Access-Token der beendeten Sitzung; bleibt bis `exp` gültig. */
   accessToken: string | null;
-  url: string;
-  anonKey: string;
-  fetchImpl?: typeof fetch;
+  /** Löscht über die bereits konfigurierte Supabase-Verbindung. */
+  deleteRow: SessionRowDelete;
 };
+
+/**
+ * Setzt den noch gültigen Token genau für diesen einen Aufruf vor die von der
+ * Supabase-Verbindung bereits gesetzten Header. Der Wrapper wird nur an
+ * `from(..., { fetch })` dieser einen Anfrage übergeben.
+ */
+export function authorizedSessionDeleteFetch(
+  accessToken: string,
+  fetchImpl: typeof fetch = fetch,
+): typeof fetch {
+  return (input, init) => {
+    const headers = new Headers(init?.headers);
+    headers.set("Authorization", `Bearer ${accessToken}`);
+    return fetchImpl(input, { ...init, headers });
+  };
+}
 
 export type RemoveSessionRowResult = {
   /** `false` bedeutet: bewusst nichts gelöscht (Sitzung lebt noch). */
@@ -35,13 +73,11 @@ export type RemoveSessionRowResult = {
   problem?: string;
 };
 
-const encode = (value: string): string => `eq.${value}`;
-
 /**
- * Löscht die Zeile über PostgREST mit dem Token der beendeten Sitzung.
- * Fehler werden als Problemtext zurückgegeben, nicht geworfen: Die lokale
- * Abmeldung ist bereits abgeschlossen, die Zeile bleibt dann stehen und die
- * Oberfläche meldet es.
+ * Löscht die Zeile über die übergebene Supabase-Verbindung mit dem Token der
+ * beendeten Sitzung. Fehler werden als Problemtext zurückgegeben, nicht
+ * geworfen: Die lokale Abmeldung ist bereits abgeschlossen, die Zeile bleibt
+ * dann stehen und die Oberfläche meldet es.
  */
 export async function removeSessionRowAfterSignOut(
   input: RemoveSessionRowInput,
@@ -68,36 +104,21 @@ export async function removeSessionRowAfterSignOut(
       problem: "Die Sitzungszeile blieb stehen, weil der Access-Token der beendeten Sitzung fehlte.",
     };
   }
-  if (!input.url || !input.anonKey) {
-    return {
-      attempted: false,
-      removed: false,
-      problem: "Die Sitzungszeile blieb stehen, weil die Supabase-Adresse nicht konfiguriert ist.",
-    };
-  }
-
-  const params = new URLSearchParams({ user_id: encode(input.userId) });
-  if (scope.by === "session") params.set("session_id", encode(scope.sessionId));
-  else params.set("device_id", encode(scope.deviceId));
 
   try {
-    const response = await (input.fetchImpl ?? fetch)(
-      `${input.url.replace(/\/$/, "")}/rest/v1/user_sessions?${params.toString()}`,
-      {
-        method: "DELETE",
-        headers: {
-          apikey: input.anonKey,
-          Authorization: `Bearer ${input.accessToken}`,
-          Accept: "application/json",
-          Prefer: "return=minimal",
-        },
-      },
-    );
-    if (!response.ok) {
+    // Genau ein Aufruf, genau ein DELETE – mit dem Token der beendeten Sitzung.
+    const result = await input.deleteRow({
+      userId: input.userId,
+      accessToken: input.accessToken,
+      scope,
+    });
+    if (!result.ok) {
       return {
         attempted: true,
         removed: false,
-        problem: `Die Sitzungszeile konnte nach dem Sitzungsende nicht gelöscht werden (HTTP ${response.status}).`,
+        problem: result.status
+          ? `Die Sitzungszeile konnte nach dem Sitzungsende nicht gelöscht werden (HTTP ${result.status}).`
+          : `Die Sitzungszeile konnte nach dem Sitzungsende nicht gelöscht werden${result.message ? `: ${result.message}` : "."}`,
       };
     }
     return { attempted: true, removed: true };

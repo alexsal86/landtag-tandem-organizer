@@ -11,7 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { describeForcedSignOutLoss } from "./forcedSignOutPolicy";
-import { cleanupNoticeKind, describeCleanupRemainder, SIGN_OUT_CLEANUP_STEP_LABELS } from "./signOutCleanupReport";
+import { cleanupNoticeKind, describeCleanupNotice, describeCleanupRemainder, SIGN_OUT_CLEANUP_STEP_LABELS } from "./signOutCleanupReport";
 
 /**
  * Meldet nach der Abmeldung, dass lokale Daten auf dem Gerät zurückgeblieben
@@ -45,6 +45,7 @@ export function SignOutCleanupNotice(): React.JSX.Element | null {
   };
 
   const kind = cleanupNoticeKind(signOutCleanup);
+  const notice = kind === "leftover" ? describeCleanupNotice(signOutCleanup) : null;
   const loss = signOutCleanup.loss;
   const shownKeys = signOutCleanup.remaining.slice(0, 6);
 
@@ -55,18 +56,14 @@ export function SignOutCleanupNotice(): React.JSX.Element | null {
           <AlertDialogTitle className="flex items-center gap-2">
             {kind === "completed" && <><CheckCircle2 className="h-5 w-5 text-palette-green" aria-hidden="true" /> Bereinigung abgeschlossen</>}
             {kind === "session-ended" && <><Info className="h-5 w-5 text-muted-foreground" aria-hidden="true" /> {loss?.title ?? "Sitzung beendet"}</>}
-            {kind === "leftover" && <><ShieldAlert className="h-5 w-5 text-destructive" aria-hidden="true" /> Lokale Daten blieben zurück</>}
+            {kind === "leftover" && <><ShieldAlert className="h-5 w-5 text-destructive" aria-hidden="true" /> {notice?.title}</>}
           </AlertDialogTitle>
           <AlertDialogDescription>
             {kind === "completed"
               ? "Alle lokalen Bestände dieses Kontos sind jetzt von diesem Gerät entfernt."
               : null}
             {kind === "session-ended" ? (loss?.description ?? "Die Sitzung wurde beendet und die lokalen Bestände entfernt.") : null}
-            {kind === "leftover"
-              ? "Die Abmeldung ist abgeschlossen, aber nicht alle lokalen Bestände dieses Kontos konnten gelöscht werden. "
-                + "Auf diesem Gerät liegen weiterhin Daten aus der Sitzung. Bereinige erneut; wenn es weiter fehlschlägt, "
-                + "lösche die Browserdaten für diese Seite."
-              : null}
+            {kind === "leftover" ? notice?.description : null}
           </AlertDialogDescription>
         </AlertDialogHeader>
 

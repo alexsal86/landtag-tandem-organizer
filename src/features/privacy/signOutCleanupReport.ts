@@ -199,6 +199,31 @@ export function cleanupNoticeKind(report: SignOutCleanupReport): CleanupNoticeKi
   return hasForcedSignOutLoss(report.loss) ? "session-ended" : "completed";
 }
 
+/**
+ * Titel und Beschreibung des Bereinigungsdialogs. Lokale Reste werden nur
+ * genannt, wenn tatsächlich noch Schlüssel übrig sind; sonst bleibt der Text
+ * bei den offenen Teilschritten (Push, Matrix, Arbeitsspeicher, Sitzungszeile).
+ */
+export function describeCleanupNotice(report: SignOutCleanupReport): { title: string; description: string } {
+  if (report.remaining.length > 0) {
+    const stepHint = report.failures.length > 0
+      ? " Prüfe die offenen Schritte und bereinige erneut."
+      : " Bereinige erneut.";
+    return {
+      title: "Lokale Daten blieben zurück",
+      description: "Die Abmeldung ist abgeschlossen, aber nicht alle lokalen Bestände dieses Kontos konnten gelöscht werden. "
+        + "Auf diesem Gerät liegen weiterhin Daten aus der Sitzung."
+        + stepHint
+        + " Wenn es weiter fehlschlägt, lösche die Browserdaten für diese Seite.",
+    };
+  }
+  return {
+    title: "Offene Schritte bei der Abmeldung",
+    description: "Die Abmeldung ist abgeschlossen, aber einzelne Teilschritte sind offen. Die Sitzung ist beendet. "
+      + "Prüfe die Liste und stoße die offenen Schritte erneut an.",
+  };
+}
+
 /** Kurztext für die Meldung; leer, wenn nichts offen ist. */
 export function describeCleanupRemainder(report: SignOutCleanupReport): string {
   if (report.resolved) return "";

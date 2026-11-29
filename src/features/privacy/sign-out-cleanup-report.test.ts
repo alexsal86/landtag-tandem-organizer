@@ -4,6 +4,7 @@ import {
   buildSignOutCleanupReport,
   cleanupNeedsAttention,
   cleanupNoticeKind,
+  describeCleanupNotice,
   describeCleanupRemainder,
   plannedCleanupKeys,
   remainingCleanupKeys,
@@ -77,6 +78,31 @@ describe("Reste nach der Abmeldung", () => {
     expect(matrixServer.failures).toEqual([{ step: "matrix-server", message: "Matrix-Zugang nicht bestätigt" }]);
     expect(describeCleanupRemainder(matrixServer)).toContain("1 offener Schritt");
     expect(SIGN_OUT_CLEANUP_STEP_LABELS["matrix-server"]).toBe("Matrix-Server-Zugang");
+  });
+
+  it("nennt lokale Reste nur, wenn wirklich Schlüssel übrig sind", () => {
+    const stepsOnly = buildSignOutCleanupReport({
+      userId: USER,
+      before,
+      after: [],
+      failures: [
+        { step: "push", message: "Push-Zustellung nicht freigegeben" },
+        { step: "matrix-server", message: "Matrix-Zugang nicht bestätigt" },
+      ],
+    });
+    const stepsOnlyNotice = describeCleanupNotice(stepsOnly);
+    expect(stepsOnlyNotice.title).toBe("Offene Schritte bei der Abmeldung");
+    expect(stepsOnlyNotice.description).not.toMatch(/lokal|Bestände|Gerät liegen/i);
+    expect(stepsOnlyNotice.description).toContain("Teilschritte");
+
+    const withLeftover = buildSignOutCleanupReport({
+      userId: USER,
+      before,
+      after: [`quick-note-draft:${USER}:tenant-a:note-1`],
+    });
+    const leftoverNotice = describeCleanupNotice(withLeftover);
+    expect(leftoverNotice.title).toBe("Lokale Daten blieben zurück");
+    expect(leftoverNotice.description).toContain("lokalen Bestände");
   });
 
   it("zählt den zweiten Lauf und wird erst sauber, wenn nichts mehr offen ist", () => {
