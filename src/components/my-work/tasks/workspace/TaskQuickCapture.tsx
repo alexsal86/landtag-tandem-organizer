@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, Package, Plus, Timer, Tag, User, Zap, type LucideIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useTaskCategories } from "@/hooks/useTaskCategories";
@@ -7,14 +6,13 @@ import { notify } from "@/lib/notify";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { berlinDayKey } from "@/utils/berlinDate";
-import { taskTemplateFromAutomationRule } from "@/features/tasks/templates";
+import { useTaskPackageStart } from "./useTaskPackageStart";
 import {
   matchQuickCapturePerson,
   parseQuickCapture,
   quickCaptureSuggestions,
   TASK_QUICK_CAPTURE_HINT,
   type QuickCaptureChip,
-  type QuickCaptureTemplate,
   type QuickCaptureTokenKind,
 } from "@/features/tasks/stafette";
 
@@ -70,30 +68,7 @@ export function TaskQuickCapture({ tenantId, userId, profiles, onCreated }: Prop
   const [highlight, setHighlight] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const { data: taskCategories } = useTaskCategories();
-
-  // Aufgabenpakete sind manuelle Automatisierungsregeln mit genau einer Paketaktion.
-  const { data: templateRules } = useQuery({
-    queryKey: ["automation-task-packages", tenantId, "active"],
-    enabled: Boolean(tenantId),
-    queryFn: async () => {
-      const { data, error } = await supabase.from("automation_rules")
-        .select("id,name,description,module,trigger_type,enabled,actions")
-        .eq("tenant_id", tenantId!).eq("module", "tasks").eq("trigger_type", "manual").eq("enabled", true)
-        .order("name");
-      if (error) throw error;
-      return data ?? [];
-    },
-  });
-
-  const templates = useMemo(
-    () => (templateRules ?? []).flatMap((rule): QuickCaptureTemplate[] => {
-      const template = taskTemplateFromAutomationRule(rule);
-      return template?.id
-        ? [{ id: template.id, title: template.title, dueInDays: template.dueInDays, subtaskCount: template.subtasks.length }]
-        : [];
-    }),
-    [templateRules],
-  );
+  const { templates, startPackage } = useTaskPackageStart(tenantId);
 
   const people = useMemo(
     () =>
@@ -151,52 +126,23 @@ export function TaskQuickCapture({ tenantId, userId, profiles, onCreated }: Prop
     setCaret(0);
   };
 
-  /** Chips gehören zur Hauptaufgabe; das Protokoll des Laufs nennt ihre ID. */
-  const applyChipsToParent = async (runId: string | undefined) => {
-    const patch: Record<string, string> = {};
-    if (draft.assigneeId) patch.ball_assignee_id = draft.assigneeId;
-    if (draft.category) patch.category = draft.category;
-    if (draft.priority) patch.priority = draft.priority;
-    if (draft.title) patch.title = draft.title;
-    if (!runId || Object.keys(patch).length === 0) return;
-    const { data: run } = await supabase.from("automation_rule_runs")
-      .select("result_payload").eq("id", runId).maybeSingle();
-    const timeline = (run?.result_payload as { timeline?: Array<{ type?: string; parent_task_id?: string | null }> } | null)?.timeline ?? [];
-    const parentId = timeline.find((entry) => entry?.type === "task_package" && entry.parent_task_id)?.parent_task_id ?? null;
-    if (!parentId) {
-      notify.warning("Paket angelegt, Angaben nicht übernommen", { description: "Die Hauptaufgabe war im Lauf-Protokoll nicht auffindbar." });
-      return;
-    }
-    const { error } = await supabase.from("tasks").update(patch).eq("id", parentId);
-    if (error) notify.warning("Paket angelegt, Angaben nicht übernommen", { description: error.message });
-  };
-
   const createPackage = async () => {
     if (!draft.templateId || !tenantId || !userId) return;
     setSaving(true);
     try {
-      const { data, error } = await supabase.functions.invoke("run-automation-rule", {
-        body: {
-          ruleId: draft.templateId,
-          tenant_id: tenantId,
-          dryRun: false,
-          idempotencyKey: crypto.randomUUID(),
-          sourcePayload: { trigger_event: "manual", start_date: startDay },
-        },
+      const started = await startPackage({
+        templateId: draft.templateId,
+        templateTitle: draft.templateTitle ?? "",
+        subtaskCount: draft.templateSubtaskCount ?? 0,
+        startDate: startDay,
+        title: draft.title,
+        assigneeId: draft.assigneeId,
+        category: draft.category,
+        priority: draft.priority,
       });
-      if (error) throw error;
-      const runId = (data as { runId?: string } | null)?.runId;
-      await applyChipsToParent(runId);
-      const subtasks = draft.templateSubtaskCount ?? 0;
-      notify.success(`Paket „${draft.templateTitle}“ angelegt`, {
-        description: subtasks > 0 ? `1 Haupt- und ${subtasks} Unteraufgaben` : "1 Hauptaufgabe ohne Unteraufgaben",
-      });
+      if (!started) return;
       reset();
       await onCreated();
-    } catch (error) {
-      notify.error("Aufgabenpaket konnte nicht angelegt werden", {
-        description: error instanceof Error ? error.message : undefined,
-      });
     } finally {
       setSaving(false);
     }

@@ -1,0 +1,98 @@
+import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { notify } from "@/lib/notify";
+import { taskTemplateFromAutomationRule } from "@/features/tasks/templates";
+import type { QuickCaptureTemplate } from "@/features/tasks/stafette";
+
+export interface TaskPackageStartInput {
+  templateId: string;
+  templateTitle: string;
+  subtaskCount: number;
+  startDate: string;
+  /** Ersetzt den Vorlagentitel der Hauptaufgabe, wenn mitgetippt. */
+  title?: string | null;
+  assigneeId?: string | null;
+  category?: string | null;
+  priority?: string | null;
+}
+
+/** Chips gehören zur Hauptaufgabe; das Protokoll des Laufs nennt ihre ID. */
+async function applyChipsToParent(runId: string | undefined, patch: Record<string, string>) {
+  if (!runId || Object.keys(patch).length === 0) return;
+  const { data: run } = await supabase.from("automation_rule_runs")
+    .select("result_payload").eq("id", runId).maybeSingle();
+  const timeline = (run?.result_payload as { timeline?: Array<{ type?: string; parent_task_id?: string | null }> } | null)?.timeline ?? [];
+  const parentId = timeline.find((entry) => entry?.type === "task_package" && entry.parent_task_id)?.parent_task_id ?? null;
+  if (!parentId) {
+    notify.warning("Paket angelegt, Angaben nicht übernommen", { description: "Die Hauptaufgabe war im Lauf-Protokoll nicht auffindbar." });
+    return;
+  }
+  const { error } = await supabase.from("tasks").update(patch).eq("id", parentId);
+  if (error) notify.warning("Paket angelegt, Angaben nicht übernommen", { description: error.message });
+}
+
+/**
+ * Lädt die manuellen Aufgabenpakete des Büros und startet sie über den bestehenden
+ * Automatisierungslauf; Zuständigkeit, Kategorie, Priorität und ein abweichender
+ * Titel werden anschließend auf die Hauptaufgabe geschrieben.
+ */
+export function useTaskPackageStart(tenantId?: string) {
+  const { data: rules } = useQuery({
+    queryKey: ["automation-task-packages", tenantId, "active"],
+    enabled: Boolean(tenantId),
+    queryFn: async () => {
+      const { data, error } = await supabase.from("automation_rules")
+        .select("id,name,description,module,trigger_type,enabled,actions")
+        .eq("tenant_id", tenantId!).eq("module", "tasks").eq("trigger_type", "manual").eq("enabled", true)
+        .order("name");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
+  const templates = useMemo(
+    () => (rules ?? []).flatMap((rule): QuickCaptureTemplate[] => {
+      const template = taskTemplateFromAutomationRule(rule);
+      return template?.id
+        ? [{ id: template.id, title: template.title, dueInDays: template.dueInDays, subtaskCount: template.subtasks.length }]
+        : [];
+    }),
+    [rules],
+  );
+
+  const startPackage = async (input: TaskPackageStartInput): Promise<boolean> => {
+    try {
+      const { data, error } = await supabase.functions.invoke("run-automation-rule", {
+        body: {
+          ruleId: input.templateId,
+          tenant_id: tenantId,
+          dryRun: false,
+          idempotencyKey: crypto.randomUUID(),
+          sourcePayload: { trigger_event: "manual", start_date: input.startDate },
+        },
+      });
+      if (error) throw error;
+      const runId = (data as { runId?: string } | null)?.runId;
+      const patch: Record<string, string> = {};
+      if (input.assigneeId) patch.ball_assignee_id = input.assigneeId;
+      if (input.category) patch.category = input.category;
+      if (input.priority) patch.priority = input.priority;
+      if (input.title) patch.title = input.title;
+      await applyChipsToParent(runId, patch);
+      notify.success(`Paket „${input.templateTitle}“ angelegt`, {
+        description: input.subtaskCount > 0
+          ? `1 Haupt- und ${input.subtaskCount} Unteraufgaben`
+          : "1 Hauptaufgabe ohne Unteraufgaben",
+      });
+      return true;
+    } catch (error) {
+      notify.error("Aufgabenpaket konnte nicht angelegt werden", {
+        description: error instanceof Error ? error.message : undefined,
+      });
+      return false;
+    }
+  };
+
+  return { templates, startPackage };
+}
