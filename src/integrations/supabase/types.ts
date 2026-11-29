@@ -18263,29 +18263,35 @@ export type Database = {
       user_sessions: {
         Row: {
           created_at: string | null
+          device_id: string | null
           device_info: string | null
           id: string
           ip_address: string | null
           is_current: boolean | null
           last_active_at: string | null
+          session_id: string | null
           user_id: string
         }
         Insert: {
           created_at?: string | null
+          device_id?: string | null
           device_info?: string | null
           id?: string
           ip_address?: string | null
           is_current?: boolean | null
           last_active_at?: string | null
+          session_id?: string | null
           user_id: string
         }
         Update: {
           created_at?: string | null
+          device_id?: string | null
           device_info?: string | null
           id?: string
           ip_address?: string | null
           is_current?: boolean | null
           last_active_at?: string | null
+          session_id?: string | null
           user_id?: string
         }
         Relationships: []

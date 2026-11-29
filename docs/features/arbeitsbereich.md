@@ -8,7 +8,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 - Funktionen: **19** in **9** Unterbereichen
 - implementiert: **18**, teilweise: **1**, deaktiviert: **0**, potenziell verwaist: **0**
-- ohne zugeordneten Test: **5**
+- ohne zugeordneten Test: **4**
 - ohne Dokumentationsverweis: **11**
 
 ## Funktionen
@@ -33,7 +33,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `quicknotes.offline` Offline-Synchronisation für Schnellnotizen | Schnellnotizen | fachlich | implementiert | UI | Unit-Test |
 | `quicknotes.manage` Schnellnotizen anlegen, bearbeiten und verlinken | Schnellnotizen | fachlich | implementiert | UI | Selbsttest |
 | `search.global` Globale Suche und Befehlspalette | Suche | fachlich | implementiert | UI | Integrationstest |
-| `platform.auth` Anmeldung und Sitzung | Zugang | sicherheit | implementiert | UI | kein Test |
+| `platform.auth` Anmeldung und Sitzung | Zugang | sicherheit | implementiert | UI | Selbsttest |
 
 ## Unterbereiche
 
@@ -160,6 +160,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `quick-note-lifecycle` | `signout-warning` | Abmelden: Warnung vor Matrix-Schlüssel, Notizen und Tageszetteln | logic | — |
 | `quick-note-lifecycle` | `multi-tab-signout` | Mehr-Tab-Abmeldung: Handshake, Sperrflag und Nachbereitung | logic | — |
 | `quick-note-lifecycle` | `session-end-cleanup` | Sitzungsende ohne Abmeldung: Ablauf und Widerruf räumen auf | logic | — |
+| `quick-note-lifecycle` | `session-identity` | Sitzungen je Supabase-Sitzung statt je User-Agent | logic | — |
 | `quick-note-lifecycle` | `signout-sequence` | Abmelden: erst begrenzt synchronisieren, dann zählen, dann Matrix trennen und immer abmelden | logic | — |
 | `quick-note-lifecycle` | `signout-cleanup-notice` | Abmelden: Reste ausdrücklich melden und erneut bereinigen | logic | — |
 | `quick-note-lifecycle` | `recovery-key-backup` | Matrix-Schlüssel: einmal anzeigen, Kopie bestätigen, sonst warnen | logic | — |
@@ -978,13 +979,13 @@ Ordnet angeheftete Notizen per Ziehen neu und persistiert die Reihenfolge.
 - Keine.
 
 ### `platform.auth` — Anmeldung und Sitzung
-Meldet Benutzer an, stellt die Sitzung wieder her und leitet auf die geschützte Arbeitsfläche weiter.
+Meldet Benutzer an, stellt die Sitzung wieder her und leitet auf die geschützte Arbeitsfläche weiter. Jede Anmeldung ist eine eigene Zeile in `user_sessions`, geschlüsselt über die Supabase-Sitzungskennung `(user_id, session_id)` aus dem Zugriffstoken statt über den User-Agent; ein zusätzlicher Geräte-Identifier (`device_id`, zufällig je Browserprofil) dient nur der Wiedererkennung dieses Browsers. Zwei Rechner mit gleichem User-Agent bleiben damit getrennt, `is_current` gilt nur für die laufende Sitzung (eine neue Anmeldung setzt andere Geräte nicht zurück), und das Abmelden löscht genau die eigene Zeile – ersatzweise über `device_id`, nie über den User-Agent. Altbestände ohne Sitzungskennung werden nicht umgedeutet, sondern als „Ältere Sitzung“ angezeigt und von der 30-Tage-Bereinigung entfernt.
 
 - **Kategorie:** sicherheit
 - **Implementierung:** implementiert
 - **Einbindung:** UI
-- **Testabdeckung:** kein Test
-- **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Testabdeckung:** Selbsttest
+- **Letztes Testergebnis:** bestanden (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `oeffentlich`, `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
 - **Routen:** `/auth`
 - **Frontend-Komponenten:** `src/pages/Auth.tsx`, `src/components/layout`
@@ -994,8 +995,8 @@ Meldet Benutzer an, stellt die Sitzung wieder her und leitet auf die geschützte
 - **Datenbankfunktionen:** —
 - **Tabellen:** `profiles`, `user_sessions`, `user_tenant_memberships`
 - **Abhängigkeiten:** —
-- **Selbsttests:** —
-- **Unit-Tests:** —
+- **Selbsttests:** `quick-note-lifecycle`
+- **Unit-Tests:** `src/features/privacy/sessionIdentity.test.ts`
 - **Integrationstests:** —
 - **Browser-Tests:** —
 - **Dokumentation:** `docs/ci-quality-gates.md`
@@ -1005,10 +1006,16 @@ Meldet Benutzer an, stellt die Sitzung wieder her und leitet auf die geschützte
 - src/pages/Auth.tsx
 - src/hooks/useAuth.tsx
 - src/router/ProtectedRoute.tsx
+- src/features/privacy/sessionIdentity.ts
+- src/features/privacy/sessionIdentity.test.ts
+- src/components/account/ActiveSessionsCard.tsx
+- supabase/migrations/20261129160000_user_sessions_session_identity.sql
 
 **Bekannte Einschränkungen**
 
-- Keine.
+- Der Unique-Index `(user_id, session_id)` und das Löschen der Sitzungszeile sind nur als Regeln geprüft; die Datenbankmigration und ein echter Lauf mit zwei Geräten sind nicht automatisiert getestet.
+- Altbestände ohne `session_id` lassen sich keiner laufenden Sitzung mehr zuordnen; sie verschwinden erst mit der 30-Tage-Bereinigung der Sitzungsliste, nicht beim Abmelden.
+- Trägt ein Zugriffstoken keine Sitzungskennung (sehr altes Token), wird keine Zeile angelegt; die Sitzungsliste zeigt diese Anmeldung dann nicht.
 
 **Offene Prüfpunkte**
 

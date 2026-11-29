@@ -19,11 +19,10 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Prüfkandidat ohne Funktionszuordnung (rpc): reset_matrix_credential_legacy_exposure
 - Prüfkandidat ohne Funktionszuordnung (rpc): storage_folder_uuid
 
-## Funktionen ohne zugeordneten Test (84)
+## Funktionen ohne zugeordneten Test (83)
 
 - `mywork.tabs` — Meine Arbeit – Bereichsnavigation und Einstellungen
 - `mywork.navigation-previews` — Vorschauen für Kalender, Aufgaben, Akten, Chat und Kontakte
-- `platform.auth` — Anmeldung und Sitzung
 - `profile.edit` — Eigenes Profil bearbeiten
 - `mobile.app` — Mobile App (Expo)
 - `tasks.search-filter` — Aufgaben suchen, filtern und sortieren
@@ -411,6 +410,9 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 ### `platform.auth`
 
+- Der Unique-Index `(user_id, session_id)` und das Löschen der Sitzungszeile sind nur als Regeln geprüft; die Datenbankmigration und ein echter Lauf mit zwei Geräten sind nicht automatisiert getestet.
+- Altbestände ohne `session_id` lassen sich keiner laufenden Sitzung mehr zuordnen; sie verschwinden erst mit der 30-Tage-Bereinigung der Sitzungsliste, nicht beim Abmelden.
+- Trägt ein Zugriffstoken keine Sitzungskennung (sehr altes Token), wird keine Zeile angelegt; die Sitzungsliste zeigt diese Anmeldung dann nicht.
 - Der Login ist in den Browser-Smokes öffentlich geprüft, aber ohne echtes Testkonto nicht erfolgreich durchlaufen.
 
 ### `mobile.app`

@@ -938,6 +938,7 @@
             "task_decision_participants"
           ],
           "features": [
+            "platform.auth",
             "privacy.local-data",
             "quicknotes.manage",
             "quicknotes.offline",
@@ -988,6 +989,10 @@
             {
               "id": "session-end-cleanup",
               "label": "Sitzungsende ohne Abmeldung: Ablauf und Widerruf räumen auf"
+            },
+            {
+              "id": "session-identity",
+              "label": "Sitzungen je Supabase-Sitzung statt je User-Agent"
             },
             {
               "id": "signout-sequence",

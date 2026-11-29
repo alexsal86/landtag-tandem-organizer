@@ -217,6 +217,15 @@ export const LOCAL_DATA_RULES: LocalDataRule[] = [
     match: key => key.startsWith("local_write_lock:"),
   },
   {
+    id: "device-identifier",
+    label: "Gerätekennung dieses Browsers (Wiedererkennung)",
+    category: "preference",
+    ownership: "unowned",
+    disposition: "keep",
+    patterns: ["device_id"],
+    match: key => key === "device_id",
+  },
+  {
     id: "supabase-auth-session",
     label: "Supabase-Sitzung",
     category: "secret",

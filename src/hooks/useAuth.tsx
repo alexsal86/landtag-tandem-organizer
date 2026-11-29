@@ -4,7 +4,6 @@ import type {
   User,
 } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
-import type { Database } from "@/integrations/supabase/types";
 import { logAuditEvent, AuditActions } from "@/hooks/useAuditLog";
 import { debugConsole } from "@/utils/debugConsole";
 import { safeRemoveItem } from "@/utils/storage";
@@ -16,6 +15,7 @@ import { lastSessionEndCleanup, noteSessionEndCleanup, planSessionEndCleanup, ru
 import { announceSignOutAcrossTabs } from "@/features/privacy/signOutChannel";
 import { shouldReleaseLocalWritesAfterSignOut } from "@/features/privacy/signOutCoordination";
 import { buildSignOutCleanupReport, cleanupNeedsAttention, retrySignOutCleanupReport, type SignOutCleanupReport } from "@/features/privacy/signOutCleanupReport";
+import { planSessionRemoval, planSessionTracking, readDeviceId, sessionIdFromAccessToken, type SessionIdentity } from "@/features/privacy/sessionIdentity";
 
 interface AuthContextType {
   user: User | null;
@@ -30,107 +30,82 @@ interface AuthContextType {
   dismissSignOutCleanup: () => void;
 }
 
-type UserSessionRow = Pick<Database["public"]["Tables"]["user_sessions"]["Row"], "id">;
-
 type OnAuthStateChangeCallback = (event: string, session: Session | null) => void;
 type GetSessionResult = { data: { session: Session | null }; error: unknown | null };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const isUserSessionRow = (value: unknown): value is UserSessionRow => {
-  if (!value || typeof value !== "object") {
-    return false;
+const sessionIdentityOf = (userId: string, sessionId: string | null): SessionIdentity => ({
+  userId,
+  sessionId,
+  deviceId: readDeviceId(),
+});
+
+/**
+ * Legt die Sitzungszeile dieser Anmeldung an bzw. frischt sie auf.
+ *
+ * Schlüssel ist `(user_id, session_id)` – die Supabase-Sitzung, nicht der
+ * User-Agent. Deshalb teilen sich zwei Rechner mit gleichem User-Agent keine
+ * Zeile mehr, und eine neue Anmeldung setzt **nicht** alle Sitzungen des Kontos
+ * auf „nicht aktuell“: Nur ältere Zeilen desselben Browsers (`device_id`)
+ * verlieren die Markierung, andere Geräte bleiben unberührt.
+ */
+const trackSession = async (userId: string, sessionId: string | null): Promise<void> => {
+  const identity = sessionIdentityOf(userId, sessionId);
+  const plan = planSessionTracking(identity);
+  if (!plan.track || !plan.row) {
+    if (plan.reason === "no-session-id") {
+      debugConsole.warn("Sitzung ohne Sitzungskennung: keine Sitzungszeile angelegt.");
+    }
+    return;
   }
 
-  const candidate = value as Partial<UserSessionRow>;
-  return typeof candidate.id === "string";
-};
-
-const normalizeSessionRows = (value: unknown): UserSessionRow[] => {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-
-  return value.filter(isUserSessionRow);
-};
-
-const normalizeLatestSession = (rows: UserSessionRow[]): UserSessionRow | null => {
-  if (rows.length === 0) {
-    return null;
-  }
-
-  return rows[0] ?? null;
-};
-
-const trackSession = async (userId: string): Promise<void> => {
   try {
-    const deviceInfo = navigator.userAgent;
-
-    const { error: clearExistingError } = await supabase
+    const { error: upsertError } = await supabase
       .from("user_sessions")
-      .update({ is_current: false })
-      .eq("user_id", userId)
-      .eq("is_current", true);
-
-    if (clearExistingError) {
-      throw clearExistingError;
-    }
-
-    const { data: existingRows, error: existingError } = await supabase
-      .from("user_sessions")
-      .select("id")
-      .eq("user_id", userId)
-      .eq("device_info", deviceInfo)
-      .order("last_active_at", { ascending: false })
-      .limit(1)
-      .returns();
-
-    if (existingError) {
-      throw existingError;
-    }
-
-    const sessionRows = normalizeSessionRows(existingRows);
-    const latestSession = normalizeLatestSession(sessionRows);
-
-    if (latestSession) {
-      const { error: updateError } = await supabase
-        .from("user_sessions")
-        .update({ last_active_at: new Date().toISOString(), is_current: true })
-        .eq("id", latestSession.id);
-
-      if (updateError) {
-        throw updateError;
-      }
-
-      return;
-    }
-
-    const { error: insertError } = await supabase.from("user_sessions").insert([
-      {
-        user_id: userId,
-        device_info: deviceInfo,
-        is_current: true,
+      .upsert([{
+        ...plan.row,
+        device_info: navigator.userAgent,
         last_active_at: new Date().toISOString(),
-      },
-    ]);
+      }], { onConflict: "user_id,session_id" });
 
-    if (insertError) {
-      throw insertError;
+    if (upsertError) {
+      throw upsertError;
+    }
+
+    if (identity.deviceId) {
+      const { error: clearError } = await supabase
+        .from("user_sessions")
+        .update({ is_current: false })
+        .eq("user_id", userId)
+        .eq("device_id", identity.deviceId)
+        .neq("session_id", plan.row.session_id);
+
+      if (clearError) {
+        throw clearError;
+      }
     }
   } catch (error: unknown) {
     debugConsole.error("Error tracking session:", error);
   }
 };
 
-const updateLastActive = async (userId: string): Promise<void> => {
+/** Frischt nur die Zeile dieser Sitzung auf (bzw. diesen Browser ohne Kennung). */
+const updateLastActive = async (userId: string, sessionId: string | null): Promise<void> => {
+  const identity = sessionIdentityOf(userId, sessionId);
+  const base = supabase
+    .from("user_sessions")
+    .update({ last_active_at: new Date().toISOString() })
+    .eq("user_id", userId);
+  const scoped = identity.sessionId
+    ? base.eq("session_id", identity.sessionId)
+    : identity.deviceId
+      ? base.eq("device_id", identity.deviceId)
+      : null;
+  if (!scoped) return;
   try {
-    const deviceInfo = navigator.userAgent;
-    await supabase
-      .from("user_sessions")
-      .update({ last_active_at: new Date().toISOString() })
-      .eq("user_id", userId)
-      .eq("device_info", deviceInfo)
-      .eq("is_current", true);
+    const { error } = await scoped;
+    if (error) throw error;
   } catch (error: unknown) {
     debugConsole.error("Error updating last active:", error);
   }
@@ -227,13 +202,15 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
         previousUserId = nextUserId;
         // Eine echte neue Anmeldung hebt die Schreibsperre der letzten Abmeldung auf.
         unlockLocalWrites();
+        const sessionId = sessionIdFromAccessToken(nextSession?.access_token);
         setTimeout((): void => {
-          void trackSession(nextUserId);
+          void trackSession(nextUserId, sessionId);
         }, 0);
       } else if (event === "TOKEN_REFRESHED" && nextUserId) {
         // Just update last_active, don't create new session
+        const sessionId = sessionIdFromAccessToken(nextSession?.access_token);
         setTimeout((): void => {
-          void updateLastActive(nextUserId);
+          void updateLastActive(nextUserId, sessionId);
         }, 0);
       } else if (event === "SIGNED_OUT") {
         const endedUserId = previousUserId;
@@ -266,9 +243,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
       const existingUserId = existingSession?.user?.id;
       if (existingUserId) {
         previousUserId = existingUserId;
-        // On page load/refresh, just update last_active for existing session
+        // Beim Laden/Neuladen die eigene Zeile sichern (falls sie fehlt) und
+        // auffrischen – weiterhin nur für diese Sitzung.
+        const sessionId = sessionIdFromAccessToken(existingSession?.access_token);
         setTimeout((): void => {
-          void updateLastActive(existingUserId);
+          void trackSession(existingUserId, sessionId);
         }, 0);
       }
     });
@@ -298,14 +277,24 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
 
     if (activeUser?.id) {
       try {
-        const { error: deleteSessionError } = await supabase
-          .from("user_sessions")
-          .delete()
-          .eq("user_id", activeUser.id)
-          .eq("device_info", navigator.userAgent);
+        // Genau die Sitzungszeile dieser Anmeldung löschen – nicht jede Zeile
+        // mit demselben User-Agent (das traf auch andere Rechner).
+        const scope = planSessionRemoval({
+          userId: activeUser.id,
+          sessionId: sessionIdFromAccessToken(session?.access_token),
+          deviceId: readDeviceId(),
+        });
+        if (scope.by === "none") {
+          debugConsole.warn("Abmeldung: keine Sitzungszeile zuzuordnen.");
+        } else {
+          const ownedRows = supabase.from("user_sessions").delete().eq("user_id", activeUser.id);
+          const { error: deleteSessionError } = await (scope.by === "session"
+            ? ownedRows.eq("session_id", scope.sessionId)
+            : ownedRows.eq("device_id", scope.deviceId));
 
-        if (deleteSessionError) {
-          throw deleteSessionError;
+          if (deleteSessionError) {
+            throw deleteSessionError;
+          }
         }
       } catch (error: unknown) {
         debugConsole.error("Error removing session:", error);

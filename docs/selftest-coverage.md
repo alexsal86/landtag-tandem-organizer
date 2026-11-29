@@ -4,7 +4,7 @@ _Auto-generiert mit `npm run update:selftest-coverage`._
 
 Quelle: `src/integrations/supabase/types.ts`. Die Angaben beschreiben deklarierte Prüfumfänge, keine erfolgreichen Testläufe und keine Code-Coverage.
 
-Von 373 Tabellen haben 116 ein registriertes Szenario; 4 sind noch nicht eingeordnet. 253 sind befristet ausgenommen, davon 112 als Ausbau offen und 141 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
+Von 372 Tabellen haben 116 ein registriertes Szenario; 4 sind noch nicht eingeordnet. 252 sind befristet ausgenommen, davon 112 als Ausbau offen und 140 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
 
 ## Szenarien
 
@@ -272,7 +272,6 @@ Von 373 Tabellen haben 116 ein registriertes Szenario; 4 sind noch nicht eingeor
 | `map_layers` | Ausgenommen bis 2027-06-30 | — |
 | `map_routes` | Ausstehend bis 2027-03-31 | — |
 | `matrix_bot_logs` | Ausgenommen bis 2027-06-30 | — |
-| `matrix_credentials` | Ausgenommen bis 2027-06-30 | — |
 | `matrix_morning_settings` | Ausgenommen bis 2027-06-30 | — |
 | `matrix_subscriptions` | Ausgenommen bis 2027-06-30 | — |
 | `matrix_widget_callback_requests` | Ausgenommen bis 2027-06-30 | — |

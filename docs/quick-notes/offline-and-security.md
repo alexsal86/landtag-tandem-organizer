@@ -268,6 +268,48 @@ Fehlersammlung, Restmeldung). Nicht geprüft: ein echtes abgelaufenes Token oder
 eine serverseitig widerrufene Sitzung im Browser – der Auslöser ist ein
 Supabase-Ereignis, das kein automatisierter Test erzeugt.
 
+### R1e – Sitzungen je Anmeldung, nicht je User-Agent
+
+`user_sessions` führte als Gerätekennung nur `navigator.userAgent`. Zwei Rechner
+mit derselben Browser- und Systemversion haben denselben User-Agent: Ihre
+Sitzungen landeten in einer Zeile, und das Abmelden löschte mit
+`.eq("device_info", navigator.userAgent)` auch den Eintrag des anderen Rechners.
+Zusätzlich setzte jede neue Anmeldung **alle** Zeilen des Kontos auf
+`is_current = false` – ein angemeldetes Gerät verlor seine Markierung.
+
+Deshalb (`src/features/privacy/sessionIdentity.ts`,
+`supabase/migrations/20261129160000_user_sessions_session_identity.sql`):
+
+- **Schlüssel ist die Supabase-Sitzung.** `session_id` kommt aus dem
+  Zugriffstoken (Claim `session_id`, bei neueren Token `sid`); eindeutig ist
+  `(user_id, session_id)`. Zwei Anmeldungen desselben Browsers sind damit
+  ebenfalls zwei Zeilen. Ohne Sitzungskennung wird **keine** Zeile angelegt:
+  Eine Zeile ohne sie ließe sich beim Abmelden nicht gezielt treffen.
+- **Geräte-Identifier nur zur Wiedererkennung.** `device_id` ist eine zufällige
+  Kennung je Browserprofil (`device_id` in `localStorage`, im Register als
+  `keep` geführt). Sie bleibt nach der Abmeldung erhalten, enthält keine
+  personenbezogenen Daten und dient nur dazu, ältere Zeilen **dieses** Browsers
+  auf „nicht aktuell“ zu setzen oder ohne Sitzungskennung gezielt diesen
+  Browser zu treffen. Der User-Agent bleibt reine Anzeige.
+- **`is_current` gilt nur für die laufende Sitzung.** Beim Anmelden und beim
+  Wiederherstellen wird die eigene Zeile per Upsert gesichert; auf „nicht
+  aktuell“ gesetzt werden nur ältere Zeilen desselben `device_id`, nie die
+  anderer Geräte.
+- **Abmelden löscht genau eine Zeile.** `planSessionRemoval` wählt die eigene
+  `session_id`; nur ohne Sitzungskennung greift ersatzweise `device_id`, sonst
+  wird nichts gelöscht. `global-logout` leert weiterhin bewusst das ganze
+  Konto (serverseitiger Widerruf).
+- **Altbestände.** Vorhandene Zeilen haben keine `session_id`; sie werden nicht
+  nachträglich mit einer erfundenen Kennung versehen, von der 30-Tage-
+  Bereinigung der Sitzungsliste entfernt und in der Oberfläche als „Ältere
+  Sitzung“ gekennzeichnet statt als aktuell.
+
+Geprüft im Selbsttest-Schritt `session-identity` und in
+`src/features/privacy/sessionIdentity.test.ts` (Token-Claim, Gerätekennung,
+Upsert-/Löschbereich, „aktuell“ nur für die eigene Sitzung). Nicht geprüft: der
+Unique-Index und das Löschen in der Datenbank selbst sowie ein echter Lauf mit
+zwei Geräten.
+
 ### R2 – Geteilte und verlorene Geräte
 
 - „Lokale Kopie löschen“ auf `/notes` entfernt Offline-Kopien, wartende

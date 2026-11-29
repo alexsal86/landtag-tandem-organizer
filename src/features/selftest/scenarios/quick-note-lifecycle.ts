@@ -18,6 +18,7 @@ import { buildSignOutCleanupReport, cleanupNeedsAttention, describeCleanupRemain
 import { createHandshake, foreignSignOutDecision, prunePeers, runForeignSignOut, runSignOutAnnouncement, shouldAdoptSignOut, shouldReleaseLocalWritesAfterSignOut, signOutMessage, type SignOutMessage } from "@/features/privacy/signOutCoordination";
 import { localWritesAllowed, lockLocalWrites, unlockLocalWrites } from "@/features/privacy/localWriteLock";
 import { planSessionEndCleanup, runSessionEndCleanup } from "@/features/privacy/sessionEndCleanup";
+import { isCurrentSessionRow, planSessionRemoval, planSessionTracking, readDeviceId, sessionIdFromAccessToken } from "@/features/privacy/sessionIdentity";
 import { performSignOut, prepareSignOut, verifyLocalCleanup } from "@/features/privacy/signOutSequence";
 import { QUICK_NOTE_LIMITS, noteLengthError, planVersionRetention } from "@/features/quick-notes/limits";
 import { NOTE_PAGE_SIZE, appendNotePage, noteCursorOf, parseNoteCursor } from "@/features/quick-notes/pagination";
@@ -574,6 +575,53 @@ export const quickNoteLifecycleScenario: TestScenario = {
             ? "Ein Sitzungsende ohne Abmeldung (abgelaufenes Token, widerrufene Sitzung) setzt Merker und Schreibsperre, trennt Matrix, löscht die lokalen Bestände, prüft sie und meldet Reste; die reguläre Abmeldung und ein bereits aufgeräumtes Ende lösen keinen zweiten Lauf aus."
             : `Sitzungsende-Aufräumen weicht ab: ${failedChecks.join(", ")}.`,
           details: { checks, result, matrixFailed },
+        };
+      },
+    },
+    {
+      id: "session-identity", label: "Sitzungen je Supabase-Sitzung statt je User-Agent", kind: "logic",
+      run: async () => {
+        const user = "8a1c6f6e-selftest-session-id";
+        const sessionA = "1f0c3a7d-selftest-sitzung-a";
+        const sessionB = "2a3b4c5d-selftest-sitzung-b";
+        const b64 = (value: string): string => btoa(value).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+        const token = (payload: unknown): string => `kopf.${b64(JSON.stringify(payload))}.signatur`;
+        // 1. Die Sitzungskennung kommt aus dem Token; ohne sie wird nicht geraten.
+        const parsed = {
+          fromClaim: sessionIdFromAccessToken(token({ sub: user, session_id: sessionA })) === sessionA,
+          fromShortClaim: sessionIdFromAccessToken(token({ sid: sessionB })) === sessionB,
+          withoutClaim: sessionIdFromAccessToken(token({ sub: user })) === null,
+          brokenToken: sessionIdFromAccessToken("kein.jwt") === null && sessionIdFromAccessToken(null) === null,
+        };
+        // 2. Eine Gerätekennung entsteht einmal je Browser und bleibt stabil.
+        const memory: Record<string, string> = {};
+        const storage = { getItem: (key: string) => memory[key] ?? null, setItem: (key: string, value: string) => { memory[key] = value; } };
+        const first = readDeviceId(storage);
+        const second = readDeviceId(storage);
+        // 3. Zwei Rechner mit gleichem User-Agent bleiben zwei Sitzungen: Die
+        //    Zeile trägt die Sitzungskennung, gelöscht wird nur die eigene.
+        const planA = planSessionTracking({ userId: user, sessionId: sessionA, deviceId: first });
+        const planB = planSessionTracking({ userId: user, sessionId: sessionB, deviceId: second });
+        const checks = {
+          ...parsed,
+          deviceIdStable: Boolean(first) && first === second && Boolean(memory.device_id),
+          separateRows: planA.track && planB.track
+            && planA.row?.session_id === sessionA && planB.row?.session_id === sessionB
+            && planA.row?.session_id !== planB.row?.session_id,
+          noRowWithoutSessionId: !planSessionTracking({ userId: user, sessionId: null, deviceId: first }).track,
+          removalScopedToSession: planSessionRemoval({ userId: user, sessionId: sessionA, deviceId: first }).by === "session"
+            && JSON.stringify(planSessionRemoval({ userId: user, sessionId: null, deviceId: first })) === JSON.stringify({ by: "device", deviceId: first }),
+          currentOnlyOwnSession: isCurrentSessionRow({ session_id: sessionA }, { sessionId: sessionA })
+            && !isCurrentSessionRow({ session_id: sessionB }, { sessionId: sessionA }),
+        };
+        const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        const ok = failedChecks.length === 0;
+        return {
+          ok,
+          message: ok
+            ? "Jede Anmeldung ist eine eigene Sitzungszeile über die Supabase-Sitzungskennung; zwei Rechner mit gleichem User-Agent bleiben getrennt, beim Abmelden wird nur die eigene Zeile gelöscht, und nur die laufende Sitzung gilt als aktuell."
+            : `Sitzungsidentität weicht ab: ${failedChecks.join(", ")}.`,
+          details: { checks, planA, planB },
         };
       },
     },

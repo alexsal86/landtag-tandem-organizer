@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { debugConsole } from "@/utils/debugConsole";
 import { useAuth } from "@/hooks/useAuth";
+import { isCurrentSessionRow, sessionIdFromAccessToken } from "@/features/privacy/sessionIdentity";
 import { format, formatDistanceToNow } from "date-fns";
 import { de } from "date-fns/locale";
 import { notify } from "@/lib/notify";
@@ -40,7 +41,10 @@ function parseDeviceInfo(ua: string | null): SessionDeviceDescriptor {
 }
 
 export function ActiveSessionsCard(): React.JSX.Element {
-  const { user } = useAuth();
+  const { user, session } = useAuth();
+  // „Aktuell“ ist die Zeile dieser Supabase-Sitzung – nicht irgendeine Zeile
+  // mit `is_current` oder demselben User-Agent.
+  const currentSessionId = sessionIdFromAccessToken(session?.access_token);
   const [sessions, setSessions] = useState<UserSession[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [loggingOut, setLoggingOut] = useState<boolean>(false);
@@ -64,7 +68,7 @@ export function ActiveSessionsCard(): React.JSX.Element {
 
       const { data, error } = await supabase
         .from("user_sessions")
-        .select("id, device_info, ip_address, last_active_at, created_at, is_current")
+        .select("id, device_info, session_id, device_id, ip_address, last_active_at, created_at, is_current")
         .eq("user_id", user.id)
         .order("last_active_at", { ascending: false })
         .limit(10)
@@ -142,21 +146,26 @@ export function ActiveSessionsCard(): React.JSX.Element {
         {sessions.length === 0 ? (
           <p className="text-sm text-muted-foreground">Keine aktiven Sitzungen gefunden.</p>
         ) : (
-          sessions.map((session: UserSession) => {
-            const device = parseDeviceInfo(session.device_info);
+          sessions.map((sessionRow: UserSession) => {
+            const device = parseDeviceInfo(sessionRow.device_info);
             const DeviceIcon = device.icon;
-            const lastActiveAt = session.last_active_at ? new Date(session.last_active_at) : null;
-            const createdAt = session.created_at ? new Date(session.created_at) : null;
+            const lastActiveAt = sessionRow.last_active_at ? new Date(sessionRow.last_active_at) : null;
+            const createdAt = sessionRow.created_at ? new Date(sessionRow.created_at) : null;
 
             return (
-              <div key={session.id} className="flex items-center gap-3 p-3 rounded-lg border bg-muted/30">
+              <div key={sessionRow.id} className="flex items-center gap-3 p-3 rounded-lg border bg-muted/30">
                 <DeviceIcon className="h-5 w-5 text-muted-foreground shrink-0" />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-medium">{device.label}</span>
-                    {session.is_current && (
+                    {isCurrentSessionRow(sessionRow, { sessionId: currentSessionId }) && (
                       <Badge variant="secondary" className="text-xs">
                         Aktuelle Sitzung
+                      </Badge>
+                    )}
+                    {!sessionRow.session_id && (
+                      <Badge variant="outline" className="text-xs">
+                        Ältere Sitzung
                       </Badge>
                     )}
                   </div>

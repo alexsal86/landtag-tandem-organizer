@@ -16,14 +16,14 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | Deaktiviert | 0 |
 | Potenziell verwaist | 0 |
 | Prüfkandidaten (offene Punkte) | 55 |
-| Funktionen mit Selbsttest | 158 |
-| Funktionen mit Unit-Test | 75 |
+| Funktionen mit Selbsttest | 159 |
+| Funktionen mit Unit-Test | 76 |
 | Funktionen mit Integrationstest | 7 |
 | Funktionen mit Browser-Test | 4 |
 | Funktionen mit Security-Test | 1 |
-| Funktionen ohne zugeordneten Test | 84 |
+| Funktionen ohne zugeordneten Test | 83 |
 | Funktionen ohne Dokumentationsverweis | 174 |
-| Funktionen mit bekannten Einschränkungen | 112 |
+| Funktionen mit bekannten Einschränkungen | 113 |
 | Nicht nachweisbar eingebundene Funktionen | 1 |
 | Technische Zuordnungen | 1532 |
 
@@ -39,7 +39,7 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | [Externe Schnittstellen](./schnittstellen.md) | 7 | 10 | 10 | 6 | 5 |
 | [Jour fixe, Dossiers & Themen](./organisation.md) | 5 | 19 | 18 | 10 | 16 |
 | [Kontakte & Netzwerk](./kontakte.md) | 10 | 16 | 16 | 0 | 12 |
-| [Meine Arbeit & Benachrichtigungen](./arbeitsbereich.md) | 9 | 19 | 18 | 5 | 11 |
+| [Meine Arbeit & Benachrichtigungen](./arbeitsbereich.md) | 9 | 19 | 18 | 4 | 11 |
 | [Mitarbeit, Personal & Zeit](./mitarbeit.md) | 5 | 20 | 20 | 3 | 14 |
 | [Redaktion, News & Chat](./kommunikation.md) | 5 | 14 | 14 | 11 | 9 |
 | [Termine, Anfragen & Briefings](./termine.md) | 8 | 17 | 17 | 4 | 11 |
@@ -87,13 +87,13 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 
 | Abdeckung | Funktionen |
 |---|---:|
-| Selbsttest | 135 |
+| Selbsttest | 136 |
 | Unit-Test | 43 |
 | Integrationstest | 5 |
 | Browser-Test | 0 |
 | Security-Test | 1 |
 | teilweise | 17 |
-| kein Test | 84 |
+| kein Test | 83 |
 | ungeprüft | 0 |
 
 ## Konsistenz

@@ -217,7 +217,6 @@
   "map_layers",
   "map_routes",
   "matrix_bot_logs",
-  "matrix_credentials",
   "matrix_morning_settings",
   "matrix_subscriptions",
   "matrix_widget_callback_requests",

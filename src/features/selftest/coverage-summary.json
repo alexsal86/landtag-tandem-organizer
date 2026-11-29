@@ -2,12 +2,12 @@
   "schemaVersion": 2,
   "source": "src/integrations/supabase/types.ts",
   "counts": {
-    "total": 373,
+    "total": 372,
     "scenario": 116,
     "deferred": 112,
-    "excluded": 141,
+    "excluded": 140,
     "missing": 4,
-    "exceptions": 253
+    "exceptions": 252
   },
   "exceptionGroups": [
     {
@@ -4285,15 +4285,6 @@
       }
     },
     {
-      "table": "matrix_credentials",
-      "status": "excluded",
-      "scenarios": [],
-      "exception": {
-        "kind": "excluded",
-        "expiresOn": "2027-06-30"
-      }
-    },
-    {
       "table": "matrix_morning_settings",
       "status": "excluded",
       "scenarios": [],
@@ -5925,6 +5916,7 @@
     }
   ],
   "errors": [
+    "Ausnahme für unbekannte Tabelle: matrix_credentials",
     "Neue Tabelle ohne Einordnung: ministry_history_changes",
     "Neue Tabelle ohne Einordnung: ministry_history_entries",
     "Neue Tabelle ohne Einordnung: ministry_history_lines",
