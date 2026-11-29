@@ -144,7 +144,12 @@ einen **eigenen** BroadcastChannel `landtagsos:signout` (nicht den Notiz-Kanal):
 - **Sperrflag.** `src/features/privacy/localWriteLock.ts` hält die Sperre im
   Modul und zusätzlich in `sessionStorage` (`local_write_lock:<userId>`, pro Tab,
   kein Geheimnis). Sie überlebt ein Neuladen mitten in der Abmeldung und wird
-  nur durch eine echte neue Anmeldung (`SIGNED_IN`) aufgehoben. Geprüft wird sie
+  durch eine echte neue Anmeldung (`SIGNED_IN`) aufgehoben oder wenn die
+  Abmeldung nach der Bestätigung scheitert: Dann lebt die Sitzung weiter, und
+  der Tab gibt Sperre und Merker sofort wieder frei
+  (`shouldReleaseLocalWritesAfterSignOut`) – sonst würde er still keine
+  Entwürfe und Tageszettel mehr speichern. Ein unbekannter Ausgang bleibt
+  gesperrt, weil bereits gelöscht worden sein könnte. Geprüft wird sie
   in den zentralen Schreibern: `safeSetItem`/`safeStringify`, Offline-Kopien und
   Ausgangskorb der Notizen, Tageszettel-Cache, Notiz-, Büro-Feedback- und
   Wahlkreis-Entwürfe, eigener Benachrichtigungston und die Matrix-Zuordnung samt
@@ -163,6 +168,10 @@ keine Bestätigungen; dann trägt allein der Merker die Nachbereinigung. Ein
 abgestürzter Tab kann nicht bestätigen – die Abmeldung wartet nur das Zeitlimit.
 Eine Sperre in einem Tab, der nie wieder aktiv wird, bleibt bis zum Schließen
 des Tabs bestehen; das ist gewollt, weil dieser Tab nichts mehr schreiben darf.
+Ein Abmelde-Ereignis wird nicht zurückgenommen: Haben andere Tabs bereits
+gesperrt, bleibt ihre Sperre bis zu ihrer nächsten echten Anmeldung bestehen,
+auch wenn die Abmeldung danach scheitert; nur der abmeldende Tab gibt sie
+selbst frei.
 Die Regeln sind im Selbsttest-Schritt `multi-tab-signout` und in
 `src/features/privacy/signOutCoordination.test.ts` geprüft; der echte
 Kanal-Handshake zwischen zwei Tabs ist nicht automatisiert geprüft.
@@ -250,7 +259,7 @@ Bereinigung (Abmeldung und „Lokale Kopie löschen“) entfernt deshalb auch:
 | Heutige Notiz-Nachfassungen | `quick-note-follow-ups:<userId>:<tenantId>:<tag>` | Werden entfernt; die Nachfassungen sind nur eine Tageshilfe. |
 | Selbsttest-Berichte | `selftest:runs:v2:<tenantId>:<userId>` | Enthalten Prüfnamen und Fehlermeldungen. Werden entfernt. |
 | Abmelde-Merker | `local_data_signout:<userId>` | Kein Geheimnis, nur ein Zeitstempel. Bleibt absichtlich liegen (max. 24 h), damit schlafende Tabs die Abmeldung nachholen können (R1c). |
-| Schreibsperre (pro Tab) | `local_write_lock:<userId>` in `sessionStorage` | Kein Geheimnis, nur Grund und Zeitpunkt. Bleibt bis zur nächsten echten Anmeldung; verhindert, dass ein Tab nach der Bereinigung weiter schreibt (R1c). |
+| Schreibsperre (pro Tab) | `local_write_lock:<userId>` in `sessionStorage` | Kein Geheimnis, nur Grund und Zeitpunkt. Bleibt bis zur nächsten echten Anmeldung oder bis die Abmeldung scheitert; verhindert, dass ein Tab nach der Bereinigung weiter schreibt (R1c). |
 
 Regeln und Grenzen:
 

@@ -11,9 +11,9 @@ import type { QuickNote } from "@/features/quick-notes/types";
 import type { NoteWrite } from "@/features/quick-notes/storage";
 import { overlayWrites } from "@/features/quick-notes/overlay";
 import { summarizeNoteSync } from "@/features/quick-notes/syncStatus";
-import { LOCAL_DATA_DYNAMIC_KEY_SITES, LOCAL_DATA_RULES, LOCAL_DATA_STORES, classifyLocalDataKey, countPendingDaySlips, localDataIdentity, matchesLocalDataPattern, matrixCryptoStoreNames, matrixRecoveryConfirmationKey, matrixRecoveryKeyBackupState, planLocalDataPurge, planSignOutWarning, recoveryPassphraseError, storedLocalDataCleanupTargets } from "@/features/privacy/localData";
+import { LOCAL_DATA_DYNAMIC_KEY_SITES, LOCAL_DATA_RULES, LOCAL_DATA_STORES, classifyLocalDataKey, clearLocalSignOutMarker, countPendingDaySlips, localDataIdentity, localSignOutMarker, markLocalSignOut, matchesLocalDataPattern, matrixCryptoStoreNames, matrixRecoveryConfirmationKey, matrixRecoveryKeyBackupState, planLocalDataPurge, planSignOutWarning, recoveryPassphraseError, storedLocalDataCleanupTargets } from "@/features/privacy/localData";
 import { flushLocalChanges, registerLocalFlush } from "@/features/privacy/localSync";
-import { createHandshake, prunePeers, runSignOutAnnouncement, shouldAdoptSignOut, signOutMessage, type SignOutMessage } from "@/features/privacy/signOutCoordination";
+import { createHandshake, prunePeers, runSignOutAnnouncement, shouldAdoptSignOut, shouldReleaseLocalWritesAfterSignOut, signOutMessage, type SignOutMessage } from "@/features/privacy/signOutCoordination";
 import { localWritesAllowed, lockLocalWrites, unlockLocalWrites } from "@/features/privacy/localWriteLock";
 import { performSignOut, prepareSignOut, verifyLocalCleanup } from "@/features/privacy/signOutSequence";
 import { QUICK_NOTE_LIMITS, noteLengthError, planVersionRetention } from "@/features/quick-notes/limits";
@@ -450,6 +450,22 @@ export const quickNoteLifecycleScenario: TestScenario = {
         const blockedWhileLocked = !localWritesAllowed();
         unlockLocalWrites();
         const allowedAfter = localWritesAllowed();
+        // 6. Gescheiterte Abmeldung: Die Sitzung lebt weiter, also fallen Sperre
+        //    und Merker dieses Tabs wieder; eine beendete Sitzung behält sie.
+        lockLocalWrites(user, "Selbsttest gescheiterte Abmeldung");
+        markLocalSignOut(user, 4711);
+        const releaseRules = {
+          keepWhenEnded: !shouldReleaseLocalWritesAfterSignOut({ sessionEnded: true, signOutFailed: false }),
+          keepWhenUnknown: !shouldReleaseLocalWritesAfterSignOut({ sessionEnded: false, signOutFailed: false }),
+          releaseWhenFailed: shouldReleaseLocalWritesAfterSignOut({ sessionEnded: false, signOutFailed: true }),
+        };
+        if (releaseRules.releaseWhenFailed) {
+          clearLocalSignOutMarker(user);
+          unlockLocalWrites();
+        }
+        const lockReleasedAfterFailure = localWritesAllowed() && localSignOutMarker(user) === null;
+        unlockLocalWrites();
+        clearLocalSignOutMarker(user);
         const checks = {
           ...messages,
           selfIgnored,
@@ -460,13 +476,15 @@ export const quickNoteLifecycleScenario: TestScenario = {
           confirmationEndsWait: confirmed.acknowledged.join(",") === "tab-a" && confirmed.timedOut.length === 0 && listener === null,
           adoptRules: adopt.fromThisSession && adopt.fromBeforeSession && adopt.withoutMarker && adopt.tooOld,
           lockBlocksWrites: allowedBefore && blockedWhileLocked && allowedAfter,
+          failedSignOutReleasesLock: releaseRules.keepWhenEnded && releaseRules.keepWhenUnknown
+            && releaseRules.releaseWhenFailed && lockReleasedAfterFailure,
         };
         const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
         const ok = failedChecks.length === 0;
         return {
           ok,
           message: ok
-            ? "Die Mehr-Tab-Abmeldung prüft Meldungen, wartet begrenzt auf Bestätigungen, fährt bei stummen Tabs fort, holt verpasste Abmeldungen nach und sperrt lokale Schreiber bis zur Aufhebung."
+            ? "Die Mehr-Tab-Abmeldung prüft Meldungen, wartet begrenzt auf Bestätigungen, fährt bei stummen Tabs fort, holt verpasste Abmeldungen nach, sperrt lokale Schreiber bis zur Aufhebung und gibt die Sperre nach einer gescheiterten Abmeldung wieder frei."
             : `Mehr-Tab-Abmeldung weicht ab: ${failedChecks.join(", ")}.`,
           details: { checks, silent, confirmed },
         };

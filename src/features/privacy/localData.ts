@@ -686,6 +686,21 @@ export function localSignOutMarker(userId: string): number | null {
   }
 }
 
+/**
+ * Entfernt den Merker dieses Kontos. Nötig, wenn die Abmeldung nach der
+ * Bestätigung scheitert: Dann lebt die Sitzung weiter, und weder dieser Tab
+ * noch Nachzügler dürfen die Reste als abgemeldet nachbereinigen.
+ */
+export function clearLocalSignOutMarker(userId: string): boolean {
+  if (!userId) return false;
+  try {
+    localStorage.removeItem(`${LOCAL_SIGN_OUT_MARKER_PREFIX}${userId}`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Entfernt einen Merker, der älter als die Nachholfrist ist. */
 export function clearStaleLocalSignOutMarker(userId: string, now = Date.now(), ttlMs = 24 * 60 * 60 * 1000): boolean {
   const at = localSignOutMarker(userId);

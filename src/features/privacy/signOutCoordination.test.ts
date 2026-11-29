@@ -5,13 +5,14 @@ import {
   prunePeers,
   runSignOutAnnouncement,
   shouldAdoptSignOut,
+  shouldReleaseLocalWritesAfterSignOut,
   signOutAckMessage,
   signOutBeginMessage,
   signOutHelloMessage,
   signOutMessage,
   type SignOutMessage,
 } from "./signOutCoordination";
-import { localSignOutMarker, markLocalSignOut } from "./localData";
+import { clearLocalSignOutMarker, localSignOutMarker, markLocalSignOut } from "./localData";
 import {
   localWritesAllowed,
   lockLocalWrites,
@@ -125,6 +126,32 @@ describe("Sperrflag für lokale Schreiber", () => {
     expect(restoreLocalWriteLock(USER)).toMatchObject({ userId: USER, reason: "Abmeldung läuft" });
     unlockLocalWrites();
     expect(localWritesAllowed()).toBe(true);
+    expect(restoreLocalWriteLock(USER)).toBeNull();
+  });
+});
+
+describe("gescheiterte Abmeldung", () => {
+  afterEach(() => {
+    unlockLocalWrites();
+    clearLocalSignOutMarker(USER);
+  });
+
+  it("gibt Sperre und Merker frei, solange die Sitzung weiterlebt", () => {
+    // Eine beendete Sitzung behält die Sperre bis zur nächsten Anmeldung.
+    expect(shouldReleaseLocalWritesAfterSignOut({ sessionEnded: true, signOutFailed: false })).toBe(false);
+    // Unbekannter Ausgang bleibt gesperrt: es könnte bereits gelöscht sein.
+    expect(shouldReleaseLocalWritesAfterSignOut({ sessionEnded: false, signOutFailed: false })).toBe(false);
+
+    lockLocalWrites(USER, "Abmeldung läuft");
+    markLocalSignOut(USER, 4711);
+    const release = shouldReleaseLocalWritesAfterSignOut({ sessionEnded: false, signOutFailed: true });
+    expect(release).toBe(true);
+    if (release) {
+      clearLocalSignOutMarker(USER);
+      unlockLocalWrites();
+    }
+    expect(localWritesAllowed()).toBe(true);
+    expect(localSignOutMarker(USER)).toBeNull();
     expect(restoreLocalWriteLock(USER)).toBeNull();
   });
 });

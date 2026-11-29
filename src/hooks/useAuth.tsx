@@ -9,10 +9,11 @@ import { logAuditEvent, AuditActions } from "@/hooks/useAuditLog";
 import { debugConsole } from "@/utils/debugConsole";
 import { safeRemoveItem } from "@/utils/storage";
 import { purgeLocalUserData } from "@/features/privacy/localCleanup";
-import { listLocalDataKeys, matrixCryptoStoreNames } from "@/features/privacy/localData";
+import { clearLocalSignOutMarker, listLocalDataKeys, matrixCryptoStoreNames } from "@/features/privacy/localData";
 import { disconnectMatrixForSignOut, performSignOut } from "@/features/privacy/signOutSequence";
 import { unlockLocalWrites } from "@/features/privacy/localWriteLock";
 import { announceSignOutAcrossTabs } from "@/features/privacy/signOutChannel";
+import { shouldReleaseLocalWritesAfterSignOut } from "@/features/privacy/signOutCoordination";
 
 interface AuthContextType {
   user: User | null;
@@ -236,40 +237,63 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
     // Mehr-Tab-Abmeldung: eigene Schreiber sperren, Merker setzen und die
     // anderen Tabs bitten, ihre Schreiber anzuhalten und Matrix zu trennen.
     // Ein stummer Tab hält die Abmeldung nur bis zum Zeitlimit auf.
-    const announcement = await announceSignOutAcrossTabs(activeUser?.id ?? "").catch(() => null);
-    if (announcement?.timedOut.length) {
-      debugConsole.warn("Abmeldung: keine Bestätigung von Tab(s)", announcement.timedOut.join(", "));
-    }
+    //
+    // Scheitert die Abmeldung danach, lebt die Sitzung weiter: Sperre und
+    // Merker dieses Tabs werden im `finally` wieder freigegeben, sonst
+    // speichert der Tab still keine Entwürfe und Tageszettel mehr. Nur eine
+    // wirklich beendete Sitzung lässt die Sperre bis zur nächsten Anmeldung
+    // stehen.
+    let sessionEnded = false;
+    let signOutFailed = false;
+    try {
+      const announcement = await announceSignOutAcrossTabs(activeUser?.id ?? "").catch(() => {
+        signOutFailed = true;
+        return null;
+      });
+      if (announcement?.timedOut.length) {
+        debugConsole.warn("Abmeldung: keine Bestätigung von Tab(s)", announcement.timedOut.join(", "));
+      }
 
-    const before = listLocalDataKeys();
-    // Nur wenn dieses Konto Matrix nutzt (Zuordnung vorhanden), gehört der
-    // geräteweite Schlüsselspeicher zu ihm und wird gelöscht.
-    const usesMatrix = Boolean(activeUser?.id) && before.some(
-      key => key.startsWith("matrix_owner:") && key.endsWith(`:${activeUser?.id}`),
-    );
-    const result = await performSignOut({
-      userId: activeUser?.id ?? "",
-      before,
-      disconnectMatrix: disconnectMatrixForSignOut,
-      purge: async () => {
-        if (!activeUser?.id) return { matrixStores: 0 };
-        const cleanup = await purgeLocalUserData(activeUser.id);
-        return { notesError: cleanup.notesError, matrixStores: cleanup.matrixStores };
-      },
-      endSession: async () => {
-        const { error } = await supabase.auth.signOut({ scope: "local" });
-        if (error) throw error;
-      },
-      expectedMatrixStores: usesMatrix ? matrixCryptoStoreNames().length : 0,
-    });
-    if (result.matrixError) {
-      debugConsole.warn("Matrix konnte nicht sauber getrennt werden:", result.matrixError);
-    }
-    for (const problem of result.problems) {
-      debugConsole.warn("Abmeldung:", problem);
-    }
-    if (result.sessionError) {
-      throw new Error(result.sessionError);
+      const before = listLocalDataKeys();
+      // Nur wenn dieses Konto Matrix nutzt (Zuordnung vorhanden), gehört der
+      // geräteweite Schlüsselspeicher zu ihm und wird gelöscht.
+      const usesMatrix = Boolean(activeUser?.id) && before.some(
+        key => key.startsWith("matrix_owner:") && key.endsWith(`:${activeUser?.id}`),
+      );
+      const result = await performSignOut({
+        userId: activeUser?.id ?? "",
+        before,
+        disconnectMatrix: disconnectMatrixForSignOut,
+        purge: async () => {
+          if (!activeUser?.id) return { matrixStores: 0 };
+          const cleanup = await purgeLocalUserData(activeUser.id);
+          return { notesError: cleanup.notesError, matrixStores: cleanup.matrixStores };
+        },
+        endSession: async () => {
+          const { error } = await supabase.auth.signOut({ scope: "local" });
+          if (error) throw error;
+        },
+        expectedMatrixStores: usesMatrix ? matrixCryptoStoreNames().length : 0,
+      });
+      if (result.matrixError) {
+        debugConsole.warn("Matrix konnte nicht sauber getrennt werden:", result.matrixError);
+      }
+      for (const problem of result.problems) {
+        debugConsole.warn("Abmeldung:", problem);
+      }
+      sessionEnded = result.sessionEnded && !result.sessionError;
+      if (result.sessionError) {
+        throw new Error(result.sessionError);
+      }
+    } catch (error: unknown) {
+      signOutFailed = true;
+      throw error;
+    } finally {
+      if (shouldReleaseLocalWritesAfterSignOut({ sessionEnded, signOutFailed })) {
+        if (activeUser?.id) clearLocalSignOutMarker(activeUser.id);
+        unlockLocalWrites();
+        debugConsole.warn("Abmeldung fehlgeschlagen: lokale Schreibsperre wieder freigegeben.");
+      }
     }
   };
 

@@ -143,6 +143,25 @@ export function shouldAdoptSignOut(input: {
   return input.markerAt >= input.sessionStartedAt;
 }
 
+/**
+ * Darf die Schreibsperre nach der Abmeldung fallen?
+ *
+ * Scheitert die Abmeldung nach der Bestätigung – etwa weil das Beenden der
+ * Sitzung nicht durchgeht –, lebt die Sitzung weiter. Dann muss die Sperre
+ * dieses Tabs samt Merker wieder frei werden, sonst speichert der Tab still
+ * keine Entwürfe und Tageszettel mehr, obwohl der Nutzer angemeldet bleibt.
+ * Eine wirklich beendete Sitzung behält die Sperre bis zur nächsten echten
+ * Anmeldung. Unbekannter Ausgang (kein Fehler, aber keine beendete Sitzung)
+ * behält sie ebenfalls: Es könnte bereits gelöscht worden sein.
+ */
+export function shouldReleaseLocalWritesAfterSignOut(input: {
+  sessionEnded: boolean;
+  signOutFailed: boolean;
+}): boolean {
+  if (input.sessionEnded) return false;
+  return input.signOutFailed;
+}
+
 export type SignOutAnnouncement = HandshakeResult & {
   /** `false`, wenn der Browser keinen BroadcastChannel hat. */
   supported: boolean;
