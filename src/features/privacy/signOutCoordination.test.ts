@@ -1,7 +1,9 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createHandshake,
+  foreignSignOutDecision,
   knownPeerIds,
+  runForeignSignOut,
   prunePeers,
   runSignOutAnnouncement,
   shouldAdoptSignOut,
@@ -13,7 +15,9 @@ import {
   type SignOutMessage,
 } from "./signOutCoordination";
 import { clearLocalSignOutMarker, localSignOutMarker, markLocalSignOut } from "./localData";
+import { announceSignOutAcrossTabs, resetSignOutChannel, signOutMarkerMessage, startSignOutChannel } from "./signOutChannel";
 import {
+  localWriteLockState,
   localWritesAllowed,
   lockLocalWrites,
   restoreLocalWriteLock,
@@ -98,6 +102,88 @@ describe("Handshake", () => {
     expect(announcement.timedOut).toEqual([]);
     expect(handler).toBeNull(); // Zuhörer werden wieder abgemeldet
   });
+
+  it("unterscheidet übersprungene und fehlgeschlagene Bestätigungen", () => {
+    const handshake = createHandshake({ tabId: "tab-a", peers: ["tab-b", "tab-c"], timeoutMs: 100, startedAt: 0 });
+    handshake.ack("tab-b", 10, "skipped");
+    handshake.ack("tab-c", 20, "failed");
+    const result = handshake.result(50);
+    expect(result.acknowledged).toEqual([]);
+    expect(result.skipped).toEqual(["tab-b"]);
+    expect(result.failed).toEqual(["tab-c"]);
+    expect(result.timedOut).toEqual([]);
+    expect(handshake.complete()).toBe(true); // geantwortet, nur nicht erfolgreich
+  });
+});
+
+describe("fremde Abmeldung im eigenen Tab", () => {
+  const cases: Array<[string, string | null, boolean, string]> = [
+    ["gleiches Konto", USER, true, "own-account"],
+    ["anderes Konto", "02b1c4f2-1111-4a2a-8f5e-0b7a1c9d2e3f", false, "different-account"],
+    ["niemand angemeldet", null, false, "no-session"],
+  ];
+
+  it("übernimmt nur die Abmeldung des eigenen Kontos", () => {
+    for (const [name, ownUserId, handle, reason] of cases) {
+      const decision = foreignSignOutDecision({ messageUserId: USER, ownUserId });
+      expect({ name, handle: decision.handle, reason: decision.reason }).toEqual({ name, handle, reason });
+    }
+  });
+
+  it("lässt ein fremdes Konto unangetastet", async () => {
+    const calls: string[] = [];
+    const outcome = await runForeignSignOut({
+      messageUserId: USER,
+      ownUserId: "02b1c4f2-1111-4a2a-8f5e-0b7a1c9d2e3f",
+      lockWrites: () => { calls.push("lock"); },
+      disconnectMatrix: async () => { calls.push("matrix"); },
+      purgeLocal: async () => { calls.push("purge"); },
+      endSession: async () => { calls.push("session"); },
+    });
+    expect(calls).toEqual([]);
+    expect(outcome).toMatchObject({ handled: false, reason: "different-account", ack: "skipped" });
+    expect(outcome.errors).toEqual([]);
+  });
+
+  it("sperrt vor dem Trennen, räumt und beendet die eigene Sitzung", async () => {
+    const calls: string[] = [];
+    const outcome = await runForeignSignOut({
+      messageUserId: USER,
+      ownUserId: USER,
+      lockWrites: id => { calls.push(`lock:${id}`); },
+      disconnectMatrix: async () => { calls.push("matrix"); },
+      purgeLocal: async () => { calls.push("purge"); },
+      endSession: async () => { calls.push("session"); },
+    });
+    expect(calls).toEqual([`lock:${USER}`, "matrix", "purge", "session"]);
+    expect(outcome).toMatchObject({
+      handled: true,
+      reason: "own-account",
+      locked: true,
+      matrixDisconnected: true,
+      purged: true,
+      sessionEnded: true,
+      ack: "ok",
+    });
+    expect(outcome.errors).toEqual([]);
+  });
+
+  it("sammelt Fehler und bestätigt sie, ohne die Sitzungsbeendigung zu überspringen", async () => {
+    const calls: string[] = [];
+    const outcome = await runForeignSignOut({
+      messageUserId: USER,
+      ownUserId: USER,
+      lockWrites: () => { calls.push("lock"); },
+      disconnectMatrix: async () => { calls.push("matrix"); throw new Error("kein Netz"); },
+      purgeLocal: async () => { calls.push("purge"); },
+      endSession: async () => { calls.push("session"); },
+    });
+    expect(calls).toEqual(["lock", "matrix", "purge", "session"]);
+    expect(outcome.ack).toBe("failed");
+    expect(outcome.sessionEnded).toBe(true);
+    expect(outcome.errors).toHaveLength(1);
+    expect(outcome.errors[0]).toContain("Matrix nicht getrennt");
+  });
 });
 
 describe("verpasste Abmeldung nachholen", () => {
@@ -116,6 +202,53 @@ describe("verpasste Abmeldung nachholen", () => {
   });
 });
 
+describe("Ersatzlösung ohne BroadcastChannel", () => {
+  afterEach(() => {
+    resetSignOutChannel();
+    unlockLocalWrites();
+    clearLocalSignOutMarker(USER);
+    vi.unstubAllGlobals();
+  });
+
+  it("liest nur echte Abmelde-Merker", () => {
+    expect(signOutMarkerMessage(`local_data_signout:${USER}`, "1700000000000")).toMatchObject({ userId: USER, at: 1_700_000_000_000 });
+    expect(signOutMarkerMessage("theme", "1700000000000")).toBeNull();
+    expect(signOutMarkerMessage("local_data_signout:", "1700000000000")).toBeNull();
+    expect(signOutMarkerMessage(`local_data_signout:${USER}`, "nie")).toBeNull();
+    expect(signOutMarkerMessage(`local_data_signout:${USER}`, null)).toBeNull();
+  });
+
+  it("setzt Merker und dieselbe Schreibsperre auch ohne Kanal", async () => {
+    vi.stubGlobal("BroadcastChannel", undefined);
+    resetSignOutChannel();
+    const announcement = await announceSignOutAcrossTabs(USER);
+    expect(announcement.supported).toBe(false);
+    expect(localSignOutMarker(USER)).not.toBeNull();
+    expect(localWritesAllowed()).toBe(false);
+  });
+
+  it("übernimmt die Abmeldung aus dem Merker-Schreibvorgang eines anderen Tabs", async () => {
+    vi.stubGlobal("BroadcastChannel", undefined);
+    resetSignOutChannel();
+    const handled: string[] = [];
+    startSignOutChannel({
+      onForeignAnnounce: message => { handled.push(message.userId); return { handled: true, ack: "ok" }; },
+    });
+    const dispatch = (key: string, newValue: string) => {
+      window.dispatchEvent(new StorageEvent("storage", { key, newValue, storageArea: window.localStorage }));
+    };
+    const marker = String(Date.now());
+    dispatch(`local_data_signout:${USER}`, marker);
+    await new Promise<void>(resolve => { setTimeout(resolve, 0); });
+    expect(handled).toEqual([USER]);
+    // Fremde Schlüssel und derselbe Merker noch einmal lösen nichts aus.
+    dispatch("theme", "dark");
+    dispatch(`local_data_signout:${USER}`, marker);
+    await new Promise<void>(resolve => { setTimeout(resolve, 0); });
+    expect(handled).toEqual([USER]);
+  });
+});
+
 describe("Sperrflag für lokale Schreiber", () => {
   afterEach(() => unlockLocalWrites());
 
@@ -124,6 +257,12 @@ describe("Sperrflag für lokale Schreiber", () => {
     lockLocalWrites(USER, "Abmeldung läuft");
     expect(localWritesAllowed()).toBe(false);
     expect(restoreLocalWriteLock(USER)).toMatchObject({ userId: USER, reason: "Abmeldung läuft" });
+
+    // Ein Kontowechsel übernimmt die Sperre des vorherigen Kontos nicht.
+    expect(localWriteLockState()?.userId).toBe(USER);
+    expect(restoreLocalWriteLock("02b1c4f2-1111-4a2a-8f5e-0b7a1c9d2e3f")).toBeNull();
+    expect(localWritesAllowed()).toBe(true);
+
     unlockLocalWrites();
     expect(localWritesAllowed()).toBe(true);
     expect(restoreLocalWriteLock(USER)).toBeNull();

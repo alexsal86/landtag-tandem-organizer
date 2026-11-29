@@ -166,12 +166,31 @@ einen **eigenen** BroadcastChannel `landtagsos:signout` (nicht den Notiz-Kanal):
 
 - **Anwesenheit.** Jeder Tab meldet sich beim Start, alle 6 s und beim
   Sichtbarwerden (`signout-hello`). Tabs ohne Meldung seit 12 s gelten als weg.
-- **Handshake.** Der abmeldende Tab schreibt zuerst den Merker (unten), sperrt
-  seine eigenen Schreiber und meldet `signout-begin`. Die anderen Tabs sperren
-  sofort ihre Schreiber, trennen Matrix über dieselbe awaited Funktion wie die
-  eigene Abmeldung und senden danach `signout-ack`. Der abmeldende Tab wartet
-  höchstens 700 ms auf Bestätigungen und fährt auch dann fort, wenn ein Tab
-  stumm bleibt (`src/features/privacy/signOutCoordination.ts`).
+- **Kontozuordnung.** Jeder empfangende Tab prüft zuerst
+  `foreignSignOutDecision`: Betrifft die Abmeldung sein eigenes Konto? Ist dort
+  niemand angemeldet oder ein anderes Konto, bleibt alles unangetastet – keine
+  Sperre, kein Trennen, keine Sitzungsbeendigung; der Tab bestätigt `skipped`.
+  Sonst würde die Abmeldung des einen Kontos ein fremdes Konto im selben
+  Browserprofil lahmlegen.
+- **Ablauf im fremden Tab.** Der abmeldende Tab schreibt zuerst den Merker
+  (unten), sperrt seine eigenen Schreiber und meldet `signout-begin`. Die
+  anderen Tabs durchlaufen `runForeignSignOut` in fester Reihenfolge: Sperre
+  setzen (synchron, vor jedem `await`, damit kein Tipp-Event dazwischen
+  schreibt), Matrix über dieselbe awaited Funktion wie die eigene Abmeldung
+  trennen, eigene Reste räumen, **eigene Sitzung beenden** – sonst bliebe der
+  Tab angemeldet, obwohl das Konto überall abgemeldet wurde. Fehler werden
+  gesammelt, nicht geworfen; erst danach senden sie `signout-ack` mit dem
+  Ergebnis (`ok`, `skipped`, `failed`). Der abmeldende Tab wartet höchstens
+  700 ms auf Bestätigungen, fährt auch bei stummen Tabs fort und protokolliert
+  fehlgeschlagene Tabs getrennt, statt sie als bestätigt zu zählen
+  (`src/features/privacy/signOutCoordination.ts`).
+- **Ohne BroadcastChannel.** Der abmeldende Tab setzt Merker **und** eigene
+  Schreibsperre selbst. Jeder andere Tab hört auf das `storage`-Ereignis von
+  `local_data_signout:<userId>` und führt denselben Ablauf aus (Kontoprüfung,
+  Sperre, Matrix, Reste, Sitzung). Es gibt dann keine Bestätigung und kein
+  Warten – aber dieselbe Sperre und dieselbe Sitzungsbeendigung. Dasselbe
+  `storage`-Ereignis sichert auch Tabs mit Kanal zusätzlich ab, falls eine
+  Kanalnachricht verloren geht (`src/features/privacy/signOutChannel.ts`).
 - **Sperrflag.** `src/features/privacy/localWriteLock.ts` hält die Sperre im
   Modul und zusätzlich in `sessionStorage` (`local_write_lock:<userId>`, pro Tab,
   kein Geheimnis). Sie überlebt ein Neuladen mitten in der Abmeldung und wird
@@ -191,11 +210,15 @@ einen **eigenen** BroadcastChannel `landtagsos:signout` (nicht den Notiz-Kanal):
   geheim, bleibt absichtlich liegen) hält die Abmeldung fest. Ein Tab, der das
   Ereignis verpasst hat (Suspended, bfcache, älterer Tab), liest ihn bei
   `visibilitychange`, `focus` und `pageshow`: Liegt er innerhalb dieser Sitzung
-  und ist jünger als 24 h, sperrt der Tab seine Schreiber, trennt Matrix und
-  räumt die Reste des Kontos nach.
+  und ist jünger als 24 h, läuft derselbe Ablauf wie bei der Kanalmeldung –
+  Sperre, Matrix trennen, Reste räumen, eigene Sitzung beenden.
 
 Grenzen: Ohne BroadcastChannel (ältere Browser, eingebettete Ansichten) gibt es
-keine Bestätigungen; dann trägt allein der Merker die Nachbereinigung. Ein
+keine Bestätigungen und kein Warten; dann tragen Merker und `storage`-Ereignis
+die Abmeldung in die anderen Tabs, mit derselben Sperre und Sitzungsbeendigung.
+Ein `storage`-Ereignis kommt nur in anderen Tabs desselben Browserprofils an,
+nicht in einem Tab, der gerade eingefroren ist – den erreicht der Merker beim
+nächsten Sichtbarwerden. Ein
 abgestürzter Tab kann nicht bestätigen – die Abmeldung wartet nur das Zeitlimit.
 Eine Sperre in einem Tab, der nie wieder aktiv wird, bleibt bis zum Schließen
 des Tabs bestehen; das ist gewollt, weil dieser Tab nichts mehr schreiben darf.
@@ -204,8 +227,10 @@ gesperrt, bleibt ihre Sperre bis zu ihrer nächsten echten Anmeldung bestehen,
 auch wenn die Abmeldung danach scheitert; nur der abmeldende Tab gibt sie
 selbst frei.
 Die Regeln sind im Selbsttest-Schritt `multi-tab-signout` und in
-`src/features/privacy/signOutCoordination.test.ts` geprüft; der echte
-Kanal-Handshake zwischen zwei Tabs ist nicht automatisiert geprüft.
+`src/features/privacy/signOutCoordination.test.ts` geprüft (Kontozuordnung,
+Reihenfolge, Fehlersammlung, Merker-Übersetzung, Sperre ohne Kanal); der echte
+Kanal-Handshake und das `storage`-Ereignis zwischen zwei Tabs sind nicht
+automatisiert geprüft.
 
 ### R2 – Geteilte und verlorene Geräte
 

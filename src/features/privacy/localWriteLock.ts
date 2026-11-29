@@ -48,9 +48,14 @@ function emit(): void {
   }
 }
 
-/** Sperrt alle lokalen Schreiber für dieses Konto. Idempotent. */
+/**
+ * Sperrt alle lokalen Schreiber für dieses Konto. Idempotent für dasselbe
+ * Konto; eine Sperre eines anderen Kontos wird ersetzt, damit ein Wechsel der
+ * Anmeldung nicht die Sperre des vorherigen Kontos mitschleppt.
+ */
 export function lockLocalWrites(userId: string, reason: string, at = Date.now()): LocalWriteLock {
-  if (state) return state;
+  if (state?.userId === userId) return state;
+  if (state) unlockLocalWrites();
   state = { userId, reason, at };
   try {
     sessionStorage.setItem(`${LOCAL_WRITE_LOCK_PREFIX}${userId}`, JSON.stringify({ reason, at }));
@@ -72,6 +77,8 @@ export function unlockLocalWrites(): void {
 /** Stellt eine Sperre nach einem Neuladen wieder her (sessionStorage, pro Tab). */
 export function restoreLocalWriteLock(userId: string): LocalWriteLock | null {
   if (state?.userId === userId) return state;
+  // Eine Sperre eines anderen Kontos gilt hier nicht und wird nicht übernommen.
+  if (state) unlockLocalWrites();
   try {
     const raw = sessionStorage.getItem(`${LOCAL_WRITE_LOCK_PREFIX}${userId}`);
     if (!raw) return null;

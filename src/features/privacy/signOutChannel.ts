@@ -1,18 +1,25 @@
 /**
- * BroadcastChannel-Brücke für die Mehr-Tab-Abmeldung.
+ * Brücke für die Mehr-Tab-Abmeldung.
  *
  * Ein Tab, der sich abmeldet, schreibt zuerst den bleibenden Merker, sperrt
  * seine eigenen Schreiber und ruft dann über den eigenen Kanal
- * `landtagsos:signout` die anderen Tabs. Diese sperren ihre Schreiber, trennen
- * Matrix und bestätigen; der abmeldende Tab wartet begrenzt darauf (Standard
- * 700 ms) und löscht danach. Antwortet ein Tab nicht, läuft die Abmeldung
- * trotzdem weiter – der Merker holt ihn beim nächsten Sichtbarwerden nach.
+ * `landtagsos:signout` die anderen Tabs. Diese prüfen, ob die Abmeldung ihr
+ * eigenes Konto betrifft, sperren ihre Schreiber, trennen Matrix, räumen ihre
+ * Reste und beenden ihre Sitzung; erst danach bestätigen sie mit dem Ergebnis.
+ * Der abmeldende Tab wartet begrenzt darauf (Standard 700 ms) und löscht
+ * danach. Antwortet ein Tab nicht, läuft die Abmeldung trotzdem weiter – der
+ * Merker holt ihn beim nächsten Sichtbarwerden nach.
  *
- * Ohne BroadcastChannel (ältere Browser, eingebettete Ansichten) gibt es keine
- * Bestätigungen; dann trägt allein der Merker die Nachbereinigung.
+ * Ohne BroadcastChannel (ältere Browser, eingebettete Ansichten) trägt der
+ * Merker die Abmeldung: Der abmeldende Tab setzt ihn **und** seine eigene
+ * Schreibsperre, und jeder andere Tab hört auf das `storage`-Ereignis dieses
+ * Merkers. Damit gilt dieselbe Sperre, dieselbe Kontoprüfung und dieselbe
+ * Sitzungsbeendigung wie mit Kanal – nur ohne Bestätigung und ohne Warten.
+ * Dasselbe `storage`-Ereignis sichert auch Tabs mit Kanal zusätzlich ab, falls
+ * eine Kanalnachricht verloren geht.
  */
 
-import { clearStaleLocalSignOutMarker, markLocalSignOut } from "./localData";
+import { LOCAL_SIGN_OUT_MARKER_PREFIX, clearStaleLocalSignOutMarker, markLocalSignOut } from "./localData";
 import { lockLocalWrites } from "./localWriteLock";
 import {
   SIGN_OUT_ACK_TIMEOUT_MS,
@@ -24,6 +31,8 @@ import {
   signOutAckMessage,
   signOutHelloMessage,
   signOutMessage,
+  type ForeignSignOutOutcome,
+  type SignOutAckOutcome,
   type SignOutAnnouncement,
   type SignOutBegin,
   type SignOutMessage,
@@ -39,8 +48,13 @@ export type SignOutChannelController = {
 };
 
 type Handlers = {
-  /** Sperren, Matrix trennen – die Bestätigung sendet der Kanal danach selbst. */
-  onForeignAnnounce: (message: SignOutBegin) => Promise<void> | void;
+  /**
+   * Konto prüfen, Sperren, Matrix trennen, räumen, Sitzung beenden – die
+   * Bestätigung sendet der Kanal danach mit dem zurückgegebenen Ergebnis.
+   */
+  onForeignAnnounce: (
+    message: SignOutBegin,
+  ) => Promise<Partial<ForeignSignOutOutcome> | void> | Partial<ForeignSignOutOutcome> | void;
 };
 
 let controller: SignOutChannelController | null = null;
@@ -58,63 +72,98 @@ function newTabId(): string {
   }
 }
 
+/** Ergebnis der fremden Abmeldung als Bestätigung – ohne Angabe gilt „ok“. */
+function ackOutcome(value: unknown): SignOutAckOutcome {
+  if (!value || typeof value !== "object") return "ok";
+  const result = value as Partial<ForeignSignOutOutcome>;
+  if (result.ack === "ok" || result.ack === "skipped" || result.ack === "failed") return result.ack;
+  if (result.handled === false) return "skipped";
+  if (Array.isArray(result.errors) && result.errors.length > 0) return "failed";
+  return "ok";
+}
+
+/** Merker-Schlüssel in die Abmeldung übersetzen, die er beschreibt. */
+export function signOutMarkerMessage(key: string | null, value: string | null): SignOutBegin | null {
+  if (!key || !key.startsWith(LOCAL_SIGN_OUT_MARKER_PREFIX)) return null;
+  const userId = key.slice(LOCAL_SIGN_OUT_MARKER_PREFIX.length);
+  const at = value === null ? NaN : Number(value);
+  if (!userId || !Number.isFinite(at) || at <= 0) return null;
+  return { type: "signout-begin", tabId: `storage-${userId.slice(0, 32)}`, userId, at };
+}
+
 export function startSignOutChannel(handlers: Handlers): SignOutChannelController {
   controller?.stop();
   const tabId = newTabId();
   const listeners = new Set<(message: SignOutMessage) => void>();
   let peers: Record<string, number> = { [tabId]: Date.now() };
-  const handledBegins = new Set<string>();
+  const handled = new Set<string>();
+  const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(SIGN_OUT_CHANNEL_NAME);
 
-  if (typeof BroadcastChannel === "undefined") {
-    const unsupported: SignOutChannelController = {
-      tabId,
-      announce: async (_userId, options) => ({
-        peers: [], acknowledged: [], timedOut: [], timeoutMs: options?.timeoutMs ?? SIGN_OUT_ACK_TIMEOUT_MS,
-        supported: false, waitedMs: 0,
-      }),
-      peers: () => [],
-      stop: () => { controller = null; },
-    };
-    controller = unsupported;
-    return unsupported;
-  }
-
-  const channel = new BroadcastChannel(SIGN_OUT_CHANNEL_NAME);
-  const hello = () => {
-    const at = Date.now();
-    peers = prunePeers({ ...peers, [tabId]: at }, at);
-    channel.postMessage(signOutHelloMessage(tabId, at));
+  const post = (message: SignOutMessage): void => {
+    try { channel?.postMessage(message); } catch { /* Kanal zu. */ }
   };
 
-  channel.onmessage = (event: MessageEvent) => {
-    const message = signOutMessage(event.data);
-    if (!message || message.tabId === tabId) return;
-    if (message.type === "signout-hello") {
-      peers = prunePeers({ ...peers, [message.tabId]: message.at }, Date.now());
-      return;
-    }
-    for (const listener of listeners) {
-      try { listener(message); } catch { /* Ein Listener darf den Handshake nicht aufhalten. */ }
-    }
-    if (message.type !== "signout-begin") return;
-    const key = `${message.tabId}:${message.at}`;
-    if (handledBegins.has(key)) return;
-    handledBegins.add(key);
+  /**
+   * Führt eine fremde Abmeldung genau einmal aus und bestätigt danach mit dem
+   * tatsächlichen Ergebnis. Ein Fehler im Ablauf wird als „failed“ bestätigt,
+   * damit der abmeldende Tab es sieht, statt auf eine stumme Bestätigung zu
+   * vertrauen.
+   */
+  const adopt = (message: SignOutBegin): void => {
+    const key = `${message.userId}:${message.at}`;
+    if (handled.has(key)) return;
+    handled.add(key);
     void (async () => {
+      let outcome: SignOutAckOutcome = "failed";
       try {
-        await handlers.onForeignAnnounce(message);
+        outcome = ackOutcome(await handlers.onForeignAnnounce(message));
       } catch {
-        /* Auch bei Fehlern bestätigen: die Abmeldung darf nicht hängen. */
-      } finally {
-        channel.postMessage(signOutAckMessage(message.userId, tabId));
+        outcome = "failed";
       }
+      post(signOutAckMessage(message.userId, tabId, Date.now(), outcome));
     })();
   };
 
-  hello();
-  const heartbeat = setInterval(hello, Math.max(1000, Math.trunc(SIGN_OUT_PEER_TTL_MS / 2)));
-  const onVisible = () => { if (document.visibilityState === "visible") hello(); };
-  document.addEventListener("visibilitychange", onVisible);
+  let stopHeartbeat: (() => void) | null = null;
+  if (channel) {
+    const hello = () => {
+      const at = Date.now();
+      peers = prunePeers({ ...peers, [tabId]: at }, at);
+      post(signOutHelloMessage(tabId, at));
+    };
+
+    channel.onmessage = (event: MessageEvent) => {
+      const message = signOutMessage(event.data);
+      if (!message || message.tabId === tabId) return;
+      if (message.type === "signout-hello") {
+        peers = prunePeers({ ...peers, [message.tabId]: message.at }, Date.now());
+        return;
+      }
+      for (const listener of listeners) {
+        try { listener(message); } catch { /* Ein Listener darf den Handshake nicht aufhalten. */ }
+      }
+      if (message.type !== "signout-begin") return;
+      adopt(message);
+    };
+
+    hello();
+    const heartbeat = setInterval(hello, Math.max(1000, Math.trunc(SIGN_OUT_PEER_TTL_MS / 2)));
+    const onVisible = () => { if (document.visibilityState === "visible") hello(); };
+    document.addEventListener("visibilitychange", onVisible);
+    stopHeartbeat = () => {
+      clearInterval(heartbeat);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }
+
+  // Merker-Schreibvorgänge anderer Tabs: Ohne BroadcastChannel ist das der
+  // einzige Weg, mit dem ein Tab von der Abmeldung erfährt; mit Kanal sichert
+  // es verlorene Nachrichten ab. `storage` feuert nur in fremden Tabs.
+  const onStorage = (event: StorageEvent) => {
+    const message = signOutMarkerMessage(event.key, event.newValue);
+    if (message) adopt(message);
+  };
+  window.addEventListener("storage", onStorage);
 
   const active: SignOutChannelController = {
     tabId,
@@ -123,7 +172,16 @@ export function startSignOutChannel(handlers: Handlers): SignOutChannelControlle
       // Tabs die Abmeldung nachholen können. Danach keine lokalen Schreiber mehr.
       markLocalSignOut(userId);
       clearStaleLocalSignOutMarker(userId);
-      lockLocalWrites(userId, "Abmeldung läuft");
+      if (userId) lockLocalWrites(userId, "Abmeldung läuft");
+      if (!channel) {
+        // Ohne Kanal gibt es keine Bestätigungen; Merker und `storage`-Ereignis
+        // tragen die Abmeldung in die anderen Tabs.
+        return {
+          peers: [], acknowledged: [], skipped: [], failed: [], timedOut: [],
+          timeoutMs: options?.timeoutMs ?? SIGN_OUT_ACK_TIMEOUT_MS,
+          supported: false, waitedMs: 0,
+        };
+      }
       const at = Date.now();
       peers = prunePeers({ ...peers, [tabId]: at }, at);
       return runSignOutAnnouncement({
@@ -131,7 +189,7 @@ export function startSignOutChannel(handlers: Handlers): SignOutChannelControlle
         userId,
         peers: knownPeerIds(peers, tabId),
         timeoutMs: options?.timeoutMs,
-        post: message => { try { channel.postMessage(message); } catch { /* Kanal zu. */ } },
+        post,
         subscribe: handler => {
           listeners.add(handler);
           return () => { listeners.delete(handler); };
@@ -140,12 +198,12 @@ export function startSignOutChannel(handlers: Handlers): SignOutChannelControlle
         now: () => Date.now(),
       });
     },
-    peers: () => knownPeerIds(peers, Date.now()),
+    peers: () => (channel ? knownPeerIds(prunePeers(peers, Date.now()), tabId) : []),
     stop: () => {
-      clearInterval(heartbeat);
-      document.removeEventListener("visibilitychange", onVisible);
+      stopHeartbeat?.();
+      window.removeEventListener("storage", onStorage);
       listeners.clear();
-      try { channel.close(); } catch { /* Schon geschlossen. */ }
+      try { channel?.close(); } catch { /* Schon geschlossen. */ }
       if (controller === active) controller = null;
     },
   };
@@ -156,7 +214,8 @@ export function startSignOutChannel(handlers: Handlers): SignOutChannelControlle
 /**
  * Meldet die Abmeldung aus dem aktiven Kanal. Ohne gestarteten Kanal (z. B. in
  * Tests oder wenn der Koordinator nicht eingebunden ist) gibt es nichts zu
- * bestätigen – der Merker trägt dann die Nachbereinigung.
+ * bestätigen – dann setzt dieser Tab selbst Merker und Schreibsperre, damit
+ * kein weiterer lokaler Schreibpfad mehr greift.
  */
 export async function announceSignOutAcrossTabs(
   userId: string,
@@ -165,8 +224,10 @@ export async function announceSignOutAcrossTabs(
   const active = controller;
   if (!active) {
     markLocalSignOut(userId);
+    if (userId) lockLocalWrites(userId, "Abmeldung läuft");
     return {
-      peers: [], acknowledged: [], timedOut: [], timeoutMs: options.timeoutMs ?? SIGN_OUT_ACK_TIMEOUT_MS,
+      peers: [], acknowledged: [], skipped: [], failed: [], timedOut: [],
+      timeoutMs: options.timeoutMs ?? SIGN_OUT_ACK_TIMEOUT_MS,
       supported: false, waitedMs: 0,
     };
   }

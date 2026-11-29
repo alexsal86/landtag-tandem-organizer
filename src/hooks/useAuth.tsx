@@ -260,6 +260,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
       if (announcement?.timedOut.length) {
         debugConsole.warn("Abmeldung: keine Bestätigung von Tab(s)", announcement.timedOut.join(", "));
       }
+      if (announcement?.failed.length) {
+        debugConsole.warn("Abmeldung: Tab(s) nicht vollständig abgemeldet", announcement.failed.join(", "));
+      }
 
       const before = listLocalDataKeys();
       // Nur wenn dieses Konto Matrix nutzt (Zuordnung vorhanden), gehört der

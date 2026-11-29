@@ -15,7 +15,7 @@ import { LOCAL_DATA_DYNAMIC_KEY_SITES, LOCAL_DATA_RULES, LOCAL_DATA_STORES, clas
 import { flushLocalChanges, registerLocalFlush } from "@/features/privacy/localSync";
 import { readRecoveryBackupFacts, verifyRecoveryBackup } from "@/features/privacy/matrixBackupVerification";
 import { buildSignOutCleanupReport, cleanupNeedsAttention, describeCleanupRemainder, retrySignOutCleanupReport } from "@/features/privacy/signOutCleanupReport";
-import { createHandshake, prunePeers, runSignOutAnnouncement, shouldAdoptSignOut, shouldReleaseLocalWritesAfterSignOut, signOutMessage, type SignOutMessage } from "@/features/privacy/signOutCoordination";
+import { createHandshake, foreignSignOutDecision, prunePeers, runForeignSignOut, runSignOutAnnouncement, shouldAdoptSignOut, shouldReleaseLocalWritesAfterSignOut, signOutMessage, type SignOutMessage } from "@/features/privacy/signOutCoordination";
 import { localWritesAllowed, lockLocalWrites, unlockLocalWrites } from "@/features/privacy/localWriteLock";
 import { performSignOut, prepareSignOut, verifyLocalCleanup } from "@/features/privacy/signOutSequence";
 import { QUICK_NOTE_LIMITS, noteLengthError, planVersionRetention } from "@/features/quick-notes/limits";
@@ -446,6 +446,31 @@ export const quickNoteLifecycleScenario: TestScenario = {
           withoutMarker: !shouldAdoptSignOut({ markerAt: null, sessionStartedAt: 1000, now: 6000 }),
           tooOld: !shouldAdoptSignOut({ markerAt: 5000, sessionStartedAt: 1000, now: 5000 + 25 * 60 * 60 * 1000 }),
         };
+        // 4b. Fremde Abmeldung: nur das eigene Konto wird übernommen – und dann
+        //     in fester Reihenfolge: Sperre vor jedem await, Matrix, Reste,
+        //     Sitzung. Ein anderes Konto bleibt unangetastet.
+        const foreignCalls: string[] = [];
+        const foreignOwn = await runForeignSignOut({
+          messageUserId: user, ownUserId: user,
+          lockWrites: () => { foreignCalls.push("lock"); },
+          disconnectMatrix: async () => { foreignCalls.push("matrix"); throw new Error("kein Netz"); },
+          purgeLocal: async () => { foreignCalls.push("purge"); },
+          endSession: async () => { foreignCalls.push("session"); },
+        });
+        const foreignOtherCalls: string[] = [];
+        const foreignOther = await runForeignSignOut({
+          messageUserId: user, ownUserId: "02b1c4f2-selbsttest-anderes",
+          lockWrites: () => { foreignOtherCalls.push("lock"); },
+          disconnectMatrix: async () => { foreignOtherCalls.push("matrix"); },
+          endSession: async () => { foreignOtherCalls.push("session"); },
+        });
+        const accountRules = {
+          ownHandledInOrder: foreignOwn.handled && foreignOwn.sessionEnded
+            && foreignOwn.ack === "failed" && foreignCalls.join(",") === "lock,matrix,purge,session",
+          otherAccountUntouched: !foreignOther.handled && foreignOther.reason === "different-account"
+            && foreignOther.ack === "skipped" && foreignOtherCalls.length === 0,
+          withoutSessionSkipped: !foreignSignOutDecision({ messageUserId: user, ownUserId: null }).handle,
+        };
         // 5. Sperrflag: Schreiben blockiert, bis es ausdrücklich aufgehoben wird.
         const allowedBefore = localWritesAllowed();
         lockLocalWrites(user, "Selbsttest Mehr-Tab");
@@ -477,6 +502,7 @@ export const quickNoteLifecycleScenario: TestScenario = {
           silentTabTimesOut: silent.timedOut.join(",") === "tab-stumm" && silent.waitedMs >= 60,
           confirmationEndsWait: confirmed.acknowledged.join(",") === "tab-a" && confirmed.timedOut.length === 0 && listener === null,
           adoptRules: adopt.fromThisSession && adopt.fromBeforeSession && adopt.withoutMarker && adopt.tooOld,
+          accountRules: accountRules.ownHandledInOrder && accountRules.otherAccountUntouched && accountRules.withoutSessionSkipped,
           lockBlocksWrites: allowedBefore && blockedWhileLocked && allowedAfter,
           failedSignOutReleasesLock: releaseRules.keepWhenEnded && releaseRules.keepWhenUnknown
             && releaseRules.releaseWhenFailed && lockReleasedAfterFailure,
@@ -486,9 +512,9 @@ export const quickNoteLifecycleScenario: TestScenario = {
         return {
           ok,
           message: ok
-            ? "Die Mehr-Tab-Abmeldung prüft Meldungen, wartet begrenzt auf Bestätigungen, fährt bei stummen Tabs fort, holt verpasste Abmeldungen nach, sperrt lokale Schreiber bis zur Aufhebung und gibt die Sperre nach einer gescheiterten Abmeldung wieder frei."
+            ? "Die Mehr-Tab-Abmeldung übernimmt nur die Abmeldung des eigenen Kontos, prüft Meldungen, wartet begrenzt auf Bestätigungen, fährt bei stummen Tabs fort, holt verpasste Abmeldungen nach, sperrt lokale Schreiber bis zur Aufhebung und gibt die Sperre nach einer gescheiterten Abmeldung wieder frei."
             : `Mehr-Tab-Abmeldung weicht ab: ${failedChecks.join(", ")}.`,
-          details: { checks, silent, confirmed },
+          details: { checks, silent, confirmed, foreignOwn, accountRules },
         };
       },
     },

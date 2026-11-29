@@ -3,16 +3,19 @@
  *
  * Ein eigener BroadcastChannel (`landtagsos:signout`) verbindet die Tabs eines
  * Browserprofils. Der abmeldende Tab meldet „Abmeldung beginnt“, die anderen
- * sperren ihre lokalen Schreiber, trennen Matrix und bestätigen; danach wird
- * gelöscht. Antwortet ein Tab nicht, läuft die Abmeldung nach einem festen
- * Zeitlimit weiter – ein hängender Tab darf sie nicht blockieren.
+ * prüfen zuerst, ob die Abmeldung ihr eigenes Konto betrifft, sperren dann ihre
+ * lokalen Schreiber, trennen Matrix, räumen ihre Reste und beenden ihre
+ * Sitzung; erst danach bestätigen sie. Antwortet ein Tab nicht, läuft die
+ * Abmeldung nach einem festen Zeitlimit weiter – ein hängender Tab darf sie
+ * nicht blockieren.
  *
  * Tabs, die das Ereignis verpasst haben (Suspended, bfcache, älterer Tab),
  * erkennen die Abmeldung am bleibenden Merker in `localStorage` und holen die
  * Bereinigung beim nächsten Sichtbarwerden nach.
  *
- * Hier stehen nur Meldungsformat, Peer-Verwaltung, Handshake-Zustand und die
- * Nachholregel – ohne Browser, damit der Selbsttest sie prüfen kann.
+ * Hier stehen nur Meldungsformat, Peer-Verwaltung, Handshake-Zustand, die
+ * Kontozuordnung und die Reihenfolge im fremden Tab – ohne Browser, damit der
+ * Selbsttest sie prüfen kann.
  */
 
 /** Eigener Kanal; bewusst nicht der Notiz-Kanal. */
@@ -24,13 +27,29 @@ export const SIGN_OUT_ACK_TIMEOUT_MS = 700;
 /** So lange gilt ein Abmelde-Merker für Nachzügler-Tabs. */
 export const SIGN_OUT_MARKER_TTL_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * `ok`: Der Tab hat gesperrt, getrennt, geräumt und seine Sitzung beendet.
+ * `skipped`: Die Abmeldung betraf ein anderes Konto (oder hier ist niemand
+ * angemeldet) – bewusst nichts getan, aber gesehen.
+ * `failed`: Der Tab hat es versucht und ist nicht vollständig durchgekommen.
+ */
+export type SignOutAckOutcome = "ok" | "skipped" | "failed";
+
 export type SignOutHello = { type: "signout-hello"; tabId: string; at: number };
 export type SignOutBegin = { type: "signout-begin"; tabId: string; userId: string; at: number };
-export type SignOutAck = { type: "signout-ack"; tabId: string; userId: string; at: number };
+export type SignOutAck = {
+  type: "signout-ack";
+  tabId: string;
+  userId: string;
+  at: number;
+  outcome: SignOutAckOutcome;
+};
 export type SignOutMessage = SignOutHello | SignOutBegin | SignOutAck;
 
 const isTabId = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.length <= 64;
 const isTimestamp = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value > 0;
+const isOutcome = (value: unknown): value is SignOutAckOutcome =>
+  value === "ok" || value === "skipped" || value === "failed";
 
 /** Validiert eine fremde Meldung; alles Unbekannte wird verworfen. */
 export function signOutMessage(raw: unknown): SignOutMessage | null {
@@ -43,7 +62,10 @@ export function signOutMessage(raw: unknown): SignOutMessage | null {
     return { type: "signout-begin", tabId: value.tabId, userId: value.userId, at: value.at };
   }
   if (value.type === "signout-ack") {
-    return { type: "signout-ack", tabId: value.tabId, userId: value.userId, at: value.at };
+    // Ältere Tabs ohne Ergebnis gelten als bestätigt; fremde Werte fliegen raus.
+    const outcome = value.outcome === undefined ? "ok" : value.outcome;
+    if (!isOutcome(outcome)) return null;
+    return { type: "signout-ack", tabId: value.tabId, userId: value.userId, at: value.at, outcome };
   }
   return null;
 }
@@ -56,8 +78,13 @@ export function signOutBeginMessage(userId: string, tabId: string, at = Date.now
   return { type: "signout-begin", tabId, userId, at };
 }
 
-export function signOutAckMessage(userId: string, tabId: string, at = Date.now()): SignOutAck {
-  return { type: "signout-ack", tabId, userId, at };
+export function signOutAckMessage(
+  userId: string,
+  tabId: string,
+  at = Date.now(),
+  outcome: SignOutAckOutcome = "ok",
+): SignOutAck {
+  return { type: "signout-ack", tabId, userId, at, outcome };
 }
 
 /** Entfernt Tabs, die sich zu lange nicht gemeldet haben. */
@@ -77,12 +104,16 @@ export function knownPeerIds(peers: Record<string, number>, tabId: string): stri
 export type HandshakeResult = {
   peers: string[];
   acknowledged: string[];
+  /** Tabs, die die Abmeldung gesehen, aber bewusst nicht übernommen haben. */
+  skipped: string[];
+  /** Tabs, die es versucht haben und nicht vollständig durchkamen. */
+  failed: string[];
   timedOut: string[];
   timeoutMs: number;
 };
 
 export type Handshake = {
-  ack: (tabId: string, at?: number) => boolean;
+  ack: (tabId: string, at?: number, outcome?: SignOutAckOutcome) => boolean;
   missing: () => string[];
   complete: () => boolean;
   timedOut: (now: number) => boolean;
@@ -90,9 +121,11 @@ export type Handshake = {
 };
 
 /**
- * Handshake-Zustand: erwartet Bestätigungen aller bekannten Tabs, ignoriert
- * den eigenen und unbekannte Tabs. Nach `timeoutMs` gilt die Wartezeit als
- * abgelaufen, auch wenn nicht alle geantwortet haben.
+ * Handshake-Zustand: erwartet eine Antwort aller bekannten Tabs, ignoriert
+ * den eigenen und unbekannte Tabs. Jede Antwort – auch „übersprungen“ oder
+ * „fehlgeschlagen“ – beendet das Warten auf diesen Tab; nur stumme Tabs
+ * laufen ins Zeitlimit. Nach `timeoutMs` gilt die Wartezeit als abgelaufen,
+ * auch wenn nicht alle geantwortet haben.
  */
 export function createHandshake(input: {
   tabId: string;
@@ -103,23 +136,26 @@ export function createHandshake(input: {
   const timeoutMs = Math.max(0, Math.trunc(input.timeoutMs ?? SIGN_OUT_ACK_TIMEOUT_MS));
   const startedAt = input.startedAt ?? Date.now();
   const peers = [...new Set(input.peers.filter(peer => peer !== input.tabId))].sort();
-  const acknowledged = new Set<string>();
+  const outcomes = new Map<string, SignOutAckOutcome>();
+  const withOutcome = (outcome: SignOutAckOutcome): string[] =>
+    peers.filter(peer => outcomes.get(peer) === outcome);
   return {
-    ack: (tabId, at = Date.now()) => {
+    ack: (tabId, at = Date.now(), outcome = "ok") => {
       if (tabId === input.tabId || !peers.includes(tabId)) return false;
       if (at < startedAt) return false;
-      acknowledged.add(tabId);
+      outcomes.set(tabId, outcome);
       return true;
     },
-    missing: () => peers.filter(peer => !acknowledged.has(peer)),
-    complete: () => peers.every(peer => acknowledged.has(peer)),
+    missing: () => peers.filter(peer => !outcomes.has(peer)),
+    complete: () => peers.every(peer => outcomes.has(peer)),
     timedOut: now => now - startedAt >= timeoutMs,
     result: now => {
-      const missing = peers.filter(peer => !acknowledged.has(peer));
       return {
         peers,
-        acknowledged: peers.filter(peer => acknowledged.has(peer)),
-        timedOut: now - startedAt >= timeoutMs ? missing : [],
+        acknowledged: withOutcome("ok"),
+        skipped: withOutcome("skipped"),
+        failed: withOutcome("failed"),
+        timedOut: now - startedAt >= timeoutMs ? peers.filter(peer => !outcomes.has(peer)) : [],
         timeoutMs,
       };
     },
@@ -162,6 +198,127 @@ export function shouldReleaseLocalWritesAfterSignOut(input: {
   return input.signOutFailed;
 }
 
+export type ForeignSignOutReason = "own-account" | "different-account" | "no-session";
+
+export type ForeignSignOutDecision = {
+  /** `true` nur, wenn die Abmeldung genau das hier angemeldete Konto betrifft. */
+  handle: boolean;
+  reason: ForeignSignOutReason;
+};
+
+/**
+ * Betrifft eine fremde Abmeldung dieses Konto?
+ *
+ * Ohne diese Prüfung würde ein Tab, in dem ein anderes Konto angemeldet ist,
+ * dessen Schreiber sperren und dessen Matrix-Verbindung trennen – die
+ * Abmeldung des einen Kontos hätte ein fremdes Konto lahmgelegt. Ist hier
+ * niemand angemeldet, gibt es ebenfalls nichts zu tun.
+ */
+export function foreignSignOutDecision(input: {
+  messageUserId: string;
+  ownUserId: string | null;
+}): ForeignSignOutDecision {
+  if (!input.ownUserId) return { handle: false, reason: "no-session" };
+  if (input.messageUserId !== input.ownUserId) return { handle: false, reason: "different-account" };
+  return { handle: true, reason: "own-account" };
+}
+
+export type ForeignSignOutOutcome = {
+  handled: boolean;
+  reason: ForeignSignOutReason;
+  locked: boolean;
+  matrixDisconnected: boolean;
+  purged: boolean;
+  sessionEnded: boolean;
+  errors: string[];
+  ack: SignOutAckOutcome;
+};
+
+const reasonText = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+/**
+ * Was ein Tab bei einer fremden Abmeldung tut – in verbindlicher Reihenfolge:
+ *
+ * 1. Konto prüfen. Betrifft es ein anderes Konto oder ist niemand angemeldet,
+ *    passiert **nichts** (keine Sperre, kein Trennen, keine Sitzungsbeendigung).
+ * 2. Schreibsperre setzen – synchron und vor jedem `await`, damit zwischen
+ *    Meldung und Sperre kein Tipp-Event mehr schreiben kann.
+ * 3. Matrix trennen, optional eigene Reste räumen.
+ * 4. Eigene Sitzung beenden – sonst bliebe der Tab angemeldet, obwohl das
+ *    Konto überall abgemeldet wurde.
+ *
+ * Fehler werden gesammelt statt geworfen: Ein einzelner Fehlschlag darf die
+ * restlichen Schritte und die Bestätigung nicht verhindern.
+ */
+export async function runForeignSignOut(input: {
+  messageUserId: string;
+  ownUserId: string | null;
+  lockWrites: (userId: string) => void;
+  disconnectMatrix: () => Promise<void>;
+  purgeLocal?: () => Promise<void>;
+  endSession: () => Promise<void>;
+}): Promise<ForeignSignOutOutcome> {
+  const decision = foreignSignOutDecision({ messageUserId: input.messageUserId, ownUserId: input.ownUserId });
+  if (!decision.handle) {
+    return {
+      handled: false,
+      reason: decision.reason,
+      locked: false,
+      matrixDisconnected: false,
+      purged: false,
+      sessionEnded: false,
+      errors: [],
+      ack: "skipped",
+    };
+  }
+
+  const errors: string[] = [];
+  let locked = false;
+  try {
+    input.lockWrites(input.messageUserId);
+    locked = true;
+  } catch (error) {
+    errors.push(`Lokale Schreiber nicht gesperrt: ${reasonText(error)}`);
+  }
+
+  let matrixDisconnected = false;
+  try {
+    await input.disconnectMatrix();
+    matrixDisconnected = true;
+  } catch (error) {
+    errors.push(`Matrix nicht getrennt: ${reasonText(error)}`);
+  }
+
+  let purged = false;
+  if (input.purgeLocal) {
+    try {
+      await input.purgeLocal();
+      purged = true;
+    } catch (error) {
+      errors.push(`Lokale Reste nicht geräumt: ${reasonText(error)}`);
+    }
+  }
+
+  let sessionEnded = false;
+  try {
+    await input.endSession();
+    sessionEnded = true;
+  } catch (error) {
+    errors.push(`Sitzung nicht beendet: ${reasonText(error)}`);
+  }
+
+  return {
+    handled: true,
+    reason: "own-account",
+    locked,
+    matrixDisconnected,
+    purged,
+    sessionEnded,
+    errors,
+    ack: errors.length === 0 ? "ok" : "failed",
+  };
+}
+
 export type SignOutAnnouncement = HandshakeResult & {
   /** `false`, wenn der Browser keinen BroadcastChannel hat. */
   supported: boolean;
@@ -189,7 +346,9 @@ export async function runSignOutAnnouncement(input: {
   const startedAt = input.now();
   const handshake = createHandshake({ tabId: input.tabId, peers: input.peers, timeoutMs, startedAt });
   const unsubscribe = input.subscribe(message => {
-    if (message.type === "signout-ack" && message.userId === input.userId) handshake.ack(message.tabId, message.at);
+    if (message.type === "signout-ack" && message.userId === input.userId) {
+      handshake.ack(message.tabId, message.at, message.outcome);
+    }
   });
   const step = Math.max(1, Math.trunc(input.stepMs ?? 25));
   try {
