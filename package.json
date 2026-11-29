@@ -59,6 +59,7 @@
     "check:security-doc-drift": "node scripts/check-security-doc-drift.mjs",
     "check:dangerouslysetinnerhtml-inventory": "node scripts/check-dangerouslysetinnerhtml-inventory.mjs",
     "check:selftest-coverage": "node scripts/check-selftest-coverage.mjs",
+    "check:local-data-registry": "node scripts/check-local-data-registry.mjs",
     "sync:selftest-results": "node scripts/sync-selftest-results.mjs",
     "check:supabase-rpc-types": "node scripts/check-supabase-rpc-types.mjs",
     "check:notification-types": "node scripts/check-notification-types.mjs",

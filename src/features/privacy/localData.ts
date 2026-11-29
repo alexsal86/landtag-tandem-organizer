@@ -1,11 +1,20 @@
 /**
- * Weitere sensible Bestände im Browserprofil – außerhalb der Notiz-Kopie.
+ * Register aller lokalen Bestände im Browserprofil (Schritt 1 des
+ * Local-Data-Manager-Konzepts).
  *
- * Die Notizinhalte (IndexedDB, Entwürfe) räumt `quick-notes/localCleanup.ts`.
- * Hier stehen die übrigen Daten, die beim Abmelden und bei „Lokale Kopie
- * löschen“ mit verschwinden müssen: Matrix-Zugang, Tageszettel, Suchverlauf,
- * Benachrichtigungston, Selbsttest-Berichte. Die Regeln sind rein und werden im
- * Selbsttest unabhängig von `localStorage` geprüft.
+ * Jeder Eintrag deklariert eine Schlüsselform (`patterns`, `*` als variabler
+ * Teil), den Umgang beim Abmelden (`disposition`) und die reine Zuordnungsregel.
+ * `LOCAL_DATA_STORES` deklariert die IndexedDB-Datenbanken, `LOCAL_DATA_DYNAMIC_KEY_SITES`
+ * die Stellen, deren Schlüssel erst zur Laufzeit entstehen. Der Wächter
+ * `scripts/check-local-data-registry.mjs` liest den Quelltext und schlägt fehl,
+ * sobald ein Schlüssel oder eine Datenbank benutzt wird, die hier fehlt.
+ *
+ * Drei Arten von Beständen:
+ * - `purge`: verschwindet beim Abmelden und bei „Lokale Kopie löschen“ (Matrix,
+ *   Tageszettel, Suchverlauf, Entwürfe, Zähler).
+ * - `other-cleanup`: gehört einer anderen Bereinigung (Notiz-Kopie). Hier nur
+ *   deklariert, damit es nicht doppelt gezählt oder vergessen wird.
+ * - `keep`: reine Einstellungen und die Supabase-Sitzung; sie bleiben bewusst.
  *
  * Matrix-Geheimnisse liegen unter der Matrix-ID (`@name:server`), die
  * Bereinigung arbeitet aber mit der Supabase-Benutzerkennung. Deshalb merkt
@@ -13,7 +22,14 @@
  * ließe sich weder warnen noch gezielt löschen.
  */
 
-export type LocalDataCategory = "secret" | "content" | "activity";
+export type LocalDataCategory = "secret" | "content" | "activity" | "preference";
+
+/**
+ * `purge`: Das Register löscht den Bestand beim Abmelden.
+ * `other-cleanup`: Eine andere Bereinigung (Notiz-Kopie) löscht ihn.
+ * `keep`: Der Bestand bleibt bewusst auf dem Gerät (Einstellungen, Sitzung).
+ */
+export type LocalDataDisposition = "purge" | "keep" | "other-cleanup";
 
 /**
  * `user`: Der Schlüssel trägt die Benutzer-ID; er gehört genau einer Person.
@@ -34,9 +50,45 @@ export type LocalDataRule = {
   label: string;
   category: LocalDataCategory;
   ownership: LocalDataOwnership;
+  disposition: LocalDataDisposition;
+  /**
+   * Deklarierte Schlüsselformen; `*` steht für einen variablen Teil. Der
+   * Abdeckungswächter vergleicht damit jeden Speicherzugriff im Quelltext.
+   */
+  patterns: string[];
   /** Reine Prüfung: sagt nur, ob der Schlüssel zu dieser Regel und Person gehört. */
   match: (key: string, identity: LocalDataIdentity) => boolean;
 };
+
+/** Deklarierte IndexedDB-Datenbank im Browserprofil. */
+export type LocalDataStore = {
+  id: string;
+  label: string;
+  databases: string[];
+  disposition: LocalDataDisposition;
+  /** Wer den Bestand tatsächlich löscht. */
+  cleanup: string;
+};
+
+/**
+ * Stelle, an der ein Schlüssel erst zur Laufzeit entsteht (z. B. aus einer
+ * Parameterliste). Der Wächter verlangt hier eine bewusste Zuordnung zur Regel.
+ */
+export type LocalDataDynamicKeySite = { file: string; ruleId: string; reason: string };
+
+/** Prüft einen Schlüssel gegen eine deklarierte Form (`*` = beliebiger Teil). */
+export function matchesLocalDataPattern(key: string, pattern: string): boolean {
+  if (!pattern.includes("*")) return key === pattern;
+  const escaped = pattern
+    .split("*")
+    .map(part => part.replace(/[|\\{}()[\]^$+?.]/g, "\\$&"))
+    .join(".*");
+  return new RegExp(`^${escaped}$`).test(key);
+}
+
+function matchesAnyLocalDataPattern(key: string, patterns: readonly string[]): boolean {
+  return patterns.some(pattern => matchesLocalDataPattern(key, pattern));
+}
 
 const DAY_SLIP_PREFIX = "day-slip-v2:";
 const MATRIX_OWNER_PREFIX = "matrix_owner:";
@@ -122,11 +174,14 @@ function isDaySlipCacheKey(key: string, userId: string): boolean {
 }
 
 export const LOCAL_DATA_RULES: LocalDataRule[] = [
+  // --- Geheimnisse -------------------------------------------------------
   {
     id: "matrix-recovery-key",
     label: "Matrix-Wiederherstellungsschlüssel",
     category: "secret",
     ownership: "user",
+    disposition: "purge",
+    patterns: ["matrix_recovery_key:*"],
     match: (key, identity) => isOwnMatrixSecret(key, MATRIX_RECOVERY_PREFIX, identity),
   },
   {
@@ -134,13 +189,27 @@ export const LOCAL_DATA_RULES: LocalDataRule[] = [
     label: "Matrix-Gerätekennung",
     category: "secret",
     ownership: "user",
+    disposition: "purge",
+    patterns: ["matrix_device_id:*"],
     match: (key, identity) => isOwnMatrixSecret(key, MATRIX_DEVICE_PREFIX, identity),
   },
+  {
+    id: "supabase-auth-session",
+    label: "Supabase-Sitzung",
+    category: "secret",
+    ownership: "unowned",
+    disposition: "keep",
+    patterns: ["sb-*"],
+    match: key => matchesAnyLocalDataPattern(key, ["sb-*"]),
+  },
+  // --- Aktivität und Zuordnungen ----------------------------------------
   {
     id: "matrix-owner",
     label: "Zuordnung der Matrix-ID zum Konto",
     category: "activity",
     ownership: "user",
+    disposition: "purge",
+    patterns: ["matrix_owner:*"],
     match: (key, identity) => parseMatrixOwner(key)?.userId === identity.userId,
   },
   {
@@ -148,34 +217,17 @@ export const LOCAL_DATA_RULES: LocalDataRule[] = [
     label: "Bestätigte Kopie des Matrix-Schlüssels",
     category: "activity",
     ownership: "user",
+    disposition: "purge",
+    patterns: ["matrix_recovery_key_confirmed:*"],
     match: (key, identity) => identity.matrixUserIds.some(matrixUserId => key === matrixRecoveryConfirmationKey(matrixUserId)),
-  },
-  {
-    id: "day-slip-cache",
-    label: "Tageszettel-Kopie",
-    category: "content",
-    ownership: "user",
-    match: (key, identity) => isDaySlipCacheKey(key, identity.userId),
-  },
-  {
-    id: "day-slip-legacy",
-    label: "Ältere Tageszettel ohne Kontobezug",
-    category: "content",
-    ownership: "unowned",
-    match: key => key === "day-slip-v2",
-  },
-  {
-    id: "day-slip-legacy-settings",
-    label: "Ältere Tageszettel-Einstellungen",
-    category: "content",
-    ownership: "unowned",
-    match: key => key === "day-slip-recurring-v2" || key === "day-slip-day-templates-v1",
   },
   {
     id: "global-search-recent",
     label: "Letzte Suchbegriffe",
     category: "activity",
     ownership: "unowned",
+    disposition: "purge",
+    patterns: ["global-search-recent"],
     match: key => key === "global-search-recent",
   },
   {
@@ -183,20 +235,17 @@ export const LOCAL_DATA_RULES: LocalDataRule[] = [
     label: "Zuletzt besuchte Seiten",
     category: "activity",
     ownership: "unowned",
+    disposition: "purge",
+    patterns: ["nav-recently-visited"],
     match: key => key === "nav-recently-visited",
-  },
-  {
-    id: "custom-notification-sound",
-    label: "Eigener Benachrichtigungston",
-    category: "content",
-    ownership: "unowned",
-    match: key => key === "custom_notification_sound",
   },
   {
     id: "mywork-special-day-dismissals",
     label: "Ausgeblendete Sondertage im Dashboard",
     category: "activity",
     ownership: "unowned",
+    disposition: "purge",
+    patterns: ["mywork-dashboard-special-day-dismissals"],
     match: key => key === "mywork-dashboard-special-day-dismissals",
   },
   {
@@ -204,6 +253,8 @@ export const LOCAL_DATA_RULES: LocalDataRule[] = [
     label: "Matrix-Ungelesen-Zähler",
     category: "activity",
     ownership: "unowned",
+    disposition: "purge",
+    patterns: ["matrix_unread_count"],
     match: key => key === "matrix_unread_count",
   },
   {
@@ -211,21 +262,344 @@ export const LOCAL_DATA_RULES: LocalDataRule[] = [
     label: "Zwischengespeicherte Arbeitsbereiche",
     category: "activity",
     ownership: "user",
+    disposition: "purge",
+    patterns: ["tenant-memberships:*"],
     match: (key, identity) => key === `tenant-memberships:${identity.userId}`,
+  },
+  {
+    id: "current-tenant",
+    label: "Zuletzt gewählter Arbeitsbereich dieses Kontos",
+    category: "activity",
+    ownership: "user",
+    disposition: "purge",
+    patterns: ["currentTenantId_*"],
+    match: (key, identity) => key === `currentTenantId_${identity.userId}`,
+  },
+  {
+    id: "current-tenant-legacy",
+    label: "Arbeitsbereich ohne Kontobezug",
+    category: "activity",
+    ownership: "unowned",
+    disposition: "purge",
+    patterns: ["currentTenantId"],
+    match: key => key === "currentTenantId",
+  },
+  {
+    id: "navigation-visit-sync",
+    label: "Übertragungsstand der Navigationszähler",
+    category: "activity",
+    ownership: "unowned",
+    disposition: "purge",
+    patterns: ["navigation_visit_sync"],
+    match: key => key === "navigation_visit_sync",
+  },
+  {
+    id: "notifications-marked-read",
+    label: "Zuletzt gelesene Benachrichtigungen",
+    category: "activity",
+    ownership: "unowned",
+    disposition: "purge",
+    patterns: ["notifications_marked_read"],
+    match: key => key === "notifications_marked_read",
+  },
+  {
+    id: "notifications-update-stamp",
+    label: "Zeitstempel der Benachrichtigungs-Aktualisierung",
+    category: "activity",
+    ownership: "user",
+    disposition: "purge",
+    patterns: ["notifications-update-*"],
+    match: (key, identity) => key === `notifications-update-${identity.userId}`,
   },
   {
     id: "selftest-runs",
     label: "Selbsttest-Berichte",
     category: "activity",
     ownership: "user",
+    disposition: "purge",
+    patterns: ["selftest:runs:*"],
     match: (key, identity) => key.startsWith("selftest:runs:") && key.endsWith(`:${identity.userId}`),
+  },
+  // --- Inhalte -----------------------------------------------------------
+  {
+    id: "day-slip-legacy",
+    label: "Tageszettel-Kopie ohne Kontobezug",
+    category: "content",
+    ownership: "unowned",
+    disposition: "purge",
+    patterns: ["day-slip-v2"],
+    match: key => key === "day-slip-v2",
+  },
+  {
+    id: "day-slip-cache",
+    label: "Tageszettel-Kopie",
+    category: "content",
+    ownership: "user",
+    disposition: "purge",
+    patterns: ["day-slip-v2:*"],
+    match: (key, identity) => isDaySlipCacheKey(key, identity.userId),
+  },
+  {
+    id: "day-slip-legacy-settings",
+    label: "Tageszettel-Einstellungen ohne Kontobezug",
+    category: "content",
+    ownership: "unowned",
+    disposition: "purge",
+    patterns: ["day-slip-recurring-v2", "day-slip-day-templates-v1"],
+    match: key => key === "day-slip-recurring-v2" || key === "day-slip-day-templates-v1",
+  },
+  {
+    id: "custom-notification-sound",
+    label: "Eigener Benachrichtigungston",
+    category: "content",
+    ownership: "unowned",
+    disposition: "purge",
+    patterns: ["custom_notification_sound"],
+    match: key => key === "custom_notification_sound",
+  },
+  {
+    id: "office-feedback-draft",
+    label: "Entwurf für Büro-Feedback",
+    category: "content",
+    ownership: "user",
+    disposition: "purge",
+    patterns: ["office-feedback-draft:*:*:*"],
+    match: (key, identity) => key.startsWith("office-feedback-draft:") && key.split(":")[2] === identity.userId,
+  },
+  {
+    id: "election-editor-drafts",
+    label: "Entwürfe im Wahlkreis-Editor",
+    category: "content",
+    ownership: "user",
+    disposition: "purge",
+    patterns: ["election-editor-drafts:v1:*"],
+    match: (key, identity) => key === `election-editor-drafts:v1:${identity.userId}`,
+  },
+  {
+    id: "quick-note-follow-ups",
+    label: "Heutige Notiz-Nachfassungen",
+    category: "content",
+    ownership: "user",
+    disposition: "purge",
+    patterns: ["quick-note-follow-ups:*:*:*"],
+    match: (key, identity) => key.startsWith("quick-note-follow-ups:") && key.split(":")[1] === identity.userId,
+  },
+  {
+    id: "quick-note-draft",
+    label: "Editor-Entwurf einer Schnellnotiz",
+    category: "content",
+    ownership: "user",
+    disposition: "other-cleanup",
+    patterns: ["quick-note-draft:*"],
+    match: (key, identity) => key.startsWith("quick-note-draft:") && key.includes(`:${identity.userId}:`),
+  },
+  // --- Reine Einstellungen (bleiben bewusst) ----------------------------
+  {
+    id: "theme",
+    label: "Hell-/Dunkel-Einstellung",
+    category: "preference",
+    ownership: "unowned",
+    disposition: "keep",
+    patterns: ["theme"],
+    match: key => key === "theme",
+  },
+  {
+    id: "user-preferences",
+    label: "Persönliche Ansichtseinstellungen",
+    category: "preference",
+    ownership: "unowned",
+    disposition: "keep",
+    patterns: ["pref_*"],
+    match: key => key.startsWith("pref_"),
+  },
+  {
+    id: "navigation-preferences",
+    label: "Navigation: Breite und Schnellzugriffe",
+    category: "preference",
+    ownership: "unowned",
+    disposition: "keep",
+    patterns: ["nav-sidebar-width", "nav-quick-access-pages"],
+    match: key => key === "nav-sidebar-width" || key === "nav-quick-access-pages",
+  },
+  {
+    id: "dayslip-ui",
+    label: "Tageszettel: Andocken, Breite, Panel, Nachfrage-Merker",
+    category: "preference",
+    ownership: "unowned",
+    disposition: "keep",
+    patterns: ["day-slip-docked", "day-slip-dock-width", "day-slip-panel-open", "dayslip.followup-asked.*"],
+    match: key => ["day-slip-docked", "day-slip-dock-width", "day-slip-panel-open"].includes(key)
+      || key.startsWith("dayslip.followup-asked."),
+  },
+  {
+    id: "contacts-view",
+    label: "Kontakte: Spalten und Ansichtsart",
+    category: "preference",
+    ownership: "unowned",
+    disposition: "keep",
+    patterns: [
+      "contacts-split-name",
+      "contacts-show-salutation",
+      "contacts-org-column",
+      "contacts-view-mode",
+      "stakeholders-view-mode",
+      "distribution-view-mode",
+    ],
+    match: key => [
+      "contacts-split-name",
+      "contacts-show-salutation",
+      "contacts-org-column",
+      "contacts-view-mode",
+      "stakeholders-view-mode",
+      "distribution-view-mode",
+    ].includes(key),
+  },
+  {
+    id: "event-planning-view",
+    label: "Ansichtsart in Terminplanung und Vorbereitung",
+    category: "preference",
+    ownership: "unowned",
+    disposition: "keep",
+    patterns: ["eventPlanningView", "appointmentPreparationView"],
+    match: key => key === "eventPlanningView" || key === "appointmentPreparationView",
+  },
+  {
+    id: "decision-defaults",
+    label: "Standardwerte für Entscheidungen",
+    category: "preference",
+    ownership: "unowned",
+    disposition: "keep",
+    patterns: ["default_decision_settings", "default_decision_participants"],
+    match: key => key === "default_decision_settings" || key === "default_decision_participants",
+  },
+  {
+    id: "tasks-preferences",
+    label: "Aufgaben: Ausblenden und Auto-Archiv",
+    category: "preference",
+    ownership: "unowned",
+    disposition: "keep",
+    patterns: ["hideSnoozeSubtasks", "autoArchiveDays"],
+    match: key => key === "hideSnoozeSubtasks" || key === "autoArchiveDays",
+  },
+  {
+    id: "case-list-state",
+    label: "Aufgeklappte Nachreichungen in der Fallliste",
+    category: "preference",
+    ownership: "unowned",
+    disposition: "keep",
+    patterns: ["cases:resubmission-open"],
+    match: key => key === "cases:resubmission-open",
+  },
+  {
+    id: "feature-flags",
+    label: "Lokaler Stand der Funktionsschalter",
+    category: "preference",
+    ownership: "unowned",
+    disposition: "keep",
+    patterns: ["featureFlags"],
+    match: key => key === "featureFlags",
+  },
+  {
+    id: "matrix-debug-console",
+    label: "Matrix-Debugkonsole ein/aus",
+    category: "preference",
+    ownership: "unowned",
+    disposition: "keep",
+    patterns: ["matrix_debug_console"],
+    match: key => key === "matrix_debug_console",
+  },
+  {
+    id: "coi-runtime",
+    label: "Merker des eingebetteten CoI-Laufs",
+    category: "preference",
+    ownership: "unowned",
+    disposition: "keep",
+    patterns: ["coi-cleanup-state", "coi-iframe-reload-done"],
+    match: key => key === "coi-cleanup-state" || key === "coi-iframe-reload-done",
+  },
+  {
+    id: "app-reload-retry",
+    label: "Zähler für Neuladeversuche nach Update",
+    category: "preference",
+    ownership: "unowned",
+    disposition: "keep",
+    patterns: ["chunk-reload-retry-*"],
+    match: key => key.startsWith("chunk-reload-retry-"),
+  },
+  {
+    id: "quicknotes-widget",
+    label: "Notiz-Widget: Einstellungen und Aufgabensicht",
+    category: "preference",
+    ownership: "unowned",
+    disposition: "keep",
+    patterns: ["quicknotes_settings_*", "quicknotes_showTasks_*"],
+    match: key => key.startsWith("quicknotes_settings_") || key.startsWith("quicknotes_showTasks_"),
+  },
+  {
+    id: "quickactions-config",
+    label: "Schnellaktionen: eigene Kacheln",
+    category: "preference",
+    ownership: "unowned",
+    disposition: "keep",
+    patterns: ["quickactions-config-*"],
+    match: key => key.startsWith("quickactions-config-"),
+  },
+  {
+    id: "stakeholder-presets",
+    label: "Stakeholder-Netzwerk: eigene Voreinstellungen",
+    category: "preference",
+    ownership: "unowned",
+    disposition: "keep",
+    patterns: ["stakeholder-network-presets-*"],
+    match: key => key.startsWith("stakeholder-network-presets-"),
+  },
+  {
+    id: "team-bingo",
+    label: "Team-Bingo: Stand der Runde",
+    category: "preference",
+    ownership: "unowned",
+    disposition: "keep",
+    patterns: ["team-bingo:*:*"],
+    match: key => key.startsWith("team-bingo:"),
+  },
+  {
+    id: "reaction-analytics",
+    label: "Einwilligung zu Reaktions-Statistiken",
+    category: "preference",
+    ownership: "unowned",
+    disposition: "keep",
+    patterns: ["allowReactionAnalytics"],
+    match: key => key === "allowReactionAnalytics",
+  },
+  {
+    id: "time-entry-reminder",
+    label: "Merker für Zeitbuchungs-Erinnerung",
+    category: "preference",
+    ownership: "unowned",
+    disposition: "keep",
+    patterns: ["time_entry_reminder_*"],
+    match: key => key.startsWith("time_entry_reminder_"),
   },
 ];
 
 /**
- * Ordnet einen Schlüssel der ersten passenden Regel zu. Notiz-Entwürfe
- * (`quick-note-draft:`) fehlen bewusst: sie zählt und löscht bereits die
- * Notiz-Bereinigung, sonst würden sie doppelt gezählt.
+ * Stellen, deren Schlüssel erst zur Laufzeit entsteht. Jede Zeile nennt die
+ * Regel, die die Form deklariert – der Wächter prüft, dass beides existiert.
+ */
+export const LOCAL_DATA_DYNAMIC_KEY_SITES: LocalDataDynamicKeySite[] = [
+  { file: "src/components/dayslip/DaySlipLayout.tsx", ruleId: "dayslip-ui", reason: "Haken liest und schreibt über einen Schlüssel-Parameter." },
+  { file: "src/components/dayslip/hooks/useDaySlipPersistence.ts", ruleId: "day-slip-cache", reason: "Cache-Schlüssel kommt als Parameter vom Tageszettel." },
+  { file: "src/features/appointments/briefing/officeFeedbackDraft.ts", ruleId: "office-feedback-draft", reason: "Schlüssel wird von officeFeedbackDraftKey gebaut." },
+  { file: "src/features/quick-notes/localRetention.ts", ruleId: "quick-note-draft", reason: "Entwurfsschlüssel stammen aus listDraftKeys." },
+  { file: "src/features/selftest/reports.ts", ruleId: "selftest-runs", reason: "Schlüssel wird aus Arbeitsbereich und Konto gebaut." },
+  { file: "src/hooks/useQuickNoteDraft.ts", ruleId: "quick-note-draft", reason: "Entwurfsschlüssel kommt aus draftStorageKey." },
+  { file: "src/integrations/supabase/previewAuthStorage.ts", ruleId: "supabase-auth-session", reason: "Supabase reicht seine eigenen Sitzungsschlüssel durch." },
+];
+
+/**
+ * Ordnet einen Schlüssel der ersten passenden Regel des Registers zu – auch
+ * Einstellungen, die bleiben, und Bestände, die eine andere Bereinigung löscht.
+ * Wer löschen will, prüft `disposition` (siehe `planLocalDataPurge`).
  */
 export function classifyLocalDataKey(key: string, identity: LocalDataIdentity): LocalDataRule | undefined {
   return LOCAL_DATA_RULES.find(rule => rule.match(key, identity));
@@ -401,7 +775,9 @@ export function planLocalDataPurge(keys: string[], userId: string): { key: strin
   for (const key of keys) {
     if (seen.has(key)) continue;
     const rule = classifyLocalDataKey(key, identity);
-    if (!rule) continue;
+    // Einstellungen bleiben; Notiz-Entwürfe zählt die Notiz-Bereinigung, sonst
+    // würden sie doppelt gezählt.
+    if (!rule || rule.disposition !== "purge") continue;
     seen.add(key);
     planned.push({ key, rule });
   }
@@ -440,12 +816,40 @@ export function purgeLocalDataKeys(userId: string, keys: string[] = listLocalDat
  * IndexedDB-Namen des Matrix-Schlüsselbunds. Der Rust-Crypto-Store der
  * matrix-js-sdk ist geräteweit und trägt keine Benutzer-ID: `initRustCrypto`
  * legt genau diese beiden Datenbanken an, die Metadatenbank mit dem Zusatz
- * `-meta`. Andere Namen existieren in der Anwendung nicht.
+ * `-meta`. Weitere Datenbanken der Anwendung stehen in `LOCAL_DATA_STORES`.
  */
 export const MATRIX_CRYPTO_STORE_NAMES = [
   "matrix-js-sdk::matrix-sdk-crypto",
   "matrix-js-sdk::matrix-sdk-crypto-meta",
 ] as const;
+
+/**
+ * IndexedDB-Datenbanken im Browserprofil. `cleanup` nennt die Funktion, die sie
+ * tatsächlich leert – das Register selbst löscht nur, was `purge` sagt.
+ */
+export const LOCAL_DATA_STORES: LocalDataStore[] = [
+  {
+    id: "quick-notes-db",
+    label: "Offline-Kopie der Schnellnotizen",
+    databases: ["landtagsos-quick-notes"],
+    disposition: "other-cleanup",
+    cleanup: "purgeLocalNoteData (src/features/quick-notes/localCleanup.ts)",
+  },
+  {
+    id: "matrix-crypto-db",
+    label: "Matrix-Schlüsselspeicher (Rust-Crypto)",
+    databases: [...MATRIX_CRYPTO_STORE_NAMES],
+    disposition: "purge",
+    cleanup: "deleteMatrixCryptoStores (src/features/privacy/localData.ts)",
+  },
+];
+
+/** IndexedDB-Datenbanken, die eine andere Bereinigung leert. */
+export function storedLocalDataCleanupTargets(): { id: string; database: string; cleanup: string }[] {
+  return LOCAL_DATA_STORES
+    .filter(store => store.disposition === "other-cleanup")
+    .flatMap(store => store.databases.map(database => ({ id: store.id, database, cleanup: store.cleanup })));
+}
 
 export function matrixCryptoStoreNames(): string[] {
   return [...MATRIX_CRYPTO_STORE_NAMES];

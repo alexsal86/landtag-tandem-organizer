@@ -174,14 +174,22 @@ Bereinigung (Abmeldung und „Lokale Kopie löschen“) entfernt deshalb auch:
 | Eigener Benachrichtigungston | `custom_notification_sound` | Audiodatei als Data-URL. Wird entfernt. |
 | Ausgeblendete Sondertage, Matrix-Ungelesen-Zähler | `mywork-dashboard-special-day-dismissals`, `matrix_unread_count` | Werden entfernt. |
 | Zwischengespeicherte Arbeitsbereiche | `tenant-memberships:<userId>` | Wird entfernt; die Liste kommt beim nächsten Anmelden vom Server. |
+| Zuletzt gewählter Arbeitsbereich | `currentTenantId`, `currentTenantId_<userId>` | Wird entfernt; die Auswahl kommt beim nächsten Anmelden neu. |
+| Übertragungsstand der Navigationszähler | `navigation_visit_sync` | Zwischenspeicher für die geräteübergreifende Synchronisierung. Wird entfernt. |
+| Gelesen-Marker der Benachrichtigungen | `notifications_marked_read`, `notifications-update-<userId>` | Werden entfernt; die Zähler kommen vom Server. |
+| Entwurf für Büro-Feedback | `office-feedback-draft:<tenantId>:<userId>:<eventId>` | Freitext zu einem Termin. Wird entfernt; ein nicht abgeschickter Entwurf ist danach weg. |
+| Entwürfe im Wahlkreis-Editor | `election-editor-drafts:v1:<userId>` | Teilweise ausgefüllte Formulare. Werden entfernt; veröffentlichte Daten bleiben. |
+| Heutige Notiz-Nachfassungen | `quick-note-follow-ups:<userId>:<tenantId>:<tag>` | Werden entfernt; die Nachfassungen sind nur eine Tageshilfe. |
 | Selbsttest-Berichte | `selftest:runs:v2:<tenantId>:<userId>` | Enthalten Prüfnamen und Fehlermeldungen. Werden entfernt. |
 
 Regeln und Grenzen:
 
 - Notiz-Entwürfe (`quick-note-draft:`) zählt und löscht die Notiz-Bereinigung;
-  die Registratur fasst sie bewusst nicht an, damit nichts doppelt gezählt wird.
-- Reine Einstellungen bleiben: Theme, Sidebar-Breite, Spaltenansichten,
-  Feature-Flags und Favoriten enthalten keinen Arbeitsinhalt.
+  das Register führt sie als `other-cleanup`, damit nichts doppelt gezählt wird.
+- Reine Einstellungen bleiben (`keep`): Theme, Sidebar-Breite, Spaltenansichten,
+  Tageszettel-Andocken, Feature-Flags, Widget- und Schnellaktions-Konfiguration,
+  Stakeholder-Voreinstellungen und Favoriten enthalten keinen Arbeitsinhalt.
+  Auch die Supabase-Sitzung (`sb-…`) bleibt – sie endet mit der Abmeldung.
 - Fremde Benutzer im selben Browserprofil bleiben unberührt. Ausnahme sind die
   nicht zuordenbaren Altbestände oben: sie lassen sich keinem Konto beweisen und
   werden nicht unbegrenzt aufbewahrt.
@@ -203,9 +211,46 @@ Regeln und Grenzen:
 
 Umgesetzt in `src/features/privacy/localData.ts` (Regeln, Auswahl, Löschung) und
 `src/features/privacy/localCleanup.ts` (gemeinsame Reihenfolge). Geprüft durch
-`src/features/privacy/localData.test.ts` und den Selbsttest-Schritt
-`local-data-cleanup`; das tatsächliche Löschen im Browser prüft kein
-automatisierter Test.
+`src/features/privacy/localData.test.ts` und die Selbsttest-Schritte
+`local-data-cleanup` und `local-data-registry`; das tatsächliche Löschen im
+Browser prüft kein automatisierter Test.
+
+### R5a – Register und Abdeckungswächter
+
+`LOCAL_DATA_RULES` in `src/features/privacy/localData.ts` ist das **eine**
+Register aller lokalen Bestände. Jede Regel deklariert
+
+- `patterns`: die Schlüsselformen (`*` steht für einen variablen Teil),
+- `disposition`: `purge` (das Register löscht beim Abmelden), `other-cleanup`
+  (eine andere Bereinigung löscht, z. B. die Notiz-Kopie) oder `keep`
+  (Einstellungen und Sitzung bleiben bewusst),
+- `category` und `ownership` für Anzeige und Zuordnung,
+- `match`: die reine Prüfung, ob ein Schlüssel zu dieser Person gehört.
+
+`LOCAL_DATA_STORES` deklariert die IndexedDB-Datenbanken
+(`landtagsos-quick-notes` gehört der Notiz-Bereinigung, die beiden
+`matrix-js-sdk::matrix-sdk-crypto*` dem Register).
+`LOCAL_DATA_DYNAMIC_KEY_SITES` nennt die Dateien, deren Schlüssel erst zur
+Laufzeit entstehen (Parameter, Builder-Funktionen, Supabase-Sitzung), jeweils mit
+der Regel, die die Form deklariert.
+
+Der Wächter liest den Quelltext unter `src/` (ohne Tests) und schlägt fehl,
+sobald eine Stelle `localStorage`/`sessionStorage` oder `indexedDB.open` mit
+einem Schlüssel benutzt, den keine Regel deckt – oder wenn eine dynamische
+Fundstelle keine Zuordnung hat. Er löst String-Konstanten und Template-Literale
+auf, damit `STORAGE_KEY` und zusammengesetzte Schlüssel als echte Form geprüft
+werden.
+
+```sh
+npm run check:local-data-registry          # prüfen, Exit 1 bei Lücke
+node scripts/check-local-data-registry.mjs --report   # alle Fundstellen anzeigen
+```
+
+Damit ist ein neuer Bestand nicht mehr still möglich: Wer einen Schlüssel
+hinzufügt, muss ihn im Register deklarieren (oder als dynamische Fundstelle
+begründen). Die beiden vorher fehlenden Entwürfe – `office-feedback-draft:` und
+`election-editor-drafts:` – sind damit deklariert und verschwinden beim Abmelden
+mit.
 
 ## Einheitlicher Schreibpfad (verbindlich)
 

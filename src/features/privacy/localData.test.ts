@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  LOCAL_DATA_DYNAMIC_KEY_SITES,
+  LOCAL_DATA_RULES,
+  LOCAL_DATA_STORES,
   RECOVERY_PASSPHRASE_MIN_LENGTH,
   classifyLocalDataKey,
   countPendingDaySlips,
@@ -9,6 +12,7 @@ import {
   matrixCryptoStoreNames,
   matrixOwnerKey,
   matrixRecoveryConfirmationKey,
+  matchesLocalDataPattern,
   matrixRecoveryKeyBackupState,
   parseDaySlipPending,
   planLocalDataPurge,
@@ -17,6 +21,7 @@ import {
   recoveryPassphraseError,
   rememberMatrixOwner,
   rememberMatrixRecoveryKeyConfirmed,
+  storedLocalDataCleanupTargets,
 } from "./localData";
 
 // Realistische Kennungen: Matrix-Geheimnisse liegen unter der Matrix-ID, die
@@ -66,8 +71,11 @@ describe("sensible lokale Bestände", () => {
     expect(classifyLocalDataKey(FOREIGN_OWNER, identity)).toBeUndefined();
     expect(classifyLocalDataKey(`day-slip-v2:${FOREIGN_USER}:t1`, identity)).toBeUndefined();
     expect(classifyLocalDataKey(`selftest:runs:v2:t1:${FOREIGN_USER}`, identity)).toBeUndefined();
-    expect(classifyLocalDataKey("theme", identity)).toBeUndefined();
-    expect(classifyLocalDataKey("featureFlags", identity)).toBeUndefined();
+    // Einstellungen sind deklariert, aber zum Behalten – kein Löschplan.
+    expect(classifyLocalDataKey("theme", identity)).toMatchObject({ id: "theme", disposition: "keep" });
+    expect(classifyLocalDataKey("featureFlags", identity)).toMatchObject({ disposition: "keep" });
+    const kept = planLocalDataPurge(["theme", "featureFlags", "pref_sidebar_mode", `pref_${USER}`], USER);
+    expect(kept).toEqual([]);
   });
 
   it("merkt sich die Zuordnung Matrix-ID → Konto ohne Geheimnis", () => {
@@ -195,7 +203,75 @@ describe("sensible lokale Bestände", () => {
   });
 
   it("zählt Notiz-Entwürfe nicht doppelt", () => {
-    expect(classifyLocalDataKey(`quick-note-draft:${USER}:t1:capture`, identityOf([OWNER]))).toBeUndefined();
+    const draft = `quick-note-draft:${USER}:t1:capture`;
+    expect(classifyLocalDataKey(draft, identityOf([OWNER]))).toMatchObject({
+      id: "quick-note-draft",
+      disposition: "other-cleanup",
+    });
+    expect(planLocalDataPurge([draft], USER)).toEqual([]);
+  });
+
+  it("führt alle lokalen Bestände in einem Register", () => {
+    const ids = LOCAL_DATA_RULES.map(rule => rule.id);
+    const patterns = LOCAL_DATA_RULES.flatMap(rule => rule.patterns);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(new Set(patterns).size).toBe(patterns.length);
+    expect(LOCAL_DATA_RULES.every(rule => rule.patterns.length > 0)).toBe(true);
+    expect(LOCAL_DATA_RULES.every(rule => ["purge", "keep", "other-cleanup"].includes(rule.disposition))).toBe(true);
+    expect(patterns.includes("*")).toBe(false);
+
+    // Feste Formen müssen genau ihre eigene Regel treffen.
+    for (const rule of LOCAL_DATA_RULES) {
+      for (const pattern of rule.patterns.filter(entry => !entry.includes("*"))) {
+        expect(classifyLocalDataKey(pattern, localDataIdentity(USER, []))?.id).toBe(rule.id);
+      }
+    }
+
+    // Jede dynamische Fundstelle nennt eine existierende Regel.
+    for (const site of LOCAL_DATA_DYNAMIC_KEY_SITES) {
+      expect(ids).toContain(site.ruleId);
+      expect(site.reason.length).toBeGreaterThan(10);
+    }
+  });
+
+  it("deklariert die vorher fehlenden Entwürfe und räumt sie ab", () => {
+    const office = `office-feedback-draft:t1:${USER}:event-1`;
+    const foreignOffice = `office-feedback-draft:t1:${FOREIGN_USER}:event-1`;
+    const election = `election-editor-drafts:v1:${USER}`;
+    const foreignElection = `election-editor-drafts:v1:${FOREIGN_USER}`;
+    const followUp = `quick-note-follow-ups:${USER}:t1:2026-11-29`;
+
+    expect(classifyLocalDataKey(office, localDataIdentity(USER, []))).toMatchObject({
+      id: "office-feedback-draft",
+      disposition: "purge",
+    });
+    expect(classifyLocalDataKey(election, localDataIdentity(USER, []))).toMatchObject({
+      id: "election-editor-drafts",
+      disposition: "purge",
+    });
+
+    const planned = planLocalDataPurge([office, foreignOffice, election, foreignElection, followUp], USER)
+      .map(entry => entry.key);
+    expect(planned).toEqual([office, election, followUp]);
+
+    expect(matchesLocalDataPattern(office, "office-feedback-draft:*:*:*")).toBe(true);
+    // Ein Platzhalter deckt auch Doppelpunkte ab; das Präfix muss aber stimmen.
+    expect(matchesLocalDataPattern("office-feedback-draft", "office-feedback-draft:*:*:*")).toBe(false);
+    expect(matchesLocalDataPattern("office-note:t1:u:e", "office-feedback-draft:*:*:*")).toBe(false);
+    expect(matchesLocalDataPattern("sb-abc-auth-token", "sb-*")).toBe(true);
+    expect(matchesLocalDataPattern("day-slip-v2", "day-slip-v2:*")).toBe(false);
+  });
+
+  it("deklariert die IndexedDB-Datenbanken mit ihrer Bereinigung", () => {
+    const quickNotes = LOCAL_DATA_STORES.find(store => store.id === "quick-notes-db");
+    expect(quickNotes).toMatchObject({ disposition: "other-cleanup", databases: ["landtagsos-quick-notes"] });
+    expect(quickNotes?.cleanup).toContain("purgeLocalNoteData");
+    const matrix = LOCAL_DATA_STORES.find(store => store.id === "matrix-crypto-db");
+    expect(matrix?.databases).toEqual([...matrixCryptoStoreNames()]);
+    expect(matrix?.disposition).toBe("purge");
+    expect(storedLocalDataCleanupTargets()).toEqual([
+      { id: "quick-notes-db", database: "landtagsos-quick-notes", cleanup: quickNotes?.cleanup },
+    ]);
   });
 
   it("entfernt nur geplante Schlüssel und meldet die Anzahl je Bestand", () => {

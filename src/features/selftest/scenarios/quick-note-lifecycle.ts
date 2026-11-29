@@ -11,7 +11,7 @@ import type { QuickNote } from "@/features/quick-notes/types";
 import type { NoteWrite } from "@/features/quick-notes/storage";
 import { overlayWrites } from "@/features/quick-notes/overlay";
 import { summarizeNoteSync } from "@/features/quick-notes/syncStatus";
-import { classifyLocalDataKey, countPendingDaySlips, localDataIdentity, matrixCryptoStoreNames, matrixRecoveryConfirmationKey, matrixRecoveryKeyBackupState, planLocalDataPurge, planSignOutWarning, recoveryPassphraseError } from "@/features/privacy/localData";
+import { LOCAL_DATA_DYNAMIC_KEY_SITES, LOCAL_DATA_RULES, LOCAL_DATA_STORES, classifyLocalDataKey, countPendingDaySlips, localDataIdentity, matchesLocalDataPattern, matrixCryptoStoreNames, matrixRecoveryConfirmationKey, matrixRecoveryKeyBackupState, planLocalDataPurge, planSignOutWarning, recoveryPassphraseError, storedLocalDataCleanupTargets } from "@/features/privacy/localData";
 import { QUICK_NOTE_LIMITS, noteLengthError, planVersionRetention } from "@/features/quick-notes/limits";
 import { NOTE_PAGE_SIZE, appendNotePage, noteCursorOf, parseNoteCursor } from "@/features/quick-notes/pagination";
 import { DRAFT_MAX_AGE_MS, SNAPSHOT_MAX_AGE_MS, createSnapshot, draftStorageKey, isRetentionExpired, parseDraft, parseSnapshot, planLocalPurge } from "@/features/quick-notes/localRetention";
@@ -261,6 +261,59 @@ export const quickNoteLifecycleScenario: TestScenario = {
             ? "Wiederherstellungsschlüssel, Tageszettel, Verläufe und Ton sind der Bereinigung zugeordnet; fremde Benutzer bleiben unberührt."
             : `Lokale Bereinigung lässt Bestände liegen: ${failedChecks.join(", ")}.`,
           details: { planned, checks, pendingDaySlips },
+        };
+      },
+    },
+    {
+      id: "local-data-registry", label: "Lokale Daten: ein Register für alle Bestände, Wächter gegen Lücken", kind: "logic",
+      run: async () => {
+        const user = "8a1c6f6e-5b2d-4f1e-9a3c-7d4b2e1f0c3a";
+        const foreignUser = "1f2e3d4c-9b8a-4b2e-8d1c-0a2b4c6d8e0f";
+        const ids = LOCAL_DATA_RULES.map(rule => rule.id);
+        const patterns = LOCAL_DATA_RULES.flatMap(rule => rule.patterns);
+        const office = `office-feedback-draft:t1:${user}:event-1`;
+        const election = `election-editor-drafts:v1:${user}`;
+        const followUp = `quick-note-follow-ups:${user}:t1:2026-11-29`;
+        const identity = localDataIdentity(user, []);
+        const planned = planLocalDataPurge(
+          [office, `office-feedback-draft:t1:${foreignUser}:event-1`, election, `election-editor-drafts:v1:${foreignUser}`, followUp, "theme", "featureFlags", "pref_x", `quick-note-draft:${user}:t1:capture`],
+          user,
+        ).map(entry => entry.key);
+        const plannedSet = new Set(planned);
+        const mismatched = LOCAL_DATA_RULES.flatMap(rule => rule.patterns
+          .filter(pattern => !pattern.includes("*"))
+          .filter(pattern => classifyLocalDataKey(pattern, identity)?.id !== rule.id));
+        const checks = {
+          uniqueRules: new Set(ids).size === ids.length,
+          uniquePatterns: new Set(patterns).size === patterns.length,
+          everyRuleDeclaresKeys: LOCAL_DATA_RULES.every(rule => rule.patterns.length > 0),
+          dispositionsValid: LOCAL_DATA_RULES.every(rule => ["purge", "keep", "other-cleanup"].includes(rule.disposition)),
+          exactPatternsMatchTheirRule: mismatched.length === 0,
+          dynamicSitesResolve: LOCAL_DATA_DYNAMIC_KEY_SITES.every(site => ids.includes(site.ruleId) && site.reason.length > 10),
+          missingDraftsDeclared: classifyLocalDataKey(office, identity)?.id === "office-feedback-draft"
+            && classifyLocalDataKey(election, identity)?.id === "election-editor-drafts",
+          draftsArePurged: plannedSet.has(office) && plannedSet.has(election) && plannedSet.has(followUp),
+          foreignDraftsKept: !plannedSet.has(`office-feedback-draft:t1:${foreignUser}:event-1`)
+            && !plannedSet.has(`election-editor-drafts:v1:${foreignUser}`),
+          preferencesKept: !plannedSet.has("theme") && !plannedSet.has("featureFlags") && !plannedSet.has("pref_x"),
+          notesDraftsOwnedElsewhere: !plannedSet.has(`quick-note-draft:${user}:t1:capture`),
+          storesDeclared: LOCAL_DATA_STORES.some(store => store.databases.includes("landtagsos-quick-notes") && store.disposition === "other-cleanup")
+            && LOCAL_DATA_STORES.some(store => store.disposition === "purge" && store.databases.length === matrixCryptoStoreNames().length)
+            && storedLocalDataCleanupTargets().length === 1,
+          wildcardsBounded: matchesLocalDataPattern(office, "office-feedback-draft:*:*:*")
+            && !matchesLocalDataPattern("office-feedback-draft", "office-feedback-draft:*:*:*")
+            && !matchesLocalDataPattern("office-note:t1:u:e", "office-feedback-draft:*:*:*")
+            && !matchesLocalDataPattern("day-slip-v2", "day-slip-v2:*")
+            && matchesLocalDataPattern("sb-ref-auth-token", "sb-*") && !matchesLocalDataPattern("other", "sb-*"),
+        };
+        const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        const ok = failedChecks.length === 0;
+        return {
+          ok,
+          message: ok
+            ? `Alle lokalen Bestände stehen in einem Register (${ids.length} Regeln, ${patterns.length} Schlüsselformen, ${LOCAL_DATA_STORES.length} Datenbanken); fehlende Entwürfe sind deklariert, Einstellungen bleiben, fremde Konten unberührt.`
+            : `Register oder Abdeckung weichen ab: ${failedChecks.join(", ")}.`,
+          details: { checks, planned, rules: ids, mismatched },
         };
       },
     },
