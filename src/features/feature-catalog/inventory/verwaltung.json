@@ -282,6 +282,7 @@
       "rpcs": [
         "get_latest_selftest_runs",
         "get_selftest_run_history",
+        "private.notification_delivery_health_rows",
         "notification_delivery_health_selftest",
         "notification_delivery_health_email_selftest"
       ],
@@ -354,6 +355,7 @@
       "evidence": ["src/features/selftest/scenarios/access-boundaries.ts", "src/features/selftest/scenarios/access-boundaries.test.ts"],
       "scenarios": ["access-boundaries"],
       "unitTests": ["src/features/selftest/scenarios/access-boundaries.test.ts"],
+      "rpcs": ["private.case_item_access_selftest"],
       "tables": ["appointment_requests", "case_items"],
       "roles": ["system", "abgeordneter", "bueroleitung", "mitarbeiter"],
       "docs": ["docs/selftest-center.md"]

@@ -1,3 +1,4 @@
+import { isPersonalCaseAction } from "@/features/cases/items/ball";
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { groupDeadlineItems } from '@/utils/deadlineFormatting';
@@ -39,7 +40,7 @@ type TaskDeadlineRow = Pick<
 type NoteDeadlineRow = Pick<Tables<'quick_notes'>, 'id' | 'title' | 'content' | 'follow_up_date'>;
 type CaseDeadlineRow = Pick<
   Tables<'case_items'>,
-  'id' | 'subject' | 'due_at' | 'priority' | 'owner_user_id' | 'user_id'
+  'id' | 'subject' | 'due_at' | 'priority' | 'owner_user_id' | 'user_id' | 'ball_owner' | 'status' | 'next_action_assignee_id'
 >;
 type DecisionDeadlineRow = Pick<
   Tables<'task_decisions'>,
@@ -47,11 +48,12 @@ type DecisionDeadlineRow = Pick<
 >;
 type CaseActionDeadlineRow = Pick<
   Tables<'case_items'>,
-  'id' | 'subject' | 'next_action_label' | 'next_action_due_at' | 'next_action_assignee_id' | 'owner_user_id' | 'user_id'
+  'id' | 'subject' | 'next_action_label' | 'next_action_due_at' | 'next_action_assignee_id' | 'owner_user_id' | 'user_id' | 'ball_owner' | 'status'
 >;
 
 interface DeadlineFetchResult {
   items: DeadlineItem[];
+  caseSteps: DeadlineItem[];
   failedSources: string[];
   allSourcesFailed: boolean;
 }
@@ -102,7 +104,7 @@ const fetchDeadlineItems = async (userId: string, tenantId?: string): Promise<De
     ),
     loadDeadlineSource<CaseDeadlineRow>(
       tenantId
-        ? supabase.from('case_items').select('id, subject, due_at, priority, owner_user_id, user_id')
+        ? supabase.from('case_items').select('id, subject, due_at, priority, owner_user_id, user_id, ball_owner, status, next_action_assignee_id')
             .eq('tenant_id', tenantId)
             .not('due_at', 'is', null)
             .neq('status', 'erledigt')
@@ -136,7 +138,7 @@ const fetchDeadlineItems = async (userId: string, tenantId?: string): Promise<De
     ),
     loadDeadlineSource<CaseActionDeadlineRow>(
       tenantId
-        ? supabase.from('case_items').select('id, subject, next_action_label, next_action_due_at, next_action_assignee_id, owner_user_id, user_id')
+        ? supabase.from('case_items').select('id, subject, next_action_label, next_action_due_at, next_action_assignee_id, owner_user_id, user_id, ball_owner, status')
             .eq('tenant_id', tenantId)
             .not('next_action_due_at', 'is', null)
             .not('status', 'in', '(erledigt,archiviert)')
@@ -181,6 +183,14 @@ const fetchDeadlineItems = async (userId: string, tenantId?: string): Promise<De
     }
   }
 
+  const caseSteps: DeadlineItem[] = caseActions.filter(c => c.next_action_due_at).map(c => ({
+    id: c.id,
+    title: formatCaseStepTitle(c.subject, c.next_action_label),
+    dueDate: c.next_action_due_at!,
+    type: 'caseAction',
+    canSnooze: true,
+    personalAction: isPersonalCaseAction({ ...c, next_action_due_at: null }, userId),
+  }));
   const all: DeadlineItem[] = [
     ...tasks.filter((t) => t.due_date && t.title?.trim()).map((t) => ({
       id: t.id,
@@ -198,6 +208,7 @@ const fetchDeadlineItems = async (userId: string, tenantId?: string): Promise<De
       dueDate: n.follow_up_date!,
       type: 'note' as const,
       canSnooze: true, // already filtered by user_id
+      personalAction: true,
     })),
     ...cases.filter((c) => c.due_at).map((c) => ({
       id: c.id,
@@ -205,15 +216,10 @@ const fetchDeadlineItems = async (userId: string, tenantId?: string): Promise<De
       dueDate: c.due_at!,
       type: 'case' as const,
       canSnooze: c.owner_user_id === userId || c.user_id === userId,
+      personalAction: isPersonalCaseAction(c, userId),
       priority: ({ urgent: 3, high: 2, medium: 1 } as Record<string, number>)[c.priority] ?? 0,
     })),
-    ...caseActions.filter((c) => c.next_action_due_at && !caseStepIds.includes(c.id)).map((c) => ({
-      id: c.id,
-      title: formatCaseStepTitle(c.subject, c.next_action_label),
-      dueDate: c.next_action_due_at!,
-      type: 'caseAction' as const,
-      canSnooze: true,
-    })),
+    ...caseSteps.filter(item => !caseStepIds.includes(item.id)),
     ...decisions.filter((d) => d.response_deadline && d.title?.trim()).map((d) => ({
       id: d.id,
       title: d.title.trim(),
@@ -254,6 +260,7 @@ const fetchDeadlineItems = async (userId: string, tenantId?: string): Promise<De
 
   return {
     items: all.sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime()),
+    caseSteps,
     failedSources,
     allSourcesFailed: failedSourceCount === DEADLINE_SOURCE_COUNT,
   };
@@ -316,6 +323,7 @@ export const useDashboardDeadlines = (enabled = true) => {
 
   return {
     items,
+    recommendationItems: [...items.filter(item => item.type !== "caseAction"), ...(query.data?.caseSteps ?? [])],
     grouped,
     isLoading: query.isLoading,
     // Totalausfall nur, wenn keine einzige Quelle geladen wurde; sonst bleibt die

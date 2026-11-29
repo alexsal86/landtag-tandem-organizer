@@ -465,7 +465,7 @@ Stellt Räume, Nachrichten, Reaktionen, Anhänge und Lesestatus über den Matrix
 - **Services:** —
 - **Hooks:** `src/hooks/useMatrixClient.tsx`, `src/hooks/useMessagesRealtime.tsx`
 - **Edge Functions:** `revoke-matrix-access`, `revoke-matrix-session`
-- **Datenbankfunktionen:** `mark_message_read`, `send_message`
+- **Datenbankfunktionen:** `enqueue_matrix_revocation_on_membership_end`, `resolve_matrix_revocation_outbox`, `reset_matrix_credential_legacy_exposure`, `mark_message_read`, `send_message`
 - **Tabellen:** `messages`, `message_recipients`, `message_confirmations`, `matrix_credentials`, `matrix_revocation_outbox`
 - **Abhängigkeiten:** —
 - **Selbsttests:** `access-boundaries`

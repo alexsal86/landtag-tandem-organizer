@@ -38,11 +38,13 @@ export interface MyWorkTask {
   nudge_count?: number | null;
   nudge_seen_at?: string | null;
   checklist?: unknown;
+  source_type?: string | null;
+  source_id?: string | null;
   recurrence_rule?: string | null;
 }
 
-const TASK_LIST_SELECT = "id, title, description, priority, status, due_date, assigned_to, user_id, created_at, category, meeting_id, pending_for_jour_fixe, parent_task_id, tenant_id, ball_owner, ball_external_label, ball_assignee_id, ball_handed_at, ball_handed_by, ball_accepted_at, stafette_resume_on, next_action, next_action_due, timeline, reminder_at, reminder_note, nudged_at, nudged_by, nudge_note, nudge_count, nudge_seen_at, checklist, task_assignees!left(user_id)";
-const TASK_ASSIGNED_SELECT = "id, title, description, priority, status, due_date, assigned_to, user_id, created_at, category, meeting_id, pending_for_jour_fixe, parent_task_id, tenant_id, ball_owner, ball_external_label, ball_assignee_id, ball_handed_at, ball_handed_by, ball_accepted_at, stafette_resume_on, next_action, next_action_due, timeline, reminder_at, reminder_note, nudged_at, nudged_by, nudge_note, nudge_count, nudge_seen_at, checklist, task_assignees!inner(user_id)";
+const TASK_LIST_SELECT = "id, title, description, priority, status, due_date, assigned_to, user_id, created_at, category, meeting_id, pending_for_jour_fixe, parent_task_id, tenant_id, ball_owner, ball_external_label, ball_assignee_id, ball_handed_at, ball_handed_by, ball_accepted_at, stafette_resume_on, next_action, next_action_due, timeline, reminder_at, reminder_note, nudged_at, nudged_by, nudge_note, nudge_count, nudge_seen_at, checklist, source_type, source_id, task_assignees!left(user_id)";
+const TASK_ASSIGNED_SELECT = "id, title, description, priority, status, due_date, assigned_to, user_id, created_at, category, meeting_id, pending_for_jour_fixe, parent_task_id, tenant_id, ball_owner, ball_external_label, ball_assignee_id, ball_handed_at, ball_handed_by, ball_accepted_at, stafette_resume_on, next_action, next_action_due, timeline, reminder_at, reminder_note, nudged_at, nudged_by, nudge_note, nudge_count, nudge_seen_at, checklist, source_type, source_id, task_assignees!inner(user_id)";
 
 interface TasksQueryResult {
   assignedTasks: MyWorkTask[];
@@ -50,9 +52,11 @@ interface TasksQueryResult {
   subtasks: Record<string, MyWorkTask[]>;
   taskSnoozes: Record<string, string>;
   taskCommentCounts: Record<string, number>;
+  recommendationsIncomplete?: boolean;
+  snoozesUnavailable?: boolean;
 }
 
-const TASKS_QUERY_KEY = (userId?: string) => ['my-work-tasks', userId] as const;
+const TASKS_QUERY_KEY = (userId?: string, tenantId?: string) => ['my-work-tasks', userId, tenantId] as const;
 
 const isTaskVisibleInDataset = (taskId: string, data?: TasksQueryResult) => {
   if (!data) return false;
@@ -114,11 +118,11 @@ const fetchTasks = async (userId: string, tenantId?: string, includeExternalLabe
   const allCreated = createdResult.data || [];
 
   const createdByMe = allCreated.filter(
-    (task: Record<string, any>) => !(task.category === "meeting" && getTaskAssigneeIds(task).includes(userId))
+    (task: MyWorkTask) => !(task.category === "meeting" && getTaskAssigneeIds(task).includes(userId))
   );
 
   const meetingTasksAssignedToMe = allCreated.filter(
-    (task: Record<string, any>) => task.category === "meeting" && getTaskAssigneeIds(task).includes(userId)
+    (task: MyWorkTask) => task.category === "meeting" && getTaskAssigneeIds(task).includes(userId)
   );
 
   const assignedByOthers = [
@@ -137,6 +141,8 @@ const fetchTasks = async (userId: string, tenantId?: string, includeExternalLabe
   ]);
 
   const snoozesData = snoozesSettled.status === 'fulfilled' && !snoozesSettled.value.error ? snoozesSettled.value.data || [] : [];
+  const snoozesUnavailable = snoozesSettled.status === "rejected" || Boolean(snoozesSettled.value.error);
+  let recommendationsIncomplete = snoozesUnavailable;
   const commentsData = commentsSettled.status === 'fulfilled' && !commentsSettled.value.error ? commentsSettled.value.data || [] : [];
 
   const allSubtasksData: MyWorkTask[] = [];
@@ -162,6 +168,7 @@ const fetchTasks = async (userId: string, tenantId?: string, includeExternalLabe
 
     const { data: subtaskData, error: subtaskError } = await subtaskQuery;
     if (subtaskError) {
+      recommendationsIncomplete = true;
       debugConsole.warn("Failed to load subtasks batch", subtaskError);
       continue;
     }
@@ -200,12 +207,12 @@ const fetchTasks = async (userId: string, tenantId?: string, includeExternalLabe
   }
 
   const snoozeMap: Record<string, string> = {};
-  snoozesData.forEach((snooze: Record<string, any>) => {
+  snoozesData.forEach((snooze) => {
     if (snooze.task_id) snoozeMap[snooze.task_id] = snooze.snoozed_until;
   });
 
   const commentCounts: Record<string, number> = {};
-  commentsData.forEach((comment: Record<string, any>) => {
+  commentsData.forEach((comment) => {
     if (!comment.task_id || !visibleTaskIds.has(comment.task_id)) return;
     commentCounts[comment.task_id] = (commentCounts[comment.task_id] || 0) + 1;
   });
@@ -216,14 +223,16 @@ const fetchTasks = async (userId: string, tenantId?: string, includeExternalLabe
     subtasks: grouped,
     taskSnoozes: snoozeMap,
     taskCommentCounts: commentCounts,
+    recommendationsIncomplete,
+    snoozesUnavailable,
   };
 };
 
 export function useMyWorkTasksData(userId?: string, tenantId?: string) {
   const queryClient = useQueryClient();
 
-  const { data, isLoading } = useQuery({
-    queryKey: TASKS_QUERY_KEY(userId),
+  const { data, isLoading, error } = useQuery({
+    queryKey: TASKS_QUERY_KEY(userId, tenantId),
     queryFn: () => fetchTasks(userId!, tenantId),
     enabled: !!userId,
     staleTime: 60_000,
@@ -251,8 +260,8 @@ export function useMyWorkTasksData(userId?: string, tenantId?: string) {
   }, [data]);
 
   const loadTasks = useCallback(() => {
-    queryClient.invalidateQueries({ queryKey: TASKS_QUERY_KEY(userId) });
-  }, [queryClient, userId]);
+    queryClient.invalidateQueries({ queryKey: TASKS_QUERY_KEY(userId, tenantId) });
+  }, [queryClient, userId, tenantId]);
 
   type SetterArg<T> = T | ((prev: T) => T);
   const resolveArg = <T,>(arg: SetterArg<T>, prev: T): T => (typeof arg === 'function' ? (arg as (prev: T) => T)(prev) : arg);
@@ -267,13 +276,13 @@ export function useMyWorkTasksData(userId?: string, tenantId?: string) {
       if (timeout) clearTimeout(timeout);
       timeout = setTimeout(() => {
         timeout = null;
-        queryClient.invalidateQueries({ queryKey: TASKS_QUERY_KEY(userId) });
+        queryClient.invalidateQueries({ queryKey: TASKS_QUERY_KEY(userId, tenantId) });
       }, 300);
     };
 
-    const getCurrentData = () => queryClient.getQueryData<TasksQueryResult>(TASKS_QUERY_KEY(userId));
+    const getCurrentData = () => queryClient.getQueryData<TasksQueryResult>(TASKS_QUERY_KEY(userId, tenantId));
     const updateData = (updater: (prev: TasksQueryResult) => TasksQueryResult) => {
-      queryClient.setQueryData<TasksQueryResult>(TASKS_QUERY_KEY(userId), (prev) => (prev ? updater(prev) : prev));
+      queryClient.setQueryData<TasksQueryResult>(TASKS_QUERY_KEY(userId, tenantId), (prev) => (prev ? updater(prev) : prev));
     };
 
     const handleTaskSnoozeChange = (payload: { eventType: string; old: Record<string, unknown> | null; new: Record<string, unknown> | null }) => {
@@ -374,7 +383,7 @@ export function useMyWorkTasksData(userId?: string, tenantId?: string) {
     };
 
     const channel = supabase
-      .channel(`my-work-tasks-${userId}`)
+      .channel(`my-work-tasks-${userId}-${tenantId ?? "default"}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "tasks", ...(tenantId ? { filter: `tenant_id=eq.${tenantId}` } : {}) },
@@ -405,7 +414,9 @@ export function useMyWorkTasksData(userId?: string, tenantId?: string) {
     data: { assignedTasks: effectiveAssigned, createdTasks: effectiveCreated, subtasks: effectiveSubtasks, taskSnoozes: effectiveSnoozes, taskCommentCounts: effectiveComments },
     isLoading,
     loading: isLoading,
-    error: null,
+    error: error instanceof Error ? error.message : error ? String(error) : null,
+    snoozesUnavailable: data?.snoozesUnavailable ?? false,
+    recommendationsIncomplete: data?.recommendationsIncomplete ?? false,
     refetch: loadTasks,
     loadTasks,
   };

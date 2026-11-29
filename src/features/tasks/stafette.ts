@@ -1,3 +1,5 @@
+import { berlinDayKey } from "@/utils/berlinDate";
+
 // Pure rules for the task "Stafette" workspace (who is on the move, next step, resubmission).
 export type TaskBallOwner = "office" | "deputy" | "external";
 export type TaskZone = "nudged" | "mine" | "waiting" | "resubmission";
@@ -63,7 +65,7 @@ export function stepState(task: StafetteTask): "unset" | "set" {
 
 /** Explicit resubmission controls visibility independently of the deadline. */
 export function isOnResubmission(task: StafetteTask, now: Date = new Date()): boolean {
-  return !!task.stafette_resume_on && parseDay(task.stafette_resume_on) > dayStart(now);
+  return !!task.stafette_resume_on && task.stafette_resume_on.slice(0, 10) > berlinDayKey(now);
 }
 
 export function isTaskReminderFor(task: StafetteTask, meId: string | undefined, now: Date = new Date()): boolean {

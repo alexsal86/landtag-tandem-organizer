@@ -166,6 +166,8 @@
         "register-mobile-push-token"
       ],
       "rpcs": [
+        "deactivate_push_targets",
+        "release_push_targets_on_session_end",
         "enqueue_notification_deliveries",
         "claim_notification_deliveries",
         "finish_notification_delivery",

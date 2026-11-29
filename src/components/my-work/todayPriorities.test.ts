@@ -1,0 +1,142 @@
+import { describe, expect, it } from "vitest";
+import { buildTodayPriorities, compareTodayPriorities, readPriorityDeadline, selectTodayPriorities, taskRecommendation } from "./todayPriorities";
+import type { MyWorkTask } from "@/hooks/useMyWorkTasksData";
+import type { DebriefReport } from "@/features/appointments/briefing/officeDebriefInbox";
+
+const now = new Date("2026-11-26T10:00:00+01:00");
+const context = { userId: "me", tenantId: "office", now, snoozes: {} };
+const task = (id: string, fields: Partial<MyWorkTask> = {}): MyWorkTask => ({
+  id, title: id, description: null, priority: "medium", status: "todo", due_date: null,
+  assigned_to: "me", user_id: "author", tenant_id: "office", created_at: now.toISOString(), ...fields,
+});
+const decision = { id: "vote", title: "Vote", status: "open", created_by: "author", isCreator: false,
+  isParticipant: true, hasResponded: false, response_deadline: null };
+const briefing = { id: "appointment", title: "Briefing", start_time: "2026-11-26T16:00:00+01:00",
+  briefing_due_at: "2026-11-26T15:00:00+01:00", briefing_assignee_id: "me" };
+const report: DebriefReport = {
+  id: "report", title: "Termin", appointment_id: "past", received_at: "2026-11-24T12:00:00Z",
+  starts_at: "2026-11-24T10:00:00Z", deputy_name: null, notes: "Bericht", entered_by: null, source: null,
+  confirmed_at: null, promise: null, due_on: null, spoken_seconds: null, question: null,
+};
+
+describe("Heute zuerst", () => {
+  it("ranks earlier deadlines ahead of a later briefing and considers step and end independently", () => {
+    const result = buildTodayPriorities({ briefings: [briefing], tasks: [
+      task("end", { due_date: "2026-11-26T12:00:00+01:00", next_action: "Schreiben", next_action_due: "2026-11-27" }),
+      task("step", { due_date: "2026-11-28", next_action: "Schreiben", next_action_due: "2026-11-26" }),
+      task("later", { due_date: "2026-11-28" }),
+    ] }, context);
+    expect(result.map(entry => [entry.id, entry.rank])).toEqual([
+      ["task:end", 0], ["briefing:appointment", 0], ["task:step", 0], ["task:later", 4],
+    ]);
+    expect(result[3].reason).toBe("Endfrist übermorgen");
+  });
+
+  it("preserves the relative workflow order and sorts comparable reports oldest first", () => {
+    const result = buildTodayPriorities({
+      briefings: [briefing],
+      tasks: [task("regular"), task("important", { priority: "urgent" })],
+      reports: [{ ...report, id: "new", received_at: "2026-11-25T12:00:00Z" }, report,
+        { ...report, id: "promise", promise: "Rückruf" }],
+      missing: [{ id: "past", title: "Nachfrage", starts_at: report.starts_at, deputy_name: null, is_external: false }],
+      deadlines: [{ id: "old", title: "Alt", type: "note", dueDate: "2026-10-01", personalAction: true, canSnooze: true }],
+    }, context);
+    expect(result.map(entry => entry.rank)).toEqual([0, 3, 4, 5, 5, 6, 7, 8]);
+    expect(result.slice(3, 5).map(entry => entry.id)).toEqual(["report:report", "report:new"]);
+  });
+
+  it("uses personal assignment, tenant, reminders, snoozes and Berlin resubmission", () => {
+    const snoozes = { snoozed: "2026-11-26T12:00:00Z" };
+    const result = buildTodayPriorities({ tasks: [
+      task("done", { status: "completed" }), task("archived", { status: "archived" }),
+      task("other", { ball_assignee_id: "someone" }), task("unassigned", { assigned_to: null, user_id: "me" }),
+      task("foreign", { tenant_id: "elsewhere" }), task("snoozed"),
+      task("resume", { stafette_resume_on: "2026-11-27" }),
+      task("external", { ball_owner: "external", reminder_at: "2026-11-26T12:00:00Z", ball_assignee_id: "me" }),
+      task("follow", { ball_owner: "external", reminder_at: "2026-11-26T08:00:00Z", ball_assignee_id: "me" }),
+      task("nudged", { nudged_at: "2026-11-25T08:00:00Z", ball_assignee_id: "me" }),
+    ] }, { ...context, snoozes });
+    expect(result.map(entry => [entry.id, entry.rank])).toEqual([["task:follow", 2], ["task:nudged", 7]]);
+    expect(taskRecommendation(task("resume", { stafette_resume_on: "2026-11-27" }),
+      { ...context, now: new Date("2026-11-26T23:00:00Z") })?.id).toBe("task:resume");
+  });
+
+  it("deduplicates a briefing shadow task, keeps its earlier real deadline and keeps independent tasks", () => {
+    const result = buildTodayPriorities({ briefings: [briefing], tasks: [
+      task("shadow", { source_type: "appointment_briefing", source_id: briefing.id, due_date: "2026-11-26T13:00:00+01:00" }),
+      task("related", { source_type: "appointment_preparation", source_id: briefing.id }),
+    ] }, context);
+    expect(result.map(entry => entry.id)).toEqual(["briefing:appointment", "task:related"]);
+    expect(result[0].reason).toContain("13:00");
+  });
+
+  it("only merges the explicit blocking task handover with its unanswered decision", () => {
+    const fields = { ball_owner: "deputy", ball_assignee_id: "me", ball_handed_by: "author",
+      next_action: "Freigabe prüfen", due_date: "2026-11-25" };
+    const result = buildTodayPriorities({ tasks: [task("blocked", fields), task("different")], decisions: [
+      { ...decision, task_id: "blocked" }, { ...decision, id: "regular", task_id: "different" },
+      { ...decision, id: "answered", hasResponded: true },
+    ] }, context);
+    expect(result.map(entry => entry.id)).toEqual(["decision:vote", "task:different", "decision:regular"]);
+    expect(result[0].rank).toBe(0);
+    expect(result[0].reason).toContain("überfällig");
+    expect(buildTodayPriorities({ tasks: [task("blocked", { ...fields, due_date: null })],
+      decisions: [{ ...decision, task_id: "blocked" }] }, context)[0].rank).toBe(1);
+  });
+
+  it("uses the folder action for an unanswered linked letter and excludes answered letters", () => {
+    const folder = [{ id: "letter", title: "Schreiben", type: "letter" as const, decisionId: "vote" }];
+    const items = buildTodayPriorities({ folder, decisions: [decision] }, context);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ rank: 1, target: { href: expect.stringContaining("folderEntry=letter%3Aletter") } });
+    expect(buildTodayPriorities({ folder, decisions: [{ ...decision, hasResponded: true }] }, context)).toEqual([]);
+  });
+
+  it("keeps an old obligation urgent and merges a case step’s timestamp without merging its end obligation", () => {
+    const result = buildTodayPriorities({ tasks: [task("case-task", { source_type: "case_step", source_id: "case", due_date: "2026-11-26" })],
+      deadlines: [
+        { id: "case", type: "caseAction", title: "Nächster Schritt", dueDate: "2026-11-26T12:00:00+01:00", personalAction: true, canSnooze: true },
+        { id: "case", type: "case", title: "Endfrist", dueDate: "2026-10-01", personalAction: true, canSnooze: true },
+      ] }, context);
+    expect(result.map(entry => [entry.id, entry.rank])).toEqual([["deadline:case:case", 0], ["task:case-task", 0]]);
+    expect(result[1].reason).toContain("12:00");
+  });
+
+  it("uses a confirmed promise's deadline and preserves independently necessary follow-up work", () => {
+    const result = buildTodayPriorities({ reports: [{ ...report, promise: "Rückruf", due_on: "2026-11-26" }],
+      tasks: [task("commitment", { source_type: "appointment_feedback", source_id: report.id, next_action: "Rückruf", description: "Rückruf" }),
+        task("separate", { source_type: "appointment_feedback", source_id: report.id, next_action: "Aktenablage" })],
+    }, context);
+    expect(result.map(entry => [entry.id, entry.rank])).toEqual([["task:commitment", 0], ["task:separate", 7]]);
+  });
+
+  it.each([0, 2, 4, 7, 9])("fills to seven and reports hidden urgent items with %s urgent", count => {
+    const tasks = Array.from({ length: 17 }, (_, index) => task(String(index), { due_date: index < count ? "2026-11-26" : null }));
+    const list = buildTodayPriorities({ tasks }, context);
+    const collapsed = selectTodayPriorities(list);
+    expect(collapsed.today).toHaveLength(Math.min(count, 7));
+    expect(collapsed.additional).toHaveLength(Math.max(0, 7 - count));
+    expect(collapsed.hiddenUrgentCount).toBe(Math.max(0, count - 7));
+    const expanded = selectTodayPriorities(list, true);
+    expect([...expanded.today, ...expanded.additional]).toEqual(list);
+  });
+
+  it("does not pad and yields the same task order for consumers of the shared comparator", () => {
+    const tasks = [task("same", { title: "Gleich" }), task("another", { title: "Gleich" }), task("important", { priority: "high" })];
+    const result = buildTodayPriorities({ tasks }, context);
+    expect(selectTodayPriorities(result).additional).toHaveLength(3);
+    expect(tasks.map(item => taskRecommendation(item, context)).filter(item => !!item).sort(compareTodayPriorities)).toEqual(result);
+    expect(result.map(entry => entry.id)).toEqual(["task:important", "task:another", "task:same"]);
+  });
+
+  it("rejects bad dates and places date-only deadlines at Berlin end of day across DST", () => {
+    expect(readPriorityDeadline("2026-02-30", "Frist")).toBeUndefined();
+    expect(readPriorityDeadline("12Z", "Frist")).toBeUndefined();
+    expect(readPriorityDeadline("2026-03-29", "Frist")?.at).toBe(Date.parse("2026-03-29T21:59:59.999Z"));
+    expect(readPriorityDeadline("2026-10-25", "Frist")?.at).toBe(Date.parse("2026-10-25T22:59:59.999Z"));
+    expect(readPriorityDeadline("2026-10-24T22:00:00.000Z", "Frist", "berlin"))
+      .toMatchObject({ day: "2026-10-25", timed: false, at: Date.parse("2026-10-25T22:59:59.999Z") });
+    expect(readPriorityDeadline("2026-10-25T00:00:00.000Z", "Frist", "berlin")?.timed).toBe(true);
+    expect(taskRecommendation(task("invalid", { due_date: "invalid" }), context)?.rank).toBe(7);
+  });
+});

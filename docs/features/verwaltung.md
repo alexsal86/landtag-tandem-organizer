@@ -650,7 +650,7 @@ Bildet alle registrierten Selbsttest-Szenarien in fachlichen Bereichen ab und ze
 - **Services:** `scripts/build-pulse-areas.mjs`
 - **Hooks:** —
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `get_latest_selftest_runs`, `get_selftest_run_history`, `notification_delivery_health_selftest`, `notification_delivery_health_email_selftest`
+- **Datenbankfunktionen:** `get_latest_selftest_runs`, `get_selftest_run_history`, `private.notification_delivery_health_rows`, `notification_delivery_health_selftest`, `notification_delivery_health_email_selftest`
 - **Tabellen:** `selftest_runs`, `notification_delivery_health`
 - **Abhängigkeiten:** `admin.security-cockpit`, `admin.selftest-center`
 - **Selbsttests:** —
@@ -746,7 +746,7 @@ Prüft Bürogrenzen und Entscheiderrollen über ein eigenes Selbsttest-Szenario.
 - **Services:** —
 - **Hooks:** —
 - **Edge Functions:** —
-- **Datenbankfunktionen:** —
+- **Datenbankfunktionen:** `private.case_item_access_selftest`
 - **Tabellen:** `appointment_requests`, `case_items`
 - **Abhängigkeiten:** —
 - **Selbsttests:** `access-boundaries`

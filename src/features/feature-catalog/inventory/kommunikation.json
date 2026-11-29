@@ -427,6 +427,9 @@
         "praktikant"
       ],
       "rpcs": [
+        "enqueue_matrix_revocation_on_membership_end",
+        "resolve_matrix_revocation_outbox",
+        "reset_matrix_credential_legacy_exposure",
         "mark_message_read",
         "send_message"
       ],

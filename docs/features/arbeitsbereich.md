@@ -9,7 +9,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 - Funktionen: **20** in **9** Unterbereichen
 - implementiert: **18**, teilweise: **1**, deaktiviert: **0**, potenziell verwaist: **0**
 - ohne zugeordneten Test: **4**
-- ohne Dokumentationsverweis: **12**
+- ohne Dokumentationsverweis: **11**
 
 ## Funktionen
 
@@ -339,27 +339,27 @@ Aggregiert Fristen, Termine, Aufgaben, Entscheidungen und Jour-fixe-Hinweise auf
 - Kein Szenario prüft die Dashboard-Aggregation selbst; die Zuordnung stützt sich auf die dort erzeugten Datensätze.
 
 ### `mywork.dashboard.today-priorities` — Heute zuerst
-Priorisiert im Mitarbeiter-Dashboard fällige Terminbriefings, Zusagen ohne Frist, eingegangene Nachbereitungen, fehlende Rückmeldungen und seit mehr als 30 Tagen überfällige Fristen. Öffnet den Briefing-Editor, die Nachbereitung oder den Fristen-Assistenten direkt aus der Übersicht.
+Empfiehlt im Dashboard bis zu sieben persönlich zugängliche Aktionen aus Aufgaben und Stafette, Fristen, Briefings, Nachbereitungen, Entscheidungen und Unterschriftenmappe. Trennt heute relevante und ergänzende Vorschläge und zeigt auf Wunsch die vollständige Liste.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
 - **Einbindung:** rollenabhängig
 - **Testabdeckung:** Selbsttest
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
-- **Rollen:** `bueroleitung`, `mitarbeiter`, `praktikant`
+- **Rollen:** `bueroleitung`, `mitarbeiter`, `praktikant`, `abgeordneter`
 - **Routen:** —
-- **Frontend-Komponenten:** `src/components/my-work/MyWorkDashboardTab.tsx`, `src/components/my-work/TodayPrioritiesCard.tsx`, `src/components/dashboard/DeadlineReviewDialog.tsx`
+- **Frontend-Komponenten:** `src/components/my-work/MyWorkDashboardTab.tsx`, `src/components/my-work/TodayPrioritiesCard.tsx`, `src/components/dashboard/DeadlineReviewDialog.tsx`, `src/components/my-work/SignatureFolder.tsx`
 - **Services:** —
-- **Hooks:** `src/features/appointments/briefing/useOfficeDebriefInbox.ts`, `src/hooks/useDashboardDeadlines.ts`
+- **Hooks:** `src/features/appointments/briefing/useOfficeDebriefInbox.ts`, `src/hooks/useDashboardDeadlines.ts`, `src/hooks/useMyWorkTasksData.ts`, `src/components/my-work/useTodayPriorityDecisions.ts`, `src/components/my-work/signatureFolderData.ts`
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `list_office_debriefs`, `update_office_debrief`
+- **Datenbankfunktionen:** `list_office_debriefs`, `update_office_debrief`, `get_my_work_decisions`
 - **Tabellen:** —
 - **Abhängigkeiten:** `mywork.dashboard`, `appointments.briefing`, `appointments.debrief`
 - **Selbsttests:** `appointment-briefing-lifecycle`
-- **Unit-Tests:** —
+- **Unit-Tests:** `src/components/my-work/todayPriorities.test.ts`, `src/components/my-work/TodayPrioritiesCard.test.tsx`
 - **Integrationstests:** —
 - **Browser-Tests:** —
-- **Dokumentation:** —
+- **Dokumentation:** `docs/my-work-architecture.md`
 
 **Nachweise im Quellcode**
 
@@ -372,7 +372,8 @@ Priorisiert im Mitarbeiter-Dashboard fällige Terminbriefings, Zusagen ohne Fris
 
 **Offene Prüfpunkte**
 
-- Der Selbsttest prüft die Reihenfolge und die Berliner Tagesgrenzen. Die Dialoge verwenden die vorhandenen Aktionen.
+- Selbsttest und Unit-Tests prüfen fachliche Reihenfolge, Berechtigungsfilter, Verknüpfungen, Auswahl und Berliner Tagesgrenzen. Der Kartentest prüft Teilausfälle und das Aufklappen.
+- Die Nachbereitungsliste ist im Büro gemeinsam bearbeitbar. Wo eine eindeutige Zuordnung oder Workflow-Verknüpfung fehlt, bleiben getrennte Handlungen erhalten.
 
 ### `mywork.tabs` — Meine Arbeit – Bereichsnavigation und Einstellungen
 Schaltet zwischen Dashboard, Aufgaben, Vorgängen, Entscheidungen, Jour fixe, Planungen, Redaktion und Feedback um und speichert die persönliche Bereichsauswahl.

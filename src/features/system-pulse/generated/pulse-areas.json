@@ -995,6 +995,10 @@
               "label": "Mehr-Tab-Abmeldung: Handshake, Sperrflag und Nachbereitung"
             },
             {
+              "id": "pending-cleanup",
+              "label": "Ausstehende Nachbereinigung: ohne Anmeldung beim Start abschließen"
+            },
+            {
               "id": "session-end-cleanup",
               "label": "Sitzungsende ohne Abmeldung: Ablauf und Widerruf räumen auf"
             },
@@ -1007,6 +1011,10 @@
               "label": "Sitzungen je Supabase-Sitzung statt je User-Agent"
             },
             {
+              "id": "session-row-after-signout",
+              "label": "Sitzungszeile erst nach bestätigtem Sitzungsende löschen"
+            },
+            {
               "id": "signout-sequence",
               "label": "Abmelden: erst begrenzt synchronisieren, dann zählen, dann Matrix trennen und immer abmelden"
             },
@@ -1017,6 +1025,14 @@
             {
               "id": "signout-cleanup-notice",
               "label": "Abmelden: Reste ausdrücklich melden und erneut bereinigen"
+            },
+            {
+              "id": "cleanup-session-binding",
+              "label": "Schneller Kontowechsel: Bereinigung bleibt an die alte Sitzung gebunden"
+            },
+            {
+              "id": "matrix-server-revocation",
+              "label": "Abmelden entwertet den Matrix-Zugang am Homeserver"
             },
             {
               "id": "recovery-key-backup",
@@ -1167,7 +1183,7 @@
             "Verlaufseinträge bei Übergaben und Erledigungen",
             "Sammelaktionen: Vorschau ohne erfundene Frist, ohne überschriebene Schritte, mit Rücknahme",
             "Wochenreview, Eskalationsgründe, Einzeiler-Befehle und SLA-Stufen als reine Regeln",
-            "Einzeiler-Erfassung: Kürzel werden zu Chips, Unbekanntes bleibt im Titel",
+            "Einzeiler-Erfassung: Kürzel werden zu Chips, Kategorien aus dem Mandanten, Aufgabenpakete per *Paket, Unbekanntes bleibt im Titel",
             "Mehrfachzuweisung hält task_assignees und assigned_to synchron",
             "Vertretungsübergabe verschiebt nur eigene Bälle und verweigert Selbstübergabe",
             "Anstupsen: 24-Stunden-Sperre in der Datenbank und Quittung im Verlauf",
@@ -1246,7 +1262,7 @@
             },
             {
               "id": "quick-capture",
-              "label": "Einzeiler-Erfassung: Chips für morgen, !hoch, @Name, #Kategorie, 45min"
+              "label": "Einzeiler-Erfassung: Chips für morgen, !hoch, @Name, #Kategorie (Mandant), 45min"
             },
             {
               "id": "batch-create",
@@ -3412,7 +3428,9 @@
             "Gelesene Matrix-Zugangsdaten liegen nur in Büros mit aktiver Mitgliedschaft",
             "Ausscheiden meldet den Matrix-Zugang am Homeserver ab, entfernt erst danach die Zeile und wiederholt fehlgeschlagene Sperrungen",
             "Von allen Geräten abmelden widerruft über das JWT und meldet Erfolg erst nach Bestätigung",
-            "Altbestand der Matrix-Tokens wird nicht mehr verwendet und kontrolliert widerrufen"
+            "Altbestand der Matrix-Tokens wird nicht mehr verwendet und kontrolliert widerrufen",
+            "Die Verwaltung zählt den Altbestand zuerst im Trockenlauf, widerruft erst nach Bestätigung und meldet widerrufene, fehlgeschlagene und verbliebene Zeilen",
+            "Von allen abmelden widerruft serverseitig und beendet danach sofort die lokale Sitzung"
           ],
           "tables": [
             "appointment_requests"
@@ -3445,8 +3463,16 @@
               "label": "Altbestand der Matrix-Tokens: nicht verwenden, kontrolliert widerrufen"
             },
             {
+              "id": "legacy-matrix-revocation-flow",
+              "label": "Altbestand in der Verwaltung: erst Trockenlauf, dann bestätigter Widerruf mit Ergebnis"
+            },
+            {
               "id": "global-signout-contract",
               "label": "Von allen Geräten abmelden: JWT-Widerruf, Erfolg erst nach Bestätigung"
+            },
+            {
+              "id": "global-signout-local-completion",
+              "label": "Von allen abmelden: Widerruf zuerst, dann die eigene Sitzung beenden"
             },
             {
               "id": "admin-sort-guard",

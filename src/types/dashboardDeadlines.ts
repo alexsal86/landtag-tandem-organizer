@@ -7,6 +7,7 @@ export interface DeadlineItem {
   type: DeadlineKind;
   planningId?: string;
   canSnooze: boolean;
+  personalAction?: boolean;
   priority?: number;
   checklistItemId?: string;
 }

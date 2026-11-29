@@ -195,14 +195,14 @@ export const appointmentBriefingLifecycleScenario: TestScenario = {
         const report = { id: "report", title: "Besuch", starts_at: event.starts_at, deputy_name: null,
           appointment_id: null, received_at: "2026-11-24T16:00:00Z", notes: "Bericht", entered_by: null, source: null,
           confirmed_at: null, promise: "Rückruf", due_on: "2026-11-28", spoken_seconds: null, question: null };
-        const deadline = { id: "old", title: "Altfrist", dueDate: "2026-10-26", type: "task" as const, canSnooze: true };
-        const priorities = buildTodayPriorities(
-          [tomorrow, past, today], [report, { ...report, id: "promise", due_on: null }], [event],
-          [deadline, { ...deadline, id: "recent", dueDate: "2026-10-27" }], now,
-        );
-        const cleanup = priorities.find(entry => entry.kind === "deadlines");
-        const ok = priorities.map(entry => entry.kind).join(",") === "today,promise,report,followUp,deadlines"
-          && cleanup?.items.length === 1 && cleanup.items[0].id === deadline.id;
+        const deadline = { id: "old", title: "Altfrist", dueDate: "2026-10-26", type: "note" as const, canSnooze: true, personalAction: true };
+        const priorities = buildTodayPriorities({
+          briefings: [tomorrow, past, today], reports: [report, { ...report, id: "promise", due_on: null }], missing: [event],
+          deadlines: [deadline],
+        }, { now, userId: "me", tenantId: "office", snoozes: {} });
+        const cleanup = priorities.find(entry => entry.target.kind === "review")?.target;
+        const ok = priorities.map(entry => entry.id).join(",") === "briefing:today,report:promise,report:report,follow-up:appointment:missing,briefing:tomorrow,deadline-review"
+          && cleanup?.kind === "review" && cleanup.items.length === 1 && cleanup.items[0].id === deadline.id;
         return { ok, message: ok ? "Rangfolge und Fristenauswahl stimmen." : "Rangfolge oder Fristenauswahl weicht ab." };
       },
     },

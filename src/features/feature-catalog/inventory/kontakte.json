@@ -282,6 +282,7 @@
         "src/features/contacts/components/ContactImport.tsx",
         "src/components/contacts/ContactImportDuplicateDialog.tsx"
       ],
+      "rpcs": ["insert_sample_contacts"],
       "tables": [
         "contacts",
         "contact_activities"

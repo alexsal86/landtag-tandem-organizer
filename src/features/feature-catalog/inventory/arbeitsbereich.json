@@ -69,7 +69,7 @@
       "id": "mywork.dashboard.today-priorities",
       "subarea": "Meine Arbeit",
       "name": "Heute zuerst",
-      "description": "Priorisiert im Mitarbeiter-Dashboard fällige Terminbriefings, Zusagen ohne Frist, eingegangene Nachbereitungen, fehlende Rückmeldungen und seit mehr als 30 Tagen überfällige Fristen. Öffnet den Briefing-Editor, die Nachbereitung oder den Fristen-Assistenten direkt aus der Übersicht.",
+      "description": "Empfiehlt im Dashboard bis zu sieben persönlich zugängliche Aktionen aus Aufgaben und Stafette, Fristen, Briefings, Nachbereitungen, Entscheidungen und Unterschriftenmappe. Trennt heute relevante und ergänzende Vorschläge und zeigt auf Wunsch die vollständige Liste.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
@@ -82,20 +82,26 @@
       "components": [
         "src/components/my-work/MyWorkDashboardTab.tsx",
         "src/components/my-work/TodayPrioritiesCard.tsx",
-        "src/components/dashboard/DeadlineReviewDialog.tsx"
+        "src/components/dashboard/DeadlineReviewDialog.tsx",
+        "src/components/my-work/SignatureFolder.tsx"
       ],
       "hooks": [
         "src/features/appointments/briefing/useOfficeDebriefInbox.ts",
-        "src/hooks/useDashboardDeadlines.ts"
+        "src/hooks/useDashboardDeadlines.ts",
+        "src/hooks/useMyWorkTasksData.ts",
+        "src/components/my-work/useTodayPriorityDecisions.ts",
+        "src/components/my-work/signatureFolderData.ts"
       ],
       "rpcs": [
         "list_office_debriefs",
-        "update_office_debrief"
+        "update_office_debrief",
+        "get_my_work_decisions"
       ],
       "roles": [
         "bueroleitung",
         "mitarbeiter",
-        "praktikant"
+        "praktikant",
+        "abgeordneter"
       ],
       "scenarios": [
         "appointment-briefing-lifecycle"
@@ -106,7 +112,15 @@
         "appointments.debrief"
       ],
       "reviewPoints": [
-        "Der Selbsttest prüft die Reihenfolge und die Berliner Tagesgrenzen. Die Dialoge verwenden die vorhandenen Aktionen."
+        "Selbsttest und Unit-Tests prüfen fachliche Reihenfolge, Berechtigungsfilter, Verknüpfungen, Auswahl und Berliner Tagesgrenzen. Der Kartentest prüft Teilausfälle und das Aufklappen.",
+        "Die Nachbereitungsliste ist im Büro gemeinsam bearbeitbar. Wo eine eindeutige Zuordnung oder Workflow-Verknüpfung fehlt, bleiben getrennte Handlungen erhalten."
+      ],
+      "docs": [
+        "docs/my-work-architecture.md"
+      ],
+      "unitTests": [
+        "src/components/my-work/todayPriorities.test.ts",
+        "src/components/my-work/TodayPrioritiesCard.test.tsx"
       ]
     },
     {

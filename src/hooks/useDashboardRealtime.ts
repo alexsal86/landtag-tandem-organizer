@@ -10,7 +10,7 @@ export const DASHBOARD_QUERY_KEYS_BY_TABLE = {
   tasks: [["dashboard-rpc-data"], ["dashboard-deadlines"]],
   quick_notes: [["dashboard-deadlines"]],
   case_items: [["dashboard-deadlines"]],
-  task_decisions: [["my-work-decisions"], ["dashboard-deadlines"]],
+  task_decisions: [["my-work-decisions"], ["today-priority-decisions"], ["dashboard-deadlines"]],
   task_decision_participants: [["my-work-decisions"]],
   task_decision_responses: [["my-work-decisions"]],
   task_decision_attachments: [["my-work-decisions"]],
@@ -24,17 +24,19 @@ type SubscriptionEntry = {
   references: number;
   channel: ReturnType<typeof supabase.channel>;
   timer: ReturnType<typeof setTimeout> | null;
+  pending: Set<DashboardTable>;
 };
 
 const subscriptions = new Map<string, SubscriptionEntry>();
 
 function scheduleInvalidation(entry: SubscriptionEntry, table: DashboardTable) {
-  if (entry.timer) clearTimeout(entry.timer);
+  entry.pending.add(table);
+  if (entry.timer) return;
   entry.timer = setTimeout(() => {
     entry.timer = null;
-    for (const queryKey of DASHBOARD_QUERY_KEYS_BY_TABLE[table]) {
-      void queryClient.invalidateQueries({ queryKey: [...queryKey] });
-    }
+    const keys = new Set([...entry.pending].flatMap(source => DASHBOARD_QUERY_KEYS_BY_TABLE[source].map(([key]) => key)));
+    entry.pending.clear();
+    for (const key of keys) void queryClient.invalidateQueries({ queryKey: [key] });
   }, REALTIME_REFRESH_DEBOUNCE_MS);
 }
 
@@ -49,6 +51,7 @@ function acquireSubscription(key: string): SubscriptionEntry {
     references: 1,
     channel: supabase.channel(`dashboard-live-${key}-${crypto.randomUUID()}`),
     timer: null,
+    pending: new Set(),
   };
 
   for (const table of Object.keys(DASHBOARD_QUERY_KEYS_BY_TABLE) as DashboardTable[]) {

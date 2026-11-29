@@ -21,6 +21,11 @@
       "kind": "rpc",
       "key": "case_item_timeline_append_only",
       "reason": "Triggerfunktion, die Änderungen und Löschungen am Verlauf abweist; kein aufrufbarer Endpunkt, geprüft über den Selbsttestschritt timeline-append-only."
+    },
+    {
+      "kind": "rpc",
+      "key": "storage_folder_uuid",
+      "reason": "Technische UUID-Hilfsfunktion aus dem generierten Schema. Im Repository ist kein fachlicher Client-Aufruf belegt."
     }
   ]
 }

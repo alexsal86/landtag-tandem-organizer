@@ -12,12 +12,12 @@ const time = (value: string) => new Intl.DateTimeFormat("de-DE", {
   timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit",
 }).format(new Date(value));
 
-export function usePendingBriefings() {
+export function usePendingBriefings(enabled = true) {
   const { user } = useAuth();
   const { currentTenant } = useTenant();
   return useQuery({
     queryKey: ["appointment-briefing", "pending-reminders", currentTenant?.id, user?.id],
-    enabled: !!currentTenant?.id && !!user?.id,
+    enabled: enabled && !!currentTenant?.id && !!user?.id,
     refetchInterval: 60_000,
     queryFn: async () => {
       const now = new Date();

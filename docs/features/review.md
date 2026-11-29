@@ -8,20 +8,8 @@ Dieser Bericht trennt **eindeutig nachweisbare Inkonsistenzen** von **heuristisc
 
 Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie werden hier nicht dupliziert. Dieser Bericht listet die verbleibenden Review-Hinweise und Prüfkandidaten.
 
-- Review-Hinweise: **9**
-- Nicht zugeordnete Objekte: **13**, davon ohne Ausnahme: **9**
-
-### Review-Hinweise
-
-- Prüfkandidat ohne Funktionszuordnung (rpc): deactivate_push_targets
-- Prüfkandidat ohne Funktionszuordnung (rpc): enqueue_matrix_revocation_on_membership_end
-- Prüfkandidat ohne Funktionszuordnung (rpc): insert_sample_contacts
-- Prüfkandidat ohne Funktionszuordnung (rpc): private.case_item_access_selftest
-- Prüfkandidat ohne Funktionszuordnung (rpc): private.notification_delivery_health_rows
-- Prüfkandidat ohne Funktionszuordnung (rpc): release_push_targets_on_session_end
-- Prüfkandidat ohne Funktionszuordnung (rpc): reset_matrix_credential_legacy_exposure
-- Prüfkandidat ohne Funktionszuordnung (rpc): resolve_matrix_revocation_outbox
-- Prüfkandidat ohne Funktionszuordnung (rpc): storage_folder_uuid
+- Review-Hinweise: **0**
+- Nicht zugeordnete Objekte: **5**, davon ohne Ausnahme: **0**
 
 ## Funktionen ohne zugeordneten Test (84)
 
@@ -110,9 +98,8 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `knowledge.collaboration` — Kollaborative Wissensbearbeitung
 - `knowledge.management` — Wissensverwaltung
 
-## Funktionen ohne Dokumentationsverweis (178)
+## Funktionen ohne Dokumentationsverweis (177)
 
-- `mywork.dashboard.today-priorities` — Heute zuerst
 - `mywork.tabs` — Meine Arbeit – Bereichsnavigation und Einstellungen
 - `mywork.quick-access` — Schnellzugriff und zuletzt besuchte Seiten
 - `mywork.personal-sidebar` — Persönliche Sidebar und Focus Mode
@@ -314,7 +301,8 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 ### `mywork.dashboard.today-priorities`
 
-- Der Selbsttest prüft die Reihenfolge und die Berliner Tagesgrenzen. Die Dialoge verwenden die vorhandenen Aktionen.
+- Selbsttest und Unit-Tests prüfen fachliche Reihenfolge, Berechtigungsfilter, Verknüpfungen, Auswahl und Berliner Tagesgrenzen. Der Kartentest prüft Teilausfälle und das Aufklappen.
+- Die Nachbereitungsliste ist im Büro gemeinsam bearbeitbar. Wo eine eindeutige Zuordnung oder Workflow-Verknüpfung fehlt, bleiben getrennte Handlungen erhalten.
 
 ### `mywork.tabs`
 
@@ -1063,19 +1051,11 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 - Keine.
 
-### Datenbankfunktionen ohne Zuordnung (9)
+### Datenbankfunktionen ohne Zuordnung (0)
 
 Diese Liste ist heuristisch gefiltert (technische Präfixe gelten als Hilfsfunktionen). Sie ist ein Prüfauftrag, keine automatische Aussage über Verwaistheit.
 
-- `deactivate_push_targets` (supabase/migrations/20261129190000_push_targets_device_signout.sql)
-- `enqueue_matrix_revocation_on_membership_end` (supabase/migrations/20261129171000_matrix_revocation_outbox.sql)
-- `insert_sample_contacts` (supabase/migrations/20250725220743-5efa0a86-327e-45df-a74c-0bf535959ecc.sql)
-- `private.case_item_access_selftest` (supabase/migrations/20261128235016_9d52057e-c4b6-47b6-8507-c36764abcca7.sql)
-- `private.notification_delivery_health_rows` (supabase/migrations/20261128235500_dfc9fdad-8221-4c19-92b5-47f2ff968a4b.sql)
-- `release_push_targets_on_session_end` (supabase/migrations/20261129190000_push_targets_device_signout.sql)
-- `reset_matrix_credential_legacy_exposure` (supabase/migrations/20261129150000_matrix_credentials_legacy_exposure.sql)
-- `resolve_matrix_revocation_outbox` (supabase/migrations/20261129171000_matrix_revocation_outbox.sql)
-- `storage_folder_uuid` (src/integrations/supabase/types.ts)
+- Keine.
 
 ### Registrierte Selbsttests ohne Funktionszuordnung (0)
 
@@ -1097,3 +1077,4 @@ Ausnahmen liegen versioniert in `src/features/feature-catalog/exceptions.json`; 
 | rpc | `case_timeline_event_json` | Reine Abbildungsfunktion für den gespiegelten Verlauf; wird ausschließlich von den Triggern case_item_timeline_append_only/mirror_case_item_timeline_event und im Migrationsbackfill aufgerufen, nie direkt von der Oberfläche. |
 | rpc | `mirror_case_item_timeline_event` | Triggerfunktion auf case_item_timeline; fachlich gehört sie zu cases.timeline, ist aber kein aufrufbarer Endpunkt. |
 | rpc | `case_item_timeline_append_only` | Triggerfunktion, die Änderungen und Löschungen am Verlauf abweist; kein aufrufbarer Endpunkt, geprüft über den Selbsttestschritt timeline-append-only. |
+| rpc | `storage_folder_uuid` | Technische UUID-Hilfsfunktion aus dem generierten Schema. Im Repository ist kein fachlicher Client-Aufruf belegt. |

@@ -34,14 +34,14 @@ function SignatureFolderContent({ tenantId, userId }: { tenantId: string; userId
   const header = useRef<HTMLButtonElement>(null);
   const queryKey = signatureFolderKey(tenantId, userId);
   const query = useSignatureFolderQuery(tenantId, userId);
-  const { hash } = useLocation();
+  const { hash, search } = useLocation();
   const [visible, setVisible] = useState(true);
   useEffect(() => {
     if (hash !== "#unterschriftenmappe") return;
     setVisible(true);
     header.current?.focus({ preventScroll: true });
     header.current?.scrollIntoView?.({ block: "nearest" });
-  }, [hash]);
+  }, [hash, search]);
   const [filter, setFilter] = useState<FolderType | "all">("all");
   const [expanded, setExpanded] = useState<string | null>(null);
   const [read, setRead] = useState<Set<string>>(() => new Set());
@@ -54,6 +54,14 @@ function SignatureFolderContent({ tenantId, userId }: { tenantId: string; userId
       qc.invalidateQueries({ queryKey: ["my-work-decisions", userId] }),
     ]);
   };
+  useEffect(() => {
+    if (hash !== "#unterschriftenmappe") return;
+    const target = new URLSearchParams(search).get("folderEntry");
+    const entry = query.data?.find(item => `${item.type}:${item.id}` === target);
+    if (!entry) return;
+    setFilter("all");
+    setExpanded(entryKey(entry));
+  }, [hash, search, query.data]);
   const filtered = filter === "all" ? entries : entries.filter(entry => entry.type === filter);
   return (
     <Card className="min-w-0 gap-0 rounded-dashboard-card shadow-dashboard-card">

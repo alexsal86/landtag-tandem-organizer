@@ -329,7 +329,7 @@ Importiert Kontakte aus CSV/XLSX/VCF, erkennt Dubletten und ordnet Spalten samt 
 - **Services:** —
 - **Hooks:** —
 - **Edge Functions:** —
-- **Datenbankfunktionen:** —
+- **Datenbankfunktionen:** `insert_sample_contacts`
 - **Tabellen:** `contacts`, `contact_activities`
 - **Abhängigkeiten:** `contacts.create`
 - **Selbsttests:** `contact-relations`

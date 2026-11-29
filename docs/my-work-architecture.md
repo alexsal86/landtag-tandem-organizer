@@ -232,3 +232,39 @@ Frühere Aussagen der entfernten Admin-Seite, die bewusst nicht übernommen wurd
 - Ein Realtime-Kanal der Shell, der Counts automatisch neu lädt – die Shell lädt beim Start und beim Tabwechsel; Realtime liegt in den Tab-Komponenten.
 - „Gesamt“-Badges in der Tab-Leiste – angezeigt werden nur Neu-Punkte und der Freigaben-Zähler.
 - Das Löschen der Aufgabe beim Entfernen der Notiz-Verknüpfung – es wird nur `quick_notes.task_id` geleert.
+
+## Empfehlungen unter „Heute zuerst“
+
+Das Dashboard leitet Empfehlungen aus den vorhandenen Fachobjekten ab. Der gemeinsame
+Einstieg ist `buildTodayPriorities` in `src/components/my-work/todayPriorities.ts`.
+Die Karte zeigt zunächst bis zu sieben Einträge. Was heute fällig ist, eine
+nachweisbare Freigabe blockiert oder eine fällige Erinnerung auslöst, kommt
+vor ergänzender Arbeit. Ohne Zeitdruck bleibt die relative Folge von Zusagen,
+Rückläufern, Nachfragen und Fristenprüfung erhalten. Wichtige Aufgaben und
+innerhalb der nächsten zwei Berliner Kalendertage fällige Aufgaben werden
+vor regulären Rückläufern empfohlen.
+
+Schritt- und Endfrist werden getrennt gelesen. Der frühere Zeitpunkt zählt.
+Datumsfelder ohne Uhrzeit werden bis zum Ende des Berliner Kalendertags behandelt.
+Snoozes, Wiedervorlagen und Zugzuständigkeiten stammen aus dem Aufgabenbestand.
+Für die Aufgabensicht stehen `taskRecommendation` und `compareTodayPriorities`
+als gemeinsamer Einstieg zur Verfügung. Eine spätere Sortieroption „Empfehlung“
+kann pro Aufgabe das Ergebnis berechnen und damit sortieren. Der
+Aufgaben-Workspace behält seine heutigen Filter und Sortieroptionen.
+
+Die Karte erkennt dieselbe Handlung anhand von Workflow-Referenzen, etwa das
+Terminbriefing und seine erzeugte Aufgabe oder den Vorgangsschritt und seine
+verknüpfte Aufgabe. Die Antwort auf eine Entscheidung ersetzt die verknüpfte
+Aufgabe nur bei nachweisbarer Freigabeübergabe. Eine Frist des Vorgangs und sein
+operativer Schritt können eigenständige Handlungen sein. Eine Nachbereitung
+kann mehrere Folgeaufgaben haben. Eine gemeinsame Feedback-ID reicht daher
+allein nicht aus, um eine Aufgabe mit einer konkreten Zusage zusammenzuführen.
+Die Rollenfreigaben der bestehenden Büro-Nachbereitung und Unterschriftenmappe
+gelten weiterhin. Die Entscheidungskarte prüft zusätzlich den aktiven Mandanten
+und Archivstatus der persönlichen offenen Voten.
+
+Verbindliche alte Fristen bleiben einzeln dringend. Der gebündelte Aufräumhinweis
+in „Heute zuerst“ umfasst alte persönliche Notiz-Wiedervorlagen. Der
+Fristenbereich bietet weiterhin seinen bestehenden umfassenderen Assistenten.
+Bei einem Teilausfall bleiben verfügbare Empfehlungen sichtbar. Wenn persönliche
+Snoozes fehlen, werden Aufgaben bis zur erfolgreichen Abfrage zurückgehalten.

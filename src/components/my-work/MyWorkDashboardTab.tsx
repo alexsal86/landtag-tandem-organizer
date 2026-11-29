@@ -234,7 +234,7 @@ export function MyWorkDashboardTab() {
       {isDeputyView && <TodayBriefingPanel />}
       <div className="grid grid-cols-1 gap-4 items-start lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-4">
-          {isEmployeeView && <TodayPrioritiesCard deadlines={deadlines} />}
+          {(isEmployeeView || isDeputyView) && <TodayPrioritiesCard deadlines={deadlines} deputyView={isDeputyView} />}
           <UrgentRequestsWidget />
           <AppointmentsWidget isDeputyView={isDeputyView} />
           {!isLargeScreen && <div className="w-full max-w-xs"><TeamRitualDashboardCard /></div>}
