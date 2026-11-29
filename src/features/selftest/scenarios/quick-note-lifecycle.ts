@@ -14,6 +14,7 @@ import { summarizeNoteSync } from "@/features/quick-notes/syncStatus";
 import { LOCAL_DATA_DYNAMIC_KEY_SITES, LOCAL_DATA_RULES, LOCAL_DATA_STORES, classifyLocalDataKey, clearLocalSignOutMarker, countPendingDaySlips, localDataIdentity, localSignOutMarker, markLocalSignOut, matchesLocalDataPattern, matrixCryptoStoreNames, matrixRecoveryConfirmationKey, matrixRecoveryKeyBackupState, planLocalDataPurge, planSignOutWarning, recoveryPassphraseError, storedLocalDataCleanupTargets } from "@/features/privacy/localData";
 import { flushLocalChanges, registerLocalFlush } from "@/features/privacy/localSync";
 import { readRecoveryBackupFacts, verifyRecoveryBackup } from "@/features/privacy/matrixBackupVerification";
+import { buildSignOutCleanupReport, cleanupNeedsAttention, describeCleanupRemainder, retrySignOutCleanupReport } from "@/features/privacy/signOutCleanupReport";
 import { createHandshake, prunePeers, runSignOutAnnouncement, shouldAdoptSignOut, shouldReleaseLocalWritesAfterSignOut, signOutMessage, type SignOutMessage } from "@/features/privacy/signOutCoordination";
 import { localWritesAllowed, lockLocalWrites, unlockLocalWrites } from "@/features/privacy/localWriteLock";
 import { performSignOut, prepareSignOut, verifyLocalCleanup } from "@/features/privacy/signOutSequence";
@@ -564,6 +565,44 @@ export const quickNoteLifecycleScenario: TestScenario = {
             ? "Die Abmeldung überträgt zuerst begrenzt, zählt danach den verbleibenden Verlust samt Entwürfen, trennt Matrix awaited, prüft das Löschen und beendet die Sitzung in jedem Fall."
             : `Abmeldereihenfolge weicht ab: ${failedChecks.join(", ")}.`,
           details: { checks, calls, callsOnFailure, bounded, leftovers },
+        };
+      },
+    },
+    {
+      id: "signout-cleanup-notice", label: "Abmelden: Reste ausdrücklich melden und erneut bereinigen", kind: "logic",
+      run: async () => {
+        const user = "8a1c6f6e-5b2d-4f1e-9a3c-7d4b2e1f0c3a";
+        const before = [
+          `matrix_owner:@anna:matrix.org:${user}`,
+          `quick-note-draft:${user}:tenant-a:note-1`,
+          `local_data_signout:${user}`,
+        ];
+        const leftover = buildSignOutCleanupReport({
+          userId: user, before, after: [`quick-note-draft:${user}:tenant-a:note-1`], at: 1000,
+        });
+        const clean = buildSignOutCleanupReport({ userId: user, before, after: [], at: 1000 });
+        const blocked = buildSignOutCleanupReport({
+          userId: user, before, after: [], problems: ["Lokale Notizen konnten nicht vollständig gelöscht werden: blockiert"], at: 1000,
+        });
+        const retried = retrySignOutCleanupReport(leftover, { after: [], at: 2000 });
+        const checks = {
+          leftoverNeedsAttention: !leftover.resolved && cleanupNeedsAttention(leftover)
+            && leftover.remaining.length === 1 && describeCleanupRemainder(leftover).includes("1 lokaler Bestand"),
+          cleanIsQuiet: clean.resolved && !cleanupNeedsAttention(clean) && describeCleanupRemainder(clean) === "",
+          deleteErrorNeedsAttention: cleanupNeedsAttention(blocked) && describeCleanupRemainder(blocked).includes("Problem"),
+          retrySettles: retried.attempts === 2 && retried.resolved && retried.remaining.length === 0
+            && retried.plannedKeys.join(",") === leftover.plannedKeys.join(","),
+          scopeStaysOwn: leftover.plannedKeys.includes(`matrix_owner:@anna:matrix.org:${user}`)
+            && !leftover.plannedKeys.includes(`matrix_owner:@bea:matrix.org:${user}`),
+        };
+        const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        const ok = failedChecks.length === 0;
+        return {
+          ok,
+          message: ok
+            ? "Reste der Abmeldung werden dem Nutzer gemeldet, die Wiederholung prüft gegen denselben Plan und meldet erst ohne Reste, Probleme und Matrix-Fehler Erfolg."
+            : `Bereinigungsmeldung weicht ab: ${failedChecks.join(", ")}.`,
+          details: { checks, leftover, clean, blocked, retried },
         };
       },
     },

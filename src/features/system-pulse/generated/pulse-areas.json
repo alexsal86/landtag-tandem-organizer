@@ -990,6 +990,10 @@
               "label": "Abmelden: erst begrenzt synchronisieren, dann zählen, dann Matrix trennen und immer abmelden"
             },
             {
+              "id": "signout-cleanup-notice",
+              "label": "Abmelden: Reste ausdrücklich melden und erneut bereinigen"
+            },
+            {
               "id": "recovery-key-backup",
               "label": "Matrix-Schlüssel: einmal anzeigen, Kopie bestätigen, sonst warnen"
             },

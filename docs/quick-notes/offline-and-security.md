@@ -138,12 +138,25 @@ Die Abmeldung folgt einer festen Reihenfolge (`src/features/privacy/signOutSeque
    löscht die lokalen Bestände und prüft das Ergebnis: kein geplanter Schlüssel
    darf übrig bleiben, kein Notiz-Entwurf dieses Kontos, und der Matrix-Speicher
    muss bestätigt gelöscht sein. Die Sitzung wird **in jedem Fall** beendet –
-   auch wenn Trennen oder Löschen fehlschlägt; Probleme landen im Debug-Log und
-   in der Prüfung, nicht in einer abgebrochenen Abmeldung.
+   auch wenn Trennen oder Löschen fehlschlägt; Probleme landen in der Prüfung,
+   nicht in einer abgebrochenen Abmeldung.
+4. **Reste melden und erneut bereinigen.** Bleibt etwas liegen, sagt die
+   Oberfläche es dem Nutzer: `signOutCleanupReport` hält fest, welche Schlüssel
+   verschwinden sollten, welche noch da sind und welche Probleme der Lauf
+   gemeldet hat. `SignOutCleanupNotice` (über `AppProviders` eingebunden, lebt
+   oberhalb der Anmeldung) zeigt die Meldung auch nach dem Ende der Sitzung mit
+   den betroffenen Schlüsseln und dem Hinweis, bei wiederholtem Fehlschlag die
+   Browserdaten der Seite zu löschen. „Erneut bereinigen“ ruft
+   `purgeLocalUserData` für dasselbe Konto erneut auf und prüft gegen denselben
+   Plan; der Bericht zählt die Versuche und wird erst `resolved`, wenn keine
+   Reste, keine Probleme und kein Matrix-Fehler mehr offen sind. Das Debug-Log
+   bleibt zusätzlich erhalten.
 
 Geprüft wird das ohne Browser im Selbsttest-Schritt `signout-sequence`
 (Reihenfolge, Budget, „Sitzung endet immer“, Restbestände) und in
-`src/features/privacy/signOutSequence.test.ts`.
+`src/features/privacy/signOutSequence.test.ts`; die Meldung samt Wiederholung im
+Schritt `signout-cleanup-notice` und in
+`src/features/privacy/sign-out-cleanup-report.test.ts`.
 
 ### R1c – Mehrere Tabs
 

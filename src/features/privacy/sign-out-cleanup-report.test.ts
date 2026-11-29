@@ -1,0 +1,89 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildSignOutCleanupReport,
+  cleanupNeedsAttention,
+  describeCleanupRemainder,
+  plannedCleanupKeys,
+  remainingCleanupKeys,
+  retrySignOutCleanupReport,
+} from "./signOutCleanupReport";
+
+const USER = "8a1c6f6e-5b2d-4f1e-9a3c-7d4b2e1f0c3a";
+const other = "b1c2d3e4-5f60-4718-9a2b-3c4d5e6f7a8b";
+
+const before = [
+  `matrix_owner:@anna:matrix.org:${USER}`,
+  `quick-note-draft:${USER}:tenant-a:note-1`,
+  `local_data_signout:${USER}`,
+  `matrix_owner:@bea:matrix.org:${other}`,
+];
+
+describe("Reste nach der Abmeldung", () => {
+  it("plant nur die Bestände des abgemeldeten Kontos", () => {
+    const planned = plannedCleanupKeys(before, USER);
+    expect(planned).toContain(`quick-note-draft:${USER}:tenant-a:note-1`);
+    expect(planned).toContain(`matrix_owner:@anna:matrix.org:${USER}`);
+    expect(planned).not.toContain(`matrix_owner:@bea:matrix.org:${other}`);
+  });
+
+  it("erkennt, was trotz Bereinigung noch da ist", () => {
+    const planned = plannedCleanupKeys(before, USER);
+    const remaining = remainingCleanupKeys(planned, [`quick-note-draft:${USER}:tenant-a:note-1`, "unbeteiligt"]);
+    expect(remaining).toEqual([`quick-note-draft:${USER}:tenant-a:note-1`]);
+  });
+
+  it("meldet Aufmerksamkeit, solange Reste oder Probleme offen sind", () => {
+    const leftover = buildSignOutCleanupReport({
+      userId: USER,
+      before,
+      after: [`quick-note-draft:${USER}:tenant-a:note-1`],
+    });
+    expect(leftover.resolved).toBe(false);
+    expect(cleanupNeedsAttention(leftover)).toBe(true);
+    expect(describeCleanupRemainder(leftover)).toContain("1 lokaler Bestand");
+
+    const clean = buildSignOutCleanupReport({ userId: USER, before, after: [] });
+    expect(clean.remaining).toEqual([]);
+    expect(clean.resolved).toBe(true);
+    expect(cleanupNeedsAttention(clean)).toBe(false);
+    expect(describeCleanupRemainder(clean)).toBe("");
+  });
+
+  it("wertet ein Löschproblem oder Matrix-Fehler als offen, auch ohne Reste", () => {
+    const withProblem = buildSignOutCleanupReport({
+      userId: USER,
+      before,
+      after: [],
+      problems: ["Lokale Notizen konnten nicht vollständig gelöscht werden: blockiert"],
+    });
+    expect(withProblem.resolved).toBe(false);
+    expect(cleanupNeedsAttention(withProblem)).toBe(true);
+
+    const matrix = buildSignOutCleanupReport({ userId: USER, before, after: [], matrixError: "Zeitlimit" });
+    expect(matrix.resolved).toBe(false);
+    expect(describeCleanupRemainder(matrix)).toContain("Matrix nicht sauber getrennt");
+  });
+
+  it("zählt den zweiten Lauf und wird erst sauber, wenn nichts mehr offen ist", () => {
+    const first = buildSignOutCleanupReport({
+      userId: USER,
+      before,
+      after: [`quick-note-draft:${USER}:tenant-a:note-1`],
+      at: 1000,
+    });
+    const second = retrySignOutCleanupReport(first, {
+      after: [`quick-note-draft:${USER}:tenant-a:note-1`],
+      problems: ["Lokale Notizen konnten nicht vollständig gelöscht werden: blockiert"],
+      at: 2000,
+    });
+    expect(second.attempts).toBe(2);
+    expect(second.resolved).toBe(false);
+    expect(second.plannedKeys).toEqual(first.plannedKeys);
+
+    const third = retrySignOutCleanupReport(second, { after: [], at: 3000 });
+    expect(third.attempts).toBe(3);
+    expect(third.remaining).toEqual([]);
+    expect(third.problems).toEqual([]);
+    expect(third.resolved).toBe(true);
+  });
+});

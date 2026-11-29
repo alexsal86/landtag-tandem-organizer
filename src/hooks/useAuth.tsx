@@ -14,6 +14,7 @@ import { disconnectMatrixForSignOut, performSignOut } from "@/features/privacy/s
 import { unlockLocalWrites } from "@/features/privacy/localWriteLock";
 import { announceSignOutAcrossTabs } from "@/features/privacy/signOutChannel";
 import { shouldReleaseLocalWritesAfterSignOut } from "@/features/privacy/signOutCoordination";
+import { buildSignOutCleanupReport, cleanupNeedsAttention, retrySignOutCleanupReport, type SignOutCleanupReport } from "@/features/privacy/signOutCleanupReport";
 
 interface AuthContextType {
   user: User | null;
@@ -21,6 +22,11 @@ interface AuthContextType {
   loading: boolean;
   authError: string | null;
   signOut: () => Promise<void>;
+  /** Reste auf diesem Gerät nach der Abmeldung; `null`, wenn nichts offen ist. */
+  signOutCleanup: SignOutCleanupReport | null;
+  /** Startet die Bereinigung für das abgemeldete Konto erneut. */
+  retrySignOutCleanup: () => Promise<void>;
+  dismissSignOutCleanup: () => void;
 }
 
 type UserSessionRow = Pick<Database["public"]["Tables"]["user_sessions"]["Row"], "id">;
@@ -134,6 +140,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [signOutCleanup, setSignOutCleanup] = useState<SignOutCleanupReport | null>(null);
 
   useEffect((): (() => void) => {
     let previousUserId: string | null = null;
@@ -281,6 +288,18 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
       for (const problem of result.problems) {
         debugConsole.warn("Abmeldung:", problem);
       }
+      // Was zurückblieb, ist keine Log-Zeile: Der Nutzer sieht die Meldung nach
+      // der Abmeldung und kann die Bereinigung erneut anstoßen.
+      const cleanupReport = buildSignOutCleanupReport({
+        userId: activeUser?.id ?? "",
+        before,
+        after: listLocalDataKeys(),
+        problems: result.problems,
+        matrixError: result.matrixError,
+      });
+      if (activeUser?.id && cleanupNeedsAttention(cleanupReport)) {
+        setSignOutCleanup(cleanupReport);
+      }
       sessionEnded = result.sessionEnded && !result.sessionError;
       if (result.sessionError) {
         throw new Error(result.sessionError);
@@ -297,12 +316,27 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
     }
   };
 
+  const retrySignOutCleanup = async (): Promise<void> => {
+    const report = signOutCleanup;
+    if (!report) return;
+    const cleanup = await purgeLocalUserData(report.userId);
+    const problems = cleanup.notesError
+      ? [`Lokale Notizen konnten nicht vollständig gelöscht werden: ${cleanup.notesError}`]
+      : [];
+    setSignOutCleanup(retrySignOutCleanupReport(report, { after: listLocalDataKeys(), problems }));
+  };
+
+  const dismissSignOutCleanup = (): void => setSignOutCleanup(null);
+
   const value: AuthContextType = {
     user,
     session,
     loading,
     authError,
     signOut,
+    signOutCleanup,
+    retrySignOutCleanup,
+    dismissSignOutCleanup,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
