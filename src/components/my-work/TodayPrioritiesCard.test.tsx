@@ -18,7 +18,6 @@ vi.mock("@/hooks/useMyWorkTasksData", () => ({
     error: sources.tasksError, refetch: sources.refetch }),
 }));
 vi.mock("./useTodayPriorityDecisions", () => ({ useTodayPriorityDecisions: () => ({ items: [], refetch: vi.fn() }) }));
-vi.mock("./signatureFolderData", () => ({ useSignatureFolderQuery: () => ({}) }));
 vi.mock("@/features/appointments/briefing/PendingBriefingNotice", () => ({ usePendingBriefings: () => ({ refetch: vi.fn() }) }));
 vi.mock("@/features/appointments/briefing/useOfficeDebriefInbox", () => ({ useOfficeDebriefInbox: () => ({ query: { refetch: vi.fn() } }) }));
 vi.mock("@/features/appointments/briefing/CompactBriefingEditor", () => ({ CompactBriefingEditor: () => null }));
@@ -35,7 +34,7 @@ const makeTask = (id: string, due: string | null): MyWorkTask => ({
 });
 
 function renderCard() {
-  return render(<MemoryRouter><TodayPrioritiesCard deadlines={deadlines} deputyView={false} /></MemoryRouter>);
+  return render(<MemoryRouter><TodayPrioritiesCard deadlines={deadlines} /></MemoryRouter>);
 }
 
 describe("TodayPrioritiesCard", () => {
@@ -80,10 +79,10 @@ describe("TodayPrioritiesCard", () => {
     const view = renderCard();
     expect(screen.getByRole("link", { name: "Aufgabe öffnen: Aufgabe personal" })).toBeInTheDocument();
     sources.tasks = [{ ...work, ball_assignee_id: "other" }];
-    view.rerender(<MemoryRouter><TodayPrioritiesCard deadlines={deadlines} deputyView={false} /></MemoryRouter>);
+    view.rerender(<MemoryRouter><TodayPrioritiesCard deadlines={deadlines} /></MemoryRouter>);
     expect(screen.getByText("Aktuell keine offenen Handlungspunkte.")).toBeInTheDocument();
     sources.tasks = [{ ...work, status: "completed" }];
-    view.rerender(<MemoryRouter><TodayPrioritiesCard deadlines={deadlines} deputyView={false} /></MemoryRouter>);
+    view.rerender(<MemoryRouter><TodayPrioritiesCard deadlines={deadlines} /></MemoryRouter>);
     expect(screen.getByText("Aktuell keine offenen Handlungspunkte.")).toBeInTheDocument();
   });
 

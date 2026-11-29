@@ -106,7 +106,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `workflow-rules` | `deadlines` | Ministeriumsfrist; fällige Vorgänge verlassen die Wiedervorlage | logic | — |
 | `workflow-rules` | `redaktion-planner` | Redaktion: Verschieben behält Uhrzeit, volle Tage, Bildzuschnitt | logic | — |
 | `workflow-rules` | `redaktion-freigabe` | Redaktion: Freigabe nur durch Leitung, Änderungswunsch mit Frist | logic | — |
-| `workflow-rules` | `redaktion-zugaenge` | Redaktion: Abgeordnete erreichen ihre Freigaben, Jour fixe bleibt Büro | logic | — |
+| `workflow-rules` | `redaktion-zugaenge` | Redaktion: Schwebende Leiste der Abgeordneten | logic | — |
 | `workflow-rules` | `redaktion-ladefehler` | Redaktion: Ladefehler zeigt Meldung und Wiederholen statt leeres Board | logic | — |
 | `workflow-rules` | `redaktion-editor-panel` | Redaktion: Bearbeiten im Seitenpanel folgt dem gewählten Beitrag | logic | — |
 | `workflow-rules` | `redaktion-filter-url` | Redaktion: Filter, Suche und Sortierung stehen in der URL | logic | — |

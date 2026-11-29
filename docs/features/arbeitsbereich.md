@@ -339,18 +339,18 @@ Aggregiert Fristen, Termine, Aufgaben, Entscheidungen und Jour-fixe-Hinweise auf
 - Kein Szenario prüft die Dashboard-Aggregation selbst; die Zuordnung stützt sich auf die dort erzeugten Datensätze.
 
 ### `mywork.dashboard.today-priorities` — Heute zuerst
-Empfiehlt im Dashboard bis zu sieben persönlich zugängliche Aktionen aus Aufgaben und Stafette, Fristen, Briefings, Nachbereitungen, Entscheidungen und Unterschriftenmappe. Trennt heute relevante und ergänzende Vorschläge und zeigt auf Wunsch die vollständige Liste.
+Empfiehlt im Dashboard der Mitarbeiteransicht bis zu sieben persönlich zugängliche Aktionen aus Aufgaben und Stafette, Fristen, Briefings, Nachbereitungen und Entscheidungen. Trennt heute relevante und ergänzende Vorschläge und zeigt auf Wunsch die vollständige Liste.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
 - **Einbindung:** rollenabhängig
 - **Testabdeckung:** Selbsttest
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
-- **Rollen:** `bueroleitung`, `mitarbeiter`, `praktikant`, `abgeordneter`
+- **Rollen:** `bueroleitung`, `mitarbeiter`, `praktikant`
 - **Routen:** —
-- **Frontend-Komponenten:** `src/components/my-work/MyWorkDashboardTab.tsx`, `src/components/my-work/TodayPrioritiesCard.tsx`, `src/components/dashboard/DeadlineReviewDialog.tsx`, `src/components/my-work/SignatureFolder.tsx`
+- **Frontend-Komponenten:** `src/components/my-work/MyWorkDashboardTab.tsx`, `src/components/my-work/TodayPrioritiesCard.tsx`, `src/components/dashboard/DeadlineReviewDialog.tsx`
 - **Services:** —
-- **Hooks:** `src/features/appointments/briefing/useOfficeDebriefInbox.ts`, `src/hooks/useDashboardDeadlines.ts`, `src/hooks/useMyWorkTasksData.ts`, `src/components/my-work/useTodayPriorityDecisions.ts`, `src/components/my-work/signatureFolderData.ts`
+- **Hooks:** `src/features/appointments/briefing/useOfficeDebriefInbox.ts`, `src/hooks/useDashboardDeadlines.ts`, `src/hooks/useMyWorkTasksData.ts`, `src/components/my-work/useTodayPriorityDecisions.ts`
 - **Edge Functions:** —
 - **Datenbankfunktionen:** `list_office_debriefs`, `update_office_debrief`, `get_my_work_decisions`
 - **Tabellen:** —
@@ -376,7 +376,7 @@ Empfiehlt im Dashboard bis zu sieben persönlich zugängliche Aktionen aus Aufga
 - Die Nachbereitungsliste ist im Büro gemeinsam bearbeitbar. Wo eine eindeutige Zuordnung oder Workflow-Verknüpfung fehlt, bleiben getrennte Handlungen erhalten.
 
 ### `mywork.tabs` — Meine Arbeit – Bereichsnavigation und Einstellungen
-Schaltet zwischen Dashboard, Aufgaben, Vorgängen, Entscheidungen, Jour fixe, Planungen, Redaktion und Feedback um und speichert die persönliche Bereichsauswahl.
+Schaltet zwischen Dashboard, Aufgaben, Vorgängen, Entscheidungen, Jour fixe, Planungen, Redaktion und Feedback um und speichert die persönliche Bereichsauswahl. In der Abgeordnetenansicht blendet die schwebende Leiste Redaktion aus. Die Redaktionsroute bleibt erreichbar.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert

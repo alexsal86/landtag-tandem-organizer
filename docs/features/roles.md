@@ -6,10 +6,9 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 
 ## Funktionen je Rolle
 
-### `abgeordneter` — 206 Funktionen
+### `abgeordneter` — 205 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
-- `mywork.dashboard.today-priorities` — Heute zuerst
 - `mywork.tabs` — Meine Arbeit – Bereichsnavigation und Einstellungen
 - `mywork.quick-access` — Schnellzugriff und zuletzt besuchte Seiten
 - `mywork.personal-sidebar` — Persönliche Sidebar und Focus Mode
@@ -1093,7 +1092,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `meetings.zombie-points` | `bueroleitung`, `abgeordneter`, `mitarbeiter` |
 | `mobile.app` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `mywork.dashboard` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
-| `mywork.dashboard.today-priorities` | `bueroleitung`, `mitarbeiter`, `praktikant`, `abgeordneter` |
+| `mywork.dashboard.today-priorities` | `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `mywork.navigation-previews` | Keine besondere Rolle deklariert |
 | `mywork.personal-sidebar` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `mywork.quick-access` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |

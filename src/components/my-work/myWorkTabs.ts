@@ -99,18 +99,13 @@ export const MY_WORK_ACTION_TAB_MAP: Record<string, TabValue> = {
   "create-eventplanning": "jourFixe",
 };
 
-/**
- * Reiter in der Navigationsleiste von "Meine Arbeit".
- * Abgeordnete brauchen die Redaktion, weil sie dort Freigaben entscheiden;
- * Jour fixe bleibt der Mitarbeiteransicht vorbehalten. Reihenfolge, Modul-
- * schalter und alle übrigen Reiter bleiben unverändert.
- */
+/** Filtert die schwebende Leiste. Die Tab-Auflösung verwendet weiterhin die vollständige Liste. */
 export function getMyWorkNavigationTabs<T extends { value: TabValue }>(
   visibleTabs: T[],
   isDeputyView: boolean,
 ): T[] {
   if (!isDeputyView) return visibleTabs;
-  return visibleTabs.filter((tab) => tab.value !== "jourFixe");
+  return visibleTabs.filter((tab) => tab.value !== "jourFixe" && tab.value !== "redaktion");
 }
 
 export const getVisibleMyWorkTabs = ({

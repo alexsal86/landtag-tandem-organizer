@@ -16,22 +16,19 @@ import { useMyWorkTasksData } from "@/hooks/useMyWorkTasksData";
 import { useResolvedUserRole } from "@/hooks/useResolvedUserRole";
 import { useTenant } from "@/hooks/useTenant";
 import { buildTodayPriorities, selectTodayPriorities, type TodayPriority } from "./todayPriorities";
-import { useSignatureFolderQuery } from "./signatureFolderData";
 import { useTodayPriorityDecisions } from "./useTodayPriorityDecisions";
 
 type Props = {
   deadlines: ReturnType<typeof useDashboardDeadlines>;
-  deputyView: boolean;
 };
 
-export function TodayPrioritiesCard({ deadlines, deputyView }: Props) {
+export function TodayPrioritiesCard({ deadlines }: Props) {
   const { currentTenant } = useTenant();
   const { user } = useAuth();
-  const { isEmployee, isAbgeordneter } = useResolvedUserRole();
+  const { isEmployee } = useResolvedUserRole();
   if (!currentTenant || !user) return null;
-  return <TodayPriorities key={`${currentTenant.id}:${user.id}:${deputyView}`}
-    tenantId={currentTenant.id} userId={user.id} office={!deputyView && isEmployee}
-    deputy={deputyView && isAbgeordneter} deadlines={deadlines} />;
+  return <TodayPriorities key={`${currentTenant.id}:${user.id}`}
+    tenantId={currentTenant.id} userId={user.id} office={isEmployee} deadlines={deadlines} />;
 }
 
 const priorityChipColors: Record<string, string> = {
@@ -86,16 +83,14 @@ function PriorityGroup({ title, count, rows, onOpen, start = 1, additional }: {
   );
 }
 
-function TodayPriorities({ deadlines, tenantId, userId, office, deputy }: {
+function TodayPriorities({ deadlines, tenantId, userId, office }: {
   deadlines: Props["deadlines"];
   tenantId: string;
   userId: string;
   office: boolean;
-  deputy: boolean;
 }) {
   const tasks = useMyWorkTasksData(userId, tenantId);
   const decisions = useTodayPriorityDecisions(userId, tenantId);
-  const folder = useSignatureFolderQuery(tenantId, userId, deputy);
   const briefings = usePendingBriefings(office);
   const { query: debriefs, update } = useOfficeDebriefInbox(false, office);
   const [active, setActive] = useState<TodayPriority | null>(null);
@@ -113,12 +108,11 @@ function TodayPriorities({ deadlines, tenantId, userId, office, deputy }: {
     };
   }, []);
 
-  const loading = tasks.isLoading || decisions.isLoading || (deputy && folder.isLoading)
+  const loading = tasks.isLoading || decisions.isLoading
     || (office && (briefings.isLoading || debriefs.isLoading || deadlines.isLoading));
   const failed = [
     (tasks.error || tasks.recommendationsIncomplete) && "Aufgaben",
     decisions.error && "Entscheidungen",
-    deputy && folder.isError && "Unterschriftenmappe",
     office && briefings.isError && "Briefings",
     office && debriefs.isError && "Nachbereitungen",
     office && (deadlines.isError || deadlines.failedSources.length > 0) && "Fristen",
@@ -127,7 +121,6 @@ function TodayPriorities({ deadlines, tenantId, userId, office, deputy }: {
   const entries = buildTodayPriorities({
     tasks: tasks.snoozesUnavailable ? [] : [...tasks.assignedTasks, ...tasks.createdTasks, ...Object.values(tasks.subtasks).flat()],
     decisions: decisions.items,
-    folder: deputy ? folder.data : undefined,
     briefings: office ? briefings.data : undefined,
     reports: office ? debriefs.data?.reports : undefined,
     missing: office ? debriefs.data?.missing : undefined,
@@ -158,7 +151,6 @@ function TodayPriorities({ deadlines, tenantId, userId, office, deputy }: {
           onRetry={() => {
             tasks.refetch();
             decisions.refetch();
-            if (deputy) void folder.refetch();
             if (office) { void briefings.refetch(); void debriefs.refetch(); deadlines.refetch(); }
           }} />}
         {loading && !entries.length && <LoadingState variant="list" rows={2} />}

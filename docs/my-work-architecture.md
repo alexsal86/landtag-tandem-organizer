@@ -235,7 +235,7 @@ Frühere Aussagen der entfernten Admin-Seite, die bewusst nicht übernommen wurd
 
 ## Empfehlungen unter „Heute zuerst“
 
-Das Dashboard leitet Empfehlungen aus den vorhandenen Fachobjekten ab. Der gemeinsame
+Die Mitarbeiteransicht leitet im Dashboard Empfehlungen aus den vorhandenen Fachobjekten ab. Der gemeinsame
 Einstieg ist `buildTodayPriorities` in `src/components/my-work/todayPriorities.ts`.
 Die Karte zeigt zunächst bis zu sieben Einträge. Was heute fällig ist, eine
 nachweisbare Freigabe blockiert oder eine fällige Erinnerung auslöst, kommt
@@ -259,8 +259,7 @@ Aufgabe nur bei nachweisbarer Freigabeübergabe. Eine Frist des Vorgangs und sei
 operativer Schritt können eigenständige Handlungen sein. Eine Nachbereitung
 kann mehrere Folgeaufgaben haben. Eine gemeinsame Feedback-ID reicht daher
 allein nicht aus, um eine Aufgabe mit einer konkreten Zusage zusammenzuführen.
-Die Rollenfreigaben der bestehenden Büro-Nachbereitung und Unterschriftenmappe
-gelten weiterhin. Die Entscheidungskarte prüft zusätzlich den aktiven Mandanten
+Für die Nachbereitung gelten die bestehenden Büro-Rollenfreigaben. Die Entscheidungskarte prüft zusätzlich den aktiven Mandanten
 und Archivstatus der persönlichen offenen Voten.
 
 Verbindliche alte Fristen bleiben einzeln dringend. Der gebündelte Aufräumhinweis

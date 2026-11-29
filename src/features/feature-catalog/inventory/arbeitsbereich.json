@@ -69,7 +69,7 @@
       "id": "mywork.dashboard.today-priorities",
       "subarea": "Meine Arbeit",
       "name": "Heute zuerst",
-      "description": "Empfiehlt im Dashboard bis zu sieben persönlich zugängliche Aktionen aus Aufgaben und Stafette, Fristen, Briefings, Nachbereitungen, Entscheidungen und Unterschriftenmappe. Trennt heute relevante und ergänzende Vorschläge und zeigt auf Wunsch die vollständige Liste.",
+      "description": "Empfiehlt im Dashboard der Mitarbeiteransicht bis zu sieben persönlich zugängliche Aktionen aus Aufgaben und Stafette, Fristen, Briefings, Nachbereitungen und Entscheidungen. Trennt heute relevante und ergänzende Vorschläge und zeigt auf Wunsch die vollständige Liste.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
@@ -82,15 +82,13 @@
       "components": [
         "src/components/my-work/MyWorkDashboardTab.tsx",
         "src/components/my-work/TodayPrioritiesCard.tsx",
-        "src/components/dashboard/DeadlineReviewDialog.tsx",
-        "src/components/my-work/SignatureFolder.tsx"
+        "src/components/dashboard/DeadlineReviewDialog.tsx"
       ],
       "hooks": [
         "src/features/appointments/briefing/useOfficeDebriefInbox.ts",
         "src/hooks/useDashboardDeadlines.ts",
         "src/hooks/useMyWorkTasksData.ts",
-        "src/components/my-work/useTodayPriorityDecisions.ts",
-        "src/components/my-work/signatureFolderData.ts"
+        "src/components/my-work/useTodayPriorityDecisions.ts"
       ],
       "rpcs": [
         "list_office_debriefs",
@@ -100,8 +98,7 @@
       "roles": [
         "bueroleitung",
         "mitarbeiter",
-        "praktikant",
-        "abgeordneter"
+        "praktikant"
       ],
       "scenarios": [
         "appointment-briefing-lifecycle"
@@ -127,7 +124,7 @@
       "id": "mywork.tabs",
       "subarea": "Meine Arbeit",
       "name": "Meine Arbeit – Bereichsnavigation und Einstellungen",
-      "description": "Schaltet zwischen Dashboard, Aufgaben, Vorgängen, Entscheidungen, Jour fixe, Planungen, Redaktion und Feedback um und speichert die persönliche Bereichsauswahl.",
+      "description": "Schaltet zwischen Dashboard, Aufgaben, Vorgängen, Entscheidungen, Jour fixe, Planungen, Redaktion und Feedback um und speichert die persönliche Bereichsauswahl. In der Abgeordnetenansicht blendet die schwebende Leiste Redaktion aus. Die Redaktionsroute bleibt erreichbar.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",

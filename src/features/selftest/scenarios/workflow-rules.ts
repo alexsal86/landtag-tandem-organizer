@@ -616,7 +616,7 @@ export const workflowRulesScenario: TestScenario = {
       },
     },
     {
-      id: "redaktion-zugaenge", label: "Redaktion: Abgeordnete erreichen ihre Freigaben, Jour fixe bleibt Büro", kind: "logic",
+      id: "redaktion-zugaenge", label: "Redaktion: Schwebende Leiste der Abgeordneten", kind: "logic",
       run: async () => {
         const tabs: Array<{ value: TabValue }> = [
           { value: "dashboard" },
@@ -627,13 +627,13 @@ export const workflowRulesScenario: TestScenario = {
         const deputy = getMyWorkNavigationTabs(tabs, true).map((tab) => tab.value);
         const team = getMyWorkNavigationTabs(tabs, false).map((tab) => tab.value);
         const checks = {
-          deputySeesRedaktion: deputy.includes("redaktion"),
-          deputyKeepsOrder: deputy.join(",") === "dashboard,redaktion,tasks",
+          deputyHidesRedaktion: !deputy.includes("redaktion"),
+          deputyKeepsOrder: deputy.join(",") === "dashboard,tasks",
           deputyHidesJourFixe: !deputy.includes("jourFixe"),
           teamUnchanged: team.join(",") === tabs.map((tab) => tab.value).join(","),
         };
         const ok = Object.values(checks).every(Boolean);
-        return { ok, message: ok ? "Abgeordnete sehen den Reiter Redaktion; die übrige Navigation bleibt unverändert." : "Sichtbarkeit der Redaktions-Reiter weicht ab.", details: checks };
+        return { ok, message: ok ? "Die schwebende Leiste der Abgeordneten blendet Redaktion und Jour fixe aus." : "Sichtbarkeit der Redaktions-Reiter weicht ab.", details: checks };
       },
     },
     {
