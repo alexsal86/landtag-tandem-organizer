@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { KeyboardEventHandler, ReactNode } from "react";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { MyWorkQuickCapture } from "./MyWorkQuickCapture";
 
 const save = vi.hoisted(() => vi.fn());
@@ -20,7 +21,8 @@ vi.mock("@/components/ui/SimpleRichTextEditor", () => ({
 beforeEach(() => { localStorage.clear(); save.mockClear(); saveTask.mockClear(); });
 describe("quick capture keyboard", () => {
   it("keeps Enter for writing and saves with Ctrl/Cmd + Enter in both editors", () => {
-    render(<MyWorkQuickCapture />);
+    // Wie in AppProviders: der Hinweis-Tooltip braucht einen Provider im Baum.
+    render(<TooltipProvider><MyWorkQuickCapture /></TooltipProvider>);
     fireEvent.click(screen.getByRole("button", { name: "Notiz erfassen…" }));
     const editors = screen.getAllByRole("textbox");
     expect(editors[1]).toHaveFocus();

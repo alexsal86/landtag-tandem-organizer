@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { calculateBusinessDaysSince, getMeetingStatus, getWorkIndicatorMeta } from "@/components/my-work/hooks/useMyWorkTeamData";
+import { buildTeamWorkStatus, calculateBusinessDaysSince, getMeetingStatus, getWorkIndicatorMeta } from "@/components/my-work/hooks/useMyWorkTeamData";
+
+const weeklyTarget = { targetMinutes: 2400, dailyMinutes: 480, workDaysPerWeek: 5, workdays: [true, true, true, true, true], workDaysElapsed: 1, holidayDays: 0, absenceDays: 0 };
 
 describe("useMyWorkTeamData helpers", () => {
   it("counts only business days since the last entry", () => {
@@ -8,7 +10,13 @@ describe("useMyWorkTeamData helpers", () => {
 
     expect(calculateBusinessDaysSince("2026-03-20")).toBe(1);
     expect(calculateBusinessDaysSince("2026-03-19")).toBe(2);
-    expect(calculateBusinessDaysSince(null)).toBe(999);
+    // Ohne Eintrag gibt es keine Werktagszahl (die Oberfläche zeigt „Noch kein Zeiteintrag“),
+    // die Aufgabe bleibt aber anmahnungspflichtig wie zuvor.
+    expect(calculateBusinessDaysSince(null)).toBeNull();
+    expect(buildTeamWorkStatus(0, weeklyTarget, null, new Date("2026-03-23T12:00:00Z"))).toMatchObject({
+      daysWithoutEntry: null,
+      needsAttention: true,
+    });
 
     vi.useRealTimers();
   });

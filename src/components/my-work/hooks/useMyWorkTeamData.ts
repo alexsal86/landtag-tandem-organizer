@@ -280,7 +280,7 @@ async function resolveVisibleEmployeeIds(
   };
 }
 
-function buildTeamWorkStatus(
+export function buildTeamWorkStatus(
   workedMinutes: number,
   target: WeeklyTargetResult,
   lastTimeEntryDate: string | null,
