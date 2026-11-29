@@ -7,6 +7,7 @@ const risk = (overrides: Partial<SignOutRisk> = {}): SignOutRisk => ({
   required: false,
   losesRecoveryKey: false,
   pendingWrites: 0,
+  pendingWritesUnknown: false,
   pendingDaySlipDays: 0,
   pendingDaySlipSettings: false,
   pendingDrafts: 0,
@@ -27,6 +28,7 @@ describe("signOutRiskOf", () => {
       required: true,
       losesRecoveryKey: false,
       pendingWrites: 2,
+      pendingWritesUnknown: false,
       pendingDaySlipDays: 1,
       pendingDaySlipSettings: true,
       pendingDrafts: 3,
@@ -63,6 +65,17 @@ describe("signOutRiskIncreased", () => {
     expect(signOutRiskIncreased(shown, { ...shown, pendingWrites: 0, pendingDrafts: 1 })).toBe(false);
     expect(signOutRiskIncreased(shown, { ...shown, losesRecoveryKey: true })).toBe(false);
     expect(signOutRiskIncreased(shown, risk())).toBe(false);
+  });
+
+  it("wertet einen unbekannten Zählstand als eigenen, vorher ungedeckten Warnfall", () => {
+    const known = risk({ required: true, pendingWrites: 0 });
+    const unknown = risk({ required: true, pendingWrites: null, pendingWritesUnknown: true });
+    expect(signOutRiskIncreased(known, unknown)).toBe(true);
+    expect(signOutRiskIncreased(null, unknown)).toBe(true);
+    // Bereits als unbekannt gewarnt: kein zweiter Hinweis ohne neue Änderung.
+    expect(signOutRiskIncreased(unknown, unknown)).toBe(false);
+    // Nach der Prüfung wieder bekannt und leer: weniger Risiko, kein erneuter Hinweis.
+    expect(signOutRiskIncreased(unknown, known)).toBe(false);
   });
 
   it("beschreibt den Grund der zweiten Anzeige", () => {

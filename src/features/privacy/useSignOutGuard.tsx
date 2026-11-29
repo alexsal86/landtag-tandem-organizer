@@ -37,7 +37,7 @@ export function useSignOutGuard(userId: string | undefined, confirm: () => Promi
   const [running, setRunning] = useState(false);
 
   const countPending = useCallback(
-    (): Promise<number> => (userId ? countPendingNoteWrites(userId).catch(() => 0) : Promise.resolve(0)),
+    (): Promise<number | null> => (userId ? countPendingNoteWrites(userId) : Promise.resolve(0)),
     [userId],
   );
 
@@ -73,7 +73,7 @@ export function useSignOutGuard(userId: string | undefined, confirm: () => Promi
     }
     const preparation = await prepareSignOut({
       userId,
-      countPendingWrites: () => countPendingNoteWrites(userId).catch(() => 0),
+      countPendingWrites: () => countPendingNoteWrites(userId),
       keys: listLocalDataKeys,
     });
     if (!preparation.warning.required) {

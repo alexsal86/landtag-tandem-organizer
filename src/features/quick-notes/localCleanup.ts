@@ -7,13 +7,14 @@ export type LocalCleanupResult = { snapshotScopes: number; outboxWrites: number;
 /**
  * Noch nicht übertragene Schreibvorgänge des Benutzers. Sie liegen nur im
  * lokalen Ausgangskorb; nach einer Abmeldung wären sie verloren.
+ *
+ * Ein Lesefehler wird bewusst weitergereicht: `0` würde einen unbekannten
+ * Stand als „alles übertragen“ ausgeben. Die Abmeldewarnung macht daraus einen
+ * eigenen Warnfall (`pendingWrites: null`), das erzwungene Sitzungsende einen
+ * Problemtext.
  */
 export async function countPendingNoteWrites(userId: string): Promise<number> {
-  try {
-    return (await noteStorage.allWrites()).filter(write => write.scope.startsWith(`${userId}:`)).length;
-  } catch {
-    return 0;
-  }
+  return (await noteStorage.allWrites()).filter(write => write.scope.startsWith(`${userId}:`)).length;
 }
 
 /**

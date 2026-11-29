@@ -814,7 +814,9 @@ export function countPendingDaySlips(
 export type SignOutWarning = {
   required: boolean;
   losesRecoveryKey: boolean;
-  pendingWrites: number;
+  /** `null` bedeutet: Der Zählstand war nicht ermittelbar – nicht „null offen“. */
+  pendingWrites: number | null;
+  pendingWritesUnknown: boolean;
   pendingDaySlipDays: number;
   pendingDaySlipSettings: boolean;
   pendingDrafts: number;
@@ -833,7 +835,8 @@ export type SignOutWarning = {
 export function planSignOutWarning(input: {
   keys: string[];
   userId: string;
-  pendingWrites: number;
+  /** `null`: Die Zählung ist gescheitert; das ist ein eigener Warnfall. */
+  pendingWrites: number | null;
   pendingDaySlipDays?: number;
   pendingDaySlipSettings?: boolean;
   pendingDrafts?: number;
@@ -841,7 +844,8 @@ export function planSignOutWarning(input: {
   // Nur warnen, solange keine zweite Kopie bestätigt ist: Wer den Schlüssel
   // gesichert hat, verliert beim Abmelden nichts.
   const losesRecoveryKey = matrixRecoveryKeyBackupState(input.keys, input.userId) === "unconfirmed";
-  const pendingWrites = Math.max(0, Math.trunc(input.pendingWrites));
+  const pendingWritesUnknown = input.pendingWrites === null || !Number.isFinite(input.pendingWrites);
+  const pendingWrites = pendingWritesUnknown ? 0 : Math.max(0, Math.trunc(input.pendingWrites ?? 0));
   const pendingDaySlipDays = Math.max(0, Math.trunc(input.pendingDaySlipDays ?? 0));
   const pendingDaySlipSettings = input.pendingDaySlipSettings === true;
   const pendingDrafts = Math.max(0, Math.trunc(input.pendingDrafts ?? 0));
@@ -853,6 +857,12 @@ export function planSignOutWarning(input: {
       + "Beim Abmelden werden der Schlüssel und der Matrix-Schlüsselspeicher gelöscht; ohne zweite Kopie "
       + "(sicher notiert, als Passphrase hinterlegt oder auf einem anderen angemeldeten Gerät) "
       + "bleiben verschlüsselte Nachrichten danach unwiederbringlich gesperrt.",
+    );
+  }
+  if (pendingWritesUnknown) {
+    parts.push(
+      "Der Stand der noch nicht übertragenen Notizänderungen konnte auf diesem Gerät nicht geprüft werden. "
+      + "Beim Abmelden wird die lokale Notizkopie gelöscht; möglicherweise noch nicht übertragene Änderungen sind danach weg.",
     );
   }
   if (pendingWrites > 0) {
@@ -881,21 +891,24 @@ export function planSignOutWarning(input: {
       + `einen Serverstand gibt es dafür nicht.`,
     );
   }
-  const title = losesRecoveryKey && pendingWrites > 0
+  const title = losesRecoveryKey && (pendingWrites > 0 || pendingWritesUnknown)
     ? "Abmelden löscht Notizen und Matrix-Schlüssel"
     : losesRecoveryKey && losesDaySlips
       ? "Abmelden löscht Tageszettel und Matrix-Schlüssel"
       : losesRecoveryKey
         ? "Matrix-Wiederherstellungsschlüssel wird gelöscht"
-        : pendingWrites > 0
-          ? "Nicht übertragene Notizen bleiben zurück?"
-          : losesDaySlips
-            ? "Nicht übertragene Tageszettel bleiben zurück?"
-            : "Nicht abgeschickte Entwürfe werden verworfen";
+        : pendingWritesUnknown
+          ? "Stand der ungesendeten Notizen unklar"
+          : pendingWrites > 0
+            ? "Nicht übertragene Notizen bleiben zurück?"
+            : losesDaySlips
+              ? "Nicht übertragene Tageszettel bleiben zurück?"
+              : "Nicht abgeschickte Entwürfe werden verworfen";
   return {
-    required: losesRecoveryKey || pendingWrites > 0 || losesDaySlips || pendingDrafts > 0,
+    required: losesRecoveryKey || pendingWritesUnknown || pendingWrites > 0 || losesDaySlips || pendingDrafts > 0,
     losesRecoveryKey,
-    pendingWrites,
+    pendingWrites: pendingWritesUnknown ? null : pendingWrites,
+    pendingWritesUnknown,
     pendingDaySlipDays,
     pendingDaySlipSettings,
     pendingDrafts,

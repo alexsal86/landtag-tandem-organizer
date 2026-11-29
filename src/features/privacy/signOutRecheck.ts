@@ -20,7 +20,7 @@ import type { SignOutWarning } from "./localData";
 /** Die vergleichbaren Zahlen einer Warnung, ohne Texte. */
 export type SignOutRisk = Pick<
   SignOutWarning,
-  "required" | "losesRecoveryKey" | "pendingWrites" | "pendingDaySlipDays" | "pendingDaySlipSettings" | "pendingDrafts"
+  "required" | "losesRecoveryKey" | "pendingWrites" | "pendingWritesUnknown" | "pendingDaySlipDays" | "pendingDaySlipSettings" | "pendingDrafts"
 >;
 
 export function signOutRiskOf(warning: SignOutWarning): SignOutRisk {
@@ -28,6 +28,7 @@ export function signOutRiskOf(warning: SignOutWarning): SignOutRisk {
     required: warning.required,
     losesRecoveryKey: warning.losesRecoveryKey,
     pendingWrites: warning.pendingWrites,
+    pendingWritesUnknown: warning.pendingWritesUnknown,
     pendingDaySlipDays: warning.pendingDaySlipDays,
     pendingDaySlipSettings: warning.pendingDaySlipSettings,
     pendingDrafts: warning.pendingDrafts,
@@ -45,7 +46,10 @@ export function signOutRiskOf(warning: SignOutWarning): SignOutRisk {
 export function signOutRiskIncreased(shown: SignOutRisk | null, current: SignOutRisk): boolean {
   if (!current.required) return false;
   if (!shown) return true;
-  if (current.pendingWrites > shown.pendingWrites) return true;
+  // Vorher bekannt, jetzt nicht mehr prüfbar: Das ist ein neuer, ungedeckter
+  // Warnfall. Blieb der Stand unbekannt, hat die Warnung ihn bereits genannt.
+  if (current.pendingWritesUnknown && !shown.pendingWritesUnknown) return true;
+  if ((current.pendingWrites ?? 0) > (shown.pendingWrites ?? 0)) return true;
   if (current.pendingDaySlipDays > shown.pendingDaySlipDays) return true;
   if (current.pendingDaySlipSettings && !shown.pendingDaySlipSettings) return true;
   if (current.pendingDrafts > shown.pendingDrafts) return true;

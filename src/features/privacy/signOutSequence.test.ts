@@ -86,6 +86,22 @@ describe("begrenzte Übertragung vor der Abmeldung", () => {
     expect(preparation.warning.description).toContain("Entwurf");
   });
 
+  it("macht aus einer gescheiterten Zählung eine eigene Warnung statt null offener Notizen", async () => {
+    const assessment = await assessSignOutRisk({
+      userId: USER,
+      countPendingWrites: async () => { throw new Error("IndexedDB gesperrt"); },
+      keys: () => [OWNER],
+    });
+
+    expect(assessment.pendingWrites).toBeNull();
+    expect(assessment.warning.pendingWrites).toBeNull();
+    expect(assessment.warning.pendingWritesUnknown).toBe(true);
+    expect(assessment.warning.required).toBe(true);
+    expect(assessment.warning.title).toContain("unklar");
+    expect(assessment.warning.description).toContain("nicht geprüft");
+    expect(assessment.warning.description).toContain("Notizkopie gelöscht");
+  });
+
   it("zählt den gefährdeten Bestand erneut, ohne noch einmal zu synchronisieren", async () => {
     const assessment = await assessSignOutRisk({
       userId: USER,

@@ -396,6 +396,8 @@ export const quickNoteLifecycleScenario: TestScenario = {
         const both = planSignOutWarning({ keys: [key, owner], userId: user, pendingWrites: 1 });
         const daySlips = planSignOutWarning({ keys: [], userId: user, pendingWrites: 0, pendingDaySlipDays: 3 });
         const daySlipSettings = planSignOutWarning({ keys: [], userId: user, pendingWrites: 0, pendingDaySlipSettings: true });
+        // Eine gescheiterte Zählung ist kein leerer Ausgangskorb: eigener Warnfall.
+        const unknownCount = planSignOutWarning({ keys: [], userId: user, pendingWrites: null });
         const checks = {
           recoveryKeyBlocksSignOut: withKey.required && withKey.losesRecoveryKey,
           titleNamesKey: withKey.title.includes("Matrix") && withKey.confirmLabel === "Trotzdem abmelden",
@@ -412,6 +414,11 @@ export const quickNoteLifecycleScenario: TestScenario = {
           bothReasonsCombined: both.required && both.title.includes("Notizen")
             && both.description.includes("Matrix-Wiederherstellungsschlüssel")
             && both.description.includes("eine Notizänderung"),
+          unknownCountWarns: unknownCount.required && unknownCount.pendingWritesUnknown
+            && unknownCount.pendingWrites === null,
+          unknownCountNamed: unknownCount.title.includes("unklar")
+            && unknownCount.description.includes("nicht geprüft")
+            && !unknownCount.description.includes("0 Notizänderungen"),
         };
         const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
         const ok = failedChecks.length === 0;
@@ -420,7 +427,7 @@ export const quickNoteLifecycleScenario: TestScenario = {
           message: ok
             ? "Die Abmeldung verlangt eine Bestätigung, solange der Matrix-Wiederherstellungsschlüssel auf dem Gerät liegt oder Notiz- bzw. Tageszetteländerungen warten; der Hinweis nennt die Folgen ohne zweite Kopie."
             : `Abmelde-Warnung weicht ab: ${failedChecks.join(", ")}.`,
-          details: { checks, withKey, quiet, pendingOnly, both, daySlips },
+          details: { checks, withKey, quiet, pendingOnly, both, daySlips, unknownCount },
         };
       },
     },
@@ -448,6 +455,11 @@ export const quickNoteLifecycleScenario: TestScenario = {
           userId: user,
           pendingWrites: 2,
         });
+        const unknown = await assessSignOutRisk({
+          userId: user,
+          countPendingWrites: async () => { throw new Error("IndexedDB gesperrt"); },
+          keys: () => [],
+        });
         const checks = {
           lockedBeforeRecheck: blockedAfterConfirm,
           countedAfterConfirm: afterConfirm.warning.pendingWrites === 2 && afterConfirm.warning.required,
@@ -456,6 +468,10 @@ export const quickNoteLifecycleScenario: TestScenario = {
           noRepeatForLess: !signOutRiskIncreased(signOutRiskOf(shown), signOutRiskOf(fewer)),
           warnsWithoutPrevious: signOutRiskIncreased(null, signOutRiskOf(shown)),
           warnsOnNewKey: signOutRiskIncreased(signOutRiskOf(shown), signOutRiskOf(newKey)),
+          unknownCountIsOwnWarning: unknown.warning.required && unknown.warning.pendingWritesUnknown
+            && unknown.warning.pendingWrites === null && unknown.warning.title.includes("unklar"),
+          warnsWhenCountBecomesUnknown: signOutRiskIncreased(signOutRiskOf(shown), signOutRiskOf(unknown.warning)),
+          noRepeatWhileStillUnknown: !signOutRiskIncreased(signOutRiskOf(unknown.warning), signOutRiskOf(unknown.warning)),
           locksAgainReleased: localWritesAllowed(),
           noteExplainsRecheck: SIGN_OUT_RECHECK_NOTE.includes("erneut geprüft")
             && SIGN_OUT_RECHECK_NOTE.includes("weitere Änderungen"),

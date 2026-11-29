@@ -567,6 +567,13 @@ Deshalb (`src/features/privacy/useSignOutGuard.tsx`,
 - **Bestand erneut zählen.** `assessSignOutRisk` liest Schlüssel, wartende
   Notiz-Schreibvorgänge, Tageszettel und Entwürfe erneut – ohne erneute
   Synchronisation, damit die zweite Prüfung nicht wieder am Zeitlimit hängt.
+- **Unbekannter Stand ist ein eigener Warnfall.** Scheitert
+  `countPendingNoteWrites`, wird der Wert `null` statt `0`. `planSignOutWarning`
+  setzt `pendingWritesUnknown` und warnt ausdrücklich, dass der Stand nicht
+  geprüft werden konnte und die lokale Notizkopie trotzdem gelöscht wird; eine
+  gescheiterte Prüfung erscheint nie als „alles übertragen“. Der Übergang von
+  bekannt zu unbekannt gilt in `signOutRiskIncreased` als Zunahme und warnt
+  erneut; bleibt der Stand unbekannt, fragt die zweite Prüfung nicht noch einmal.
 - **Nur bei Zunahme erneut warnen.** `signOutRiskIncreased` vergleicht die
   Zahlen der angezeigten Warnung mit dem neuen Stand. Mehr Notizänderungen,
   Tageszettel, Einstellungen oder Entwürfe sowie ein neu unbestätigter
@@ -582,7 +589,8 @@ Deshalb (`src/features/privacy/useSignOutGuard.tsx`,
 Geprüft im Selbsttest-Schritt `signout-recheck` und in
 `src/features/privacy/signOutRecheck.test.ts` (Vergleichsregel, Zunahme je
 Bestand, Gleichstand/Rückgang, neuer Schlüssel) sowie in
-`signOutSequence.test.ts` (`assessSignOutRisk` zählt ohne Sync). Nicht geprüft:
+`signOutSequence.test.ts` (`assessSignOutRisk` zählt ohne Sync, eine gescheiterte
+Zählung wird ein eigener Warnfall mit `pendingWrites: null`). Nicht geprüft:
 der Dialogablauf im Browser mit zwei echten Tabs; die verbleibende Lücke
 zwischen zweiter Prüfung und Mehr-Tab-Sperre ist wenige Millisekunden groß,
 aber nicht null, weil das Sperren anderer Tabs erst mit der Abmeldung

@@ -28,7 +28,8 @@ import { DEFAULT_SYNC_BUDGET_MS, flushLocalChanges, type LocalSyncSummary } from
 
 export type SignOutRiskAssessment = {
   warning: SignOutWarning;
-  pendingWrites: number;
+  /** `null`: Zählung gescheitert – unbekannt, nicht null offen. */
+  pendingWrites: number | null;
   pendingDaySlips: PendingDaySlipChanges;
   pendingDrafts: number;
 };
@@ -44,11 +45,19 @@ export type SignOutPreparation = SignOutRiskAssessment & {
  */
 export async function assessSignOutRisk(input: {
   userId: string;
-  countPendingWrites: () => Promise<number>;
+  countPendingWrites: () => Promise<number | null>;
   keys?: () => string[];
 }): Promise<SignOutRiskAssessment> {
   const keys = (input.keys ?? listLocalDataKeys)();
-  const pendingWrites = await input.countPendingWrites().catch(() => 0);
+  let pendingWrites: number | null;
+  try {
+    const counted = await input.countPendingWrites();
+    pendingWrites = typeof counted === "number" && Number.isFinite(counted) ? counted : null;
+  } catch {
+    // Eine gescheiterte Prüfung ist kein leerer Ausgangskorb. Der unbekannte
+    // Stand wird als eigener Warnfall weitergegeben.
+    pendingWrites = null;
+  }
   const pendingDaySlips = countPendingDaySlips(input.userId, keys);
   const pendingDrafts = countPendingDrafts(keys, input.userId);
   const warning = planSignOutWarning({
@@ -112,7 +121,7 @@ export async function prepareSignOut(input: {
   /** Standard: angemeldete Flushes mit Budget. */
   sync?: (budgetMs: number) => Promise<LocalSyncSummary>;
   budgetMs?: number;
-  countPendingWrites: () => Promise<number>;
+  countPendingWrites: () => Promise<number | null>;
   keys?: () => string[];
 }): Promise<SignOutPreparation> {
   const budgetMs = Math.max(0, Math.trunc(input.budgetMs ?? DEFAULT_SYNC_BUDGET_MS));
