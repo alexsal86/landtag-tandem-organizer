@@ -41,6 +41,7 @@ export type LocalDataRule = {
 const DAY_SLIP_PREFIX = "day-slip-v2:";
 const MATRIX_OWNER_PREFIX = "matrix_owner:";
 const MATRIX_RECOVERY_PREFIX = "matrix_recovery_key:";
+const MATRIX_RECOVERY_CONFIRMATION_PREFIX = "matrix_recovery_key_confirmed:";
 const MATRIX_DEVICE_PREFIX = "matrix_device_id:";
 
 /**
@@ -75,6 +76,22 @@ export function rememberMatrixOwner(
   if (!matrix || !owner || !matrix.startsWith("@") || !matrix.includes(":")) return false;
   try {
     localStorage.setItem(matrixOwnerKey(matrix, owner), "1");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Markiert, dass der Nutzer eine zweite Kopie des Schlüssels bestätigt hat. */
+export function matrixRecoveryConfirmationKey(matrixUserId: string): string {
+  return `${MATRIX_RECOVERY_CONFIRMATION_PREFIX}${matrixUserId}`;
+}
+
+export function rememberMatrixRecoveryKeyConfirmed(matrixUserId: string | null | undefined): boolean {
+  const matrix = matrixUserId?.trim();
+  if (!matrix || !matrix.startsWith("@")) return false;
+  try {
+    localStorage.setItem(matrixRecoveryConfirmationKey(matrix), "1");
     return true;
   } catch {
     return false;
@@ -125,6 +142,13 @@ export const LOCAL_DATA_RULES: LocalDataRule[] = [
     category: "activity",
     ownership: "user",
     match: (key, identity) => parseMatrixOwner(key)?.userId === identity.userId,
+  },
+  {
+    id: "matrix-recovery-key-confirmation",
+    label: "Bestätigte Kopie des Matrix-Schlüssels",
+    category: "activity",
+    ownership: "user",
+    match: (key, identity) => identity.matrixUserIds.some(matrixUserId => key === matrixRecoveryConfirmationKey(matrixUserId)),
   },
   {
     id: "day-slip-cache",
@@ -217,6 +241,37 @@ export function hasMatrixRecoveryKey(keys: string[], userId: string): boolean {
   return keys.some(key => isOwnMatrixSecret(key, MATRIX_RECOVERY_PREFIX, identity));
 }
 
+export type MatrixRecoveryKeyBackupState = "none" | "unconfirmed" | "confirmed";
+
+/**
+ * `none`: kein Wiederherstellungsschlüssel auf diesem Gerät.
+ * `unconfirmed`: Schlüssel liegt hier, aber niemand hat eine zweite Kopie bestätigt.
+ * `confirmed`: Der Nutzer hat eine zweite Kopie bestätigt (notiert, Passphrase oder
+ * anderes Gerät) – dann ist die Löschung beim Abmelden verkraftbar.
+ */
+export function matrixRecoveryKeyBackupState(keys: string[], userId: string): MatrixRecoveryKeyBackupState {
+  const identity = localDataIdentity(userId, keys);
+  let confirmedKey = false;
+  for (const matrixUserId of identity.matrixUserIds) {
+    if (!keys.includes(`${MATRIX_RECOVERY_PREFIX}${matrixUserId}`)) continue;
+    if (!keys.includes(matrixRecoveryConfirmationKey(matrixUserId))) return "unconfirmed";
+    confirmedKey = true;
+  }
+  return confirmedKey ? "confirmed" : "none";
+}
+
+export const RECOVERY_PASSPHRASE_MIN_LENGTH = 12;
+
+/** Prüft eine neue Passphrase für den Matrix-Wiederherstellungsschlüssel. */
+export function recoveryPassphraseError(passphrase: string): string | null {
+  const value = passphrase.trim();
+  if (!value) return "Bitte eine Passphrase eingeben.";
+  if (value.length < RECOVERY_PASSPHRASE_MIN_LENGTH) {
+    return `Die Passphrase braucht mindestens ${RECOVERY_PASSPHRASE_MIN_LENGTH} Zeichen.`;
+  }
+  return null;
+}
+
 export type PendingDaySlipChanges = { days: number; settingsDirty: boolean };
 
 /**
@@ -281,7 +336,9 @@ export function planSignOutWarning(input: {
   pendingDaySlipDays?: number;
   pendingDaySlipSettings?: boolean;
 }): SignOutWarning {
-  const losesRecoveryKey = hasMatrixRecoveryKey(input.keys, input.userId);
+  // Nur warnen, solange keine zweite Kopie bestätigt ist: Wer den Schlüssel
+  // gesichert hat, verliert beim Abmelden nichts.
+  const losesRecoveryKey = matrixRecoveryKeyBackupState(input.keys, input.userId) === "unconfirmed";
   const pendingWrites = Math.max(0, Math.trunc(input.pendingWrites));
   const pendingDaySlipDays = Math.max(0, Math.trunc(input.pendingDaySlipDays ?? 0));
   const pendingDaySlipSettings = input.pendingDaySlipSettings === true;
@@ -289,8 +346,9 @@ export function planSignOutWarning(input: {
   const parts: string[] = [];
   if (losesRecoveryKey) {
     parts.push(
-      "Beim Abmelden werden der Matrix-Wiederherstellungsschlüssel und der Matrix-Schlüsselspeicher von diesem Gerät gelöscht. "
-      + "Ohne eine zweite Kopie des Schlüssels (sicher notiert, als Passphrase hinterlegt oder auf einem anderen angemeldeten Gerät) "
+      "Für den Matrix-Wiederherstellungsschlüssel auf diesem Gerät ist keine zweite Kopie bestätigt. "
+      + "Beim Abmelden werden der Schlüssel und der Matrix-Schlüsselspeicher gelöscht; ohne zweite Kopie "
+      + "(sicher notiert, als Passphrase hinterlegt oder auf einem anderen angemeldeten Gerät) "
       + "bleiben verschlüsselte Nachrichten danach unwiederbringlich gesperrt.",
     );
   }

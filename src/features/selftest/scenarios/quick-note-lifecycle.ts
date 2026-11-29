@@ -11,7 +11,7 @@ import type { QuickNote } from "@/features/quick-notes/types";
 import type { NoteWrite } from "@/features/quick-notes/storage";
 import { overlayWrites } from "@/features/quick-notes/overlay";
 import { summarizeNoteSync } from "@/features/quick-notes/syncStatus";
-import { classifyLocalDataKey, countPendingDaySlips, localDataIdentity, matrixCryptoStoreNames, planLocalDataPurge, planSignOutWarning } from "@/features/privacy/localData";
+import { classifyLocalDataKey, countPendingDaySlips, localDataIdentity, matrixCryptoStoreNames, matrixRecoveryConfirmationKey, matrixRecoveryKeyBackupState, planLocalDataPurge, planSignOutWarning, recoveryPassphraseError } from "@/features/privacy/localData";
 import { QUICK_NOTE_LIMITS, noteLengthError, planVersionRetention } from "@/features/quick-notes/limits";
 import { NOTE_PAGE_SIZE, appendNotePage, noteCursorOf, parseNoteCursor } from "@/features/quick-notes/pagination";
 import { DRAFT_MAX_AGE_MS, SNAPSHOT_MAX_AGE_MS, createSnapshot, draftStorageKey, isRetentionExpired, parseDraft, parseSnapshot, planLocalPurge } from "@/features/quick-notes/localRetention";
@@ -210,10 +210,12 @@ export const quickNoteLifecycleScenario: TestScenario = {
         const owner = `matrix_owner:${matrixId}:${user}`;
         const foreignOwner = `matrix_owner:${foreignMatrixId}:${foreignUser}`;
         const recovery = `matrix_recovery_key:${matrixId}`;
+        const confirmation = matrixRecoveryConfirmationKey(matrixId);
+        const foreignConfirmation = matrixRecoveryConfirmationKey(foreignMatrixId);
         const ownDaySlip = `day-slip-v2:${user}:t1`;
         const keys = [
-          recovery, `matrix_device_id:${matrixId}`, owner,
-          `matrix_recovery_key:${foreignMatrixId}`, foreignOwner,
+          recovery, `matrix_device_id:${matrixId}`, owner, confirmation,
+          `matrix_recovery_key:${foreignMatrixId}`, foreignOwner, foreignConfirmation,
           ownDaySlip, `day-slip-v2:${foreignUser}:t1`, "day-slip-v2", "day-slip-recurring-v2",
           "global-search-recent", "nav-recently-visited", "custom_notification_sound",
           `selftest:runs:v2:t1:${user}`, `selftest:runs:v2:t1:${foreignUser}`,
@@ -231,7 +233,9 @@ export const quickNoteLifecycleScenario: TestScenario = {
           matrixIdentityBound: identity.matrixUserIds.length === 1 && identity.matrixUserIds[0] === matrixId,
           recoveryKeyIsSecret: classifyLocalDataKey(recovery, identity)?.category === "secret"
             && plannedSet.has(recovery) && plannedSet.has(`matrix_device_id:${matrixId}`)
-            && plannedSet.has(owner),
+            && plannedSet.has(owner)
+            && plannedSet.has(confirmation)
+            && !plannedSet.has(foreignConfirmation),
           // ohne Zuordnung bleibt ein Altbestand liegen, statt fremde Geheimnisse zu löschen
           matrixKeyWithoutOwnerUnplanned: planLocalDataPurge([`matrix_recovery_key:${matrixId}`], user).length === 0,
           ownDaySlipCovered: plannedSet.has(ownDaySlip) && plannedSet.has("day-slip-v2")
@@ -335,6 +339,40 @@ export const quickNoteLifecycleScenario: TestScenario = {
             ? "Die Abmeldung verlangt eine Bestätigung, solange der Matrix-Wiederherstellungsschlüssel auf dem Gerät liegt oder Notiz- bzw. Tageszetteländerungen warten; der Hinweis nennt die Folgen ohne zweite Kopie."
             : `Abmelde-Warnung weicht ab: ${failedChecks.join(", ")}.`,
           details: { checks, withKey, quiet, pendingOnly, both, daySlips },
+        };
+      },
+    },
+    {
+      id: "recovery-key-backup", label: "Matrix-Schlüssel: einmal anzeigen, Kopie bestätigen, sonst warnen", kind: "logic",
+      run: async () => {
+        const user = "8a1c6f6e-5b2d-4f1e-9a3c-7d4b2e1f0c3a";
+        const matrixId = "@anna:matrix.org";
+        const owner = `matrix_owner:${matrixId}:${user}`;
+        const recovery = `matrix_recovery_key:${matrixId}`;
+        const confirmation = matrixRecoveryConfirmationKey(matrixId);
+        const unconfirmed = planSignOutWarning({ keys: [owner, recovery], userId: user, pendingWrites: 0 });
+        const confirmed = planSignOutWarning({ keys: [owner, recovery, confirmation], userId: user, pendingWrites: 0 });
+        const checks = {
+          noKeyNoState: matrixRecoveryKeyBackupState([owner], user) === "none",
+          generatedButUnconfirmed: matrixRecoveryKeyBackupState([owner, recovery], user) === "unconfirmed",
+          confirmedCopy: matrixRecoveryKeyBackupState([owner, recovery, confirmation], user) === "confirmed",
+          confirmationIsOwned: classifyLocalDataKey(confirmation, localDataIdentity(user, [owner]))?.id
+            === "matrix-recovery-key-confirmation",
+          warnsWithoutCopy: unconfirmed.required && unconfirmed.losesRecoveryKey
+            && unconfirmed.description.includes("keine zweite Kopie bestätigt"),
+          quietWithCopy: !confirmed.required && !confirmed.losesRecoveryKey && confirmed.description === "",
+          passphraseRule: recoveryPassphraseError("") !== null
+            && recoveryPassphraseError("zu-kurz") !== null
+            && recoveryPassphraseError("eine ausreichend lange passphrase") === null,
+        };
+        const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        const ok = failedChecks.length === 0;
+        return {
+          ok,
+          message: ok
+            ? "Der Schlüssel wird erst nach der Wahl erzeugt, die Kopie ausdrücklich bestätigt; ohne Bestätigung warnt die Abmeldung, mit Bestätigung nicht."
+            : `Schlüssel-Sicherung weicht ab: ${failedChecks.join(", ")}.`,
+          details: { checks, unconfirmed, confirmed },
         };
       },
     },

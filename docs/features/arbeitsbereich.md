@@ -157,6 +157,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `quick-note-lifecycle` | `local-data-cleanup` | Lokale Daten: sensible Bestände verlassen das Gerät bei Abmeldung | logic | — |
 | `quick-note-lifecycle` | `local-retention` | Notizen: lokale Kopien und Entwürfe verfallen nach fester Frist | logic | — |
 | `quick-note-lifecycle` | `signout-warning` | Abmelden: Warnung vor Matrix-Schlüssel, Notizen und Tageszetteln | logic | — |
+| `quick-note-lifecycle` | `recovery-key-backup` | Matrix-Schlüssel: einmal anzeigen, Kopie bestätigen, sonst warnen | logic | — |
 | `quick-note-lifecycle` | `local-purge-scope` | Notizen: lokale Bereinigung trifft nur den abgemeldeten Benutzer | logic | — |
 | `quick-note-lifecycle` | `notification-types` | Notiz-Meldungstypen sind für den Mandanten geseedet | db | — |
 | `quick-note-lifecycle` | `share-notification-tenant` | Notiz-Freigabe meldet im Mandanten der Notiz | db | — |
@@ -778,7 +779,7 @@ Hält Notizen lokal vor, synchronisiert Text- und Metadatenänderungen mit Beleg
 - Die Aufbewahrungsregeln (14/30 Tage, Bereinigung nur für den abgemeldeten Benutzer) sind als Logikschritte im Szenario quick-note-lifecycle geprüft; das Löschen selbst in IndexedDB und localStorage prüft kein automatisierter Test.
 
 ### `privacy.local-data` — Lokale Daten bei Abmeldung bereinigen
-Entfernt beim Abmelden und über „Lokale Kopie löschen“ neben der Notiz-Kopie auch Matrix-Wiederherstellungsschlüssel und -Gerätekennung, Tageszettel-Kopien samt kontolosen Altbeständen, letzte Suchbegriffe, zuletzt besuchte Seiten, den eigenen Benachrichtigungston, Arbeitsbereichs-Zwischenspeicher und Selbsttest-Berichte. Die Zuordnung liegt in einer Regeldatei, die fremde Benutzer und reine Einstellungen unangetastet lässt. Die Matrix-Geheimnisse tragen die Matrix-ID; die beim Laden und Speichern der Zugangsdaten geschriebene Zuordnung `matrix_owner:<matrixId>:<userId>` bindet sie an das Supabase-Konto, sodass Warnung und Löschung den Schlüssel tatsächlich finden. Gelöscht wird der echte geräteweite Rust-Crypto-Speicher (`matrix-js-sdk::matrix-sdk-crypto` samt `-meta`), sofern das Konto Matrix nutzt. Vor der Abmeldung warnt die Oberfläche ausdrücklich, solange der Matrix-Wiederherstellungsschlüssel auf dem Gerät liegt: ohne zweite Kopie ist der Zugang zu verschlüsselten Nachrichten danach unwiederbringlich verloren. In denselben Hinweis fließen ungesendete Notizänderungen und ungesendete Tageszettel (betroffene Tage und Einstellungen). Desktop- und Mobilnavigation teilen dieselbe Warnregel.
+Entfernt beim Abmelden und über „Lokale Kopie löschen“ neben der Notiz-Kopie auch Matrix-Wiederherstellungsschlüssel und -Gerätekennung, Tageszettel-Kopien samt kontolosen Altbeständen, letzte Suchbegriffe, zuletzt besuchte Seiten, den eigenen Benachrichtigungston, Arbeitsbereichs-Zwischenspeicher und Selbsttest-Berichte. Die Zuordnung liegt in einer Regeldatei, die fremde Benutzer und reine Einstellungen unangetastet lässt. Die Matrix-Geheimnisse tragen die Matrix-ID; die beim Laden und Speichern der Zugangsdaten geschriebene Zuordnung `matrix_owner:<matrixId>:<userId>` bindet sie an das Supabase-Konto, sodass Warnung und Löschung den Schlüssel tatsächlich finden. Gelöscht wird der echte geräteweite Rust-Crypto-Speicher (`matrix-js-sdk::matrix-sdk-crypto` samt `-meta`), sofern das Konto Matrix nutzt. Vor der Abmeldung warnt die Oberfläche ausdrücklich, solange der Matrix-Wiederherstellungsschlüssel auf dem Gerät liegt und keine zweite Kopie bestätigt ist: ohne zweite Kopie ist der Zugang zu verschlüsselten Nachrichten danach unwiederbringlich verloren. Der Schlüssel entsteht nicht mehr still: Der Dialog lässt ihn zufällig oder aus einer Passphrase erzeugen, zeigt ihn genau einmal mit Kopierfunktion und verlangt die Bestätigung „Ich habe eine Kopie“; erst diese Bestätigung beendet die Warnung, „Später“ lässt sie bestehen. In denselben Hinweis fließen ungesendete Notizänderungen und ungesendete Tageszettel (betroffene Tage und Einstellungen). Desktop- und Mobilnavigation teilen dieselbe Warnregel.
 
 - **Kategorie:** sicherheit
 - **Implementierung:** implementiert
@@ -810,6 +811,7 @@ Entfernt beim Abmelden und über „Lokale Kopie löschen“ neben der Notiz-Kop
 - src/components/navigation/appNavigation/SidebarFooter.tsx
 - src/components/navigation/MobileHeader.tsx
 - src/components/chat/MatrixLoginForm.tsx
+- src/components/chat/MatrixRecoveryKeyDialog.tsx
 - src/contexts/matrix/MatrixClientProvider.tsx
 - src/pages/QuickNotes.tsx
 
@@ -817,6 +819,9 @@ Entfernt beim Abmelden und über „Lokale Kopie löschen“ neben der Notiz-Kop
 
 - Das tatsächliche Löschen in localStorage und IndexedDB prüft kein automatisierter Test; geprüft sind Zuordnung, Auswahl, Fremdschutz, die Warnregel vor der Abmeldung und die Löschung der kleinen Schlüssel im Unit-Test.
 - Ob der Warnhinweis in der Oberfläche erscheint, prüft kein automatisierter Test; geprüft ist die reine Regel planSignOutWarning (Logikschritt signout-warning) und die gemeinsame Nutzung in Desktop- und Mobilnavigation.
+- Ob der Schlüssel-Dialog erscheint, das Kopieren gelingt und die Passphrase im echten Matrix-Client greift, prüft kein automatisierter Test; geprüft sind die Regeln (Logikschritt recovery-key-backup: Zustand none/unconfirmed/confirmed, Passphrase-Mindestlänge, Warnung nur ohne Bestätigung).
+- Der Dialog erscheint nur, wenn der Secret Storage noch nicht eingerichtet ist. Ein bestehender Secret Storage ohne lokalen Schlüssel wird weiterhin über das Matrix-Formular eingetragen; das Speichern dort gilt als bestätigte Kopie.
+- Die Bestätigung ist eine Angabe des Nutzers, keine Prüfung, ob die Kopie tatsächlich lesbar aufbewahrt wurde.
 - Die Zuordnung `matrix_owner:<matrixId>:<userId>` entsteht erst beim nächsten Laden oder Speichern der Matrix-Zugangsdaten. Matrix-Geheimnisse aus der Zeit davor bleiben liegen, bis diese Zuordnung existiert; sie werden bewusst nicht geraten, weil sie zu einer anderen Person im selben Browserprofil gehören könnten.
 - Der geräteweite Rust-Crypto-Speicher wird nur gelöscht, wenn das Konto Matrix nutzt (Zuordnung vorhanden). Ein Speicher, der von einer offenen Verbindung blockiert wird, verschwindet erst, wenn der Browser die Verbindung schließt; die Bereinigung wartet nicht darauf und meldet dann eine geringere Anzahl.
 - Nicht zuordenbare Altbestände (ältere Tageszettel) werden bei jeder Bereinigung mit entfernt; ein späterer Import ist nicht mehr möglich.
@@ -825,7 +830,7 @@ Entfernt beim Abmelden und über „Lokale Kopie löschen“ neben der Notiz-Kop
 **Offene Prüfpunkte**
 
 - Der Browser-Cache der Anwendung bleibt bewusst erhalten; er enthält nur die öffentliche Hülle, keine Notizinhalte oder Matrix-Schlüssel.
-- Die Abmeldung läuft nur ohne Rückfrage, wenn weder der Matrix-Wiederherstellungsschlüssel noch wartende Notiz- oder Tageszetteländerungen auf dem Gerät liegen. Neue Abmeldewege müssen useSignOutGuard verwenden, sonst verschwindet der Schlüssel wieder stillschweigend.
+- Die Abmeldung läuft nur ohne Rückfrage, wenn weder ein unbestätigter Matrix-Wiederherstellungsschlüssel noch wartende Notiz- oder Tageszetteländerungen auf dem Gerät liegen. Neue Abmeldewege müssen useSignOutGuard verwenden, sonst verschwindet der Schlüssel wieder stillschweigend.
 
 ### `quicknotes.checklists` — Checklisten in Schnellnotizen
 Wandelt Notizinhalte in Checklisten um und hält Erledigt-Zustände beim Speichern stabil.

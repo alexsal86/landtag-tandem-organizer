@@ -10,7 +10,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { getCoiCapabilityStatus } from '@/lib/coiRuntime';
 import type { MatrixCreateRoomOptions, MatrixMessage, MatrixReactionSummary } from '@/types/matrix';
 import { safeGetItem, safeSetItem, safeRemoveItem } from '@/utils/storage';
-import { MATRIX_CRYPTO_STORE_NAMES, rememberMatrixOwner } from '@/features/privacy/localData';
+import { MATRIX_CRYPTO_STORE_NAMES, rememberMatrixOwner, rememberMatrixRecoveryKeyConfirmed } from '@/features/privacy/localData';
+import { MatrixRecoveryKeyDialog } from '@/components/chat/MatrixRecoveryKeyDialog';
 
 import type {
   MatrixCredentials,
@@ -29,6 +30,7 @@ import type {
   MatrixVerificationRequest,
   MatrixReadMarkersClient,
   MatrixRoomId,
+  MatrixRecoveryKeySetup,
 } from './types';
 
 import {
@@ -67,6 +69,7 @@ export function MatrixClientProvider({ children }: MatrixClientProviderProps): R
   const [cryptoEnabled, setCryptoEnabled] = useState(false);
   const [rooms, setRooms] = useState<MatrixRoom[]>([]);
   const [credentials, setCredentials] = useState<MatrixCredentials | null>(null);
+  const [recoveryKeySetup, setRecoveryKeySetup] = useState<MatrixRecoveryKeySetup | null>(null);
   const [messages, setMessages] = useState<MatrixRoomMessagesMap>(new Map());
   const messagesRef = useRef(messages);
   messagesRef.current = messages;
@@ -91,6 +94,7 @@ export function MatrixClientProvider({ children }: MatrixClientProviderProps): R
   const isConnectedRef = useRef(false);
   const authPasswordRef = useRef<string | undefined>(undefined);
   const clientRef = useRef<sdk.MatrixClient | null>(null);
+  const createRecoveryKeyRef = useRef<((passphrase?: string) => Promise<void>) | null>(null);
   const listenersRef = useRef<MatrixEventListener[]>([]);
   const refreshInFlightRef = useRef<Set<string>>(new Set());
   const historyLoadInFlightRef = useRef<Set<string>>(new Set());
@@ -326,22 +330,31 @@ export function MatrixClientProvider({ children }: MatrixClientProviderProps): R
         }
       }
 
-      const bootstrapCryptoSecrets = async (cryptoApi: ReturnType<typeof matrixClient.getCrypto>, userId: string, password?: string) => {
+      const bootstrapCryptoSecrets = async (
+        cryptoApi: ReturnType<typeof matrixClient.getCrypto>,
+        userId: string,
+        password?: string,
+        recoveryKey?: { privateKey: Uint8Array; encodedPrivateKey: string },
+      ) => {
         if (!cryptoApi) return;
-        const existingKey = safeGetItem(`matrix_recovery_key:${userId}`);
+        const existingKey = recoveryKey?.encodedPrivateKey?.trim() || safeGetItem(`matrix_recovery_key:${userId}`)?.trim();
         try {
           const isReady = await cryptoApi.isSecretStorageReady();
           if (!isReady) {
+            if (!existingKey) {
+              // Keine stille Erzeugung mehr: Ein Schlüssel, den niemand kopiert
+              // hat, ist nach dem Abmelden unwiederbringlich. Die Oberfläche
+              // fragt, wie er entstehen soll, und zeigt ihn danach genau einmal.
+              setRecoveryKeySetup({ matrixUserId: userId, recoveryKey: null, fromPassphrase: false });
+              return;
+            }
+            const secretKey = existingKey;
             try {
               await cryptoApi.bootstrapSecretStorage({
                 createSecretStorageKey: async () => {
-                  if (existingKey) {
-                    try { const privateKey = decodeRecoveryKey(existingKey.trim()); return { privateKey, encodedPrivateKey: existingKey.trim() }; } catch {}
-                  }
-                  const newKey = await cryptoApi.createRecoveryKeyFromPassphrase(undefined);
-                  safeSetItem(`matrix_recovery_key:${userId}`, newKey.encodedPrivateKey ?? '');
-                  matrixLogger.log('Generated and stored new Matrix recovery key');
-                  return newKey;
+                  if (recoveryKey) return recoveryKey;
+                  try { return { privateKey: decodeRecoveryKey(secretKey), encodedPrivateKey: secretKey }; } catch {}
+                  throw new Error('Der gespeicherte Matrix-Wiederherstellungsschlüssel ist nicht lesbar.');
                 },
               });
               matrixLogger.log('Secret Storage bootstrapped');
@@ -361,6 +374,20 @@ export function MatrixClientProvider({ children }: MatrixClientProviderProps): R
         } catch (e) { matrixLogger.warn(`bootstrapCrossSigning failed: ${toSafeErrorMessage(e)}`); }
 
         try { await cryptoApi.checkKeyBackupAndEnable(); matrixLogger.log('Key backup checked/enabled'); } catch (e) { matrixLogger.warn('checkKeyBackupAndEnable failed (non-critical):', e); }
+      };
+
+      // Die Oberfläche erzeugt den Schlüssel erst nach der Wahl (zufällig oder
+      // aus einer Passphrase) und zeigt ihn dann genau einmal an.
+      createRecoveryKeyRef.current = async (passphrase?: string) => {
+        const cryptoApi = clientRef.current?.getCrypto();
+        if (!cryptoApi) throw new Error('Matrix ist nicht verbunden.');
+        const trimmed = passphrase?.trim();
+        const key = await cryptoApi.createRecoveryKeyFromPassphrase(trimmed || undefined);
+        const encoded = key.encodedPrivateKey?.trim();
+        if (!encoded) throw new Error('Matrix konnte keinen Wiederherstellungsschlüssel erzeugen.');
+        safeSetItem(`matrix_recovery_key:${creds.userId}`, encoded);
+        await bootstrapCryptoSecrets(cryptoApi, creds.userId, authPasswordRef.current, { privateKey: key.privateKey, encodedPrivateKey: encoded });
+        setRecoveryKeySetup({ matrixUserId: creds.userId, recoveryKey: encoded, fromPassphrase: Boolean(trimmed) });
       };
 
       await bootstrapCryptoSecrets(matrixClient.getCrypto(), creds.userId, uiaPassword);
@@ -635,6 +662,8 @@ export function MatrixClientProvider({ children }: MatrixClientProviderProps): R
     setRoomHistoryState(new Map());
     setActiveSasVerification(null);
     setLastVerificationError(null);
+    setRecoveryKeySetup(null);
+    createRecoveryKeyRef.current = null;
     connectCalledRef.current = false;
   }, []);
 
@@ -997,6 +1026,20 @@ export function MatrixClientProvider({ children }: MatrixClientProviderProps): R
 
   useEffect(() => { return () => { disconnect(); }; }, [disconnect]);
 
+  const createRecoveryKey = useCallback(async (passphrase?: string) => {
+    const factory = createRecoveryKeyRef.current;
+    if (!factory) throw new Error('Matrix ist nicht verbunden.');
+    await factory(passphrase);
+  }, []);
+
+  const confirmRecoveryKeyBackup = useCallback(() => {
+    if (!recoveryKeySetup?.recoveryKey) return;
+    rememberMatrixRecoveryKeyConfirmed(recoveryKeySetup.matrixUserId);
+    setRecoveryKeySetup(null);
+  }, [recoveryKeySetup]);
+
+  const dismissRecoveryKeySetup = useCallback(() => setRecoveryKeySetup(null), []);
+
   const totalUnreadCount = rooms.reduce((sum, room) => sum + room.unreadCount, 0);
   useEffect(() => {
     if (!isConnected) return;
@@ -1013,11 +1056,20 @@ export function MatrixClientProvider({ children }: MatrixClientProviderProps): R
     sendReadReceiptForLatestVisibleEvent, addReaction, removeReaction, createRoom,
     requestSelfVerification, activeSasVerification, confirmSasVerification, rejectSasVerification,
     lastVerificationError, resetCryptoStore,
+    recoveryKeySetup, createRecoveryKey, confirmRecoveryKeyBackup, dismissRecoveryKeySetup,
   };
 
   return (
     <MatrixClientContext.Provider value={value}>
       {children}
+      {recoveryKeySetup ? (
+        <MatrixRecoveryKeyDialog
+          setup={recoveryKeySetup}
+          onCreate={createRecoveryKey}
+          onConfirm={confirmRecoveryKeyBackup}
+          onDismiss={dismissRecoveryKeySetup}
+        />
+      ) : null}
     </MatrixClientContext.Provider>
   );
 }

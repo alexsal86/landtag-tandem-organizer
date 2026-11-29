@@ -978,6 +978,10 @@
               "label": "Abmelden: Warnung vor Matrix-Schlüssel, Notizen und Tageszetteln"
             },
             {
+              "id": "recovery-key-backup",
+              "label": "Matrix-Schlüssel: einmal anzeigen, Kopie bestätigen, sonst warnen"
+            },
+            {
               "id": "local-purge-scope",
               "label": "Notizen: lokale Bereinigung trifft nur den abgemeldeten Benutzer"
             },

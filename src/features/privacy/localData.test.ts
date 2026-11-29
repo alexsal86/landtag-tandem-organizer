@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  RECOVERY_PASSPHRASE_MIN_LENGTH,
   classifyLocalDataKey,
   countPendingDaySlips,
   deleteMatrixCryptoStores,
@@ -7,11 +8,15 @@ import {
   localDataIdentity,
   matrixCryptoStoreNames,
   matrixOwnerKey,
+  matrixRecoveryConfirmationKey,
+  matrixRecoveryKeyBackupState,
   parseDaySlipPending,
   planLocalDataPurge,
   planSignOutWarning,
   purgeLocalDataKeys,
+  recoveryPassphraseError,
   rememberMatrixOwner,
+  rememberMatrixRecoveryKeyConfirmed,
 } from "./localData";
 
 // Realistische Kennungen: Matrix-Geheimnisse liegen unter der Matrix-ID, die
@@ -158,6 +163,37 @@ describe("sensible lokale Bestände", () => {
     expect(withKey.description).toContain("Matrix-Wiederherstellungsschlüssel");
   });
 
+  it("warnt nur, solange keine zweite Kopie des Schlüssels bestätigt ist", () => {
+    const recovery = `matrix_recovery_key:${MATRIX_ID}`;
+    const confirmation = matrixRecoveryConfirmationKey(MATRIX_ID);
+
+    expect(matrixRecoveryKeyBackupState([OWNER], USER)).toBe("none");
+    expect(matrixRecoveryKeyBackupState([OWNER, recovery], USER)).toBe("unconfirmed");
+    expect(matrixRecoveryKeyBackupState([OWNER, recovery, confirmation], USER)).toBe("confirmed");
+    // Ohne Zuordnung bleibt der Schlüssel fremd und wird nicht bewertet.
+    expect(matrixRecoveryKeyBackupState([recovery], USER)).toBe("none");
+
+    const unconfirmed = planSignOutWarning({ keys: [OWNER, recovery], userId: USER, pendingWrites: 0 });
+    expect(unconfirmed).toMatchObject({ required: true, losesRecoveryKey: true });
+    expect(unconfirmed.description).toContain("keine zweite Kopie bestätigt");
+
+    const confirmed = planSignOutWarning({ keys: [OWNER, recovery, confirmation], userId: USER, pendingWrites: 0 });
+    expect(confirmed).toMatchObject({ required: false, losesRecoveryKey: false });
+
+    expect(classifyLocalDataKey(confirmation, identityOf([OWNER]))?.id).toBe("matrix-recovery-key-confirmation");
+    expect(rememberMatrixRecoveryKeyConfirmed(MATRIX_ID)).toBe(true);
+    expect(localStorage.getItem(confirmation)).toBe("1");
+    expect(rememberMatrixRecoveryKeyConfirmed("anna")).toBe(false);
+  });
+
+  it("prüft die Passphrase für den Wiederherstellungsschlüssel", () => {
+    expect(RECOVERY_PASSPHRASE_MIN_LENGTH).toBe(12);
+    expect(recoveryPassphraseError("")).toBe("Bitte eine Passphrase eingeben.");
+    expect(recoveryPassphraseError("   ")).toBe("Bitte eine Passphrase eingeben.");
+    expect(recoveryPassphraseError("zu-kurz")).toContain("mindestens 12");
+    expect(recoveryPassphraseError("eine ausreichend lange passphrase")).toBeNull();
+  });
+
   it("zählt Notiz-Entwürfe nicht doppelt", () => {
     expect(classifyLocalDataKey(`quick-note-draft:${USER}:t1:capture`, identityOf([OWNER]))).toBeUndefined();
   });
@@ -166,6 +202,7 @@ describe("sensible lokale Bestände", () => {
     localStorage.setItem(`matrix_recovery_key:${MATRIX_ID}`, "geheim");
     localStorage.setItem(`matrix_device_id:${MATRIX_ID}`, "DEVICE");
     localStorage.setItem(OWNER, "1");
+    localStorage.setItem(matrixRecoveryConfirmationKey(MATRIX_ID), "1");
     localStorage.setItem(`matrix_recovery_key:${FOREIGN_MATRIX_ID}`, "fremd");
     localStorage.setItem(FOREIGN_OWNER, "1");
     localStorage.setItem(`day-slip-v2:${USER}:t1`, "{}");
@@ -178,6 +215,7 @@ describe("sensible lokale Bestände", () => {
     expect(localStorage.getItem(`matrix_recovery_key:${MATRIX_ID}`)).toBeNull();
     expect(localStorage.getItem(`matrix_device_id:${MATRIX_ID}`)).toBeNull();
     expect(localStorage.getItem(OWNER)).toBeNull();
+    expect(localStorage.getItem(matrixRecoveryConfirmationKey(MATRIX_ID))).toBeNull();
     expect(localStorage.getItem(`day-slip-v2:${USER}:t1`)).toBeNull();
     expect(localStorage.getItem("global-search-recent")).toBeNull();
     expect(localStorage.getItem(`matrix_recovery_key:${FOREIGN_MATRIX_ID}`)).toBe("fremd");
@@ -185,7 +223,8 @@ describe("sensible lokale Bestände", () => {
     expect(localStorage.getItem(`day-slip-v2:${FOREIGN_USER}:t1`)).toBe("{}");
     expect(localStorage.getItem("theme")).toBe("dark");
     expect(entries.find(entry => entry.id === "matrix-recovery-key")).toMatchObject({ removed: 1, category: "secret" });
-    expect(entries.reduce((sum, entry) => sum + entry.removed, 0)).toBe(5);
+    expect(entries.find(entry => entry.id === "matrix-recovery-key-confirmation")).toMatchObject({ removed: 1 });
+    expect(entries.reduce((sum, entry) => sum + entry.removed, 0)).toBe(6);
   });
 
   it("plant jeden Schlüssel nur einmal und nennt die echten Matrix-Speicher", () => {

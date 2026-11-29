@@ -377,12 +377,15 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 - Das tatsächliche Löschen in localStorage und IndexedDB prüft kein automatisierter Test; geprüft sind Zuordnung, Auswahl, Fremdschutz, die Warnregel vor der Abmeldung und die Löschung der kleinen Schlüssel im Unit-Test.
 - Ob der Warnhinweis in der Oberfläche erscheint, prüft kein automatisierter Test; geprüft ist die reine Regel planSignOutWarning (Logikschritt signout-warning) und die gemeinsame Nutzung in Desktop- und Mobilnavigation.
+- Ob der Schlüssel-Dialog erscheint, das Kopieren gelingt und die Passphrase im echten Matrix-Client greift, prüft kein automatisierter Test; geprüft sind die Regeln (Logikschritt recovery-key-backup: Zustand none/unconfirmed/confirmed, Passphrase-Mindestlänge, Warnung nur ohne Bestätigung).
+- Der Dialog erscheint nur, wenn der Secret Storage noch nicht eingerichtet ist. Ein bestehender Secret Storage ohne lokalen Schlüssel wird weiterhin über das Matrix-Formular eingetragen; das Speichern dort gilt als bestätigte Kopie.
+- Die Bestätigung ist eine Angabe des Nutzers, keine Prüfung, ob die Kopie tatsächlich lesbar aufbewahrt wurde.
 - Die Zuordnung `matrix_owner:<matrixId>:<userId>` entsteht erst beim nächsten Laden oder Speichern der Matrix-Zugangsdaten. Matrix-Geheimnisse aus der Zeit davor bleiben liegen, bis diese Zuordnung existiert; sie werden bewusst nicht geraten, weil sie zu einer anderen Person im selben Browserprofil gehören könnten.
 - Der geräteweite Rust-Crypto-Speicher wird nur gelöscht, wenn das Konto Matrix nutzt (Zuordnung vorhanden). Ein Speicher, der von einer offenen Verbindung blockiert wird, verschwindet erst, wenn der Browser die Verbindung schließt; die Bereinigung wartet nicht darauf und meldet dann eine geringere Anzahl.
 - Nicht zuordenbare Altbestände (ältere Tageszettel) werden bei jeder Bereinigung mit entfernt; ein späterer Import ist nicht mehr möglich.
 - Der Service-Worker-Cache (öffentliche Anwendungshülle), Sitzungscookies und der Browser-Verlauf außerhalb der App sind nicht Teil der Bereinigung.
 - Der Browser-Cache der Anwendung bleibt bewusst erhalten; er enthält nur die öffentliche Hülle, keine Notizinhalte oder Matrix-Schlüssel.
-- Die Abmeldung läuft nur ohne Rückfrage, wenn weder der Matrix-Wiederherstellungsschlüssel noch wartende Notiz- oder Tageszetteländerungen auf dem Gerät liegen. Neue Abmeldewege müssen useSignOutGuard verwenden, sonst verschwindet der Schlüssel wieder stillschweigend.
+- Die Abmeldung läuft nur ohne Rückfrage, wenn weder ein unbestätigter Matrix-Wiederherstellungsschlüssel noch wartende Notiz- oder Tageszetteländerungen auf dem Gerät liegen. Neue Abmeldewege müssen useSignOutGuard verwenden, sonst verschwindet der Schlüssel wieder stillschweigend.
 
 ### `quicknotes.page`
 

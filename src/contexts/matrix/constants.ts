@@ -91,4 +91,8 @@ export const defaultMatrixClientContext: MatrixClientContextType = {
   rejectSasVerification: noopRejectSas,
   lastVerificationError: null,
   resetCryptoStore: noopAsync,
+  recoveryKeySetup: null,
+  createRecoveryKey: noopAsync,
+  confirmRecoveryKeyBackup: noopRejectSas,
+  dismissRecoveryKeySetup: noopRejectSas,
 };

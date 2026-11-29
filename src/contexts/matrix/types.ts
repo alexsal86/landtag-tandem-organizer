@@ -163,6 +163,14 @@ export interface MatrixClientProviderProps {
   children: React.ReactNode;
 }
 
+export interface MatrixRecoveryKeySetup {
+  matrixUserId: string;
+  /** `null`, solange der Nutzer noch wählen muss, wie der Schlüssel entsteht. */
+  recoveryKey: string | null;
+  /** Der Schlüssel wurde aus einer Passphrase abgeleitet statt zufällig erzeugt. */
+  fromPassphrase: boolean;
+}
+
 export interface MatrixClientContextType {
   client: sdk.MatrixClient | null;
   isConnected: boolean;
@@ -192,4 +200,9 @@ export interface MatrixClientContextType {
   rejectSasVerification: () => void;
   lastVerificationError: string | null;
   resetCryptoStore: () => Promise<void>;
+  /** Offener Schritt der Schlüssel-Einrichtung; `null`, wenn nichts anzuzeigen ist. */
+  recoveryKeySetup: MatrixRecoveryKeySetup | null;
+  createRecoveryKey: (passphrase?: string) => Promise<void>;
+  confirmRecoveryKeyBackup: () => void;
+  dismissRecoveryKeySetup: () => void;
 }

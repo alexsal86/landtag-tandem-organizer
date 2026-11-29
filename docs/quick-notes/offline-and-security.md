@@ -65,18 +65,39 @@ Suchverlauf, Ton, Selbsttest-Berichte) – über alle Arbeitsbereiche, aber nie 
 eines anderen Benutzers im selben Browser. Nicht übertragene Schreibvorgänge werden vorher gezählt; ist die
 Warteschlange nicht leer, verlangt die Oberfläche eine ausdrückliche Bestätigung
 („Trotzdem abmelden“), damit kein offline erfasster Text unbemerkt verschwindet.
-Derselbe Hinweis erscheint, sobald der Matrix-Wiederherstellungsschlüssel auf dem
-Gerät liegt (`matrix_recovery_key:<matrixId>`): Er und der Matrix-Schlüsselspeicher
+Derselbe Hinweis erscheint, solange der Matrix-Wiederherstellungsschlüssel auf dem
+Gerät liegt (`matrix_recovery_key:<matrixId>`) und **keine zweite Kopie bestätigt**
+ist (`matrix_recovery_key_confirmed:<matrixId>`): Er und der Matrix-Schlüsselspeicher
 werden bei der Abmeldung gelöscht; ohne eine zweite Kopie des Schlüssels bleiben
-verschlüsselte Nachrichten danach unwiederbringlich gesperrt. Ungesendete
+verschlüsselte Nachrichten danach unwiederbringlich gesperrt. Wer die Kopie
+bestätigt hat, wird beim Abmelden nicht mehr gewarnt. Ungesendete
 Tageszettel nennt der Hinweis ebenfalls: Die Kopie hält die betroffenen Tage
 (`dirtyDays`) und noch nicht übertragene Einstellungen, die mit ihr verschwinden.
-Ohne Rückfrage läuft die Abmeldung nur, wenn weder wartende Notiz- oder
-Tageszetteländerungen noch dieser Schlüssel vorhanden sind. Desktop- und
-Mobilnavigation teilen dieselbe Regel (`useSignOutGuard`), damit kein Abmeldeweg
-die Warnung überspringt.
+Ohne Rückfrage
+läuft die Abmeldung nur, wenn weder wartende Notiz- oder Tageszetteländerungen
+noch ein unbestätigter Schlüssel vorhanden sind. Desktop- und Mobilnavigation
+teilen dieselbe Regel (`useSignOutGuard`), damit kein Abmeldeweg die Warnung
+überspringt.
 Ein `SIGNED_OUT`-Ereignis ohne diesen Weg (z. B. abgelaufene Sitzung) räumt
 nichts ab; die Daten verfallen dann über R3 oder über „Lokale Kopie löschen“.
+
+### R1a – Wiederherstellungsschlüssel einmal anzeigen
+
+Der Matrix-Wiederherstellungsschlüssel entsteht nicht mehr still im Hintergrund.
+Fehlt für das Konto ein Schlüssel und ist der Secret Storage noch nicht
+eingerichtet, fragt `MatrixRecoveryKeyDialog` beim Verbinden: zufälligen Schlüssel
+erzeugen oder aus einer Passphrase ableiten (mindestens 12 Zeichen). Danach wird
+der Schlüssel **genau einmal** angezeigt – mit Kopierfunktion und der Aufforderung
+„Ich habe eine Kopie“. Erst diese Bestätigung schreibt
+`matrix_recovery_key_confirmed:<matrixId>` und beendet die Warnung aus R1;
+„Später“ lässt den Schlüssel unbestätigt, und die nächste Verbindung fragt erneut.
+
+Ist der Secret Storage bereits eingerichtet (etwa von einem anderen Gerät), wird
+nichts erzeugt: Der Schlüssel wird wie bisher im Matrix-Formular eingetragen. Wer
+ihn dort speichert, hat ihn zur Hand – das zählt ebenfalls als bestätigte Kopie. Die
+Bestätigung ist eine Aussage des Nutzers, keine Prüfung des Aufbewahrungsorts –
+sie wird mit den Matrix-Geheimnissen gelöscht (R5), damit ein später neu erzeugter
+Schlüssel nicht als bestätigt gilt.
 
 ### R2 – Geteilte und verlorene Geräte
 
@@ -141,7 +162,8 @@ Bereinigung (Abmeldung und „Lokale Kopie löschen“) entfernt deshalb auch:
 
 | Bestand | Schlüssel | Behandlung |
 | --- | --- | --- |
-| Matrix-Wiederherstellungsschlüssel | `matrix_recovery_key:<matrixId>` | Geheimnis; entsperrt den Ende-zu-Ende-Schlüsselbund. Wird entfernt – danach hilft nur eine zweite Kopie (sicher notiert, als Passphrase hinterlegt oder auf einem anderen angemeldeten Gerät). Die Abmeldung warnt vorher ausdrücklich (R1); „Lokale Kopie löschen“ nennt ihn im Dialog. |
+| Matrix-Wiederherstellungsschlüssel | `matrix_recovery_key:<matrixId>` | Geheimnis; entsperrt den Ende-zu-Ende-Schlüsselbund. Wird entfernt – danach hilft nur eine zweite Kopie (sicher notiert, als Passphrase hinterlegt oder auf einem anderen angemeldeten Gerät). Die Abmeldung warnt vorher ausdrücklich, solange keine Kopie bestätigt ist (R1); „Lokale Kopie löschen“ nennt ihn im Dialog. |
+| Bestätigte Schlüsselkopie | `matrix_recovery_key_confirmed:<matrixId>` | Kein Geheimnis, nur die Bestätigung des Nutzers. Solange sie fehlt, warnt die Abmeldung (R1/R1a). Wird mit den Matrix-Geheimnissen entfernt. |
 | Matrix-Gerätekennung | `matrix_device_id:<matrixId>` | Wird entfernt; das Gerät muss sich neu anmelden. |
 | Zuordnung Matrix-ID → Konto | `matrix_owner:<matrixId>:<userId>` | Enthält kein Geheimnis, nur beide Kennungen. Sie ist nötig, weil die Matrix-Geheimnisse unter der Matrix-ID liegen, die Bereinigung aber mit der Supabase-ID arbeitet; ohne sie ließen sich Warnung und Löschung nicht zuordnen. Wird mit den Matrix-Geheimnissen entfernt. |
 | Matrix-Schlüsselbund (IndexedDB) | `matrix-js-sdk::matrix-sdk-crypto`, `matrix-js-sdk::matrix-sdk-crypto-meta` | Geräteweiter Rust-Crypto-Store samt Metadatenbank, ohne Benutzer-ID. Wird nur gelöscht, wenn dieses Konto Matrix nutzt (Zuordnung vorhanden), damit eine andere Person im selben Browserprofil ihre Schlüssel behält. Eine noch offene Matrix-Verbindung kann die Löschung bis zum Schließen blockieren; die Bereinigung wartet nicht darauf. |

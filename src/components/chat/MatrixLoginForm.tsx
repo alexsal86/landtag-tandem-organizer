@@ -12,7 +12,7 @@ import { useTenant } from '@/hooks/useTenant';
 import { supabase } from '@/integrations/supabase/client';
 import { useMatrixClient } from '@/contexts/MatrixClientContext';
 import { notify } from "@/lib/notify";
-import { rememberMatrixOwner } from "@/features/privacy/localData";
+import { rememberMatrixOwner, rememberMatrixRecoveryKeyConfirmed } from "@/features/privacy/localData";
 
 export function MatrixLoginForm() {
   const { user } = useAuth();
@@ -269,6 +269,9 @@ export function MatrixLoginForm() {
       }
       if (trimmedRecoveryKey) {
         localStorage.setItem(`matrix_recovery_key:${sanitizedUserId}`, trimmedRecoveryKey);
+        // Wer den Schlüssel hier einträgt, hat ihn zur Hand – das gilt als
+        // bestätigte zweite Kopie und beendet die Warnung beim Abmelden.
+        rememberMatrixRecoveryKeyConfirmed(sanitizedUserId);
       } else {
         localStorage.removeItem(`matrix_recovery_key:${sanitizedUserId}`);
       }
