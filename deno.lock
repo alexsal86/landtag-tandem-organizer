@@ -109,9 +109,11 @@
     "https://deno.land/x/media_types@v2.9.0/deps.ts": "364b24c35845cfd5c6903ab22b8ba9873bf1022bbbf6bf3d001695332d4bbb4f",
     "https://deno.land/x/media_types@v2.9.0/mod.ts": "d63583b978d32eff8b76e1ae5d83cba2fb27baa90cc1bcb0ad15a06122ea8c19",
     "https://deno.land/x/xhr@0.1.0/mod.ts": "5200325d879e571961f0927e8e32e66fd33f4ba0d29a219560cf9e0fe9bc6cdf",
+    "https://esm.sh/@supabase/supabase-js@2.105.3": "5a134c393ed588a62d398734c1af54ff1eab170090908bbaef624106b5201d41",
     "https://esm.sh/@supabase/supabase-js@2.39.3": "832d7714491bd1c8a9008a332b35cb099f24b451ad79e755ecf4d71985fd6610",
     "https://esm.sh/@supabase/supabase-js@2.45.0": "36ae57c3f2dc3f94fd122a846b40a87114d29bb2f47e910cb46bee5575febf2e",
     "https://esm.sh/@supabase/supabase-js@2.49.1": "947c71e163ca8bb5b538eccb5ee86fbc8da6bcb916a861586db5fad1af4701bb",
+    "https://esm.sh/@supabase/supabase-js@2.49.4": "d52c4d06946766d328fdd0ac2e007f52bb6d2ef7ce6103ad9f0f57d92b73e978",
     "https://esm.sh/@supabase/supabase-js@2.52.0": "7af6a5d4fe4cabcd0c8acdeda3b4ee473938d0c9a76b91ce79035f9f87f9e1e6",
     "https://esm.sh/@supabase/supabase-js@2.56.1": "5cc7adee6789b3c1bd9959694ee1564da6005b87ef7bae8fd4e595e5959a5ccd",
     "https://esm.sh/@supabase/supabase-js@2.57.4": "05a369085eb4a4c99d85ccece97f0cf1e05357122e0e74373da1f0e91b014902",
@@ -124,7 +126,8 @@
     "https://esm.sh/proj4@2.10.0/denonext/proj4.mjs": "f38684dcc253ce2bb25890385c1a60cc3450553f64e1aa14cfaf5b8deeba5be2",
     "https://esm.sh/resend@4.0.0": "304b5edd6b05ffb21d29b90b4b3afb4ed6b4ca1df4f7a4c9a177866f429ed88a",
     "https://esm.sh/wkt-parser@1.5.3/denonext/wkt-parser.mjs": "b58b0e41be5923cd0318107f62561f6a057aae768f513e844f3c670dbe3481b8",
-    "https://esm.sh/wkt-parser@1.5.3?target=denonext": "ad16716c465bdb4d56cac21b60ef8ea63beaa928827cd1de6188be3e13f8b849"
+    "https://esm.sh/wkt-parser@1.5.3?target=denonext": "ad16716c465bdb4d56cac21b60ef8ea63beaa928827cd1de6188be3e13f8b849",
+    "https://esm.sh/zod@3.23.8": "15e60c792ac21d4818f181671c7c74bf33bf7526d487dc524911e42785d8b5c2"
   },
   "workspace": {
     "packageJson": {
