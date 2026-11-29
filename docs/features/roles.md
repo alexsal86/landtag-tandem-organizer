@@ -6,7 +6,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 
 ## Funktionen je Rolle
 
-### `abgeordneter` — 203 Funktionen
+### `abgeordneter` — 205 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.tabs` — Meine Arbeit – Bereichsnavigation und Einstellungen
@@ -39,8 +39,10 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `tasks.link-case` — Aufgabe mit Vorgang verknüpfen
 - `tasks.link-document` — Aufgabe mit Dokument verknüpfen
 - `tasks.archive` — Aufgabe archivieren und wiederherstellen
+- `tasks.batch-select` — Mehrfachauswahl für Sammelaktionen
 - `tasks.search-filter` — Aufgaben suchen, filtern und sortieren
 - `tasks.nudge` — Aufgabe anmahnen und Erinnerungen versenden
+- `tasks.classic-view` — Klassische Aufgabenansicht (nicht mehr angeboten)
 - `documents.list` — Dokumentenliste und Suche
 - `documents.details` — Dokumentdetails und Verknüpfungen
 - `documents.upload-version` — Dokument hochladen und versionieren
@@ -212,7 +214,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.global-question` — Globale Wissensfrage aus jedem Bereich
 - `knowledge.persons` — Wissenspersonen und Zuständigkeit
 
-### `bueroleitung` — 248 Funktionen
+### `bueroleitung` — 250 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -247,9 +249,11 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `tasks.link-document` — Aufgabe mit Dokument verknüpfen
 - `tasks.templates` — Aufgabenvorlagen anwenden und pflegen
 - `tasks.archive` — Aufgabe archivieren und wiederherstellen
+- `tasks.batch-select` — Mehrfachauswahl für Sammelaktionen
 - `tasks.search-filter` — Aufgaben suchen, filtern und sortieren
 - `tasks.nudge` — Aufgabe anmahnen und Erinnerungen versenden
 - `tasks.annual` — Jahresaufgaben und Jahresabschluss
+- `tasks.classic-view` — Klassische Aufgabenansicht (nicht mehr angeboten)
 - `automation.rules` — Automatisierungsregel verwalten
 - `automation.rule-validation` — Regelvalidierung im Editor
 - `automation.rule-versions` — Regelversionen und Import/Export
@@ -463,7 +467,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.persons` — Wissenspersonen und Zuständigkeit
 - `knowledge.management` — Wissensverwaltung
 
-### `mitarbeiter` — 208 Funktionen
+### `mitarbeiter` — 210 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -498,8 +502,10 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `tasks.link-document` — Aufgabe mit Dokument verknüpfen
 - `tasks.templates` — Aufgabenvorlagen anwenden und pflegen
 - `tasks.archive` — Aufgabe archivieren und wiederherstellen
+- `tasks.batch-select` — Mehrfachauswahl für Sammelaktionen
 - `tasks.search-filter` — Aufgaben suchen, filtern und sortieren
 - `tasks.nudge` — Aufgabe anmahnen und Erinnerungen versenden
+- `tasks.classic-view` — Klassische Aufgabenansicht (nicht mehr angeboten)
 - `documents.list` — Dokumentenliste und Suche
 - `documents.details` — Dokumentdetails und Verknüpfungen
 - `documents.upload-version` — Dokument hochladen und versionieren
@@ -674,7 +680,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.persons` — Wissenspersonen und Zuständigkeit
 - `knowledge.management` — Wissensverwaltung
 
-### `praktikant` — 47 Funktionen
+### `praktikant` — 49 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -703,7 +709,9 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `tasks.snooze` — Aufgabe zurückstellen (Wiedervorlage)
 - `tasks.subtasks` — Unteraufgaben
 - `tasks.link-document` — Aufgabe mit Dokument verknüpfen
+- `tasks.batch-select` — Mehrfachauswahl für Sammelaktionen
 - `tasks.search-filter` — Aufgaben suchen, filtern und sortieren
+- `tasks.classic-view` — Klassische Aufgabenansicht (nicht mehr angeboten)
 - `documents.list` — Dokumentenliste und Suche
 - `documents.details` — Dokumentdetails und Verknüpfungen
 - `documents.upload-version` — Dokument hochladen und versionieren
@@ -1128,6 +1136,8 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `tasks.archive` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `tasks.assign` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `tasks.ball-owner` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
+| `tasks.batch-select` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
+| `tasks.classic-view` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `tasks.complete` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `tasks.create` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `tasks.deadline` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |

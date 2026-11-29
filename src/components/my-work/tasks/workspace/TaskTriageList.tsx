@@ -1,6 +1,6 @@
 import { VirtualList } from "@/components/shared/VirtualList";
 import { useState } from "react";
-import { Check, ChevronDown, Plus } from "lucide-react";
+import { Check, CheckSquare, ChevronDown, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -33,6 +33,12 @@ export function TaskTriageList({ resubmissionsOpen, onResubmissionsOpenChange, z
   const [busy, setBusy] = useState(false);
   const runBatch = async (k: TaskBatchAction) => { setBusy(true); try { await onBatch(k); } finally { setBusy(false); } };
   const [query, setQuery] = useState("");
+  // Auswahlkästchen erscheinen nur im Mehrfachauswahl-Modus, nicht dauerhaft.
+  const [selectMode, setSelectMode] = useState(false);
+  const toggleSelectMode = () => {
+    if (selectMode) onClearSelection();
+    setSelectMode(!selectMode);
+  };
 
   const subFor = (t: MyWorkTask, zone: TaskZone) => {
     if (zone === "nudged") {
@@ -87,6 +93,14 @@ export function TaskTriageList({ resubmissionsOpen, onResubmissionsOpenChange, z
         <div className="relative min-w-0 flex-1">
           <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Neue Aufgabe erstellen oder suchen …" aria-label="Aufgaben suchen" className="border-0 bg-transparent shadow-none" onKeyDown={(event) => { if (event.key === "Enter" && !tasks.length) onCreate(); }} />
         </div>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button size="icon" variant={selectMode ? "secondary" : "ghost"} aria-pressed={selectMode} aria-label="Mehrfachauswahl" onClick={toggleSelectMode}>
+              <CheckSquare />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{selectMode ? "Mehrfachauswahl beenden" : "Mehrfachauswahl"}</TooltipContent>
+        </Tooltip>
       </div>
       {selection.size > 0 && (
         <div className="shrink-0 rounded-lg border bg-popover p-3 shadow-md space-y-2">
@@ -97,6 +111,9 @@ export function TaskTriageList({ resubmissionsOpen, onResubmissionsOpenChange, z
                 Alle {visibleTaskIds.length} in dieser Ansicht
               </button>
               <button type="button" className="text-muted-foreground hover:text-foreground" onClick={onClearSelection}>Aufheben</button>
+              {selectMode && (
+                <button type="button" className="font-medium text-foreground hover:underline" onClick={() => { setSelectMode(false); onClearSelection(); }}>Fertig</button>
+              )}
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -124,19 +141,21 @@ export function TaskTriageList({ resubmissionsOpen, onResubmissionsOpenChange, z
           const resubmission = !!snoozes[task.id] || zone === "resubmission";
           return (
             <div className={cn("flex items-start gap-2 rounded-xl px-2 py-3", task.id === selectedId ? "bg-muted" : "hover:bg-muted/60")}>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span className="mt-0.5 inline-flex">
-                    <Checkbox
-                      checked={selection.has(task.id)}
-                      onCheckedChange={() => onToggleSelect(task.id)}
-                      aria-label={`„${task.title}“ für eine Sammelaktion auswählen`}
-                      className="size-4 rounded-sm border-muted-foreground/60 data-[state=checked]:border-primary"
-                    />
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent>Für Sammelaktion auswählen</TooltipContent>
-              </Tooltip>
+              {selectMode && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span className="mt-0.5 inline-flex">
+                      <Checkbox
+                        checked={selection.has(task.id)}
+                        onCheckedChange={() => onToggleSelect(task.id)}
+                        aria-label={`„${task.title}“ für eine Sammelaktion auswählen`}
+                        className="size-4 rounded-sm border-muted-foreground/60 data-[state=checked]:border-primary"
+                      />
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent>Für Sammelaktion auswählen</TooltipContent>
+                </Tooltip>
+              )}
               <Tooltip>
                 <TooltipTrigger asChild>
                   <button type="button" onClick={() => void onComplete(task.id)} aria-label={`„${task.title}“ abschließen`}
@@ -146,7 +165,7 @@ export function TaskTriageList({ resubmissionsOpen, onResubmissionsOpenChange, z
                 </TooltipTrigger>
                 <TooltipContent>Aufgabe abschließen</TooltipContent>
               </Tooltip>
-              <button type="button" onClick={(event) => event.shiftKey || event.metaKey || event.ctrlKey ? onToggleSelect(task.id) : onSelect(task.id)} aria-current={task.id === selectedId ? "true" : undefined} className="min-w-0 flex-1 text-left">
+              <button type="button" onClick={(event) => selectMode || event.shiftKey || event.metaKey || event.ctrlKey ? onToggleSelect(task.id) : onSelect(task.id)} aria-current={task.id === selectedId ? "true" : undefined} className="min-w-0 flex-1 text-left">
                 <div className="flex items-start justify-between gap-3">
                   <span className="text-sm font-medium leading-5">{task.title}</span>
                   {due && <span className={cn("shrink-0 text-xs", group === "overdue" ? "text-destructive" : "text-muted-foreground")}>{days > 0 ? `${days} ${days === 1 ? "Tag" : "Tage"} überfällig` : due.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })}</span>}

@@ -24,7 +24,6 @@ import { MyWorkEmptyState } from "./MyWorkEmptyState";
 import { ListTodo } from "lucide-react";
 import { useMyWorkTaskActions } from "./useMyWorkTaskActions";
 import { notify } from "@/lib/notify";
-import { Button } from "@/components/ui/button";
 import { LinkedTaskDetail } from "./LinkedTaskDetail";
 import { TaskStafetteWorkspace } from "./tasks/workspace/TaskStafetteWorkspace";
 
@@ -75,6 +74,11 @@ export function MyWorkTasksTab() {
     "mywork-tasks-workspace-mode",
     "stafette",
   );
+  // Die klassische Ansicht bleibt vorerst im Code, wird aber nicht mehr angeboten.
+  const workspaceView: "stafette" | "classic" = "stafette";
+  useEffect(() => {
+    if (workspaceMode !== "stafette") setWorkspaceMode("stafette");
+  }, [workspaceMode, setWorkspaceMode]);
 
   useEffect(() => {
     const action = searchParams.get("action");
@@ -283,23 +287,11 @@ export function MyWorkTasksTab() {
 
   const modeToggle = (
     <div className="ml-auto flex flex-wrap items-center gap-1">
-      {workspaceMode === "stafette" && <TaskTemplateButton userId={user?.id} tenantId={currentTenant?.id} onCreated={() => void loadTasks()} />}
-      {([["stafette", "Stafette"], ["classic", "Klassisch"]] as const).map(([mode, label]) => (
-        <Button
-          key={mode}
-          size="sm"
-          variant="ghost"
-          aria-pressed={workspaceMode === mode}
-          className={workspaceMode === mode ? "font-semibold" : "text-muted-foreground"}
-          onClick={() => setWorkspaceMode(mode)}
-        >
-          {label}
-        </Button>
-      ))}
+      <TaskTemplateButton userId={user?.id} tenantId={currentTenant?.id} onCreated={() => void loadTasks()} />
     </div>
   );
 
-  if (workspaceMode === "stafette") {
+  if (workspaceView === "stafette") {
     const uniqueTopLevel = Array.from(
       new Map([...assignedTasks, ...createdTasks].map((t) => [t.id, t])).values(),
     );

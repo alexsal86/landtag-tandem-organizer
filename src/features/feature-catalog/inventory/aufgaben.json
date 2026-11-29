@@ -713,6 +713,38 @@
       "dependsOn": ["tasks.create", "tasks.complete"]
     },
     {
+      "id": "tasks.batch-select",
+      "subarea": "Arbeitsliste",
+      "name": "Mehrfachauswahl für Sammelaktionen",
+      "description": "Die Aufgabenliste zeigt die Auswahlkästchen nur in einem eigenen Mehrfachauswahl-Modus: Ein Knopf neben der Suche blendet sie ein, ein Klick auf eine Zeile wählt sie aus statt sie zu öffnen, und die Sammelleiste mit „Zur Freigabe vorlegen“, „Frist +1 Woche“ und „Anstupsen“ erscheint nur solange etwas ausgewählt ist. „Fertig“ oder das Beenden des Modus verwirft die Auswahl; ohne den Modus bleibt die Liste ohne Kästchen, Shift-Klick oder Klick mit Zusatztaste wählt weiterhin einzelne Zeilen aus.",
+      "category": "fachlich",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "ui",
+      "coverage": "keine",
+      "testResult": "nicht-ausgefuehrt",
+      "evidence": [
+        "src/components/my-work/tasks/workspace/TaskTriageList.tsx",
+        "src/components/my-work/tasks/workspace/TaskStafetteWorkspace.tsx"
+      ],
+      "components": [
+        "src/components/my-work/tasks/workspace/TaskTriageList.tsx",
+        "src/components/my-work/tasks/workspace/TaskStafetteWorkspace.tsx"
+      ],
+      "tables": [
+        "tasks"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter",
+        "praktikant"
+      ],
+      "limitations": [
+        "Der Auswahlmodus ist reiner Oberflächenzustand ohne eigene Regeldatei und hat deshalb keinen Selbsttest.",
+        "Die Auswahl gilt nur für die gerade sichtbaren Zeilen; ein Wechsel des Filters verwirft sie nicht, die Sammelaktion wirkt aber weiterhin nur auf die ausgewählten Aufgaben."
+      ]
+    },
+    {
       "id": "tasks.search-filter",
       "subarea": "Suchen & Filtern",
       "name": "Aufgaben suchen, filtern und sortieren",
@@ -844,6 +876,35 @@
         "docs/automation-no-code-umsetzung.md"
       ],
       "dependsOn": ["tasks.create"]
+    },
+    {
+      "id": "tasks.classic-view",
+      "subarea": "Arbeitsliste",
+      "name": "Klassische Aufgabenansicht (nicht mehr angeboten)",
+      "description": "Die Aufgaben-Seite bot bisher einen Umschalter zwischen Stafette und klassischer Ansicht. Der Umschalter ist entfallen: Die Seite zeigt immer die Stafette-Ansicht und stellt eine gespeicherte klassische Wahl beim Öffnen auf Stafette zurück. Der Code der klassischen Ansicht bleibt vorerst erhalten, ist aber über die Oberfläche nicht mehr erreichbar.",
+      "category": "fachlich",
+      "implementationStatus": "veraltet",
+      "integrationStatus": "ui",
+      "coverage": "keine",
+      "testResult": "nicht-ausgefuehrt",
+      "evidence": [
+        "src/components/my-work/MyWorkTasksTab.tsx"
+      ],
+      "components": [
+        "src/components/my-work/MyWorkTasksTab.tsx"
+      ],
+      "tables": [
+        "tasks"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter",
+        "praktikant"
+      ],
+      "limitations": [
+        "Die klassische Ansicht ist nur aus der Auswahl genommen, nicht gelöscht; ihre Komponenten bleiben im Baum, bis über das Entfernen entschieden ist."
+      ]
     }
   ]
 }

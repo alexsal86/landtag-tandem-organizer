@@ -23,13 +23,15 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Prüfkandidat ohne Funktionszuordnung (rpc): resolve_matrix_revocation_outbox
 - Prüfkandidat ohne Funktionszuordnung (rpc): storage_folder_uuid
 
-## Funktionen ohne zugeordneten Test (82)
+## Funktionen ohne zugeordneten Test (84)
 
 - `mywork.tabs` — Meine Arbeit – Bereichsnavigation und Einstellungen
 - `mywork.navigation-previews` — Vorschauen für Kalender, Aufgaben, Akten, Chat und Kontakte
 - `profile.edit` — Eigenes Profil bearbeiten
 - `mobile.app` — Mobile App (Expo)
+- `tasks.batch-select` — Mehrfachauswahl für Sammelaktionen
 - `tasks.search-filter` — Aufgaben suchen, filtern und sortieren
+- `tasks.classic-view` — Klassische Aufgabenansicht (nicht mehr angeboten)
 - `automation.conditions` — Regelbedingungen und Feldtypen
 - `automation.rule-validation` — Regelvalidierung im Editor
 - `automation.rule-versions` — Regelversionen und Import/Export
@@ -108,7 +110,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `knowledge.collaboration` — Kollaborative Wissensbearbeitung
 - `knowledge.management` — Wissensverwaltung
 
-## Funktionen ohne Dokumentationsverweis (176)
+## Funktionen ohne Dokumentationsverweis (178)
 
 - `mywork.dashboard.today-priorities` — Heute zuerst
 - `mywork.tabs` — Meine Arbeit – Bereichsnavigation und Einstellungen
@@ -131,7 +133,9 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `tasks.link-case` — Aufgabe mit Vorgang verknüpfen
 - `tasks.link-document` — Aufgabe mit Dokument verknüpfen
 - `tasks.templates` — Aufgabenvorlagen anwenden und pflegen
+- `tasks.batch-select` — Mehrfachauswahl für Sammelaktionen
 - `tasks.search-filter` — Aufgaben suchen, filtern und sortieren
+- `tasks.classic-view` — Klassische Aufgabenansicht (nicht mehr angeboten)
 - `automation.rule-validation` — Regelvalidierung im Editor
 - `automation.rule-versions` — Regelversionen und Import/Export
 - `automation.runs` — Regelläufe und Fehlerdashboard
@@ -295,13 +299,14 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 - Keine.
 
-## Deaktivierte, veraltete und entfernte Funktionen (3)
+## Deaktivierte, veraltete und entfernte Funktionen (4)
 
 - `platform.self-registration` — Öffentliche Selbstregistrierung (entfernt)
+- `tasks.classic-view` — Klassische Aufgabenansicht (nicht mehr angeboten) (veraltet)
 - `events.legacy-rsvp` — Legacy-Einladungslinks (veraltet)
 - `cases.legacy-routes` — Legacy-Vorgangsrouten (veraltet)
 
-## Funktionen mit Einschränkungen oder offenen Punkten (140)
+## Funktionen mit Einschränkungen oder offenen Punkten (142)
 
 ### `mywork.dashboard`
 
@@ -495,6 +500,11 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 - Der Selbsttest archiviert eine Aufgabe samt Wiedervorlage, prüft die Fremdarchivierungssperre und stellt sie zurück; die Archivansicht selbst ist nicht im Browser geprüft.
 
+### `tasks.batch-select`
+
+- Der Auswahlmodus ist reiner Oberflächenzustand ohne eigene Regeldatei und hat deshalb keinen Selbsttest.
+- Die Auswahl gilt nur für die gerade sichtbaren Zeilen; ein Wechsel des Filters verwirft sie nicht, die Sammelaktion wirkt aber weiterhin nur auf die ausgewählten Aufgaben.
+
 ### `tasks.search-filter`
 
 - Kein Selbsttest: Filter- und Sortierlogik liegen in der Ansicht; eine eigene getestete Regeldatei fehlt.
@@ -504,6 +514,10 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 - Der Selbsttest prüft die 24-Stunden-Sperre, die Quittung mit Verlaufseintrag und die Zugriffssperre der RPCs; der stündliche Cron-Versand, escalate_task und task_approval_sla werden nicht ausgelöst.
 - Der Cron-Versand ist nicht in dieser Umgebung ausgeführt worden.
+
+### `tasks.classic-view`
+
+- Die klassische Ansicht ist nur aus der Auswahl genommen, nicht gelöscht; ihre Komponenten bleiben im Baum, bis über das Entfernen entschieden ist.
 
 ### `automation.routine-packages`
 

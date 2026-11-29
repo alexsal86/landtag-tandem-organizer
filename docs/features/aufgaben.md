@@ -6,15 +6,17 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Kennzahlen
 
-- Funktionen: **19** in **12** Unterbereichen
-- implementiert: **19**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
-- ohne zugeordneten Test: **1**
-- ohne Dokumentationsverweis: **10**
+- Funktionen: **21** in **13** Unterbereichen
+- implementiert: **20**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
+- ohne zugeordneten Test: **3**
+- ohne Dokumentationsverweis: **12**
 
 ## Funktionen
 
 | Funktion | Unterbereich | Kategorie | Implementierung | Einbindung | Abdeckung |
 |---|---|---|---|---|---|
+| `tasks.classic-view` Klassische Aufgabenansicht (nicht mehr angeboten) | Arbeitsliste | fachlich | veraltet | UI | kein Test |
+| `tasks.batch-select` Mehrfachauswahl für Sammelaktionen | Arbeitsliste | fachlich | implementiert | UI | kein Test |
 | `tasks.archive` Aufgabe archivieren und wiederherstellen | Archiv | fachlich | implementiert | UI | Selbsttest |
 | `tasks.complete` Aufgabe abschließen | Bearbeitung | fachlich | implementiert | rollenabhängig | Selbsttest |
 | `tasks.edit` Aufgabe bearbeiten | Bearbeitung | fachlich | implementiert | rollenabhängig | Selbsttest |
@@ -46,6 +48,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 - Wiederholung
 - Vorlagen
 - Archiv
+- Arbeitsliste
 - Suchen & Filtern
 - Erinnerungen
 - Jahresaufgaben
@@ -803,6 +806,43 @@ Verschiebt abgeschlossene Aufgaben ins Archiv, erlaubt Wiederherstellung und pro
 
 - Keine.
 
+### `tasks.batch-select` — Mehrfachauswahl für Sammelaktionen
+Die Aufgabenliste zeigt die Auswahlkästchen nur in einem eigenen Mehrfachauswahl-Modus: Ein Knopf neben der Suche blendet sie ein, ein Klick auf eine Zeile wählt sie aus statt sie zu öffnen, und die Sammelleiste mit „Zur Freigabe vorlegen“, „Frist +1 Woche“ und „Anstupsen“ erscheint nur solange etwas ausgewählt ist. „Fertig“ oder das Beenden des Modus verwirft die Auswahl; ohne den Modus bleibt die Liste ohne Kästchen, Shift-Klick oder Klick mit Zusatztaste wählt weiterhin einzelne Zeilen aus.
+
+- **Kategorie:** fachlich
+- **Implementierung:** implementiert
+- **Einbindung:** UI
+- **Testabdeckung:** kein Test
+- **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
+- **Routen:** —
+- **Frontend-Komponenten:** `src/components/my-work/tasks/workspace/TaskTriageList.tsx`, `src/components/my-work/tasks/workspace/TaskStafetteWorkspace.tsx`
+- **Services:** —
+- **Hooks:** —
+- **Edge Functions:** —
+- **Datenbankfunktionen:** —
+- **Tabellen:** `tasks`
+- **Abhängigkeiten:** —
+- **Selbsttests:** —
+- **Unit-Tests:** —
+- **Integrationstests:** —
+- **Browser-Tests:** —
+- **Dokumentation:** —
+
+**Nachweise im Quellcode**
+
+- src/components/my-work/tasks/workspace/TaskTriageList.tsx
+- src/components/my-work/tasks/workspace/TaskStafetteWorkspace.tsx
+
+**Bekannte Einschränkungen**
+
+- Der Auswahlmodus ist reiner Oberflächenzustand ohne eigene Regeldatei und hat deshalb keinen Selbsttest.
+- Die Auswahl gilt nur für die gerade sichtbaren Zeilen; ein Wechsel des Filters verwirft sie nicht, die Sammelaktion wirkt aber weiterhin nur auf die ausgewählten Aufgaben.
+
+**Offene Prüfpunkte**
+
+- Keine.
+
 ### `tasks.search-filter` — Aufgaben suchen, filtern und sortieren
 Filtert Aufgaben nach Status, Kategorie, Zuständigkeit, Frist und Text und sortiert die Ergebnisliste.
 
@@ -907,6 +947,41 @@ Führt wiederkehrende Jahresaufgaben mit Abschlusshistorie, Sperre je Jahr und �
 **Bekannte Einschränkungen**
 
 - Keine.
+
+**Offene Prüfpunkte**
+
+- Keine.
+
+### `tasks.classic-view` — Klassische Aufgabenansicht (nicht mehr angeboten)
+Die Aufgaben-Seite bot bisher einen Umschalter zwischen Stafette und klassischer Ansicht. Der Umschalter ist entfallen: Die Seite zeigt immer die Stafette-Ansicht und stellt eine gespeicherte klassische Wahl beim Öffnen auf Stafette zurück. Der Code der klassischen Ansicht bleibt vorerst erhalten, ist aber über die Oberfläche nicht mehr erreichbar.
+
+- **Kategorie:** fachlich
+- **Implementierung:** veraltet
+- **Einbindung:** UI
+- **Testabdeckung:** kein Test
+- **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
+- **Routen:** —
+- **Frontend-Komponenten:** `src/components/my-work/MyWorkTasksTab.tsx`
+- **Services:** —
+- **Hooks:** —
+- **Edge Functions:** —
+- **Datenbankfunktionen:** —
+- **Tabellen:** `tasks`
+- **Abhängigkeiten:** —
+- **Selbsttests:** —
+- **Unit-Tests:** —
+- **Integrationstests:** —
+- **Browser-Tests:** —
+- **Dokumentation:** —
+
+**Nachweise im Quellcode**
+
+- src/components/my-work/MyWorkTasksTab.tsx
+
+**Bekannte Einschränkungen**
+
+- Die klassische Ansicht ist nur aus der Auswahl genommen, nicht gelöscht; ihre Komponenten bleiben im Baum, bis über das Entfernen entschieden ist.
 
 **Offene Prüfpunkte**
 

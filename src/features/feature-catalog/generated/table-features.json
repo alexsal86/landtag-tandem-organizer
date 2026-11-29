@@ -4138,6 +4138,16 @@
       "area": "aufgaben"
     },
     {
+      "id": "tasks.batch-select",
+      "name": "Mehrfachauswahl für Sammelaktionen",
+      "area": "aufgaben"
+    },
+    {
+      "id": "tasks.classic-view",
+      "name": "Klassische Aufgabenansicht (nicht mehr angeboten)",
+      "area": "aufgaben"
+    },
+    {
       "id": "tasks.complete",
       "name": "Aufgabe abschließen",
       "area": "aufgaben"

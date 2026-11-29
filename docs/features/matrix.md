@@ -26,6 +26,8 @@ Die Spalten zählen **zugeordnete** Prüfungen, nicht bestandene Läufe. „Erge
 | `search.global` | arbeitsbereich | fachlich | implementiert | UI | Integrationstest | bestanden | 0 | 0 | 2 | 0 | nein |
 | `platform.auth` | arbeitsbereich | sicherheit | implementiert | UI | Selbsttest | bestanden | 1 | 5 | 0 | 0 | ja |
 | `platform.self-registration` | arbeitsbereich | sicherheit | entfernt | nicht anwendbar | Unit-Test | bestanden | 0 | 1 | 0 | 0 | nein |
+| `tasks.classic-view` | aufgaben | fachlich | veraltet | UI | kein Test | nicht-ausgefuehrt | 0 | 0 | 0 | 0 | nein |
+| `tasks.batch-select` | aufgaben | fachlich | implementiert | UI | kein Test | nicht-ausgefuehrt | 0 | 0 | 0 | 0 | nein |
 | `tasks.archive` | aufgaben | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 1 | 0 | 0 | ja |
 | `tasks.complete` | aufgaben | fachlich | implementiert | rollenabhängig | Selbsttest | nicht-ausgefuehrt | 2 | 1 | 0 | 0 | ja |
 | `tasks.edit` | aufgaben | fachlich | implementiert | rollenabhängig | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | nein |
