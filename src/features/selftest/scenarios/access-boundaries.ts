@@ -2,6 +2,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { canDecide } from "@/features/appointment-requests/logic";
 import { scopeTenantUrl } from "@/integrations/supabase/tenantScopeFetch";
 import { resolveTenantMembership, canForceCalendarResync } from "../../../../supabase/functions/_shared/tenant-policy";
+import { classifyMatrixLogout, matrixLogoutAllUrl, revokeMatrixAccessForUser, shouldDeleteMatrixCredential, type MatrixCredentialRow } from "../../../../supabase/functions/_shared/matrixRevocation";
+import { mayClearSessionTable, sessionRevocationOutcome, sessionRevocationRequest } from "../../../../supabase/functions/_shared/sessionRevocation";
 import { SELFTEST_PREFIX } from "../runner";
 import { describeError, expectFields } from "../verify";
 import type { TestScenario } from "../types";
@@ -10,7 +12,7 @@ export const accessBoundariesScenario: TestScenario = {
   id: "access-boundaries", title: "Zugriffsschutz (Bürogrenzen und Entscheiderrolle)",
   description: "Prüft Schreibsperren mit der aktuellen Anmeldung und die Entscheidung einer Terminanfrage gemäß der tatsächlichen Rolle.",
   features: ["appointment-requests", "permissions"], touches: ["appointment_requests"],
-  checks: ["Fachdatenabfragen werden zentral auf das aktive Büro begrenzt", "Schreibversuch mit fremder Büro-ID scheitert am Client-Schutz oder an RLS", "Unberechtigte Rolle darf nicht entscheiden", "Berechtigte Rolle darf ablehnen", "Matrix-Zugangstoken ist nur für die eigene user_id lesbar"],
+  checks: ["Fachdatenabfragen werden zentral auf das aktive Büro begrenzt", "Schreibversuch mit fremder Büro-ID scheitert am Client-Schutz oder an RLS", "Unberechtigte Rolle darf nicht entscheiden", "Berechtigte Rolle darf ablehnen", "Matrix-Zugangstoken ist nur für die eigene user_id lesbar", "Gelesene Matrix-Zugangsdaten liegen nur in Büros mit aktiver Mitgliedschaft", "Ausscheiden meldet den Matrix-Zugang am Homeserver ab und entfernt erst danach die Zeile", "Von allen Geräten abmelden widerruft über das JWT und meldet Erfolg erst nach Bestätigung"],
   limitations: ["Getestet wird die aktuelle Rolle. Für die vollständige Rollenmatrix mit beiden Testkonten ausführen.", "Lesetrennung zweier existierender Büros erfordert eine separate Testumgebung mit zwei Konten."],
   steps: [
     {
@@ -54,11 +56,23 @@ export const accessBoundariesScenario: TestScenario = {
     {
       id: "own-matrix-token-only", label: "Matrix-Zugangstoken: nur eigene Zeile lesbar, keine Spalte in profiles", kind: "workflow",
       run: async (ctx) => {
-        const credentials = await supabase.from("matrix_credentials").select("user_id").limit(500);
+        const credentials = await supabase.from("matrix_credentials").select("user_id, tenant_id").limit(500);
         if (credentials.error) return { ok: false, message: describeError(credentials.error) };
-        const foreign = (credentials.data ?? []).filter(row => row.user_id !== ctx.userId).length;
+        const credentialRows = credentials.data ?? [];
+        const foreign = credentialRows.filter(row => row.user_id !== ctx.userId).length;
         if (foreign > 0) {
           return { ok: false, message: "Fremde Matrix-Zugangsdaten sind lesbar.", details: { foreign } };
+        }
+        // Lesen setzt eine aktive Mitgliedschaft im Arbeitsbereich der Zeile
+        // voraus: Wer ausgeschieden ist, darf den alten Zugang nicht mehr sehen.
+        const activeTenants = await supabase.rpc("get_user_tenant_ids", { _user_id: ctx.userId });
+        if (activeTenants.error) return { ok: false, message: describeError(activeTenants.error) };
+        const active = new Set((activeTenants.data ?? []) as string[]);
+        const leftTenants = credentialRows
+          .filter(row => !active.has(row.tenant_id as string))
+          .map(row => row.tenant_id as string);
+        if (leftTenants.length > 0) {
+          return { ok: false, message: "Matrix-Zugangsdaten ohne aktive Mitgliedschaft sind lesbar.", details: { leftTenants } };
         }
         // Der Token war früher eine Spalte in profiles; ein select('*') zeigt, ob
         // sie zurückkommt – unabhängig von der generierten Typdatei.
@@ -71,9 +85,100 @@ export const accessBoundariesScenario: TestScenario = {
         return {
           ok,
           message: ok
-            ? `Nur eigene Matrix-Zugangsdaten lesbar (${credentials.data?.length ?? 0} Zeilen); profiles führt kein Token mehr.`
+            ? `Nur eigene Matrix-Zugangsdaten lesbar (${credentialRows.length} Zeilen, alle in aktiven Büros); profiles führt kein Token mehr.`
             : "profiles liefert weiterhin ein Matrix-Token.",
-          details: { ownCredentialRows: credentials.data?.length ?? 0, profilesChecked: rows.length, leaked },
+          details: { ownCredentialRows: credentialRows.length, activeTenants: active.size, profilesChecked: rows.length, leaked },
+        };
+      },
+    },
+    {
+      id: "matrix-offboarding-revocation", label: "Ausscheiden sperrt Matrix-Zugänge am Homeserver", kind: "logic",
+      run: async () => {
+        const url = {
+          plain: matrixLogoutAllUrl("https://matrix.org") === "https://matrix.org/_matrix/client/v3/logout/all",
+          trailingSlash: matrixLogoutAllUrl("https://matrix.example.org/") === "https://matrix.example.org/_matrix/client/v3/logout/all",
+          pathPrefix: matrixLogoutAllUrl("https://example.org/matrix/") === "https://example.org/matrix/_matrix/client/v3/logout/all",
+          emptyFallsBack: matrixLogoutAllUrl("") === "https://matrix.org/_matrix/client/v3/logout/all",
+          unusableRejected: matrixLogoutAllUrl("ftp://example.org") === null && matrixLogoutAllUrl("keine url") === null,
+        };
+        const classification = {
+          revoked: classifyMatrixLogout({ status: 200 }) === "revoked",
+          alreadyInvalid: classifyMatrixLogout({ status: 401, errcode: "M_UNKNOWN_TOKEN" }) === "already_invalid",
+          forbidden: classifyMatrixLogout({ status: 403, errcode: "M_FORBIDDEN" }) === "failed",
+          serverError: classifyMatrixLogout({ status: 502 }) === "failed",
+        };
+        const deletion = {
+          revoked: shouldDeleteMatrixCredential("revoked"),
+          alreadyInvalid: shouldDeleteMatrixCredential("already_invalid"),
+          failedKeepsRow: !shouldDeleteMatrixCredential("failed"),
+        };
+        const rows: MatrixCredentialRow[] = [
+          { user_id: "u-selbsttest", tenant_id: "t-buero", matrix_user_id: "@a:b", access_token: "tok-buero", homeserver_url: "https://matrix.org" },
+          { user_id: "u-selbsttest", tenant_id: "t-zweit", matrix_user_id: "@a:b", access_token: "tok-zweit", homeserver_url: "https://matrix.org" },
+        ];
+        const removed: string[] = [];
+        const calls: string[] = [];
+        const scoped = await revokeMatrixAccessForUser({
+          userId: "u-selbsttest", tenantId: "t-buero",
+          store: {
+            list: async ({ tenantId }) => rows.filter(row => !tenantId || row.tenant_id === tenantId),
+            remove: async ({ tenantId }) => { removed.push(tenantId); },
+          },
+          fetchImpl: (async (input: string | URL | Request, init?: RequestInit) => {
+            calls.push(`${String(input)} ${init?.method ?? "GET"} ${new Headers(init?.headers).get("Authorization")}`);
+            return new Response("{}", { status: 200 });
+          }) as typeof fetch,
+        });
+        const removedFailed: string[] = [];
+        const failedRun = await revokeMatrixAccessForUser({
+          userId: "u-selbsttest", tenantId: "t-buero",
+          store: {
+            list: async () => rows.filter(row => row.tenant_id === "t-buero"),
+            remove: async ({ tenantId }) => { removedFailed.push(tenantId); },
+          },
+          fetchImpl: (async () => { throw new Error("Homeserver nicht erreichbar"); }) as unknown as typeof fetch,
+        });
+        const checks = {
+          ...url,
+          ...classification,
+          ...deletion,
+          onlyLeftTenant: scoped.revoked === 1 && scoped.failed === 0 && removed.join(",") === "t-buero",
+          tokenFromRow: calls.length === 1 && calls[0].includes("Bearer tok-buero"),
+          failedKeepsCredential: failedRun.failed === 1 && failedRun.keptRows === 1 && removedFailed.length === 0,
+        };
+        const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        const ok = failedChecks.length === 0;
+        return {
+          ok,
+          message: ok
+            ? "Ausscheiden meldet nur den Matrix-Zugang des Arbeitsbereichs am Homeserver ab, entfernt nur gesperrte Zeilen und lässt fehlgeschlagene für einen neuen Versuch liegen."
+            : `Matrix-Sperrung beim Ausscheiden weicht ab: ${failedChecks.join(", ")}.`,
+          details: { checks, scoped, failedRun },
+        };
+      },
+    },
+    {
+      id: "global-signout-contract", label: "Von allen Geräten abmelden: JWT-Widerruf, Erfolg erst nach Bestätigung", kind: "logic",
+      run: async () => {
+        const accepted = sessionRevocationRequest("Bearer jwt-123");
+        const failed = sessionRevocationOutcome({ message: "invalid JWT: unable to parse" });
+        const checks = {
+          // Die Benutzer-ID ist kein JWT – genau daran scheiterte der alte Aufruf.
+          userIdRejected: !sessionRevocationRequest("8a1c6f6e-5b2d-4f1e-9a3c-7d4b2e1f0c3a").ok,
+          missingHeaderRejected: !sessionRevocationRequest(null).ok && !sessionRevocationRequest("Bearer ").ok,
+          tokenPassedThrough: accepted.ok && accepted.token === "jwt-123",
+          errorIsFailure: failed.ok === false && failed.status === 502,
+          successOnlyWithoutError: sessionRevocationOutcome(null).ok,
+          sessionTableOnlyAfterRevocation: !mayClearSessionTable(failed) && mayClearSessionTable({ ok: true }),
+        };
+        const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        const ok = failedChecks.length === 0;
+        return {
+          ok,
+          message: ok
+            ? "Der globale Widerruf nutzt das JWT des Aufrufers, weist eine Benutzer-ID ab, meldet Fehler als 502 und räumt die Sitzungstabelle erst nach bestätigtem Widerruf."
+            : `Widerruf-Vertrag weicht ab: ${failedChecks.join(", ")}.`,
+          details: checks,
         };
       },
     },

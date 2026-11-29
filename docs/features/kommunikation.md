@@ -422,7 +422,7 @@ Versendet News-Artikel als E-Mail auf Basis von Vorlagen.
 - Keine.
 
 ### `chat.messages` — Interner Chat über Matrix
-Stellt Räume, Nachrichten, Reaktionen, Anhänge und Lesestatus über den Matrix-Client bereit. Der Matrix-Zugangstoken liegt in `matrix_credentials` und ist über RLS nur für die eigene user_id lesbar; Matrix-ID und Homeserver bleiben am Profil, weil sie keine Geheimnisse sind. Die Spalte `profiles.matrix_access_token` entfällt.
+Stellt Räume, Nachrichten, Reaktionen, Anhänge und Lesestatus über den Matrix-Client bereit. Der Matrix-Zugangstoken liegt in `matrix_credentials` und ist über RLS nur für die eigene user_id lesbar – und nur in einem Büro, in dem die Person aktive Mitglied ist; beim Ausscheiden meldet der Server den Zugang am Homeserver ab (`_shared/matrixRevocation.ts`), bevor die Zeile entfällt. Matrix-ID und Homeserver bleiben am Profil, weil sie keine Geheimnisse sind. Die Spalte `profiles.matrix_access_token` entfällt.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -452,11 +452,16 @@ Stellt Räume, Nachrichten, Reaktionen, Anhänge und Lesestatus über den Matrix
 - src/contexts/MatrixUnreadContext.tsx
 - src/components/chat/MatrixLoginForm.tsx
 - supabase/migrations/20261129130000_matrix_credentials_table.sql
+- supabase/migrations/20261129140000_matrix_credentials_membership_read.sql
+- supabase/functions/_shared/matrixRevocation.ts
+- src/features/privacy/matrix-credentials-revocation.test.ts
 
 **Bekannte Einschränkungen**
 
-- Der Matrix-Zugangstoken liegt in `matrix_credentials`; ein schreibender Selbsttest würde echte Zugangsdaten überschreiben, deshalb prüft `own-matrix-token-only` nur die Lesetrennung und das Fehlen der alten Profilspalte.
+- Der Matrix-Zugangstoken liegt in `matrix_credentials`; ein schreibender Selbsttest würde echte Zugangsdaten überschreiben, deshalb prüft `own-matrix-token-only` nur die Lesetrennung, die Mitgliedschaft der gelesenen Büros und das Fehlen der alten Profilspalte.
 - Ein büroweiter Lesezugriff auf fremde Zugangsdaten ist nicht per Testkonto geprüft, weil dafür zwei Konten im selben Büro nötig sind.
+- Die Lesesperre für Ausgeschiedene (RLS mit `get_user_tenant_ids`) ist nicht mit einem echten ausgeschiedenen Konto geprüft; der Selbsttest prüft nur, dass jede gelesene Zeile in einem aktiven Büro liegt.
+- Die Sperrung beim Ausscheiden ist als Regel geprüft (Selbsttest-Schritt matrix-offboarding-revocation, Unit-Test); ein echter Homeserver-Aufruf mit einem Access-Token läuft nicht automatisiert. Fehlgeschlagene Abmeldungen bleiben als Zeile liegen und werden nur protokolliert, nicht wiederholt.
 
 **Offene Prüfpunkte**
 

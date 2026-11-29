@@ -18,7 +18,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Prüfkandidat ohne Funktionszuordnung (rpc): private.notification_delivery_health_rows
 - Prüfkandidat ohne Funktionszuordnung (rpc): storage_folder_uuid
 
-## Funktionen ohne zugeordneten Test (85)
+## Funktionen ohne zugeordneten Test (84)
 
 - `mywork.tabs` — Meine Arbeit – Bereichsnavigation und Einstellungen
 - `mywork.navigation-previews` — Vorschauen für Kalender, Aufgaben, Akten, Chat und Kontakte
@@ -81,7 +81,6 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `admin.edge-function-security` — Edge-Function-Sicherheitsklassifikation
 - `admin.data-lint` — Datenqualitätsprüfung
 - `admin.performance` — Performance- und Größen-Dashboard
-- `admin.users-sessions` — Benutzer, MFA und Sitzungen
 - `admin.configuration` — Konfigurierbare Stammdaten pflegen
 - `admin.onboarding-login` — Onboarding-Folien und Login-Anpassung
 - `admin.templates-senders` — Administrative Vorlagen und Absenderdaten
@@ -296,7 +295,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `events.legacy-rsvp` — Legacy-Einladungslinks (veraltet)
 - `cases.legacy-routes` — Legacy-Vorgangsrouten (veraltet)
 
-## Funktionen mit Einschränkungen oder offenen Punkten (137)
+## Funktionen mit Einschränkungen oder offenen Punkten (138)
 
 ### `mywork.dashboard`
 
@@ -623,8 +622,10 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 ### `chat.messages`
 
-- Der Matrix-Zugangstoken liegt in `matrix_credentials`; ein schreibender Selbsttest würde echte Zugangsdaten überschreiben, deshalb prüft `own-matrix-token-only` nur die Lesetrennung und das Fehlen der alten Profilspalte.
+- Der Matrix-Zugangstoken liegt in `matrix_credentials`; ein schreibender Selbsttest würde echte Zugangsdaten überschreiben, deshalb prüft `own-matrix-token-only` nur die Lesetrennung, die Mitgliedschaft der gelesenen Büros und das Fehlen der alten Profilspalte.
 - Ein büroweiter Lesezugriff auf fremde Zugangsdaten ist nicht per Testkonto geprüft, weil dafür zwei Konten im selben Büro nötig sind.
+- Die Lesesperre für Ausgeschiedene (RLS mit `get_user_tenant_ids`) ist nicht mit einem echten ausgeschiedenen Konto geprüft; der Selbsttest prüft nur, dass jede gelesene Zeile in einem aktiven Büro liegt.
+- Die Sperrung beim Ausscheiden ist als Regel geprüft (Selbsttest-Schritt matrix-offboarding-revocation, Unit-Test); ein echter Homeserver-Aufruf mit einem Access-Token läuft nicht automatisiert. Fehlgeschlagene Abmeldungen bleiben als Zeile liegen und werden nur protokolliert, nicht wiederholt.
 
 ### `chat.matrix-bot`
 
@@ -886,6 +887,12 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Standard-Setup legt einen neutralen Absender aus den Stammdaten an; Klonen kopiert bewusst keinen Absender und behält App-Name/Untertitel aus Schritt 1.
 - Standard-Seed und Klon werden in scripts/test-tenant-provisioning.mjs gegen die generierten Typen geprüft (erfundene und fehlende Pflichtspalten). Briefanlässe entsprechen der App-Liste aus LetterOccasionManager.
 - Logo und Kalender stehen in der Mandantenzeile nicht als Kennzahl bereit und werden dort nicht bewertet.
+- Die Matrix-Sperrung beim Ausscheiden (manage-tenant-user → `_shared/matrixRevocation.ts`) ist als Regel im Selbsttest und Unit-Test geprüft, nicht gegen einen echten Homeserver. Schlägt die Abmeldung fehl, bleibt die Zugangszeile liegen und nur Audit-Protokoll und Antwort zeigen es; wiederholt wird sie erst beim nächsten Entfernen.
+
+### `admin.users-sessions`
+
+- Der Widerruf ist als Vertrag geprüft (Selbsttest-Schritt global-signout-contract, Unit-Test): Bearer-JWT statt Benutzer-ID, Fehler als 502, Sitzungstabelle erst nach Bestätigung. Ein echter Aufruf gegen GoTrue mit zwei Geräten läuft nicht automatisiert.
+- Scheitert nur das Leeren von user_sessions, bleibt der Widerruf gültig; die Antwort meldet dann success mit sessionTableCleared: false statt eines Fehlers.
 
 ### `admin.configuration`
 

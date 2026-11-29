@@ -93,7 +93,7 @@ export function ActiveSessionsCard(): React.JSX.Element {
       if (error) throw error;
 
       notify.success("Abgemeldet", {
-        description: "Sie wurden von allen anderen Geräten abgemeldet."
+        description: "Sie wurden auf allen Geräten abgemeldet."
 });
 
       await loadSessions();

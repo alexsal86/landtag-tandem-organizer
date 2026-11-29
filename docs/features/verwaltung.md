@@ -8,7 +8,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 - Funktionen: **25** in **12** Unterbereichen
 - implementiert: **25**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
-- ohne zugeordneten Test: **10**
+- ohne zugeordneten Test: **9**
 - ohne Dokumentationsverweis: **10**
 
 ## Funktionen
@@ -26,7 +26,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `admin.templates-senders` Administrative Vorlagen und Absenderdaten | Konfiguration | administrativ | implementiert | rollenabhängig | kein Test |
 | `admin.configuration` Konfigurierbare Stammdaten pflegen | Konfiguration | administrativ | implementiert | rollenabhängig | kein Test |
 | `admin.onboarding-login` Onboarding-Folien und Login-Anpassung | Konfiguration | administrativ | implementiert | rollenabhängig | kein Test |
-| `admin.users-sessions` Benutzer, MFA und Sitzungen | Mandanten | administrativ | implementiert | rollenabhängig | kein Test |
+| `admin.users-sessions` Benutzer, MFA und Sitzungen | Mandanten | administrativ | implementiert | rollenabhängig | Unit-Test |
 | `admin.tenants` Mandantenverwaltung | Mandanten | administrativ | implementiert | rollenabhängig | Unit-Test |
 | `admin.feature-catalog` Funktionskatalog und Inventarisierung | Qualität | administrativ | implementiert | rollenabhängig | Unit-Test |
 | `admin.selftest-center` Selbsttest-Center | Qualität | administrativ | implementiert | rollenabhängig | Unit-Test |
@@ -68,7 +68,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 | Szenario | Titel | deklarierte Tabellen | deklarierte Prüfungen | letzter Lauf |
 |---|---|---:|---:|---|
-| `access-boundaries` | Zugriffsschutz (Bürogrenzen und Entscheiderrolle) | 1 | 5 | — |
+| `access-boundaries` | Zugriffsschutz (Bürogrenzen und Entscheiderrolle) | 1 | 8 | — |
 | `admin-controls` | Adminregeln: Feldschutz, Aktionen, Export, Rücknahme und Feeds | 0 | 4 | — |
 | `case-item-lifecycle` | Vorgangs-Lifecycle (Am Zug → Schritt → Wiedervorlage → Entscheidung → Tageszettel → Abschluss) | 10 | 9 | — |
 | `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | 3 | 19 | — |
@@ -83,6 +83,8 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `access-boundaries` | `edge-tenant-role-boundary` | Erhöhte Rechte gelten nur im ausgewählten Büro | logic | — |
 | `access-boundaries` | `active-tenant-query-guard` | Fachdatenabfragen bleiben im aktiven Büro | logic | — |
 | `access-boundaries` | `own-matrix-token-only` | Matrix-Zugangstoken: nur eigene Zeile lesbar, keine Spalte in profiles | workflow | — |
+| `access-boundaries` | `matrix-offboarding-revocation` | Ausscheiden sperrt Matrix-Zugänge am Homeserver | logic | — |
+| `access-boundaries` | `global-signout-contract` | Von allen Geräten abmelden: JWT-Widerruf, Erfolg erst nach Bestätigung | logic | — |
 | `access-boundaries` | `admin-sort-guard` | Konfigurationssortierung: Rollenprüfung und Tabellen-Whitelist | workflow | — |
 | `access-boundaries` | `calendar-schedule` | Kalenderplan: Minuten, Sommerzeit und Wiederholungsstunde | workflow | — |
 | `access-boundaries` | `office-default-template` | Meeting-Standardvorlage ist pro Büro eindeutig | workflow | — |
@@ -158,6 +160,9 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 3. Unberechtigte Rolle darf nicht entscheiden
 4. Berechtigte Rolle darf ablehnen
 5. Matrix-Zugangstoken ist nur für die eigene user_id lesbar
+6. Gelesene Matrix-Zugangsdaten liegen nur in Büros mit aktiver Mitgliedschaft
+7. Ausscheiden meldet den Matrix-Zugang am Homeserver ab und entfernt erst danach die Zeile
+8. Von allen Geräten abmelden widerruft über das JWT und meldet Erfolg erst nach Bestätigung
 
 ### `admin-controls`
 
@@ -827,7 +832,7 @@ Zeigt Tabellen- und Datenbankgrößen sowie Betriebskennzahlen.
 - Keine.
 
 ### `admin.tenants` — Mandantenverwaltung
-Verwaltet Büros, Mitgliedschaften und Gesundheitskennzahlen; Superadmins legen neue Büros ausschließlich im Provisioning-Wizard an (Standard, Vorlage, leer) und sehen die offenen Übergabeschritte je Büro.
+Verwaltet Büros, Mitgliedschaften und Gesundheitskennzahlen; Superadmins legen neue Büros ausschließlich im Provisioning-Wizard an (Standard, Vorlage, leer) und sehen die offenen Übergabeschritte je Büro. Beim Entfernen aus einem Büro und beim Löschen eines Benutzers werden gespeicherte Matrix-Zugänge am Homeserver abgemeldet und erst danach entfernt.
 
 - **Kategorie:** administrativ
 - **Implementierung:** implementiert
@@ -855,6 +860,8 @@ Verwaltet Büros, Mitgliedschaften und Gesundheitskennzahlen; Superadmins legen 
 - src/components/administration/tenant-wizard
 - src/components/administration/tenant-wizard/TenantHandoverChecklist.tsx
 - src/components/administration/tenant-wizard/steps.test.ts
+- supabase/functions/manage-tenant-user/index.ts
+- supabase/functions/_shared/matrixRevocation.ts
 
 **Bekannte Einschränkungen**
 
@@ -864,22 +871,23 @@ Verwaltet Büros, Mitgliedschaften und Gesundheitskennzahlen; Superadmins legen 
 - Standard-Setup legt einen neutralen Absender aus den Stammdaten an; Klonen kopiert bewusst keinen Absender und behält App-Name/Untertitel aus Schritt 1.
 - Standard-Seed und Klon werden in scripts/test-tenant-provisioning.mjs gegen die generierten Typen geprüft (erfundene und fehlende Pflichtspalten). Briefanlässe entsprechen der App-Liste aus LetterOccasionManager.
 - Logo und Kalender stehen in der Mandantenzeile nicht als Kennzahl bereit und werden dort nicht bewertet.
+- Die Matrix-Sperrung beim Ausscheiden (manage-tenant-user → `_shared/matrixRevocation.ts`) ist als Regel im Selbsttest und Unit-Test geprüft, nicht gegen einen echten Homeserver. Schlägt die Abmeldung fehl, bleibt die Zugangszeile liegen und nur Audit-Protokoll und Antwort zeigen es; wiederholt wird sie erst beim nächsten Entfernen.
 
 **Offene Prüfpunkte**
 
 - Keine.
 
 ### `admin.users-sessions` — Benutzer, MFA und Sitzungen
-Legt Benutzer an, setzt MFA zurück und meldet Sitzungen global ab.
+Legt Benutzer an, setzt MFA zurück und meldet Sitzungen global ab. Der globale Widerruf nutzt das JWT des Aufrufers statt der Benutzer-ID, wertet die Antwort des Auth-Servers aus und meldet Erfolg erst nach bestätigtem Widerruf; die Sitzungstabelle wird erst danach geleert.
 
 - **Kategorie:** administrativ
 - **Implementierung:** implementiert
 - **Einbindung:** rollenabhängig
-- **Testabdeckung:** kein Test
-- **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Testabdeckung:** Unit-Test
+- **Letztes Testergebnis:** unbekannt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `admin`, `superadmin`, `abgeordneter`, `bueroleitung`, `mitarbeiter`
 - **Routen:** —
-- **Frontend-Komponenten:** `src/components/admin/NewUserForm.tsx`, `src/components/admin/TwoFactorSettings.tsx`
+- **Frontend-Komponenten:** `src/components/admin/NewUserForm.tsx`, `src/components/admin/TwoFactorSettings.tsx`, `src/components/account/ActiveSessionsCard.tsx`
 - **Services:** —
 - **Hooks:** —
 - **Edge Functions:** `reset-user-mfa`, `global-logout`, `create-admin-user`
@@ -887,7 +895,7 @@ Legt Benutzer an, setzt MFA zurück und meldet Sitzungen global ab.
 - **Tabellen:** `profiles`, `user_sessions`, `user_status`
 - **Abhängigkeiten:** —
 - **Selbsttests:** —
-- **Unit-Tests:** —
+- **Unit-Tests:** `src/features/privacy/session-revocation.test.ts`
 - **Integrationstests:** —
 - **Browser-Tests:** —
 - **Dokumentation:** `docs/security-function-matrix.md`
@@ -896,10 +904,14 @@ Legt Benutzer an, setzt MFA zurück und meldet Sitzungen global ab.
 
 - src/components/admin/NewUserForm.tsx
 - src/components/admin/TwoFactorSettings.tsx
+- src/components/account/ActiveSessionsCard.tsx
+- supabase/functions/global-logout/index.ts
+- supabase/functions/_shared/sessionRevocation.ts
 
 **Bekannte Einschränkungen**
 
-- Keine.
+- Der Widerruf ist als Vertrag geprüft (Selbsttest-Schritt global-signout-contract, Unit-Test): Bearer-JWT statt Benutzer-ID, Fehler als 502, Sitzungstabelle erst nach Bestätigung. Ein echter Aufruf gegen GoTrue mit zwei Geräten läuft nicht automatisiert.
+- Scheitert nur das Leeren von user_sessions, bleibt der Widerruf gültig; die Antwort meldet dann success mit sessionTableCleared: false statt eines Fehlers.
 
 **Offene Prüfpunkte**
 

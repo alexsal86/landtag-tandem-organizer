@@ -3362,7 +3362,10 @@
             "Schreibversuch mit fremder Büro-ID scheitert am Client-Schutz oder an RLS",
             "Unberechtigte Rolle darf nicht entscheiden",
             "Berechtigte Rolle darf ablehnen",
-            "Matrix-Zugangstoken ist nur für die eigene user_id lesbar"
+            "Matrix-Zugangstoken ist nur für die eigene user_id lesbar",
+            "Gelesene Matrix-Zugangsdaten liegen nur in Büros mit aktiver Mitgliedschaft",
+            "Ausscheiden meldet den Matrix-Zugang am Homeserver ab und entfernt erst danach die Zeile",
+            "Von allen Geräten abmelden widerruft über das JWT und meldet Erfolg erst nach Bestätigung"
           ],
           "tables": [
             "appointment_requests"
@@ -3384,6 +3387,14 @@
             {
               "id": "own-matrix-token-only",
               "label": "Matrix-Zugangstoken: nur eigene Zeile lesbar, keine Spalte in profiles"
+            },
+            {
+              "id": "matrix-offboarding-revocation",
+              "label": "Ausscheiden sperrt Matrix-Zugänge am Homeserver"
+            },
+            {
+              "id": "global-signout-contract",
+              "label": "Von allen Geräten abmelden: JWT-Widerruf, Erfolg erst nach Bestätigung"
             },
             {
               "id": "admin-sort-guard",
