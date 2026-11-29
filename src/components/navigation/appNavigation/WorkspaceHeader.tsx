@@ -1,5 +1,6 @@
 import { ChevronDown, Home } from "lucide-react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { GlobalCreateMenu } from "@/components/layout/GlobalCreateMenu";
 import { useAppSettings } from "@/hooks/useAppSettings";
 import { useFavicon } from "@/hooks/useFavicon";
@@ -7,6 +8,14 @@ import { useWorkspaceView } from "@/contexts/WorkspaceViewContext";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 export function WorkspaceHeader({ compact, onNavigate }: { compact: boolean; onNavigate: () => void }) {
+  const { pathname } = useLocation();
+  const [hiddenPath, setHiddenPath] = useState<string>();
+  useEffect(() => {
+    setHiddenPath(undefined);
+    const timer = window.setTimeout(() => setHiddenPath(pathname), 5000);
+    return () => window.clearTimeout(timer);
+  }, [pathname]);
+
   const { app_logo_url, app_name, app_subtitle } = useAppSettings();
   const { isDeputyView, loading, setView } = useWorkspaceView();
   useFavicon(app_logo_url);
@@ -19,7 +28,8 @@ export function WorkspaceHeader({ compact, onNavigate }: { compact: boolean; onN
           ? <img src={app_logo_url} alt="" crossOrigin="anonymous" className="size-full object-contain" />
           : <Home className="size-[20.8px]" aria-hidden="true" />}
       </Link>
-      <div className="mission-brand-viewport" aria-hidden={compact}>
+      <div key={pathname} className="mission-brand-viewport" hidden={compact}
+        data-elapsed={hiddenPath === pathname || undefined}>
         <div className="mission-brand">
           <span title={app_name}>{app_name || "LandtagsOS"}</span>
           {app_subtitle && <small title={app_subtitle}>{app_subtitle}</small>}
