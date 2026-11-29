@@ -63,7 +63,8 @@ describe("Reste nach der Abmeldung", () => {
 
     const matrix = buildSignOutCleanupReport({ userId: USER, before, after: [], matrixError: "Zeitlimit" });
     expect(matrix.resolved).toBe(false);
-    expect(describeCleanupRemainder(matrix)).toContain("Matrix nicht sauber getrennt");
+    expect(describeCleanupRemainder(matrix)).toContain("1 offener Schritt");
+    expect(matrix.failures).toEqual([{ step: "matrix", message: "Zeitlimit" }]);
   });
 
   it("zählt den zweiten Lauf und wird erst sauber, wenn nichts mehr offen ist", () => {
@@ -75,18 +76,56 @@ describe("Reste nach der Abmeldung", () => {
     });
     const second = retrySignOutCleanupReport(first, {
       after: [`quick-note-draft:${USER}:tenant-a:note-1`],
-      problems: ["Lokale Notizen konnten nicht vollständig gelöscht werden: blockiert"],
+      results: { "local-data": { ok: false, problems: ["Lokale Notizen konnten nicht vollständig gelöscht werden: blockiert"] } },
       at: 2000,
     });
     expect(second.attempts).toBe(2);
     expect(second.resolved).toBe(false);
     expect(second.plannedKeys).toEqual(first.plannedKeys);
 
-    const third = retrySignOutCleanupReport(second, { after: [], at: 3000 });
+    const third = retrySignOutCleanupReport(second, {
+      after: [],
+      results: { "local-data": { ok: true } },
+      at: 3000,
+    });
     expect(third.attempts).toBe(3);
     expect(third.remaining).toEqual([]);
     expect(third.problems).toEqual([]);
     expect(third.resolved).toBe(true);
+  });
+
+  it("speichert Teilschritte einzeln und ersetzt nur den wiederholten Schritt", () => {
+    const first = buildSignOutCleanupReport({
+      userId: USER,
+      before,
+      after: [],
+      failures: [
+        { step: "push", message: "Push-Zustellung nicht freigegeben: offline" },
+        { step: "memory", message: "Arbeitsspeicher nicht vollständig zurückgesetzt: Cache" },
+      ],
+      at: 1000,
+    });
+    expect(first.failures.map(failure => failure.step)).toEqual(["push", "memory"]);
+
+    // Ein erfolgreicher lokaler Lauf lässt beide fremden Fehler stehen.
+    const local = retrySignOutCleanupReport(first, {
+      after: [], results: { "local-data": { ok: true } }, at: 2000,
+    });
+    expect(local.failures).toEqual(first.failures);
+    expect(local.resolved).toBe(false);
+
+    // Nur Push wird ersetzt; der Arbeitsspeicher-Fehler bleibt.
+    const pushFixed = retrySignOutCleanupReport(local, {
+      after: [], results: { push: { ok: true } }, at: 3000,
+    });
+    expect(pushFixed.failures.map(failure => failure.step)).toEqual(["memory"]);
+    expect(pushFixed.matrixError).toBeUndefined();
+
+    const memoryStillFailed = retrySignOutCleanupReport(pushFixed, {
+      after: [], results: { memory: { ok: false, problems: ["Cache weiterhin belegt"] } }, at: 4000,
+    });
+    expect(memoryStillFailed.failures).toEqual([{ step: "memory", message: "Cache weiterhin belegt" }]);
+    expect(memoryStillFailed.attempts).toBe(4);
   });
 
   it("meldet verworfene ungesendete Änderungen, ohne sie als Rest zu zählen", () => {

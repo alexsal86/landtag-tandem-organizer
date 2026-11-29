@@ -60,9 +60,32 @@ export async function closeShownPushNotifications(): Promise<number> {
 }
 
 /** Ruft die Datenbankfreigabe für dieses Gerät auf. */
-async function deactivateTargets(deviceId: string): Promise<PushTargetDeactivation> {
-  const { data, error } = await supabase.rpc("deactivate_my_push_targets", { p_device_id: deviceId });
-  if (error) throw error;
+async function deactivateTargets(deviceId: string, accessToken?: string | null): Promise<PushTargetDeactivation> {
+  let data: unknown;
+  if (accessToken) {
+    // Nach dem Sitzungsende ist der Client abgemeldet; der eben beendete
+    // Access-Token bleibt bis `exp` gültig und autorisiert genau diesen
+    // Widerruf. Ein Fehler bleibt ein Fehler – der Aufruf gilt nicht als Erfolg.
+    const url = String(import.meta.env.VITE_SUPABASE_URL ?? "");
+    const anonKey = String(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? "");
+    if (!url || !anonKey) throw new Error("Supabase-Konfiguration fehlt.");
+    const response = await fetch(`${url}/rest/v1/rpc/deactivate_my_push_targets`, {
+      method: "POST",
+      headers: {
+        apikey: anonKey,
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ p_device_id: deviceId }),
+    });
+    if (!response.ok) throw new Error(`Push-Freigabe fehlgeschlagen (${response.status}).`);
+    const text = await response.text();
+    data = text.trim().length > 0 ? JSON.parse(text) : {};
+  } else {
+    const { data: rpcData, error } = await supabase.rpc("deactivate_my_push_targets", { p_device_id: deviceId });
+    if (error) throw error;
+    data = rpcData;
+  }
   const payload = (data ?? {}) as Partial<Record<keyof PushTargetDeactivation, unknown>>;
   return {
     subscriptions: Number(payload.subscriptions ?? 0),
@@ -79,11 +102,12 @@ async function deactivateTargets(deviceId: string): Promise<PushTargetDeactivati
 export async function releasePushForDevice(
   userId: string | null,
   deviceId: string | null = readDeviceId(),
+  options: { accessToken?: string | null } = {},
 ): Promise<PushDeviceReleaseResult> {
   return runPushDeviceRelease({
     userId,
     deviceId,
-    deactivate: deactivateTargets,
+    deactivate: id => deactivateTargets(id, options.accessToken),
     unsubscribe: unsubscribeBrowserPush,
     closeNotifications: closeShownPushNotifications,
   });

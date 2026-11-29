@@ -26,7 +26,10 @@ import { announceSignOutAcrossTabs, publishSignOutResult } from "@/features/priv
 import { newSignOutOperationId, shouldReleaseLocalWritesAfterSignOut } from "@/features/privacy/signOutCoordination";
 import { resetSessionMemory } from "@/features/privacy/sessionMemory";
 import { describeSessionMemoryReset } from "@/features/privacy/sessionMemoryReset";
-import { buildSignOutCleanupReport, cleanupNeedsAttention, retrySignOutCleanupReport, type SignOutCleanupReport } from "@/features/privacy/signOutCleanupReport";
+import {
+  buildSignOutCleanupReport, cleanupNeedsAttention, failedCleanupSteps, remainingCleanupKeys,
+  retrySignOutCleanupReport, type SignOutCleanupReport, type SignOutCleanupStep,
+} from "@/features/privacy/signOutCleanupReport";
 import { planSessionTracking, readDeviceId, sessionIdFromAccessToken, type SessionIdentity } from "@/features/privacy/sessionIdentity";
 import { removeSessionRowAfterSignOut } from "@/features/privacy/sessionRowRemoval";
 import { noteActiveSessionUser } from "@/features/privacy/syncSessionState";
@@ -146,6 +149,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
    * hier keinen zweiten, konkurrierenden Aufräumlauf starten.
    */
   const coordinatedSignOut = useRef<string | null>(null);
+  /** Nur im Arbeitsspeicher, nie im Bericht: Token für eine Wiederholung der Sitzungszeile. */
+  const signedOutSessionForRetry = useRef<{
+    userId: string; sessionId: string | null; deviceId: string; accessToken: string | null;
+  } | null>(null);
   /** Zuletzt angemeldetes Konto, auch außerhalb des Auth-Listeners. */
   const previousUserId = useRef<string | null>(null);
   /** Verhindert zwei gleichzeitige Aufräumläufe nach einem Sitzungsende. */
@@ -238,7 +245,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
           userId: endedUserId,
           before,
           after: listLocalDataKeys(),
-          problems: [...result.problems, ...push.problems, ...memoryReset.problems],
+          failures: [
+            ...result.problems.map(message => ({ step: "local-data" as const, message })),
+            ...push.problems.map(message => ({ step: "push" as const, message })),
+            ...memoryReset.problems.map(message => ({ step: "memory" as const, message })),
+          ],
           matrixError: result.matrixError,
           loss: result.loss,
         });
@@ -382,6 +393,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
     // gebraucht; erst dann darf die Geräteübersicht die Zeile verlieren.
     const signedOutAccessToken = session?.access_token ?? null;
     const signedOutSessionId = sessionIdFromAccessToken(signedOutAccessToken);
+    signedOutSessionForRetry.current = activeUser?.id
+      ? { userId: activeUser.id, sessionId: signedOutSessionId, deviceId: readDeviceId(), accessToken: signedOutAccessToken }
+      : null;
     let sessionRowProblem: string | null = null;
     try {
       const announcement = await announceSignOutAcrossTabs(activeUser?.id ?? "", {
@@ -469,11 +483,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
         userId: activeUser?.id ?? "",
         before,
         after: listLocalDataKeys(),
-        problems: [
-          ...pushRelease.problems,
-          ...result.problems,
-          ...memoryReset.problems,
-          ...(sessionRowProblem ? [sessionRowProblem] : []),
+        failures: [
+          ...pushRelease.problems.map(message => ({ step: "push" as const, message })),
+          ...result.problems.map(message => ({ step: "local-data" as const, message })),
+          ...memoryReset.problems.map(message => ({ step: "memory" as const, message })),
+          ...(sessionRowProblem ? [{ step: "session-row" as const, message: sessionRowProblem }] : []),
         ],
         matrixError: result.matrixError,
       });
@@ -556,14 +570,77 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
     debugConsole.warn("Abmeldung im anderen Tab fehlgeschlagen: lokale Schreibsperre wieder freigegeben.");
   }, []);
 
+  /**
+   * Wiederholt **jeden** offenen Teilschritt einzeln und ersetzt nur dessen
+   * Ergebnis. Eine erfolgreiche lokale Löschung lässt einen Push- oder
+   * Arbeitsspeicher-Fehler ausdrücklich stehen; umgekehrt wird ein nicht
+   * wiederholter Schritt nie als erledigt ausgegeben.
+   */
   const retrySignOutCleanup = async (): Promise<void> => {
     const report = signOutCleanup;
     if (!report) return;
-    const cleanup = await purgeLocalUserData(report.userId);
-    const problems = cleanup.notesError
-      ? [`Lokale Notizen konnten nicht vollständig gelöscht werden: ${cleanup.notesError}`]
-      : [];
-    const next = retrySignOutCleanupReport(report, { after: listLocalDataKeys(), problems });
+    const steps = new Set<SignOutCleanupStep>(failedCleanupSteps(report));
+    if (report.remaining.length > 0 || steps.size === 0) steps.add("local-data");
+    const results: Partial<Record<SignOutCleanupStep, { ok: boolean; problems?: string[] }>> = {};
+    // Nur im Arbeitsspeicher und nur für dieses Konto: Der eben beendete
+    // Access-Token autorisiert Push-Widerruf und Sitzungszeile noch bis `exp`.
+    const retryContext = signedOutSessionForRetry.current?.userId === report.userId
+      ? signedOutSessionForRetry.current
+      : null;
+
+    if (steps.has("local-data")) {
+      const cleanup = await purgeLocalUserData(report.userId);
+      const afterLocal = listLocalDataKeys();
+      const remaining = remainingCleanupKeys(report.plannedKeys, afterLocal);
+      results["local-data"] = {
+        ok: !cleanup.notesError && remaining.length === 0,
+        problems: cleanup.notesError
+          ? [`Lokale Notizen konnten nicht vollständig gelöscht werden: ${cleanup.notesError}`]
+          : [],
+      };
+    }
+
+    if (steps.has("matrix")) {
+      try {
+        await disconnectMatrixForSignOut();
+        results.matrix = { ok: true };
+      } catch (error: unknown) {
+        results.matrix = { ok: false, problems: [`Matrix konnte nicht getrennt werden: ${error instanceof Error ? error.message : String(error)}`] };
+      }
+    }
+
+    if (steps.has("push")) {
+      const push = await releasePushForDevice(report.userId, readDeviceId(), {
+        accessToken: retryContext?.accessToken ?? null,
+      });
+      results.push = { ok: push.problems.length === 0, problems: push.problems };
+    }
+
+    if (steps.has("memory")) {
+      const memory = await resetSessionMemory();
+      results.memory = {
+        ok: memory.problems.length === 0,
+        problems: memory.problems.length > 0 ? [describeSessionMemoryReset(memory)] : [],
+      };
+    }
+
+    if (steps.has("session-row")) {
+      const removal = await removeSessionRowAfterSignOut({
+        userId: report.userId,
+        sessionEnded: true,
+        sessionId: retryContext?.sessionId ?? null,
+        deviceId: retryContext?.deviceId ?? readDeviceId(),
+        accessToken: retryContext?.accessToken ?? null,
+        url: String(import.meta.env.VITE_SUPABASE_URL ?? ""),
+        anonKey: String(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? ""),
+      });
+      results["session-row"] = {
+        ok: removal.removed,
+        problems: removal.problem ? [removal.problem] : [],
+      };
+    }
+
+    const next = retrySignOutCleanupReport(report, { after: listLocalDataKeys(), results });
     setSignOutCleanup(next);
     if (next.resolved) removePendingCleanup(report.userId);
   };

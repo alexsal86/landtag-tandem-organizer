@@ -1100,14 +1100,31 @@ export const quickNoteLifecycleScenario: TestScenario = {
         const blocked = buildSignOutCleanupReport({
           userId: user, before, after: [], problems: ["Lokale Notizen konnten nicht vollständig gelöscht werden: blockiert"], at: 1000,
         });
-        const retried = retrySignOutCleanupReport(leftover, { after: [], at: 2000 });
+        const retried = retrySignOutCleanupReport(leftover, {
+          after: [], results: { "local-data": { ok: true } }, at: 2000,
+        });
+        const split = buildSignOutCleanupReport({
+          userId: user, before, after: [], at: 1000,
+          failures: [
+            { step: "push", message: "Push-Zustellung nicht freigegeben" },
+            { step: "memory", message: "Arbeitsspeicher nicht zurückgesetzt" },
+          ],
+        });
+        const localOnly = retrySignOutCleanupReport(split, {
+          after: [], results: { "local-data": { ok: true } }, at: 2000,
+        });
+        const pushRetried = retrySignOutCleanupReport(localOnly, {
+          after: [], results: { push: { ok: true } }, at: 3000,
+        });
         const checks = {
           leftoverNeedsAttention: !leftover.resolved && cleanupNeedsAttention(leftover)
             && leftover.remaining.length === 1 && describeCleanupRemainder(leftover).includes("1 lokaler Bestand"),
           cleanIsQuiet: clean.resolved && !cleanupNeedsAttention(clean) && describeCleanupRemainder(clean) === "",
-          deleteErrorNeedsAttention: cleanupNeedsAttention(blocked) && describeCleanupRemainder(blocked).includes("Problem"),
+          deleteErrorNeedsAttention: cleanupNeedsAttention(blocked) && describeCleanupRemainder(blocked).includes("offener Schritt"),
           retrySettles: retried.attempts === 2 && retried.resolved && retried.remaining.length === 0
             && retried.plannedKeys.join(",") === leftover.plannedKeys.join(","),
+          failuresStaySeparate: localOnly.failures.length === 2 && localOnly.resolved === false
+            && pushRetried.failures.length === 1 && pushRetried.failures[0].step === "memory",
           scopeStaysOwn: leftover.plannedKeys.includes(`matrix_owner:@anna:matrix.org:${user}`)
             && !leftover.plannedKeys.includes(`matrix_owner:@bea:matrix.org:${user}`),
         };
@@ -1116,9 +1133,9 @@ export const quickNoteLifecycleScenario: TestScenario = {
         return {
           ok,
           message: ok
-            ? "Reste der Abmeldung werden dem Nutzer gemeldet, die Wiederholung prüft gegen denselben Plan und meldet erst ohne Reste, Probleme und Matrix-Fehler Erfolg."
+            ? "Reste der Abmeldung werden dem Nutzer gemeldet, jeder fehlgeschlagene Teilschritt bleibt einzeln gespeichert, und eine Wiederholung ersetzt nur den tatsächlich wiederholten Schritt; Erfolg gilt erst ohne Reste und ohne offene Schritte."
             : `Bereinigungsmeldung weicht ab: ${failedChecks.join(", ")}.`,
-          details: { checks, leftover, clean, blocked, retried },
+          details: { checks, leftover, clean, blocked, retried, split, localOnly, pushRetried },
         };
       },
     },

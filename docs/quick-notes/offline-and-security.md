@@ -150,11 +150,17 @@ Die Abmeldung folgt einer festen Reihenfolge (`src/features/privacy/signOutSeque
    gemeldet hat. `SignOutCleanupNotice` (über `AppProviders` eingebunden, lebt
    oberhalb der Anmeldung) zeigt die Meldung auch nach dem Ende der Sitzung mit
    den betroffenen Schlüsseln und dem Hinweis, bei wiederholtem Fehlschlag die
-   Browserdaten der Seite zu löschen. „Erneut bereinigen“ ruft
-   `purgeLocalUserData` für dasselbe Konto erneut auf und prüft gegen denselben
-   Plan; der Bericht zählt die Versuche und wird erst `resolved`, wenn keine
-   Reste, keine Probleme und kein Matrix-Fehler mehr offen sind. Das Debug-Log
-   bleibt zusätzlich erhalten.
+   Browserdaten der Seite zu löschen. Der Bericht speichert jeden
+   fehlgeschlagenen Teilschritt getrennt – lokale Daten, Matrix,
+   Push-Zustellung, Arbeitsspeicher und Sitzungszeile –, statt alle Meldungen
+   zu einem Textblock zu verschmelzen. „Erneut bereinigen“ führt genau die
+   offenen Schritte erneut aus (lokale Löschung gegen denselben Plan,
+   Matrix-Trennung, Push-Freigabe, Arbeitsspeicher-Reset und – solange der
+   Token noch gültig ist – die Sitzungszeile) und ersetzt nur deren Ergebnis.
+   Ein erfolgreicher lokaler Lauf lässt einen Push- oder Arbeitsspeicher-Fehler
+   ausdrücklich stehen; der Bericht zählt die Versuche und wird erst
+   `resolved`, wenn keine Reste und keine offenen Schritte mehr vorhanden sind.
+   Das Debug-Log bleibt zusätzlich erhalten.
 
 Geprüft wird das ohne Browser im Selbsttest-Schritt `signout-sequence`
 (Reihenfolge, Budget, „Sitzung endet immer“, Restbestände) und in

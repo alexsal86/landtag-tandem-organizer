@@ -11,7 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { describeForcedSignOutLoss } from "./forcedSignOutPolicy";
-import { cleanupNoticeKind, describeCleanupRemainder } from "./signOutCleanupReport";
+import { cleanupNoticeKind, describeCleanupRemainder, SIGN_OUT_CLEANUP_STEP_LABELS } from "./signOutCleanupReport";
 
 /**
  * Meldet nach der Abmeldung, dass lokale Daten auf dem Gerät zurückgeblieben
@@ -81,13 +81,14 @@ export function SignOutCleanupNotice(): React.JSX.Element | null {
                 ) : null}
               </ul>
             ) : null}
-            {signOutCleanup.problems.length > 0 ? (
+            {signOutCleanup.failures.length > 0 ? (
               <ul className="list-disc space-y-1 pl-4 text-xs text-destructive">
-                {signOutCleanup.problems.map(problem => <li key={problem}>{problem}</li>)}
+                {signOutCleanup.failures.map((failure, index) => (
+                  <li key={`${failure.step}-${index}`}>
+                    <span className="font-medium">{SIGN_OUT_CLEANUP_STEP_LABELS[failure.step]}:</span> {failure.message}
+                  </li>
+                ))}
               </ul>
-            ) : null}
-            {signOutCleanup.matrixError ? (
-              <p className="text-xs text-destructive">Matrix konnte nicht sauber getrennt werden: {signOutCleanup.matrixError}</p>
             ) : null}
             <p className="text-xs text-muted-foreground">Versuch {signOutCleanup.attempts}.</p>
           </div>

@@ -1,18 +1,46 @@
 /**
- * Bericht über lokale Reste nach der Abmeldung.
+ * Bericht über lokale Reste und fehlgeschlagene Teilschritte nach der Abmeldung.
  *
  * `performSignOut` prüft die Bereinigung bereits und meldet Probleme – bisher
  * landeten sie nur im Debug-Log. Wer sich abmeldet, muss aber erfahren, dass
- * vertrauliche Daten auf dem Gerät zurückgeblieben sind, und die Bereinigung
- * erneut anstoßen können. Dieser Bericht hält deshalb fest, welche Schlüssel
- * verschwinden sollten, welche noch da sind und ob der Lauf sauber war.
+ * vertrauliche Daten auf dem Gerät zurückgeblieben sind, und **jeden**
+ * fehlgeschlagenen Schritt erneut anstoßen können. Deshalb hält der Bericht
+ * Fehler je Schritt fest (lokale Daten, Matrix, Push, Arbeitsspeicher,
+ * Sitzungszeile), statt sie zu einem ununterscheidbaren Textblock zu machen:
+ * Eine Wiederholung der lokalen Löschung darf einen Push- oder
+ * Arbeitsspeicher-Fehler weder ersetzen noch als erledigt ausgeben.
  *
- * Die Regeln sind rein (Schlüsselmengen, Aufmerksamkeitsregel, Wiederholung),
+ * Die Regeln sind rein (Schlüsselmengen, Schritt-Ergebnisse, Wiederholung),
  * damit der Selbsttest sie ohne Browser prüfen kann.
  */
 
 import { hasForcedSignOutLoss, type ForcedSignOutLoss } from "./forcedSignOutPolicy";
 import { planLocalDataPurge } from "./localData";
+
+export type SignOutCleanupStep =
+  | "local-data"
+  | "matrix"
+  | "push"
+  | "memory"
+  | "session-row";
+
+export const SIGN_OUT_CLEANUP_STEP_LABELS: Record<SignOutCleanupStep, string> = {
+  "local-data": "Lokale Daten",
+  matrix: "Matrix",
+  push: "Push-Zustellung",
+  memory: "Arbeitsspeicher",
+  "session-row": "Sitzungszeile",
+};
+
+export type SignOutCleanupFailure = {
+  step: SignOutCleanupStep;
+  message: string;
+};
+
+export type SignOutCleanupStepResult = {
+  ok: boolean;
+  problems?: readonly string[];
+};
 
 export type SignOutCleanupReport = {
   userId: string;
@@ -20,6 +48,9 @@ export type SignOutCleanupReport = {
   plannedKeys: string[];
   /** Davon noch vorhandene Schlüssel. */
   remaining: string[];
+  /** Einzeln gespeicherte Fehler; ein Wiederholungslauf ersetzt nur seinen Schritt. */
+  failures: SignOutCleanupFailure[];
+  /** Abgeleitete Textliste für bestehende Anzeigen und Berichte. */
   problems: string[];
   matrixError?: string;
   attempts: number;
@@ -55,6 +86,9 @@ export function buildSignOutCleanupReport(input: {
   userId: string;
   before: readonly string[];
   after: readonly string[];
+  /** Fehler je Teilschritt; bleibt getrennt erhalten. */
+  failures?: readonly SignOutCleanupFailure[];
+  /** Altaufrufe ohne Schrittzuordnung landen bei den lokalen Daten. */
   problems?: readonly string[];
   matrixError?: string;
   /** Sitzungsende ohne Abmeldung: verworfene ungesendete Änderungen. */
@@ -62,44 +96,88 @@ export function buildSignOutCleanupReport(input: {
   at?: number;
 }): SignOutCleanupReport {
   const plannedKeys = plannedCleanupKeys(input.before, input.userId);
+  const failures: SignOutCleanupFailure[] = [...(input.failures ?? [])];
+  for (const message of input.problems ?? []) {
+    failures.push({ step: "local-data", message });
+  }
+  if (input.matrixError && !failures.some(failure => failure.step === "matrix")) {
+    failures.push({ step: "matrix", message: input.matrixError });
+  }
   return settleReport({
     userId: input.userId,
     plannedKeys,
     remaining: remainingCleanupKeys(plannedKeys, input.after),
-    problems: [...(input.problems ?? [])],
-    matrixError: input.matrixError,
+    failures,
     attempts: 1,
     at: input.at ?? Date.now(),
     loss: input.loss,
   });
 }
 
-/** Zweiter Lauf: derselbe Plan, neuer Zustand – der Bericht zählt den Versuch. */
+/**
+ * Wiederholung: nur übergebene Schritte werden ersetzt. Nicht wiederholte
+ * Schritte behalten ihre Fehler; ein erfolgreicher lokaler Lauf kann einen
+ * Push- oder Arbeitsspeicher-Fehler daher nicht verschwinden lassen.
+ */
 export function retrySignOutCleanupReport(
   report: SignOutCleanupReport,
-  input: { after: readonly string[]; problems?: readonly string[]; matrixError?: string; at?: number },
+  input: {
+    after: readonly string[];
+    results?: Partial<Record<SignOutCleanupStep, SignOutCleanupStepResult>>;
+    at?: number;
+  },
 ): SignOutCleanupReport {
+  let failures = [...report.failures];
+  for (const [rawStep, result] of Object.entries(input.results ?? {})) {
+    const step = rawStep as SignOutCleanupStep;
+    const previous = failures.filter(failure => failure.step !== step);
+    if (result.ok) {
+      failures = previous;
+      continue;
+    }
+    const messages = (result.problems ?? []).filter(message => message.trim().length > 0);
+    failures = [
+      ...previous,
+      ...(messages.length > 0
+        ? messages.map(message => ({ step, message }))
+        : [{ step, message: `${SIGN_OUT_CLEANUP_STEP_LABELS[step]} konnte nicht abgeschlossen werden.` }]),
+    ];
+  }
+
+  const remaining = remainingCleanupKeys(report.plannedKeys, input.after);
+  if (remaining.length > 0 && !failures.some(failure => failure.step === "local-data")) {
+    failures.push({
+      step: "local-data",
+      message: `${remaining.length} lokale${remaining.length === 1 ? "r Bestand" : " Bestände"} blieben zurück.`,
+    });
+  }
+
   return settleReport({
     ...report,
-    remaining: remainingCleanupKeys(report.plannedKeys, input.after),
-    problems: [...(input.problems ?? [])],
-    matrixError: input.matrixError,
+    remaining,
+    failures,
     attempts: report.attempts + 1,
     at: input.at ?? Date.now(),
   });
 }
 
-function settleReport(report: Omit<SignOutCleanupReport, "resolved">): SignOutCleanupReport {
+function settleReport(
+  report: Omit<SignOutCleanupReport, "resolved" | "problems" | "matrixError">,
+): SignOutCleanupReport {
+  const matrixError = report.failures.find(failure => failure.step === "matrix")?.message;
   return {
     ...report,
-    resolved: report.remaining.length === 0 && report.problems.length === 0 && !report.matrixError,
+    matrixError,
+    problems: report.failures.map(failure => failure.message),
+    resolved: report.remaining.length === 0 && report.failures.length === 0,
   };
 }
 
 /**
- * Muss der Nutzer davon erfahren? Ja, wenn Bestände liegen blieben – dann mit
- * „Erneut bereinigen“ – oder wenn ein Sitzungsende ungesendete Änderungen
- * verworfen hat (dann nur zur Kenntnis, es gibt nichts zu wiederholen).
+ * Muss der Nutzer davon erfahren? Ja, wenn Bestände liegen blieben oder ein
+ * Teilschritt offen ist – dann mit „Erneut bereinigen“ – oder wenn ein
+ * Sitzungsende ungesendete Änderungen verworfen hat (dann nur zur Kenntnis,
+ * es gibt nichts zu wiederholen).
  */
 export function cleanupNeedsAttention(report: SignOutCleanupReport | null): boolean {
   if (report === null) return false;
@@ -107,7 +185,8 @@ export function cleanupNeedsAttention(report: SignOutCleanupReport | null): bool
 }
 
 /**
- * `leftover`: Es liegen Bestände auf dem Gerät (Wiederholung anbieten).
+ * `leftover`: Es liegen Bestände oder offene Teilschritte vor (Wiederholung
+ * anbieten).
  * `session-ended`: Das Sitzungsende hat ungesendete Änderungen verworfen.
  * `completed`: Alles gelöscht, nichts zu melden.
  */
@@ -125,7 +204,14 @@ export function describeCleanupRemainder(report: SignOutCleanupReport): string {
   if (report.remaining.length > 0) {
     parts.push(`${report.remaining.length} lokale${report.remaining.length === 1 ? "r Bestand" : " Bestände"} noch vorhanden`);
   }
-  if (report.problems.length > 0) parts.push(`${report.problems.length} Problem${report.problems.length === 1 ? "" : "e"}`);
-  if (report.matrixError) parts.push("Matrix nicht sauber getrennt");
+  if (report.failures.length > 0) {
+    parts.push(`${report.failures.length} offene${report.failures.length === 1 ? "r Schritt" : " Schritte"}`);
+  }
   return parts.join(", ");
+}
+
+/** Schrittnamen für die Anzeige; dedupliziert und in fester Reihenfolge. */
+export function failedCleanupSteps(report: SignOutCleanupReport): SignOutCleanupStep[] {
+  const present = new Set(report.failures.map(failure => failure.step));
+  return (Object.keys(SIGN_OUT_CLEANUP_STEP_LABELS) as SignOutCleanupStep[]).filter(step => present.has(step));
 }
