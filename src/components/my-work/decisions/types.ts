@@ -187,6 +187,68 @@ export function resetOwnDecisionResponse(decision: MyWorkDecision): MyWorkDecisi
   };
 }
 
+/** Übliche Antwortzeit auf eine Entscheidung, wenn keine Frist gesetzt ist (Kalendertage). */
+export const DECISION_RESPONSE_DAYS = 7;
+
+/** Eigene Entscheidung, auf deren Antworten andere noch warten. */
+export function isAwaitingDecisionResponses(
+  decision: { status: string; isCreator: boolean; pendingCount?: number | null },
+): boolean {
+  return decision.isCreator && ["active", "open"].includes(decision.status) && (decision.pendingCount ?? 0) > 0;
+}
+
+/**
+ * Sinnvolles Nachfassen bei anderen: Eine gesetzte Antwortfrist entscheidet; ohne Frist
+ * lohnt es sich erst nach der üblichen Antwortzeit ab Start der Entscheidung. Liefert die
+ * bisherige Wartezeit in Tagen oder null, solange Warten genügt – eine neue Frist entsteht
+ * dabei nicht.
+ */
+export function decisionFollowUpWait(
+  decision: {
+    status: string;
+    isCreator: boolean;
+    pendingCount?: number | null;
+    response_deadline?: string | null;
+    created_at?: string | null;
+  },
+  now: Date = new Date(),
+): { waitedDays: number | null } | null {
+  if (!isAwaitingDecisionResponses(decision)) return null;
+  const startOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const parse = (value: string | null | undefined) => {
+    if (!value) return null;
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? null : date;
+  };
+  const started = parse(decision.created_at);
+  const waitedDays = started ? Math.max(0, Math.round((startOf(now) - startOf(started)) / 86_400_000)) : null;
+  const deadline = parse(decision.response_deadline);
+  if (deadline) return startOf(deadline) <= startOf(now) ? { waitedDays } : null;
+  if (waitedDays === null || waitedDays < DECISION_RESPONSE_DAYS) return null;
+  return { waitedDays };
+}
+
+/**
+ * Eigene Entscheidung mit feststehendem Ergebnis, deren im Produkt vorgesehene Folgeaufgabe
+ * („Aufgabe aus der Entscheidung“) noch fehlt. Ein verknüpfter Ausgangsvorgang, eine bereits
+ * erzeugte Folgeaufgabe oder ein Ergebnis ohne Beschluss (nur Kenntnisnahme, Freitext)
+ * erzeugt keinen Handlungsbedarf.
+ */
+export function needsDecisionResultFollowUp(
+  decision: {
+    status: string;
+    isCreator: boolean;
+    task_id?: string | null;
+    outcomeReady?: boolean | null;
+    decisive?: boolean | null;
+    hasFollowUpTask?: boolean | null;
+  },
+): boolean {
+  return decision.isCreator && ["active", "open"].includes(decision.status)
+    && !decision.task_id && decision.outcomeReady === true && decision.decisive === true
+    && !decision.hasFollowUpTask;
+}
+
 /** Dashboard voting is only for participants who are not the decision's creator. */
 export function needsOwnDecision(
   decision: Pick<MyWorkDecision, "status" | "isCreator" | "isParticipant" | "hasResponded">,

@@ -77,10 +77,14 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `appointment-briefing-lifecycle` | `appointment-dashboard-focus` | Termin-Fokus: Größe, Abfahrt und laufender Termin | logic | — |
 | `appointment-briefing-lifecycle` | `office-debrief-inbox` | Nachbereitung: Zusagen priorisieren und Quelle anzeigen | logic | — |
 | `appointment-briefing-lifecycle` | `today-priorities` | Heute zuerst: Rangfolge und Berliner Tagesgrenzen | logic | — |
+| `appointment-briefing-lifecycle` | `debrief-waiting` | Terminrückmeldungen: Relevanz nach Wartezeit, bewusste Skips zählen nicht | logic | — |
+| `appointment-briefing-lifecycle` | `promise-preparation` | Zusagen: Vorlauf vor der Frist, ferner nur Rückläufer | logic | — |
 | `appointment-briefing-lifecycle` | `office-feedback` | Bürorückmeldung: Abschluss, Erinnerung und ältere Termine | logic | — |
 | `appointment-briefing-lifecycle` | `office-feedback-promise-suggestions` | Bürorückmeldung: Vorschläge für Zusagen | logic | — |
 | `appointment-briefing-lifecycle` | `office-debrief-edit-promise` | Nachbereitung: Zusage und Frist im Büro bearbeiten | logic | — |
 | `appointment-briefing-lifecycle` | `day-summary` | Tagesüberblick: leere Tage, laufende Termine, Briefings und offene Rückmeldungen | logic | — |
+| `appointment-briefing-lifecycle` | `preparation-lead` | Briefing-Vorlauf nach Aufwand statt 24 Stunden vor der Frist | logic | — |
+| `appointment-briefing-lifecycle` | `approval-priority` | Briefing-Freigabe: vorgelegte Briefings bei Entscheidern nach dem Termin | logic | — |
 | `appointment-briefing-lifecycle` | `reminder` | Briefing-Hinweis: Zuständigkeit, Vorlauf und Montag | logic | — |
 | `appointment-briefing-lifecycle` | `rules` | Regeln: nur Entscheider geben frei; Frist am Vortag 12:00 | logic | — |
 | `appointment-briefing-lifecycle` | `model` | Regeln: Kurz/Dossier-Umrechnung, Live nur am Termintag, Folgeaufgabe, Abschluss | logic | — |
@@ -541,7 +545,7 @@ Führt das Briefing im Termin, erlaubt Statusfortschritt und erzeugt Nachbereitu
 - Keine.
 
 ### `appointments.debrief` — Nachbereitung und Büro-Feedback
-Sammelt Rückmeldungen aus dem Termin, zeigt offene Nachbereitungen und schließt Feedback-Erinnerungen. Nach dem Diktat können Abgeordnete Zusagen bestätigen und regelbasierte Vorschläge vor dem Versand bearbeiten. Mitarbeitende können Zusagen und Fristen in offenen Nachbereitungen ergänzen, ändern oder entfernen. Wie der Zusagen-Vorschlag ankommt, wird ohne Gesprächsinhalt gemessen: erschienene Vorschläge sowie die Ausgänge unverändert gesendet, geändert und verworfen.
+Sammelt Rückmeldungen aus dem Termin, zeigt offene Nachbereitungen und schließt Feedback-Erinnerungen. Nach dem Diktat können Abgeordnete Zusagen bestätigen und regelbasierte Vorschläge vor dem Versand bearbeiten. Mitarbeitende können Zusagen und Fristen in offenen Nachbereitungen ergänzen, ändern oder entfernen. Wie der Zusagen-Vorschlag ankommt, wird ohne Gesprächsinhalt gemessen: erschienene Vorschläge sowie die Ausgänge unverändert gesendet, geändert und verworfen. Fehlende Rückmeldungen werden in „Heute zuerst“ mit der Wartezeit dringlicher und lösen keine neue Frist aus; bewusst als nicht erforderlich geschlossene Termine (`skipped`) stehen dort nicht und werden in der Nachbereitungsliste getrennt von tatsächlich fehlenden geführt, eine Rückmeldung ohne Text gilt als fehlend. Zusagen gegenüber Dritten erscheinen in „Heute zuerst“ ab drei Kalendertagen vor ihrer Frist als wichtige Ergänzung mit der Frist als Bezug, fernere Zusagen bleiben normale Rückläufer.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -558,7 +562,7 @@ Sammelt Rückmeldungen aus dem Termin, zeigt offene Nachbereitungen und schließ
 - **Tabellen:** `appointment_feedback`, `appointment_preparations`
 - **Abhängigkeiten:** `appointments.briefing`
 - **Selbsttests:** `appointment-lifecycle`, `appointment-briefing-lifecycle`
-- **Unit-Tests:** `src/features/appointments/briefing/officeFeedbackPromises.test.ts`, `src/features/appointments/briefing/officeFeedbackPromiseHintStats.test.ts`
+- **Unit-Tests:** `src/features/appointments/briefing/officeDebriefInbox.test.ts`, `src/features/appointments/briefing/officeFeedbackPromises.test.ts`, `src/features/appointments/briefing/officeFeedbackPromiseHintStats.test.ts`
 - **Integrationstests:** —
 - **Browser-Tests:** —
 - **Dokumentation:** —

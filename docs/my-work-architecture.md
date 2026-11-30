@@ -244,20 +244,81 @@ Rückläufern, Nachfragen und Fristenprüfung erhalten. Wichtige Aufgaben und
 innerhalb der nächsten zwei Berliner Kalendertage fällige Aufgaben werden
 vor regulären Rückläufern empfohlen.
 
+Ausdrücklich als dringend gekennzeichnete Aufgaben und Vorgänge gehören unabhängig
+von ihrer Frist zu „Heute relevant“ – ohne Frist, mit heutiger Frist und mit einer
+erst späteren Frist. Die spätere Frist bleibt dabei als `due` sichtbar, und der Grund
+nennt sie („Dringend · Endfrist 10.12.“, „Dringend · Schrittfrist 10.12.“).
+
 Ohne Frist entscheidet die Substanz, nicht das leere Datumsfeld: Eine noch nicht
 gesehene Anstupser-Nachricht und eine als dringend markierte Aufgabe stehen in
 „Heute relevant“, ein persönlich übergebener Ball mit festgelegtem nächstem Schritt
 rangiert vor der reinen Zuweisung, und eine als wichtig markierte Entscheidung steht
 vor der einfachen Erinnerung. Dabei entstehen keine Ersatzfristen; `due` bleibt leer.
 
+Selbst initiierte Entscheidungen, auf deren Antworten andere noch warten
+(`decisionFollowUpWait`), erscheinen erst, wenn ein Nachfassen sinnvoll ist: mit erreichter
+Antwortfrist in „Heute relevant“ (Rang 0, Frist als `due`), ohne Frist nach der üblichen
+Antwortzeit von einer Woche ab Start der Entscheidung als wichtige Ergänzung ohne `due`
+(„Wartet auf Antworten · seit 10 Tagen offen“). Liegt die Frist noch in der Zukunft oder
+haben alle geantwortet, entsteht kein Eintrag.
+
+Steht das Ergebnis einer eigenen Entscheidung fest (alle haben geantwortet, keine offene
+Rückfrage) und gibt es einen Beschluss, erscheint die im Produkt vorgesehene Folgeaufgabe
+(`needsDecisionResultFollowUp`): „Ergebnis liegt vor · Aufgabe aus der Entscheidung
+erstellen“ als Rang 4 ohne `due`, solange weder eine Aufgabe mit der Entscheidung
+verknüpft ist noch eine Folgeaufgabe (`tasks.source_type = 'decision'`) existiert. Reine
+Kenntnisnahme, Freitext-Rückmeldungen und archivierte Entscheidungen bleiben draußen;
+die Folgeaufgabe ersetzt den Eintrag.
+
+Eine persönliche Handlung, auf die andere Personen oder ein nachfolgender
+Arbeitsschritt warten (`blocksOthers`), gehört mindestens zu den wichtigen
+Ergänzungen (Rang 5), auch ohne Frist: eine ausstehende Stimme in einer
+Entscheidung, eine Übergabe oder ein Anstupser, offene Freigaben und Rückgaben,
+Dokumente im Freigabeworkflow, ein Vorgang am Zug, eine Zusage und ein
+Checklistenpunkt, für den andere eine offene Unteraufgabe haben. Eine bereits
+bessere Einordnung bleibt erhalten – in „Heute relevant“ rückt der Eintrag dadurch
+nicht, und es entsteht keine Frist.
+
 Offene Checklistenpunkte aus der Veranstaltungsplanung stehen zusätzlich in der
-Liste, wenn die Person die Planung führt oder mit Bearbeitungsrecht mitwirkt –
-dieselbe Regel wie bei den Veranstaltungsfristen. Maßgeblich ist der bestätigte
-Veranstaltungstermin, auch ohne eigene Frist des Punktes: Am Veranstaltungstag
-gehören die offenen Punkte zu „Heute relevant“, bis zwei Tage davor zu den
-wichtigen Ergänzungen. Ein vorhandener Timeline-Termin desselben Punktes bleibt
-die einzige Empfehlung; erledigte Punkte, Abschnittsmarker und fremde
-Zuständigkeiten erscheinen nicht.
+Liste, wenn die Person die Planung führt oder ihr eine offene Unteraufgabe genau
+dieses Punktes zugewiesen ist (`isResponsiblePlanningItem`). Allgemeines
+Bearbeitungsrecht an der Planung reicht nicht: Mitwirkende sehen die Planung
+weiterhin, bekommen aber nicht sämtliche offenen Punkte empfohlen. Dieselbe Regel
+gilt für die Veranstaltungsfristen aus dem Timeline-Termin (`personalAction`).
+Maßgeblich ist die fachlich geplante Vorlaufzeit des Punktes: Plant die Checkliste
+ihn relativ zum Termin (`relative_due_days`, z. B. 30 Tage davor), ist diese
+geplante Vorbereitungsfrist der Bezug – an ihrem Tag gehört der Punkt zu „Heute
+relevant“, bis zwei Tage davor zu den wichtigen Ergänzungen. Ein umfangreicher
+Vorbereitungsschritt kann damit schon Wochen vor der Veranstaltung anstehen. Ohne
+relativen Bezug gilt der Veranstaltungstag mit dem Zwei-Tage-Vorlauf. Haben andere
+Personen offene Unteraufgaben genau dieses Punktes, wartet damit jemand auf seine
+Erledigung; der Punkt steht dann mindestens bei Rang 5. Ein
+vorhandener Timeline-Termin desselben Punktes bleibt die einzige Empfehlung;
+erledigte Punkte, Abschnittsmarker und Punkte ohne eigene Verantwortung erscheinen
+nicht.
+
+Terminbriefings brauchen Vorlauf, statt erst 24 Stunden vor ihrer Frist zu erscheinen
+(`needsBriefingPreparation`): Ein Dossier öffnet die Vorbereitung sieben, ein Kurzbriefing
+drei Kalendertage vor dem Termin. Der Schritt steht als wichtige Ergänzung in der Liste,
+sein `due` ist der Termin („Dossier vorbereiten · Termin 03.12., 10:00 Uhr“); die
+gespeicherte Briefingfrist bleibt die einzige harte Frist und löst am Fristtag „Heute
+relevant“ aus. Ein noch nicht entschiedenes Briefing (`undecided`) wird erst am Fristtag zur
+Vorbereitung, weiter entfernte Termine erscheinen nicht.
+
+Ein zur Freigabe vorgelegtes Briefing (`in_review`, `needsBriefingApproval`) gehört der
+entscheidungsberechtigten Person – unabhängig davon, wer es zugearbeitet hat. Es folgt
+allein dem bevorstehenden Termin: am Termintag steht es in „Heute relevant“ (Rang 0), sonst
+als wichtige Ergänzung mit dem Termin als `due` („Briefing freigeben · Termin 03.12., 10:00
+Uhr“). Die zuarbeitende Person sieht es nach der Vorlage nicht mehr; der Freigabeeintrag
+ersetzt einen Vorbereitungseintrag zum selben Termin.
+
+Bei fachlich gleichwertigen Empfehlungen – gleicher Rang, gleiche Frist, gleiche
+Wichtigkeit – steht der länger bestehende Handlungsbedarf vor neueren Handlungspunkten.
+`since` trägt dafür den Beginn des Bedarfs (Anlage von Aufgabe, Vorgang oder
+Entscheidung, `updated_at` eines wartenden Vorgangs, Eingang der Rückmeldung,
+Termin der offenen Rückmeldung, Anlage einer Terminanfrage); fehlt ein belastbarer
+Zeitpunkt, sortiert der Eintrag hinter alle bekannten. Die alphabetische Reihenfolge
+entscheidet erst zuletzt.
 
 Schritt- und Endfrist werden getrennt gelesen. Der frühere Zeitpunkt zählt.
 Datumsfelder ohne Uhrzeit werden bis zum Ende des Berliner Kalendertags behandelt.
@@ -274,6 +335,20 @@ Aufgabe nur bei nachweisbarer Freigabeübergabe. Eine Frist des Vorgangs und sei
 operativer Schritt können eigenständige Handlungen sein. Eine Nachbereitung
 kann mehrere Folgeaufgaben haben. Eine gemeinsame Feedback-ID reicht daher
 allein nicht aus, um eine Aufgabe mit einer konkreten Zusage zusammenzuführen.
+
+Fehlende Terminrückmeldungen steigen mit der Wartezeit: ab drei Tagen Rang 5, ab
+sieben Tagen Rang 4, ab zehn Tagen „Heute relevant“ (Rang 2) – der Grund nennt die
+Wartezeit, eine neue Frist entsteht nicht. Bewusst als nicht erforderlich geschlossene
+Termine (`skipped`) erzeugen keine Empfehlung und werden in der Nachbereitungsliste
+getrennt als „bewusst nicht erforderlich“ geführt. Eine Rückmeldung ohne Text zählt
+weiterhin als fehlend; nur Inhalt oder die bewusste Schließung beenden die Nachfrage.
+
+Zusagen gegenüber Dritten erscheinen schon vor ihrer Frist, sobald die rechtzeitige
+Bearbeitung oder Vorbereitung beginnen muss (`needsPromisePreparation`): ab drei
+Kalendertagen vor der Zusagenfrist als wichtige Ergänzung („Zusage vorbereiten ·
+Zusagenfrist übermorgen“) mit der Frist als `due`, am Fristtag wie bisher als heute
+fällig. Ferner liegende Zusagen bleiben der normale Rückläufer-Eintrag, eine Zusage ohne
+Frist bleibt Rang 3. Eine vorhandene Folgeaufgabe ersetzt den Eintrag.
 Eilige offene Terminanfragen erscheinen für Entscheider, für die Person, die die Anfrage
 erfasst hat, und für die Person, die die Empfehlung vorbereitet hat (und damit die
 Entscheidung nachhält) – je Anfrage genau ein Eintrag. Die Eilbedürftigkeit kommt
@@ -290,27 +365,48 @@ anderen Stellen, empfiehlt die Karte ein Nachfassen erst, wenn der gespeicherte
 Nachfass-Termin (`next_action_due_at`) erreicht ist – dieselbe Frist, die der Wechsel des
 Balls vorschlägt (`DEFAULT_RESPONSE_DAYS`). Die Prüfung liegt in `isWaitingCaseFollowUp`:
 nur offene Vorgänge mit persönlicher Zuständigkeit, ohne ruhenden Ball und ohne
-Wiedervorlage; ein noch nicht fälliger oder fehlender Termin erzeugt keinen
-Handlungsbedarf, und es entstehen keine Ersatzfristen. Der Eintrag nennt, auf wen gewartet
+Wiedervorlage; ein noch nicht fälliger Termin erzeugt keinen Handlungsbedarf, und es
+entstehen keine Ersatzfristen. Fehlt der Nachfass-Termin ganz, wird das Nachfassen nach der
+üblichen Antwortzeit der Gegenstelle empfohlen (`waitingForReplyDays`: Fraktion 7, Bürger 14,
+Verwaltung und Ministerium 21 Tage seit `updated_at`) – Rang 4 ohne Frist, Grund „Wartet auf
+Verwaltung · seit 25 Tagen ohne Rückmeldung“. Der Eintrag nennt, auf wen gewartet
 wird, und bleibt wie jeder Vorgang auf einen Eintrag begrenzt.
 
 Persönliche Handlungsschritte der Redaktion stehen zusätzlich in der Liste, solange das
 Modul `module.editorial` aktiv ist: eine eigene Überarbeitung nach einem Änderungswunsch,
-eine zu entscheidende Freigabe und ein ausstehender Veröffentlichungsschritt. Zuständig ist
+eine zu entscheidende Freigabe, ein ausstehender Veröffentlichungsschritt und die
+Fertigstellung eines verbindlichen Entwurfs. Zuständig ist
 die hinterlegte verantwortliche Person, ohne Zuordnung die anlegende Person
 (`isEditorialOwner`) – dieselbe Auflösung wie beim Änderungswunsch. Offene Freigaben sieht
 nur, wer sie entscheiden darf (`canDecideApproval` aus der Rollenauflösung). Der geplante
 Veröffentlichungstermin (`scheduled_for`) ist die einzige Frist: Er rückt den Beitrag am Tag
 selbst nach „Heute relevant“ und bis zwei Tage davor in die wichtigen Ergänzungen; ein
-ferner Termin erzeugt noch keinen Handlungsbedarf, ein Beitrag in Arbeit ohne
-Änderungswunsch erscheint nicht. Je Beitrag bleibt es bei einem Eintrag; eine offene
+ferner Termin erzeugt noch keinen Handlungsbedarf.
+
+Ein eigener Entwurf oder eine eigene Idee (`editorialStepKind` → `work`) wird erst dann
+Fertigstellungsschritt, wenn der Beitrag verbindlich ist: mit geplantem Termin bis zwei Tage
+davor (heute oder überfällig Rang 0, sonst Rang 4 mit Termin) oder mit bereits erteilter
+Freigabe – dann „Freigegeben · Einplanung und Fertigstellung ausstehend“ ohne Frist.
+Unverbindliche Entwürfe und Themenideen ohne Termin und ohne Freigabe erscheinen nicht.
+
+Je Beitrag bleibt es bei einem Eintrag; eine offene
 Aufgabe zum Beitrag (Änderungswunsch, erneute Freigabe) ersetzt die Empfehlung.
+
+Ein Änderungswunsch erbt den geplanten Veröffentlichungstermin: Steht die Veröffentlichung
+heute oder überfällig an, rückt die Überarbeitung nach „Heute relevant“ – auch die
+verknüpfte Aufgabe, deren eigene Frist später liegt; der Aufgabeneintrag bleibt dabei der
+eine Eintrag zum Beitrag. Bis zwei Tage davor nennt der Grund den Termin („Veröffentlichung
+morgen, 12:00 Uhr“), ohne den Rang zu überziehen; ein ferner Termin ändert nichts.
 
 Für Briefe und Pressemitteilungen gelten dieselben Zuständigkeits- und Rangregeln wie für
 Redaktionsbeiträge (`publicationStepKind` in `src/features/publishing/todaySteps.ts`): Eine
 Rückgabe (`revision_requested`) ist die Überarbeitung der anlegenden Person mit Rang 4 und
 ohne Frist, eine offene Freigabe (`pending_approval`) gehört nur Entscheidungsberechtigten
-und bleibt ohne geplanten Termin bei Rang 5. Bei Briefen erscheint die Freigabe nur, wenn der Brief dieser Person direkt zugewiesen ist.
+und bleibt ohne geplanten Termin bei Rang 5. Eine freigegebene Pressemitteilung ohne Veröffentlichungszeitpunkt (`published_at` leer) steht als
+Veröffentlichungsschritt bei der anlegenden Person: Rang 4, ohne Frist, Ziel die
+Pressemitteilung. Erst mit gesetztem Veröffentlichungszeitpunkt verschwindet der Schritt.
+
+Bei Briefen erscheint die Freigabe nur, wenn der Brief dieser Person direkt zugewiesen ist.
 Läuft zu einem Brief eine Freigabe-Entscheidung, trägt deren Eintrag Brieftitel, Rang 5 und
 den Grund „Offene Freigabe · ohne geplanten Termin“, führt aber weiterhin auf die
 Entscheidung (`/decisions?highlight=<id>`), weil nur dort abgestimmt wird: Der Briefeditor

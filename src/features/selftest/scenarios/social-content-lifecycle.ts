@@ -62,7 +62,7 @@ export const socialContentLifecycleScenario: TestScenario = {
   steps: [
     {
       id: "today-priorities", kind: "logic",
-      label: "Heute zuerst: Überarbeitung, Freigabe und Veröffentlichung erscheinen genau einmal",
+      label: "Heute zuerst: Überarbeitung, Freigabe, Veröffentlichung und Fertigstellung erscheinen genau einmal",
       run: async () => {
         const now = new Date("2026-11-26T10:00:00+01:00");
         const context = {
@@ -91,6 +91,28 @@ export const socialContentLifecycleScenario: TestScenario = {
             responsible_user_id: "kollegin", scheduled_for: "2026-11-26T12:00:00+01:00" }),
         ] }, { ...context, canDecideApprovals: true });
 
+        const changeTask = (id: string, sourceId: string, due: string): MyWorkTask => ({
+          id, title: `Änderung gewünscht: Thema ${sourceId}`, description: null, priority: "high",
+          status: "todo", due_date: null, assigned_to: "me", user_id: "author", tenant_id: "office",
+          created_at: now.toISOString(), source_type: "social_content_item", source_id: sourceId,
+          ball_owner: "office", ball_assignee_id: "me", next_action: "Änderungswunsch umsetzen",
+          next_action_due: due,
+        });
+
+        const urgent = buildTodayPriorities({
+          editorialItems: [post("eilig", { approval_state: "rejected", scheduled_for: "2026-11-26T12:00:00+01:00" })],
+          tasks: [changeTask("task-2", "eilig", "2026-11-29")],
+        }, context);
+        const draftWork = buildTodayPriorities({ editorialItems: [
+          post("entwurfstermin", { workflow_status: "draft", scheduled_for: "2026-11-26T18:00:00+01:00" }),
+          post("freigegeben", { workflow_status: "draft", approval_state: "approved" }),
+          post("idee", { workflow_status: "idea" }),
+        ] }, context);
+        const farAway = buildTodayPriorities({
+          editorialItems: [post("spaet", { approval_state: "rejected", scheduled_for: "2026-12-10T12:00:00+01:00" })],
+          tasks: [changeTask("task-3", "spaet", "2026-11-29")],
+        }, context);
+
         const deduped = buildTodayPriorities({
           editorialItems: [post("aufgabe", { approval_state: "rejected" })],
           tasks: [{
@@ -114,13 +136,23 @@ export const socialContentLifecycleScenario: TestScenario = {
             && deciding[0].rank === 0 && deciding[0].reason.includes("Freigabe vor Veröffentlichung"),
           oneEntryPerPost: ids.length === 2 && new Set(ids).size === ids.length,
           linkedTaskWins: deduped.map(entry => entry.id).join(",") === "task:task-1",
+          urgentRevision: urgent.length === 1 && urgent[0].id === "task:task-2" && urgent[0].rank === 0
+            && urgent[0].reason === "Änderungswunsch offen · Veröffentlichung heute, 12:00 Uhr",
+          distantRevision: farAway.length === 1 && farAway[0].rank === 4
+            && !farAway[0].reason.includes("Veröffentlichung"),
+          draftWorkStep: draftWork.length === 2
+            && draftWork.some(entry => entry.id === "editorial:entwurfstermin"
+              && entry.type === "Fertigstellung" && entry.rank === 0)
+            && draftWork.some(entry => entry.id === "editorial:freigegeben" && entry.rank === 4
+              && entry.reason === "Freigegeben · Einplanung und Fertigstellung ausstehend")
+            && !draftWork.some(entry => entry.id === "editorial:idee"),
           deepLink: revision?.target.kind === "link" && revision.target.href === "/redaktion?highlight=ueberarbeitung",
         };
         const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
         return {
           ok: failed.length === 0,
           message: failed.length === 0
-            ? "Eigene Überarbeitung, entscheidbare Freigabe und fälliger Veröffentlichungsschritt stehen je Beitrag genau einmal in der Empfehlung; ferne, fremde und veröffentlichte Beiträge bleiben draußen."
+            ? "Eigene Überarbeitung, entscheidbare Freigabe und fälliger Veröffentlichungsschritt stehen je Beitrag genau einmal in der Empfehlung; ein bevorstehender Termin zieht die Überarbeitung vor, ferne, fremde und veröffentlichte Beiträge bleiben draußen."
             : `Redaktionsempfehlung weicht ab: ${failed.join(", ")}`,
           details: checks,
         };

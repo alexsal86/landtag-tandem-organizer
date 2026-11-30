@@ -409,7 +409,7 @@
       "id": "appointments.debrief",
       "subarea": "Nachbereitung",
       "name": "Nachbereitung und Büro-Feedback",
-      "description": "Sammelt Rückmeldungen aus dem Termin, zeigt offene Nachbereitungen und schließt Feedback-Erinnerungen. Nach dem Diktat können Abgeordnete Zusagen bestätigen und regelbasierte Vorschläge vor dem Versand bearbeiten. Mitarbeitende können Zusagen und Fristen in offenen Nachbereitungen ergänzen, ändern oder entfernen. Wie der Zusagen-Vorschlag ankommt, wird ohne Gesprächsinhalt gemessen: erschienene Vorschläge sowie die Ausgänge unverändert gesendet, geändert und verworfen.",
+      "description": "Sammelt Rückmeldungen aus dem Termin, zeigt offene Nachbereitungen und schließt Feedback-Erinnerungen. Nach dem Diktat können Abgeordnete Zusagen bestätigen und regelbasierte Vorschläge vor dem Versand bearbeiten. Mitarbeitende können Zusagen und Fristen in offenen Nachbereitungen ergänzen, ändern oder entfernen. Wie der Zusagen-Vorschlag ankommt, wird ohne Gesprächsinhalt gemessen: erschienene Vorschläge sowie die Ausgänge unverändert gesendet, geändert und verworfen. Fehlende Rückmeldungen werden in „Heute zuerst“ mit der Wartezeit dringlicher und lösen keine neue Frist aus; bewusst als nicht erforderlich geschlossene Termine (`skipped`) stehen dort nicht und werden in der Nachbereitungsliste getrennt von tatsächlich fehlenden geführt, eine Rückmeldung ohne Text gilt als fehlend. Zusagen gegenüber Dritten erscheinen in „Heute zuerst“ ab drei Kalendertagen vor ihrer Frist als wichtige Ergänzung mit der Frist als Bezug, fernere Zusagen bleiben normale Rückläufer.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -434,6 +434,7 @@
         "src/features/appointments/briefing/officeFeedbackPromiseHintStats.ts"
       ],
       "unitTests": [
+        "src/features/appointments/briefing/officeDebriefInbox.test.ts",
         "src/features/appointments/briefing/officeFeedbackPromises.test.ts",
         "src/features/appointments/briefing/officeFeedbackPromiseHintStats.test.ts"
       ],

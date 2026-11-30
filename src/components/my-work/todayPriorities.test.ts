@@ -69,6 +69,42 @@ describe("Heute zuerst", () => {
       { ...context, now: new Date("2026-11-26T23:00:00Z") })?.id).toBe("task:resume");
   });
 
+  it("prepares an appointment as soon as the briefing effort needs the lead time", () => {
+    const appointment = (fields: Record<string, unknown> = {}) => ({ id: "dossier", title: "Dossier",
+      start_time: "2026-12-03T10:00:00+01:00", briefing_due_at: null, briefing_assignee_id: "me",
+      briefing_status: "assigned", briefing_depth: "full", ...fields });
+    const [entry] = buildTodayPriorities({ briefings: [appointment()] }, context);
+    expect(entry).toMatchObject({ id: "briefing:dossier", type: "Briefing", rank: 4,
+      due: { day: "2026-12-03", label: "Termin" } });
+    expect(entry.reason).toBe("Dossier vorbereiten · Termin 03.12., 10:00 Uhr");
+    expect(buildTodayPriorities({ briefings: [appointment({ briefing_depth: "compact" })] }, context)).toEqual([]);
+    expect(buildTodayPriorities({ briefings: [appointment({ start_time: "2026-12-10T10:00:00+01:00" })] }, context)).toEqual([]);
+    expect(buildTodayPriorities({ briefings: [appointment({ briefing_status: "undecided" })] }, context)).toEqual([]);
+
+    const [compact] = buildTodayPriorities({ briefings: [appointment({ briefing_depth: "compact", start_time: "2026-11-28T10:00:00+01:00" })] }, context);
+    expect(compact).toMatchObject({ rank: 4 });
+    expect(compact.reason).toBe("Kurzbriefing vorbereiten · Termin übermorgen, 10:00 Uhr");
+    const [dueToday] = buildTodayPriorities({ briefings: [appointment({ briefing_depth: "compact", briefing_due_at: "2026-11-26T12:00:00+01:00" })] }, context);
+    expect(dueToday).toMatchObject({ rank: 0, due: { day: "2026-11-26", label: "Briefingfrist" } });
+  });
+
+  it("zeigt zur Freigabe vorgelegte Briefings den Entscheidern nach dem Termin", () => {
+    const submitted = { id: "freigabe", title: "Dossier", start_time: "2026-11-26T16:00:00+01:00",
+      briefing_due_at: null, briefing_assignee_id: "author", briefing_status: "in_review", briefing_depth: "full" };
+    const decider = { ...context, canDecideApprovals: true };
+    const [today] = buildTodayPriorities({ briefings: [submitted] }, decider);
+    expect(today).toMatchObject({ id: "briefing:freigabe", type: "Freigabe", rank: 0,
+      due: { day: "2026-11-26", label: "Termin" } });
+    expect(today.reason).toBe("Briefing freigeben · Termin heute, 16:00 Uhr");
+    // Nach der Vorlage liegt der Ball beim Entscheider, nicht mehr bei der Zuarbeit.
+    expect(buildTodayPriorities({ briefings: [submitted] }, { ...context, userId: "author" })).toEqual([]);
+    expect(buildTodayPriorities({ briefings: [submitted] }, context)).toEqual([]);
+    const [later] = buildTodayPriorities({ briefings: [{ ...submitted, start_time: "2026-12-03T10:00:00+01:00" }] }, decider);
+    expect(later).toMatchObject({ rank: 4, due: { day: "2026-12-03" } });
+    expect(later.reason).toBe("Briefing freigeben · Termin 03.12., 10:00 Uhr");
+    expect(buildTodayPriorities({ briefings: [{ ...submitted, start_time: "2026-11-25T10:00:00+01:00" }] }, decider)).toEqual([]);
+  });
+
   it("deduplicates a briefing shadow task, keeps its earlier real deadline and keeps independent tasks", () => {
     const result = buildTodayPriorities({ briefings: [briefing], tasks: [
       task("shadow", { source_type: "appointment_briefing", source_id: briefing.id, due_date: "2026-11-26T13:00:00+01:00" }),
@@ -85,7 +121,7 @@ describe("Heute zuerst", () => {
       { ...decision, task_id: "blocked" }, { ...decision, id: "regular", task_id: "different" },
       { ...decision, id: "answered", hasResponded: true },
     ] }, context);
-    expect(result.map(entry => entry.id)).toEqual(["decision:vote", "task:different", "decision:regular"]);
+    expect(result.map(entry => entry.id)).toEqual(["decision:vote", "decision:regular", "task:different"]);
     expect(result[0].rank).toBe(0);
     expect(result[0].reason).toContain("überfällig");
     expect(buildTodayPriorities({ tasks: [task("blocked", { ...fields, due_date: null })],
@@ -108,6 +144,22 @@ describe("Heute zuerst", () => {
     ]);
   });
 
+  it("hebt ausdrücklich als dringend gekennzeichnete Aufgaben unabhängig von der Frist nach „Heute relevant“", () => {
+    const result = buildTodayPriorities({ tasks: [
+      task("ohne", { priority: "urgent" }),
+      task("heute", { priority: "urgent", due_date: "2026-11-26" }),
+      task("spaeter", { priority: "urgent", due_date: "2026-12-10" }),
+      task("normal-spaeter", { due_date: "2026-12-10" }),
+    ] }, context);
+    const byId = new Map(result.map(entry => [entry.id, entry]));
+    expect(byId.get("task:ohne")).toMatchObject({ rank: 2, group: "today", reason: "Dringend · ohne Frist" });
+    expect(byId.get("task:heute")).toMatchObject({ rank: 0, group: "today", due: { day: "2026-11-26" } });
+    expect(byId.get("task:spaeter")).toMatchObject({ rank: 2, group: "today",
+      due: { day: "2026-12-10", label: "Endfrist" } });
+    expect(byId.get("task:spaeter")?.reason).toBe("Dringend · Endfrist 10.12.");
+    expect(byId.get("task:normal-spaeter")).toMatchObject({ rank: 7, group: "additional" });
+  });
+
   it("counts an unseen nudge as waiting work and leaves a seen nudge in the regular band", () => {
     const nudged = task("nudged", { ball_owner: "deputy", ball_assignee_id: "me", nudged_at: "2026-11-25T08:00:00Z" });
     expect(buildTodayPriorities({ tasks: [nudged] }, context)[0])
@@ -116,11 +168,61 @@ describe("Heute zuerst", () => {
       .toMatchObject({ rank: 7, due: undefined, reason: "Dir zugewiesen" });
   });
 
-  it("keeps a decision marked as important above the plain reminder without a deadline", () => {
+  it("hebt persönliche Handlungen, auf die andere warten, in die wichtigen Ergänzungen", () => {
     const plain = buildTodayPriorities({ decisions: [decision] }, context);
-    expect(plain[0]).toMatchObject({ rank: 7, due: undefined, reason: "Deine Antwort steht aus" });
+    expect(plain[0]).toMatchObject({ rank: 5, group: "additional", due: undefined,
+      reason: "Andere warten auf deine Antwort" });
+    // Ohne wartende Stelle bleibt eine einfache Zuweisung hinten.
+    expect(buildTodayPriorities({ tasks: [task("plain")] }, context)[0].rank).toBe(7);
     const flagged = buildTodayPriorities({ decisions: [{ ...decision, priority: 1 }] }, context);
     expect(flagged[0]).toMatchObject({ rank: 4, due: undefined, reason: "Als wichtig markiert · ohne Frist" });
+  });
+
+  it("empfiehlt das Nachfassen in eigenen Entscheidungen erst nach der üblichen Antwortzeit", () => {
+    const own = { ...decision, id: "eigene", isCreator: true, isParticipant: false, hasResponded: true,
+      created_at: "2026-11-16T09:00:00+01:00", pendingCount: 2 };
+    const [entry] = buildTodayPriorities({ decisions: [own] }, context);
+    expect(entry).toMatchObject({ id: "decision:eigene", type: "Nachfassen", rank: 4,
+      reason: "Wartet auf Antworten · seit 10 Tagen offen" });
+    expect(entry.due).toBeUndefined();
+    expect(buildTodayPriorities({ decisions: [{ ...own, created_at: "2026-11-24T09:00:00+01:00" }] }, context)).toEqual([]);
+    expect(buildTodayPriorities({ decisions: [{ ...own, pendingCount: 0 }] }, context)).toEqual([]);
+    expect(buildTodayPriorities({ decisions: [{ ...own, response_deadline: "2026-12-10T12:00:00+01:00" }] }, context)).toEqual([]);
+
+    const [dueToday] = buildTodayPriorities({ decisions: [{ ...own, response_deadline: "2026-11-26T12:00:00+01:00" }] }, context);
+    expect(dueToday).toMatchObject({ id: "decision:eigene", rank: 0, due: { day: "2026-11-26" } });
+    expect(dueToday.reason).toContain("Antwortfrist heute");
+  });
+
+  it("zeigt das Ergebnis einer eigenen Entscheidung, solange die Folgeaufgabe fehlt", () => {
+    const own = { ...decision, id: "ergebnis", isCreator: true, isParticipant: false, hasResponded: true,
+      status: "active", task_id: null, outcomeReady: true, decisive: true, hasFollowUpTask: false };
+    const [entry] = buildTodayPriorities({ decisions: [own] }, context);
+    expect(entry).toMatchObject({ id: "decision:ergebnis", type: "Umsetzung", rank: 4,
+      reason: "Ergebnis liegt vor · Aufgabe aus der Entscheidung erstellen" });
+    expect(entry.due).toBeUndefined();
+    expect(buildTodayPriorities({ decisions: [{ ...own, hasFollowUpTask: true }] }, context)).toEqual([]);
+    expect(buildTodayPriorities({ decisions: [{ ...own, task_id: "task" }] }, context)).toEqual([]);
+    expect(buildTodayPriorities({ decisions: [{ ...own, decisive: false }] }, context)).toEqual([]);
+    expect(buildTodayPriorities({ decisions: [{ ...own, outcomeReady: false }] }, context)).toEqual([]);
+  });
+
+  it("steigert fehlende Terminrückmeldungen mit der Wartezeit und ignoriert bewusste Skips", () => {
+    const event = (id: string, starts_at: string, fields: Record<string, unknown> = {}) =>
+      ({ id, title: id, starts_at, deputy_name: null, is_external: false, ...fields });
+    const result = buildTodayPriorities({ missing: [
+      event("frisch", "2026-11-24T12:00:00+01:00"),
+      event("woche", "2026-11-18T12:00:00+01:00"),
+      event("lange", "2026-11-15T12:00:00+01:00"),
+      event("bewusst", "2026-11-10T12:00:00+01:00", { feedback_status: "skipped" }),
+    ] }, context);
+    expect(result.map(entry => [entry.id, entry.rank])).toEqual([
+      ["follow-up:appointment:lange", 2],
+      ["follow-up:appointment:woche", 4],
+      ["follow-up:appointment:frisch", 6],
+    ]);
+    expect(result[0].reason).toBe("Seit 11 Tagen ohne Rückmeldung");
+    expect(result.every(entry => !entry.due)).toBe(true);
   });
 
   it("ranks open planning steps by the upcoming event even without an own deadline", () => {
@@ -142,6 +244,25 @@ describe("Heute zuerst", () => {
     ]);
     expect(result[0].title).toBe("today · Bürgerdialog");
     expect(result[0].target).toEqual({ kind: "link", href: "/eventplanning/plan" });
+    const [waitingForOthers] = buildTodayPriorities({ planningSteps: [
+      { id: "wartet", planningId: "plan", planningTitle: "Bürgerdialog", title: "wartet",
+        eventDate: "2026-12-10T18:00:00+01:00", othersWaiting: true },
+    ] }, context);
+    expect(waitingForOthers).toMatchObject({ rank: 5, due: { day: "2026-12-10" } });
+  });
+
+  it("berücksichtigt die fachlich geplante Vorlaufzeit umfangreicher Vorbereitungsschritte", () => {
+    const step = (id: string, relativeDueDays: number | null, eventDate = "2026-12-20T18:00:00+01:00") =>
+      ({ id, planningId: "plan", planningTitle: "Bürgerdialog", title: id, eventDate, relativeDueDays });
+    const [early] = buildTodayPriorities({ planningSteps: [step("einladungen", -30)] }, context);
+    expect(early).toMatchObject({ id: "planning:einladungen", rank: 0,
+      due: { day: "2026-11-20", label: "Vorbereitung" } });
+    expect(early.reason).toBe("Vorbereitung überfällig · 20.11.");
+    const [soon] = buildTodayPriorities({ planningSteps: [step("technik", -3, "2026-12-01T18:00:00+01:00")] }, context);
+    expect(soon).toMatchObject({ rank: 4, due: { day: "2026-11-28", label: "Vorbereitung" } });
+    expect(soon.reason).toBe("Vorbereitung übermorgen");
+    const [unplanned] = buildTodayPriorities({ planningSteps: [step("einladungen", null)] }, context);
+    expect(unplanned).toMatchObject({ rank: 7, due: { day: "2026-12-20", label: "Veranstaltung" } });
   });
 
   it("keeps one recommendation when a timeline deadline already covers the planning step", () => {
@@ -160,6 +281,9 @@ describe("Heute zuerst", () => {
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({ rank: 1, target: { href: expect.stringContaining("folderEntry=letter%3Aletter") } });
     expect(buildTodayPriorities({ folder, decisions: [{ ...decision, hasResponded: true }] }, context)).toEqual([]);
+    // Ein Protokoll im Freigabeworkflow wartet ebenfalls auf diese Person.
+    const protocol = buildTodayPriorities({ folder: [{ id: "protokoll", title: "Protokoll", type: "protocol" as const }] }, context);
+    expect(protocol[0]).toMatchObject({ rank: 5, type: "Freigabe" });
   });
 
   it("keeps an old obligation urgent and merges a case step’s timestamp without merging its end obligation", () => {
@@ -178,6 +302,24 @@ describe("Heute zuerst", () => {
         task("separate", { source_type: "appointment_feedback", source_id: report.id, next_action: "Aktenablage" })],
     }, context);
     expect(result.map(entry => [entry.id, entry.rank])).toEqual([["task:commitment", 0], ["task:separate", 7]]);
+  });
+
+  it("nimmt Zusagen bereits im Vorlauf vor ihrer Frist als Handlung auf", () => {
+    const promises = (id: string, due_on: string | null) => ({ ...report, id, promise: "Unterlagen schicken", due_on });
+    const result = buildTodayPriorities({ reports: [
+      promises("heute", "2026-11-26"),
+      promises("bald", "2026-11-28"),
+      promises("spaeter", "2026-12-05"),
+      promises("ohne", null),
+    ] }, context);
+    expect(result.map(entry => [entry.id, entry.type, entry.rank])).toEqual([
+      ["report:heute", "Zusage", 0],
+      ["report:ohne", "Zusage", 3],
+      ["report:bald", "Zusage", 4],
+      ["report:spaeter", "Rückläufer", 5],
+    ]);
+    expect(result[2]).toMatchObject({ due: { day: "2026-11-28", label: "Zusagenfrist" } });
+    expect(result[2].reason).toBe("Zusage vorbereiten · Zusagenfrist übermorgen");
   });
 
   it("places an urgent appointment request next to the other handlungs, but only for the responsible person", () => {
@@ -229,6 +371,18 @@ describe("Heute zuerst", () => {
     expect(collapsed.hiddenUrgentCount).toBe(Math.max(0, count - 7));
     const expanded = selectTodayPriorities(list, true);
     expect([...expanded.today, ...expanded.additional]).toEqual(list);
+  });
+
+  it("bevorzugt bei gleichem Rang den länger bestehenden Bedarf und nutzt das Alphabet zuletzt", () => {
+    const result = buildTodayPriorities({ tasks: [
+      task("neu", { title: "Alpha", created_at: "2026-11-25T09:00:00+01:00" }),
+      task("alt", { title: "Zebra", created_at: "2026-11-10T09:00:00+01:00" }),
+      task("gleich-alt", { title: "Anfang", created_at: "2026-11-10T09:00:00+01:00" }),
+    ] }, context);
+    expect(result.map(entry => entry.id)).toEqual(["task:gleich-alt", "task:alt", "task:neu"]);
+    const unknown = buildTodayPriorities({ tasks: [task("alt", { title: "Zebra", created_at: "2026-11-10T09:00:00+01:00" })],
+      decisions: [{ ...decision, id: "ohne", title: "Aaa" }, { ...decision, id: "neu", title: "Zzz", created_at: "2026-11-25T09:00:00+01:00" }] }, context);
+    expect(unknown.map(entry => entry.id)).toEqual(["decision:neu", "decision:ohne", "task:alt"]);
   });
 
   it("does not pad and yields the same task order for consumers of the shared comparator", () => {

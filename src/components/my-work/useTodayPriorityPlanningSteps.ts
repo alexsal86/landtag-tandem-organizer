@@ -14,7 +14,7 @@ const PLANNING_STEP_SELECT = `
   confirmed_date,
   is_archived,
   is_completed,
-  event_planning_checklist_items (id, title, is_completed, type)
+  event_planning_checklist_items (id, title, is_completed, type, relative_due_days)
 `;
 
 type CollaborationRow = {
@@ -28,9 +28,12 @@ const first = <T,>(value: T | T[] | null | undefined): T | null => {
 };
 
 /**
- * Offene Checklistenpunkte der eigenen und der bearbeitbaren Veranstaltungsplanungen.
- * Die Abfrage bleibt auf Leitung und Mitwirkung mit Bearbeitungsrecht beschränkt, weil
- * nur diese Personen die Punkte tatsächlich verantworten.
+ * Offene Checklistenpunkte, für die die Person tatsächlich verantwortlich ist: Leitung der
+ * Planung oder eine offene Unteraufgabe genau dieses Punktes. Allgemeines Bearbeitungsrecht
+ * an einer Planung reicht nicht, sonst bekämen alle Mitwirkenden sämtliche offenen Punkte
+ * empfohlen; sie sehen die Planung weiterhin, aber ohne persönliche Empfehlung. Offene
+ * Unteraufgaben anderer Personen an einem Punkt zeigen zusätzlich, dass sie auf dessen
+ * Erledigung warten.
  */
 export function useTodayPriorityPlanningSteps(userId?: string, tenantId?: string) {
   const query = useQuery({
@@ -53,20 +56,40 @@ export function useTodayPriorityPlanningSteps(userId?: string, tenantId?: string
       if (own.error) throw own.error;
       if (collaborations.error) throw collaborations.error;
 
-      const editablePlanningIds = new Set<string>();
       const plannings: PlanningStepPlanning[] = [];
       for (const planning of (own.data ?? []) as unknown as PlanningStepPlanning[]) {
         if (!planning) continue;
-        editablePlanningIds.add(planning.id);
         plannings.push(planning);
       }
       for (const row of (collaborations.data ?? []) as unknown as CollaborationRow[]) {
         const planning = first(row.event_plannings);
         if (!planning) continue;
-        editablePlanningIds.add(planning.id);
         plannings.push(planning);
       }
-      return openPlanningSteps(plannings, editablePlanningIds, userId!);
+      const itemIds = [...new Set(plannings.flatMap(planning =>
+        (planning.event_planning_checklist_items ?? []).map(item => item.id)))];
+      let responsibleItemIds = new Set<string>();
+      let waitingItemIds = new Set<string>();
+      if (itemIds.length > 0) {
+        const [assigned, others] = await Promise.all([
+          supabase.from("planning_item_subtasks")
+            .select("planning_item_id")
+            .eq("assigned_to", userId!)
+            .eq("is_completed", false)
+            .in("planning_item_id", itemIds),
+          supabase.from("planning_item_subtasks")
+            .select("planning_item_id")
+            .not("assigned_to", "is", null)
+            .neq("assigned_to", userId!)
+            .eq("is_completed", false)
+            .in("planning_item_id", itemIds),
+        ]);
+        if (assigned.error) throw assigned.error;
+        if (others.error) throw others.error;
+        responsibleItemIds = new Set((assigned.data ?? []).map(row => row.planning_item_id));
+        waitingItemIds = new Set((others.data ?? []).map(row => row.planning_item_id));
+      }
+      return openPlanningSteps(plannings, userId!, responsibleItemIds, waitingItemIds);
     },
   });
 

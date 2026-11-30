@@ -16,7 +16,7 @@ export interface EditorialItem {
   created_by?: string | null;
 }
 
-export type EditorialStepKind = "revision" | "approval" | "publish";
+export type EditorialStepKind = "revision" | "approval" | "publish" | "work";
 
 export interface EditorialStepOptions {
   /** Profil-ID der angemeldeten Person im aktiven Team. */
@@ -41,9 +41,11 @@ export function isEditorialOwner(item: EditorialItem, profileId?: string | null)
 
 /**
  * Genau ein Handlungsschritt je Beitrag, in der Reihenfolge Überarbeitung →
- * Freigabe → Veröffentlichung. Veröffentlichte Beiträge, fremde Zuständigkeiten
- * und Freigaben ohne Entscheidungsrecht bleiben draußen; ein Beitrag in Arbeit
- * ohne Änderungswunsch erzeugt keinen Handlungsbedarf.
+ * Freigabe → Veröffentlichung → Fertigstellung. Veröffentlichte Beiträge, fremde
+ * Zuständigkeiten und Freigaben ohne Entscheidungsrecht bleiben draußen. Ein Entwurf
+ * oder eine Idee wird erst dann Arbeit, wenn er verbindlich ist: mit geplantem
+ * Veröffentlichungstermin oder mit erteilter Freigabe. Unverbindliche Entwürfe und
+ * Themenideen erzeugen keinen Handlungsbedarf.
  */
 export function editorialStepKind(
   item: EditorialItem,
@@ -53,5 +55,7 @@ export function editorialStepKind(
   if (item.approval_state === "rejected" && isEditorialOwner(item, profileId)) return "revision";
   if (item.approval_state === "pending_approval" && canDecideApprovals) return "approval";
   if (item.workflow_status === "scheduled" && isEditorialOwner(item, profileId)) return "publish";
+  if (isEditorialOwner(item, profileId) && !item.workflow_status?.match(/^(approval|scheduled)$/)
+    && (item.scheduled_for || item.approval_state === "approved")) return "work";
   return null;
 }

@@ -22,28 +22,33 @@ export function usePendingBriefings(enabled = true) {
     queryFn: async () => {
       const now = new Date();
       const { data, error } = await supabase.from("appointments")
-        .select("id,title,start_time,briefing_status,briefing_assignee_id,briefing_due_at,status")
+        .select("id,title,start_time,briefing_status,briefing_assignee_id,briefing_due_at,briefing_depth,status")
         .eq("tenant_id", currentTenant!.id)
-        .in("briefing_status", ["undecided", "assigned"])
+        .in("briefing_status", ["undecided", "assigned", "in_review"])
         .gt("start_time", now.toISOString())
-        .or(`briefing_assignee_id.eq.${user!.id},briefing_assignee_id.is.null`)
+        // Zur Freigabe vorgelegte Briefings gehören den Entscheidern, unabhängig von der Zuarbeit.
+        .or(`briefing_assignee_id.eq.${user!.id},briefing_assignee_id.is.null,briefing_status.eq.in_review`)
         .order("start_time");
       if (error) throw error;
+      // Alle offenen Briefings bleiben verfügbar; „Heute zuerst“ wendet den Vorlauf und die
+      // Freigabezuständigkeit an, der Hinweis unten nur die 24-Stunden-Regel.
       return (data ?? []).filter(appointment =>
-        appointment.status !== "cancelled" && appointment.status !== "canceled"
-        && needsBriefingReminder(appointment, user!.id, now));
+        appointment.status !== "cancelled" && appointment.status !== "canceled");
     },
   });
 }
 
 export function PendingBriefingNotice() {
   const [editing, setEditing] = useState<{ id: string; title: string } | null>(null);
+  const { user } = useAuth();
   const { data = [], isError } = usePendingBriefings();
+  const reminders = data.filter(appointment =>
+    !!user?.id && needsBriefingReminder(appointment, user.id, new Date()));
 
   return (
     <>
       {isError && <p role="status" className="text-sm text-destructive">Briefing-Hinweise konnten nicht geladen werden.</p>}
-      {data.map(appointment => (
+      {reminders.map(appointment => (
         <div key={appointment.id} role="status" className="animate-drop flex flex-wrap items-center gap-2 rounded-xl bg-[#fdeeee] px-3 py-2">
           <AlertTriangle className="h-4 w-4 shrink-0 text-[#ff4b55]" aria-hidden="true" />
           <p className="min-w-0 flex-1 text-sm leading-5 text-[#283342]">

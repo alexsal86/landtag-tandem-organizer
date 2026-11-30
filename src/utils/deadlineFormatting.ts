@@ -53,21 +53,6 @@ export function getDeadlineContextLabel(type: DeadlineKind): string {
   return TYPE_CONTEXT_LABEL[type];
 }
 
-/**
- * Veranstaltungsfristen sind eine persönliche Aktion, wenn die Person die Planung
- * führt oder mit Bearbeitungsrecht mitwirkt. Nur lesende Mitwirkende sehen sie
- * ausschließlich im allgemeinen Fristen-Widget.
- */
-export function isPersonalEventDeadline(
-  planning: { id?: string | null; user_id?: string | null } | null | undefined,
-  editablePlanningIds: ReadonlySet<string>,
-  userId: string,
-): boolean {
-  if (!planning) return false;
-  if (planning.user_id === userId) return true;
-  return Boolean(planning.id && editablePlanningIds.has(planning.id));
-}
-
 export const DEADLINE_STATUS_BAR_CLASS: Record<DeadlineStatus, string> = {
   overdue: 'bg-destructive',
   today: 'bg-palette-amber',

@@ -1,4 +1,5 @@
 // Pure rules for appointment briefings (decide need → assign → review → approve).
+import { berlinDaysSince } from "@/utils/berlinDate";
 export type BriefingStatus = "undecided" | "none" | "assigned" | "in_review" | "approved" | "completed";
 export type BriefingAction = "submit" | "approve" | "return";
 
@@ -39,6 +40,51 @@ export function suggestBriefingDue(appointmentStart: Date, now: Date = new Date(
   d.setHours(12, 0, 0, 0);
   if (d.getTime() < now.getTime()) return new Date(Math.min(appointmentStart.getTime(), now.getTime() + 3600_000));
   return d;
+}
+
+/** Vorlauf für die Briefing-Vorbereitung in Kalendertagen: ein Dossier braucht mehr Anlauf. */
+export const BRIEFING_PREPARATION_DAYS = { full: 7, compact: 3 } as const;
+
+export type BriefingPreparationDepth = keyof typeof BRIEFING_PREPARATION_DAYS;
+
+export function briefingPreparationDepth(depth: string | null | undefined): BriefingPreparationDepth {
+  return depth === "full" ? "full" : "compact";
+}
+
+/** Bezeichnung des Aufwands im Grund der Empfehlung. */
+export function briefingPreparationLabel(depth: string | null | undefined): string {
+  return briefingPreparationDepth(depth) === "full" ? "Dossier" : "Kurzbriefing";
+}
+
+/**
+ * Vorbereitung lohnt sich, sobald der Termin im Vorlauf seiner Briefing-Tiefe liegt –
+ * nicht erst 24 Stunden vor der Frist. Eine gespeicherte Briefingfrist bleibt die harte
+ * Frist und löst die Vorbereitung unabhängig vom Vorlauf aus.
+ */
+export function needsBriefingPreparation(
+  appointment: { start_time: string; briefing_due_at?: string | null; briefing_depth?: string | null },
+  now: Date = new Date(),
+): boolean {
+  const start = Date.parse(appointment.start_time);
+  if (!Number.isFinite(start) || start <= now.getTime()) return false;
+  const due = Date.parse(appointment.briefing_due_at ?? "");
+  if (Number.isFinite(due) && due <= now.getTime()) return true;
+  const lead = BRIEFING_PREPARATION_DAYS[briefingPreparationDepth(appointment.briefing_depth)];
+  return -berlinDaysSince(new Date(start), now) <= lead;
+}
+
+/**
+ * Ein zur Freigabe vorgelegtes Briefing gehört der entscheidungsberechtigten Person:
+ * Die zuarbeitende Person hat den Ball abgegeben. Maßgeblich ist der bevorstehende
+ * Termin, nicht die Briefingfrist.
+ */
+export function needsBriefingApproval(
+  appointment: { briefing_status?: string | null; start_time: string },
+  now: Date = new Date(),
+): boolean {
+  if (asBriefingStatus(appointment.briefing_status) !== "in_review") return false;
+  const start = Date.parse(appointment.start_time);
+  return Number.isFinite(start) && start > now.getTime();
 }
 
 export const BRIEFING_HORIZON_DAYS = 14;

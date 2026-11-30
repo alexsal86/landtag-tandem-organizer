@@ -58,8 +58,9 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `event-planning-lifecycle` | `create-contact` | Ansprechpartner anlegen | db | — |
 | `event-planning-lifecycle` | `create-checklist` | Checkliste mit social_media + rsvp Items | db | — |
 | `event-planning-lifecycle` | `create-timeline` | Timeline-Zuweisung für erstes Item | db | — |
-| `event-planning-lifecycle` | `deadline-personal-action` | Veranstaltungsfrist zählt für Leitung und Bearbeitung, nicht für Lesende | logic | — |
+| `event-planning-lifecycle` | `deadline-personal-action` | Checklistenpunkte zählen für Leitung und zugewiesene Personen, nicht für bloßes Bearbeitungsrecht | logic | — |
 | `event-planning-lifecycle` | `today-planning-steps` | Offene Checklistenpunkte folgen dem Veranstaltungstermin, ohne doppelt zu erscheinen | logic | — |
+| `event-planning-lifecycle` | `planning-preparation-lead` | Veranstaltungsvorbereitung: fachliche Vorlaufzeit macht umfangreiche Schritte früher relevant | logic | — |
 | `event-planning-lifecycle` | `verify` | Vollständigkeit prüfen | db | — |
 | `poll-lifecycle` | `create-poll` | Abstimmung mit Slots und Teilnehmern anlegen | db | — |
 | `poll-lifecycle` | `confirm-winner` | Gewinner-Slot übernehmen (idempotent, genau ein Termin) | db | — |
@@ -121,7 +122,7 @@ Plant Veranstaltungen mit Terminen, Checklisten, Rednern, Dokumenten, Beteiligte
 - Keine.
 
 ### `events.checklist` — Veranstaltungs-Checkliste und Aufgaben
-Führt Checklistenpunkte und Aktionen je Veranstaltung und protokolliert deren Ausführung.
+Führt Checklistenpunkte und Aktionen je Veranstaltung und protokolliert deren Ausführung. Die fachlich geplante Vorlaufzeit eines Punktes (`relative_due_days`, negativ = Tage vor dem Termin) bestimmt, ab wann „Heute zuerst“ den offenen Vorbereitungsschritt empfiehlt; ein umfangreicher Schritt kann so bereits deutlich vor der Veranstaltung relevant werden.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -146,6 +147,7 @@ Führt Checklistenpunkte und Aktionen je Veranstaltung und protokolliert deren A
 **Nachweise im Quellcode**
 
 - src/features/event-planning/components/EventPlanningView.tsx
+- src/features/event-planning/todaySteps.ts
 
 **Bekannte Einschränkungen**
 

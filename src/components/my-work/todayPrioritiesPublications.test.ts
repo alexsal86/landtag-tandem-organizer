@@ -45,6 +45,25 @@ describe("Briefe und Pressemitteilungen in „Heute zuerst“", () => {
     }, context)).toEqual([]);
   });
 
+  it("zeigt die Veröffentlichung einer freigegebenen Pressemitteilung der anlegenden Person", () => {
+    const [entry] = buildTodayPriorities({
+      publications: [doc("press", "freigegeben", { status: "approved", created_by: "me" })],
+    }, context);
+    expect(entry).toMatchObject({
+      id: "press:freigegeben", type: "Veröffentlichung", rank: 4, group: "additional",
+      reason: "Freigegeben · Veröffentlichung ausstehend", action: "Öffnen",
+    });
+    expect(entry.due).toBeUndefined();
+    expect(entry.target.kind === "link" && entry.target.href).toBe("/documents?tab=press&press=freigegeben");
+
+    expect(buildTodayPriorities({
+      publications: [doc("press", "fremd", { status: "approved", created_by: "kollegin" })],
+    }, decider)).toEqual([]);
+    expect(buildTodayPriorities({
+      publications: [doc("press", "erschienen", { status: "approved", created_by: "me", published_at: "2026-11-26T09:00:00+01:00" })],
+    }, context)).toEqual([]);
+  });
+
   it("führt die Briefrückgabe auf den Brief selbst", () => {
     const [entry] = buildTodayPriorities({
       publications: [doc("letter", letterId, { status: "revision_requested", created_by: "me" })],
@@ -95,7 +114,7 @@ describe("Briefe und Pressemitteilungen in „Heute zuerst“", () => {
       decisions: [vote()],
     }, decider);
     expect(entries.map((entry) => entry.id)).toEqual(["decision:vote"]);
-    expect(entries[0]).toMatchObject({ type: "Entscheidung", title: "Brief freigeben", reason: "Deine Antwort steht aus" });
+    expect(entries[0]).toMatchObject({ type: "Entscheidung", title: "Brief freigeben", reason: "Andere warten auf deine Antwort" });
   });
 
   it("lässt die Entscheidung stehen, wenn die Person sie nicht entscheiden darf", () => {

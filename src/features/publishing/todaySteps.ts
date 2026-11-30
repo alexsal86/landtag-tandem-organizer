@@ -18,9 +18,11 @@ export interface PublicationItem {
   submitted_to_user?: string | null;
   /** Offene Freigabe-Entscheidung, die genau diesen Brief betrifft. */
   approval_decision_id?: string | null;
+  /** Zeitpunkt der Veröffentlichung; eine freigegebene Pressemitteilung ohne ihn wartet noch. */
+  published_at?: string | null;
 }
 
-export type PublicationStepKind = "revision" | "approval";
+export type PublicationStepKind = "revision" | "approval" | "publish";
 
 export interface PublicationStepOptions {
   /** Login-ID der angemeldeten Person; `created_by` trägt dieselbe ID. */
@@ -55,12 +57,17 @@ export function isPublicationOwner(item: PublicationItem, userId?: string | null
  * einen Statuswechsel, der die Entscheidung offen ließe. Deshalb erscheint ein Brief
  * als Freigabe nur, wenn er dieser Person direkt zugewiesen ist und keine offene
  * Entscheidung dazu läuft – die Entscheidung bleibt der einzige Weg zum Abstimmen.
+ * Eine freigegebene Pressemitteilung ohne Veröffentlichungszeitpunkt ist der
+ * Veröffentlichungsschritt der anlegenden Person; einen eigenen Termin gibt es nicht.
  */
 export function publicationStepKind(
   item: PublicationItem,
   { userId, canDecideApprovals, hasOpenApprovalDecision }: PublicationStepOptions,
 ): PublicationStepKind | null {
   if (item.status === "revision_requested" && isPublicationOwner(item, userId)) return "revision";
+  if (item.kind === "press" && item.status === "approved" && !item.published_at && isPublicationOwner(item, userId)) {
+    return "publish";
+  }
   if (item.status !== "pending_approval" || !canDecideApprovals) return null;
   if (item.kind === "letter") {
     return item.submitted_to_user === userId && !hasOpenApprovalDecision ? "approval" : null;

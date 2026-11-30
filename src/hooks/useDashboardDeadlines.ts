@@ -1,7 +1,8 @@
 import { isPersonalCaseAction } from "@/features/cases/items/ball";
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { groupDeadlineItems, isPersonalEventDeadline } from '@/utils/deadlineFormatting';
+import { groupDeadlineItems } from '@/utils/deadlineFormatting';
+import { isResponsiblePlanningItem } from '@/features/event-planning/todaySteps';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useTenant } from '@/hooks/useTenant';
@@ -48,7 +49,7 @@ type DecisionDeadlineRow = Pick<
 >;
 type CaseActionDeadlineRow = Pick<
   Tables<'case_items'>,
-  'id' | 'subject' | 'next_action_label' | 'next_action_due_at' | 'next_action_assignee_id' | 'owner_user_id' | 'user_id' | 'ball_owner' | 'status'
+  'id' | 'subject' | 'next_action_label' | 'next_action_due_at' | 'next_action_assignee_id' | 'owner_user_id' | 'user_id' | 'ball_owner' | 'status' | 'priority'
 >;
 
 interface DeadlineFetchResult {
@@ -138,7 +139,7 @@ const fetchDeadlineItems = async (userId: string, tenantId?: string): Promise<De
     ),
     loadDeadlineSource<CaseActionDeadlineRow>(
       tenantId
-        ? supabase.from('case_items').select('id, subject, next_action_label, next_action_due_at, next_action_assignee_id, owner_user_id, user_id, ball_owner, status')
+        ? supabase.from('case_items').select('id, subject, next_action_label, next_action_due_at, next_action_assignee_id, owner_user_id, user_id, ball_owner, status, priority')
             .eq('tenant_id', tenantId)
             .not('next_action_due_at', 'is', null)
             .not('status', 'in', '(erledigt,archiviert)')
@@ -168,23 +169,24 @@ const fetchDeadlineItems = async (userId: string, tenantId?: string): Promise<De
   const planningDeadlines = collect(planningDeadlinesRes, 'Veranstaltungen');
   const caseActions = collect(caseActionsRes, 'Nächste Schritte');
 
-  // Mitwirkende mit Bearbeitungsrecht handeln an einer Veranstaltung persönlich;
-  // rein lesende Mitwirkung bleibt beim allgemeinen Fristen-Widget.
-  const planningIds = [...new Set(planningDeadlines
-    .map((assignment) => pickFirst<EventPlanningRelation>(assignment.event_plannings)?.id)
+  // Tatsächliche Verantwortung für einen Checklistenpunkt: Leitung der Planung oder eine
+  // offene Unteraufgabe bei dieser Person. Allgemeines Bearbeitungsrecht reicht nicht, sonst
+  // bekämen alle Mitwirkenden sämtliche offenen Punkte als persönliche Frist empfohlen.
+  const checklistItemIds = [...new Set(planningDeadlines
+    .map((assignment) => pickFirst<ChecklistRelation>(assignment.event_planning_checklist_items)?.id)
     .filter((id): id is string => Boolean(id)))];
-  let editablePlanningIds = new Set<string>();
-  if (planningIds.length > 0) {
-    const { data, error } = await supabase.from('event_planning_collaborators')
-      .select('event_planning_id')
-      .eq('user_id', userId)
-      .eq('can_edit', true)
-      .in('event_planning_id', planningIds);
+  let responsibleItemIds = new Set<string>();
+  if (checklistItemIds.length > 0) {
+    const { data, error } = await supabase.from('planning_item_subtasks')
+      .select('planning_item_id')
+      .eq('assigned_to', userId)
+      .eq('is_completed', false)
+      .in('planning_item_id', checklistItemIds);
     if (error) {
-      // Nur die Mitwirkung fehlt; die Fristen selbst bleiben sichtbar.
-      failedSources.push('Veranstaltungs-Mitwirkung');
+      // Nur die Verantwortungszuordnung fehlt; die Fristen selbst bleiben sichtbar.
+      failedSources.push('Veranstaltungs-Verantwortung');
     } else {
-      editablePlanningIds = new Set((data ?? []).map((row) => row.event_planning_id));
+      responsibleItemIds = new Set((data ?? []).map((row) => row.planning_item_id));
     }
   }
 
@@ -210,6 +212,7 @@ const fetchDeadlineItems = async (userId: string, tenantId?: string): Promise<De
     type: 'caseAction',
     canSnooze: true,
     personalAction: isPersonalCaseAction({ ...c, next_action_due_at: null }, userId),
+    priority: ({ urgent: 3, high: 2, medium: 1 } as Record<string, number>)[c.priority] ?? 0,
   }));
   const all: DeadlineItem[] = [
     ...tasks.filter((t) => t.due_date && t.title?.trim()).map((t) => ({
@@ -274,7 +277,7 @@ const fetchDeadlineItems = async (userId: string, tenantId?: string): Promise<De
           planningId: planning?.id ?? assignment.event_planning_id ?? undefined,
           checklistItemId: checklistItem?.id,
           canSnooze: planning?.user_id === userId,
-          personalAction: isPersonalEventDeadline(planning, editablePlanningIds, userId),
+          personalAction: isResponsiblePlanningItem(planning, checklistItem?.id, userId, responsibleItemIds),
         };
       })),
   ];

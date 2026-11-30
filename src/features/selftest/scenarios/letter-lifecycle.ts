@@ -176,6 +176,16 @@ export const letterLifecycleScenario: TestScenario = {
           fails.push("Zugewiesene Brief-Freigabe führt nicht zum Brief");
         }
 
+        const publish = buildTodayPriorities({
+          publications: [doc("press", "veroeffentlichen", { status: "approved", created_by: "me" })],
+        }, context);
+        const publishTarget = publish[0]?.target;
+        if (publish.length !== 1 || publish[0].type !== "Veröffentlichung" || publish[0].rank !== 4
+          || publish[0].reason !== "Freigegeben · Veröffentlichung ausstehend"
+          || publishTarget?.kind !== "link" || publishTarget.href !== "/documents?tab=press&press=veroeffentlichen") {
+          fails.push("Freigegebene Pressemitteilung erscheint nicht als Veröffentlichung");
+        }
+
         if (buildTodayPriorities({ publications: [doc("letter", letterId, { status: "pending_approval" })] }, context).length) {
           fails.push("Brief-Freigabe erscheint ohne Zuweisung");
         }

@@ -74,7 +74,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `access-boundaries` | `foreign-tenant` | Schreiben mit nicht zugehöriger Büro-ID wird verweigert | workflow | — |
 | `access-boundaries` | `create-request` | Eigene Testanfrage für Rollenprüfung anlegen | db | — |
 | `access-boundaries` | `role-decision` | Entscheidungsfunktion respektiert die aktuelle Rolle | workflow | — |
-| `social-content-lifecycle` | `today-priorities` | Heute zuerst: Überarbeitung, Freigabe und Veröffentlichung erscheinen genau einmal | logic | — |
+| `social-content-lifecycle` | `today-priorities` | Heute zuerst: Überarbeitung, Freigabe, Veröffentlichung und Fertigstellung erscheinen genau einmal | logic | — |
 | `social-content-lifecycle` | `plan-topic` | Thema im Themenspeicher anlegen | db | — |
 | `social-content-lifecycle` | `plan-item` | Beitrag mit Briefing anlegen | db | — |
 | `social-content-lifecycle` | `channel-variant` | Kanal zuordnen und Kanalvariante speichern | db | — |
@@ -466,7 +466,7 @@ Stellt Räume, Nachrichten, Reaktionen, Anhänge und Lesestatus über den Matrix
 - **Services:** —
 - **Hooks:** `src/hooks/useMatrixClient.tsx`, `src/hooks/useMessagesRealtime.tsx`
 - **Edge Functions:** `revoke-matrix-access`, `revoke-matrix-session`
-- **Datenbankfunktionen:** `enqueue_matrix_revocation_on_membership_end`, `resolve_matrix_revocation_outbox`, `reset_matrix_credential_legacy_exposure`, `mark_message_read`, `send_message`
+- **Datenbankfunktionen:** `auto_archive_message`, `check_message_completion`, `enqueue_matrix_revocation_on_membership_end`, `resolve_matrix_revocation_outbox`, `reset_matrix_credential_legacy_exposure`, `mark_message_read`, `send_message`
 - **Tabellen:** `messages`, `message_recipients`, `message_confirmations`, `matrix_credentials`, `matrix_revocation_outbox`
 - **Abhängigkeiten:** —
 - **Selbsttests:** `access-boundaries`

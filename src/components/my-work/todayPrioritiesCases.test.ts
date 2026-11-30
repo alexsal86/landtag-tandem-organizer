@@ -96,6 +96,34 @@ describe("Vorgänge in „Heute zuerst“", () => {
     expect(result.find(entry => entry.id === "case:eigen")?.rank).toBe(4);
   });
 
+  it("empfiehlt nach der üblichen Wartezeit das Nachfassen ohne gespeicherte Frist", () => {
+    const [entry] = buildTodayPriorities({ caseItems: [
+      caseItem("verwaltung", { ball_owner: "authority", updated_at: "2026-11-01T09:00:00+01:00" }),
+      caseItem("frisch", { ball_owner: "authority", updated_at: "2026-11-25T09:00:00+01:00" }),
+    ] }, context);
+    expect(entry).toMatchObject({ id: "case:verwaltung", type: "Nachfassen", rank: 4, group: "additional" });
+    expect(entry.reason).toBe("Wartet auf Verwaltung · seit 25 Tagen ohne Rückmeldung");
+    expect(entry.due).toBeUndefined();
+  });
+
+  it("hebt dringende Vorgänge unabhängig von ihrer Frist nach „Heute relevant“", () => {
+    const [own] = buildTodayPriorities({ caseItems: [caseItem("eigen", { priority: "urgent", next_action_label: "Rückruf" })] }, context);
+    expect(own).toMatchObject({ id: "case:eigen", rank: 2, group: "today", reason: "Dringend · Am Zug · Rückruf" });
+    expect(own.due).toBeUndefined();
+
+    const [waiting] = buildTodayPriorities({ caseItems: [caseItem("spaet", { priority: "urgent",
+      ball_owner: "authority", next_action_due_at: "2026-12-10T12:00:00+01:00" })] }, context);
+    expect(waiting).toMatchObject({ rank: 2, group: "today", due: { day: "2026-12-10" } });
+
+    const [deadline] = buildTodayPriorities({
+      caseItems: [caseItem("frist", { priority: "urgent", next_action_label: "Nachhalten" })],
+      deadlines: [{ id: "frist", title: "Schritt", type: "caseAction", dueDate: "2026-12-10",
+        personalAction: true, canSnooze: true, priority: 3 }],
+    }, context);
+    expect(deadline).toMatchObject({ id: "deadline:caseAction:frist", rank: 2, group: "today" });
+    expect(deadline.reason).toBe("Dringend · Schrittfrist 10.12.");
+  });
+
   it("lässt einen erreichten Nachfass-Termin hinter der bestehenden Fristenempfehlung zurück", () => {
     const result = buildTodayPriorities({
       caseItems: [caseItem("nachfassen", { ball_owner: "authority", next_action_due_at: "2026-11-26T12:00:00+01:00" })],

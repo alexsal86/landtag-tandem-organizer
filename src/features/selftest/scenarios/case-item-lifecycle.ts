@@ -111,7 +111,7 @@ export const caseItemLifecycleScenario: TestScenario = {
       },
     },
     {
-      id: "today-priorities", label: "Heute zuerst: eigene Vorgänge am Zug und fälliges Nachfassen erscheinen genau einmal", kind: "logic", critical: false,
+      id: "today-priorities", label: "Heute zuerst: eigene Vorgänge am Zug, fälliges Nachfassen und Wartezeit erscheinen genau einmal", kind: "logic", critical: false,
       run: async () => {
         const now = new Date(2026, 10, 26, 10);
         const context = { userId: "ich", tenantId: "office", now, snoozes: {} };
@@ -121,6 +121,8 @@ export const caseItemLifecycleScenario: TestScenario = {
         const waiting = buildTodayPriorities({ caseItems: [{ ...base, id: "verwaltung", subject: "Anfrage", ball_owner: "authority", next_action_label: null }] }, context);
         const followUp = buildTodayPriorities({ caseItems: [{ ...base, id: "nachfassen", subject: "Antwort", ball_owner: "ministry", next_action_label: "Antwort des Ministeriums nachhalten", next_action_due_at: "2026-11-26T12:00:00+01:00" }] }, context);
         const followUpLater = buildTodayPriorities({ caseItems: [{ ...base, id: "spaeter", subject: "Antwort", ball_owner: "citizen", next_action_due_at: "2026-12-10T12:00:00+01:00" }] }, context);
+        const waitedLong = buildTodayPriorities({ caseItems: [{ ...base, id: "ohne-frist", subject: "Antwort", ball_owner: "authority", next_action_label: null, updated_at: "2026-11-01T09:00:00+01:00" }] }, context);
+        const waitedShort = buildTodayPriorities({ caseItems: [{ ...base, id: "frisch", subject: "Antwort", ball_owner: "authority", next_action_label: null, updated_at: "2026-11-25T09:00:00+01:00" }] }, context);
         const duplicate = buildTodayPriorities({
           caseItems: [{ ...base, id: "frist", subject: "Frist", next_action_label: "Nachhalten" }],
           deadlines: [{ id: "frist", title: "Frist", type: "caseAction", dueDate: "2026-11-26", personalAction: true, canSnooze: true }],
@@ -131,12 +133,159 @@ export const caseItemLifecycleScenario: TestScenario = {
           waitingBallIgnored: waiting.length === 0,
           followUpWhenDue: followUp.length === 1 && followUp[0].id === "case:nachfassen" && followUp[0].type === "Nachfassen" && followUp[0].rank === 0 && followUp[0].due?.day === "2026-11-26",
           followUpNotYetDue: followUpLater.length === 0,
+          followUpAfterUsualWait: waitedLong.length === 1 && waitedLong[0].id === "case:ohne-frist"
+            && waitedLong[0].type === "Nachfassen" && waitedLong[0].rank === 4 && !waitedLong[0].due
+            && waitedLong[0].reason === "Wartet auf Verwaltung · seit 25 Tagen ohne Rückmeldung",
+          recentWaitIgnored: waitedShort.length === 0,
           singleEntry: duplicate.length === 1 && duplicate[0].id === "deadline:caseAction:frist" && duplicate[0].rank === 0,
         };
         const ok = Object.values(checks).every(Boolean);
         return { ok, message: ok
           ? "Eigene Vorgänge am Zug erscheinen mit und ohne Frist, wartende erst mit erreichtem Nachfass-Termin, je Vorgang ein Eintrag."
           : "Priorisierung der Vorgänge weicht ab.", details: checks };
+      },
+    },
+    {
+      id: "urgent-today", label: "Ausdrücklich dringende Aufgaben und Vorgänge bleiben unabhängig von der Frist „Heute relevant“", kind: "logic", critical: false,
+      run: async () => {
+        const now = new Date(2026, 10, 26, 10);
+        const context = { userId: "ich", tenantId: "office", now, snoozes: {} };
+        const task = (id: string, due_date: string | null) => ({ id, title: id, description: null,
+          priority: "urgent", status: "todo", due_date, assigned_to: "ich", user_id: "ich",
+          tenant_id: "office", created_at: now.toISOString() });
+        const byId = (entries: ReturnType<typeof buildTodayPriorities>) => new Map(entries.map(entry => [entry.id, entry]));
+        const tasks = byId(buildTodayPriorities({ tasks: [task("ohne", null), task("heute", "2026-11-26"), task("spaeter", "2026-12-10")] }, context));
+        const base = { status: "in_klaerung", ball_owner: "office", owner_user_id: "ich", next_action_assignee_id: "ich", next_action_due_at: null, priority: "urgent" };
+        const ownCase = buildTodayPriorities({ caseItems: [{ ...base, id: "dringend", subject: "Rückruf", next_action_label: "Unterlagen prüfen" }] }, context);
+        const waitingCase = buildTodayPriorities({ caseItems: [{ ...base, id: "wartet", subject: "Antwort", ball_owner: "authority", next_action_due_at: "2026-12-10T12:00:00+01:00" }] }, context);
+        const deadline = buildTodayPriorities({
+          caseItems: [{ ...base, id: "frist", subject: "Frist", next_action_label: "Nachhalten" }],
+          deadlines: [{ id: "frist", title: "Frist", type: "caseAction", dueDate: "2026-12-10", personalAction: true, canSnooze: true, priority: 3 }],
+        }, context);
+        const checks = {
+          withoutDeadlineToday: tasks.get("task:ohne")?.rank === 2 && tasks.get("task:ohne")?.reason === "Dringend · ohne Frist",
+          dueTodayTodayRelevant: tasks.get("task:heute")?.rank === 0 && tasks.get("task:heute")?.due?.day === "2026-11-26",
+          futureDeadlineTodayRelevant: tasks.get("task:spaeter")?.rank === 2 && tasks.get("task:spaeter")?.group === "today"
+            && tasks.get("task:spaeter")?.due?.day === "2026-12-10" && tasks.get("task:spaeter")?.reason === "Dringend · Endfrist 10.12.",
+          urgentCaseTodayRelevant: ownCase.length === 1 && ownCase[0].group === "today" && ownCase[0].reason === "Dringend · Am Zug · Unterlagen prüfen",
+          urgentWaitingCaseTodayRelevant: waitingCase.length === 1 && waitingCase[0].group === "today"
+            && waitingCase[0].rank === 2 && waitingCase[0].due?.day === "2026-12-10",
+          urgentDeadlineTodayRelevant: deadline.length === 1 && deadline[0].group === "today" && deadline[0].reason === "Dringend · Schrittfrist 10.12.",
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return { ok, message: ok
+          ? "Dringende Aufgaben und Vorgänge stehen ohne, mit heutiger und mit späterer Frist in „Heute relevant“, die Frist bleibt sichtbar."
+          : "Dringlichkeit wird nicht fristunabhängig eingeordnet.", details: checks };
+      },
+    },
+    {
+      id: "older-action-first", label: "Gleichrangige Empfehlungen: länger bestehender Handlungsbedarf zuerst, Alphabet zuletzt", kind: "logic", critical: false,
+      run: async () => {
+        const now = new Date(2026, 10, 26, 10);
+        const context = { userId: "ich", tenantId: "office", now, snoozes: {} };
+        const task = (id: string, title: string, created_at: string) => ({ id, title, description: null,
+          priority: "medium", status: "todo", due_date: null, assigned_to: "ich", user_id: "ich",
+          tenant_id: "office", created_at });
+        const decision = (id: string, title: string, created_at?: string) => ({ id, title, status: "open",
+          created_by: "ich", isCreator: false, isParticipant: true, hasResponded: false,
+          response_deadline: null as string | null, created_at });
+        const older = buildTodayPriorities({ tasks: [
+          task("alt", "Zebra", "2026-11-10T09:00:00+01:00"),
+          task("neu", "Alpha", "2026-11-25T09:00:00+01:00"),
+        ] }, context).map(entry => entry.id);
+        const sameAge = buildTodayPriorities({ tasks: [
+          task("zuerst", "Zebra", "2026-11-10T09:00:00+01:00"),
+          task("danach", "Alpha", "2026-11-10T09:00:00+01:00"),
+        ] }, context).map(entry => entry.id);
+        const unknown = buildTodayPriorities({
+          tasks: [task("alt", "Zebra", "2026-11-10T09:00:00+01:00")],
+          decisions: [decision("ohne", "Aaa"), decision("neu", "Zzz", "2026-11-25T09:00:00+01:00")],
+        }, context).map(entry => entry.id);
+        const checks = {
+          longerNeedFirst: older.length === 2 && older[0] === "task:alt" && older[1] === "task:neu",
+          alphabeticalLast: sameAge.length === 2 && sameAge[0] === "task:danach" && sameAge[1] === "task:zuerst",
+          unknownTimestampLast: unknown.length === 3 && unknown[0] === "task:alt"
+            && unknown[1] === "decision:neu" && unknown[2] === "decision:ohne",
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return { ok, message: ok
+          ? "Bei gleichem Rang steht der ältere Handlungsbedarf vor neueren Punkten; ohne Zeitpunkt sortiert der Eintrag dahinter, das Alphabet entscheidet zuletzt."
+          : "Die Sortierung gleichrangiger Empfehlungen weicht ab.", details: checks };
+      },
+    },
+    {
+      id: "waiting-parties", label: "Andere Personen und Folgeschritte: wartende persönliche Handlungen stehen mindestens bei Rang 5", kind: "logic", critical: false,
+      run: async () => {
+        const now = new Date(2026, 10, 26, 10);
+        const context = { userId: "ich", tenantId: "office", now, snoozes: {} };
+        const vote = { id: "vote", title: "Position abstimmen", status: "open", created_by: "kollegin",
+          isCreator: false, isParticipant: true, hasResponded: false, response_deadline: null as string | null };
+        const plain = buildTodayPriorities({ decisions: [vote] }, context);
+        const important = buildTodayPriorities({ decisions: [{ ...vote, priority: 1 }] }, context);
+        const handed = buildTodayPriorities({ tasks: [{ id: "uebergeben", title: "Übergeben", description: null,
+          priority: "medium", status: "todo", due_date: null, assigned_to: "ich", user_id: "kollegin",
+          tenant_id: "office", created_at: "2026-11-20T09:00:00+01:00", ball_owner: "deputy",
+          ball_handed_by: "kollegin", ball_assignee_id: "ich" }] }, context);
+        const planning = buildTodayPriorities({ planningSteps: [
+          { id: "vorbereiten", planningId: "plan", planningTitle: "Bürgerdialog", title: "Vorbereiten",
+            eventDate: "2026-12-10T18:00:00+01:00", othersWaiting: true },
+          { id: "allein", planningId: "plan", planningTitle: "Bürgerdialog", title: "Allein",
+            eventDate: "2026-12-10T18:00:00+01:00", othersWaiting: false },
+        ] }, context);
+        const planningById = new Map(planning.map(entry => [entry.id, entry]));
+        const checks = {
+          voteLifted: plain.length === 1 && plain[0].rank === 5 && plain[0].group === "additional"
+            && plain[0].reason === "Andere warten auf deine Antwort" && !plain[0].due,
+          priorityStaysAbove: important.length === 1 && important[0].rank === 4,
+          handoverKeepsItsRank: handed.length === 1 && handed[0].rank === 4,
+          planningWaitingLifted: planningById.get("planning:vorbereiten")?.rank === 5
+            && planningById.get("planning:vorbereiten")?.group === "additional",
+          planningWithoutWaitingStays: planningById.get("planning:allein")?.rank === 7,
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return { ok, message: ok
+          ? "Ausstehende Stimmen, Übergaben und Checklistenpunkte mit wartenden Unteraufgaben anderer stehen mindestens bei Rang 5; bessere Einordnungen bleiben erhalten, Fristen entstehen nicht."
+          : "Wartende persönliche Handlungen werden nicht angemessen gehoben.", details: checks };
+      },
+    },
+    {
+      id: "decision-follow-up", label: "Selbst initiierte Entscheidung: Nachfassen erst nach der üblichen Antwortzeit", kind: "logic", critical: false,
+      run: async () => {
+        const now = new Date(2026, 10, 26, 10);
+        const context = { userId: "ich", tenantId: "office", now, snoozes: {} };
+        const base = {
+          id: "eigene", title: "Position abstimmen", status: "open", created_by: "ich",
+          isCreator: true, isParticipant: false, hasResponded: false, response_deadline: null as string | null,
+          created_at: "2026-11-16T09:00:00+01:00", pendingCount: 2,
+        };
+        const waited = buildTodayPriorities({ decisions: [base] }, context);
+        const fresh = buildTodayPriorities({ decisions: [{ ...base, created_at: "2026-11-25T09:00:00+01:00" }] }, context);
+        const answered = buildTodayPriorities({ decisions: [{ ...base, pendingCount: 0 }] }, context);
+        const overdue = buildTodayPriorities({ decisions: [{ ...base, response_deadline: "2026-11-20T12:00:00+01:00" }] }, context);
+        const laterDeadline = buildTodayPriorities({ decisions: [{ ...base, response_deadline: "2026-12-10T12:00:00+01:00" }] }, context);
+        const decided = { ...base, pendingCount: 0, outcomeReady: true, decisive: true, hasFollowUpTask: false };
+        const result = buildTodayPriorities({ decisions: [decided] }, context);
+        const resultHandled = buildTodayPriorities({ decisions: [
+          { ...decided, hasFollowUpTask: true },
+          { ...decided, id: "mit-aufgabe", task_id: "aufgabe" },
+          { ...decided, id: "kenntnisnahme", decisive: false },
+          { ...decided, id: "offen", outcomeReady: false },
+        ] }, context);
+        const checks = {
+          waitedWeek: waited.length === 1 && waited[0].id === "decision:eigene" && waited[0].type === "Nachfassen"
+            && waited[0].rank === 4 && !waited[0].due && waited[0].reason === "Wartet auf Antworten · seit 10 Tagen offen",
+          freshIgnored: fresh.length === 0,
+          answeredIgnored: answered.length === 0,
+          overdueDeadline: overdue.length === 1 && overdue[0].rank === 0 && overdue[0].due?.day === "2026-11-20",
+          futureDeadlineIgnored: laterDeadline.length === 0,
+          resultFollowUp: result.length === 1 && result[0].type === "Umsetzung" && result[0].rank === 4
+            && !result[0].due && result[0].reason === "Ergebnis liegt vor · Aufgabe aus der Entscheidung erstellen",
+          resultHandled: resultHandled.length === 0,
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return { ok, message: ok
+          ? "Selbst initiierte Entscheidungen erscheinen erst beim sinnvollen Nachfassen und mit feststehendem Ergebnis als Folgeaufgabe – ohne künstliche Frist."
+          : "Nachfassen oder Folgeaufgabe bei eigenen Entscheidungen weicht ab.", details: checks };
       },
     },
     {

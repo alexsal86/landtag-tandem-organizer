@@ -5,6 +5,8 @@ import type { PublicationItem } from "@/features/publishing/todaySteps";
 
 /** Zustände, in denen ein Dokument auf eine Person wartet: Rückgabe und offene Freigabe. */
 export const OPEN_PUBLICATION_STATES: string[] = ["pending_approval", "revision_requested"];
+/** Pressemitteilungen warten nach der Freigabe zusätzlich auf ihre Veröffentlichung. */
+export const OPEN_PRESS_STATES: string[] = [...OPEN_PUBLICATION_STATES, "approved"];
 
 /**
  * Offene Briefe und Pressemitteilungen des aktiven Teams. Die Abfrage bleibt bewusst weit;
@@ -19,9 +21,9 @@ export function useTodayPriorityPublications(userId?: string, tenantId?: string)
     queryFn: async (): Promise<PublicationItem[]> => {
       const [press, letters] = await Promise.all([
         supabase.from("press_releases")
-          .select("id, title, status, created_by")
+          .select("id, title, status, created_by, published_at")
           .eq("tenant_id", tenantId!)
-          .in("status", OPEN_PUBLICATION_STATES)
+          .in("status", OPEN_PRESS_STATES)
           .limit(200),
         supabase.from("letters")
           .select("id, title, subject, status, created_by, submitted_to_user")
@@ -34,6 +36,7 @@ export function useTodayPriorityPublications(userId?: string, tenantId?: string)
       return [
         ...(press.data ?? []).map((row): PublicationItem => ({
           id: row.id, kind: "press", title: row.title, status: row.status, created_by: row.created_by,
+          published_at: row.published_at,
         })),
         ...(letters.data ?? []).map((row): PublicationItem => ({
           id: row.id, kind: "letter", title: row.subject || row.title, status: row.status,

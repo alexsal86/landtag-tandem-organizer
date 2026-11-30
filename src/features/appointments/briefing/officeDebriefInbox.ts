@@ -15,6 +15,53 @@ export interface DebriefEvent {
   starts_at: string;
   deputy_name: string | null;
   is_external: boolean;
+  /** `skipped` = bewusst nicht erforderlich; `null`/`pending`/`completed` ohne Text = tatsächlich fehlend. */
+  feedback_status?: "pending" | "completed" | "skipped" | null;
+}
+
+export type DebriefNeed = "missing" | "not_required";
+
+/**
+ * Ein Termin braucht nur dann eine Rückmeldung, wenn niemand ihn bewusst als nicht
+ * erforderlich geschlossen hat. Eine Rückmeldung ohne Text zählt weiterhin als fehlend.
+ */
+export function debriefNeed(event: { feedback_status?: string | null }): DebriefNeed {
+  return event.feedback_status === "skipped" ? "not_required" : "missing";
+}
+
+/** Wartezeit in Berliner Kalendertagen seit dem Terminbeginn; nie negativ. */
+export function debriefWaitingDays(startsAt: string, now = new Date()): number | null {
+  if (!Number.isFinite(Date.parse(startsAt))) return null;
+  return Math.max(0, berlinDaysSince(startsAt, now));
+}
+
+/**
+ * Staffel für ausstehende Rückmeldungen: Mit der Wartezeit steigt die Relevanz,
+ * ohne dass eine neue Frist erfunden wird.
+ */
+export const DEBRIEF_WAIT_DAYS = { attention: 3, pressing: 7, urgent: 10 } as const;
+
+/** Zusagen brauchen Vorlauf: Ab drei Kalendertagen vor der Frist ist die Bearbeitung einzuplanen. */
+export const PROMISE_PREPARATION_DAYS = 3;
+
+/** Kalendertage bis zur Zusagenfrist (Berlin); negativ = überfällig, null = unlesbar. */
+export function daysUntilPromise(dueOn: string, now = new Date()): number | null {
+  if (!Number.isFinite(Date.parse(dueOn))) return null;
+  return -berlinDaysSince(dueOn, now);
+}
+
+/**
+ * Eine Zusage gegenüber Dritten wird schon vor dem Fälligkeitstag zur Handlung, wenn
+ * ihre rechtzeitige Bearbeitung oder Vorbereitung jetzt beginnen muss. Eine überfällige
+ * oder fehlende Frist löst hier nichts aus; sie bleibt der normale Zusage-Eintrag.
+ */
+export function needsPromisePreparation(
+  report: { promise: string | null; due_on: string | null },
+  now = new Date(),
+): boolean {
+  if (!report.promise || !report.due_on) return false;
+  const days = daysUntilPromise(report.due_on, now);
+  return days !== null && days >= 0 && days <= PROMISE_PREPARATION_DAYS;
 }
 
 export interface DebriefReport extends Omit<DebriefEvent, "is_external"> {

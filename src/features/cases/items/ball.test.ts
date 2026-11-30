@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BALL_OWNERS, TRIAGE_FILTERS, ballMeta, countTriage, daysUntilNextAction, matchesTriage, withAutoDeadline } from "./ball";
+import { BALL_OWNERS, TRIAGE_FILTERS, ballMeta, countTriage, daysUntilNextAction, daysWaitingForReply, isWaitingCaseFollowUp, matchesTriage, waitingForReplyDays, withAutoDeadline } from "./ball";
 
 const now = new Date(2026, 10, 6, 11, 0);
 
@@ -100,6 +100,20 @@ describe("Vorgänge: Wer ist am Zug", () => {
   it("berechnet Kalendertage bis zur Frist", () => {
     expect(daysUntilNextAction({ next_action_due_at: new Date(2026, 10, 7, 8).toISOString() }, now)).toBe(1);
     expect(daysUntilNextAction({}, now)).toBeNull();
+  });
+
+  it("bemisst die Wartezeit ohne Frist an der üblichen Antwortzeit", () => {
+    const old = new Date(2026, 9, 20, 9).toISOString();
+    expect(daysWaitingForReply({ updated_at: old }, now)).toBe(17);
+    expect(waitingForReplyDays({ ball_owner: "fraction", updated_at: old }, now)).toBe(17);
+    expect(waitingForReplyDays({ ball_owner: "authority", updated_at: old }, now)).toBeNull();
+    expect(waitingForReplyDays({ ball_owner: "citizen" }, now)).toBeNull();
+    expect(waitingForReplyDays({ ball_owner: "citizen", updated_at: new Date(2026, 9, 23, 9).toISOString() }, now)).toBe(14);
+
+    const item = { status: "in_klaerung", ball_owner: "citizen", owner_user_id: "u1" };
+    expect(isWaitingCaseFollowUp({ ...item, updated_at: old }, "u1", now)).toBe(true);
+    expect(isWaitingCaseFollowUp({ ...item, updated_at: new Date(2026, 10, 4, 9).toISOString() }, "u1", now)).toBe(false);
+    expect(isWaitingCaseFollowUp({ ...item, updated_at: old, next_action_due_at: new Date(2026, 10, 20).toISOString() }, "u1", now)).toBe(false);
   });
 });
 

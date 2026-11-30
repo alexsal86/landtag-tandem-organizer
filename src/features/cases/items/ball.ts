@@ -63,15 +63,38 @@ export type TriageItem = {
   next_action_assignee_id?: string | null;
   owner_user_id?: string | null;
   intake_payload?: { assignee_ids?: string[] } | null;
+  /** Letzte Änderung am Vorgang; Grundlage für die Wartezeit ohne gespeicherte Frist. */
+  updated_at?: string | null;
 };
+
+const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 
 /** Tage bis zur Frist des nächsten Schritts (negativ = überfällig), null wenn keine Frist. */
 export function daysUntilNextAction(item: TriageItem, now: Date = new Date()): number | null {
   if (!item.next_action_due_at) return null;
   const due = new Date(item.next_action_due_at);
   if (Number.isNaN(due.getTime())) return null;
-  const startOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  return Math.round((startOf(due) - startOf(now)) / 86_400_000);
+  return Math.round((startOfDay(due) - startOfDay(now)) / 86_400_000);
+}
+
+/** Kalendertage seit der letzten Änderung – die bisherige Wartezeit auf eine Antwort. */
+export function daysWaitingForReply(item: TriageItem, now: Date = new Date()): number | null {
+  if (!item.updated_at) return null;
+  const since = new Date(item.updated_at);
+  if (Number.isNaN(since.getTime())) return null;
+  return Math.max(0, Math.round((startOfDay(now) - startOfDay(since)) / 86_400_000));
+}
+
+/**
+ * Nachfassen ohne gespeicherte Frist: Sobald die für die Gegenstelle übliche Antwortzeit
+ * (`DEFAULT_RESPONSE_DAYS`) verstrichen ist, ist ein Nachfassen fachlich angemessen. Die
+ * Funktion nennt dann die Wartezeit in Tagen und setzt selbst keine Frist.
+ */
+export function waitingForReplyDays(item: TriageItem, now: Date = new Date()): number | null {
+  const days = daysWaitingForReply(item, now);
+  if (days === null) return null;
+  const usual = DEFAULT_RESPONSE_DAYS[(item.ball_owner || "office") as BallOwner];
+  return days >= usual ? days : null;
 }
 
 /** "Frist nah" = überfällig oder innerhalb der nächsten 3 Tage. */
@@ -113,8 +136,9 @@ export function isPersonalCaseAction(item: TriageItem & { status: string }, user
 
 /**
  * Wartet auf eine Antwort von außen (Bürger, Ministerium, Verwaltung, Fraktion) und der
- * gespeicherte Nachfass-Termin ist erreicht. Nur dann ist ein Nachfassen fachlich sinnvoll;
- * ein noch nicht fälliger oder fehlender Termin erzeugt keinen Handlungsbedarf.
+ * gespeicherte Nachfass-Termin ist erreicht – oder es gibt keine Frist und die für die
+ * Gegenstelle übliche Antwortzeit ist verstrichen. Ein noch nicht fälliger Termin bleibt
+ * ohne Handlungsbedarf; die Wartezeit begründet nur eine Empfehlung, nie eine Frist.
  */
 export function isWaitingCaseFollowUp(item: TriageItem & { status: string }, userId: string, now = new Date()) {
   const owner = item.ball_owner || "office";
@@ -122,7 +146,8 @@ export function isWaitingCaseFollowUp(item: TriageItem & { status: string }, use
   if (item.status === "erledigt" || item.status === "archiviert") return false;
   if ((item.next_action_assignee_id ?? item.owner_user_id) !== userId) return false;
   const days = daysUntilNextAction(item, now);
-  return days !== null && days <= 0;
+  if (days !== null) return days <= 0;
+  return waitingForReplyDays(item, now) !== null;
 }
 
 export const TRIAGE_FILTERS: { value: TriageFilter; label: string; hint: string }[] = [

@@ -345,6 +345,14 @@
               "label": "Heute zuerst: Rangfolge und Berliner Tagesgrenzen"
             },
             {
+              "id": "debrief-waiting",
+              "label": "Terminrückmeldungen: Relevanz nach Wartezeit, bewusste Skips zählen nicht"
+            },
+            {
+              "id": "promise-preparation",
+              "label": "Zusagen: Vorlauf vor der Frist, ferner nur Rückläufer"
+            },
+            {
               "id": "office-feedback",
               "label": "Bürorückmeldung: Abschluss, Erinnerung und ältere Termine"
             },
@@ -359,6 +367,14 @@
             {
               "id": "day-summary",
               "label": "Tagesüberblick: leere Tage, laufende Termine, Briefings und offene Rückmeldungen"
+            },
+            {
+              "id": "preparation-lead",
+              "label": "Briefing-Vorlauf nach Aufwand statt 24 Stunden vor der Frist"
+            },
+            {
+              "id": "approval-priority",
+              "label": "Briefing-Freigabe: vorgelegte Briefings bei Entscheidern nach dem Termin"
             },
             {
               "id": "reminder",
@@ -766,7 +782,23 @@
             },
             {
               "id": "today-priorities",
-              "label": "Heute zuerst: eigene Vorgänge am Zug und fälliges Nachfassen erscheinen genau einmal"
+              "label": "Heute zuerst: eigene Vorgänge am Zug, fälliges Nachfassen und Wartezeit erscheinen genau einmal"
+            },
+            {
+              "id": "urgent-today",
+              "label": "Ausdrücklich dringende Aufgaben und Vorgänge bleiben unabhängig von der Frist „Heute relevant“"
+            },
+            {
+              "id": "older-action-first",
+              "label": "Gleichrangige Empfehlungen: länger bestehender Handlungsbedarf zuerst, Alphabet zuletzt"
+            },
+            {
+              "id": "waiting-parties",
+              "label": "Andere Personen und Folgeschritte: wartende persönliche Handlungen stehen mindestens bei Rang 5"
+            },
+            {
+              "id": "decision-follow-up",
+              "label": "Selbst initiierte Entscheidung: Nachfassen erst nach der üblichen Antwortzeit"
             },
             {
               "id": "completion-delete-rules",
@@ -2336,7 +2368,7 @@
           "steps": [
             {
               "id": "today-priorities",
-              "label": "Heute zuerst: Überarbeitung, Freigabe und Veröffentlichung erscheinen genau einmal"
+              "label": "Heute zuerst: Überarbeitung, Freigabe, Veröffentlichung und Fertigstellung erscheinen genau einmal"
             },
             {
               "id": "plan-topic",
@@ -3244,11 +3276,15 @@
             },
             {
               "id": "deadline-personal-action",
-              "label": "Veranstaltungsfrist zählt für Leitung und Bearbeitung, nicht für Lesende"
+              "label": "Checklistenpunkte zählen für Leitung und zugewiesene Personen, nicht für bloßes Bearbeitungsrecht"
             },
             {
               "id": "today-planning-steps",
               "label": "Offene Checklistenpunkte folgen dem Veranstaltungstermin, ohne doppelt zu erscheinen"
+            },
+            {
+              "id": "planning-preparation-lead",
+              "label": "Veranstaltungsvorbereitung: fachliche Vorlaufzeit macht umfangreiche Schritte früher relevant"
             },
             {
               "id": "verify",

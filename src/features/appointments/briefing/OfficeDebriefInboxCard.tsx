@@ -12,7 +12,7 @@ import { useCaseItems } from "@/features/cases/items/hooks/useCaseItems";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { berlinDateShort, berlinDaysSince, berlinWeekdayShortDate } from "@/utils/berlinDate";
-import { debriefDuration, debriefReceivedAt, debriefSourceLabel, debriefSources, sortDebriefReports, type DebriefEvent, type DebriefReport, type DebriefSource } from "./officeDebriefInbox";
+import { debriefDuration, debriefNeed, debriefReceivedAt, debriefSourceLabel, debriefSources, sortDebriefReports, type DebriefEvent, type DebriefReport, type DebriefSource } from "./officeDebriefInbox";
 import { officeDebriefPromiseEdit, officeFeedbackPromiseMaxLength, suggestOfficeFeedbackPromises } from "./officeFeedbackPromises";
 import { useOfficeDebriefInbox } from "./useOfficeDebriefInbox";
 
@@ -35,7 +35,10 @@ function DebriefInbox({ tenantId, userId }: { tenantId: string; userId: string }
   const [openReport, setOpenReport] = useState<string | null>(null);
   const [openMissing, setOpenMissing] = useState<string | null>(null);
   const reports = sortDebriefReports(query.data?.reports ?? []);
-  const missing = query.data?.missing ?? [];
+  const inbox = query.data?.missing ?? [];
+  const missing = inbox.filter(event => debriefNeed(event) === "missing");
+  // Bewusst als nicht erforderlich geschlossene Termine bleiben sichtbar, verlangen aber nichts.
+  const notRequired = inbox.filter(event => debriefNeed(event) === "not_required");
   const promises = reports.filter(report => report.promise).length;
 
   return (
@@ -71,6 +74,12 @@ function DebriefInbox({ tenantId, userId }: { tenantId: string; userId: string }
                 {openMissing === event.id && <ProxyForm event={event} busy={update.isPending} cancel={() => setOpenMissing(null)}
                   save={(source, text, promise) => update.mutate({ _id: event.id, _external: event.is_external, _action: "proxy", _source: source, _text: text, _promise: promise },
                     { onSuccess: () => setOpenMissing(null) })} />}
+              </div>)}
+            </div>}
+            {notRequired.length > 0 && <div className="mt-5">
+              <h3 className="mb-1.5 text-sm font-medium text-muted-foreground">Bewusst nicht erforderlich · {notRequired.length}</h3>
+              {notRequired.map(event => <div key={event.id} className="border-b py-2 last:border-b-0">
+                <p className="text-sm">{event.title} <span className="text-muted-foreground">· {berlinWeekdayShortDate(event.starts_at)} · als nicht erforderlich geschlossen</span></p>
               </div>)}
             </div>}
           </>}

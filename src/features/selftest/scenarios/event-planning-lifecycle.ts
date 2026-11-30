@@ -2,9 +2,8 @@ import { supabase } from "@/integrations/supabase/client";
 import type { TestScenario } from "../types";
 import { SELFTEST_MARKER, SELFTEST_PREFIX } from "../runner";
 import { describeError, expectFields } from "../verify";
-import { isPersonalEventDeadline } from "@/utils/deadlineFormatting";
 import { buildTodayPriorities } from "@/components/my-work/todayPriorities";
-import { openPlanningSteps } from "@/features/event-planning/todaySteps";
+import { isResponsiblePlanningItem, openPlanningSteps } from "@/features/event-planning/todaySteps";
 
 const title = (run: string, label: string) => `${SELFTEST_PREFIX} ${label} (${run})`;
 
@@ -158,16 +157,19 @@ export const eventPlanningLifecycleScenario: TestScenario = {
     },
     {
       id: "deadline-personal-action",
-      label: "Veranstaltungsfrist zählt für Leitung und Bearbeitung, nicht für Lesende",
+      label: "Checklistenpunkte zählen für Leitung und zugewiesene Personen, nicht für bloßes Bearbeitungsrecht",
       kind: "logic",
       run: async () => {
-        const ok = isPersonalEventDeadline({ id: "plan", user_id: "leitung" }, new Set(), "leitung")
-          && isPersonalEventDeadline({ id: "plan", user_id: "leitung" }, new Set(["plan"]), "mitarbeit")
-          && !isPersonalEventDeadline({ id: "plan", user_id: "leitung" }, new Set(), "mitarbeit")
-          && !isPersonalEventDeadline(undefined, new Set(["plan"]), "mitarbeit");
+        const planning = { user_id: "leitung" };
+        const assigned = new Set(["technik"]);
+        const ok = isResponsiblePlanningItem(planning, "offen", "leitung", assigned)
+          && isResponsiblePlanningItem(planning, "technik", "mitarbeit", assigned)
+          && !isResponsiblePlanningItem(planning, "offen", "mitarbeit", assigned)
+          && !isResponsiblePlanningItem(undefined, "technik", "mitarbeit", assigned)
+          && !isResponsiblePlanningItem(planning, null, "mitarbeit", assigned);
         return {
           ok,
-          message: ok ? "Veranstaltungsfristen sind für Leitung und Bearbeitung persönlich." : "Persönlichkeitsregel weicht ab.",
+          message: ok ? "Verantwortung folgt Leitung oder Punktzuweisung, nicht dem Bearbeitungsrecht." : "Verantwortungsregel weicht ab.",
         };
       },
     },
@@ -187,7 +189,8 @@ export const eventPlanningLifecycleScenario: TestScenario = {
             { id: "phase", title: "Ablauf", is_completed: false, type: "phase_start" },
           ],
         };
-        const steps = openPlanningSteps([planning], new Set(), "leitung");
+        const steps = openPlanningSteps([planning], "leitung");
+        const assignedSteps = openPlanningSteps([planning], "mitarbeit", new Set(["offen"]));
         const priorities = buildTodayPriorities({
           planningSteps: steps,
           deadlines: [{ id: "timeline", title: "Social-Media planen · Bürgerdialog", dueDate: "2026-11-28",
@@ -195,17 +198,43 @@ export const eventPlanningLifecycleScenario: TestScenario = {
             personalAction: true, canSnooze: true }],
         }, { now, userId: "leitung", tenantId: "office", snoozes: {} });
         const ok = steps.map(step => step.id).join(",") === "offen,technik"
+          && assignedSteps.map(step => step.id).join(",") === "offen"
+          && openPlanningSteps([planning], "mitarbeit").length === 0
           && priorities.map(entry => entry.id).join(",") === "planning:offen,deadline:eventPlanning:timeline"
           && priorities[0].reason === "Veranstaltung heute, 18:00 Uhr"
           && priorities[0].due?.day === "2026-11-26"
-          && openPlanningSteps([planning], new Set(), "fremd").length === 0
-          && openPlanningSteps([{ ...planning, is_archived: true }], new Set(), "leitung").length === 0;
+          && openPlanningSteps([planning], "fremd").length === 0
+          && openPlanningSteps([{ ...planning, is_archived: true }], "leitung").length === 0;
         return {
           ok,
           message: ok
             ? "Offene Checklistenpunkte folgen Zuständigkeit und Veranstaltungstermin ohne Doppelung."
             : "Checklistenpunkte, Terminbezug oder Zuständigkeit weichen ab.",
         };
+      },
+    },
+    {
+      id: "planning-preparation-lead",
+      label: "Veranstaltungsvorbereitung: fachliche Vorlaufzeit macht umfangreiche Schritte früher relevant",
+      kind: "logic",
+      run: async () => {
+        const now = new Date("2026-11-26T09:00:00+01:00");
+        const context = { now, userId: "leitung", tenantId: "office", snoozes: {} };
+        const step = (relativeDueDays: number | null) => ({ id: "frueh", planningId: "planung",
+          planningTitle: "Bürgerdialog", title: "Einladungen", eventDate: "2026-12-20T18:00:00+01:00", relativeDueDays });
+        const [early] = buildTodayPriorities({ planningSteps: [step(-30)] }, context);
+        const [unplanned] = buildTodayPriorities({ planningSteps: [step(null)] }, context);
+        const steps = openPlanningSteps([{ id: "planung", title: "Bürgerdialog", user_id: "leitung",
+          confirmed_date: "2026-12-20T18:00:00+01:00", is_archived: false, is_completed: false,
+          event_planning_checklist_items: [{ id: "frueh", title: "Einladungen", is_completed: false,
+            type: "item", relative_due_days: -30 }] }], "leitung");
+        const checks = [
+          steps[0]?.relativeDueDays === -30,
+          early.rank === 0 && early.due?.day === "2026-11-20" && early.due?.label === "Vorbereitung",
+          early.reason === "Vorbereitung überfällig · 20.11.",
+          unplanned.rank === 7 && unplanned.due?.label === "Veranstaltung",
+        ];
+        return { ok: checks.every(Boolean), message: `${checks.filter(Boolean).length}/${checks.length} Vorlaufregeln bestanden.` };
       },
     },
     {

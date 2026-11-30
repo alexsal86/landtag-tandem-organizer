@@ -7,13 +7,13 @@ import { appendDictatedText } from "@/lib/speechCommandUtils";
 import { buildTodayPriorities } from "@/components/my-work/todayPriorities";
 import { appointmentFocusMode, departureTime, focusCountdown, pickFocusAppointment } from "@/features/appointments/dashboardFocus";
 import { visibleSentChanges } from "@/features/appointments/change-alerts/sentChangeVisibility";
-import { debriefDuration, debriefReceivedAt, debriefSourceLabel, sortDebriefReports } from "@/features/appointments/briefing/officeDebriefInbox";
+import { debriefDuration, debriefNeed, debriefReceivedAt, debriefSourceLabel, debriefWaitingDays, needsPromisePreparation, sortDebriefReports } from "@/features/appointments/briefing/officeDebriefInbox";
 import { isOfficeReminderDue, isOlderOfficeFeedback, needsOfficeFeedback, officeReminderLabel, officeReminderTime, readOfficeSnooze, showsOfficeTaskHint } from "@/features/appointments/briefing/officeFeedback";
 import { appointmentProgress, showTimelineNowMarker, appointmentCountdown, dashboardTimelineState, appointmentSummary, hasAppointmentEnded, nextAppointmentId, pendingSummary, timelineNowIndex } from "@/utils/dashboard/daySummary";
 import { canCompleteBriefing, canGoLive, followUpTaskFromLive, mergeLegacy, saveCompact } from "@/features/appointments/briefing/briefingModel";
 import { supabase } from "@/integrations/supabase/client";
 import { addMinutesToStart, applyReportedStart, changeSummary, changeTitle, formatChangeClock, nextStartFromChange, pickAppointmentChanges, shiftEndWithStart, summarizeReportedChanges, withBerlinClockTime } from "@/features/appointments/change-alerts/changeModel";
-import { dashboardBriefingState, needsBriefingReminder, showsInDailyBriefing, canAdvanceBriefing, needsBriefingDecision, suggestBriefingDue } from "@/features/appointments/briefing";
+import { briefingPreparationLabel, dashboardBriefingState, needsBriefingApproval, needsBriefingPreparation, needsBriefingReminder, showsInDailyBriefing, canAdvanceBriefing, needsBriefingDecision, suggestBriefingDue } from "@/features/appointments/briefing";
 import type { TestScenario } from "../types";
 import { SELFTEST_PREFIX } from "../runner";
 import { describeError } from "../verify";
@@ -188,7 +188,10 @@ export const appointmentBriefingLifecycleScenario: TestScenario = {
         const now = new Date("2026-11-26T00:15:00+01:00");
         const today = { id: "today", title: "Bürgerdialog", start_time: "2026-11-26T18:00:00+01:00",
           briefing_due_at: "2026-11-26T00:05:00+01:00" };
-        const tomorrow = { ...today, id: "tomorrow", start_time: "2026-11-27T18:00:00+01:00", briefing_due_at: null };
+        const tomorrow = { ...today, id: "tomorrow", start_time: "2026-11-27T18:00:00+01:00", briefing_due_at: null,
+          briefing_depth: "compact" };
+        const beyondLead = { ...today, id: "beyond", start_time: "2026-12-03T18:00:00+01:00", briefing_due_at: null,
+          briefing_depth: "compact" };
         const past = { ...today, id: "past", start_time: "2026-11-25T22:00:00+01:00" };
         const event = { id: "missing", title: "Fraktionssitzung", starts_at: "2026-11-24T12:00:00+01:00",
           deputy_name: null, is_external: false };
@@ -208,16 +211,64 @@ export const appointmentBriefingLifecycleScenario: TestScenario = {
             ball_handed_by: "author", next_action: "Freigabe vorbereiten" },
         ];
         const priorities = buildTodayPriorities({
-          briefings: [tomorrow, past, today], reports: [report, { ...report, id: "promise", due_on: null }], missing: [event],
+          briefings: [tomorrow, beyondLead, past, today], reports: [report, { ...report, id: "promise", due_on: null }], missing: [event],
           deadlines: [deadline], tasks,
         }, { now, userId: "me", tenantId: "office", snoozes: {} });
         const cleanup = priorities.find(entry => entry.target.kind === "review")?.target;
         const noInventedDeadlines = priorities.filter(entry => entry.id.startsWith("task:")).every(entry => !entry.due);
         const ok = priorities.map(entry => entry.id).join(",")
-            === "briefing:today,task:urgent,task:nudged,report:promise,task:handover,report:report,follow-up:appointment:missing,briefing:tomorrow,deadline-review"
+            === "briefing:today,task:urgent,task:nudged,task:handover,briefing:tomorrow,report:promise,report:report,follow-up:appointment:missing,deadline-review"
           && noInventedDeadlines
           && cleanup?.kind === "review" && cleanup.items.length === 1 && cleanup.items[0].id === deadline.id;
-        return { ok, message: ok ? "Rangfolge, fristlose Priorisierung und Fristenauswahl stimmen." : "Rangfolge, fristlose Priorisierung oder Fristenauswahl weicht ab." };
+        return { ok, message: ok ? "Rangfolge, Briefing-Vorlauf, fristlose Priorisierung und Fristenauswahl stimmen." : "Rangfolge, Briefing-Vorlauf, fristlose Priorisierung oder Fristenauswahl weicht ab." };
+      },
+    },
+    {
+      id: "debrief-waiting", label: "Terminrückmeldungen: Relevanz nach Wartezeit, bewusste Skips zählen nicht", kind: "logic",
+      run: async () => {
+        const now = new Date("2026-11-26T10:00:00+01:00");
+        const event = (id: string, starts_at: string, feedback_status: "skipped" | null = null) =>
+          ({ id, title: id, starts_at, deputy_name: null, is_external: false, feedback_status });
+        const result = buildTodayPriorities({ missing: [
+          event("frisch", "2026-11-24T12:00:00+01:00"),
+          event("woche", "2026-11-18T12:00:00+01:00"),
+          event("lange", "2026-11-15T12:00:00+01:00"),
+          event("bewusst", "2026-11-10T12:00:00+01:00", "skipped"),
+        ] }, { now, userId: "me", tenantId: "office", snoozes: {} });
+        const checks = [
+          debriefNeed({ feedback_status: "skipped" }) === "not_required",
+          debriefNeed({ feedback_status: null }) === "missing" && debriefNeed({ feedback_status: "completed" }) === "missing",
+          debriefWaitingDays("2026-11-15T12:00:00+01:00", now) === 11,
+          debriefWaitingDays("2026-11-27T09:00:00+01:00", now) === 0,
+          result.map(entry => entry.id).join(",")
+            === "follow-up:appointment:lange,follow-up:appointment:woche,follow-up:appointment:frisch",
+          result.map(entry => entry.rank).join(",") === "2,4,6",
+          result.every(entry => !entry.due),
+        ];
+        return { ok: checks.every(Boolean), message: `${checks.filter(Boolean).length}/${checks.length} Regeln zur Wartezeit bestanden.` };
+      },
+    },
+    {
+      id: "promise-preparation", label: "Zusagen: Vorlauf vor der Frist, ferner nur Rückläufer", kind: "logic",
+      run: async () => {
+        const now = new Date("2026-11-26T10:00:00+01:00");
+        const report = { id: "promise", title: "Bürgerdialog", appointment_id: null,
+          received_at: "2026-11-24T16:00:00Z", starts_at: "2026-11-24T12:00:00+01:00",
+          deputy_name: null, notes: "Zusage", entered_by: null, source: null, confirmed_at: null,
+          promise: "Unterlagen schicken", due_on: null, spoken_seconds: null, question: null };
+        const build = (due_on: string | null) => buildTodayPriorities({ reports: [{ ...report, due_on }] },
+          { now, userId: "me", tenantId: "office", snoozes: {} })[0];
+        const checks = [
+          needsPromisePreparation({ promise: "Unterlagen", due_on: "2026-11-28" }, now),
+          !needsPromisePreparation({ promise: "Unterlagen", due_on: "2026-11-30" }, now),
+          !needsPromisePreparation({ promise: "Unterlagen", due_on: "2026-11-25" }, now),
+          !needsPromisePreparation({ promise: null, due_on: "2026-11-28" }, now),
+          build("2026-11-26")?.rank === 0 && build("2026-11-26")?.type === "Zusage",
+          build("2026-11-28")?.rank === 4 && build("2026-11-28")?.reason === "Zusage vorbereiten · Zusagenfrist übermorgen",
+          build("2026-12-05")?.rank === 5 && build("2026-12-05")?.type === "Rückläufer",
+          build(null)?.rank === 3 && build(null)?.due === undefined,
+        ];
+        return { ok: checks.every(Boolean), message: `${checks.filter(Boolean).length}/${checks.length} Zusagen-Regeln bestanden.` };
       },
     },
     {
@@ -366,6 +417,46 @@ export const appointmentBriefingLifecycleScenario: TestScenario = {
           pendingSummary(9, 2) === "9 Entscheidungen und 2 Rückmeldungen warten.",
         ];
         return { ok: checks.every(Boolean), message: `${checks.filter(Boolean).length}/${checks.length} Textfälle bestanden.` };
+      },
+    },
+    {
+      id: "preparation-lead", label: "Briefing-Vorlauf nach Aufwand statt 24 Stunden vor der Frist", kind: "logic",
+      run: async () => {
+        const now = new Date("2026-11-26T10:00:00+01:00");
+        const checks = [
+          needsBriefingPreparation({ start_time: "2026-12-03T10:00:00+01:00", briefing_depth: "full" }, now),
+          !needsBriefingPreparation({ start_time: "2026-12-04T10:00:00+01:00", briefing_depth: "full" }, now),
+          needsBriefingPreparation({ start_time: "2026-11-29T10:00:00+01:00", briefing_depth: "compact" }, now),
+          !needsBriefingPreparation({ start_time: "2026-11-30T10:00:00+01:00", briefing_depth: "compact" }, now),
+          needsBriefingPreparation({ start_time: "2026-12-20T10:00:00+01:00", briefing_due_at: "2026-11-26T09:00:00+01:00" }, now),
+          !needsBriefingPreparation({ start_time: "2026-11-26T09:00:00+01:00" }, now),
+          briefingPreparationLabel("full") === "Dossier" && briefingPreparationLabel(null) === "Kurzbriefing",
+        ];
+        return { ok: checks.every(Boolean), message: `${checks.filter(Boolean).length}/${checks.length} Vorlaufregeln bestanden.` };
+      },
+    },
+    {
+      id: "approval-priority", label: "Briefing-Freigabe: vorgelegte Briefings bei Entscheidern nach dem Termin", kind: "logic",
+      run: async () => {
+        const now = new Date("2026-11-26T10:00:00+01:00");
+        const submitted = { id: "freigabe", title: "Dossier", start_time: "2026-11-26T16:00:00+01:00",
+          briefing_due_at: null, briefing_assignee_id: "author", briefing_status: "in_review", briefing_depth: "full" };
+        const build = (briefing: typeof submitted, canDecideApprovals: boolean) => buildTodayPriorities(
+          { briefings: [briefing] }, { now, userId: "decider", tenantId: "office", snoozes: {}, canDecideApprovals });
+        const [today] = build(submitted, true);
+        const [later] = build({ ...submitted, start_time: "2026-12-03T10:00:00+01:00" }, true);
+        const checks = [
+          needsBriefingApproval(submitted, now),
+          !needsBriefingApproval({ ...submitted, briefing_status: "assigned" }, now),
+          !needsBriefingApproval({ ...submitted, start_time: "2026-11-25T16:00:00+01:00" }, now),
+          today?.type === "Freigabe" && today.rank === 0 && today.due?.day === "2026-11-26",
+          today?.reason === "Briefing freigeben · Termin heute, 16:00 Uhr",
+          later?.rank === 4 && later.due?.day === "2026-12-03",
+          later?.reason === "Briefing freigeben · Termin 03.12., 10:00 Uhr",
+          build(submitted, false).length === 0,
+          build({ ...submitted, briefing_assignee_id: "decider" }, false).length === 0,
+        ];
+        return { ok: checks.every(Boolean), message: `${checks.filter(Boolean).length}/${checks.length} Freigaberegeln bestanden.` };
       },
     },
     {
