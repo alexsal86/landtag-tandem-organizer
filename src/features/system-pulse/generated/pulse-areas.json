@@ -2409,6 +2409,10 @@
           ],
           "steps": [
             {
+              "id": "draft-delete-permissions",
+              "label": "Entwürfe löschen nach Zuständigkeit und Status"
+            },
+            {
               "id": "today-priorities",
               "label": "Heute zuerst: Überarbeitung, Freigabe, Veröffentlichung und Fertigstellung erscheinen genau einmal"
             },

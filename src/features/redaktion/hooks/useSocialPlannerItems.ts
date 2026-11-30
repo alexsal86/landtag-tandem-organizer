@@ -12,6 +12,7 @@ export type { PlannerWorkflowStatus } from "@/features/redaktion/status";
 export interface SocialPlannerItem {
   id: string;
   topic_backlog_id: string;
+  created_by: string;
   topic: string;
   tags: string[];
   campaign_id: string | null;
@@ -108,6 +109,7 @@ export function useSocialPlannerItems() {
           .select(`
             id,
             topic_backlog_id,
+            created_by,
             workflow_status,
             approval_state,
             approved_at,
@@ -225,6 +227,7 @@ export function useSocialPlannerItems() {
             campaign_start_date: campaignData?.start_date || null,
             campaign_end_date: campaignData?.end_date || null,
             content_pillar: row.content_pillar || topicData?.content_pillar || null,
+            created_by: row.created_by,
             workflow_status: derivePlannerStatus(row.workflow_status, row.approval_state),
             approval_state: row.approval_state || "draft",
             approved_at: row.approved_at ?? null,
@@ -547,15 +550,21 @@ export function useSocialPlannerItems() {
   );
 
   const deleteItem = useCallback(async (id: string) => {
-    if (!currentTenant?.id) return;
+    if (!currentTenant?.id) throw new Error("Kein aktives Büro ausgewählt.");
 
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("social_content_items")
       .delete()
       .eq("id", id)
-      .eq("tenant_id", currentTenant.id);
+      .eq("tenant_id", currentTenant.id)
+      .in("workflow_status", ["idea", "draft"])
+      .in("approval_state", ["draft", "rejected"])
+      .is("published_at", null)
+      .select("id")
+      .maybeSingle();
     if (error) throw new Error(getErrorMessage(error));
     await loadItems();
+    if (!data) throw new Error("Der Entwurf ist nicht mehr verfügbar, sein Status hat sich geändert oder dir fehlt die Berechtigung.");
   }, [currentTenant?.id, loadItems]);
 
   useEffect(() => {

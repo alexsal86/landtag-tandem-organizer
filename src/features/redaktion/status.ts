@@ -104,3 +104,21 @@ export function plannerStatusOptions({
     disabled: definition.approval ? !allowed.has(definition.approval) : false,
   }));
 }
+
+/** Entspricht den Löschregeln für Entwürfe im Redaktionsplan. */
+export function canDeleteSocialDraft(
+  item: {
+    workflow_status: PlannerWorkflowStatus;
+    approval_state: string;
+    published_at: string | null;
+    created_by: string;
+    responsible_user_id: string | null;
+  },
+  profileId: string | null | undefined,
+  isTenantAdmin: boolean,
+): boolean {
+  return (item.workflow_status === "ideas" || item.workflow_status === "in_progress")
+    && (item.approval_state === "draft" || item.approval_state === "rejected")
+    && !item.published_at
+    && (isTenantAdmin || (!!profileId && (item.created_by === profileId || item.responsible_user_id === profileId)));
+}

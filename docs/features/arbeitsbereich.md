@@ -269,6 +269,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `quick-note-lifecycle` | `to-task` | Aus Notiz eine Aufgabe machen (verknüpft) | db | — |
 | `quick-note-lifecycle` | `decision-links` | Entscheidung atomar verknüpfen und Folgeaufgabe mit Herkunft erzeugen | workflow | — |
 | `quick-note-lifecycle` | `archive` | Archivieren | db | — |
+| `social-content-lifecycle` | `draft-delete-permissions` | Entwürfe löschen nach Zuständigkeit und Status | logic | — |
 | `social-content-lifecycle` | `today-priorities` | Heute zuerst: Überarbeitung, Freigabe, Veröffentlichung und Fertigstellung erscheinen genau einmal | logic | — |
 | `social-content-lifecycle` | `plan-topic` | Thema im Themenspeicher anlegen | db | — |
 | `social-content-lifecycle` | `plan-item` | Beitrag mit Briefing anlegen | db | — |

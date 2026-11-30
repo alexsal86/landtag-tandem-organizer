@@ -6,13 +6,16 @@ import { Kalenderansicht } from "../Kalenderansicht";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent } from "@/components/ui/card";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { useCurrentProfileId } from "@/hooks/useCurrentProfileId";
+import { useResolvedUserRole } from "@/hooks/useResolvedUserRole";
+import { canDeleteSocialDraft } from "@/features/redaktion/status";
 import { useTenantUsers } from "@/hooks/useTenantUsers";
 import { toast } from "@/hooks/use-toast";
 import {
@@ -61,6 +64,8 @@ interface PlannerBoardProps {
 export function PlannerBoard({ specialDays = [], topicSidebar }: PlannerBoardProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const { users } = useTenantUsers();
+  const profileId = useCurrentProfileId();
+  const { role, isAdmin } = useResolvedUserRole();
   const { topics, createTopic } = useTopicBacklog();
   const { campaigns } = useSocialCampaigns();
   const { items, channels, loading, error: loadError, loadItems, updateItem, createItem, deleteItem, reassignTopic } = useSocialPlannerItems();
@@ -77,6 +82,7 @@ export function PlannerBoard({ specialDays = [], topicSidebar }: PlannerBoardPro
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [deleteItemId, setDeleteItemId] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [createTemplate, setCreateTemplate] = useState("none");
   const [createTopicId, setCreateTopicId] = useState<string | null>(null);
   const [createTopicTitle, setCreateTopicTitle] = useState("");
@@ -90,6 +96,7 @@ export function PlannerBoard({ specialDays = [], topicSidebar }: PlannerBoardPro
 
   const editorTarget = resolvePlannerEditorTarget(items, editingItemId);
   const editingItem = editorTarget.item;
+  const canDeleteEditingItem = !!editingItem && canDeleteSocialDraft(editingItem, role === "mitarbeiter" ? profileId : null, isAdmin);
   const deleteCandidate = useMemo(
     () => items.find((item) => item.id === deleteItemId) || null,
     [deleteItemId, items],
@@ -257,18 +264,20 @@ export function PlannerBoard({ specialDays = [], topicSidebar }: PlannerBoardPro
   };
 
   const handleDeleteItem = useCallback(async () => {
-    if (!deleteItemId) return;
+    if (!deleteItemId || isDeleting) return;
 
+    setIsDeleting(true);
     try {
       await deleteItem(deleteItemId);
       if (editingItemId === deleteItemId) setEditingItemId(null);
       setDeleteItemId(null);
-      notify.success("Beitrag gelöscht", { description: "Der Social-Media-Entwurf wurde aus dem Planner entfernt." 
-});
+      notify.success("Entwurf gelöscht");
     } catch (error) {
-      notify.error("Beitrag konnte nicht gelöscht werden", { description: getErrorMessage(error) });
+      notify.error("Entwurf konnte nicht gelöscht werden", { description: getErrorMessage(error) });
+    } finally {
+      setIsDeleting(false);
     }
-  }, [deleteItem, deleteItemId, editingItemId, toast]);
+  }, [deleteItem, deleteItemId, editingItemId, isDeleting]);
 
   const clearFilters = () => updateFilters(DEFAULT_PLANNER_FILTERS);
 
@@ -472,6 +481,7 @@ export function PlannerBoard({ specialDays = [], topicSidebar }: PlannerBoardPro
                   if (!open) setEditingItemId(null);
                 }}
                 onSave={handleSaveItem}
+                onRequestDelete={canDeleteEditingItem ? () => setDeleteItemId(editingItem.id) : undefined}
                 onApprovalChanged={loadItems}
               />
             </Suspense>
@@ -479,19 +489,19 @@ export function PlannerBoard({ specialDays = [], topicSidebar }: PlannerBoardPro
         )}
       </Sheet>
 
-      <AlertDialog open={!!deleteCandidate} onOpenChange={(open) => { if (!open) setDeleteItemId(null); }}>
+      <AlertDialog open={!!deleteCandidate} onOpenChange={(open) => { if (!open && !isDeleting) setDeleteItemId(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Beitrag löschen?</AlertDialogTitle>
+            <AlertDialogTitle>Entwurf löschen?</AlertDialogTitle>
             <AlertDialogDescription>
               "{deleteCandidate?.topic}" wird aus dem Social Planner entfernt. Diese Aktion kann nicht rückgängig gemacht werden.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Abbrechen</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void handleDeleteItem()} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-              Löschen
-            </AlertDialogAction>
+            <AlertDialogCancel disabled={isDeleting}>Abbrechen</AlertDialogCancel>
+            <Button type="button" variant="destructive" disabled={isDeleting} onClick={() => void handleDeleteItem()}>
+              {isDeleting ? "Wird gelöscht …" : "Entwurf löschen"}
+            </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

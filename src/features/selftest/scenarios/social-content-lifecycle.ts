@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { MyWorkTask } from "@/hooks/useMyWorkTasksData";
 import { buildTodayPriorities } from "@/components/my-work/todayPriorities";
+import { canDeleteSocialDraft } from "@/features/redaktion/status";
 import type { EditorialItem } from "@/features/redaktion/todaySteps";
 import type { TestScenario } from "../types";
 import { SELFTEST_PREFIX } from "../runner";
@@ -60,6 +61,24 @@ export const socialContentLifecycleScenario: TestScenario = {
     }
   },
   steps: [
+    {
+      id: "draft-delete-permissions", kind: "logic",
+      label: "Entwürfe löschen nach Zuständigkeit und Status",
+      run: async () => {
+        const draft = {
+          workflow_status: "in_progress", approval_state: "draft", published_at: null,
+          created_by: "author", responsible_user_id: "owner",
+        } as const;
+        const ok = canDeleteSocialDraft(draft, "author", false)
+          && canDeleteSocialDraft({ ...draft, approval_state: "rejected" }, "owner", false)
+          && canDeleteSocialDraft({ ...draft, workflow_status: "ideas" }, null, true)
+          && !canDeleteSocialDraft(draft, "other", false)
+          && !canDeleteSocialDraft({ ...draft, workflow_status: "in_review" }, "author", false)
+          && !canDeleteSocialDraft({ ...draft, approval_state: "approved" }, "owner", false)
+          && !canDeleteSocialDraft({ ...draft, published_at: "2026-11-30T10:00:00Z" }, null, true);
+        return { ok, message: ok ? "Aktionssichtbarkeit entspricht Status und Zuständigkeit." : "Die Löschaktion wurde falsch angeboten." };
+      },
+    },
     {
       id: "today-priorities", kind: "logic",
       label: "Heute zuerst: Überarbeitung, Freigabe, Veröffentlichung und Fertigstellung erscheinen genau einmal",

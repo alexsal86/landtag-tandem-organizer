@@ -74,6 +74,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `access-boundaries` | `foreign-tenant` | Schreiben mit nicht zugehöriger Büro-ID wird verweigert | workflow | — |
 | `access-boundaries` | `create-request` | Eigene Testanfrage für Rollenprüfung anlegen | db | — |
 | `access-boundaries` | `role-decision` | Entscheidungsfunktion respektiert die aktuelle Rolle | workflow | — |
+| `social-content-lifecycle` | `draft-delete-permissions` | Entwürfe löschen nach Zuständigkeit und Status | logic | — |
 | `social-content-lifecycle` | `today-priorities` | Heute zuerst: Überarbeitung, Freigabe, Veröffentlichung und Fertigstellung erscheinen genau einmal | logic | — |
 | `social-content-lifecycle` | `plan-topic` | Thema im Themenspeicher anlegen | db | — |
 | `social-content-lifecycle` | `plan-item` | Beitrag mit Briefing anlegen | db | — |
@@ -115,7 +116,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 ## Funktionsdetails
 
 ### `redaktion.planner` — Social-Media-Planung
-Plant Beiträge im Kalender, ordnet Kanäle und Varianten zu und führt den Redaktionsstatus. Board, Kalender, Karte und Editor lesen einen gemeinsamen Status; ein Ladefehler zeigt das Board mit Meldung und Wiederholen statt einer leeren Planung. Bearbeiten öffnet als eigenes Seitenpanel mit fest stehender Aktionsleiste statt als Block unter dem Kalender. Filter, Suche und Sortierung stehen in der URL und überleben Neuladen und geteilte Links. Der Kalender braucht keinen Hover: Anlegen und Notiz sind immer sichtbar, mindestens 44 px groß und mit Tastatur erreichbar; Beiträge und Notizen öffnen sich auch mit Enter oder Leertaste.
+Plant Beiträge im Kalender, ordnet Kanäle und Varianten zu und führt den Redaktionsstatus. Board, Kalender, Karte und Editor lesen einen gemeinsamen Status; ein Ladefehler zeigt das Board mit Meldung und Wiederholen statt einer leeren Planung. Bearbeiten öffnet als eigenes Seitenpanel mit fest stehender Aktionsleiste statt als Block unter dem Kalender. Filter, Suche und Sortierung stehen in der URL und überleben Neuladen und geteilte Links. Der Kalender braucht keinen Hover: Anlegen und Notiz sind immer sichtbar, mindestens 44 px groß und mit Tastatur erreichbar; Beiträge und Notizen öffnen sich auch mit Enter oder Leertaste. Im Beitragseditor lassen sich unveröffentlichte Ideen und Entwürfe nach Bestätigung löschen. Mitarbeitende können eigene oder ihnen zugewiesene Entwürfe löschen, Büroleitung und Abgeordnete alle Entwürfe im eigenen Büro.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -144,9 +145,11 @@ Plant Beiträge im Kalender, ordnet Kanäle und Varianten zu und führt den Reda
 - src/features/redaktion/status.ts
 - src/features/redaktion/components/PlannerBoard/plannerBoardState.ts
 - src/features/redaktion/utils/plannerA11y.ts
+- supabase/migrations/20261130170000_allow_social_draft_deletion.sql
 
 **Bekannte Einschränkungen**
 
+- Der Selbsttest prüft die Sichtbarkeit der Löschaktion als Regel. Bestätigungsdialog und Datenbank-Löschrichtlinie werden dabei nicht ausgeführt.
 - Der Selbsttest prüft Anlegen von Thema und Beitrag, Kanalzuordnung und Kanalvariante über die echten Tabellen; Kalenderansicht, Board-Bedienung und Echtzeit-Aktualisierung werden nicht über die Oberfläche geprüft.
 - Der Ladezustand mit Fehlermeldung und Wiederholen ist als reine Regel im Szenario Geschäftsregeln abgesichert; die Darstellung im Browser prüft kein Test.
 - Statusbezeichnungen, Farben und das Datenbankpaar aus workflow_status und approval_state kommen aus src/features/redaktion/status.ts; ein Test der Darstellung im Browser fehlt.
