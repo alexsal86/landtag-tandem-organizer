@@ -8,8 +8,13 @@ Dieser Bericht trennt **eindeutig nachweisbare Inkonsistenzen** von **heuristisc
 
 Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie werden hier nicht dupliziert. Dieser Bericht listet die verbleibenden Review-Hinweise und Prüfkandidaten.
 
-- Review-Hinweise: **0**
-- Nicht zugeordnete Objekte: **5**, davon ohne Ausnahme: **0**
+- Review-Hinweise: **2**
+- Nicht zugeordnete Objekte: **7**, davon ohne Ausnahme: **2**
+
+### Review-Hinweise
+
+- Prüfkandidat ohne Funktionszuordnung (rpc): auto_archive_message
+- Prüfkandidat ohne Funktionszuordnung (rpc): check_message_completion
 
 ## Funktionen ohne zugeordneten Test (84)
 
@@ -1051,11 +1056,12 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 - Keine.
 
-### Datenbankfunktionen ohne Zuordnung (0)
+### Datenbankfunktionen ohne Zuordnung (2)
 
 Diese Liste ist heuristisch gefiltert (technische Präfixe gelten als Hilfsfunktionen). Sie ist ein Prüfauftrag, keine automatische Aussage über Verwaistheit.
 
-- Keine.
+- `auto_archive_message` (supabase/migrations/20250824200549_bootstrap_message_tables.sql)
+- `check_message_completion` (supabase/migrations/20250824200549_bootstrap_message_tables.sql)
 
 ### Registrierte Selbsttests ohne Funktionszuordnung (0)
 

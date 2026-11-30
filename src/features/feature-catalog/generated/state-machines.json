@@ -5,12 +5,12 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/migrations",
-    "migrationCount": 1094,
+    "migrationCount": 1097,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
   },
-  "machineCount": 56,
+  "machineCount": 57,
   "anomalies": [],
   "machines": [
     {
@@ -832,7 +832,7 @@
           "value": "planned",
           "sources": [
             "check:supabase/migrations/20250816013840_d517b46e-1205-4472-874f-c8d5f4a1cfba.sql",
-            "default:supabase/migrations/20250722075209_0a43b074-55a1-43e5-9515-179d2b07dd49.sql",
+            "default:supabase/migrations/20250722075206_0a43b074-55a1-43e5-9515-179d2b07dd49.sql",
             "insert:supabase/migrations/20250811235630_47ee9aed-d843-4e41-bbcb-f7d739471707.sql",
             "insert:supabase/migrations/20250811235733_5859f2df-81a7-476c-bd62-fe4f8e429169.sql",
             "insert:supabase/migrations/20250829165224_af312b28-f06f-4439-9a9c-fa798f60436e.sql",
@@ -879,7 +879,7 @@
           "kind": "initial",
           "param": null,
           "sources": [
-            "supabase/migrations/20250722075209_0a43b074-55a1-43e5-9515-179d2b07dd49.sql",
+            "supabase/migrations/20250722075206_0a43b074-55a1-43e5-9515-179d2b07dd49.sql",
             "supabase/migrations/20250811235630_47ee9aed-d843-4e41-bbcb-f7d739471707.sql",
             "supabase/migrations/20250811235733_5859f2df-81a7-476c-bd62-fe4f8e429169.sql",
             "supabase/migrations/20250829165224_af312b28-f06f-4439-9a9c-fa798f60436e.sql",
@@ -1860,27 +1860,27 @@
         {
           "value": "approved",
           "sources": [
-            "check:supabase/migrations/20250723102114_7c65bf58-e737-4ea9-8748-77c0861aee39.sql"
+            "check:supabase/migrations/20250723102111_7c65bf58-e737-4ea9-8748-77c0861aee39.sql"
           ]
         },
         {
           "value": "archived",
           "sources": [
-            "check:supabase/migrations/20250723102114_7c65bf58-e737-4ea9-8748-77c0861aee39.sql"
+            "check:supabase/migrations/20250723102111_7c65bf58-e737-4ea9-8748-77c0861aee39.sql"
           ]
         },
         {
           "value": "draft",
           "sources": [
-            "check:supabase/migrations/20250723102114_7c65bf58-e737-4ea9-8748-77c0861aee39.sql",
-            "default:supabase/migrations/20250723102114_7c65bf58-e737-4ea9-8748-77c0861aee39.sql",
+            "check:supabase/migrations/20250723102111_7c65bf58-e737-4ea9-8748-77c0861aee39.sql",
+            "default:supabase/migrations/20250723102111_7c65bf58-e737-4ea9-8748-77c0861aee39.sql",
             "insert:supabase/migrations/20261127130000_case_file_document_upload.sql"
           ]
         },
         {
           "value": "review",
           "sources": [
-            "check:supabase/migrations/20250723102114_7c65bf58-e737-4ea9-8748-77c0861aee39.sql"
+            "check:supabase/migrations/20250723102111_7c65bf58-e737-4ea9-8748-77c0861aee39.sql"
           ]
         }
       ],
@@ -1894,7 +1894,7 @@
           "kind": "initial",
           "param": null,
           "sources": [
-            "supabase/migrations/20250723102114_7c65bf58-e737-4ea9-8748-77c0861aee39.sql",
+            "supabase/migrations/20250723102111_7c65bf58-e737-4ea9-8748-77c0861aee39.sql",
             "supabase/migrations/20261127130000_case_file_document_upload.sql"
           ],
           "guards": []
@@ -4617,7 +4617,7 @@
         {
           "value": "planned",
           "sources": [
-            "default:supabase/migrations/20250805075918_a34aefca-d5d2-416c-8932-d8c2b4ec8ca7.sql",
+            "default:supabase/migrations/20250805075910_a34aefca-d5d2-416c-8932-d8c2b4ec8ca7.sql",
             "write:supabase/migrations/20261108120031_8cccd49f-ff9d-42fd-9f12-4f578c6ebd6a.sql"
           ]
         }
@@ -4643,7 +4643,7 @@
           "kind": "initial",
           "param": null,
           "sources": [
-            "supabase/migrations/20250805075918_a34aefca-d5d2-416c-8932-d8c2b4ec8ca7.sql"
+            "supabase/migrations/20250805075910_a34aefca-d5d2-416c-8932-d8c2b4ec8ca7.sql"
           ],
           "guards": []
         },
@@ -4698,6 +4698,77 @@
           "kind": "sackgasse",
           "severity": "info",
           "states": [
+            "archived"
+          ],
+          "message": "Zustände mit Eingang, aber ohne belegten ausgehenden Übergang (möglicher Endzustand)."
+        },
+        {
+          "kind": "unbelegter-start",
+          "severity": "info",
+          "states": [
+            "archived"
+          ],
+          "message": "Schreibvorgänge ohne belegten Ausgangszustand; die Kante bleibt gerichtet, aber ohne Quelle."
+        }
+      ]
+    },
+    {
+      "id": "messages.status",
+      "table": "messages",
+      "column": "status",
+      "enumType": null,
+      "states": [
+        {
+          "value": "active",
+          "sources": [
+            "default:supabase/migrations/20250824200549_bootstrap_message_tables.sql"
+          ]
+        },
+        {
+          "value": "archived",
+          "sources": [
+            "write:supabase/migrations/20250824200549_bootstrap_message_tables.sql"
+          ]
+        }
+      ],
+      "initialStates": [
+        "active"
+      ],
+      "transitions": [
+        {
+          "from": null,
+          "to": "active",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20250824200549_bootstrap_message_tables.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "archived",
+          "kind": "write",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20250824200549_bootstrap_message_tables.sql"
+          ],
+          "guards": []
+        }
+      ],
+      "guards": [],
+      "reconciliation": null,
+      "limitations": [
+        "Keine Enum- oder CHECK-Beschränkung belegt; die Zustandswerte stammen nur aus Schreibvorgängen und Triggern.",
+        "Kein Trigger im Migrationsbestand gefunden; Übergänge sind nicht durch Trigger abgesichert.",
+        "Übergänge ohne belegten Ausgangszustand sind mit \"from\": null gekennzeichnet."
+      ],
+      "findings": [
+        {
+          "kind": "sackgasse",
+          "severity": "info",
+          "states": [
+            "active",
             "archived"
           ],
           "message": "Zustände mit Eingang, aber ohne belegten ausgehenden Übergang (möglicher Endzustand)."
@@ -4910,7 +4981,8 @@
             "write:supabase/migrations/20261128300000_notification_delivery_permission_recheck.sql",
             "write:supabase/migrations/20261128301000_notification_delivery_claim_token.sql",
             "write:supabase/migrations/20261128304800_notification_finish_token_required.sql",
-            "write:supabase/migrations/20261129190000_push_targets_device_signout.sql"
+            "write:supabase/migrations/20261129190000_push_targets_device_signout.sql",
+            "write:supabase/migrations/20261130075008_0dcc1126-8f73-4c95-b4ad-de9529132e99.sql"
           ]
         },
         {
@@ -4953,7 +5025,8 @@
             "write:supabase/migrations/20261128300000_notification_delivery_permission_recheck.sql",
             "write:supabase/migrations/20261128301000_notification_delivery_claim_token.sql",
             "write:supabase/migrations/20261128304800_notification_finish_token_required.sql",
-            "write:supabase/migrations/20261129190000_push_targets_device_signout.sql"
+            "write:supabase/migrations/20261129190000_push_targets_device_signout.sql",
+            "write:supabase/migrations/20261130075008_0dcc1126-8f73-4c95-b4ad-de9529132e99.sql"
           ]
         }
       ],
@@ -5065,7 +5138,8 @@
           "sources": [
             "supabase/migrations/20261128234546_cbd099ca-993d-4a12-9f32-938684845445.sql",
             "supabase/migrations/20261128260000_notification_delivery_outbox.sql",
-            "supabase/migrations/20261129190000_push_targets_device_signout.sql"
+            "supabase/migrations/20261129190000_push_targets_device_signout.sql",
+            "supabase/migrations/20261130075008_0dcc1126-8f73-4c95-b4ad-de9529132e99.sql"
           ],
           "guards": []
         },
@@ -6264,7 +6338,7 @@
         {
           "value": "todo",
           "sources": [
-            "default:supabase/migrations/20250803191041_74873018-a03c-434d-a935-86b817a22f64.sql",
+            "default:supabase/migrations/20250803071038_74873018-a03c-434d-a935-86b817a22f64.sql",
             "insert:supabase/migrations/20250901095901_db66aa45-6db8-4471-85ac-ca8edf369ca8.sql",
             "insert:supabase/migrations/20250901095950_1e2b8e44-b0e3-47f7-b40b-9036adb4239f.sql",
             "insert:supabase/migrations/20250901100030_09847d9a-6b1e-4cc4-afa0-d71aff943238.sql",
@@ -6380,7 +6454,7 @@
           "kind": "initial",
           "param": null,
           "sources": [
-            "supabase/migrations/20250803191041_74873018-a03c-434d-a935-86b817a22f64.sql",
+            "supabase/migrations/20250803071038_74873018-a03c-434d-a935-86b817a22f64.sql",
             "supabase/migrations/20250901095901_db66aa45-6db8-4471-85ac-ca8edf369ca8.sql",
             "supabase/migrations/20250901095950_1e2b8e44-b0e3-47f7-b40b-9036adb4239f.sql",
             "supabase/migrations/20250901100030_09847d9a-6b1e-4cc4-afa0-d71aff943238.sql",
@@ -7056,11 +7130,6 @@
     {
       "table": "event_planning_action_logs",
       "column": "execution_status",
-      "reason": "keine belegten Zustandswerte"
-    },
-    {
-      "table": "messages",
-      "column": "status",
       "reason": "keine belegten Zustandswerte"
     },
     {
