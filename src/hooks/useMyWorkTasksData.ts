@@ -46,6 +46,11 @@ export interface MyWorkTask {
 const TASK_LIST_SELECT = "id, title, description, priority, status, due_date, assigned_to, user_id, created_at, category, meeting_id, pending_for_jour_fixe, parent_task_id, tenant_id, ball_owner, ball_external_label, ball_assignee_id, ball_handed_at, ball_handed_by, ball_accepted_at, stafette_resume_on, next_action, next_action_due, timeline, reminder_at, reminder_note, nudged_at, nudged_by, nudge_note, nudge_count, nudge_seen_at, checklist, source_type, source_id, task_assignees!left(user_id)";
 const TASK_ASSIGNED_SELECT = "id, title, description, priority, status, due_date, assigned_to, user_id, created_at, category, meeting_id, pending_for_jour_fixe, parent_task_id, tenant_id, ball_owner, ball_external_label, ball_assignee_id, ball_handed_at, ball_handed_by, ball_accepted_at, stafette_resume_on, next_action, next_action_due, timeline, reminder_at, reminder_note, nudged_at, nudged_by, nudge_note, nudge_count, nudge_seen_at, checklist, source_type, source_id, task_assignees!inner(user_id)";
 
+// Ältere Datenbanken ohne `ball_external_label`: eigener Literal-Select, damit die
+// Supabase-Typinferenz konkret bleibt (dynamische Strings ergeben nur Fehlertypen).
+const TASK_LIST_SELECT_WITHOUT_EXTERNAL = "id, title, description, priority, status, due_date, assigned_to, user_id, created_at, category, meeting_id, pending_for_jour_fixe, parent_task_id, tenant_id, ball_owner, ball_assignee_id, ball_handed_at, ball_handed_by, ball_accepted_at, stafette_resume_on, next_action, next_action_due, timeline, reminder_at, reminder_note, nudged_at, nudged_by, nudge_note, nudge_count, nudge_seen_at, checklist, source_type, source_id, task_assignees!left(user_id)";
+const TASK_ASSIGNED_SELECT_WITHOUT_EXTERNAL = "id, title, description, priority, status, due_date, assigned_to, user_id, created_at, category, meeting_id, pending_for_jour_fixe, parent_task_id, tenant_id, ball_owner, ball_assignee_id, ball_handed_at, ball_handed_by, ball_accepted_at, stafette_resume_on, next_action, next_action_due, timeline, reminder_at, reminder_note, nudged_at, nudged_by, nudge_note, nudge_count, nudge_seen_at, checklist, source_type, source_id, task_assignees!inner(user_id)";
+
 interface TasksQueryResult {
   assignedTasks: MyWorkTask[];
   createdTasks: MyWorkTask[];
@@ -78,29 +83,51 @@ const fetchTasks = async (userId: string, tenantId?: string, includeExternalLabe
   const withTenantFilter = <T extends { eq: (column: string, value: string) => T }>(query: T) =>
     (tenantId ? query.eq("tenant_id", tenantId) : query);
 
-  const select = (fields: string) => includeExternalLabel ? fields : fields.replace("ball_external_label, ", "");
-  const [assignedResult, legacyAssignedResult, createdResult, stafetteResult] = await Promise.all([
-    withTenantFilter(supabase.from("tasks").select(select(TASK_ASSIGNED_SELECT)))
-      .eq("task_assignees.user_id", userId)
-      .neq("status", "completed")
-      .is("parent_task_id", null)
-      .order("due_date", { ascending: true, nullsFirst: false }),
-    withTenantFilter(supabase.from("tasks").select(select(TASK_LIST_SELECT)))
-      .or(`assigned_to.eq.${userId},assigned_to.ilike.%${userId}%`)
-      .neq("status", "completed")
-      .is("parent_task_id", null)
-      .order("due_date", { ascending: true, nullsFirst: false }),
-    withTenantFilter(supabase.from("tasks").select(select(TASK_LIST_SELECT)))
-      .eq("user_id", userId)
-      .neq("status", "completed")
-      .is("parent_task_id", null)
-      .order("due_date", { ascending: true, nullsFirst: false }),
-    withTenantFilter(supabase.from("tasks").select(select(TASK_LIST_SELECT)))
-      .or(`ball_assignee_id.eq.${userId},ball_handed_by.eq.${userId}`)
-      .neq("status", "completed")
-      .is("parent_task_id", null)
-      .order("due_date", { ascending: true, nullsFirst: false }),
-  ]);
+  const [assignedResult, legacyAssignedResult, createdResult, stafetteResult] = await (includeExternalLabel
+    ? Promise.all([
+      withTenantFilter(supabase.from("tasks").select(TASK_ASSIGNED_SELECT))
+        .eq("task_assignees.user_id", userId)
+        .neq("status", "completed")
+        .is("parent_task_id", null)
+        .order("due_date", { ascending: true, nullsFirst: false }),
+      withTenantFilter(supabase.from("tasks").select(TASK_LIST_SELECT))
+        .or(`assigned_to.eq.${userId},assigned_to.ilike.%${userId}%`)
+        .neq("status", "completed")
+        .is("parent_task_id", null)
+        .order("due_date", { ascending: true, nullsFirst: false }),
+      withTenantFilter(supabase.from("tasks").select(TASK_LIST_SELECT))
+        .eq("user_id", userId)
+        .neq("status", "completed")
+        .is("parent_task_id", null)
+        .order("due_date", { ascending: true, nullsFirst: false }),
+      withTenantFilter(supabase.from("tasks").select(TASK_LIST_SELECT))
+        .or(`ball_assignee_id.eq.${userId},ball_handed_by.eq.${userId}`)
+        .neq("status", "completed")
+        .is("parent_task_id", null)
+        .order("due_date", { ascending: true, nullsFirst: false }),
+    ])
+    : Promise.all([
+      withTenantFilter(supabase.from("tasks").select(TASK_ASSIGNED_SELECT_WITHOUT_EXTERNAL))
+        .eq("task_assignees.user_id", userId)
+        .neq("status", "completed")
+        .is("parent_task_id", null)
+        .order("due_date", { ascending: true, nullsFirst: false }),
+      withTenantFilter(supabase.from("tasks").select(TASK_LIST_SELECT_WITHOUT_EXTERNAL))
+        .or(`assigned_to.eq.${userId},assigned_to.ilike.%${userId}%`)
+        .neq("status", "completed")
+        .is("parent_task_id", null)
+        .order("due_date", { ascending: true, nullsFirst: false }),
+      withTenantFilter(supabase.from("tasks").select(TASK_LIST_SELECT_WITHOUT_EXTERNAL))
+        .eq("user_id", userId)
+        .neq("status", "completed")
+        .is("parent_task_id", null)
+        .order("due_date", { ascending: true, nullsFirst: false }),
+      withTenantFilter(supabase.from("tasks").select(TASK_LIST_SELECT_WITHOUT_EXTERNAL))
+        .or(`ball_assignee_id.eq.${userId},ball_handed_by.eq.${userId}`)
+        .neq("status", "completed")
+        .is("parent_task_id", null)
+        .order("due_date", { ascending: true, nullsFirst: false }),
+    ]));
 
   if (includeExternalLabel && [assignedResult, legacyAssignedResult, createdResult, stafetteResult].some(({ error }) =>
     error?.code === "42703" && error.message.includes("ball_external_label")
@@ -155,12 +182,16 @@ const fetchTasks = async (userId: string, tenantId?: string, includeExternalLabe
     if (batchParentIds.length === 0) continue;
     batchParentIds.forEach((id) => seenParentIds.add(id));
 
-    let subtaskQuery = supabase
-      .from("tasks")
-      .select(select(TASK_LIST_SELECT))
-      .in("parent_task_id", batchParentIds)
-      .neq("status", "completed")
-      .order("due_date", { ascending: true, nullsFirst: false });
+    const subtaskQueryBase = includeExternalLabel
+      ? supabase.from("tasks").select(TASK_LIST_SELECT)
+        .in("parent_task_id", batchParentIds)
+        .neq("status", "completed")
+        .order("due_date", { ascending: true, nullsFirst: false })
+      : supabase.from("tasks").select(TASK_LIST_SELECT_WITHOUT_EXTERNAL)
+        .in("parent_task_id", batchParentIds)
+        .neq("status", "completed")
+        .order("due_date", { ascending: true, nullsFirst: false });
+    let subtaskQuery = subtaskQueryBase;
 
     if (tenantId) {
       subtaskQuery = subtaskQuery.eq("tenant_id", tenantId);

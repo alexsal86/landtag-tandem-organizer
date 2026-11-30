@@ -457,7 +457,12 @@ export const topicLinkingScenario: TestScenario = {
     {
       id: "convert-catalog-success", label: "Thema in den Katalog überführen und Gremien/Regionen zusammenführen", kind: "workflow",
       run: async ctx => {
-        const response = await supabase.rpc("topic_catalog_conversion_selftest", { p_tenant: ctx.tenantId });
+        // Selbsttest-RPC ohne Eintrag in den generierten Typen (Vertrag: p_tenant -> jsonb).
+        const callSelftest = (supabase.rpc as unknown as (
+          fn: string,
+          args?: Record<string, unknown>,
+        ) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>).bind(supabase);
+        const response = await callSelftest("topic_catalog_conversion_selftest", { p_tenant: ctx.tenantId });
         if (response.error) return { ok: false, message: `Konvertierung: ${describeError(response.error)}` };
         const report = response.data && typeof response.data === "object" && !Array.isArray(response.data)
           ? response.data as { ok?: boolean; mode?: string; message?: string; complete?: boolean; unverified?: string[]; checks?: Record<string, unknown> }

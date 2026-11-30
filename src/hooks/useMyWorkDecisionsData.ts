@@ -60,12 +60,13 @@ async function fetchMyWorkDecisions(userId: string): Promise<MyWorkDecision[]> {
 
   debugConsole.log("[useMyWorkDecisionsData] RPC ok", {
     userId,
-    rawCount: Array.isArray((rpcData as RpcResult | null)?.decisions)
-      ? (rpcData as RpcResult).decisions.length
+    rawCount: Array.isArray((rpcData as unknown as RpcResult | null)?.decisions)
+      ? (rpcData as unknown as RpcResult).decisions.length
       : 0,
   });
 
-  const { decisions: rawDecisions, profiles: rawProfiles } = (rpcData as RpcResult | null) ?? { decisions: [], profiles: [] };
+  // `get_my_work_decisions` liefert `jsonb`; die generierten Typen kennen nur Json.
+  const { decisions: rawDecisions, profiles: rawProfiles } = (rpcData as unknown as RpcResult | null) ?? { decisions: [], profiles: [] };
   const profileMap = new Map<string, RpcProfile>((rawProfiles ?? []).map((profile) => [profile.user_id, profile]));
   const allDecisionsMap = new Map<string, MyWorkDecision>();
 

@@ -834,7 +834,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `events.legacy-rsvp` — Legacy-Einladungslinks
 - `polls.respond` — An Umfrage teilnehmen
 
-### `system` — 36 Funktionen
+### `system` — 37 Funktionen
 
 - `tasks.recurring` — Wiederkehrende Aufgabe
 - `tasks.nudge` — Aufgabe anmahnen und Erinnerungen versenden
@@ -867,6 +867,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `admin.access-boundaries` — Zugriffsschutzprüfung
 - `admin.maintenance` — Wartungs- und Aufräumläufe
 - `platform.notification-dispatch` — Benachrichtigungs- und Audit-Trigger
+- `platform.notification-delivery-legacy-policy` — Frühere fachübergreifende Zustellrichtlinie (ersetzt)
 - `cases.steps` — Vorgangsschritte und Aufgaben
 - `cases.escalation` — Eskalationsvorschläge
 - `election.history.assembly` — Historien-Assemblierung
@@ -1111,6 +1112,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `parlis.ministry-topics` | `abgeordneter`, `bueroleitung` |
 | `parlis.proceedings` | Keine besondere Rolle deklariert |
 | `platform.auth` | `oeffentlich`, `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
+| `platform.notification-delivery-legacy-policy` | `system` |
 | `platform.notification-dispatch` | `system` |
 | `platform.self-registration` | Keine besondere Rolle deklariert |
 | `platform.theme-selection` | Keine besondere Rolle deklariert |

@@ -77,7 +77,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `notification-inbox` | `email-claim-token` | Entscheidungs-E-Mail: verspäteter Versand wird abgewiesen | workflow | — |
 | `notification-inbox` | `email-membership` | Entscheidungs-E-Mail: Austritt aus dem Büro stoppt den Versand | workflow | — |
 | `notification-inbox` | `finish-token-required` | Zustell-Outbox: Verbuchen ohne Versuchskennung wird abgewiesen | workflow | — |
-| `notification-inbox` | `delivery-policy` | Zustellrichtlinie: Ruhezeiten gelten in allen Fachbereichen | workflow | — |
+| `notification-inbox` | `delivery-policy` | Ruhezeiten: gespeicherte Fenster werden je Meldungstyp erkannt | workflow | — |
 | `notification-inbox` | `notification-privacy` | Vertraulichkeit: Sperrbildschirm zeigt standardmäßig keinen Inhalt | workflow | — |
 | `notification-inbox` | `push-device-binding` | Push-Zustellung endet mit Gerät und Sitzung, Anmeldung aktiviert sie wieder | logic | — |
 | `security-hardening` | `preview-worker-safety` | Vorschau ohne App-Shell-Cache; produktiver Push bleibt verfügbar | logic | — |

@@ -1407,6 +1407,7 @@ export const quickNoteLifecycleScenario: TestScenario = {
         const stale = await supabase.rpc("save_quick_note", {
           p_tenant_id: ctx.tenantId, p_note_id: id, p_operation_id: crypto.randomUUID(), p_actor_id: ctx.userId,
           p_title: title, p_content: "<p>veralteter Stand</p>", p_base_revision: (current.revision ?? 0) - 1,
+          p_create: false, p_color: "", p_is_pinned: false,
         });
         const purgeActive = await supabase.rpc("purge_quick_note_with_links", { p_note_id: id });
         const hardDelete = await supabase.from("quick_notes").delete().eq("id", id).select();

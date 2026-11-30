@@ -2579,7 +2579,7 @@
             },
             {
               "id": "delivery-policy",
-              "label": "Zustellrichtlinie: Ruhezeiten gelten in allen Fachbereichen"
+              "label": "Ruhezeiten: gespeicherte Fenster werden je Meldungstyp erkannt"
             },
             {
               "id": "notification-privacy",

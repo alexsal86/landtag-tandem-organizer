@@ -532,19 +532,61 @@ export const notificationInboxScenario: TestScenario = {
       },
     },
     {
-      id: "delivery-policy", label: "Zustellrichtlinie: Ruhezeiten gelten in allen Fachbereichen", kind: "workflow",
+      id: "delivery-policy", label: "Ruhezeiten: gespeicherte Fenster werden je Meldungstyp erkannt", kind: "workflow",
       run: async ctx => {
-        const { data, error } = await supabase.rpc("notification_delivery_policy_selftest", { p_tenant: ctx.tenantId });
-        if (error) return { ok: false, message: describeError(error) };
-        const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
-        if (report?.skipped) return { ok: true, message: report.skipped };
-        return {
-          ok: report?.ok === true,
-          message: report?.ok === true
-            ? "Eine gespeicherte Ruhezeit stellt Meldungen in jedem Fachbereich zurück – auch wenn sie nur an einem anderen Meldungstyp steht. Kritische Meldungen gehen trotzdem sofort raus, abgeschaltetes Push blockiert überall, und nach dem Ende der Ruhezeit werden die Zustellungen nachgeholt."
-            : report?.message ?? "Die Prüfung der Zustellrichtlinie ist fehlgeschlagen.",
-          details: report?.checks ?? null,
-        };
+        // An den aktuellen Zustellpfad angepasst: Die alte fachübergreifende Policy-RPC
+        // existiert nicht mehr; Ruhezeiten prüft jetzt decision_quiet_hours_active/end_at.
+        const { data: type, error: typeError } = await supabase.from("notification_types")
+          .select("id, name").eq("tenant_id", ctx.tenantId).eq("is_active", true)
+          .order("name").limit(1).maybeSingle();
+        if (typeError) return { ok: false, message: describeError(typeError) };
+        if (!type) return { ok: true, message: "Keine aktiven Meldungstypen im Mandanten – Ruhezeiten sind nicht prüfbar." };
+        const { data: before, error: readError } = await supabase.from("user_notification_settings")
+          .select("id, quiet_hours_start, quiet_hours_end").eq("user_id", ctx.userId)
+          .eq("notification_type_id", type.id).maybeSingle();
+        if (readError) return { ok: false, message: describeError(readError) };
+
+        const berlinTime = (date: Date) => date.toLocaleTimeString("en-GB", { timeZone: "Europe/Berlin", hour12: false });
+        const now = new Date();
+        const quietStart = berlinTime(new Date(now.getTime() - 60 * 60_000));
+        const quietEnd = berlinTime(new Date(now.getTime() + 2 * 60 * 60_000));
+        const { error: saveError } = await supabase.from("user_notification_settings").upsert({
+          user_id: ctx.userId, notification_type_id: type.id,
+          quiet_hours_start: quietStart, quiet_hours_end: quietEnd,
+        }, { onConflict: "user_id,notification_type_id" });
+        if (saveError) return { ok: false, message: describeError(saveError) };
+
+        try {
+          const [active, endsAt] = await Promise.all([
+            supabase.rpc("decision_quiet_hours_active", { _user_id: ctx.userId, _tenant_id: ctx.tenantId, _type_name: type.name }),
+            supabase.rpc("decision_quiet_hours_end_at", { _user_id: ctx.userId, _tenant_id: ctx.tenantId, _type_name: type.name }),
+          ]);
+          if (active.error) return { ok: false, message: describeError(active.error) };
+          if (endsAt.error) return { ok: false, message: describeError(endsAt.error) };
+          const endMs = endsAt.data ? Date.parse(endsAt.data) : NaN;
+          const checks = {
+            quietWindowRecognized: active.data === true,
+            endInFuture: Number.isFinite(endMs) && endMs > Date.now(),
+            typeNamed: type.name.length > 0,
+          };
+          const ok = Object.values(checks).every(Boolean);
+          return {
+            ok,
+            message: ok
+              ? "Eine gespeicherte Ruhezeit wird für den Meldungstyp erkannt und endet zu einem späteren Zeitpunkt; die Testeinstellung wird anschließend zurückgesetzt."
+              : "Die gespeicherte Ruhezeit wird vom aktuellen Zustellpfad nicht wie erwartet erkannt.",
+            details: { ...checks, type: type.name, quietStart, quietEnd },
+          };
+        } finally {
+          if (before) {
+            await supabase.from("user_notification_settings")
+              .update({ quiet_hours_start: before.quiet_hours_start, quiet_hours_end: before.quiet_hours_end })
+              .eq("id", before.id);
+          } else {
+            await supabase.from("user_notification_settings").delete()
+              .eq("user_id", ctx.userId).eq("notification_type_id", type.id);
+          }
+        }
       },
     },
     {

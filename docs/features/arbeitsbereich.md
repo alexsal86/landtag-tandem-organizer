@@ -213,7 +213,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `notification-inbox` | `email-claim-token` | Entscheidungs-E-Mail: verspäteter Versand wird abgewiesen | workflow | — |
 | `notification-inbox` | `email-membership` | Entscheidungs-E-Mail: Austritt aus dem Büro stoppt den Versand | workflow | — |
 | `notification-inbox` | `finish-token-required` | Zustell-Outbox: Verbuchen ohne Versuchskennung wird abgewiesen | workflow | — |
-| `notification-inbox` | `delivery-policy` | Zustellrichtlinie: Ruhezeiten gelten in allen Fachbereichen | workflow | — |
+| `notification-inbox` | `delivery-policy` | Ruhezeiten: gespeicherte Fenster werden je Meldungstyp erkannt | workflow | — |
 | `notification-inbox` | `notification-privacy` | Vertraulichkeit: Sperrbildschirm zeigt standardmäßig keinen Inhalt | workflow | — |
 | `notification-inbox` | `push-device-binding` | Push-Zustellung endet mit Gerät und Sitzung, Anmeldung aktiviert sie wieder | logic | — |
 | `quick-note-lifecycle` | `login-destination` | Anmeldung: interne Rücksprungziele prüfen | logic | — |
@@ -683,7 +683,7 @@ Zeigt In-App-Benachrichtigungen, ungelesene Zähler und Deep-Links in den auslö
 - Benachrichtigungen entstehen über viele Datenbank-Trigger; die Zuordnung ist bereichsübergreifend und nicht vollständig je Trigger geprüft.
 
 ### `notifications.preferences` — Benachrichtigungseinstellungen und Stummschaltung
-Steuert Anzeige- und Versandpräferenzen je Benachrichtigungstyp, den Vertraulichkeitsmodus für den Sperrbildschirm und verwaltet zurückgestellte Fristen. Push-Meldungen zeigen ohne eigene Wahl nur einen neutralen Hinweis; voller Text, neutraler Hinweis oder gar kein Text sind je Person wählbar und werden beim Claim durchgesetzt. Ruhezeiten und der Push-Schalter gelten über alle Fachbereiche hinweg: Eine gespeicherte Ruhezeit wirkt auch für Meldungstypen ohne eigene Zeile, abgeschaltetes Push blockiert überall, und nur die begründeten kritischen Meldungen (Frist, Friständerung, Rückzug, Alarm) sind ausgenommen. Push-Abos und mobile Tokens hängen am Gerät: Jede Registrierung trägt die Gerätekennung (`device_id`, dieselbe wie in `user_sessions`), die Abmeldung deaktiviert über `deactivate_my_push_targets` nur die Ziele dieses Geräts und überspringt dessen offene Zustellungen, meldet das Browser-Abo ab und schließt bereits angezeigte Meldungen; ein Trigger auf `user_sessions` gibt die Zustellung auch dann frei, wenn der Client nicht mehr dazu kommt. Erneutes Anmelden aktiviert dieselbe Zeile wieder (`pushDeviceBinding`, `pushDeviceRelease`, Migration 20261129190000).
+Steuert Anzeige- und Versandpräferenzen je Benachrichtigungstyp, den Vertraulichkeitsmodus für den Sperrbildschirm und verwaltet zurückgestellte Fristen. Push-Meldungen zeigen ohne eigene Wahl nur einen neutralen Hinweis; voller Text, neutraler Hinweis oder gar kein Text sind je Person wählbar und werden beim Claim durchgesetzt. Ruhezeiten werden je Meldungstyp aus der eigenen Einstellung gelesen und vor jedem Versuch im Zustellpfad geprüft; abgeschaltetes Push blockiert die Zustellung. Der Selbsttest setzt ein Ruhefenster, erwartet die Erkennung durch `decision_quiet_hours_active` und ein Ende in der Zukunft und stellt die Einstellung danach zurück. Push-Abos und mobile Tokens hängen am Gerät: Jede Registrierung trägt die Gerätekennung (`device_id`, dieselbe wie in `user_sessions`), die Abmeldung deaktiviert über `deactivate_my_push_targets` nur die Ziele dieses Geräts und überspringt dessen offene Zustellungen, meldet das Browser-Abo ab und schließt bereits angezeigte Meldungen; ein Trigger auf `user_sessions` gibt die Zustellung auch dann frei, wenn der Client nicht mehr dazu kommt. Erneutes Anmelden aktiviert dieselbe Zeile wieder (`pushDeviceBinding`, `pushDeviceRelease`, Migration 20261129190000).
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -712,8 +712,8 @@ Steuert Anzeige- und Versandpräferenzen je Benachrichtigungstyp, den Vertraulic
 - src/hooks/useNotificationPrivacyMode.ts
 - supabase/legacy/migrations/20261128305100_notification_privacy_mode.sql
 - supabase/legacy/migrations/20261128305200_notification_privacy_selftest.sql
-- supabase/legacy/migrations/20261128305300_notification_delivery_policy.sql
-- supabase/legacy/migrations/20261128305400_notification_delivery_policy_selftest.sql
+- supabase/migrations/20261130110000_live_schema_baseline.sql
+- src/features/selftest/scenarios/notification-inbox.ts
 - supabase/legacy/migrations/20261129190000_push_targets_device_signout.sql
 - src/features/notifications/pushDeviceBinding.ts
 - src/features/notifications/pushDeviceRelease.ts

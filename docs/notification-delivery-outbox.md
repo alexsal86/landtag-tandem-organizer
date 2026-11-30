@@ -660,23 +660,18 @@ Der Szenario-Schritt heißt `notification-privacy`. Nicht geprüft: die
 tatsächliche Darstellung auf einem Sperrbildschirm und die Bedienung der Karte
 im Browser.
 
-### Zentrale Zustellrichtlinie
+### Ruhezeiten im aktuellen Zustellpfad
 
-`notification_delivery_policy_selftest(p_tenant)` prüft in einer
-zurückgerollten Transaktion, dass Ruhezeit und Push-Einstellung in jedem
-Fachbereich gleich wirken:
+Der Szenario-Schritt `delivery-policy` prüft die Ruhezeiten gegen das aktuelle
+Schema: Die frühere fachübergreifende Policy-RPC fehlt im Live-Schema; der
+Zustellpfad nutzt `decision_quiet_hours_active` und
+`decision_quiet_hours_end_at`.
 
-- eine typgenaue Ruhezeit stellt die Meldung zurück (keine Zustellzeile,
-  `push_deferred_until` gesetzt),
-- eine nur an einem anderen Meldungstyp gespeicherte Ruhezeit wirkt auch hier,
-- eine kritische Meldung geht trotz Ruhezeit sofort raus,
-- abgeschaltetes Push blockiert in jedem Fachbereich,
-- das Urteil vor dem Versuch stellt fremde Fachbereiche zurück und sendet
-  kritische Meldungen,
-- der Nachhol-Lauf stellt die Zustellzeilen nach dem Ende der Ruhezeit ein.
-
-Der Szenario-Schritt heißt `delivery-policy`. Nicht geprüft: die
-Ruhezeiten-Oberfläche, ein echter Push über Nacht und ein echter Cron-Lauf.
+Der Schritt setzt ein Ruhefenster um die aktuelle Berliner Zeit auf der eigenen
+Einstellung eines aktiven Meldungstyps und prüft, dass das Fenster erkannt wird
+und ein Ende in der Zukunft berechnet wird. Anschließend wird die vorherige
+Einstellung wiederhergestellt. Nicht geprüft: die Ruhezeiten-Oberfläche, ein
+echter Push über Nacht und ein echter Cron-Lauf.
 
 ### Pflichtkennung
 

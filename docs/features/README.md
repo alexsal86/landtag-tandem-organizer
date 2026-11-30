@@ -8,30 +8,30 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 
 | Kennzahl | Wert |
 |---|---:|
-| Erfasste Funktionen | 290 |
+| Erfasste Funktionen | 291 |
 | Funktionsbereiche | 16 |
 | Unterbereiche | 116 |
 | Implementiert | 284 |
 | Teilweise implementiert | 2 |
 | Deaktiviert | 0 |
 | Potenziell verwaist | 0 |
-| Prüfkandidaten (offene Punkte) | 56 |
+| Prüfkandidaten (offene Punkte) | 57 |
 | Funktionen mit Selbsttest | 162 |
 | Funktionen mit Unit-Test | 81 |
 | Funktionen mit Integrationstest | 7 |
 | Funktionen mit Browser-Test | 4 |
 | Funktionen mit Security-Test | 1 |
-| Funktionen ohne zugeordneten Test | 83 |
-| Funktionen ohne Dokumentationsverweis | 177 |
-| Funktionen mit bekannten Einschränkungen | 118 |
+| Funktionen ohne zugeordneten Test | 84 |
+| Funktionen ohne Dokumentationsverweis | 178 |
+| Funktionen mit bekannten Einschränkungen | 119 |
 | Nicht nachweisbar eingebundene Funktionen | 1 |
-| Technische Zuordnungen | 1583 |
+| Technische Zuordnungen | 1585 |
 
 ## Funktionsbereiche
 
 | Bereich | Unterbereiche | Funktionen | implementiert | ohne Test | ohne Doku |
 |---|---:|---:|---:|---:|---:|
-| [Administration, Sicherheit & Qualität](./verwaltung.md) | 12 | 26 | 26 | 9 | 10 |
+| [Administration, Sicherheit & Qualität](./verwaltung.md) | 12 | 27 | 26 | 10 | 11 |
 | [Aufgaben & Stafette](./aufgaben.md) | 13 | 21 | 20 | 3 | 12 |
 | [Automatisierung & Workflows](./automation.md) | 8 | 15 | 15 | 9 | 8 |
 | [Dokumente, Briefe & Annotationen](./dokumente.md) | 3 | 18 | 18 | 2 | 14 |
@@ -57,7 +57,7 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | automatisiert | 21 |
 | integration | 27 |
 | sicherheit | 18 |
-| technisch | 4 |
+| technisch | 5 |
 
 ## Implementierungsstatus
 
@@ -68,7 +68,7 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | deaktiviert | 0 |
 | verwaist | 0 |
 | veraltet | 3 |
-| entfernt | 1 |
+| entfernt | 2 |
 | unklar | 0 |
 
 ## Einbindungsstatus
@@ -76,7 +76,7 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | Einbindung | Funktionen |
 |---|---:|
 | UI | 142 |
-| systemseitig | 38 |
+| systemseitig | 39 |
 | rollenabhängig | 104 |
 | Feature Flag | 1 |
 | ohne Einbindung | 1 |
@@ -93,7 +93,7 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | Browser-Test | 0 |
 | Security-Test | 1 |
 | teilweise | 17 |
-| kein Test | 83 |
+| kein Test | 84 |
 | ungeprüft | 0 |
 
 ## Konsistenz

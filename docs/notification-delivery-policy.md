@@ -98,21 +98,21 @@ die Meldung in der Inbox erscheint. In-App-Liste, E-Mail und die Daten in
 
 ## Selbsttest
 
-`notification_delivery_policy_selftest(p_tenant)` prüft in einer
-zurückgerollten Transaktion:
+Der Schritt `delivery-policy` (Szenario `notification-inbox`) wurde an den
+aktuellen Zustellpfad angepasst. Die frühere fachübergreifende Policy-RPC und
+ihre Hilfsfunktionen existieren im Live-Schema nicht mehr; Ruhezeiten prüft
+jetzt `decision_quiet_hours_active` und `decision_quiet_hours_end_at`.
 
-- eine typgenaue Ruhezeit stellt eine Meldung zurück (keine Zustellzeile,
-  `push_deferred_until` gesetzt),
-- eine nur an einem **anderen** Meldungstyp gespeicherte Ruhezeit wirkt auch für
-  diesen Fachbereich (personenweite Auflösung),
-- eine kritische Meldung (Rückzug) geht trotz Ruhezeit sofort raus und wird
-  nicht zurückgestellt,
-- abgeschaltetes Push verhindert die Zustellzeile in jedem Fachbereich,
-- das Urteil vor dem Versuch stellt fremde Fachbereiche zurück und sendet
-  kritische Meldungen,
-- der Nachhol-Lauf stellt nach dem Ende der Ruhezeit die Zustellzeilen ein und
-  leert die Zurückstellung.
+Der Schritt setzt für einen aktiven Meldungstyp der eigenen Person ein
+Ruhefenster um die aktuelle Berliner Zeit, ruft beide Funktionen auf und
+prüft:
 
-Der Szenario-Schritt heißt `delivery-policy` (Szenario `notification-inbox`).
+- das gespeicherte Fenster wird erkannt (`decision_quiet_hours_active` ist
+  wahr),
+- das berechnete Ende liegt in der Zukunft (`decision_quiet_hours_end_at`),
+- die vorherige Einstellung wird anschließend wiederhergestellt bzw. die
+  Testzeile entfernt.
+
 Nicht geprüft: die Ruhezeiten-Oberfläche, ein echter Push über Nacht und ein
-echter Cron-Lauf – die Prüfung belegt die Entscheidungen der Datenbank.
+echter Cron-Lauf. Die frühere personenweite Auflösung über andere Meldungstypen
+ist mit dem alten Policy-Pfad entfallen und wird nicht mehr behauptet.

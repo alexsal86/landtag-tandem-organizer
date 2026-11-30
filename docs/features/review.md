@@ -11,7 +11,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Review-Hinweise: **0**
 - Nicht zugeordnete Objekte: **5**, davon ohne Ausnahme: **0**
 
-## Funktionen ohne zugeordneten Test (83)
+## Funktionen ohne zugeordneten Test (84)
 
 - `mywork.tabs` — Meine Arbeit – Bereichsnavigation und Einstellungen
 - `mywork.navigation-previews` — Vorschauen für Kalender, Aufgaben, Akten, Chat und Kontakte
@@ -77,6 +77,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `admin.onboarding-login` — Onboarding-Folien und Login-Anpassung
 - `admin.templates-senders` — Administrative Vorlagen und Absenderdaten
 - `admin.maintenance` — Wartungs- und Aufräumläufe
+- `platform.notification-delivery-legacy-policy` — Frühere fachübergreifende Zustellrichtlinie (ersetzt)
 - `cases.escalation` — Eskalationsvorschläge
 - `cases.legacy-routes` — Legacy-Vorgangsrouten
 - `election.analysis-map` — Analyse-Karten und Wahlkreiszuschnitt
@@ -97,7 +98,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `knowledge.collaboration` — Kollaborative Wissensbearbeitung
 - `knowledge.management` — Wissensverwaltung
 
-## Funktionen ohne Dokumentationsverweis (177)
+## Funktionen ohne Dokumentationsverweis (178)
 
 - `mywork.tabs` — Meine Arbeit – Bereichsnavigation und Einstellungen
 - `mywork.quick-access` — Schnellzugriff und zuletzt besuchte Seiten
@@ -236,6 +237,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `admin.templates-senders` — Administrative Vorlagen und Absenderdaten
 - `admin.maintenance` — Wartungs- und Aufräumläufe
 - `platform.notification-dispatch` — Benachrichtigungs- und Audit-Trigger
+- `platform.notification-delivery-legacy-policy` — Frühere fachübergreifende Zustellrichtlinie (ersetzt)
 - `cases.steps` — Vorgangsschritte und Aufgaben
 - `cases.link-appointment` — Vorgang mit Termin verknüpfen
 - `cases.link-letter` — Vorgang mit Brief verknüpfen
@@ -285,14 +287,15 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 - Keine.
 
-## Deaktivierte, veraltete und entfernte Funktionen (4)
+## Deaktivierte, veraltete und entfernte Funktionen (5)
 
 - `platform.self-registration` — Öffentliche Selbstregistrierung (entfernt)
 - `tasks.classic-view` — Klassische Aufgabenansicht (nicht mehr angeboten) (veraltet)
 - `events.legacy-rsvp` — Legacy-Einladungslinks (veraltet)
+- `platform.notification-delivery-legacy-policy` — Frühere fachübergreifende Zustellrichtlinie (ersetzt) (entfernt)
 - `cases.legacy-routes` — Legacy-Vorgangsrouten (veraltet)
 
-## Funktionen mit Einschränkungen oder offenen Punkten (143)
+## Funktionen mit Einschränkungen oder offenen Punkten (144)
 
 ### `mywork.dashboard`
 
@@ -976,6 +979,11 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 - Reine Querschnittsfunktion; den zugehörigen Fachfunktionen untergeordnet, kein eigenständiger Fachumfang.
 - Die Liste der Trigger ist exemplarisch und nicht vollständig aus allen 881 Migrationen rekonstruiert.
+
+### `platform.notification-delivery-legacy-policy`
+
+- Nur historischer Nachweis: Die Funktionen sind im Live-Schema nicht vorhanden und dürfen nicht als verfügbar gelten.
+- Eine Reaktivierung müsste bewusst per Migration erfolgen und gegen den aktuellen Zustellpfad abgeglichen werden; der Selbsttest delivery-policy prüft bereits den heutigen Pfad.
 
 ### `cases.link-decision`
 

@@ -966,7 +966,7 @@ export const useNotifications = () => {
             .from('push_subscriptions')
             .update({ is_active: false })
             .eq('user_id', user.id)
-            .eq('endpoint', currentEndpoint);
+            .eq('endpoint', currentSubscription.endpoint);
           await subscribeToPush({ silent: true });
           return;
         }
