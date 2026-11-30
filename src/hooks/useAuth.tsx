@@ -184,7 +184,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
   const coordinatedSignOut = useRef<string | null>(null);
   /** Nur im Arbeitsspeicher, nie im Bericht: Token für eine Wiederholung der Sitzungszeile. */
   const signedOutSessionForRetry = useRef<{
-    userId: string; sessionId: string | null; deviceId: string; accessToken: string | null;
+    userId: string; sessionId: string | null; deviceId: string | null; accessToken: string | null;
     lease: CleanupSessionLease;
   } | null>(null);
   /** Zuletzt angemeldetes Konto, auch außerhalb des Auth-Listeners. */

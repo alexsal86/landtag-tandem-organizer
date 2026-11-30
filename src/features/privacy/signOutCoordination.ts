@@ -82,6 +82,8 @@ export type SignOutResult = {
   at: number;
   outcome: SignOutResultOutcome;
   sessionEnded: boolean;
+  /** Kennung der beendeten Sitzung, falls der Leiter sie mitsendet. */
+  sessionId?: string | null;
 };
 
 export type SignOutMessage = SignOutHello | SignOutBegin | SignOutAck | SignOutResult;

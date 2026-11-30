@@ -868,8 +868,8 @@ export const quickNoteLifecycleScenario: TestScenario = {
       id: "session-identity", label: "Sitzungen je Supabase-Sitzung statt je User-Agent", kind: "logic",
       run: async () => {
         const user = "8a1c6f6e-selftest-session-id";
-        const sessionA = "1f0c3a7d-selftest-sitzung-a";
-        const sessionB = "2a3b4c5d-selftest-sitzung-b";
+        const sessionA: string = "1f0c3a7d-selftest-sitzung-a";
+        const sessionB: string = "2a3b4c5d-selftest-sitzung-b";
         const b64 = (value: string): string => btoa(value).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
         const token = (payload: unknown): string => `kopf.${b64(JSON.stringify(payload))}.signatur`;
         // 1. Die Sitzungskennung kommt aus dem Token; ohne sie wird nicht geraten.
