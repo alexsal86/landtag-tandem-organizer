@@ -19187,6 +19187,14 @@ export type Database = {
         Args: { selected_period: string }
         Returns: undefined
       }
+      assert_demo_notification_admin: {
+        Args: {
+          p_entity_ids: string[]
+          p_max_ids?: number
+          p_tenant_id: string
+        }
+        Returns: undefined
+      }
       assign_contact_to_organization: {
         Args: { contact_id: string; org_id: string }
         Returns: undefined
@@ -19659,6 +19667,14 @@ export type Database = {
         Returns: Json
       }
       core_task_status_keys: { Args: never; Returns: string[] }
+      count_demo_notifications: {
+        Args: {
+          p_entity_ids: string[]
+          p_office_wide?: boolean
+          p_tenant_id: string
+        }
+        Returns: number
+      }
       count_quick_notes: { Args: { p_tenant_id: string }; Returns: Json }
       create_appointment_poll_with_details: {
         Args: {
@@ -19977,6 +19993,16 @@ export type Database = {
       delete_weekly_answer: {
         Args: { p_tenant: string; p_week: string }
         Returns: undefined
+      }
+      demo_notification_ids: {
+        Args: {
+          p_entity_ids: string[]
+          p_office_wide: boolean
+          p_tenant_id: string
+        }
+        Returns: {
+          notification_id: string
+        }[]
       }
       dispatch_decision_daily_digests: {
         Args: { _at?: string }
@@ -20680,6 +20706,7 @@ export type Database = {
         Args: { _case_file_id: string; _user_id: string }
         Returns: boolean
       }
+      is_demo_entity_id: { Args: { p_value: string }; Returns: boolean }
       is_deputy_for: {
         Args: { _absent_user_id: string; _deputy_id: string }
         Returns: boolean
@@ -21422,6 +21449,10 @@ export type Database = {
           title: string
         }[]
       }
+      notification_references_demo_data: {
+        Args: { p_data: Json }
+        Returns: boolean
+      }
       nudge_dashboard_decision: {
         Args: { _decision_id: string; _note?: string }
         Returns: string
@@ -21521,10 +21552,6 @@ export type Database = {
       }
       purge_demo_notifications_office: {
         Args: { p_entity_ids: string[]; p_tenant_id: string }
-        Returns: number
-      }
-      count_demo_notifications: {
-        Args: { p_entity_ids: string[]; p_office_wide?: boolean; p_tenant_id: string }
         Returns: number
       }
       purge_quick_note_trash: { Args: { p_limit?: number }; Returns: number }
