@@ -66,7 +66,7 @@ Migration erneut ausführen. Sie läuft als einzelner atomarer `DO`-Block; eine 
 Transaktion muss zuerst zurückgerollt werden (`ROLLBACK;`, falls die SQL-Sitzung
 noch den Zustand „transaction is aborted“ meldet).
 Für bereits erfolgreich migrierte Installationen liefert
-`20261116230000_scope_mandate_date_trigger_events.sql` dieselbe Triggerkorrektur
+`20261116230001_scope_mandate_date_trigger_events.sql` dieselbe Triggerkorrektur
 als eigene Folgemigration.
 
 ## Fehlende temporäre Zuordnungstabelle

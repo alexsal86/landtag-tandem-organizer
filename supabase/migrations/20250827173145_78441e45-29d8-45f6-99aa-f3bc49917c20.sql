@@ -212,8 +212,15 @@ SELECT
     }
   ]'::jsonb,
   true,
-  (SELECT user_id FROM profiles LIMIT 1)
-FROM tenants t
+  owner_profile.user_id
+FROM public.tenants t
+CROSS JOIN LATERAL (
+  SELECT p.user_id
+  FROM public.profiles p
+  WHERE p.tenant_id = t.id
+  ORDER BY p.user_id
+  LIMIT 1
+) owner_profile
 WHERE NOT EXISTS (
   SELECT 1 FROM appointment_preparation_templates apt 
   WHERE apt.tenant_id = t.id AND apt.is_default = true

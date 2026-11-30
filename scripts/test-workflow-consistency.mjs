@@ -43,7 +43,7 @@ try {
     INSERT INTO profiles VALUES ('${a}','Alexander'),('${b}','Rudolf'),('${c}','Clara');
     SELECT set_config('test.actor','${a}',false);
   `);
-  const assignees = await readFile(new URL('../supabase/migrations/20260323120000_add_task_assignees.sql', import.meta.url), 'utf8');
+  const assignees = await readFile(new URL('../supabase/migrations/20260323120001_add_task_assignees.sql', import.meta.url), 'utf8');
   await db.exec(assignees.slice(assignees.indexOf('CREATE OR REPLACE FUNCTION public.parse_task_assignee_ids'), assignees.indexOf('ALTER PUBLICATION')));
   await db.exec(await readFile(new URL('../supabase/migrations/20261106180000_link_case_steps_to_tasks.sql', import.meta.url), 'utf8'));
   await db.exec(`

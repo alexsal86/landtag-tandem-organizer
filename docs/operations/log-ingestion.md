@@ -69,7 +69,7 @@ Warnungen bleiben unverändert erhalten.
 2. Ensure Supabase Vault contains `supabase_url` (or `project_url`) and
    `service_role_key` (or `SUPABASE_SERVICE_ROLE_KEY`). Never use an anon key for
    the service-role-protected email endpoint.
-3. Apply `20261115120000_reduce_log_ingestion.sql` through the usual migration process.
+3. Apply `20261115120002_reduce_log_ingestion.sql` through the usual migration process.
    It removes email endpoint jobs by name/command, creates one five-minute dispatcher,
    and skips HTTP invocations when no email is due. Missing Vault credentials cause
    an explicit error when emails are due. The dispatcher is not callable by clients.

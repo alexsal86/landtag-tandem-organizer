@@ -38,21 +38,21 @@ END $$;
 -- Policies: Nutzer und deren Admin können alles sehen/bearbeiten
 DO $$ BEGIN
   IF NOT EXISTS (
-    SELECT 1 FROM pg_policies WHERE polname = 'time_entries_select_scoped'
+    SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'time_entries' AND policyname = 'time_entries_select_scoped'
   ) THEN
     CREATE POLICY time_entries_select_scoped ON public.time_entries
     FOR SELECT USING (auth.uid() = user_id OR public.is_admin_of(user_id));
   END IF;
 
   IF NOT EXISTS (
-    SELECT 1 FROM pg_policies WHERE polname = 'time_entries_insert_scoped'
+    SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'time_entries' AND policyname = 'time_entries_insert_scoped'
   ) THEN
     CREATE POLICY time_entries_insert_scoped ON public.time_entries
     FOR INSERT WITH CHECK (auth.uid() = user_id OR public.is_admin_of(user_id));
   END IF;
 
   IF NOT EXISTS (
-    SELECT 1 FROM pg_policies WHERE polname = 'time_entries_update_scoped'
+    SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'time_entries' AND policyname = 'time_entries_update_scoped'
   ) THEN
     CREATE POLICY time_entries_update_scoped ON public.time_entries
     FOR UPDATE USING (auth.uid() = user_id OR public.is_admin_of(user_id))
@@ -60,7 +60,7 @@ DO $$ BEGIN
   END IF;
 
   IF NOT EXISTS (
-    SELECT 1 FROM pg_policies WHERE polname = 'time_entries_delete_scoped'
+    SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'time_entries' AND policyname = 'time_entries_delete_scoped'
   ) THEN
     CREATE POLICY time_entries_delete_scoped ON public.time_entries
     FOR DELETE USING (auth.uid() = user_id OR public.is_admin_of(user_id));
@@ -79,7 +79,7 @@ DO $$ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_policies 
     WHERE schemaname = 'storage' AND tablename = 'objects' 
-      AND polname = 'Users and admins can read contract docs'
+      AND policyname = 'Users and admins can read contract docs'
   ) THEN
     CREATE POLICY "Users and admins can read contract docs" 
     ON storage.objects
@@ -98,7 +98,7 @@ DO $$ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_policies 
     WHERE schemaname = 'storage' AND tablename = 'objects' 
-      AND polname = 'Users and admins can upload contract docs'
+      AND policyname = 'Users and admins can upload contract docs'
   ) THEN
     CREATE POLICY "Users and admins can upload contract docs" 
     ON storage.objects
@@ -117,7 +117,7 @@ DO $$ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_policies 
     WHERE schemaname = 'storage' AND tablename = 'objects' 
-      AND polname = 'Users and admins can update contract docs'
+      AND policyname = 'Users and admins can update contract docs'
   ) THEN
     CREATE POLICY "Users and admins can update contract docs" 
     ON storage.objects
@@ -143,7 +143,7 @@ DO $$ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_policies 
     WHERE schemaname = 'storage' AND tablename = 'objects' 
-      AND polname = 'Users and admins can delete contract docs'
+      AND policyname = 'Users and admins can delete contract docs'
   ) THEN
     CREATE POLICY "Users and admins can delete contract docs" 
     ON storage.objects

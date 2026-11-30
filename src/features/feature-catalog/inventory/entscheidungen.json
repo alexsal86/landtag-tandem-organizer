@@ -163,7 +163,7 @@
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
         "src/components/dashboard/DashboardDecisionsWidget.tsx",
-        "supabase/migrations/20261128090000_decision_vote_withdrawal_snapshot.sql"
+        "supabase/migrations/20261128090001_decision_vote_withdrawal_snapshot.sql"
       ],
       "components": [
         "src/components/dashboard/DashboardDecisionsWidget.tsx"

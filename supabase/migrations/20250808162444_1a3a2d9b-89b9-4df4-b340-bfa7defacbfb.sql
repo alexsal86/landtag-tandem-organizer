@@ -1,6 +1,27 @@
 -- Align employee management with existing schema (user_id) and scoped admin access
 
--- 1) Ensure helper function for admin->employee relation
+-- Preserve the employee references when upgrading the original table definitions.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_attribute
+             WHERE attrelid = 'public.employee_settings'::regclass
+               AND attname = 'employee_id' AND NOT attisdropped) THEN
+    ALTER TABLE public.employee_settings RENAME COLUMN employee_id TO user_id;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_attribute
+             WHERE attrelid = 'public.leave_requests'::regclass
+               AND attname = 'employee_id' AND NOT attisdropped) THEN
+    ALTER TABLE public.leave_requests RENAME COLUMN employee_id TO user_id;
+  END IF;
+END $$;
+
+-- 1) Extend employee_settings with admin assignment and scheduling fields
+ALTER TABLE public.employee_settings
+  ADD COLUMN IF NOT EXISTS admin_id uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS workdays boolean[] NOT NULL DEFAULT ARRAY[true,true,true,true,true,false,false],
+  ADD COLUMN IF NOT EXISTS timezone text NOT NULL DEFAULT 'Europe/Berlin';
+
+-- 2) Ensure helper function for admin->employee relation
 CREATE OR REPLACE FUNCTION public.is_admin_of(employee uuid)
 RETURNS boolean
 LANGUAGE sql
@@ -15,12 +36,6 @@ AS $$
       AND es.admin_id = auth.uid()
   );
 $$;
-
--- 2) Extend employee_settings with admin assignment and scheduling fields
-ALTER TABLE public.employee_settings
-  ADD COLUMN IF NOT EXISTS admin_id uuid REFERENCES auth.users(id) ON DELETE SET NULL,
-  ADD COLUMN IF NOT EXISTS workdays boolean[] NOT NULL DEFAULT ARRAY[true,true,true,true,true,false,false],
-  ADD COLUMN IF NOT EXISTS timezone text NOT NULL DEFAULT 'Europe/Berlin';
 
 -- Helpful indexes
 CREATE INDEX IF NOT EXISTS idx_employee_settings_user ON public.employee_settings(user_id);

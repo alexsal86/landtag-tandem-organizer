@@ -21,6 +21,29 @@ Status der letzten Auto-Backups wird durch die Edge Function `selftest-backup-po
 5. **Cron Jobs** (`pg_cron`): kontrollieren mit `select * from cron.job;`. Bei Verlust aus den letzten Migrationen wiederherstellen.
 6. **Storage `documents`-Bucket**: aus letztem manuellen Export wiederherstellen (siehe §4).
 
+### Abgleich nach Bereinigung der Migrationshistorie
+
+Bei bestehenden Datenbanken vor dem ersten Push `supabase migration list --linked` mit
+`supabase_migrations.schema_migrations` und dem tatsächlich vorhandenen Schema
+abgleichen. Historische Versionsnummern mit mehreren Dateien wurden aufgeteilt.
+Ein Eintrag unter der alten Nummer belegt daher für sich allein keine bestimmte
+Datei. Wenn verfügbar, zeigen `name` und `statements` im History-Eintrag,
+welcher SQL-Stand ausgeführt wurde.
+
+Einige Dateien behalten bei der Namenskorrektur ihre Nummer. Andere erhalten
+eine freie unmittelbar folgende Nummer. Nur nachgewiesene Änderungen unter
+der passenden Nummer als angewandt registrieren. Fehlen Änderungen, diese mit
+einer neuen, gegen den vorhandenen Stand geprüften Migration nachziehen.
+`supabase migration repair` ändert ausschließlich den History-Eintrag.
+Den Abgleich auf einer Wiederherstellungskopie erproben, bevor die bereinigte
+Historie in einer bestehenden Umgebung verwendet wird.
+
+Die Migration `20250824200549` rekonstruiert die beiden Nachrichtentabellen,
+ihre vier Hilfsfunktionen und die RLS-Policies. Der lokale PGlite-Testlauf
+passiert die Nachrichtenmigrationen und erreicht die erste Terminplanung mit
+`pg_cron` in `20250827174451`. Ein vollständiger Neuaufbau muss auf einer
+Supabase-Instanz mit den benötigten Erweiterungen geprüft werden.
+
 ## 3. Smoke-Tests (Pflicht nach jedem Restore)
 
 | Test | Erwartetes Ergebnis |

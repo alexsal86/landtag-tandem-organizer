@@ -7,7 +7,7 @@ const a='11111111-1111-4111-8111-111111111111', b='22222222-2222-4222-8222-22222
 const lead='33333333-3333-4333-8333-333333333333', staff='44444444-4444-4444-8444-444444444444', foreign='55555555-5555-4555-8555-555555555555';
 const q=async(sql,args=[]) => (await db.query(sql,args)).rows;
 const actor=async id=>{await db.exec('RESET ROLE');await db.query("SELECT set_config('test.actor',$1,false)",[id]);await db.exec('SET ROLE authenticated');};
-const migration=await readFile(new URL('../supabase/migrations/20261113120000_employee_responsibilities.sql',import.meta.url),'utf8');
+const migration=await readFile(new URL('../supabase/migrations/20261113120001_employee_responsibilities.sql',import.meta.url),'utf8');
 try {
  await db.exec(`CREATE SCHEMA auth; CREATE ROLE authenticated; CREATE ROLE anon;
  CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('test.actor',true),'')::uuid $$;

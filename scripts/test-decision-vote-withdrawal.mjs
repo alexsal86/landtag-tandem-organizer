@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { PGlite } from '../tests/database/node_modules/@electric-sql/pglite/dist/index.js';
 
-const MIGRATION = new URL('../supabase/migrations/20261128090000_decision_vote_withdrawal_snapshot.sql', import.meta.url);
+const MIGRATION = new URL('../supabase/migrations/20261128090001_decision_vote_withdrawal_snapshot.sql', import.meta.url);
 const db = new PGlite();
 
 const tenant = '11111111-1111-4111-8111-111111111111';

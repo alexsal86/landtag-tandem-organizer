@@ -338,7 +338,7 @@ Nimmt die eigene Antwort samt ihrer Aufgabenwirkung zurück: Ball, nächster Sch
 **Nachweise im Quellcode**
 
 - src/components/dashboard/DashboardDecisionsWidget.tsx
-- supabase/migrations/20261128090000_decision_vote_withdrawal_snapshot.sql
+- supabase/migrations/20261128090001_decision_vote_withdrawal_snapshot.sql
 
 **Bekannte Einschränkungen**
 

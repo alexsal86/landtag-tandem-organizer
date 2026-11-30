@@ -765,7 +765,7 @@ Reproduzierbar mit `python scripts/import-election-periods.py workbook.xlsx outp
 
 ## Landesgeschichte 1952–2026 und Wanderungsmatrix 2006
 
-Migration `20261115140000_election_state_history.sql` ergänzt historische
+Migration `20261115140001_election_state_history.sql` ergänzt historische
 Landesergebnisse ausschließlich der bisherigen Fokusparteien, landesweite
 Beteiligungsbezugsgrößen sowie die vollständige modellierte Wanderungsmatrix
 2001 → 2006. Neue Ansichten: „Landesgeschichte“, „Wanderungsmatrix“ und

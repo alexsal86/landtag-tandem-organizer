@@ -71,7 +71,7 @@ try {
   await db.exec(await migration('20261124240000_config_rename_cascade.sql'));
   await db.exec(await migration('20261124300000_config_rename_automation_refs.sql'));
   await db.exec(await migration('20261124290000_config_delete_guard.sql'));
-  await db.exec(await migration('20261125130000_align_task_and_letter_status_values.sql'));
+  await db.exec(await migration('20261125130001_align_task_and_letter_status_values.sql'));
 
   // Ausgangslage: die Registry führt 'todo' nicht mehr, weil die Bezeichnung
   // "To-Do" zuletzt auf den technischen Namen 'to_do' durchgeschlagen ist.

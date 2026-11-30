@@ -1,5 +1,5 @@
 // Prüft den Audit-Schreibpfad in einem isolierten PostgreSQL (PGlite):
-//   20261128110000_audit_writepath_security_events.sql  (action-Spalte, Tenants, Freigabe)
+//   20261128110001_audit_writepath_security_events.sql  (action-Spalte, Tenants, Freigabe)
 //   20261128120000_audit_gdpr_request_events.sql         (Anlegen/Zurückziehen von Anträgen)
 // Keine Verbindung zur echten Datenbank.
 //
@@ -48,7 +48,7 @@ try {
 }
 
 const MIGRATIONS = [
-  "supabase/migrations/20261128110000_audit_writepath_security_events.sql",
+  "supabase/migrations/20261128110001_audit_writepath_security_events.sql",
   "supabase/migrations/20261128120000_audit_gdpr_request_events.sql",
 ];
 const migrations = await Promise.all(

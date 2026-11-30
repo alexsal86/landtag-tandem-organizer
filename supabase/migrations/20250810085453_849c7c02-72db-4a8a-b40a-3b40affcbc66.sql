@@ -1,6 +1,7 @@
 -- Drop existing policies and recreate them correctly
 DROP POLICY IF EXISTS "Users can view comments on their tasks" ON public.task_comments;
 DROP POLICY IF EXISTS "Users can add comments to their tasks" ON public.task_comments;
+DROP POLICY IF EXISTS "Users can create comments on their tasks" ON public.task_comments;
 
 -- Create new policies with correct logic
 CREATE POLICY "Users can view comments on their tasks" 

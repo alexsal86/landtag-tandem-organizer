@@ -1,13 +1,16 @@
--- Create new tenant for Erwin's office
-INSERT INTO public.tenants (name, description) 
-VALUES ('Büro Erwin', 'Demonstrationsbüro für Kollaborationstests');
-
--- Get the new tenant ID (we'll use it in the next part)
 DO $$
 DECLARE
     new_tenant_id uuid;
     erwin_user_id uuid := '3453a1bc-054e-4e20-950a-c34ccafdffdc';
 BEGIN
+    -- This demo setup targets an existing historical account.
+    IF NOT EXISTS (SELECT 1 FROM auth.users WHERE id = erwin_user_id) THEN
+        RETURN;
+    END IF;
+
+    INSERT INTO public.tenants (name, description)
+    VALUES ('Büro Erwin', 'Demonstrationsbüro für Kollaborationstests');
+
     -- Get the new tenant ID
     SELECT id INTO new_tenant_id FROM public.tenants WHERE name = 'Büro Erwin';
     

@@ -4,7 +4,7 @@
 -- acknowledge_meeting_protocol wies einen abweichenden Freigabe-Hash bisher mit
 -- 40001 ab. Derselbe Code ließ den Aufruf mit veraltetem Autosave-Stand auf der
 -- Instanz in die Zeitüberschreitung laufen (siehe
--- 20261128070000_employee_meeting_conflict_status.sql); 40001 gehört zur Klasse
+-- 20261128070001_employee_meeting_conflict_status.sql); 40001 gehört zur Klasse
 -- der wiederholbaren Transaktionskonflikte und wird von Zwischenschichten als
 -- "erneut versuchen" gelesen. PT409 trägt dieselbe Abweisung als HTTP 409 und
 -- kommt beim Client an.

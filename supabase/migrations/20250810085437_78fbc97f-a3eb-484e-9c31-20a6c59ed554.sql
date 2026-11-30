@@ -1,5 +1,6 @@
 -- Fix task_comments table to have proper foreign key relationship
 ALTER TABLE public.task_comments 
+DROP CONSTRAINT IF EXISTS task_comments_user_id_fkey,
 ADD CONSTRAINT task_comments_user_id_fkey 
 FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 

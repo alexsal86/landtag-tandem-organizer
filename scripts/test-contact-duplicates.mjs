@@ -103,7 +103,7 @@ try {
     new URL('../supabase/migrations/20261127180000_duplicate_scan_trigram_candidates.sql', import.meta.url), 'utf8',
   ));
   await db.exec(await readFile(
-    new URL('../supabase/migrations/20261127190000_duplicate_scan_for_contact.sql', import.meta.url), 'utf8',
+    new URL('../supabase/migrations/20261127190001_duplicate_scan_for_contact.sql', import.meta.url), 'utf8',
   ));
 
   const loaded = await q(

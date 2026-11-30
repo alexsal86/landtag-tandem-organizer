@@ -466,9 +466,9 @@ try {
     // er läuft in die Zeitüberschreitung, während 42501/22023/55000 sofort
     // kommen. PostgREST trägt dieselbe Abweisung als PT409 (HTTP 409).
     await db.exec('RESET ROLE');
-    await apply('20261128070000_employee_meeting_conflict_status.sql');
+    await apply('20261128070001_employee_meeting_conflict_status.sql');
     // Auch dieser Rumpf muss sich beliebig oft einspielen lassen.
-    await apply('20261128070000_employee_meeting_conflict_status.sql');
+    await apply('20261128070001_employee_meeting_conflict_status.sql');
     const markeKonflikt = await q(`SELECT obj_description(oid,'pg_proc') AS marke FROM pg_proc
       WHERE pronamespace='public'::regnamespace AND proname='save_employee_meeting'`);
     assert.equal(markeKonflikt[0].marke, 'version-guard 20261128070000',

@@ -35,7 +35,7 @@
             "insert:supabase/migrations/20251104233514_e6a40344-a74b-43fe-b61b-19e635318041.sql",
             "insert:supabase/migrations/20251105225116_26ea3416-99cb-4901-80b1-5e284acaf26d.sql",
             "insert:supabase/migrations/20251107164446_46c66f29-b41d-4548-a419-5c4cfa946814.sql",
-            "insert:supabase/migrations/20261124250000_appointment_feedback_trigger_scope.sql"
+            "insert:supabase/migrations/20261124250001_appointment_feedback_trigger_scope.sql"
           ]
         },
         {
@@ -44,7 +44,7 @@
             "check:supabase/migrations/20251026225547_e7fcbb61-b8dd-4fdd-aa15-515023e59fea.sql",
             "insert:supabase/migrations/20251104233514_e6a40344-a74b-43fe-b61b-19e635318041.sql",
             "insert:supabase/migrations/20251105225116_26ea3416-99cb-4901-80b1-5e284acaf26d.sql",
-            "insert:supabase/migrations/20261124250000_appointment_feedback_trigger_scope.sql",
+            "insert:supabase/migrations/20261124250001_appointment_feedback_trigger_scope.sql",
             "guard:supabase/migrations/20261121230000_office_feedback_followup.sql"
           ]
         }
@@ -64,7 +64,7 @@
             "supabase/migrations/20251104233514_e6a40344-a74b-43fe-b61b-19e635318041.sql",
             "supabase/migrations/20251105225116_26ea3416-99cb-4901-80b1-5e284acaf26d.sql",
             "supabase/migrations/20251107164446_46c66f29-b41d-4548-a419-5c4cfa946814.sql",
-            "supabase/migrations/20261124250000_appointment_feedback_trigger_scope.sql"
+            "supabase/migrations/20261124250001_appointment_feedback_trigger_scope.sql"
           ],
           "guards": []
         },
@@ -76,7 +76,7 @@
           "sources": [
             "supabase/migrations/20251104233514_e6a40344-a74b-43fe-b61b-19e635318041.sql",
             "supabase/migrations/20251105225116_26ea3416-99cb-4901-80b1-5e284acaf26d.sql",
-            "supabase/migrations/20261124250000_appointment_feedback_trigger_scope.sql"
+            "supabase/migrations/20261124250001_appointment_feedback_trigger_scope.sql"
           ],
           "guards": []
         }
@@ -286,9 +286,9 @@
           "value": "completed",
           "sources": [
             "write:supabase/migrations/20251008075550_f365c460-b9d4-4210-94a0-395006e7ea46.sql",
-            "write:supabase/migrations/20261124220000_poll_result_and_followups.sql",
-            "write:supabase/migrations/20261124230000_poll_winner_guests_and_list_result.sql",
-            "write:supabase/migrations/20261124240000_poll_followup_queue_and_scope.sql",
+            "write:supabase/migrations/20261124220001_poll_result_and_followups.sql",
+            "write:supabase/migrations/20261124230001_poll_winner_guests_and_list_result.sql",
+            "write:supabase/migrations/20261124240002_poll_followup_queue_and_scope.sql",
             "write:supabase/migrations/20261127230000_poll_winner_slot_guard.sql"
           ]
         }
@@ -338,9 +338,9 @@
           "kind": "write",
           "param": null,
           "sources": [
-            "supabase/migrations/20261124220000_poll_result_and_followups.sql",
-            "supabase/migrations/20261124230000_poll_winner_guests_and_list_result.sql",
-            "supabase/migrations/20261124240000_poll_followup_queue_and_scope.sql",
+            "supabase/migrations/20261124220001_poll_result_and_followups.sql",
+            "supabase/migrations/20261124230001_poll_winner_guests_and_list_result.sql",
+            "supabase/migrations/20261124240002_poll_followup_queue_and_scope.sql",
             "supabase/migrations/20261127230000_poll_winner_slot_guard.sql"
           ],
           "guards": []
@@ -820,9 +820,9 @@
           "value": "confirmed",
           "sources": [
             "check:supabase/migrations/20250816013840_d517b46e-1205-4472-874f-c8d5f4a1cfba.sql",
-            "insert:supabase/migrations/20261124220000_poll_result_and_followups.sql",
-            "insert:supabase/migrations/20261124230000_poll_winner_guests_and_list_result.sql",
-            "insert:supabase/migrations/20261124240000_poll_followup_queue_and_scope.sql",
+            "insert:supabase/migrations/20261124220001_poll_result_and_followups.sql",
+            "insert:supabase/migrations/20261124230001_poll_winner_guests_and_list_result.sql",
+            "insert:supabase/migrations/20261124240002_poll_followup_queue_and_scope.sql",
             "insert:supabase/migrations/20261125113000_appointment_dashboard_focus.sql",
             "insert:supabase/migrations/20261127230000_poll_winner_slot_guard.sql",
             "write:supabase/migrations/20261125113000_appointment_dashboard_focus.sql"
@@ -832,8 +832,7 @@
           "value": "planned",
           "sources": [
             "check:supabase/migrations/20250816013840_d517b46e-1205-4472-874f-c8d5f4a1cfba.sql",
-            "default:supabase/migrations/20250722075209-0a43b074-55a1-43e5-9515-179d2b07dd49.sql",
-            "insert:supabase/migrations/20250811235528_8924780e-710a-454c-8995-7ac3ad50b591.sql",
+            "default:supabase/migrations/20250722075209_0a43b074-55a1-43e5-9515-179d2b07dd49.sql",
             "insert:supabase/migrations/20250811235630_47ee9aed-d843-4e41-bbcb-f7d739471707.sql",
             "insert:supabase/migrations/20250811235733_5859f2df-81a7-476c-bd62-fe4f8e429169.sql",
             "insert:supabase/migrations/20250829165224_af312b28-f06f-4439-9a9c-fa798f60436e.sql",
@@ -856,9 +855,9 @@
           "kind": "initial",
           "param": null,
           "sources": [
-            "supabase/migrations/20261124220000_poll_result_and_followups.sql",
-            "supabase/migrations/20261124230000_poll_winner_guests_and_list_result.sql",
-            "supabase/migrations/20261124240000_poll_followup_queue_and_scope.sql",
+            "supabase/migrations/20261124220001_poll_result_and_followups.sql",
+            "supabase/migrations/20261124230001_poll_winner_guests_and_list_result.sql",
+            "supabase/migrations/20261124240002_poll_followup_queue_and_scope.sql",
             "supabase/migrations/20261125113000_appointment_dashboard_focus.sql",
             "supabase/migrations/20261127230000_poll_winner_slot_guard.sql"
           ],
@@ -880,8 +879,7 @@
           "kind": "initial",
           "param": null,
           "sources": [
-            "supabase/migrations/20250722075209-0a43b074-55a1-43e5-9515-179d2b07dd49.sql",
-            "supabase/migrations/20250811235528_8924780e-710a-454c-8995-7ac3ad50b591.sql",
+            "supabase/migrations/20250722075209_0a43b074-55a1-43e5-9515-179d2b07dd49.sql",
             "supabase/migrations/20250811235630_47ee9aed-d843-4e41-bbcb-f7d739471707.sql",
             "supabase/migrations/20250811235733_5859f2df-81a7-476c-bd62-fe4f8e429169.sql",
             "supabase/migrations/20250829165224_af312b28-f06f-4439-9a9c-fa798f60436e.sql",
@@ -900,8 +898,8 @@
           "function": "create_appointment_feedback_entry",
           "timing": "after",
           "events": "insert or update of end_time, status, category",
-          "source": "supabase/migrations/20261124250000_appointment_feedback_trigger_scope.sql",
-          "functionSource": "supabase/migrations/20261124250000_appointment_feedback_trigger_scope.sql",
+          "source": "supabase/migrations/20261124250001_appointment_feedback_trigger_scope.sql",
+          "functionSource": "supabase/migrations/20261124250001_appointment_feedback_trigger_scope.sql",
           "kind": "trigger",
           "readsOld": false,
           "readsNew": true,
@@ -1036,31 +1034,31 @@
         {
           "value": "dry_run",
           "sources": [
-            "check:supabase/migrations/20260301120000_add_automation_rules.sql"
+            "check:supabase/migrations/20260301120001_add_automation_rules.sql"
           ]
         },
         {
           "value": "failed",
           "sources": [
-            "check:supabase/migrations/20260301120000_add_automation_rules.sql"
+            "check:supabase/migrations/20260301120001_add_automation_rules.sql"
           ]
         },
         {
           "value": "queued",
           "sources": [
-            "check:supabase/migrations/20260301120000_add_automation_rules.sql"
+            "check:supabase/migrations/20260301120001_add_automation_rules.sql"
           ]
         },
         {
           "value": "running",
           "sources": [
-            "check:supabase/migrations/20260301120000_add_automation_rules.sql"
+            "check:supabase/migrations/20260301120001_add_automation_rules.sql"
           ]
         },
         {
           "value": "success",
           "sources": [
-            "check:supabase/migrations/20260301120000_add_automation_rules.sql"
+            "check:supabase/migrations/20260301120001_add_automation_rules.sql"
           ]
         }
       ],
@@ -1862,27 +1860,27 @@
         {
           "value": "approved",
           "sources": [
-            "check:supabase/migrations/20250723102114-7c65bf58-e737-4ea9-8748-77c0861aee39.sql"
+            "check:supabase/migrations/20250723102114_7c65bf58-e737-4ea9-8748-77c0861aee39.sql"
           ]
         },
         {
           "value": "archived",
           "sources": [
-            "check:supabase/migrations/20250723102114-7c65bf58-e737-4ea9-8748-77c0861aee39.sql"
+            "check:supabase/migrations/20250723102114_7c65bf58-e737-4ea9-8748-77c0861aee39.sql"
           ]
         },
         {
           "value": "draft",
           "sources": [
-            "check:supabase/migrations/20250723102114-7c65bf58-e737-4ea9-8748-77c0861aee39.sql",
-            "default:supabase/migrations/20250723102114-7c65bf58-e737-4ea9-8748-77c0861aee39.sql",
+            "check:supabase/migrations/20250723102114_7c65bf58-e737-4ea9-8748-77c0861aee39.sql",
+            "default:supabase/migrations/20250723102114_7c65bf58-e737-4ea9-8748-77c0861aee39.sql",
             "insert:supabase/migrations/20261127130000_case_file_document_upload.sql"
           ]
         },
         {
           "value": "review",
           "sources": [
-            "check:supabase/migrations/20250723102114-7c65bf58-e737-4ea9-8748-77c0861aee39.sql"
+            "check:supabase/migrations/20250723102114_7c65bf58-e737-4ea9-8748-77c0861aee39.sql"
           ]
         }
       ],
@@ -1896,7 +1894,7 @@
           "kind": "initial",
           "param": null,
           "sources": [
-            "supabase/migrations/20250723102114-7c65bf58-e737-4ea9-8748-77c0861aee39.sql",
+            "supabase/migrations/20250723102114_7c65bf58-e737-4ea9-8748-77c0861aee39.sql",
             "supabase/migrations/20261127130000_case_file_document_upload.sql"
           ],
           "guards": []
@@ -2159,19 +2157,19 @@
         {
           "value": "added",
           "sources": [
-            "check:supabase/migrations/20261115140000_election_state_history.sql"
+            "check:supabase/migrations/20261115140001_election_state_history.sql"
           ]
         },
         {
           "value": "conflict",
           "sources": [
-            "check:supabase/migrations/20261115140000_election_state_history.sql"
+            "check:supabase/migrations/20261115140001_election_state_history.sql"
           ]
         },
         {
           "value": "matched",
           "sources": [
-            "check:supabase/migrations/20261115140000_election_state_history.sql"
+            "check:supabase/migrations/20261115140001_election_state_history.sql"
           ]
         }
       ],
@@ -3034,7 +3032,7 @@
           "sources": [
             "check:supabase/migrations/20260507190106_964aec00-97b8-4df7-817d-fba76bba4038.sql",
             "write:supabase/migrations/20261103234405_6bbdc076-40ca-4b87-bdb0-601eb9590bc9.sql",
-            "write:supabase/migrations/20261128110000_audit_writepath_security_events.sql",
+            "write:supabase/migrations/20261128110001_audit_writepath_security_events.sql",
             "guard:supabase/migrations/20260507190106_964aec00-97b8-4df7-817d-fba76bba4038.sql"
           ]
         },
@@ -3057,7 +3055,7 @@
             "check:supabase/migrations/20260507190106_964aec00-97b8-4df7-817d-fba76bba4038.sql",
             "default:supabase/migrations/20260507190106_964aec00-97b8-4df7-817d-fba76bba4038.sql",
             "write:supabase/migrations/20261103234405_6bbdc076-40ca-4b87-bdb0-601eb9590bc9.sql",
-            "write:supabase/migrations/20261128110000_audit_writepath_security_events.sql",
+            "write:supabase/migrations/20261128110001_audit_writepath_security_events.sql",
             "guard:supabase/migrations/20260507190106_964aec00-97b8-4df7-817d-fba76bba4038.sql"
           ]
         },
@@ -3129,7 +3127,7 @@
           "param": null,
           "sources": [
             "supabase/migrations/20261103234405_6bbdc076-40ca-4b87-bdb0-601eb9590bc9.sql",
-            "supabase/migrations/20261128110000_audit_writepath_security_events.sql"
+            "supabase/migrations/20261128110001_audit_writepath_security_events.sql"
           ],
           "guards": [
             "trg_gdpr_four_eyes"
@@ -3971,7 +3969,7 @@
         {
           "value": "approved",
           "sources": [
-            "check:supabase/migrations/20261125130000_align_task_and_letter_status_values.sql",
+            "check:supabase/migrations/20261125130001_align_task_and_letter_status_values.sql",
             "write:supabase/migrations/20250901004249_6c8060e0-28d4-4adc-a890-514025795c0a.sql",
             "write:supabase/migrations/20250901004331_e7e79e52-32bb-4315-bcc1-5e23585bb7ce.sql",
             "write:supabase/migrations/20250901004403_e601cf2f-3dd2-46f8-9f5f-5b8731fa03eb.sql"
@@ -3980,7 +3978,7 @@
         {
           "value": "archived",
           "sources": [
-            "check:supabase/migrations/20261125130000_align_task_and_letter_status_values.sql",
+            "check:supabase/migrations/20261125130001_align_task_and_letter_status_values.sql",
             "write:supabase/migrations/20250901002205_e44c9137-114c-4d43-84aa-6927a115fa8e.sql",
             "guard:supabase/migrations/20250901000838_15dd536a-931d-4dab-8bc6-21294035b6e9.sql"
           ]
@@ -3988,31 +3986,31 @@
         {
           "value": "draft",
           "sources": [
-            "check:supabase/migrations/20261125130000_align_task_and_letter_status_values.sql"
+            "check:supabase/migrations/20261125130001_align_task_and_letter_status_values.sql"
           ]
         },
         {
           "value": "pending_approval",
           "sources": [
-            "check:supabase/migrations/20261125130000_align_task_and_letter_status_values.sql"
+            "check:supabase/migrations/20261125130001_align_task_and_letter_status_values.sql"
           ]
         },
         {
           "value": "review",
           "sources": [
-            "check:supabase/migrations/20261125130000_align_task_and_letter_status_values.sql"
+            "check:supabase/migrations/20261125130001_align_task_and_letter_status_values.sql"
           ]
         },
         {
           "value": "revision_requested",
           "sources": [
-            "check:supabase/migrations/20261125130000_align_task_and_letter_status_values.sql"
+            "check:supabase/migrations/20261125130001_align_task_and_letter_status_values.sql"
           ]
         },
         {
           "value": "sent",
           "sources": [
-            "check:supabase/migrations/20261125130000_align_task_and_letter_status_values.sql",
+            "check:supabase/migrations/20261125130001_align_task_and_letter_status_values.sql",
             "write:supabase/migrations/20250901004624_e4007eaf-ea99-4c2f-b696-71dea9c3655d.sql",
             "guard:supabase/migrations/20250901000838_15dd536a-931d-4dab-8bc6-21294035b6e9.sql",
             "guard:supabase/migrations/20251206234031_61179556-148b-4c5d-845a-0bf784e35260.sql"
@@ -5685,7 +5683,7 @@
           "value": "approval",
           "sources": [
             "check:supabase/migrations/20260317113000_add_social_content_domain.sql",
-            "write:supabase/migrations/20261124260000_freeze_approved_social_content.sql",
+            "write:supabase/migrations/20261124260001_freeze_approved_social_content.sql",
             "write:supabase/migrations/20261127231534_895498bc-21b6-40cd-8aa4-81e8ee4e799d.sql"
           ]
         },
@@ -5710,7 +5708,7 @@
             "check:supabase/migrations/20260317113000_add_social_content_domain.sql",
             "guard:supabase/migrations/20260317113000_add_social_content_domain.sql",
             "guard:supabase/migrations/20261124200000_editorial_approval_workflow.sql",
-            "guard:supabase/migrations/20261124260000_freeze_approved_social_content.sql"
+            "guard:supabase/migrations/20261124260001_freeze_approved_social_content.sql"
           ]
         },
         {
@@ -5730,7 +5728,7 @@
           "kind": "write",
           "param": null,
           "sources": [
-            "supabase/migrations/20261124260000_freeze_approved_social_content.sql",
+            "supabase/migrations/20261124260001_freeze_approved_social_content.sql",
             "supabase/migrations/20261127231534_895498bc-21b6-40cd-8aa4-81e8ee4e799d.sql"
           ],
           "guards": []
@@ -5764,7 +5762,7 @@
           "timing": "before",
           "events": "update",
           "source": "supabase/migrations/20260317113000_add_social_content_domain.sql",
-          "functionSource": "supabase/migrations/20261124260000_freeze_approved_social_content.sql",
+          "functionSource": "supabase/migrations/20261124260001_freeze_approved_social_content.sql",
           "kind": "guard",
           "readsOld": true,
           "readsNew": true,
@@ -5856,7 +5854,7 @@
         {
           "value": "draft",
           "sources": [
-            "default:supabase/migrations/20260407170000_add_social_content_variants.sql"
+            "default:supabase/migrations/20260407170001_add_social_content_variants.sql"
           ]
         }
       ],
@@ -5870,7 +5868,7 @@
           "kind": "initial",
           "param": null,
           "sources": [
-            "supabase/migrations/20260407170000_add_social_content_variants.sql"
+            "supabase/migrations/20260407170001_add_social_content_variants.sql"
           ],
           "guards": []
         }
@@ -5976,7 +5974,7 @@
           "value": "open",
           "sources": [
             "check:supabase/migrations/20260209094422_7cce038b-0e7e-4f45-931d-19b0fc237929.sql",
-            "insert:supabase/migrations/20261128040000_decision_nudge_selftest.sql",
+            "insert:supabase/migrations/20261128040001_decision_nudge_selftest.sql",
             "insert:supabase/migrations/20261128211500_decision_nudge_selftest_notification.sql",
             "insert:supabase/migrations/20261128215000_decision_invitation_dispatch.sql",
             "insert:supabase/migrations/20261128216000_decision_invitation_dispatch_hardening.sql",
@@ -6055,7 +6053,7 @@
           "kind": "initial",
           "param": null,
           "sources": [
-            "supabase/migrations/20261128040000_decision_nudge_selftest.sql",
+            "supabase/migrations/20261128040001_decision_nudge_selftest.sql",
             "supabase/migrations/20261128211500_decision_nudge_selftest_notification.sql",
             "supabase/migrations/20261128215000_decision_invitation_dispatch.sql",
             "supabase/migrations/20261128216000_decision_invitation_dispatch_hardening.sql",
@@ -6563,8 +6561,8 @@
           "function": "enforce_task_status",
           "timing": "before",
           "events": "insert or update of status",
-          "source": "supabase/migrations/20261125130000_align_task_and_letter_status_values.sql",
-          "functionSource": "supabase/migrations/20261125130000_align_task_and_letter_status_values.sql",
+          "source": "supabase/migrations/20261125130001_align_task_and_letter_status_values.sql",
+          "functionSource": "supabase/migrations/20261125130001_align_task_and_letter_status_values.sql",
           "kind": "guard",
           "readsOld": false,
           "readsNew": true,

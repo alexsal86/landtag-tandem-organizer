@@ -1,3 +1,22 @@
+-- Bootstrap the task document relation before applying its historical policies.
+CREATE TABLE IF NOT EXISTS public.task_documents (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  task_id uuid NOT NULL,
+  user_id uuid NOT NULL,
+  file_name text NOT NULL,
+  file_path text NOT NULL,
+  file_size bigint,
+  file_type text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.task_documents ENABLE ROW LEVEL SECURITY;
+
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('task-documents', 'task-documents', false)
+ON CONFLICT (id) DO NOTHING;
+
 -- Update RLS policies for task_documents table to allow all authenticated users
 DROP POLICY IF EXISTS "Users can view their own task documents" ON public.task_documents;
 DROP POLICY IF EXISTS "Users can create their own task documents" ON public.task_documents;

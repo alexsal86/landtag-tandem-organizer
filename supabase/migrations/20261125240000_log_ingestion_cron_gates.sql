@@ -1,6 +1,6 @@
 -- Log-Ingestion, zweite Stufe: geplante Edge-Function-Aufrufe nur bei Arbeit.
 --
--- Ausgangslage nach 20261115120000_reduce_log_ingestion.sql: Die E-Mail-Kette
+-- Ausgangslage nach 20261115120002_reduce_log_ingestion.sql: Die E-Mail-Kette
 -- prüft bereits in SQL, ob etwas fällig ist. Die übrigen Cron-Jobs riefen ihre
 -- Edge Function dagegen bei jedem Tick auf, auch wenn nichts zu tun war:
 --

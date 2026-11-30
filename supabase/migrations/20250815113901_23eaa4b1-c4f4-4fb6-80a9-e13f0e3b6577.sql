@@ -66,5 +66,9 @@ SELECT
       "children": []
     }
   ]'::jsonb,
-  (SELECT user_id FROM public.user_roles WHERE role = 'abgeordneter' LIMIT 1)
-WHERE NOT EXISTS (SELECT 1 FROM public.meeting_templates WHERE name = 'Standard Meeting Template');
+  ur.user_id
+FROM public.user_roles AS ur
+WHERE ur.role = 'abgeordneter'
+  AND NOT EXISTS (SELECT 1 FROM public.meeting_templates WHERE name = 'Standard Meeting Template')
+ORDER BY ur.user_id
+LIMIT 1;

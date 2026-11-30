@@ -1,6 +1,6 @@
 -- Add contact_id field to appointments table for linking birthday appointments to contacts
 ALTER TABLE public.appointments 
-ADD COLUMN contact_id uuid REFERENCES public.contacts(id) ON DELETE CASCADE;
+ADD COLUMN IF NOT EXISTS contact_id uuid REFERENCES public.contacts(id) ON DELETE CASCADE;
 
 -- Update the category check constraint to include 'birthday'
 ALTER TABLE public.appointments 
@@ -8,7 +8,7 @@ DROP CONSTRAINT IF EXISTS appointments_category_check;
 
 ALTER TABLE public.appointments 
 ADD CONSTRAINT appointments_category_check 
-CHECK (category IN ('meeting', 'appointment', 'deadline', 'personal', 'birthday'));
+CHECK (category IN ('meeting', 'appointment', 'deadline', 'personal', 'event', 'other', 'birthday'));
 
 -- Create function to sync birthday appointments
 CREATE OR REPLACE FUNCTION public.sync_birthday_appointments()
@@ -214,6 +214,7 @@ END;
 $$;
 
 -- Create trigger for automatic birthday sync
+DROP TRIGGER IF EXISTS trigger_contact_birthday_sync ON public.contacts;
 CREATE TRIGGER trigger_contact_birthday_sync
   AFTER INSERT OR UPDATE OR DELETE ON public.contacts
   FOR EACH ROW

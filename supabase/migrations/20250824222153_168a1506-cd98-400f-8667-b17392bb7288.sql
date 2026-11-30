@@ -38,7 +38,6 @@ CREATE TRIGGER auto_archive_message
 
 -- Enable real-time for notifications table
 ALTER TABLE public.notifications REPLICA IDENTITY FULL;
-ALTER publication supabase_realtime ADD TABLE public.notifications;
 
 -- Enable real-time for user_notification_settings table
 ALTER TABLE public.user_notification_settings REPLICA IDENTITY FULL;

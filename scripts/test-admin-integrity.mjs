@@ -48,7 +48,7 @@ try {
  await db.exec('GRANT SELECT,INSERT,UPDATE,DELETE ON tenant_feature_flags,action_permissions,field_permissions,todo_categories,task_statuses TO authenticated');
  const meeting=await migration('20251223235926_693127e2-ddfc-4af2-9e39-7a2edbd84e10.sql'); await db.exec(meeting);
  const calendar=await migration('20251007202145_137f035a-906d-417c-9290-11827834086c.sql'); await db.exec(calendar.slice(calendar.indexOf('CREATE TABLE'),calendar.indexOf('-- Enable RLS')));
- for (const file of ['20261109130000_admin_integrity_and_queries.sql','20261109131000_calendar_sync_schedule.sql','20261109132000_admin_bulk_operations.sql']) await db.exec(await migration(file));
+ for (const file of ['20261109130001_admin_integrity_and_queries.sql','20261109131000_calendar_sync_schedule.sql','20261109132000_admin_bulk_operations.sql']) await db.exec(await migration(file));
  await db.exec(`INSERT INTO meeting_templates(tenant_id,is_default) VALUES('${b}',true)`);
  await actor(lead);
  await db.query('INSERT INTO meeting_templates(tenant_id,is_default) VALUES($1,true)',[a]);

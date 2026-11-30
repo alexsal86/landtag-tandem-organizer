@@ -498,7 +498,7 @@
         "supabase/migrations/20261128021000_link_reviewed_parlis_wp17_author_aliases.sql",
         "supabase/migrations/20261127211000_get_parlis_deputy_motions.sql",
         "supabase/migrations/20261127212000_snapshot_parlis_wp17_activity.sql",
-        "supabase/migrations/20261127160000_add_parlis_signers.sql",
+        "supabase/migrations/20261127160001_add_parlis_signers.sql",
         "scripts/parlis/extract_drucksachen.py",
         "src/features/parlis/page.ts",
         "src/features/parlis/grouping.ts",

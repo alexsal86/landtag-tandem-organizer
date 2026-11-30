@@ -32,9 +32,9 @@ try {
     CREATE FUNCTION is_superadmin(who uuid) RETURNS boolean LANGUAGE sql AS $$ SELECT who='${admin}'::uuid $$;
     GRANT USAGE ON SCHEMA public, auth TO authenticated, anon;
   `);
-  const guards = await readFile(new URL('../supabase/migrations/20260305103000_tenant_role_scoping_and_role_consistency_guard.sql', import.meta.url), 'utf8');
+  const guards = await readFile(new URL('../supabase/migrations/20260305103001_tenant_role_scoping_and_role_consistency_guard.sql', import.meta.url), 'utf8');
   await db.exec(guards.slice(guards.indexOf('CREATE OR REPLACE FUNCTION public.enforce_role_consistency_between_global_and_tenant()')));
-  await db.exec(await readFile(new URL('../supabase/migrations/20261109120000_atomic_admin_role_replacement.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261109120001_atomic_admin_role_replacement.sql', import.meta.url), 'utf8'));
   await db.exec('SET ROLE authenticated');
   await actor(target);
   await assert.rejects(replace('mitarbeiter'), error => error.code === '42501');

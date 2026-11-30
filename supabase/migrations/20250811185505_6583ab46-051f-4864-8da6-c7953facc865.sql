@@ -4,10 +4,11 @@ INSERT INTO public.meeting_templates (
   description, 
   user_id, 
   template_items
-) VALUES (
+)
+SELECT
   'Standard Meeting Template',
   'Standard-Agenda für alle Meetings',
-  (SELECT id FROM auth.users LIMIT 1),
+  owner.id,
   '[
     {
       "title": "Begrüßung",
@@ -52,4 +53,10 @@ INSERT INTO public.meeting_templates (
       "children": []
     }
   ]'::jsonb
-) ON CONFLICT DO NOTHING;
+FROM auth.users AS owner
+WHERE NOT EXISTS (
+  SELECT 1 FROM public.meeting_templates WHERE name = 'Standard Meeting Template'
+)
+ORDER BY owner.created_at, owner.id
+LIMIT 1
+ON CONFLICT DO NOTHING;

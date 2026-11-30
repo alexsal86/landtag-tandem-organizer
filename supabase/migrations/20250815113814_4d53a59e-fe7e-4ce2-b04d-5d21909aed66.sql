@@ -13,11 +13,13 @@ CREATE TABLE IF NOT EXISTS public.task_statuses (
 ALTER TABLE public.task_statuses ENABLE ROW LEVEL SECURITY;
 
 -- Create policies for task_statuses (similar to existing patterns)
+DROP POLICY IF EXISTS "Admin roles can manage task statuses" ON public.task_statuses;
 CREATE POLICY "Admin roles can manage task statuses" 
 ON public.task_statuses 
 FOR ALL 
 USING (has_role(auth.uid(), 'abgeordneter'::app_role) OR has_role(auth.uid(), 'bueroleitung'::app_role));
 
+DROP POLICY IF EXISTS "Authenticated users can view task statuses" ON public.task_statuses;
 CREATE POLICY "Authenticated users can view task statuses" 
 ON public.task_statuses 
 FOR SELECT 
@@ -41,6 +43,7 @@ SELECT 'cancelled', 'Abgebrochen', 3
 WHERE NOT EXISTS (SELECT 1 FROM public.task_statuses WHERE name = 'cancelled');
 
 -- Create trigger for updated_at
+DROP TRIGGER IF EXISTS update_task_statuses_updated_at ON public.task_statuses;
 CREATE TRIGGER update_task_statuses_updated_at
 BEFORE UPDATE ON public.task_statuses
 FOR EACH ROW

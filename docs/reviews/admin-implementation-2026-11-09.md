@@ -47,8 +47,8 @@ Die Korrekturen aus der ersten Runde und dieser Umsetzung bauen auf dem aktuelle
 Die folgenden Schritte sind für das Zielprojekt getrennt vom Git-Push erforderlich:
 
 1. Alle vier neuen Migrationen in Dateireihenfolge anwenden:
-   - `20261109120000_atomic_admin_role_replacement.sql`
-   - `20261109130000_admin_integrity_and_queries.sql`
+   - `20261109120001_atomic_admin_role_replacement.sql`
+   - `20261109130001_admin_integrity_and_queries.sql`
    - `20261109131000_calendar_sync_schedule.sql`
    - `20261109132000_admin_bulk_operations.sql`
 2. Die aktualisierten Edge Functions `ics-validation`, `auto-sync-calendars` und `manage-tenant-user` mit der zugehörigen Konfiguration deployen.

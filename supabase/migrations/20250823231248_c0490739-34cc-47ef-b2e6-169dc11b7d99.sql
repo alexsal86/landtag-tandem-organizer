@@ -1,12 +1,3 @@
--- Extend contact_type constraint to include 'archive'
-ALTER TABLE public.contacts DROP CONSTRAINT IF EXISTS contacts_contact_type_check;
-ALTER TABLE public.contacts ADD CONSTRAINT contacts_contact_type_check 
-CHECK (contact_type = ANY (ARRAY['person'::text, 'organization'::text, 'archive'::text]));
-
--- Add call_log_id column to appointments table for follow-up integration
-ALTER TABLE public.appointments ADD COLUMN call_log_id uuid REFERENCES public.call_logs(id);
-
--- Add follow_up appointment category if it doesn't exist
-INSERT INTO public.appointment_categories (name, label, color, is_active, order_index)
-VALUES ('follow_up', 'Follow-Up', '#f59e0b', true, 10)
-ON CONFLICT (name) DO NOTHING;
+-- The preceding migration 20250823230938_b4178b82-2c89-44eb-bfc9-4c2ded4c4847.sql already applies this change.
+-- Keep this version in the migration history for existing installations.
+SELECT 1;
