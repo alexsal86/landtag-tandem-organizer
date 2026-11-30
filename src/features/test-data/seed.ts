@@ -3,15 +3,19 @@ import {
   DEMO_AREA_BY_ID,
   DEMO_ID_RANGE_END,
   DEMO_ID_RANGE_START,
+  COLLABORATION_REVIEW_BRIEFING,
   DEMO_MARKER,
   DEMO_TABLES_WITHOUT_TENANT,
   cleanupSequence,
   demoAreaForTable,
+  demoAreaFromEntityId,
   demoLabel,
   demoStoragePath,
   demoTableNames,
   newDemoEntityId,
   notificationPurgeBatches,
+  pickCollaborationMembers,
+  type CollaborationMode,
   type DemoAreaId,
 } from "./catalog";
 import {
@@ -69,10 +73,19 @@ interface SeedContext {
   userId: string;
   tenantId: string;
   runId: string;
+  /** Ergebnis der Vorprüfung des Bereichs, z. B. die gewählten Rollenträger. */
+  prepared?: unknown;
 }
 
 function errorMessage(error: DbError): string {
   return error?.message || "Unbekannter Datenbankfehler";
+}
+
+/** Einschränkungen aus der Vorprüfung, die am Lauf gespeichert und angezeigt werden. */
+function preparationNotes(prepared: unknown): string[] {
+  if (!prepared || typeof prepared !== "object" || !("notes" in prepared)) return [];
+  const notes = (prepared as { notes?: unknown }).notes;
+  return Array.isArray(notes) ? notes.filter((note): note is string => typeof note === "string" && note.length > 0) : [];
 }
 
 function problemText(error: unknown): string {
@@ -96,7 +109,7 @@ async function insertOne(ctx: SeedContext, table: string, values: Row): Promise<
   // Demo-Zeilen bekommen ihre ID aus dem reservierten Demo-Bereich, damit die
   // Zustell-Trigger daran erkennen, dass keine echte Push-/E-Mail-Zustellung
   // eingereiht werden darf (siehe 20261130140000_demo_notification_delivery_suppression.sql).
-  const { data, error } = await db.from(table).insert({ id: newDemoEntityId(), ...values }).select("id").single();
+  const { data, error } = await db.from(table).insert({ id: newDemoEntityId(ctx.run.areaId), ...values }).select("id").single();
   if (error || !data || typeof data.id !== "string") {
     throw new Error(`${table}: ${errorMessage(error)}`);
   }
@@ -711,6 +724,241 @@ async function seedRedaktion(ctx: SeedContext): Promise<void> {
   });
 }
 
+interface CollaborationMembers {
+  deputyId: string;
+  employeeId: string;
+  mode: CollaborationMode;
+  notes: string[];
+}
+
+/**
+ * Vorprüfung des Bereichs: Es braucht ein aktives Büromitglied mit Rolle
+ * „Mitarbeiter“ und einen Abgeordneten. Ist das anlegende Konto der einzige
+ * Abgeordnete, arbeitet der Bereich im gekennzeichneten Solomodus weiter; eine
+ * Sperre gibt es nur, wenn eine der beiden Rollen ganz fehlt. Die Vorprüfung läuft
+ * vor dem Anlegen des Laufs, damit ein fehlender Rollenträger keinen leeren, aber
+ * als befüllt angezeigten Lauf hinterlässt.
+ */
+async function loadCollaborationMembers(tenantId: string, userId: string): Promise<CollaborationMembers> {
+  const result = await db.from("user_tenant_memberships")
+    .select("user_id, role")
+    .eq("tenant_id", tenantId)
+    .eq("is_active", true);
+  if (result.error) throw new Error(`Büromitglieder konnten nicht geladen werden: ${errorMessage(result.error)}`);
+
+  const rows = Array.isArray(result.data) ? result.data : [];
+  const pick = pickCollaborationMembers(rows.map((row) => ({
+    user_id: typeof row.user_id === "string" ? row.user_id : "",
+    role: typeof row.role === "string" ? row.role : null,
+  })), userId);
+  if (!pick.ok || !pick.deputyId || !pick.employeeId || !pick.mode) {
+    throw new Error(
+      `Für dieses Szenario fehlt ${pick.missing.join(" und ")}. Bitte eine passende Person einladen bzw. die Rolle im Büro zuweisen; es werden keine einseitigen Testdaten angelegt.`,
+    );
+  }
+  return { deputyId: pick.deputyId, employeeId: pick.employeeId, mode: pick.mode, notes: pick.notes };
+}
+
+/**
+ * Ein durchgehendes Zusammenspiel zwischen Abgeordnetem und Mitarbeiter. Alle Zeilen
+ * werden vom angemeldeten Konto angelegt (die Datenbankpolitik verlangt das für
+ * Ersteller und Anforderung); die Gegenrolle kommt über Teilnahme, Prüferzuweisung,
+ * `submitted_to_user`, Briefing-Zuweisung und den nächsten Schritt im Vorgang hinein.
+ */
+async function seedCollaboration(ctx: SeedContext): Promise<void> {
+  const members = ctx.prepared as CollaborationMembers | undefined;
+  if (!members?.deputyId || !members?.employeeId) {
+    throw new Error("Die Rollenträger für „Abgeordneter“ und „Mitarbeiter“ fehlen.");
+  }
+  const { deputyId, employeeId } = members;
+  const soloDeputy = members.mode === "solo-deputy";
+
+  // 1) Freigabebrief mit der Gegenrolle als Prüfer. Die Prüferzuweisung ist nötig,
+  // damit der Abgeordnete den Brief in seiner Unterschriftenmappe sieht und
+  // freigeben oder zurückgeben darf; angelegt bleibt er beim angemeldeten Konto.
+  // Ist dieses Konto der einzige Abgeordnete, wird der Brief als Selbstfreigabe
+  // gekennzeichnet: Die Mappe zeigt ihn, die Freigabe läuft über den Briefeditor.
+  const letterId = await insertOne(ctx, "letters", {
+    title: demoLabel(soloDeputy
+      ? "Selbstfreigabe: Antwort an die Bürgerinitiative"
+      : "Antwort an die Bürgerinitiative – Freigabe"),
+    subject: "Nachtruhe in der Südstadt: Antwort des Büros",
+    content: "Sehr geehrte Frau Dr. Weber,\n\nvielen Dank für Ihren Antrag und die Unterschriften. Die Verwaltung prüft derzeit die Zuständigkeit; wir melden uns mit einem Gesprächsangebot.\n\nMit freundlichen Grüßen",
+    content_html: "<p>Sehr geehrte Frau Dr. Weber,</p><p>vielen Dank für Ihren Antrag und die Unterschriften. Die Verwaltung prüft derzeit die Zuständigkeit; wir melden uns mit einem Gesprächsangebot.</p><p>Mit freundlichen Grüßen</p>",
+    status: "pending_approval",
+    recipient_name: "Dr. Marlene Weber",
+    recipient_address: "Bürgerinitiative Lärmschutz Südstadt\nSüdendstraße 18\n76135 Karlsruhe",
+    letter_date: dateOnly(0),
+    created_by: ctx.userId,
+    tenant_id: ctx.tenantId,
+    submitted_to_user: deputyId,
+    submitted_for_review_at: new Date().toISOString(),
+    submitted_for_review_by: ctx.userId,
+  });
+  await insertOne(ctx, "letter_collaborators", {
+    letter_id: letterId,
+    user_id: deputyId,
+    permission_type: "review",
+    assigned_by: ctx.userId,
+  });
+
+  // 2) Freigabe-Entscheidung. Im Normalfall ist sie über `letter_approval_letter_id`
+  // mit dem Brief verknüpft: Freigeben oder Zurückgeben in der Unterschriftenmappe
+  // schreibt den Briefstatus mit, und der Abgeordnete als Teilnehmer ohne Antwort
+  // erzeugt den Eintrag „Beim Abgeordneten“. Ohne zweiten Abgeordneten wartet die
+  // Entscheidung auf die Rückmeldung des Mitarbeiters; die Warteschlange verlangt
+  // ausdrücklich einen Abgeordneten, der nicht Ersteller ist.
+  const decisionId = await insertOne(ctx, "task_decisions", soloDeputy ? {
+    title: demoLabel("Rückmeldung des Büros: Antwort an die Bürgerinitiative"),
+    description: `${DEMO_MARKER} Das Büro stimmt über die Antwort ab, bevor sie herausgeht.`,
+    status: "open",
+    priority: 2,
+    response_deadline: futureIso(3),
+    created_by: ctx.userId,
+    tenant_id: ctx.tenantId,
+    visible_to_all: true,
+    response_options: decisionOptions,
+  } : {
+    title: `Brief freigeben: ${demoLabel("Antwort an die Bürgerinitiative")}`,
+    description: `${DEMO_MARKER} Das Büro bittet um Freigabe, bevor der Brief herausgeht.\nletter_approval_letter_id:${letterId}`,
+    status: "open",
+    priority: 2,
+    response_deadline: futureIso(3),
+    created_by: ctx.userId,
+    tenant_id: ctx.tenantId,
+    visible_to_all: true,
+    response_options: decisionOptions,
+  });
+  await insertOne(ctx, "task_decision_participants", {
+    decision_id: decisionId,
+    user_id: soloDeputy ? employeeId : deputyId,
+  });
+
+  // 3) Briefing-Zuarbeit: Der Abgeordnete hat den Termin, der Mitarbeiter schreibt
+  // die Kurzposition. Die Zuweisung erscheint als „Briefing fehlt“ beim Mitarbeiter
+  // und als Briefing-Zustand beim Termin des Abgeordneten.
+  await insertOne(ctx, "appointments", {
+    title: demoLabel("Pressegespräch zur Mobilität"),
+    description: `${DEMO_MARKER} Briefing-Zuarbeit für den Abgeordneten.`,
+    start_time: at(4, 11),
+    end_time: at(4, 12),
+    location: "Büro",
+    category: "presse",
+    priority: "high",
+    status: "planned",
+    briefing_status: "assigned",
+    briefing_assignee_id: employeeId,
+    briefing_due_at: at(1, 12),
+    briefing_depth: "compact",
+    briefing_instructions: "Kurzposition mit zwei Kernbotschaften und möglichen kritischen Fragen.",
+    // Der Termin gehört dem Abgeordneten, die Zuarbeit dem Mitarbeiter; beide
+    // sehen ihre jeweilige Kachel (Termin-Briefing bzw. „Briefing fehlt“).
+    user_id: deputyId,
+    tenant_id: ctx.tenantId,
+    reminder_minutes: 30,
+  });
+
+  // 4) Briefing zur Freigabe: Der Mitarbeiter hat die Kurzposition fertiggestellt,
+  // der Abgeordnete prüft den Inhalt. Der Inhalt liegt als Preparation-Datensatz
+  // vor, damit „Briefing zur Freigabe“ nicht auf einen leeren Zustand führt.
+  const reviewAppointmentId = await insertOne(ctx, "appointments", {
+    title: demoLabel(COLLABORATION_REVIEW_BRIEFING.title),
+    description: `${DEMO_MARKER} Briefing liegt zur Freigabe vor: Ziel, Kernaussagen, Fragen und Unterlagen.`,
+    start_time: at(2, 9),
+    end_time: at(2, 10),
+    location: "Büro",
+    priority: "high",
+    status: "planned",
+    briefing_status: "in_review",
+    briefing_assignee_id: employeeId,
+    briefing_due_at: at(0, 12),
+    briefing_depth: "compact",
+    briefing_instructions: COLLABORATION_REVIEW_BRIEFING.instructions,
+    user_id: deputyId,
+    tenant_id: ctx.tenantId,
+    reminder_minutes: 30,
+  });
+  await insertOne(ctx, "appointment_preparations", {
+    appointment_id: reviewAppointmentId,
+    tenant_id: ctx.tenantId,
+    created_by: ctx.userId,
+    title: demoLabel("Briefing zur Freigabe: Schulinvestitionen"),
+    status: "completed",
+    preparation_data: COLLABORATION_REVIEW_BRIEFING.preparationData,
+    checklist_items: [
+      { id: "check-1", label: "Kernaussagen prüfen", completed: false },
+      { id: "check-2", label: "Unterlagen zusammenstellen", completed: true },
+      { id: "check-3", label: "Freigabe durch Abgeordneten", completed: false },
+    ],
+    notes: `${DEMO_MARKER} Kurzposition zur Freigabe vorgelegt.`,
+  });
+
+  // 5) Offene Terminanfrage: Das Büro hat sie erfasst, entschieden wird sie durch
+  // den Abgeordneten (Rolle entscheidungsberechtigt).
+  await insertOne(ctx, "appointment_requests", {
+    tenant_id: ctx.tenantId,
+    created_by: ctx.userId,
+    title: demoLabel("Interviewanfrage Badische Morgenpost"),
+    requester: "Jonas Ritter, Badische Morgenpost",
+    channel: "email",
+    requested_date: dateOnly(1),
+    requested_time: "11:00",
+    duration_minutes: 45,
+    location: "Telefon",
+    response_deadline: dateOnly(0),
+    notes: `${DEMO_MARKER} Bitte um kurze Stellungnahme zum Verkehrsversuch.`,
+    recommendation: "accept",
+    recommendation_note: "Thema passt zum vorbereiteten Pressegespräch.",
+  });
+
+  // 6) Jour fixe mit gemischten Rückmeldungen: Der Abgeordnete sagt zu, der
+  // Mitarbeiter kann nicht – so sind Teilnahme- und Absagestatus sichtbar.
+  const meetingId = await insertOne(ctx, "meetings", {
+    title: demoLabel("Jour fixe Zusammenarbeit"),
+    description: `${DEMO_MARKER} Wochenabstimmung zwischen Abgeordnetem und Büro.`,
+    meeting_date: dateOnly(2),
+    meeting_time: "10:00",
+    location: "Besprechungsraum 1",
+    status: "planned",
+    user_id: ctx.userId,
+    tenant_id: ctx.tenantId,
+    is_public: false,
+  });
+  await insertMany(ctx, "meeting_participants", [
+    { meeting_id: meetingId, user_id: ctx.userId, role: "organizer", status: "confirmed" },
+    // Im Solomodus ist das anlegende Konto bereits Organisator; eine zweite Zeile
+    // für dieselbe Person würde nur eine doppelte Teilnahme vortäuschen.
+    ...(soloDeputy ? [] : [{ meeting_id: meetingId, user_id: deputyId, role: "participant", status: "confirmed" }]),
+    { meeting_id: meetingId, user_id: employeeId, role: "participant", status: "declined" },
+  ]);
+  await insertOne(ctx, "meeting_agenda_items", {
+    meeting_id: meetingId,
+    title: demoLabel("Offene Freigaben und Übergaben"),
+    description: `${DEMO_MARKER} Brief, Terminanfrage und Vorgangsübergabe durchgehen.`,
+    order_index: 0,
+    is_completed: false,
+    is_recurring: false,
+  });
+
+  // 7) Vorgangs-Übergabe: Der Vorgang liegt beim Abgeordneten, der nächste Schritt
+  // beim Mitarbeiter. Damit erscheint er in „Mein Ball“ des Mitarbeiters und im
+  // Verlauf beim Abgeordneten.
+  await insertOne(ctx, "case_items", {
+    subject: demoLabel("Übergabe: Anliegen Barrierefreiheit"),
+    summary: `${DEMO_MARKER} Der Abgeordnete gibt die Vorbereitung an das Büro.`,
+    priority: "high",
+    status: "neu",
+    ball_owner: "office",
+    owner_user_id: deputyId,
+    next_action_assignee_id: employeeId,
+    next_action_label: "Rückruf vorbereiten und Termin abstimmen",
+    next_action_due_at: at(2, 12),
+    visible_to_all: true,
+    user_id: ctx.userId,
+    tenant_id: ctx.tenantId,
+  });
+}
+
 const seeders: Record<DemoAreaId, (ctx: SeedContext) => Promise<void>> = {
   contacts: seedContacts,
   tasks: seedTasks,
@@ -726,6 +974,15 @@ const seeders: Record<DemoAreaId, (ctx: SeedContext) => Promise<void>> = {
   expenses: seedExpenses,
   time: seedTime,
   redaktion: seedRedaktion,
+  collaboration: seedCollaboration,
+};
+
+/**
+ * Vorprüfungen je Bereich. Sie laufen vor dem Anlegen des Laufs: Fehlt eine
+ * Voraussetzung, entsteht weder ein Lauf noch eine einzelne Zeile.
+ */
+const areaPreparations: Partial<Record<DemoAreaId, (tenantId: string, userId: string) => Promise<unknown>>> = {
+  collaboration: loadCollaborationMembers,
 };
 
 export interface DemoCleanupResult {
@@ -753,9 +1010,18 @@ export async function seedDemoArea(areaId: DemoAreaId, input: { tenantId: string
     throw new Error(`Für „${area.title}“ sind bereits Testdaten aufgezeichnet. Bitte zuerst löschen.`);
   }
 
+  let prepared: unknown;
+  try {
+    prepared = await areaPreparations[areaId]?.(input.tenantId, input.userId);
+  } catch (error) {
+    throw new Error(`${area.title}: ${problemText(error)}`);
+  }
+
   const run = newDemoRun({ tenantId: input.tenantId, userId: input.userId, areaId });
+  const notes = preparationNotes(prepared);
+  if (notes.length > 0) run.notes = notes;
   run.persisted = saveDemoRun(run);
-  const ctx: SeedContext = { run, tenantId: input.tenantId, userId: input.userId, runId: run.runId };
+  const ctx: SeedContext = { run, tenantId: input.tenantId, userId: input.userId, runId: run.runId, prepared };
   try {
     await seeders[areaId](ctx);
     return run;
@@ -1008,8 +1274,7 @@ export async function discoverDemoRuns(tenantId: string): Promise<DemoDiscovery>
   if (!tenantId) return { runs: [], warnings };
 
   for (const table of demoTableNames()) {
-    const areaId = demoAreaForTable(table);
-    if (!areaId) continue;
+    if (!demoAreaForTable(table)) continue;
     let rows: DiscoveredRow[];
     try {
       rows = await demoRowsInTable(tenantId, table);
@@ -1017,16 +1282,21 @@ export async function discoverDemoRuns(tenantId: string): Promise<DemoDiscovery>
       warnings.push(problemText(error));
       continue;
     }
-    if (rows.length === 0) continue;
 
-    const run = runs.get(areaId) ?? syntheticRun(tenantId, areaId);
     for (const row of rows) {
+      // Gemeinsame Tabellen (etwa `appointments`) gehören sonst nur ihrem ersten
+      // Bereich. Die Bereichskennung in der Demo-ID hält neu angelegte Zeilen auch
+      // nach einem Browserwechsel beim richtigen Bereich; ältere IDs fallen auf die
+      // Tabellenzuordnung zurück.
+      const areaId = demoAreaFromEntityId(row.id) ?? demoAreaForTable(table);
+      if (!areaId) continue;
+      const run = runs.get(areaId) ?? syntheticRun(tenantId, areaId);
       run.records.push({ table, id: row.id });
       if (table === "documents" && typeof row.file_path === "string" && row.file_path.length > 0) {
         run.storageObjects.push({ bucket: "documents", path: row.file_path });
       }
+      runs.set(areaId, run);
     }
-    runs.set(areaId, run);
   }
   return { runs: [...runs.values()], warnings };
 }

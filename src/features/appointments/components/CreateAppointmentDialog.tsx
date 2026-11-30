@@ -10,6 +10,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { AppointmentPollCreator } from "@/components/poll/AppointmentPollCreator";
 import { AppointmentFileUpload } from "@/components/appointments/AppointmentFileUpload";
+import { DashboardFocusContentFields } from "./DashboardFocusContentFields";
+import { DashboardContactField } from "./DashboardContactField";
 import { ContactSelector } from "@/features/contacts/components/ContactSelector";
 import { GuestManager } from "@/features/appointments/components/GuestManager";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -100,9 +102,16 @@ export const CreateAppointmentDialog = ({ open, onOpenChange }: CreateAppointmen
                       <FormDescription>Optional. Für die Abfahrt kommen 5 Minuten Puffer dazu.</FormDescription><FormMessage />
                     </FormItem>
                   )} />
-                  <FormField control={hook.form.control} name="dashboard_contribution" render={({ field }) => (
-                    <FormItem className="sm:col-span-2"><FormLabel>Beitrag beim Termin</FormLabel>
-                      <FormControl><Input {...field} value={field.value ?? ""} maxLength={200} placeholder="z. B. Grußwort · 5 Min." /></FormControl><FormMessage />
+                  <FormField control={hook.form.control} name="dashboard_content" render={({ field }) => (
+                    <FormItem className="sm:col-span-2">
+                      <DashboardFocusContentFields value={field.value} onChange={patch => field.onChange({ ...field.value, ...patch })} />
+                      <FormMessage />
+                    </FormItem>
+                  )} />
+                  <FormField control={hook.form.control} name="dashboard_contact_id" render={({ field }) => (
+                    <FormItem className="sm:col-span-2">
+                      <DashboardContactField value={field.value} onChange={field.onChange} />
+                      <FormMessage />
                     </FormItem>
                   )} />
                 </div>}

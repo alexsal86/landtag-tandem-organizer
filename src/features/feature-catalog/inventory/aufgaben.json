@@ -466,7 +466,7 @@
       "id": "tasks.link-decision",
       "subarea": "Verknüpfung",
       "name": "Aufgabe mit Entscheidung verknüpfen",
-      "description": "Erzeugt aus einer Aufgabe eine Entscheidung oder verknüpft sie; nach der Abstimmung gibt ein Trigger den Ball an den Ersteller zurück.",
+      "description": "Erzeugt aus einer Aufgabe eine Entscheidung oder verknüpft sie; nach der Abstimmung gibt ein Trigger den Ball an den Ersteller zurück. Steht die Aufgabe beim Abgeordneten, erscheint in der Wartekachel nur die verknüpfte Entscheidung statt beider Einträge.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
@@ -483,6 +483,7 @@
       "rpcs": [
         "create_decision_task",
         "return_task_ball_after_vote",
+        "get_deputy_dashboard_decisions",
         "user_can_access_task_decision"
       ],
       "tables": [

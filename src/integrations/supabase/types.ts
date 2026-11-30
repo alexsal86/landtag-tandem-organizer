@@ -1136,6 +1136,10 @@ export type Database = {
           coordinates: Json | null
           created_at: string
           dashboard_contribution: string | null
+          dashboard_contact_id: string | null
+          dashboard_contribution_minutes: number | null
+          dashboard_dress_code: string | null
+          dashboard_key_points: Json | null
           dashboard_focus: string | null
           description: string | null
           district_id: string | null
@@ -1178,6 +1182,10 @@ export type Database = {
           coordinates?: Json | null
           created_at?: string
           dashboard_contribution?: string | null
+          dashboard_contact_id?: string | null
+          dashboard_contribution_minutes?: number | null
+          dashboard_dress_code?: string | null
+          dashboard_key_points?: Json | null
           dashboard_focus?: string | null
           description?: string | null
           district_id?: string | null
@@ -1220,6 +1228,10 @@ export type Database = {
           coordinates?: Json | null
           created_at?: string
           dashboard_contribution?: string | null
+          dashboard_contact_id?: string | null
+          dashboard_contribution_minutes?: number | null
+          dashboard_dress_code?: string | null
+          dashboard_key_points?: Json | null
           dashboard_focus?: string | null
           description?: string | null
           district_id?: string | null
@@ -1258,6 +1270,13 @@ export type Database = {
           {
             foreignKeyName: "appointments_contact_id_fkey"
             columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appointments_dashboard_contact_id_fkey"
+            columns: ["dashboard_contact_id"]
             isOneToOne: false
             referencedRelation: "contacts"
             referencedColumns: ["id"]
@@ -3608,6 +3627,51 @@ export type Database = {
           },
           {
             foreignKeyName: "dashboard_decision_nudges_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      deputy_dashboard_item_nudges: {
+        Row: {
+          item_id: string
+          item_kind: string
+          note: string | null
+          nudge_count: number
+          nudged_at: string
+          nudged_by: string | null
+          tenant_id: string
+        }
+        Insert: {
+          item_id: string
+          item_kind: string
+          note?: string | null
+          nudge_count?: number
+          nudged_at?: string
+          nudged_by?: string | null
+          tenant_id: string
+        }
+        Update: {
+          item_id?: string
+          item_kind?: string
+          note?: string | null
+          nudge_count?: number
+          nudged_at?: string
+          nudged_by?: string | null
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deputy_dashboard_item_nudges_nudged_by_fkey"
+            columns: ["nudged_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deputy_dashboard_item_nudges_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
             referencedRelation: "tenants"
@@ -20435,9 +20499,29 @@ export type Database = {
           title: string
         }[]
       }
+      get_deputy_dashboard_queue: {
+        Args: { _tenant_id: string }
+        Returns: {
+          decision_id: string | null
+          detail: string | null
+          due_at: string | null
+          item_id: string
+          item_kind: string
+          nudge_count: number
+          nudge_note: string | null
+          nudged_at: string | null
+          nudged_by_name: string | null
+          task_id: string | null
+          title: string
+        }[]
+      }
       get_deputy_state_list_places: {
         Args: { connection: string; selected_period?: string }
         Returns: Json
+      }
+      nudge_deputy_dashboard_item: {
+        Args: { _item_id: string; _item_kind: string; _note?: string; _tenant_id: string }
+        Returns: string
       }
       get_due_poll_followups: {
         Args: {

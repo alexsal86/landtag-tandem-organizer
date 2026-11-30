@@ -532,7 +532,7 @@ Diese Manifeste sind keine Messung ausgeführter Assertions.
 - contact-relations: `funding_participants`: funding_id, contact_id, allocated_amount, role
 - daily-briefing-lifecycle: `daily_briefings`: tenant_id, author_id, briefing_date, title, content
 - day-slip-lifecycle: `day_slips`: user_id, tenant_id, day_key, data
-- day-slip-lifecycle: `tasks`: id, user_id, tenant_id, title, description, status, priority, category, assigned_to, due_date
+- day-slip-lifecycle: `tasks`: id, user_id, tenant_id, title, description, status, priority, category, assigned_to, due_date, progress
 - day-slip-lifecycle: `quick_notes`: id, user_id, tenant_id, title, content
 - decision-lifecycle: `task_decisions`: title, description, status, created_by, tenant_id, visible_to_all, priority, response_deadline, archived_at, archived_by
 - decision-lifecycle: `task_decision_participants`: decision_id, user_id

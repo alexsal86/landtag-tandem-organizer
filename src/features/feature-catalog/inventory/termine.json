@@ -54,13 +54,17 @@
       "id": "calendar.create-appointment",
       "subarea": "Kalender",
       "name": "Termin anlegen",
-      "description": "Legt Termine mit Zeitraum, Ort, Kategorie, Kontakten, Gästen und Vorbereitungsbezug an.",
+      "description": "Legt Termine mit Zeitraum, Ort, Kategorie, Kontakten, Gästen und Vorbereitungsbezug an. Beim Anlegen und Bearbeiten lässt sich eine Ansprechperson für die ausführliche Dashboard-Darstellung hinterlegen. Ohne Auswahl gilt das eigene Büro. Beim Anlegen und Bearbeiten stehen Beitragstyp, Dauer, Dresscode und bis zu fünf einzeln markierbare Stichpunkte für das Dashboard zur Verfügung.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
       "coverage": "selftest",
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
+        "src/features/appointments/components/DashboardContactField.tsx",
+        "src/features/appointments/components/DashboardFocusContentFields.tsx",
+        "supabase/migrations/20261130190000_appointment_dashboard_content.sql",
+        "supabase/migrations/20261130180000_appointment_dashboard_contact.sql",
         "src/features/appointments/components/CreateAppointmentDialog.tsx",
         "src/pages/Index.tsx"
       ],
@@ -259,7 +263,7 @@
       "id": "appointments.requests",
       "subarea": "Terminanfragen",
       "name": "Terminanfrage stellen und entscheiden",
-      "description": "Erfasst Terminanfragen in einer eigenen Tabelle; nur die Entscheiderrolle darf über decide_appointment_request zusagen und damit atomar einen Termin erzeugen. Eilige offene Anfragen (vor dem nächsten Jour fixe, sonst innerhalb von sieben Tagen) erscheinen zusätzlich zwischen den Handlungsschritten von „Heute zuerst“ – für Entscheider, für die Person, die die Anfrage erfasst hat, und für die Person, die die Empfehlung vorbereitet hat und damit die Entscheidung nachhält; je Anfrage bleibt es bei einem Eintrag.",
+      "description": "Erfasst Terminanfragen in einer eigenen Tabelle; nur die Entscheiderrolle darf über decide_appointment_request zusagen und damit atomar einen Termin erzeugen. Eilige offene Anfragen (vor dem nächsten Jour fixe, sonst innerhalb von sieben Tagen) erscheinen zusätzlich zwischen den Handlungsschritten von „Heute zuerst“ – für Entscheider, für die Person, die die Anfrage erfasst hat, und für die Person, die die Empfehlung vorbereitet hat und damit die Entscheidung nachhält; je Anfrage bleibt es bei einem Eintrag. Entscheidungsreife Anfragen mit vom Büro vorbereiteter Empfehlung (Zusage, Absage, Vertretung) erscheinen zusätzlich in „Beim Abgeordneten“; Anfragen ohne Empfehlung und solche mit „Rückfrage nötig“ warten noch auf das Büro und erscheinen dort nicht.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
@@ -293,7 +297,8 @@
         "mitarbeiter"
       ],
       "scenarios": [
-        "appointment-request-lifecycle"
+        "appointment-request-lifecycle",
+        "decision-lifecycle"
       ],
       "docs": [
         "docs/rollenrechte-matrix.md"
@@ -307,7 +312,7 @@
       "id": "appointments.briefing",
       "subarea": "Briefings",
       "name": "Terminbriefing erstellen",
-      "description": "Erstellt Kurz-, 7-Phasen- und Live-Briefings auf einem gemeinsamen preparation_data-Datensatz und erzeugt Folgeaufgaben.",
+      "description": "Erstellt Kurz-, 7-Phasen- und Live-Briefings auf einem gemeinsamen preparation_data-Datensatz, erzeugt Folgeaufgaben und zeigt zur Freigabe vorgelegte Briefings mit bevorstehendem Termin in „Beim Abgeordneten“; vergangene Termine verlangen keine Handlung mehr. Im Dashboard für Abgeordnete erscheint bei Terminen ohne Briefing-Auftrag kein Hinweis darauf, weder in „Als Nächstes“ noch in „Dein Tag“.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
@@ -355,7 +360,8 @@
         "mitarbeiter"
       ],
       "scenarios": [
-        "appointment-briefing-lifecycle"
+        "appointment-briefing-lifecycle",
+        "decision-lifecycle"
       ],
       "unitTests": [
         "src/features/appointments/briefing.test.ts"
@@ -613,7 +619,7 @@
       "id": "daily.briefing",
       "subarea": "Tagesbriefing",
       "name": "Tagesbriefing und Tageszettel",
-      "description": "Erzeugt Tagesbriefings und Tageszettel mit Terminen und Aufgaben, hält Lesebestätigungen fest und archiviert Tageszettel. Vergangene Zettel bleiben auch ohne Abschluss lesbar; Löschen ist rückgängig zu machen. Getippte Kürzel (+ Aufgabe, ~ Notiz, ? Entscheidung, @Person, >Fälligkeit) belegen die Zuordnung am Tagesende vor. Das Archiv ist durchsuchbar, per Datum anwählbar und zeigt je Zeile, ob sie erledigt, zugewiesen oder offen ist. Der Stimmungsverlauf der letzten 14 Tage klappt nach fünf Sekunden zu einer kleinen Box mit dem Durchschnitt links neben dem Tagesabschluss zusammen. Tagesvorlagen lassen sich je Wochentag fest zuordnen (Standard: Dienstag Plenartag, Donnerstag Ausschusstag) und werden nur an noch leeren, unbegonnenen Tagen einmalig automatisch eingefügt; die Vorlagenentscheidung wird für den Tag festgehalten, sodass auch ein später geleerter, bereits begonnener Zettel unverändert bleibt.",
+      "description": "Erzeugt Tagesbriefings und Tageszettel mit Terminen und Aufgaben, hält Lesebestätigungen fest und archiviert Tageszettel. Vergangene Zettel bleiben auch ohne Abschluss lesbar; Löschen ist rückgängig zu machen. Getippte Kürzel (+ Aufgabe, ~ Notiz, ? Entscheidung, @Person, >Fälligkeit) belegen die Zuordnung am Tagesende vor. Das Archiv ist durchsuchbar, per Datum anwählbar und zeigt je Zeile, ob sie erledigt, zugewiesen oder offen ist. Der Stimmungsverlauf der letzten 14 Tage klappt nach fünf Sekunden zu einer kleinen Box mit dem Durchschnitt links neben dem Tagesabschluss zusammen. Tagesvorlagen lassen sich je Wochentag fest zuordnen (Standard: Dienstag Plenartag, Donnerstag Ausschusstag) und werden nur an noch leeren, unbegonnenen Tagen einmalig automatisch eingefügt; die Vorlagenentscheidung wird für den Tag festgehalten, sodass auch ein später geleerter, bereits begonnener Zettel unverändert bleibt. Über „Heute zuerst“ übernommene Aufgaben behalten ihre Verknüpfung ohne doppelte Zeile. Beim Abhaken wird die Originalaufgabe als erledigt gespeichert und bleibt über den Link erreichbar.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -627,6 +633,7 @@
         "src/components/dayslip/daySlipShorthand.ts",
         "src/components/dayslip/daySlipArchive.ts",
         "src/components/dayslip/daySlipState.ts",
+        "src/components/dayslip/daySlipTaskCompletion.ts",
         "src/components/dayslip/hooks/useDaySlipStore.ts",
         "src/components/dayslip/__tests__/daySlipNavigation.test.ts",
         "src/features/selftest/scenarios/daily-briefing-lifecycle.ts",
@@ -672,7 +679,8 @@
       "tables": [
         "daily_briefings",
         "daily_briefing_reads",
-        "day_slips"
+        "day_slips",
+        "tasks"
       ],
       "roles": [
         "abgeordneter",

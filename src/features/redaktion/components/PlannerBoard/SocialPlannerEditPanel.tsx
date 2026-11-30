@@ -2,7 +2,7 @@ import { format } from "date-fns";
 import { de } from "date-fns/locale";
 import styles from "./SocialPlannerEditPanel.module.css";
 import { useCallback, useEffect, useState } from "react";
-import { CalendarDays, CheckCircle2, CheckSquare, ClipboardList, Lock, MessageSquare, Pencil, X } from "lucide-react";
+import { CalendarDays, CheckCircle2, CheckSquare, ClipboardList, Lock, MessageSquare, Pencil, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -54,6 +54,7 @@ export interface SocialPlannerEditPanelProps {
   campaigns: Array<{ id: string; name: string }>;
   tagSuggestions: string[];
   onOpenChange: (open: boolean) => void;
+  onRequestDelete?: () => void;
   onSave: (itemId: string, payload: SocialPlannerDraftPayload) => Promise<void>;
   /** Auswahl für das Umhängen eines Beitrags auf ein anderes Thema. */
   topics: Array<{ id: string; topic: string }>;
@@ -62,7 +63,7 @@ export interface SocialPlannerEditPanelProps {
   onApprovalChanged?: () => Promise<void> | void;
 }
 
-export default function SocialPlannerEditPanel({ item, open, panelMode = false, users, channels, campaigns, tagSuggestions, topics, onOpenChange, onSave, onReassignTopic, onApprovalChanged }: SocialPlannerEditPanelProps) {
+export default function SocialPlannerEditPanel({ item, open, panelMode = false, users, channels, campaigns, tagSuggestions, topics, onOpenChange, onSave, onReassignTopic, onApprovalChanged, onRequestDelete }: SocialPlannerEditPanelProps) {
   const { user } = useAuth();
   const { hasAdminAccess } = useResolvedUserRole();
 
@@ -654,6 +655,12 @@ export default function SocialPlannerEditPanel({ item, open, panelMode = false, 
             <CheckCircle2 className="h-4 w-4 mr-1" />
             Als veröffentlicht markieren
           </Button>
+          {onRequestDelete && (
+            <Button type="button" variant="ghost" className="text-destructive" disabled={isSaving} onClick={onRequestDelete}>
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              Entwurf löschen
+            </Button>
+          )}
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isSaving}>Abbrechen</Button>
           <Button onClick={() => void handleSave()} disabled={isSaving}>Speichern</Button>
         </div>

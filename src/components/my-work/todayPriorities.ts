@@ -60,6 +60,7 @@ export type TodayPriorityTarget =
 export type TodayPriority = {
   id: string;
   source: string;
+  daySlipTaskId?: string;
   title: string;
   type: string;
   /** Fachliche Stufe, aus der Rang und Gruppe folgen. */
@@ -297,6 +298,7 @@ export function taskRecommendation(task: MyWorkTask, context: TaskContext): Toda
   const title = nextAction && nextAction !== task.title ? `${nextAction} · ${task.title}` : task.title;
   return priority({ id: `task:${task.id}`, source: task.id, title, type, level: decision.level,
     due: decision.due,
+    daySlipTaskId: !approval && task.ball_owner !== "external" ? task.id : undefined,
     since: taskWaitingSince(task), importance, personalStep: step,
     impact: approval || nudgedByOthers || handedToMe ? IMPACT_BLOCKING : IMPACT_CORRECTION,
     blocksOthers: approval || nudgedByOthers || handedToMe,

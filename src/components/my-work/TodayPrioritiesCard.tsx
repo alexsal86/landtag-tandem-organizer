@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, Target } from "lucide-react";
+import { Check, ClipboardPlus, Target } from "lucide-react";
+import { sendToDaySlip } from "@/lib/daySlipBridge";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -57,29 +58,45 @@ function PriorityGroup({ title, count, rows, onOpen, start = 1, additional }: {
       <h4 className="text-sm font-semibold">{title} · {count}</h4>
       {additional && <p className="mt-0.5 text-xs text-muted-foreground">Weitere Empfehlungen · keine zusätzliche Frist für heute.</p>}
       <ol role="list" start={start} className="mt-2 list-none divide-y border-t">
-        {rows.map((row, index) => (
-          <li key={row.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 py-3 @min-[27rem]:grid-cols-[auto_auto_minmax(0,1fr)_auto]">
-            <span aria-hidden="true" className="col-start-1 row-start-1 inline-flex size-7 items-center justify-center rounded-full bg-slate-100 text-sm font-semibold tabular-nums dark:bg-slate-800">
-              {start + index}
-            </span>
-            <span className={cn(
-              "col-start-2 row-start-1 justify-self-start rounded-full px-2.5 py-1 text-xs font-medium",
-              priorityChipColors[row.type] ?? "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200",
-            )}>{row.type}</span>
-            <div className="col-start-2 row-start-2 min-w-0 @min-[27rem]:col-start-3 @min-[27rem]:row-start-1">
-              <p className="break-words text-sm font-semibold">{row.title}</p>
-              <p className="mt-0.5 break-words text-xs text-muted-foreground">{row.reason}</p>
-            </div>
-            {row.target.kind === "link" ? (
-              <Button asChild size="sm" variant="ghost" className={priorityActionClass}>
-                <Link to={row.target.href} aria-label={`${row.action}: ${row.title}`}>{row.action}</Link>
-              </Button>
-            ) : (
-              <Button size="sm" variant="ghost" className={priorityActionClass}
-                aria-label={`${row.action}: ${row.title}`} onClick={() => onOpen(row)}>{row.action}</Button>
-            )}
-          </li>
-        ))}
+        {rows.map((row, index) => {
+          const taskId = row.daySlipTaskId;
+          return (
+            <li key={row.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 py-3 @min-[27rem]:grid-cols-[auto_auto_minmax(0,1fr)_auto]">
+              <span aria-hidden="true" className="col-start-1 row-start-1 inline-flex size-7 items-center justify-center rounded-full bg-slate-100 text-sm font-semibold tabular-nums dark:bg-slate-800">
+                {start + index}
+              </span>
+              <span className={cn(
+                "col-start-2 row-start-1 justify-self-start rounded-full px-2.5 py-1 text-xs font-medium",
+                priorityChipColors[row.type] ?? "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200",
+              )}>{row.type}</span>
+              <div className="col-start-2 row-start-2 min-w-0 @min-[27rem]:col-start-3 @min-[27rem]:row-start-1">
+                <p className="break-words text-sm font-semibold">{row.title}</p>
+                <p className="mt-0.5 break-words text-xs text-muted-foreground">{row.reason}</p>
+              </div>
+              {row.target.kind === "link" ? (
+                <Button asChild size="sm" variant="ghost" className={priorityActionClass}>
+                  <Link to={row.target.href} aria-label={`${row.action}: ${row.title}`}>{row.action}</Link>
+                </Button>
+              ) : (
+                <Button size="sm" variant="ghost" className={priorityActionClass}
+                  aria-label={`${row.action}: ${row.title}`} onClick={() => onOpen(row)}>{row.action}</Button>
+              )}
+              {taskId && (
+                <Button type="button" size="sm" variant="outline"
+                  className="col-start-2 justify-self-end @min-[27rem]:col-start-4"
+                  aria-label={`Auf Tageszettel: ${row.title}`}
+                  onClick={() => sendToDaySlip({
+                    text: row.title,
+                    source: { type: "task", id: taskId, completeTask: true },
+                    showSheet: true,
+                  })}>
+                  <ClipboardPlus className="size-4" aria-hidden="true" />
+                  Auf Tageszettel
+                </Button>
+              )}
+            </li>
+          );
+        })}
       </ol>
     </section>
   );

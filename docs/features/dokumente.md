@@ -247,7 +247,7 @@ Lädt Dateien hoch, legt Versionen an, verknüpft Themen über document_topics u
 - **Services:** `src/components/documents/operationsContract.ts`, `src/features/topics/useEntityTopics.ts`
 - **Hooks:** —
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `update_document_version`, `audit_document_deletion`
+- **Datenbankfunktionen:** `update_document_version`, `audit_document_deletion`, `storage_folder_uuid`
 - **Tabellen:** `documents`, `document_topics`, `topics`, `document_annotation_events`
 - **Abhängigkeiten:** —
 - **Selbsttests:** `case-file-lifecycle`
@@ -624,9 +624,9 @@ Führt Briefe durch Entwurf, Prüfung, Freigabe und Versand, protokolliert Statu
 
 - src/services/letterWorkflow.ts
 - src/features/selftest/scenarios/letter-lifecycle.ts
-- supabase/migrations/20261130170000_record_letter_approval.sql
-- supabase/migrations/20261130190000_letter_cover_assignments.sql
-- supabase/migrations/20261130200000_letter_send_task_cover.sql
+- supabase/migrations/20261130220000_record_letter_approval.sql
+- supabase/migrations/20261130240000_letter_cover_assignments.sql
+- supabase/migrations/20261130250000_letter_send_task_cover.sql
 - supabase/functions/archive-letter/index.ts
 
 **Bekannte Einschränkungen**

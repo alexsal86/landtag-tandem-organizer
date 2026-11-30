@@ -2,13 +2,13 @@
 
 _Auto-generiert mit `npm run update:feature-catalog` aus den Fremdschlüsseln in `src/integrations/supabase/types.ts`. Nicht von Hand bearbeiten._
 
-374 Tabellen, 519 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
+375 Tabellen, 522 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
 
 ## Zentrale Tabellen
 
 Tabellen mit mindestens drei eingehenden Verweisen.
 
-### `tenants` — 155 eingehende Verweise
+### `tenants` — 156 eingehende Verweise
 
 | Von | Spalte |
 |---|---|
@@ -54,6 +54,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `decision_notification_email_dispatches` | `tenant_id` |
 | `decision_notification_preferences` | `tenant_id` |
 | `decision_notification_trigger_errors` | `tenant_id` |
+| `deputy_dashboard_item_nudges` | `tenant_id` |
 | `distribution_lists` | `tenant_id` |
 | `district_notes` | `tenant_id` |
 | `document_categories` | `tenant_id` |
@@ -280,6 +281,24 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `task_topics` | `task_id` |
 | `tasks` | `parent_task_id` |
 
+### `contacts` — 13 eingehende Verweise
+
+| Von | Spalte |
+|---|---|
+| `appointment_contacts` | `contact_id` |
+| `appointments` | `contact_id` |
+| `appointments` | `dashboard_contact_id` |
+| `case_file_contacts` | `contact_id` |
+| `case_items` | `contact_id` |
+| `contact_activities` | `contact_id` |
+| `contact_briefing_memory` | `contact_id` |
+| `contact_topics` | `contact_id` |
+| `contacts` | `organization_id` |
+| `distribution_list_members` | `contact_id` |
+| `document_contacts` | `contact_id` |
+| `facts` | `contact_id` |
+| `funding_participants` | `contact_id` |
+
 ### `appointments` — 12 eingehende Verweise
 
 | Von | Spalte |
@@ -296,23 +315,6 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `case_file_appointments` | `appointment_id` |
 | `event_planning_dates` | `appointment_id` |
 | `starred_appointments` | `appointment_id` |
-
-### `contacts` — 12 eingehende Verweise
-
-| Von | Spalte |
-|---|---|
-| `appointment_contacts` | `contact_id` |
-| `appointments` | `contact_id` |
-| `case_file_contacts` | `contact_id` |
-| `case_items` | `contact_id` |
-| `contact_activities` | `contact_id` |
-| `contact_briefing_memory` | `contact_id` |
-| `contact_topics` | `contact_id` |
-| `contacts` | `organization_id` |
-| `distribution_list_members` | `contact_id` |
-| `document_contacts` | `contact_id` |
-| `facts` | `contact_id` |
-| `funding_participants` | `contact_id` |
 
 ### `election_analysis_years` — 12 eingehende Verweise
 
@@ -688,6 +690,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `appointments` | `poll_id` | `appointment_polls` |
 | `appointments` | `call_log_id` | `call_logs` |
 | `appointments` | `contact_id` | `contacts` |
+| `appointments` | `dashboard_contact_id` | `contacts` |
 | `appointments` | `district_id` | `election_districts` |
 | `appointments` | `meeting_id` | `meetings` |
 | `appointments` | `party_association_id` | `party_associations` |
@@ -772,6 +775,8 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `decision_notification_preferences` | `tenant_id` | `tenants` |
 | `decision_notification_trigger_errors` | `decision_id` | `task_decisions` |
 | `decision_notification_trigger_errors` | `tenant_id` | `tenants` |
+| `deputy_dashboard_item_nudges` | `tenant_id` | `tenants` |
+| `deputy_dashboard_item_nudges` | `nudged_by` | `users` |
 | `distribution_list_members` | `contact_id` | `contacts` |
 | `distribution_list_members` | `distribution_list_id` | `distribution_lists` |
 | `distribution_lists` | `tenant_id` | `tenants` |

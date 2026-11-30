@@ -1,3 +1,4 @@
+import { buildSearchHref } from "@/lib/appTargets";
 import { readSourceFromDataset, writeSourceToDataset } from "@/components/lexical/DaySlipLineNode";
 import {
   type CarryLine, type DaySlipStore, type DaySlipDayData, type DaySlipSource,
@@ -51,13 +52,21 @@ export function appendEntries(day: DaySlipDayData, entries: Array<DaySlipLineEnt
   const sources = { ...day.sources };
   const timestamps = { ...day.lineTimestamps };
   const texts = new Set(existing.filter(line => !sources[line.id]).map(line => normalizeLineText(line.text)));
-  const sourceKeys = new Set(Object.values(sources).map(source => `${source.type}:${source.id}`));
+  const sourceLines = new Map(Object.entries(sources).map(([lineId, source]) => [`${source.type}:${source.id}`, lineId]));
+  const upgraded = new Set<string>();
   const added = entries.filter(entry => {
     if (!entry.text.trim()) return false;
     if (entry.source) {
       const key = `${entry.source.type}:${entry.source.id}`;
-      if (sourceKeys.has(key)) return false;
-      sourceKeys.add(key);
+      const existingId = sourceLines.get(key);
+      if (existingId) {
+        if (entry.source.completeTask && !sources[existingId].completeTask) {
+          sources[existingId] = { ...sources[existingId], completeTask: true };
+          upgraded.add(existingId);
+        }
+        return false;
+      }
+      sourceLines.set(key, entry.id);
       sources[entry.id] = entry.source;
     } else {
       const key = normalizeLineText(entry.text);
@@ -67,8 +76,31 @@ export function appendEntries(day: DaySlipDayData, entries: Array<DaySlipLineEnt
     timestamps[entry.id] = { addedAt: new Date().toISOString() };
     return true;
   });
-  if (!added.length) return day;
-  return { ...day, html: day.html + added.map(toParagraphHtml).join(""), plainText: [...existing, ...added].map(line => line.text).join("\n"), nodes: undefined, sources, lineTimestamps: timestamps };
+  if (!added.length && !upgraded.size) return day;
+  let html = day.html;
+  if (upgraded.size) {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    doc.querySelectorAll<HTMLElement>("p[data-line-id]").forEach(p => {
+      const id = p.dataset.lineId;
+      if (!id || !upgraded.has(id)) return;
+      writeSourceToDataset(p.dataset, sources[id]);
+      delete p.dataset.done;
+      if (timestamps[id]) {
+        const { checkedAt: _checkedAt, ...stamp } = timestamps[id];
+        timestamps[id] = stamp;
+      }
+    });
+    html = doc.body.innerHTML;
+  }
+  return {
+    ...day,
+    html: html + added.map(entry => toParagraphHtml({ ...entry, source: sources[entry.id] })).join(""),
+    plainText: [...existing, ...added].map(line => line.text).join("\n"),
+    nodes: undefined,
+    sources,
+    lineTimestamps: timestamps,
+    ...(upgraded.size ? { struckLineIds: (day.struckLineIds ?? day.struckLines ?? []).filter(id => !upgraded.has(id)) } : {}),
+  };
 }
 
 /**
@@ -252,6 +284,7 @@ export function restoreLineToDay(day: DaySlipDayData, removed: RemovedDaySlipLin
 }
 
 export function sourcePath(source: DaySlipSource): string {
+  if (source.type === "task" && source.completeTask) return buildSearchHref("task", source);
   if (source.type === "case") return `/mywork?tab=cases&caseItemId=${encodeURIComponent(source.id)}&highlight=${encodeURIComponent(source.id)}`;
   const base = { task: "/tasks", note: "/notes", decision: "/decisions" }[source.type];
   return `${base}${base.includes("?") ? "&" : "?"}highlight=${encodeURIComponent(source.id)}`;

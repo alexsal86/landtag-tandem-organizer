@@ -57,13 +57,13 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Datenbanktabellen
 
-`dashboard_decision_nudges`, `decision_archive_settings`, `decision_daily_digest_deliveries`, `decision_deadline_reminders`, `decision_email_templates`, `decision_invitation_dispatches`, `decision_matrix_messages`, `decision_notification_email_dispatches`, `decision_notification_preferences`, `decision_notification_trigger_errors`, `email_logs`, `notification_delivery_health`, `notification_types`, `notifications`, `profiles`, `task_decision_attachments`, `task_decision_comment_reactions`, `task_decision_comments`, `task_decision_participants`, `task_decision_response_history`, `task_decision_responses`, `task_decision_topics`, `task_decision_vote_effects`, `task_decisions`, `tasks`, `tenant_notification_settings`, `user_notification_settings`
+`appointment_requests`, `appointments`, `case_items`, `dashboard_decision_nudges`, `decision_archive_settings`, `decision_daily_digest_deliveries`, `decision_deadline_reminders`, `decision_email_templates`, `decision_invitation_dispatches`, `decision_matrix_messages`, `decision_notification_email_dispatches`, `decision_notification_preferences`, `decision_notification_trigger_errors`, `deputy_dashboard_item_nudges`, `email_logs`, `employee_meeting_requests`, `leave_requests`, `letters`, `meeting_protocol_details`, `meetings`, `notification_delivery_health`, `notification_types`, `notifications`, `press_releases`, `profiles`, `social_content_items`, `task_decision_attachments`, `task_decision_comment_reactions`, `task_decision_comments`, `task_decision_participants`, `task_decision_response_history`, `task_decision_responses`, `task_decision_topics`, `task_decision_vote_effects`, `task_decisions`, `tasks`, `tenant_notification_settings`, `user_notification_settings`
 
 ## Selbsttest-Szenarien
 
 | Szenario | Titel | deklarierte Tabellen | deklarierte Prüfungen | letzter Lauf |
 |---|---|---:|---:|---|
-| `decision-lifecycle` | Entscheidungs-Lifecycle (active → open → archived) | 13 | 14 | — |
+| `decision-lifecycle` | Entscheidungs-Lifecycle (active → open → archived) | 13 | 21 | — |
 | `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | 6 | 19 | — |
 | `task-lifecycle` | Aufgaben-Lifecycle (Zuweisung → Frist → Entscheidung → Jour fixe → erledigt) | 6 | 8 | — |
 
@@ -106,6 +106,13 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `decision-lifecycle` | `archive` | Archivieren | db | — |
 | `decision-lifecycle` | `verify` | Verifikation | db | — |
 | `decision-lifecycle` | `nudge-boundary` | Fremde oder unbekannte Entscheidung lässt sich nicht anstupsen | workflow | — |
+| `decision-lifecycle` | `deputy-queue-tasks` | Beim Abgeordneten: offene Aufgaben mit Handlungsschritt, verknüpfte Entscheidung ohne Dopplung | workflow | — |
+| `decision-lifecycle` | `deputy-queue-approvals` | Beim Abgeordneten: Briefe, Presse, Social und Protokolle aus der Unterschriftenmappe | workflow | — |
+| `decision-lifecycle` | `deputy-queue-briefing` | Beim Abgeordneten: Terminbriefing zur Freigabe mit bevorstehendem Termin | workflow | — |
+| `decision-lifecycle` | `deputy-queue-requests` | Beim Abgeordneten: entscheidungsreife Terminanfragen | workflow | — |
+| `decision-lifecycle` | `deputy-queue-leave` | Beim Abgeordneten: eigene Urlaubs- und Stornierungsanträge | workflow | — |
+| `decision-lifecycle` | `deputy-queue-nudges` | Beim Abgeordneten: Freigaben anstupsen, letzte Erinnerung und 24-Stunden-Sperre | workflow | — |
+| `decision-lifecycle` | `deputy-queue-handovers` | Beim Abgeordneten: übergebene Vorgangsschritte und Gesprächsanfragen | workflow | — |
 | `decision-lifecycle` | `nudge-open-decision` | Offene Entscheidung anmahnen: Eintrag, Meldung und 24-Stunden-Sperre | workflow | — |
 | `notification-inbox` | `create-notification` | Benachrichtigung erzeugen | db | — |
 | `notification-inbox` | `notification-types` | Alle vom Client erzeugten Meldungstypen existieren im Büro | db | — |
@@ -156,13 +163,20 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 5. Kommentar und Antwort werden gespeichert; Emoji-Reaktionen folgen der Allowlist, sind je Person eindeutig und wieder entfernbar
 6. Das Anmahnen speichert den Eintrag mit Absender und Notiz und weist die zweite Mahnung innerhalb von 24 Stunden ab
 7. Anstupsen ist auf die eigene offene Entscheidung beschränkt; ohne wartenden Abgeordneten wird abgewiesen
-8. Anfrage-, Kommentar-, Reaktions-, Ersteller-Antwort- und Abschlussmeldung entstehen im Mandanten der Entscheidung
-9. Der Ersteller erhält vor Ablauf und einmalig bei Überfälligkeit eine Warnung mit der Zahl fehlender Antworten und offener Rückfragen samt Alter der ältesten
-10. Eine verlängerte Frist setzt die gespeicherten Erinnerungsstufen zurück, sodass Teilnehmende und Ersteller erneut erinnert werden; beim Vorziehen entstehen keine Doppelungen
-11. Der E-Mail-Schalter für Entscheidungs-Meldungen stellt eine Outbox-Zeile ein; Frequenz, Ruhezeiten und Verbuchung werden auf demselben Weg geprüft
-12. Die Wirkungsansicht sortiert Abschaltungen nach Quote, erkennt Push-Lücken und stellt Trigger-Alarme nach oben
-13. Der Tagesüberblick nennt offene Rückfragen einer eigenen Entscheidung samt Alter der ältesten
-14. Teilnehmer-Insert stellt genau eine Einladungs-Versandzeile ein, die der Worker übernimmt und verbucht
+8. Beim Abgeordneten erscheinen offene Aufgaben mit nächstem Schritt; eine verknüpfte Entscheidung ersetzt ihre Aufgabe statt sie zu doppeln
+9. Beim Abgeordneten erscheinen Briefe, Pressemitteilungen, Social-Media-Beiträge und Sitzungsprotokolle, die in der Unterschriftenmappe beim Abgeordneten liegen; ein Brief mit Freigabe-Entscheidung erscheint nur einmal
+10. Beim Abgeordneten erscheinen zur Freigabe vorgelegte Terminbriefings mit ihrem bevorstehenden Termin; vergangene Termine und die bloße Freigabe-Aufgabe erscheinen nicht zusätzlich
+11. Beim Abgeordneten erscheinen entscheidungsreife Terminanfragen einmal mit der vorbereiteten Empfehlung und ihrem Termin; Anfragen ohne Empfehlung und solche mit „Rückfrage nötig“ erscheinen nicht
+12. Beim Abgeordneten erscheinen eigene offene Urlaubs- und Abwesenheitsanträge sowie Stornierungswünsche mit ihrem Beginn; genehmigte Anträge und die Anträge anderer Personen erscheinen nicht
+13. Freigaben, Briefings, Terminanfragen und Anträge in „Beim Abgeordneten“ lassen sich anstupsen; die Kachel zeigt die letzte Erinnerung mit Absender, und dieselbe Handlung ist für alle Mitarbeiter 24 Stunden gesperrt
+14. Beim Abgeordneten erscheinen eigene Vorgänge mit einem an einen Abgeordneten übergebenen nächsten Schritt sowie die eigene offene Gesprächsanfrage; Wiedervorlagen und fremde vertrauliche Vorgänge erscheinen nicht
+15. Anfrage-, Kommentar-, Reaktions-, Ersteller-Antwort- und Abschlussmeldung entstehen im Mandanten der Entscheidung
+16. Der Ersteller erhält vor Ablauf und einmalig bei Überfälligkeit eine Warnung mit der Zahl fehlender Antworten und offener Rückfragen samt Alter der ältesten
+17. Eine verlängerte Frist setzt die gespeicherten Erinnerungsstufen zurück, sodass Teilnehmende und Ersteller erneut erinnert werden; beim Vorziehen entstehen keine Doppelungen
+18. Der E-Mail-Schalter für Entscheidungs-Meldungen stellt eine Outbox-Zeile ein; Frequenz, Ruhezeiten und Verbuchung werden auf demselben Weg geprüft
+19. Die Wirkungsansicht sortiert Abschaltungen nach Quote, erkennt Push-Lücken und stellt Trigger-Alarme nach oben
+20. Der Tagesüberblick nennt offene Rückfragen einer eigenen Entscheidung samt Alter der ältesten
+21. Teilnehmer-Insert stellt genau eine Einladungs-Versandzeile ein, die der Worker übernimmt und verbucht
 
 ### `notification-inbox`
 
@@ -941,21 +955,21 @@ Lädt Anhänge zu Entscheidungen hoch, verknüpft sie und stellt sie Teilnehmend
 - Keine.
 
 ### `decisions.remind` — Offene Entscheidungen anmahnen
-Zeigt offene Entscheidungen im Abgeordneten-Dashboard und erlaubt gezielte Erinnerungen.
+Zeigt offene Entscheidungen, Aufgaben der Stafette, die beim Abgeordneten liegenden Freigaben aus der Unterschriftenmappe (Briefe, Pressemitteilungen, Social-Media-Beiträge, Sitzungsprotokolle), zur Freigabe vorgelegte Terminbriefings mit bevorstehendem Termin, entscheidungsreife Terminanfragen mit vorbereiteter Empfehlung, eigene Urlaubs-, Abwesenheits- und Stornierungsanträge, die beim Abgeordneten zur Entscheidung liegen, eigene Vorgänge mit einem an einen Abgeordneten übergebenen nächsten Schritt sowie eigene offene Gesprächsanfragen; alle Einträge lassen sich anstupsen, die Kachel zeigt die letzte Erinnerung mit Absender, dieselbe Handlung ist für alle Mitarbeiter 24 Stunden gesperrt, und die Benachrichtigung des Abgeordneten führt direkt zur Handlung (Unterschriftenmappe mit hervorgehobenem Vorgang, Brief, Briefing, Terminanfrage, Mitarbeiterverwaltung). Eine verknüpfte Entscheidung ersetzt ihre Aufgabe bzw. ihren Brief, damit kein Vorgang doppelt erscheint. Die Kachel liest eine eigene Queue-Funktion (`get_deputy_dashboard_queue`); der bestehende Abgeordneten-Pfad `get_deputy_dashboard_decisions` mit `_decision_ids` bleibt unverändert und liefert weiterhin nur Entscheidungen.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
 - **Einbindung:** UI
 - **Testabdeckung:** teilweise
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
-- **Rollen:** `abgeordneter`, `bueroleitung`
+- **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`
 - **Routen:** —
 - **Frontend-Komponenten:** `src/features/decisions/DeputyWaitingCard.tsx`, `src/components/dashboard/DashboardDecisionsWidget.tsx`
 - **Services:** `src/features/decisions/dashboardNudges.ts`
-- **Hooks:** —
+- **Hooks:** `src/features/decisions/useDeputyDashboardDecisions.ts`
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `nudge_dashboard_decision`, `get_deputy_dashboard_decisions`, `get_my_work_decisions`, `decision_nudge_selftest`
-- **Tabellen:** `dashboard_decision_nudges`, `task_decisions`
+- **Datenbankfunktionen:** `nudge_dashboard_decision`, `nudge_deputy_dashboard_item`, `nudge_task`, `get_deputy_dashboard_decisions`, `get_deputy_dashboard_queue`, `get_my_work_decisions`, `decision_nudge_selftest`
+- **Tabellen:** `appointment_requests`, `appointments`, `case_items`, `deputy_dashboard_item_nudges`, `employee_meeting_requests`, `leave_requests`, `dashboard_decision_nudges`, `letters`, `meeting_protocol_details`, `meetings`, `press_releases`, `social_content_items`, `task_decisions`, `tasks`
 - **Abhängigkeiten:** `decisions.create`
 - **Selbsttests:** `decision-lifecycle`
 - **Unit-Tests:** —
@@ -967,11 +981,14 @@ Zeigt offene Entscheidungen im Abgeordneten-Dashboard und erlaubt gezielte Erinn
 
 - src/features/decisions/DeputyWaitingCard.tsx
 - src/features/decisions/dashboardNudges.ts
+- src/features/decisions/useDeputyDashboardDecisions.ts
 
 **Bekannte Einschränkungen**
 
 - Der echte Anstups-RPC läuft über decision_nudge_selftest und wird vollständig zurückgerollt: Eintrag mit Absender und Notiz sowie die 24-Stunden-Sperre sind belegt. Ohne zweites aktives Abgeordnetenkonto oder mit einer nicht anmahnenden Rolle prüft der Aufruf nur die Abweisung.
 - Die Zustellung der Anstups-Benachrichtigung an den Abgeordneten wird nicht geprüft; sie entsteht im zurückgerollten Prüfpfad.
+- Offene Aufgaben und Freigaben in der Wartekachel brauchen ein zweites aktives Abgeordnetenkonto, das nicht Ersteller ist; ohne dieses Konto weist der Selbsttest nur die eingeschränkte Prüfbarkeit aus. Die Kachel selbst wurde nicht gegen ein laufendes Backend oder im Browser geprüft.
+- Freigaben, Briefings, Terminanfragen, Anträge, übergebene Vorgänge und Gesprächsanfragen werden über `nudge_deputy_dashboard_item` angestupst; die Sperre von 24 Stunden gilt je Vorgang und damit für alle Mitarbeiter, nicht je Absender. Die Benachrichtigung wird an alle aktiven Abgeordneten des Büros zugestellt; eine gelesene oder beantwortete Handlung sperrt die Erinnerung nicht vorab, maßgeblich ist der Vorgangszustand in der Kachel. Briefe erscheinen nur, wenn sie einem anderen aktiven Abgeordneten zugewiesen sind; Presse, Social und Protokolle gelten als beim Abgeordneten liegend, sobald das Büro ein anderes aktives Abgeordnetenkonto hat. Briefings erscheinen nur mit bevorstehendem Termin; vergangene Termine verlangen keine Freigabe mehr, und die zugehörige Aufgabe „Briefing freigeben“ wird dann nicht zusätzlich gelistet. Terminanfragen erscheinen erst, wenn das Büro eine Empfehlung (Zusage, Absage, Vertretung) vorbereitet hat; ohne Empfehlung oder mit „Rückfrage nötig“ sind sie noch nicht entscheidungsreif und bleiben in der Kachel außen vor. Anträge zeigt die Kachel nur als eigene offene Anträge der anfragenden Person; Anträge anderer Mitarbeiter sind vertraulich und erscheinen dort nicht, auch nicht für deren Personalverantwortliche – diese bleiben in der Mitarbeiterverwaltung und in „Heute zuerst“. Vorgänge erscheinen nur, soweit die Datenbankpolitik (`user_can_access_case_item`) sie der anfragenden Person zeigt; Wiedervorlagen mit Frist nach heute warten noch, und eine offene Aufgabe desselben Vorgangs mit Ball beim Abgeordneten übernimmt den Eintrag. Gesprächsanfragen erscheinen nur als eigene offene Anfrage ohne geplanten Termin.
 
 **Offene Prüfpunkte**
 

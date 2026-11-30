@@ -44,6 +44,13 @@ export const decisionLifecycleScenario: TestScenario = {
     "Kommentar und Antwort werden gespeichert; Emoji-Reaktionen folgen der Allowlist, sind je Person eindeutig und wieder entfernbar",
     "Das Anmahnen speichert den Eintrag mit Absender und Notiz und weist die zweite Mahnung innerhalb von 24 Stunden ab",
     "Anstupsen ist auf die eigene offene Entscheidung beschränkt; ohne wartenden Abgeordneten wird abgewiesen",
+    "Beim Abgeordneten erscheinen offene Aufgaben mit nächstem Schritt; eine verknüpfte Entscheidung ersetzt ihre Aufgabe statt sie zu doppeln",
+    "Beim Abgeordneten erscheinen Briefe, Pressemitteilungen, Social-Media-Beiträge und Sitzungsprotokolle, die in der Unterschriftenmappe beim Abgeordneten liegen; ein Brief mit Freigabe-Entscheidung erscheint nur einmal",
+    "Beim Abgeordneten erscheinen zur Freigabe vorgelegte Terminbriefings mit ihrem bevorstehenden Termin; vergangene Termine und die bloße Freigabe-Aufgabe erscheinen nicht zusätzlich",
+    "Beim Abgeordneten erscheinen entscheidungsreife Terminanfragen einmal mit der vorbereiteten Empfehlung und ihrem Termin; Anfragen ohne Empfehlung und solche mit „Rückfrage nötig“ erscheinen nicht",
+    "Beim Abgeordneten erscheinen eigene offene Urlaubs- und Abwesenheitsanträge sowie Stornierungswünsche mit ihrem Beginn; genehmigte Anträge und die Anträge anderer Personen erscheinen nicht",
+    "Freigaben, Briefings, Terminanfragen und Anträge in „Beim Abgeordneten“ lassen sich anstupsen; die Kachel zeigt die letzte Erinnerung mit Absender, und dieselbe Handlung ist für alle Mitarbeiter 24 Stunden gesperrt",
+    "Beim Abgeordneten erscheinen eigene Vorgänge mit einem an einen Abgeordneten übergebenen nächsten Schritt sowie die eigene offene Gesprächsanfrage; Wiedervorlagen und fremde vertrauliche Vorgänge erscheinen nicht",
     "Anfrage-, Kommentar-, Reaktions-, Ersteller-Antwort- und Abschlussmeldung entstehen im Mandanten der Entscheidung",
     "Der Ersteller erhält vor Ablauf und einmalig bei Überfälligkeit eine Warnung mit der Zahl fehlender Antworten und offener Rückfragen samt Alter der ältesten",
     "Eine verlängerte Frist setzt die gespeicherten Erinnerungsstufen zurück, sodass Teilnehmende und Ersteller erneut erinnert werden; beim Vorziehen entstehen keine Doppelungen",
@@ -55,6 +62,8 @@ export const decisionLifecycleScenario: TestScenario = {
   limitations: [
     "Der Erfolgspfad des Anmahmens läuft über decision_nudge_selftest und wird vollständig zurückgerollt. Er ist nur prüfbar, wenn das Büro ein zweites aktives Abgeordnetenkonto hat und das angemeldete Konto anmahnen darf; sonst belegt der Schritt ausdrücklich nur die Abweisung.",
     "Die Zustellung der Anstups-Benachrichtigung an den Abgeordneten wird nicht geprüft: Sie entsteht im zurückgerollten Prüfpfad und rollt mit zurück.",
+    "Offene Aufgaben, Freigaben, Briefings, Terminanfragen, Anträge, Vorgänge und Gesprächsanfragen in „Beim Abgeordneten“ brauchen ein zweites aktives Abgeordnetenkonto, das nicht Ersteller ist; ohne dieses Konto nennt der Schritt die fehlende Prüfbarkeit ausdrücklich.",
+    "Die Zustellung der Anstups-Benachrichtigung samt Ziel-Link wird nicht gegen ein laufendes Backend geprüft; der Selbsttest prüft Speicherung, Sperre und Anzeige der Erinnerung, die Zielpfade nur als reine Abbildung.",
   ],
   writes: [
     { table: "task_decisions", columns: ["title", "description", "status", "created_by", "tenant_id", "visible_to_all", "priority", "response_deadline", "archived_at", "archived_by"] },
@@ -787,6 +796,631 @@ export const decisionLifecycleScenario: TestScenario = {
         const blocked = !data && error?.code === "42501";
         if (!blocked) return { ok: false, message: "Anstupsen ohne Zugriff auf die Entscheidung war möglich.", details: { data, error } };
         return { ok: true, message: "Anstupsen einer nicht zugänglichen Entscheidung wird mit 42501 verweigert." };
+      },
+    },
+    {
+      id: "deputy-queue-tasks",
+      label: "Beim Abgeordneten: offene Aufgaben mit Handlungsschritt, verknüpfte Entscheidung ohne Dopplung",
+      kind: "workflow",
+      run: async (ctx) => {
+        const deputies = await supabase.from("user_tenant_memberships")
+          .select("user_id")
+          .eq("tenant_id", ctx.tenantId)
+          .eq("is_active", true)
+          .eq("role", "abgeordneter")
+          .neq("user_id", ctx.userId)
+          .limit(1);
+        if (deputies.error) return { ok: false, message: describeError(deputies.error) };
+        const deputyId = deputies.data?.[0]?.user_id;
+        if (!deputyId) {
+          return {
+            ok: true,
+            message: "Kein zweites aktives Abgeordnetenkonto im Büro; die Aufgaben-Zuständigkeit in „Beim Abgeordneten“ bleibt ungeprüft.",
+          };
+        }
+
+        const insertDeputyTask = async (label: string) => supabase.from("tasks").insert({
+          title: `${SELFTEST_PREFIX} ${label} (${ctx.runId})`,
+          description: SELFTEST_MARKER,
+          status: "todo",
+          priority: "medium",
+          user_id: ctx.userId,
+          tenant_id: ctx.tenantId,
+          ball_owner: "deputy",
+          ball_assignee_id: deputyId,
+          next_action: "Freigabe prüfen",
+        }).select("id").single();
+
+        const open = await insertDeputyTask("Beim Abgeordneten");
+        if (open.error || !open.data) return { ok: false, message: describeError(open.error) };
+        ctx.trackRecord({ table: "tasks", id: open.data.id });
+        const linked = await insertDeputyTask("Verknüpfte Entscheidung");
+        if (linked.error || !linked.data) return { ok: false, message: describeError(linked.error) };
+        ctx.trackRecord({ table: "tasks", id: linked.data.id });
+
+        const decision = await supabase.from("task_decisions").insert({
+          title: `${SELFTEST_PREFIX} Aufgabenfreigabe (${ctx.runId})`,
+          description: SELFTEST_MARKER,
+          status: "active",
+          created_by: ctx.userId,
+          tenant_id: ctx.tenantId,
+          task_id: linked.data.id,
+          visible_to_all: false,
+        }).select("id").single();
+        if (decision.error || !decision.data) return { ok: false, message: describeError(decision.error) };
+        ctx.trackRecord({ table: "task_decisions", id: decision.data.id });
+        const participant = await supabase.from("task_decision_participants")
+          .insert({ decision_id: decision.data.id, user_id: deputyId }).select("id").single();
+        if (participant.error || !participant.data) return { ok: false, message: describeError(participant.error) };
+        ctx.trackRecord({ table: "task_decision_participants", id: participant.data.id });
+
+        const queue = await supabase.rpc("get_deputy_dashboard_queue", { _tenant_id: ctx.tenantId });
+        if (queue.error) return { ok: false, message: describeError(queue.error) };
+        const rows = (queue.data ?? []) as Array<{
+          item_kind: string;
+          decision_id: string | null;
+          task_id: string | null;
+          detail: string | null;
+        }>;
+        const openTask = rows.find((row) => row.task_id === open.data!.id);
+        const linkedTaskRow = rows.find((row) => row.task_id === linked.data!.id);
+        const decisionRow = rows.find((row) => row.decision_id === decision.data!.id);
+        const keys = rows.map((row) => `${row.item_kind}:${row.task_id ?? row.decision_id}`);
+        const checks = {
+          openTaskListed: openTask?.item_kind === "task" && openTask.detail === "Freigabe prüfen",
+          linkedTaskHidden: !linkedTaskRow,
+          decisionListedOnce: decisionRow?.item_kind === "decision"
+            && rows.filter((row) => row.decision_id === decision.data!.id).length === 1,
+          noDuplicates: new Set(keys).size === keys.length,
+        };
+        const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        return {
+          ok: failed.length === 0,
+          message: failed.length === 0
+            ? "Die offene Aufgabe steht mit ihrem Handlungsschritt in der Kachel; die verknüpfte Entscheidung erscheint einmal und verdrängt ihre Aufgabe."
+            : `Fehlgeschlagen: ${failed.join(", ")}`,
+          details: { ...checks, openTask, linkedTask: linkedTaskRow ?? null, decisionRow: decisionRow ?? null, rows: rows.length },
+        };
+      },
+    },
+    {
+      id: "deputy-queue-approvals",
+      label: "Beim Abgeordneten: Briefe, Presse, Social und Protokolle aus der Unterschriftenmappe",
+      kind: "workflow",
+      run: async (ctx) => {
+        const deputies = await supabase.from("user_tenant_memberships")
+          .select("user_id")
+          .eq("tenant_id", ctx.tenantId)
+          .eq("is_active", true)
+          .eq("role", "abgeordneter")
+          .neq("user_id", ctx.userId)
+          .limit(1);
+        if (deputies.error) return { ok: false, message: describeError(deputies.error) };
+        const deputyId = deputies.data?.[0]?.user_id;
+        if (!deputyId) {
+          return {
+            ok: true,
+            message: "Kein zweites aktives Abgeordnetenkonto im Büro; die Freigaben aus der Unterschriftenmappe bleiben ungeprüft.",
+          };
+        }
+
+        const insertLetter = async (label: string) => supabase.from("letters").insert({
+          tenant_id: ctx.tenantId,
+          created_by: ctx.userId,
+          title: `${SELFTEST_PREFIX} ${label} (${ctx.runId})`,
+          subject: `${SELFTEST_PREFIX} ${label}`,
+          content: SELFTEST_MARKER,
+          content_html: `<p>${SELFTEST_MARKER}</p>`,
+          status: "pending_approval",
+          submitted_to_user: deputyId,
+          submitted_for_review_at: new Date().toISOString(),
+        }).select("id").single();
+
+        const letter = await insertLetter("Brief zur Freigabe");
+        if (letter.error || !letter.data) return { ok: false, message: describeError(letter.error) };
+        ctx.trackRecord({ table: "letters", id: letter.data.id });
+
+        const press = await supabase.from("press_releases").insert({
+          tenant_id: ctx.tenantId,
+          created_by: ctx.userId,
+          title: `${SELFTEST_PREFIX} Pressemitteilung (${ctx.runId})`,
+          content: SELFTEST_MARKER,
+          status: "pending_approval",
+          submitted_at: new Date().toISOString(),
+          submitted_by: ctx.userId,
+        }).select("id").single();
+        if (press.error || !press.data) return { ok: false, message: describeError(press.error) };
+        ctx.trackRecord({ table: "press_releases", id: press.data.id });
+
+        const profile = await supabase.from("profiles").select("id").eq("user_id", ctx.userId).maybeSingle();
+        if (profile.error || !profile.data) {
+          return { ok: false, message: profile.error ? describeError(profile.error) : "Eigenes Profil fehlt." };
+        }
+        const topic = await supabase.from("topic_backlog").insert({
+          tenant_id: ctx.tenantId,
+          topic: `${SELFTEST_PREFIX} Social (${ctx.runId})`,
+          status: "ready",
+          priority: 2,
+          created_by: profile.data.id,
+        }).select("id").single();
+        if (topic.error || !topic.data) return { ok: false, message: describeError(topic.error) };
+        ctx.trackRecord({ table: "topic_backlog", id: topic.data.id });
+        const scheduled = new Date();
+        scheduled.setDate(scheduled.getDate() + 3);
+        const social = await supabase.from("social_content_items").insert({
+          tenant_id: ctx.tenantId,
+          topic_backlog_id: topic.data.id,
+          created_by: profile.data.id,
+          format: "instagram_post",
+          draft_text: SELFTEST_MARKER,
+          core_message: "Kernbotschaft aus dem Selbsttest",
+          approval_state: "pending_approval",
+          workflow_status: "draft",
+          scheduled_for: scheduled.toISOString(),
+        }).select("id").single();
+        if (social.error || !social.data) return { ok: false, message: describeError(social.error) };
+        ctx.trackRecord({ table: "social_content_items", id: social.data.id });
+
+        const meeting = await supabase.from("meetings").insert({
+          tenant_id: ctx.tenantId,
+          user_id: ctx.userId,
+          title: `${SELFTEST_PREFIX} Sitzung mit Protokoll (${ctx.runId})`,
+          meeting_date: new Date().toISOString().slice(0, 10),
+          status: "planned",
+          is_public: false,
+        }).select("id").single();
+        if (meeting.error || !meeting.data) return { ok: false, message: describeError(meeting.error) };
+        ctx.trackRecord({ table: "meetings", id: meeting.data.id });
+        const archivedMeeting = await supabase.from("meetings").update({ status: "archived" }).eq("id", meeting.data.id);
+        if (archivedMeeting.error) return { ok: false, message: describeError(archivedMeeting.error) };
+        const protocol = await supabase.rpc("update_meeting_protocol", {
+          _meeting_id: meeting.data.id, _action: "details",
+          _data: { recorder: "Selbsttest", attendance: {}, guests: "" },
+        });
+        if (protocol.error) return { ok: false, message: describeError(protocol.error) };
+
+        // Ein Brief, zu dem bereits eine offene Freigabe-Entscheidung beim
+        // Abgeordneten liegt, darf nicht zusätzlich als Brief erscheinen.
+        const linkedLetter = await insertLetter("Verknüpfter Freigabebrief");
+        if (linkedLetter.error || !linkedLetter.data) return { ok: false, message: describeError(linkedLetter.error) };
+        ctx.trackRecord({ table: "letters", id: linkedLetter.data.id });
+        const linkedDecision = await supabase.from("task_decisions").insert({
+          title: `${SELFTEST_PREFIX} Brief freigeben (${ctx.runId})`,
+          description: `letter_approval_letter_id:${linkedLetter.data.id}`,
+          status: "active",
+          created_by: ctx.userId,
+          tenant_id: ctx.tenantId,
+          visible_to_all: false,
+        }).select("id").single();
+        if (linkedDecision.error || !linkedDecision.data) return { ok: false, message: describeError(linkedDecision.error) };
+        ctx.trackRecord({ table: "task_decisions", id: linkedDecision.data.id });
+        const participant = await supabase.from("task_decision_participants")
+          .insert({ decision_id: linkedDecision.data.id, user_id: deputyId }).select("id").single();
+        if (participant.error || !participant.data) return { ok: false, message: describeError(participant.error) };
+        ctx.trackRecord({ table: "task_decision_participants", id: participant.data.id });
+
+        const queue = await supabase.rpc("get_deputy_dashboard_queue", { _tenant_id: ctx.tenantId });
+        if (queue.error) return { ok: false, message: describeError(queue.error) };
+        const rows = (queue.data ?? []) as Array<{
+          item_kind: string;
+          item_id: string;
+          decision_id: string | null;
+          due_at: string | null;
+        }>;
+        const byId = new Map(rows.map((row) => [row.item_id, row]));
+        const checks = {
+          letterListed: byId.get(letter.data.id)?.item_kind === "letter",
+          pressListed: byId.get(press.data.id)?.item_kind === "press",
+          socialListed: byId.get(social.data.id)?.item_kind === "social"
+            && !!byId.get(social.data.id)?.due_at,
+          protocolListed: byId.get(meeting.data.id)?.item_kind === "protocol",
+          linkedLetterHidden: !byId.get(linkedLetter.data.id),
+          linkedDecisionListed: rows.some((row) => row.item_kind === "decision" && row.decision_id === linkedDecision.data!.id),
+        };
+        const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        return {
+          ok: failed.length === 0,
+          message: failed.length === 0
+            ? "Brief, Pressemitteilung, Social-Beitrag und Sitzungsprotokoll stehen als Freigaben beim Abgeordneten; der verknüpfte Brief erscheint nur über seine Entscheidung."
+            : `Fehlgeschlagen: ${failed.join(", ")}`,
+          details: { ...checks, rows: rows.map((row) => `${row.item_kind}:${row.item_id}`) },
+        };
+      },
+    },
+    {
+      id: "deputy-queue-briefing",
+      label: "Beim Abgeordneten: Terminbriefing zur Freigabe mit bevorstehendem Termin",
+      kind: "workflow",
+      run: async (ctx) => {
+        const deputies = await supabase.from("user_tenant_memberships")
+          .select("user_id")
+          .eq("tenant_id", ctx.tenantId)
+          .eq("is_active", true)
+          .eq("role", "abgeordneter")
+          .neq("user_id", ctx.userId)
+          .limit(1);
+        if (deputies.error) return { ok: false, message: describeError(deputies.error) };
+        const deputyId = deputies.data?.[0]?.user_id;
+        if (!deputyId) {
+          return {
+            ok: true,
+            message: "Kein zweites aktives Abgeordnetenkonto im Büro; das Briefing zur Freigabe bleibt ungeprüft.",
+          };
+        }
+
+        const upcomingStart = new Date(Date.now() + 3 * 86400_000);
+        const upcoming = await supabase.from("appointments").insert({
+          tenant_id: ctx.tenantId,
+          user_id: deputyId,
+          title: `${SELFTEST_PREFIX} Briefing-Termin (${ctx.runId})`,
+          start_time: upcomingStart.toISOString(),
+          end_time: new Date(upcomingStart.getTime() + 3600_000).toISOString(),
+          status: "planned",
+          briefing_status: "in_review",
+        }).select("id").single();
+        if (upcoming.error || !upcoming.data) return { ok: false, message: describeError(upcoming.error) };
+        ctx.trackRecord({ table: "appointments", id: upcoming.data.id });
+
+        // So legt „Vorlegen“ die Aufgabe an: Ball beim Abgeordneten, noch keine Person.
+        const task = await supabase.from("tasks").insert({
+          title: `${SELFTEST_PREFIX} Briefing freigeben (${ctx.runId})`,
+          description: SELFTEST_MARKER,
+          status: "todo",
+          priority: "medium",
+          user_id: ctx.userId,
+          tenant_id: ctx.tenantId,
+          ball_owner: "deputy",
+          ball_assignee_id: null,
+          next_action: "Briefing freigeben",
+          source_type: "appointment_briefing",
+          source_id: upcoming.data.id,
+        }).select("id").single();
+        if (task.error || !task.data) return { ok: false, message: describeError(task.error) };
+        ctx.trackRecord({ table: "tasks", id: task.data.id });
+        const linked = await supabase.from("appointments").update({ briefing_task_id: task.data.id }).eq("id", upcoming.data.id);
+        if (linked.error) return { ok: false, message: describeError(linked.error) };
+
+        // Ein vergangener Termin verlangt keine Freigabe mehr.
+        const pastStart = new Date(Date.now() - 86400_000);
+        const past = await supabase.from("appointments").insert({
+          tenant_id: ctx.tenantId,
+          user_id: deputyId,
+          title: `${SELFTEST_PREFIX} Vergangenes Briefing (${ctx.runId})`,
+          start_time: pastStart.toISOString(),
+          end_time: new Date(pastStart.getTime() + 3600_000).toISOString(),
+          status: "planned",
+          briefing_status: "in_review",
+        }).select("id").single();
+        if (past.error || !past.data) return { ok: false, message: describeError(past.error) };
+        ctx.trackRecord({ table: "appointments", id: past.data.id });
+
+        const queue = await supabase.rpc("get_deputy_dashboard_queue", { _tenant_id: ctx.tenantId });
+        if (queue.error) return { ok: false, message: describeError(queue.error) };
+        const rows = (queue.data ?? []) as Array<{ item_kind: string; item_id: string; due_at: string | null }>;
+        const byId = new Map(rows.map((row) => [row.item_id, row]));
+        const briefing = byId.get(upcoming.data.id);
+        const checks = {
+          briefingListed: briefing?.item_kind === "briefing",
+          appointmentConsidered: !!briefing?.due_at
+            && Date.parse(briefing.due_at) === Date.parse(upcomingStart.toISOString()),
+          linkedTaskHidden: !byId.get(task.data.id),
+          pastBriefingHidden: !byId.get(past.data.id),
+        };
+        const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        return {
+          ok: failed.length === 0,
+          message: failed.length === 0
+            ? "Das vorgelegte Briefing steht mit seinem bevorstehenden Termin in der Kachel; die bloße Freigabe-Aufgabe und ein vergangener Termin erscheinen nicht zusätzlich."
+            : `Fehlgeschlagen: ${failed.join(", ")}`,
+          details: { ...checks, briefing: briefing ?? null, rows: rows.map((row) => `${row.item_kind}:${row.item_id}`) },
+        };
+      },
+    },
+    {
+      id: "deputy-queue-requests",
+      label: "Beim Abgeordneten: entscheidungsreife Terminanfragen",
+      kind: "workflow",
+      run: async (ctx) => {
+        const deputies = await supabase.from("user_tenant_memberships")
+          .select("user_id")
+          .eq("tenant_id", ctx.tenantId)
+          .eq("is_active", true)
+          .eq("role", "abgeordneter")
+          .neq("user_id", ctx.userId)
+          .limit(1);
+        if (deputies.error) return { ok: false, message: describeError(deputies.error) };
+        if (!deputies.data?.[0]?.user_id) {
+          return {
+            ok: true,
+            message: "Kein zweites aktives Abgeordnetenkonto im Büro; entscheidungsreife Terminanfragen bleiben ungeprüft.",
+          };
+        }
+
+        const day = new Date(Date.now() + 10 * 86400_000);
+        const requestedDate = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+        const createRequest = async (label: string) => {
+          const created = await supabase.from("appointment_requests").insert({
+            tenant_id: ctx.tenantId,
+            created_by: ctx.userId,
+            title: `${SELFTEST_PREFIX} ${label} (${ctx.runId})`,
+            requester: "Testverband",
+            channel: "email",
+            requested_date: requestedDate,
+            requested_time: "14:30",
+            duration_minutes: 45,
+          }).select("id").single();
+          if (created.data?.id) ctx.trackRecord({ table: "appointment_requests", id: created.data.id });
+          return created;
+        };
+
+        // Vom Büro vorbereitet: eine Empfehlung liegt vor.
+        const prepared = await createRequest("Terminanfrage mit Empfehlung");
+        if (prepared.error || !prepared.data) return { ok: false, message: describeError(prepared.error) };
+        const recommended = await supabase.from("appointment_requests")
+          .update({ recommendation: "accept", recommendation_note: "Vertretung wäre möglich." })
+          .eq("id", prepared.data.id);
+        if (recommended.error) return { ok: false, message: describeError(recommended.error) };
+
+        // Noch nicht vorbereitet: keine Empfehlung.
+        const unprepared = await createRequest("Terminanfrage ohne Empfehlung");
+        if (unprepared.error || !unprepared.data) return { ok: false, message: describeError(unprepared.error) };
+
+        // Vorbereitet, aber ausdrücklich nicht entscheidungsreif.
+        const question = await createRequest("Terminanfrage mit Rückfrage");
+        if (question.error || !question.data) return { ok: false, message: describeError(question.error) };
+        const asked = await supabase.from("appointment_requests")
+          .update({ recommendation: "question" })
+          .eq("id", question.data.id);
+        if (asked.error) return { ok: false, message: describeError(asked.error) };
+
+        const queue = await supabase.rpc("get_deputy_dashboard_queue", { _tenant_id: ctx.tenantId });
+        if (queue.error) return { ok: false, message: describeError(queue.error) };
+        const rows = (queue.data ?? []) as Array<{ item_kind: string; item_id: string; detail: string | null; due_at: string | null }>;
+        const byId = new Map(rows.map((row) => [row.item_id, row]));
+        const ready = byId.get(prepared.data.id);
+        const checks = {
+          preparedListed: ready?.item_kind === "appointment_request",
+          recommendationShown: !!ready?.detail?.includes("Zusage empfohlen"),
+          appointmentConsidered: !!ready?.due_at,
+          listedOnce: rows.filter((row) => row.item_id === prepared.data.id).length === 1,
+          unpreparedHidden: !byId.get(unprepared.data.id),
+          questionHidden: !byId.get(question.data.id),
+        };
+        const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        return {
+          ok: failed.length === 0,
+          message: failed.length === 0
+            ? "Die vorbereitete Terminanfrage steht einmal mit Empfehlung und Termin in der Kachel; eine Anfrage ohne Empfehlung und eine mit „Rückfrage nötig“ erscheinen nicht."
+            : `Fehlgeschlagen: ${failed.join(", ")}`,
+          details: { ...checks, ready: ready ?? null, rows: rows.map((row) => `${row.item_kind}:${row.item_id}`) },
+        };
+      },
+    },
+    {
+      id: "deputy-queue-leave",
+      label: "Beim Abgeordneten: eigene Urlaubs- und Stornierungsanträge",
+      kind: "workflow",
+      run: async (ctx) => {
+        const deputies = await supabase.from("user_tenant_memberships")
+          .select("user_id")
+          .eq("tenant_id", ctx.tenantId)
+          .eq("is_active", true)
+          .eq("role", "abgeordneter")
+          .neq("user_id", ctx.userId)
+          .limit(1);
+        if (deputies.error) return { ok: false, message: describeError(deputies.error) };
+        if (!deputies.data?.[0]?.user_id) {
+          return {
+            ok: true,
+            message: "Kein zweites aktives Abgeordnetenkonto im Büro; eigene Anträge beim Abgeordneten bleiben ungeprüft.",
+          };
+        }
+
+        const day = (offset: number) => {
+          const d = new Date(Date.now() + offset * 86400_000);
+          return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        };
+        const createLeave = async (fields: {
+          type: "vacation" | "other";
+          status: "pending" | "cancel_requested" | "approved";
+          startOffset: number;
+          endOffset: number;
+        }) => {
+          const created = await supabase.from("leave_requests").insert({
+            user_id: ctx.userId,
+            type: fields.type,
+            status: fields.status,
+            start_date: day(fields.startOffset),
+            end_date: day(fields.endOffset),
+          }).select("id").single();
+          if (created.data?.id) ctx.trackRecord({ table: "leave_requests", id: created.data.id });
+          return created;
+        };
+
+        const vacation = await createLeave({ type: "vacation", status: "pending", startOffset: 12, endOffset: 16 });
+        if (vacation.error || !vacation.data) return { ok: false, message: describeError(vacation.error) };
+        const cancellation = await createLeave({ type: "other", status: "cancel_requested", startOffset: 20, endOffset: 20 });
+        if (cancellation.error || !cancellation.data) return { ok: false, message: describeError(cancellation.error) };
+        const approved = await createLeave({ type: "vacation", status: "approved", startOffset: 30, endOffset: 34 });
+        if (approved.error || !approved.data) return { ok: false, message: describeError(approved.error) };
+
+        const queue = await supabase.rpc("get_deputy_dashboard_queue", { _tenant_id: ctx.tenantId });
+        if (queue.error) return { ok: false, message: describeError(queue.error) };
+        const rows = (queue.data ?? []) as Array<{ item_kind: string; item_id: string; title: string; detail: string | null; due_at: string | null }>;
+        const byId = new Map(rows.map((row) => [row.item_id, row]));
+        const vacationRow = byId.get(vacation.data.id);
+        const cancellationRow = byId.get(cancellation.data.id);
+        const checks = {
+          vacationListed: vacationRow?.item_kind === "leave" && vacationRow.title.startsWith("Urlaubsantrag"),
+          appointmentConsidered: !!vacationRow?.due_at,
+          cancellationListed: cancellationRow?.item_kind === "leave"
+            && cancellationRow.detail === "Stornierung beantragt",
+          approvedHidden: !byId.get(approved.data.id),
+          listedOnce: rows.filter((row) => row.item_id === vacation.data.id).length === 1,
+        };
+        const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        return {
+          ok: failed.length === 0,
+          message: failed.length === 0
+            ? "Der eigene offene Urlaubsantrag und der Stornierungswunsch stehen mit ihrem Beginn in der Kachel; ein bereits genehmigter Antrag erscheint nicht."
+            : `Fehlgeschlagen: ${failed.join(", ")}`,
+          details: {
+            ...checks,
+            vacation: vacationRow ?? null,
+            cancellation: cancellationRow ?? null,
+            rows: rows.map((row) => `${row.item_kind}:${row.item_id}`),
+          },
+        };
+      },
+    },
+    {
+      id: "deputy-queue-nudges",
+      label: "Beim Abgeordneten: Freigaben anstupsen, letzte Erinnerung und 24-Stunden-Sperre",
+      kind: "workflow",
+      run: async (ctx) => {
+        const deputies = await supabase.from("user_tenant_memberships")
+          .select("user_id")
+          .eq("tenant_id", ctx.tenantId)
+          .eq("is_active", true)
+          .eq("role", "abgeordneter")
+          .neq("user_id", ctx.userId)
+          .limit(1);
+        if (deputies.error) return { ok: false, message: describeError(deputies.error) };
+        if (!deputies.data?.[0]?.user_id) {
+          return {
+            ok: true,
+            message: "Kein zweites aktives Abgeordnetenkonto im Büro; das Anstupsen neuer Handlungspunkte bleibt ungeprüft.",
+          };
+        }
+
+        const press = await supabase.from("press_releases").insert({
+          tenant_id: ctx.tenantId,
+          created_by: ctx.userId,
+          title: `${SELFTEST_PREFIX} Anzustupsende Pressemitteilung (${ctx.runId})`,
+          content: SELFTEST_MARKER,
+          status: "pending_approval",
+          submitted_at: new Date().toISOString(),
+          submitted_by: ctx.userId,
+        }).select("id").single();
+        if (press.error || !press.data) return { ok: false, message: describeError(press.error) };
+        ctx.trackRecord({ table: "press_releases", id: press.data.id });
+
+        const first = await supabase.rpc("nudge_deputy_dashboard_item", {
+          _tenant_id: ctx.tenantId, _item_kind: "press", _item_id: press.data.id,
+          _note: "Selbsttest Erinnerung",
+        });
+        if (first.error) return { ok: false, message: describeError(first.error) };
+        // Dieselbe Sperre gilt für jeden Mitarbeiter: ein zweiter Aufruf innerhalb
+        // von 24 Stunden wird von der Datenbank abgewiesen.
+        const second = await supabase.rpc("nudge_deputy_dashboard_item", {
+          _tenant_id: ctx.tenantId, _item_kind: "press", _item_id: press.data.id,
+          _note: "Zweite Erinnerung",
+        });
+
+        const queue = await supabase.rpc("get_deputy_dashboard_queue", { _tenant_id: ctx.tenantId });
+        if (queue.error) return { ok: false, message: describeError(queue.error) };
+        const rows = (queue.data ?? []) as Array<{
+          item_kind: string;
+          item_id: string;
+          nudged_at: string | null;
+          nudge_note: string | null;
+          nudged_by_name: string | null;
+          nudge_count: number;
+        }>;
+        const row = rows.find((entry) => entry.item_kind === "press" && entry.item_id === press.data.id);
+        const checks = {
+          nudgeReturned: typeof first.data === "string" && !!first.data,
+          repeatBlocked: !!second.error && second.error.message.includes("24 Stunden"),
+          reminderShown: !!row?.nudged_at,
+          noteShown: row?.nudge_note === "Selbsttest Erinnerung",
+          senderShown: !!row?.nudged_by_name,
+          countedOnce: row?.nudge_count === 1,
+        };
+        const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        return {
+          ok: failed.length === 0,
+          message: failed.length === 0
+            ? "Die Pressemitteilung lässt sich anstupsen; die Kachel zeigt die letzte Erinnerung mit Absender, und ein zweiter Aufruf innerhalb von 24 Stunden wird abgewiesen."
+            : `Fehlgeschlagen: ${failed.join(", ")}`,
+          details: { ...checks, row: row ?? null, secondError: second.error?.message ?? null },
+        };
+      },
+    },
+    {
+      id: "deputy-queue-handovers",
+      label: "Beim Abgeordneten: übergebene Vorgangsschritte und Gesprächsanfragen",
+      kind: "workflow",
+      run: async (ctx) => {
+        const deputies = await supabase.from("user_tenant_memberships")
+          .select("user_id")
+          .eq("tenant_id", ctx.tenantId)
+          .eq("is_active", true)
+          .eq("role", "abgeordneter")
+          .neq("user_id", ctx.userId)
+          .limit(1);
+        if (deputies.error) return { ok: false, message: describeError(deputies.error) };
+        const deputyId = deputies.data?.[0]?.user_id;
+        if (!deputyId) {
+          return {
+            ok: true,
+            message: "Kein zweites aktives Abgeordnetenkonto im Büro; übergebene Vorgänge und Gesprächsanfragen bleiben ungeprüft.",
+          };
+        }
+
+        const createCase = async (label: string, due: string) => {
+          const created = await supabase.from("case_items").insert({
+            tenant_id: ctx.tenantId,
+            user_id: ctx.userId,
+            subject: `${SELFTEST_PREFIX} ${label} (${ctx.runId})`,
+            status: "in_klaerung",
+            ball_owner: "office",
+            next_action_label: "Brief freigeben",
+            next_action_due_at: due,
+            next_action_assignee_id: deputyId,
+          }).select("id").single();
+          if (created.data?.id) ctx.trackRecord({ table: "case_items", id: created.data.id });
+          return created;
+        };
+
+        // Fälliger Schritt: liegt beim Abgeordneten.
+        const caseItem = await createCase("Vorgang beim Abgeordneten", new Date(Date.now() + 86400_000).toISOString());
+        if (caseItem.error || !caseItem.data) return { ok: false, message: describeError(caseItem.error) };
+        // Wiedervorlage: Frist liegt in der Zukunft, der Vorgang erscheint noch nicht.
+        const later = await createCase("Vorgang mit Wiedervorlage", new Date(Date.now() + 10 * 86400_000).toISOString());
+        if (later.error || !later.data) return { ok: false, message: describeError(later.error) };
+
+        const meetingRequest = await supabase.from("employee_meeting_requests").insert({
+          tenant_id: ctx.tenantId,
+          employee_id: ctx.userId,
+          reason: `${SELFTEST_PREFIX} Gesprächswunsch (${ctx.runId})`,
+          urgency: "medium",
+        }).select("id").single();
+        if (meetingRequest.error || !meetingRequest.data) return { ok: false, message: describeError(meetingRequest.error) };
+        ctx.trackRecord({ table: "employee_meeting_requests", id: meetingRequest.data.id });
+
+        const queue = await supabase.rpc("get_deputy_dashboard_queue", { _tenant_id: ctx.tenantId });
+        if (queue.error) return { ok: false, message: describeError(queue.error) };
+        const rows = (queue.data ?? []) as Array<{ item_kind: string; item_id: string; detail: string | null; due_at: string | null }>;
+        const byId = new Map(rows.map((row) => [row.item_id, row]));
+        const caseRow = byId.get(caseItem.data.id);
+        const meetingRow = byId.get(meetingRequest.data.id);
+        const checks = {
+          caseListed: caseRow?.item_kind === "case_item",
+          stepShown: caseRow?.detail === "Brief freigeben",
+          dueShown: !!caseRow?.due_at,
+          resubmissionHidden: !byId.get(later.data.id),
+          meetingListed: meetingRow?.item_kind === "employee_meeting_request"
+            && meetingRow.detail === "Wartet auf Terminabstimmung",
+          listedOnce: rows.filter((row) => row.item_id === caseItem.data.id).length === 1,
+        };
+        const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        return {
+          ok: failed.length === 0,
+          message: failed.length === 0
+            ? "Der eigene Vorgang mit übergebenem Schritt und die eigene Gesprächsanfrage stehen beim Abgeordneten; eine Wiedervorlage erscheint noch nicht."
+            : `Fehlgeschlagen: ${failed.join(", ")}`,
+          details: { ...checks, caseItem: caseRow ?? null, meetingRequest: meetingRow ?? null, rows: rows.map((row) => `${row.item_kind}:${row.item_id}`) },
+        };
       },
     },
     {

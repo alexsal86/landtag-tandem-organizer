@@ -5,7 +5,7 @@ import {
 } from "@/features/appointments/briefing/officeFeedbackPromiseHintStats";
 import { appendDictatedText } from "@/lib/speechCommandUtils";
 import { buildTodayPriorities, selectTodayPriorities } from "@/components/my-work/todayPriorities";
-import { appointmentFocusMode, departureTime, focusCountdown, pickFocusAppointment } from "@/features/appointments/dashboardFocus";
+import { appointmentFocusMode, departureTime, focusContactAction, focusCountdown, formatDashboardContribution, pickFocusAppointment, visibleDashboardKeyPoints } from "@/features/appointments/dashboardFocus";
 import { visibleSentChanges } from "@/features/appointments/change-alerts/sentChangeVisibility";
 import { preparationChangeLabel, preparationChanges } from "@/features/appointments/change-alerts/preparationChanges";
 import { debriefDuration, debriefNeed, debriefReceivedAt, debriefSourceLabel, debriefWaitingDays, needsPromisePreparation, sortDebriefReports } from "@/features/appointments/briefing/officeDebriefInbox";
@@ -185,6 +185,9 @@ export const appointmentBriefingLifecycleScenario: TestScenario = {
           dashboardBriefingState(undefined, false) === null,
           dashboardBriefingState("undecided", false)?.label === "Briefing nötig?",
           dashboardBriefingState("none", false)?.label === "Kein Briefing angefordert",
+          dashboardBriefingState("none", true, { hideNotRequested: true }) === null,
+          dashboardBriefingState("assigned", false, { hideNotRequested: true })?.label === "Briefing fehlt",
+          dashboardBriefingState("approved", true, { hideNotRequested: true })?.canOpen,
           dashboardBriefingState("assigned", false)?.label === "Briefing fehlt",
           !dashboardBriefingState("assigned", true)?.canOpen,
           !dashboardBriefingState("in_review", true)?.canOpen,
@@ -192,6 +195,36 @@ export const appointmentBriefingLifecycleScenario: TestScenario = {
           !dashboardBriefingState("approved", false)?.canOpen,
         ];
         return { ok: checks.every(Boolean), message: `${checks.filter(Boolean).length}/${checks.length} Statusfälle bestanden.` };
+      },
+    },
+    {
+      id: "appointment-dashboard-contact", label: "Termin-Fokus: Telefon hat Vorrang vor E-Mail", kind: "logic",
+      run: async () => {
+        const ok = focusContactAction("+49 (721) 123-45", "buero@example.org")?.href === "tel:+4972112345"
+          && focusContactAction(null, "buero@example.org")?.href === "mailto:buero@example.org"
+          && focusContactAction("unbekannt", "buero@example.org")?.label === "E-Mail schreiben"
+          && focusContactAction("", "buero@example.org?bcc=hidden@example.org") === null
+          && focusContactAction() === null;
+        return { ok, message: ok ? "Anruf, E-Mail und fehlende Kontaktdaten werden korrekt behandelt." : "Kontaktaktion weicht ab." };
+      },
+    },
+    {
+      id: "appointment-dashboard-key-points", label: "Termin-Fokus: markierte Stichpunkte und Dauer des Beitrags", kind: "logic",
+      run: async () => {
+        const legacy = ["Punkt aus dem Briefing"];
+        const points = [
+          { text: " Begrüßung ", visible: true },
+          { text: "Interne Notiz", visible: false },
+          { text: "Begrüßung", visible: true },
+          { text: "Nächste Schritte", visible: true },
+        ];
+        const ok = visibleDashboardKeyPoints(points, legacy).join("|") === "Begrüßung|Nächste Schritte"
+          && visibleDashboardKeyPoints([], legacy).length === 0
+          && visibleDashboardKeyPoints(null, legacy)[0] === legacy[0]
+          && formatDashboardContribution("Grußwort", 5) === "Grußwort · 5 Min."
+          && formatDashboardContribution("Podium · 8 Min.", null) === "Podium · 8 Min."
+          && formatDashboardContribution("", 5) === "";
+        return { ok, message: ok ? "Stichpunkte, Briefing-Fallback und Beitragsdauer stimmen." : "Stichpunkte oder Beitragsdauer weichen ab." };
       },
     },
     {

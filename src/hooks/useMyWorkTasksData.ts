@@ -61,7 +61,7 @@ interface TasksQueryResult {
   snoozesUnavailable?: boolean;
 }
 
-const TASKS_QUERY_KEY = (userId?: string, tenantId?: string) => ['my-work-tasks', userId, tenantId] as const;
+export const TASKS_QUERY_KEY = (userId?: string, tenantId?: string) => ['my-work-tasks', userId, tenantId] as const;
 
 const isTaskVisibleInDataset = (taskId: string, data?: TasksQueryResult) => {
   if (!data) return false;

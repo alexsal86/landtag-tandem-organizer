@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DEMO_AREAS, DEMO_PREFIX, isDemoEntityId, summarizeRuns } from "./catalog";
+import { DEMO_AREAS, DEMO_PREFIX, demoAreaFromEntityId, isDemoEntityId, summarizeRuns } from "./catalog";
 
 type Row = Record<string, any>;
 type DbError = { message: string; code?: string } | null;
@@ -212,6 +212,14 @@ const fake = vi.hoisted(() => {
       leftoverAfterPurge = null;
       purgesDone = 0;
       tables.set("profiles", [{ id: "profile-1", user_id: userId }]);
+      // Zwei aktive Rollenträger im Büro: das Zusammenspiel-Szenario braucht beide.
+      tables.set("user_tenant_memberships", [
+        { id: nextId(), tenant_id: "tenant-1", user_id: "deputy-1", role: "abgeordneter", is_active: true },
+        { id: nextId(), tenant_id: "tenant-1", user_id: "employee-1", role: "mitarbeiter", is_active: true },
+      ]);
+    },
+    setMemberships(rows: Row[]) {
+      tables.set("user_tenant_memberships", rows.map((row) => ({ id: nextId(), is_active: true, tenant_id: "tenant-1", ...row })));
     },
     rows: (name: string) => [...table(name)],
     addRow(name: string, row: Row) {
@@ -222,7 +230,9 @@ const fake = vi.hoisted(() => {
     removeRow(name: string, id: string) {
       tables.set(name, table(name).filter((row) => row.id !== id));
     },
-    totalRows: () => [...tables.entries()].filter(([name]) => name !== "profiles").reduce((sum, [, rows]) => sum + rows.length, 0),
+    totalRows: () => [...tables.entries()]
+      .filter(([name]) => name !== "profiles" && name !== "user_tenant_memberships")
+      .reduce((sum, [, rows]) => sum + rows.length, 0),
     storagePaths: () => [...storage.values()].map((entry) => `${entry.bucket}/${entry.path}`),
     failInsert: (tableName: string, message: string) => insertFailures.set(tableName, message),
     failDelete: (tableName: string, id: string, message: string) => deleteFailures.set(`${tableName}:${id}`, message),
@@ -262,7 +272,7 @@ describe("Testdaten-Seeds und Aufräumen", () => {
     fake.reset(USER);
   });
 
-  it("legt alle 14 Bereiche an und zeichnet jede erzeugte Zeile auf", async () => {
+  it("legt alle 15 Bereiche an und zeichnet jede erzeugte Zeile auf", async () => {
     for (const area of DEMO_AREAS) await seedDemoArea(area.id, { tenantId: TENANT, userId: USER });
 
     const runs = readDemoRuns(TENANT, USER);
@@ -280,10 +290,24 @@ describe("Testdaten-Seeds und Aufräumen", () => {
     expect(fake.rows("contacts")).toHaveLength(6);
     expect(fake.rows("contact_activities")).toHaveLength(4);
     expect(fake.rows("tasks")).toHaveLength(9);
-    expect(fake.rows("task_decisions")).toHaveLength(4);
+    expect(fake.rows("task_decisions")).toHaveLength(5);
     expect(fake.rows("quick_notes")).toHaveLength(6);
     expect(fake.rows("expenses")).toHaveLength(4);
     expect(fake.rows("social_content_items")).toHaveLength(2);
+    expect(fake.rows("letters")).toHaveLength(4);
+    expect(fake.rows("letter_collaborators")).toHaveLength(1);
+    expect(fake.rows("appointment_requests")).toHaveLength(1);
+    expect(fake.rows("task_decision_participants")).toHaveLength(5);
+    expect(fake.rows("meetings")).toHaveLength(3);
+    expect(fake.rows("meeting_participants")).toHaveLength(5);
+    expect(fake.rows("appointments")).toHaveLength(9);
+    expect(fake.rows("appointment_preparations")).toHaveLength(1);
+    expect(fake.rows("case_items")).toHaveLength(6);
+    // Jede Zeile des Zusammenspiel-Bereichs trägt dessen Bereichskennung, auch in
+    // Tabellen, die sich mehrere Bereiche teilen.
+    const collaborationRun = runs.find((run) => run.areaId === "collaboration")!;
+    expect(collaborationRun.records.length).toBeGreaterThan(0);
+    expect(collaborationRun.records.every((record) => demoAreaFromEntityId(record.id) === "collaboration")).toBe(true);
     const contacts = fake.rows("contacts");
     expect(contacts.some((row) => row.name === `${DEMO_PREFIX}Dr. Marlene Weber`)).toBe(true);
     expect(contacts.some((row) => row.category === "media")).toBe(true);
@@ -291,6 +315,156 @@ describe("Testdaten-Seeds und Aufräumen", () => {
     expect(fake.rows("quick_notes").every((row) => row.category !== "press")).toBe(true);
     expect(fake.rows("team_announcements").every((row) => row.priority !== "important")).toBe(true);
     expect(fake.rows("social_content_items").every((row) => row.content_pillar === "informieren")).toBe(true);
+  });
+
+  it("verweigert das Zusammenspiel ohne passende zweite Rolle, ohne Zeilen anzulegen", async () => {
+    fake.setMemberships([{ user_id: "deputy-1", role: "abgeordneter" }]);
+
+    await expect(seedDemoArea("collaboration", { tenantId: TENANT, userId: USER }))
+      .rejects.toThrow(/Zusammenarbeit Büro: Für dieses Szenario fehlt ein aktives Büromitglied mit Rolle „Mitarbeiter“\./);
+
+    // Kein einseitiger Lauf: weder Zeilen noch eine als befüllt angezeigte Kachel.
+    expect(fake.totalRows()).toBe(0);
+    expect(readDemoRuns(TENANT, USER)).toEqual([]);
+    expect(fake.rows("task_decisions")).toEqual([]);
+    expect(fake.rows("letters")).toEqual([]);
+  });
+
+  it("legt als einziger Abgeordneter im gekennzeichneten Solomodus an", async () => {
+    fake.setMemberships([
+      { user_id: USER, role: "abgeordneter" },
+      { user_id: "employee-1", role: "mitarbeiter" },
+    ]);
+
+    const run = await seedDemoArea("collaboration", { tenantId: TENANT, userId: USER });
+
+    // Der Lauf nennt die Kacheln, die ohne zweites Abgeordneten-Konto leer bleiben,
+    // und die Kennzeichnung übersteht das Speichern der Laufakte.
+    expect(run.notes?.join(" ")).toContain("Beim Abgeordneten");
+    expect(run.notes?.join(" ")).toContain("Selbstfreigabe");
+    expect(readDemoRuns(TENANT, USER)[0].notes).toEqual(run.notes);
+
+    // Die Entscheidung wartet auf das Büro, nicht auf den Ersteller.
+    const decision = fake.rows("task_decisions")[0];
+    expect(decision).toMatchObject({
+      title: `${DEMO_PREFIX}Rückmeldung des Büros: Antwort an die Bürgerinitiative`,
+      created_by: USER,
+    });
+    expect(fake.rows("task_decision_participants")).toEqual([
+      expect.objectContaining({ decision_id: decision.id, user_id: "employee-1" }),
+    ]);
+
+    // Der Brief erscheint als Selbstfreigabe in der eigenen Unterschriftenmappe.
+    const letter = fake.rows("letters")[0];
+    expect(letter).toMatchObject({ status: "pending_approval", submitted_to_user: USER, created_by: USER });
+    expect(letter.title).toBe(`${DEMO_PREFIX}Selbstfreigabe: Antwort an die Bürgerinitiative`);
+    expect(fake.rows("letter_collaborators")).toEqual([
+      expect.objectContaining({ letter_id: letter.id, user_id: USER, permission_type: "review" }),
+    ]);
+
+    // Keine doppelte Teilnehmerzeile: Das anlegende Konto ist bereits Organisator.
+    const attendance = fake.rows("meeting_participants")
+      .map((row) => `${row.user_id}:${row.status}`)
+      .sort();
+    expect(attendance).toEqual(["employee-1:declined", `${USER}:confirmed`]);
+
+    expect(fake.rows("appointments")[0]).toMatchObject({ user_id: USER, briefing_assignee_id: "employee-1" });
+
+    // Das zweite Briefing liegt mit Inhalt zur Freigabe vor.
+    const reviewBriefing = fake.rows("appointments")
+      .find((row) => row.title === `${DEMO_PREFIX}Hintergrundgespräch Schulinvestitionen`)!;
+    expect(reviewBriefing).toMatchObject({
+      briefing_status: "in_review",
+      briefing_assignee_id: "employee-1",
+      user_id: USER,
+    });
+    const preparation = fake.rows("appointment_preparations")
+      .find((row) => row.appointment_id === reviewBriefing.id)!;
+    expect(preparation).toMatchObject({ created_by: USER, tenant_id: TENANT, status: "completed" });
+    expect((preparation.preparation_data as { qa_pairs: unknown[] }).qa_pairs.length).toBeGreaterThanOrEqual(2);
+
+    expect(fake.rows("case_items")[0]).toMatchObject({ owner_user_id: USER, next_action_assignee_id: "employee-1" });
+
+    const cleanup = await cleanupDemoArea("collaboration", { tenantId: TENANT, userId: USER });
+    expect(cleanup).toMatchObject({ ok: true, remainingRecords: 0, remainingFiles: 0 });
+    expect(fake.totalRows()).toBe(0);
+  });
+
+  it("füllt das Zusammenspiel aus Sicht beider Rollen und räumt es ohne Laufakte ab", async () => {
+    const run = await seedDemoArea("collaboration", { tenantId: TENANT, userId: USER });
+    expect(run.notes ?? []).toEqual([]);
+
+    const letter = fake.rows("letters")
+      .find((row) => row.title === `${DEMO_PREFIX}Antwort an die Bürgerinitiative – Freigabe`)!;
+    expect(letter).toMatchObject({ status: "pending_approval", submitted_to_user: "deputy-1", created_by: USER });
+    expect(fake.rows("letter_collaborators")).toEqual([
+      expect.objectContaining({ letter_id: letter.id, user_id: "deputy-1", permission_type: "review" }),
+    ]);
+
+    // Die Freigabe-Entscheidung ist mit dem Brief verknüpft: Freigeben oder
+    // Zurückgeben in der Unterschriftenmappe schreibt den Briefstatus mit.
+    const decision = fake.rows("task_decisions")
+      .find((row) => row.title === `Brief freigeben: ${DEMO_PREFIX}Antwort an die Bürgerinitiative`)!;
+    expect(decision.created_by).toBe(USER);
+    expect(decision.description).toContain(`letter_approval_letter_id:${letter.id}`);
+    // Der Abgeordnete ist Teilnehmer ohne Antwort – Grundlage für „Beim Abgeordneten“.
+    const participant = fake.rows("task_decision_participants").find((row) => row.decision_id === decision.id)!;
+    expect(participant.user_id).toBe("deputy-1");
+    expect(fake.rows("task_decision_responses")).toEqual([]);
+
+    const briefing = fake.rows("appointments")
+      .find((row) => row.title === `${DEMO_PREFIX}Pressegespräch zur Mobilität`)!;
+    // Der Termin gehört dem Abgeordneten, die Zuarbeit dem Mitarbeiter.
+    expect(briefing).toMatchObject({ user_id: "deputy-1", briefing_status: "assigned", briefing_assignee_id: "employee-1" });
+    expect(typeof briefing.briefing_due_at).toBe("string");
+
+    // Zweites Briefing: zur Freigabe vorgelegt, mit prüfbarem Inhalt.
+    const reviewBriefing = fake.rows("appointments")
+      .find((row) => row.title === `${DEMO_PREFIX}Hintergrundgespräch Schulinvestitionen`)!;
+    expect(reviewBriefing).toMatchObject({
+      briefing_status: "in_review",
+      briefing_assignee_id: "employee-1",
+      user_id: "deputy-1",
+    });
+    const preparation = fake.rows("appointment_preparations")
+      .find((row) => row.appointment_id === reviewBriefing.id)!;
+    expect(preparation).toMatchObject({ created_by: USER, tenant_id: TENANT, status: "completed" });
+    const data = preparation.preparation_data as { qa_pairs: unknown[]; talking_point_items: unknown[]; materials_needed: string };
+    expect(data.qa_pairs.length).toBeGreaterThanOrEqual(2);
+    expect(data.talking_point_items.length).toBeGreaterThanOrEqual(3);
+    expect(data.materials_needed.length).toBeGreaterThan(0);
+
+    const request = fake.rows("appointment_requests")[0];
+    expect(request).toMatchObject({
+      title: `${DEMO_PREFIX}Interviewanfrage Badische Morgenpost`,
+      created_by: USER,
+      channel: "email",
+      recommendation: "accept",
+    });
+
+    const meeting = fake.rows("meetings").find((row) => row.title === `${DEMO_PREFIX}Jour fixe Zusammenarbeit`)!;
+    const attendance = fake.rows("meeting_participants")
+      .filter((row) => row.meeting_id === meeting.id)
+      .map((row) => `${row.user_id}:${row.status}`)
+      .sort();
+    expect(attendance).toEqual(["deputy-1:confirmed", "employee-1:declined", `${USER}:confirmed`]);
+
+    const handover = fake.rows("case_items").find((row) => row.subject === `${DEMO_PREFIX}Übergabe: Anliegen Barrierefreiheit`)!;
+    expect(handover).toMatchObject({ owner_user_id: "deputy-1", next_action_assignee_id: "employee-1" });
+
+    // Auch ohne lokale Laufakte bleibt der Bereich über die Demo-IDs erkannt und löschbar.
+    const collaborationRecords = readDemoRuns(TENANT, USER)
+      .find((run) => run.areaId === "collaboration")!.records.length;
+    localStorage.clear();
+    const state = await readDemoDataState({ tenantId: TENANT, userId: USER });
+    expect(summarizeRuns(state.runs).find((entry) => entry.area.id === "collaboration"))
+      .toMatchObject({ populated: true, records: collaborationRecords });
+
+    const cleanup = await cleanupDemoArea("collaboration", { tenantId: TENANT, userId: USER });
+    expect(cleanup).toMatchObject({ ok: true, remainingRecords: 0, remainingFiles: 0 });
+    for (const table of ["task_decisions", "task_decision_participants", "letters", "letter_collaborators", "appointments", "appointment_requests", "meetings", "meeting_participants", "meeting_agenda_items", "case_items"]) {
+      expect(fake.rows(table), table).toEqual([]);
+    }
   });
 
   it("entfernt nach einem vollständigen Lauf alle Zeilen, Dateien und die Laufakte", async () => {

@@ -131,7 +131,7 @@ export const DashboardAppointments = ({ data }: Props) => {
   }, []);
   const { currentTenant } = useTenant();
   const { data: changeAlerts = [] } = useChangeAlerts();
-  const { isEmployeeView } = useWorkspaceView();
+  const { isDeputyView, isEmployeeView } = useWorkspaceView();
   const { isAdmin: canDecideBriefing } = useResolvedUserRole();
   const [briefingDecision, setBriefingDecision] = useState<{ id: string; title: string; start_time: string } | null>(null);
   const { appointments, isShowingTomorrow, tomorrowAppointments, specialDays, isLoading } = data;
@@ -343,7 +343,7 @@ export const DashboardAppointments = ({ data }: Props) => {
     const showLocation = !ended && !!effectiveLocation && !meetingUrl;
     const participantList = participants.get(apt.id) ?? [];
     const briefingStatus = briefingAssignments.data?.get(apt.id);
-    const briefingState = dashboardBriefingState(briefingStatus, hasPrep);
+    const briefingState = dashboardBriefingState(briefingStatus, hasPrep, { hideNotRequested: isDeputyView });
     const statusError = preparationsError || briefingAssignments.isError;
     const statusLoading = !preparationsLoaded || briefingAssignments.isPending;
     const badgeLabel = statusError ? "Briefing-Status nicht verfügbar"

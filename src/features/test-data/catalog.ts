@@ -22,7 +22,8 @@ export type DemoAreaId =
   | "team"
   | "expenses"
   | "time"
-  | "redaktion";
+  | "redaktion"
+  | "collaboration";
 
 export interface DemoArea {
   id: DemoAreaId;
@@ -47,7 +48,8 @@ export interface DemoArea {
     | "team"
     | "expenses"
     | "time"
-    | "redaktion";
+    | "redaktion"
+    | "collaboration";
 }
 
 export const DEMO_AREAS: DemoArea[] = [
@@ -189,9 +191,147 @@ export const DEMO_AREAS: DemoArea[] = [
     contents: "1 Thema · 2 Beiträge · 1 Kanal",
     icon: "redaktion",
   },
+  {
+    id: "collaboration",
+    title: "Zusammenarbeit Büro",
+    description: "Abgeordneter und Mitarbeiter im Zusammenspiel: offene Freigabe, Brief zur Unterschrift, Briefing-Zuarbeit, inhaltlich gefülltes Briefing zur Freigabe, Terminanfrage, Jour-fixe-Rückmeldungen und eine Vorgangs-Übergabe. Braucht ein aktives Büromitglied mit Rolle „Mitarbeiter“; ist das anlegende Konto der einzige Abgeordnete, kennzeichnet der Bereich die Kachel, die dann leer bleibt.",
+    route: "/mywork",
+    tables: [
+      "task_decisions",
+      "task_decision_participants",
+      "letters",
+      "letter_collaborators",
+      "appointments",
+      "appointment_preparations",
+      "appointment_requests",
+      "meetings",
+      "meeting_participants",
+      "meeting_agenda_items",
+      "case_items",
+    ],
+    contents: "1 Entscheidung · 1 Freigabebrief · 1 Briefing · 1 Briefing zur Freigabe · 1 Terminanfrage · 1 Sitzung · 1 Übergabe",
+    icon: "collaboration",
+  },
 ];
 
 export const DEMO_AREA_BY_ID = new Map(DEMO_AREAS.map((area) => [area.id, area]));
+
+/**
+ * Rollen, die das Zusammenspiel-Szenario braucht. Bewusst getrennte Personen:
+ * Ein Konto mit beiden Rollen belegt keine Zusammenarbeit zwischen zwei Rollen.
+ */
+export const COLLABORATION_ROLE_DEPUTY = "abgeordneter";
+export const COLLABORATION_ROLE_EMPLOYEE = "mitarbeiter";
+
+export interface DemoMembership {
+  user_id: string;
+  role: string | null;
+}
+
+/**
+ * `paired`: zwei getrennte Rollenträger. `solo-deputy`: Das anlegende Konto ist der
+ * einzige Abgeordnete; der Bereich legt dann im gekennzeichneten Solomodus an.
+ */
+export type CollaborationMode = "paired" | "solo-deputy";
+
+export interface CollaborationMemberPick {
+  ok: boolean;
+  mode: CollaborationMode | null;
+  deputyId: string | null;
+  employeeId: string | null;
+  /** Fehlende harte Voraussetzungen in Anzeigetexten, z. B. „ein aktives Büromitglied mit Rolle „Mitarbeiter““. */
+  missing: string[];
+  /** Weiche Einschränkungen des gewählten Modus: Kacheln, die dadurch leer bleiben. */
+  notes: string[];
+}
+
+/**
+ * Kennzeichnung des Solomodus. Sie wird am Lauf gespeichert und auf der Kachel
+ * angezeigt, damit niemand die leeren Stellen für einen Fehler hält.
+ */
+export const COLLABORATION_SOLO_NOTES = {
+  deputyQueue: "„Beim Abgeordneten“ bleibt leer: Die Warteschlange verlangt einen Abgeordneten, der nicht Ersteller ist.",
+  signatureFolder: "Die Unterschriftenmappe zeigt eine als Selbstfreigabe gekennzeichnete Freigabe ohne Mappen-Aktionen; freigeben oder zurückgeben lässt sie sich im Briefeditor.",
+} as const;
+
+/**
+ * Briefing, das zur Freigabe vorliegt (`briefing_status = 'in_review'`). Der Inhalt
+ * ist so gefüllt, dass die entscheidungsberechtigte Person Ziel, Gesprächspartner,
+ * Kernaussagen, Fragen und Unterlagen prüfen kann, statt nur einen leeren Zustand
+ * zu sehen. Die Felder folgen `normalizeBriefingData`, damit Kurz- und Langansicht
+ * denselben Datensatz lesen.
+ */
+export const COLLABORATION_REVIEW_BRIEFING = {
+  title: "Hintergrundgespräch Schulinvestitionen",
+  instructions: "Kurzposition zur Schulinvestition: drei Kernaussagen, zwei erwartete Fragen und die Unterlagen für das Gespräch.",
+  preparationData: {
+    visit_reason: "fraktionsarbeit",
+    visit_reason_details: "Die Elterninitiative bittet um eine Einordnung der geplanten Investitionen in die Schulinfrastruktur im Wahlkreis.",
+    objectives: "Position des Büros zur Schulinvestition klarmachen und einen Ortstermin vereinbaren.",
+    conversation_partners: [
+      { id: "partner-1", name: "Andrea Kern", role: "Sprecherin", organization: "Elterninitiative Schulinvestitionen" },
+    ],
+    key_topic_items: [
+      { id: "topic-1", topic: "Sanierungsstau", background: "Zwei Schulgebäude im Wahlkreis warten seit 2023 auf die Sanierung." },
+      { id: "topic-2", topic: "Finanzierung", background: "Land und Kommune streiten über den Kostenanteil; die Stadt rechnet mit 4,2 Mio. Euro." },
+    ],
+    talking_point_items: [
+      { id: "talk-1", point: "Sanierungsstau benennen", text: "Der Stau ist bekannt und im Landtag angesprochen.", background: "Antwort der Landesregierung vom 12. November." },
+      { id: "talk-2", point: "Keine Zusage ohne Haushaltsberatung", text: "Vor den Haushaltsberatungen keine feste Zusage.", background: "" },
+      { id: "talk-3", point: "Ortstermin anbieten", text: "Termin im Januar gemeinsam mit der Schulleitung.", background: "" },
+    ],
+    qa_pairs: [
+      { id: "qa-1", question: "Warum wurde die Sanierung nicht schon 2024 begonnen?", answer: "Die Planung lag bei der Stadt; das Land hat die Mittel 2025 freigegeben." },
+      { id: "qa-2", question: "Unterstützen Sie eine Sonderförderung?", answer: "Erst nach Vorlage der Kostenberechnung; eine Zusage vorher wäre unseriös." },
+    ],
+    position_statements: "Kernaussage 1: Sanierungsstau anerkennen.\nKernaussage 2: Finanzierung nach belastbarer Kostenberechnung.\nKernaussage 3: Ortstermin und regelmäßiger Austausch.",
+    facts_figures: "4,2 Mio. Euro geschätzte Kosten; 2 betroffene Schulgebäude; 640 Schülerinnen und Schüler.",
+    materials_needed: "Antwort der Landesregierung vom 12.11.; Kostenberechnung der Stadt (Entwurf); Übersicht der Förderprogramme.",
+    briefing_notes: "Zur Freigabe: Bitte die dritte Kernaussage prüfen – der Ortstermin ist noch nicht mit der Schulleitung abgestimmt.",
+  },
+} as const;
+
+/**
+ * Wählt aus den aktiven Büromitgliedschaften je eine Person für Abgeordneten- und
+ * Mitarbeiterrolle. Die Auswahl ist rein und sortiert, damit dieselbe Mitgliederliste
+ * immer dieselben Personen ergibt.
+ *
+ * Ein anderes Abgeordneten-Konto hat Vorrang vor `currentUserId`, dem anlegenden
+ * Konto. Ist das anlegende Konto der einzige Abgeordnete – der häufigste Fall im
+ * Büro eines Abgeordneten –, liefert die Auswahl den gekennzeichneten Solomodus
+ * statt einer Sperre; `notes` nennt dann die Kacheln, die leer bleiben. Verweigert
+ * wird nur, wenn eine der beiden Rollen ganz fehlt.
+ */
+export function pickCollaborationMembers(memberships: DemoMembership[], currentUserId?: string): CollaborationMemberPick {
+  const idsForRole = (role: string) => [...new Set(memberships
+    .filter((membership) => membership.role === role)
+    .map((membership) => membership.user_id)
+    .filter((userId): userId is string => typeof userId === "string" && userId.length > 0))].sort();
+
+  const deputyCandidates = idsForRole(COLLABORATION_ROLE_DEPUTY);
+  // Dieselbe Person zählt nicht als Gegenrolle: Das Szenario braucht zwei Konten.
+  const employeeIds = idsForRole(COLLABORATION_ROLE_EMPLOYEE).filter((userId) => !deputyCandidates.includes(userId));
+  const currentIsDeputy = currentUserId ? deputyCandidates.includes(currentUserId) : false;
+  const otherDeputyIds = currentUserId ? deputyCandidates.filter((userId) => userId !== currentUserId) : deputyCandidates;
+  const deputyId = otherDeputyIds[0] ?? (currentIsDeputy ? currentUserId ?? null : deputyCandidates[0]) ?? null;
+  const soloDeputy = Boolean(deputyId) && deputyId === currentUserId;
+
+  const missing: string[] = [];
+  if (!deputyId) missing.push(`ein aktives Büromitglied mit Rolle „Abgeordneter“`);
+  if (employeeIds.length === 0) missing.push(`ein aktives Büromitglied mit Rolle „Mitarbeiter“`);
+  const notes = missing.length === 0 && soloDeputy
+    ? [COLLABORATION_SOLO_NOTES.deputyQueue, COLLABORATION_SOLO_NOTES.signatureFolder]
+    : [];
+
+  return {
+    ok: missing.length === 0,
+    mode: missing.length === 0 ? (soloDeputy ? "solo-deputy" : "paired") : null,
+    deputyId,
+    employeeId: employeeIds[0] ?? null,
+    missing,
+    notes,
+  };
+}
 
 /** Diese Bereiche haben bewusst keine lokalen Testdaten. */
 export const DEMO_EXCLUSIONS = [
@@ -238,6 +378,7 @@ export const DEMO_ID_RANGE_END = `${DEMO_ENTITY_ID_PREFIX}ffffffffffff`;
 export const DEMO_TABLES_WITHOUT_TENANT = new Set([
   "task_decision_participants",
   "task_decision_responses",
+  "letter_collaborators",
   "meeting_participants",
   "meeting_agenda_items",
   "event_planning_dates",
@@ -268,11 +409,35 @@ export function demoAreaForTable(table: string): DemoAreaId | undefined {
   return DEMO_AREAS.find((area) => area.tables.includes(table))?.id;
 }
 
-/** Neue Primärschlüssel-ID für eine Demo-Zeile (48 Bit Zufall im reservierten Bereich). */
-export function newDemoEntityId(): string {
-  const random = crypto.getRandomValues(new Uint8Array(6));
+/**
+ * Bereichskennung im UUID-Suffix. Sie hält Zeilen, die sich mehrere Fachbereiche
+ * teilen (etwa `appointments`), auch nach einem Browserwechsel beim richtigen
+ * Bereich. Die Erkennung fällt für ältere Zeilen ohne Kennung auf die Tabelle zurück.
+ */
+const DEMO_AREA_TAG_LENGTH = 6;
+const DEMO_AREA_TAG_SUFFIX = "de00";
+const DEMO_AREA_TAG_BY_ID = new Map<DemoAreaId, string>(
+  DEMO_AREAS.map((area, index) => [area.id, `${String(index + 1).padStart(2, "0")}${DEMO_AREA_TAG_SUFFIX}`]),
+);
+const DEMO_AREA_BY_TAG = new Map([...DEMO_AREA_TAG_BY_ID].map(([areaId, tag]) => [tag, areaId]));
+
+/**
+ * Neue Primärschlüssel-ID für eine Demo-Zeile im reservierten Bereich. Mit
+ * `areaId` trägt die ID zusätzlich die Bereichskennung (24 Bit Zufall dahinter);
+ * ohne Angabe entstehen weiterhin vollständig zufällige Demo-IDs.
+ */
+export function newDemoEntityId(areaId?: DemoAreaId): string {
+  const tag = areaId ? DEMO_AREA_TAG_BY_ID.get(areaId) ?? "" : "";
+  const random = crypto.getRandomValues(new Uint8Array(tag ? 3 : 6));
   const suffix = Array.from(random, (value) => value.toString(16).padStart(2, "0")).join("");
-  return `${DEMO_ENTITY_ID_PREFIX}${suffix}`;
+  return `${DEMO_ENTITY_ID_PREFIX}${tag}${suffix}`;
+}
+
+/** Liest die Bereichskennung einer Demo-ID; ältere IDs ohne Kennung liefern `undefined`. */
+export function demoAreaFromEntityId(value: string): DemoAreaId | undefined {
+  if (!isDemoEntityId(value)) return undefined;
+  const tag = value.slice(DEMO_ENTITY_ID_PREFIX.length, DEMO_ENTITY_ID_PREFIX.length + DEMO_AREA_TAG_LENGTH);
+  return DEMO_AREA_BY_TAG.get(tag);
 }
 
 /** Erkennt IDs aus dem reservierten Demo-Bereich (Gegenstück zu `is_demo_entity_id` in der Datenbank). */
@@ -307,6 +472,7 @@ export interface DemoRunLike {
   areaId: string;
   records: Array<unknown>;
   storageObjects: Array<unknown>;
+  notes?: string[];
 }
 
 export interface DemoAreaSummary {
@@ -315,6 +481,8 @@ export interface DemoAreaSummary {
   records: number;
   files: number;
   populated: boolean;
+  /** Einschränkungen des Laufs, z. B. Kacheln, die leer bleiben. */
+  notes: string[];
 }
 
 /** Fasst die lokal aufgezeichneten Läufe je Bereich zusammen. */
@@ -323,9 +491,10 @@ export function summarizeRuns(runs: DemoRunLike[]): DemoAreaSummary[] {
     const scoped = runs.filter((run) => run.areaId === area.id);
     const records = scoped.reduce((sum, run) => sum + run.records.length, 0);
     const files = scoped.reduce((sum, run) => sum + run.storageObjects.length, 0);
+    const notes = [...new Set(scoped.flatMap((run) => run.notes ?? []))];
     // Auch ein noch leerer Lauf gilt als befüllt: Sonst ließe sich ein
     // abgebrochener Anlauf ohne Datensätze nicht mehr über die Kachel löschen.
-    return { area, runs: scoped.length, records, files, populated: scoped.length > 0 };
+    return { area, runs: scoped.length, records, files, populated: scoped.length > 0, notes };
   });
 }
 

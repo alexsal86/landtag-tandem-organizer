@@ -468,7 +468,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.persons` — Wissenspersonen und Zuständigkeit
 - `knowledge.management` — Wissensverwaltung
 
-### `mitarbeiter` — 210 Funktionen
+### `mitarbeiter` — 211 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -544,6 +544,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `decisions.notification-metrics` — Wirkung der Entscheidungs-Meldungen messen
 - `decisions.notification-actions` — Meldungen bedienbar machen
 - `decisions.attachments` — Anhänge an Entscheidungen
+- `decisions.remind` — Offene Entscheidungen anmahnen
 - `decisions.email` — Entscheidungs-E-Mails
 - `redaktion.planner` — Social-Media-Planung
 - `redaktion.approval` — Social-Media-Freigabe
@@ -733,7 +734,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `cases.create` — Vorgang erfassen
 - `knowledge.ask` — Wissensfrage stellen
 
-### `admin` — 55 Funktionen
+### `admin` — 56 Funktionen
 
 - `tasks.templates` — Aufgabenvorlagen anwenden und pflegen
 - `tasks.annual` — Jahresaufgaben und Jahresabschluss
@@ -786,12 +787,13 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `admin.templates-senders` — Administrative Vorlagen und Absenderdaten
 - `admin.selftest-center` — Selbsttest-Center
 - `admin.test-data` — Testdaten-Verwaltung
+- `admin.test-data-collaboration` — Testdaten für das Zusammenspiel Abgeordneter und Mitarbeiter
 - `election.districts-import` — Wahlkreise und Gebiete importieren
 - `election.representatives` — Abgeordnete und Parteiassoziationen importieren
 - `knowledge.review` — Wissensantwort prüfen und freigeben
 - `knowledge.management` — Wissensverwaltung
 
-### `superadmin` — 31 Funktionen
+### `superadmin` — 32 Funktionen
 
 - `decisions.notification-metrics` — Wirkung der Entscheidungs-Meldungen messen
 - `appointments.debrief` — Nachbereitung und Büro-Feedback
@@ -808,6 +810,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `admin.tenants` — Mandantenverwaltung
 - `admin.users-sessions` — Benutzer, MFA und Sitzungen
 - `admin.test-data` — Testdaten-Verwaltung
+- `admin.test-data-collaboration` — Testdaten für das Zusammenspiel Abgeordneter und Mitarbeiter
 - `admin.feature-catalog` — Funktionskatalog und Inventarisierung
 - `parlis.ministry-history` — Ministerien-Historie seit 1952 nachschlagen und pflegen
 - `election.research-workbench` — Analyse-Workbench und Kommunalpanel
@@ -900,6 +903,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `admin.templates-senders` | `admin`, `bueroleitung` |
 | `admin.tenants` | `superadmin`, `admin` |
 | `admin.test-data` | `admin`, `superadmin` |
+| `admin.test-data-collaboration` | `admin`, `superadmin` |
 | `admin.users-sessions` | `admin`, `superadmin`, `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `admin.workspace` | `admin`, `bueroleitung`, `superadmin` |
 | `annotations.create` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
@@ -997,7 +1001,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `decisions.notification-email` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.notification-metrics` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `superadmin` |
 | `decisions.participants` | `oeffentlich`, `abgeordneter`, `bueroleitung`, `mitarbeiter` |
-| `decisions.remind` | `abgeordneter`, `bueroleitung` |
+| `decisions.remind` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.result-summary` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.vote` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.withdraw-vote` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |

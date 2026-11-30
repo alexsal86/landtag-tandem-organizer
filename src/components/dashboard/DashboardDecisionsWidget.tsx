@@ -250,7 +250,8 @@ export function DashboardDecisionsWidget() {
   const nudgeDecisionIds = useMemo(() => isDeputyView ? eligibleDecisions.map(decision => decision.id) : [], [isDeputyView, eligibleDecisions]);
   const nudges = useDeputyDashboardDecisions(nudgeDecisionIds);
   const items = useMemo(() => {
-    const byDecision = new Map<string, string | null>((nudges.data ?? []).map(nudge => [nudge.decision_id, nudge.nudged_at]));
+    const byDecision = new Map<string, string | null>((nudges.data ?? []).flatMap(nudge =>
+      nudge.decision_id ? [[nudge.decision_id, nudge.nudged_at] as const] : []));
     const now = new Date();
     return [...eligibleDecisions]
       .sort((a, b) => {

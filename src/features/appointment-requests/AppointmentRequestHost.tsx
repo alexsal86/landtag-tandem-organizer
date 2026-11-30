@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { AppointmentRequestCreateDialog } from "./AppointmentRequestCreateDialog";
 import { AppointmentRequestDetailDialog } from "./AppointmentRequestDetailDialog";
 import { onAppointmentRequestCreate, onAppointmentRequestDetail, openAppointmentRequestCreate, type RequestPrefill } from "./events";
@@ -8,6 +9,18 @@ export function AppointmentRequestHost() {
   const [createOpen, setCreateOpen] = useState(false);
   const [prefill, setPrefill] = useState<RequestPrefill>({});
   const [detailId, setDetailId] = useState<string | null>(null);
+  // Eine Erinnerung an den Abgeordneten verlinkt `?appointmentRequest=<id>` und
+  // landet damit direkt in der zu entscheidenden Anfrage.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedDetail = searchParams.get("appointmentRequest");
+
+  useEffect(() => {
+    if (!requestedDetail) return;
+    setDetailId(requestedDetail);
+    const next = new URLSearchParams(searchParams);
+    next.delete("appointmentRequest");
+    setSearchParams(next, { replace: true });
+  }, [requestedDetail, searchParams, setSearchParams]);
 
   useEffect(() => {
     const offCreate = onAppointmentRequestCreate((p) => {

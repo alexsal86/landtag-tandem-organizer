@@ -368,7 +368,7 @@ Erfasst Wohlbefinden als geschützte JSON-Daten und zeigt Trends ausschließlich
 - Kein Test für die Datenbankpolitik der Wohlbefindensdaten vorhanden.
 
 ### `employees.requests` — Gesprächsanfragen der Mitarbeitenden
-Erlaubt Mitarbeitenden, Gespräche anzufragen, und gleicht Anfragen mit geplanten Gesprächen ab.
+Erlaubt Mitarbeitenden, Gespräche anzufragen, und gleicht Anfragen mit geplanten Gesprächen ab. Die eigene offene Anfrage ohne geplanten Termin erscheint zusätzlich in „Beim Abgeordneten“, solange ein anderes aktives Abgeordnetenkonto sie beantworten kann.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -769,7 +769,7 @@ Erfasst Arbeitszeiten, Pausen und Korrekturen mit Verlauf und Prüfung der Arbei
 - Arbeitszeitregeln sind als reine Funktionen vorhanden, aber ohne dedizierten Test für arbzg.ts.
 
 ### `timetracking.vacation` — Urlaub und Resturlaub
-Beantragt Urlaub, berechnet Anspruch und Resttage, überträgt Resturlaub und archiviert Krankheitstage. Offene Anträge administrierter Personen erscheinen in „Heute zuerst“ je Antrag einmal als Freigabe (auch Stornierung), Rückfrage bei fehlender Vertretung oder fehlende Angaben (Zeiten); die Auswahl folgt der Berechtigungsgrenze `is_admin_of`, wird zusätzlich auf aktive Mitglieder des aktuellen Tenants begrenzt (beide Tabellen tragen keine Tenant-ID) und erscheint nur für die Rolle Abgeordneter, die die Freigabe-Oberfläche der Mitarbeiterverwaltung sieht; der Ziel-Link führt auf deren Übersicht mit den offenen Anträgen, eigene und fremde Anträge bleiben außen vor.
+Beantragt Urlaub, berechnet Anspruch und Resttage, überträgt Resturlaub und archiviert Krankheitstage. Offene Anträge administrierter Personen erscheinen in „Heute zuerst“ je Antrag einmal als Freigabe (auch Stornierung), Rückfrage bei fehlender Vertretung oder fehlende Angaben (Zeiten); die Auswahl folgt der Berechtigungsgrenze `is_admin_of`, wird zusätzlich auf aktive Mitglieder des aktuellen Tenants begrenzt (beide Tabellen tragen keine Tenant-ID) und erscheint nur für die Rolle Abgeordneter, die die Freigabe-Oberfläche der Mitarbeiterverwaltung sieht; der Ziel-Link führt auf deren Übersicht mit den offenen Anträgen, eigene und fremde Anträge bleiben außen vor. In „Beim Abgeordneten“ sieht die anfragende Person zusätzlich ihre eigenen offenen Urlaubs-, Abwesenheits- und Stornierungsanträge mit Antragsbeginn, solange ein anderes aktives Abgeordnetenkonto entscheiden kann; genehmigte, abgelehnte und stornierte Anträge sowie Anträge anderer Mitarbeiter erscheinen dort nicht.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
