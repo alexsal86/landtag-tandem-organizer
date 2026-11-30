@@ -431,7 +431,9 @@
       "rpcs": [
         "set_notification_privacy_mode",
         "notification_privacy_mode_selftest",
-        "deactivate_my_push_targets"
+        "deactivate_my_push_targets",
+        "deactivate_push_targets",
+        "release_push_targets_on_session_end"
       ],
       "tables": [
         "user_notification_settings",

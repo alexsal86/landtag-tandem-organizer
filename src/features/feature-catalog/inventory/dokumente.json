@@ -117,7 +117,8 @@
       ],
       "rpcs": [
         "update_document_version",
-        "audit_document_deletion"
+        "audit_document_deletion",
+        "storage_folder_uuid"
       ],
       "tables": [
         "documents",

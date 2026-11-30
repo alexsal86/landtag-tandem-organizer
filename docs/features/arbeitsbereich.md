@@ -63,7 +63,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `appointment-briefing-lifecycle` | Briefing-Lifecycle (vergeben → Aufgabe → vorlegen → freigeben) | 3 | 5 | — |
 | `case-item-lifecycle` | Vorgangs-Lifecycle (Am Zug → Schritt → Wiedervorlage → Entscheidung → Tageszettel → Abschluss) | 10 | 9 | — |
 | `day-slip-lifecycle` | Tageszettel-Lifecycle (Links → Neuladen → Übernahme auf Folgetag) | 3 | 15 | — |
-| `decision-lifecycle` | Entscheidungs-Lifecycle (active → open → archived) | 13 | 14 | — |
+| `decision-lifecycle` | Entscheidungs-Lifecycle (active → open → archived) | 13 | 21 | — |
 | `event-planning-lifecycle` | Event-Planung (komplett: Termine, Speaker, Checkliste, Timeline) | 6 | 0 | — |
 | `letter-lifecycle` | Brief-Lifecycle (Entwurf → Prüfung → Freigabe → Archiv und Folgeaufgabe) | 6 | 4 | — |
 | `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | 6 | 19 | — |
@@ -192,6 +192,13 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `decision-lifecycle` | `archive` | Archivieren | db | — |
 | `decision-lifecycle` | `verify` | Verifikation | db | — |
 | `decision-lifecycle` | `nudge-boundary` | Fremde oder unbekannte Entscheidung lässt sich nicht anstupsen | workflow | — |
+| `decision-lifecycle` | `deputy-queue-tasks` | Beim Abgeordneten: offene Aufgaben mit Handlungsschritt, verknüpfte Entscheidung ohne Dopplung | workflow | — |
+| `decision-lifecycle` | `deputy-queue-approvals` | Beim Abgeordneten: Briefe, Presse, Social und Protokolle aus der Unterschriftenmappe | workflow | — |
+| `decision-lifecycle` | `deputy-queue-briefing` | Beim Abgeordneten: Terminbriefing zur Freigabe mit bevorstehendem Termin | workflow | — |
+| `decision-lifecycle` | `deputy-queue-requests` | Beim Abgeordneten: entscheidungsreife Terminanfragen | workflow | — |
+| `decision-lifecycle` | `deputy-queue-leave` | Beim Abgeordneten: eigene Urlaubs- und Stornierungsanträge | workflow | — |
+| `decision-lifecycle` | `deputy-queue-nudges` | Beim Abgeordneten: Freigaben anstupsen, letzte Erinnerung und 24-Stunden-Sperre | workflow | — |
+| `decision-lifecycle` | `deputy-queue-handovers` | Beim Abgeordneten: übergebene Vorgangsschritte und Gesprächsanfragen | workflow | — |
 | `decision-lifecycle` | `nudge-open-decision` | Offene Entscheidung anmahnen: Eintrag, Meldung und 24-Stunden-Sperre | workflow | — |
 | `event-planning-lifecycle` | `create-event-planning` | Event-Planung anlegen | db | — |
 | `event-planning-lifecycle` | `create-dates` | Zwei Terminoptionen (eine bestätigt) | db | — |
@@ -368,13 +375,20 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 5. Kommentar und Antwort werden gespeichert; Emoji-Reaktionen folgen der Allowlist, sind je Person eindeutig und wieder entfernbar
 6. Das Anmahnen speichert den Eintrag mit Absender und Notiz und weist die zweite Mahnung innerhalb von 24 Stunden ab
 7. Anstupsen ist auf die eigene offene Entscheidung beschränkt; ohne wartenden Abgeordneten wird abgewiesen
-8. Anfrage-, Kommentar-, Reaktions-, Ersteller-Antwort- und Abschlussmeldung entstehen im Mandanten der Entscheidung
-9. Der Ersteller erhält vor Ablauf und einmalig bei Überfälligkeit eine Warnung mit der Zahl fehlender Antworten und offener Rückfragen samt Alter der ältesten
-10. Eine verlängerte Frist setzt die gespeicherten Erinnerungsstufen zurück, sodass Teilnehmende und Ersteller erneut erinnert werden; beim Vorziehen entstehen keine Doppelungen
-11. Der E-Mail-Schalter für Entscheidungs-Meldungen stellt eine Outbox-Zeile ein; Frequenz, Ruhezeiten und Verbuchung werden auf demselben Weg geprüft
-12. Die Wirkungsansicht sortiert Abschaltungen nach Quote, erkennt Push-Lücken und stellt Trigger-Alarme nach oben
-13. Der Tagesüberblick nennt offene Rückfragen einer eigenen Entscheidung samt Alter der ältesten
-14. Teilnehmer-Insert stellt genau eine Einladungs-Versandzeile ein, die der Worker übernimmt und verbucht
+8. Beim Abgeordneten erscheinen offene Aufgaben mit nächstem Schritt; eine verknüpfte Entscheidung ersetzt ihre Aufgabe statt sie zu doppeln
+9. Beim Abgeordneten erscheinen Briefe, Pressemitteilungen, Social-Media-Beiträge und Sitzungsprotokolle, die in der Unterschriftenmappe beim Abgeordneten liegen; ein Brief mit Freigabe-Entscheidung erscheint nur einmal
+10. Beim Abgeordneten erscheinen zur Freigabe vorgelegte Terminbriefings mit ihrem bevorstehenden Termin; vergangene Termine und die bloße Freigabe-Aufgabe erscheinen nicht zusätzlich
+11. Beim Abgeordneten erscheinen entscheidungsreife Terminanfragen einmal mit der vorbereiteten Empfehlung und ihrem Termin; Anfragen ohne Empfehlung und solche mit „Rückfrage nötig“ erscheinen nicht
+12. Beim Abgeordneten erscheinen eigene offene Urlaubs- und Abwesenheitsanträge sowie Stornierungswünsche mit ihrem Beginn; genehmigte Anträge und die Anträge anderer Personen erscheinen nicht
+13. Freigaben, Briefings, Terminanfragen und Anträge in „Beim Abgeordneten“ lassen sich anstupsen; die Kachel zeigt die letzte Erinnerung mit Absender, und dieselbe Handlung ist für alle Mitarbeiter 24 Stunden gesperrt
+14. Beim Abgeordneten erscheinen eigene Vorgänge mit einem an einen Abgeordneten übergebenen nächsten Schritt sowie die eigene offene Gesprächsanfrage; Wiedervorlagen und fremde vertrauliche Vorgänge erscheinen nicht
+15. Anfrage-, Kommentar-, Reaktions-, Ersteller-Antwort- und Abschlussmeldung entstehen im Mandanten der Entscheidung
+16. Der Ersteller erhält vor Ablauf und einmalig bei Überfälligkeit eine Warnung mit der Zahl fehlender Antworten und offener Rückfragen samt Alter der ältesten
+17. Eine verlängerte Frist setzt die gespeicherten Erinnerungsstufen zurück, sodass Teilnehmende und Ersteller erneut erinnert werden; beim Vorziehen entstehen keine Doppelungen
+18. Der E-Mail-Schalter für Entscheidungs-Meldungen stellt eine Outbox-Zeile ein; Frequenz, Ruhezeiten und Verbuchung werden auf demselben Weg geprüft
+19. Die Wirkungsansicht sortiert Abschaltungen nach Quote, erkennt Push-Lücken und stellt Trigger-Alarme nach oben
+20. Der Tagesüberblick nennt offene Rückfragen einer eigenen Entscheidung samt Alter der ältesten
+21. Teilnehmer-Insert stellt genau eine Einladungs-Versandzeile ein, die der Worker übernimmt und verbucht
 
 ### `event-planning-lifecycle`
 
@@ -737,7 +751,7 @@ Steuert Anzeige- und Versandpräferenzen je Benachrichtigungstyp, den Vertraulic
 - **Services:** —
 - **Hooks:** `src/hooks/useNotificationDisplayPreferences.ts`, `src/hooks/useNotificationPrivacyMode.ts`, `src/hooks/useSnoozeDeadline.ts`
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `set_notification_privacy_mode`, `notification_privacy_mode_selftest`, `deactivate_my_push_targets`
+- **Datenbankfunktionen:** `set_notification_privacy_mode`, `notification_privacy_mode_selftest`, `deactivate_my_push_targets`, `deactivate_push_targets`, `release_push_targets_on_session_end`
 - **Tabellen:** `user_notification_settings`, `user_notification_privacy`, `task_snoozes`, `push_subscriptions`, `mobile_push_tokens`, `user_sessions`
 - **Abhängigkeiten:** —
 - **Selbsttests:** `task-stafette-lifecycle`, `notification-inbox`

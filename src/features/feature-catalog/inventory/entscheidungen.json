@@ -903,7 +903,7 @@
       "id": "decisions.remind",
       "subarea": "Erinnerungen",
       "name": "Offene Entscheidungen anmahnen",
-      "description": "Zeigt offene Entscheidungen im Abgeordneten-Dashboard und erlaubt gezielte Erinnerungen.",
+      "description": "Zeigt offene Entscheidungen, Aufgaben der Stafette, die beim Abgeordneten liegenden Freigaben aus der Unterschriftenmappe (Briefe, Pressemitteilungen, Social-Media-Beiträge, Sitzungsprotokolle), zur Freigabe vorgelegte Terminbriefings mit bevorstehendem Termin, entscheidungsreife Terminanfragen mit vorbereiteter Empfehlung, eigene Urlaubs-, Abwesenheits- und Stornierungsanträge, die beim Abgeordneten zur Entscheidung liegen, eigene Vorgänge mit einem an einen Abgeordneten übergebenen nächsten Schritt sowie eigene offene Gesprächsanfragen; alle Einträge lassen sich anstupsen, die Kachel zeigt die letzte Erinnerung mit Absender, dieselbe Handlung ist für alle Mitarbeiter 24 Stunden gesperrt, und die Benachrichtigung des Abgeordneten führt direkt zur Handlung (Unterschriftenmappe mit hervorgehobenem Vorgang, Brief, Briefing, Terminanfrage, Mitarbeiterverwaltung). Eine verknüpfte Entscheidung ersetzt ihre Aufgabe bzw. ihren Brief, damit kein Vorgang doppelt erscheint. Die Kachel liest eine eigene Queue-Funktion (`get_deputy_dashboard_queue`); der bestehende Abgeordneten-Pfad `get_deputy_dashboard_decisions` mit `_decision_ids` bleibt unverändert und liefert weiterhin nur Entscheidungen.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -911,28 +911,48 @@
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
         "src/features/decisions/DeputyWaitingCard.tsx",
-        "src/features/decisions/dashboardNudges.ts"
+        "src/features/decisions/dashboardNudges.ts",
+        "src/features/decisions/useDeputyDashboardDecisions.ts"
       ],
       "components": [
         "src/features/decisions/DeputyWaitingCard.tsx",
         "src/components/dashboard/DashboardDecisionsWidget.tsx"
+      ],
+      "hooks": [
+        "src/features/decisions/useDeputyDashboardDecisions.ts"
       ],
       "services": [
         "src/features/decisions/dashboardNudges.ts"
       ],
       "rpcs": [
         "nudge_dashboard_decision",
+        "nudge_deputy_dashboard_item",
+        "nudge_task",
         "get_deputy_dashboard_decisions",
+        "get_deputy_dashboard_queue",
         "get_my_work_decisions",
         "decision_nudge_selftest"
       ],
       "tables": [
+        "appointment_requests",
+        "appointments",
+        "case_items",
+        "deputy_dashboard_item_nudges",
+        "employee_meeting_requests",
+        "leave_requests",
         "dashboard_decision_nudges",
-        "task_decisions"
+        "letters",
+        "meeting_protocol_details",
+        "meetings",
+        "press_releases",
+        "social_content_items",
+        "task_decisions",
+        "tasks"
       ],
       "roles": [
         "abgeordneter",
-        "bueroleitung"
+        "bueroleitung",
+        "mitarbeiter"
       ],
       "dependsOn": ["decisions.create"],
       "scenarios": [
@@ -940,7 +960,9 @@
       ],
       "limitations": [
         "Der echte Anstups-RPC läuft über decision_nudge_selftest und wird vollständig zurückgerollt: Eintrag mit Absender und Notiz sowie die 24-Stunden-Sperre sind belegt. Ohne zweites aktives Abgeordnetenkonto oder mit einer nicht anmahnenden Rolle prüft der Aufruf nur die Abweisung.",
-        "Die Zustellung der Anstups-Benachrichtigung an den Abgeordneten wird nicht geprüft; sie entsteht im zurückgerollten Prüfpfad."
+        "Die Zustellung der Anstups-Benachrichtigung an den Abgeordneten wird nicht geprüft; sie entsteht im zurückgerollten Prüfpfad.",
+        "Offene Aufgaben und Freigaben in der Wartekachel brauchen ein zweites aktives Abgeordnetenkonto, das nicht Ersteller ist; ohne dieses Konto weist der Selbsttest nur die eingeschränkte Prüfbarkeit aus. Die Kachel selbst wurde nicht gegen ein laufendes Backend oder im Browser geprüft.",
+        "Freigaben, Briefings, Terminanfragen, Anträge, übergebene Vorgänge und Gesprächsanfragen werden über `nudge_deputy_dashboard_item` angestupst; die Sperre von 24 Stunden gilt je Vorgang und damit für alle Mitarbeiter, nicht je Absender. Die Benachrichtigung wird an alle aktiven Abgeordneten des Büros zugestellt; eine gelesene oder beantwortete Handlung sperrt die Erinnerung nicht vorab, maßgeblich ist der Vorgangszustand in der Kachel. Briefe erscheinen nur, wenn sie einem anderen aktiven Abgeordneten zugewiesen sind; Presse, Social und Protokolle gelten als beim Abgeordneten liegend, sobald das Büro ein anderes aktives Abgeordnetenkonto hat. Briefings erscheinen nur mit bevorstehendem Termin; vergangene Termine verlangen keine Freigabe mehr, und die zugehörige Aufgabe „Briefing freigeben“ wird dann nicht zusätzlich gelistet. Terminanfragen erscheinen erst, wenn das Büro eine Empfehlung (Zusage, Absage, Vertretung) vorbereitet hat; ohne Empfehlung oder mit „Rückfrage nötig“ sind sie noch nicht entscheidungsreif und bleiben in der Kachel außen vor. Anträge zeigt die Kachel nur als eigene offene Anträge der anfragenden Person; Anträge anderer Mitarbeiter sind vertraulich und erscheinen dort nicht, auch nicht für deren Personalverantwortliche – diese bleiben in der Mitarbeiterverwaltung und in „Heute zuerst“. Vorgänge erscheinen nur, soweit die Datenbankpolitik (`user_can_access_case_item`) sie der anfragenden Person zeigt; Wiedervorlagen mit Frist nach heute warten noch, und eine offene Aufgabe desselben Vorgangs mit Ball beim Abgeordneten übernimmt den Eintrag. Gesprächsanfragen erscheinen nur als eigene offene Anfrage ohne geplanten Termin."
       ]
     },
     {

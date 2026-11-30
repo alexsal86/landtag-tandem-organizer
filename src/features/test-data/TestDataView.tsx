@@ -8,6 +8,7 @@ import {
   Database,
   ExternalLink,
   FileText,
+  Handshake,
   Loader2,
   Mail,
   Megaphone,
@@ -53,6 +54,7 @@ const icons: Record<DemoArea["icon"], React.ComponentType<{ className?: string }
   expenses: Receipt,
   time: Clock,
   redaktion: Share2,
+  collaboration: Handshake,
 };
 
 function errorText(error: unknown): string {
@@ -120,14 +122,21 @@ export function TestDataView() {
     try {
       const run = await seedDemoArea(area.id, { tenantId, userId });
       await refresh();
+      const notes = run.notes ?? [];
+      const details = [
+        ...(run.persisted === false
+          ? ["Der Browser-Speicher war nicht beschreibbar. Die Daten bleiben über ihre Demo-Kennung in der Datenbank sichtbar und löschbar."]
+          : []),
+        ...notes,
+      ];
       setResult({
         tone: "ok",
-        text: `„${area.title}“ wurde mit Testdaten befüllt.`,
-        details: run.persisted === false
-          ? ["Der Browser-Speicher war nicht beschreibbar. Die Daten bleiben über ihre Demo-Kennung in der Datenbank sichtbar und löschbar."]
-          : undefined,
+        text: notes.length
+          ? `„${area.title}“ wurde mit Testdaten befüllt – mit Einschränkung.`
+          : `„${area.title}“ wurde mit Testdaten befüllt.`,
+        details: details.length ? details : undefined,
       });
-      notify.success("Testdaten angelegt", { description: area.title });
+      notify.success("Testdaten angelegt", { description: notes.length ? `${area.title} – eingeschränkt` : area.title });
     } catch (error) {
       await refresh();
       const text = errorText(error);
@@ -166,11 +175,13 @@ export function TestDataView() {
     setBusy("all");
     setResult(null);
     const errors: string[] = [];
+    const notices: string[] = [];
     for (let index = 0; index < missing.length; index += 1) {
       const area = missing[index];
       setProgress(`${index + 1}/${missing.length}: ${area.title}`);
       try {
-        await seedDemoArea(area.id, { tenantId, userId });
+        const run = await seedDemoArea(area.id, { tenantId, userId });
+        for (const note of run.notes ?? []) notices.push(`${area.title}: ${note}`);
       } catch (error) {
         errors.push(`${area.title}: ${errorText(error)}`);
       }
@@ -182,7 +193,13 @@ export function TestDataView() {
       setResult({ tone: "error", text: `${missing.length - errors.length} von ${missing.length} Bereichen befüllt.`, details: errors });
       notify.error("Nicht alle Bereiche befüllt", { description: `${errors.length} Bereich(e) mit Fehlern.` });
     } else {
-      setResult({ tone: "ok", text: `${missing.length} Bereich(e) mit Testdaten befüllt.` });
+      setResult({
+        tone: "ok",
+        text: notices.length
+          ? `${missing.length} Bereich(e) mit Testdaten befüllt – mit Einschränkung.`
+          : `${missing.length} Bereich(e) mit Testdaten befüllt.`,
+        details: notices.length ? notices : undefined,
+      });
       notify.success("Testdaten angelegt", { description: "Alle fehlenden Bereiche wurden befüllt." });
     }
   };
@@ -269,7 +286,7 @@ export function TestDataView() {
       </Card>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {summary.map(({ area, records, files, populated }) => {
+        {summary.map(({ area, records, files, populated, notes }) => {
           const Icon = icons[area.icon];
           const areaBusy = busy === area.id;
           return (
@@ -291,6 +308,14 @@ export function TestDataView() {
                 <p className="text-xs text-muted-foreground">
                   {populated ? `${records} Datensätze${files ? ` · ${files} Datei(en)` : ""} aufgezeichnet` : "Noch keine aufgezeichneten Datensätze"}
                 </p>
+                {populated && notes.length > 0 && (
+                  <div className="rounded-md border border-amber-500/40 bg-amber-500/5 p-2 text-xs">
+                    <p className="font-medium">Eingeschränkt befüllt</p>
+                    <ul className="mt-1 list-disc space-y-1 pl-4">
+                      {notes.map((note) => <li key={note} className="break-words">{note}</li>)}
+                    </ul>
+                  </div>
+                )}
                 <div className="flex flex-wrap gap-2">
                   {populated ? (
                     <Button size="sm" variant="destructive" onClick={() => deleteArea(area)} disabled={loadingData || Boolean(busy)}>

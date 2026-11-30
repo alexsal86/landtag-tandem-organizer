@@ -82,7 +82,7 @@ export type SignOutResult = {
   at: number;
   outcome: SignOutResultOutcome;
   sessionEnded: boolean;
-  /** Kennung der beendeten Sitzung, falls der Leiter sie mitsendet. */
+  /** Sitzung, deren Ende übernommen werden darf; ältere Tabs senden sie nicht. */
   sessionId?: string | null;
 };
 
@@ -152,6 +152,7 @@ export function signOutMessage(raw: unknown): SignOutMessage | null {
       type: "signout-result", tabId: value.tabId, userId: value.userId,
       operationId: value.operationId, at: value.at,
       outcome: value.outcome, sessionEnded: value.sessionEnded,
+      sessionId: typeof value.sessionId === "string" ? value.sessionId : null,
     };
   }
   return null;
@@ -188,8 +189,9 @@ export function signOutResultMessage(
   sessionEnded: boolean,
   outcome: SignOutResultOutcome = sessionEnded ? "ok" : "failed",
   at = Date.now(),
+  sessionId: string | null = null,
 ): SignOutResult {
-  return { type: "signout-result", tabId, userId, operationId, at, outcome, sessionEnded };
+  return { type: "signout-result", tabId, userId, operationId, at, outcome, sessionEnded, sessionId };
 }
 
 /** Entfernt Tabs, die sich zu lange nicht gemeldet haben. */

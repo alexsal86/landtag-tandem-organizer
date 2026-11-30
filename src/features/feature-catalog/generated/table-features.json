@@ -182,6 +182,11 @@
   ],
   "appointment_preparations": [
     {
+      "id": "admin.test-data-collaboration",
+      "name": "Testdaten für das Zusammenspiel Abgeordneter und Mitarbeiter",
+      "area": "verwaltung"
+    },
+    {
       "id": "appointments.briefing",
       "name": "Terminbriefing erstellen",
       "area": "termine"
@@ -231,9 +236,24 @@
       "area": "verwaltung"
     },
     {
+      "id": "admin.test-data",
+      "name": "Testdaten-Verwaltung",
+      "area": "verwaltung"
+    },
+    {
+      "id": "admin.test-data-collaboration",
+      "name": "Testdaten für das Zusammenspiel Abgeordneter und Mitarbeiter",
+      "area": "verwaltung"
+    },
+    {
       "id": "appointments.requests",
       "name": "Terminanfrage stellen und entscheiden",
       "area": "termine"
+    },
+    {
+      "id": "decisions.remind",
+      "name": "Offene Entscheidungen anmahnen",
+      "area": "entscheidungen"
     }
   ],
   "appointment_statuses": [
@@ -259,6 +279,11 @@
     {
       "id": "admin.test-data",
       "name": "Testdaten-Verwaltung",
+      "area": "verwaltung"
+    },
+    {
+      "id": "admin.test-data-collaboration",
+      "name": "Testdaten für das Zusammenspiel Abgeordneter und Mitarbeiter",
       "area": "verwaltung"
     },
     {
@@ -305,6 +330,11 @@
       "id": "cases.link-appointment",
       "name": "Vorgang mit Termin verknüpfen",
       "area": "vorgaenge"
+    },
+    {
+      "id": "decisions.remind",
+      "name": "Offene Entscheidungen anmahnen",
+      "area": "entscheidungen"
     },
     {
       "id": "integration.ics",
@@ -798,6 +828,11 @@
       "area": "verwaltung"
     },
     {
+      "id": "admin.test-data-collaboration",
+      "name": "Testdaten für das Zusammenspiel Abgeordneter und Mitarbeiter",
+      "area": "verwaltung"
+    },
+    {
       "id": "appointments.jour-fixe",
       "name": "Jour-fixe-Agende und Systempunkte",
       "area": "termine"
@@ -866,6 +901,11 @@
       "id": "cases.triage",
       "name": "Vorgang triagieren (Wer ist am Zug?)",
       "area": "vorgaenge"
+    },
+    {
+      "id": "decisions.remind",
+      "name": "Offene Entscheidungen anmahnen",
+      "area": "entscheidungen"
     },
     {
       "id": "meetings.agenda",
@@ -1198,6 +1238,13 @@
       "id": "calendar.guests",
       "name": "Gäste und Teilnehmende verwalten",
       "area": "termine"
+    }
+  ],
+  "deputy_dashboard_item_nudges": [
+    {
+      "id": "decisions.remind",
+      "name": "Offene Entscheidungen anmahnen",
+      "area": "entscheidungen"
     }
   ],
   "distribution_list_members": [
@@ -1995,6 +2042,11 @@
   ],
   "employee_meeting_requests": [
     {
+      "id": "decisions.remind",
+      "name": "Offene Entscheidungen anmahnen",
+      "area": "entscheidungen"
+    },
+    {
       "id": "employees.meetings",
       "name": "Mitarbeitergespräch planen und führen",
       "area": "mitarbeit"
@@ -2568,6 +2620,11 @@
   ],
   "leave_requests": [
     {
+      "id": "decisions.remind",
+      "name": "Offene Entscheidungen anmahnen",
+      "area": "entscheidungen"
+    },
+    {
       "id": "timetracking.vacation",
       "name": "Urlaub und Resturlaub",
       "area": "mitarbeit"
@@ -2598,6 +2655,16 @@
     }
   ],
   "letter_collaborators": [
+    {
+      "id": "admin.test-data",
+      "name": "Testdaten-Verwaltung",
+      "area": "verwaltung"
+    },
+    {
+      "id": "admin.test-data-collaboration",
+      "name": "Testdaten für das Zusammenspiel Abgeordneter und Mitarbeiter",
+      "area": "verwaltung"
+    },
     {
       "id": "letters.collaboration",
       "name": "Brief-Kommentare und Zusammenarbeit",
@@ -2658,9 +2725,19 @@
       "area": "verwaltung"
     },
     {
+      "id": "admin.test-data-collaboration",
+      "name": "Testdaten für das Zusammenspiel Abgeordneter und Mitarbeiter",
+      "area": "verwaltung"
+    },
+    {
       "id": "cases.link-letter",
       "name": "Vorgang mit Brief verknüpfen",
       "area": "vorgaenge"
+    },
+    {
+      "id": "decisions.remind",
+      "name": "Offene Entscheidungen anmahnen",
+      "area": "entscheidungen"
     },
     {
       "id": "integration.transcription",
@@ -2825,6 +2902,11 @@
       "area": "verwaltung"
     },
     {
+      "id": "admin.test-data-collaboration",
+      "name": "Testdaten für das Zusammenspiel Abgeordneter und Mitarbeiter",
+      "area": "verwaltung"
+    },
+    {
       "id": "appointments.jour-fixe",
       "name": "Jour-fixe-Agende und Systempunkte",
       "area": "termine"
@@ -2852,12 +2934,22 @@
       "area": "verwaltung"
     },
     {
+      "id": "admin.test-data-collaboration",
+      "name": "Testdaten für das Zusammenspiel Abgeordneter und Mitarbeiter",
+      "area": "verwaltung"
+    },
+    {
       "id": "meetings.jour-fixe",
       "name": "Jour-fixe-Sitzung planen und durchführen",
       "area": "organisation"
     }
   ],
   "meeting_protocol_details": [
+    {
+      "id": "decisions.remind",
+      "name": "Offene Entscheidungen anmahnen",
+      "area": "entscheidungen"
+    },
     {
       "id": "meetings.protocol",
       "name": "Sitzungsprotokoll",
@@ -2883,9 +2975,19 @@
       "area": "verwaltung"
     },
     {
+      "id": "admin.test-data-collaboration",
+      "name": "Testdaten für das Zusammenspiel Abgeordneter und Mitarbeiter",
+      "area": "verwaltung"
+    },
+    {
       "id": "appointments.jour-fixe",
       "name": "Jour-fixe-Agende und Systempunkte",
       "area": "termine"
+    },
+    {
+      "id": "decisions.remind",
+      "name": "Offene Entscheidungen anmahnen",
+      "area": "entscheidungen"
     },
     {
       "id": "meetings.archive",
@@ -3337,6 +3439,11 @@
       "area": "verwaltung"
     },
     {
+      "id": "decisions.remind",
+      "name": "Offene Entscheidungen anmahnen",
+      "area": "entscheidungen"
+    },
+    {
       "id": "integration.unsplash",
       "name": "Bildsuche für Beiträge",
       "area": "schnittstellen"
@@ -3737,6 +3844,11 @@
       "area": "verwaltung"
     },
     {
+      "id": "decisions.remind",
+      "name": "Offene Entscheidungen anmahnen",
+      "area": "entscheidungen"
+    },
+    {
       "id": "mywork.dashboard.today-priorities",
       "name": "Heute zuerst",
       "area": "arbeitsbereich"
@@ -3927,6 +4039,11 @@
       "area": "verwaltung"
     },
     {
+      "id": "admin.test-data-collaboration",
+      "name": "Testdaten für das Zusammenspiel Abgeordneter und Mitarbeiter",
+      "area": "verwaltung"
+    },
+    {
       "id": "decisions.create",
       "name": "Entscheidung anlegen",
       "area": "entscheidungen"
@@ -4049,6 +4166,11 @@
     {
       "id": "admin.test-data",
       "name": "Testdaten-Verwaltung",
+      "area": "verwaltung"
+    },
+    {
+      "id": "admin.test-data-collaboration",
+      "name": "Testdaten für das Zusammenspiel Abgeordneter und Mitarbeiter",
       "area": "verwaltung"
     },
     {
@@ -4230,6 +4352,11 @@
       "id": "daily.briefing",
       "name": "Tagesbriefing und Tageszettel",
       "area": "termine"
+    },
+    {
+      "id": "decisions.remind",
+      "name": "Offene Entscheidungen anmahnen",
+      "area": "entscheidungen"
     },
     {
       "id": "decisions.vote",
@@ -4784,6 +4911,11 @@
     {
       "id": "admin.tenants",
       "name": "Mandantenverwaltung",
+      "area": "verwaltung"
+    },
+    {
+      "id": "admin.test-data-collaboration",
+      "name": "Testdaten für das Zusammenspiel Abgeordneter und Mitarbeiter",
       "area": "verwaltung"
     },
     {

@@ -435,7 +435,10 @@
         "resolve_matrix_revocation_outbox",
         "reset_matrix_credential_legacy_exposure",
         "mark_message_read",
-        "send_message"
+        "send_message",
+        "reset_matrix_credential_legacy_exposure",
+        "enqueue_matrix_revocation_on_membership_end",
+        "resolve_matrix_revocation_outbox"
       ],
       "limitations": [
         "Der Matrix-Zugangstoken liegt in `matrix_credentials`; ein schreibender Selbsttest würde echte Zugangsdaten überschreiben, deshalb prüft `own-matrix-token-only` nur die Lesetrennung, die Mitgliedschaft der gelesenen Büros und das Fehlen der alten Profilspalte.",

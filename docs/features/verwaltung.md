@@ -6,8 +6,8 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Kennzahlen
 
-- Funktionen: **27** in **12** Unterbereichen
-- implementiert: **26**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
+- Funktionen: **28** in **12** Unterbereichen
+- implementiert: **27**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
 - ohne zugeordneten Test: **10**
 - ohne Dokumentationsverweis: **11**
 
@@ -31,6 +31,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `admin.feature-catalog` Funktionskatalog und Inventarisierung | Qualität | administrativ | implementiert | rollenabhängig | Unit-Test |
 | `admin.selftest-center` Selbsttest-Center | Qualität | administrativ | implementiert | rollenabhängig | Unit-Test |
 | `admin.system-pulse` System-Puls | Qualität | administrativ | implementiert | rollenabhängig | Unit-Test |
+| `admin.test-data-collaboration` Testdaten für das Zusammenspiel Abgeordneter und Mitarbeiter | Qualität | administrativ | implementiert | rollenabhängig | Unit-Test |
 | `admin.test-data` Testdaten-Verwaltung | Qualität | administrativ | implementiert | rollenabhängig | Unit-Test |
 | `admin.action-permissions` Aktionsberechtigungen | Rollen & Rechte | sicherheit | implementiert | rollenabhängig | Selbsttest |
 | `admin.roles` Benutzerrollen verwalten | Rollen & Rechte | administrativ | implementiert | rollenabhängig | Selbsttest |
@@ -64,7 +65,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Datenbanktabellen
 
-`action_permissions`, `appointment_categories`, `appointment_requests`, `appointments`, `audit_log_entries`, `bulk_action_audit`, `case_files`, `case_item_timeline`, `case_items`, `contact_activities`, `contacts`, `data_lint_findings`, `document_categories`, `documents`, `edge_function_cache`, `email_templates`, `event_planning_checklist_items`, `event_planning_contacts`, `event_planning_dates`, `event_planning_speakers`, `event_plannings`, `expense_categories`, `expenses`, `field_permissions`, `gdpr_requests`, `information_blocks`, `letters`, `login_customization`, `meeting_agenda_items`, `meeting_participants`, `meetings`, `news_articles`, `notification_deliveries`, `notification_delivery_health`, `notifications`, `planning_templates`, `press_releases`, `profiles`, `push_subscriptions`, `quick_notes`, `security_audit_snapshots`, `selftest_runs`, `sender_information`, `social_content_channels`, `social_content_item_channels`, `social_content_items`, `social_content_variants`, `superadmin_users`, `system_health`, `task_categories`, `task_decision_participants`, `task_decision_responses`, `task_decisions`, `task_statuses`, `tasks`, `team_announcements`, `tenant_collaborations`, `tenant_feature_flags`, `tenant_onboarding_checklist_items`, `tenant_onboarding_slides`, `tenants`, `time_entries`, `todo_categories`, `topic_backlog`, `user_notification_privacy`, `user_onboarding_state`, `user_roles`, `user_sessions`, `user_status`, `user_tenant_memberships`, `v_rls_coverage`, `workflow_runs`
+`action_permissions`, `appointment_categories`, `appointment_preparations`, `appointment_requests`, `appointments`, `audit_log_entries`, `bulk_action_audit`, `case_files`, `case_item_timeline`, `case_items`, `contact_activities`, `contacts`, `data_lint_findings`, `document_categories`, `documents`, `edge_function_cache`, `email_templates`, `event_planning_checklist_items`, `event_planning_contacts`, `event_planning_dates`, `event_planning_speakers`, `event_plannings`, `expense_categories`, `expenses`, `field_permissions`, `gdpr_requests`, `information_blocks`, `letter_collaborators`, `letters`, `login_customization`, `meeting_agenda_items`, `meeting_participants`, `meetings`, `news_articles`, `notification_deliveries`, `notification_delivery_health`, `notifications`, `planning_templates`, `press_releases`, `profiles`, `push_subscriptions`, `quick_notes`, `security_audit_snapshots`, `selftest_runs`, `sender_information`, `social_content_channels`, `social_content_item_channels`, `social_content_items`, `social_content_variants`, `superadmin_users`, `system_health`, `task_categories`, `task_decision_participants`, `task_decision_responses`, `task_decisions`, `task_statuses`, `tasks`, `team_announcements`, `tenant_collaborations`, `tenant_feature_flags`, `tenant_onboarding_checklist_items`, `tenant_onboarding_slides`, `tenants`, `time_entries`, `todo_categories`, `topic_backlog`, `user_notification_privacy`, `user_onboarding_state`, `user_roles`, `user_sessions`, `user_status`, `user_tenant_memberships`, `v_rls_coverage`, `workflow_runs`
 
 ## Selbsttest-Szenarien
 
@@ -75,7 +76,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `case-item-lifecycle` | Vorgangs-Lifecycle (Am Zug → Schritt → Wiedervorlage → Entscheidung → Tageszettel → Abschluss) | 10 | 9 | — |
 | `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | 6 | 19 | — |
 | `security-hardening` | Sicherheitsregeln: Porträtdateien und E-Mail-Inhalte | 0 | 4 | — |
-| `test-data-lifecycle` | Testdaten: bereichsweise anlegen und vollständig löschen | 0 | 10 | — |
+| `test-data-lifecycle` | Testdaten: bereichsweise anlegen und vollständig löschen | 0 | 13 | — |
 
 ## Selbsttest-Schritte
 
@@ -176,6 +177,9 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `test-data-lifecycle` | `delivery-suppression` | Demo-IDs liegen im reservierten Bereich und lassen echte Meldungen unberührt | logic | — |
 | `test-data-lifecycle` | `server-discovery` | Demo-Zeilen werden in der Datenbank über ihren reservierten ID-Bereich erkannt | logic | — |
 | `test-data-lifecycle` | `notification-purge-batches` | Trockenlauf, Löschen und Nachkontrolle laufen in begrenzten Stapeln | logic | — |
+| `test-data-lifecycle` | `collaboration-prerequisites` | Zusammenspiel kennt Normalfall und gekennzeichneten Solomodus | logic | — |
+| `test-data-lifecycle` | `collaboration-briefing-review` | Briefing zur Freigabe enthält prüfbaren Inhalt | logic | — |
+| `test-data-lifecycle` | `area-tagged-demo-ids` | Demo-IDs bleiben beim richtigen Bereich | logic | — |
 | `test-data-lifecycle` | `scoped-summary` | Zusammenfassung trennt Bereiche und zählt nur eigene Datensätze | logic | — |
 
 ## Deklarierter Prüfumfang
@@ -254,6 +258,9 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 8. Benachrichtigungen werden je Stapel von höchstens 500 IDs erst gezählt (Trockenlauf), dann büroweit gelöscht und anschließend nachgezählt
 9. Nicht befüllte Bereiche werden für die Sammelaktion korrekt erkannt
 10. Unbekannte Bereichs-IDs werden abgewiesen
+11. Das Zusammenspiel-Szenario legt im Normalfall mit zwei Rollenträgern und als einziger Abgeordneter im gekennzeichneten Solomodus an; verweigert wird nur ohne eine der Rollen
+12. Das Zusammenspiel enthält ein inhaltlich gefülltes Briefing zur Freigabe, das nur Entscheidungsberechtigte freigeben oder zurückgeben können
+13. Demo-IDs tragen eine Bereichskennung, damit Zeilen gemeinsamer Tabellen auch ohne lokale Laufakte beim richtigen Bereich bleiben
 
 ## Funktionsdetails
 
@@ -1149,7 +1156,7 @@ Führt registrierte Prüfszenarien gegen die Anwendung aus, protokolliert Läufe
 - Keine.
 
 ### `admin.test-data` — Testdaten-Verwaltung
-Befüllt vierzehn lokale Fachbereiche mit klar markierten Demo-Datensätzen und entfernt sie wieder: je Bereich einzeln oder für das gesamte Büro. Die Seite zeigt, welche Bereiche befüllt sind, wie viele Datensätze und Dateien aufgezeichnet wurden, verlinkt in den jeweiligen Fachbereich und führt Sammelaktionen für alle fehlenden Bereiche bzw. alle Testdaten aus. Angezeigt und gelöscht werden die über ihre reservierte Demo-ID in der Datenbank erkannten Zeilen des Büros (ergänzt um eine optionale lokale Laufakte), in umgekehrter Anlage-Reihenfolge und mit Nachkontrolle. Trigger-erzeugte In-App-Benachrichtigungen werden vor den Fachzeilen über den serverseitigen, büro- und rollenbegrenzten Aufräumweg entfernt – büroweit auch in den Postfächern von Kolleginnen und Kollegen, mit Trockenlauf und Nachkontrolle; scheitert er, bleibt der Lauf unangetastet. Demo-Zeilen tragen Primärschlüssel aus dem reservierten Bereich `de000000-…`; die Zustell-Trigger erkennen daran Demo-Daten und reihen weder Push noch E-Mail ein, während die In-App-Meldung erhalten bleibt. Audit-Einträge bleiben erhalten.
+Befüllt fünfzehn lokale Fachbereiche mit klar markierten Demo-Datensätzen und entfernt sie wieder: je Bereich einzeln oder für das gesamte Büro. Die Seite zeigt, welche Bereiche befüllt sind, wie viele Datensätze und Dateien aufgezeichnet wurden, verlinkt in den jeweiligen Fachbereich und führt Sammelaktionen für alle fehlenden Bereiche bzw. alle Testdaten aus. Angezeigt und gelöscht werden die über ihre reservierte Demo-ID in der Datenbank erkannten Zeilen des Büros (ergänzt um eine optionale lokale Laufakte), in umgekehrter Anlage-Reihenfolge und mit Nachkontrolle. Trigger-erzeugte In-App-Benachrichtigungen werden vor den Fachzeilen über den serverseitigen, büro- und rollenbegrenzten Aufräumweg entfernt – büroweit auch in den Postfächern von Kolleginnen und Kollegen, mit Trockenlauf und Nachkontrolle; scheitert er, bleibt der Lauf unangetastet. Demo-Zeilen tragen Primärschlüssel aus dem reservierten Bereich `de000000-…`; die Zustell-Trigger erkennen daran Demo-Daten und reihen weder Push noch E-Mail ein, während die In-App-Meldung erhalten bleibt. Audit-Einträge bleiben erhalten.
 
 - **Kategorie:** administrativ
 - **Implementierung:** implementiert
@@ -1163,7 +1170,7 @@ Befüllt vierzehn lokale Fachbereiche mit klar markierten Demo-Datensätzen und 
 - **Hooks:** —
 - **Edge Functions:** —
 - **Datenbankfunktionen:** `purge_demo_notifications`, `purge_demo_notifications_office`, `count_demo_notifications`, `assert_demo_notification_admin`, `demo_notification_ids`, `is_demo_entity_id`, `notification_references_demo_data`
-- **Tabellen:** `contacts`, `contact_activities`, `tasks`, `appointments`, `task_decisions`, `task_decision_participants`, `task_decision_responses`, `meetings`, `meeting_participants`, `meeting_agenda_items`, `case_files`, `case_items`, `letters`, `documents`, `quick_notes`, `event_plannings`, `event_planning_dates`, `event_planning_speakers`, `event_planning_contacts`, `event_planning_checklist_items`, `team_announcements`, `expense_categories`, `expenses`, `time_entries`, `topic_backlog`, `social_content_channels`, `social_content_items`, `social_content_item_channels`, `social_content_variants`, `notifications`
+- **Tabellen:** `contacts`, `contact_activities`, `tasks`, `appointments`, `task_decisions`, `task_decision_participants`, `task_decision_responses`, `meetings`, `meeting_participants`, `meeting_agenda_items`, `case_files`, `case_items`, `letters`, `documents`, `quick_notes`, `event_plannings`, `event_planning_dates`, `event_planning_speakers`, `event_planning_contacts`, `event_planning_checklist_items`, `team_announcements`, `expense_categories`, `expenses`, `time_entries`, `topic_backlog`, `social_content_channels`, `social_content_items`, `social_content_item_channels`, `social_content_variants`, `notifications`, `letter_collaborators`, `appointment_requests`
 - **Abhängigkeiten:** —
 - **Selbsttests:** `test-data-lifecycle`
 - **Unit-Tests:** `src/features/test-data/catalog.test.ts`, `src/features/test-data/runStore.test.ts`, `src/features/test-data/seed.test.ts`
@@ -1195,6 +1202,47 @@ Befüllt vierzehn lokale Fachbereiche mit klar markierten Demo-Datensätzen und 
 
 - Vor dem Einsatz in einem produktiven Büro die Testdaten in einem separaten Testbüro anlegen und die bereichsweisen Löschläufe prüfen.
 - Die Erkennung ist keine serverseitige Laufakte: Sie zeigt alle Demo-Zeilen des Büros – auch die von Kolleginnen und Kollegen – und verlässt sich auf die reservierte ID-Domain; von Hand angelegte Demo-Zeilen mit normalen IDs werden nicht erkannt. Die Benachrichtigungs-RPC begrenzt den Aufräumweg auf das angemeldete Konto und das angegebene Büro, ersetzt aber keine serverseitige Laufakte. Die Zustellunterdrückung greift nur für Zeilen aus der Testdaten-Seite; von Hand angelegte Demo-Zeilen mit normalen IDs lösen weiterhin echte Zustellungen aus. Der büroweite Weg löscht Meldungen anderer Konten und sollte in einem Testbüro mit mindestens zwei Konten geprüft werden.
+
+### `admin.test-data-collaboration` — Testdaten für das Zusammenspiel Abgeordneter und Mitarbeiter
+Legt im Testdaten-Bereich „Zusammenarbeit Büro“ ein durchgehendes Szenario zwischen Abgeordnetem und Büro an: Freigabebrief mit verknüpfter Freigabe-Entscheidung (Freigeben oder Zurückgeben direkt aus der Unterschriftenmappe), Briefing-Zuarbeit, ein inhaltlich gefülltes Briefing zur Freigabe (Anlass, Gesprächspartner, Kernaussagen, erwartete Fragen, Fakten und Unterlagen) für die Prüfung durch den Abgeordneten, eilige Terminanfrage, Jour fixe mit gemischten Rückmeldungen und eine Vorgangs-Übergabe an den Mitarbeiter. Normalfall sind zwei getrennte Rollenträger; ein anderes Abgeordneten-Konto hat Vortritt vor dem anlegenden Konto. Ist das anlegende Konto der einzige Abgeordnete, legt der Bereich im gekennzeichneten Solomodus an: Die Entscheidung wartet auf die Rückmeldung des Mitarbeiters, der Brief erscheint als Selbstfreigabe in der eigenen Unterschriftenmappe, und der Lauf nennt die Kachel, die leer bleibt („Beim Abgeordneten“). Verweigert wird nur, wenn eine der beiden Rollen ganz fehlt; dann entsteht weder Lauf noch Zeile. Angelegt wird immer vom angemeldeten Konto, die Gegenrolle kommt über Teilnahme, Prüferzuweisung, submitted_to_user, Briefing-Zuweisung und next_action_assignee_id hinein. Der Aufräumweg entfernt die Zeilen in umgekehrter Reihenfolge samt Prüferzuweisung, Terminanfrage und trigger-erzeugten In-App-Benachrichtigungen.
+
+- **Kategorie:** administrativ
+- **Implementierung:** implementiert
+- **Einbindung:** rollenabhängig
+- **Testabdeckung:** Unit-Test
+- **Letztes Testergebnis:** bestanden (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Rollen:** `admin`, `superadmin`
+- **Routen:** `/administration?adminSection=security&adminSubSection=testdata`
+- **Frontend-Komponenten:** `src/features/test-data/TestDataView.tsx`
+- **Services:** `src/features/test-data/catalog.ts`, `src/features/test-data/seed.ts`
+- **Hooks:** —
+- **Edge Functions:** —
+- **Datenbankfunktionen:** —
+- **Tabellen:** `user_tenant_memberships`, `task_decisions`, `task_decision_participants`, `letters`, `letter_collaborators`, `appointments`, `appointment_preparations`, `appointment_requests`, `meetings`, `meeting_participants`, `meeting_agenda_items`, `case_items`
+- **Abhängigkeiten:** `admin.test-data`
+- **Selbsttests:** `test-data-lifecycle`
+- **Unit-Tests:** `src/features/test-data/catalog.test.ts`, `src/features/test-data/seed.test.ts`
+- **Integrationstests:** —
+- **Browser-Tests:** —
+- **Dokumentation:** `docs/testdaten.md`
+
+**Nachweise im Quellcode**
+
+- src/features/test-data/catalog.ts
+- src/features/test-data/seed.ts
+- src/features/test-data/TestDataView.tsx
+- src/features/selftest/scenarios/test-data-lifecycle.ts
+
+**Bekannte Einschränkungen**
+
+- Braucht ein aktives Büromitglied mit Rolle „Mitarbeiter“ und einen Abgeordneten. Ist das anlegende Konto der einzige Abgeordnete, bleibt „Beim Abgeordneten“ leer und die Unterschriftenmappe zeigt eine Selbstfreigabe ohne Mappen-Aktionen; fehlt eine der beiden Rollen ganz, werden keine Daten angelegt.
+- Das Briefing zur Freigabe wird als Zustand in_review samt Preparation-Inhalt angelegt; die Freigabe oder Rückgabe selbst führt das Szenario nicht aus.
+- Das Szenario ist auf zwei Konten ausgelegt: anlegen als Abgeordneter oder Büroleitung, prüfen in der Mitarbeiter- und der Abgeordneten-Sicht; im Solomodus entfällt nur die Warte-Kachel.
+- Nicht gegen ein laufendes Backend geprüft; RLS-Rechte, Trigger und die tatsächliche Benachrichtigungsunterdrückung sind nur über Unit-Tests und Typprüfung belegt.
+
+**Offene Prüfpunkte**
+
+- In einem Testbüro mit zwei Konten anlegen, die Kacheln beider Rollen prüfen und den Löschlauf inklusive Briefprüfer und Terminanfrage nachvollziehen. Dabei das Briefing zur Freigabe öffnen, den Inhalt gegenlesen und freigeben oder zurückgeben. Zusätzlich als einziger Abgeordneter anlegen und prüfen, dass Kachel und Erfolgsmeldung die Einschränkung nennen und alle übrigen Kacheln gefüllt sind.
 
 ### `admin.feature-catalog` — Funktionskatalog und Inventarisierung
 Führt den vollständigen, versionierten Funktionskatalog, gleicht ihn mit Routen, Edge Functions, RPCs und Szenarien ab, erzeugt die Dokumentation und leitet daraus eine Funktionslandkarte mit Bereichen, Bereichskopplungen und Wirkungsketten ab. Zusätzlich entsteht ein Zustandsartefakt aus Statusspalten, CHECK-Constraints, Defaults, INSERT-/UPDATE-Schreibvorgängen, Funktionsparametern und Guard-Triggern der Migrationen. Es wird gegen den Quellcode auf Drift geprüft, mit registrierten TS-Regelmodulen und Client-Schreibvorgängen abgeglichen, um berechnete Befunde (unerreichbar, Sackgasse, nur im Guard, unbelegter Client-Wert) ergänzt und als Katalogansicht mit Zustandsgraph, Guards und Abweichungen angezeigt.

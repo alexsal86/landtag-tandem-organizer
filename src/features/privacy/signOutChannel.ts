@@ -55,6 +55,7 @@ export type SignOutChannelController = {
     operationId: string;
     sessionEnded: boolean;
     outcome: SignOutResultOutcome;
+    sessionId?: string | null;
   }) => void;
   /** Aktuell anwesende andere Tabs. */
   peers: () => string[];
@@ -262,7 +263,7 @@ export function startSignOutChannel(handlers: Handlers): SignOutChannelControlle
     },
     publishResult: input => {
       post(signOutResultMessage(
-        input.userId, tabId, input.operationId, input.sessionEnded, input.outcome,
+        input.userId, tabId, input.operationId, input.sessionEnded, input.outcome, Date.now(), input.sessionId ?? null,
       ));
     },
     peers: () => (channel ? knownPeerIds(prunePeers(peers, Date.now()), tabId) : []),
@@ -308,6 +309,7 @@ export function publishSignOutResult(input: {
   operationId: string;
   sessionEnded: boolean;
   outcome: SignOutResultOutcome;
+  sessionId?: string | null;
 }): void {
   if (controller) {
     controller.publishResult(input);
@@ -320,7 +322,7 @@ export function publishSignOutResult(input: {
   try {
     const channel = new BroadcastChannel(SIGN_OUT_CHANNEL_NAME);
     channel.postMessage(signOutResultMessage(
-      input.userId, "signout-leader", input.operationId, input.sessionEnded, input.outcome,
+      input.userId, "signout-leader", input.operationId, input.sessionEnded, input.outcome, Date.now(), input.sessionId ?? null,
     ));
     window.setTimeout(() => { try { channel.close(); } catch { /* bereits zu. */ } }, 0);
   } catch { /* Kein Kanal verfügbar. */ }

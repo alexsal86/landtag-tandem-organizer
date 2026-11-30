@@ -244,7 +244,7 @@ Lädt Dateien hoch, legt Versionen an, verknüpft Themen über document_topics u
 - **Services:** `src/components/documents/operationsContract.ts`, `src/features/topics/useEntityTopics.ts`
 - **Hooks:** —
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `update_document_version`, `audit_document_deletion`
+- **Datenbankfunktionen:** `update_document_version`, `audit_document_deletion`, `storage_folder_uuid`
 - **Tabellen:** `documents`, `document_topics`, `topics`, `document_annotation_events`
 - **Abhängigkeiten:** —
 - **Selbsttests:** `case-file-lifecycle`

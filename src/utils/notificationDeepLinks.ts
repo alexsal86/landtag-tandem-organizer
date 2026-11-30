@@ -1,6 +1,7 @@
 import { annotationDocumentPath } from "@/features/annotations/mentions";
 import { buildAdminHref, buildCaseItemHref, buildQuickNoteHref, buildSearchHref } from "@/lib/appTargets";
 import { knowledgeQuestionPath } from '@/features/knowledge/logic';
+import { deputyActionTarget } from '@/features/decisions/deputyActionTargets';
 import type { Notification, NotificationData } from '@/hooks/useNotifications';
 import { isLetterNotificationType } from '@/utils/letterNotificationTypes';
 
@@ -193,6 +194,13 @@ export const buildDeepLinkPath = (notification: Notification): string => {
     case 'social_post_approved':
     case 'social_post_approval_reopened':
       return buildHighlightPath('/mywork?tab=redaktion', getNotificationDataId(data, 'content_item_id'));
+
+    case 'deputy_dashboard_nudge': {
+      // Erinnerung an eine Handlung beim Abgeordneten: direkt zum Vorgang.
+      const kind = typeof data.item_kind === 'string' ? data.item_kind : '';
+      const itemId = getNotificationDataId(data, 'item_id');
+      return kind && itemId ? deputyActionTarget(kind, itemId) : '/mywork?tab=dashboard';
+    }
 
     case 'team_announcement_created':
       return '/mywork?tab=team';

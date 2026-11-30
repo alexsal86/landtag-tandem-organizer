@@ -3631,6 +3631,51 @@ export type Database = {
           },
         ]
       }
+      deputy_dashboard_item_nudges: {
+        Row: {
+          item_id: string
+          item_kind: string
+          note: string | null
+          nudge_count: number
+          nudged_at: string
+          nudged_by: string | null
+          tenant_id: string
+        }
+        Insert: {
+          item_id: string
+          item_kind: string
+          note?: string | null
+          nudge_count?: number
+          nudged_at?: string
+          nudged_by?: string | null
+          tenant_id: string
+        }
+        Update: {
+          item_id?: string
+          item_kind?: string
+          note?: string | null
+          nudge_count?: number
+          nudged_at?: string
+          nudged_by?: string | null
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deputy_dashboard_item_nudges_nudged_by_fkey"
+            columns: ["nudged_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deputy_dashboard_item_nudges_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       dashboard_layouts: {
         Row: {
           created_at: string
@@ -20451,9 +20496,29 @@ export type Database = {
           title: string
         }[]
       }
+      get_deputy_dashboard_queue: {
+        Args: { _tenant_id: string }
+        Returns: {
+          decision_id: string | null
+          detail: string | null
+          due_at: string | null
+          item_id: string
+          item_kind: string
+          nudge_count: number
+          nudge_note: string | null
+          nudged_at: string | null
+          nudged_by_name: string | null
+          task_id: string | null
+          title: string
+        }[]
+      }
       get_deputy_state_list_places: {
         Args: { connection: string; selected_period?: string }
         Returns: Json
+      }
+      nudge_deputy_dashboard_item: {
+        Args: { _item_id: string; _item_kind: string; _note?: string; _tenant_id: string }
+        Returns: string
       }
       get_due_poll_followups: {
         Args: {

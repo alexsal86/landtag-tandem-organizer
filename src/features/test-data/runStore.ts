@@ -20,6 +20,11 @@ export interface DemoRun {
   records: DemoRecord[];
   storageObjects: DemoStorageObject[];
   /**
+   * Einschränkungen des Laufs, etwa Kacheln, die mangels zweitem Rollenträger
+   * leer bleiben. Sie werden auf der Bereichskachel angezeigt.
+   */
+  notes?: string[];
+  /**
    * `false` für Läufe, die nur aus der Datenbank-Erkennung stammen. Sie werden
    * nie im Browser-Speicher abgelegt; die Erkennung findet sie jederzeit neu.
    */
@@ -59,7 +64,9 @@ export function readDemoRuns(tenantId: string, userId: string): DemoRun[] {
         && Array.isArray(candidate.records)
         && candidate.records.every(isRecord)
         && Array.isArray(candidate.storageObjects)
-        && candidate.storageObjects.every(isStorageObject);
+        && candidate.storageObjects.every(isStorageObject)
+        && (candidate.notes === undefined || (Array.isArray(candidate.notes)
+          && candidate.notes.every((note): note is string => typeof note === "string")));
     });
   } catch {
     return [];

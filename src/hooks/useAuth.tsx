@@ -631,6 +631,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): React
           userId: activeUser.id,
           operationId,
           sessionEnded,
+          sessionId: signedOutSessionId,
           // Das Ergebnis richtet sich nach der tatsächlich beendeten Sitzung,
           // nicht nach einem Fehler beim Ankündigen: Nur dann dürfen die
           // anderen Tabs übernehmen.

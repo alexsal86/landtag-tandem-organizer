@@ -1,4 +1,5 @@
-import { DEMO_AREAS, DEMO_ENTITY_ID_PREFIX, DEMO_ID_RANGE_END, DEMO_ID_RANGE_START, DEMO_TABLES_WITHOUT_TENANT, cleanupSequence, demoAreaForTable, demoNotificationEntityIds, demoStoragePath, demoTableNames, isDemoAreaId, isDemoEntityId, missingAreaIds, newDemoEntityId, notificationPurgeBatches, summarizeRuns } from "@/features/test-data/catalog";
+import { canAdvanceBriefing, dashboardBriefingState, needsBriefingApproval } from "@/features/appointments/briefing";
+import { COLLABORATION_REVIEW_BRIEFING, DEMO_AREAS, DEMO_ENTITY_ID_PREFIX, DEMO_ID_RANGE_END, DEMO_ID_RANGE_START, DEMO_TABLES_WITHOUT_TENANT, cleanupSequence, demoAreaForTable, demoAreaFromEntityId, demoNotificationEntityIds, demoStoragePath, demoTableNames, isDemoAreaId, isDemoEntityId, missingAreaIds, newDemoEntityId, notificationPurgeBatches, pickCollaborationMembers, summarizeRuns } from "@/features/test-data/catalog";
 import type { TestScenario } from "../types";
 
 export const testDataLifecycleScenario: TestScenario = {
@@ -18,9 +19,13 @@ export const testDataLifecycleScenario: TestScenario = {
     "Benachrichtigungen werden je Stapel von höchstens 500 IDs erst gezählt (Trockenlauf), dann büroweit gelöscht und anschließend nachgezählt",
     "Nicht befüllte Bereiche werden für die Sammelaktion korrekt erkannt",
     "Unbekannte Bereichs-IDs werden abgewiesen",
+    "Das Zusammenspiel-Szenario legt im Normalfall mit zwei Rollenträgern und als einziger Abgeordneter im gekennzeichneten Solomodus an; verweigert wird nur ohne eine der Rollen",
+    "Das Zusammenspiel enthält ein inhaltlich gefülltes Briefing zur Freigabe, das nur Entscheidungsberechtigte freigeben oder zurückgeben können",
+    "Demo-IDs tragen eine Bereichskennung, damit Zeilen gemeinsamer Tabellen auch ohne lokale Laufakte beim richtigen Bereich bleiben",
   ],
   limitations: [
     "Der Schritt prüft die Katalog- und Aufräumregeln ohne Datenbankzugriff. Das tatsächliche Anlegen und Löschen benötigt die Admin-Seite und ein berechtigtes Büro.",
+    "Das Briefing zur Freigabe wird als Zustand samt Inhalt geprüft; die Freigabe selbst läuft über advance_appointment_briefing und wird im Selbsttest nicht ausgeführt.",
   ],
   steps: [
     {
@@ -158,6 +163,101 @@ export const testDataLifecycleScenario: TestScenario = {
             ? "Je Stapel von höchstens 500 IDs werden Trockenlauf, Löschen und Nachkontrolle ausgeführt."
             : `Die Stapelung weicht ab: ${sizes.join(", ")}`,
           details: ok ? undefined : { sizes },
+        };
+      },
+    },
+    {
+      id: "collaboration-prerequisites",
+      label: "Zusammenspiel kennt Normalfall und gekennzeichneten Solomodus",
+      kind: "logic",
+      run: async () => {
+        const memberships = [
+          { user_id: "abgeordneter-1", role: "abgeordneter" },
+          { user_id: "abgeordneter-2", role: "abgeordneter" },
+          { user_id: "mitarbeiter-1", role: "mitarbeiter" },
+        ];
+        const paired = pickCollaborationMembers(memberships, "abgeordneter-1");
+        // Häufigster Fall im Büro eines Abgeordneten: Das anlegende Konto ist der
+        // einzige Abgeordnete. Der Bereich legt dann im Solomodus an.
+        const solo = pickCollaborationMembers(memberships.slice(0, 1).concat(memberships[2]), "abgeordneter-1");
+        const noEmployee = pickCollaborationMembers([{ user_id: "abgeordneter-1", role: "abgeordneter" }], "abgeordneter-1");
+        const doubleRole = pickCollaborationMembers([
+          { user_id: "doppelrolle", role: "abgeordneter" },
+          { user_id: "doppelrolle", role: "mitarbeiter" },
+        ]);
+        const notes = solo.notes.join(" ");
+        const ok = paired.ok && paired.mode === "paired" && paired.deputyId === "abgeordneter-2"
+          && paired.employeeId === "mitarbeiter-1" && paired.notes.length === 0
+          && solo.ok && solo.mode === "solo-deputy" && solo.deputyId === "abgeordneter-1"
+          && solo.employeeId === "mitarbeiter-1" && solo.notes.length === 2
+          && notes.includes("Beim Abgeordneten") && notes.includes("Selbstfreigabe")
+          && !noEmployee.ok && noEmployee.employeeId === null
+          && !doubleRole.ok && doubleRole.employeeId === null;
+        return {
+          ok,
+          message: ok
+            ? "Das Szenario wählt getrennte Rollenträger, weicht einem anderen Abgeordneten den Vortritt, legt als einziger Abgeordneter im gekennzeichneten Solomodus an und verweigert nur, wenn eine Rolle ganz fehlt."
+            : "Die Rollenprüfung des Zusammenspiel-Szenarios ist nicht eindeutig.",
+          details: ok ? undefined : { paired, solo, noEmployee, doubleRole },
+        };
+      },
+    },
+    {
+      id: "collaboration-briefing-review",
+      label: "Briefing zur Freigabe enthält prüfbaren Inhalt",
+      kind: "logic",
+      run: async () => {
+        const briefing = COLLABORATION_REVIEW_BRIEFING;
+        const data = briefing.preparationData;
+        const content = {
+          partners: data.conversation_partners.length,
+          topics: data.key_topic_items.length + data.talking_point_items.length,
+          questions: data.qa_pairs.length,
+        };
+        const complete = briefing.title.trim().length > 0
+          && briefing.instructions.trim().length > 0
+          && content.partners > 0 && content.topics >= 3 && content.questions >= 2
+          && data.visit_reason_details.trim().length > 0
+          && data.position_statements.trim().length > 0
+          && data.facts_figures.trim().length > 0
+          && data.materials_needed.trim().length > 0
+          && data.briefing_notes.trim().length > 0;
+        const review = {
+          briefing_status: "in_review",
+          start_time: new Date(Date.now() + 2 * 86400_000).toISOString(),
+        };
+        const visibleForDecider = needsBriefingApproval(review)
+          && dashboardBriefingState("in_review", true)?.label === "Briefing zur Freigabe";
+        const deciderCanDecide = canAdvanceBriefing("in_review", "approve", { isDecider: true, isAssignee: false })
+          && canAdvanceBriefing("in_review", "return", { isDecider: true, isAssignee: true })
+          && !canAdvanceBriefing("in_review", "approve", { isDecider: false, isAssignee: true });
+        const ok = complete && visibleForDecider && deciderCanDecide;
+        return {
+          ok,
+          message: ok
+            ? "Das zweite Briefing liegt mit Ziel, Partnern, Kernaussagen, Fragen, Fakten und Unterlagen zur Freigabe vor und ist nur für entscheidungsberechtigte Personen freigebbar."
+            : "Das Briefing zur Freigabe ist unvollständig oder nicht korrekt zugeordnet.",
+          details: ok ? undefined : { complete, visibleForDecider, deciderCanDecide, content },
+        };
+      },
+    },
+    {
+      id: "area-tagged-demo-ids",
+      label: "Demo-IDs bleiben beim richtigen Bereich",
+      kind: "logic",
+      run: async () => {
+        const tagged = DEMO_AREAS.map((area) => ({ area: area.id, id: newDemoEntityId(area.id) }));
+        const roundTrip = tagged.every(({ area, id }) => isDemoEntityId(id)
+          && id >= DEMO_ID_RANGE_START && id <= DEMO_ID_RANGE_END
+          && demoAreaFromEntityId(id) === area);
+        const untagged = demoAreaFromEntityId(newDemoEntityId()) === undefined;
+        const ok = roundTrip && untagged;
+        return {
+          ok,
+          message: ok
+            ? "Jede bereichsbezogene Demo-ID bleibt im reservierten Bereich und wird ihrem Fachbereich zugeordnet; ältere IDs ohne Kennung bleiben der Tabellenzuordnung vorbehalten."
+            : "Die Bereichskennung der Demo-IDs weicht ab.",
+          details: ok ? undefined : { roundTrip, untagged, sample: tagged.slice(0, 3) },
         };
       },
     },

@@ -9,7 +9,7 @@ Dieser Bericht trennt **eindeutig nachweisbare Inkonsistenzen** von **heuristisc
 Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie werden hier nicht dupliziert. Dieser Bericht listet die verbleibenden Review-Hinweise und Prüfkandidaten.
 
 - Review-Hinweise: **0**
-- Nicht zugeordnete Objekte: **5**, davon ohne Ausnahme: **0**
+- Nicht zugeordnete Objekte: **4**, davon ohne Ausnahme: **0**
 
 ## Funktionen ohne zugeordneten Test (84)
 
@@ -295,7 +295,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `platform.notification-delivery-legacy-policy` — Frühere fachübergreifende Zustellrichtlinie (ersetzt) (entfernt)
 - `cases.legacy-routes` — Legacy-Vorgangsrouten (veraltet)
 
-## Funktionen mit Einschränkungen oder offenen Punkten (144)
+## Funktionen mit Einschränkungen oder offenen Punkten (145)
 
 ### `mywork.dashboard`
 
@@ -630,6 +630,8 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 - Der echte Anstups-RPC läuft über decision_nudge_selftest und wird vollständig zurückgerollt: Eintrag mit Absender und Notiz sowie die 24-Stunden-Sperre sind belegt. Ohne zweites aktives Abgeordnetenkonto oder mit einer nicht anmahnenden Rolle prüft der Aufruf nur die Abweisung.
 - Die Zustellung der Anstups-Benachrichtigung an den Abgeordneten wird nicht geprüft; sie entsteht im zurückgerollten Prüfpfad.
+- Offene Aufgaben und Freigaben in der Wartekachel brauchen ein zweites aktives Abgeordnetenkonto, das nicht Ersteller ist; ohne dieses Konto weist der Selbsttest nur die eingeschränkte Prüfbarkeit aus. Die Kachel selbst wurde nicht gegen ein laufendes Backend oder im Browser geprüft.
+- Freigaben, Briefings, Terminanfragen, Anträge, übergebene Vorgänge und Gesprächsanfragen werden über `nudge_deputy_dashboard_item` angestupst; die Sperre von 24 Stunden gilt je Vorgang und damit für alle Mitarbeiter, nicht je Absender. Die Benachrichtigung wird an alle aktiven Abgeordneten des Büros zugestellt; eine gelesene oder beantwortete Handlung sperrt die Erinnerung nicht vorab, maßgeblich ist der Vorgangszustand in der Kachel. Briefe erscheinen nur, wenn sie einem anderen aktiven Abgeordneten zugewiesen sind; Presse, Social und Protokolle gelten als beim Abgeordneten liegend, sobald das Büro ein anderes aktives Abgeordnetenkonto hat. Briefings erscheinen nur mit bevorstehendem Termin; vergangene Termine verlangen keine Freigabe mehr, und die zugehörige Aufgabe „Briefing freigeben“ wird dann nicht zusätzlich gelistet. Terminanfragen erscheinen erst, wenn das Büro eine Empfehlung (Zusage, Absage, Vertretung) vorbereitet hat; ohne Empfehlung oder mit „Rückfrage nötig“ sind sie noch nicht entscheidungsreif und bleiben in der Kachel außen vor. Anträge zeigt die Kachel nur als eigene offene Anträge der anfragenden Person; Anträge anderer Mitarbeiter sind vertraulich und erscheinen dort nicht, auch nicht für deren Personalverantwortliche – diese bleiben in der Mitarbeiterverwaltung und in „Heute zuerst“. Vorgänge erscheinen nur, soweit die Datenbankpolitik (`user_can_access_case_item`) sie der anfragenden Person zeigt; Wiedervorlagen mit Frist nach heute warten noch, und eine offene Aufgabe desselben Vorgangs mit Ball beim Abgeordneten übernimmt den Eintrag. Gesprächsanfragen erscheinen nur als eigene offene Anfrage ohne geplanten Termin.
 
 ### `decisions.archive`
 
@@ -968,6 +970,14 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Datenbank-Trigger erzeugen beim Anlegen In-App-Benachrichtigungen und beim Löschen Audit-Einträge. Benachrichtigungen haben im Client kein DELETE-Recht; die Seite entfernt sie über `purge_demo_notifications_office` (alle Konten des angegebenen Büros, ausschließlich IDs des Laufs) mit Trockenlauf und Nachkontrolle. Audit-Einträge bleiben erhalten. Die Rollen-, Büro- und Kontogrenze ist im SQL-Test `supabase/tests/demo_notification_cleanup.sql` beschrieben, in dieser Sitzung aber nicht gegen ein laufendes Backend ausgeführt; die Unit-Tests prüfen Client-Aufruf, Stapelung und Abbruch bei zurückbleibenden Meldungen mit einer Attrappe. Die Zustellunterdrückung hängt an der reservierten Demo-ID-Domain; sie ist mit Unit-Tests und Typprüfung, nicht gegen ein laufendes Backend geprüft.
 - Vor dem Einsatz in einem produktiven Büro die Testdaten in einem separaten Testbüro anlegen und die bereichsweisen Löschläufe prüfen.
 - Die Erkennung ist keine serverseitige Laufakte: Sie zeigt alle Demo-Zeilen des Büros – auch die von Kolleginnen und Kollegen – und verlässt sich auf die reservierte ID-Domain; von Hand angelegte Demo-Zeilen mit normalen IDs werden nicht erkannt. Die Benachrichtigungs-RPC begrenzt den Aufräumweg auf das angemeldete Konto und das angegebene Büro, ersetzt aber keine serverseitige Laufakte. Die Zustellunterdrückung greift nur für Zeilen aus der Testdaten-Seite; von Hand angelegte Demo-Zeilen mit normalen IDs lösen weiterhin echte Zustellungen aus. Der büroweite Weg löscht Meldungen anderer Konten und sollte in einem Testbüro mit mindestens zwei Konten geprüft werden.
+
+### `admin.test-data-collaboration`
+
+- Braucht ein aktives Büromitglied mit Rolle „Mitarbeiter“ und einen Abgeordneten. Ist das anlegende Konto der einzige Abgeordnete, bleibt „Beim Abgeordneten“ leer und die Unterschriftenmappe zeigt eine Selbstfreigabe ohne Mappen-Aktionen; fehlt eine der beiden Rollen ganz, werden keine Daten angelegt.
+- Das Briefing zur Freigabe wird als Zustand in_review samt Preparation-Inhalt angelegt; die Freigabe oder Rückgabe selbst führt das Szenario nicht aus.
+- Das Szenario ist auf zwei Konten ausgelegt: anlegen als Abgeordneter oder Büroleitung, prüfen in der Mitarbeiter- und der Abgeordneten-Sicht; im Solomodus entfällt nur die Warte-Kachel.
+- Nicht gegen ein laufendes Backend geprüft; RLS-Rechte, Trigger und die tatsächliche Benachrichtigungsunterdrückung sind nur über Unit-Tests und Typprüfung belegt.
+- In einem Testbüro mit zwei Konten anlegen, die Kacheln beider Rollen prüfen und den Löschlauf inklusive Briefprüfer und Terminanfrage nachvollziehen. Dabei das Briefing zur Freigabe öffnen, den Inhalt gegenlesen und freigeben oder zurückgeben. Zusätzlich als einziger Abgeordneter anlegen und prüfen, dass Kachel und Erfolgsmeldung die Einschränkung nennen und alle übrigen Kacheln gefüllt sind.
 
 ### `admin.feature-catalog`
 

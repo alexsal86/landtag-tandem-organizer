@@ -1537,6 +1537,13 @@
             "Kommentar und Antwort werden gespeichert; Emoji-Reaktionen folgen der Allowlist, sind je Person eindeutig und wieder entfernbar",
             "Das Anmahnen speichert den Eintrag mit Absender und Notiz und weist die zweite Mahnung innerhalb von 24 Stunden ab",
             "Anstupsen ist auf die eigene offene Entscheidung beschränkt; ohne wartenden Abgeordneten wird abgewiesen",
+            "Beim Abgeordneten erscheinen offene Aufgaben mit nächstem Schritt; eine verknüpfte Entscheidung ersetzt ihre Aufgabe statt sie zu doppeln",
+            "Beim Abgeordneten erscheinen Briefe, Pressemitteilungen, Social-Media-Beiträge und Sitzungsprotokolle, die in der Unterschriftenmappe beim Abgeordneten liegen; ein Brief mit Freigabe-Entscheidung erscheint nur einmal",
+            "Beim Abgeordneten erscheinen zur Freigabe vorgelegte Terminbriefings mit ihrem bevorstehenden Termin; vergangene Termine und die bloße Freigabe-Aufgabe erscheinen nicht zusätzlich",
+            "Beim Abgeordneten erscheinen entscheidungsreife Terminanfragen einmal mit der vorbereiteten Empfehlung und ihrem Termin; Anfragen ohne Empfehlung und solche mit „Rückfrage nötig“ erscheinen nicht",
+            "Beim Abgeordneten erscheinen eigene offene Urlaubs- und Abwesenheitsanträge sowie Stornierungswünsche mit ihrem Beginn; genehmigte Anträge und die Anträge anderer Personen erscheinen nicht",
+            "Freigaben, Briefings, Terminanfragen und Anträge in „Beim Abgeordneten“ lassen sich anstupsen; die Kachel zeigt die letzte Erinnerung mit Absender, und dieselbe Handlung ist für alle Mitarbeiter 24 Stunden gesperrt",
+            "Beim Abgeordneten erscheinen eigene Vorgänge mit einem an einen Abgeordneten übergebenen nächsten Schritt sowie die eigene offene Gesprächsanfrage; Wiedervorlagen und fremde vertrauliche Vorgänge erscheinen nicht",
             "Anfrage-, Kommentar-, Reaktions-, Ersteller-Antwort- und Abschlussmeldung entstehen im Mandanten der Entscheidung",
             "Der Ersteller erhält vor Ablauf und einmalig bei Überfälligkeit eine Warnung mit der Zahl fehlender Antworten und offener Rückfragen samt Alter der ältesten",
             "Eine verlängerte Frist setzt die gespeicherten Erinnerungsstufen zurück, sodass Teilnehmende und Ersteller erneut erinnert werden; beim Vorziehen entstehen keine Doppelungen",
@@ -1561,6 +1568,9 @@
             "decision_notification_email_dispatches"
           ],
           "features": [
+            "appointments.briefing",
+            "appointments.requests",
+            "cases.handover",
             "decisions.attachments",
             "decisions.change-vote",
             "decisions.comment-mentions",
@@ -1716,6 +1726,34 @@
             {
               "id": "nudge-boundary",
               "label": "Fremde oder unbekannte Entscheidung lässt sich nicht anstupsen"
+            },
+            {
+              "id": "deputy-queue-tasks",
+              "label": "Beim Abgeordneten: offene Aufgaben mit Handlungsschritt, verknüpfte Entscheidung ohne Dopplung"
+            },
+            {
+              "id": "deputy-queue-approvals",
+              "label": "Beim Abgeordneten: Briefe, Presse, Social und Protokolle aus der Unterschriftenmappe"
+            },
+            {
+              "id": "deputy-queue-briefing",
+              "label": "Beim Abgeordneten: Terminbriefing zur Freigabe mit bevorstehendem Termin"
+            },
+            {
+              "id": "deputy-queue-requests",
+              "label": "Beim Abgeordneten: entscheidungsreife Terminanfragen"
+            },
+            {
+              "id": "deputy-queue-leave",
+              "label": "Beim Abgeordneten: eigene Urlaubs- und Stornierungsanträge"
+            },
+            {
+              "id": "deputy-queue-nudges",
+              "label": "Beim Abgeordneten: Freigaben anstupsen, letzte Erinnerung und 24-Stunden-Sperre"
+            },
+            {
+              "id": "deputy-queue-handovers",
+              "label": "Beim Abgeordneten: übergebene Vorgangsschritte und Gesprächsanfragen"
             },
             {
               "id": "nudge-open-decision",
@@ -3733,11 +3771,15 @@
             "Die Seite erkennt vorhandene Demo-Zeilen über den reservierten UUID-Bereich in der Datenbank, unabhängig von der lokalen Laufakte",
             "Benachrichtigungen werden je Stapel von höchstens 500 IDs erst gezählt (Trockenlauf), dann büroweit gelöscht und anschließend nachgezählt",
             "Nicht befüllte Bereiche werden für die Sammelaktion korrekt erkannt",
-            "Unbekannte Bereichs-IDs werden abgewiesen"
+            "Unbekannte Bereichs-IDs werden abgewiesen",
+            "Das Zusammenspiel-Szenario legt im Normalfall mit zwei Rollenträgern und als einziger Abgeordneter im gekennzeichneten Solomodus an; verweigert wird nur ohne eine der Rollen",
+            "Das Zusammenspiel enthält ein inhaltlich gefülltes Briefing zur Freigabe, das nur Entscheidungsberechtigte freigeben oder zurückgeben können",
+            "Demo-IDs tragen eine Bereichskennung, damit Zeilen gemeinsamer Tabellen auch ohne lokale Laufakte beim richtigen Bereich bleiben"
           ],
           "tables": [],
           "features": [
-            "admin.test-data"
+            "admin.test-data",
+            "admin.test-data-collaboration"
           ],
           "steps": [
             {
@@ -3767,6 +3809,18 @@
             {
               "id": "notification-purge-batches",
               "label": "Trockenlauf, Löschen und Nachkontrolle laufen in begrenzten Stapeln"
+            },
+            {
+              "id": "collaboration-prerequisites",
+              "label": "Zusammenspiel kennt Normalfall und gekennzeichneten Solomodus"
+            },
+            {
+              "id": "collaboration-briefing-review",
+              "label": "Briefing zur Freigabe enthält prüfbaren Inhalt"
+            },
+            {
+              "id": "area-tagged-demo-ids",
+              "label": "Demo-IDs bleiben beim richtigen Bereich"
             },
             {
               "id": "scoped-summary",

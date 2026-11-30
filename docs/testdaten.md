@@ -28,12 +28,37 @@ Die Testdaten-Verwaltung liegt unter **Administration → System & Sicherheit �
 | Kosten & Budget | 1 Demo-Kategorie, 4 Ausgaben |
 | Zeiterfassung | 5 Arbeitstage |
 | Redaktion & Social Media | 1 Thema, 1 Kanal, 2 Beiträge, 1 Kanalvariante |
+| Zusammenarbeit Büro | 1 Entscheidung, 1 Freigabebrief, 1 Briefing zur Zuarbeit, 1 Briefing zur Freigabe mit Inhalt, 1 Terminanfrage, 1 Sitzung mit 3 Rückmeldungen, 1 Vorgangs-Übergabe |
+
+### Zusammenarbeit Büro (Abgeordneter ↔ Mitarbeiter)
+
+Dieser Bereich füllt gezielt die Stellen, an denen zwei Rollen zusammenarbeiten. Voraussetzung sind ein aktives Büromitglied mit Rolle `mitarbeiter` und ein Abgeordneter. Normalfall sind **zwei verschiedene Konten** (Abgeordneter und Mitarbeiter); die Vorprüfung wählt je eine Person und gibt einem anderen Abgeordneten-Konto den Vortritt vor dem anlegenden Konto.
+
+**Häufigster Fall – das anlegende Konto ist der einzige Abgeordnete:** Der Bereich verweigert nicht, sondern legt im **gekennzeichneten Solomodus** an. Der Lauf speichert die Einschränkung, die Kachel zeigt „Eingeschränkt befüllt“ mit den betroffenen Stellen, und die Erfolgsmeldung führt sie ebenfalls auf. Dabei gilt:
+
+- **„Beim Abgeordneten“ bleibt leer.** Die Warteschlange (`get_deputy_dashboard_decisions`) verlangt für Entscheidungen einen Teilnehmer mit Rolle `abgeordneter`, der **nicht Ersteller** ist, und für Freigaben aus der Unterschriftenmappe ein anderes aktives Abgeordnetenkonto. Ist das anlegende Konto der einzige Abgeordnete, gibt es diese Person nicht; die Entscheidung wartet stattdessen auf die Rückmeldung des Mitarbeiters.
+- **Die Unterschriftenmappe zeigt eine Selbstfreigabe.** Der Brief ist `pending_approval` und dem eigenen Konto zugewiesen, im Titel als „Selbstfreigabe“ gekennzeichnet. Freigeben und Zurückgeben laufen über den Briefeditor: Die Freigabe-Aktionen der Mappe hängen an einer externen Freigabe-Entscheidung, die ohne zweites Abgeordneten-Konto nicht entstehen kann.
+- **Voll befüllt** sind Briefing-Zuarbeit („Briefing fehlt“ beim Mitarbeiter, Briefing-Zustand am Termin des Abgeordneten), das inhaltlich gefüllte Briefing zur Freigabe, Terminanfrage, Jour fixe mit Zusage und Absage sowie die Vorgangs-Übergabe („Mein Ball“ beim Mitarbeiter).
+
+**Verweigert** wird nur, wenn eine der beiden Rollen ganz fehlt – ohne Mitarbeiter bliebe jede Zusammenarbeit einseitig. Dann meldet die Seite den fehlenden Rollenträger und legt **weder einen Lauf noch eine Zeile** an; „Alle Bereiche befüllen“ legt die übrigen Bereiche trotzdem an und listet den Fehler.
+
+Angelegt wird eine durchgehende Geschichte:
+
+- **Freigabe-Entscheidung:** eine offene Entscheidung „Brief freigeben: …“, in der der Abgeordnete Teilnehmer ohne Antwort ist. Sie erscheint beim Mitarbeiter unter „Beim Abgeordneten“ und lässt sich anstupsen; über `letter_approval_letter_id` ist sie mit dem Brief verknüpft, sodass Freigeben oder Zurückgeben in der Unterschriftenmappe den Briefstatus mitschreibt. Die Folgeaufgabe entsteht erst nach einer echten Antwort.
+- **Brief zur Freigabe:** ein Brief in `pending_approval`, dem Abgeordneten zugewiesen und als Prüfer eingetragen. Er erscheint in dessen Unterschriftenmappe und lässt sich dort freigeben oder mit Änderungswunsch zurückgeben.
+- **Briefing-Zuarbeit:** ein bevorstehender Termin mit `briefing_status = assigned`, dem Mitarbeiter zugewiesen. Beim Mitarbeiter erscheint „Briefing fehlt“, beim Abgeordneten der Briefing-Zustand am Termin.
+- **Briefing zur Freigabe:** ein zweiter Termin mit `briefing_status = in_review`, dem Mitarbeiter zugewiesen, und einem gefüllten `appointment_preparations`-Datensatz: Anlass, Gesprächspartner, zwei Kernthemen, drei Kernaussagen, zwei erwartete Fragen mit Antworten, Fakten, Unterlagen und ein Freigabehinweis. Der Abgeordnete sieht „Briefing zur Freigabe“ und kann den Inhalt prüfen, freigeben oder mit Anmerkung zurückgeben; die Freigabe läuft über `advance_appointment_briefing`.
+- **Terminanfrage:** eine offene, eilige Anfrage; entschieden wird sie durch den Abgeordneten bzw. die Büroleitung.
+- **Jour fixe:** eine Sitzung, in der der Abgeordnete zugesagt, der Mitarbeiter abgesagt und das anlegende Konto organisiert hat.
+- **Vorgangs-Übergabe:** ein Vorgang des Abgeordneten, dessen nächster Schritt dem Mitarbeiter zugewiesen ist („Mein Ball“).
+
+Alle Zeilen werden vom angemeldeten Konto angelegt, weil die Datenbankpolitik Ersteller, Anforderung und Vorgang daran bindet. Die Gegenrolle kommt über Teilnahme, Prüferzuweisung, `submitted_to_user`, Briefing-Zuweisung und `next_action_assignee_id` hinein. Zum Prüfen genügen zwei Anmeldungen (Abgeordneter und Mitarbeiter); im Solomodus lässt sich alles außer „Beim Abgeordneten“ bereits mit dem anlegenden Konto ansehen.
 
 ## Kennzeichnung und Aufräumen
 
 Alle sichtbaren Titel beginnen mit `Demo · `. Zusätzlich tragen Notizen, Beschreibungen und Tags die Kennung `__OFFICE_DEMO__`. Damit sind die Datensätze auch in der Oberfläche als Demo-Daten erkennbar.
 
-Maßgeblich ist die Datenbank: Jede Demo-Zeile trägt einen Primärschlüssel aus dem reservierten Bereich `de000000-0000-4000-8000-…`. Die Seite liest die Zeilen je Bereichstabelle über diesen UUID-Bereich und die Büro-Grenze der Zeile bzw. ihres Elternsatzes. Angezeigt und gelöscht werden genau diese Zeilen; eine zusätzliche lokale Laufakte im Browser beschleunigt nur die Zuordnung und ist keine Voraussetzung. Dadurch bleiben Demo-Daten auch nach einem Browserwechsel, geleertem Speicher oder in einer eingebetteten Vorschau ohne schreibbaren Browser-Speicher sichtbar und löschbar.
+Maßgeblich ist die Datenbank: Jede Demo-Zeile trägt einen Primärschlüssel aus dem reservierten Bereich `de000000-0000-4000-8000-…`. Neu angelegte Zeilen tragen zusätzlich eine Bereichskennung im Suffix. Dadurch bleiben Zeilen aus Tabellen, die sich mehrere Bereiche teilen (etwa Termine, Entscheidungen, Briefe und Vorgänge), auch nach einem Browserwechsel beim richtigen Bereich; ältere Demo-IDs ohne Kennung werden weiterhin über ihre Tabelle zugeordnet. Die Seite liest die Zeilen je Bereichstabelle über diesen UUID-Bereich und die Büro-Grenze der Zeile bzw. ihres Elternsatzes. Angezeigt und gelöscht werden genau diese Zeilen; eine zusätzliche lokale Laufakte im Browser beschleunigt nur die Zuordnung und ist keine Voraussetzung. Dadurch bleiben Demo-Daten auch nach einem Browserwechsel, geleertem Speicher oder in einer eingebetteten Vorschau ohne schreibbaren Browser-Speicher sichtbar und löschbar.
 
 Beim Löschen arbeitet die Seite rückwärts: Kinder vor Eltern, Dateien vor Metadaten. Nach jedem Löschschritt wird geprüft, ob die Zeile tatsächlich verschwunden ist. Nicht entfernte Zeilen erscheinen bei der nächsten Erkennung erneut.
 
@@ -73,13 +98,13 @@ Schlägt diese RPC fehl, bleibt der gesamte Lauf unangetastet: Es werden weder D
 ## Prüfung
 
 - Unit-Tests: `src/features/test-data/catalog.test.ts`, `src/features/test-data/runStore.test.ts`, `src/features/test-data/seed.test.ts`
-- Die Seed-Tests laufen gegen eine gemockte Supabase-Umgebung: alle 14 Bereiche, Aufzeichnung, umgekehrte Löschreihenfolge, Storage-Pfad, RPC-Sonderwege, Benachrichtigungs-Aufräumen und Teilfehler.
+- Die Seed-Tests laufen gegen eine gemockte Supabase-Umgebung: alle 15 Bereiche, Aufzeichnung, umgekehrte Löschreihenfolge, Storage-Pfad, RPC-Sonderwege, Benachrichtigungs-Aufräumen, Teilfehler sowie Vorprüfung und vollständiger Löschweg des Zusammenspiel-Bereichs.
 - Die Datenbankfunktion `purge_demo_notifications` liegt in `supabase/migrations/20261130130000_demo_notification_cleanup.sql`; ihre Rollen-, Büro- und Kontogrenze ist dort dokumentiert.
 - Die Zustellunterdrückung (`is_demo_entity_id`, `notification_references_demo_data`, beide Enqueue-Trigger) liegt in `supabase/migrations/20261130140000_demo_notification_delivery_suppression.sql`.
 - Der büroweite Aufräumweg mit Trockenlauf und Nachkontrolle (`purge_demo_notifications_office`, `count_demo_notifications`, gemeinsame Prüfung) liegt in `supabase/migrations/20261130150000_demo_notification_office_purge.sql`.
 - `supabase/tests/demo_notification_cleanup.sql` prüft Rolle, Büro und Konto sowie Trockenlauf und Nachkontrolle gegen eine Wegwerf-Datenbank nach den Migrationen (nicht Teil der Unit-Tests).
 - Die Server-Erkennung (`discoverDemoRuns`) liest je Tabelle den reservierten UUID-Bereich, respektiert Tabellen ohne eigene `tenant_id` (Kinder über die Elternzeile) und ergänzt die optionale lokale Laufakte; Unit-Tests decken Erkennung, Löschen ohne Laufakte und ein Anlegen ohne schreibbaren Browser-Speicher ab.
-- Selbsttest `test-data-lifecycle` prüft zusätzlich, dass Demo-IDs nur im reservierten Bereich entstehen und reale IDs unberührt bleiben.
+- Selbsttest `test-data-lifecycle` prüft zusätzlich, dass Demo-IDs nur im reservierten Bereich entstehen und reale IDs unberührt bleiben, dass die Bereichskennung jede Demo-ID ihrem Fachbereich zuordnet und dass das Zusammenspiel-Szenario ohne getrennte Rollenträger abbricht.
 - Selbsttest: `test-data-lifecycle` prüft Katalogform, Aufräum-Reihenfolge, Benachrichtigungs-IDs und Bereichszuordnung ohne Datenbankzugriff.
 - Funktionskatalog: `admin.test-data` in `src/features/feature-catalog/inventory/verwaltung.json`.
 
