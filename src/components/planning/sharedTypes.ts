@@ -48,7 +48,10 @@ export interface CreateAppointmentPayload {
   reminder_minutes: number;
   dashboard_contact_id?: string;
   dashboard_focus?: string;
-  dashboard_contribution?: string;
+  dashboard_contribution?: string | null;
+  dashboard_contribution_minutes?: number | null;
+  dashboard_dress_code?: string | null;
+  dashboard_key_points?: { text: string; visible: boolean }[] | null;
   travel_minutes?: number;
   user_id: string;
   tenant_id: string;

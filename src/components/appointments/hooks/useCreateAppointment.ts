@@ -1,4 +1,4 @@
-import { focusModes } from "@/features/appointments/dashboardFocus";
+import { dressCodeOptions, focusModes, maxDashboardKeyPointLength, maxDashboardKeyPoints } from "@/features/appointments/dashboardFocus";
 import { suggestBriefingDue } from "@/features/appointments/briefing";
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -42,7 +42,14 @@ const appointmentSchema = z.object({
   reminder_minutes: z.number().min(0),
   dashboard_contact_id: z.string().uuid().nullable().optional(),
   dashboard_focus: z.enum(focusModes),
-  dashboard_contribution: z.string().trim().max(200).optional(),
+  dashboard_content: z.object({
+    dashboard_contribution: z.string().trim().max(200).nullable().optional(),
+    dashboard_contribution_minutes: z.number().int().min(1).max(1440).nullable().optional(),
+    dashboard_dress_code: z.enum(dressCodeOptions).nullable().optional(),
+    dashboard_key_points: z.array(z.object({
+      text: z.string().max(maxDashboardKeyPointLength), visible: z.boolean(),
+    })).max(maxDashboardKeyPoints).nullable().optional(),
+  }).optional(),
   travel_minutes: z.number().int().min(1).max(1440).optional(),
   is_all_day: z.boolean().default(false),
 }).refine((data) => {
@@ -88,7 +95,7 @@ function mapCreateAppointmentPayload(
     reminder_minutes: values.reminder_minutes,
     ...(values.dashboard_contact_id ? { dashboard_contact_id: values.dashboard_contact_id } : {}),
     ...(values.dashboard_focus !== "auto" ? { dashboard_focus: values.dashboard_focus } : {}),
-    ...(values.dashboard_contribution ? { dashboard_contribution: values.dashboard_contribution } : {}),
+    ...values.dashboard_content,
     ...(values.travel_minutes ? { travel_minutes: values.travel_minutes } : {}),
     user_id: userId,
     tenant_id: tenantId,

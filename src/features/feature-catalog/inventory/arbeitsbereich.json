@@ -9,7 +9,7 @@
       "id": "mywork.dashboard",
       "subarea": "Meine Arbeit",
       "name": "Meine Arbeit – Dashboard",
-      "description": "Aggregiert Fristen, Termine, Aufgaben, Entscheidungen und Jour-fixe-Hinweise auf einer Arbeitsfläche; Kennzahlen kommen aus get_dashboard_data und get_my_work_counts. Die ausführliche Terminansicht für Abgeordnete zeigt Beitrag, Fahrtzeit mit Route und aktuellem Wetter am auflösbaren Terminort sowie die Ansprechperson. Ohne ausgewählten Kontakt verwendet sie die Absenderdaten des eigenen Büros. Die Telefonnummer hat Vorrang vor der E-Mail-Adresse.",
+      "description": "Aggregiert Fristen, Termine, Aufgaben, Entscheidungen und Jour-fixe-Hinweise auf einer Arbeitsfläche; Kennzahlen kommen aus get_dashboard_data und get_my_work_counts. Die ausführliche Terminansicht für Abgeordnete zeigt Beitrag, Fahrtzeit mit Route und aktuellem Wetter am auflösbaren Terminort sowie die Ansprechperson. Ohne ausgewählten Kontakt verwendet sie die Absenderdaten des eigenen Büros. Die Telefonnummer hat Vorrang vor der E-Mail-Adresse. Die ausführliche Karte zeigt die Ansprechperson mit Position und Kontakt-Icon links, Beitrag und Dresscode mittig und Fahrt mit Wetter rechts. Der Beitrag mit Dauer erscheint auch hinter dem Ort. Markierte Stichpunkte stehen unter „Das Wichtigste“; bei älteren Terminen ohne eigene Liste können freigegebene Briefing-Stichpunkte erscheinen.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",

@@ -57,3 +57,35 @@ export function focusContactAction(phone?: string | null, email?: string | null)
   }
   return null;
 }
+
+export const contributionOptions = ["Grußwort", "Impuls", "Nachfragen", "Ins Gespräch kommen", "Diskussionsrunde", "Zuhören"] as const;
+export const dressCodeOptions = ["Sakko", "Sakko ohne Krawatte", "Anzug mit Krawatte", "Business Casual", "Leger"] as const;
+export const maxDashboardKeyPoints = 5;
+export const maxDashboardKeyPointLength = 160;
+
+export type DashboardKeyPoint = { text: string; visible: boolean };
+export type DashboardFocusContent = {
+  dashboard_contribution?: string | null;
+  dashboard_contribution_minutes?: number | null;
+  dashboard_dress_code?: typeof dressCodeOptions[number] | null;
+  dashboard_key_points?: DashboardKeyPoint[] | null;
+};
+
+export function readDashboardKeyPoints(value: unknown): DashboardKeyPoint[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((point): point is DashboardKeyPoint =>
+    !!point && typeof point.text === "string" && typeof point.visible === "boolean",
+  ).slice(0, maxDashboardKeyPoints);
+}
+
+export function visibleDashboardKeyPoints(value: unknown, briefingPoints: string[]): string[] {
+  if (value == null) return briefingPoints;
+  return [...new Set(readDashboardKeyPoints(value)
+    .filter(point => point.visible).map(point => point.text.trim()).filter(Boolean))];
+}
+
+export function formatDashboardContribution(contribution?: string | null, minutes?: number | null): string {
+  const label = contribution?.trim();
+  if (!label) return "";
+  return minutes ? `${label} · ${minutes} Min.` : label;
+}

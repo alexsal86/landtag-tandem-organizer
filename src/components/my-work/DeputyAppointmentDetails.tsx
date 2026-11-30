@@ -20,7 +20,7 @@ export function DeputyAppointmentDetails({ tenant, contactId, contribution, dres
     queryKey: ["appointment-focus-contact-details", tenant, contactId],
     enabled: !!contactId,
     queryFn: async () => {
-      const { data, error } = await supabase.from("contacts").select("name,phone,email,position,organization")
+      const { data, error } = await supabase.from("contacts").select("name,phone,email,position")
         .eq("tenant_id", tenant).eq("id", contactId!).maybeSingle();
       if (error) throw error;
       return data;
@@ -46,7 +46,7 @@ export function DeputyAppointmentDetails({ tenant, contactId, contribution, dres
   const action = contact.data
     ? focusContactAction(contact.data.phone, contact.data.email)
     : !contactPending && !contact.isError ? focusContactAction(office.data?.phone, officeEmail) : null;
-  const contactRole = [contact.data?.position, contact.data?.organization].filter(Boolean).join(" · ");
+  const contactRole = contact.data?.position;
   const ContactIcon = action?.label === "Anrufen" ? Phone : Mail;
 
   const coordinates = useQuery({
@@ -75,9 +75,22 @@ export function DeputyAppointmentDetails({ tenant, contactId, contribution, dres
   return (
     <dl className="grid grid-cols-1 gap-2 text-sm @min-[24rem]:grid-cols-3">
       <div className={box}>
+        <dt className="text-xs text-muted-foreground">Ansprechperson</dt>
+        <dd className="break-words font-medium">
+          {contactPending ? "Kontakt wird geladen …" : contact.isError ? "Kontakt nicht verfügbar" : contact.data?.name ?? "Eigenes Büro"}
+        </dd>
+        {contactRole && <dd className="break-words text-xs text-muted-foreground">{contactRole}</dd>}
+        {action ? <dd>
+          <a href={action.href} aria-label={action.label} title={action.label}
+            className="mt-1 inline-grid size-9 place-items-center rounded-full border border-border text-primary hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+            <ContactIcon aria-hidden="true" className="size-4" />
+          </a>
+        </dd> : !contactPending && !officePending && !contact.isError && <dd className="text-xs text-muted-foreground">Keine Kontaktdaten hinterlegt</dd>}
+      </div>
+      <div className={box}>
         <dt className="text-xs text-muted-foreground">Dein Beitrag</dt>
-        <dd className="break-words font-medium">{contribution || (dressCode ? "Dresscode" : "Kein Beitrag eingetragen")}</dd>
-        {dressCode && <dd className="break-words text-muted-foreground">{contribution && "Dresscode: "}{dressCode}</dd>}
+        <dd className="break-words font-medium">{contribution || "Kein Beitrag eingetragen"}</dd>
+        {dressCode && <dd className="mt-1 break-words text-xs text-muted-foreground">Dresscode: {dressCode}</dd>}
       </div>
       <div className={box}>
         <dt className="text-xs text-muted-foreground">Fahrt</dt>
@@ -94,18 +107,6 @@ export function DeputyAppointmentDetails({ tenant, contactId, contribution, dres
           ) : addressPending || coordinates.isFetching || weather.isFetching
             ? "Wetter wird geladen …" : "Aktuelles Wetter nicht verfügbar"}
         </dd>
-      </div>
-      <div className={box}>
-        <dt className="text-xs text-muted-foreground">Ansprechperson</dt>
-        <dd className="break-words font-medium">
-          {contactPending ? "Kontakt wird geladen …" : contact.isError ? "Kontakt nicht verfügbar" : contact.data?.name ?? "Eigenes Büro"}
-        </dd>
-        {contactRole && <dd className="break-words text-xs text-muted-foreground">{contactRole}</dd>}
-        {action ? <dd>
-          <a href={action.href} className="mt-1 inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs text-primary">
-            <ContactIcon aria-hidden="true" className="size-3.5" />{action.label}
-          </a>
-        </dd> : !contactPending && !officePending && !contact.isError && <dd className="text-xs text-muted-foreground">Keine Kontaktdaten hinterlegt</dd>}
       </div>
     </dl>
   );

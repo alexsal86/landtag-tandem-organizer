@@ -1137,6 +1137,9 @@ export type Database = {
           created_at: string
           dashboard_contribution: string | null
           dashboard_contact_id: string | null
+          dashboard_contribution_minutes: number | null
+          dashboard_dress_code: string | null
+          dashboard_key_points: Json | null
           dashboard_focus: string | null
           description: string | null
           district_id: string | null
@@ -1180,6 +1183,9 @@ export type Database = {
           created_at?: string
           dashboard_contribution?: string | null
           dashboard_contact_id?: string | null
+          dashboard_contribution_minutes?: number | null
+          dashboard_dress_code?: string | null
+          dashboard_key_points?: Json | null
           dashboard_focus?: string | null
           description?: string | null
           district_id?: string | null
@@ -1223,6 +1229,9 @@ export type Database = {
           created_at?: string
           dashboard_contribution?: string | null
           dashboard_contact_id?: string | null
+          dashboard_contribution_minutes?: number | null
+          dashboard_dress_code?: string | null
+          dashboard_key_points?: Json | null
           dashboard_focus?: string | null
           description?: string | null
           district_id?: string | null

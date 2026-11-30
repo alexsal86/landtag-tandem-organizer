@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Check, MapPin, Navigation } from "lucide-react";
+import { ChevronRight, MapPin, Navigation } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,7 @@ import { RunningAppointmentFeedback } from "./RunningAppointmentFeedback";
 import { officeFeedbackDraftKey } from "@/features/appointments/briefing/officeFeedbackDraft";
 import { mergeLegacy } from "@/features/appointments/briefing/briefingModel";
 import { applyReportedStart, summarizeReportedChanges, type MinimalChangeAlert } from "@/features/appointments/change-alerts/changeModel";
-import { appointmentFocusMode, departureTime, focusCountdown, pickFocusAppointment } from "@/features/appointments/dashboardFocus";
+import { appointmentFocusMode, departureTime, focusCountdown, formatDashboardContribution, pickFocusAppointment, visibleDashboardKeyPoints } from "@/features/appointments/dashboardFocus";
 import { berlinClock, berlinDayKey, berlinWeekdayShortDate } from "@/utils/berlinDate";
 import { cn } from "@/lib/utils";
 import { stripHtml } from "@/utils/textDiff";
@@ -105,7 +105,7 @@ function FocusCard({ appointment, now, running, after, tenant, briefingStatus, i
     staleTime: 20_000,
     queryFn: async () => {
       const [settings, planning, prep, linked] = await Promise.all([
-        supabase.from("appointments").select("dashboard_focus,travel_minutes,dashboard_contribution,dashboard_contact_id").eq("tenant_id", tenant).eq("id", id).maybeSingle(),
+        supabase.from("appointments").select("dashboard_focus,travel_minutes,dashboard_contribution,dashboard_contact_id,dashboard_contribution_minutes,dashboard_dress_code,dashboard_key_points").eq("tenant_id", tenant).eq("id", id).maybeSingle(),
         supabase.from("event_planning_dates").select("event_plannings!inner(id,tenant_id,location)")
           .eq("appointment_id", id).eq("is_confirmed", true).eq("event_plannings.tenant_id", tenant).limit(1).maybeSingle(),
         approved ? supabase.from("appointment_preparations").select("id,preparation_data,notes")
@@ -201,10 +201,13 @@ function FocusCard({ appointment, now, running, after, tenant, briefingStatus, i
     </Card>
   );
 
-  const contribution = text(info?.settings?.dashboard_contribution);
+  const contribution = formatDashboardContribution(
+    text(info?.settings?.dashboard_contribution), info?.settings?.dashboard_contribution_minutes,
+  );
   const compact = ready ? mergeLegacy(pd) : undefined;
-  const points = [...new Set([compact?.compact_goal, compact?.compact_positions, compact?.compact_facts]
+  const briefingPoints = [...new Set([compact?.compact_goal, compact?.compact_positions, compact?.compact_facts]
     .flatMap(value => text(value).split("\n")).map(value => value.replace(/^[-•*]\s*/, "").trim()).filter(Boolean))].slice(0, 3);
+  const points = visibleDashboardKeyPoints(info?.settings?.dashboard_key_points, briefingPoints);
   const wordCount = compact ? Object.entries(compact).filter(([key]) => key !== "compact_debrief")
     .flatMap(([, value]) => text(value).split(/\s+/)).filter(Boolean).length + text(info?.prep?.notes).split(/\s+/).filter(Boolean).length : 0;
   const reading = Math.max(1, Math.ceil(wordCount / 200));
@@ -232,8 +235,13 @@ function FocusCard({ appointment, now, running, after, tenant, briefingStatus, i
             <h3 className={cn("break-words leading-tight", running ? "text-[1.375rem] font-medium" : mode === "detailed" ? "text-xl font-semibold" : "text-lg font-semibold")}>
               <Link to={calendar} className="hover:underline">{appointment.title}</Link>
             </h3>
-            {location && <p className="mt-1 flex items-start gap-1.5 text-sm text-muted-foreground">
-              <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0" /><span className="break-words">{location}{mode === "compact" && departure && ` · ${departure.travel} Min. Fahrt`}</span>
+            {(location || mode === "detailed" && contribution) && <p className="mt-1 flex items-start gap-1.5 text-sm text-muted-foreground">
+              {location && <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0" />}
+              <span className="min-w-0 break-words">
+                {location}
+                {mode === "compact" && departure && ` · ${departure.travel} Min. Fahrt`}
+                {mode === "detailed" && contribution && <>{location && " · "}<span className="font-medium text-foreground">{contribution}</span></>}
+              </span>
             </p>}
             <div className="mt-2 flex flex-wrap gap-1">
               {briefingStatus !== "undecided" && briefing && (
@@ -255,14 +263,14 @@ function FocusCard({ appointment, now, running, after, tenant, briefingStatus, i
           </div>}
         </div>
         {mode === "detailed" && <DeputyAppointmentDetails tenant={tenant}
-          contactId={info?.settings?.dashboard_contact_id} contribution={contribution} dressCode={pd.dress_code}
+          contactId={info?.settings?.dashboard_contact_id} contribution={contribution} dressCode={info?.settings?.dashboard_dress_code ?? pd.dress_code}
           travel={travel?.travel} route={route} weatherLocation={address.data || destination}
           addressPending={!!destination && address.isPending} />}
         {mode === "detailed" && (points.length > 0 || memory.length > 0) && (
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-3 text-sm">
             {points.length > 0 && <div>
               <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Das Wichtigste</h4>
-              <ul className="space-y-1">{points.map(point => <li key={point} className="flex gap-1.5 break-words"><Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[#38761c]" /><span className="min-w-0">{point}</span></li>)}</ul>
+              <ul className="space-y-1">{points.map(point => <li key={point} className="flex gap-1.5 break-words"><ChevronRight aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[#38761c]" /><span className="min-w-0">{point}</span></li>)}</ul>
             </div>}
             {memory.length > 0 && <div>
               <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Gedächtnis zur Person</h4>
@@ -270,7 +278,7 @@ function FocusCard({ appointment, now, running, after, tenant, briefingStatus, i
             </div>}
           </div>
         )}
-        {!ready && shortDescription && <p className="rounded-xl bg-muted p-2.5 text-sm text-muted-foreground">{shortDescription}</p>}
+        {mode === "compact" && !ready && shortDescription && <p className="rounded-xl bg-muted p-2.5 text-sm text-muted-foreground">{shortDescription}</p>}
         {running && draftKey && <RunningAppointmentFeedback draftKey={draftKey} />}
         <div className="flex flex-wrap gap-2 empty:hidden">
           {!running && route && <Button asChild variant={routeFirst ? "default" : "secondary"}

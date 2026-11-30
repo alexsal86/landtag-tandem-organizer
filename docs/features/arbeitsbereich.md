@@ -84,6 +84,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `appointment-briefing-lifecycle` | `preparation-after-change` | Terminänderung: Zeit- und Ortsänderung macht die Vorbereitung zur persönlichen Handlung | logic | — |
 | `appointment-briefing-lifecycle` | `dashboard-briefing-status` | Dashboard-Briefing: Auftrag, Entscheidung und Freigabe | logic | — |
 | `appointment-briefing-lifecycle` | `appointment-dashboard-contact` | Termin-Fokus: Telefon hat Vorrang vor E-Mail | logic | — |
+| `appointment-briefing-lifecycle` | `appointment-dashboard-key-points` | Termin-Fokus: markierte Stichpunkte und Dauer des Beitrags | logic | — |
 | `appointment-briefing-lifecycle` | `appointment-dashboard-focus` | Termin-Fokus: Größe, Abfahrt und laufender Termin | logic | — |
 | `appointment-briefing-lifecycle` | `office-debrief-inbox` | Nachbereitung: Zusagen priorisieren und Quelle anzeigen | logic | — |
 | `appointment-briefing-lifecycle` | `today-priorities` | Heute zuerst: Rangfolge und Berliner Tagesgrenzen | logic | — |
@@ -450,7 +451,7 @@ Keine Prüfungen deklariert.
 ## Funktionsdetails
 
 ### `mywork.dashboard` — Meine Arbeit – Dashboard
-Aggregiert Fristen, Termine, Aufgaben, Entscheidungen und Jour-fixe-Hinweise auf einer Arbeitsfläche; Kennzahlen kommen aus get_dashboard_data und get_my_work_counts. Die ausführliche Terminansicht für Abgeordnete zeigt Beitrag, Fahrtzeit mit Route und aktuellem Wetter am auflösbaren Terminort sowie die Ansprechperson. Ohne ausgewählten Kontakt verwendet sie die Absenderdaten des eigenen Büros. Die Telefonnummer hat Vorrang vor der E-Mail-Adresse.
+Aggregiert Fristen, Termine, Aufgaben, Entscheidungen und Jour-fixe-Hinweise auf einer Arbeitsfläche; Kennzahlen kommen aus get_dashboard_data und get_my_work_counts. Die ausführliche Terminansicht für Abgeordnete zeigt Beitrag, Fahrtzeit mit Route und aktuellem Wetter am auflösbaren Terminort sowie die Ansprechperson. Ohne ausgewählten Kontakt verwendet sie die Absenderdaten des eigenen Büros. Die Telefonnummer hat Vorrang vor der E-Mail-Adresse. Die ausführliche Karte zeigt die Ansprechperson mit Position und Kontakt-Icon links, Beitrag und Dresscode mittig und Fahrt mit Wetter rechts. Der Beitrag mit Dauer erscheint auch hinter dem Ort. Markierte Stichpunkte stehen unter „Das Wichtigste“; bei älteren Terminen ohne eigene Liste können freigegebene Briefing-Stichpunkte erscheinen.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert

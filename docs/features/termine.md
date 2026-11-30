@@ -76,6 +76,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `appointment-briefing-lifecycle` | `preparation-after-change` | Terminänderung: Zeit- und Ortsänderung macht die Vorbereitung zur persönlichen Handlung | logic | — |
 | `appointment-briefing-lifecycle` | `dashboard-briefing-status` | Dashboard-Briefing: Auftrag, Entscheidung und Freigabe | logic | — |
 | `appointment-briefing-lifecycle` | `appointment-dashboard-contact` | Termin-Fokus: Telefon hat Vorrang vor E-Mail | logic | — |
+| `appointment-briefing-lifecycle` | `appointment-dashboard-key-points` | Termin-Fokus: markierte Stichpunkte und Dauer des Beitrags | logic | — |
 | `appointment-briefing-lifecycle` | `appointment-dashboard-focus` | Termin-Fokus: Größe, Abfahrt und laufender Termin | logic | — |
 | `appointment-briefing-lifecycle` | `office-debrief-inbox` | Nachbereitung: Zusagen priorisieren und Quelle anzeigen | logic | — |
 | `appointment-briefing-lifecycle` | `today-priorities` | Heute zuerst: Rangfolge und Berliner Tagesgrenzen | logic | — |
@@ -256,7 +257,7 @@ Stellt Termine in Monats-, Wochen- und Tagesansicht dar, inklusive Quellen, Koll
 - Keine.
 
 ### `calendar.create-appointment` — Termin anlegen
-Legt Termine mit Zeitraum, Ort, Kategorie, Kontakten, Gästen und Vorbereitungsbezug an. Beim Anlegen und Bearbeiten lässt sich eine Ansprechperson für die ausführliche Dashboard-Darstellung hinterlegen. Ohne Auswahl gilt das eigene Büro.
+Legt Termine mit Zeitraum, Ort, Kategorie, Kontakten, Gästen und Vorbereitungsbezug an. Beim Anlegen und Bearbeiten lässt sich eine Ansprechperson für die ausführliche Dashboard-Darstellung hinterlegen. Ohne Auswahl gilt das eigene Büro. Beim Anlegen und Bearbeiten stehen Beitragstyp, Dauer, Dresscode und bis zu fünf einzeln markierbare Stichpunkte für das Dashboard zur Verfügung.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -281,6 +282,8 @@ Legt Termine mit Zeitraum, Ort, Kategorie, Kontakten, Gästen und Vorbereitungsb
 **Nachweise im Quellcode**
 
 - src/features/appointments/components/DashboardContactField.tsx
+- src/features/appointments/components/DashboardFocusContentFields.tsx
+- supabase/migrations/20261130190000_appointment_dashboard_content.sql
 - supabase/migrations/20261130180000_appointment_dashboard_contact.sql
 - src/features/appointments/components/CreateAppointmentDialog.tsx
 - src/pages/Index.tsx

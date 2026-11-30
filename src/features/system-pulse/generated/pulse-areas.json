@@ -342,6 +342,10 @@
               "label": "Termin-Fokus: Telefon hat Vorrang vor E-Mail"
             },
             {
+              "id": "appointment-dashboard-key-points",
+              "label": "Termin-Fokus: markierte Stichpunkte und Dauer des Beitrags"
+            },
+            {
               "id": "appointment-dashboard-focus",
               "label": "Termin-Fokus: Größe, Abfahrt und laufender Termin"
             },

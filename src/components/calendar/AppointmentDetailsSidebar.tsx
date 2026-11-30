@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { DashboardContactField } from "@/features/appointments/components/DashboardContactField";
-import { focusModes, focusModeLabels } from "@/features/appointments/dashboardFocus";
+import { DashboardFocusContentFields } from "@/features/appointments/components/DashboardFocusContentFields";
+import { dressCodeOptions, focusModes, focusModeLabels, readDashboardKeyPoints, type DashboardFocusContent } from "@/features/appointments/dashboardFocus";
 import { useTenant } from "@/hooks/useTenant";
 import { Link } from "react-router-dom";
 import { caseSourceHref } from "@/features/cases/items/appointmentLink";
@@ -66,15 +67,15 @@ export function AppointmentDetailsSidebar({
   const reportedLocation = reportedChange?.newLocation?.trim() || null;
   const [isDeleting, setIsDeleting] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
-  const [focusEdits, setFocusEdits] = useState<{
-    dashboard_contact_id?: string | null; dashboard_focus?: string | null; travel_minutes?: number | null; dashboard_contribution?: string | null;
+  const [focusEdits, setFocusEdits] = useState<DashboardFocusContent & {
+    dashboard_contact_id?: string | null; dashboard_focus?: string | null; travel_minutes?: number | null;
   }>({});
   const focusSettings = useQuery({
     queryKey: ["calendar-focus-settings", currentTenant?.id, appointment?.id],
     enabled: open && isEditing && !!appointment?.id && !appointment.id.startsWith("external-") && !!currentTenant?.id,
     retry: false,
     queryFn: async () => {
-      const { data, error } = await supabase.from("appointments").select("dashboard_focus,travel_minutes,dashboard_contribution,dashboard_contact_id")
+      const { data, error } = await supabase.from("appointments").select("dashboard_focus,travel_minutes,dashboard_contribution,dashboard_contact_id,dashboard_contribution_minutes,dashboard_dress_code,dashboard_key_points")
         .eq("tenant_id", currentTenant!.id).eq("id", appointment!.id).maybeSingle();
       if (error) throw error;
       return data;
@@ -691,13 +692,13 @@ export function AppointmentDetailsSidebar({
                     }
                   }} />
               </label>
-              <label className="col-span-2 space-y-1 text-sm">
-                <span>Beitrag beim Termin</span>
-                <Input maxLength={200} value={focusValues.dashboard_contribution ?? ""} onChange={event => {
-                  const value = event.target.value;
-                  setFocusEdits(previous => ({ ...previous, dashboard_contribution: value || null }));
-                }} />
-              </label>
+              <div className="col-span-2">
+                <DashboardFocusContentFields value={{
+                  ...focusValues,
+                  dashboard_dress_code: dressCodeOptions.find(option => option === focusValues.dashboard_dress_code),
+                  dashboard_key_points: readDashboardKeyPoints(focusValues.dashboard_key_points),
+                }} onChange={patch => setFocusEdits(previous => ({ ...previous, ...patch }))} />
+              </div>
               <div className="col-span-2">
                 <DashboardContactField value={focusValues.dashboard_contact_id}
                   onChange={contactId => setFocusEdits(previous => ({ ...previous, dashboard_contact_id: contactId }))} />
