@@ -293,7 +293,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `events.legacy-rsvp` — Legacy-Einladungslinks (veraltet)
 - `cases.legacy-routes` — Legacy-Vorgangsrouten (veraltet)
 
-## Funktionen mit Einschränkungen oder offenen Punkten (142)
+## Funktionen mit Einschränkungen oder offenen Punkten (143)
 
 ### `mywork.dashboard`
 
@@ -955,6 +955,16 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 - Ein grüner Lauf bestätigt nur den angezeigten Prüfumfang; die Läufe wurden hier nicht gegen ein Backend ausgeführt.
 - Fehlercode, Details und Hinweis stammen aus der tatsächlich fehlgeschlagenen Operation; ein Befund ohne diese Zuordnung bleibt offen.
+
+### `admin.test-data`
+
+- Die Laufakte liegt im Browser-Speicher des anlegenden Kontos. Wird der Browser-Speicher gelöscht, bleiben die markierten Datensätze bestehen und sind nicht mehr über die Seite auffindbar.
+- Chat/Matrix, Wissen, externe News, Karten, Wahldaten, Personal und Verwaltungsstammdaten werden bewusst nicht befüllt; diese Daten sind extern, auditgeschützt oder keine frei löschbaren Demo-Daten.
+- Das Anlegen und Löschen wurde mit Unit-Tests und Typprüfung, nicht gegen ein laufendes Backend geprüft. RLS-Rechte und Trigger können einzelne Bereiche in einer Umgebung abweisen; die Seite zeigt den Fehler und behält bereits angelegte Zeilen zum Aufräumen.
+- Die Sammelaktion legt nur fehlende Bereiche an. Ein bereits befüllter Bereich wird nicht dupliziert, sondern muss zuerst einzeln gelöscht werden.
+- Datenbank-Trigger erzeugen beim Anlegen In-App-Benachrichtigungen und beim Löschen Audit-Einträge. Benachrichtigungen haben im Client kein DELETE-Recht; die Seite entfernt sie über `purge_demo_notifications_office` (alle Konten des angegebenen Büros, ausschließlich IDs des Laufs) mit Trockenlauf und Nachkontrolle. Audit-Einträge bleiben erhalten. Die Rollen-, Büro- und Kontogrenze ist im SQL-Test `supabase/tests/demo_notification_cleanup.sql` beschrieben, in dieser Sitzung aber nicht gegen ein laufendes Backend ausgeführt; die Unit-Tests prüfen Client-Aufruf, Stapelung und Abbruch bei zurückbleibenden Meldungen mit einer Attrappe. Die Zustellunterdrückung hängt an der reservierten Demo-ID-Domain; sie ist mit Unit-Tests und Typprüfung, nicht gegen ein laufendes Backend geprüft.
+- Vor dem Einsatz in einem produktiven Büro die Testdaten in einem separaten Testbüro anlegen und die bereichsweisen Löschläufe prüfen.
+- Die lokale Laufakte ist kein serverseitiger Audit-Trail; für eine dauerhafte Testumgebung wäre eine serverseitige Zuordnung nötig. Die Benachrichtigungs-RPC begrenzt den Aufräumweg auf das angemeldete Konto und das angegebene Büro, ersetzt aber keine serverseitige Laufakte. Die Zustellunterdrückung greift nur für Zeilen aus der Testdaten-Seite; von Hand angelegte Demo-Zeilen mit normalen IDs lösen weiterhin echte Zustellungen aus. Der büroweite Weg löscht Meldungen anderer Konten und sollte in einem Testbüro mit mindestens zwei Konten geprüft werden.
 
 ### `admin.feature-catalog`
 

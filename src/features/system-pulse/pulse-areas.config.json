@@ -127,7 +127,7 @@
       "id": "security",
       "title": "Zugriffsschutz",
       "primaryTags": ["permissions"],
-      "scenarioIds": ["access-boundaries"]
+      "scenarioIds": ["access-boundaries", "test-data-lifecycle"]
     }
   ]
 }

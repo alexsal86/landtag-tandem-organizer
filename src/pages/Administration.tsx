@@ -73,6 +73,7 @@ const UserRolesManager = lazy(() => import("@/components/administration/UserRole
 const OfficeSocialMediaSettings = lazy(() => import("@/components/administration/OfficeSocialMediaSettings").then(module => ({ default: module.OfficeSocialMediaSettings })));
 const CelebrationSettingsCard = lazy(() => import("@/components/administration/CelebrationSettingsCard").then(module => ({ default: module.CelebrationSettingsCard })));
 const SelftestView = lazy(() => import("@/features/selftest/components/SelftestView").then(module => ({ default: module.SelftestView })));
+const TestDataView = lazy(() => import("@/features/test-data/TestDataView").then(module => ({ default: module.TestDataView })));
 const PerformanceDashboard = lazy(() => import("@/components/administration/PerformanceDashboard").then(module => ({ default: module.PerformanceDashboard })));
 const FeatureCatalogView = lazy(() => import("@/features/feature-catalog/FeatureCatalogView").then(module => ({ default: module.FeatureCatalogView })));
 const SecurityCockpit = lazy(() => import("@/components/administration/SecurityCockpit").then(module => ({ default: module.SecurityCockpit })));
@@ -235,6 +236,7 @@ export default function Administration(): React.JSX.Element | null {
           return <PerformanceDashboard />;
         case "expense": return <ExpenseManagement />;
         case "selftest": return <SelftestView />;
+        case "testdata": return <TestDataView />;
         default: return <GeneralSettings />;
       }
     }

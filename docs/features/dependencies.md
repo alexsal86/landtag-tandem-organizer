@@ -436,30 +436,36 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 
 | Tabelle | Bereiche |
 |---|---|
-| `tasks` | arbeitsbereich, aufgaben, automation, dokumente, entscheidungen, mitarbeit, organisation, schnittstellen, termine, vorgaenge, wissen |
+| `tasks` | arbeitsbereich, aufgaben, automation, dokumente, entscheidungen, mitarbeit, organisation, schnittstellen, termine, verwaltung, vorgaenge, wissen |
 | `notifications` | arbeitsbereich, aufgaben, entscheidungen, schnittstellen, termine, verwaltung, vorgaenge, wissen |
 | `case_items` | arbeitsbereich, automation, mitarbeit, organisation, termine, verwaltung, vorgaenge |
 | `email_logs` | dokumente, entscheidungen, kommunikation, schnittstellen, termine, veranstaltungen |
 | `topics` | dokumente, kontakte, mitarbeit, organisation, vorgaenge, wissen |
+| `appointments` | arbeitsbereich, schnittstellen, termine, verwaltung, vorgaenge |
 | `contacts` | arbeitsbereich, dokumente, kontakte, schnittstellen, verwaltung |
+| `documents` | aufgaben, dokumente, organisation, verwaltung, vorgaenge |
+| `letters` | arbeitsbereich, dokumente, schnittstellen, verwaltung, vorgaenge |
 | `profiles` | arbeitsbereich, aufgaben, entscheidungen, verwaltung, wissen |
-| `appointments` | arbeitsbereich, schnittstellen, termine, vorgaenge |
-| `documents` | aufgaben, dokumente, organisation, vorgaenge |
-| `letters` | arbeitsbereich, dokumente, schnittstellen, vorgaenge |
 | `press_releases` | arbeitsbereich, kommunikation, schnittstellen, verwaltung |
+| `task_decisions` | aufgaben, entscheidungen, verwaltung, vorgaenge |
 | `annual_task_completions` | aufgaben, automation, mitarbeit |
 | `annual_tasks` | aufgaben, automation, mitarbeit |
 | `appointment_preparations` | arbeitsbereich, schnittstellen, termine |
 | `audit_log_entries` | kontakte, verwaltung, vorgaenge |
 | `bulk_action_audit` | aufgaben, kontakte, verwaltung |
+| `case_files` | arbeitsbereich, verwaltung, vorgaenge |
 | `case_item_timeline` | aufgaben, verwaltung, vorgaenge |
 | `external_events` | arbeitsbereich, schnittstellen, termine |
+| `meeting_agenda_items` | organisation, termine, verwaltung |
+| `meetings` | organisation, termine, verwaltung |
 | `notification_types` | arbeitsbereich, entscheidungen, vorgaenge |
 | `push_subscriptions` | arbeitsbereich, schnittstellen, verwaltung |
+| `quick_notes` | arbeitsbereich, schnittstellen, verwaltung |
 | `regions` | kontakte, mitarbeit, organisation |
 | `routine_package_runs` | aufgaben, automation, mitarbeit |
 | `routine_package_steps` | aufgaben, automation, mitarbeit |
-| `task_decisions` | aufgaben, entscheidungen, vorgaenge |
+| `social_content_items` | arbeitsbereich, kommunikation, verwaltung |
+| `task_decision_participants` | aufgaben, entscheidungen, verwaltung |
 | `topic_module_settings` | organisation, vorgaenge, wissen |
 | `appointment_categories` | termine, verwaltung |
 | `appointment_contacts` | arbeitsbereich, termine |
@@ -469,9 +475,9 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `case_file_contacts` | arbeitsbereich, vorgaenge |
 | `case_file_documents` | dokumente, vorgaenge |
 | `case_file_tasks` | aufgaben, vorgaenge |
-| `case_files` | arbeitsbereich, vorgaenge |
 | `case_item_topics` | organisation, vorgaenge |
 | `committees` | mitarbeit, organisation |
+| `contact_activities` | kontakte, verwaltung |
 | `dashboard_decision_nudges` | aufgaben, entscheidungen |
 | `document_categories` | dokumente, verwaltung |
 | `document_contacts` | dokumente, kontakte |
@@ -479,12 +485,16 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `election_history_mandates` | vorgaenge, wahl |
 | `email_templates` | schnittstellen, verwaltung |
 | `employee_responsibilities` | mitarbeit, organisation |
+| `event_planning_checklist_items` | veranstaltungen, verwaltung |
+| `event_planning_contacts` | veranstaltungen, verwaltung |
+| `event_planning_dates` | veranstaltungen, verwaltung |
+| `event_planning_speakers` | veranstaltungen, verwaltung |
+| `event_plannings` | veranstaltungen, verwaltung |
 | `field_permissions` | kontakte, verwaltung |
 | `gdpr_requests` | kontakte, verwaltung |
 | `knowledge_question_topics` | organisation, wissen |
 | `map_layers` | kontakte, wahl |
-| `meeting_agenda_items` | organisation, termine |
-| `meetings` | organisation, termine |
+| `meeting_participants` | organisation, verwaltung |
 | `message_confirmations` | arbeitsbereich, kommunikation |
 | `mobile_push_tokens` | arbeitsbereich, schnittstellen |
 | `news_articles` | kommunikation, verwaltung |
@@ -497,18 +507,22 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `poll_time_slots` | termine, veranstaltungen |
 | `protocol_sessions` | organisation, wahl |
 | `protocol_speeches` | organisation, wahl |
-| `quick_notes` | arbeitsbereich, schnittstellen |
 | `scheduled_emails` | automation, schnittstellen |
 | `sender_information` | dokumente, verwaltung |
 | `social_assets` | kommunikation, schnittstellen |
-| `social_content_items` | arbeitsbereich, kommunikation |
+| `social_content_channels` | kommunikation, verwaltung |
+| `social_content_item_channels` | kommunikation, verwaltung |
+| `social_content_variants` | kommunikation, verwaltung |
 | `system_health` | schnittstellen, verwaltung |
 | `task_assignees` | arbeitsbereich, aufgaben |
 | `task_categories` | aufgaben, verwaltung |
-| `task_decision_participants` | aufgaben, entscheidungen |
+| `task_decision_responses` | entscheidungen, verwaltung |
 | `task_snoozes` | arbeitsbereich, aufgaben |
 | `task_statuses` | aufgaben, verwaltung |
+| `team_announcements` | kommunikation, verwaltung |
 | `tenants` | organisation, verwaltung |
+| `time_entries` | mitarbeit, verwaltung |
+| `topic_backlog` | kommunikation, verwaltung |
 | `user_notification_privacy` | arbeitsbereich, verwaltung |
 | `user_notification_settings` | arbeitsbereich, entscheidungen |
 | `user_sessions` | arbeitsbereich, verwaltung |

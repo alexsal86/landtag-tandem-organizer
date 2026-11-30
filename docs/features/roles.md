@@ -733,7 +733,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `cases.create` — Vorgang erfassen
 - `knowledge.ask` — Wissensfrage stellen
 
-### `admin` — 54 Funktionen
+### `admin` — 55 Funktionen
 
 - `tasks.templates` — Aufgabenvorlagen anwenden und pflegen
 - `tasks.annual` — Jahresaufgaben und Jahresabschluss
@@ -785,12 +785,13 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `admin.onboarding-login` — Onboarding-Folien und Login-Anpassung
 - `admin.templates-senders` — Administrative Vorlagen und Absenderdaten
 - `admin.selftest-center` — Selbsttest-Center
+- `admin.test-data` — Testdaten-Verwaltung
 - `election.districts-import` — Wahlkreise und Gebiete importieren
 - `election.representatives` — Abgeordnete und Parteiassoziationen importieren
 - `knowledge.review` — Wissensantwort prüfen und freigeben
 - `knowledge.management` — Wissensverwaltung
 
-### `superadmin` — 30 Funktionen
+### `superadmin` — 31 Funktionen
 
 - `decisions.notification-metrics` — Wirkung der Entscheidungs-Meldungen messen
 - `appointments.debrief` — Nachbereitung und Büro-Feedback
@@ -806,6 +807,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `admin.performance` — Performance- und Größen-Dashboard
 - `admin.tenants` — Mandantenverwaltung
 - `admin.users-sessions` — Benutzer, MFA und Sitzungen
+- `admin.test-data` — Testdaten-Verwaltung
 - `admin.feature-catalog` — Funktionskatalog und Inventarisierung
 - `parlis.ministry-history` — Ministerien-Historie seit 1952 nachschlagen und pflegen
 - `election.research-workbench` — Analyse-Workbench und Kommunalpanel
@@ -896,6 +898,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `admin.system-pulse` | `admin`, `superadmin` |
 | `admin.templates-senders` | `admin`, `bueroleitung` |
 | `admin.tenants` | `superadmin`, `admin` |
+| `admin.test-data` | `admin`, `superadmin` |
 | `admin.users-sessions` | `admin`, `superadmin`, `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `admin.workspace` | `admin`, `bueroleitung`, `superadmin` |
 | `annotations.create` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |

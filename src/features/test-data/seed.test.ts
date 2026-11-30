@@ -1,0 +1,570 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { DEMO_AREAS, DEMO_PREFIX, isDemoEntityId } from "./catalog";
+
+type Row = Record<string, any>;
+type DbError = { message: string; code?: string } | null;
+type Filter = [string, unknown];
+type Operation = {
+  kind: "insert" | "update" | "delete" | "upload" | "remove" | "rpc";
+  table?: string;
+  id?: string;
+  path?: string;
+  name?: string;
+  args?: Row;
+  payload?: Row;
+  failed?: boolean;
+};
+
+const fake = vi.hoisted(() => {
+  const tables = new Map<string, Row[]>();
+  const storage = new Map<string, { bucket: string; path: string }>();
+  const operations: Operation[] = [];
+  const insertFailures = new Map<string, string>();
+  const deleteFailures = new Map<string, string>();
+  const uploadFailures = new Map<string, string>();
+  const removeFailures = new Map<string, string>();
+  const rpcFailures = new Map<string, string>();
+  let sequence = 0;
+  let authUserId = "";
+  // Simuliert eine Meldung, die die Nachkontrolle nach dem Löschen noch findet.
+  let leftoverAfterPurge: number | null = null;
+  let purgesDone = 0;
+  const nextId = () => `00000000-0000-4000-8000-${String(++sequence).padStart(12, "0")}`;
+
+  const table = (name: string): Row[] => {
+    if (!tables.has(name)) tables.set(name, []);
+    return tables.get(name)!;
+  };
+  const matches = (row: Row, filters: Filter[]): boolean => filters.every(([column, value]) => row[column] === value);
+
+  class Query {
+    private filters: Filter[] = [];
+    constructor(
+      private readonly tableName: string,
+      private readonly mode: "insert" | "select" | "update" | "delete",
+      private readonly payload?: Row | Row[],
+    ) {}
+
+    eq(column: string, value: unknown): this {
+      this.filters.push([column, value]);
+      return this;
+    }
+
+    select(): this {
+      return this;
+    }
+
+    single(): Promise<{ data: Row | null; error: DbError }> {
+      return this.run(true);
+    }
+
+    maybeSingle(): Promise<{ data: Row | null; error: DbError }> {
+      return this.run(true);
+    }
+
+    then(onFulfilled: any, onRejected: any) {
+      return this.run(false).then(onFulfilled, onRejected);
+    }
+
+    private async run(single: boolean): Promise<{ data: Row | Row[] | null; error: DbError }> {
+      if (this.mode === "insert") {
+        const failure = insertFailures.get(this.tableName);
+        if (failure) {
+          operations.push({ kind: "insert", table: this.tableName, failed: true });
+          return { data: null, error: { message: failure } };
+        }
+        const values = Array.isArray(this.payload) ? this.payload : [this.payload ?? {}];
+        const inserted = values.map((value) => {
+          const row = { id: nextId(), ...value };
+          table(this.tableName).push(row);
+          operations.push({ kind: "insert", table: this.tableName, id: row.id });
+          return row;
+        });
+        return { data: single ? inserted[0] ?? null : inserted, error: null };
+      }
+
+      if (this.mode === "select") {
+        const rows = table(this.tableName).filter((row) => matches(row, this.filters));
+        return { data: single ? rows[0] ?? null : rows, error: null };
+      }
+
+      if (this.mode === "update") {
+        const rows = table(this.tableName).filter((row) => matches(row, this.filters));
+        for (const row of rows) {
+          Object.assign(row, this.payload as Row);
+          operations.push({ kind: "update", table: this.tableName, id: row.id, payload: this.payload as Row });
+        }
+        return { data: null, error: null };
+      }
+
+      const rows = table(this.tableName).filter((row) => matches(row, this.filters));
+      const failed = rows.find((row) => deleteFailures.has(`${this.tableName}:${row.id}`));
+      if (failed) {
+        operations.push({ kind: "delete", table: this.tableName, id: failed.id, failed: true });
+        return { data: null, error: { message: deleteFailures.get(`${this.tableName}:${failed.id}`)! } };
+      }
+      const remove = new Set(rows.map((row) => row.id));
+      tables.set(this.tableName, table(this.tableName).filter((row) => !remove.has(row.id)));
+      for (const row of rows) operations.push({ kind: "delete", table: this.tableName, id: row.id });
+      return { data: null, error: null };
+    }
+  }
+
+  const supabase = {
+    from: (name: string) => ({
+      insert: (values: Row | Row[]) => new Query(name, "insert", values),
+      select: () => new Query(name, "select"),
+      update: (values: Row) => new Query(name, "update", values),
+      delete: () => new Query(name, "delete"),
+    }),
+    rpc: async (name: string, args: Row) => {
+      const failure = rpcFailures.get(name);
+      operations.push({ kind: "rpc", name, args, failed: Boolean(failure) });
+      if (failure) return { data: null, error: { message: failure } };
+      if (name === "purge_quick_note_with_links") {
+        const id = args.p_note_id;
+        tables.set("quick_notes", table("quick_notes").filter((row) => !(row.id === id && row.deleted_at)));
+      }
+      if (name === "withdraw_decision_response") {
+        tables.set("task_decision_responses", table("task_decision_responses").filter((row) => !(
+          row.decision_id === args._decision_id && row.participant_id === args._participant_id
+        )));
+      }
+      const referencesEntity = (row: Row, entityIds: Set<string>) => Boolean(row.data)
+        && typeof row.data === "object"
+        && Object.values(row.data as Row).some((value) => typeof value === "string" && entityIds.has(value));
+      if (name === "count_demo_notifications") {
+        const officeWide = args.p_office_wide !== false;
+        const entityIds = new Set((args.p_entity_ids as string[]) ?? []);
+        // Nach dem ersten Löschen meldet die Nachkontrolle den simulierten Rest.
+        if (leftoverAfterPurge !== null && purgesDone > 0) return { data: leftoverAfterPurge, error: null };
+        const count = table("notifications").filter((row) => (officeWide || row.user_id === authUserId)
+          && (row.tenant_id === args.p_tenant_id || row.tenant_id === null)
+          && referencesEntity(row, entityIds)).length;
+        return { data: count, error: null };
+      }
+      if (name === "purge_demo_notifications_office" || name === "purge_demo_notifications") {
+        const officeWide = name === "purge_demo_notifications_office";
+        const entityIds = new Set((args.p_entity_ids as string[]) ?? []);
+        const before = table("notifications").length;
+        tables.set("notifications", table("notifications").filter((row) => {
+          if (!officeWide && row.user_id !== authUserId) return true;
+          if (row.tenant_id !== args.p_tenant_id && row.tenant_id !== null) return true;
+          return !referencesEntity(row, entityIds);
+        }));
+        purgesDone += 1;
+        return { data: before - table("notifications").length, error: null };
+      }
+      return { data: null, error: null };
+    },
+    storage: {
+      from: (bucket: string) => ({
+        upload: async (path: string, _blob: Blob) => {
+          const failure = uploadFailures.get(`${bucket}:${path}`);
+          operations.push({ kind: "upload", path, failed: Boolean(failure) });
+          if (failure) return { error: { message: failure } };
+          storage.set(`${bucket}:${path}`, { bucket, path });
+          return { error: null };
+        },
+        remove: async (paths: string[]) => {
+          for (const path of paths) {
+            const failure = removeFailures.get(`${bucket}:${path}`);
+            operations.push({ kind: "remove", path, failed: Boolean(failure) });
+            if (failure) return { error: { message: failure } };
+            storage.delete(`${bucket}:${path}`);
+          }
+          return { error: null };
+        },
+      }),
+    },
+  };
+
+  return {
+    supabase,
+    operations,
+    reset(userId: string) {
+      tables.clear();
+      storage.clear();
+      operations.length = 0;
+      insertFailures.clear();
+      deleteFailures.clear();
+      uploadFailures.clear();
+      removeFailures.clear();
+      rpcFailures.clear();
+      sequence = 0;
+      authUserId = userId;
+      leftoverAfterPurge = null;
+      purgesDone = 0;
+      tables.set("profiles", [{ id: "profile-1", user_id: userId }]);
+    },
+    rows: (name: string) => [...table(name)],
+    addRow(name: string, row: Row) {
+      const stored = { id: nextId(), ...row };
+      table(name).push(stored);
+      return stored.id;
+    },
+    removeRow(name: string, id: string) {
+      tables.set(name, table(name).filter((row) => row.id !== id));
+    },
+    totalRows: () => [...tables.entries()].filter(([name]) => name !== "profiles").reduce((sum, [, rows]) => sum + rows.length, 0),
+    storagePaths: () => [...storage.values()].map((entry) => `${entry.bucket}/${entry.path}`),
+    failInsert: (tableName: string, message: string) => insertFailures.set(tableName, message),
+    failDelete: (tableName: string, id: string, message: string) => deleteFailures.set(`${tableName}:${id}`, message),
+    failUpload: (bucket: string, path: string, message: string) => uploadFailures.set(`${bucket}:${path}`, message),
+    failRemove: (bucket: string, path: string, message: string) => removeFailures.set(`${bucket}:${path}`, message),
+    failRpc: (name: string, message: string) => rpcFailures.set(name, message),
+    leaveNotificationAfterPurge(count: number) {
+      leftoverAfterPurge = count;
+    },
+    clearFailures() {
+      insertFailures.clear();
+      deleteFailures.clear();
+      uploadFailures.clear();
+      removeFailures.clear();
+      rpcFailures.clear();
+    },
+  };
+});
+
+vi.mock("@/integrations/supabase/client", () => ({ supabase: fake.supabase }));
+
+import {
+  cleanupAllDemoData,
+  cleanupDemoArea,
+  cleanupDemoRun,
+  seedDemoArea,
+} from "./seed";
+import { readDemoRuns } from "./runStore";
+
+const TENANT = "tenant-1";
+const USER = "user-1";
+
+describe("Testdaten-Seeds und Aufräumen", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    fake.reset(USER);
+  });
+
+  it("legt alle 14 Bereiche an und zeichnet jede erzeugte Zeile auf", async () => {
+    for (const area of DEMO_AREAS) await seedDemoArea(area.id, { tenantId: TENANT, userId: USER });
+
+    const runs = readDemoRuns(TENANT, USER);
+    expect(runs.map((run) => run.areaId).sort()).toEqual(DEMO_AREAS.map((area) => area.id).sort());
+    expect(runs.every((run) => run.tenantId === TENANT && run.userId === USER)).toBe(true);
+    expect(runs.every((run) => run.records.length > 0)).toBe(true);
+    const tracked = runs.flatMap((run) => run.records);
+    expect(new Set(tracked.map((record) => `${record.table}:${record.id}`)).size).toBe(tracked.length);
+    expect(tracked).toHaveLength(fake.totalRows());
+    // Jede Demo-Zeile trägt eine ID aus dem reservierten Bereich; nur daran
+    // unterdrücken die Zustell-Trigger echte Push- und E-Mail-Zustellungen.
+    expect(tracked.every((record) => isDemoEntityId(record.id))).toBe(true);
+    expect(fake.rows("tasks").every((row) => isDemoEntityId(row.id))).toBe(true);
+    expect(tracked.some((record) => record.table === "documents")).toBe(true);
+    expect(fake.rows("contacts")).toHaveLength(6);
+    expect(fake.rows("contact_activities")).toHaveLength(4);
+    expect(fake.rows("tasks")).toHaveLength(9);
+    expect(fake.rows("task_decisions")).toHaveLength(4);
+    expect(fake.rows("quick_notes")).toHaveLength(6);
+    expect(fake.rows("expenses")).toHaveLength(4);
+    expect(fake.rows("social_content_items")).toHaveLength(2);
+    const contacts = fake.rows("contacts");
+    expect(contacts.some((row) => row.name === `${DEMO_PREFIX}Dr. Marlene Weber`)).toBe(true);
+    expect(contacts.some((row) => row.category === "media")).toBe(true);
+    expect(contacts.some((row) => row.category === "government")).toBe(true);
+    expect(fake.rows("quick_notes").every((row) => row.category !== "press")).toBe(true);
+    expect(fake.rows("team_announcements").every((row) => row.priority !== "important")).toBe(true);
+    expect(fake.rows("social_content_items").every((row) => row.content_pillar === "informieren")).toBe(true);
+  });
+
+  it("entfernt nach einem vollständigen Lauf alle Zeilen, Dateien und die Laufakte", async () => {
+    for (const area of DEMO_AREAS) await seedDemoArea(area.id, { tenantId: TENANT, userId: USER });
+    const tracked = readDemoRuns(TENANT, USER).flatMap((run) => run.records);
+    const tables = new Set(tracked.map((record) => record.table));
+
+    const result = await cleanupAllDemoData({ tenantId: TENANT, userId: USER });
+
+    expect(result).toMatchObject({ ok: true, remainingRecords: 0, remainingFiles: 0, errors: [] });
+    expect(result.removedRecords).toBe(tracked.length);
+    expect(readDemoRuns(TENANT, USER)).toEqual([]);
+    expect(fake.storagePaths()).toEqual([]);
+    for (const name of tables) expect(fake.rows(name), name).toEqual([]);
+  });
+
+  it("löscht Unteraufgaben in umgekehrter Anlage-Reihenfolge", async () => {
+    await seedDemoArea("tasks", { tenantId: TENANT, userId: USER });
+    const taskIds = readDemoRuns(TENANT, USER)[0].records
+      .filter((record) => record.table === "tasks")
+      .map((record) => record.id);
+
+    await cleanupDemoArea("tasks", { tenantId: TENANT, userId: USER });
+
+    const deleted = fake.operations
+      .filter((operation) => operation.kind === "delete" && operation.table === "tasks" && !operation.failed)
+      .map((operation) => operation.id);
+    expect(deleted).toEqual([...taskIds].reverse());
+  });
+
+  it("legt Dokumentdateien im Benutzerordner ab und entfernt sie vor den Metadaten", async () => {
+    await seedDemoArea("documents", { tenantId: TENANT, userId: USER });
+    const run = readDemoRuns(TENANT, USER)[0];
+    const uploads = fake.operations.filter((operation) => operation.kind === "upload" && !operation.failed);
+    expect(uploads).toHaveLength(3);
+    for (const upload of uploads) {
+      expect(upload.path).toMatch(new RegExp(`^${USER}/demo-data/${run.runId}/`));
+      expect(fake.storagePaths()).toContain(`documents/${upload.path}`);
+    }
+
+    await cleanupDemoArea("documents", { tenantId: TENANT, userId: USER });
+
+    const removeIndexes = fake.operations
+      .map((operation, index) => ({ operation, index }))
+      .filter(({ operation }) => operation.kind === "remove");
+    const deleteIndexes = fake.operations
+      .map((operation, index) => ({ operation, index }))
+      .filter(({ operation }) => operation.kind === "delete" && operation.table === "documents");
+    expect(removeIndexes).toHaveLength(3);
+    expect(deleteIndexes).toHaveLength(3);
+    expect(Math.max(...removeIndexes.map(({ index }) => index))).toBeLessThan(Math.min(...deleteIndexes.map(({ index }) => index)));
+    expect(fake.storagePaths()).toEqual([]);
+  });
+
+  it("nutzt für Notizen den Papierkorb und die Purge-RPC statt eines direkten DELETE", async () => {
+    await seedDemoArea("notes", { tenantId: TENANT, userId: USER });
+    const ids = readDemoRuns(TENANT, USER)[0].records.map((record) => record.id);
+
+    const result = await cleanupDemoArea("notes", { tenantId: TENANT, userId: USER });
+
+    expect(result.ok).toBe(true);
+    expect(fake.operations.filter((operation) => operation.kind === "update" && operation.table === "quick_notes")).toHaveLength(ids.length);
+    expect(fake.operations.filter((operation) => operation.kind === "rpc" && operation.name === "purge_quick_note_with_links")).toHaveLength(ids.length);
+    expect(fake.operations.some((operation) => operation.kind === "delete" && operation.table === "quick_notes")).toBe(false);
+    expect(fake.rows("quick_notes")).toEqual([]);
+  });
+
+  it("nimmt Entscheidungsstimmen über withdraw_decision_response zurück", async () => {
+    await seedDemoArea("decisions", { tenantId: TENANT, userId: USER });
+    const response = fake.rows("task_decision_responses")[0];
+    expect(response).toBeTruthy();
+
+    const result = await cleanupDemoArea("decisions", { tenantId: TENANT, userId: USER });
+
+    expect(result.ok).toBe(true);
+    const withdraw = fake.operations.filter((operation) => operation.kind === "rpc" && operation.name === "withdraw_decision_response");
+    expect(withdraw).toHaveLength(1);
+    expect(withdraw[0].args).toEqual({ _decision_id: response.decision_id, _participant_id: response.participant_id });
+    expect(fake.operations.some((operation) => operation.kind === "delete" && operation.table === "task_decision_responses")).toBe(false);
+    expect(fake.rows("task_decision_responses")).toEqual([]);
+  });
+
+  it("entfernt trigger-erzeugte Benachrichtigungen des Laufs vor den Fachzeilen", async () => {
+    await seedDemoArea("tasks", { tenantId: TENANT, userId: USER });
+    const run = readDemoRuns(TENANT, USER)[0];
+    const taskIds = run.records.filter((record) => record.table === "tasks").map((record) => record.id);
+    expect(taskIds).toHaveLength(9);
+
+    const removedIds = [
+      fake.addRow("notifications", { tenant_id: TENANT, user_id: USER, data: { task_id: taskIds[0] } }),
+      fake.addRow("notifications", { tenant_id: TENANT, user_id: USER, data: { appointment_id: taskIds[1] } }),
+      fake.addRow("notifications", { tenant_id: TENANT, user_id: USER, data: { related_id: taskIds[2], kind: "task_created" } }),
+      // Legacy-Meldung ohne Büro-Stempel: bleibt über Konto und Lauf-ID erreichbar.
+      fake.addRow("notifications", { tenant_id: null, user_id: USER, data: { task_id: taskIds[3] } }),
+    ];
+    // Kollegin im selben Büro: gehört zum büroweiten Aufräumweg.
+    removedIds.push(fake.addRow("notifications", { tenant_id: TENANT, user_id: "user-2", data: { decision_id: taskIds[4] } }));
+    const keptIds = [
+      fake.addRow("notifications", { tenant_id: TENANT, user_id: USER, data: { task_id: "11111111-1111-4111-8111-111111111111" } }),
+      fake.addRow("notifications", { tenant_id: "tenant-2", user_id: USER, data: { task_id: taskIds[0] } }),
+    ];
+
+    const result = await cleanupDemoArea("tasks", { tenantId: TENANT, userId: USER });
+
+    expect(result).toMatchObject({ ok: true, foundNotifications: 5, removedNotifications: 5, remainingNotifications: 0, remainingRecords: 0 });
+    const previews = fake.operations.filter((operation) => operation.kind === "rpc" && operation.name === "count_demo_notifications");
+    expect(previews.map((preview) => preview.args?.p_office_wide)).toEqual([true, true]);
+    const purge = fake.operations.find((operation) => operation.kind === "rpc" && operation.name === "purge_demo_notifications_office");
+    expect(purge?.args).toEqual({ p_tenant_id: TENANT, p_entity_ids: taskIds });
+    const previewIndex = fake.operations.findIndex((operation) => operation.kind === "rpc" && operation.name === "count_demo_notifications");
+    expect(previewIndex).toBeGreaterThanOrEqual(0);
+    expect(previewIndex).toBeLessThan(fake.operations.indexOf(purge!));
+    const purgeIndex = fake.operations.findIndex((operation) => operation.kind === "rpc" && operation.name === "purge_demo_notifications_office");
+    const firstTaskDelete = fake.operations.findIndex((operation) => operation.kind === "delete" && operation.table === "tasks");
+    expect(purgeIndex).toBeGreaterThanOrEqual(0);
+    expect(purgeIndex).toBeLessThan(firstTaskDelete);
+    expect(fake.rows("notifications").map((row) => row.id)).toEqual(keptIds);
+    expect(fake.rows("notifications").some((row) => removedIds.includes(row.id))).toBe(false);
+    expect(fake.rows("tasks")).toEqual([]);
+    expect(readDemoRuns(TENANT, USER)).toEqual([]);
+  });
+
+  it("lässt bei einer fehlgeschlagenen Benachrichtigungs-RPC den Lauf unangetastet", async () => {
+    await seedDemoArea("tasks", { tenantId: TENANT, userId: USER });
+    const taskIds = readDemoRuns(TENANT, USER)[0].records
+      .filter((record) => record.table === "tasks")
+      .map((record) => record.id);
+    fake.addRow("notifications", { tenant_id: TENANT, user_id: USER, data: { task_id: taskIds[0] } });
+    fake.failRpc("purge_demo_notifications_office", "RLS verweigert den Aufräumweg");
+
+    const first = await cleanupDemoArea("tasks", { tenantId: TENANT, userId: USER });
+
+    expect(first).toMatchObject({ ok: false, removedRecords: 0, removedFiles: 0, foundNotifications: 1, removedNotifications: 0, remainingRecords: 9 });
+    expect(first.errors[0]).toContain("RLS verweigert den Aufräumweg");
+    expect(fake.rows("tasks")).toHaveLength(9);
+    expect(fake.rows("notifications")).toHaveLength(1);
+    expect(fake.operations.some((operation) => operation.kind === "delete" && operation.table === "tasks")).toBe(false);
+    expect(readDemoRuns(TENANT, USER)).toHaveLength(1);
+
+    fake.clearFailures();
+    const second = await cleanupDemoArea("tasks", { tenantId: TENANT, userId: USER });
+    expect(second).toMatchObject({ ok: true, removedNotifications: 1, remainingRecords: 0 });
+    expect(fake.rows("notifications")).toEqual([]);
+    expect(fake.rows("tasks")).toEqual([]);
+    expect(readDemoRuns(TENANT, USER)).toEqual([]);
+  });
+
+  it("teilt lange ID-Listen in begrenzte RPC-Aufrufe und summiert die Löschungen", async () => {
+    const notificationIds = Array.from({ length: 501 }, (_, index) => `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`);
+    fake.addRow("notifications", { tenant_id: TENANT, user_id: USER, data: { task_id: notificationIds[500] } });
+
+    const result = await cleanupDemoRun({
+      schemaVersion: 1,
+      runId: "run-batch",
+      tenantId: TENANT,
+      userId: USER,
+      areaId: "tasks",
+      createdAt: 0,
+      records: notificationIds.map((id) => ({ table: "tasks", id })),
+      storageObjects: [],
+    });
+
+    const purges = fake.operations.filter((operation) => operation.kind === "rpc" && operation.name === "purge_demo_notifications_office");
+    expect(purges.map((operation) => (operation.args?.p_entity_ids as string[]).length)).toEqual([500, 1]);
+    expect(result).toMatchObject({ ok: true, removedNotifications: 1, remainingRecords: 0 });
+    expect(fake.rows("notifications")).toEqual([]);
+  });
+
+  it("bricht ab, wenn die Nachkontrolle Meldungen findet, und lässt die Fachzeilen stehen", async () => {
+    await seedDemoArea("tasks", { tenantId: TENANT, userId: USER });
+    const taskIds = readDemoRuns(TENANT, USER)[0].records
+      .filter((record) => record.table === "tasks")
+      .map((record) => record.id);
+    fake.addRow("notifications", { tenant_id: TENANT, user_id: USER, data: { task_id: taskIds[0] } });
+    fake.leaveNotificationAfterPurge(1);
+
+    const result = await cleanupDemoArea("tasks", { tenantId: TENANT, userId: USER });
+
+    expect(result).toMatchObject({ ok: false, foundNotifications: 1, removedNotifications: 1, remainingNotifications: 1, remainingRecords: 9, remainingFiles: 0 });
+    expect(result.errors[0]).toContain("blieben nach dem Aufräumen");
+    expect(fake.rows("tasks")).toHaveLength(9);
+    expect(fake.operations.some((operation) => operation.kind === "delete" && operation.table === "tasks")).toBe(false);
+    expect(readDemoRuns(TENANT, USER)).toHaveLength(1);
+  });
+
+  it("behält bei einem Seed-Teilfehler die bereits aufgezeichneten Zeilen", async () => {
+    fake.failInsert("contact_activities", "RLS verweigert die Aktivität");
+
+    await expect(seedDemoArea("contacts", { tenantId: TENANT, userId: USER }))
+      .rejects.toThrow(/Kontakte & Netzwerk: contact_activities: RLS verweigert die Aktivität/);
+
+    const runs = readDemoRuns(TENANT, USER);
+    expect(runs).toHaveLength(1);
+    expect(runs[0].records).toHaveLength(6);
+    expect(runs[0].records.every((record) => record.table === "contacts")).toBe(true);
+    expect(fake.rows("contacts")).toHaveLength(6);
+    expect(fake.rows("contact_activities")).toEqual([]);
+    await expect(seedDemoArea("contacts", { tenantId: TENANT, userId: USER }))
+      .rejects.toThrow(/bereits Testdaten aufgezeichnet/);
+
+    const cleanup = await cleanupDemoArea("contacts", { tenantId: TENANT, userId: USER });
+    expect(cleanup.ok).toBe(true);
+    expect(fake.rows("contacts")).toEqual([]);
+  });
+
+  it("meldet einen blockierten Datensatz als Teilfehler und räumt ihn beim zweiten Lauf ab", async () => {
+    await seedDemoArea("contacts", { tenantId: TENANT, userId: USER });
+    const blocked = readDemoRuns(TENANT, USER)[0].records.find((record) => record.table === "contacts")!;
+    fake.failDelete("contacts", blocked.id, "Zeile ist gesperrt");
+
+    const first = await cleanupDemoArea("contacts", { tenantId: TENANT, userId: USER });
+
+    expect(first.ok).toBe(false);
+    expect(first.removedRecords).toBe(9);
+    expect(first.remainingRecords).toBe(1);
+    expect(first.errors[0]).toContain(`contacts/${blocked.id}`);
+    expect(first.errors[0]).toContain("Zeile ist gesperrt");
+    const remaining = readDemoRuns(TENANT, USER);
+    expect(remaining).toHaveLength(1);
+    expect(remaining[0].records).toEqual([blocked]);
+    expect(fake.rows("contacts")).toHaveLength(1);
+
+    fake.clearFailures();
+    const second = await cleanupDemoArea("contacts", { tenantId: TENANT, userId: USER });
+    expect(second).toMatchObject({ ok: true, removedRecords: 1, remainingRecords: 0 });
+    expect(readDemoRuns(TENANT, USER)).toEqual([]);
+  });
+
+  it("behält eine nicht entfernbare Datei als Rest und versucht sie erneut", async () => {
+    await seedDemoArea("documents", { tenantId: TENANT, userId: USER });
+    const run = readDemoRuns(TENANT, USER)[0];
+    const blocked = run.storageObjects[0];
+    fake.failRemove(blocked.bucket, blocked.path, "Storage verweigert");
+
+    const first = await cleanupDemoArea("documents", { tenantId: TENANT, userId: USER });
+
+    expect(first).toMatchObject({ ok: false, removedFiles: 2, remainingFiles: 1, remainingRecords: 0 });
+    expect(first.errors[0]).toContain(blocked.path);
+    expect(first.errors[0]).toContain("Storage verweigert");
+    expect(fake.storagePaths()).toEqual([`${blocked.bucket}/${blocked.path}`]);
+    expect(readDemoRuns(TENANT, USER)[0].storageObjects).toEqual([blocked]);
+
+    fake.clearFailures();
+    const second = await cleanupDemoArea("documents", { tenantId: TENANT, userId: USER });
+    expect(second).toMatchObject({ ok: true, removedFiles: 1, remainingFiles: 0 });
+    expect(fake.storagePaths()).toEqual([]);
+    expect(readDemoRuns(TENANT, USER)).toEqual([]);
+  });
+
+  it("überspringt eine bereits manuell entfernte Notiz", async () => {
+    await seedDemoArea("notes", { tenantId: TENANT, userId: USER });
+    const removedId = readDemoRuns(TENANT, USER)[0].records[0].id;
+    fake.removeRow("quick_notes", removedId);
+
+    const result = await cleanupDemoArea("notes", { tenantId: TENANT, userId: USER });
+
+    expect(result.ok).toBe(true);
+    expect(fake.rows("quick_notes")).toEqual([]);
+    expect(readDemoRuns(TENANT, USER)).toEqual([]);
+  });
+
+  it("öffnet eine archivierte Demo-Entscheidung für den Stimmen-Rückzug wieder", async () => {
+    await seedDemoArea("decisions", { tenantId: TENANT, userId: USER });
+    const response = fake.rows("task_decision_responses")[0];
+    const decision = fake.rows("task_decisions").find((row) => row.id === response.decision_id)!;
+    decision.status = "archived";
+
+    const result = await cleanupDemoArea("decisions", { tenantId: TENANT, userId: USER });
+
+    expect(result.ok).toBe(true);
+    const reopen = fake.operations.find((operation) => operation.kind === "update" && operation.table === "task_decisions");
+    expect(reopen?.payload).toEqual({ status: "open" });
+    expect(fake.operations.some((operation) => operation.kind === "rpc" && operation.name === "withdraw_decision_response")).toBe(true);
+    expect(fake.rows("task_decisions")).toEqual([]);
+  });
+
+  it("lässt eine Notiz bei einer fehlgeschlagenen RPC im Papierkorb und räumt sie später ab", async () => {
+    await seedDemoArea("notes", { tenantId: TENANT, userId: USER });
+    const noteIds = readDemoRuns(TENANT, USER)[0].records.map((record) => record.id);
+    fake.failRpc("purge_quick_note_with_links", "RPC nicht erreichbar");
+
+    const first = await cleanupDemoArea("notes", { tenantId: TENANT, userId: USER });
+
+    expect(first).toMatchObject({ ok: false, removedRecords: 0, remainingRecords: noteIds.length });
+    expect(fake.rows("quick_notes").every((row) => row.deleted_at)).toBe(true);
+    expect(readDemoRuns(TENANT, USER)).toHaveLength(1);
+
+    fake.clearFailures();
+    const second = await cleanupDemoArea("notes", { tenantId: TENANT, userId: USER });
+    expect(second).toMatchObject({ ok: true, remainingRecords: 0 });
+    expect(fake.rows("quick_notes")).toEqual([]);
+    expect(readDemoRuns(TENANT, USER)).toEqual([]);
+  });
+});

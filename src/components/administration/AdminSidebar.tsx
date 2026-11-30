@@ -92,6 +92,7 @@ export const adminMenuItems: AdminMenuItem[] = [
       { id: "gdpr", label: "DSGVO-Anfragen", icon: Shield },
       { id: "performance", label: "Performance", icon: Activity, superAdminOnly: true },
       { id: "selftest", label: "Selbsttest", icon: ClipboardCheck },
+      { id: "testdata", label: "Testdaten", icon: Database },
     ],
   },
   {

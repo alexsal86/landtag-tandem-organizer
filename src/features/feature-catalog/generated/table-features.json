@@ -257,6 +257,11 @@
   ],
   "appointments": [
     {
+      "id": "admin.test-data",
+      "name": "Testdaten-Verwaltung",
+      "area": "verwaltung"
+    },
+    {
       "id": "appointments.briefing",
       "name": "Terminbriefing erstellen",
       "area": "termine"
@@ -642,6 +647,11 @@
   ],
   "case_files": [
     {
+      "id": "admin.test-data",
+      "name": "Testdaten-Verwaltung",
+      "area": "verwaltung"
+    },
+    {
       "id": "casefiles.manage",
       "name": "Fallakte anlegen und führen",
       "area": "vorgaenge"
@@ -778,6 +788,11 @@
       "area": "verwaltung"
     },
     {
+      "id": "admin.test-data",
+      "name": "Testdaten-Verwaltung",
+      "area": "verwaltung"
+    },
+    {
       "id": "appointments.jour-fixe",
       "name": "Jour-fixe-Agende und Systempunkte",
       "area": "termine"
@@ -877,6 +892,11 @@
   ],
   "contact_activities": [
     {
+      "id": "admin.test-data",
+      "name": "Testdaten-Verwaltung",
+      "area": "verwaltung"
+    },
+    {
       "id": "contacts.activities",
       "name": "Kontaktaktivitäten und Anrufe",
       "area": "kontakte"
@@ -940,6 +960,11 @@
     {
       "id": "admin.gdpr",
       "name": "DSGVO-Löschanträge",
+      "area": "verwaltung"
+    },
+    {
+      "id": "admin.test-data",
+      "name": "Testdaten-Verwaltung",
       "area": "verwaltung"
     },
     {
@@ -1299,6 +1324,11 @@
     }
   ],
   "documents": [
+    {
+      "id": "admin.test-data",
+      "name": "Testdaten-Verwaltung",
+      "area": "verwaltung"
+    },
     {
       "id": "annotations.create",
       "name": "Dokumente annotieren",
@@ -2071,6 +2101,11 @@
   ],
   "event_planning_checklist_items": [
     {
+      "id": "admin.test-data",
+      "name": "Testdaten-Verwaltung",
+      "area": "verwaltung"
+    },
+    {
       "id": "events.checklist",
       "name": "Veranstaltungs-Checkliste und Aufgaben",
       "area": "veranstaltungen"
@@ -2085,12 +2120,22 @@
   ],
   "event_planning_contacts": [
     {
+      "id": "admin.test-data",
+      "name": "Testdaten-Verwaltung",
+      "area": "verwaltung"
+    },
+    {
       "id": "events.plan",
       "name": "Veranstaltung planen",
       "area": "veranstaltungen"
     }
   ],
   "event_planning_dates": [
+    {
+      "id": "admin.test-data",
+      "name": "Testdaten-Verwaltung",
+      "area": "verwaltung"
+    },
     {
       "id": "events.plan",
       "name": "Veranstaltung planen",
@@ -2113,6 +2158,11 @@
   ],
   "event_planning_speakers": [
     {
+      "id": "admin.test-data",
+      "name": "Testdaten-Verwaltung",
+      "area": "verwaltung"
+    },
+    {
       "id": "events.speakers-documents",
       "name": "Redner und Dokumente zur Veranstaltung",
       "area": "veranstaltungen"
@@ -2126,6 +2176,11 @@
     }
   ],
   "event_plannings": [
+    {
+      "id": "admin.test-data",
+      "name": "Testdaten-Verwaltung",
+      "area": "verwaltung"
+    },
     {
       "id": "events.plan",
       "name": "Veranstaltung planen",
@@ -2166,6 +2221,20 @@
       "id": "contacts.fundings",
       "name": "Finanzierungen und Beteiligungen",
       "area": "kontakte"
+    }
+  ],
+  "expense_categories": [
+    {
+      "id": "admin.test-data",
+      "name": "Testdaten-Verwaltung",
+      "area": "verwaltung"
+    }
+  ],
+  "expenses": [
+    {
+      "id": "admin.test-data",
+      "name": "Testdaten-Verwaltung",
+      "area": "verwaltung"
     }
   ],
   "external_calendars": [
@@ -2579,6 +2648,11 @@
   ],
   "letters": [
     {
+      "id": "admin.test-data",
+      "name": "Testdaten-Verwaltung",
+      "area": "verwaltung"
+    },
+    {
       "id": "cases.link-letter",
       "name": "Vorgang mit Brief verknüpfen",
       "area": "vorgaenge"
@@ -2741,6 +2815,11 @@
   ],
   "meeting_agenda_items": [
     {
+      "id": "admin.test-data",
+      "name": "Testdaten-Verwaltung",
+      "area": "verwaltung"
+    },
+    {
       "id": "appointments.jour-fixe",
       "name": "Jour-fixe-Agende und Systempunkte",
       "area": "termine"
@@ -2762,6 +2841,11 @@
     }
   ],
   "meeting_participants": [
+    {
+      "id": "admin.test-data",
+      "name": "Testdaten-Verwaltung",
+      "area": "verwaltung"
+    },
     {
       "id": "meetings.jour-fixe",
       "name": "Jour-fixe-Sitzung planen und durchführen",
@@ -2788,6 +2872,11 @@
     }
   ],
   "meetings": [
+    {
+      "id": "admin.test-data",
+      "name": "Testdaten-Verwaltung",
+      "area": "verwaltung"
+    },
     {
       "id": "appointments.jour-fixe",
       "name": "Jour-fixe-Agende und Systempunkte",
@@ -2990,6 +3079,11 @@
     }
   ],
   "notifications": [
+    {
+      "id": "admin.test-data",
+      "name": "Testdaten-Verwaltung",
+      "area": "verwaltung"
+    },
     {
       "id": "calendar.reminders",
       "name": "Terminerinnerungen",
@@ -3400,6 +3494,11 @@
   ],
   "quick_notes": [
     {
+      "id": "admin.test-data",
+      "name": "Testdaten-Verwaltung",
+      "area": "verwaltung"
+    },
+    {
       "id": "integration.transcription",
       "name": "Sprachaufnahme transkribieren",
       "area": "schnittstellen"
@@ -3599,6 +3698,11 @@
   ],
   "social_content_channels": [
     {
+      "id": "admin.test-data",
+      "name": "Testdaten-Verwaltung",
+      "area": "verwaltung"
+    },
+    {
       "id": "redaktion.planner",
       "name": "Social-Media-Planung",
       "area": "kommunikation"
@@ -3606,12 +3710,22 @@
   ],
   "social_content_item_channels": [
     {
+      "id": "admin.test-data",
+      "name": "Testdaten-Verwaltung",
+      "area": "verwaltung"
+    },
+    {
       "id": "redaktion.planner",
       "name": "Social-Media-Planung",
       "area": "kommunikation"
     }
   ],
   "social_content_items": [
+    {
+      "id": "admin.test-data",
+      "name": "Testdaten-Verwaltung",
+      "area": "verwaltung"
+    },
     {
       "id": "mywork.dashboard.today-priorities",
       "name": "Heute zuerst",
@@ -3634,6 +3748,11 @@
     }
   ],
   "social_content_variants": [
+    {
+      "id": "admin.test-data",
+      "name": "Testdaten-Verwaltung",
+      "area": "verwaltung"
+    },
     {
       "id": "redaktion.planner",
       "name": "Social-Media-Planung",
@@ -3793,6 +3912,11 @@
   ],
   "task_decision_participants": [
     {
+      "id": "admin.test-data",
+      "name": "Testdaten-Verwaltung",
+      "area": "verwaltung"
+    },
+    {
       "id": "decisions.create",
       "name": "Entscheidung anlegen",
       "area": "entscheidungen"
@@ -3846,6 +3970,11 @@
     }
   ],
   "task_decision_responses": [
+    {
+      "id": "admin.test-data",
+      "name": "Testdaten-Verwaltung",
+      "area": "verwaltung"
+    },
     {
       "id": "decisions.change-vote",
       "name": "Antwort ändern und Verlauf einsehen",
@@ -3907,6 +4036,11 @@
     }
   ],
   "task_decisions": [
+    {
+      "id": "admin.test-data",
+      "name": "Testdaten-Verwaltung",
+      "area": "verwaltung"
+    },
     {
       "id": "cases.link-decision",
       "name": "Vorgang mit Entscheidung verknüpfen",
@@ -4037,6 +4171,11 @@
     }
   ],
   "tasks": [
+    {
+      "id": "admin.test-data",
+      "name": "Testdaten-Verwaltung",
+      "area": "verwaltung"
+    },
     {
       "id": "annotations.tasks",
       "name": "Folgeaufgabe aus Annotation",
@@ -4242,6 +4381,11 @@
   ],
   "team_announcements": [
     {
+      "id": "admin.test-data",
+      "name": "Testdaten-Verwaltung",
+      "area": "verwaltung"
+    },
+    {
       "id": "chat.team-announcements",
       "name": "Team-Ankündigungen",
       "area": "kommunikation"
@@ -4362,6 +4506,11 @@
   ],
   "time_entries": [
     {
+      "id": "admin.test-data",
+      "name": "Testdaten-Verwaltung",
+      "area": "verwaltung"
+    },
+    {
       "id": "timetracking.admin",
       "name": "Zeiterfassung administrieren",
       "area": "mitarbeit"
@@ -4394,6 +4543,11 @@
     }
   ],
   "topic_backlog": [
+    {
+      "id": "admin.test-data",
+      "name": "Testdaten-Verwaltung",
+      "area": "verwaltung"
+    },
     {
       "id": "redaktion.themenspeicher",
       "name": "Themenspeicher und Hashtags",

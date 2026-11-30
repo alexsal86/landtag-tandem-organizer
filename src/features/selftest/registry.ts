@@ -38,6 +38,7 @@ import { accessBoundariesScenario } from "./scenarios/access-boundaries";
 import { jourFixePlatformIntegrationScenario } from './scenarios/jour-fixe-platform-integration';
 import { socialContentLifecycleScenario } from './scenarios/social-content-lifecycle';
 import { notificationInboxScenario } from './scenarios/notification-inbox';
+import { testDataLifecycleScenario } from './scenarios/test-data-lifecycle';
 
 export const SELFTEST_SCENARIOS: TestScenario[] = [
   onboardingHrScenario,
@@ -79,4 +80,5 @@ export const SELFTEST_SCENARIOS: TestScenario[] = [
   pollLifecycleScenario,
   socialContentLifecycleScenario,
   notificationInboxScenario,
+  testDataLifecycleScenario,
 ];

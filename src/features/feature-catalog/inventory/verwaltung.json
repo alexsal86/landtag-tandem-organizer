@@ -537,6 +537,64 @@
       "limitations": ["Ein grüner Lauf bestätigt nur den angezeigten Prüfumfang; die Läufe wurden hier nicht gegen ein Backend ausgeführt.", "Fehlercode, Details und Hinweis stammen aus der tatsächlich fehlgeschlagenen Operation; ein Befund ohne diese Zuordnung bleibt offen."]
     },
     {
+      "id": "admin.test-data",
+      "subarea": "Qualität",
+      "name": "Testdaten-Verwaltung",
+      "description": "Befüllt vierzehn lokale Fachbereiche mit klar markierten Demo-Datensätzen und entfernt sie wieder: je Bereich einzeln oder für das gesamte Büro. Die Seite zeigt, welche Bereiche befüllt sind, wie viele Datensätze und Dateien aufgezeichnet wurden, verlinkt in den jeweiligen Fachbereich und führt Sammelaktionen für alle fehlenden Bereiche bzw. alle Testdaten aus. Gelöscht werden ausschließlich die in der lokalen Laufakte aufgezeichneten Zeilen und Dateien, in umgekehrter Anlage-Reihenfolge und mit Nachkontrolle. Trigger-erzeugte In-App-Benachrichtigungen werden vor den Fachzeilen über den serverseitigen, büro- und rollenbegrenzten Aufräumweg entfernt – büroweit auch in den Postfächern von Kolleginnen und Kollegen, mit Trockenlauf und Nachkontrolle; scheitert er, bleibt der Lauf unangetastet. Demo-Zeilen tragen Primärschlüssel aus dem reservierten Bereich `de000000-…`; die Zustell-Trigger erkennen daran Demo-Daten und reihen weder Push noch E-Mail ein, während die In-App-Meldung erhalten bleibt. Audit-Einträge bleiben erhalten.",
+      "category": "administrativ",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "rollenabhaengig",
+      "coverage": "unit",
+      "testResult": "nicht-ausgefuehrt",
+      "evidence": [
+        "src/features/test-data/TestDataView.tsx",
+        "src/features/test-data/catalog.ts",
+        "src/features/test-data/seed.ts",
+        "src/features/test-data/runStore.ts",
+        "src/features/selftest/scenarios/test-data-lifecycle.ts",
+        "supabase/migrations/20261130130000_demo_notification_cleanup.sql",
+        "supabase/migrations/20261130140000_demo_notification_delivery_suppression.sql",
+        "supabase/migrations/20261130150000_demo_notification_office_purge.sql",
+        "supabase/tests/demo_notification_cleanup.sql"
+      ],
+      "routes": ["/administration?adminSection=security&adminSubSection=testdata"],
+      "components": [
+        "src/features/test-data/TestDataView.tsx"
+      ],
+      "services": [
+        "src/features/test-data/seed.ts",
+        "src/features/test-data/runStore.ts",
+        "src/features/test-data/catalog.ts"
+      ],
+      "rpcs": ["purge_demo_notifications", "purge_demo_notifications_office", "count_demo_notifications", "assert_demo_notification_admin", "demo_notification_ids", "is_demo_entity_id", "notification_references_demo_data"],
+      "tables": [
+        "contacts", "contact_activities", "tasks", "appointments", "task_decisions", "task_decision_participants", "task_decision_responses",
+        "meetings", "meeting_participants", "meeting_agenda_items", "case_files", "case_items", "letters", "documents", "quick_notes",
+        "event_plannings", "event_planning_dates", "event_planning_speakers", "event_planning_contacts", "event_planning_checklist_items",
+        "team_announcements", "expense_categories", "expenses", "time_entries", "topic_backlog", "social_content_channels",
+        "social_content_items", "social_content_item_channels", "social_content_variants", "notifications"
+      ],
+      "roles": ["admin", "superadmin"],
+      "scenarios": ["test-data-lifecycle"],
+      "unitTests": [
+        "src/features/test-data/catalog.test.ts",
+        "src/features/test-data/runStore.test.ts",
+        "src/features/test-data/seed.test.ts"
+      ],
+      "docs": ["docs/testdaten.md"],
+      "limitations": [
+        "Die Laufakte liegt im Browser-Speicher des anlegenden Kontos. Wird der Browser-Speicher gelöscht, bleiben die markierten Datensätze bestehen und sind nicht mehr über die Seite auffindbar.",
+        "Chat/Matrix, Wissen, externe News, Karten, Wahldaten, Personal und Verwaltungsstammdaten werden bewusst nicht befüllt; diese Daten sind extern, auditgeschützt oder keine frei löschbaren Demo-Daten.",
+        "Das Anlegen und Löschen wurde mit Unit-Tests und Typprüfung, nicht gegen ein laufendes Backend geprüft. RLS-Rechte und Trigger können einzelne Bereiche in einer Umgebung abweisen; die Seite zeigt den Fehler und behält bereits angelegte Zeilen zum Aufräumen.",
+        "Die Sammelaktion legt nur fehlende Bereiche an. Ein bereits befüllter Bereich wird nicht dupliziert, sondern muss zuerst einzeln gelöscht werden.",
+        "Datenbank-Trigger erzeugen beim Anlegen In-App-Benachrichtigungen und beim Löschen Audit-Einträge. Benachrichtigungen haben im Client kein DELETE-Recht; die Seite entfernt sie über `purge_demo_notifications_office` (alle Konten des angegebenen Büros, ausschließlich IDs des Laufs) mit Trockenlauf und Nachkontrolle. Audit-Einträge bleiben erhalten. Die Rollen-, Büro- und Kontogrenze ist im SQL-Test `supabase/tests/demo_notification_cleanup.sql` beschrieben, in dieser Sitzung aber nicht gegen ein laufendes Backend ausgeführt; die Unit-Tests prüfen Client-Aufruf, Stapelung und Abbruch bei zurückbleibenden Meldungen mit einer Attrappe. Die Zustellunterdrückung hängt an der reservierten Demo-ID-Domain; sie ist mit Unit-Tests und Typprüfung, nicht gegen ein laufendes Backend geprüft."
+      ],
+      "reviewPoints": [
+        "Vor dem Einsatz in einem produktiven Büro die Testdaten in einem separaten Testbüro anlegen und die bereichsweisen Löschläufe prüfen.",
+        "Die lokale Laufakte ist kein serverseitiger Audit-Trail; für eine dauerhafte Testumgebung wäre eine serverseitige Zuordnung nötig. Die Benachrichtigungs-RPC begrenzt den Aufräumweg auf das angemeldete Konto und das angegebene Büro, ersetzt aber keine serverseitige Laufakte. Die Zustellunterdrückung greift nur für Zeilen aus der Testdaten-Seite; von Hand angelegte Demo-Zeilen mit normalen IDs lösen weiterhin echte Zustellungen aus. Der büroweite Weg löscht Meldungen anderer Konten und sollte in einem Testbüro mit mindestens zwei Konten geprüft werden."
+      ]
+    },
+    {
       "id": "admin.feature-catalog",
       "subarea": "Qualität",
       "name": "Funktionskatalog und Inventarisierung",

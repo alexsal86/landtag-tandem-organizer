@@ -21515,6 +21515,18 @@ export type Database = {
         Args: { p_case_item_ids: string[] }
         Returns: number
       }
+      purge_demo_notifications: {
+        Args: { p_entity_ids: string[]; p_tenant_id: string }
+        Returns: number
+      }
+      purge_demo_notifications_office: {
+        Args: { p_entity_ids: string[]; p_tenant_id: string }
+        Returns: number
+      }
+      count_demo_notifications: {
+        Args: { p_entity_ids: string[]; p_office_wide?: boolean; p_tenant_id: string }
+        Returns: number
+      }
       purge_quick_note_trash: { Args: { p_limit?: number }; Returns: number }
       purge_quick_note_with_links: {
         Args: { p_note_id: string }

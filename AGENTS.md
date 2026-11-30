@@ -90,6 +90,9 @@
 
 - Election data quality and workbook source reconciliation live only in the Super-Admin election-history workspace. Load their selected-year panels on demand behind ElectionHistoryAdmin access checks; Daten contains result provenance but no quality/source reconciliation workbench or embedded audit queries. Legacy analysisCheck URLs normalize without reopening admin tools.
 
+- Demo notification cleanup runs only through the server RPCs (office-wide purge plus dry run and post-check with the same matcher), is bound to tenant admin role, the given office and the run's entity IDs, and aborts without touching rows or files when notifications remain. Never delete notifications outside that ID set, and never skip the post-check.
+- Test-data rows are created only with IDs from the reserved demo range `de000000-0000-4000-8000-…`. `is_demo_entity_id`/`notification_references_demo_data` make the notification enqueue triggers skip push and decision e-mail for notifications whose `data` references such an ID: demo data must never trigger real deliveries, the in-app notification still exists and is purged, and real rows stay untouched. Never widen the check to titles, text or request headers, and never create demo rows outside that range.
+
 ## Funktionskatalog (verbindlich)
 
 Der Funktionskatalog unter `src/features/feature-catalog/` ist das führende Verzeichnis des tatsächlich implementierten fachlichen Funktionsumfangs. Er ist keine Soll-Spezifikation und keine zweite Anforderungsliste. Maßgeblich sind Quellcode, Migrationen und generierte Supabase-Typen.

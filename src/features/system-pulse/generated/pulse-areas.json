@@ -3468,12 +3468,14 @@
         "permissions"
       ],
       "scenarioIds": [
-        "access-boundaries"
+        "access-boundaries",
+        "test-data-lifecycle"
       ],
       "scenarios": [
         "access-boundaries",
         "admin-controls",
-        "security-hardening"
+        "security-hardening",
+        "test-data-lifecycle"
       ],
       "tables": [
         "appointment_requests"
@@ -3659,6 +3661,56 @@
             {
               "id": "email-html",
               "label": "E-Mail-HTML: maskieren, sichere Links und entfernte aktive Inhalte"
+            }
+          ]
+        },
+        {
+          "scenario": "test-data-lifecycle",
+          "title": "Testdaten: bereichsweise anlegen und vollständig löschen",
+          "description": "Prüft den Testdaten-Katalog, die Aufräum-Reihenfolge und die Zuordnung aufgezeichneter Datensätze zu genau einem Fachbereich. Es werden keine Daten geschrieben.",
+          "checks": [
+            "Jeder Fachbereich hat eine eindeutige ID, Route und mindestens eine Tabelle",
+            "Elternzeilen werden vor Kindern angelegt und beim Löschen in umgekehrter Reihenfolge entfernt",
+            "Aufgezeichnete Datensätze und Dateien werden nur ihrem eigenen Bereich zugeordnet",
+            "Dokumentdateien liegen im Storage unter der eigenen Benutzer-ID und der Lauf-ID",
+            "Benachrichtigungs-IDs werden je Lauf dedupliziert und beschädigte IDs nicht an die Server-RPC gegeben",
+            "Demo-Zeilen tragen IDs aus dem reservierten Demo-Bereich; nur daran unterdrücken die Zustell-Trigger echte Push- und E-Mail-Zustellungen",
+            "Benachrichtigungen werden je Stapel von höchstens 500 IDs erst gezählt (Trockenlauf), dann büroweit gelöscht und anschließend nachgezählt",
+            "Nicht befüllte Bereiche werden für die Sammelaktion korrekt erkannt",
+            "Unbekannte Bereichs-IDs werden abgewiesen"
+          ],
+          "tables": [],
+          "features": [
+            "admin.test-data"
+          ],
+          "steps": [
+            {
+              "id": "catalog-shape",
+              "label": "Bereiche, Routen und Tabellen sind vollständig und eindeutig"
+            },
+            {
+              "id": "cleanup-order",
+              "label": "Kinder werden vor ihren Eltern entfernt"
+            },
+            {
+              "id": "storage-scope",
+              "label": "Storage-Pfad beginnt mit der Benutzer-ID"
+            },
+            {
+              "id": "notification-scope",
+              "label": "Benachrichtigungen werden nur über gültige IDs des eigenen Laufs aufgeräumt"
+            },
+            {
+              "id": "delivery-suppression",
+              "label": "Demo-IDs liegen im reservierten Bereich und lassen echte Meldungen unberührt"
+            },
+            {
+              "id": "notification-purge-batches",
+              "label": "Trockenlauf, Löschen und Nachkontrolle laufen in begrenzten Stapeln"
+            },
+            {
+              "id": "scoped-summary",
+              "label": "Zusammenfassung trennt Bereiche und zählt nur eigene Datensätze"
             }
           ]
         }
