@@ -59,6 +59,11 @@ und stellt der CLI die bereits registrierten Nummern im temporären Verzeichnis
 bereit. Sie werden bei einem Neuaufbau nicht verwendet. Danach den Workflow
 zunächst ohne `apply_migrations` und ohne `new_database` starten.
 
+Jeder Push auf `main` prüft die Zielhistorie, führt einen Dry Run aus und
+spielt bei Erfolg alle ausstehenden Migrationen in das verknüpfte Projekt ein.
+Die Option `new_database` steht nur beim manuellen Start zur Verfügung.
+Ein manueller Lauf bleibt standardmäßig ein Dry Run.
+
 ## 3. Smoke-Tests (Pflicht nach jedem Restore)
 
 | Test | Erwartetes Ergebnis |
