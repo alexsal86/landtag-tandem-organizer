@@ -384,6 +384,34 @@ Rückfrage voran. Die Regeln liegen in `participantQuestions` und `mentionQuesti
 (`src/features/decisions/todayQuestions.ts`), die Kommentarabfrage in
 `useTodayPriorityQuestionMentions`.
 
+Die Karte aktualisiert beim Zurückkehren (Fensterfokus, wieder sichtbarer Tab) gedrosselt
+sofort, zusätzlich zum 15-Sekunden-Takt. Nur wenn nach dieser Rückkehr-Aktualisierung
+eine Empfehlung fehlerfrei verschwindet, bleibt sie kurz (zwei Minuten) durchgestrichen
+unter „Nicht mehr offen“ stehen – neutral formuliert, weil auch eine Übergabe oder ein
+Zuständigkeitswechsel dahinterstecken kann. Änderungen ohne Rückkehr (etwa eine Übergabe
+per Realtime-Update) erzeugen keinen Nachweis; bei Ladefehlern wird nichts notiert, und
+wieder auftauchende Empfehlungen verschwinden aus dem Nachweis (`nextCompletedEntries` in
+`recentlyCompleted.ts`, Selbsttest `today-recently-completed`). Ein Wechsel der Route lädt die Karte neu; der Nachweis wird
+im Sitzungsspeicher gehalten und überlebt die Rückkehr.
+
+Die Quellen stehen in einer Registry (`src/components/my-work/todayPrioritySources.ts`):
+ID, Fehlerlabel, Scope (immer, Büro, Freigabe, Zuständigkeit, Redaktion), Dedupe-Schlüssel
+(`task`, `decision`, `source`, `none`), Zielart und Ladepfad. Der Aggregator
+`useTodayPrioritySources` lädt sie in dieser Reihenfolge und leitet die Fehlerhinweise
+aus derselben Registry ab; eine Quelle außerhalb ihres Scopes erzeugt weder Daten noch
+Fehlerlabel. Die fachlichen Rang- und Merge-Regeln bleiben unverändert in
+`buildTodayPriorities`, dessen Quellenobjekt der Aggregator befüllt. Der Logik-Selbsttest
+`today-source-registry` prüft eindeutige IDs/Labels, vollständige Metadaten und die
+Scope-Grenzen (u. a. Urlaubs-Freigabe nur mit Freigabe-Rolle).
+
+Jeder Ziel-Link muss mit der Rolle erreichbar sein, die den Eintrag erhält. Die zentrale
+Registry in `src/features/my-work/targetReachability.ts` bildet Route und Tab auf die
+tatsächlichen Ansichts-Grenzen ab (Navigation, `Index`-Sektionen, `EmployeesView`);
+unbekannte Routen gelten bewusst als nicht erreichbar, damit eine neue Zielart im Test
+auffällt statt erst beim Klick. Der Logik-Selbsttest `today-target-reachability` prüft
+alle Zielarten und die Urlaubs-Freigabe (Übersicht der Mitarbeiterverwaltung, nur
+Abgeordnete) bei jedem Lauf.
+
 Bei fachlich gleichwertigen Empfehlungen – gleicher Rang, gleiche Frist, gleiche
 Wichtigkeit – steht der länger bestehende Handlungsbedarf vor neueren Handlungspunkten.
 `since` trägt dafür den Beginn des Bedarfs (Anlage von Aufgabe, Vorgang oder

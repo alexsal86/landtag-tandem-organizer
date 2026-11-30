@@ -817,6 +817,18 @@
               "label": "Rückfragen: nur unbeantwortete Fragen an mich, Erwähnungen ohne Frage zählen nicht"
             },
             {
+              "id": "today-target-reachability",
+              "label": "Heute zuerst: jedes Ziel ist mit der empfangenden Rolle erreichbar"
+            },
+            {
+              "id": "today-source-registry",
+              "label": "Heute zuerst: Quellen-Registry trägt Scope, Dedupe und Fehlerlabels"
+            },
+            {
+              "id": "today-recently-completed",
+              "label": "Heute zuerst: verschwundene Empfehlungen nur nach Rückkehr neutral nachweisen"
+            },
+            {
               "id": "decision-follow-up",
               "label": "Selbst initiierte Entscheidung: Nachfassen erst nach der üblichen Antwortzeit"
             },

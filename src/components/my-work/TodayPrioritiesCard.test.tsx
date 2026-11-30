@@ -58,6 +58,7 @@ describe("TodayPrioritiesCard", () => {
     sources.tasks = [];
     sources.tasksError = false;
     sources.refetch.mockClear();
+    window.sessionStorage.clear();
   });
 
   it("shows urgent overflow and opens the complete, grouped list", () => {
@@ -100,6 +101,36 @@ describe("TodayPrioritiesCard", () => {
     sources.tasks = [{ ...work, status: "completed" }];
     view.rerender(<MemoryRouter><TodayPrioritiesCard deadlines={deadlines} /></MemoryRouter>);
     expect(screen.getByText("Aktuell keine offenen Handlungspunkte.")).toBeInTheDocument();
+  });
+
+  it("zeigt nach der Rückkehr verschwundene Empfehlungen durchgestrichen und neutral", () => {
+    sources.tasks = [makeTask("erledigt", null)];
+    const view = renderCard();
+    expect(screen.getByRole("link", { name: "Aufgabe öffnen: Aufgabe erledigt" })).toBeInTheDocument();
+    fireEvent(window, new Event("focus"));
+    sources.tasks = [];
+    view.rerender(<MemoryRouter><TodayPrioritiesCard deadlines={deadlines} /></MemoryRouter>);
+    const done = within(screen.getByRole("region", { name: "Nicht mehr offen" }));
+    expect(done.getByText("Aufgabe erledigt")).toHaveClass("line-through");
+    expect(done.getByText("Nicht mehr offen · 1")).toBeInTheDocument();
+    expect(done.getByText(/erledigt, übergeben oder nicht mehr zuständig/)).toBeInTheDocument();
+    // Die Empfehlung selbst ist nicht mehr aktiv.
+    expect(screen.queryByRole("link", { name: "Aufgabe öffnen: Aufgabe erledigt" })).not.toBeInTheDocument();
+  });
+
+  it("wertet eine Übergabe an eine andere Person nicht als erledigt", () => {
+    const work = makeTask("uebergabe", null);
+    sources.tasks = [work];
+    const view = renderCard();
+    sources.tasks = [{ ...work, ball_assignee_id: "other" }];
+    view.rerender(<MemoryRouter><TodayPrioritiesCard deadlines={deadlines} /></MemoryRouter>);
+    expect(screen.queryByRole("region", { name: "Nicht mehr offen" })).not.toBeInTheDocument();
+  });
+
+  it("aktualisiert beim Zurückkehren ins Fenster", () => {
+    renderCard();
+    fireEvent(window, new Event("focus"));
+    expect(sources.refetch).toHaveBeenCalled();
   });
 
   it("keeps successful recommendations visible and lets the user retry", () => {

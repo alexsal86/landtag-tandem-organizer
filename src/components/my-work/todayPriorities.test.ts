@@ -252,7 +252,7 @@ describe("Heute zuerst", () => {
     const byId = new Map(entries.map(entry => [entry.id, entry]));
     expect(byId.get("leave:freigabe")).toMatchObject({ type: "Freigabe", rank: 4,
       title: "Anna Muster · Urlaub", reason: "Freigabe · Urlaubsbeginn 12.12.",
-      target: { kind: "link", href: "/employees?tab=overview" } });
+      target: { kind: "link", href: "/employee?tab=overview" } });
     expect(byId.get("leave:storno")).toMatchObject({ type: "Freigabe",
       reason: "Stornierung prüfen · Urlaub 12.12.–16.12." });
     expect(byId.get("leave:rueckfrage")).toMatchObject({ type: "Rückfrage",

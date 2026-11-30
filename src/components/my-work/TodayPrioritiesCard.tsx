@@ -1,6 +1,6 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Target } from "lucide-react";
+import { Check, Target } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -8,32 +8,14 @@ import { LoadingState, WidgetLoadWarning } from "@/components/ui-patterns";
 import { DeadlineReviewDialog } from "@/components/dashboard/DeadlineReviewDialog";
 import { CompactBriefingEditor } from "@/features/appointments/briefing/CompactBriefingEditor";
 import { OfficeDebriefActionDialog } from "@/features/appointments/briefing/OfficeDebriefInboxCard";
-import { usePendingBriefings } from "@/features/appointments/briefing/PendingBriefingNotice";
-import { useOfficeDebriefInbox } from "@/features/appointments/briefing/useOfficeDebriefInbox";
 import { useAuth } from "@/hooks/useAuth";
 import type { useDashboardDeadlines } from "@/hooks/useDashboardDeadlines";
-import { useMyWorkTasksData } from "@/hooks/useMyWorkTasksData";
 import { useResolvedUserRole } from "@/hooks/useResolvedUserRole";
 import { useTenant } from "@/hooks/useTenant";
 import { buildTodayPriorities, selectTodayPriorities, type TodayPriority } from "./todayPriorities";
-import { canDecide } from "@/features/appointment-requests/logic";
 import { openAppointmentRequestDetail } from "@/features/appointment-requests/events";
-import { useNextJourFixeDate, useOpenAppointmentRequests } from "@/features/appointment-requests/useAppointmentRequests";
-import { useTodayPriorityDecisions } from "./useTodayPriorityDecisions";
-import { useTodayPriorityQuestionMentions } from "./useTodayPriorityQuestionMentions";
-import { useTodayPriorityPlanningSteps } from "./useTodayPriorityPlanningSteps";
-import { useTodayPriorityCases } from "./useTodayPriorityCases";
-import { useTodayPriorityEditorial } from "./useTodayPriorityEditorial";
-import { useTodayPriorityPublications } from "./useTodayPriorityPublications";
-import { useTodayPriorityClarifications } from "./useTodayPriorityClarifications";
-import { useTodayPriorityAppointmentChanges } from "./useTodayPriorityAppointmentChanges";
-import { useTodayPriorityJourFixePreparation } from "./useTodayPriorityJourFixePreparation";
-import { useTodayPriorityLeaveActions } from "./useTodayPriorityLeaveActions";
-import { canApproveLeaveRequests } from "@/features/employees/todayLeaveActions";
-import { useTodayPriorityTimeIssues } from "./useTodayPriorityTimeIssues";
-import { useCurrentProfileId } from "@/hooks/useCurrentProfileId";
-import { useTenantFeatureFlag } from "@/hooks/useTenantFeatureFlag";
-import { canDecideApproval } from "@/features/redaktion/approval";
+import { useTodayPrioritySources } from "./useTodayPrioritySources";
+import { COMPLETED_TTL_MS, nextCompletedEntries, type NotedPriority } from "./recentlyCompleted";
 
 type Props = {
   deadlines: ReturnType<typeof useDashboardDeadlines>;
@@ -100,100 +82,106 @@ function PriorityGroup({ title, count, rows, onOpen, start = 1, additional }: {
   );
 }
 
+function readCompleted(key: string): NotedPriority[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const parsed = JSON.parse(window.sessionStorage.getItem(key) ?? "[]") as NotedPriority[];
+    return parsed.filter(entry => entry.completedAt + COMPLETED_TTL_MS > Date.now()).slice(0, 5);
+  } catch {
+    return [];
+  }
+}
+
 function TodayPriorities({ deadlines, tenantId, userId, office }: {
   deadlines: Props["deadlines"];
   tenantId: string;
   userId: string;
   office: boolean;
 }) {
-  const tasks = useMyWorkTasksData(userId, tenantId);
-  const decisions = useTodayPriorityDecisions(userId, tenantId);
-  const questionMentions = useTodayPriorityQuestionMentions(userId, tenantId);
-  const planningSteps = useTodayPriorityPlanningSteps(office ? userId : undefined, tenantId);
-  const cases = useTodayPriorityCases(office ? userId : undefined, tenantId);
-  const profileId = useCurrentProfileId();
-  const { enabled: editorialEnabled } = useTenantFeatureFlag("module.editorial");
-  const editorial = useTodayPriorityEditorial(profileId, tenantId, editorialEnabled);
-  const publications = useTodayPriorityPublications(office ? userId : undefined, tenantId);
-  const briefings = usePendingBriefings(office);
-  const appointmentChanges = useTodayPriorityAppointmentChanges(office ? userId : undefined, tenantId);
-  const jourFixePreparation = useTodayPriorityJourFixePreparation(office ? userId : undefined, tenantId);
-  const { role, hasAdminAccess, isBueroleitungClaim } = useResolvedUserRole();
-  // Die Freigabe-Oberfläche der Mitarbeiterverwaltung sehen nur Abgeordnete; ohne diese
-  // Rolle gäbe es kein erreichbares Ziel, deshalb wird die Quelle gar nicht geladen.
-  const canApproveLeave = canApproveLeaveRequests(role);
-  const leaveActions = useTodayPriorityLeaveActions(office && canApproveLeave ? userId : undefined, tenantId);
-  const timeIssues = useTodayPriorityTimeIssues(office ? userId : undefined, tenantId);
-  const { query: debriefs, update } = useOfficeDebriefInbox(false, office);
-  const requests = useOpenAppointmentRequests();
-  const nextJourFixe = useNextJourFixeDate();
-  // Zuständigkeitslücken sieht nur die Büroleitung – nicht alle Mitarbeitenden.
-  const canClarifyResponsibilities = role === "bueroleitung" || isBueroleitungClaim;
-  const clarifications = useTodayPriorityClarifications(canClarifyResponsibilities ? tenantId : undefined);
+  const prioritySources = useTodayPrioritySources({ userId, tenantId, office, deadlines });
   const [active, setActive] = useState<TodayPriority | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [now, setNow] = useState(() => new Date());
+  const completedKey = `today-priorities-completed:${tenantId}:${userId}`;
+  const [completed, setCompleted] = useState<NotedPriority[]>(() => readCompleted(completedKey));
+  const previousEntries = useRef<TodayPriority[]>([]);
+  const refetchRef = useRef(prioritySources.refetch);
+  refetchRef.current = prioritySources.refetch;
+  const lastAutoRefresh = useRef(0);
+  // Nur eine Rückkehr-Aktualisierung darf verschwundene Einträge als „nicht mehr offen“
+  // nachweisen. Änderungen durch Übergaben oder Realtime-Updates lösen keinen Nachweis aus.
+  // Der Zeitstempel verfällt nach fünf Sekunden, damit ein späterer Datenwechsel nicht
+  // rückwirkend als Rückkehr gilt.
+  const returnRefreshAt = useRef(0);
   const listId = useId();
 
   useEffect(() => {
     const refresh = () => setNow(new Date());
     const timer = window.setInterval(refresh, 15_000);
-    document.addEventListener("visibilitychange", refresh);
+    // Nach Rückkehr auf die Karte (Tab wieder sichtbar oder Fensterfokus) sofort
+    // aktualisieren – der 15-Sekunden-Takt allein ist zu träge. Gedrosselt, damit
+    // Alt-Tab-Wechsel keine Abfrageflut auslösen.
+    const refreshOnReturn = () => {
+      if (document.visibilityState !== "visible") return;
+      refresh();
+      if (Date.now() - lastAutoRefresh.current < 5_000) return;
+      lastAutoRefresh.current = Date.now();
+      returnRefreshAt.current = Date.now();
+      refetchRef.current();
+    };
+    document.addEventListener("visibilitychange", refreshOnReturn);
+    window.addEventListener("focus", refreshOnReturn);
     return () => {
       window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", refresh);
+      document.removeEventListener("visibilitychange", refreshOnReturn);
+      window.removeEventListener("focus", refreshOnReturn);
     };
   }, []);
 
-  const loading = tasks.isLoading || decisions.isLoading
-    || (office && (briefings.isLoading || appointmentChanges.isLoading || debriefs.isLoading || deadlines.isLoading || requests.isLoading
-      || planningSteps.isLoading || cases.isLoading || jourFixePreparation.isLoading || leaveActions.isLoading || timeIssues.isLoading || questionMentions.isLoading))
-    || (editorialEnabled && editorial.isLoading)
-    || (office && publications.isLoading)
-    || (canClarifyResponsibilities && clarifications.isLoading);
-  const failed = [
-    (tasks.error || tasks.recommendationsIncomplete) && "Aufgaben",
-    decisions.error && "Entscheidungen",
-    questionMentions.error && "Rückfragen in Entscheidungen",
-    office && briefings.isError && "Briefings",
-    office && appointmentChanges.error && "Terminänderungen",
-    office && jourFixePreparation.error && "Jour-fixe-Vorbereitung",
-    office && canApproveLeave && leaveActions.error && "Personal- und Urlaubsverwaltung",
-    office && timeIssues.error && "Arbeitszeiterfassung",
-    office && debriefs.isError && "Nachbereitungen",
-    office && (deadlines.isError || deadlines.failedSources.length > 0) && "Fristen",
-    office && planningSteps.error && "Veranstaltungs-Checklisten",
-    office && cases.error && "Vorgänge",
-    canClarifyResponsibilities && clarifications.error && "Zuständigkeiten",
-    office && publications.error && "Briefe und Pressemitteilungen",
-    editorialEnabled && editorial.error && "Redaktion",
-    requests.isError && "Terminanfragen",
-    nextJourFixe.isError && "Jour fixe",
-  ].filter(Boolean);
+  const loading = prioritySources.loading;
+  const failed = prioritySources.failed;
 
-  const entries = buildTodayPriorities({
-    tasks: tasks.snoozesUnavailable ? [] : [...tasks.assignedTasks, ...tasks.createdTasks, ...Object.values(tasks.subtasks).flat()],
-    decisions: decisions.items,
-    questionMentions: questionMentions.items,
-    briefings: office ? briefings.data : undefined,
-    appointmentChanges: office ? appointmentChanges.items : undefined,
-    jourFixePreparations: office ? jourFixePreparation.items : undefined,
-    leaveActions: office && canApproveLeave ? leaveActions.items : undefined,
-    timeIssues: office ? timeIssues.items : undefined,
-    reports: office ? debriefs.data?.reports : undefined,
-    missing: office ? debriefs.data?.missing : undefined,
-    deadlines: office ? deadlines.recommendationItems : undefined,
-    appointmentRequests: requests.data,
-    planningSteps: office ? planningSteps.steps : undefined,
-    caseItems: office ? cases.items : undefined,
-    clarificationTasks: canClarifyResponsibilities ? clarifications.tasks : undefined,
-    clarificationCases: canClarifyResponsibilities ? clarifications.cases : undefined,
-    editorialItems: editorialEnabled ? editorial.items : undefined,
-    publications: office ? publications.items : undefined,
-  }, { now, userId, tenantId, snoozes: tasks.taskSnoozes,
-    nextJourFixeDate: nextJourFixe.data ?? null, canDecideAppointmentRequests: canDecide(role),
-    profileId, canDecideApprovals: canDecideApproval(hasAdminAccess),
-    canClarifyResponsibilities });
+  const entries = buildTodayPriorities(prioritySources.sources, { now, userId, tenantId,
+    snoozes: prioritySources.taskSnoozes,
+    nextJourFixeDate: prioritySources.nextJourFixeDate,
+    canDecideAppointmentRequests: prioritySources.canDecideAppointmentRequests,
+    profileId: prioritySources.profileId,
+    canDecideApprovals: prioritySources.canDecideApprovals,
+    canClarifyResponsibilities: prioritySources.canClarifyResponsibilities });
+
+  // Verschwindet eine Empfehlung nach einer erfolgreichen Aktualisierung, bleibt sie
+  // kurz durchgestrichen als Nachweis der erledigten Arbeit stehen, statt sofort zu
+  // verschwinden. Bei Ladefehlern wird nichts als erledigt gewertet.
+  const entriesRef = useRef(entries);
+  entriesRef.current = entries;
+  const entryIds = entries.map(entry => entry.id).join("|");
+  useEffect(() => {
+    const currentEntries = entriesRef.current;
+    const previousSnapshot = previousEntries.current;
+    previousEntries.current = currentEntries;
+    const canInfer = Date.now() - returnRefreshAt.current < 5_000 && !loading && failed.length === 0;
+    if (!loading) returnRefreshAt.current = 0;
+    setCompleted(previous => nextCompletedEntries({
+      previous: previousSnapshot,
+      current: currentEntries,
+      existing: previous,
+      canInfer,
+      now: Date.now(),
+    }));
+  }, [entryIds, loading, failed.length]);
+
+  useEffect(() => {
+    try { window.sessionStorage.setItem(completedKey, JSON.stringify(completed)); } catch { /* Speicher nicht verfügbar */ }
+  }, [completed, completedKey]);
+
+  useEffect(() => {
+    if (!completed.length) return;
+    const nextExpiry = Math.min(...completed.map(entry => entry.completedAt + COMPLETED_TTL_MS));
+    const timer = window.setTimeout(() => setCompleted(items =>
+      items.filter(entry => entry.completedAt + COMPLETED_TTL_MS > Date.now())), Math.max(nextExpiry - Date.now(), 0) + 50);
+    return () => window.clearTimeout(timer);
+  }, [completed]);
+
   const selection = selectTodayPriorities(entries, expanded);
   // Keep an open dialog usable even when its recommendation drops out of the selected seven.
   const target = active && (entries.find(entry => entry.id === active.id)?.target ?? active.target);
@@ -221,16 +209,7 @@ function TodayPriorities({ deadlines, tenantId, userId, office }: {
       </CardHeader>
       <CardContent className="@container px-5 pb-5 pt-0">
         {failed.length > 0 && <WidgetLoadWarning message={`Unvollständige Übersicht · ${failed.join(", ")} konnten nicht vollständig geladen werden.`}
-          onRetry={() => {
-            tasks.refetch();
-            decisions.refetch();
-            questionMentions.refetch();
-            void requests.refetch();
-            void nextJourFixe.refetch();
-            if (office) { void briefings.refetch(); appointmentChanges.refetch(); jourFixePreparation.refetch(); leaveActions.refetch(); timeIssues.refetch(); void debriefs.refetch(); deadlines.refetch(); planningSteps.refetch(); cases.refetch(); publications.refetch(); }
-            if (canClarifyResponsibilities) clarifications.refetch();
-            if (editorialEnabled) editorial.refetch();
-          }} />}
+          onRetry={prioritySources.refetch} />}
         {loading && !entries.length && <LoadingState variant="list" rows={2} />}
         {!loading && !failed.length && (
           !entries.length ? <p className="text-sm text-muted-foreground">Aktuell keine offenen Handlungspunkte.</p>
@@ -243,6 +222,22 @@ function TodayPriorities({ deadlines, tenantId, userId, office }: {
           </p>}
           <PriorityGroup additional start={selection.today.length + 1} title="Wenn noch Zeit ist" count={selection.additionalCount} rows={selection.additional} onOpen={openEntry} />
         </div>
+        {completed.length > 0 && (
+          <section className="mt-4" aria-label="Nicht mehr offen">
+            <h4 className="text-sm font-semibold">Nicht mehr offen · {completed.length}</h4>
+            <p className="mt-0.5 text-xs text-muted-foreground">Seit deiner Rückkehr aus „Heute zuerst“ verschwunden – erledigt, übergeben oder nicht mehr zuständig.</p>
+            <ul role="list" className="mt-2 list-none divide-y border-t">
+              {completed.map(entry => (
+                <li key={entry.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-muted-foreground">
+                  <Check className="size-4 shrink-0" aria-hidden="true" />
+                  <span className="text-xs">{entry.type}</span>
+                  <span className="line-through text-sm font-medium">{entry.title}</span>
+                  <span className="text-xs">{entry.reason}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {selection.totalCount > selection.today.length + selection.additional.length || expanded ? (
           <Button variant="ghost" size="sm" className="mt-2" aria-controls={listId} aria-expanded={expanded}
             onClick={() => setExpanded(value => !value)}>{expanded ? "Weniger anzeigen" : "Alle anzeigen"}</Button>
@@ -252,7 +247,7 @@ function TodayPriorities({ deadlines, tenantId, userId, office }: {
         appointmentId={target.briefing.id} title={target.briefing.title} />}
       {(target?.kind === "report" || target?.kind === "followUp") && (
         <OfficeDebriefActionDialog key={active?.id} entry={target} tenantId={tenantId} userId={userId}
-          update={update} close={() => setActive(null)} />
+          update={prioritySources.debriefUpdate} close={() => setActive(null)} />
       )}
       {target?.kind === "review" && <DeadlineReviewDialog items={review?.kind === "review" ? review.items : []}
         open onOpenChange={open => { if (!open) setActive(null); }} />}

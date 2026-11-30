@@ -39,7 +39,7 @@ type DecisionRow = Pick<MyWorkDecision, "id" | "title" | "isCreator" | "isPartic
   hasFollowUpTask?: boolean;
   participants?: NonNullable<MyWorkDecision["participants"]>;
 };
-type Target =
+export type TodayPriorityTarget =
   | { kind: "link"; href: string }
   | { kind: "briefing"; briefing: Briefing }
   | { kind: "report"; report: DebriefReport }
@@ -64,7 +64,7 @@ export type TodayPriority = {
   importance?: number;
   reason: string;
   action: string;
-  target: Target;
+  target: TodayPriorityTarget;
 };
 
 type Candidate = Omit<TodayPriority, "group">;
@@ -239,7 +239,7 @@ export type TodayPriorityCase = {
   updated_at?: string | null;
 };
 
-type Sources = {
+export type Sources = {
   tasks?: MyWorkTask[];
   decisions?: DecisionRow[];
   folder?: FolderEntry[];

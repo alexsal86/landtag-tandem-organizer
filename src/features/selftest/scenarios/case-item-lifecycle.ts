@@ -8,6 +8,10 @@ import {
   MINISTRY_RESPONSE_DAYS, type TriageItem,
 } from "@/features/cases/items/ball";
 import { buildTodayPriorities } from "@/components/my-work/todayPriorities";
+import { canReachTarget, unreachableTargets } from "@/features/my-work/targetReachability";
+import { failedSourceLabels, TODAY_PRIORITY_SOURCES, TODAY_PRIORITY_SOURCE_IDS } from "@/components/my-work/todayPrioritySources";
+import { COMPLETED_TTL_MS, nextCompletedEntries } from "@/components/my-work/recentlyCompleted";
+import { buildCaseItemHref, buildSearchHref } from "@/lib/appTargets";
 import { canApproveLeaveRequests, LEAVE_APPROVAL_HREF, managedEmployeeIds, pendingLeaveActions } from "@/features/employees/todayLeaveActions";
 import { timeTrackingIssues } from "@/features/timetracking/todayTimeIssues";
 import { groupDecisionQuestions, mentionQuestions, participantQuestions, type DecisionCommentLike } from "@/features/decisions/todayQuestions";
@@ -319,7 +323,7 @@ export const caseItemLifecycleScenario: TestScenario = {
           ownRequestsIgnored: pendingLeaveActions([{ ...base, id: "eigen", user_id: "admin" }], employees, "admin").length === 0,
           approvalTarget: entries.length > 0 && entries.every(entry =>
             entry.target.kind === "link" && entry.target.href === LEAVE_APPROVAL_HREF)
-            && LEAVE_APPROVAL_HREF === "/employees?tab=overview",
+            && LEAVE_APPROVAL_HREF === "/employee?tab=overview",
           approvalRoleOnly: canApproveLeaveRequests("abgeordneter")
             && !canApproveLeaveRequests("bueroleitung") && !canApproveLeaveRequests("mitarbeiter"),
           scopedToTenantMembers: tenantManaged.join() === "anna,ben"
@@ -407,6 +411,98 @@ export const caseItemLifecycleScenario: TestScenario = {
         return { ok, message: ok
           ? "Unbeantwortete Rückfragen und Erwähnungen mit Frage erscheinen je Entscheidung einmal – auch in bereits beantworteten Entscheidungen; Erwähnungen ohne Frage, archivierte Entscheidungen und ungelesene Meldungen nicht."
           : "Rückfragen werden nicht auf tatsächlichen, offenen Handlungsbedarf begrenzt.", details: checks };
+      },
+    },
+    {
+      id: "today-target-reachability", label: "Heute zuerst: jedes Ziel ist mit der empfangenden Rolle erreichbar", kind: "logic", critical: false,
+      run: async () => {
+        const roles = ["abgeordneter", "bueroleitung", "mitarbeiter", "praktikant"] as const;
+        // Alle Zielarten der zentralen Registry, wie sie „Heute zuerst“ baut.
+        const hrefs = [
+          buildCaseItemHref("case-1"),
+          buildSearchHref("contact", { id: "p-1" }),
+          buildSearchHref("appointment", { id: "a-1", start_time: "2026-12-01T10:00:00+01:00" }),
+          buildSearchHref("task", { id: "task-1" }),
+          buildSearchHref("quickNote", { id: "note-1" }),
+          buildSearchHref("archivedTask", { id: "task-2" }),
+          buildSearchHref("document", { id: "doc-1" }),
+          buildSearchHref("letter", { id: "letter-1" }),
+          buildSearchHref("protocol", { id: "meeting-1" }),
+          buildSearchHref("caseFile", { id: "casefile-1" }),
+          buildSearchHref("decision", { id: "decision-1" }),
+          buildSearchHref("archivedDecision", { id: "decision-2" }),
+          buildSearchHref("planning", { id: "planning-1" }),
+        ];
+        const entries = [
+          { id: "leave:1", target: { kind: "link" as const, href: LEAVE_APPROVAL_HREF } },
+          { id: "task:1", target: { kind: "link" as const, href: buildSearchHref("task", { id: "task-1" }) } },
+          { id: "decision:1", target: { kind: "link" as const, href: buildSearchHref("decision", { id: "decision-1" }) } },
+          { id: "jour-fixe-prep:1", target: { kind: "link" as const, href: "/meetings" } },
+        ];
+        const unreachableForOffice = unreachableTargets(entries, "bueroleitung");
+        const checks = {
+          everyBuilderReachable: hrefs.every(href => roles.every(role => canReachTarget(href, role))),
+          approverOnly: unreachableTargets(entries, "abgeordneter").length === 0
+            && unreachableForOffice.length === 1 && unreachableForOffice[0]?.id === "leave:1",
+          unknownFailsClosed: !canReachTarget("/employees?tab=overview", "abgeordneter")
+            && !canReachTarget("/gibt-es-nicht", "abgeordneter"),
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return { ok, message: ok
+          ? "Jeder Ziel-Link ist für die Rolle erreichbar, die den Eintrag erhält; die Urlaubs-Freigabe nur für Abgeordnete, unbekannte Routen fallen durch."
+          : "Mindestens ein Ziel ist für die empfangende Rolle nicht erreichbar oder eine unbekannte Route gilt fälschlich als erreichbar.", details: checks };
+      },
+    },
+    {
+      id: "today-source-registry", label: "Heute zuerst: Quellen-Registry trägt Scope, Dedupe und Fehlerlabels", kind: "logic", critical: false,
+      run: async () => {
+        const allIds = new Set<string>(TODAY_PRIORITY_SOURCE_IDS);
+        const employeeOnly = failedSourceLabels(allIds, { office: false, approver: false, responsibility: false, editorial: false });
+        const officeView = failedSourceLabels(allIds, { office: true, approver: false, responsibility: false, editorial: false });
+        const approverView = failedSourceLabels(allIds, { office: true, approver: true, responsibility: true, editorial: true });
+        const leave = TODAY_PRIORITY_SOURCES.find(source => source.id === "leaveActions");
+        const receivedOnce = failedSourceLabels(new Set(["tasks", "tasks", "nextJourFixe"]), { office: true, approver: true, responsibility: true, editorial: true });
+        const checks = {
+          uniqueSources: new Set(TODAY_PRIORITY_SOURCE_IDS).size === TODAY_PRIORITY_SOURCES.length
+            && new Set(TODAY_PRIORITY_SOURCES.map(source => source.label)).size === TODAY_PRIORITY_SOURCES.length,
+          everySourceDocumented: TODAY_PRIORITY_SOURCES.every(source => /^use[A-Z]/.test(source.loader)
+            && ["task", "decision", "source", "none"].includes(source.dedupe)
+            && ["link", "inline", "request", "mixed"].includes(source.target)),
+          employeeScope: employeeOnly.join("|") === "Aufgaben|Entscheidungen|Rückfragen in Entscheidungen|Terminanfragen|Jour fixe",
+          officeScope: officeView.includes("Briefings") && officeView.includes("Jour-fixe-Vorbereitung")
+            && !officeView.includes("Personal- und Urlaubsverwaltung") && !officeView.includes("Zuständigkeiten"),
+          approverScope: approverView.includes("Personal- und Urlaubsverwaltung")
+            && approverView.includes("Zuständigkeiten") && leave?.dedupe === "source" && leave?.target === "link",
+          oneLabelPerSource: receivedOnce.join("|") === "Aufgaben|Jour fixe",
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return { ok, message: ok
+          ? "Jede Quelle ist genau einmal mit Scope, Dedupe-Schlüssel, Zielart und Fehlerlabel registriert; Fehlerhinweise folgen nur den aktiven Quellen."
+          : "Quellen-Registry oder Fehlerlabels weichen von den erwarteten Scope-Regeln ab.", details: checks };
+      },
+    },
+    {
+      id: "today-recently-completed", label: "Heute zuerst: verschwundene Empfehlungen nur nach Rückkehr neutral nachweisen", kind: "logic", critical: false,
+      run: async () => {
+        const item = { id: "task:1", title: "Unterlagen freigeben", type: "Aufgabe", reason: "Heute fällig" };
+        const done = (id: string, completedAt = 1_000) => ({ ...item, id, completedAt });
+        const marked = nextCompletedEntries({ previous: [item], current: [], existing: [], canInfer: true, now: 5_000 });
+        const onError = nextCompletedEntries({ previous: [item], current: [], existing: [], canInfer: false, now: 5_000 });
+        const reappeared = nextCompletedEntries({ previous: [item], current: [item], existing: [done("task:1")], canInfer: true, now: 5_000 });
+        const capped = nextCompletedEntries({ previous: [1, 2, 3, 4, 5, 6].map(index => ({ ...item, id: `task:${index}` })),
+          current: [], existing: [], canInfer: true, now: 5_000 });
+        const checks = {
+          markedOnce: marked.length === 1 && marked[0]?.title === "Unterlagen freigeben"
+            && marked[0]?.reason === "Heute fällig" && marked[0]?.completedAt === 5_000,
+          notOnErrors: onError.length === 0 && COMPLETED_TTL_MS === 120_000,
+          noInferenceWithoutReturn: nextCompletedEntries({ previous: [item], current: [], existing: [], canInfer: false, now: 5_000 }).length === 0,
+          disappearsWhenBack: reappeared.length === 0,
+          cappedAtFive: capped.length === 5 && capped[4]?.id === "task:5",
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return { ok, message: ok
+          ? "Nur nach einer Rückkehr-Aktualisierung verschwundene Empfehlungen bleiben kurz neutral nachweisbar; Änderungen ohne Rückkehr, Ladefehler, Wiederauftauchen und die Obergrenze werden beachtet."
+          : "Der Nachweis „Nicht mehr offen“ verhält sich nicht wie erwartet.", details: checks };
       },
     },
     {

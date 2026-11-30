@@ -114,6 +114,9 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `case-item-lifecycle` | `leave-actions` | Personal & Urlaub: Freigaben, Rückfragen und fehlende Angaben nur für administrierte Personen | logic | — |
 | `case-item-lifecycle` | `time-issues` | Arbeitszeiten: nur tatsächliche Klärungsfälle, fehlende Tage gesammelt statt täglich | logic | — |
 | `case-item-lifecycle` | `question-actions` | Rückfragen: nur unbeantwortete Fragen an mich, Erwähnungen ohne Frage zählen nicht | logic | — |
+| `case-item-lifecycle` | `today-target-reachability` | Heute zuerst: jedes Ziel ist mit der empfangenden Rolle erreichbar | logic | — |
+| `case-item-lifecycle` | `today-source-registry` | Heute zuerst: Quellen-Registry trägt Scope, Dedupe und Fehlerlabels | logic | — |
+| `case-item-lifecycle` | `today-recently-completed` | Heute zuerst: verschwundene Empfehlungen nur nach Rückkehr neutral nachweisen | logic | — |
 | `case-item-lifecycle` | `decision-follow-up` | Selbst initiierte Entscheidung: Nachfassen erst nach der üblichen Antwortzeit | logic | — |
 | `case-item-lifecycle` | `completion-delete-rules` | Abschluss-, Lösch- und Anonymisierungsregeln (ohne Datenbank) | logic | — |
 | `case-item-lifecycle` | `create` | Vorgang anlegen + Standardwerte (Büro am Zug, kein Schritt) | db | — |

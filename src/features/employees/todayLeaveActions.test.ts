@@ -45,7 +45,7 @@ describe("Personal- und Urlaubshandlungen", () => {
     expect(canApproveLeaveRequests("mitarbeiter")).toBe(false);
     expect(canApproveLeaveRequests(null)).toBe(false);
     // Ziel ist die Übersicht der Mitarbeiterverwaltung, wo die offenen Anträge stehen.
-    expect(LEAVE_APPROVAL_HREF).toBe("/employees?tab=overview");
+    expect(LEAVE_APPROVAL_HREF).toBe("/employee?tab=overview");
   });
 
   it("begrenzt verwaltete Personen auf aktive Mitglieder des aktuellen Tenants", () => {

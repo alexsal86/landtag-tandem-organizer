@@ -26,7 +26,7 @@ export interface LeaveRequestLike {
 export const canApproveLeaveRequests = (role: string | null | undefined): boolean => role === "abgeordneter";
 
 /** Ziel der Freigabe-Oberfläche: Mitarbeiterverwaltung, Übersicht mit offenen Anträgen. */
-export const LEAVE_APPROVAL_HREF = "/employees?tab=overview";
+export const LEAVE_APPROVAL_HREF = "/employee?tab=overview";
 
 /**
  * Verwaltete Personen, begrenzt auf aktive Mitglieder des aktuellen Tenants.
