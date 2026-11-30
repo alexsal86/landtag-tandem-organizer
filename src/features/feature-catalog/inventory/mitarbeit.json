@@ -710,25 +710,32 @@
       "id": "timetracking.entries",
       "subarea": "Zeiterfassung",
       "name": "Arbeitszeit erfassen",
-      "description": "Erfasst Arbeitszeiten, Pausen und Korrekturen mit Verlauf und Prüfung der Arbeitszeitregeln.",
+      "description": "Erfasst Arbeitszeiten, Pausen und Korrekturen mit Verlauf und Prüfung der Arbeitszeitregeln. Eigene, tatsächlich klärungsbedürftige Zeiten (offenes Ende, fehlende Ruhepause, unklare Zeit) erscheinen in „Heute zuerst“ je Tag einmal; fehlende Arbeitstage erst ab drei Tagen als ein Sammelhinweis – heute laufende Einträge, Wochenenden, Feiertage und genehmigte Abwesenheiten lösen keine Erinnerung aus.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
-      "coverage": "keine",
-      "testResult": "nicht-ausgefuehrt",
+      "coverage": "unit",
+      "testResult": "unbekannt",
       "evidence": [
         "src/features/timetracking/components/TimeTrackingView.tsx",
-        "src/features/timetracking/arbzg.ts"
+        "src/features/timetracking/arbzg.ts",
+        "src/features/timetracking/todayTimeIssues.ts",
+        "src/features/timetracking/todayTimeIssues.test.ts"
       ],
       "components": [
         "src/features/timetracking/components/TimeTrackingView.tsx"
       ],
       "services": [
         "src/features/timetracking/arbzg.ts",
-        "src/features/timetracking/weeklyTarget.ts"
+        "src/features/timetracking/weeklyTarget.ts",
+        "src/features/timetracking/todayTimeIssues.ts"
       ],
       "hooks": [
-        "src/components/my-work/hooks/useMyWorkTeamData.ts"
+        "src/components/my-work/hooks/useMyWorkTeamData.ts",
+        "src/components/my-work/useTodayPriorityTimeIssues.ts"
+      ],
+      "unitTests": [
+        "src/features/timetracking/todayTimeIssues.test.ts"
       ],
       "rpcs": [
         "ensure_net_minutes",
@@ -754,7 +761,7 @@
       "id": "timetracking.vacation",
       "subarea": "Zeiterfassung",
       "name": "Urlaub und Resturlaub",
-      "description": "Beantragt Urlaub, berechnet Anspruch und Resttage, überträgt Resturlaub und archiviert Krankheitstage.",
+      "description": "Beantragt Urlaub, berechnet Anspruch und Resttage, überträgt Resturlaub und archiviert Krankheitstage. Offene Anträge administrierter Personen erscheinen in „Heute zuerst“ je Antrag einmal als Freigabe (auch Stornierung), Rückfrage bei fehlender Vertretung oder fehlende Angaben (Zeiten); die Auswahl folgt der Berechtigungsgrenze `is_admin_of`, wird zusätzlich auf aktive Mitglieder des aktuellen Tenants begrenzt (beide Tabellen tragen keine Tenant-ID) und erscheint nur für die Rolle Abgeordneter, die die Freigabe-Oberfläche der Mitarbeiterverwaltung sieht; der Ziel-Link führt auf deren Übersicht mit den offenen Anträgen, eigene und fremde Anträge bleiben außen vor.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
@@ -762,6 +769,8 @@
       "testResult": "unbekannt",
       "evidence": [
         "src/features/timetracking/components/VacationHistoryDialog.tsx",
+        "src/features/employees/todayLeaveActions.ts",
+        "src/features/employees/todayLeaveActions.test.ts",
         "src/hooks/useYearlyBalance.ts",
         "src/hooks/useVacationReminders.ts"
       ],
@@ -771,7 +780,8 @@
       ],
       "hooks": [
         "src/hooks/useYearlyBalance.ts",
-        "src/hooks/useVacationReminders.ts"
+        "src/hooks/useVacationReminders.ts",
+        "src/components/my-work/useTodayPriorityLeaveActions.ts"
       ],
       "rpcs": [
         "execute_reset_vacation_days",
@@ -795,7 +805,8 @@
         "praktikant"
       ],
       "unitTests": [
-        "src/features/timetracking/annualTaskRules.test.ts"
+        "src/features/timetracking/annualTaskRules.test.ts",
+        "src/features/employees/todayLeaveActions.test.ts"
       ]
     },
     {

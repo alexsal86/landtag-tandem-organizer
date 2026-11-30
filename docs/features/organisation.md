@@ -95,6 +95,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `meeting-lifecycle` | `system-agenda-subpoints` | System-Unterpunkte nummerieren und Reihenfolge erhalten | logic | — |
 | `meeting-lifecycle` | `live-agenda-position` | Position der laufenden Tagesordnung bestimmen | logic | — |
 | `meeting-lifecycle` | `agenda-drop-level` | Agenda-Punkte per Ziehen hoch- und herunterstufen | logic | — |
+| `meeting-lifecycle` | `jour-fixe-preparation` | Persönliche Jour-fixe-Vorbereitung ohne doppelte Aufgabenempfehlung | logic | — |
 | `meeting-lifecycle` | `protocol-task-status` | Aufgabenstatus und Rückblickquote berechnen | logic | — |
 | `topic-linking` | `catalog` | Thema anlegen, bereinigen und wiederfinden | db | — |
 | `topic-linking` | `module-settings` | Modul-Steuerung lesen und Wertebereiche prüfen | db | — |
@@ -142,7 +143,7 @@ Keine Prüfungen deklariert.
 ## Funktionsdetails
 
 ### `meetings.jour-fixe` — Jour-fixe-Sitzung planen und durchführen
-Legt Sitzungen mit Teilnehmenden, Agenda und Vorlagen an, lädt ein und führt durch die Sitzung.
+Legt Sitzungen mit Teilnehmenden, Agenda und Vorlagen an, lädt ein und führt durch die Sitzung. Offene, persönlich zugewiesene Punkte des nächsten Jour fixe erscheinen in „Heute zuerst“ als Vorbereitung (Rang 4, am Sitzungstag Rang 0); ist zum Punkt bereits eine offene Aufgabe entstanden, bleibt sie der eine Eintrag und der Punkt wird nicht doppelt empfohlen; eine erledigte Aufgabe lässt den weiterhin offenen Tagesordnungspunkt als Vorbereitung sichtbar.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -167,6 +168,8 @@ Legt Sitzungen mit Teilnehmenden, Agenda und Vorlagen an, lädt ein und führt d
 **Nachweise im Quellcode**
 
 - src/features/meetings/components/MeetingsView.tsx
+- src/features/meetings/todayPreparation.ts
+- src/features/meetings/todayPreparation.test.ts
 - src/features/selftest/scenarios/meeting-lifecycle.ts
 
 **Bekannte Einschränkungen**

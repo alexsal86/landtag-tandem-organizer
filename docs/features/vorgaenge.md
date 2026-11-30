@@ -88,6 +88,10 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `case-item-lifecycle` | `urgent-today` | Ausdrücklich dringende Aufgaben und Vorgänge bleiben unabhängig von der Frist „Heute relevant“ | logic | — |
 | `case-item-lifecycle` | `older-action-first` | Gleichrangige Empfehlungen: länger bestehender Handlungsbedarf zuerst, Alphabet zuletzt | logic | — |
 | `case-item-lifecycle` | `waiting-parties` | Andere Personen und Folgeschritte: wartende persönliche Handlungen stehen mindestens bei Rang 5 | logic | — |
+| `case-item-lifecycle` | `clarification-visibility` | Zuständigkeitslücken: nur die Büroleitung sieht die Klärung, je Sachverhalt einmal | logic | — |
+| `case-item-lifecycle` | `leave-actions` | Personal & Urlaub: Freigaben, Rückfragen und fehlende Angaben nur für administrierte Personen | logic | — |
+| `case-item-lifecycle` | `time-issues` | Arbeitszeiten: nur tatsächliche Klärungsfälle, fehlende Tage gesammelt statt täglich | logic | — |
+| `case-item-lifecycle` | `question-actions` | Rückfragen: nur unbeantwortete Fragen an mich, Erwähnungen ohne Frage zählen nicht | logic | — |
 | `case-item-lifecycle` | `decision-follow-up` | Selbst initiierte Entscheidung: Nachfassen erst nach der üblichen Antwortzeit | logic | — |
 | `case-item-lifecycle` | `completion-delete-rules` | Abschluss-, Lösch- und Anonymisierungsregeln (ohne Datenbank) | logic | — |
 | `case-item-lifecycle` | `create` | Vorgang anlegen + Standardwerte (Büro am Zug, kein Schritt) | db | — |

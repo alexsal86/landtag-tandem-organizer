@@ -8,6 +8,9 @@ import {
   MINISTRY_RESPONSE_DAYS, type TriageItem,
 } from "@/features/cases/items/ball";
 import { buildTodayPriorities } from "@/components/my-work/todayPriorities";
+import { canApproveLeaveRequests, LEAVE_APPROVAL_HREF, managedEmployeeIds, pendingLeaveActions } from "@/features/employees/todayLeaveActions";
+import { timeTrackingIssues } from "@/features/timetracking/todayTimeIssues";
+import { groupDecisionQuestions, mentionQuestions, participantQuestions, type DecisionCommentLike } from "@/features/decisions/todayQuestions";
 import { appendEntries, normalizeStore } from "@/components/dayslip/daySlipState";
 import { parseTimelineEvents } from "@/components/my-work/cases/workspace/utils/timeline";
 import { caseCompletionPatch, caseDeadlineCompletionPatch } from "@/features/cases/items/completion";
@@ -246,6 +249,164 @@ export const caseItemLifecycleScenario: TestScenario = {
         return { ok, message: ok
           ? "Ausstehende Stimmen, Übergaben und Checklistenpunkte mit wartenden Unteraufgaben anderer stehen mindestens bei Rang 5; bessere Einordnungen bleiben erhalten, Fristen entstehen nicht."
           : "Wartende persönliche Handlungen werden nicht angemessen gehoben.", details: checks };
+      },
+    },
+    {
+      id: "clarification-visibility", label: "Zuständigkeitslücken: nur die Büroleitung sieht die Klärung, je Sachverhalt einmal", kind: "logic", critical: false,
+      run: async () => {
+        const now = new Date(2026, 10, 26, 10);
+        const context = { userId: "ich", tenantId: "office", now, snoozes: {} };
+        const sources = {
+          clarificationTasks: [{ id: "offen", title: "Ohne Zuständigkeit", created_at: "2026-11-20T09:00:00+01:00" }],
+          clarificationCases: [{ id: "fall", subject: "Bürgeranfrage", status: "in_klaerung", created_at: "2026-11-21T09:00:00+01:00" }],
+        };
+        const clarifier = buildTodayPriorities(sources, { ...context, canClarifyResponsibilities: true });
+        const employee = buildTodayPriorities(sources, context);
+        const covered = buildTodayPriorities({ ...sources, deadlines: [
+          { id: "fall", title: "Frist", type: "case", dueDate: "2026-11-26", personalAction: true, canSnooze: true },
+        ] }, { ...context, canClarifyResponsibilities: true });
+        const checks = {
+          onlyClarifierSees: clarifier.length === 2 && clarifier.every(entry => entry.type === "Klärung" && entry.rank === 5),
+          employeeSeesNothing: employee.length === 0,
+          reasonNamesGap: clarifier[0]?.reason === "Zuständigkeit fehlt · Aufgabe zuweisen"
+            && clarifier[1]?.reason === "Zuständigkeit fehlt · Vorgang zuweisen",
+          singleEntryPerCase: covered.filter(entry => entry.source === "fall").length === 1
+            && covered.some(entry => entry.id === "deadline:case:fall"),
+          noInventedDeadline: clarifier.every(entry => !entry.due),
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return { ok, message: ok
+          ? "Aufgaben und Vorgänge ohne Zuständigkeit erscheinen als Klärung nur bei der Büroleitung, je Sachverhalt ein Eintrag und ohne erfundene Frist."
+          : "Zuständigkeitslücken werden nicht rollenbegrenzt sichtbar.", details: checks };
+      },
+    },
+    {
+      id: "leave-actions", label: "Personal & Urlaub: Freigaben, Rückfragen und fehlende Angaben nur für administrierte Personen", kind: "logic", critical: false,
+      run: async () => {
+        const now = new Date(2026, 10, 26, 10);
+        const context = { userId: "admin", tenantId: "office", now, snoozes: {} };
+        const employees = [
+          { userId: "anna", name: "Anna Muster" },
+          { userId: "ben", name: "Ben Beispiel" },
+        ];
+        const base = { start_date: "2026-12-12", end_date: "2026-12-16", type: "vacation", status: "pending",
+          deputy_user_id: "vertretung", start_time: null, end_time: null, created_at: "2026-11-20T09:00:00+01:00" };
+        const requests = [
+          { ...base, id: "freigabe", user_id: "anna" },
+          { ...base, id: "rueckfrage", user_id: "ben", deputy_user_id: null },
+          { ...base, id: "zeiten", user_id: "anna", type: "medical", start_date: "2026-11-26", end_date: "2026-11-26" },
+          { ...base, id: "storno", user_id: "anna", status: "cancel_requested" },
+          { ...base, id: "fremd", user_id: "extern" },
+          { ...base, id: "erledigt", user_id: "anna", status: "approved" },
+        ];
+        const actions = pendingLeaveActions(requests, employees, "admin");
+        // employee_settings und leave_requests tragen keine Tenant-ID: verwaltete Personen
+        // müssen zusätzlich aktive Mitglieder des aktuellen Tenants sein.
+        const tenantManaged = managedEmployeeIds([{ user_id: "anna" }, { user_id: "ben" }, { user_id: "extern" }],
+          new Set(["anna", "ben"]), "admin");
+        const entries = buildTodayPriorities({ leaveActions: actions }, context);
+        const byId = new Map(entries.map(entry => [entry.id, entry]));
+        const checks = {
+          scopedToManaged: actions.length === 4 && actions.every(action => action.employeeId !== "extern"),
+          oneEntryPerRequest: entries.length === 4,
+          approvalNamed: byId.get("leave:freigabe")?.type === "Freigabe"
+            && byId.get("leave:freigabe")?.reason === "Freigabe · Urlaubsbeginn 12.12.",
+          questionForMissingDeputy: byId.get("leave:rueckfrage")?.type === "Rückfrage"
+            && byId.get("leave:rueckfrage")?.reason === "Rückfrage · Vertretung fehlt · Urlaub 12.12.–16.12.",
+          missingDetailsOnDay: byId.get("leave:zeiten")?.type === "Fehlende Angaben"
+            && byId.get("leave:zeiten")?.rank === 0,
+          cancellationSeparate: byId.get("leave:storno")?.reason === "Stornierung prüfen · Urlaub 12.12.–16.12.",
+          ownRequestsIgnored: pendingLeaveActions([{ ...base, id: "eigen", user_id: "admin" }], employees, "admin").length === 0,
+          approvalTarget: entries.length > 0 && entries.every(entry =>
+            entry.target.kind === "link" && entry.target.href === LEAVE_APPROVAL_HREF)
+            && LEAVE_APPROVAL_HREF === "/employees?tab=overview",
+          approvalRoleOnly: canApproveLeaveRequests("abgeordneter")
+            && !canApproveLeaveRequests("bueroleitung") && !canApproveLeaveRequests("mitarbeiter"),
+          scopedToTenantMembers: tenantManaged.join() === "anna,ben"
+            && pendingLeaveActions(requests, tenantManaged.map(id => ({ userId: id, name: id })), "admin")
+              .every(action => action.employeeId !== "extern"),
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return { ok, message: ok
+          ? "Offene Anträge administrierter Personen erscheinen je Antrag einmal als Freigabe, Stornierung, Rückfrage oder fehlende Angabe; fremde und eigene Anträge nicht."
+          : "Urlaubsbezogene Handlungen werden nicht berechtigungsbegrenzt abgebildet.", details: checks };
+      },
+    },
+    {
+      id: "time-issues", label: "Arbeitszeiten: nur tatsächliche Klärungsfälle, fehlende Tage gesammelt statt täglich", kind: "logic", critical: false,
+      run: async () => {
+        const now = new Date(2026, 10, 26, 10);
+        const context = { userId: "ich", tenantId: "office", now, snoozes: {} };
+        const entry = (fields: Record<string, unknown> = {}) => ({ id: "e", work_date: "2026-11-25", minutes: 0,
+          started_at: null, ended_at: null, pause_minutes: 0, ...fields });
+        const issues = timeTrackingIssues([
+          entry({ id: "offen", started_at: "2026-11-25T08:00+01:00" }),
+          entry({ id: "pause", work_date: "2026-11-24", started_at: "2026-11-24T08:00+01:00",
+            ended_at: "2026-11-24T15:00+01:00", minutes: 420 }),
+        ], { today: now });
+        const entries = buildTodayPriorities({ timeIssues: issues }, context);
+        const todayIssue = timeTrackingIssues([entry({ work_date: "2026-11-26", started_at: "2026-11-26T08:00+01:00" })], { today: now });
+        const checks = {
+          openRecognized: issues.some(issue => issue.kind === "open" && issue.date === "2026-11-25"),
+          pauseRecognized: issues.some(issue => issue.kind === "pause" && issue.missingPauseMinutes === 30),
+          todayIgnored: todayIssue.every(issue => issue.date !== "2026-11-26"),
+          singleGapEntry: issues.filter(issue => issue.kind === "gap").length === 1
+            && (issues.find(issue => issue.kind === "gap")?.missingDays ?? 0) >= 3,
+          notPerDay: entries.filter(entryItem => entryItem.id.startsWith("time:")).length === 2,
+          noFakeDeadline: entries.every(entryItem => !entryItem.due),
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return { ok, message: ok
+          ? "Offene Einträge und fehlende Pausen erscheinen je Tag einmal, fehlende Tage nur als ein Sammelhinweis; heute laufende Einträge erzeugen nichts."
+          : "Arbeitszeit-Klärungsfälle werden nicht wie erwartet abgebildet.", details: checks };
+      },
+    },
+    {
+      id: "question-actions", label: "Rückfragen: nur unbeantwortete Fragen an mich, Erwähnungen ohne Frage zählen nicht", kind: "logic", critical: false,
+      run: async () => {
+        const now = new Date(2026, 10, 26, 10);
+        const context = { userId: "me", tenantId: "office", now, snoozes: {} };
+        const asker = { id: "p", user_id: "anna", profile: { display_name: "Anna Muster", badge_color: null, avatar_url: null },
+          responses: [{ id: "r", response_type: "question", comment: "Welche Frist gilt?", creator_response: null,
+            created_at: "2026-11-25T09:00:00+01:00" }] };
+        const decision = { id: "d1", title: "Position abstimmen", status: "open", created_by: "me",
+          isCreator: true, isParticipant: false, hasResponded: false, response_deadline: null, participants: [asker] };
+        const answered = { ...decision, participants: [{ ...asker,
+          responses: [{ ...asker.responses[0], creator_response: "Bis Freitag." }] }] };
+        const comments: DecisionCommentLike[] = [
+          { id: "c1", decisionId: "d1", userId: "anna", authorName: "Anna Muster",
+            content: "@Ich bitte um die Zahlen?", createdAt: "2026-11-25T10:00:00+01:00" },
+          { id: "c2", decisionId: "d1", userId: "anna", authorName: "Anna Muster",
+            content: "@Ich zur Kenntnis", createdAt: "2026-11-25T11:00:00+01:00" },
+        ];
+        const mentions = mentionQuestions([decision], comments, "Ich", "me");
+        const grouped = groupDecisionQuestions([...participantQuestions([decision], "me"), ...mentions]);
+        const entries = buildTodayPriorities({ decisions: [decision], questionMentions: mentions }, context);
+        const answeredEntries = buildTodayPriorities({ decisions: [answered] }, context);
+        // Erwähnungen werden in allen sichtbaren, nicht archivierten Entscheidungen
+        // gescannt – auch wenn ich selbst schon geantwortet habe.
+        const answeredVisible = { ...decision, isCreator: false, hasResponded: true, status: "closed" };
+        const answeredMentions = mentionQuestions([answeredVisible], [...comments,
+          { id: "c3", decisionId: "d1", userId: "anna", authorName: "Anna Muster",
+            content: "@Ich welche Unterlagen?", createdAt: "2026-11-25T12:00:00+01:00" }], "Ich", "me");
+        const answeredMentionEntries = buildTodayPriorities({ questionMentions: answeredMentions }, context);
+        const checks = {
+          oneEntryPerDecision: grouped.length === 1 && grouped[0]?.questions.length === 2
+            && entries.filter(entry => entry.type === "Rückfrage").length === 1,
+          questionNamed: entries.some(entry => entry.id === "decision:d1"
+            && entry.reason === "2 Rückfragen beantworten · Anna Muster"),
+          mentionWithoutQuestionIgnored: mentionQuestions([decision], [comments[1]!], "Ich", "me").length === 0,
+          answeredIgnored: answeredEntries.every(entry => entry.type !== "Rückfrage"),
+          noUnreadNoise: mentionQuestions([decision], [{ ...comments[0]!, content: "@Ich danke" }], "Ich", "me").length === 0,
+          answeredDecisionMention: answeredMentions.length === 2
+            && answeredMentionEntries.filter(entryItem => entryItem.type === "Rückfrage").length === 1
+            && answeredMentionEntries[0]?.reason === "2 Rückfragen beantworten · Anna Muster",
+          archivedMentionIgnored: mentionQuestions([{ ...answeredVisible, status: "archived" }], comments, "Ich", "me").length === 0,
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return { ok, message: ok
+          ? "Unbeantwortete Rückfragen und Erwähnungen mit Frage erscheinen je Entscheidung einmal – auch in bereits beantworteten Entscheidungen; Erwähnungen ohne Frage, archivierte Entscheidungen und ungelesene Meldungen nicht."
+          : "Rückfragen werden nicht auf tatsächlichen, offenen Handlungsbedarf begrenzt.", details: checks };
       },
     },
     {

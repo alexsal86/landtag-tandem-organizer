@@ -73,6 +73,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `appointment-briefing-lifecycle` | `personal-sent-changes` | Gemeldete Änderungen nur heute und persönlich ausblendbar | logic | — |
 | `appointment-briefing-lifecycle` | `day-appointment-progress` | Dein Tag: vergangen, laufend und als nächstes | logic | — |
 | `appointment-briefing-lifecycle` | `appointment-change-rules` | Terminänderung: Schnellwahl, eigene Zeit, Ort und Hinweis-Chip | logic | — |
+| `appointment-briefing-lifecycle` | `preparation-after-change` | Terminänderung: Zeit- und Ortsänderung macht die Vorbereitung zur persönlichen Handlung | logic | — |
 | `appointment-briefing-lifecycle` | `dashboard-briefing-status` | Dashboard-Briefing: Auftrag, Entscheidung und Freigabe | logic | — |
 | `appointment-briefing-lifecycle` | `appointment-dashboard-focus` | Termin-Fokus: Größe, Abfahrt und laufender Termin | logic | — |
 | `appointment-briefing-lifecycle` | `office-debrief-inbox` | Nachbereitung: Zusagen priorisieren und Quelle anzeigen | logic | — |
@@ -288,7 +289,7 @@ Legt Termine mit Zeitraum, Ort, Kategorie, Kontakten, Gästen und Vorbereitungsb
 - Keine.
 
 ### `calendar.edit-move` — Termin bearbeiten und verschieben
-Ändert Termine, verschiebt sie im Kalender und erzeugt bei relevanten Änderungen Hinweise an Beteiligte.
+Ändert Termine, verschiebt sie im Kalender und erzeugt bei relevanten Änderungen Hinweise an Beteiligte. Zeit- und Ortsänderungen werden in „Heute zuerst“ zur konkreten Vorbereitungshandlung („Terminänderung“, Rang 4, am Termintag Rang 0), wenn die Person die Zuarbeit/Briefing verantwortet; eine bestehende Vorbereitung bleibt der eine Eintrag und nennt die Änderung, freie Hinweise und Termine ohne eigene Vorbereitung lösen keinen Schritt aus.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -298,7 +299,7 @@ Legt Termine mit Zeitraum, Ort, Kategorie, Kontakten, Gästen und Vorbereitungsb
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`
 - **Routen:** —
 - **Frontend-Komponenten:** `src/features/appointments/change-alerts/AppointmentChangeAlerts.tsx`
-- **Services:** `src/features/appointments/change-alerts/changeModel.ts`
+- **Services:** `src/features/appointments/change-alerts/changeModel.ts`, `src/features/appointments/change-alerts/preparationChanges.ts`
 - **Hooks:** —
 - **Edge Functions:** —
 - **Datenbankfunktionen:** `reset_appointment_reminders_on_move`, `reopen_changed_appointment_briefing`
@@ -314,6 +315,8 @@ Legt Termine mit Zeitraum, Ort, Kategorie, Kontakten, Gästen und Vorbereitungsb
 
 - src/features/appointments/change-alerts/AppointmentChangeAlerts.tsx
 - src/features/appointments/change-alerts/changeModel.ts
+- src/features/appointments/change-alerts/preparationChanges.ts
+- src/features/appointments/change-alerts/preparationChanges.test.ts
 
 **Bekannte Einschränkungen**
 

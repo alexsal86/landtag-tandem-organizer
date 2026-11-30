@@ -22,6 +22,12 @@ vi.mock("./useTodayPriorityPlanningSteps", () => ({ useTodayPriorityPlanningStep
 vi.mock("./useTodayPriorityCases", () => ({ useTodayPriorityCases: () => ({ items: [], isLoading: false, error: null, refetch: vi.fn() }) }));
 vi.mock("./useTodayPriorityEditorial", () => ({ useTodayPriorityEditorial: () => ({ items: [], isLoading: false, error: null, refetch: vi.fn() }) }));
 vi.mock("./useTodayPriorityPublications", () => ({ useTodayPriorityPublications: () => ({ items: [], isLoading: false, error: null, refetch: vi.fn() }) }));
+vi.mock("./useTodayPriorityClarifications", () => ({ useTodayPriorityClarifications: () => ({ tasks: [], cases: [], isLoading: false, error: null, refetch: vi.fn() }) }));
+vi.mock("./useTodayPriorityAppointmentChanges", () => ({ useTodayPriorityAppointmentChanges: () => ({ items: [], isLoading: false, error: null, refetch: vi.fn() }) }));
+vi.mock("./useTodayPriorityJourFixePreparation", () => ({ useTodayPriorityJourFixePreparation: () => ({ items: [], isLoading: false, error: null, refetch: vi.fn() }) }));
+vi.mock("./useTodayPriorityLeaveActions", () => ({ useTodayPriorityLeaveActions: () => ({ items: [], isLoading: false, error: null, refetch: vi.fn() }) }));
+vi.mock("./useTodayPriorityTimeIssues", () => ({ useTodayPriorityTimeIssues: () => ({ items: [], isLoading: false, error: null, refetch: vi.fn() }) }));
+vi.mock("./useTodayPriorityQuestionMentions", () => ({ useTodayPriorityQuestionMentions: () => ({ items: [], isLoading: false, error: null, refetch: vi.fn() }) }));
 vi.mock("@/hooks/useCurrentProfileId", () => ({ useCurrentProfileId: () => "profil" }));
 vi.mock("@/hooks/useTenantFeatureFlag", () => ({ useTenantFeatureFlag: () => ({ enabled: false, isLoading: false }) }));
 vi.mock("@/features/appointment-requests/useAppointmentRequests", () => ({

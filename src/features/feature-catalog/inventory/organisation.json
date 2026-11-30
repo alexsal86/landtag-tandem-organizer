@@ -9,7 +9,7 @@
       "id": "meetings.jour-fixe",
       "subarea": "Jour fixe",
       "name": "Jour-fixe-Sitzung planen und durchführen",
-      "description": "Legt Sitzungen mit Teilnehmenden, Agenda und Vorlagen an, lädt ein und führt durch die Sitzung.",
+      "description": "Legt Sitzungen mit Teilnehmenden, Agenda und Vorlagen an, lädt ein und führt durch die Sitzung. Offene, persönlich zugewiesene Punkte des nächsten Jour fixe erscheinen in „Heute zuerst“ als Vorbereitung (Rang 4, am Sitzungstag Rang 0); ist zum Punkt bereits eine offene Aufgabe entstanden, bleibt sie der eine Eintrag und der Punkt wird nicht doppelt empfohlen; eine erledigte Aufgabe lässt den weiterhin offenen Tagesordnungspunkt als Vorbereitung sichtbar.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
@@ -17,6 +17,8 @@
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
         "src/features/meetings/components/MeetingsView.tsx",
+        "src/features/meetings/todayPreparation.ts",
+        "src/features/meetings/todayPreparation.test.ts",
         "src/features/selftest/scenarios/meeting-lifecycle.ts"
       ],
       "routes": [

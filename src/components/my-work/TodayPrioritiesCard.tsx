@@ -20,10 +20,17 @@ import { canDecide } from "@/features/appointment-requests/logic";
 import { openAppointmentRequestDetail } from "@/features/appointment-requests/events";
 import { useNextJourFixeDate, useOpenAppointmentRequests } from "@/features/appointment-requests/useAppointmentRequests";
 import { useTodayPriorityDecisions } from "./useTodayPriorityDecisions";
+import { useTodayPriorityQuestionMentions } from "./useTodayPriorityQuestionMentions";
 import { useTodayPriorityPlanningSteps } from "./useTodayPriorityPlanningSteps";
 import { useTodayPriorityCases } from "./useTodayPriorityCases";
 import { useTodayPriorityEditorial } from "./useTodayPriorityEditorial";
 import { useTodayPriorityPublications } from "./useTodayPriorityPublications";
+import { useTodayPriorityClarifications } from "./useTodayPriorityClarifications";
+import { useTodayPriorityAppointmentChanges } from "./useTodayPriorityAppointmentChanges";
+import { useTodayPriorityJourFixePreparation } from "./useTodayPriorityJourFixePreparation";
+import { useTodayPriorityLeaveActions } from "./useTodayPriorityLeaveActions";
+import { canApproveLeaveRequests } from "@/features/employees/todayLeaveActions";
+import { useTodayPriorityTimeIssues } from "./useTodayPriorityTimeIssues";
 import { useCurrentProfileId } from "@/hooks/useCurrentProfileId";
 import { useTenantFeatureFlag } from "@/hooks/useTenantFeatureFlag";
 import { canDecideApproval } from "@/features/redaktion/approval";
@@ -101,6 +108,7 @@ function TodayPriorities({ deadlines, tenantId, userId, office }: {
 }) {
   const tasks = useMyWorkTasksData(userId, tenantId);
   const decisions = useTodayPriorityDecisions(userId, tenantId);
+  const questionMentions = useTodayPriorityQuestionMentions(userId, tenantId);
   const planningSteps = useTodayPriorityPlanningSteps(office ? userId : undefined, tenantId);
   const cases = useTodayPriorityCases(office ? userId : undefined, tenantId);
   const profileId = useCurrentProfileId();
@@ -108,10 +116,20 @@ function TodayPriorities({ deadlines, tenantId, userId, office }: {
   const editorial = useTodayPriorityEditorial(profileId, tenantId, editorialEnabled);
   const publications = useTodayPriorityPublications(office ? userId : undefined, tenantId);
   const briefings = usePendingBriefings(office);
+  const appointmentChanges = useTodayPriorityAppointmentChanges(office ? userId : undefined, tenantId);
+  const jourFixePreparation = useTodayPriorityJourFixePreparation(office ? userId : undefined, tenantId);
+  const { role, hasAdminAccess, isBueroleitungClaim } = useResolvedUserRole();
+  // Die Freigabe-Oberfläche der Mitarbeiterverwaltung sehen nur Abgeordnete; ohne diese
+  // Rolle gäbe es kein erreichbares Ziel, deshalb wird die Quelle gar nicht geladen.
+  const canApproveLeave = canApproveLeaveRequests(role);
+  const leaveActions = useTodayPriorityLeaveActions(office && canApproveLeave ? userId : undefined, tenantId);
+  const timeIssues = useTodayPriorityTimeIssues(office ? userId : undefined, tenantId);
   const { query: debriefs, update } = useOfficeDebriefInbox(false, office);
   const requests = useOpenAppointmentRequests();
   const nextJourFixe = useNextJourFixeDate();
-  const { role, hasAdminAccess } = useResolvedUserRole();
+  // Zuständigkeitslücken sieht nur die Büroleitung – nicht alle Mitarbeitenden.
+  const canClarifyResponsibilities = role === "bueroleitung" || isBueroleitungClaim;
+  const clarifications = useTodayPriorityClarifications(canClarifyResponsibilities ? tenantId : undefined);
   const [active, setActive] = useState<TodayPriority | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [now, setNow] = useState(() => new Date());
@@ -128,18 +146,25 @@ function TodayPriorities({ deadlines, tenantId, userId, office }: {
   }, []);
 
   const loading = tasks.isLoading || decisions.isLoading
-    || (office && (briefings.isLoading || debriefs.isLoading || deadlines.isLoading || requests.isLoading
-      || planningSteps.isLoading || cases.isLoading))
+    || (office && (briefings.isLoading || appointmentChanges.isLoading || debriefs.isLoading || deadlines.isLoading || requests.isLoading
+      || planningSteps.isLoading || cases.isLoading || jourFixePreparation.isLoading || leaveActions.isLoading || timeIssues.isLoading || questionMentions.isLoading))
     || (editorialEnabled && editorial.isLoading)
-    || (office && publications.isLoading);
+    || (office && publications.isLoading)
+    || (canClarifyResponsibilities && clarifications.isLoading);
   const failed = [
     (tasks.error || tasks.recommendationsIncomplete) && "Aufgaben",
     decisions.error && "Entscheidungen",
+    questionMentions.error && "Rückfragen in Entscheidungen",
     office && briefings.isError && "Briefings",
+    office && appointmentChanges.error && "Terminänderungen",
+    office && jourFixePreparation.error && "Jour-fixe-Vorbereitung",
+    office && canApproveLeave && leaveActions.error && "Personal- und Urlaubsverwaltung",
+    office && timeIssues.error && "Arbeitszeiterfassung",
     office && debriefs.isError && "Nachbereitungen",
     office && (deadlines.isError || deadlines.failedSources.length > 0) && "Fristen",
     office && planningSteps.error && "Veranstaltungs-Checklisten",
     office && cases.error && "Vorgänge",
+    canClarifyResponsibilities && clarifications.error && "Zuständigkeiten",
     office && publications.error && "Briefe und Pressemitteilungen",
     editorialEnabled && editorial.error && "Redaktion",
     requests.isError && "Terminanfragen",
@@ -149,18 +174,26 @@ function TodayPriorities({ deadlines, tenantId, userId, office }: {
   const entries = buildTodayPriorities({
     tasks: tasks.snoozesUnavailable ? [] : [...tasks.assignedTasks, ...tasks.createdTasks, ...Object.values(tasks.subtasks).flat()],
     decisions: decisions.items,
+    questionMentions: questionMentions.items,
     briefings: office ? briefings.data : undefined,
+    appointmentChanges: office ? appointmentChanges.items : undefined,
+    jourFixePreparations: office ? jourFixePreparation.items : undefined,
+    leaveActions: office && canApproveLeave ? leaveActions.items : undefined,
+    timeIssues: office ? timeIssues.items : undefined,
     reports: office ? debriefs.data?.reports : undefined,
     missing: office ? debriefs.data?.missing : undefined,
     deadlines: office ? deadlines.recommendationItems : undefined,
     appointmentRequests: requests.data,
     planningSteps: office ? planningSteps.steps : undefined,
     caseItems: office ? cases.items : undefined,
+    clarificationTasks: canClarifyResponsibilities ? clarifications.tasks : undefined,
+    clarificationCases: canClarifyResponsibilities ? clarifications.cases : undefined,
     editorialItems: editorialEnabled ? editorial.items : undefined,
     publications: office ? publications.items : undefined,
   }, { now, userId, tenantId, snoozes: tasks.taskSnoozes,
     nextJourFixeDate: nextJourFixe.data ?? null, canDecideAppointmentRequests: canDecide(role),
-    profileId, canDecideApprovals: canDecideApproval(hasAdminAccess) });
+    profileId, canDecideApprovals: canDecideApproval(hasAdminAccess),
+    canClarifyResponsibilities });
   const selection = selectTodayPriorities(entries, expanded);
   // Keep an open dialog usable even when its recommendation drops out of the selected seven.
   const target = active && (entries.find(entry => entry.id === active.id)?.target ?? active.target);
@@ -191,9 +224,11 @@ function TodayPriorities({ deadlines, tenantId, userId, office }: {
           onRetry={() => {
             tasks.refetch();
             decisions.refetch();
+            questionMentions.refetch();
             void requests.refetch();
             void nextJourFixe.refetch();
-            if (office) { void briefings.refetch(); void debriefs.refetch(); deadlines.refetch(); planningSteps.refetch(); cases.refetch(); publications.refetch(); }
+            if (office) { void briefings.refetch(); appointmentChanges.refetch(); jourFixePreparation.refetch(); leaveActions.refetch(); timeIssues.refetch(); void debriefs.refetch(); deadlines.refetch(); planningSteps.refetch(); cases.refetch(); publications.refetch(); }
+            if (canClarifyResponsibilities) clarifications.refetch();
             if (editorialEnabled) editorial.refetch();
           }} />}
         {loading && !entries.length && <LoadingState variant="list" rows={2} />}

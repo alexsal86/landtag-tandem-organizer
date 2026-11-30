@@ -385,7 +385,7 @@ Erlaubt die Änderung einer abgegebenen Antwort und hält die Antwort-Historie r
 - Die Änderungsmöglichkeit ist im Szenario nur als Folgepfad, nicht als eigener Prüfschritt abgedeckt.
 
 ### `decisions.comments` — Kommentare und Reaktionen
-Ermöglicht Kommentare zu Entscheidungen, Antworten auf Kommentare und Emoji-Reaktionen. Kommentar- und Reaktionsmeldungen entstehen per Trigger im Mandanten der Entscheidung; eine direkte Antwort meldet sich gezielt beim Elternautor statt als allgemeine Kommentarmeldung. Je Empfänger, Kommentar und Emoji höchstens eine Reaktionsmeldung in fünf Minuten, und Meldungsfehler rollen den Kommentar nicht zurück.
+Ermöglicht Kommentare zu Entscheidungen, Antworten auf Kommentare und Emoji-Reaktionen. Kommentar- und Reaktionsmeldungen entstehen per Trigger im Mandanten der Entscheidung; eine direkte Antwort meldet sich gezielt beim Elternautor statt als allgemeine Kommentarmeldung. Je Empfänger, Kommentar und Emoji höchstens eine Reaktionsmeldung in fünf Minuten, und Meldungsfehler rollen den Kommentar nicht zurück. Offene Rückfragen (Antworttyp „Rückfrage“ ohne Erstellerantwort) und Erwähnungen in Kommentaren, die ausdrücklich eine Frage stellen und noch unbeantwortet sind, erscheinen je Entscheidung einmal in „Heute zuerst“ – gesucht in allen für mich sichtbaren, nicht archivierten Entscheidungen, auch bereits beantworteten; reine Erwähnungen und ungelesene Meldungen werden nicht zur Aufgabe.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -396,13 +396,13 @@ Ermöglicht Kommentare zu Entscheidungen, Antworten auf Kommentare und Emoji-Rea
 - **Routen:** —
 - **Frontend-Komponenten:** `src/components/shared/DecisionResponseSummary.tsx`
 - **Services:** —
-- **Hooks:** `src/hooks/useDecisionComments.ts`
+- **Hooks:** `src/hooks/useDecisionComments.ts`, `src/components/my-work/useTodayPriorityQuestionMentions.ts`
 - **Edge Functions:** —
 - **Datenbankfunktionen:** —
 - **Tabellen:** `task_decision_comments`, `task_decision_comment_reactions`
 - **Abhängigkeiten:** `decisions.create`
 - **Selbsttests:** `decision-lifecycle`
-- **Unit-Tests:** —
+- **Unit-Tests:** `src/features/decisions/todayQuestions.test.ts`
 - **Integrationstests:** —
 - **Browser-Tests:** —
 - **Dokumentation:** `docs/task-decision-reactions-rollout.md`, `docs/emoji-reactions-dod-v1.md`, `docs/decision-notifications.md`
@@ -410,6 +410,8 @@ Ermöglicht Kommentare zu Entscheidungen, Antworten auf Kommentare und Emoji-Rea
 **Nachweise im Quellcode**
 
 - src/hooks/useDecisionComments.ts
+- src/features/decisions/todayQuestions.ts
+- src/features/decisions/todayQuestions.test.ts
 - src/components/shared/DecisionResponseSummary.tsx
 - supabase/legacy/migrations/20261128210000_decision_notification_tenant.sql
 - supabase/legacy/migrations/20261128213000_decision_notification_trigger_safety.sql

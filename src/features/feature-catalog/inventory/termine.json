@@ -88,7 +88,7 @@
       "id": "calendar.edit-move",
       "subarea": "Kalender",
       "name": "Termin bearbeiten und verschieben",
-      "description": "Ändert Termine, verschiebt sie im Kalender und erzeugt bei relevanten Änderungen Hinweise an Beteiligte.",
+      "description": "Ändert Termine, verschiebt sie im Kalender und erzeugt bei relevanten Änderungen Hinweise an Beteiligte. Zeit- und Ortsänderungen werden in „Heute zuerst“ zur konkreten Vorbereitungshandlung („Terminänderung“, Rang 4, am Termintag Rang 0), wenn die Person die Zuarbeit/Briefing verantwortet; eine bestehende Vorbereitung bleibt der eine Eintrag und nennt die Änderung, freie Hinweise und Termine ohne eigene Vorbereitung lösen keinen Schritt aus.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -96,13 +96,16 @@
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
         "src/features/appointments/change-alerts/AppointmentChangeAlerts.tsx",
-        "src/features/appointments/change-alerts/changeModel.ts"
+        "src/features/appointments/change-alerts/changeModel.ts",
+        "src/features/appointments/change-alerts/preparationChanges.ts",
+        "src/features/appointments/change-alerts/preparationChanges.test.ts"
       ],
       "components": [
         "src/features/appointments/change-alerts/AppointmentChangeAlerts.tsx"
       ],
       "services": [
-        "src/features/appointments/change-alerts/changeModel.ts"
+        "src/features/appointments/change-alerts/changeModel.ts",
+        "src/features/appointments/change-alerts/preparationChanges.ts"
       ],
       "rpcs": [
         "reset_appointment_reminders_on_move",

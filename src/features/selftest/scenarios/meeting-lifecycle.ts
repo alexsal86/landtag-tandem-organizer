@@ -3,6 +3,8 @@ import { parseMeetingResults } from "@/components/meetings/platformAgendaRules";
 import { flattenLiveAgenda, generatedAgendaKey, liveAgendaPosition } from "@/components/meetings/agenda-editor/liveAgenda";
 import { resolveAgendaDrop } from "@/components/meetings/agenda-editor/agendaDrop";
 import { protocolTaskProgress, protocolTaskStatus } from "@/features/meetings/protocolTasks";
+import { pendingJourFixePreparations } from "@/features/meetings/todayPreparation";
+import { buildTodayPriorities } from "@/components/my-work/todayPriorities";
 import { SYSTEM_AGENDA_OPTIONS } from "@/components/meetings/systemAgendaRegistry";
 import { supabase } from "@/integrations/supabase/client";
 import type { TestScenario } from "../types";
@@ -566,6 +568,51 @@ export const meetingLifecycleScenario: TestScenario = {
         const ok = promoted?.items[2]?.parent_id === null &&
           reparented?.items[2]?.parent_id === "c";
         return { ok, message: ok ? "Beide Ablagearten setzen die erwartete Hierarchie." : "Die Hierarchie nach dem Ablegen stimmt nicht." };
+      },
+    },
+    {
+      id: "jour-fixe-preparation",
+      label: "Persönliche Jour-fixe-Vorbereitung ohne doppelte Aufgabenempfehlung",
+      kind: "logic",
+      run: async () => {
+        const now = new Date("2026-11-30T10:00:00+01:00");
+        const meeting = { id: "m1", meeting_date: "2026-12-04" };
+        const items = [
+          { id: "p1", meeting_id: "m1", title: "Wahlkreisbericht", assigned_to: ["ich"], is_completed: false, task_id: null, system_type: null, is_visible: true, created_at: "2026-11-20T09:00:00+01:00" },
+          { id: "p2", meeting_id: "m1", title: "Finanzen", assigned_to: ["kollegin"], is_completed: false, task_id: null, system_type: null, is_visible: true, created_at: null },
+          { id: "p3", meeting_id: "m1", title: "Erledigt", assigned_to: ["ich"], is_completed: true, task_id: null, system_type: null, is_visible: true, created_at: null },
+          { id: "p4", meeting_id: "m1", title: "Mit Aufgabe", assigned_to: ["ich"], is_completed: false, task_id: "t1", system_type: null, is_visible: true, created_at: null },
+          { id: "p5", meeting_id: "m1", title: "Termine", assigned_to: ["ich"], is_completed: false, task_id: null, system_type: "upcoming_appointments", is_visible: true, created_at: null },
+        ];
+        const preparations = pendingJourFixePreparations(items, meeting, "ich", now);
+        const context = { userId: "ich", tenantId: "office", now, snoozes: {} };
+        const [entry] = buildTodayPriorities({ jourFixePreparations: preparations }, context);
+        const [onMeetingDay] = buildTodayPriorities({ jourFixePreparations: preparations },
+          { ...context, now: new Date("2026-12-04T09:00:00+01:00") });
+        const preparationWithTask = [{ itemId: "p4", meetingId: "m1", title: "Mit Aufgabe",
+          meetingDate: "2026-12-04", createdAt: null, taskId: "t1" }];
+        const linkedTask = { id: "t1", title: "Mit Aufgabe", description: null, priority: "medium",
+          status: "todo", due_date: "2026-12-04", assigned_to: "ich", user_id: "ich",
+          tenant_id: "office", created_at: "2026-11-20T09:00:00+01:00" } as never;
+        const withOpenTask = buildTodayPriorities({ jourFixePreparations: preparationWithTask,
+          tasks: [linkedTask] }, context);
+        const withCompletedTask = buildTodayPriorities({ jourFixePreparations: preparationWithTask,
+          tasks: [{ ...(linkedTask as object), status: "completed" } as never] }, context);
+        const checks = {
+          onlyPersonalOpenPoints: preparations.length === 2
+            && preparations.some(preparation => preparation.itemId === "p1" && !preparation.taskId)
+            && preparations.some(preparation => preparation.itemId === "p4" && preparation.taskId === "t1"),
+          personalAction: entry?.id === "jour-fixe-prep:p1" && entry.type === "Jour fixe" && entry.rank === 4
+            && entry.reason === "Vorbereitung · Jour fixe 04.12." && entry.due?.day === "2026-12-04",
+          meetingDayRelevant: onMeetingDay?.rank === 0,
+          noDuplicateForExistingTask: withOpenTask.every(entry => entry.id !== "jour-fixe-prep:p4"),
+          completedTaskKeepsPreparation: withCompletedTask.some(entry => entry.id === "jour-fixe-prep:p4"
+            && entry.type === "Jour fixe"),
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return { ok, message: ok
+          ? "Offene eigene Punkte des nächsten Jour fixe werden empfohlen; Punkte mit vorhandener Aufgabe nicht doppelt."
+          : "Vorbereitungen des nächsten Jour fixe werden nicht wie erwartet abgebildet.", details: checks };
       },
     },
     {

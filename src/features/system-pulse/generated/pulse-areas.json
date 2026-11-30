@@ -329,6 +329,10 @@
               "label": "Terminänderung: Schnellwahl, eigene Zeit, Ort und Hinweis-Chip"
             },
             {
+              "id": "preparation-after-change",
+              "label": "Terminänderung: Zeit- und Ortsänderung macht die Vorbereitung zur persönlichen Handlung"
+            },
+            {
               "id": "dashboard-briefing-status",
               "label": "Dashboard-Briefing: Auftrag, Entscheidung und Freigabe"
             },
@@ -795,6 +799,22 @@
             {
               "id": "waiting-parties",
               "label": "Andere Personen und Folgeschritte: wartende persönliche Handlungen stehen mindestens bei Rang 5"
+            },
+            {
+              "id": "clarification-visibility",
+              "label": "Zuständigkeitslücken: nur die Büroleitung sieht die Klärung, je Sachverhalt einmal"
+            },
+            {
+              "id": "leave-actions",
+              "label": "Personal & Urlaub: Freigaben, Rückfragen und fehlende Angaben nur für administrierte Personen"
+            },
+            {
+              "id": "time-issues",
+              "label": "Arbeitszeiten: nur tatsächliche Klärungsfälle, fehlende Tage gesammelt statt täglich"
+            },
+            {
+              "id": "question-actions",
+              "label": "Rückfragen: nur unbeantwortete Fragen an mich, Erwähnungen ohne Frage zählen nicht"
             },
             {
               "id": "decision-follow-up",
@@ -1860,6 +1880,10 @@
             {
               "id": "agenda-drop-level",
               "label": "Agenda-Punkte per Ziehen hoch- und herunterstufen"
+            },
+            {
+              "id": "jour-fixe-preparation",
+              "label": "Persönliche Jour-fixe-Vorbereitung ohne doppelte Aufgabenempfehlung"
             },
             {
               "id": "protocol-task-status",

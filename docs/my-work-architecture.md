@@ -270,6 +270,17 @@ verknüpft ist noch eine Folgeaufgabe (`tasks.source_type = 'decision'`) existie
 Kenntnisnahme, Freitext-Rückmeldungen und archivierte Entscheidungen bleiben draußen;
 die Folgeaufgabe ersetzt den Eintrag.
 
+Handlungsbedarf ohne geklärte Zuständigkeit – offene Aufgaben und Vorgänge, für die
+niemand verantwortlich ist – erscheint als Klärungseintrag („Zuständigkeit fehlt ·
+Aufgabe zuweisen“ bzw. „Vorgang zuweisen“, Rang 5). Sichtbar ist er ausschließlich
+bei der Büroleitung: Sie darf Zuständigkeiten klären und Vorgänge übergeben
+(`handover_case_items`) und sieht laut RLS alle Vorgänge des Mandanten;
+Mitarbeitende und Praktikanten bekommen diese Punkte nicht, damit sie nicht
+pauschal bei allen erscheinen. Je Sachverhalt bleibt es bei einem Eintrag – eine
+vorhandene Frist oder Aufgabe desselben Vorgangs hat Vorrang –, und es werden weder
+Person noch Frist erfunden. Die dafür nötige Abfrage läuft nur für die Büroleitung
+(`useTodayPriorityClarifications`).
+
 Eine persönliche Handlung, auf die andere Personen oder ein nachfolgender
 Arbeitsschritt warten (`blocksOthers`), gehört mindestens zu den wichtigen
 Ergänzungen (Rang 5), auch ohne Frist: eine ausstehende Stimme in einer
@@ -311,6 +322,67 @@ allein dem bevorstehenden Termin: am Termintag steht es in „Heute relevant“ 
 als wichtige Ergänzung mit dem Termin als `due` („Briefing freigeben · Termin 03.12., 10:00
 Uhr“). Die zuarbeitende Person sieht es nach der Vorlage nicht mehr; der Freigabeeintrag
 ersetzt einen Vorbereitungseintrag zum selben Termin.
+
+Terminänderungen werden zur konkreten Handlung, wenn daraus eine Anpassung der
+zugearbeiteten Vorbereitung folgt: Eine Zeit- oder Ortsänderung
+(`appointment_change_alerts`) an einem bevorstehenden Termin, für den die Person die
+Zuarbeit/Briefing verantwortet (`briefing_assignee_id`), steht als „Terminänderung“
+(Rang 4, am Termintag Rang 0) mit dem Termin als Bezug. Eine bereits empfohlene
+Vorbereitung oder Freigabe bleibt der eine Eintrag und nennt die Änderung („Zeit
+geändert · Dossier vorbereiten · Termin …“); freie Hinweise und Termine ohne eigene
+Vorbereitung lösen keinen Schritt aus, und es werden weder Umbuchung noch Frist
+erfunden. Die Regel liegt in `preparationChanges`
+(`src/features/appointments/change-alerts/preparationChanges.ts`), die Abfrage in
+`useTodayPriorityAppointmentChanges`.
+
+Offene, persönlich verantwortete Vorbereitungen für den nächsten Jour fixe stehen als
+„Jour fixe“ (Rang 4, am Sitzungstag Rang 0) mit dem Sitzungstag als Bezug: ein
+Tagesordnungspunkt, dem die Person zugewiesen ist, noch nicht erledigt und kein
+Systempunkt. Ist zum Punkt bereits eine **offene** Aufgabe entstanden (`task_id` oder eine offene
+Aufgabe mit `jour_fixe_agenda`-Bezug), bleibt die Aufgabe der eine Eintrag – der Punkt
+wird nicht doppelt empfohlen und es wird keine Frist erfunden. Eine erledigte Aufgabe
+schließt den Tagesordnungspunkt nicht: Solange der Punkt offen ist, bleibt er als
+Vorbereitung sichtbar. Die Regel liegt in
+`pendingJourFixePreparations` (`src/features/meetings/todayPreparation.ts`), die Abfrage
+in `useTodayPriorityJourFixePreparation`.
+
+Aus der Personal- und Urlaubsverwaltung erscheinen ausstehende persönliche Handlungen
+je Antrag einmal: offene Anträge als „Freigabe“ (Beginn des Antrags als Bezug),
+Stornierungen als „Freigabe“, fehlende vorgeschriebene Vertretung als „Rückfrage“ und
+fehlende Zeiten bei Arzttermin oder Überstundenabbau als „Fehlende Angaben“. Sichtbar
+sind ausschließlich Anträge von Personen, für die die handelnde Person als `admin_id` in
+`employee_settings` eingetragen ist – dieselbe Grenze wie die Datenbankpolitik
+`is_admin_of`. Da `employee_settings` und `leave_requests` keine Tenant-ID tragen, werden
+die verwalteten IDs zusätzlich auf aktive Mitgliedschaften im aktuellen Tenant
+(`user_tenant_memberships.is_active`) begrenzt; eigene Anträge, fremde Vorgänge und
+bereits entschiedene Anträge bleiben außen vor. Die Einträge erscheinen nur für die Rolle
+Abgeordneter – nur sie sieht die Freigabe-Oberfläche der Mitarbeiterverwaltung – und
+führen auf deren Übersicht mit den offenen Anträgen (`/employees?tab=overview`), nicht in
+die Zeiterfassung. Es werden weder Fristen noch Vertretungen erfunden. Die Regel liegt in
+`pendingLeaveActions` (`src/features/employees/todayLeaveActions.ts`), die Abfrage in
+`useTodayPriorityLeaveActions`.
+
+Eigene Arbeitszeiten erscheinen nur bei tatsächlichem Klärungsbedarf: ein Eintrag ohne
+Ende, eine fehlende Ruhepause nach ArbZG oder eine unklare Zeit (null Minuten) je Tag
+einmal – offenes Ende vor Pausenpflicht vor unklarer Zeit. Fehlende Arbeitstage werden
+nicht täglich einzeln gemeldet, sondern ab drei Tagen als ein Sammelhinweis
+(„Arbeitszeiten nachtragen“). Heute laufende Einträge, Wochenenden, Feiertage, genehmigte
+Abwesenheiten und Tage vor dem Eintritt sind kein Klärungsfall; für vergangene Tage wird
+keine Frist erfunden. Die Regel liegt in `timeTrackingIssues`
+(`src/features/timetracking/todayTimeIssues.ts`), die Abfrage in
+`useTodayPriorityTimeIssues`.
+
+Persönlich adressierte Rückfragen erscheinen je Entscheidung einmal als „Rückfrage“
+(Rang 4, andere warten auf die Antwort): eine unbeantwortete Antwort vom Typ „Rückfrage“
+an mich als Ersteller und Erwähnungen in Diskussionskommentaren, die ausdrücklich eine
+Frage stellen und von mir noch nicht beantwortet wurden. Gesucht wird in allen für mich
+sichtbaren, nicht archivierten Entscheidungen – auch in bereits beantworteten, denn eine
+neue Frage in der Diskussion bleibt eine offene Handlung. Reine Erwähnungen, Kommentare
+ohne Frage, eigene Kommentare und ungelesene Meldungen werden bewusst nicht zur Aufgabe.
+Existiert zur Entscheidung bereits ein Eintrag, bleibt er bestehen und nennt die
+Rückfrage voran. Die Regeln liegen in `participantQuestions` und `mentionQuestions`
+(`src/features/decisions/todayQuestions.ts`), die Kommentarabfrage in
+`useTodayPriorityQuestionMentions`.
 
 Bei fachlich gleichwertigen Empfehlungen – gleicher Rang, gleiche Frist, gleiche
 Wichtigkeit – steht der länger bestehende Handlungsbedarf vor neueren Handlungspunkten.

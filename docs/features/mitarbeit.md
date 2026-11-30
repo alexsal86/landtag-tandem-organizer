@@ -8,7 +8,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 - Funktionen: **20** in **5** Unterbereichen
 - implementiert: **20**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
-- ohne zugeordneten Test: **3**
+- ohne zugeordneten Test: **2**
 - ohne Dokumentationsverweis: **14**
 
 ## Funktionen
@@ -28,7 +28,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `hr.onboarding` Onboarding-Ablauf | Onboarding & Offboarding | fachlich | implementiert | rollenabhängig | Selbsttest |
 | `teamrituals.games` Teamspiele (Bingo, Zwei Wahrheiten, Fun Facts) | Teamrituale | fachlich | implementiert | UI | Unit-Test |
 | `teamrituals.weekly` Wöchentliche Teamfrage | Teamrituale | fachlich | implementiert | rollenabhängig | Selbsttest |
-| `timetracking.entries` Arbeitszeit erfassen | Zeiterfassung | fachlich | implementiert | rollenabhängig | kein Test |
+| `timetracking.entries` Arbeitszeit erfassen | Zeiterfassung | fachlich | implementiert | rollenabhängig | Unit-Test |
 | `timetracking.annual-tasks` Jahresaufgaben im Zeitbereich | Zeiterfassung | fachlich | implementiert | UI | Unit-Test |
 | `timetracking.vacation` Urlaub und Resturlaub | Zeiterfassung | fachlich | implementiert | rollenabhängig | Unit-Test |
 | `timetracking.admin` Zeiterfassung administrieren | Zeiterfassung | administrativ | implementiert | rollenabhängig | kein Test |
@@ -731,24 +731,24 @@ Betreibt Bingo, Zwei-Wahrheiten-Runden und Fun-Facts mit Monatsarchiv und Teilne
 - Keine.
 
 ### `timetracking.entries` — Arbeitszeit erfassen
-Erfasst Arbeitszeiten, Pausen und Korrekturen mit Verlauf und Prüfung der Arbeitszeitregeln.
+Erfasst Arbeitszeiten, Pausen und Korrekturen mit Verlauf und Prüfung der Arbeitszeitregeln. Eigene, tatsächlich klärungsbedürftige Zeiten (offenes Ende, fehlende Ruhepause, unklare Zeit) erscheinen in „Heute zuerst“ je Tag einmal; fehlende Arbeitstage erst ab drei Tagen als ein Sammelhinweis – heute laufende Einträge, Wochenenden, Feiertage und genehmigte Abwesenheiten lösen keine Erinnerung aus.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
 - **Einbindung:** rollenabhängig
-- **Testabdeckung:** kein Test
-- **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Testabdeckung:** Unit-Test
+- **Letztes Testergebnis:** unbekannt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
 - **Routen:** —
 - **Frontend-Komponenten:** `src/features/timetracking/components/TimeTrackingView.tsx`
-- **Services:** `src/features/timetracking/arbzg.ts`, `src/features/timetracking/weeklyTarget.ts`
-- **Hooks:** `src/components/my-work/hooks/useMyWorkTeamData.ts`
+- **Services:** `src/features/timetracking/arbzg.ts`, `src/features/timetracking/weeklyTarget.ts`, `src/features/timetracking/todayTimeIssues.ts`
+- **Hooks:** `src/components/my-work/hooks/useMyWorkTeamData.ts`, `src/components/my-work/useTodayPriorityTimeIssues.ts`
 - **Edge Functions:** —
 - **Datenbankfunktionen:** `ensure_net_minutes`, `get_daily_hours`, `auto_calculate_hours_per_month`
 - **Tabellen:** `time_entries`, `time_entry_corrections`, `time_entry_history`
 - **Abhängigkeiten:** —
 - **Selbsttests:** —
-- **Unit-Tests:** —
+- **Unit-Tests:** `src/features/timetracking/todayTimeIssues.test.ts`
 - **Integrationstests:** —
 - **Browser-Tests:** —
 - **Dokumentation:** —
@@ -757,6 +757,8 @@ Erfasst Arbeitszeiten, Pausen und Korrekturen mit Verlauf und Prüfung der Arbei
 
 - src/features/timetracking/components/TimeTrackingView.tsx
 - src/features/timetracking/arbzg.ts
+- src/features/timetracking/todayTimeIssues.ts
+- src/features/timetracking/todayTimeIssues.test.ts
 
 **Bekannte Einschränkungen**
 
@@ -767,7 +769,7 @@ Erfasst Arbeitszeiten, Pausen und Korrekturen mit Verlauf und Prüfung der Arbei
 - Arbeitszeitregeln sind als reine Funktionen vorhanden, aber ohne dedizierten Test für arbzg.ts.
 
 ### `timetracking.vacation` — Urlaub und Resturlaub
-Beantragt Urlaub, berechnet Anspruch und Resttage, überträgt Resturlaub und archiviert Krankheitstage.
+Beantragt Urlaub, berechnet Anspruch und Resttage, überträgt Resturlaub und archiviert Krankheitstage. Offene Anträge administrierter Personen erscheinen in „Heute zuerst“ je Antrag einmal als Freigabe (auch Stornierung), Rückfrage bei fehlender Vertretung oder fehlende Angaben (Zeiten); die Auswahl folgt der Berechtigungsgrenze `is_admin_of`, wird zusätzlich auf aktive Mitglieder des aktuellen Tenants begrenzt (beide Tabellen tragen keine Tenant-ID) und erscheint nur für die Rolle Abgeordneter, die die Freigabe-Oberfläche der Mitarbeiterverwaltung sieht; der Ziel-Link führt auf deren Übersicht mit den offenen Anträgen, eigene und fremde Anträge bleiben außen vor.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -778,13 +780,13 @@ Beantragt Urlaub, berechnet Anspruch und Resttage, überträgt Resturlaub und ar
 - **Routen:** —
 - **Frontend-Komponenten:** `src/features/timetracking/components/VacationHistoryDialog.tsx`, `src/components/administration/VacationChecklistAdmin.tsx`
 - **Services:** —
-- **Hooks:** `src/hooks/useYearlyBalance.ts`, `src/hooks/useVacationReminders.ts`
+- **Hooks:** `src/hooks/useYearlyBalance.ts`, `src/hooks/useVacationReminders.ts`, `src/components/my-work/useTodayPriorityLeaveActions.ts`
 - **Edge Functions:** —
 - **Datenbankfunktionen:** `execute_reset_vacation_days`, `execute_expire_carry_over`, `execute_archive_sick_days`, `notify_on_leave_request`, `handle_leave_request_notifications`, `expire_carry_over_vacation`
 - **Tabellen:** `leave_requests`, `vacation_history`, `carryover_items`, `sick_days`, `vacation_checklist_templates`
 - **Abhängigkeiten:** —
 - **Selbsttests:** —
-- **Unit-Tests:** `src/features/timetracking/annualTaskRules.test.ts`
+- **Unit-Tests:** `src/features/timetracking/annualTaskRules.test.ts`, `src/features/employees/todayLeaveActions.test.ts`
 - **Integrationstests:** —
 - **Browser-Tests:** —
 - **Dokumentation:** —
@@ -792,6 +794,8 @@ Beantragt Urlaub, berechnet Anspruch und Resttage, überträgt Resturlaub und ar
 **Nachweise im Quellcode**
 
 - src/features/timetracking/components/VacationHistoryDialog.tsx
+- src/features/employees/todayLeaveActions.ts
+- src/features/employees/todayLeaveActions.test.ts
 - src/hooks/useYearlyBalance.ts
 - src/hooks/useVacationReminders.ts
 

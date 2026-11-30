@@ -7,6 +7,7 @@ import { appendDictatedText } from "@/lib/speechCommandUtils";
 import { buildTodayPriorities } from "@/components/my-work/todayPriorities";
 import { appointmentFocusMode, departureTime, focusCountdown, pickFocusAppointment } from "@/features/appointments/dashboardFocus";
 import { visibleSentChanges } from "@/features/appointments/change-alerts/sentChangeVisibility";
+import { preparationChangeLabel, preparationChanges } from "@/features/appointments/change-alerts/preparationChanges";
 import { debriefDuration, debriefNeed, debriefReceivedAt, debriefSourceLabel, debriefWaitingDays, needsPromisePreparation, sortDebriefReports } from "@/features/appointments/briefing/officeDebriefInbox";
 import { isOfficeReminderDue, isOlderOfficeFeedback, needsOfficeFeedback, officeReminderLabel, officeReminderTime, readOfficeSnooze, showsOfficeTaskHint } from "@/features/appointments/briefing/officeFeedback";
 import { appointmentProgress, showTimelineNowMarker, appointmentCountdown, dashboardTimelineState, appointmentSummary, hasAppointmentEnded, nextAppointmentId, pendingSummary, timelineNowIndex } from "@/utils/dashboard/daySummary";
@@ -133,6 +134,48 @@ export const appointmentBriefingLifecycleScenario: TestScenario = {
           applyReportedStart({ start_time: start, end_time: "2026-11-22T19:00:00+01:00" }, null).start_time === start,
         ];
         return { ok: checks.every(Boolean), message: `${checks.filter(Boolean).length}/${checks.length} Änderungsregeln bestanden.` };
+      },
+    },
+    {
+      id: "preparation-after-change", label: "Terminänderung: Zeit- und Ortsänderung macht die Vorbereitung zur persönlichen Handlung", kind: "logic",
+      run: async () => {
+        const now = new Date(2026, 10, 26, 10);
+        const context = { userId: "ich", tenantId: "office", now, snoozes: {} };
+        const appointment = (fields: Record<string, unknown> = {}) => ({
+          id: "a", title: "Bürgerdialog", start_time: "2026-12-03T18:00:00+01:00", status: "planned",
+          briefing_status: "assigned", briefing_assignee_id: "ich", ...fields,
+        });
+        const alert = (fields: Record<string, unknown> = {}) => ({
+          id: "t", appointment_id: "a", kind: "time", created_at: "2026-11-25T09:00:00+01:00", ...fields,
+        });
+        const grouped = preparationChanges([
+          alert(), alert({ id: "o", kind: "location", created_at: "2026-11-25T11:00:00+01:00" }),
+        ], [appointment()], "ich", now);
+        const [change] = grouped;
+        const [entry] = buildTodayPriorities({ appointmentChanges: grouped }, context);
+        const [merged] = buildTodayPriorities({ appointmentChanges: grouped, briefings: [{
+          id: "a", title: "Bürgerdialog", start_time: "2026-12-03T18:00:00+01:00", briefing_due_at: null,
+          briefing_assignee_id: "ich", briefing_status: "assigned", briefing_depth: "full",
+        }] }, context);
+        const [today] = buildTodayPriorities({ appointmentChanges: [{
+          appointmentId: "a", title: "Bürgerdialog", startTime: "2026-11-26T16:00:00+01:00",
+          changedAt: "2026-11-26T08:00:00+01:00", time: true, location: false,
+        }] }, context);
+        const checks = {
+          groupedPerAppointment: grouped.length === 1 && change.time && change.location
+            && preparationChangeLabel(change) === "Zeit und Ort geändert",
+          personalAction: entry?.id === "appointment-change:a" && entry.type === "Terminänderung"
+            && entry.rank === 4 && entry.reason === "Zeit und Ort geändert · Vorbereitung anpassen · Termin 03.12., 18:00 Uhr",
+          singlePreparedEntry: merged?.id === "briefing:a"
+            && merged.reason === "Zeit und Ort geändert · Dossier vorbereiten · Termin 03.12., 18:00 Uhr",
+          sameDayRelevant: today?.rank === 0 && today?.type === "Terminänderung",
+          noNoteAction: preparationChanges([alert({ kind: "note" })], [appointment()], "ich", now).length === 0,
+          foreignAssigneeIgnored: preparationChanges([alert()], [appointment()], "kollegin", now).length === 0,
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return { ok, message: ok
+          ? "Zeit- und Ortsänderungen an Terminen mit eigener Vorbereitung werden zur Vorbereitungshandlung; eine bestehende Empfehlung bleibt der eine Eintrag, Hinweise lösen nichts aus."
+          : "Terminänderungen werden nicht als konkrete Vorbereitungshandlung abgebildet.", details: checks };
       },
     },
     {

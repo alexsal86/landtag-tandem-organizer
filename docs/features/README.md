@@ -17,15 +17,15 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | Potenziell verwaist | 0 |
 | Prüfkandidaten (offene Punkte) | 56 |
 | Funktionen mit Selbsttest | 162 |
-| Funktionen mit Unit-Test | 79 |
+| Funktionen mit Unit-Test | 81 |
 | Funktionen mit Integrationstest | 7 |
 | Funktionen mit Browser-Test | 4 |
 | Funktionen mit Security-Test | 1 |
-| Funktionen ohne zugeordneten Test | 84 |
+| Funktionen ohne zugeordneten Test | 83 |
 | Funktionen ohne Dokumentationsverweis | 177 |
 | Funktionen mit bekannten Einschränkungen | 118 |
 | Nicht nachweisbar eingebundene Funktionen | 1 |
-| Technische Zuordnungen | 1572 |
+| Technische Zuordnungen | 1583 |
 
 ## Funktionsbereiche
 
@@ -40,7 +40,7 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | [Jour fixe, Dossiers & Themen](./organisation.md) | 5 | 19 | 18 | 10 | 16 |
 | [Kontakte & Netzwerk](./kontakte.md) | 10 | 16 | 16 | 0 | 12 |
 | [Meine Arbeit & Benachrichtigungen](./arbeitsbereich.md) | 9 | 20 | 18 | 4 | 11 |
-| [Mitarbeit, Personal & Zeit](./mitarbeit.md) | 5 | 20 | 20 | 3 | 14 |
+| [Mitarbeit, Personal & Zeit](./mitarbeit.md) | 5 | 20 | 20 | 2 | 14 |
 | [Redaktion, News & Chat](./kommunikation.md) | 5 | 14 | 14 | 10 | 9 |
 | [Termine, Anfragen & Briefings](./termine.md) | 8 | 17 | 17 | 4 | 11 |
 | [Veranstaltungen & Umfragen](./veranstaltungen.md) | 3 | 9 | 8 | 2 | 6 |
@@ -88,12 +88,12 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | Abdeckung | Funktionen |
 |---|---:|
 | Selbsttest | 138 |
-| Unit-Test | 45 |
+| Unit-Test | 46 |
 | Integrationstest | 5 |
 | Browser-Test | 0 |
 | Security-Test | 1 |
 | teilweise | 17 |
-| kein Test | 84 |
+| kein Test | 83 |
 | ungeprüft | 0 |
 
 ## Konsistenz

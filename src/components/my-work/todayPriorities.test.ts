@@ -178,6 +178,138 @@ describe("Heute zuerst", () => {
     expect(flagged[0]).toMatchObject({ rank: 4, due: undefined, reason: "Als wichtig markiert · ohne Frist" });
   });
 
+  it("zeigt Zuständigkeitslücken nur der Büroleitung und je Sachverhalt einmal", () => {
+    const sources = {
+      clarificationTasks: [{ id: "offen", title: "Ohne Zuständigkeit", created_at: "2026-11-20T09:00:00+01:00" }],
+      clarificationCases: [{ id: "fall", subject: "Bürgeranfrage", status: "in_klaerung", created_at: "2026-11-21T09:00:00+01:00" }],
+    };
+    const clarifier = buildTodayPriorities(sources, { ...context, canClarifyResponsibilities: true });
+    expect(clarifier.map(entry => [entry.id, entry.type, entry.rank, entry.group])).toEqual([
+      ["clarify:task:offen", "Klärung", 5, "additional"],
+      ["clarify:case:fall", "Klärung", 5, "additional"],
+    ]);
+    expect(clarifier[0].reason).toBe("Zuständigkeit fehlt · Aufgabe zuweisen");
+    expect(clarifier[1].reason).toBe("Zuständigkeit fehlt · Vorgang zuweisen");
+    // Ohne Berechtigung erscheint nichts – auch wenn die Daten vorliegen.
+    expect(buildTodayPriorities(sources, context)).toEqual([]);
+    // Eine vorhandene Frist desselben Vorgangs bleibt der eine Eintrag.
+    const covered = buildTodayPriorities({ ...sources, deadlines: [
+      { id: "fall", title: "Frist", type: "case", dueDate: "2026-11-26", personalAction: true, canSnooze: true },
+    ] }, { ...context, canClarifyResponsibilities: true });
+    expect(covered.map(entry => entry.id)).toEqual(["deadline:case:fall", "clarify:task:offen"]);
+  });
+
+  it("macht Terminänderungen zur persönlichen Vorbereitungshandlung", () => {
+    const change = { appointmentId: "a", title: "Bürgerdialog", startTime: "2026-12-03T18:00:00+01:00",
+      changedAt: "2026-11-25T09:00:00+01:00", time: true, location: false };
+    const [entry] = buildTodayPriorities({ appointmentChanges: [change] }, context);
+    expect(entry).toMatchObject({ id: "appointment-change:a", type: "Terminänderung", rank: 4,
+      due: { day: "2026-12-03" }, target: { kind: "link" } });
+    expect(entry.reason).toBe("Zeit geändert · Vorbereitung anpassen · Termin 03.12., 18:00 Uhr");
+
+    // Eine bereits empfohlene Vorbereitung bleibt der eine Eintrag und nennt die Änderung.
+    const briefing = { id: "a", title: "Bürgerdialog", start_time: "2026-12-03T18:00:00+01:00",
+      briefing_due_at: null, briefing_assignee_id: "me", briefing_status: "assigned", briefing_depth: "full" };
+    const merged = buildTodayPriorities({ appointmentChanges: [change], briefings: [briefing] }, context);
+    expect(merged.map(item => item.id)).toEqual(["briefing:a"]);
+    expect(merged[0].reason).toBe("Zeit geändert · Dossier vorbereiten · Termin 03.12., 18:00 Uhr");
+
+    // Am Termintag selbst wird die Anpassung heute relevant.
+    const [todayChange] = buildTodayPriorities({ appointmentChanges: [
+      { ...change, startTime: "2026-11-26T16:00:00+01:00", location: true },
+    ] }, context);
+    expect(todayChange).toMatchObject({ rank: 0, type: "Terminänderung" });
+    expect(todayChange.reason).toContain("Zeit und Ort geändert");
+  });
+
+  it("nimmt offene eigene Jour-fixe-Vorbereitungen auf, ohne Aufgaben zu doppeln", () => {
+    const preparation = { itemId: "p1", meetingId: "m1", title: "Wahlkreisbericht",
+      meetingDate: "2026-12-04", createdAt: "2026-11-20T09:00:00+01:00", taskId: null };
+    const [entry] = buildTodayPriorities({ jourFixePreparations: [preparation] }, context);
+    expect(entry).toMatchObject({ id: "jour-fixe-prep:p1", type: "Jour fixe", rank: 4,
+      due: { day: "2026-12-04" }, target: { kind: "link", href: "/meetings" } });
+    expect(entry.reason).toBe("Vorbereitung · Jour fixe 04.12.");
+    // Ein Punkt mit offener Aufgabe erzeugt keine zweite Empfehlung.
+    expect(buildTodayPriorities({ jourFixePreparations: [{ ...preparation, taskId: "t1" }],
+      tasks: [task("t1", { due_date: "2026-12-04" })] }, context)
+      .some(entry => entry.id === "jour-fixe-prep:p1")).toBe(false);
+    // Eine erledigte Aufgabe schließt den offenen Tagesordnungspunkt nicht: Die Vorbereitung bleibt.
+    expect(buildTodayPriorities({ jourFixePreparations: [{ ...preparation, taskId: "t1" }],
+      tasks: [task("t1", { status: "completed" })] }, context)
+      .find(entry => entry.id === "jour-fixe-prep:p1")?.reason).toBe("Vorbereitung · Jour fixe 04.12.");
+  });
+
+  it("nimmt Freigaben, Rückfragen und fehlende Angaben aus der Personalverwaltung auf", () => {
+    const base = { employeeId: "anna", employeeName: "Anna Muster", typeLabel: "Urlaub",
+      startLabel: "Urlaubsbeginn", range: "12.12.–16.12.", startDate: "2026-12-12",
+      since: "2026-11-20T09:00:00+01:00" };
+    const entries = buildTodayPriorities({ leaveActions: [
+      { ...base, requestId: "freigabe", kind: "approve" },
+      { ...base, requestId: "storno", kind: "cancellation" },
+      { ...base, requestId: "rueckfrage", kind: "deputy" },
+      { ...base, requestId: "zeiten", kind: "times" },
+    ] }, context);
+    const byId = new Map(entries.map(entry => [entry.id, entry]));
+    expect(byId.get("leave:freigabe")).toMatchObject({ type: "Freigabe", rank: 4,
+      title: "Anna Muster · Urlaub", reason: "Freigabe · Urlaubsbeginn 12.12.",
+      target: { kind: "link", href: "/employees?tab=overview" } });
+    expect(byId.get("leave:storno")).toMatchObject({ type: "Freigabe",
+      reason: "Stornierung prüfen · Urlaub 12.12.–16.12." });
+    expect(byId.get("leave:rueckfrage")).toMatchObject({ type: "Rückfrage",
+      reason: "Rückfrage · Vertretung fehlt · Urlaub 12.12.–16.12." });
+    expect(byId.get("leave:zeiten")).toMatchObject({ type: "Fehlende Angaben",
+      reason: "Fehlende Angaben · Zeiten ergänzen · Urlaub 12.12.–16.12." });
+
+    // Ein Antrag, der heute beginnt, wird heute relevant.
+    const [todayLeave] = buildTodayPriorities({ leaveActions: [
+      { ...base, requestId: "heute", kind: "approve", startDate: "2026-11-26", range: "26.11." },
+    ] }, context);
+    expect(todayLeave).toMatchObject({ rank: 0, reason: "Freigabe · Urlaubsbeginn heute" });
+  });
+
+  it("nimmt nur tatsächlich klärungsbedürftige Arbeitszeiten auf", () => {
+    const entries = buildTodayPriorities({ timeIssues: [
+      { date: "2026-11-25", kind: "open", openCount: 1 },
+      { date: "2026-11-24", kind: "pause", missingPauseMinutes: 30 },
+      { date: "2026-11-23", kind: "zero" },
+      { date: "2026-11-21", kind: "gap", missingDays: 3 },
+    ] }, context);
+    const byId = new Map(entries.map(entry => [entry.id, entry]));
+    expect(byId.get("time:2026-11-25")).toMatchObject({ type: "Zeiterfassung", rank: 4,
+      title: "Arbeitszeit 25.11. · Ende fehlt", reason: "Eintrag ohne Ende · 25.11. nachtragen" });
+    expect(byId.get("time:2026-11-24")?.reason).toBe("Ruhepause fehlt · 30 Min · 24.11.");
+    expect(byId.get("time:2026-11-23")?.reason).toBe("Zeit unklar · 23.11.");
+    expect(byId.get("time-gap")).toMatchObject({ title: "Arbeitszeiten nachtragen",
+      reason: "Fehlende Arbeitstage · 3 Tage offen · ältester 21.11." });
+    // Keine erfundene Frist und ohne Befund keine Erinnerung.
+    expect(entries.every(entry => !entry.due)).toBe(true);
+    expect(buildTodayPriorities({ timeIssues: [] }, context)).toEqual([]);
+  });
+
+  it("nimmt offene Rückfragen an mich als Ersteller und Erwähnungen mit Frage auf", () => {
+    const asker = { id: "p", user_id: "anna", profile: { display_name: "Anna Muster", badge_color: null, avatar_url: null },
+      responses: [{ id: "r", response_type: "question", comment: "Welche Frist gilt?",
+        creator_response: null, created_at: "2026-11-25T09:00:00+01:00" }] };
+    const ownDecision = { id: "d1", title: "Position abstimmen", status: "open", created_by: "me",
+      isCreator: true, isParticipant: false, hasResponded: false, response_deadline: null,
+      participants: [asker] };
+    const [entry] = buildTodayPriorities({ decisions: [ownDecision] }, context);
+    expect(entry).toMatchObject({ id: "decision:d1", type: "Rückfrage", rank: 4 });
+    expect(entry.reason).toContain("Rückfrage beantworten · Anna Muster");
+
+    const [mentioned] = buildTodayPriorities({ questionMentions: [{
+      decisionId: "d2", decisionTitle: "Zahlen prüfen", askerName: "Ben Beispiel",
+      comment: "@Ich welche Zahlen?", kind: "mention", createdAt: "2026-11-25T08:00:00+01:00",
+    }] }, context);
+    expect(mentioned).toMatchObject({ id: "decision:d2", type: "Rückfrage",
+      reason: "Rückfrage beantworten · Ben Beispiel" });
+
+    // Eine beantwortete Rückfrage erzeugt keine Handlung.
+    const answered = { ...ownDecision, participants: [{ ...asker,
+      responses: [{ ...asker.responses[0], creator_response: "Bis Freitag." }] }] };
+    expect(buildTodayPriorities({ decisions: [answered] }, context).some(item => item.type === "Rückfrage")).toBe(false);
+  });
+
   it("empfiehlt das Nachfassen in eigenen Entscheidungen erst nach der üblichen Antwortzeit", () => {
     const own = { ...decision, id: "eigene", isCreator: true, isParticipant: false, hasResponded: true,
       created_at: "2026-11-16T09:00:00+01:00", pendingCount: 2 };

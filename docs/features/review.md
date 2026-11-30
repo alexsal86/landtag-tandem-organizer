@@ -11,7 +11,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Review-Hinweise: **0**
 - Nicht zugeordnete Objekte: **5**, davon ohne Ausnahme: **0**
 
-## Funktionen ohne zugeordneten Test (84)
+## Funktionen ohne zugeordneten Test (83)
 
 - `mywork.tabs` — Meine Arbeit – Bereichsnavigation und Einstellungen
 - `mywork.navigation-previews` — Vorschauen für Kalender, Aufgaben, Akten, Chat und Kontakte
@@ -45,7 +45,6 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `chat.team-announcements` — Team-Ankündigungen
 - `widget.matrix-website` — Matrix-Website-Widget
 - `employees.export-stats` — Gesprächs-PDF und Jahresstatistik
-- `timetracking.entries` — Arbeitszeit erfassen
 - `timetracking.admin` — Zeiterfassung administrieren
 - `meetings.templates` — Sitzungsvorlagen
 - `dossiers.manage` — Dossier anlegen und führen

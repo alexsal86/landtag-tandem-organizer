@@ -13,6 +13,11 @@ import { editorialStepKind, editorialTitle, type EditorialItem } from "@/feature
 import { letterApprovalLetterId, publicationLabel, publicationStepKind, publicationTitle, type PublicationItem } from "@/features/publishing/todaySteps";
 import { berlinClock, berlinDateShort, berlinDateTimeToInstant, berlinDayKey, shiftBerlinDay, berlinStartOfDay } from "@/utils/berlinDate";
 import { briefingPreparationLabel, needsBriefingApproval, needsBriefingPreparation } from "@/features/appointments/briefing";
+import { preparationChangeLabel, type PreparationChange } from "@/features/appointments/change-alerts/preparationChanges";
+import type { JourFixePreparation } from "@/features/meetings/todayPreparation";
+import { LEAVE_APPROVAL_HREF, type LeaveAction } from "@/features/employees/todayLeaveActions";
+import type { TimeIssue } from "@/features/timetracking/todayTimeIssues";
+import { participantQuestions, type DecisionQuestion } from "@/features/decisions/todayQuestions";
 
 export const TARGET_COUNT = 7;
 const UPCOMING_DAYS = 2;
@@ -32,6 +37,7 @@ type DecisionRow = Pick<MyWorkDecision, "id" | "title" | "isCreator" | "isPartic
   outcomeReady?: boolean;
   decisive?: boolean;
   hasFollowUpTask?: boolean;
+  participants?: NonNullable<MyWorkDecision["participants"]>;
 };
 type Target =
   | { kind: "link"; href: string }
@@ -156,6 +162,8 @@ type TaskContext = {
   profileId?: string | null;
   /** Büroleitung und Abgeordnete entscheiden über Freigaben (Redaktion, Presse, Briefe). */
   canDecideApprovals?: boolean;
+  /** Büroleitung darf Zuständigkeiten klären und Vorgänge übergeben. */
+  canClarifyResponsibilities?: boolean;
 };
 
 const isOpenTask = (task: MyWorkTask) => !["completed", "archived", "cancelled", "canceled"].includes(task.status);
@@ -212,6 +220,10 @@ export function taskRecommendation(task: MyWorkTask, context: TaskContext): Toda
     target: { kind: "link", href: buildSearchHref("task", task) } });
 }
 
+/** Handlungsbedarf ohne geklärte Zuständigkeit; nur für die Büroleitung sichtbar. */
+export type ClarificationTask = { id: string; title: string; created_at?: string | null };
+export type ClarificationCase = { id: string; subject: string | null; status: string; created_at?: string | null };
+
 /** Offener Vorgang, wie ihn die persönliche Empfehlung braucht (Felder nach `TriageItem`). */
 export type TodayPriorityCase = {
   id: string;
@@ -244,6 +256,20 @@ type Sources = {
   editorialItems?: EditorialItem[];
   /** Offene Briefe und Pressemitteilungen; Zuständigkeit prüft `publicationStepKind`. */
   publications?: PublicationItem[];
+  /** Offene Aufgaben ohne Zuständigkeit; nur mit `canClarifyResponsibilities`. */
+  clarificationTasks?: ClarificationTask[];
+  /** Offene Vorgänge ohne Zuständigkeit; nur mit `canClarifyResponsibilities`. */
+  clarificationCases?: ClarificationCase[];
+  /** Zeit-/Ortsänderungen an Terminen mit zugearbeiteter Vorbereitung dieser Person. */
+  appointmentChanges?: PreparationChange[];
+  /** Offene, persönlich verantwortete Punkte des nächsten Jour fixe. */
+  jourFixePreparations?: JourFixePreparation[];
+  /** Freigaben, Rückfragen und fehlende Angaben aus der Personalverwaltung. */
+  leaveActions?: LeaveAction[];
+  /** Eigene klärungsbedürftige oder unvollständige Arbeitszeiten. */
+  timeIssues?: TimeIssue[];
+  /** Offene Erwähnungen mit Frage aus Entscheidungs-Kommentaren. */
+  questionMentions?: DecisionQuestion[];
 };
 
 export function buildTodayPriorities(sources: Sources, context: TaskContext): TodayPriority[] {
@@ -399,6 +425,29 @@ export function buildTodayPriorities(sources: Sources, context: TaskContext): To
       action: "Vorgang öffnen", target: { kind: "link", href: buildCaseItemHref(item.id) } });
   }
 
+  // Handlungsbedarf ohne geklärte Zuständigkeit: Offene Aufgaben und Vorgänge, für die
+  // niemand verantwortlich ist, erscheinen nur bei der Büroleitung – sie darf Zuständigkeiten
+  // klären und Vorgänge übergeben. Mitarbeitende sehen diese Punkte nicht, damit sie nicht
+  // pauschal bei allen landen. Der Eintrag benennt nur die Lücke; eine Person oder Frist
+  // wird nicht erfunden, und eine vorhandene Frist oder Aufgabe desselben Sachverhalts
+  // bleibt der eine Eintrag.
+  if (context.canClarifyResponsibilities) {
+    for (const task of sources.clarificationTasks ?? []) {
+      if (actions.has(`task:${task.id}`)) continue;
+      put({ id: `clarify:task:${task.id}`, source: task.id, title: task.title, type: "Klärung",
+        rank: 5, since: task.created_at, reason: "Zuständigkeit fehlt · Aufgabe zuweisen",
+        action: "Aufgabe öffnen", target: { kind: "link", href: buildSearchHref("task", task) } });
+    }
+    for (const item of sources.clarificationCases ?? []) {
+      if (actions.has(`case:${item.id}`) || actions.has(`deadline:case:${item.id}`)
+        || actions.has(`deadline:caseAction:${item.id}`)) continue;
+      put({ id: `clarify:case:${item.id}`, source: item.id,
+        title: item.subject?.trim() || "Vorgang ohne Zuständigkeit", type: "Klärung",
+        rank: 5, since: item.created_at, reason: "Zuständigkeit fehlt · Vorgang zuweisen",
+        action: "Vorgang öffnen", target: { kind: "link", href: buildCaseItemHref(item.id) } });
+    }
+  }
+
   // Persönliche Handlungsschritte der Redaktion: Überarbeitung nach einem Änderungswunsch,
   // offene Freigabe, ausstehender Veröffentlichungsschritt und Fertigstellung eines
   // verbindlichen Entwurfs. Zuständig ist die hinterlegte Person, ohne Zuordnung die
@@ -515,6 +564,98 @@ export function buildTodayPriorities(sources: Sources, context: TaskContext): To
     for (const task of linked) actions.delete(`task:${task.id}`);
   }
 
+  // Terminänderungen werden zur konkreten persönlichen Handlung, wenn daraus eine
+  // Anpassung der zugearbeiteten Vorbereitung folgt: Eine Zeit- oder Ortsänderung bei
+  // einem bevorstehenden Termin dieser Zuarbeit braucht eine überarbeitete Vorbereitung.
+  // Eine bereits empfohlene Vorbereitung (auch eine Freigabe) bleibt der eine Eintrag und
+  // nennt die Änderung; freie Hinweise und Termine ohne eigene Zuarbeit erzeugen keinen
+  // Schritt, und es entsteht keine erfundene Umbuchung.
+  for (const change of sources.appointmentChanges ?? []) {
+    const start = readPriorityDeadline(change.startTime, "Termin");
+    if (!start || start.at <= now.getTime()) continue;
+    const label = preparationChangeLabel(change);
+    const briefingId = `briefing:${change.appointmentId}`;
+    const existing = actions.get(briefingId);
+    if (existing) {
+      const rank: Rank = start.day <= today ? 0 : Math.min(existing.rank, 4) as Rank;
+      actions.set(briefingId, { ...existing, rank, group: groupByRank[rank],
+        due: earliest(existing.due, start), blocksOthers: true,
+        reason: existing.reason.startsWith(label) ? existing.reason : `${label} · ${existing.reason}` });
+      continue;
+    }
+    put({ id: `appointment-change:${change.appointmentId}`, source: change.appointmentId,
+      title: change.title, type: "Terminänderung",
+      rank: start.day <= today ? 0 : 4, due: start, since: change.changedAt, blocksOthers: true,
+      reason: `${label} · Vorbereitung anpassen · ${deadlineReason(start, now)}`,
+      action: "Termin öffnen",
+      target: { kind: "link", href: buildSearchHref("appointment", { id: change.appointmentId, start_time: change.startTime }) } });
+  }
+
+  // Persönlich verantwortete, noch ausstehende Vorbereitung für den nächsten Jour fixe.
+  // Ist zum Punkt bereits eine Aufgabe entstanden, bleibt sie der eine Eintrag – die
+  // Aufgabe empfiehlt sich selbst, und es entsteht keine doppelte Empfehlung. Das gilt nur,
+  // solange die Aufgabe offen ist: Eine erledigte Aufgabe erledigt den Tagesordnungspunkt
+  // nicht, deshalb bleibt der offene Punkt weiter als Vorbereitung sichtbar.
+  for (const preparation of sources.jourFixePreparations ?? []) {
+    const due = readPriorityDeadline(preparation.meetingDate, "Jour fixe");
+    if (!due || due.day < today) continue;
+    const linkedTaskOpen = !!preparation.taskId
+      && (tasks.has(preparation.taskId) || actions.has(`task:${preparation.taskId}`));
+    if (linkedTaskOpen || tasksBySource.has(`jour_fixe_agenda:${preparation.itemId}`)) continue;
+    put({ id: `jour-fixe-prep:${preparation.itemId}`, source: preparation.itemId,
+      title: preparation.title, type: "Jour fixe", rank: due.day <= today ? 0 : 4, due,
+      since: preparation.createdAt, reason: `Vorbereitung · ${deadlineReason(due, now)}`,
+      action: "Jour fixe öffnen", target: { kind: "link", href: "/meetings" } });
+  }
+
+  // Personal- und Urlaubsverwaltung: offene Freigaben, Stornierungen, Rückfragen bei
+  // fehlender Vertretung und fehlende Zeitangaben. Die Quelle wird bereits auf die
+  // Personen begrenzt, für die diese Person die Personalverwaltung übernimmt; eigene
+  // Anträge und fremde Vorgänge erscheinen daher nicht.
+  for (const leave of sources.leaveActions ?? []) {
+    const due = readPriorityDeadline(leave.startDate, leave.startLabel);
+    const rank: Rank = due && due.day <= today ? 0 : 4;
+    const period = `${leave.typeLabel} ${leave.range}`;
+    const common = { id: `leave:${leave.requestId}`, source: leave.requestId, rank, due,
+      since: leave.since, blocksOthers: true, target: { kind: "link" as const, href: LEAVE_APPROVAL_HREF } };
+    if (leave.kind === "cancellation") {
+      put({ ...common, title: `${leave.employeeName} · Stornierung ${leave.typeLabel}`, type: "Freigabe",
+        reason: `Stornierung prüfen · ${period}`, action: "Stornierung prüfen" });
+    } else if (leave.kind === "deputy") {
+      put({ ...common, title: `${leave.employeeName} · ${leave.typeLabel}`, type: "Rückfrage",
+        reason: `Rückfrage · Vertretung fehlt · ${period}`, action: "Rückfrage stellen" });
+    } else if (leave.kind === "times") {
+      put({ ...common, title: `${leave.employeeName} · ${leave.typeLabel}`, type: "Fehlende Angaben",
+        reason: `Fehlende Angaben · Zeiten ergänzen · ${period}`, action: "Angaben ergänzen" });
+    } else {
+      put({ ...common, title: `${leave.employeeName} · ${leave.typeLabel}`, type: "Freigabe",
+        reason: due ? `Freigabe · ${deadlineReason(due, now)}` : `Freigabe · ${period}`, action: "Freigabe öffnen" });
+    }
+  }
+
+  // Eigene Arbeitszeiten nur dort, wo tatsächlich etwas fehlt: ein offenes Ende, eine
+  // fehlende Ruhepause oder eine unklare Zeit je Tag – fehlende Tage erst ab der
+  // bestehenden Schwelle als ein Sammelhinweis. Keine tägliche Einzel-Erinnerung und
+  // keine Frist für vergangene Tage.
+  for (const issue of sources.timeIssues ?? []) {
+    const day = berlinDateShort(new Date(`${issue.date}T12:00:00+01:00`));
+    const common = { source: issue.date, type: "Zeiterfassung", rank: 4 as Rank, since: issue.date,
+      target: { kind: "link" as const, href: "/time" }, action: "Zeiterfassung öffnen" };
+    if (issue.kind === "gap") {
+      put({ ...common, id: "time-gap", title: "Arbeitszeiten nachtragen",
+        reason: `Fehlende Arbeitstage · ${issue.missingDays ?? 0} Tage offen · ältester ${day}` });
+    } else if (issue.kind === "open") {
+      put({ ...common, id: `time:${issue.date}`, title: `Arbeitszeit ${day} · Ende fehlt`,
+        reason: `Eintrag ohne Ende · ${day} nachtragen` });
+    } else if (issue.kind === "pause") {
+      put({ ...common, id: `time:${issue.date}`, title: `Arbeitszeit ${day} · Pause fehlt`,
+        reason: `Ruhepause fehlt · ${issue.missingPauseMinutes ?? 0} Min · ${day}` });
+    } else {
+      put({ ...common, id: `time:${issue.date}`, title: `Arbeitszeit ${day} prüfen`,
+        reason: `Zeit unklar · ${day}` });
+    }
+  }
+
   // Brief-Freigaben werden über die Entscheidung abgestimmt. Der Entscheidungseintrag trägt
   // trotzdem Titel und Rang der Freigabe, damit die Zeile wie eine Redaktionsfreigabe liest
   // und das Ziel weiterhin zum Abstimmen führt.
@@ -580,6 +721,34 @@ export function buildTodayPriorities(sources: Sources, context: TaskContext): To
       type: "Umsetzung", rank: 4, since: decision.created_at, importance: decision.priority,
       reason: "Ergebnis liegt vor · Aufgabe aus der Entscheidung erstellen",
       action: "Entscheidung öffnen", target: { kind: "link", href: buildSearchHref("decision", decision) } });
+  }
+
+  // Persönlich adressierte, noch offene Rückfragen: Antworten vom Typ „Rückfrage“ an mich
+  // als Ersteller und Erwähnungen in Diskussionskommentaren, die ausdrücklich eine Frage
+  // stellen und von mir noch nicht beantwortet wurden. Reine Erwähnungen und ungelesene
+  // Meldungen werden nicht zur Handlung; je Entscheidung bleibt es ein Eintrag.
+  const questionsByDecision = new Map<string, DecisionQuestion[]>();
+  for (const question of [...participantQuestions(sources.decisions ?? [], userId),
+    ...(sources.questionMentions ?? [])]) {
+    const list = questionsByDecision.get(question.decisionId) ?? [];
+    list.push(question);
+    questionsByDecision.set(question.decisionId, list);
+  }
+  for (const [decisionId, questions] of questionsByDecision) {
+    const first = [...questions].sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
+    const askers = [...new Set(questions.map(question => question.askerName).filter((name): name is string => !!name))];
+    const label = questions.length === 1 ? "Rückfrage beantworten" : `${questions.length} Rückfragen beantworten`;
+    const reason = askers.length > 0 ? `${label} · ${askers.join(", ")}` : label;
+    const existing = actions.get(`decision:${decisionId}`);
+    if (existing) {
+      if (existing.reason.includes("Rückfrage")) continue;
+      actions.set(existing.id, { ...existing, rank: Math.min(existing.rank, 4) as Rank, blocksOthers: true,
+        reason: `${reason} · ${existing.reason}` });
+      continue;
+    }
+    put({ id: `decision:${decisionId}`, source: decisionId, title: first.decisionTitle, type: "Rückfrage",
+      rank: 4, since: first.createdAt, blocksOthers: true, reason,
+      action: "Entscheidung öffnen", target: { kind: "link", href: buildSearchHref("decision", { id: decisionId }) } });
   }
 
   for (const entry of sources.folder ?? []) {
