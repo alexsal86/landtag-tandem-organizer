@@ -756,12 +756,17 @@
             "cases.handover",
             "cases.interactions",
             "cases.link-decision",
-            "cases.timeline"
+            "cases.timeline",
+            "mywork.dashboard.today-priorities"
           ],
           "steps": [
             {
               "id": "rules",
               "label": "Regeln prüfen: Schritt, Wiedervorlage, Fristen (ohne Datenbank)"
+            },
+            {
+              "id": "today-priorities",
+              "label": "Heute zuerst: eigene Vorgänge am Zug und fälliges Nachfassen erscheinen genau einmal"
             },
             {
               "id": "completion-delete-rules",
@@ -2023,7 +2028,8 @@
             "letters.archive",
             "letters.attachments",
             "letters.collaboration",
-            "letters.workflow"
+            "letters.workflow",
+            "mywork.dashboard.today-priorities"
           ],
           "steps": [
             {
@@ -2045,6 +2051,10 @@
             {
               "id": "return-targets",
               "label": "Rückgabeziele folgen dem Freigabemodell"
+            },
+            {
+              "id": "today-priorities",
+              "label": "Heute zuerst: Freigabe und Überarbeitung von Briefen und Pressemitteilungen"
             },
             {
               "id": "assign-reviewer",
@@ -2318,11 +2328,16 @@
             "notifications"
           ],
           "features": [
+            "mywork.dashboard.today-priorities",
             "redaktion.approval",
             "redaktion.planner",
             "redaktion.themenspeicher"
           ],
           "steps": [
+            {
+              "id": "today-priorities",
+              "label": "Heute zuerst: Überarbeitung, Freigabe und Veröffentlichung erscheinen genau einmal"
+            },
             {
               "id": "plan-topic",
               "label": "Thema im Themenspeicher anlegen"
@@ -3230,6 +3245,10 @@
             {
               "id": "deadline-personal-action",
               "label": "Veranstaltungsfrist zählt für Leitung und Bearbeitung, nicht für Lesende"
+            },
+            {
+              "id": "today-planning-steps",
+              "label": "Offene Checklistenpunkte folgen dem Veranstaltungstermin, ohne doppelt zu erscheinen"
             },
             {
               "id": "verify",

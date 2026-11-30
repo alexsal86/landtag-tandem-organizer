@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canDecide, isUrgent, requestEnd, requestStart } from "../logic";
+import { canDecide, handlesAppointmentRequest, isUrgent, requestEnd, requestStart } from "../logic";
 
 const today = new Date(2026, 10, 5); // 5 Nov 2026
 
@@ -28,6 +28,17 @@ describe("Terminanfragen – Entscheidungsrecht", () => {
     expect(canDecide("bueroleitung")).toBe(true);
     expect(canDecide("mitarbeiter")).toBe(false);
     expect(canDecide("praktikant")).toBe(false);
+  });
+});
+
+describe("Terminanfragen – persönliche Zuständigkeit", () => {
+  const request = { created_by: "erfasst", recommended_by: "vorbereitet" };
+  it("umfasst Entscheider, erfassende und vorbereitende Personen", () => {
+    expect(handlesAppointmentRequest(request, "abgeordneter", true)).toBe(true);
+    expect(handlesAppointmentRequest(request, "erfasst")).toBe(true);
+    expect(handlesAppointmentRequest(request, "vorbereitet")).toBe(true);
+    expect(handlesAppointmentRequest(request, "unbeteiligt")).toBe(false);
+    expect(handlesAppointmentRequest({ created_by: "erfasst", recommended_by: null }, "unbeteiligt", true)).toBe(true);
   });
 });
 

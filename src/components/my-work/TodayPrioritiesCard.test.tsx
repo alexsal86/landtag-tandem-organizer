@@ -18,6 +18,12 @@ vi.mock("@/hooks/useMyWorkTasksData", () => ({
     error: sources.tasksError, refetch: sources.refetch }),
 }));
 vi.mock("./useTodayPriorityDecisions", () => ({ useTodayPriorityDecisions: () => ({ items: [], refetch: vi.fn() }) }));
+vi.mock("./useTodayPriorityPlanningSteps", () => ({ useTodayPriorityPlanningSteps: () => ({ steps: [], isLoading: false, error: null, refetch: vi.fn() }) }));
+vi.mock("./useTodayPriorityCases", () => ({ useTodayPriorityCases: () => ({ items: [], isLoading: false, error: null, refetch: vi.fn() }) }));
+vi.mock("./useTodayPriorityEditorial", () => ({ useTodayPriorityEditorial: () => ({ items: [], isLoading: false, error: null, refetch: vi.fn() }) }));
+vi.mock("./useTodayPriorityPublications", () => ({ useTodayPriorityPublications: () => ({ items: [], isLoading: false, error: null, refetch: vi.fn() }) }));
+vi.mock("@/hooks/useCurrentProfileId", () => ({ useCurrentProfileId: () => "profil" }));
+vi.mock("@/hooks/useTenantFeatureFlag", () => ({ useTenantFeatureFlag: () => ({ enabled: false, isLoading: false }) }));
 vi.mock("@/features/appointment-requests/useAppointmentRequests", () => ({
   useOpenAppointmentRequests: () => ({ data: [], isLoading: false, isError: false, refetch: vi.fn() }),
   useNextJourFixeDate: () => ({ data: null, isLoading: false, isError: false, refetch: vi.fn() }),

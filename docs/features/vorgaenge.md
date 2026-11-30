@@ -84,6 +84,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `case-file-lifecycle` | `vorgang-vs-akte` | Unterschied zum Vorgang: eigener Ball, geerbte Sichtbarkeit | db | — |
 | `case-file-lifecycle` | `delete-detaches` | Akte löschen: Folgetabellen weg, Vorgang bleibt | db | — |
 | `case-item-lifecycle` | `rules` | Regeln prüfen: Schritt, Wiedervorlage, Fristen (ohne Datenbank) | logic | — |
+| `case-item-lifecycle` | `today-priorities` | Heute zuerst: eigene Vorgänge am Zug und fälliges Nachfassen erscheinen genau einmal | logic | — |
 | `case-item-lifecycle` | `completion-delete-rules` | Abschluss-, Lösch- und Anonymisierungsregeln (ohne Datenbank) | logic | — |
 | `case-item-lifecycle` | `create` | Vorgang anlegen + Standardwerte (Büro am Zug, kein Schritt) | db | — |
 | `case-item-lifecycle` | `interactions` | Interaktionen erfassen (Anruf, Mail, Treffen) | db | — |

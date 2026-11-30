@@ -445,6 +445,8 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `profiles` | arbeitsbereich, aufgaben, entscheidungen, verwaltung, wissen |
 | `appointments` | arbeitsbereich, schnittstellen, termine, vorgaenge |
 | `documents` | aufgaben, dokumente, organisation, vorgaenge |
+| `letters` | arbeitsbereich, dokumente, schnittstellen, vorgaenge |
+| `press_releases` | arbeitsbereich, kommunikation, schnittstellen, verwaltung |
 | `annual_task_completions` | aufgaben, automation, mitarbeit |
 | `annual_tasks` | aufgaben, automation, mitarbeit |
 | `appointment_preparations` | arbeitsbereich, schnittstellen, termine |
@@ -452,9 +454,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `bulk_action_audit` | aufgaben, kontakte, verwaltung |
 | `case_item_timeline` | aufgaben, verwaltung, vorgaenge |
 | `external_events` | arbeitsbereich, schnittstellen, termine |
-| `letters` | dokumente, schnittstellen, vorgaenge |
 | `notification_types` | arbeitsbereich, entscheidungen, vorgaenge |
-| `press_releases` | kommunikation, schnittstellen, verwaltung |
 | `push_subscriptions` | arbeitsbereich, schnittstellen, verwaltung |
 | `regions` | kontakte, mitarbeit, organisation |
 | `routine_package_runs` | aufgaben, automation, mitarbeit |
@@ -501,6 +501,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `scheduled_emails` | automation, schnittstellen |
 | `sender_information` | dokumente, verwaltung |
 | `social_assets` | kommunikation, schnittstellen |
+| `social_content_items` | arbeitsbereich, kommunikation |
 | `system_health` | schnittstellen, verwaltung |
 | `task_assignees` | arbeitsbereich, aufgaben |
 | `task_categories` | aufgaben, verwaltung |

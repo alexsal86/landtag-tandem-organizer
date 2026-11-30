@@ -54,17 +54,20 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Datenbanktabellen
 
-`appointment_contacts`, `appointment_preparations`, `appointments`, `case_file_contacts`, `case_files`, `case_items`, `contacts`, `dashboard_layouts`, `external_events`, `message_confirmations`, `mobile_push_tokens`, `notification_navigation_mapping`, `notification_types`, `notifications`, `profiles`, `push_subscriptions`, `quick_note_global_shares`, `quick_note_shares`, `quick_note_versions`, `quick_note_write_receipts`, `quick_notes`, `search_analytics`, `task_assignees`, `task_snoozes`, `tasks`, `user_mywork_settings`, `user_navigation_visits`, `user_notification_privacy`, `user_notification_settings`, `user_planning_preferences`, `user_preferences`, `user_sessions`, `user_tenant_memberships`, `widget_configurations`
+`appointment_contacts`, `appointment_preparations`, `appointments`, `case_file_contacts`, `case_files`, `case_items`, `contacts`, `dashboard_layouts`, `external_events`, `letters`, `message_confirmations`, `mobile_push_tokens`, `notification_navigation_mapping`, `notification_types`, `notifications`, `press_releases`, `profiles`, `push_subscriptions`, `quick_note_global_shares`, `quick_note_shares`, `quick_note_versions`, `quick_note_write_receipts`, `quick_notes`, `search_analytics`, `social_content_items`, `task_assignees`, `task_snoozes`, `tasks`, `user_mywork_settings`, `user_navigation_visits`, `user_notification_privacy`, `user_notification_settings`, `user_planning_preferences`, `user_preferences`, `user_sessions`, `user_tenant_memberships`, `widget_configurations`
 
 ## Selbsttest-Szenarien
 
 | Szenario | Titel | deklarierte Tabellen | deklarierte Prüfungen | letzter Lauf |
 |---|---|---:|---:|---|
 | `appointment-briefing-lifecycle` | Briefing-Lifecycle (vergeben → Aufgabe → vorlegen → freigeben) | 3 | 5 | — |
+| `case-item-lifecycle` | Vorgangs-Lifecycle (Am Zug → Schritt → Wiedervorlage → Entscheidung → Tageszettel → Abschluss) | 10 | 9 | — |
 | `decision-lifecycle` | Entscheidungs-Lifecycle (active → open → archived) | 13 | 14 | — |
 | `event-planning-lifecycle` | Event-Planung (komplett: Termine, Speaker, Checkliste, Timeline) | 6 | 0 | — |
+| `letter-lifecycle` | Brief-Lifecycle (Entwurf → Prüfung → Freigabe → Archiv und Folgeaufgabe) | 6 | 4 | — |
 | `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | 6 | 19 | — |
 | `quick-note-lifecycle` | Notizen-Lifecycle (Anlegen → Priorität → Anheften → Aufgabe → Archiv) | 4 | 0 | — |
+| `social-content-lifecycle` | Social-Content-Lifecycle (Planung, Kanalvariante, Freigabe und Ereignisprotokoll) | 10 | 9 | — |
 | `task-lifecycle` | Aufgaben-Lifecycle (Zuweisung → Frist → Entscheidung → Jour fixe → erledigt) | 6 | 8 | — |
 | `task-stafette-lifecycle` | Aufgaben-Stafette (Am Zug, Wiedervorlage, Freigabe) | 5 | 9 | — |
 
@@ -95,6 +98,29 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `appointment-briefing-lifecycle` | `approve` | Freigeben → Aufgabe erledigt | workflow | — |
 | `appointment-briefing-lifecycle` | `none` | „Kein Briefing“ setzt Status und löst Aufgabe | workflow | — |
 | `appointment-briefing-lifecycle` | `accept-with-briefing` | Zusage im Jour Fixe vergibt Briefing in einem Schritt | workflow | — |
+| `case-item-lifecycle` | `rules` | Regeln prüfen: Schritt, Wiedervorlage, Fristen (ohne Datenbank) | logic | — |
+| `case-item-lifecycle` | `today-priorities` | Heute zuerst: eigene Vorgänge am Zug und fälliges Nachfassen erscheinen genau einmal | logic | — |
+| `case-item-lifecycle` | `completion-delete-rules` | Abschluss-, Lösch- und Anonymisierungsregeln (ohne Datenbank) | logic | — |
+| `case-item-lifecycle` | `create` | Vorgang anlegen + Standardwerte (Büro am Zug, kein Schritt) | db | — |
+| `case-item-lifecycle` | `interactions` | Interaktionen erfassen (Anruf, Mail, Treffen) | db | — |
+| `case-item-lifecycle` | `gdpr-fields` | DSGVO-Feldliste zeigt auf vorhandene Spalten | db | — |
+| `case-item-lifecycle` | `interaction-mention` | Erwähnung in Interaktion → Meldung im Mandanten des Vorgangs | db | — |
+| `case-item-lifecycle` | `draft-no-resubmission` | Am Zug nur vorbereiten → keine Wiedervorlage | db | — |
+| `case-item-lifecycle` | `set-step` | Schritt festlegen mit Frist → Wiedervorlage + Verlauf | db | — |
+| `case-item-lifecycle` | `office-task` | Büroschritt erzeugt genau eine verknüpfte Aufgabe | workflow | — |
+| `case-item-lifecycle` | `reverse-task` | Aufgabe erledigen schließt den zugehörigen Vorgangsschritt | workflow | — |
+| `case-item-lifecycle` | `ministry` | Am Zug: Ministerium (21-Tage-Frist + Verlauf) | db | — |
+| `case-item-lifecycle` | `handover` | Übergabe an zweite Person über Freigabe-Funktion | workflow | — |
+| `case-item-lifecycle` | `decision` | Entscheidung anfordern + abstimmen | db | — |
+| `case-item-lifecycle` | `dayslip` | Auf Tageszettel → Link übersteht erneutes Laden | db | — |
+| `case-item-lifecycle` | `jour-fixe` | Auf Jour fixe setzen | db | — |
+| `case-item-lifecycle` | `onsite` | Ortstermin anfragen (Eingang per: Vorgang) | db | — |
+| `case-item-lifecycle` | `step-done` | Schritt erledigt → Schritt leer, „Schritt festlegen“ erscheint wieder | db | — |
+| `case-item-lifecycle` | `timeline-append-only` | Verlauf ist append-only: Ändern und Löschen werden abgewiesen | workflow | — |
+| `case-item-lifecycle` | `access-rules` | Vertraulichkeit: strenge Stufe bleibt außen vor, Teilnehmerrolle steuert Schreiben | workflow | — |
+| `case-item-lifecycle` | `completion-constraint` | Abschluss ohne Abschlussnotiz wird abgewiesen, Fristenlisten-Patch schließt | db | — |
+| `case-item-lifecycle` | `complete` | Vorgang abschließen | db | — |
+| `case-item-lifecycle` | `tenant-boundary` | Vorgang lässt sich keinem fremden Büro zuordnen | workflow | — |
 | `decision-lifecycle` | `dashboard-nudges` | Anstupsen: zehn Sekunden und 24-Stunden-Sperre | logic | — |
 | `decision-lifecycle` | `dashboard-voting` | Dashboard: nur eigene ausstehende Abstimmungen, keine eigenen Anfragen | logic | — |
 | `decision-lifecycle` | `create` | Entscheidung anlegen (active) | db | — |
@@ -136,7 +162,20 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `event-planning-lifecycle` | `create-checklist` | Checkliste mit social_media + rsvp Items | db | — |
 | `event-planning-lifecycle` | `create-timeline` | Timeline-Zuweisung für erstes Item | db | — |
 | `event-planning-lifecycle` | `deadline-personal-action` | Veranstaltungsfrist zählt für Leitung und Bearbeitung, nicht für Lesende | logic | — |
+| `event-planning-lifecycle` | `today-planning-steps` | Offene Checklistenpunkte folgen dem Veranstaltungstermin, ohne doppelt zu erscheinen | logic | — |
 | `event-planning-lifecycle` | `verify` | Vollständigkeit prüfen | db | — |
+| `letter-lifecycle` | `create-letter` | Briefentwurf mit Empfänger anlegen | db | — |
+| `letter-lifecycle` | `invalid-transition` | Direkter Sprung vom Entwurf zu versendet ist verboten | logic | — |
+| `letter-lifecycle` | `db-invalid-transition` | Datenbank weist Entwurf → versendet ab | workflow | — |
+| `letter-lifecycle` | `attachment` | Echte Anlage hochladen und Inhalt zurücklesen | workflow | — |
+| `letter-lifecycle` | `return-targets` | Rückgabeziele folgen dem Freigabemodell | logic | — |
+| `letter-lifecycle` | `today-priorities` | Heute zuerst: Freigabe und Überarbeitung von Briefen und Pressemitteilungen | logic | — |
+| `letter-lifecycle` | `assign-reviewer` | Aktuelles Konto als Prüfer zuweisen | workflow | — |
+| `letter-lifecycle` | `comment-on-passage` | Kommentar mit Textstelle anlegen und als erledigt markieren | workflow | — |
+| `letter-lifecycle` | `return-with-reason` | Brief mit Begründung aus der Prüfung zurückgeben | workflow | — |
+| `letter-lifecycle` | `resubmit-after-return` | Nach der Rückgabe erneut zur Prüfung einreichen | workflow | — |
+| `letter-lifecycle` | `archive` | Versandstatus, Archiv-PDF und Folgeaufgabe über Anwendungsfunktion | workflow | — |
+| `letter-lifecycle` | `verify-archive` | Archivdatei und Folgeaufgabe sind tatsächlich vorhanden | db | — |
 | `notification-inbox` | `create-notification` | Benachrichtigung erzeugen | db | — |
 | `notification-inbox` | `notification-types` | Alle vom Client erzeugten Meldungstypen existieren im Büro | db | — |
 | `notification-inbox` | `mark-read` | Benachrichtigung als gelesen markieren | db | — |
@@ -193,6 +232,15 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `quick-note-lifecycle` | `to-task` | Aus Notiz eine Aufgabe machen (verknüpft) | db | — |
 | `quick-note-lifecycle` | `decision-links` | Entscheidung atomar verknüpfen und Folgeaufgabe mit Herkunft erzeugen | workflow | — |
 | `quick-note-lifecycle` | `archive` | Archivieren | db | — |
+| `social-content-lifecycle` | `today-priorities` | Heute zuerst: Überarbeitung, Freigabe und Veröffentlichung erscheinen genau einmal | logic | — |
+| `social-content-lifecycle` | `plan-topic` | Thema im Themenspeicher anlegen | db | — |
+| `social-content-lifecycle` | `plan-item` | Beitrag mit Briefing anlegen | db | — |
+| `social-content-lifecycle` | `channel-variant` | Kanal zuordnen und Kanalvariante speichern | db | — |
+| `social-content-lifecycle` | `submit` | Beitrag zur Freigabe einreichen | db | — |
+| `social-content-lifecycle` | `approve` | Beitrag freigeben und Freigabe aus der Sitzung prüfen | db | — |
+| `social-content-lifecycle` | `request-changes` | Änderungswunsch mit Folgeaufgabe, Meldung und Protokoll | db | — |
+| `social-content-lifecycle` | `resubmit-approve` | Nach dem Änderungswunsch erneut einreichen und freigeben | db | — |
+| `social-content-lifecycle` | `variant-reopens-approval` | Geänderter Kanaltext öffnet die Freigabe automatisch wieder | db | — |
 | `task-lifecycle` | `status-registry` | Status-Registry führt die fünf Kernstatus | db | — |
 | `task-lifecycle` | `create` | Aufgabe anlegen | db | — |
 | `task-lifecycle` | `document-link` | Dokument an Aufgabe hängen und wieder lösen | db | — |
@@ -241,6 +289,18 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 4. Freigabe erledigt Aufgabe
 5. Kein Briefing schließt Aufgabe
 
+### `case-item-lifecycle`
+
+1. Verlauf ist append-only und erscheint im Anzeige-Cache
+2. Vertraulichkeitsstufen und Schreibrechte gelten für eine zweite Person
+3. Geschäftsregeln für Wiedervorlage und Fristen
+4. Abschlussregel (Notiz + Zeitpunkt) und Löschregel (nur Ersteller)
+5. DSGVO-Feldliste deckt vorhandene Spalten
+6. Übergabe über die Anwendungs-RPC
+7. Entscheidung und Abstimmung
+8. Tageszettel-Link nach erneutem Laden
+9. Vorgang bleibt im eigenen Büro
+
 ### `decision-lifecycle`
 
 1. Ja, Nein und Rückfrage werden gespeichert und nachweisbar zurückgenommen
@@ -261,6 +321,13 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 ### `event-planning-lifecycle`
 
 Keine Prüfungen deklariert.
+
+### `letter-lifecycle`
+
+1. Datei hochladen und wieder herunterladen
+2. Prüfung und Freigabe über Anwendungsfunktionen
+3. Archivfunktion erzeugt PDF, Dokument und Folgeaufgabe
+4. Prüferzuordnung und Kommentar mit Textstelle werden gespeichert, erledigt markiert und wieder entfernt
 
 ### `notification-inbox`
 
@@ -287,6 +354,18 @@ Keine Prüfungen deklariert.
 ### `quick-note-lifecycle`
 
 Keine Prüfungen deklariert.
+
+### `social-content-lifecycle`
+
+1. Thema im Themenspeicher und Beitrag mit Briefing-Feldern werden angelegt und unverändert zurückgelesen
+2. Kanalzuordnung und Kanalvariante werden gespeichert, ohne den Freigabestand zu verändern
+3. Einreichen setzt den Beitrag auf Freigabe und protokolliert genau ein Ereignis submitted
+4. Freigeben setzt Freigeber und Zeitpunkt aus der Sitzung, auch wenn der Client beide Felder leert
+5. Das Protokoll enthält danach genau submitted und approved mit den passenden Zuständen und dem handelnden Profil
+6. Ein Änderungswunsch setzt den Beitrag auf Entwurf/abgelehnt, speichert den Kommentar und protokolliert rejected aus approved
+7. Der Änderungswunsch löst die hinterlegte Profil-ID zur Login-ID auf: Folgeaufgabe, task_assignees, Meldung und Rückgabe adressieren die verantwortliche Person als Konto, nicht ihre Profil-ID
+8. Nach erneutem Einreichen und Freigeben öffnet eine geänderte Kanaltext-Zeile die Freigabe automatisch wieder, leert Freigeber und Zeitpunkt und protokolliert reopened
+9. Das Wiederöffnen verwendet die offene Folgeaufgabe weiter (keine zweite Aufgabe) und stellt sie auf „Freigabe erneut einholen“ mit Frist in der Zukunft
 
 ### `task-lifecycle`
 
@@ -352,24 +431,24 @@ Aggregiert Fristen, Termine, Aufgaben, Entscheidungen und Jour-fixe-Hinweise auf
 - Kein Szenario prüft die Dashboard-Aggregation selbst; die Zuordnung stützt sich auf die dort erzeugten Datensätze.
 
 ### `mywork.dashboard.today-priorities` — Heute zuerst
-Empfiehlt im Dashboard der Mitarbeiteransicht bis zu sieben persönlich zugängliche Aktionen aus Aufgaben und Stafette, Fristen, Briefings, Nachbereitungen und Entscheidungen. Veranstaltungsfristen zählen dabei als persönliche Aktion, wenn die Person die Planung führt oder mit Bearbeitungsrecht mitwirkt; rein lesende Mitwirkung bleibt ausschließlich im allgemeinen Fristen-Widget. Eilige Terminanfragen stehen mit den übrigen Handlungsschritten in derselben Liste, sofern die Person entscheiden darf oder die Anfrage erfasst hat. Trennt heute relevante und ergänzende Vorschläge und zeigt auf Wunsch die vollständige Liste.
+Empfiehlt im Dashboard der Mitarbeiteransicht bis zu sieben persönlich zugängliche Aktionen aus Aufgaben und Stafette, Fristen, Briefings, Nachbereitungen und Entscheidungen. Veranstaltungsfristen zählen dabei als persönliche Aktion, wenn die Person die Planung führt oder mit Bearbeitungsrecht mitwirkt; rein lesende Mitwirkung bleibt ausschließlich im allgemeinen Fristen-Widget. Eilige Terminanfragen stehen mit den übrigen Handlungsschritten in derselben Liste, sofern die Person entscheiden darf, die Anfrage erfasst oder die Empfehlung vorbereitet hat; je Anfrage bleibt es bei einem Eintrag. Arbeiten ohne Frist werden nach Substanz statt nach dem leeren Datumsfeld einsortiert: eine noch nicht gesehene Anstupser-Nachricht, Dringlichkeit und ein persönlich übergebener Ball mit festgelegtem nächstem Schritt zählen vor der reinen Zuweisung, und eine als wichtig markierte Entscheidung steht vor der einfachen Erinnerung; dabei werden keine Ersatzfristen erzeugt. Offene Checklistenpunkte eigener oder bearbeitbarer Veranstaltungsplanungen erscheinen zusätzlich als persönliche Empfehlung, auch ohne eigene Frist: Sie richten sich am bestätigten Veranstaltungstermin aus, und ein vorhandener Timeline-Termin desselben Punktes bleibt die einzige Empfehlung. Offene Vorgänge des eigenen Büros erscheinen, wenn die Person den Vorgang bearbeitet oder den nächsten Schritt verantwortet – auch ohne Frist: Wer am Zug ist, sieht den Vorgang, und ein fehlender nächster Schritt wird als solcher benannt; Wiedervorlagen und Vorgänge anderer Personen bleiben draußen, und eine vorhandene Fristen- oder Aufgabenempfehlung desselben Vorgangs bleibt die einzige Empfehlung. Wartet das Büro auf eine Antwort von Bürgern, Ministerien, Behörden, der Fraktion oder anderen Stellen, wird daraus erst dann eine Nachfassempfehlung, wenn der gespeicherte Nachfass-Termin erreicht ist; ein noch nicht fälliger oder fehlender Termin erzeugt keinen Handlungsbedarf, und es werden keine Fristen erfunden. Persönliche Handlungsschritte der Redaktion stehen zusätzlich in derselben Liste, solange das Modul `module.editorial` aktiv ist: eine eigene Überarbeitung nach einem Änderungswunsch, eine zu entscheidende Freigabe und ein ausstehender Veröffentlichungsschritt. Zuständig ist die hinterlegte verantwortliche Person, ohne Zuordnung die anlegende Person; offene Freigaben sieht nur, wer sie entscheiden darf (Büroleitung und Abgeordnete). Der geplante Veröffentlichungstermin ist die einzige Frist: Er rückt den Beitrag am Tag selbst nach „Heute relevant“ und bis zwei Tage davor in die wichtigen Ergänzungen; ein ferner Termin erzeugt noch keinen Handlungsbedarf, ein Beitrag in Arbeit ohne Änderungswunsch erscheint nicht. Je Beitrag bleibt es bei einem Eintrag, und eine offene Aufgabe zum Beitrag ersetzt die Empfehlung. Für Briefe und Pressemitteilungen gelten dieselben Zuständigkeits- und Rangregeln: Eine Rückgabe (`revision_requested`) ist die Überarbeitung der anlegenden Person, eine offene Freigabe (`pending_approval`) gehört nur Entscheidungsberechtigten – bei Briefen nur der direkt zugewiesenen Person und nur, solange keine offene Freigabe-Entscheidung dazu läuft: Abgestimmt wird über die Entscheidung, die als Empfehlung mit ihrem eigenen Ziel stehen bleibt, während der Briefeditor nur den Status wechselt. Ohne geplanten Termin bleibt es bei Rang 5 ohne Frist, und je Dokument bleibt es bei einem Eintrag. Trennt heute relevante und ergänzende Vorschläge und zeigt auf Wunsch die vollständige Liste.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
 - **Einbindung:** rollenabhängig
 - **Testabdeckung:** Selbsttest
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
-- **Rollen:** `bueroleitung`, `mitarbeiter`, `praktikant`
+- **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
 - **Routen:** —
 - **Frontend-Komponenten:** `src/components/my-work/MyWorkDashboardTab.tsx`, `src/components/my-work/TodayPrioritiesCard.tsx`, `src/components/dashboard/DeadlineReviewDialog.tsx`
 - **Services:** —
-- **Hooks:** `src/features/appointments/briefing/useOfficeDebriefInbox.ts`, `src/hooks/useDashboardDeadlines.ts`, `src/hooks/useMyWorkTasksData.ts`, `src/components/my-work/useTodayPriorityDecisions.ts`
+- **Hooks:** `src/features/appointments/briefing/useOfficeDebriefInbox.ts`, `src/hooks/useDashboardDeadlines.ts`, `src/hooks/useMyWorkTasksData.ts`, `src/components/my-work/useTodayPriorityDecisions.ts`, `src/components/my-work/useTodayPriorityPlanningSteps.ts`, `src/components/my-work/useTodayPriorityCases.ts`, `src/components/my-work/useTodayPriorityEditorial.ts`, `src/components/my-work/useTodayPriorityPublications.ts`
 - **Edge Functions:** —
 - **Datenbankfunktionen:** `list_office_debriefs`, `update_office_debrief`, `get_my_work_decisions`
-- **Tabellen:** —
+- **Tabellen:** `social_content_items`, `letters`, `press_releases`
 - **Abhängigkeiten:** `mywork.dashboard`, `appointments.briefing`, `appointments.debrief`
-- **Selbsttests:** `appointment-briefing-lifecycle`, `event-planning-lifecycle`
-- **Unit-Tests:** `src/components/my-work/todayPriorities.test.ts`, `src/components/my-work/TodayPrioritiesCard.test.tsx`
+- **Selbsttests:** `appointment-briefing-lifecycle`, `event-planning-lifecycle`, `case-item-lifecycle`, `social-content-lifecycle`, `letter-lifecycle`
+- **Unit-Tests:** `src/components/my-work/todayPriorities.test.ts`, `src/components/my-work/todayPrioritiesCases.test.ts`, `src/components/my-work/todayPrioritiesEditorial.test.ts`, `src/components/my-work/todayPrioritiesPublications.test.ts`, `src/components/my-work/TodayPrioritiesCard.test.tsx`, `src/features/event-planning/todaySteps.test.ts`
 - **Integrationstests:** —
 - **Browser-Tests:** —
 - **Dokumentation:** `docs/my-work-architecture.md`
@@ -378,6 +457,9 @@ Empfiehlt im Dashboard der Mitarbeiteransicht bis zu sieben persönlich zugängl
 
 - src/components/my-work/TodayPrioritiesCard.tsx
 - src/components/my-work/todayPriorities.ts
+- src/features/event-planning/todaySteps.ts
+- src/features/redaktion/todaySteps.ts
+- src/features/publishing/todaySteps.ts
 
 **Bekannte Einschränkungen**
 

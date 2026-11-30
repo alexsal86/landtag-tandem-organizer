@@ -17,6 +17,8 @@ export interface AppointmentRequest {
   notes: string | null;
   recommendation: RequestRecommendation | null;
   recommendation_note: string | null;
+  /** Person, die zuletzt die Empfehlung gesetzt hat; der Datenbank-Trigger pflegt das Feld. */
+  recommended_by: string | null;
   status: RequestStatus;
   appointment_id: string | null;
   created_at: string;
@@ -42,6 +44,18 @@ export const RECOMMENDATION_LABELS: Record<RequestRecommendation, string> = {
 export const DECIDER_ROLES = ["abgeordneter", "bueroleitung"] as const;
 export function canDecide(role: string | null | undefined): boolean {
   return !!role && (DECIDER_ROLES as readonly string[]).includes(role);
+}
+
+/**
+ * Wer eine offene Anfrage persönlich bearbeitet: entscheiden, die Anfrage erfasst
+ * oder die Empfehlung vorbereitet (und damit die Entscheidung nachhält).
+ */
+export function handlesAppointmentRequest(
+  r: Pick<AppointmentRequest, "created_by" | "recommended_by">,
+  userId: string,
+  mayDecide = false,
+): boolean {
+  return mayDecide || r.created_by === userId || r.recommended_by === userId;
 }
 
 /** Local start date/time of a request. Without a time it starts at 09:00. */

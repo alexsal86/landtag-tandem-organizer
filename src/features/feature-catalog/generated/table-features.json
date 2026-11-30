@@ -2617,6 +2617,11 @@
       "id": "letters.workflow",
       "name": "Brief-Freigabeworkflow",
       "area": "dokumente"
+    },
+    {
+      "id": "mywork.dashboard.today-priorities",
+      "name": "Heute zuerst",
+      "area": "arbeitsbereich"
     }
   ],
   "login_customization": [
@@ -3238,6 +3243,11 @@
       "area": "schnittstellen"
     },
     {
+      "id": "mywork.dashboard.today-priorities",
+      "name": "Heute zuerst",
+      "area": "arbeitsbereich"
+    },
+    {
       "id": "press.ghost",
       "name": "Pressemitteilung nach Ghost veröffentlichen",
       "area": "kommunikation"
@@ -3602,6 +3612,11 @@
     }
   ],
   "social_content_items": [
+    {
+      "id": "mywork.dashboard.today-priorities",
+      "name": "Heute zuerst",
+      "area": "arbeitsbereich"
+    },
     {
       "id": "redaktion.approval",
       "name": "Social-Media-Freigabe",

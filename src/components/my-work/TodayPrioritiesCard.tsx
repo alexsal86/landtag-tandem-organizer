@@ -20,6 +20,13 @@ import { canDecide } from "@/features/appointment-requests/logic";
 import { openAppointmentRequestDetail } from "@/features/appointment-requests/events";
 import { useNextJourFixeDate, useOpenAppointmentRequests } from "@/features/appointment-requests/useAppointmentRequests";
 import { useTodayPriorityDecisions } from "./useTodayPriorityDecisions";
+import { useTodayPriorityPlanningSteps } from "./useTodayPriorityPlanningSteps";
+import { useTodayPriorityCases } from "./useTodayPriorityCases";
+import { useTodayPriorityEditorial } from "./useTodayPriorityEditorial";
+import { useTodayPriorityPublications } from "./useTodayPriorityPublications";
+import { useCurrentProfileId } from "@/hooks/useCurrentProfileId";
+import { useTenantFeatureFlag } from "@/hooks/useTenantFeatureFlag";
+import { canDecideApproval } from "@/features/redaktion/approval";
 
 type Props = {
   deadlines: ReturnType<typeof useDashboardDeadlines>;
@@ -94,11 +101,17 @@ function TodayPriorities({ deadlines, tenantId, userId, office }: {
 }) {
   const tasks = useMyWorkTasksData(userId, tenantId);
   const decisions = useTodayPriorityDecisions(userId, tenantId);
+  const planningSteps = useTodayPriorityPlanningSteps(office ? userId : undefined, tenantId);
+  const cases = useTodayPriorityCases(office ? userId : undefined, tenantId);
+  const profileId = useCurrentProfileId();
+  const { enabled: editorialEnabled } = useTenantFeatureFlag("module.editorial");
+  const editorial = useTodayPriorityEditorial(profileId, tenantId, editorialEnabled);
+  const publications = useTodayPriorityPublications(office ? userId : undefined, tenantId);
   const briefings = usePendingBriefings(office);
   const { query: debriefs, update } = useOfficeDebriefInbox(false, office);
   const requests = useOpenAppointmentRequests();
   const nextJourFixe = useNextJourFixeDate();
-  const { role } = useResolvedUserRole();
+  const { role, hasAdminAccess } = useResolvedUserRole();
   const [active, setActive] = useState<TodayPriority | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [now, setNow] = useState(() => new Date());
@@ -115,13 +128,20 @@ function TodayPriorities({ deadlines, tenantId, userId, office }: {
   }, []);
 
   const loading = tasks.isLoading || decisions.isLoading
-    || (office && (briefings.isLoading || debriefs.isLoading || deadlines.isLoading || requests.isLoading));
+    || (office && (briefings.isLoading || debriefs.isLoading || deadlines.isLoading || requests.isLoading
+      || planningSteps.isLoading || cases.isLoading))
+    || (editorialEnabled && editorial.isLoading)
+    || (office && publications.isLoading);
   const failed = [
     (tasks.error || tasks.recommendationsIncomplete) && "Aufgaben",
     decisions.error && "Entscheidungen",
     office && briefings.isError && "Briefings",
     office && debriefs.isError && "Nachbereitungen",
     office && (deadlines.isError || deadlines.failedSources.length > 0) && "Fristen",
+    office && planningSteps.error && "Veranstaltungs-Checklisten",
+    office && cases.error && "Vorgänge",
+    office && publications.error && "Briefe und Pressemitteilungen",
+    editorialEnabled && editorial.error && "Redaktion",
     requests.isError && "Terminanfragen",
     nextJourFixe.isError && "Jour fixe",
   ].filter(Boolean);
@@ -134,8 +154,13 @@ function TodayPriorities({ deadlines, tenantId, userId, office }: {
     missing: office ? debriefs.data?.missing : undefined,
     deadlines: office ? deadlines.recommendationItems : undefined,
     appointmentRequests: requests.data,
+    planningSteps: office ? planningSteps.steps : undefined,
+    caseItems: office ? cases.items : undefined,
+    editorialItems: editorialEnabled ? editorial.items : undefined,
+    publications: office ? publications.items : undefined,
   }, { now, userId, tenantId, snoozes: tasks.taskSnoozes,
-    nextJourFixeDate: nextJourFixe.data ?? null, canDecideAppointmentRequests: canDecide(role) });
+    nextJourFixeDate: nextJourFixe.data ?? null, canDecideAppointmentRequests: canDecide(role),
+    profileId, canDecideApprovals: canDecideApproval(hasAdminAccess) });
   const selection = selectTodayPriorities(entries, expanded);
   // Keep an open dialog usable even when its recommendation drops out of the selected seven.
   const target = active && (entries.find(entry => entry.id === active.id)?.target ?? active.target);
@@ -168,7 +193,8 @@ function TodayPriorities({ deadlines, tenantId, userId, office }: {
             decisions.refetch();
             void requests.refetch();
             void nextJourFixe.refetch();
-            if (office) { void briefings.refetch(); void debriefs.refetch(); deadlines.refetch(); }
+            if (office) { void briefings.refetch(); void debriefs.refetch(); deadlines.refetch(); planningSteps.refetch(); cases.refetch(); publications.refetch(); }
+            if (editorialEnabled) editorial.refetch();
           }} />}
         {loading && !entries.length && <LoadingState variant="list" rows={2} />}
         {!loading && !failed.length && (

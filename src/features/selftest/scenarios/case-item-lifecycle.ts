@@ -7,6 +7,7 @@ import {
   ballChangeEvents, isOnResubmission, isPersonalCaseAction, stepState, withAutoDeadline, resubmissionHint,
   MINISTRY_RESPONSE_DAYS, type TriageItem,
 } from "@/features/cases/items/ball";
+import { buildTodayPriorities } from "@/components/my-work/todayPriorities";
 import { appendEntries, normalizeStore } from "@/components/dayslip/daySlipState";
 import { parseTimelineEvents } from "@/components/my-work/cases/workspace/utils/timeline";
 import { caseCompletionPatch, caseDeadlineCompletionPatch } from "@/features/cases/items/completion";
@@ -107,6 +108,35 @@ export const caseItemLifecycleScenario: TestScenario = {
         if (!isPersonalCaseAction(personalCase, "ich", now)) fails.push("Eigener fälliger Bürovorgang fehlt");
         if (isPersonalCaseAction({ ...personalCase, next_action_assignee_id: "vertretung" }, "ich", now)) fails.push("Übergebener Vorgang wird als persönlich gezählt");
         return fails.length ? { ok: false, message: fails.join(" · ") } : { ok: true, message: "9 Regeln bestanden." };
+      },
+    },
+    {
+      id: "today-priorities", label: "Heute zuerst: eigene Vorgänge am Zug und fälliges Nachfassen erscheinen genau einmal", kind: "logic", critical: false,
+      run: async () => {
+        const now = new Date(2026, 10, 26, 10);
+        const context = { userId: "ich", tenantId: "office", now, snoozes: {} };
+        const base = { status: "in_klaerung", ball_owner: "office", owner_user_id: "ich", next_action_assignee_id: "ich", next_action_due_at: null, priority: "medium" };
+        const withStep = buildTodayPriorities({ caseItems: [{ ...base, id: "mit-schritt", subject: "Rückruf Wahlkreis", next_action_label: "Unterlagen prüfen" }] }, context);
+        const withoutStep = buildTodayPriorities({ caseItems: [{ ...base, id: "ohne-schritt", subject: "Bürgeranliegen", next_action_label: null }] }, context);
+        const waiting = buildTodayPriorities({ caseItems: [{ ...base, id: "verwaltung", subject: "Anfrage", ball_owner: "authority", next_action_label: null }] }, context);
+        const followUp = buildTodayPriorities({ caseItems: [{ ...base, id: "nachfassen", subject: "Antwort", ball_owner: "ministry", next_action_label: "Antwort des Ministeriums nachhalten", next_action_due_at: "2026-11-26T12:00:00+01:00" }] }, context);
+        const followUpLater = buildTodayPriorities({ caseItems: [{ ...base, id: "spaeter", subject: "Antwort", ball_owner: "citizen", next_action_due_at: "2026-12-10T12:00:00+01:00" }] }, context);
+        const duplicate = buildTodayPriorities({
+          caseItems: [{ ...base, id: "frist", subject: "Frist", next_action_label: "Nachhalten" }],
+          deadlines: [{ id: "frist", title: "Frist", type: "caseAction", dueDate: "2026-11-26", personalAction: true, canSnooze: true }],
+        }, context);
+        const checks = {
+          stepWithoutDueDate: withStep.length === 1 && withStep[0].id === "case:mit-schritt" && withStep[0].rank === 3 && !withStep[0].due,
+          missingStep: withoutStep.length === 1 && withoutStep[0].id === "case:ohne-schritt" && withoutStep[0].reason === "Am Zug · nächster Schritt fehlt",
+          waitingBallIgnored: waiting.length === 0,
+          followUpWhenDue: followUp.length === 1 && followUp[0].id === "case:nachfassen" && followUp[0].type === "Nachfassen" && followUp[0].rank === 0 && followUp[0].due?.day === "2026-11-26",
+          followUpNotYetDue: followUpLater.length === 0,
+          singleEntry: duplicate.length === 1 && duplicate[0].id === "deadline:caseAction:frist" && duplicate[0].rank === 0,
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return { ok, message: ok
+          ? "Eigene Vorgänge am Zug erscheinen mit und ohne Frist, wartende erst mit erreichtem Nachfass-Termin, je Vorgang ein Eintrag."
+          : "Priorisierung der Vorgänge weicht ab.", details: checks };
       },
     },
     {

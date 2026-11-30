@@ -3,6 +3,8 @@ import type { TestScenario } from "../types";
 import { SELFTEST_MARKER, SELFTEST_PREFIX } from "../runner";
 import { describeError, expectFields } from "../verify";
 import { isPersonalEventDeadline } from "@/utils/deadlineFormatting";
+import { buildTodayPriorities } from "@/components/my-work/todayPriorities";
+import { openPlanningSteps } from "@/features/event-planning/todaySteps";
 
 const title = (run: string, label: string) => `${SELFTEST_PREFIX} ${label} (${run})`;
 
@@ -166,6 +168,43 @@ export const eventPlanningLifecycleScenario: TestScenario = {
         return {
           ok,
           message: ok ? "Veranstaltungsfristen sind für Leitung und Bearbeitung persönlich." : "Persönlichkeitsregel weicht ab.",
+        };
+      },
+    },
+    {
+      id: "today-planning-steps",
+      label: "Offene Checklistenpunkte folgen dem Veranstaltungstermin, ohne doppelt zu erscheinen",
+      kind: "logic",
+      run: async () => {
+        const now = new Date("2026-11-26T09:00:00+01:00");
+        const planning = {
+          id: "planung", title: "Bürgerdialog", user_id: "leitung",
+          confirmed_date: "2026-11-26T18:00:00+01:00", is_archived: false, is_completed: false,
+          event_planning_checklist_items: [
+            { id: "offen", title: "Technik prüfen", is_completed: false, type: "item" },
+            { id: "technik", title: "Social-Media planen", is_completed: false, type: "social_media" },
+            { id: "fertig", title: "Raum buchen", is_completed: true, type: "item" },
+            { id: "phase", title: "Ablauf", is_completed: false, type: "phase_start" },
+          ],
+        };
+        const steps = openPlanningSteps([planning], new Set(), "leitung");
+        const priorities = buildTodayPriorities({
+          planningSteps: steps,
+          deadlines: [{ id: "timeline", title: "Social-Media planen · Bürgerdialog", dueDate: "2026-11-28",
+            type: "eventPlanning" as const, planningId: "planung", checklistItemId: "technik",
+            personalAction: true, canSnooze: true }],
+        }, { now, userId: "leitung", tenantId: "office", snoozes: {} });
+        const ok = steps.map(step => step.id).join(",") === "offen,technik"
+          && priorities.map(entry => entry.id).join(",") === "planning:offen,deadline:eventPlanning:timeline"
+          && priorities[0].reason === "Veranstaltung heute, 18:00 Uhr"
+          && priorities[0].due?.day === "2026-11-26"
+          && openPlanningSteps([planning], new Set(), "fremd").length === 0
+          && openPlanningSteps([{ ...planning, is_archived: true }], new Set(), "leitung").length === 0;
+        return {
+          ok,
+          message: ok
+            ? "Offene Checklistenpunkte folgen Zuständigkeit und Veranstaltungstermin ohne Doppelung."
+            : "Checklistenpunkte, Terminbezug oder Zuständigkeit weichen ab.",
         };
       },
     },

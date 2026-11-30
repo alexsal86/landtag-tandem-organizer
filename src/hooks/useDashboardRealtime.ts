@@ -9,14 +9,16 @@ export const DASHBOARD_QUERY_KEYS_BY_TABLE = {
   external_events: [["dashboard-rpc-data"], ["dashboard-day-summary"]],
   tasks: [["dashboard-rpc-data"], ["dashboard-deadlines"]],
   quick_notes: [["dashboard-deadlines"]],
-  case_items: [["dashboard-deadlines"]],
+  case_items: [["dashboard-deadlines"], ["today-priority-cases"]],
   task_decisions: [["my-work-decisions"], ["today-priority-decisions"], ["dashboard-deadlines"]],
   task_decision_participants: [["my-work-decisions"]],
   task_decision_responses: [["my-work-decisions"]],
   task_decision_attachments: [["my-work-decisions"]],
   event_planning_timeline_assignments: [["dashboard-deadlines"]],
-  event_planning_checklist_items: [["dashboard-deadlines"]],
-  event_plannings: [["dashboard-deadlines"]],
+  event_planning_checklist_items: [["dashboard-deadlines"], ["today-priority-planning-steps"]],
+  event_plannings: [["dashboard-deadlines"], ["today-priority-planning-steps"]],
+  press_releases: [["today-priority-publications"]],
+  letters: [["today-priority-publications"]],
 } as const;
 
 type DashboardTable = keyof typeof DASHBOARD_QUERY_KEYS_BY_TABLE;

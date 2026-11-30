@@ -1,4 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
+import type { MyWorkTask } from "@/hooks/useMyWorkTasksData";
+import { buildTodayPriorities } from "@/components/my-work/todayPriorities";
+import type { EditorialItem } from "@/features/redaktion/todaySteps";
 import type { TestScenario } from "../types";
 import { SELFTEST_PREFIX } from "../runner";
 import { describeError, expectFields } from "../verify";
@@ -57,6 +60,72 @@ export const socialContentLifecycleScenario: TestScenario = {
     }
   },
   steps: [
+    {
+      id: "today-priorities", kind: "logic",
+      label: "Heute zuerst: Überarbeitung, Freigabe und Veröffentlichung erscheinen genau einmal",
+      run: async () => {
+        const now = new Date("2026-11-26T10:00:00+01:00");
+        const context = {
+          userId: "me", tenantId: "office", now, snoozes: {},
+          profileId: "profil", canDecideApprovals: false,
+        };
+        const post = (id: string, fields: Partial<EditorialItem> = {}): EditorialItem => ({
+          id, topic: `Thema ${id}`, workflow_status: "draft", approval_state: "draft",
+          scheduled_for: null, published_at: null, responsible_user_id: "profil", created_by: "anleger", ...fields,
+        });
+
+        const own = buildTodayPriorities({ editorialItems: [
+          post("ueberarbeitung", { approval_state: "rejected" }),
+          post("fremd", { approval_state: "rejected", responsible_user_id: "kollegin" }),
+          post("freigabe", { workflow_status: "approval", approval_state: "pending_approval", responsible_user_id: "kollegin" }),
+          post("veroeffentlichung", { workflow_status: "scheduled", approval_state: "approved", scheduled_for: "2026-11-26T12:00:00+01:00" }),
+          post("spaeter", { workflow_status: "scheduled", approval_state: "approved", scheduled_for: "2026-12-10T12:00:00+01:00" }),
+          post("veroeffentlicht", { workflow_status: "published", approval_state: "approved", published_at: "2026-11-20T12:00:00+01:00" }),
+        ] }, context);
+        const ids = own.map(entry => entry.id);
+        const revision = own.find(entry => entry.id === "editorial:ueberarbeitung");
+        const publication = own.find(entry => entry.id === "editorial:veroeffentlichung");
+
+        const deciding = buildTodayPriorities({ editorialItems: [
+          post("freigabe", { workflow_status: "approval", approval_state: "pending_approval",
+            responsible_user_id: "kollegin", scheduled_for: "2026-11-26T12:00:00+01:00" }),
+        ] }, { ...context, canDecideApprovals: true });
+
+        const deduped = buildTodayPriorities({
+          editorialItems: [post("aufgabe", { approval_state: "rejected" })],
+          tasks: [{
+            id: "task-1", title: "Änderung gewünscht: Thema aufgabe", description: null, priority: "high",
+            status: "todo", due_date: null, assigned_to: "me", user_id: "author", tenant_id: "office",
+            created_at: now.toISOString(), source_type: "social_content_item", source_id: "aufgabe",
+            ball_owner: "office", ball_assignee_id: "me", next_action: "Änderungswunsch umsetzen",
+            next_action_due: "2026-11-27",
+          } as MyWorkTask],
+        }, context);
+
+        const checks = {
+          revisionRecommended: revision?.type === "Überarbeitung" && revision.rank === 4
+            && revision.due === undefined && revision.reason === "Änderungswunsch offen · Beitrag überarbeiten",
+          publicationToday: publication?.type === "Veröffentlichung" && publication.rank === 0
+            && publication.due?.day === "2026-11-26",
+          foreignSkipped: !ids.includes("editorial:fremd") && !ids.includes("editorial:freigabe"),
+          futureAndPublishedSkipped: !ids.includes("editorial:spaeter") && !ids.includes("editorial:veroeffentlicht"),
+          approvalOnlyForDeciders: deciding.length === 1
+            && deciding[0].id === "editorial:freigabe" && deciding[0].type === "Freigabe"
+            && deciding[0].rank === 0 && deciding[0].reason.includes("Freigabe vor Veröffentlichung"),
+          oneEntryPerPost: ids.length === 2 && new Set(ids).size === ids.length,
+          linkedTaskWins: deduped.map(entry => entry.id).join(",") === "task:task-1",
+          deepLink: revision?.target.kind === "link" && revision.target.href === "/redaktion?highlight=ueberarbeitung",
+        };
+        const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        return {
+          ok: failed.length === 0,
+          message: failed.length === 0
+            ? "Eigene Überarbeitung, entscheidbare Freigabe und fälliger Veröffentlichungsschritt stehen je Beitrag genau einmal in der Empfehlung; ferne, fremde und veröffentlichte Beiträge bleiben draußen."
+            : `Redaktionsempfehlung weicht ab: ${failed.join(", ")}`,
+          details: checks,
+        };
+      },
+    },
     {
       id: "plan-topic", label: "Thema im Themenspeicher anlegen",
       run: async ctx => {

@@ -233,6 +233,19 @@ export function DocumentsView() {
     setSearchParams(nextParams, { replace: true });
   }, [searchParams, setSearchParams, activeTab, navigate]);
 
+  // Ein Link aus „Heute zuerst“ öffnet die konkrete Pressemitteilung statt nur der Liste.
+  useEffect(() => {
+    const pressId = searchParams.get('press');
+    if (!pressId) return;
+    setActiveTab('press');
+    setPressDraftConfig(null);
+    setShowPressWizard(false);
+    setSelectedPressReleaseId(pressId);
+    setShowPressEditor(true);
+    const nextParams = new URLSearchParams(searchParams); nextParams.delete('press');
+    setSearchParams(nextParams, { replace: true });
+  }, [searchParams, setSearchParams]);
+
   const getCategoryLabel = (name: string) => safeCategories.find(c => c.name === name)?.label || name;
   const categoryChip = (category: (typeof safeCategories)[number]) => {
     const selected = selectedCategories.includes(category.name);

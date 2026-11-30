@@ -59,6 +59,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `event-planning-lifecycle` | `create-checklist` | Checkliste mit social_media + rsvp Items | db | — |
 | `event-planning-lifecycle` | `create-timeline` | Timeline-Zuweisung für erstes Item | db | — |
 | `event-planning-lifecycle` | `deadline-personal-action` | Veranstaltungsfrist zählt für Leitung und Bearbeitung, nicht für Lesende | logic | — |
+| `event-planning-lifecycle` | `today-planning-steps` | Offene Checklistenpunkte folgen dem Veranstaltungstermin, ohne doppelt zu erscheinen | logic | — |
 | `event-planning-lifecycle` | `verify` | Vollständigkeit prüfen | db | — |
 | `poll-lifecycle` | `create-poll` | Abstimmung mit Slots und Teilnehmern anlegen | db | — |
 | `poll-lifecycle` | `confirm-winner` | Gewinner-Slot übernehmen (idempotent, genau ein Termin) | db | — |

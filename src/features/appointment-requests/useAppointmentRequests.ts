@@ -7,7 +7,7 @@ import type { AppointmentRequest, RequestChannel, RequestRecommendation } from "
 
 const KEY = "appointment-requests";
 const SELECT =
-  "id, tenant_id, created_by, title, requester, channel, requested_date, requested_time, duration_minutes, location, response_deadline, notes, recommendation, recommendation_note, status, appointment_id, created_at";
+  "id, tenant_id, created_by, title, requester, channel, requested_date, requested_time, duration_minutes, location, response_deadline, notes, recommendation, recommendation_note, recommended_by, status, appointment_id, created_at";
 
 export function useOpenAppointmentRequests() {
   const { currentTenant } = useTenant();

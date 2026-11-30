@@ -430,7 +430,7 @@ Erzeugt ICS-Einladungen, versendet sie und stempelt den Versand am Termin.
 - Keine.
 
 ### `appointments.requests` — Terminanfrage stellen und entscheiden
-Erfasst Terminanfragen in einer eigenen Tabelle; nur die Entscheiderrolle darf über decide_appointment_request zusagen und damit atomar einen Termin erzeugen. Eilige offene Anfragen (vor dem nächsten Jour fixe, sonst innerhalb von sieben Tagen) erscheinen zusätzlich zwischen den Handlungsschritten von „Heute zuerst“ – für Entscheider und für die Person, die die Anfrage erfasst hat.
+Erfasst Terminanfragen in einer eigenen Tabelle; nur die Entscheiderrolle darf über decide_appointment_request zusagen und damit atomar einen Termin erzeugen. Eilige offene Anfragen (vor dem nächsten Jour fixe, sonst innerhalb von sieben Tagen) erscheinen zusätzlich zwischen den Handlungsschritten von „Heute zuerst“ – für Entscheider, für die Person, die die Anfrage erfasst hat, und für die Person, die die Empfehlung vorbereitet hat und damit die Entscheidung nachhält; je Anfrage bleibt es bei einem Eintrag.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert

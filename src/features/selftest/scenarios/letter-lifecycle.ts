@@ -1,6 +1,8 @@
 import { supabase } from "@/integrations/supabase/client";
 import { ALLOWED_TRANSITIONS, canTransitionStatus, LETTER_STATUSES } from "@/components/letters/types";
 import { letterReturnTarget, persistLetterTransition, returnLetterForRevision, uploadLetterAttachment } from "@/services/letterWorkflow";
+import { buildTodayPriorities } from "@/components/my-work/todayPriorities";
+import type { PublicationItem } from "@/features/publishing/todaySteps";
 import type { TestScenario, TestStep } from "../types";
 import { SELFTEST_MARKER, SELFTEST_PREFIX } from "../runner";
 import { describeError, expectFields } from "../verify";
@@ -122,6 +124,62 @@ export const letterLifecycleScenario: TestScenario = {
             ? "Rückgabe bildet Prüfung auf Entwurf und Freigabe auf Überarbeitung ab."
             : "Die Rückgabeziele weichen vom Freigabemodell ab.",
         };
+      },
+    },
+    {
+      id: "today-priorities", label: "Heute zuerst: Freigabe und Überarbeitung von Briefen und Pressemitteilungen", kind: "logic",
+      run: async () => {
+        const now = new Date("2026-11-26T10:00:00+01:00");
+        const letterId = "11111111-1111-1111-1111-111111111111";
+        const context = { userId: "me", tenantId: "office", now, snoozes: {}, canDecideApprovals: true };
+        const doc = (kind: PublicationItem["kind"], id: string, fields: Partial<PublicationItem> = {}): PublicationItem =>
+          ({ id, kind, title: `Titel ${id}`, status: "draft", created_by: "kollegin", ...fields });
+        const vote = { id: "vote", title: "Brief freigeben", description: `letter_approval_letter_id:${letterId}`,
+          isCreator: false, isParticipant: true, hasResponded: false, status: "active", response_deadline: null, created_by: "chef" };
+        const fails: string[] = [];
+
+        const approval = buildTodayPriorities({ publications: [doc("press", "freigabe", { status: "pending_approval" })] }, context);
+        if (approval.length !== 1 || approval[0].type !== "Freigabe" || approval[0].rank !== 5) {
+          fails.push("Pressefreigabe fehlt oder ist falsch einsortiert");
+        }
+        const approvalTarget = approval[0]?.target;
+        if (approvalTarget?.kind !== "link" || approvalTarget.href !== "/documents?tab=press&press=freigabe") {
+          fails.push("Pressefreigabe führt nicht zur Pressemitteilung");
+        }
+        if (buildTodayPriorities({ publications: [doc("press", "freigabe", { status: "pending_approval" })] },
+          { ...context, canDecideApprovals: false }).length) {
+          fails.push("Pressefreigabe erscheint ohne Entscheidungsrecht");
+        }
+
+        const revision = buildTodayPriorities({ publications: [doc("press", "rueckgabe", { status: "revision_requested", created_by: "me" })] }, context);
+        if (revision.length !== 1 || revision[0].type !== "Überarbeitung" || revision[0].due) {
+          fails.push("Presserückgabe fehlt oder erfindet eine Frist");
+        }
+
+        const voted = buildTodayPriorities({
+          publications: [doc("letter", letterId, { status: "pending_approval" })],
+          decisions: [vote],
+        }, context);
+        const votedTarget = voted[0]?.target;
+        if (voted.length !== 1 || voted[0].id !== "decision:vote"
+          || votedTarget?.kind !== "link" || votedTarget.href !== "/decisions?highlight=vote") {
+          fails.push("Brief-Freigabe führt nicht zum Abstimmen");
+        }
+
+        const assigned = buildTodayPriorities({
+          publications: [doc("letter", letterId, { status: "pending_approval", submitted_to_user: "me" })],
+        }, context);
+        const assignedTarget = assigned[0]?.target;
+        if (assigned.length !== 1 || assignedTarget?.kind !== "link" || assignedTarget.href !== `/letters/${letterId}`) {
+          fails.push("Zugewiesene Brief-Freigabe führt nicht zum Brief");
+        }
+
+        if (buildTodayPriorities({ publications: [doc("letter", letterId, { status: "pending_approval" })] }, context).length) {
+          fails.push("Brief-Freigabe erscheint ohne Zuweisung");
+        }
+
+        return fails.length ? { ok: false, message: fails.join(" · ") }
+          : { ok: true, message: "Freigabe, Überarbeitung, Rang und Ziele stimmen für Briefe und Pressemitteilungen." };
       },
     },
     {

@@ -80,23 +80,31 @@ export const appointmentRequestLifecycleScenario: TestScenario = {
           id: "request-selftest", tenant_id: "office", created_by: "erfasst-von", title: "Terminanfrage",
           requester: null, channel: "email" as const, requested_date: "2026-11-26", requested_time: null,
           duration_minutes: 60, location: null, response_deadline: null, notes: null, recommendation: null,
-          recommendation_note: null, status: "open" as const, appointment_id: null, created_at: "2026-11-20T08:00:00Z",
+          recommendation_note: null, recommended_by: "vorbereitet-von", status: "open" as const,
+          appointment_id: null, created_at: "2026-11-20T08:00:00Z",
         };
         const context = { userId: "abgeordneter", tenantId: "office", now: new Date("2026-11-26T10:00:00+01:00"), snoozes: {},
           nextJourFixeDate: "2026-12-01", canDecideAppointmentRequests: true };
         const decider = buildTodayPriorities({ appointmentRequests: [request] }, context);
         const creator = buildTodayPriorities({ appointmentRequests: [request] },
           { ...context, userId: "erfasst-von", canDecideAppointmentRequests: false });
+        const preparer = buildTodayPriorities({ appointmentRequests: [request] },
+          { ...context, userId: "vorbereitet-von", canDecideAppointmentRequests: false });
+        const both = buildTodayPriorities({ appointmentRequests: [{ ...request, created_by: "vorbereitet-von" }] },
+          { ...context, userId: "vorbereitet-von", canDecideAppointmentRequests: false });
         const stranger = buildTodayPriorities({ appointmentRequests: [request] },
           { ...context, userId: "unbeteiligt", canDecideAppointmentRequests: false });
         const afterJourFixe = buildTodayPriorities({ appointmentRequests: [{ ...request, requested_date: "2026-12-03" }] }, context);
         const ok = decider.length === 1 && decider[0].rank === 0 && decider[0].target.kind === "request"
-          && creator.length === 1 && stranger.length === 0 && afterJourFixe.length === 0;
+          && creator.length === 1 && preparer.length === 1 && preparer[0].target.kind === "request"
+          && both.length === 1 && stranger.length === 0 && afterJourFixe.length === 0;
         return {
           ok,
-          message: ok ? "Eilige Terminanfrage erscheint bei den Handlungsschritten, Unbeteiligte sehen sie nicht."
+          message: ok
+            ? "Eilige Terminanfrage erscheint für Entscheider, Erfassende und Vorbereitende – je Anfrage einmal; Unbeteiligte sehen sie nicht."
             : "Einordnung der Terminanfrage weicht ab.",
-          details: { decider: decider.map((entry) => [entry.id, entry.rank]), creator: creator.length, stranger: stranger.length, afterJourFixe: afterJourFixe.length },
+          details: { decider: decider.map((entry) => [entry.id, entry.rank]), creator: creator.length,
+            preparer: preparer.length, both: both.length, stranger: stranger.length, afterJourFixe: afterJourFixe.length },
         };
       },
     },

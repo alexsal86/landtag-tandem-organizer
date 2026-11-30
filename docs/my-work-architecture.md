@@ -244,6 +244,21 @@ Rückläufern, Nachfragen und Fristenprüfung erhalten. Wichtige Aufgaben und
 innerhalb der nächsten zwei Berliner Kalendertage fällige Aufgaben werden
 vor regulären Rückläufern empfohlen.
 
+Ohne Frist entscheidet die Substanz, nicht das leere Datumsfeld: Eine noch nicht
+gesehene Anstupser-Nachricht und eine als dringend markierte Aufgabe stehen in
+„Heute relevant“, ein persönlich übergebener Ball mit festgelegtem nächstem Schritt
+rangiert vor der reinen Zuweisung, und eine als wichtig markierte Entscheidung steht
+vor der einfachen Erinnerung. Dabei entstehen keine Ersatzfristen; `due` bleibt leer.
+
+Offene Checklistenpunkte aus der Veranstaltungsplanung stehen zusätzlich in der
+Liste, wenn die Person die Planung führt oder mit Bearbeitungsrecht mitwirkt –
+dieselbe Regel wie bei den Veranstaltungsfristen. Maßgeblich ist der bestätigte
+Veranstaltungstermin, auch ohne eigene Frist des Punktes: Am Veranstaltungstag
+gehören die offenen Punkte zu „Heute relevant“, bis zwei Tage davor zu den
+wichtigen Ergänzungen. Ein vorhandener Timeline-Termin desselben Punktes bleibt
+die einzige Empfehlung; erledigte Punkte, Abschnittsmarker und fremde
+Zuständigkeiten erscheinen nicht.
+
 Schritt- und Endfrist werden getrennt gelesen. Der frühere Zeitpunkt zählt.
 Datumsfelder ohne Uhrzeit werden bis zum Ende des Berliner Kalendertags behandelt.
 Snoozes, Wiedervorlagen und Zugzuständigkeiten stammen aus dem Aufgabenbestand.
@@ -259,6 +274,49 @@ Aufgabe nur bei nachweisbarer Freigabeübergabe. Eine Frist des Vorgangs und sei
 operativer Schritt können eigenständige Handlungen sein. Eine Nachbereitung
 kann mehrere Folgeaufgaben haben. Eine gemeinsame Feedback-ID reicht daher
 allein nicht aus, um eine Aufgabe mit einer konkreten Zusage zusammenzuführen.
+Eilige offene Terminanfragen erscheinen für Entscheider, für die Person, die die Anfrage
+erfasst hat, und für die Person, die die Empfehlung vorbereitet hat (und damit die
+Entscheidung nachhält) – je Anfrage genau ein Eintrag. Die Eilbedürftigkeit kommt
+unverändert aus `isUrgent` (vor dem nächsten Jour fixe, sonst sieben Tage).
+Offene Vorgänge des eigenen Büros erscheinen ebenfalls ohne Frist, sobald die Person den
+Vorgang bearbeitet oder den nächsten Schritt verantwortet (`isPersonalCaseAction`): mit
+festgelegtem Schritt als „Am Zug“, ohne Schritt mit dem Hinweis auf den fehlenden nächsten
+Schritt. Wartende Bälle, Wiedervorlagen und Vorgänge anderer Personen bleiben in der
+Vorgangsliste; ein Frist- oder Aufgabeneintrag desselben Vorgangs bleibt die einzige
+Empfehlung.
+
+Wartet das Büro auf eine Antwort von Bürgern, Ministerien, Behörden, der Fraktion oder
+anderen Stellen, empfiehlt die Karte ein Nachfassen erst, wenn der gespeicherte
+Nachfass-Termin (`next_action_due_at`) erreicht ist – dieselbe Frist, die der Wechsel des
+Balls vorschlägt (`DEFAULT_RESPONSE_DAYS`). Die Prüfung liegt in `isWaitingCaseFollowUp`:
+nur offene Vorgänge mit persönlicher Zuständigkeit, ohne ruhenden Ball und ohne
+Wiedervorlage; ein noch nicht fälliger oder fehlender Termin erzeugt keinen
+Handlungsbedarf, und es entstehen keine Ersatzfristen. Der Eintrag nennt, auf wen gewartet
+wird, und bleibt wie jeder Vorgang auf einen Eintrag begrenzt.
+
+Persönliche Handlungsschritte der Redaktion stehen zusätzlich in der Liste, solange das
+Modul `module.editorial` aktiv ist: eine eigene Überarbeitung nach einem Änderungswunsch,
+eine zu entscheidende Freigabe und ein ausstehender Veröffentlichungsschritt. Zuständig ist
+die hinterlegte verantwortliche Person, ohne Zuordnung die anlegende Person
+(`isEditorialOwner`) – dieselbe Auflösung wie beim Änderungswunsch. Offene Freigaben sieht
+nur, wer sie entscheiden darf (`canDecideApproval` aus der Rollenauflösung). Der geplante
+Veröffentlichungstermin (`scheduled_for`) ist die einzige Frist: Er rückt den Beitrag am Tag
+selbst nach „Heute relevant“ und bis zwei Tage davor in die wichtigen Ergänzungen; ein
+ferner Termin erzeugt noch keinen Handlungsbedarf, ein Beitrag in Arbeit ohne
+Änderungswunsch erscheint nicht. Je Beitrag bleibt es bei einem Eintrag; eine offene
+Aufgabe zum Beitrag (Änderungswunsch, erneute Freigabe) ersetzt die Empfehlung.
+
+Für Briefe und Pressemitteilungen gelten dieselben Zuständigkeits- und Rangregeln wie für
+Redaktionsbeiträge (`publicationStepKind` in `src/features/publishing/todaySteps.ts`): Eine
+Rückgabe (`revision_requested`) ist die Überarbeitung der anlegenden Person mit Rang 4 und
+ohne Frist, eine offene Freigabe (`pending_approval`) gehört nur Entscheidungsberechtigten
+und bleibt ohne geplanten Termin bei Rang 5. Bei Briefen erscheint die Freigabe nur, wenn der Brief dieser Person direkt zugewiesen ist
+und keine offene Freigabe-Entscheidung dazu läuft: Abgestimmt wird über die Entscheidung,
+während der Briefeditor nur den Status wechselt. Die Entscheidung bleibt deshalb die
+Empfehlung mit ihrem eigenen Ziel (`/decisions?highlight=<id>`), und der Brief bekommt
+keinen zweiten Eintrag. Zugewiesene Briefe führen auf `/letters/<id>`, Pressemitteilungen
+auf `/documents?tab=press&press=<id>` statt in die Unterschriftenmappe.
+
 Für die Nachbereitung gelten die bestehenden Büro-Rollenfreigaben. Die Entscheidungskarte prüft zusätzlich den aktiven Mandanten
 und Archivstatus der persönlichen offenen Voten.
 

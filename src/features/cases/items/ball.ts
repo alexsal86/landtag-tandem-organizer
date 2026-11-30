@@ -111,6 +111,20 @@ export function isPersonalCaseAction(item: TriageItem & { status: string }, user
     && (item.next_action_assignee_id ?? item.owner_user_id) === userId;
 }
 
+/**
+ * Wartet auf eine Antwort von außen (Bürger, Ministerium, Verwaltung, Fraktion) und der
+ * gespeicherte Nachfass-Termin ist erreicht. Nur dann ist ein Nachfassen fachlich sinnvoll;
+ * ein noch nicht fälliger oder fehlender Termin erzeugt keinen Handlungsbedarf.
+ */
+export function isWaitingCaseFollowUp(item: TriageItem & { status: string }, userId: string, now = new Date()) {
+  const owner = item.ball_owner || "office";
+  if (owner === "office" || owner === "snoozed") return false;
+  if (item.status === "erledigt" || item.status === "archiviert") return false;
+  if ((item.next_action_assignee_id ?? item.owner_user_id) !== userId) return false;
+  const days = daysUntilNextAction(item, now);
+  return days !== null && days <= 0;
+}
+
 export const TRIAGE_FILTERS: { value: TriageFilter; label: string; hint: string }[] = [
   { value: "mine", label: "Mein Ball", hint: "Vorgänge, die du bearbeitest oder bei denen dir der nächste Schritt zugewiesen ist" },
   { value: "resubmission", label: "Wiedervorlage", hint: "Vorgänge mit einem festgelegten Schritt und einer Frist nach heute" },

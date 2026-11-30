@@ -74,6 +74,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `access-boundaries` | `foreign-tenant` | Schreiben mit nicht zugehöriger Büro-ID wird verweigert | workflow | — |
 | `access-boundaries` | `create-request` | Eigene Testanfrage für Rollenprüfung anlegen | db | — |
 | `access-boundaries` | `role-decision` | Entscheidungsfunktion respektiert die aktuelle Rolle | workflow | — |
+| `social-content-lifecycle` | `today-priorities` | Heute zuerst: Überarbeitung, Freigabe und Veröffentlichung erscheinen genau einmal | logic | — |
 | `social-content-lifecycle` | `plan-topic` | Thema im Themenspeicher anlegen | db | — |
 | `social-content-lifecycle` | `plan-item` | Beitrag mit Briefing anlegen | db | — |
 | `social-content-lifecycle` | `channel-variant` | Kanal zuordnen und Kanalvariante speichern | db | — |

@@ -2,11 +2,15 @@ import { needsOwnDecision, type MyWorkDecision } from "./decisions/types";
 import type { FolderEntry } from "./signatureFolderData";
 import type { MyWorkTask } from "@/hooks/useMyWorkTasksData";
 import { isOnResubmission, isTaskReminderFor, stepState, taskZone } from "@/features/tasks/stafette";
+import { isPersonalCaseAction, isWaitingCaseFollowUp, stepState as caseStepState } from "@/features/cases/items/ball";
 import { type DebriefEvent, type DebriefReport, debriefReceivedAt } from "@/features/appointments/briefing/officeDebriefInbox";
 import { getTaskAssigneeIds } from "@/lib/taskAssignees";
 import { buildCaseItemHref, buildQuickNoteHref, buildSearchHref } from "@/lib/appTargets";
-import { isUrgent, type AppointmentRequest } from "@/features/appointment-requests/logic";
+import { handlesAppointmentRequest, isUrgent, type AppointmentRequest } from "@/features/appointment-requests/logic";
 import type { DeadlineItem } from "@/types/dashboardDeadlines";
+import type { OpenPlanningStep } from "@/features/event-planning/todaySteps";
+import { editorialStepKind, editorialTitle, type EditorialItem } from "@/features/redaktion/todaySteps";
+import { letterApprovalLetterId, publicationLabel, publicationStepKind, publicationTitle, type PublicationItem } from "@/features/publishing/todaySteps";
 import { berlinClock, berlinDateShort, berlinDateTimeToInstant, berlinDayKey, berlinDaysSince, shiftBerlinDay, berlinStartOfDay } from "@/utils/berlinDate";
 
 export const TARGET_COUNT = 7;
@@ -19,6 +23,8 @@ type DecisionRow = Pick<MyWorkDecision, "id" | "title" | "isCreator" | "isPartic
   response_deadline: string | null;
   task_id?: string | null;
   created_by?: string;
+  /** Bei Brief-Freigaben steht hier der Bezug zum Dokument (`letter_approval_letter_id:`). */
+  description?: string | null;
 };
 type Target =
   | { kind: "link"; href: string }
@@ -47,6 +53,7 @@ export type TodayPriority = {
 type Candidate = Omit<TodayPriority, "group">;
 const priority = (entry: Candidate): TodayPriority => ({ ...entry, group: groupByRank[entry.rank] });
 const importanceByTask: Record<string, number> = { urgent: 3, high: 2, medium: 1 };
+const waitingParty: Record<string, string> = { citizen: "Bürger", ministry: "Ministerium", authority: "Verwaltung", fraction: "Fraktion" };
 const collator = new Intl.Collator("de");
 
 export function readPriorityDeadline(value: string | null | undefined, label: string, dateField?: "berlin" | "task"): Deadline | undefined {
@@ -99,6 +106,10 @@ type TaskContext = {
   nextJourFixeDate?: string | null;
   /** Abgeordnete und Büroleitung dürfen Terminanfragen entscheiden. */
   canDecideAppointmentRequests?: boolean;
+  /** Profil-ID der Person; Redaktionsbeiträge tragen Zuständigkeiten als Profil-ID. */
+  profileId?: string | null;
+  /** Büroleitung und Abgeordnete entscheiden über Freigaben (Redaktion, Presse, Briefe). */
+  canDecideApprovals?: boolean;
 };
 
 const isOpenTask = (task: MyWorkTask) => !["completed", "archived", "cancelled", "canceled"].includes(task.status);
@@ -120,20 +131,47 @@ export function taskRecommendation(task: MyWorkTask, context: TaskContext): Toda
   const today = berlinDayKey(now);
   const importance = importanceByTask[task.priority] ?? 0;
   const approval = task.ball_owner === "deputy" && !!task.ball_handed_by && task.next_action === "Freigabe prüfen";
-  const rank = due && due.day <= today ? 0 : approval ? 1 : reminder ? 2
-    : importance >= 2 || (due && due.day <= shiftBerlinDay(today, UPCOMING_DAYS)) ? 4 : 7;
+  // Ohne Frist entscheidet die Substanz: eine noch nicht gesehene Anstupser-Nachricht,
+  // Dringlichkeit und ein persönlich übergebener Ball mit offenem nächstem Schritt.
+  // Das fehlende Datum allein führt nicht nach unten, und es wird keine Ersatzfrist erfunden.
+  const nudgedByOthers = zone === "nudged";
+  const handedToMe = !!task.ball_handed_by && task.ball_handed_by !== userId;
+  const rank: Rank = due && due.day <= today ? 0 : approval ? 1 : nudgedByOthers || reminder ? 2
+    : !due && importance >= 3 ? 2
+    : !due && handedToMe && step ? 3
+    : importance >= 2 || (due && due.day <= shiftBerlinDay(today, UPCOMING_DAYS)) || (!due && handedToMe) ? 4
+    : 7;
   const type = task.ball_owner === "external" ? "Nachfassen" : approval ? "Freigabe" : step ? "Handlungsschritt" : "Aufgabe";
-  const reason = rank === 2 ? (task.ball_owner === "external" ? "Jetzt nachfassen" : "Erinnerung fällig")
+  const reason = rank === 0 ? (due ? deadlineReason(due, now) : "Heute fällig")
     : rank === 1 ? "Büro wartet auf deine Freigabe"
-    : due && (rank === 0 || due.day <= shiftBerlinDay(today, UPCOMING_DAYS)) ? deadlineReason(due, now)
-    : importance >= 2 ? "Hohe Priorität" : step ? "Dein nächster Schritt" : "Dir zugewiesen";
+    : rank === 2 ? (task.ball_owner === "external" ? "Jetzt nachfassen"
+      : nudgedByOthers ? "Angestupst · wartet auf dich"
+      : reminder ? "Erinnerung fällig" : "Dringend · ohne Frist")
+    : rank === 3 ? "Nächster Schritt offen · ohne Frist"
+    : due && due.day <= shiftBerlinDay(today, UPCOMING_DAYS) ? deadlineReason(due, now)
+    : importance >= 2 ? "Hohe Priorität"
+    : handedToMe ? "Wurde dir übergeben · ohne Frist"
+    : step ? "Dein nächster Schritt" : "Dir zugewiesen";
   const nextAction = task.next_action?.trim();
   const title = nextAction && nextAction !== task.title ? `${nextAction} · ${task.title}` : task.title;
   return priority({ id: `task:${task.id}`, source: task.id, title, type, rank,
-    due: rank === 2 ? readPriorityDeadline(task.reminder_at, "Erinnerung") : due,
+    due: rank === 2 && reminder ? readPriorityDeadline(task.reminder_at, "Erinnerung") : due,
     importance, reason, action: step ? "Schritt öffnen" : "Aufgabe öffnen",
     target: { kind: "link", href: buildSearchHref("task", task) } });
 }
+
+/** Offener Vorgang, wie ihn die persönliche Empfehlung braucht (Felder nach `TriageItem`). */
+export type TodayPriorityCase = {
+  id: string;
+  subject: string | null;
+  status: string;
+  ball_owner?: string | null;
+  owner_user_id?: string | null;
+  next_action_label?: string | null;
+  next_action_due_at?: string | null;
+  next_action_assignee_id?: string | null;
+  priority?: string | null;
+};
 
 type Sources = {
   tasks?: MyWorkTask[];
@@ -144,6 +182,14 @@ type Sources = {
   missing?: DebriefEvent[];
   deadlines?: DeadlineItem[];
   appointmentRequests?: AppointmentRequest[];
+  /** Bereits auf persönliche Zuständigkeit geprüfte offene Checklistenpunkte. */
+  planningSteps?: OpenPlanningStep[];
+  /** Offene Vorgänge des eigenen Büros; die Zuständigkeit prüft `isPersonalCaseAction`. */
+  caseItems?: TodayPriorityCase[];
+  /** Beiträge der Redaktion; Zuständigkeit und Schrittart prüft `editorialStepKind`. */
+  editorialItems?: EditorialItem[];
+  /** Offene Briefe und Pressemitteilungen; Zuständigkeit prüft `publicationStepKind`. */
+  publications?: PublicationItem[];
 };
 
 export function buildTodayPriorities(sources: Sources, context: TaskContext): TodayPriority[] {
@@ -211,11 +257,99 @@ export function buildTodayPriorities(sources: Sources, context: TaskContext): To
   if (cleanup.length) put({ id: "deadline-review", source: "deadline-review", title: "Alte Fristen prüfen", type: "Fristen",
     rank: 8, reason: "Wiedervorlagen seit mehr als 30 Tagen offen", action: "Aufräumen", target: { kind: "review", items: cleanup } });
 
+  // Offene Checklistenpunkte der Veranstaltungsplanung: persönlich verantwortet und am
+  // bevorstehenden Veranstaltungstermin ausgerichtet, auch wenn der einzelne Punkt keine
+  // eigene Frist hat. Ein vorhandener Timeline-Termin desselben Punktes bleibt die
+  // maßgebliche Empfehlung, damit nichts doppelt erscheint.
+  const coveredPlanningSteps = new Set((sources.deadlines ?? [])
+    .filter(item => item.type === "eventPlanning" && item.personalAction && item.checklistItemId)
+    .map(item => item.checklistItemId!));
+  for (const step of sources.planningSteps ?? []) {
+    if (coveredPlanningSteps.has(step.id)) continue;
+    const event = readPriorityDeadline(step.eventDate, "Veranstaltung");
+    const upcoming = !!event && event.day >= today;
+    const rank: Rank = !event ? 7
+      : event.day === today ? 0
+      : event.day > today ? (event.day <= shiftBerlinDay(today, UPCOMING_DAYS) ? 4 : 7)
+      : 4; // Termin vorbei: der offene Punkt bleibt eine wichtige Ergänzung, keine heutige Frist.
+    const reason = !event ? "Checklistenpunkt offen · ohne Veranstaltungstermin"
+      : event.day < today ? `Veranstaltung vorbei · ${berlinDateShort(new Date(event.at))}`
+      : deadlineReason(event, now);
+    put({ id: `planning:${step.id}`, source: step.id,
+      title: `${step.title} · ${step.planningTitle}`, type: "Veranstaltung", rank,
+      due: upcoming ? event : undefined, reason, action: "Öffnen",
+      target: { kind: "link", href: buildSearchHref("planning", { id: step.planningId }) } });
+  }
+
+  // Persönlich verantwortete Vorgänge: Wer am Zug ist, sieht den Vorgang auch ohne Frist.
+  // Fehlt der nächste Schritt, ist genau das die Empfehlung. Wartet das Büro auf eine
+  // Antwort von außen, wird erst der gespeicherte Nachfass-Termin zur Empfehlung – ein
+  // noch nicht fälliger oder fehlender Termin erzeugt keinen Handlungsbedarf. Ein
+  // vorhandener Fristen- oder Aufgabeneintrag desselben Vorgangs bleibt maßgeblich.
+  for (const item of sources.caseItems ?? []) {
+    const ownAction = isPersonalCaseAction(item, userId, now);
+    const followUp = !ownAction && isWaitingCaseFollowUp(item, userId, now);
+    if (!ownAction && !followUp) continue;
+    const linkedTasks = tasksBySource.get(`case_step:${item.id}`) ?? [];
+    if (actions.has(`deadline:case:${item.id}`) || actions.has(`deadline:caseAction:${item.id}`)
+      || linkedTasks.some(task => actions.has(`task:${task.id}`))) continue;
+    const subject = item.subject?.trim() || "Vorgang";
+    const step = caseStepState(item) === "set" ? item.next_action_label!.trim() : null;
+    const importance = importanceByTask[item.priority ?? ""] ?? 0;
+    if (!ownAction) {
+      const due = readPriorityDeadline(item.next_action_due_at, "Antwortfrist", "berlin");
+      if (!due) continue;
+      put({ id: `case:${item.id}`, source: item.id, title: step ? `${step} · ${subject}` : subject,
+        type: "Nachfassen", rank: 0, due, importance,
+        reason: `Wartet auf ${waitingParty[item.ball_owner ?? ""] ?? "andere Stelle"} · ${deadlineReason(due, now)}`,
+        action: "Vorgang öffnen", target: { kind: "link", href: buildCaseItemHref(item.id) } });
+      continue;
+    }
+    put({ id: `case:${item.id}`, source: item.id, title: subject,
+      type: "Vorgang", rank: step ? 3 : 4, importance,
+      reason: step ? `Am Zug · ${step}` : "Am Zug · nächster Schritt fehlt",
+      action: "Vorgang öffnen", target: { kind: "link", href: buildCaseItemHref(item.id) } });
+  }
+
+  // Persönliche Handlungsschritte der Redaktion: Überarbeitung nach einem Änderungswunsch,
+  // offene Freigabe und ausstehender Veröffentlichungsschritt. Zuständig ist die hinterlegte
+  // Person, ohne Zuordnung die anlegende Person; Freigaben betreffen nur, wer sie entscheiden
+  // darf. Der geplante Veröffentlichungstermin ist die einzige Frist – ein ferner Termin
+  // erzeugt noch keinen Handlungsbedarf, und ein Aufgabeneintrag desselben Beitrags
+  // (Änderungswunsch, erneute Freigabe) bleibt die maßgebliche Empfehlung.
+  for (const item of sources.editorialItems ?? []) {
+    const kind = editorialStepKind(item, { profileId: context.profileId, canDecideApprovals: context.canDecideApprovals });
+    if (!kind) continue;
+    const linkedTasks = tasksBySource.get(`social_content_item:${item.id}`) ?? [];
+    if (actions.has(`editorial:${item.id}`) || linkedTasks.some(task => actions.has(`task:${task.id}`))) continue;
+    const planned = readPriorityDeadline(item.scheduled_for, "Veröffentlichung", "berlin");
+    const title = editorialTitle(item);
+    if (kind === "approval") {
+      const soon = planned && planned.day <= shiftBerlinDay(today, UPCOMING_DAYS) ? planned : undefined;
+      put({ id: `editorial:${item.id}`, source: item.id, title, type: "Freigabe",
+        rank: soon ? (soon.day <= today ? 0 : 4) : 5, due: soon,
+        reason: soon ? `Freigabe vor Veröffentlichung · ${deadlineReason(soon, now)}`
+          : "Offene Freigabe · ohne geplanten Termin",
+        action: "Beitrag öffnen", target: { kind: "link", href: editorialHref(item.id) } });
+      continue;
+    }
+    const due = kind === "publish" ? planned : undefined;
+    if (kind === "publish" && due && due.day > shiftBerlinDay(today, UPCOMING_DAYS)) continue;
+    put({ id: `editorial:${item.id}`, source: item.id, title,
+      type: kind === "publish" ? "Veröffentlichung" : "Überarbeitung",
+      rank: kind === "publish" && due && due.day <= today ? 0 : 4,
+      due, reason: kind === "publish"
+        ? due ? deadlineReason(due, now) : "Geplant · Veröffentlichungstermin fehlt"
+        : "Änderungswunsch offen · Beitrag überarbeiten",
+      action: "Beitrag öffnen", target: { kind: "link", href: editorialHref(item.id) } });
+  }
+
   // Eilige Terminanfragen konkurrieren mit den übrigen Handlungsschritten, statt nur
-  // in der eigenen Kachel zu stehen. Zuständig ist, wer entscheiden darf oder die Anfrage erfasst hat.
+  // in der eigenen Kachel zu stehen. Zuständig ist, wer entscheiden darf, die Anfrage
+  // erfasst oder die Empfehlung vorbereitet hat (und damit die Entscheidung nachhält).
   for (const request of sources.appointmentRequests ?? []) {
     if (request.status !== "open") continue;
-    if (!context.canDecideAppointmentRequests && request.created_by !== userId) continue;
+    if (!handlesAppointmentRequest(request, userId, context.canDecideAppointmentRequests)) continue;
     if (!isUrgent(request, context.nextJourFixeDate ?? null, now)) continue;
     const due = earliest(
       readPriorityDeadline(request.response_deadline, "Antwortfrist", "berlin"),
@@ -256,10 +390,12 @@ export function buildTodayPriorities(sources: Sources, context: TaskContext): To
     const folder = folderDecisions.get(decision.id);
     const due = readPriorityDeadline(decision.response_deadline, "Antwortfrist", "berlin");
     merge({ id: `decision:${decision.id}`, source: decision.id, title: folder?.title ?? decision.title,
-      type: folder || blocked ? "Freigabe" : "Entscheidung", rank: due && due.day <= today ? 0 : folder || blocked ? 1 : 7,
+      type: folder || blocked ? "Freigabe" : "Entscheidung",
+      rank: due && due.day <= today ? 0 : folder || blocked ? 1 : decision.priority ? 4 : 7,
       due, importance: decision.priority,
       reason: due && due.day <= today ? deadlineReason(due, now) : folder ? "Brief wartet auf Freigabe"
-        : blocked ? "Büro wartet auf deine Freigabe" : due ? deadlineReason(due, now) : "Deine Antwort steht aus",
+        : blocked ? "Büro wartet auf deine Freigabe" : due ? deadlineReason(due, now)
+        : decision.priority ? "Als wichtig markiert · ohne Frist" : "Deine Antwort steht aus",
       action: folder ? "Freigabe öffnen" : "Entscheidung öffnen",
       target: { kind: "link", href: folder ? folderHref(folder) : buildSearchHref("decision", decision) } },
     blocked ? `task:${task.id}` : undefined);
@@ -270,6 +406,35 @@ export function buildTodayPriorities(sources: Sources, context: TaskContext): To
       type: entry.type === "letter" ? "Unterschrift" : "Freigabe",
       rank: entry.type === "protocol" ? 7 : 1, reason: "Wartet im Freigabeworkflow", action: "Mappe öffnen",
       target: { kind: "link", href: folderHref(entry) } });
+  }
+
+  // Freigabe- und Überarbeitungsschritte für Briefe und Pressemitteilungen: dieselben
+  // Zuständigkeits- und Rangregeln wie bei den Redaktionsbeiträgen. Eine Rückgabe gehört
+  // der anlegenden Person, eine offene Freigabe nur, wer sie entscheiden darf – bei Briefen
+  // zusätzlich nur die zugewiesene prüfende Person oder eine offene Freigabe-Entscheidung.
+  // Je Dokument ein Eintrag. Läuft zu einem Brief eine Freigabe-Entscheidung, bleibt sie
+  // die Empfehlung: Nur sie führt zum Abstimmen, während der Briefeditor bloß den Status
+  // ändert und die Entscheidung offen ließe. Der Brief bekommt dann keinen zweiten Eintrag.
+  const votedLetters = new Set<string>();
+  for (const decision of sources.decisions ?? []) {
+    if (!needsOwnDecision(decision)) continue;
+    const letterId = letterApprovalLetterId(decision.description);
+    if (letterId) votedLetters.add(letterId);
+  }
+  for (const item of sources.publications ?? []) {
+    const kind = publicationStepKind(item, {
+      userId, canDecideApprovals: context.canDecideApprovals,
+      hasOpenApprovalDecision: item.kind === "letter" && votedLetters.has(item.id),
+    });
+    if (!kind) continue;
+    put({
+      id: `${item.kind}:${item.id}`, source: item.id, title: publicationTitle(item),
+      type: kind === "approval" ? "Freigabe" : "Überarbeitung",
+      rank: kind === "approval" ? 5 : 4,
+      reason: kind === "approval" ? "Offene Freigabe · ohne geplanten Termin"
+        : `Überarbeitung angefordert · ${publicationLabel(item.kind)} überarbeiten`,
+      action: "Öffnen", target: { kind: "link", href: publicationHref(item) },
+    });
   }
 
   for (const report of sources.reports ?? []) {
@@ -302,6 +467,17 @@ export function buildTodayPriorities(sources: Sources, context: TaskContext): To
   }
 
   return [...actions.values()].sort(compareTodayPriorities);
+}
+
+function editorialHref(id: string) {
+  return `/redaktion?highlight=${encodeURIComponent(id)}`;
+}
+
+/** Ziel ist das Dokument selbst – der Briefeditor bzw. die Pressemitteilung. */
+function publicationHref(item: PublicationItem) {
+  return item.kind === "letter"
+    ? `/letters/${encodeURIComponent(item.id)}`
+    : `/documents?tab=press&press=${encodeURIComponent(item.id)}`;
 }
 
 function folderHref(entry: FolderEntry) {

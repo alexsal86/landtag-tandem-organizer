@@ -196,14 +196,28 @@ export const appointmentBriefingLifecycleScenario: TestScenario = {
           appointment_id: null, received_at: "2026-11-24T16:00:00Z", notes: "Bericht", entered_by: null, source: null,
           confirmed_at: null, promise: "Rückruf", due_on: "2026-11-28", spoken_seconds: null, question: null };
         const deadline = { id: "old", title: "Altfrist", dueDate: "2026-10-26", type: "note" as const, canSnooze: true, personalAction: true };
+        // Aufgaben ohne Frist dürfen über Zuständigkeit, Anstupsen, Dringlichkeit und einen
+        // übergebenen Ball nach oben rutschen; dabei entsteht keine Ersatzfrist.
+        const base = { description: null, status: "todo", due_date: null, assigned_to: "me", user_id: "author",
+          tenant_id: "office", created_at: "2026-11-20T09:00:00Z", priority: "medium" };
+        const tasks = [
+          { ...base, id: "urgent", title: "Fristlos dringend", priority: "urgent" },
+          { ...base, id: "nudged", title: "Angestupst", ball_owner: "deputy", ball_assignee_id: "me",
+            nudged_at: "2026-11-25T08:00:00Z" },
+          { ...base, id: "handover", title: "Übergabe", ball_owner: "deputy", ball_assignee_id: "me",
+            ball_handed_by: "author", next_action: "Freigabe vorbereiten" },
+        ];
         const priorities = buildTodayPriorities({
           briefings: [tomorrow, past, today], reports: [report, { ...report, id: "promise", due_on: null }], missing: [event],
-          deadlines: [deadline],
+          deadlines: [deadline], tasks,
         }, { now, userId: "me", tenantId: "office", snoozes: {} });
         const cleanup = priorities.find(entry => entry.target.kind === "review")?.target;
-        const ok = priorities.map(entry => entry.id).join(",") === "briefing:today,report:promise,report:report,follow-up:appointment:missing,briefing:tomorrow,deadline-review"
+        const noInventedDeadlines = priorities.filter(entry => entry.id.startsWith("task:")).every(entry => !entry.due);
+        const ok = priorities.map(entry => entry.id).join(",")
+            === "briefing:today,task:urgent,task:nudged,report:promise,task:handover,report:report,follow-up:appointment:missing,briefing:tomorrow,deadline-review"
+          && noInventedDeadlines
           && cleanup?.kind === "review" && cleanup.items.length === 1 && cleanup.items[0].id === deadline.id;
-        return { ok, message: ok ? "Rangfolge und Fristenauswahl stimmen." : "Rangfolge oder Fristenauswahl weicht ab." };
+        return { ok, message: ok ? "Rangfolge, fristlose Priorisierung und Fristenauswahl stimmen." : "Rangfolge, fristlose Priorisierung oder Fristenauswahl weicht ab." };
       },
     },
     {
