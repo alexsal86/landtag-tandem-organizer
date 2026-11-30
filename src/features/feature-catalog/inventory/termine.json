@@ -307,7 +307,7 @@
       "id": "appointments.briefing",
       "subarea": "Briefings",
       "name": "Terminbriefing erstellen",
-      "description": "Erstellt Kurz-, 7-Phasen- und Live-Briefings auf einem gemeinsamen preparation_data-Datensatz und erzeugt Folgeaufgaben.",
+      "description": "Erstellt Kurz-, 7-Phasen- und Live-Briefings auf einem gemeinsamen preparation_data-Datensatz und erzeugt Folgeaufgaben. Im Dashboard für Abgeordnete erscheint bei Terminen ohne Briefing-Auftrag kein Hinweis darauf, weder in „Als Nächstes“ noch in „Dein Tag“.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",

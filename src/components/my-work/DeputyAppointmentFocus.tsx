@@ -134,7 +134,7 @@ function FocusCard({ appointment, now, running, after, tenant, briefingStatus, i
   });
 
   const ready = approved && !!info?.prep;
-  const briefing = dashboardBriefingState(briefingStatus, !!info?.prep);
+  const briefing = dashboardBriefingState(briefingStatus, !!info?.prep, { hideNotRequested: true });
   const mode = appointmentFocusMode(appointment, ready, info?.settings?.dashboard_focus);
   const calendar = `/calendar?date=${berlinDayKey(appointment.start_time)}&highlight=${encodeURIComponent(internal ? id : `external-${id.replace(/^external-/, "")}`)}`;
   const startLabel = clockWithDay(appointment.start_time, now);
@@ -242,8 +242,8 @@ function FocusCard({ appointment, now, running, after, tenant, briefingStatus, i
               <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0" /><span className="break-words">{location}{mode === "compact" && departure && ` · ${departure.travel} Min. Fahrt`}</span>
             </p>}
             <div className="mt-2 flex flex-wrap gap-1">
-              {briefingStatus !== "undecided" && (briefing || !internal) && (
-                <span className={cn(badge, ready && "bg-[#e7f3df] text-[#326a1c]")}>{ready ? "Briefing liegt bereit" : briefing?.label || "Kein Briefing"}</span>
+              {briefingStatus !== "undecided" && briefing && (
+                <span className={cn(badge, ready && "bg-[#e7f3df] text-[#326a1c]")}>{ready ? "Briefing liegt bereit" : briefing.label}</span>
               )}
               {ready && <span className={badge}>{reading} Min. Lesezeit</span>}
             </div>
