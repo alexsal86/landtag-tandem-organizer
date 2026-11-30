@@ -303,7 +303,12 @@
             "Freigabe erledigt Aufgabe",
             "Kein Briefing schließt Aufgabe",
             "Bevorstehende Termine behalten einen der sieben sichtbaren Plätze vor älteren Wiedervorlagen",
-            "Entscheidung, Aufgabe, Vorbereitung und Zusage mit gleicher Frist werden gleich eingeordnet"
+            "Entscheidung, Aufgabe, Vorbereitung und Zusage mit gleicher Frist werden gleich eingeordnet",
+            "Kalenderangabe vor Briefing; ausgeblendete Stichpunkte bleiben ausgeblendet",
+            "Der Editor „Für den Abgeordneten“ schreibt nur geänderte Terminfelder",
+            "Vorschläge nennen ihre Quelle und überschreiben keine manuellen Angaben",
+            "Markierungen für „Das Wichtigste“ sind Referenzen, auf fünf begrenzt und erst mit der Freigabe sichtbar",
+            "Die Live-Vorschau nutzt dieselbe Karte und Ableitung wie „Als Nächstes“ und speichert nichts"
           ],
           "tables": [
             "appointments",
@@ -346,6 +351,26 @@
             {
               "id": "appointment-dashboard-key-points",
               "label": "Termin-Fokus: markierte Stichpunkte und Dauer des Beitrags"
+            },
+            {
+              "id": "appointment-dashboard-sources",
+              "label": "Termin-Fokus: Kalenderangabe vor Briefing, Ausblenden bleibt Ausblenden"
+            },
+            {
+              "id": "appointment-deputy-focus-editor",
+              "label": "Editor „Für den Abgeordneten“: nur geänderte Terminfelder, kein zweiter Datensatz"
+            },
+            {
+              "id": "appointment-briefing-key-points",
+              "label": "Das Wichtigste: Markierungen als Referenz, Freigabe entscheidet"
+            },
+            {
+              "id": "appointment-focus-preview",
+              "label": "Vorschau: dieselbe Karte und Ableitung wie „Als Nächstes“, ohne Speichern"
+            },
+            {
+              "id": "appointment-focus-suggestions",
+              "label": "Vorschläge: eindeutige Quellen, keine Überschreibung"
             },
             {
               "id": "appointment-dashboard-focus",

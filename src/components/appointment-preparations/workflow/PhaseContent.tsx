@@ -6,6 +6,7 @@ import { AppointmentPreparationDataTab } from "../AppointmentPreparationDataTab"
 import { AppointmentPreparationChecklistTab } from "../AppointmentPreparationChecklistTab";
 import { AppointmentPreparationDetailsTab } from "../AppointmentPreparationDetailsTab";
 import { AppointmentPreparationFileUpload } from "@/components/appointments/AppointmentPreparationFileUpload";
+import { DeputyFocusPanel } from "@/features/appointments/components/DeputyFocusPanel";
 import { PreparationMemoryPanel } from "./PreparationMemoryPanel";
 import { AiSuggestionsPanel } from "./AiSuggestionsPanel";
 import { DebriefPanel } from "./DebriefPanel";
@@ -121,6 +122,7 @@ export function PhaseContent({ phase, preparation, appointmentDetails, onUpdate,
             onOpenAppointmentDetails={onOpenAppointmentDetails}
             visibleSections={PHASE_VISIBILITY.freigabe}
           />
+          {appointmentDetails && <DeputyFocusPanel appointmentId={appointmentDetails.id} />}
           {appointmentDetails && <AppointmentBriefingStatusCard appointmentId={appointmentDetails.id} title={appointmentDetails.title} startTime={appointmentDetails.start_time} isDecider={canDecide(role)} />}
           <AppointmentPreparationDetailsTab preparation={preparation} onUpdate={onUpdate} onOpenAppointment={onOpenAppointmentDetails} />
         </>

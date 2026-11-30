@@ -54,7 +54,7 @@
       "id": "calendar.create-appointment",
       "subarea": "Kalender",
       "name": "Termin anlegen",
-      "description": "Legt Termine mit Zeitraum, Ort, Kategorie, Kontakten, Gästen und Vorbereitungsbezug an. Beim Anlegen und Bearbeiten lässt sich eine Ansprechperson für die ausführliche Dashboard-Darstellung hinterlegen. Ohne Auswahl gilt das eigene Büro. Beim Anlegen und Bearbeiten stehen Beitragstyp, Dauer, Dresscode und bis zu fünf einzeln markierbare Stichpunkte für das Dashboard zur Verfügung.",
+      "description": "Legt Termine mit Zeitraum, Ort, Kategorie, Kontakten, Gästen und Vorbereitungsbezug an. Beim Anlegen und Bearbeiten lässt sich eine Ansprechperson für die ausführliche Dashboard-Darstellung hinterlegen. Ohne Auswahl gilt das eigene Büro. Beim Anlegen und Bearbeiten stehen Beitragstyp, Dauer, Dresscode und bis zu fünf einzeln markierbare Stichpunkte für das Dashboard zur Verfügung. Der gemeinsame optionale Editor „Für den Abgeordneten“ bündelt Darstellung, Fahrtzeit, Beitrag mit Dauer, Dresscode, Stichpunkte und Ansprechperson; er steht außer in Terminanlage und Kalenderbearbeitung auch im Kurz- und Langbriefing und schreibt ausschließlich die Dashboard-Spalten des Termins, ohne einen zusätzlichen Datensatz. Der Editor schlägt Ansprechperson aus verknüpften Kontakten, Beitrag und Redezeit aus eindeutigen Programmpunkten sowie die Fahrtzeit aus vorhandenen Logistikdaten vor; jeder Vorschlag nennt seine Quelle und wird nur auf ausdrückliche Auswahl übernommen, ausgefüllte Angaben bleiben unverändert.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
@@ -63,13 +63,18 @@
       "evidence": [
         "src/features/appointments/components/DashboardContactField.tsx",
         "src/features/appointments/components/DashboardFocusContentFields.tsx",
+        "src/features/appointments/components/DeputyFocusPanel.tsx",
+        "src/features/appointments/components/useFocusSuggestionSources.ts",
+        "src/features/appointments/focusSuggestions.ts",
         "supabase/migrations/20261130190000_appointment_dashboard_content.sql",
         "supabase/migrations/20261130180000_appointment_dashboard_contact.sql",
         "src/features/appointments/components/CreateAppointmentDialog.tsx",
         "src/pages/Index.tsx"
       ],
       "components": [
-        "src/features/appointments/components/CreateAppointmentDialog.tsx"
+        "src/features/appointments/components/CreateAppointmentDialog.tsx",
+        "src/features/appointments/components/DashboardFocusContentFields.tsx",
+        "src/features/appointments/components/DeputyFocusPanel.tsx"
       ],
       "tables": [
         "appointments",
@@ -85,6 +90,10 @@
       ],
       "scenarios": [
         "appointment-lifecycle"
+      ],
+      "unitTests": [
+        "src/features/appointments/dashboardFocus.test.ts",
+        "src/features/appointments/focusSuggestions.test.ts"
       ],
       "dependsOn": ["calendar.categories-locations"]
     },
@@ -312,7 +321,7 @@
       "id": "appointments.briefing",
       "subarea": "Briefings",
       "name": "Terminbriefing erstellen",
-      "description": "Erstellt Kurz-, 7-Phasen- und Live-Briefings auf einem gemeinsamen preparation_data-Datensatz, erzeugt Folgeaufgaben und zeigt zur Freigabe vorgelegte Briefings mit bevorstehendem Termin in „Beim Abgeordneten“; vergangene Termine verlangen keine Handlung mehr. Im Dashboard für Abgeordnete erscheint bei Terminen ohne Briefing-Auftrag kein Hinweis darauf, weder in „Als Nächstes“ noch in „Dein Tag“.",
+      "description": "Erstellt Kurz-, 7-Phasen- und Live-Briefings auf einem gemeinsamen preparation_data-Datensatz, erzeugt Folgeaufgaben und zeigt zur Freigabe vorgelegte Briefings mit bevorstehendem Termin in „Beim Abgeordneten“; vergangene Termine verlangen keine Handlung mehr. Im Dashboard für Abgeordnete erscheint bei Terminen ohne Briefing-Auftrag kein Hinweis darauf, weder in „Als Nächstes“ noch in „Dein Tag“. Der gemeinsame Editor „Für den Abgeordneten“ steht im Kurz- und im Langbriefing (Phase Briefing-Freigabe) und schreibt ausschließlich die Dashboard-Spalten des Termins; der preparation_data-Datensatz bleibt dafür unverändert und es entsteht kein zusätzlicher Datensatz. Der Editor schlägt dort Ansprechperson, Beitrag, Redezeit und Fahrtzeit aus verknüpften Kontakten und dem Briefing vor und überschreibt keine manuellen Angaben. Im Kurz- und Langbriefing lassen sich bis zu fünf Aussagen für „Das Wichtigste“ markieren; gespeichert werden nur Referenzen auf die Briefing-Aussage, der Text wird erst mit der Freigabe aus dem Briefing aufgelöst. Der gemeinsame Editor zeigt eine Live-Vorschau der Karte „Als Nächstes“ aus den aktuellen Eingaben; sie rendert dieselbe Komponente und dieselbe Ableitung wie das Dashboard und speichert nichts vor dem Speichern der Ansicht.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
@@ -321,6 +330,8 @@
       "evidence": [
         "src/features/appointments/briefing/briefingModel.ts",
         "src/features/appointments/briefing.ts",
+        "src/features/appointments/briefingKeyPoints.ts",
+        "src/features/appointments/focusCardModel.ts",
         "src/features/selftest/scenarios/appointment-briefing-lifecycle.ts"
       ],
       "routes": [
@@ -329,7 +340,10 @@
       "components": [
         "src/features/appointments/components/AppointmentPreparationSidebar.tsx",
         "src/features/appointments/briefing/CompactBriefingEditor.tsx",
-        "src/features/appointments/briefing/AppointmentBriefingStatusCard.tsx"
+        "src/features/appointments/briefing/AppointmentBriefingStatusCard.tsx",
+        "src/features/appointments/components/DeputyFocusPanel.tsx",
+        "src/features/appointments/components/DeputyFocusPreview.tsx",
+        "src/components/my-work/DeputyFocusCardView.tsx"
       ],
       "hooks": [
         "src/features/appointments/briefing/useBriefing.ts",
@@ -364,7 +378,9 @@
         "decision-lifecycle"
       ],
       "unitTests": [
-        "src/features/appointments/briefing.test.ts"
+        "src/features/appointments/briefing.test.ts",
+        "src/features/appointments/briefingKeyPoints.test.ts",
+        "src/features/appointments/focusCardModel.test.ts"
       ],
       "docs": [
         "docs/dossier-umsetzungsplan.md"

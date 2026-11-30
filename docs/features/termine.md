@@ -56,7 +56,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 | Szenario | Titel | deklarierte Tabellen | deklarierte Prüfungen | letzter Lauf |
 |---|---|---:|---:|---|
-| `appointment-briefing-lifecycle` | Briefing-Lifecycle (vergeben → Aufgabe → vorlegen → freigeben) | 3 | 7 | — |
+| `appointment-briefing-lifecycle` | Briefing-Lifecycle (vergeben → Aufgabe → vorlegen → freigeben) | 3 | 12 | — |
 | `appointment-lifecycle` | Termin-Lifecycle (Kalender + Briefing + Feedback) | 3 | 0 | — |
 | `appointment-request-lifecycle` | Terminanfragen-Lifecycle (Eingang → Sperre → Entscheidung → Termin) | 2 | 4 | — |
 | `daily-briefing-lifecycle` | Tages-Briefings (Vortag-Regel) | 1 | 0 | — |
@@ -78,6 +78,11 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `appointment-briefing-lifecycle` | `dashboard-briefing-status` | Dashboard-Briefing: Auftrag, Entscheidung und Freigabe | logic | — |
 | `appointment-briefing-lifecycle` | `appointment-dashboard-contact` | Termin-Fokus: Telefon hat Vorrang vor E-Mail | logic | — |
 | `appointment-briefing-lifecycle` | `appointment-dashboard-key-points` | Termin-Fokus: markierte Stichpunkte und Dauer des Beitrags | logic | — |
+| `appointment-briefing-lifecycle` | `appointment-dashboard-sources` | Termin-Fokus: Kalenderangabe vor Briefing, Ausblenden bleibt Ausblenden | logic | — |
+| `appointment-briefing-lifecycle` | `appointment-deputy-focus-editor` | Editor „Für den Abgeordneten“: nur geänderte Terminfelder, kein zweiter Datensatz | logic | — |
+| `appointment-briefing-lifecycle` | `appointment-briefing-key-points` | Das Wichtigste: Markierungen als Referenz, Freigabe entscheidet | logic | — |
+| `appointment-briefing-lifecycle` | `appointment-focus-preview` | Vorschau: dieselbe Karte und Ableitung wie „Als Nächstes“, ohne Speichern | logic | — |
+| `appointment-briefing-lifecycle` | `appointment-focus-suggestions` | Vorschläge: eindeutige Quellen, keine Überschreibung | logic | — |
 | `appointment-briefing-lifecycle` | `appointment-dashboard-focus` | Termin-Fokus: Größe, Abfahrt und laufender Termin | logic | — |
 | `appointment-briefing-lifecycle` | `office-debrief-inbox` | Nachbereitung: Zusagen priorisieren und Quelle anzeigen | logic | — |
 | `appointment-briefing-lifecycle` | `today-priorities` | Heute zuerst: Rangfolge und Berliner Tagesgrenzen | logic | — |
@@ -213,6 +218,11 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 5. Kein Briefing schließt Aufgabe
 6. Bevorstehende Termine behalten einen der sieben sichtbaren Plätze vor älteren Wiedervorlagen
 7. Entscheidung, Aufgabe, Vorbereitung und Zusage mit gleicher Frist werden gleich eingeordnet
+8. Kalenderangabe vor Briefing; ausgeblendete Stichpunkte bleiben ausgeblendet
+9. Der Editor „Für den Abgeordneten“ schreibt nur geänderte Terminfelder
+10. Vorschläge nennen ihre Quelle und überschreiben keine manuellen Angaben
+11. Markierungen für „Das Wichtigste“ sind Referenzen, auf fünf begrenzt und erst mit der Freigabe sichtbar
+12. Die Live-Vorschau nutzt dieselbe Karte und Ableitung wie „Als Nächstes“ und speichert nichts
 
 ### `appointment-lifecycle`
 
@@ -327,7 +337,7 @@ Stellt Termine in Monats-, Wochen- und Tagesansicht dar, inklusive Quellen, Koll
 - Keine.
 
 ### `calendar.create-appointment` — Termin anlegen
-Legt Termine mit Zeitraum, Ort, Kategorie, Kontakten, Gästen und Vorbereitungsbezug an. Beim Anlegen und Bearbeiten lässt sich eine Ansprechperson für die ausführliche Dashboard-Darstellung hinterlegen. Ohne Auswahl gilt das eigene Büro. Beim Anlegen und Bearbeiten stehen Beitragstyp, Dauer, Dresscode und bis zu fünf einzeln markierbare Stichpunkte für das Dashboard zur Verfügung.
+Legt Termine mit Zeitraum, Ort, Kategorie, Kontakten, Gästen und Vorbereitungsbezug an. Beim Anlegen und Bearbeiten lässt sich eine Ansprechperson für die ausführliche Dashboard-Darstellung hinterlegen. Ohne Auswahl gilt das eigene Büro. Beim Anlegen und Bearbeiten stehen Beitragstyp, Dauer, Dresscode und bis zu fünf einzeln markierbare Stichpunkte für das Dashboard zur Verfügung. Der gemeinsame optionale Editor „Für den Abgeordneten“ bündelt Darstellung, Fahrtzeit, Beitrag mit Dauer, Dresscode, Stichpunkte und Ansprechperson; er steht außer in Terminanlage und Kalenderbearbeitung auch im Kurz- und Langbriefing und schreibt ausschließlich die Dashboard-Spalten des Termins, ohne einen zusätzlichen Datensatz. Der Editor schlägt Ansprechperson aus verknüpften Kontakten, Beitrag und Redezeit aus eindeutigen Programmpunkten sowie die Fahrtzeit aus vorhandenen Logistikdaten vor; jeder Vorschlag nennt seine Quelle und wird nur auf ausdrückliche Auswahl übernommen, ausgefüllte Angaben bleiben unverändert.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -336,7 +346,7 @@ Legt Termine mit Zeitraum, Ort, Kategorie, Kontakten, Gästen und Vorbereitungsb
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
 - **Routen:** —
-- **Frontend-Komponenten:** `src/features/appointments/components/CreateAppointmentDialog.tsx`
+- **Frontend-Komponenten:** `src/features/appointments/components/CreateAppointmentDialog.tsx`, `src/features/appointments/components/DashboardFocusContentFields.tsx`, `src/features/appointments/components/DeputyFocusPanel.tsx`
 - **Services:** —
 - **Hooks:** —
 - **Edge Functions:** —
@@ -344,7 +354,7 @@ Legt Termine mit Zeitraum, Ort, Kategorie, Kontakten, Gästen und Vorbereitungsb
 - **Tabellen:** `appointments`, `appointment_categories`, `appointment_locations`, `appointment_contacts`
 - **Abhängigkeiten:** `calendar.categories-locations`
 - **Selbsttests:** `appointment-lifecycle`
-- **Unit-Tests:** —
+- **Unit-Tests:** `src/features/appointments/dashboardFocus.test.ts`, `src/features/appointments/focusSuggestions.test.ts`
 - **Integrationstests:** —
 - **Browser-Tests:** —
 - **Dokumentation:** —
@@ -353,6 +363,9 @@ Legt Termine mit Zeitraum, Ort, Kategorie, Kontakten, Gästen und Vorbereitungsb
 
 - src/features/appointments/components/DashboardContactField.tsx
 - src/features/appointments/components/DashboardFocusContentFields.tsx
+- src/features/appointments/components/DeputyFocusPanel.tsx
+- src/features/appointments/components/useFocusSuggestionSources.ts
+- src/features/appointments/focusSuggestions.ts
 - supabase/migrations/20261130190000_appointment_dashboard_content.sql
 - supabase/migrations/20261130180000_appointment_dashboard_contact.sql
 - src/features/appointments/components/CreateAppointmentDialog.tsx
@@ -552,7 +565,7 @@ Erfasst Terminanfragen in einer eigenen Tabelle; nur die Entscheiderrolle darf �
 - Keine.
 
 ### `appointments.briefing` — Terminbriefing erstellen
-Erstellt Kurz-, 7-Phasen- und Live-Briefings auf einem gemeinsamen preparation_data-Datensatz, erzeugt Folgeaufgaben und zeigt zur Freigabe vorgelegte Briefings mit bevorstehendem Termin in „Beim Abgeordneten“; vergangene Termine verlangen keine Handlung mehr. Im Dashboard für Abgeordnete erscheint bei Terminen ohne Briefing-Auftrag kein Hinweis darauf, weder in „Als Nächstes“ noch in „Dein Tag“.
+Erstellt Kurz-, 7-Phasen- und Live-Briefings auf einem gemeinsamen preparation_data-Datensatz, erzeugt Folgeaufgaben und zeigt zur Freigabe vorgelegte Briefings mit bevorstehendem Termin in „Beim Abgeordneten“; vergangene Termine verlangen keine Handlung mehr. Im Dashboard für Abgeordnete erscheint bei Terminen ohne Briefing-Auftrag kein Hinweis darauf, weder in „Als Nächstes“ noch in „Dein Tag“. Der gemeinsame Editor „Für den Abgeordneten“ steht im Kurz- und im Langbriefing (Phase Briefing-Freigabe) und schreibt ausschließlich die Dashboard-Spalten des Termins; der preparation_data-Datensatz bleibt dafür unverändert und es entsteht kein zusätzlicher Datensatz. Der Editor schlägt dort Ansprechperson, Beitrag, Redezeit und Fahrtzeit aus verknüpften Kontakten und dem Briefing vor und überschreibt keine manuellen Angaben. Im Kurz- und Langbriefing lassen sich bis zu fünf Aussagen für „Das Wichtigste“ markieren; gespeichert werden nur Referenzen auf die Briefing-Aussage, der Text wird erst mit der Freigabe aus dem Briefing aufgelöst. Der gemeinsame Editor zeigt eine Live-Vorschau der Karte „Als Nächstes“ aus den aktuellen Eingaben; sie rendert dieselbe Komponente und dieselbe Ableitung wie das Dashboard und speichert nichts vor dem Speichern der Ansicht.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -561,7 +574,7 @@ Erstellt Kurz-, 7-Phasen- und Live-Briefings auf einem gemeinsamen preparation_d
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`
 - **Routen:** `/appointment-preparation/:id`
-- **Frontend-Komponenten:** `src/features/appointments/components/AppointmentPreparationSidebar.tsx`, `src/features/appointments/briefing/CompactBriefingEditor.tsx`, `src/features/appointments/briefing/AppointmentBriefingStatusCard.tsx`
+- **Frontend-Komponenten:** `src/features/appointments/components/AppointmentPreparationSidebar.tsx`, `src/features/appointments/briefing/CompactBriefingEditor.tsx`, `src/features/appointments/briefing/AppointmentBriefingStatusCard.tsx`, `src/features/appointments/components/DeputyFocusPanel.tsx`, `src/features/appointments/components/DeputyFocusPreview.tsx`, `src/components/my-work/DeputyFocusCardView.tsx`
 - **Services:** —
 - **Hooks:** `src/features/appointments/briefing/useBriefing.ts`, `src/hooks/useAppointmentPreparation.tsx`
 - **Edge Functions:** —
@@ -569,7 +582,7 @@ Erstellt Kurz-, 7-Phasen- und Live-Briefings auf einem gemeinsamen preparation_d
 - **Tabellen:** `appointment_preparations`, `appointment_preparation_documents`, `appointments`, `tasks`
 - **Abhängigkeiten:** `tasks.create`, `integration.ai-suggestions`
 - **Selbsttests:** `appointment-briefing-lifecycle`, `decision-lifecycle`
-- **Unit-Tests:** `src/features/appointments/briefing.test.ts`
+- **Unit-Tests:** `src/features/appointments/briefing.test.ts`, `src/features/appointments/briefingKeyPoints.test.ts`, `src/features/appointments/focusCardModel.test.ts`
 - **Integrationstests:** —
 - **Browser-Tests:** —
 - **Dokumentation:** `docs/dossier-umsetzungsplan.md`
@@ -578,6 +591,8 @@ Erstellt Kurz-, 7-Phasen- und Live-Briefings auf einem gemeinsamen preparation_d
 
 - src/features/appointments/briefing/briefingModel.ts
 - src/features/appointments/briefing.ts
+- src/features/appointments/briefingKeyPoints.ts
+- src/features/appointments/focusCardModel.ts
 - src/features/selftest/scenarios/appointment-briefing-lifecycle.ts
 
 **Bekannte Einschränkungen**

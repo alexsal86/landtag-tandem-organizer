@@ -1,7 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { DashboardContactField } from "@/features/appointments/components/DashboardContactField";
-import { DashboardFocusContentFields } from "@/features/appointments/components/DashboardFocusContentFields";
-import { dressCodeOptions, focusModes, focusModeLabels, readDashboardKeyPoints, type DashboardFocusContent } from "@/features/appointments/dashboardFocus";
+import { DeputyFocusEditor } from "@/features/appointments/components/DashboardFocusContentFields";
+import { focusSettingsColumns, type DashboardFocusContent } from "@/features/appointments/dashboardFocus";
+import { focusSuggestions } from "@/features/appointments/focusSuggestions";
+import { useFocusSuggestionSources } from "@/features/appointments/components/useFocusSuggestionSources";
 import { useTenant } from "@/hooks/useTenant";
 import { Link } from "react-router-dom";
 import { caseSourceHref } from "@/features/cases/items/appointmentLink";
@@ -75,13 +76,26 @@ export function AppointmentDetailsSidebar({
     enabled: open && isEditing && !!appointment?.id && !appointment.id.startsWith("external-") && !!currentTenant?.id,
     retry: false,
     queryFn: async () => {
-      const { data, error } = await supabase.from("appointments").select("dashboard_focus,travel_minutes,dashboard_contribution,dashboard_contact_id,dashboard_contribution_minutes,dashboard_dress_code,dashboard_key_points")
+      const { data, error } = await supabase.from("appointments").select(`${focusSettingsColumns},briefing_status`)
         .eq("tenant_id", currentTenant!.id).eq("id", appointment!.id).maybeSingle();
       if (error) throw error;
       return data;
     },
   });
+  const focusSuggestionSources = useFocusSuggestionSources(
+    open && isEditing && appointment && !appointment.id.startsWith("external-") ? appointment.id : null,
+  );
   const focusValues = { ...focusSettings.data, ...focusEdits };
+  const focusProposals = focusSuggestions({
+    linkedContacts: focusSuggestionSources.contacts,
+    preparation: focusSuggestionSources.preparation,
+    current: {
+      dashboard_contact_id: focusValues.dashboard_contact_id ?? null,
+      dashboard_contribution: focusValues.dashboard_contribution ?? null,
+      dashboard_contribution_minutes: focusValues.dashboard_contribution_minutes ?? null,
+      travel_minutes: focusValues.travel_minutes ?? null,
+    },
+  });
   const [appointmentCategories, setAppointmentCategories] = useState<Array<{ name: string; label: string; color: string | null }>>([]);
   const [guests, setGuests] = useState<Array<{
     id: string;
@@ -672,38 +686,18 @@ export function AppointmentDetailsSidebar({
           )}
 
           {isEditing && focusSettings.data && !appointment.is_all_day && (
-            <div className="grid grid-cols-2 gap-2">
-              <label className="space-y-1 text-sm">
-                <span>Darstellung in „Als Nächstes“</span>
-                <select className="h-9 w-full rounded-md border bg-background px-2"
-                  value={focusValues.dashboard_focus ?? "auto"} onChange={event => setFocusEdits(previous => ({
-                    ...previous, dashboard_focus: event.target.value === "auto" ? null : event.target.value,
-                  }))}>
-                  {focusModes.map(mode => <option key={mode} value={mode}>{focusModeLabels[mode]}</option>)}
-                </select>
-              </label>
-              <label className="space-y-1 text-sm">
-                <span>Fahrtzeit in Minuten</span>
-                <Input type="number" min={1} max={1440} step={1} value={focusValues.travel_minutes ?? ""}
-                  onChange={event => {
-                    const minutes = event.target.valueAsNumber;
-                    if (event.target.value === "" || Number.isInteger(minutes) && minutes >= 1 && minutes <= 1440) {
-                      setFocusEdits(previous => ({ ...previous, travel_minutes: event.target.value === "" ? null : minutes }));
-                    }
-                  }} />
-              </label>
-              <div className="col-span-2">
-                <DashboardFocusContentFields value={{
-                  ...focusValues,
-                  dashboard_dress_code: dressCodeOptions.find(option => option === focusValues.dashboard_dress_code),
-                  dashboard_key_points: readDashboardKeyPoints(focusValues.dashboard_key_points),
-                }} onChange={patch => setFocusEdits(previous => ({ ...previous, ...patch }))} />
-              </div>
-              <div className="col-span-2">
-                <DashboardContactField value={focusValues.dashboard_contact_id}
-                  onChange={contactId => setFocusEdits(previous => ({ ...previous, dashboard_contact_id: contactId }))} />
-              </div>
-            </div>
+            <DeputyFocusEditor value={focusValues} suggestions={focusProposals}
+              briefingReady={["approved", "completed"].includes(focusSettings.data?.briefing_status ?? "")}
+              preparation={focusSuggestionSources.preparation}
+              appointment={appointment && {
+                title: appointment.title,
+                start_time: appointment.date.toISOString(),
+                end_time: appointment.endTime?.toISOString() ?? null,
+                location: appointment.location ?? null,
+                category: null,
+                is_all_day: !!appointment.is_all_day,
+              }}
+              onChange={patch => setFocusEdits(previous => ({ ...previous, ...patch }))} />
           )}
 
           {/* Description */}

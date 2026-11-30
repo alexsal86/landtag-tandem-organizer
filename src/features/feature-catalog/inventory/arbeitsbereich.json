@@ -9,7 +9,7 @@
       "id": "mywork.dashboard",
       "subarea": "Meine Arbeit",
       "name": "Meine Arbeit – Dashboard",
-      "description": "Aggregiert Fristen, Termine, Aufgaben, Entscheidungen und Jour-fixe-Hinweise auf einer Arbeitsfläche; Kennzahlen kommen aus get_dashboard_data und get_my_work_counts. Die ausführliche Terminansicht für Abgeordnete zeigt Beitrag, Fahrtzeit mit Route und aktuellem Wetter am auflösbaren Terminort sowie die Ansprechperson. Ohne ausgewählten Kontakt verwendet sie die Absenderdaten des eigenen Büros. Die Telefonnummer hat Vorrang vor der E-Mail-Adresse. Die ausführliche Karte zeigt die Ansprechperson mit Position und Kontakt-Icon links, Beitrag und Dresscode mittig und Fahrt mit Wetter rechts. Der Beitrag mit Dauer erscheint auch hinter dem Ort. Markierte Stichpunkte stehen unter „Das Wichtigste“; bei älteren Terminen ohne eigene Liste können freigegebene Briefing-Stichpunkte erscheinen.",
+      "description": "Aggregiert Fristen, Termine, Aufgaben, Entscheidungen und Jour-fixe-Hinweise auf einer Arbeitsfläche; Kennzahlen kommen aus get_dashboard_data und get_my_work_counts. Die ausführliche Terminansicht für Abgeordnete zeigt Beitrag, Fahrtzeit mit Route und aktuellem Wetter am auflösbaren Terminort sowie die Ansprechperson. Ohne ausgewählten Kontakt verwendet sie die Absenderdaten des eigenen Büros. Die Telefonnummer hat Vorrang vor der E-Mail-Adresse. Die ausführliche Karte zeigt die Ansprechperson mit Position und Kontakt-Icon links, Beitrag und Dresscode mittig und Fahrt mit Wetter rechts. Der Beitrag mit Dauer erscheint auch hinter dem Ort. Markierte Stichpunkte stehen unter „Das Wichtigste“; bei älteren Terminen ohne eigene Liste können freigegebene Briefing-Stichpunkte erscheinen. Im Briefing markierte Aussagen werden als Referenz aufgelöst und erscheinen erst mit der Freigabe; der Text wird nicht in die Dashboard-Spalte kopiert. Fahrtzeit und Dresscode löst der Fokus an einer Stelle auf: Eine Angabe am Termin im Kalender hat Vorrang, ohne sie gilt der Wert aus dem freigegebenen Briefing; die Briefing-Auswahl wird dabei auf den Wortschatz des Kalenders abgebildet und gespeicherte Werte bleiben unverändert. Bewusst ausgeblendete Stichpunkte bleiben ausgeblendet und werden nie durch Briefing-Inhalte ersetzt, eine gesetzte leere Liste blendet die Ableitung ebenfalls aus. Die Karte „Als Nächstes“ wird aus einer gemeinsamen Komponente und Ableitung gerendert, die auch die Live-Vorschau im Editor „Für den Abgeordneten“ nutzt; die Vorschau zeigt die aktuellen Eingaben und speichert nichts.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
@@ -19,7 +19,9 @@
         "src/features/dashboard/components/MyWorkView.tsx",
         "src/features/dashboard/components/BlackBoard.tsx",
         "src/components/my-work/MyWorkDashboardTab.tsx",
-        "src/hooks/useDashboardData.ts"
+        "src/hooks/useDashboardData.ts",
+        "src/features/appointments/dashboardFocus.ts",
+        "src/features/appointments/focusCardModel.ts"
       ],
       "routes": [
         "/mywork",
@@ -28,6 +30,7 @@
       ],
       "components": [
         "src/components/my-work/DeputyAppointmentFocus.tsx",
+        "src/components/my-work/DeputyFocusCardView.tsx",
         "src/components/my-work/DeputyAppointmentDetails.tsx",
         "src/features/dashboard/components/MyWorkView.tsx",
         "src/components/dashboard/DashboardTasksSection.tsx",
@@ -62,6 +65,9 @@
         "task-lifecycle",
         "decision-lifecycle",
         "appointment-briefing-lifecycle"
+      ],
+      "unitTests": [
+        "src/features/appointments/dashboardFocus.test.ts"
       ],
       "docs": [
         "docs/my-work-architecture.md"

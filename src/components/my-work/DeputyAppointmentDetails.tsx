@@ -6,7 +6,7 @@ import { getWeather, getWeatherIcon, translateCondition } from "@/utils/dashboar
 
 const box = "min-w-0 rounded-xl bg-muted px-3 py-2";
 
-export function DeputyAppointmentDetails({ tenant, contactId, contribution, dressCode, travel, route, weatherLocation, addressPending }: {
+export function DeputyAppointmentDetails({ tenant, contactId, contribution, dressCode, travel, route, weatherLocation, addressPending, showWeather = true }: {
   tenant: string;
   contactId?: string | null;
   contribution: string;
@@ -15,6 +15,8 @@ export function DeputyAppointmentDetails({ tenant, contactId, contribution, dres
   route: string | null;
   weatherLocation: string | null;
   addressPending: boolean;
+  /** Die Editor-Vorschau fragt kein Wetter ab; die Dashboard-Karte schon. */
+  showWeather?: boolean;
 }) {
   const contact = useQuery({
     queryKey: ["appointment-focus-contact-details", tenant, contactId],
@@ -51,7 +53,7 @@ export function DeputyAppointmentDetails({ tenant, contactId, contribution, dres
 
   const coordinates = useQuery({
     queryKey: ["appointment-focus-weather-location", tenant, weatherLocation],
-    enabled: !!weatherLocation && !addressPending,
+    enabled: showWeather && !!weatherLocation && !addressPending,
     queryFn: async () => {
       const { data, error } = await supabase.functions.invoke("detect-appointment-district", {
         body: { location: weatherLocation },
@@ -66,7 +68,7 @@ export function DeputyAppointmentDetails({ tenant, contactId, contribution, dres
   const location = coordinates.data;
   const weather = useQuery({
     queryKey: ["appointment-focus-weather", location?.lat, location?.lng],
-    enabled: !!location,
+    enabled: showWeather && !!location,
     queryFn: () => getWeather(location!.lat, location!.lng),
     staleTime: 5 * 60_000,
     refetchInterval: 5 * 60_000,
@@ -100,13 +102,13 @@ export function DeputyAppointmentDetails({ tenant, contactId, contribution, dres
             <Navigation aria-hidden="true" className="size-3" />Route
           </a>}
         </dd>
-        <dd className="mt-1 text-xs text-muted-foreground">
+        {showWeather && <dd className="mt-1 text-xs text-muted-foreground">
           {weather.data && Number.isFinite(weather.data.temperature) ? (
             <><span aria-hidden="true">{getWeatherIcon(weather.data.icon)}</span>{" "}
               {weather.data.temperature} °C · {translateCondition(weather.data.condition)}</>
           ) : addressPending || coordinates.isFetching || weather.isFetching
             ? "Wetter wird geladen …" : "Aktuelles Wetter nicht verfügbar"}
-        </dd>
+        </dd>}
       </div>
     </dl>
   );

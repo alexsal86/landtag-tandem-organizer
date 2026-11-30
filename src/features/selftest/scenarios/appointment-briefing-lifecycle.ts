@@ -5,7 +5,11 @@ import {
 } from "@/features/appointments/briefing/officeFeedbackPromiseHintStats";
 import { appendDictatedText } from "@/lib/speechCommandUtils";
 import { buildTodayPriorities, selectTodayPriorities } from "@/components/my-work/todayPriorities";
-import { appointmentFocusMode, departureTime, focusContactAction, focusCountdown, formatDashboardContribution, pickFocusAppointment, visibleDashboardKeyPoints } from "@/features/appointments/dashboardFocus";
+import { appointmentFocusMode, departureTime, deputyFocusPatch, focusContactAction, focusCountdown, formatDashboardContribution, pickFocusAppointment, resolveDashboardKeyPoints, resolveFocusDressCode, resolveFocusTravel, visibleDashboardKeyPoints } from "@/features/appointments/dashboardFocus";
+import { focusSuggestions } from "@/features/appointments/focusSuggestions";
+import { briefingStatements, resolveBriefingKeyPoint, toggleBriefingKeyPoint } from "@/features/appointments/briefingKeyPoints";
+import { departureFrom } from "@/features/appointments/dashboardFocus";
+import { buildFocusCardModel } from "@/features/appointments/focusCardModel";
 import { visibleSentChanges } from "@/features/appointments/change-alerts/sentChangeVisibility";
 import { preparationChangeLabel, preparationChanges } from "@/features/appointments/change-alerts/preparationChanges";
 import { debriefDuration, debriefNeed, debriefReceivedAt, debriefSourceLabel, debriefWaitingDays, needsPromisePreparation, sortDebriefReports } from "@/features/appointments/briefing/officeDebriefInbox";
@@ -32,7 +36,7 @@ export const appointmentBriefingLifecycleScenario: TestScenario = {
   touches: ["appointments", "tasks", "appointment_change_alerts"],
   features: ["appointments", "tasks"],
   requiredRoles: ["abgeordneter", "bueroleitung"],
-  checks: ["Regeln für Freigabe und Fristvorschlag", "Aufgabe entsteht beim Vergeben", "Ball wechselt bei Vorlage", "Freigabe erledigt Aufgabe", "Kein Briefing schließt Aufgabe", "Bevorstehende Termine behalten einen der sieben sichtbaren Plätze vor älteren Wiedervorlagen", "Entscheidung, Aufgabe, Vorbereitung und Zusage mit gleicher Frist werden gleich eingeordnet"],
+  checks: ["Regeln für Freigabe und Fristvorschlag", "Aufgabe entsteht beim Vergeben", "Ball wechselt bei Vorlage", "Freigabe erledigt Aufgabe", "Kein Briefing schließt Aufgabe", "Bevorstehende Termine behalten einen der sieben sichtbaren Plätze vor älteren Wiedervorlagen", "Entscheidung, Aufgabe, Vorbereitung und Zusage mit gleicher Frist werden gleich eingeordnet", "Kalenderangabe vor Briefing; ausgeblendete Stichpunkte bleiben ausgeblendet", "Der Editor „Für den Abgeordneten“ schreibt nur geänderte Terminfelder", "Vorschläge nennen ihre Quelle und überschreiben keine manuellen Angaben", "Markierungen für „Das Wichtigste“ sind Referenzen, auf fünf begrenzt und erst mit der Freigabe sichtbar", "Die Live-Vorschau nutzt dieselbe Karte und Ableitung wie „Als Nächstes“ und speichert nichts"],
   limitations: ["Bedienung von Kalender- und Jour-Fixe-Oberfläche wird nicht geprüft."],
   writes: [
     { table: "appointments", columns: ["title", "tenant_id", "user_id", "start_time", "end_time"] },
@@ -225,6 +229,125 @@ export const appointmentBriefingLifecycleScenario: TestScenario = {
           && formatDashboardContribution("Podium · 8 Min.", null) === "Podium · 8 Min."
           && formatDashboardContribution("", 5) === "";
         return { ok, message: ok ? "Stichpunkte, Briefing-Fallback und Beitragsdauer stimmen." : "Stichpunkte oder Beitragsdauer weichen ab." };
+      },
+    },
+    {
+      id: "appointment-dashboard-sources", label: "Termin-Fokus: Kalenderangabe vor Briefing, Ausblenden bleibt Ausblenden", kind: "logic",
+      run: async () => {
+        const checks = [
+          resolveFocusDressCode("Sakko", { dress_code: "business_formal" }).source === "manual",
+          resolveFocusDressCode(null, { dress_code: "business_casual" }).value === "Business Casual",
+          resolveFocusDressCode(null, { dress_code: "custom", dress_code_custom: "Maßanzug" }).value === "Maßanzug",
+          resolveFocusDressCode(null, { dress_code: "custom" }).value === null,
+          resolveFocusTravel(30, { travel_time: "45 Minuten" }).value === 30,
+          resolveFocusTravel(null, { travel_time: "1 Std. 30 Min." }).value === 90,
+          resolveFocusTravel(null, { travel_time: "unbekannt" }).value === null,
+          resolveDashboardKeyPoints(null, ["Briefing-Punkt"]).source === "briefing",
+          resolveDashboardKeyPoints([{ text: "Intern", visible: false }], ["Briefing-Punkt"]).value.length === 0,
+          resolveDashboardKeyPoints([], ["Briefing-Punkt"]).source === "hidden",
+          visibleDashboardKeyPoints([], ["Briefing-Punkt"]).length === 0,
+        ];
+        return { ok: checks.every(Boolean), message: checks.every(Boolean)
+          ? "Fahrtzeit und Dresscode folgen der Kalenderangabe, sonst dem Briefing; ausgeblendete Stichpunkte bleiben ausgeblendet."
+          : "Die Vorrangregeln der Termin-Fokus-Datenquellen weichen ab." };
+      },
+    },
+    {
+      id: "appointment-deputy-focus-editor", label: "Editor „Für den Abgeordneten“: nur geänderte Terminfelder, kein zweiter Datensatz", kind: "logic",
+      run: async () => {
+        const base = { dashboard_contribution: "Grußwort", dashboard_dress_code: "Sakko", travel_minutes: 30,
+          dashboard_key_points: [{ text: "A", visible: true }], dashboard_focus: null };
+        const checks = [
+          Object.keys(deputyFocusPatch(base, { ...base })).length === 0,
+          deputyFocusPatch(base, { ...base, travel_minutes: 45 }).travel_minutes === 45,
+          Object.keys(deputyFocusPatch(base, { ...base, travel_minutes: 45 })).length === 1,
+          deputyFocusPatch(base, { ...base, dashboard_dress_code: null }).dashboard_dress_code === null,
+          Object.keys(deputyFocusPatch(base, { ...base, dashboard_key_points: [{ text: "A", visible: true }] })).length === 0,
+          deputyFocusPatch(base, { ...base, dashboard_key_points: [{ text: "A", visible: false }] })
+            .dashboard_key_points?.[0]?.visible === false,
+        ];
+        return { ok: checks.every(Boolean), message: checks.every(Boolean)
+          ? "Der gemeinsame Editor schreibt nur geänderte Dashboard-Spalten des Termins; unveränderte Angaben bleiben unberührt."
+          : "Der gemeinsame Editor würde unveränderte oder fremde Terminfelder mitschreiben." };
+      },
+    },
+    {
+      id: "appointment-briefing-key-points", label: "Das Wichtigste: Markierungen als Referenz, Freigabe entscheidet", kind: "logic",
+      run: async () => {
+        const preparation = {
+          talking_point_items: [{ id: "a", point: "Radweg ausbauen" }, { id: "b", point: "Fördermittel sichern" }],
+          facts_figures: "2 Mio. Euro\nBaustart 2027",
+        };
+        const statements = briefingStatements(preparation);
+        const marked = toggleBriefingKeyPoint([], "talking_point_items:a");
+        let capped: ReturnType<typeof toggleBriefingKeyPoint> = [];
+        for (const statement of statements) capped = toggleBriefingKeyPoint(capped, statement.ref);
+        const checks = [
+          statements.length === 4,
+          marked.length === 1 && Object.keys(marked[0]).join(",") === "ref,visible",
+          resolveDashboardKeyPoints(marked, [], ref => resolveBriefingKeyPoint(ref, preparation)).value[0] === "Radweg ausbauen",
+          resolveDashboardKeyPoints(marked, [], ref => resolveBriefingKeyPoint(ref, null)).value.length === 0,
+          capped.length === 5,
+          toggleBriefingKeyPoint(marked, "talking_point_items:a").length === 0,
+          resolveDashboardKeyPoints([{ text: "Manuell", visible: true }, ...marked], [],
+            ref => resolveBriefingKeyPoint(ref, preparation)).value.join("|") === "Manuell|Radweg ausbauen",
+        ];
+        return { ok: checks.every(Boolean), message: checks.every(Boolean)
+          ? "Markierungen speichern nur Referenzen, sind auf fünf begrenzt und erscheinen erst mit der Briefing-Freigabe."
+          : "Markierungen kopieren Text, überschreiten fünf Einträge oder umgehen die Freigabe." };
+      },
+    },
+    {
+      id: "appointment-focus-preview", label: "Vorschau: dieselbe Karte und Ableitung wie „Als Nächstes“, ohne Speichern", kind: "logic",
+      run: async () => {
+        const now = new Date("2026-11-30T09:00:00.000Z");
+        const appointment = {
+          id: "preview", title: "Ausschuss", start_time: "2026-11-30T11:00:00.000Z",
+          end_time: "2026-11-30T12:30:00.000Z", is_all_day: false, category: "extern",
+        };
+        const draft = {
+          dashboard_contribution: "Impuls", dashboard_contribution_minutes: 5, travel_minutes: 30,
+          dashboard_dress_code: "Sakko", dashboard_key_points: [{ text: "Kurz halten", visible: true }],
+        };
+        const model = buildFocusCardModel({ appointment, now, running: false, settings: draft });
+        const dashboardTravel = resolveFocusTravel(draft.travel_minutes, null);
+        const checks = [
+          model.mode === appointmentFocusMode(appointment, false, undefined),
+          model.travel.value === dashboardTravel.value,
+          model.departure?.at.toISOString() === departureFrom(appointment.start_time, dashboardTravel)?.at.toISOString(),
+          model.contribution === "Impuls · 5 Min." && model.dressCode === "Sakko",
+          model.points.join("|") === resolveDashboardKeyPoints(draft.dashboard_key_points, []).value.join("|"),
+          model.status === "Als Nächstes" && model.ready === false,
+          Object.keys(model).every(key => !["query", "mutate", "save"].includes(key)),
+        ];
+        return { ok: checks.every(Boolean), message: checks.every(Boolean)
+          ? "Vorschau und Dashboard leiten Modus, Status, Abfahrt, Beitrag, Dresscode und Stichpunkte gleich ab; die Vorschau speichert nichts."
+          : "Die Vorschau weicht von der Dashboard-Ableitung ab oder würde Werte schreiben." };
+      },
+    },
+    {
+      id: "appointment-focus-suggestions", label: "Vorschläge: eindeutige Quellen, keine Überschreibung", kind: "logic",
+      run: async () => {
+        const suggestions = focusSuggestions({
+          linkedContacts: [{ id: "c1", name: "Dr. Meier" }],
+          preparation: {
+            program: [{ time: "14:00", item: "Grußwort", notes: "15 Min." }, { time: "14:20", item: "Rundgang" }],
+            travel_time: "ca. 45 Minuten",
+          },
+        });
+        const checks = [
+          suggestions.find(suggestion => suggestion.target === "dashboard_contact_id")?.value === "c1",
+          suggestions.find(suggestion => suggestion.target === "dashboard_contribution")?.value === "Grußwort",
+          suggestions.find(suggestion => suggestion.target === "dashboard_contribution_minutes")?.value === 15,
+          suggestions.find(suggestion => suggestion.target === "travel_minutes")?.value === 45,
+          suggestions.every(suggestion => suggestion.source.length > 0),
+          focusSuggestions({ linkedContacts: [{ id: "c1" }, { id: "c2" }] }).length === 0,
+          focusSuggestions({ linkedContacts: [{ id: "c1" }], current: { dashboard_contact_id: "manuell" } }).length === 0,
+          focusSuggestions({ preparation: { program: [{ item: "Grußwort", notes: "10 Min." }, { item: "Impuls", notes: "20 Min." }] } }).length === 0,
+        ];
+        return { ok: checks.every(Boolean), message: checks.every(Boolean)
+          ? "Vorschläge nennen ihre Quelle, entstehen nur bei eindeutigen Programmpunkten und überschreiben keine manuellen Angaben."
+          : "Vorschläge sind nicht eindeutig, nicht nachvollziehbar oder würden manuelle Angaben überschreiben." };
       },
     },
     {

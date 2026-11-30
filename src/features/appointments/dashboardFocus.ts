@@ -34,12 +34,178 @@ export function pickFocusAppointment<T extends FocusAppointment>(appointments: T
   return { appointment: running ?? next[0], running: !!running, after: running ? next[0] : undefined };
 }
 
-export function departureTime(start: string, minutes: number | null | undefined, legacy?: string) {
-  const parsed = legacy?.trim().match(/^(\d{1,4})(?:\s*(?:min\.?|minuten))?$/i);
-  const travel = minutes ?? (parsed ? Number(parsed[1]) : null);
+/* ------------------------------------------------------------------------- *
+ * Datenquellen des Termin-Fokus
+ *
+ * Kalender und Briefing beschreiben denselben Termin aus zwei Tabellen:
+ * `appointments` (Fahrtzeit, Dresscode, Stichpunkte als ausdrückliche Angaben
+ * am Termin) und `appointment_preparations.preparation_data` (Ableitungen aus
+ * dem Briefing, das der Fokus nur im freigegebenen Zustand lädt). Beide werden
+ * ausschließlich hier zusammengeführt, damit Dashboard, Kalender und Briefing
+ * denselben Wert zeigen.
+ *
+ * Vorrang, stark nach schwach:
+ *  1. manual   – ausdrückliche Angabe am Termin im Kalender.
+ *  2. briefing – Ableitung aus dem freigegebenen Briefing, nur ohne Kalenderangabe.
+ *  3. hidden   – bewusst ausgeblendet: nichts anzeigen und nichts ersetzen
+ *                (Stichpunkt mit `visible: false`, gesetzte leere Liste, oder
+ *                der Detailblock im Fokus-Modus „Nur Hinweis“).
+ *  4. none     – keine Angabe; die Oberfläche sagt das ausdrücklich.
+ *
+ * Eine leere Kalenderangabe (`null`) ist „keine Angabe“, keine Ausblendung:
+ * bestehende Termine behalten damit ihre Briefing-Ableitung. Gespeicherte
+ * Werte werden nie umgeschrieben; die Briefing-Auswahl wird nur beim Lesen
+ * auf den Wortschatz des Kalenders abgebildet.
+ * ------------------------------------------------------------------------- */
+
+export type FocusValueSource = "manual" | "briefing" | "hidden" | "none";
+export interface FocusValue<T> {
+  value: T;
+  source: FocusValueSource;
+}
+
+/** Spalten der ausdrücklichen Fokus-Angaben am Termin; ein Select für alle Leser. */
+export const focusSettingsColumns = "dashboard_focus,travel_minutes,dashboard_contribution,dashboard_contact_id,dashboard_contribution_minutes,dashboard_dress_code,dashboard_key_points";
+
+/** Der Briefing-Datensatz, soweit der Fokus ihn liest. */
+export interface FocusPreparationData {
+  dress_code?: unknown;
+  dress_code_custom?: unknown;
+  travel_time?: unknown;
+}
+
+/** Felder des gemeinsamen Editors „Für den Abgeordneten“ – ausschließlich Spalten am Termin. */
+export const deputyFocusFields = [
+  "dashboard_focus", "travel_minutes", "dashboard_contribution", "dashboard_contribution_minutes",
+  "dashboard_dress_code", "dashboard_key_points", "dashboard_contact_id",
+] as const;
+
+export type DeputyFocusData = Partial<{
+  dashboard_focus: string | null;
+  travel_minutes: number | null;
+  dashboard_contribution: string | null;
+  dashboard_contribution_minutes: number | null;
+  dashboard_dress_code: string | null;
+  dashboard_key_points: DashboardKeyPointEntry[] | null;
+  dashboard_contact_id: string | null;
+}>;
+
+/**
+ * Speicher-Payload des gemeinsamen Editors: nur tatsächlich geänderte Felder.
+ * `null` löscht eine Angabe, fehlende Schlüssel bleiben unberührt – so
+ * schreiben Kurz- und Langbriefing nie über Werte hinweg, die sie nicht kennen.
+ */
+export function deputyFocusPatch(previous: DeputyFocusData, next: DeputyFocusData): DeputyFocusData {
+  const patch: Record<string, unknown> = {};
+  for (const field of deputyFocusFields) {
+    if (!(field in next)) continue;
+    if (JSON.stringify(previous[field] ?? null) === JSON.stringify(next[field] ?? null)) continue;
+    patch[field] = next[field] ?? null;
+  }
+  return patch as DeputyFocusData;
+}
+
+export const contributionOptions = ["Grußwort", "Impuls", "Nachfragen", "Ins Gespräch kommen", "Diskussionsrunde", "Zuhören"] as const;
+export const dressCodeOptions = ["Sakko", "Sakko ohne Krawatte", "Anzug mit Krawatte", "Business Casual", "Leger"] as const;
+export const maxDashboardKeyPoints = 5;
+export const maxDashboardKeyPointLength = 160;
+export const maxTravelMinutes = 1440;
+export const departureBufferMinutes = 5;
+
+/**
+ * Das Briefing speichert Kurzcodes seiner Auswahlliste, teils mit Altbeständen.
+ * Diese Tabelle ist die einzige Übersetzung in den Wortschatz des Kalenders;
+ * unbekannte Werte bleiben unverändert sichtbar, statt still zu verschwinden.
+ */
+const briefingDressCodes: Record<string, string> = {
+  casual: "Leger",
+  business_casual: "Business Casual",
+  business_formal: "Anzug mit Krawatte",
+  festlich: "Festlich",
+  uniform: "Uniformpflicht",
+};
+
+const dressCodeKey = (value: string) => value.trim().toLowerCase().replace(/[\s_-]+/g, "_");
+
+/** Kanonische Kalenderbezeichnung, sonst der unveränderte Freitext; `null` ohne Angabe. */
+export function normalizeDressCode(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const canonical = dressCodeOptions.find(option => dressCodeKey(option) === dressCodeKey(trimmed));
+  if (canonical) return canonical;
+  return briefingDressCodes[dressCodeKey(trimmed)] ?? trimmed;
+}
+
+/** Dresscode aus dem Briefing; „Benutzerdefiniert“ zählt nur mit eigenem Text. */
+export function briefingDressCode(preparation?: FocusPreparationData | null): string | null {
+  const raw = typeof preparation?.dress_code === "string" ? preparation.dress_code.trim() : "";
+  if (!raw) return null;
+  if (dressCodeKey(raw) === "custom") {
+    const custom = typeof preparation?.dress_code_custom === "string" ? preparation.dress_code_custom.trim() : "";
+    return custom || null;
+  }
+  return normalizeDressCode(raw);
+}
+
+/** Kalenderangabe vor Briefing; eine bewusst leere Angabe ist keine Ableitung. */
+export function resolveFocusDressCode(manual: unknown, preparation?: FocusPreparationData | null): FocusValue<string | null> {
+  const fromCalendar = normalizeDressCode(manual);
+  if (fromCalendar) return { value: fromCalendar, source: "manual" };
+  const fromBriefing = briefingDressCode(preparation);
+  if (fromBriefing) return { value: fromBriefing, source: "briefing" };
+  return { value: null, source: "none" };
+}
+
+/** Fahrtzeit in Minuten aus dem Kalenderfeld (1–1440), sonst `null`. */
+export function readManualTravelMinutes(value: unknown): number | null {
+  const minutes = typeof value === "number" ? value
+    : typeof value === "string" && value.trim() ? Number(value) : Number.NaN;
+  return Number.isInteger(minutes) && minutes >= 1 && minutes <= maxTravelMinutes ? minutes : null;
+}
+
+/**
+ * Freitext aus dem Briefing („45“, „45 Min.“, „ca. 45 Minuten“, „1 Std. 30 Min.“,
+ * „1,5 Std.“). Wird nur gelesen, nie zurückgeschrieben.
+ */
+export function parseTravelMinutes(value: unknown): number | null {
+  if (typeof value !== "string") return null;
+  const text = value.toLowerCase().replace(/~/g, " ").replace(/\s+/g, " ").trim();
+  if (!text) return null;
+  const hours = text.match(/(\d+(?:[.,]\d+)?)\s*(?:std\.?|stunden?|h\b)/);
+  const minutes = text.match(/(\d+)\s*(?:min\.?|minuten?|mins?\b)/);
+  let total = hours
+    ? Number(hours[1].replace(",", ".")) * 60 + (minutes ? Number(minutes[1]) : 0)
+    : minutes ? Number(minutes[1]) : null;
+  if (total === null) {
+    const plain = text.match(/^(?:ca\b\.?|etwa|rund|circa|ungefähr)\s*(\d{1,4})$/) ?? text.match(/^(\d{1,4})$/);
+    total = plain ? Number(plain[1]) : null;
+  }
+  if (total === null || !Number.isFinite(total)) return null;
+  const rounded = Math.round(total);
+  return rounded >= 1 && rounded <= maxTravelMinutes ? rounded : null;
+}
+
+/** Kalenderangabe vor Briefing; ohne beide Quellen gibt es keine Abfahrt. */
+export function resolveFocusTravel(manual: unknown, preparation?: FocusPreparationData | null): FocusValue<number | null> {
+  const fromCalendar = readManualTravelMinutes(manual);
+  if (fromCalendar) return { value: fromCalendar, source: "manual" };
+  const fromBriefing = parseTravelMinutes(preparation?.travel_time);
+  if (fromBriefing) return { value: fromBriefing, source: "briefing" };
+  return { value: null, source: "none" };
+}
+
+/** Abfahrt aus der aufgelösten Fahrtzeit: Start minus Fahrtzeit und Puffer. */
+export function departureFrom(start: string, travel: FocusValue<number | null>) {
+  const minutes = travel.value;
   const startMs = Date.parse(start);
-  if (!travel || travel < 1 || travel > 1440 || !Number.isFinite(startMs)) return null;
-  return { travel, at: new Date(startMs - (travel + 5) * 60_000) };
+  if (!minutes || !Number.isFinite(startMs)) return null;
+  return { travel: minutes, at: new Date(startMs - (minutes + departureBufferMinutes) * 60_000), source: travel.source };
+}
+
+/** Abkürzung für Aufrufer, die nur die Rohwerte beider Quellen haben. */
+export function departureTime(start: string, minutes: number | null | undefined, legacy?: string) {
+  return departureFrom(start, resolveFocusTravel(minutes, { travel_time: legacy }));
 }
 
 export function focusCountdown(time: string | Date, now: Date) {
@@ -58,30 +224,66 @@ export function focusContactAction(phone?: string | null, email?: string | null)
   return null;
 }
 
-export const contributionOptions = ["Grußwort", "Impuls", "Nachfragen", "Ins Gespräch kommen", "Diskussionsrunde", "Zuhören"] as const;
-export const dressCodeOptions = ["Sakko", "Sakko ohne Krawatte", "Anzug mit Krawatte", "Business Casual", "Leger"] as const;
-export const maxDashboardKeyPoints = 5;
-export const maxDashboardKeyPointLength = 160;
-
 export type DashboardKeyPoint = { text: string; visible: boolean };
+/** Markierung aus dem Briefing: nur eine Referenz, keine Textkopie. */
+export type DashboardKeyPointRef = { ref: string; visible: boolean };
+export type DashboardKeyPointEntry = DashboardKeyPoint | DashboardKeyPointRef;
+
+export function isKeyPointRef(entry: DashboardKeyPointEntry): entry is DashboardKeyPointRef {
+  return typeof (entry as DashboardKeyPointRef).ref === "string";
+}
+
 export type DashboardFocusContent = {
   dashboard_contribution?: string | null;
   dashboard_contribution_minutes?: number | null;
   dashboard_dress_code?: typeof dressCodeOptions[number] | null;
-  dashboard_key_points?: DashboardKeyPoint[] | null;
+  dashboard_key_points?: DashboardKeyPointEntry[] | null;
 };
 
-export function readDashboardKeyPoints(value: unknown): DashboardKeyPoint[] {
+export function readDashboardKeyPoints(value: unknown): DashboardKeyPointEntry[] {
   if (!Array.isArray(value)) return [];
-  return value.filter((point): point is DashboardKeyPoint =>
-    !!point && typeof point.text === "string" && typeof point.visible === "boolean",
-  ).slice(0, maxDashboardKeyPoints);
+  return value.filter((entry): entry is DashboardKeyPointEntry => {
+    if (!entry || typeof entry !== "object") return false;
+    const candidate = entry as { text?: unknown; ref?: unknown; visible?: unknown };
+    return typeof candidate.visible === "boolean"
+      && (typeof candidate.text === "string" || typeof candidate.ref === "string");
+  }).slice(0, maxDashboardKeyPoints);
+}
+
+/**
+ * Stichpunkte: eine gesetzte Liste ist maßgeblich, auch wenn sie leer ist –
+ * `visible: false` blendet bewusst aus und wird nie durch Briefing-Inhalte
+ * ersetzt. Nur eine nie gesetzte (oder beschädigte) Liste leitet aus dem
+ * freigegebenen Briefing ab.
+ */
+/**
+ * Stichpunkte und Briefing-Markierungen. `resolveRef` löst eine Markierung gegen
+ * das freigegebene Briefing auf; ohne Auflösung bleibt die Markierung leer,
+ * damit nichts vor der Freigabe im Dashboard erscheint.
+ */
+export function resolveDashboardKeyPoints(
+  value: unknown,
+  briefingPoints: string[],
+  resolveRef?: (ref: string) => string | null,
+): FocusValue<string[]> {
+  const derived = [...new Set(briefingPoints.map(point => point.trim()).filter(Boolean))];
+  if (value == null || !Array.isArray(value)) {
+    return derived.length ? { value: derived, source: "briefing" } : { value: [], source: "none" };
+  }
+  const entries = readDashboardKeyPoints(value);
+  const visible: string[] = [];
+  for (const entry of entries) {
+    if (!entry.visible) continue;
+    const text = isKeyPointRef(entry) ? resolveRef?.(entry.ref) ?? "" : entry.text;
+    if (text.trim()) visible.push(text.trim());
+  }
+  const points = [...new Set(visible)];
+  const hasRefs = entries.some(isKeyPointRef);
+  return points.length ? { value: points, source: hasRefs ? "briefing" : "manual" } : { value: [], source: "hidden" };
 }
 
 export function visibleDashboardKeyPoints(value: unknown, briefingPoints: string[]): string[] {
-  if (value == null) return briefingPoints;
-  return [...new Set(readDashboardKeyPoints(value)
-    .filter(point => point.visible).map(point => point.text.trim()).filter(Boolean))];
+  return resolveDashboardKeyPoints(value, briefingPoints).value;
 }
 
 export function formatDashboardContribution(contribution?: string | null, minutes?: number | null): string {

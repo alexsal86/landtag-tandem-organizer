@@ -13,6 +13,7 @@ import { notify } from "@/lib/notify";
 import type { Json } from "@/integrations/supabase/types";
 import { DebriefQuickActions } from "./DebriefQuickActions";
 import { briefingDepthLabel, canCompleteBriefing, dossierExtrasLine, mergeLegacy, saveCompact, type CompactValues } from "./briefingModel";
+import { DeputyFocusPanel } from "@/features/appointments/components/DeputyFocusPanel";
 
 const CORE = [
   { key: "compact_partners", label: "Gesprächspartner", placeholder: "Wer sitzt uns gegenüber? Name, Funktion" },
@@ -177,6 +178,7 @@ export function CompactBriefingEditor({ open, onOpenChange, appointmentId, title
             ))}
           </div>
         </div>
+        {canEdit && <DeputyFocusPanel appointmentId={appointmentId} />}
         {canEdit && !!values.compact_debrief?.trim() && <DebriefQuickActions appointmentId={appointmentId} title={title} debrief={values.compact_debrief} preparationId={preparationId} />}
         <div className="flex justify-between gap-2 pt-2">
           <Button variant="link" className="px-0" onClick={openDossier} disabled={saving || loading || loadError}>{canEdit ? "Zum Dossier erweitern" : "Dossier ansehen"}</Button>

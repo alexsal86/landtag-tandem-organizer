@@ -1,27 +1,38 @@
 import { useState } from "react";
-import { X } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { cn } from "@/lib/utils";
 import {
-  contributionOptions, dressCodeOptions, maxDashboardKeyPoints, maxDashboardKeyPointLength,
-  type DashboardFocusContent, type DashboardKeyPoint,
+  contributionOptions, dressCodeOptions, focusModes, focusModeLabels, maxDashboardKeyPoints, maxDashboardKeyPointLength,
+  isKeyPointRef, readDashboardKeyPoints, type DashboardFocusContent, type DashboardKeyPoint, type DeputyFocusData, type FocusPreparationData,
 } from "@/features/appointments/dashboardFocus";
+import { isFocusTargetFilled, type FocusSuggestion } from "@/features/appointments/focusSuggestions";
+import { toggleBriefingKeyPoint, type BriefingStatement } from "@/features/appointments/briefingKeyPoints";
+import { DeputyFocusPreview, type FocusPreviewAppointment } from "./DeputyFocusPreview";
+import { DashboardContactField } from "./DashboardContactField";
 
 const selectClass = "h-9 w-full rounded-md border bg-background px-2";
 const blankPoint: DashboardKeyPoint = { text: "", visible: true };
 
-export function DashboardFocusContentFields({ value, onChange }: {
+export function DashboardFocusContentFields({ value, onChange, refLabels }: {
   value?: DashboardFocusContent;
   onChange: (patch: DashboardFocusContent) => void;
+  refLabels?: Record<string, string>;
 }) {
   const [custom, setCustom] = useState(false);
   const contribution = value?.dashboard_contribution ?? "";
   const isPreset = contributionOptions.some(option => option === contribution);
   const isCustom = !isPreset && (custom || Boolean(contribution));
-  const points = value?.dashboard_key_points?.length ? value.dashboard_key_points : [blankPoint];
+  const entries = value?.dashboard_key_points ?? [];
+  const refEntries = entries.filter(isKeyPointRef);
+  const textPoints = entries.filter((entry): entry is DashboardKeyPoint => !isKeyPointRef(entry));
+  const points = textPoints.length ? textPoints : [blankPoint];
+  const withRefs = (next: DashboardKeyPoint[]) => [...next, ...refEntries];
 
   function changePoint(index: number, patch: Partial<DashboardKeyPoint>) {
-    onChange({ dashboard_key_points: points.map((point, i) => i === index ? { ...point, ...patch } : point) });
+    onChange({ dashboard_key_points: withRefs(points.map((point, i) => i === index ? { ...point, ...patch } : point)) });
   }
 
   return (
@@ -67,7 +78,19 @@ export function DashboardFocusContentFields({ value, onChange }: {
       </div>
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium">Das Wichtigste</legend>
-        <p className="text-xs text-muted-foreground">Markierte Stichpunkte erscheinen im Abgeordneten-Dashboard.</p>
+        <p className="text-xs text-muted-foreground">
+          Bis zu {maxDashboardKeyPoints} Stichpunkte oder Briefing-Markierungen erscheinen im Abgeordneten-Dashboard.
+        </p>
+        {refEntries.map(entry => (
+          <div key={entry.ref} className="flex items-center gap-2 rounded-md border bg-muted/30 px-2 py-1">
+            <span className="min-w-0 flex-1 break-words text-sm">{refLabels?.[entry.ref] ?? "Im Briefing markiert"}</span>
+            <span className="shrink-0 text-xs text-muted-foreground">Briefing</span>
+            <Button type="button" variant="ghost" size="icon" className="shrink-0" aria-label="Briefing-Markierung entfernen"
+              onClick={() => onChange({ dashboard_key_points: entries.filter(candidate => candidate !== entry) })}>
+              <X className="size-4" aria-hidden="true" />
+            </Button>
+          </div>
+        ))}
         {points.map((point, index) => (
           <div key={index} className="flex items-center gap-2">
             <input type="checkbox" className="size-4 shrink-0 accent-primary"
@@ -76,16 +99,172 @@ export function DashboardFocusContentFields({ value, onChange }: {
             <Input aria-label={`Stichpunkt ${index + 1}`} placeholder="Stichpunkt in aller Kürze"
               maxLength={maxDashboardKeyPointLength} value={point.text} onChange={event => changePoint(index, { text: event.target.value })} />
             <Button type="button" variant="ghost" size="icon" className="shrink-0" aria-label={`Stichpunkt ${index + 1} entfernen`}
-              disabled={points.length === 1 && !point.text} onClick={() => onChange({ dashboard_key_points: points.filter((_, i) => i !== index) })}>
+              disabled={points.length === 1 && !point.text}
+              onClick={() => onChange({ dashboard_key_points: withRefs(points.filter((_, i) => i !== index)) })}>
               <X className="size-4" aria-hidden="true" />
             </Button>
           </div>
         ))}
-        {points.length < maxDashboardKeyPoints && <Button type="button" variant="outline" size="sm"
-          onClick={() => onChange({ dashboard_key_points: [...points, blankPoint] })}>
+        {entries.length < maxDashboardKeyPoints && <Button type="button" variant="outline" size="sm"
+          onClick={() => onChange({ dashboard_key_points: withRefs([...points, blankPoint]) })}>
           Stichpunkt hinzufügen
         </Button>}
       </fieldset>
     </div>
+  );
+}
+
+/** Felder, die der gemeinsame Editor schreibt: ausschließlich Spalten am Termin. */
+export type DeputyFocusPatch = DashboardFocusContent & {
+  dashboard_focus?: string | null;
+  travel_minutes?: number | null;
+  dashboard_contact_id?: string | null;
+};
+
+/** Anzeigewerte dürfen roh aus der Datenbank kommen; der Editor normalisiert sie. */
+export type DeputyFocusValue = Omit<DeputyFocusPatch, "dashboard_dress_code" | "dashboard_key_points"> & {
+  dashboard_dress_code?: unknown;
+  dashboard_key_points?: unknown;
+};
+
+/**
+ * Gemeinsamer, optionaler Editor „Für den Abgeordneten“.
+ *
+ * Dieselben Felder und derselbe Datensatz in Terminanlage, Kalenderbearbeitung,
+ * Kurz- und Langbriefing: Er schreibt die Dashboard-Spalten des Termins, nicht
+ * preparation_data. `onSave` bleibt den Ansichten vorbehalten, die selbst
+ * speichern (Briefings); Anlage und Kalender übernehmen die Werte in ihren
+ * bestehenden Speichervorgang.
+ */
+export function DeputyFocusEditor({ value, onChange, onSave, saving = false, dirty = false, suggestions = [], statements = [], appointment, briefingReady = false, preparation }: {
+  value?: DeputyFocusValue;
+  onChange: (patch: Partial<DeputyFocusPatch>) => void;
+  onSave?: () => void | Promise<void>;
+  saving?: boolean;
+  dirty?: boolean;
+  suggestions?: FocusSuggestion[];
+  statements?: BriefingStatement[];
+  /** Termin der aktuellen Ansicht für die Live-Vorschau; ohne ihn keine Vorschau. */
+  appointment?: FocusPreviewAppointment | null;
+  briefingReady?: boolean;
+  preparation?: FocusPreparationData | null;
+}) {
+  const points = readDashboardKeyPoints(value?.dashboard_key_points);
+  const content: DashboardFocusContent = {
+    dashboard_contribution: value?.dashboard_contribution ?? null,
+    dashboard_contribution_minutes: value?.dashboard_contribution_minutes ?? null,
+    dashboard_dress_code: dressCodeOptions.find(option => option === value?.dashboard_dress_code) ?? null,
+    dashboard_key_points: points,
+  };
+  const filled = Boolean(content.dashboard_contribution?.trim() || content.dashboard_dress_code
+    || points.some(entry => !isKeyPointRef(entry) && entry.text.trim()) || value?.travel_minutes || value?.dashboard_contact_id
+    || (value?.dashboard_focus && value.dashboard_focus !== "auto"));
+  const [open, setOpen] = useState(filled);
+  const current: DeputyFocusData = {
+    dashboard_contact_id: value?.dashboard_contact_id ?? null,
+    dashboard_contribution: value?.dashboard_contribution ?? null,
+    dashboard_contribution_minutes: value?.dashboard_contribution_minutes ?? null,
+    travel_minutes: value?.travel_minutes ?? null,
+  };
+  const selectedRefs = new Set(points.filter(isKeyPointRef).map(entry => entry.ref));
+  const atLimit = points.length >= maxDashboardKeyPoints;
+  const refLabels = statements.length
+    ? Object.fromEntries(statements.map(statement => [statement.ref, statement.text]))
+    : undefined;
+  const openSuggestions = suggestions.filter(suggestion => !isFocusTargetFilled(current, suggestion.target));
+  const applySuggestion = (suggestion: FocusSuggestion) => {
+    onChange(suggestion.target === "dashboard_contact_id" ? { dashboard_contact_id: String(suggestion.value) }
+      : suggestion.target === "dashboard_contribution" ? { dashboard_contribution: String(suggestion.value) }
+        : suggestion.target === "dashboard_contribution_minutes" ? { dashboard_contribution_minutes: Number(suggestion.value) }
+          : { travel_minutes: Number(suggestion.value) });
+  };
+
+  return (
+    <Collapsible open={open} onOpenChange={setOpen} className="rounded-xl border bg-muted/20">
+      <CollapsibleTrigger asChild>
+        <button type="button" className="flex w-full items-start justify-between gap-3 p-3 text-left">
+          <span className="min-w-0">
+            <span className="block text-sm font-medium">Für den Abgeordneten</span>
+            <span className="block text-xs text-muted-foreground">
+              Optional: Was in „Als Nächstes“ erscheint. Dieselben Angaben am Termin gelten in Kalender, Kurz- und Langbriefing.
+            </span>
+          </span>
+          <ChevronDown aria-hidden="true" className={cn("mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
+        </button>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="space-y-4 border-t p-3">
+        {openSuggestions.length > 0 && <div className="space-y-2 rounded-lg border border-dashed bg-background p-3">
+          <div>
+            <p className="text-sm font-medium">Vorschläge aus Termin und Briefing</p>
+            <p className="text-xs text-muted-foreground">Nur eindeutige Quellen; ausgefüllte Angaben bleiben unverändert.</p>
+          </div>
+          <ul className="space-y-2">
+            {openSuggestions.map(suggestion => (
+              <li key={suggestion.target} className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-sm"><span className="font-medium">{suggestion.title}:</span> {suggestion.display}</p>
+                  <p className="text-xs text-muted-foreground">{suggestion.source}</p>
+                </div>
+                <Button type="button" size="sm" variant="outline" onClick={() => applySuggestion(suggestion)}>
+                  Übernehmen
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="space-y-1 text-sm">
+            <span>Darstellung in „Als Nächstes“</span>
+            <select className={selectClass} value={value?.dashboard_focus ?? "auto"}
+              onChange={event => onChange({ dashboard_focus: event.target.value === "auto" ? null : event.target.value })}>
+              {focusModes.map(mode => <option key={mode} value={mode}>{focusModeLabels[mode]}</option>)}
+            </select>
+          </label>
+          <label className="space-y-1 text-sm">
+            <span>Fahrtzeit in Minuten</span>
+            <Input type="number" min={1} max={1440} step={1} value={value?.travel_minutes ?? ""}
+              onChange={event => {
+                const minutes = event.target.valueAsNumber;
+                if (event.target.value === "" || Number.isInteger(minutes) && minutes >= 1 && minutes <= 1440) {
+                  onChange({ travel_minutes: event.target.value === "" ? null : minutes });
+                }
+              }} />
+            <span className="block text-xs text-muted-foreground">
+              Für die Abfahrt kommen 5 Minuten Puffer dazu; ohne Angabe gilt die Fahrtzeit aus dem Briefing.
+            </span>
+          </label>
+        </div>
+        <DashboardFocusContentFields value={content} onChange={onChange} refLabels={refLabels} />
+        {statements.length > 0 && <fieldset className="space-y-2 rounded-lg border bg-background p-3">
+          <legend className="text-sm font-medium">Aussagen aus dem Briefing markieren</legend>
+          <p className="text-xs text-muted-foreground">
+            {selectedRefs.size}/{maxDashboardKeyPoints} markiert. Markiertes erscheint erst mit der Freigabe des Briefings
+            im Dashboard und wird aus dem Briefing gelesen – es entsteht keine Textkopie.
+          </p>
+          {[...new Set(statements.map(statement => statement.group))].map(group => (
+            <div key={group} className="space-y-1">
+              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{group}</p>
+              {statements.filter(statement => statement.group === group).map(statement => (
+                <label key={statement.ref} className="flex items-start gap-2 text-sm">
+                  <input type="checkbox" className="mt-1 size-4 shrink-0 accent-primary"
+                    checked={selectedRefs.has(statement.ref)}
+                    disabled={!selectedRefs.has(statement.ref) && atLimit}
+                    onChange={() => onChange({ dashboard_key_points: toggleBriefingKeyPoint(points, statement.ref) })} />
+                  <span className="min-w-0 break-words">{statement.text}</span>
+                </label>
+              ))}
+            </div>
+          ))}
+        </fieldset>}
+        <DashboardContactField value={value?.dashboard_contact_id} onChange={contactId => onChange({ dashboard_contact_id: contactId })} />
+        {appointment && <DeputyFocusPreview value={value} appointment={appointment} briefingReady={briefingReady}
+          preparation={preparation} statements={statements} />}
+        {onSave && <div className="flex justify-end">
+          <Button type="button" size="sm" onClick={() => void onSave()} disabled={!dirty || saving}>
+            {saving ? "Speichern…" : "Für den Abgeordneten speichern"}
+          </Button>
+        </div>}
+      </CollapsibleContent>
+    </Collapsible>
   );
 }

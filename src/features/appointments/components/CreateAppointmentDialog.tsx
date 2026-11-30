@@ -1,4 +1,5 @@
-import { focusModes, focusModeLabels } from "@/features/appointments/dashboardFocus";
+import { focusModes } from "@/features/appointments/dashboardFocus";
+import { focusSuggestions } from "@/features/appointments/focusSuggestions";
 import { Calendar, Clock, MapPin, Users, Save, Plus, X, ChevronDown, Tag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,8 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { AppointmentPollCreator } from "@/components/poll/AppointmentPollCreator";
 import { AppointmentFileUpload } from "@/components/appointments/AppointmentFileUpload";
-import { DashboardFocusContentFields } from "./DashboardFocusContentFields";
-import { DashboardContactField } from "./DashboardContactField";
+import { DeputyFocusEditor } from "./DashboardFocusContentFields";
 import { ContactSelector } from "@/features/contacts/components/ContactSelector";
 import { GuestManager } from "@/features/appointments/components/GuestManager";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -54,6 +54,28 @@ interface CreateAppointmentDialogProps {
 
 export const CreateAppointmentDialog = ({ open, onOpenChange }: CreateAppointmentDialogProps) => {
   const hook = useCreateAppointment(open, onOpenChange);
+  const dashboardFocus = hook.form.watch("dashboard_focus");
+  const travelMinutes = hook.form.watch("travel_minutes");
+  const dashboardContactId = hook.form.watch("dashboard_contact_id");
+  const dashboardContent = hook.form.watch("dashboard_content");
+  const previewStartDate = hook.form.watch("start_date");
+  const previewStartTime = hook.form.watch("start_time");
+  const previewTitle = hook.form.watch("title");
+  const previewLocation = hook.form.watch("location");
+  const previewCategory = hook.form.watch("category");
+  const previewStart = previewStartDate ? new Date(`${previewStartDate}T${previewStartTime || "09:00"}:00`) : null;
+  const focusProposals = focusSuggestions({
+    linkedContacts: hook.selectedContacts.map(contact => ({
+      id: contact.id,
+      name: contact.name ?? [contact.first_name, contact.last_name].filter(Boolean).join(" ").trim(),
+    })),
+    current: {
+      dashboard_contact_id: dashboardContactId ?? null,
+      dashboard_contribution: dashboardContent?.dashboard_contribution ?? null,
+      dashboard_contribution_minutes: dashboardContent?.dashboard_contribution_minutes ?? null,
+      travel_minutes: travelMinutes ?? null,
+    },
+  });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -86,35 +108,33 @@ export const CreateAppointmentDialog = ({ open, onOpenChange }: CreateAppointmen
                   <FormField control={hook.form.control} name="reminder_minutes" render={({ field }) => (<FormItem><FormLabel>Erinnerung (Minuten)</FormLabel><FormControl><Select value={field.value?.toString()} onValueChange={(v) => field.onChange(parseInt(v))}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="0">Keine Erinnerung</SelectItem><SelectItem value="5">5 Minuten</SelectItem><SelectItem value="15">15 Minuten</SelectItem><SelectItem value="30">30 Minuten</SelectItem><SelectItem value="60">1 Stunde</SelectItem><SelectItem value="1440">1 Tag</SelectItem></SelectContent></Select></FormControl><FormMessage /></FormItem>)} />
                 </div>
 
-                {!hook.isAllDay && <div className="grid gap-4 sm:grid-cols-2">
-                  <FormField control={hook.form.control} name="dashboard_focus" render={({ field }) => (
-                    <FormItem><FormLabel>Darstellung in „Als Nächstes“</FormLabel>
-                      <Select value={field.value} onValueChange={field.onChange}>
-                        <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
-                        <SelectContent>{focusModes.map(mode => <SelectItem key={mode} value={mode}>{focusModeLabels[mode]}</SelectItem>)}</SelectContent>
-                      </Select><FormMessage />
-                    </FormItem>
-                  )} />
-                  <FormField control={hook.form.control} name="travel_minutes" render={({ field }) => (
-                    <FormItem><FormLabel>Fahrtzeit in Minuten</FormLabel>
-                      <FormControl><Input type="number" min={1} max={1440} step={1} value={field.value ?? ""}
-                        onChange={event => field.onChange(event.target.value === "" ? undefined : event.target.valueAsNumber)} /></FormControl>
-                      <FormDescription>Optional. Für die Abfahrt kommen 5 Minuten Puffer dazu.</FormDescription><FormMessage />
-                    </FormItem>
-                  )} />
-                  <FormField control={hook.form.control} name="dashboard_content" render={({ field }) => (
-                    <FormItem className="sm:col-span-2">
-                      <DashboardFocusContentFields value={field.value} onChange={patch => field.onChange({ ...field.value, ...patch })} />
-                      <FormMessage />
-                    </FormItem>
-                  )} />
-                  <FormField control={hook.form.control} name="dashboard_contact_id" render={({ field }) => (
-                    <FormItem className="sm:col-span-2">
-                      <DashboardContactField value={field.value} onChange={field.onChange} />
-                      <FormMessage />
-                    </FormItem>
-                  )} />
-                </div>}
+                {!hook.isAllDay && <FormField control={hook.form.control} name="dashboard_content" render={({ field }) => (
+                  <FormItem>
+                    <DeputyFocusEditor
+                      value={{
+                        ...field.value,
+                        dashboard_focus: dashboardFocus,
+                        travel_minutes: travelMinutes ?? null,
+                        dashboard_contact_id: dashboardContactId ?? null,
+                      }}
+                      suggestions={focusProposals}
+                      appointment={previewStart && !Number.isNaN(previewStart.getTime()) ? {
+                        title: previewTitle ?? "", start_time: previewStart.toISOString(), end_time: null,
+                        location: previewLocation || null, category: previewCategory || null, is_all_day: false,
+                      } : null}
+                      onChange={patch => {
+                        const { dashboard_focus, travel_minutes, dashboard_contact_id, ...content } = patch;
+                        if (Object.keys(content).length > 0) {
+                          hook.form.setValue("dashboard_content", { ...field.value, ...content } as typeof field.value, { shouldDirty: true });
+                        }
+                        if ("dashboard_focus" in patch) hook.form.setValue("dashboard_focus", (dashboard_focus ?? "auto") as (typeof focusModes)[number], { shouldDirty: true });
+                        if ("travel_minutes" in patch) hook.form.setValue("travel_minutes", travel_minutes ?? undefined, { shouldDirty: true });
+                        if ("dashboard_contact_id" in patch) hook.form.setValue("dashboard_contact_id", dashboard_contact_id ?? null, { shouldDirty: true });
+                      }}
+                    />
+                    <FormMessage />
+                  </FormItem>
+                )} />}
 
                 <BriefingChoiceBlock hook={hook} />
 
