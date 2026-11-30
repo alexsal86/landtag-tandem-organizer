@@ -63,8 +63,10 @@ export type TriageItem = {
   next_action_assignee_id?: string | null;
   owner_user_id?: string | null;
   intake_payload?: { assignee_ids?: string[] } | null;
-  /** Letzte Änderung am Vorgang; Grundlage für die Wartezeit ohne gespeicherte Frist. */
-  updated_at?: string | null;
+  /** Beginn der aktuellen Zuständigkeit; Grundlage der tatsächlichen Wartezeit. */
+  ball_since?: string | null;
+  /** Anlage des Vorgangs; Ausgangspunkt, wenn kein Zuständigkeitswechsel belegt ist. */
+  created_at?: string | null;
 };
 
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
@@ -77,12 +79,22 @@ export function daysUntilNextAction(item: TriageItem, now: Date = new Date()): n
   return Math.round((startOfDay(due) - startOfDay(now)) / 86_400_000);
 }
 
-/** Kalendertage seit der letzten Änderung – die bisherige Wartezeit auf eine Antwort. */
+/**
+ * Beginn der tatsächlichen Wartezeit: der letzte Wechsel der Zuständigkeit, sonst die
+ * Anlage des Vorgangs. Eine spätere Sachbearbeitung (`updated_at`) setzt sie nicht zurück,
+ * weil sonst jede Notiz ein seit Wochen wartendes Nachfassen wieder auf null setzen würde.
+ */
+export function caseWaitingSince(item: Pick<TriageItem, "ball_since" | "created_at">): string | null {
+  return item.ball_since ?? item.created_at ?? null;
+}
+
+/** Kalendertage seit Beginn der Wartezeit auf eine Antwort. */
 export function daysWaitingForReply(item: TriageItem, now: Date = new Date()): number | null {
-  if (!item.updated_at) return null;
-  const since = new Date(item.updated_at);
-  if (Number.isNaN(since.getTime())) return null;
-  return Math.max(0, Math.round((startOfDay(now) - startOfDay(since)) / 86_400_000));
+  const since = caseWaitingSince(item);
+  if (!since) return null;
+  const started = new Date(since);
+  if (Number.isNaN(started.getTime())) return null;
+  return Math.max(0, Math.round((startOfDay(now) - startOfDay(started)) / 86_400_000));
 }
 
 /**

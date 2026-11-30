@@ -8,6 +8,7 @@ type ClarificationTaskRow = {
   id: string;
   title: string;
   created_at: string | null;
+  ball_handed_at?: string | null;
   ball_owner: string | null;
   ball_assignee_id: string | null;
   assigned_to: string | null;
@@ -31,14 +32,14 @@ export function useTodayPriorityClarifications(tenantId?: string) {
     queryFn: async (): Promise<{ tasks: ClarificationTask[]; cases: ClarificationCase[] }> => {
       const [tasks, cases] = await Promise.all([
         supabase.from("tasks")
-          .select("id, title, created_at, ball_owner, ball_assignee_id, assigned_to, task_assignees!left(user_id)")
+          .select("id, title, created_at, ball_handed_at, ball_owner, ball_assignee_id, assigned_to, task_assignees!left(user_id)")
           .eq("tenant_id", tenantId!)
           .not("status", "in", "(completed,archived,cancelled,canceled)")
           .is("ball_assignee_id", null)
           .is("assigned_to", null)
           .limit(100),
         supabase.from("case_items")
-          .select("id, subject, status, created_at")
+          .select("id, subject, status, created_at, ball_since")
           .eq("tenant_id", tenantId!)
           .not("status", "in", "(erledigt,archiviert)")
           .is("owner_user_id", null)
@@ -51,7 +52,8 @@ export function useTodayPriorityClarifications(tenantId?: string) {
 
       const unassigned = ((tasks.data ?? []) as unknown as ClarificationTaskRow[])
         .filter(row => getTaskAssigneeIds(row).length === 0 && (row.ball_owner ?? "office") !== "external")
-        .map(row => ({ id: row.id, title: row.title, created_at: row.created_at }));
+        .map(row => ({ id: row.id, title: row.title, created_at: row.created_at,
+          ball_handed_at: row.ball_handed_at ?? null }));
       return { tasks: unassigned, cases: (cases.data ?? []) as ClarificationCaseRow[] };
     },
   });

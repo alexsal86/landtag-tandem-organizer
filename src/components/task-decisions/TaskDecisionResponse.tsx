@@ -12,9 +12,9 @@ import { DecisionFileUpload } from "./DecisionFileUpload";
 import SimpleRichTextEditor from "@/components/ui/SimpleRichTextEditor";
 import { RichTextDisplay } from "@/components/ui/RichTextDisplay";
 import { ResponseOption, getColorClasses, getDefaultOptions } from "@/lib/decisionTemplates";
-import { LETTER_NOTIFICATION_TYPES } from '@/utils/letterNotificationTypes';
 import { notify } from "@/lib/notify";
 import { getDecisionRecommendationStyle } from "./recommendationStyle";
+import { letterApprovalLetterId } from '@/features/publishing/todaySteps';
 
 interface ResponseSubmitMeta {
   responseType: string;
@@ -299,60 +299,60 @@ export const TaskDecisionResponse = ({
 
       // Auto-update letter status when responding to a Brief freigeben decision
       try {
-        const { data: decisionData } = await supabase
-          .from('task_decisions')
-          .select('title, description, created_by, tenant_id')
+        // Explizite Spalten statt select('*'); letter_id fehlt noch in den
+        // generierten Typen, deshalb der lokale Vertrag.
+        const decisionQuery = supabase.from('task_decisions') as unknown as {
+          select: (columns: string) => {
+            eq: (column: string, value: string) => {
+              single: () => Promise<{ data: {
+                title: string; description: string | null; created_by: string;
+                tenant_id: string | null; letter_id: string | null;
+              } | null }>;
+            };
+          };
+        };
+        const { data: decisionRow } = await decisionQuery
+          .select('title, description, created_by, tenant_id, letter_id')
           .eq('id', decisionId)
           .single();
 
-        if (decisionData?.title?.startsWith('Brief freigeben:')) {
-          const desc = decisionData.description || '';
-          const letterIdLine = desc.split('\n').find((l: string) => l.startsWith('letter_approval_letter_id:'));
-          const letterId = letterIdLine ? letterIdLine.slice('letter_approval_letter_id:'.length).trim() : null;
+        // Der Briefbezug steht als stabile Spalte an der Entscheidung; der alte
+        // Marker bleibt nur als Rückfall für noch nicht nachgezogene Datensätze.
+        const letterId = decisionRow?.letter_id ?? letterApprovalLetterId(decisionRow?.description);
 
-          if (letterId) {
-            const now = new Date().toISOString();
-            const currentUser = (await supabase.auth.getUser()).data.user;
-            const letterTitle = decisionData.title.replace(/^Brief freigeben:\s*/i, '');
+        if (letterId && decisionRow) {
+          const currentUser = (await supabase.auth.getUser()).data.user;
 
-            if (responseType === 'approve') {
-              await supabase
-                .from('letters')
-                .update({ status: 'approved', approved_at: now, approved_by: currentUser?.id, updated_at: now })
-                .eq('id', letterId);
-
-              if (decisionData.tenant_id) {
-                const { createLetterSendTask } = await import('@/utils/letterWorkflowActions');
-                await createLetterSendTask(letterTitle, decisionData.created_by, currentUser?.id || '', decisionData.tenant_id);
-              }
-
-              // Notify letter creator about approval
-              if (decisionData.tenant_id) {
-                await supabase.rpc('create_tenant_notification', {
-                  user_id_param: decisionData.created_by,
-                  tenant_id_param: decisionData.tenant_id,
-                  type_name: LETTER_NOTIFICATION_TYPES.REVIEW_COMPLETED,
-                  title_param: 'Brief freigegeben',
-                  message_param: `Der Brief "${letterTitle}" wurde freigegeben.`,
-                  data_param: JSON.stringify({ letter_id: letterId, letter_title: letterTitle }),
-                  priority_param: 'high',
-                });
-              }
-            } else if (responseType === 'reject') {
-              // Rückgabe und Benachrichtigung laufen serverseitig über das RPC mit
-              // Rollenprüfung; die Begründung wird direkt am Brief gespeichert.
-              const { returnLetterForRevision } = await import('@/services/letterWorkflow');
-              await returnLetterForRevision({
-                letterId,
-                from: 'pending_approval',
-                userId: currentUser?.id || '',
-                reason: comment?.trim() || 'Zurückgewiesen ohne Begründung.',
+          if (responseType === 'approve') {
+            // Freigabe, Benachrichtigung und Versandaufgabe laufen in einem
+            // serverseitigen, idempotenten Schritt. Die Antwort selbst ist oben
+            // bereits gespeichert und wird dort geprüft.
+            const callRecordApproval = (supabase.rpc as unknown as (
+              fn: string,
+              args?: Record<string, unknown>,
+            ) => Promise<{ data: unknown; error: { message?: string } | null }>).bind(supabase);
+            const { error: approvalError } = await callRecordApproval('record_letter_approval', { _decision_id: decisionId });
+            if (approvalError) {
+              debugConsole.error('Error recording letter approval:', approvalError);
+              notify.error('Brief konnte nicht freigegeben werden', {
+                description: approvalError.message || 'Serverseitige Freigabe fehlgeschlagen.',
               });
+            }
+          } else if (responseType === 'reject') {
+            // Rückgabe und Benachrichtigung laufen serverseitig über das RPC mit
+            // Rollenprüfung; die Begründung wird direkt am Brief gespeichert.
+            const { returnLetterForRevision } = await import('@/services/letterWorkflow');
+            await returnLetterForRevision({
+              letterId,
+              from: 'pending_approval',
+              userId: currentUser?.id || '',
+              reason: comment?.trim() || 'Zurückgewiesen ohne Begründung.',
+            });
 
-              if (decisionData.tenant_id) {
-                const { createLetterRevisionTask } = await import('@/utils/letterWorkflowActions');
-                await createLetterRevisionTask(letterTitle, comment || '', decisionData.created_by, currentUser?.id || '', decisionData.tenant_id);
-              }
+            if (decisionRow.tenant_id) {
+              const { createLetterRevisionTask } = await import('@/utils/letterWorkflowActions');
+              const letterTitle = decisionRow.title.replace(/^Brief freigeben:\s*/i, '');
+              await createLetterRevisionTask(letterTitle, comment || '', decisionRow.created_by, currentUser?.id || '', decisionRow.tenant_id);
             }
           }
         }

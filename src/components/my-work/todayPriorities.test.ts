@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTodayPriorities, compareTodayPriorities, readPriorityDeadline, selectTodayPriorities, taskRecommendation } from "./todayPriorities";
+import { buildTodayPriorities, compareTodayPriorities, readPriorityDeadline, selectTodayPriorities, taskRecommendation, type TodayPriority } from "./todayPriorities";
 import type { MyWorkTask } from "@/hooks/useMyWorkTasksData";
 import type { DebriefReport } from "@/features/appointments/briefing/officeDebriefInbox";
 import type { AppointmentRequest } from "@/features/appointment-requests/logic";
@@ -178,6 +178,22 @@ describe("Heute zuerst", () => {
     expect(flagged[0]).toMatchObject({ rank: 4, due: undefined, reason: "Als wichtig markiert · ohne Frist" });
   });
 
+  it("ordnet Entscheidung, Aufgabe, Vorbereitung und Zusage mit gleicher Frist gleich ein", () => {
+    const due = "2026-11-27";
+    const preparation = { id: "vorbereitung", title: "Ausschuss", start_time: `${due}T10:00:00+01:00`,
+      briefing_due_at: null, briefing_assignee_id: "me", briefing_status: "assigned", briefing_depth: "compact" };
+    const entries = buildTodayPriorities({
+      tasks: [task("aufgabe", { due_date: due })],
+      decisions: [{ ...decision, id: "entscheidung", response_deadline: due }],
+      briefings: [preparation],
+      reports: [{ ...report, id: "zusage", promise: "Unterlagen schicken", due_on: due }],
+    }, context);
+    const byId = new Map(entries.map(entry => [entry.id, entry]));
+    for (const id of ["task:aufgabe", "decision:entscheidung", "briefing:vorbereitung", "report:zusage"]) {
+      expect(byId.get(id)).toMatchObject({ rank: 4, group: "additional", due: { day: due } });
+    }
+  });
+
   it("zeigt Zuständigkeitslücken nur der Büroleitung und je Sachverhalt einmal", () => {
     const sources = {
       clarificationTasks: [{ id: "offen", title: "Ohne Zuständigkeit", created_at: "2026-11-20T09:00:00+01:00" }],
@@ -197,6 +213,43 @@ describe("Heute zuerst", () => {
       { id: "fall", title: "Frist", type: "case", dueDate: "2026-11-26", personalAction: true, canSnooze: true },
     ] }, { ...context, canClarifyResponsibilities: true });
     expect(covered.map(entry => entry.id)).toEqual(["deadline:case:fall", "clarify:task:offen"]);
+  });
+
+  it("datiert die Wartezeit ab dem aktuellen Handlungsschritt bzw. der aktuellen Zuständigkeit", () => {
+    const handed = buildTodayPriorities({ tasks: [task("uebergeben", {
+      created_at: "2026-10-01T09:00:00+02:00", ball_handed_by: "kollege",
+      ball_handed_at: "2026-11-25T15:00:00+01:00", next_action: "Prüfen", next_action_due: "2026-11-27",
+    })] }, context)[0];
+    expect(handed.since).toBe("2026-11-25T15:00:00+01:00");
+
+    // Ohne Übergabe ist die Anlage der tatsächliche Beginn; ein Anstupser verschiebt ihn nicht.
+    const created = buildTodayPriorities({ tasks: [task("angelegt", {
+      created_at: "2026-11-20T09:00:00+01:00", nudged_at: "2026-11-26T08:00:00+01:00",
+    })] }, context)[0];
+    expect(created.since).toBe("2026-11-20T09:00:00+01:00");
+
+    // Auch der Fristenkonflikt einer Wiedervorlage datiert ab der aktuellen Zuständigkeit.
+    const conflict = buildTodayPriorities({ tasks: [task("konflikt", {
+      created_at: "2026-10-01T09:00:00+02:00", ball_handed_at: "2026-11-24T15:00:00+01:00",
+      ball_handed_by: "kollege", stafette_resume_on: "2026-12-03", due_date: "2026-11-26",
+    })] }, context)[0];
+    expect(conflict).toMatchObject({ type: "Konflikt", since: "2026-11-24T15:00:00+01:00" });
+  });
+
+  it("beginnt die Wartezeit einer Zuständigkeitslücke nicht mit der Anlage", () => {
+    const entries = buildTodayPriorities({
+      clarificationTasks: [{ id: "t", title: "Ohne Zuständigkeit",
+        created_at: "2026-10-01T09:00:00+02:00", ball_handed_at: "2026-11-24T09:00:00+01:00" }],
+      clarificationCases: [{ id: "c", subject: "Bürgeranfrage", status: "in_klaerung",
+        created_at: "2026-10-01T09:00:00+02:00", ball_since: "2026-11-23T09:00:00+01:00" }],
+    }, { ...context, canClarifyResponsibilities: true });
+    const since = new Map(entries.map(entry => [entry.id, entry.since]));
+    expect(since.get("clarify:task:t")).toBe("2026-11-24T09:00:00+01:00");
+    expect(since.get("clarify:case:c")).toBe("2026-11-23T09:00:00+01:00");
+    // Ohne Wechsel bleibt die Anlage der Beginn.
+    const [fresh] = buildTodayPriorities({ clarificationTasks: [{ id: "neu", title: "Ohne",
+      created_at: "2026-11-20T09:00:00+01:00" }] }, { ...context, canClarifyResponsibilities: true });
+    expect(fresh.since).toBe("2026-11-20T09:00:00+01:00");
   });
 
   it("macht Terminänderungen zur persönlichen Vorbereitungshandlung", () => {
@@ -333,6 +386,13 @@ describe("Heute zuerst", () => {
     expect(entry).toMatchObject({ id: "decision:ergebnis", type: "Umsetzung", rank: 4,
       reason: "Ergebnis liegt vor · Aufgabe aus der Entscheidung erstellen" });
     expect(entry.due).toBeUndefined();
+    // Der Umsetzungsschritt datiert ab der letzten Antwort, nicht ab der Anlage der Entscheidung.
+    const answered = { ...own, created_at: "2026-10-01T09:00:00+02:00", participants: [{
+      id: "p1", user_id: "kollege", responses: [
+        { id: "r1", response_type: "yes", comment: null, creator_response: null, created_at: "2026-11-18T09:00:00+01:00" },
+        { id: "r2", response_type: "yes", comment: null, creator_response: null, created_at: "2026-11-24T15:00:00+01:00" },
+      ] }] };
+    expect(buildTodayPriorities({ decisions: [answered] }, context)[0].since).toBe("2026-11-24T15:00:00+01:00");
     expect(buildTodayPriorities({ decisions: [{ ...own, hasFollowUpTask: true }] }, context)).toEqual([]);
     expect(buildTodayPriorities({ decisions: [{ ...own, task_id: "task" }] }, context)).toEqual([]);
     expect(buildTodayPriorities({ decisions: [{ ...own, decisive: false }] }, context)).toEqual([]);
@@ -503,6 +563,194 @@ describe("Heute zuerst", () => {
     expect(collapsed.hiddenUrgentCount).toBe(Math.max(0, count - 7));
     const expanded = selectTodayPriorities(list, true);
     expect([...expanded.today, ...expanded.additional]).toEqual(list);
+  });
+
+  it("sichert bevorstehenden Terminen einen sichtbaren Platz vor älteren Wiedervorlagen", () => {
+    const notes = Array.from({ length: 8 }, (_, index) => ({
+      id: `note-${index}`, title: `Wiedervorlage ${index}`, type: "note",
+      dueDate: "2026-11-20", personalAction: true, canSnooze: true,
+    }));
+    const appointment = { id: "termin", title: "Ausschuss", start_time: "2026-11-27T10:00:00+01:00",
+      briefing_due_at: null, briefing_assignee_id: "me", briefing_status: "assigned", briefing_depth: "compact" };
+    const promise = { ...report, id: "zusage", promise: "Unterlagen schicken", due_on: "2026-11-27" };
+    const entries = buildTodayPriorities({ deadlines: notes, briefings: [appointment], reports: [promise] }, context);
+    expect(entries.find(entry => entry.id === "briefing:termin")?.timeCritical).toBe(true);
+    expect(entries.find(entry => entry.id === "report:zusage")?.timeCritical).toBe(true);
+    expect(entries.find(entry => entry.id === "deadline:note:note-0")?.timeCritical).toBeUndefined();
+
+    const selection = selectTodayPriorities(entries);
+    expect([...selection.today, ...selection.additional]).toHaveLength(7);
+    expect(selection.additional.map(entry => entry.id)).toEqual(expect.arrayContaining(["briefing:termin", "report:zusage"]));
+    expect(selection.today).toHaveLength(5);
+    expect(selection.hiddenUrgentCount).toBe(3);
+  });
+
+  it("respektiert Wiedervorlage und Snooze, macht aber einen Konflikt mit naher Endfrist sichtbar", () => {
+    const hold = { next_action: "Unterlagen prüfen", stafette_resume_on: "2026-11-27" };
+    const build = (id: string, due_date: string) => buildTodayPriorities({ tasks: [task(id, { ...hold, due_date })] }, context);
+
+    // Ferne Endfrist: Die Wiedervorlage bleibt respektiert, es entsteht kein Eintrag.
+    expect(build("fern", "2026-12-20")).toEqual([]);
+    // Heute fällig, überfällig und bis übermorgen: derselbe Konflikt, im Fristband der Frist.
+    const dueToday = build("heute", "2026-11-26");
+    expect(dueToday).toHaveLength(1);
+    expect(dueToday[0]).toMatchObject({ id: "task:heute", type: "Konflikt", rank: 0, group: "today" });
+    expect(dueToday[0].reason).toBe("Wiedervorlage 27.11. · Endfrist heute");
+    expect(dueToday[0].due?.day).toBe("2026-11-26");
+    expect(dueToday[0].personalStep).toBeFalsy();
+    expect(build("ueberfaellig", "2026-11-20")[0].reason).toContain("Endfrist überfällig");
+    const soon = build("bald", "2026-11-28");
+    expect(soon[0]).toMatchObject({ type: "Konflikt", rank: 4, group: "additional", timeCritical: true });
+
+    // Ein Snooze wird genauso respektiert und derselbe Konflikt sichtbar.
+    const snoozed = buildTodayPriorities({ tasks: [task("snooze", { due_date: "2026-11-26" })] },
+      { ...context, snoozes: { snooze: "2026-11-29T09:00:00+01:00" } });
+    expect(snoozed[0]).toMatchObject({ type: "Konflikt", rank: 0 });
+    expect(snoozed[0].reason).toBe("Wiedervorlage 29.11. · Endfrist heute");
+  });
+
+  it("verdeckt eine heute fällige Schrittfrist nicht hinter einer Wiedervorlage", () => {
+    const snoozed = buildTodayPriorities({ tasks: [task("schritt", {
+      next_action: "Unterlagen prüfen", next_action_due: "2026-11-26",
+    })] }, { ...context, snoozes: { schritt: "2026-12-03T09:00:00+01:00" } });
+    expect(snoozed).toHaveLength(1);
+    expect(snoozed[0]).toMatchObject({ id: "task:schritt", type: "Konflikt", rank: 0,
+      due: { day: "2026-11-26", label: "Schrittfrist" } });
+    expect(snoozed[0].reason).toBe("Wiedervorlage 03.12. · Schrittfrist heute");
+
+    const overdue = buildTodayPriorities({ tasks: [task("alt", {
+      next_action: "Prüfen", next_action_due: "2026-11-20",
+    })] }, { ...context, snoozes: { alt: "2026-12-03T09:00:00+01:00" } });
+    expect(overdue[0].type).toBe("Konflikt");
+    expect(overdue[0].reason).toContain("Schrittfrist überfällig");
+
+    // Eine erst morgen fällige Schrittfrist ist der Grund der Wiedervorlage, kein Widerspruch.
+    expect(buildTodayPriorities({ tasks: [task("morgen", {
+      next_action: "Prüfen", next_action_due: "2026-11-27", stafette_resume_on: "2026-11-27",
+    })] }, context)).toEqual([]);
+  });
+
+  it("hält einen seit Tagen offenen eigenen Handlungsschritt unter den sieben sichtbaren Empfehlungen", () => {
+    const deadlines = Array.from({ length: 8 }, (_, index) => ({
+      id: `frist-${index}`, title: `Frist ${index}`, type: "case",
+      dueDate: "2026-11-26", personalAction: true, canSnooze: true,
+    }));
+    const stalledStep = (id: string, created_at: string) => task(id, { created_at, next_action: "Unterlagen prüfen" });
+    const entries = buildTodayPriorities({ deadlines, tasks: [
+      stalledStep("alt", "2026-11-20T09:00:00+01:00"),
+      stalledStep("frisch", "2026-11-26T09:00:00+01:00"),
+    ] }, context);
+    expect(entries.find(entry => entry.id === "task:alt")?.personalStep).toBe(true);
+    expect(entries.find(entry => entry.id === "task:frisch")?.personalStep).toBe(true);
+    // Ein Schritt ohne festgelegten nächsten Schritt bleibt eine reine Zuweisung.
+    expect(buildTodayPriorities({ tasks: [task("ohne-schritt", { created_at: "2026-11-20T09:00:00+01:00" })] }, context)[0].personalStep)
+      .toBe(false);
+
+    const selection = selectTodayPriorities(entries, false, now);
+    const visible = [...selection.today, ...selection.additional];
+    expect(visible).toHaveLength(7);
+    expect(visible.map(entry => entry.id)).toContain("task:alt");
+    expect(visible.map(entry => entry.id)).not.toContain("task:frisch");
+    // Der Schritt bleibt ein zusätzlicher Handlungsschritt ohne erfundene Frist und ohne Rangwechsel.
+    expect(visible.find(entry => entry.id === "task:alt")).toMatchObject({
+      rank: 7, group: "additional", personalStep: true,
+    });
+    expect(visible.find(entry => entry.id === "task:alt")?.due).toBeUndefined();
+    expect(selection.hiddenUrgentCount).toBe(2);
+    expect(selection.totalCount).toBe(10);
+  });
+
+  it("berücksichtigt länger ausbleibenden Fortschritt gestuft, ohne alle alten Schritte hochzustufen", () => {
+    const deadlines = Array.from({ length: 8 }, (_, index) => ({
+      id: `frist-${index}`, title: `Frist ${index}`, type: "case",
+      dueDate: "2026-11-26", personalAction: true, canSnooze: true,
+    }));
+    const step = (id: string, created_at: string) => task(id, { created_at, next_action: "Unterlagen prüfen" });
+    const visibleIds = (tasks: MyWorkTask[]) => {
+      const selection = selectTodayPriorities(buildTodayPriorities({ deadlines, tasks }, context), false, now);
+      return [...selection.today, ...selection.additional];
+    };
+
+    // Zwei Schritte mit deutlich langem Stillstand belegen zwei der sieben Plätze.
+    const long = visibleIds([step("seit-acht", "2026-11-18T09:00:00+01:00"),
+      step("seit-neun", "2026-11-17T09:00:00+01:00")]);
+    expect(long).toHaveLength(7);
+    expect(long.map(entry => entry.id)).toEqual(expect.arrayContaining(["task:seit-neun", "task:seit-acht"]));
+    expect(long.filter(entry => entry.personalStep)).toHaveLength(2);
+
+    // Der zweite Platz entsteht erst bei deutlich längerem Stillstand, nicht schon ab vier Tagen.
+    const short = visibleIds([step("seit-vier", "2026-11-22T09:00:00+01:00"),
+      step("seit-fuenf", "2026-11-21T09:00:00+01:00")]);
+    expect(short).toHaveLength(7);
+    expect(short.map(entry => entry.id)).toContain("task:seit-fuenf");
+    expect(short.map(entry => entry.id)).not.toContain("task:seit-vier");
+
+    // Auch bei vielen alten Schritten bleiben es höchstens zwei Plätze – die ältesten zuerst.
+    const many = visibleIds([step("seit-sieben", "2026-11-19T09:00:00+01:00"),
+      step("seit-acht", "2026-11-18T09:00:00+01:00"), step("seit-neun", "2026-11-17T09:00:00+01:00")]);
+    expect(many.filter(entry => entry.personalStep).map(entry => entry.id).sort())
+      .toEqual(["task:seit-acht", "task:seit-neun"]);
+    expect(many).toHaveLength(7);
+    for (const entry of many.filter(item => item.personalStep)) {
+      expect(entry).toMatchObject({ rank: 7, group: "additional", due: undefined });
+    }
+  });
+
+  it("reserviert keinen sichtbaren Platz für einen frischen eigenen Handlungsschritt", () => {
+    const deadlines = Array.from({ length: 8 }, (_, index) => ({
+      id: `frist-${index}`, title: `Frist ${index}`, type: "case",
+      dueDate: "2026-11-26", personalAction: true, canSnooze: true,
+    }));
+    const entries = buildTodayPriorities({ deadlines, tasks: [
+      task("frisch", { created_at: "2026-11-26T09:00:00+01:00", next_action: "Rückruf" }),
+    ] }, context);
+    const selection = selectTodayPriorities(entries, false, now);
+    expect([...selection.today, ...selection.additional].map(entry => entry.id)).not.toContain("task:frisch");
+    expect(selection.today).toHaveLength(7);
+    expect(selection.hiddenUrgentCount).toBe(1);
+  });
+
+  it("ersetzt nichts, wenn bereits ein eigener Handlungsschritt sichtbar ist", () => {
+    const deadlines = Array.from({ length: 6 }, (_, index) => ({
+      id: `frist-${index}`, title: `Frist ${index}`, type: "case",
+      dueDate: "2026-11-26", personalAction: true, canSnooze: true,
+    }));
+    const entries = buildTodayPriorities({ deadlines, tasks: [
+      task("alt", { created_at: "2026-11-20T09:00:00+01:00", next_action: "Unterlagen prüfen" }),
+      task("frisch", { created_at: "2026-11-25T09:00:00+01:00", next_action: "Rückruf" }),
+    ] }, context);
+    const selection = selectTodayPriorities(entries, false, now);
+    const visible = [...selection.today, ...selection.additional].map(entry => entry.id);
+    expect(visible).toHaveLength(7);
+    expect(visible).toContain("task:alt");
+    expect(visible).not.toContain("task:frisch");
+    expect(selection.hiddenUrgentCount).toBe(0);
+  });
+
+  it("ordnet bei gleicher Frist und Wichtigkeit nach der Wirkung: blockierend, Verpflichtung, Korrektur", () => {
+    const sameDue = { dueDate: "2026-11-28", personalAction: true, canSnooze: true };
+    const result = buildTodayPriorities({ deadlines: [
+      { id: "korrektur", title: "Veranstaltung prüfen", type: "eventPlanning", planningId: "plan", ...sameDue },
+      { id: "verpflichtung", title: "Vorgang", type: "case", ...sameDue },
+      { id: "blockierend", title: "Schritt", type: "caseAction", ...sameDue },
+    ] }, context);
+    expect(result.map(entry => entry.id)).toEqual([
+      "deadline:caseAction:blockierend", "deadline:case:verpflichtung", "deadline:eventPlanning:korrektur",
+    ]);
+    // Alle drei bleiben im selben Fristband; die Wirkung macht nichts dringlicher.
+    expect(result.map(entry => entry.rank)).toEqual([4, 4, 4]);
+
+    const comparable = (id: string, impact: 0 | 1 | 2): TodayPriority => ({ id, source: id, title: id, type: "Test",
+      rank: 4, group: "additional", since: "2026-11-20T09:00:00+01:00", impact, reason: "", action: "",
+      due: { at: Date.parse("2026-11-27T18:00:00+01:00"), day: "2026-11-27", timed: true, label: "Frist" },
+      target: { kind: "link", href: "/" } });
+    expect([comparable("korrektur", 0), comparable("blockierend", 2), comparable("verpflichtung", 1)]
+      .sort(compareTodayPriorities).map(entry => entry.id))
+      .toEqual(["blockierend", "verpflichtung", "korrektur"]);
+    // Ein älterer organisatorischer Punkt überholt keine blockierende Arbeit derselben Frist.
+    expect([{ ...comparable("alt-korrektur", 0), since: "2026-11-01T09:00:00+01:00" }, comparable("blockierend", 2)]
+      .sort(compareTodayPriorities).map(entry => entry.id))
+      .toEqual(["blockierend", "alt-korrektur"]);
   });
 
   it("bevorzugt bei gleichem Rang den länger bestehenden Bedarf und nutzt das Alphabet zuletzt", () => {

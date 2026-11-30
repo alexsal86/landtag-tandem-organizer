@@ -72,7 +72,7 @@ describe("Vorgänge in „Heute zuerst“", () => {
     const result = buildTodayPriorities({ caseItems: [
       caseItem("spaeter", { ball_owner: "citizen", next_action_due_at: "2026-12-10T12:00:00+01:00" }),
       caseItem("ohne-termin", { ball_owner: "fraction" }),
-      caseItem("ruhend", { ball_owner: "snoozed", next_action_due_at: "2026-11-20T12:00:00+01:00" }),
+      caseItem("ruhend", { ball_owner: "snoozed", next_action_due_at: "2026-12-10T12:00:00+01:00" }),
       caseItem("fremd", { ball_owner: "authority", owner_user_id: "kollegin", next_action_due_at: "2026-11-20T12:00:00+01:00" }),
       caseItem("vertretung", { ball_owner: "authority", next_action_assignee_id: "kollegin", next_action_due_at: "2026-11-20T12:00:00+01:00" }),
     ] }, context);
@@ -98,12 +98,74 @@ describe("Vorgänge in „Heute zuerst“", () => {
 
   it("empfiehlt nach der üblichen Wartezeit das Nachfassen ohne gespeicherte Frist", () => {
     const [entry] = buildTodayPriorities({ caseItems: [
-      caseItem("verwaltung", { ball_owner: "authority", updated_at: "2026-11-01T09:00:00+01:00" }),
-      caseItem("frisch", { ball_owner: "authority", updated_at: "2026-11-25T09:00:00+01:00" }),
+      caseItem("verwaltung", { ball_owner: "authority", ball_since: "2026-11-01T09:00:00+01:00" }),
+      caseItem("frisch", { ball_owner: "authority", ball_since: "2026-11-25T09:00:00+01:00" }),
     ] }, context);
-    expect(entry).toMatchObject({ id: "case:verwaltung", type: "Nachfassen", rank: 4, group: "additional" });
+    expect(entry).toMatchObject({ id: "case:verwaltung", type: "Nachfassen", rank: 4, group: "additional",
+      since: "2026-11-01T09:00:00+01:00" });
     expect(entry.reason).toBe("Wartet auf Verwaltung · seit 25 Tagen ohne Rückmeldung");
     expect(entry.due).toBeUndefined();
+  });
+
+  it("setzt die tatsächliche Wartezeit nicht durch eine spätere Sachbearbeitung zurück", () => {
+    // Inhaltliche Änderungen schreiben `updated_at` fort, lassen den Zuständigkeitswechsel
+    // und damit die Wartezeit aber unverändert.
+    const editedFacts = { ...caseItem("alt", { ball_owner: "authority",
+      ball_since: "2026-11-01T09:00:00+01:00" }), updated_at: "2026-11-26T09:30:00+01:00" };
+    const [entry] = buildTodayPriorities({ caseItems: [editedFacts] }, context);
+    expect(entry).toMatchObject({ id: "case:alt", type: "Nachfassen", rank: 4,
+      since: "2026-11-01T09:00:00+01:00" });
+    expect(entry.reason).toBe("Wartet auf Verwaltung · seit 25 Tagen ohne Rückmeldung");
+
+    // Ohne belegten Zuständigkeitswechsel beginnt die Wartezeit mit der Anlage des Vorgangs.
+    const [withoutBallSince] = buildTodayPriorities({ caseItems: [
+      caseItem("ohne-zeitpunkt", { ball_owner: "authority", created_at: "2026-11-01T09:00:00+01:00" }),
+    ] }, context);
+    expect(withoutBallSince.reason).toBe("Wartet auf Verwaltung · seit 25 Tagen ohne Rückmeldung");
+  });
+
+  it("macht den Konflikt einer Wiedervorlage mit einer nahen Endfrist einmal sichtbar", () => {
+    const resubmission = { next_action_label: "Nachhalten", next_action_due_at: "2026-12-10T12:00:00+01:00" };
+    const result = buildTodayPriorities({ caseItems: [
+      caseItem("fern", { ...resubmission, due_at: "2026-12-20" }),
+      caseItem("heute", { ...resubmission, due_at: "2026-11-26" }),
+      caseItem("fremd", { ...resubmission, due_at: "2026-11-26", owner_user_id: "kollegin" }),
+    ] }, context);
+    // Ferne Endfrist und fremde Vorgänge bleiben draußen; die Wiedervorlage selbst wird respektiert.
+    expect(result.map(entry => entry.id)).toEqual(["case:heute"]);
+    const conflict = result[0];
+    expect(conflict).toMatchObject({ type: "Konflikt", rank: 0, group: "today", due: { day: "2026-11-26" } });
+    expect(conflict.reason).toBe("Wiedervorlage 10.12. · Endfrist heute");
+
+    // Ein bereits vorhandener Eintrag der Schrittfrist bleibt der eine Eintrag und nennt den Konflikt.
+    const withStepDeadline = buildTodayPriorities({
+      caseItems: [caseItem("frist", { ...resubmission, due_at: "2026-11-26" })],
+      deadlines: [{ id: "frist", title: "Schritt", type: "caseAction", dueDate: "2026-12-10",
+        personalAction: true, canSnooze: true }],
+    }, context);
+    expect(withStepDeadline).toHaveLength(1);
+    expect(withStepDeadline[0]).toMatchObject({ id: "deadline:caseAction:frist", type: "Konflikt",
+      rank: 0, due: { day: "2026-11-26" } });
+    expect(withStepDeadline[0].reason).toBe("Wiedervorlage 10.12. · Endfrist heute");
+  });
+
+  it("verdeckt eine kritische Schrittfrist und eine verknüpfte Aufgabe nicht", () => {
+    // Ruhender Ball mit heute fälligem Schritt: der Konflikt ersetzt das Schweigen.
+    const [snoozed] = buildTodayPriorities({ caseItems: [caseItem("ruhend", { ball_owner: "snoozed",
+      next_action_label: "Nachhalten", next_action_due_at: "2026-11-26T12:00:00+01:00" })] }, context);
+    expect(snoozed).toMatchObject({ id: "case:ruhend", type: "Konflikt", rank: 0,
+      due: { day: "2026-11-26", label: "Schrittfrist" } });
+    expect(snoozed.reason).toBe("Ruhend 26.11. · Schrittfrist heute, 12:00 Uhr");
+
+    // Eine verknüpfte offene Aufgabe bleibt der eine Eintrag, nennt aber die Endfrist.
+    const withTask = buildTodayPriorities({
+      caseItems: [caseItem("mit-aufgabe", { next_action_label: "Nachhalten",
+        next_action_due_at: "2026-12-10T12:00:00+01:00", due_at: "2026-11-26" })],
+      tasks: [caseTask("schritt", { source_id: "mit-aufgabe" })],
+    }, context);
+    expect(withTask).toHaveLength(1);
+    expect(withTask[0]).toMatchObject({ id: "task:schritt", type: "Konflikt", rank: 0, due: { day: "2026-11-26" } });
+    expect(withTask[0].reason).toContain("Endfrist heute");
   });
 
   it("hebt dringende Vorgänge unabhängig von ihrer Frist nach „Heute relevant“", () => {

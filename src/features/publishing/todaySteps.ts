@@ -1,78 +1,97 @@
-// Freigabe- und Überarbeitungsschritte für Briefe und Pressemitteilungen in „Heute zuerst“.
-// Karte, Katalog und Selbsttest lesen diese Regeln, damit Zuständigkeit und Schrittart
-// nur an einer Stelle entschieden werden – wie bei den Redaktionsbeiträgen.
+// Dokumenttypischer Adapter für Briefe und Pressemitteilungen. Zuständigkeit, Rang,
+// Grund und Ziel entscheidet das gemeinsame Freigabe-Register.
+
+import {
+  approvalKindLabel,
+  approvalRecommendation,
+  approvalTitle,
+  type ApprovalDocument,
+} from "@/features/approvals/register";
 
 export type PublicationKind = "letter" | "press";
+
+/**
+ * Quelle der beim Freigeben angelegten Versandaufgabe. Sie verweist mit
+ * `source_id` auf den Brief, damit „Heute zuerst“ Aufgabe und Versandschritt
+ * nicht doppelt zeigt.
+ */
+export const LETTER_SEND_TASK_SOURCE = "letter_send";
 
 /** Dokument, reduziert auf die Angaben, die „Heute zuerst“ braucht. */
 export interface PublicationItem {
   id: string;
   kind: PublicationKind;
-  /** Betreff des Briefes bzw. Titel der Pressemitteilung. */
   title?: string | null;
-  /** Dokumentstatus; Briefe und Pressemitteilungen nutzen dieselben Werte. */
   status?: string | null;
-  /** Anlegende Person als Login-ID (auth.uid()). */
   created_by?: string | null;
-  /** Brief: fest zugewiesene prüfende Person als Login-ID. */
   submitted_to_user?: string | null;
-  /** Offene Freigabe-Entscheidung, die genau diesen Brief betrifft. */
   approval_decision_id?: string | null;
-  /** Zeitpunkt der Veröffentlichung; eine freigegebene Pressemitteilung ohne ihn wartet noch. */
   published_at?: string | null;
+  sent_at?: string | null;
+  dispatch_owner_absent?: boolean;
+  dispatch_cover_user_ids?: string[];
+  approval_owner_absent?: boolean;
+  approval_cover_user_ids?: string[];
 }
 
-export type PublicationStepKind = "revision" | "approval" | "publish";
+export type PublicationStepKind = "revision" | "approval" | "publish" | "dispatch";
 
 export interface PublicationStepOptions {
-  /** Login-ID der angemeldeten Person; `created_by` trägt dieselbe ID. */
   userId?: string | null;
-  /** Freigaben entscheiden nur Büroleitung und Abgeordnete. */
   canDecideApprovals?: boolean;
-  /**
-   * true, wenn eine offene Freigabe-Entscheidung genau diesen Brief betrifft.
-   * Dann wird über die Entscheidung abgestimmt und der Brief bekommt keinen Eintrag.
-   */
   hasOpenApprovalDecision?: boolean;
+  dispatchOwnerAbsent?: boolean;
+  dispatchCoverUserIds?: readonly string[];
+  approvalOwnerAbsent?: boolean;
+  approvalCoverUserIds?: readonly string[];
+  now?: Date;
 }
 
-/** Neutrale Bezeichnung eines Dokuments; ohne Titel bleibt sie als Anzeigetext stehen. */
-export const publicationLabel = (kind: PublicationKind): string =>
-  kind === "letter" ? "Brief" : "Pressemitteilung";
+export const publicationLabel = (kind: PublicationKind): string => approvalKindLabel(kind);
 
-/** Anzeigetitel eines Dokuments; ohne Titel bleibt die Dokumentart. */
-export const publicationTitle = (item: PublicationItem): string =>
-  item.title?.trim() || publicationLabel(item.kind);
+export const publicationTitle = (item: PublicationItem): string => approvalTitle({
+  kind: item.kind,
+  title: item.title,
+});
 
-/** Angelegt hat das Dokument die Person, deren Login-ID in `created_by` steht. */
-export function isPublicationOwner(item: PublicationItem, userId?: string | null): boolean {
-  return !!userId && item.created_by === userId;
+/** Übersetzt den Dokumenttyp in das gemeinsame Register. */
+export function publicationToApprovalDocument(item: PublicationItem): ApprovalDocument {
+  return {
+    id: item.id,
+    kind: item.kind,
+    title: item.title,
+    owner_id: item.created_by,
+    status: item.status,
+    published_at: item.published_at,
+    sent_at: item.sent_at,
+    submitted_to_user: item.submitted_to_user,
+    dispatch_owner_absent: item.dispatch_owner_absent,
+    dispatch_cover_user_ids: item.dispatch_cover_user_ids,
+    approval_owner_absent: item.approval_owner_absent,
+    approval_cover_user_ids: item.approval_cover_user_ids,
+  };
 }
 
 /**
- * Rückgabe an die anlegende Person und offene Freigabe für Entscheidungsberechtigte –
- * dieselbe Reihenfolge und dieselben Rollen wie bei den Redaktionsbeiträgen.
- *
- * Briefe werden über die Freigabe-Entscheidung abgestimmt: Der Briefeditor bietet nur
- * einen Statuswechsel, der die Entscheidung offen ließe. Deshalb erscheint ein Brief
- * als Freigabe nur, wenn er dieser Person direkt zugewiesen ist und keine offene
- * Entscheidung dazu läuft – die Entscheidung bleibt der einzige Weg zum Abstimmen.
- * Eine freigegebene Pressemitteilung ohne Veröffentlichungszeitpunkt ist der
- * Veröffentlichungsschritt der anlegenden Person; einen eigenen Termin gibt es nicht.
+ * Adapter für bestehende Aufrufer. Neue Regeln gehören ausschließlich in
+ * `approvalRecommendation`.
  */
 export function publicationStepKind(
   item: PublicationItem,
-  { userId, canDecideApprovals, hasOpenApprovalDecision }: PublicationStepOptions,
+  options: PublicationStepOptions,
 ): PublicationStepKind | null {
-  if (item.status === "revision_requested" && isPublicationOwner(item, userId)) return "revision";
-  if (item.kind === "press" && item.status === "approved" && !item.published_at && isPublicationOwner(item, userId)) {
-    return "publish";
-  }
-  if (item.status !== "pending_approval" || !canDecideApprovals) return null;
-  if (item.kind === "letter") {
-    return item.submitted_to_user === userId && !hasOpenApprovalDecision ? "approval" : null;
-  }
-  return "approval";
+  const document = publicationToApprovalDocument(item);
+  if (options.dispatchOwnerAbsent !== undefined) document.dispatch_owner_absent = options.dispatchOwnerAbsent;
+  if (options.dispatchCoverUserIds !== undefined) document.dispatch_cover_user_ids = [...options.dispatchCoverUserIds];
+  if (options.approvalOwnerAbsent !== undefined) document.approval_owner_absent = options.approvalOwnerAbsent;
+  if (options.approvalCoverUserIds !== undefined) document.approval_cover_user_ids = [...options.approvalCoverUserIds];
+  document.has_open_approval_decision = options.hasOpenApprovalDecision;
+  const recommendation = approvalRecommendation(document, {
+    actorId: options.userId,
+    canDecideApprovals: options.canDecideApprovals,
+    now: options.now ?? new Date(),
+  });
+  return recommendation && recommendation.step !== "finalize" ? recommendation.step : null;
 }
 
 /**

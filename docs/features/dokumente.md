@@ -55,7 +55,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `case-file-lifecycle` | Fallakte mit Folgetabellen (Container) im Unterschied zum Vorgang | 17 | 10 | — |
 | `document-annotation` | Dokument-Annotation | 6 | 14 | — |
 | `document-list` | Dokumente: Suche, Kategorien, Sortierung und Auswahl | 0 | 0 | — |
-| `letter-lifecycle` | Brief-Lifecycle (Entwurf → Prüfung → Freigabe → Archiv und Folgeaufgabe) | 6 | 4 | — |
+| `letter-lifecycle` | Brief-Lifecycle (Entwurf → Prüfung → Freigabe → Archiv und Folgeaufgabe) | 6 | 5 | — |
 
 ## Selbsttest-Schritte
 
@@ -105,11 +105,13 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `letter-lifecycle` | `db-invalid-transition` | Datenbank weist Entwurf → versendet ab | workflow | — |
 | `letter-lifecycle` | `attachment` | Echte Anlage hochladen und Inhalt zurücklesen | workflow | — |
 | `letter-lifecycle` | `return-targets` | Rückgabeziele folgen dem Freigabemodell | logic | — |
-| `letter-lifecycle` | `today-priorities` | Heute zuerst: Freigabe und Überarbeitung von Briefen und Pressemitteilungen | logic | — |
+| `letter-lifecycle` | `today-priorities` | Heute zuerst: Freigabe, Versand und Überarbeitung von Briefen und Pressemitteilungen | logic | — |
+| `letter-lifecycle` | `approval-register` | Gemeinsames Freigabe-Register: Brief, Pressemitteilung und Redaktionsbeitrag folgen denselben Schritten | logic | — |
 | `letter-lifecycle` | `assign-reviewer` | Aktuelles Konto als Prüfer zuweisen | workflow | — |
 | `letter-lifecycle` | `comment-on-passage` | Kommentar mit Textstelle anlegen und als erledigt markieren | workflow | — |
 | `letter-lifecycle` | `return-with-reason` | Brief mit Begründung aus der Prüfung zurückgeben | workflow | — |
 | `letter-lifecycle` | `resubmit-after-return` | Nach der Rückgabe erneut zur Prüfung einreichen | workflow | — |
+| `letter-lifecycle` | `approve-by-rpc` | Freigabe über RPC: Status, eine Versandaufgabe und Wiederholung | workflow | — |
 | `letter-lifecycle` | `archive` | Versandstatus, Archiv-PDF und Folgeaufgabe über Anwendungsfunktion | workflow | — |
 | `letter-lifecycle` | `verify-archive` | Archivdatei und Folgeaufgabe sind tatsächlich vorhanden | db | — |
 
@@ -155,6 +157,7 @@ Keine Prüfungen deklariert.
 2. Prüfung und Freigabe über Anwendungsfunktionen
 3. Archivfunktion erzeugt PDF, Dokument und Folgeaufgabe
 4. Prüferzuordnung und Kommentar mit Textstelle werden gespeichert, erledigt markiert und wieder entfernt
+5. Brief, Pressemitteilung und Redaktionsbeitrag folgen im gemeinsamen Freigabe-Register denselben Schritten, Rängen und Zielen
 
 ## Funktionsdetails
 
@@ -595,7 +598,7 @@ Erstellt Briefe im Lexical-Editor mit DIN-5008-Layout, direkt auf dem Blatt besc
 - Keine.
 
 ### `letters.workflow` — Brief-Freigabeworkflow
-Führt Briefe durch Entwurf, Prüfung, Freigabe und Versand, protokolliert Statuswechsel und verhindert falsche Erfolgsmeldungen. Eine Rückgabe speichert Begründung, Prüfer und Zeitpunkt am Brief und benachrichtigt den Ersteller.
+Führt Briefe durch Entwurf, Prüfung, Freigabe und Versand, protokolliert Statuswechsel und verhindert falsche Erfolgsmeldungen. Eine Rückgabe speichert Begründung, Prüfer und Zeitpunkt am Brief und benachrichtigt den Ersteller. Die Zustimmung zu einer Brief-Freigabe verbucht das RPC record_letter_approval serverseitig: Es prüft Anmeldung, Mandant, dokumentierte Zustimmung und Status, setzt approved mitsamt Freigabeperson, legt genau eine Versandaufgabe an und benachrichtigt einmalig; der Briefbezug steht in task_decisions.letter_id statt im Titel, und eine Wiederholung erzeugt weder zweite Aufgabe noch zweite Benachrichtigung. Ist die anlegende oder prüfende Person nachweislich abwesend, liefert letter_cover_assignments die hinterlegte Vertretung oder eine aktive, nicht selbst abwesende Büroleitung; Freigaben gehen nur an Personen mit Freigaberecht. Eine neue Freigabe-Entscheidung wird deshalb gleich der übernehmenden Person als Teilnehmerin zugeordnet, damit die Vertretung im regulären Entscheidungsweg abstimmen kann und nicht am Entscheidungsweg vorbei freigibt.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -608,7 +611,7 @@ Führt Briefe durch Entwurf, Prüfung, Freigabe und Versand, protokolliert Statu
 - **Services:** `src/services/letterWorkflow.ts`
 - **Hooks:** —
 - **Edge Functions:** `archive-letter`
-- **Datenbankfunktionen:** `handle_letter_status_change`, `log_letter_workflow_change`, `return_letter_for_revision`, `guard_letter_return_transition`
+- **Datenbankfunktionen:** `handle_letter_status_change`, `log_letter_workflow_change`, `return_letter_for_revision`, `record_letter_approval`, `cover_letter_send_task_assignee`, `guard_letter_return_transition`, `letter_cover_assignments`
 - **Tabellen:** `letters`, `letter_workflow_history`, `letter_archive_settings`, `documents`
 - **Abhängigkeiten:** `letters.create`
 - **Selbsttests:** `letter-lifecycle`
@@ -621,6 +624,9 @@ Führt Briefe durch Entwurf, Prüfung, Freigabe und Versand, protokolliert Statu
 
 - src/services/letterWorkflow.ts
 - src/features/selftest/scenarios/letter-lifecycle.ts
+- supabase/migrations/20261130170000_record_letter_approval.sql
+- supabase/migrations/20261130190000_letter_cover_assignments.sql
+- supabase/migrations/20261130200000_letter_send_task_cover.sql
 - supabase/functions/archive-letter/index.ts
 
 **Bekannte Einschränkungen**
@@ -628,6 +634,7 @@ Führt Briefe durch Entwurf, Prüfung, Freigabe und Versand, protokolliert Statu
 - Die Statusmenge ist geschlossen (draft, review, pending_approval, approved, revision_requested, sent, archived); der CHECK-Constraint letters_status_check und der Client lehnen andere Werte ab.
 - Die erlaubten Wechsel prüft der Trigger enforce_letter_status_transition gegen letter_status_transitions; Quelle ist ALLOWED_TRANSITIONS, beide werden von check:state-artifact abgeglichen. Ein direkter Sprung wie draft → sent wird abgewiesen. Neuanlagen prüft weiterhin nur die Wertemenge.
 - Rückgaben laufen ausschließlich über das RPC return_letter_for_revision (SECURITY DEFINER): Es prüft Anmeldung, aktive Mandantzugehörigkeit und die Prüferzuordnung in letter_collaborators, setzt Status und Revisionsfelder in einem Schritt und benachrichtigt den Ersteller. Der Guard-Trigger guard_letter_return_transition weist direkte Statuswechsel review → draft bzw. pending_approval → revision_requested ohne das transaktionslokale Merkmal ab.
+- Freigaben laufen über record_letter_approval (SECURITY DEFINER): Es verlangt eine dokumentierte Zustimmung der anmeldenden Person, sperrt Entscheidung und Brief, prüft den Mandanten und erlaubt nur pending_approval → approved. Die Versandaufgabe ist über den Teilindex tasks_letter_send_unique gegen Doppelanlage gesichert; bei bereits freigegebenem Brief liefert ein erneuter Aufruf dieselbe Aufgabe ohne neue Benachrichtigung. Der Briefbezug wird aus task_decisions.letter_id gelesen; der bisherige Beschreibungsmarker dient nur dem nachgezogenen Altbestand.
 
 **Offene Prüfpunkte**
 
@@ -664,7 +671,7 @@ Erzeugt beim Versand ein PDF-Archivdokument, verknüpft es und sichert die Folge
 
 **Bekannte Einschränkungen**
 
-- Die Folgeaufgabe hat genau einen Erzeuger: den Trigger trigger_letter_followup_task beim Wechsel auf sent. Die Archivfunktion erzeugt keine zweite Aufgabe, sondern liefert die bestehende ID über create_letter_archive_follow_up_task; ein Fehler dabei wird als followUpTaskError gemeldet, ohne den abgeschlossenen Versand abzubrechen. Der Client zieht die Aufgabe nur nach, wenn die Funktion keine ID liefert. Trigger und RPC verknüpfen die Aufgabe über source_type letter_followup und source_id des Briefes; der zusammengebaute Titel dient nur noch dem Altbestand und wird dabei in die Verknüpfung überführt.
+- Die Folgeaufgabe hat genau einen Erzeuger: den Trigger trigger_letter_followup_task beim Wechsel auf sent. Die Archivfunktion erzeugt keine zweite Aufgabe, sondern liefert die bestehende ID über create_letter_archive_follow_up_task; ein Fehler dabei wird als followUpTaskError gemeldet, ohne den abgeschlossenen Versand abzubrechen. Der Client zieht die Aufgabe nur nach, wenn die Funktion keine ID liefert. Trigger und RPC verknüpfen die Aufgabe über source_type letter_followup und source_id des Briefes; der zusammengebaute Titel dient nur noch dem Altbestand und wird dabei in die Verknüpfung überführt. Die Frist folgt der gepflegten Antwortfrist letters.expected_response_date, sonst letter_templates.response_time_days, sonst 21 Tagen; es wird keine zusätzliche Frist erfunden.
 
 **Offene Prüfpunkte**
 

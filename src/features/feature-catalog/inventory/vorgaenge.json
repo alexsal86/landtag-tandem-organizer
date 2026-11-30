@@ -28,7 +28,7 @@
       "id": "cases.triage",
       "subarea": "Triage",
       "name": "Vorgang triagieren (Wer ist am Zug?)",
-      "description": "Bestimmt Ball-Owner, nächsten Schritt und Fälligkeit aus Kategorie, Status und Zuweisung; die Regeln liegen als reine Funktionen vor.",
+      "description": "Bestimmt Ball-Owner, nächsten Schritt und Fälligkeit aus Kategorie, Status und Zuweisung; die Regeln liegen als reine Funktionen vor. Aus dem letzten Zuständigkeitswechsel (`case_items.ball_since`, gepflegt vom Trigger `set_case_item_ball_since`) leitet `caseWaitingSince` die tatsächliche Wartezeit ab; eine bloße Sachbearbeitung setzt sie nicht zurück.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",

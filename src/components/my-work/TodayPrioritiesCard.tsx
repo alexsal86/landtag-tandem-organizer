@@ -16,6 +16,8 @@ import { buildTodayPriorities, selectTodayPriorities, type TodayPriority } from 
 import { openAppointmentRequestDetail } from "@/features/appointment-requests/events";
 import { useTodayPrioritySources } from "./useTodayPrioritySources";
 import { COMPLETED_TTL_MS, nextCompletedEntries, type NotedPriority } from "./recentlyCompleted";
+import { CLOSED_REASON_LABELS } from "./closedPriorities";
+import { loadClosedReasons } from "./loadClosedReasons";
 
 type Props = {
   deadlines: ReturnType<typeof useDashboardDeadlines>;
@@ -36,6 +38,7 @@ const priorityChipColors: Record<string, string> = {
   Rückläufer: "bg-violet-50 text-violet-800 dark:bg-violet-950 dark:text-violet-200",
   Nachfrage: "bg-blue-50 text-blue-800 dark:bg-blue-950 dark:text-blue-200",
   Nachfassen: "bg-blue-50 text-blue-800 dark:bg-blue-950 dark:text-blue-200",
+  Konflikt: "bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
 };
 
 const priorityActionClass = "col-start-2 justify-self-end min-h-9 h-auto whitespace-normal rounded-full bg-slate-100 py-1.5 text-foreground hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 @min-[27rem]:col-start-4 @min-[27rem]:row-start-1";
@@ -170,6 +173,22 @@ function TodayPriorities({ deadlines, tenantId, userId, office }: {
     }));
   }, [entryIds, loading, failed.length]);
 
+  // Den Grund eines Verschwindens belegen die Quellen selbst (Status, Zuständigkeit,
+  // Wiedervorlage). Bleibt der Beleg aus, steht der Eintrag ohne Zuordnung da.
+  const snoozesRef = useRef(prioritySources.taskSnoozes);
+  snoozesRef.current = prioritySources.taskSnoozes;
+  useEffect(() => {
+    const pending = completed.filter(entry => !entry.closedReason);
+    if (!pending.length) return;
+    let cancelled = false;
+    void loadClosedReasons(pending.map(entry => entry.id), { userId, now: Date.now(), snoozedUntil: snoozesRef.current })
+      .then(reasons => {
+        if (cancelled || !reasons.size) return;
+        setCompleted(items => items.map(item => (reasons.has(item.id) ? { ...item, closedReason: reasons.get(item.id) } : item)));
+      });
+    return () => { cancelled = true; };
+  }, [completed, userId]);
+
   useEffect(() => {
     try { window.sessionStorage.setItem(completedKey, JSON.stringify(completed)); } catch { /* Speicher nicht verfügbar */ }
   }, [completed, completedKey]);
@@ -225,7 +244,7 @@ function TodayPriorities({ deadlines, tenantId, userId, office }: {
         {completed.length > 0 && (
           <section className="mt-4" aria-label="Nicht mehr offen">
             <h4 className="text-sm font-semibold">Nicht mehr offen · {completed.length}</h4>
-            <p className="mt-0.5 text-xs text-muted-foreground">Seit deiner Rückkehr aus „Heute zuerst“ verschwunden – erledigt, übergeben oder nicht mehr zuständig.</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">Seit deiner Rückkehr aus „Heute zuerst“ verschwunden – mit belegtem Grund, sonst ohne Zuordnung.</p>
             <ul role="list" className="mt-2 list-none divide-y border-t">
               {completed.map(entry => (
                 <li key={entry.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-muted-foreground">
@@ -233,6 +252,11 @@ function TodayPriorities({ deadlines, tenantId, userId, office }: {
                   <span className="text-xs">{entry.type}</span>
                   <span className="line-through text-sm font-medium">{entry.title}</span>
                   <span className="text-xs">{entry.reason}</span>
+                  {entry.closedReason && (
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                      {CLOSED_REASON_LABELS[entry.closedReason]}
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>

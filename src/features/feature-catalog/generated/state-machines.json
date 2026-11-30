@@ -5,7 +5,7 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/legacy/migrations",
-    "migrationCount": 1103,
+    "migrationCount": 1108,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
@@ -3972,7 +3972,8 @@
             "check:supabase/legacy/migrations/20261125130001_align_task_and_letter_status_values.sql",
             "write:supabase/legacy/migrations/20250901004249_6c8060e0-28d4-4adc-a890-514025795c0a.sql",
             "write:supabase/legacy/migrations/20250901004331_e7e79e52-32bb-4315-bcc1-5e23585bb7ce.sql",
-            "write:supabase/legacy/migrations/20250901004403_e601cf2f-3dd2-46f8-9f5f-5b8731fa03eb.sql"
+            "write:supabase/legacy/migrations/20250901004403_e601cf2f-3dd2-46f8-9f5f-5b8731fa03eb.sql",
+            "write:supabase/migrations/20261130170000_record_letter_approval.sql"
           ]
         },
         {
@@ -4013,6 +4014,7 @@
             "check:supabase/legacy/migrations/20261125130001_align_task_and_letter_status_values.sql",
             "write:supabase/legacy/migrations/20250901004624_e4007eaf-ea99-4c2f-b696-71dea9c3655d.sql",
             "guard:supabase/legacy/migrations/20250901000838_15dd536a-931d-4dab-8bc6-21294035b6e9.sql",
+            "guard:supabase/legacy/migrations/20250901095900_db66aa45-6db8-4471-85ac-ca8edf369ca8.sql",
             "guard:supabase/legacy/migrations/20251206234030_61179556-148b-4c5d-845a-0bf784e35260.sql"
           ]
         }
@@ -4027,7 +4029,8 @@
           "sources": [
             "supabase/legacy/migrations/20250901004249_6c8060e0-28d4-4adc-a890-514025795c0a.sql",
             "supabase/legacy/migrations/20250901004331_e7e79e52-32bb-4315-bcc1-5e23585bb7ce.sql",
-            "supabase/legacy/migrations/20250901004403_e601cf2f-3dd2-46f8-9f5f-5b8731fa03eb.sql"
+            "supabase/legacy/migrations/20250901004403_e601cf2f-3dd2-46f8-9f5f-5b8731fa03eb.sql",
+            "supabase/migrations/20261130170000_record_letter_approval.sql"
           ],
           "guards": []
         },
@@ -4178,6 +4181,60 @@
           ]
         },
         {
+          "trigger": "trigger_letter_followup_task",
+          "function": "create_letter_followup_task",
+          "timing": "after",
+          "events": "update",
+          "source": "supabase/legacy/migrations/20250901095900_db66aa45-6db8-4471-85ac-ca8edf369ca8.sql",
+          "functionSource": "supabase/migrations/20261130180000_letter_followup_expected_response_date.sql",
+          "kind": "trigger",
+          "readsOld": true,
+          "readsNew": true,
+          "raises": false,
+          "message": null,
+          "checks": [
+            {
+              "side": "OLD",
+              "operator": "!=",
+              "negated": true,
+              "values": [
+                "sent"
+              ]
+            },
+            {
+              "side": "NEW",
+              "operator": "=",
+              "negated": false,
+              "values": [
+                "sent"
+              ]
+            }
+          ],
+          "states": [
+            "sent"
+          ],
+          "blockedTo": [],
+          "blockedFrom": [],
+          "allowedTo": [
+            "approved",
+            "archived",
+            "draft",
+            "pending_approval",
+            "review",
+            "revision_requested",
+            "sent"
+          ],
+          "allowedFrom": [
+            "approved",
+            "archived",
+            "draft",
+            "pending_approval",
+            "review",
+            "revision_requested",
+            "sent"
+          ]
+        },
+        {
           "trigger": "trigger_letter_status_change",
           "function": "handle_letter_status_change",
           "timing": "before",
@@ -4284,12 +4341,7 @@
           }
         ],
         "onlyInArtifact": [],
-        "clientValues": [
-          {
-            "value": "approved",
-            "source": "src/components/task-decisions/TaskDecisionResponse.tsx"
-          }
-        ]
+        "clientValues": []
       },
       "limitations": [
         "Guards werden zitiert, aber nicht als vollständiger Automat interpretiert; abgeleitet werden nur belegte Schreibvorgänge.",
@@ -6246,10 +6298,6 @@
         "onlyInArtifact": [],
         "clientValues": [
           {
-            "value": "approved",
-            "source": "src/components/task-decisions/TaskDecisionResponse.tsx"
-          },
-          {
             "value": "archived",
             "source": "src/components/task-decisions/TaskDecisionDetails.tsx"
           },
@@ -6264,14 +6312,6 @@
         "Übergänge ohne belegten Ausgangszustand sind mit \"from\": null gekennzeichnet."
       ],
       "findings": [
-        {
-          "kind": "client-wert-unbelegt",
-          "severity": "warn",
-          "states": [
-            "approved"
-          ],
-          "message": "Der Client schreibt Zustandswerte, die in Migrationen oder Typen nicht belegt sind."
-        },
         {
           "kind": "sackgasse",
           "severity": "info",
@@ -6381,6 +6421,8 @@
             "insert:supabase/legacy/migrations/20261127210000_letter_follow_up_source_link.sql",
             "insert:supabase/legacy/migrations/20261128070000_social_change_request_resolve_assignee.sql",
             "insert:supabase/legacy/migrations/20261128140000_office_debrief_edit_promise.sql",
+            "insert:supabase/migrations/20261130170000_record_letter_approval.sql",
+            "insert:supabase/migrations/20261130180000_letter_followup_expected_response_date.sql",
             "write:supabase/legacy/migrations/20261109100000_connect_appointment_preparation_workflow.sql",
             "write:supabase/legacy/migrations/20261124200000_editorial_approval_workflow.sql",
             "write:supabase/legacy/migrations/20261124280000_social_approval_reopen_notifications.sql",
@@ -6496,7 +6538,9 @@
             "supabase/legacy/migrations/20261127200000_letter_archive_follow_up_task.sql",
             "supabase/legacy/migrations/20261127210000_letter_follow_up_source_link.sql",
             "supabase/legacy/migrations/20261128070000_social_change_request_resolve_assignee.sql",
-            "supabase/legacy/migrations/20261128140000_office_debrief_edit_promise.sql"
+            "supabase/legacy/migrations/20261128140000_office_debrief_edit_promise.sql",
+            "supabase/migrations/20261130170000_record_letter_approval.sql",
+            "supabase/migrations/20261130180000_letter_followup_expected_response_date.sql"
           ],
           "guards": [
             "case_step_reverse"

@@ -56,7 +56,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 | Szenario | Titel | deklarierte Tabellen | deklarierte Prüfungen | letzter Lauf |
 |---|---|---:|---:|---|
-| `appointment-briefing-lifecycle` | Briefing-Lifecycle (vergeben → Aufgabe → vorlegen → freigeben) | 3 | 5 | — |
+| `appointment-briefing-lifecycle` | Briefing-Lifecycle (vergeben → Aufgabe → vorlegen → freigeben) | 3 | 7 | — |
 | `appointment-lifecycle` | Termin-Lifecycle (Kalender + Briefing + Feedback) | 3 | 0 | — |
 | `appointment-request-lifecycle` | Terminanfragen-Lifecycle (Eingang → Sperre → Entscheidung → Termin) | 2 | 4 | — |
 | `daily-briefing-lifecycle` | Tages-Briefings (Vortag-Regel) | 1 | 0 | — |
@@ -78,6 +78,8 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `appointment-briefing-lifecycle` | `appointment-dashboard-focus` | Termin-Fokus: Größe, Abfahrt und laufender Termin | logic | — |
 | `appointment-briefing-lifecycle` | `office-debrief-inbox` | Nachbereitung: Zusagen priorisieren und Quelle anzeigen | logic | — |
 | `appointment-briefing-lifecycle` | `today-priorities` | Heute zuerst: Rangfolge und Berliner Tagesgrenzen | logic | — |
+| `appointment-briefing-lifecycle` | `visible-seven` | Heute zuerst: bevorstehender Termin bleibt unter den sieben sichtbaren Empfehlungen | logic | — |
+| `appointment-briefing-lifecycle` | `comparable-deadlines` | Heute zuerst: gleiche Frist ergibt unabhängig von der Objektart dasselbe Fristband | logic | — |
 | `appointment-briefing-lifecycle` | `debrief-waiting` | Terminrückmeldungen: Relevanz nach Wartezeit, bewusste Skips zählen nicht | logic | — |
 | `appointment-briefing-lifecycle` | `promise-preparation` | Zusagen: Vorlauf vor der Frist, ferner nur Rückläufer | logic | — |
 | `appointment-briefing-lifecycle` | `office-feedback` | Bürorückmeldung: Abschluss, Erinnerung und ältere Termine | logic | — |
@@ -164,6 +166,8 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 3. Ball wechselt bei Vorlage
 4. Freigabe erledigt Aufgabe
 5. Kein Briefing schließt Aufgabe
+6. Bevorstehende Termine behalten einen der sieben sichtbaren Plätze vor älteren Wiedervorlagen
+7. Entscheidung, Aufgabe, Vorbereitung und Zusage mit gleicher Frist werden gleich eingeordnet
 
 ### `appointment-lifecycle`
 

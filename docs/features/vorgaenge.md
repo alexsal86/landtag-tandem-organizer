@@ -87,6 +87,12 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `case-item-lifecycle` | `today-priorities` | Heute zuerst: eigene Vorgänge am Zug, fälliges Nachfassen und Wartezeit erscheinen genau einmal | logic | — |
 | `case-item-lifecycle` | `urgent-today` | Ausdrücklich dringende Aufgaben und Vorgänge bleiben unabhängig von der Frist „Heute relevant“ | logic | — |
 | `case-item-lifecycle` | `older-action-first` | Gleichrangige Empfehlungen: länger bestehender Handlungsbedarf zuerst, Alphabet zuletzt | logic | — |
+| `case-item-lifecycle` | `stalled-step-visible` | Heute zuerst: ein liegen gebliebener eigener Handlungsschritt behält einen sichtbaren Platz | logic | — |
+| `case-item-lifecycle` | `waiting-start` | Wartezeit beginnt mit dem aktuellen Handlungsschritt bzw. der Zuständigkeit, nicht mit der Anlage oder einer Änderung | logic | — |
+| `case-item-lifecycle` | `closed-reasons` | Verschwundene Empfehlungen: erledigt, übergeben, zurückgestellt, nicht mehr relevant – nur mit Beleg | logic | — |
+| `case-item-lifecycle` | `impact-order` | Gleiche Frist: blockierende Abläufe vor Verpflichtungen gegenüber Dritten vor organisatorischen Korrekturen | logic | — |
+| `case-item-lifecycle` | `hold-conflict` | Wiedervorlage bleibt respektiert, nahe Endfrist und heute fällige Schrittfrist werden als Konflikt sichtbar | logic | — |
+| `case-item-lifecycle` | `priority-levels` | Prioritätsstufen sind benannt, eindeutig und tragen dieselbe Begründung wie ihre Einordnung | logic | — |
 | `case-item-lifecycle` | `waiting-parties` | Andere Personen und Folgeschritte: wartende persönliche Handlungen stehen mindestens bei Rang 5 | logic | — |
 | `case-item-lifecycle` | `clarification-visibility` | Zuständigkeitslücken: nur die Büroleitung sieht die Klärung, je Sachverhalt einmal | logic | — |
 | `case-item-lifecycle` | `leave-actions` | Personal & Urlaub: Freigaben, Rückfragen und fehlende Angaben nur für administrierte Personen | logic | — |
@@ -115,6 +121,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `case-item-lifecycle` | `timeline-append-only` | Verlauf ist append-only: Ändern und Löschen werden abgewiesen | workflow | — |
 | `case-item-lifecycle` | `access-rules` | Vertraulichkeit: strenge Stufe bleibt außen vor, Teilnehmerrolle steuert Schreiben | workflow | — |
 | `case-item-lifecycle` | `completion-constraint` | Abschluss ohne Abschlussnotiz wird abgewiesen, Fristenlisten-Patch schließt | db | — |
+| `case-item-lifecycle` | `ball-since` | Wartezeit: Sachbearbeitung setzt sie nicht zurück, Zuständigkeitswechsel schon | db | — |
 | `case-item-lifecycle` | `complete` | Vorgang abschließen | db | — |
 | `case-item-lifecycle` | `tenant-boundary` | Vorgang lässt sich keinem fremden Büro zuordnen | workflow | — |
 | `parlis` | `parlis-ministry-current-period` | Administration führt nur die Ministerien der laufenden Wahlperiode | logic | — |
@@ -219,7 +226,7 @@ Legt einen Vorgang mit Kategorie, Priorität, Anliegen, Kontaktbezug, zentralen 
 - Keine.
 
 ### `cases.triage` — Vorgang triagieren (Wer ist am Zug?)
-Bestimmt Ball-Owner, nächsten Schritt und Fälligkeit aus Kategorie, Status und Zuweisung; die Regeln liegen als reine Funktionen vor.
+Bestimmt Ball-Owner, nächsten Schritt und Fälligkeit aus Kategorie, Status und Zuweisung; die Regeln liegen als reine Funktionen vor. Aus dem letzten Zuständigkeitswechsel (`case_items.ball_since`, gepflegt vom Trigger `set_case_item_ball_since`) leitet `caseWaitingSince` die tatsächliche Wartezeit ab; eine bloße Sachbearbeitung setzt sie nicht zurück.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert

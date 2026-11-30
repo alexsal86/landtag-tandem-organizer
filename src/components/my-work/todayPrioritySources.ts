@@ -59,8 +59,8 @@ export const TODAY_PRIORITY_SOURCES = [
   { id: "planningSteps", label: "Veranstaltungs-Checklisten", scope: "office", dedupe: "task", target: "link", loader: "useTodayPriorityPlanningSteps" },
   { id: "cases", label: "Vorgänge", scope: "office", dedupe: "task", target: "link", loader: "useTodayPriorityCases" },
   { id: "clarifications", label: "Zuständigkeiten", scope: "responsibility", dedupe: "source", target: "link", loader: "useTodayPriorityClarifications" },
-  { id: "publications", label: "Briefe und Pressemitteilungen", scope: "office", dedupe: "source", target: "link", loader: "useTodayPriorityPublications" },
-  { id: "editorial", label: "Redaktion", scope: "editorial", dedupe: "source", target: "link", loader: "useTodayPriorityEditorial" },
+  { id: "publications", label: "Briefe und Pressemitteilungen", scope: "office", dedupe: "source", target: "link", loader: "useTodayPriorityApprovals" },
+  { id: "editorial", label: "Redaktion", scope: "editorial", dedupe: "source", target: "link", loader: "useTodayPriorityApprovals" },
   { id: "requests", label: "Terminanfragen", scope: "always", dedupe: "source", target: "request", loader: "useOpenAppointmentRequests" },
   { id: "nextJourFixe", label: "Jour fixe", scope: "always", dedupe: "none", target: "link", loader: "useNextJourFixeDate" },
 ] as const satisfies readonly TodayPrioritySource[];

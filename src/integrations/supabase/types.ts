@@ -2908,6 +2908,7 @@ export type Database = {
       case_items: {
         Row: {
           ball_owner: string
+          ball_since: string
           case_file_id: string | null
           case_scale: string | null
           completed_at: string | null
@@ -2949,6 +2950,7 @@ export type Database = {
         }
         Insert: {
           ball_owner?: string
+          ball_since?: string
           case_file_id?: string | null
           case_scale?: string | null
           completed_at?: string | null
@@ -2990,6 +2992,7 @@ export type Database = {
         }
         Update: {
           ball_owner?: string
+          ball_since?: string
           case_file_id?: string | null
           case_scale?: string | null
           completed_at?: string | null

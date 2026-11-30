@@ -4,7 +4,7 @@ import {
   promiseHintOutcome, promiseHintsWithoutFeedback,
 } from "@/features/appointments/briefing/officeFeedbackPromiseHintStats";
 import { appendDictatedText } from "@/lib/speechCommandUtils";
-import { buildTodayPriorities } from "@/components/my-work/todayPriorities";
+import { buildTodayPriorities, selectTodayPriorities } from "@/components/my-work/todayPriorities";
 import { appointmentFocusMode, departureTime, focusCountdown, pickFocusAppointment } from "@/features/appointments/dashboardFocus";
 import { visibleSentChanges } from "@/features/appointments/change-alerts/sentChangeVisibility";
 import { preparationChangeLabel, preparationChanges } from "@/features/appointments/change-alerts/preparationChanges";
@@ -32,7 +32,7 @@ export const appointmentBriefingLifecycleScenario: TestScenario = {
   touches: ["appointments", "tasks", "appointment_change_alerts"],
   features: ["appointments", "tasks"],
   requiredRoles: ["abgeordneter", "bueroleitung"],
-  checks: ["Regeln für Freigabe und Fristvorschlag", "Aufgabe entsteht beim Vergeben", "Ball wechselt bei Vorlage", "Freigabe erledigt Aufgabe", "Kein Briefing schließt Aufgabe"],
+  checks: ["Regeln für Freigabe und Fristvorschlag", "Aufgabe entsteht beim Vergeben", "Ball wechselt bei Vorlage", "Freigabe erledigt Aufgabe", "Kein Briefing schließt Aufgabe", "Bevorstehende Termine behalten einen der sieben sichtbaren Plätze vor älteren Wiedervorlagen", "Entscheidung, Aufgabe, Vorbereitung und Zusage mit gleicher Frist werden gleich eingeordnet"],
   limitations: ["Bedienung von Kalender- und Jour-Fixe-Oberfläche wird nicht geprüft."],
   writes: [
     { table: "appointments", columns: ["title", "tenant_id", "user_id", "start_time", "end_time"] },
@@ -264,6 +264,63 @@ export const appointmentBriefingLifecycleScenario: TestScenario = {
           && noInventedDeadlines
           && cleanup?.kind === "review" && cleanup.items.length === 1 && cleanup.items[0].id === deadline.id;
         return { ok, message: ok ? "Rangfolge, Briefing-Vorlauf, fristlose Priorisierung und Fristenauswahl stimmen." : "Rangfolge, Briefing-Vorlauf, fristlose Priorisierung oder Fristenauswahl weicht ab." };
+      },
+    },
+    {
+      id: "visible-seven", label: "Heute zuerst: bevorstehender Termin bleibt unter den sieben sichtbaren Empfehlungen", kind: "logic",
+      run: async () => {
+        const now = new Date("2026-11-26T10:00:00+01:00");
+        const notes = Array.from({ length: 8 }, (_, index) => ({
+          id: `note-${index}`, title: `Wiedervorlage ${index}`, type: "note" as const,
+          dueDate: "2026-11-20", personalAction: true, canSnooze: true,
+        }));
+        const appointment = { id: "termin", title: "Ausschuss", start_time: "2026-11-27T10:00:00+01:00",
+          briefing_due_at: null, briefing_assignee_id: "me", briefing_status: "assigned", briefing_depth: "compact" };
+        const promise = { id: "zusage", title: "Zusage", appointment_id: null,
+          received_at: "2026-11-24T16:00:00Z", starts_at: "2026-11-24T12:00:00+01:00", deputy_name: null,
+          notes: "Unterlagen", entered_by: null, source: null, confirmed_at: null,
+          promise: "Unterlagen schicken", due_on: "2026-11-27", spoken_seconds: null, question: null };
+        const entries = buildTodayPriorities({ deadlines: notes, briefings: [appointment], reports: [promise] },
+          { now, userId: "me", tenantId: "office", snoozes: {} });
+        const selection = selectTodayPriorities(entries, false, now);
+        const visible = [...selection.today, ...selection.additional].map(entry => entry.id);
+        const checks = [
+          visible.length === 7,
+          visible.includes("briefing:termin") && visible.includes("report:zusage"),
+          selection.today.every(entry => entry.type === "Wiedervorlage"),
+          selection.today.length === 5 && selection.additional.length === 2,
+          selection.hiddenUrgentCount === 3 && selection.totalCount === 10,
+        ];
+        return { ok: checks.every(Boolean), message: checks.every(Boolean)
+          ? "Termin und Zusage bleiben sichtbar; fünf ältere Wiedervorlagen teilen sich die übrigen Plätze."
+          : "Ein bevorstehender Termin oder eine fällige Zusage wurde aus den sieben sichtbaren Empfehlungen verdrängt." };
+      },
+    },
+    {
+      id: "comparable-deadlines", label: "Heute zuerst: gleiche Frist ergibt unabhängig von der Objektart dasselbe Fristband", kind: "logic",
+      run: async () => {
+        const now = new Date("2026-11-26T10:00:00+01:00");
+        const due = "2026-11-27";
+        const task = { id: "aufgabe", title: "Aufgabe", description: null, priority: "medium", status: "todo",
+          due_date: due, assigned_to: "me", user_id: "author", tenant_id: "office", created_at: "2026-11-20T09:00:00Z" };
+        const decision = { id: "entscheidung", title: "Entscheidung", status: "open", created_by: "author",
+          isCreator: false, isParticipant: true, hasResponded: false, response_deadline: due };
+        const preparation = { id: "vorbereitung", title: "Ausschuss", start_time: `${due}T10:00:00+01:00`,
+          briefing_due_at: null, briefing_assignee_id: "me", briefing_status: "assigned", briefing_depth: "compact" };
+        const promise = { id: "zusage", title: "Zusage", appointment_id: null,
+          received_at: "2026-11-24T16:00:00Z", starts_at: "2026-11-24T12:00:00+01:00", deputy_name: null,
+          notes: "Unterlagen", entered_by: null, source: null, confirmed_at: null,
+          promise: "Unterlagen schicken", due_on: due, spoken_seconds: null, question: null };
+        const entries = buildTodayPriorities({ tasks: [task], decisions: [decision],
+          briefings: [preparation], reports: [promise] },
+        { now, userId: "me", tenantId: "office", snoozes: {} });
+        const expected = ["task:aufgabe", "decision:entscheidung", "briefing:vorbereitung", "report:zusage"];
+        const byId = new Map(entries.map(entry => [entry.id, entry]));
+        const checks = expected.map(id => byId.get(id))
+          .map(entry => entry?.rank === 4 && entry.group === "additional" && entry.due?.day === due);
+        return { ok: checks.every(Boolean), message: checks.every(Boolean)
+          ? "Aufgabe, Entscheidung, Vorbereitung und Zusage tragen bei gleicher Frist dasselbe Fristband."
+          : "Gleiche Fristen ergeben je nach Objektart unterschiedliche Fristbänder." };
       },
     },
     {

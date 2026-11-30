@@ -4,7 +4,10 @@
  * weil ein Eintrag auch durch Übergabe oder Zuständigkeitswechsel verschwinden kann.
  * Ohne Rückkehr (`canInfer: false`), bei Ladefehlern oder während des Ladens wird nichts
  * notiert, und eine wieder auftauchende Empfehlung verschwindet sofort aus dem Nachweis.
+ * Der Grund (`closedReason`) wird nachträglich aus den Quellen belegt und bleibt sonst offen.
  */
+
+import type { ClosedReason } from "./closedPriorities";
 
 export const COMPLETED_TTL_MS = 120_000;
 const MAX_COMPLETED = 5;
@@ -15,6 +18,8 @@ export interface NotedPriority {
   type: string;
   reason: string;
   completedAt: number;
+  /** Belegter Grund des Verschwindens; fehlt er, bleibt der Nachweis neutral. */
+  closedReason?: ClosedReason;
 }
 
 export function nextCompletedEntries({

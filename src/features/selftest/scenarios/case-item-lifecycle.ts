@@ -7,10 +7,12 @@ import {
   ballChangeEvents, isOnResubmission, isPersonalCaseAction, stepState, withAutoDeadline, resubmissionHint,
   MINISTRY_RESPONSE_DAYS, type TriageItem,
 } from "@/features/cases/items/ball";
-import { buildTodayPriorities } from "@/components/my-work/todayPriorities";
+import { buildTodayPriorities, selectTodayPriorities } from "@/components/my-work/todayPriorities";
+import { PRIORITY_LEVELS } from "@/features/priority/priorityLevels";
 import { canReachTarget, unreachableTargets } from "@/features/my-work/targetReachability";
 import { failedSourceLabels, TODAY_PRIORITY_SOURCES, TODAY_PRIORITY_SOURCE_IDS } from "@/components/my-work/todayPrioritySources";
 import { COMPLETED_TTL_MS, nextCompletedEntries } from "@/components/my-work/recentlyCompleted";
+import { caseClosureReason, closedReasonFor, closedSubject, noteClosureReason, taskClosureReason } from "@/components/my-work/closedPriorities";
 import { buildCaseItemHref, buildSearchHref } from "@/lib/appTargets";
 import { canApproveLeaveRequests, LEAVE_APPROVAL_HREF, managedEmployeeIds, pendingLeaveActions } from "@/features/employees/todayLeaveActions";
 import { timeTrackingIssues } from "@/features/timetracking/todayTimeIssues";
@@ -28,7 +30,7 @@ import {
 import { testDay } from "../fixtures";
 
 const tag = (run: string, label: string) => `${SELFTEST_PREFIX} ${label} (${run})`;
-const FIELDS = "ball_owner,next_action_label,next_action_due_at,next_action_assignee_id,intake_payload,status,pending_for_jour_fixe";
+const FIELDS = "ball_owner,ball_since,next_action_label,next_action_due_at,next_action_assignee_id,intake_payload,status,pending_for_jour_fixe";
 type Row = TriageItem & { intake_payload: Json | null; status: string; pending_for_jour_fixe: boolean };
 
 async function load(id: string): Promise<Row> {
@@ -128,8 +130,12 @@ export const caseItemLifecycleScenario: TestScenario = {
         const waiting = buildTodayPriorities({ caseItems: [{ ...base, id: "verwaltung", subject: "Anfrage", ball_owner: "authority", next_action_label: null }] }, context);
         const followUp = buildTodayPriorities({ caseItems: [{ ...base, id: "nachfassen", subject: "Antwort", ball_owner: "ministry", next_action_label: "Antwort des Ministeriums nachhalten", next_action_due_at: "2026-11-26T12:00:00+01:00" }] }, context);
         const followUpLater = buildTodayPriorities({ caseItems: [{ ...base, id: "spaeter", subject: "Antwort", ball_owner: "citizen", next_action_due_at: "2026-12-10T12:00:00+01:00" }] }, context);
-        const waitedLong = buildTodayPriorities({ caseItems: [{ ...base, id: "ohne-frist", subject: "Antwort", ball_owner: "authority", next_action_label: null, updated_at: "2026-11-01T09:00:00+01:00" }] }, context);
-        const waitedShort = buildTodayPriorities({ caseItems: [{ ...base, id: "frisch", subject: "Antwort", ball_owner: "authority", next_action_label: null, updated_at: "2026-11-25T09:00:00+01:00" }] }, context);
+        const waitedLong = buildTodayPriorities({ caseItems: [{ ...base, id: "ohne-frist", subject: "Antwort", ball_owner: "authority", next_action_label: null, ball_since: "2026-11-01T09:00:00+01:00" }] }, context);
+        const waitedShort = buildTodayPriorities({ caseItems: [{ ...base, id: "frisch", subject: "Antwort", ball_owner: "authority", next_action_label: null, ball_since: "2026-11-25T09:00:00+01:00" }] }, context);
+        // Eine Sachbearbeitung schreibt `updated_at` fort und darf die Wartezeit nicht zurücksetzen.
+        const editedFactsRow = { ...base, id: "bearbeitet", subject: "Antwort", ball_owner: "authority",
+          next_action_label: null, ball_since: "2026-11-01T09:00:00+01:00", updated_at: "2026-11-26T09:30:00+01:00" };
+        const editedFacts = buildTodayPriorities({ caseItems: [editedFactsRow] }, context);
         const duplicate = buildTodayPriorities({
           caseItems: [{ ...base, id: "frist", subject: "Frist", next_action_label: "Nachhalten" }],
           deadlines: [{ id: "frist", title: "Frist", type: "caseAction", dueDate: "2026-11-26", personalAction: true, canSnooze: true }],
@@ -143,6 +149,9 @@ export const caseItemLifecycleScenario: TestScenario = {
           followUpAfterUsualWait: waitedLong.length === 1 && waitedLong[0].id === "case:ohne-frist"
             && waitedLong[0].type === "Nachfassen" && waitedLong[0].rank === 4 && !waitedLong[0].due
             && waitedLong[0].reason === "Wartet auf Verwaltung · seit 25 Tagen ohne Rückmeldung",
+          contentEditKeepsWait: editedFacts.length === 1 && editedFacts[0].id === "case:bearbeitet"
+            && editedFacts[0].reason === "Wartet auf Verwaltung · seit 25 Tagen ohne Rückmeldung"
+            && editedFacts[0].since === "2026-11-01T09:00:00+01:00",
           recentWaitIgnored: waitedShort.length === 0,
           singleEntry: duplicate.length === 1 && duplicate[0].id === "deadline:caseAction:frist" && duplicate[0].rank === 0,
         };
@@ -193,9 +202,6 @@ export const caseItemLifecycleScenario: TestScenario = {
         const task = (id: string, title: string, created_at: string) => ({ id, title, description: null,
           priority: "medium", status: "todo", due_date: null, assigned_to: "ich", user_id: "ich",
           tenant_id: "office", created_at });
-        const decision = (id: string, title: string, created_at?: string) => ({ id, title, status: "open",
-          created_by: "ich", isCreator: false, isParticipant: true, hasResponded: false,
-          response_deadline: null as string | null, created_at });
         const older = buildTodayPriorities({ tasks: [
           task("alt", "Zebra", "2026-11-10T09:00:00+01:00"),
           task("neu", "Alpha", "2026-11-25T09:00:00+01:00"),
@@ -204,20 +210,276 @@ export const caseItemLifecycleScenario: TestScenario = {
           task("zuerst", "Zebra", "2026-11-10T09:00:00+01:00"),
           task("danach", "Alpha", "2026-11-10T09:00:00+01:00"),
         ] }, context).map(entry => entry.id);
-        const unknown = buildTodayPriorities({
-          tasks: [task("alt", "Zebra", "2026-11-10T09:00:00+01:00")],
-          decisions: [decision("ohne", "Aaa"), decision("neu", "Zzz", "2026-11-25T09:00:00+01:00")],
-        }, context).map(entry => entry.id);
+        // Alle drei tragen denselben Rang; nur einer hat keinen lesbaren Zeitpunkt.
+        const unknown = buildTodayPriorities({ tasks: [
+          task("alt", "Zebra", "2026-11-10T09:00:00+01:00"),
+          task("neu", "Zzz", "2026-11-25T09:00:00+01:00"),
+          task("ohne", "Aaa", ""),
+        ] }, context).map(entry => entry.id);
+        // Ein bearbeiteter Vorgang behält den Beginn seines Handlungsbedarfs: `updated_at`
+        // zählt nicht, `ball_since` entscheidet.
+        const caseBase = { status: "in_klaerung", ball_owner: "office", owner_user_id: "ich",
+          next_action_assignee_id: "ich", next_action_due_at: null, priority: "medium" };
+        const caseRow = (id: string, ball_since: string, updated_at: string) => ({ ...caseBase, id,
+          subject: id, next_action_label: null, ball_since, updated_at });
+        const editedCase = buildTodayPriorities({ caseItems: [
+          caseRow("alt-bearbeitet", "2026-11-10T09:00:00+01:00", "2026-11-26T09:30:00+01:00"),
+          caseRow("neu", "2026-11-25T09:00:00+01:00", "2026-11-25T09:00:00+01:00"),
+        ] }, context).map(entry => entry.id);
         const checks = {
           longerNeedFirst: older.length === 2 && older[0] === "task:alt" && older[1] === "task:neu",
           alphabeticalLast: sameAge.length === 2 && sameAge[0] === "task:danach" && sameAge[1] === "task:zuerst",
           unknownTimestampLast: unknown.length === 3 && unknown[0] === "task:alt"
-            && unknown[1] === "decision:neu" && unknown[2] === "decision:ohne",
+            && unknown[1] === "task:neu" && unknown[2] === "task:ohne",
+          editedFactsDoNotReset: editedCase.length === 2 && editedCase[0] === "case:alt-bearbeitet"
+            && editedCase[1] === "case:neu",
         };
         const ok = Object.values(checks).every(Boolean);
         return { ok, message: ok
           ? "Bei gleichem Rang steht der ältere Handlungsbedarf vor neueren Punkten; ohne Zeitpunkt sortiert der Eintrag dahinter, das Alphabet entscheidet zuletzt."
           : "Die Sortierung gleichrangiger Empfehlungen weicht ab.", details: checks };
+      },
+    },
+    {
+      id: "stalled-step-visible", label: "Heute zuerst: ein liegen gebliebener eigener Handlungsschritt behält einen sichtbaren Platz", kind: "logic", critical: false,
+      run: async () => {
+        const now = new Date(2026, 10, 26, 10);
+        const context = { userId: "ich", tenantId: "office", now, snoozes: {} };
+        const deadlines = Array.from({ length: 8 }, (_, index) => ({ id: `frist-${index}`, title: `Frist ${index}`,
+          type: "case" as const, dueDate: "2026-11-26", personalAction: true, canSnooze: true }));
+        const step = (id: string, created_at: string) => ({ id, title: id, description: null, priority: "medium",
+          status: "todo", due_date: null, assigned_to: "ich", user_id: "ich", tenant_id: "office",
+          created_at, next_action: "Unterlagen prüfen" });
+        const entries = buildTodayPriorities({ deadlines, tasks: [
+          step("alt", "2026-11-20T09:00:00+01:00"), step("frisch", "2026-11-26T09:00:00+01:00")] }, context);
+        const selection = selectTodayPriorities(entries, false, now);
+        const visible = [...selection.today, ...selection.additional].map(entry => entry.id);
+        const freshOnly = buildTodayPriorities({ deadlines, tasks: [step("frisch", "2026-11-26T09:00:00+01:00")] }, context);
+        const freshSelection = selectTodayPriorities(freshOnly, false, now);
+        const stalled = entries.find(entry => entry.id === "task:alt");
+        const visibleIds = (tasks: ReturnType<typeof step>[]) => {
+          const selection = selectTodayPriorities(buildTodayPriorities({ deadlines, tasks }, context), false, now);
+          return [...selection.today, ...selection.additional].map(entry => entry.id);
+        };
+        const twoLong = visibleIds([step("seit-acht", "2026-11-18T09:00:00+01:00"),
+          step("seit-neun", "2026-11-17T09:00:00+01:00")]);
+        const short = visibleIds([step("seit-vier", "2026-11-22T09:00:00+01:00"),
+          step("seit-fuenf", "2026-11-21T09:00:00+01:00")]);
+        const many = visibleIds([step("seit-sieben", "2026-11-19T09:00:00+01:00"),
+          step("seit-acht", "2026-11-18T09:00:00+01:00"), step("seit-neun", "2026-11-17T09:00:00+01:00")]);
+        const checks = {
+          stalledStepVisible: visible.length === 7 && visible.includes("task:alt"),
+          freshStepNotForced: !visible.includes("task:frisch")
+            && ![...freshSelection.today, ...freshSelection.additional].some(entry => entry.id === "task:frisch"),
+          notMadeUrgent: stalled?.rank === 7 && stalled?.group === "additional" && !stalled?.due,
+          hiddenStillCounted: selection.hiddenUrgentCount === 2,
+          secondSlotWhenLong: twoLong.length === 7 && twoLong.includes("task:seit-neun")
+            && twoLong.includes("task:seit-acht"),
+          secondSlotOnlyWhenLong: short.length === 7 && short.includes("task:seit-fuenf")
+            && !short.includes("task:seit-vier"),
+          neverBlanketUpgrade: many.filter(id => id.startsWith("task:seit-")).length === 2,
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return { ok, message: ok
+          ? "Ein seit Tagen ohne Fortschritt offener Handlungsschritt bleibt sichtbar, ohne dringlicher zu werden; ein frischer Schritt verdrängt nichts, und nur deutlich länger liegen gebliebene Schritte belegen einen zweiten Platz."
+          : "Liegen gebliebene Handlungsschritte werden nicht angemessen berücksichtigt.", details: checks };
+      },
+    },
+    {
+      id: "waiting-start", label: "Wartezeit beginnt mit dem aktuellen Handlungsschritt bzw. der Zuständigkeit, nicht mit der Anlage oder einer Änderung", kind: "logic", critical: false,
+      run: async () => {
+        const now = new Date(2026, 10, 26, 10);
+        const context = { userId: "ich", tenantId: "office", now, snoozes: {}, canClarifyResponsibilities: true };
+        const task = (id: string, fields: Record<string, unknown> = {}) => ({ id, title: id, description: null,
+          priority: "medium", status: "todo", due_date: null, assigned_to: "ich", user_id: "andere",
+          tenant_id: "office", created_at: "2026-10-01T09:00:00+02:00", ...fields });
+        const [handed] = buildTodayPriorities({ tasks: [task("uebergeben", { ball_handed_by: "kollege",
+          ball_handed_at: "2026-11-25T15:00:00+01:00", next_action: "Prüfen", next_action_due: "2026-11-27" })] }, context);
+        const [created] = buildTodayPriorities({ tasks: [task("angelegt", {
+          created_at: "2026-11-20T09:00:00+01:00", nudged_at: "2026-11-26T08:00:00+01:00" })] }, context);
+        const [conflict] = buildTodayPriorities({ tasks: [task("konflikt", { ball_handed_by: "kollege",
+          ball_handed_at: "2026-11-24T15:00:00+01:00", stafette_resume_on: "2026-12-03", due_date: "2026-11-26" })] }, context);
+        const [clarified] = buildTodayPriorities({ clarificationCases: [{ id: "fall", subject: "Fall",
+          status: "in_klaerung", created_at: "2026-10-01T09:00:00+02:00", ball_since: "2026-11-23T09:00:00+01:00" }] }, context);
+        const [implemented] = buildTodayPriorities({ decisions: [{ id: "ergebnis", title: "Ergebnis", status: "active",
+          created_by: "ich", isCreator: true, isParticipant: false, hasResponded: true, response_deadline: null,
+          created_at: "2026-10-01T09:00:00+02:00", task_id: null, outcomeReady: true, decisive: true, hasFollowUpTask: false,
+          participants: [{ id: "p", user_id: "kollege", responses: [
+            { id: "r1", response_type: "yes", comment: null, creator_response: null, created_at: "2026-11-18T09:00:00+01:00" },
+            { id: "r2", response_type: "yes", comment: null, creator_response: null, created_at: "2026-11-24T15:00:00+01:00" },
+          ] }] }] }, context);
+        const crowded = buildTodayPriorities({ tasks: [
+          ...[1, 2, 3, 4, 5, 6, 7].map(index => task(`frist-${index}`, { due_date: "2026-11-26" })),
+          task("alt", { ball_handed_by: "kollege", ball_handed_at: "2026-11-21T09:00:00+01:00", next_action: "Prüfen" }),
+          task("frisch", { ball_handed_by: "kollege", ball_handed_at: "2026-11-25T09:00:00+01:00", next_action: "Prüfen" }),
+        ] }, context);
+        const selection = selectTodayPriorities(crowded, false, now);
+        const visible = [...selection.today, ...selection.additional].map(entry => entry.id);
+        const checks = {
+          handoverStartsWait: handed.since === "2026-11-25T15:00:00+01:00",
+          creationIsRealStart: created.since === "2026-11-20T09:00:00+01:00",
+          conflictUsesResponsibility: conflict.since === "2026-11-24T15:00:00+01:00",
+          clarificationUsesBallSince: clarified.since === "2026-11-23T09:00:00+01:00",
+          implementationUsesLastAnswer: implemented.since === "2026-11-24T15:00:00+01:00",
+          stalledRespectsHandover: visible.includes("task:alt") && !visible.includes("task:frisch"),
+        };
+        const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        return { ok: failed.length === 0, message: failed.length === 0
+          ? "Die Wartezeit beginnt mit der aktuellen Zuständigkeit, dem Handlungsschritt oder der tatsächlichen Wartephase; Anlage, Anstupser und bloße Änderungen verschieben sie nicht."
+          : `Wartezeit weicht ab: ${failed.join(", ")}`, details: checks };
+      },
+    },
+    {
+      id: "closed-reasons", label: "Verschwundene Empfehlungen: erledigt, übergeben, zurückgestellt, nicht mehr relevant – nur mit Beleg", kind: "logic", critical: false,
+      run: async () => {
+        const now = new Date(2026, 10, 26, 10).getTime();
+        const userId = "ich";
+        const task = { id: "t1", status: "todo", assigned_to: userId, user_id: "andere", ball_assignee_id: null as string | null,
+          stafette_resume_on: null as string | null, task_assignees: [{ user_id: userId }] };
+        const item = { id: "c1", status: "in_klaerung", ball_owner: "office", owner_user_id: userId,
+          next_action_label: null as string | null, next_action_due_at: null as string | null,
+          next_action_assignee_id: null as string | null };
+        const checks = {
+          erledigt: taskClosureReason({ ...task, status: "completed" }, { userId, now }) === "erledigt"
+            && caseClosureReason({ ...item, status: "erledigt" }, { userId, now }) === "erledigt"
+            && noteClosureReason({ id: "n1", is_archived: true, follow_up_date: null }, { userId, now }) === "erledigt",
+          uebergeben: taskClosureReason({ ...task, ball_assignee_id: "du" }, { userId, now }) === "uebergeben"
+            && caseClosureReason({ ...item, next_action_assignee_id: "du" }, { userId, now }) === "uebergeben",
+          zurueckgestellt: taskClosureReason(task, { userId, now, snoozedUntil: "2026-12-02T12:00:00Z" }) === "zurueckgestellt"
+            && caseClosureReason({ ...item, ball_owner: "snoozed" }, { userId, now }) === "zurueckgestellt"
+            && noteClosureReason({ id: "n1", is_archived: false, follow_up_date: "2026-12-04" }, { userId, now }) === "zurueckgestellt",
+          nichtMehrRelevant: taskClosureReason(task, { userId, now }) === "nicht_mehr_relevant"
+            && noteClosureReason({ id: "n1", is_archived: false, follow_up_date: null }, { userId, now }) === "nicht_mehr_relevant",
+          ohneBeleg: closedReasonFor({ found: false }) === null && closedSubject("decision:d1") === null
+            && closedSubject("briefing:b1") === null,
+          vorrang: closedReasonFor({ found: true, closed: true, onHold: true, mine: false }) === "erledigt",
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return { ok, message: ok
+          ? "Verschwundene Empfehlungen werden als erledigt, übergeben, zurückgestellt oder nicht mehr relevant belegt; ohne Beleg bleibt der Nachweis ohne Zuordnung."
+          : "Die Gründe verschwundener Empfehlungen werden nicht wie erwartet belegt.", details: checks };
+      },
+    },
+    {
+      id: "impact-order", label: "Gleiche Frist: blockierende Abläufe vor Verpflichtungen gegenüber Dritten vor organisatorischen Korrekturen", kind: "logic", critical: false,
+      run: async () => {
+        const now = new Date(2026, 10, 26, 10);
+        const context = { userId: "ich", tenantId: "office", now, snoozes: {} };
+        const sameDue = { dueDate: "2026-11-28", personalAction: true, canSnooze: true };
+        const result = buildTodayPriorities({ deadlines: [
+          { id: "korrektur", title: "Veranstaltung prüfen", type: "eventPlanning", planningId: "plan", ...sameDue },
+          { id: "verpflichtung", title: "Vorgang", type: "case", ...sameDue },
+          { id: "blockierend", title: "Schritt", type: "caseAction", ...sameDue },
+        ] }, context);
+        const leave = buildTodayPriorities({ leaveActions: [{ requestId: "urlaub", employeeId: "anna",
+          employeeName: "Anna", typeLabel: "Urlaub", startLabel: "Urlaubsbeginn", range: "28.11.–02.12.",
+          startDate: "2026-11-28", kind: "approve", since: "2026-11-20T09:00:00+01:00" }] }, context);
+        const checks = {
+          order: result.map(entry => entry.id).join(",")
+            === "deadline:caseAction:blockierend,deadline:case:verpflichtung,deadline:eventPlanning:korrektur",
+          noRankChange: result.every(entry => entry.rank === 4 && entry.group === "additional"),
+          impacts: result.map(entry => entry.impact).join(",") === "2,1,0",
+          leaveBlocks: leave.length === 1 && leave[0].impact === 2 && leave[0].rank === 4,
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return { ok, message: ok
+          ? "Bei gleicher Frist ordnen blockierende Abläufe vor Verpflichtungen gegenüber Dritten vor organisatorischen Korrekturen; der Rang bleibt gleich."
+          : "Die Wirkung einer unterlassenen Handlung wird nicht wie erwartet berücksichtigt.", details: checks };
+      },
+    },
+    {
+      id: "hold-conflict", label: "Wiedervorlage bleibt respektiert, nahe Endfrist und heute fällige Schrittfrist werden als Konflikt sichtbar", kind: "logic", critical: false,
+      run: async () => {
+        const now = new Date(2026, 10, 26, 10);
+        const context = { userId: "ich", tenantId: "office", now, snoozes: {} };
+        const hold = { next_action: "Unterlagen prüfen", stafette_resume_on: "2026-11-27" };
+        const task = (id: string, due_date: string | null, fields: Record<string, unknown> = {}) => ({ id, title: id, description: null, priority: "medium",
+          status: "todo", due_date, assigned_to: "ich", user_id: "ich", tenant_id: "office",
+          created_at: "2026-11-20T09:00:00+01:00", ...hold, ...fields });
+        const taskEntry = (due_date: string) => buildTodayPriorities({ tasks: [task("aufgabe", due_date)] }, context);
+        const caseHold = (due_at: string) => buildTodayPriorities({ caseItems: [{ id: "vorgang", subject: "Vorgang",
+          status: "in_klaerung", ball_owner: "office", owner_user_id: "ich", next_action_assignee_id: "ich",
+          next_action_label: "Nachhalten", next_action_due_at: "2026-12-10T12:00:00+01:00", due_at, priority: "medium" }] }, context);
+        const far = taskEntry("2026-12-20");
+        const todayTask = taskEntry("2026-11-26");
+        const soonTask = taskEntry("2026-11-28");
+        const todayCase = caseHold("2026-11-26");
+        const farCase = caseHold("2026-12-20");
+        // Auch eine heute fällige Schrittfrist und eine verknüpfte Aufgabe dürfen nicht verdeckt werden.
+        const stepConflict = buildTodayPriorities({ tasks: [task("schritt", null, { next_action_due: "2026-11-26" })] },
+          { ...context, snoozes: { schritt: "2026-12-03T09:00:00+01:00" } });
+        const stepTomorrow = buildTodayPriorities({ tasks: [task("morgen", null,
+          { next_action_due: "2026-11-27", stafette_resume_on: "2026-11-27" })] }, context);
+        const snoozedCase = buildTodayPriorities({ caseItems: [{ id: "ruhend", subject: "Ruhend",
+          status: "in_klaerung", ball_owner: "snoozed", owner_user_id: "ich", next_action_assignee_id: "ich",
+          next_action_label: "Nachhalten", next_action_due_at: "2026-11-26T12:00:00+01:00", priority: "medium" }] }, context);
+        const linkedCase = buildTodayPriorities({
+          caseItems: [{ id: "mit-aufgabe", subject: "Mit Aufgabe", status: "in_klaerung", ball_owner: "office",
+            owner_user_id: "ich", next_action_assignee_id: "ich", next_action_label: "Nachhalten",
+            next_action_due_at: "2026-12-10T12:00:00+01:00", due_at: "2026-11-26", priority: "medium" }],
+          tasks: [{ id: "aufgabe-zum-vorgang", title: "Aufgabe zum Vorgang", description: null, priority: "medium",
+            status: "todo", due_date: null, assigned_to: "ich", user_id: "ich", tenant_id: "office",
+            created_at: "2026-11-20T09:00:00+01:00", source_type: "case_step", source_id: "mit-aufgabe",
+            next_action: "Nachhalten", ball_assignee_id: "ich" }],
+        }, context);
+        const checks = {
+          holdRespected: far.length === 0 && farCase.length === 0,
+          dueTaskConflict: todayTask.length === 1 && todayTask[0].type === "Konflikt" && todayTask[0].rank === 0
+            && todayTask[0].reason === "Wiedervorlage 27.11. · Endfrist heute",
+          imminentTaskConflict: soonTask.length === 1 && soonTask[0].rank === 4 && soonTask[0].type === "Konflikt"
+            && soonTask[0].timeCritical === true,
+          dueCaseConflict: todayCase.length === 1 && todayCase[0].id === "case:vorgang"
+            && todayCase[0].type === "Konflikt" && todayCase[0].rank === 0
+            && todayCase[0].reason === "Wiedervorlage 10.12. · Endfrist heute",
+          noInventedHold: todayTask[0].due?.day === "2026-11-26" && !todayTask[0].personalStep,
+          stepDeadlineConflict: stepConflict.length === 1 && stepConflict[0].type === "Konflikt"
+            && stepConflict[0].rank === 0 && stepConflict[0].reason === "Wiedervorlage 03.12. · Schrittfrist heute",
+          tomorrowStepIsTheHold: stepTomorrow.length === 0,
+          snoozedCaseConflict: snoozedCase.length === 1 && snoozedCase[0].id === "case:ruhend"
+            && snoozedCase[0].type === "Konflikt" && snoozedCase[0].rank === 0
+            && snoozedCase[0].reason === "Ruhend 26.11. · Schrittfrist heute, 12:00 Uhr",
+          linkedTaskKeepsDeadline: linkedCase.length === 1 && linkedCase[0].id === "task:aufgabe-zum-vorgang"
+            && linkedCase[0].type === "Konflikt" && linkedCase[0].rank === 0
+            && linkedCase[0].reason.includes("Endfrist heute"),
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return { ok, message: ok
+          ? "Wiedervorlagen bleiben respektiert; eine nahe oder überschrittene Endfrist und eine heute fällige Schrittfrist erscheinen als Konflikt im normalen Fristband – auch dann, wenn eine verknüpfte Aufgabe den Vorgang vertritt –, ohne neue Frist."
+          : "Der Konflikt zwischen Wiedervorlage und Endfrist wird nicht wie erwartet behandelt.", details: checks };
+      },
+    },
+    {
+      id: "priority-levels", label: "Prioritätsstufen sind benannt, eindeutig und tragen dieselbe Begründung wie ihre Einordnung", kind: "logic", critical: false,
+      run: async () => {
+        const now = new Date(2026, 10, 26, 10);
+        const context = { userId: "ich", tenantId: "office", now, snoozes: {} };
+        const task = (id: string, fields: Record<string, unknown> = {}) => ({ id, title: id, description: null,
+          priority: "medium", status: "todo", due_date: null, assigned_to: "ich", user_id: "ich",
+          tenant_id: "office", created_at: "2026-11-20T09:00:00+01:00", ...fields });
+        const [urgent] = buildTodayPriorities({ tasks: [task("dringend", { priority: "urgent" })] }, context);
+        const [important] = buildTodayPriorities({ tasks: [task("wichtig", { priority: "high" })] }, context);
+        const [plain] = buildTodayPriorities({ tasks: [task("normal")] }, context);
+        const [dueToday] = buildTodayPriorities({ tasks: [task("heute", { due_date: "2026-11-26" })] }, context);
+        const levels = Object.entries(PRIORITY_LEVELS);
+        const ranks = levels.map(([, level]) => level.rank);
+        const checks = {
+          uniqueRanks: new Set(ranks).size === ranks.length,
+          bandsStayBands: levels.every(([, level]) =>
+            (level.rank <= 2) === (level.group === "today") && (level.rank >= 3) === (level.group === "additional")),
+          urgentTaskDecision: urgent.level === "dringend" && urgent.rank === PRIORITY_LEVELS.dringend.rank
+            && urgent.reason === "Dringend · ohne Frist" && urgent.group === "today",
+          importantTaskDecision: important.level === "bald-faellig"
+            && important.rank === PRIORITY_LEVELS["bald-faellig"].rank && important.reason === "Hohe Priorität",
+          plainTaskDecision: plain.level === "ohne-frist" && plain.reason === "Dir zugewiesen"
+            && plain.group === "additional",
+          deadlineTaskDecision: dueToday.level === "heute-faellig" && dueToday.rank === 0
+            && dueToday.reason === "Endfrist heute",
+          reasonsNameNoRank: [urgent, important, plain, dueToday].every(entry => !/Rang\s*\d/.test(entry.reason)),
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return { ok, message: ok
+          ? "Jede Empfehlung trägt eine benannte Stufe; Rang und Gruppe folgen aus ihr, und Begründung und Stufe stammen aus derselben Entscheidung."
+          : "Prioritätsstufe, Rang oder Begründung werden nicht aus derselben Entscheidung abgeleitet.", details: checks };
       },
     },
     {
@@ -842,6 +1104,30 @@ export const caseItemLifecycleScenario: TestScenario = {
         const { error } = await supabase.from("case_items").update(completion).eq("id", id);
         if (error) return { ok: false, message: `Abschluss aus der Fristenliste scheitert: ${describeError(error)}` };
         return expectFields("case_items", id, completion, "Abschluss aus der Fristenliste");
+      }),
+    },
+    {
+      id: "ball-since", label: "Wartezeit: Sachbearbeitung setzt sie nicht zurück, Zuständigkeitswechsel schon",
+      run: wrap(async (ctx) => {
+        const id = ctx.data.caseItemId as string;
+        const before = (await load(id)).ball_since;
+        if (!before) return { ok: false, message: "ball_since fehlt nach der Anlage." };
+        const { error: contentError } = await supabase.from("case_items")
+          .update({ subject: tag(ctx.runId, "Vorgang bearbeitet"), summary: `${SELFTEST_MARKER} Sachstand` })
+          .eq("id", id);
+        if (contentError) return { ok: false, message: describeError(contentError) };
+        const afterEdit = (await load(id)).ball_since;
+        if (Date.parse(afterEdit ?? "") !== Date.parse(before)) {
+          return { ok: false, message: "Eine Sachbearbeitung hat die Wartezeit zurückgesetzt.", details: { before, afterEdit } };
+        }
+        const { error: ownerError } = await supabase.from("case_items")
+          .update({ ball_owner: "citizen" }).eq("id", id);
+        if (ownerError) return { ok: false, message: describeError(ownerError) };
+        const afterOwner = (await load(id)).ball_since;
+        if (!(Date.parse(afterOwner ?? "") > Date.parse(before))) {
+          return { ok: false, message: "Der Zuständigkeitswechsel hat die Wartezeit nicht neu begonnen.", details: { before, afterOwner } };
+        }
+        return { ok: true, message: "Sachbearbeitung ließ die Wartezeit unverändert, der Zuständigkeitswechsel begann sie neu." };
       }),
     },
     {

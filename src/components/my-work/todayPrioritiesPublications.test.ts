@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { PublicationItem } from "@/features/publishing/todaySteps";
+import { LETTER_SEND_TASK_SOURCE, type PublicationItem } from "@/features/publishing/todaySteps";
+import type { MyWorkTask } from "@/hooks/useMyWorkTasksData";
 import { buildTodayPriorities } from "./todayPriorities";
 
 const now = new Date("2026-11-26T10:00:00+01:00");
@@ -62,6 +63,81 @@ describe("Briefe und Pressemitteilungen in „Heute zuerst“", () => {
     expect(buildTodayPriorities({
       publications: [doc("press", "erschienen", { status: "approved", created_by: "me", published_at: "2026-11-26T09:00:00+01:00" })],
     }, context)).toEqual([]);
+  });
+
+  it("zeigt den ausstehenden Versand eines freigegebenen Briefes der anlegenden Person", () => {
+    const [entry] = buildTodayPriorities({
+      publications: [doc("letter", letterId, { status: "approved", created_by: "me" })],
+    }, context);
+    expect(entry).toMatchObject({
+      id: `letter:${letterId}`, type: "Versand", rank: 4, group: "additional",
+      reason: "Freigegeben · Versand ausstehend", action: "Öffnen",
+    });
+    expect(entry.due).toBeUndefined();
+    expect(entry.target.kind === "link" && entry.target.href).toBe(`/letters/${letterId}`);
+
+    expect(buildTodayPriorities({
+      publications: [doc("letter", letterId, { status: "approved", created_by: "kollegin" })],
+    }, decider)).toEqual([]);
+    expect(buildTodayPriorities({
+      publications: [doc("letter", letterId, { status: "approved", created_by: "me", sent_at: "2026-11-25T09:00:00+01:00" })],
+    }, context)).toEqual([]);
+  });
+
+  it("gibt den Versand bei Abwesenheit an die Vertretung und blendet ihn bei der anlegenden Person aus", () => {
+    const absent = doc("letter", letterId, {
+      status: "approved", created_by: "me",
+      dispatch_owner_absent: true, dispatch_cover_user_ids: ["vertretung"],
+    });
+    expect(buildTodayPriorities({ publications: [absent] }, context)).toEqual([]);
+    expect(buildTodayPriorities({ publications: [absent] }, decider)).toEqual([]);
+
+    const [entry] = buildTodayPriorities({ publications: [absent] }, { ...context, userId: "vertretung" });
+    expect(entry).toMatchObject({
+      id: `letter:${letterId}`, type: "Versand", rank: 4,
+      reason: "Freigegeben · Versand ausstehend · Vertretung", action: "Öffnen",
+    });
+    expect(entry.due).toBeUndefined();
+    expect(entry.target.kind === "link" && entry.target.href).toBe(`/letters/${letterId}`);
+
+    // Ohne eingetragene Vertretung bleibt der Schritt leer, statt bei der abwesenden
+    // Person zu erscheinen oder eine Frist zu erfinden.
+    const uncovered = { ...absent, dispatch_cover_user_ids: [] };
+    expect(buildTodayPriorities({ publications: [uncovered] }, { ...context, userId: "vertretung" })).toEqual([]);
+  });
+
+  it("gibt die Brief-Freigabe bei Abwesenheit nur an eine freigabeberechtigte Vertretung", () => {
+    const absent = doc("letter", letterId, {
+      status: "pending_approval", submitted_to_user: "chef",
+      approval_owner_absent: true, approval_cover_user_ids: ["vertretung"],
+    });
+    expect(buildTodayPriorities({ publications: [absent] }, { ...decider, userId: "chef" })).toEqual([]);
+    expect(buildTodayPriorities({ publications: [absent] }, decider)).toEqual([]);
+    expect(buildTodayPriorities({ publications: [absent] }, { ...context, userId: "vertretung" })).toEqual([]);
+
+    const [entry] = buildTodayPriorities({ publications: [absent] }, { ...decider, userId: "vertretung" });
+    expect(entry).toMatchObject({
+      id: `letter:${letterId}`, type: "Freigabe", rank: 5,
+      reason: "Offene Freigabe · ohne geplanten Termin · Vertretung", action: "Öffnen",
+    });
+    expect(entry.due).toBeUndefined();
+    expect(entry.target.kind === "link" && entry.target.href).toBe(`/letters/${letterId}`);
+  });
+
+  it("lässt den Versandschritt aus, solange die verknüpfte Versandaufgabe offen ist", () => {
+    const letter = doc("letter", letterId, { status: "approved", created_by: "me" });
+    const sendTask = (status: string): MyWorkTask => ({
+      id: "send-task", title: "Brief versenden: Titel", status, priority: "medium",
+      tenant_id: "office", user_id: "me", assigned_to: "me", task_assignees: [],
+      source_type: LETTER_SEND_TASK_SOURCE, source_id: letterId, created_at: "2026-11-26T09:00:00+01:00",
+    } as MyWorkTask);
+
+    const withOpenTask = buildTodayPriorities({ publications: [letter], tasks: [sendTask("todo")] }, context);
+    expect(withOpenTask.map((entry) => entry.id)).toContain("task:send-task");
+    expect(withOpenTask.map((entry) => entry.id)).not.toContain(`letter:${letterId}`);
+
+    const withCompletedTask = buildTodayPriorities({ publications: [letter], tasks: [sendTask("completed")] }, context);
+    expect(withCompletedTask.map((entry) => entry.id)).toContain(`letter:${letterId}`);
   });
 
   it("führt die Briefrückgabe auf den Brief selbst", () => {

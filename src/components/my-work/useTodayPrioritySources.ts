@@ -12,8 +12,7 @@ import { useTodayPriorityDecisions } from "./useTodayPriorityDecisions";
 import { useTodayPriorityQuestionMentions } from "./useTodayPriorityQuestionMentions";
 import { useTodayPriorityPlanningSteps } from "./useTodayPriorityPlanningSteps";
 import { useTodayPriorityCases } from "./useTodayPriorityCases";
-import { useTodayPriorityEditorial } from "./useTodayPriorityEditorial";
-import { useTodayPriorityPublications } from "./useTodayPriorityPublications";
+import { useTodayPriorityApprovals } from "./useTodayPriorityApprovals";
 import { useTodayPriorityClarifications } from "./useTodayPriorityClarifications";
 import { useTodayPriorityAppointmentChanges } from "./useTodayPriorityAppointmentChanges";
 import { useTodayPriorityJourFixePreparation } from "./useTodayPriorityJourFixePreparation";
@@ -66,8 +65,7 @@ export function useTodayPrioritySources({
   const cases = useTodayPriorityCases(office ? userId : undefined, tenantId);
   const profileId = useCurrentProfileId();
   const { enabled: editorialEnabled } = useTenantFeatureFlag("module.editorial");
-  const editorial = useTodayPriorityEditorial(profileId, tenantId, editorialEnabled);
-  const publications = useTodayPriorityPublications(office ? userId : undefined, tenantId);
+  const approvals = useTodayPriorityApprovals({ userId, profileId, tenantId, office, editorialEnabled });
   const briefings = usePendingBriefings(office);
   const appointmentChanges = useTodayPriorityAppointmentChanges(office ? userId : undefined, tenantId);
   const jourFixePreparation = useTodayPriorityJourFixePreparation(office ? userId : undefined, tenantId);
@@ -104,8 +102,8 @@ export function useTodayPrioritySources({
   if (planningSteps.error) failedIds.add("planningSteps");
   if (cases.error) failedIds.add("cases");
   if (clarifications.error) failedIds.add("clarifications");
-  if (publications.error) failedIds.add("publications");
-  if (editorial.error) failedIds.add("editorial");
+  if (approvals.publicationsError) failedIds.add("publications");
+  if (approvals.editorialError) failedIds.add("editorial");
   if (requests.isError) failedIds.add("requests");
   if (nextJourFixe.isError) failedIds.add("nextJourFixe");
 
@@ -126,8 +124,7 @@ export function useTodayPrioritySources({
     caseItems: office ? cases.items : undefined,
     clarificationTasks: canClarifyResponsibilities ? clarifications.tasks : undefined,
     clarificationCases: canClarifyResponsibilities ? clarifications.cases : undefined,
-    editorialItems: editorialEnabled ? editorial.items : undefined,
-    publications: office ? publications.items : undefined,
+    approvals: office || editorialEnabled ? approvals.items : undefined,
   };
 
   return {
@@ -136,8 +133,7 @@ export function useTodayPrioritySources({
     loading: tasks.isLoading || decisions.isLoading
       || (office && (briefings.isLoading || appointmentChanges.isLoading || debriefs.isLoading || deadlines.isLoading || requests.isLoading
         || planningSteps.isLoading || cases.isLoading || jourFixePreparation.isLoading || leaveActions.isLoading || timeIssues.isLoading || questionMentions.isLoading))
-      || (editorialEnabled && editorial.isLoading)
-      || (office && publications.isLoading)
+      || ((office || editorialEnabled) && approvals.isLoading)
       || (canClarifyResponsibilities && clarifications.isLoading),
     refetch: () => {
       tasks.refetch();
@@ -145,9 +141,9 @@ export function useTodayPrioritySources({
       questionMentions.refetch();
       void requests.refetch();
       void nextJourFixe.refetch();
-      if (office) { void briefings.refetch(); appointmentChanges.refetch(); jourFixePreparation.refetch(); leaveActions.refetch(); timeIssues.refetch(); void debriefs.refetch(); deadlines.refetch(); planningSteps.refetch(); cases.refetch(); publications.refetch(); }
+      if (office) { void briefings.refetch(); appointmentChanges.refetch(); jourFixePreparation.refetch(); leaveActions.refetch(); timeIssues.refetch(); void debriefs.refetch(); deadlines.refetch(); planningSteps.refetch(); cases.refetch(); }
       if (canClarifyResponsibilities) clarifications.refetch();
-      if (editorialEnabled) editorial.refetch();
+      if (office || editorialEnabled) approvals.refetch();
     },
     taskSnoozes: tasks.taskSnoozes,
     snoozesUnavailable: tasks.snoozesUnavailable,

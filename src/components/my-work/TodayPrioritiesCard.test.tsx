@@ -20,8 +20,7 @@ vi.mock("@/hooks/useMyWorkTasksData", () => ({
 vi.mock("./useTodayPriorityDecisions", () => ({ useTodayPriorityDecisions: () => ({ items: [], refetch: vi.fn() }) }));
 vi.mock("./useTodayPriorityPlanningSteps", () => ({ useTodayPriorityPlanningSteps: () => ({ steps: [], isLoading: false, error: null, refetch: vi.fn() }) }));
 vi.mock("./useTodayPriorityCases", () => ({ useTodayPriorityCases: () => ({ items: [], isLoading: false, error: null, refetch: vi.fn() }) }));
-vi.mock("./useTodayPriorityEditorial", () => ({ useTodayPriorityEditorial: () => ({ items: [], isLoading: false, error: null, refetch: vi.fn() }) }));
-vi.mock("./useTodayPriorityPublications", () => ({ useTodayPriorityPublications: () => ({ items: [], isLoading: false, error: null, refetch: vi.fn() }) }));
+vi.mock("./useTodayPriorityApprovals", () => ({ useTodayPriorityApprovals: () => ({ items: [], isLoading: false, publicationsError: false, editorialError: false, error: null, refetch: vi.fn() }) }));
 vi.mock("./useTodayPriorityClarifications", () => ({ useTodayPriorityClarifications: () => ({ tasks: [], cases: [], isLoading: false, error: null, refetch: vi.fn() }) }));
 vi.mock("./useTodayPriorityAppointmentChanges", () => ({ useTodayPriorityAppointmentChanges: () => ({ items: [], isLoading: false, error: null, refetch: vi.fn() }) }));
 vi.mock("./useTodayPriorityJourFixePreparation", () => ({ useTodayPriorityJourFixePreparation: () => ({ items: [], isLoading: false, error: null, refetch: vi.fn() }) }));
@@ -113,7 +112,7 @@ describe("TodayPrioritiesCard", () => {
     const done = within(screen.getByRole("region", { name: "Nicht mehr offen" }));
     expect(done.getByText("Aufgabe erledigt")).toHaveClass("line-through");
     expect(done.getByText("Nicht mehr offen · 1")).toBeInTheDocument();
-    expect(done.getByText(/erledigt, übergeben oder nicht mehr zuständig/)).toBeInTheDocument();
+    expect(done.getByText(/mit belegtem Grund, sonst ohne Zuordnung/)).toBeInTheDocument();
     // Die Empfehlung selbst ist nicht mehr aktiv.
     expect(screen.queryByRole("link", { name: "Aufgabe öffnen: Aufgabe erledigt" })).not.toBeInTheDocument();
   });

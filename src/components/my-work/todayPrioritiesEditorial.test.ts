@@ -156,6 +156,30 @@ describe("Redaktion in „Heute zuerst“", () => {
     ] }, context)).toEqual([]);
   });
 
+  it("lässt eine Aufgabe mit anderer Handlung den notwendigen Schritt am Beitrag nicht verdecken", () => {
+    const research = () => postTask("recherche", { title: "Thema recherchieren", next_action: "Recherche abschließen" });
+    const revision = buildTodayPriorities({
+      editorialItems: [item("beitrag", { approval_state: "rejected" })],
+      tasks: [research()],
+    }, context);
+    expect(revision.map(entry => entry.id).sort()).toEqual(["editorial:beitrag", "task:recherche"]);
+    expect(revision.find(entry => entry.id === "editorial:beitrag")?.type).toBe("Überarbeitung");
+
+    const approval = buildTodayPriorities({
+      editorialItems: [item("freigabe", { workflow_status: "approval", approval_state: "pending_approval",
+        responsible_user_id: "kollegin" })],
+      tasks: [postTask("recherche", { source_id: "freigabe", title: "Thema recherchieren", next_action: "Recherche abschließen" })],
+    }, { ...context, canDecideApprovals: true });
+    expect(approval.map(entry => entry.id).sort()).toEqual(["editorial:freigabe", "task:recherche"]);
+
+    const publication = buildTodayPriorities({
+      editorialItems: [item("veroeffentlichung", { workflow_status: "scheduled", approval_state: "approved",
+        scheduled_for: "2026-11-26T12:00:00+01:00" })],
+      tasks: [postTask("recherche", { source_id: "veroeffentlichung", title: "Thema recherchieren", next_action: "Recherche abschließen" })],
+    }, context);
+    expect(publication.map(entry => entry.id).sort()).toEqual(["editorial:veroeffentlichung", "task:recherche"]);
+  });
+
   it("zeigt je Beitrag einen Eintrag und überlässt eine verknüpfte Aufgabe der Aufgabenempfehlung", () => {
     const single = buildTodayPriorities({ editorialItems: [
       item("beides", { approval_state: "rejected", workflow_status: "scheduled", scheduled_for: "2026-11-26T12:00:00+01:00" }),

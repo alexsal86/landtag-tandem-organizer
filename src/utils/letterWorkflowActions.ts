@@ -2,6 +2,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { debugConsole } from '@/utils/debugConsole';
 import type { Database } from '@/integrations/supabase/types';
 import { serializeLegacyTaskAssignees } from '@/lib/taskAssignees';
+import { LETTER_SEND_TASK_SOURCE } from '@/features/publishing/todaySteps';
 
 type DecisionInsert = Database['public']['Tables']['task_decisions']['Insert'];
 type DecisionParticipantInsert = Database['public']['Tables']['task_decision_participants']['Insert'];
@@ -56,6 +57,7 @@ export function buildLetterSendTaskPayload(
   assignedToUserId: string,
   createdByUserId: string,
   tenantId: string,
+  letterId: string,
 ): TaskInsert {
   const taskPayload = {
     title: `Brief versenden: ${letterTitle}`,
@@ -66,6 +68,8 @@ export function buildLetterSendTaskPayload(
     assigned_to: serializeLegacyTaskAssignees([assignedToUserId]) ?? assignedToUserId,
     user_id: createdByUserId,
     tenant_id: tenantId,
+    source_type: LETTER_SEND_TASK_SOURCE,
+    source_id: letterId,
   } satisfies TaskInsert;
 
   assertValidLetterTaskPayload(taskPayload);
@@ -102,6 +106,45 @@ export function buildLetterRevisionTaskPayload(
   assertValidLetterTaskPayload(taskPayload);
 
   return taskPayload;
+}
+
+/**
+ * Wählt die prüfende Person für eine neue Brief-Freigabe. Ist die vorgesehene
+ * Person nachweislich abwesend, übernimmt die hinterlegte Vertretung oder die
+ * Büroleitung; ohne Abwesenheit oder ohne Zuordnung bleibt es bei der Auswahl.
+ * Die Auskunft kommt aus `letter_cover_assignments`, weil Abwesenheiten per RLS
+ * nicht fremdlesbar sind. Ein Fehler der Auskunft verhindert die Freigabe nicht.
+ */
+export async function resolveLetterApprovalReviewer(
+  tenantId: string,
+  reviewerUserId: string,
+): Promise<string> {
+  try {
+    const call = (supabase.rpc as unknown as (
+      fn: string,
+      args?: Record<string, unknown>,
+    ) => Promise<{ data: unknown; error: { message?: string } | null }>).bind(supabase);
+    const { data, error } = await call("letter_cover_assignments", {
+      _tenant_id: tenantId,
+      _dispatch_user_ids: [],
+      _approval_user_ids: [reviewerUserId],
+    });
+    if (error) {
+      debugConsole.error("Error resolving letter approval cover:", error);
+      return reviewerUserId;
+    }
+    const rows = (data ?? []) as Array<{
+      responsible_user_id: string;
+      responsibility: string;
+      stand_in_user_ids: string[] | null;
+    }>;
+    const cover = rows.find(row => row.responsibility === "approval"
+      && row.responsible_user_id === reviewerUserId);
+    return cover?.stand_in_user_ids?.[0] ?? reviewerUserId;
+  } catch (error) {
+    debugConsole.error("Error resolving letter approval cover:", error);
+    return reviewerUserId;
+  }
 }
 
 export async function createLetterApprovalDecision(
@@ -150,7 +193,7 @@ export async function createLetterApprovalDecision(
     descriptionParts.push('');
     descriptionParts.push(`letter_approval_letter_id:${letterId}`);
 
-    const decisionPayload: DecisionInsert = {
+    const decisionPayload = {
       created_by: createdByUserId,
       title: `Brief freigeben: ${letterTitle}`,
       description: descriptionParts.join('\n'),
@@ -158,7 +201,9 @@ export async function createLetterApprovalDecision(
       tenant_id: tenantId,
       response_options: LETTER_APPROVAL_OPTIONS,
       visible_to_all: false,
-    };
+      // Stabile Zuordnung; der Marker in der Beschreibung bleibt nur für Altbestand.
+      letter_id: letterId,
+    } as DecisionInsert;
 
     const { data: decision, error: decisionError } = await supabase
       .from('task_decisions')
@@ -172,9 +217,10 @@ export async function createLetterApprovalDecision(
     }
 
     if (decision?.id) {
+      const effectiveReviewerId = await resolveLetterApprovalReviewer(tenantId, reviewerUserId);
       const participantPayload: DecisionParticipantInsert = {
         decision_id: decision.id,
-        user_id: reviewerUserId,
+        user_id: effectiveReviewerId,
       };
 
       const { error: participantError } = await supabase
@@ -198,6 +244,7 @@ export async function createLetterSendTask(
   assignedToUserId: string,
   createdByUserId: string,
   tenantId: string,
+  letterId: string,
 ): Promise<void> {
   try {
     const taskPayload = buildLetterSendTaskPayload(
@@ -205,6 +252,7 @@ export async function createLetterSendTask(
       assignedToUserId,
       createdByUserId,
       tenantId,
+      letterId,
     );
 
     await supabase.from('tasks').insert([taskPayload]);

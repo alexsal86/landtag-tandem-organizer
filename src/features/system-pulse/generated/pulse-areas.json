@@ -301,7 +301,9 @@
             "Aufgabe entsteht beim Vergeben",
             "Ball wechselt bei Vorlage",
             "Freigabe erledigt Aufgabe",
-            "Kein Briefing schließt Aufgabe"
+            "Kein Briefing schließt Aufgabe",
+            "Bevorstehende Termine behalten einen der sieben sichtbaren Plätze vor älteren Wiedervorlagen",
+            "Entscheidung, Aufgabe, Vorbereitung und Zusage mit gleicher Frist werden gleich eingeordnet"
           ],
           "tables": [
             "appointments",
@@ -347,6 +349,14 @@
             {
               "id": "today-priorities",
               "label": "Heute zuerst: Rangfolge und Berliner Tagesgrenzen"
+            },
+            {
+              "id": "visible-seven",
+              "label": "Heute zuerst: bevorstehender Termin bleibt unter den sieben sichtbaren Empfehlungen"
+            },
+            {
+              "id": "comparable-deadlines",
+              "label": "Heute zuerst: gleiche Frist ergibt unabhängig von der Objektart dasselbe Fristband"
             },
             {
               "id": "debrief-waiting",
@@ -797,6 +807,30 @@
               "label": "Gleichrangige Empfehlungen: länger bestehender Handlungsbedarf zuerst, Alphabet zuletzt"
             },
             {
+              "id": "stalled-step-visible",
+              "label": "Heute zuerst: ein liegen gebliebener eigener Handlungsschritt behält einen sichtbaren Platz"
+            },
+            {
+              "id": "waiting-start",
+              "label": "Wartezeit beginnt mit dem aktuellen Handlungsschritt bzw. der Zuständigkeit, nicht mit der Anlage oder einer Änderung"
+            },
+            {
+              "id": "closed-reasons",
+              "label": "Verschwundene Empfehlungen: erledigt, übergeben, zurückgestellt, nicht mehr relevant – nur mit Beleg"
+            },
+            {
+              "id": "impact-order",
+              "label": "Gleiche Frist: blockierende Abläufe vor Verpflichtungen gegenüber Dritten vor organisatorischen Korrekturen"
+            },
+            {
+              "id": "hold-conflict",
+              "label": "Wiedervorlage bleibt respektiert, nahe Endfrist und heute fällige Schrittfrist werden als Konflikt sichtbar"
+            },
+            {
+              "id": "priority-levels",
+              "label": "Prioritätsstufen sind benannt, eindeutig und tragen dieselbe Begründung wie ihre Einordnung"
+            },
+            {
               "id": "waiting-parties",
               "label": "Andere Personen und Folgeschritte: wartende persönliche Handlungen stehen mindestens bei Rang 5"
             },
@@ -907,6 +941,10 @@
             {
               "id": "completion-constraint",
               "label": "Abschluss ohne Abschlussnotiz wird abgewiesen, Fristenlisten-Patch schließt"
+            },
+            {
+              "id": "ball-since",
+              "label": "Wartezeit: Sachbearbeitung setzt sie nicht zurück, Zuständigkeitswechsel schon"
             },
             {
               "id": "complete",
@@ -2082,7 +2120,8 @@
             "Datei hochladen und wieder herunterladen",
             "Prüfung und Freigabe über Anwendungsfunktionen",
             "Archivfunktion erzeugt PDF, Dokument und Folgeaufgabe",
-            "Prüferzuordnung und Kommentar mit Textstelle werden gespeichert, erledigt markiert und wieder entfernt"
+            "Prüferzuordnung und Kommentar mit Textstelle werden gespeichert, erledigt markiert und wieder entfernt",
+            "Brief, Pressemitteilung und Redaktionsbeitrag folgen im gemeinsamen Freigabe-Register denselben Schritten, Rängen und Zielen"
           ],
           "tables": [
             "letters",
@@ -2122,7 +2161,11 @@
             },
             {
               "id": "today-priorities",
-              "label": "Heute zuerst: Freigabe und Überarbeitung von Briefen und Pressemitteilungen"
+              "label": "Heute zuerst: Freigabe, Versand und Überarbeitung von Briefen und Pressemitteilungen"
+            },
+            {
+              "id": "approval-register",
+              "label": "Gemeinsames Freigabe-Register: Brief, Pressemitteilung und Redaktionsbeitrag folgen denselben Schritten"
             },
             {
               "id": "assign-reviewer",
@@ -2139,6 +2182,10 @@
             {
               "id": "resubmit-after-return",
               "label": "Nach der Rückgabe erneut zur Prüfung einreichen"
+            },
+            {
+              "id": "approve-by-rpc",
+              "label": "Freigabe über RPC: Status, eine Versandaufgabe und Wiederholung"
             },
             {
               "id": "archive",
@@ -2405,6 +2452,10 @@
             {
               "id": "today-priorities",
               "label": "Heute zuerst: Überarbeitung, Freigabe, Veröffentlichung und Fertigstellung erscheinen genau einmal"
+            },
+            {
+              "id": "editorial-merge-plan",
+              "label": "Redaktionslogik: eigener Eintrag oder tragende Aufgabe – als reine Planungsfunktion"
             },
             {
               "id": "plan-topic",

@@ -387,11 +387,19 @@ Rückfrage voran. Die Regeln liegen in `participantQuestions` und `mentionQuesti
 Die Karte aktualisiert beim Zurückkehren (Fensterfokus, wieder sichtbarer Tab) gedrosselt
 sofort, zusätzlich zum 15-Sekunden-Takt. Nur wenn nach dieser Rückkehr-Aktualisierung
 eine Empfehlung fehlerfrei verschwindet, bleibt sie kurz (zwei Minuten) durchgestrichen
-unter „Nicht mehr offen“ stehen – neutral formuliert, weil auch eine Übergabe oder ein
-Zuständigkeitswechsel dahinterstecken kann. Änderungen ohne Rückkehr (etwa eine Übergabe
+unter „Nicht mehr offen“ stehen. Den Grund belegt die Karte anschließend bei der Quelle
+selbst (`loadClosedReasons`, Regeln in `closedPriorities.ts`): **erledigt** bei
+Abschlussstatus (Aufgabe erledigt/archiviert/abgesagt, Vorgang erledigt/archiviert, Notiz
+archiviert), **übergeben**, wenn die Zuständigkeit inzwischen bei einer anderen Person
+liegt, **zurückgestellt** bei Snooze, ruhendem Ball oder einer Wiedervorlage nach heute und
+**nicht mehr relevant**, wenn die Sache offen bei mir bleibt, aber der Anlass der
+Empfehlung entfallen ist (etwa eine entfernte Wiedervorlage). Der Beleg hat Vorrang in
+dieser Reihenfolge; fehlt er – Zeile nicht mehr lesbar, Ladefehler oder eine Objektart ohne
+belastbares Signal (Entscheidungen, Freigaben, Termine) –, bleibt der Eintrag ohne
+Zuordnung statt mit einem geratenen Grund. Änderungen ohne Rückkehr (etwa eine Übergabe
 per Realtime-Update) erzeugen keinen Nachweis; bei Ladefehlern wird nichts notiert, und
 wieder auftauchende Empfehlungen verschwinden aus dem Nachweis (`nextCompletedEntries` in
-`recentlyCompleted.ts`, Selbsttest `today-recently-completed`). Ein Wechsel der Route lädt die Karte neu; der Nachweis wird
+`recentlyCompleted.ts`, Selbsttest `today-recently-completed` und `closed-reasons`). Ein Wechsel der Route lädt die Karte neu; der Nachweis wird
 im Sitzungsspeicher gehalten und überlebt die Rückkehr.
 
 Die Quellen stehen in einer Registry (`src/components/my-work/todayPrioritySources.ts`):
@@ -414,11 +422,70 @@ Abgeordnete) bei jedem Lauf.
 
 Bei fachlich gleichwertigen Empfehlungen – gleicher Rang, gleiche Frist, gleiche
 Wichtigkeit – steht der länger bestehende Handlungsbedarf vor neueren Handlungspunkten.
-`since` trägt dafür den Beginn des Bedarfs (Anlage von Aufgabe, Vorgang oder
-Entscheidung, `updated_at` eines wartenden Vorgangs, Eingang der Rückmeldung,
-Termin der offenen Rückmeldung, Anlage einer Terminanfrage); fehlt ein belastbarer
-Zeitpunkt, sortiert der Eintrag hinter alle bekannten. Die alphabetische Reihenfolge
-entscheidet erst zuletzt.
+`since` trägt dafür den Beginn des konkreten Handlungsbedarfs: bei Aufgaben den letzten
+Ballwechsel (`ball_handed_at`, sonst die Anlage – ein Anstupser verschiebt ihn nicht),
+beim Vorgang den Wechsel der Zuständigkeit, bei der Umsetzung einer abgestimmten
+Entscheidung die letzte eingegangene Antwort, sonst Anlage von Aufgabe, Vorgang,
+Entscheidung oder Terminanfrage, Eingang der Rückmeldung und Termin der offenen
+Rückmeldung. Bloße Änderungen am Sachverhalt – Betreff, Zusammenfassung, Priorität oder
+eine Notiz – setzen diesen Zeitpunkt nicht zurück, auch wenn sie `updated_at`
+fortschreiben; aus `updated_at` wird nie ein Wartebeginn abgeleitet. Beim Vorgang
+liefert `caseWaitingSince` dafür `ball_since` aus dem Datenbank-Trigger und sonst die
+Anlage; fehlt ein belastbarer Zeitpunkt, sortiert der Eintrag hinter alle bekannten. Die alphabetische Reihenfolge entscheidet erst zuletzt.
+
+Die sieben sichtbaren Plätze gehen zuerst an zeitkritische Verpflichtungen: Einträge,
+die bis übermorgen fällig sind (auch überfällige), sofern sie keine organisatorische
+Wiedervorlage sind. Erst danach füllen die übrigen Empfehlungen auf. Dadurch verdrängt
+eine Reihe alter Notiz-Wiedervorlagen weder einen Termin von morgen noch eine fällige
+Zusage aus der sichtbaren Liste; Rang und Gruppe der Einträge bleiben unverändert, und
+der Hinweis auf weitere heute relevante Punkte zählt die verdrängten Wiedervorlagen.
+Vergangene Veranstaltungen gelten nicht als zeitkritisch, weil ihr Termin vorbei ist.
+
+Ein eigener Handlungsschritt, der seit mindestens drei Berliner Kalendertagen ohne
+Fortschritt offen ist (`personalStep`, `STALLED_STEP_DAYS`), verliert seinen Platz nicht
+dauerhaft an laufend neu hinzukommende Empfehlungen: Er belegt dann einen der sieben
+Plätze und verdrängt den zuletzt sortierten Eintrag. Wächst der Stillstand deutlich – ein
+weiterer Schritt liegt seit mindestens sieben Tagen (`STALLED_SECOND_SLOT_DAYS`) –, kann
+ein zweiter Platz an den nächstältesten Schritt gehen; bei höchstens zwei Plätzen bleibt
+es, die ältesten zuerst. Das ist keine pauschale Hochstufung alter Sachverhalte: Nur
+konkrete eigene Handlungsschritte kommen in Frage, ihre Zahl ist gedeckelt, Rang, Gruppe
+und Frist bleiben unverändert – sichtbar wird der Schritt, nicht künstlich dringend.
+Frische Schritte und reine Zuweisungen ohne festgelegten nächsten Schritt reservieren
+nichts, und der verdrängte Eintrag zählt weiter als verborgener heute relevanter Punkt.
+
+Bewusst gesetzte Wiedervorlagen bleiben respektiert: Ein Schritt mit künftiger Frist, ein
+Snooze und ein ruhender Ball erscheinen nicht als heutige Arbeit. Steht aber die
+verbindliche Endfrist (`due_date` bei Aufgaben, `due_at` bei Vorgängen) heute, überfällig
+oder bis übermorgen an oder ist die Schrittfrist (`next_action_due` bei Aufgaben,
+`next_action_due_at` bei Vorgängen) heute fällig bzw. überschritten, wird der Widerspruch
+als `Konflikt` sichtbar – im normalen Fristband, mit beiden Terminen im Grund
+(„Wiedervorlage 02.12. · Endfrist heute“) und ohne neue Frist. Eine erst morgen oder
+übermorgen fällige Schrittfrist ist der Grund der Wiedervorlage selbst und kein Konflikt.
+Liegt zum Vorgang bereits ein Eintrag vor (Schrittfrist oder verknüpfte Aufgabe), bleibt er
+der eine Eintrag und nimmt Konflikt und Frist auf; damit verdeckt keine Wiedervorlage eine
+kritische Frist unbemerkt.
+
+Jede Empfehlung trägt genau eine benannte fachliche Stufe: `heute-faellig`, `freigabe`,
+`dringend`, `eigener-schritt`, `bald-faellig`, `wichtig`, `beobachten`, `ohne-frist` oder
+`aufraeumen` (`src/features/priority/priorityLevels.ts`). Rang und Gruppe folgen allein aus
+dieser Stufe; Aufwertungen wählen die dringlichere Stufe statt einer Zahl. Typ und
+Begründung entstehen im selben Entscheidungszweig wie die Stufe – bei Aufgaben entscheidet
+`decideTaskPriority` beides gemeinsam –, und kein Anzeigetext wird aus einer Rangzahl
+abgeleitet.
+
+Unabhängig von der Objektart gilt dasselbe Fristband: heute oder überfällig Rang 0, bis
+übermorgen Rang 4, später Rang 7. Eine Entscheidung mit Antwortfrist morgen steht damit
+gleich wie eine Aufgabe, ein Briefing oder eine Zusage mit derselben Frist. Zusätzliche
+Signale wie ausdrückliche Dringlichkeit, eine offene Freigabe oder ein wartender
+Arbeitsschritt dürfen den Eintrag vorziehen; allein die Objektart tut es nicht.
+
+Bei gleichem Rang, gleicher Frist und gleicher Wichtigkeit entscheidet die tatsächliche
+Wirkung einer unterlassenen Handlung (`impact`): blockierende Abläufe (Freigaben,
+Entscheidungen, Übergaben, Vorgänge am Zug, Zuständigkeitslücken, Urlaubsentscheidungen)
+vor persönlichen Verpflichtungen gegenüber Dritten (Zusagen, Terminanfragen, Nachfassen
+nach außen, Konflikte mit einer Endfrist) vor organisatorischen Korrekturen (Zeiterfassung,
+Aufräumen alter Wiedervorlagen, eigene Vorbereitung). Die Wirkung ändert den Rang nicht –
+sie ordnet nur innerhalb desselben Fristbands und vor dem älteren Bedarf.
 
 Schritt- und Endfrist werden getrennt gelesen. Der frühere Zeitpunkt zählt.
 Datumsfelder ohne Uhrzeit werden bis zum Ende des Berliner Kalendertags behandelt.
@@ -468,8 +535,11 @@ nur offene Vorgänge mit persönlicher Zuständigkeit, ohne ruhenden Ball und oh
 Wiedervorlage; ein noch nicht fälliger Termin erzeugt keinen Handlungsbedarf, und es
 entstehen keine Ersatzfristen. Fehlt der Nachfass-Termin ganz, wird das Nachfassen nach der
 üblichen Antwortzeit der Gegenstelle empfohlen (`waitingForReplyDays`: Fraktion 7, Bürger 14,
-Verwaltung und Ministerium 21 Tage seit `updated_at`) – Rang 4 ohne Frist, Grund „Wartet auf
-Verwaltung · seit 25 Tagen ohne Rückmeldung“. Der Eintrag nennt, auf wen gewartet
+Verwaltung und Ministerium 21 Tage seit Beginn der tatsächlichen Wartezeit) – Rang 4 ohne
+Frist, Grund „Wartet auf Verwaltung · seit 25 Tagen ohne Rückmeldung“. Beginn ist der
+letzte Wechsel der Zuständigkeit (`case_items.ball_since`, gepflegt vom Trigger
+`set_case_item_ball_since`), sonst die Anlage des Vorgangs. Wer den Sachverhalt bearbeitet,
+setzt die Wartezeit nicht zurück. Der Eintrag nennt, auf wen gewartet
 wird, und bleibt wie jeder Vorgang auf einen Eintrag begrenzt.
 
 Persönliche Handlungsschritte der Redaktion stehen zusätzlich in der Liste, solange das
@@ -483,7 +553,8 @@ Veröffentlichungstermin (`scheduled_for`) ist die einzige Frist: Er rückt den 
 selbst nach „Heute relevant“ und bis zwei Tage davor in die wichtigen Ergänzungen; ein
 ferner Termin erzeugt noch keinen Handlungsbedarf.
 
-Ein eigener Entwurf oder eine eigene Idee (`editorialStepKind` → `work`) wird erst dann
+Ein eigener Entwurf oder eine eigene Idee (Register-Schritt `finalize`, im Adapter
+`editorialStepKind` → `work`) wird erst dann
 Fertigstellungsschritt, wenn der Beitrag verbindlich ist: mit geplantem Termin bis zwei Tage
 davor (heute oder überfällig Rang 0, sonst Rang 4 mit Termin) oder mit bereits erteilter
 Freigabe – dann „Freigegeben · Einplanung und Fertigstellung ausstehend“ ohne Frist.
@@ -499,12 +570,68 @@ eine Eintrag zum Beitrag. Bis zwei Tage davor nennt der Grund den Termin („Ver
 morgen, 12:00 Uhr“), ohne den Rang zu überziehen; ein ferner Termin ändert nichts.
 
 Für Briefe und Pressemitteilungen gelten dieselben Zuständigkeits- und Rangregeln wie für
-Redaktionsbeiträge (`publicationStepKind` in `src/features/publishing/todaySteps.ts`): Eine
+Redaktionsbeiträge. Die Regeln liegen zentral in `approvalRecommendation`
+(`src/features/approvals/register.ts`); die Adapter `editorialStepKind` und
+`publicationStepKind` übersetzen nur noch die Dokumentart: Eine
 Rückgabe (`revision_requested`) ist die Überarbeitung der anlegenden Person mit Rang 4 und
 ohne Frist, eine offene Freigabe (`pending_approval`) gehört nur Entscheidungsberechtigten
 und bleibt ohne geplanten Termin bei Rang 5. Eine freigegebene Pressemitteilung ohne Veröffentlichungszeitpunkt (`published_at` leer) steht als
 Veröffentlichungsschritt bei der anlegenden Person: Rang 4, ohne Frist, Ziel die
 Pressemitteilung. Erst mit gesetztem Veröffentlichungszeitpunkt verschwindet der Schritt.
+
+Ein freigegebener Brief (`approved`) ohne dokumentierten Versand (`sent_at` leer) steht bei
+der anlegenden Person als Versandschritt: Rang 4, ohne Frist, Ziel `/letters/<id>`. Der
+Status belegt die Freigabe, der fehlende Versandzeitpunkt den offenen Versand; sobald ein
+Versand dokumentiert ist, verschwindet der Schritt. Solange die beim Freigeben angelegte
+Aufgabe „Brief versenden“ offen ist (`source_type = letter_send`, `source_id = Brief-ID`),
+bleibt sie der eine Eintrag; der Versandschritt der Karte tritt zurück.
+
+Ist die anlegende oder prüfende Person am Berliner Tag nachweislich abwesend, wechselt
+genau dieser Schritt an die hinterlegte Vertretung oder – wenn keine taugliche Vertretung
+eingetragen ist – an die aktive Büroleitung, die nicht selbst abwesend ist. Eine
+genehmigte Abwesenheit ist der Nachweis; Grund, Art und Zeitraum werden nicht an
+Kolleginnen und Kollegen ausgeliefert. Die Abfrage `letter_cover_assignments` gibt nur
+zurück, wer den Schritt übernimmt, und prüft die Mandantzugehörigkeit der anfragenden
+Person. Der Freigabeschritt bleibt auf Freigabeberechtigte begrenzt; eine Vertretung ohne
+Freigaberecht löst deshalb die Büroleitung ab. Wird eine neue Brief-Freigabe-Entscheidung
+angelegt, trägt sie die übernehmende Person als Teilnehmerin ein; so stimmt die Vertretung
+im regulären Entscheidungsweg ab, statt am offenen Verfahren vorbei freizugeben. Die
+beim Freigeben angelegte Versandaufgabe wird bei Abwesenheit der anlegenden Person
+gleich der übernehmenden Person zugewiesen; so bleibt auch dieser eine Eintrag nicht
+bei der abwesenden Person liegen. Die abwesende Person erhält den Karten-Schritt nicht
+mehr, je Brief bleibt es bei einem Eintrag, der Grund ergänzt „Vertretung“, und es
+entsteht keine neue Frist. Ist niemand hinterlegt und keine Büroleitung anwesend, bleibt
+der Schritt leer, statt bei der abwesenden Person zu erscheinen.
+
+Das gemeinsame Freigabe-Register (`src/features/approvals/register.ts`) ersetzt die drei
+getrennten Regelpfade. Jede Dokumentart wird über einen Adapter zu einem
+`ApprovalDocument`; `approvalRecommendation` entscheidet an einer Stelle, wer den nächsten
+Schritt erhält und welchen Rang, Grund, welche Frist und welches Ziel er trägt. Die
+Reihenfolge ist für alle gleich: Rückgabe → Freigabe → Versand/Veröffentlichung →
+Fertigstellung. Ein Dokument liefert höchstens einen Schritt; Fristen entstehen nur aus
+vorhandenen Terminen. Ein gemeinsamer Loader (`useTodayPriorityApprovals`) lädt Briefe,
+Pressemitteilungen und Redaktionsbeiträge und übersetzt sie in dieselben Dokumente; die
+Quellen-Registry führt beide Sichten weiterhin getrennt, damit Fehlerhinweise und
+Ladezustand je Bereich sichtbar bleiben. Ein neues Dokument, etwa eine Stellungnahme,
+braucht einen Adapter und einen Dokumenttyp-Eintrag im Register und erbt dann Reihenfolge,
+Rang, Zuständigkeitsprüfung und Zielformat. Ein Logik-Selbsttest
+im Brief-Szenario prüft Rückgabe, Freigabe, Versand und Veröffentlichung für alle drei
+Dokumentarten zusammen.
+
+Die Redaktionslogik ist als reine Planungsfunktion vom Aggregator getrennt:
+`planEditorialPriority` (`src/features/redaktion/todayPriorityPlan.ts`) liefert genau einen
+von drei Ausgängen – nichts anzeigen (`skip`), einen eigenen Eintrag aus dem
+Freigabe-Register (`recommendation`) oder die tragende Aufgabe samt Einordnung
+(`linkedTasks`) –, und `buildTodayPriorities` wendet das Ergebnis nur noch an. Die
+Zusammenführung mit bestehenden Aufgaben liegt damit beim Redaktionsmodul. Eine Aufgabe
+trägt einen Schritt nur, wenn ihr nächster Schritt oder Titel dieselbe Handlung nennt
+(`editorialTaskAction`: Überarbeitung, Freigabe, Veröffentlichung, Fertigstellung); nur
+Überarbeitung und Fertigstellung übernehmen dabei den Veröffentlichungstermin. Eine Aufgabe
+mit anderer Handlung am selben Beitrag – etwa Recherche – bleibt ihr eigener Eintrag und
+verdeckt den notwendigen Freigabe-, Überarbeitungs- oder Veröffentlichungsschritt nicht;
+eine Aufgabe ohne erkennbare Handlung gilt ebenfalls nicht als dieselbe Arbeit. Andere Quellen bleiben zunächst im Aggregator und können
+denselben Plan-Vertrag später modulweise übernehmen; der Logik-Selbsttest
+`editorial-merge-plan` prüft den Redaktionsplan bei jedem Lauf.
 
 Bei Briefen erscheint die Freigabe nur, wenn der Brief dieser Person direkt zugewiesen ist.
 Läuft zu einem Brief eine Freigabe-Entscheidung, trägt deren Eintrag Brieftitel, Rang 5 und

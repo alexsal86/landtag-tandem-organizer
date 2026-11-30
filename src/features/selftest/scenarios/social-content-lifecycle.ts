@@ -1,7 +1,8 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { MyWorkTask } from "@/hooks/useMyWorkTasksData";
 import { buildTodayPriorities } from "@/components/my-work/todayPriorities";
-import type { EditorialItem } from "@/features/redaktion/todaySteps";
+import { editorialToApprovalDocument, type EditorialItem } from "@/features/redaktion/todaySteps";
+import { editorialTaskAction, planEditorialPriority } from "@/features/redaktion/todayPriorityPlan";
 import type { TestScenario } from "../types";
 import { SELFTEST_PREFIX } from "../runner";
 import { describeError, expectFields } from "../verify";
@@ -154,6 +155,54 @@ export const socialContentLifecycleScenario: TestScenario = {
           message: failed.length === 0
             ? "Eigene Überarbeitung, entscheidbare Freigabe und fälliger Veröffentlichungsschritt stehen je Beitrag genau einmal in der Empfehlung; ein bevorstehender Termin zieht die Überarbeitung vor, ferne, fremde und veröffentlichte Beiträge bleiben draußen."
             : `Redaktionsempfehlung weicht ab: ${failed.join(", ")}`,
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "editorial-merge-plan", kind: "logic",
+      label: "Redaktionslogik: eigener Eintrag oder tragende Aufgabe – als reine Planungsfunktion",
+      run: async () => {
+        const now = new Date("2026-11-26T10:00:00+01:00");
+        const base = { profileId: "profil", canDecideApprovals: false, now, entryExists: false,
+          linkedTasks: [] as { id: string; next_action?: string | null; title?: string | null }[] };
+        const doc = (fields: Partial<EditorialItem>) => editorialToApprovalDocument({
+          id: "beitrag", topic: "Thema", workflow_status: "draft", approval_state: "draft",
+          scheduled_for: null, published_at: null, responsible_user_id: "profil", created_by: "anleger", ...fields,
+        });
+        const own = planEditorialPriority(doc({ approval_state: "rejected" }), base);
+        const linked = planEditorialPriority(
+          doc({ approval_state: "rejected", scheduled_for: "2026-11-26T12:00:00+01:00" }),
+          { ...base, linkedTasks: [{ id: "aufgabe", next_action: "Änderungswunsch umsetzen" }] },
+        );
+        const independent = planEditorialPriority(
+          doc({ approval_state: "rejected", scheduled_for: "2026-11-26T12:00:00+01:00" }),
+          { ...base, linkedTasks: [{ id: "recherche", title: "Thema recherchieren", next_action: "Recherche abschließen" }] },
+        );
+        const checks = {
+          ownEntry: own.kind === "recommendation" && own.entryId === "editorial:beitrag"
+            && own.recommendation.step === "revision",
+          existingEntry: planEditorialPriority(doc({ approval_state: "rejected" }), { ...base, entryExists: true }).kind === "skip",
+          foreignOwner: planEditorialPriority(doc({ approval_state: "rejected", responsible_user_id: "kollegin" }), base).kind === "skip",
+          linkedTaskCarriesEntry: linked.kind === "linkedTasks" && linked.taskIds.join(",") === "aufgabe"
+            && linked.label === "Änderungswunsch offen" && linked.due.day === "2026-11-26",
+          linkedWithoutDeadline: planEditorialPriority(doc({ approval_state: "rejected" }),
+            { ...base, linkedTasks: [{ id: "aufgabe", next_action: "Änderungswunsch umsetzen" }] }).kind === "skip",
+          publicationKeepsTask: planEditorialPriority(doc({ workflow_status: "scheduled", approval_state: "approved",
+            scheduled_for: "2026-11-26T12:00:00+01:00" }),
+          { ...base, linkedTasks: [{ id: "aufgabe", next_action: "Beitrag veröffentlichen" }] }).kind === "skip",
+          differentActionStaysVisible: independent.kind === "recommendation"
+            && independent.recommendation.step === "revision" && independent.recommendation.level === "heute-faellig",
+          actionRecognition: editorialTaskAction({ next_action: "Änderungswunsch umsetzen" }) === "revision"
+            && editorialTaskAction({ title: "Freigabe erneut nötig: Thema" }) === "approval"
+            && editorialTaskAction({ next_action: "Recherche abschließen" }) === null,
+        };
+        const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        return {
+          ok: failed.length === 0,
+          message: failed.length === 0
+            ? "Die Redaktionslogik entscheidet als reine Funktion, ob ein Beitrag selbst erscheint oder eine Aufgabe mit derselben Handlung den Eintrag trägt; eine Aufgabe mit anderer Handlung am selben Beitrag verdeckt keinen notwendigen Schritt, und ohne Termin bleibt die tragende Aufgabe unangetastet."
+            : `Redaktionsplan weicht ab: ${failed.join(", ")}`,
           details: checks,
         };
       },

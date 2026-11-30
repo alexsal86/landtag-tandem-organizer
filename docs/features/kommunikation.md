@@ -75,6 +75,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `access-boundaries` | `create-request` | Eigene Testanfrage für Rollenprüfung anlegen | db | — |
 | `access-boundaries` | `role-decision` | Entscheidungsfunktion respektiert die aktuelle Rolle | workflow | — |
 | `social-content-lifecycle` | `today-priorities` | Heute zuerst: Überarbeitung, Freigabe, Veröffentlichung und Fertigstellung erscheinen genau einmal | logic | — |
+| `social-content-lifecycle` | `editorial-merge-plan` | Redaktionslogik: eigener Eintrag oder tragende Aufgabe – als reine Planungsfunktion | logic | — |
 | `social-content-lifecycle` | `plan-topic` | Thema im Themenspeicher anlegen | db | — |
 | `social-content-lifecycle` | `plan-item` | Beitrag mit Briefing anlegen | db | — |
 | `social-content-lifecycle` | `channel-variant` | Kanal zuordnen und Kanalvariante speichern | db | — |
