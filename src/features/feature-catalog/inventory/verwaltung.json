@@ -540,7 +540,7 @@
       "id": "admin.test-data",
       "subarea": "Qualität",
       "name": "Testdaten-Verwaltung",
-      "description": "Befüllt vierzehn lokale Fachbereiche mit klar markierten Demo-Datensätzen und entfernt sie wieder: je Bereich einzeln oder für das gesamte Büro. Die Seite zeigt, welche Bereiche befüllt sind, wie viele Datensätze und Dateien aufgezeichnet wurden, verlinkt in den jeweiligen Fachbereich und führt Sammelaktionen für alle fehlenden Bereiche bzw. alle Testdaten aus. Gelöscht werden ausschließlich die in der lokalen Laufakte aufgezeichneten Zeilen und Dateien, in umgekehrter Anlage-Reihenfolge und mit Nachkontrolle. Trigger-erzeugte In-App-Benachrichtigungen werden vor den Fachzeilen über den serverseitigen, büro- und rollenbegrenzten Aufräumweg entfernt – büroweit auch in den Postfächern von Kolleginnen und Kollegen, mit Trockenlauf und Nachkontrolle; scheitert er, bleibt der Lauf unangetastet. Demo-Zeilen tragen Primärschlüssel aus dem reservierten Bereich `de000000-…`; die Zustell-Trigger erkennen daran Demo-Daten und reihen weder Push noch E-Mail ein, während die In-App-Meldung erhalten bleibt. Audit-Einträge bleiben erhalten.",
+      "description": "Befüllt vierzehn lokale Fachbereiche mit klar markierten Demo-Datensätzen und entfernt sie wieder: je Bereich einzeln oder für das gesamte Büro. Die Seite zeigt, welche Bereiche befüllt sind, wie viele Datensätze und Dateien aufgezeichnet wurden, verlinkt in den jeweiligen Fachbereich und führt Sammelaktionen für alle fehlenden Bereiche bzw. alle Testdaten aus. Angezeigt und gelöscht werden die über ihre reservierte Demo-ID in der Datenbank erkannten Zeilen des Büros (ergänzt um eine optionale lokale Laufakte), in umgekehrter Anlage-Reihenfolge und mit Nachkontrolle. Trigger-erzeugte In-App-Benachrichtigungen werden vor den Fachzeilen über den serverseitigen, büro- und rollenbegrenzten Aufräumweg entfernt – büroweit auch in den Postfächern von Kolleginnen und Kollegen, mit Trockenlauf und Nachkontrolle; scheitert er, bleibt der Lauf unangetastet. Demo-Zeilen tragen Primärschlüssel aus dem reservierten Bereich `de000000-…`; die Zustell-Trigger erkennen daran Demo-Daten und reihen weder Push noch E-Mail ein, während die In-App-Meldung erhalten bleibt. Audit-Einträge bleiben erhalten.",
       "category": "administrativ",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
@@ -583,7 +583,7 @@
       ],
       "docs": ["docs/testdaten.md"],
       "limitations": [
-        "Die Laufakte liegt im Browser-Speicher des anlegenden Kontos. Wird der Browser-Speicher gelöscht, bleiben die markierten Datensätze bestehen und sind nicht mehr über die Seite auffindbar.",
+        "Die Erkennung liest die Demo-Zeilen über den reservierten UUID-Bereich in jeder Bereichstabelle und ist damit unabhängig vom Browser-Speicher. Tabellen, die die Rolle nicht lesen darf, werden übersprungen; die Seite weist darauf hin und lässt bekannte Zeilen unangetastet.",
         "Chat/Matrix, Wissen, externe News, Karten, Wahldaten, Personal und Verwaltungsstammdaten werden bewusst nicht befüllt; diese Daten sind extern, auditgeschützt oder keine frei löschbaren Demo-Daten.",
         "Das Anlegen und Löschen wurde mit Unit-Tests und Typprüfung, nicht gegen ein laufendes Backend geprüft. RLS-Rechte und Trigger können einzelne Bereiche in einer Umgebung abweisen; die Seite zeigt den Fehler und behält bereits angelegte Zeilen zum Aufräumen.",
         "Die Sammelaktion legt nur fehlende Bereiche an. Ein bereits befüllter Bereich wird nicht dupliziert, sondern muss zuerst einzeln gelöscht werden.",
@@ -591,7 +591,7 @@
       ],
       "reviewPoints": [
         "Vor dem Einsatz in einem produktiven Büro die Testdaten in einem separaten Testbüro anlegen und die bereichsweisen Löschläufe prüfen.",
-        "Die lokale Laufakte ist kein serverseitiger Audit-Trail; für eine dauerhafte Testumgebung wäre eine serverseitige Zuordnung nötig. Die Benachrichtigungs-RPC begrenzt den Aufräumweg auf das angemeldete Konto und das angegebene Büro, ersetzt aber keine serverseitige Laufakte. Die Zustellunterdrückung greift nur für Zeilen aus der Testdaten-Seite; von Hand angelegte Demo-Zeilen mit normalen IDs lösen weiterhin echte Zustellungen aus. Der büroweite Weg löscht Meldungen anderer Konten und sollte in einem Testbüro mit mindestens zwei Konten geprüft werden."
+        "Die Erkennung ist keine serverseitige Laufakte: Sie zeigt alle Demo-Zeilen des Büros – auch die von Kolleginnen und Kollegen – und verlässt sich auf die reservierte ID-Domain; von Hand angelegte Demo-Zeilen mit normalen IDs werden nicht erkannt. Die Benachrichtigungs-RPC begrenzt den Aufräumweg auf das angemeldete Konto und das angegebene Büro, ersetzt aber keine serverseitige Laufakte. Die Zustellunterdrückung greift nur für Zeilen aus der Testdaten-Seite; von Hand angelegte Demo-Zeilen mit normalen IDs lösen weiterhin echte Zustellungen aus. Der büroweite Weg löscht Meldungen anderer Konten und sollte in einem Testbüro mit mindestens zwei Konten geprüft werden."
       ]
     },
     {

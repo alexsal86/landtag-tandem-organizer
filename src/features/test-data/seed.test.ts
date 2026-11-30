@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DEMO_AREAS, DEMO_PREFIX, isDemoEntityId } from "./catalog";
+import { DEMO_AREAS, DEMO_PREFIX, isDemoEntityId, summarizeRuns } from "./catalog";
 
 type Row = Record<string, any>;
 type DbError = { message: string; code?: string } | null;
-type Filter = [string, unknown];
+type Filter = { op: "eq" | "gte" | "lte"; column: string; value: unknown };
 type Operation = {
   kind: "insert" | "update" | "delete" | "upload" | "remove" | "rpc";
   table?: string;
@@ -35,7 +35,13 @@ const fake = vi.hoisted(() => {
     if (!tables.has(name)) tables.set(name, []);
     return tables.get(name)!;
   };
-  const matches = (row: Row, filters: Filter[]): boolean => filters.every(([column, value]) => row[column] === value);
+  const matches = (row: Row, filters: Filter[]): boolean => filters.every(({ op, column, value }) => {
+    if (op === "eq") return row[column] === value;
+    // UUID-Bereich wie in PostgREST: Der reservierte Demo-Bereich wird über
+    // Textvergleich der UUID-Werte eingegrenzt.
+    if (typeof row[column] !== "string") return false;
+    return op === "gte" ? row[column] >= String(value) : row[column] <= String(value);
+  });
 
   class Query {
     private filters: Filter[] = [];
@@ -46,7 +52,17 @@ const fake = vi.hoisted(() => {
     ) {}
 
     eq(column: string, value: unknown): this {
-      this.filters.push([column, value]);
+      this.filters.push({ op: "eq", column, value });
+      return this;
+    }
+
+    gte(column: string, value: unknown): this {
+      this.filters.push({ op: "gte", column, value });
+      return this;
+    }
+
+    lte(column: string, value: unknown): this {
+      this.filters.push({ op: "lte", column, value });
       return this;
     }
 
@@ -232,6 +248,7 @@ import {
   cleanupAllDemoData,
   cleanupDemoArea,
   cleanupDemoRun,
+  readDemoDataState,
   seedDemoArea,
 } from "./seed";
 import { readDemoRuns } from "./runStore";
@@ -566,5 +583,65 @@ describe("Testdaten-Seeds und Aufräumen", () => {
     expect(second).toMatchObject({ ok: true, remainingRecords: 0 });
     expect(fake.rows("quick_notes")).toEqual([]);
     expect(readDemoRuns(TENANT, USER)).toEqual([]);
+  });
+
+  it("erkennt vorhandene Demo-Zeilen ohne lokale Laufakte und löscht sie", async () => {
+    await seedDemoArea("tasks", { tenantId: TENANT, userId: USER });
+    expect(fake.rows("tasks")).toHaveLength(9);
+    // Browser-Speicher geleert, anderes Gerät oder gesperrte Vorschau.
+    localStorage.clear();
+
+    const state = await readDemoDataState({ tenantId: TENANT, userId: USER });
+    expect(state.warnings).toEqual([]);
+    expect(summarizeRuns(state.runs).find((entry) => entry.area.id === "tasks"))
+      .toMatchObject({ populated: true, records: 9, files: 0 });
+    expect(state.runs.every((run) => run.persisted === false)).toBe(true);
+
+    const result = await cleanupDemoArea("tasks", { tenantId: TENANT, userId: USER });
+
+    expect(result).toMatchObject({ ok: true, removedRecords: 9, remainingRecords: 0 });
+    expect(fake.rows("tasks")).toEqual([]);
+  });
+
+  it("entfernt Dateien erkannter Dokumente ohne lokale Laufakte", async () => {
+    await seedDemoArea("documents", { tenantId: TENANT, userId: USER });
+    localStorage.clear();
+
+    const result = await cleanupDemoArea("documents", { tenantId: TENANT, userId: USER });
+
+    expect(result).toMatchObject({ ok: true, removedRecords: 3, removedFiles: 3, remainingFiles: 0 });
+    expect(fake.storagePaths()).toEqual([]);
+    expect(fake.rows("documents")).toEqual([]);
+  });
+
+  it("erkennt Demo-Zeilen nur im angegebenen Büro", async () => {
+    fake.addRow("tasks", { id: "de000000-0000-4000-8000-000000000001", tenant_id: "tenant-2", title: "Demo · fremd" });
+    fake.addRow("tasks", { id: "de000000-0000-4000-8000-000000000002", tenant_id: TENANT, title: "Demo · eigen" });
+    fake.addRow("tasks", { id: "0e000000-0000-4000-8000-000000000003", tenant_id: TENANT, title: "Normale Aufgabe" });
+
+    const state = await readDemoDataState({ tenantId: TENANT, userId: USER });
+
+    expect(summarizeRuns(state.runs).find((entry) => entry.area.id === "tasks"))
+      .toMatchObject({ populated: true, records: 1 });
+  });
+
+  it("legt Testdaten auch ohne schreibbaren Browser-Speicher an", async () => {
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("Speicher gesperrt");
+    });
+    try {
+      const run = await seedDemoArea("tasks", { tenantId: TENANT, userId: USER });
+      expect(run.persisted).toBe(false);
+      expect(run.records).toHaveLength(9);
+    } finally {
+      setItem.mockRestore();
+    }
+    expect(readDemoRuns(TENANT, USER)).toEqual([]);
+    expect(fake.rows("tasks")).toHaveLength(9);
+
+    const state = await readDemoDataState({ tenantId: TENANT, userId: USER });
+
+    expect(summarizeRuns(state.runs).find((entry) => entry.area.id === "tasks"))
+      .toMatchObject({ populated: true, records: 9 });
   });
 });

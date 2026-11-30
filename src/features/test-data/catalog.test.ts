@@ -2,11 +2,16 @@ import { describe, expect, it } from "vitest";
 import {
   DEMO_AREAS,
   DEMO_ENTITY_ID_PREFIX,
+  DEMO_ID_RANGE_END,
+  DEMO_ID_RANGE_START,
   DEMO_MARKER,
   DEMO_PREFIX,
+  DEMO_TABLES_WITHOUT_TENANT,
   cleanupSequence,
+  demoAreaForTable,
   demoLabel,
   demoStoragePath,
+  demoTableNames,
   isDemoAreaId,
   isDemoEntityId,
   missingAreaIds,
@@ -70,6 +75,20 @@ describe("Testdaten-Katalog", () => {
   it("hält einen abgebrochenen Lauf ohne Datensätze löschbar", () => {
     const summary = summarizeRuns([{ areaId: "contacts", records: [], storageObjects: [] }]);
     expect(summary.find((entry) => entry.area.id === "contacts")).toMatchObject({ runs: 1, records: 0, populated: true });
+  });
+
+  it("grenzt die Server-Erkennung auf den reservierten Bereich und die Bereichstabellen ein", () => {
+    const demoId = newDemoEntityId();
+    expect(demoId >= DEMO_ID_RANGE_START && demoId <= DEMO_ID_RANGE_END).toBe(true);
+    expect(DEMO_ID_RANGE_START < DEMO_ID_RANGE_END).toBe(true);
+    expect(demoAreaForTable("appointments")).toBe("appointments");
+    expect(demoAreaForTable("meeting_agenda_items")).toBe("meetings");
+    expect(demoAreaForTable("unbekannt")).toBeUndefined();
+
+    const tables = demoTableNames();
+    expect(new Set(tables).size).toBe(tables.length);
+    expect(tables).toEqual(expect.arrayContaining(DEMO_AREAS.flatMap((area) => area.tables)));
+    for (const table of DEMO_TABLES_WITHOUT_TENANT) expect(tables).toContain(table);
   });
 
   it("erkennt fehlende Bereiche und weist unbekannte IDs ab", () => {

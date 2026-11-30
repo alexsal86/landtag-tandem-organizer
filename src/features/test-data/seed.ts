@@ -1,5 +1,19 @@
 import { supabase } from "@/integrations/supabase/client";
-import { DEMO_AREA_BY_ID, DEMO_MARKER, cleanupSequence, demoLabel, demoStoragePath, missingAreaIds, newDemoEntityId, notificationPurgeBatches, type DemoAreaId } from "./catalog";
+import {
+  DEMO_AREA_BY_ID,
+  DEMO_ID_RANGE_END,
+  DEMO_ID_RANGE_START,
+  DEMO_MARKER,
+  DEMO_TABLES_WITHOUT_TENANT,
+  cleanupSequence,
+  demoAreaForTable,
+  demoLabel,
+  demoStoragePath,
+  demoTableNames,
+  newDemoEntityId,
+  notificationPurgeBatches,
+  type DemoAreaId,
+} from "./catalog";
 import {
   newDemoRun,
   readDemoRuns,
@@ -16,6 +30,8 @@ type DbResult<T> = PromiseLike<{ data: T; error: DbError }>;
 
 interface DemoFilter<T> extends DbResult<T> {
   eq(column: string, value: unknown): DemoFilter<T>;
+  gte(column: string, value: unknown): DemoFilter<T>;
+  lte(column: string, value: unknown): DemoFilter<T>;
   maybeSingle(): DbResult<Row | null>;
   single(): DbResult<Row | null>;
 }
@@ -65,11 +81,15 @@ function problemText(error: unknown): string {
   return String(error);
 }
 
+/**
+ * Hält eine erzeugte Zeile in der Laufakte fest. Die Laufakte ist nur eine
+ * Zugabe: Ist der Browser-Speicher gesperrt oder voll, laufen die Seeds weiter,
+ * denn die Seite findet die Zeilen über ihre reservierte Demo-ID in der
+ * Datenbank wieder (`discoverDemoRuns`) und kann sie dort auch löschen.
+ */
 function track(ctx: SeedContext, table: string, id: string): void {
   ctx.run.records.push({ table, id });
-  if (!saveDemoRun(ctx.run)) {
-    throw new Error("Die lokale Aufzeichnung der Testdaten ist fehlgeschlagen. Bitte den Browser-Speicher prüfen und die Daten anschließend über „Testdaten löschen“ entfernen.");
-  }
+  ctx.run.persisted = saveDemoRun(ctx.run);
 }
 
 async function insertOne(ctx: SeedContext, table: string, values: Row): Promise<string> {
@@ -92,9 +112,7 @@ async function insertMany(ctx: SeedContext, table: string, rows: Row[]): Promise
 
 function trackStorage(ctx: SeedContext, bucket: string, path: string): void {
   ctx.run.storageObjects.push({ bucket, path });
-  if (!saveDemoRun(ctx.run)) {
-    throw new Error("Die lokale Aufzeichnung der Testdatei ist fehlgeschlagen.");
-  }
+  ctx.run.persisted = saveDemoRun(ctx.run);
 }
 
 function dayOffset(offset: number): Date {
@@ -736,7 +754,7 @@ export async function seedDemoArea(areaId: DemoAreaId, input: { tenantId: string
   }
 
   const run = newDemoRun({ tenantId: input.tenantId, userId: input.userId, areaId });
-  if (!saveDemoRun(run)) throw new Error("Die lokale Aufzeichnung konnte nicht angelegt werden.");
+  run.persisted = saveDemoRun(run);
   const ctx: SeedContext = { run, tenantId: input.tenantId, userId: input.userId, runId: run.runId };
   try {
     await seeders[areaId](ctx);
@@ -912,8 +930,12 @@ export async function cleanupDemoRun(run: DemoRun): Promise<DemoCleanupResult> {
   }
 
   const updated: DemoRun = { ...run, records: remainingRecords.reverse(), storageObjects: remainingFiles.reverse() };
-  if (remainingRecords.length === 0 && remainingFiles.length === 0) removeDemoRun(updated);
-  else saveDemoRun(updated);
+  // Erkennungsläufe aus der Datenbank werden nie im Browser gespeichert: Die
+  // nächste Erkennung liefert offene Zeilen erneut, egal was hier passiert.
+  if (run.persisted !== false) {
+    if (remainingRecords.length === 0 && remainingFiles.length === 0) removeDemoRun(updated);
+    else saveDemoRun(updated);
+  }
 
   const ok = remainingRecords.length === 0 && remainingFiles.length === 0;
   return {
@@ -932,21 +954,145 @@ export async function cleanupDemoRun(run: DemoRun): Promise<DemoCleanupResult> {
   };
 }
 
+interface DiscoveredRow {
+  id: string;
+  file_path?: string | null;
+}
+
+function syntheticRun(tenantId: string, areaId: DemoAreaId): DemoRun {
+  return {
+    schemaVersion: 1,
+    runId: `server:${areaId}`,
+    tenantId,
+    userId: "",
+    areaId,
+    createdAt: 0,
+    records: [],
+    storageObjects: [],
+    persisted: false,
+  };
+}
+
+/** Liest die Demo-Zeilen einer Tabelle über den reservierten UUID-Bereich. */
+async function demoRowsInTable(tenantId: string, table: string): Promise<DiscoveredRow[]> {
+  let query = db.from(table)
+    .select(table === "documents" ? "id, file_path" : "id")
+    .gte("id", DEMO_ID_RANGE_START)
+    .lte("id", DEMO_ID_RANGE_END);
+  if (!DEMO_TABLES_WITHOUT_TENANT.has(table)) query = query.eq("tenant_id", tenantId);
+
+  const { data, error } = await query;
+  if (error) throw new Error(`${table}: ${errorMessage(error)}`);
+  if (!Array.isArray(data)) return [];
+  return data.flatMap((row) => (typeof row.id === "string"
+    ? [{ id: row.id, file_path: typeof row.file_path === "string" ? row.file_path : null }]
+    : []));
+}
+
+export interface DemoDiscovery {
+  /** Aus der Datenbank erkannte Läufe, je Fachbereich zusammengefasst. */
+  runs: DemoRun[];
+  /** Tabellen, die nicht gelesen werden konnten; ihre Zeilen bleiben unberücksichtigt. */
+  warnings: string[];
+}
+
+/**
+ * Erkennt vorhandene Demo-Daten allein an ihren reservierten IDs. Das ist der
+ * maßgebliche Weg: Die Anzeige und das Löschen hängen dadurch nicht mehr davon
+ * ab, ob dieser Browser die Laufakte noch besitzt (anderes Gerät, geleerter
+ * Speicher, eingebettete Vorschau ohne schreibbaren Browser-Speicher).
+ */
+export async function discoverDemoRuns(tenantId: string): Promise<DemoDiscovery> {
+  const warnings: string[] = [];
+  const runs = new Map<DemoAreaId, DemoRun>();
+  if (!tenantId) return { runs: [], warnings };
+
+  for (const table of demoTableNames()) {
+    const areaId = demoAreaForTable(table);
+    if (!areaId) continue;
+    let rows: DiscoveredRow[];
+    try {
+      rows = await demoRowsInTable(tenantId, table);
+    } catch (error) {
+      warnings.push(problemText(error));
+      continue;
+    }
+    if (rows.length === 0) continue;
+
+    const run = runs.get(areaId) ?? syntheticRun(tenantId, areaId);
+    for (const row of rows) {
+      run.records.push({ table, id: row.id });
+      if (table === "documents" && typeof row.file_path === "string" && row.file_path.length > 0) {
+        run.storageObjects.push({ bucket: "documents", path: row.file_path });
+      }
+    }
+    runs.set(areaId, run);
+  }
+  return { runs: [...runs.values()], warnings };
+}
+
+/** Ergänzt die lokale Laufakte um Zeilen, die nur die Datenbank kennt. */
+function mergeDemoRuns(local: DemoRun[], discovered: DemoRun[]): DemoRun[] {
+  const knownRecords = new Set(local.flatMap((run) => run.records.map((record) => `${record.table}:${record.id}`)));
+  const knownFiles = new Set(local.flatMap((run) => run.storageObjects.map((object) => `${object.bucket}:${object.path}`)));
+  const extra = discovered
+    .map((run) => ({
+      ...run,
+      records: run.records.filter((record) => !knownRecords.has(`${record.table}:${record.id}`)),
+      storageObjects: run.storageObjects.filter((object) => !knownFiles.has(`${object.bucket}:${object.path}`)),
+    }))
+    .filter((run) => run.records.length > 0 || run.storageObjects.length > 0);
+  return [...local, ...extra];
+}
+
+export interface DemoDataState {
+  runs: DemoRun[];
+  warnings: string[];
+}
+
+/** Anzeigezustand der Testdaten-Seite: Laufakte plus Datenbank-Erkennung. */
+export async function readDemoDataState(input: { tenantId: string; userId: string }): Promise<DemoDataState> {
+  const local = readDemoRuns(input.tenantId, input.userId);
+  const discovery = await discoverDemoRuns(input.tenantId);
+  return { runs: mergeDemoRuns(local, discovery.runs), warnings: discovery.warnings };
+}
+
+async function runsForCleanup(
+  input: { tenantId: string; userId: string },
+  areaId?: DemoAreaId,
+): Promise<{ runs: DemoRun[]; warnings: string[] }> {
+  const discovery = await discoverDemoRuns(input.tenantId);
+  const merged = mergeDemoRuns(readDemoRuns(input.tenantId, input.userId), discovery.runs);
+  return {
+    runs: areaId ? merged.filter((run) => run.areaId === areaId) : merged,
+    warnings: discovery.warnings,
+  };
+}
+
 export async function cleanupDemoArea(areaId: DemoAreaId, input: { tenantId: string; userId: string }): Promise<DemoCleanupResult> {
-  const runs = readDemoRuns(input.tenantId, input.userId).filter((run) => run.areaId === areaId);
-  return cleanupRuns(runs);
+  const { runs, warnings } = await runsForCleanup(input, areaId);
+  return cleanupRuns(runs, warnings);
 }
 
 export async function cleanupAllDemoData(input: { tenantId: string; userId: string }): Promise<DemoCleanupResult> {
-  return cleanupRuns(readDemoRuns(input.tenantId, input.userId));
+  const { runs, warnings } = await runsForCleanup(input);
+  return cleanupRuns(runs, warnings);
 }
 
-async function cleanupRuns(runs: DemoRun[]): Promise<DemoCleanupResult> {
+async function cleanupRuns(runs: DemoRun[], warnings: string[] = []): Promise<DemoCleanupResult> {
   if (runs.length === 0) {
-    return { ok: true, removedRecords: 0, removedFiles: 0, foundNotifications: 0, removedNotifications: 0, remainingNotifications: 0, remainingRecords: 0, remainingFiles: 0, errors: [], message: "Keine aufgezeichneten Testdaten vorhanden." };
+    return {
+      ok: warnings.length === 0,
+      removedRecords: 0, removedFiles: 0, foundNotifications: 0, removedNotifications: 0,
+      remainingNotifications: 0, remainingRecords: 0, remainingFiles: 0,
+      errors: warnings,
+      message: warnings.length === 0
+        ? "Keine aufgezeichneten Testdaten vorhanden."
+        : "Keine Testdaten erkannt; einige Tabellen konnten nicht geprüft werden.",
+    };
   }
   const totals = { records: 0, files: 0, foundNotifications: 0, notifications: 0, remainingNotifications: 0, remainingRecords: 0, remainingFiles: 0 };
-  const errors: string[] = [];
+  const errors: string[] = [...warnings];
   for (const run of runs) {
     const result = await cleanupDemoRun(run);
     totals.records += result.removedRecords;
@@ -975,6 +1121,4 @@ async function cleanupRuns(runs: DemoRun[]): Promise<DemoCleanupResult> {
   };
 }
 
-export function demoAreasMissingData(tenantId: string, userId: string): DemoAreaId[] {
-  return missingAreaIds(readDemoRuns(tenantId, userId));
-}
+

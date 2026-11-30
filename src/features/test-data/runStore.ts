@@ -19,6 +19,11 @@ export interface DemoRun {
   createdAt: number;
   records: DemoRecord[];
   storageObjects: DemoStorageObject[];
+  /**
+   * `false` für Läufe, die nur aus der Datenbank-Erkennung stammen. Sie werden
+   * nie im Browser-Speicher abgelegt; die Erkennung findet sie jederzeit neu.
+   */
+  persisted?: boolean;
 }
 
 const KEY_PREFIX = "office-demo-data:v1";

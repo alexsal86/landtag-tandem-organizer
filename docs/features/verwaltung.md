@@ -74,7 +74,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `case-item-lifecycle` | Vorgangs-Lifecycle (Am Zug → Schritt → Wiedervorlage → Entscheidung → Tageszettel → Abschluss) | 10 | 9 | — |
 | `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | 6 | 19 | — |
 | `security-hardening` | Sicherheitsregeln: Porträtdateien und E-Mail-Inhalte | 0 | 4 | — |
-| `test-data-lifecycle` | Testdaten: bereichsweise anlegen und vollständig löschen | 0 | 9 | — |
+| `test-data-lifecycle` | Testdaten: bereichsweise anlegen und vollständig löschen | 0 | 10 | — |
 
 ## Selbsttest-Schritte
 
@@ -170,6 +170,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `test-data-lifecycle` | `storage-scope` | Storage-Pfad beginnt mit der Benutzer-ID | logic | — |
 | `test-data-lifecycle` | `notification-scope` | Benachrichtigungen werden nur über gültige IDs des eigenen Laufs aufgeräumt | logic | — |
 | `test-data-lifecycle` | `delivery-suppression` | Demo-IDs liegen im reservierten Bereich und lassen echte Meldungen unberührt | logic | — |
+| `test-data-lifecycle` | `server-discovery` | Demo-Zeilen werden in der Datenbank über ihren reservierten ID-Bereich erkannt | logic | — |
 | `test-data-lifecycle` | `notification-purge-batches` | Trockenlauf, Löschen und Nachkontrolle laufen in begrenzten Stapeln | logic | — |
 | `test-data-lifecycle` | `scoped-summary` | Zusammenfassung trennt Bereiche und zählt nur eigene Datensätze | logic | — |
 
@@ -245,9 +246,10 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 4. Dokumentdateien liegen im Storage unter der eigenen Benutzer-ID und der Lauf-ID
 5. Benachrichtigungs-IDs werden je Lauf dedupliziert und beschädigte IDs nicht an die Server-RPC gegeben
 6. Demo-Zeilen tragen IDs aus dem reservierten Demo-Bereich; nur daran unterdrücken die Zustell-Trigger echte Push- und E-Mail-Zustellungen
-7. Benachrichtigungen werden je Stapel von höchstens 500 IDs erst gezählt (Trockenlauf), dann büroweit gelöscht und anschließend nachgezählt
-8. Nicht befüllte Bereiche werden für die Sammelaktion korrekt erkannt
-9. Unbekannte Bereichs-IDs werden abgewiesen
+7. Die Seite erkennt vorhandene Demo-Zeilen über den reservierten UUID-Bereich in der Datenbank, unabhängig von der lokalen Laufakte
+8. Benachrichtigungen werden je Stapel von höchstens 500 IDs erst gezählt (Trockenlauf), dann büroweit gelöscht und anschließend nachgezählt
+9. Nicht befüllte Bereiche werden für die Sammelaktion korrekt erkannt
+10. Unbekannte Bereichs-IDs werden abgewiesen
 
 ## Funktionsdetails
 
@@ -1143,7 +1145,7 @@ Führt registrierte Prüfszenarien gegen die Anwendung aus, protokolliert Läufe
 - Keine.
 
 ### `admin.test-data` — Testdaten-Verwaltung
-Befüllt vierzehn lokale Fachbereiche mit klar markierten Demo-Datensätzen und entfernt sie wieder: je Bereich einzeln oder für das gesamte Büro. Die Seite zeigt, welche Bereiche befüllt sind, wie viele Datensätze und Dateien aufgezeichnet wurden, verlinkt in den jeweiligen Fachbereich und führt Sammelaktionen für alle fehlenden Bereiche bzw. alle Testdaten aus. Gelöscht werden ausschließlich die in der lokalen Laufakte aufgezeichneten Zeilen und Dateien, in umgekehrter Anlage-Reihenfolge und mit Nachkontrolle. Trigger-erzeugte In-App-Benachrichtigungen werden vor den Fachzeilen über den serverseitigen, büro- und rollenbegrenzten Aufräumweg entfernt – büroweit auch in den Postfächern von Kolleginnen und Kollegen, mit Trockenlauf und Nachkontrolle; scheitert er, bleibt der Lauf unangetastet. Demo-Zeilen tragen Primärschlüssel aus dem reservierten Bereich `de000000-…`; die Zustell-Trigger erkennen daran Demo-Daten und reihen weder Push noch E-Mail ein, während die In-App-Meldung erhalten bleibt. Audit-Einträge bleiben erhalten.
+Befüllt vierzehn lokale Fachbereiche mit klar markierten Demo-Datensätzen und entfernt sie wieder: je Bereich einzeln oder für das gesamte Büro. Die Seite zeigt, welche Bereiche befüllt sind, wie viele Datensätze und Dateien aufgezeichnet wurden, verlinkt in den jeweiligen Fachbereich und führt Sammelaktionen für alle fehlenden Bereiche bzw. alle Testdaten aus. Angezeigt und gelöscht werden die über ihre reservierte Demo-ID in der Datenbank erkannten Zeilen des Büros (ergänzt um eine optionale lokale Laufakte), in umgekehrter Anlage-Reihenfolge und mit Nachkontrolle. Trigger-erzeugte In-App-Benachrichtigungen werden vor den Fachzeilen über den serverseitigen, büro- und rollenbegrenzten Aufräumweg entfernt – büroweit auch in den Postfächern von Kolleginnen und Kollegen, mit Trockenlauf und Nachkontrolle; scheitert er, bleibt der Lauf unangetastet. Demo-Zeilen tragen Primärschlüssel aus dem reservierten Bereich `de000000-…`; die Zustell-Trigger erkennen daran Demo-Daten und reihen weder Push noch E-Mail ein, während die In-App-Meldung erhalten bleibt. Audit-Einträge bleiben erhalten.
 
 - **Kategorie:** administrativ
 - **Implementierung:** implementiert
@@ -1179,7 +1181,7 @@ Befüllt vierzehn lokale Fachbereiche mit klar markierten Demo-Datensätzen und 
 
 **Bekannte Einschränkungen**
 
-- Die Laufakte liegt im Browser-Speicher des anlegenden Kontos. Wird der Browser-Speicher gelöscht, bleiben die markierten Datensätze bestehen und sind nicht mehr über die Seite auffindbar.
+- Die Erkennung liest die Demo-Zeilen über den reservierten UUID-Bereich in jeder Bereichstabelle und ist damit unabhängig vom Browser-Speicher. Tabellen, die die Rolle nicht lesen darf, werden übersprungen; die Seite weist darauf hin und lässt bekannte Zeilen unangetastet.
 - Chat/Matrix, Wissen, externe News, Karten, Wahldaten, Personal und Verwaltungsstammdaten werden bewusst nicht befüllt; diese Daten sind extern, auditgeschützt oder keine frei löschbaren Demo-Daten.
 - Das Anlegen und Löschen wurde mit Unit-Tests und Typprüfung, nicht gegen ein laufendes Backend geprüft. RLS-Rechte und Trigger können einzelne Bereiche in einer Umgebung abweisen; die Seite zeigt den Fehler und behält bereits angelegte Zeilen zum Aufräumen.
 - Die Sammelaktion legt nur fehlende Bereiche an. Ein bereits befüllter Bereich wird nicht dupliziert, sondern muss zuerst einzeln gelöscht werden.
@@ -1188,7 +1190,7 @@ Befüllt vierzehn lokale Fachbereiche mit klar markierten Demo-Datensätzen und 
 **Offene Prüfpunkte**
 
 - Vor dem Einsatz in einem produktiven Büro die Testdaten in einem separaten Testbüro anlegen und die bereichsweisen Löschläufe prüfen.
-- Die lokale Laufakte ist kein serverseitiger Audit-Trail; für eine dauerhafte Testumgebung wäre eine serverseitige Zuordnung nötig. Die Benachrichtigungs-RPC begrenzt den Aufräumweg auf das angemeldete Konto und das angegebene Büro, ersetzt aber keine serverseitige Laufakte. Die Zustellunterdrückung greift nur für Zeilen aus der Testdaten-Seite; von Hand angelegte Demo-Zeilen mit normalen IDs lösen weiterhin echte Zustellungen aus. Der büroweite Weg löscht Meldungen anderer Konten und sollte in einem Testbüro mit mindestens zwei Konten geprüft werden.
+- Die Erkennung ist keine serverseitige Laufakte: Sie zeigt alle Demo-Zeilen des Büros – auch die von Kolleginnen und Kollegen – und verlässt sich auf die reservierte ID-Domain; von Hand angelegte Demo-Zeilen mit normalen IDs werden nicht erkannt. Die Benachrichtigungs-RPC begrenzt den Aufräumweg auf das angemeldete Konto und das angegebene Büro, ersetzt aber keine serverseitige Laufakte. Die Zustellunterdrückung greift nur für Zeilen aus der Testdaten-Seite; von Hand angelegte Demo-Zeilen mit normalen IDs lösen weiterhin echte Zustellungen aus. Der büroweite Weg löscht Meldungen anderer Konten und sollte in einem Testbüro mit mindestens zwei Konten geprüft werden.
 
 ### `admin.feature-catalog` — Funktionskatalog und Inventarisierung
 Führt den vollständigen, versionierten Funktionskatalog, gleicht ihn mit Routen, Edge Functions, RPCs und Szenarien ab, erzeugt die Dokumentation und leitet daraus eine Funktionslandkarte mit Bereichen, Bereichskopplungen und Wirkungsketten ab. Zusätzlich entsteht ein Zustandsartefakt aus Statusspalten, CHECK-Constraints, Defaults, INSERT-/UPDATE-Schreibvorgängen, Funktionsparametern und Guard-Triggern der Migrationen. Es wird gegen den Quellcode auf Drift geprüft, mit registrierten TS-Regelmodulen und Client-Schreibvorgängen abgeglichen, um berechnete Befunde (unerreichbar, Sackgasse, nur im Guard, unbelegter Client-Wert) ergänzt und als Katalogansicht mit Zustandsgraph, Guards und Abweichungen angezeigt.

@@ -33,11 +33,13 @@ Die Testdaten-Verwaltung liegt unter **Administration → System & Sicherheit �
 
 Alle sichtbaren Titel beginnen mit `Demo · `. Zusätzlich tragen Notizen, Beschreibungen und Tags die Kennung `__OFFICE_DEMO__`. Damit sind die Datensätze auch in der Oberfläche als Demo-Daten erkennbar.
 
-Beim Anlegen wird jede erzeugte ID sofort in einer lokalen Laufakte gespeichert. Beim Löschen arbeitet die Seite diese Akte rückwärts ab: Kinder vor Eltern, Dateien vor Metadaten. Nach jedem Löschschritt wird geprüft, ob die Zeile tatsächlich verschwunden ist. Nicht entfernte Zeilen bleiben in der Akte und werden erneut gemeldet.
+Maßgeblich ist die Datenbank: Jede Demo-Zeile trägt einen Primärschlüssel aus dem reservierten Bereich `de000000-0000-4000-8000-…`. Die Seite liest die Zeilen je Bereichstabelle über diesen UUID-Bereich und die Büro-Grenze der Zeile bzw. ihres Elternsatzes. Angezeigt und gelöscht werden genau diese Zeilen; eine zusätzliche lokale Laufakte im Browser beschleunigt nur die Zuordnung und ist keine Voraussetzung. Dadurch bleiben Demo-Daten auch nach einem Browserwechsel, geleertem Speicher oder in einer eingebetteten Vorschau ohne schreibbaren Browser-Speicher sichtbar und löschbar.
+
+Beim Löschen arbeitet die Seite rückwärts: Kinder vor Eltern, Dateien vor Metadaten. Nach jedem Löschschritt wird geprüft, ob die Zeile tatsächlich verschwunden ist. Nicht entfernte Zeilen erscheinen bei der nächsten Erkennung erneut.
 
 Zwei Bereiche haben kein direktes DELETE-Recht und nutzen deshalb ihren vorgeschriebenen Serverweg: Notizen wandern zuerst in den Papierkorb und werden über `purge_quick_note_with_links` entfernt; Entscheidungsstimmen werden über `withdraw_decision_response` samt Aufgabenwirkung zurückgenommen. Dokumentdateien liegen unter `<Benutzer-ID>/demo-data/<Lauf-ID>/`, damit die Storage-Policy Upload und Löschen erlaubt.
 
-Die Laufakte liegt im Browser-Speicher und ist nach Büro und Benutzer getrennt. Sie ist kein serverseitiger Audit-Trail. Wird der Browser-Speicher geleert, bleiben die Demo-Zeilen bestehen, sind aber nicht mehr über diese Seite auffindbar.
+Die optionale Laufakte liegt im Browser-Speicher und ist nach Büro und Benutzer getrennt; beim Abmelden wird sie mit den übrigen lokalen Beständen entfernt. Sie ist kein serverseitiger Audit-Trail. Die Erkennung über die Demo-IDs hängt nicht von ihr ab: Auch Demo-Zeilen aus einer früheren Sitzung oder von einem anderen Gerät erscheinen auf der Seite und lassen sich entfernen. Die Seite zeigt dabei alle Demo-Zeilen des aktuellen Büros, nicht nur die des angemeldeten Kontos.
 
 ### Trigger-erzeugte Benachrichtigungen
 
@@ -76,6 +78,7 @@ Schlägt diese RPC fehl, bleibt der gesamte Lauf unangetastet: Es werden weder D
 - Die Zustellunterdrückung (`is_demo_entity_id`, `notification_references_demo_data`, beide Enqueue-Trigger) liegt in `supabase/migrations/20261130140000_demo_notification_delivery_suppression.sql`.
 - Der büroweite Aufräumweg mit Trockenlauf und Nachkontrolle (`purge_demo_notifications_office`, `count_demo_notifications`, gemeinsame Prüfung) liegt in `supabase/migrations/20261130150000_demo_notification_office_purge.sql`.
 - `supabase/tests/demo_notification_cleanup.sql` prüft Rolle, Büro und Konto sowie Trockenlauf und Nachkontrolle gegen eine Wegwerf-Datenbank nach den Migrationen (nicht Teil der Unit-Tests).
+- Die Server-Erkennung (`discoverDemoRuns`) liest je Tabelle den reservierten UUID-Bereich, respektiert Tabellen ohne eigene `tenant_id` (Kinder über die Elternzeile) und ergänzt die optionale lokale Laufakte; Unit-Tests decken Erkennung, Löschen ohne Laufakte und ein Anlegen ohne schreibbaren Browser-Speicher ab.
 - Selbsttest `test-data-lifecycle` prüft zusätzlich, dass Demo-IDs nur im reservierten Bereich entstehen und reale IDs unberührt bleiben.
 - Selbsttest: `test-data-lifecycle` prüft Katalogform, Aufräum-Reihenfolge, Benachrichtigungs-IDs und Bereichszuordnung ohne Datenbankzugriff.
 - Funktionskatalog: `admin.test-data` in `src/features/feature-catalog/inventory/verwaltung.json`.

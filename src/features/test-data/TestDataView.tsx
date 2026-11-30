@@ -33,7 +33,7 @@ import { readDemoRuns, type DemoRun } from "./runStore";
 import {
   cleanupAllDemoData,
   cleanupDemoArea,
-  demoAreasMissingData,
+  readDemoDataState,
   seedDemoArea,
   type DemoCleanupResult,
 } from "./seed";
@@ -65,15 +65,37 @@ export function TestDataView() {
   const tenantId = currentTenant?.id ?? "";
   const userId = user?.id ?? "";
   const [runs, setRuns] = useState<DemoRun[]>([]);
+  const [loadingData, setLoadingData] = useState(true);
+  const [dataWarnings, setDataWarnings] = useState<string[]>([]);
   const [busy, setBusy] = useState<DemoAreaId | "all" | "delete-all" | "">("");
   const [progress, setProgress] = useState("");
   const [result, setResult] = useState<{ tone: "ok" | "error"; text: string; details?: string[] } | null>(null);
 
-  const refresh = useCallback(() => {
-    setRuns(readDemoRuns(tenantId, userId));
+  /**
+   * Lädt die Laufakte **und** die in der Datenbank erkannten Demo-Zeilen. Ohne
+   * die Erkennung gingen Daten verloren, sobald der Browser-Speicher sie nicht
+   * mehr kennt (anderes Gerät, geleerter Speicher, gesperrte Vorschau).
+   */
+  const refresh = useCallback(async () => {
+    if (!tenantId || !userId) {
+      setRuns([]);
+      setDataWarnings([]);
+      setLoadingData(false);
+      return;
+    }
+    try {
+      const state = await readDemoDataState({ tenantId, userId });
+      setRuns(state.runs);
+      setDataWarnings(state.warnings);
+    } catch (error) {
+      setRuns(readDemoRuns(tenantId, userId));
+      setDataWarnings([errorText(error)]);
+    } finally {
+      setLoadingData(false);
+    }
   }, [tenantId, userId]);
 
-  useEffect(() => { refresh(); }, [refresh]);
+  useEffect(() => { void refresh(); }, [refresh]);
 
   const summary = useMemo(() => summarizeRuns(runs), [runs]);
   const totalRecords = summary.reduce((sum, entry) => sum + entry.records, 0);
@@ -96,12 +118,18 @@ export function TestDataView() {
     setBusy(area.id);
     setResult(null);
     try {
-      await seedDemoArea(area.id, { tenantId, userId });
-      refresh();
-      setResult({ tone: "ok", text: `„${area.title}“ wurde mit Testdaten befüllt.` });
+      const run = await seedDemoArea(area.id, { tenantId, userId });
+      await refresh();
+      setResult({
+        tone: "ok",
+        text: `„${area.title}“ wurde mit Testdaten befüllt.`,
+        details: run.persisted === false
+          ? ["Der Browser-Speicher war nicht beschreibbar. Die Daten bleiben über ihre Demo-Kennung in der Datenbank sichtbar und löschbar."]
+          : undefined,
+      });
       notify.success("Testdaten angelegt", { description: area.title });
     } catch (error) {
-      refresh();
+      await refresh();
       const text = errorText(error);
       setResult({ tone: "error", text, details: ["Bereits angelegte Datensätze bleiben aufgezeichnet und können über „Testdaten löschen“ entfernt werden."] });
       notify.error("Testdaten unvollständig", { description: text });
@@ -122,14 +150,14 @@ export function TestDataView() {
     } catch (error) {
       setResult({ tone: "error", text: errorText(error) });
     } finally {
-      refresh();
+      await refresh();
       setBusy("");
     }
   };
 
   const fillAll = async () => {
     if (!tenantId || !userId || busy) return;
-    const missing = demoAreasMissingData(tenantId, userId);
+    const missing = summarizeRuns(runs).filter((entry) => !entry.populated).map((entry) => entry.area);
     if (missing.length === 0) {
       notify.info("Alle Bereiche sind bereits befüllt");
       return;
@@ -139,16 +167,15 @@ export function TestDataView() {
     setResult(null);
     const errors: string[] = [];
     for (let index = 0; index < missing.length; index += 1) {
-      const area = DEMO_AREAS.find((candidate) => candidate.id === missing[index]);
-      if (!area) continue;
+      const area = missing[index];
       setProgress(`${index + 1}/${missing.length}: ${area.title}`);
       try {
         await seedDemoArea(area.id, { tenantId, userId });
       } catch (error) {
         errors.push(`${area.title}: ${errorText(error)}`);
       }
-      refresh();
     }
+    await refresh();
     setProgress("");
     setBusy("");
     if (errors.length) {
@@ -166,7 +193,7 @@ export function TestDataView() {
       notify.info("Keine Testdaten vorhanden");
       return;
     }
-    if (!window.confirm(`Alle Testdaten im Büro „${currentTenant?.name}“ löschen?\n\n${totalRecords} Datensätze und ${totalFiles} Dateien aus ${runs.length} aufgezeichneten Läufen werden entfernt, zugehörige In-App-Benachrichtigungen im gesamten Büro – auch bei Kolleginnen und Kollegen – mit. Normale Bürodaten bleiben unverändert.`)) return;
+    if (!window.confirm(`Alle Testdaten im Büro „${currentTenant?.name}“ löschen?\n\n${totalRecords} Datensätze und ${totalFiles} Dateien aus ${runs.length} erkannten Läufen werden entfernt, zugehörige In-App-Benachrichtigungen im gesamten Büro – auch bei Kolleginnen und Kollegen – mit. Normale Bürodaten bleiben unverändert.`)) return;
     setBusy("delete-all");
     setResult(null);
     try {
@@ -174,7 +201,7 @@ export function TestDataView() {
     } catch (error) {
       setResult({ tone: "error", text: errorText(error) });
     } finally {
-      refresh();
+      await refresh();
       setBusy("");
     }
   };
@@ -214,22 +241,28 @@ export function TestDataView() {
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="flex flex-wrap gap-3">
-            <Button onClick={fillAll} disabled={Boolean(busy) || populatedAreas === DEMO_AREAS.length}>
+            <Button onClick={fillAll} disabled={loadingData || Boolean(busy) || populatedAreas === DEMO_AREAS.length}>
               {busy === "all" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
               Alle Bereiche befüllen
             </Button>
-            <Button variant="destructive" onClick={deleteAll} disabled={Boolean(busy) || runs.length === 0}>
+            <Button variant="destructive" onClick={deleteAll} disabled={loadingData || Boolean(busy) || runs.length === 0}>
               {busy === "delete-all" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Trash2 className="mr-2 h-4 w-4" />}
               Alle Testdaten löschen
             </Button>
           </div>
           <p role="status" aria-live="polite" className="text-sm text-muted-foreground">
-            {progress || (result ? result.text : runs.length ? `${runs.length} aufgezeichnete(r) Lauf/Läufe in diesem Büro.` : "Noch keine Testdaten in diesem Büro.")}
+            {progress || (loadingData ? "Prüfe vorhandene Testdaten im Büro …" : result ? result.text : runs.length ? `${runs.length} erkannte(r) Lauf/Läufe in diesem Büro.` : "Noch keine Testdaten in diesem Büro.")}
           </p>
           {result && (
             <div className={result.tone === "error" ? "rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm" : "rounded-md border bg-muted/30 p-3 text-sm"}>
               <p>{result.text}</p>
               {result.details?.length ? <ul className="mt-2 list-disc space-y-1 pl-5 text-xs">{result.details.map((detail) => <li key={detail} className="break-words">{detail}</li>)}</ul> : null}
+            </div>
+          )}
+          {!loadingData && dataWarnings.length > 0 && (
+            <div className="rounded-md border border-amber-500/40 bg-amber-500/5 p-3 text-xs">
+              <p>Einige Tabellen konnten nicht geprüft werden; dort können Demo-Zeilen unentdeckt bleiben.</p>
+              <ul className="mt-1 list-disc space-y-1 pl-5">{dataWarnings.map((warning) => <li key={warning} className="break-words">{warning}</li>)}</ul>
             </div>
           )}
         </CardContent>
@@ -260,12 +293,12 @@ export function TestDataView() {
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {populated ? (
-                    <Button size="sm" variant="destructive" onClick={() => deleteArea(area)} disabled={Boolean(busy)}>
+                    <Button size="sm" variant="destructive" onClick={() => deleteArea(area)} disabled={loadingData || Boolean(busy)}>
                       {areaBusy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Trash2 className="mr-2 h-4 w-4" />}
                       Testdaten löschen
                     </Button>
                   ) : (
-                    <Button size="sm" onClick={() => createArea(area)} disabled={Boolean(busy)}>
+                    <Button size="sm" onClick={() => createArea(area)} disabled={loadingData || Boolean(busy)}>
                       {areaBusy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
                       Testdaten anlegen
                     </Button>

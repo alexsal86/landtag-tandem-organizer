@@ -1,4 +1,4 @@
-import { DEMO_AREAS, DEMO_ENTITY_ID_PREFIX, cleanupSequence, demoNotificationEntityIds, demoStoragePath, isDemoAreaId, isDemoEntityId, missingAreaIds, newDemoEntityId, notificationPurgeBatches, summarizeRuns } from "@/features/test-data/catalog";
+import { DEMO_AREAS, DEMO_ENTITY_ID_PREFIX, DEMO_ID_RANGE_END, DEMO_ID_RANGE_START, DEMO_TABLES_WITHOUT_TENANT, cleanupSequence, demoAreaForTable, demoNotificationEntityIds, demoStoragePath, demoTableNames, isDemoAreaId, isDemoEntityId, missingAreaIds, newDemoEntityId, notificationPurgeBatches, summarizeRuns } from "@/features/test-data/catalog";
 import type { TestScenario } from "../types";
 
 export const testDataLifecycleScenario: TestScenario = {
@@ -14,6 +14,7 @@ export const testDataLifecycleScenario: TestScenario = {
     "Dokumentdateien liegen im Storage unter der eigenen Benutzer-ID und der Lauf-ID",
     "Benachrichtigungs-IDs werden je Lauf dedupliziert und beschädigte IDs nicht an die Server-RPC gegeben",
     "Demo-Zeilen tragen IDs aus dem reservierten Demo-Bereich; nur daran unterdrücken die Zustell-Trigger echte Push- und E-Mail-Zustellungen",
+    "Die Seite erkennt vorhandene Demo-Zeilen über den reservierten UUID-Bereich in der Datenbank, unabhängig von der lokalen Laufakte",
     "Benachrichtigungen werden je Stapel von höchstens 500 IDs erst gezählt (Trockenlauf), dann büroweit gelöscht und anschließend nachgezählt",
     "Nicht befüllte Bereiche werden für die Sammelaktion korrekt erkannt",
     "Unbekannte Bereichs-IDs werden abgewiesen",
@@ -118,6 +119,28 @@ export const testDataLifecycleScenario: TestScenario = {
             ? "Demo-Zeilen tragen nur reservierte IDs; echte Meldungen bleiben von der Zustellunterdrückung unberührt."
             : "Die Demo-IDs liegen außerhalb des reservierten Bereichs oder sind nicht eindeutig.",
           details: ok ? undefined : { unique, reserved, realUntouched, sample: ids.slice(0, 3) },
+        };
+      },
+    },
+    {
+      id: "server-discovery",
+      label: "Demo-Zeilen werden in der Datenbank über ihren reservierten ID-Bereich erkannt",
+      kind: "logic",
+      run: async () => {
+        const demoId = newDemoEntityId();
+        const inRange = demoId >= DEMO_ID_RANGE_START && demoId <= DEMO_ID_RANGE_END;
+        const tables = demoTableNames();
+        const unique = new Set(tables).size === tables.length;
+        const coversAreas = DEMO_AREAS.every((area) => area.tables.every((table) => tables.includes(table)));
+        const sharedTableCountsOnce = demoAreaForTable("appointments") === "appointments" && demoAreaForTable("unbekannt") === undefined;
+        const childTables = [...DEMO_TABLES_WITHOUT_TENANT].every((table) => tables.includes(table));
+        const ok = inRange && unique && coversAreas && sharedTableCountsOnce && childTables;
+        return {
+          ok,
+          message: ok
+            ? "Die Erkennung liest je Tabelle den reservierten UUID-Bereich, zählt gemeinsame Tabellen einmal und überspringt den Büro-Filter nur bei Kindtabellen."
+            : "Der Erkennungsbereich oder die Tabellenzuordnung weicht ab.",
+          details: ok ? undefined : { demoId, inRange, unique, coversAreas, sharedTableCountsOnce, childTables },
         };
       },
     },

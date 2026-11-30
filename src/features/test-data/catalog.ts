@@ -222,6 +222,52 @@ export function demoStoragePath(userId: string, runId: string, fileName: string)
 export const DEMO_ENTITY_ID_PREFIX = "de000000-0000-4000-8000-";
 const DEMO_ENTITY_ID_PATTERN = /^de000000-0000-4000-8000-[0-9a-f]{12}$/i;
 
+/**
+ * Grenzen des reservierten Bereichs für Datenbankabfragen. Beide Werte sind
+ * gültige UUIDs; `gte`/`lte` liefern deshalb genau die Demo-Zeilen, auch ohne
+ * dass die Seite eine lokale Laufakte besitzt.
+ */
+export const DEMO_ID_RANGE_START = `${DEMO_ENTITY_ID_PREFIX}000000000000`;
+export const DEMO_ID_RANGE_END = `${DEMO_ENTITY_ID_PREFIX}ffffffffffff`;
+
+/**
+ * Bereichstabellen ohne eigene `tenant_id`. Sie hängen an einer Elternzeile und
+ * werden von deren Büro-Grenze (RLS) mit erfasst; die Erkennung darf deshalb
+ * keinen `tenant_id`-Filter setzen.
+ */
+export const DEMO_TABLES_WITHOUT_TENANT = new Set([
+  "task_decision_participants",
+  "task_decision_responses",
+  "meeting_participants",
+  "meeting_agenda_items",
+  "event_planning_dates",
+  "event_planning_speakers",
+  "event_planning_contacts",
+  "event_planning_checklist_items",
+]);
+
+/** Alle Tabellen der Testdaten-Bereiche in Katalogreihenfolge, ohne Doppelte. */
+export function demoTableNames(): string[] {
+  const seen = new Set<string>();
+  const tables: string[] = [];
+  for (const area of DEMO_AREAS) {
+    for (const table of area.tables) {
+      if (seen.has(table)) continue;
+      seen.add(table);
+      tables.push(table);
+    }
+  }
+  return tables;
+}
+
+/**
+ * Ordnet eine Tabelle ihrem ersten Fachbereich zu. Gemeinsame Tabellen (etwa
+ * `appointments` bei Kalender und Sitzungen) zählen dadurch genau einmal.
+ */
+export function demoAreaForTable(table: string): DemoAreaId | undefined {
+  return DEMO_AREAS.find((area) => area.tables.includes(table))?.id;
+}
+
 /** Neue Primärschlüssel-ID für eine Demo-Zeile (48 Bit Zufall im reservierten Bereich). */
 export function newDemoEntityId(): string {
   const random = crypto.getRandomValues(new Uint8Array(6));

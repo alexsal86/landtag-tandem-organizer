@@ -362,6 +362,15 @@ export const LOCAL_DATA_RULES: LocalDataRule[] = [
     patterns: ["selftest:runs:*"],
     match: (key, identity) => key.startsWith("selftest:runs:") && key.endsWith(`:${identity.userId}`),
   },
+  {
+    id: "demo-runs",
+    label: "Testdaten-Laufakte",
+    category: "activity",
+    ownership: "user",
+    disposition: "purge",
+    patterns: ["office-demo-data:v1:*"],
+    match: (key, identity) => key.startsWith("office-demo-data:v1:") && key.endsWith(`:${identity.userId}`),
+  },
   // --- Inhalte -----------------------------------------------------------
   {
     id: "day-slip-legacy",
@@ -634,6 +643,7 @@ export const LOCAL_DATA_DYNAMIC_KEY_SITES: LocalDataDynamicKeySite[] = [
   { file: "src/features/appointments/briefing/officeFeedbackDraft.ts", ruleId: "office-feedback-draft", reason: "Schlüssel wird von officeFeedbackDraftKey gebaut." },
   { file: "src/features/quick-notes/localRetention.ts", ruleId: "quick-note-draft", reason: "Entwurfsschlüssel stammen aus listDraftKeys." },
   { file: "src/features/selftest/reports.ts", ruleId: "selftest-runs", reason: "Schlüssel wird aus Arbeitsbereich und Konto gebaut." },
+  { file: "src/features/test-data/runStore.ts", ruleId: "demo-runs", reason: "Schlüssel wird aus Büro und Konto gebaut." },
   { file: "src/hooks/useQuickNoteDraft.ts", ruleId: "quick-note-draft", reason: "Entwurfsschlüssel kommt aus draftStorageKey." },
   { file: "src/integrations/supabase/previewAuthStorage.ts", ruleId: "supabase-auth-session", reason: "Supabase reicht seine eigenen Sitzungsschlüssel durch." },
 ];
