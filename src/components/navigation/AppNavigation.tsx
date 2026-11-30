@@ -1,3 +1,5 @@
+import { Portal as HoverCardPortal } from "@radix-ui/react-hover-card";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import "./appNavigation/sidebar.css";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { ChevronRight, Compass, MoreHorizontal, Plus, Star } from "lucide-react";
@@ -47,6 +49,7 @@ export function AppNavigation({
   );
   const [pickerOpen, setPickerOpen] = useState(false);
   const [category, setCategory] = useState<QuickAccessAddCategory | null>(null);
+  const [hoveredPreview, setHoveredPreview] = useState<string | null>(null);
   const [context, setContext] = useState<string | null>(null);
   const afterContextClose = useRef<(() => void) | null>(null);
   const [railResearchOpen, setRailResearchOpen] = useState(false);
@@ -62,7 +65,7 @@ export function AppNavigation({
     if (activeResearch) setResearchOpen(true);
   }, [activeResearch, activeSection]);
 
-  const previewGroup: NavPreviewGroup | null = sections.flatMap(section => section.items).find(item => item.id === context)?.preview ?? null;
+  const previewGroup: NavPreviewGroup | null = sections.flatMap(section => section.items).find(item => item.id === (context ?? hoveredPreview))?.preview ?? null;
   const data = useNavPanelData({ previewGroup, quickAccessPopoverOpen: pickerOpen, quickAccessAddCategory: category });
   const { approvalCount, taskCount, caseCount } = useFocusSummary(true, access.isAbgeordneter && isDeputyView, moduleEnabled("module.casefiles"));
   const personalActions = approvalCount + taskCount + caseCount;
@@ -76,6 +79,7 @@ export function AppNavigation({
   const pinnable = [...sections.flatMap(section => section.items), topicsDestination];
   const options = pinnable.map(pinFor);
   const closeAfterNavigation = () => {
+    setHoveredPreview(null);
     setContext(null);
     setRailResearchOpen(false);
     onNavigate?.();
@@ -122,6 +126,7 @@ export function AppNavigation({
         onKeyDown={event => {
           if (!rail && item.preview && event.key === "ArrowRight" && !event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
             event.preventDefault();
+            setHoveredPreview(null);
             setContext(item.id);
           }
         }}
@@ -134,11 +139,28 @@ export function AppNavigation({
       </Link>
     );
 
+    const hoverOpen = !context && hoveredPreview === item.id;
+    const previewLink = item.preview && !rail && !isMobile ? (
+      <HoverCard open={hoverOpen} openDelay={350} closeDelay={220} onOpenChange={open => {
+        setHoveredPreview(previous => open && !context ? item.id : previous === item.id ? null : previous);
+      }}>
+        <HoverCardTrigger asChild onFocus={event => event.preventDefault()}>
+          {link}
+        </HoverCardTrigger>
+        <HoverCardPortal>
+          <HoverCardContent side="right" align="start" aria-label={`Vorschau für ${item.label}`}
+            className="w-72 max-w-[calc(100vw-1rem)] p-2">
+            <NavGroupPreview group={item.preview} data={data} onNavigate={closeAfterNavigation} />
+          </HoverCardContent>
+        </HoverCardPortal>
+      </HoverCard>
+    ) : link;
+
     return (
-      <div className="mission-row" key={item.id}>
+      <div className="mission-row" key={item.id} data-preview-open={hoverOpen || undefined}>
         {rail ? <Tooltip><TooltipTrigger asChild>{link}</TooltipTrigger><TooltipContent className="mission-tooltip" side="right">
           {item.label}{badge && ` · ${badge.label}`}
-        </TooltipContent></Tooltip> : link}
+        </TooltipContent></Tooltip> : previewLink}
         {!rail && !item.preview && (
           <div className="mission-row-actions">
             {item.create && (
@@ -156,7 +178,10 @@ export function AppNavigation({
         )}
         {!rail && item.preview && (
           <div className="mission-row-actions">
-            <Popover open={context === item.id} onOpenChange={open => setContext(open ? item.id : null)}>
+            <Popover open={context === item.id} onOpenChange={open => {
+              setHoveredPreview(null);
+              setContext(open ? item.id : null);
+            }}>
               <PopoverTrigger asChild>
                 <button type="button" className="mission-icon" aria-label={`Aktionen für ${item.label}`} title={`Aktionen für ${item.label}`}>
                   <MoreHorizontal aria-hidden="true" />

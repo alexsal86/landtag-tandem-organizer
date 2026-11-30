@@ -36,6 +36,7 @@ vi.mock("@/components/dayslip/DaySlipLayout", () => ({ useDaySlipLayout: () => n
 vi.mock("./appNavigation/useFocusSummary", () => ({ useFocusSummary: () => ({ approvalCount: 1, taskCount: 2, caseCount: 0 }) }));
 vi.mock("./appNavigation/useNavPanelData", () => ({
   useNavPanelData: () => ({
+    upcomingAppointments: [], pendingFeedbacks: [],
     quickAccessCaseItems: [], quickAccessDocuments: [], quickAccessEventPlannings: [],
     userProfile: { display_name: "Testprofil" },
     nextAppointment: { id: "appointment", title: "Ausschuss", start_time: "2026-11-28T13:00:00.000Z", is_all_day: false },
@@ -94,6 +95,21 @@ describe("Sidebar", () => {
     renderSidebar(<AppNavigation activeSection="casefiles" compact />, "/casefiles");
     expect(screen.getByRole("link", { name: "Fallakten" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: /^Aufgaben/ })).toBeVisible();
+  });
+
+  it("opens a content preview on mouse hover without opening the actions menu", async () => {
+    renderSidebar();
+    const link = screen.getByRole("link", { name: /^Kalender/ });
+    const pointerOver = new MouseEvent("pointerover", { bubbles: true });
+    Object.defineProperty(pointerOver, "pointerType", { value: "mouse" });
+    fireEvent(link, pointerOver);
+    expect(await screen.findByText("Keine anstehenden Termine in den nächsten fünf Tagen.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Aktionen für Kalender" })).toHaveAttribute("aria-expanded", "false");
+
+    const pointerOut = new MouseEvent("pointerout", { bubbles: true });
+    Object.defineProperty(pointerOut, "pointerType", { value: "mouse" });
+    fireEvent(link, pointerOut);
+    await vi.waitFor(() => expect(screen.queryByText("Keine anstehenden Termine in den nächsten fünf Tagen.")).not.toBeInTheDocument());
   });
 
   it("takes team and administration visibility from the real role and admin access independently of the workspace view", () => {

@@ -64,7 +64,7 @@ export function DesktopSidebar({ activeSection }: { activeSection: string }) {
       const active = document.activeElement;
       if (navigation?.matches(":hover") || launcher.current?.matches(":hover") ||
         (active && navigation?.contains(active)) ||
-        navigation?.querySelector('[aria-haspopup][aria-expanded="true"]') ||
+        navigation?.querySelector('[aria-haspopup][aria-expanded="true"], [data-preview-open="true"]') ||
         active?.closest('[role="dialog"], [role="menu"], [data-radix-popper-content-wrapper]')) return;
       hideGhost();
     }, 200);
