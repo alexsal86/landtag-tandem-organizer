@@ -1,0 +1,2 @@
+REVOKE ALL ON FUNCTION public.enqueue_matrix_revocation_on_membership_end() FROM PUBLIC, anon, authenticated;
+CREATE INDEX IF NOT EXISTS idx_matrix_revocation_outbox_tenant_id ON public.matrix_revocation_outbox (tenant_id);
