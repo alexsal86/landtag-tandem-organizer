@@ -1,7 +1,7 @@
 # Audit-Schreibpfad: Prüfung und Grenzen
 
-Stand: 2026-11-28 · Migrationen `supabase/migrations/20261128110001_audit_writepath_security_events.sql`
-und `supabase/migrations/20261128120000_audit_gdpr_request_events.sql`
+Stand: 2026-11-28 · Migrationen `supabase/legacy/migrations/20261128110001_audit_writepath_security_events.sql`
+und `supabase/legacy/migrations/20261128120000_audit_gdpr_request_events.sql`
 
 Diese Seite beschreibt, wie der Audit-Schreibpfad geprüft wird und was die Prüfung
 **nicht** abdeckt. Der Anlass war ein Befund am Security-Cockpit: Die Aktion lag nur

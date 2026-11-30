@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { readMigrationSources } from './read-migration-sources.mjs';
 
 /**
  * Funktionskatalog: führt den zentralen, versionierten Funktionsbestand
@@ -194,11 +195,8 @@ function collectTypedFunctionNames(root) {
 }
 
 export function collectRpcInventory(root) {
-  const directory = join(root, 'supabase/migrations');
-  const files = readdirSync(directory).filter((file) => file.endsWith('.sql')).sort();
   const definitions = new Map();
-  for (const file of files) {
-    const sql = readFileSync(join(directory, file), 'utf8');
+  for (const { file, sql } of readMigrationSources(root)) {
     const pattern = /(create\s+(?:or\s+replace\s+)?function|drop\s+function)\s+(?:if\s+exists\s+)?(?:(?:"?([a-z0-9_]+)"?)\.)?"?([a-z0-9_]+)"?\s*\(/gi;
     let match;
     while ((match = pattern.exec(sql)) !== null) {
@@ -207,7 +205,7 @@ export function collectRpcInventory(root) {
       if (/^drop/i.test(verb)) {
         if (definitions.has(key)) definitions.get(key).dropped = true;
       } else {
-        definitions.set(key, { name: key, schema: schema ?? 'public', file: `supabase/migrations/${file}`, dropped: false });
+        definitions.set(key, { name: key, schema: schema ?? 'public', file, dropped: false });
       }
     }
   }

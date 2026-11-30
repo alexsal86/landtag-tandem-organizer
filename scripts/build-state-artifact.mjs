@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSy
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { LEGACY_MIGRATIONS_DIR, readMigrationSources } from './read-migration-sources.mjs';
 
 /**
  * Zustandsartefakt: leitet Zustände, belegte Übergänge und Guard-Trigger
@@ -10,7 +11,7 @@ import ts from 'typescript';
  *
  * Quellen:
  *  - `src/integrations/supabase/types.ts` (Tabellen, Spalten, Enum-Werte)
- *  - `supabase/migrations/*.sql` (Enum-Definitionen, CHECK-Constraints,
+ *  - `supabase/legacy/migrations/*.sql` (Enum-Definitionen, CHECK-Constraints,
  *    Spalten-Defaults, INSERT/UPDATE-Schreibvorgänge, Trigger und Guard-Funktionen)
  *  - registrierte TS-Regelmodule (`TS_STATE_SOURCES`, z. B. ALLOWED_TRANSITIONS)
  *  - Client-Schreibvorgänge (`from(...).update({ status: ... })`) als Abgleich
@@ -25,7 +26,7 @@ import ts from 'typescript';
  */
 
 export const TYPES_FILE = 'src/integrations/supabase/types.ts';
-export const MIGRATIONS_DIR = 'supabase/migrations';
+export const MIGRATIONS_DIR = LEGACY_MIGRATIONS_DIR;
 export const ARTIFACT_FILE = 'src/features/feature-catalog/generated/state-machines.json';
 
 /**
@@ -1158,12 +1159,7 @@ const compareSources = (a, b) => {
 
 export function readSources(root) {
   const typesSource = readFileSync(join(root, TYPES_FILE), 'utf8');
-  const directory = join(root, MIGRATIONS_DIR);
-  const migrations = readdirSync(directory)
-    .filter((file) => file.endsWith('.sql'))
-    .sort()
-    .map((file) => ({ file: `${MIGRATIONS_DIR}/${file}`, sql: readFileSync(join(directory, file), 'utf8') }));
-  return { typesSource, migrations };
+  return { typesSource, migrations: readMigrationSources(root) };
 }
 
 export function collectSources(root) {

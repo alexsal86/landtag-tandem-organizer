@@ -12,9 +12,9 @@
 import { readFileSync } from "node:fs";
 import { PGlite } from "../tests/database/node_modules/@electric-sql/pglite/dist/index.js";
 
-const BASE = "supabase/migrations/20260507190106_964aec00-97b8-4df7-817d-fba76bba4038.sql";
-const FOUR_EYES = "supabase/migrations/20261103234405_6bbdc076-40ca-4b87-bdb0-601eb9590bc9.sql";
-const SUBJECT_RULE = "supabase/migrations/20261127170000_selftest_contact_case_task_repair.sql";
+const BASE = "supabase/legacy/migrations/20260507190104_964aec00-97b8-4df7-817d-fba76bba4038.sql";
+const FOUR_EYES = "supabase/legacy/migrations/20261103234405_6bbdc076-40ca-4b87-bdb0-601eb9590bc9.sql";
+const SUBJECT_RULE = "supabase/legacy/migrations/20261127170000_selftest_contact_case_task_repair.sql";
 
 const read = (path) => readFileSync(path, "utf8");
 const cut = (text, startMarker, endMarker) => {

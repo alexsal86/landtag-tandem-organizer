@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {PGlite} from '../tests/database/node_modules/@electric-sql/pglite/dist/index.js';
 const db=new PGlite();
 const a='11111111-1111-4111-8111-111111111111',b='22222222-2222-4222-8222-222222222222',lead='33333333-3333-4333-8333-333333333333',staff='44444444-4444-4444-8444-444444444444',other='55555555-5555-4555-8555-555555555555',peer='66666666-6666-4666-8666-666666666666';
-const sql=name=>readFile(new URL('../supabase/migrations/'+name,import.meta.url),'utf8');
+const sql=name=>readFile(new URL('../supabase/legacy/migrations/'+name,import.meta.url),'utf8');
 const q=async(text,values=[]) => (await db.query(text,values)).rows;
 const actor=async id=>{await db.exec('RESET ROLE');await q("SELECT set_config('test.actor',$1,false)",[id]);await db.exec('SET ROLE authenticated');};
 try{

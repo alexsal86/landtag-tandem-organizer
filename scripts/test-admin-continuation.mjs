@@ -28,7 +28,7 @@ ALTER TABLE bulk_action_audit ENABLE ROW LEVEL SECURITY;
 GRANT USAGE ON SCHEMA public,auth TO authenticated; GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO authenticated;
 REVOKE INSERT,UPDATE,DELETE ON bulk_action_audit FROM authenticated;`);
 for(const table of ['contacts','letters','task_decisions','case_files','audit_log_entries']) await db.exec(`ALTER TABLE ${table} ENABLE ROW LEVEL SECURITY;CREATE POLICY own_rows ON ${table} TO authenticated USING(is_tenant_member(tenant_id,auth.uid())) WITH CHECK(is_tenant_member(tenant_id,auth.uid()))`);
-for(const file of ['20261109140000_audit_export.sql','20261109141000_contact_bulk_undo.sql','20261109142000_enforce_admin_actions.sql','20261109143000_secured_field_reads.sql']) await db.exec(await readFile(new URL('../supabase/migrations/'+file,import.meta.url),'utf8'));
+for(const file of ['20261109140000_audit_export.sql','20261109141000_contact_bulk_undo.sql','20261109142000_enforce_admin_actions.sql','20261109143000_secured_field_reads.sql']) await db.exec(await readFile(new URL('../supabase/legacy/migrations/'+file,import.meta.url),'utf8'));
 await db.query("INSERT INTO contacts(id,tenant_id,name,email,tags,category) VALUES($1,$2,'Alice','secret@example.test',ARRAY['old'],'old')",[id,a]);
 await db.query("INSERT INTO contacts(tenant_id,name,email) VALUES($1,'Foreign','foreign@example.test')",[b]);
 await actor(staff);

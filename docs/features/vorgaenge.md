@@ -342,7 +342,7 @@ Erfasst Gespräche, E-Mails und Notizen mit Sichtbarkeitsstufe und verlangt vor 
 
 - src/components/my-work/CaseItemInteractionQuickCapture.tsx
 - src/features/cases/files/components/CaseItemInteractionsTimeline.tsx
-- supabase/migrations/20261128180000_case_interaction_mention_notifications.sql
+- supabase/legacy/migrations/20261128180000_case_interaction_mention_notifications.sql
 
 **Bekannte Einschränkungen**
 
@@ -381,7 +381,7 @@ Zeigt Statuswechsel, Übergaben, Aufgaben und Interaktionen chronologisch und pr
 - src/features/cases/items/timeline.test.ts
 - src/features/cases/items/timelineEvents.ts
 - src/features/cases/items/timelineEvents.test.ts
-- supabase/migrations/20261128290000_case_timeline_append_only_and_confidentiality.sql
+- supabase/legacy/migrations/20261128290000_case_timeline_append_only_and_confidentiality.sql
 
 **Bekannte Einschränkungen**
 
@@ -418,7 +418,7 @@ Setzt die Vertraulichkeitsstufe durch: public und internal folgen der bisherigen
 
 - src/features/cases/items/visibility.ts
 - src/features/cases/items/visibility.test.ts
-- supabase/migrations/20261128290000_case_timeline_append_only_and_confidentiality.sql
+- supabase/legacy/migrations/20261128290000_case_timeline_append_only_and_confidentiality.sql
 
 **Bekannte Einschränkungen**
 
@@ -815,7 +815,7 @@ Lädt eine Datei in einen privaten Speicherbereich und speichert Dokument, Akten
 **Nachweise im Quellcode**
 
 - src/features/cases/files/components/tabs/CaseFileDocumentsTab.tsx
-- supabase/migrations/20261127130000_case_file_document_upload.sql
+- supabase/legacy/migrations/20261127130000_case_file_document_upload.sql
 
 **Bekannte Einschränkungen**
 
@@ -885,7 +885,7 @@ Stellt die Ministerien der laufenden Wahlperiode in den Mittelpunkt, führt PARL
 
 **Nachweise im Quellcode**
 
-- supabase/migrations/20261128000000_parlis_ministry_topics.sql
+- supabase/legacy/migrations/20261128000000_parlis_ministry_topics.sql
 - src/features/parlis/ministryAdminModel.ts
 - src/features/selftest/scenarios/parlis.ts
 
@@ -922,7 +922,7 @@ Zeigt Namensphasen und Amtszeiten je Ressortlinie auf einer gemeinsamen Zeitleis
 
 **Nachweise im Quellcode**
 
-- supabase/migrations/20261128130000_ministry_history_workspace.sql
+- supabase/legacy/migrations/20261128130000_ministry_history_workspace.sql
 - src/features/ministries-history/data.ts
 - src/features/selftest/scenarios/parlis.ts
 
@@ -960,7 +960,7 @@ Zeigt für die 17. Wahlperiode vorab berechnete Ranglisten für Abgeordnete, Fra
 
 **Nachweise im Quellcode**
 
-- supabase/migrations/20261128010000_snapshot_parlis_initiative_rankings.sql
+- supabase/legacy/migrations/20261128010000_snapshot_parlis_initiative_rankings.sql
 - src/features/selftest/scenarios/parlis.ts
 
 **Bekannte Einschränkungen**
@@ -996,22 +996,22 @@ Lädt die Vorgänge der Wahlperioden 9 bis 18 des Landtags Baden-Württemberg au
 
 **Nachweise im Quellcode**
 
-- supabase/migrations/20261127140000_create_parlis_proceedings.sql
-- supabase/migrations/20261127141000_import_parlis_wp18.sql
-- supabase/migrations/20261127143000_link_parlis_deputy_mandates.sql
-- supabase/migrations/20261127144000_import_parlis_wp17.sql
-- supabase/migrations/20261127151000_page_parlis_proceedings.sql
-- supabase/migrations/20261127161000_search_parlis_topics.sql
-- supabase/migrations/20261128031000_import_parlis_wp9.sql
-- supabase/migrations/20261128031100_import_parlis_wp10.sql
-- supabase/migrations/20261128031500_import_parlis_wp14.sql
-- supabase/migrations/20261128031900_import_parlis_wp18.sql
+- supabase/legacy/migrations/20261127140000_create_parlis_proceedings.sql
+- supabase/legacy/migrations/20261127141000_import_parlis_wp18.sql
+- supabase/legacy/migrations/20261127143000_link_parlis_deputy_mandates.sql
+- supabase/legacy/migrations/20261127144000_import_parlis_wp17.sql
+- supabase/legacy/migrations/20261127151000_page_parlis_proceedings.sql
+- supabase/legacy/migrations/20261127161000_search_parlis_topics.sql
+- supabase/legacy/migrations/20261128031000_import_parlis_wp9.sql
+- supabase/legacy/migrations/20261128031100_import_parlis_wp10.sql
+- supabase/legacy/migrations/20261128031500_import_parlis_wp14.sql
+- supabase/legacy/migrations/20261128031900_import_parlis_wp18.sql
 - scripts/fetch_parlis_vorgaenge.py
 - scripts/generate_parlis_import_sql.py
-- supabase/migrations/20261128021000_link_reviewed_parlis_wp17_author_aliases.sql
-- supabase/migrations/20261127211000_get_parlis_deputy_motions.sql
-- supabase/migrations/20261127212000_snapshot_parlis_wp17_activity.sql
-- supabase/migrations/20261127160001_add_parlis_signers.sql
+- supabase/legacy/migrations/20261128021000_link_reviewed_parlis_wp17_author_aliases.sql
+- supabase/legacy/migrations/20261127211000_get_parlis_deputy_motions.sql
+- supabase/legacy/migrations/20261127212000_snapshot_parlis_wp17_activity.sql
+- supabase/legacy/migrations/20261127160001_add_parlis_signers.sql
 - scripts/parlis/extract_drucksachen.py
 - src/features/parlis/page.ts
 - src/features/parlis/grouping.ts

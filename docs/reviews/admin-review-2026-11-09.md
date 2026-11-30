@@ -20,7 +20,7 @@ Das ist keine vollständige Live-Abnahme sämtlicher 56 Masken: produktive Daten
 
 ### A02 – Kritisch: Standard-Meetingvorlage verändert andere Büros
 
-`supabase/migrations/20251223235926_693127e2-ddfc-4af2-9e39-7a2edbd84e10.sql:5–16`: Der SECURITY-DEFINER-Trigger setzt `is_default=false` bei allen anderen Standardvorlagen. Ein Filter auf `NEW.tenant_id` fehlt. Im Repository wurde keine spätere Korrektur dieser Funktion gefunden.
+`supabase/legacy/migrations/20251223235925_693127e2-ddfc-4af2-9e39-7a2edbd84e10.sql:5–16`: Der SECURITY-DEFINER-Trigger setzt `is_default=false` bei allen anderen Standardvorlagen. Ein Filter auf `NEW.tenant_id` fehlt. Im Repository wurde keine spätere Korrektur dieser Funktion gefunden.
 
 **Lokal reproduziert:** Unter einer auf Büro A beschränkten Benutzerrolle hebt das Setzen einer Standardvorlage für A die Standardvorlage von B auf. Der Trigger umgeht dabei die gewöhnliche Zeilensicherheit.
 
@@ -28,7 +28,7 @@ Das ist keine vollständige Live-Abnahme sämtlicher 56 Masken: produktive Daten
 
 ### A03 – Hoch: Datenbankregeln des Berechtigungseditors verwenden die falsche Identität
 
-`supabase/migrations/20260507210223_b094f441-67b8-4830-9b19-b528912f7103.sql:22–108` vergleicht `profiles.id` mit `auth.uid()`. Laut Profilschema ist `profiles.id` eine eigene zufällige ID; das Auth-Konto steht in `profiles.user_id`. Auch die Hilfsfunktionen verwenden die falsche Zuordnung (`:138`, `:166`, `:193`). Zusätzlich ermitteln sie das Büro aus einem einzelnen Profil statt aus dem aktuellen Vorgang und dessen Mitgliedschaft.
+`supabase/legacy/migrations/20260507210221_b094f441-67b8-4830-9b19-b528912f7103.sql:22–108` vergleicht `profiles.id` mit `auth.uid()`. Laut Profilschema ist `profiles.id` eine eigene zufällige ID; das Auth-Konto steht in `profiles.user_id`. Auch die Hilfsfunktionen verwenden die falsche Zuordnung (`:138`, `:166`, `:193`). Zusätzlich ermitteln sie das Büro aus einem einzelnen Profil statt aus dem aktuellen Vorgang und dessen Mitgliedschaft.
 
 **Lokal mit der tatsächlichen Migration reproduziert:** Ein korrekt angelegter Administrator sieht keine gespeicherten Modulregeln; ein Schreibversuch wird mit `42501` abgelehnt. Die vorherige UI-Korrektur behebt die Anzeige und Speicherung bei Fehlern, nicht diese tiefer liegenden Datenbankregeln.
 

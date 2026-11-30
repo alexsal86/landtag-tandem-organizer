@@ -34,7 +34,7 @@ try {
   `);
   for (const name of ['20261113130000_team_rituals_phase1.sql', '20261113160500_team_ritual_employee_access.sql',
     '20261113161000_team_two_truths.sql', '20261113170000_team_question_last_used.sql', '20261113200000_team_ritual_usage_archive.sql']) {
-    await db.exec(await readFile(new URL('../supabase/migrations/' + name, import.meta.url), 'utf8'));
+    await db.exec(await readFile(new URL('../supabase/legacy/migrations/' + name, import.meta.url), 'utf8'));
   }
   await db.exec(`
     insert into team_ritual_settings values('${tenant}',true),('${otherTenant}',true);

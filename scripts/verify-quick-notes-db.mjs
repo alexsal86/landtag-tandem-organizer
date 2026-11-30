@@ -61,29 +61,29 @@ alter table quick_notes enable trigger update_quick_notes_updated_at;
 update quick_notes set meeting_id='${id(51)}' where id='${n1}';
 `);
 for (const migration of ['20261104120000_delete_quick_note_with_links_atomically.sql', '20261104220000_quick_notes_tenants_and_sync.sql']) {
-  await db.exec(await readFile(new URL(`../supabase/migrations/${migration}`, import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL(`../supabase/legacy/migrations/${migration}`, import.meta.url), 'utf8'));
 }
 // Der Notizkonflikt ist ein Anwendungsfall, kein wiederholbarer Transaktionskonflikt:
 // PT409 (HTTP 409) statt 40001, damit die Antwort nicht ausbleibt. Zweimal, weil die
 // Migration die installierte Fassung liest und sich wiederholen lassen muss.
-const conflictCode = await readFile(new URL('../supabase/migrations/20261128110000_note_conflict_pt409.sql', import.meta.url), 'utf8');
+const conflictCode = await readFile(new URL('../supabase/legacy/migrations/20261128110000_note_conflict_pt409.sql', import.meta.url), 'utf8');
 await db.exec(conflictCode); await db.exec(conflictCode);
 // Ein Schreibpfad: Inhalte nur über save_quick_note, Historie und Quittungen nur
 // lesbar, Metadaten mit Revisionsvergleich. Zweimal, damit die Migration
 // wiederholbar bleibt.
-const singleWritePath = await readFile(new URL('../supabase/migrations/20261128310000_quick_note_single_write_path.sql', import.meta.url), 'utf8');
+const singleWritePath = await readFile(new URL('../supabase/legacy/migrations/20261128310000_quick_note_single_write_path.sql', import.meta.url), 'utf8');
 await db.exec(singleWritePath); await db.exec(singleWritePath);
 // Metadaten tragen jetzt eine Vorgangskennung und sind wiederholungssicher.
-const metadataOffline = await readFile(new URL('../supabase/migrations/20261128320000_quick_note_metadata_offline.sql', import.meta.url), 'utf8');
+const metadataOffline = await readFile(new URL('../supabase/legacy/migrations/20261128320000_quick_note_metadata_offline.sql', import.meta.url), 'utf8');
 await db.exec(metadataOffline); await db.exec(metadataOffline);
 // Endgültiges Löschen aus dem Papierkorb ist ein eigener, geprüfter Weg.
-const trashAndPurge = await readFile(new URL('../supabase/migrations/20261128330000_quick_note_trash_and_purge.sql', import.meta.url), 'utf8');
+const trashAndPurge = await readFile(new URL('../supabase/legacy/migrations/20261128330000_quick_note_trash_and_purge.sql', import.meta.url), 'utf8');
 await db.exec(trashAndPurge); await db.exec(trashAndPurge);
 // Stufe 1: Quittungen, Papierkorb und Versionen begrenzen, Längen prüfen.
-const retentionAndLimits = await readFile(new URL('../supabase/migrations/20261128340000_quick_note_retention_and_limits.sql', import.meta.url), 'utf8');
+const retentionAndLimits = await readFile(new URL('../supabase/legacy/migrations/20261128340000_quick_note_retention_and_limits.sql', import.meta.url), 'utf8');
 await db.exec(retentionAndLimits); await db.exec(retentionAndLimits);
 // Stufe 2: Keyset-Seiten und getrennte Zähler; die alte Liste bleibt unverändert.
-const keysetPagination = await readFile(new URL('../supabase/migrations/20261129090000_quick_note_keyset_pagination.sql', import.meta.url), 'utf8');
+const keysetPagination = await readFile(new URL('../supabase/legacy/migrations/20261129090000_quick_note_keyset_pagination.sql', import.meta.url), 'utf8');
 await db.exec(keysetPagination); await db.exec(keysetPagination);
 let passed = 0;
 const test = async (name, work) => { await work(); passed++; console.log(`PASS ${name}`); };

@@ -27,7 +27,7 @@ try {
     CREATE TABLE task_assignees(task_id uuid, user_id uuid, UNIQUE(task_id, user_id));
     GRANT SELECT, INSERT, UPDATE ON tasks, task_assignees TO authenticated;
   `);
-  await db.exec(await readFile(new URL('../supabase/migrations/20261107105845_b0b95751-67d1-49b9-973c-26cec3a14c1e.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/legacy/migrations/20261107105845_b0b95751-67d1-49b9-973c-26cec3a14c1e.sql', import.meta.url), 'utf8'));
 
   const insert = async (title, due, rule, checklist = '[]') => (await q(
     `INSERT INTO tasks(title,description,status,due_date,recurrence_rule,tenant_id,ball_owner,checklist,timeline)

@@ -31,7 +31,7 @@ try {
     GRANT USAGE ON SCHEMA auth,public TO authenticated;
     GRANT SELECT,DELETE ON appointments TO authenticated;
   `);
-  await db.exec(await readFile(new URL('../supabase/migrations/20261105212555_2cd5693c-1150-4997-9a48-f84071a1b73a.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/legacy/migrations/20261105212555_2cd5693c-1150-4997-9a48-f84071a1b73a.sql', import.meta.url), 'utf8'));
   await db.query(`INSERT INTO appointment_requests(id,tenant_id,created_by,title,requested_date) VALUES($1,$2,$3,'Other office','2030-01-15')`, [foreignRequest,foreignOffice,lead]);
   await db.exec('SET ROLE authenticated');
   await actor(staff);

@@ -482,12 +482,12 @@ Stellt Räume, Nachrichten, Reaktionen, Anhänge und Lesestatus über den Matrix
 - src/contexts/matrix/MatrixClientProvider.tsx
 - src/contexts/MatrixUnreadContext.tsx
 - src/components/chat/MatrixLoginForm.tsx
-- supabase/migrations/20261129130000_matrix_credentials_table.sql
-- supabase/migrations/20261129140000_matrix_credentials_membership_read.sql
+- supabase/legacy/migrations/20261129130000_matrix_credentials_table.sql
+- supabase/legacy/migrations/20261129140000_matrix_credentials_membership_read.sql
 - supabase/functions/_shared/matrixRevocation.ts
-- supabase/migrations/20261129150000_matrix_credentials_legacy_exposure.sql
-- supabase/migrations/20261129170000_matrix_credentials_active_membership_policy.sql
-- supabase/migrations/20261129171000_matrix_revocation_outbox.sql
+- supabase/legacy/migrations/20261129150000_matrix_credentials_legacy_exposure.sql
+- supabase/legacy/migrations/20261129170000_matrix_credentials_active_membership_policy.sql
+- supabase/legacy/migrations/20261129171000_matrix_revocation_outbox.sql
 - supabase/functions/revoke-matrix-access/index.ts
 - supabase/functions/revoke-matrix-session/index.ts
 - src/features/privacy/matrixRevocationQueue.test.ts

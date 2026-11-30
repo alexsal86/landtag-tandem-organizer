@@ -48,8 +48,8 @@ try {
 }
 
 const MIGRATIONS = [
-  "supabase/migrations/20261128110001_audit_writepath_security_events.sql",
-  "supabase/migrations/20261128120000_audit_gdpr_request_events.sql",
+  "supabase/legacy/migrations/20261128110001_audit_writepath_security_events.sql",
+  "supabase/legacy/migrations/20261128120000_audit_gdpr_request_events.sql",
 ];
 const migrations = await Promise.all(
   MIGRATIONS.map((file) => readFile(new URL(`../${file}`, import.meta.url), "utf8")),

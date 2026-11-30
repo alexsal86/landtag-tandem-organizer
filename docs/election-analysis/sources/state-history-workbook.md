@@ -58,7 +58,7 @@ Das ist ein dokumentierter Arbeitsmappenwert, keine unabhängige Originalprüfun
 
 ## Import und Schutz bestehender Werte
 
-Migration: `supabase/migrations/20261115140001_election_state_history.sql`.
+Migration: `supabase/legacy/migrations/20261115140001_election_state_history.sql`.
 Generator (benötigt Python/openpyxl):
 
 ```sh

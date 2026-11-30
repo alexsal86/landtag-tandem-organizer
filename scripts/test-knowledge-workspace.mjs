@@ -89,22 +89,22 @@ try {
     CREATE POLICY old_snapshots ON knowledge_document_snapshots USING(true) WITH CHECK(true);
     GRANT SELECT,INSERT,UPDATE ON knowledge_documents,knowledge_document_permissions,knowledge_document_versions,knowledge_document_snapshots TO authenticated,anon;
   `);
-  const actions = await readFile(new URL('../supabase/migrations/20261109142000_enforce_admin_actions.sql', import.meta.url), 'utf8');
+  const actions = await readFile(new URL('../supabase/legacy/migrations/20261109142000_enforce_admin_actions.sql', import.meta.url), 'utf8');
   await db.exec(actions.slice(actions.indexOf('CREATE OR REPLACE FUNCTION public.is_tenant_action_allowed'), actions.indexOf('CREATE OR REPLACE FUNCTION public.enforce_configured_action')));
   for (const file of ['20261110180000_knowledge_qa_core.sql', '20261110180100_knowledge_qa_search.sql', '20261110180200_knowledge_qa_storage.sql', '20261110180300_knowledge_legacy_access.sql', '20261111100000_knowledge_list_payload.sql', '20261111100100_knowledge_keyset.sql', '20261111100200_knowledge_search.sql', '20261111100300_knowledge_views_filters.sql', '20261111100400_knowledge_notifications.sql', '20261111100500_knowledge_manage.sql', '20261111100600_knowledge_manage_trigram_recovery.sql', '20261111100700_knowledge_person_avatars.sql']) {
     if (file === '20261111100500_knowledge_manage.sql' && process.env.KNOWLEDGE_SKIP_FAILED_MANAGE === '1') continue;
-    const migration=await readFile(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8');
+    const migration=await readFile(new URL(`../supabase/legacy/migrations/${file}`, import.meta.url), 'utf8');
     await db.exec(migration);
 
   }
 
   for (const file of ['20261111100800_knowledge_tags.sql','20261111100900_knowledge_sources.sql','20261111101000_knowledge_conversation_followers.sql','20261111101100_knowledge_workspace_filters.sql','20261125230000_knowledge_answer_short.sql','20261126120000_topic_etappe1_write_paths.sql']) {
-    const migration=await readFile(new URL(`../supabase/migrations/${file}`,import.meta.url),'utf8');
+    const migration=await readFile(new URL(`../supabase/legacy/migrations/${file}`,import.meta.url),'utf8');
     await db.exec(migration); await db.exec(migration);
   }
   // Versionskonflikt als PT409 (HTTP 409) statt 40001; zweimal, weil die
   // Migration die installierten Rümpfe liest und sich wiederholen lassen muss.
-  const conflictCodes = await readFile(new URL('../supabase/migrations/20261128090000_conflict_codes_pt409.sql', import.meta.url), 'utf8');
+  const conflictCodes = await readFile(new URL('../supabase/legacy/migrations/20261128090000_conflict_codes_pt409.sql', import.meta.url), 'utf8');
   await db.exec(conflictCodes);
   await db.exec(conflictCodes);
   await db.exec(`
@@ -162,7 +162,7 @@ try {
   assert.equal((await read("SELECT count(*)::int AS n FROM knowledge_question_events WHERE question_id=$1 AND event_type='outdated_reported'",[open.id]))[0].n,1,'Repeated reports coalesce');
   assert.equal((await read('SELECT review_status FROM knowledge_questions WHERE id=$1',[open.id]))[0].review_status,'needs_review');
   await read('SELECT knowledge_qa_follow($1,false)',[open.id]);
-  await owner(); await db.exec(await readFile(new URL('../supabase/migrations/20261111101000_knowledge_conversation_followers.sql',import.meta.url),'utf8')); await actor(alice);
+  await owner(); await db.exec(await readFile(new URL('../supabase/legacy/migrations/20261111101000_knowledge_conversation_followers.sql',import.meta.url),'utf8')); await actor(alice);
   assert.equal((await read('SELECT * FROM knowledge_question_followers WHERE question_id=$1',[open.id])).length,0,'Migration replay preserves an explicit unfollow');
   await actor(bob); await denied(read('SELECT knowledge_qa_follow($1,true)',[open.id]));
   await denied(read('SELECT knowledge_qa_report_outdated($1,$2)',[open.id,open.revision]));

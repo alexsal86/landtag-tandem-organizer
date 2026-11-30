@@ -70,7 +70,7 @@ Vollständig oder gezielt ausgewertet:
 - `src/components/**` (Fachkomponenten, Administration inkl. Security-Cockpit, UI-Konventionen)
 - `src/features/**` (Fachmodule, Hooks, Services, Selftest-Registry und Szenarien)
 - `src/hooks/**`, `src/lib/**`, `src/utils/**`, `src/integrations/**`
-- `supabase/functions/**` (74 Edge Functions), `supabase/migrations/**`, `src/integrations/supabase/types.ts`
+- `supabase/functions/**` (74 Edge Functions), `supabase/legacy/migrations/**`, `src/integrations/supabase/types.ts`
 - `scripts/**` (Katalog-, Coverage- und Selftest-Prüfungen), `e2e/**`
 - `.github/workflows/**`, `package.json`, `AGENTS.md`
 - `docs/**` (Selftest-Center, Coverage, Security-Matrix, CI-Gates, Entitätskarte, Rollenmatrix)
@@ -177,7 +177,7 @@ Die Inventarisierung deckt alle 16 fachlichen Bereiche und die automatisch auffi
 
 Die Sicherheitssicht wurde nach dem Audit feiner mit den Funktions-IDs verknüpft:
 
-- **Neue, rein lesende Datenbankfunktion** `audit_rls_policies(_tables text[])` liefert je Tabelle die wirksamen Policies (Name, Kommando, Rollen, `USING`/`WITH CHECK`) aus `pg_policies`. Sie ändert keine Policy und keine Daten und erzeugt keine Sicherheitsbewertung. Migration: `supabase/migrations/20261125160000_feature_security_policy_links.sql`.
+- **Neue, rein lesende Datenbankfunktion** `audit_rls_policies(_tables text[])` liefert je Tabelle die wirksamen Policies (Name, Kommando, Rollen, `USING`/`WITH CHECK`) aus `pg_policies`. Sie ändert keine Policy und keine Daten und erzeugt keine Sicherheitsbewertung. Migration: `supabase/legacy/migrations/20261125160000_feature_security_policy_links.sql`.
 - **Funktionsdetail im Katalog** zeigt je zugeordneter Tabelle den Live-Befund aus `audit_rls_gaps` (Severity, Begründung, Policy-Anzahl, `tenant_id`) und die Policies. Beides ist ausdrücklich als Sicherheitsbezug gekennzeichnet und von den funktionalen Testangaben getrennt.
 - **Security-Cockpit** verlinkt jede Tabelle auf die betroffenen Funktions-IDs; der Deep-Link `?feature=<id>` öffnet die Funktion direkt im Katalog.
 - **Generierter Index** `src/features/feature-catalog/generated/table-features.json` wird aus dem Inventar erzeugt und in `check:feature-catalog` auf Aktualität geprüft; das Cockpit lädt dadurch nicht den gesamten Katalog.

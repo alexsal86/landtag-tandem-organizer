@@ -16,33 +16,48 @@ Status der letzten Auto-Backups wird durch die Edge Function `selftest-backup-po
 
 1. **Supabase Dashboard** → Project → Backups → gewünschten Snapshot wählen.
 2. „Restore" auslösen — erzeugt einen neuen DB-Stand, Connection-String bleibt identisch.
-3. **Migrationen**: nach Restore prüfen, ob alle `supabase/migrations/*.sql` angewendet sind (`select * from supabase_migrations.schema_migrations`). Fehlende Migrationen via Lovable-Pipeline nachziehen.
+3. **Migrationen**: nach Restore die registrierte Version und das Schema mit der im folgenden Abschnitt beschriebenen Basis vergleichen.
 4. **Edge Functions**: per Lovable-Build automatisch redeployt (kein manueller Schritt).
 5. **Cron Jobs** (`pg_cron`): kontrollieren mit `select * from cron.job;`. Bei Verlust aus den letzten Migrationen wiederherstellen.
 6. **Storage `documents`-Bucket**: aus letztem manuellen Export wiederherstellen (siehe §4).
 
-### Abgleich nach Bereinigung der Migrationshistorie
+### Schemabasis und zukünftige Deploys
 
-Bei bestehenden Datenbanken vor dem ersten Push `supabase migration list --linked` mit
-`supabase_migrations.schema_migrations` und dem tatsächlich vorhandenen Schema
-abgleichen. Historische Versionsnummern mit mehreren Dateien wurden aufgeteilt.
-Ein Eintrag unter der alten Nummer belegt daher für sich allein keine bestimmte
-Datei. Wenn verfügbar, zeigen `name` und `statements` im History-Eintrag,
-welcher SQL-Stand ausgeführt wurde.
+Die aktive Deployment-Kette liegt in `supabase/migrations/` und beginnt
+mit `20261130110000_live_schema_baseline.sql`. Sie enthält den Schema-Dump der
+laufenden Landtag-Instanz und die separat exportierten Storage-Policies. Neue
+Migrationen in diesem Verzeichnis ablegen. Die alte Kette unter
+`supabase/legacy/migrations/` bleibt als Referenz für historische Prüfungen erhalten.
 
-Einige Dateien behalten bei der Namenskorrektur ihre Nummer. Andere erhalten
-eine freie unmittelbar folgende Nummer. Nur nachgewiesene Änderungen unter
-der passenden Nummer als angewandt registrieren. Fehlen Änderungen, diese mit
-einer neuen, gegen den vorhandenen Stand geprüften Migration nachziehen.
-`supabase migration repair` ändert ausschließlich den History-Eintrag.
-Den Abgleich auf einer Wiederherstellungskopie erproben, bevor die bereinigte
-Historie in einer bestehenden Umgebung verwendet wird.
+**Neue Supabase-Datenbank.** Für den manuellen Workflow **Deploy Supabase
+Migrations** zunächst ein separates, leeres Supabase-Projekt als Ziel
+konfigurieren und `new_database` auswählen. Der Dry Run zeigt die Basis und
+eventuelle Folgemigrationen. `apply_migrations` spielt sie ein. Auf dem
+Testprojekt anschließend den Schema-Vergleich und die Smoke-Tests durchführen.
+Ein Schema-Dump enthält keine Benutzer, Fachdaten, Storage-Buckets oder
+Objekte, Cron-Jobs und Vault-Werte. Diese für die gewünschte Umgebung
+gesondert bereitstellen. Die Basis setzt Supabase-Systemschemas,
+Standardrollen und Erweiterungen voraus.
 
-Die Migration `20250824200549` rekonstruiert die beiden Nachrichtentabellen,
-ihre vier Hilfsfunktionen und die RLS-Policies. Der lokale PGlite-Testlauf
-passiert die Nachrichtenmigrationen und erreicht die erste Terminplanung mit
-`pg_cron` in `20250827174451`. Ein vollständiger Neuaufbau muss auf einer
-Supabase-Instanz mit den benötigten Erweiterungen geprüft werden.
+**Bestehende Supabase-Datenbank.** Zuerst auf einer Wiederherstellungskopie
+prüfen, dass das Anwendungsschema und die Storage-Policies der Basis entsprechen.
+Die registrierten historischen Versionen müssen mit
+`supabase/legacy/versions.txt` übereinstimmen. Bei Abweichungen zuerst
+den tatsächlichen Stand klären. Wenn beides geprüft ist, die Basis einmalig
+in der Migrationshistorie registrieren:
+
+```bash
+deploy_dir=$(mktemp -d)
+node scripts/prepare-supabase-deploy.mjs init "$deploy_dir"
+supabase --workdir "$deploy_dir" link --project-ref PROJEKT_REFERENZ
+supabase --workdir "$deploy_dir" migration repair --status applied 20261130110000
+```
+
+Dieser bewusst getrennte Schritt registriert die Basis, ohne ihr SQL auszuführen.
+Die bisherigen Historieneinträge bleiben erhalten. Der Workflow überprüft sie
+und stellt der CLI die bereits registrierten Nummern im temporären Verzeichnis
+bereit. Sie werden bei einem Neuaufbau nicht verwendet. Danach den Workflow
+zunächst ohne `apply_migrations` und ohne `new_database` starten.
 
 ## 3. Smoke-Tests (Pflicht nach jedem Restore)
 

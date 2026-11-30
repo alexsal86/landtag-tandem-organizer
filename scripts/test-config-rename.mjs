@@ -27,7 +27,7 @@ const r2 = '90000000-0000-4000-8000-000000000002';
 const r3 = '90000000-0000-4000-8000-000000000003';
 const w1 = '91000000-0000-4000-8000-000000000001';
 
-const migration = (name) => readFile(new URL(`../supabase/migrations/${name}`, import.meta.url), 'utf8');
+const migration = (name) => readFile(new URL(`../supabase/legacy/migrations/${name}`, import.meta.url), 'utf8');
 const actor = async (id) => {
   await db.query("SELECT set_config('test.actor',$1,false),set_config('test.role','authenticated',false)", [id]);
   await db.exec('SET ROLE authenticated');

@@ -14,7 +14,7 @@ const file = '33333333-3333-4333-8333-333333333333';
 const item = '44444444-4444-4444-8444-444444444444';
 const task = '55555555-5555-4555-8555-555555555555';
 
-const migration = name => readFile(new URL(`../supabase/migrations/${name}`, import.meta.url), 'utf8');
+const migration = name => readFile(new URL(`../supabase/legacy/migrations/${name}`, import.meta.url), 'utf8');
 const q = async (text, values = []) => (await db.query(text, values)).rows;
 const slice = (source, start, end) => {
   const from = source.indexOf(start);

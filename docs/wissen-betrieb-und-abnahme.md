@@ -49,7 +49,7 @@ Neue Anhänge liegen ausschließlich im privaten Bucket `knowledge-attachments`,
 
 Erlaubt sind PDF, Text/CSV, PNG/JPEG/WebP und die unterstützten Word-/Excel-Formate bis 20 MB. Dateien werden nach dem ersten Speichern einer Antwort angehängt. Ein reservierter Upload erscheint erst nach erfolgreichem Abschluss an der Karte. Abgebrochene Uploads werden soweit möglich bereinigt. Ein entferntes Dokument wird zuerst aus der Antwort genommen und entwertet deren Bestätigung; bei fehlgeschlagener physischer Dateibereinigung erscheint ein Hinweis. Die entfernte Metadatenzeile bleibt zur Zuordnung erhalten. Schreibberechtigte können die Storage-Bereinigung wiederholen.
 
-**Bestehender Befund:** Die historische Migration `20260407155349_3f4f564a-2f5c-450a-a1a6-288e06ac2647.sql` macht den gemeinsam genutzten Bucket `documents` öffentlich. Dieser Patch schaltet ihn nicht pauschal um, weil auch Pressebilder, Redaktionsplanung, Editorbilder und Belege öffentliche URLs verwenden. Neue Wissensanhänge nutzen ihn nicht. Alte öffentliche Dateien werden durch die neue Oberfläche nicht rückwirkend geschützt. Dafür bleibt eine Bestandsaufnahme mit kompatibler Umstellung der jeweiligen Verbraucher erforderlich.
+**Bestehender Befund:** Die historische Migration `20260407155348_3f4f564a-2f5c-450a-a1a6-288e06ac2647.sql` macht den gemeinsam genutzten Bucket `documents` öffentlich. Dieser Patch schaltet ihn nicht pauschal um, weil auch Pressebilder, Redaktionsplanung, Editorbilder und Belege öffentliche URLs verwenden. Neue Wissensanhänge nutzen ihn nicht. Alte öffentliche Dateien werden durch die neue Oberfläche nicht rückwirkend geschützt. Dafür bleibt eine Bestandsaufnahme mit kompatibler Umstellung der jeweiligen Verbraucher erforderlich.
 
 ## Durchgeführte Prüfungen
 

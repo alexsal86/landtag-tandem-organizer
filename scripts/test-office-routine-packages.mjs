@@ -20,9 +20,9 @@ CREATE TABLE subtasks(id uuid DEFAULT gen_random_uuid(),task_id uuid REFERENCES 
 `);
 await db.query('INSERT INTO tenants(id) VALUES($1)',[office]);
 await db.query("INSERT INTO user_tenant_memberships VALUES($1,$2,'bueroleitung',true)",[actor,office]);
-const original=await readFile(new URL('../supabase/migrations/20261110085747_70f61083-3057-42ed-9121-4e0971d9eceb.sql',import.meta.url),'utf8');
+const original=await readFile(new URL('../supabase/legacy/migrations/20261110085747_70f61083-3057-42ed-9121-4e0971d9eceb.sql',import.meta.url),'utf8');
 await db.exec(original.slice(original.indexOf('CREATE OR REPLACE FUNCTION automation_private.spawn_annual_task_to_stafette'),original.indexOf('CREATE OR REPLACE FUNCTION public.execute_annual_automation_routine')));
-await db.exec(await readFile(new URL('../supabase/migrations/20261110140000_office_routine_packages.sql',import.meta.url),'utf8'));
+await db.exec(await readFile(new URL('../supabase/legacy/migrations/20261110140000_office_routine_packages.sql',import.meta.url),'utf8'));
 await db.exec("SELECT set_config('test.role','service_role',false)");
 const year=Number((await rows("SELECT extract(year FROM now() AT TIME ZONE 'Europe/Berlin') AS year"))[0].year);
 const ruleId='33333333-3333-4333-8333-333333333333',annualId='44444444-4444-4444-8444-444444444444';

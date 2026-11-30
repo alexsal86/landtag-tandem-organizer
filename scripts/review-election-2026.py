@@ -74,7 +74,7 @@ def parse_page(raw):
 
 def baseline(path):
     if path: return json.loads(path.read_text()),str(path)
-    sql=(ROOT/'supabase/migrations/20261114131000_election_analysis_data.sql').read_text()
+    sql=(ROOT/'supabase/legacy/migrations/20261114131000_election_analysis_data.sql').read_text()
     data={}
     for name in KEYS:
         match=re.search(r'INSERT INTO public\.election_analysis_'+name+r'\([^\n]+\)\nSELECT .*?\$analysis_data\$(.*?)\$analysis_data\$',sql,re.S)

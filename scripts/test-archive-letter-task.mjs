@@ -19,7 +19,7 @@ const db = new PGlite();
 const read = relative => readFile(new URL(relative, import.meta.url), 'utf8');
 
 try {
-  const migration = await read('../supabase/migrations/20250901100113_14e2369f-8c22-444e-a145-1b22b474b0fb.sql');
+  const migration = await read('../supabase/legacy/migrations/20250901100112_14e2369f-8c22-444e-a145-1b22b474b0fb.sql');
   const rule = /CHECK \(category = ANY\(ARRAY\[[^\]]*\]\)\)/i.exec(migration)?.[0];
   assert.ok(rule, 'tasks_category_check steht als CHECK (category = ANY(ARRAY[...])) in der Migration');
   const allowed = [...rule.matchAll(/'([^']+)'/g)].map(match => match[1]);
@@ -28,7 +28,7 @@ try {
   await db.exec(`CREATE TABLE tasks(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), title text, category text, ${rule})`);
 
   // Die Aufgabe entsteht nur noch in der Datenbankfunktion, verknüpft über den Brief.
-  const linkMigration = await read('../supabase/migrations/20261127210000_letter_follow_up_source_link.sql');
+  const linkMigration = await read('../supabase/legacy/migrations/20261127210000_letter_follow_up_source_link.sql');
   const insertStart = linkMigration.indexOf('INSERT INTO public.tasks');
   assert.ok(insertStart > -1, 'create_letter_archive_follow_up_task fügt die Aufgabe selbst ein');
   const insert = linkMigration.slice(insertStart);
@@ -80,7 +80,7 @@ try {
     $$ SELECT nullif(current_setting('test.actor', true), '')::uuid $$;
     CREATE TABLE letters(id integer PRIMARY KEY, status text, sent_by uuid, sent_at timestamptz, workflow_locked boolean);
   `);
-  await db.exec(await read('../supabase/migrations/20261127220000_letter_sent_by_actor_preservation.sql'));
+  await db.exec(await read('../supabase/legacy/migrations/20261127220000_letter_sent_by_actor_preservation.sql'));
   await db.exec(`
     CREATE TRIGGER trigger_letter_status_change BEFORE UPDATE ON letters
       FOR EACH ROW EXECUTE FUNCTION public.handle_letter_status_change();

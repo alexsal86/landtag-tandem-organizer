@@ -186,7 +186,7 @@ for (const type of ['phone', 'email', 'in_person']) {
 
 // 2) Migration einspielen.
 await db.exec('RESET ROLE');
-await db.exec(await readFile(new URL('../supabase/migrations/20261125210000_case_item_interaction_returning_visibility.sql', import.meta.url), 'utf8'));
+await db.exec(await readFile(new URL('../supabase/legacy/migrations/20261125210000_case_item_interaction_returning_visibility.sql', import.meta.url), 'utf8'));
 
 // 3) Der Selbsttest-Schritt wird grün: alle drei Kanäle inklusive RETURNING.
 await as(office);

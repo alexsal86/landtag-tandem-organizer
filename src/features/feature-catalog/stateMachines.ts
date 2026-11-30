@@ -260,7 +260,7 @@ export function filterStateMachines(
 
 /** Dateiname für die Anzeige; der vollständige Pfad bleibt als Titel verfügbar. */
 export function sourceLabel(source: string): string {
-  const marker = source.startsWith("supabase/migrations/") ? "supabase/migrations/" : "";
+  const marker = source.startsWith("supabase/legacy/migrations/") ? "supabase/legacy/migrations/" : "";
   return marker ? source.slice(marker.length) : source;
 }
 

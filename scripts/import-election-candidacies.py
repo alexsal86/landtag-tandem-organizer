@@ -19,7 +19,7 @@ DUAL_2016 = {
     (44, 'FDP/DVP', 'hans-ulrich rülke'): ('ac2e31b0-366e-5c61-b516-e7e3c8c8e464', 42),
 }
 DUAL_SOURCE = 'https://www.statistik-bw.de/presse/pressemitteilungen/pressemitteilung/baden-wuerttemberg-hat-gewaehlt/'
-MEMBERS = ROOT / 'supabase/migrations/20261114110000_historical_election_members.sql'
+MEMBERS = ROOT / 'supabase/legacy/migrations/20261114110000_historical_election_members.sql'
 
 
 def name_key(name):

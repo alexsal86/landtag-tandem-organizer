@@ -39,7 +39,7 @@ from pathlib import Path
 from pypdf import PdfReader
 
 REPO = Path(__file__).resolve().parents[2]
-DEFAULT_INPUT_SQL = REPO / "supabase/migrations/20261127141000_import_parlis_wp18.sql"
+DEFAULT_INPUT_SQL = REPO / "supabase/legacy/migrations/20261127141000_import_parlis_wp18.sql"
 DEFAULT_ROSTER = REPO / "docs/election-analysis/sources/district-history-workbook.json"
 
 DATE_RE = re.compile(r"^(\d{1,2})\.(\d{1,2})\.(\d{4})$")

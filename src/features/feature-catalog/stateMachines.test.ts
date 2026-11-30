@@ -106,7 +106,7 @@ describe("Zustandsansicht: Anzeige-Modell", () => {
   });
 
   it("kürzt Quellenpfade und benennt Guard-Arten", () => {
-    expect(sourceLabel("supabase/migrations/20261110160000_routine_workflow_runtime.sql")).toBe(
+    expect(sourceLabel("supabase/legacy/migrations/20261110160000_routine_workflow_runtime.sql")).toBe(
       "20261110160000_routine_workflow_runtime.sql",
     );
     expect(sourceLabel("src/example.ts")).toBe("src/example.ts");

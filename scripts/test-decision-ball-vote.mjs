@@ -34,7 +34,7 @@ try {
         INSERT INTO notification_log(user_id, title) VALUES ($1, $3);
       $$;
   `);
-  await db.exec(await readFile(new URL('../supabase/migrations/20261127233000_decision_vote_ball_case_repair.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/legacy/migrations/20261127233000_decision_vote_ball_case_repair.sql', import.meta.url), 'utf8'));
 
   await q('INSERT INTO user_tenant_memberships(user_id,tenant_id,is_active) VALUES($1,$2,true)', [creator, tenant]);
   const task = (await q(

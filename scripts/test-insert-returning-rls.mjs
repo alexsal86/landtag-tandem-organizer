@@ -245,7 +245,7 @@ assert.equal((await insertLetter(office)).length, 1, 'letters: RETURNING ist ber
 await db.exec('RESET ROLE');
 await db.exec(
   await readFile(
-    new URL('../supabase/migrations/20261125220000_case_items_knowledge_documents_returning_visibility.sql', import.meta.url),
+    new URL('../supabase/legacy/migrations/20261125220000_case_items_knowledge_documents_returning_visibility.sql', import.meta.url),
     'utf8',
   ),
 );

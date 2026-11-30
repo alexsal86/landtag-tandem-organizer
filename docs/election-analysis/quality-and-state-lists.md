@@ -1,7 +1,7 @@
 # Problemfälle und Landeslisten in der Wahldatenverwaltung
 
 Einmalig die Migration
-`supabase/migrations/20261117180000_election_history_quality_and_state_lists.sql`
+`supabase/legacy/migrations/20261117180000_election_history_quality_and_state_lists.sql`
 ausführen. Sie ergänzt zwei zentrale, rollenbeschränkte Listentabellen und die
 paginierten Such-/Prüf-RPCs. Bestehende Mandate, Ergebnisse und Personen werden
 nicht importiert, überschrieben oder neu angelegt.

@@ -578,10 +578,10 @@ Verwaltet Löschanträge mit Vier-Augen-Freigabe durch die Datenbank und atomare
 
 - src/components/administration/GdprRequestsManager.tsx
 - supabase/functions/gdpr-process/index.ts
-- supabase/migrations/20261128290000_case_timeline_append_only_and_confidentiality.sql
+- supabase/legacy/migrations/20261128290000_case_timeline_append_only_and_confidentiality.sql
 - supabase/functions/_shared/gdprAnonymize.ts
 - src/features/contacts/privacy/anonymization.ts
-- supabase/migrations/20261128120000_audit_gdpr_request_events.sql
+- supabase/legacy/migrations/20261128120000_audit_gdpr_request_events.sql
 
 **Bekannte Einschränkungen**
 
@@ -623,7 +623,7 @@ Zeigt RLS-Lücken, Policies, Snapshots und Audit-Trail als eigenständige Sicher
 - src/components/administration/auditSecurityFilter.ts
 - src/features/feature-catalog/useTableSecurity.ts
 - src/features/feature-catalog/securityLinks.ts
-- supabase/migrations/20261125160000_feature_security_policy_links.sql
+- supabase/legacy/migrations/20261125160000_feature_security_policy_links.sql
 
 **Bekannte Einschränkungen**
 
@@ -668,14 +668,14 @@ Bildet alle registrierten Selbsttest-Szenarien in fachlichen Bereichen ab und ze
 - src/features/system-pulse/generated/pulse-areas.json
 - scripts/build-pulse-areas.mjs
 - src/features/notifications/deliveryHealth.ts
-- supabase/migrations/20261128280000_notification_delivery_health.sql
-- supabase/migrations/20261128281000_notification_delivery_health_selftest.sql
-- supabase/migrations/20261128304200_notification_delivery_health_email.sql
-- supabase/migrations/20261128304300_notification_delivery_health_email_selftest.sql
-- supabase/migrations/20261125170000_get_latest_selftest_runs.sql
-- supabase/migrations/20261125180000_latest_selftest_runs_steps.sql
-- supabase/migrations/20261125190000_latest_selftest_runs_run_meta.sql
-- supabase/migrations/20261125200000_selftest_pulse_quality_and_history.sql
+- supabase/legacy/migrations/20261128280000_notification_delivery_health.sql
+- supabase/legacy/migrations/20261128281000_notification_delivery_health_selftest.sql
+- supabase/legacy/migrations/20261128304200_notification_delivery_health_email.sql
+- supabase/legacy/migrations/20261128304300_notification_delivery_health_email_selftest.sql
+- supabase/legacy/migrations/20261125170000_get_latest_selftest_runs.sql
+- supabase/legacy/migrations/20261125180000_latest_selftest_runs_steps.sql
+- supabase/legacy/migrations/20261125190000_latest_selftest_runs_run_meta.sql
+- supabase/legacy/migrations/20261125200000_selftest_pulse_quality_and_history.sql
 
 **Bekannte Einschränkungen**
 
@@ -1065,7 +1065,7 @@ Bereinigt Caches, veraltete Nachrichten, Workflow-Läufe und Testdaten über aut
 
 **Nachweise im Quellcode**
 
-- supabase/migrations
+- supabase/legacy/migrations
 
 **Bekannte Einschränkungen**
 
@@ -1179,12 +1179,12 @@ Erzeugt Benachrichtigungen, Push-Aufträge und Audit-Einträge aus Datenbankänd
 
 **Nachweise im Quellcode**
 
-- supabase/migrations
-- supabase/migrations/20261128304800_notification_finish_token_required.sql
-- supabase/migrations/20261128304900_notification_finish_token_selftests.sql
-- supabase/migrations/20261128305000_notification_finish_token_selftest.sql
-- supabase/migrations/20261128305300_notification_delivery_policy.sql
-- supabase/migrations/20261128305400_notification_delivery_policy_selftest.sql
+- supabase/legacy/migrations
+- supabase/legacy/migrations/20261128304800_notification_finish_token_required.sql
+- supabase/legacy/migrations/20261128304900_notification_finish_token_selftests.sql
+- supabase/legacy/migrations/20261128305000_notification_finish_token_selftest.sql
+- supabase/legacy/migrations/20261128305300_notification_delivery_policy.sql
+- supabase/legacy/migrations/20261128305400_notification_delivery_policy_selftest.sql
 - supabase/functions/_shared/security.ts
 
 **Bekannte Einschränkungen**

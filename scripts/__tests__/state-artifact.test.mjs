@@ -51,7 +51,7 @@ export type Database = {
 }
 `;
 
-const migrations = (entries) => entries.map(([file, sql]) => ({ file: `supabase/migrations/${file}`, sql }));
+const migrations = (entries) => entries.map(([file, sql]) => ({ file: `supabase/legacy/migrations/${file}`, sql }));
 
 test('Übergangsseed wird aus dem INSERT der Regeltabelle gelesen', () => {
   const sql = `INSERT INTO public.letter_status_transitions (from_status, to_status) VALUES
@@ -151,7 +151,7 @@ test('CHECK-Constraints liefern Zustände für die Tabelle davor', () => {
     table: 'tasks',
     column: 'status',
     values: ['todo', 'done'],
-    source: 'supabase/migrations/a.sql',
+    source: 'supabase/legacy/migrations/a.sql',
   });
 });
 
@@ -174,7 +174,7 @@ test('gedroppte CHECK-Constraints liefern keine Zustände mehr', () => {
       table: 'tasks',
       column: 'status',
       values: ['todo', 'in_progress', 'completed'],
-      source: 'supabase/migrations/b.sql',
+      source: 'supabase/legacy/migrations/b.sql',
     },
   ]);
 });
@@ -188,7 +188,7 @@ test('Enum-Definitionen werden gelesen; die spätere Datei gewinnt', () => {
   );
   assert.deepEqual(enums.get('leave_status'), {
     values: ['pending', 'approved', 'rejected'],
-    source: 'supabase/migrations/b.sql',
+    source: 'supabase/legacy/migrations/b.sql',
   });
 });
 
@@ -204,9 +204,9 @@ test('Schreibvorgänge belegen Ausgangs- und Zielzustand nur bei explizitem WHER
     ]),
   );
   assert.deepEqual(writes, [
-    { table: 'tasks', column: 'status', to: 'completed', from: ['in_progress', 'todo'], source: 'supabase/migrations/a.sql' },
-    { table: 'tasks', column: 'status', to: 'todo', from: [], source: 'supabase/migrations/a.sql' },
-    { table: 'tasks', column: 'status', to: 'archived', from: [], source: 'supabase/migrations/a.sql' },
+    { table: 'tasks', column: 'status', to: 'completed', from: ['in_progress', 'todo'], source: 'supabase/legacy/migrations/a.sql' },
+    { table: 'tasks', column: 'status', to: 'todo', from: [], source: 'supabase/legacy/migrations/a.sql' },
+    { table: 'tasks', column: 'status', to: 'archived', from: [], source: 'supabase/legacy/migrations/a.sql' },
   ]);
 });
 
@@ -222,7 +222,7 @@ test('Tabellen-Alias zwischen Tabelle und SET wird gelesen', () => {
       column: 'status',
       to: 'declined',
       from: ['pending'],
-      source: 'supabase/migrations/a.sql',
+      source: 'supabase/legacy/migrations/a.sql',
     },
   ]);
 });
@@ -335,8 +335,8 @@ test('baut Maschinen mit Startzuständen, Übergängen und Guard-Blockaden', () 
   assert.deepEqual(tasks.states.map((state) => state.value), ['completed', 'in_progress', 'todo']);
   assert.deepEqual(tasks.initialStates, ['todo']);
   assert.deepEqual(tasks.transitions, [
-    { from: null, to: 'todo', kind: 'initial', param: null, sources: ['supabase/migrations/a.sql'], guards: [] },
-    { from: ['todo'], to: 'in_progress', kind: 'write', param: null, sources: ['supabase/migrations/a.sql'], guards: [] },
+    { from: null, to: 'todo', kind: 'initial', param: null, sources: ['supabase/legacy/migrations/a.sql'], guards: [] },
+    { from: ['todo'], to: 'in_progress', kind: 'write', param: null, sources: ['supabase/legacy/migrations/a.sql'], guards: [] },
   ]);
   assert.equal(tasks.guards[0].kind, 'guard');
   assert.deepEqual(tasks.guards[0].blockedTo, ['completed']);
@@ -434,14 +434,14 @@ test('die Strukturprüfung meldet fehlende Quellen und falsch markierte Guards',
           states: [{ value: 'todo', sources: [] }],
           initialStates: [],
           transitions: [
-            { from: null, to: 'todo', kind: 'write', param: null, sources: ['supabase/migrations/gibt-es-nicht.sql'], guards: [] },
+            { from: null, to: 'todo', kind: 'write', param: null, sources: ['supabase/legacy/migrations/gibt-es-nicht.sql'], guards: [] },
           ],
           guards: [
             {
               trigger: 'guard_x',
               kind: 'guard',
               raises: false,
-              source: 'supabase/migrations/gibt-es-nicht.sql',
+              source: 'supabase/legacy/migrations/gibt-es-nicht.sql',
               blockedTo: [],
               allowedTo: [],
             },

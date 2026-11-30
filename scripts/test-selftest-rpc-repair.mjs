@@ -3,7 +3,7 @@ import { pg_trgm } from '../tests/database/node_modules/@electric-sql/pglite/dis
 import fs from 'node:fs';
 
 const sql = fs.readFileSync(
-  new URL('../supabase/migrations/20261127120000_selftest_client_rpc_and_trgm_repair.sql', import.meta.url),
+  new URL('../supabase/legacy/migrations/20261127120000_selftest_client_rpc_and_trgm_repair.sql', import.meta.url),
   'utf8',
 );
 

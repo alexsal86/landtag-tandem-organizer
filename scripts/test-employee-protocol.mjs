@@ -18,7 +18,7 @@ const audited = '77777777-7777-4777-8777-777777777777';
 const finished = '88888888-8888-4888-8888-888888888888';
 const closed = '99999999-9999-4999-8999-999999999999';
 
-const sql = name => readFile(new URL(`../supabase/migrations/${name}`, import.meta.url), 'utf8');
+const sql = name => readFile(new URL(`../supabase/legacy/migrations/${name}`, import.meta.url), 'utf8');
 const apply = async name => {
   try {
     await db.exec(await sql(name));

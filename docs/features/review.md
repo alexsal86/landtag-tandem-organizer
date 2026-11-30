@@ -1060,8 +1060,8 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 Diese Liste ist heuristisch gefiltert (technische Präfixe gelten als Hilfsfunktionen). Sie ist ein Prüfauftrag, keine automatische Aussage über Verwaistheit.
 
-- `auto_archive_message` (supabase/migrations/20250824200549_bootstrap_message_tables.sql)
-- `check_message_completion` (supabase/migrations/20250824200549_bootstrap_message_tables.sql)
+- `auto_archive_message` (supabase/legacy/migrations/20250824200549_bootstrap_message_tables.sql)
+- `check_message_completion` (supabase/legacy/migrations/20250824200549_bootstrap_message_tables.sql)
 
 ### Registrierte Selbsttests ohne Funktionszuordnung (0)
 

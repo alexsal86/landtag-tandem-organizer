@@ -61,7 +61,7 @@ die bisherige Oberfläche kann weiterhin ihre Auswahl an Fokusparteien verwenden
 Reproduzierbar im Repository-Stamm:
 
 ```sh
-python scripts/import-election-district-history.py workbook.xlsx supabase/migrations/20261117100000_workbook_district_history.sql
+python scripts/import-election-district-history.py workbook.xlsx supabase/legacy/migrations/20261117100000_workbook_district_history.sql
 ```
 
 Die Migration ist ein einzelner atomarer `DO`-Block und wiederholbar. Tabellenlocks

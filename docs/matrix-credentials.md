@@ -4,7 +4,7 @@ Stand: 2026-11-29
 
 Der Matrix-Zugangstoken des internen Chats liegt in `public.matrix_credentials`,
 nicht mehr in `public.profiles`. Migration:
-`supabase/migrations/20261129130000_matrix_credentials_table.sql`.
+`supabase/legacy/migrations/20261129130000_matrix_credentials_table.sql`.
 
 ## Warum nicht in `profiles`
 
@@ -33,7 +33,7 @@ der Wert in eine eigene Tabelle und die Spalte entfällt.
 Zugriff: RLS mit `user_id = auth.uid()` **und** aktiver Mitgliedschaft im
 Büro der Zeile (`get_user_tenant_ids`) für SELECT, INSERT, UPDATE und DELETE.
 Die Mitgliedschaftsprüfung beim Lesen kam mit
-`supabase/migrations/20261129140000_matrix_credentials_membership_read.sql`:
+`supabase/legacy/migrations/20261129140000_matrix_credentials_membership_read.sql`:
 Vorher genügte `user_id = auth.uid()`, sodass ausgeschiedene Mitarbeitende ihre
 Zugangsdaten eines früheren Arbeitsbereichs weiter abrufen konnten. `anon` hat
 keine Rechte. Es gibt bewusst keine büroweite Policy – auch Kolleginnen und
@@ -60,7 +60,7 @@ Mitglieder eines Büros lesbar; ob ein Token damals abgerufen wurde, lässt sich
 nicht feststellen. Eine Offenlegung ist damit **nicht ausschließbar**, deshalb
 gelten alle zu diesem Zeitpunkt gespeicherten Tokens als belastet.
 
-`supabase/migrations/20261129150000_matrix_credentials_legacy_exposure.sql`:
+`supabase/legacy/migrations/20261129150000_matrix_credentials_legacy_exposure.sql`:
 
 - `legacy_exposed` markiert jeden Token aus dieser Zeit; neue Zeilen starten mit
   `false`.

@@ -15,7 +15,7 @@ PARTIES = ['CDU', 'GRÜNE', 'SPD', 'FDP', 'AfD']
 
 
 def generate():
-    seed = (ROOT/'supabase/migrations/20261114131000_election_analysis_data.sql').read_text()
+    seed = (ROOT/'supabase/legacy/migrations/20261114131000_election_analysis_data.sql').read_text()
     baseline = {}
     for section in ('districts', 'turnout'):
         rows = json.loads(re.search(r'INSERT INTO public.election_analysis_'+section+r'\(.*?\$analysis_data\$(.*?)\$analysis_data\$', seed, re.S)[1])
@@ -44,7 +44,7 @@ def generate():
                 old = baseline['districts'].get(key)
                 if old is None:
                     # REP was added by the workbook import, not by the original seed.
-                    workbook_sql = (ROOT/'supabase/migrations/20261117100000_workbook_district_history.sql').read_text()
+                    workbook_sql = (ROOT/'supabase/legacy/migrations/20261117100000_workbook_district_history.sql').read_text()
                     incoming = json.loads(workbook_sql.split('$district_rows$')[1])
                     row = next(r for r in incoming if r['section']=='districts' and (r['year'],r['ballot'],r['district_number'],r['party'])==key)
                     old = {k:row[k] for k in ['year','ballot','district_number','district_name','party','share','preliminary','notes','data_release']}
@@ -148,7 +148,7 @@ END LOOP;
     sql = sql.replace('status,incoming,existing)', 'status,incoming,existing,notes)')
     sql = sql.replace('x.source_url,audit_status,desired,old_row) ON CONFLICT DO NOTHING;',
         "x.source_url,audit_status,desired,old_row,CASE WHEN concat_ws(':',desired->>'year',desired->>'district_number')=ANY(blocked_groups) THEN 'Keine Teilkorrektur: mindestens ein Altstand dieses Wahlkreises fehlt oder weicht ab.' ELSE '' END) ON CONFLICT DO NOTHING;")
-    (ROOT/'supabase/migrations/20261117130000_reviewed_district_corrections.sql').write_text(sql)
+    (ROOT/'supabase/legacy/migrations/20261117130000_reviewed_district_corrections.sql').write_text(sql)
     print(f'{len(patches)} scoped row corrections generated. Version 6 not available.')
 
 if __name__ == '__main__':

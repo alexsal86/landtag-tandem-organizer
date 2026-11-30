@@ -73,22 +73,22 @@ try {
     CREATE POLICY old_snapshots ON knowledge_document_snapshots USING(true) WITH CHECK(true);
     GRANT SELECT,INSERT,UPDATE ON knowledge_documents,knowledge_document_permissions,knowledge_document_versions,knowledge_document_snapshots TO authenticated,anon;
   `);
-  const actions = await readFile(new URL('../supabase/migrations/20261109142000_enforce_admin_actions.sql', import.meta.url), 'utf8');
+  const actions = await readFile(new URL('../supabase/legacy/migrations/20261109142000_enforce_admin_actions.sql', import.meta.url), 'utf8');
   await db.exec(actions.slice(actions.indexOf('CREATE OR REPLACE FUNCTION public.is_tenant_action_allowed'), actions.indexOf('CREATE OR REPLACE FUNCTION public.enforce_configured_action')));
   for (const file of ['20261110180000_knowledge_qa_core.sql', '20261110180100_knowledge_qa_search.sql', '20261110180200_knowledge_qa_storage.sql', '20261110180300_knowledge_legacy_access.sql', '20261111100000_knowledge_list_payload.sql', '20261111100100_knowledge_keyset.sql', '20261111100200_knowledge_search.sql', '20261111100300_knowledge_views_filters.sql', '20261111100400_knowledge_notifications.sql', '20261111100500_knowledge_manage.sql', '20261111100600_knowledge_manage_trigram_recovery.sql', '20261111100700_knowledge_person_avatars.sql', '20261111100800_knowledge_tags.sql']) {
     if (file === '20261111100500_knowledge_manage.sql' && process.env.KNOWLEDGE_SKIP_FAILED_MANAGE === '1') continue;
-    const migration=await readFile(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8');
+    const migration=await readFile(new URL(`../supabase/legacy/migrations/${file}`, import.meta.url), 'utf8');
     await db.exec(migration);
     if (file.startsWith('20261111')) await db.exec(migration);
   }
   // Re-running an additive migration must preserve functions and data. This runs
   // before 20261125230000, because that later migration appends columns and an
   // older view definition cannot be replayed on top of them.
-  await db.exec(await readFile(new URL('../supabase/migrations/20261111100800_knowledge_tags.sql', import.meta.url), 'utf8'));
-  await db.exec(await readFile(new URL('../supabase/migrations/20261125230000_knowledge_answer_short.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/legacy/migrations/20261111100800_knowledge_tags.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/legacy/migrations/20261125230000_knowledge_answer_short.sql', import.meta.url), 'utf8'));
   // Versionskonflikt als PT409 (HTTP 409) statt 40001; zweimal, weil die
   // Migration die installierten Rümpfe liest und sich wiederholen lassen muss.
-  const conflictCodes = await readFile(new URL('../supabase/migrations/20261128090000_conflict_codes_pt409.sql', import.meta.url), 'utf8');
+  const conflictCodes = await readFile(new URL('../supabase/legacy/migrations/20261128090000_conflict_codes_pt409.sql', import.meta.url), 'utf8');
   await db.exec(conflictCodes);
   await db.exec(conflictCodes);
   const listConfiguration=(await read("SELECT proconfig FROM pg_proc WHERE oid='public.knowledge_qa_list(uuid,text,text,integer,jsonb,text,text,text,text,text)'::regprocedure"))[0].proconfig;

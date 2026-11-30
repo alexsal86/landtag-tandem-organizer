@@ -13,7 +13,7 @@ const staff = '44444444-4444-4444-8444-444444444444';
 const outsider = '55555555-5555-4555-8555-555555555555';
 const platform = '66666666-6666-4666-8666-666666666666';
 
-const migration = (name) => readFile(new URL(`../supabase/migrations/${name}`, import.meta.url), 'utf8');
+const migration = (name) => readFile(new URL(`../supabase/legacy/migrations/${name}`, import.meta.url), 'utf8');
 const actor = async (id, role = 'authenticated') => {
   await db.query("SELECT set_config('test.actor',$1,false),set_config('test.role',$2,false)", [id, role]);
   await db.exec(`SET ROLE ${role}`);

@@ -222,7 +222,7 @@ Verlangt beim Beantworten eine Kurzantwort mit 1–3 Sätzen, zeigt sie in Liste
 
 - src/features/knowledge/components/KnowledgeAnswerEditor.tsx
 - src/features/knowledge/logic.ts
-- supabase/migrations/20261125230000_knowledge_answer_short.sql
+- supabase/legacy/migrations/20261125230000_knowledge_answer_short.sql
 
 **Bekannte Einschränkungen**
 

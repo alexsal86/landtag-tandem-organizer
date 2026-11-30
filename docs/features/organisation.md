@@ -777,7 +777,7 @@ Legt im Themenkatalog jedes Büros automatisch den Grundbestand an ministerienbe
 
 **Nachweise im Quellcode**
 
-- supabase/migrations/20261128020000_seed_ministry_topic_cloud.sql
+- supabase/legacy/migrations/20261128020000_seed_ministry_topic_cloud.sql
 - src/features/selftest/scenarios/topic-linking.ts
 
 **Bekannte Einschränkungen**

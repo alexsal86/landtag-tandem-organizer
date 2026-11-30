@@ -109,7 +109,7 @@ Plant Veranstaltungen mit Terminen, Checklisten, Rednern, Dokumenten, Beteiligte
 
 - src/features/event-planning/components/EventPlanningView.tsx
 - src/components/event-planning/useEventPlanningData.ts
-- supabase/migrations/20261125113000_appointment_dashboard_focus.sql
+- supabase/legacy/migrations/20261125113000_appointment_dashboard_focus.sql
 - src/features/selftest/scenarios/event-planning-lifecycle.ts
 
 **Bekannte Einschränkungen**

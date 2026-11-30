@@ -254,17 +254,17 @@ Stellt Push-Zustellungen über eine persistente Outbox je Meldung, Kanal und Zie
 
 **Nachweise im Quellcode**
 
-- supabase/migrations/20261128260000_notification_delivery_outbox.sql
+- supabase/legacy/migrations/20261128260000_notification_delivery_outbox.sql
 - supabase/functions/dispatch-notification-deliveries/index.ts
 - supabase/functions/check-mobile-push-receipts/index.ts
 - supabase/functions/dispatch-mobile-push/index.ts
 - supabase/config.toml
 - supabase/functions/_shared/pushPriority.ts
-- supabase/migrations/20261128292000_notification_delivery_abandoned_cleanup.sql
-- supabase/migrations/20261128300000_notification_delivery_permission_recheck.sql
-- supabase/migrations/20261128301000_notification_delivery_claim_token.sql
-- supabase/migrations/20261128302000_notification_delivery_receipt_resolution.sql
-- supabase/migrations/20261128303000_notification_delivery_receipt_token.sql
+- supabase/legacy/migrations/20261128292000_notification_delivery_abandoned_cleanup.sql
+- supabase/legacy/migrations/20261128300000_notification_delivery_permission_recheck.sql
+- supabase/legacy/migrations/20261128301000_notification_delivery_claim_token.sql
+- supabase/legacy/migrations/20261128302000_notification_delivery_receipt_resolution.sql
+- supabase/legacy/migrations/20261128303000_notification_delivery_receipt_token.sql
 - supabase/functions/_shared/pushPriority.test.ts
 
 **Bekannte Einschränkungen**

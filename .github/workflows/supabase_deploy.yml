@@ -3,6 +3,10 @@ name: Deploy Supabase Migrations
 on:
   workflow_dispatch:
     inputs:
+      new_database:
+        description: 'Ziel ist eine neue, leere Supabase-Datenbank'
+        type: boolean
+        default: false
       apply_migrations:
         description: 'Migrationen nach Abgleich der Zielhistorie einspielen'
         type: boolean
@@ -28,6 +32,12 @@ jobs:
       - name: Check migration history
         run: node scripts/check-migration-history.mjs
 
+      - name: Prepare deployment migrations
+        run: |
+          deploy_dir=$(mktemp -d)
+          node scripts/prepare-supabase-deploy.mjs init "$deploy_dir"
+          printf 'SUPABASE_DEPLOY_DIR=%s\n' "$deploy_dir" >> "$GITHUB_ENV"
+
       - name: Setup Supabase CLI
         uses: supabase/setup-cli@v1
         with:
@@ -35,7 +45,7 @@ jobs:
 
       - name: Link Supabase Project
         run: |
-          supabase link --project-ref "$SUPABASE_PROJECT_ID"
+          supabase --workdir "$SUPABASE_DEPLOY_DIR" link --project-ref "$SUPABASE_PROJECT_ID"
         env:
           SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
@@ -43,15 +53,19 @@ jobs:
 
       - name: Check target migration history and preview changes
         run: |
-          supabase migration list --linked
-          supabase db push --linked --dry-run
+          set -o pipefail
+          history_file="$SUPABASE_DEPLOY_DIR/history.txt"
+          supabase --workdir "$SUPABASE_DEPLOY_DIR" migration list --linked | tee "$history_file"
+          node scripts/prepare-supabase-deploy.mjs validate "$SUPABASE_DEPLOY_DIR" "$history_file" "$SUPABASE_NEW_DATABASE"
+          supabase --workdir "$SUPABASE_DEPLOY_DIR" db push --linked --dry-run
         env:
+          SUPABASE_NEW_DATABASE: ${{ inputs.new_database }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
 
       - name: Apply migrations
         if: inputs.apply_migrations
-        run: supabase db push --linked
+        run: supabase --workdir "$SUPABASE_DEPLOY_DIR" db push --linked
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}

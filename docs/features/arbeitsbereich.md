@@ -654,7 +654,7 @@ Zeigt In-App-Benachrichtigungen, ungelesene Zähler und Deep-Links in den auslö
 - src/hooks/useNotifications.tsx
 - scripts/check-notification-types.mjs
 - src/features/selftest/notificationTypeExpectations.ts
-- supabase/migrations/20261128214000_create_tenant_notification.sql
+- supabase/legacy/migrations/20261128214000_create_tenant_notification.sql
 - src/features/notifications/historyQuery.ts
 
 **Bekannte Einschränkungen**
@@ -693,11 +693,11 @@ Steuert Anzeige- und Versandpräferenzen je Benachrichtigungstyp, den Vertraulic
 - src/components/notifications/NotificationSettings.tsx
 - src/hooks/useNotificationDisplayPreferences.ts
 - src/hooks/useNotificationPrivacyMode.ts
-- supabase/migrations/20261128305100_notification_privacy_mode.sql
-- supabase/migrations/20261128305200_notification_privacy_selftest.sql
-- supabase/migrations/20261128305300_notification_delivery_policy.sql
-- supabase/migrations/20261128305400_notification_delivery_policy_selftest.sql
-- supabase/migrations/20261129190000_push_targets_device_signout.sql
+- supabase/legacy/migrations/20261128305100_notification_privacy_mode.sql
+- supabase/legacy/migrations/20261128305200_notification_privacy_selftest.sql
+- supabase/legacy/migrations/20261128305300_notification_delivery_policy.sql
+- supabase/legacy/migrations/20261128305400_notification_delivery_policy_selftest.sql
+- supabase/legacy/migrations/20261129190000_push_targets_device_signout.sql
 - src/features/notifications/pushDeviceBinding.ts
 - src/features/notifications/pushDeviceRelease.ts
 - src/features/notifications/pushDeviceBinding.test.ts
@@ -763,7 +763,7 @@ Erfasst Notizen mit Priorität, Anheften, Verknüpfungen zu Entscheidungen und A
 - **Routen:** —
 - **Frontend-Komponenten:** `src/components/shared/QuickNotesList.tsx`, `src/components/shared/NoteCard.tsx`, `src/components/shared/NoteShareDialog.tsx`, `src/components/shared/NoteDecisionCreator.tsx`
 - **Services:** —
-- **Hooks:** `src/features/quick-notes/useQuickNoteActions.ts`, `src/features/quick-notes/useQuickNoteEditor.ts`, `src/features/quick-notes/useQuickNoteLinks.ts`, `src/features/quick-notes/useQuickNoteFollowUps.ts`, `src/features/quick-notes/useQuickNotesData.ts`, `supabase/migrations/20261125140000_topic_mention_selftest.sql`
+- **Hooks:** `src/features/quick-notes/useQuickNoteActions.ts`, `src/features/quick-notes/useQuickNoteEditor.ts`, `src/features/quick-notes/useQuickNoteLinks.ts`, `src/features/quick-notes/useQuickNoteFollowUps.ts`, `src/features/quick-notes/useQuickNotesData.ts`, `supabase/legacy/migrations/20261125140000_topic_mention_selftest.sql`
 - **Edge Functions:** —
 - **Datenbankfunktionen:** `save_quick_note`, `update_quick_note`, `delete_quick_note_with_links`, `purge_quick_note_with_links`, `list_quick_notes`, `list_quick_notes_page`, `count_quick_notes`, `quick_note_list_row`, `quick_note_access`, `create_note_work`, `quick_note_member`, `quick_note_owned`, `topic_mention_selftest`, `quick_note_share_notification_selftest`
 - **Tabellen:** `quick_notes`, `quick_note_shares`, `quick_note_global_shares`, `quick_note_versions`, `quick_note_write_receipts`, `notification_types`
@@ -780,12 +780,12 @@ Erfasst Notizen mit Priorität, Anheften, Verknüpfungen zu Entscheidungen und A
 - src/features/quick-notes/useQuickNoteEditor.ts
 - src/components/shared/QuickNotesList.tsx
 - supabase/functions/_shared/tenant-seed.ts
-- supabase/migrations/20261128160000_quick_note_notification_types.sql
+- supabase/legacy/migrations/20261128160000_quick_note_notification_types.sql
 - src/utils/shareNotifications.ts
-- supabase/migrations/20261128170000_quick_note_share_notification_tenant.sql
-- supabase/migrations/20261128310000_quick_note_single_write_path.sql
-- supabase/migrations/20261128330000_quick_note_trash_and_purge.sql
-- supabase/migrations/20261129090000_quick_note_keyset_pagination.sql
+- supabase/legacy/migrations/20261128170000_quick_note_share_notification_tenant.sql
+- supabase/legacy/migrations/20261128310000_quick_note_single_write_path.sql
+- supabase/legacy/migrations/20261128330000_quick_note_trash_and_purge.sql
+- supabase/legacy/migrations/20261129090000_quick_note_keyset_pagination.sql
 - src/features/quick-notes/pagination.ts
 - scripts/verify-quick-notes-db.mjs
 
@@ -829,7 +829,7 @@ Begrenzt den Serverbestand ohne sichtbare Verhaltensänderung: Schreibquittungen
 
 **Nachweise im Quellcode**
 
-- supabase/migrations/20261128340000_quick_note_retention_and_limits.sql
+- supabase/legacy/migrations/20261128340000_quick_note_retention_and_limits.sql
 - src/features/quick-notes/limits.ts
 - scripts/verify-quick-notes-db.mjs
 
@@ -881,7 +881,7 @@ Hält Notizen lokal vor, synchronisiert Text- und Metadatenänderungen mit Beleg
 - src/hooks/useAuth.tsx
 - src/components/navigation/appNavigation/SidebarFooter.tsx
 - src/pages/QuickNotes.tsx
-- supabase/migrations/20261128320000_quick_note_metadata_offline.sql
+- supabase/legacy/migrations/20261128320000_quick_note_metadata_offline.sql
 
 **Bekannte Einschränkungen**
 
@@ -1153,7 +1153,7 @@ Meldet Benutzer an, stellt die Sitzung wieder her und öffnet nach vollständige
 - src/features/privacy/cleanupSessionBinding.ts
 - src/features/privacy/cleanupSessionBinding.test.ts
 - src/components/account/ActiveSessionsCard.tsx
-- supabase/migrations/20261129160000_user_sessions_session_identity.sql
+- supabase/legacy/migrations/20261129160000_user_sessions_session_identity.sql
 
 **Bekannte Einschränkungen**
 

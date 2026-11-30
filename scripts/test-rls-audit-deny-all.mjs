@@ -90,7 +90,7 @@ try {
     order by c.relname
   `);
 
-  await db.exec(await readFile(new URL('../supabase/migrations/20261128003000_rls_deny_all_client_grant.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/legacy/migrations/20261128003000_rls_deny_all_client_grant.sql', import.meta.url), 'utf8'));
 
   const gaps = await query('select table_name, severity, reason, has_tenant_id, policy_count from public.audit_rls_gaps()');
   const byTable = new Map(gaps.map((row) => [row.table_name, row]));

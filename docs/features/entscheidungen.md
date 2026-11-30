@@ -226,11 +226,11 @@ Erstellt eine Entscheidung mit Optionen, Frist, Teilnehmenden, Anhängen und Bez
 
 - src/pages/Decisions.tsx
 - src/features/selftest/scenarios/decision-lifecycle.ts
-- supabase/migrations/20261128210000_decision_notification_tenant.sql
-- supabase/migrations/20261128213000_decision_notification_trigger_safety.sql
-- supabase/migrations/20261128215000_decision_invitation_dispatch.sql
-- supabase/migrations/20261128217000_decision_lifecycle_notifications.sql
-- supabase/migrations/20261128218000_decision_lifecycle_notification_selftest.sql
+- supabase/legacy/migrations/20261128210000_decision_notification_tenant.sql
+- supabase/legacy/migrations/20261128213000_decision_notification_trigger_safety.sql
+- supabase/legacy/migrations/20261128215000_decision_invitation_dispatch.sql
+- supabase/legacy/migrations/20261128217000_decision_lifecycle_notifications.sql
+- supabase/legacy/migrations/20261128218000_decision_lifecycle_notification_selftest.sql
 
 **Bekannte Einschränkungen**
 
@@ -338,7 +338,7 @@ Nimmt die eigene Antwort samt ihrer Aufgabenwirkung zurück: Ball, nächster Sch
 **Nachweise im Quellcode**
 
 - src/components/dashboard/DashboardDecisionsWidget.tsx
-- supabase/migrations/20261128090001_decision_vote_withdrawal_snapshot.sql
+- supabase/legacy/migrations/20261128090001_decision_vote_withdrawal_snapshot.sql
 
 **Bekannte Einschränkungen**
 
@@ -411,9 +411,9 @@ Ermöglicht Kommentare zu Entscheidungen, Antworten auf Kommentare und Emoji-Rea
 
 - src/hooks/useDecisionComments.ts
 - src/components/shared/DecisionResponseSummary.tsx
-- supabase/migrations/20261128210000_decision_notification_tenant.sql
-- supabase/migrations/20261128213000_decision_notification_trigger_safety.sql
-- supabase/migrations/20261128217000_decision_lifecycle_notifications.sql
+- supabase/legacy/migrations/20261128210000_decision_notification_tenant.sql
+- supabase/legacy/migrations/20261128213000_decision_notification_trigger_safety.sql
+- supabase/legacy/migrations/20261128217000_decision_lifecycle_notifications.sql
 
 **Bekannte Einschränkungen**
 
@@ -448,8 +448,8 @@ Fasst offene Kommentar-, Antwort- und Reaktionsmeldungen sowie Ergebnismeldungen
 
 **Nachweise im Quellcode**
 
-- supabase/migrations/20261128219000_decision_notification_digest.sql
-- supabase/migrations/20261128220000_decision_notification_digest_selftest.sql
+- supabase/legacy/migrations/20261128219000_decision_notification_digest.sql
+- supabase/legacy/migrations/20261128220000_decision_notification_digest_selftest.sql
 - src/features/selftest/scenarios/decision-lifecycle.ts
 
 **Bekannte Einschränkungen**
@@ -485,10 +485,10 @@ Freiwilliger morgendlicher Überblick über alle offenen Entscheidungen einer Pe
 
 **Nachweise im Quellcode**
 
-- supabase/migrations/20261128240000_decision_daily_digest.sql
-- supabase/migrations/20261128241000_decision_daily_digest_selftest.sql
-- supabase/migrations/20261128250000_decision_open_question_reminders.sql
-- supabase/migrations/20261128251000_decision_open_question_reminders_selftest.sql
+- supabase/legacy/migrations/20261128240000_decision_daily_digest.sql
+- supabase/legacy/migrations/20261128241000_decision_daily_digest_selftest.sql
+- supabase/legacy/migrations/20261128250000_decision_open_question_reminders.sql
+- supabase/legacy/migrations/20261128251000_decision_open_question_reminders_selftest.sql
 - src/components/notifications/NotificationSettings.tsx
 - src/features/selftest/scenarios/decision-lifecycle.ts
 
@@ -525,8 +525,8 @@ Freiwilliger morgendlicher Überblick über alle offenen Entscheidungen einer Pe
 
 **Nachweise im Quellcode**
 
-- supabase/migrations/20261128237000_decision_inbox_hygiene.sql
-- supabase/migrations/20261128238000_decision_inbox_hygiene_selftest.sql
+- supabase/legacy/migrations/20261128237000_decision_inbox_hygiene.sql
+- supabase/legacy/migrations/20261128238000_decision_inbox_hygiene_selftest.sql
 - src/components/task-decisions/TaskDecisionDetails.tsx
 - src/components/task-decisions/TaskDecisionResponse.tsx
 
@@ -563,15 +563,15 @@ Stellt Entscheidungs-Meldungen für Personen mit aktiviertem E-Mail-Schalter in 
 
 **Nachweise im Quellcode**
 
-- supabase/migrations/20261128254000_decision_notification_email.sql
-- supabase/migrations/20261128255000_decision_notification_email_selftest.sql
-- supabase/migrations/20261128304000_decision_notification_email_claim_token.sql
-- supabase/migrations/20261128304100_decision_notification_email_claim_token_selftest.sql
-- supabase/migrations/20261128304400_decision_notification_email_expiry.sql
-- supabase/migrations/20261128304500_decision_notification_email_expiry_selftest.sql
-- supabase/migrations/20261128304600_decision_notification_email_membership.sql
-- supabase/migrations/20261128304700_decision_notification_email_membership_selftest.sql
-- supabase/migrations/20261128304800_notification_finish_token_required.sql
+- supabase/legacy/migrations/20261128254000_decision_notification_email.sql
+- supabase/legacy/migrations/20261128255000_decision_notification_email_selftest.sql
+- supabase/legacy/migrations/20261128304000_decision_notification_email_claim_token.sql
+- supabase/legacy/migrations/20261128304100_decision_notification_email_claim_token_selftest.sql
+- supabase/legacy/migrations/20261128304400_decision_notification_email_expiry.sql
+- supabase/legacy/migrations/20261128304500_decision_notification_email_expiry_selftest.sql
+- supabase/legacy/migrations/20261128304600_decision_notification_email_membership.sql
+- supabase/legacy/migrations/20261128304700_decision_notification_email_membership_selftest.sql
+- supabase/legacy/migrations/20261128304800_notification_finish_token_required.sql
 - supabase/functions/dispatch-decision-notification-emails/index.ts
 - src/components/notifications/NotificationSettings.tsx
 - src/features/selftest/scenarios/decision-lifecycle.ts
@@ -610,10 +610,10 @@ Erinnert offene Teilnehmende ohne Antwort 24 Stunden und 2 Stunden vor der Frist
 
 **Nachweise im Quellcode**
 
-- supabase/migrations/20261128235000_decision_deadline_reminders.sql
-- supabase/migrations/20261128236000_decision_deadline_reminders_selftest.sql
-- supabase/migrations/20261128252000_decision_deadline_rearm.sql
-- supabase/migrations/20261128253000_decision_deadline_rearm_selftest.sql
+- supabase/legacy/migrations/20261128235000_decision_deadline_reminders.sql
+- supabase/legacy/migrations/20261128236000_decision_deadline_reminders_selftest.sql
+- supabase/legacy/migrations/20261128252000_decision_deadline_rearm.sql
+- supabase/legacy/migrations/20261128253000_decision_deadline_rearm_selftest.sql
 - src/features/selftest/scenarios/decision-lifecycle.ts
 
 **Bekannte Einschränkungen**
@@ -649,10 +649,10 @@ Warnt den Ersteller, wenn die Antwortfrist innerhalb von 24 Stunden endet, und g
 
 **Nachweise im Quellcode**
 
-- supabase/migrations/20261128248000_decision_creator_deadline_warnings.sql
-- supabase/migrations/20261128249000_decision_creator_deadline_warnings_selftest.sql
-- supabase/migrations/20261128250000_decision_open_question_reminders.sql
-- supabase/migrations/20261128251000_decision_open_question_reminders_selftest.sql
+- supabase/legacy/migrations/20261128248000_decision_creator_deadline_warnings.sql
+- supabase/legacy/migrations/20261128249000_decision_creator_deadline_warnings_selftest.sql
+- supabase/legacy/migrations/20261128250000_decision_open_question_reminders.sql
+- supabase/legacy/migrations/20261128251000_decision_open_question_reminders_selftest.sql
 - src/components/notifications/DecisionQuickResponse.tsx
 - src/features/selftest/scenarios/decision-lifecycle.ts
 
@@ -689,12 +689,12 @@ Der Digest speichert seine gebündelten Kommentare, Antworten, Reaktionen und Er
 
 **Nachweise im Quellcode**
 
-- supabase/migrations/20261128233000_decision_digest_items.sql
-- supabase/migrations/20261128234000_decision_digest_items_selftest.sql
-- supabase/migrations/20261128242000_decision_digest_result_actor_fix.sql
-- supabase/migrations/20261128243000_decision_digest_result_actor_selftest.sql
-- supabase/migrations/20261128246000_decision_result_summary.sql
-- supabase/migrations/20261128247000_decision_result_summary_selftest.sql
+- supabase/legacy/migrations/20261128233000_decision_digest_items.sql
+- supabase/legacy/migrations/20261128234000_decision_digest_items_selftest.sql
+- supabase/legacy/migrations/20261128242000_decision_digest_result_actor_fix.sql
+- supabase/legacy/migrations/20261128243000_decision_digest_result_actor_selftest.sql
+- supabase/legacy/migrations/20261128246000_decision_result_summary.sql
+- supabase/legacy/migrations/20261128247000_decision_result_summary_selftest.sql
 - src/components/notifications/NotificationCenter.tsx
 - src/features/selftest/scenarios/decision-lifecycle.ts
 
@@ -731,8 +731,8 @@ Ergebnis-Meldungen und Ergebnis-Einträge im Digest zeigen die Verteilung der le
 
 **Nachweise im Quellcode**
 
-- supabase/migrations/20261128246000_decision_result_summary.sql
-- supabase/migrations/20261128247000_decision_result_summary_selftest.sql
+- supabase/legacy/migrations/20261128246000_decision_result_summary.sql
+- supabase/legacy/migrations/20261128247000_decision_result_summary_selftest.sql
 - src/components/notifications/NotificationCenter.tsx
 - src/features/selftest/scenarios/decision-lifecycle.ts
 
@@ -769,8 +769,8 @@ Ergebnis-Meldungen und Ergebnis-Einträge im Digest zeigen die Verteilung der le
 
 **Nachweise im Quellcode**
 
-- supabase/migrations/20261128231000_decision_comment_mentions.sql
-- supabase/migrations/20261128232000_decision_comment_mentions_selftest.sql
+- supabase/legacy/migrations/20261128231000_decision_comment_mentions.sql
+- supabase/legacy/migrations/20261128232000_decision_comment_mentions_selftest.sql
 - src/features/selftest/scenarios/decision-lifecycle.ts
 
 **Bekannte Einschränkungen**
@@ -806,11 +806,11 @@ Erlaubt je Person und Mandant sofort, gebündelt oder aus, wählbar in den Benac
 
 **Nachweise im Quellcode**
 
-- supabase/migrations/20261128229000_decision_delivery_preferences.sql
-- supabase/migrations/20261128230000_decision_delivery_preferences_selftest.sql
-- supabase/migrations/20261128239000_backfill_decision_delivery_mode.sql
-- supabase/migrations/20261128244000_decision_quiet_push_catchup.sql
-- supabase/migrations/20261128245000_decision_quiet_push_catchup_selftest.sql
+- supabase/legacy/migrations/20261128229000_decision_delivery_preferences.sql
+- supabase/legacy/migrations/20261128230000_decision_delivery_preferences_selftest.sql
+- supabase/legacy/migrations/20261128239000_backfill_decision_delivery_mode.sql
+- supabase/legacy/migrations/20261128244000_decision_quiet_push_catchup.sql
+- supabase/legacy/migrations/20261128245000_decision_quiet_push_catchup_selftest.sql
 - src/components/notifications/NotificationSettings.tsx
 - src/features/selftest/scenarios/decision-lifecycle.ts
 
@@ -847,9 +847,9 @@ Liefert je Mandant Kanalzustellungen (In-App, Push, E-Mail), Abschaltquoten je E
 
 **Nachweise im Quellcode**
 
-- supabase/migrations/20261128223000_decision_notification_metrics.sql
-- supabase/migrations/20261128224000_decision_notification_metrics_selftest.sql
-- supabase/migrations/20261128256000_decision_notification_metrics_email.sql
+- supabase/legacy/migrations/20261128223000_decision_notification_metrics.sql
+- supabase/legacy/migrations/20261128224000_decision_notification_metrics_selftest.sql
+- supabase/legacy/migrations/20261128256000_decision_notification_metrics_email.sql
 - src/features/notification-metrics/DecisionNotificationMetricsPanel.tsx
 - src/features/notification-metrics/decisionNotificationEffect.ts
 - src/pages/Administration.tsx
@@ -893,7 +893,7 @@ Erlaubt die Abstimmung direkt aus einer Anfrage- oder Digest-Meldung über respo
 - src/components/task-decisions/DecisionOverview.tsx
 - src/utils/notificationDeepLinks.ts
 - src/features/decisions/dashboardNudges.ts
-- supabase/migrations/20261128221000_decision_notification_actions.sql
+- supabase/legacy/migrations/20261128221000_decision_notification_actions.sql
 
 **Bekannte Einschränkungen**
 

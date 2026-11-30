@@ -633,7 +633,7 @@
       "coverage": "selftest",
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
-        "supabase/migrations/20261128020000_seed_ministry_topic_cloud.sql",
+        "supabase/legacy/migrations/20261128020000_seed_ministry_topic_cloud.sql",
         "src/features/selftest/scenarios/topic-linking.ts"
       ],
       "rpcs": [

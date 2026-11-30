@@ -377,7 +377,7 @@ Zusätzlich setzte jede neue Anmeldung **alle** Zeilen des Kontos auf
 `is_current = false` – ein angemeldetes Gerät verlor seine Markierung.
 
 Deshalb (`src/features/privacy/sessionIdentity.ts`,
-`supabase/migrations/20261129160000_user_sessions_session_identity.sql`):
+`supabase/legacy/migrations/20261129160000_user_sessions_session_identity.sql`):
 
 - **Schlüssel ist die Supabase-Sitzung.** `session_id` kommt aus dem
   Zugriffstoken (Claim `session_id`, bei neueren Token `sid`); eindeutig ist

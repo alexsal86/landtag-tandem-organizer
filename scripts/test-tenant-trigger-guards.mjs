@@ -4,7 +4,7 @@ import { PGlite } from '../tests/database/node_modules/@electric-sql/pglite/dist
 const db = new PGlite();
 const a='11111111-1111-4111-8111-111111111111', b='22222222-2222-4222-8222-222222222222';
 const parent='33333333-3333-4333-8333-333333333333', foreign='44444444-4444-4444-8444-444444444444';
-const migration = name => readFile(new URL(`../supabase/migrations/${name}`, import.meta.url),'utf8');
+const migration = name => readFile(new URL(`../supabase/legacy/migrations/${name}`, import.meta.url),'utf8');
 try {
  await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
  CREATE TABLE parents(id uuid PRIMARY KEY,tenant_id uuid NOT NULL);

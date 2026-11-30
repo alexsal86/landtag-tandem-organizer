@@ -43,9 +43,9 @@ try {
     INSERT INTO profiles VALUES ('${a}','Alexander'),('${b}','Rudolf'),('${c}','Clara');
     SELECT set_config('test.actor','${a}',false);
   `);
-  const assignees = await readFile(new URL('../supabase/migrations/20260323120001_add_task_assignees.sql', import.meta.url), 'utf8');
+  const assignees = await readFile(new URL('../supabase/legacy/migrations/20260323120001_add_task_assignees.sql', import.meta.url), 'utf8');
   await db.exec(assignees.slice(assignees.indexOf('CREATE OR REPLACE FUNCTION public.parse_task_assignee_ids'), assignees.indexOf('ALTER PUBLICATION')));
-  await db.exec(await readFile(new URL('../supabase/migrations/20261106180000_link_case_steps_to_tasks.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/legacy/migrations/20261106180000_link_case_steps_to_tasks.sql', import.meta.url), 'utf8'));
   await db.exec(`
     CREATE ROLE authenticated;
     CREATE TABLE user_tenant_memberships AS SELECT *,true AS is_active FROM memberships;
@@ -57,7 +57,7 @@ try {
     CREATE TABLE task_decision_participants(decision_id uuid,user_id uuid);
     CREATE TABLE task_decision_responses(decision_id uuid,participant_id uuid,response_type text,created_at timestamptz);
   `);
-  await db.exec(await readFile(new URL('../supabase/migrations/20261107150000_workflow_consistency.sql',import.meta.url),'utf8'));
+  await db.exec(await readFile(new URL('../supabase/legacy/migrations/20261107150000_workflow_consistency.sql',import.meta.url),'utf8'));
   await db.query(`INSERT INTO case_items(id,tenant_id,user_id,owner_user_id,ball_owner,next_action_label,next_action_due_at,next_action_assignee_id,subject)
     VALUES($1,$2,$3,$3,'office','Antwort senden','2026-11-20T12:00:00Z',$4,'Bürgeranfrage')`, [caseId, tenant, a, b]);
   let active = await tasks();

@@ -62,7 +62,7 @@ Offen bleiben echte Rollen-/Tenant-Prüfungen, eigene Antwort und Quiz-Auflösun
 - `src/features/team-rituals/data.ts`
 - `src/features/team-rituals/logic.test.ts`
 - `src/features/team-rituals/logic.ts`
-- `supabase/migrations/20261113160500_team_ritual_employee_access.sql`
+- `supabase/legacy/migrations/20261113160500_team_ritual_employee_access.sql`
 
 ### Phase 2
 
@@ -75,7 +75,7 @@ Offen bleiben echte Rollen-/Tenant-Prüfungen, eigene Antwort und Quiz-Auflösun
 - `src/features/team-rituals/twoTruths.ts`
 - `src/hooks/useOnboardingChecklist.ts`
 - `src/integrations/supabase/types.ts`
-- `supabase/migrations/20261113161000_team_two_truths.sql`
+- `supabase/legacy/migrations/20261113161000_team_two_truths.sql`
 
 ### Phase 3
 
@@ -86,7 +86,7 @@ Offen bleiben echte Rollen-/Tenant-Prüfungen, eigene Antwort und Quiz-Auflösun
 - `src/features/team-rituals/bingo.test.ts`
 - `src/features/team-rituals/bingo.ts`
 - `src/integrations/supabase/types.ts`
-- `supabase/migrations/20261113162000_team_bingo.sql`
+- `supabase/legacy/migrations/20261113162000_team_bingo.sql`
 
 ### Phase 4
 
