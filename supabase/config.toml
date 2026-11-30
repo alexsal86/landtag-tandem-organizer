@@ -3,6 +3,7 @@ project_id = "wawofclbehbkebjivdte"
 # NOTE: verify_jwt policy
 # - Default: verify_jwt = true
 # - verify_jwt = false only for documented classes in docs/security-function-matrix.md
+# Configure scheduled function invocations in Supabase Cron.
 
 [functions.fetch-karlsruhe-districts]
 verify_jwt = false
@@ -21,7 +22,7 @@ port = 54322
 enabled = true
 port = 54323
 
-[local_smtp]
+[inbucket]
 enabled = true
 port = 54324
 smtp_port = 54325
@@ -29,13 +30,11 @@ pop3_port = 54326
 
 [storage]
 enabled = true
-port = 54327
 file_size_limit = "50MiB"
 
 [auth]
 enabled = true
 enable_signup = false
-port = 54328
 
 [auth.email]
 enable_signup = false
@@ -150,7 +149,6 @@ verify_jwt = true
 
 [functions.create-daily-appointment-feedback]
 verify_jwt = false
-schedule = "0 17 * * *"
 
 [functions.log-audit-event]
 verify_jwt = true
@@ -163,7 +161,6 @@ verify_jwt = false
 
 [functions.execute-annual-tasks]
 verify_jwt = false
-schedule = "0 6 * * *"
 
 [functions.sync-holidays]
 verify_jwt = false
@@ -194,7 +191,6 @@ verify_jwt = true
 
 [functions.run-scheduled-automation-rules]
 verify_jwt = false
-schedule = "0 * * * *"
 
 [functions.automation-webhook]
 verify_jwt = false
@@ -204,7 +200,6 @@ verify_jwt = true
 
 [functions.run-workflow-cron]
 verify_jwt = false
-schedule = "* * * * *"
 
 
 [functions.ics-validation]
