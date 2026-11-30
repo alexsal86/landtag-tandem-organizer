@@ -275,8 +275,15 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
       if (!text) return;
       if (ds.todayData.completedAt || !ds.ready || ds.isProcessing) { toast.info("Bitte den Tageszettel zuerst öffnen und den Tag gegebenenfalls wieder öffnen."); return; }
       if (!dayView.isToday) setViewKey(ds.todayKey);
-      ds.appendLinesToToday([withDaySlipSourceIcon(text, detail.source)], detail.source);
-      toast.success("Auf den Tageszettel gesetzt");
+      const added = ds.appendLinesToToday([withDaySlipSourceIcon(text, detail.source)], detail.source);
+      if (detail.showSheet) {
+        setOpen(true);
+        ds.setResolveMode(false);
+        setShowArchive(false);
+        setShowSettings(false);
+      }
+      if (added) toast.success("Auf den Tageszettel gesetzt");
+      else toast.info("Steht bereits auf dem Tageszettel");
     };
     window.addEventListener(DAY_SLIP_APPEND_EVENT, onAppend);
     return () => window.removeEventListener(DAY_SLIP_APPEND_EVENT, onAppend);
@@ -304,7 +311,8 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
     const linkType = item.dataset.sourceType; const linkId = item.dataset.sourceId;
     if (linkType && linkId && rect.right - e.clientX <= 24) {
       e.preventDefault();
-      navigate(sourcePath({ type: linkType as DaySlipSource["type"], id: linkId }));
+      const source = ds.todayData.sources?.[item.dataset.lineId ?? ""];
+      navigate(sourcePath(source ?? { type: linkType as DaySlipSource["type"], id: linkId }));
       return;
     }
     if (e.clientX - rect.left > 24) return;
@@ -832,6 +840,12 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
       {lineContextMenu && (
         <div className="fixed z-[70] min-w-44 rounded-md border border-border bg-popover p-1 shadow-xl" style={{ left: lineContextMenu.x, top: lineContextMenu.y }}>
           {ds.todayData.sources?.[lineContextMenu.lineId] && <button className="flex w-full items-center gap-1 rounded px-2 py-1 text-left text-sm hover:bg-accent" onClick={() => { const src = ds.todayData.sources![lineContextMenu.lineId]; setLineContextMenu(null); navigate(sourcePath(src)); }}><ExternalLink className="h-3 w-3" />Original öffnen</button>}
+          {ds.todayData.sources?.[lineContextMenu.lineId]?.completeTask && !ds.struckLineIds.includes(lineContextMenu.lineId) && (
+            <button className="flex w-full rounded px-2 py-1 text-left text-sm hover:bg-accent" onClick={() => {
+              ds.toggleStrike(lineContextMenu.lineId);
+              setLineContextMenu(null);
+            }}>Aufgabe erledigen</button>
+          )}
           <button className="flex w-full rounded px-2 py-1 text-left text-sm hover:bg-accent" onClick={async () => { setTaskDraft({ lineId: lineContextMenu.lineId, text: lineContextMenu.text, options: { assignedTo: userId } }); setLineContextMenu(null); }}>Als Aufgabe erstellen</button>
           <button className="flex w-full rounded px-2 py-1 text-left text-sm hover:bg-accent" onClick={async () => { if (await ds.createFromLine(lineContextMenu.lineId, lineContextMenu.text, "note")) { toast.success("Notiz erstellt / verknüpft"); setLineContextMenu(null); } else toast.error("Notiz konnte nicht gespeichert werden. Bitte erneut versuchen."); }}>Als Notiz speichern</button>
           <button className="flex w-full rounded px-2 py-1 text-left text-sm hover:bg-accent" onClick={() => { ds.toggleResolveLine(lineContextMenu.lineId, lineContextMenu.text, "snoozed"); setLineContextMenu(null); }}>Snoozen</button>

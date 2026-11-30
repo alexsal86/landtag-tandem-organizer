@@ -1096,7 +1096,8 @@
             "priority",
             "category",
             "assigned_to",
-            "due_date"
+            "due_date",
+            "progress"
           ]
         },
         {

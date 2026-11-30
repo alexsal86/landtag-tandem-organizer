@@ -1,3 +1,5 @@
+import type { DaySlipLineSource } from "@/components/lexical/DaySlipLineNode";
+
 // ─── Types ───────────────────────────────────────────────────────────────────
 
 export type ResolveTarget = "note" | "task" | "decision" | "archived" | "snoozed";
@@ -23,7 +25,7 @@ export interface DaySlipDayData {
 }
 
 /** nextActionLabel: line mirrors a case's "next step"; striking it clears that step if still unchanged. */
-export type DaySlipSource = { type: "task" | "note" | "case" | "decision"; id: string; nextActionLabel?: string };
+export type DaySlipSource = DaySlipLineSource;
 export type TaskOptions = { assignedTo?: string; dueDate?: string };
 export type ResolvedItem = { lineId: string; text: string; target: ResolveTarget; persisted?: boolean; entityId?: string; snoozeUntil?: string; taskOptions?: TaskOptions; error?: string };
 export type DaySlipStore = Record<string, DaySlipDayData>;
@@ -200,7 +202,7 @@ export const escapeHtml = (value: string) =>
   value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
 
 export const sourceAttrs = (source?: DaySlipSource) => source
-  ? ` data-source-type="${escapeHtml(source.type)}" data-source-id="${escapeHtml(source.id)}"${source.nextActionLabel ? ` data-source-label="${escapeHtml(source.nextActionLabel)}"` : ""}`
+  ? ` data-source-type="${escapeHtml(source.type)}" data-source-id="${escapeHtml(source.id)}"${source.nextActionLabel ? ` data-source-label="${escapeHtml(source.nextActionLabel)}"` : ""}${source.completeTask ? ' data-complete-task="true"' : ""}`
   : "";
 
 export const toParagraphHtml = (entry: DaySlipLineEntry & { source?: DaySlipSource }) =>

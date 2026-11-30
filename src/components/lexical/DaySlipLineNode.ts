@@ -25,22 +25,28 @@ export type SerializedDaySlipLineNode = Spread<
   SerializedParagraphNode
 >;
 
-export type DaySlipLineSource = { type: "task" | "note" | "case" | "decision"; id: string; nextActionLabel?: string };
+export type DaySlipLineSource = { type: "task" | "note" | "case" | "decision"; id: string; nextActionLabel?: string; completeTask?: boolean };
 const SOURCE_TYPES = ["task", "note", "case", "decision"];
 
 /** Reads a line's object link from DOM attributes (legacy data-linked-task-id counts as task). */
 export function readSourceFromDataset(ds: DOMStringMap): DaySlipLineSource | undefined {
   if (ds.sourceId && ds.sourceType && SOURCE_TYPES.includes(ds.sourceType)) {
-    return { type: ds.sourceType as DaySlipLineSource["type"], id: ds.sourceId, ...(ds.sourceLabel ? { nextActionLabel: ds.sourceLabel } : {}) };
+    return {
+      type: ds.sourceType as DaySlipLineSource["type"],
+      id: ds.sourceId,
+      ...(ds.sourceLabel ? { nextActionLabel: ds.sourceLabel } : {}),
+      ...(ds.sourceType === "task" && ds.completeTask === "true" ? { completeTask: true } : {}),
+    };
   }
   return ds.linkedTaskId ? { type: "task", id: ds.linkedTaskId } : undefined;
 }
 
 export function writeSourceToDataset(ds: DOMStringMap, source: DaySlipLineSource | undefined): void {
-  delete ds.linkedTaskId; delete ds.sourceType; delete ds.sourceId; delete ds.sourceLabel;
+  delete ds.linkedTaskId; delete ds.sourceType; delete ds.sourceId; delete ds.sourceLabel; delete ds.completeTask;
   if (!source) return;
   ds.sourceType = source.type; ds.sourceId = source.id;
   if (source.nextActionLabel) ds.sourceLabel = source.nextActionLabel;
+  if (source.completeTask) ds.completeTask = "true";
 }
 
 /** undefined keeps legacy lines legacy until the day is written again. */

@@ -1394,11 +1394,12 @@
         {
           "scenario": "day-slip-lifecycle",
           "title": "Tageszettel-Lifecycle (Links → Neuladen → Übernahme auf Folgetag)",
-          "description": "Schreibt einen Tageszettel mit verlinkten Zeilen (Notiz, Aufgabe, Vorgang, Entscheidung), lädt ihn neu, prüft Vorlagen-, Wochenplan- und Routinenentscheidung, die Übernahme auf den Folgetag und den Export ohne Dublette.",
+          "description": "Schreibt einen Tageszettel mit verlinkten Zeilen (Notiz, Aufgabe, Vorgang, Entscheidung), lädt ihn neu, prüft Vorlagen-, Wochenplan- und Routinenentscheidung, die Übernahme auf den Folgetag und den Export ohne Dublette. Prüft zudem den Abschluss einer übernommenen Originalaufgabe.",
           "checks": [
             "Speichern und erneutes Laden",
             "Link-Erhalt bei Übernahme",
             "Keine doppelte Übernahme",
+            "Abschluss der verknüpften Originalaufgabe",
             "Wochentag-Vorlage, Wochenplan und Routinen entscheiden einmal pro Tag; nur leere Zettel erhalten Vorlage und Plan",
             "Archivierte Vorlagenentscheidung übersteht Speichern und Neuladen",
             "Export trifft dasselbe Ziel ohne Dublette (Aufgabe und Notiz)",
@@ -1417,7 +1418,8 @@
             "quick_notes"
           ],
           "features": [
-            "daily.briefing"
+            "daily.briefing",
+            "mywork.dashboard.today-priorities"
           ],
           "steps": [
             {
@@ -1463,6 +1465,10 @@
             {
               "id": "template-decision",
               "label": "Wochentag-Vorlage nur an unbegonnenen Zetteln, Entscheidung je Tag festgehalten"
+            },
+            {
+              "id": "complete-linked-task",
+              "label": "Abhaken erledigt die verknüpfte Originalaufgabe"
             },
             {
               "id": "export-idempotent",

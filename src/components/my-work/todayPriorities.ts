@@ -51,6 +51,7 @@ type Deadline = { at: number; day: string; timed: boolean; label: string };
 export type TodayPriority = {
   id: string;
   source: string;
+  daySlipTaskId?: string;
   title: string;
   type: string;
   rank: Rank;
@@ -214,6 +215,7 @@ export function taskRecommendation(task: MyWorkTask, context: TaskContext): Toda
   const title = nextAction && nextAction !== task.title ? `${nextAction} · ${task.title}` : task.title;
   return priority({ id: `task:${task.id}`, source: task.id, title, type, rank,
     due: rank === 2 && reminder ? readPriorityDeadline(task.reminder_at, "Erinnerung") : due,
+    daySlipTaskId: !approval && task.ball_owner !== "external" ? task.id : undefined,
     since: task.created_at, importance,
     blocksOthers: approval || nudgedByOthers || handedToMe,
     reason, action: step ? "Schritt öffnen" : "Aufgabe öffnen",

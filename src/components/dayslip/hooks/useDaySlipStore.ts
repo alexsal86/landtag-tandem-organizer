@@ -2,6 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction 
 import { $getRoot, ParagraphNode, type EditorState, type LexicalEditor } from "lexical";
 import { $generateHtmlFromNodes } from "@lexical/html";
 import { HorizontalRuleNode } from "@lexical/react/LexicalHorizontalRuleNode";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { TASKS_QUERY_KEY } from "@/hooks/useMyWorkTasksData";
+import { completeDaySlipTask } from "../daySlipTaskCompletion";
 import { supabase } from "@/integrations/supabase/client";
 import { debugConsole } from "@/utils/debugConsole";
 import { DaySlipLineNode, $createDaySlipLineNode } from "@/components/lexical/DaySlipLineNode";
@@ -18,6 +22,7 @@ import { createExportTarget, isExportTarget } from "../daySlipExport";
 const errorMessage = (error: unknown) => error && typeof error === "object" && "message" in error ? String(error.message) : String(error);
 
 export function useDaySlipStore(userId: string, tenantId: string) {
+  const queryClient = useQueryClient();
   const persistence = useDaySlipPersistence(userId, tenantId);
   const { store, storeRef, setStore, settings, setSettings, ready, flush } = persistence;
   const [resolveMode, setResolveMode] = useState(false);
@@ -48,12 +53,14 @@ export function useDaySlipStore(userId: string, tenantId: string) {
   const archiveDays = completedArchiveDays(store, todayKey);
 
   const changeDay = useCallback((update: (day: DaySlipDayData) => DaySlipDayData, content = false, key = todayKey) => {
-    if (!ready || processing.current || storeRef.current[key]?.completedAt) return;
+    if (!ready || processing.current || storeRef.current[key]?.completedAt) return false;
     const prev = storeRef.current;
-    const nextDay = update(prev[key] ?? emptyDay());
-    if (nextDay === prev[key]) return;
+    const day = prev[key] ?? emptyDay();
+    const nextDay = update(day);
+    if (nextDay === day) return false;
     setStore({ ...prev, [key]: nextDay });
     if (content) setEditorReloadToken(token => token + 1);
+    return true;
   }, [ready, setStore, storeRef, todayKey]);
 
   const setSetting = useCallback(<K extends keyof DaySlipSettings>(key: K, action: SetStateAction<DaySlipSettings[K]>) => {
@@ -66,6 +73,7 @@ export function useDaySlipStore(userId: string, tenantId: string) {
   const setWeekdayTemplates = useCallback((action: SetStateAction<DaySlipSettings["weekdayTemplates"]>) => setSetting("weekdayTemplates", action), [setSetting]);
 
   const setLineDone = useCallback((lineId: string, done: boolean, key = todayKey) => {
+    if (!ready || processing.current || storeRef.current[key]?.completedAt) return;
     // The node carries the state so it survives in html and JSON; day data mirrors it for triage and carry.
     if (key === todayKey) {
       editorRef.current?.update(() => {
@@ -88,14 +96,43 @@ export function useDaySlipStore(userId: string, tenantId: string) {
         .eq("id", source.id).eq("next_action_label", source.nextActionLabel)
         .then(({ error }) => { if (error) debugConsole.error("Nächster Schritt konnte nicht erledigt werden", error); });
     }
-  }, [changeDay, todayKey, storeRef]);
+  }, [changeDay, ready, todayKey, storeRef]);
   const toggleStrike = useCallback((lineId: string) => {
     const day = storeRef.current[todayKey];
-    setLineDone(lineId, !(day?.struckLineIds ?? day?.struckLines ?? []).includes(lineId));
-  }, [setLineDone, storeRef, todayKey]);
+    if (!ready || processing.current || !day || day.completedAt) return;
+    const done = (day.struckLineIds ?? day.struckLines ?? []).includes(lineId);
+    const source = day.sources?.[lineId];
+    if (source?.type !== "task" || !source.completeTask) {
+      setLineDone(lineId, !done);
+      return;
+    }
+    if (done) {
+      toast.info("Erledigte Aufgaben kannst du in der Aufgabenansicht wieder öffnen.");
+      return;
+    }
+    processing.current = true;
+    setIsProcessing(true);
+    void (async () => {
+      try {
+        await completeDaySlipTask(tenantId, source.id);
+      } catch (error) {
+        debugConsole.error("Aufgabe vom Tageszettel konnte nicht erledigt werden", error);
+        if (mounted.current) toast.error("Aufgabe konnte nicht als erledigt gespeichert werden. Bitte erneut versuchen.");
+        return;
+      } finally {
+        processing.current = false;
+        if (mounted.current) setIsProcessing(false);
+      }
+      void queryClient.invalidateQueries({ queryKey: TASKS_QUERY_KEY(userId, tenantId) });
+      if (mounted.current) {
+        setLineDone(lineId, true);
+        toast.success("Aufgabe als erledigt gespeichert");
+      }
+    })();
+  }, [queryClient, ready, setLineDone, storeRef, tenantId, todayKey, userId]);
 
   const appendLinesToToday = useCallback((lines: string[], source?: DaySlipSource) => {
-    changeDay(day => appendEntries(day, lines.map(text => ({ id: crypto.randomUUID(), text: text.trim(), source }))), true);
+    return changeDay(day => appendEntries(day, lines.map(text => ({ id: crypto.randomUUID(), text: text.trim(), source }))), true);
   }, [changeDay]);
   const insertStructuredLines = useCallback((lines: string[]) => {
     // A manually applied template is this day's template and plan; the automatic one must not duplicate it.

@@ -9,17 +9,20 @@ import { parseDaySlipLine } from "@/components/dayslip/daySlipShorthand";
 import { archiveNeighbours, buildArchiveEntry, matchesArchiveQuery } from "@/components/dayslip/daySlipArchive";
 import type { DaySlipDayData, DaySlipSource, DaySlipStore } from "@/components/dayslip/dayslipTypes";
 import { extractLinesFromHtml, toDayKey, toParagraphHtml, toRuleHtml } from "@/components/dayslip/dayslipTypes";
+import { completeDaySlipTask } from "@/components/dayslip/daySlipTaskCompletion";
+import { readSourceFromDataset } from "@/components/lexical/DaySlipLineNode";
+import { newDemoEntityId } from "@/features/test-data/catalog";
 import { testDay } from "../fixtures";
 
 export const daySlipLifecycleScenario: TestScenario = {
   id: "day-slip-lifecycle",
   title: "Tageszettel-Lifecycle (Links → Neuladen → Übernahme auf Folgetag)",
-  description: "Schreibt einen Tageszettel mit verlinkten Zeilen (Notiz, Aufgabe, Vorgang, Entscheidung), lädt ihn neu, prüft Vorlagen-, Wochenplan- und Routinenentscheidung, die Übernahme auf den Folgetag und den Export ohne Dublette.",
+  description: "Schreibt einen Tageszettel mit verlinkten Zeilen (Notiz, Aufgabe, Vorgang, Entscheidung), lädt ihn neu, prüft Vorlagen-, Wochenplan- und Routinenentscheidung, die Übernahme auf den Folgetag und den Export ohne Dublette. Prüft zudem den Abschluss einer übernommenen Originalaufgabe.",
   touches: ["day_slips", "tasks", "quick_notes"],
   features: ["dayslip"],
-  checks: ["Speichern und erneutes Laden", "Link-Erhalt bei Übernahme", "Keine doppelte Übernahme", "Wochentag-Vorlage, Wochenplan und Routinen entscheiden einmal pro Tag; nur leere Zettel erhalten Vorlage und Plan", "Archivierte Vorlagenentscheidung übersteht Speichern und Neuladen", "Export trifft dasselbe Ziel ohne Dublette (Aufgabe und Notiz)", "Schreiben in einen fremden Zettel wird verweigert, fremde Zettel bleiben unlesbar", "Stimmung übersteht Speichern und Neuladen", "Archiv trennt abgeschlossene und offene Tage nach dem Neuladen", "Frühere Tage ohne Abschluss bleiben lesbar", "Snooze-Vorschläge ohne doppeltes Ziel", "Löschen mit Rückgängig", "Getippte Kürzel ohne Automatik", "Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn"],
+  checks: ["Speichern und erneutes Laden", "Link-Erhalt bei Übernahme", "Keine doppelte Übernahme", "Abschluss der verknüpften Originalaufgabe", "Wochentag-Vorlage, Wochenplan und Routinen entscheiden einmal pro Tag; nur leere Zettel erhalten Vorlage und Plan", "Archivierte Vorlagenentscheidung übersteht Speichern und Neuladen", "Export trifft dasselbe Ziel ohne Dublette (Aufgabe und Notiz)", "Schreiben in einen fremden Zettel wird verweigert, fremde Zettel bleiben unlesbar", "Stimmung übersteht Speichern und Neuladen", "Archiv trennt abgeschlossene und offene Tage nach dem Neuladen", "Frühere Tage ohne Abschluss bleiben lesbar", "Snooze-Vorschläge ohne doppeltes Ziel", "Löschen mit Rückgängig", "Getippte Kürzel ohne Automatik", "Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn"],
   limitations: [
-    "Die verlinkten Ziele sind Test-IDs; ihre Bedienung wird nicht geprüft.",
+    "Der Abschluss prüft die gespeicherte Originalaufgabe. Die Bedienung im Browser wird dabei nicht geprüft.",
     "Kürzel belegen die Zuordnung nur vor; erstellt wird erst mit dem Abschluss, und Mehrdeutiges bleibt Text.",
     "Frühere Tage werden nur gelesen; abgeschlossen werden kann weiterhin ausschließlich der aktuelle Tag.",
     "Die Startentscheidung wird als Regel und über den gespeicherten Zettel geprüft; das automatische Einfügen beim ersten Öffnen im Browser beobachtet der Selbsttest nicht.",
@@ -27,7 +30,7 @@ export const daySlipLifecycleScenario: TestScenario = {
   ],
   writes: [
     { table: "day_slips", columns: ["user_id", "tenant_id", "day_key", "data"] },
-    { table: "tasks", columns: ["id", "user_id", "tenant_id", "title", "description", "status", "priority", "category", "assigned_to", "due_date"] },
+    { table: "tasks", columns: ["id", "user_id", "tenant_id", "title", "description", "status", "priority", "category", "assigned_to", "due_date", "progress"] },
     { table: "quick_notes", columns: ["id", "user_id", "tenant_id", "title", "content"] },
   ],
   steps: [
@@ -236,6 +239,34 @@ export const daySlipLifecycleScenario: TestScenario = {
         return failed.length
           ? { ok: false, message: `Fehler: ${failed.join(", ")}`, details: checks }
           : { ok: true, message: "Begonnene Zettel bleiben ohne Vorlage; geleerte Zettel bleiben auch nach Neuladen unverändert, weil die Entscheidung festgehalten ist.", details: checks };
+      },
+    },
+    {
+      id: "complete-linked-task", label: "Abhaken erledigt die verknüpfte Originalaufgabe",
+      run: async (ctx) => {
+        const id = newDemoEntityId();
+        const title = "Selbsttest: Aufgabe auf dem Tageszettel";
+        const { error } = await supabase.from("tasks").insert({
+          id, title, tenant_id: ctx.tenantId, user_id: ctx.userId, status: "todo", progress: 0,
+        });
+        if (error) return { ok: false, message: describeError(error) };
+        ctx.trackRecord({ table: "tasks", id });
+        const source = { type: "task", id, completeTask: true } as const;
+        const day = appendEntries({ html: "", plainText: "" }, [{ id: "original", text: title, source: { type: "task", id } }]);
+        const updated = appendEntries(day, [{ id: "again", text: title, source }]);
+        const line = new DOMParser().parseFromString(updated.html, "text/html").querySelector("p");
+        const link = line && readSourceFromDataset(line.dataset);
+        if (extractLinesFromHtml(updated.html).length !== 1 || link?.id !== id || !link.completeTask) {
+          return { ok: false, message: "Die ursprüngliche Zeile oder ihr Aufgabenziel ging verloren." };
+        }
+        await completeDaySlipTask(ctx.tenantId, link.id);
+        await completeDaySlipTask(ctx.tenantId, link.id);
+        const original = await supabase.from("tasks").select("title,status,progress").eq("id", id).single();
+        if (original.error) return { ok: false, message: describeError(original.error) };
+        return {
+          ok: original.data.title === title && original.data.status === "completed" && original.data.progress === 100,
+          message: "Der Status und die Identität der Originalaufgabe wurden nach zweimaligem Speichern geprüft.",
+        };
       },
     },
     {

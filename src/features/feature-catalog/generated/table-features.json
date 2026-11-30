@@ -4217,6 +4217,11 @@
       "area": "vorgaenge"
     },
     {
+      "id": "daily.briefing",
+      "name": "Tagesbriefing und Tageszettel",
+      "area": "termine"
+    },
+    {
       "id": "decisions.vote",
       "name": "Abstimmen",
       "area": "entscheidungen"
