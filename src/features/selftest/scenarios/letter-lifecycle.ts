@@ -161,9 +161,11 @@ export const letterLifecycleScenario: TestScenario = {
           decisions: [vote],
         }, context);
         const votedTarget = voted[0]?.target;
-        if (voted.length !== 1 || voted[0].id !== "decision:vote"
+        if (voted.length !== 1 || voted[0].id !== "decision:vote" || voted[0].type !== "Freigabe"
+          || voted[0].rank !== 5 || voted[0].title !== `Titel ${letterId}`
+          || voted[0].reason !== "Offene Freigabe · ohne geplanten Termin"
           || votedTarget?.kind !== "link" || votedTarget.href !== "/decisions?highlight=vote") {
-          fails.push("Brief-Freigabe führt nicht zum Abstimmen");
+          fails.push("Brief-Freigabe führt nicht als Freigabe zum Abstimmen");
         }
 
         const assigned = buildTodayPriorities({

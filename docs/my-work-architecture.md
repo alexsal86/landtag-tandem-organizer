@@ -310,12 +310,13 @@ Für Briefe und Pressemitteilungen gelten dieselben Zuständigkeits- und Rangreg
 Redaktionsbeiträge (`publicationStepKind` in `src/features/publishing/todaySteps.ts`): Eine
 Rückgabe (`revision_requested`) ist die Überarbeitung der anlegenden Person mit Rang 4 und
 ohne Frist, eine offene Freigabe (`pending_approval`) gehört nur Entscheidungsberechtigten
-und bleibt ohne geplanten Termin bei Rang 5. Bei Briefen erscheint die Freigabe nur, wenn der Brief dieser Person direkt zugewiesen ist
-und keine offene Freigabe-Entscheidung dazu läuft: Abgestimmt wird über die Entscheidung,
-während der Briefeditor nur den Status wechselt. Die Entscheidung bleibt deshalb die
-Empfehlung mit ihrem eigenen Ziel (`/decisions?highlight=<id>`), und der Brief bekommt
-keinen zweiten Eintrag. Zugewiesene Briefe führen auf `/letters/<id>`, Pressemitteilungen
-auf `/documents?tab=press&press=<id>` statt in die Unterschriftenmappe.
+und bleibt ohne geplanten Termin bei Rang 5. Bei Briefen erscheint die Freigabe nur, wenn der Brief dieser Person direkt zugewiesen ist.
+Läuft zu einem Brief eine Freigabe-Entscheidung, trägt deren Eintrag Brieftitel, Rang 5 und
+den Grund „Offene Freigabe · ohne geplanten Termin“, führt aber weiterhin auf die
+Entscheidung (`/decisions?highlight=<id>`), weil nur dort abgestimmt wird: Der Briefeditor
+wechselt bloß den Status und ließe die Entscheidung offen. Der Brief bekommt keinen zweiten
+Eintrag. Direkt zugewiesene Briefe führen auf `/letters/<id>`, Pressemitteilungen auf
+`/documents?tab=press&press=<id>` statt in die Unterschriftenmappe.
 
 Für die Nachbereitung gelten die bestehenden Büro-Rollenfreigaben. Die Entscheidungskarte prüft zusätzlich den aktiven Mandanten
 und Archivstatus der persönlichen offenen Voten.

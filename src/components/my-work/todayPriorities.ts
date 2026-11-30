@@ -378,6 +378,12 @@ export function buildTodayPriorities(sources: Sources, context: TaskContext): To
     for (const task of linked) actions.delete(`task:${task.id}`);
   }
 
+  // Brief-Freigaben werden über die Entscheidung abgestimmt. Der Entscheidungseintrag trägt
+  // trotzdem Titel und Rang der Freigabe, damit die Zeile wie eine Redaktionsfreigabe liest
+  // und das Ziel weiterhin zum Abstimmen führt.
+  const pendingLetters = new Map((sources.publications ?? [])
+    .filter(item => item.kind === "letter" && item.status === "pending_approval")
+    .map(item => [item.id, item]));
   const folderDecisions = new Map((sources.folder ?? []).filter(entry => entry.decisionId).map(entry => [entry.decisionId, entry]));
   for (const decision of sources.decisions ?? []) {
     if (!needsOwnDecision(decision)) continue;
@@ -389,6 +395,18 @@ export function buildTodayPriorities(sources: Sources, context: TaskContext): To
       && task.next_action === "Freigabe prüfen" && !isOnResubmission(task, now);
     const folder = folderDecisions.get(decision.id);
     const due = readPriorityDeadline(decision.response_deadline, "Antwortfrist", "berlin");
+    const letterApprovalId = letterApprovalLetterId(decision.description);
+    const letterApproval = letterApprovalId ? pendingLetters.get(letterApprovalId) : undefined;
+    if (letterApproval) {
+      merge({ id: `decision:${decision.id}`, source: decision.id,
+        title: publicationTitle(letterApproval), type: "Freigabe",
+        rank: due && due.day <= today ? 0 : 5, due, importance: decision.priority,
+        reason: due && due.day <= today ? deadlineReason(due, now) : "Offene Freigabe · ohne geplanten Termin",
+        action: "Entscheidung öffnen",
+        target: { kind: "link", href: buildSearchHref("decision", decision) } },
+      blocked ? `task:${task.id}` : undefined);
+      continue;
+    }
     merge({ id: `decision:${decision.id}`, source: decision.id, title: folder?.title ?? decision.title,
       type: folder || blocked ? "Freigabe" : "Entscheidung",
       rank: due && due.day <= today ? 0 : folder || blocked ? 1 : decision.priority ? 4 : 7,
@@ -413,8 +431,9 @@ export function buildTodayPriorities(sources: Sources, context: TaskContext): To
   // der anlegenden Person, eine offene Freigabe nur, wer sie entscheiden darf – bei Briefen
   // zusätzlich nur die zugewiesene prüfende Person oder eine offene Freigabe-Entscheidung.
   // Je Dokument ein Eintrag. Läuft zu einem Brief eine Freigabe-Entscheidung, bleibt sie
-  // die Empfehlung: Nur sie führt zum Abstimmen, während der Briefeditor bloß den Status
-  // ändert und die Entscheidung offen ließe. Der Brief bekommt dann keinen zweiten Eintrag.
+  // die Empfehlung (Rang 5, Brieftitel, Ziel Entscheidung): Nur sie führt zum Abstimmen,
+  // während der Briefeditor bloß den Status ändert und die Entscheidung offen ließe.
+  // Der Brief bekommt dann keinen zweiten Eintrag.
   const votedLetters = new Set<string>();
   for (const decision of sources.decisions ?? []) {
     if (!needsOwnDecision(decision)) continue;

@@ -75,13 +75,27 @@ describe("Briefe und Pressemitteilungen in „Heute zuerst“", () => {
     }, decider).map((entry) => entry.id)).toEqual(["decision:vote"]);
   });
 
-  it("lässt eine Brief-Freigabe bei der Entscheidung, weil nur sie zum Abstimmen führt", () => {
+  it("gibt dem Entscheidungseintrag Rang, Titel und Grund der Brief-Freigabe an und führt zum Abstimmen", () => {
     const entries = buildTodayPriorities({
       publications: [doc("letter", letterId, { status: "pending_approval" })],
       decisions: [vote()],
     }, decider);
     expect(entries.map((entry) => entry.id)).toEqual(["decision:vote"]);
+    expect(entries[0]).toMatchObject({
+      title: `Titel ${letterId}`, type: "Freigabe", rank: 5, group: "additional",
+      reason: "Offene Freigabe · ohne geplanten Termin", action: "Entscheidung öffnen",
+    });
+    expect(entries[0].due).toBeUndefined();
     expect(entries[0].target.kind === "link" && entries[0].target.href).toBe("/decisions?highlight=vote");
+  });
+
+  it("bleibt bei der allgemeinen Entscheidung, wenn der Brief nicht mehr auf Freigabe wartet", () => {
+    const entries = buildTodayPriorities({
+      publications: [doc("letter", letterId, { status: "revision_requested", created_by: "kollegin" })],
+      decisions: [vote()],
+    }, decider);
+    expect(entries.map((entry) => entry.id)).toEqual(["decision:vote"]);
+    expect(entries[0]).toMatchObject({ type: "Entscheidung", title: "Brief freigeben", reason: "Deine Antwort steht aus" });
   });
 
   it("lässt die Entscheidung stehen, wenn die Person sie nicht entscheiden darf", () => {
@@ -109,5 +123,6 @@ describe("Briefe und Pressemitteilungen in „Heute zuerst“", () => {
     }, decider);
     expect(entries.map((entry) => entry.id).sort()).toEqual(["decision:vote", "press:meldung"]);
     expect(entries.find((entry) => entry.id === "press:meldung")?.type).toBe("Überarbeitung");
+    expect(entries.find((entry) => entry.id === "decision:vote")?.type).toBe("Freigabe");
   });
 });
