@@ -50,6 +50,7 @@ export function DeputyFocusPanel({ appointmentId, className }: { appointmentId: 
           dashboard_dress_code: data.dashboard_dress_code,
           dashboard_key_points: readDashboardKeyPoints(data.dashboard_key_points),
           dashboard_contact_id: data.dashboard_contact_id,
+          departure_buffer_minutes: data.departure_buffer_minutes,
         },
         appointment: {
           title: data.title, start_time: data.start_time, end_time: data.end_time,

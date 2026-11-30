@@ -172,6 +172,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `appointments.requests` | `calendar.create-appointment` |
 | `appointments.briefing` | `tasks.create` |
 | `appointments.briefing` | `integration.ai-suggestions` |
+| `appointments.focus-templates` | `appointments.briefing` |
 | `appointments.briefing-live` | `appointments.briefing` |
 | `appointments.briefing-live` | `integration.transcription` |
 | `appointments.debrief` | `appointments.briefing` |

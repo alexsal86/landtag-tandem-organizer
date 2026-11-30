@@ -43,7 +43,6 @@ export function DeputyAppointmentDetails({ tenant, contactId, contribution, dres
     staleTime: 60_000,
   });
   const contactPending = !!contactId && contact.isPending;
-  const officePending = office.fetchStatus === "fetching" && office.isPending;
   const officeEmail = office.data?.wahlkreis_email?.trim() || office.data?.landtag_email;
   const action = contact.data
     ? focusContactAction(contact.data.phone, contact.data.email)
@@ -74,42 +73,45 @@ export function DeputyAppointmentDetails({ tenant, contactId, contribution, dres
     refetchInterval: 5 * 60_000,
   });
 
+  // Nur gefüllte Angaben rendern: keine „Kein Beitrag/keine Fahrtzeit“-Platzhalter.
+  const contributionText = contribution?.trim();
+  const hasContribution = !!contributionText || !!dressCode;
+  const hasWeather = showWeather && !!weather.data && Number.isFinite(weather.data.temperature);
+  const hasTravel = !!travel || !!route || hasWeather;
+
   return (
-    <dl className="grid grid-cols-1 gap-2 text-sm @min-[24rem]:grid-cols-3">
+    <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-2 text-sm">
       <div className={box}>
         <dt className="text-xs text-muted-foreground">Ansprechperson</dt>
         <dd className="break-words font-medium">
           {contactPending ? "Kontakt wird geladen …" : contact.isError ? "Kontakt nicht verfügbar" : contact.data?.name ?? "Eigenes Büro"}
         </dd>
         {contactRole && <dd className="break-words text-xs text-muted-foreground">{contactRole}</dd>}
-        {action ? <dd>
+        {action && <dd>
           <a href={action.href} aria-label={action.label} title={action.label}
             className="mt-1 inline-grid size-9 place-items-center rounded-full border border-border text-primary hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
             <ContactIcon aria-hidden="true" className="size-4" />
           </a>
-        </dd> : !contactPending && !officePending && !contact.isError && <dd className="text-xs text-muted-foreground">Keine Kontaktdaten hinterlegt</dd>}
+        </dd>}
       </div>
-      <div className={box}>
+      {hasContribution && <div className={box}>
         <dt className="text-xs text-muted-foreground">Dein Beitrag</dt>
-        <dd className="break-words font-medium">{contribution || "Kein Beitrag eingetragen"}</dd>
+        {contributionText && <dd className="break-words font-medium">{contributionText}</dd>}
         {dressCode && <dd className="mt-1 break-words text-xs text-muted-foreground">Dresscode: {dressCode}</dd>}
-      </div>
-      <div className={box}>
+      </div>}
+      {hasTravel && <div className={box}>
         <dt className="text-xs text-muted-foreground">Fahrt</dt>
-        <dd className="flex flex-wrap items-baseline gap-x-2 font-medium">
-          {travel ? `${travel} Min.` : "Keine Fahrtzeit eingetragen"}
+        {travel && <dd className="flex flex-wrap items-baseline gap-x-2 font-medium">
+          {travel} Min.
           {route && <a href={route} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-primary underline">
             <Navigation aria-hidden="true" className="size-3" />Route
           </a>}
-        </dd>
-        {showWeather && <dd className="mt-1 text-xs text-muted-foreground">
-          {weather.data && Number.isFinite(weather.data.temperature) ? (
-            <><span aria-hidden="true">{getWeatherIcon(weather.data.icon)}</span>{" "}
-              {weather.data.temperature} °C · {translateCondition(weather.data.condition)}</>
-          ) : addressPending || coordinates.isFetching || weather.isFetching
-            ? "Wetter wird geladen …" : "Aktuelles Wetter nicht verfügbar"}
         </dd>}
-      </div>
+        {hasWeather && <dd className="mt-1 text-xs text-muted-foreground">
+          <span aria-hidden="true">{getWeatherIcon(weather.data!.icon)}</span>{" "}
+          {weather.data!.temperature} °C · {translateCondition(weather.data!.condition)}
+        </dd>}
+      </div>}
     </dl>
   );
 }

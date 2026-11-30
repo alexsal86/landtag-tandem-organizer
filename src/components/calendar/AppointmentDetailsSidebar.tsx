@@ -70,6 +70,7 @@ export function AppointmentDetailsSidebar({
   const [isEditing, setIsEditing] = useState(false);
   const [focusEdits, setFocusEdits] = useState<DashboardFocusContent & {
     dashboard_contact_id?: string | null; dashboard_focus?: string | null; travel_minutes?: number | null;
+    departure_buffer_minutes?: number | null;
   }>({});
   const focusSettings = useQuery({
     queryKey: ["calendar-focus-settings", currentTenant?.id, appointment?.id],

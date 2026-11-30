@@ -31,7 +31,9 @@ export function pickFocusAppointment<T extends FocusAppointment>(appointments: T
   const next = candidates.filter(appointment => Date.parse(appointment.start_time) > current);
   const running = candidates.filter(appointment => Date.parse(appointment.start_time) <= current
     && Date.parse(appointment.end_time ?? "") > current).at(-1);
-  return { appointment: running ?? next[0], running: !!running, after: running ? next[0] : undefined };
+  // Der Anschlusstermin ist auch beim kommenden Termin bekannt (für Konflikte),
+  // angezeigt als „Danach“ wird er nur während eines laufenden Termins.
+  return { appointment: running ?? next[0], running: !!running, after: running ? next[0] : next[1] };
 }
 
 /* ------------------------------------------------------------------------- *
@@ -65,7 +67,7 @@ export interface FocusValue<T> {
 }
 
 /** Spalten der ausdrücklichen Fokus-Angaben am Termin; ein Select für alle Leser. */
-export const focusSettingsColumns = "dashboard_focus,travel_minutes,dashboard_contribution,dashboard_contact_id,dashboard_contribution_minutes,dashboard_dress_code,dashboard_key_points";
+export const focusSettingsColumns = "dashboard_focus,travel_minutes,dashboard_contribution,dashboard_contact_id,dashboard_contribution_minutes,dashboard_dress_code,dashboard_key_points,departure_buffer_minutes";
 
 /** Der Briefing-Datensatz, soweit der Fokus ihn liest. */
 export interface FocusPreparationData {
@@ -77,7 +79,7 @@ export interface FocusPreparationData {
 /** Felder des gemeinsamen Editors „Für den Abgeordneten“ – ausschließlich Spalten am Termin. */
 export const deputyFocusFields = [
   "dashboard_focus", "travel_minutes", "dashboard_contribution", "dashboard_contribution_minutes",
-  "dashboard_dress_code", "dashboard_key_points", "dashboard_contact_id",
+  "dashboard_dress_code", "dashboard_key_points", "dashboard_contact_id", "departure_buffer_minutes",
 ] as const;
 
 export type DeputyFocusData = Partial<{
@@ -88,6 +90,7 @@ export type DeputyFocusData = Partial<{
   dashboard_dress_code: string | null;
   dashboard_key_points: DashboardKeyPointEntry[] | null;
   dashboard_contact_id: string | null;
+  departure_buffer_minutes: number | null;
 }>;
 
 /**
@@ -110,7 +113,16 @@ export const dressCodeOptions = ["Sakko", "Sakko ohne Krawatte", "Anzug mit Kraw
 export const maxDashboardKeyPoints = 5;
 export const maxDashboardKeyPointLength = 160;
 export const maxTravelMinutes = 1440;
+/** Standard-Puffer vor der Abfahrt; pro Person in den Einstellungen änderbar. */
 export const departureBufferMinutes = 5;
+export const maxDepartureBufferMinutes = 60;
+
+/** Puffer aus einer Einstellung: ganze Minuten 0–60, sonst der Standard. */
+export function normalizeDepartureBuffer(value: unknown, fallback = departureBufferMinutes): number {
+  const minutes = typeof value === "number" ? value
+    : typeof value === "string" && value.trim() ? Number(value) : Number.NaN;
+  return Number.isInteger(minutes) && minutes >= 0 && minutes <= maxDepartureBufferMinutes ? minutes : fallback;
+}
 
 /**
  * Das Briefing speichert Kurzcodes seiner Auswahlliste, teils mit Altbeständen.
@@ -196,22 +208,38 @@ export function resolveFocusTravel(manual: unknown, preparation?: FocusPreparati
 }
 
 /** Abfahrt aus der aufgelösten Fahrtzeit: Start minus Fahrtzeit und Puffer. */
-export function departureFrom(start: string, travel: FocusValue<number | null>) {
+export function departureFrom(start: string, travel: FocusValue<number | null>, bufferMinutes = departureBufferMinutes) {
   const minutes = travel.value;
   const startMs = Date.parse(start);
   if (!minutes || !Number.isFinite(startMs)) return null;
-  return { travel: minutes, at: new Date(startMs - (minutes + departureBufferMinutes) * 60_000), source: travel.source };
+  const buffer = normalizeDepartureBuffer(bufferMinutes);
+  return { travel: minutes, at: new Date(startMs - (minutes + buffer) * 60_000), source: travel.source, buffer };
 }
 
 /** Abkürzung für Aufrufer, die nur die Rohwerte beider Quellen haben. */
-export function departureTime(start: string, minutes: number | null | undefined, legacy?: string) {
-  return departureFrom(start, resolveFocusTravel(minutes, { travel_time: legacy }));
+export function departureTime(start: string, minutes: number | null | undefined, legacy?: string, bufferMinutes?: number) {
+  return departureFrom(start, resolveFocusTravel(minutes, { travel_time: legacy }), bufferMinutes);
 }
 
 export function focusCountdown(time: string | Date, now: Date) {
   const minutes = Math.max(0, Math.ceil((new Date(time).getTime() - now.getTime()) / 60_000));
   if (minutes > 0 && berlinDayKey(time) !== berlinDayKey(now)) return null;
   return minutes;
+}
+
+/** Countdown bis zum Terminbeginn in verständlichen Einheiten; `null` wenn vorbei. */
+export function appointmentCountdownLabel(start: string | Date, now: Date): string | null {
+  const milliseconds = new Date(start).getTime() - now.getTime();
+  if (!Number.isFinite(milliseconds) || milliseconds <= 0) return null;
+  const minutes = Math.ceil(milliseconds / 60_000);
+  if (minutes < 60) return `in ${minutes} Min.`;
+  const hours = Math.floor(minutes / 60);
+  const restMinutes = minutes % 60;
+  if (minutes < 24 * 60) return restMinutes ? `in ${hours} Std. ${restMinutes} Min.` : `in ${hours} Std.`;
+  const days = Math.floor(minutes / (24 * 60));
+  const restHours = Math.round((minutes % (24 * 60)) / 60);
+  if (!restHours) return `in ${days} Tg.`;
+  return `in ${days} Tg. ${restHours} Std.`;
 }
 
 export function focusContactAction(phone?: string | null, email?: string | null) {

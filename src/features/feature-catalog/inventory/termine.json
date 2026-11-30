@@ -321,7 +321,7 @@
       "id": "appointments.briefing",
       "subarea": "Briefings",
       "name": "Terminbriefing erstellen",
-      "description": "Erstellt Kurz-, 7-Phasen- und Live-Briefings auf einem gemeinsamen preparation_data-Datensatz, erzeugt Folgeaufgaben und zeigt zur Freigabe vorgelegte Briefings mit bevorstehendem Termin in „Beim Abgeordneten“; vergangene Termine verlangen keine Handlung mehr. Im Dashboard für Abgeordnete erscheint bei Terminen ohne Briefing-Auftrag kein Hinweis darauf, weder in „Als Nächstes“ noch in „Dein Tag“. Der gemeinsame Editor „Für den Abgeordneten“ steht im Kurz- und im Langbriefing (Phase Briefing-Freigabe) und schreibt ausschließlich die Dashboard-Spalten des Termins; der preparation_data-Datensatz bleibt dafür unverändert und es entsteht kein zusätzlicher Datensatz. Der Editor schlägt dort Ansprechperson, Beitrag, Redezeit und Fahrtzeit aus verknüpften Kontakten und dem Briefing vor und überschreibt keine manuellen Angaben. Im Kurz- und Langbriefing lassen sich bis zu fünf Aussagen für „Das Wichtigste“ markieren; gespeichert werden nur Referenzen auf die Briefing-Aussage, der Text wird erst mit der Freigabe aus dem Briefing aufgelöst. Der gemeinsame Editor zeigt eine Live-Vorschau der Karte „Als Nächstes“ aus den aktuellen Eingaben; sie rendert dieselbe Komponente und dieselbe Ableitung wie das Dashboard und speichert nichts vor dem Speichern der Ansicht.",
+      "description": "Erstellt Kurz-, 7-Phasen- und Live-Briefings auf einem gemeinsamen preparation_data-Datensatz, erzeugt Folgeaufgaben und zeigt zur Freigabe vorgelegte Briefings mit bevorstehendem Termin in „Beim Abgeordneten“; vergangene Termine verlangen keine Handlung mehr. Im Dashboard für Abgeordnete erscheint bei Terminen ohne Briefing-Auftrag kein Hinweis darauf, weder in „Als Nächstes“ noch in „Dein Tag“. Der gemeinsame Editor „Für den Abgeordneten“ steht im Kurz- und im Langbriefing (Phase Briefing-Freigabe) und schreibt ausschließlich die Dashboard-Spalten des Termins; der preparation_data-Datensatz bleibt dafür unverändert und es entsteht kein zusätzlicher Datensatz. Der Editor schlägt dort Ansprechperson, Beitrag, Redezeit und Fahrtzeit aus verknüpften Kontakten und dem Briefing vor und überschreibt keine manuellen Angaben. Im Kurz- und Langbriefing lassen sich bis zu fünf Aussagen für „Das Wichtigste“ markieren; gespeichert werden nur Referenzen auf die Briefing-Aussage, der Text wird erst mit der Freigabe aus dem Briefing aufgelöst. Der gemeinsame Editor zeigt eine Live-Vorschau der Karte „Als Nächstes“ aus den aktuellen Eingaben; sie rendert dieselbe Komponente und dieselbe Ableitung wie das Dashboard und speichert nichts vor dem Speichern der Ansicht. Mandantenbezogene Terminvorlagen liefern Beitrag, Redezeit, Dresscode, Darstellungsmodus und Abfahrtspuffer; übernommene Werte landen im Entwurf und bleiben vor dem Speichern änderbar.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
@@ -386,6 +386,49 @@
         "docs/dossier-umsetzungsplan.md"
       ],
       "dependsOn": ["tasks.create", "integration.ai-suggestions"]
+    },
+    {
+      "id": "appointments.focus-templates",
+      "subarea": "Briefings",
+      "name": "Wiederverwendbare Terminvorlagen",
+      "description": "Mandantenbezogene Vorlagen für die Angaben „Für den Abgeordneten“: Beitrag, Redezeit, Dresscode, Darstellungsmodus und Abfahrtspuffer. Die Vorlagen werden im gemeinsamen Editor angeboten, übernehmen nur ihre gesetzten Felder in den Entwurf und lassen sich vor dem Speichern der Ansicht ändern; gespeichert wird ausschließlich am Termin, nie automatisch. Lesen dürfen alle Mitglieder, anlegen/ändern nur Mandanten-Admins (RLS). Bewusst eine eigene Tabelle statt appointment_preparation_templates, deren template_data den Briefingaufbau beschreibt.",
+      "category": "fachlich",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "ui",
+      "coverage": "selftest",
+      "testResult": "nicht-ausgefuehrt",
+      "evidence": [
+        "src/features/appointments/focusTemplates.ts",
+        "src/features/appointments/components/useFocusTemplates.ts",
+        "src/features/selftest/scenarios/appointment-briefing-lifecycle.ts"
+      ],
+      "routes": [
+        "/calendar",
+        "/appointment-preparation/:id"
+      ],
+      "components": [
+        "src/features/appointments/components/FocusTemplatePicker.tsx",
+        "src/features/appointments/components/DashboardFocusContentFields.tsx"
+      ],
+      "hooks": [
+        "src/features/appointments/components/useFocusTemplates.ts"
+      ],
+      "tables": [
+        "appointment_focus_templates",
+        "appointments"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter"
+      ],
+      "scenarios": [
+        "appointment-briefing-lifecycle"
+      ],
+      "unitTests": [
+        "src/features/appointments/focusTemplates.test.ts"
+      ],
+      "dependsOn": ["appointments.briefing"]
     },
     {
       "id": "appointments.briefing-live",

@@ -6,7 +6,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 
 ## Funktionen je Rolle
 
-### `abgeordneter` — 206 Funktionen
+### `abgeordneter` — 207 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -151,6 +151,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `calendar.invitations` — Termineinladungen und Kalendereinträge versenden
 - `appointments.requests` — Terminanfrage stellen und entscheiden
 - `appointments.briefing` — Terminbriefing erstellen
+- `appointments.focus-templates` — Wiederverwendbare Terminvorlagen
 - `appointments.briefing-live` — Live-Briefing und Nachbereitung
 - `appointments.debrief` — Nachbereitung und Büro-Feedback
 - `appointments.feedback` — Termin-Feedback erfassen
@@ -215,7 +216,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.global-question` — Globale Wissensfrage aus jedem Bereich
 - `knowledge.persons` — Wissenspersonen und Zuständigkeit
 
-### `bueroleitung` — 250 Funktionen
+### `bueroleitung` — 251 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -389,6 +390,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `calendar.invitations` — Termineinladungen und Kalendereinträge versenden
 - `appointments.requests` — Terminanfrage stellen und entscheiden
 - `appointments.briefing` — Terminbriefing erstellen
+- `appointments.focus-templates` — Wiederverwendbare Terminvorlagen
 - `appointments.briefing-live` — Live-Briefing und Nachbereitung
 - `appointments.debrief` — Nachbereitung und Büro-Feedback
 - `appointments.feedback` — Termin-Feedback erfassen
@@ -468,7 +470,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.persons` — Wissenspersonen und Zuständigkeit
 - `knowledge.management` — Wissensverwaltung
 
-### `mitarbeiter` — 211 Funktionen
+### `mitarbeiter` — 212 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -620,6 +622,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `calendar.invitations` — Termineinladungen und Kalendereinträge versenden
 - `appointments.requests` — Terminanfrage stellen und entscheiden
 - `appointments.briefing` — Terminbriefing erstellen
+- `appointments.focus-templates` — Wiederverwendbare Terminvorlagen
 - `appointments.briefing-live` — Live-Briefing und Nachbereitung
 - `appointments.debrief` — Nachbereitung und Büro-Feedback
 - `appointments.feedback` — Termin-Feedback erfassen
@@ -916,6 +919,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `appointments.briefing-live` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `appointments.debrief` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `superadmin` |
 | `appointments.feedback` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `system` |
+| `appointments.focus-templates` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `appointments.jour-fixe` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `appointments.preparation` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `appointments.requests` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |

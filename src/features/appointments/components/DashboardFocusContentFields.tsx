@@ -10,7 +10,9 @@ import {
 } from "@/features/appointments/dashboardFocus";
 import { isFocusTargetFilled, type FocusSuggestion } from "@/features/appointments/focusSuggestions";
 import { toggleBriefingKeyPoint, type BriefingStatement } from "@/features/appointments/briefingKeyPoints";
+import { useDepartureBuffer } from "@/features/appointments/departureBuffer";
 import { DeputyFocusPreview, type FocusPreviewAppointment } from "./DeputyFocusPreview";
+import { FocusTemplatePicker } from "./FocusTemplatePicker";
 import { DashboardContactField } from "./DashboardContactField";
 
 const selectClass = "h-9 w-full rounded-md border bg-background px-2";
@@ -119,6 +121,7 @@ export type DeputyFocusPatch = DashboardFocusContent & {
   dashboard_focus?: string | null;
   travel_minutes?: number | null;
   dashboard_contact_id?: string | null;
+  departure_buffer_minutes?: number | null;
 };
 
 /** Anzeigewerte dürfen roh aus der Datenbank kommen; der Editor normalisiert sie. */
@@ -149,6 +152,7 @@ export function DeputyFocusEditor({ value, onChange, onSave, saving = false, dir
   briefingReady?: boolean;
   preparation?: FocusPreparationData | null;
 }) {
+  const departureBuffer = useDepartureBuffer();
   const points = readDashboardKeyPoints(value?.dashboard_key_points);
   const content: DashboardFocusContent = {
     dashboard_contribution: value?.dashboard_contribution ?? null,
@@ -193,6 +197,7 @@ export function DeputyFocusEditor({ value, onChange, onSave, saving = false, dir
         </button>
       </CollapsibleTrigger>
       <CollapsibleContent className="space-y-4 border-t p-3">
+        <FocusTemplatePicker value={value} onApply={onChange} />
         {openSuggestions.length > 0 && <div className="space-y-2 rounded-lg border border-dashed bg-background p-3">
           <div>
             <p className="text-sm font-medium">Vorschläge aus Termin und Briefing</p>
@@ -212,7 +217,7 @@ export function DeputyFocusEditor({ value, onChange, onSave, saving = false, dir
             ))}
           </ul>
         </div>}
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-3">
           <label className="space-y-1 text-sm">
             <span>Darstellung in „Als Nächstes“</span>
             <select className={selectClass} value={value?.dashboard_focus ?? "auto"}
@@ -230,7 +235,20 @@ export function DeputyFocusEditor({ value, onChange, onSave, saving = false, dir
                 }
               }} />
             <span className="block text-xs text-muted-foreground">
-              Für die Abfahrt kommen 5 Minuten Puffer dazu; ohne Angabe gilt die Fahrtzeit aus dem Briefing.
+              Ohne Angabe gilt die Fahrtzeit aus dem Briefing.
+            </span>
+          </label>
+          <label className="space-y-1 text-sm">
+            <span>Abfahrtspuffer in Minuten</span>
+            <Input type="number" min={0} max={60} step={1} placeholder={`Standard: ${departureBuffer}`}
+              value={value?.departure_buffer_minutes ?? ""} onChange={event => {
+                const minutes = event.target.valueAsNumber;
+                if (event.target.value === "" || Number.isInteger(minutes) && minutes >= 0 && minutes <= 60) {
+                  onChange({ departure_buffer_minutes: event.target.value === "" ? null : minutes });
+                }
+              }} />
+            <span className="block text-xs text-muted-foreground">
+              Leer = persönlicher Standard ({departureBuffer} Min., änderbar in den Einstellungen).
             </span>
           </label>
         </div>

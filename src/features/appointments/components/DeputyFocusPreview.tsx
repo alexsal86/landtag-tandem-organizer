@@ -9,6 +9,7 @@ import { DeputyAppointmentDetails } from "@/components/my-work/DeputyAppointment
 import { DeputyFocusCardView } from "@/components/my-work/DeputyFocusCardView";
 import { readDashboardKeyPoints, type FocusPreparationData } from "@/features/appointments/dashboardFocus";
 import { buildFocusCardModel } from "@/features/appointments/focusCardModel";
+import { useDepartureBuffer } from "@/features/appointments/departureBuffer";
 import type { BriefingStatement } from "@/features/appointments/briefingKeyPoints";
 
 /** Rohwerte des Editors; Anzeigewerte dürfen unbekannt ankommen. */
@@ -20,6 +21,7 @@ export interface FocusPreviewValues {
   dashboard_key_points?: unknown;
   travel_minutes?: number | null;
   dashboard_contact_id?: string | null;
+  departure_buffer_minutes?: number | null;
 }
 
 export interface FocusPreviewAppointment {
@@ -40,6 +42,7 @@ export function DeputyFocusPreview({ value, appointment, briefingReady = false, 
 }) {
   const { currentTenant } = useTenant();
   const tenant = currentTenant?.id;
+  const bufferMinutes = useDepartureBuffer();
   const now = new Date();
   const start = Date.parse(appointment.start_time);
   const blocked = !!appointment.is_all_day || appointment.category === "blocked" || appointment.category === "birthday";
@@ -56,12 +59,14 @@ export function DeputyFocusPreview({ value, appointment, briefingReady = false, 
     now,
     running: false,
     ready: briefingReady,
+    bufferMinutes,
     settings: {
       dashboard_focus: value?.dashboard_focus ?? null,
       dashboard_contribution: value?.dashboard_contribution ?? null,
       dashboard_contribution_minutes: value?.dashboard_contribution_minutes ?? null,
       dashboard_dress_code: typeof value?.dashboard_dress_code === "string" ? value.dashboard_dress_code : null,
       travel_minutes: value?.travel_minutes ?? null,
+      departure_buffer_minutes: value?.departure_buffer_minutes ?? null,
       dashboard_key_points: readDashboardKeyPoints(value?.dashboard_key_points),
     },
     preparation: briefingReady ? preparation : null,
@@ -89,7 +94,10 @@ export function DeputyFocusPreview({ value, appointment, briefingReady = false, 
           departure={model.departure}
           due={model.due}
           imminent={model.imminent}
-          minutesUntilStart={model.minutesUntilStart}
+          overdueMinutes={model.overdueMinutes}
+          bufferMinutes={model.bufferMinutes}
+          countdown={model.countdown}
+          conflict={model.conflict}
           route={null}
           points={model.points}
           memory={[]}

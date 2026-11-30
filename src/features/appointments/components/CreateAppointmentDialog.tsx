@@ -56,6 +56,7 @@ export const CreateAppointmentDialog = ({ open, onOpenChange }: CreateAppointmen
   const hook = useCreateAppointment(open, onOpenChange);
   const dashboardFocus = hook.form.watch("dashboard_focus");
   const travelMinutes = hook.form.watch("travel_minutes");
+  const departureBufferValue = hook.form.watch("departure_buffer_minutes");
   const dashboardContactId = hook.form.watch("dashboard_contact_id");
   const dashboardContent = hook.form.watch("dashboard_content");
   const previewStartDate = hook.form.watch("start_date");
@@ -116,6 +117,7 @@ export const CreateAppointmentDialog = ({ open, onOpenChange }: CreateAppointmen
                         dashboard_focus: dashboardFocus,
                         travel_minutes: travelMinutes ?? null,
                         dashboard_contact_id: dashboardContactId ?? null,
+                        departure_buffer_minutes: departureBufferValue ?? null,
                       }}
                       suggestions={focusProposals}
                       appointment={previewStart && !Number.isNaN(previewStart.getTime()) ? {
@@ -123,12 +125,13 @@ export const CreateAppointmentDialog = ({ open, onOpenChange }: CreateAppointmen
                         location: previewLocation || null, category: previewCategory || null, is_all_day: false,
                       } : null}
                       onChange={patch => {
-                        const { dashboard_focus, travel_minutes, dashboard_contact_id, ...content } = patch;
+                        const { dashboard_focus, travel_minutes, dashboard_contact_id, departure_buffer_minutes, ...content } = patch;
                         if (Object.keys(content).length > 0) {
                           hook.form.setValue("dashboard_content", { ...field.value, ...content } as typeof field.value, { shouldDirty: true });
                         }
                         if ("dashboard_focus" in patch) hook.form.setValue("dashboard_focus", (dashboard_focus ?? "auto") as (typeof focusModes)[number], { shouldDirty: true });
                         if ("travel_minutes" in patch) hook.form.setValue("travel_minutes", travel_minutes ?? undefined, { shouldDirty: true });
+                        if ("departure_buffer_minutes" in patch) hook.form.setValue("departure_buffer_minutes", departure_buffer_minutes ?? undefined, { shouldDirty: true });
                         if ("dashboard_contact_id" in patch) hook.form.setValue("dashboard_contact_id", dashboard_contact_id ?? null, { shouldDirty: true });
                       }}
                     />

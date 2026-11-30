@@ -2,13 +2,13 @@
 
 _Auto-generiert mit `npm run update:feature-catalog` aus den Fremdschlüsseln in `src/integrations/supabase/types.ts`. Nicht von Hand bearbeiten._
 
-375 Tabellen, 522 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
+376 Tabellen, 523 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
 
 ## Zentrale Tabellen
 
 Tabellen mit mindestens drei eingehenden Verweisen.
 
-### `tenants` — 156 eingehende Verweise
+### `tenants` — 157 eingehende Verweise
 
 | Von | Spalte |
 |---|---|
@@ -19,6 +19,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `appointment_categories` | `tenant_id` |
 | `appointment_feedback` | `tenant_id` |
 | `appointment_feedback_settings` | `tenant_id` |
+| `appointment_focus_templates` | `tenant_id` |
 | `appointment_locations` | `tenant_id` |
 | `appointment_polls` | `tenant_id` |
 | `appointment_preparation_templates` | `tenant_id` |
@@ -669,6 +670,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `appointment_feedback` | `external_event_id` | `external_events` |
 | `appointment_feedback` | `tenant_id` | `tenants` |
 | `appointment_feedback_settings` | `tenant_id` | `tenants` |
+| `appointment_focus_templates` | `tenant_id` | `tenants` |
 | `appointment_guests` | `appointment_id` | `appointments` |
 | `appointment_locations` | `tenant_id` | `tenants` |
 | `appointment_polls` | `confirmed_appointment_id` | `appointments` |

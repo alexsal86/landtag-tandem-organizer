@@ -17,6 +17,7 @@ import {
   departureFrom, focusSettingsColumns, pickFocusAppointment, resolveFocusTravel,
 } from "@/features/appointments/dashboardFocus";
 import { buildFocusCardModel } from "@/features/appointments/focusCardModel";
+import { useDepartureBuffer } from "@/features/appointments/departureBuffer";
 import { berlinDayKey } from "@/utils/berlinDate";
 import { stripHtml } from "@/utils/textDiff";
 
@@ -88,6 +89,7 @@ function FocusCard({ appointment, now, running, after, tenant, briefingStatus, i
   briefingStatus?: string; internal: boolean; description?: string | null; contactId?: string | null; draftKey?: string; afterStatus?: string; afterInternal: boolean;
 }) {
   const id = appointment.id;
+  const bufferMinutes = useDepartureBuffer();
   const approved = briefingStatus === "approved" || briefingStatus === "completed";
   const details = useQuery({
     queryKey: ["appointment-briefing", "dashboard-focus", tenant, id, approved],
@@ -126,11 +128,31 @@ function FocusCard({ appointment, now, running, after, tenant, briefingStatus, i
   const compact = ready ? mergeLegacy(pd) : undefined;
   const briefingPoints = [...new Set([compact?.compact_goal, compact?.compact_positions, compact?.compact_facts]
     .flatMap(value => text(value).split("\n")).map(value => value.replace(/^[-•*]\s*/, "").trim()).filter(Boolean))].slice(0, 3);
+  const afterTravel = useQuery({
+    queryKey: ["appointment-briefing", "dashboard-focus-travel", tenant, after?.id, afterStatus],
+    enabled: !!after && afterInternal,
+    queryFn: async () => {
+      const [settings, prep] = await Promise.all([
+        supabase.from("appointments").select("travel_minutes").eq("tenant_id", tenant).eq("id", after!.id).maybeSingle(),
+        ["approved", "completed"].includes(afterStatus ?? "")
+          ? supabase.from("appointment_preparations").select("preparation_data").eq("tenant_id", tenant).eq("appointment_id", after!.id)
+            .eq("is_archived", false).order("updated_at", { ascending: false }).limit(1).maybeSingle()
+          : null,
+      ]);
+      return { calendar: settings.data, briefing: prep?.data?.preparation_data as PreparationData | null };
+    },
+  });
   const model = buildFocusCardModel({
-    appointment, now, running, ready, briefingPoints,
+    appointment, now, running, ready, briefingPoints, bufferMinutes,
     settings: info?.settings,
     preparation: info?.prep?.preparation_data as PreparationData | null | undefined,
     resolveRef: ref => resolveBriefingKeyPoint(ref, pd),
+    next: after ? {
+      start_time: after.start_time,
+      end_time: after.end_time,
+      travel_minutes: afterTravel.data?.calendar?.travel_minutes ?? null,
+      bufferMinutes,
+    } : null,
   });
   const briefing = dashboardBriefingState(briefingStatus, !!info?.prep, { hideNotRequested: true });
   const calendar = `/calendar?date=${berlinDayKey(appointment.start_time)}&highlight=${encodeURIComponent(internal ? id : `external-${id.replace(/^external-/, "")}`)}`;
@@ -147,21 +169,7 @@ function FocusCard({ appointment, now, running, after, tenant, briefingStatus, i
     },
   });
   const route = destination ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address.data || destination)}` : null;
-  const afterTravel = useQuery({
-    queryKey: ["appointment-briefing", "dashboard-focus-travel", tenant, after?.id, afterStatus],
-    enabled: running && !!after && afterInternal,
-    queryFn: async () => {
-      const [settings, prep] = await Promise.all([
-        supabase.from("appointments").select("travel_minutes").eq("tenant_id", tenant).eq("id", after!.id).maybeSingle(),
-        ["approved", "completed"].includes(afterStatus ?? "")
-          ? supabase.from("appointment_preparations").select("preparation_data").eq("tenant_id", tenant).eq("appointment_id", after!.id)
-            .eq("is_archived", false).order("updated_at", { ascending: false }).limit(1).maybeSingle()
-          : null,
-      ]);
-      return { calendar: settings.data, briefing: prep?.data?.preparation_data as PreparationData | null };
-    },
-  });
-  const afterDeparture = after && afterTravel.data
+  const afterDeparture = running && after && afterTravel.data
     ? departureFrom(after.start_time, resolveFocusTravel(afterTravel.data.calendar?.travel_minutes, afterTravel.data.briefing))
     : null;
   const wordCount = compact ? Object.entries(compact).filter(([key]) => key !== "compact_debrief")
@@ -186,7 +194,10 @@ function FocusCard({ appointment, now, running, after, tenant, briefingStatus, i
     departure={model.departure}
     due={model.due}
     imminent={model.imminent}
-    minutesUntilStart={model.minutesUntilStart}
+    overdueMinutes={model.overdueMinutes}
+    bufferMinutes={model.bufferMinutes}
+    countdown={model.countdown}
+    conflict={model.conflict}
     route={route}
     points={model.points}
     memory={memory}

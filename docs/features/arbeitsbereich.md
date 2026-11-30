@@ -60,7 +60,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 | Szenario | Titel | deklarierte Tabellen | deklarierte Prüfungen | letzter Lauf |
 |---|---|---:|---:|---|
-| `appointment-briefing-lifecycle` | Briefing-Lifecycle (vergeben → Aufgabe → vorlegen → freigeben) | 3 | 12 | — |
+| `appointment-briefing-lifecycle` | Briefing-Lifecycle (vergeben → Aufgabe → vorlegen → freigeben) | 3 | 14 | — |
 | `case-item-lifecycle` | Vorgangs-Lifecycle (Am Zug → Schritt → Wiedervorlage → Entscheidung → Tageszettel → Abschluss) | 10 | 9 | — |
 | `day-slip-lifecycle` | Tageszettel-Lifecycle (Links → Neuladen → Übernahme auf Folgetag) | 3 | 15 | — |
 | `decision-lifecycle` | Entscheidungs-Lifecycle (active → open → archived) | 13 | 21 | — |
@@ -89,6 +89,8 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `appointment-briefing-lifecycle` | `appointment-deputy-focus-editor` | Editor „Für den Abgeordneten“: nur geänderte Terminfelder, kein zweiter Datensatz | logic | — |
 | `appointment-briefing-lifecycle` | `appointment-briefing-key-points` | Das Wichtigste: Markierungen als Referenz, Freigabe entscheidet | logic | — |
 | `appointment-briefing-lifecycle` | `appointment-focus-preview` | Vorschau: dieselbe Karte und Ableitung wie „Als Nächstes“, ohne Speichern | logic | — |
+| `appointment-briefing-lifecycle` | `appointment-focus-timing` | Fokuszeit: Countdown, Puffer, überfällige Abfahrt und Anschlusskonflikte | logic | — |
+| `appointment-briefing-lifecycle` | `appointment-focus-templates` | Terminvorlagen: mandantenbezogen, übernehmbar und vor dem Speichern änderbar | logic | — |
 | `appointment-briefing-lifecycle` | `appointment-focus-suggestions` | Vorschläge: eindeutige Quellen, keine Überschreibung | logic | — |
 | `appointment-briefing-lifecycle` | `appointment-dashboard-focus` | Termin-Fokus: Größe, Abfahrt und laufender Termin | logic | — |
 | `appointment-briefing-lifecycle` | `office-debrief-inbox` | Nachbereitung: Zusagen priorisieren und Quelle anzeigen | logic | — |
@@ -359,6 +361,8 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 10. Vorschläge nennen ihre Quelle und überschreiben keine manuellen Angaben
 11. Markierungen für „Das Wichtigste“ sind Referenzen, auf fünf begrenzt und erst mit der Freigabe sichtbar
 12. Die Live-Vorschau nutzt dieselbe Karte und Ableitung wie „Als Nächstes“ und speichert nichts
+13. Countdown, Abfahrtspuffer, überfällige Abfahrt und Anschlusskonflikte folgen einer Regel
+14. Terminvorlagen übernehmen nur gesetzte Werte und bleiben vor dem Speichern änderbar
 
 ### `case-item-lifecycle`
 
@@ -490,7 +494,7 @@ Keine Prüfungen deklariert.
 ## Funktionsdetails
 
 ### `mywork.dashboard` — Meine Arbeit – Dashboard
-Aggregiert Fristen, Termine, Aufgaben, Entscheidungen und Jour-fixe-Hinweise auf einer Arbeitsfläche; Kennzahlen kommen aus get_dashboard_data und get_my_work_counts. Die ausführliche Terminansicht für Abgeordnete zeigt Beitrag, Fahrtzeit mit Route und aktuellem Wetter am auflösbaren Terminort sowie die Ansprechperson. Ohne ausgewählten Kontakt verwendet sie die Absenderdaten des eigenen Büros. Die Telefonnummer hat Vorrang vor der E-Mail-Adresse. Die ausführliche Karte zeigt die Ansprechperson mit Position und Kontakt-Icon links, Beitrag und Dresscode mittig und Fahrt mit Wetter rechts. Der Beitrag mit Dauer erscheint auch hinter dem Ort. Markierte Stichpunkte stehen unter „Das Wichtigste“; bei älteren Terminen ohne eigene Liste können freigegebene Briefing-Stichpunkte erscheinen. Im Briefing markierte Aussagen werden als Referenz aufgelöst und erscheinen erst mit der Freigabe; der Text wird nicht in die Dashboard-Spalte kopiert. Fahrtzeit und Dresscode löst der Fokus an einer Stelle auf: Eine Angabe am Termin im Kalender hat Vorrang, ohne sie gilt der Wert aus dem freigegebenen Briefing; die Briefing-Auswahl wird dabei auf den Wortschatz des Kalenders abgebildet und gespeicherte Werte bleiben unverändert. Bewusst ausgeblendete Stichpunkte bleiben ausgeblendet und werden nie durch Briefing-Inhalte ersetzt, eine gesetzte leere Liste blendet die Ableitung ebenfalls aus. Die Karte „Als Nächstes“ wird aus einer gemeinsamen Komponente und Ableitung gerendert, die auch die Live-Vorschau im Editor „Für den Abgeordneten“ nutzt; die Vorschau zeigt die aktuellen Eingaben und speichert nichts.
+Aggregiert Fristen, Termine, Aufgaben, Entscheidungen und Jour-fixe-Hinweise auf einer Arbeitsfläche; Kennzahlen kommen aus get_dashboard_data und get_my_work_counts. Die ausführliche Terminansicht für Abgeordnete zeigt Beitrag, Fahrtzeit mit Route und aktuellem Wetter am auflösbaren Terminort sowie die Ansprechperson. Ohne ausgewählten Kontakt verwendet sie die Absenderdaten des eigenen Büros. Die Telefonnummer hat Vorrang vor der E-Mail-Adresse. Die ausführliche Karte zeigt die Ansprechperson mit Position und Kontakt-Icon links, Beitrag und Dresscode mittig und Fahrt mit Wetter rechts. Der Beitrag mit Dauer erscheint auch hinter dem Ort. Markierte Stichpunkte stehen unter „Das Wichtigste“; bei älteren Terminen ohne eigene Liste können freigegebene Briefing-Stichpunkte erscheinen. Im Briefing markierte Aussagen werden als Referenz aufgelöst und erscheinen erst mit der Freigabe; der Text wird nicht in die Dashboard-Spalte kopiert. Fahrtzeit und Dresscode löst der Fokus an einer Stelle auf: Eine Angabe am Termin im Kalender hat Vorrang, ohne sie gilt der Wert aus dem freigegebenen Briefing; die Briefing-Auswahl wird dabei auf den Wortschatz des Kalenders abgebildet und gespeicherte Werte bleiben unverändert. Bewusst ausgeblendete Stichpunkte bleiben ausgeblendet und werden nie durch Briefing-Inhalte ersetzt, eine gesetzte leere Liste blendet die Ableitung ebenfalls aus. Die Karte „Als Nächstes“ wird aus einer gemeinsamen Komponente und Ableitung gerendert, die auch die Live-Vorschau im Editor „Für den Abgeordneten“ nutzt; die Vorschau zeigt die aktuellen Eingaben und speichert nichts. Die Karte zeigt zuerst Status, Beginn und Countdown, dann Termin und Abfahrt; genau eine Hauptaktion richtet sich nach der Zeit (Route beim Losfahren, sonst Briefing). Fahrtzeit und Beitrag erscheinen je nach Ansicht nur einmal, fehlende Angaben erzeugen keine leeren Platzhalter. Der Abfahrtspuffer ist eine persönliche Einstellung (Standard 5, 0–60 Min.); eine überschrittene Abfahrt wird als überfällig ausgewiesen und Konflikte mit dem Anschlusstermin (Überschneidung oder zu späte Abfahrt) werden benannt.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -520,6 +524,7 @@ Aggregiert Fristen, Termine, Aufgaben, Entscheidungen und Jour-fixe-Hinweise auf
 - src/hooks/useDashboardData.ts
 - src/features/appointments/dashboardFocus.ts
 - src/features/appointments/focusCardModel.ts
+- src/features/appointments/departureBuffer.ts
 
 **Bekannte Einschränkungen**
 
@@ -1305,7 +1310,7 @@ Die öffentliche Kontoerstellung und ihr Administrationsschalter wurden entfernt
 - Keine.
 
 ### `profile.edit` — Eigenes Profil bearbeiten
-Ändert Profildaten, Benachrichtigungspräferenzen und persönliche Anzeigeeinstellungen.
+Ändert Profildaten, Benachrichtigungspräferenzen und persönliche Anzeigeeinstellungen, einschließlich des Abfahrtspuffers für den Termin-Fokus (0–60 Minuten, Standard 5).
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -1314,9 +1319,9 @@ Die öffentliche Kontoerstellung und ihr Administrationsschalter wurden entfernt
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
 - **Routen:** `/profile/edit`, `/profile-edit`
-- **Frontend-Komponenten:** `src/pages/EditProfile.tsx`
+- **Frontend-Komponenten:** `src/pages/EditProfile.tsx`, `src/components/settings/AppointmentFocusPreferencesCard.tsx`
 - **Services:** —
-- **Hooks:** `src/hooks/useUserPreference.ts`, `src/hooks/useCurrentProfileId.ts`
+- **Hooks:** `src/hooks/useUserPreference.ts`, `src/hooks/useCurrentProfileId.ts`, `src/features/appointments/departureBuffer.ts`
 - **Edge Functions:** —
 - **Datenbankfunktionen:** `create_user_status`
 - **Tabellen:** `profiles`, `user_preferences`, `user_notification_settings`

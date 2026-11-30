@@ -10,6 +10,7 @@ import { focusSuggestions } from "@/features/appointments/focusSuggestions";
 import { briefingStatements, resolveBriefingKeyPoint, toggleBriefingKeyPoint } from "@/features/appointments/briefingKeyPoints";
 import { departureFrom } from "@/features/appointments/dashboardFocus";
 import { buildFocusCardModel } from "@/features/appointments/focusCardModel";
+import { focusTemplateNameError, focusTemplatePatch, focusTemplateValues } from "@/features/appointments/focusTemplates";
 import { visibleSentChanges } from "@/features/appointments/change-alerts/sentChangeVisibility";
 import { preparationChangeLabel, preparationChanges } from "@/features/appointments/change-alerts/preparationChanges";
 import { debriefDuration, debriefNeed, debriefReceivedAt, debriefSourceLabel, debriefWaitingDays, needsPromisePreparation, sortDebriefReports } from "@/features/appointments/briefing/officeDebriefInbox";
@@ -36,7 +37,7 @@ export const appointmentBriefingLifecycleScenario: TestScenario = {
   touches: ["appointments", "tasks", "appointment_change_alerts"],
   features: ["appointments", "tasks"],
   requiredRoles: ["abgeordneter", "bueroleitung"],
-  checks: ["Regeln für Freigabe und Fristvorschlag", "Aufgabe entsteht beim Vergeben", "Ball wechselt bei Vorlage", "Freigabe erledigt Aufgabe", "Kein Briefing schließt Aufgabe", "Bevorstehende Termine behalten einen der sieben sichtbaren Plätze vor älteren Wiedervorlagen", "Entscheidung, Aufgabe, Vorbereitung und Zusage mit gleicher Frist werden gleich eingeordnet", "Kalenderangabe vor Briefing; ausgeblendete Stichpunkte bleiben ausgeblendet", "Der Editor „Für den Abgeordneten“ schreibt nur geänderte Terminfelder", "Vorschläge nennen ihre Quelle und überschreiben keine manuellen Angaben", "Markierungen für „Das Wichtigste“ sind Referenzen, auf fünf begrenzt und erst mit der Freigabe sichtbar", "Die Live-Vorschau nutzt dieselbe Karte und Ableitung wie „Als Nächstes“ und speichert nichts"],
+  checks: ["Regeln für Freigabe und Fristvorschlag", "Aufgabe entsteht beim Vergeben", "Ball wechselt bei Vorlage", "Freigabe erledigt Aufgabe", "Kein Briefing schließt Aufgabe", "Bevorstehende Termine behalten einen der sieben sichtbaren Plätze vor älteren Wiedervorlagen", "Entscheidung, Aufgabe, Vorbereitung und Zusage mit gleicher Frist werden gleich eingeordnet", "Kalenderangabe vor Briefing; ausgeblendete Stichpunkte bleiben ausgeblendet", "Der Editor „Für den Abgeordneten“ schreibt nur geänderte Terminfelder", "Vorschläge nennen ihre Quelle und überschreiben keine manuellen Angaben", "Markierungen für „Das Wichtigste“ sind Referenzen, auf fünf begrenzt und erst mit der Freigabe sichtbar", "Die Live-Vorschau nutzt dieselbe Karte und Ableitung wie „Als Nächstes“ und speichert nichts", "Countdown, Abfahrtspuffer, überfällige Abfahrt und Anschlusskonflikte folgen einer Regel", "Terminvorlagen übernehmen nur gesetzte Werte und bleiben vor dem Speichern änderbar"],
   limitations: ["Bedienung von Kalender- und Jour-Fixe-Oberfläche wird nicht geprüft."],
   writes: [
     { table: "appointments", columns: ["title", "tenant_id", "user_id", "start_time", "end_time"] },
@@ -323,6 +324,68 @@ export const appointmentBriefingLifecycleScenario: TestScenario = {
         return { ok: checks.every(Boolean), message: checks.every(Boolean)
           ? "Vorschau und Dashboard leiten Modus, Status, Abfahrt, Beitrag, Dresscode und Stichpunkte gleich ab; die Vorschau speichert nichts."
           : "Die Vorschau weicht von der Dashboard-Ableitung ab oder würde Werte schreiben." };
+      },
+    },
+    {
+      id: "appointment-focus-timing", label: "Fokuszeit: Countdown, Puffer, überfällige Abfahrt und Anschlusskonflikte", kind: "logic",
+      run: async () => {
+        const now = new Date("2026-11-30T09:00:00.000Z");
+        const appointment = {
+          id: "a", title: "Ausschuss", start_time: "2026-11-30T11:00:00.000Z",
+          end_time: "2026-11-30T12:30:00.000Z", is_all_day: false, category: "extern",
+        };
+        const base = { appointment, now, running: false, settings: { travel_minutes: 30 } };
+        const buffered = buildFocusCardModel({ ...base, bufferMinutes: 12 });
+        const overdue = buildFocusCardModel({ ...base, now: new Date("2026-11-30T10:30:00.000Z") });
+        const overlap = buildFocusCardModel({ ...base, next: { start_time: "2026-11-30T12:00:00.000Z" } });
+        const tooLate = buildFocusCardModel({ ...base, next: { start_time: "2026-11-30T13:00:00.000Z", travel_minutes: 30 } });
+        const quiet = buildFocusCardModel({ ...base, next: { start_time: "2026-11-30T14:00:00.000Z", travel_minutes: 30 } });
+        const checks = [
+          buffered.departure?.at.toISOString() === "2026-11-30T10:18:00.000Z" && buffered.bufferMinutes === 12,
+          buffered.countdown === "in 2 Std.",
+          overdue.status === "Abfahrt überfällig" && overdue.overdueMinutes === 5,
+          overlap.conflict?.kind === "overlap" && overlap.conflict.minutes === 30,
+          tooLate.conflict?.kind === "departure" && tooLate.conflict.minutes === 5,
+          quiet.conflict === null,
+        ];
+        return { ok: checks.every(Boolean), message: checks.every(Boolean)
+          ? "Countdown, Puffer, überfällige Abfahrt und Anschlusskonflikte folgen derselben Regel wie die Dashboard-Karte."
+          : "Fokuszeit weicht ab: Puffer, Countdown, Überfälligkeit oder Konflikt stimmen nicht." };
+      },
+    },
+    {
+      id: "appointment-focus-templates", label: "Terminvorlagen: mandantenbezogen, übernehmbar und vor dem Speichern änderbar", kind: "logic",
+      run: async () => {
+        const template = {
+          id: "t1", name: "Grußwort", dashboard_contribution: "Grußwort", dashboard_contribution_minutes: 10,
+          dashboard_dress_code: "Sakko", dashboard_focus: "compact", departure_buffer_minutes: 0,
+        };
+        const patch = focusTemplatePatch(template);
+        const draft = { dashboard_contribution: "Impuls", travel_minutes: 30 };
+        const applied = { ...draft, ...patch };
+        const edited = { ...applied, dashboard_contribution: "Eigener Text" };
+        const now = new Date("2026-11-30T09:00:00.000Z");
+        const appointment = {
+          id: "a", title: "Ausschuss", start_time: "2026-11-30T11:00:00.000Z",
+          end_time: "2026-11-30T12:30:00.000Z", is_all_day: false, category: "extern",
+        };
+        const buffered = buildFocusCardModel({
+          appointment, now, running: false, bufferMinutes: 5,
+          settings: { travel_minutes: 30, departure_buffer_minutes: 15 },
+        });
+        const checks = [
+          Object.keys(patch).sort().join(",") === "dashboard_contribution,dashboard_contribution_minutes,dashboard_dress_code,dashboard_focus,departure_buffer_minutes",
+          patch.departure_buffer_minutes === 0,
+          applied.dashboard_contribution === "Grußwort" && applied.dashboard_contribution_minutes === 10,
+          edited.dashboard_contribution === "Eigener Text" && patch.dashboard_contribution === "Grußwort",
+          !("dashboard_key_points" in patch) && !("travel_minutes" in patch),
+          Object.keys(focusTemplateValues({ dashboard_contribution_minutes: 10 })).length === 0,
+          focusTemplateNameError("") !== null && focusTemplateNameError("Grußwort") === null,
+          buffered.bufferMinutes === 15 && buffered.departure?.at.toISOString() === "2026-11-30T10:15:00.000Z",
+        ];
+        return { ok: checks.every(Boolean), message: checks.every(Boolean)
+          ? "Vorlagen übernehmen nur ihre gesetzten Werte, bleiben bis zum Speichern änderbar und der Termin-Puffer hat Vorrang vor dem persönlichen Standard."
+          : "Vorlagen überschreiben Unbeteiligtes, sind nicht mehr änderbar oder der Termin-Puffer wird ignoriert." };
       },
     },
     {

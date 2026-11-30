@@ -51,6 +51,7 @@ const appointmentSchema = z.object({
     })).max(maxDashboardKeyPoints).nullable().optional(),
   }).optional(),
   travel_minutes: z.number().int().min(1).max(1440).optional(),
+  departure_buffer_minutes: z.number().int().min(0).max(60).optional(),
   is_all_day: z.boolean().default(false),
 }).refine((data) => {
   if (data.is_all_day) { return new Date(data.end_date || data.start_date) >= new Date(data.start_date); }
@@ -97,6 +98,7 @@ function mapCreateAppointmentPayload(
     ...(values.dashboard_focus !== "auto" ? { dashboard_focus: values.dashboard_focus } : {}),
     ...values.dashboard_content,
     ...(values.travel_minutes ? { travel_minutes: values.travel_minutes } : {}),
+    ...(values.departure_buffer_minutes != null ? { departure_buffer_minutes: values.departure_buffer_minutes } : {}),
     user_id: userId,
     tenant_id: tenantId,
     is_all_day: values.is_all_day,

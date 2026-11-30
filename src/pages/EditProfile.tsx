@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { SidebarPreferencesCard } from "@/components/settings/SidebarPreferencesCard";
+import { AppointmentFocusPreferencesCard } from "@/components/settings/AppointmentFocusPreferencesCard";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Save, User, Upload } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -402,6 +403,7 @@ export function EditProfile() {
             </Card>
 
               <SidebarPreferencesCard />
+              <AppointmentFocusPreferencesCard />
           </div>
 
             {/* Sidebar */}

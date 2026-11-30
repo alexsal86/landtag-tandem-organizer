@@ -115,6 +115,13 @@
       "area": "termine"
     }
   ],
+  "appointment_focus_templates": [
+    {
+      "id": "appointments.focus-templates",
+      "name": "Wiederverwendbare Terminvorlagen",
+      "area": "termine"
+    }
+  ],
   "appointment_guests": [
     {
       "id": "calendar.guests",
@@ -289,6 +296,11 @@
     {
       "id": "appointments.briefing",
       "name": "Terminbriefing erstellen",
+      "area": "termine"
+    },
+    {
+      "id": "appointments.focus-templates",
+      "name": "Wiederverwendbare Terminvorlagen",
       "area": "termine"
     },
     {

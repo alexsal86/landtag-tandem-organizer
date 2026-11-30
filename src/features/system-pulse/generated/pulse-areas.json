@@ -308,7 +308,9 @@
             "Der Editor „Für den Abgeordneten“ schreibt nur geänderte Terminfelder",
             "Vorschläge nennen ihre Quelle und überschreiben keine manuellen Angaben",
             "Markierungen für „Das Wichtigste“ sind Referenzen, auf fünf begrenzt und erst mit der Freigabe sichtbar",
-            "Die Live-Vorschau nutzt dieselbe Karte und Ableitung wie „Als Nächstes“ und speichert nichts"
+            "Die Live-Vorschau nutzt dieselbe Karte und Ableitung wie „Als Nächstes“ und speichert nichts",
+            "Countdown, Abfahrtspuffer, überfällige Abfahrt und Anschlusskonflikte folgen einer Regel",
+            "Terminvorlagen übernehmen nur gesetzte Werte und bleiben vor dem Speichern änderbar"
           ],
           "tables": [
             "appointments",
@@ -319,6 +321,7 @@
             "appointments.briefing",
             "appointments.briefing-live",
             "appointments.debrief",
+            "appointments.focus-templates",
             "calendar.edit-move",
             "mywork.dashboard",
             "mywork.dashboard.today-priorities"
@@ -367,6 +370,14 @@
             {
               "id": "appointment-focus-preview",
               "label": "Vorschau: dieselbe Karte und Ableitung wie „Als Nächstes“, ohne Speichern"
+            },
+            {
+              "id": "appointment-focus-timing",
+              "label": "Fokuszeit: Countdown, Puffer, überfällige Abfahrt und Anschlusskonflikte"
+            },
+            {
+              "id": "appointment-focus-templates",
+              "label": "Terminvorlagen: mandantenbezogen, übernehmbar und vor dem Speichern änderbar"
             },
             {
               "id": "appointment-focus-suggestions",

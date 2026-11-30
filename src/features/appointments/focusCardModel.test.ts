@@ -22,7 +22,43 @@ describe("buildFocusCardModel", () => {
     expect(model.departure?.travel).toBe(30);
     expect(model.departure?.at.toISOString()).toBe("2026-11-30T10:25:00.000Z");
     expect(model.due).toBe(85);
-    expect(model.minutesUntilStart).toBe(120);
+    expect(model.countdown).toBe("in 2 Std.");
+  });
+
+  it("berücksichtigt den konfigurierten Abfahrtspuffer", () => {
+    const model = buildFocusCardModel({
+      appointment, now, running: false, settings: { travel_minutes: 30 }, bufferMinutes: 12,
+    });
+    expect(model.bufferMinutes).toBe(12);
+    expect(model.departure?.at.toISOString()).toBe("2026-11-30T10:18:00.000Z");
+  });
+
+  it("meldet eine überfällige Abfahrt statt eines Countdowns", () => {
+    const model = buildFocusCardModel({
+      appointment, now: new Date("2026-11-30T10:30:00.000Z"), running: false,
+      settings: { travel_minutes: 30 },
+    });
+    expect(model.status).toBe("Abfahrt überfällig");
+    expect(model.overdueMinutes).toBe(5);
+    expect(model.imminent).toBe(false);
+  });
+
+  it("erkennt Überschneidung und zu späte Abfahrt zum Anschlusstermin", () => {
+    const overlap = buildFocusCardModel({
+      appointment, now, running: false,
+      next: { start_time: "2026-11-30T12:00:00.000Z" },
+    });
+    const departure = buildFocusCardModel({
+      appointment, now, running: false,
+      next: { start_time: "2026-11-30T13:00:00.000Z", travel_minutes: 30 },
+    });
+    const unknownTravel = buildFocusCardModel({
+      appointment, now, running: false,
+      next: { start_time: "2026-11-30T12:32:00.000Z" },
+    });
+    expect(overlap.conflict).toEqual({ kind: "overlap", minutes: 30 });
+    expect(departure.conflict).toEqual({ kind: "departure", minutes: 5 });
+    expect(unknownTravel.conflict).toBeNull();
   });
 
   it("nutzt ohne Briefing den kompakten Modus und zeigt den Beitrag mit Dauer", () => {
