@@ -312,6 +312,11 @@
       "area": "schnittstellen"
     },
     {
+      "id": "mywork.dashboard",
+      "name": "Meine Arbeit – Dashboard",
+      "area": "arbeitsbereich"
+    },
+    {
       "id": "mywork.navigation-previews",
       "name": "Vorschauen für Kalender, Aufgaben, Akten, Chat und Kontakte",
       "area": "arbeitsbereich"
@@ -3654,6 +3659,11 @@
       "id": "letters.templates",
       "name": "Briefvorlagen und Anlässe",
       "area": "dokumente"
+    },
+    {
+      "id": "mywork.dashboard",
+      "name": "Meine Arbeit – Dashboard",
+      "area": "arbeitsbereich"
     }
   ],
   "sick_days": [

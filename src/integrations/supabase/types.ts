@@ -1136,6 +1136,7 @@ export type Database = {
           coordinates: Json | null
           created_at: string
           dashboard_contribution: string | null
+          dashboard_contact_id: string | null
           dashboard_focus: string | null
           description: string | null
           district_id: string | null
@@ -1178,6 +1179,7 @@ export type Database = {
           coordinates?: Json | null
           created_at?: string
           dashboard_contribution?: string | null
+          dashboard_contact_id?: string | null
           dashboard_focus?: string | null
           description?: string | null
           district_id?: string | null
@@ -1220,6 +1222,7 @@ export type Database = {
           coordinates?: Json | null
           created_at?: string
           dashboard_contribution?: string | null
+          dashboard_contact_id?: string | null
           dashboard_focus?: string | null
           description?: string | null
           district_id?: string | null
@@ -1258,6 +1261,13 @@ export type Database = {
           {
             foreignKeyName: "appointments_contact_id_fkey"
             columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appointments_dashboard_contact_id_fkey"
+            columns: ["dashboard_contact_id"]
             isOneToOne: false
             referencedRelation: "contacts"
             referencedColumns: ["id"]

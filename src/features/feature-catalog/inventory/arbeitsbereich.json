@@ -9,7 +9,7 @@
       "id": "mywork.dashboard",
       "subarea": "Meine Arbeit",
       "name": "Meine Arbeit – Dashboard",
-      "description": "Aggregiert Fristen, Termine, Aufgaben, Entscheidungen und Jour-fixe-Hinweise auf einer Arbeitsfläche; Kennzahlen kommen aus get_dashboard_data und get_my_work_counts.",
+      "description": "Aggregiert Fristen, Termine, Aufgaben, Entscheidungen und Jour-fixe-Hinweise auf einer Arbeitsfläche; Kennzahlen kommen aus get_dashboard_data und get_my_work_counts. Die ausführliche Terminansicht für Abgeordnete zeigt Beitrag, Fahrtzeit mit Route und aktuellem Wetter am auflösbaren Terminort sowie die Ansprechperson. Ohne ausgewählten Kontakt verwendet sie die Absenderdaten des eigenen Büros. Die Telefonnummer hat Vorrang vor der E-Mail-Adresse.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
@@ -27,6 +27,8 @@
         "/dashboard/*"
       ],
       "components": [
+        "src/components/my-work/DeputyAppointmentFocus.tsx",
+        "src/components/my-work/DeputyAppointmentDetails.tsx",
         "src/features/dashboard/components/MyWorkView.tsx",
         "src/components/dashboard/DashboardTasksSection.tsx",
         "src/components/dashboard/DashboardDecisionsWidget.tsx",
@@ -44,6 +46,8 @@
         "get_my_work_new_counts"
       ],
       "tables": [
+        "appointments",
+        "sender_information",
         "dashboard_layouts",
         "user_mywork_settings",
         "widget_configurations"
@@ -56,7 +60,8 @@
       ],
       "scenarios": [
         "task-lifecycle",
-        "decision-lifecycle"
+        "decision-lifecycle",
+        "appointment-briefing-lifecycle"
       ],
       "docs": [
         "docs/my-work-architecture.md"

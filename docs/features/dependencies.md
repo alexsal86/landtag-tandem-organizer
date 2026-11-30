@@ -464,6 +464,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `regions` | kontakte, mitarbeit, organisation |
 | `routine_package_runs` | aufgaben, automation, mitarbeit |
 | `routine_package_steps` | aufgaben, automation, mitarbeit |
+| `sender_information` | arbeitsbereich, dokumente, verwaltung |
 | `social_content_items` | arbeitsbereich, kommunikation, verwaltung |
 | `task_decision_participants` | aufgaben, entscheidungen, verwaltung |
 | `topic_module_settings` | organisation, vorgaenge, wissen |
@@ -508,7 +509,6 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `protocol_sessions` | organisation, wahl |
 | `protocol_speeches` | organisation, wahl |
 | `scheduled_emails` | automation, schnittstellen |
-| `sender_information` | dokumente, verwaltung |
 | `social_assets` | kommunikation, schnittstellen |
 | `social_content_channels` | kommunikation, verwaltung |
 | `social_content_item_channels` | kommunikation, verwaltung |

@@ -47,3 +47,13 @@ export function focusCountdown(time: string | Date, now: Date) {
   if (minutes > 0 && berlinDayKey(time) !== berlinDayKey(now)) return null;
   return minutes;
 }
+
+export function focusContactAction(phone?: string | null, email?: string | null) {
+  const number = phone?.trim().replace(/[\s()./-]/g, "");
+  if (number && /^\+?\d+$/.test(number)) return { href: `tel:${number}`, label: "Anrufen" };
+  const address = email?.trim();
+  if (address && /^[^\s@?&#%]+@[^\s@?&#%]+\.[^\s@?&#%]+$/.test(address)) {
+    return { href: `mailto:${address}`, label: "E-Mail schreiben" };
+  }
+  return null;
+}

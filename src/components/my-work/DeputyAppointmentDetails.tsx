@@ -1,0 +1,112 @@
+import { useQuery } from "@tanstack/react-query";
+import { Mail, Navigation, Phone } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { focusContactAction } from "@/features/appointments/dashboardFocus";
+import { getWeather, getWeatherIcon, translateCondition } from "@/utils/dashboard/weatherApi";
+
+const box = "min-w-0 rounded-xl bg-muted px-3 py-2";
+
+export function DeputyAppointmentDetails({ tenant, contactId, contribution, dressCode, travel, route, weatherLocation, addressPending }: {
+  tenant: string;
+  contactId?: string | null;
+  contribution: string;
+  dressCode?: string;
+  travel?: number;
+  route: string | null;
+  weatherLocation: string | null;
+  addressPending: boolean;
+}) {
+  const contact = useQuery({
+    queryKey: ["appointment-focus-contact-details", tenant, contactId],
+    enabled: !!contactId,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("contacts").select("name,phone,email,position,organization")
+        .eq("tenant_id", tenant).eq("id", contactId!).maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+    staleTime: 60_000,
+  });
+  const office = useQuery({
+    queryKey: ["appointment-focus-office", tenant],
+    enabled: !contactId || contact.isSuccess && !contact.data,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("sender_information")
+        .select("phone,wahlkreis_email,landtag_email")
+        .eq("tenant_id", tenant).eq("is_active", true)
+        .order("is_default", { ascending: false, nullsFirst: false }).order("id").limit(1).maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+    staleTime: 60_000,
+  });
+  const contactPending = !!contactId && contact.isPending;
+  const officePending = office.fetchStatus === "fetching" && office.isPending;
+  const officeEmail = office.data?.wahlkreis_email?.trim() || office.data?.landtag_email;
+  const action = contact.data
+    ? focusContactAction(contact.data.phone, contact.data.email)
+    : !contactPending && !contact.isError ? focusContactAction(office.data?.phone, officeEmail) : null;
+  const contactRole = [contact.data?.position, contact.data?.organization].filter(Boolean).join(" · ");
+  const ContactIcon = action?.label === "Anrufen" ? Phone : Mail;
+
+  const coordinates = useQuery({
+    queryKey: ["appointment-focus-weather-location", tenant, weatherLocation],
+    enabled: !!weatherLocation && !addressPending,
+    queryFn: async () => {
+      const { data, error } = await supabase.functions.invoke("detect-appointment-district", {
+        body: { location: weatherLocation },
+      });
+      const coords = data?.coordinates as { lat?: number; lng?: number } | undefined;
+      if (error || typeof coords?.lat !== "number" || typeof coords.lng !== "number"
+        || !Number.isFinite(coords.lat) || !Number.isFinite(coords.lng)) return null;
+      return { lat: coords.lat, lng: coords.lng };
+    },
+    staleTime: 24 * 60 * 60_000,
+  });
+  const location = coordinates.data;
+  const weather = useQuery({
+    queryKey: ["appointment-focus-weather", location?.lat, location?.lng],
+    enabled: !!location,
+    queryFn: () => getWeather(location!.lat, location!.lng),
+    staleTime: 5 * 60_000,
+    refetchInterval: 5 * 60_000,
+  });
+
+  return (
+    <dl className="grid grid-cols-1 gap-2 text-sm @min-[24rem]:grid-cols-3">
+      <div className={box}>
+        <dt className="text-xs text-muted-foreground">Dein Beitrag</dt>
+        <dd className="break-words font-medium">{contribution || (dressCode ? "Dresscode" : "Kein Beitrag eingetragen")}</dd>
+        {dressCode && <dd className="break-words text-muted-foreground">{contribution && "Dresscode: "}{dressCode}</dd>}
+      </div>
+      <div className={box}>
+        <dt className="text-xs text-muted-foreground">Fahrt</dt>
+        <dd className="flex flex-wrap items-baseline gap-x-2 font-medium">
+          {travel ? `${travel} Min.` : "Keine Fahrtzeit eingetragen"}
+          {route && <a href={route} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-primary underline">
+            <Navigation aria-hidden="true" className="size-3" />Route
+          </a>}
+        </dd>
+        <dd className="mt-1 text-xs text-muted-foreground">
+          {weather.data && Number.isFinite(weather.data.temperature) ? (
+            <><span aria-hidden="true">{getWeatherIcon(weather.data.icon)}</span>{" "}
+              {weather.data.temperature} °C · {translateCondition(weather.data.condition)}</>
+          ) : addressPending || coordinates.isFetching || weather.isFetching
+            ? "Wetter wird geladen …" : "Aktuelles Wetter nicht verfügbar"}
+        </dd>
+      </div>
+      <div className={box}>
+        <dt className="text-xs text-muted-foreground">Ansprechperson</dt>
+        <dd className="break-words font-medium">
+          {contactPending ? "Kontakt wird geladen …" : contact.isError ? "Kontakt nicht verfügbar" : contact.data?.name ?? "Eigenes Büro"}
+        </dd>
+        {contactRole && <dd className="break-words text-xs text-muted-foreground">{contactRole}</dd>}
+        {action ? <dd>
+          <a href={action.href} className="mt-1 inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs text-primary">
+            <ContactIcon aria-hidden="true" className="size-3.5" />{action.label}
+          </a>
+        </dd> : !contactPending && !officePending && !contact.isError && <dd className="text-xs text-muted-foreground">Keine Kontaktdaten hinterlegt</dd>}
+      </div>
+    </dl>
+  );
+}

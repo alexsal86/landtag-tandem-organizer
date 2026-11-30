@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { DashboardContactField } from "@/features/appointments/components/DashboardContactField";
 import { focusModes, focusModeLabels } from "@/features/appointments/dashboardFocus";
 import { useTenant } from "@/hooks/useTenant";
 import { Link } from "react-router-dom";
@@ -66,14 +67,14 @@ export function AppointmentDetailsSidebar({
   const [isDeleting, setIsDeleting] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [focusEdits, setFocusEdits] = useState<{
-    dashboard_focus?: string | null; travel_minutes?: number | null; dashboard_contribution?: string | null;
+    dashboard_contact_id?: string | null; dashboard_focus?: string | null; travel_minutes?: number | null; dashboard_contribution?: string | null;
   }>({});
   const focusSettings = useQuery({
     queryKey: ["calendar-focus-settings", currentTenant?.id, appointment?.id],
     enabled: open && isEditing && !!appointment?.id && !appointment.id.startsWith("external-") && !!currentTenant?.id,
     retry: false,
     queryFn: async () => {
-      const { data, error } = await supabase.from("appointments").select("dashboard_focus,travel_minutes,dashboard_contribution")
+      const { data, error } = await supabase.from("appointments").select("dashboard_focus,travel_minutes,dashboard_contribution,dashboard_contact_id")
         .eq("tenant_id", currentTenant!.id).eq("id", appointment!.id).maybeSingle();
       if (error) throw error;
       return data;
@@ -697,6 +698,10 @@ export function AppointmentDetailsSidebar({
                   setFocusEdits(previous => ({ ...previous, dashboard_contribution: value || null }));
                 }} />
               </label>
+              <div className="col-span-2">
+                <DashboardContactField value={focusValues.dashboard_contact_id}
+                  onChange={contactId => setFocusEdits(previous => ({ ...previous, dashboard_contact_id: contactId }))} />
+              </div>
             </div>
           )}
 

@@ -54,7 +54,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Datenbanktabellen
 
-`appointment_contacts`, `appointment_preparations`, `appointments`, `case_file_contacts`, `case_files`, `case_items`, `contacts`, `dashboard_layouts`, `external_events`, `letters`, `message_confirmations`, `mobile_push_tokens`, `notification_navigation_mapping`, `notification_types`, `notifications`, `press_releases`, `profiles`, `push_subscriptions`, `quick_note_global_shares`, `quick_note_shares`, `quick_note_versions`, `quick_note_write_receipts`, `quick_notes`, `search_analytics`, `social_content_items`, `task_assignees`, `task_snoozes`, `tasks`, `user_mywork_settings`, `user_navigation_visits`, `user_notification_privacy`, `user_notification_settings`, `user_planning_preferences`, `user_preferences`, `user_sessions`, `user_tenant_memberships`, `widget_configurations`
+`appointment_contacts`, `appointment_preparations`, `appointments`, `case_file_contacts`, `case_files`, `case_items`, `contacts`, `dashboard_layouts`, `external_events`, `letters`, `message_confirmations`, `mobile_push_tokens`, `notification_navigation_mapping`, `notification_types`, `notifications`, `press_releases`, `profiles`, `push_subscriptions`, `quick_note_global_shares`, `quick_note_shares`, `quick_note_versions`, `quick_note_write_receipts`, `quick_notes`, `search_analytics`, `sender_information`, `social_content_items`, `task_assignees`, `task_snoozes`, `tasks`, `user_mywork_settings`, `user_navigation_visits`, `user_notification_privacy`, `user_notification_settings`, `user_planning_preferences`, `user_preferences`, `user_sessions`, `user_tenant_memberships`, `widget_configurations`
 
 ## Selbsttest-Szenarien
 
@@ -83,6 +83,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `appointment-briefing-lifecycle` | `appointment-change-rules` | Terminänderung: Schnellwahl, eigene Zeit, Ort und Hinweis-Chip | logic | — |
 | `appointment-briefing-lifecycle` | `preparation-after-change` | Terminänderung: Zeit- und Ortsänderung macht die Vorbereitung zur persönlichen Handlung | logic | — |
 | `appointment-briefing-lifecycle` | `dashboard-briefing-status` | Dashboard-Briefing: Auftrag, Entscheidung und Freigabe | logic | — |
+| `appointment-briefing-lifecycle` | `appointment-dashboard-contact` | Termin-Fokus: Telefon hat Vorrang vor E-Mail | logic | — |
 | `appointment-briefing-lifecycle` | `appointment-dashboard-focus` | Termin-Fokus: Größe, Abfahrt und laufender Termin | logic | — |
 | `appointment-briefing-lifecycle` | `office-debrief-inbox` | Nachbereitung: Zusagen priorisieren und Quelle anzeigen | logic | — |
 | `appointment-briefing-lifecycle` | `today-priorities` | Heute zuerst: Rangfolge und Berliner Tagesgrenzen | logic | — |
@@ -449,7 +450,7 @@ Keine Prüfungen deklariert.
 ## Funktionsdetails
 
 ### `mywork.dashboard` — Meine Arbeit – Dashboard
-Aggregiert Fristen, Termine, Aufgaben, Entscheidungen und Jour-fixe-Hinweise auf einer Arbeitsfläche; Kennzahlen kommen aus get_dashboard_data und get_my_work_counts.
+Aggregiert Fristen, Termine, Aufgaben, Entscheidungen und Jour-fixe-Hinweise auf einer Arbeitsfläche; Kennzahlen kommen aus get_dashboard_data und get_my_work_counts. Die ausführliche Terminansicht für Abgeordnete zeigt Beitrag, Fahrtzeit mit Route und aktuellem Wetter am auflösbaren Terminort sowie die Ansprechperson. Ohne ausgewählten Kontakt verwendet sie die Absenderdaten des eigenen Büros. Die Telefonnummer hat Vorrang vor der E-Mail-Adresse.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -458,14 +459,14 @@ Aggregiert Fristen, Termine, Aufgaben, Entscheidungen und Jour-fixe-Hinweise auf
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
 - **Routen:** `/mywork`, `/mywork?tab=dashboard`, `/dashboard/*`
-- **Frontend-Komponenten:** `src/features/dashboard/components/MyWorkView.tsx`, `src/components/dashboard/DashboardTasksSection.tsx`, `src/components/dashboard/DashboardDecisionsWidget.tsx`, `src/components/dashboard/DashboardJourFixeWidget.tsx`
+- **Frontend-Komponenten:** `src/components/my-work/DeputyAppointmentFocus.tsx`, `src/components/my-work/DeputyAppointmentDetails.tsx`, `src/features/dashboard/components/MyWorkView.tsx`, `src/components/dashboard/DashboardTasksSection.tsx`, `src/components/dashboard/DashboardDecisionsWidget.tsx`, `src/components/dashboard/DashboardJourFixeWidget.tsx`
 - **Services:** —
 - **Hooks:** `src/hooks/useDashboardData.ts`, `src/hooks/useDashboardDeadlines.ts`, `src/hooks/useDashboardRealtime.ts`, `src/hooks/useCounts.tsx`
 - **Edge Functions:** —
 - **Datenbankfunktionen:** `get_dashboard_data`, `get_my_work_counts`, `get_my_work_new_counts`
-- **Tabellen:** `dashboard_layouts`, `user_mywork_settings`, `widget_configurations`
+- **Tabellen:** `appointments`, `sender_information`, `dashboard_layouts`, `user_mywork_settings`, `widget_configurations`
 - **Abhängigkeiten:** —
-- **Selbsttests:** `task-lifecycle`, `decision-lifecycle`
+- **Selbsttests:** `task-lifecycle`, `decision-lifecycle`, `appointment-briefing-lifecycle`
 - **Unit-Tests:** —
 - **Integrationstests:** —
 - **Browser-Tests:** —

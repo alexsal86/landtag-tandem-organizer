@@ -313,6 +313,7 @@
             "appointments.briefing-live",
             "appointments.debrief",
             "calendar.edit-move",
+            "mywork.dashboard",
             "mywork.dashboard.today-priorities"
           ],
           "steps": [
@@ -335,6 +336,10 @@
             {
               "id": "dashboard-briefing-status",
               "label": "Dashboard-Briefing: Auftrag, Entscheidung und Freigabe"
+            },
+            {
+              "id": "appointment-dashboard-contact",
+              "label": "Termin-Fokus: Telefon hat Vorrang vor E-Mail"
             },
             {
               "id": "appointment-dashboard-focus",

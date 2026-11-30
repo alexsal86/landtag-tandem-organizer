@@ -54,13 +54,15 @@
       "id": "calendar.create-appointment",
       "subarea": "Kalender",
       "name": "Termin anlegen",
-      "description": "Legt Termine mit Zeitraum, Ort, Kategorie, Kontakten, Gästen und Vorbereitungsbezug an.",
+      "description": "Legt Termine mit Zeitraum, Ort, Kategorie, Kontakten, Gästen und Vorbereitungsbezug an. Beim Anlegen und Bearbeiten lässt sich eine Ansprechperson für die ausführliche Dashboard-Darstellung hinterlegen. Ohne Auswahl gilt das eigene Büro.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
       "coverage": "selftest",
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
+        "src/features/appointments/components/DashboardContactField.tsx",
+        "supabase/migrations/20261130180000_appointment_dashboard_contact.sql",
         "src/features/appointments/components/CreateAppointmentDialog.tsx",
         "src/pages/Index.tsx"
       ],

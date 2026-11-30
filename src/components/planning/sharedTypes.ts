@@ -46,6 +46,7 @@ export interface CreateAppointmentPayload {
   category: string;
   status: string;
   reminder_minutes: number;
+  dashboard_contact_id?: string;
   dashboard_focus?: string;
   dashboard_contribution?: string;
   travel_minutes?: number;
