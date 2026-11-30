@@ -11355,53 +11355,6 @@ export type Database = {
           },
         ]
       }
-      matrix_revocation_outbox: {
-        Row: {
-          attempts: number
-          claimed_at: string | null
-          created_at: string
-          id: string
-          last_error: string | null
-          reason: string
-          resolved_at: string | null
-          tenant_id: string
-          updated_at: string
-          user_id: string
-        }
-        Insert: {
-          attempts?: number
-          claimed_at?: string | null
-          created_at?: string
-          id?: string
-          last_error?: string | null
-          reason?: string
-          resolved_at?: string | null
-          tenant_id: string
-          updated_at?: string
-          user_id: string
-        }
-        Update: {
-          attempts?: number
-          claimed_at?: string | null
-          created_at?: string
-          id?: string
-          last_error?: string | null
-          reason?: string
-          resolved_at?: string | null
-          tenant_id?: string
-          updated_at?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "matrix_revocation_outbox_tenant_id_fkey"
-            columns: ["tenant_id"]
-            isOneToOne: false
-            referencedRelation: "tenants"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       matrix_morning_settings: {
         Row: {
           created_at: string
@@ -13676,7 +13629,6 @@ export type Database = {
           dashboard_cover_image_url: string | null
           display_name: string | null
           id: string
-          matrix_access_token: string | null
           matrix_homeserver_url: string | null
           matrix_user_id: string | null
           tenant_id: string
@@ -13693,7 +13645,6 @@ export type Database = {
           dashboard_cover_image_url?: string | null
           display_name?: string | null
           id?: string
-          matrix_access_token?: string | null
           matrix_homeserver_url?: string | null
           matrix_user_id?: string | null
           tenant_id: string
@@ -13710,7 +13661,6 @@ export type Database = {
           dashboard_cover_image_url?: string | null
           display_name?: string | null
           id?: string
-          matrix_access_token?: string | null
           matrix_homeserver_url?: string | null
           matrix_user_id?: string | null
           tenant_id?: string
@@ -13935,7 +13885,6 @@ export type Database = {
         Row: {
           auth_key: string
           created_at: string
-          device_id: string | null
           endpoint: string
           id: string
           is_active: boolean
@@ -13947,7 +13896,6 @@ export type Database = {
         Insert: {
           auth_key: string
           created_at?: string
-          device_id?: string | null
           endpoint: string
           id?: string
           is_active?: boolean
@@ -13959,7 +13907,6 @@ export type Database = {
         Update: {
           auth_key?: string
           created_at?: string
-          device_id?: string | null
           endpoint?: string
           id?: string
           is_active?: boolean
@@ -18354,35 +18301,29 @@ export type Database = {
       user_sessions: {
         Row: {
           created_at: string | null
-          device_id: string | null
           device_info: string | null
           id: string
           ip_address: string | null
           is_current: boolean | null
           last_active_at: string | null
-          session_id: string | null
           user_id: string
         }
         Insert: {
           created_at?: string | null
-          device_id?: string | null
           device_info?: string | null
           id?: string
           ip_address?: string | null
           is_current?: boolean | null
           last_active_at?: string | null
-          session_id?: string | null
           user_id: string
         }
         Update: {
           created_at?: string | null
-          device_id?: string | null
           device_info?: string | null
           id?: string
           ip_address?: string | null
           is_current?: boolean | null
           last_active_at?: string | null
-          session_id?: string | null
           user_id?: string
         }
         Relationships: []
@@ -19653,6 +19594,7 @@ export type Database = {
         Returns: Json
       }
       core_task_status_keys: { Args: never; Returns: string[] }
+      count_quick_notes: { Args: { p_tenant_id: string }; Returns: Json }
       create_appointment_poll_with_details: {
         Args: {
           p_deadline?: string
@@ -19793,10 +19735,6 @@ export type Database = {
           p_note_id?: string
           p_participants: string[]
         }
-        Returns: Json
-      }
-      deactivate_my_push_targets: {
-        Args: { p_device_id: string }
         Returns: Json
       }
       decide_appointment_request: {
@@ -21253,6 +21191,10 @@ export type Database = {
         Args: { p_note_id?: string; p_tenant_id: string }
         Returns: Json
       }
+      list_quick_notes_page: {
+        Args: { p_cursor?: Json; p_limit?: number; p_tenant_id: string }
+        Returns: Json
+      }
       list_task_deputy_ids: { Args: { p_tenant_id: string }; Returns: string[] }
       log_collaboration_event: {
         Args: {
@@ -21512,6 +21454,10 @@ export type Database = {
       quick_note_access: {
         Args: { p_edit?: boolean; p_note_id: string }
         Returns: boolean
+      }
+      quick_note_list_row: {
+        Args: { n: Database["public"]["Tables"]["quick_notes"]["Row"] }
+        Returns: Json
       }
       quick_note_member: {
         Args: { p_tenant_id: string; p_user_id: string }
