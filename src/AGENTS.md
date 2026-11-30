@@ -1,1 +1,2 @@
 - Tailwind class scanning excludes large data folders via `@source not` in src/index.css, because scanning the multi-MB map/election files hangs the preview server.
+- Auth and tenant React contexts are cached on globalThis so HMR re-evaluation cannot create a second context instance.

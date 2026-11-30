@@ -62,7 +62,11 @@ interface AuthContextType {
 type OnAuthStateChangeCallback = (event: string, session: Session | null) => void;
 type GetSessionResult = { data: { session: Session | null }; error: unknown | null };
 
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
+// Keep one context instance across HMR reloads so a re-evaluated module cannot orphan consumers.
+const authContextStore = globalThis as typeof globalThis & {
+  __appAuthContext?: React.Context<AuthContextType | undefined>;
+};
+const AuthContext = authContextStore.__appAuthContext ??= createContext<AuthContextType | undefined>(undefined);
 
 const sessionIdentityOf = (userId: string, sessionId: string | null): SessionIdentity => ({
   userId,

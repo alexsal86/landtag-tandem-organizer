@@ -29,7 +29,11 @@ interface TenantContextType {
   refreshTenants: () => Promise<void>;
 }
 
-const TenantContext = createContext<TenantContextType | undefined>(undefined);
+// Keep one context instance across HMR reloads so a re-evaluated module cannot orphan consumers.
+const tenantContextStore = globalThis as typeof globalThis & {
+  __appTenantContext?: React.Context<TenantContextType | undefined>;
+};
+const TenantContext = tenantContextStore.__appTenantContext ??= createContext<TenantContextType | undefined>(undefined);
 
 const isMembershipWithTenant = (value: unknown): value is MembershipWithTenantQueryRow => {
   if (!value || typeof value !== "object") {

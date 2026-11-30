@@ -30,7 +30,7 @@ export function useTodayPriorityLeaveActions(userId?: string, tenantId?: string)
       ]);
       if (settings.error) throw settings.error;
       if (memberships.error) throw memberships.error;
-      const activeMemberIds = new Set((memberships.data ?? []).map(row => row.user_id as string));
+      const activeMemberIds = new Set<string>((memberships.data ?? []).map(row => row.user_id as string));
       const managedIds = managedEmployeeIds(settings.data ?? [], activeMemberIds, userId!);
       if (managedIds.length === 0) return [];
 

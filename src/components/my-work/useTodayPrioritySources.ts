@@ -152,7 +152,7 @@ export function useTodayPrioritySources({
     taskSnoozes: tasks.taskSnoozes,
     snoozesUnavailable: tasks.snoozesUnavailable,
     debriefUpdate: update,
-    profileId,
+    profileId: profileId ?? undefined,
     nextJourFixeDate: nextJourFixe.data ?? null,
     canDecideAppointmentRequests: canDecide(role),
     canDecideApprovals: canDecideApproval(hasAdminAccess),

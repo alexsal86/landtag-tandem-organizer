@@ -54,7 +54,7 @@ export function useTodayPriorityQuestionMentions(
         .in("user_id", [...new Set([...authorIds, userId!])]);
       if (profileError) throw profileError;
 
-      const names = new Map((profiles ?? []).map(profile => [profile.user_id as string, profile.display_name as string | null]));
+      const names = new Map<string, string | null>((profiles ?? []).map(profile => [profile.user_id as string, profile.display_name as string | null]));
       const mapped: DecisionCommentLike[] = comments.map(comment => ({
         id: comment.id,
         decisionId: comment.decision_id,
