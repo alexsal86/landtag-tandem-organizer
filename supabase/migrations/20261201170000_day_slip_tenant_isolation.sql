@@ -4,27 +4,36 @@
 -- ein Schreibvorgang konnte die Zeile des anderen Mandanten treffen. Diese Migration
 -- macht den Mandanten zum festen Teil des Schlüssels, der Prüfungen und der Schreibfunktion.
 
--- 1) Bestehende Zeilen ohne Mandant dem eindeutigen Mitglieds-Mandanten zuordnen.
-UPDATE public.day_slips d
-   SET tenant_id = m.tenant_id
-  FROM (
-    SELECT user_id, min(tenant_id::text)::uuid AS tenant_id
-      FROM public.user_tenant_memberships
-     WHERE is_active
-     GROUP BY user_id
-    HAVING count(*) = 1
-  ) m
- WHERE d.tenant_id IS NULL AND d.user_id = m.user_id;
+-- Die Erstzuordnung von NULL-Mandanten erfolgt unter derselben Tabellensperre
+-- wie das Aus- und Einschalten des Schutztriggers.
+DO $$
+BEGIN
+  ALTER TABLE public.day_slips DISABLE TRIGGER a00_guard_tenant_references;
 
--- 2) Mehrdeutige Fälle (mehrere Mitgliedschaften) über den Heimat-Mandanten des Profils.
-UPDATE public.day_slips d
-   SET tenant_id = p.tenant_id
-  FROM (
-    SELECT DISTINCT ON (user_id) user_id, tenant_id
-      FROM public.profiles
-     ORDER BY user_id, updated_at DESC
-  ) p
- WHERE d.tenant_id IS NULL AND p.user_id = d.user_id;
+  -- 1) Bestehende Zeilen ohne Mandant dem eindeutigen Mitglieds-Mandanten zuordnen.
+  UPDATE public.day_slips d
+     SET tenant_id = m.tenant_id
+    FROM (
+      SELECT user_id, min(tenant_id::text)::uuid AS tenant_id
+        FROM public.user_tenant_memberships
+       WHERE is_active
+       GROUP BY user_id
+      HAVING count(*) = 1
+    ) m
+   WHERE d.tenant_id IS NULL AND d.user_id = m.user_id;
+
+  -- 2) Mehrdeutige Fälle (mehrere Mitgliedschaften) über den Heimat-Mandanten des Profils.
+  UPDATE public.day_slips d
+     SET tenant_id = p.tenant_id
+    FROM (
+      SELECT DISTINCT ON (user_id) user_id, tenant_id
+        FROM public.profiles
+       ORDER BY user_id, updated_at DESC
+    ) p
+   WHERE d.tenant_id IS NULL AND p.user_id = d.user_id;
+
+  ALTER TABLE public.day_slips ENABLE TRIGGER a00_guard_tenant_references;
+END $$;
 
 -- 3) Der Mandant ist Pflicht, sobald er für alle Zeilen bekannt ist. Zeilen ohne Profil
 --    und ohne Mitgliedschaft bleiben unangetastet; sie sind über die neue Policy für
