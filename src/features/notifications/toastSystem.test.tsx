@@ -18,9 +18,11 @@ import {
   MAX_VISIBLE_TOASTS,
   rememberToastGroup,
   summarizeToastGroup,
+  TOAST_GROUP_WINDOW_MS,
   toastGroupKey,
   type ToastGroup,
 } from "./toastGrouping";
+import { TOAST_MAX_AGE_MS } from "./toastDisplayClaim";
 import { resolveNotificationDelivery, type ToastDeliveryPreferences } from "./toastDelivery";
 import {
   resolveToastDuration,
@@ -226,17 +228,88 @@ describe("Dauer, Ton und Handlungen", () => {
 });
 
 describe("Gruppierung", () => {
-  it("bündelt Meldungen desselben Vorgangs und ignoriert doppelte IDs", () => {
-    const first = notification({ id: "a" });
-    const second = notification({ id: "b", title: "Zweite Meldung", message: "Noch etwas" });
+  // Fester Bezugspunkt: Gruppierung rechnet mit Zeitfenster und Frische, deshalb
+  // bekommt jeder Aufruf denselben „jetzt“-Wert wie die Fixture.
+  const at = Date.parse("2026-12-01T10:00:00.000Z");
+  const fresh = (over: Partial<Notification> = {}): Notification =>
+    notification({ created_at: new Date(at + 1_000).toISOString(), ...over });
+  const start = (entity: Notification, now = at): ToastGroup => {
+    const group = addNotificationToGroup(undefined, entity, now);
+    if (!group) throw new Error("Meldung sollte eine Gruppe beginnen");
+    return group;
+  };
 
-    const group = addNotificationToGroup(undefined, first);
-    const merged = addNotificationToGroup(group, second);
-    expect(merged.count).toBe(2);
-    expect(merged.latest.id).toBe("b");
-    expect(merged.seen.has("a")).toBe(true);
-    expect(summarizeToastGroup(merged).title).toBe("2 neue Meldungen");
-    expect(addNotificationToGroup(merged, first)).toBe(merged);
+  it("bündelt Meldungen desselben Vorgangs und ignoriert doppelte IDs", () => {
+    const first = fresh({ id: "a" });
+    const second = fresh({ id: "b", title: "Zweite Meldung", message: "Noch etwas" });
+
+    const group = start(first);
+    const merged = addNotificationToGroup(group, second, at);
+    expect(merged?.count).toBe(2);
+    expect(merged?.latest.id).toBe("b");
+    expect(merged?.seen.has("a")).toBe(true);
+    expect(merged && summarizeToastGroup(merged).title).toBe("2 neue Meldungen");
+    expect(addNotificationToGroup(merged ?? group, first, at)).toBe(merged);
+  });
+
+  it("fasst nur innerhalb des Zeitfensters zusammen und beginnt danach neu", () => {
+    const group = start(fresh({ id: "w1" }));
+    const withinWindow = addNotificationToGroup(group, fresh({ id: "w2" }), at + 30_000);
+    expect(withinWindow?.count).toBe(2);
+
+    const laterAt = at + TOAST_GROUP_WINDOW_MS + 30_000;
+    const late = fresh({
+      id: "w3",
+      created_at: new Date(at + TOAST_GROUP_WINDOW_MS + 20_000).toISOString(),
+    });
+    const restarted = withinWindow ? addNotificationToGroup(withinWindow, late, laterAt) : null;
+    expect(restarted?.count).toBe(1);
+    expect(restarted?.latest.id).toBe("w3");
+    expect(restarted?.seen.has("w1")).toBe(false);
+    expect(restarted?.windowStartedAt).toBe(laterAt);
+  });
+
+  it("lässt gelesene und zu alte Meldungen nicht in Gruppen einfließen", () => {
+    const group = start(fresh({ id: "r1" }));
+    expect(addNotificationToGroup(group, fresh({ id: "r2", is_read: true }), at)).toBeNull();
+    expect(addNotificationToGroup(group, fresh({
+      id: "r3",
+      created_at: new Date(at - TOAST_MAX_AGE_MS - 60_000).toISOString(),
+    }), at)).toBeNull();
+    expect(addNotificationToGroup(undefined, fresh({ id: "r4", is_read: true }), at)).toBeNull();
+    expect(group.count).toBe(1);
+  });
+
+  it("bewertet die Dringlichkeit jeder neuen Gruppe unabhängig", () => {
+    const urgent = start(fresh({ id: "u1", priority: "urgent" }));
+    expect(urgent.urgent).toBe(true);
+
+    const laterAt = at + TOAST_GROUP_WINDOW_MS + 10_000;
+    const later = fresh({
+      id: "u2",
+      created_at: new Date(at + TOAST_GROUP_WINDOW_MS + 5_000).toISOString(),
+    });
+    const nextWindow = addNotificationToGroup(urgent, later, laterAt);
+    expect(nextWindow?.count).toBe(1);
+    expect(nextWindow?.urgent).toBe(false);
+    expect(nextWindow && planNotificationToast(nextWindow).urgent).toBe(false);
+  });
+
+  it("entfernt abgelaufene Gruppen aus dem Speicher", () => {
+    const groups = new Map<string, ToastGroup>();
+    const old = start(fresh({ id: "old" }));
+    rememberToastGroup(groups, old, at);
+
+    const laterAt = at + TOAST_GROUP_WINDOW_MS + 5_000;
+    const next = start(fresh({
+      id: "new",
+      data: { task_id: "task-9" },
+      created_at: new Date(at + TOAST_GROUP_WINDOW_MS + 4_000).toISOString(),
+    }), laterAt);
+    rememberToastGroup(groups, next, laterAt);
+
+    expect(groups.has(old.key)).toBe(false);
+    expect(groups.has(next.key)).toBe(true);
   });
 
   it("trennt verschiedene Vorgänge, Fachbereiche und Meldungen ohne Objekt", () => {
@@ -252,14 +325,14 @@ describe("Gruppierung", () => {
   it("begrenzt den Gruppenspeicher und die sichtbaren Hinweise", () => {
     const groups = new Map<string, ToastGroup>();
     for (let index = 0; index < 60; index += 1) {
-      rememberToastGroup(groups, addNotificationToGroup(undefined, notification({ id: `id-${index}`, data: null })));
+      rememberToastGroup(groups, start(fresh({ id: `id-${index}`, data: null })), at);
     }
     expect(groups.size).toBe(50);
     expect(MAX_VISIBLE_TOASTS).toBe(3);
   });
 
   it("plant je Gruppe genau einen Toast mit stabiler ID", () => {
-    const group = addNotificationToGroup(undefined, notification());
+    const group = start(fresh());
     const plan = planNotificationToast(group);
     expect(plan.id).toBe(group.key);
     expect(plan.category).toBe("tasks");

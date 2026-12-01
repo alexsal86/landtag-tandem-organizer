@@ -130,7 +130,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `notification-inbox` | `toast-context-rules` | Kontext: offener Arbeitsbereich statt Doppel-Toast | logic | — |
 | `notification-inbox` | `toast-accessibility-rules` | Barrierearm: Vorlesehilfe, Bedeutung und Dringlichkeit | logic | — |
 | `notification-inbox` | `toast-inbox-link-rules` | Toast und Zentrale: auffindbar bleiben, Schließen ohne Lese-Wirkung | logic | — |
-| `notification-inbox` | `toast-grouping-rules` | Toast-Gruppierung: Vorgang, Duplikat und Sichtbarkeitsgrenze | logic | — |
+| `notification-inbox` | `toast-grouping-rules` | Toast-Gruppierung: Vorgang, Zeitfenster, Duplikat und Sichtbarkeitsgrenze | logic | — |
 | `notification-inbox` | `toast-duration-rules` | Anzeigedauer: Bedeutung, Textmenge, Handlung und Einstellung | logic | — |
 | `notification-inbox` | `toast-action-rules` | Toast-Handlung: öffnen, antworten und abstimmen nach Meldungstyp | logic | — |
 | `notification-inbox` | `toast-severity-rules` | Toast-Bedeutung: Erfolg, Information, Warnung, Fehler und dringend | logic | — |

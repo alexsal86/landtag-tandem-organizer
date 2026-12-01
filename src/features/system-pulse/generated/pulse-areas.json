@@ -2770,7 +2770,7 @@
             },
             {
               "id": "toast-grouping-rules",
-              "label": "Toast-Gruppierung: Vorgang, Duplikat und Sichtbarkeitsgrenze"
+              "label": "Toast-Gruppierung: Vorgang, Zeitfenster, Duplikat und Sichtbarkeitsgrenze"
             },
             {
               "id": "toast-duration-rules",

@@ -25,7 +25,7 @@ import {
   TOAST_DURATION_LIMITS, resolveToastDuration,
 } from "@/features/notifications/toastDuration";
 import {
-  MAX_VISIBLE_TOASTS, addNotificationToGroup, summarizeToastGroup, toastGroupKey,
+  MAX_VISIBLE_TOASTS, addNotificationToGroup, summarizeToastGroup, toastGroupKey, TOAST_GROUP_WINDOW_MS,
 } from "@/features/notifications/toastGrouping";
 import { planNotificationToast } from "@/features/notifications/notificationToast";
 import { notificationInboxTarget } from "@/features/notifications/toastActions";
@@ -597,21 +597,25 @@ export const notificationInboxScenario: TestScenario = {
           notification_types: { name: "task_decision_request", label: "Entscheidung", category: "decisions" },
         });
 
-        const group = addNotificationToGroup(
-          addNotificationToGroup(undefined, decision("d1", "Bitte abstimmen")),
-          decision("d2", "Erinnerung: bitte abstimmen"),
-        );
-        const plan = planNotificationToast(group);
-        const single = planNotificationToast(addNotificationToGroup(undefined, decision("d3", "Bitte abstimmen")));
+        // Die Gruppierung rechnet mit einem Zeitfenster; die Fixtures tragen ein
+        // festes Datum, deshalb wird derselbe Zeitpunkt ausdrücklich übergeben.
+        const at = Date.parse("2026-01-01T10:00:00.000Z");
+        const firstDecision = addNotificationToGroup(undefined, decision("d1", "Bitte abstimmen"), at);
+        const group = firstDecision
+          ? addNotificationToGroup(firstDecision, decision("d2", "Erinnerung: bitte abstimmen"), at)
+          : null;
+        const plan = group ? planNotificationToast(group) : null;
+        const singleGroup = addNotificationToGroup(undefined, decision("d3", "Bitte abstimmen"), at);
+        const single = singleGroup ? planNotificationToast(singleGroup) : null;
 
         const checks = {
-          inboxPathPointsAtLatest: plan.inboxPath === "/notifications?notification=d2",
-          toastKeepsGroup: plan.id === group.key && plan.title === "2 neue Meldungen",
-          primaryActionVotes: plan.action.label === "Abstimmen",
-          secondaryActionOpensInbox: plan.cancel?.label === "In der Zentrale",
-          singleAlsoLinksInbox: single.cancel?.label === "In der Zentrale",
+          inboxPathPointsAtLatest: plan?.inboxPath === "/notifications?notification=d2",
+          toastKeepsGroup: plan !== null && group !== null && plan.id === group.key && plan.title === "2 neue Meldungen",
+          primaryActionVotes: plan?.action.label === "Abstimmen",
+          secondaryActionOpensInbox: plan?.cancel?.label === "In der Zentrale",
+          singleAlsoLinksInbox: single?.cancel?.label === "In der Zentrale",
           // Kein Abschluss-Handler: Schließen oder Ausblenden kann nichts als gelesen setzen.
-          noLifecycleHandlers: !("onDismiss" in plan) && !("onAutoClose" in plan),
+          noLifecycleHandlers: !plan || (!("onDismiss" in plan) && !("onAutoClose" in plan)),
           inboxTargetWithoutId: notificationInboxTarget() === "/notifications",
         };
         const ok = Object.values(checks).every(Boolean);
@@ -625,11 +629,13 @@ export const notificationInboxScenario: TestScenario = {
       },
     },
     {
-      id: "toast-grouping-rules", label: "Toast-Gruppierung: Vorgang, Duplikat und Sichtbarkeitsgrenze", kind: "logic",
+      id: "toast-grouping-rules", label: "Toast-Gruppierung: Vorgang, Zeitfenster, Duplikat und Sichtbarkeitsgrenze", kind: "logic",
       run: async () => {
-        const notification = (id: string, data: Record<string, unknown>, message: string): Notification => ({
+        // Fester Bezugspunkt: Gruppierung rechnet mit Zeitfenster und Frische.
+        const at = Date.parse("2026-01-01T10:00:00.000Z");
+        const notification = (id: string, data: Record<string, unknown>, message: string, created = at + 1_000): Notification => ({
           id, title: message, message, data, is_read: false, priority: "medium",
-          created_at: "2026-01-01T10:00:00.000Z", notification_types: null,
+          created_at: new Date(created).toISOString(), notification_types: null,
         });
 
         // Zwei Kommentare zum selben Vorgang gehören in einen Toast.
@@ -638,28 +644,48 @@ export const notificationInboxScenario: TestScenario = {
         const otherCase = notification("c3", { case_item_id: "case-2" }, "Anderer Vorgang");
         const withoutReference = notification("n1", {}, "Ohne Bezug");
 
-        const first = addNotificationToGroup(undefined, firstComment);
-        const grouped = addNotificationToGroup(first, secondComment);
-        const duplicate = addNotificationToGroup(grouped, secondComment);
-        const singleSummary = summarizeToastGroup(first);
-        const groupedSummary = summarizeToastGroup(grouped);
+        const first = addNotificationToGroup(undefined, firstComment, at);
+        const grouped = first ? addNotificationToGroup(first, secondComment, at) : null;
+        const duplicate = grouped ? addNotificationToGroup(grouped, secondComment, at) : null;
+        const singleSummary = first ? summarizeToastGroup(first) : null;
+        const groupedSummary = grouped ? summarizeToastGroup(grouped) : null;
+
+        // Gelesene Meldungen fließen nicht in eine bestehende Gruppe ein.
+        const readComment = { ...notification("c4", { case_item_id: "case-1" }, "Bereits gelesen"), is_read: true };
+        const readStaysOut = grouped ? addNotificationToGroup(grouped, readComment, at) === null : false;
+
+        // Nach Ablauf des Zeitfensters beginnt eine neue Gruppe mit eigenem Zähler.
+        const lateAt = at + TOAST_GROUP_WINDOW_MS + 60_000;
+        const lateComment = notification("c5", { case_item_id: "case-1" }, "Späte Meldung", lateAt - 1_000);
+        const afterWindow = grouped ? addNotificationToGroup(grouped, lateComment, lateAt) : null;
+
+        // Die Dringlichkeit der neuen Gruppe stammt allein aus ihren Meldungen.
+        const urgentFirst = { ...notification("u1", { case_item_id: "case-3" }, "Dringend zuerst"), priority: "urgent" as const };
+        const urgentGroup = addNotificationToGroup(undefined, urgentFirst, at);
+        const laterMedium = notification("u2", { case_item_id: "case-3" }, "Später ohne Dringlichkeit", lateAt - 1_000);
+        const nextWindow = urgentGroup ? addNotificationToGroup(urgentGroup, laterMedium, lateAt) : null;
 
         const checks = {
           sameCaseSharesKey: toastGroupKey(firstComment) === toastGroupKey(secondComment),
           differentCasesDiffer: toastGroupKey(firstComment) !== toastGroupKey(otherCase),
           missingReferenceStaysSingle: toastGroupKey(withoutReference) === `toast-single:${withoutReference.id}`,
-          countIncreases: first.count === 1 && grouped.count === 2,
-          latestWins: grouped.latest.id === "c2" && groupedSummary.description === "Zweiter Kommentar",
-          groupedTitleShowsCount: groupedSummary.title === "2 neue Meldungen" && groupedSummary.count === 2,
-          singleKeepsOwnTitle: singleSummary.title === "Erster Kommentar",
-          duplicateIsIgnored: duplicate === grouped && grouped.count === 2,
+          countIncreases: first?.count === 1 && grouped?.count === 2,
+          latestWins: grouped?.latest.id === "c2" && groupedSummary?.description === "Zweiter Kommentar",
+          groupedTitleShowsCount: groupedSummary?.title === "2 neue Meldungen" && groupedSummary?.count === 2,
+          singleKeepsOwnTitle: singleSummary?.title === "Erster Kommentar",
+          duplicateIsIgnored: duplicate === grouped && grouped?.count === 2,
+          readMessageStaysOut: readStaysOut,
+          windowStartsFreshGroup: afterWindow?.count === 1
+            && afterWindow?.latest.id === "c5"
+            && afterWindow?.seen.has("c1") === false,
+          urgencyIsIndependent: urgentGroup?.urgent === true && nextWindow?.urgent === false,
           visibleLimitIsThree: MAX_VISIBLE_TOASTS === 3,
         };
         const ok = Object.values(checks).every(Boolean);
         return {
           ok,
           message: ok
-            ? "Meldungen zum selben Vorgang teilen sich einen Toast: der Zähler wächst, die neueste Meldung bestimmt den Text, ein bereits gemeldetes Duplikat ändert nichts, und höchstens drei Toasts sind gleichzeitig sichtbar."
+            ? "Meldungen zum selben Vorgang teilen sich einen Toast, solange sie ins selbe Zeitfenster fallen: der Zähler wächst, die neueste Meldung bestimmt den Text, ein Duplikat ändert nichts, gelesene Meldungen bleiben draußen, nach Ablauf des Fensters beginnt eine neue Gruppe mit eigener Dringlichkeit, und höchstens drei Toasts sind gleichzeitig sichtbar."
             : "Die Gruppierung zusammengehöriger Meldungen weicht von der Vereinbarung ab.",
           details: checks,
         };

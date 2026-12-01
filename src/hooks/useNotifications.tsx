@@ -873,12 +873,14 @@ export const useNotifications = () => {
                   return;
                 }
 
-                // Mehrere Meldungen zum selben Vorgang teilen sich einen Toast;
-                // eine bereits gemeldete Meldungs-ID löst keinen zweiten aus.
+                // Mehrere Meldungen zum selben Vorgang teilen sich einen Toast,
+                // solange sie im selben Zeitfenster eintreffen; eine bereits
+                // gemeldete Meldungs-ID löst keinen zweiten aus. Gelesene oder
+                // zu alte Meldungen kommen gar nicht erst in eine Gruppe.
                 const groupKey = toastGroupKey(newNotification);
                 const previousGroup = toastGroupsRef.current.get(groupKey);
                 const group = addNotificationToGroup(previousGroup, newNotification);
-                if (group === previousGroup) {
+                if (!group || group === previousGroup) {
                   return;
                 }
                 rememberToastGroup(toastGroupsRef.current, group);
@@ -1001,6 +1003,10 @@ export const useNotifications = () => {
                 if (oldNotification && updatedNotification.is_read !== oldNotification.is_read) {
                   if (updatedNotification.is_read && !oldNotification.is_read) {
                     setUnreadCount((prev: number) => Math.max(0, prev - 1));
+                    // Gelesene Meldungen zählen nicht weiter: Die nächste Meldung
+                    // zum selben Objekt beginnt eine frische Gruppe, statt den
+                    // alten Zähler samt alter Dringlichkeit fortzuschreiben.
+                    toastGroupsRef.current.delete(toastGroupKey(updatedNotification));
                   } else if (!updatedNotification.is_read && oldNotification.is_read) {
                     setUnreadCount((prev: number) => prev + 1);
                   }
