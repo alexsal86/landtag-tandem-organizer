@@ -984,7 +984,7 @@ Findet erlaubte Navigationsziele und vorhandene Erstellungsaktionen über deutsc
 - Kategorie- und Statusfilter gelten nur im gewählten Bereich, weil die Wertelisten je Bereich unterschiedlich sind.
 
 ### `quicknotes.manage` — Schnellnotizen anlegen, bearbeiten und verlinken
-Erfasst Notizen mit Priorität, Anheften, Verknüpfungen zu Entscheidungen und Aufgaben sowie Teilen mit anderen Nutzern. Der Papierkorb ist ein Zustand aus deleted_at und permanent_delete_at, kein Löschen; endgültig entfernt nur purge_quick_note_with_links eine eigene Notiz aus dem Papierkorb.
+Erfasst Notizen mit Priorität, Anheften, Verknüpfungen zu Entscheidungen und Aufgaben sowie Teilen mit anderen Nutzern. Mikroaktionen wie Priorität, Farbe, Anheften, Kopieren und Verschieben in den Themenspeicher bestätigt die Oberfläche inline an der Notiz bzw. an der Notizliste statt mit einem globalen Erfolgs-Toast. Der Papierkorb ist ein Zustand aus deleted_at und permanent_delete_at, kein Löschen; endgültig entfernt nur purge_quick_note_with_links eine eigene Notiz aus dem Papierkorb.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert

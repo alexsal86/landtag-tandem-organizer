@@ -13,6 +13,7 @@ import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { cn } from "@/lib/utils";
 import { stripHtml, useQuickNotes } from "@/hooks/useQuickNotes";
 import { useNotificationHighlight } from "@/hooks/useNotificationHighlight";
+import { InlineActionFeedback, useInlineActionFeedback } from "@/components/ui/inline-action-feedback";
 import { NoteCard } from "@/components/shared/NoteCard";
 import { NoteDialogs } from "@/components/shared/NoteDialogs";
 import { useTopicBacklog } from "@/features/redaktion/hooks/useTopicBacklog";
@@ -68,6 +69,9 @@ export function QuickNotesList({
   const { isHighlighted, highlightRef } = useNotificationHighlight();
   const { createTopic } = useTopicBacklog();
   const [topicActionNoteId, setTopicActionNoteId] = useState<string | null>(null);
+  // Verschieben blendet die Notiz sofort aus; die Bestätigung bleibt deshalb an
+  // der Stelle der Liste stehen, an der der Auslöser saß, statt als Toast.
+  const { message: topicMoveFeedback, show: showTopicMoveFeedback } = useInlineActionFeedback();
   const lastCounts = useRef<QuickNoteCounts | null>(null);
   const lastVisibleIds = useRef<string[] | null>(null);
 
@@ -218,7 +222,7 @@ export function QuickNotesList({
         permanent_delete_at: new Date(Date.now() + 30 * 864e5).toISOString(),
         topic_backlog_id: linkedTopicId,
       } });
-      notify.success("Notiz in den Themenspeicher verschoben");
+      showTopicMoveFeedback("Notiz in den Themenspeicher verschoben");
     } catch { notify.error("Notiz konnte nicht in den Themenspeicher verschoben werden"); }
     finally { setTopicActionNoteId(null); }
   };
@@ -443,6 +447,7 @@ export function QuickNotesList({
     return (
       <>
         <div className="space-y-6">
+          <InlineActionFeedback message={topicMoveFeedback} className="px-1" />
           {visibleNotes.length === 0 && (
             <div className="p-6 text-center text-muted-foreground">
               <p className="text-sm">Keine Notizen für diesen Filter.</p>
@@ -499,6 +504,10 @@ export function QuickNotesList({
           )}
         </div>
       )}
+
+      <div className="px-4 pb-1">
+        <InlineActionFeedback message={topicMoveFeedback} />
+      </div>
 
       <ScrollArea style={{ height: maxHeight }}>
         <DragDropContext onDragEnd={hook.handleNoteDragEnd}>
