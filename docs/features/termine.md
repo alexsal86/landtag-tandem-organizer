@@ -140,6 +140,8 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `daily-briefing-lifecycle` | `collapse-read-briefing` | Nur gelesene Tagesbriefings einklappen | logic | — |
 | `daily-briefing-lifecycle` | `read-receipt-time` | Lesezeitpunkt als Berliner Uhrzeit anzeigen | logic | — |
 | `daily-briefing-lifecycle` | `date-chips` | Morgen und übermorgen sind Berliner Kalendertage | logic | — |
+| `daily-briefing-lifecycle` | `appointment-readiness` | Tagesbriefing zeigt fehlende Terminangaben und Ausfüllstand | logic | — |
+| `daily-briefing-lifecycle` | `office-preparation-window` | Büro-Vorbereitungsliste: sieben Tage, kein Briefing ohne Auftrag | logic | — |
 | `daily-briefing-lifecycle` | `reject-today` | Vortag-Regel: Briefing für heute wird abgelehnt | db | — |
 | `daily-briefing-lifecycle` | `create-yesterday` | Briefing für morgen anlegen | db | — |
 | `daily-briefing-lifecycle` | `create-today` | Briefing für übermorgen anlegen | db | — |
@@ -399,7 +401,7 @@ Legt Termine mit Zeitraum, Ort, Kategorie, Kontakten, Gästen und Vorbereitungsb
 - Keine.
 
 ### `calendar.edit-move` — Termin bearbeiten und verschieben
-Ändert Termine, verschiebt sie im Kalender und erzeugt bei relevanten Änderungen Hinweise an Beteiligte. Zeit- und Ortsänderungen werden in „Heute zuerst“ zur konkreten Vorbereitungshandlung („Terminänderung“, Rang 4, am Termintag Rang 0), wenn die Person die Zuarbeit/Briefing verantwortet; eine bestehende Vorbereitung bleibt der eine Eintrag und nennt die Änderung, freie Hinweise und Termine ohne eigene Vorbereitung lösen keinen Schritt aus.
+Ändert Termine, verschiebt sie im Kalender und erzeugt bei relevanten Änderungen Hinweise an Beteiligte. Zeit- und Ortsänderungen werden in „Heute zuerst“ zur konkreten Vorbereitungshandlung („Terminänderung“, Rang 4, am Termintag Rang 0), wenn die Person die Zuarbeit/Briefing verantwortet; eine bestehende Vorbereitung bleibt der eine Eintrag und nennt die Änderung, freie Hinweise und Termine ohne eigene Vorbereitung lösen keinen Schritt aus. Der Abfahrtspuffer des Termins wird in der Kalenderbearbeitung direkt angezeigt und ist dort neben den Zeitangaben als ganze Zahl von 0 bis 60 Minuten einstellbar; ein leerer Wert bedeutet den persönlichen Standard, und die Änderung wird mit dem bestehenden Termin-Speichervorgang übernommen.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -408,7 +410,7 @@ Legt Termine mit Zeitraum, Ort, Kategorie, Kontakten, Gästen und Vorbereitungsb
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`
 - **Routen:** —
-- **Frontend-Komponenten:** `src/features/appointments/change-alerts/AppointmentChangeAlerts.tsx`
+- **Frontend-Komponenten:** `src/features/appointments/change-alerts/AppointmentChangeAlerts.tsx`, `src/components/calendar/AppointmentDetailsSidebar.tsx`
 - **Services:** `src/features/appointments/change-alerts/changeModel.ts`, `src/features/appointments/change-alerts/preparationChanges.ts`
 - **Hooks:** —
 - **Edge Functions:** —
@@ -924,7 +926,7 @@ Füllt die Jour-fixe-Agende aus Vorgängen, Aufgaben, Geburtstagen und weiteren 
 - Keine.
 
 ### `daily.briefing` — Tagesbriefing und Tageszettel
-Erzeugt Tagesbriefings und Tageszettel mit Terminen und Aufgaben, hält Lesebestätigungen fest und archiviert Tageszettel. Vergangene Zettel bleiben auch ohne Abschluss lesbar; Löschen ist rückgängig zu machen. Getippte Kürzel (+ Aufgabe, ~ Notiz, ? Entscheidung, @Person, >Fälligkeit) belegen die Zuordnung am Tagesende vor. Das Archiv ist durchsuchbar, per Datum anwählbar und zeigt je Zeile, ob sie erledigt, zugewiesen oder offen ist. Der Stimmungsverlauf der letzten 14 Tage klappt nach fünf Sekunden zu einer kleinen Box mit dem Durchschnitt links neben dem Tagesabschluss zusammen. Tagesvorlagen lassen sich je Wochentag fest zuordnen (Standard: Dienstag Plenartag, Donnerstag Ausschusstag) und werden nur an noch leeren, unbegonnenen Tagen einmalig automatisch eingefügt; die Vorlagenentscheidung wird für den Tag festgehalten, sodass auch ein später geleerter, bereits begonnener Zettel unverändert bleibt. Über „Heute zuerst“ übernommene Aufgaben behalten ihre Verknüpfung ohne doppelte Zeile. Beim Abhaken wird die Originalaufgabe als erledigt gespeichert und bleibt über den Link erreichbar.
+Erzeugt Tagesbriefings und Tageszettel mit Terminen und Aufgaben, hält Lesebestätigungen fest und archiviert Tageszettel. Vergangene Zettel bleiben auch ohne Abschluss lesbar; Löschen ist rückgängig zu machen. Getippte Kürzel (+ Aufgabe, ~ Notiz, ? Entscheidung, @Person, >Fälligkeit) belegen die Zuordnung am Tagesende vor. Das Archiv ist durchsuchbar, per Datum anwählbar und zeigt je Zeile, ob sie erledigt, zugewiesen oder offen ist. Der Stimmungsverlauf der letzten 14 Tage klappt nach fünf Sekunden zu einer kleinen Box mit dem Durchschnitt links neben dem Tagesabschluss zusammen. Tagesvorlagen lassen sich je Wochentag fest zuordnen (Standard: Dienstag Plenartag, Donnerstag Ausschusstag) und werden nur an noch leeren, unbegonnenen Tagen einmalig automatisch eingefügt; die Vorlagenentscheidung wird für den Tag festgehalten, sodass auch ein später geleerter, bereits begonnener Zettel unverändert bleibt. Über „Heute zuerst“ übernommene Aufgaben behalten ihre Verknüpfung ohne doppelte Zeile. Beim Abhaken wird die Originalaufgabe als erledigt gespeichert und bleibt über den Link erreichbar. Die Erstellung des Tagesbriefings listet die Termine des gewählten Tages mit Ausfüllstand und fehlenden Angaben (Briefing-Auftrag, Zuordnung, Frist, Ort, Ansprechperson); unvollständige Termine stehen zuerst. Die Ausführlichkeit (kurz/lang) lässt sich dort direkt setzen, ein offenes oder begonnenes Briefing öffnet sich zum Ausfüllen. Mitarbeiter dürfen dafür die Briefing-Tiefe im eigenen Mandanten setzen; Vergabe und Freigabe bleiben Abgeordneten und Büroleitung vorbehalten.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -933,15 +935,15 @@ Erzeugt Tagesbriefings und Tageszettel mit Terminen und Aufgaben, hält Lesebest
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`
 - **Routen:** —
-- **Frontend-Komponenten:** `src/features/briefings/components/TodayBriefingPanel.tsx`, `src/features/briefings/components/BriefingComposerCard.tsx`, `src/components/dayslip/GlobalDaySlipPanel.tsx`, `src/components/dayslip/DaySlipLexicalEditor.tsx`, `src/components/dayslip/DaySlipAppointments.tsx`, `src/components/dayslip/DaySlipCommandHelp.tsx`, `src/components/dayslip/DaySlipMoodTrend.tsx`, `src/components/dayslip/WeekPlanningBanner.tsx`
+- **Frontend-Komponenten:** `src/features/briefings/components/TodayBriefingPanel.tsx`, `src/features/briefings/components/BriefingComposerCard.tsx`, `src/features/briefings/components/BriefingAppointmentsOverview.tsx`, `src/components/dayslip/GlobalDaySlipPanel.tsx`, `src/components/dayslip/DaySlipLexicalEditor.tsx`, `src/components/dayslip/DaySlipAppointments.tsx`, `src/components/dayslip/DaySlipCommandHelp.tsx`, `src/components/dayslip/DaySlipMoodTrend.tsx`, `src/components/dayslip/WeekPlanningBanner.tsx`
 - **Services:** —
-- **Hooks:** `src/features/briefings/hooks/useTodayBriefings.ts`, `src/features/briefings/hooks/useMarkBriefingRead.ts`, `src/features/briefings/hooks/useMyDraftBriefing.ts`, `src/components/dayslip/hooks/useDaySlipStore.ts`, `src/components/dayslip/hooks/useDaySlipPersistence.ts`
+- **Hooks:** `src/features/briefings/hooks/useTodayBriefings.ts`, `src/features/briefings/hooks/useMarkBriefingRead.ts`, `src/features/briefings/hooks/useMyDraftBriefing.ts`, `src/features/briefings/hooks/useBriefingDayAppointments.ts`, `src/components/dayslip/hooks/useDaySlipStore.ts`, `src/components/dayslip/hooks/useDaySlipPersistence.ts`
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `can_view_daily_briefing_receipt`, `get_authored_daily_briefing_read_status`, `validate_daily_briefing_date`
-- **Tabellen:** `daily_briefings`, `daily_briefing_reads`, `day_slips`, `tasks`
+- **Datenbankfunktionen:** `can_view_daily_briefing_receipt`, `get_authored_daily_briefing_read_status`, `validate_daily_briefing_date`, `set_appointment_briefing_depth`
+- **Tabellen:** `daily_briefings`, `daily_briefing_reads`, `day_slips`, `tasks`, `appointments`, `appointment_preparations`, `appointment_contacts`
 - **Abhängigkeiten:** —
 - **Selbsttests:** `daily-briefing-lifecycle`, `day-slip-lifecycle`
-- **Unit-Tests:** `src/components/dayslip/__tests__/GlobalDaySlipPanel.test.tsx`, `src/components/dayslip/__tests__/daySlipNavigation.test.ts`, `src/components/dayslip/__tests__/daySlipShorthand.test.ts`, `src/components/dayslip/__tests__/daySlipArchive.test.ts`, `src/components/dayslip/__tests__/daySlipState.test.ts`, `src/components/dayslip/__tests__/DaySlipLexicalEditor.test.tsx`, `src/components/dayslip/__tests__/daySlipLifecycle.test.tsx`, `src/features/selftest/scenarios/day-slip-lifecycle.test.ts`
+- **Unit-Tests:** `src/components/dayslip/__tests__/GlobalDaySlipPanel.test.tsx`, `src/components/dayslip/__tests__/daySlipNavigation.test.ts`, `src/components/dayslip/__tests__/daySlipShorthand.test.ts`, `src/components/dayslip/__tests__/daySlipArchive.test.ts`, `src/components/dayslip/__tests__/daySlipState.test.ts`, `src/components/dayslip/__tests__/DaySlipLexicalEditor.test.tsx`, `src/components/dayslip/__tests__/daySlipLifecycle.test.tsx`, `src/features/selftest/scenarios/day-slip-lifecycle.test.ts`, `src/features/selftest/scenarios/daily-briefing-lifecycle.test.ts`, `src/features/briefings/appointmentBriefingReadiness.test.ts`, `src/features/briefings/components/BriefingAppointmentsOverview.test.tsx`
 - **Integrationstests:** —
 - **Browser-Tests:** —
 - **Dokumentation:** `docs/my-work-architecture.md`
@@ -950,6 +952,7 @@ Erzeugt Tagesbriefings und Tageszettel mit Terminen und Aufgaben, hält Lesebest
 
 - src/features/briefings/components/TodayBriefingPanel.tsx
 - src/features/briefings/hooks/useTodayBriefings.ts
+- src/features/briefings/appointmentBriefingReadiness.ts
 - src/components/dayslip/GlobalDaySlipPanel.tsx
 - src/components/dayslip/daySlipNavigation.ts
 - src/components/dayslip/daySlipShorthand.ts

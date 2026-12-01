@@ -26,6 +26,7 @@ import { useNextJourFixeDate, useOpenAppointmentRequests } from '@/features/appo
 import { isUrgent } from '@/features/appointment-requests/logic';
 import { useWorkspaceView } from '@/contexts/WorkspaceViewContext';
 import { BriefingComposerCard, TodayBriefingPanel } from '@/features/briefings';
+import { OfficePreparationList } from '@/features/briefings/components/OfficePreparationList';
 import { DashboardDecisionsWidget } from '@/components/dashboard/DashboardDecisionsWidget';
 import { DashboardJourFixeWidget } from '@/components/dashboard/DashboardJourFixeWidget';
 import { ErrorState, LoadingState, WidgetLoadWarning } from '@/components/ui-patterns';
@@ -242,6 +243,7 @@ export function MyWorkDashboardTab() {
           {isEmployeeView && <OfficeDebriefInboxCard />}
         </div>
         <div className="flex min-w-0 flex-col gap-4">
+          {isEmployeeView && <OfficePreparationList />}
           {isEmployeeView && <BriefingComposerCard />}
           {!isDeputyView && <DeadlinesWidget {...deadlines} />}
           <DashboardWidgetContainer

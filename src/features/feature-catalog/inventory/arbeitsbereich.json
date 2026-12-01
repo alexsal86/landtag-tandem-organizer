@@ -79,6 +79,55 @@
       ]
     },
     {
+      "id": "mywork.office-preparation-list",
+      "subarea": "Meine Arbeit",
+      "name": "Vorbereitungsliste der nächsten sieben Tage",
+      "description": "Zeigt im Büro-Dashboard der Mitarbeiteransicht die Termine der nächsten sieben Tage mit Briefingbedarf als kompakte Vorbereitungsliste. Jede Zeile nennt Datum, Uhrzeit, Briefingstatus (Nicht beauftragt, In Zuarbeit, Zur Freigabe, Freigegeben, Abgeschlossen) und den Ausfüllstand aus der vorhandenen Terminvorbereitung. Fehlende relevante Angaben – Briefing-Auftrag, Zuordnung, Frist, Ort, Ansprechperson und ein noch nicht ausgefülltes Briefing – stehen direkt am Termin. Die Liste folgt dem Terminverlauf. Beendete Termine und Termine ohne Briefingbedarf bleiben außen vor. „Bearbeiten“ öffnet die bestehende Terminvorbereitung, „Termin“ den Kalendertermin; es entsteht keine parallele Aufgabenverwaltung.",
+      "category": "fachlich",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "ui",
+      "coverage": "selftest",
+      "testResult": "nicht-ausgefuehrt",
+      "evidence": [
+        "src/features/briefings/officePreparation.ts",
+        "src/features/briefings/hooks/useOfficePreparationList.ts",
+        "src/components/my-work/MyWorkDashboardTab.tsx"
+      ],
+      "routes": [
+        "/mywork",
+        "/mywork?tab=dashboard"
+      ],
+      "components": [
+        "src/features/briefings/components/OfficePreparationList.tsx"
+      ],
+      "hooks": [
+        "src/features/briefings/hooks/useOfficePreparationList.ts"
+      ],
+      "tables": [
+        "appointments",
+        "appointment_preparations",
+        "appointment_contacts"
+      ],
+      "roles": [
+        "mitarbeiter",
+        "bueroleitung",
+        "praktikant"
+      ],
+      "scenarios": [
+        "daily-briefing-lifecycle"
+      ],
+      "unitTests": [
+        "src/features/briefings/officePreparation.test.ts",
+        "src/features/briefings/components/OfficePreparationList.test.tsx"
+      ],
+      "docs": [
+        "docs/my-work-architecture.md"
+      ],
+      "limitations": [
+        "Die Liste zeigt nur Termine mit Briefingbedarf; bewusst briefingfreie Termine erscheinen nicht."
+      ]
+    },
+    {
       "id": "mywork.dashboard.today-priorities",
       "subarea": "Meine Arbeit",
       "name": "Heute zuerst",

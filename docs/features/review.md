@@ -298,11 +298,15 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `platform.notification-delivery-legacy-policy` — Frühere fachübergreifende Zustellrichtlinie (ersetzt) (entfernt)
 - `cases.legacy-routes` — Legacy-Vorgangsrouten (veraltet)
 
-## Funktionen mit Einschränkungen oder offenen Punkten (145)
+## Funktionen mit Einschränkungen oder offenen Punkten (146)
 
 ### `mywork.dashboard`
 
 - Kein Szenario prüft die Dashboard-Aggregation selbst; die Zuordnung stützt sich auf die dort erzeugten Datensätze.
+
+### `mywork.office-preparation-list`
+
+- Die Liste zeigt nur Termine mit Briefingbedarf; bewusst briefingfreie Termine erscheinen nicht.
 
 ### `mywork.dashboard.today-priorities`
 

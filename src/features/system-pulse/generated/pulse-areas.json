@@ -631,7 +631,8 @@
             "daily_briefings"
           ],
           "features": [
-            "daily.briefing"
+            "daily.briefing",
+            "mywork.office-preparation-list"
           ],
           "steps": [
             {
@@ -653,6 +654,14 @@
             {
               "id": "date-chips",
               "label": "Morgen und übermorgen sind Berliner Kalendertage"
+            },
+            {
+              "id": "appointment-readiness",
+              "label": "Tagesbriefing zeigt fehlende Terminangaben und Ausfüllstand"
+            },
+            {
+              "id": "office-preparation-window",
+              "label": "Büro-Vorbereitungsliste: sieben Tage, kein Briefing ohne Auftrag"
             },
             {
               "id": "reject-today",

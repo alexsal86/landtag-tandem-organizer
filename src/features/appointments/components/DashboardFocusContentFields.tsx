@@ -162,6 +162,7 @@ export function DeputyFocusEditor({ value, onChange, onSave, saving = false, dir
   };
   const filled = Boolean(content.dashboard_contribution?.trim() || content.dashboard_dress_code
     || points.some(entry => !isKeyPointRef(entry) && entry.text.trim()) || value?.travel_minutes || value?.dashboard_contact_id
+    || value?.departure_buffer_minutes != null
     || (value?.dashboard_focus && value.dashboard_focus !== "auto"));
   const [open, setOpen] = useState(filled);
   const current: DeputyFocusData = {

@@ -218,9 +218,10 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.global-question` — Globale Wissensfrage aus jedem Bereich
 - `knowledge.persons` — Wissenspersonen und Zuständigkeit
 
-### `bueroleitung` — 253 Funktionen
+### `bueroleitung` — 254 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
+- `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
 - `mywork.dashboard.today-priorities` — Heute zuerst
 - `mywork.tabs` — Meine Arbeit – Bereichsnavigation und Einstellungen
 - `mywork.quick-access` — Schnellzugriff und zuletzt besuchte Seiten
@@ -474,9 +475,10 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.persons` — Wissenspersonen und Zuständigkeit
 - `knowledge.management` — Wissensverwaltung
 
-### `mitarbeiter` — 214 Funktionen
+### `mitarbeiter` — 215 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
+- `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
 - `mywork.dashboard.today-priorities` — Heute zuerst
 - `mywork.tabs` — Meine Arbeit – Bereichsnavigation und Einstellungen
 - `mywork.quick-access` — Schnellzugriff und zuletzt besuchte Seiten
@@ -691,9 +693,10 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.persons` — Wissenspersonen und Zuständigkeit
 - `knowledge.management` — Wissensverwaltung
 
-### `praktikant` — 49 Funktionen
+### `praktikant` — 50 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
+- `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
 - `mywork.dashboard.today-priorities` — Heute zuerst
 - `mywork.tabs` — Meine Arbeit – Bereichsnavigation und Einstellungen
 - `mywork.quick-access` — Schnellzugriff und zuletzt besuchte Seiten
@@ -1115,6 +1118,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `mywork.dashboard` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `mywork.dashboard.today-priorities` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `mywork.navigation-previews` | Keine besondere Rolle deklariert |
+| `mywork.office-preparation-list` | `mitarbeiter`, `bueroleitung`, `praktikant` |
 | `mywork.personal-sidebar` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `mywork.quick-access` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `mywork.tabs` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
