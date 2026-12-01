@@ -1003,6 +1003,7 @@ Zeigt offene Entscheidungen, Aufgaben der Stafette, die beim Abgeordneten liegen
 - src/features/decisions/DeputyWaitingCard.tsx
 - src/features/decisions/dashboardNudges.ts
 - src/features/decisions/useDeputyDashboardDecisions.ts
+- supabase/migrations/20261130160000_deputy_dashboard_task_queue.sql
 
 **Bekannte Einschränkungen**
 

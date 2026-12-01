@@ -22,15 +22,6 @@ export const COMPANION_TYPE_OPTIONS = [
   { value: 'sonstige', label: 'Sonstige' },
 ] as const;
 
-export const DRESS_CODE_OPTIONS = [
-  { value: "casual", label: "Casual" },
-  { value: "business_casual", label: "Business Casual" },
-  { value: "business_formal", label: "Business Formal" },
-  { value: "festlich", label: "Festlich" },
-  { value: "uniform", label: "Uniformpflicht" },
-  { value: "custom", label: "Benutzerdefiniert" },
-];
-
 export const FIELD_SECTIONS = {
   basics: {
     title: "Grundlagen",

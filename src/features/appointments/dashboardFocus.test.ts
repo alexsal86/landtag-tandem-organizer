@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  departureTime, deputyFocusPatch, focusCardState, normalizeDressCode, parseTravelMinutes,
+  briefingDressCodeChoice, departureTime, deputyFocusPatch, dressCodeOptions, focusCardState, focusValuesEqual,
+  normalizeDressCode, parseTravelMinutes,
   pickFocusAppointment, readManualTravelMinutes, resolveDashboardKeyPoints, resolveFocusDressCode,
   resolveFocusTravel, visibleDashboardKeyPoints,
 } from "./dashboardFocus";
@@ -100,6 +101,43 @@ describe("Termin-Fokus: eine Datenquelle, eine Vorrangregel", () => {
     expect(resolveDashboardKeyPoints([{ text: " A ", visible: true }, { text: "B", visible: false }], briefing))
       .toEqual({ value: ["A"], source: "manual" });
     expect(visibleDashboardKeyPoints([], briefing)).toEqual([]);
+  });
+});
+
+describe("Kleiderordnung: ein Wortschatz in Kalender, Briefing und Dashboard", () => {
+  it("bietet im Briefing den Wortschatz des Kalenders", () => {
+    expect(dressCodeOptions.every(option => normalizeDressCode(option) === option)).toBe(true);
+    expect(briefingDressCodeChoice("Sakko ohne Krawatte")).toEqual({ selected: "Sakko ohne Krawatte", legacy: null });
+    expect(briefingDressCodeChoice("")).toEqual({ selected: "", legacy: null });
+  });
+
+  it("zeigt alte Kurzcodes weiterhin unter derselben Bezeichnung", () => {
+    expect(briefingDressCodeChoice("business_formal")).toEqual({ selected: "Anzug mit Krawatte", legacy: null });
+    expect(briefingDressCodeChoice("festlich")).toEqual({ selected: "Festlich", legacy: "Festlich" });
+    expect(briefingDressCodeChoice("custom")).toEqual({ selected: "custom", legacy: null });
+  });
+
+  it("benennt denselben Wert in Kalender und Dashboard gleich", () => {
+    expect(resolveFocusDressCode(null, { dress_code: "Sakko" }).value).toBe("Sakko");
+    expect(resolveFocusDressCode(null, { dress_code: "business_casual" }).value).toBe("Business Casual");
+    expect(resolveFocusDressCode("Leger", { dress_code: "business_casual" }).value).toBe("Leger");
+  });
+});
+
+describe("Editor „Für den Abgeordneten“: Neuladen behält den Entwurf", () => {
+  const saved = {
+    dashboard_contribution: "Grußwort", travel_minutes: 30, dashboard_focus: null,
+    dashboard_key_points: [{ text: "A", visible: true }],
+  };
+
+  it("erkennt denselben gespeicherten Stand auch in einem neuen Objekt", () => {
+    expect(focusValuesEqual(saved, { ...saved, dashboard_key_points: [{ text: "A", visible: true }] })).toBe(true);
+    expect(focusValuesEqual(null, {})).toBe(true);
+  });
+
+  it("unterscheidet einen inhaltlich neuen Stand", () => {
+    expect(focusValuesEqual(saved, { ...saved, travel_minutes: 45 })).toBe(false);
+    expect(focusValuesEqual(saved, { ...saved, dashboard_key_points: [{ text: "A", visible: false }] })).toBe(false);
   });
 });
 

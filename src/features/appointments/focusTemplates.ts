@@ -48,6 +48,23 @@ export function focusTemplateNameError(name: string): string | null {
   return null;
 }
 
+/**
+ * Ein Name je Mandant, unabhängig von Groß-/Kleinschreibung. Beim Bearbeiten
+ * bleibt die eigene Vorlage ausgenommen, damit reine Werteänderungen den Namen
+ * nicht mit sich selbst kollidieren lassen.
+ */
+export function focusTemplateNameConflict(
+  name: string,
+  templates: ReadonlyArray<Pick<FocusTemplateRow, "id" | "name">>,
+  ignoreId?: string,
+): string | null {
+  const normalized = name.trim().toLocaleLowerCase("de");
+  if (!normalized) return null;
+  return templates.some(template => template.id !== ignoreId
+    && template.name.trim().toLocaleLowerCase("de") === normalized)
+    ? "Eine Vorlage mit diesem Namen existiert bereits." : null;
+}
+
 function contributionMinutes(value: unknown): number | null {
   const minutes = typeof value === "number" ? value
     : typeof value === "string" && value.trim() ? Number(value) : Number.NaN;
@@ -101,6 +118,21 @@ export function focusTemplatePatch(template: FocusTemplateRow): FocusTemplateVal
 
 export function hasFocusTemplateValues(values: FocusTemplateValues): boolean {
   return Object.keys(values).length > 0;
+}
+
+/**
+ * Vollständige Spalten für ein Update: Anders als beim Anlegen müssen nicht
+ * gesetzte Felder ausdrücklich null werden, damit Bearbeiten Werte auch leeren
+ * kann. Die Werte selbst kommen ausschließlich aus focusTemplateValues.
+ */
+export function focusTemplateStoredValues(values: FocusTemplateValues) {
+  return {
+    dashboard_contribution: values.dashboard_contribution ?? null,
+    dashboard_contribution_minutes: values.dashboard_contribution_minutes ?? null,
+    dashboard_dress_code: values.dashboard_dress_code ?? null,
+    dashboard_focus: values.dashboard_focus ?? null,
+    departure_buffer_minutes: values.departure_buffer_minutes ?? null,
+  };
 }
 
 /** Anzeigename des übernommenen Umfangs, z. B. „Beitrag · Dresscode“. */

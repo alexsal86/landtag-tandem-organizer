@@ -5,14 +5,17 @@ import {
 } from "@/features/appointments/briefing/officeFeedbackPromiseHintStats";
 import { appendDictatedText } from "@/lib/speechCommandUtils";
 import { buildTodayPriorities, selectTodayPriorities } from "@/components/my-work/todayPriorities";
-import { appointmentFocusMode, departureTime, deputyFocusPatch, focusCardState, focusContactAction, focusCountdown, formatDashboardContribution, pickFocusAppointment, resolveDashboardKeyPoints, resolveFocusDressCode, resolveFocusTravel, visibleDashboardKeyPoints } from "@/features/appointments/dashboardFocus";
-import { focusSuggestions } from "@/features/appointments/focusSuggestions";
+import { appointmentFocusMode, briefingDressCodeChoice, departureTime, deputyFocusPatch, dressCodeOptions, focusCardState, focusContactAction, focusCountdown, formatDashboardContribution, normalizeDressCode, pickFocusAppointment, resolveDashboardKeyPoints, resolveFocusDressCode, resolveFocusTravel, visibleDashboardKeyPoints } from "@/features/appointments/dashboardFocus";
+import { focusSuggestionHint, focusSuggestions } from "@/features/appointments/focusSuggestions";
 import { briefingStatements, resolveBriefingKeyPoint, toggleBriefingKeyPoint } from "@/features/appointments/briefingKeyPoints";
-import { departureFrom } from "@/features/appointments/dashboardFocus";
+import { departureFrom, focusValuesEqual } from "@/features/appointments/dashboardFocus";
 import { buildFocusCardModel } from "@/features/appointments/focusCardModel";
-import { focusTemplateNameError, focusTemplatePatch, focusTemplateValues } from "@/features/appointments/focusTemplates";
+import {
+  focusTemplateNameConflict, focusTemplateNameError, focusTemplatePatch, focusTemplateStoredValues,
+  focusTemplateValues,
+} from "@/features/appointments/focusTemplates";
 import { travelEstimateFrom, travelEstimateSource } from "@/features/appointments/travelEstimate";
-import { pickForecastEntry } from "@/utils/dashboard/weatherApi";
+import { FORECAST_HORIZON_HOURS, isWithinForecastHorizon, pickForecastEntry } from "@/utils/dashboard/weatherApi";
 import { visibleSentChanges } from "@/features/appointments/change-alerts/sentChangeVisibility";
 import { preparationChangeLabel, preparationChanges } from "@/features/appointments/change-alerts/preparationChanges";
 import { debriefDuration, debriefNeed, debriefPersonLabel, debriefReceivedAt, debriefSourceLabel, debriefWaitingDays, needsPromisePreparation, sortDebriefReports } from "@/features/appointments/briefing/officeDebriefInbox";
@@ -41,7 +44,7 @@ export const appointmentBriefingLifecycleScenario: TestScenario = {
   touches: ["appointments", "tasks", "appointment_change_alerts"],
   features: ["appointments", "tasks"],
   requiredRoles: ["abgeordneter", "bueroleitung"],
-  checks: ["Regeln für Freigabe und Fristvorschlag", "Aufgabe entsteht beim Vergeben", "Ball wechselt bei Vorlage", "Freigabe erledigt Aufgabe", "Kein Briefing schließt Aufgabe", "Bevorstehende Termine behalten einen der sieben sichtbaren Plätze vor älteren Wiedervorlagen", "Entscheidung, Aufgabe, Vorbereitung und Zusage mit gleicher Frist werden gleich eingeordnet", "Kalenderangabe vor Briefing; ausgeblendete Stichpunkte bleiben ausgeblendet", "Der Editor „Für den Abgeordneten“ schreibt nur geänderte Terminfelder", "Vorschläge nennen ihre Quelle und überschreiben keine manuellen Angaben", "Markierungen für „Das Wichtigste“ sind Referenzen, auf fünf begrenzt und erst mit der Freigabe sichtbar", "Die Live-Vorschau nutzt dieselbe Karte und Ableitung wie „Als Nächstes“ und speichert nichts", "Countdown, Abfahrtspuffer, überfällige Abfahrt und Anschlusskonflikte folgen einer Regel", "Terminvorlagen übernehmen nur gesetzte Werte und bleiben vor dem Speichern änderbar", "Kalenderangabe vor Briefing, Terminänderung verschiebt Abfahrt und Anschlusskonflikt", "Nur Entscheidungsberechtigte geben frei; Zuarbeit darf einreichen", "Termine lassen sich keinem fremden Büro zuordnen", "Externe Termine nehmen am selben Fokus teil", "Ein Ladefehler blendet bekannte Termindaten nicht aus", "Schmale Darstellung nutzt Hinweis- und Kompaktmodus ohne Detailblock"],
+  checks: ["Regeln für Freigabe und Fristvorschlag", "Aufgabe entsteht beim Vergeben", "Ball wechselt bei Vorlage", "Freigabe erledigt Aufgabe", "Kein Briefing schließt Aufgabe", "Bevorstehende Termine behalten einen der sieben sichtbaren Plätze vor älteren Wiedervorlagen", "Entscheidung, Aufgabe, Vorbereitung und Zusage mit gleicher Frist werden gleich eingeordnet", "Kalenderangabe vor Briefing; ausgeblendete Stichpunkte bleiben ausgeblendet", "Der Editor „Für den Abgeordneten“ schreibt nur geänderte Terminfelder und behält beim Neuladen den Entwurf", "Die Kleiderordnung heißt in Kalender, Briefing und Dashboard gleich; alte Kurzcodes bleiben sichtbar", "Vorschläge nennen ihre Quelle und überschreiben keine manuellen Angaben; eingeklappt nennt der Kopf die Anzahl", "Markierungen für „Das Wichtigste“ sind Referenzen, auf fünf begrenzt und erst mit der Freigabe sichtbar", "Die Live-Vorschau nutzt dieselbe Karte und Ableitung wie „Als Nächstes“ und speichert nichts", "Countdown, Abfahrtspuffer, überfällige Abfahrt und Anschlusskonflikte folgen einer Regel", "Terminvorlagen übernehmen nur gesetzte Werte und bleiben vor dem Speichern änderbar", "Bestehende Terminvorlagen lassen sich mit denselben Regeln bearbeiten und umbenennen", "Kalenderangabe vor Briefing, Terminänderung verschiebt Abfahrt und Anschlusskonflikt", "Nur Entscheidungsberechtigte geben frei; Zuarbeit darf einreichen", "Termine lassen sich keinem fremden Büro zuordnen", "Externe Termine nehmen am selben Fokus teil", "Ein Ladefehler blendet bekannte Termindaten nicht aus", "Schmale Darstellung nutzt Hinweis- und Kompaktmodus ohne Detailblock"],
   limitations: ["Bedienung von Kalender- und Jour-Fixe-Oberfläche wird nicht geprüft."],
   writes: [
     { table: "appointments", columns: ["title", "tenant_id", "user_id", "start_time", "end_time"] },
@@ -270,10 +273,35 @@ export const appointmentBriefingLifecycleScenario: TestScenario = {
           Object.keys(deputyFocusPatch(base, { ...base, dashboard_key_points: [{ text: "A", visible: true }] })).length === 0,
           deputyFocusPatch(base, { ...base, dashboard_key_points: [{ text: "A", visible: false }] })
             .dashboard_key_points?.[0]?.visible === false,
+          focusValuesEqual(base, { ...base, dashboard_key_points: [{ text: "A", visible: true }] }),
+          !focusValuesEqual(base, { ...base, travel_minutes: 45 }),
         ];
         return { ok: checks.every(Boolean), message: checks.every(Boolean)
-          ? "Der gemeinsame Editor schreibt nur geänderte Dashboard-Spalten des Termins; unveränderte Angaben bleiben unberührt."
-          : "Der gemeinsame Editor würde unveränderte oder fremde Terminfelder mitschreiben." };
+          ? "Der gemeinsame Editor schreibt nur geänderte Dashboard-Spalten des Termins; unveränderte Angaben bleiben unberührt und ein Neuladen der Terminabfrage mit gleichen Werten behält den Entwurf."
+          : "Der gemeinsame Editor würde unveränderte oder fremde Terminfelder mitschreiben oder einen laufenden Entwurf verwerfen." };
+      },
+    },
+    {
+      id: "appointment-dress-code-vocabulary", label: "Kleiderordnung: ein Wortschatz in Kalender, Briefing und Dashboard", kind: "logic",
+      run: async () => {
+        const legacy = briefingDressCodeChoice("business_formal");
+        const modern = briefingDressCodeChoice("Sakko ohne Krawatte");
+        const kept = briefingDressCodeChoice("festlich");
+        const own = briefingDressCodeChoice("custom");
+        const checks = [
+          dressCodeOptions.every(option => normalizeDressCode(option) === option),
+          modern.selected === "Sakko ohne Krawatte" && modern.legacy === null,
+          legacy.selected === "Anzug mit Krawatte" && legacy.legacy === null,
+          kept.selected === "Festlich" && kept.legacy === "Festlich",
+          own.selected === "custom" && own.legacy === null,
+          briefingDressCodeChoice("").selected === "",
+          resolveFocusDressCode(null, { dress_code: "Sakko" }).value === "Sakko",
+          resolveFocusDressCode(null, { dress_code: "business_casual" }).value === "Business Casual",
+          resolveFocusDressCode("Leger", { dress_code: "business_casual" }).value === "Leger",
+        ];
+        return { ok: checks.every(Boolean), message: checks.every(Boolean)
+          ? "Das Briefing bietet den Wortschatz des Kalenders, alte Kurzcodes erscheinen weiterhin unter derselben Bezeichnung und Kalender, Briefing und Dashboard benennen denselben Wert gleich."
+          : "Briefing-Auswahl, Altcode-Anzeige oder die gemeinsame Bezeichnung weichen vom Kalender ab." };
       },
     },
     {
@@ -470,6 +498,36 @@ export const appointmentBriefingLifecycleScenario: TestScenario = {
       },
     },
     {
+      id: "appointment-focus-templates-edit",
+      label: "Terminvorlagen bearbeiten und umbenennen: gleiche Prüfung wie beim Anlegen", kind: "logic",
+      run: async () => {
+        const templates = [{ id: "t1", name: "Grußwort" }, { id: "t2", name: "Impuls" }];
+        const edited = focusTemplateValues({
+          dashboard_contribution: "  Impuls  ",
+          dashboard_contribution_minutes: 0,
+          dashboard_dress_code: "Smoking",
+          dashboard_focus: "hint",
+          departure_buffer_minutes: 61,
+        });
+        const stored = focusTemplateStoredValues(edited);
+        const checks = [
+          focusTemplateNameConflict(" grußWORT ", templates) !== null,
+          focusTemplateNameConflict("Grußwort", templates, "t1") === null,
+          focusTemplateNameConflict("Impuls", templates, "t1") !== null,
+          focusTemplateNameError("  ") !== null && focusTemplateNameError("Neuer Name") === null,
+          edited.dashboard_contribution === "Impuls",
+          edited.dashboard_contribution_minutes === undefined,
+          edited.dashboard_dress_code === undefined,
+          stored.dashboard_contribution === "Impuls",
+          stored.dashboard_contribution_minutes === null && stored.dashboard_dress_code === null,
+          stored.dashboard_focus === "hint" && stored.departure_buffer_minutes === null,
+        ];
+        return { ok: checks.every(Boolean), message: checks.every(Boolean)
+          ? "Bearbeiten und Umbenennen nutzen dieselben Namens- und Werteregeln wie das Anlegen; entfernte oder ungültige Werte werden geleert statt übernommen."
+          : "Bearbeiten oder Umbenennen umgeht die Prüfungen des Anlegens." };
+      },
+    },
+    {
       id: "appointment-feedback-drafts-memory", label: "Private Entwürfe, Zusage-Gedächtnis und eindeutige Personennamen", kind: "logic",
       run: async () => {
         const id = "11111111-1111-4111-8111-111111111111";
@@ -506,6 +564,8 @@ export const appointmentBriefingLifecycleScenario: TestScenario = {
           { timestamp: "2026-11-30T13:00:00+00:00", temperature: 9, condition: "rain", icon: "rain" },
           { timestamp: "2026-11-30T14:00:00+00:00", temperature: 10, condition: "cloudy", icon: "cloudy" },
         ];
+        const forecastNow = new Date("2026-11-30T12:00:00+00:00");
+        const inHours = (count: number) => new Date(forecastNow.getTime() + count * 60 * 60 * 1000);
         const checks = [
           estimate.distanceKm > 4 && estimate.minutes >= 10 && estimate.minutes % 5 === 0,
           source.includes("Schätzung") && source.includes("Büro → Stadthalle") && source.includes("keine Route"),
@@ -514,10 +574,15 @@ export const appointmentBriefingLifecycleScenario: TestScenario = {
           pickForecastEntry(entries, new Date("2026-11-30T13:20:00+00:00"))?.temperature === 9,
           pickForecastEntry(entries, new Date("2026-11-30T13:50:00+00:00"))?.temperature === 10,
           pickForecastEntry([], new Date("2026-11-30T13:20:00+00:00")) === null,
+          pickForecastEntry(entries, new Date("2026-11-28T13:00:00+00:00")) === null,
+          pickForecastEntry(entries, new Date("2026-11-30T18:00:00+00:00")) === null,
+          isWithinForecastHorizon(inHours(6), forecastNow),
+          isWithinForecastHorizon(inHours(FORECAST_HORIZON_HOURS), forecastNow),
+          !isWithinForecastHorizon(inHours(FORECAST_HORIZON_HOURS + 1), forecastNow),
         ];
         return { ok: checks.every(Boolean), message: checks.every(Boolean)
-          ? "Die Fahrtzeit folgt aus Ausgangsort und bekanntem Ort, ist als Schätzung gekennzeichnet und die Wetterprognose wählt die Stunde des Terminbeginns."
-          : "Fahrtzeit-Schätzung, Kennzeichnung oder Prognoseauswahl weichen von der Regel ab." };
+          ? "Die Fahrtzeit folgt aus Ausgangsort und bekanntem Ort, ist als Schätzung gekennzeichnet und die Wetterprognose wählt nur die Stunde des Terminbeginns; außerhalb des Prognosehorizonts bleibt sie leer."
+          : "Fahrtzeit-Schätzung, Kennzeichnung, Prognoseauswahl oder Prognosehorizont weichen von der Regel ab." };
       },
     },
     {
@@ -539,10 +604,13 @@ export const appointmentBriefingLifecycleScenario: TestScenario = {
           focusSuggestions({ linkedContacts: [{ id: "c1" }, { id: "c2" }] }).length === 0,
           focusSuggestions({ linkedContacts: [{ id: "c1" }], current: { dashboard_contact_id: "manuell" } }).length === 0,
           focusSuggestions({ preparation: { program: [{ item: "Grußwort", notes: "10 Min." }, { item: "Impuls", notes: "20 Min." }] } }).length === 0,
+          focusSuggestionHint(0, true) === null && focusSuggestionHint(2, false) === null,
+          focusSuggestionHint(1, true) === "1 Vorschlag verfügbar",
+          focusSuggestionHint(2, true) === "2 Vorschläge verfügbar",
         ];
         return { ok: checks.every(Boolean), message: checks.every(Boolean)
-          ? "Vorschläge nennen ihre Quelle, entstehen nur bei eindeutigen Programmpunkten und überschreiben keine manuellen Angaben."
-          : "Vorschläge sind nicht eindeutig, nicht nachvollziehbar oder würden manuelle Angaben überschreiben." };
+          ? "Vorschläge nennen ihre Quelle, entstehen nur bei eindeutigen Programmpunkten und überschreiben keine manuellen Angaben; eingeklappt nennt der Kopf nur ihre Anzahl."
+          : "Vorschläge sind nicht eindeutig, nicht nachvollziehbar, würden manuelle Angaben überschreiben oder der Kopfhinweis nennt die falsche Anzahl." };
       },
     },
     {

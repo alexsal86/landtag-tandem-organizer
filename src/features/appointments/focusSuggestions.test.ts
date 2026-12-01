@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { focusSuggestions, isFocusTargetFilled } from "./focusSuggestions";
+import { focusSuggestionHint, focusSuggestions, isFocusTargetFilled } from "./focusSuggestions";
 
 describe("Vorschläge für den Abgeordneten-Editor", () => {
   it("schlägt die Ansprechperson nur bei eindeutigem Bezug vor", () => {
@@ -62,6 +62,13 @@ describe("Vorschläge für den Abgeordneten-Editor", () => {
     // Briefing-Angabe und manueller Wert haben Vorrang vor der Schätzung.
     expect(focusSuggestions({ preparation: { travel_time: "45 Minuten" }, travelEstimate })).toHaveLength(1);
     expect(focusSuggestions({ travelEstimate, current: { travel_minutes: 30 } })).toEqual([]);
+  });
+
+  it("nennt eingeklappt nur die Anzahl offener Vorschläge", () => {
+    expect(focusSuggestionHint(0, true)).toBeNull();
+    expect(focusSuggestionHint(2, false)).toBeNull();
+    expect(focusSuggestionHint(1, true)).toBe("1 Vorschlag verfügbar");
+    expect(focusSuggestionHint(2, true)).toBe("2 Vorschläge verfügbar");
   });
 
   it("lässt manuelle Angaben unangetastet", () => {

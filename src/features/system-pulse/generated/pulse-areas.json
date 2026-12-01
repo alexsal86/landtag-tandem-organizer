@@ -305,12 +305,14 @@
             "Bevorstehende Termine behalten einen der sieben sichtbaren Plätze vor älteren Wiedervorlagen",
             "Entscheidung, Aufgabe, Vorbereitung und Zusage mit gleicher Frist werden gleich eingeordnet",
             "Kalenderangabe vor Briefing; ausgeblendete Stichpunkte bleiben ausgeblendet",
-            "Der Editor „Für den Abgeordneten“ schreibt nur geänderte Terminfelder",
-            "Vorschläge nennen ihre Quelle und überschreiben keine manuellen Angaben",
+            "Der Editor „Für den Abgeordneten“ schreibt nur geänderte Terminfelder und behält beim Neuladen den Entwurf",
+            "Die Kleiderordnung heißt in Kalender, Briefing und Dashboard gleich; alte Kurzcodes bleiben sichtbar",
+            "Vorschläge nennen ihre Quelle und überschreiben keine manuellen Angaben; eingeklappt nennt der Kopf die Anzahl",
             "Markierungen für „Das Wichtigste“ sind Referenzen, auf fünf begrenzt und erst mit der Freigabe sichtbar",
             "Die Live-Vorschau nutzt dieselbe Karte und Ableitung wie „Als Nächstes“ und speichert nichts",
             "Countdown, Abfahrtspuffer, überfällige Abfahrt und Anschlusskonflikte folgen einer Regel",
             "Terminvorlagen übernehmen nur gesetzte Werte und bleiben vor dem Speichern änderbar",
+            "Bestehende Terminvorlagen lassen sich mit denselben Regeln bearbeiten und umbenennen",
             "Kalenderangabe vor Briefing, Terminänderung verschiebt Abfahrt und Anschlusskonflikt",
             "Nur Entscheidungsberechtigte geben frei; Zuarbeit darf einreichen",
             "Termine lassen sich keinem fremden Büro zuordnen",
@@ -372,6 +374,10 @@
               "label": "Editor „Für den Abgeordneten“: nur geänderte Terminfelder, kein zweiter Datensatz"
             },
             {
+              "id": "appointment-dress-code-vocabulary",
+              "label": "Kleiderordnung: ein Wortschatz in Kalender, Briefing und Dashboard"
+            },
+            {
               "id": "appointment-briefing-key-points",
               "label": "Das Wichtigste: Markierungen als Referenz, Freigabe entscheidet"
             },
@@ -398,6 +404,10 @@
             {
               "id": "appointment-focus-templates",
               "label": "Terminvorlagen: mandantenbezogen, übernehmbar und vor dem Speichern änderbar"
+            },
+            {
+              "id": "appointment-focus-templates-edit",
+              "label": "Terminvorlagen bearbeiten und umbenennen: gleiche Prüfung wie beim Anlegen"
             },
             {
               "id": "appointment-feedback-drafts-memory",

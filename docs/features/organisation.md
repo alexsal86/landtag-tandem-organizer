@@ -744,6 +744,7 @@ Wandelt ein Thema atomar in einen Katalogeintrag um, erhält historische Verknü
 
 - src/features/topics/TopicConversionButton.tsx
 - src/features/topics/useTopicCatalogLinks.ts
+- supabase/migrations/20261201000000_topic_catalog_conversion_selftest.sql
 
 **Bekannte Einschränkungen**
 

@@ -175,6 +175,23 @@ export function briefingDressCode(preparation?: FocusPreparationData | null): st
   return normalizeDressCode(raw);
 }
 
+/**
+ * Auswahlwert des Briefing-Feldes „Kleiderordnung“: Das Briefing bietet den
+ * Wortschatz des Kalenders, alte Kurzcodes werden darauf abgebildet. Ein Wert,
+ * den die Kalenderliste nicht kennt (Altbestand wie „Festlich“), bleibt als
+ * zusätzliche Auswahl sichtbar, statt leer zu erscheinen.
+ */
+export function briefingDressCodeChoice(value: unknown): { selected: string; legacy: string | null } {
+  const raw = typeof value === "string" ? value.trim() : "";
+  if (!raw) return { selected: "", legacy: null };
+  if (dressCodeKey(raw) === "custom") return { selected: "custom", legacy: null };
+  // Altcode und Kalenderwort landen auf derselben Bezeichnung; nur was die
+  // Kalenderliste nicht kennt, wird zum zusätzlichen Eintrag.
+  const label = normalizeDressCode(raw) ?? raw;
+  const known = dressCodeOptions.some(option => option === label);
+  return { selected: label, legacy: known ? null : label };
+}
+
 /** Kalenderangabe vor Briefing; eine bewusst leere Angabe ist keine Ableitung. */
 export function resolveFocusDressCode(manual: unknown, preparation?: FocusPreparationData | null): FocusValue<string | null> {
   const fromCalendar = normalizeDressCode(manual);
@@ -291,6 +308,46 @@ export function readDashboardKeyPoints(value: unknown): DashboardKeyPointEntry[]
     return typeof candidate.visible === "boolean"
       && (typeof candidate.text === "string" || typeof candidate.ref === "string");
   }).slice(0, maxDashboardKeyPoints);
+}
+
+/** Rohwerte des Editors, wie sie aus Termin oder laufendem Entwurf kommen. */
+export type FocusEditorValues = {
+  dashboard_focus?: unknown;
+  dashboard_contribution?: unknown;
+  dashboard_contribution_minutes?: unknown;
+  dashboard_dress_code?: unknown;
+  dashboard_key_points?: unknown;
+  travel_minutes?: unknown;
+  dashboard_contact_id?: unknown;
+  departure_buffer_minutes?: unknown;
+};
+
+const focusEditorSignature = (values: FocusEditorValues | null | undefined): string => {
+  const text = (value: unknown) => (typeof value === "string" ? value : null);
+  const minutes = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
+  const points = readDashboardKeyPoints(values?.dashboard_key_points)
+    .map(entry => isKeyPointRef(entry) ? ["ref", entry.ref, entry.visible] : ["text", entry.text, entry.visible]);
+  return JSON.stringify([
+    text(values?.dashboard_focus),
+    text(values?.dashboard_contribution),
+    minutes(values?.dashboard_contribution_minutes),
+    text(values?.dashboard_dress_code),
+    points,
+    minutes(values?.travel_minutes),
+    text(values?.dashboard_contact_id),
+    minutes(values?.departure_buffer_minutes),
+  ]);
+};
+
+/**
+ * Derselbe gespeicherte Stand? Eine erneut geladene Terminabfrage liefert neue
+ * Objekte mit gleichen Werten; nur ein inhaltlich neuer Stand darf einen
+ * laufenden, noch nicht gespeicherten Entwurf ersetzen.
+ */
+export function focusValuesEqual(
+  a: FocusEditorValues | null | undefined, b: FocusEditorValues | null | undefined,
+): boolean {
+  return focusEditorSignature(a) === focusEditorSignature(b);
 }
 
 /**

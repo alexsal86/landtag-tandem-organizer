@@ -39,6 +39,16 @@ const str = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 const records = (value: unknown): Record<string, unknown>[] =>
   Array.isArray(value) ? value.filter((entry): entry is Record<string, unknown> => !!entry && typeof entry === "object") : [];
 
+/**
+ * Kopfhinweis für den eingeklappten Editor: nennt nur die Anzahl offener
+ * Vorschläge, damit sie nicht übersehen werden. Übernommen wird weiterhin
+ * ausschließlich durch ausdrückliche Auswahl im aufgeklappten Editor.
+ */
+export function focusSuggestionHint(count: number, collapsed: boolean): string | null {
+  if (!collapsed || !Number.isFinite(count) || count < 1) return null;
+  return count === 1 ? "1 Vorschlag verfügbar" : `${count} Vorschläge verfügbar`;
+}
+
 /** Ein ausgefülltes Feld ist eine manuelle Angabe und bleibt unangetastet. */
 export function isFocusTargetFilled(current: DeputyFocusData | null | undefined, target: FocusSuggestionTarget): boolean {
   const value = current?.[target];

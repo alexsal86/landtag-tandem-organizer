@@ -2,12 +2,15 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useTenant } from "@/hooks/useTenant";
-import type { FocusTemplateRow, FocusTemplateValues } from "@/features/appointments/focusTemplates";
+import {
+  focusTemplateStoredValues, type FocusTemplateRow, type FocusTemplateValues,
+} from "@/features/appointments/focusTemplates";
 
 /**
- * Liest die aktiven Terminvorlagen des Mandanten und legt neue an.
- * Schreiben erlaubt die Datenbank nur Mandanten-Admins; die Oberfläche zeigt
- * die Aktion entsprechend nur ihnen. Es entstehen keine Termin-Datensätze.
+ * Liest die aktiven Terminvorlagen des Mandanten, legt neue an und aktualisiert
+ * bestehende. Schreiben erlaubt die Datenbank nur Mandanten-Admins; die
+ * Oberfläche zeigt die Aktionen entsprechend nur ihnen. Es entstehen keine
+ * Termin-Datensätze.
  */
 export function useFocusTemplates() {
   const { currentTenant } = useTenant();
@@ -39,5 +42,15 @@ export function useFocusTemplates() {
     await queryClient.invalidateQueries({ queryKey: ["appointment-focus-templates", tenant] });
   };
 
-  return { templates: query.data ?? [], loading: query.isPending, save };
+  const update = async (id: string, name: string, values: FocusTemplateValues) => {
+    if (!tenant) throw new Error("Kein Mandant ausgewählt.");
+    const { error } = await supabase.from("appointment_focus_templates").update({
+      name: name.trim(),
+      ...focusTemplateStoredValues(values),
+    }).eq("tenant_id", tenant).eq("id", id);
+    if (error) throw error;
+    await queryClient.invalidateQueries({ queryKey: ["appointment-focus-templates", tenant] });
+  };
+
+  return { templates: query.data ?? [], loading: query.isPending, save, update };
 }
