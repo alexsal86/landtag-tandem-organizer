@@ -57,7 +57,11 @@ class MockQueryBuilder {
 
   single = vi.fn(() => Promise.resolve(this.resolve()));
 
-  maybeSingle = vi.fn(() => Promise.resolve(this.resolve()));
+  maybeSingle = vi.fn(() => {
+    const result = this.resolve();
+    const data = Array.isArray(result.data) ? (result.data[0] ?? null) : result.data;
+    return Promise.resolve({ ...result, data });
+  });
 
   in = vi.fn((_column: string, _values: unknown[]) => Promise.resolve(this.resolve()));
 
