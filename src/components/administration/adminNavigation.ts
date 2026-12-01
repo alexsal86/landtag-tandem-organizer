@@ -3,7 +3,6 @@ import { resolveAutomationDestination } from "./automationNavigation";
 
 const DEFAULT_SUB_SECTION: Record<string, string> = {
   security: "general",
-  personal: "matrix",
   finance: "expense",
   users: "status",
   calendar: "config",
@@ -12,6 +11,12 @@ const DEFAULT_SUB_SECTION: Record<string, string> = {
   politics: "associations",
   automation: "rules",
   superadmin: "tenants",
+};
+
+const personalSettingsTabs: Readonly<Record<string, string>> = {
+  matrix: "kommunikation",
+  archiving: "sicherheit",
+  celebrations: "erscheinungsbild",
 };
 
 export const resolveNavigationState = (
@@ -24,7 +29,10 @@ export const resolveNavigationState = (
   if (section === "templates" && subSection === "occasions") subSection = "letters";
   if (section === "automation") subSection = resolveAutomationDestination(subSection);
   if (section === "security" && subSection === "expense") section = "finance";
-  if ((section === "users" && subSection === "matrix") || (section === "content" && subSection === "archiving") || (section === "templates" && subSection === "celebrations")) section = "personal";
+  if ((section === "users" && subSection === "matrix") || ((section === "content" || section === "security") && subSection === "archiving") || (section === "templates" && subSection === "celebrations")) section = "personal";
+  if (section === "personal") {
+    return { section, subSection: subSection && Object.hasOwn(personalSettingsTabs, subSection) ? subSection : "matrix" };
+  }
   const visibleSections = adminMenuItems.filter((item) => !item.superAdminOnly || isSuperAdmin);
   const fallbackSection = visibleSections[0]?.id ?? "security";
   const matchedSection = visibleSections.find((item) => item.id === section) ??
@@ -40,3 +48,10 @@ export const resolveNavigationState = (
 
   return { section: nextSection, subSection: nextSubSection };
 };
+
+
+export function getPersonalSettingsHref(section: string, subSection: string) {
+  if (section !== "personal") return undefined;
+  const tab = personalSettingsTabs[subSection];
+  return tab ? `/settings?tab=${tab}` : "/settings";
+}

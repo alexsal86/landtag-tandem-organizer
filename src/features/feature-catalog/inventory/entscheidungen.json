@@ -970,7 +970,7 @@
       "id": "decisions.archive",
       "subarea": "Archiv",
       "name": "Entscheidungen archivieren",
-      "description": "Archiviert abgeschlossene Entscheidungen automatisch oder manuell und hält die Archivkonfiguration je Büro.",
+      "description": "Archiviert abgeschlossene Entscheidungen automatisch oder manuell und hält die persönliche Archivkonfiguration je Büro unter Einstellungen → Sicherheit.",
       "category": "automatisiert",
       "implementationStatus": "implementiert",
       "integrationStatus": "system",
@@ -980,6 +980,7 @@
         "supabase/functions/auto-archive-decisions/index.ts",
         "src/components/administration/DecisionArchiveSettings.tsx"
       ],
+      "routes": ["/settings?tab=sicherheit"],
       "components": [
         "src/components/administration/DecisionArchiveSettings.tsx"
       ],

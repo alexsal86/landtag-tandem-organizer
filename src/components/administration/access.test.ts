@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getAdministrationAccess } from "./access";
-import { resolveNavigationState } from "./adminNavigation";
+import { getPersonalSettingsHref, resolveNavigationState } from "./adminNavigation";
 import { adminMenuItems } from "./AdminSidebar";
 import { automationTabFromParams, normalizeAutomationParams, rssTabFromParams } from "./automationNavigation";
 
@@ -60,4 +60,23 @@ describe("automation hub navigation", () => {
 it("places the Matrix widget and its feedback in administration while preserving personal Matrix settings", () => {
   expect(resolveNavigationState("users", "matrix-widget", false)).toEqual({ section: "users", subSection: "matrix-widget" });
   expect(resolveNavigationState("users", "matrix", false)).toEqual({ section: "personal", subSection: "matrix" });
+});
+
+it.each([
+  ["personal", "matrix", "kommunikation"],
+  ["personal", "archiving", "sicherheit"],
+  ["personal", "celebrations", "erscheinungsbild"],
+  ["users", "matrix", "kommunikation"],
+  ["security", "archiving", "sicherheit"],
+  ["content", "archiving", "sicherheit"],
+  ["templates", "celebrations", "erscheinungsbild"],
+])("redirects %s/%s to the matching settings tab", (legacySection, legacySubSection, tab) => {
+  const { section, subSection } = resolveNavigationState(legacySection, legacySubSection, false);
+  expect(getPersonalSettingsHref(section, subSection)).toBe(`/settings?tab=${tab}`);
+});
+
+it("keeps sender information in administration", () => {
+  const { section, subSection } = resolveNavigationState("templates", "sender-information", false);
+  expect(subSection).toBe("sender-information");
+  expect(getPersonalSettingsHref(section, subSection)).toBeUndefined();
 });

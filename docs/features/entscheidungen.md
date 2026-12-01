@@ -1017,7 +1017,7 @@ Zeigt offene Entscheidungen, Aufgaben der Stafette, die beim Abgeordneten liegen
 - Keine.
 
 ### `decisions.archive` — Entscheidungen archivieren
-Archiviert abgeschlossene Entscheidungen automatisch oder manuell und hält die Archivkonfiguration je Büro.
+Archiviert abgeschlossene Entscheidungen automatisch oder manuell und hält die persönliche Archivkonfiguration je Büro unter Einstellungen → Sicherheit.
 
 - **Kategorie:** automatisiert
 - **Implementierung:** implementiert
@@ -1025,7 +1025,7 @@ Archiviert abgeschlossene Entscheidungen automatisch oder manuell und hält die 
 - **Testabdeckung:** kein Test
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `admin`, `bueroleitung`, `system`
-- **Routen:** —
+- **Routen:** `/settings?tab=sicherheit`
 - **Frontend-Komponenten:** `src/components/administration/DecisionArchiveSettings.tsx`
 - **Services:** —
 - **Hooks:** —

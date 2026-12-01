@@ -534,6 +534,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `topic_backlog` | kommunikation, verwaltung |
 | `user_notification_privacy` | arbeitsbereich, verwaltung |
 | `user_notification_settings` | arbeitsbereich, entscheidungen |
+| `user_preferences` | arbeitsbereich, verwaltung |
 | `user_sessions` | arbeitsbereich, verwaltung |
 | `user_tenant_memberships` | arbeitsbereich, verwaltung |
 | `workflow_runs` | automation, verwaltung |

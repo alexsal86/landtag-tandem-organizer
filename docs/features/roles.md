@@ -6,7 +6,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 
 ## Funktionen je Rolle
 
-### `abgeordneter` — 209 Funktionen
+### `abgeordneter` — 210 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -172,6 +172,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `admin.access-boundaries` — Zugriffsschutzprüfung
 - `admin.users-sessions` — Benutzer, MFA und Sitzungen
 - `admin.onboarding-login` — Onboarding-Folien und Login-Anpassung
+- `settings.personal-tabs` — Persönliche Einstellungen
 - `admin.selftest-center` — Selbsttest-Center
 - `cases.create` — Vorgang erfassen
 - `cases.triage` — Vorgang triagieren (Wer ist am Zug?)
@@ -218,7 +219,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.global-question` — Globale Wissensfrage aus jedem Bereich
 - `knowledge.persons` — Wissenspersonen und Zuständigkeit
 
-### `bueroleitung` — 254 Funktionen
+### `bueroleitung` — 255 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -423,6 +424,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `admin.users-sessions` — Benutzer, MFA und Sitzungen
 - `admin.configuration` — Konfigurierbare Stammdaten pflegen
 - `admin.onboarding-login` — Onboarding-Folien und Login-Anpassung
+- `settings.personal-tabs` — Persönliche Einstellungen
 - `admin.templates-senders` — Administrative Vorlagen und Absenderdaten
 - `admin.selftest-center` — Selbsttest-Center
 - `cases.create` — Vorgang erfassen
@@ -475,7 +477,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.persons` — Wissenspersonen und Zuständigkeit
 - `knowledge.management` — Wissensverwaltung
 
-### `mitarbeiter` — 215 Funktionen
+### `mitarbeiter` — 216 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -649,6 +651,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `admin.access-boundaries` — Zugriffsschutzprüfung
 - `admin.users-sessions` — Benutzer, MFA und Sitzungen
 - `admin.onboarding-login` — Onboarding-Folien und Login-Anpassung
+- `settings.personal-tabs` — Persönliche Einstellungen
 - `admin.selftest-center` — Selbsttest-Center
 - `cases.create` — Vorgang erfassen
 - `cases.triage` — Vorgang triagieren (Wer ist am Zug?)
@@ -693,7 +696,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.persons` — Wissenspersonen und Zuständigkeit
 - `knowledge.management` — Wissensverwaltung
 
-### `praktikant` — 50 Funktionen
+### `praktikant` — 51 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -743,6 +746,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `calendar.view` — Terminkalender anzeigen
 - `calendar.create-appointment` — Termin anlegen
 - `calendar.guests` — Gäste und Teilnehmende verwalten
+- `settings.personal-tabs` — Persönliche Einstellungen
 - `cases.create` — Vorgang erfassen
 - `knowledge.ask` — Wissensfrage stellen
 
@@ -1158,6 +1162,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `responsibilities.matrix` | `bueroleitung`, `admin`, `mitarbeiter` |
 | `responsibilities.suggest` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `search.global` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
+| `settings.personal-tabs` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `tasks.annual` | `bueroleitung`, `admin`, `system` |
 | `tasks.archive` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `tasks.assign` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |

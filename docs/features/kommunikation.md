@@ -521,7 +521,7 @@ Stellt Räume, Nachrichten, Reaktionen, Anhänge und Lesestatus über den Matrix
 - Keine.
 
 ### `news.matrix` — News über Matrix verteilen
-Veröffentlicht News-Artikel in Matrix-Räumen und protokolliert die Zustellung.
+Veröffentlicht News-Artikel in Matrix-Räumen und protokolliert die Zustellung. Die Matrix-Verbindung liegt unter Einstellungen → Kommunikation.
 
 - **Kategorie:** integration
 - **Implementierung:** implementiert
@@ -529,7 +529,7 @@ Veröffentlicht News-Artikel in Matrix-Räumen und protokolliert die Zustellung.
 - **Testabdeckung:** kein Test
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `bueroleitung`, `mitarbeiter`, `system`
-- **Routen:** —
+- **Routen:** `/settings?tab=kommunikation`
 - **Frontend-Komponenten:** `src/components/admin/MatrixSettings.tsx`
 - **Services:** —
 - **Hooks:** —
