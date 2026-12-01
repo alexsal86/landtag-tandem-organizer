@@ -214,13 +214,37 @@ describe("Tageszettel panel", () => {
     await waitFor(() => expect(screen.getByRole("textbox")).toHaveAttribute("contenteditable", "false"));
   });
 
-  it("shows load failures and offers retry without mounting an empty editor", async () => {
+  it("löscht die kontoungebundene Altkopie erst nach bestätigter Speicherung", async () => {
+    localStorage.setItem("day-slip-v2", JSON.stringify({ "2026-01-05": { html: toParagraphHtml({ id: "old", text: "Alter Zettel" }), plainText: "Alter Zettel" } }));
+    localStorage.setItem("day-slip-recurring-v2", JSON.stringify(["Postfach leeren"]));
+    render(view());
+    await waitFor(() => expect(screen.getByRole("textbox")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Einstellungen anzeigen" }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Kontoungebundene Altkopie prüfen" }));
+    const confirm = await screen.findByRole("button", { name: /übernehmen und Altkopie löschen/ });
+
+    // Fehlgeschlagene Speicherung darf die ungebundene Kopie nicht vernichten.
+    db.failures.set("day_slips:upsert", { message: "offline" });
+    fireEvent.click(confirm);
+    await waitFor(() => expect(localStorage.getItem("day-slip-v2")).not.toBeNull());
+
+    db.failures.clear();
+    fireEvent.click(confirm);
+    await waitFor(() => expect(localStorage.getItem("day-slip-v2")).toBeNull());
+    expect(localStorage.getItem("day-slip-recurring-v2")).toBeNull();
+  });
+  it("bleibt offline mit dem lokalen Stand benutzbar und bietet den Abgleich erneut an", async () => {
     db.failures.set("day_slips:select", { message: "Network unavailable" });
     render(view());
-    await waitFor(() => expect(screen.getByText("Speichern fehlgeschlagen")).toBeInTheDocument());
-    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+
+    // Offline-first: Der Zettel ist bearbeitbar, der fehlende Abgleich bleibt sichtbar.
+    await waitFor(() => expect(screen.getByRole("textbox")).toBeInTheDocument());
+    expect(screen.getByText("Network unavailable")).toBeInTheDocument();
+    expect(screen.getByText("Serverabgleich ausstehend")).toBeInTheDocument();
+
     db.failures.clear();
     fireEvent.click(screen.getByRole("button", { name: "Erneut versuchen" }));
-    await waitFor(() => expect(screen.getByRole("textbox")).toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText("Network unavailable")).not.toBeInTheDocument());
   });
 });

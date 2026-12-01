@@ -24,7 +24,7 @@ import {
   type PendingDaySlipChanges,
   type SignOutWarning,
 } from "./localData";
-import { DEFAULT_SYNC_BUDGET_MS, flushLocalChanges, type LocalSyncSummary } from "./localSync";
+import { DEFAULT_SYNC_BUDGET_MS, flushLocalChanges, unsyncedLabels, type LocalSyncSummary } from "./localSync";
 
 export type SignOutRiskAssessment = {
   warning: SignOutWarning;
@@ -47,6 +47,9 @@ export async function assessSignOutRisk(input: {
   userId: string;
   countPendingWrites: () => Promise<number | null>;
   keys?: () => string[];
+  /** Ergebnis der begrenzten Übertragung: unbestätigte Bereiche warnen auch ohne offene Zähler. */
+  syncIncomplete?: boolean;
+  syncTargets?: string[];
 }): Promise<SignOutRiskAssessment> {
   const keys = (input.keys ?? listLocalDataKeys)();
   let pendingWrites: number | null;
@@ -67,6 +70,8 @@ export async function assessSignOutRisk(input: {
     pendingDaySlipDays: pendingDaySlips.days,
     pendingDaySlipSettings: pendingDaySlips.settingsDirty,
     pendingDrafts,
+    syncIncomplete: input.syncIncomplete,
+    syncTargets: input.syncTargets,
   });
   return { warning, pendingWrites, pendingDaySlips, pendingDrafts };
 }
@@ -128,10 +133,16 @@ export async function prepareSignOut(input: {
   const sync = input.sync
     ? await input.sync(budgetMs)
     : await flushLocalChanges({ budgetMs });
+  // Ein `false`, ein Fehler, ein Zeitlimit oder ein Abbruch aus dem Sync ist selbst
+  // ein Warnfall: Sonst könnte die Abmeldung wie ein Erfolg aussehen, obwohl der
+  // Tageszettel seinen Stand nicht bestätigt hat und gleich gelöscht wird.
+  const syncTargets = unsyncedLabels(sync);
   const assessment = await assessSignOutRisk({
     userId: input.userId,
     countPendingWrites: input.countPendingWrites,
     keys: input.keys,
+    syncIncomplete: syncTargets.length > 0,
+    syncTargets,
   });
   return { sync, ...assessment };
 }

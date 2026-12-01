@@ -20,7 +20,7 @@ import type { SignOutWarning } from "./localData";
 /** Die vergleichbaren Zahlen einer Warnung, ohne Texte. */
 export type SignOutRisk = Pick<
   SignOutWarning,
-  "required" | "losesRecoveryKey" | "pendingWrites" | "pendingWritesUnknown" | "pendingDaySlipDays" | "pendingDaySlipSettings" | "pendingDrafts"
+  "required" | "losesRecoveryKey" | "pendingWrites" | "pendingWritesUnknown" | "pendingDaySlipDays" | "pendingDaySlipSettings" | "pendingDrafts" | "syncIncomplete" | "syncTargets"
 >;
 
 export function signOutRiskOf(warning: SignOutWarning): SignOutRisk {
@@ -32,6 +32,8 @@ export function signOutRiskOf(warning: SignOutWarning): SignOutRisk {
     pendingDaySlipDays: warning.pendingDaySlipDays,
     pendingDaySlipSettings: warning.pendingDaySlipSettings,
     pendingDrafts: warning.pendingDrafts,
+    syncIncomplete: warning.syncIncomplete,
+    syncTargets: warning.syncTargets,
   };
 }
 
@@ -54,6 +56,10 @@ export function signOutRiskIncreased(shown: SignOutRisk | null, current: SignOut
   if (current.pendingDaySlipSettings && !shown.pendingDaySlipSettings) return true;
   if (current.pendingDrafts > shown.pendingDrafts) return true;
   if (current.losesRecoveryKey && !shown.losesRecoveryKey) return true;
+  // Ein unbestätigter Sync bleibt ein Warnfall; kommt ein weiterer Bereich hinzu,
+  // wurde der Hinweis unvollständig.
+  if (current.syncIncomplete && !shown.syncIncomplete) return true;
+  if (current.syncIncomplete && current.syncTargets.some(label => !shown.syncTargets.includes(label))) return true;
   return false;
 }
 

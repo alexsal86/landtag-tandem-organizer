@@ -142,16 +142,34 @@ function outcomeFor(target: Flusher, budgetMs: number): Promise<LocalFlushOutcom
     });
 }
 
+/**
+ * Bereiche, deren Stand vor der Abmeldung **nicht** bestätigt wurde. `false`,
+ * ein Fehler, ein Zeitlimit oder ein Abbruch zählen alle als unbestätigt; nur
+ * ein tatsächlich bestätigter Lauf gilt als übertragen.
+ */
+export function unsyncedLabels(summary: Pick<LocalSyncSummary, "outcomes">): string[] {
+  return [...new Set(summary.outcomes.filter(outcome => outcome.status !== "synced").map(outcome => outcome.label))];
+}
+
+/** `true`, sobald irgendein Flush seinen Stand nicht bestätigt hat. */
+export function syncIncomplete(summary: Pick<LocalSyncSummary, "outcomes">): boolean {
+  return summary.outcomes.some(outcome => outcome.status !== "synced");
+}
+
 function summarize(budgetMs: number, outcomes: LocalFlushOutcome[]): LocalSyncSummary {
   const failed = outcomes.filter(outcome => outcome.status === "failed").length;
   const timedOut = outcomes.filter(outcome => outcome.status === "timeout").length;
   const aborted = outcomes.filter(outcome => outcome.status === "aborted").length;
   const synced = outcomes.filter(outcome => outcome.status === "synced").length;
+  const unfinished = unsyncedLabels({ outcomes });
+  // Ein Erfolgssatz darf nie erscheinen, solange ein Bereich unbestätigt ist;
+  // die betroffenen Bereiche werden ausdrücklich genannt.
+  const targets = unfinished.length ? ` (${unfinished.join(", ")})` : "";
   let note = "";
   if (!outcomes.length) note = "";
-  else if (aborted > 0) note = "Wartende Änderungen wurden abgebrochen, weil die Sitzung endet.";
-  else if (timedOut > 0) note = "Wartende Änderungen konnten vor der Abmeldung nicht vollständig übertragen werden (Zeitlimit); der Lauf wurde abgebrochen.";
-  else if (failed > 0) note = "Wartende Änderungen konnten vor der Abmeldung nicht vollständig übertragen werden.";
+  else if (aborted > 0) note = `Wartende Änderungen wurden abgebrochen, weil die Sitzung endet${targets}.`;
+  else if (timedOut > 0) note = `Wartende Änderungen konnten vor der Abmeldung nicht vollständig übertragen werden (Zeitlimit${unfinished.length ? `: ${unfinished.join(", ")}` : ""}); der Lauf wurde abgebrochen.`;
+  else if (failed > 0) note = `Wartende Änderungen konnten vor der Abmeldung nicht vollständig übertragen werden${targets}.`;
   else if (synced > 0) note = "Wartende Änderungen wurden vor der Abmeldung übertragen.";
   return { budgetMs, outcomes, note };
 }

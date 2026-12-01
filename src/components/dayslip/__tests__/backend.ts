@@ -4,7 +4,7 @@ export function createBackend() {
   const writes: Array<{ table: string; rows: Record<string, unknown>[] }> = [];
   const failures = new Map<string, { message: string; code?: string }>();
   const lostResponses = new Set<string>();
-  const listeners: Array<{ table: string; callback: (payload: { new: Record<string, unknown> }) => void }> = [];
+  const listeners: Array<{ table: string; event: string; callback: (payload: { new: Record<string, unknown>; old?: Record<string, unknown>; eventType: string }) => void }> = [];
   let gate: Promise<void> | undefined;
   // auth.uid() der Datenbank: Die Schreibfunktion prüft die Zeile des angemeldeten Kontos.
   let signedInAs = "user-a";
@@ -19,6 +19,7 @@ export function createBackend() {
     from(table: string) {
       let operation = "select";
       let payload: Record<string, unknown>[] = [];
+      let patch: Record<string, unknown> = {};
       let single = false;
       const filters: Array<[string, unknown]> = [];
       const execute = async () => {
@@ -29,6 +30,14 @@ export function createBackend() {
         if (operation === "select") {
           const rows = existing.filter(row => filters.every(([key, value]) => row[key] === value));
           return { data: single ? rows[0] ?? null : rows, error: null };
+        }
+        if (operation === "update") {
+          const matched = existing.filter(row => filters.every(([key, value]) => row[key] === value));
+          matched.forEach(row => Object.assign(row, structuredClone(patch)));
+          tables.set(table, existing);
+          writes.push({ table, rows: structuredClone(matched) });
+          if (lostResponses.delete(table)) return { data: null, error: { message: "response lost" } };
+          return { data: single ? matched[0] ?? null : matched, error: null };
         }
         writes.push({ table, rows: structuredClone(payload) });
         for (const row of payload) {
@@ -44,6 +53,7 @@ export function createBackend() {
         select: () => builder,
         eq: (key: string, value: unknown) => { filters.push([key, value]); return builder; },
         in: () => builder, or: () => builder, is: () => builder, neq: () => builder, gte: () => builder, lt: () => builder,
+        update: (values: Record<string, unknown>) => { operation = "update"; patch = values; return builder; },
         upsert: (rows: Record<string, unknown> | Record<string, unknown>[]) => { operation = "upsert"; payload = Array.isArray(rows) ? rows : [rows]; return builder; },
         insert: (rows: Record<string, unknown> | Record<string, unknown>[]) => { operation = "insert"; payload = Array.isArray(rows) ? rows : [rows]; return builder; },
         maybeSingle: () => { single = true; return execute(); },
@@ -89,10 +99,15 @@ export function createBackend() {
       };
       return { abortSignal: () => run(), then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) => run().then(resolve, reject) };
     },
-    emit: (table: string, row: Record<string, unknown>) => listeners.filter(listener => listener.table === table).forEach(listener => listener.callback({ new: row })),
+    emit: (table: string, row: Record<string, unknown>, event = "UPDATE") => {
+      const matched = listeners.filter(listener => listener.table === table && listener.event === event);
+      matched.forEach(listener => listener.callback({ new: row, old: event === "DELETE" ? row : undefined, eventType: event }));
+      return matched.length;
+    },
     channel: () => {
       const channel = {
-        on: (_event: string, filter: { table: string }, callback: (payload: { new: Record<string, unknown> }) => void) => { listeners.push({ table: filter.table, callback }); return channel; },
+        // Supabase liefert den Ereignistyp im Filter, nicht im ersten Argument.
+        on: (_type: string, filter: { table: string; event?: string }, callback: (payload: { new: Record<string, unknown>; old?: Record<string, unknown>; eventType: string }) => void) => { listeners.push({ table: filter.table, event: filter.event ?? "UPDATE", callback }); return channel; },
         subscribe: () => channel,
       };
       return channel;

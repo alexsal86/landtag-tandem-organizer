@@ -1,6 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
-import { toDayKey } from "./dayslipTypes";
 import { linkKey, type LinkedEntityState, type LinkedEntityStates, type LinkedIds } from "./daySlipReconcile";
+import { dueDayOf, linkedEntityStatus } from "./daySlipLinkStatus";
 
 /**
  * Lädt den aktuellen Serverstand aller verknüpften Objekte eines Tageszettels.
@@ -8,6 +8,9 @@ import { linkKey, type LinkedEntityState, type LinkedEntityStates, type LinkedId
  * die eine erfolgreiche Abfrage nicht zurückgibt, gilt als gelöscht oder nicht mehr
  * zugänglich – dann löst der Abgleich die Verknüpfung. IDs werden gebündelt, damit auch
  * viele verknüpfte Zeilen nicht an der URL-Länge scheitern.
+ *
+ * Schlägt eine Abfrage fehl, wird der Teilstand samt Fehler zurückgegeben. Der Aufrufer
+ * wendet ihn nicht an: Ein Netzfehler darf keine Verknüpfung lösen.
  */
 
 type Row = Record<string, unknown>;
@@ -21,14 +24,7 @@ const chunks = <T,>(items: T[], size = CHUNK): T[][] => {
   return result;
 };
 
-/** Fristen können als Kalendertag oder als Zeitstempel gespeichert sein. */
-export function dueDayOf(value: unknown): string | null {
-  const raw = asString(value);
-  if (!raw) return null;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
-  const parsed = new Date(raw);
-  return Number.isNaN(parsed.getTime()) ? null : toDayKey(parsed);
-}
+export { dueDayOf };
 
 export async function loadLinkedStates(input: {
   userId: string;
@@ -65,13 +61,15 @@ export async function loadLinkedStates(input: {
     decisions.push(...(data ?? []));
   }
 
+  // Der Status kommt aus derselben Regel wie die Live-Markierung, damit ein Ereignis und
+  // der nachgeholte Abgleich nie zu unterschiedlichen Häkchen kommen.
   tasks.forEach(row => {
     const id = asString(row.id);
     if (!id) return;
     states.set(linkKey("task", id), {
       type: "task",
       id,
-      state: row.status === "completed" ? "done" : "open",
+      state: linkedEntityStatus("task", row),
       dueDay: dueDayOf(row.due_date),
     });
   });
@@ -81,7 +79,7 @@ export async function loadLinkedStates(input: {
     states.set(linkKey("note", id), {
       type: "note",
       id,
-      state: row.deleted_at ? "deleted" : row.is_archived === true ? "done" : "open",
+      state: linkedEntityStatus("note", row),
       dueDay: dueDayOf(row.follow_up_date),
     });
   });
@@ -91,7 +89,7 @@ export async function loadLinkedStates(input: {
     states.set(linkKey("case", id), {
       type: "case",
       id,
-      state: row.status === "erledigt" || row.status === "archiviert" ? "done" : "open",
+      state: linkedEntityStatus("case", row),
       nextActionLabel: asString(row.next_action_label),
       // Frist, für die die Erinnerungszeile entstanden ist (die Abfrage nutzt `due_at`).
       dueDay: dueDayOf(row.due_at),
@@ -103,9 +101,7 @@ export async function loadLinkedStates(input: {
     states.set(linkKey("decision", id), {
       type: "decision",
       id,
-      // 'resolved' gibt es im Schema nicht: entschieden ist eine Entscheidung, wenn sie
-      // archiviert oder mit einem Ergebnis abgeschlossen wurde.
-      state: row.archived_at || ["archived", "approved", "rejected", "withdrawn", "resolved"].includes(String(row.status)) ? "done" : "open",
+      state: linkedEntityStatus("decision", row),
       dueDay: dueDayOf(row.response_deadline),
     });
   });

@@ -11,6 +11,8 @@ const risk = (overrides: Partial<SignOutRisk> = {}): SignOutRisk => ({
   pendingDaySlipDays: 0,
   pendingDaySlipSettings: false,
   pendingDrafts: 0,
+  syncIncomplete: false,
+  syncTargets: [],
   ...overrides,
 });
 
@@ -32,6 +34,29 @@ describe("signOutRiskOf", () => {
       pendingDaySlipDays: 1,
       pendingDaySlipSettings: true,
       pendingDrafts: 3,
+      syncIncomplete: false,
+      syncTargets: [],
+    });
+  });
+
+  it("übernimmt den unbestätigten Sync samt betroffenen Bereichen", () => {
+    const warning = planSignOutWarning({
+      keys: [],
+      userId: USER,
+      pendingWrites: 0,
+      syncIncomplete: true,
+      syncTargets: ["Tageszettel"],
+    });
+    expect(signOutRiskOf(warning)).toEqual({
+      required: true,
+      losesRecoveryKey: false,
+      pendingWrites: 0,
+      pendingWritesUnknown: false,
+      pendingDaySlipDays: 0,
+      pendingDaySlipSettings: false,
+      pendingDrafts: 0,
+      syncIncomplete: true,
+      syncTargets: ["Tageszettel"],
     });
   });
 });
@@ -76,6 +101,19 @@ describe("signOutRiskIncreased", () => {
     expect(signOutRiskIncreased(unknown, unknown)).toBe(false);
     // Nach der Prüfung wieder bekannt und leer: weniger Risiko, kein erneuter Hinweis.
     expect(signOutRiskIncreased(unknown, known)).toBe(false);
+  });
+
+  it("hält einen unbestätigten Sync als eigenen Warnfall fest", () => {
+    const shown = risk({ required: true });
+    const failed = risk({ required: true, syncIncomplete: true, syncTargets: ["Tageszettel"] });
+
+    // Der unbestätigte Sync ist ein neues Risiko und löst die erneute Warnung aus.
+    expect(signOutRiskIncreased(shown, failed)).toBe(true);
+    expect(signOutRiskIncreased(null, failed)).toBe(true);
+    // Derselbe Stand warnt nicht doppelt.
+    expect(signOutRiskIncreased(failed, failed)).toBe(false);
+    // Ein weiterer betroffener Bereich ergänzt den Hinweis.
+    expect(signOutRiskIncreased(failed, risk({ required: true, syncIncomplete: true, syncTargets: ["Tageszettel", "Notizen"] }))).toBe(true);
   });
 
   it("beschreibt den Grund der zweiten Anzeige", () => {

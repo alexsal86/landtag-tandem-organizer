@@ -6,6 +6,10 @@ import { describeError } from "../verify";
 import { appendEntries, carryLines, collectCarryLines, completedArchiveDays, decideDayStart, exportId, legacyExportId, missingDaySlipLines, normalizeStore, removeLineFromDay, restoreLineToDay, sourcePath } from "@/components/dayslip/daySlipState";
 import { mergeDaySlips } from "@/components/dayslip/daySlipMerge";
 import { reconcileDaySlip } from "@/components/dayslip/daySlipReconcile";
+import { linkedEntityStatus } from "@/components/dayslip/daySlipLinkStatus";
+import { caseStepReleased } from "@/components/dayslip/daySlipWriteGuard";
+import { acknowledgeWrite, enqueueWrite, MAX_AUTOMATIC_ATTEMPTS, pendingKeys, recordFailure, shouldRetryAutomatically } from "@/components/dayslip/offline/changeQueue";
+import { clearLegacyDaySlipData, LEGACY_DAY_SLIP_KEYS, planLegacyMigration, readLegacyDaySlipData } from "@/components/dayslip/daySlipLegacyMigration";
 import { daySlipCacheKey } from "@/components/dayslip/hooks/useDaySlipPersistence";
 import { createExportTarget } from "@/components/dayslip/daySlipExport";
 import { openLineCount, openPastDays, resolveDayView, shiftDayKey, snoozePresets } from "@/components/dayslip/daySlipNavigation";
@@ -197,7 +201,62 @@ export const daySlipLifecycleScenario: TestScenario = {
         const carried = reconcileDaySlip(reminder, states({ type: "task", id: "t2", state: "open", dueDay: "2026-12-05" }), "2026-12-02");
         const step = linked({ type: "case", id: "c1", nextActionLabel: "Alter Schritt" }, "📁 Vorgang");
         const relabeled = reconcileDaySlip(step, states({ type: "case", id: "c1", state: "open", nextActionLabel: "Neuer Schritt" }), key);
+        // Dieselbe Statusregel trägt Live-Ereignis und nachgeholten Abgleich; die Prüfung hält
+        // fest, dass gelöschte, archivierte und abgeschlossene Objekte eindeutig bleiben.
+        const statusRules = {
+          geloeschteNotiz: linkedEntityStatus("note", { deleted_at: "2026-12-01T10:00:00Z" }) === "deleted",
+          archivierteNotiz: linkedEntityStatus("note", { deleted_at: null, is_archived: true }) === "done",
+          abgeschlosseneEntscheidung: linkedEntityStatus("decision", { status: "open", archived_at: "2026-12-01T10:00:00Z" }) === "done",
+          wiederOffeneEntscheidung: linkedEntityStatus("decision", { status: "open", archived_at: null }) === "open",
+          nurErledigteAufgabe: linkedEntityStatus("task", { status: "completed" }) === "done"
+            && linkedEntityStatus("task", { status: "cancelled" }) === "open",
+          entscheidungNurPerArchiv: linkedEntityStatus("decision", { status: "archived" }) === "done"
+            && linkedEntityStatus("decision", { status: "approved" }) === "open",
+          notizArchivPerArchiviertAm: linkedEntityStatus("note", { deleted_at: null, is_archived: false, archived_at: "2026-12-01T10:00:00Z" }) === "done",
+          // Ein Häkchen gilt nur, wenn die Schreiboperation bestätigt wurde.
+          hakenNurBestaetigt: caseStepReleased({ matched: true })
+            && !caseStepReleased({ error: { message: "offline" }, matched: true })
+            && !caseStepReleased({ matched: false, remainingLabel: "Nachfassen" })
+            && caseStepReleased({ matched: false, remainingLabel: null }),
+        };
+        // Offline-first: Die Warteschlange behält je Tag genau eine Fassung, bestätigt nur
+        // die übertragene und verliert bei Fehlschlägen nichts.
+        const wartend = enqueueWrite([], { key, version: 1, enqueuedAt: 10, attempts: 0 });
+        const aktualisiert = enqueueWrite(wartend, { key, version: 2, enqueuedAt: 20, attempts: 0 });
+        const bestaetigt = acknowledgeWrite(aktualisiert, key, 2);
+        const fehlgeschlagen = recordFailure(aktualisiert, key, 2, "offline");
+        // Kontoungebundene Altkopie: nur fehlende Tage übernehmen, eigene gewinnen lassen und
+        // die Altkopie erst nach bestätigter Speicherung löschen.
+        const legacyEntries = new Map<string, string>([
+          ["day-slip-v2", JSON.stringify({ [key]: { html: toParagraphHtml({ id: "alt", text: "Alt" }), plainText: "Alt" }, "2026-11-30": { html: toParagraphHtml({ id: "nur", text: "Nur alt" }), plainText: "Nur alt" } })],
+          ["day-slip-recurring-v2", JSON.stringify(["Postfach leeren"])],
+          [`day-slip-v2:user:tenant`, "{}"] as [string, string],
+        ]);
+        const legacyStorage = {
+          getItem: (storageKey: string) => legacyEntries.get(storageKey) ?? null,
+          removeItem: (storageKey: string) => { legacyEntries.delete(storageKey); },
+        };
+        const legacy = readLegacyDaySlipData(legacyStorage);
+        const legacyPlan = planLegacyMigration({
+          legacy,
+          store: { [key]: { html: toParagraphHtml({ id: "eigen", text: "Eigener Stand" }), plainText: "Eigener Stand" } },
+          settings: { recurringItems: [], dayTemplates: [], weekdayTemplates: {}, weekPlan: null },
+        });
+        clearLegacyDaySlipData(legacyStorage);
         const checks = {
+          altkopieNurFehlendeTage: legacyPlan.importedDays === 1
+            && legacyPlan.store[key].plainText === "Eigener Stand"
+            && legacyPlan.store["2026-11-30"].plainText === "Nur alt"
+            && legacyPlan.settings.recurringItems.length === 1,
+          altkopieGeloescht: LEGACY_DAY_SLIP_KEYS.every(storageKey => !legacyEntries.has(storageKey))
+            && legacyEntries.has(`day-slip-v2:user:tenant`),
+          offlineWarteschlange: aktualisiert.length === 1
+            && pendingKeys(aktualisiert).includes(key)
+            && bestaetigt.length === 0
+            && fehlgeschlagen[0].attempts === 1
+            && fehlgeschlagen[0].lastError === "offline"
+            && shouldRetryAutomatically(fehlgeschlagen[0])
+            && !shouldRetryAutomatically({ ...fehlgeschlagen[0], attempts: MAX_AUTOMATIC_ATTEMPTS }),
           erledigtHaktAb: done.changes.checked.includes("zeile") && done.day.struckLineIds?.includes("zeile") === true,
           wiedereroeffnetNimmtZurueck: reopened.changes.reopened.includes("zeile") && (reopened.day.struckLineIds ?? []).length === 0,
           handhakenBleibt: !manual.changed,
@@ -207,6 +266,7 @@ export const daySlipLifecycleScenario: TestScenario = {
           uebernommeneErinnerungBleibt: !carried.changed,
           fremderSchrittWirdGeloest: relabeled.changes.relabeled.includes("zeile")
             && !relabeled.day.html.includes("data-source-label") && relabeled.day.html.includes('data-source-id="c1"'),
+          ...statusRules,
         };
         const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
         return failed.length

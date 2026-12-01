@@ -338,4 +338,16 @@ describe("sensible lokale Bestände", () => {
       Object.defineProperty(globalThis, "indexedDB", { configurable: true, value: original });
     }
   });
+
+  it("bereinigt die Tageszettel-Offline-Kopie nur für das eigene Konto", () => {
+    const own = `day-slip-offline-v1:day-slip-v2:${USER}:tenant`;
+    const foreign = "day-slip-offline-v1:day-slip-v2:andere-person:tenant";
+    const planned = planLocalDataPurge([own, foreign, "day-slip-v2", "day-slip-v2:user-a"], USER).map(item => item.key);
+
+    expect(planned).toContain(own);
+    expect(planned).not.toContain(foreign);
+    // Die kontoungebundene Altkopie bleibt als eigener, ungebundener Bestand sichtbar.
+    expect(classifyLocalDataKey("day-slip-v2", localDataIdentity(USER, ["day-slip-v2"]))).toMatchObject({ id: "day-slip-legacy", ownership: "unowned" });
+  });
+
 });

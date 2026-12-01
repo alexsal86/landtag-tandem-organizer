@@ -451,11 +451,12 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `documents` | aufgaben, dokumente, organisation, verwaltung, vorgaenge |
 | `press_releases` | arbeitsbereich, entscheidungen, kommunikation, schnittstellen, verwaltung |
 | `profiles` | arbeitsbereich, aufgaben, entscheidungen, verwaltung, wissen |
+| `task_decisions` | aufgaben, entscheidungen, termine, verwaltung, vorgaenge |
 | `appointment_preparations` | arbeitsbereich, schnittstellen, termine, verwaltung |
 | `meetings` | entscheidungen, organisation, termine, verwaltung |
+| `quick_notes` | arbeitsbereich, schnittstellen, termine, verwaltung |
 | `sender_information` | arbeitsbereich, dokumente, termine, verwaltung |
 | `social_content_items` | arbeitsbereich, entscheidungen, kommunikation, verwaltung |
-| `task_decisions` | aufgaben, entscheidungen, verwaltung, vorgaenge |
 | `annual_task_completions` | aufgaben, automation, mitarbeit |
 | `annual_tasks` | aufgaben, automation, mitarbeit |
 | `appointment_requests` | entscheidungen, termine, verwaltung |
@@ -467,7 +468,6 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `meeting_agenda_items` | organisation, termine, verwaltung |
 | `notification_types` | arbeitsbereich, entscheidungen, vorgaenge |
 | `push_subscriptions` | arbeitsbereich, schnittstellen, verwaltung |
-| `quick_notes` | arbeitsbereich, schnittstellen, verwaltung |
 | `regions` | kontakte, mitarbeit, organisation |
 | `routine_package_runs` | aufgaben, automation, mitarbeit |
 | `routine_package_steps` | aufgaben, automation, mitarbeit |

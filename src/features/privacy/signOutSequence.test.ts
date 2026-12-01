@@ -45,7 +45,44 @@ describe("begrenzte Übertragung vor der Abmeldung", () => {
       { id: "day-slip:user:tenant", label: "Tageszettel", status: "failed", error: "Der lokale Stand wurde nicht übertragen." },
     ]);
     expect(result.note).toContain("nicht vollständig übertragen");
+    expect(result.note).toContain("Tageszettel");
     expect(result.note).not.toContain("wurden vor der Abmeldung übertragen");
+  });
+
+  it("warnt auch dann, wenn nur der Tageszettel false meldet und lokal nichts mehr offen scheint", async () => {
+    registerLocalFlush({ id: "day-slip:user:tenant", label: "Tageszettel", flush: async () => false });
+    registerLocalFlush({ id: "quick-notes:user:tenant", label: "Notizen", flush: async () => undefined });
+    const sync = await flushLocalChanges({ budgetMs: 200 });
+    resetLocalFlushes();
+
+    const preparation = await prepareSignOut({
+      userId: USER,
+      sync: async () => sync,
+      countPendingWrites: async () => 0,
+      keys: () => [],
+    });
+
+    // Der unbestätigte Tageszettel ist selbst der Warnfall – kein stiller Erfolg.
+    expect(preparation.warning.required).toBe(true);
+    expect(preparation.warning.syncIncomplete).toBe(true);
+    expect(preparation.warning.syncTargets).toEqual(["Tageszettel"]);
+    expect(preparation.warning.title).toContain("nicht bestätigt");
+    expect(preparation.warning.description).toContain("Tageszettel");
+    expect(preparation.warning.description).toContain("nicht bestätigt");
+    expect(sync.note).not.toContain("wurden vor der Abmeldung übertragen");
+  });
+
+  it("hält einen bestätigten Sync ohne offene Bestände weiterhin ohne Warnung", async () => {
+    const preparation = await prepareSignOut({
+      userId: USER,
+      sync: async () => summary([{ id: "day-slip", status: "synced" }, { id: "notes", status: "synced" }]),
+      countPendingWrites: async () => 0,
+      keys: () => [],
+    });
+
+    expect(preparation.warning.required).toBe(false);
+    expect(preparation.warning.syncIncomplete).toBe(false);
+    expect(preparation.warning.syncTargets).toEqual([]);
   });
 
   it("meldet einen false-Lauf nach dem Zeitlimit als Zeitlimit, nicht als Erfolg", async () => {

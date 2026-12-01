@@ -6,6 +6,7 @@ import { webcrypto } from "node:crypto";
 import { supabase } from "@/integrations/supabase/client";
 import { useDaySlipPersistence, daySlipCacheKey } from "../hooks/useDaySlipPersistence";
 import { useDaySlipStore } from "../hooks/useDaySlipStore";
+import { createDaySlipOfflineStore } from "../offline/offlineStore";
 import { extractLinesFromHtml, toDayKey, toParagraphHtml, STORAGE_KEY, type DaySlipDayData } from "../dayslipTypes";
 import type { createBackend } from "./backend";
 
@@ -105,6 +106,46 @@ describe("Tageszettel persistence", () => {
     const localTexts = extractLinesFromHtml(result.current.store[today()].html).map(line => line.text);
     expect(localTexts).toEqual(expect.arrayContaining(["von unterwegs", "im Büro"]));
   });
+  it("keeps local and foreign lines when three merge attempts still conflict, and saves after the other device stops", async () => {
+    db.tables.set("day_slips", [{ user_id: "user-a", tenant_id: "tenant", day_key: today(), data: day("start"), revision: 1 }]);
+    const { result } = await openStore();
+    // Ein anderes Gerät schreibt vor jedem einzelnen Schreibversuch erneut.
+    const gates: Array<() => void> = [];
+    const gate = () => new Promise<void>(release => gates.push(release));
+    // Lässt alle verketteten Zusagen des laufenden Versuchs bis zum nächsten Tor laufen.
+    const settle = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+    act(() => result.current.setStore({
+      [today()]: {
+        ...result.current.store[today()],
+        html: day("start").html + toParagraphHtml({ id: "this-tab", text: "im Büro" }),
+        plainText: "start\nim Büro",
+      },
+    }));
+    db.pauseNextWrite(gate());
+    let saving!: Promise<boolean>;
+    act(() => { saving = result.current.flush(); });
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      await settle();
+      expect(gates.length).toBe(attempt + 1);
+      const row = db.tables.get("day_slips")![0];
+      const data = row.data as DaySlipDayData;
+      row.revision = Number(row.revision) + 1;
+      row.data = { ...data, html: data.html + toParagraphHtml({ id: `other-device-${attempt}`, text: `von unterwegs ${attempt}` }) };
+      if (attempt < 2) db.pauseNextWrite(gate());
+      gates[attempt]();
+    }
+    await act(async () => { expect(await saving).toBe(false); });
+    // Kein stiller Verlust: Der Zettel bleibt sichtbar als Fehler und die Zeilen bleiben lokal.
+    expect(result.current.saveStatus).toBe("error");
+    const localTexts = extractLinesFromHtml(result.current.store[today()].html).map(line => line.text);
+    expect(localTexts).toEqual(expect.arrayContaining(["im Büro"]));
+    expect(JSON.parse(localStorage.getItem(daySlipCacheKey("user-a", "tenant"))!).dirtyDays).toEqual([today()]);
+    // Nach dem Ende der fremden Schreibvorgänge überträgt ein erneuter Versuch alle Zeilen.
+    await act(async () => { expect(await result.current.retrySave()).toBe(true); });
+    expect(result.current.saveStatus).toBe("saved");
+    const stored = extractLinesFromHtml((db.tables.get("day_slips")![0].data as DaySlipDayData).html).map(line => line.text);
+    expect(stored).toEqual(expect.arrayContaining(["start", "im Büro", "von unterwegs 0", "von unterwegs 1", "von unterwegs 2"]));
+  });
   it("two open tabs keep each other's lines", async () => {
     const first = renderHook(() => useDaySlipPersistence("user-a", "tenant"));
     const second = renderHook(() => useDaySlipPersistence("user-a", "tenant"));
@@ -138,6 +179,42 @@ describe("Tageszettel persistence", () => {
       ["tenant-a", "Büro A"],
       ["tenant-b", "Büro B"],
     ]);
+  });
+  it("speichert Einstellungen je Mandant und lädt nur die des eigenen Büros", async () => {
+    const firstOffice = renderHook(() => useDaySlipPersistence("user-a", "tenant-a"));
+    await waitFor(() => expect(firstOffice.result.current.ready).toBe(true));
+    act(() => firstOffice.result.current.setSettings(prev => ({ ...prev, recurringItems: [{ id: "r", text: "Plenartag", weekday: "all" }] })));
+    await act(async () => { expect(await firstOffice.result.current.flush()).toBe(true); });
+    const saved = db.tables.get("user_preferences")!.find(row => row.key === "dayslip_settings_v3");
+    expect(saved).toMatchObject({ user_id: "user-a", tenant_id: "tenant-a" });
+    firstOffice.unmount();
+
+    const secondOffice = renderHook(() => useDaySlipPersistence("user-a", "tenant-b"));
+    await waitFor(() => expect(secondOffice.result.current.ready).toBe(true));
+    // Die Einstellungen des ersten Büros gelten im zweiten nicht.
+    expect(secondOffice.result.current.settings.recurringItems).toEqual([]);
+    expect(db.tables.get("user_preferences")!.some(row => row.tenant_id === "tenant-b")).toBe(false);
+    secondOffice.unmount();
+
+    // Beim Zurückwechseln findet das Büro seine eigene Einstellung wieder.
+    const back = renderHook(() => useDaySlipPersistence("user-a", "tenant-a"));
+    await waitFor(() => expect(back.result.current.ready).toBe(true));
+    expect(back.result.current.settings.recurringItems[0]?.text).toBe("Plenartag");
+  });
+  it("trennt Konten im selben Büro: kein Zustand des vorherigen Kontos", async () => {
+    const first = renderHook(() => useDaySlipPersistence("user-a", "tenant"));
+    await waitFor(() => expect(first.result.current.ready).toBe(true));
+    act(() => first.result.current.setStore({ [today()]: day("Konto A") }));
+    await act(async () => { expect(await first.result.current.flush()).toBe(true); });
+    first.unmount();
+
+    const second = renderHook(() => useDaySlipPersistence("user-b", "tenant"));
+    await waitFor(() => expect(second.result.current.ready).toBe(true));
+    expect(second.result.current.store).toEqual({});
+    // Der neue Kontostand beginnt leer; die Kopie des vorherigen Kontos wird nie gelesen.
+    const cache = JSON.parse(localStorage.getItem(daySlipCacheKey("user-b", "tenant")) ?? "{}") as { store?: Record<string, unknown>; dirtyDays?: string[] };
+    expect(cache.store ?? {}).toEqual({});
+    expect(cache.dirtyDays ?? []).toEqual([]);
   });
   it("nimmt beim Mandantenwechsel keine wartenden Tage in das neue Büro mit", async () => {
     const hook = renderHook(({ tenant }) => useDaySlipPersistence("user-a", tenant), { initialProps: { tenant: "tenant-a" } });
@@ -197,14 +274,18 @@ describe("Tageszettel persistence", () => {
     expect(db.writes.some(write => write.rows.some(row => row.user_id === "user-b"))).toBe(false);
     expect(localStorage.getItem(STORAGE_KEY)).toContain("legacy secret");
   });
-  it("keeps the editor gated on load failure and supports a successful retry", async () => {
+  it("startet offline trotz Ladefehler aus dem lokalen Stand und holt den Abgleich nach", async () => {
     db.failures.set("day_slips:select", { message: "load failed" });
     const { result } = renderHook(() => useDaySlipPersistence("user-a", "tenant"));
-    await waitFor(() => expect(result.current.saveStatus).toBe("error"));
-    expect(result.current.ready).toBe(false);
+
+    // Offline-first: Der fehlende Serverabgleich hält den Zettel nicht mehr auf.
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    expect(result.current.saveError).toContain("load failed");
+    expect(result.current.saveStatus).not.toBe("loading");
+
     db.failures.clear();
     await act(async () => { await result.current.retrySave(); });
-    expect(result.current.ready).toBe(true);
+    expect(result.current.saveError).toBeNull();
   });
   it("can still save to the server when the browser cache is full", async () => {
     const { result } = renderHook(() => useDaySlipPersistence("user-a", "tenant"));
@@ -310,6 +391,33 @@ describe("Tageszettel lifecycle", () => {
     expect(result.current.struckLineIds).toContain(lineId);
     expect(result.current.struckLineIds.filter(id => id === lineId)).toHaveLength(1);
   });
+  it("erinnert nur an Fristen des eigenen Mandanten", async () => {
+    db.tables.set("quick_notes", [
+      { id: "own-note", user_id: "user-a", tenant_id: "tenant", title: "Eigene Frist", follow_up_date: today() },
+      { id: "foreign-note", user_id: "user-a", tenant_id: "tenant-b", title: "Fremde Frist", follow_up_date: today() },
+    ]);
+    const { result } = await openStore();
+    await waitFor(() => expect(result.current.allLineEntries.some(line => line.text.includes("Eigene Frist"))).toBe(true));
+    const sources = Object.values(result.current.todayData.sources ?? {});
+    expect(sources.some(source => source.id === "own-note")).toBe(true);
+    // Die Frist des anderen Büros darf nicht als Erinnerung auf diesem Zettel landen.
+    expect(sources.some(source => source.id === "foreign-note")).toBe(false);
+    expect(result.current.allLineEntries.some(line => line.text.includes("Fremde Frist"))).toBe(false);
+  });
+  it("übernimmt Erledigt-Ereignisse nur aus dem eigenen Mandanten", async () => {
+    db.tables.set("quick_notes", [{ id: "n1", user_id: "user-a", tenant_id: "tenant", title: "Notiz", is_archived: false }]);
+    db.tables.set("day_slips", [{ user_id: "user-a", tenant_id: "tenant", day_key: today(), data: { ...day("Notiz"), sources: { "line-1": { type: "note", id: "n1" } } } }]);
+    const { result } = await openStore();
+    await act(async () => { await result.current.reconcileLinks(); });
+    expect(result.current.todayData.sources?.["line-1"]).toMatchObject({ id: "n1" });
+
+    // Das Ereignis des anderen Büros darf die Zeile nicht abhaken.
+    act(() => db.emit("quick_notes", { id: "n1", tenant_id: "tenant-b", is_archived: true }));
+    expect(result.current.struckLineIds).not.toContain("line-1");
+    // Das eigene Ereignis schon.
+    act(() => db.emit("quick_notes", { id: "n1", tenant_id: "tenant", is_archived: true }));
+    expect(result.current.struckLineIds).toContain("line-1");
+  });
   it("does not complete the day when a database save fails", async () => {
     db.tables.set("day_slips", [{ user_id: "user-a", tenant_id: "tenant", day_key: today(), data: { ...day(), struckLineIds: ["line-1"] } }]);
     const { result } = await openStore();
@@ -321,5 +429,70 @@ describe("Tageszettel lifecycle", () => {
     db.failures.clear();
     await act(async () => { expect(await result.current.completeDay()).toBe(true); });
     expect(result.current.todayData.completedAt).toEqual(expect.any(String));
+  });
+  it("nimmt das Häkchen zurück, wenn der Export in die Datenbank fehlschlägt", async () => {
+    db.tables.set("day_slips", [{ user_id: "user-a", tenant_id: "tenant", day_key: today(), data: day("Rückruf") }]);
+    const { result } = await openStore();
+    db.failures.set("quick_notes:insert", { message: "offline" });
+    await act(async () => { expect(await result.current.createFromLine("line-1", "Rückruf", "note")).toBe(false); });
+
+    // Es ist keine Notiz entstanden: Der Eintrag bleibt offen, der Text steht weiter da,
+    // und der Fehler hängt sichtbar an der Zeile – kein erledigter Zustand ohne DB-Beleg.
+    expect(result.current.struckLineIds).not.toContain("line-1");
+    expect(result.current.todayData.resolved?.find(item => item.lineId === "line-1")?.error).toBeTruthy();
+    expect(result.current.todayData.plainText).toContain("Rückruf");
+    expect(result.current.todayData.html).toContain('data-done="false"');
+  });
+  it("nimmt das Häkchen zurück, wenn der nächste Schritt nicht gelöst werden konnte", async () => {
+    db.tables.set("case_items", [{ id: "c1", tenant_id: "tenant", status: "antwort_ausstehend", next_action_label: "Nachfassen" }]);
+    db.tables.set("day_slips", [{
+      user_id: "user-a",
+      tenant_id: "tenant",
+      day_key: today(),
+      data: { ...day("📁 Vorgang"), sources: { "line-1": { type: "case", id: "c1", nextActionLabel: "Nachfassen" } } },
+    }]);
+    const { result } = await openStore();
+    db.failures.set("case_items:update", { message: "offline" });
+
+    act(() => result.current.toggleStrike("line-1"));
+    // Erst sichtbar abgehakt, dann nimmt die fehlgeschlagene Schreiboperation das Häkchen zurück.
+    await waitFor(() => expect(result.current.struckLineIds).not.toContain("line-1"));
+    expect(result.current.todayData.html).toContain("📁 Vorgang");
+  });
+  it("startet offline aus dem dauerhaften lokalen Stand", async () => {
+    localStorage.setItem(daySlipCacheKey("user-a", "tenant"), JSON.stringify({
+      store: { [today()]: day("Offline-Stand") },
+      settings: {},
+      dirtyDays: [],
+      settingsDirty: false,
+    }));
+    db.failures.set("day_slips:select", { message: "offline" });
+    db.failures.set("user_preferences:select", { message: "offline" });
+
+    const { result } = renderHook(() => useDaySlipStore("user-a", "tenant"), { wrapper: queryWrapper() });
+
+    // Ohne Serverantwort wird der Zettel trotzdem benutzbar, statt ewig zu laden.
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    expect(result.current.todayData.plainText).toContain("Offline-Stand");
+    expect(result.current.saveStatus).not.toBe("loading");
+  });
+  it("behält eine fehlgeschlagene Fassung dauerhaft in der Warteschlange und arbeitet sie später ab", async () => {
+    const { result } = renderHook(() => useDaySlipPersistence("user-a", "tenant"));
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    db.failures.set("day_slips:upsert", { message: "offline" });
+    act(() => result.current.setStore({ [today()]: day("Wartend") }));
+    await act(async () => { expect(await result.current.flush()).toBe(false); });
+
+    const offline = await createDaySlipOfflineStore(daySlipCacheKey("user-a", "tenant"));
+    // Der Stand und die offene Fassung überleben den Neustart (hier: die Ablage selbst).
+    await waitFor(async () => {
+      const snapshot = await offline.read();
+      expect(snapshot?.queue).toEqual([expect.objectContaining({ key: today(), attempts: 1, lastError: "offline" })]);
+      expect(snapshot?.store[today()].plainText).toContain("Wartend");
+    });
+
+    db.failures.clear();
+    await act(async () => { expect(await result.current.retrySave()).toBe(true); });
+    await waitFor(async () => expect((await offline.read())?.queue).toEqual([]));
   });
 });

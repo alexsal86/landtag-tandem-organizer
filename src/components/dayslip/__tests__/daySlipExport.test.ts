@@ -49,6 +49,23 @@ describe("Tageszettel-Export in eine Aufgabe", () => {
     expect(db.tables.get("tasks")).toHaveLength(2);
   });
 
+  it("verknüpft eine Zeile nur mit einem Ziel desselben Mandanten", async () => {
+    db.tables.set("tasks", [
+      { id: "own-task", user_id: "user-a", tenant_id: "tenant", title: "Eigene Aufgabe", status: "todo" },
+      { id: "foreign-task", user_id: "user-a", tenant_id: "tenant-b", title: "Fremde Aufgabe", status: "todo" },
+    ]);
+    const input = { userId: "user-a", tenantId: "tenant", dayKey: "2026-11-27", lineId: "line-1", text: "Rückruf", target: "task" as const };
+
+    // Die eigene Verknüpfung bleibt das Ziel, ohne dass eine neue Aufgabe entsteht.
+    expect(await createExportTarget({ ...input, existingSource: { type: "task", id: "own-task" } })).toBe("own-task");
+    expect(db.writes.filter(write => write.table === "tasks")).toEqual([]);
+
+    // Eine Verknüpfung aus einem fremden Büro wird nie zum Ziel; es entsteht eine eigene.
+    const target = await createExportTarget({ ...input, existingSource: { type: "task", id: "foreign-task" } });
+    expect(target).not.toBe("foreign-task");
+    expect(db.writes.find(write => write.table === "tasks")?.rows[0]).toMatchObject({ id: target, tenant_id: "tenant" });
+  });
+
   it("findet ein Ziel, das noch unter dem alten, mandantenlosen Schlüssel liegt", async () => {
     const input = { userId: "user-a", tenantId: "tenant", dayKey: "2026-11-27", lineId: "line-1", text: "Rückruf", target: "task" as const };
     const legacy = await legacyExportId("user-a", "2026-11-27", "line-1", "task");

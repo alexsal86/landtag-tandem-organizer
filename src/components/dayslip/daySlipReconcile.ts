@@ -1,5 +1,8 @@
 import { writeSourceToDataset } from "@/components/lexical/DaySlipLineNode";
 import { extractLinesFromHtml, type DaySlipDayData, type DaySlipSource } from "./dayslipTypes";
+import type { LinkedEntityStatus } from "./daySlipLinkStatus";
+
+export type { LinkedEntityStatus };
 
 /**
  * Zustandsabgleich zwischen Tageszettelzeilen und ihren verknüpften Aufgaben,
@@ -11,8 +14,6 @@ import { extractLinesFromHtml, type DaySlipDayData, type DaySlipSource } from ".
  * Er arbeitet nur auf dem gespeicherten Tag und dem aktuellen Serverstand der
  * verknüpften Objekte, damit er ohne Editor und ohne Netz-Rennen prüfbar ist.
  */
-
-export type LinkedEntityStatus = "open" | "done" | "deleted";
 
 export type LinkedEntityState = {
   type: DaySlipSource["type"];
