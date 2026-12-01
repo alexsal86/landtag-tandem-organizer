@@ -275,6 +275,7 @@ export default {
 				md: 'var(--shadow-md)',
 				lg: 'var(--shadow-lg)',
 				popover: 'var(--shadow-popover)',
+				toast: 'var(--shadow-toast)',
 				'focus-ring': 'var(--shadow-focus-ring)',
 				elegant: 'var(--shadow-elegant)',
 				card: 'var(--shadow-card)'

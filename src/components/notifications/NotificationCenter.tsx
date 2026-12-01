@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { useNavigate } from 'react-router-dom';
@@ -35,6 +35,7 @@ import { useNotifications, type Notification } from '@/contexts/NotificationCont
 import { cn } from '@/lib/utils';
 import { buildDeepLinkPath } from '@/utils/notificationDeepLinks';
 import { isLetterNotificationType } from '@/utils/letterNotificationTypes';
+import { registerInboxSurface } from '@/features/notifications/toastDelivery';
 
 interface NotificationCenterProps {
   onClose?: () => void;
@@ -355,6 +356,10 @@ const NotificationItem = ({ notification, onMarkRead, onDelete, onClose }: Notif
 export const NotificationCenter = ({ onClose, greenUnreadBadge = false }: NotificationCenterProps): JSX.Element => {
   const { notifications, unreadCount, loading, markAsRead, markAllAsRead, deleteNotification } = useNotifications();
   const navigate = useNavigate();
+
+  // Solange die Zentrale offen ist, erscheint eine neue Meldung hier und nicht
+  // zusätzlich als Toast.
+  useEffect(() => registerInboxSurface(), []);
 
   const handleShowAll = (): void => {
     navigate('/notifications');

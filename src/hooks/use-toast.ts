@@ -4,8 +4,11 @@ import type {
   ToastActionElement,
   ToastProps,
 } from "@/components/ui/toast"
+import type { NotificationCategory } from "@/features/notifications/notificationCategories"
+import type { ToastSeverity } from "@/features/notifications/toastSeverity"
+import { MAX_VISIBLE_TOASTS } from "@/features/notifications/toastGrouping"
 
-const TOAST_LIMIT = 1
+const TOAST_LIMIT = MAX_VISIBLE_TOASTS
 const TOAST_REMOVE_DELAY = 1000000
 
 type ToasterToast = ToastProps & {
@@ -13,6 +16,12 @@ type ToasterToast = ToastProps & {
   title?: React.ReactNode
   description?: React.ReactNode
   action?: ToastActionElement
+  /** Fachbereich der Meldung; blendet Symbol und Kurzlabel ein. */
+  category?: NotificationCategory
+  /** Bedeutungsebene; ohne Angabe entscheidet die Variante. */
+  severity?: ToastSeverity
+  /** Fortbestehendes Problem: bleibt bis zum Schließen sichtbar. */
+  persistent?: boolean
 }
 
 const actionTypes = {

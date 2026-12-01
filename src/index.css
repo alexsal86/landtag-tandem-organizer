@@ -179,6 +179,7 @@ All colors MUST be HSL.
     --shadow-lg: 0 12px 24px -6px hsl(var(--foreground) / 0.12), 0 4px 8px -4px hsl(var(--foreground) / 0.06);
     --shadow-popover: 0 8px 28px -4px hsl(var(--foreground) / 0.16), 0 2px 4px -2px hsl(var(--foreground) / 0.06);
     --shadow-focus-ring: 0 0 0 3px hsl(var(--ring) / 0.35);
+    --shadow-toast: 0 1px 2px 0 rgb(15 23 42 / 0.05), 0 12px 32px -16px rgb(15 23 42 / 0.28);
 
     /* Motion */
     --ease-standard: cubic-bezier(0.2, 0, 0, 1);
@@ -317,6 +318,7 @@ All colors MUST be HSL.
     /* Subtilere Schatten mit mehr Kontrast */
     --shadow-card: 0 4px 20px -4px rgba(0, 0, 0, 0.5);
     --shadow-elegant: 0 8px 30px -6px rgba(0, 0, 0, 0.7);
+    --shadow-toast: 0 1px 2px 0 rgb(0 0 0 / 0.5), 0 18px 40px -20px rgb(0 0 0 / 0.85);
     
     /* Navigation Dark Mode */
     --nav: 220 10% 12%;
@@ -745,30 +747,271 @@ All colors MUST be HSL.
   }
 }
 
-/* Large notification toast styling - uses high specificity to override Sonner inline styles */
-[data-sonner-toaster] [data-sonner-toast].toast-large {
+/* Toast system (Sonner): neutral surface, hairline border, soft elevation and a
+   clear type hierarchy. Signal colours stay on the small status icon only.
+   The scoped attribute selectors outrank Sonner's injected base styles. */
+html [data-sonner-toaster][data-sonner-toaster] {
+  --border-radius: var(--radius-lg);
+  --normal-bg: hsl(var(--popover));
+  --normal-text: hsl(var(--popover-foreground));
+  --normal-border: hsl(var(--border) / 0.8);
+  --gap: 0.5rem;
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] {
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid hsl(var(--border) / 0.8);
+  border-radius: var(--radius-lg);
+  background: hsl(var(--popover));
+  color: hsl(var(--popover-foreground));
+  box-shadow: var(--shadow-toast);
+  font-family: inherit;
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] [data-title] {
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: var(--tracking-tight);
+  color: hsl(var(--popover-foreground));
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] [data-description] {
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: var(--tracking-normal);
+  color: hsl(var(--muted-foreground));
+  opacity: 1;
+}
+
+/* Status is carried by a small tinted icon chip, never by a full coloured surface */
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] [data-icon] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+  border-radius: var(--radius-sm);
+  background: hsl(var(--muted-foreground) / 0.1);
+  color: hsl(var(--muted-foreground));
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] [data-icon] svg {
+  width: 0.9375rem;
+  height: 0.9375rem;
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast][data-type="success"] [data-icon] {
+  background: hsl(var(--success) / 0.12);
+  color: hsl(var(--success));
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast][data-type="error"] [data-icon] {
+  background: hsl(var(--destructive) / 0.12);
+  color: hsl(var(--destructive));
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast][data-type="warning"] [data-icon] {
+  background: hsl(var(--warning) / 0.14);
+  color: hsl(var(--warning));
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast][data-type="info"] [data-icon] {
+  background: hsl(var(--info) / 0.12);
+  color: hsl(var(--info));
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] [data-close-button] {
+  width: 1.375rem;
+  height: 1.375rem;
+  border: 1px solid hsl(var(--border) / 0.8);
+  border-radius: var(--radius-sm);
+  background: hsl(var(--popover));
+  color: hsl(var(--muted-foreground));
+  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard);
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] [data-close-button]:hover {
+  border-color: hsl(var(--border));
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground));
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] [data-close-button] svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] [data-button] {
+  height: 1.75rem;
+  padding: 0 0.625rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: hsl(var(--foreground));
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: var(--tracking-normal);
+  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] [data-button]:hover {
+  background: hsl(var(--muted));
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] [data-cancel] {
+  border-color: transparent;
+  color: hsl(var(--muted-foreground));
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] [data-cancel]:hover {
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground));
+}
+
+/* Large notification toasts keep their size preference, in the same quiet visual language */
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast].toast-large {
   --width: 520px;
   width: 520px !important;
   max-width: 90vw !important;
-  font-size: 1.125rem !important;
-  padding: 1.5rem !important;
-  border-radius: 0.75rem !important;
-  box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25) !important;
-  border-width: 2px !important;
+  gap: 0.875rem !important;
+  padding: 1.125rem 1.25rem !important;
+  border-width: 1px !important;
+  border-radius: var(--radius-xl) !important;
+  box-shadow: var(--shadow-toast) !important;
 }
 
-[data-sonner-toaster] [data-sonner-toast].toast-large [data-description] {
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast].toast-large [data-title] {
   font-size: 1rem !important;
+  font-weight: 500 !important;
 }
 
-[data-sonner-toaster] [data-sonner-toast].toast-large [data-title] {
-  font-size: 1.125rem !important;
-  font-weight: 600 !important;
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast].toast-large [data-description] {
+  font-size: 0.875rem !important;
 }
 
-[data-sonner-toaster] [data-sonner-toast].toast-large [data-close-button] {
-  width: 24px !important;
-  height: 24px !important;
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast].toast-large [data-icon] {
+  width: 1.75rem !important;
+  height: 1.75rem !important;
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast].toast-large [data-icon] svg {
+  width: 1.0625rem !important;
+  height: 1.0625rem !important;
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast].toast-large [data-close-button] {
+  width: 1.5rem !important;
+  height: 1.5rem !important;
+}
+
+/* Fachbereichs-Kennzeichnung: Symbol und Kurzlabel ordnen jede Meldung ihrem
+   Bereich zu. Farbe bleibt auf Chip und Label beschränkt, nie auf der Fläche. */
+.toast-category-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: var(--tracking-wider);
+  text-transform: uppercase;
+  color: hsl(var(--toast-accent, var(--muted-foreground)));
+}
+
+.toast-category-glyph {
+  width: 0.75rem;
+  height: 0.75rem;
+  flex: none;
+}
+
+.toast-severity-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--radius-sm);
+  background: hsl(var(--toast-severity, var(--muted-foreground)) / 0.12);
+  color: hsl(var(--toast-severity, var(--muted-foreground)));
+}
+
+/* Bedeutungsebenen: Akzentfarbe und Symbol folgen der Meldungsart */
+.toast-severity-success { --toast-severity: var(--success); }
+.toast-severity-info { --toast-severity: var(--info); }
+.toast-severity-warning { --toast-severity: var(--warning); }
+.toast-severity-error { --toast-severity: var(--destructive); }
+.toast-severity-urgent { --toast-severity: var(--palette-rose); }
+
+.toast-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1875rem;
+  min-width: 0;
+}
+
+.toast-heading-text {
+  display: block;
+}
+
+.toast-category-tasks { --toast-accent: var(--palette-blue); }
+.toast-category-decisions { --toast-accent: var(--palette-violet); }
+.toast-category-cases { --toast-accent: var(--palette-teal); }
+.toast-category-calendar { --toast-accent: var(--palette-indigo); }
+.toast-category-messages { --toast-accent: var(--palette-cyan); }
+.toast-category-documents { --toast-accent: var(--palette-amber); }
+.toast-category-knowledge { --toast-accent: var(--palette-purple); }
+.toast-category-meetings { --toast-accent: var(--palette-orange); }
+.toast-category-employee { --toast-accent: var(--palette-pink); }
+.toast-category-time { --toast-accent: var(--palette-lime); }
+.toast-category-notes { --toast-accent: var(--palette-yellow); }
+.toast-category-polls { --toast-accent: var(--palette-green); }
+.toast-category-planning { --toast-accent: var(--palette-rose); }
+.toast-category-editorial { --toast-accent: var(--palette-red); }
+.toast-category-team,
+.toast-category-system { --toast-accent: var(--palette-gray); }
+
+/* Sonner: Akzentkante und Symbol zeigen die Bedeutung (Erfolg, Information,
+   Warnung, Fehler, dringend); der Fachbereich bleibt eine ruhige Kontextzeile. */
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast][data-styled][class*="toast-severity-"] {
+  box-shadow: inset 2px 0 0 0 hsl(var(--toast-severity) / 0.7), var(--shadow-toast);
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast][data-styled][class*="toast-severity-"] [data-icon] {
+  background: hsl(var(--toast-severity) / 0.12);
+  color: hsl(var(--toast-severity));
+}
+
+/* Dringend: kräftigere Kante, leicht getönter Grund und das Glockensymbol */
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast][data-styled].toast-severity-urgent {
+  border-color: hsl(var(--palette-rose) / 0.35);
+  background-image: linear-gradient(180deg, hsl(var(--palette-rose) / 0.06), transparent 70%);
+  box-shadow: inset 3px 0 0 0 hsl(var(--palette-rose) / 0.9), var(--shadow-toast);
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast][data-styled].toast-severity-urgent [data-icon] {
+  background: hsl(var(--palette-rose) / 0.16);
+}
+
+/* Radix-Toasts: dieselbe Akzentkante, Chip und Kontextzeile */
+.toast-accent-bar {
+  box-shadow: inset 2px 0 0 0 hsl(var(--toast-severity) / 0.7), var(--shadow-toast);
+}
+
+.toast-accent-bar.toast-severity-urgent {
+  border-color: hsl(var(--palette-rose) / 0.35);
+  background-image: linear-gradient(180deg, hsl(var(--palette-rose) / 0.06), transparent 70%);
+  box-shadow: inset 3px 0 0 0 hsl(var(--palette-rose) / 0.9), var(--shadow-toast);
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast].toast-large .toast-category-label {
+  font-size: 0.75rem !important;
 }
 
 /* Quick-Notes checklist markers ("[ ]" / "[x]") rendered as checkboxes */

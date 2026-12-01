@@ -231,7 +231,7 @@ export function useCreateAppointment(open: boolean, onOpenChange: (open: boolean
 });
         }
       }
-      notify.success("Termin erstellt", { description: "Der Termin wurde erfolgreich gespeichert." 
+      notify.success("Termin erstellt", { description: "Der Termin wurde erfolgreich gespeichert.", category: "calendar" 
 });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["calendar-data"] }),
@@ -240,7 +240,7 @@ export function useCreateAppointment(open: boolean, onOpenChange: (open: boolean
       onOpenChange(false);
       navigate("/calendar");
     } catch (error: unknown) {
-      notify.error("Fehler beim Erstellen", { description: parseUnknownError(error)
+      notify.error("Fehler beim Erstellen", { description: parseUnknownError(error), category: "calendar"
 });
     } finally { setLoading(false); }
   };

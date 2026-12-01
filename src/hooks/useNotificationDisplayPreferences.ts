@@ -11,6 +11,12 @@ export interface NotificationDisplayPreferences {
   soundName: SoundName;
   soundVolume: number;
   categorySounds: Record<string, SoundName>;
+  /** Alle Meldungen als Toast oder nur wichtige (hoch und dringend). */
+  toastScope: 'all' | 'important';
+  focusMode: boolean;
+  quietHoursEnabled: boolean;
+  quietHoursStart: string;
+  quietHoursEnd: string;
 }
 
 const DEFAULT_PREFERENCES: NotificationDisplayPreferences = {
@@ -22,6 +28,11 @@ const DEFAULT_PREFERENCES: NotificationDisplayPreferences = {
   soundName: 'ping',
   soundVolume: 0.5,
   categorySounds: {},
+  toastScope: 'all',
+  focusMode: false,
+  quietHoursEnabled: false,
+  quietHoursStart: '18:00',
+  quietHoursEnd: '08:00',
 };
 
 export interface NotificationDisplayPreferencesHookResult {

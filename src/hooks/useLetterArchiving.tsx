@@ -27,14 +27,16 @@ export const useLetterArchiving = () => {
       }
 
       notify.success('Brief archiviert', {
-        description: `Der Brief wurde erfolgreich archiviert und in die Dokumentenverwaltung übernommen.`
+        description: `Der Brief wurde erfolgreich archiviert und in die Dokumentenverwaltung übernommen.`,
+        category: 'documents',
 });
 
       return true;
     } catch (error: unknown) {
       debugConsole.error('Error archiving letter:', error);
       notify.error('Archivierungsfehler', {
-        description: error instanceof Error ? error.message : 'Der Brief konnte nicht archiviert werden.'
+        description: error instanceof Error ? error.message : 'Der Brief konnte nicht archiviert werden.',
+        category: 'documents',
 });
       return false;
     } finally {

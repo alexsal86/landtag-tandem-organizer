@@ -2623,7 +2623,14 @@
             "Auch der Receipt-Abruf hat eine eigene Kennung: Ein verspätetes Receipt-Ergebnis wird abgewiesen, abgeschlossene Receipts bleiben unverändert und ein abgelöster Abruf deaktiviert kein Gerät",
             "Push-Meldungen zeigen ohne eigene Wahl nur einen neutralen Hinweis; voller Text, neutraler Hinweis und textloser Hinweis sind je Person wählbar, und die Meldung in der App bleibt vollständig",
             "Ruhezeiten und die persönliche Push-Einstellung gelten in allen Fachbereichen gleich; nur die begründeten kritischen Meldungen (Frist, Friständerung, Rückzug, Alarm) werden nie zurückgestellt",
-            "Der Ungelesen-Zähler stammt aus einer eigenen Zählabfrage und nicht aus der geladenen Seite; Blättern und Filtern der Historie übernimmt die Datenbank"
+            "Der Ungelesen-Zähler stammt aus einer eigenen Zählabfrage und nicht aus der geladenen Seite; Blättern und Filtern der Historie übernimmt die Datenbank",
+            "Jede Meldung erhält im Toast ihren Fachbereich (Symbol und Kurzlabel): Die gespeicherte Kategorie hat Vorrang, sonst entscheidet der Typname, zuletzt bleibt System",
+            "Erfolg, Information, Warnung, Fehler und dringend sind an Akzentkante, Symbol und Farbton unterscheidbar; eine eingehende Glocken-Meldung ist Information, nur Priorität „urgent“ wird dringend",
+            "Jede eingehende Meldung bietet im Toast die passende Handlung: abstimmen bei Entscheidungs- und Abstimmungsanfragen, antworten bei Nachrichten und Kommentaren, sonst den Vorgang öffnen",
+            "Die Anzeigedauer folgt Bedeutung und Textmenge, wächst mit einer Handlung und der persönlichen Einstellung, bleibt aber begrenzt; kritische, fortbestehende Probleme stehen bis zum Schließen",
+            "Meldungen zum selben Vorgang erscheinen als ein gemeinsamer Toast mit Anzahl und neuester Meldung, eine bereits gemeldete Meldung löst keinen zweiten Toast aus, und höchstens drei Toasts sind gleichzeitig sichtbar",
+            "Jeder Meldungs-Toast führt zweitens in die Benachrichtigungszentrale auf genau seinen Eintrag, der dort hervorgehoben wird; weder Schließen noch automatisches Ausblenden setzen einen Lesestatus",
+            "Unterbrechungsarm: Normale Meldungen bleiben in Ruhezeiten, im Fokusmodus, bei unsichtbarem Fenster und bei offener Zentrale still und erscheinen nur in der Zentrale; dringende Meldungen erscheinen immer"
           ],
           "tables": [
             "notifications",
@@ -2668,6 +2675,34 @@
             {
               "id": "delivery-outbox",
               "label": "Zustell-Outbox: Enqueue, Bestätigung, Backoff und Receipt"
+            },
+            {
+              "id": "toast-delivery-rules",
+              "label": "Unterbrechungsarm: Ruhezeiten, Fokus, Abwesenheit, offene Zentrale"
+            },
+            {
+              "id": "toast-inbox-link-rules",
+              "label": "Toast und Zentrale: auffindbar bleiben, Schließen ohne Lese-Wirkung"
+            },
+            {
+              "id": "toast-grouping-rules",
+              "label": "Toast-Gruppierung: Vorgang, Duplikat und Sichtbarkeitsgrenze"
+            },
+            {
+              "id": "toast-duration-rules",
+              "label": "Anzeigedauer: Bedeutung, Textmenge, Handlung und Einstellung"
+            },
+            {
+              "id": "toast-action-rules",
+              "label": "Toast-Handlung: öffnen, antworten und abstimmen nach Meldungstyp"
+            },
+            {
+              "id": "toast-severity-rules",
+              "label": "Toast-Bedeutung: Erfolg, Information, Warnung, Fehler und dringend"
+            },
+            {
+              "id": "toast-category-rules",
+              "label": "Toast-Fachbereich: gespeicherte Kategorie, Typname und neutraler Auffangbereich"
             },
             {
               "id": "history-paging",

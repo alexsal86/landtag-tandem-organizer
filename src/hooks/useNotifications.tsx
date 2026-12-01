@@ -8,6 +8,16 @@ import { toast } from './use-toast';
 import { debugConsole } from '@/utils/debugConsole';
 import type { UnknownRecord } from '@/utils/typeSafety';
 import { notify } from "@/lib/notify";
+import { retryToastAction } from "@/features/notifications/toastActions";
+import { planNotificationToast } from "@/features/notifications/notificationToast";
+import { resolveNotificationDelivery } from "@/features/notifications/toastDelivery";
+import { useNotificationDisplayPreferences } from "@/hooks/useNotificationDisplayPreferences";
+import {
+  addNotificationToGroup,
+  rememberToastGroup,
+  toastGroupKey,
+  type ToastGroup,
+} from "@/features/notifications/toastGrouping";
 import {
   DEFAULT_NOTIFICATION_FILTERS,
   NOTIFICATION_PAGE_SIZE,
@@ -34,6 +44,8 @@ export interface NotificationFeedbackContext {
 export interface NotificationTypeInfo {
   name: string;
   label: string;
+  /** Fachbereich; ordnet die Meldung im Toast ihrem Kontext zu. */
+  category?: string | null;
 }
 
 export interface NotificationData extends UnknownRecord {
@@ -194,6 +206,13 @@ export const useNotifications = () => {
   const tenantRef = useRef<string | null>(tenantId);
   tenantRef.current = tenantId;
   const [notifications, setNotifications] = useState<Notification[]>([]);
+  // Gruppenzustand der Toast-Hinweise: Zielschlüssel → Anzahl und letzte Meldung.
+  const toastGroupsRef = useRef<Map<string, ToastGroup>>(new Map());
+  // Ruhezeiten, Fokusmodus und Toast-Umfang für die Zustellung; der Ref hält die
+  // Abo-Schleife stabil, ohne bei jeder Einstellung neu zu verbinden.
+  const { preferences: displayPreferences } = useNotificationDisplayPreferences();
+  const displayPreferencesRef = useRef(displayPreferences);
+  displayPreferencesRef.current = displayPreferences;
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [totalCount, setTotalCount] = useState<number>(0);
   const [page, setPage] = useState<number>(1);
@@ -242,7 +261,7 @@ export const useNotifications = () => {
           priority,
           created_at,
           navigation_context,
-          notification_types(name, label)
+          notification_types(name, label, category)
         `, { count: 'exact' })
         .eq('user_id', user.id)
         .eq('tenant_id', tenantId);
@@ -273,6 +292,8 @@ export const useNotifications = () => {
       const notificationRows: NotificationRow[] = (listResult.data ?? []) as NotificationRow[];
       setNotifications(notificationRows.map(mapNotificationRow));
       setTotalCount(listResult.count ?? notificationRows.length);
+      // Ein früherer kritischer Hinweis zur Liste ist damit erledigt.
+      notify.dismiss('notifications-unavailable');
 
       if (unreadResult.error) {
         debugConsole.error('Error counting unread notifications:', unreadResult.error.message, unreadResult.error);
@@ -291,9 +312,16 @@ export const useNotifications = () => {
       // Preserve existing notifications (stale data > no data)
       // Only show toast if we have no data at all
       if (notifications.length === 0) {
-        notify.error('Fehler', {
-          description: 'Benachrichtigungen konnten nicht geladen werden.'
-});
+        // Fortbestehendes Problem: Der Hinweis bleibt stehen, bis die Liste
+        // wieder geladen ist oder die Person ihn schließt.
+        notify.critical('Benachrichtigungen nicht verfügbar', {
+          id: 'notifications-unavailable',
+          description: 'Die Meldungsliste konnte nicht geladen werden.',
+          category: 'system',
+          action: retryToastAction(() => {
+            void loadNotifications();
+          }),
+        });
       }
     } finally {
       if (tenantRef.current === scopeTenant) setLoading(false);
@@ -787,7 +815,7 @@ export const useNotifications = () => {
                     priority,
                     created_at,
                     navigation_context,
-                    notification_types(name, label)
+                    notification_types(name, label, category)
                   `)
                   .eq('id', insertedId)
                   .eq('tenant_id', tenantId)
@@ -813,10 +841,50 @@ export const useNotifications = () => {
                 }
 
                 emitNotificationsChanged({ source: 'notifications', notificationId: newNotification.id });
-                notify.success(newNotification.title || 'Neue Benachrichtigung', {
-                  description: newNotification.message || 'Sie haben eine neue Benachrichtigung erhalten.',
-                  duration: 4000
-});
+
+                // Mehrere Meldungen zum selben Vorgang teilen sich einen Toast;
+                // eine bereits gemeldete Meldungs-ID löst keinen zweiten aus.
+                const groupKey = toastGroupKey(newNotification);
+                const previousGroup = toastGroupsRef.current.get(groupKey);
+                const group = addNotificationToGroup(previousGroup, newNotification);
+                if (group === previousGroup) {
+                  return;
+                }
+                rememberToastGroup(toastGroupsRef.current, group);
+
+                // Eine eingehende Meldung ist Information, nicht Erfolg; nur eine
+                // dringende Meldung der Gruppe erhält den dringenden Akzent. Der
+                // Plan trägt auch den Weg in die Zentrale – ohne Abschluss-Handler,
+                // denn Schließen darf keinen Lesestatus setzen.
+                const plan = planNotificationToast(group);
+
+                // Unterbrechungsarm: Ruhezeiten, Fokusmodus, unsichtbares Fenster und
+                // eine offene Zentrale halten normale Meldungen zurück. Sie bleiben
+                // gespeichert und ungelesen in der Zentrale; Dringendes erscheint immer.
+                const delivery = resolveNotificationDelivery({
+                  priority: group.urgent ? 'urgent' : newNotification.priority,
+                  preferences: displayPreferencesRef.current,
+                  now: new Date(),
+                });
+                if (!delivery.show) {
+                  debugConsole.log(`Toast zurückgehalten (${delivery.reason}); Meldung bleibt in der Zentrale.`);
+                  return;
+                }
+
+                const notificationToast = {
+                  id: plan.id,
+                  description: plan.description,
+                  category: plan.category,
+                  // Primär in den Vorgang (öffnen, antworten, abstimmen), zweitens
+                  // zum selben Eintrag in der Benachrichtigungszentrale.
+                  action: plan.action,
+                  cancel: plan.cancel,
+                };
+                if (plan.urgent) {
+                  notify.urgent(plan.title, notificationToast);
+                } else {
+                  notify.info(plan.title, notificationToast);
+                }
               },
               () => undefined,
             );
@@ -925,12 +993,14 @@ export const useNotifications = () => {
   useEffect(() => {
     setNotifications([]);
     setUnreadCount(0);
+    toastGroupsRef.current.clear();
   }, [tenantId, user?.id]);
 
   // Die Meldungsliste liegt außerhalb des Query-Caches im Speicher. Sie wird
   // bei der Abmeldung ausdrücklich samt Zählern, Seite und Filtern zurückgesetzt,
   // damit ein anschließender Kontowechsel nichts des vorherigen Kontos zeigt.
   const resetInboxState = useCallback((): void => {
+    toastGroupsRef.current.clear();
     setNotifications([]);
     setUnreadCount(0);
     setTotalCount(0);

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { notify } from '@/lib/notify';
+import { undoToastAction } from '@/features/notifications/toastActions';
 import { caseDeadlineCompletionPatch } from '@/features/cases/items/completion';
 import type { DeadlineItem } from '@/types/dashboardDeadlines';
 
@@ -97,15 +98,12 @@ export function useDeadlineActions() {
       void refresh();
       if (completed) notify.success(`${completed} ${completed === 1 ? 'Frist bearbeitet' : 'Fristen bearbeitet'}`, {
         duration: undo.length ? 15000 : 5000,
-        action: undo.length ? {
-          label: 'Rückgängig',
-          onClick: async () => {
-            const results = await Promise.allSettled(undo.map(restore => restore()));
-            void refresh();
-            if (results.some(result => result.status === 'rejected')) notify.error('Nicht alle Fristen konnten wiederhergestellt werden. Bitte neu laden und prüfen.');
-            else notify.success('Fristen wiederhergestellt');
-          },
-        } : undefined,
+        action: undo.length ? undoToastAction(async () => {
+          const results = await Promise.allSettled(undo.map(restore => restore()));
+          void refresh();
+          if (results.some(result => result.status === 'rejected')) notify.error('Nicht alle Fristen konnten wiederhergestellt werden. Bitte neu laden und prüfen.');
+          else notify.success('Fristen wiederhergestellt');
+        }) : undefined,
       });
       if (failed.length) notify.error(`${failed.length} Fristen konnten nicht bearbeitet werden`, { description: failed.join('\n'), duration: 15000 });
     },

@@ -151,7 +151,8 @@ export function MatrixChatView() {
       setReplyTo(null);
     } catch (error) {
       notify.error('Fehler beim Senden', {
-        description: error instanceof Error ? error.message : 'Nachricht konnte nicht gesendet werden'
+        description: error instanceof Error ? error.message : 'Nachricht konnte nicht gesendet werden',
+        category: 'messages',
 });
     }
   }, [selectedRoomId, sendMessage, replyTo, toast]);

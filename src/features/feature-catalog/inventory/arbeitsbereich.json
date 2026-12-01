@@ -344,7 +344,7 @@
       "id": "notifications.inbox",
       "subarea": "Benachrichtigungen",
       "name": "Benachrichtigungen lesen und als gelesen markieren",
-      "description": "Zeigt In-App-Benachrichtigungen, ungelesene Zähler und Deep-Links in den auslösenden Fachbereich; Lesen wird pro Nutzer persistiert. Liste, Ungelesen-Zähler, Realtime-Kanal sowie Gelesen-Markieren und Löschen sind auf den aktiven Mandanten begrenzt; beim Mandantenwechsel werden sie geleert und neu geladen. Meldungen aus dem Client laufen über create_tenant_notification und tragen den Mandanten des Fachobjekts; die Funktion weist Fremdmandanten mit 42501 ab. Jeder clientseitig erzeugte Meldungstyp ist im Büro geseedet und hat ein ausdrückliches Deep-Link-Ziel. Die Kategorie-Schlüssel entsprechen den Anzeige-Gruppen der Einstellungsseite (calendar, cases, documents, editorial, team …). Der Ungelesen-Zähler kommt aus einer eigenen Zählabfrage (head + count) und hängt damit weder an der Seitengröße noch am Filter; die Historie lädt seitenweise (25 je Seite) und filtert nach Status und Suchbegriff in der Datenbank.",
+      "description": "Zeigt In-App-Benachrichtigungen, ungelesene Zähler und Deep-Links in den auslösenden Fachbereich; Lesen wird pro Nutzer persistiert. Liste, Ungelesen-Zähler, Realtime-Kanal sowie Gelesen-Markieren und Löschen sind auf den aktiven Mandanten begrenzt; beim Mandantenwechsel werden sie geleert und neu geladen. Meldungen aus dem Client laufen über create_tenant_notification und tragen den Mandanten des Fachobjekts; die Funktion weist Fremdmandanten mit 42501 ab. Jeder clientseitig erzeugte Meldungstyp ist im Büro geseedet und hat ein ausdrückliches Deep-Link-Ziel. Die Kategorie-Schlüssel entsprechen den Anzeige-Gruppen der Einstellungsseite (calendar, cases, documents, editorial, team …). Der Ungelesen-Zähler kommt aus einer eigenen Zählabfrage (head + count) und hängt damit weder an der Seitengröße noch am Filter; die Historie lädt seitenweise (25 je Seite) und filtert nach Status und Suchbegriff in der Datenbank. Zustell-Toasts kennzeichnen jede eingehende Meldung mit Symbol und Kurzlabel ihres Fachbereichs; die Zuordnung stammt aus notification_types.category und fällt sonst auf den Typnamen zurück. Erfolg, Information, Warnung, Fehler und dringende Meldungen tragen je einen eigenen Akzent und ein eigenes Symbol; eingehende Glocken-Meldungen gelten als Information und werden nur bei Priorität „urgent“ dringend dargestellt. Eingehende Meldungen bieten im Toast eine kontextbezogene Handlung: „Abstimmen“ bei Entscheidungs- und Abstimmungsanfragen, „Antworten“ bei Nachrichten, Kommentaren und Wissensfragen, sonst „Öffnen“ des Vorgangs; ausgeführte Aktionen können über „Rückgängig“ zurückgenommen werden. Die Anzeigedauer richtet sich nach Bedeutung und Textumfang (kurze Bestätigungen kurz, dringende und informationsreiche Meldungen länger), verlängert sich bei angebotener Handlung, folgt der persönlichen Einstellung innerhalb fester Grenzen und bleibt bei kritischen, fortbestehenden Problemen bis zum Schließen stehen. Zusammengehörige Meldungen zum selben Vorgang werden in einem Toast gebündelt (Anzahl und neueste Meldung), bereits gemeldete Meldungen erzeugen keinen zweiten Toast, und es sind höchstens drei Toasts gleichzeitig sichtbar. Jeder Meldungs-Toast führt zusätzlich in die Benachrichtigungszentrale auf genau seinen Eintrag (bei Gruppen auf die neueste Meldung), der dort hervorgehoben wird, ohne als gelesen zu gelten; Schließen und automatisches Ausblenden ändern weder Lesestatus noch Erledigungsstand. Unterbrechungsarm: Normale Meldungen bleiben in Ruhezeiten, im Fokusmodus, bei unsichtbarem Fenster und bei bereits offener Zentrale still und erscheinen nur in der Zentrale; einstellbar sind Umfang (alle oder nur wichtige), Fokusmodus und Ruhezeiten, dringende Meldungen erscheinen immer und bleiben ungelesen erhalten.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -357,7 +357,19 @@
         "scripts/check-notification-types.mjs",
         "src/features/selftest/notificationTypeExpectations.ts",
         "supabase/legacy/migrations/20261128214000_create_tenant_notification.sql",
-        "src/features/notifications/historyQuery.ts"
+        "src/features/notifications/historyQuery.ts",
+        "src/features/notifications/notificationCategories.ts",
+        "src/features/notifications/ToastCategoryHeading.tsx",
+        "src/lib/notify.ts",
+        "src/features/notifications/toastSeverity.ts",
+        "src/features/notifications/toastActions.ts",
+        "src/hooks/useDeadlineActions.ts",
+        "src/features/notifications/toastDuration.ts",
+        "src/features/notifications/toastGrouping.ts",
+        "src/components/ui/sonner.tsx",
+        "src/features/notifications/notificationToast.ts",
+        "src/features/notifications/toastDelivery.ts",
+        "src/hooks/useNotificationDisplayPreferences.ts"
       ],
       "routes": [
         "/notifications"
