@@ -5,7 +5,7 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/legacy/migrations",
-    "migrationCount": 1122,
+    "migrationCount": 1129,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
@@ -825,6 +825,9 @@
             "insert:supabase/legacy/migrations/20261124240002_poll_followup_queue_and_scope.sql",
             "insert:supabase/legacy/migrations/20261125113000_appointment_dashboard_focus.sql",
             "insert:supabase/legacy/migrations/20261127230000_poll_winner_slot_guard.sql",
+            "insert:supabase/migrations/20261201200000_leave_calendar_entry.sql",
+            "insert:supabase/migrations/20261201210000_leave_workday_tenant.sql",
+            "insert:supabase/migrations/20261201220000_leave_appointment_description.sql",
             "write:supabase/legacy/migrations/20261125113000_appointment_dashboard_focus.sql"
           ]
         },
@@ -859,7 +862,10 @@
             "supabase/legacy/migrations/20261124230001_poll_winner_guests_and_list_result.sql",
             "supabase/legacy/migrations/20261124240002_poll_followup_queue_and_scope.sql",
             "supabase/legacy/migrations/20261125113000_appointment_dashboard_focus.sql",
-            "supabase/legacy/migrations/20261127230000_poll_winner_slot_guard.sql"
+            "supabase/legacy/migrations/20261127230000_poll_winner_slot_guard.sql",
+            "supabase/migrations/20261201200000_leave_calendar_entry.sql",
+            "supabase/migrations/20261201210000_leave_workday_tenant.sql",
+            "supabase/migrations/20261201220000_leave_appointment_description.sql"
           ],
           "guards": []
         },
@@ -6427,6 +6433,7 @@
             "insert:supabase/legacy/migrations/20261128140000_office_debrief_edit_promise.sql",
             "insert:supabase/migrations/20261130220000_record_letter_approval.sql",
             "insert:supabase/migrations/20261130230000_letter_followup_expected_response_date.sql",
+            "insert:supabase/migrations/20261201190000_leave_handover_and_return.sql",
             "write:supabase/legacy/migrations/20261109100000_connect_appointment_preparation_workflow.sql",
             "write:supabase/legacy/migrations/20261124200000_editorial_approval_workflow.sql",
             "write:supabase/legacy/migrations/20261124280000_social_approval_reopen_notifications.sql",
@@ -6544,7 +6551,8 @@
             "supabase/legacy/migrations/20261128070000_social_change_request_resolve_assignee.sql",
             "supabase/legacy/migrations/20261128140000_office_debrief_edit_promise.sql",
             "supabase/migrations/20261130220000_record_letter_approval.sql",
-            "supabase/migrations/20261130230000_letter_followup_expected_response_date.sql"
+            "supabase/migrations/20261130230000_letter_followup_expected_response_date.sql",
+            "supabase/migrations/20261201190000_leave_handover_and_return.sql"
           ],
           "guards": [
             "case_step_reverse"

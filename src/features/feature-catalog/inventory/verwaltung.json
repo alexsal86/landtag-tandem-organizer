@@ -15,10 +15,21 @@
       "integrationStatus": "ui",
       "coverage": "unit",
       "testResult": "bestanden",
-      "evidence": ["src/components/ui/sunflower-theme-toggle.tsx", "src/index.css"],
-      "components": ["src/components/ui/sunflower-theme-toggle.tsx", "src/components/navigation/AppNavigation.tsx", "src/components/admin/SettingsView.tsx"],
-      "unitTests": ["src/components/ui/sunflower-theme-toggle.test.tsx"],
-      "limitations": ["Der angemeldete Sidebar-Menüpfad wurde nicht mit einer echten Supabase-Sitzung geprüft."]
+      "evidence": [
+        "src/components/ui/sunflower-theme-toggle.tsx",
+        "src/index.css"
+      ],
+      "components": [
+        "src/components/ui/sunflower-theme-toggle.tsx",
+        "src/components/navigation/AppNavigation.tsx",
+        "src/components/admin/SettingsView.tsx"
+      ],
+      "unitTests": [
+        "src/components/ui/sunflower-theme-toggle.test.tsx"
+      ],
+      "limitations": [
+        "Der angemeldete Sidebar-Menüpfad wurde nicht mit einer echten Supabase-Sitzung geprüft."
+      ]
     },
     {
       "id": "admin.workspace",
@@ -30,17 +41,47 @@
       "integrationStatus": "rollenabhaengig",
       "coverage": "unit",
       "testResult": "unbekannt",
-      "evidence": ["src/pages/Administration.tsx", "src/components/administration/AdminSidebar.tsx", "src/components/administration/adminNavigation.ts", "src/components/administration/useAdministrationAccess.ts"],
-      "routes": ["/administration"],
-      "components": ["src/pages/Administration.tsx", "src/components/administration/AdminSidebar.tsx"],
-      "hooks": ["src/components/administration/useAdministrationAccess.ts"],
-      "services": ["src/components/administration/adminNavigation.ts"],
-      "tables": ["user_roles", "user_tenant_memberships"],
-      "roles": ["admin", "bueroleitung", "superadmin"],
-      "dependsOn": ["admin.roles"],
-      "unitTests": ["src/components/administration/useAdministrationAccess.test.tsx", "src/components/administration/access.test.ts"],
-      "docs": ["docs/rollenrechte-matrix.md"],
-      "reviewPoints": ["Der Zugriff ist über Hook-Tests abgedeckt, aber nicht in einem Selbsttest-Szenario."]
+      "evidence": [
+        "src/pages/Administration.tsx",
+        "src/components/administration/AdminSidebar.tsx",
+        "src/components/administration/adminNavigation.ts",
+        "src/components/administration/useAdministrationAccess.ts"
+      ],
+      "routes": [
+        "/administration"
+      ],
+      "components": [
+        "src/pages/Administration.tsx",
+        "src/components/administration/AdminSidebar.tsx"
+      ],
+      "hooks": [
+        "src/components/administration/useAdministrationAccess.ts"
+      ],
+      "services": [
+        "src/components/administration/adminNavigation.ts"
+      ],
+      "tables": [
+        "user_roles",
+        "user_tenant_memberships"
+      ],
+      "roles": [
+        "admin",
+        "bueroleitung",
+        "superadmin"
+      ],
+      "dependsOn": [
+        "admin.roles"
+      ],
+      "unitTests": [
+        "src/components/administration/useAdministrationAccess.test.tsx",
+        "src/components/administration/access.test.ts"
+      ],
+      "docs": [
+        "docs/rollenrechte-matrix.md"
+      ],
+      "reviewPoints": [
+        "Der Zugriff ist über Hook-Tests abgedeckt, aber nicht in einem Selbsttest-Szenario."
+      ]
     },
     {
       "id": "admin.roles",
@@ -52,13 +93,41 @@
       "integrationStatus": "rollenabhaengig",
       "coverage": "selftest",
       "testResult": "nicht-ausgefuehrt",
-      "evidence": ["src/components/administration/UserRolesManager.tsx", "src/features/selftest/scenarios/admin-controls.ts"],
-      "components": ["src/components/administration/UserRolesManager.tsx", "src/components/admin/UserAssignmentDialog.tsx"],
-      "rpcs": ["replace_user_role", "enforce_role_consistency_between_global_and_tenant", "get_user_role_level", "is_admin", "is_tenant_admin", "reorder_admin_items", "set_admin_user_colors"],
-      "tables": ["user_roles", "user_tenant_memberships", "profiles", "tenants"],
-      "roles": ["admin", "bueroleitung", "superadmin"],
-      "scenarios": ["admin-controls"],
-      "docs": ["docs/rollenrechte-matrix.md", "docs/role-check-migration.md"]
+      "evidence": [
+        "src/components/administration/UserRolesManager.tsx",
+        "src/features/selftest/scenarios/admin-controls.ts"
+      ],
+      "components": [
+        "src/components/administration/UserRolesManager.tsx",
+        "src/components/admin/UserAssignmentDialog.tsx"
+      ],
+      "rpcs": [
+        "replace_user_role",
+        "enforce_role_consistency_between_global_and_tenant",
+        "get_user_role_level",
+        "is_admin",
+        "is_tenant_admin",
+        "reorder_admin_items",
+        "set_admin_user_colors"
+      ],
+      "tables": [
+        "user_roles",
+        "user_tenant_memberships",
+        "profiles",
+        "tenants"
+      ],
+      "roles": [
+        "admin",
+        "bueroleitung",
+        "superadmin"
+      ],
+      "scenarios": [
+        "admin-controls"
+      ],
+      "docs": [
+        "docs/rollenrechte-matrix.md",
+        "docs/role-check-migration.md"
+      ]
     },
     {
       "id": "admin.permissions-explorer",
@@ -70,14 +139,43 @@
       "integrationStatus": "ui",
       "coverage": "unit",
       "testResult": "unbekannt",
-      "evidence": ["src/features/permissions/PermissionExplorer.tsx", "src/features/permissions/explain.ts"],
-      "components": ["src/features/permissions/PermissionExplorer.tsx"],
-      "services": ["src/features/permissions/explain.ts", "src/features/permissions/catalog.ts"],
-      "rpcs": ["explain_permissions", "explain_action_permission", "explain_field_permission", "explain_feature_flag", "permission_action_decision", "permission_field_decision", "permission_feature_decision", "permission_role_label"],
-      "tables": ["action_permissions", "field_permissions", "tenant_feature_flags"],
-      "roles": ["admin", "bueroleitung", "superadmin"],
-      "unitTests": ["src/features/permissions/explain.test.ts"],
-      "docs": ["docs/rollenrechte-matrix.md"]
+      "evidence": [
+        "src/features/permissions/PermissionExplorer.tsx",
+        "src/features/permissions/explain.ts"
+      ],
+      "components": [
+        "src/features/permissions/PermissionExplorer.tsx"
+      ],
+      "services": [
+        "src/features/permissions/explain.ts",
+        "src/features/permissions/catalog.ts"
+      ],
+      "rpcs": [
+        "explain_permissions",
+        "explain_action_permission",
+        "explain_field_permission",
+        "explain_feature_flag",
+        "permission_action_decision",
+        "permission_field_decision",
+        "permission_feature_decision",
+        "permission_role_label"
+      ],
+      "tables": [
+        "action_permissions",
+        "field_permissions",
+        "tenant_feature_flags"
+      ],
+      "roles": [
+        "admin",
+        "bueroleitung",
+        "superadmin"
+      ],
+      "unitTests": [
+        "src/features/permissions/explain.test.ts"
+      ],
+      "docs": [
+        "docs/rollenrechte-matrix.md"
+      ]
     },
     {
       "id": "admin.field-permissions",
@@ -89,14 +187,39 @@
       "integrationStatus": "rollenabhaengig",
       "coverage": "selftest",
       "testResult": "nicht-ausgefuehrt",
-      "evidence": ["src/components/administration/PermissionsManager.tsx", "src/hooks/useFieldPermission.ts"],
-      "components": ["src/components/administration/PermissionsManager.tsx"],
-      "hooks": ["src/hooks/useFieldPermission.ts", "src/hooks/useActionPermission.ts"],
-      "rpcs": ["enforce_configured_field_writes", "can_read_field", "can_write_field", "field_read_rule", "field_row_visible"],
-      "tables": ["field_permissions", "action_permissions"],
-      "roles": ["admin", "bueroleitung"],
-      "scenarios": ["admin-controls"],
-      "docs": ["docs/security-function-matrix.md", "docs/rollenrechte-matrix.md"]
+      "evidence": [
+        "src/components/administration/PermissionsManager.tsx",
+        "src/hooks/useFieldPermission.ts"
+      ],
+      "components": [
+        "src/components/administration/PermissionsManager.tsx"
+      ],
+      "hooks": [
+        "src/hooks/useFieldPermission.ts",
+        "src/hooks/useActionPermission.ts"
+      ],
+      "rpcs": [
+        "enforce_configured_field_writes",
+        "can_read_field",
+        "can_write_field",
+        "field_read_rule",
+        "field_row_visible"
+      ],
+      "tables": [
+        "field_permissions",
+        "action_permissions"
+      ],
+      "roles": [
+        "admin",
+        "bueroleitung"
+      ],
+      "scenarios": [
+        "admin-controls"
+      ],
+      "docs": [
+        "docs/security-function-matrix.md",
+        "docs/rollenrechte-matrix.md"
+      ]
     },
     {
       "id": "admin.feature-flags",
@@ -108,12 +231,28 @@
       "integrationStatus": "feature-flag",
       "coverage": "keine",
       "testResult": "nicht-ausgefuehrt",
-      "evidence": ["src/hooks/useFeatureFlag.tsx", "src/hooks/useTenantFeatureFlag.ts"],
-      "hooks": ["src/hooks/useFeatureFlag.tsx", "src/hooks/useTenantFeatureFlag.ts"],
-      "rpcs": ["is_feature_enabled", "explain_feature_flag"],
-      "tables": ["tenant_feature_flags"],
-      "roles": ["admin", "superadmin"],
-      "reviewPoints": ["Die Menge der tatsächlich ausgewerteten Flags ist nicht zentral deklariert; UI-Flächen wurden nicht einzeln geprüft."]
+      "evidence": [
+        "src/hooks/useFeatureFlag.tsx",
+        "src/hooks/useTenantFeatureFlag.ts"
+      ],
+      "hooks": [
+        "src/hooks/useFeatureFlag.tsx",
+        "src/hooks/useTenantFeatureFlag.ts"
+      ],
+      "rpcs": [
+        "is_feature_enabled",
+        "explain_feature_flag"
+      ],
+      "tables": [
+        "tenant_feature_flags"
+      ],
+      "roles": [
+        "admin",
+        "superadmin"
+      ],
+      "reviewPoints": [
+        "Die Menge der tatsächlich ausgewerteten Flags ist nicht zentral deklariert; UI-Flächen wurden nicht einzeln geprüft."
+      ]
     },
     {
       "id": "admin.action-permissions",
@@ -125,12 +264,30 @@
       "integrationStatus": "rollenabhaengig",
       "coverage": "selftest",
       "testResult": "nicht-ausgefuehrt",
-      "evidence": ["src/hooks/useActionPermission.ts", "src/features/selftest/scenarios/access-boundaries.ts"],
-      "hooks": ["src/hooks/useActionPermission.ts"],
-      "rpcs": ["is_action_allowed", "is_tenant_action_allowed", "enforce_configured_action"],
-      "tables": ["action_permissions"],
-      "roles": ["admin", "bueroleitung", "abgeordneter", "mitarbeiter"],
-      "scenarios": ["access-boundaries"]
+      "evidence": [
+        "src/hooks/useActionPermission.ts",
+        "src/features/selftest/scenarios/access-boundaries.ts"
+      ],
+      "hooks": [
+        "src/hooks/useActionPermission.ts"
+      ],
+      "rpcs": [
+        "is_action_allowed",
+        "is_tenant_action_allowed",
+        "enforce_configured_action"
+      ],
+      "tables": [
+        "action_permissions"
+      ],
+      "roles": [
+        "admin",
+        "bueroleitung",
+        "abgeordneter",
+        "mitarbeiter"
+      ],
+      "scenarios": [
+        "access-boundaries"
+      ]
     },
     {
       "id": "admin.audit-log",
@@ -142,16 +299,47 @@
       "integrationStatus": "rollenabhaengig",
       "coverage": "unit",
       "testResult": "nicht-ausgefuehrt",
-      "evidence": ["src/components/administration/AuditLogViewer.tsx", "src/hooks/useAuditLog.ts", "src/integrations/supabase/securityEventFetch.ts"],
-      "components": ["src/components/administration/AuditLogViewer.tsx"],
-      "hooks": ["src/hooks/useAuditLog.ts"],
-      "unitTests": ["src/integrations/supabase/securityEventFetch.test.ts"],
-      "integrationTests": ["scripts/test-audit-writepath.mjs"],
-      "edgeFunctions": ["log-audit-event", "log-auth-failure"],
-      "rpcs": ["log_audit_event", "record_audit_entry", "audit_request_ip", "search_admin_audit_logs", "export_admin_audit_logs", "is_admin_for_audit_logs"],
-      "tables": ["audit_log_entries"],
-      "roles": ["admin", "bueroleitung", "superadmin"],
-      "docs": ["docs/security-function-matrix.md", "docs/audit-writepath.md"],
+      "evidence": [
+        "src/components/administration/AuditLogViewer.tsx",
+        "src/hooks/useAuditLog.ts",
+        "src/integrations/supabase/securityEventFetch.ts"
+      ],
+      "components": [
+        "src/components/administration/AuditLogViewer.tsx"
+      ],
+      "hooks": [
+        "src/hooks/useAuditLog.ts"
+      ],
+      "unitTests": [
+        "src/integrations/supabase/securityEventFetch.test.ts"
+      ],
+      "integrationTests": [
+        "scripts/test-audit-writepath.mjs"
+      ],
+      "edgeFunctions": [
+        "log-audit-event",
+        "log-auth-failure"
+      ],
+      "rpcs": [
+        "log_audit_event",
+        "record_audit_entry",
+        "audit_request_ip",
+        "search_admin_audit_logs",
+        "export_admin_audit_logs",
+        "is_admin_for_audit_logs"
+      ],
+      "tables": [
+        "audit_log_entries"
+      ],
+      "roles": [
+        "admin",
+        "bueroleitung",
+        "superadmin"
+      ],
+      "docs": [
+        "docs/security-function-matrix.md",
+        "docs/audit-writepath.md"
+      ],
       "limitations": [
         "Der PGlite-Harness scripts/test-audit-writepath.mjs prüft nur die Schreiblogik; Vier-Augen-Trigger, RLS und die Wirkung der Grants sind dort nicht abgedeckt (siehe docs/audit-writepath.md).",
         "Eine im selben Statement verworfene Anfrage (42501) kann keinen eigenen Eintrag behalten; protokolliert wird die vom Client beobachtete Ablehnung über record_audit_entry.",
@@ -169,11 +357,22 @@
       "integrationStatus": "rollenabhaengig",
       "coverage": "keine",
       "testResult": "nicht-ausgefuehrt",
-      "evidence": ["src/components/administration/BulkActionAuditViewer.tsx"],
-      "components": ["src/components/administration/BulkActionAuditViewer.tsx"],
-      "rpcs": ["cleanup_bulk_action_audit"],
-      "tables": ["bulk_action_audit"],
-      "roles": ["admin", "bueroleitung"]
+      "evidence": [
+        "src/components/administration/BulkActionAuditViewer.tsx"
+      ],
+      "components": [
+        "src/components/administration/BulkActionAuditViewer.tsx"
+      ],
+      "rpcs": [
+        "cleanup_bulk_action_audit"
+      ],
+      "tables": [
+        "bulk_action_audit"
+      ],
+      "roles": [
+        "admin",
+        "bueroleitung"
+      ]
     },
     {
       "id": "admin.gdpr",
@@ -185,16 +384,51 @@
       "integrationStatus": "rollenabhaengig",
       "coverage": "integration",
       "testResult": "bestanden",
-      "evidence": ["src/components/administration/GdprRequestsManager.tsx", "supabase/functions/gdpr-process/index.ts", "supabase/legacy/migrations/20261128290000_case_timeline_append_only_and_confidentiality.sql", "supabase/functions/_shared/gdprAnonymize.ts", "src/features/contacts/privacy/anonymization.ts", "supabase/legacy/migrations/20261128120000_audit_gdpr_request_events.sql"],
-      "components": ["src/components/administration/GdprRequestsManager.tsx"],
-      "edgeFunctions": ["gdpr-process"],
-      "rpcs": ["approve_gdpr_delete", "record_audit_entry", "audit_gdpr_request_changes", "gdpr_check_four_eyes", "gdpr_set_updated_at", "purge_case_item_timeline"],
-      "tables": ["gdpr_requests", "contacts", "audit_log_entries", "case_item_timeline"],
-      "roles": ["admin", "superadmin"],
-      "docs": ["docs/disaster-recovery.md", "docs/audit-writepath.md"],
-      "integrationTests": ["scripts/test-audit-writepath.mjs"],
-      "unitTests": ["src/features/contacts/privacy/anonymization.test.ts"],
-      "scenarios": ["case-item-lifecycle"],
+      "evidence": [
+        "src/components/administration/GdprRequestsManager.tsx",
+        "supabase/functions/gdpr-process/index.ts",
+        "supabase/legacy/migrations/20261128290000_case_timeline_append_only_and_confidentiality.sql",
+        "supabase/functions/_shared/gdprAnonymize.ts",
+        "src/features/contacts/privacy/anonymization.ts",
+        "supabase/legacy/migrations/20261128120000_audit_gdpr_request_events.sql"
+      ],
+      "components": [
+        "src/components/administration/GdprRequestsManager.tsx"
+      ],
+      "edgeFunctions": [
+        "gdpr-process"
+      ],
+      "rpcs": [
+        "approve_gdpr_delete",
+        "record_audit_entry",
+        "audit_gdpr_request_changes",
+        "gdpr_check_four_eyes",
+        "gdpr_set_updated_at",
+        "purge_case_item_timeline"
+      ],
+      "tables": [
+        "gdpr_requests",
+        "contacts",
+        "audit_log_entries",
+        "case_item_timeline"
+      ],
+      "roles": [
+        "admin",
+        "superadmin"
+      ],
+      "docs": [
+        "docs/disaster-recovery.md",
+        "docs/audit-writepath.md"
+      ],
+      "integrationTests": [
+        "scripts/test-audit-writepath.mjs"
+      ],
+      "unitTests": [
+        "src/features/contacts/privacy/anonymization.test.ts"
+      ],
+      "scenarios": [
+        "case-item-lifecycle"
+      ],
       "limitations": [
         "Der Löschlauf selbst ist nicht Teil des Selbsttests: die Edge Function läuft mit Service-Role. Geprüft werden die Feldlisten gegen das echte Schema und das Entfernen des Personenbezugs im Intake-Payload.",
         "Vorgänge ohne contact_id (reine Meldeangaben) werden über reporter_name/reporter_contact anonymisiert, aber nicht über den Kontaktbezug gefunden.",
@@ -230,10 +464,25 @@
         "src/components/administration/auditSecurityFilter.test.ts",
         "src/features/selftest/tableRetests.test.ts"
       ],
-      "rpcs": ["audit_rls_gaps", "audit_rls_policies", "snapshot_rls_coverage", "snapshot_rls_coverage_internal"],
-      "tables": ["security_audit_snapshots", "audit_log_entries", "v_rls_coverage"],
-      "roles": ["admin", "superadmin"],
-      "docs": ["docs/security-function-matrix.md", "docs/role-check-migration.md"],
+      "rpcs": [
+        "audit_rls_gaps",
+        "audit_rls_policies",
+        "snapshot_rls_coverage",
+        "snapshot_rls_coverage_internal"
+      ],
+      "tables": [
+        "security_audit_snapshots",
+        "audit_log_entries",
+        "v_rls_coverage"
+      ],
+      "roles": [
+        "admin",
+        "superadmin"
+      ],
+      "docs": [
+        "docs/security-function-matrix.md",
+        "docs/role-check-migration.md"
+      ],
       "limitations": [
         "Eine vorhandene RLS-Policy ist kein Nachweis für korrekte Mandantentrennung; das Cockpit liefert nur Befunde.",
         "Policy-Details stammen live aus pg_policies und bewerten weder die Funktion noch ihre Tests.",
@@ -241,7 +490,9 @@
         "Für Tabellen ohne abdeckendes Selbsttest-Szenario bleibt die Nachtest-Zelle leer; diese Lücke schließt nur ein neues Szenario in src/features/selftest/scenarios.",
         "Der Audit-Filter ordnet Ereignisarten über eine feste Liste in src/components/administration/auditSecurityFilter.ts zu; eine neue Aktion erscheint erst nach Ergänzung dort unter Sicherheit."
       ],
-      "reviewPoints": ["Funktionen ohne Tabellenbezug erhalten keinen RLS-Bezug; ob das fachlich korrekt ist, bleibt je Funktion zu prüfen."]
+      "reviewPoints": [
+        "Funktionen ohne Tabellenbezug erhalten keinen RLS-Bezug; ob das fachlich korrekt ist, bleibt je Funktion zu prüfen."
+      ]
     },
     {
       "id": "admin.system-pulse",
@@ -336,11 +587,25 @@
       "integrationStatus": "nicht-anwendbar",
       "coverage": "keine",
       "testResult": "unbekannt",
-      "evidence": ["scripts/check-edge-function-security.mjs", "docs/security-function-matrix.md", "scripts/security-function-whitelist.json"],
-      "services": ["scripts/check-edge-function-security.mjs"],
-      "roles": ["system", "superadmin"],
-      "docs": ["docs/security-function-matrix.md", "docs/ci-quality-gates.md"],
-      "reviewPoints": ["Die Sicherheitsmatrix ist teilweise unvollständig formatiert; der Drift-Check ist als Prüfung vorhanden, wurde hier aber nicht ausgeführt."]
+      "evidence": [
+        "scripts/check-edge-function-security.mjs",
+        "docs/security-function-matrix.md",
+        "scripts/security-function-whitelist.json"
+      ],
+      "services": [
+        "scripts/check-edge-function-security.mjs"
+      ],
+      "roles": [
+        "system",
+        "superadmin"
+      ],
+      "docs": [
+        "docs/security-function-matrix.md",
+        "docs/ci-quality-gates.md"
+      ],
+      "reviewPoints": [
+        "Die Sicherheitsmatrix ist teilweise unvollständig formatiert; der Drift-Check ist als Prüfung vorhanden, wurde hier aber nicht ausgeführt."
+      ]
     },
     {
       "id": "admin.access-boundaries",
@@ -352,13 +617,32 @@
       "integrationStatus": "nicht-anwendbar",
       "coverage": "selftest",
       "testResult": "nicht-ausgefuehrt",
-      "evidence": ["src/features/selftest/scenarios/access-boundaries.ts", "src/features/selftest/scenarios/access-boundaries.test.ts"],
-      "scenarios": ["access-boundaries"],
-      "unitTests": ["src/features/selftest/scenarios/access-boundaries.test.ts"],
-      "rpcs": ["private.case_item_access_selftest"],
-      "tables": ["appointment_requests", "case_items"],
-      "roles": ["system", "abgeordneter", "bueroleitung", "mitarbeiter"],
-      "docs": ["docs/selftest-center.md"]
+      "evidence": [
+        "src/features/selftest/scenarios/access-boundaries.ts",
+        "src/features/selftest/scenarios/access-boundaries.test.ts"
+      ],
+      "scenarios": [
+        "access-boundaries"
+      ],
+      "unitTests": [
+        "src/features/selftest/scenarios/access-boundaries.test.ts"
+      ],
+      "rpcs": [
+        "private.case_item_access_selftest"
+      ],
+      "tables": [
+        "appointment_requests",
+        "case_items"
+      ],
+      "roles": [
+        "system",
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter"
+      ],
+      "docs": [
+        "docs/selftest-center.md"
+      ]
     },
     {
       "id": "admin.data-lint",
@@ -370,11 +654,22 @@
       "integrationStatus": "rollenabhaengig",
       "coverage": "keine",
       "testResult": "nicht-ausgefuehrt",
-      "evidence": ["src/components/administration/DataLintDashboard.tsx"],
-      "components": ["src/components/administration/DataLintDashboard.tsx"],
-      "rpcs": ["run_data_lint"],
-      "tables": ["data_lint_findings"],
-      "roles": ["admin", "bueroleitung"]
+      "evidence": [
+        "src/components/administration/DataLintDashboard.tsx"
+      ],
+      "components": [
+        "src/components/administration/DataLintDashboard.tsx"
+      ],
+      "rpcs": [
+        "run_data_lint"
+      ],
+      "tables": [
+        "data_lint_findings"
+      ],
+      "roles": [
+        "admin",
+        "bueroleitung"
+      ]
     },
     {
       "id": "admin.performance",
@@ -386,12 +681,26 @@
       "integrationStatus": "rollenabhaengig",
       "coverage": "keine",
       "testResult": "nicht-ausgefuehrt",
-      "evidence": ["src/components/administration/PerformanceDashboard.tsx"],
-      "components": ["src/components/administration/PerformanceDashboard.tsx"],
-      "rpcs": ["get_table_size_metrics", "get_database_size"],
-      "tables": ["system_health"],
-      "roles": ["admin", "superadmin"],
-      "docs": ["docs/performance-audit-2026-05.md"]
+      "evidence": [
+        "src/components/administration/PerformanceDashboard.tsx"
+      ],
+      "components": [
+        "src/components/administration/PerformanceDashboard.tsx"
+      ],
+      "rpcs": [
+        "get_table_size_metrics",
+        "get_database_size"
+      ],
+      "tables": [
+        "system_health"
+      ],
+      "roles": [
+        "admin",
+        "superadmin"
+      ],
+      "docs": [
+        "docs/performance-audit-2026-05.md"
+      ]
     },
     {
       "id": "admin.tenants",
@@ -403,11 +712,32 @@
       "integrationStatus": "rollenabhaengig",
       "coverage": "unit",
       "testResult": "unbekannt",
-      "evidence": ["src/components/administration/SuperadminTenantManagement.tsx", "src/components/administration/LegacyMatrixRevocationCard.tsx", "src/features/privacy/legacyMatrixRevocation.ts", "src/components/administration/tenant-wizard", "src/components/administration/tenant-wizard/TenantHandoverChecklist.tsx", "src/components/administration/tenant-wizard/steps.test.ts", "supabase/functions/manage-tenant-user/index.ts", "supabase/functions/_shared/matrixRevocation.ts"],
-      "components": ["src/components/administration/SuperadminTenantManagement.tsx", "src/components/administration/LegacyMatrixRevocationCard.tsx", "src/components/administration/tenant-wizard", "src/components/administration/tenant-wizard/TenantHandoverChecklist.tsx"],
-      "services": ["src/components/administration/tenant-wizard/steps.ts"],
-      "unitTests": ["src/components/administration/tenant-wizard/steps.test.ts", "src/features/privacy/legacyMatrixRevocation.test.ts"],
-      "integrationTests": ["scripts/test-tenant-provisioning.mjs"],
+      "evidence": [
+        "src/components/administration/SuperadminTenantManagement.tsx",
+        "src/components/administration/LegacyMatrixRevocationCard.tsx",
+        "src/features/privacy/legacyMatrixRevocation.ts",
+        "src/components/administration/tenant-wizard",
+        "src/components/administration/tenant-wizard/TenantHandoverChecklist.tsx",
+        "src/components/administration/tenant-wizard/steps.test.ts",
+        "supabase/functions/manage-tenant-user/index.ts",
+        "supabase/functions/_shared/matrixRevocation.ts"
+      ],
+      "components": [
+        "src/components/administration/SuperadminTenantManagement.tsx",
+        "src/components/administration/LegacyMatrixRevocationCard.tsx",
+        "src/components/administration/tenant-wizard",
+        "src/components/administration/tenant-wizard/TenantHandoverChecklist.tsx"
+      ],
+      "services": [
+        "src/components/administration/tenant-wizard/steps.ts"
+      ],
+      "unitTests": [
+        "src/components/administration/tenant-wizard/steps.test.ts",
+        "src/features/privacy/legacyMatrixRevocation.test.ts"
+      ],
+      "integrationTests": [
+        "scripts/test-tenant-provisioning.mjs"
+      ],
       "limitations": [
         "Neue Büros entstehen nur über provisionTenant im Wizard. Der frühere direkte Anlegezweig im Bearbeiten-Dialog samt initializeTenant-Action wurde entfernt, weil er Seeding und Admin-Benutzer umging.",
         "Das Anlegen ist nicht transaktional: schlägt das Seeding teilweise fehl, bleibt das Büro bestehen und die Lücken sind nur über Kennzahlen und Hinweise sichtbar.",
@@ -418,11 +748,31 @@
         "Die Matrix-Sperrung beim Ausscheiden (manage-tenant-user → `_shared/matrixRevocation.ts`) ist als Regel im Selbsttest und Unit-Test geprüft, nicht gegen einen echten Homeserver. Schlägt die Abmeldung fehl, bleibt die Zugangszeile liegen und nur Audit-Protokoll und Antwort zeigen es; wiederholt wird sie erst beim nächsten Entfernen.",
         "Der Widerruf des Matrix-Altbestands läuft nur auf ausdrückliche Admin-Anforderung (Standard: Trockenlauf) und ist weder zeitgesteuert noch wiederholend; ein bereits kopierter Token bleibt bis zur Abmeldung am Homeserver gültig. Der Oberflächenablauf ist als Regel geprüft (legacyMatrixRevocation.test.ts, Selbsttest-Schritt legacy-matrix-revocation-flow), nicht im Browser gegen einen echten Homeserver; Fehlschläge bleiben für einen erneuten Lauf liegen, ein automatischer Wiederholungsversuch fehlt."
       ],
-      "edgeFunctions": ["manage-tenant-user", "create-admin-user", "create-demo-users"],
-      "rpcs": ["get_admin_tenant_health", "get_user_tenant_ids", "get_user_primary_tenant_id", "user_belongs_to_tenant", "user_has_tenant_access"],
-      "tables": ["tenants", "user_tenant_memberships", "tenant_collaborations", "superadmin_users"],
-      "roles": ["superadmin", "admin"],
-      "docs": ["docs/rollenrechte-matrix.md"]
+      "edgeFunctions": [
+        "manage-tenant-user",
+        "create-admin-user",
+        "create-demo-users"
+      ],
+      "rpcs": [
+        "get_admin_tenant_health",
+        "get_user_tenant_ids",
+        "get_user_primary_tenant_id",
+        "user_belongs_to_tenant",
+        "user_has_tenant_access"
+      ],
+      "tables": [
+        "tenants",
+        "user_tenant_memberships",
+        "tenant_collaborations",
+        "superadmin_users"
+      ],
+      "roles": [
+        "superadmin",
+        "admin"
+      ],
+      "docs": [
+        "docs/rollenrechte-matrix.md"
+      ]
     },
     {
       "id": "admin.users-sessions",
@@ -434,17 +784,48 @@
       "integrationStatus": "rollenabhaengig",
       "coverage": "unit",
       "testResult": "unbekannt",
-      "evidence": ["src/components/admin/NewUserForm.tsx", "src/components/admin/TwoFactorSettings.tsx", "src/components/account/ActiveSessionsCard.tsx", "src/features/privacy/globalSignOut.ts", "src/features/privacy/useSignOutGuard.tsx", "supabase/functions/global-logout/index.ts", "supabase/functions/_shared/sessionRevocation.ts"],
-      "components": ["src/components/admin/NewUserForm.tsx", "src/components/admin/TwoFactorSettings.tsx", "src/components/account/ActiveSessionsCard.tsx"],
-      "unitTests": ["src/features/privacy/session-revocation.test.ts", "src/features/privacy/globalSignOut.test.ts"],
+      "evidence": [
+        "src/components/admin/NewUserForm.tsx",
+        "src/components/admin/TwoFactorSettings.tsx",
+        "src/components/account/ActiveSessionsCard.tsx",
+        "src/features/privacy/globalSignOut.ts",
+        "src/features/privacy/useSignOutGuard.tsx",
+        "supabase/functions/global-logout/index.ts",
+        "supabase/functions/_shared/sessionRevocation.ts"
+      ],
+      "components": [
+        "src/components/admin/NewUserForm.tsx",
+        "src/components/admin/TwoFactorSettings.tsx",
+        "src/components/account/ActiveSessionsCard.tsx"
+      ],
+      "unitTests": [
+        "src/features/privacy/session-revocation.test.ts",
+        "src/features/privacy/globalSignOut.test.ts"
+      ],
       "limitations": [
         "Der Widerruf ist als Vertrag geprüft (Selbsttest-Schritt global-signout-contract, Unit-Test): Bearer-JWT statt Benutzer-ID, Fehler als 502, Sitzungstabelle erst nach Bestätigung. Ein echter Aufruf gegen GoTrue mit zwei Geräten läuft nicht automatisiert.",
         "Scheitert nur das Leeren von user_sessions, bleibt der Widerruf gültig; die Antwort meldet dann success mit sessionTableCleared: false statt eines Fehlers. Ein bereits ausgestelltes Access-Token eines anderen Geräts kann GoTrue nicht zurückrufen; es bleibt bis zu seinem Ablauf gültig, nur die Erneuerung ist gesperrt. Der lokale Abschluss nach dem Widerruf ist als Regel geprüft (globalSignOut.test.ts, Selbsttest-Schritt global-signout-local-completion), nicht im Browser mit zwei Geräten."
       ],
-      "edgeFunctions": ["reset-user-mfa", "global-logout", "create-admin-user"],
-      "tables": ["profiles", "user_sessions", "user_status"],
-      "roles": ["admin", "superadmin", "abgeordneter", "bueroleitung", "mitarbeiter"],
-      "docs": ["docs/security-function-matrix.md"]
+      "edgeFunctions": [
+        "reset-user-mfa",
+        "global-logout",
+        "create-admin-user"
+      ],
+      "tables": [
+        "profiles",
+        "user_sessions",
+        "user_status"
+      ],
+      "roles": [
+        "admin",
+        "superadmin",
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter"
+      ],
+      "docs": [
+        "docs/security-function-matrix.md"
+      ]
     },
     {
       "id": "admin.configuration",
@@ -456,12 +837,42 @@
       "integrationStatus": "rollenabhaengig",
       "coverage": "keine",
       "testResult": "nicht-ausgefuehrt",
-      "evidence": ["src/components/administration/ConfigurableTypeSettings.tsx", "src/features/admin/configImpact.ts", "src/features/admin/ConfigDeleteDialog.tsx"],
-      "components": ["src/components/administration/ConfigurableTypeSettings.tsx", "src/features/admin/ConfigDeleteDialog.tsx"],
-      "services": ["src/features/admin/configImpact.ts"],
-      "rpcs": ["config_delete_impact", "config_delete_guard", "config_item_references", "delete_config_item", "rename_config_item", "rename_config_item_unprotected", "config_rename_action_field", "config_rename_conditions", "config_rename_keys", "config_item_name", "core_task_status_keys"],
-      "tables": ["task_categories", "task_statuses", "document_categories", "appointment_categories", "todo_categories"],
-      "roles": ["admin", "bueroleitung"],
+      "evidence": [
+        "src/components/administration/ConfigurableTypeSettings.tsx",
+        "src/features/admin/configImpact.ts",
+        "src/features/admin/ConfigDeleteDialog.tsx"
+      ],
+      "components": [
+        "src/components/administration/ConfigurableTypeSettings.tsx",
+        "src/features/admin/ConfigDeleteDialog.tsx"
+      ],
+      "services": [
+        "src/features/admin/configImpact.ts"
+      ],
+      "rpcs": [
+        "config_delete_impact",
+        "config_delete_guard",
+        "config_item_references",
+        "delete_config_item",
+        "rename_config_item",
+        "rename_config_item_unprotected",
+        "config_rename_action_field",
+        "config_rename_conditions",
+        "config_rename_keys",
+        "config_item_name",
+        "core_task_status_keys"
+      ],
+      "tables": [
+        "task_categories",
+        "task_statuses",
+        "document_categories",
+        "appointment_categories",
+        "todo_categories"
+      ],
+      "roles": [
+        "admin",
+        "bueroleitung"
+      ],
       "limitations": [
         "Bei den Kernstatus der Aufgaben (todo, in_progress, completed, cancelled, review) ändert Umbenennen nur den Anzeigenamen; der technische Name bleibt stabil, weil Spalten-Default, Client und Datenbankfunktionen ihn schreiben. Löschen und direktes Umbenennen weist die Datenbank ab (22023). Der Aufgaben-Selbsttest prüft vor dem Anlegen einer Aufgabe, ob die fünf Kernstatus registriert sind, und meldet fehlende Einträge als eigenen Schritt."
       ]
@@ -476,11 +887,30 @@
       "integrationStatus": "rollenabhaengig",
       "coverage": "keine",
       "testResult": "nicht-ausgefuehrt",
-      "evidence": ["src/components/administration/OnboardingSlidesManager.tsx", "src/components/administration/LoginCustomization.tsx"],
-      "components": ["src/components/administration/OnboardingSlidesManager.tsx", "src/components/administration/LoginCustomization.tsx"],
-      "hooks": ["src/hooks/useLoginCustomization.tsx", "src/hooks/useOnboardingGate.ts"],
-      "tables": ["tenant_onboarding_slides", "tenant_onboarding_checklist_items", "login_customization", "user_onboarding_state"],
-      "roles": ["admin", "bueroleitung", "abgeordneter", "mitarbeiter"]
+      "evidence": [
+        "src/components/administration/OnboardingSlidesManager.tsx",
+        "src/components/administration/LoginCustomization.tsx"
+      ],
+      "components": [
+        "src/components/administration/OnboardingSlidesManager.tsx",
+        "src/components/administration/LoginCustomization.tsx"
+      ],
+      "hooks": [
+        "src/hooks/useLoginCustomization.tsx",
+        "src/hooks/useOnboardingGate.ts"
+      ],
+      "tables": [
+        "tenant_onboarding_slides",
+        "tenant_onboarding_checklist_items",
+        "login_customization",
+        "user_onboarding_state"
+      ],
+      "roles": [
+        "admin",
+        "bueroleitung",
+        "abgeordneter",
+        "mitarbeiter"
+      ]
     },
     {
       "id": "settings.personal-tabs",
@@ -525,34 +955,83 @@
       "integrationStatus": "system",
       "coverage": "keine",
       "testResult": "nicht-ausgefuehrt",
-      "evidence": ["supabase/legacy/migrations"],
-      "rpcs": ["cleanup_edge_function_cache", "cleanup_stale_news_articles", "cleanup_workflow_runs", "cleanup_bulk_action_audit", "cleanup_team_ritual_membership"],
-      "tables": ["edge_function_cache", "news_articles", "workflow_runs"],
-      "roles": ["system"],
-      "reviewPoints": ["Die Läufe sind nicht ausgeführt worden; Löschumfang und Aufbewahrungsfristen sind nicht geprüft."]
+      "evidence": [
+        "supabase/legacy/migrations"
+      ],
+      "rpcs": [
+        "cleanup_edge_function_cache",
+        "cleanup_stale_news_articles",
+        "cleanup_workflow_runs",
+        "cleanup_bulk_action_audit",
+        "cleanup_team_ritual_membership"
+      ],
+      "tables": [
+        "edge_function_cache",
+        "news_articles",
+        "workflow_runs"
+      ],
+      "roles": [
+        "system"
+      ],
+      "reviewPoints": [
+        "Die Läufe sind nicht ausgeführt worden; Löschumfang und Aufbewahrungsfristen sind nicht geprüft."
+      ]
     },
     {
       "id": "admin.selftest-center",
       "subarea": "Qualität",
       "name": "Selbsttest-Center",
       "description": "Führt registrierte Prüfszenarien gegen die Anwendung aus, protokolliert Läufe je Mandant, ordnet Fehler dem betroffenen Prüfpunkt mit Fehlercode, Details und Cleanup-Datensatz zu und räumt Testdaten auf.",
-            "category": "administrativ",
+      "category": "administrativ",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
       "coverage": "unit",
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
-        "src/features/selftest/runner.ts", "src/features/selftest/registry.ts", "src/features/selftest/components"],
-      "routes": ["/selftest"],
-      "components": ["src/features/selftest/components"],
-      "services": ["src/features/selftest/runner.ts", "src/features/selftest/registry.ts", "src/features/selftest/reports.ts", "src/features/selftest/artifacts.ts"],
-      "edgeFunctions": ["selftest-backup-pointer"],
-      "tables": ["selftest_runs"],
-      "roles": ["admin", "bueroleitung", "abgeordneter", "mitarbeiter"],
-      "unitTests": ["src/features/selftest/runner.test.ts", "src/features/selftest/reports.test.ts", "src/features/selftest/verify.test.ts"],
-      "e2eTests": ["e2e/selftest-live.spec.ts"],
-      "docs": ["docs/selftest-center.md", "docs/selftest-coverage.md"],
-      "limitations": ["Ein grüner Lauf bestätigt nur den angezeigten Prüfumfang; die Läufe wurden hier nicht gegen ein Backend ausgeführt.", "Fehlercode, Details und Hinweis stammen aus der tatsächlich fehlgeschlagenen Operation; ein Befund ohne diese Zuordnung bleibt offen."]
+        "src/features/selftest/runner.ts",
+        "src/features/selftest/registry.ts",
+        "src/features/selftest/components"
+      ],
+      "routes": [
+        "/selftest"
+      ],
+      "components": [
+        "src/features/selftest/components"
+      ],
+      "services": [
+        "src/features/selftest/runner.ts",
+        "src/features/selftest/registry.ts",
+        "src/features/selftest/reports.ts",
+        "src/features/selftest/artifacts.ts"
+      ],
+      "edgeFunctions": [
+        "selftest-backup-pointer"
+      ],
+      "tables": [
+        "selftest_runs"
+      ],
+      "roles": [
+        "admin",
+        "bueroleitung",
+        "abgeordneter",
+        "mitarbeiter"
+      ],
+      "unitTests": [
+        "src/features/selftest/runner.test.ts",
+        "src/features/selftest/reports.test.ts",
+        "src/features/selftest/verify.test.ts"
+      ],
+      "e2eTests": [
+        "e2e/selftest-live.spec.ts"
+      ],
+      "docs": [
+        "docs/selftest-center.md",
+        "docs/selftest-coverage.md"
+      ],
+      "limitations": [
+        "Ein grüner Lauf bestätigt nur den angezeigten Prüfumfang; die Läufe wurden hier nicht gegen ein Backend ausgeführt.",
+        "Fehlercode, Details und Hinweis stammen aus der tatsächlich fehlgeschlagenen Operation; ein Befund ohne diese Zuordnung bleibt offen."
+      ]
     },
     {
       "id": "admin.test-data",
@@ -575,7 +1054,9 @@
         "supabase/migrations/20261130150000_demo_notification_office_purge.sql",
         "supabase/tests/demo_notification_cleanup.sql"
       ],
-      "routes": ["/administration?adminSection=security&adminSubSection=testdata"],
+      "routes": [
+        "/administration?adminSection=security&adminSubSection=testdata"
+      ],
       "components": [
         "src/features/test-data/TestDataView.tsx"
       ],
@@ -584,23 +1065,64 @@
         "src/features/test-data/runStore.ts",
         "src/features/test-data/catalog.ts"
       ],
-      "rpcs": ["purge_demo_notifications", "purge_demo_notifications_office", "count_demo_notifications", "assert_demo_notification_admin", "demo_notification_ids", "is_demo_entity_id", "notification_references_demo_data"],
-      "tables": [
-        "contacts", "contact_activities", "tasks", "appointments", "task_decisions", "task_decision_participants", "task_decision_responses",
-        "meetings", "meeting_participants", "meeting_agenda_items", "case_files", "case_items", "letters", "documents", "quick_notes",
-        "event_plannings", "event_planning_dates", "event_planning_speakers", "event_planning_contacts", "event_planning_checklist_items",
-        "team_announcements", "expense_categories", "expenses", "time_entries", "topic_backlog", "social_content_channels",
-        "social_content_items", "social_content_item_channels", "social_content_variants", "notifications",
-        "letter_collaborators", "appointment_requests"
+      "rpcs": [
+        "purge_demo_notifications",
+        "purge_demo_notifications_office",
+        "count_demo_notifications",
+        "assert_demo_notification_admin",
+        "demo_notification_ids",
+        "is_demo_entity_id",
+        "notification_references_demo_data"
       ],
-      "roles": ["admin", "superadmin"],
-      "scenarios": ["test-data-lifecycle"],
+      "tables": [
+        "contacts",
+        "contact_activities",
+        "tasks",
+        "appointments",
+        "task_decisions",
+        "task_decision_participants",
+        "task_decision_responses",
+        "meetings",
+        "meeting_participants",
+        "meeting_agenda_items",
+        "case_files",
+        "case_items",
+        "letters",
+        "documents",
+        "quick_notes",
+        "event_plannings",
+        "event_planning_dates",
+        "event_planning_speakers",
+        "event_planning_contacts",
+        "event_planning_checklist_items",
+        "team_announcements",
+        "expense_categories",
+        "expenses",
+        "time_entries",
+        "topic_backlog",
+        "social_content_channels",
+        "social_content_items",
+        "social_content_item_channels",
+        "social_content_variants",
+        "notifications",
+        "letter_collaborators",
+        "appointment_requests"
+      ],
+      "roles": [
+        "admin",
+        "superadmin"
+      ],
+      "scenarios": [
+        "test-data-lifecycle"
+      ],
       "unitTests": [
         "src/features/test-data/catalog.test.ts",
         "src/features/test-data/runStore.test.ts",
         "src/features/test-data/seed.test.ts"
       ],
-      "docs": ["docs/testdaten.md"],
+      "docs": [
+        "docs/testdaten.md"
+      ],
       "limitations": [
         "Die Erkennung liest die Demo-Zeilen über den reservierten UUID-Bereich in jeder Bereichstabelle und ist damit unabhängig vom Browser-Speicher. Tabellen, die die Rolle nicht lesen darf, werden übersprungen; die Seite weist darauf hin und lässt bekannte Zeilen unangetastet.",
         "Chat/Matrix, Wissen, externe News, Karten, Wahldaten, Personal und Verwaltungsstammdaten werden bewusst nicht befüllt; diese Daten sind extern, auditgeschützt oder keine frei löschbaren Demo-Daten.",
@@ -629,15 +1151,47 @@
         "src/features/test-data/TestDataView.tsx",
         "src/features/selftest/scenarios/test-data-lifecycle.ts"
       ],
-      "routes": ["/administration?adminSection=security&adminSubSection=testdata"],
-      "components": ["src/features/test-data/TestDataView.tsx"],
-      "services": ["src/features/test-data/catalog.ts", "src/features/test-data/seed.ts"],
-      "tables": ["user_tenant_memberships", "task_decisions", "task_decision_participants", "letters", "letter_collaborators", "appointments", "appointment_preparations", "appointment_requests", "meetings", "meeting_participants", "meeting_agenda_items", "case_items"],
-      "roles": ["admin", "superadmin"],
-      "dependsOn": ["admin.test-data"],
-      "scenarios": ["test-data-lifecycle"],
-      "unitTests": ["src/features/test-data/catalog.test.ts", "src/features/test-data/seed.test.ts"],
-      "docs": ["docs/testdaten.md"],
+      "routes": [
+        "/administration?adminSection=security&adminSubSection=testdata"
+      ],
+      "components": [
+        "src/features/test-data/TestDataView.tsx"
+      ],
+      "services": [
+        "src/features/test-data/catalog.ts",
+        "src/features/test-data/seed.ts"
+      ],
+      "tables": [
+        "user_tenant_memberships",
+        "task_decisions",
+        "task_decision_participants",
+        "letters",
+        "letter_collaborators",
+        "appointments",
+        "appointment_preparations",
+        "appointment_requests",
+        "meetings",
+        "meeting_participants",
+        "meeting_agenda_items",
+        "case_items"
+      ],
+      "roles": [
+        "admin",
+        "superadmin"
+      ],
+      "dependsOn": [
+        "admin.test-data"
+      ],
+      "scenarios": [
+        "test-data-lifecycle"
+      ],
+      "unitTests": [
+        "src/features/test-data/catalog.test.ts",
+        "src/features/test-data/seed.test.ts"
+      ],
+      "docs": [
+        "docs/testdaten.md"
+      ],
       "limitations": [
         "Braucht ein aktives Büromitglied mit Rolle „Mitarbeiter“ und einen Abgeordneten. Ist das anlegende Konto der einzige Abgeordnete, bleibt „Beim Abgeordneten“ leer und die Unterschriftenmappe zeigt eine Selbstfreigabe ohne Mappen-Aktionen; fehlt eine der beiden Rollen ganz, werden keine Daten angelegt.",
         "Das Briefing zur Freigabe wird als Zustand in_review samt Preparation-Inhalt angelegt; die Freigabe oder Rückgabe selbst führt das Szenario nicht aus.",
@@ -658,16 +1212,57 @@
       "integrationStatus": "rollenabhaengig",
       "coverage": "unit",
       "testResult": "unbekannt",
-      "evidence": ["src/features/feature-catalog/FeatureCatalogView.tsx", "scripts/build-feature-catalog.mjs", "scripts/build-state-artifact.mjs", "src/features/feature-catalog/inventory", "src/features/feature-catalog/generated/state-machines.json"],
-      "routes": ["/administration?adminSection=superadmin&adminSubSection=feature-catalog", "/funktionskatalog"],
-      "components": ["src/features/feature-catalog/FeatureCatalogView.tsx", "src/features/feature-catalog/FeatureMap.tsx", "src/features/feature-catalog/StateMachineView.tsx", "src/features/feature-catalog/StateMachineGraph.tsx"],
-      "services": ["scripts/build-feature-catalog.mjs", "scripts/build-state-artifact.mjs", "src/features/feature-catalog/metrics.ts", "src/features/feature-catalog/map.ts", "src/features/feature-catalog/stateMachines.ts", "src/features/feature-catalog/graphLayout.ts"],
+      "evidence": [
+        "src/features/feature-catalog/FeatureCatalogView.tsx",
+        "scripts/build-feature-catalog.mjs",
+        "scripts/build-state-artifact.mjs",
+        "src/features/feature-catalog/inventory",
+        "src/features/feature-catalog/generated/state-machines.json"
+      ],
+      "routes": [
+        "/administration?adminSection=superadmin&adminSubSection=feature-catalog",
+        "/funktionskatalog"
+      ],
+      "components": [
+        "src/features/feature-catalog/FeatureCatalogView.tsx",
+        "src/features/feature-catalog/FeatureMap.tsx",
+        "src/features/feature-catalog/StateMachineView.tsx",
+        "src/features/feature-catalog/StateMachineGraph.tsx"
+      ],
+      "services": [
+        "scripts/build-feature-catalog.mjs",
+        "scripts/build-state-artifact.mjs",
+        "src/features/feature-catalog/metrics.ts",
+        "src/features/feature-catalog/map.ts",
+        "src/features/feature-catalog/stateMachines.ts",
+        "src/features/feature-catalog/graphLayout.ts"
+      ],
       "tables": [],
-      "roles": ["superadmin"],
-      "unitTests": ["src/features/feature-catalog/metrics.test.ts", "src/features/feature-catalog/map.test.ts", "src/features/feature-catalog/stateMachines.test.ts", "src/features/feature-catalog/graphLayout.test.ts", "src/features/feature-catalog/FeatureCatalogView.test.tsx", "scripts/__tests__/feature-catalog.test.mjs", "scripts/__tests__/state-artifact.test.mjs"],
-      "docs": ["docs/features/README.md", "docs/features/review.md", "docs/entity-map.md"],
-      "limitations": ["Die Landkarte leitet Kanten ausschließlich aus deklarierten `dependsOn`-Bezügen ab und behauptet keine Laufzeitaufrufe.", "Das Zustandsartefakt leitet Übergänge nur aus belegten Schreibvorgängen, Defaults, INSERTs und validierten Funktionsparametern ab; ein vollständiger Automat wird nicht behauptet. Guards liefern geprüfte Werte und blockierte Zustände, aber keine Kontrollfluss-Auswertung.", "Der Abgleich mit TS-Regelmodulen und Client-Schreibvorgängen ist ein Prüfauftrag: Er vergleicht registrierte Quellen und Literale, keine Laufzeitaufrufe und keine dynamischen Statuswerte."],
-      "reviewPoints": ["Der Katalog ist so vollständig wie die manuelle Inventarisierung; heuristische Lücken werden im Review-Bericht ausgewiesen."]
+      "roles": [
+        "superadmin"
+      ],
+      "unitTests": [
+        "src/features/feature-catalog/metrics.test.ts",
+        "src/features/feature-catalog/map.test.ts",
+        "src/features/feature-catalog/stateMachines.test.ts",
+        "src/features/feature-catalog/graphLayout.test.ts",
+        "src/features/feature-catalog/FeatureCatalogView.test.tsx",
+        "scripts/__tests__/feature-catalog.test.mjs",
+        "scripts/__tests__/state-artifact.test.mjs"
+      ],
+      "docs": [
+        "docs/features/README.md",
+        "docs/features/review.md",
+        "docs/entity-map.md"
+      ],
+      "limitations": [
+        "Die Landkarte leitet Kanten ausschließlich aus deklarierten `dependsOn`-Bezügen ab und behauptet keine Laufzeitaufrufe.",
+        "Das Zustandsartefakt leitet Übergänge nur aus belegten Schreibvorgängen, Defaults, INSERTs und validierten Funktionsparametern ab; ein vollständiger Automat wird nicht behauptet. Guards liefern geprüfte Werte und blockierte Zustände, aber keine Kontrollfluss-Auswertung.",
+        "Der Abgleich mit TS-Regelmodulen und Client-Schreibvorgängen ist ein Prüfauftrag: Er vergleicht registrierte Quellen und Literale, keine Laufzeitaufrufe und keine dynamischen Statuswerte."
+      ],
+      "reviewPoints": [
+        "Der Katalog ist so vollständig wie die manuelle Inventarisierung; heuristische Lücken werden im Review-Bericht ausgewiesen."
+      ]
     },
     {
       "id": "platform.notification-dispatch",
@@ -679,19 +1274,82 @@
       "integrationStatus": "system",
       "coverage": "teilweise",
       "testResult": "nicht-ausgefuehrt",
-      "evidence": ["supabase/legacy/migrations", "supabase/legacy/migrations/20261128304800_notification_finish_token_required.sql", "supabase/legacy/migrations/20261128304900_notification_finish_token_selftests.sql", "supabase/legacy/migrations/20261128305000_notification_finish_token_selftest.sql", "supabase/migrations/20261130110000_live_schema_baseline.sql", "src/features/selftest/scenarios/notification-inbox.ts", "supabase/functions/_shared/security.ts"],
-      "services": ["src/lib/appServiceWorker.ts"],
-      "unitTests": ["src/lib/appServiceWorker.test.ts"],
-      "scenarios": ["security-hardening", "notification-inbox"],
-      "rpcs": ["create_notification", "handle_task_notifications", "handle_document_notifications", "handle_meeting_notifications", "handle_message_notifications", "handle_appointment_notifications", "handle_leave_request_notifications",         "enqueue_notification_deliveries",
+      "evidence": [
+        "supabase/legacy/migrations",
+        "supabase/legacy/migrations/20261128304800_notification_finish_token_required.sql",
+        "supabase/legacy/migrations/20261128304900_notification_finish_token_selftests.sql",
+        "supabase/legacy/migrations/20261128305000_notification_finish_token_selftest.sql",
+        "supabase/migrations/20261130110000_live_schema_baseline.sql",
+        "src/features/selftest/scenarios/notification-inbox.ts",
+        "supabase/functions/_shared/security.ts"
+      ],
+      "services": [
+        "src/lib/appServiceWorker.ts"
+      ],
+      "unitTests": [
+        "src/lib/appServiceWorker.test.ts"
+      ],
+      "scenarios": [
+        "security-hardening",
+        "notification-inbox"
+      ],
+      "rpcs": [
+        "create_notification",
+        "handle_task_notifications",
+        "handle_document_notifications",
+        "handle_meeting_notifications",
+        "handle_message_notifications",
+        "handle_appointment_notifications",
+        "enqueue_notification_deliveries",
         "notification_delivery_is_urgent",
         "notification_dispatch_payload",
         "request_notification_delivery_dispatch",
-        "dispatch_notification_deliveries", "notification_delivery_health_selftest", "notification_delivery_verdict", "decision_quiet_hours_active", "decision_quiet_hours_end_at", "dispatch_deferred_decision_pushes", "fail_abandoned_notification_deliveries", "notification_delivery_cleanup_selftest", "settle_notification_deliveries", "notification_delivery_permission_selftest", "notification_delivery_claim_token_selftest", "finish_notification_delivery", "finish_notification_delivery_receipt", "notification_delivery_token_required_selftest", "notification_push_text", "set_notification_privacy_mode", "notification_privacy_mode_selftest", "resolve_stale_notification_delivery_receipts", "notification_delivery_receipt_resolution_selftest", "notification_delivery_receipt_token_selftest", "notify_push_on_insert", "audit_contact_field_updates", "audit_letter_changes", "audit_user_role_changes", "audit_document_deletion", "audit_gdpr_request_changes"],
-      "tables": ["notifications", "notification_deliveries", "notification_delivery_health", "user_notification_privacy", "audit_log_entries", "push_subscriptions"],
-      "roles": ["system"],
-      "limitations": ["Reine Querschnittsfunktion; den zugehörigen Fachfunktionen untergeordnet, kein eigenständiger Fachumfang."],
-      "reviewPoints": ["Die Liste der Trigger ist exemplarisch und nicht vollständig aus allen 881 Migrationen rekonstruiert."]
+        "dispatch_notification_deliveries",
+        "notification_delivery_health_selftest",
+        "notification_delivery_verdict",
+        "decision_quiet_hours_active",
+        "decision_quiet_hours_end_at",
+        "dispatch_deferred_decision_pushes",
+        "fail_abandoned_notification_deliveries",
+        "notification_delivery_cleanup_selftest",
+        "settle_notification_deliveries",
+        "notification_delivery_permission_selftest",
+        "notification_delivery_claim_token_selftest",
+        "finish_notification_delivery",
+        "finish_notification_delivery_receipt",
+        "notification_delivery_token_required_selftest",
+        "notification_push_text",
+        "set_notification_privacy_mode",
+        "notification_privacy_mode_selftest",
+        "resolve_stale_notification_delivery_receipts",
+        "notification_delivery_receipt_resolution_selftest",
+        "notification_delivery_receipt_token_selftest",
+        "notify_push_on_insert",
+        "audit_contact_field_updates",
+        "audit_letter_changes",
+        "audit_user_role_changes",
+        "audit_document_deletion",
+        "audit_gdpr_request_changes",
+        "notify_leave_request_changes",
+        "leave_request_decider_allowed"
+      ],
+      "tables": [
+        "notifications",
+        "notification_deliveries",
+        "notification_delivery_health",
+        "user_notification_privacy",
+        "audit_log_entries",
+        "push_subscriptions"
+      ],
+      "roles": [
+        "system"
+      ],
+      "limitations": [
+        "Reine Querschnittsfunktion; den zugehörigen Fachfunktionen untergeordnet, kein eigenständiger Fachumfang."
+      ],
+      "reviewPoints": [
+        "Die Liste der Trigger ist exemplarisch und nicht vollständig aus allen 881 Migrationen rekonstruiert."
+      ]
     },
     {
       "id": "platform.notification-delivery-legacy-policy",
@@ -703,11 +1361,28 @@
       "integrationStatus": "system",
       "coverage": "keine",
       "testResult": "nicht-ausgefuehrt",
-      "evidence": ["supabase/legacy/migrations/20261128305300_notification_delivery_policy.sql", "supabase/legacy/migrations/20261128305400_notification_delivery_policy_selftest.sql"],
-      "rpcs": ["notification_delivery_mode", "notification_delivery_policy_selftest", "notification_delivery_type_is_critical", "notification_push_allowed", "notification_quiet_hours_active", "notification_quiet_hours_end_at", "notification_quiet_hours_window"],
-      "roles": ["system"],
-      "limitations": ["Nur historischer Nachweis: Die Funktionen sind im Live-Schema nicht vorhanden und dürfen nicht als verfügbar gelten."],
-      "reviewPoints": ["Eine Reaktivierung müsste bewusst per Migration erfolgen und gegen den aktuellen Zustellpfad abgeglichen werden; der Selbsttest delivery-policy prüft bereits den heutigen Pfad."]
+      "evidence": [
+        "supabase/legacy/migrations/20261128305300_notification_delivery_policy.sql",
+        "supabase/legacy/migrations/20261128305400_notification_delivery_policy_selftest.sql"
+      ],
+      "rpcs": [
+        "notification_delivery_mode",
+        "notification_delivery_policy_selftest",
+        "notification_delivery_type_is_critical",
+        "notification_push_allowed",
+        "notification_quiet_hours_active",
+        "notification_quiet_hours_end_at",
+        "notification_quiet_hours_window"
+      ],
+      "roles": [
+        "system"
+      ],
+      "limitations": [
+        "Nur historischer Nachweis: Die Funktionen sind im Live-Schema nicht vorhanden und dürfen nicht als verfügbar gelten."
+      ],
+      "reviewPoints": [
+        "Eine Reaktivierung müsste bewusst per Migration erfolgen und gegen den aktuellen Zustellpfad abgeglichen werden; der Selbsttest delivery-policy prüft bereits den heutigen Pfad."
+      ]
     }
   ]
 }

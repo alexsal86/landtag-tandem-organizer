@@ -1,0 +1,102 @@
+{
+  "year": 2026,
+  "nextYear": 2027,
+  "annualVacationDays": 30,
+  "carryOverDays": 0,
+  "employmentStartDate": "2020-01-01",
+  "workdays": [
+    true,
+    false,
+    true,
+    false,
+    true,
+    false,
+    false
+  ],
+  "holidays": [
+    "2026-01-06",
+    "2026-03-03",
+    "2026-12-25",
+    "2026-12-26",
+    "2027-01-01"
+  ],
+  "leaves": [
+    {
+      "id": "weihnachten",
+      "type": "vacation",
+      "status": "approved",
+      "start_date": "2026-12-21",
+      "end_date": "2026-12-31"
+    },
+    {
+      "id": "jahreswechsel",
+      "type": "vacation",
+      "status": "approved",
+      "start_date": "2026-12-30",
+      "end_date": "2027-01-05"
+    },
+    {
+      "id": "storniert",
+      "type": "vacation",
+      "status": "cancelled",
+      "start_date": "2026-03-02",
+      "end_date": "2026-03-06"
+    },
+    {
+      "id": "storno-beantragt",
+      "type": "vacation",
+      "status": "cancel_requested",
+      "start_date": "2026-02-02",
+      "end_date": "2026-02-04"
+    },
+    {
+      "id": "offen",
+      "type": "vacation",
+      "status": "pending",
+      "start_date": "2026-05-04",
+      "end_date": "2026-05-06"
+    }
+  ],
+  "expected": {
+    "leaveDays": {
+      "weihnachten": 4,
+      "jahreswechsel": 2,
+      "storniert": 3,
+      "storno-beantragt": 2,
+      "offen": 2
+    },
+    "countedDays2026": 6,
+    "countedDays2027": 1,
+    "statisticsUsedVacationDays2026": 6,
+    "remaining2026": 24,
+    "carryOverTo2027": 24
+  },
+  "carryOverExpiry": {
+    "note": "Resturlaub verfällt am 31.03.; Konto, Jahresstatistik und Übertrag müssen ab 01.04. dieselbe Zahl zeigen.",
+    "year": 2026,
+    "annualVacationDays": 30,
+    "carryOverDays": 5,
+    "expiresAt": null,
+    "leaves": [
+      {
+        "id": "februar",
+        "status": "approved",
+        "start_date": "2026-02-02",
+        "end_date": "2026-02-04"
+      }
+    ],
+    "cutoff": {
+      "lastValidDay": "2026-03-31",
+      "firstExpiredDay": "2026-04-01"
+    },
+    "expected": {
+      "taken": 2,
+      "validOnLastValidDay": 5,
+      "remainingOnLastValidDay": 33,
+      "validAfterCutoff": 0,
+      "expiredAfterCutoff": 5,
+      "remainingAfterCutoff": 28,
+      "statisticsCarryOverAfterCutoff": 0
+    }
+  }
+}

@@ -64,7 +64,7 @@ export function useAdminEmployees({ currentTenant, isAdmin, roleLoading }: UseAd
           .in("user_id", employeeIds),
         supabase
           .from("employee_settings")
-          .select("user_id, hours_per_week, days_per_week")
+          .select("user_id, hours_per_week, days_per_week, workdays")
           .in("user_id", employeeIds),
       ]);
 

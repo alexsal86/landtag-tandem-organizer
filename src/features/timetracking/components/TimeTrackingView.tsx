@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -26,6 +27,15 @@ export function TimeTrackingView() {
   const { user } = useAuth();
   const [selectedMonth, setSelectedMonth] = useState(new Date());
   const [showBreakdownDialog, setShowBreakdownDialog] = useState(false);
+  // Deep Links aus Benachrichtigungen öffnen direkt den Urlaubs-Tab.
+  const [searchParams] = useSearchParams();
+  const requestedTab = searchParams.get("tab");
+  const [activeTab, setActiveTab] = useState(
+    requestedTab === "leave-requests" ? "leave-requests" : "time-tracking",
+  );
+  useEffect(() => {
+    if (requestedTab === "leave-requests") setActiveTab("leave-requests");
+  }, [requestedTab]);
 
   const data = useTimeTrackingData(user?.id ?? null, selectedMonth);
   const ops = useTimeTrackingOperations({
@@ -34,6 +44,8 @@ export function TimeTrackingView() {
     vacationLeaves: data.vacationLeaves,
     medicalLeaves: data.medicalLeaves,
     overtimeLeaves: data.overtimeLeaves,
+    workdays: data.employeeSettings?.workdays ?? null,
+    holidays: data.holidays,
   });
 
   if (data.loading) return <div className="p-4">Lädt...</div>;
@@ -63,7 +75,7 @@ export function TimeTrackingView() {
         </CardHeader>
       </Card>
 
-      <Tabs defaultValue="time-tracking">
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="time-tracking">Zeiterfassung</TabsTrigger>
           <TabsTrigger value="leave-requests">Urlaub & Krankmeldungen</TabsTrigger>
@@ -315,6 +327,7 @@ export function TimeTrackingView() {
             medicalLeaves={data.medicalLeaves}
             overtimeLeaves={data.overtimeLeaves}
             employeeSettings={data.employeeSettings}
+            leaveDayOptions={data.leaveDayOptions}
             vacationBalance={data.vacationBalance}
             yearlyBalance={data.yearlyBalance}
             vacationStartDate={ops.vacationStartDate} setVacationStartDate={ops.setVacationStartDate}

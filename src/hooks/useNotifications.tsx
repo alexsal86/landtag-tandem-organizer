@@ -110,6 +110,7 @@ export interface NotificationData extends UnknownRecord {
   feedback_id?: string | null;
   poll_id?: string | null;
   request_id?: string | null;
+  leave_request_id?: string | null;
   planning_id?: string | null;
   article_link?: string | null;
   link?: string | null;

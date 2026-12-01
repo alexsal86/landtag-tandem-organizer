@@ -85,7 +85,8 @@ const getNotificationIcon = (type: string) => {
     case 'topic_mention': return Tag;
     case 'poll_auto_cancelled': case 'poll_auto_completed': case 'poll_restored': return BarChart3;
     case 'vacation_request_pending': case 'sick_leave_request_pending':
-    case 'leave_request_approved': case 'leave_request_rejected': return Clock;
+    case 'leave_request_approved': case 'leave_request_rejected':
+    case 'leave_request_cancelled': case 'leave_request_cancellation_requested': return Clock;
     case 'planning_collaborator_added': return MapPin;
     default: return Bell;
   }

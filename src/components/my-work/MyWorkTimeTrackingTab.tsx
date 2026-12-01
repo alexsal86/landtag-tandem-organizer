@@ -249,10 +249,11 @@ export function MyWorkTimeTrackingTab() {
               .gte("holiday_date", weekStartKey)
               .lte("holiday_date", weekEndKey)
           : Promise.resolve({ data: [] as PublicHolidayRow[], error: null }),
+        // Eine beantragte Stornierung bleibt bis zur Entscheidung eine Abwesenheit.
         supabase.from("leave_requests").select("start_date, end_date")
           .eq("user_id", user.id)
           .in("type", [...WEEK_TARGET_ABSENCE_TYPES])
-          .eq("status", "approved")
+          .in("status", ["approved", "cancel_requested"])
           .lte("start_date", weekEndKey)
           .gte("end_date", weekStartKey),
       ]);

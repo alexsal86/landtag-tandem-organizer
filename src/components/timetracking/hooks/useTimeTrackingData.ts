@@ -1,17 +1,26 @@
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { debugConsole } from '@/utils/debugConsole';
 import { useCombinedTimeEntries } from "@/hooks/useCombinedTimeEntries";
 import { useYearlyBalance } from "@/hooks/useYearlyBalance";
 import { calculateVacationBalance } from "@/utils/vacationCalculations";
-import { format, startOfMonth, endOfMonth, eachDayOfInterval, parseISO, getYear } from "date-fns";
+import {
+  absenceDateSet,
+  countsAsTaken,
+  holidayDateSet,
+  isLeaveWorkday,
+  workingDaysInRange,
+} from "@/features/timetracking/leaveDays";
+import { format, startOfMonth, endOfMonth, parseISO, getYear } from "date-fns";
 import type { TimeEntryRow, EmployeeSettingsRow, LeaveRow, HolidayRow } from "../types";
 import { notify } from "@/lib/notify";
 
 // Only the columns the calendar/balance math consumes — keeps the yearly leave query small.
 const LEAVE_COLUMNS =
   "id, type, status, start_date, end_date, reason, medical_reason, start_time, end_time, minutes_counted" as const;
+// Auch Stornierungen bleiben sichtbar; `cancel_requested` zählt bis zur Entscheidung als verbraucht.
+const LEAVE_WINDOW_STATUSES = ["approved", "pending", "rejected", "cancel_requested", "cancelled"] as const;
 // state/is_nationwide are read by isBadenWuerttembergHoliday (weeklyTarget) — keep them.
 const HOLIDAY_COLUMNS = "id, holiday_date, name, state, is_nationwide" as const;
 
@@ -36,10 +45,12 @@ async function fetchTimeTrackingBaseData(userId: string, selectedMonth: Date): P
   const [e, s, v, sick, medical, overtime, h, pending] = await Promise.all([
     supabase.from("time_entries").select("*, edited_by, edited_at, edit_reason").eq("user_id", userId).gte("work_date", format(monthStart, "yyyy-MM-dd")).lte("work_date", format(monthEnd, "yyyy-MM-dd")).order("work_date", { ascending: false }),
     supabase.from("employee_settings").select("*, carry_over_expires_at").eq("user_id", userId).single(),
-    supabase.from("leave_requests").select(LEAVE_COLUMNS).eq("user_id", userId).eq("type", "vacation").in("status", ["approved", "pending", "rejected"]).gte("start_date", `${year}-01-01`).lte("end_date", `${year}-12-31`).order("start_date"),
-    supabase.from("leave_requests").select(LEAVE_COLUMNS).eq("user_id", userId).eq("type", "sick").in("status", ["pending", "approved", "rejected"]).gte("start_date", `${year}-01-01`).lte("end_date", `${year}-12-31`).order("start_date"),
-    supabase.from("leave_requests").select(LEAVE_COLUMNS).eq("user_id", userId).eq("type", "medical").in("status", ["pending", "approved", "rejected"]).gte("start_date", `${year}-01-01`).lte("end_date", `${year}-12-31`).order("start_date"),
-    supabase.from("leave_requests").select(LEAVE_COLUMNS).eq("user_id", userId).eq("type", "overtime_reduction").in("status", ["pending", "approved", "rejected"]).gte("start_date", `${year}-01-01`).lte("end_date", `${year}-12-31`).order("start_date"),
+    // Überschneidung statt beidseitiger Kappung: Ein Urlaub über den Jahreswechsel
+    // gehört in beide Jahre (anteilig), sonst fällt er aus dem Konto.
+    supabase.from("leave_requests").select(LEAVE_COLUMNS).eq("user_id", userId).eq("type", "vacation").in("status", [...LEAVE_WINDOW_STATUSES]).lte("start_date", `${year}-12-31`).gte("end_date", `${year}-01-01`).order("start_date"),
+    supabase.from("leave_requests").select(LEAVE_COLUMNS).eq("user_id", userId).eq("type", "sick").in("status", [...LEAVE_WINDOW_STATUSES]).lte("start_date", `${year}-12-31`).gte("end_date", `${year}-01-01`).order("start_date"),
+    supabase.from("leave_requests").select(LEAVE_COLUMNS).eq("user_id", userId).eq("type", "medical").in("status", [...LEAVE_WINDOW_STATUSES]).lte("start_date", `${year}-12-31`).gte("end_date", `${year}-01-01`).order("start_date"),
+    supabase.from("leave_requests").select(LEAVE_COLUMNS).eq("user_id", userId).eq("type", "overtime_reduction").in("status", [...LEAVE_WINDOW_STATUSES]).lte("start_date", `${year}-12-31`).gte("end_date", `${year}-01-01`).order("start_date"),
     supabase.from("public_holidays").select(HOLIDAY_COLUMNS).gte("holiday_date", `${year}-01-01`).lte("holiday_date", `${year}-12-31`).order("holiday_date"),
     supabase.from("leave_requests").select(LEAVE_COLUMNS).eq("user_id", userId).eq("status", "pending").order("start_date"),
   ]);
@@ -106,6 +117,7 @@ export function useMyWorkTimeTrackingData(userId: string | null, selectedMonth: 
     monthStart,
     monthEnd,
     dailyMinutes,
+    workdays: data.employeeSettings?.workdays ?? null,
   });
 
   const { yearlyBalance, yearlyBreakdown, loading: loadingYearlyBalance } = useYearlyBalance(
@@ -114,50 +126,39 @@ export function useMyWorkTimeTrackingData(userId: string | null, selectedMonth: 
     data.employeeSettings,
   );
 
+  const holidayDates = useMemo(() => holidayDateSet(data.holidays), [data.holidays]);
+  const leaveDayOptions = useMemo(
+    () => ({ workdays: data.employeeSettings?.workdays ?? null, holidayDates }),
+    [data.employeeSettings?.workdays, holidayDates],
+  );
+
   const vacationBalance = useMemo(() => {
     if (!data.employeeSettings) {
       return {
         totalEntitlement: 0, taken: 0, remaining: 0, carryOver: 0, carryOverRemaining: 0,
-        carryOverExpiresAt: null, carryOverExpired: false, newVacationRemaining: 0,
-        prorated: 0, annual: 0, carryOverUsed: 0, newVacationUsed: 0,
+        carryOverExpiresAt: null, carryOverExpired: false, carryOverExpiredDays: 0,
+        carryOverExpiryDate: format(new Date(selectedMonth.getFullYear(), 2, 31), "yyyy-MM-dd"),
+        newVacationRemaining: 0, prorated: 0, annual: 0, carryOverUsed: 0, newVacationUsed: 0,
       };
     }
     return calculateVacationBalance({
       annualVacationDays: data.employeeSettings.annual_vacation_days,
       carryOverDays: data.employeeSettings.carry_over_days,
       employmentStartDate: data.employeeSettings.employment_start_date,
-      approvedVacationLeaves: data.vacationLeaves.filter((l) => l.status === "approved").map((l) => ({ start_date: l.start_date, end_date: l.end_date })),
+      vacationLeaves: data.vacationLeaves,
       currentYear: selectedMonth.getFullYear(),
       carryOverExpiresAt: data.employeeSettings.carry_over_expires_at,
+      workdays: leaveDayOptions.workdays,
+      holidayDates: leaveDayOptions.holidayDates,
     });
-  }, [data.employeeSettings, data.vacationLeaves, selectedMonth]);
+  }, [data.employeeSettings, data.vacationLeaves, selectedMonth, leaveDayOptions]);
 
   const monthlyTotals = useMemo(() => {
     const holidayDates = new Set(data.holidays.map((h) => h.holiday_date));
-    const sickDates = new Set<string>();
-    data.sickLeaves.filter((l) => l.status === "approved").forEach((leave) => {
-      try {
-        eachDayOfInterval({ start: parseISO(leave.start_date), end: parseISO(leave.end_date) })
-          .filter((d) => d >= monthStart && d <= monthEnd && d.getDay() !== 0 && d.getDay() !== 6)
-          .forEach((d) => sickDates.add(format(d, "yyyy-MM-dd")));
-      } catch (e) { debugConsole.error("Error processing sick dates:", e); }
-    });
-    const vacationDates = new Set<string>();
-    data.vacationLeaves.filter((l) => l.status === "approved").forEach((leave) => {
-      try {
-        eachDayOfInterval({ start: parseISO(leave.start_date), end: parseISO(leave.end_date) })
-          .filter((d) => d >= monthStart && d <= monthEnd && d.getDay() !== 0 && d.getDay() !== 6)
-          .forEach((d) => vacationDates.add(format(d, "yyyy-MM-dd")));
-      } catch (e) { debugConsole.error("Error processing vacation dates:", e); }
-    });
-    const overtimeDates = new Set<string>();
-    data.overtimeLeaves.filter((l) => l.status === "approved").forEach((leave) => {
-      try {
-        eachDayOfInterval({ start: parseISO(leave.start_date), end: parseISO(leave.end_date) })
-          .filter((d) => d >= monthStart && d <= monthEnd && d.getDay() !== 0 && d.getDay() !== 6)
-          .forEach((d) => overtimeDates.add(format(d, "yyyy-MM-dd")));
-      } catch (e) { debugConsole.error("Error processing overtime dates:", e); }
-    });
+    // Gutschriften nach derselben Regel wie das Urlaubskonto: Arbeitsplan + Feiertage.
+    const sickDates = absenceDateSet(data.sickLeaves, monthStart, monthEnd, leaveDayOptions);
+    const vacationDates = absenceDateSet(data.vacationLeaves, monthStart, monthEnd, leaveDayOptions);
+    const overtimeDates = absenceDateSet(data.overtimeLeaves, monthStart, monthEnd, leaveDayOptions);
 
     const worked = data.entries.reduce((s, entry) => {
       const dateStr = entry.work_date;
@@ -169,20 +170,19 @@ export function useMyWorkTimeTrackingData(userId: string | null, selectedMonth: 
     const vacationMinutes = [...vacationDates].filter((d) => !holidayDates.has(d) && !sickDates.has(d)).length * dailyMinutes;
     const overtimeMinutes = [...overtimeDates].filter((d) => !holidayDates.has(d) && !sickDates.has(d) && !vacationDates.has(d)).length * dailyMinutes;
     const holidayCount = [...holidayDates].filter((d) => {
-      try { const date = parseISO(d); return date >= monthStart && date <= monthEnd && date.getDay() !== 0 && date.getDay() !== 6; } catch { return false; }
+      try { return isLeaveWorkday(parseISO(d), leaveDayOptions); } catch { return false; }
     }).length;
-    const medicalMinutes = data.medicalLeaves.filter((l) => l.status === "approved").filter((l) => {
+    const medicalMinutes = data.medicalLeaves.filter((l) => countsAsTaken(l.status)).filter((l) => {
       try { const d = parseISO(l.start_date); return d >= monthStart && d <= monthEnd; } catch { return false; }
     }).reduce((s, l) => s + (l.minutes_counted || dailyMinutes), 0);
 
     const totalCredit = sickMinutes + vacationMinutes + medicalMinutes;
-    const workingDays = eachDayOfInterval({ start: monthStart, end: monthEnd })
-      .filter((d) => d.getDay() !== 0 && d.getDay() !== 6 && !holidayDates.has(format(d, "yyyy-MM-dd"))).length;
+    const workingDays = workingDaysInRange(monthStart, monthEnd, leaveDayOptions);
     const target = Math.round(workingDays * dailyMinutes);
     const totalActual = worked + totalCredit;
 
     return { worked, credit: totalCredit, sickMinutes, vacationMinutes, overtimeMinutes, holidayCount, medicalMinutes, target, difference: totalActual - target, workingDays, totalActual };
-  }, [dailyMinutes, data.entries, data.holidays, data.medicalLeaves, data.overtimeLeaves, data.sickLeaves, data.vacationLeaves, monthEnd, monthStart]);
+  }, [dailyMinutes, data.entries, data.holidays, data.medicalLeaves, data.overtimeLeaves, data.sickLeaves, data.vacationLeaves, leaveDayOptions, monthEnd, monthStart]);
 
   const projectionTotals = useMemo(() => {
     const today = new Date();
@@ -191,8 +191,7 @@ export function useMyWorkTimeTrackingData(userId: string | null, selectedMonth: 
 
     const effectiveEndDate = today > monthEnd ? monthEnd : today;
     const holidayDates = new Set(data.holidays.map((h) => h.holiday_date));
-    const workedDaysSoFar = eachDayOfInterval({ start: monthStart, end: effectiveEndDate })
-      .filter((d) => d.getDay() !== 0 && d.getDay() !== 6 && !holidayDates.has(format(d, "yyyy-MM-dd"))).length;
+    const workedDaysSoFar = workingDaysInRange(monthStart, effectiveEndDate, leaveDayOptions);
     const targetSoFar = Math.round(workedDaysSoFar * dailyMinutes);
 
     const creditSoFar = combinedEntries.filter((entry) => { try { return parseISO(entry.work_date) <= today; } catch { return false; } })
@@ -202,7 +201,24 @@ export function useMyWorkTimeTrackingData(userId: string | null, selectedMonth: 
     const actualSoFar = workedSoFar + creditSoFar;
 
     return { workedDaysSoFar, targetSoFar, actualSoFar, differenceSoFar: actualSoFar - targetSoFar, workedSoFar, creditSoFar };
-  }, [combinedEntries, dailyMinutes, data.holidays, monthEnd, monthStart, selectedMonth]);
+  }, [combinedEntries, dailyMinutes, data.holidays, leaveDayOptions, monthEnd, monthStart, selectedMonth]);
+
+  // Am ersten Arbeitstag nach dem Urlaub entsteht einmalig eine Rückkehr-Aufgabe
+  // mit offenen Übergaben der Vertretung und Fristen aus der Abwesenheit.
+  const preparedReturns = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!userId || !data?.vacationLeaves) return;
+    const today = format(new Date(), "yyyy-MM-dd");
+    data.vacationLeaves
+      .filter((leave) => (leave.status === "approved" || leave.status === "cancel_requested") && leave.end_date < today)
+      .forEach((leave) => {
+        if (preparedReturns.current.has(leave.id)) return;
+        preparedReturns.current.add(leave.id);
+        supabase.rpc("open_leave_return", { _leave_id: leave.id }).then(({ error }) => {
+          if (error) debugConsole.error("Rückkehr-Aufgabe konnte nicht angelegt werden:", error);
+        });
+      });
+  }, [userId, data?.vacationLeaves]);
 
   useEffect(() => {
     if (!userId) return;
@@ -249,6 +265,7 @@ export function useMyWorkTimeTrackingData(userId: string | null, selectedMonth: 
       monthlyTotals,
       projectionTotals,
       dailyMinutes,
+      leaveDayOptions,
     },
     ...data,
     combinedEntries,
@@ -259,6 +276,7 @@ export function useMyWorkTimeTrackingData(userId: string | null, selectedMonth: 
     monthlyTotals,
     projectionTotals,
     dailyMinutes,
+    leaveDayOptions,
     isLoading,
     loading: isLoading,
     error: (error as Error | null) ?? null,

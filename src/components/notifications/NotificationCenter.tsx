@@ -115,6 +115,8 @@ const getNotificationIcon = (type: string): LucideIcon => {
     case 'sick_leave_request_pending':
     case 'leave_request_approved':
     case 'leave_request_rejected':
+    case 'leave_request_cancelled':
+    case 'leave_request_cancellation_requested':
       return Clock;
     case 'planning_collaborator_added':
       return MapPin;

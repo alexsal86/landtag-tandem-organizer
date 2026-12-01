@@ -8,10 +8,9 @@ import {
   EmployeeMutationDTO,
   EmployeeRow,
   PendingLeaveRequest,
-  LeaveType,
-  calculateWorkingDays,
 } from "../types";
 import { notify } from "@/lib/notify";
+import { allowedLeaveDecisions, decisionForCancelApproval } from "@/features/employees/leaveDecision";
 
 type EmployeeUpdateSetter = Dispatch<SetStateAction<EmployeeRow[]>>;
 type PendingLeaveSetter = Dispatch<SetStateAction<PendingLeaveRequest[]>>;
@@ -48,63 +47,21 @@ export function useEmployeeOperations({
 }: UseEmployeeOperationsProps) {
   const { user } = useAuth();
 
-  const createLeaveCalendarEntry = async (leaveRequest: PendingLeaveRequest, userId: string, leaveType: LeaveType): Promise<void> => {
-    try {
-      const { data: userProfile } = await supabase.from("profiles").select("display_name").eq("user_id", userId).single();
-      const { data: tenantData } = await supabase.from("user_tenant_memberships").select("tenant_id").eq("user_id", user?.id ?? '').eq("is_active", true).limit(1).single();
-      if (!tenantData) return;
-
-      const userName = userProfile?.display_name || "Mitarbeiter";
-      const workingDays = calculateWorkingDays(leaveRequest.start_date, leaveRequest.end_date);
-
-      const config: Record<LeaveType, { title: string; description: string; category: string; requestTitle: string; requestCategory: string }> = {
-        vacation: { title: `Urlaub von ${userName}`, description: `Urlaubsantrag genehmigt (${workingDays} Arbeitstage)`, category: 'vacation', requestTitle: `Anfrage Urlaub von ${userName}`, requestCategory: 'vacation_request' },
-        sick: { title: `Krankheit: ${userName}`, description: `Krankmeldung (${workingDays} Arbeitstage)`, category: 'sick', requestTitle: `Anfrage Krankheit: ${userName}`, requestCategory: 'sick_request' },
-        medical: { title: `Arzttermin: ${userName}`, description: `Arzttermin genehmigt`, category: 'medical', requestTitle: `Anfrage Arzttermin: ${userName}`, requestCategory: 'medical_request' },
-        overtime_reduction: { title: `Überstundenabbau: ${userName}`, description: `Überstundenabbau genehmigt (${workingDays} Arbeitstage)`, category: 'overtime_reduction', requestTitle: `Anfrage Überstundenabbau: ${userName}`, requestCategory: 'overtime_request' },
-        other: { title: `Abwesenheit: ${userName}`, description: `Abwesenheit (${workingDays} Arbeitstage)`, category: 'other', requestTitle: `Anfrage: ${userName}`, requestCategory: 'other_request' },
-      };
-
-      const typeConfig = config[leaveType];
-      const { data: existingEntry } = await supabase.from("appointments").select("id")
-        .eq("title", typeConfig.requestTitle).eq("start_time", new Date(leaveRequest.start_date).toISOString()).eq("category", typeConfig.requestCategory).single();
-
-      if (existingEntry) {
-        await supabase.from("appointments").update({ title: typeConfig.title, description: typeConfig.description, category: typeConfig.category, status: "confirmed" }).eq("id", existingEntry.id);
-      } else {
-        await supabase.from("appointments").insert([{
-          user_id: user?.id ?? '', tenant_id: tenantData.tenant_id,
-          start_time: new Date(leaveRequest.start_date).toISOString(),
-          end_time: new Date(leaveRequest.end_date + "T23:59:59").toISOString(),
-          title: typeConfig.title, description: typeConfig.description, category: typeConfig.category,
-          priority: "medium", status: "confirmed", is_all_day: true,
-        }]);
-      }
-    } catch (error) {
-      debugConsole.error("Fehler beim Erstellen des Kalendereintrags:", error);
-    }
-  };
-
   const handleLeaveAction = async (leaveId: string, action: "approved" | "rejected"): Promise<LeaveMutationResult> => {
     const leaveRequest = pendingLeaves.find(req => req.id === leaveId);
+    if (leaveRequest && !allowedLeaveDecisions(leaveRequest.status).includes(action)) {
+      notify.error("Entscheidung nicht möglich", { description: "Der Antrag ist in diesem Zustand nicht entscheidbar." });
+      return normalizeMutationResult("leave_action", null, new Error("Entscheidung nicht zulässig"));
+    }
     const previousLeaves = [...pendingLeaves];
     setPendingLeaves(prev => prev.filter(l => l.id !== leaveId));
 
     try {
-      const { error } = await supabase.from("leave_requests").update({ status: action }).eq("id", leaveId);
+      // Entscheidung serverseitig (decided_by/decided_at, Benachrichtigungen).
+      const { error } = await supabase.rpc("decide_leave_request", { _leave_id: leaveId, _decision: action });
       if (error) throw error;
 
-      if (leaveRequest) {
-        const { data: userProfile } = await supabase.from("profiles").select("display_name").eq("user_id", leaveRequest.user_id).single();
-        const userName = userProfile?.display_name || "Mitarbeiter";
-
-        if (action === "approved") {
-          await createLeaveCalendarEntry(leaveRequest, leaveRequest.user_id, leaveRequest.type);
-        } else {
-          const categoryMap: Record<LeaveType, string> = { vacation: 'vacation_request', sick: 'sick_request', medical: 'medical_request', overtime_reduction: 'overtime_request', other: 'other_request' };
-          await supabase.from("appointments").delete().ilike("title", `%${userName}%`).eq("start_time", new Date(leaveRequest.start_date).toISOString()).eq("category", categoryMap[leaveRequest.type]);
-        }
-      }
+      // Kalendereintrag pflegt `decide_leave_request` in derselben Transaktion.
 
       const typeLabel = leaveRequest?.type === "medical" ? "Arzttermin" : leaveRequest?.type === "overtime_reduction" ? "Überstundenabbau" : leaveRequest?.type === "vacation" ? "Urlaubsantrag" : "Antrag";
       notify.success(action === "approved" ? `${typeLabel} genehmigt` : `${typeLabel} abgelehnt`, { description: action === "approved" ? `Der ${typeLabel} wurde genehmigt.` : `Der ${typeLabel} wurde abgelehnt.` 
@@ -134,17 +91,12 @@ export function useEmployeeOperations({
 
   const handleCancelApproval = async (leaveId: string, approve: boolean): Promise<LeaveMutationResult> => {
     try {
-      const leaveRequest = pendingLeaves.find(req => req.id === leaveId);
-      const newStatus: Database["public"]["Enums"]["leave_status"] = approve ? 'cancelled' : 'approved';
-      const { error } = await supabase.from("leave_requests").update({ status: newStatus }).eq("id", leaveId);
+      const newStatus: Database["public"]["Enums"]["leave_status"] = decisionForCancelApproval(approve);
+      // `cancelled` genehmigt die Stornierung, `approved` lehnt sie ab.
+      const { error } = await supabase.rpc("decide_leave_request", { _leave_id: leaveId, _decision: newStatus });
       if (error) throw error;
 
-      if (approve && leaveRequest) {
-        const { data: userProfile } = await supabase.from("profiles").select("display_name").eq("user_id", leaveRequest.user_id).single();
-        const userName = userProfile?.display_name || "Mitarbeiter";
-        const categoryMap: Record<LeaveType, string> = { vacation: 'vacation', sick: 'sick', medical: 'medical', overtime_reduction: 'overtime_reduction', other: 'other' };
-        await supabase.from("appointments").delete().ilike("title", `%${userName}%`).eq("category", categoryMap[leaveRequest.type]).gte("start_time", new Date(leaveRequest.start_date).toISOString());
-      }
+      // Kalendereintrag entfernt `decide_leave_request` (Status cancelled).
 
       notify.success(approve ? "Stornierung genehmigt" : "Stornierung abgelehnt", { description: approve ? "Die Urlaubsstornierung wurde genehmigt und der Kalendereintrag entfernt." : "Die Stornierung wurde abgelehnt. Der Urlaub bleibt bestehen." 
 });
