@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { asJson } from "@/lib/json";
 import type { Json } from "@/integrations/supabase/types";
 import type { TestScenario } from "../types";
 import { describeError } from "../verify";
@@ -44,7 +45,7 @@ export const daySlipLifecycleScenario: TestScenario = {
         const sources: DaySlipSource[] = (["note", "task", "case", "decision"] as const).map((type) => ({ type, id: crypto.randomUUID() }));
         ctx.data.sources = sources;
         const day = appendEntries({ html: "", plainText: "" }, sources.map((s) => ({ id: crypto.randomUUID(), text: `Zeile ${s.type}`, source: s })));
-        const { data, error } = await supabase.from("day_slips").insert({ user_id: ctx.userId, tenant_id: ctx.tenantId, day_key: DAY1, data: day as unknown as Json }).select("id").single();
+        const { data, error } = await supabase.from("day_slips").insert({ user_id: ctx.userId, tenant_id: ctx.tenantId, day_key: DAY1, data: asJson(day) }).select("id").single();
         if (error || !data) return { ok: false, message: describeError(error) };
         ctx.trackRecord({ table: "day_slips", id: data.id });
         return { ok: true, message: "Gespeichert." };
@@ -74,7 +75,7 @@ export const daySlipLifecycleScenario: TestScenario = {
         const lines = collectCarryLines(store, DAY2);
         const next = carryLines(store, DAY2, lines);
         ctx.data.carriedStore = next;
-        const { data, error } = await supabase.from("day_slips").insert({ user_id: ctx.userId, tenant_id: ctx.tenantId, day_key: DAY2, data: next[DAY2] as unknown as Json }).select("id").single();
+        const { data, error } = await supabase.from("day_slips").insert({ user_id: ctx.userId, tenant_id: ctx.tenantId, day_key: DAY2, data: asJson(next[DAY2]) }).select("id").single();
         if (error || !data) return { ok: false, message: describeError(error) };
         ctx.trackRecord({ table: "day_slips", id: data.id });
         const { data: back } = await supabase.from("day_slips").select("data").eq("id", data.id).single();
@@ -160,7 +161,7 @@ export const daySlipLifecycleScenario: TestScenario = {
       run: async (ctx) => {
         const DAY3 = testDay(ctx.runId, 2);
         const day: DaySlipDayData = { html: "", plainText: "", struckLineIds: [], dayTemplateInjected: true };
-        const { data, error } = await supabase.from("day_slips").insert({ user_id: ctx.userId, tenant_id: ctx.tenantId, day_key: DAY3, data: day as unknown as Json }).select("id").single();
+        const { data, error } = await supabase.from("day_slips").insert({ user_id: ctx.userId, tenant_id: ctx.tenantId, day_key: DAY3, data: asJson(day) }).select("id").single();
         if (error || !data) return { ok: false, message: describeError(error) };
         ctx.trackRecord({ table: "day_slips", id: data.id });
         const { data: back, error: readError } = await supabase.from("day_slips").select("data").eq("id", data.id).single();
@@ -406,7 +407,7 @@ export const daySlipLifecycleScenario: TestScenario = {
       run: async (ctx) => {
         const DAY = testDay(ctx.runId, 4);
         const foreignUser = crypto.randomUUID();
-        const written = await supabase.from("day_slips").insert({ user_id: foreignUser, tenant_id: ctx.tenantId, day_key: DAY, data: {} as Json }).select("id").single();
+        const written = await supabase.from("day_slips").insert({ user_id: foreignUser, tenant_id: ctx.tenantId, day_key: DAY, data: asJson({}) }).select("id").single();
         if (written.data) ctx.trackRecord({ table: "day_slips", id: written.data.id });
         const read = await supabase.from("day_slips").select("id").eq("user_id", foreignUser);
         const checks = {
@@ -424,7 +425,7 @@ export const daySlipLifecycleScenario: TestScenario = {
       run: async (ctx) => {
         const DAY = testDay(ctx.runId, 5);
         const day: DaySlipDayData = { html: toParagraphHtml({ id: "mood", text: "Stimmung" }), plainText: "Stimmung", struckLineIds: [], dayMood: 4 };
-        const { data, error } = await supabase.from("day_slips").insert({ user_id: ctx.userId, tenant_id: ctx.tenantId, day_key: DAY, data: day as unknown as Json }).select("id").single();
+        const { data, error } = await supabase.from("day_slips").insert({ user_id: ctx.userId, tenant_id: ctx.tenantId, day_key: DAY, data: asJson(day) }).select("id").single();
         if (error || !data) return { ok: false, message: describeError(error) };
         ctx.trackRecord({ table: "day_slips", id: data.id });
         const { data: back, error: readError } = await supabase.from("day_slips").select("data").eq("id", data.id).single();
@@ -448,8 +449,8 @@ export const daySlipLifecycleScenario: TestScenario = {
         const done: DaySlipDayData = { html: toParagraphHtml({ id: "done", text: "Abgeschlossen" }), plainText: "Abgeschlossen", struckLineIds: [], completedAt: `${DONE}T17:00:00.000Z` };
         const open: DaySlipDayData = { html: toParagraphHtml({ id: "open", text: "Offen" }), plainText: "Offen", struckLineIds: [] };
         const inserted = await supabase.from("day_slips").insert([
-          { user_id: ctx.userId, tenant_id: ctx.tenantId, day_key: DONE, data: done as unknown as Json },
-          { user_id: ctx.userId, tenant_id: ctx.tenantId, day_key: OPEN, data: open as unknown as Json },
+          { user_id: ctx.userId, tenant_id: ctx.tenantId, day_key: DONE, data: asJson(done) },
+          { user_id: ctx.userId, tenant_id: ctx.tenantId, day_key: OPEN, data: asJson(open) },
         ]).select("id,day_key");
         if (inserted.error || !inserted.data) return { ok: false, message: describeError(inserted.error) };
         inserted.data.forEach(row => ctx.trackRecord({ table: "day_slips", id: row.id }));

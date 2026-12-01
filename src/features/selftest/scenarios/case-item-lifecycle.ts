@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { asJson } from "@/lib/json";
 import type { Json, TablesUpdate } from "@/integrations/supabase/types";
 import type { TestContext, TestScenario, StepResult } from "../types";
 import { SELFTEST_MARKER, SELFTEST_PREFIX } from "../runner";
@@ -1169,7 +1170,7 @@ export const caseItemLifecycleScenario: TestScenario = {
       run: wrap(async (ctx) => {
         const dayKey = testDay(ctx.runId, 2);
         const day = appendEntries({ html: "", plainText: "" }, [{ id: crypto.randomUUID(), text: "Rückruf Bürger", source: { type: "case", id: ctx.data.caseItemId as string } }]);
-        const { data, error } = await supabase.from("day_slips").insert({ user_id: ctx.userId, tenant_id: ctx.tenantId, day_key: dayKey, data: day as unknown as Json }).select("id").single();
+        const { data, error } = await supabase.from("day_slips").insert({ user_id: ctx.userId, tenant_id: ctx.tenantId, day_key: dayKey, data: asJson(day) }).select("id").single();
         if (error || !data) return { ok: false, message: describeError(error) };
         ctx.trackRecord({ table: "day_slips", id: data.id });
         const { data: back } = await supabase.from("day_slips").select("data").eq("id", data.id).single();
