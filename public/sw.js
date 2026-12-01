@@ -199,7 +199,9 @@ self.addEventListener('push', (event) => {
       || 'notification';
 
     const options = {
-      body: data.body || data.message || 'Sie haben eine neue Benachrichtigung erhalten.',
+      // Ein leerer Text ist im Modus „Nur Hinweis“ beabsichtigt und darf nicht
+      // durch einen Standardtext ersetzt werden.
+      body: typeof data.body === 'string' ? data.body : (data.message || 'Sie haben eine neue Benachrichtigung erhalten.'),
       icon: data.icon || '/favicon.ico',
       badge: data.badge || '/favicon.ico',
       data: payloadData,
