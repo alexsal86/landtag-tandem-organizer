@@ -152,6 +152,7 @@ export const adminMenuItems: AdminMenuItem[] = [
       { id: "plannings", label: "Planungs-Templates", icon: Layout },
       { id: "emails", label: "E-Mail-Vorlagen", icon: Newspaper },
       { id: "event-emails", label: "Veranstaltungs-Mails", icon: Mail },
+      { id: "sender-information", label: "Absenderangaben (DIN 5008)", icon: Mail },
 
     ],
   },
@@ -190,11 +191,6 @@ export const adminMenuItems: AdminMenuItem[] = [
   },
   { id: "finance", label: "Kosten & Budget", icon: CreditCard, children: [
     { id: "expense", label: "Kostenmanagement", icon: CreditCard },
-  ] },
-  { id: "personal", label: "Persönliche Einstellungen", icon: Users2, children: [
-    { id: "matrix", label: "Meine Matrix-Verbindung", icon: MessageSquare },
-    { id: "archiving", label: "Meine Archivierungsregeln", icon: Archive },
-    { id: "celebrations", label: "Meine Erfolgsanimation", icon: Sparkles },
   ] },
 
 

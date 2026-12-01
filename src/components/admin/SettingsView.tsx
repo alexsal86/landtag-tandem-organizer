@@ -7,7 +7,12 @@ import { Monitor, Moon, Sun, Bell, Shield, Globe, User, Save, Volume2, Calendar,
 import { NotificationSettings } from "@/components/notifications/NotificationSettings";
 import { ExternalCalendarSettings } from "@/features/calendar/components/ExternalCalendarSettings";
 import { TwoFactorSettings } from "./TwoFactorSettings";
-import { SenderInformationManager } from "@/components/administration/SenderInformationManager";
+import { SidebarPreferencesCard } from "@/components/settings/SidebarPreferencesCard";
+import { AppointmentFocusPreferencesCard } from "@/components/settings/AppointmentFocusPreferencesCard";
+import { CelebrationSettingsCard } from "@/components/administration/CelebrationSettingsCard";
+import { MatrixSettings } from "./MatrixSettings";
+import { DecisionArchiveSettings } from "@/components/administration/DecisionArchiveSettings";
+import { ActiveSessionsCard } from "@/components/account/ActiveSessionsCard";
 import { AutoStatusDetection } from "@/components/status/AutoStatusDetection";
 import { useMyWorkSettings, BadgeDisplayMode } from "@/hooks/useMyWorkSettings";
 import { debugConsole } from "@/utils/debugConsole";
@@ -33,7 +38,7 @@ export function SettingsView(): React.JSX.Element {
   const { theme, setTheme } = useTheme();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { isAdminClaim, role } = useResolvedUserRole();
+  const { role } = useResolvedUserRole();
   
   const [notifications, setNotifications] = useState<boolean>(true);
   const [emailAlerts, setEmailAlerts] = useState<boolean>(false);
@@ -118,11 +123,6 @@ export function SettingsView(): React.JSX.Element {
     }
   };
 
-  const handleSaveSettings = (): void => {
-    notify.success("Einstellungen gespeichert", {
-      description: "Ihre Einstellungen wurden erfolgreich gespeichert."
-});
-  };
 
   const themeOptions = [
     { value: "light", label: "Hell", icon: Sun },
@@ -339,62 +339,27 @@ export function SettingsView(): React.JSX.Element {
           <TwoFactorSettings />
         </div>
 
-        {/* Additional Settings Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
-          {/* Privacy & Security */}
+        <div className="mt-6">
           <Card className="bg-card shadow-card border-border">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Shield className="h-5 w-5" />
-                Datenschutz & Sicherheit
-              </CardTitle>
-              <CardDescription>
-                Verwalten Sie Ihre Datenschutz- und Sicherheitseinstellungen
-              </CardDescription>
+              <CardTitle className="flex items-center gap-2"><Shield className="h-5 w-5" />Passwort</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-3">
-              <Button 
-                variant="outline" 
-                className="w-full justify-start"
-                onClick={() => setPasswordDialogOpen(true)}
-              >
-                <Shield className="h-4 w-4 mr-2" />
-                Passwort ändern
-              </Button>
-              <Button variant="outline" className="w-full justify-start">
-                <Shield className="h-4 w-4 mr-2" />
-                Datenschutzeinstellungen
-              </Button>
-            </CardContent>
-          </Card>
-
-          {/* Data Management */}
-          <Card className="bg-card shadow-card border-border">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Save className="h-5 w-5" />
-                Datenverwaltung
-              </CardTitle>
-              <CardDescription>
-                Verwalten Sie Ihre Daten und Backups
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <Button variant="outline" className="w-full justify-start">
-                <Save className="h-4 w-4 mr-2" />
-                Daten exportieren
-              </Button>
-              <Button variant="outline" className="w-full justify-start">
-                <Save className="h-4 w-4 mr-2" />
-                Backup erstellen
-              </Button>
-              <Button variant="destructive" className="w-full justify-start">
-                <Save className="h-4 w-4 mr-2" />
-                Alle Daten löschen
+            <CardContent>
+              <Button variant="outline" className="w-full justify-start" onClick={() => setPasswordDialogOpen(true)}>
+                <Shield className="h-4 w-4 mr-2" />Passwort ändern
               </Button>
             </CardContent>
           </Card>
         </div>
+
+        <div className="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <SidebarPreferencesCard />
+          <AppointmentFocusPreferencesCard />
+        </div>
+        <div className="mt-6"><CelebrationSettingsCard /></div>
+        <div className="mt-6"><MatrixSettings /></div>
+        <div className="mt-6"><DecisionArchiveSettings /></div>
+        <div className="mt-6"><ActiveSessionsCard /></div>
 
         {/* Password Change Dialog */}
         <Dialog open={passwordDialogOpen} onOpenChange={setPasswordDialogOpen}>
@@ -480,33 +445,6 @@ export function SettingsView(): React.JSX.Element {
           </Card>
         </div>
         
-        {/* Sender Information Settings - Admin Only */}
-                  {isAdminClaim && (
-          <div className="mt-6">
-            <Card className="bg-card shadow-card border-border">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Mail className="h-5 w-5" />
-                  Absender-Einstellungen
-                </CardTitle>
-                <CardDescription>
-                  Verwalten Sie E-Mail-Absender-Konfigurationen
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <SenderInformationManager />
-              </CardContent>
-            </Card>
-          </div>
-        )}
-        
-        {/* Save Button */}
-        <div className="mt-8 flex justify-end">
-          <Button onClick={handleSaveSettings} className="gap-2">
-            <Save className="h-4 w-4" />
-            Einstellungen speichern
-          </Button>
-        </div>
       </div>
     </div>
   );

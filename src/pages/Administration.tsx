@@ -72,6 +72,7 @@ const PlanningTemplateManager = lazy(() => import("@/components/administration/P
 const UserRolesManager = lazy(() => import("@/components/administration/UserRolesManager").then(module => ({ default: module.UserRolesManager })));
 const OfficeSocialMediaSettings = lazy(() => import("@/components/administration/OfficeSocialMediaSettings").then(module => ({ default: module.OfficeSocialMediaSettings })));
 const CelebrationSettingsCard = lazy(() => import("@/components/administration/CelebrationSettingsCard").then(module => ({ default: module.CelebrationSettingsCard })));
+const SenderInformationManager = lazy(() => import("@/components/administration/SenderInformationManager").then(module => ({ default: module.SenderInformationManager })));
 const SelftestView = lazy(() => import("@/features/selftest/components/SelftestView").then(module => ({ default: module.SelftestView })));
 const TestDataView = lazy(() => import("@/features/test-data/TestDataView").then(module => ({ default: module.TestDataView })));
 const PerformanceDashboard = lazy(() => import("@/components/administration/PerformanceDashboard").then(module => ({ default: module.PerformanceDashboard })));
@@ -383,6 +384,7 @@ export default function Administration(): React.JSX.Element | null {
               <EventEmailTemplateManager />
             </div>
           );
+        case "sender-information": return <SenderInformationManager />;
         case "celebrations":
           return <CelebrationSettingsCard />;
         default: return null;
