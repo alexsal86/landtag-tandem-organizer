@@ -322,8 +322,8 @@ export function useAppointmentPreparation(preparationId: string | undefined) {
       if (updates.archived_at !== undefined) updatePayload.archived_at = updates.archived_at;
       if (updates.template_id !== undefined) updatePayload.template_id = updates.template_id;
       if (updates.appointment_id) updatePayload.appointment_id = updates.appointment_id;
-      if (updates.preparation_data !== undefined) updatePayload.preparation_data = asJson(updates.preparation_data);
-      if (updates.checklist_items !== undefined) updatePayload.checklist_items = asJson(updates.checklist_items);
+      if (updates.preparation_data !== undefined) updatePayload.preparation_data = asJson(updates.preparation_data) ?? {};
+      if (updates.checklist_items !== undefined) updatePayload.checklist_items = asJson(updates.checklist_items) ?? [];
       if (updates.shared_with !== undefined) updatePayload.shared_with = updates.shared_with ?? [];
 
       // Optimistic local update — no refetch
