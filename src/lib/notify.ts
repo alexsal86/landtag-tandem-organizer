@@ -121,7 +121,7 @@ const show = (
 ): string | number => {
   const {
     category, persistent, priority, sensitive, progress: rawProgress, allowWhileEditing,
-    quickActions: rawQuickActions, onQuickActionSettled, ...rest
+    quickActions: rawQuickActions, onQuickActionSettled, cancel: rawCancel, ...rest
   } = options ?? {};
   // Ruhiger Kontext: ungespeicherte Änderungen im Editor oder Dialog halten
   // normale Erfolge zurück. Fehler, Konflikte, Warnungen und Dringendes sind
@@ -144,6 +144,10 @@ const show = (
     ? sanitizeToastErrorDescription(rawDescription)
     : rawDescription;
   const action = redacted ? undefined : rest.action;
+  // Geschützte Hinweise verraten auch über Kategorie, zweite Handlung oder
+  // Sofort-Aktionen nichts: Es bleibt beim neutralen Text ohne Bedienelemente.
+  const displayCategory = redacted ? undefined : category;
+  const cancel = redacted ? undefined : rawCancel;
 
   const duration =
     kind === "loading"
@@ -160,7 +164,7 @@ const show = (
 
   const classes = [
     rest.className,
-    category ? toastCategoryClassName(category) : "",
+    displayCategory ? toastCategoryClassName(displayCategory) : "",
     // Die typisierten Toasts erhalten ihre Klasse zentral im Toaster; nur eine
     // erzwungene Ebene (dringend) bringt sie selbst mit.
     forcedSeverity ? toastSeverityClassName(forcedSeverity) : "",
@@ -179,8 +183,8 @@ const show = (
   // Bedeutung und Fachbereich gehen als versteckter Vorsatz an die Vorlesehilfe;
   // sichtbar bleibt die ruhige Karte unverändert, bei vertraulichem Inhalt
   // ersetzt der neutrale Text den eigentlichen Auszug.
-  const displayedBody = category
-    ? createElement(ToastCategoryHeading, { category, children: messageText })
+  const displayedBody = displayCategory
+    ? createElement(ToastCategoryHeading, { category: displayCategory, children: messageText })
     : messageText;
 
   // Ein laufender Vorgang zeigt seinen Fortschritt in derselben Karte. Der
@@ -213,11 +217,12 @@ const show = (
     : body;
 
   const id = !classes && !icon
-    ? toastFns[kind](content, { ...rest, description: descriptionText, action, duration })
+    ? toastFns[kind](content, { ...rest, description: descriptionText, action, cancel, duration })
     : toastFns[kind](content, {
         ...rest,
         description: descriptionText,
         action,
+        cancel,
         duration,
         className: classes || undefined,
         icon,

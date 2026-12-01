@@ -97,3 +97,29 @@ export const shouldRedactToast = ({
 
 /** Neutrale Beschreibung ersetzt jeden Auszug; bewusst ohne Details. */
 export const REDACTED_TOAST_DESCRIPTION = "Details stehen in der Benachrichtigungszentrale.";
+
+export interface ToastShortcutLike {
+  key?: string;
+  code?: string;
+  ctrlKey?: boolean;
+  metaKey?: boolean;
+  altKey?: boolean;
+  shiftKey?: boolean;
+  repeat?: boolean;
+  isComposing?: boolean;
+  defaultPrevented?: boolean;
+}
+
+/**
+ * Tastenkürzel für den manuellen Präsentationsschutz: Strg/Cmd + Alt + P.
+ * Es funktioniert auf jeder Seite und in Eingabefeldern, weil eine
+ * Bildschirmfreigabe keine Zeit für Navigation lässt.
+ */
+export const isPresentationShieldShortcut = (event: ToastShortcutLike): boolean =>
+  !event.defaultPrevented &&
+  event.repeat !== true &&
+  event.isComposing !== true &&
+  !event.shiftKey &&
+  (event.metaKey === true || event.ctrlKey === true) &&
+  event.altKey === true &&
+  (event.code === "KeyP" || (event.key ?? "").toLowerCase() === "p");

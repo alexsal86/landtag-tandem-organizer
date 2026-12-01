@@ -88,7 +88,14 @@ const Toaster = ({ ...props }: ToasterProps) => {
     }
     const context = getToastPrivacyContext()
     if (context.windowFocused && !context.fullscreen) return
-    takeSensitiveToastIds().forEach((id: string | number) => toast.dismiss(id))
+    const sensitiveIds = takeSensitiveToastIds()
+    // Vollbild ist eine Präsentation: Alles Sichtbare verschwindet sofort, damit
+    // kein bereits gezeigter Inhalt in die Freigabe hineinragt.
+    if (context.fullscreen) {
+      toast.dismiss()
+      return
+    }
+    sensitiveIds.forEach((id: string | number) => toast.dismiss(id))
   }, [privacySignal, preferences.presentationMode])
 
   // Ein unsichtbarer Tab soll nicht unterbrechen; dringende Meldungen bleiben

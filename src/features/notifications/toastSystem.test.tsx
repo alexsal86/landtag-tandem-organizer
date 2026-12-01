@@ -560,13 +560,44 @@ describe("Gerenderte Toasts", () => {
         description: "Vertraulicher Auszug",
         duration: 60000,
         action: { label: "Öffnen", onClick: () => undefined },
+        cancel: { label: "In der Zentrale", onClick: () => undefined },
+        quickActions: [{
+          id: "quick-1",
+          label: "Erledigt",
+          successMessage: "Erledigt",
+          run: async () => undefined,
+        }],
         sensitive: true,
       });
     });
     await waitFor(() => expect(screen.getByText("Vertrauliche Meldung")).toBeInTheDocument());
     expect(screen.queryByText("Fall Müller")).not.toBeInTheDocument();
     expect(screen.queryByText("Vertraulicher Auszug")).not.toBeInTheDocument();
+    // Auch Kategorie, Zweitaktion und Sofort-Aktionen verraten nichts.
+    expect(document.querySelector(".toast-category-cases")).toBeNull();
     expect(screen.queryByRole("button", { name: "Öffnen" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "In der Zentrale" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Erledigt" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Schnellaktionen" })).not.toBeInTheDocument();
+  });
+
+  it("entfernt sichtbare vertrauliche Toasts beim Aktivieren des Präsentationsmodus", async () => {
+    const { rerender } = renderToaster();
+    await act(async () => {
+      notify.info("Fall Müller", {
+        id: "dismiss-secret",
+        duration: 60000,
+        sensitive: true,
+      });
+    });
+    await waitFor(() => expect(visibleToasts().length).toBe(1));
+
+    displayState.value = { ...displayState.value, presentationMode: true };
+    await act(async () => {
+      rerender(<><Toaster /></>);
+    });
+
+    await waitFor(() => expect(visibleToasts().length).toBe(0));
   });
 
   it("begrenzt Fortschrittswerte auf 0 bis 100 und rundet sie", () => {

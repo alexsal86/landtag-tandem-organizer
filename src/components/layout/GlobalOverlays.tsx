@@ -3,6 +3,7 @@ import { lazyWithRetry } from "@/lib/lazyWithRetry";
 import { OPEN_GLOBAL_QUICK_NOTE } from "@/features/quick-notes/globalCapture";
 
 import { GlobalSearchCommand } from "@/components/search/GlobalSearchCommand";
+import { PresentationShield } from "@/features/notifications/PresentationShield";
 
 const GlobalQuickNoteDialog = lazyWithRetry(() =>
   import("@/components/search/GlobalQuickNoteDialog").then((m) => ({
@@ -62,6 +63,7 @@ export const GlobalOverlays = () => {
       {quickNoteOpen && <GlobalQuickNoteDialog open onOpenChange={setQuickNoteOpen} />}
       <GlobalDaySlipPanel />
       <AppointmentRequestHost />
+      <PresentationShield />
     </>
   );
 };

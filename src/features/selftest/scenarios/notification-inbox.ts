@@ -48,6 +48,7 @@ import {
 import {
   belongsToCurrentToastContext, type ToastContextSnapshot,
 } from "@/features/notifications/toastSession";
+import { isPresentationShieldShortcut } from "@/features/notifications/toastPrivacy";
 import {
   deliberateMuteReason, isDeliberateMuteReason, pushHandoverKey, suppressesPush,
   type PushHandoverPayload,
@@ -522,6 +523,12 @@ export const notificationInboxScenario: TestScenario = {
           alwaysKeepsOrdinary: !shouldRedactToast({ sensitive: false, settings: settings({ mode: "always" }), context: context() }),
           offDisablesProtection: !shouldRedactToast({ sensitive: true, settings: settings({ mode: "off" }), context: context({ windowFocused: false }) }),
           presentationMasksEverything: shouldRedactToast({ sensitive: false, settings: settings({ mode: "off", presentationMode: true }), context: context() }),
+          manualShieldMasksFocusedToast: shouldRedactToast({ sensitive: false, settings: settings({ presentationMode: true }), context: context() }),
+          manualShieldEndsCleanly: !shouldRedactToast({ sensitive: true, settings: settings({ presentationMode: false }), context: context() }),
+          shortcutWorksEverywhere: isPresentationShieldShortcut({ key: "p", code: "KeyP", ctrlKey: true, altKey: true })
+            && isPresentationShieldShortcut({ key: "p", code: "KeyP", metaKey: true, altKey: true }),
+          shortcutIgnoresTypingAndShift: !isPresentationShieldShortcut({ key: "p" })
+            && !isPresentationShieldShortcut({ code: "KeyP", ctrlKey: true, altKey: true, shiftKey: true }),
           placeholderWithoutContent: REDACTED_TOAST_MESSAGE === "Vertrauliche Meldung",
         };
         const ok = Object.values(checks).every(Boolean);
