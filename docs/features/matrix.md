@@ -11,7 +11,7 @@ Die Spalten zählen **zugeordnete** Prüfungen, nicht bestandene Läufe. „Erge
 | `privacy.local-data` | arbeitsbereich | sicherheit | implementiert | UI | Unit-Test | bestanden | 1 | 10 | 0 | 0 | ja |
 | `mywork.dashboard.today-priorities` | arbeitsbereich | fachlich | implementiert | rollenabhängig | Selbsttest | nicht-ausgefuehrt | 6 | 7 | 0 | 0 | ja |
 | `mywork.tabs` | arbeitsbereich | fachlich | implementiert | UI | kein Test | nicht-ausgefuehrt | 0 | 0 | 0 | 0 | nein |
-| `mywork.dashboard` | arbeitsbereich | fachlich | implementiert | rollenabhängig | Selbsttest | nicht-ausgefuehrt | 3 | 1 | 0 | 0 | ja |
+| `mywork.dashboard` | arbeitsbereich | fachlich | implementiert | rollenabhängig | Selbsttest | nicht-ausgefuehrt | 3 | 2 | 0 | 0 | ja |
 | `mywork.quick-access` | arbeitsbereich | fachlich | implementiert | UI | Integrationstest | bestanden | 0 | 0 | 1 | 0 | nein |
 | `mobile.app` | arbeitsbereich | fachlich | teilweise | ohne Einbindung | kein Test | nicht-ausgefuehrt | 0 | 0 | 0 | 0 | ja |
 | `mywork.personal-sidebar` | arbeitsbereich | technisch | implementiert | UI | Integrationstest | bestanden | 0 | 1 | 1 | 0 | nein |
@@ -182,7 +182,9 @@ Die Spalten zählen **zugeordnete** Prüfungen, nicht bestandene Läufe. „Erge
 | `integration.ai-suggestions` | schnittstellen | integration | implementiert | rollenabhängig | kein Test | nicht-ausgefuehrt | 0 | 0 | 0 | 0 | nein |
 | `integration.transcription` | schnittstellen | integration | implementiert | rollenabhängig | kein Test | nicht-ausgefuehrt | 0 | 0 | 0 | 0 | nein |
 | `integration.unsplash` | schnittstellen | integration | implementiert | UI | kein Test | nicht-ausgefuehrt | 0 | 0 | 0 | 0 | nein |
+| `appointments.travel-weather-suggestions` | termine | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 3 | 0 | 0 | nein |
 | `appointments.briefing-live` | termine | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | nein |
+| `appointments.feedback-drafts` | termine | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 3 | 0 | 0 | nein |
 | `appointments.briefing` | termine | fachlich | implementiert | rollenabhängig | Selbsttest | nicht-ausgefuehrt | 2 | 3 | 0 | 0 | ja |
 | `appointments.focus-templates` | termine | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 1 | 0 | 0 | nein |
 | `appointments.jour-fixe` | termine | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | ja |

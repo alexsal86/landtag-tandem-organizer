@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { DeputyFocusEditor } from "@/features/appointments/components/DashboardFocusContentFields";
+import { useTravelEstimate } from "@/features/appointments/components/useTravelEstimate";
 import { focusSettingsColumns, type DashboardFocusContent } from "@/features/appointments/dashboardFocus";
 import { focusSuggestions } from "@/features/appointments/focusSuggestions";
 import { useFocusSuggestionSources } from "@/features/appointments/components/useFocusSuggestionSources";
@@ -87,9 +88,11 @@ export function AppointmentDetailsSidebar({
     open && isEditing && appointment && !appointment.id.startsWith("external-") ? appointment.id : null,
   );
   const focusValues = { ...focusSettings.data, ...focusEdits };
+  const focusTravel = useTravelEstimate(open && isEditing ? appointment?.location : null);
   const focusProposals = focusSuggestions({
     linkedContacts: focusSuggestionSources.contacts,
     preparation: focusSuggestionSources.preparation,
+    travelEstimate: focusTravel.estimate,
     current: {
       dashboard_contact_id: focusValues.dashboard_contact_id ?? null,
       dashboard_contribution: focusValues.dashboard_contribution ?? null,

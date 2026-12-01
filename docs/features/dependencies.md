@@ -173,6 +173,8 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `appointments.briefing` | `tasks.create` |
 | `appointments.briefing` | `integration.ai-suggestions` |
 | `appointments.focus-templates` | `appointments.briefing` |
+| `appointments.feedback-drafts` | `appointments.briefing` |
+| `appointments.travel-weather-suggestions` | `appointments.briefing` |
 | `appointments.briefing-live` | `appointments.briefing` |
 | `appointments.briefing-live` | `integration.transcription` |
 | `appointments.debrief` | `appointments.briefing` |
@@ -451,6 +453,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `profiles` | arbeitsbereich, aufgaben, entscheidungen, verwaltung, wissen |
 | `appointment_preparations` | arbeitsbereich, schnittstellen, termine, verwaltung |
 | `meetings` | entscheidungen, organisation, termine, verwaltung |
+| `sender_information` | arbeitsbereich, dokumente, termine, verwaltung |
 | `social_content_items` | arbeitsbereich, entscheidungen, kommunikation, verwaltung |
 | `task_decisions` | aufgaben, entscheidungen, verwaltung, vorgaenge |
 | `annual_task_completions` | aufgaben, automation, mitarbeit |
@@ -468,7 +471,6 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `regions` | kontakte, mitarbeit, organisation |
 | `routine_package_runs` | aufgaben, automation, mitarbeit |
 | `routine_package_steps` | aufgaben, automation, mitarbeit |
-| `sender_information` | arbeitsbereich, dokumente, verwaltung |
 | `task_decision_participants` | aufgaben, entscheidungen, verwaltung |
 | `topic_module_settings` | organisation, vorgaenge, wissen |
 | `appointment_categories` | termine, verwaltung |
@@ -481,6 +483,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `case_item_topics` | organisation, vorgaenge |
 | `committees` | mitarbeit, organisation |
 | `contact_activities` | kontakte, verwaltung |
+| `contact_briefing_memory` | kontakte, termine |
 | `dashboard_decision_nudges` | aufgaben, entscheidungen |
 | `document_categories` | dokumente, verwaltung |
 | `document_contacts` | dokumente, kontakte |

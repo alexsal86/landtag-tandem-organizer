@@ -3,6 +3,10 @@ import { berlinClock, berlinDaysSince, berlinWeekdayShortDate } from "@/utils/be
 export const debriefSources = ["phone", "present", "message", "documents"] as const;
 export type DebriefSource = typeof debriefSources[number];
 
+export function debriefPersonLabel(name?: string | null) {
+  return name?.trim() || "Abgeordneter";
+}
+
 export function debriefSourceLabel(source: DebriefSource, deputy?: string | null) {
   const name = deputy?.trim().split(/\s+/)[0] || "dem Abgeordneten";
   return { phone: `Telefonat mit ${name}`, present: "Vor Ort dabei",

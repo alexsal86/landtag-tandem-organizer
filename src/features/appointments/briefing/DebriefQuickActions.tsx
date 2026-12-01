@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useTenant } from "@/hooks/useTenant";
 import { notify } from "@/lib/notify";
-import { debriefTopic, promiseTask } from "./debriefActions";
+import { debriefTopic, promiseMemory, promiseTask } from "./debriefActions";
 
 interface Props { appointmentId: string; title: string; debrief: string; preparationId?: string | null }
 interface ContactOption { id: string; name: string }
@@ -20,6 +20,7 @@ export function DebriefQuickActions({ appointmentId, title, debrief, preparation
   const [promise, setPromise] = useState("");
   const [due, setDue] = useState("");
   const [insight, setInsight] = useState("");
+  const [rememberPromise, setRememberPromise] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
 
   useEffect(() => {
@@ -51,8 +52,23 @@ export function DebriefQuickActions({ appointmentId, title, debrief, preparation
       _appointment_id: appointmentId, _title: task.title, _description: task.description,
       _due: due ? new Date(`${due}T12:00:00`).toISOString() : undefined, _priority: "high",
     });
+    if (error) {
+      setBusy(null);
+      return notify.error("Zusage konnte nicht gespeichert werden.");
+    }
+    const memory = promiseMemory(promise, due, contactName);
+    if (rememberPromise && contactId && memory && currentTenant && user) {
+      const { error: memoryError } = await supabase.from("contact_briefing_memory").insert({
+        tenant_id: currentTenant.id, contact_id: contactId, ...memory,
+        source_preparation_id: preparationId ?? null, source_appointment_id: appointmentId,
+        pinned_by: user.id,
+      });
+      setBusy(null);
+      if (memoryError) return notify.error("Aufgabe angelegt, aber nicht beim Kontakt gemerkt.");
+      setPromise(""); setDue("");
+      return notify.success("Zusage als Aufgabe angelegt und beim Kontakt gemerkt.");
+    }
     setBusy(null);
-    if (error) return notify.error("Zusage konnte nicht gespeichert werden.");
     setPromise(""); setDue("");
     notify.success("Zusage als Aufgabe angelegt – sie liegt jetzt bei dir.");
   };
@@ -62,7 +78,8 @@ export function DebriefQuickActions({ appointmentId, title, debrief, preparation
     setBusy("insight");
     const { error } = await supabase.from("contact_briefing_memory").insert({
       tenant_id: currentTenant.id, contact_id: contactId, kind: "role_note", content: insight.trim(),
-      source_preparation_id: preparationId ?? null, pinned_by: user?.id ?? null,
+      source_preparation_id: preparationId ?? null, source_appointment_id: appointmentId,
+      pinned_by: user?.id ?? null,
     });
     setBusy(null);
     if (error) return notify.error("Erkenntnis konnte nicht gespeichert werden.");
@@ -79,6 +96,10 @@ export function DebriefQuickActions({ appointmentId, title, debrief, preparation
         <Input type="date" className="w-40" value={due} onChange={(e) => setDue(e.target.value)} aria-label="Frist der Zusage" />
         <Button size="sm" onClick={() => void savePromise()} disabled={busy !== null || !promise.trim()}>Zusage festhalten</Button>
       </div>
+      {contactId && <label className="flex items-center gap-2 text-sm text-muted-foreground">
+        <input type="checkbox" checked={rememberPromise} onChange={event => setRememberPromise(event.target.checked)} />
+        Zusage zusätzlich im Kontaktgedächtnis merken
+      </label>}
       {contacts.length > 0 ? (
         <div className="space-y-2">
           <div className="flex items-center gap-2 text-sm">

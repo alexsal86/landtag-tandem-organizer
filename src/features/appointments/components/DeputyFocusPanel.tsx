@@ -9,6 +9,7 @@ import {
 import { focusSuggestions } from "@/features/appointments/focusSuggestions";
 import { briefingStatements } from "@/features/appointments/briefingKeyPoints";
 import { useFocusSuggestionSources } from "./useFocusSuggestionSources";
+import { useTravelEstimate } from "./useTravelEstimate";
 import { DeputyFocusEditor } from "./DashboardFocusContentFields";
 import type { FocusPreviewAppointment } from "./DeputyFocusPreview";
 
@@ -71,10 +72,12 @@ export function DeputyFocusPanel({ appointmentId, className }: { appointmentId: 
 
   const patch = deputyFocusPatch(baseline, draft);
   const dirty = Object.keys(patch).length > 0;
+  const travel = useTravelEstimate(query.data?.appointment.location);
   const suggestions = focusSuggestions({
     linkedContacts: suggestionSources.contacts,
     preparation: suggestionSources.preparation,
     current: draft,
+    travelEstimate: travel.estimate,
   });
 
   const save = async () => {

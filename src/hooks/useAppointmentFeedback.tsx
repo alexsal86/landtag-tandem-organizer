@@ -22,6 +22,8 @@ export interface AppointmentWithFeedback {
   user_id: string;
   tenant_id: string;
   event_type: 'appointment' | 'external_event';
+  /** Person, deren Rückmeldung erwartet wird – für eindeutige Erinnerungen. */
+  deputy_name?: string | null;
   feedback: {
     id: string;
     feedback_status: 'pending' | 'completed' | 'skipped';
@@ -272,16 +274,31 @@ export const useAppointmentFeedback = () => {
     refetchOnWindowFocus: false,
   });
 
+  // Eindeutige Erinnerungen: die erwartete Person einmal laden und mitgeben.
+  const { data: deputyName } = useQuery({
+    queryKey: ['office-feedback-deputy-name', user?.id, currentTenant?.id],
+    enabled: !!user?.id && !!currentTenant?.id,
+    staleTime: STALE_TIME.LIST_WITH_REALTIME,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('profiles').select('display_name')
+        .eq('user_id', user!.id).eq('tenant_id', currentTenant!.id).limit(1).maybeSingle();
+      if (error) throw error;
+      return data?.display_name?.trim() || null;
+    },
+  });
+
   // Kombiniere und sortiere alle Events
   const allEvents = React.useMemo(() => {
     const combined = [
       ...(appointments || []),
       ...(externalEvents || [])
     ];
-    return combined.sort((a, b) => 
-      new Date(b.start_time).getTime() - new Date(a.start_time).getTime()
-    );
-  }, [appointments, externalEvents]);
+    return combined
+      .map(event => ({ ...event, deputy_name: deputyName ?? null }))
+      .sort((a, b) => 
+        new Date(b.start_time).getTime() - new Date(a.start_time).getTime()
+      );
+  }, [appointments, externalEvents, deputyName]);
 
   // Lade Preparations für interne Termine
   const appointmentIds = React.useMemo(() => {

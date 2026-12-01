@@ -54,7 +54,7 @@
       "id": "calendar.create-appointment",
       "subarea": "Kalender",
       "name": "Termin anlegen",
-      "description": "Legt Termine mit Zeitraum, Ort, Kategorie, Kontakten, Gästen und Vorbereitungsbezug an. Beim Anlegen und Bearbeiten lässt sich eine Ansprechperson für die ausführliche Dashboard-Darstellung hinterlegen. Ohne Auswahl gilt das eigene Büro. Beim Anlegen und Bearbeiten stehen Beitragstyp, Dauer, Dresscode und bis zu fünf einzeln markierbare Stichpunkte für das Dashboard zur Verfügung. Der gemeinsame optionale Editor „Für den Abgeordneten“ bündelt Darstellung, Fahrtzeit, Beitrag mit Dauer, Dresscode, Stichpunkte und Ansprechperson; er steht außer in Terminanlage und Kalenderbearbeitung auch im Kurz- und Langbriefing und schreibt ausschließlich die Dashboard-Spalten des Termins, ohne einen zusätzlichen Datensatz. Der Editor schlägt Ansprechperson aus verknüpften Kontakten, Beitrag und Redezeit aus eindeutigen Programmpunkten sowie die Fahrtzeit aus vorhandenen Logistikdaten vor; jeder Vorschlag nennt seine Quelle und wird nur auf ausdrückliche Auswahl übernommen, ausgefüllte Angaben bleiben unverändert.",
+      "description": "Legt Termine mit Zeitraum, Ort, Kategorie, Kontakten, Gästen und Vorbereitungsbezug an. Beim Anlegen und Bearbeiten lässt sich eine Ansprechperson für die ausführliche Dashboard-Darstellung hinterlegen. Ohne Auswahl gilt das eigene Büro. Beim Anlegen und Bearbeiten stehen Beitragstyp, Dauer, Dresscode und bis zu fünf einzeln markierbare Stichpunkte für das Dashboard zur Verfügung. Der gemeinsame optionale Editor „Für den Abgeordneten“ bündelt Darstellung, Fahrtzeit, Beitrag mit Dauer, Dresscode, Stichpunkte und Ansprechperson; er steht außer in Terminanlage und Kalenderbearbeitung auch im Kurz- und Langbriefing und schreibt ausschließlich die Dashboard-Spalten des Termins, ohne einen zusätzlichen Datensatz. Der Editor schlägt Ansprechperson aus verknüpften Kontakten, Beitrag und Redezeit aus eindeutigen Programmpunkten sowie die Fahrtzeit aus vorhandenen Logistikdaten vor; jeder Vorschlag nennt seine Quelle und wird nur auf ausdrückliche Auswahl übernommen, ausgefüllte Angaben bleiben unverändert. Für bekannte Orte schätzt er die Fahrtzeit aus Ausgangsort und Zieladresse, kennzeichnet sie als Schätzung und lässt sie vor dem Speichern korrigieren; eine Angabe am Termin oder im Briefing hat Vorrang.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
@@ -321,7 +321,7 @@
       "id": "appointments.briefing",
       "subarea": "Briefings",
       "name": "Terminbriefing erstellen",
-      "description": "Erstellt Kurz-, 7-Phasen- und Live-Briefings auf einem gemeinsamen preparation_data-Datensatz, erzeugt Folgeaufgaben und zeigt zur Freigabe vorgelegte Briefings mit bevorstehendem Termin in „Beim Abgeordneten“; vergangene Termine verlangen keine Handlung mehr. Im Dashboard für Abgeordnete erscheint bei Terminen ohne Briefing-Auftrag kein Hinweis darauf, weder in „Als Nächstes“ noch in „Dein Tag“. Der gemeinsame Editor „Für den Abgeordneten“ steht im Kurz- und im Langbriefing (Phase Briefing-Freigabe) und schreibt ausschließlich die Dashboard-Spalten des Termins; der preparation_data-Datensatz bleibt dafür unverändert und es entsteht kein zusätzlicher Datensatz. Der Editor schlägt dort Ansprechperson, Beitrag, Redezeit und Fahrtzeit aus verknüpften Kontakten und dem Briefing vor und überschreibt keine manuellen Angaben. Im Kurz- und Langbriefing lassen sich bis zu fünf Aussagen für „Das Wichtigste“ markieren; gespeichert werden nur Referenzen auf die Briefing-Aussage, der Text wird erst mit der Freigabe aus dem Briefing aufgelöst. Der gemeinsame Editor zeigt eine Live-Vorschau der Karte „Als Nächstes“ aus den aktuellen Eingaben; sie rendert dieselbe Komponente und dieselbe Ableitung wie das Dashboard und speichert nichts vor dem Speichern der Ansicht. Mandantenbezogene Terminvorlagen liefern Beitrag, Redezeit, Dresscode, Darstellungsmodus und Abfahrtspuffer; übernommene Werte landen im Entwurf und bleiben vor dem Speichern änderbar.",
+      "description": "Erstellt Kurz-, 7-Phasen- und Live-Briefings auf einem gemeinsamen preparation_data-Datensatz, erzeugt Folgeaufgaben und zeigt zur Freigabe vorgelegte Briefings mit bevorstehendem Termin in „Beim Abgeordneten“; vergangene Termine verlangen keine Handlung mehr. Im Dashboard für Abgeordnete erscheint bei Terminen ohne Briefing-Auftrag kein Hinweis darauf, weder in „Als Nächstes“ noch in „Dein Tag“. Der gemeinsame Editor „Für den Abgeordneten“ steht im Kurz- und im Langbriefing (Phase Briefing-Freigabe) und schreibt ausschließlich die Dashboard-Spalten des Termins; der preparation_data-Datensatz bleibt dafür unverändert und es entsteht kein zusätzlicher Datensatz. Der Editor schlägt dort Ansprechperson, Beitrag, Redezeit und Fahrtzeit aus verknüpften Kontakten und dem Briefing vor und überschreibt keine manuellen Angaben. Ohne Fahrtzeitangabe im Termin oder Briefing schätzt er sie für bekannte Orte aus Ausgangs- und Zieladresse, kennzeichnet den Schätzwert und lässt ihn vor dem Speichern korrigieren. Im Kurz- und Langbriefing lassen sich bis zu fünf Aussagen für „Das Wichtigste“ markieren; gespeichert werden nur Referenzen auf die Briefing-Aussage, der Text wird erst mit der Freigabe aus dem Briefing aufgelöst. Der gemeinsame Editor zeigt eine Live-Vorschau der Karte „Als Nächstes“ aus den aktuellen Eingaben; sie rendert dieselbe Komponente und dieselbe Ableitung wie das Dashboard und speichert nichts vor dem Speichern der Ansicht. Mandantenbezogene Terminvorlagen liefern Beitrag, Redezeit, Dresscode, Darstellungsmodus und Abfahrtspuffer; übernommene Werte landen im Entwurf und bleiben vor dem Speichern änderbar.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
@@ -427,6 +427,105 @@
       ],
       "unitTests": [
         "src/features/appointments/focusTemplates.test.ts"
+      ],
+      "dependsOn": ["appointments.briefing"]
+    },
+    {
+      "id": "appointments.feedback-drafts",
+      "subarea": "Briefings",
+      "name": "Private Rückmeldungsentwürfe und verzahnte Nachbereitung",
+      "description": "Rückmeldungsentwürfe zum laufenden oder vergangenen Termin liegen privat pro Person in appointment_feedback_drafts (RLS nur Eigentümer, kein Admin- oder Bürozugriff) und werden über alle Geräte synchronisiert; lokal bleibt ein Puffer, der beim ersten Laden einmalig in die Datenbank übernommen wird. Erst „Ans Büro senden“ übermittelt den Text als Rückmeldung. Eine Zusage aus der Nachbereitung legt über create_briefing_follow_up_task eine Aufgabe an und kann im selben Schritt als Kontaktgedächtnis-Eintrag (role_note) mit Terminbezug gespeichert werden; Erkenntnisse tragen ebenfalls den Terminbezug. Nachbereitung und Erinnerungen nennen die erwartete Person ausdrücklich („Rückmeldung von …“), statt nur den Termin zu zeigen.",
+      "category": "fachlich",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "ui",
+      "coverage": "selftest",
+      "testResult": "nicht-ausgefuehrt",
+      "evidence": [
+        "src/features/appointments/briefing/feedbackDraftStore.ts",
+        "src/features/appointments/briefing/useOfficeFeedbackDrafts.ts",
+        "src/features/appointments/briefing/debriefActions.ts",
+        "src/features/appointments/briefing/officeDebriefInbox.ts",
+        "src/features/selftest/scenarios/appointment-briefing-lifecycle.ts"
+      ],
+      "routes": [
+        "/mywork",
+        "/appointment-preparation/:id"
+      ],
+      "components": [
+        "src/components/my-work/RunningAppointmentFeedback.tsx",
+        "src/features/appointments/briefing/OfficeFeedbackCard.tsx",
+        "src/features/appointments/briefing/OfficeDebriefInboxCard.tsx",
+        "src/features/appointments/briefing/DebriefQuickActions.tsx"
+      ],
+      "hooks": [
+        "src/features/appointments/briefing/useOfficeFeedbackDrafts.ts"
+      ],
+      "tables": [
+        "appointment_feedback_drafts",
+        "appointment_feedback",
+        "contact_briefing_memory",
+        "tasks"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter"
+      ],
+      "scenarios": [
+        "appointment-briefing-lifecycle"
+      ],
+      "unitTests": [
+        "src/features/appointments/briefing/feedbackDraftStore.test.ts",
+        "src/features/appointments/briefing/debriefActions.test.ts",
+        "src/features/appointments/briefing/officeDebriefInbox.test.ts"
+      ],
+      "dependsOn": ["appointments.briefing"]
+    },
+    {
+      "id": "appointments.travel-weather-suggestions",
+      "subarea": "Briefings",
+      "name": "Fahrtzeit-Schätzung und Wetterprognose",
+      "description": "Schätzt die Fahrtzeit für bekannte Orte (appointment_locations mit Adresse) aus dem Ausgangsort des Büros (Wahlkreis-, sonst Landtagsadresse aus sender_information) und der Zieladresse. Grundlage sind Luftlinie, ein Straßenfaktor und eine Durchschnittsgeschwindigkeit plus Grundzeit; das Ergebnis wird auf fünf Minuten aufgerundet und im Vorschlag ausdrücklich als Schätzung mit Entfernung und Quelle gekennzeichnet. Eine Fahrtzeit am Termin oder im Briefing hat Vorrang, manuelle Korrekturen bleiben jederzeit möglich; ohne Adresse oder Geokodierung entsteht kein Vorschlag. Das Wetter zeigt eine stündliche Prognose von Bright Sky für den Terminbeginn am aufgelösten Terminort; liegt der Termin in der Vergangenheit oder unmittelbar bevor, erscheint die aktuelle Messung, ohne Daten bleibt der Bereich leer.",
+      "category": "fachlich",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "ui",
+      "coverage": "selftest",
+      "testResult": "nicht-ausgefuehrt",
+      "evidence": [
+        "src/features/appointments/travelEstimate.ts",
+        "src/features/appointments/components/useTravelEstimate.ts",
+        "src/utils/dashboard/weatherApi.ts",
+        "src/features/selftest/scenarios/appointment-briefing-lifecycle.ts"
+      ],
+      "routes": [
+        "/calendar",
+        "/appointment-preparation/:id",
+        "/mywork"
+      ],
+      "components": [
+        "src/features/appointments/components/DashboardFocusContentFields.tsx",
+        "src/components/my-work/DeputyAppointmentDetails.tsx"
+      ],
+      "hooks": [
+        "src/features/appointments/components/useTravelEstimate.ts"
+      ],
+      "tables": [
+        "appointments",
+        "appointment_locations",
+        "sender_information"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter"
+      ],
+      "scenarios": [
+        "appointment-briefing-lifecycle"
+      ],
+      "unitTests": [
+        "src/features/appointments/travelEstimate.test.ts",
+        "src/features/appointments/focusSuggestions.test.ts",
+        "src/utils/dashboard/weatherApi.test.ts"
       ],
       "dependsOn": ["appointments.briefing"]
     },

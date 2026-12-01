@@ -6,7 +6,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 
 ## Funktionen je Rolle
 
-### `abgeordneter` — 207 Funktionen
+### `abgeordneter` — 209 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -152,6 +152,8 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `appointments.requests` — Terminanfrage stellen und entscheiden
 - `appointments.briefing` — Terminbriefing erstellen
 - `appointments.focus-templates` — Wiederverwendbare Terminvorlagen
+- `appointments.feedback-drafts` — Private Rückmeldungsentwürfe und verzahnte Nachbereitung
+- `appointments.travel-weather-suggestions` — Fahrtzeit-Schätzung und Wetterprognose
 - `appointments.briefing-live` — Live-Briefing und Nachbereitung
 - `appointments.debrief` — Nachbereitung und Büro-Feedback
 - `appointments.feedback` — Termin-Feedback erfassen
@@ -216,7 +218,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.global-question` — Globale Wissensfrage aus jedem Bereich
 - `knowledge.persons` — Wissenspersonen und Zuständigkeit
 
-### `bueroleitung` — 251 Funktionen
+### `bueroleitung` — 253 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -391,6 +393,8 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `appointments.requests` — Terminanfrage stellen und entscheiden
 - `appointments.briefing` — Terminbriefing erstellen
 - `appointments.focus-templates` — Wiederverwendbare Terminvorlagen
+- `appointments.feedback-drafts` — Private Rückmeldungsentwürfe und verzahnte Nachbereitung
+- `appointments.travel-weather-suggestions` — Fahrtzeit-Schätzung und Wetterprognose
 - `appointments.briefing-live` — Live-Briefing und Nachbereitung
 - `appointments.debrief` — Nachbereitung und Büro-Feedback
 - `appointments.feedback` — Termin-Feedback erfassen
@@ -470,7 +474,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.persons` — Wissenspersonen und Zuständigkeit
 - `knowledge.management` — Wissensverwaltung
 
-### `mitarbeiter` — 212 Funktionen
+### `mitarbeiter` — 214 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -623,6 +627,8 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `appointments.requests` — Terminanfrage stellen und entscheiden
 - `appointments.briefing` — Terminbriefing erstellen
 - `appointments.focus-templates` — Wiederverwendbare Terminvorlagen
+- `appointments.feedback-drafts` — Private Rückmeldungsentwürfe und verzahnte Nachbereitung
+- `appointments.travel-weather-suggestions` — Fahrtzeit-Schätzung und Wetterprognose
 - `appointments.briefing-live` — Live-Briefing und Nachbereitung
 - `appointments.debrief` — Nachbereitung und Büro-Feedback
 - `appointments.feedback` — Termin-Feedback erfassen
@@ -919,10 +925,12 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `appointments.briefing-live` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `appointments.debrief` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `superadmin` |
 | `appointments.feedback` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `system` |
+| `appointments.feedback-drafts` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `appointments.focus-templates` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `appointments.jour-fixe` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `appointments.preparation` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `appointments.requests` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
+| `appointments.travel-weather-suggestions` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `automation.annual-routines` | `admin`, `bueroleitung` |
 | `automation.calendar-schedule` | `system` |
 | `automation.conditions` | `system`, `admin` |

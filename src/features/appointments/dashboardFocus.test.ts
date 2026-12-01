@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  departureTime, deputyFocusPatch, normalizeDressCode, parseTravelMinutes, readManualTravelMinutes,
-  resolveDashboardKeyPoints, resolveFocusDressCode, resolveFocusTravel, visibleDashboardKeyPoints,
+  departureTime, deputyFocusPatch, focusCardState, normalizeDressCode, parseTravelMinutes,
+  pickFocusAppointment, readManualTravelMinutes, resolveDashboardKeyPoints, resolveFocusDressCode,
+  resolveFocusTravel, visibleDashboardKeyPoints,
 } from "./dashboardFocus";
 
 describe("Termin-Fokus: eine Datenquelle, eine Vorrangregel", () => {
@@ -66,6 +67,26 @@ describe("Termin-Fokus: eine Datenquelle, eine Vorrangregel", () => {
     expect(departureTime(start, 12)?.at.toISOString()).toBe("2026-11-25T13:13:00.000Z");
     expect(departureTime(start, null, "1 Std. 30 Min.")).toMatchObject({ travel: 90, source: "briefing" });
     expect(departureTime(start, null, "keine Angabe")).toBeNull();
+  });
+
+  it("zeigt bekannte Termindaten auch bei einem Ladefehler der Zusatzdaten", () => {
+    const base = { hasAppointment: true, hasTenant: true, pending: false, error: false };
+    expect(focusCardState(base)).toBe("ready");
+    expect(focusCardState({ ...base, error: true })).toBe("reduced");
+    expect(focusCardState({ ...base, pending: true })).toBe("loading");
+    expect(focusCardState({ ...base, pending: true, error: true })).toBe("loading");
+    expect(focusCardState({ ...base, hasAppointment: false })).toBe("hidden");
+    expect(focusCardState({ ...base, hasTenant: false })).toBe("hidden");
+  });
+
+  it("wählt auch externe Termine und blendet Ganztags-/Blocktermine aus", () => {
+    const now = new Date("2026-11-30T09:00:00Z");
+    const external = { id: "external-1", start_time: "2026-11-30T10:00:00Z", end_time: "2026-11-30T11:00:00Z", is_all_day: false };
+    const allDay = { ...external, id: "all-day", is_all_day: true, start_time: "2026-11-30T08:00:00Z" };
+    const blocked = { ...external, id: "blocked", category: "blocked", start_time: "2026-11-30T08:30:00Z" };
+    const focus = pickFocusAppointment([allDay, blocked, external], now);
+    expect(focus.appointment?.id).toBe("external-1");
+    expect(focus.running).toBe(false);
   });
 
   it("bewusst ausgeblendete Stichpunkte werden nicht ersetzt", () => {

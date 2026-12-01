@@ -52,6 +52,18 @@ describe("Vorschläge für den Abgeordneten-Editor", () => {
     expect(focusSuggestions({ preparation: { travel_time: "45 Minuten" }, current: { travel_minutes: 30 } })).toEqual([]);
   });
 
+  it("schätzt die Fahrtzeit für bekannte Orte aus dem Ausgangsort und kennzeichnet sie", () => {
+    const travelEstimate = { minutes: 35, distanceKm: 22.4, originLabel: "Büro", destinationLabel: "Stadthalle" };
+    expect(focusSuggestions({ travelEstimate })).toEqual([{
+      target: "travel_minutes", value: 35, title: "Fahrtzeit", display: "35 Min. (Schätzung)",
+      source: "Schätzung aus Luftlinie Büro → Stadthalle: ca. 22.4 km, 35 Min. inkl. Puffer – keine Route.",
+      estimated: true,
+    }]);
+    // Briefing-Angabe und manueller Wert haben Vorrang vor der Schätzung.
+    expect(focusSuggestions({ preparation: { travel_time: "45 Minuten" }, travelEstimate })).toHaveLength(1);
+    expect(focusSuggestions({ travelEstimate, current: { travel_minutes: 30 } })).toEqual([]);
+  });
+
   it("lässt manuelle Angaben unangetastet", () => {
     expect(focusSuggestions({ linkedContacts: [{ id: "c1" }], current: { dashboard_contact_id: "manual" } })).toEqual([]);
     expect(focusSuggestions({

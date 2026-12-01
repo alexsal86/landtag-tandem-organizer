@@ -60,12 +60,14 @@ export interface DeputyFocusCardViewProps {
   draftKey?: string;
   after?: DeputyFocusCardAfter | null;
   details?: ReactNode;
+  /** Zusatzdaten (Briefing, Einstellungen) fehlen; Termindaten bleiben sichtbar. */
+  dataIncomplete?: boolean;
 }
 
 export function DeputyFocusCardView({
   appointment, now, running, status, mode, ready, location, contribution, departure, due, imminent,
   overdueMinutes = null, bufferMinutes = 5, countdown = null, conflict = null, route, points, memory,
-  readingMinutes, briefingLabel, description, calendarPath, briefingPath, draftKey, after, details,
+  readingMinutes, briefingLabel, description, calendarPath, briefingPath, draftKey, after, details, dataIncomplete = false,
 }: DeputyFocusCardViewProps) {
   const startLabel = clockWithDay(appointment.start_time, now);
   const urgent = imminent || overdueMinutes !== null;
@@ -102,6 +104,9 @@ export function DeputyFocusCardView({
     return (
       <Card className={cn("rounded-dashboard-card py-0 shadow-dashboard-card", urgent && "border-l-4 border-l-[#965806]")}>
         <CardContent className="@container flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+          {dataIncomplete && <p role="status" className="basis-full rounded-lg bg-muted px-2.5 py-1 text-xs text-muted-foreground">
+            Zusatzdaten konnten nicht geladen werden. Termin, Zeit und Ort bleiben sichtbar.
+          </p>}
           {calendarPath
             ? <Link to={calendarPath} className="min-w-0 flex-1 basis-40 font-medium hover:underline">{hintTitle}</Link>
             : <div className="min-w-0 flex-1 basis-40 font-medium">{hintTitle}</div>}
@@ -145,6 +150,9 @@ export function DeputyFocusCardView({
     <Card className={cn("rounded-dashboard-card border-l-4 py-0 shadow-dashboard-card",
       overdueMinutes !== null ? "border-l-[#b3261e]" : urgent ? "border-l-[#965806]" : "border-l-[#38761c]")}>
       <CardContent className="@container space-y-3 px-4 py-4 sm:px-5 sm:py-5">
+        {dataIncomplete && <p role="status" className="rounded-lg bg-muted px-2.5 py-1.5 text-xs text-muted-foreground">
+          Zusatzdaten konnten nicht geladen werden. Termin, Zeit und Ort bleiben sichtbar.
+        </p>}
         <div className={cn("items-start gap-x-4 gap-y-3", running
           ? cn("grid grid-cols-[auto_minmax(0,1fr)]", after && "@min-[32rem]:grid-cols-[auto_minmax(0,1.8fr)_minmax(0,1fr)]")
           : "flex flex-wrap")}>

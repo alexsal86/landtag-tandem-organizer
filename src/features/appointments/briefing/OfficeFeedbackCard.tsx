@@ -4,6 +4,9 @@ import {
 } from "./officeFeedbackPromiseHintStats";
 import { debugConsole } from "@/utils/debugConsole";
 import { officeFeedbackDraftKey, readOfficeFeedbackDraft, writeOfficeFeedbackDraft } from "./officeFeedbackDraft";
+import { listLocalFeedbackDrafts, mergeFeedbackDrafts } from "./feedbackDraftStore";
+import { useOfficeFeedbackDrafts } from "./useOfficeFeedbackDrafts";
+import { debriefPersonLabel } from "./officeDebriefInbox";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AlarmClock, Mic, Sparkles, Square } from "lucide-react";
@@ -82,8 +85,39 @@ function OfficeFeedbackForm() {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const draftsRef = useRef(drafts);
   draftsRef.current = drafts;
+  const cloudDrafts = useOfficeFeedbackDrafts();
+  const saveCloudDraft = cloudDrafts.save;
+  const dirtyDraftKeys = useRef(new Set<string>());
+  const draftSaveTimers = useRef<Record<string, number>>({});
+  const mergedCloudDrafts = useRef(false);
   const storedKey = useCallback((key: string) => key && currentTenant?.id && user?.id
     ? officeFeedbackDraftKey(currentTenant.id, user.id, key) : undefined, [currentTenant?.id, user?.id]);
+
+  // Einmalig den Datenbankstand (andere Geräte) und lokale Reste zusammenführen.
+  useEffect(() => {
+    if (cloudDrafts.loading || mergedCloudDrafts.current) return;
+    mergedCloudDrafts.current = true;
+    if (!currentTenant?.id || !user?.id) return;
+    setDrafts(previous => mergeFeedbackDrafts(
+      { ...listLocalFeedbackDrafts(currentTenant.id, user.id), ...previous },
+      cloudDrafts.drafts, dirtyDraftKeys.current,
+    ));
+  }, [cloudDrafts.loading, cloudDrafts.drafts, currentTenant?.id, user?.id]);
+
+  // Entwurf beim Tippen/Diktieren lokal und privat in der Datenbank sichern.
+  const persistDraft = useCallback((eventKey: string, value: string) => {
+    dirtyDraftKeys.current.add(eventKey);
+    window.clearTimeout(draftSaveTimers.current[eventKey]);
+    draftSaveTimers.current[eventKey] = window.setTimeout(() => {
+      const localKey = storedKey(eventKey);
+      if (localKey) {
+        try { writeOfficeFeedbackDraft(localKey, value); } catch { /* Storage kann deaktiviert sein. */ }
+      }
+      void saveCloudDraft(eventKey, value).catch(error => {
+        debugConsole.error("Entwurf konnte nicht synchronisiert werden:", error);
+      });
+    }, 800);
+  }, [saveCloudDraft, storedKey]);
   const [mode, setMode] = useState<"write" | "review" | "remind">("write");
   const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -151,6 +185,7 @@ function OfficeFeedbackForm() {
         const next = { ...draftsRef.current, [key]: appendDictatedText(draftsRef.current[key] ?? readOfficeFeedbackDraft(localKey), text) };
         draftsRef.current = next;
         setDrafts(next);
+        persistDraft(key, next[key]);
       }
       setInterim("");
     };
@@ -159,7 +194,7 @@ function OfficeFeedbackForm() {
       speech.onStateChange = undefined;
       speech.destroy();
     };
-  }, [speech, storedKey]);
+  }, [speech, storedKey, persistDraft]);
 
   const pending = feedback.appointments.filter(event => needsOfficeFeedback(event.feedback)
     && !(feedback.settings?.auto_skip_internal && event.category === "intern"));
@@ -280,10 +315,16 @@ function OfficeFeedbackForm() {
       });
       saved.forEach(event => {
         delete spokenSeconds.current[eventKey(event)];
-        const localKey = storedKey(eventKey(event));
+        const sentKey = eventKey(event);
+        const localKey = storedKey(sentKey);
         if (localKey) {
           try { writeOfficeFeedbackDraft(localKey, ""); } catch { /* Storage can be disabled. */ }
         }
+        dirtyDraftKeys.current.delete(sentKey);
+        window.clearTimeout(draftSaveTimers.current[sentKey]);
+        void saveCloudDraft(sentKey, "").catch(error => {
+          debugConsole.error("Gesendeter Entwurf konnte nicht entfernt werden:", error);
+        });
       });
       setMode("write");
       setSelected(null);
@@ -431,6 +472,7 @@ function OfficeFeedbackForm() {
                     value={text} disabled={busy} maxLength={12000} onChange={event => {
                       setSelected(key);
                       setDrafts(previous => ({ ...previous, [key]: event.target.value }));
+                      persistDraft(key, event.target.value);
                     }} />
                   <button type="button" aria-label={recording ? "Diktat beenden" : "Rückmeldung diktieren"} aria-pressed={recording}
                     disabled={busy || !speech.supported || speechState === "stopping"} title={speech.supported ? "Diktieren" : "Spracherkennung wird von diesem Browser nicht unterstützt"}
@@ -446,6 +488,7 @@ function OfficeFeedbackForm() {
                     ))}
                   </div>
                 {recording && <p role="status" className="mt-2 text-xs text-muted-foreground">{interim || "Ich höre zu …"}</p>}
+                {!recording && <p className="mt-2 text-meta text-muted-foreground">Der Entwurf bleibt privat und wird auf deinen Geräten gespeichert; erst „Ans Büro senden“ übermittelt ihn.</p>}
                 {isAbgeordneter && detected[key] && !recording && (
                   <div className="mt-3">
                     <PromiseSuggestion text={promise?.text ?? detected[key]} disabled={busy}
@@ -461,7 +504,7 @@ function OfficeFeedbackForm() {
             )}
             {shown.length > 0 && <div className="mt-4 border-t">
               {shown.map(event => <div key={eventKey(event)} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b py-3 text-body">
-                <span className="min-w-0 flex-1 font-medium">{new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", weekday: "short", day: "numeric", month: "numeric" }).format(new Date(event.start_time))} · {event.title}</span>
+                <span className="min-w-0 flex-1 font-medium">{new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", weekday: "short", day: "numeric", month: "numeric" }).format(new Date(event.start_time))} · {event.title} <span className="font-normal text-muted-foreground">· Rückmeldung von {debriefPersonLabel(event.deputy_name)}</span></span>
                 <button type="button" disabled={busy} className="text-meta font-medium text-muted-foreground hover:text-foreground" onClick={() => void choose(event)}>Schreiben</button>
                 <button type="button" disabled={busy || recording} className="text-meta font-medium text-muted-foreground hover:text-foreground" onClick={() => void finish([event])}>Nichts zu berichten</button>
               </div>)}
@@ -482,7 +525,7 @@ function OfficeFeedbackForm() {
                 <div className="min-w-0 flex-1">
                   <p className="font-medium">{event.title}</p>
                   <p className="mt-0.5 text-caption text-muted-foreground">
-                    {officeReminderLabel(reminder.until, now)}
+                    Rückmeldung von {debriefPersonLabel(event.deputy_name)} · {officeReminderLabel(reminder.until, now)}
                   </p>
                 </div>
                 <span className="rounded-full bg-[#fff4df] px-2 py-1 text-caption text-[#b96d00]">{reminder.count > 1 ? `${reminder.count}× verschoben` : "Verschoben"}</span>

@@ -36,6 +36,21 @@ export function pickFocusAppointment<T extends FocusAppointment>(appointments: T
   return { appointment: running ?? next[0], running: !!running, after: running ? next[0] : next[1] };
 }
 
+/**
+ * Sichtbarkeit der Fokuskarte: Ein Ladefehler der Zusatzdaten versteckt den
+ * bekannten Termin nicht. Nur fehlender Termin/Mandant oder der laufende
+ * Ladevorgang halten die Karte zurück; bei Fehlern erscheint sie reduziert.
+ */
+export type FocusCardState = "hidden" | "loading" | "reduced" | "ready";
+
+export function focusCardState(input: {
+  hasAppointment: boolean; hasTenant: boolean; pending: boolean; error: boolean;
+}): FocusCardState {
+  if (!input.hasAppointment || !input.hasTenant) return "hidden";
+  if (input.pending) return "loading";
+  return input.error ? "reduced" : "ready";
+}
+
 /* ------------------------------------------------------------------------- *
  * Datenquellen des Termin-Fokus
  *

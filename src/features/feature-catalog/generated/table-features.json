@@ -106,6 +106,18 @@
       "id": "appointments.feedback",
       "name": "Termin-Feedback erfassen",
       "area": "termine"
+    },
+    {
+      "id": "appointments.feedback-drafts",
+      "name": "Private Rückmeldungsentwürfe und verzahnte Nachbereitung",
+      "area": "termine"
+    }
+  ],
+  "appointment_feedback_drafts": [
+    {
+      "id": "appointments.feedback-drafts",
+      "name": "Private Rückmeldungsentwürfe und verzahnte Nachbereitung",
+      "area": "termine"
     }
   ],
   "appointment_feedback_settings": [
@@ -135,6 +147,11 @@
     }
   ],
   "appointment_locations": [
+    {
+      "id": "appointments.travel-weather-suggestions",
+      "name": "Fahrtzeit-Schätzung und Wetterprognose",
+      "area": "termine"
+    },
     {
       "id": "calendar.categories-locations",
       "name": "Terminkategorien und -orte pflegen",
@@ -306,6 +323,11 @@
     {
       "id": "appointments.requests",
       "name": "Terminanfrage stellen und entscheiden",
+      "area": "termine"
+    },
+    {
+      "id": "appointments.travel-weather-suggestions",
+      "name": "Fahrtzeit-Schätzung und Wetterprognose",
       "area": "termine"
     },
     {
@@ -980,6 +1002,11 @@
     }
   ],
   "contact_briefing_memory": [
+    {
+      "id": "appointments.feedback-drafts",
+      "name": "Private Rückmeldungsentwürfe und verzahnte Nachbereitung",
+      "area": "termine"
+    },
     {
       "id": "contacts.briefing-memory",
       "name": "Briefingwissen je Kontakt",
@@ -3775,6 +3802,11 @@
       "area": "verwaltung"
     },
     {
+      "id": "appointments.travel-weather-suggestions",
+      "name": "Fahrtzeit-Schätzung und Wetterprognose",
+      "area": "termine"
+    },
+    {
       "id": "letters.templates",
       "name": "Briefvorlagen und Anlässe",
       "area": "dokumente"
@@ -4333,6 +4365,11 @@
     {
       "id": "appointments.briefing-live",
       "name": "Live-Briefing und Nachbereitung",
+      "area": "termine"
+    },
+    {
+      "id": "appointments.feedback-drafts",
+      "name": "Private Rückmeldungsentwürfe und verzahnte Nachbereitung",
       "area": "termine"
     },
     {

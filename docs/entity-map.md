@@ -2,13 +2,13 @@
 
 _Auto-generiert mit `npm run update:feature-catalog` aus den Fremdschlüsseln in `src/integrations/supabase/types.ts`. Nicht von Hand bearbeiten._
 
-376 Tabellen, 523 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
+377 Tabellen, 526 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
 
 ## Zentrale Tabellen
 
 Tabellen mit mindestens drei eingehenden Verweisen.
 
-### `tenants` — 157 eingehende Verweise
+### `tenants` — 158 eingehende Verweise
 
 | Von | Spalte |
 |---|---|
@@ -18,6 +18,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `app_settings` | `tenant_id` |
 | `appointment_categories` | `tenant_id` |
 | `appointment_feedback` | `tenant_id` |
+| `appointment_feedback_drafts` | `tenant_id` |
 | `appointment_feedback_settings` | `tenant_id` |
 | `appointment_focus_templates` | `tenant_id` |
 | `appointment_locations` | `tenant_id` |
@@ -282,6 +283,24 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `task_topics` | `task_id` |
 | `tasks` | `parent_task_id` |
 
+### `appointments` — 13 eingehende Verweise
+
+| Von | Spalte |
+|---|---|
+| `appointment_contacts` | `appointment_id` |
+| `appointment_documents` | `appointment_id` |
+| `appointment_feedback` | `appointment_id` |
+| `appointment_feedback_drafts` | `appointment_id` |
+| `appointment_guests` | `appointment_id` |
+| `appointment_polls` | `confirmed_appointment_id` |
+| `appointment_preparations` | `appointment_id` |
+| `appointment_reminder_dispatches` | `appointment_id` |
+| `appointment_requests` | `appointment_id` |
+| `appointment_topics` | `appointment_id` |
+| `case_file_appointments` | `appointment_id` |
+| `event_planning_dates` | `appointment_id` |
+| `starred_appointments` | `appointment_id` |
+
 ### `contacts` — 13 eingehende Verweise
 
 | Von | Spalte |
@@ -299,23 +318,6 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `document_contacts` | `contact_id` |
 | `facts` | `contact_id` |
 | `funding_participants` | `contact_id` |
-
-### `appointments` — 12 eingehende Verweise
-
-| Von | Spalte |
-|---|---|
-| `appointment_contacts` | `appointment_id` |
-| `appointment_documents` | `appointment_id` |
-| `appointment_feedback` | `appointment_id` |
-| `appointment_guests` | `appointment_id` |
-| `appointment_polls` | `confirmed_appointment_id` |
-| `appointment_preparations` | `appointment_id` |
-| `appointment_reminder_dispatches` | `appointment_id` |
-| `appointment_requests` | `appointment_id` |
-| `appointment_topics` | `appointment_id` |
-| `case_file_appointments` | `appointment_id` |
-| `event_planning_dates` | `appointment_id` |
-| `starred_appointments` | `appointment_id` |
 
 ### `election_analysis_years` — 12 eingehende Verweise
 
@@ -579,6 +581,14 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `event_planning_item_actions` | `checklist_item_id` |
 | `event_planning_timeline_assignments` | `checklist_item_id` |
 
+### `external_events` — 3 eingehende Verweise
+
+| Von | Spalte |
+|---|---|
+| `appointment_feedback` | `external_event_id` |
+| `appointment_feedback_drafts` | `external_event_id` |
+| `starred_appointments` | `external_event_id` |
+
 ### `letter_templates` — 3 eingehende Verweise
 
 | Von | Spalte |
@@ -669,6 +679,9 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `appointment_feedback` | `appointment_id` | `appointments` |
 | `appointment_feedback` | `external_event_id` | `external_events` |
 | `appointment_feedback` | `tenant_id` | `tenants` |
+| `appointment_feedback_drafts` | `appointment_id` | `appointments` |
+| `appointment_feedback_drafts` | `external_event_id` | `external_events` |
+| `appointment_feedback_drafts` | `tenant_id` | `tenants` |
 | `appointment_feedback_settings` | `tenant_id` | `tenants` |
 | `appointment_focus_templates` | `tenant_id` | `tenants` |
 | `appointment_guests` | `appointment_id` | `appointments` |

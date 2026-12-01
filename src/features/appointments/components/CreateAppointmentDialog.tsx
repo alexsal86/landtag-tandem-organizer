@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { AppointmentPollCreator } from "@/components/poll/AppointmentPollCreator";
 import { AppointmentFileUpload } from "@/components/appointments/AppointmentFileUpload";
 import { DeputyFocusEditor } from "./DashboardFocusContentFields";
+import { useTravelEstimate } from "./useTravelEstimate";
 import { ContactSelector } from "@/features/contacts/components/ContactSelector";
 import { GuestManager } from "@/features/appointments/components/GuestManager";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -65,11 +66,13 @@ export const CreateAppointmentDialog = ({ open, onOpenChange }: CreateAppointmen
   const previewLocation = hook.form.watch("location");
   const previewCategory = hook.form.watch("category");
   const previewStart = previewStartDate ? new Date(`${previewStartDate}T${previewStartTime || "09:00"}:00`) : null;
+  const travelEstimate = useTravelEstimate(previewLocation);
   const focusProposals = focusSuggestions({
     linkedContacts: hook.selectedContacts.map(contact => ({
       id: contact.id,
       name: contact.name ?? [contact.first_name, contact.last_name].filter(Boolean).join(" ").trim(),
     })),
+    travelEstimate: travelEstimate.estimate,
     current: {
       dashboard_contact_id: dashboardContactId ?? null,
       dashboard_contribution: dashboardContent?.dashboard_contribution ?? null,
