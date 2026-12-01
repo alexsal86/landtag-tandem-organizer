@@ -54,7 +54,48 @@ export interface PushHandoverPayload {
   message?: string | null;
   priority?: string | null;
   data?: (NotificationData & Record<string, unknown>) | null;
+  /**
+   * Zeilen-ID der Meldung. Der Push trägt sie als `data.notification_id`, die
+   * Echtzeit-Meldung als eigene Kennung; beide Wege bilden damit denselben
+   * Schlüssel, auch wenn Titel, Text und Objektbezug identisch sind.
+   */
+  notificationId?: string | null;
 }
+
+export interface PushRecipientIdentity {
+  userId: string;
+  tenantId: string;
+}
+
+/**
+ * Empfänger aus der Push-Nutzlast. Der Trigger und der Outbox-Versand schreiben
+ * Konto und Büro der Meldungszeile mit; fehlt eine Angabe, ist die Meldung
+ * nicht eindeutig zuzuordnen und darf keine Zustellung beeinflussen.
+ */
+export const pushPayloadRecipient = (payload: PushHandoverPayload): PushRecipientIdentity | null => {
+  const data = payload.data ?? {};
+  const userId = typeof data.user_id === "string" ? data.user_id.trim() : "";
+  const tenantId = typeof data.tenant_id === "string" ? data.tenant_id.trim() : "";
+  return userId && tenantId ? { userId, tenantId } : null;
+};
+
+/**
+ * Gehört der Push nachweislich zum aktuellen Arbeitskontext? Nur dann darf
+ * dieser Tab ihn übernehmen oder bewusst zurückhalten. Ein anderer Tab mit
+ * anderem Konto oder Büro – oder eine Meldung ohne Empfängerkennung – bleibt
+ * stumm, damit der Systemhinweis nicht unbeabsichtigt ausfällt.
+ */
+export const pushBelongsToContext = (
+  payload: PushHandoverPayload,
+  context: { userId: string | null; tenantId: string | null },
+): boolean => {
+  const recipient = pushPayloadRecipient(payload);
+  return Boolean(
+    recipient
+    && recipient.userId === context.userId
+    && recipient.tenantId === context.tenantId,
+  );
+};
 
 const normalizeText = (value: string | null | undefined): string =>
   (value ?? "").replace(/\s+/g, " ").trim().toLowerCase();
@@ -63,20 +104,24 @@ const payloadText = (payload: PushHandoverPayload): string =>
   normalizeText(payload.body ?? payload.message).slice(0, 160);
 
 /**
- * Stabile Kennung einer Meldung über beide Wege. Der Push trägt keine
- * Meldungs-ID, deshalb zählen Typ, Objektbezug und Text: Sie sind in
- * Benachrichtigungszeile und Push-Nutzlast identisch.
+ * Stabile Kennung einer Meldung über beide Wege. Vorrang hat die Zeilen-ID:
+ * Zwei verschiedene Meldungen mit gleichem Titel oder demselben fachlichen
+ * Bezug bleiben dadurch getrennt. Nur wenn eine Seite keine ID kennt (ältere
+ * Push-Nutzlast oder manueller Versand), zählen Typ, Objektbezug und Text.
  */
 export const pushHandoverKey = (payload: PushHandoverPayload): string => {
   const data = payload.data ?? {};
   const type = typeof data.type === "string" ? data.type : "";
-  const explicitId = typeof data.notification_id === "string" ? data.notification_id : null;
-  const entityId = explicitId ?? entityIdFromData(data);
-  const title = normalizeText(payload.title);
+  const explicitId = typeof payload.notificationId === "string"
+    ? payload.notificationId.trim()
+    : typeof data.notification_id === "string"
+      ? data.notification_id.trim()
+      : "";
+  if (explicitId) return `push-id:${explicitId}`;
 
-  return entityId
-    ? `push:${type}:${entityId}:${title}`
-    : `push-text:${type}:${title}:${payloadText(payload)}`;
+  const entityId = entityIdFromData(data);
+  const title = normalizeText(payload.title);
+  return `push:${type}:${entityId ?? "text"}:${title}:${payloadText(payload)}`;
 };
 
 const outcomes = new Map<string, { outcome: PushHandoverOutcome; at: number }>();

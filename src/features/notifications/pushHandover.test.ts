@@ -4,6 +4,7 @@ import {
   deliberateMuteReason,
   isDeliberateMuteReason,
   PUSH_HANDOVER_TTL_MS,
+  pushBelongsToContext,
   pushHandoverKey,
   readPushHandover,
   rememberPushHandover,
@@ -48,6 +49,46 @@ describe("Übergabe zwischen Push und Toast", () => {
       .not.toBe(pushHandoverKey(fromPush));
     expect(pushHandoverKey(payload({ data: { type: "task_assigned" }, title: "Aufgabe" })))
       .not.toBe(pushHandoverKey(fromPush));
+  });
+
+  it("trennt Meldungen mit gleichem Titel und Objekt über ihre Zeilen-ID", () => {
+    const data = { type: "case_item_comment", case_item_id: "case-1" };
+    const firstPush = payload({ data: { ...data, notification_id: "meldung-1" } });
+    const secondPush = payload({ data: { ...data, notification_id: "meldung-2" } });
+    const firstRealtime = payload({ data, notificationId: "meldung-1" });
+
+    expect(pushHandoverKey(firstPush)).not.toBe(pushHandoverKey(secondPush));
+    // Push (data.notification_id) und Echtzeit-Meldung (notificationId) finden
+    // dieselbe Zeile wieder, obwohl Titel und Objektbezug gleich sind.
+    expect(pushHandoverKey(firstPush)).toBe(pushHandoverKey(firstRealtime));
+    expect(pushHandoverKey(firstPush)).toContain("meldung-1");
+  });
+
+  it("unterscheidet Meldungen ohne ID auch nach ihrem Text", () => {
+    const sameEntity = { type: "case_item_comment", case_item_id: "case-1" };
+    const first = payload({ data: sameEntity, title: "Neuer Kommentar", body: "Bitte prüfen" });
+    const second = payload({ data: sameEntity, title: "Neuer Kommentar", body: "Bitte freigeben" });
+
+    expect(pushHandoverKey(first)).not.toBe(pushHandoverKey(second));
+  });
+
+  it("lässt nur den Tab mit passendem Konto und Büro antworten", () => {
+    const scoped = payload({
+      data: {
+        type: "case_item_comment",
+        case_item_id: "case-1",
+        notification_id: "meldung-1",
+        user_id: "user-a",
+        tenant_id: "tenant-1",
+      },
+    });
+
+    expect(pushBelongsToContext(scoped, { userId: "user-a", tenantId: "tenant-1" })).toBe(true);
+    expect(pushBelongsToContext(scoped, { userId: "user-b", tenantId: "tenant-1" })).toBe(false);
+    expect(pushBelongsToContext(scoped, { userId: "user-a", tenantId: "tenant-2" })).toBe(false);
+    // Ohne Empfängerkennung ist die Meldung nicht eindeutig zuzuordnen.
+    expect(pushBelongsToContext(payload(), { userId: null, tenantId: null })).toBe(false);
+    expect(pushBelongsToContext(payload(), { userId: "user-a", tenantId: "tenant-1" })).toBe(false);
   });
 
   it("unterdrückt den Push nur bei Übernahme, bewusstem Zurückhalten oder gezeigtem Hinweis", () => {

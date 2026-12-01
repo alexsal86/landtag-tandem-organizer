@@ -57,6 +57,7 @@ import {
   deliberateMuteReason,
   isDeliberateMuteReason,
   PUSH_HANDOVER_GRACE_MS,
+  pushBelongsToContext,
   pushHandoverKey,
   readPushHandover,
   rememberPushHandover,
@@ -417,6 +418,10 @@ export const useNotifications = () => {
     if (!('serviceWorker' in navigator)) return;
 
     const answerHandoverQuery = (payload: PushHandoverPayload, port: MessagePort | undefined): void => {
+      // Nur der Tab, dessen angemeldetes Konto und Büro exakt zur Meldung
+      // passen, darf sie übernehmen oder zurückhalten. Ohne diese Prüfung könnte
+      // ein fremder Tab mit anderen Einstellungen den Push unterdrücken.
+      if (!pushBelongsToContext(payload, toastContextSnapshot())) return;
       const key = pushHandoverKey(payload);
       const respond = (outcome: PushHandoverOutcome): void => {
         port?.postMessage({ type: 'PUSH_HANDOVER_REPLY', outcome });
@@ -451,8 +456,12 @@ export const useNotifications = () => {
         return;
       }
       if (message.type === 'PUSH_SHOWN') {
+        const shownPayload = (message.payload ?? {}) as PushHandoverPayload;
+        // Nur eine Meldung des eigenen Kontos darf den Toast dieses Tabs sparen
+        // und die eigene Liste nachladen.
+        if (!pushBelongsToContext(shownPayload, toastContextSnapshot())) return;
         // Der Systemhinweis war zuerst da: derselbe Toast entfällt.
-        rememberPushHandover(pushHandoverKey((message.payload ?? {}) as PushHandoverPayload), 'push-shown');
+        rememberPushHandover(pushHandoverKey(shownPayload), 'push-shown');
         void loadNotifications();
         return;
       }
@@ -1031,6 +1040,8 @@ export const useNotifications = () => {
                   message: newNotification.message,
                   priority: newNotification.priority,
                   data: newNotification.data,
+                  // Die Zeilen-ID trennt Meldungen mit gleichem Titel und Objekt.
+                  notificationId: newNotification.id,
                 });
                 const delivery = resolveNotificationDelivery({
                   priority: effectivePriority,

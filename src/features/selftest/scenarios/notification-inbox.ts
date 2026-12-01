@@ -62,7 +62,7 @@ import {
   missedNotificationsMessage,
 } from "@/features/notifications/missedNotifications";
 import {
-  deliberateMuteReason, isDeliberateMuteReason, pushHandoverKey, suppressesPush,
+  deliberateMuteReason, isDeliberateMuteReason, pushBelongsToContext, pushHandoverKey, suppressesPush,
   type PushHandoverPayload,
 } from "@/features/notifications/pushHandover";
 import { resolveActionOutcome } from "@/features/notifications/actionOutcome";
@@ -713,6 +713,12 @@ export const notificationInboxScenario: TestScenario = {
           title: "Neuer Kommentar", body: "Bitte prüfen", priority: "medium",
           data: { type: "case_item_comment", case_item_id: "case-1" }, ...over,
         });
+        const scoped = payload({
+          data: {
+            type: "case_item_comment", case_item_id: "case-1", notification_id: "meldung-1",
+            user_id: "user-a", tenant_id: "tenant-1",
+          },
+        });
         const night = new Date(2026, 0, 15, 23, 0);
 
         const checks = {
@@ -720,6 +726,11 @@ export const notificationInboxScenario: TestScenario = {
             title: "Neuer Kommentar", message: "Bitte prüfen", priority: "medium",
             data: { type: "case_item_comment", case_item_id: "case-1" },
           }),
+          onlyMatchingContextAnswers: pushBelongsToContext(scoped, { userId: "user-a", tenantId: "tenant-1" })
+            && !pushBelongsToContext(scoped, { userId: "user-b", tenantId: "tenant-1" })
+            && !pushBelongsToContext(scoped, { userId: "user-a", tenantId: "tenant-2" }),
+          unscopedPushNeverAnswers: !pushBelongsToContext(payload(), { userId: "user-a", tenantId: "tenant-1" })
+            && !pushBelongsToContext(payload(), { userId: null, tenantId: null }),
           otherObjectDiffers: pushHandoverKey(payload()) !== pushHandoverKey(
             payload({ data: { type: "case_item_comment", case_item_id: "case-2" } }),
           ),
@@ -743,7 +754,7 @@ export const notificationInboxScenario: TestScenario = {
         return {
           ok,
           message: ok
-            ? "Eine geöffnete App unterdrückt keinen Systemhinweis: Nur die tatsächliche Übernahme als Toast oder ein bewusstes Zurückhalten aus persönlichen Einstellungen lässt den Push aus; sonst zeigt der Service Worker die Meldung, und ein bereits gezeigter Systemhinweis spart den doppelten Toast. Dringendes wird nie bewusst zurückgehalten."
+            ? "Eine geöffnete App unterdrückt keinen Systemhinweis: Nur die tatsächliche Übernahme als Toast oder ein bewusstes Zurückhalten aus persönlichen Einstellungen lässt den Push aus; sonst zeigt der Service Worker die Meldung, und ein bereits gezeigter Systemhinweis spart den doppelten Toast. Ein Tab antwortet dabei nur, wenn Meldungs-, Konto- und Mandanten-ID exakt zu seinem angemeldeten Arbeitskontext passen; fremde Tabs, Konten und Meldungen ohne Empfängerkennung beeinflussen die Zustellung nicht. Dringendes wird nie bewusst zurückgehalten."
             : "Das Zusammenspiel von Push und Toast weicht von der Vereinbarung ab.",
           details: checks,
         };

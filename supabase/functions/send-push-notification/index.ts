@@ -447,6 +447,24 @@ serve(withSafeHandler("send-push-notification", async (req) => {
 
     console.log(`📋 Found ${subscriptions.length} subscriptions`);
 
+    // Die Zeilen-ID gehört in die Nutzlast: Nur so kann der Service Worker
+    // seinen Systemhinweis eindeutig dem In-App-Toast derselben Meldung
+    // zuordnen, auch wenn Titel und Objektbezug bei mehreren Meldungen gleich
+    // sind. Die ID der Meldungszeile hat Vorrang vor einer Angabe aus `data`.
+    const notificationId = typeof body.notification_id === 'string' && body.notification_id.trim()
+      ? body.notification_id.trim()
+      : null;
+    const notificationData = { ...(body.data || { timestamp: new Date().toISOString() }) };
+    if (notificationId) notificationData.notification_id = notificationId;
+    // Empfänger mitgeben: Nur ein Tab mit genau diesem Konto und Büro darf die
+    // Meldung übernehmen oder bewusst zurückhalten.
+    if (typeof body.user_id === 'string' && body.user_id.trim()) {
+      notificationData.user_id = body.user_id.trim();
+    }
+    if (typeof body.tenant_id === 'string' && body.tenant_id.trim()) {
+      notificationData.tenant_id = body.tenant_id.trim();
+    }
+
     const notificationPayload = JSON.stringify({
       title: body.title || 'Neue Benachrichtigung 🔔',
       body: body.message || 'Sie haben eine neue Benachrichtigung erhalten.',
@@ -455,7 +473,7 @@ serve(withSafeHandler("send-push-notification", async (req) => {
       priority: body.priority || 'medium',
       icon: '/favicon.ico',
       badge: '/favicon.ico',
-      data: body.data || { timestamp: new Date().toISOString() },
+      data: notificationData,
       actions: [{ action: 'open', title: 'Öffnen' }],
       requireInteraction: false,
       silent: false
