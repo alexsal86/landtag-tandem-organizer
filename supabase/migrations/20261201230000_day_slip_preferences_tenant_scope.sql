@@ -13,7 +13,7 @@
 UPDATE public.user_preferences p
    SET tenant_id = m.tenant_id
   FROM (
-    SELECT user_id, min(tenant_id) AS tenant_id
+    SELECT user_id, min(tenant_id::text)::uuid AS tenant_id
       FROM public.user_tenant_memberships
      WHERE is_active
      GROUP BY user_id
