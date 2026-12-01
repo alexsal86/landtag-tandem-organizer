@@ -122,6 +122,10 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `notification-inbox` | `tenant-rpc` | Mandantengebundene Meldung nur im eigenen Büro | db | — |
 | `notification-inbox` | `delivery-outbox` | Zustell-Outbox: Enqueue, Bestätigung, Backoff und Receipt | workflow | — |
 | `notification-inbox` | `toast-delivery-rules` | Unterbrechungsarm: Ruhezeiten, Fokus, Abwesenheit, offene Zentrale | logic | — |
+| `notification-inbox` | `toast-category-priority-rules` | Einstellungen je Kategorie und Priorität: Ton, Stille und dauerhafte Anzeige | logic | — |
+| `notification-inbox` | `toast-layout-rules` | Bildschirmgerechte Toasts: Telefon, Tablet, Desktop | logic | — |
+| `notification-inbox` | `toast-context-rules` | Kontext: offener Arbeitsbereich statt Doppel-Toast | logic | — |
+| `notification-inbox` | `toast-accessibility-rules` | Barrierearm: Vorlesehilfe, Bedeutung und Dringlichkeit | logic | — |
 | `notification-inbox` | `toast-inbox-link-rules` | Toast und Zentrale: auffindbar bleiben, Schließen ohne Lese-Wirkung | logic | — |
 | `notification-inbox` | `toast-grouping-rules` | Toast-Gruppierung: Vorgang, Duplikat und Sichtbarkeitsgrenze | logic | — |
 | `notification-inbox` | `toast-duration-rules` | Anzeigedauer: Bedeutung, Textmenge, Handlung und Einstellung | logic | — |

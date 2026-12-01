@@ -10,7 +10,7 @@ import {
   BookOpen, Clock, BarChart3, MapPin, StickyNote, Tag, Settings,
   Search, Filter, X, DollarSign, Volume2, VolumeX, Play,
   Monitor, ArrowUpRight, ArrowDownRight, ArrowUp, Upload, Trash2, Info,
-  BellOff
+  BellOff, SlidersHorizontal
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DecisionQuickResponse } from '@/components/notifications/DecisionQuickResponse';
@@ -27,11 +27,22 @@ import { useNotifications, type Notification } from '@/contexts/NotificationCont
 import type { NotificationDisplayPreferences } from '@/hooks/useNotificationDisplayPreferences';
 import { NotificationSettings } from '@/components/notifications/NotificationSettings';
 import { useNotificationDisplayPreferences } from '@/hooks/useNotificationDisplayPreferences';
-import { NOTIFICATION_SOUNDS, playNotificationSound, hasCustomSound, saveCustomSound, removeCustomSound } from '@/utils/notificationSounds';
+import { NOTIFICATION_SOUNDS, playNotificationSound, hasCustomSound, saveCustomSound, removeCustomSound, type SoundName } from '@/utils/notificationSounds';
 import { cn } from '@/lib/utils';
 import { isLetterNotificationType } from '@/utils/letterNotificationTypes';
 import { notify } from "@/lib/notify";
 import { registerInboxSurface } from "@/features/notifications/toastDelivery";
+import {
+  NOTIFICATION_CATEGORIES,
+  NOTIFICATION_CATEGORY_META,
+} from "@/features/notifications/notificationCategories";
+import {
+  TOAST_PRIORITIES,
+  TOAST_PRIORITY_LABELS,
+  isCategoryToastEnabled,
+  isPriorityToastEnabled,
+  type ToastPriority,
+} from "@/features/notifications/toastPreferences";
 
 
 type NotificationPosition = NotificationDisplayPreferences['position'];
@@ -163,6 +174,27 @@ function NotificationDisplaySettings(): JSX.Element {
       setPreferences({ soundName: 'ping' });
     }
     notify.success('Eigener Ton entfernt');
+  };
+
+  const setCategoryToastEnabled = (category: string, enabled: boolean): void => {
+    const disabled = preferences.disabledToastCategories.filter((entry: string) => entry !== category);
+    setPreferences({ disabledToastCategories: enabled ? disabled : [...disabled, category] });
+  };
+
+  const setCategorySound = (category: string, value: string): void => {
+    const next = { ...preferences.categorySounds };
+    if (value === 'default') {
+      delete next[category];
+    } else {
+      next[category] = value as SoundName;
+    }
+    setPreferences({ categorySounds: next });
+  };
+
+  const setPriorityToastEnabled = (priority: ToastPriority, enabled: boolean): void => {
+    if (priority === 'urgent') return;
+    const disabled = preferences.disabledToastPriorities.filter((entry: ToastPriority) => entry !== priority);
+    setPreferences({ disabledToastPriorities: enabled ? disabled : [...disabled, priority] });
   };
 
   return (
@@ -488,6 +520,119 @@ function NotificationDisplaySettings(): JSX.Element {
           <p className="text-xs text-muted-foreground flex items-start gap-1.5">
             <Info className="h-3.5 w-3.5 mt-0.5 flex-shrink-0" />
             Dringende Meldungen erscheinen auch in Ruhezeiten, im Fokusmodus und bei geschlossenem Fenster.
+          </p>
+        </CardContent>
+      </Card>
+
+      {/* Kategorien und Prioritäten: differenzierte Regeln je Fachbereich */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <SlidersHorizontal className="h-5 w-5" />
+            Kategorien &amp; Prioritäten
+          </CardTitle>
+          <CardDescription>
+            Je Fachbereich und Priorität festlegen, was als Toast erscheint und wie es klingt.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <div className="space-y-3">
+            <div>
+              <Label>Fachbereiche</Label>
+              <p className="text-xs text-muted-foreground">
+                Ohne Toast erscheint der Fachbereich nur in der Benachrichtigungszentrale.
+              </p>
+            </div>
+            <div className="divide-y rounded-lg border">
+              {NOTIFICATION_CATEGORIES.map((category) => {
+                const meta = NOTIFICATION_CATEGORY_META[category];
+                const Icon = meta.icon;
+                return (
+                  <div key={category} className="flex items-center justify-between gap-3 px-3 py-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Icon className="h-4 w-4 text-muted-foreground flex-shrink-0" aria-hidden />
+                      <span className="text-sm truncate">{meta.label}</span>
+                    </div>
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      {preferences.soundEnabled && (
+                        <Select
+                          value={preferences.categorySounds[category] ?? 'default'}
+                          onValueChange={(value: string) => setCategorySound(category, value)}
+                        >
+                          <SelectTrigger className="h-8 w-36" aria-label={`Ton für ${meta.label}`}>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="default">Standardton</SelectItem>
+                            {NOTIFICATION_SOUNDS
+                              .filter((sound) => sound.value !== 'custom' || customSoundLoaded)
+                              .map((sound) => (
+                                <SelectItem key={sound.value} value={sound.value}>{sound.label}</SelectItem>
+                              ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                      <Switch
+                        checked={isCategoryToastEnabled(preferences, category)}
+                        onCheckedChange={(checked: boolean) => setCategoryToastEnabled(category, checked)}
+                        aria-label={`Toast für ${meta.label}`}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <div>
+              <Label>Prioritäten</Label>
+              <p className="text-xs text-muted-foreground">
+                Dringende Meldungen erscheinen immer und lassen sich nicht abschalten.
+              </p>
+            </div>
+            <div className="divide-y rounded-lg border">
+              {TOAST_PRIORITIES.map((priority) => (
+                <div key={priority} className="flex items-center justify-between gap-3 px-3 py-2">
+                  <span className="text-sm">{TOAST_PRIORITY_LABELS[priority]}</span>
+                  <Switch
+                    checked={priority === 'urgent' || isPriorityToastEnabled(preferences, priority)}
+                    disabled={priority === 'urgent'}
+                    onCheckedChange={(checked: boolean) => setPriorityToastEnabled(priority, checked)}
+                    aria-label={`Toast für Priorität ${TOAST_PRIORITY_LABELS[priority]}`}
+                  />
+                </div>
+              ))}
+            </div>
+
+            <div className="space-y-2 pt-1">
+              <Label htmlFor="persistent-from-priority">Dauerhaft anzeigen</Label>
+              <Select
+                value={preferences.persistentFromPriority}
+                onValueChange={(value: string) => {
+                  if (value === 'off' || value === 'high' || value === 'urgent') {
+                    setPreferences({ persistentFromPriority: value });
+                  }
+                }}
+              >
+                <SelectTrigger id="persistent-from-priority" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="off">Automatisch schließen</SelectItem>
+                  <SelectItem value="high">Ab hoher Priorität stehen lassen</SelectItem>
+                  <SelectItem value="urgent">Nur dringende stehen lassen</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                Stehen gelassene Hinweise verschwinden erst, wenn Sie sie schließen.
+              </p>
+            </div>
+          </div>
+
+          <p className="text-xs text-muted-foreground flex items-start gap-1.5">
+            <Info className="h-3.5 w-3.5 mt-0.5 flex-shrink-0" />
+            Abgeschaltete Kategorien und Prioritäten bleiben in der Zentrale erhalten und zählen als ungelesen.
           </p>
         </CardContent>
       </Card>

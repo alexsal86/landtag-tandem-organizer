@@ -2722,6 +2722,22 @@
               "label": "Unterbrechungsarm: Ruhezeiten, Fokus, Abwesenheit, offene Zentrale"
             },
             {
+              "id": "toast-category-priority-rules",
+              "label": "Einstellungen je Kategorie und Priorität: Ton, Stille und dauerhafte Anzeige"
+            },
+            {
+              "id": "toast-layout-rules",
+              "label": "Bildschirmgerechte Toasts: Telefon, Tablet, Desktop"
+            },
+            {
+              "id": "toast-context-rules",
+              "label": "Kontext: offener Arbeitsbereich statt Doppel-Toast"
+            },
+            {
+              "id": "toast-accessibility-rules",
+              "label": "Barrierearm: Vorlesehilfe, Bedeutung und Dringlichkeit"
+            },
+            {
               "id": "toast-inbox-link-rules",
               "label": "Toast und Zentrale: auffindbar bleiben, Schließen ohne Lese-Wirkung"
             },

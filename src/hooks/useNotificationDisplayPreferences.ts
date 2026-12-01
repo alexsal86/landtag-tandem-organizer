@@ -1,6 +1,10 @@
 import { useCallback, useMemo } from 'react';
 import { useUserPreference } from '@/hooks/useUserPreference';
 import type { SoundName } from '@/utils/notificationSounds';
+import type {
+  ToastPersistentFromPriority,
+  ToastPriority,
+} from '@/features/notifications/toastPreferences';
 
 export interface NotificationDisplayPreferences {
   position: 'top-right' | 'top-center' | 'bottom-right';
@@ -17,6 +21,12 @@ export interface NotificationDisplayPreferences {
   quietHoursEnabled: boolean;
   quietHoursStart: string;
   quietHoursEnd: string;
+  /** Fachbereiche ohne Toast (nur Zentrale). Dringendes bleibt sichtbar. */
+  disabledToastCategories: string[];
+  /** Prioritäten ohne Toast; „dringend“ lässt sich nicht abschalten. */
+  disabledToastPriorities: ToastPriority[];
+  /** Ab dieser Priorität bleibt der Hinweis stehen, bis er geschlossen wird. */
+  persistentFromPriority: ToastPersistentFromPriority;
 }
 
 const DEFAULT_PREFERENCES: NotificationDisplayPreferences = {
@@ -33,6 +43,9 @@ const DEFAULT_PREFERENCES: NotificationDisplayPreferences = {
   quietHoursEnabled: false,
   quietHoursStart: '18:00',
   quietHoursEnd: '08:00',
+  disabledToastCategories: [],
+  disabledToastPriorities: [],
+  persistentFromPriority: 'off',
 };
 
 export interface NotificationDisplayPreferencesHookResult {

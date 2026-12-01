@@ -4,13 +4,21 @@
  *
  * Die Meldung selbst wird immer gespeichert (Datenbank und Liste); diese Regeln
  * betreffen ausschließlich den Hinweis. Dringende Meldungen brechen jede Ruhe
- * durch, damit nichts Wichtiges verloren geht.
+ * durch, damit nichts Wichtiges verloren geht – auch abgeschaltete Kategorien
+ * und Prioritäten halten sie nicht zurück.
  */
 
-export type ToastPriority = "low" | "medium" | "high" | "urgent";
+import { isCategoryToastEnabled, isImportantPriority, isPriorityToastEnabled, type ToastPriority } from "./toastPreferences";
+export { isImportantPriority };
+import { shouldSuppressForOpenWorkspace } from "./toastContext";
+
+export type { ToastPriority };
 
 export type ToastDeliveryReason =
   | "normal"
+  | "category-muted"
+  | "priority-muted"
+  | "workspace-open"
   | "scope-important"
   | "focus-mode"
   | "quiet-hours"
@@ -25,16 +33,28 @@ export interface ToastDeliveryPreferences {
   /** "HH:MM", auch über Mitternacht (z. B. 22:00 bis 06:00). */
   quietHoursStart: string;
   quietHoursEnd: string;
+  /** Fachbereiche, die nur in der Zentrale erscheinen. */
+  disabledToastCategories?: readonly string[];
+  /** Prioritäten ohne Toast; „dringend“ bleibt immer aktiv. */
+  disabledToastPriorities?: readonly ToastPriority[];
 }
 
 export interface ToastDeliveryInput {
   priority: ToastPriority | null | undefined;
+  /** Fachbereich der Meldung für die persönliche Kategorie-Regel. */
+  category?: string | null;
   preferences: ToastDeliveryPreferences;
   now?: Date;
   /** Fenster/Tab sichtbar; sonst unterbricht ein Toast niemanden. */
   appVisible?: boolean;
   /** Die Person liest gerade die Zentrale; der Eintrag ist dort schon sichtbar. */
   inboxVisible?: boolean;
+  /** Ziel der Meldung und aktuell geöffneter Arbeitsbereich. */
+  workspace?: {
+    currentPath?: string | null;
+    targetPath?: string | null;
+    entityId?: string | null;
+  };
 }
 
 export interface ToastDeliveryDecision {
@@ -100,25 +120,45 @@ export const isWithinQuietHours = (now: Date, start: string, end: string): boole
 
 const isUrgent = (priority: ToastPriority | null | undefined): boolean => priority === "urgent";
 
-/** Wichtige Meldungen: dringend und hohe Priorität. */
-export const isImportantPriority = (priority: ToastPriority | null | undefined): boolean =>
-  priority === "urgent" || priority === "high";
-
 /**
  * Entscheidung in fester Reihenfolge:
  * 1. Dringendes erscheint immer.
- * 2. „Nur wichtige Meldungen“ lässt mittlere und niedrige Prioritäten still.
- * 3. Fokusmodus, Ruhezeit, unsichtbares Fenster und eine bereits offene
+ * 2. Ist der Zielbereich bereits geöffnet, entfällt die Dopplung (außer bei
+ *    hoher und dringender Priorität).
+ * 3. Abgeschaltete Fachbereiche und Prioritäten bleiben still (Zentrale bleibt).
+ * 4. „Nur wichtige Meldungen“ lässt mittlere und niedrige Prioritäten still.
+ * 5. Fokusmodus, Ruhezeit, unsichtbares Fenster und eine bereits offene
  *    Zentrale halten alles außer Dringendem zurück.
  */
 export const resolveNotificationDelivery = ({
   priority,
+  category,
   preferences,
   now = new Date(),
   appVisible = situation.appVisible,
   inboxVisible = situation.inboxVisible,
+  workspace,
 }: ToastDeliveryInput): ToastDeliveryDecision => {
   if (isUrgent(priority)) return { show: true, reason: "normal" };
+
+  // Der Zielbereich ist bereits geöffnet: keine Dopplung. Wichtiges und
+  // Dringendes bleibt von dieser Regel unberührt (siehe toastContext).
+  if (workspace && shouldSuppressForOpenWorkspace({
+    currentPath: workspace.currentPath,
+    targetPath: workspace.targetPath,
+    entityId: workspace.entityId,
+    priority,
+  })) {
+    return { show: false, reason: "workspace-open" };
+  }
+
+  if (!isCategoryToastEnabled(preferences, category)) {
+    return { show: false, reason: "category-muted" };
+  }
+
+  if (!isPriorityToastEnabled(preferences, priority)) {
+    return { show: false, reason: "priority-muted" };
+  }
 
   if (preferences.toastScope === "important" && !isImportantPriority(priority)) {
     return { show: false, reason: "scope-important" };

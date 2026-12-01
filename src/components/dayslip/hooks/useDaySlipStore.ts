@@ -3,7 +3,7 @@ import { $getRoot, ParagraphNode, type EditorState, type LexicalEditor } from "l
 import { $generateHtmlFromNodes } from "@lexical/html";
 import { HorizontalRuleNode } from "@lexical/react/LexicalHorizontalRuleNode";
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { notify } from "@/lib/notify";
 import { TASKS_QUERY_KEY } from "@/hooks/useMyWorkTasksData";
 import { completeDaySlipTask } from "../daySlipTaskCompletion";
 import { supabase } from "@/integrations/supabase/client";
@@ -107,7 +107,7 @@ export function useDaySlipStore(userId: string, tenantId: string) {
       return;
     }
     if (done) {
-      toast.info("Erledigte Aufgaben kannst du in der Aufgabenansicht wieder öffnen.");
+      notify.info("Erledigte Aufgaben kannst du in der Aufgabenansicht wieder öffnen.");
       return;
     }
     processing.current = true;
@@ -117,7 +117,7 @@ export function useDaySlipStore(userId: string, tenantId: string) {
         await completeDaySlipTask(tenantId, source.id);
       } catch (error) {
         debugConsole.error("Aufgabe vom Tageszettel konnte nicht erledigt werden", error);
-        if (mounted.current) toast.error("Aufgabe konnte nicht als erledigt gespeichert werden. Bitte erneut versuchen.");
+        if (mounted.current) notify.error("Aufgabe konnte nicht als erledigt gespeichert werden. Bitte erneut versuchen.");
         return;
       } finally {
         processing.current = false;
@@ -126,7 +126,7 @@ export function useDaySlipStore(userId: string, tenantId: string) {
       void queryClient.invalidateQueries({ queryKey: TASKS_QUERY_KEY(userId, tenantId) });
       if (mounted.current) {
         setLineDone(lineId, true);
-        toast.success("Aufgabe als erledigt gespeichert");
+        notify.success("Aufgabe als erledigt gespeichert");
       }
     })();
   }, [queryClient, ready, setLineDone, storeRef, tenantId, todayKey, userId]);

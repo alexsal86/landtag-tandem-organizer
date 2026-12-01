@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { notify } from "@/lib/notify";
 import { useLocation } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
@@ -200,7 +201,7 @@ export function EventPlanningDetailView(data: EventPlanningDataReturn) {
   const handleUpsertTimelineAssignment = (item: { id: string; title: string }, dueDate: string) => {
     const parsedDate = new Date(dueDate);
     if (Number.isNaN(parsedDate.getTime())) {
-      window.alert("Ungültiges Datum. Bitte Format YYYY-MM-DD nutzen.");
+      notify.error("Ungültiges Datum", { description: "Bitte Format YYYY-MM-DD nutzen." });
       return false;
     }
 

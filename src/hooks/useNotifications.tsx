@@ -4,20 +4,23 @@ import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
 import { useOptionalTenant } from './useTenant';
-import { toast } from './use-toast';
 import { debugConsole } from '@/utils/debugConsole';
 import type { UnknownRecord } from '@/utils/typeSafety';
 import { notify } from "@/lib/notify";
 import { retryToastAction } from "@/features/notifications/toastActions";
 import { planNotificationToast } from "@/features/notifications/notificationToast";
 import { resolveNotificationDelivery } from "@/features/notifications/toastDelivery";
+import { resolveCategorySound } from "@/features/notifications/toastPreferences";
 import { useNotificationDisplayPreferences } from "@/hooks/useNotificationDisplayPreferences";
+import { playNotificationSound } from "@/utils/notificationSounds";
 import {
   addNotificationToGroup,
+  notificationEntityId,
   rememberToastGroup,
   toastGroupKey,
   type ToastGroup,
 } from "@/features/notifications/toastGrouping";
+import { buildDeepLinkPath } from "@/utils/notificationDeepLinks";
 import {
   DEFAULT_NOTIFICATION_FILTERS,
   NOTIFICATION_PAGE_SIZE,
@@ -327,7 +330,7 @@ export const useNotifications = () => {
       if (tenantRef.current === scopeTenant) setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id, tenantId, toast, filters, page]);
+  }, [user?.id, tenantId, filters, page]);
 
   /** Holt die Gesamtzahl ungelesener Meldungen neu aus der Datenbank. */
   const refreshUnreadCount = useCallback(async (): Promise<void> => {
@@ -501,7 +504,7 @@ export const useNotifications = () => {
 });
       }
     }
-  }, [user, tenantId, toast, notifications, unreadCount, loadNotifications, refreshUnreadCount]);
+  }, [user, tenantId, notifications, unreadCount, loadNotifications, refreshUnreadCount]);
 
   const urlBase64ToUint8Array = (base64String: string): Uint8Array => {
     const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -686,7 +689,7 @@ export const useNotifications = () => {
       }
       throw error;
     }
-  }, [user, pushSupported, pushPermission, toast, getPushRegistration]);
+  }, [user, pushSupported, pushPermission, getPushRegistration]);
 
   // Die Abmeldung deaktiviert die Zustellung dieses Geräts. Eine neue Anmeldung
   // bindet dasselbe Gerät wieder an das Konto und aktiviert sie erneut – einmal
@@ -733,7 +736,7 @@ export const useNotifications = () => {
 });
       return false;
     }
-  }, [pushSupported, subscribeToPush, toast]);
+  }, [pushSupported, subscribeToPush]);
 
   useEffect(() => {
     if (!user || !tenantId) {
@@ -858,13 +861,25 @@ export const useNotifications = () => {
                 // denn Schließen darf keinen Lesestatus setzen.
                 const plan = planNotificationToast(group);
 
+                const effectivePriority = group.urgent ? 'urgent' : newNotification.priority;
+
                 // Unterbrechungsarm: Ruhezeiten, Fokusmodus, unsichtbares Fenster und
-                // eine offene Zentrale halten normale Meldungen zurück. Sie bleiben
-                // gespeichert und ungelesen in der Zentrale; Dringendes erscheint immer.
+                // eine offene Zentrale halten normale Meldungen zurück; zusätzlich
+                // gelten die persönlichen Regeln je Fachbereich und Priorität. Die
+                // Meldungen bleiben gespeichert und ungelesen in der Zentrale;
+                // Dringendes erscheint immer.
                 const delivery = resolveNotificationDelivery({
-                  priority: group.urgent ? 'urgent' : newNotification.priority,
+                  priority: effectivePriority,
+                  category: plan.category,
                   preferences: displayPreferencesRef.current,
                   now: new Date(),
+                  // Kontext: Ist der Zielbereich samt Objekt schon offen, genügt
+                  // die sichtbare Ansicht bzw. die Zentrale (Ausnahme: wichtig).
+                  workspace: {
+                    currentPath: `${window.location.pathname}${window.location.search}`,
+                    targetPath: buildDeepLinkPath(group.latest),
+                    entityId: notificationEntityId(group.latest),
+                  },
                 });
                 if (!delivery.show) {
                   debugConsole.log(`Toast zurückgehalten (${delivery.reason}); Meldung bleibt in der Zentrale.`);
@@ -875,6 +890,8 @@ export const useNotifications = () => {
                   id: plan.id,
                   description: plan.description,
                   category: plan.category,
+                  // Priorität steuert die persönliche Regel „ab Priorität stehen lassen“.
+                  priority: effectivePriority,
                   // Primär in den Vorgang (öffnen, antworten, abstimmen), zweitens
                   // zum selben Eintrag in der Benachrichtigungszentrale.
                   action: plan.action,
@@ -884,6 +901,16 @@ export const useNotifications = () => {
                   notify.urgent(plan.title, notificationToast);
                 } else {
                   notify.info(plan.title, notificationToast);
+                }
+
+                // Der Ton gehört zur Kategorie: persönlicher Kategorierton, sonst
+                // der Standardton. Nur wenn der Hinweis tatsächlich erscheint.
+                const soundPreferences = displayPreferencesRef.current;
+                if (soundPreferences.soundEnabled) {
+                  playNotificationSound(
+                    resolveCategorySound(soundPreferences, plan.category),
+                    soundPreferences.soundVolume,
+                  );
                 }
               },
               () => undefined,
@@ -987,7 +1014,7 @@ export const useNotifications = () => {
       window.removeEventListener('storage', handleStorageChange);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id, tenantId, toast]);
+  }, [user?.id, tenantId]);
 
   // Beim Mandanten- oder Kontowechsel darf kein fremder Bestand kurz weiterleuchten.
   useEffect(() => {

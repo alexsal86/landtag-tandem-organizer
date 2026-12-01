@@ -32,6 +32,12 @@ import { notificationInboxTarget } from "@/features/notifications/toastActions";
 import {
   isWithinQuietHours, resolveNotificationDelivery, type ToastDeliveryPreferences,
 } from "@/features/notifications/toastDelivery";
+import {
+  isCategoryToastEnabled, isPriorityToastEnabled, resolveCategorySound, shouldPersistForPriority,
+} from "@/features/notifications/toastPreferences";
+import { resolveToastLayout } from "@/features/notifications/toastLayout";
+import { toastAnnouncementPrefix, toastLiveRegionFor } from "@/features/notifications/toastA11y";
+import { isCurrentToastWorkspace, shouldSuppressForOpenWorkspace } from "@/features/notifications/toastContext";
 import type { Notification } from "@/hooks/useNotifications";
 
 const tag = (run: string, label: string) => `${SELFTEST_PREFIX} ${label} (${run})`;
@@ -309,8 +315,8 @@ export const notificationInboxScenario: TestScenario = {
         const show = (
           priority: "low" | "medium" | "high" | "urgent",
           preferences: ToastDeliveryPreferences = prefs(),
-          extra: { now?: Date; appVisible?: boolean; inboxVisible?: boolean } = {},
-        ): boolean => resolveNotificationDelivery({ priority, preferences, now: extra.now ?? at(12), appVisible: extra.appVisible ?? true, inboxVisible: extra.inboxVisible ?? false }).show;
+          extra: { now?: Date; appVisible?: boolean; inboxVisible?: boolean; category?: string } = {},
+        ): boolean => resolveNotificationDelivery({ priority, category: extra.category, preferences, now: extra.now ?? at(12), appVisible: extra.appVisible ?? true, inboxVisible: extra.inboxVisible ?? false }).show;
 
         const checks = {
           quietOvernight: isWithinQuietHours(at(23, 30), "22:00", "06:00") && !isWithinQuietHours(at(12), "22:00", "06:00"),
@@ -326,6 +332,12 @@ export const notificationInboxScenario: TestScenario = {
           openInboxKeepsUrgent: show("urgent", prefs(), { inboxVisible: true }),
           importantScopeKeepsHigh: show("high", prefs({ toastScope: "important" })),
           importantScopeHidesMedium: !show("medium", prefs({ toastScope: "important" })),
+          categoryMutedHidesNormal: !show("medium", prefs({ disabledToastCategories: ["editorial"] }), { category: "editorial" }),
+          categoryMutedKeepsOtherAreas: show("medium", prefs({ disabledToastCategories: ["editorial"] }), { category: "tasks" }),
+          categoryMutedKeepsUrgent: show("urgent", prefs({ disabledToastCategories: ["editorial"] }), { category: "editorial" }),
+          priorityMutedHidesHigh: !show("high", prefs({ disabledToastPriorities: ["high"] })),
+          priorityMutedKeepsUrgent: show("urgent", prefs({ disabledToastPriorities: ["low", "medium", "high"] })),
+          urgentCannotBeMuted: show("urgent", prefs({ disabledToastPriorities: ["urgent"] })),
           defaultShowsNormal: show("medium"),
         };
         const ok = Object.values(checks).every(Boolean);
@@ -334,6 +346,147 @@ export const notificationInboxScenario: TestScenario = {
           message: ok
             ? "Normale Meldungen bleiben in Ruhezeiten (auch über Mitternacht), im Fokusmodus, bei unsichtbarem Fenster und bei offener Zentrale still und erscheinen nur in der Zentrale; „nur wichtige“ hält mittlere Prioritäten zurück, und dringende Meldungen erscheinen in jeder Lage."
             : "Die unterbrechungsarme Zustellung weicht von der Vereinbarung ab.",
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "toast-category-priority-rules", label: "Einstellungen je Kategorie und Priorität: Ton, Stille und dauerhafte Anzeige", kind: "logic",
+      run: async () => {
+        const standard = DEFAULT_TOAST_DURATION_PREFERENCES;
+        const persistedHigh = resolveToastDuration({
+          severity: "info", message: "Frist heute", priority: "high",
+          preferences: { ...standard, persistentFromPriority: "high" },
+        });
+        const automaticLow = resolveToastDuration({
+          severity: "info", message: "Frist heute", priority: "low",
+          preferences: { ...standard, persistentFromPriority: "high" },
+        });
+        const restricted = { disabledToastCategories: ["editorial"], disabledToastPriorities: ["low"] as const };
+
+        const checks = {
+          persistenceOffKeepsAutomatic: !shouldPersistForPriority("urgent", "off")
+            && !shouldPersistForPriority("high", "off"),
+          persistenceFromHigh: shouldPersistForPriority("high", "high")
+            && shouldPersistForPriority("urgent", "high")
+            && !shouldPersistForPriority("medium", "high"),
+          persistenceOnlyUrgent: shouldPersistForPriority("urgent", "urgent")
+            && !shouldPersistForPriority("high", "urgent"),
+          priorityKeepsToastOpen: persistedHigh === PERSISTENT_TOAST_DURATION
+            && automaticLow < PERSISTENT_TOAST_DURATION,
+          categorySoundOverride: resolveCategorySound({ soundName: "ping", categorySounds: { tasks: "chime" } }, "tasks") === "chime",
+          categorySoundFallsBack: resolveCategorySound({ soundName: "ping", categorySounds: { tasks: "chime" } }, "calendar") === "ping",
+          categoryRuleApplies: isCategoryToastEnabled(restricted, "tasks") && !isCategoryToastEnabled(restricted, "editorial"),
+          priorityRuleApplies: isPriorityToastEnabled(restricted, "medium") && !isPriorityToastEnabled(restricted, "low")
+            && isPriorityToastEnabled(restricted, "urgent"),
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return {
+          ok,
+          message: ok
+            ? "Jede Kategorie nutzt ihren eigenen Ton (sonst den Standardton) und lässt sich still schalten; Prioritäten lassen sich einzeln abschalten, „dringend“ nie. Die dauerhafte Anzeige folgt der gewählten Prioritätsschwelle."
+            : "Die Einstellungen je Kategorie und Priorität weichen von der Vereinbarung ab.",
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "toast-layout-rules", label: "Bildschirmgerechte Toasts: Telefon, Tablet, Desktop", kind: "logic",
+      run: async () => {
+        const layout = (over: Partial<Parameters<typeof resolveToastLayout>[0]> = {}) => resolveToastLayout({
+          viewportWidth: 1280, viewportHeight: 900, preferredPosition: "bottom-right", size: "normal", ...over,
+        });
+
+        const checks = {
+          phoneAlwaysBottom: layout({ viewportWidth: 390, preferredPosition: "top-right" }).position === "bottom-center",
+          phoneUsesAvailableWidth: layout({ viewportWidth: 390 }).width === 366,
+          phoneWidthCapped: layout({ viewportWidth: 600 }).width === 480,
+          phoneGutterFits: layout({ viewportWidth: 320 }).width === 296,
+          tabletWidths: layout({ viewportWidth: 834 }).width === 360
+            && layout({ viewportWidth: 834, size: "large" }).width === 440,
+          desktopWidths: layout({}).width === 380 && layout({ size: "large" }).width === 520,
+          desktopKeepsPreference: layout({ preferredPosition: "top-right" }).position === "top-right",
+          spacingShrinksOnSmallScreens: layout({ viewportWidth: 390 }).gap < layout({ viewportWidth: 834 }).gap
+            && layout({ viewportWidth: 834 }).gap < layout({}).gap,
+          fewerToastsOnPhone: layout({ viewportWidth: 390 }).visibleToasts === 2
+            && layout({}).visibleToasts === MAX_VISIBLE_TOASTS,
+          safeAreaLifts: layout({ viewportWidth: 390, safeAreaBottom: 34 }).offset === 46,
+          keyboardLifts: layout({ viewportWidth: 390, keyboardInset: 300 }).offset === 312,
+          focusedFieldKeepsClearance: layout({ viewportWidth: 1280, viewportHeight: 900, activeFieldTop: 820 }).offset
+            > layout({ viewportWidth: 1280, viewportHeight: 900 }).offset,
+          topClearsHeader: layout({ viewportWidth: 834, preferredPosition: "top-right" }).offset >= 56,
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return {
+          ok,
+          message: ok
+            ? "Auf dem Telefon sitzen Toasts unten über die verfügbare Breite (höchstens 480 px), auf dem Tablet bei 360/440 px und auf dem Desktop bei 380/520 px; Abstände und Anzahl sichtbarer Hinweise sinken mit der Fläche, sichere Randzone, Tastatur und fokussierte Eingabefelder heben den Toast an, und obere Positionen lassen die Kopfzeile frei."
+            : "Die bildschirmgerechten Toast-Maße weichen von der Vereinbarung ab.",
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "toast-context-rules", label: "Kontext: offener Arbeitsbereich statt Doppel-Toast", kind: "logic",
+      run: async () => {
+        const current = (path: string) => ({ currentPath: path });
+        const checks = {
+          sameAreaIsOpen: isCurrentToastWorkspace({ current: { pathname: "/calendar", search: "" }, target: "/calendar" }),
+          otherAreaShows: !isCurrentToastWorkspace({ current: { pathname: "/tasks", search: "" }, target: "/calendar" }),
+          sameObjectHighlight: isCurrentToastWorkspace({
+            current: { pathname: "/tasks", search: "?highlight=task-1" },
+            target: "/tasks?highlight=task-1", entityId: "task-1",
+          }),
+          otherObjectShows: !isCurrentToastWorkspace({
+            current: { pathname: "/tasks", search: "?highlight=task-2" },
+            target: "/tasks?highlight=task-1", entityId: "task-1",
+          }),
+          detailPathIsOpen: isCurrentToastWorkspace({
+            current: { pathname: "/letters/letter-1", search: "" },
+            target: "/letters/letter-1", entityId: "letter-1",
+          }),
+          otherTabShows: !isCurrentToastWorkspace({
+            current: { pathname: "/documents", search: "?tab=press" },
+            target: "/documents?tab=letters",
+          }),
+          trailingSlashIgnored: isCurrentToastWorkspace({
+            current: { pathname: "/calendar", search: "" }, target: "/calendar/",
+          }),
+          mediumSuppressed: shouldSuppressForOpenWorkspace({ ...current("/tasks?highlight=task-1"), targetPath: "/tasks?highlight=task-1", entityId: "task-1", priority: "medium" }),
+          highStaysVisible: !shouldSuppressForOpenWorkspace({ ...current("/tasks?highlight=task-1"), targetPath: "/tasks?highlight=task-1", entityId: "task-1", priority: "high" }),
+          urgentStaysVisible: !shouldSuppressForOpenWorkspace({ ...current("/tasks"), targetPath: "/tasks", priority: "urgent" }),
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return {
+          ok,
+          message: ok
+            ? "Meldungen zum bereits geöffneten Bereich oder Objekt (Hervorhebung, Detailpfad) erzeugen keinen zusätzlichen Toast; ein anderer Tab, ein anderes Objekt und eine andere Seite zeigen ihn weiterhin. Hohe und dringende Priorität erscheinen immer."
+            : "Die kontextbezogene Anzeige weicht von der Vereinbarung ab.",
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "toast-accessibility-rules", label: "Barrierearm: Vorlesehilfe, Bedeutung und Dringlichkeit", kind: "logic",
+      run: async () => {
+        const checks = {
+          errorsAreAssertive: toastLiveRegionFor("error") === "assertive"
+            && toastLiveRegionFor("urgent") === "assertive",
+          routineIsPolite: toastLiveRegionFor("success") === "polite"
+            && toastLiveRegionFor("info") === "polite"
+            && toastLiveRegionFor("warning") === "polite"
+            && toastLiveRegionFor(null) === "polite",
+          announcementNamesSeverity: toastAnnouncementPrefix("urgent") === "Dringend: "
+            && toastAnnouncementPrefix("error") === "Fehler: ",
+          announcementForRoutine: toastAnnouncementPrefix("success") === "Erfolg: ",
+          announcementEmptyForPlain: toastAnnouncementPrefix(null) === "",
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return {
+          ok,
+          message: ok
+            ? "Fehler und dringende Meldungen werden sofort angekündigt, alles andere höflich; Vorlesehilfen hören die Bedeutung vor dem Titel („Dringend: “), der Fachbereich steht sichtbar in der Kontextzeile, und ein Toast ohne Bedeutungston bleibt ohne Vorsatz."
+            : "Die barrierefreie Ausgabe weicht von der Vereinbarung ab.",
           details: checks,
         };
       },

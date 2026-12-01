@@ -1,4 +1,9 @@
 import type { ToastSeverity } from "./toastSeverity";
+import {
+  shouldPersistForPriority,
+  type ToastPersistentFromPriority,
+  type ToastPriority,
+} from "./toastPreferences";
 
 /**
  * Anzeigedauer einer Meldung: kurze Bestätigungen verschwinden schnell,
@@ -11,11 +16,14 @@ export interface ToastDurationPreferences {
   duration: number;
   /** Meldungen bleiben grundsätzlich stehen, bis sie geschlossen werden. */
   persist: boolean;
+  /** Zusätzlich: ab dieser Priorität stehen lassen („off“ = automatisch schließen). */
+  persistentFromPriority?: ToastPersistentFromPriority;
 }
 
 export const DEFAULT_TOAST_DURATION_PREFERENCES: ToastDurationPreferences = {
   duration: 5000,
   persist: false,
+  persistentFromPriority: "off",
 };
 
 /** Grunddauer je Bedeutungsebene bei der Standardeinstellung (5 Sekunden). */
@@ -50,6 +58,7 @@ export const setToastDurationPreferences = (next: Partial<ToastDurationPreferenc
   activePreferences = {
     duration: Number.isFinite(next.duration) ? Math.max(1000, Number(next.duration)) : activePreferences.duration,
     persist: next.persist ?? activePreferences.persist,
+    persistentFromPriority: next.persistentFromPriority ?? activePreferences.persistentFromPriority,
   };
 };
 
@@ -64,6 +73,8 @@ export interface ToastDurationInput {
   hasAction?: boolean;
   /** Fortbestehendes Problem: bleibt bis zum Schließen sichtbar. */
   persistent?: boolean;
+  /** Priorität der Meldung; steuert die Einstellung „ab Priorität stehen lassen“. */
+  priority?: ToastPriority | null;
   preferences?: ToastDurationPreferences;
 }
 
@@ -77,9 +88,13 @@ export const resolveToastDuration = ({
   description,
   hasAction = false,
   persistent = false,
+  priority = null,
   preferences = activePreferences,
 }: ToastDurationInput): number => {
   if (persistent || preferences.persist) return PERSISTENT_TOAST_DURATION;
+  if (shouldPersistForPriority(priority, preferences.persistentFromPriority)) {
+    return PERSISTENT_TOAST_DURATION;
+  }
 
   const base = severity ? TOAST_BASE_DURATION_MS[severity] : DEFAULT_TOAST_DURATION_PREFERENCES.duration;
   const characters = textLength(message) + textLength(description);

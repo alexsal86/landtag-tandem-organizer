@@ -1,4 +1,4 @@
-import { createElement } from "react";
+import { Fragment, createElement } from "react";
 import { toast as sonnerToast, type ExternalToast } from "sonner";
 
 import { ToastCategoryHeading } from "@/features/notifications/ToastCategoryHeading";
@@ -8,6 +8,8 @@ import {
   type NotificationCategory,
 } from "@/features/notifications/notificationCategories";
 import { PERSISTENT_TOAST_DURATION, resolveToastDuration } from "@/features/notifications/toastDuration";
+import { toastAnnouncementPrefix } from "@/features/notifications/toastA11y";
+import type { ToastPriority } from "@/features/notifications/toastPreferences";
 import {
   TOAST_SEVERITY_META,
   severityForKind,
@@ -42,6 +44,8 @@ export type ToastOptions = ExternalToast & {
   category?: ToastCategory;
   /** Fortbestehendes Problem: bleibt bis zum Schließen sichtbar. */
   persistent?: boolean;
+  /** Priorität der Meldung: steuert die Dauerregel „ab Priorität stehen lassen“. */
+  priority?: ToastPriority;
 };
 
 const toastFns: Record<ToastKind, (message: React.ReactNode, data?: ExternalToast) => string | number> = {
@@ -59,7 +63,7 @@ const show = (
   options?: ToastOptions,
   forcedSeverity?: ToastSeverity,
 ): string | number => {
-  const { category, persistent, ...rest } = options ?? {};
+  const { category, persistent, priority, ...rest } = options ?? {};
   const severity = forcedSeverity ?? severityForKind(kind);
 
   const duration =
@@ -72,6 +76,7 @@ const show = (
           description: rest.description,
           hasAction: Boolean(rest.action),
           persistent: persistent === true,
+          priority,
         });
 
   const classes = [
@@ -92,11 +97,22 @@ const show = (
       ? createElement(TOAST_SEVERITY_META[severity].icon, { "aria-hidden": true })
       : undefined);
 
-  const content = category
+  const body = category
     ? createElement(ToastCategoryHeading, { category, children: message })
     : message;
 
-  if (!classes && !icon) return toastFns[kind](message, { ...rest, duration });
+  // Bedeutung und Fachbereich gehen als versteckter Vorsatz an die Vorlesehilfe;
+  // sichtbar bleibt die ruhige Karte unverändert.
+  const content = severity
+    ? createElement(
+        Fragment,
+        null,
+        createElement("span", { className: "sr-only" }, toastAnnouncementPrefix(severity)),
+        body,
+      )
+    : body;
+
+  if (!classes && !icon) return toastFns[kind](content, { ...rest, duration });
 
   return toastFns[kind](content, {
     ...rest,
