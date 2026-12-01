@@ -8,7 +8,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import type { KeyboardEvent } from "react";
 import type { ExpandedSections, QAPair, TalkingPointItem, TopicItem } from "./types";
-import { DRESS_CODE_OPTIONS, FIELD_SECTIONS } from "./constants";
+import { FIELD_SECTIONS } from "./constants";
+import { briefingDressCodeChoice, dressCodeOptions } from "@/features/appointments/dashboardFocus";
 import { getFilledFieldsCount } from "./utils";
 
 interface PreparationDataCardsProps {
@@ -55,6 +56,8 @@ function PreparationSection({
   const SectionIcon = section.icon;
   const isExpanded = expandedSections[sectionKey];
   const filledCount = getFilledFieldsCount(sectionKey, editData);
+  // Ein Wortschatz für Kalender, Briefing und Dashboard; Altbestand bleibt sichtbar.
+  const dressCodeChoice = briefingDressCodeChoice(editData.dress_code);
 
   return (
     <Collapsible
@@ -86,18 +89,26 @@ function PreparationSection({
               {(field as { type?: string }).type === "select" ? (
                 <div className="space-y-2">
                   <Select
-                    value={(editData[field.key] as string) || ""}
+                    value={dressCodeChoice.selected}
                     onValueChange={(value) => onFieldChange(field.key, value)}
                   >
                     <SelectTrigger>
                       <SelectValue placeholder={field.placeholder} />
                     </SelectTrigger>
                     <SelectContent>
-                      {DRESS_CODE_OPTIONS.map((option) => (
-                        <SelectItem key={option.value} value={option.value}>
-                          {option.label}
+                      {dressCodeOptions.map((option) => (
+                        <SelectItem key={option} value={option}>
+                          {option}
                         </SelectItem>
                       ))}
+                      {dressCodeChoice.legacy && (
+                        <SelectItem value={dressCodeChoice.legacy}>
+                          {dressCodeChoice.legacy}
+                        </SelectItem>
+                      )}
+                      {dressCodeChoice.selected === "custom" && (
+                        <SelectItem value="custom">Benutzerdefiniert</SelectItem>
+                      )}
                     </SelectContent>
                   </Select>
 

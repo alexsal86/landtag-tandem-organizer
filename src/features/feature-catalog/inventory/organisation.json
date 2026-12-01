@@ -589,7 +589,8 @@
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
         "src/features/topics/TopicConversionButton.tsx",
-        "src/features/topics/useTopicCatalogLinks.ts"
+        "src/features/topics/useTopicCatalogLinks.ts",
+        "supabase/migrations/20261201000000_topic_catalog_conversion_selftest.sql"
       ],
       "components": [
         "src/features/topics/TopicConversionButton.tsx"

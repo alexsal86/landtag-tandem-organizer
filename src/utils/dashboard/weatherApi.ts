@@ -76,18 +76,43 @@ interface BrightSkyForecastResponse {
 
 const forecastCache = new Map<string, { data: WeatherAtData; timestamp: number }>();
 
-/** Wählt die stündliche Prognose, die dem Terminbeginn am nächsten liegt. */
+/** Bright Sky prognostiziert stündlich nur wenige Tage im Voraus. */
+export const FORECAST_HORIZON_HOURS = 7 * 24;
+
+/**
+ * Höchstabstand zwischen Terminbeginn und gewählter Prognosestunde.
+ * Bei stündlichen Werten liegt der nächste Eintrag höchstens 30 Minuten entfernt;
+ * alles darüber stammt nicht aus dem Zeitfenster des Termins.
+ */
+export const FORECAST_MAX_DISTANCE_MINUTES = 90;
+
+/** Liegt der Terminbeginn noch im Prognosehorizont? */
+export function isWithinForecastHorizon(at: Date | string, now: Date | number = Date.now()): boolean {
+  const target = new Date(at).getTime();
+  const reference = typeof now === "number" ? now : now.getTime();
+  if (!Number.isFinite(target) || !Number.isFinite(reference)) return false;
+  return target <= reference + FORECAST_HORIZON_HOURS * 60 * 60 * 1000;
+}
+
+/**
+ * Wählt die stündliche Prognose, die dem Terminbeginn am nächsten liegt.
+ * Einträge außerhalb des zulässigen Abstands (z. B. die nächstgelegene Stunde
+ * eines anderen Tages) werden verworfen, statt als Prognose zu gelten.
+ */
 export function pickForecastEntry(
   entries: ReadonlyArray<BrightSkyForecastEntry>, at: Date,
+  maxDistanceMinutes: number = FORECAST_MAX_DISTANCE_MINUTES,
 ): BrightSkyForecastEntry | null {
   const target = at.getTime();
   if (!Number.isFinite(target) || entries.length === 0) return null;
+  const maxDistance = maxDistanceMinutes * 60 * 1000;
   let best: BrightSkyForecastEntry | null = null;
   let bestDistance = Infinity;
   for (const entry of entries) {
     const time = Date.parse(entry.timestamp);
     if (!Number.isFinite(time)) continue;
     const distance = Math.abs(time - target);
+    if (distance > maxDistance) continue;
     if (distance < bestDistance) { best = entry; bestDistance = distance; }
   }
   return best;
@@ -104,7 +129,9 @@ const toWeatherAt = (entry: BrightSkyForecastEntry, kind: WeatherAtData["kind"])
 /**
  * Wetter zum Terminzeitpunkt: stündliche Bright-Sky-Prognose für den Termintag.
  * Liegt der Termin in der Vergangenheit oder in der nächsten halben Stunde,
- * wird die aktuelle Messung als „current“ zurückgegeben; ohne Daten `null`.
+ * wird die aktuelle Messung als „current“ zurückgegeben. Liegt er außerhalb des
+ * Prognosehorizonts, gibt es bewusst keine Prognose (`null`): die API würde
+ * sonst die letzte verfügbare Stunde eines anderen Tages liefern.
  */
 export const getWeatherForecast = async (lat: number, lon: number, at: Date | string): Promise<WeatherAtData | null> => {
   const target = new Date(at);
@@ -114,8 +141,11 @@ export const getWeatherForecast = async (lat: number, lon: number, at: Date | st
     const current = await getWeather(lat, lon);
     return current ? { ...current, at: new Date(now), kind: "current" } : null;
   }
+  if (!isWithinForecastHorizon(target, now)) return null;
   const day = target.toISOString().slice(0, 10);
-  const cacheKey = `${lat},${lon},${day}`;
+  // Der Cache hält die gewählte Prognosestunde, nicht nur den Tag: zwei Termine
+  // am selben Tag dürfen nicht die Stunde des jeweils anderen erhalten.
+  const cacheKey = `${lat},${lon},${day},${Math.round(target.getTime() / (60 * 60 * 1000))}`;
   const cached = forecastCache.get(cacheKey);
   if (cached && now - cached.timestamp < CACHE_DURATION) return cached.data;
   try {

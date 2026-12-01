@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronDown, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -6,9 +6,10 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { cn } from "@/lib/utils";
 import {
   contributionOptions, dressCodeOptions, focusModes, focusModeLabels, maxDashboardKeyPoints, maxDashboardKeyPointLength,
-  isKeyPointRef, readDashboardKeyPoints, type DashboardFocusContent, type DashboardKeyPoint, type DeputyFocusData, type FocusPreparationData,
+  focusValuesEqual, isKeyPointRef, readDashboardKeyPoints,
+  type DashboardFocusContent, type DashboardKeyPoint, type DeputyFocusData, type FocusPreparationData,
 } from "@/features/appointments/dashboardFocus";
-import { isFocusTargetFilled, type FocusSuggestion } from "@/features/appointments/focusSuggestions";
+import { focusSuggestionHint, isFocusTargetFilled, type FocusSuggestion } from "@/features/appointments/focusSuggestions";
 import { toggleBriefingKeyPoint, type BriefingStatement } from "@/features/appointments/briefingKeyPoints";
 import { useDepartureBuffer } from "@/features/appointments/departureBuffer";
 import { DeputyFocusPreview, type FocusPreviewAppointment } from "./DeputyFocusPreview";
@@ -153,23 +154,39 @@ export function DeputyFocusEditor({ value, onChange, onSave, saving = false, dir
   preparation?: FocusPreparationData | null;
 }) {
   const departureBuffer = useDepartureBuffer();
-  const points = readDashboardKeyPoints(value?.dashboard_key_points);
+  // Der Editor führt seinen Entwurf selbst: Die Vorschau muss auch dann die
+  // ungespeicherten Eingaben zeigen, wenn der Elternwert noch den gespeicherten
+  // Stand trägt. Übernommen wird nur ein inhaltlich neuer Stand – ein Neuladen
+  // der Terminabfrage mit denselben Werten überschreibt den Entwurf nicht.
+  const [draft, setDraft] = useState<DeputyFocusValue>(value ?? {});
+  const adoptedValue = useRef<DeputyFocusValue>(value ?? {});
+  useEffect(() => {
+    const next = value ?? {};
+    if (focusValuesEqual(adoptedValue.current, next)) return;
+    adoptedValue.current = next;
+    setDraft(next);
+  }, [value]);
+  const update = (patch: Partial<DeputyFocusPatch>) => {
+    setDraft(previous => ({ ...previous, ...patch }));
+    onChange(patch);
+  };
+  const points = readDashboardKeyPoints(draft.dashboard_key_points);
   const content: DashboardFocusContent = {
-    dashboard_contribution: value?.dashboard_contribution ?? null,
-    dashboard_contribution_minutes: value?.dashboard_contribution_minutes ?? null,
-    dashboard_dress_code: dressCodeOptions.find(option => option === value?.dashboard_dress_code) ?? null,
+    dashboard_contribution: draft.dashboard_contribution ?? null,
+    dashboard_contribution_minutes: draft.dashboard_contribution_minutes ?? null,
+    dashboard_dress_code: dressCodeOptions.find(option => option === draft.dashboard_dress_code) ?? null,
     dashboard_key_points: points,
   };
   const filled = Boolean(content.dashboard_contribution?.trim() || content.dashboard_dress_code
-    || points.some(entry => !isKeyPointRef(entry) && entry.text.trim()) || value?.travel_minutes || value?.dashboard_contact_id
-    || value?.departure_buffer_minutes != null
-    || (value?.dashboard_focus && value.dashboard_focus !== "auto"));
+    || points.some(entry => !isKeyPointRef(entry) && entry.text.trim()) || draft.travel_minutes || draft.dashboard_contact_id
+    || draft.departure_buffer_minutes != null
+    || (draft.dashboard_focus && draft.dashboard_focus !== "auto"));
   const [open, setOpen] = useState(filled);
   const current: DeputyFocusData = {
-    dashboard_contact_id: value?.dashboard_contact_id ?? null,
-    dashboard_contribution: value?.dashboard_contribution ?? null,
-    dashboard_contribution_minutes: value?.dashboard_contribution_minutes ?? null,
-    travel_minutes: value?.travel_minutes ?? null,
+    dashboard_contact_id: draft.dashboard_contact_id ?? null,
+    dashboard_contribution: draft.dashboard_contribution ?? null,
+    dashboard_contribution_minutes: draft.dashboard_contribution_minutes ?? null,
+    travel_minutes: draft.travel_minutes ?? null,
   };
   const selectedRefs = new Set(points.filter(isKeyPointRef).map(entry => entry.ref));
   const atLimit = points.length >= maxDashboardKeyPoints;
@@ -177,8 +194,10 @@ export function DeputyFocusEditor({ value, onChange, onSave, saving = false, dir
     ? Object.fromEntries(statements.map(statement => [statement.ref, statement.text]))
     : undefined;
   const openSuggestions = suggestions.filter(suggestion => !isFocusTargetFilled(current, suggestion.target));
+  // Eingeklappt nur ein Hinweis auf die Anzahl: nichts wird vorausgewählt oder übernommen.
+  const suggestionHint = focusSuggestionHint(openSuggestions.length, !open);
   const applySuggestion = (suggestion: FocusSuggestion) => {
-    onChange(suggestion.target === "dashboard_contact_id" ? { dashboard_contact_id: String(suggestion.value) }
+    update(suggestion.target === "dashboard_contact_id" ? { dashboard_contact_id: String(suggestion.value) }
       : suggestion.target === "dashboard_contribution" ? { dashboard_contribution: String(suggestion.value) }
         : suggestion.target === "dashboard_contribution_minutes" ? { dashboard_contribution_minutes: Number(suggestion.value) }
           : { travel_minutes: Number(suggestion.value) });
@@ -190,7 +209,10 @@ export function DeputyFocusEditor({ value, onChange, onSave, saving = false, dir
         <button type="button" className="flex w-full items-start justify-between gap-3 p-3 text-left">
           <span className="min-w-0">
             <span className="block text-sm font-medium">Für den Abgeordneten</span>
-            <span className="block text-xs text-muted-foreground">
+            {suggestionHint && <span className="mt-1 inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+              {suggestionHint}
+            </span>}
+            <span className={cn("block text-xs text-muted-foreground", suggestionHint && "mt-1")}>
               Optional: Was in „Als Nächstes“ erscheint. Dieselben Angaben am Termin gelten in Kalender, Kurz- und Langbriefing.
             </span>
           </span>
@@ -198,7 +220,7 @@ export function DeputyFocusEditor({ value, onChange, onSave, saving = false, dir
         </button>
       </CollapsibleTrigger>
       <CollapsibleContent className="space-y-4 border-t p-3">
-        <FocusTemplatePicker value={value} onApply={onChange} />
+        <FocusTemplatePicker value={draft} onApply={update} />
         {openSuggestions.length > 0 && <div className="space-y-2 rounded-lg border border-dashed bg-background p-3">
           <div>
             <p className="text-sm font-medium">Vorschläge aus Termin und Briefing</p>
@@ -224,18 +246,18 @@ export function DeputyFocusEditor({ value, onChange, onSave, saving = false, dir
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="space-y-1 text-sm">
             <span>Darstellung in „Als Nächstes“</span>
-            <select className={selectClass} value={value?.dashboard_focus ?? "auto"}
-              onChange={event => onChange({ dashboard_focus: event.target.value === "auto" ? null : event.target.value })}>
+            <select className={selectClass} value={draft.dashboard_focus ?? "auto"}
+              onChange={event => update({ dashboard_focus: event.target.value === "auto" ? null : event.target.value })}>
               {focusModes.map(mode => <option key={mode} value={mode}>{focusModeLabels[mode]}</option>)}
             </select>
           </label>
           <label className="space-y-1 text-sm">
             <span>Fahrtzeit in Minuten</span>
-            <Input type="number" min={1} max={1440} step={1} value={value?.travel_minutes ?? ""}
+            <Input type="number" min={1} max={1440} step={1} value={draft.travel_minutes ?? ""}
               onChange={event => {
                 const minutes = event.target.valueAsNumber;
                 if (event.target.value === "" || Number.isInteger(minutes) && minutes >= 1 && minutes <= 1440) {
-                  onChange({ travel_minutes: event.target.value === "" ? null : minutes });
+                  update({ travel_minutes: event.target.value === "" ? null : minutes });
                 }
               }} />
             <span className="block text-xs text-muted-foreground">
@@ -245,10 +267,10 @@ export function DeputyFocusEditor({ value, onChange, onSave, saving = false, dir
           <label className="space-y-1 text-sm">
             <span>Abfahrtspuffer in Minuten</span>
             <Input type="number" min={0} max={60} step={1} placeholder={`Standard: ${departureBuffer}`}
-              value={value?.departure_buffer_minutes ?? ""} onChange={event => {
+              value={draft.departure_buffer_minutes ?? ""} onChange={event => {
                 const minutes = event.target.valueAsNumber;
                 if (event.target.value === "" || Number.isInteger(minutes) && minutes >= 0 && minutes <= 60) {
-                  onChange({ departure_buffer_minutes: event.target.value === "" ? null : minutes });
+                  update({ departure_buffer_minutes: event.target.value === "" ? null : minutes });
                 }
               }} />
             <span className="block text-xs text-muted-foreground">
@@ -256,7 +278,7 @@ export function DeputyFocusEditor({ value, onChange, onSave, saving = false, dir
             </span>
           </label>
         </div>
-        <DashboardFocusContentFields value={content} onChange={onChange} refLabels={refLabels} />
+        <DashboardFocusContentFields value={content} onChange={update} refLabels={refLabels} />
         {statements.length > 0 && <fieldset className="space-y-2 rounded-lg border bg-background p-3">
           <legend className="text-sm font-medium">Aussagen aus dem Briefing markieren</legend>
           <p className="text-xs text-muted-foreground">
@@ -271,15 +293,15 @@ export function DeputyFocusEditor({ value, onChange, onSave, saving = false, dir
                   <input type="checkbox" className="mt-1 size-4 shrink-0 accent-primary"
                     checked={selectedRefs.has(statement.ref)}
                     disabled={!selectedRefs.has(statement.ref) && atLimit}
-                    onChange={() => onChange({ dashboard_key_points: toggleBriefingKeyPoint(points, statement.ref) })} />
+                    onChange={() => update({ dashboard_key_points: toggleBriefingKeyPoint(points, statement.ref) })} />
                   <span className="min-w-0 break-words">{statement.text}</span>
                 </label>
               ))}
             </div>
           ))}
         </fieldset>}
-        <DashboardContactField value={value?.dashboard_contact_id} onChange={contactId => onChange({ dashboard_contact_id: contactId })} />
-        {appointment && <DeputyFocusPreview value={value} appointment={appointment} briefingReady={briefingReady}
+        <DashboardContactField value={draft.dashboard_contact_id} onChange={contactId => update({ dashboard_contact_id: contactId })} />
+        {appointment && <DeputyFocusPreview value={draft} appointment={appointment} briefingReady={briefingReady}
           preparation={preparation} statements={statements} />}
         {onSave && <div className="flex justify-end">
           <Button type="button" size="sm" onClick={() => void onSave()} disabled={!dirty || saving}>

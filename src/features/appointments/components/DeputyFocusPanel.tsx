@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/hooks/useTenant";
 import { notify } from "@/lib/notify";
 import {
-  deputyFocusPatch, focusSettingsColumns, readDashboardKeyPoints, type DeputyFocusData,
+  deputyFocusPatch, focusSettingsColumns, focusValuesEqual, readDashboardKeyPoints, type DeputyFocusData,
 } from "@/features/appointments/dashboardFocus";
 import { focusSuggestions } from "@/features/appointments/focusSuggestions";
 import { briefingStatements } from "@/features/appointments/briefingKeyPoints";
@@ -63,8 +63,20 @@ export function DeputyFocusPanel({ appointmentId, className }: { appointmentId: 
   });
   const [draft, setDraft] = useState<DeputyFocusData | null>(null);
   const [saving, setSaving] = useState(false);
+  const adoptedSettings = useRef<DeputyFocusData | null>(null);
 
-  useEffect(() => { setDraft(query.data?.settings ?? null); }, [query.data]);
+  // Ein Neuladen der Terminabfrage (Refetch, Fensterfokus, Invalidierung) liefert
+  // dieselben gespeicherten Werte in einem neuen Objekt: Der laufende Entwurf
+  // bleibt, erst ein inhaltlich neuer Terminstand ersetzt ihn.
+  useEffect(() => {
+    const next = query.data?.settings ?? null;
+    if (focusValuesEqual(adoptedSettings.current, next)) return;
+    adoptedSettings.current = next;
+    setDraft(next);
+  }, [query.data]);
+  // Vor den frühen Rückgaben aufrufen: die Hook-Reihenfolge muss in jedem
+  // Render gleich bleiben, auch während die Terminabfrage lädt.
+  const travel = useTravelEstimate(query.data?.appointment.location);
 
   const baseline = query.data?.settings;
   if (query.isPending) return <p className={className ?? "text-sm text-muted-foreground"}>Angaben für den Abgeordneten werden geladen …</p>;
@@ -72,7 +84,6 @@ export function DeputyFocusPanel({ appointmentId, className }: { appointmentId: 
 
   const patch = deputyFocusPatch(baseline, draft);
   const dirty = Object.keys(patch).length > 0;
-  const travel = useTravelEstimate(query.data?.appointment.location);
   const suggestions = focusSuggestions({
     linkedContacts: suggestionSources.contacts,
     preparation: suggestionSources.preparation,
