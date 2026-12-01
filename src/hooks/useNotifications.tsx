@@ -53,6 +53,7 @@ import {
   countMissedNotifications,
   missedNotificationsMessage,
 } from '@/features/notifications/missedNotifications';
+import { queryClient } from '@/providers/queryClient';
 import {
   deliberateMuteReason,
   isDeliberateMuteReason,
@@ -1132,17 +1133,17 @@ export const useNotifications = () => {
                   successMessage: quickAction.successMessage,
                   run: async (): Promise<void> => {
                     if (quickAction.kind === 'task-complete') {
-                      // Wie im Arbeitsbereich: Die Datenbank-Trigger übernehmen
-                      // Stafette, Wiederholung und Timeline.
-                      const { data: completed, error } = await supabase
-                        .from('tasks')
-                        .update({ status: 'completed', progress: 100 })
-                        .eq('id', quickAction.targetId)
-                        .eq('tenant_id', tenantId)
-                        .select('id')
-                        .maybeSingle();
+                      // Derselbe rollengeprüfte Weg wie im Arbeitsbereich:
+                      // Rechte, Baum-Archiv, Undo und Timeline entstehen in der
+                      // Datenbankfunktion, nicht durch ein direktes Update.
+                      const { data: archivedId, error } = await supabase.rpc('archive_completed_task', {
+                        p_task_id: quickAction.targetId,
+                        p_user_id: user.id,
+                      });
                       if (error) throw error;
-                      if (!completed) throw new Error('Aufgabe nicht gefunden');
+                      if (!archivedId) throw new Error('Aufgabe nicht gefunden');
+                      void queryClient.invalidateQueries({ queryKey: ['tasks'] });
+                      void queryClient.invalidateQueries({ queryKey: ['my-work-tasks'] });
                       return;
                     }
                     if (quickAction.kind === 'task-seen') {
@@ -1150,10 +1151,15 @@ export const useNotifications = () => {
                         _task_id: quickAction.targetId,
                       });
                       if (error) throw error;
+                      void queryClient.invalidateQueries({ queryKey: ['my-work-tasks'] });
                       return;
                     }
+                    // Nur die in der Meldung freigegebene Fassung bestätigen;
+                    // die Datenbank weist eine zwischenzeitliche Neu-Freigabe
+                    // mit PT409 ab, statt sie stillschweigend zu übernehmen.
                     const { error } = await supabase.rpc('acknowledge_meeting_protocol', {
                       p_meeting_id: quickAction.targetId,
+                      p_protocol_hash: quickAction.protocolHash,
                     });
                     if (error) throw error;
                   },

@@ -26,14 +26,22 @@ describe("Sofort-Aktionen im Toast", () => {
     expect(planToastQuickActions("task_due", null)).toEqual([]);
   });
 
-  it("bestätigt ein Protokoll ohne Einspruchsmöglichkeit im Toast", () => {
-    const actions = planToastQuickActions("employee_protocol_requested", { meeting_id: "meeting-1" });
+  it("bestätigt nur die freigegebene Protokollfassung", () => {
+    // Ohne Prüfsumme wäre nicht erkennbar, ob das Protokoll inzwischen neu
+    // freigegeben wurde; dann bleibt die Bestätigung im Gesprächsbereich.
+    expect(planToastQuickActions("employee_protocol_requested", { meeting_id: "meeting-1" })).toEqual([]);
+
+    const actions = planToastQuickActions("employee_protocol_requested", {
+      meeting_id: "meeting-1",
+      protocol_hash: "hash-1",
+    });
 
     expect(actions).toHaveLength(1);
     expect(actions[0]).toMatchObject({
       kind: "protocol-acknowledge",
-      label: "Bestätigen",
+      label: "Gelesen & einverstanden",
       targetId: "meeting-1",
+      protocolHash: "hash-1",
     });
   });
 

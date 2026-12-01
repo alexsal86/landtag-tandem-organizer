@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Check, Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -32,11 +32,15 @@ export const ToastQuickActions = ({ actions, onSettled }: ToastQuickActionsProps
   const [pending, setPending] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  // Ein Ref sperrt auch zwei Klicks im selben Render, bevor React den
+  // pending-Zustand neu zeichnet. So läuft jede Aktion höchstens einmal.
+  const runningRef = useRef(false);
 
   if (actions.length === 0) return null;
 
   const settle = async (action: ToastQuickAction): Promise<void> => {
-    if (pending || done) return;
+    if (runningRef.current || done) return;
+    runningRef.current = true;
     setPending(action.id);
     setFailed(false);
     try {
@@ -47,6 +51,7 @@ export const ToastQuickActions = ({ actions, onSettled }: ToastQuickActionsProps
       debugConsole.error("Schnellaktion fehlgeschlagen:", error);
       setFailed(true);
     } finally {
+      runningRef.current = false;
       setPending(null);
     }
   };

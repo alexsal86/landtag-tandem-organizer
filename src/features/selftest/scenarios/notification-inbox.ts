@@ -764,7 +764,9 @@ export const notificationInboxScenario: TestScenario = {
       id: "toast-quick-action-rules", label: "Sofort-Aktionen: höchstens zwei, nur mit eindeutigem Ausgang", kind: "logic",
       run: async () => {
         const task = planToastQuickActions("task_due", { task_id: "task-1" });
-        const protocol = planToastQuickActions("employee_protocol_requested", { meeting_id: "meeting-1" });
+        const protocol = planToastQuickActions("employee_protocol_requested", {
+          meeting_id: "meeting-1", protocol_hash: "hash-1",
+        });
         const checks = {
           taskReminderOffersCompleteAndSeen: task.length === 2
             && task[0].kind === "task-complete"
@@ -777,6 +779,8 @@ export const notificationInboxScenario: TestScenario = {
             && planToastQuickActions("employee_protocol_requested", {}).length === 0,
           protocolOnlyConfirmsWithoutObjection: protocol.length === 1
             && protocol[0].kind === "protocol-acknowledge",
+          protocolNeedsReleasedHash: planToastQuickActions("employee_protocol_requested", { meeting_id: "meeting-1" }).length === 0
+            && protocol[0]?.protocolHash === "hash-1",
           decisionsStayInWorkspace: planToastQuickActions("task_decision_request", { decision_id: "d-1" }).length === 0,
           unknownTypesStayQuiet: planToastQuickActions("case_item_comment", { case_item_id: "c-1" }).length === 0,
         };
@@ -784,7 +788,7 @@ export const notificationInboxScenario: TestScenario = {
         return {
           ok,
           message: ok
-            ? "Toasts bieten höchstens zwei unmittelbar ausführbare Aktionen, nur für Vorgänge mit eindeutigem Ausgang: Aufgaben-Erinnerungen schließen ab oder bestätigen die Erinnerung, Protokollanfragen bestätigen ohne Einspruch; alles andere bleibt beim Öffnen des Arbeitsbereichs."
+            ? "Toasts bieten höchstens zwei unmittelbar ausführbare Aktionen, nur für Vorgänge mit eindeutigem Ausgang: Aufgaben-Erinnerungen schließen über denselben rollengeprüften Archivweg wie der Arbeitsbereich ab oder bestätigen nur die Erinnerung; Protokollanfragen bestätigen ausschließlich die in der Meldung festgehaltene, freigegebene Fassung. Fehlt die Prüfsumme, bleibt die Bestätigung dem Arbeitsbereich vorbehalten; alles andere bleibt beim Öffnen."
             : "Die Sofort-Aktionen im Toast weichen von der Vereinbarung ab.",
           details: checks,
         };
