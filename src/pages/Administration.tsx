@@ -11,7 +11,7 @@ import { AdminSidebar, adminMenuItems } from "@/components/administration/AdminS
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Menu } from "lucide-react";
 import { useAdministrationAccess } from "@/components/administration/useAdministrationAccess";
 import { resolveNavigationState } from "@/components/administration/adminNavigation";
@@ -213,9 +213,7 @@ export default function Administration(): React.JSX.Element | null {
     }
     if (activeSection === "finance") return <ExpenseManagement />;
     if (activeSection === "personal") {
-      if (activeSubSection === "matrix") return <MatrixSettings />;
-      if (activeSubSection === "archiving") return <DecisionArchiveSettings />;
-      if (activeSubSection === "celebrations") return <CelebrationSettingsCard />;
+      return <Navigate to="/settings" replace />;
     }
     // SECTION 1: System & Sicherheit
     if (activeSection === "security") {
