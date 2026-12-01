@@ -11,6 +11,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
 import { notify } from "@/lib/notify";
+import { InlineActionFeedback, useInlineActionFeedback } from "@/components/ui/inline-action-feedback";
 
 interface MFAFactor {
   id: string;
@@ -36,6 +37,7 @@ export function TwoFactorSettings() {
   const [setupStep, setSetupStep] = useState<"qr" | "verify" | "recovery">("qr");
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
   const [copiedCode, setCopiedCode] = useState(false);
+  const { message: copyFeedback, show: showCopyFeedback } = useInlineActionFeedback();
   
   // Disable flow state
   const [disableCode, setDisableCode] = useState("");
@@ -190,14 +192,15 @@ export function TwoFactorSettings() {
     }
   };
 
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedCode(true);
-    setTimeout(() => setCopiedCode(false), 2000);
-    notify.success("Kopiert", {
-      description: "In die Zwischenablage kopiert"
-    
-});
+  const copyToClipboard = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedCode(true);
+      setTimeout(() => setCopiedCode(false), 2000);
+      showCopyFeedback("Kopiert");
+    } catch {
+      notify.error("Kopieren fehlgeschlagen", { description: "Der Code konnte nicht kopiert werden." });
+    }
   };
 
   const downloadRecoveryCodes = () => {
@@ -322,6 +325,7 @@ export function TwoFactorSettings() {
                   >
                     {copiedCode ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                   </Button>
+                  <InlineActionFeedback message={copyFeedback} />
                 </div>
               </div>
 

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useUnsavedChangesToastHold } from "@/features/notifications/useUnsavedChangesToastHold";
 import { useUpdateDossier } from "../hooks/useDossiers";
 import { usePositionVersions, useCreatePositionVersion } from "../hooks/usePositionVersions";
 import type { Dossier } from "../types";
@@ -50,6 +51,7 @@ export function DossierQualityFields({ dossier }: DossierQualityFieldsProps) {
   });
   const [dirty, setDirty] = useState(false);
   const [changeReason, setChangeReason] = useState("");
+  useUnsavedChangesToastHold(dirty);
 
   const handleChange = (key: keyof typeof values, value: string) => {
     setValues((prev) => ({ ...prev, [key]: value }));

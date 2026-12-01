@@ -10,11 +10,25 @@ export function useRitualAction(tenantId?: string) {
     setBusy(true);
     try {
       const result = await action();
-      if (result.error) { notify.error('Speichern fehlgeschlagen', { description: result.error.message }); return false; }
+      if (result.error) {
+        notify.actionError('Ritual speichern', {
+          error: result.error,
+          impact: 'Die Antwort wurde nicht gespeichert.',
+          nextStep: 'Laden Sie die Seite neu und versuchen Sie es erneut.',
+        });
+        return false;
+      }
       await Promise.all(['team-rituals', 'team-quiz', 'team-bingo'].map(key => cache.invalidateQueries({ queryKey: [key, tenantId] })));
       notify.success('Gespeichert');
       return true;
-    } catch { notify.error('Speichern fehlgeschlagen. Bitte erneut versuchen.'); return false; }
+    } catch (error) {
+      notify.actionError('Ritual speichern', {
+        error,
+        impact: 'Die Antwort wurde nicht gespeichert.',
+        nextStep: 'Laden Sie die Seite neu und versuchen Sie es erneut.',
+      });
+      return false;
+    }
     finally { setBusy(false); }
   }
   return { busy, run };

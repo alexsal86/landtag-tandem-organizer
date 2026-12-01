@@ -11,6 +11,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { DialogClose } from '@/components/ui/dialog';
 import { Loader2, Copy, Eye, EyeOff } from 'lucide-react';
 import { notify } from "@/lib/notify";
+import { InlineActionFeedback, useInlineActionFeedback } from "@/components/ui/inline-action-feedback";
 
 const ROLE_OPTIONS = [
   { value: "praktikant", label: "Praktikant" },
@@ -37,6 +38,8 @@ export const NewUserForm: React.FC<NewUserFormProps> = ({ onSuccess }) => {
     display_name: string;
   } | null>(null);
   const [showPassword, setShowPassword] = useState(false);
+  const [copiedField, setCopiedField] = useState<"email" | "password" | null>(null);
+  const { message: copyFeedback, show: showCopyFeedback } = useInlineActionFeedback();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -86,11 +89,14 @@ export const NewUserForm: React.FC<NewUserFormProps> = ({ onSuccess }) => {
     }
   };
 
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text);
-    notify.success('Kopiert', {
-      description: 'In die Zwischenablage kopiert.'
-});
+  const copyToClipboard = async (text: string, field: "email" | "password") => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedField(field);
+      showCopyFeedback(field === "email" ? "E-Mail kopiert" : "Passwort kopiert");
+    } catch {
+      notify.error("Kopieren fehlgeschlagen", { description: "Der Wert konnte nicht kopiert werden." });
+    }
   };
 
   const handleClose = () => {
@@ -125,10 +131,11 @@ export const NewUserForm: React.FC<NewUserFormProps> = ({ onSuccess }) => {
                   type="button"
                   size="sm"
                   variant="outline"
-                  onClick={() => copyToClipboard(createdUser.email)}
+                  onClick={() => copyToClipboard(createdUser.email, "email")}
                 >
                   <Copy className="h-3 w-3" />
                 </Button>
+                <InlineActionFeedback message={copiedField === "email" ? copyFeedback : null} />
               </div>
             </div>
             
@@ -153,10 +160,11 @@ export const NewUserForm: React.FC<NewUserFormProps> = ({ onSuccess }) => {
                   type="button"
                   size="sm"
                   variant="outline"
-                  onClick={() => copyToClipboard(createdUser.password)}
+                  onClick={() => copyToClipboard(createdUser.password, "password")}
                 >
                   <Copy className="h-3 w-3" />
                 </Button>
+                <InlineActionFeedback message={copiedField === "password" ? copyFeedback : null} />
               </div>
             </div>
           </div>

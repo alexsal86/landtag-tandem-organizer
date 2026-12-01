@@ -82,8 +82,11 @@ export const useCanvasGallery = () => {
       return { publicUrl, storagePath: filePath, blobUrl };
     } catch (error) {
       debugConsole.error('Upload error:', error);
-      notify.error('Fehler', { description: 'Bild konnte nicht hochgeladen werden'
-});
+      notify.actionError('Bild hochladen', {
+        error,
+        impact: 'Das Bild wurde nicht in die Galerie übernommen.',
+        nextStep: 'Prüfen Sie Dateiformat und Verbindung und versuchen Sie es erneut.',
+      });
       return null;
     }
   };
@@ -103,15 +106,24 @@ export const useCanvasGallery = () => {
   const deleteGalleryImage = async (galleryImg: GalleryImage) => {
     try {
       const { error } = await supabase.storage.from('letter-assets').remove([galleryImg.path]);
-      if (error) { notify.error('Fehler', { description: `Löschen fehlgeschlagen: ${error.message}`
-}); return; }
+      if (error) {
+        notify.actionError('Bild löschen', {
+          error,
+          impact: 'Das Bild bleibt in der Galerie.',
+          nextStep: 'Laden Sie die Galerie neu und versuchen Sie es erneut.',
+        });
+        return;
+      }
       URL.revokeObjectURL(galleryImg.blobUrl);
       blobUrlMapRef.current.delete(galleryImg.path);
       await loadGalleryImages();
       notify.success('Bild gelöscht');
     } catch (error: unknown) {
-      notify.error('Fehler', { description: `Bild konnte nicht gelöscht werden: ${error instanceof Error ? error.message : 'Unbekannter Fehler'}`
-});
+      notify.actionError('Bild löschen', {
+        error,
+        impact: 'Das Bild bleibt in der Galerie.',
+        nextStep: 'Laden Sie die Galerie neu und versuchen Sie es erneut.',
+      });
     }
   };
 

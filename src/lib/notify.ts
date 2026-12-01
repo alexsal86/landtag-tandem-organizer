@@ -1,5 +1,5 @@
 import { Fragment, createElement } from "react";
-import { toast as sonnerToast, type ExternalToast } from "sonner";
+import { toast as sonnerToast, type Action, type ExternalToast } from "sonner";
 
 import { ToastCategoryHeading } from "@/features/notifications/ToastCategoryHeading";
 import { ToastProgress, normalizeToastProgress } from "@/features/notifications/ToastProgress";
@@ -10,11 +10,20 @@ import {
 } from "@/features/notifications/notificationCategories";
 import { PERSISTENT_TOAST_DURATION, resolveToastDuration } from "@/features/notifications/toastDuration";
 import { toastAnnouncementPrefix } from "@/features/notifications/toastA11y";
-import { retryToastAction, undoToastAction } from "@/features/notifications/toastActions";
 import {
+  conflictToastAction,
+  reauthToastAction,
+  reloadToastAction,
+  retryToastAction,
+  undoToastAction,
+} from "@/features/notifications/toastActions";
+import {
+  classifyToastError,
   describeToastError,
   isTechnicalErrorText,
+  resolveToastRecovery,
   sanitizeToastErrorDescription,
+  type ToastRecoveryKind,
 } from "@/features/notifications/toastError";
 import { debugConsole } from "@/utils/debugConsole";
 import {
@@ -23,6 +32,7 @@ import {
   rememberSensitiveToastId,
   shouldRedactToast,
 } from "@/features/notifications/toastPrivacy";
+import { areSuccessToastsHeld } from "@/features/notifications/toastQuietContext";
 import type { ToastPriority } from "@/features/notifications/toastPreferences";
 import {
   TOAST_SEVERITY_META,
@@ -77,6 +87,11 @@ export type ToastOptions = ExternalToast & {
    * `notify.progress` sichtbar; ohne gültigen Wert bleibt es beim Spinner.
    */
   progress?: number;
+  /**
+   * Explizite Erfolgsmeldung, die auch bei ungespeicherten Änderungen sichtbar
+   * bleiben muss. Normale Erfolge werden in diesem Kontext zurückgehalten.
+   */
+  allowWhileEditing?: boolean;
 };
 
 const toastFns: Record<ToastKind, (message: React.ReactNode, data?: ExternalToast) => string | number> = {
@@ -94,7 +109,13 @@ const show = (
   options?: ToastOptions,
   forcedSeverity?: ToastSeverity,
 ): string | number => {
-  const { category, persistent, priority, sensitive, progress: rawProgress, ...rest } = options ?? {};
+  const { category, persistent, priority, sensitive, progress: rawProgress, allowWhileEditing, ...rest } = options ?? {};
+  // Ruhiger Kontext: ungespeicherte Änderungen im Editor oder Dialog halten
+  // normale Erfolge zurück. Fehler, Konflikte, Warnungen und Dringendes sind
+  // eigene Toast-Arten und bleiben davon unberührt.
+  if (kind === "success" && areSuccessToastsHeld() && allowWhileEditing !== true && priority !== "urgent") {
+    return -1;
+  }
   const severity = forcedSeverity ?? severityForKind(kind);
   const redacted = shouldRedactToast({ sensitive: sensitive === true });
   // Technische Details gehören ins Log, nicht in die Oberfläche. Die zentrale
@@ -239,7 +260,9 @@ export const startToastProgress = (message: string, opts: ToastOptions = {}): To
   // eine im Abschlussaufruf gesetzte Beschreibung und Dauer bleiben erhalten.
   const completionOptions = (extra?: ToastOptions): ToastOptions => {
     const { id: _id, progress: _progress, duration: _duration, description: _description, ...baseRest } = base;
-    return { ...baseRest, ...extra, id };
+    // Ein ausdrücklich gestarteter Fortschritt darf seinen Abschluss auch dann
+    // zeigen, wenn parallel ein Editor ungespeicherte Änderungen hält.
+    return { ...baseRest, ...extra, id, allowWhileEditing: true };
   };
 
   return {
@@ -334,6 +357,7 @@ export const showUndoable = (message: string, opts: UndoableToastOptions): strin
 
   id = show("success", message, {
     ...toastOptions,
+    allowWhileEditing: true,
     action: undoToastAction(() => {
       void runUndo();
     }, undoLabel),
@@ -341,6 +365,8 @@ export const showUndoable = (message: string, opts: UndoableToastOptions): strin
 
   return id;
 };
+
+export type ActionErrorRecovery = "auto" | "reauth" | "reload" | "conflict" | "none";
 
 export interface ActionErrorOptions extends ToastOptions {
   /** Ursprünglicher Fehler; Details bleiben im Debug-Log. */
@@ -352,11 +378,101 @@ export interface ActionErrorOptions extends ToastOptions {
   /** Optionaler direkter Wiederholungsversuch. */
   retry?: () => void | Promise<void>;
   retryLabel?: string;
+  /**
+   * Ursachenabhängige Recovery-Aktion. `auto` wählt anhand des Fehlers:
+   * Sitzung → „Neu anmelden“, Konflikt → „Konfliktvergleich“ (mit Callback)
+   * oder „Ansicht neu laden“, veralteter Stand/Netzwerk → „Ansicht neu laden“.
+   * Mit `none` wird keine automatische Aktion angeboten.
+   */
+  recovery?: ActionErrorRecovery;
+  /** Eigene Beschriftung der Recovery-Aktion. */
+  recoveryLabel?: string;
+  /** Eigener Weg zur erneuten Anmeldung; Standard ist /auth mit Rücksprung. */
+  onReauthenticate?: () => void | Promise<void>;
+  /** Eigenes Neuladen; Standard ist window.location.reload(). */
+  onReload?: () => void | Promise<void>;
+  /** Fachlicher Konfliktvergleich; ohne ihn wird bei Konflikten neu geladen. */
+  onCompareConflict?: () => void | Promise<void>;
+  /** Wiederkehrende gleiche Fehler zu einem Toast zusammenfassen. Standard: an. */
+  dedupe?: boolean;
+  /** Eigene Kennung für die Zusammenfassung; sonst Aktion + Ursache + Text. */
+  dedupeKey?: string;
+  /** Zeitfenster der Zusammenfassung in Millisekunden; 0 schaltet sie ab. */
+  dedupeWindowMs?: number;
 }
+
+const DEFAULT_ACTION_ERROR_DEDUPE_WINDOW_MS = 8000;
+const MAX_REMEMBERED_ACTION_ERRORS = 100;
+const recentActionErrors = new Map<string, { id: string | number; at: number }>();
+
+/** Setzt die Zusammenfassung wiederkehrender Fehler zurück (z. B. für Tests). */
+export const resetActionErrorDeduplication = (): void => {
+  recentActionErrors.clear();
+};
+
+const hashActionErrorKey = (value: string): string => {
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(36);
+};
+
+const isToastActive = (id: string | number): boolean =>
+  sonnerToast.getToasts().some((entry) => entry.id === id);
+
+const pruneRecentActionErrors = (now: number, windowMs: number): void => {
+  for (const [key, entry] of recentActionErrors) {
+    if (now - entry.at >= windowMs) recentActionErrors.delete(key);
+  }
+  while (recentActionErrors.size >= MAX_REMEMBERED_ACTION_ERRORS) {
+    const oldest = recentActionErrors.keys().next().value;
+    if (oldest === undefined) break;
+    recentActionErrors.delete(oldest);
+  }
+};
+
+const buildActionErrorRecovery = ({
+  kind,
+  recovery = "auto",
+  recoveryLabel,
+  onReauthenticate,
+  onReload,
+  onCompareConflict,
+}: {
+  kind: ReturnType<typeof classifyToastError>;
+  recovery?: ActionErrorRecovery;
+  recoveryLabel?: string;
+  onReauthenticate?: () => void | Promise<void>;
+  onReload?: () => void | Promise<void>;
+  onCompareConflict?: () => void | Promise<void>;
+}): Action | undefined => {
+  const automatic = resolveToastRecovery(kind, { conflictComparison: Boolean(onCompareConflict) });
+  const selected: ToastRecoveryKind | null =
+    recovery === "auto"
+      ? automatic
+      : recovery === "none"
+        ? null
+        : recovery === "conflict"
+          ? "compare-conflict"
+          : recovery;
+
+  if (selected === "reauth") return reauthToastAction(onReauthenticate, recoveryLabel);
+  if (selected === "compare-conflict") {
+    return onCompareConflict
+      ? conflictToastAction(onCompareConflict, recoveryLabel)
+      : reloadToastAction(onReload, recoveryLabel);
+  }
+  if (selected === "reload") return reloadToastAction(onReload, recoveryLabel);
+  return undefined;
+};
 
 /**
  * Meldet eine fehlgeschlagene Benutzeraktion mit klarer Wirkung und
  * Handlungsmöglichkeit. Der technische Fehler wird nur geloggt, nie angezeigt.
+ * Die Recovery-Aktion folgt der Ursache; gleiche Fehler werden innerhalb eines
+ * kurzen Fensters zu einer Meldung zusammengefasst.
  *
  * ```ts
  * notify.actionError("Speichern", {
@@ -364,19 +480,72 @@ export interface ActionErrorOptions extends ToastOptions {
  *   impact: "Die Änderung wurde nicht gespeichert.",
  *   nextStep: "Prüfen Sie die Eingaben und versuchen Sie es erneut.",
  *   retry: save,
+ *   onCompareConflict: openConflictComparison,
  * });
  * ```
  */
 export const showActionError = (action: string, opts: ActionErrorOptions = {}): string | number => {
-  const { error, impact, nextStep, retry, retryLabel, ...toastOptions } = opts;
+  const {
+    error,
+    impact,
+    nextStep,
+    retry,
+    retryLabel,
+    recovery,
+    recoveryLabel,
+    onReauthenticate,
+    onReload,
+    onCompareConflict,
+    dedupe = true,
+    dedupeKey,
+    dedupeWindowMs = DEFAULT_ACTION_ERROR_DEDUPE_WINDOW_MS,
+    ...toastOptions
+  } = opts;
 
   if (error) debugConsole.error(`[Toast] ${action} fehlgeschlagen`, error);
 
-  return show("error", `${action} fehlgeschlagen`, {
-    ...toastOptions,
-    description: describeToastError({ error, impact, nextStep }),
-    action: retry ? retryToastAction(retry, retryLabel) : toastOptions.action,
+  const kind = classifyToastError(error);
+  const description = describeToastError({ error, impact, nextStep });
+  const recoveryAction = buildActionErrorRecovery({
+    kind,
+    recovery,
+    recoveryLabel,
+    onReauthenticate,
+    onReload,
+    onCompareConflict,
   });
+  const retryAction = retry ? retryToastAction(retry, retryLabel) : undefined;
+  const primaryAction = retryAction ?? toastOptions.action ?? recoveryAction;
+  const secondaryAction = toastOptions.cancel
+    ?? (recoveryAction && primaryAction !== recoveryAction ? recoveryAction : undefined);
+
+  const canDedupe = dedupe && toastOptions.id === undefined && dedupeWindowMs > 0;
+  const key = dedupeKey ?? `${action}\u0000${kind}\u0000${toastOptions.category ?? ""}\u0000${description}`;
+  const now = Date.now();
+  if (canDedupe) {
+    pruneRecentActionErrors(now, dedupeWindowMs);
+    const previous = recentActionErrors.get(key);
+    // Nur eine noch sichtbare Meldung wird zusammengefasst. Wurde sie geschlossen,
+    // muss derselbe Fehler wieder erscheinen; die stabile ID ersetzt dann den
+    // alten, nicht mehr aktiven Toast, statt die Anzeige zu überspringen.
+    if (previous && now - previous.at < dedupeWindowMs && isToastActive(previous.id)) return previous.id;
+  }
+
+  const id = toastOptions.id ?? (canDedupe ? `action-error-${hashActionErrorKey(key)}` : undefined);
+  const result = show("error", `${action} fehlgeschlagen`, {
+    ...toastOptions,
+    ...(id === undefined ? {} : { id }),
+    description,
+    action: primaryAction,
+    cancel: secondaryAction,
+  });
+
+  if (canDedupe) {
+    recentActionErrors.set(key, { id: result, at: now });
+    pruneRecentActionErrors(now, dedupeWindowMs);
+  }
+
+  return result;
 };
 
 export const notify = {

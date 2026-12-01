@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useTenant } from "@/hooks/useTenant";
 import { notify } from "@/lib/notify";
+import { useUnsavedChangesToastHold } from "@/features/notifications/useUnsavedChangesToastHold";
 import type { Json } from "@/integrations/supabase/types";
 import { DebriefQuickActions } from "./DebriefQuickActions";
 import { briefingDepthLabel, canCompleteBriefing, dossierExtrasLine, mergeLegacy, saveCompact, type CompactValues } from "./briefingModel";
@@ -60,6 +61,8 @@ export function CompactBriefingEditor({ open, onOpenChange, appointmentId, title
   const [status, setStatus] = useState<string | null>(null);
   const [canEdit, setCanEdit] = useState(false);
 
+  useUnsavedChangesToastHold(dirty && canEdit);
+
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
@@ -69,7 +72,16 @@ export function CompactBriefingEditor({ open, onOpenChange, appointmentId, title
       if (preparationId) query = query.eq("id", preparationId);
       const { data, error } = await query.order("created_at", { ascending: true }).limit(1).maybeSingle();
       if (cancelled) return;
-      if (error) { setLoadError(true); setLoading(false); notify.error("Briefing konnte nicht geladen werden."); return; }
+      if (error) {
+        setLoadError(true);
+        setLoading(false);
+        notify.actionError("Briefing laden", {
+          error,
+          impact: "Das Briefing bleibt leer und kann nicht bearbeitet werden.",
+          nextStep: "Laden Sie den Termin neu und versuchen Sie es erneut.",
+        });
+        return;
+      }
       const pd = (data?.preparation_data && typeof data.preparation_data === "object" && !Array.isArray(data.preparation_data) ? data.preparation_data : {}) as Record<string, Json>;
       setPrepId(data?.id ?? null);
       savedPreparationId.current = data?.id ?? null;
@@ -106,7 +118,14 @@ export function CompactBriefingEditor({ open, onOpenChange, appointmentId, title
       const res = prepId
         ? await supabase.from("appointment_preparations").update({ preparation_data }).eq("id", prepId).select("id").single()
         : await supabase.from("appointment_preparations").insert({ appointment_id: appointmentId, tenant_id: currentTenant.id, created_by: user.id, title, status: "in_progress", preparation_data }).select("id").single();
-      if (res.error) { notify.error(res.error.message); return false; }
+      if (res.error) {
+        notify.actionError("Briefing speichern", {
+          error: res.error,
+          impact: "Die Eingaben bleiben im Dialog, wurden aber nicht gespeichert.",
+          nextStep: "Prüfen Sie die Verbindung und versuchen Sie es erneut.",
+        });
+        return false;
+      }
       setPrepId(res.data.id);
       savedPreparationId.current = res.data.id;
       rememberView(res.data.id, "compact");
@@ -117,8 +136,12 @@ export function CompactBriefingEditor({ open, onOpenChange, appointmentId, title
       notify.success("Briefing gespeichert.");
       if (close && !embedded) onOpenChange(false);
       return true;
-    } catch {
-      notify.error("Briefing konnte nicht gespeichert werden.");
+    } catch (error) {
+      notify.actionError("Briefing speichern", {
+        error,
+        impact: "Die Eingaben bleiben im Dialog, wurden aber nicht gespeichert.",
+        nextStep: "Prüfen Sie die Verbindung und versuchen Sie es erneut.",
+      });
       return false;
     } finally {
       setSaving(false);
@@ -136,7 +159,14 @@ export function CompactBriefingEditor({ open, onOpenChange, appointmentId, title
   const complete = async () => {
     if (!(await save(false))) return;
     const { error } = await supabase.rpc("complete_appointment_briefing", { _appointment_id: appointmentId });
-    if (error) { notify.error(error.message); return; }
+    if (error) {
+      notify.actionError("Briefing abschließen", {
+        error,
+        impact: "Das Briefing bleibt im Entwurfsstatus.",
+        nextStep: "Prüfen Sie die Verbindung und versuchen Sie es erneut.",
+      });
+      return;
+    }
     notify.success("Briefing abgeschlossen.");
   };
   const extrasLine = dossierExtrasLine(base);

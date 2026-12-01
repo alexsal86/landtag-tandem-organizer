@@ -5,6 +5,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Upload, X, File, AlertCircle, Download } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { notify } from "@/lib/notify";
+import { InlineActionFeedback, useInlineActionFeedback } from "@/components/ui/inline-action-feedback";
 interface UploadedFile {
   id?: string;
   file_name: string;
@@ -28,6 +29,8 @@ export function AppointmentPreparationFileUpload({
   const [files, setFiles] = useState<UploadedFile[]>([]);
   const [uploading, setUploading] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [downloadedKey, setDownloadedKey] = useState<string | null>(null);
+  const { message: downloadFeedback, show: showDownloadFeedback } = useInlineActionFeedback();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Load existing files
@@ -174,9 +177,8 @@ export function AppointmentPreparationFileUpload({
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
 
-      notify.success("Download gestartet", {
-        description: `${file.file_name} wird heruntergeladen.`
-});
+      setDownloadedKey(file.id ?? file.file_path);
+      showDownloadFeedback("Download gestartet");
     } catch (error) {
       debugConsole.error('Download error:', error);
       notify.error("Download fehlgeschlagen", {
@@ -292,6 +294,7 @@ export function AppointmentPreparationFileUpload({
                         >
                           <Download className="h-4 w-4" />
                         </Button>
+                        <InlineActionFeedback message={downloadedKey === (file.id ?? file.file_path) ? downloadFeedback : null} />
                         <Button
                           type="button"
                           variant="ghost"

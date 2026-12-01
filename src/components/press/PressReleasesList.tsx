@@ -137,8 +137,11 @@ export function PressReleasesList({ onCreateNew, onSelect }: PressReleasesListPr
       notify.success("Einstellungen gespeichert");
       setSettingsOpen(false);
     } catch (error: unknown) {
-      notify.error("Fehler", { description: error instanceof Error ? error.message : "Speichern fehlgeschlagen"
-});
+      notify.actionError("Einstellungen speichern", {
+        error,
+        impact: "Die Einstellungen wurden nicht übernommen.",
+        nextStep: "Prüfen Sie die Eingaben und versuchen Sie es erneut.",
+      });
     } finally {
       setSavingSettings(false);
     }
@@ -177,9 +180,11 @@ export function PressReleasesList({ onCreateNew, onSelect }: PressReleasesListPr
         setProfiles(profileMap);
       }
     } catch (error: unknown) {
-      notify.error("Fehler beim Laden", {
-        description: error instanceof Error ? error.message : "Unbekannter Fehler"
-});
+      notify.actionError("Pressemitteilungen laden", {
+        error,
+        impact: "Die Liste bleibt möglicherweise unvollständig.",
+        nextStep: "Laden Sie die Ansicht neu.",
+      });
     } finally {
       setLoading(false);
     }

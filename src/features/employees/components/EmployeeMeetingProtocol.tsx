@@ -38,6 +38,8 @@ import { Link } from "react-router-dom";
 import { canEditProtocol, isProtocolLocked } from "../protocolWorkflow";
 import { getErrorMessage } from "@/utils/errorHandler";
 import { notify } from "@/lib/notify";
+import { ConflictResolutionBanner, type ConflictComparison } from "@/components/ui/conflict-resolution-banner";
+import { useUnsavedChangesToastHold } from "@/features/notifications/useUnsavedChangesToastHold";
 
 interface EmployeeMeetingProtocolProps {
   meetingId: string;
@@ -82,6 +84,7 @@ export function EmployeeMeetingProtocol({ meetingId, onBack }: EmployeeMeetingPr
   // Auto-save state
   const [saveState, setSaveState] = useState<"saved" | "saving" | "unsaved">("saved");
   const [lastSaved, setLastSaved] = useState<Date | null>(null);
+  useUnsavedChangesToastHold(saveState === "unsaved");
   const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveProtocolRef = useRef<(isAutoSave?: boolean) => Promise<boolean>>(async () => false);
   const savingRef = useRef(false);
@@ -94,7 +97,7 @@ export function EmployeeMeetingProtocol({ meetingId, onBack }: EmployeeMeetingPr
   const [rescheduleReason, setRescheduleReason] = useState("");
 
   const userId = user?.id;
-  const loadMeetingData = useCallback(async () => {
+  const loadMeetingData = useCallback(async (): Promise<boolean> => {
     try {
       setLoading(true);
       setLoadError(false);
@@ -110,7 +113,7 @@ export function EmployeeMeetingProtocol({ meetingId, onBack }: EmployeeMeetingPr
       if (meetingError) throw meetingError;
       if (!meetingData) {
         setMeeting(null);
-        return;
+        return false;
       }
 
       // Fetch profile names separately
@@ -179,12 +182,11 @@ export function EmployeeMeetingProtocol({ meetingId, onBack }: EmployeeMeetingPr
       const priorActions = previous ? await supabase.from("employee_meeting_action_items").select("id, meeting_id, description, owner, assigned_to, due_date, status, completed_at, task_id").eq("meeting_id", previous.id) : null;
       if (priorActions?.error) throw priorActions.error;
       setPreviousContext(getPreviousMeetingContext(meetingData.employee_id, meetingData, (priorMeetings ?? []) as EmployeeMeeting[], (priorActions?.data ?? []) as ActionItem[]));
-
+      return true;
     } catch (error: unknown) {
       setLoadError(true);
       debugConsole.error("Error loading meeting:", error);
-      notify.error("Fehler", { description: "Besprechungsdaten konnten nicht geladen werden"
-});
+      return false;
     } finally {
       setLoading(false);
     }
@@ -493,6 +495,60 @@ export function EmployeeMeetingProtocol({ meetingId, onBack }: EmployeeMeetingPr
   const preparationAvailable = isPreparationAvailable(meeting.meeting_date);
   const canEdit = canEditProtocol(meeting.status) && (isEmployee || isSupervisor || isTenantAdmin) && !workflowBusy && !hasConflict;
 
+  const localDraftSnapshot = () => ({
+    protocol: protocolData,
+    preparation: isEmployee ? employeePrep : supervisorPrep,
+    private_notes: privateNotes,
+  });
+
+  const downloadLocalDraft = () => {
+    const blob = new Blob([JSON.stringify(localDraftSnapshot(), null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `gespraech-${meetingId}-lokale-fassung.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const loadServerState = async () => {
+    if (!(await loadMeetingData())) throw new Error("Serverstand konnte nicht geladen werden");
+  };
+
+  const compareLocalDraft = async (): Promise<ConflictComparison> => {
+    const { data: server, error } = await supabase
+      .from("employee_meetings")
+      .select("protocol_data, employee_preparation, supervisor_preparation")
+      .eq("id", meetingId)
+      .maybeSingle();
+    if (error) throw error;
+    if (!server) throw new Error("Serverstand nicht gefunden");
+
+    let serverPrivateNotes = "";
+    if (userId) {
+      const { data: privateData, error: privateError } = await supabase
+        .from("employee_meeting_private_notes")
+        .select("notes")
+        .eq("meeting_id", meetingId)
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (privateError) throw privateError;
+      serverPrivateNotes = privateData?.notes ?? "";
+    }
+
+    return {
+      local: JSON.stringify(localDraftSnapshot(), null, 2),
+      server: JSON.stringify({
+        protocol: server.protocol_data ?? {},
+        preparation: isEmployee ? server.employee_preparation ?? {} : server.supervisor_preparation ?? {},
+        private_notes: serverPrivateNotes,
+      }, null, 2),
+      localLabel: "Meine Fassung",
+      serverLabel: "Serverstand",
+      note: "Protokoll, Vorbereitung und private Notizen im Vergleich. Es wird nichts automatisch übernommen.",
+    };
+  };
+
   return (
     <div className="space-y-6">
       {/* Cancel Dialog */}
@@ -618,14 +674,15 @@ export function EmployeeMeetingProtocol({ meetingId, onBack }: EmployeeMeetingPr
         )}
       </div>
 
-      {hasConflict && <Card><CardContent className="pt-6 space-y-3">
-        <p role="alert">Das Gespräch wurde parallel geändert. Automatisches Speichern ist angehalten. Sichern Sie Ihre lokalen Änderungen, bevor Sie den Serverstand laden.</p>
-        <Button variant="outline" onClick={() => {
-          const blob = new Blob([JSON.stringify({ protocol: protocolData, preparation: isEmployee ? employeePrep : supervisorPrep, private_notes: privateNotes }, null, 2)], { type: "application/json" });
-          const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url; link.download = `gespraech-${meetingId}-lokaler-entwurf.json`; link.click(); URL.revokeObjectURL(url);
-        }}>Lokalen Entwurf sichern</Button>
-        <Button variant="outline" onClick={() => void loadMeetingData()}>Serverstand laden</Button>
-      </CardContent></Card>}
+      {hasConflict && (
+        <ConflictResolutionBanner
+          title="Gespräch parallel geändert"
+          description="Automatisches Speichern ist angehalten. Sichere deine Fassung als Kopie oder vergleiche sie mit dem Serverstand, bevor du den Serverstand lädst."
+          onSaveCopy={downloadLocalDraft}
+          onCompare={compareLocalDraft}
+          onLoadServer={loadServerState}
+        />
+      )}
       {(isProtocolLocked(meeting.status) || meeting.status === "completed") && (
         <Card><CardContent className="pt-6 space-y-3">
           {isProtocolLocked(meeting.status) && <Badge variant="secondary"><Lock className="h-3 w-3 mr-1" />Protokoll gesperrt</Badge>}

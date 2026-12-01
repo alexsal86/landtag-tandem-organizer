@@ -8,6 +8,7 @@ import { Plus, Trash2, Loader2, Mic, X, Save, Copy } from "lucide-react";
 import { format } from "date-fns";
 import { de } from "date-fns/locale";
 import { notify } from "@/lib/notify";
+import { InlineActionFeedback, useInlineActionFeedback } from "@/components/ui/inline-action-feedback";
 interface DossierTalkingPointsProps {
   dossierId: string;
   dossierTitle: string;
@@ -24,6 +25,8 @@ export function DossierTalkingPoints({ dossierId, dossierTitle }: DossierTalking
   const [title, setTitle] = useState("");
   const [content, setContent] = useState<TalkingPointsContent>(EMPTY);
   const [isNew, setIsNew] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const { message: copyFeedback, show: showCopyFeedback } = useInlineActionFeedback();
 
   const startNew = () => {
     setIsNew(true);
@@ -82,7 +85,7 @@ export function DossierTalkingPoints({ dossierId, dossierTitle }: DossierTalking
     setContent({ ...content, qa });
   };
 
-  const copyToClipboard = async (tp: { title: string | null; content: TalkingPointsContent }) => {
+  const copyToClipboard = async (tp: { id?: string; title: string | null; content: TalkingPointsContent }) => {
     const lines: string[] = [];
     lines.push(`SPRECHZETTEL: ${tp.title ?? dossierTitle}`);
     lines.push("═".repeat(40));
@@ -105,8 +108,13 @@ export function DossierTalkingPoints({ dossierId, dossierTitle }: DossierTalking
       lines.push("\nQUELLEN");
       lines.push(tp.content.sources);
     }
-    await navigator.clipboard.writeText(lines.join("\n"));
-    notify.success("Sprechzettel kopiert");
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      setCopiedId(tp.id ?? "new");
+      showCopyFeedback("Sprechzettel kopiert");
+    } catch {
+      notify.error("Kopieren fehlgeschlagen", { description: "Der Sprechzettel konnte nicht kopiert werden." });
+    }
   };
 
   const isEditing = isNew || editingId !== null;
@@ -195,6 +203,7 @@ export function DossierTalkingPoints({ dossierId, dossierTitle }: DossierTalking
                 <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => copyToClipboard(tp)}>
                   <Copy className="h-3 w-3" />
                 </Button>
+                <InlineActionFeedback message={copiedId === (tp.id ?? "new") ? copyFeedback : null} />
                 <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => startEdit(tp.id)}>
                   Bearbeiten
                 </Button>

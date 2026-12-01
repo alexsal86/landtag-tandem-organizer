@@ -34,6 +34,7 @@ import { User, Calendar, Tag, Briefcase } from "lucide-react";
 import { ContactCasesTab, useContactCases } from "./ContactCasesTab";
 import { useEntityTopics } from "@/features/topics/useEntityTopics";
 import { notify } from "@/lib/notify";
+import { InlineActionFeedback, useInlineActionFeedback } from "@/components/ui/inline-action-feedback";
 
 interface CallLog {
   id: string; contact_id?: string; caller_name?: string; caller_phone?: string;
@@ -141,6 +142,7 @@ export function ContactDetailPanel({ contactId, onClose, onContactUpdate }: Cont
   const [fundingsExpanded, setFundingsExpanded] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [favoriteUpdating, setFavoriteUpdating] = useState(false);
+  const { message: favoriteFeedback, show: showFavoriteFeedback } = useInlineActionFeedback();
 
   const directTopics = useEntityTopics("contact", contactId);
   const inheritedTopics = useEntityTopics(
@@ -192,11 +194,7 @@ export function ContactDetailPanel({ contactId, onClose, onContactUpdate }: Cont
         .eq("id", contact.id);
       if (error) throw error;
       setContact((prev) => (prev ? { ...prev, is_favorite: nextFavorite } : prev));
-      notify.success("Erfolg", {
-        description: nextFavorite
-          ? "Kontakt zu Favoriten hinzugefügt"
-          : "Kontakt aus Favoriten entfernt"
-});
+      showFavoriteFeedback(nextFavorite ? "Als Favorit markiert" : "Favorit entfernt");
     } catch (error) {
       debugConsole.error("Error toggling favorite:", error);
       notify.error("Fehler", { description: "Favorit konnte nicht aktualisiert werden."
@@ -262,6 +260,7 @@ export function ContactDetailPanel({ contactId, onClose, onContactUpdate }: Cont
               >
                 <Star className={`h-4 w-4 ${contact.is_favorite ? "text-palette-yellow fill-current" : "text-muted-foreground"}`} />
               </Button>
+              <InlineActionFeedback message={favoriteFeedback} />
               <Button asChild variant="outline" size="sm"><Link to={`/create-task?contact=${encodeURIComponent(contactId)}`}>Kontakt-Aufgabe</Link></Button>
               <Button onClick={() => setIsEditing(true)} size="sm" className="rounded-full px-5">
                 Bearbeiten

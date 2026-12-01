@@ -113,6 +113,31 @@ describe("offline notes and sync", () => {
     expect([...writes.values()][0].noteId).not.toBe(base.id);
     expect([...writes.values()][0].content).toBe("Mein lokaler Text");
   });
+  it("reads the server snapshot without applying it over the local conflict", async () => {
+    connected = true;
+    vi.mocked(fetchNotes).mockResolvedValueOnce([{ ...base, revision: 8, content: "Serverstand" }]);
+
+    const snapshot = await repo.serverSnapshot(base.id);
+
+    expect(snapshot?.content).toBe("Serverstand");
+    expect(repo.getNotes()[0].content).toBe("Original");
+  });
+
+  it("loads the server state when a conflict is discarded", async () => {
+    await repo.queue({ note: base, title: base.title, content: "Mein lokaler Text" });
+    await repo.sync();
+    connected = true;
+    vi.mocked(sendWrite).mockRejectedValue({ message: "NOTE_CONFLICT: Die Notiz wurde inzwischen geändert" });
+    await repo.sync();
+    expect(repo.getSnapshot().writes[0].status).toBe("conflict");
+
+    vi.mocked(fetchNotes).mockResolvedValue([{ ...base, revision: 9, content: "Serverstand" }]);
+    await repo.discard(repo.getSnapshot().writes[0]);
+
+    expect(writes.size).toBe(0);
+    expect(repo.getNotes().find(note => note.id === base.id)?.content).toBe("Serverstand");
+  });
+
   it("isolates caches and operations by both user and tenant", async () => {
     await repo.queue({ title: "Privat", content: "Tenant A" }); await repo.sync();
     const other = new QuickNotesRepository({ userId: "other", tenantId: "tenant" }, client);

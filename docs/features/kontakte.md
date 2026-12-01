@@ -276,7 +276,7 @@ Archiviert Kontakte über archived_at mit optionalem Grund: sie verschwinden aus
 - Keine.
 
 ### `contacts.list-search` — Kontaktliste mit Suche und Filtern
-Zeigt Kontakte und Organisationen in Liste oder Grid, durchsucht Name, Organisation, Position, E-Mail, Telefon und Adresse mit Sonderzeichen-sicherer Filterung und filtert nach Kategorie, Favoriten, Themen, Prüffrist und Archivstatus.
+Zeigt Kontakte und Organisationen in Liste oder Grid, durchsucht Name, Organisation, Position, E-Mail, Telefon und Adresse mit Sonderzeichen-sicherer Filterung und filtert nach Kategorie, Favoriten, Themen, Prüffrist und Archivstatus. Favorisieren bestätigt direkt am Stern in Liste, Kachelansicht und Stakeholder-Ansicht; dabei erscheint kein globaler Erfolgs-Toast, Fehler bleiben als Toast sichtbar.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -285,7 +285,7 @@ Zeigt Kontakte und Organisationen in Liste oder Grid, durchsucht Name, Organisat
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
 - **Routen:** `/contacts`
-- **Frontend-Komponenten:** `src/features/contacts/components/ContactsView.tsx`, `src/components/contacts/ContactListTable.tsx`, `src/components/contacts/ContactGridCard.tsx`
+- **Frontend-Komponenten:** `src/features/contacts/components/ContactsView.tsx`, `src/features/contacts/components/StakeholderView.tsx`, `src/components/contacts/ContactFavoriteStar.tsx`, `src/components/contacts/ContactListTable.tsx`, `src/components/contacts/ContactGridCard.tsx`, `src/components/stakeholders/StakeholderListView.tsx`, `src/components/stakeholders/StakeholderGridView.tsx`
 - **Services:** `src/features/contacts/search/contactSearch.ts`
 - **Hooks:** `src/components/contacts/hooks/useContactsViewState.ts`, `src/components/contacts/hooks/useContactsFiltersAndSorting.ts`
 - **Edge Functions:** —
@@ -293,7 +293,7 @@ Zeigt Kontakte und Organisationen in Liste oder Grid, durchsucht Name, Organisat
 - **Tabellen:** `contacts`, `contact_topics`
 - **Abhängigkeiten:** `contacts.create`
 - **Selbsttests:** `contact-relations`
-- **Unit-Tests:** —
+- **Unit-Tests:** `src/components/contacts/ContactFavoriteStar.test.tsx`
 - **Integrationstests:** —
 - **Browser-Tests:** —
 - **Dokumentation:** —
@@ -301,6 +301,8 @@ Zeigt Kontakte und Organisationen in Liste oder Grid, durchsucht Name, Organisat
 **Nachweise im Quellcode**
 
 - src/features/contacts/components/ContactsView.tsx
+- src/components/contacts/ContactFavoriteStar.tsx
+- src/components/contacts/ContactFavoriteStar.test.tsx
 - src/hooks/useInfiniteContacts.tsx
 - src/features/contacts/search/contactSearch.ts
 

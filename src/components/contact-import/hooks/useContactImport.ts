@@ -41,6 +41,7 @@ export function useContactImport() {
   // its closure would otherwise read the state values from before the run.
   const countsRef = useRef({ imported: 0, skipped: 0, merged: 0, overwritten: 0 });
   const errorListRef = useRef<string[]>([]);
+  const importProgressRef = useRef<ReturnType<typeof notify.progress> | null>(null);
 
   const countResult = (kind: keyof typeof countsRef.current) => {
     countsRef.current[kind] += 1;
@@ -313,10 +314,20 @@ export function useContactImport() {
     const contactData: ContactDuplicateCandidate = { id: "", name: "", ...rowValues };
     if (rowError) { recordError(`Zeile ${rowIndex + 1}: ${rowError}`); continueImport(); return; }
     const currentContactData = { id: "", name: contactData.name, email: contactData.email, phone: contactData.phone, organization: contactData.organization };
+    importProgressRef.current?.update({
+      description: `Zeile ${rowIndex + 1} von ${data.length} wird geprüft`,
+      progress: Math.min(90, Math.round((rowIndex / Math.max(data.length, 1)) * 90)),
+    });
     const duplicates = findPotentialDuplicates(currentContactData, existingContacts);
     if (duplicates.length > 0) {
       const duplicateId = duplicates[0].contact.id;
-      if (duplicateStrategy === "ask") { setCurrentDuplicate({ newContact: currentContactData, duplicates, rowIndex }); return; }
+      if (duplicateStrategy === "ask") {
+        importProgressRef.current?.update({
+          description: `Import pausiert – Zeile ${rowIndex + 1} von ${data.length} braucht eine Entscheidung`,
+        });
+        setCurrentDuplicate({ newContact: currentContactData, duplicates, rowIndex });
+        return;
+      }
       if (duplicateStrategy === "skip") { countResult("skipped"); setDuplicateWarnings((prev) => [...prev, `Zeile ${rowIndex + 1}: ${contactData.name} übersprungen (Duplikat)`]); continueImport(); return; }
       if (duplicateStrategy === "merge" || duplicateStrategy === "overwrite") {
         await importContact(rowIndex, { mode: duplicateStrategy, contactId: duplicateId });
@@ -336,6 +347,11 @@ export function useContactImport() {
     countsRef.current = { imported: 0, skipped: 0, merged: 0, overwritten: 0 };
     errorListRef.current = [];
     setStep("importing"); setProgress(0); setImportedCount(0); setSkippedCount(0); setMergedCount(0); setOverwrittenCount(0); setErrors([]); setDuplicateWarnings([]);
+    importProgressRef.current = notify.progress("Kontakte werden importiert", {
+      category: "system",
+      description: `0 von ${data.length} Zeilen geprüft`,
+      progress: 0,
+    });
     const queue = data.map((_, i) => i);
     setImportQueue(queue);
     if (queue.length > 0) { processRow(queue[0]); setImportQueue(queue.slice(1)); }
@@ -344,8 +360,11 @@ export function useContactImport() {
   const finishImport = (): void => {
     const { imported, merged, overwritten, skipped } = countsRef.current;
     const errorCount = errorListRef.current.length;
-    notify.success("Import abgeschlossen", { description: `${imported} importiert${merged > 0 ? `, ${merged} zusammengeführt` : ""}${overwritten > 0 ? `, ${overwritten} überschrieben` : ""}${skipped > 0 ? `, ${skipped} übersprungen` : ""}${errorCount > 0 ? `, ${errorCount} Fehler` : ""}`
-});
+    const description = `${imported} importiert${merged > 0 ? `, ${merged} zusammengeführt` : ""}${overwritten > 0 ? `, ${overwritten} überschrieben` : ""}${skipped > 0 ? `, ${skipped} übersprungen` : ""}${errorCount > 0 ? `, ${errorCount} Fehler` : ""}`;
+    const progress = importProgressRef.current;
+    importProgressRef.current = null;
+    if (progress) progress.success(errorCount > 0 ? "Import mit Fehlern abgeschlossen" : "Kontakte importiert", { description });
+    else notify.success("Import abgeschlossen", { description });
     setStep("complete");
   };
 

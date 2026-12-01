@@ -193,7 +193,6 @@ export function QuickNotesList({
       }
 
       await hook.patchNote({ id: note.id, patch: { topic_backlog_id: createdTopic.id } });
-      notify.success("Notiz in den Themenspeicher kopiert");
       return createdTopic.id;
     } catch (error) {
       console.error("Error transferring quick note to themenspeicher:", error);
@@ -204,7 +203,10 @@ export function QuickNotesList({
     }
   };
 
-  const handleCopyToThemenspeicher = async (note: QuickNote) => { await ensureTopicBacklogLink(note); };
+  const handleCopyToThemenspeicher = async (note: QuickNote) => {
+    const linkedTopicId = await ensureTopicBacklogLink(note);
+    if (linkedTopicId) hook.showActionFeedback(note.id, "In Themenspeicher kopiert");
+  };
 
   const handleMoveToThemenspeicher = async (note: QuickNote) => {
     const linkedTopicId = await ensureTopicBacklogLink(note);
@@ -247,7 +249,7 @@ export function QuickNotesList({
     setIsDragging(false); setDraggedNoteId(null); setHoveredPriority(null);
     try {
       await hook.patchNote({ id, patch: { priority_level: level, is_pinned: false } });
-      notify.success(level ? `Notiz zu Priorität ${level} verschoben` : "Notiz ohne Priorität einsortiert");
+      hook.showActionFeedback(id, level ? `Priorität ${level}` : "Ohne Priorität einsortiert");
     } catch { notify.error("Notiz konnte nicht verschoben werden"); }
   };
   const priorityDropProps = (level: number) => ({
@@ -274,6 +276,7 @@ export function QuickNotesList({
     isExpanded: hook.expandedNotes.has(note.id),
     isDetailsExpanded: hook.expandedDetails.has(note.id),
     colorModeUpdating: hook.colorModeUpdating,
+    actionFeedback: hook.actionFeedback?.noteId === note.id ? hook.actionFeedback.message : null,
     className: isHighlighted(note.id) ? 'notification-highlight' : undefined,
     highlightRef: isHighlighted(note.id) ? highlightRef(note.id) : undefined,
     onNoteClick,

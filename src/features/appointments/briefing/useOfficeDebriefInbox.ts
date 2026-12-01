@@ -42,7 +42,11 @@ export function useOfficeDebriefInbox(deputy: boolean, enabled = true) {
       ]);
     },
     onError: (error) => {
-      notify.error("Nachbereitung konnte nicht gespeichert werden.", { description: error.message });
+      notify.actionError("Nachbereitung speichern", {
+        error,
+        impact: "Die Nachbereitung wurde nicht gespeichert.",
+        nextStep: "Laden Sie die Nachbereitungen neu und versuchen Sie es erneut.",
+      });
       void queryClient.invalidateQueries({ queryKey: ["office-debriefs", tenant] });
     },
   });

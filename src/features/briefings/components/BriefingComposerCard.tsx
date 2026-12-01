@@ -116,7 +116,11 @@ function BriefingForm({ date, existing, earliestDate, onBusyChange }: {
         description: `Wird am ${format(parseISO(date), 'EEEE, d. MMMM', { locale: de })} im Dashboard angezeigt.`,
       });
     } catch (error) {
-      notify.error('Speichern fehlgeschlagen', { description: error instanceof Error ? error.message : 'Bitte erneut versuchen.' });
+      notify.actionError('Briefing speichern', {
+        error,
+        impact: 'Das Briefing wurde nicht gespeichert und erscheint nicht im Dashboard.',
+        nextStep: 'Prüfen Sie Datum und Inhalt und versuchen Sie es erneut.',
+      });
     } finally { setSubmitting(false); }
   };
   const handleDelete = async () => {
@@ -127,7 +131,11 @@ function BriefingForm({ date, existing, earliestDate, onBusyChange }: {
       setContent('');
       notify.success('Briefing gelöscht');
     } catch (error) {
-      notify.error('Löschen fehlgeschlagen', { description: error instanceof Error ? error.message : 'Bitte erneut versuchen.' });
+      notify.actionError('Briefing löschen', {
+        error,
+        impact: 'Das Briefing bleibt bestehen und wird weiter angezeigt.',
+        nextStep: 'Laden Sie die Seite neu und versuchen Sie es erneut.',
+      });
     }
   };
   return <div className="space-y-3">

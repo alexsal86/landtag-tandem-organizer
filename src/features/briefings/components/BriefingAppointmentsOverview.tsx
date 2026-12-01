@@ -50,8 +50,10 @@ export function BriefingAppointmentsOverview({ date }: { date: string }) {
 
   const changeDepth = (appointmentId: string, depth: "compact" | "full") => {
     depthMutation.mutate({ appointmentId, depth }, {
-      onError: error => notify.error("Ausführlichkeit konnte nicht geändert werden.", {
-        description: error instanceof Error ? error.message : "Bitte erneut versuchen.",
+      onError: error => notify.actionError("Ausführlichkeit ändern", {
+        error,
+        impact: "Die Ausführlichkeit des Briefings bleibt unverändert.",
+        nextStep: "Laden Sie die Terminübersicht neu und versuchen Sie es erneut.",
       }),
     });
   };

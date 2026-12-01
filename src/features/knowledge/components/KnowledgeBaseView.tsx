@@ -26,6 +26,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { DecisionFileUpload } from '@/components/task-decisions/DecisionFileUpload';
 import type { EmailMetadata } from '@/utils/emlParser';
 import { notify } from "@/lib/notify";
+import { useUnsavedChangesToastHold } from "@/features/notifications/useUnsavedChangesToastHold";
 
 const KnowledgeBaseView = () => {
   const { user } = useAuth();
@@ -38,6 +39,7 @@ const KnowledgeBaseView = () => {
 
   const data = useKnowledgeData();
   const { createVersion } = useKnowledgeVersionHistory(data.selectedDocument?.id);
+  useUnsavedChangesToastHold(data.hasUnsavedChanges);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedTopicFilter, setSelectedTopicFilter] = useState<string | null>(null);
   const [newDocument, setNewDocument] = useState({ title: '', content: '', is_published: false, selectedTopics: [] as string[] });

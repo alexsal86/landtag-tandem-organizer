@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: mocks.user }) }));
 vi.mock("@/hooks/useTenant", () => ({ useTenant: () => ({ currentTenant: { id: "tenant" } }) }));
-vi.mock("@/lib/notify", () => ({ notify: { error: mocks.error, success: mocks.success } }));
+vi.mock("@/lib/notify", () => ({ notify: { error: mocks.error, actionError: mocks.error, success: mocks.success } }));
 vi.mock("@/utils/debugConsole", () => ({ debugConsole: { error: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => {
   const query = {

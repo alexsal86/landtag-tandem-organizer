@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
-import { notify } from "@/lib/notify";
+import { notify, resetActionErrorDeduplication } from "@/lib/notify";
 import { DEFAULT_TOAST_PRIVACY_SETTINGS, setToastPrivacySettings } from "./toastPrivacy";
 
 import {
@@ -34,6 +34,7 @@ import { severityForNotificationPriority, TOAST_SEVERITIES } from "./toastSeveri
 import { toastAnnouncementPrefix, toastLiveRegionFor } from "./toastA11y";
 import { shouldRedactToast } from "./toastPrivacy";
 import { normalizeToastProgress } from "./ToastProgress";
+import { holdSuccessToasts, releaseSuccessToasts, resetSuccessToastHold } from "./toastQuietContext";
 import { TOAST_MOTION } from "./toastMotion";
 import type { Notification } from "@/hooks/useNotifications";
 
@@ -374,6 +375,8 @@ const visibleToasts = () => document.querySelectorAll('[data-sonner-toast][data-
 
 afterEach(async () => {
   vi.restoreAllMocks();
+  resetSuccessToastHold();
+  resetActionErrorDeduplication();
   await act(async () => {
     toast.dismiss();
     setToastPrivacySettings(DEFAULT_TOAST_PRIVACY_SETTINGS);
@@ -538,6 +541,59 @@ describe("Gerenderte Toasts", () => {
     expect(document.querySelector('[data-sonner-toast].toast-severity-error')).not.toBeNull();
   });
 
+  it("hält normale Erfolge zurück, solange ein Editor ungespeicherte Änderungen hat", async () => {
+    renderToaster();
+
+    await act(async () => {
+      holdSuccessToasts("editor-test");
+      notify.success("Gespeichert", { duration: 60000 });
+    });
+    expect(visibleToasts().length).toBe(0);
+
+    await act(async () => {
+      releaseSuccessToasts("editor-test");
+      notify.success("Gespeichert", { id: "after-editor-release", duration: 60000 });
+    });
+
+    await waitFor(() => expect(screen.getByText("Gespeichert")).toBeInTheDocument());
+    expect(visibleToasts().length).toBe(1);
+  });
+
+  it("lässt Fehler, Konflikte und Dringendes trotz ungespeicherter Änderungen sichtbar", async () => {
+    renderToaster();
+
+    await act(async () => {
+      holdSuccessToasts("editor-test");
+      notify.error("Speichern fehlgeschlagen", { id: "quiet-error", duration: 60000 });
+      notify.warning("Konflikt erkannt", { id: "quiet-conflict", duration: 60000 });
+      notify.urgent("Dringende Freigabe", { id: "quiet-urgent", duration: 60000 });
+    });
+
+    await waitFor(() => expect(visibleToasts().length).toBe(3));
+    expect(screen.getByText("Speichern fehlgeschlagen")).toBeInTheDocument();
+    expect(screen.getByText("Konflikt erkannt")).toBeInTheDocument();
+    expect(screen.getByText("Dringende Freigabe")).toBeInTheDocument();
+  });
+
+  it("zeigt den Abschluss eines ausdrücklich gestarteten Fortschritts weiterhin", async () => {
+    renderToaster();
+    let task!: ReturnType<typeof notify.progress>;
+
+    await act(async () => {
+      holdSuccessToasts("editor-test");
+      task = notify.progress("Import läuft", { id: "quiet-progress", progress: 20 });
+    });
+    await waitFor(() => expect(screen.getByText("Import läuft")).toBeInTheDocument());
+
+    await act(async () => {
+      task.success("Import abgeschlossen", { description: "Die Daten wurden übernommen." });
+    });
+
+    await waitFor(() => expect(screen.getByText("Import abgeschlossen")).toBeInTheDocument());
+    expect(screen.getByText("Die Daten wurden übernommen.")).toBeInTheDocument();
+    expect(visibleToasts().length).toBe(1);
+  });
+
   it("erklärt eine fehlgeschlagene Aktion mit Wirkung, nächstem Schritt und Retry", async () => {
     renderToaster();
     const retry = vi.fn();
@@ -557,6 +613,135 @@ describe("Gerenderte Toasts", () => {
     expect(screen.getByText("Die Änderung wurde nicht gespeichert. Prüfen Sie die Angaben und versuchen Sie es erneut.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Erneut versuchen" })).toBeInTheDocument();
     expect(screen.queryByText(/duplicate key/i)).not.toBeInTheDocument();
+  });
+
+  it("bietet bei abgelaufener Sitzung einen Weg zur erneuten Anmeldung", async () => {
+    renderToaster();
+    const onReauthenticate = vi.fn();
+
+    await act(async () => {
+      notify.actionError("Speichern", {
+        id: "action-error-session",
+        error: new Error("JWT expired"),
+        onReauthenticate,
+      });
+    });
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Neu anmelden" })).toBeInTheDocument());
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Neu anmelden" }));
+    });
+    expect(onReauthenticate).toHaveBeenCalledTimes(1);
+  });
+
+  it("bietet bei Konflikten den fachlichen Konfliktvergleich an", async () => {
+    renderToaster();
+    const onCompareConflict = vi.fn();
+
+    await act(async () => {
+      notify.actionError("Zuweisung speichern", {
+        id: "action-error-conflict",
+        error: { code: "23505", message: "duplicate key" },
+        onCompareConflict,
+      });
+    });
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Konfliktvergleich" })).toBeInTheDocument());
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Konfliktvergleich" }));
+    });
+    expect(onCompareConflict).toHaveBeenCalledTimes(1);
+  });
+
+  it("bietet bei veraltetem Stand das Neuladen der Ansicht an", async () => {
+    renderToaster();
+    const onReload = vi.fn();
+
+    await act(async () => {
+      notify.actionError("Eintrag öffnen", {
+        id: "action-error-not-found",
+        error: { code: "PGRST116", message: "0 rows" },
+        onReload,
+      });
+    });
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Ansicht neu laden" })).toBeInTheDocument());
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Ansicht neu laden" }));
+    });
+    expect(onReload).toHaveBeenCalledTimes(1);
+  });
+
+  it("kombiniert Wiederholen mit der passenden Recovery-Aktion", async () => {
+    renderToaster();
+    const retry = vi.fn();
+    const onReload = vi.fn();
+
+    await act(async () => {
+      notify.actionError("Synchronisieren", {
+        id: "action-error-retry-recovery",
+        error: new Error("Failed to fetch"),
+        retry,
+        onReload,
+      });
+    });
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Erneut versuchen" })).toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Ansicht neu laden" })).toBeInTheDocument();
+  });
+
+  it("fasst wiederkehrende gleiche Fehler zu einer Meldung zusammen", async () => {
+    renderToaster();
+
+    await act(async () => {
+      notify.actionError("Synchronisieren", {
+        error: new Error("Failed to fetch"),
+        dedupeKey: "same-sync-error",
+        dedupeWindowMs: 8000,
+      });
+      notify.actionError("Synchronisieren", {
+        error: new Error("Failed to fetch"),
+        dedupeKey: "same-sync-error",
+        dedupeWindowMs: 8000,
+      });
+    });
+
+    await waitFor(() => expect(visibleToasts().length).toBe(1));
+    expect(screen.getAllByText("Synchronisieren fehlgeschlagen")).toHaveLength(1);
+  });
+
+  it("zeigt einen wiederkehrenden Fehler nach dem Schließen erneut an", async () => {
+    renderToaster();
+    let firstId: string | number = "";
+
+    await act(async () => {
+      firstId = notify.actionError("Synchronisieren", {
+        error: new Error("Failed to fetch"),
+        dedupeKey: "same-sync-error-after-close",
+        dedupeWindowMs: 8000,
+        duration: 60000,
+      });
+    });
+
+    await waitFor(() => expect(visibleToasts().length).toBe(1));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Benachrichtigung schließen" }));
+    });
+    await waitFor(() => expect(visibleToasts().length).toBe(0));
+
+    let secondId: string | number = "";
+    await act(async () => {
+      secondId = notify.actionError("Synchronisieren", {
+        error: new Error("Failed to fetch"),
+        dedupeKey: "same-sync-error-after-close",
+        dedupeWindowMs: 8000,
+        duration: 60000,
+      });
+    });
+
+    await waitFor(() => expect(visibleToasts().length).toBe(1));
+    expect(screen.getAllByText("Synchronisieren fehlgeschlagen")).toHaveLength(1);
+    expect(secondId).toBe(firstId);
   });
 
   it("ersetzt technische Fehlertexte auch bei bestehenden notify.error-Aufrufen", async () => {

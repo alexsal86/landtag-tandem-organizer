@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { notify } from "@/lib/notify";
+import { InlineActionFeedback, useInlineActionFeedback } from "@/components/ui/inline-action-feedback";
 interface ProtocolExportProps {
   protocolId: string;
   protocolTitle: string;
@@ -18,6 +19,7 @@ interface ProtocolExportProps {
 
 export function ProtocolExport({ protocolId, protocolTitle }: ProtocolExportProps) {
   const [isExporting, setIsExporting] = React.useState(false);
+  const { message: exportFeedback, show: showExportFeedback } = useInlineActionFeedback();
 
   const exportToJSON = async () => {
     setIsExporting(true);
@@ -64,7 +66,7 @@ export function ProtocolExport({ protocolId, protocolTitle }: ProtocolExportProp
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
 
-      notify.success('JSON-Export erfolgreich erstellt');
+      showExportFeedback("JSON-Export gestartet");
     } catch (error) {
       debugConsole.error('Error exporting JSON:', error);
       notify.error('Fehler beim JSON-Export');
@@ -109,7 +111,7 @@ export function ProtocolExport({ protocolId, protocolTitle }: ProtocolExportProp
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
 
-      notify.success('CSV-Export erfolgreich erstellt');
+      showExportFeedback("CSV-Export gestartet");
     } catch (error) {
       debugConsole.error('Error exporting CSV:', error);
       notify.error('Fehler beim CSV-Export');
@@ -145,7 +147,7 @@ export function ProtocolExport({ protocolId, protocolTitle }: ProtocolExportProp
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
 
-        notify.success('PDF-Download gestartet');
+        showExportFeedback("PDF-Download gestartet");
       }
     } catch (error) {
       debugConsole.error('Error downloading PDF:', error);
@@ -193,6 +195,9 @@ export function ProtocolExport({ protocolId, protocolTitle }: ProtocolExportProp
           <FileText className="h-4 w-4" />
           Original PDF
         </Button>
+        <div className="md:col-span-3">
+          <InlineActionFeedback message={exportFeedback} />
+        </div>
       </CardContent>
     </Card>
   );

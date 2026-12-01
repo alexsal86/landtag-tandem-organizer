@@ -31,6 +31,7 @@ import { DistrictCartogram } from './DistrictCartogram';
 import { exportDistrictCartogramPng, exportDistrictMapPng } from '../mapExportPng';
 import { csvCell } from '@/lib/csvSafe';
 import { notify } from '@/lib/notify';
+import { InlineActionFeedback, useInlineActionFeedback } from "@/components/ui/inline-action-feedback";
 import '@/styles/map-print.css';
 
 // Error Boundary Component
@@ -276,7 +277,7 @@ export const ElectionDistrictsView = ({ sidebarHeader }: { sidebarHeader?: React
   const shareView = async () => {
     try {
       await navigator.clipboard.writeText(window.location.href);
-      notify.success('Link zur Kartenansicht kopiert');
+      showActionFeedback('Link kopiert');
     } catch {
       notify.error('Link konnte nicht kopiert werden');
     }
@@ -289,7 +290,7 @@ export const ElectionDistrictsView = ({ sidebarHeader }: { sidebarHeader?: React
     const snippet = `<iframe src="${url.toString()}" title="Karte der Wahlkreise Baden-Württemberg" width="100%" height="640" loading="lazy" style="border:0"></iframe>`;
     try {
       await navigator.clipboard.writeText(snippet);
-      notify.success('Einbettungscode kopiert');
+      showActionFeedback('Einbettungscode kopiert');
     } catch {
       notify.error('Einbettungscode konnte nicht kopiert werden');
     }
@@ -323,6 +324,7 @@ export const ElectionDistrictsView = ({ sidebarHeader }: { sidebarHeader?: React
   // PNG export re-draws the geometry as SVG because the number markers are divIcons.
   // It follows the active view, so the download always matches what is on screen.
   const [exportingPng, setExportingPng] = useState(false);
+  const { message: actionFeedback, show: showActionFeedback } = useInlineActionFeedback();
   const exportPng = async () => {
     if (exportingPng) return;
     setExportingPng(true);
@@ -346,7 +348,7 @@ export const ElectionDistrictsView = ({ sidebarHeader }: { sidebarHeader?: React
         selectedDistrictId: selectedDistrict?.id,
         fileName: `${cartogram ? 'kartogramm' : 'wahlkreise'}-${year}.png`,
       });
-      notify.success(`${cartogram ? 'Kartogramm' : 'Karte'} als PNG heruntergeladen`);
+      showActionFeedback('PNG-Download gestartet');
     } catch (error) {
       debugConsole.error('PNG export failed', error);
       notify.error(error instanceof Error ? error.message : 'PNG-Export fehlgeschlagen');
@@ -513,6 +515,7 @@ export const ElectionDistrictsView = ({ sidebarHeader }: { sidebarHeader?: React
               className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-xs hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring">
               <Printer className="h-3.5 w-3.5" aria-hidden="true" /> Drucken
             </button>
+            <InlineActionFeedback message={actionFeedback} />
           </div>
           </nav>
           )}

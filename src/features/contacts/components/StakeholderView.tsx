@@ -13,7 +13,7 @@ import { StakeholderListView } from "@/components/stakeholders/StakeholderListVi
 interface StakeholderViewProps {
   stakeholders: Contact[];
   viewMode: "grid" | "list";
-  onToggleFavorite: (contactId: string, isFavorite: boolean) => void;
+  onToggleFavorite: (contactId: string, isFavorite: boolean) => Promise<boolean>;
   onContactClick: (contactId: string) => void;
   onRefresh?: () => void;
   hasMore?: boolean;
@@ -41,7 +41,12 @@ export function StakeholderView({
   const topicsHook = useStakeholderTopics(stakeholders, onRefresh);
 
   const toggleSet = (setter: React.Dispatch<React.SetStateAction<Set<string>>>, id: string) => {
-    setter(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
+    setter(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   };
 
   const getStakeholderContacts = (stakeholderId: string) => {
@@ -67,7 +72,8 @@ export function StakeholderView({
     const filtered = [...stakeholders];
     return filtered.sort((a, b) => {
       if (!sortColumn || !onSort) return 0;
-      let aValue: string | number = "", bValue: string | number = "";
+      let aValue: string | number;
+      let bValue: string | number;
       switch (sortColumn) {
         case "name": aValue = a.name?.toLowerCase() || ""; bValue = b.name?.toLowerCase() || ""; break;
         case "contacts": return 0;

@@ -118,7 +118,11 @@ export function useAdminEntryCreation({
 
       onSuccess();
     } catch (error: unknown) {
-      notify.error(error instanceof Error ? error.message : "Fehler beim Erstellen");
+      notify.actionError("Zeiteintrag erstellen", {
+        error,
+        impact: "Der Eintrag wurde nicht gespeichert.",
+        nextStep: "Prüfen Sie Zeitraum und Pause und versuchen Sie es erneut.",
+      });
     } finally {
       setIsSaving(false);
     }

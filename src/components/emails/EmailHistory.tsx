@@ -119,8 +119,11 @@ export function EmailHistory() {
       setEmailLogs(typedData);
     } catch (error: unknown) {
       debugConsole.error("Error fetching email logs:", error);
-      notify.error("Fehler beim Laden", { description: error instanceof Error ? error.message : String(error)
-});
+      notify.actionError("E-Mail-Verlauf laden", {
+        error,
+        impact: "Der Verlauf bleibt möglicherweise unvollständig.",
+        nextStep: "Laden Sie die Ansicht neu.",
+      });
     } finally {
       setLoading(false);
     }
@@ -155,8 +158,11 @@ export function EmailHistory() {
 });
       fetchScheduledEmails();
     } catch (error: unknown) {
-      notify.error("Fehler", { description: error instanceof Error ? error.message : String(error)
-});
+      notify.actionError("Geplanten Versand abbrechen", {
+        error,
+        impact: "Der Versand bleibt geplant.",
+        nextStep: "Laden Sie den Verlauf neu und versuchen Sie es erneut.",
+      });
     }
   };
 
@@ -181,8 +187,11 @@ export function EmailHistory() {
       setEmailLogs(prev => prev.filter(l => l.id !== deleteTarget));
       setDeleteTarget(null);
     } catch (error: unknown) {
-      notify.error("Fehler", { description: error instanceof Error ? error.message : String(error)
-});
+      notify.actionError("E-Mail-Verlaufseintrag löschen", {
+        error,
+        impact: "Der Eintrag bleibt im Verlauf.",
+        nextStep: "Laden Sie den Verlauf neu und versuchen Sie es erneut.",
+      });
     }
   };
 
@@ -287,8 +296,10 @@ export function EmailHistory() {
       setShowRetryDialog(true);
     } catch (error: unknown) {
       if (requestId !== retryRequestRef.current) return;
-      notify.error("Nachricht konnte nicht geladen werden", {
-        description: error instanceof Error ? error.message : String(error),
+      notify.actionError("Nachricht laden", {
+        error,
+        impact: "Der Inhalt wird nicht angezeigt.",
+        nextStep: "Laden Sie die Nachricht erneut.",
       });
     }
   };

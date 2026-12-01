@@ -66,9 +66,11 @@ export const useMapFlagTypes = () => {
       notify.success('Flaggentyp erstellt');
     },
     onError: (error) => {
-      notify.error('Fehler beim Erstellen', { 
-        description: error.message
-});
+      notify.actionError('Flaggentyp erstellen', {
+        error,
+        impact: 'Der Flaggentyp wurde nicht angelegt.',
+        nextStep: 'Prüfen Sie Name und Farbe und versuchen Sie es erneut.',
+      });
     },
   });
 
@@ -90,9 +92,11 @@ export const useMapFlagTypes = () => {
       notify.success('Flaggentyp aktualisiert');
     },
     onError: (error) => {
-      notify.error('Fehler beim Aktualisieren', { 
-        description: error.message
-});
+      notify.actionError('Flaggentyp aktualisieren', {
+        error,
+        impact: 'Die Änderung am Flaggentyp wurde nicht gespeichert.',
+        nextStep: 'Laden Sie die Karte neu und versuchen Sie es erneut.',
+      });
     },
   });
 
@@ -111,9 +115,11 @@ export const useMapFlagTypes = () => {
       notify.success('Flaggentyp gelöscht');
     },
     onError: (error) => {
-      notify.error('Fehler beim Löschen', { 
-        description: error.message
-});
+      notify.actionError('Flaggentyp löschen', {
+        error,
+        impact: 'Der Flaggentyp bleibt weiterhin verfügbar.',
+        nextStep: 'Laden Sie die Karte neu und versuchen Sie es erneut.',
+      });
     },
   });
 

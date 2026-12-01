@@ -39,7 +39,11 @@ export function useAdminCorrections({
       notify.success("Korrektur hinzugefügt");
       onSuccess();
     } catch (error: unknown) {
-      notify.error(error instanceof Error ? error.message : "Fehler beim Speichern der Korrektur");
+      notify.actionError("Korrektur speichern", {
+        error,
+        impact: "Die Korrektur wurde nicht übernommen.",
+        nextStep: "Prüfen Sie Minuten und Begründung und versuchen Sie es erneut.",
+      });
     }
   };
 
@@ -83,7 +87,11 @@ export function useAdminCorrections({
       notify.success("Anfangsbestand gespeichert");
       onSuccess();
     } catch (error: unknown) {
-      notify.error(error instanceof Error ? error.message : "Fehler beim Speichern");
+      notify.actionError("Anfangsbestand speichern", {
+        error,
+        impact: "Der Anfangsbestand wurde nicht übernommen.",
+        nextStep: "Prüfen Sie den Wert und versuchen Sie es erneut.",
+      });
     }
   };
 

@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 import { differenceInCalendarDays, format, formatDistanceToNow, isPast, isToday, isYesterday } from "date-fns";
 import { de } from "date-fns/locale";
 import { NoteStatusChips, noteChipBase } from "@/components/shared/NoteStatusChips";
+import { InlineActionFeedback } from "@/components/ui/inline-action-feedback";
 import { RichTextDisplay } from "@/components/ui/RichTextDisplay";
 import { sanitizeRichHtml } from "@/utils/htmlSanitizer";
 import { getCardBackground, stripHtml } from "@/hooks/useQuickNotes";
@@ -42,6 +43,7 @@ interface NoteCardProps {
   isExpanded: boolean;
   isDetailsExpanded: boolean;
   colorModeUpdating: string | null;
+  actionFeedback?: string | null;
   className?: string;
   highlightRef?: (el: HTMLElement | null) => void;
   onNoteClick?: (note: QuickNote) => void;
@@ -80,7 +82,7 @@ interface NoteCardProps {
 
 export function NoteCard({
   note, userId, showFollowUpBadge = false, showPriority = true, dragHandleProps, onNativeDragStart, onNativeDragEnd,
-  isExpanded, isDetailsExpanded, colorModeUpdating,
+  isExpanded, isDetailsExpanded, colorModeUpdating, actionFeedback,
   className, highlightRef,
   onNoteClick, onToggleExpand, onToggleDetailsExpand,
   onTogglePin, onDelete, onArchive, onSetPriority, onSetColor, onSetColorMode,
@@ -347,6 +349,7 @@ export function NoteCard({
       {note.sync_status && <p role="status" className={cn("mt-1 text-xs", note.sync_status === "pending" ? "text-muted-foreground" : "text-destructive")}>
         {note.sync_status === "pending" ? "Auf diesem Gerät gespeichert · Synchronisierung ausstehend" : note.sync_status === "conflict" ? "Synchronisierungskonflikt · lokaler Text bleibt erhalten" : "Synchronisierung fehlgeschlagen · lokaler Text bleibt erhalten"}
       </p>}
+      <InlineActionFeedback message={actionFeedback} className="mt-1" />
 
       <div
         ref={contentRef}

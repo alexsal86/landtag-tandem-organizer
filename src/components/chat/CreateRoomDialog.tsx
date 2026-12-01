@@ -66,9 +66,11 @@ export function CreateRoomDialog({ onCreateRoom, trigger }: CreateRoomDialogProp
       setInviteUsers('');
       setOpen(false);
     } catch (error) {
-      notify.error('Fehler', {
-        description: error instanceof Error ? error.message : 'Raum konnte nicht erstellt werden'
-});
+      notify.actionError('Raum erstellen', {
+        error,
+        impact: 'Der Raum wurde nicht angelegt.',
+        nextStep: 'Prüfen Sie Name und Einladungen und versuchen Sie es erneut.',
+      });
     } finally {
       setIsCreating(false);
     }

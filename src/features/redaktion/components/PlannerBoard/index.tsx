@@ -46,7 +46,6 @@ import {
   type PlannerFilters,
   type PlannerSortValue,
 } from "./plannerFilters";
-import { getErrorMessage } from "@/utils/errorHandler";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 
@@ -221,7 +220,11 @@ export function PlannerBoard({ specialDays = [], topicSidebar }: PlannerBoardPro
       resetCreateDialog();
       notify.success("Inhalt angelegt");
     } catch (error) {
-      notify.error("Inhalt konnte nicht angelegt werden", { description: getErrorMessage(error) });
+      notify.actionError("Inhalt anlegen", {
+        error,
+        impact: "Der Inhalt wurde nicht angelegt und ist nicht im Redaktionsplan.",
+        nextStep: "Prüfen Sie die Pflichtfelder und versuchen Sie es erneut.",
+      });
     } finally {
       setIsCreatingDraft(false);
     }
@@ -257,7 +260,11 @@ export function PlannerBoard({ specialDays = [], topicSidebar }: PlannerBoardPro
       if (!created?.id) throw new Error("topic-drop-create-failed");
       notify.success(`Eingeplant am ${format(scheduledFor, "dd.MM.yyyy 'um' HH:mm")}`);
     } catch (error) {
-      notify.error("Thema konnte nicht eingeplant werden. Bitte erneut versuchen.", { description: getErrorMessage(error) });
+      notify.actionError("Thema einplanen", {
+        error,
+        impact: "Das Thema wurde nicht eingeplant.",
+        nextStep: "Laden Sie den Redaktionsplan neu und versuchen Sie es erneut.",
+      });
     } finally {
       pendingTopicDrops.current.delete(dropKey);
     }
@@ -273,7 +280,11 @@ export function PlannerBoard({ specialDays = [], topicSidebar }: PlannerBoardPro
       setDeleteItemId(null);
       notify.success("Entwurf gelöscht");
     } catch (error) {
-      notify.error("Entwurf konnte nicht gelöscht werden", { description: getErrorMessage(error) });
+      notify.actionError("Entwurf löschen", {
+        error,
+        impact: "Der Entwurf bleibt im Redaktionsplan erhalten.",
+        nextStep: "Laden Sie den Plan neu und versuchen Sie es erneut.",
+      });
     } finally {
       setIsDeleting(false);
     }
@@ -285,7 +296,11 @@ export function PlannerBoard({ specialDays = [], topicSidebar }: PlannerBoardPro
     try {
       await updateItem(itemId, { scheduled_for: isoDate } as Parameters<typeof updateItem>[1]);
     } catch (error) {
-      notify.error("Zeitpunkt konnte nicht geändert werden", { description: getErrorMessage(error) });
+      notify.actionError("Zeitpunkt ändern", {
+        error,
+        impact: "Der Beitrag bleibt zum bisherigen Zeitpunkt eingeplant.",
+        nextStep: "Laden Sie den Kalender neu und versuchen Sie es erneut.",
+      });
     }
   }, [updateItem, toast]);
 

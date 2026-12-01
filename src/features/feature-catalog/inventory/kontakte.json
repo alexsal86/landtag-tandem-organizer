@@ -206,7 +206,7 @@
       "id": "contacts.list-search",
       "subarea": "Recherche",
       "name": "Kontaktliste mit Suche und Filtern",
-      "description": "Zeigt Kontakte und Organisationen in Liste oder Grid, durchsucht Name, Organisation, Position, E-Mail, Telefon und Adresse mit Sonderzeichen-sicherer Filterung und filtert nach Kategorie, Favoriten, Themen, Prüffrist und Archivstatus.",
+      "description": "Zeigt Kontakte und Organisationen in Liste oder Grid, durchsucht Name, Organisation, Position, E-Mail, Telefon und Adresse mit Sonderzeichen-sicherer Filterung und filtert nach Kategorie, Favoriten, Themen, Prüffrist und Archivstatus. Favorisieren bestätigt direkt am Stern in Liste, Kachelansicht und Stakeholder-Ansicht; dabei erscheint kein globaler Erfolgs-Toast, Fehler bleiben als Toast sichtbar.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -214,6 +214,8 @@
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
         "src/features/contacts/components/ContactsView.tsx",
+        "src/components/contacts/ContactFavoriteStar.tsx",
+        "src/components/contacts/ContactFavoriteStar.test.tsx",
         "src/hooks/useInfiniteContacts.tsx",
         "src/features/contacts/search/contactSearch.ts"
       ],
@@ -222,8 +224,12 @@
       ],
       "components": [
         "src/features/contacts/components/ContactsView.tsx",
+        "src/features/contacts/components/StakeholderView.tsx",
+        "src/components/contacts/ContactFavoriteStar.tsx",
         "src/components/contacts/ContactListTable.tsx",
-        "src/components/contacts/ContactGridCard.tsx"
+        "src/components/contacts/ContactGridCard.tsx",
+        "src/components/stakeholders/StakeholderListView.tsx",
+        "src/components/stakeholders/StakeholderGridView.tsx"
       ],
       "hooks": [
         "src/components/contacts/hooks/useContactsViewState.ts",
@@ -251,6 +257,9 @@
       ],
       "scenarios": [
         "contact-relations"
+      ],
+      "unitTests": [
+        "src/components/contacts/ContactFavoriteStar.test.tsx"
       ],
       "limitations": [
         "Telefonnummern werden als Teilzeichenkette der gespeicherten Schreibweise gefunden; Vorwahl, Leerzeichen und Trennzeichen werden nicht normalisiert.",

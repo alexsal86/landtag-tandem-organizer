@@ -4,6 +4,7 @@ import {
   classifyToastError,
   describeToastError,
   isTechnicalErrorText,
+  resolveToastRecovery,
   sanitizeToastErrorDescription,
 } from "./toastError";
 
@@ -23,6 +24,9 @@ describe("Verständliche Toast-Fehler", () => {
     expect(classifyToastError({ code: "23503", message: "foreign key" })).toBe("dependency");
     expect(classifyToastError({ code: "23502", message: "null value in column" })).toBe("validation");
     expect(classifyToastError("JWT expired")).toBe("session");
+    expect(classifyToastError({ status: 401, message: "Unauthorized" })).toBe("session");
+    expect(classifyToastError({ code: "409", message: "revision conflict" })).toBe("conflict");
+    expect(classifyToastError({ status: 404, message: "not found" })).toBe("not-found");
     expect(classifyToastError("etwas Unbekanntes")).toBe("unknown");
   });
 
@@ -39,6 +43,17 @@ describe("Verständliche Toast-Fehler", () => {
       impact: "Die Zuweisung wurde nicht gespeichert.",
       nextStep: "Wählen Sie die Person erneut aus.",
     })).toBe("Die Zuweisung wurde nicht gespeichert. Wählen Sie die Person erneut aus.");
+  });
+
+  it("wählt die Recovery-Aktion aus der Ursache", () => {
+    expect(resolveToastRecovery("session")).toBe("reauth");
+    expect(resolveToastRecovery("conflict")).toBe("reload");
+    expect(resolveToastRecovery("conflict", { conflictComparison: true })).toBe("compare-conflict");
+    expect(resolveToastRecovery("not-found")).toBe("reload");
+    expect(resolveToastRecovery("timeout")).toBe("reload");
+    expect(resolveToastRecovery("network")).toBe("reload");
+    expect(resolveToastRecovery("validation")).toBeNull();
+    expect(resolveToastRecovery("permission")).toBeNull();
   });
 
   it("bereinigt technische Beschreibungen und behält einen brauchbaren Vorsatz", () => {

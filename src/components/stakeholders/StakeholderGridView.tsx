@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronRight, Building, User, Mail, Phone, MapPin, Plus, Edit, Tag, Users, Star, FileText, Eye } from 'lucide-react';
+import { ChevronRight, Building, User, Mail, Phone, MapPin, Plus, Edit, Tag, Users, FileText, Eye } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -10,6 +10,7 @@ import { Contact } from '@/hooks/useInfiniteContacts';
 import { Link } from 'react-router-dom';
 import { TopicSelector, TopicDisplay } from '@/components/topics/TopicSelector';
 import { ContactDocumentRows } from '../contacts/ContactDocumentRows';
+import { ContactFavoriteStar } from '@/components/contacts/ContactFavoriteStar';
 import { ContactFundingsList } from '../contacts/ContactFundingsList';
 
 interface StakeholderGridViewProps {
@@ -21,7 +22,7 @@ interface StakeholderGridViewProps {
   toggleExpanded: (id: string) => void;
   toggleFundingsExpanded: (id: string) => void;
   toggleDocumentsExpanded: (id: string) => void;
-  onToggleFavorite: (id: string, isFavorite: boolean) => void;
+  onToggleFavorite: (id: string, isFavorite: boolean) => Promise<boolean>;
   onContactClick: (id: string) => void;
   getStakeholderContacts: (id: string) => Contact[];
   getInitials: (name: string) => string;
@@ -61,11 +62,14 @@ export function StakeholderGridView({
                         <Building className="h-5 w-5 text-primary" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 mb-1">
+                        <div className="flex flex-wrap items-center gap-2 mb-1">
                           <CardTitle className="text-lg font-semibold truncate">{stakeholder.name}</CardTitle>
-                          <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); onToggleFavorite(stakeholder.id, !stakeholder.is_favorite); }} className="p-1 h-6 w-6 flex-shrink-0">
-                            <Star className={`h-3 w-3 transition-colors ${stakeholder.is_favorite ? 'text-palette-yellow fill-current' : 'text-muted-foreground hover:text-palette-yellow'}`} />
-                          </Button>
+                          <ContactFavoriteStar
+                            contact={stakeholder}
+                            onToggle={onToggleFavorite}
+                            iconClassName="h-3 w-3"
+                            feedbackClassName="text-[10px]"
+                          />
                         </div>
                         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                           {stakeholder.category && <Badge variant="outline" className={getCategoryColor(stakeholder.category)}>{stakeholder.category}</Badge>}

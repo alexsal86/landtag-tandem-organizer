@@ -189,7 +189,7 @@ Plant Gespräche, verwaltet Anfragen und führt das Gespräch mit Protokoll, Ma�
 - Das Szenario führt Mitarbeitende Person und Gesprächsleitung im selben Konto; die Rollentrennung deckt access-boundaries ab.
 
 ### `employees.protocol` — Gesprächsprotokoll freigeben und sperren
-Führt Protokolle durch Freigabe, Widerspruch und Wiedereröffnung, schützt eingefrorene Inhalte und speichert private Notizen je Nutzer; der Selbsttest führt den positiven Pfad über die echten RPCs in einer zurückgerollten Untertransaktion aus.
+Führt Protokolle durch Freigabe, Widerspruch und Wiedereröffnung, schützt eingefrorene Inhalte und speichert private Notizen je Nutzer; der Selbsttest führt den positiven Pfad über die echten RPCs in einer zurückgerollten Untertransaktion aus. Bei paralleler Änderung hält der Autosave an; ein Inline-Banner bietet Serverstand laden, die lokale Fassung als JSON-Kopie sichern und einen Vergleich von Protokoll, Vorbereitung und privaten Notizen.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -206,7 +206,7 @@ Führt Protokolle durch Freigabe, Widerspruch und Wiedereröffnung, schützt ein
 - **Tabellen:** `employee_meetings`, `employee_meeting_audit`, `employee_meeting_private_notes`
 - **Abhängigkeiten:** `employees.meetings`
 - **Selbsttests:** `employee-protection`, `employee-meetings`
-- **Unit-Tests:** —
+- **Unit-Tests:** `src/components/ui/conflict-resolution-banner.test.tsx`
 - **Integrationstests:** —
 - **Browser-Tests:** —
 - **Dokumentation:** `docs/employee-meeting-leadership.md`
@@ -215,11 +215,14 @@ Führt Protokolle durch Freigabe, Widerspruch und Wiedereröffnung, schützt ein
 
 - src/features/employees/protocolWorkflow.ts
 - src/features/employees/components/EmployeeMeetingProtocol.tsx
+- src/components/ui/conflict-resolution-banner.tsx
+- src/components/ui/conflict-resolution-banner.test.tsx
 - src/features/selftest/scenarios/employee-meetings.ts
 
 **Bekannte Einschränkungen**
 
 - Ein dauerhaft freigegebenes Gespräch bleibt absichtlich unlöschbar; `selftest_employee_protocol` prüft den positiven Pfad deshalb nur mit vollständigem Rollback. Nicht geprüft: die Zustellung der Freigabe-Benachrichtigung und Wirkungen nach dem Aufräumen.
+- Der Konfliktvergleich zeigt Protokoll, Vorbereitung und private Notizen als JSON; er ist kein feldweises Diff. Die lokale Kopie wird als JSON-Datei gespeichert, nicht als neues Gesprächsprotokoll.
 
 **Offene Prüfpunkte**
 

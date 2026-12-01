@@ -11,12 +11,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Mail, Phone, MapPin, Building, Star, Trash2 } from "lucide-react";
+import { Mail, Phone, MapPin, Building, Trash2 } from "lucide-react";
 import { Contact } from "@/hooks/useInfiniteContacts";
 import { ContactQuickActions } from "./ContactQuickActions";
 import { getPriorityColor } from "./hooks/useContactsViewState";
 import { getInitials } from "./utils/contactFormatters";
 import { getContactAvatarColor } from "./utils/avatarColors";
+import { ContactFavoriteStar } from "./ContactFavoriteStar";
 
 interface ContactGridCardProps {
   contact: Contact;
@@ -24,7 +25,7 @@ interface ContactGridCardProps {
   isSelected: boolean;
   onSelect: () => void;
   onClick: () => void;
-  onToggleFavorite: (id: string, val: boolean) => void;
+  onToggleFavorite: (id: string, val: boolean) => Promise<boolean>;
   onDelete: (id: string, name: string) => void;
 }
 
@@ -83,16 +84,14 @@ export function ContactGridCard({
                 </p>
               </div>
             </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={(e) => { e.stopPropagation(); onToggleFavorite(contact.id, !contact.is_favorite); }}
-              className="p-2"
-              aria-label={contact.is_favorite ? "Favorit entfernen" : "Als Favorit markieren"}
-              title={contact.is_favorite ? "Favorit entfernen" : "Als Favorit markieren"}
-            >
-              <Star className={`h-4 w-4 transition-colors ${contact.is_favorite ? 'text-palette-yellow fill-current' : 'text-muted-foreground hover:text-palette-yellow'}`} />
-            </Button>
+            <div onClick={(e) => e.stopPropagation()}>
+              <ContactFavoriteStar
+                contact={contact}
+                onToggle={onToggleFavorite}
+                iconClassName="h-4 w-4"
+                feedbackClassName="text-[10px]"
+              />
+            </div>
           </div>
         </CardHeader>
         <CardContent>

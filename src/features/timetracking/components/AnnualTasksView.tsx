@@ -9,7 +9,6 @@ import { useResolvedUserRole } from "@/hooks/useResolvedUserRole";
 import { useTenantProfiles } from "@/hooks/useTenantProfiles";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { annualDueDay, annualTaskStatus, canDelegateAnnualTask } from "../annualTaskRules";
-import { describeError } from "@/features/selftest/verify";
 import {
   Card,
   CardContent,
@@ -217,7 +216,11 @@ export function AnnualTasksView() {
       setTasks(tasksWithStatus);
     } catch (error) {
       debugConsole.error("Error loading annual tasks:", error);
-      notify.error("Jahresaufgaben konnten nicht geladen werden", { description: describeError(error) });
+      notify.actionError("Jahresaufgaben laden", {
+        error,
+        impact: "Die Liste bleibt möglicherweise unvollständig.",
+        nextStep: "Laden Sie die Ansicht neu.",
+      });
     } finally {
       setLoading(false);
     }
@@ -239,7 +242,11 @@ export function AnnualTasksView() {
       await loadTasks();
       notify.success("Jahresaufgabe ins Büro übergeben");
     } catch (error) {
-      notify.error("Übergabe fehlgeschlagen", { description: describeError(error) });
+      notify.actionError("Jahresaufgabe übergeben", {
+        error,
+        impact: "Die Aufgabe wurde nicht ins Büro übergeben.",
+        nextStep: "Laden Sie die Jahresaufgaben neu und versuchen Sie es erneut.",
+      });
     } finally {
       setDelegating(false);
     }
@@ -293,9 +300,11 @@ export function AnnualTasksView() {
 
         if (error) {
           debugConsole.error("Function execution error:", error);
-          notify.error("Fehler bei der Ausführung", { 
-            description: error.message
-});
+          notify.actionError("Jahresaufgabe abschließen", {
+            error,
+            impact: "Die Aufgabe bleibt offen.",
+            nextStep: "Laden Sie die Jahresaufgaben neu und versuchen Sie es erneut.",
+          });
           setCompleting(false);
           return;
         }
@@ -345,8 +354,11 @@ export function AnnualTasksView() {
 
     } catch (error: unknown) {
       debugConsole.error("Error completing task:", error);
-      notify.error("Fehler", { description: error instanceof Error ? error.message : String(error)
-});
+      notify.actionError("Jahresaufgabe abschließen", {
+        error,
+        impact: "Die Aufgabe bleibt offen.",
+        nextStep: "Laden Sie die Jahresaufgaben neu und versuchen Sie es erneut.",
+      });
     } finally {
       setCompleting(false);
     }
@@ -402,9 +414,11 @@ export function AnnualTasksView() {
 });
     } catch (error: unknown) {
       debugConsole.error("Error generating stats:", error);
-      notify.error("Fehler", { 
-        description: error instanceof Error ? error.message : String(error)
-});
+      notify.actionError("Jahresstatistik erstellen", {
+        error,
+        impact: "Die Statistik wurde nicht erstellt.",
+        nextStep: "Laden Sie die Ansicht neu und versuchen Sie es erneut.",
+      });
     } finally {
       setGeneratingStats(false);
     }
@@ -429,9 +443,11 @@ export function AnnualTasksView() {
 });
     } catch (error: unknown) {
       debugConsole.error("Error generating previous year stats:", error);
-      notify.error("Fehler", { 
-        description: error instanceof Error ? error.message : String(error)
-});
+      notify.actionError("Vorjahresstatistik erstellen", {
+        error,
+        impact: "Die Vorjahresstatistik wurde nicht erstellt.",
+        nextStep: "Laden Sie die Ansicht neu und versuchen Sie es erneut.",
+      });
     } finally {
       setGeneratingPreviousStats(false);
     }

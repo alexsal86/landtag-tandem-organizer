@@ -57,9 +57,11 @@ const LetterAttachmentManager: React.FC<LetterAttachmentManagerProps> = ({
       if (error) throw error;
       setDocuments(data || []);
     } catch (error: unknown) {
-      notify.error("Fehler", {
-        description: "Dokumente konnten nicht geladen werden."
-});
+      notify.actionError("Dokumente laden", {
+        error,
+        impact: "Die Dokumentenauswahl bleibt möglicherweise leer.",
+        nextStep: "Laden Sie die Ansicht neu.",
+      });
     }
   };
 
@@ -93,7 +95,11 @@ const LetterAttachmentManager: React.FC<LetterAttachmentManagerProps> = ({
           const attachment = await uploadLetterAttachment(file, letterId, user?.id ?? '');
           newAttachments.push(attachment);
         } catch (error) {
-          notify.error("Upload-Fehler", { description: `${file.name}: ${error instanceof Error ? error.message : String(error)}` });
+          notify.actionError("Anhang hochladen", {
+            error,
+            impact: `${file.name} wurde nicht hochgeladen.`,
+            nextStep: "Prüfen Sie Dateigröße und Verbindung und versuchen Sie es erneut.",
+          });
         }
       }
 
@@ -102,9 +108,11 @@ const LetterAttachmentManager: React.FC<LetterAttachmentManagerProps> = ({
         description: "Alle Dateien wurden erfolgreich hochgeladen."
 });
     } catch (error) {
-      notify.error("Upload-Fehler", {
-        description: "Ein unerwarteter Fehler ist aufgetreten."
-});
+      notify.actionError("Anhänge hochladen", {
+        error,
+        impact: "Die ausgewählten Anhänge wurden nicht übernommen.",
+        nextStep: "Laden Sie den Brief neu und versuchen Sie es erneut.",
+      });
     } finally {
       setUploading(false);
     }
@@ -148,9 +156,11 @@ const LetterAttachmentManager: React.FC<LetterAttachmentManagerProps> = ({
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
     } catch (error) {
-      notify.error("Download-Fehler", {
-        description: "Die Datei konnte nicht heruntergeladen werden."
-});
+      notify.actionError("Anhang herunterladen", {
+        error,
+        impact: "Die Datei wurde nicht heruntergeladen.",
+        nextStep: "Prüfen Sie die Verbindung und versuchen Sie es erneut.",
+      });
     }
   };
 
@@ -182,9 +192,11 @@ const LetterAttachmentManager: React.FC<LetterAttachmentManagerProps> = ({
         description: `${attachment.file_name} wurde erfolgreich gelöscht.`
 });
     } catch (error: unknown) {
-      notify.error("Lösch-Fehler", {
-        description: error instanceof Error ? error.message : String(error)
-});
+      notify.actionError("Anhang löschen", {
+        error,
+        impact: "Der Anhang bleibt am Brief erhalten.",
+        nextStep: "Laden Sie den Brief neu und versuchen Sie es erneut.",
+      });
     }
   };
 
@@ -218,9 +230,11 @@ const LetterAttachmentManager: React.FC<LetterAttachmentManagerProps> = ({
         description: "Der Anzeigename wurde erfolgreich geändert."
 });
     } catch (error: unknown) {
-      notify.error("Fehler", {
-        description: "Der Anzeigename konnte nicht geändert werden."
-});
+      notify.actionError("Anzeigename ändern", {
+        error,
+        impact: "Der bisherige Anzeigename bleibt bestehen.",
+        nextStep: "Laden Sie den Brief neu und versuchen Sie es erneut.",
+      });
     }
   };
 
@@ -251,9 +265,11 @@ const LetterAttachmentManager: React.FC<LetterAttachmentManagerProps> = ({
 
       setShowDocumentSelector(false);
     } catch (error: unknown) {
-      notify.error("Fehler", {
-        description: "Das Dokument konnte nicht hinzugefügt werden."
-});
+      notify.actionError("Dokument hinzufügen", {
+        error,
+        impact: "Das Dokument wurde nicht an den Brief angehängt.",
+        nextStep: "Laden Sie den Brief neu und versuchen Sie es erneut.",
+      });
     }
   };
 

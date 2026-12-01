@@ -65,7 +65,7 @@ export interface UseContactsViewStateResult {
   hasMore: boolean;
   totalCount: number;
   loadMore: () => void;
-  toggleFavorite: (id: string, isFavorite: boolean) => Promise<void>;
+  toggleFavorite: (id: string, isFavorite: boolean) => Promise<boolean>;
   refreshContacts: () => void;
   contactsCount: number;
   stakeholdersCount: number;

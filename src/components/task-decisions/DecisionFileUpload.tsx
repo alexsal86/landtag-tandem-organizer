@@ -10,6 +10,7 @@ import { EmailPreviewDialog } from './EmailPreviewDialog';
 import { debugConsole } from '@/utils/debugConsole';
 import type { ParticipantProfile } from '@/types/taskDecisions';
 import { notify } from "@/lib/notify";
+import { InlineActionFeedback, useInlineActionFeedback } from "@/components/ui/inline-action-feedback";
 
 interface UploadedFile {
   id?: string;
@@ -53,6 +54,8 @@ export function DecisionFileUpload({
   const [uploading, setUploading] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState<SelectedFileEntry[]>([]);
   const [isDragOver, setIsDragOver] = useState(false);
+  const [downloadedKey, setDownloadedKey] = useState<string | null>(null);
+  const { message: downloadFeedback, show: showDownloadFeedback } = useInlineActionFeedback();
   const [isPasteZoneArmed, setIsPasteZoneArmed] = useState(false);
   const [previewDialog, setPreviewDialog] = useState<{ open: boolean; filePath: string; fileName: string }>({
     open: false, filePath: '', fileName: ''
@@ -354,9 +357,8 @@ export function DecisionFileUpload({
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
 
-      notify.success('Download gestartet', {
-        description: `${fileName} wird heruntergeladen.`
-});
+      setDownloadedKey(filePath);
+      showDownloadFeedback("Download gestartet");
     } catch (error) {
       debugConsole.error('Download error:', error);
       notify.error('Download fehlgeschlagen', {
@@ -429,23 +431,25 @@ export function DecisionFileUpload({
 
     if (emailMetadata) {
       return (
-        <EmailPreviewCard
-          key={file.id}
-          metadata={emailMetadata}
-          fileName={file.file_name}
-          fileSize={file.file_size}
-          onPreviewOpen={() => setPreviewDialog({ open: true, filePath: file.file_path, fileName: file.file_name })}
-          onDownload={() => downloadFile(file.file_path, file.file_name)}
-          onRemove={file.uploaded_by ? async () => {
-            if (await canDelete(file.uploaded_by!)) {
-              removeFile(file.id!, file.file_path);
-            } else {
-              notify.error('Keine Berechtigung', {
-                description: 'Sie können nur Ihre eigenen Dateien löschen.'
+        <div key={file.id} className="space-y-1">
+          <EmailPreviewCard
+            metadata={emailMetadata}
+            fileName={file.file_name}
+            fileSize={file.file_size}
+            onPreviewOpen={() => setPreviewDialog({ open: true, filePath: file.file_path, fileName: file.file_name })}
+            onDownload={() => downloadFile(file.file_path, file.file_name)}
+            onRemove={file.uploaded_by ? async () => {
+              if (await canDelete(file.uploaded_by!)) {
+                removeFile(file.id!, file.file_path);
+              } else {
+                notify.error('Keine Berechtigung', {
+                  description: 'Sie können nur Ihre eigenen Dateien löschen.'
 });
-            }
-          } : undefined}
-        />
+              }
+            } : undefined}
+          />
+          <InlineActionFeedback message={downloadedKey === file.file_path ? downloadFeedback : null} />
+        </div>
       );
     }
 
@@ -467,6 +471,7 @@ export function DecisionFileUpload({
           <Button type="button" variant="ghost" size="sm" onClick={() => downloadFile(file.file_path, file.file_name)}>
             <Download className="h-4 w-4" />
           </Button>
+          <InlineActionFeedback message={downloadedKey === file.file_path ? downloadFeedback : null} />
           {file.uploaded_by && (
             <Button type="button" variant="ghost" size="sm" onClick={async () => {
               if (await canDelete(file.uploaded_by!)) {

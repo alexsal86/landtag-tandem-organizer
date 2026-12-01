@@ -22,9 +22,15 @@ export default function LetterDOCXExport({
 
   const handleExport = async () => {
     setIsExporting(true);
-    
+    const progress = notify.progress("DOCX wird erstellt", {
+      category: "documents",
+      description: "Briefinhalt wird aufbereitet",
+      progress: 15,
+    });
+
     try {
       const { generateLetterDOCX } = await import("@/utils/letterDOCXGenerator");
+      progress.update({ description: "DOCX-Datei wird erzeugt", progress: 45 });
       const result = await generateLetterDOCX(letter);
       
       if (!result) {
@@ -34,6 +40,7 @@ export default function LetterDOCXExport({
       const { blob, filename } = result;
 
       // Create download link
+      progress.update({ description: "Download wird vorbereitet", progress: 85 });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
@@ -43,15 +50,15 @@ export default function LetterDOCXExport({
       URL.revokeObjectURL(url);
       document.body.removeChild(link);
 
-      notify.success("DOCX erfolgreich exportiert", {
-        description: `Brief wurde als ${filename} heruntergeladen.`
-});
+      progress.success("DOCX erstellt", {
+        description: `${filename} wurde heruntergeladen.`,
+      });
 
     } catch (error: unknown) {
       debugConsole.error('DOCX Export Error:', error);
-      notify.error("Export-Fehler", {
-        description: error instanceof Error ? error.message : "Der Brief konnte nicht als DOCX exportiert werden."
-});
+      progress.error("DOCX-Export fehlgeschlagen", {
+        description: "Der Brief bleibt unverändert. Prüfen Sie die Verbindung und versuchen Sie es erneut.",
+      });
     } finally {
       setIsExporting(false);
     }

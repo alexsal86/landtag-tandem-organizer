@@ -161,35 +161,18 @@ export const useInfiniteContacts = ({
         throw error;
       }
 
+      const rows = data ?? [];
       const topicMap = await fetchEntityTopicIds(
         "contact",
-        ((data ?? []) as Array<Record<string, any>>).map((contact) => contact.id),
+        rows.map((contact) => contact.id),
         tenantId,
       );
 
-      const formattedContacts = data?.map((contact: Record<string, any>) => ({
-        id: contact.id,
+      const formattedContacts = rows.map((contact) => ({
+        ...contact,
         contact_type: (contact.contact_type as "person" | "organization") || "person",
-        name: contact.name,
-        role: contact.role,
-        organization: contact.organization,
-        organization_id: contact.organization_id,
-        email: contact.email,
-        phone: contact.phone,
-        address: contact.address,
-        birthday: contact.birthday,
-        linkedin: contact.linkedin,
-        category: contact.category as Contact["category"],
-        priority: contact.priority as Contact["priority"],
-        last_contact: contact.last_contact,
-        avatar_url: contact.avatar_url,
-        notes: contact.notes,
-        is_favorite: contact.is_favorite,
-        archived_at: contact.archived_at,
-        gender: contact.gender,
         topic_ids: topicMap[contact.id] ?? [],
-        // Detail-only Felder (nicht in Listenansicht geladen): website, twitter, facebook, instagram, xing, business_street/postal/country/house_number
-      })) || [];
+      })) as Contact[];
 
       if (isLoadMore) {
         setContacts(prev => [...prev, ...formattedContacts]);
@@ -227,7 +210,7 @@ export const useInfiniteContacts = ({
     }
   }, [fetchContacts, loading, loadingMore, hasMore]);
 
-  const toggleFavorite = useCallback(async (contactId: string, isFavorite: boolean) => {
+  const toggleFavorite = useCallback(async (contactId: string, isFavorite: boolean): Promise<boolean> => {
     try {
       const { error } = await supabase
         .from('contacts')
@@ -236,23 +219,19 @@ export const useInfiniteContacts = ({
 
       if (error) throw error;
 
-      // Update local state
+      // Update local state; die Bestätigung erscheint direkt am Stern.
       setContacts(prev => prev.map(contact =>
         contact.id === contactId
           ? { ...contact, is_favorite: isFavorite }
           : contact
       ));
-
-      notify.success("Erfolg", {
-        description: isFavorite
-          ? "Kontakt zu Favoriten hinzugefügt"
-          : "Kontakt aus Favoriten entfernt"
-});
+      return true;
     } catch (error) {
       debugConsole.error('Error toggling favorite:', error);
       notify.error("Fehler", {
         description: "Favorit konnte nicht aktualisiert werden."
 });
+      return false;
     }
   }, []);
 

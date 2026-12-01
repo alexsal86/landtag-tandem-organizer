@@ -92,8 +92,11 @@ export function useDocumentsData(activeTab: string, options?: DocumentListOption
         setDocuments([]);
         setHasMore(false);
       }
-      notify.error("Fehler beim Laden", { description: error instanceof Error ? error.message : String(error)
-});
+      notify.actionError("Dokumente laden", {
+        error,
+        impact: "Die Dokumentenliste bleibt möglicherweise unvollständig.",
+        nextStep: "Laden Sie die Ansicht neu.",
+      });
     } finally {
       if (isCurrent()) setLoading(false);
     }
@@ -154,8 +157,11 @@ export function useDocumentsData(activeTab: string, options?: DocumentListOption
       // Listen laden bewusst keinen Brieftext (Egress); der Editor lädt ihn beim Öffnen.
       setLetters((data || []).map((row) => ({ ...row, content: '', content_html: '' })) as Letter[]);
     } catch (error: unknown) {
-      notify.error("Fehler beim Laden der Briefe", { description: error instanceof Error ? error.message : String(error)
-});
+      notify.actionError("Briefe laden", {
+        error,
+        impact: "Die Briefliste bleibt möglicherweise unvollständig.",
+        nextStep: "Laden Sie die Ansicht neu.",
+      });
     } finally {
       setLoading(false);
     }
