@@ -2,11 +2,12 @@ import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { debugConsole } from '@/utils/debugConsole';
 import type { Database } from "@/integrations/supabase/types";
-import { format, parseISO, eachDayOfInterval } from "date-fns";
+import { format, parseISO } from "date-fns";
 import type { TimeEntryRow, LeaveRow } from "../types";
 import { MAX_PAUSE_MINUTES } from "../types";
 import { ARBZG_MAX_DAILY_WORK_MINUTES, summarizeArbzgDay, type ArbzgDaySummary } from "@/features/timetracking/arbzg";
 import type { ChecklistItem } from "../VacationChecklistForm";
+import { countLeaveDays, holidayDateSet } from "@/features/timetracking/leaveDays";
 import { notify } from "@/lib/notify";
 
 interface UseTimeTrackingOperationsParams {
@@ -15,6 +16,10 @@ interface UseTimeTrackingOperationsParams {
   vacationLeaves: LeaveRow[];
   medicalLeaves: LeaveRow[];
   overtimeLeaves: LeaveRow[];
+  /** Arbeitsplan Montag zuerst; fehlt er, gilt Mo–Fr. */
+  workdays?: readonly boolean[] | null;
+  /** Feiertage des Mandanten – dieselbe Zählung wie im Urlaubskonto. */
+  holidays?: readonly { holiday_date: string }[];
 }
 
 export function useTimeTrackingOperations({
@@ -23,6 +28,8 @@ export function useTimeTrackingOperations({
   vacationLeaves,
   medicalLeaves,
   overtimeLeaves,
+  workdays = null,
+  holidays = [],
 }: UseTimeTrackingOperationsParams) {
   // Entry form state
   const [entryDate, setEntryDate] = useState(format(new Date(), "yyyy-MM-dd"));
@@ -287,9 +294,12 @@ export function useTimeTrackingOperations({
   const handleRequestOvertimeReduction = async () => {
     if (!userId || !overtimeStartDate || !overtimeEndDate) { notify.error("Bitte beide Datumsfelder ausfüllen"); return; }
     if (overtimeEndDate < overtimeStartDate) { notify.error("Das Enddatum darf nicht vor dem Startdatum liegen"); return; }
-    let days: number;
-    try { days = eachDayOfInterval({ start: parseISO(overtimeStartDate), end: parseISO(overtimeEndDate) }).filter(d => d.getDay() !== 0 && d.getDay() !== 6).length; } catch { notify.error("Ungültiger Datumsbereich für den Überstundenabbau"); return; }
-    if (days === 0) { notify.error("Bitte mindestens einen Werktag auswählen"); return; }
+    // Arbeitsplan und Feiertage wie im Urlaubskonto, nicht nur Wochenenden.
+    const days = countLeaveDays(overtimeStartDate, overtimeEndDate, {
+      workdays,
+      holidayDates: holidayDateSet(holidays),
+    });
+    if (days === 0) { notify.error("Bitte mindestens einen Arbeitstag auswählen"); return; }
     try {
       const { error } = await supabase.from("leave_requests").insert([{ user_id: userId, type: "overtime_reduction", start_date: overtimeStartDate, end_date: overtimeEndDate, reason: overtimeReason || null, status: "pending" }]).select();
       if (error) throw error;
@@ -317,9 +327,12 @@ export function useTimeTrackingOperations({
     try {
       const leave = leaves.find(l => l.id === leaveId);
       if (!leave) { notify.error("Antrag nicht gefunden"); return; }
-      const newStatus: Database["public"]["Enums"]["leave_status"] = leave.status === "pending" ? "cancelled" : "cancel_requested";
-      const { error } = await supabase.from("leave_requests").update({ status: newStatus }).eq("id", leaveId).eq("user_id", userId!);
+      // Stornierung läuft serverseitig: offene Anträge werden zurückgezogen,
+      // genehmigte bleiben bis zur Entscheidung eine Abwesenheit.
+      const { data, error } = await supabase.rpc("request_leave_cancellation", { _leave_id: leaveId });
       if (error) throw error;
+      const newStatus = (data as { status?: Database["public"]["Enums"]["leave_status"] } | null)?.status
+        ?? (leave.status === "pending" ? "cancelled" : "cancel_requested");
       if (newStatus === "cancelled") await removeLeaveCalendarEntry(leave, type);
       notify.success(newStatus === "cancelled" ? successMsg : "Stornierungsanfrage gesendet");
       loadData();

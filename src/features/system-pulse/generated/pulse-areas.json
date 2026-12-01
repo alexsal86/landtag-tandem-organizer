@@ -944,6 +944,26 @@
               "label": "Personal & Urlaub: Freigaben, Rückfragen und fehlende Angaben nur für administrierte Personen"
             },
             {
+              "id": "vacation-day-counting",
+              "label": "Urlaubskonto, Statistik und Resturlaub nutzen dieselbe Tageszählung"
+            },
+            {
+              "id": "leave-decisions",
+              "label": "Urlaubsentscheidung: zulässige Übergänge und feste Benachrichtigungsadressaten"
+            },
+            {
+              "id": "leave-carry-over-expiry",
+              "label": "Resturlaub: am 31.03. noch gültig, ab 01.04. in Konto, Statistik und Übertrag 0"
+            },
+            {
+              "id": "leave-day-counting-parity",
+              "label": "Monats-Soll und Urlaubskonto zählen für Teilzeit dieselben Arbeitstage"
+            },
+            {
+              "id": "leave-handover",
+              "label": "Urlaubsübergabe: Verantwortliche, Fristen und Rückkehr-Fristen sind eindeutig"
+            },
+            {
               "id": "time-issues",
               "label": "Arbeitszeiten: nur tatsächliche Klärungsfälle, fehlende Tage gesammelt statt täglich"
             },

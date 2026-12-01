@@ -253,7 +253,8 @@ export async function fetchCalendarData(currentDate: Date, view: string, tenantI
         .in('user_id', teamUserIds)
         .lte('start_date', endDate.toISOString().split('T')[0])
         .gte('end_date', startDate.toISOString().split('T')[0])
-        .in('status', ['approved', 'pending'])
+        // Eine beantragte Stornierung bleibt bis zur Entscheidung eine Abwesenheit.
+        .in('status', ['approved', 'pending', 'cancel_requested'])
     : { data: [], error: null };
   if (leaveError) debugConsole.error('Error fetching calendar leave requests:', leaveError);
 
@@ -396,12 +397,15 @@ export async function fetchCalendarData(currentDate: Date, view: string, tenantI
       const ls = new Date(leave.start_date + "T00:00:00");
       const le = new Date(leave.end_date + "T23:59:59");
       const name = namesByUserId.get(leave.user_id) || "Mitarbeiter";
-      const isApproved = leave.status === "approved";
+      const isAbsent = leave.status === "approved" || leave.status === "cancel_requested";
+      const title = leave.status === "cancel_requested"
+        ? `🏖️ ${name} - Urlaub (Stornierung beantragt)`
+        : isAbsent ? `🏖️ ${name} - Urlaub` : `⏳ ${name} - Urlaubsantrag`;
       formattedEvents.push({
         id: `leave-${leave.id}`,
-        title: isApproved ? `🏖️ ${name} - Urlaub` : `⏳ ${name} - Urlaubsantrag`,
+        title,
         time: "Ganztägig", duration: "Ganztägig", date: ls, endTime: le,
-        type: isApproved ? "vacation" : "vacation_request", priority: "low",
+        type: isAbsent ? "vacation" : "vacation_request", priority: "low",
         is_all_day: true, participants: [], attendees: 0, sourceScope: "system", sourceId: "leave-requests",
       });
     }

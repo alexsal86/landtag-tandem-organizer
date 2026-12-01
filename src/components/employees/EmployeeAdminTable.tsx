@@ -2,6 +2,7 @@ import { EmployeeEmploymentEditor } from '@/features/onboarding-hr/EmployeeEmplo
 import { useState } from "react";
 import { mentionColors } from "@/utils/mentionColors";
 import { getHashedColor } from "@/utils/userColors";
+import { validCarryOverDays } from "@/features/timetracking/leaveDays";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { debugConsole } from '@/utils/debugConsole';
 import { useNavigate } from "react-router-dom";
@@ -226,7 +227,11 @@ export function EmployeeListTable({
                   const e = employee;
                   const a = leaves[e.user_id];
                   const vacApproved = a?.approved.vacation ?? 0;
-                  const totalVacation = e.annual_vacation_days + (e.carry_over_days || 0);
+                  // Nach dem 31.03. verfallener Resturlaub zählt nicht mehr zum Anspruch.
+                  const validCarryOver = validCarryOverDays(e.carry_over_days || 0, new Date().getFullYear(), {
+                    expiresAt: e.carry_over_expires_at,
+                  });
+                  const totalVacation = e.annual_vacation_days + validCarryOver;
                   const remaining = totalVacation - vacApproved;
                   const usedPercent = totalVacation > 0 ? Math.min(100, Math.max(0, vacApproved / totalVacation * 100)) : 0;
                   const daysUntilMeeting = e.next_meeting_due ? differenceInDays(new Date(e.next_meeting_due), new Date()) : null;
@@ -264,10 +269,13 @@ export function EmployeeListTable({
                             <div className="h-full rounded-full bg-lime-600 transition-all" style={{ width: `${usedPercent}%` }} />
                           </div>
                           <p className="text-sm text-muted-foreground">{remaining} verbleibend</p>
-                          {(e.carry_over_days || 0) > 0 && (
-                            <TooltipProvider><Tooltip><TooltipTrigger asChild><button type="button" className="flex items-center gap-1 text-xs text-palette-amber">+{e.carry_over_days} Resturlaub<AlertCircle className="h-3 w-3" /></button></TooltipTrigger>
+                          {(e.carry_over_days || 0) > 0 && validCarryOver > 0 && (
+                            <TooltipProvider><Tooltip><TooltipTrigger asChild><button type="button" className="flex items-center gap-1 text-xs text-palette-amber">+{validCarryOver} Resturlaub<AlertCircle className="h-3 w-3" /></button></TooltipTrigger>
                               <TooltipContent><p>Resturlaub aus {new Date().getFullYear() - 1}</p><p>Verfällt am {e.carry_over_expires_at ? new Date(e.carry_over_expires_at).toLocaleDateString("de-DE") : `31.03.${new Date().getFullYear()}`}</p></TooltipContent>
                             </Tooltip></TooltipProvider>
+                          )}
+                          {(e.carry_over_days || 0) > 0 && validCarryOver === 0 && (
+                            <p className="text-xs text-muted-foreground">{e.carry_over_days} Tage Resturlaub am 31.03. verfallen</p>
                           )}
                           {(a?.pending.vacation || 0) > 0 && <Badge variant="outline" className="text-xs text-palette-amber">{a?.pending.vacation} ausstehend</Badge>}
                         </div>

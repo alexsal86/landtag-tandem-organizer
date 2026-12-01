@@ -15,6 +15,8 @@ export interface TimeEntryRow {
 
 export interface EmployeeSettingsRow {
   user_id: string;
+  /** Montag zuerst; Grundlage der gemeinsamen Tageszählung. */
+  workdays?: boolean[] | null;
   hours_per_month: number;
   days_per_month: number;
   hours_per_week: number;

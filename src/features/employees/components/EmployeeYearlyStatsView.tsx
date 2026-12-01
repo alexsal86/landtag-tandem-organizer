@@ -26,6 +26,8 @@ interface YearlyStats {
   annual_vacation_days: number;
   used_vacation_days: number;
   carry_over_days: number;
+  carry_over_expired_days: number;
+  carry_over_expires_at: string | null;
   sick_days_count: number;
   display_name?: string;
 }
@@ -69,7 +71,7 @@ export function EmployeeYearlyStatsView({ isOpen, onClose }: EmployeeYearlyStats
       // Get yearly stats
       const { data: statsData, error: statsError } = await supabase
         .from("employee_yearly_stats")
-        .select("user_id, year, annual_vacation_days, used_vacation_days, carry_over_days, sick_days_count")
+        .select("user_id, year, annual_vacation_days, used_vacation_days, carry_over_days, carry_over_expired_days, carry_over_expires_at, sick_days_count")
         .eq("year", selectedYear);
 
       if (statsError) throw statsError;
@@ -187,6 +189,10 @@ export function EmployeeYearlyStatsView({ isOpen, onClose }: EmployeeYearlyStats
                     <TableCell className="text-center">
                       {stat.carry_over_days > 0 ? (
                         <Badge variant="default">{stat.carry_over_days} Tage</Badge>
+                      ) : stat.carry_over_expired_days > 0 ? (
+                        <span className="text-xs text-palette-amber">
+                          {stat.carry_over_expired_days} Tage am 31.03. verfallen
+                        </span>
                       ) : (
                         <span className="text-muted-foreground">-</span>
                       )}

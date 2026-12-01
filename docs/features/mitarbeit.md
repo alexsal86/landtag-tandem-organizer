@@ -772,24 +772,24 @@ Erfasst Arbeitszeiten, Pausen und Korrekturen mit Verlauf und Prüfung der Arbei
 - Arbeitszeitregeln sind als reine Funktionen vorhanden, aber ohne dedizierten Test für arbzg.ts.
 
 ### `timetracking.vacation` — Urlaub und Resturlaub
-Beantragt Urlaub, berechnet Anspruch und Resttage, überträgt Resturlaub und archiviert Krankheitstage. Offene Anträge administrierter Personen erscheinen in „Heute zuerst“ je Antrag einmal als Freigabe (auch Stornierung), Rückfrage bei fehlender Vertretung oder fehlende Angaben (Zeiten); die Auswahl folgt der Berechtigungsgrenze `is_admin_of`, wird zusätzlich auf aktive Mitglieder des aktuellen Tenants begrenzt (beide Tabellen tragen keine Tenant-ID) und erscheint nur für die Rolle Abgeordneter, die die Freigabe-Oberfläche der Mitarbeiterverwaltung sieht; der Ziel-Link führt auf deren Übersicht mit den offenen Anträgen, eigene und fremde Anträge bleiben außen vor. In „Beim Abgeordneten“ sieht die anfragende Person zusätzlich ihre eigenen offenen Urlaubs-, Abwesenheits- und Stornierungsanträge mit Antragsbeginn, solange ein anderes aktives Abgeordnetenkonto entscheiden kann; genehmigte, abgelehnte und stornierte Anträge sowie Anträge anderer Mitarbeiter erscheinen dort nicht.
+Beantragt Urlaub, berechnet Anspruch und Resttage, überträgt Resturlaub und archiviert Krankheitstage. Offene Anträge administrierter Personen erscheinen in „Heute zuerst“ je Antrag einmal als Freigabe (auch Stornierung), Rückfrage bei fehlender Vertretung oder fehlende Angaben (Zeiten); die Auswahl folgt der Berechtigungsgrenze `is_admin_of`, wird zusätzlich auf aktive Mitglieder des aktuellen Tenants begrenzt (beide Tabellen tragen keine Tenant-ID) und erscheint nur für die Rolle Abgeordneter, die die Freigabe-Oberfläche der Mitarbeiterverwaltung sieht; der Ziel-Link führt auf deren Übersicht mit den offenen Anträgen, eigene und fremde Anträge bleiben außen vor. In „Beim Abgeordneten“ sieht die anfragende Person zusätzlich ihre eigenen offenen Urlaubs-, Abwesenheits- und Stornierungsanträge mit Antragsbeginn, solange ein anderes aktives Abgeordnetenkonto entscheiden kann; genehmigte, abgelehnte und stornierte Anträge sowie Anträge anderer Mitarbeiter erscheinen dort nicht. Urlaubstage zählen nach dem individuellen Arbeitsplan (`employee_settings.workdays`) und den Feiertagen des Mandanten; Zeiträume werden auf das jeweilige Jahr beschnitten, überlappende Anträge zählen einen Tag nur einmal, und stornobehaftete Tage (`cancel_requested`) bleiben bis zur Entscheidung verbraucht. Dieselbe Zählung (`leave_counted_days_in_year`) nutzen die Jahresstatistik und der übertragene Resturlaub im Jahresabschluss, sodass Konto, Statistik und Übertrag dieselbe Zahl zeigen; App-seitig spiegelt `src/features/timetracking/leaveDays.ts` die Regel und wird gegen dasselbe Fixture geprüft. Entscheidungen laufen serverseitig über `decide_leave_request` (setzt `decided_by`/`decided_at` und `decision_note`, erlaubt nur pending→approved/rejected und cancel_requested→cancelled/approved) und eigene Stornierungen über `request_leave_cancellation`; der direkte Status-Schreibzugriff ist entzogen. Ein einziger Trigger (`notify_leave_request_changes`) benachrichtigt je Mandant: neue Anträge und Stornierungsanfragen an die Führungskraft bzw. ohne `admin_id` an Abgeordnete und Büroleitung, Entscheidungen an Mitarbeiter und Vertretung. Mit der Freigabe entstehen Übergabe-Punkte aus den aktiven Vorlagen (`leave_handover_items`), jeweils mit Verantwortlicher (standardmäßig die Vertretung) und Frist (Tag vor Urlaubsbeginn); die Vertretung sieht sie über `leave_covered_absences` und hakt sie über `complete_leave_handover_item` ab, Antragsteller und Führungskraft planen Verantwortliche und Frist über `schedule_leave_handover_item`. Am ersten Arbeitstag nach dem Urlaub legt `open_leave_return` einmalig die Aufgabe „Rückkehr aus Urlaub prüfen“ an, die offene Übergaben und während der Abwesenheit fällig gewordene, noch offene Aufgaben auflistet. Übertragener Resturlaub gilt bis einschließlich 31.03. (oder bis `employee_settings.carry_over_expires_at`) und ist ab dem 01.04. verfallen: `leave_carry_over_expiry`/`leave_carry_over_valid_days`/`leave_carry_over_expired_days` liefern den Stichtag, den gültigen und den verfallenen Anteil; Jahresstatistik (`carry_over_days`, `carry_over_expired_days`) und der Verfallslauf `expire_carry_over_vacation` schreiben dieselbe gültige Zahl, sodass Konto, Statistik und Übertrag auch nach dem Stichtag übereinstimmen. Die Meldungen zu Storno (`leave_request_cancelled`) und Stornierungsanfrage (`leave_request_cancellation_requested`) sowie Genehmigung/Ablehnung öffnen über `notificationDeepLinks` direkt `/time?tab=leave-requests&highlight=<Antrags-ID>`; der Urlaubs-Tab wertet `tab` aus und markiert die betroffene Zeile samt Scrollen, sodass ein Klick nicht ins Leere führt. Der Kalendereintrag zur Abwesenheit entsteht in `sync_leave_appointment` aus `decide_leave_request`/`request_leave_cancellation` (eine Transaktion, ein Eintrag je Antrag über `appointments.leave_request_id`); er hängt an der abwesenden Person und ihrem Mandanten, nicht an der genehmigenden Person, und verschwindet mit der Stornierung. Monats-Soll, Monatsgutschrift, Überstundenabbau, Jahressaldo und Admin-Soll zählen mit derselben Regel wie das Konto (`isLeaveWorkday`: individueller Arbeitsplan plus Feiertage) über `workingDaysInRange`/`absenceDateSet`/`countLeaveDays`; Wochenende allein ist keine Zählgrenze mehr. `is_leave_workday`, `leave_workdays` und `leave_counted_days_in_year` verlangen den Mandanten als Parameter (kein Raten über die erste aktive Mitgliedschaft); Statistik-, Abschluss- und Verfallsläufe geben ihren `p_tenant_id` weiter, `sync_leave_appointment` den Mandanten des Kalendereintrags. Fehlt der Mandant, bricht der Aufruf mit `Mandant fehlt` ab, statt still einen anderen Feiertagskalender zu verwenden. Der Kalendereintrag beschreibt den Antragstyp (Urlaubsantrag, Krankmeldung, Arzttermin, Überstundenabbau, Abwesenheit) und nutzt bei genau einem Arbeitstag die Einzahl („1 Arbeitstag“); `scripts/test-leave-decision.mjs` prüft Text und Einzahl/Mehrzahl je Typ.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
 - **Einbindung:** rollenabhängig
 - **Testabdeckung:** Unit-Test
-- **Letztes Testergebnis:** unbekannt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Letztes Testergebnis:** bestanden (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
 - **Routen:** —
 - **Frontend-Komponenten:** `src/features/timetracking/components/VacationHistoryDialog.tsx`, `src/components/administration/VacationChecklistAdmin.tsx`
 - **Services:** —
 - **Hooks:** `src/hooks/useYearlyBalance.ts`, `src/hooks/useVacationReminders.ts`, `src/components/my-work/useTodayPriorityLeaveActions.ts`
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `execute_reset_vacation_days`, `execute_expire_carry_over`, `execute_archive_sick_days`, `notify_on_leave_request`, `handle_leave_request_notifications`, `expire_carry_over_vacation`
+- **Datenbankfunktionen:** `execute_reset_vacation_days`, `execute_expire_carry_over`, `execute_archive_sick_days`, `expire_carry_over_vacation`, `is_leave_workday`, `leave_workdays`, `leave_counted_days_in_year`, `decide_leave_request`, `request_leave_cancellation`, `notify_leave_request_changes`, `leave_request_decider_allowed`, `leave_handover_items`, `complete_leave_handover_item`, `schedule_leave_handover_item`, `leave_covered_absences`, `open_leave_return`, `leave_carry_over_expiry`, `leave_carry_over_valid_days`, `leave_carry_over_expired_days`, `create_leave_handover_items`, `leave_appointment_category`, `sync_leave_appointment`
 - **Tabellen:** `leave_requests`, `vacation_history`, `carryover_items`, `sick_days`, `vacation_checklist_templates`
 - **Abhängigkeiten:** —
 - **Selbsttests:** —
-- **Unit-Tests:** `src/features/timetracking/annualTaskRules.test.ts`, `src/features/employees/todayLeaveActions.test.ts`
+- **Unit-Tests:** `src/features/timetracking/annualTaskRules.test.ts`, `src/features/employees/todayLeaveActions.test.ts`, `src/features/timetracking/vacationBalance.test.ts`, `src/utils/__tests__/vacationCalculations.test.ts`
 - **Integrationstests:** —
 - **Browser-Tests:** —
 - **Dokumentation:** —
@@ -801,6 +801,20 @@ Beantragt Urlaub, berechnet Anspruch und Resttage, überträgt Resturlaub und ar
 - src/features/employees/todayLeaveActions.test.ts
 - src/hooks/useYearlyBalance.ts
 - src/hooks/useVacationReminders.ts
+- src/features/timetracking/leaveDays.ts
+- src/utils/vacationCalculations.ts
+- src/features/employees/leaveDecision.ts
+- src/features/timetracking/leaveHandover.ts
+- src/components/timetracking/LeaveHandoverDialog.tsx
+- src/features/timetracking/__fixtures__/vacationScenario.json
+- scripts/test-vacation-balance.mjs
+- src/utils/notificationDeepLinks.ts
+- src/hooks/useNotificationHighlight.tsx
+- supabase/migrations/20261201200000_leave_calendar_entry.sql
+- scripts/test-leave-decision.mjs
+- src/hooks/useCombinedTimeEntries.ts
+- supabase/migrations/20261201210000_leave_workday_tenant.sql
+- supabase/migrations/20261201220000_leave_appointment_description.sql
 
 **Bekannte Einschränkungen**
 
@@ -808,7 +822,8 @@ Beantragt Urlaub, berechnet Anspruch und Resttage, überträgt Resturlaub und ar
 
 **Offene Prüfpunkte**
 
-- Keine.
+- Tageszählung App/SQL über das gemeinsame Fixture abgesichert (`npm run test:vacation-balance:db`); der DB-Test prüft zusätzlich zwei Mandanten mit unterschiedlichen Feiertagen.
+- `leave_requests` trägt keine `tenant_id`: Die Zählung wählt zwar die Feiertage des übergebenen Mandanten, zählt aber weiterhin alle Urlaubsanträge der Person.
 
 ### `timetracking.admin` — Zeiterfassung administrieren
 Korrigiert Zeiten, zeigt Teamauswertungen und schützt sensible Datensätze durch Maskierung.

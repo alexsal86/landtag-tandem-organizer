@@ -7,7 +7,7 @@ describe('calculateVacationBalance', () => {
       annualVacationDays: 30,
       carryOverDays: 0,
       employmentStartDate: null,
-      approvedVacationLeaves: [],
+      vacationLeaves: [],
       currentYear: 2026,
     });
     expect(r.prorated).toBe(30);
@@ -21,7 +21,7 @@ describe('calculateVacationBalance', () => {
       annualVacationDays: 24,
       carryOverDays: 0,
       employmentStartDate: '2026-07-01',
-      approvedVacationLeaves: [],
+      vacationLeaves: [],
       currentYear: 2026,
     });
     // ab Juli (Monat 6) -> 6 Monate -> 24 * 6 / 12 = 12
@@ -33,7 +33,7 @@ describe('calculateVacationBalance', () => {
       annualVacationDays: 30,
       carryOverDays: 0,
       employmentStartDate: '2099-01-01',
-      approvedVacationLeaves: [],
+      vacationLeaves: [],
       currentYear: 2026,
     });
     expect(r.prorated).toBe(0);
@@ -44,7 +44,7 @@ describe('calculateVacationBalance', () => {
       annualVacationDays: 30,
       carryOverDays: 5,
       employmentStartDate: null,
-      approvedVacationLeaves: [
+      vacationLeaves: [
         // Mo-Fr 2026-01-05 bis 2026-01-09 = 5 Werktage
         { start_date: '2026-01-05', end_date: '2026-01-09' },
       ],
@@ -62,7 +62,7 @@ describe('calculateVacationBalance', () => {
       annualVacationDays: 30,
       carryOverDays: 5,
       employmentStartDate: null,
-      approvedVacationLeaves: [],
+      vacationLeaves: [],
       currentYear: 2026,
       carryOverExpiresAt: '2000-03-31',
     });
@@ -76,7 +76,7 @@ describe('calculateVacationBalance', () => {
       carryOverDays: 0,
       employmentStartDate: null,
       // 2026-01-03 (Sa) bis 2026-01-04 (So) -> 0 Werktage
-      approvedVacationLeaves: [{ start_date: '2026-01-03', end_date: '2026-01-04' }],
+      vacationLeaves: [{ start_date: '2026-01-03', end_date: '2026-01-04' }],
       currentYear: 2026,
     });
     expect(r.taken).toBe(0);

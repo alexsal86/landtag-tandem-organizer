@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { format, parseISO, eachDayOfInterval } from "date-fns";
 import { debugConsole } from '@/utils/debugConsole';
 import { summarizeArbzgDay } from "@/features/timetracking/arbzg";
+import { absenceDateSet, countsAsTaken, isLeaveWorkday } from "@/features/timetracking/leaveDays";
 
 interface TimeEntryRow {
   id: string;
@@ -78,6 +79,8 @@ interface UseCombinedTimeEntriesParams {
   monthStart: Date;
   monthEnd: Date;
   dailyMinutes: number;
+  /** Arbeitsplan Montag zuerst; fehlt er, gilt Mo–Fr. */
+  workdays?: readonly boolean[] | null;
 }
 
 const typeConfig = {
@@ -99,53 +102,28 @@ export function useCombinedTimeEntries({
   monthStart,
   monthEnd,
   dailyMinutes,
+  workdays,
 }: UseCombinedTimeEntriesParams): CombinedTimeEntry[] {
   return useMemo(() => {
     const combined: CombinedTimeEntry[] = [];
     const config = typeConfig;
 
     // Build date sets for priority checks
+    // Ein Feiertag zählt nur an einem Arbeitstag; arbeitsfreie Tage erzeugen
+    // weder Soll noch Gutschrift.
     const holidayDates = new Set(
       holidays
         .filter(h => {
           const d = parseISO(h.holiday_date);
-          return d >= monthStart && d <= monthEnd && d.getDay() !== 0 && d.getDay() !== 6;
+          return d >= monthStart && d <= monthEnd && isLeaveWorkday(d, { workdays });
         })
         .map(h => h.holiday_date)
     );
+    const dayOptions = { workdays, holidayDates };
 
-    const sickDates = new Set<string>();
-    sickLeaves.filter(l => l.status === 'approved').forEach(leave => {
-      try {
-        eachDayOfInterval({ start: parseISO(leave.start_date), end: parseISO(leave.end_date) })
-          .filter(d => d >= monthStart && d <= monthEnd && d.getDay() !== 0 && d.getDay() !== 6)
-          .forEach(day => sickDates.add(format(day, 'yyyy-MM-dd')));
-      } catch (e) {
-        debugConsole.error('Error processing sick leave dates:', e);
-      }
-    });
-
-    const vacationDates = new Set<string>();
-    vacationLeaves.filter(l => l.status === 'approved').forEach(leave => {
-      try {
-        eachDayOfInterval({ start: parseISO(leave.start_date), end: parseISO(leave.end_date) })
-          .filter(d => d >= monthStart && d <= monthEnd && d.getDay() !== 0 && d.getDay() !== 6)
-          .forEach(day => vacationDates.add(format(day, 'yyyy-MM-dd')));
-      } catch (e) {
-        debugConsole.error('Error processing vacation dates:', e);
-      }
-    });
-
-    const overtimeDates = new Set<string>();
-    overtimeLeaves.filter(l => l.status === 'approved').forEach(leave => {
-      try {
-        eachDayOfInterval({ start: parseISO(leave.start_date), end: parseISO(leave.end_date) })
-          .filter(d => d >= monthStart && d <= monthEnd && d.getDay() !== 0 && d.getDay() !== 6)
-          .forEach(day => overtimeDates.add(format(day, 'yyyy-MM-dd')));
-      } catch (e) {
-        debugConsole.error('Error processing overtime dates:', e);
-      }
-    });
+    const sickDates = absenceDateSet(sickLeaves, monthStart, monthEnd, dayOptions);
+    const vacationDates = absenceDateSet(vacationLeaves, monthStart, monthEnd, dayOptions);
+    const overtimeDates = absenceDateSet(overtimeLeaves, monthStart, monthEnd, dayOptions);
 
     // PRIORITY 1: Holidays (ALWAYS shown, highest priority)
     holidays.forEach(holiday => {
@@ -179,15 +157,14 @@ export function useCombinedTimeEntries({
 
     // PRIORITY 2: Sick leaves (only if NOT a holiday)
     sickLeaves
-      .filter(l => l.status === 'approved')
+      .filter(l => countsAsTaken(l.status))
       .forEach(leave => {
         try {
           eachDayOfInterval({
             start: parseISO(leave.start_date),
             end: parseISO(leave.end_date),
           })
-            .filter(d => d >= monthStart && d <= monthEnd)
-            .filter(d => d.getDay() !== 0 && d.getDay() !== 6)
+            .filter(d => d >= monthStart && d <= monthEnd && isLeaveWorkday(d, dayOptions))
             .forEach(day => {
               const dateStr = format(day, 'yyyy-MM-dd');
               // Skip if holiday takes priority
@@ -221,15 +198,14 @@ export function useCombinedTimeEntries({
 
     // PRIORITY 3: Vacation leaves (only if NOT a holiday and NOT sick)
     vacationLeaves
-      .filter(l => l.status === 'approved')
+      .filter(l => countsAsTaken(l.status))
       .forEach(leave => {
         try {
           eachDayOfInterval({
             start: parseISO(leave.start_date),
             end: parseISO(leave.end_date),
           })
-            .filter(d => d >= monthStart && d <= monthEnd)
-            .filter(d => d.getDay() !== 0 && d.getDay() !== 6)
+            .filter(d => d >= monthStart && d <= monthEnd && isLeaveWorkday(d, dayOptions))
             .forEach(day => {
               const dateStr = format(day, 'yyyy-MM-dd');
               // Skip if holiday or sick takes priority
@@ -264,15 +240,14 @@ export function useCombinedTimeEntries({
 
     // PRIORITY 4: Overtime reduction (only if no higher priority)
     overtimeLeaves
-      .filter(l => l.status === 'approved')
+      .filter(l => countsAsTaken(l.status))
       .forEach(leave => {
         try {
           eachDayOfInterval({
             start: parseISO(leave.start_date),
             end: parseISO(leave.end_date),
           })
-            .filter(d => d >= monthStart && d <= monthEnd)
-            .filter(d => d.getDay() !== 0 && d.getDay() !== 6)
+            .filter(d => d >= monthStart && d <= monthEnd && isLeaveWorkday(d, dayOptions))
             .forEach(day => {
               const dateStr = format(day, 'yyyy-MM-dd');
               // Skip if higher priority exists
@@ -307,7 +282,7 @@ export function useCombinedTimeEntries({
 
     // PRIORITY 5: Medical appointments (can coexist with work)
     medicalLeaves
-      .filter(l => l.status === 'approved')
+      .filter(l => countsAsTaken(l.status))
       .forEach(leave => {
         try {
           const dateStr = leave.start_date;
@@ -392,5 +367,5 @@ export function useCombinedTimeEntries({
     combined.sort((a, b) => new Date(b.work_date).getTime() - new Date(a.work_date).getTime());
 
     return combined;
-  }, [entries, sickLeaves, vacationLeaves, medicalLeaves, overtimeLeaves, holidays, monthStart, monthEnd, dailyMinutes]);
+  }, [entries, sickLeaves, vacationLeaves, medicalLeaves, overtimeLeaves, holidays, monthStart, monthEnd, dailyMinutes, workdays]);
 }

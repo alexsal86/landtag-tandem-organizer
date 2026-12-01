@@ -53,6 +53,36 @@ describe('buildDeepLinkPath', () => {
     expect(path).toBe('/decisions?highlight=dec-1');
   });
 
+  it('verlinkt serverseitig erzeugte Seed-Typen auf ihr Zielobjekt', () => {
+    const seedCases: Array<[string, Record<string, string>, string]> = [
+      ['appointment_created', { appointment_id: 'appt-7' }, '/calendar?highlight=appt-7'],
+      ['poll_invitation', { poll_id: 'poll-2' }, '/calendar?highlight=poll-2'],
+      ['meeting_invitation', { meeting_id: 'meet-3' }, '/meetings?highlight=meet-3'],
+      ['decision_requested', { decision_id: 'dec-4' }, '/decisions?highlight=dec-4'],
+      ['task_completed', { task_id: 'task-5' }, '/tasks?highlight=task-5'],
+      ['vacation_request', { request_id: 'leave-6' }, '/time?tab=leave-requests&highlight=leave-6'],
+      ['case_file_status_changed', { case_file_id: 'file-8' }, expect.stringContaining('file-8')],
+      ['letter_approved', { letter_id: 'letter-9' }, '/documents?tab=letters&highlight=letter-9'],
+    ];
+
+    for (const [name, data, expected] of seedCases) {
+      const path = buildDeepLinkPath(
+        makeNotification({ notification_types: { name, label: name }, data }),
+      );
+      expect(path, name).not.toBe('/');
+      if (typeof expected === 'string') expect(path, name).toBe(expected);
+      else expect(path, name).toEqual(expected);
+    }
+  });
+
+  it('lässt die bewussten Startseiten-Ausnahmen auf der Startseite', () => {
+    for (const name of ['system_update', 'budget_exceeded']) {
+      expect(buildDeepLinkPath(
+        makeNotification({ notification_types: { name, label: name }, data: {} }),
+      ), name).toBe('/');
+    }
+  });
+
   it('öffnet Termin-Reminder direkt im Kalender', () => {
     const path = buildDeepLinkPath(
       makeNotification({
@@ -71,6 +101,39 @@ describe('buildDeepLinkPath', () => {
       }),
     );
     expect(path).toBe('/calendar?date=2026-05-10');
+  });
+
+  it.each(['leave_request_cancelled', 'leave_request_cancellation_requested'])(
+    'öffnet den Urlaubsantrag aus %s',
+    (name) => {
+      const path = buildDeepLinkPath(
+        makeNotification({
+          notification_types: { name, label: name },
+          data: { leave_request_id: 'leave-9' },
+        }),
+      );
+      expect(path).toBe('/time?tab=leave-requests&highlight=leave-9');
+    },
+  );
+
+  it('nutzt request_id als Rückfall für ältere Urlaubs-Meldungen', () => {
+    const path = buildDeepLinkPath(
+      makeNotification({
+        notification_types: { name: 'leave_request_rejected', label: 'Abwesenheit abgelehnt' },
+        data: { request_id: 'legacy-1' },
+      }),
+    );
+    expect(path).toBe('/time?tab=leave-requests&highlight=legacy-1');
+  });
+
+  it('öffnet ohne Antrags-ID den Urlaubs-Tab', () => {
+    const path = buildDeepLinkPath(
+      makeNotification({
+        notification_types: { name: 'leave_request_cancelled', label: 'Abwesenheit storniert' },
+        data: {},
+      }),
+    );
+    expect(path).toBe('/time?tab=leave-requests');
   });
 
   it('liefert Default / wenn nichts passt', () => {

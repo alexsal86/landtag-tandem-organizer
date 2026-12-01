@@ -1,12 +1,28 @@
-import { parseISO, eachDayOfInterval } from "date-fns";
+import { parseISO } from "date-fns";
+import {
+  carryOverExpiryDate,
+  dayKey,
+  expiredCarryOverDays,
+  isCarryOverExpired,
+  takenVacationDays,
+  validCarryOverDays,
+  type LeaveDayOptions,
+} from "@/features/timetracking/leaveDays";
 
-interface VacationCalculationParams {
+interface VacationCalculationParams extends LeaveDayOptions {
   annualVacationDays: number;
   carryOverDays: number;
   employmentStartDate: string | null;
-  approvedVacationLeaves: Array<{ start_date: string; end_date: string }>;
+  /**
+   * Alle Urlaubsanträge des Jahres (auch stornobehaftete und abgelehnte).
+   * Gezählt werden nur `approved` und `cancel_requested`, beschnitten auf das
+   * Jahr und überlappende Tage nur einmal.
+   */
+  vacationLeaves: Array<{ start_date: string; end_date: string; status?: string | null }>;
   currentYear?: number;
   carryOverExpiresAt?: string | null;
+  /** Nur für Tests: „heute" für den Verfall des Resturlaubs. */
+  today?: Date;
 }
 
 export interface VacationBalanceResult {
@@ -17,6 +33,10 @@ export interface VacationBalanceResult {
   carryOverRemaining: number;
   carryOverExpiresAt: string | null;
   carryOverExpired: boolean;
+  /** Am Stichtag verfallener Resturlaub (0, solange er noch gilt). */
+  carryOverExpiredDays: number;
+  /** Stichtag als `yyyy-MM-dd` (31.03. des Jahres oder hinterlegtes Datum). */
+  carryOverExpiryDate: string;
   totalEntitlement: number;
   taken: number;
   remaining: number;
@@ -29,9 +49,12 @@ export function calculateVacationBalance(params: VacationCalculationParams): Vac
     annualVacationDays,
     carryOverDays,
     employmentStartDate,
-    approvedVacationLeaves,
+    vacationLeaves,
     currentYear = new Date().getFullYear(),
     carryOverExpiresAt = null,
+    workdays = null,
+    holidayDates = null,
+    today = new Date(),
   } = params;
 
   // Anteilige Berechnung bei Eintritt im laufenden Jahr
@@ -47,47 +70,32 @@ export function calculateVacationBalance(params: VacationCalculationParams): Vac
     }
   }
 
-  // Prüfen ob Resturlaub verfallen ist (nach 31.03)
-  let effectiveCarryOver = carryOverDays;
-  let carryOverExpired = false;
-  
-  if (carryOverExpiresAt) {
-    const expiryDate = parseISO(carryOverExpiresAt);
-    const today = new Date();
-    if (today > expiryDate) {
-      // Resturlaub ist verfallen
-      effectiveCarryOver = 0;
-      carryOverExpired = true;
-    }
-  } else if (carryOverDays > 0) {
-    // Fallback: Prüfe ob wir nach dem 31.03 des aktuellen Jahres sind
-    const defaultExpiry = new Date(currentYear, 2, 31); // 31. März
-    const today = new Date();
-    if (today > defaultExpiry) {
-      effectiveCarryOver = 0;
-      carryOverExpired = true;
-    }
-  }
+  // Stichtag aus den Einstellungen, sonst 31.03. des Jahres. Tag-genau: am
+  // 31.03. gilt der Resturlaub noch, erst ab dem 01.04. ist er verfallen.
+  const expiryDate = carryOverExpiryDate(currentYear, carryOverExpiresAt);
+  const carryOverExpired = isCarryOverExpired(carryOverDays, currentYear, {
+    expiresAt: carryOverExpiresAt,
+    today,
+  });
+  const effectiveCarryOver = validCarryOverDays(carryOverDays, currentYear, {
+    expiresAt: carryOverExpiresAt,
+    today,
+  });
+  const carryOverExpiredDaysValue = expiredCarryOverDays(carryOverDays, currentYear, {
+    expiresAt: carryOverExpiresAt,
+    today,
+  });
 
-  // Genommene Urlaubstage (nur Werktage im aktuellen Jahr)
-  const vacationDaysTaken = approvedVacationLeaves.reduce((acc, leave) => {
-    const start = parseISO(leave.start_date);
-    const end = parseISO(leave.end_date);
-    
-    const days = eachDayOfInterval({ start, end })
-      .filter(d => d.getFullYear() === currentYear)
-      .filter(d => {
-        const dow = d.getDay();
-        return dow !== 0 && dow !== 6; // weekdays only
-      }).length;
-    
-    return acc + days;
-  }, 0);
+  // Genommene Urlaubstage: Arbeitsplan und Feiertage, Jahresschnitt, ohne Doppelzählung.
+  const vacationDaysTaken = takenVacationDays(vacationLeaves, currentYear, {
+    workdays,
+    holidayDates,
+  });
 
   // WICHTIG: Resturlaub wird ZUERST verbraucht
   const carryOverUsed = Math.min(effectiveCarryOver, vacationDaysTaken);
   const carryOverRemaining = Math.max(0, effectiveCarryOver - carryOverUsed);
-  
+
   // Neuer Urlaub wird erst nach Resturlaub verwendet
   const newVacationUsed = Math.max(0, vacationDaysTaken - effectiveCarryOver);
   const newVacationRemaining = proratedDays - newVacationUsed;
@@ -103,6 +111,8 @@ export function calculateVacationBalance(params: VacationCalculationParams): Vac
     carryOverRemaining,
     carryOverExpiresAt: carryOverExpired ? null : carryOverExpiresAt,
     carryOverExpired,
+    carryOverExpiredDays: carryOverExpiredDaysValue,
+    carryOverExpiryDate: dayKey(expiryDate),
     totalEntitlement,
     taken: vacationDaysTaken,
     remaining,

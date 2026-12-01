@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useTenant } from "@/hooks/useTenant";
 import { debugConsole } from '@/utils/debugConsole';
-import { startOfYear, endOfYear } from "date-fns";
+import { countLeaveDaysInYear, holidayDateSet } from "@/features/timetracking/leaveDays";
 import {
   Employee,
   EmployeeRow,
@@ -14,7 +14,7 @@ import {
   LeaveAgg,
   LeaveType,
   PendingLeaveRequest,
-  calculateWorkingDays, initLeaveAgg,
+  initLeaveAgg,
 } from "../types";
 import { notify } from "@/lib/notify";
 
@@ -284,14 +284,20 @@ export function useEmployeesData(): UseEmployeesDataResult {
     const loadEmployeeData = async () => {
       setLoading(true);
       try {
-        const [settingsRes, profileRes, leavesRes, lastMeetingRes] = await Promise.all([
+        const year = new Date().getFullYear();
+        const [settingsRes, profileRes, leavesRes, lastMeetingRes, holidaysRes] = await Promise.all([
           supabase.from("employee_settings")
             .select("user_id, hours_per_week, timezone, workdays, days_per_week, hours_per_month, days_per_month, annual_vacation_days, employment_start_date, last_meeting_date")
             .eq("user_id", user.id).maybeSingle(),
           supabase.from("profiles").select("user_id, display_name, avatar_url").eq("user_id", user.id).single(),
+          // Überschneidung statt Beginn im Jahr: sonst fällt Urlaub über den Jahreswechsel heraus.
           supabase.from("leave_requests").select("id, type, status, start_date, end_date").eq("user_id", user.id)
-            .gte("start_date", startOfYear(new Date()).toISOString()).lte("start_date", endOfYear(new Date()).toISOString()),
+            .lte("start_date", `${year}-12-31`).gte("end_date", `${year}-01-01`),
           supabase.rpc("get_latest_employee_meetings", { p_employee_ids: [user.id] }).maybeSingle(),
+          currentTenant?.id
+            ? supabase.from("public_holidays").select("holiday_date").eq("tenant_id", currentTenant.id)
+                .gte("holiday_date", `${year}-01-01`).lte("holiday_date", `${year}-12-31`)
+            : Promise.resolve({ data: [], error: null }),
         ]);
 
         if (settingsRes.error) { debugConsole.error(settingsRes.error); notify.error("Fehler", { description: "Fehler beim Laden der Mitarbeitereinstellungen"
@@ -310,10 +316,16 @@ export function useEmployeesData(): UseEmployeesDataResult {
         setSelfProfile(profileRes.data || null);
         setSelfLastMeetingId(lastMeetingRes.data?.meeting_id || null);
 
+        // Dieselbe Tageszählung wie Urlaubskonto und Statistik: Arbeitsplan,
+        // Feiertage, Jahresschnitt.
+        const dayOptions = {
+          workdays: settingsRes.data?.workdays ?? null,
+          holidayDates: holidayDateSet(holidaysRes.data),
+        };
         const agg = initLeaveAgg();
         (leavesRes.data || []).forEach((lr) => {
           const leaveType = lr.type as LeaveType;
-          const workingDays = lr.end_date ? calculateWorkingDays(lr.start_date, lr.end_date) : 1;
+          const workingDays = lr.end_date ? countLeaveDaysInYear(lr.start_date, lr.end_date, year, dayOptions) : 1;
           if (lr.status === "approved") agg.approved[leaveType] += workingDays;
           if (lr.status === "pending") agg.pending[leaveType] += workingDays;
           agg.counts[leaveType] += workingDays;
@@ -333,7 +345,7 @@ export function useEmployeesData(): UseEmployeesDataResult {
     };
 
     checkEmployeeStatus();
-  }, [user, isAdmin, roleResolved]);
+  }, [user, isAdmin, roleResolved, currentTenant?.id]);
 
   return {
     isAdmin,

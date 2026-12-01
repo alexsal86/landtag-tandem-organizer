@@ -7,6 +7,11 @@
 // Eintrag braucht eine Kategorie, und jeder im Client erzeugte Typ braucht ein
 // ausdrückliches Deep-Link-Ziel (kein stiller default-Fallback).
 //
+// Auch serverseitig erzeugte Seed-Typen (Trigger, Edge Functions, Migrationen) brauchen
+// ein Ziel: Sie stehen im Seed jedes Büros und würden sonst still auf „/“ landen. Wer
+// bewusst auf die Startseite führen soll, steht in START_PAGE_EXCEPTIONS – mit Begründung.
+// Ausnahmen für unbekannte Typen oder ohne Begründung sind selbst ein Fehler.
+//
 // Aufruf: npm run check:notification-types
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -15,6 +20,17 @@ const SEED_FILE = 'supabase/functions/_shared/tenant-seed.ts';
 const EXPECTATIONS_FILE = 'src/features/selftest/notificationTypeExpectations.ts';
 const DEEP_LINK_FILE = 'src/utils/notificationDeepLinks.ts';
 const SETTINGS_FILE = 'src/components/notifications/NotificationSettings.tsx';
+const LETTER_TYPES_FILE = 'src/utils/letterNotificationTypes.ts';
+
+/**
+ * Typen, die bewusst auf die Startseite führen: kein Zielobjekt in den Daten, keine
+ * Detailansicht vorhanden. Jeder Eintrag braucht eine Begründung; die Liste wird gegen
+ * den Seed geprüft, damit sie nicht veraltet.
+ */
+const START_PAGE_EXCEPTIONS = new Map([
+  ['system_update', 'Systemhinweis ohne Bezugsobjekt: Es gibt keine Detailansicht, die Startseite ist das Ziel.'],
+  ['budget_exceeded', 'Haushaltswarnung schickt kein Budget-Ziel mit; die Zahl steht nur im Text der Meldung.'],
+]);
 const SOURCE_ROOT = 'src';
 
 const read = (file) => readFileSync(file, 'utf8');
@@ -88,11 +104,36 @@ function readUiCategories() {
   );
 }
 
+/** Brief-Typen, die der Brief-Zweig vor dem switch abfängt. */
+function readLetterTypes() {
+  const source = read(LETTER_TYPES_FILE);
+  const start = source.indexOf('LETTER_NOTIFICATION_TYPES');
+  if (start === -1) throw new Error(`${LETTER_TYPES_FILE}: LETTER_NOTIFICATION_TYPES nicht gefunden`);
+  const end = source.indexOf('}', start);
+  return new Set([...source.slice(start, end).matchAll(/'([a-z0-9_]+)'/g)].map((m) => m[1]));
+}
+
 function readDeepLinkCases() {
   const source = read(DEEP_LINK_FILE);
   const cases = new Set();
   for (const match of source.matchAll(/case\s+'([a-z0-9_]+)'\s*:/g)) cases.add(match[1]);
   return cases;
+}
+
+/** Typen, deren Zweig ausdrücklich `return '/';` liefert (Startseite). */
+function readStartPageCases() {
+  const source = read(DEEP_LINK_FILE);
+  const names = new Set();
+  let index = source.indexOf("return '/';");
+  while (index !== -1) {
+    const before = source.slice(Math.max(0, index - 1200), index);
+    const cut = Math.max(before.lastIndexOf('return '), before.lastIndexOf('break;'));
+    for (const match of before.slice(cut + 1).matchAll(/case\s+'([a-z0-9_]+)'\s*:/g)) {
+      names.add(match[1]);
+    }
+    index = source.indexOf("return '/';", index + 1);
+  }
+  return names;
 }
 
 const failures = [];
@@ -132,13 +173,35 @@ for (const [name, files] of [...usage].sort()) {
 }
 
 const deepLinkCases = readDeepLinkCases();
+const startPageCases = readStartPageCases();
+const letterTypes = readLetterTypes();
 for (const name of [...usage.keys()].sort()) {
-  if (!deepLinkCases.has(name)) {
+  if (!deepLinkCases.has(name) && !letterTypes.has(name) && !START_PAGE_EXCEPTIONS.has(name)) {
     failures.push(`Client erzeugt Typ ohne ausdrückliches Deep-Link-Ziel: ${name}`);
   }
 }
 
-console.log(`Meldungstypen: ${seed.length} im Seed, ${usage.size} im Client erzeugt, ${expectations.length} im Selbsttest erwartet, ${uiCategories.size} Anzeige-Gruppen.`);
+for (const [name, reason] of START_PAGE_EXCEPTIONS) {
+  if (!startPageCases.has(name)) {
+    failures.push(`Deep-Link-Ausnahme, die gar nicht auf die Startseite führt: ${name}`);
+  }
+  if (!reason.trim()) {
+    failures.push(`Deep-Link-Ausnahme ohne Begründung: ${name}`);
+  }
+}
+
+for (const name of [...startPageCases].sort()) {
+  if (!START_PAGE_EXCEPTIONS.has(name)) {
+    failures.push(`Typ führt ohne Begründung auf die Startseite: ${name} (Ziel ergänzen oder in START_PAGE_EXCEPTIONS begründen)`);
+  }
+}
+
+for (const name of [...seedNames].sort()) {
+  if (deepLinkCases.has(name) || letterTypes.has(name) || START_PAGE_EXCEPTIONS.has(name)) continue;
+  failures.push(`Seed-Typ ohne ausdrückliches Deep-Link-Ziel: ${name} (Ziel ergänzen oder begründet in START_PAGE_EXCEPTIONS aufnehmen)`);
+}
+
+console.log(`Meldungstypen: ${seed.length} im Seed, ${usage.size} im Client erzeugt, ${expectations.length} im Selbsttest erwartet, ${uiCategories.size} Anzeige-Gruppen, ${deepLinkCases.size} Deep-Link-Ziele, ${START_PAGE_EXCEPTIONS.size} begründete Startseiten-Ausnahmen.`);
 if (warnings.length > 0) {
   console.log('Hinweise:');
   for (const warning of warnings) console.log(`  - ${warning}`);
@@ -148,5 +211,5 @@ if (failures.length > 0) {
   for (const failure of failures) console.error(`  - ${failure}`);
   process.exitCode = 1;
 } else {
-  console.log('OK: Seed, Selbsttest-Erwartungen, Client-Typen und Deep-Link-Ziele sind deckungsgleich.');
+  console.log('OK: Seed, Selbsttest-Erwartungen, Client-Typen und Deep-Link-Ziele sind deckungsgleich; jeder Seed-Typ hat ein Ziel oder eine begründete Startseiten-Ausnahme.');
 }

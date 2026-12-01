@@ -5,6 +5,8 @@ export interface Employee {
   badge_color?: string | null;
   hours_per_week: number;
   days_per_week: number;
+  /** Arbeitsplan Montag zuerst; fehlt er, gilt Mo–Fr. */
+  workdays?: boolean[] | null;
 }
 
 export interface TimeEntry {

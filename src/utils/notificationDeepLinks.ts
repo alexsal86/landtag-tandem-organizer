@@ -40,6 +40,8 @@ export const buildDeepLinkPath = (notification: Notification): string => {
     case 'task_assigned':
     case 'task_updated':
     case 'task_due':
+    case 'task_due_soon':
+    case 'task_completed':
       return buildHighlightPath('/tasks', getNotificationDataId(data, 'task_id', 'taskId'));
 
     case 'task_decision_request':
@@ -55,6 +57,8 @@ export const buildDeepLinkPath = (notification: Notification): string => {
     case 'task_decision_daily_digest':
     case 'task_decision_withdrawn':
     case 'task_decision_trigger_alert':
+    case 'decision_requested':
+    case 'decision_finalized':
     case 'decision_request':
     case 'decision_response':
     case 'decision_completed': {
@@ -69,6 +73,10 @@ export const buildDeepLinkPath = (notification: Notification): string => {
       }
       return path;
     }
+
+    case 'appointment_created':
+    case 'appointment_updated':
+      return buildHighlightPath('/calendar', getNotificationDataId(data, 'appointment_id', 'appointmentId'));
 
     case 'appointment_reminder': {
       // Der Kalender öffnet mit ?highlight=<id> genau diesen Termin samt
@@ -86,6 +94,14 @@ export const buildDeepLinkPath = (notification: Notification): string => {
 
     case 'message_received':
       return buildHighlightPath('/messages', getNotificationDataId(data, 'message_id'));
+
+    case 'letter_review_requested':
+    case 'letter_approval_requested':
+    case 'letter_approved':
+    case 'letter_rejected':
+      // Diese Bestandstypen laufen nicht über `isLetterNotificationType`;
+      // sie gehören trotzdem in die Briefliste des Antrags.
+      return buildHighlightPath('/documents?tab=letters', getNotificationDataId(data, 'letter_id'));
 
     case 'document_created':
       return buildHighlightPath('/documents?tab=letters', getNotificationDataId(data, 'document_id'));
@@ -110,6 +126,7 @@ export const buildDeepLinkPath = (notification: Notification): string => {
 
     case 'meeting_created':
     case 'meeting_archived':
+    case 'meeting_invitation':
       return buildHighlightPath('/meetings', getNotificationDataId(data, 'meeting_id'));
 
     case 'employee_meeting':
@@ -130,6 +147,12 @@ export const buildDeepLinkPath = (notification: Notification): string => {
     case 'note_follow_up':
     case 'quick_note_shared':
       return buildQuickNoteHref(getNotificationDataId(data, 'noteId'));
+
+    case 'case_file_assigned':
+    case 'case_file_status_changed': {
+      const caseFileId = getNotificationDataId(data, 'caseFileId', 'case_file_id');
+      return caseFileId ? buildSearchHref('caseFile', { id: caseFileId }) : '/mywork?tab=cases';
+    }
 
     case 'case_item_assigned':
     case 'case_item_status_changed':
@@ -175,13 +198,23 @@ export const buildDeepLinkPath = (notification: Notification): string => {
     case 'poll_auto_cancelled':
     case 'poll_auto_completed':
     case 'poll_restored':
+    case 'poll_invitation':
+    case 'poll_response':
+    case 'poll_follow_up':
       return buildHighlightPath('/calendar', getNotificationDataId(data, 'poll_id'));
 
+    case 'vacation_request':
     case 'vacation_request_pending':
     case 'sick_leave_request_pending':
     case 'leave_request_approved':
     case 'leave_request_rejected':
-      return buildHighlightPath('/time?tab=leave-requests', getNotificationDataId(data, 'request_id'));
+    case 'leave_request_cancelled':
+    case 'leave_request_cancellation_requested':
+      // Der Decision-Trigger schreibt `leave_request_id`; ältere Anträge nutzen `request_id`.
+      return buildHighlightPath(
+        '/time?tab=leave-requests',
+        getNotificationDataId(data, 'leave_request_id', 'request_id'),
+      );
 
     case 'planning_collaborator_added':
       return buildHighlightPath('/eventplanning', getNotificationDataId(data, 'planning_id'));
@@ -210,6 +243,8 @@ export const buildDeepLinkPath = (notification: Notification): string => {
       return buildHighlightPath('/tasks', getNotificationDataId(data, 'taskId', 'task_id'));
     case 'budget_exceeded':
     case 'system_update':
+      // Bewusst die Startseite: Meldung ohne eigenes Zielobjekt
+      // (siehe START_PAGE_EXCEPTIONS in scripts/check-notification-types.mjs).
       return '/';
 
     default: {

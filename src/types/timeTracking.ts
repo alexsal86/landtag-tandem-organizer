@@ -34,4 +34,6 @@ export interface YearlyBalanceResult {
 export interface EmployeeSettingsBase {
   hours_per_week: number;
   days_per_week: number;
+  /** Arbeitsplan Montag zuerst; fehlt er, gilt Mo–Fr. */
+  workdays?: boolean[] | null;
 }
