@@ -143,7 +143,7 @@ Keine Prüfungen deklariert.
 ## Funktionsdetails
 
 ### `meetings.jour-fixe` — Jour-fixe-Sitzung planen und durchführen
-Legt Sitzungen mit Teilnehmenden, Agenda und Vorlagen an, lädt ein und führt durch die Sitzung. Offene, persönlich zugewiesene Punkte des nächsten Jour fixe erscheinen in „Heute zuerst“ als Vorbereitung (Rang 4, am Sitzungstag Rang 0); ist zum Punkt bereits eine offene Aufgabe entstanden, bleibt sie der eine Eintrag und der Punkt wird nicht doppelt empfohlen; eine erledigte Aufgabe lässt den weiterhin offenen Tagesordnungspunkt als Vorbereitung sichtbar.
+Legt Sitzungen mit Teilnehmenden, Agenda und Vorlagen an, lädt ein und führt durch die Sitzung. Offene, persönlich zugewiesene Punkte des nächsten Jour fixe erscheinen in „Heute zuerst“ als Vorbereitung (Rang 4, am Sitzungstag Rang 0); ist zum Punkt bereits eine offene Aufgabe entstanden, bleibt sie der eine Eintrag und der Punkt wird nicht doppelt empfohlen; eine erledigte Aufgabe lässt den weiterhin offenen Tagesordnungspunkt als Vorbereitung sichtbar. Das Anlegen einer Sitzung läuft in einer Fortschrittsmeldung, die im selben Hinweis zum Ergebnis wird; nicht übernommene Teile (Kalendereintrag, Teilnehmende, Folgetermine, Agenda, Übertragspunkte, Meetingliste) werden in dieser einen Meldung als Lücke benannt, statt mehrere Erfolgs- und Fehler-Toasts zu stapeln.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -168,6 +168,7 @@ Legt Sitzungen mit Teilnehmenden, Agenda und Vorlagen an, lädt ein und führt d
 **Nachweise im Quellcode**
 
 - src/features/meetings/components/MeetingsView.tsx
+- src/components/meetings/hooks/useMeetingCreate.ts
 - src/features/meetings/todayPreparation.ts
 - src/features/meetings/todayPreparation.test.ts
 - src/features/selftest/scenarios/meeting-lifecycle.ts

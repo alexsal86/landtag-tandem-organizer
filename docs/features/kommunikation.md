@@ -242,7 +242,7 @@ Verwaltet Bild-/Video-Assets und fasst Beiträge zu Kampagnen zusammen.
 - Keine.
 
 ### `redaktion.themenspeicher` — Themenspeicher und Hashtags
-Sammelt Themenvorrat, überführt Notizen in den Themenspeicher und verwaltet Hashtag-Sets.
+Sammelt Themenvorrat, überführt Notizen in den Themenspeicher und verwaltet Hashtag-Sets. Fehler beim Speichern oder Löschen eines Sets melden sich als Toast; nach erfolgreichem Löschen genügt die aktualisierte Liste als Rückmeldung, ohne zusätzlichen Erfolgs-Toast.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert

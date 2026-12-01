@@ -234,7 +234,11 @@ export function useKnowledgeData() {
     }
   };
 
-  const handleSaveDocument = async (topicIds: string[], setTopicsFn: (ids: string[]) => Promise<unknown>) => {
+  const handleSaveDocument = async (
+    topicIds: string[],
+    setTopicsFn: (ids: string[]) => Promise<unknown>,
+    options?: { versionFailed?: boolean },
+  ) => {
     if (!selectedDocument || !user) return;
     try {
       const persistedContent = serializeKnowledgeContent(editorContent);
@@ -242,8 +246,14 @@ export function useKnowledgeData() {
       if (error) throw error;
       await setTopicsFn(topicIds);
       setHasUnsavedChanges(false);
-      notify.success("Gespeichert", { description: "Das Dokument wurde gespeichert." 
+      if (options?.versionFailed) {
+        notify.warning("Dokument gespeichert – ohne neue Version", {
+          description: "Inhalt und Themen sind gespeichert, die Versionshistorie konnte aber nicht ergänzt werden.",
+        });
+      } else {
+        notify.success("Gespeichert", { description: "Das Dokument wurde gespeichert." 
 });
+      }
       setSelectedDocument(prev => prev ? {
         ...prev,
         content: persistedContent,

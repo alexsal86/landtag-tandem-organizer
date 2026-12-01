@@ -482,7 +482,7 @@ Durchsucht Fragen, Kurzantworten und Langantworten mit gepflegtem Suchindex und 
 - Keine.
 
 ### `knowledge.versions` — Snapshots und Versionen
-Erzeugt Snapshots von Wissensdokumenten und zeigt frühere Fassungen im Verlauf.
+Erzeugt Snapshots von Wissensdokumenten und zeigt frühere Fassungen im Verlauf. Beim Speichern entsteht die Version im selben Vorgang; schlägt sie fehl, meldet die eine Erfolgsmeldung ausdrücklich „ohne neue Version“, statt Inhalt und Version als getrennte Toasts zu behandeln.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -507,6 +507,7 @@ Erzeugt Snapshots von Wissensdokumenten und zeigt frühere Fassungen im Verlauf.
 **Nachweise im Quellcode**
 
 - src/features/knowledge/components/HistoryPanel.tsx
+- src/components/knowledge/hooks/useKnowledgeVersionHistory.ts
 
 **Bekannte Einschränkungen**
 

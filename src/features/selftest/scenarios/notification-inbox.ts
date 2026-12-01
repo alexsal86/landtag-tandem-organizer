@@ -52,6 +52,7 @@ import {
   deliberateMuteReason, isDeliberateMuteReason, pushHandoverKey, suppressesPush,
   type PushHandoverPayload,
 } from "@/features/notifications/pushHandover";
+import { resolveActionOutcome } from "@/features/notifications/actionOutcome";
 import type { Notification } from "@/hooks/useNotifications";
 
 const tag = (run: string, label: string) => `${SELFTEST_PREFIX} ${label} (${run})`;
@@ -635,6 +636,38 @@ export const notificationInboxScenario: TestScenario = {
           message: ok
             ? "Eine geöffnete App unterdrückt keinen Systemhinweis: Nur die tatsächliche Übernahme als Toast oder ein bewusstes Zurückhalten aus persönlichen Einstellungen lässt den Push aus; sonst zeigt der Service Worker die Meldung, und ein bereits gezeigter Systemhinweis spart den doppelten Toast. Dringendes wird nie bewusst zurückgehalten."
             : "Das Zusammenspiel von Push und Toast weicht von der Vereinbarung ab.",
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "toast-action-outcome-rules", label: "Eine Aktion, eine Meldung: Erfolg oder benannte Lücken", kind: "logic",
+      run: async () => {
+        const base = {
+          successTitle: "Meeting erstellt",
+          warningTitle: "Meeting erstellt – mit Lücken",
+          fallbackDescription: "Das Meeting ist angelegt.",
+        };
+        const partial = resolveActionOutcome({
+          ...base,
+          gaps: ["Kalendereintrag", "Agenda"],
+          details: "3 Folgetermine angelegt.",
+        });
+        const checks = {
+          fullSuccessIsOneSuccess: resolveActionOutcome({ ...base, details: "3 Folgetermine angelegt." }).severity === "success",
+          emptyGapsDoNotWarn: resolveActionOutcome({ ...base, gaps: ["", "  "] }).severity === "success",
+          fallbackWhenNothingToSay: resolveActionOutcome(base).description === "Das Meeting ist angelegt.",
+          partialIsOneWarning: partial.severity === "warning" && partial.title === "Meeting erstellt – mit Lücken",
+          warningNamesGaps: partial.description.includes("Kalendereintrag") && partial.description.includes("Agenda"),
+          warningKeepsSuccessDetails: partial.description.includes("3 Folgetermine angelegt."),
+          warningNamesNextStep: partial.description.includes("Bitte prüfen."),
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return {
+          ok,
+          message: ok
+            ? "Eine laufende Aktion schließt mit genau einer Meldung ab: Erfolg mit Zusatzangaben oder eine Warnung, die die nicht übernommenen Teile und den nächsten Schritt nennt."
+            : "Die Ergebnisregel für laufende Aktionen weicht von der Vereinbarung ab.",
           details: checks,
         };
       },
