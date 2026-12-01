@@ -75,7 +75,7 @@ export const AutoStatusDetection: React.FC = () => {
       if (error) throw error;
 
       if (appointments && appointments.length > 0) {
-        await updateStatus('meeting');
+        await updateStatus('meeting', undefined, undefined, undefined, undefined, { silent: true });
         notify.success('Status automatisch auf "In Besprechung" gesetzt');
         return true;
       }
@@ -88,12 +88,12 @@ export const AutoStatusDetection: React.FC = () => {
   };
 
   const forceAwayStatus = async () => {
-    await updateStatus('away');
+    await updateStatus('away', undefined, undefined, undefined, undefined, { silent: true });
     notify.success('Status auf "Abwesend" gesetzt');
   };
 
   const forceOnlineStatus = async () => {
-    await updateStatus('online');
+    await updateStatus('online', undefined, undefined, undefined, undefined, { silent: true });
     notify.success('Status auf "Online" gesetzt');
   };
 

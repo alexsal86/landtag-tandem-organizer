@@ -162,9 +162,11 @@ export function SuperadminTenantManagement(): React.JSX.Element {
             .eq('setting_key', s.setting_key)
             .maybeSingle();
           if (existing) {
-            await supabase.from('app_settings').update({ setting_value: s.setting_value }).eq('id', existing.id);
+            const { error } = await supabase.from('app_settings').update({ setting_value: s.setting_value }).eq('id', existing.id);
+            if (error) throw error;
           } else {
-            await supabase.from('app_settings').insert(s);
+            const { error } = await supabase.from('app_settings').insert(s);
+            if (error) throw error;
           }
         }
 
@@ -353,7 +355,7 @@ export function SuperadminTenantManagement(): React.JSX.Element {
       .select("setting_key, setting_value")
       .eq("tenant_id", tenant.id)
       .in("setting_key", ["app_name", "app_subtitle"]);
-    const settingsMap = Object.fromEntries((appSettings ?? []).map((s: Record<string, any>) => [s.setting_key, s.setting_value]));
+    const settingsMap = Object.fromEntries((appSettings ?? []).map((s: { setting_key: string; setting_value: string }) => [s.setting_key, s.setting_value]));
     setFormAppName(settingsMap.app_name || "LandtagsOS");
     setFormAppSubtitle(settingsMap.app_subtitle || "Koordinationssystem");
 

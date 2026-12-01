@@ -117,17 +117,18 @@ export function DashboardAppointmentList({ appointments, isShowingTomorrow, brie
 
     if (existing) {
       if (existing.feedback_status !== 'completed') {
-        await supabase.from('appointment_feedback').update({
+        const { error } = await supabase.from('appointment_feedback').update({
           feedback_status: 'completed',
           completed_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         }).eq('id', existing.id);
+        if (error) throw error;
       }
       return existing.id;
     }
 
     // Create new feedback entry as completed
-    const { data: newFeedback } = await supabase
+    const { data: newFeedback, error: feedbackError } = await supabase
       .from('appointment_feedback')
       .insert({
         appointment_id: appointmentId,
@@ -140,6 +141,7 @@ export function DashboardAppointmentList({ appointments, isShowingTomorrow, brie
       .select('id')
       .single();
 
+    if (feedbackError) throw feedbackError;
     return newFeedback?.id ?? null;
   }, [user?.id, currentTenant?.id]);
 
@@ -155,10 +157,11 @@ export function DashboardAppointmentList({ appointments, isShowingTomorrow, brie
       if (!feedbackId) throw new Error('Feedback konnte nicht erstellt werden');
 
       const noteWithAuthor = `<p><strong>Rückmeldung ${displayName}:</strong></p>${noteText}`;
-      await supabase.from('appointment_feedback').update({
+      const { error: noteError } = await supabase.from('appointment_feedback').update({
         notes: noteWithAuthor,
         updated_at: new Date().toISOString(),
       }).eq('id', feedbackId);
+      if (noteError) throw noteError;
 
       setCompletedIds(prev => new Set(prev).add(noteDialogAppointment.id));
       queryClient.invalidateQueries({ queryKey: ['appointment-feedback-appointments'] });
@@ -185,7 +188,7 @@ export function DashboardAppointmentList({ appointments, isShowingTomorrow, brie
     try {
       const feedbackId = await ensureFeedbackCompleted(taskDialogAppointment.id);
 
-      await supabase.from('tasks').insert({
+      const { error: taskError } = await supabase.from('tasks').insert({
         title: taskTitle,
         description: taskDescription || `Follow-up zu Termin: ${taskDialogAppointment.title}`,
         category: 'personal',
@@ -197,12 +200,14 @@ export function DashboardAppointmentList({ appointments, isShowingTomorrow, brie
         source_type: feedbackId ? 'appointment_feedback' : null,
         source_id: feedbackId,
       });
+      if (taskError) throw taskError;
 
       if (feedbackId) {
-        await supabase.from('appointment_feedback').update({
+        const { error: flagError } = await supabase.from('appointment_feedback').update({
           has_tasks: true,
           updated_at: new Date().toISOString(),
         }).eq('id', feedbackId);
+        if (flagError) throw flagError;
       }
 
       setCompletedIds(prev => new Set(prev).add(taskDialogAppointment.id));

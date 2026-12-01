@@ -9,6 +9,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { format, addDays, startOfDay, endOfDay, isSameWeek, addWeeks } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { debugConsole } from '@/utils/debugConsole';
+import { notify } from '@/lib/notify';
 import { cn } from '@/lib/utils';
 import type { ExternalCalendarSummary, MeetingUpcomingAppointment } from '@/components/meetings/types';
 
@@ -211,12 +212,13 @@ export const FocusModeUpcomingAppointments = forwardRef<
     try {
       if (isCurrentlyStarred) {
         // Remove star
-        await supabase
+        const { error } = await supabase
           .from('starred_appointments')
           .delete()
           .eq('meeting_id', meetingId)
           .eq('user_id', user.id)
           .or(`appointment_id.eq.${apt.id},external_event_id.eq.${apt.id}`);
+        if (error) throw error;
       } else {
         // Add star
         const insertData: StarredAppointmentInsert = {
@@ -231,10 +233,14 @@ export const FocusModeUpcomingAppointments = forwardRef<
           insertData.appointment_id = apt.id;
         }
 
-        await supabase.from('starred_appointments').insert(insertData);
+        const { error } = await supabase.from('starred_appointments').insert(insertData);
+        if (error) throw error;
       }
     } catch (error) {
       debugConsole.error('Error toggling star:', error);
+      notify.error('Favorit konnte nicht gespeichert werden', {
+        description: error instanceof Error ? error.message : undefined,
+      });
       // Rollback on error
       setStarredIds(prev => {
         const newSet = new Set(prev);

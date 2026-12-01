@@ -178,15 +178,22 @@ const CaseItemDetail = () => {
   const assignCaseFile = async (caseFileId: string) => {
     if (!caseItem) return;
 
-    await supabase.from("case_items").update({ case_file_id: caseFileId, case_scale: "large" }).eq("id", caseItem.id);
-    await supabase.from("case_files").update({ case_scale: "large" }).eq("id", caseFileId).is("case_scale", null);
+    const { error } = await supabase.from("case_items").update({ case_file_id: caseFileId, case_scale: "large" }).eq("id", caseItem.id);
+    if (error) {
+      notify.error("Fallakte konnte nicht zugewiesen werden", { description: error.message });
+      return;
+    }
+    const { error: scaleError } = await supabase.from("case_files").update({ case_scale: "large" }).eq("id", caseFileId).is("case_scale", null);
+    if (scaleError) {
+      notify.warning("Fallakte zugewiesen, Größe nicht aktualisiert", { description: scaleError.message });
+    }
     await loadData();
   };
 
   const createAndAssignLargeCaseFile = async () => {
     if (!caseItem || !currentTenant || !user || !newCaseFileTitle.trim()) return;
 
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("case_files")
       .insert([{
         tenant_id: currentTenant.id,
@@ -199,6 +206,11 @@ const CaseItemDetail = () => {
       .select("id")
       .single();
 
+    if (error) {
+      notify.error("Fallakte konnte nicht erstellt werden", { description: error.message });
+      return;
+    }
+
     if (data?.id) {
       await assignCaseFile(data.id);
       setNewCaseFileTitle("");
@@ -209,7 +221,11 @@ const CaseItemDetail = () => {
     if (!caseItem) return;
 
     if (!nextLarge) {
-      await supabase.from("case_items").update({ case_scale: "small" }).eq("id", caseItem.id);
+      const { error } = await supabase.from("case_items").update({ case_scale: "small" }).eq("id", caseItem.id);
+      if (error) {
+        notify.error("Größe konnte nicht geändert werden", { description: error.message });
+        return;
+      }
       await loadData();
       return;
     }
@@ -219,7 +235,11 @@ const CaseItemDetail = () => {
       return;
     }
 
-    await supabase.from("case_items").update({ case_scale: "large" }).eq("id", caseItem.id);
+    const { error } = await supabase.from("case_items").update({ case_scale: "large" }).eq("id", caseItem.id);
+    if (error) {
+      notify.error("Größe konnte nicht geändert werden", { description: error.message });
+      return;
+    }
     await loadData();
   };
 
@@ -255,7 +275,8 @@ const CaseItemDetail = () => {
                   <Button variant="outline" onClick={() => navigate("/mywork")}> <ArrowLeft className="h-4 w-4 mr-2" /> Zurück</Button>
                   {caseItem.status === "archiviert" ? (
                     <Button variant="outline" onClick={async () => {
-                      await supabase.from("case_items").update({ status: "neu" }).eq("id", caseItem.id);
+                      const { error: restoreError } = await supabase.from("case_items").update({ status: "neu" }).eq("id", caseItem.id);
+                      if (restoreError) { notify.error("Vorgang konnte nicht wiederhergestellt werden", { description: restoreError.message }); return; }
                       notify.success("Wiederhergestellt", { description: "Vorgang wurde wiederhergestellt." 
 });
                       loadData();
@@ -264,7 +285,8 @@ const CaseItemDetail = () => {
                     </Button>
                   ) : (
                     <Button variant="outline" onClick={async () => {
-                      await supabase.from("case_items").update({ status: "archiviert" }).eq("id", caseItem.id);
+                      const { error: archiveError } = await supabase.from("case_items").update({ status: "archiviert" }).eq("id", caseItem.id);
+                      if (archiveError) { notify.error("Vorgang konnte nicht archiviert werden", { description: archiveError.message }); return; }
                       notify.success("Archiviert", { description: "Vorgang wurde archiviert." 
 });
                       navigate("/mywork");

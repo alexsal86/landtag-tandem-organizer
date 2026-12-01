@@ -133,11 +133,13 @@ const ReviewAssignmentDialog: React.FC<ReviewAssignmentDialogProps> = ({
 
     try {
       // Save collaborators
-      await supabase.from('letter_collaborators').delete().eq('letter_id', letterId);
+      const { error: clearError } = await supabase.from('letter_collaborators').delete().eq('letter_id', letterId);
+      if (clearError) throw clearError;
       const role = reviewOption === 'peer_review' ? 'reviewer' : 'reviewer';
-      await supabase.from('letter_collaborators').insert(
+      const { error: collaboratorError } = await supabase.from('letter_collaborators').insert(
         selectedUsers.map(userId => ({ letter_id: letterId, user_id: userId, assigned_by: user.id, role }))
       );
+      if (collaboratorError) throw collaboratorError;
 
       if (reviewOption === 'approval') {
         // Create decision for each reviewer

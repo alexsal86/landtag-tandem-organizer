@@ -100,8 +100,10 @@ function DecisionRow({ decision, expanded, onToggle, nudge, onDismissConfirmed, 
       setPrompt(null);
       notify.success('Antwort zurückgenommen');
     } catch (error) {
-      notify.error('Rückgängig fehlgeschlagen', {
-        description: error instanceof Error ? error.message : 'Die Antwort konnte nicht zurückgenommen werden. Bitte erneut versuchen.',
+      notify.actionError('Antwort zurücknehmen', {
+        error,
+        impact: 'Die Antwort ist weiterhin gespeichert.',
+        nextStep: 'Laden Sie das Dashboard neu und versuchen Sie es erneut.',
       });
     } finally {
       setUndoing(false);

@@ -40,7 +40,7 @@ export function SidebarFooter({
   const handleSignOut = async () => {
     try {
       await signOut();
-      notify.success("Erfolgreich abgemeldet");
+      // Die Anmeldeseite ist die Bestätigung; kein zusätzlicher Navigations-Toast.
       changePage("/auth");
     } catch {
       notify.error("Fehler beim Abmelden");

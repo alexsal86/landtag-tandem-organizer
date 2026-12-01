@@ -365,7 +365,7 @@ export const useCaseFileDetails = (caseFileId: string | null) => {
     if (!caseFileId || !user) return;
     
     try {
-      await supabase.from('case_file_timeline').insert([{
+      const { error } = await supabase.from('case_file_timeline').insert([{
         case_file_id: caseFileId,
         event_date: new Date().toISOString(),
         event_type: eventType,
@@ -374,6 +374,10 @@ export const useCaseFileDetails = (caseFileId: string | null) => {
         source_id: sourceId,
         created_by: user.id,
       }]);
+      if (error) {
+        notify.warning('Verlaufseintrag konnte nicht gespeichert werden', { description: error.message });
+        return;
+      }
       await fetchTimeline();
     } catch (error) {
       debugConsole.error('Error creating timeline entry:', error);

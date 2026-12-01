@@ -347,8 +347,10 @@ const useUserStatusRuntime = () => {
     customMessage?: string,
     emoji?: string,
     statusUntil?: Date,
-    notificationsEnabled?: boolean
+    notificationsEnabled?: boolean,
+    options?: { silent?: boolean }
   ) => {
+    const silent = options?.silent === true;
     if (!user || !currentTenant?.id) return;
 
     try {
@@ -379,14 +381,17 @@ const useUserStatusRuntime = () => {
       lastActivityWrite.current = Date.now();
       statusRef.current = data;
       setCurrentStatus(data);
-      notify.success('Status aktualisiert');
+      // Automatische Wechsel (Abwesenheit, Meeting) sind Hintergrundarbeit:
+      // Der Status-Badge im Arbeitsbereich zeigt das Ergebnis bereits an.
+      if (!silent) notify.success('Status aktualisiert');
     } catch (error) {
       debugConsole.error('Error updating status:', error);
-      notify.error('Fehler beim Aktualisieren des Status');
+      if (!silent) notify.error('Fehler beim Aktualisieren des Status');
     }
   };
 
-  automaticStatusWriter.current = updateStatus;
+  automaticStatusWriter.current = (next) =>
+    updateStatus(next, undefined, undefined, undefined, undefined, { silent: true });
 
   const updateLastActivity = async () => {
     const now = Date.now();

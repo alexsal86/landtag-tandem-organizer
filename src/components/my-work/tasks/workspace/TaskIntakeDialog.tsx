@@ -107,7 +107,11 @@ export function TaskIntakeDialog({ open, onOpenChange, tenantId, userId, profile
         throw new Error("Bitte ein Bild oder eine Audiodatei anhängen");
       }
     } catch (error) {
-      notify.error("Anhang nicht lesbar", { description: error instanceof Error ? error.message : undefined });
+      notify.actionError("Anhang lesen", {
+        error,
+        impact: "Der Anhang konnte nicht ausgelesen werden.",
+        nextStep: "Hängen Sie die Datei erneut an oder fügen Sie den Text direkt ein.",
+      });
     } finally {
       setReading(false);
     }
@@ -144,7 +148,11 @@ export function TaskIntakeDialog({ open, onOpenChange, tenantId, userId, profile
       if (owner) setAssignee(owner.user_id);
       setReason([proposal.reason, proposal.topic ? `Thema: ${proposal.topic}` : null].filter(Boolean).join(" · ") || null);
     } catch (error) {
-      notify.error("Vorschlag fehlgeschlagen", { description: error instanceof Error ? error.message : undefined });
+      notify.actionError("Vorschlag erstellen", {
+        error,
+        impact: "Es wurde kein Vorschlag erstellt.",
+        nextStep: "Fügen Sie den Text erneut ein oder legen Sie die Aufgabe manuell an.",
+      });
     } finally {
       setProposing(false);
     }
@@ -189,7 +197,11 @@ export function TaskIntakeDialog({ open, onOpenChange, tenantId, userId, profile
       onOpenChange(false);
       await onCreated();
     } catch (error) {
-      notify.error("Aufgabe konnte nicht angelegt werden", { description: error instanceof Error ? error.message : undefined });
+      notify.actionError("Aufgabe anlegen", {
+        error,
+        impact: "Die Aufgabe wurde nicht angelegt.",
+        nextStep: "Prüfen Sie die Angaben und versuchen Sie es erneut.",
+      });
     } finally {
       setSaving(false);
     }

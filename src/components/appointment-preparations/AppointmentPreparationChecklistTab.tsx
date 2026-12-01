@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { CheckSquareIcon, PlusIcon, TrashIcon, SaveIcon } from "lucide-react";
 import { AppointmentPreparation } from "@/hooks/useAppointmentPreparation";
 import { debugConsole } from "@/utils/debugConsole";
+import { notify } from "@/lib/notify";
 
 interface AppointmentPreparationChecklistTabProps {
   preparation: AppointmentPreparation;
@@ -32,6 +33,7 @@ export function AppointmentPreparationChecklistTab({
       await onUpdate({ checklist_items: updatedItems });
     } catch (error) {
       debugConsole.error("Error updating checklist item:", error);
+      notify.error("Checklistenpunkt konnte nicht aktualisiert werden");
       // Revert on error
       setChecklistItems(preparation.checklist_items || []);
     } finally {
@@ -57,6 +59,7 @@ export function AppointmentPreparationChecklistTab({
       await onUpdate({ checklist_items: updatedItems });
     } catch (error) {
       debugConsole.error("Error adding checklist item:", error);
+      notify.error("Checklistenpunkt konnte nicht hinzugefügt werden");
       // Revert on error
       setChecklistItems(preparation.checklist_items || []);
       setNewItemLabel(newItem.label);
@@ -74,6 +77,7 @@ export function AppointmentPreparationChecklistTab({
       await onUpdate({ checklist_items: updatedItems });
     } catch (error) {
       debugConsole.error("Error deleting checklist item:", error);
+      notify.error("Checklistenpunkt konnte nicht gelöscht werden");
       // Revert on error
       setChecklistItems(preparation.checklist_items || []);
     } finally {

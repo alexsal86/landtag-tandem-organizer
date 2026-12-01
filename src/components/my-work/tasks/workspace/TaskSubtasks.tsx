@@ -49,7 +49,11 @@ export function TaskSubtasks({ taskId, tenantId, userId, category, profiles }: P
         user_id: userId, tenant_id: tenantId, assigned_to: userId, parent_task_id: taskId,
       });
       if (error) {
-        notify.error("Unteraufgabe konnte nicht angelegt werden", { description: error.message });
+        notify.actionError("Unteraufgabe anlegen", {
+          error,
+          impact: "Die Unteraufgabe wurde nicht angelegt.",
+          nextStep: "Prüfen Sie den Titel und versuchen Sie es erneut.",
+        });
         return;
       }
       setTitle("");

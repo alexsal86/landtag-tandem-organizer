@@ -181,17 +181,18 @@ export function MeetingArchiveView({ onBack }: MeetingArchiveViewProps) {
         );
       }
 
+      type ParticipantMeeting = { id?: string; status?: string } | null;
       const participantArchivedMeetings = (participantMeetings || [])
         .filter(
-          (p: Record<string, any>) =>
-            p.meetings && p.meetings.status === "archived",
+          (p: { meetings?: ParticipantMeeting }) =>
+            p.meetings?.status === "archived",
         )
-        .map((p: Record<string, any>) => p.meetings);
+        .map((p: { meetings?: ParticipantMeeting }) => p.meetings);
 
       const existingMeetingIds = new Set([
-        ...(ownMeetings || []).map((m: Record<string, any>) => m.id),
+        ...(ownMeetings || []).map((m: { id: string }) => m.id),
         ...participantArchivedMeetings
-          .map((m: Record<string, any>) => m?.id)
+          .map((m) => m?.id)
           .filter(Boolean),
       ]);
 
@@ -247,12 +248,14 @@ export function MeetingArchiveView({ onBack }: MeetingArchiveViewProps) {
 
   const deleteMeeting = async (meetingId: string) => {
     try {
-      await supabase
+      const { error: agendaError } = await supabase
         .from("meeting_agenda_items")
         .delete()
         .eq("meeting_id", meetingId);
+      if (agendaError) throw agendaError;
 
-      await supabase.from("meetings").delete().eq("id", meetingId);
+      const { error: meetingError } = await supabase.from("meetings").delete().eq("id", meetingId);
+      if (meetingError) throw meetingError;
 
       await loadArchivedMeetings();
 

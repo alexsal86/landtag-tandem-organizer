@@ -147,7 +147,14 @@ export function TaskStafetteWorkspace({ userId, tenantId, tasks, profiles, onRel
     const items: TaskBatchItem[] = [];
     for (const [tenantId, taskIds] of tenantGroups(ids)) {
       const { data, error } = await supabase.rpc("batch_task_stafette_preview", { _tenant_id: tenantId, _task_ids: taskIds, _action: action });
-      if (error) { notify.error("Vorschau fehlgeschlagen", { description: error.message }); return; }
+      if (error) {
+        notify.actionError("Vorschau der Sammelaktion", {
+          error,
+          impact: "Die Sammelaktion wurde nicht ausgeführt.",
+          nextStep: "Laden Sie die Aufgaben neu und versuchen Sie es erneut.",
+        });
+        return;
+      }
       const preview = parseTaskBatchPreview(data);
       if (!preview) { notify.error("Vorschau konnte nicht gelesen werden"); return; }
       items.push(...preview.items);
@@ -159,7 +166,14 @@ export function TaskStafetteWorkspace({ userId, tenantId, tasks, profiles, onRel
     let restored = 0;
     for (const batchId of batchIds) {
       const { data, error } = await supabase.rpc("undo_task_batch_action", { _batch_id: batchId });
-      if (error) { notify.error("Rücknahme nicht möglich", { description: error.message }); return; }
+      if (error) {
+        notify.actionError("Sammelaktion zurücknehmen", {
+          error,
+          impact: "Die Aufgaben bleiben im geänderten Zustand.",
+          nextStep: "Laden Sie die Ansicht neu und versuchen Sie es erneut.",
+        });
+        return;
+      }
       restored += typeof data === "number" ? data : 0;
     }
     notify.success(`${restored} ${restored === 1 ? "Aufgabe" : "Aufgaben"} zurückgesetzt`);
@@ -175,7 +189,14 @@ export function TaskStafetteWorkspace({ userId, tenantId, tasks, profiles, onRel
     try {
       for (const [tenantId, taskIds] of tenantGroups(batchRequest.ids)) {
         const { data, error } = await supabase.rpc("batch_task_stafette_action", { _tenant_id: tenantId, _task_ids: taskIds, _action: batchRequest.action });
-        if (error) { notify.error("Sammelaktion fehlgeschlagen", { description: error.message }); return; }
+        if (error) {
+          notify.actionError("Sammelaktion ausführen", {
+            error,
+            impact: "Die Aufgaben wurden nicht geändert.",
+            nextStep: "Laden Sie die Ansicht neu und versuchen Sie es erneut.",
+          });
+          return;
+        }
         const result = data as { batch_id?: string | null; affected?: number; skipped?: number } | null;
         if (result?.batch_id) batches.push(result.batch_id);
         affected += result?.affected ?? 0;
@@ -261,7 +282,20 @@ export function TaskStafetteWorkspace({ userId, tenantId, tasks, profiles, onRel
 
   const nudge = async (task: MyWorkTask, note: string) => {
     const { error } = await supabase.rpc("nudge_task", { _task_id: task.id, _note: note || undefined });
-    if (error) { notify.error(error.message.includes("bereits") ? "Heute schon angestupst" : "Anstupsen fehlgeschlagen"); return; }
+    if (error) {
+      if (error.message.includes("bereits")) {
+        notify.info("Heute schon angestupst", {
+          description: "Die Person wurde heute bereits erinnert. Versuchen Sie es morgen erneut.",
+        });
+      } else {
+        notify.actionError("Aufgabe anstupsen", {
+          error,
+          impact: "Die Erinnerung wurde nicht gesendet.",
+          nextStep: "Laden Sie die Ansicht neu und versuchen Sie es erneut.",
+        });
+      }
+      return;
+    }
     notify.success("Angestupst");
     void onReload();
   };
@@ -269,7 +303,14 @@ export function TaskStafetteWorkspace({ userId, tenantId, tasks, profiles, onRel
     // Der RPC nimmt eine optionale Notiz; die Datenbank behandelt NULL und
     // „nicht übergeben“ gleich, der Typ kennt nur string | undefined.
     const { error } = await supabase.rpc("escalate_task", { _task_id: taskId, _note: note || undefined });
-    if (error) { notify.error("Eskalation fehlgeschlagen", { description: error.message }); return; }
+    if (error) {
+      notify.actionError("Aufgabe eskalieren", {
+        error,
+        impact: "Die Büroleitung wurde nicht informiert.",
+        nextStep: "Laden Sie die Ansicht neu und versuchen Sie es erneut.",
+      });
+      return;
+    }
     notify.success("Büroleitung informiert");
     void onReload();
   };
@@ -396,7 +437,12 @@ export function TaskStafetteWorkspace({ userId, tenantId, tasks, profiles, onRel
                 onSave={async (p) => { await save(selected, p); }}
                 onComplete={async () => {
                   const evts = stafetteEvents(selected, { ...selected, status: "completed" }, { actorName: nameOf(userId) });
-                  await supabase.from("tasks").update({ timeline: [...parseTaskTimeline(selected.timeline), ...evts] as unknown as Json }).eq("id", selected.id);
+                  const { error } = await supabase.from("tasks").update({ timeline: [...parseTaskTimeline(selected.timeline), ...evts] as unknown as Json }).eq("id", selected.id);
+                  if (error) {
+                    notify.warning("Abschluss gespeichert, Verlaufseintrag fehlt", {
+                      description: "Die Aufgabe wurde abgeschlossen, der Verlaufseintrag fehlt aber. Öffnen Sie die Aufgabe erneut, um den Eintrag zu ergänzen.",
+                    });
+                  }
                   await onComplete(selected.id);
                 }}
                 onDecision={() => onDecision(selected.id)}
