@@ -331,7 +331,11 @@ export const startToastProgress = (message: string, opts: ToastOptions = {}): To
       contextStillCurrent()
         ? show("error", nextMessage ?? currentMessage, completionOptions(extra))
         : -1,
-    dismiss: () => dismissToast(id),
+    // Auch ein verspätetes Aufräumen darf keinen Hinweis des neuen Kontexts
+    // treffen, der dieselbe ausdrückliche Kennung verwendet.
+    dismiss: () => {
+      if (contextStillCurrent()) dismissToast(id);
+    },
   };
 };
 

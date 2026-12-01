@@ -746,6 +746,50 @@ describe("Gerenderte Toasts", () => {
     expect(document.querySelector('[data-sonner-toast].toast-severity-success')).not.toBeNull();
   });
 
+  it("verwirft Zwischenstand und Abschluss nach einem Mandantenwechsel", async () => {
+    renderToaster();
+    let oldTask!: ReturnType<typeof notify.progress>;
+
+    await act(async () => {
+      setToastContextIdentity({ userId: "user-a", tenantId: "tenant-1" });
+      oldTask = notify.progress("Export läuft", { id: "progress-context", progress: 20 });
+    });
+    await waitFor(() => expect(screen.getByText("Export läuft")).toBeInTheDocument());
+
+    await act(async () => {
+      // Der Provider setzt den neuen Kontext vor dem Aufräum-Effekt.
+      setToastContextIdentity({ userId: "user-a", tenantId: "tenant-2" });
+      clearToastContext({ userId: "user-a", tenantId: "tenant-2" });
+    });
+
+    await act(async () => {
+      oldTask.update({ description: "PDF wird erzeugt", progress: 80 });
+      oldTask.success("Export abgeschlossen");
+    });
+
+    expect(screen.queryByText("PDF wird erzeugt")).not.toBeInTheDocument();
+    expect(screen.queryByText("Export abgeschlossen")).not.toBeInTheDocument();
+    await waitFor(() => expect(visibleToasts().length).toBe(0));
+
+    // Ein neuer Vorgang darf dieselbe Kennung verwenden; das verspätete
+    // Aufräumen des alten Vorgangs schließt ihn nicht.
+    let newTask!: ReturnType<typeof notify.progress>;
+    await act(async () => {
+      newTask = notify.progress("Neuer Export läuft", { id: "progress-context", progress: 10 });
+    });
+    await waitFor(() => expect(screen.getByText("Neuer Export läuft")).toBeInTheDocument());
+
+    await act(async () => {
+      oldTask.dismiss();
+    });
+    expect(screen.getByText("Neuer Export läuft")).toBeInTheDocument();
+
+    await act(async () => {
+      newTask.success("Neuer Export abgeschlossen");
+    });
+    await waitFor(() => expect(screen.getByText("Neuer Export abgeschlossen")).toBeInTheDocument());
+  });
+
   it("wandelt eine laufende Meldung in eine Fehlermeldung um", async () => {
     renderToaster();
     let task!: ReturnType<typeof notify.progress>;
