@@ -3,6 +3,7 @@ import { toast as sonnerToast, type Action, type ExternalToast } from "sonner";
 
 import { ToastCategoryHeading } from "@/features/notifications/ToastCategoryHeading";
 import { ToastProgress, normalizeToastProgress } from "@/features/notifications/ToastProgress";
+import { ToastQuickActions, type ToastQuickAction } from "@/features/notifications/ToastQuickActions";
 import {
   NOTIFICATION_CATEGORY_META,
   toastCategoryClassName,
@@ -93,6 +94,14 @@ export type ToastOptions = ExternalToast & {
    * bleiben muss. Normale Erfolge werden in diesem Kontext zurückgehalten.
    */
   allowWhileEditing?: boolean;
+  /**
+   * Höchstens zwei unmittelbar ausführbare Aktionen (z. B. „Erledigt“ und
+   * „Gesehen“). Sie erscheinen als kompakte Schaltflächenzeile in derselben
+   * Karte; bei vertraulichem Inhalt entfallen sie wie der Inhalt selbst.
+   */
+  quickActions?: ToastQuickAction[];
+  /** Wird nach erfolgreicher Sofort-Aktion aufgerufen (z. B. als gelesen führen). */
+  onQuickActionSettled?: (action: ToastQuickAction) => void;
 };
 
 const toastFns: Record<ToastKind, (message: React.ReactNode, data?: ExternalToast) => string | number> = {
@@ -110,7 +119,10 @@ const show = (
   options?: ToastOptions,
   forcedSeverity?: ToastSeverity,
 ): string | number => {
-  const { category, persistent, priority, sensitive, progress: rawProgress, allowWhileEditing, ...rest } = options ?? {};
+  const {
+    category, persistent, priority, sensitive, progress: rawProgress, allowWhileEditing,
+    quickActions: rawQuickActions, onQuickActionSettled, ...rest
+  } = options ?? {};
   // Ruhiger Kontext: ungespeicherte Änderungen im Editor oder Dialog halten
   // normale Erfolge zurück. Fehler, Konflikte, Warnungen und Dringendes sind
   // eigene Toast-Arten und bleiben davon unberührt.
@@ -141,7 +153,7 @@ const show = (
           severity,
           message: messageText,
           description: descriptionText,
-          hasAction: Boolean(action),
+          hasAction: Boolean(action) || (rawQuickActions?.length ?? 0) > 0,
           persistent: persistent === true,
           priority,
         });
@@ -175,14 +187,21 @@ const show = (
   // Balken erscheint nur mit einem gültigen Prozentwert; der Statustext steht
   // in Titel und Beschreibung und wird über dieselbe Toast-ID aktualisiert.
   const progress = kind === "loading" ? normalizeToastProgress(rawProgress) : undefined;
-  const body = progress === undefined
-    ? displayedBody
-    : createElement(
-        Fragment,
-        null,
-        displayedBody,
-        createElement(ToastProgress, { value: progress }),
-      );
+  // Vertrauliche Hinweise zeigen auch keine Schaltflächen: schon ihre
+  // Beschriftung würde den Vorgang verraten.
+  const quickActions = redacted ? undefined : rawQuickActions;
+  const body = createElement(
+    Fragment,
+    null,
+    displayedBody,
+    progress === undefined ? null : createElement(ToastProgress, { value: progress }),
+    quickActions && quickActions.length > 0
+      ? createElement(ToastQuickActions, {
+          actions: quickActions,
+          onSettled: onQuickActionSettled,
+        })
+      : null,
+  );
 
   const content = severity
     ? createElement(
@@ -266,7 +285,10 @@ export const startToastProgress = (message: string, opts: ToastOptions = {}): To
   // Statustext verfällt, damit keine veraltete Zwischenmeldung stehen bleibt;
   // eine im Abschlussaufruf gesetzte Beschreibung und Dauer bleiben erhalten.
   const completionOptions = (extra?: ToastOptions): ToastOptions => {
-    const { id: _id, progress: _progress, duration: _duration, description: _description, ...baseRest } = base;
+    const {
+      id: _id, progress: _progress, duration: _duration, description: _description,
+      quickActions: _quickActions, onQuickActionSettled: _onQuickActionSettled, ...baseRest
+    } = base;
     // Ein ausdrücklich gestarteter Fortschritt darf seinen Abschluss auch dann
     // zeigen, wenn parallel ein Editor ungespeicherte Änderungen hält.
     return { ...baseRest, ...extra, id, allowWhileEditing: true };

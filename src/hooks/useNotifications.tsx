@@ -43,6 +43,7 @@ import {
   setToastContextIdentity,
   toastContextSnapshot,
 } from '@/features/notifications/toastSession';
+import { planToastQuickActions } from '@/features/notifications/toastQuickActions';
 import {
   deliberateMuteReason,
   isDeliberateMuteReason,
@@ -1034,6 +1035,47 @@ export const useNotifications = () => {
                   return;
                 }
 
+                // Höchstens zwei Sofort-Aktionen für Vorgänge mit eindeutigem
+                // Ausgang; alles Weitere bleibt im Arbeitsbereich.
+                const quickActionPlans = planToastQuickActions(
+                  newNotification.notification_types?.name ?? newNotification.data?.type ?? null,
+                  newNotification.data,
+                );
+                const quickActions = quickActionPlans.map((quickAction) => ({
+                  id: `${newNotification.id}:${quickAction.kind}`,
+                  label: quickAction.label,
+                  description: quickAction.description,
+                  tone: quickAction.tone,
+                  successMessage: quickAction.successMessage,
+                  run: async (): Promise<void> => {
+                    if (quickAction.kind === 'task-complete') {
+                      // Wie im Arbeitsbereich: Die Datenbank-Trigger übernehmen
+                      // Stafette, Wiederholung und Timeline.
+                      const { data: completed, error } = await supabase
+                        .from('tasks')
+                        .update({ status: 'completed', progress: 100 })
+                        .eq('id', quickAction.targetId)
+                        .eq('tenant_id', tenantId)
+                        .select('id')
+                        .maybeSingle();
+                      if (error) throw error;
+                      if (!completed) throw new Error('Aufgabe nicht gefunden');
+                      return;
+                    }
+                    if (quickAction.kind === 'task-seen') {
+                      const { error } = await supabase.rpc('ack_task_nudge', {
+                        _task_id: quickAction.targetId,
+                      });
+                      if (error) throw error;
+                      return;
+                    }
+                    const { error } = await supabase.rpc('acknowledge_meeting_protocol', {
+                      p_meeting_id: quickAction.targetId,
+                    });
+                    if (error) throw error;
+                  },
+                }));
+
                 const notificationToast = {
                   id: plan.id,
                   description: plan.description,
@@ -1047,6 +1089,14 @@ export const useNotifications = () => {
                   // zum selben Eintrag in der Benachrichtigungszentrale.
                   action: plan.action,
                   cancel: plan.cancel,
+                  // Nur bei echten Treffern; vertrauliche Hinweise blenden sie aus.
+                  quickActions: quickActions.length > 0 ? quickActions : undefined,
+                  onQuickActionSettled: () => {
+                    // Ausgeführt heißt gelesen: Der Vorgang braucht keinen
+                    // zweiten Weg über die Zentrale.
+                    void markAsRead(newNotification.id);
+                    void loadNotifications();
+                  },
                 };
                 if (plan.urgent) {
                   notify.urgent(plan.title, notificationToast);

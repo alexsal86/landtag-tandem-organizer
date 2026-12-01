@@ -6905,6 +6905,10 @@
             "source": "src/features/cases/files/hooks/useCaseFileDetails.tsx"
           },
           {
+            "value": "completed",
+            "source": "src/hooks/useNotifications.tsx"
+          },
+          {
             "value": "todo",
             "source": "src/features/tasks/components/TaskArchiveModal.tsx"
           }

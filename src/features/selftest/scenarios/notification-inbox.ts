@@ -53,6 +53,9 @@ import {
   type PushHandoverPayload,
 } from "@/features/notifications/pushHandover";
 import { resolveActionOutcome } from "@/features/notifications/actionOutcome";
+import {
+  MAX_TOAST_QUICK_ACTIONS, planToastQuickActions,
+} from "@/features/notifications/toastQuickActions";
 import type { Notification } from "@/hooks/useNotifications";
 
 const tag = (run: string, label: string) => `${SELFTEST_PREFIX} ${label} (${run})`;
@@ -636,6 +639,36 @@ export const notificationInboxScenario: TestScenario = {
           message: ok
             ? "Eine geöffnete App unterdrückt keinen Systemhinweis: Nur die tatsächliche Übernahme als Toast oder ein bewusstes Zurückhalten aus persönlichen Einstellungen lässt den Push aus; sonst zeigt der Service Worker die Meldung, und ein bereits gezeigter Systemhinweis spart den doppelten Toast. Dringendes wird nie bewusst zurückgehalten."
             : "Das Zusammenspiel von Push und Toast weicht von der Vereinbarung ab.",
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "toast-quick-action-rules", label: "Sofort-Aktionen: höchstens zwei, nur mit eindeutigem Ausgang", kind: "logic",
+      run: async () => {
+        const task = planToastQuickActions("task_due", { task_id: "task-1" });
+        const protocol = planToastQuickActions("employee_protocol_requested", { meeting_id: "meeting-1" });
+        const checks = {
+          taskReminderOffersCompleteAndSeen: task.length === 2
+            && task[0].kind === "task-complete"
+            && task[1].kind === "task-seen",
+          actionsCarryTheirTarget: task.every((action) => action.targetId === "task-1")
+            && protocol[0]?.targetId === "meeting-1",
+          atMostTwoActions: task.length <= MAX_TOAST_QUICK_ACTIONS
+            && protocol.length <= MAX_TOAST_QUICK_ACTIONS,
+          missingTargetOffersNothing: planToastQuickActions("task_due", {}).length === 0
+            && planToastQuickActions("employee_protocol_requested", {}).length === 0,
+          protocolOnlyConfirmsWithoutObjection: protocol.length === 1
+            && protocol[0].kind === "protocol-acknowledge",
+          decisionsStayInWorkspace: planToastQuickActions("task_decision_request", { decision_id: "d-1" }).length === 0,
+          unknownTypesStayQuiet: planToastQuickActions("case_item_comment", { case_item_id: "c-1" }).length === 0,
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return {
+          ok,
+          message: ok
+            ? "Toasts bieten höchstens zwei unmittelbar ausführbare Aktionen, nur für Vorgänge mit eindeutigem Ausgang: Aufgaben-Erinnerungen schließen ab oder bestätigen die Erinnerung, Protokollanfragen bestätigen ohne Einspruch; alles andere bleibt beim Öffnen des Arbeitsbereichs."
+            : "Die Sofort-Aktionen im Toast weichen von der Vereinbarung ab.",
           details: checks,
         };
       },

@@ -2765,6 +2765,10 @@
               "label": "Push und Toast: Übernahme statt offener App"
             },
             {
+              "id": "toast-quick-action-rules",
+              "label": "Sofort-Aktionen: höchstens zwei, nur mit eindeutigem Ausgang"
+            },
+            {
               "id": "toast-action-outcome-rules",
               "label": "Eine Aktion, eine Meldung: Erfolg oder benannte Lücken"
             },
