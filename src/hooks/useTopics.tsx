@@ -91,9 +91,11 @@ export const useTopics = () => {
       return data;
     } catch (error: unknown) {
       debugConsole.error('Error creating topic:', error);
-      notify.error("Fehler", { 
-        description: error instanceof Error ? error.message : "Thema konnte nicht erstellt werden."
-});
+      notify.actionError("Thema erstellen", {
+        error,
+        impact: "Das Thema wurde nicht angelegt.",
+        nextStep: "Prüfen Sie Name und Farbe und versuchen Sie es erneut.",
+      });
       return null;
     }
   };
@@ -114,9 +116,11 @@ export const useTopics = () => {
       return data;
     } catch (error: unknown) {
       debugConsole.error('Error updating topic:', error);
-      notify.error("Fehler", { 
-        description: error instanceof Error ? error.message : "Thema konnte nicht aktualisiert werden."
-});
+      notify.actionError("Thema aktualisieren", {
+        error,
+        impact: "Die Änderung wurde nicht gespeichert.",
+        nextStep: "Laden Sie die Themen neu und versuchen Sie es erneut.",
+      });
       return null;
     }
   };
@@ -135,9 +139,11 @@ export const useTopics = () => {
       return true;
     } catch (error: unknown) {
       debugConsole.error('Error deleting topic:', error);
-      notify.error("Fehler", { 
-        description: error instanceof Error ? error.message : "Thema konnte nicht gelöscht werden."
-});
+      notify.actionError("Thema löschen", {
+        error,
+        impact: "Das Thema bleibt bestehen.",
+        nextStep: "Laden Sie die Themen neu und versuchen Sie es erneut.",
+      });
       return false;
     }
   };
@@ -171,7 +177,11 @@ export const useTopics = () => {
       ...(module ? { p_module: module } : {}),
     });
     if (error || !data) {
-      notify.error("Thema konnte nicht angelegt werden", { description: error?.message });
+      notify.actionError("Thema anlegen", {
+        error,
+        impact: "Das Thema wurde nicht angelegt.",
+        nextStep: "Prüfen Sie die Bezeichnung und versuchen Sie es erneut.",
+      });
       return null;
     }
     await fetchTopics();
@@ -182,7 +192,11 @@ export const useTopics = () => {
   const mergeTopics = async (sourceId: string, targetId: string) => {
     const { error } = await supabase.rpc('merge_topics', { p_source: sourceId, p_target: targetId });
     if (error) {
-      notify.error("Zusammenführen fehlgeschlagen", { description: error.message });
+      notify.actionError("Themen zusammenführen", {
+        error,
+        impact: "Die Themen wurden nicht zusammengeführt und bleiben getrennt.",
+        nextStep: "Laden Sie die Themen neu und versuchen Sie es erneut.",
+      });
       return false;
     }
     notify.success("Themen zusammengeführt");

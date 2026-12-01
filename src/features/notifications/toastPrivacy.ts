@@ -43,6 +43,18 @@ let activeContext: ToastPrivacyContext = { windowFocused: true, fullscreen: fals
 const sensitiveToastIds = new Set<string | number>();
 const MAX_REMEMBERED_SENSITIVE_TOASTS = 100;
 
+/**
+ * Bleibt eine Kennung vertraulich? Nachträgliche Aktualisierungen derselben
+ * Meldung (Fortschritt, Abschluss, Fehler) dürfen den Schutz nicht aufheben,
+ * nur weil der Aufrufer das Merkmal nicht erneut mitschickt.
+ */
+export const isSensitiveToastId = (id: string | number): boolean => sensitiveToastIds.has(id);
+
+/** Gibt die Kennung nach dem Schließen frei. */
+export const forgetSensitiveToastId = (id: string | number): void => {
+  sensitiveToastIds.delete(id);
+};
+
 export const rememberSensitiveToastId = (id: string | number): void => {
   if (sensitiveToastIds.size >= MAX_REMEMBERED_SENSITIVE_TOASTS) {
     const oldest = sensitiveToastIds.values().next().value;
@@ -97,3 +109,29 @@ export const shouldRedactToast = ({
 
 /** Neutrale Beschreibung ersetzt jeden Auszug; bewusst ohne Details. */
 export const REDACTED_TOAST_DESCRIPTION = "Details stehen in der Benachrichtigungszentrale.";
+
+export interface ToastShortcutLike {
+  key?: string;
+  code?: string;
+  ctrlKey?: boolean;
+  metaKey?: boolean;
+  altKey?: boolean;
+  shiftKey?: boolean;
+  repeat?: boolean;
+  isComposing?: boolean;
+  defaultPrevented?: boolean;
+}
+
+/**
+ * Tastenkürzel für den manuellen Präsentationsschutz: Strg/Cmd + Alt + P.
+ * Es funktioniert auf jeder Seite und in Eingabefeldern, weil eine
+ * Bildschirmfreigabe keine Zeit für Navigation lässt.
+ */
+export const isPresentationShieldShortcut = (event: ToastShortcutLike): boolean =>
+  !event.defaultPrevented &&
+  event.repeat !== true &&
+  event.isComposing !== true &&
+  !event.shiftKey &&
+  (event.metaKey === true || event.ctrlKey === true) &&
+  event.altKey === true &&
+  (event.code === "KeyP" || (event.key ?? "").toLowerCase() === "p");

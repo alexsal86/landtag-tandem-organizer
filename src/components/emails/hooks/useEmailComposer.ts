@@ -242,8 +242,11 @@ export function useEmailComposer() {
 });
     } catch (error: unknown) {
       debugConsole.error("Error loading press release for email:", error);
-      notify.error("Fehler", { description: "Pressemitteilung konnte nicht geladen werden."
-});
+      notify.actionError("Pressemitteilung laden", {
+        error,
+        impact: "Die Pressemitteilung wurde nicht in die E-Mail übernommen.",
+        nextStep: "Laden Sie die Pressemitteilung erneut und versuchen Sie es noch einmal.",
+      });
     }
   };
 
@@ -351,8 +354,11 @@ export function useEmailComposer() {
 });
       fetchEmailTemplates();
     } catch (error: unknown) {
-      notify.error("Fehler beim Speichern", { description: error instanceof Error ? error.message : String(error)
-});
+      notify.actionError("Als Vorlage speichern", {
+        error,
+        impact: "Die Vorlage wurde nicht angelegt; Betreff und Nachricht bleiben im Editor.",
+        nextStep: "Prüfen Sie die Eingaben und versuchen Sie es erneut.",
+      });
     }
   };
 
@@ -424,6 +430,7 @@ export function useEmailComposer() {
 }); return; }
 
     setLoading(true);
+    let sendProgress: ReturnType<typeof notify.progress> | null = null;
     try {
       const toR = getRecipientsByType("to");
       const ccR = getRecipientsByType("cc");
@@ -460,14 +467,23 @@ export function useEmailComposer() {
         notify.success("E-Mail geplant", { description: `E-Mail wird am ${format(scheduledFor, "dd.MM.yyyy 'um' HH:mm", { locale: de })} versendet.` 
 });
       } else {
+        sendProgress = notify.progress("E-Mails werden versendet", {
+          category: "messages",
+          description: "Empfänger werden geprüft",
+          progress: 10,
+        });
+        sendProgress.update({ description: "E-Mails werden an den Versand übergeben", progress: 45 });
         const { data, error } = await supabase.functions.invoke("send-document-email", { body: emailData });
         if (error) throw error;
+        sendProgress.update({ description: "Versand wird bestätigt", progress: 85 });
         if (data.failed > 0) {
-          notify.error("Teilweise versendet", { description: `${data.sent} von ${data.total} E-Mails erfolgreich versendet. ${data.failed} fehlgeschlagen.`
-});
+          sendProgress.error("Teilweise versendet", {
+            description: `${data.sent} von ${data.total} E-Mails erfolgreich versendet. ${data.failed} fehlgeschlagen.`,
+          });
         } else {
-          notify.success("E-Mails versendet", { description: `${data.sent} von ${data.total} E-Mails erfolgreich versendet.` 
-});
+          sendProgress.success("E-Mails versendet", {
+            description: `${data.sent} von ${data.total} E-Mails erfolgreich versendet.`,
+          });
         }
         if (pressReleaseId && user) {
           await supabase.from("press_releases").update({ email_sent_at: new Date().toISOString(), email_sent_by: user.id }).eq("id", pressReleaseId);
@@ -478,8 +494,17 @@ export function useEmailComposer() {
       setSubject(""); setBodyHtml(""); setReplyTo(""); setIsScheduled(false); setScheduledFor(undefined); setRecipients([]); setSelectedDocuments([]);
     } catch (error: unknown) {
       debugConsole.error("Error sending emails:", error);
-      notify.error("Fehler beim Versenden", { description: error instanceof Error ? error.message : String(error)
-});
+      if (sendProgress) {
+        sendProgress.error("E-Mails senden fehlgeschlagen", {
+          description: "Der Versand wurde nicht abgeschlossen. Prüfen Sie den E-Mail-Verlauf, bevor Sie erneut senden.",
+        });
+      } else {
+        notify.actionError("E-Mails senden", {
+          error,
+          impact: "Der Versand wurde nicht abgeschlossen; prüfen Sie den E-Mail-Verlauf, bevor Sie erneut senden.",
+          nextStep: "Prüfen Sie die Verbindung und den E-Mail-Verlauf.",
+        });
+      }
     } finally {
       setLoading(false);
     }

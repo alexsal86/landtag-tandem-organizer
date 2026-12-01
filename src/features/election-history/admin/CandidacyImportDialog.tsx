@@ -62,6 +62,11 @@ export function CandidacyImportDialog({ open, onOpenChange, data, periodId, onIm
   const importRows = async () => {
     if (importing || !rows.length || errorCount || (sourceUrl && !/^https:\/\/[^\s]+$/.test(sourceUrl))) return;
     setImporting(true); setError('');
+    const progress = notify.progress("Kandidaturen werden importiert", {
+      category: "system",
+      description: `${rows.length} Zeilen werden gespeichert`,
+      progress: 15,
+    });
     try {
       const entries = rows.map(row => ({
         person_id: assignments[row.line] || null,
@@ -79,10 +84,18 @@ export function CandidacyImportDialog({ open, onOpenChange, data, periodId, onIm
         period: periodId, import_source_url: sourceUrl, entries,
       });
       if (rpcError) throw rpcError;
+      progress.update({ description: "Wahlperiode wird aktualisiert", progress: 75 });
       await onImported();
-      notify.success(`${imported ?? rows.length} Kandidaturen importiert`);
+      progress.success(`${imported ?? rows.length} Kandidaturen importiert`, {
+        description: "Die Kandidaturen und Ergebnisse sind in der Wahlperiode gespeichert.",
+      });
       reset(); onOpenChange(false);
-    } catch (failure) { setError(historyError(failure)); }
+    } catch (failure) {
+      progress.error("Kandidatur-Import fehlgeschlagen", {
+        description: "Es wurden keine Kandidaturen gespeichert. Prüfen Sie die markierten Zeilen und versuchen Sie es erneut.",
+      });
+      setError(historyError(failure));
+    }
     finally { setImporting(false); }
   };
 

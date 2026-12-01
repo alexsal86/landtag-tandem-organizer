@@ -33,6 +33,7 @@ import { ContactEditForm } from "@/features/contacts/components/ContactEditForm"
 import { TopicDisplay } from "@/components/topics/TopicSelector";
 import { useEntityTopics } from "@/features/topics/useEntityTopics";
 import { notify } from "@/lib/notify";
+import { InlineActionFeedback, useInlineActionFeedback } from "@/components/ui/inline-action-feedback";
 
 interface ContactRow {
   id: string;
@@ -274,14 +275,14 @@ export function ContactDetailSheet({ contactId, isOpen, onClose, onContactUpdate
     return () => { cancelled = true; };
   }, [contactId, isOpen, toast]);
 
-  const handleCopy = useCallback(async (value: string, label: string) => {
+  const handleCopy = useCallback(async (value: string, _label: string): Promise<boolean> => {
     try {
       await navigator.clipboard.writeText(value);
-      notify.success("Kopiert", { description: `${label} wurde in die Zwischenablage kopiert.` 
-});
+      return true;
     } catch {
       notify.error("Fehler", { description: "Kopieren nicht möglich."
 });
+      return false;
     }
   }, [toast]);
 
@@ -700,10 +701,12 @@ function formatActivityType(type: string): string {
 interface ContactDataRowProps {
   icon: ComponentType<{ className?: string }>;
   value: string;
-  onCopy: () => void;
+  onCopy: () => Promise<boolean>;
 }
 
 function ContactDataRow({ icon: Icon, value, onCopy }: ContactDataRowProps) {
+  const { message, show } = useInlineActionFeedback();
+  const copy = async () => { if (await onCopy()) show("Kopiert"); };
   return (
     <div className="group flex items-center gap-2.5 px-3 py-2 rounded-md border border-border bg-background hover:bg-muted/40 transition-colors">
       <Icon className="h-4 w-4 text-muted-foreground shrink-0" />
@@ -711,11 +714,12 @@ function ContactDataRow({ icon: Icon, value, onCopy }: ContactDataRowProps) {
       <Button
         variant="ghost"
         size="sm"
-        onClick={onCopy}
+        onClick={copy}
         className="h-7 px-2 text-caption opacity-0 group-hover:opacity-100 transition-opacity"
       >
         <Copy className="h-3 w-3 mr-1" /> Kopieren
       </Button>
+      <InlineActionFeedback message={message} />
     </div>
   );
 }

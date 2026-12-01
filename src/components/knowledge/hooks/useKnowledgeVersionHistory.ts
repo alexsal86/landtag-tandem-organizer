@@ -64,11 +64,16 @@ export function useKnowledgeVersionHistory(documentId: string | undefined) {
     }
   }, [documentId, user, toast]);
 
+  /**
+   * Legt eine Version an und meldet, ob es geklappt hat. Der Aufrufer fasst
+   * das Ergebnis mit dem eigentlichen Speichern zu einer Rückmeldung zusammen,
+   * statt einen zweiten Toast zu öffnen.
+   */
   const createVersion = useCallback(async (
     doc: { id: string; title: string; content: string | null; content_html?: string | null; tenant_id?: string },
     changeSummary?: string,
-  ) => {
-    if (!user || !doc.tenant_id) return;
+  ): Promise<boolean> => {
+    if (!user || !doc.tenant_id) return false;
 
     try {
       // Get next version number
@@ -94,8 +99,10 @@ export function useKnowledgeVersionHistory(documentId: string | undefined) {
       });
 
       if (error) throw error;
+      return true;
     } catch (err) {
       debugConsole.error('Error creating version:', err);
+      return false;
     }
   }, [user]);
 

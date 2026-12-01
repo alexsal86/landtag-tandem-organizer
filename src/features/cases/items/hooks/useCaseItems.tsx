@@ -181,9 +181,11 @@ export const useCaseItems = () => {
       setCaseItems(((data ?? []) as CaseItemRow[]).map((row) => normalizeCaseItem(row)).sort(caseItemComparator));
     } catch (error) {
       debugConsole.error("Error fetching case items:", error);
-      notify.error("Fehler", {
-        description: "Vorgänge konnten nicht geladen werden."
-});
+      notify.actionError("Vorgänge laden", {
+        error,
+        impact: "Die Vorgangsliste bleibt möglicherweise unvollständig.",
+        nextStep: "Laden Sie die Ansicht neu.",
+      });
     } finally {
       setLoading(false);
     }
@@ -217,8 +219,10 @@ export const useCaseItems = () => {
       return true;
     } catch (error) {
       debugConsole.error("Error setting case item topics:", error);
-      notify.error("Themen konnten nicht gespeichert werden", {
-        description: error instanceof Error ? error.message : undefined,
+      notify.actionError("Themen speichern", {
+        error,
+        impact: "Die Themenzuordnung bleibt unverändert.",
+        nextStep: "Laden Sie den Vorgang neu und versuchen Sie es erneut.",
       });
       return false;
     }
@@ -306,15 +310,11 @@ export const useCaseItems = () => {
       return { id: caseItemId } as unknown as CaseItem;
     } catch (error: unknown) {
       debugConsole.error("Error creating case item:", error);
-      let detail = "Unbekannter Fehler";
-      if (error instanceof Error) {
-        detail = error.message;
-      } else if (error && typeof error === "object" && "message" in error) {
-        detail = String((error as { message?: unknown }).message ?? detail);
-      }
-      notify.error("Fehler beim Erstellen", {
-        description: detail
-});
+      notify.actionError("Vorgang erstellen", {
+        error,
+        impact: "Der Vorgang wurde nicht angelegt.",
+        nextStep: "Prüfen Sie die Pflichtfelder und versuchen Sie es erneut.",
+      });
       return null;
     }
   };
@@ -380,9 +380,11 @@ export const useCaseItems = () => {
       return true;
     } catch (error) {
       debugConsole.error("Error updating case item:", error);
-      notify.error("Fehler", {
-        description: "Vorgang konnte nicht aktualisiert werden."
-});
+      notify.actionError("Vorgang aktualisieren", {
+        error,
+        impact: "Die Änderung wurde nicht gespeichert.",
+        nextStep: "Laden Sie den Vorgang neu und versuchen Sie es erneut.",
+      });
       return false;
     }
   };
@@ -402,9 +404,11 @@ export const useCaseItems = () => {
       return true;
     } catch (error) {
       debugConsole.error("Error deleting case item:", error);
-      notify.error("Fehler", {
-        description: error instanceof Error ? error.message : "Vorgang konnte nicht gelöscht werden."
-});
+      notify.actionError("Vorgang löschen", {
+        error,
+        impact: "Der Vorgang bleibt erhalten.",
+        nextStep: "Laden Sie die Vorgangsliste neu und versuchen Sie es erneut.",
+      });
       return false;
     }
   };
@@ -453,9 +457,11 @@ export const useCaseItems = () => {
       return interaction as unknown as CaseItemInteraction;
     } catch (error) {
       debugConsole.error("Error creating case item interaction:", error);
-      notify.error("Fehler", {
-        description: "Interaktion konnte nicht gespeichert werden."
-});
+      notify.actionError("Interaktion speichern", {
+        error,
+        impact: "Der Verlaufseintrag wurde nicht gespeichert.",
+        nextStep: "Laden Sie den Vorgang neu und versuchen Sie es erneut.",
+      });
       return null;
     }
   };
@@ -476,9 +482,11 @@ export const useCaseItems = () => {
         return (data ?? []) as unknown as CaseItemInteraction[];
       } catch (error) {
         debugConsole.error("Error fetching case item interactions:", error);
-        notify.error("Fehler", {
-          description: "Interaktionen konnten nicht geladen werden."
-});
+        notify.actionError("Interaktionen laden", {
+          error,
+          impact: "Der Verlauf bleibt möglicherweise unvollständig.",
+          nextStep: "Laden Sie den Vorgang neu.",
+        });
         return [];
       }
     },

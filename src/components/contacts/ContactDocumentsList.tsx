@@ -7,6 +7,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { useContactDocuments } from "@/hooks/useContactDocuments";
 import { downloadDocument } from "./utils/downloadDocument";
 import { notify } from "@/lib/notify";
+import { InlineActionFeedback, useInlineActionFeedback } from "@/components/ui/inline-action-feedback";
 
 interface ContactDocumentsListProps {
   contactId: string;
@@ -20,6 +21,8 @@ interface ContactDocumentsListProps {
 
 export function ContactDocumentsList({ contactId, contactTags = [], documentCount }: ContactDocumentsListProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [downloadedId, setDownloadedId] = useState<string | null>(null);
+  const { message: downloadFeedback, show: showDownloadFeedback } = useInlineActionFeedback();
   const { directDocuments, taggedDocuments, loading } = useContactDocuments(contactId, contactTags);
 
   const handleDownload = async (filePath: string, fileName: string) => {
@@ -27,9 +30,8 @@ export function ContactDocumentsList({ contactId, contactTags = [], documentCoun
       filePath,
       fileName,
       onSuccess: () => {
-        notify.success("Download erfolgreich", {
-          description: `${fileName} wurde heruntergeladen.`
-});
+        setDownloadedId(fileName);
+        showDownloadFeedback("Download gestartet");
       },
       onError: (error) => {
         notify.error("Download-Fehler", {
@@ -104,6 +106,7 @@ export function ContactDocumentsList({ contactId, contactTags = [], documentCoun
                       >
                         <Download className="h-3 w-3" />
                       </Button>
+                      <InlineActionFeedback message={downloadedId === doc.file_name ? downloadFeedback : null} />
                     </div>
                   ))}
                 </div>
@@ -134,6 +137,7 @@ export function ContactDocumentsList({ contactId, contactTags = [], documentCoun
                       >
                         <Download className="h-3 w-3" />
                       </Button>
+                      <InlineActionFeedback message={downloadedId === doc.file_name ? downloadFeedback : null} />
                     </div>
                   ))}
                 </div>

@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { debugConsole } from '@/utils/debugConsole';
 import { Users, Copy, Eye, EyeOff } from "lucide-react";
 import { notify } from "@/lib/notify";
+import { InlineActionFeedback, useInlineActionFeedback } from "@/components/ui/inline-action-feedback";
 
 interface DemoUser {
   email: string;
@@ -19,6 +20,8 @@ export const CreateDemoUsers = () => {
   const [isCreating, setIsCreating] = useState(false);
   const [createdUsers, setCreatedUsers] = useState<DemoUser[]>([]);
   const [showPasswords, setShowPasswords] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const { message: copyFeedback, show: showCopyFeedback } = useInlineActionFeedback();
 
   const createDemoUsers = async () => {
     setIsCreating(true);
@@ -45,9 +48,14 @@ export const CreateDemoUsers = () => {
     }
   };
 
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text);
-    notify.success('In Zwischenablage kopiert');
+  const copyToClipboard = async (text: string, key: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      showCopyFeedback('Kopiert');
+    } catch {
+      notify.error('Kopieren fehlgeschlagen', { description: 'Der Wert konnte nicht kopiert werden.' });
+    }
   };
 
   const copyAllCredentials = () => {
@@ -55,7 +63,7 @@ export const CreateDemoUsers = () => {
       `${user.displayName} (${user.role})\nE-Mail: ${user.email}\nPasswort: ${user.password}\n`
     ).join('\n');
     
-    copyToClipboard(credentials);
+    void copyToClipboard(credentials, "all");
   };
 
   return (
@@ -116,6 +124,7 @@ export const CreateDemoUsers = () => {
                   <Copy className="h-4 w-4" />
                   Alle kopieren
                 </Button>
+                <InlineActionFeedback message={copiedKey === "all" ? copyFeedback : null} />
               </div>
             </div>
             
@@ -136,11 +145,12 @@ export const CreateDemoUsers = () => {
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => copyToClipboard(user.email)}
+                          onClick={() => void copyToClipboard(user.email, `${index}-email`)}
                           className="h-6 w-6 p-0"
                         >
                           <Copy className="h-3 w-3" />
                         </Button>
+                        <InlineActionFeedback message={copiedKey === `${index}-email` ? copyFeedback : null} />
                       </div>
                     </div>
                     <div className="flex items-center justify-between">
@@ -152,11 +162,12 @@ export const CreateDemoUsers = () => {
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => copyToClipboard(user.password)}
+                          onClick={() => void copyToClipboard(user.password, `${index}-password`)}
                           className="h-6 w-6 p-0"
                         >
                           <Copy className="h-3 w-3" />
                         </Button>
+                        <InlineActionFeedback message={copiedKey === `${index}-password` ? copyFeedback : null} />
                       </div>
                     </div>
                   </CardContent>

@@ -50,7 +50,11 @@ export function useCreateDossierSourceWatcher() {
       qc.invalidateQueries({ queryKey: ["dossier-source-watchers"] });
       notify.success("Quelle hinzugefügt");
     },
-    onError: (error) => notify.error(`Fehler: ${error.message}`),
+    onError: (error) => notify.actionError("Quelle hinzufügen", {
+      error,
+      impact: "Die Quelle wurde nicht gespeichert und wird nicht beobachtet.",
+      nextStep: "Prüfen Sie die URL und versuchen Sie es erneut.",
+    }),
   });
 }
 
@@ -66,7 +70,11 @@ export function useDeleteDossierSourceWatcher() {
       qc.invalidateQueries({ queryKey: ["dossier-source-watchers"] });
       notify.success("Quelle entfernt");
     },
-    onError: (error) => notify.error(`Fehler: ${error.message}`),
+    onError: (error) => notify.actionError("Quelle entfernen", {
+      error,
+      impact: "Die Quelle bleibt bestehen und wird weiter beobachtet.",
+      nextStep: "Laden Sie die Quellen neu und versuchen Sie es erneut.",
+    }),
   });
 }
 
@@ -86,6 +94,10 @@ export function useRunDossierSourceSync() {
       qc.invalidateQueries({ queryKey: ["dossier-entry-counts"] });
       notify.success(`Sync abgeschlossen: ${data.inserted} neu, ${data.skipped} übersprungen`);
     },
-    onError: (error) => notify.error(`Sync fehlgeschlagen: ${error.message}`),
+    onError: (error) => notify.actionError("Externe Quellen prüfen", {
+      error,
+      impact: "Es wurden keine neuen Einträge übernommen.",
+      nextStep: "Prüfen Sie die Quellen und versuchen Sie es erneut.",
+    }),
   });
 }

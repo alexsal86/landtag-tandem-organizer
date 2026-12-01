@@ -1,10 +1,9 @@
 import { supabase } from "@/integrations/supabase/client";
 import { notify } from "@/lib/notify";
-import { getErrorMessage } from "@/utils/errorHandler";
+import { resolveActionOutcome } from "@/features/notifications/actionOutcome";
 import { debugConsole } from "@/utils/debugConsole";
 import { format } from "date-fns";
-import type { RecurrenceData, NewMeetingParticipant, AgendaItem, Meeting, MeetingTemplate, Profile } from "@/components/meetings/types";
-import type { NotificationCategory } from "@/features/notifications/notificationCategories";
+import type { RecurrenceData, NewMeetingParticipant, AgendaItem, Meeting, MeetingTemplate } from "@/components/meetings/types";
 
 interface AuthUser {
   id: string;
@@ -14,26 +13,15 @@ interface Tenant {
   id: string;
 }
 
-interface ToastFn {
-  (opts: {
-    title: string;
-    description: string;
-    variant?: "default" | "destructive";
-    category?: NotificationCategory;
-  }): void;
-}
-
 interface UseMeetingCreateDeps {
   user: AuthUser | null;
   currentTenant: Tenant | null;
-  toast: ToastFn;
   newMeeting: Meeting;
   newMeetingTime: string;
   newMeetingParticipants: NewMeetingParticipant[];
   newMeetingRecurrence: RecurrenceData;
   meetingTemplates: MeetingTemplate[];
   meetings: Meeting[];
-  profiles: Profile[];
   setMeetings: React.Dispatch<React.SetStateAction<Meeting[]>>;
   setSelectedMeeting: React.Dispatch<React.SetStateAction<Meeting | null>>;
   setAgendaItems: React.Dispatch<React.SetStateAction<AgendaItem[]>>;
@@ -47,17 +35,38 @@ interface UseMeetingCreateDeps {
 
 export function useMeetingCreate(deps: UseMeetingCreateDeps) {
   const {
-    user, currentTenant, toast, newMeeting, newMeetingTime, newMeetingParticipants,
-    newMeetingRecurrence, meetingTemplates, meetings, profiles,
+    user, currentTenant, newMeeting, newMeetingTime, newMeetingParticipants,
+    newMeetingRecurrence, meetingTemplates, meetings,
     setMeetings, setSelectedMeeting, setAgendaItems, setIsNewMeetingOpen,
     setNewMeeting, setNewMeetingParticipants, setNewMeetingRecurrence,
     loadAgendaItems, loadAndApplyCarryoverItems,
   } = deps;
 
   const createMeeting = async () => {
-    toast({ title: "Meeting wird erstellt...", description: "Bitte warten..." });
-    if (!user) { toast({ title: "Fehler", description: "Kein Benutzer gefunden!", variant: "destructive" }); return; }
-    if (!newMeeting.title.trim()) { toast({ title: "Fehler", description: "Bitte geben Sie einen Titel ein!", variant: "destructive" }); return; }
+    if (!user) {
+      notify.error("Meeting konnte nicht erstellt werden", {
+        description: "Kein Benutzer gefunden. Bitte erneut anmelden.",
+        category: "meetings",
+      });
+      return;
+    }
+    if (!newMeeting.title.trim()) {
+      notify.error("Titel fehlt", {
+        description: "Bitte einen Titel für das Meeting angeben.",
+        category: "meetings",
+      });
+      return;
+    }
+
+    // Eine Fortschrittsmeldung für den gesamten Vorgang. Sie wird im selben
+    // Hinweis zum Ergebnis, statt „Bitte warten“ stehen zu lassen und danach
+    // Erfolg und Teilfehler als weitere Toasts zu stapeln.
+    const progress = notify.progress("Meeting wird erstellt", {
+      description: "Termin, Teilnehmende und Agenda werden angelegt.",
+      category: "meetings",
+    });
+    const gaps: string[] = [];
+    let followUps = 0;
 
     try {
       const insertData = {
@@ -78,13 +87,17 @@ export function useMeetingCreate(deps: UseMeetingCreateDeps) {
           const meetingDateStr = format(newMeeting.meeting_date, 'yyyy-MM-dd');
           const localStartTime = new Date(`${meetingDateStr}T${newMeetingTime}:00`);
           const localEndTime = new Date(localStartTime.getTime() + 60 * 60 * 1000);
-          await supabase.from('appointments').insert([{
+          const { error: appointmentError } = await supabase.from('appointments').insert([{
             title: newMeeting.title, description: newMeeting.description || null,
             location: newMeeting.location || null, start_time: localStartTime.toISOString(),
             end_time: localEndTime.toISOString(), category: 'meeting', status: 'planned',
             user_id: user.id, tenant_id: currentTenant.id, meeting_id: data.id
           }]);
-        } catch (e) { debugConsole.error('Error creating appointment for meeting:', e); }
+          if (appointmentError) throw appointmentError;
+        } catch (e) {
+          debugConsole.error('Error creating appointment for meeting:', e);
+          gaps.push("Kalendereintrag");
+        }
       }
 
       // Add participants
@@ -92,7 +105,11 @@ export function useMeetingCreate(deps: UseMeetingCreateDeps) {
         const participantInserts = newMeetingParticipants.map(p => ({
           meeting_id: data.id, user_id: p.userId, role: p.role, status: 'pending'
         }));
-        await supabase.from('meeting_participants').insert(participantInserts);
+        const { error: participantError } = await supabase.from('meeting_participants').insert(participantInserts);
+        if (participantError) {
+          debugConsole.error('Error adding meeting participants:', participantError);
+          gaps.push("Teilnehmende");
+        }
       }
 
       const newMeetingWithDate = { ...data, meeting_date: new Date(data.meeting_date) };
@@ -137,9 +154,12 @@ export function useMeetingCreate(deps: UseMeetingCreateDeps) {
                 );
               }
             }
-            toast({ title: "Wiederkehrende Meetings erstellt", description: `${toCreate} zukünftige Meeting(s) wurden automatisch erstellt.` });
+            followUps = toCreate;
           }
-        } catch (e) { debugConsole.error('Error creating recurring meetings:', e); }
+        } catch (e) {
+          debugConsole.error('Error creating recurring meetings:', e);
+          gaps.push("Folgetermine");
+        }
       }
 
       // Load agenda and apply carryover
@@ -147,11 +167,7 @@ export function useMeetingCreate(deps: UseMeetingCreateDeps) {
         await loadAgendaItems(data.id);
       } catch (e) {
         debugConsole.error('Error loading agenda items for new meeting:', e);
-        toast({
-          title: "Agenda konnte nicht geladen werden",
-          description: "Das Meeting wurde erstellt, aber die Agenda konnte nicht sofort geladen werden.",
-          variant: "destructive"
-        });
+        gaps.push("Agenda");
       }
 
       if (data.template_id) {
@@ -159,11 +175,7 @@ export function useMeetingCreate(deps: UseMeetingCreateDeps) {
           await loadAndApplyCarryoverItems(data.id, data.template_id);
         } catch (e) {
           debugConsole.error('Error applying carryover items for new meeting:', e);
-          toast({
-            title: "Übertragspunkte konnten nicht angewendet werden",
-            description: "Das Meeting wurde erstellt, aber Übertragspunkte konnten nicht automatisch übernommen werden.",
-            variant: "destructive"
-          });
+          gaps.push("Übertragspunkte");
         }
       }
 
@@ -176,11 +188,7 @@ export function useMeetingCreate(deps: UseMeetingCreateDeps) {
           if (allMeetings) setMeetings(allMeetings.map((m: Record<string, any>) => ({ ...m, meeting_date: new Date(m.meeting_date) })));
         } catch (e) {
           debugConsole.error('Error reloading meetings after create:', e);
-          toast({
-            title: "Meetingliste konnte nicht aktualisiert werden",
-            description: "Das Meeting wurde erstellt, aber die Liste konnte nicht neu geladen werden.",
-            variant: "destructive"
-          });
+          gaps.push("Meetingliste");
         }
       }
 
@@ -188,10 +196,34 @@ export function useMeetingCreate(deps: UseMeetingCreateDeps) {
       setNewMeeting({ title: "", description: "", meeting_date: new Date(), location: "", status: "planned", is_public: false });
       setNewMeetingParticipants([]);
       setNewMeetingRecurrence({ enabled: false, frequency: 'weekly', interval: 1, weekdays: [] });
-      toast({ title: "Meeting erstellt", description: "Das Meeting wurde mit vordefinierter Agenda erstellt.", category: "meetings" });
+
+      // Ein Ergebnis-Toast für den gesamten Vorgang: Erfolg mit Zusatzangaben
+      // oder eine Warnung, die die nicht übernommenen Teile benennt.
+      const outcome = resolveActionOutcome({
+        successTitle: "Meeting erstellt",
+        warningTitle: "Meeting erstellt – mit Lücken",
+        gaps,
+        details: followUps > 0 ? `${followUps} Folgetermin(e) angelegt.` : "",
+        fallbackDescription: data.template_id
+          ? "Agenda aus der Vorlage übernommen."
+          : "Das Meeting ist angelegt.",
+      });
+
+      if (outcome.severity === "warning") {
+        notify.warning(outcome.title, {
+          id: progress.id,
+          description: outcome.description,
+          category: "meetings",
+        });
+      } else {
+        progress.success(outcome.title, { description: outcome.description });
+      }
     } catch (error: unknown) {
       debugConsole.error('Error creating meeting:', error);
-      notify.error("Fehler beim Erstellen", { description: getErrorMessage(error), category: "meetings" });
+      progress.error("Meeting konnte nicht erstellt werden", {
+        description: "Bitte erneut versuchen. Es wurde kein Meeting angelegt.",
+        category: "meetings",
+      });
     }
   };
 

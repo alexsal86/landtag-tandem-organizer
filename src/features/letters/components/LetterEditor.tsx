@@ -21,6 +21,7 @@ import { useLetterOperations } from '@/components/letters/hooks/useLetterOperati
 import { approveLetterWithoutReview } from '@/services/letterWorkflow';
 import { debugConsole } from '@/utils/debugConsole';
 import { notify } from '@/lib/notify';
+import { useUnsavedChangesToastHold } from '@/features/notifications/useUnsavedChangesToastHold';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -173,6 +174,8 @@ const LetterEditor: React.FC<LetterEditorProps> = ({ letter, isOpen, onClose, on
     }
     return autosaveSnapshot(editedLetter, showPagination) !== hydratedSnapshotRef.current;
   }, [canEdit, isHydrated, editedLetter, showPagination]);
+
+  useUnsavedChangesToastHold(isDirty);
 
   const toSerializedContentNodes = (nodes: LetterContentNodes | undefined): string | undefined => {
     if (!nodes) return undefined;

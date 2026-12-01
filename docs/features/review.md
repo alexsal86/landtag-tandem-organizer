@@ -374,7 +374,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 - Offline-Verhalten ist nur über Unit-Tests belegt; ein echter Browser-Offline-Test existiert nicht.
 - Metadaten (Priorität, Farbe, Wiedervorlage, Anheften, Archiv, Papierkorb) werden lokal vorgemerkt und mit Vorgangskennung übertragen; Verknüpfungs-, Jour-fixe- und Besprechungspfade brauchen weiterhin eine Verbindung.
-- Ein Metadatenkonflikt wird einmalig auf den neuen Revisionsstand gehoben; ein Textkonflikt bleibt eine Entscheidung des Nutzers (Text als neue Notiz sichern).
+- Ein Metadatenkonflikt wird einmalig auf den neuen Revisionsstand gehoben; ein Textkonflikt bleibt eine Entscheidung des Nutzers. „Meine Fassung als Kopie sichern“ legt sie als neue Notiz an, „Serverstand laden“ verwirft die lokale Konfliktfassung erst nach ausdrücklicher Aktion. Der Vergleich zeigt nur die Texte und übernimmt nichts automatisch.
 - Die lokale Kopie ist nicht verschlüsselt. Schutz entsteht aus Datensparsamkeit, Fristen (Snapshot 14 Tage, Entwurf 30 Tage) und Bereinigung bei Abmeldung bzw. über „Lokale Kopie löschen“ (siehe privacy.local-data); ein Schlüssel, der ohne Eingabe im Browserprofil liegt, wäre keine echte Vertraulichkeitsgrenze.
 - Ein Berechtigungsentzug erreicht ein bereits gespeichertes Gerät nicht. Die Offline-Kopie verschwindet dort erst durch Abmeldung, manuelle Löschung oder Fristablauf.
 - Wartende Schreibvorgänge laufen ohne automatische Frist ab, weil das Löschen ungesendeter Arbeit Datenverlust wäre; sie werden beim Abmelden bestätigt und verworfen.
@@ -765,6 +765,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 ### `employees.protocol`
 
 - Ein dauerhaft freigegebenes Gespräch bleibt absichtlich unlöschbar; `selftest_employee_protocol` prüft den positiven Pfad deshalb nur mit vollständigem Rollback. Nicht geprüft: die Zustellung der Freigabe-Benachrichtigung und Wirkungen nach dem Aufräumen.
+- Der Konfliktvergleich zeigt Protokoll, Vorbereitung und private Notizen als JSON; er ist kein feldweises Diff. Die lokale Kopie wird als JSON-Datei gespeichert, nicht als neues Gesprächsprotokoll.
 - Freigabe und Bestätigung sind nur im zurückgerollten Prüfpfad ausgeführt; einen persistenten Freigabelauf gibt es im Selbsttest bewusst nicht.
 
 ### `employees.action-tasks`

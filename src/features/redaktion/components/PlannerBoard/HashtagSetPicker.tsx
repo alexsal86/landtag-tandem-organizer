@@ -34,8 +34,10 @@ export function HashtagSetPicker({ currentHashtags, onApply }: HashtagSetPickerP
       setNewTags([]);
       setCreating(false);
       notify.success("Hashtag-Set gespeichert");
-    } catch {
-      notify.error("Set konnte nicht gespeichert werden");
+    } catch (error) {
+      notify.error("Set konnte nicht gespeichert werden", {
+        description: error instanceof Error ? error.message : undefined,
+      });
     }
   };
 
@@ -45,8 +47,23 @@ export function HashtagSetPicker({ currentHashtags, onApply }: HashtagSetPickerP
     try {
       await createSet({ name: name.trim(), hashtags: currentHashtags });
       notify.success("Aktuelle Hashtags als Set gespeichert");
-    } catch {
-      notify.error("Set konnte nicht gespeichert werden");
+    } catch (error) {
+      notify.error("Set konnte nicht gespeichert werden", {
+        description: error instanceof Error ? error.message : undefined,
+      });
+    }
+  };
+
+  const handleDelete = async (id: string, name: string) => {
+    if (!window.confirm(`Set „${name}" löschen?`)) return;
+    try {
+      await deleteSet(id);
+    } catch (error) {
+      // Die Liste aktualisiert sich nach dem Löschen selbst; nur der Fehler
+      // braucht eine Rückmeldung, damit die Zeile nicht fälschlich verschwindet.
+      notify.error("Set konnte nicht gelöscht werden", {
+        description: error instanceof Error ? error.message : undefined,
+      });
     }
   };
 
@@ -91,11 +108,7 @@ export function HashtagSetPicker({ currentHashtags, onApply }: HashtagSetPickerP
                 variant="ghost"
                 size="icon"
                 className="h-6 w-6"
-                onClick={async () => {
-                  if (window.confirm(`Set „${set.name}" löschen?`)) {
-                    await deleteSet(set.id);
-                  }
-                }}
+                onClick={() => void handleDelete(set.id, set.name)}
               >
                 <Trash2 className="h-3 w-3" />
               </Button>

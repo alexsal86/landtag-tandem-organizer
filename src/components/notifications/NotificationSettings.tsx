@@ -19,6 +19,7 @@ import type { NotificationType } from '@/hooks/useNotifications';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useTenant } from '@/hooks/useTenant';
+import { useNotificationDisplayPreferences } from '@/hooks/useNotificationDisplayPreferences';
 import { notify } from "@/lib/notify";
 import { toast } from "@/hooks/use-toast";
 interface NotificationTypeSettings {
@@ -236,6 +237,10 @@ export const NotificationSettings = (): JSX.Element => {
     saving: privacySaving,
     setMode: savePrivacyMode,
   } = useNotificationPrivacyMode();
+  // Manueller Schutz für Freigaben, die der Browser nicht erkennt; der Toaster
+  // liest dieselbe Einstellung und blendet sofort alle Inhalte aus.
+  const { preferences: displayPreferences, setPreferences: setDisplayPreferences } =
+    useNotificationDisplayPreferences();
 
   const [settings, setSettings] = useState<NotificationTypeSettings[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
@@ -746,6 +751,25 @@ export const NotificationSettings = (): JSX.Element => {
             <p className="text-xs text-muted-foreground">
               {NOTIFICATION_PRIVACY_MODE_OPTIONS.find((option) => option.value === privacyMode)?.description}
             </p>
+          </div>
+          <div className="flex items-start justify-between gap-4 rounded-lg border p-3">
+            <div className="space-y-1">
+              <Label htmlFor="notification-presentation-shield" className="flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4" />
+                Präsentationsschutz
+              </Label>
+              <p className="text-xs text-muted-foreground">
+                Für Bildschirmfreigaben, die der Browser nicht erkennt: Alle Toasts zeigen nur noch
+                „Vertrauliche Meldung“ ohne Kategorie und ohne Handlungen, bereits sichtbare Hinweise
+                verschwinden sofort. Strg+Alt+P schaltet den Schutz auf jeder Seite sofort ein und aus.
+              </p>
+            </div>
+            <Switch
+              id="notification-presentation-shield"
+              checked={displayPreferences.presentationMode}
+              onCheckedChange={(checked: boolean): void => setDisplayPreferences({ presentationMode: checked })}
+              aria-label="Präsentationsschutz"
+            />
           </div>
           <p className="text-xs text-muted-foreground">
             In der App, in der Benachrichtigungsliste und in E-Mails bleibt die Meldung vollständig.

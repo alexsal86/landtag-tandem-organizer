@@ -26,6 +26,7 @@ import { PollEditDialog } from './PollEditDialog';
 import { debugConsole } from '@/utils/debugConsole';
 import { AppointmentPollCreator } from './AppointmentPollCreator';
 import { notify } from "@/lib/notify";
+import { InlineActionFeedback, useInlineActionFeedback } from "@/components/ui/inline-action-feedback";
 
 interface Poll {
   id: string;
@@ -43,6 +44,8 @@ interface Poll {
 }
 
 export const PollListView = () => {
+  const [copiedPollId, setCopiedPollId] = useState<string | null>(null);
+  const { message: copyFeedback, show: showCopyFeedback } = useInlineActionFeedback();
   const { user } = useAuth();
   const { currentTenant } = useTenant();
   const [polls, setPolls] = useState<Poll[]>([]);
@@ -203,9 +206,8 @@ export const PollListView = () => {
     try {
       const pollUrl = `${window.location.origin}/poll-guest/${pollId}?preview=true`;
       await navigator.clipboard.writeText(pollUrl);
-      notify.success("Link kopiert", {
-        description: "Der Abstimmungslink wurde in die Zwischenablage kopiert."
-});
+      setCopiedPollId(pollId);
+      showCopyFeedback("Link kopiert");
     } catch (error) {
       debugConsole.error('Error copying poll link:', error);
       notify.error("Fehler", {
@@ -421,6 +423,7 @@ export const PollListView = () => {
                   >
                     <Copy className="h-4 w-4" />
                   </Button>
+                  <InlineActionFeedback message={copiedPollId === poll.id ? copyFeedback : null} />
                   {isArchive ? (
                     <>
                       <Button

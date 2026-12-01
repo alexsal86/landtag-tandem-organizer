@@ -7,7 +7,7 @@ import { useOptionalTenant } from './useTenant';
 import { debugConsole } from '@/utils/debugConsole';
 import type { UnknownRecord } from '@/utils/typeSafety';
 import { notify } from "@/lib/notify";
-import { retryToastAction } from "@/features/notifications/toastActions";
+import { notificationInboxTarget, openToastAction, retryToastAction } from "@/features/notifications/toastActions";
 import { planNotificationToast } from "@/features/notifications/notificationToast";
 import {
   claimNotificationToastDisplay,
@@ -37,6 +37,35 @@ import { registerAppServiceWorker } from '@/lib/appServiceWorker';
 import { readDeviceId } from '@/features/privacy/sessionIdentity';
 import { pushSubscriptionRow } from '@/features/notifications/pushDeviceBinding';
 import { registerSessionStateReset } from '@/features/privacy/sessionMemory';
+import {
+  belongsToCurrentToastContext,
+  clearToastContext,
+  setToastContextIdentity,
+  toastContextSnapshot,
+} from '@/features/notifications/toastSession';
+import { planToastQuickActions } from '@/features/notifications/toastQuickActions';
+import {
+  burstSummaryMessage,
+  createNotificationBurst,
+  planBurstToast,
+} from '@/features/notifications/notificationBurst';
+import {
+  countMissedNotifications,
+  missedNotificationsMessage,
+} from '@/features/notifications/missedNotifications';
+import { queryClient } from '@/providers/queryClient';
+import { getToastPrivacyContext } from '@/features/notifications/toastPrivacy';
+import {
+  deliberateMuteReason,
+  isDeliberateMuteReason,
+  PUSH_HANDOVER_GRACE_MS,
+  pushBelongsToContext,
+  pushHandoverKey,
+  readPushHandover,
+  rememberPushHandover,
+  type PushHandoverOutcome,
+  type PushHandoverPayload,
+} from '@/features/notifications/pushHandover';
 
 export interface NotificationFeedbackContext {
   target?: {
@@ -71,6 +100,11 @@ export interface NotificationData extends UnknownRecord {
   documentId?: string | null;
   letter_id?: string | null;
   meeting_id?: string | null;
+  protocol_hash?: string | null;
+  protocolHash?: string | null;
+  /** Serverseitig bestätigt: freigegebene Fassung war für den Empfänger einsehbar. */
+  protocol_viewable?: boolean | null;
+  protocolViewable?: boolean | null;
   noteId?: string | null;
   feedback_context?: NotificationFeedbackContext | null;
   feedback_id?: string | null;
@@ -212,9 +246,29 @@ export const useNotifications = () => {
   // Antworten eines alten Mandanten dürfen einen Wechsel nicht überschreiben.
   const tenantRef = useRef<string | null>(tenantId);
   tenantRef.current = tenantId;
+  const userRef = useRef<string | null>(user?.id ?? null);
+  userRef.current = user?.id ?? null;
+  // Der Toast-Arbeitskontext folgt Konto und Büro; verspätete Meldungen eines
+  // früheren Kontexts erkennt er an derselben Kennung wie die Anzeige.
+  setToastContextIdentity({ userId: user?.id ?? null, tenantId });
   const [notifications, setNotifications] = useState<Notification[]>([]);
+  // Abgleich nach einer Verbindungspause: bekannte IDs und Zeitpunkt des
+  // letzten erfolgreichen Ladens; nur ein ausdrücklicher Nachladevorgang meldet
+  // verpasste Meldungen, nicht jedes Blättern oder Filtern.
+  const knownNotificationIdsRef = useRef<Set<string>>(new Set());
+  const lastNotificationLoadAtRef = useRef<number | null>(null);
+  const catchUpNotificationsRef = useRef(false);
+
+  // Alles, was bereits in der Liste stand (auch per Realtime), gilt als bekannt:
+  // Der Abgleich meldet nur wirklich verpasste Meldungen.
+  useEffect(() => {
+    notifications.forEach((notification) => knownNotificationIdsRef.current.add(notification.id));
+  }, [notifications]);
   // Gruppenzustand der Toast-Hinweise: Zielschlüssel → Anzahl und letzte Meldung.
   const toastGroupsRef = useRef<Map<string, ToastGroup>>(new Map());
+  // Zählt Meldungen eines Schubs: Die ersten drei werden einzeln gezeigt, der
+  // Rest läuft in eine Sammelmeldung. Wird beim Kontextwechsel zurückgesetzt.
+  const notificationBurstRef = useRef(createNotificationBurst(0));
   // Ruhezeiten, Fokusmodus und Toast-Umfang für die Zustellung; der Ref hält die
   // Abo-Schleife stabil, ohne bei jeder Einstellung neu zu verbinden.
   const { preferences: displayPreferences } = useNotificationDisplayPreferences();
@@ -251,6 +305,7 @@ export const useNotifications = () => {
     }
 
     const scopeTenant = tenantId;
+    const scopeUser = user.id;
     const { page: pageIndex, from, to } = notificationPageRange(page);
     const searchOr = notificationSearchOr(filters.search);
     setLoading(true);
@@ -294,17 +349,40 @@ export const useNotifications = () => {
       ]);
 
       if (listResult.error) throw listResult.error;
-      if (tenantRef.current !== scopeTenant) return;
+      // Nach einem Konto- oder Mandantenwechsel darf eine verspätete Antwort
+      // weder Liste noch Zähler des neuen Kontexts überschreiben.
+      if (tenantRef.current !== scopeTenant || userRef.current !== scopeUser) return;
 
       const notificationRows: NotificationRow[] = (listResult.data ?? []) as NotificationRow[];
-      setNotifications(notificationRows.map(mapNotificationRow));
+      const loadedNotifications = notificationRows.map(mapNotificationRow);
+      const missedCount = catchUpNotificationsRef.current && lastNotificationLoadAtRef.current !== null
+        ? countMissedNotifications(loadedNotifications, {
+            now: Date.now(),
+            knownIds: knownNotificationIdsRef.current,
+          })
+        : 0;
+      catchUpNotificationsRef.current = false;
+      lastNotificationLoadAtRef.current = Date.now();
+      const knownIds = knownNotificationIdsRef.current;
+      loadedNotifications.forEach((notification) => knownIds.add(notification.id));
+      setNotifications(loadedNotifications);
+      // Während der Verbindungspause eingegangene Meldungen bleiben nicht
+      // unbemerkt: eine Sammelmeldung nennt sie und führt in die Zentrale.
+      if (missedCount > 0) {
+        notify.info(missedNotificationsMessage(missedCount), {
+          id: 'notifications-missed',
+          description: 'Alle Meldungen stehen in der Benachrichtigungszentrale.',
+          category: 'system',
+          action: openToastAction(notificationInboxTarget()),
+        });
+      }
       setTotalCount(listResult.count ?? notificationRows.length);
       // Ein früherer kritischer Hinweis zur Liste ist damit erledigt.
       notify.dismiss('notifications-unavailable');
 
       if (unreadResult.error) {
         debugConsole.error('Error counting unread notifications:', unreadResult.error.message, unreadResult.error);
-      } else if (tenantRef.current === scopeTenant) {
+      } else if (tenantRef.current === scopeTenant && userRef.current === scopeUser) {
         setUnreadCount(unreadResult.count ?? 0);
       }
 
@@ -313,7 +391,7 @@ export const useNotifications = () => {
         setPage(1);
       }
     } catch (error: unknown) {
-      if (tenantRef.current !== scopeTenant) return;
+      if (tenantRef.current !== scopeTenant || userRef.current !== scopeUser) return;
       const errorMessage = error instanceof Error ? error.message : String(error);
       debugConsole.error('Error loading notifications:', errorMessage, error);
       // Preserve existing notifications (stale data > no data)
@@ -331,7 +409,7 @@ export const useNotifications = () => {
         });
       }
     } finally {
-      if (tenantRef.current === scopeTenant) setLoading(false);
+      if (tenantRef.current === scopeTenant && userRef.current === scopeUser) setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, tenantId, filters, page]);
@@ -339,15 +417,79 @@ export const useNotifications = () => {
   // Der Service Worker zeigt bei sichtbarer App keinen Systemhinweis, sondern
   // meldet den Push an den Tab: Zentrale und Zähler werden nachgeladen, ohne
   // eine zweite Anzeige zu erzeugen.
+  //
+  // Der Service Worker fragt offene Fenster vor dem Systemhinweis, ob die
+  // Meldung als Toast übernommen oder bewusst zurückgehalten wurde. Die Antwort
+  // darf kurz warten, damit eine noch laufende Echtzeit-Meldung zählt.
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
-    const handlePushHandledInApp = (event: MessageEvent): void => {
-      if (event.data?.type === 'PUSH_HANDLED_IN_APP') {
+
+    const answerHandoverQuery = (payload: PushHandoverPayload, port: MessagePort | undefined): void => {
+      // Nur der Tab, dessen angemeldetes Konto und Büro exakt zur Meldung
+      // passen, darf sie übernehmen oder zurückhalten. Ohne diese Prüfung könnte
+      // ein fremder Tab mit anderen Einstellungen den Push unterdrücken.
+      if (!pushBelongsToContext(payload, toastContextSnapshot())) return;
+      const key = pushHandoverKey(payload);
+      const respond = (outcome: PushHandoverOutcome): void => {
+        port?.postMessage({ type: 'PUSH_HANDOVER_REPLY', outcome });
+      };
+
+      // Präsentationsschutz: Der Systemhinweis würde Titel und Text zeigen,
+      // obwohl die App jeden Inhalt ersetzt. Er unterbleibt daher; die Meldung
+      // bleibt in der Zentrale, der geschützte In-App-Hinweis ist weiter möglich.
+      const privacy = getToastPrivacyContext();
+      const preferences = displayPreferencesRef.current;
+      if (preferences.presentationMode || privacy.fullscreen || preferences.privacyMode === 'always') {
+        rememberPushHandover(key, 'privacy-hold');
+        respond('privacy-hold');
+        return;
+      }
+
+      const known = readPushHandover(key);
+      if (known) {
+        respond(known);
+        return;
+      }
+
+      const muted = deliberateMuteReason(payload, displayPreferencesRef.current);
+      if (muted) {
+        rememberPushHandover(key, 'muted');
+        respond('muted');
+        return;
+      }
+
+      // Die Echtzeit-Meldung kann noch unterwegs sein; danach entscheidet die
+      // tatsächliche Übernahme. Ohne Antwort zeigt der Service Worker den
+      // Systemhinweis, damit die Meldung nicht verloren geht.
+      window.setTimeout(() => respond(readPushHandover(key) ?? 'not-taken-over'), PUSH_HANDOVER_GRACE_MS);
+    };
+
+    const handleServiceWorkerMessage = (event: MessageEvent): void => {
+      const raw = event.data as unknown;
+      if (!raw || typeof raw !== 'object') return;
+      const message = raw as { type?: unknown; payload?: unknown };
+
+      if (message.type === 'PUSH_HANDOVER_QUERY') {
+        answerHandoverQuery((message.payload ?? {}) as PushHandoverPayload, event.ports?.[0]);
+        return;
+      }
+      if (message.type === 'PUSH_SHOWN') {
+        const shownPayload = (message.payload ?? {}) as PushHandoverPayload;
+        // Nur eine Meldung des eigenen Kontos darf den Toast dieses Tabs sparen
+        // und die eigene Liste nachladen.
+        if (!pushBelongsToContext(shownPayload, toastContextSnapshot())) return;
+        // Der Systemhinweis war zuerst da: derselbe Toast entfällt.
+        rememberPushHandover(pushHandoverKey(shownPayload), 'push-shown');
+        void loadNotifications();
+        return;
+      }
+      if (message.type === 'PUSH_HANDLED_IN_APP') {
         void loadNotifications();
       }
     };
-    navigator.serviceWorker.addEventListener('message', handlePushHandledInApp);
-    return () => navigator.serviceWorker.removeEventListener('message', handlePushHandledInApp);
+
+    navigator.serviceWorker.addEventListener('message', handleServiceWorkerMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', handleServiceWorkerMessage);
   }, [loadNotifications]);
 
   /** Holt die Gesamtzahl ungelesener Meldungen neu aus der Datenbank. */
@@ -767,6 +909,7 @@ export const useNotifications = () => {
     let currentChannel: ReturnType<typeof supabase.channel> | null = null;
     let pollingInterval: ReturnType<typeof setInterval> | null = null;
     let subscriptionHealthy = false;
+    let hasSubscribed = false;
 
     const startPollingFallback = (): void => {
       if (pollingInterval) {
@@ -775,6 +918,7 @@ export const useNotifications = () => {
 
       pollingInterval = setInterval(() => {
         if (!subscriptionHealthy) {
+          catchUpNotificationsRef.current = true;
           void loadNotifications();
         }
       }, 120000);
@@ -795,6 +939,11 @@ export const useNotifications = () => {
       }
 
       debugConsole.log(`Setting up notifications realtime subscription for user: ${user.id}, tenant ${tenantId} (attempt ${retryCount + 1})`);
+
+      // Kontext beim Aufbau des Kanals merken: Ereignisse, die nach einem
+      // Abmelde-, Konto- oder Mandantenwechsel eintreffen, gehören nicht mehr
+      // hierher und dürfen weder Liste noch Toast verändern.
+      const channelContext = toastContextSnapshot();
 
       currentChannel = supabase
         .channel(`user-notifications:${user.id}:${tenantId}:${Date.now()}`)
@@ -850,7 +999,11 @@ export const useNotifications = () => {
                   ? mapNotificationRow(fullNotification as NotificationRow)
                   : mapNotificationRow(insertEventPayload.new);
 
-                if (tenantRef.current !== tenantId) return;
+                if (tenantRef.current !== tenantId || userRef.current !== user.id) return;
+                if (!belongsToCurrentToastContext(channelContext)) {
+                  debugConsole.log('Meldung gehört zu einem früheren Arbeitskontext; kein Hinweis.');
+                  return;
+                }
 
                 setNotifications((prev: Notification[]) => {
                   const exists = prev.some((notification: Notification) => notification.id === newNotification.id);
@@ -873,12 +1026,14 @@ export const useNotifications = () => {
                   return;
                 }
 
-                // Mehrere Meldungen zum selben Vorgang teilen sich einen Toast;
-                // eine bereits gemeldete Meldungs-ID löst keinen zweiten aus.
+                // Mehrere Meldungen zum selben Vorgang teilen sich einen Toast,
+                // solange sie im selben Zeitfenster eintreffen; eine bereits
+                // gemeldete Meldungs-ID löst keinen zweiten aus. Gelesene oder
+                // zu alte Meldungen kommen gar nicht erst in eine Gruppe.
                 const groupKey = toastGroupKey(newNotification);
                 const previousGroup = toastGroupsRef.current.get(groupKey);
                 const group = addNotificationToGroup(previousGroup, newNotification);
-                if (group === previousGroup) {
+                if (!group || group === previousGroup) {
                   return;
                 }
                 rememberToastGroup(toastGroupsRef.current, group);
@@ -896,6 +1051,16 @@ export const useNotifications = () => {
                 // gelten die persönlichen Regeln je Fachbereich und Priorität. Die
                 // Meldungen bleiben gespeichert und ungelesen in der Zentrale;
                 // Dringendes erscheint immer.
+                // Dieselbe Kennung trägt der Systemhinweis; so erkennen beide
+                // Wege, dass es sich um dieselbe Meldung handelt.
+                const handoverKey = pushHandoverKey({
+                  title: newNotification.title,
+                  message: newNotification.message,
+                  priority: newNotification.priority,
+                  data: newNotification.data,
+                  // Die Zeilen-ID trennt Meldungen mit gleichem Titel und Objekt.
+                  notificationId: newNotification.id,
+                });
                 const delivery = resolveNotificationDelivery({
                   priority: effectivePriority,
                   category: plan.category,
@@ -910,6 +1075,12 @@ export const useNotifications = () => {
                   },
                 });
                 if (!delivery.show) {
+                  // Bewusst zurückgehaltene Meldungen (persönliche Einstellungen)
+                  // unterdrücken auch den Push; rein situative Gründe nicht.
+                  rememberPushHandover(
+                    handoverKey,
+                    isDeliberateMuteReason(delivery.reason) ? 'muted' : 'not-taken-over',
+                  );
                   debugConsole.log(`Toast zurückgehalten (${delivery.reason}); Meldung bleibt in der Zentrale.`);
                   return;
                 }
@@ -927,6 +1098,90 @@ export const useNotifications = () => {
                   return;
                 }
 
+                // Zwischen Ereignis und Anspruch kann der Arbeitskontext gewechselt
+                // haben (Abmeldung, Konto, Büro): dann bleibt der Hinweis aus.
+                if (!belongsToCurrentToastContext(channelContext)) {
+                  debugConsole.log('Toast verworfen: Arbeitskontext hat gewechselt.');
+                  return;
+                }
+
+                // Der Systemhinweis war schneller: derselbe Inhalt entfällt als Toast.
+                if (readPushHandover(handoverKey) === 'push-shown') {
+                  debugConsole.log('Toast entfällt: Der Systemhinweis zeigt die Meldung bereits.');
+                  return;
+                }
+
+                // Meldungsschub: Die ersten drei eines Schubs erscheinen einzeln,
+                // weitere in einer Sammelmeldung. So entsteht kein Stapel, in dem
+                // wartende Hinweise unbemerkt ablaufen, und keine Meldung geht
+                // verloren. Dringendes bleibt immer einzeln.
+                // Auf dem Telefon sind nur zwei Hinweise sichtbar; dort bleibt
+                // einer der beiden Plätze für die Sammelmeldung frei.
+                const visibleToastSlots = window.innerWidth < 640 ? 2 : 3;
+                const burstDecision = planBurstToast(notificationBurstRef.current, {
+                  now: Date.now(),
+                  urgent: plan.urgent,
+                  maxIndividual: Math.max(1, visibleToastSlots - 1),
+                });
+                notificationBurstRef.current = burstDecision.state;
+                if (burstDecision.mode === 'summary') {
+                  rememberPushHandover(handoverKey, 'taken-over');
+                  notify.info(burstSummaryMessage(burstDecision.summaryCount), {
+                    id: burstDecision.summaryId,
+                    description: 'Alle Meldungen stehen in der Benachrichtigungszentrale.',
+                    category: plan.category,
+                    priority: effectivePriority,
+                    action: openToastAction(notificationInboxTarget()),
+                  });
+                  return;
+                }
+
+                // Höchstens zwei Sofort-Aktionen für Vorgänge mit eindeutigem
+                // Ausgang; alles Weitere bleibt im Arbeitsbereich.
+                const quickActionPlans = planToastQuickActions(
+                  newNotification.notification_types?.name ?? newNotification.data?.type ?? null,
+                  newNotification.data,
+                );
+                const quickActions = quickActionPlans.map((quickAction) => ({
+                  id: `${newNotification.id}:${quickAction.kind}`,
+                  label: quickAction.label,
+                  description: quickAction.description,
+                  tone: quickAction.tone,
+                  successMessage: quickAction.successMessage,
+                  run: async (): Promise<void> => {
+                    if (quickAction.kind === 'task-complete') {
+                      // Derselbe rollengeprüfte Weg wie im Arbeitsbereich:
+                      // Rechte, Baum-Archiv, Undo und Timeline entstehen in der
+                      // Datenbankfunktion, nicht durch ein direktes Update.
+                      const { data: archivedId, error } = await supabase.rpc('archive_completed_task', {
+                        p_task_id: quickAction.targetId,
+                        p_user_id: user.id,
+                      });
+                      if (error) throw error;
+                      if (!archivedId) throw new Error('Aufgabe nicht gefunden');
+                      void queryClient.invalidateQueries({ queryKey: ['tasks'] });
+                      void queryClient.invalidateQueries({ queryKey: ['my-work-tasks'] });
+                      return;
+                    }
+                    if (quickAction.kind === 'task-seen') {
+                      const { error } = await supabase.rpc('ack_task_nudge', {
+                        _task_id: quickAction.targetId,
+                      });
+                      if (error) throw error;
+                      void queryClient.invalidateQueries({ queryKey: ['my-work-tasks'] });
+                      return;
+                    }
+                    // Nur die in der Meldung freigegebene Fassung bestätigen;
+                    // die Datenbank weist eine zwischenzeitliche Neu-Freigabe
+                    // mit PT409 ab, statt sie stillschweigend zu übernehmen.
+                    const { error } = await supabase.rpc('acknowledge_meeting_protocol', {
+                      p_meeting_id: quickAction.targetId,
+                      p_protocol_hash: quickAction.protocolHash,
+                    });
+                    if (error) throw error;
+                  },
+                }));
+
                 const notificationToast = {
                   id: plan.id,
                   description: plan.description,
@@ -940,12 +1195,22 @@ export const useNotifications = () => {
                   // zum selben Eintrag in der Benachrichtigungszentrale.
                   action: plan.action,
                   cancel: plan.cancel,
+                  // Nur bei echten Treffern; vertrauliche Hinweise blenden sie aus.
+                  quickActions: quickActions.length > 0 ? quickActions : undefined,
+                  onQuickActionSettled: () => {
+                    // Ausgeführt heißt gelesen: Der Vorgang braucht keinen
+                    // zweiten Weg über die Zentrale.
+                    void markAsRead(newNotification.id);
+                    void loadNotifications();
+                  },
                 };
                 if (plan.urgent) {
                   notify.urgent(plan.title, notificationToast);
                 } else {
                   notify.info(plan.title, notificationToast);
                 }
+                // Übernahme merken: Der Push zu dieser Meldung bleibt aus.
+                rememberPushHandover(handoverKey, 'taken-over');
 
                 // Der Ton gehört zur Kategorie: persönlicher Kategorierton, sonst
                 // der Standardton. Nur wenn der Hinweis tatsächlich erscheint.
@@ -1001,6 +1266,10 @@ export const useNotifications = () => {
                 if (oldNotification && updatedNotification.is_read !== oldNotification.is_read) {
                   if (updatedNotification.is_read && !oldNotification.is_read) {
                     setUnreadCount((prev: number) => Math.max(0, prev - 1));
+                    // Gelesene Meldungen zählen nicht weiter: Die nächste Meldung
+                    // zum selben Objekt beginnt eine frische Gruppe, statt den
+                    // alten Zähler samt alter Dringlichkeit fortzuschreiben.
+                    toastGroupsRef.current.delete(toastGroupKey(updatedNotification));
                   } else if (!updatedNotification.is_read && oldNotification.is_read) {
                     setUnreadCount((prev: number) => prev + 1);
                   }
@@ -1017,6 +1286,10 @@ export const useNotifications = () => {
             subscriptionHealthy = true;
             retryCount = 0;
             stopPollingFallback();
+            // Nach einer Unterbrechung gleicht die Liste ab und meldet
+            // verpasste Meldungen; der erste Aufbau lädt nur die Liste.
+            if (hasSubscribed) catchUpNotificationsRef.current = true;
+            hasSubscribed = true;
             void loadNotifications();
           } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
             subscriptionHealthy = false;
@@ -1060,11 +1333,27 @@ export const useNotifications = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, tenantId]);
 
-  // Beim Mandanten- oder Kontowechsel darf kein fremder Bestand kurz weiterleuchten.
+  // Beim Kontowechsel oder Mandantenwechsel darf kein fremder Bestand kurz
+  // weiterleuchten: Liste, Zähler und Gruppenzustand werden geleert, sichtbare
+  // und wartende Hinweise des bisherigen Kontexts sofort entfernt. Beim ersten
+  // Lauf gibt es keinen vorherigen Kontext; dann bleibt Vorhandenes stehen.
+  const previousContextKey = useRef<string | null>(null);
   useEffect(() => {
     setNotifications([]);
     setUnreadCount(0);
     toastGroupsRef.current.clear();
+    notificationBurstRef.current = createNotificationBurst(0);
+    knownNotificationIdsRef.current.clear();
+    lastNotificationLoadAtRef.current = null;
+    catchUpNotificationsRef.current = false;
+    const nextContextKey = user?.id && tenantId ? `${user.id}:${tenantId}` : null;
+    const previousKey = previousContextKey.current;
+    previousContextKey.current = nextContextKey;
+    if (previousKey !== null && previousKey !== nextContextKey) {
+      // Nur Hinweise des bisherigen Kontos/Büros schließen; was bereits zum
+      // neuen Kontext gehört (etwa eine Begrüßung), bleibt sichtbar.
+      clearToastContext({ userId: user?.id ?? null, tenantId });
+    }
   }, [tenantId, user?.id]);
 
   // Die Meldungsliste liegt außerhalb des Query-Caches im Speicher. Sie wird
@@ -1072,6 +1361,13 @@ export const useNotifications = () => {
   // damit ein anschließender Kontowechsel nichts des vorherigen Kontos zeigt.
   const resetInboxState = useCallback((): void => {
     toastGroupsRef.current.clear();
+    notificationBurstRef.current = createNotificationBurst(0);
+    knownNotificationIdsRef.current.clear();
+    lastNotificationLoadAtRef.current = null;
+    catchUpNotificationsRef.current = false;
+    // Abmeldung: sichtbare und wartende Hinweise des bisherigen Kontos entfernen
+    // und die Generation erhöhen, damit verspätete Meldungen verworfen werden.
+    clearToastContext();
     setNotifications([]);
     setUnreadCount(0);
     setTotalCount(0);

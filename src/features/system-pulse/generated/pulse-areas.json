@@ -2777,8 +2777,28 @@
               "label": "Vertraulichkeit: Inhalte im exponierten Kontext ersetzen"
             },
             {
+              "id": "toast-burst-rules",
+              "label": "Meldungsschub: drei einzeln, Rest sammeln, Dringendes einzeln"
+            },
+            {
+              "id": "toast-catch-up-rules",
+              "label": "Verbindungspause: verpasste Meldungen nachladen und sammeln"
+            },
+            {
               "id": "toast-context-rules",
               "label": "Kontext: offener Arbeitsbereich statt Doppel-Toast"
+            },
+            {
+              "id": "toast-push-handover-rules",
+              "label": "Push und Toast: Übernahme statt offener App"
+            },
+            {
+              "id": "toast-quick-action-rules",
+              "label": "Sofort-Aktionen: höchstens zwei, nur mit eindeutigem Ausgang"
+            },
+            {
+              "id": "toast-action-outcome-rules",
+              "label": "Eine Aktion, eine Meldung: Erfolg oder benannte Lücken"
             },
             {
               "id": "toast-accessibility-rules",
@@ -2790,7 +2810,7 @@
             },
             {
               "id": "toast-grouping-rules",
-              "label": "Toast-Gruppierung: Vorgang, Duplikat und Sichtbarkeitsgrenze"
+              "label": "Toast-Gruppierung: Vorgang, Zeitfenster, Duplikat und Sichtbarkeitsgrenze"
             },
             {
               "id": "toast-duration-rules",

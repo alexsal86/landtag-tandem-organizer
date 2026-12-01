@@ -6,6 +6,7 @@ import { useTenant } from "@/hooks/useTenant";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { notify } from "@/lib/notify";
+import { InlineActionFeedback, useInlineActionFeedback } from "@/components/ui/inline-action-feedback";
 
 interface InternalCalendarRow {
   id: string;
@@ -86,6 +87,8 @@ export function CalendarSidebarSources({
   const queryClient = useQueryClient();
   const [expanded, setExpanded] = useState(false);
   const [savingIds, setSavingIds] = useState<Set<string>>(new Set());
+  const [colorFeedbackKey, setColorFeedbackKey] = useState<string | null>(null);
+  const { message: colorFeedback, show: showColorFeedback } = useInlineActionFeedback();
 
   const { data: calendarSources = [], isLoading } = useQuery({
     queryKey: ["calendar-sidebar-sources", currentTenant?.id],
@@ -127,7 +130,8 @@ export function CalendarSidebarSources({
         if (error) throw error;
       }
 
-      notify.success(`Farbe für „${calendar.name}“ aktualisiert`);
+      setColorFeedbackKey(savingKey);
+      showColorFeedback("Farbe gespeichert");
       await invalidateCalendars();
     } catch (error) {
       console.error("Failed to update calendar color", error);
@@ -199,6 +203,7 @@ export function CalendarSidebarSources({
                     aria-label={`Farbe für ${calendar.name} ändern`}
                   />
                 </label>
+                <InlineActionFeedback message={colorFeedbackKey === `${calendar.scope}-${calendar.id}` ? colorFeedback : null} />
               </div>
             );
           })}

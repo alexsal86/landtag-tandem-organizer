@@ -18,7 +18,6 @@ import { useMeetingsData } from "@/components/meetings/hooks/useMeetingsData";
 import { useMeetingArchive } from "@/components/meetings/hooks/useMeetingArchive";
 import { useAgendaOperations } from "@/components/meetings/hooks/useAgendaOperations";
 import { useMeetingCreate } from "@/components/meetings/hooks/useMeetingCreate";
-import { toast } from "@/hooks/use-toast";
 
 export function MeetingsView() {
   const data = useMeetingsData();
@@ -92,14 +91,12 @@ export function MeetingsView() {
   const { createMeeting } = useMeetingCreate({
     user: data.user,
     currentTenant: data.currentTenant,
-    toast: data.toast,
     newMeeting: data.newMeeting,
     newMeetingTime: data.newMeetingTime,
     newMeetingParticipants: data.newMeetingParticipants,
     newMeetingRecurrence: data.newMeetingRecurrence,
     meetingTemplates: data.meetingTemplates,
     meetings: data.meetings,
-    profiles: data.profiles,
     setMeetings: data.setMeetings,
     setSelectedMeeting: data.setSelectedMeeting,
     setAgendaItems: data.setAgendaItems,

@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
+import { notify } from "@/lib/notify";
 import { historySelectClass } from "./HistoryEntryDialog";
 import { historyQueryKey } from "./historyApi";
 import type { HistoryLine } from "./historyModel";
@@ -40,6 +41,7 @@ export default function HistoryLineDialog({ line, lines, onClose, onCreated }: {
     },
     onSuccess: async id => {
       await client.invalidateQueries({ queryKey: historyQueryKey, exact: true });
+      notify.success(id ? "Ministerium angelegt" : "Verknüpfung gespeichert");
       if (id) onCreated(id);
       onClose();
     },

@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Download, Trash2, File } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { debugConsole } from '@/utils/debugConsole';
 import { notify } from "@/lib/notify";
+import { InlineActionFeedback, useInlineActionFeedback } from "@/components/ui/inline-action-feedback";
 
 interface AppointmentDocument {
   id: string;
@@ -26,6 +27,8 @@ export function AppointmentDocumentList({
   onDocumentDeleted, 
   canDelete = true 
 }: AppointmentDocumentListProps) {
+  const [downloadedId, setDownloadedId] = useState<string | null>(null);
+  const { message: downloadFeedback, show: showDownloadFeedback } = useInlineActionFeedback();
 
   const downloadFile = async (document: AppointmentDocument) => {
     try {
@@ -44,9 +47,8 @@ export function AppointmentDocumentList({
       window.document.body.removeChild(a);
       window.URL.revokeObjectURL(url);
 
-      notify.success("Download gestartet", {
-        description: `${document.file_name} wird heruntergeladen.`
-});
+      setDownloadedId(document.id);
+      showDownloadFeedback("Download gestartet");
     } catch (error) {
       debugConsole.error('Download error:', error);
       notify.error("Download fehlgeschlagen", {
@@ -137,6 +139,7 @@ export function AppointmentDocumentList({
                 >
                   <Download className="h-4 w-4" />
                 </Button>
+                <InlineActionFeedback message={downloadedId === document.id ? downloadFeedback : null} />
                 {canDelete && (
                   <Button
                     variant="outline"

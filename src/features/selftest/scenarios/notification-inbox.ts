@@ -25,7 +25,7 @@ import {
   TOAST_DURATION_LIMITS, resolveToastDuration,
 } from "@/features/notifications/toastDuration";
 import {
-  MAX_VISIBLE_TOASTS, addNotificationToGroup, summarizeToastGroup, toastGroupKey,
+  MAX_VISIBLE_TOASTS, addNotificationToGroup, summarizeToastGroup, toastGroupKey, TOAST_GROUP_WINDOW_MS,
 } from "@/features/notifications/toastGrouping";
 import { planNotificationToast } from "@/features/notifications/notificationToast";
 import { notificationInboxTarget } from "@/features/notifications/toastActions";
@@ -45,6 +45,32 @@ import { TOAST_MOTION, toastMotionCssVariables } from "@/features/notifications/
 import {
   claimNotificationDisplay, shouldOfferToast, TOAST_CLAIM_TTL_MS,
 } from "@/features/notifications/toastDisplayClaim";
+import {
+  belongsToCurrentToastContext, toastsToDismiss, type ToastContextSnapshot,
+} from "@/features/notifications/toastSession";
+import {
+  forgetSensitiveToastId, isPresentationShieldShortcut, isSensitiveToastId, rememberSensitiveToastId,
+} from "@/features/notifications/toastPrivacy";
+import {
+  burstSummaryMessage,
+  createNotificationBurst,
+  NOTIFICATION_BURST_WINDOW_MS,
+  planBurstToast,
+  type NotificationBurstDecision,
+} from "@/features/notifications/notificationBurst";
+import {
+  countMissedNotifications,
+  MISSED_NOTIFICATION_MIN_AGE_MS,
+  missedNotificationsMessage,
+} from "@/features/notifications/missedNotifications";
+import {
+  deliberateMuteReason, isDeliberateMuteReason, pushBelongsToContext, pushHandoverKey, suppressesPush,
+  type PushHandoverPayload,
+} from "@/features/notifications/pushHandover";
+import { resolveActionOutcome } from "@/features/notifications/actionOutcome";
+import {
+  MAX_TOAST_QUICK_ACTIONS, planToastQuickActions,
+} from "@/features/notifications/toastQuickActions";
 import type { Notification } from "@/hooks/useNotifications";
 
 const tag = (run: string, label: string) => `${SELFTEST_PREFIX} ${label} (${run})`;
@@ -501,6 +527,9 @@ export const notificationInboxScenario: TestScenario = {
         const settings = (over: Partial<ToastPrivacySettings> = {}): ToastPrivacySettings => ({
           mode: "auto", presentationMode: false, ...over,
         });
+        rememberSensitiveToastId("selftest-sticky");
+        const stickySensitivity = isSensitiveToastId("selftest-sticky");
+        forgetSensitiveToastId("selftest-sticky");
 
         const checks = {
           focusedShowsContent: !shouldRedactToast({ sensitive: true, settings: settings(), context: context() }),
@@ -511,7 +540,14 @@ export const notificationInboxScenario: TestScenario = {
           alwaysKeepsOrdinary: !shouldRedactToast({ sensitive: false, settings: settings({ mode: "always" }), context: context() }),
           offDisablesProtection: !shouldRedactToast({ sensitive: true, settings: settings({ mode: "off" }), context: context({ windowFocused: false }) }),
           presentationMasksEverything: shouldRedactToast({ sensitive: false, settings: settings({ mode: "off", presentationMode: true }), context: context() }),
+          manualShieldMasksFocusedToast: shouldRedactToast({ sensitive: false, settings: settings({ presentationMode: true }), context: context() }),
+          manualShieldEndsCleanly: !shouldRedactToast({ sensitive: true, settings: settings({ presentationMode: false }), context: context() }),
+          shortcutWorksEverywhere: isPresentationShieldShortcut({ key: "p", code: "KeyP", ctrlKey: true, altKey: true })
+            && isPresentationShieldShortcut({ key: "p", code: "KeyP", metaKey: true, altKey: true }),
+          shortcutIgnoresTypingAndShift: !isPresentationShieldShortcut({ key: "p" })
+            && !isPresentationShieldShortcut({ code: "KeyP", ctrlKey: true, altKey: true, shiftKey: true }),
           placeholderWithoutContent: REDACTED_TOAST_MESSAGE === "Vertrauliche Meldung",
+          stickySensitivity: stickySensitivity && !isSensitiveToastId("selftest-sticky"),
         };
         const ok = Object.values(checks).every(Boolean);
         return {
@@ -524,9 +560,88 @@ export const notificationInboxScenario: TestScenario = {
       },
     },
     {
+      id: "toast-burst-rules", label: "Meldungsschub: drei einzeln, Rest sammeln, Dringendes einzeln", kind: "logic",
+      run: async () => {
+        let state = createNotificationBurst(1_000);
+        const decisions: NotificationBurstDecision[] = [];
+        for (let index = 0; index < 5; index += 1) {
+          const decision = planBurstToast(state, { now: 1_000 + index, urgent: false });
+          decisions.push(decision);
+          state = decision.state;
+        }
+        const urgent = planBurstToast(state, { now: 1_010, urgent: true });
+        const afterWindow = planBurstToast(state, {
+          now: 1_000 + NOTIFICATION_BURST_WINDOW_MS,
+          urgent: false,
+        });
+
+        const checks = {
+          firstThreeIndividual: decisions.slice(0, 3).every((decision) => decision.mode === "individual"),
+          fourthIsSummary: decisions[3].mode === "summary" && decisions[3].summaryCount === 1,
+          counterGrows: decisions[4].summaryCount === 2,
+          summaryStaysOneToast: decisions[3].summaryId === decisions[4].summaryId,
+          phoneReservesSummarySlot: planBurstToast(createNotificationBurst(2_000), {
+            now: 2_000,
+            urgent: false,
+            maxIndividual: 1,
+          }).mode === "individual"
+            && planBurstToast(
+              { startedAt: 2_000, shown: 1, summarized: 0 },
+              { now: 2_010, urgent: false, maxIndividual: 1 },
+            ).mode === "summary",
+          urgentAlwaysIndividual: urgent.mode === "individual",
+          newBurstAfterWindow: afterWindow.mode === "individual" && afterWindow.state.shown === 1,
+          pluralIsCorrect: burstSummaryMessage(1) === "1 weitere Meldung eingegangen"
+            && burstSummaryMessage(4) === "4 weitere Meldungen eingegangen",
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return {
+          ok,
+          message: ok
+            ? "Die ersten Meldungen eines Schubs erscheinen einzeln – auf dem Telefon nur eine, damit die Sammelmeldung sichtbar bleibt; weitere laufen in eine Sammelmeldung mit hochgezähltem Zähler, die in die Zentrale führt. Dringende Meldungen bleiben immer einzeln, nach 2,5 s beginnt ein neuer Schub."
+            : "Die Schubregel weicht von der Vereinbarung ab.",
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "toast-catch-up-rules", label: "Verbindungspause: verpasste Meldungen nachladen und sammeln", kind: "logic",
+      run: async () => {
+        const now = 1_800_000_000_000;
+        const ago = (ms: number) => new Date(now - ms).toISOString();
+        const checks = {
+          countsUnknownUnreadOld: countMissedNotifications([
+            { id: "a", is_read: false, created_at: ago(60_000) },
+            { id: "b", is_read: false, created_at: ago(30_000) },
+          ], { now, knownIds: new Set() }) === 2,
+          ignoresReadAndKnown: countMissedNotifications([
+            { id: "gelesen", is_read: true, created_at: ago(30_000) },
+            { id: "bekannt", is_read: false, created_at: ago(30_000) },
+          ], { now, knownIds: new Set(["bekannt"]) }) === 0,
+          ignoresJustArrived: countMissedNotifications([
+            { id: "frisch", is_read: false, created_at: ago(MISSED_NOTIFICATION_MIN_AGE_MS - 1_000) },
+          ], { now, knownIds: new Set() }) === 0,
+          singularAndPlural: missedNotificationsMessage(1) === "1 Meldung während der Verbindungspause eingegangen"
+            && missedNotificationsMessage(3) === "3 Meldungen während der Verbindungspause eingegangen",
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return {
+          ok,
+          message: ok
+            ? "Beim Wiederverbinden gleicht die App die Liste ab: Ungelesene, unbekannte und ältere Meldungen erscheinen als eine Sammelmeldung in der Zentrale, ganz frische bleiben dem eigenen Toast vorbehalten."
+            : "Der Abgleich nach einer Verbindungspause weicht von der Vereinbarung ab.",
+          details: checks,
+        };
+      },
+    },
+    {
       id: "toast-context-rules", label: "Kontext: offener Arbeitsbereich statt Doppel-Toast", kind: "logic",
       run: async () => {
         const current = (path: string) => ({ currentPath: path });
+        // Reine Rechnung mit ausdrücklichen Ständen: Die Prüfung darf den echten
+        // Arbeitskontext des Selbsttests nicht verändern.
+        const context = (generation: number, userId: string | null, tenantId: string | null): ToastContextSnapshot =>
+          ({ generation, userId, tenantId });
         const checks = {
           sameAreaIsOpen: isCurrentToastWorkspace({ current: { pathname: "/calendar", search: "" }, target: "/calendar" }),
           otherAreaShows: !isCurrentToastWorkspace({ current: { pathname: "/tasks", search: "" }, target: "/calendar" }),
@@ -552,13 +667,174 @@ export const notificationInboxScenario: TestScenario = {
           mediumSuppressed: shouldSuppressForOpenWorkspace({ ...current("/tasks?highlight=task-1"), targetPath: "/tasks?highlight=task-1", entityId: "task-1", priority: "medium" }),
           highStaysVisible: !shouldSuppressForOpenWorkspace({ ...current("/tasks?highlight=task-1"), targetPath: "/tasks?highlight=task-1", entityId: "task-1", priority: "high" }),
           urgentStaysVisible: !shouldSuppressForOpenWorkspace({ ...current("/tasks"), targetPath: "/tasks", priority: "urgent" }),
+          currentContextAccepted: belongsToCurrentToastContext(
+            context(4, "user-a", "tenant-1"), context(4, "user-a", "tenant-1"),
+          ),
+          logoutDropsPending: !belongsToCurrentToastContext(
+            context(4, "user-a", "tenant-1"), context(5, null, null),
+          ),
+          accountSwitchDropsPending: !belongsToCurrentToastContext(
+            context(4, "user-a", "tenant-1"), context(5, "user-b", "tenant-1"),
+          ),
+          tenantSwitchDropsPending: !belongsToCurrentToastContext(
+            context(4, "user-a", "tenant-1"), context(5, "user-a", "tenant-2"),
+          ),
+          differentTenantRejected: !belongsToCurrentToastContext(
+            context(4, "user-a", "tenant-1"), context(4, "user-a", "tenant-2"),
+          ),
+          differentAccountRejected: !belongsToCurrentToastContext(
+            context(4, "user-a", "tenant-1"), context(4, "user-b", "tenant-1"),
+          ),
+          // Ein Wechsel schließt nur den bisherigen Kontext; ein Hinweis, der
+          // bereits zum neuen Konto oder Büro gehört, bleibt erhalten.
+          switchDismissesOnlyOld: toastsToDismiss([
+            { id: "alt", owner: { userId: "user-a", tenantId: "tenant-1" } },
+            { id: "neu", owner: { userId: "user-b", tenantId: "tenant-1" } },
+          ], { userId: "user-b", tenantId: "tenant-1" }).join(",") === "alt",
+          switchKeepsNewAndSameOffice: toastsToDismiss([
+            { id: "neu", owner: { userId: "user-b", tenantId: "tenant-1" } },
+          ], { userId: "user-b", tenantId: "tenant-1" }).length === 0,
+          officeSwitchDismissesOtherOffice: toastsToDismiss([
+            { id: "anderes-buero", owner: { userId: "user-b", tenantId: "tenant-2" } },
+          ], { userId: "user-b", tenantId: "tenant-1" }).join(",") === "anderes-buero",
         };
         const ok = Object.values(checks).every(Boolean);
         return {
           ok,
           message: ok
-            ? "Meldungen zum bereits geöffneten Bereich oder Objekt (Hervorhebung, Detailpfad) erzeugen keinen zusätzlichen Toast; ein anderer Tab, ein anderes Objekt und eine andere Seite zeigen ihn weiterhin. Hohe und dringende Priorität erscheinen immer."
+            ? "Meldungen zum bereits geöffneten Bereich oder Objekt (Hervorhebung, Detailpfad) erzeugen keinen zusätzlichen Toast; ein anderer Tab, ein anderes Objekt und eine andere Seite zeigen ihn weiterhin. Hohe und dringende Priorität erscheinen immer. Verspätet eintreffende Meldungen eines früheren Kontos oder Büros werden verworfen. Beim Konto- oder Bürowechsel werden nur die Hinweise des bisherigen Kontexts geschlossen; bereits gültige Hinweise des neuen Kontexts bleiben sichtbar."
             : "Die kontextbezogene Anzeige weicht von der Vereinbarung ab.",
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "toast-push-handover-rules", label: "Push und Toast: Übernahme statt offener App", kind: "logic",
+      run: async () => {
+        const prefs = (over: Partial<ToastDeliveryPreferences> = {}): ToastDeliveryPreferences => ({
+          toastScope: "all", focusMode: false, quietHoursEnabled: false,
+          quietHoursStart: "22:00", quietHoursEnd: "06:00", ...over,
+        });
+        const payload = (over: Partial<PushHandoverPayload> = {}): PushHandoverPayload => ({
+          title: "Neuer Kommentar", body: "Bitte prüfen", priority: "medium",
+          data: { type: "case_item_comment", case_item_id: "case-1" }, ...over,
+        });
+        const scoped = payload({
+          data: {
+            type: "case_item_comment", case_item_id: "case-1", notification_id: "meldung-1",
+            user_id: "user-a", tenant_id: "tenant-1",
+          },
+        });
+        const night = new Date(2026, 0, 15, 23, 0);
+
+        const checks = {
+          pushAndRealtimeShareKey: pushHandoverKey(payload()) === pushHandoverKey({
+            title: "Neuer Kommentar", message: "Bitte prüfen", priority: "medium",
+            data: { type: "case_item_comment", case_item_id: "case-1" },
+          }),
+          onlyMatchingContextAnswers: pushBelongsToContext(scoped, { userId: "user-a", tenantId: "tenant-1" })
+            && !pushBelongsToContext(scoped, { userId: "user-b", tenantId: "tenant-1" })
+            && !pushBelongsToContext(scoped, { userId: "user-a", tenantId: "tenant-2" }),
+          unscopedPushNeverAnswers: !pushBelongsToContext(payload(), { userId: "user-a", tenantId: "tenant-1" })
+            && !pushBelongsToContext(payload(), { userId: null, tenantId: null }),
+          otherObjectDiffers: pushHandoverKey(payload()) !== pushHandoverKey(
+            payload({ data: { type: "case_item_comment", case_item_id: "case-2" } }),
+          ),
+          takenOverSuppressesPush: suppressesPush("taken-over"),
+          mutedSuppressesPush: suppressesPush("muted"),
+          pushShownSuppressesToast: suppressesPush("push-shown"),
+          privacyHoldSuppressesPush: suppressesPush("privacy-hold"),
+          unhandledKeepsPush: !suppressesPush("not-taken-over") && !suppressesPush(null),
+          settingsHoldBackPush: deliberateMuteReason(payload(), prefs({ disabledToastCategories: ["cases"] })) === "category-muted"
+            && deliberateMuteReason(payload(), prefs({ disabledToastPriorities: ["medium"] })) === "priority-muted"
+            && deliberateMuteReason(payload(), prefs({ toastScope: "important" })) === "scope-important"
+            && deliberateMuteReason(payload(), prefs({ focusMode: true })) === "focus-mode"
+            && deliberateMuteReason(payload(), prefs({ quietHoursEnabled: true }), night) === "quiet-hours",
+          urgentIsNeverMuted: deliberateMuteReason(
+            payload({ priority: "urgent" }), prefs({ focusMode: true, quietHoursEnabled: true }), night,
+          ) === null,
+          situationalReasonsKeepPush: !isDeliberateMuteReason("inbox-open")
+            && !isDeliberateMuteReason("workspace-open")
+            && !isDeliberateMuteReason("app-hidden"),
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return {
+          ok,
+          message: ok
+            ? "Eine geöffnete App unterdrückt keinen Systemhinweis: Nur die tatsächliche Übernahme als Toast oder ein bewusstes Zurückhalten aus persönlichen Einstellungen lässt den Push aus; sonst zeigt der Service Worker die Meldung, und ein bereits gezeigter Systemhinweis spart den doppelten Toast. Ein Tab antwortet dabei nur, wenn Meldungs-, Konto- und Mandanten-ID exakt zu seinem angemeldeten Arbeitskontext passen; fremde Tabs, Konten und Meldungen ohne Empfängerkennung beeinflussen die Zustellung nicht. Dringendes wird nie bewusst zurückgehalten."
+            : "Das Zusammenspiel von Push und Toast weicht von der Vereinbarung ab.",
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "toast-quick-action-rules", label: "Sofort-Aktionen: höchstens zwei, nur mit eindeutigem Ausgang", kind: "logic",
+      run: async () => {
+        const task = planToastQuickActions("task_due", { task_id: "task-1" });
+        const protocol = planToastQuickActions("employee_protocol_requested", {
+          meeting_id: "meeting-1", protocol_hash: "hash-1", protocol_viewable: true,
+        });
+        const checks = {
+          taskReminderOffersCompleteAndSeen: task.length === 2
+            && task[0].kind === "task-complete"
+            && task[1].kind === "task-seen",
+          actionsCarryTheirTarget: task.every((action) => action.targetId === "task-1")
+            && protocol[0]?.targetId === "meeting-1",
+          atMostTwoActions: task.length <= MAX_TOAST_QUICK_ACTIONS
+            && protocol.length <= MAX_TOAST_QUICK_ACTIONS,
+          missingTargetOffersNothing: planToastQuickActions("task_due", {}).length === 0
+            && planToastQuickActions("employee_protocol_requested", {}).length === 0,
+          protocolOnlyConfirmsWithoutObjection: protocol.length === 1
+            && protocol[0].kind === "protocol-acknowledge",
+          protocolNeedsReleasedHash: planToastQuickActions("employee_protocol_requested", { meeting_id: "meeting-1" }).length === 0
+            && protocol[0]?.protocolHash === "hash-1",
+          protocolNeedsViewableProof: planToastQuickActions("employee_protocol_requested", {
+            meeting_id: "meeting-1", protocol_hash: "hash-1",
+          }).length === 0
+            && planToastQuickActions("employee_protocol_requested", {
+              meeting_id: "meeting-1", protocol_hash: "hash-1", protocol_viewable: true,
+            }).length === 1,
+          decisionsStayInWorkspace: planToastQuickActions("task_decision_request", { decision_id: "d-1" }).length === 0,
+          unknownTypesStayQuiet: planToastQuickActions("case_item_comment", { case_item_id: "c-1" }).length === 0,
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return {
+          ok,
+          message: ok
+            ? "Toasts bieten höchstens zwei unmittelbar ausführbare Aktionen, nur für Vorgänge mit eindeutigem Ausgang: Aufgaben-Erinnerungen schließen über denselben rollengeprüften Archivweg wie der Arbeitsbereich ab oder bestätigen nur die Erinnerung; Protokollanfragen bestätigen ausschließlich die in der Meldung festgehaltene, freigegebene Fassung. Fehlt die Prüfsumme, bleibt die Bestätigung dem Arbeitsbereich vorbehalten; alles andere bleibt beim Öffnen."
+            : "Die Sofort-Aktionen im Toast weichen von der Vereinbarung ab.",
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "toast-action-outcome-rules", label: "Eine Aktion, eine Meldung: Erfolg oder benannte Lücken", kind: "logic",
+      run: async () => {
+        const base = {
+          successTitle: "Meeting erstellt",
+          warningTitle: "Meeting erstellt – mit Lücken",
+          fallbackDescription: "Das Meeting ist angelegt.",
+        };
+        const partial = resolveActionOutcome({
+          ...base,
+          gaps: ["Kalendereintrag", "Agenda"],
+          details: "3 Folgetermine angelegt.",
+        });
+        const checks = {
+          fullSuccessIsOneSuccess: resolveActionOutcome({ ...base, details: "3 Folgetermine angelegt." }).severity === "success",
+          emptyGapsDoNotWarn: resolveActionOutcome({ ...base, gaps: ["", "  "] }).severity === "success",
+          fallbackWhenNothingToSay: resolveActionOutcome(base).description === "Das Meeting ist angelegt.",
+          partialIsOneWarning: partial.severity === "warning" && partial.title === "Meeting erstellt – mit Lücken",
+          warningNamesGaps: partial.description.includes("Kalendereintrag") && partial.description.includes("Agenda"),
+          warningKeepsSuccessDetails: partial.description.includes("3 Folgetermine angelegt."),
+          warningNamesNextStep: partial.description.includes("Bitte prüfen."),
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return {
+          ok,
+          message: ok
+            ? "Eine laufende Aktion schließt mit genau einer Meldung ab: Erfolg mit Zusatzangaben oder eine Warnung, die die nicht übernommenen Teile und den nächsten Schritt nennt."
+            : "Die Ergebnisregel für laufende Aktionen weicht von der Vereinbarung ab.",
           details: checks,
         };
       },
@@ -597,21 +873,25 @@ export const notificationInboxScenario: TestScenario = {
           notification_types: { name: "task_decision_request", label: "Entscheidung", category: "decisions" },
         });
 
-        const group = addNotificationToGroup(
-          addNotificationToGroup(undefined, decision("d1", "Bitte abstimmen")),
-          decision("d2", "Erinnerung: bitte abstimmen"),
-        );
-        const plan = planNotificationToast(group);
-        const single = planNotificationToast(addNotificationToGroup(undefined, decision("d3", "Bitte abstimmen")));
+        // Die Gruppierung rechnet mit einem Zeitfenster; die Fixtures tragen ein
+        // festes Datum, deshalb wird derselbe Zeitpunkt ausdrücklich übergeben.
+        const at = Date.parse("2026-01-01T10:00:00.000Z");
+        const firstDecision = addNotificationToGroup(undefined, decision("d1", "Bitte abstimmen"), at);
+        const group = firstDecision
+          ? addNotificationToGroup(firstDecision, decision("d2", "Erinnerung: bitte abstimmen"), at)
+          : null;
+        const plan = group ? planNotificationToast(group) : null;
+        const singleGroup = addNotificationToGroup(undefined, decision("d3", "Bitte abstimmen"), at);
+        const single = singleGroup ? planNotificationToast(singleGroup) : null;
 
         const checks = {
-          inboxPathPointsAtLatest: plan.inboxPath === "/notifications?notification=d2",
-          toastKeepsGroup: plan.id === group.key && plan.title === "2 neue Meldungen",
-          primaryActionVotes: plan.action.label === "Abstimmen",
-          secondaryActionOpensInbox: plan.cancel?.label === "In der Zentrale",
-          singleAlsoLinksInbox: single.cancel?.label === "In der Zentrale",
+          inboxPathPointsAtLatest: plan?.inboxPath === "/notifications?notification=d2",
+          toastKeepsGroup: plan !== null && group !== null && plan.id === group.key && plan.title === "2 neue Meldungen",
+          primaryActionVotes: plan?.action.label === "Abstimmen",
+          secondaryActionOpensInbox: plan?.cancel?.label === "In der Zentrale",
+          singleAlsoLinksInbox: single?.cancel?.label === "In der Zentrale",
           // Kein Abschluss-Handler: Schließen oder Ausblenden kann nichts als gelesen setzen.
-          noLifecycleHandlers: !("onDismiss" in plan) && !("onAutoClose" in plan),
+          noLifecycleHandlers: !plan || (!("onDismiss" in plan) && !("onAutoClose" in plan)),
           inboxTargetWithoutId: notificationInboxTarget() === "/notifications",
         };
         const ok = Object.values(checks).every(Boolean);
@@ -625,11 +905,13 @@ export const notificationInboxScenario: TestScenario = {
       },
     },
     {
-      id: "toast-grouping-rules", label: "Toast-Gruppierung: Vorgang, Duplikat und Sichtbarkeitsgrenze", kind: "logic",
+      id: "toast-grouping-rules", label: "Toast-Gruppierung: Vorgang, Zeitfenster, Duplikat und Sichtbarkeitsgrenze", kind: "logic",
       run: async () => {
-        const notification = (id: string, data: Record<string, unknown>, message: string): Notification => ({
+        // Fester Bezugspunkt: Gruppierung rechnet mit Zeitfenster und Frische.
+        const at = Date.parse("2026-01-01T10:00:00.000Z");
+        const notification = (id: string, data: Record<string, unknown>, message: string, created = at + 1_000): Notification => ({
           id, title: message, message, data, is_read: false, priority: "medium",
-          created_at: "2026-01-01T10:00:00.000Z", notification_types: null,
+          created_at: new Date(created).toISOString(), notification_types: null,
         });
 
         // Zwei Kommentare zum selben Vorgang gehören in einen Toast.
@@ -638,28 +920,48 @@ export const notificationInboxScenario: TestScenario = {
         const otherCase = notification("c3", { case_item_id: "case-2" }, "Anderer Vorgang");
         const withoutReference = notification("n1", {}, "Ohne Bezug");
 
-        const first = addNotificationToGroup(undefined, firstComment);
-        const grouped = addNotificationToGroup(first, secondComment);
-        const duplicate = addNotificationToGroup(grouped, secondComment);
-        const singleSummary = summarizeToastGroup(first);
-        const groupedSummary = summarizeToastGroup(grouped);
+        const first = addNotificationToGroup(undefined, firstComment, at);
+        const grouped = first ? addNotificationToGroup(first, secondComment, at) : null;
+        const duplicate = grouped ? addNotificationToGroup(grouped, secondComment, at) : null;
+        const singleSummary = first ? summarizeToastGroup(first) : null;
+        const groupedSummary = grouped ? summarizeToastGroup(grouped) : null;
+
+        // Gelesene Meldungen fließen nicht in eine bestehende Gruppe ein.
+        const readComment = { ...notification("c4", { case_item_id: "case-1" }, "Bereits gelesen"), is_read: true };
+        const readStaysOut = grouped ? addNotificationToGroup(grouped, readComment, at) === null : false;
+
+        // Nach Ablauf des Zeitfensters beginnt eine neue Gruppe mit eigenem Zähler.
+        const lateAt = at + TOAST_GROUP_WINDOW_MS + 60_000;
+        const lateComment = notification("c5", { case_item_id: "case-1" }, "Späte Meldung", lateAt - 1_000);
+        const afterWindow = grouped ? addNotificationToGroup(grouped, lateComment, lateAt) : null;
+
+        // Die Dringlichkeit der neuen Gruppe stammt allein aus ihren Meldungen.
+        const urgentFirst = { ...notification("u1", { case_item_id: "case-3" }, "Dringend zuerst"), priority: "urgent" as const };
+        const urgentGroup = addNotificationToGroup(undefined, urgentFirst, at);
+        const laterMedium = notification("u2", { case_item_id: "case-3" }, "Später ohne Dringlichkeit", lateAt - 1_000);
+        const nextWindow = urgentGroup ? addNotificationToGroup(urgentGroup, laterMedium, lateAt) : null;
 
         const checks = {
           sameCaseSharesKey: toastGroupKey(firstComment) === toastGroupKey(secondComment),
           differentCasesDiffer: toastGroupKey(firstComment) !== toastGroupKey(otherCase),
           missingReferenceStaysSingle: toastGroupKey(withoutReference) === `toast-single:${withoutReference.id}`,
-          countIncreases: first.count === 1 && grouped.count === 2,
-          latestWins: grouped.latest.id === "c2" && groupedSummary.description === "Zweiter Kommentar",
-          groupedTitleShowsCount: groupedSummary.title === "2 neue Meldungen" && groupedSummary.count === 2,
-          singleKeepsOwnTitle: singleSummary.title === "Erster Kommentar",
-          duplicateIsIgnored: duplicate === grouped && grouped.count === 2,
+          countIncreases: first?.count === 1 && grouped?.count === 2,
+          latestWins: grouped?.latest.id === "c2" && groupedSummary?.description === "Zweiter Kommentar",
+          groupedTitleShowsCount: groupedSummary?.title === "2 neue Meldungen" && groupedSummary?.count === 2,
+          singleKeepsOwnTitle: singleSummary?.title === "Erster Kommentar",
+          duplicateIsIgnored: duplicate === grouped && grouped?.count === 2,
+          readMessageStaysOut: readStaysOut,
+          windowStartsFreshGroup: afterWindow?.count === 1
+            && afterWindow?.latest.id === "c5"
+            && afterWindow?.seen.has("c1") === false,
+          urgencyIsIndependent: urgentGroup?.urgent === true && nextWindow?.urgent === false,
           visibleLimitIsThree: MAX_VISIBLE_TOASTS === 3,
         };
         const ok = Object.values(checks).every(Boolean);
         return {
           ok,
           message: ok
-            ? "Meldungen zum selben Vorgang teilen sich einen Toast: der Zähler wächst, die neueste Meldung bestimmt den Text, ein bereits gemeldetes Duplikat ändert nichts, und höchstens drei Toasts sind gleichzeitig sichtbar."
+            ? "Meldungen zum selben Vorgang teilen sich einen Toast, solange sie ins selbe Zeitfenster fallen: der Zähler wächst, die neueste Meldung bestimmt den Text, ein Duplikat ändert nichts, gelesene Meldungen bleiben draußen, nach Ablauf des Fensters beginnt eine neue Gruppe mit eigener Dringlichkeit, und höchstens drei Toasts sind gleichzeitig sichtbar."
             : "Die Gruppierung zusammengehöriger Meldungen weicht von der Vereinbarung ab.",
           details: checks,
         };

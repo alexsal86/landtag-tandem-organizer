@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1'
 import { requireServiceRole, corsHeaders as sharedCorsHeaders } from "../_shared/security.ts";
 import { toWebPushUrgency } from "../_shared/pushPriority.ts";
+import { applyPushPrivacy } from "../_shared/pushPrivacy.ts";
 
 import { withSafeHandler } from "../_shared/security.ts";
 const corsHeaders = {
@@ -447,12 +448,58 @@ serve(withSafeHandler("send-push-notification", async (req) => {
 
     console.log(`📋 Found ${subscriptions.length} subscriptions`);
 
+    // Die Zeilen-ID gehört in die Nutzlast: Nur so kann der Service Worker
+    // seinen Systemhinweis eindeutig dem In-App-Toast derselben Meldung
+    // zuordnen, auch wenn Titel und Objektbezug bei mehreren Meldungen gleich
+    // sind. Die ID der Meldungszeile hat Vorrang vor einer Angabe aus `data`.
+    const notificationId = typeof body.notification_id === 'string' && body.notification_id.trim()
+      ? body.notification_id.trim()
+      : null;
+    const notificationData = { ...(body.data || { timestamp: new Date().toISOString() }) };
+    if (notificationId) notificationData.notification_id = notificationId;
+    // Empfänger mitgeben: Nur ein Tab mit genau diesem Konto und Büro darf die
+    // Meldung übernehmen oder bewusst zurückhalten.
+    if (typeof body.user_id === 'string' && body.user_id.trim()) {
+      notificationData.user_id = body.user_id.trim();
+    }
+    if (typeof body.tenant_id === 'string' && body.tenant_id.trim()) {
+      notificationData.tenant_id = body.tenant_id.trim();
+    }
+
+    // Ohne geöffnete App kann der Service Worker keinen Tab nach dem Schutzmodus
+    // fragen. Titel und Text werden deshalb hier anhand der gespeicherten Wahl
+    // der Person gefiltert – auch auf dem direkten Trigger-Weg, der die Outbox
+    // und deren bereits gefilterten Text umgeht. Ohne eindeutigen Empfänger
+    // gilt der neutrale Standard, statt Inhalte an alle Abos zu streuen.
+    let privacyMode: unknown = null;
+    if (targetUserId) {
+      const { data: privacy, error: privacyError } = await supabaseAdmin
+        .from('user_notification_privacy')
+        .select('mode')
+        .eq('user_id', targetUserId)
+        .maybeSingle();
+      if (privacyError) {
+        // Nicht auf den Rohinhalt zurückfallen: Lieber neutral als offen.
+        console.error('❌ Privacy mode lookup failed; using neutral push text');
+      } else {
+        privacyMode = privacy?.mode;
+      }
+    }
+    const pushText = applyPushPrivacy(
+      privacyMode,
+      body.title || 'Neue Benachrichtigung 🔔',
+      body.message || 'Sie haben eine neue Benachrichtigung erhalten.',
+    );
+
     const notificationPayload = JSON.stringify({
-      title: body.title || 'Neue Benachrichtigung 🔔',
-      body: body.message || 'Sie haben eine neue Benachrichtigung erhalten.',
+      title: pushText.title,
+      body: pushText.message,
+      // Die Priorität entscheidet im Service Worker über requireInteraction und
+      // über die Frage, ob die Meldung persönlich bewusst zurückgehalten wurde.
+      priority: body.priority || 'medium',
       icon: '/favicon.ico',
       badge: '/favicon.ico',
-      data: body.data || { timestamp: new Date().toISOString() },
+      data: notificationData,
       actions: [{ action: 'open', title: 'Öffnen' }],
       requireInteraction: false,
       silent: false

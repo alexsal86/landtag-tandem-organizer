@@ -119,7 +119,7 @@ export class QuickNotesRepository {
     let notes: QuickNote[] = [];
     let cursor: NoteCursor | null = null;
     let fetched = 0;
-    let hasMore = false;
+    let hasMore: boolean;
     do {
       const page = await fetchNotesPage(this.scope.tenantId, { limit: NOTE_PAGE_SIZE, cursor }, signal);
       notes = appendNotePage(notes, page.notes);
@@ -170,6 +170,12 @@ export class QuickNotesRepository {
   async removeCachedNote(id: string) {
     this.setNotes(notes => notes.filter(note => note.id !== id));
     await this.persist();
+  }
+  /** Liest den aktuellen Serverstand, ohne die lokale Fassung zu übernehmen. */
+  async serverSnapshot(id: string): Promise<QuickNote | null> {
+    if (!navigator.onLine) throw new Error("Für den Vergleich wird eine Verbindung benötigt");
+    const notes = await fetchNotes(this.scope.tenantId, id);
+    return notes.find(note => note.id === id) ?? null;
   }
   async refreshNote(id: string) {
     if (!navigator.onLine) return;

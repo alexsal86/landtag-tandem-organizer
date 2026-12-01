@@ -247,9 +247,20 @@ export function usePressReleaseEditor({ pressReleaseId, initialDraft, onBack }: 
       await loadPressRelease(pressRelease.id);
     } catch (error: unknown) {
       const msg = error instanceof Error ? error.message : String(error);
-      if (msg?.includes("Failed to fetch") || msg?.includes("NetworkError")) { setTimeout(() => loadPressRelease(pressRelease.id), 500); notify.success("Zur Freigabe gesendet"); return; }
-      notify.error("Fehler", { description: msg
-});
+      if (msg?.includes("Failed to fetch") || msg?.includes("NetworkError")) {
+        setTimeout(() => loadPressRelease(pressRelease.id), 500);
+        notify.actionError("Zur Freigabe senden", {
+          error,
+          impact: "Ob die Freigabe gespeichert wurde, ist unklar.",
+          nextStep: "Laden Sie die Pressemitteilung neu, bevor Sie erneut senden.",
+        });
+        return;
+      }
+      notify.actionError("Zur Freigabe senden", {
+        error,
+        impact: "Die Pressemitteilung bleibt im bisherigen Status.",
+        nextStep: "Prüfen Sie die Verbindung und versuchen Sie es erneut.",
+      });
     }
   };
 
@@ -262,9 +273,20 @@ export function usePressReleaseEditor({ pressReleaseId, initialDraft, onBack }: 
       await loadPressRelease(pressRelease.id);
     } catch (error: unknown) {
       const msg = error instanceof Error ? error.message : String(error);
-      if (msg?.includes("Failed to fetch") || msg?.includes("NetworkError")) { setTimeout(() => loadPressRelease(pressRelease.id), 500); notify.success("Pressemitteilung freigegeben"); return; }
-      notify.error("Fehler", { description: msg
-});
+      if (msg?.includes("Failed to fetch") || msg?.includes("NetworkError")) {
+        setTimeout(() => loadPressRelease(pressRelease.id), 500);
+        notify.actionError("Pressemitteilung freigeben", {
+          error,
+          impact: "Ob die Freigabe gespeichert wurde, ist unklar.",
+          nextStep: "Laden Sie die Pressemitteilung neu, bevor Sie erneut freigeben.",
+        });
+        return;
+      }
+      notify.actionError("Pressemitteilung freigeben", {
+        error,
+        impact: "Die Pressemitteilung bleibt im bisherigen Status.",
+        nextStep: "Prüfen Sie die Verbindung und versuchen Sie es erneut.",
+      });
     }
   };
 
@@ -277,8 +299,11 @@ export function usePressReleaseEditor({ pressReleaseId, initialDraft, onBack }: 
       notify.success("Zurückgewiesen mit Kommentar");
       await loadPressRelease(pressRelease.id);
     } catch (error: unknown) {
-      notify.error("Fehler", { description: error instanceof Error ? error.message : String(error)
-});
+      notify.actionError("Pressemitteilung zurückweisen", {
+        error,
+        impact: "Die Pressemitteilung bleibt im bisherigen Status und der Kommentar wurde nicht gespeichert.",
+        nextStep: "Prüfen Sie den Kommentar und versuchen Sie es erneut.",
+      });
     }
   };
 
@@ -294,8 +319,11 @@ export function usePressReleaseEditor({ pressReleaseId, initialDraft, onBack }: 
 });
       await loadPressRelease(pressRelease.id);
     } catch (error: unknown) {
-      notify.error("Fehler bei der Veröffentlichung", { description: error instanceof Error ? error.message : String(error)
-});
+      notify.actionError("Pressemitteilung veröffentlichen", {
+        error,
+        impact: "Die Pressemitteilung wurde nicht auf Ghost veröffentlicht.",
+        nextStep: "Prüfen Sie die Ghost-Verbindung und versuchen Sie es erneut.",
+      });
     } finally {
       setIsPublishing(false);
     }

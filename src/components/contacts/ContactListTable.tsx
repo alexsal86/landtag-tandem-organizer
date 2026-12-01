@@ -5,7 +5,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Mail, Phone, CalendarDays, User, Star, ChevronUp, ChevronDown, Clock } from "lucide-react";
+import { Mail, Phone, CalendarDays, User, ChevronUp, ChevronDown, Clock } from "lucide-react";
 import { TopicDisplay } from "@/components/topics/TopicSelector";
 import { Contact } from "@/hooks/useInfiniteContacts";
 import { getGenderLabel } from "./hooks/useContactsViewState";
@@ -14,6 +14,8 @@ import { getContactAvatarColor } from "./utils/avatarColors";
 import { format } from "date-fns";
 import { de } from "date-fns/locale";
 import { notify } from "@/lib/notify";
+import { InlineActionFeedback, useInlineActionFeedback } from "@/components/ui/inline-action-feedback";
+import { ContactFavoriteStar } from "./ContactFavoriteStar";
 
 interface ContactListTableProps {
   contacts: Contact[];
@@ -21,7 +23,7 @@ interface ContactListTableProps {
   sortDirection: "asc" | "desc";
   onSort: (column: string) => void;
   onContactClick: (id: string) => void;
-  onToggleFavorite: (id: string, val: boolean) => void;
+  onToggleFavorite: (id: string, val: boolean) => Promise<boolean>;
   isSelectionMode: boolean;
   selectedContactIds: Set<string>;
   onToggleSelection: (id: string) => void;
@@ -70,6 +72,18 @@ export function ContactListTable({
   const [orgColumn, setOrgColumn] = useState(() => {
     try { return localStorage.getItem("contacts-org-column") === "true"; } catch { return false; }
   });
+  const [copiedField, setCopiedField] = useState<string | null>(null);
+  const { message: copyFeedback, show: showCopyFeedback } = useInlineActionFeedback();
+  const copyContactValue = async (event: React.MouseEvent, contactId: string, field: string, value: string) => {
+    event.stopPropagation();
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedField(`${contactId}:${field}`);
+      showCopyFeedback("Kopiert");
+    } catch {
+      notify.error("Kopieren fehlgeschlagen", { description: "Der Wert konnte nicht kopiert werden." });
+    }
+  };
 
   const tableWrapperRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLTableSectionElement>(null);
@@ -216,14 +230,14 @@ export function ContactListTable({
                       <AvatarImage src={contact.avatar_url ?? undefined} />
                       <AvatarFallback className={`${getContactAvatarColor(contact.id || contact.name)} text-[10px]`}>{getInitials(contact.name)}</AvatarFallback>
                     </Avatar>
-                    <button
-                      onClick={(e) => { e.stopPropagation(); onToggleFavorite(contact.id, !contact.is_favorite); }}
-                      className="absolute -top-1 -right-1.5 p-0 rounded-full hover:scale-110 transition-transform"
-                      aria-label={contact.is_favorite ? "Favorit entfernen" : "Als Favorit markieren"}
-                      title={contact.is_favorite ? "Favorit entfernen" : "Als Favorit markieren"}
-                    >
-                      <Star className={`h-3 w-3 ${contact.is_favorite ? 'text-palette-yellow fill-current' : 'text-muted-foreground/40 hover:text-palette-yellow'}`} />
-                    </button>
+                    <ContactFavoriteStar
+                      contact={contact}
+                      onToggle={onToggleFavorite}
+                      className="absolute -top-1 -right-1.5 z-10"
+                      buttonClassName="rounded-full p-0 hover:scale-110"
+                      iconClassName="h-3 w-3"
+                      feedbackClassName="absolute left-full top-1/2 z-20 ml-1.5 -translate-y-1/2 rounded-md border border-border bg-popover px-1.5 py-0.5 text-[10px] text-foreground shadow-sm"
+                    />
                   </div>
                 </TableCell>
 
@@ -295,7 +309,7 @@ export function ContactListTable({
                       <TooltipProvider><Tooltip><TooltipTrigger asChild>
                         <button
                           className="text-muted-foreground hover:text-foreground"
-                          onClick={(e) => { e.stopPropagation(); navigator.clipboard.writeText(contact.email!); notify.success("E-Mail kopiert"); }}
+                          onClick={(e) => void copyContactValue(e, contact.id, "email", contact.email!)}
                           aria-label="E-Mail-Adresse kopieren"
                           title="E-Mail-Adresse kopieren"
                         >
@@ -307,7 +321,7 @@ export function ContactListTable({
                       <TooltipProvider><Tooltip><TooltipTrigger asChild>
                         <button
                           className="text-muted-foreground hover:text-foreground"
-                          onClick={(e) => { e.stopPropagation(); navigator.clipboard.writeText(contact.phone!); notify.success("Telefon kopiert"); }}
+                          onClick={(e) => void copyContactValue(e, contact.id, "phone", contact.phone!)}
                           aria-label="Telefonnummer kopieren"
                           title="Telefonnummer kopieren"
                         >
@@ -319,7 +333,7 @@ export function ContactListTable({
                       <TooltipProvider><Tooltip><TooltipTrigger asChild>
                         <button
                           className="text-muted-foreground hover:text-foreground"
-                          onClick={(e) => { e.stopPropagation(); navigator.clipboard.writeText(contact.linkedin!); notify.success("LinkedIn kopiert"); }}
+                          onClick={(e) => void copyContactValue(e, contact.id, "linkedin", contact.linkedin!)}
                           aria-label="LinkedIn-Profil kopieren"
                           title="LinkedIn-Profil kopieren"
                         >
@@ -327,6 +341,7 @@ export function ContactListTable({
                         </button>
                       </TooltipTrigger><TooltipContent>{contact.linkedin}</TooltipContent></Tooltip></TooltipProvider>
                     )}
+                    <InlineActionFeedback message={copiedField?.startsWith(`${contact.id}:`) ? copyFeedback : null} />
                   </div>
                 </TableCell>
 

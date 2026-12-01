@@ -32,7 +32,13 @@ function RitualPanel({ data, tenantId, userId }: { data: Snapshot; tenantId: str
       if (result.error) throw result.error;
       await cache.invalidateQueries({ queryKey: ['team-rituals', tenantId] });
       notify.success('Gespeichert');
-    } catch (error: unknown) { notify.error('Speichern fehlgeschlagen', { description: error instanceof Error ? error.message : 'Bitte erneut versuchen.' }); }
+    } catch (error: unknown) {
+      notify.actionError('Antwort speichern', {
+        error,
+        impact: 'Die Antwort wurde nicht gespeichert.',
+        nextStep: 'Laden Sie die Seite neu und versuchen Sie es erneut.',
+      });
+    }
     finally { setBusy(false); }
   }
   return <Card className="h-full overflow-auto"><CardHeader><CardTitle>Frage der Woche</CardTitle></CardHeader><CardContent className="space-y-4">

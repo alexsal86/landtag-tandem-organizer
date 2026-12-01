@@ -9,6 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useUpdateDossier } from "../hooks/useDossiers";
 import { supabase } from "@/integrations/supabase/client";
 import { notify } from "@/lib/notify";
+import { InlineActionFeedback, useInlineActionFeedback } from "@/components/ui/inline-action-feedback";
 
 interface DossierBriefingTabProps {
   dossier: Dossier;
@@ -105,10 +106,15 @@ export function DossierBriefingTab({ dossier, entries }: DossierBriefingTabProps
     return lines.join("\n");
   };
 
+  const { message: copyFeedback, show: showCopyFeedback } = useInlineActionFeedback();
   const handleCopy = async () => {
-    const text = buildTextBriefing();
-    await navigator.clipboard.writeText(text);
-    notify.success("Briefing in Zwischenablage kopiert");
+    try {
+      const text = buildTextBriefing();
+      await navigator.clipboard.writeText(text);
+      showCopyFeedback("Briefing kopiert");
+    } catch {
+      notify.error("Kopieren fehlgeschlagen", { description: "Das Briefing konnte nicht kopiert werden." });
+    }
   };
 
   const handlePrint = () => {
@@ -131,6 +137,7 @@ export function DossierBriefingTab({ dossier, entries }: DossierBriefingTabProps
         <Button variant="outline" size="sm" onClick={handleCopy}>
           <Copy className="h-3.5 w-3.5" /> In Zwischenablage
         </Button>
+        <InlineActionFeedback message={copyFeedback} />
         <Button variant="outline" size="sm" onClick={handlePrint}>
           <Printer className="h-3.5 w-3.5" /> Drucken
         </Button>
@@ -245,7 +252,7 @@ export function DossierBriefingTab({ dossier, entries }: DossierBriefingTabProps
           <section>
             <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Verknüpfte Kontakte</h3>
             <div className="space-y-1">
-              {contactNames.map((c: Record<string, any>) => (
+              {contactNames.map((c: { id: string; name: string; organization?: string | null }) => (
                 <p key={c.id} className="text-sm">
                   <span className="font-medium">{c.name}</span>
                   {c.organization && <span className="text-muted-foreground ml-1">({c.organization})</span>}

@@ -82,6 +82,47 @@ export const navigateToToastTarget = (path: string): void => {
   window.dispatchEvent(new PopStateEvent("popstate"));
 };
 
+/** Beschriftungen der ursachenabhängigen Recovery-Aktionen. */
+export const TOAST_RECOVERY_LABELS = {
+  reauth: "Neu anmelden",
+  reload: "Ansicht neu laden",
+  conflict: "Konfliktvergleich",
+} as const;
+
+/** Anmeldeziel mit Rücksprung auf die aktuelle Ansicht. */
+export const authRecoveryTarget = (): string => {
+  if (typeof window === "undefined") return "/auth";
+  const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  if (current === "/auth" || current.startsWith("/auth?")) return "/auth";
+  return `/auth?redirect=${encodeURIComponent(current)}`;
+};
+
+/**
+ * Führt nach einer abgelaufenen Sitzung zurück zur Anmeldung. Ein vollständiger
+ * Seitenwechsel verwirft den veralteten Sitzungszustand; nach erfolgreicher
+ * Anmeldung kehrt die Person an dieselbe Stelle zurück.
+ */
+export const reauthToastAction = (
+  onReauthenticate: () => void | Promise<void> = () => {
+    if (typeof window !== "undefined") window.location.assign(authRecoveryTarget());
+  },
+  label: string = TOAST_RECOVERY_LABELS.reauth,
+): Action => toastAction(label, onReauthenticate);
+
+/** Lädt die aktuelle Ansicht neu, wenn der lokale Stand veraltet ist. */
+export const reloadToastAction = (
+  onReload: () => void | Promise<void> = () => {
+    if (typeof window !== "undefined") window.location.reload();
+  },
+  label: string = TOAST_RECOVERY_LABELS.reload,
+): Action => toastAction(label, onReload);
+
+/** Öffnet den fachlichen Vergleich für einen erkannten Konflikt. */
+export const conflictToastAction = (
+  onCompareConflict: () => void | Promise<void>,
+  label: string = TOAST_RECOVERY_LABELS.conflict,
+): Action => toastAction(label, onCompareConflict);
+
 /** Primäre Handlung eines Toasts mit Ziel und passender Beschriftung. */
 export const openToastAction = (path: string, kind: ToastActionKind = "open"): Action => ({
   label: TOAST_ACTION_LABELS[kind],

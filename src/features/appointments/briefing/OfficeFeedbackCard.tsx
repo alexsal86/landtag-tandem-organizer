@@ -189,7 +189,11 @@ function OfficeFeedbackForm() {
       }
       setInterim("");
     };
-    speech.onError = error => notify.error(error.message);
+    speech.onError = error => notify.actionError("Diktat starten", {
+      error,
+      impact: "Die Spracheingabe wurde nicht gestartet.",
+      nextStep: "Prüfen Sie das Mikrofon und starten Sie das Diktat erneut.",
+    });
     return () => {
       speech.onStateChange = undefined;
       speech.destroy();
@@ -288,13 +292,13 @@ function OfficeFeedbackForm() {
       const failed = results.filter(result => result.status === "rejected");
       if (failed.length) {
         const cause = failed[0].reason;
-        const details = cause?.code === "PGRST202" || cause?.code === "42883"
-          ? "Der Versanddienst ist derzeit nicht verfügbar."
-          : ["Für diesen Termin liegt schon eine Rückmeldung vor", "Termin nicht zugänglich", "Keine Berechtigung"].includes(cause?.message)
-            ? cause.message
-            : "Bitte versuche es erneut.";
-        notify.error(report ? "Rückmeldung konnte nicht gesendet werden. Dein Text bleibt erhalten."
-          : `${failed.length} Rückmeldung(en) konnten nicht abgeschlossen werden.`, { description: details });
+        notify.actionError(report ? "Rückmeldung senden" : "Rückmeldungen abschließen", {
+          error: cause,
+          impact: report
+            ? "Die Rückmeldung wurde nicht gesendet; dein Text bleibt erhalten."
+            : `${failed.length} Rückmeldung(en) wurden nicht abgeschlossen.`,
+          nextStep: "Prüfe die Verbindung und versuche es erneut.",
+        });
       }
       if (!saved.length) return;
       hinted = report ? saved.map(event => {
@@ -334,8 +338,12 @@ function OfficeFeedbackForm() {
         saved.forEach(event => { delete next[eventKey(event)]; });
         return next;
       });
-    } catch {
-      notify.error("Rückmeldung konnte nicht gespeichert werden. Dein Text bleibt erhalten.");
+    } catch (error) {
+      notify.actionError("Rückmeldung speichern", {
+        error,
+        impact: "Dein Text bleibt erhalten, wurde aber nicht gespeichert.",
+        nextStep: "Prüfe die Verbindung und versuche es erneut.",
+      });
       hinted = [];
     } finally {
       setBusy(false);

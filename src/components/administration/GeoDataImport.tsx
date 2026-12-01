@@ -4,17 +4,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Loader2, FileText, Map, Users, Globe } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { useToast } from "@/components/ui/use-toast";
 import { isFeatureCollection } from "@/types/geoDomain";
 import { notify } from "@/lib/notify";
-
-const getErrorMessage = (error: unknown): string => {
-  if (error instanceof Error && error.message) {
-    return error.message;
-  }
-
-  return 'Bitte erneut versuchen.';
-};
 
 export function GeoDataImport() {
   const [importing, setImporting] = useState(false);
@@ -23,26 +14,37 @@ export function GeoDataImport() {
   const [importingKarlsruhe, setImportingKarlsruhe] = useState(false);
 
   const handleImportWahlkreise = async () => {
+    const progress = notify.progress("Wahlkreise werden importiert", {
+      category: "system",
+      description: "GeoJSON wird geladen",
+      progress: 10,
+    });
     try {
       setImporting(true);
       const res = await fetch('/data/LTWahlkreise2021-BW.geojson');
       const text = await res.text();
+      progress.update({ description: "Wahlkreise werden gespeichert", progress: 45 });
       const { data, error } = await supabase.functions.invoke('import-election-districts', {
         body: { geojson: text }
       });
       if (error) throw error;
-      notify.success('Import erfolgreich', { description: `${data?.imported ?? 0} Wahlkreise importiert.` 
-});
+      progress.success("Wahlkreise importiert", { description: `${data?.imported ?? 0} Wahlkreise übernommen.` });
     } catch (error: unknown) {
       debugConsole.error(error);
-      notify.error('Import fehlgeschlagen', { description: getErrorMessage(error)
-});
+      progress.error("Wahlkreis-Import fehlgeschlagen", {
+        description: "Die Wahlkreise wurden nicht übernommen. Prüfen Sie die Datei und versuchen Sie es erneut.",
+      });
     } finally {
       setImporting(false);
     }
   };
 
   const handleImportBoundaries = async () => {
+    const progress = notify.progress("Verwaltungsgrenzen werden importiert", {
+      category: "system",
+      description: "GeoJSON wird geladen",
+      progress: 10,
+    });
     try {
       setImportingBoundaries(true);
       const response = await fetch('/data/kreise_bw.json');
@@ -51,65 +53,83 @@ export function GeoDataImport() {
       if (!isFeatureCollection(geoJsonData)) {
         throw new Error('Ungültiges GeoJSON: Erwartet wurde eine FeatureCollection.');
       }
+      progress.update({ description: "Verwaltungsgrenzen werden gespeichert", progress: 45 });
       const { data, error } = await supabase.functions.invoke('import-administrative-boundaries', {
         body: { geoJsonData }
       });
       if (error) throw error;
-      notify.success('Import erfolgreich', { description: `${data?.data?.length || 0} Verwaltungsgrenzen importiert.` 
-});
+      progress.success("Verwaltungsgrenzen importiert", { description: `${data?.data?.length || 0} Grenzen übernommen.` });
     } catch (error: unknown) {
       debugConsole.error(error);
-      notify.error('Import fehlgeschlagen', { description: getErrorMessage(error)
-});
+      progress.error("Grenz-Import fehlgeschlagen", {
+        description: "Die Verwaltungsgrenzen wurden nicht übernommen. Prüfen Sie die Datei und versuchen Sie es erneut.",
+      });
     } finally {
       setImportingBoundaries(false);
     }
   };
 
   const handleImportRepresentatives = async () => {
+    const progress = notify.progress("Abgeordnete werden importiert", {
+      category: "system",
+      description: "Daten werden vorbereitet",
+      progress: 15,
+    });
     try {
       setImporting(true);
+      progress.update({ description: "Abgeordnete werden gespeichert", progress: 45 });
       const { data, error } = await supabase.functions.invoke('import-representatives');
       if (error) throw error;
-      notify.success('Import erfolgreich', { description: data?.message || 'Abgeordnete erfolgreich importiert' 
-});
+      progress.success("Abgeordnete importiert", { description: data?.message || 'Die Abgeordneten wurden übernommen.' });
     } catch (error: unknown) {
       debugConsole.error(error);
-      notify.error('Import fehlgeschlagen', { description: getErrorMessage(error)
-});
+      progress.error("Abgeordneten-Import fehlgeschlagen", {
+        description: "Die Abgeordneten wurden nicht übernommen. Prüfen Sie die Verbindung und versuchen Sie es erneut.",
+      });
     } finally {
       setImporting(false);
     }
   };
 
   const handleImportPartyAssociations = async () => {
+    const progress = notify.progress("Kreisverbände werden importiert", {
+      category: "system",
+      description: "Zuordnungen werden vorbereitet",
+      progress: 15,
+    });
     try {
       setImportingPartyAssociations(true);
-      // Use the same CSV content approach as ElectionDistrictsView had
+      progress.update({ description: "Kreisverbände werden gespeichert", progress: 45 });
       const { error } = await supabase.functions.invoke('import-party-associations');
       if (error) throw error;
-      notify.success('Import erfolgreich', { description: 'Kreisverbände erfolgreich importiert.' 
-});
+      progress.success("Kreisverbände importiert", { description: "Die Kreisverbände wurden übernommen." });
     } catch (error: unknown) {
       debugConsole.error(error);
-      notify.error('Import fehlgeschlagen', { description: getErrorMessage(error)
-});
+      progress.error("Import der Kreisverbände fehlgeschlagen", {
+        description: "Die Kreisverbände wurden nicht übernommen. Prüfen Sie die Verbindung und versuchen Sie es erneut.",
+      });
     } finally {
       setImportingPartyAssociations(false);
     }
   };
 
   const handleImportKarlsruheDistricts = async () => {
+    const progress = notify.progress("Karlsruher Stadtteile werden importiert", {
+      category: "system",
+      description: "Stadtteildaten werden vorbereitet",
+      progress: 15,
+    });
     try {
       setImportingKarlsruhe(true);
+      progress.update({ description: "Stadtteile werden gespeichert", progress: 45 });
       const { error } = await supabase.functions.invoke('import-karlsruhe-districts');
       if (error) throw error;
-      notify.success('Import erfolgreich', { description: 'Karlsruher Stadtteile erfolgreich importiert.' 
-});
+      progress.success("Karlsruher Stadtteile importiert", { description: "Die Stadtteile wurden übernommen." });
     } catch (error: unknown) {
       debugConsole.error(error);
-      notify.error('Import fehlgeschlagen', { description: getErrorMessage(error)
-});
+      progress.error("Stadtteil-Import fehlgeschlagen", {
+        description: "Die Karlsruher Stadtteile wurden nicht übernommen. Prüfen Sie die Verbindung und versuchen Sie es erneut.",
+      });
     } finally {
       setImportingKarlsruhe(false);
     }

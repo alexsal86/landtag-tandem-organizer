@@ -10,6 +10,7 @@ import { LoadingState, ErrorState } from "@/components/ui-patterns";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { notify } from "@/lib/notify";
+import { InlineActionFeedback, useInlineActionFeedback } from "@/components/ui/inline-action-feedback";
 import { ANNOTATION_COLORS, defaultAnnotationTool, annotationNumbers, annotationPatchMatches, annotationShortcut, fileVersionOf, getAnnotationFileKind } from "../annotationModel";
 import { useAnnotations } from "../useAnnotations";
 import { canManageAnnotation, canResolveAnnotation } from "../permissions";
@@ -130,6 +131,7 @@ export function AnnotationWorkspace({ document: doc, open, onOpenChange, initial
   }, [initialAnnotationId, api.annotations, buffer, imgUrl]);
 
   const [exporting, setExporting] = useState(false);
+  const { message: exportFeedback, show: showExportFeedback } = useInlineActionFeedback();
   const [reselect, setReselect] = useState<DocumentAnnotation | null>(null);
   if (!doc || !open) return null;
   const version = fileVersionOf(doc);
@@ -172,7 +174,7 @@ export function AnnotationWorkspace({ document: doc, open, onOpenChange, initial
       const url = URL.createObjectURL(new Blob([bytes.slice().buffer as ArrayBuffer], { type: 'application/pdf' }));
       const link = document.createElement('a'); link.href = url; link.download = `${doc.title.replace(/[<>:"/\\|?*]/g, '_')}-Anmerkungen.pdf`;
       link.click(); setTimeout(() => URL.revokeObjectURL(url), 30_000);
-      notify.success('PDF-Kopie mit Anmerkungen und Kommentarliste exportiert');
+      showExportFeedback('PDF-Export gestartet');
     } catch (error) { notify.error(errorText(error, 'PDF-Export nicht möglich')); }
     finally { setExporting(false); }
   };
@@ -335,6 +337,7 @@ export function AnnotationWorkspace({ document: doc, open, onOpenChange, initial
           <p className="aw-subtitle truncate">{doc.file_name}{imageSize && kind === 'image' ? ` · ${imageSize.width} × ${imageSize.height} px` : kind === 'pdf' ? ' · PDF' : ''}</p></div>
         {busy && <span className="text-xs text-muted-foreground" role="status">{locating ? 'Textstelle wird gesucht …' : 'Speichert …'}</span>}
         {iconButton(exporting ? 'PDF wird exportiert …' : 'PDF mit Anmerkungen exportieren', Download, () => { void exportPdf(); }, { disabled: exporting || busy || !file.data || !!pendingIds.size })}
+        <InlineActionFeedback message={exportFeedback} className="text-[11px]" />
         {iconButton(hidden ? 'Markierungen einblenden' : 'Markierungen ausblenden', hidden ? EyeOff : Eye, () => setHidden(current => !current), { active: hidden })}
         {iconButton('Zurück zu den Dokumenten', X, () => onOpenChange(false))}
       </header>

@@ -809,26 +809,6 @@ html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] [data-icon] 
   height: 0.9375rem;
 }
 
-html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast][data-type="success"] [data-icon] {
-  background: hsl(var(--success) / 0.12);
-  color: hsl(var(--success));
-}
-
-html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast][data-type="error"] [data-icon] {
-  background: hsl(var(--destructive) / 0.12);
-  color: hsl(var(--destructive));
-}
-
-html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast][data-type="warning"] [data-icon] {
-  background: hsl(var(--warning) / 0.14);
-  color: hsl(var(--warning));
-}
-
-html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast][data-type="info"] [data-icon] {
-  background: hsl(var(--info) / 0.12);
-  color: hsl(var(--info));
-}
-
 html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] [data-close-button] {
   width: 1.375rem;
   height: 1.375rem;
@@ -1157,17 +1137,6 @@ html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast][data-styled]
 
 html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast][data-styled].toast-severity-urgent [data-icon] {
   background: hsl(var(--palette-rose) / 0.16);
-}
-
-/* Radix-Toasts: dieselbe Akzentkante, Chip und Kontextzeile */
-.toast-accent-bar {
-  box-shadow: inset 2px 0 0 0 hsl(var(--toast-severity) / 0.7), var(--shadow-toast);
-}
-
-.toast-accent-bar.toast-severity-urgent {
-  border-color: hsl(var(--palette-rose) / 0.35);
-  background-image: linear-gradient(180deg, hsl(var(--palette-rose) / 0.06), transparent 70%);
-  box-shadow: inset 3px 0 0 0 hsl(var(--palette-rose) / 0.9), var(--shadow-toast);
 }
 
 html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast].toast-large .toast-category-label {

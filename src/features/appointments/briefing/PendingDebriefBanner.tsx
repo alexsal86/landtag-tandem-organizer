@@ -47,7 +47,14 @@ export function PendingDebriefBanner() {
       ? await supabase.from("appointment_feedback").update({ notes }).eq("id", current.feedback.id)
       : await supabase.from("appointment_feedback").insert({ appointment_id: current.id, user_id: user!.id, tenant_id: tenantId!, event_type: "appointment", feedback_status: "pending", notes });
     setSaving(false);
-    if (error) return notify.error(error.message);
+    if (error) {
+      notify.actionError("Stichpunkte speichern", {
+        error,
+        impact: "Die Stichpunkte wurden nicht gespeichert; die Eingabe bleibt im Dialog.",
+        nextStep: "Prüfen Sie die Verbindung und versuchen Sie es erneut.",
+      });
+      return;
+    }
     setOpenId(null); setResult(""); setNext("");
     notify.success("Stichpunkte gespeichert.");
     void qc.invalidateQueries({ queryKey: ["pending-debriefs", tenantId] });

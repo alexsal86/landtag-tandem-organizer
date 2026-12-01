@@ -15,6 +15,7 @@
 
 import { supabase } from "@/integrations/supabase/client";
 import { queryClient } from "@/providers/queryClient";
+import { clearToastContext } from "@/features/notifications/toastSession";
 import { runSessionMemoryReset, type SessionMemoryResetResult } from "./sessionMemoryReset";
 
 type GlobalStateReset = () => void | string[];
@@ -56,6 +57,11 @@ const resetGlobalState = (): string[] => {
 export async function resetSessionMemory(
   options: { shouldContinue?: () => boolean } = {},
 ): Promise<SessionMemoryResetResult> {
+  // Sichtbare und wartende Hinweise des bisherigen Kontos verschwinden sofort,
+  // unabhängig davon, welche Ansicht den Abmeldeweg ausgelöst hat. Der
+  // Zielkontext ist hier bereits abgemeldet, damit kein Hinweis des alten
+  // Kontos als „neu“ überlebt.
+  clearToastContext({ userId: null, tenantId: null });
   return runSessionMemoryReset({
     shouldContinue: options.shouldContinue,
     cancelQueries: async () => {

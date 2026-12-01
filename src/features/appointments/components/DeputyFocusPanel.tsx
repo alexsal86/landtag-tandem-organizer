@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/hooks/useTenant";
 import { notify } from "@/lib/notify";
+import { useUnsavedChangesToastHold } from "@/features/notifications/useUnsavedChangesToastHold";
 import {
   deputyFocusPatch, focusSettingsColumns, focusValuesEqual, readDashboardKeyPoints, type DeputyFocusData,
 } from "@/features/appointments/dashboardFocus";
@@ -79,16 +80,21 @@ export function DeputyFocusPanel({ appointmentId, className }: { appointmentId: 
   const travel = useTravelEstimate(query.data?.appointment.location);
 
   const baseline = query.data?.settings;
+  // Markierungen ohne Briefing-Aussage werden beim Speichern entfernt; sie
+  // belegen keinen Platz und zeigen keinen irreführenden Platzhalter. Der
+  // Hook läuft vor den frühen Rückgaben und sieht denselben bereinigten Patch.
+  const statements = briefingStatements(suggestionSources.preparation);
+  const effectiveDraft = baseline && draft
+    ? suggestionSources.loaded
+      ? { ...draft, dashboard_key_points: pruneBriefingKeyPoints(draft.dashboard_key_points, statements) }
+      : draft
+    : null;
+  const pendingPatch = baseline && effectiveDraft ? deputyFocusPatch(baseline, effectiveDraft) : {};
+  useUnsavedChangesToastHold(Object.keys(pendingPatch).length > 0);
   if (query.isPending) return <p className={className ?? "text-sm text-muted-foreground"}>Angaben für den Abgeordneten werden geladen …</p>;
   if (query.isError || !baseline || !draft) return null;
 
-  // Markierungen ohne Briefing-Aussage werden beim Speichern entfernt; sie
-  // belegen keinen Platz und zeigen keinen irreführenden Platzhalter.
-  const statements = briefingStatements(suggestionSources.preparation);
-  const effectiveDraft = suggestionSources.loaded
-    ? { ...draft, dashboard_key_points: pruneBriefingKeyPoints(draft.dashboard_key_points, statements) }
-    : draft;
-  const patch = deputyFocusPatch(baseline, effectiveDraft);
+  const patch = pendingPatch;
   const dirty = Object.keys(patch).length > 0;
   const suggestions = focusSuggestions({
     linkedContacts: suggestionSources.contacts,

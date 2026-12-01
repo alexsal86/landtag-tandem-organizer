@@ -41,7 +41,6 @@ import { HashtagSetPicker } from "./HashtagSetPicker";
 import { MarkPublishedDialog } from "./MarkPublishedDialog";
 import { AssetLibraryDialog } from "./AssetLibraryDialog";
 import { ApprovalCommentsTab } from "./ApprovalCommentsTab";
-import { getErrorMessage } from "@/utils/errorHandler";
 import { notify } from "@/lib/notify";
 
 export interface SocialPlannerEditPanelProps {
@@ -278,7 +277,11 @@ export default function SocialPlannerEditPanel({ item, open, panelMode = false, 
       });
       onOpenChange(false);
     } catch (error) {
-      notify.error("Änderungen konnten nicht gespeichert werden", { description: getErrorMessage(error) });
+      notify.actionError("Beitrag speichern", {
+        error,
+        impact: "Die Änderungen am Beitrag wurden nicht gespeichert.",
+        nextStep: "Prüfen Sie die Eingaben und versuchen Sie es erneut.",
+      });
     } finally {
       setIsSaving(false);
     }
@@ -292,7 +295,11 @@ export default function SocialPlannerEditPanel({ item, open, panelMode = false, 
       setReassignTopicId("none");
       notify.success("Beitrag umgehängt", { description: "Der Beitrag gehört jetzt zum gewählten Thema." });
     } catch (error) {
-      notify.error("Beitrag konnte nicht umgehängt werden", { description: getErrorMessage(error) });
+      notify.actionError("Beitrag umhängen", {
+        error,
+        impact: "Der Beitrag gehört weiterhin zum bisherigen Thema.",
+        nextStep: "Laden Sie den Redaktionsplan neu und versuchen Sie es erneut.",
+      });
     } finally {
       setIsReassigning(false);
     }

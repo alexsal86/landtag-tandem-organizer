@@ -100,9 +100,11 @@ export const ArchivedLetterDetails: React.FC<ArchivedLetterDetailsProps> = ({
 
     } catch (error: unknown) {
       debugConsole.error('Error fetching letter details:', error);
-      notify.error("Fehler", {
-        description: "Brief-Details konnten nicht geladen werden."
-});
+      notify.actionError("Brief-Details laden", {
+        error,
+        impact: "Die Detailansicht bleibt leer.",
+        nextStep: "Laden Sie den Brief erneut.",
+      });
     } finally {
       setLoading(false);
     }
@@ -125,9 +127,11 @@ export const ArchivedLetterDetails: React.FC<ArchivedLetterDetailsProps> = ({
       URL.revokeObjectURL(url);
       window.document.body.removeChild(link);
     } catch (error: unknown) {
-      notify.error("Download-Fehler", {
-        description: error instanceof Error ? error.message : String(error)
-});
+      notify.actionError("Brief herunterladen", {
+        error,
+        impact: "Die Datei wurde nicht heruntergeladen.",
+        nextStep: "Prüfen Sie die Verbindung und versuchen Sie es erneut.",
+      });
     }
   };
 

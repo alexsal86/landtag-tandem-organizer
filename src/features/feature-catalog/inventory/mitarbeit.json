@@ -64,7 +64,7 @@
       "id": "employees.protocol",
       "subarea": "Mitarbeitergespräche",
       "name": "Gesprächsprotokoll freigeben und sperren",
-      "description": "Führt Protokolle durch Freigabe, Widerspruch und Wiedereröffnung, schützt eingefrorene Inhalte und speichert private Notizen je Nutzer; der Selbsttest führt den positiven Pfad über die echten RPCs in einer zurückgerollten Untertransaktion aus.",
+      "description": "Führt Protokolle durch Freigabe, Widerspruch und Wiedereröffnung, schützt eingefrorene Inhalte und speichert private Notizen je Nutzer; der Selbsttest führt den positiven Pfad über die echten RPCs in einer zurückgerollten Untertransaktion aus. Bei paralleler Änderung hält der Autosave an; ein Inline-Banner bietet Serverstand laden, die lokale Fassung als JSON-Kopie sichern und einen Vergleich von Protokoll, Vorbereitung und privaten Notizen.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
@@ -74,6 +74,8 @@
       "evidence": [
         "src/features/employees/protocolWorkflow.ts",
         "src/features/employees/components/EmployeeMeetingProtocol.tsx",
+        "src/components/ui/conflict-resolution-banner.tsx",
+        "src/components/ui/conflict-resolution-banner.test.tsx",
         "src/features/selftest/scenarios/employee-meetings.ts"
       ],
       "components": [
@@ -104,8 +106,12 @@
       "docs": [
         "docs/employee-meeting-leadership.md"
       ],
+      "unitTests": [
+        "src/components/ui/conflict-resolution-banner.test.tsx"
+      ],
       "limitations": [
-        "Ein dauerhaft freigegebenes Gespräch bleibt absichtlich unlöschbar; `selftest_employee_protocol` prüft den positiven Pfad deshalb nur mit vollständigem Rollback. Nicht geprüft: die Zustellung der Freigabe-Benachrichtigung und Wirkungen nach dem Aufräumen."
+        "Ein dauerhaft freigegebenes Gespräch bleibt absichtlich unlöschbar; `selftest_employee_protocol` prüft den positiven Pfad deshalb nur mit vollständigem Rollback. Nicht geprüft: die Zustellung der Freigabe-Benachrichtigung und Wirkungen nach dem Aufräumen.",
+        "Der Konfliktvergleich zeigt Protokoll, Vorbereitung und private Notizen als JSON; er ist kein feldweises Diff. Die lokale Kopie wird als JSON-Datei gespeichert, nicht als neues Gesprächsprotokoll."
       ],
       "reviewPoints": [
         "Freigabe und Bestätigung sind nur im zurückgerollten Prüfpfad ausgeführt; einen persistenten Freigabelauf gibt es im Selbsttest bewusst nicht."

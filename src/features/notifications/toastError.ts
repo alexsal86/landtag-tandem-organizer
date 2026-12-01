@@ -55,9 +55,10 @@ const errorText = (error: unknown): string => {
   if (typeof error === "string") return error;
   if (error instanceof Error) return `${error.name}: ${error.message}`;
   if (typeof error === "object") {
-    const record = error as { code?: unknown; message?: unknown; details?: unknown; hint?: unknown };
-    return [record.code, record.message, record.details, record.hint]
-      .filter((part): part is string => typeof part === "string" && part.trim().length > 0)
+    const record = error as { code?: unknown; status?: unknown; message?: unknown; details?: unknown; hint?: unknown };
+    return [record.code, record.status, record.message, record.details, record.hint]
+      .filter((part) => (typeof part === "string" && part.trim().length > 0) || typeof part === "number")
+      .map(String)
       .join(" ");
   }
   return String(error);
@@ -68,22 +69,53 @@ export const classifyToastError = (error: unknown): ToastErrorKind => {
   const text = errorText(error);
   if (!text) return "unknown";
 
-  if (/(jwt|not authenticated|auth session|invalid token|session expired|anmeldung abgelaufen)/i.test(text)) {
+  if (/(jwt|pgrst301|not authenticated|auth session|invalid token|session expired|refresh token|token has expired|unauthorized|anmeldung abgelaufen|\b401\b)/i.test(text)) {
     return "session";
   }
-  if (/(failed to fetch|networkerror|network request failed|fetch failed|econn|enotfound|offline|netzwerk)/i.test(text)) {
+  if (/(failed to fetch|networkerror|network request failed|fetch failed|econn|enotfound|offline|netzwerk|service unavailable|\b50[23]\b)/i.test(text)) {
     return "network";
   }
   if (/(rate limit|too many requests|429|zu viele anfragen)/i.test(text)) return "rate-limit";
-  if (/(timeout|timed out|etimedout|504)/i.test(text)) return "timeout";
+  if (/(timeout|timed out|etimedout|\b408\b|\b504\b)/i.test(text)) return "timeout";
   if (/(permission denied|row-level security|42501|403|keine berechtigung)/i.test(text)) return "permission";
-  if (/(duplicate key|unique constraint|23505|bereits vorhanden)/i.test(text)) return "conflict";
+  if (/(duplicate key|unique constraint|23505|409|note_conflict|inzwischen geändert|revision[^.]*(konflikt|conflict|geändert)|konflikt[^.]*revision|bereits vorhanden)/i.test(text)) {
+    return "conflict";
+  }
   if (/(foreign key|23503|wird noch verwendet|abhängig)/i.test(text)) return "dependency";
-  if (/(pgrst116|not found|keine zeile|0 rows|nicht mehr vorhanden)/i.test(text)) return "not-found";
-  if (/(invalid input syntax|null value in column|23502|22p02|check constraint|ungültig|unvollständig)/i.test(text)) {
+  if (/(pgrst116|404|not found|keine zeile|0 rows|nicht mehr vorhanden)/i.test(text)) return "not-found";
+  if (/(invalid input syntax|null value in column|23502|22p02|400|422|check constraint|ungültig|unvollständig)/i.test(text)) {
     return "validation";
   }
   return "unknown";
+};
+
+export type ToastRecoveryKind = "reauth" | "reload" | "compare-conflict";
+
+/**
+ * Wählt die Recovery-Aktion allein aus der Ursache. Ein Konfliktvergleich ist
+ * nur möglich, wenn der Aufrufer den fachlichen Vergleich mitgibt; sonst wird
+ * die Ansicht neu geladen, damit der aktuelle Stand sichtbar wird.
+ */
+export const resolveToastRecovery = (
+  kind: ToastErrorKind,
+  { conflictComparison = false }: { conflictComparison?: boolean } = {},
+): ToastRecoveryKind | null => {
+  switch (kind) {
+    case "session":
+      return "reauth";
+    case "conflict":
+      return conflictComparison ? "compare-conflict" : "reload";
+    case "network":
+    case "not-found":
+    case "timeout":
+    case "unknown":
+      return "reload";
+    case "permission":
+    case "dependency":
+    case "validation":
+    case "rate-limit":
+      return null;
+  }
 };
 
 const IMPACT: Record<ToastErrorKind, string> = {

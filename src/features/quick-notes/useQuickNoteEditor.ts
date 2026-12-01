@@ -56,7 +56,11 @@ export function useQuickNoteEditor(data: ReturnType<typeof useQuickNotesData>, d
       try { await request; } finally { if (flight.current === request) flight.current = null; }
     } catch (error) {
       setEditSaveStatus(`Nicht synchronisiert: ${getErrorMessage(error)}. Dein Entwurf bleibt erhalten.`);
-      if (close) notify.error(getErrorMessage(error));
+      if (close) notify.actionError("Notiz sichern", {
+        error,
+        impact: "Der Entwurf bleibt auf diesem Gerät erhalten, wurde aber nicht synchronisiert.",
+        nextStep: "Prüfen Sie die Verbindung und öffnen Sie die Notiz erneut.",
+      });
     } finally { if (close) setSavingEdit(false); }
   };
   useEffect(() => {
@@ -77,7 +81,14 @@ export function useQuickNoteEditor(data: ReturnType<typeof useQuickNotesData>, d
   const openVersionHistory = async (note: QuickNote) => {
     const { data: versions, error } = await supabase.from("quick_note_versions")
       .select("id, title, content, created_at").eq("note_id", note.id).eq("tenant_id", data.repository.scope.tenantId).order("created_at", { ascending: false });
-    if (error) { notify.error(getErrorMessage(error)); return; }
+    if (error) {
+      notify.actionError("Versionsverlauf laden", {
+        error,
+        impact: "Der Verlauf wird nicht angezeigt; die Notiz bleibt unverändert.",
+        nextStep: "Laden Sie die Notiz neu und versuchen Sie es erneut.",
+      });
+      return;
+    }
     dialogs.setVersions((versions ?? []).map(version => ({ ...version, created_at: version.created_at ?? "" })));
     dialogs.setVersionHistoryNote(note); dialogs.setVersionHistoryOpen(true);
   };
@@ -87,7 +98,13 @@ export function useQuickNoteEditor(data: ReturnType<typeof useQuickNotesData>, d
       const note = data.repository.getNotes().find(item => item.id === dialogs.versionHistoryNote?.id) ?? dialogs.versionHistoryNote;
       await data.repository.queue({ note, title: version.title, content: version.content });
       dialogs.setVersionHistoryOpen(false); notify.success("Version lokal wiederhergestellt");
-    } catch (error) { notify.error(getErrorMessage(error)); }
+    } catch (error) {
+      notify.actionError("Version wiederherstellen", {
+        error,
+        impact: "Die aktuelle Fassung bleibt unverändert.",
+        nextStep: "Laden Sie den Versionsverlauf neu und versuchen Sie es erneut.",
+      });
+    }
   };
   const saveDraftAsCopy = async () => {
     if (copyBusy.current) return;
@@ -97,7 +114,13 @@ export function useQuickNoteEditor(data: ReturnType<typeof useQuickNotesData>, d
       await data.repository.queue({ title: dialogs.editTitle.trim() || null, content: dialogs.editContent.trim(), color: dialogs.editingNote?.color });
       dialogs.clearDraft(); dialogs.setEditDialogOpen(false); dialogs.setEditingNote(null);
       notify.success("Text als neue Notiz auf diesem Gerät gespeichert");
-    } catch (error) { notify.error(getErrorMessage(error)); }
+    } catch (error) {
+      notify.actionError("Notiz als Kopie sichern", {
+        error,
+        impact: "Die Kopie wurde nicht angelegt; der Entwurf bleibt im Dialog.",
+        nextStep: "Prüfen Sie den Speicherplatz und versuchen Sie es erneut.",
+      });
+    }
     finally { copyBusy.current = false; setSavingEdit(false); }
   };
   const cached = editingNote ? data.repository.getNotes().find(note => note.id === editingNote.id) : undefined;

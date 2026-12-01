@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { debugConsole } from '@/utils/debugConsole';
+import { notify } from "@/lib/notify";
 
 export const useAppointmentTopics = (appointmentId: string | undefined) => {
   const [assignedTopics, setAssignedTopics] = useState<string[]>([]);
@@ -17,7 +18,7 @@ export const useAppointmentTopics = (appointmentId: string | undefined) => {
         .eq('appointment_id', appointmentId);
 
       if (error) throw error;
-      setAssignedTopics(data?.map((t: Record<string, any>) => t.topic_id) || []);
+      setAssignedTopics(data?.map((t: { topic_id: string }) => t.topic_id) || []);
     } catch (error) {
       debugConsole.error('Error fetching appointment topics:', error);
     } finally {
@@ -42,6 +43,11 @@ export const useAppointmentTopics = (appointmentId: string | undefined) => {
       return true;
     } catch (error) {
       debugConsole.error('Error assigning topic:', error);
+      notify.actionError("Thema zuordnen", {
+        error,
+        impact: "Die Zuordnung wurde nicht gespeichert.",
+        nextStep: "Laden Sie den Termin neu und versuchen Sie es erneut.",
+      });
       return false;
     }
   };
@@ -61,6 +67,11 @@ export const useAppointmentTopics = (appointmentId: string | undefined) => {
       return true;
     } catch (error) {
       debugConsole.error('Error removing topic:', error);
+      notify.actionError("Thema entfernen", {
+        error,
+        impact: "Das Thema blieb zugeordnet.",
+        nextStep: "Laden Sie den Termin neu und versuchen Sie es erneut.",
+      });
       return false;
     }
   };
@@ -88,6 +99,11 @@ export const useAppointmentTopics = (appointmentId: string | undefined) => {
       return true;
     } catch (error) {
       debugConsole.error('Error setting topics:', error);
+      notify.actionError("Themen speichern", {
+        error,
+        impact: "Die Themenauswahl wurde nicht übernommen.",
+        nextStep: "Laden Sie den Termin neu und versuchen Sie es erneut.",
+      });
       return false;
     }
   };

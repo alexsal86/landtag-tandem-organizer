@@ -72,7 +72,11 @@ export function useAdminEntryEditing({ user, selectedUserId, onSuccess }: UseAdm
       }
       onSuccess();
     } catch (error: unknown) {
-      notify.error(error instanceof Error ? error.message : "Fehler beim Speichern");
+      notify.actionError("Zeiteintrag speichern", {
+        error,
+        impact: "Die Änderung wurde nicht gespeichert.",
+        nextStep: "Prüfen Sie Zeitraum und Pause und versuchen Sie es erneut.",
+      });
     } finally {
       setIsSaving(false);
     }

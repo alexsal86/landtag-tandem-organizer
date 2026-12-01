@@ -246,11 +246,10 @@ const MyWorkDecisionCardInner = ({ decision, isHighlighted, highlightRef, onOpen
   }, [shouldLoadTimeline, currentTenant?.id, requestedStart, requestedTitle, decision.id]);
 
   const openMailLink = (mailtoUrl: string) => { window.location.href = mailtoUrl; };
-  const copyMailTemplate = async (text: string, type: "Zusage" | "Absage") => {
-    try { await navigator.clipboard.writeText(text); notify.success(`${type}-Mail kopiert`, { description: `Der Text für die ${type.toLowerCase()} wurde in die Zwischenablage kopiert.` 
-}); }
+  const copyMailTemplate = async (text: string, _type: "Zusage" | "Absage"): Promise<boolean> => {
+    try { await navigator.clipboard.writeText(text); return true; }
     catch { notify.error("Kopieren fehlgeschlagen", { description: "Der Mailtext konnte nicht kopiert werden."
-}); }
+}); return false; }
   };
 
   return (

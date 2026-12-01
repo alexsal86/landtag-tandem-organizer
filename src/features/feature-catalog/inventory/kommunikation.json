@@ -155,7 +155,7 @@
       "id": "redaktion.themenspeicher",
       "subarea": "Social Planner",
       "name": "Themenspeicher und Hashtags",
-      "description": "Sammelt Themenvorrat, überführt Notizen in den Themenspeicher und verwaltet Hashtag-Sets.",
+      "description": "Sammelt Themenvorrat, überführt Notizen in den Themenspeicher und verwaltet Hashtag-Sets. Fehler beim Speichern oder Löschen eines Sets melden sich als Toast; nach erfolgreichem Löschen genügt die aktualisierte Liste als Rückmeldung, ohne zusätzlichen Erfolgs-Toast.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",

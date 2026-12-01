@@ -15,6 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { notify } from "@/lib/notify";
+import { InlineActionFeedback, useInlineActionFeedback } from "@/components/ui/inline-action-feedback";
 
 interface UserProfile {
   user_id: string;
@@ -27,6 +28,8 @@ export const UserColorManager = () => {
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState<string | null>(null);
   const { currentTenant } = useTenant();
+  const [colorFeedbackKey, setColorFeedbackKey] = useState<string | null>(null);
+  const { message: colorFeedback, show: showColorFeedback } = useInlineActionFeedback();
 
   const loadUsers = async () => {
     if (!currentTenant?.id) {
@@ -90,9 +93,8 @@ export const UserColorManager = () => {
         u.user_id === userId ? { ...u, badge_color: color } : u
       ));
 
-      notify.success("Farbe aktualisiert", {
-        description: "Die Benutzerfarbe wurde erfolgreich gespeichert."
-});
+      setColorFeedbackKey(`user-${userId}`);
+      showColorFeedback("Farbe gespeichert");
     } catch (error) {
       debugConsole.error('Error updating user color:', error);
       notify.error("Fehler", {
@@ -117,9 +119,8 @@ export const UserColorManager = () => {
 
       await loadUsers();
       
-      notify.success("Farben zugewiesen", {
-        description: `${users.length} Benutzern wurden automatisch Farben zugewiesen.`
-});
+      setColorFeedbackKey("bulk");
+      showColorFeedback(`${users.length} Farben zugewiesen`);
     } catch (error) {
       debugConsole.error('Error auto-assigning colors:', error);
       notify.error("Fehler", {
@@ -142,9 +143,8 @@ export const UserColorManager = () => {
 
       await loadUsers();
       
-      notify.success("Farben zurückgesetzt", {
-        description: "Alle Benutzerfarben wurden entfernt."
-});
+      setColorFeedbackKey("bulk");
+      showColorFeedback("Farben zurückgesetzt");
     } catch (error) {
       debugConsole.error('Error resetting colors:', error);
       notify.error("Fehler", {
@@ -190,6 +190,7 @@ export const UserColorManager = () => {
             <RefreshCw className="h-4 w-4 mr-2" />
             Alle Farben zurücksetzen
           </Button>
+          <InlineActionFeedback message={colorFeedbackKey === "bulk" ? colorFeedback : null} />
         </div>
 
         <div className="space-y-3">
@@ -239,6 +240,7 @@ export const UserColorManager = () => {
                 {updating === user.user_id && (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 )}
+                <InlineActionFeedback message={colorFeedbackKey === `user-${user.user_id}` ? colorFeedback : null} />
               </div>
             </div>
           ))}

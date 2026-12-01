@@ -9,6 +9,7 @@ import { Save, RefreshCw, Copy, Info } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useTenant } from "@/hooks/useTenant";
 import { notify } from "@/lib/notify";
+import { InlineActionFeedback, useInlineActionFeedback } from "@/components/ui/inline-action-feedback";
 
 interface EmailTemplate {
   id: string;
@@ -28,6 +29,7 @@ export const DecisionEmailTemplates = () => {
   const [template, setTemplate] = useState<EmailTemplate | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setSaving] = useState(false);
+  const { message: copyFeedback, show: showCopyFeedback } = useInlineActionFeedback();
 
   useEffect(() => {
     loadTemplate();
@@ -188,11 +190,13 @@ export const DecisionEmailTemplates = () => {
     { name: '{decision_description}', description: 'Beschreibung (optional)' },
   ];
 
-  const copyVariable = (variable: string) => {
-    navigator.clipboard.writeText(variable);
-    notify.success("Kopiert", {
-      description: `${variable} wurde in die Zwischenablage kopiert.`
-});
+  const copyVariable = async (variable: string) => {
+    try {
+      await navigator.clipboard.writeText(variable);
+      showCopyFeedback(`${variable} kopiert`);
+    } catch {
+      notify.error("Kopieren fehlgeschlagen", { description: `${variable} konnte nicht kopiert werden.` });
+    }
   };
 
   return (
@@ -227,6 +231,7 @@ export const DecisionEmailTemplates = () => {
           <p className="text-xs text-muted-foreground mt-2">
             Klicken Sie auf eine Variable, um sie zu kopieren.
           </p>
+          <InlineActionFeedback message={copyFeedback} className="mt-1" />
         </div>
         <div>
           <label className="text-sm font-medium">Betreff</label>

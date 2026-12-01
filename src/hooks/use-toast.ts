@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { notify } from "@/lib/notify";
 import type { NotificationCategory } from "@/features/notifications/notificationCategories";
-import type { ToastSeverity } from "@/features/notifications/toastSeverity";
+import { severityForVariant, type ToastSeverity } from "@/features/notifications/toastSeverity";
 
 /**
  * Einheitliche Meldungen über das Sonner-System.
@@ -27,8 +27,8 @@ export interface ToastOptions {
   severity?: ToastSeverity;
   /** Fortbestehendes Problem: bleibt bis zum Schließen sichtbar. */
   persistent?: boolean;
-  /** Altbestand des Radix-Aufrufs; wird nicht mehr gerendert. */
-  action?: ReactNode;
+  /** Inhalt ist vertraulich; im geschützten Kontext nur neutraler Hinweis. */
+  sensitive?: boolean;
 }
 
 export interface ToastResult {
@@ -52,7 +52,7 @@ const notifyFor: Record<NotifyKind, (message: string, options: Parameters<typeof
 
 const kindFor = (severity: ToastSeverity | undefined, variant: ToastVariant | undefined): NotifyKind => {
   if (severity) return severity;
-  return variant === "destructive" ? "error" : "info";
+  return severityForVariant(variant) ?? "info";
 };
 
 const render = (options: ToastOptions, id?: string | number): string | number => {
@@ -66,6 +66,7 @@ const render = (options: ToastOptions, id?: string | number): string | number =>
     category: options.category,
     duration: options.duration,
     persistent: options.persistent,
+    sensitive: options.sensitive,
   });
 };
 

@@ -8,7 +8,7 @@ import type { QuickNote } from "./types";
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "user" } }) }));
 vi.mock("@/hooks/useTenant", () => ({ useTenant: () => ({ currentTenant: { id: "tenant" } }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
-vi.mock("@/lib/notify", () => ({ notify: { error: vi.fn(), success: vi.fn() } }));
+vi.mock("@/lib/notify", () => ({ notify: { error: vi.fn(), actionError: vi.fn(), success: vi.fn() } }));
 const note: QuickNote = { id: "note", user_id: "user", tenant_id: "tenant", revision: 4, title: "Titel", content: "<p>Original</p>", color: null, is_pinned: false, created_at: "", updated_at: "" };
 let queue: ReturnType<typeof vi.fn>;
 let cached: QuickNote;

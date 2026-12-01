@@ -150,10 +150,12 @@ export function MatrixChatView() {
       await sendMessage(selectedRoomId, message, replyTo?.eventId);
       setReplyTo(null);
     } catch (error) {
-      notify.error('Fehler beim Senden', {
-        description: error instanceof Error ? error.message : 'Nachricht konnte nicht gesendet werden',
+      notify.actionError('Nachricht senden', {
+        error,
+        impact: 'Die Nachricht wurde nicht gesendet und bleibt im Eingabefeld.',
+        nextStep: 'Prüfen Sie die Verbindung und versuchen Sie es erneut.',
         category: 'messages',
-});
+      });
     }
   }, [selectedRoomId, sendMessage, replyTo, toast]);
 

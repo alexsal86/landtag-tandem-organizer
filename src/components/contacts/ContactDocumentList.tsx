@@ -25,6 +25,7 @@ import { TopicDisplay } from "@/components/topics/TopicSelector";
 import { downloadDocument } from "./utils/downloadDocument";
 import { EmptyState } from "@/components/ui-patterns";
 import { notify } from "@/lib/notify";
+import { InlineActionFeedback, useInlineActionFeedback } from "@/components/ui/inline-action-feedback";
 
 interface ContactDocumentListProps {
   documents: (Document | DirectDocument)[];
@@ -60,15 +61,16 @@ const isDirectDocument = (doc: Document | DirectDocument): doc is DirectDocument
 
 export function ContactDocumentList({ documents, type, contactTopicIds = [], onRemove }: ContactDocumentListProps) {
   const [removingDocId, setRemovingDocId] = useState<string | null>(null);
+  const [downloadedId, setDownloadedId] = useState<string | null>(null);
+  const { message: downloadFeedback, show: showDownloadFeedback } = useInlineActionFeedback();
 
   const handleDownload = async (document: Document | DirectDocument) => {
     await downloadDocument({
       filePath: document.file_path,
       fileName: document.file_name,
       onSuccess: () => {
-        notify.success("Download gestartet", {
-          description: `${document.file_name} wird heruntergeladen.`
-});
+        setDownloadedId(document.file_path);
+        showDownloadFeedback("Download gestartet");
       },
       onError: (error) => {
         debugConsole.error('Error downloading document:', error);
@@ -150,6 +152,7 @@ export function ContactDocumentList({ documents, type, contactTopicIds = [], onR
                           </TooltipTrigger>
                           <TooltipContent>Herunterladen</TooltipContent>
                         </Tooltip>
+                        <InlineActionFeedback message={downloadedId === doc.file_path ? downloadFeedback : null} />
 
                         <Tooltip>
                           <TooltipTrigger asChild>

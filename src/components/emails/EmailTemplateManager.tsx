@@ -79,9 +79,11 @@ export function EmailTemplateManager() {
         variables: Array.isArray(t.variables) ? t.variables : []
       })) as EmailTemplate[]);
     } catch (error: unknown) {
-      notify.error("Fehler beim Laden", {
-        description: error instanceof Error ? error.message : String(error)
-});
+      notify.actionError("E-Mail-Vorlagen laden", {
+        error,
+        impact: "Die Vorlagenliste bleibt möglicherweise unvollständig.",
+        nextStep: "Laden Sie die Ansicht neu.",
+      });
     } finally {
       setLoading(false);
     }
@@ -120,9 +122,11 @@ export function EmailTemplateManager() {
       setShowDialog(false);
       fetchTemplates();
     } catch (error: unknown) {
-      notify.error("Fehler beim Speichern", {
-        description: error instanceof Error ? error.message : String(error)
-});
+      notify.actionError("E-Mail-Vorlage speichern", {
+        error,
+        impact: "Die Vorlage wurde nicht gespeichert.",
+        nextStep: "Prüfen Sie die Eingaben und versuchen Sie es erneut.",
+      });
     } finally {
       setLoading(false);
     }
@@ -153,9 +157,11 @@ export function EmailTemplateManager() {
       notify.success("Template gelöscht");
       fetchTemplates();
     } catch (error: unknown) {
-      notify.error("Fehler beim Löschen", {
-        description: error instanceof Error ? error.message : String(error)
-});
+      notify.actionError("E-Mail-Vorlage löschen", {
+        error,
+        impact: "Die Vorlage bleibt erhalten.",
+        nextStep: "Laden Sie die Vorlagen neu und versuchen Sie es erneut.",
+      });
     }
   };
 

@@ -64,9 +64,11 @@ export const useMapFlags = () => {
       notify.success('Flagge gesetzt');
     },
     onError: (error) => {
-      notify.error('Fehler beim Setzen der Flagge', { 
-        description: error.message
-});
+      notify.actionError('Flagge setzen', {
+        error,
+        impact: 'Die Flagge wurde nicht auf der Karte gespeichert.',
+        nextStep: 'Laden Sie die Karte neu und versuchen Sie es erneut.',
+      });
     },
   });
 
@@ -87,9 +89,11 @@ export const useMapFlags = () => {
       notify.success('Flagge aktualisiert');
     },
     onError: (error) => {
-      notify.error('Fehler beim Aktualisieren', { 
-        description: error.message
-});
+      notify.actionError('Flagge aktualisieren', {
+        error,
+        impact: 'Die Änderung an der Flagge wurde nicht gespeichert.',
+        nextStep: 'Laden Sie die Karte neu und versuchen Sie es erneut.',
+      });
     },
   });
 
@@ -107,9 +111,11 @@ export const useMapFlags = () => {
       notify.success('Flagge gelöscht');
     },
     onError: (error) => {
-      notify.error('Fehler beim Löschen', { 
-        description: error.message
-});
+      notify.actionError('Flagge löschen', {
+        error,
+        impact: 'Die Flagge bleibt auf der Karte sichtbar.',
+        nextStep: 'Laden Sie die Karte neu und versuchen Sie es erneut.',
+      });
     },
   });
 

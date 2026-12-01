@@ -113,8 +113,12 @@ async function sendToChannel(row: DeliveryRow, url: string, key: string): Promis
     },
     body: JSON.stringify({
       delivery_id: row.delivery_id,
+      // Dieselbe Meldungszeile wie im Toast: Der Kanal übernimmt die ID in die
+      // Push-Nutzlast, damit Push und In-App-Anzeige eindeutig zusammenfinden.
+      notification_id: row.notification_id,
       target_id: row.target_id,
       user_id: row.user_id,
+      tenant_id: row.tenant_id,
       title: row.title,
       message: row.message,
       priority: row.priority,

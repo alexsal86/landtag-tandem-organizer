@@ -205,9 +205,11 @@ export function MatrixLoginForm() {
 });
     } catch (error) {
       debugConsole.error('Matrix password login failed:', error instanceof Error ? error.message : 'Unbekannter Fehler');
-      notify.error('Anmeldung fehlgeschlagen', {
-        description: error instanceof Error ? error.message : 'Login konnte nicht durchgeführt werden'
-});
+      notify.actionError('Matrix-Anmeldung', {
+        error,
+        impact: 'Die Anmeldung wurde nicht abgeschlossen; die Zugangsdaten bleiben im Formular.',
+        nextStep: 'Prüfen Sie User ID, Passwort und Homeserver und versuchen Sie es erneut.',
+      });
     } finally {
       setIsLoggingIn(false);
     }
@@ -295,8 +297,11 @@ export function MatrixLoginForm() {
       });
     } catch (error) {
       debugConsole.error('Error saving Matrix credentials:', error);
-      notify.error('Fehler', { description: 'Zugangsdaten konnten nicht gespeichert werden'
-});
+      notify.actionError('Matrix-Zugangsdaten speichern', {
+        error,
+        impact: 'Die Zugangsdaten wurden nicht gespeichert.',
+        nextStep: 'Prüfen Sie die Verbindung und versuchen Sie es erneut.',
+      });
     } finally {
       setIsSaving(false);
     }
@@ -322,9 +327,11 @@ export function MatrixLoginForm() {
     } catch (error) {
       debugConsole.error('Matrix connection test failed:', error);
       setTestResult('error');
-      notify.error('Test fehlgeschlagen', {
-        description: error instanceof Error ? error.message : 'Verbindung konnte nicht hergestellt werden'
-});
+      notify.actionError('Matrix-Verbindung testen', {
+        error,
+        impact: 'Die Verbindung konnte nicht bestätigt werden.',
+        nextStep: 'Prüfen Sie Homeserver und Zugangsdaten und testen Sie erneut.',
+      });
     } finally {
       setIsTesting(false);
     }
@@ -343,11 +350,11 @@ export function MatrixLoginForm() {
         description: 'Öffnen Sie Ihren zweiten Element-Login und bestätigen Sie die Geräte-Verifizierung.'
 });
     } catch (error) {
-      const description = error instanceof Error
-        ? `${error.message} Falls der Fehler bleibt: Chat einmal trennen, Browserdaten für diese App löschen und erneut verbinden.`
-        : 'Verifizierung konnte nicht gestartet werden';
-      notify.error('Verifizierung fehlgeschlagen', { description
-});
+      notify.actionError('Geräte-Verifizierung starten', {
+        error,
+        impact: 'Die Verifizierung wurde nicht gestartet; das Gerät bleibt unverifiziert.',
+        nextStep: 'Trennen Sie die Verbindung und starten Sie die Verifizierung erneut.',
+      });
     } finally {
       setIsStartingVerification(false);
     }
@@ -366,9 +373,11 @@ export function MatrixLoginForm() {
       notify.success('Verifizierung bestätigt', { description: 'Emoji-Code bestätigt. Die Geräte werden als vertrauenswürdig markiert.' 
 });
     } catch (error) {
-      notify.error('Bestätigung fehlgeschlagen', {
-        description: error instanceof Error ? error.message : 'Emoji-Verifizierung konnte nicht bestätigt werden'
-});
+      notify.actionError('Geräte-Verifizierung bestätigen', {
+        error,
+        impact: 'Das Gerät bleibt unverifiziert.',
+        nextStep: 'Starten Sie die Verifizierung erneut und vergleichen Sie die Emoji-Codes.',
+      });
     } finally {
       setIsConfirmingSas(false);
     }
@@ -611,9 +620,11 @@ export function MatrixLoginForm() {
                       description: 'Der Verschlüsselungs-Speicher wurde gelöscht und die Verbindung neu aufgebaut. Bitte starten Sie die Geräte-Verifizierung erneut.'
 });
                   } catch (error) {
-                    notify.error('Fehler', {
-                      description: error instanceof Error ? error.message : 'Crypto-Reset fehlgeschlagen'
-});
+                    notify.actionError('Verschlüsselungsspeicher zurücksetzen', {
+                      error,
+                      impact: 'Der Speicher wurde nicht zurückgesetzt; die bestehende Verbindung bleibt.',
+                      nextStep: 'Trennen Sie die Verbindung und versuchen Sie es erneut.',
+                    });
                   } finally {
                     setIsStartingVerification(false);
                   }

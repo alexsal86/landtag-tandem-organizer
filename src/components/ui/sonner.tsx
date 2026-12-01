@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react"
 import { useTheme } from "next-themes"
-import { Toaster as Sonner, toast } from "sonner"
+import { Toaster as Sonner } from "sonner"
 import { useNotificationDisplayPreferences } from "@/hooks/useNotificationDisplayPreferences"
 import { setToastDurationPreferences } from "@/features/notifications/toastDuration"
-import { toastSeverityClassName } from "@/features/notifications/toastSeverity"
 import { setToastAppVisible } from "@/features/notifications/toastDelivery"
 import { useToastLayout } from "@/hooks/useToastLayout"
 import { useToastPauseOnFocus } from "@/hooks/useToastPauseOnFocus"
@@ -14,6 +13,7 @@ import {
   setToastPrivacySettings,
   takeSensitiveToastIds,
 } from "@/features/notifications/toastPrivacy"
+import { dismissToast } from "@/features/notifications/toastSession"
 
 type ToasterProps = React.ComponentProps<typeof Sonner>
 
@@ -74,7 +74,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
   // bereits sichtbare vertrauliche Hinweise mit Inhalt.
   useEffect(() => {
     if (preferences.privacyMode !== 'always') return
-    takeSensitiveToastIds().forEach((id: string | number) => toast.dismiss(id))
+    takeSensitiveToastIds().forEach((id: string | number) => dismissToast(id))
   }, [preferences.privacyMode])
 
   // Bereits sichtbare Inhalte dürfen nicht in eine Freigabe hineinragen:
@@ -83,12 +83,19 @@ const Toaster = ({ ...props }: ToasterProps) => {
   useEffect(() => {
     if (preferences.presentationMode) {
       takeSensitiveToastIds()
-      toast.dismiss()
+      dismissToast()
       return
     }
     const context = getToastPrivacyContext()
     if (context.windowFocused && !context.fullscreen) return
-    takeSensitiveToastIds().forEach((id: string | number) => toast.dismiss(id))
+    const sensitiveIds = takeSensitiveToastIds()
+    // Vollbild ist eine Präsentation: Alles Sichtbare verschwindet sofort, damit
+    // kein bereits gezeigter Inhalt in die Freigabe hineinragt.
+    if (context.fullscreen) {
+      dismissToast()
+      return
+    }
+    sensitiveIds.forEach((id: string | number) => dismissToast(id))
   }, [privacySignal, preferences.presentationMode])
 
   // Ein unsichtbarer Tab soll nicht unterbrechen; dringende Meldungen bleiben
@@ -113,19 +120,12 @@ const Toaster = ({ ...props }: ToasterProps) => {
       offset={layout.offset}
       mobileOffset={layout.offset}
       gap={layout.gap}
-      duration={preferences.persist ? Infinity : preferences.duration}
       toastOptions={{
         // Die Breite kommt aus der Bildschirmfläche, nicht aus einer festen Zahl.
         style: { width: layout.width, maxWidth: "calc(100vw - 1.5rem)" },
         closeButtonAriaLabel: "Benachrichtigung schließen",
-        classNames: {
-          toast: isLarge ? 'toast-large' : '',
-          // Bedeutungsebene aus dem Toast-Typ: Akzentkante, Chipfarbe und Symbol.
-          success: toastSeverityClassName('success'),
-          error: toastSeverityClassName('error'),
-          warning: toastSeverityClassName('warning'),
-          info: toastSeverityClassName('info'),
-        },
+        // Akzent und Dauer bringt jede Meldung selbst mit (siehe notify).
+        classNames: { toast: isLarge ? 'toast-large' : '' },
       }}
       {...props}
       /* Kurze, ruhige Übergänge: die Werte kommen aus toastMotion.ts, damit
@@ -135,4 +135,4 @@ const Toaster = ({ ...props }: ToasterProps) => {
   )
 }
 
-export { Toaster, toast }
+export { Toaster }

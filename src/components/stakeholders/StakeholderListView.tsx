@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronUp, ChevronDown, Building, Mail, Phone, MapPin, Edit, Users, Star, Eye } from 'lucide-react';
+import { ChevronUp, ChevronDown, Building, Mail, Phone, MapPin, Edit, Users, Eye } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -8,6 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Contact } from '@/hooks/useInfiniteContacts';
 import { Link } from 'react-router-dom';
 import { TopicDisplay } from '@/components/topics/TopicSelector';
+import { ContactFavoriteStar } from '@/components/contacts/ContactFavoriteStar';
 
 interface StakeholderListViewProps {
   stakeholders: Contact[];
@@ -16,7 +17,7 @@ interface StakeholderListViewProps {
   documentCounts: Record<string, { total: number }>;
   toggleExpanded: (id: string) => void;
   toggleDocumentsExpanded: (id: string) => void;
-  onToggleFavorite: (id: string, isFavorite: boolean) => void;
+  onToggleFavorite: (id: string, isFavorite: boolean) => Promise<boolean>;
   onContactClick: (id: string) => void;
   getStakeholderContacts: (id: string) => Contact[];
   sortColumn?: string | null;
@@ -86,17 +87,13 @@ export function StakeholderListView({
             return (
               <TableRow key={stakeholder.id} className="hover:bg-muted/50">
                 <TableCell>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onToggleFavorite(stakeholder.id, !stakeholder.is_favorite);
-                    }}
-                    className="p-1 h-6 w-6"
-                  >
-                    <Star className={`h-3 w-3 transition-colors ${stakeholder.is_favorite ? 'text-palette-yellow fill-current' : 'text-muted-foreground hover:text-palette-yellow'}`} />
-                  </Button>
+                  <ContactFavoriteStar
+                    contact={stakeholder}
+                    onToggle={onToggleFavorite}
+                    buttonClassName="h-6 w-6"
+                    iconClassName="h-3 w-3"
+                    feedbackClassName="absolute left-full top-1/2 z-20 ml-1.5 -translate-y-1/2 whitespace-nowrap rounded-md border border-border bg-popover px-1.5 py-0.5 text-[10px] text-foreground shadow-sm"
+                  />
                 </TableCell>
                 <TableCell>
                   <HoverCard openDelay={150} closeDelay={100}>

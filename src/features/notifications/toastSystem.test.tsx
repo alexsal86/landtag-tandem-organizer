@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
-import { notify } from "@/lib/notify";
+import { notify, resetActionErrorDeduplication } from "@/lib/notify";
 import { DEFAULT_TOAST_PRIVACY_SETTINGS, setToastPrivacySettings } from "./toastPrivacy";
 
 import {
@@ -18,9 +18,11 @@ import {
   MAX_VISIBLE_TOASTS,
   rememberToastGroup,
   summarizeToastGroup,
+  TOAST_GROUP_WINDOW_MS,
   toastGroupKey,
   type ToastGroup,
 } from "./toastGrouping";
+import { TOAST_MAX_AGE_MS } from "./toastDisplayClaim";
 import { resolveNotificationDelivery, type ToastDeliveryPreferences } from "./toastDelivery";
 import {
   resolveToastDuration,
@@ -34,7 +36,9 @@ import { severityForNotificationPriority, TOAST_SEVERITIES } from "./toastSeveri
 import { toastAnnouncementPrefix, toastLiveRegionFor } from "./toastA11y";
 import { shouldRedactToast } from "./toastPrivacy";
 import { normalizeToastProgress } from "./ToastProgress";
+import { holdSuccessToasts, releaseSuccessToasts, resetSuccessToastHold } from "./toastQuietContext";
 import { TOAST_MOTION } from "./toastMotion";
+import { clearToastContext, setToastContextIdentity } from "./toastSession";
 import type { Notification } from "@/hooks/useNotifications";
 
 const preferences = (over: Partial<ToastDeliveryPreferences> = {}): ToastDeliveryPreferences => ({
@@ -225,17 +229,88 @@ describe("Dauer, Ton und Handlungen", () => {
 });
 
 describe("Gruppierung", () => {
-  it("bündelt Meldungen desselben Vorgangs und ignoriert doppelte IDs", () => {
-    const first = notification({ id: "a" });
-    const second = notification({ id: "b", title: "Zweite Meldung", message: "Noch etwas" });
+  // Fester Bezugspunkt: Gruppierung rechnet mit Zeitfenster und Frische, deshalb
+  // bekommt jeder Aufruf denselben „jetzt“-Wert wie die Fixture.
+  const at = Date.parse("2026-12-01T10:00:00.000Z");
+  const fresh = (over: Partial<Notification> = {}): Notification =>
+    notification({ created_at: new Date(at + 1_000).toISOString(), ...over });
+  const start = (entity: Notification, now = at): ToastGroup => {
+    const group = addNotificationToGroup(undefined, entity, now);
+    if (!group) throw new Error("Meldung sollte eine Gruppe beginnen");
+    return group;
+  };
 
-    const group = addNotificationToGroup(undefined, first);
-    const merged = addNotificationToGroup(group, second);
-    expect(merged.count).toBe(2);
-    expect(merged.latest.id).toBe("b");
-    expect(merged.seen.has("a")).toBe(true);
-    expect(summarizeToastGroup(merged).title).toBe("2 neue Meldungen");
-    expect(addNotificationToGroup(merged, first)).toBe(merged);
+  it("bündelt Meldungen desselben Vorgangs und ignoriert doppelte IDs", () => {
+    const first = fresh({ id: "a" });
+    const second = fresh({ id: "b", title: "Zweite Meldung", message: "Noch etwas" });
+
+    const group = start(first);
+    const merged = addNotificationToGroup(group, second, at);
+    expect(merged?.count).toBe(2);
+    expect(merged?.latest.id).toBe("b");
+    expect(merged?.seen.has("a")).toBe(true);
+    expect(merged && summarizeToastGroup(merged).title).toBe("2 neue Meldungen");
+    expect(addNotificationToGroup(merged ?? group, first, at)).toBe(merged);
+  });
+
+  it("fasst nur innerhalb des Zeitfensters zusammen und beginnt danach neu", () => {
+    const group = start(fresh({ id: "w1" }));
+    const withinWindow = addNotificationToGroup(group, fresh({ id: "w2" }), at + 30_000);
+    expect(withinWindow?.count).toBe(2);
+
+    const laterAt = at + TOAST_GROUP_WINDOW_MS + 30_000;
+    const late = fresh({
+      id: "w3",
+      created_at: new Date(at + TOAST_GROUP_WINDOW_MS + 20_000).toISOString(),
+    });
+    const restarted = withinWindow ? addNotificationToGroup(withinWindow, late, laterAt) : null;
+    expect(restarted?.count).toBe(1);
+    expect(restarted?.latest.id).toBe("w3");
+    expect(restarted?.seen.has("w1")).toBe(false);
+    expect(restarted?.windowStartedAt).toBe(laterAt);
+  });
+
+  it("lässt gelesene und zu alte Meldungen nicht in Gruppen einfließen", () => {
+    const group = start(fresh({ id: "r1" }));
+    expect(addNotificationToGroup(group, fresh({ id: "r2", is_read: true }), at)).toBeNull();
+    expect(addNotificationToGroup(group, fresh({
+      id: "r3",
+      created_at: new Date(at - TOAST_MAX_AGE_MS - 60_000).toISOString(),
+    }), at)).toBeNull();
+    expect(addNotificationToGroup(undefined, fresh({ id: "r4", is_read: true }), at)).toBeNull();
+    expect(group.count).toBe(1);
+  });
+
+  it("bewertet die Dringlichkeit jeder neuen Gruppe unabhängig", () => {
+    const urgent = start(fresh({ id: "u1", priority: "urgent" }));
+    expect(urgent.urgent).toBe(true);
+
+    const laterAt = at + TOAST_GROUP_WINDOW_MS + 10_000;
+    const later = fresh({
+      id: "u2",
+      created_at: new Date(at + TOAST_GROUP_WINDOW_MS + 5_000).toISOString(),
+    });
+    const nextWindow = addNotificationToGroup(urgent, later, laterAt);
+    expect(nextWindow?.count).toBe(1);
+    expect(nextWindow?.urgent).toBe(false);
+    expect(nextWindow && planNotificationToast(nextWindow).urgent).toBe(false);
+  });
+
+  it("entfernt abgelaufene Gruppen aus dem Speicher", () => {
+    const groups = new Map<string, ToastGroup>();
+    const old = start(fresh({ id: "old" }));
+    rememberToastGroup(groups, old, at);
+
+    const laterAt = at + TOAST_GROUP_WINDOW_MS + 5_000;
+    const next = start(fresh({
+      id: "new",
+      data: { task_id: "task-9" },
+      created_at: new Date(at + TOAST_GROUP_WINDOW_MS + 4_000).toISOString(),
+    }), laterAt);
+    rememberToastGroup(groups, next, laterAt);
+
+    expect(groups.has(old.key)).toBe(false);
+    expect(groups.has(next.key)).toBe(true);
   });
 
   it("trennt verschiedene Vorgänge, Fachbereiche und Meldungen ohne Objekt", () => {
@@ -251,14 +326,14 @@ describe("Gruppierung", () => {
   it("begrenzt den Gruppenspeicher und die sichtbaren Hinweise", () => {
     const groups = new Map<string, ToastGroup>();
     for (let index = 0; index < 60; index += 1) {
-      rememberToastGroup(groups, addNotificationToGroup(undefined, notification({ id: `id-${index}`, data: null })));
+      rememberToastGroup(groups, start(fresh({ id: `id-${index}`, data: null })), at);
     }
     expect(groups.size).toBe(50);
     expect(MAX_VISIBLE_TOASTS).toBe(3);
   });
 
   it("plant je Gruppe genau einen Toast mit stabiler ID", () => {
-    const group = addNotificationToGroup(undefined, notification());
+    const group = start(fresh());
     const plan = planNotificationToast(group);
     expect(plan.id).toBe(group.key);
     expect(plan.category).toBe("tasks");
@@ -374,7 +449,10 @@ const visibleToasts = () => document.querySelectorAll('[data-sonner-toast][data-
 
 afterEach(async () => {
   vi.restoreAllMocks();
+  resetSuccessToastHold();
+  resetActionErrorDeduplication();
   await act(async () => {
+    clearToastContext({ userId: null, tenantId: null });
     toast.dismiss();
     setToastPrivacySettings(DEFAULT_TOAST_PRIVACY_SETTINGS);
   });
@@ -407,6 +485,79 @@ describe("Gerenderte Toasts", () => {
     expect(screen.getByRole("button", { name: "Öffnen" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "In der Zentrale" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Benachrichtigung schließen" })).toBeInTheDocument();
+    // Akzent und Symbol kommen aus der Meldung selbst, nicht aus Typ-Klassen
+    // des Toasters; so gibt es genau eine Quelle für die Bedeutungsebene.
+    expect(document.querySelector("[data-sonner-toast]")?.classList.contains("toast-severity-info")).toBe(true);
+  });
+
+  it("behält den Vertraulichkeitsschutz bei nachträglichen Aktualisierungen", async () => {
+    renderToaster();
+    await act(async () => {
+      setToastPrivacySettings({ mode: "always", presentationMode: false });
+      notify.info("Vertraulicher Vorgang", {
+        id: "privacy-sticky",
+        description: "Name der Person",
+        category: "employee",
+        sensitive: true,
+        duration: 60000,
+      });
+    });
+    await waitFor(() => expect(screen.getByText("Vertrauliche Meldung")).toBeInTheDocument());
+
+    // Ein Update derselben Kennung ohne erneutes sensitive-Merkmal darf weder
+    // Titel noch Auszug sichtbar machen.
+    await act(async () => {
+      notify.info("Nachtrag zum Vorgang", {
+        id: "privacy-sticky",
+        description: "Weiterer Name",
+        category: "employee",
+        duration: 60000,
+      });
+    });
+
+    expect(screen.queryByText("Nachtrag zum Vorgang")).toBeNull();
+    expect(screen.queryByText("Weiterer Name")).toBeNull();
+    expect(screen.getByText("Vertrauliche Meldung")).toBeInTheDocument();
+  });
+
+  it("kündigt Fehler sofort an und ist per Tastatur erreichbar", async () => {
+    renderToaster();
+    await act(async () => {
+      notify.error("Speichern fehlgeschlagen", {
+        id: "a11y-error",
+        category: "tasks",
+        description: "Bitte erneut versuchen",
+        duration: 60000,
+        action: { label: "Erneut versuchen", onClick: () => undefined },
+      });
+    });
+
+    await waitFor(() => expect(visibleToasts().length).toBe(1));
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toContain("Fehler:");
+    expect(alert.textContent).toContain("Speichern fehlgeschlagen");
+    expect(screen.getByRole("region", { name: /Benachrichtigungen/ })).toBeInTheDocument();
+
+    const toaster = document.querySelector("[data-sonner-toaster]");
+    expect(toaster?.getAttribute("tabindex")).toBe("-1");
+    expect(document.querySelector("[data-sonner-toast]")?.getAttribute("tabindex")).toBe("0");
+
+    await act(async () => {
+      fireEvent.keyDown(document.body, { key: "t", code: "KeyT", altKey: true });
+    });
+    await waitFor(() => expect(document.activeElement).toBe(toaster));
+    expect(screen.getByRole("button", { name: "Erneut versuchen" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Benachrichtigung schließen" })).toBeInTheDocument();
+  });
+
+  it("unterbricht bei normalen Meldungen nicht mit einer Sofortansage", async () => {
+    renderToaster();
+    await act(async () => {
+      notify.info("Routinevorgang", { id: "a11y-info", category: "tasks", duration: 60000 });
+    });
+
+    await waitFor(() => expect(visibleToasts().length).toBe(1));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("zeigt jeden der 16 Fachbereiche mit eigenem Label und dringende Meldungen mit eigenem Akzent", async () => {
@@ -432,6 +583,53 @@ describe("Gerenderte Toasts", () => {
     });
     await waitFor(() => expect(screen.getByText("Zweite Fassung")).toBeInTheDocument());
     expect(document.querySelectorAll("[data-sonner-toast]").length).toBe(1);
+  });
+
+  it("entfernt beim Arbeitskontextwechsel sichtbare Hinweise und alte Abschlüsse", async () => {
+    renderToaster();
+    let progress: ReturnType<typeof notify.progress> | null = null;
+    await act(async () => {
+      setToastContextIdentity({ userId: "user-a", tenantId: "tenant-1" });
+      notify.info("Alte Meldung", { id: "context-old", category: "tasks", duration: 60000 });
+      progress = notify.progress("Export läuft", { category: "documents" });
+    });
+    await waitFor(() => expect(visibleToasts().length).toBeGreaterThan(0));
+
+    await act(async () => {
+      clearToastContext({ userId: null, tenantId: null });
+    });
+    await waitFor(() => expect(document.querySelectorAll("[data-sonner-toast]").length).toBe(0));
+
+    // Der Abschluss des alten Fortschritts darf im neuen Kontext nicht erscheinen.
+    await act(async () => {
+      progress?.success("Export fertig");
+    });
+    expect(document.querySelectorAll("[data-sonner-toast]").length).toBe(0);
+  });
+
+  it("verschluckt beim Wechsel keine gültigen Hinweise des neuen Kontexts", async () => {
+    renderToaster();
+    await act(async () => {
+      setToastContextIdentity({ userId: "user-a", tenantId: "tenant-1" });
+      notify.info("Altes Konto", { id: "context-a", category: "tasks", duration: 60000 });
+    });
+    await waitFor(() => expect(screen.queryByText("Altes Konto")).not.toBeNull());
+
+    await act(async () => {
+      // Der Provider setzt die neue Identität vor dem Aufräum-Effekt; ein
+      // Hinweis aus diesem Fenster gehört bereits zum neuen Kontext.
+      setToastContextIdentity({ userId: "user-b", tenantId: "tenant-1" });
+      notify.info("Neues Konto", { id: "context-b", category: "tasks", duration: 60000 });
+      clearToastContext({ userId: "user-b", tenantId: "tenant-1" });
+    });
+    await waitFor(() => expect(screen.queryByText("Altes Konto")).toBeNull());
+    expect(screen.getByText("Neues Konto")).toBeInTheDocument();
+
+    // Auch unmittelbar nach dem Wechsel erscheint ein neuer Hinweis.
+    await act(async () => {
+      notify.info("Nach dem Wechsel", { id: "context-c", category: "tasks", duration: 60000 });
+    });
+    expect(await screen.findByText("Nach dem Wechsel")).toBeInTheDocument();
   });
 
   it("begrenzt sichtbare Hinweise auf dem Desktop und passt sich dem Telefon an", async () => {
@@ -462,13 +660,44 @@ describe("Gerenderte Toasts", () => {
         description: "Vertraulicher Auszug",
         duration: 60000,
         action: { label: "Öffnen", onClick: () => undefined },
+        cancel: { label: "In der Zentrale", onClick: () => undefined },
+        quickActions: [{
+          id: "quick-1",
+          label: "Erledigt",
+          successMessage: "Erledigt",
+          run: async () => undefined,
+        }],
         sensitive: true,
       });
     });
     await waitFor(() => expect(screen.getByText("Vertrauliche Meldung")).toBeInTheDocument());
     expect(screen.queryByText("Fall Müller")).not.toBeInTheDocument();
     expect(screen.queryByText("Vertraulicher Auszug")).not.toBeInTheDocument();
+    // Auch Kategorie, Zweitaktion und Sofort-Aktionen verraten nichts.
+    expect(document.querySelector(".toast-category-cases")).toBeNull();
     expect(screen.queryByRole("button", { name: "Öffnen" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "In der Zentrale" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Erledigt" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Schnellaktionen" })).not.toBeInTheDocument();
+  });
+
+  it("entfernt sichtbare vertrauliche Toasts beim Aktivieren des Präsentationsmodus", async () => {
+    const { rerender } = renderToaster();
+    await act(async () => {
+      notify.info("Fall Müller", {
+        id: "dismiss-secret",
+        duration: 60000,
+        sensitive: true,
+      });
+    });
+    await waitFor(() => expect(visibleToasts().length).toBe(1));
+
+    displayState.value = { ...displayState.value, presentationMode: true };
+    await act(async () => {
+      rerender(<><Toaster /></>);
+    });
+
+    await waitFor(() => expect(visibleToasts().length).toBe(0));
   });
 
   it("begrenzt Fortschrittswerte auf 0 bis 100 und rundet sie", () => {
@@ -517,6 +746,50 @@ describe("Gerenderte Toasts", () => {
     expect(document.querySelector('[data-sonner-toast].toast-severity-success')).not.toBeNull();
   });
 
+  it("verwirft Zwischenstand und Abschluss nach einem Mandantenwechsel", async () => {
+    renderToaster();
+    let oldTask!: ReturnType<typeof notify.progress>;
+
+    await act(async () => {
+      setToastContextIdentity({ userId: "user-a", tenantId: "tenant-1" });
+      oldTask = notify.progress("Export läuft", { id: "progress-context", progress: 20 });
+    });
+    await waitFor(() => expect(screen.getByText("Export läuft")).toBeInTheDocument());
+
+    await act(async () => {
+      // Der Provider setzt den neuen Kontext vor dem Aufräum-Effekt.
+      setToastContextIdentity({ userId: "user-a", tenantId: "tenant-2" });
+      clearToastContext({ userId: "user-a", tenantId: "tenant-2" });
+    });
+
+    await act(async () => {
+      oldTask.update({ description: "PDF wird erzeugt", progress: 80 });
+      oldTask.success("Export abgeschlossen");
+    });
+
+    expect(screen.queryByText("PDF wird erzeugt")).not.toBeInTheDocument();
+    expect(screen.queryByText("Export abgeschlossen")).not.toBeInTheDocument();
+    await waitFor(() => expect(visibleToasts().length).toBe(0));
+
+    // Ein neuer Vorgang darf dieselbe Kennung verwenden; das verspätete
+    // Aufräumen des alten Vorgangs schließt ihn nicht.
+    let newTask!: ReturnType<typeof notify.progress>;
+    await act(async () => {
+      newTask = notify.progress("Neuer Export läuft", { id: "progress-context", progress: 10 });
+    });
+    await waitFor(() => expect(screen.getByText("Neuer Export läuft")).toBeInTheDocument());
+
+    await act(async () => {
+      oldTask.dismiss();
+    });
+    expect(screen.getByText("Neuer Export läuft")).toBeInTheDocument();
+
+    await act(async () => {
+      newTask.success("Neuer Export abgeschlossen");
+    });
+    await waitFor(() => expect(screen.getByText("Neuer Export abgeschlossen")).toBeInTheDocument());
+  });
+
   it("wandelt eine laufende Meldung in eine Fehlermeldung um", async () => {
     renderToaster();
     let task!: ReturnType<typeof notify.progress>;
@@ -538,6 +811,59 @@ describe("Gerenderte Toasts", () => {
     expect(document.querySelector('[data-sonner-toast].toast-severity-error')).not.toBeNull();
   });
 
+  it("hält normale Erfolge zurück, solange ein Editor ungespeicherte Änderungen hat", async () => {
+    renderToaster();
+
+    await act(async () => {
+      holdSuccessToasts("editor-test");
+      notify.success("Gespeichert", { duration: 60000 });
+    });
+    expect(visibleToasts().length).toBe(0);
+
+    await act(async () => {
+      releaseSuccessToasts("editor-test");
+      notify.success("Gespeichert", { id: "after-editor-release", duration: 60000 });
+    });
+
+    await waitFor(() => expect(screen.getByText("Gespeichert")).toBeInTheDocument());
+    expect(visibleToasts().length).toBe(1);
+  });
+
+  it("lässt Fehler, Konflikte und Dringendes trotz ungespeicherter Änderungen sichtbar", async () => {
+    renderToaster();
+
+    await act(async () => {
+      holdSuccessToasts("editor-test");
+      notify.error("Speichern fehlgeschlagen", { id: "quiet-error", duration: 60000 });
+      notify.warning("Konflikt erkannt", { id: "quiet-conflict", duration: 60000 });
+      notify.urgent("Dringende Freigabe", { id: "quiet-urgent", duration: 60000 });
+    });
+
+    await waitFor(() => expect(visibleToasts().length).toBe(3));
+    expect(screen.getByText("Speichern fehlgeschlagen")).toBeInTheDocument();
+    expect(screen.getByText("Konflikt erkannt")).toBeInTheDocument();
+    expect(screen.getByText("Dringende Freigabe")).toBeInTheDocument();
+  });
+
+  it("zeigt den Abschluss eines ausdrücklich gestarteten Fortschritts weiterhin", async () => {
+    renderToaster();
+    let task!: ReturnType<typeof notify.progress>;
+
+    await act(async () => {
+      holdSuccessToasts("editor-test");
+      task = notify.progress("Import läuft", { id: "quiet-progress", progress: 20 });
+    });
+    await waitFor(() => expect(screen.getByText("Import läuft")).toBeInTheDocument());
+
+    await act(async () => {
+      task.success("Import abgeschlossen", { description: "Die Daten wurden übernommen." });
+    });
+
+    await waitFor(() => expect(screen.getByText("Import abgeschlossen")).toBeInTheDocument());
+    expect(screen.getByText("Die Daten wurden übernommen.")).toBeInTheDocument();
+    expect(visibleToasts().length).toBe(1);
+  });
+
   it("erklärt eine fehlgeschlagene Aktion mit Wirkung, nächstem Schritt und Retry", async () => {
     renderToaster();
     const retry = vi.fn();
@@ -557,6 +883,135 @@ describe("Gerenderte Toasts", () => {
     expect(screen.getByText("Die Änderung wurde nicht gespeichert. Prüfen Sie die Angaben und versuchen Sie es erneut.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Erneut versuchen" })).toBeInTheDocument();
     expect(screen.queryByText(/duplicate key/i)).not.toBeInTheDocument();
+  });
+
+  it("bietet bei abgelaufener Sitzung einen Weg zur erneuten Anmeldung", async () => {
+    renderToaster();
+    const onReauthenticate = vi.fn();
+
+    await act(async () => {
+      notify.actionError("Speichern", {
+        id: "action-error-session",
+        error: new Error("JWT expired"),
+        onReauthenticate,
+      });
+    });
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Neu anmelden" })).toBeInTheDocument());
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Neu anmelden" }));
+    });
+    expect(onReauthenticate).toHaveBeenCalledTimes(1);
+  });
+
+  it("bietet bei Konflikten den fachlichen Konfliktvergleich an", async () => {
+    renderToaster();
+    const onCompareConflict = vi.fn();
+
+    await act(async () => {
+      notify.actionError("Zuweisung speichern", {
+        id: "action-error-conflict",
+        error: { code: "23505", message: "duplicate key" },
+        onCompareConflict,
+      });
+    });
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Konfliktvergleich" })).toBeInTheDocument());
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Konfliktvergleich" }));
+    });
+    expect(onCompareConflict).toHaveBeenCalledTimes(1);
+  });
+
+  it("bietet bei veraltetem Stand das Neuladen der Ansicht an", async () => {
+    renderToaster();
+    const onReload = vi.fn();
+
+    await act(async () => {
+      notify.actionError("Eintrag öffnen", {
+        id: "action-error-not-found",
+        error: { code: "PGRST116", message: "0 rows" },
+        onReload,
+      });
+    });
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Ansicht neu laden" })).toBeInTheDocument());
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Ansicht neu laden" }));
+    });
+    expect(onReload).toHaveBeenCalledTimes(1);
+  });
+
+  it("kombiniert Wiederholen mit der passenden Recovery-Aktion", async () => {
+    renderToaster();
+    const retry = vi.fn();
+    const onReload = vi.fn();
+
+    await act(async () => {
+      notify.actionError("Synchronisieren", {
+        id: "action-error-retry-recovery",
+        error: new Error("Failed to fetch"),
+        retry,
+        onReload,
+      });
+    });
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Erneut versuchen" })).toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Ansicht neu laden" })).toBeInTheDocument();
+  });
+
+  it("fasst wiederkehrende gleiche Fehler zu einer Meldung zusammen", async () => {
+    renderToaster();
+
+    await act(async () => {
+      notify.actionError("Synchronisieren", {
+        error: new Error("Failed to fetch"),
+        dedupeKey: "same-sync-error",
+        dedupeWindowMs: 8000,
+      });
+      notify.actionError("Synchronisieren", {
+        error: new Error("Failed to fetch"),
+        dedupeKey: "same-sync-error",
+        dedupeWindowMs: 8000,
+      });
+    });
+
+    await waitFor(() => expect(visibleToasts().length).toBe(1));
+    expect(screen.getAllByText("Synchronisieren fehlgeschlagen")).toHaveLength(1);
+  });
+
+  it("zeigt einen wiederkehrenden Fehler nach dem Schließen erneut an", async () => {
+    renderToaster();
+    let firstId: string | number = "";
+
+    await act(async () => {
+      firstId = notify.actionError("Synchronisieren", {
+        error: new Error("Failed to fetch"),
+        dedupeKey: "same-sync-error-after-close",
+        dedupeWindowMs: 8000,
+        duration: 60000,
+      });
+    });
+
+    await waitFor(() => expect(visibleToasts().length).toBe(1));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Benachrichtigung schließen" }));
+    });
+    await waitFor(() => expect(visibleToasts().length).toBe(0));
+
+    let secondId: string | number = "";
+    await act(async () => {
+      secondId = notify.actionError("Synchronisieren", {
+        error: new Error("Failed to fetch"),
+        dedupeKey: "same-sync-error-after-close",
+        dedupeWindowMs: 8000,
+        duration: 60000,
+      });
+    });
+
+    await waitFor(() => expect(visibleToasts().length).toBe(1));
+    expect(screen.getAllByText("Synchronisieren fehlgeschlagen")).toHaveLength(1);
+    expect(secondId).toBe(firstId);
   });
 
   it("ersetzt technische Fehlertexte auch bei bestehenden notify.error-Aufrufen", async () => {

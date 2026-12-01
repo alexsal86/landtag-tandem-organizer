@@ -180,7 +180,11 @@ const CaseItemDetail = () => {
 
     const { error } = await supabase.from("case_items").update({ case_file_id: caseFileId, case_scale: "large" }).eq("id", caseItem.id);
     if (error) {
-      notify.error("Fallakte konnte nicht zugewiesen werden", { description: error.message });
+      notify.actionError("Fallakte zuweisen", {
+        error,
+        impact: "Der Vorgang bleibt der bisherigen Fallakte zugeordnet.",
+        nextStep: "Laden Sie die Fallakten neu und versuchen Sie es erneut.",
+      });
       return;
     }
     const { error: scaleError } = await supabase.from("case_files").update({ case_scale: "large" }).eq("id", caseFileId).is("case_scale", null);
@@ -207,7 +211,11 @@ const CaseItemDetail = () => {
       .single();
 
     if (error) {
-      notify.error("Fallakte konnte nicht erstellt werden", { description: error.message });
+      notify.actionError("Fallakte erstellen", {
+        error,
+        impact: "Die Fallakte wurde nicht angelegt; der Vorgang bleibt unverändert.",
+        nextStep: "Prüfen Sie die Aktenzeichen und versuchen Sie es erneut.",
+      });
       return;
     }
 
@@ -223,7 +231,11 @@ const CaseItemDetail = () => {
     if (!nextLarge) {
       const { error } = await supabase.from("case_items").update({ case_scale: "small" }).eq("id", caseItem.id);
       if (error) {
-        notify.error("Größe konnte nicht geändert werden", { description: error.message });
+        notify.actionError("Größe ändern", {
+          error,
+          impact: "Die Größe des Vorgangs bleibt unverändert.",
+          nextStep: "Laden Sie den Vorgang neu und versuchen Sie es erneut.",
+        });
         return;
       }
       await loadData();
@@ -237,7 +249,11 @@ const CaseItemDetail = () => {
 
     const { error } = await supabase.from("case_items").update({ case_scale: "large" }).eq("id", caseItem.id);
     if (error) {
-      notify.error("Größe konnte nicht geändert werden", { description: error.message });
+      notify.actionError("Größe ändern", {
+        error,
+        impact: "Die Größe des Vorgangs bleibt unverändert.",
+        nextStep: "Laden Sie den Vorgang neu und versuchen Sie es erneut.",
+      });
       return;
     }
     await loadData();
@@ -276,7 +292,14 @@ const CaseItemDetail = () => {
                   {caseItem.status === "archiviert" ? (
                     <Button variant="outline" onClick={async () => {
                       const { error: restoreError } = await supabase.from("case_items").update({ status: "neu" }).eq("id", caseItem.id);
-                      if (restoreError) { notify.error("Vorgang konnte nicht wiederhergestellt werden", { description: restoreError.message }); return; }
+                      if (restoreError) {
+                        notify.actionError("Vorgang wiederherstellen", {
+                          error: restoreError,
+                          impact: "Der Vorgang bleibt im Archiv.",
+                          nextStep: "Laden Sie die Ansicht neu und versuchen Sie es erneut.",
+                        });
+                        return;
+                      }
                       notify.success("Wiederhergestellt", { description: "Vorgang wurde wiederhergestellt." 
 });
                       loadData();
@@ -286,7 +309,14 @@ const CaseItemDetail = () => {
                   ) : (
                     <Button variant="outline" onClick={async () => {
                       const { error: archiveError } = await supabase.from("case_items").update({ status: "archiviert" }).eq("id", caseItem.id);
-                      if (archiveError) { notify.error("Vorgang konnte nicht archiviert werden", { description: archiveError.message }); return; }
+                      if (archiveError) {
+                        notify.actionError("Vorgang archivieren", {
+                          error: archiveError,
+                          impact: "Der Vorgang bleibt aktiv.",
+                          nextStep: "Laden Sie die Ansicht neu und versuchen Sie es erneut.",
+                        });
+                        return;
+                      }
                       notify.success("Archiviert", { description: "Vorgang wurde archiviert." 
 });
                       navigate("/mywork");

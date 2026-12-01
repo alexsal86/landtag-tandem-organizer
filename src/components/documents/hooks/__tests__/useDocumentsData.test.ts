@@ -109,7 +109,7 @@ const { mockSupabase, mockToast, mockUser, mockTenant } = vi.hoisted(() => {
 vi.mock("@/integrations/supabase/client", () => ({ supabase: mockSupabase }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: mockUser }) }));
 vi.mock("@/hooks/useTenant", () => ({ useTenant: () => ({ currentTenant: mockTenant }) }));
-vi.mock("@/lib/notify", () => ({ notify: { error: mockToast } }));
+vi.mock("@/lib/notify", () => ({ notify: { error: mockToast, actionError: mockToast } }));
 vi.mock("@/utils/debugConsole", () => ({
   debugConsole: { log: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
@@ -221,7 +221,8 @@ describe("useDocumentsData", () => {
 
     await waitFor(() => {
       expect(mockToast).toHaveBeenCalledWith(
-        "Fehler beim Laden", expect.any(Object),
+        "Dokumente laden",
+        expect.objectContaining({ impact: expect.any(String), nextStep: expect.any(String) }),
       );
     });
   });
@@ -311,7 +312,10 @@ describe("useDocumentsData", () => {
     const { result } = renderHook(() => useDocumentsData("documents"));
 
     await waitFor(() => {
-      expect(mockToast).toHaveBeenCalledWith("Fehler beim Laden", expect.any(Object));
+      expect(mockToast).toHaveBeenCalledWith(
+        "Dokumente laden",
+        expect.objectContaining({ impact: expect.any(String), nextStep: expect.any(String) }),
+      );
     });
 
     await act(async () => {
