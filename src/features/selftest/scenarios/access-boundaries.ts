@@ -41,6 +41,10 @@ export const accessBoundariesScenario: TestScenario = {
         scopeTenantUrl(intersected, "tasks", scope);
         const fallback = new URL("https://example.supabase.co/rest/v1/app_settings?or=(tenant_id.eq.tenant-a,tenant_id.is.null)");
         scopeTenantUrl(fallback, "app_settings", scope);
+        // Eine erst nachträglich erfasste Tabelle muss ohne eigenen Filter genauso
+        // begrenzt werden; sonst fällt sie still aus dem zentralen Schutz.
+        const added = new URL("https://example.supabase.co/rest/v1/appointment_focus_templates?select=id");
+        scopeTenantUrl(added, "appointment_focus_templates", scope);
         let foreignBlocked = false;
         try {
           scopeTenantUrl(new URL("https://example.supabase.co/rest/v1/tasks?tenant_id=eq.tenant-b"), "tasks", scope);
@@ -51,6 +55,7 @@ export const accessBoundariesScenario: TestScenario = {
           missing: missing.searchParams.get("tenant_id") === "eq.tenant-a",
           intersected: intersected.searchParams.get("tenant_id") === "eq.tenant-a",
           fallback: fallback.searchParams.get("tenant_id") === null,
+          addedTableScoped: added.searchParams.get("tenant_id") === "eq.tenant-a",
           foreignBlocked,
         };
         return { ok: Object.values(checks).every(Boolean), message: "Zentrale Mandantenfilter ergänzen, begrenzen und sperren wie vorgesehen.", details: checks };
