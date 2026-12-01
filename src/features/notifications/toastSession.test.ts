@@ -6,6 +6,8 @@ import {
   clearToastContext,
   setToastContextIdentity,
   toastContextSnapshot,
+  toastsToDismiss,
+  trackToastContext,
   type ToastContextSnapshot,
 } from "./toastSession";
 import { rememberSensitiveToastId, takeSensitiveToastIds } from "./toastPrivacy";
@@ -18,16 +20,43 @@ describe("Toast-Arbeitskontext", () => {
     vi.restoreAllMocks();
     takeSensitiveToastIds();
     setToastContextIdentity({ userId: null, tenantId: null });
+    clearToastContext({ userId: null, tenantId: null });
   });
 
-  it("entfernt beim Kontextwechsel alle sichtbaren und wartenden Hinweise", () => {
+  it("entfernt beim Kontextwechsel nur Hinweise des bisherigen Kontexts", () => {
     const dismiss = vi.spyOn(toast, "dismiss").mockImplementation(() => {});
-    const before = toastContextSnapshot();
+    setToastContextIdentity({ userId: "user-a", tenantId: "tenant-1" });
+    trackToastContext("hinweis-alt");
+    setToastContextIdentity({ userId: "user-b", tenantId: "tenant-1" });
+    trackToastContext("hinweis-neu");
 
-    const after = clearToastContext();
+    clearToastContext({ userId: "user-b", tenantId: "tenant-1" });
 
     expect(dismiss).toHaveBeenCalledTimes(1);
-    expect(after.generation).toBe(before.generation + 1);
+    expect(dismiss).toHaveBeenCalledWith("hinweis-alt");
+
+    // Der neue Hinweis lebt weiter und verschwindet erst mit seinem eigenen Wechsel.
+    clearToastContext({ userId: null, tenantId: null });
+    expect(dismiss).toHaveBeenCalledWith("hinweis-neu");
+  });
+
+  it("erhöht die Generation genau einmal je Kontextwechsel", () => {
+    vi.spyOn(toast, "dismiss").mockImplementation(() => {});
+    setToastContextIdentity({ userId: "user-a", tenantId: "tenant-1" });
+    const atLogin = toastContextSnapshot();
+
+    setToastContextIdentity({ userId: "user-b", tenantId: "tenant-1" });
+    const switched = toastContextSnapshot();
+    expect(switched.generation).toBe(atLogin.generation + 1);
+
+    // Der Provider setzt die Identität vor dem Aufräum-Effekt; das Aufräumen
+    // darf die Generation nicht ein zweites Mal erhöhen.
+    expect(clearToastContext({ userId: "user-b", tenantId: "tenant-1" }).generation)
+      .toBe(switched.generation);
+
+    // Abmelden ohne vorherigen Render-Wechsel zählt hier.
+    expect(clearToastContext({ userId: null, tenantId: null }).generation)
+      .toBe(switched.generation + 1);
   });
 
   it("verwirft verspätete Meldungen aus dem bisherigen Kontext", () => {
@@ -36,7 +65,7 @@ describe("Toast-Arbeitskontext", () => {
     expect(belongsToCurrentToastContext(observed)).toBe(true);
 
     // Abmeldung: gleiche Sicht, aber neue Generation und kein Konto mehr.
-    clearToastContext();
+    clearToastContext({ userId: null, tenantId: null });
     expect(belongsToCurrentToastContext(observed)).toBe(false);
 
     // Nach dem Wechsel aufgenommene Meldungen gelten wieder.
@@ -54,11 +83,21 @@ describe("Toast-Arbeitskontext", () => {
     )).toBe(false);
   });
 
+  it("wählt für das Schließen nur fremde Kontexte aus", () => {
+    const oldToast = { id: "alt", owner: { userId: "user-a", tenantId: "tenant-1" } };
+    const newToast = { id: "neu", owner: { userId: "user-b", tenantId: "tenant-1" } };
+    const otherOffice = { id: "anderes-buero", owner: { userId: "user-b", tenantId: "tenant-2" } };
+
+    expect(toastsToDismiss([oldToast, newToast, otherOffice], { userId: "user-b", tenantId: "tenant-1" }))
+      .toEqual(["alt", "anderes-buero"]);
+    expect(toastsToDismiss([newToast], { userId: "user-b", tenantId: "tenant-1" })).toEqual([]);
+  });
+
   it("vergisst vertrauliche Kennungen des bisherigen Kontexts", () => {
     vi.spyOn(toast, "dismiss").mockImplementation(() => {});
     rememberSensitiveToastId("toast-group:tasks:task-1");
 
-    clearToastContext();
+    clearToastContext({ userId: null, tenantId: null });
 
     expect(takeSensitiveToastIds()).toEqual([]);
   });

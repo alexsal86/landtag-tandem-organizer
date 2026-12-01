@@ -38,7 +38,7 @@ import { shouldRedactToast } from "./toastPrivacy";
 import { normalizeToastProgress } from "./ToastProgress";
 import { holdSuccessToasts, releaseSuccessToasts, resetSuccessToastHold } from "./toastQuietContext";
 import { TOAST_MOTION } from "./toastMotion";
-import { clearToastContext } from "./toastSession";
+import { clearToastContext, setToastContextIdentity } from "./toastSession";
 import type { Notification } from "@/hooks/useNotifications";
 
 const preferences = (over: Partial<ToastDeliveryPreferences> = {}): ToastDeliveryPreferences => ({
@@ -452,6 +452,7 @@ afterEach(async () => {
   resetSuccessToastHold();
   resetActionErrorDeduplication();
   await act(async () => {
+    clearToastContext({ userId: null, tenantId: null });
     toast.dismiss();
     setToastPrivacySettings(DEFAULT_TOAST_PRIVACY_SETTINGS);
   });
@@ -558,13 +559,14 @@ describe("Gerenderte Toasts", () => {
     renderToaster();
     let progress: ReturnType<typeof notify.progress> | null = null;
     await act(async () => {
+      setToastContextIdentity({ userId: "user-a", tenantId: "tenant-1" });
       notify.info("Alte Meldung", { id: "context-old", category: "tasks", duration: 60000 });
       progress = notify.progress("Export läuft", { category: "documents" });
     });
     await waitFor(() => expect(visibleToasts().length).toBeGreaterThan(0));
 
     await act(async () => {
-      clearToastContext();
+      clearToastContext({ userId: null, tenantId: null });
     });
     await waitFor(() => expect(document.querySelectorAll("[data-sonner-toast]").length).toBe(0));
 
@@ -573,6 +575,31 @@ describe("Gerenderte Toasts", () => {
       progress?.success("Export fertig");
     });
     expect(document.querySelectorAll("[data-sonner-toast]").length).toBe(0);
+  });
+
+  it("verschluckt beim Wechsel keine gültigen Hinweise des neuen Kontexts", async () => {
+    renderToaster();
+    await act(async () => {
+      setToastContextIdentity({ userId: "user-a", tenantId: "tenant-1" });
+      notify.info("Altes Konto", { id: "context-a", category: "tasks", duration: 60000 });
+    });
+    await waitFor(() => expect(screen.queryByText("Altes Konto")).not.toBeNull());
+
+    await act(async () => {
+      // Der Provider setzt die neue Identität vor dem Aufräum-Effekt; ein
+      // Hinweis aus diesem Fenster gehört bereits zum neuen Kontext.
+      setToastContextIdentity({ userId: "user-b", tenantId: "tenant-1" });
+      notify.info("Neues Konto", { id: "context-b", category: "tasks", duration: 60000 });
+      clearToastContext({ userId: "user-b", tenantId: "tenant-1" });
+    });
+    await waitFor(() => expect(screen.queryByText("Altes Konto")).toBeNull());
+    expect(screen.getByText("Neues Konto")).toBeInTheDocument();
+
+    // Auch unmittelbar nach dem Wechsel erscheint ein neuer Hinweis.
+    await act(async () => {
+      notify.info("Nach dem Wechsel", { id: "context-c", category: "tasks", duration: 60000 });
+    });
+    expect(await screen.findByText("Nach dem Wechsel")).toBeInTheDocument();
   });
 
   it("begrenzt sichtbare Hinweise auf dem Desktop und passt sich dem Telefon an", async () => {

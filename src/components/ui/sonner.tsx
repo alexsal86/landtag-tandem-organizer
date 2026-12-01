@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { useTheme } from "next-themes"
-import { Toaster as Sonner, toast } from "sonner"
+import { Toaster as Sonner } from "sonner"
 import { useNotificationDisplayPreferences } from "@/hooks/useNotificationDisplayPreferences"
 import { setToastDurationPreferences } from "@/features/notifications/toastDuration"
 import { setToastAppVisible } from "@/features/notifications/toastDelivery"
@@ -13,6 +13,7 @@ import {
   setToastPrivacySettings,
   takeSensitiveToastIds,
 } from "@/features/notifications/toastPrivacy"
+import { dismissToast } from "@/features/notifications/toastSession"
 
 type ToasterProps = React.ComponentProps<typeof Sonner>
 
@@ -73,7 +74,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
   // bereits sichtbare vertrauliche Hinweise mit Inhalt.
   useEffect(() => {
     if (preferences.privacyMode !== 'always') return
-    takeSensitiveToastIds().forEach((id: string | number) => toast.dismiss(id))
+    takeSensitiveToastIds().forEach((id: string | number) => dismissToast(id))
   }, [preferences.privacyMode])
 
   // Bereits sichtbare Inhalte dürfen nicht in eine Freigabe hineinragen:
@@ -82,7 +83,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
   useEffect(() => {
     if (preferences.presentationMode) {
       takeSensitiveToastIds()
-      toast.dismiss()
+      dismissToast()
       return
     }
     const context = getToastPrivacyContext()
@@ -91,10 +92,10 @@ const Toaster = ({ ...props }: ToasterProps) => {
     // Vollbild ist eine Präsentation: Alles Sichtbare verschwindet sofort, damit
     // kein bereits gezeigter Inhalt in die Freigabe hineinragt.
     if (context.fullscreen) {
-      toast.dismiss()
+      dismissToast()
       return
     }
-    sensitiveIds.forEach((id: string | number) => toast.dismiss(id))
+    sensitiveIds.forEach((id: string | number) => dismissToast(id))
   }, [privacySignal, preferences.presentationMode])
 
   // Ein unsichtbarer Tab soll nicht unterbrechen; dringende Meldungen bleiben

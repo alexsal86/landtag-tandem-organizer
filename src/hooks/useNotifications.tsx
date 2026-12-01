@@ -1316,7 +1316,9 @@ export const useNotifications = () => {
     const previousKey = previousContextKey.current;
     previousContextKey.current = nextContextKey;
     if (previousKey !== null && previousKey !== nextContextKey) {
-      clearToastContext();
+      // Nur Hinweise des bisherigen Kontos/Büros schließen; was bereits zum
+      // neuen Kontext gehört (etwa eine Begrüßung), bleibt sichtbar.
+      clearToastContext({ userId: user?.id ?? null, tenantId });
     }
   }, [tenantId, user?.id]);
 

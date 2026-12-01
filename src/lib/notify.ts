@@ -33,7 +33,7 @@ import {
   shouldRedactToast,
 } from "@/features/notifications/toastPrivacy";
 import { areSuccessToastsHeld } from "@/features/notifications/toastQuietContext";
-import { toastContextSnapshot } from "@/features/notifications/toastSession";
+import { dismissToast, toastContextSnapshot, trackToastContext } from "@/features/notifications/toastSession";
 import type { ToastPriority } from "@/features/notifications/toastPreferences";
 import {
   TOAST_SEVERITY_META,
@@ -232,6 +232,9 @@ const show = (
         icon,
       });
 
+  // Ursprungskontext merken: Ein späterer Konto- oder Bürowechsel schließt
+  // genau die Hinweise des bisherigen Kontexts und lässt neue stehen.
+  trackToastContext(id);
   // Vertrauliche Hinweise werden gemerkt: Wechselt der Kontext in eine
   // Präsentation oder Freigabe, entfernt der Toaster sie sofort.
   if (sensitive === true) rememberSensitiveToastId(id);
@@ -323,7 +326,7 @@ export const startToastProgress = (message: string, opts: ToastOptions = {}): To
       contextStillCurrent()
         ? show("error", nextMessage ?? currentMessage, completionOptions(extra))
         : -1,
-    dismiss: () => sonnerToast.dismiss(id),
+    dismiss: () => dismissToast(id),
   };
 };
 
@@ -611,8 +614,7 @@ export const notify = {
   progress: startToastProgress,
   /** Erfolgsmeldung mit direkter, zuverlässig umkehrbarer Rückgängig-Handlung. */
   undoable: showUndoable,
-  promise: sonnerToast.promise,
-  dismiss: sonnerToast.dismiss,
+  dismiss: dismissToast,
 };
 
 export { sonnerToast as toast };

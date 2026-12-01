@@ -3,9 +3,10 @@
  *
  * Ein Hinweis gehört immer zu genau einem Konto und Büro. Beim Abmelden, beim
  * Kontowechsel und beim Mandantenwechsel werden sichtbare und wartende Hinweise
- * des bisherigen Kontexts sofort entfernt. Verspätet eintreffende Meldungen
- * werden über die Kontextgeneration verworfen, statt im neuen Arbeitskontext
- * aufzupoppen.
+ * des bisherigen Kontexts sofort entfernt. Hinweise, die bereits zum neuen
+ * Kontext gehören (etwa eine Begrüßung oder der erste Ladehinweis), bleiben
+ * stehen. Verspätet eintreffende Meldungen werden über die Kontextgeneration
+ * verworfen, statt im neuen Arbeitskontext aufzupoppen.
  */
 import { toast } from "sonner";
 
@@ -22,35 +23,111 @@ export interface ToastContextSnapshot extends ToastContextIdentity {
   generation: number;
 }
 
+export interface ToastContextEntry {
+  id: string | number;
+  owner: ToastContextIdentity;
+}
+
 let generation = 0;
 let identity: ToastContextIdentity = { userId: null, tenantId: null };
 
 /**
+ * Kennung des Arbeitskontexts. Konto und Büro müssen beide übereinstimmen;
+ * derselbe Büro-Name in einem anderen Konto ist ein anderer Kontext.
+ */
+const toastContextKey = ({ userId, tenantId }: ToastContextIdentity): string =>
+  `${userId ?? ""}\u0000${tenantId ?? ""}`;
+
+/**
+ * Hinweise des bisherigen Kontexts. Alles, was bereits zum Zielkontext gehört,
+ * bleibt erhalten – ein Wechsel darf keine gültige neue Meldung verschlucken.
+ */
+export const toastsToDismiss = (
+  entries: Iterable<ToastContextEntry>,
+  next: ToastContextIdentity,
+): Array<string | number> => {
+  const keep = toastContextKey(next);
+  const dismiss: Array<string | number> = [];
+  for (const entry of entries) {
+    if (toastContextKey(entry.owner) !== keep) {
+      dismiss.push(entry.id);
+    }
+  }
+  return dismiss;
+};
+
+/** Sichtbare und wartende Hinweise mit ihrem Ursprungskontext. */
+const toastOwners = new Map<string | number, ToastContextIdentity>();
+
+/**
+ * Merkt, zu welchem Arbeitskontext ein Hinweis gehört. Wird von `notify` nach
+ * dem Anlegen (und beim Aktualisieren derselben Kennung) aufgerufen, damit ein
+ * späterer Wechsel genau die alten Hinweise schließen kann.
+ */
+export const trackToastContext = (id: string | number, owner: ToastContextIdentity = identity): void => {
+  toastOwners.set(id, { userId: owner.userId, tenantId: owner.tenantId });
+  if (toastOwners.size > 64) {
+    // Bereits automatisch ausgeblendete Hinweise nicht unbegrenzt mitschleppen.
+    const live = new Set(toast.getToasts().map((entry) => entry.id));
+    for (const trackedId of [...toastOwners.keys()]) {
+      if (!live.has(trackedId)) toastOwners.delete(trackedId);
+    }
+  }
+};
+
+/**
+ * Schließt einen Hinweis und vergisst seinen Kontext. Ohne Kennung werden alle
+ * Hinweise geschlossen (Präsentationsmodus, ausdrückliches „alle schließen“).
+ */
+export const dismissToast = (id?: string | number): void => {
+  if (id === undefined) {
+    toastOwners.clear();
+    toast.dismiss();
+    return;
+  }
+  toastOwners.delete(id);
+  toast.dismiss(id);
+};
+
+/**
  * Hält den aktuellen Arbeitskontext nach. Der Provider setzt ihn bei jedem
  * Render, damit ein später eintreffendes Ereignis seinen Ursprungskontext
- * zuverlässig erkennt.
+ * zuverlässig erkennt. Der Wechsel selbst erhöht die Generation sofort – auch
+ * für Hinweise, die noch im selben Render zwischen Wechsel und Aufräumen
+ * entstehen und deshalb bereits zum neuen Kontext gehören.
  */
 export const setToastContextIdentity = (next: ToastContextIdentity): void => {
+  if (identity.userId === next.userId && identity.tenantId === next.tenantId) return;
   identity = { userId: next.userId, tenantId: next.tenantId };
+  generation += 1;
 };
 
 export const toastContextSnapshot = (): ToastContextSnapshot => ({ generation, ...identity });
 
 /**
- * Entfernt alle sichtbaren und wartenden Hinweise des bisherigen Kontexts,
- * vergisst gemerkte vertrauliche Kennungen und erhöht die Kontextgeneration.
- * Die Rückgabe ist der neue Stand. Eine Fehler-Zusammenfassung braucht hier
- * keinen eigenen Reset: Sie unterdrückt nur noch sichtbare Meldungen, und die
- * sind danach geschlossen.
+ * Entfernt die sichtbaren und wartenden Hinweise des bisherigen Kontexts,
+ * vergisst gemerkte vertrauliche Kennungen und erhöht – falls der Zielkontext
+ * noch nicht gesetzt ist – die Kontextgeneration. Die Rückgabe ist der neue
+ * Stand. Eine Fehler-Zusammenfassung braucht hier keinen eigenen Reset: Sie
+ * unterdrückt nur noch sichtbare Meldungen, und die sind danach geschlossen.
  */
-export const clearToastContext = (): ToastContextSnapshot => {
-  generation += 1;
+export const clearToastContext = (
+  next: ToastContextIdentity = { userId: null, tenantId: null },
+): ToastContextSnapshot => {
   // Kennungen vertraulicher Hinweise gehören zum alten Kontext; sie dürfen
   // keinen Hinweis des neuen Kontos treffen.
   takeSensitiveToastIds();
   // Übergaben von Push und Toast gelten nur im Kontext ihrer Meldung.
   resetPushHandover();
-  toast.dismiss();
+  const entries: ToastContextEntry[] = [...toastOwners].map(([id, owner]) => ({ id, owner }));
+  toastsToDismiss(entries, next).forEach((id) => dismissToast(id));
+  // Beim Abmelden ist der Zielkontext noch nicht gesetzt; dann gehört der
+  // Wechsel selbst hierher. Ist er bereits gesetzt (Render vor dem Effekt),
+  // wurde die Generation dort schon genau einmal erhöht.
+  if (identity.userId !== next.userId || identity.tenantId !== next.tenantId) {
+    identity = { userId: next.userId, tenantId: next.tenantId };
+    generation += 1;
+  }
   return toastContextSnapshot();
 };
 

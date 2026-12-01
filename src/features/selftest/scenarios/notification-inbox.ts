@@ -46,7 +46,7 @@ import {
   claimNotificationDisplay, shouldOfferToast, TOAST_CLAIM_TTL_MS,
 } from "@/features/notifications/toastDisplayClaim";
 import {
-  belongsToCurrentToastContext, type ToastContextSnapshot,
+  belongsToCurrentToastContext, toastsToDismiss, type ToastContextSnapshot,
 } from "@/features/notifications/toastSession";
 import { isPresentationShieldShortcut } from "@/features/notifications/toastPrivacy";
 import {
@@ -679,12 +679,24 @@ export const notificationInboxScenario: TestScenario = {
           differentAccountRejected: !belongsToCurrentToastContext(
             context(4, "user-a", "tenant-1"), context(4, "user-b", "tenant-1"),
           ),
+          // Ein Wechsel schließt nur den bisherigen Kontext; ein Hinweis, der
+          // bereits zum neuen Konto oder Büro gehört, bleibt erhalten.
+          switchDismissesOnlyOld: toastsToDismiss([
+            { id: "alt", owner: { userId: "user-a", tenantId: "tenant-1" } },
+            { id: "neu", owner: { userId: "user-b", tenantId: "tenant-1" } },
+          ], { userId: "user-b", tenantId: "tenant-1" }).join(",") === "alt",
+          switchKeepsNewAndSameOffice: toastsToDismiss([
+            { id: "neu", owner: { userId: "user-b", tenantId: "tenant-1" } },
+          ], { userId: "user-b", tenantId: "tenant-1" }).length === 0,
+          officeSwitchDismissesOtherOffice: toastsToDismiss([
+            { id: "anderes-buero", owner: { userId: "user-b", tenantId: "tenant-2" } },
+          ], { userId: "user-b", tenantId: "tenant-1" }).join(",") === "anderes-buero",
         };
         const ok = Object.values(checks).every(Boolean);
         return {
           ok,
           message: ok
-            ? "Meldungen zum bereits geöffneten Bereich oder Objekt (Hervorhebung, Detailpfad) erzeugen keinen zusätzlichen Toast; ein anderer Tab, ein anderes Objekt und eine andere Seite zeigen ihn weiterhin. Hohe und dringende Priorität erscheinen immer. Verspätet eintreffende Meldungen eines früheren Kontos oder Büros werden verworfen."
+            ? "Meldungen zum bereits geöffneten Bereich oder Objekt (Hervorhebung, Detailpfad) erzeugen keinen zusätzlichen Toast; ein anderer Tab, ein anderes Objekt und eine andere Seite zeigen ihn weiterhin. Hohe und dringende Priorität erscheinen immer. Verspätet eintreffende Meldungen eines früheren Kontos oder Büros werden verworfen. Beim Konto- oder Bürowechsel werden nur die Hinweise des bisherigen Kontexts geschlossen; bereits gültige Hinweise des neuen Kontexts bleiben sichtbar."
             : "Die kontextbezogene Anzeige weicht von der Vereinbarung ab.",
           details: checks,
         };
