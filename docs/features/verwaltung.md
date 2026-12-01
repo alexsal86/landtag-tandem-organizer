@@ -162,6 +162,8 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `notification-inbox` | `toast-display-claim` | Einmalige Anzeige über Tabs, Push und Wiederverbindung | logic | — |
 | `notification-inbox` | `toast-motion-rules` | Bewegung: kurz, dezent und ohne Sprung | logic | — |
 | `notification-inbox` | `toast-privacy-rules` | Vertraulichkeit: Inhalte im exponierten Kontext ersetzen | logic | — |
+| `notification-inbox` | `toast-burst-rules` | Meldungsschub: drei einzeln, Rest sammeln, Dringendes einzeln | logic | — |
+| `notification-inbox` | `toast-catch-up-rules` | Verbindungspause: verpasste Meldungen nachladen und sammeln | logic | — |
 | `notification-inbox` | `toast-context-rules` | Kontext: offener Arbeitsbereich statt Doppel-Toast | logic | — |
 | `notification-inbox` | `toast-push-handover-rules` | Push und Toast: Übernahme statt offener App | logic | — |
 | `notification-inbox` | `toast-quick-action-rules` | Sofort-Aktionen: höchstens zwei, nur mit eindeutigem Ausgang | logic | — |

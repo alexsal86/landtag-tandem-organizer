@@ -486,6 +486,46 @@ describe("Gerenderte Toasts", () => {
     expect(screen.getByRole("button", { name: "Benachrichtigung schließen" })).toBeInTheDocument();
   });
 
+  it("kündigt Fehler sofort an und ist per Tastatur erreichbar", async () => {
+    renderToaster();
+    await act(async () => {
+      notify.error("Speichern fehlgeschlagen", {
+        id: "a11y-error",
+        category: "tasks",
+        description: "Bitte erneut versuchen",
+        duration: 60000,
+        action: { label: "Erneut versuchen", onClick: () => undefined },
+      });
+    });
+
+    await waitFor(() => expect(visibleToasts().length).toBe(1));
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toContain("Fehler:");
+    expect(alert.textContent).toContain("Speichern fehlgeschlagen");
+    expect(screen.getByRole("region", { name: /Benachrichtigungen/ })).toBeInTheDocument();
+
+    const toaster = document.querySelector("[data-sonner-toaster]");
+    expect(toaster?.getAttribute("tabindex")).toBe("-1");
+    expect(document.querySelector("[data-sonner-toast]")?.getAttribute("tabindex")).toBe("0");
+
+    await act(async () => {
+      fireEvent.keyDown(document.body, { key: "t", code: "KeyT", altKey: true });
+    });
+    await waitFor(() => expect(document.activeElement).toBe(toaster));
+    expect(screen.getByRole("button", { name: "Erneut versuchen" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Benachrichtigung schließen" })).toBeInTheDocument();
+  });
+
+  it("unterbricht bei normalen Meldungen nicht mit einer Sofortansage", async () => {
+    renderToaster();
+    await act(async () => {
+      notify.info("Routinevorgang", { id: "a11y-info", category: "tasks", duration: 60000 });
+    });
+
+    await waitFor(() => expect(visibleToasts().length).toBe(1));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("zeigt jeden der 16 Fachbereiche mit eigenem Label und dringende Meldungen mit eigenem Akzent", async () => {
     renderToaster();
     await act(async () => {

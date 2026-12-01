@@ -7,7 +7,7 @@ import { useOptionalTenant } from './useTenant';
 import { debugConsole } from '@/utils/debugConsole';
 import type { UnknownRecord } from '@/utils/typeSafety';
 import { notify } from "@/lib/notify";
-import { retryToastAction } from "@/features/notifications/toastActions";
+import { notificationInboxTarget, openToastAction, retryToastAction } from "@/features/notifications/toastActions";
 import { planNotificationToast } from "@/features/notifications/notificationToast";
 import {
   claimNotificationToastDisplay,
@@ -44,6 +44,15 @@ import {
   toastContextSnapshot,
 } from '@/features/notifications/toastSession';
 import { planToastQuickActions } from '@/features/notifications/toastQuickActions';
+import {
+  burstSummaryMessage,
+  createNotificationBurst,
+  planBurstToast,
+} from '@/features/notifications/notificationBurst';
+import {
+  countMissedNotifications,
+  missedNotificationsMessage,
+} from '@/features/notifications/missedNotifications';
 import {
   deliberateMuteReason,
   isDeliberateMuteReason,
@@ -235,8 +244,23 @@ export const useNotifications = () => {
   // früheren Kontexts erkennt er an derselben Kennung wie die Anzeige.
   setToastContextIdentity({ userId: user?.id ?? null, tenantId });
   const [notifications, setNotifications] = useState<Notification[]>([]);
+  // Abgleich nach einer Verbindungspause: bekannte IDs und Zeitpunkt des
+  // letzten erfolgreichen Ladens; nur ein ausdrücklicher Nachladevorgang meldet
+  // verpasste Meldungen, nicht jedes Blättern oder Filtern.
+  const knownNotificationIdsRef = useRef<Set<string>>(new Set());
+  const lastNotificationLoadAtRef = useRef<number | null>(null);
+  const catchUpNotificationsRef = useRef(false);
+
+  // Alles, was bereits in der Liste stand (auch per Realtime), gilt als bekannt:
+  // Der Abgleich meldet nur wirklich verpasste Meldungen.
+  useEffect(() => {
+    notifications.forEach((notification) => knownNotificationIdsRef.current.add(notification.id));
+  }, [notifications]);
   // Gruppenzustand der Toast-Hinweise: Zielschlüssel → Anzahl und letzte Meldung.
   const toastGroupsRef = useRef<Map<string, ToastGroup>>(new Map());
+  // Zählt Meldungen eines Schubs: Die ersten drei werden einzeln gezeigt, der
+  // Rest läuft in eine Sammelmeldung. Wird beim Kontextwechsel zurückgesetzt.
+  const notificationBurstRef = useRef(createNotificationBurst(0));
   // Ruhezeiten, Fokusmodus und Toast-Umfang für die Zustellung; der Ref hält die
   // Abo-Schleife stabil, ohne bei jeder Einstellung neu zu verbinden.
   const { preferences: displayPreferences } = useNotificationDisplayPreferences();
@@ -322,7 +346,28 @@ export const useNotifications = () => {
       if (tenantRef.current !== scopeTenant || userRef.current !== scopeUser) return;
 
       const notificationRows: NotificationRow[] = (listResult.data ?? []) as NotificationRow[];
-      setNotifications(notificationRows.map(mapNotificationRow));
+      const loadedNotifications = notificationRows.map(mapNotificationRow);
+      const missedCount = catchUpNotificationsRef.current && lastNotificationLoadAtRef.current !== null
+        ? countMissedNotifications(loadedNotifications, {
+            now: Date.now(),
+            knownIds: knownNotificationIdsRef.current,
+          })
+        : 0;
+      catchUpNotificationsRef.current = false;
+      lastNotificationLoadAtRef.current = Date.now();
+      const knownIds = knownNotificationIdsRef.current;
+      loadedNotifications.forEach((notification) => knownIds.add(notification.id));
+      setNotifications(loadedNotifications);
+      // Während der Verbindungspause eingegangene Meldungen bleiben nicht
+      // unbemerkt: eine Sammelmeldung nennt sie und führt in die Zentrale.
+      if (missedCount > 0) {
+        notify.info(missedNotificationsMessage(missedCount), {
+          id: 'notifications-missed',
+          description: 'Alle Meldungen stehen in der Benachrichtigungszentrale.',
+          category: 'system',
+          action: openToastAction(notificationInboxTarget()),
+        });
+      }
       setTotalCount(listResult.count ?? notificationRows.length);
       // Ein früherer kritischer Hinweis zur Liste ist damit erledigt.
       notify.dismiss('notifications-unavailable');
@@ -837,6 +882,7 @@ export const useNotifications = () => {
     let currentChannel: ReturnType<typeof supabase.channel> | null = null;
     let pollingInterval: ReturnType<typeof setInterval> | null = null;
     let subscriptionHealthy = false;
+    let hasSubscribed = false;
 
     const startPollingFallback = (): void => {
       if (pollingInterval) {
@@ -845,6 +891,7 @@ export const useNotifications = () => {
 
       pollingInterval = setInterval(() => {
         if (!subscriptionHealthy) {
+          catchUpNotificationsRef.current = true;
           void loadNotifications();
         }
       }, 120000);
@@ -1035,6 +1082,31 @@ export const useNotifications = () => {
                   return;
                 }
 
+                // Meldungsschub: Die ersten drei eines Schubs erscheinen einzeln,
+                // weitere in einer Sammelmeldung. So entsteht kein Stapel, in dem
+                // wartende Hinweise unbemerkt ablaufen, und keine Meldung geht
+                // verloren. Dringendes bleibt immer einzeln.
+                // Auf dem Telefon sind nur zwei Hinweise sichtbar; dort bleibt
+                // einer der beiden Plätze für die Sammelmeldung frei.
+                const visibleToastSlots = window.innerWidth < 640 ? 2 : 3;
+                const burstDecision = planBurstToast(notificationBurstRef.current, {
+                  now: Date.now(),
+                  urgent: plan.urgent,
+                  maxIndividual: Math.max(1, visibleToastSlots - 1),
+                });
+                notificationBurstRef.current = burstDecision.state;
+                if (burstDecision.mode === 'summary') {
+                  rememberPushHandover(handoverKey, 'taken-over');
+                  notify.info(burstSummaryMessage(burstDecision.summaryCount), {
+                    id: burstDecision.summaryId,
+                    description: 'Alle Meldungen stehen in der Benachrichtigungszentrale.',
+                    category: plan.category,
+                    priority: effectivePriority,
+                    action: openToastAction(notificationInboxTarget()),
+                  });
+                  return;
+                }
+
                 // Höchstens zwei Sofort-Aktionen für Vorgänge mit eindeutigem
                 // Ausgang; alles Weitere bleibt im Arbeitsbereich.
                 const quickActionPlans = planToastQuickActions(
@@ -1180,6 +1252,10 @@ export const useNotifications = () => {
             subscriptionHealthy = true;
             retryCount = 0;
             stopPollingFallback();
+            // Nach einer Unterbrechung gleicht die Liste ab und meldet
+            // verpasste Meldungen; der erste Aufbau lädt nur die Liste.
+            if (hasSubscribed) catchUpNotificationsRef.current = true;
+            hasSubscribed = true;
             void loadNotifications();
           } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
             subscriptionHealthy = false;
@@ -1232,6 +1308,10 @@ export const useNotifications = () => {
     setNotifications([]);
     setUnreadCount(0);
     toastGroupsRef.current.clear();
+    notificationBurstRef.current = createNotificationBurst(0);
+    knownNotificationIdsRef.current.clear();
+    lastNotificationLoadAtRef.current = null;
+    catchUpNotificationsRef.current = false;
     const nextContextKey = user?.id && tenantId ? `${user.id}:${tenantId}` : null;
     const previousKey = previousContextKey.current;
     previousContextKey.current = nextContextKey;
@@ -1245,6 +1325,10 @@ export const useNotifications = () => {
   // damit ein anschließender Kontowechsel nichts des vorherigen Kontos zeigt.
   const resetInboxState = useCallback((): void => {
     toastGroupsRef.current.clear();
+    notificationBurstRef.current = createNotificationBurst(0);
+    knownNotificationIdsRef.current.clear();
+    lastNotificationLoadAtRef.current = null;
+    catchUpNotificationsRef.current = false;
     // Abmeldung: sichtbare und wartende Hinweise des bisherigen Kontos entfernen
     // und die Generation erhöhen, damit verspätete Meldungen verworfen werden.
     clearToastContext();

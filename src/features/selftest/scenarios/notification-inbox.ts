@@ -50,6 +50,18 @@ import {
 } from "@/features/notifications/toastSession";
 import { isPresentationShieldShortcut } from "@/features/notifications/toastPrivacy";
 import {
+  burstSummaryMessage,
+  createNotificationBurst,
+  NOTIFICATION_BURST_WINDOW_MS,
+  planBurstToast,
+  type NotificationBurstDecision,
+} from "@/features/notifications/notificationBurst";
+import {
+  countMissedNotifications,
+  MISSED_NOTIFICATION_MIN_AGE_MS,
+  missedNotificationsMessage,
+} from "@/features/notifications/missedNotifications";
+import {
   deliberateMuteReason, isDeliberateMuteReason, pushHandoverKey, suppressesPush,
   type PushHandoverPayload,
 } from "@/features/notifications/pushHandover";
@@ -537,6 +549,81 @@ export const notificationInboxScenario: TestScenario = {
           message: ok
             ? "Ohne Fensterfokus und im Vollbild tragen alle Hinweise nur „Vertrauliche Meldung“; „immer“ schützt vertrauliche Meldungen auch im eigenen Fenster, „aus“ hebt den automatischen Schutz auf, und der Präsentationsmodus ersetzt jeden Hinweis durch den neutralen Text. Die Meldung bleibt in der Zentrale."
             : "Der Vertraulichkeitsschutz weicht von der Vereinbarung ab.",
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "toast-burst-rules", label: "Meldungsschub: drei einzeln, Rest sammeln, Dringendes einzeln", kind: "logic",
+      run: async () => {
+        let state = createNotificationBurst(1_000);
+        const decisions: NotificationBurstDecision[] = [];
+        for (let index = 0; index < 5; index += 1) {
+          const decision = planBurstToast(state, { now: 1_000 + index, urgent: false });
+          decisions.push(decision);
+          state = decision.state;
+        }
+        const urgent = planBurstToast(state, { now: 1_010, urgent: true });
+        const afterWindow = planBurstToast(state, {
+          now: 1_000 + NOTIFICATION_BURST_WINDOW_MS,
+          urgent: false,
+        });
+
+        const checks = {
+          firstThreeIndividual: decisions.slice(0, 3).every((decision) => decision.mode === "individual"),
+          fourthIsSummary: decisions[3].mode === "summary" && decisions[3].summaryCount === 1,
+          counterGrows: decisions[4].summaryCount === 2,
+          summaryStaysOneToast: decisions[3].summaryId === decisions[4].summaryId,
+          phoneReservesSummarySlot: planBurstToast(createNotificationBurst(2_000), {
+            now: 2_000,
+            urgent: false,
+            maxIndividual: 1,
+          }).mode === "individual"
+            && planBurstToast(
+              { startedAt: 2_000, shown: 1, summarized: 0 },
+              { now: 2_010, urgent: false, maxIndividual: 1 },
+            ).mode === "summary",
+          urgentAlwaysIndividual: urgent.mode === "individual",
+          newBurstAfterWindow: afterWindow.mode === "individual" && afterWindow.state.shown === 1,
+          pluralIsCorrect: burstSummaryMessage(1) === "1 weitere Meldung eingegangen"
+            && burstSummaryMessage(4) === "4 weitere Meldungen eingegangen",
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return {
+          ok,
+          message: ok
+            ? "Die ersten Meldungen eines Schubs erscheinen einzeln – auf dem Telefon nur eine, damit die Sammelmeldung sichtbar bleibt; weitere laufen in eine Sammelmeldung mit hochgezähltem Zähler, die in die Zentrale führt. Dringende Meldungen bleiben immer einzeln, nach 2,5 s beginnt ein neuer Schub."
+            : "Die Schubregel weicht von der Vereinbarung ab.",
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "toast-catch-up-rules", label: "Verbindungspause: verpasste Meldungen nachladen und sammeln", kind: "logic",
+      run: async () => {
+        const now = 1_800_000_000_000;
+        const ago = (ms: number) => new Date(now - ms).toISOString();
+        const checks = {
+          countsUnknownUnreadOld: countMissedNotifications([
+            { id: "a", is_read: false, created_at: ago(60_000) },
+            { id: "b", is_read: false, created_at: ago(30_000) },
+          ], { now, knownIds: new Set() }) === 2,
+          ignoresReadAndKnown: countMissedNotifications([
+            { id: "gelesen", is_read: true, created_at: ago(30_000) },
+            { id: "bekannt", is_read: false, created_at: ago(30_000) },
+          ], { now, knownIds: new Set(["bekannt"]) }) === 0,
+          ignoresJustArrived: countMissedNotifications([
+            { id: "frisch", is_read: false, created_at: ago(MISSED_NOTIFICATION_MIN_AGE_MS - 1_000) },
+          ], { now, knownIds: new Set() }) === 0,
+          singularAndPlural: missedNotificationsMessage(1) === "1 Meldung während der Verbindungspause eingegangen"
+            && missedNotificationsMessage(3) === "3 Meldungen während der Verbindungspause eingegangen",
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return {
+          ok,
+          message: ok
+            ? "Beim Wiederverbinden gleicht die App die Liste ab: Ungelesene, unbekannte und ältere Meldungen erscheinen als eine Sammelmeldung in der Zentrale, ganz frische bleiben dem eigenen Toast vorbehalten."
+            : "Der Abgleich nach einer Verbindungspause weicht von der Vereinbarung ab.",
           details: checks,
         };
       },

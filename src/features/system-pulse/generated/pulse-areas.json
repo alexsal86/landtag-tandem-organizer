@@ -2757,6 +2757,14 @@
               "label": "Vertraulichkeit: Inhalte im exponierten Kontext ersetzen"
             },
             {
+              "id": "toast-burst-rules",
+              "label": "Meldungsschub: drei einzeln, Rest sammeln, Dringendes einzeln"
+            },
+            {
+              "id": "toast-catch-up-rules",
+              "label": "Verbindungspause: verpasste Meldungen nachladen und sammeln"
+            },
+            {
               "id": "toast-context-rules",
               "label": "Kontext: offener Arbeitsbereich statt Doppel-Toast"
             },

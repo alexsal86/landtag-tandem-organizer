@@ -10,7 +10,7 @@ import {
   type NotificationCategory,
 } from "@/features/notifications/notificationCategories";
 import { PERSISTENT_TOAST_DURATION, resolveToastDuration } from "@/features/notifications/toastDuration";
-import { toastAnnouncementPrefix } from "@/features/notifications/toastA11y";
+import { toastAnnouncementPrefix, toastLiveRegionFor } from "@/features/notifications/toastA11y";
 import {
   conflictToastAction,
   reauthToastAction,
@@ -207,7 +207,7 @@ const show = (
       : null,
   );
 
-  const content = severity
+  const announcement = severity
     ? createElement(
         Fragment,
         null,
@@ -215,6 +215,11 @@ const show = (
         body,
       )
     : body;
+  // Fehler und Dringendes kündigen Vorlesehilfen sofort an (role="alert");
+  // alles andere übernimmt die höfliche Live-Region des Toasters.
+  const content = severity && toastLiveRegionFor(severity) === "assertive"
+    ? createElement("div", { role: "alert", "aria-atomic": true }, announcement)
+    : announcement;
 
   const id = !classes && !icon
     ? toastFns[kind](content, { ...rest, description: descriptionText, action, cancel, duration })
