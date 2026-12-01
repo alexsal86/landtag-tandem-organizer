@@ -987,6 +987,13 @@
       "area": "mitarbeit"
     }
   ],
+  "celebration_settings": [
+    {
+      "id": "settings.personal-tabs",
+      "name": "Persönliche Einstellungen",
+      "area": "verwaltung"
+    }
+  ],
   "committees": [
     {
       "id": "responsibilities.matrix",
@@ -4953,6 +4960,11 @@
       "id": "profile.edit",
       "name": "Eigenes Profil bearbeiten",
       "area": "arbeitsbereich"
+    },
+    {
+      "id": "settings.personal-tabs",
+      "name": "Persönliche Einstellungen",
+      "area": "verwaltung"
     }
   ],
   "user_roles": [

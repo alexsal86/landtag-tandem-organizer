@@ -6,15 +6,15 @@ import { useTenant } from "@/hooks/useTenant";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
-import { Clock, MapPin, Building } from "lucide-react";
+import { MapPin, Building } from "lucide-react";
 import { AdminSidebar, adminMenuItems } from "@/components/administration/AdminSidebar";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Menu } from "lucide-react";
 import { useAdministrationAccess } from "@/components/administration/useAdministrationAccess";
-import { resolveNavigationState } from "@/components/administration/adminNavigation";
+import { getPersonalSettingsHref, resolveNavigationState } from "@/components/administration/adminNavigation";
 import { normalizeAutomationParams } from "@/components/administration/automationNavigation";
 
 const MinistryAdmin = lazy(() => import("@/features/parlis/MinistryAdmin"));
@@ -36,9 +36,7 @@ const RSSMonitoringManager = lazy(() => import("@/components/administration/RSSM
 const CalendarSyncSettings = lazy(() => import("@/components/administration/CalendarSyncSettings").then(module => ({ default: module.CalendarSyncSettings })));
 const LoginCustomization = lazy(() => import("@/components/administration/LoginCustomization").then(module => ({ default: module.LoginCustomization })));
 const UserColorManager = lazy(() => import("@/components/administration/UserColorManager").then(module => ({ default: module.UserColorManager })));
-const DecisionArchiveSettings = lazy(() => import("@/components/administration/DecisionArchiveSettings").then(module => ({ default: module.DecisionArchiveSettings })));
 const MatrixWidgetAdmin = lazy(() => import("@/components/administration/MatrixWidgetAdmin"));
-const MatrixSettings = lazy(() => import("@/components/admin/MatrixSettings").then(module => ({ default: module.MatrixSettings })));
 const VacationChecklistAdmin = lazy(() => import("@/components/administration/VacationChecklistAdmin").then(module => ({ default: module.VacationChecklistAdmin })));
 const NewsEmailTemplateManager = lazy(() => import("@/components/administration/NewsEmailTemplateManager").then(module => ({ default: module.NewsEmailTemplateManager })));
 const EventEmailTemplateManager = lazy(() => import("@/components/administration/EventEmailTemplateManager").then(module => ({ default: module.EventEmailTemplateManager })));
@@ -71,7 +69,7 @@ const MeetingTemplateManager = lazy(() => import("@/components/administration/Me
 const PlanningTemplateManager = lazy(() => import("@/components/administration/PlanningTemplateManager").then(module => ({ default: module.PlanningTemplateManager })));
 const UserRolesManager = lazy(() => import("@/components/administration/UserRolesManager").then(module => ({ default: module.UserRolesManager })));
 const OfficeSocialMediaSettings = lazy(() => import("@/components/administration/OfficeSocialMediaSettings").then(module => ({ default: module.OfficeSocialMediaSettings })));
-const CelebrationSettingsCard = lazy(() => import("@/components/administration/CelebrationSettingsCard").then(module => ({ default: module.CelebrationSettingsCard })));
+const SenderInformationManager = lazy(() => import("@/components/administration/SenderInformationManager").then(module => ({ default: module.SenderInformationManager })));
 const SelftestView = lazy(() => import("@/features/selftest/components/SelftestView").then(module => ({ default: module.SelftestView })));
 const TestDataView = lazy(() => import("@/features/test-data/TestDataView").then(module => ({ default: module.TestDataView })));
 const PerformanceDashboard = lazy(() => import("@/components/administration/PerformanceDashboard").then(module => ({ default: module.PerformanceDashboard })));
@@ -97,6 +95,7 @@ export default function Administration(): React.JSX.Element | null {
     navigationParams.get("adminSubSection"),
     isSuperAdmin,
   );
+  const personalSettingsHref = getPersonalSettingsHref(activeSection, activeSubSection);
   const activeLetterTab = navigationParams.get("adminSubSection") === "occasions" || navigationParams.get("letterTab") === "occasions"
     ? "occasions"
     : "templates";
@@ -104,7 +103,7 @@ export default function Administration(): React.JSX.Element | null {
   const [annualTasksBadge, setAnnualTasksBadge] = useState<number>(0);
 
   useEffect(() => {
-    if (checkingAdmin || !isAdmin || location.pathname.split('/')[1] !== 'administration') return;
+    if (checkingAdmin || !isAdmin || personalSettingsHref || location.pathname.split('/')[1] !== 'administration') return;
     const params = normalizeAutomationParams(new URLSearchParams(location.search));
     const nextNavigation = resolveNavigationState(params.get("adminSection"), params.get("adminSubSection"), isSuperAdmin);
 
@@ -125,7 +124,7 @@ export default function Administration(): React.JSX.Element | null {
 
       navigate({ pathname: location.pathname, search: params.toString() }, { replace: true });
     }
-  }, [checkingAdmin, isAdmin, isSuperAdmin, location.pathname, location.search, navigate]);
+  }, [checkingAdmin, isAdmin, isSuperAdmin, location.pathname, location.search, navigate, personalSettingsHref]);
 
   const loadAnnualTasksBadge = useCallback(async (): Promise<void> => {
     if (!currentTenant?.id) return;
@@ -206,16 +205,13 @@ export default function Administration(): React.JSX.Element | null {
     );
   }
 
+  if (personalSettingsHref) return <Navigate to={personalSettingsHref} replace />;
+
   const renderContent = (): React.JSX.Element | null => {
     if (!currentTenant && (activeSection !== "superadmin" || ["roles", "map-layers"].includes(activeSubSection)) && activeSection !== "personal") {
       return <p role="status">Bitte wählen Sie ein Büro aus. Die Plattformverwaltung ist unter „Super-Admin · Tenants“ erreichbar.</p>;
     }
     if (activeSection === "finance") return <ExpenseManagement />;
-    if (activeSection === "personal") {
-      if (activeSubSection === "matrix") return <MatrixSettings />;
-      if (activeSubSection === "archiving") return <DecisionArchiveSettings />;
-      if (activeSubSection === "celebrations") return <CelebrationSettingsCard />;
-    }
     // SECTION 1: System & Sicherheit
     if (activeSection === "security") {
       switch (activeSubSection) {
@@ -250,7 +246,6 @@ export default function Administration(): React.JSX.Element | null {
         case "usercolors":
           if (!isSuperAdmin) return null;
           return <UserColorManager />;
-        case "matrix": return <MatrixSettings />;
         case "office-social-media": return <OfficeSocialMediaSettings />;
         case "vacation-checklist": return <VacationChecklistAdmin />;
         case "onboarding": return <OnboardingSlidesManager />;
@@ -294,16 +289,6 @@ export default function Administration(): React.JSX.Element | null {
         case "todos":
           return <ConfigurableTypeSettings readOnly={!isSuperAdmin} title="ToDo-Kategorien (plattformweit)" tableName="todo_categories" entityName="Kategorie" hasIcon={true} hasColor={true} defaultIcon="ListTodo" defaultColor="#10b981" deleteWarning="Sind Sie sicher, dass Sie diese Kategorie löschen möchten?" />;
         case "decisions": return <DecisionEmailTemplates />;
-        case "archiving":
-          return (
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2"><Clock className="h-5 w-5" />Entscheidungsarchivierung</CardTitle>
-                <CardDescription>Verwalten Sie die automatische Archivierung von Entscheidungsanfragen</CardDescription>
-              </CardHeader>
-              <CardContent><DecisionArchiveSettings /></CardContent>
-            </Card>
-          );
         case "documents":
           return <ConfigurableTypeSettings title="Dokumenten-Kategorien" tableName="document_categories" entityName="Kategorie" hasIcon={true} hasColor={true} defaultIcon="FileText" defaultColor="#6366f1" deleteWarning="Sind Sie sicher, dass Sie diese Kategorie löschen möchten?" />;
         case "casefiles":
@@ -383,8 +368,7 @@ export default function Administration(): React.JSX.Element | null {
               <EventEmailTemplateManager />
             </div>
           );
-        case "celebrations":
-          return <CelebrationSettingsCard />;
+        case "sender-information": return <SenderInformationManager />;
         default: return null;
       }
     }
@@ -521,7 +505,7 @@ export default function Administration(): React.JSX.Element | null {
         <ScrollArea className="h-full">
           <div className="p-3 md:p-6">
             <header className={activeSection === "automation" && activeSubSection === "rules" ? "mb-5" : "mb-5 border-b pb-3"}>
-              <p className="text-xs text-muted-foreground">{activeSection === "personal" ? `Persönliche Einstellung · Büro: ${currentTenant?.name ?? "Kein Büro ausgewählt"}` : `Aktuelles Büro: ${currentTenant?.name ?? "Kein Büro ausgewählt"}`}</p>
+              <p className="text-xs text-muted-foreground">{`Aktuelles Büro: ${currentTenant?.name ?? "Kein Büro ausgewählt"}`}</p>
               {activeSection === "automation" && activeSubSection === "rules" ? <h1 className="mt-1 text-2xl font-semibold tracking-tight">Automatisierung: Regeln und Workflows</h1> : <p className="mt-1 text-sm font-medium">{currentSectionLabel}{currentSubSectionLabel ? ` · ${currentSubSectionLabel}` : ""}</p>}
             </header>
             <Suspense fallback={<p role="status">Bereich wird geladen…</p>}>

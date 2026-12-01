@@ -679,7 +679,7 @@ Erzeugt beim Versand ein PDF-Archivdokument, verknüpft es und sichert die Folge
 - Keine.
 
 ### `letters.templates` — Briefvorlagen und Anlässe
-Verwaltet Briefvorlagen und Briefanlässe in zwei Reitern einer gemeinsamen Administrationsseite. Absenderdaten und Textbausteine bleiben Teil der Briefverwaltung.
+Verwaltet Briefvorlagen und Briefanlässe in zwei Reitern einer gemeinsamen Administrationsseite. Absenderdaten sind zusätzlich unter Administration → Vorlagen → Absenderinformationen erreichbar. Textbausteine bleiben Teil der Briefverwaltung.
 
 - **Kategorie:** administrativ
 - **Implementierung:** implementiert

@@ -1,6 +1,4 @@
 import { useState, useEffect, useRef } from "react";
-import { SidebarPreferencesCard } from "@/components/settings/SidebarPreferencesCard";
-import { AppointmentFocusPreferencesCard } from "@/components/settings/AppointmentFocusPreferencesCard";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Save, User, Upload } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,7 +11,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useTenant } from "@/hooks/useTenant";
 import { ImageCropper } from "@/components/ui/ImageCropper";
-import { ActiveSessionsCard } from "@/components/account/ActiveSessionsCard";
 import { debugConsole } from "@/utils/debugConsole";
 import { notify } from "@/lib/notify";
 
@@ -401,9 +398,6 @@ export function EditProfile() {
                 </div>
               </CardContent>
             </Card>
-
-              <SidebarPreferencesCard />
-              <AppointmentFocusPreferencesCard />
           </div>
 
             {/* Sidebar */}
@@ -448,7 +442,6 @@ export function EditProfile() {
               </Card>
 
               {/* Aktive Sitzungen */}
-              <ActiveSessionsCard />
             </div>
           </div>
         </form>

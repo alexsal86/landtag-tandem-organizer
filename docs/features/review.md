@@ -98,7 +98,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `knowledge.collaboration` — Kollaborative Wissensbearbeitung
 - `knowledge.management` — Wissensverwaltung
 
-## Funktionen ohne Dokumentationsverweis (181)
+## Funktionen ohne Dokumentationsverweis (182)
 
 - `mywork.tabs` — Meine Arbeit – Bereichsnavigation und Einstellungen
 - `mywork.quick-access` — Schnellzugriff und zuletzt besuchte Seiten
@@ -237,6 +237,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `admin.data-lint` — Datenqualitätsprüfung
 - `admin.configuration` — Konfigurierbare Stammdaten pflegen
 - `admin.onboarding-login` — Onboarding-Folien und Login-Anpassung
+- `settings.personal-tabs` — Persönliche Einstellungen
 - `admin.templates-senders` — Administrative Vorlagen und Absenderdaten
 - `admin.maintenance` — Wartungs- und Aufräumläufe
 - `platform.notification-dispatch` — Benachrichtigungs- und Audit-Trigger

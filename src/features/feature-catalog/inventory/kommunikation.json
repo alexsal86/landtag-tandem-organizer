@@ -457,7 +457,7 @@
       "id": "news.matrix",
       "subarea": "News",
       "name": "News über Matrix verteilen",
-      "description": "Veröffentlicht News-Artikel in Matrix-Räumen und protokolliert die Zustellung.",
+      "description": "Veröffentlicht News-Artikel in Matrix-Räumen und protokolliert die Zustellung. Die Matrix-Verbindung liegt unter Einstellungen → Kommunikation.",
       "category": "integration",
       "implementationStatus": "implementiert",
       "integrationStatus": "system",
@@ -467,6 +467,7 @@
         "supabase/functions/send-news-matrix/index.ts",
         "src/components/admin/MatrixSettings.tsx"
       ],
+      "routes": ["/settings?tab=kommunikation"],
       "components": [
         "src/components/admin/MatrixSettings.tsx"
       ],

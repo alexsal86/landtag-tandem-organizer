@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from "react";
 import { MessageSquare, Plus, Trash2, TestTube, Save } from "lucide-react";
-import { toast } from "@/hooks/use-toast";
 import {
   Card,
   CardContent,
@@ -89,7 +88,7 @@ export const MatrixSettings: React.FC = () => {
     };
 
     loadMatrixData();
-  }, [user, toast]);
+  }, [user]);
 
   // Add new Matrix subscription
   const addSubscription = async () => {

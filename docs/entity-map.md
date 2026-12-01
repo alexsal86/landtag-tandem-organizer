@@ -2,7 +2,7 @@
 
 _Auto-generiert mit `npm run update:feature-catalog` aus den Fremdschlüsseln in `src/integrations/supabase/types.ts`. Nicht von Hand bearbeiten._
 
-377 Tabellen, 526 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
+377 Tabellen, 527 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
 
 ## Zentrale Tabellen
 
@@ -283,7 +283,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `task_topics` | `task_id` |
 | `tasks` | `parent_task_id` |
 
-### `appointments` — 13 eingehende Verweise
+### `appointments` — 14 eingehende Verweise
 
 | Von | Spalte |
 |---|---|
@@ -298,6 +298,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `appointment_requests` | `appointment_id` |
 | `appointment_topics` | `appointment_id` |
 | `case_file_appointments` | `appointment_id` |
+| `contact_briefing_memory` | `source_appointment_id` |
 | `event_planning_dates` | `appointment_id` |
 | `starred_appointments` | `appointment_id` |
 
@@ -538,6 +539,15 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `knowledge_document_topics` | `document_id` |
 | `knowledge_document_versions` | `document_id` |
 
+### `letters` — 4 eingehende Verweise
+
+| Von | Spalte |
+|---|---|
+| `case_file_letters` | `letter_id` |
+| `letter_collaborators` | `letter_id` |
+| `letter_comments` | `letter_id` |
+| `task_decisions` | `letter_id` |
+
 ### `quick_notes` — 4 eingehende Verweise
 
 | Von | Spalte |
@@ -596,14 +606,6 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `letter_occasions` | `default_template_id` |
 | `letter_template_assets` | `template_id` |
 | `letters` | `template_id` |
-
-### `letters` — 3 eingehende Verweise
-
-| Von | Spalte |
-|---|---|
-| `case_file_letters` | `letter_id` |
-| `letter_collaborators` | `letter_id` |
-| `letter_comments` | `letter_id` |
 
 ### `ministry_history_lines` — 3 eingehende Verweise
 
@@ -765,6 +767,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `case_items` | `tenant_id` | `tenants` |
 | `committees` | `tenant_id` | `tenants` |
 | `contact_activities` | `contact_id` | `contacts` |
+| `contact_briefing_memory` | `source_appointment_id` | `appointments` |
 | `contact_briefing_memory` | `contact_id` | `contacts` |
 | `contact_topics` | `contact_id` | `contacts` |
 | `contact_topics` | `tenant_id`, `topic_id` | `topics` |
@@ -791,7 +794,6 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `decision_notification_trigger_errors` | `decision_id` | `task_decisions` |
 | `decision_notification_trigger_errors` | `tenant_id` | `tenants` |
 | `deputy_dashboard_item_nudges` | `tenant_id` | `tenants` |
-| `deputy_dashboard_item_nudges` | `nudged_by` | `users` |
 | `distribution_list_members` | `contact_id` | `contacts` |
 | `distribution_list_members` | `distribution_list_id` | `distribution_lists` |
 | `distribution_lists` | `tenant_id` | `tenants` |
@@ -1132,6 +1134,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `task_decision_vote_effects` | `tenant_id` | `tenants` |
 | `task_decisions` | `case_file_id` | `case_files` |
 | `task_decisions` | `case_item_id` | `case_items` |
+| `task_decisions` | `letter_id` | `letters` |
 | `task_decisions` | `meeting_id` | `meetings` |
 | `task_decisions` | `task_id` | `tasks` |
 | `task_decisions` | `tenant_id` | `tenants` |

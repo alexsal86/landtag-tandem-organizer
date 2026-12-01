@@ -483,10 +483,27 @@
       "roles": ["admin", "bueroleitung", "abgeordneter", "mitarbeiter"]
     },
     {
+      "id": "settings.personal-tabs",
+      "subarea": "Konfiguration",
+      "name": "Persönliche Einstellungen",
+      "description": "Ordnet persönliche Einstellungen in fünf direkt verlinkbare Tabs. Erfolgsanimationen liegen unter Erscheinungsbild. Termine enthält den persönlichen Abfahrtspuffer für den Termin-Fokus.",
+      "category": "fachlich",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "ui",
+      "coverage": "unit",
+      "testResult": "nicht-ausgefuehrt",
+      "evidence": ["src/components/admin/SettingsView.tsx", "src/pages/Administration.tsx"],
+      "routes": ["/settings", "/settings?tab=erscheinungsbild", "/settings?tab=allgemein", "/settings?tab=kommunikation", "/settings?tab=termine", "/settings?tab=sicherheit"],
+      "components": ["src/components/admin/SettingsView.tsx", "src/components/administration/CelebrationSettingsCard.tsx", "src/components/settings/AppointmentFocusPreferencesCard.tsx"],
+      "tables": ["celebration_settings", "user_preferences"],
+      "unitTests": ["src/components/administration/access.test.ts"],
+      "roles": ["abgeordneter", "bueroleitung", "mitarbeiter", "praktikant"]
+    },
+    {
       "id": "admin.templates-senders",
       "subarea": "Konfiguration",
       "name": "Administrative Vorlagen und Absenderdaten",
-      "description": "Pflegt E-Mail-Vorlagen, Planungsvorlagen, Anlässe, Absenderinformationen und Informationselemente.",
+      "description": "Pflegt E-Mail-Vorlagen, Planungsvorlagen, Anlässe, Absenderinformationen und Informationselemente. Absenderinformationen sind unter Administration → Vorlagen erreichbar.",
       "category": "administrativ",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
@@ -494,6 +511,7 @@
       "testResult": "nicht-ausgefuehrt",
       "evidence": ["src/components/administration/PlanningTemplateManager.tsx", "src/components/administration/PressTemplateManager.tsx", "src/components/administration/SenderInformationManager.tsx"],
       "components": ["src/components/administration/PlanningTemplateManager.tsx", "src/components/administration/PressTemplateManager.tsx", "src/components/administration/PressOccasionManager.tsx", "src/components/administration/InformationBlockManager.tsx"],
+      "routes": ["/administration?adminSection=templates&adminSubSection=sender-information"],
       "tables": ["planning_templates", "email_templates", "press_releases", "information_blocks", "sender_information"],
       "roles": ["admin", "bueroleitung"]
     },

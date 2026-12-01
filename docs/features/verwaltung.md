@@ -6,10 +6,10 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Kennzahlen
 
-- Funktionen: **28** in **12** Unterbereichen
-- implementiert: **27**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
+- Funktionen: **29** in **12** Unterbereichen
+- implementiert: **28**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
 - ohne zugeordneten Test: **10**
-- ohne Dokumentationsverweis: **11**
+- ohne Dokumentationsverweis: **12**
 
 ## Funktionen
 
@@ -26,6 +26,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `admin.templates-senders` Administrative Vorlagen und Absenderdaten | Konfiguration | administrativ | implementiert | rollenabhängig | kein Test |
 | `admin.configuration` Konfigurierbare Stammdaten pflegen | Konfiguration | administrativ | implementiert | rollenabhängig | kein Test |
 | `admin.onboarding-login` Onboarding-Folien und Login-Anpassung | Konfiguration | administrativ | implementiert | rollenabhängig | kein Test |
+| `settings.personal-tabs` Persönliche Einstellungen | Konfiguration | fachlich | implementiert | UI | Unit-Test |
 | `admin.users-sessions` Benutzer, MFA und Sitzungen | Mandanten | administrativ | implementiert | rollenabhängig | Unit-Test |
 | `admin.tenants` Mandantenverwaltung | Mandanten | administrativ | implementiert | rollenabhängig | Unit-Test |
 | `admin.feature-catalog` Funktionskatalog und Inventarisierung | Qualität | administrativ | implementiert | rollenabhängig | Unit-Test |
@@ -61,11 +62,11 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Rollen
 
-`admin`, `bueroleitung`, `superadmin`, `abgeordneter`, `mitarbeiter`, `system`
+`admin`, `bueroleitung`, `superadmin`, `abgeordneter`, `mitarbeiter`, `system`, `praktikant`
 
 ## Datenbanktabellen
 
-`action_permissions`, `appointment_categories`, `appointment_preparations`, `appointment_requests`, `appointments`, `audit_log_entries`, `bulk_action_audit`, `case_files`, `case_item_timeline`, `case_items`, `contact_activities`, `contacts`, `data_lint_findings`, `document_categories`, `documents`, `edge_function_cache`, `email_templates`, `event_planning_checklist_items`, `event_planning_contacts`, `event_planning_dates`, `event_planning_speakers`, `event_plannings`, `expense_categories`, `expenses`, `field_permissions`, `gdpr_requests`, `information_blocks`, `letter_collaborators`, `letters`, `login_customization`, `meeting_agenda_items`, `meeting_participants`, `meetings`, `news_articles`, `notification_deliveries`, `notification_delivery_health`, `notifications`, `planning_templates`, `press_releases`, `profiles`, `push_subscriptions`, `quick_notes`, `security_audit_snapshots`, `selftest_runs`, `sender_information`, `social_content_channels`, `social_content_item_channels`, `social_content_items`, `social_content_variants`, `superadmin_users`, `system_health`, `task_categories`, `task_decision_participants`, `task_decision_responses`, `task_decisions`, `task_statuses`, `tasks`, `team_announcements`, `tenant_collaborations`, `tenant_feature_flags`, `tenant_onboarding_checklist_items`, `tenant_onboarding_slides`, `tenants`, `time_entries`, `todo_categories`, `topic_backlog`, `user_notification_privacy`, `user_onboarding_state`, `user_roles`, `user_sessions`, `user_status`, `user_tenant_memberships`, `v_rls_coverage`, `workflow_runs`
+`action_permissions`, `appointment_categories`, `appointment_preparations`, `appointment_requests`, `appointments`, `audit_log_entries`, `bulk_action_audit`, `case_files`, `case_item_timeline`, `case_items`, `celebration_settings`, `contact_activities`, `contacts`, `data_lint_findings`, `document_categories`, `documents`, `edge_function_cache`, `email_templates`, `event_planning_checklist_items`, `event_planning_contacts`, `event_planning_dates`, `event_planning_speakers`, `event_plannings`, `expense_categories`, `expenses`, `field_permissions`, `gdpr_requests`, `information_blocks`, `letter_collaborators`, `letters`, `login_customization`, `meeting_agenda_items`, `meeting_participants`, `meetings`, `news_articles`, `notification_deliveries`, `notification_delivery_health`, `notifications`, `planning_templates`, `press_releases`, `profiles`, `push_subscriptions`, `quick_notes`, `security_audit_snapshots`, `selftest_runs`, `sender_information`, `social_content_channels`, `social_content_item_channels`, `social_content_items`, `social_content_variants`, `superadmin_users`, `system_health`, `task_categories`, `task_decision_participants`, `task_decision_responses`, `task_decisions`, `task_statuses`, `tasks`, `team_announcements`, `tenant_collaborations`, `tenant_feature_flags`, `tenant_onboarding_checklist_items`, `tenant_onboarding_slides`, `tenants`, `time_entries`, `todo_categories`, `topic_backlog`, `user_notification_privacy`, `user_onboarding_state`, `user_preferences`, `user_roles`, `user_sessions`, `user_status`, `user_tenant_memberships`, `v_rls_coverage`, `workflow_runs`
 
 ## Selbsttest-Szenarien
 
@@ -1073,8 +1074,44 @@ Verwaltet Onboarding-Folien und passt die Anmeldeseite je Mandant an.
 
 - Keine.
 
+### `settings.personal-tabs` — Persönliche Einstellungen
+Ordnet persönliche Einstellungen in fünf direkt verlinkbare Tabs. Erfolgsanimationen liegen unter Erscheinungsbild. Termine enthält den persönlichen Abfahrtspuffer für den Termin-Fokus.
+
+- **Kategorie:** fachlich
+- **Implementierung:** implementiert
+- **Einbindung:** UI
+- **Testabdeckung:** Unit-Test
+- **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
+- **Routen:** `/settings`, `/settings?tab=erscheinungsbild`, `/settings?tab=allgemein`, `/settings?tab=kommunikation`, `/settings?tab=termine`, `/settings?tab=sicherheit`
+- **Frontend-Komponenten:** `src/components/admin/SettingsView.tsx`, `src/components/administration/CelebrationSettingsCard.tsx`, `src/components/settings/AppointmentFocusPreferencesCard.tsx`
+- **Services:** —
+- **Hooks:** —
+- **Edge Functions:** —
+- **Datenbankfunktionen:** —
+- **Tabellen:** `celebration_settings`, `user_preferences`
+- **Abhängigkeiten:** —
+- **Selbsttests:** —
+- **Unit-Tests:** `src/components/administration/access.test.ts`
+- **Integrationstests:** —
+- **Browser-Tests:** —
+- **Dokumentation:** —
+
+**Nachweise im Quellcode**
+
+- src/components/admin/SettingsView.tsx
+- src/pages/Administration.tsx
+
+**Bekannte Einschränkungen**
+
+- Keine.
+
+**Offene Prüfpunkte**
+
+- Keine.
+
 ### `admin.templates-senders` — Administrative Vorlagen und Absenderdaten
-Pflegt E-Mail-Vorlagen, Planungsvorlagen, Anlässe, Absenderinformationen und Informationselemente.
+Pflegt E-Mail-Vorlagen, Planungsvorlagen, Anlässe, Absenderinformationen und Informationselemente. Absenderinformationen sind unter Administration → Vorlagen erreichbar.
 
 - **Kategorie:** administrativ
 - **Implementierung:** implementiert
@@ -1082,7 +1119,7 @@ Pflegt E-Mail-Vorlagen, Planungsvorlagen, Anlässe, Absenderinformationen und In
 - **Testabdeckung:** kein Test
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `admin`, `bueroleitung`
-- **Routen:** —
+- **Routen:** `/administration?adminSection=templates&adminSubSection=sender-information`
 - **Frontend-Komponenten:** `src/components/administration/PlanningTemplateManager.tsx`, `src/components/administration/PressTemplateManager.tsx`, `src/components/administration/PressOccasionManager.tsx`, `src/components/administration/InformationBlockManager.tsx`
 - **Services:** —
 - **Hooks:** —

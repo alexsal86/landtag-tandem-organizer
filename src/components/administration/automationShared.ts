@@ -91,9 +91,9 @@ export function toAutomationRuleInsert(
   return {
     ...payload,
     created_by: createdBy,
-    trigger_config: payload.trigger_config as unknown as Json,
-    conditions: payload.conditions as unknown as Json,
-    actions: payload.actions as unknown as Json,
+    trigger_config: payload.trigger_config as unknown as NonNullable<Json>,
+    conditions: payload.conditions as unknown as NonNullable<Json>,
+    actions: payload.actions as unknown as NonNullable<Json>,
   };
 }
 
@@ -102,9 +102,9 @@ export function toAutomationRuleUpdate(
 ): TablesUpdate<"automation_rules"> {
   return {
     ...payload,
-    trigger_config: payload.trigger_config as unknown as Json,
-    conditions: payload.conditions as unknown as Json,
-    actions: payload.actions as unknown as Json,
+    trigger_config: payload.trigger_config as unknown as NonNullable<Json>,
+    conditions: payload.conditions as unknown as NonNullable<Json>,
+    actions: payload.actions as unknown as NonNullable<Json>,
   };
 }
 
