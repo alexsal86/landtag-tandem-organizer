@@ -10,7 +10,7 @@ import {
   trackToastContext,
   type ToastContextSnapshot,
 } from "./toastSession";
-import { rememberSensitiveToastId, takeSensitiveToastIds } from "./toastPrivacy";
+import { isSensitiveToastId, rememberSensitiveToastId, takeSensitiveToastIds } from "./toastPrivacy";
 
 const snapshot = (generation: number, userId: string | null, tenantId: string | null): ToastContextSnapshot =>
   ({ generation, userId, tenantId });
@@ -100,5 +100,23 @@ describe("Toast-Arbeitskontext", () => {
     clearToastContext({ userId: null, tenantId: null });
 
     expect(takeSensitiveToastIds()).toEqual([]);
+  });
+
+  it("behält die Vertraulichkeitskennzeichnung bereits neuer Hinweise beim Aufräumen", () => {
+    vi.spyOn(toast, "dismiss").mockImplementation(() => {});
+    setToastContextIdentity({ userId: "user-a", tenantId: "tenant-1" });
+    trackToastContext("hinweis-alt");
+    rememberSensitiveToastId("hinweis-alt");
+
+    // Der Provider setzt den neuen Kontext vor dem Aufräum-Effekt; in diesem
+    // Fenster kann bereits ein vertraulicher Hinweis des neuen Kontexts entstehen.
+    setToastContextIdentity({ userId: "user-a", tenantId: "tenant-2" });
+    trackToastContext("hinweis-neu");
+    rememberSensitiveToastId("hinweis-neu");
+
+    clearToastContext({ userId: "user-a", tenantId: "tenant-2" });
+
+    expect(isSensitiveToastId("hinweis-alt")).toBe(false);
+    expect(isSensitiveToastId("hinweis-neu")).toBe(true);
   });
 });

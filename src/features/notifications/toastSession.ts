@@ -11,7 +11,7 @@
 import { toast } from "sonner";
 
 import { resetPushHandover } from "./pushHandover";
-import { forgetSensitiveToastId, takeSensitiveToastIds } from "./toastPrivacy";
+import { forgetSensitiveToastId, rememberSensitiveToastId, takeSensitiveToastIds } from "./toastPrivacy";
 
 export interface ToastContextIdentity {
   userId: string | null;
@@ -107,7 +107,7 @@ export const toastContextSnapshot = (): ToastContextSnapshot => ({ generation, .
 
 /**
  * Entfernt die sichtbaren und wartenden Hinweise des bisherigen Kontexts,
- * vergisst gemerkte vertrauliche Kennungen und erhöht – falls der Zielkontext
+ * vergisst deren vertrauliche Kennungen und erhöht – falls der Zielkontext
  * noch nicht gesetzt ist – die Kontextgeneration. Die Rückgabe ist der neue
  * Stand. Eine Fehler-Zusammenfassung braucht hier keinen eigenen Reset: Sie
  * unterdrückt nur noch sichtbare Meldungen, und die sind danach geschlossen.
@@ -115,13 +115,24 @@ export const toastContextSnapshot = (): ToastContextSnapshot => ({ generation, .
 export const clearToastContext = (
   next: ToastContextIdentity = { userId: null, tenantId: null },
 ): ToastContextSnapshot => {
-  // Kennungen vertraulicher Hinweise gehören zum alten Kontext; sie dürfen
-  // keinen Hinweis des neuen Kontos treffen.
-  takeSensitiveToastIds();
+  // Kennungen vertraulicher Hinweise sammeln, aber erst nach der Auswahl
+  // freigeben: Zwischen Identitätswechsel und Aufräum-Effekt können bereits
+  // Hinweise des neuen Kontexts entstanden sein, die ihren Schutz behalten
+  // müssen. Ihre Kennungen werden unten wieder eingetragen.
+  const sensitiveIds = takeSensitiveToastIds();
   // Übergaben von Push und Toast gelten nur im Kontext ihrer Meldung.
   resetPushHandover();
   const entries: ToastContextEntry[] = [...toastOwners].map(([id, owner]) => ({ id, owner }));
-  toastsToDismiss(entries, next).forEach((id) => dismissToast(id));
+  const dismissIds = new Set(toastsToDismiss(entries, next));
+  dismissIds.forEach((id) => dismissToast(id));
+  // Nur Hinweise, die den Wechsel überleben (also bereits zum neuen Kontext
+  // gehören), behalten ihre Vertraulichkeitsmarkierung. Nicht mehr geführte
+  // Kennungen verfallen wie bisher.
+  entries.forEach((entry) => {
+    if (!dismissIds.has(entry.id) && sensitiveIds.includes(entry.id)) {
+      rememberSensitiveToastId(entry.id);
+    }
+  });
   // Beim Abmelden ist der Zielkontext noch nicht gesetzt; dann gehört der
   // Wechsel selbst hierher. Ist er bereits gesetzt (Render vor dem Effekt),
   // wurde die Generation dort schon genau einmal erhöht.
