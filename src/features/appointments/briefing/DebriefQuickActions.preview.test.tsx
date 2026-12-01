@@ -16,11 +16,51 @@ function renderActions() {
     preparationId="preparation-1" />);
 }
 
+async function submitInsight(text = "Legt Wert auf einen Anruf vor Pressemitteilungen.") {
+  fireEvent.change(await screen.findByPlaceholderText("z. B. Legt Wert auf einen Anruf vor Pressemitteilungen."), { target: { value: text } });
+  await waitFor(() => expect(screen.getByRole("button", { name: "Beim Kontakt merken" })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: "Beim Kontakt merken" }));
+}
+
 async function submitPromise(text = "Beim Ministerium nachhaken") {
   fireEvent.change(await screen.findByLabelText("Zusage"), { target: { value: text } });
   await waitFor(() => expect(screen.getByRole("button", { name: "Zusage festhalten" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Zusage festhalten" }));
 }
+
+describe("DebriefQuickActions Erkenntnis", () => {
+  it("speichert Erkenntnisse über dieselbe Serverfunktion statt direkt in contact_briefing_memory", async () => {
+    notifyMocks.success.mockClear();
+    notifyMocks.error.mockClear();
+    mockSupabaseClient.setTableResult("appointment_contacts", { data: contacts, error: null });
+    renderActions();
+    await submitInsight();
+
+    await waitFor(() => expect(mockSupabaseClient.rpcCalls.some(call => call.fn === "save_appointment_debrief_memory")).toBe(true));
+    const call = mockSupabaseClient.rpcCalls.find(entry => entry.fn === "save_appointment_debrief_memory");
+    expect(call?.params).toEqual({
+      _tenant: "tenant-1", _appointment_id: "appointment-1", _contact_id: "contact-1",
+      _content: "Legt Wert auf einen Anruf vor Pressemitteilungen.",
+      _source_preparation_id: "preparation-1",
+    });
+    expect(mockSupabaseClient.supabase.from.mock.calls.some(([table]) => table === "contact_briefing_memory")).toBe(false);
+    expect(notifyMocks.success).toHaveBeenCalledWith("Gemerkt – wird beim nächsten Briefing vorgeschlagen.");
+    expect(notifyMocks.error).not.toHaveBeenCalled();
+  });
+
+  it("behauptet bei abgelehntem Eintrag keinen Erfolg", async () => {
+    notifyMocks.success.mockClear();
+    notifyMocks.error.mockClear();
+    mockSupabaseClient.setTableResult("appointment_contacts", { data: contacts, error: null });
+    mockSupabaseClient.setRpcResult("save_appointment_debrief_memory", { data: null, error: { message: "Kontakt nicht gefunden" } });
+    renderActions();
+    await submitInsight();
+
+    await waitFor(() => expect(notifyMocks.error).toHaveBeenCalledWith("Erkenntnis konnte nicht gespeichert werden."));
+    expect(notifyMocks.success).not.toHaveBeenCalled();
+    expect(mockSupabaseClient.supabase.from.mock.calls.some(([table]) => table === "contact_briefing_memory")).toBe(false);
+  });
+});
 
 describe("DebriefQuickActions Zusage", () => {
   it("speichert Aufgabe und Gedächtnis-Eintrag in einem atomaren Aufruf", async () => {
