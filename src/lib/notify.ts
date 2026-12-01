@@ -9,6 +9,12 @@ import {
 } from "@/features/notifications/notificationCategories";
 import { PERSISTENT_TOAST_DURATION, resolveToastDuration } from "@/features/notifications/toastDuration";
 import { toastAnnouncementPrefix } from "@/features/notifications/toastA11y";
+import {
+  REDACTED_TOAST_DESCRIPTION,
+  REDACTED_TOAST_MESSAGE,
+  rememberSensitiveToastId,
+  shouldRedactToast,
+} from "@/features/notifications/toastPrivacy";
 import type { ToastPriority } from "@/features/notifications/toastPreferences";
 import {
   TOAST_SEVERITY_META,
@@ -46,6 +52,12 @@ export type ToastOptions = ExternalToast & {
   persistent?: boolean;
   /** Priorität der Meldung: steuert die Dauerregel „ab Priorität stehen lassen“. */
   priority?: ToastPriority;
+  /**
+   * Vertraulicher Inhalt (z. B. eingehende Glocken-Meldung): Bei fehlendem
+   * Fensterfokus, im Vollbild oder im Schutzmodus „immer“ wird der Inhalt
+   * durch einen neutralen Hinweis ersetzt.
+   */
+  sensitive?: boolean;
 };
 
 const toastFns: Record<ToastKind, (message: React.ReactNode, data?: ExternalToast) => string | number> = {
@@ -63,8 +75,12 @@ const show = (
   options?: ToastOptions,
   forcedSeverity?: ToastSeverity,
 ): string | number => {
-  const { category, persistent, priority, ...rest } = options ?? {};
+  const { category, persistent, priority, sensitive, ...rest } = options ?? {};
   const severity = forcedSeverity ?? severityForKind(kind);
+  const redacted = shouldRedactToast({ sensitive: sensitive === true });
+  const messageText = redacted ? REDACTED_TOAST_MESSAGE : message;
+  const descriptionText = redacted ? REDACTED_TOAST_DESCRIPTION : rest.description;
+  const action = redacted ? undefined : rest.action;
 
   const duration =
     kind === "loading"
@@ -72,9 +88,9 @@ const show = (
       : rest.duration ??
         resolveToastDuration({
           severity,
-          message,
-          description: rest.description,
-          hasAction: Boolean(rest.action),
+          message: messageText,
+          description: descriptionText,
+          hasAction: Boolean(action),
           persistent: persistent === true,
           priority,
         });
@@ -97,29 +113,38 @@ const show = (
       ? createElement(TOAST_SEVERITY_META[severity].icon, { "aria-hidden": true })
       : undefined);
 
-  const body = category
-    ? createElement(ToastCategoryHeading, { category, children: message })
-    : message;
-
   // Bedeutung und Fachbereich gehen als versteckter Vorsatz an die Vorlesehilfe;
-  // sichtbar bleibt die ruhige Karte unverändert.
+  // sichtbar bleibt die ruhige Karte unverändert, bei vertraulichem Inhalt
+  // ersetzt der neutrale Text den eigentlichen Auszug.
+  const displayedBody = category
+    ? createElement(ToastCategoryHeading, { category, children: messageText })
+    : messageText;
+
   const content = severity
     ? createElement(
         Fragment,
         null,
         createElement("span", { className: "sr-only" }, toastAnnouncementPrefix(severity)),
-        body,
+        displayedBody,
       )
-    : body;
+    : displayedBody;
 
-  if (!classes && !icon) return toastFns[kind](content, { ...rest, duration });
+  const id = !classes && !icon
+    ? toastFns[kind](content, { ...rest, description: descriptionText, action, duration })
+    : toastFns[kind](content, {
+        ...rest,
+        description: descriptionText,
+        action,
+        duration,
+        className: classes || undefined,
+        icon,
+      });
 
-  return toastFns[kind](content, {
-    ...rest,
-    duration,
-    className: classes || undefined,
-    icon,
-  });
+  // Vertrauliche Hinweise werden gemerkt: Wechselt der Kontext in eine
+  // Präsentation oder Freigabe, entfernt der Toaster sie sofort.
+  if (sensitive === true) rememberSensitiveToastId(id);
+
+  return id;
 };
 
 export const notify = {

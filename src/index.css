@@ -874,6 +874,66 @@ html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast]:focus-within
   }
 }
 
+/* Bewegung: kurze, dezente Übergänge. Die Dauer und Wege kommen aus
+   toastMotion.ts (CSS-Variablen am Toaster); Ein- und Ausblenden legen nur
+   wenige Pixel zurück, ohne Zoom, Feder oder Sprung. */
+html [data-sonner-toaster][data-sonner-toaster] {
+  transition: transform var(--toast-motion-reflow-duration, 200ms)
+    var(--toast-motion-enter-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] {
+  transition:
+    transform var(--toast-motion-enter-duration, 180ms)
+      var(--toast-motion-enter-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    opacity var(--toast-motion-fade-duration, 160ms) ease-out,
+    height var(--toast-motion-reflow-duration, 200ms)
+      var(--toast-motion-enter-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow 180ms ease-out;
+  will-change: transform, opacity;
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] > * {
+  transition: opacity var(--toast-motion-fade-duration, 160ms) ease-out;
+}
+
+/* Einblenden: kurzer Weg aus der Bildschirmkante statt voller Kartenhöhe. */
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast][data-mounted='false'][data-y-position='bottom'] {
+  --y: translateY(var(--toast-motion-enter-distance, 6px));
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast][data-mounted='false'][data-y-position='top'] {
+  --y: translateY(calc(-1 * var(--toast-motion-enter-distance, 6px)));
+}
+
+/* Stapel beim Gruppieren: kaum sichtbare Verkleinerung, ruhige Kante. */
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast][data-expanded='false'][data-front='false'] {
+  --scale: calc(var(--toasts-before) * var(--toast-motion-stack-step, 0.02) + 1);
+}
+
+/* Ausblenden: gleicher kurzer Weg, ohne die verbleibenden Karten zu ziehen. */
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast][data-removed='true'] {
+  transition:
+    transform var(--toast-motion-exit-duration, 130ms)
+      var(--toast-motion-exit-ease, cubic-bezier(0.4, 0, 1, 1)),
+    opacity var(--toast-motion-exit-duration, 130ms) ease-out,
+    height var(--toast-motion-reflow-duration, 200ms) ease-out;
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast][data-removed='true'][data-front='true'][data-swipe-out='false'] {
+  --y: translateY(calc(var(--lift) * var(--toast-motion-exit-distance, 4px) * -1));
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast][data-removed='true'][data-front='false'][data-swipe-out='false'][data-expanded='true'] {
+  --y: translateY(
+    calc(var(--lift) * var(--offset) + var(--lift) * var(--toast-motion-exit-distance, 4px) * -1)
+  );
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast][data-removed='true'][data-front='false'][data-swipe-out='false'][data-expanded='false'] {
+  --y: translateY(var(--toast-motion-exit-distance, 4px));
+}
+
 /* Reduzierte Animationen: Hinweise erscheinen und verschwinden ohne Bewegung. */
 @media (prefers-reduced-motion: reduce) {
   html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast],

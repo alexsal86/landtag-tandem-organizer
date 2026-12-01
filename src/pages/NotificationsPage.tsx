@@ -10,7 +10,7 @@ import {
   BookOpen, Clock, BarChart3, MapPin, StickyNote, Tag, Settings,
   Search, Filter, X, DollarSign, Volume2, VolumeX, Play,
   Monitor, ArrowUpRight, ArrowDownRight, ArrowUp, Upload, Trash2, Info,
-  BellOff, SlidersHorizontal
+  BellOff, SlidersHorizontal, ShieldCheck
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DecisionQuickResponse } from '@/components/notifications/DecisionQuickResponse';
@@ -520,6 +520,62 @@ function NotificationDisplaySettings(): JSX.Element {
           <p className="text-xs text-muted-foreground flex items-start gap-1.5">
             <Info className="h-3.5 w-3.5 mt-0.5 flex-shrink-0" />
             Dringende Meldungen erscheinen auch in Ruhezeiten, im Fokusmodus und bei geschlossenem Fenster.
+          </p>
+        </CardContent>
+      </Card>
+
+      {/* Vertraulichkeit: parlamentarische Inhalte bei Freigaben schützen */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <ShieldCheck className="h-5 w-5" />
+            Vertraulichkeit
+          </CardTitle>
+          <CardDescription>
+            Vertrauliche Meldungen erscheinen bei Präsentationen und Bildschirmfreigaben ohne Inhalte.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <div className="space-y-2">
+            <Label htmlFor="privacy-mode">Schutz vertraulicher Inhalte</Label>
+            <Select
+              value={preferences.privacyMode}
+              onValueChange={(value: string) => {
+                if (value === 'auto' || value === 'always' || value === 'off') {
+                  setPreferences({ privacyMode: value });
+                }
+              }}
+            >
+              <SelectTrigger id="privacy-mode" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="auto">Automatisch ohne Fensterfokus oder im Vollbild</SelectItem>
+                <SelectItem value="always">Immer</SelectItem>
+                <SelectItem value="off">Aus</SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+Ohne Fensterfokus oder im Vollbild zeigen alle Hinweise nur „Vertrauliche Meldung“; „Immer“ schützt vertrauliche Meldungen auch im eigenen Fenster. Die Details bleiben in der Benachrichtigungszentrale.
+            </p>
+          </div>
+
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <Label>Präsentationsmodus</Label>
+              <p className="text-xs text-muted-foreground">
+                Alle Toasts erscheinen ohne Inhalte – auch bei Bildschirmfreigaben ohne Vollbild.
+              </p>
+            </div>
+            <Switch
+              checked={preferences.presentationMode}
+              onCheckedChange={(checked: boolean) => setPreferences({ presentationMode: checked })}
+            />
+          </div>
+
+          <p className="text-xs text-muted-foreground flex items-start gap-1.5">
+            <Info className="h-3.5 w-3.5 mt-0.5 flex-shrink-0" />
+            Auch ein geschützter Hinweis bleibt ungelesen in der Zentrale. Dringende Meldungen erscheinen weiterhin, dann ebenfalls ohne Details.
           </p>
         </CardContent>
       </Card>

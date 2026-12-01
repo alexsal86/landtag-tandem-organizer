@@ -38,6 +38,13 @@ import {
 import { resolveToastLayout } from "@/features/notifications/toastLayout";
 import { toastAnnouncementPrefix, toastLiveRegionFor } from "@/features/notifications/toastA11y";
 import { isCurrentToastWorkspace, shouldSuppressForOpenWorkspace } from "@/features/notifications/toastContext";
+import {
+  REDACTED_TOAST_MESSAGE, shouldRedactToast, type ToastPrivacyContext, type ToastPrivacySettings,
+} from "@/features/notifications/toastPrivacy";
+import { TOAST_MOTION, toastMotionCssVariables } from "@/features/notifications/toastMotion";
+import {
+  claimNotificationDisplay, shouldOfferToast, TOAST_CLAIM_TTL_MS,
+} from "@/features/notifications/toastDisplayClaim";
 import type { Notification } from "@/hooks/useNotifications";
 
 const tag = (run: string, label: string) => `${SELFTEST_PREFIX} ${label} (${run})`;
@@ -422,6 +429,96 @@ export const notificationInboxScenario: TestScenario = {
           message: ok
             ? "Auf dem Telefon sitzen Toasts unten über die verfügbare Breite (höchstens 480 px), auf dem Tablet bei 360/440 px und auf dem Desktop bei 380/520 px; Abstände und Anzahl sichtbarer Hinweise sinken mit der Fläche, sichere Randzone, Tastatur und fokussierte Eingabefelder heben den Toast an, und obere Positionen lassen die Kopfzeile frei."
             : "Die bildschirmgerechten Toast-Maße weichen von der Vereinbarung ab.",
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "toast-display-claim", label: "Einmalige Anzeige über Tabs, Push und Wiederverbindung", kind: "logic",
+      run: async () => {
+        const values = new Map<string, string>();
+        const storage = {
+          getItem: (key: string): string | null => values.get(key) ?? null,
+          setItem: (key: string, value: string): void => { values.set(key, value); },
+        };
+        const now = Date.parse("2026-12-01T10:00:00.000Z");
+        const claim = (notificationId: string, at: number) =>
+          claimNotificationDisplay({ storage, scope: "user:tenant", notificationId, now: at });
+
+        const checks = {
+          firstTabShows: claim("notification-1", now),
+          secondTabStaysQuiet: !claim("notification-1", now + 500),
+          otherMessageShows: claim("notification-2", now + 600),
+          afterTtlShowsAgain: claim("notification-1", now + TOAST_CLAIM_TTL_MS + 1),
+          freshMessageShows: shouldOfferToast({ isRead: false, createdAt: new Date(now - 1000).toISOString(), now }),
+          staleReplayStaysQuiet: !shouldOfferToast({ isRead: false, createdAt: new Date(now - 10 * 60_000).toISOString(), now }),
+          readMessageStaysQuiet: !shouldOfferToast({ isRead: true, createdAt: new Date(now - 1000).toISOString(), now }),
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return {
+          ok,
+          message: ok
+            ? "Ein kurzer, geteilter Anspruch lässt nur einen Tab den Hinweis zeigen; weitere Tabs aktualisieren nur die Zentrale. Gelesene und nach der Verbindungspause veraltete Meldungen erscheinen gar nicht, und bei sichtbarer App zeigt der Service Worker keinen zweiten Systemhinweis."
+            : "Die Einmalanzeige weicht von der Vereinbarung ab.",
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "toast-motion-rules", label: "Bewegung: kurz, dezent und ohne Sprung", kind: "logic",
+      run: async () => {
+        const variables = toastMotionCssVariables();
+        const required = [
+          "--toast-motion-enter-duration", "--toast-motion-exit-duration",
+          "--toast-motion-reflow-duration", "--toast-motion-fade-duration",
+          "--toast-motion-enter-distance", "--toast-motion-exit-distance",
+          "--toast-motion-stack-step", "--toast-motion-enter-ease", "--toast-motion-exit-ease",
+        ];
+        const checks = {
+          enterIsShort: TOAST_MOTION.enterMs <= 200,
+          exitIsQuicker: TOAST_MOTION.exitMs < TOAST_MOTION.enterMs && TOAST_MOTION.exitMs <= 150,
+          groupingIsCalm: TOAST_MOTION.reflowMs <= 220 && TOAST_MOTION.stackScaleStep <= 0.03,
+          travelIsSubtle: TOAST_MOTION.enterDistancePx <= 8 && TOAST_MOTION.exitDistancePx <= 6,
+          noBounceOrZoom: !/bounce|elastic|back/i.test(`${TOAST_MOTION.enterEase} ${TOAST_MOTION.exitEase}`),
+          variablesComplete: required.every((key) => typeof variables[key] === "string" && variables[key].length > 0),
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return {
+          ok,
+          message: ok
+            ? `Hinweise blenden in ${TOAST_MOTION.enterMs} ms über ${TOAST_MOTION.enterDistancePx} px ein und in ${TOAST_MOTION.exitMs} ms aus; Gruppieren läuft in ${TOAST_MOTION.reflowMs} ms mit höchstens ${Math.round(TOAST_MOTION.stackScaleStep * 100)} % Verkleinerung je Karte, ohne Feder, Zoom oder Sprung.`
+            : "Die Bewegung weicht von den vereinbarten Grenzen ab.",
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "toast-privacy-rules", label: "Vertraulichkeit: Inhalte im exponierten Kontext ersetzen", kind: "logic",
+      run: async () => {
+        const context = (over: Partial<ToastPrivacyContext> = {}): ToastPrivacyContext => ({
+          windowFocused: true, fullscreen: false, ...over,
+        });
+        const settings = (over: Partial<ToastPrivacySettings> = {}): ToastPrivacySettings => ({
+          mode: "auto", presentationMode: false, ...over,
+        });
+
+        const checks = {
+          focusedShowsContent: !shouldRedactToast({ sensitive: true, settings: settings(), context: context() }),
+          unfocusedMasksSensitive: shouldRedactToast({ sensitive: true, settings: settings(), context: context({ windowFocused: false }) }),
+          fullscreenMasksSensitive: shouldRedactToast({ sensitive: true, settings: settings(), context: context({ fullscreen: true }) }),
+          unfocusedMasksOrdinaryToo: shouldRedactToast({ sensitive: false, settings: settings(), context: context({ windowFocused: false }) }),
+          alwaysMasksSensitive: shouldRedactToast({ sensitive: true, settings: settings({ mode: "always" }), context: context() }),
+          alwaysKeepsOrdinary: !shouldRedactToast({ sensitive: false, settings: settings({ mode: "always" }), context: context() }),
+          offDisablesProtection: !shouldRedactToast({ sensitive: true, settings: settings({ mode: "off" }), context: context({ windowFocused: false }) }),
+          presentationMasksEverything: shouldRedactToast({ sensitive: false, settings: settings({ mode: "off", presentationMode: true }), context: context() }),
+          placeholderWithoutContent: REDACTED_TOAST_MESSAGE === "Vertrauliche Meldung",
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return {
+          ok,
+          message: ok
+            ? "Ohne Fensterfokus und im Vollbild tragen alle Hinweise nur „Vertrauliche Meldung“; „immer“ schützt vertrauliche Meldungen auch im eigenen Fenster, „aus“ hebt den automatischen Schutz auf, und der Präsentationsmodus ersetzt jeden Hinweis durch den neutralen Text. Die Meldung bleibt in der Zentrale."
+            : "Der Vertraulichkeitsschutz weicht von der Vereinbarung ab.",
           details: checks,
         };
       },

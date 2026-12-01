@@ -2730,6 +2730,18 @@
               "label": "Bildschirmgerechte Toasts: Telefon, Tablet, Desktop"
             },
             {
+              "id": "toast-display-claim",
+              "label": "Einmalige Anzeige über Tabs, Push und Wiederverbindung"
+            },
+            {
+              "id": "toast-motion-rules",
+              "label": "Bewegung: kurz, dezent und ohne Sprung"
+            },
+            {
+              "id": "toast-privacy-rules",
+              "label": "Vertraulichkeit: Inhalte im exponierten Kontext ersetzen"
+            },
+            {
               "id": "toast-context-rules",
               "label": "Kontext: offener Arbeitsbereich statt Doppel-Toast"
             },

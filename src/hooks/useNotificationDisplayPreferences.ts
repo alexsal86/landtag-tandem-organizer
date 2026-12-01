@@ -5,6 +5,7 @@ import type {
   ToastPersistentFromPriority,
   ToastPriority,
 } from '@/features/notifications/toastPreferences';
+import type { ToastPrivacyMode } from '@/features/notifications/toastPrivacy';
 
 export interface NotificationDisplayPreferences {
   position: 'top-right' | 'top-center' | 'bottom-right';
@@ -27,6 +28,10 @@ export interface NotificationDisplayPreferences {
   disabledToastPriorities: ToastPriority[];
   /** Ab dieser Priorität bleibt der Hinweis stehen, bis er geschlossen wird. */
   persistentFromPriority: ToastPersistentFromPriority;
+  /** Schutz vertraulicher Inhalte in Toasts (automatisch, immer, aus). */
+  privacyMode: ToastPrivacyMode;
+  /** Präsentationsmodus: alle Hinweise ohne Inhalte, auch ohne Vollbild. */
+  presentationMode: boolean;
 }
 
 const DEFAULT_PREFERENCES: NotificationDisplayPreferences = {
@@ -46,6 +51,8 @@ const DEFAULT_PREFERENCES: NotificationDisplayPreferences = {
   disabledToastCategories: [],
   disabledToastPriorities: [],
   persistentFromPriority: 'off',
+  privacyMode: 'auto',
+  presentationMode: false,
 };
 
 export interface NotificationDisplayPreferencesHookResult {

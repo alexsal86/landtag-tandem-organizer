@@ -1,0 +1,482 @@
+import { act, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ReactNode } from "react";
+import { toast } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
+import { notify } from "@/lib/notify";
+import { DEFAULT_TOAST_PRIVACY_SETTINGS, setToastPrivacySettings } from "./toastPrivacy";
+
+import {
+  NOTIFICATION_CATEGORIES,
+  NOTIFICATION_CATEGORY_META,
+  resolveNotificationCategory,
+} from "./notificationCategories";
+import { notificationToastLinks, resolveToastActionKind } from "./toastActions";
+import { planNotificationToast } from "./notificationToast";
+import {
+  addNotificationToGroup,
+  MAX_VISIBLE_TOASTS,
+  rememberToastGroup,
+  summarizeToastGroup,
+  toastGroupKey,
+  type ToastGroup,
+} from "./toastGrouping";
+import { resolveNotificationDelivery, type ToastDeliveryPreferences } from "./toastDelivery";
+import {
+  resolveToastDuration,
+  PERSISTENT_TOAST_DURATION,
+  TOAST_BASE_DURATION_MS,
+  TOAST_DURATION_LIMITS,
+} from "./toastDuration";
+import { resolveToastLayout, toastBreakpointForWidth } from "./toastLayout";
+import { TOAST_PRIORITIES, resolveCategorySound } from "./toastPreferences";
+import { severityForNotificationPriority, TOAST_SEVERITIES } from "./toastSeverity";
+import { toastAnnouncementPrefix, toastLiveRegionFor } from "./toastA11y";
+import { shouldRedactToast } from "./toastPrivacy";
+import { TOAST_MOTION } from "./toastMotion";
+import type { Notification } from "@/hooks/useNotifications";
+
+const preferences = (over: Partial<ToastDeliveryPreferences> = {}): ToastDeliveryPreferences => ({
+  toastScope: "all",
+  focusMode: false,
+  quietHoursEnabled: false,
+  quietHoursStart: "22:00",
+  quietHoursEnd: "06:00",
+  ...over,
+});
+
+const notification = (over: Partial<Notification> = {}): Notification => ({
+  id: "notification-1",
+  title: "Neue Meldung",
+  message: "Bitte prüfen",
+  data: { task_id: "task-1" },
+  is_read: false,
+  priority: "medium",
+  created_at: "2026-12-01T10:00:00.000Z",
+  notification_types: { name: "task_assigned", label: "Aufgabe zugewiesen", category: "tasks" },
+  ...over,
+});
+
+const day = new Date("2026-12-01T12:00:00");
+
+describe("Fachbereiche und Prioritäten", () => {
+  it("ordnet jeden der 16 Fachbereiche über die gespeicherte Kategorie zu", () => {
+    for (const category of NOTIFICATION_CATEGORIES) {
+      expect(resolveNotificationCategory("unbekannt", category)).toBe(category);
+      expect(NOTIFICATION_CATEGORY_META[category].toastLabel.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("leitet Fachbereiche aus Typnamen ab und fällt neutral auf System zurück", () => {
+    expect(resolveNotificationCategory("task_decision_request")).toBe("decisions");
+    expect(resolveNotificationCategory("task_assigned")).toBe("tasks");
+    expect(resolveNotificationCategory("appointment_reminder")).toBe("calendar");
+    expect(resolveNotificationCategory("message_received")).toBe("messages");
+    expect(resolveNotificationCategory("letter_created")).toBe("documents");
+    expect(resolveNotificationCategory("case_item_comment")).toBe("cases");
+    expect(resolveNotificationCategory("poll_closed")).toBe("polls");
+    expect(resolveNotificationCategory("knowledge_qa_due")).toBe("knowledge");
+    expect(resolveNotificationCategory("employee_meeting")).toBe("employee");
+    expect(resolveNotificationCategory("team_announcement")).toBe("team");
+    expect(resolveNotificationCategory("budget_exceeded")).toBe("system");
+    expect(resolveNotificationCategory("voellig_unbekannt")).toBe("system");
+    expect(resolveNotificationCategory(null)).toBe("system");
+  });
+
+  it("behandelt jede Priorität und jede Bedeutungsebene", () => {
+    for (const priority of TOAST_PRIORITIES) {
+      expect(severityForNotificationPriority(priority)).toBe(priority === "urgent" ? "urgent" : "info");
+    }
+    for (const severity of TOAST_SEVERITIES) {
+      expect(toastLiveRegionFor(severity)).toBe(severity === "error" || severity === "urgent" ? "assertive" : "polite");
+      expect(toastAnnouncementPrefix(severity)).toContain(":");
+    }
+  });
+});
+
+describe("Zustellung über alle Fachbereiche und Prioritäten", () => {
+  it("zeigt normale Meldungen in jedem Fachbereich und jeder Priorität", () => {
+    for (const category of NOTIFICATION_CATEGORIES) {
+      for (const priority of TOAST_PRIORITIES) {
+        expect(resolveNotificationDelivery({ priority, category, preferences: preferences(), now: day }).show).toBe(true);
+      }
+    }
+  });
+
+  it("hält Dringendes von jeder Unterdrückungsregel ausgenommen", () => {
+    for (const category of NOTIFICATION_CATEGORIES) {
+      const situations: ToastDeliveryPreferences[] = [
+        preferences({ focusMode: true }),
+        preferences({ quietHoursEnabled: true }),
+        preferences({ toastScope: "important" }),
+        preferences({ disabledToastCategories: [category] }),
+        preferences({ disabledToastPriorities: ["urgent"] }),
+      ];
+      for (const situation of situations) {
+        expect(resolveNotificationDelivery({ priority: "urgent", category, preferences: situation, now: day }).show).toBe(true);
+      }
+      expect(resolveNotificationDelivery({
+        priority: "urgent", category, preferences: preferences(), now: day, appVisible: false, inboxVisible: true,
+      }).show).toBe(true);
+    }
+  });
+
+  it("unterdrückt je Situation mit dem passenden Grund", () => {
+    const cases: Array<[ToastDeliveryPreferences, string]> = [
+      [preferences({ disabledToastCategories: ["tasks"] }), "category-muted"],
+      [preferences({ disabledToastPriorities: ["medium"] }), "priority-muted"],
+      [preferences({ toastScope: "important" }), "scope-important"],
+      [preferences({ focusMode: true }), "focus-mode"],
+    ];
+    for (const [situation, reason] of cases) {
+      const decision = resolveNotificationDelivery({ priority: "medium", category: "tasks", preferences: situation, now: day });
+      expect(decision).toEqual({ show: false, reason });
+    }
+    expect(resolveNotificationDelivery({
+      priority: "medium",
+      category: "tasks",
+      preferences: preferences({ quietHoursEnabled: true }),
+      now: new Date("2026-12-01T23:30:00"),
+    })).toEqual({ show: false, reason: "quiet-hours" });
+    expect(resolveNotificationDelivery({
+      priority: "medium", category: "tasks", preferences: preferences(), now: day, appVisible: false,
+    })).toEqual({ show: false, reason: "app-hidden" });
+    expect(resolveNotificationDelivery({
+      priority: "medium", category: "tasks", preferences: preferences(), now: day, inboxVisible: true,
+    })).toEqual({ show: false, reason: "inbox-open" });
+  });
+
+  it("unterdrückt nur den bereits offenen Zielbereich und nie Wichtiges", () => {
+    const workspace = { currentPath: "/tasks?highlight=task-1", targetPath: "/tasks?highlight=task-1", entityId: "task-1" };
+    expect(resolveNotificationDelivery({
+      priority: "medium", category: "tasks", preferences: preferences(), now: day, workspace,
+    })).toEqual({ show: false, reason: "workspace-open" });
+    expect(resolveNotificationDelivery({
+      priority: "high", category: "tasks", preferences: preferences(), now: day, workspace,
+    }).show).toBe(true);
+  });
+
+  it("respektiert Ruhezeiten über Mitternacht", () => {
+    const night = new Date("2026-12-01T23:30:00");
+    expect(resolveNotificationDelivery({
+      priority: "medium", category: "tasks", preferences: preferences({ quietHoursEnabled: true }), now: night,
+    }).reason).toBe("quiet-hours");
+    const morning = new Date("2026-12-01T09:00:00");
+    expect(resolveNotificationDelivery({
+      priority: "medium", category: "tasks", preferences: preferences({ quietHoursEnabled: true }), now: morning,
+    }).show).toBe(true);
+  });
+});
+
+describe("Dauer, Ton und Handlungen", () => {
+  it("bleibt für jede Bedeutungsebene innerhalb der Grenzen und wächst mit Text und Handlung", () => {
+    for (const severity of TOAST_SEVERITIES) {
+      const short = resolveToastDuration({ severity, message: "Kurz" });
+      const long = resolveToastDuration({ severity, message: "Sehr langer Text ".repeat(20), hasAction: true });
+      expect(short).toBeGreaterThanOrEqual(TOAST_DURATION_LIMITS.min);
+      expect(long).toBeGreaterThan(short);
+      expect(long).toBeLessThanOrEqual(TOAST_DURATION_LIMITS.max);
+    }
+    expect(resolveToastDuration({ severity: "info", message: "x", persistent: true })).toBe(PERSISTENT_TOAST_DURATION);
+    expect(resolveToastDuration({ severity: "info", priority: "high", preferences: { duration: 5000, persist: false, persistentFromPriority: "high" } })).toBe(PERSISTENT_TOAST_DURATION);
+    expect(TOAST_BASE_DURATION_MS.urgent).toBeGreaterThan(TOAST_BASE_DURATION_MS.success);
+  });
+
+  it("wählt den Kategorierton vor dem Standardton", () => {
+    expect(resolveCategorySound({ categorySounds: { tasks: "chime" }, soundName: "ping" }, "tasks")).toBe("chime");
+    expect(resolveCategorySound({ categorySounds: { tasks: "chime" }, soundName: "ping" }, "messages")).toBe("ping");
+    expect(resolveCategorySound({ soundName: "ping" }, null)).toBe("ping");
+  });
+
+  it("wählt Abstimmen, Antworten oder Öffnen je Meldungstyp", () => {
+    expect(resolveToastActionKind("task_decision_request")).toBe("vote");
+    expect(resolveToastActionKind("poll_closed")).toBe("vote");
+    expect(resolveToastActionKind("message_received")).toBe("reply");
+    expect(resolveToastActionKind("task_decision_comment_received")).toBe("reply");
+    expect(resolveToastActionKind("task_created", "/tasks?respond=1")).toBe("reply");
+    expect(resolveToastActionKind("task_created")).toBe("open");
+    expect(resolveToastActionKind(null)).toBe("open");
+  });
+
+  it("führt primär in den Vorgang und zweitens in die Zentrale", () => {
+    const task = notification();
+    const links = notificationToastLinks(task);
+    expect(links.inboxPath).toBe("/notifications?notification=notification-1");
+    expect(links.action.label).toBe("Öffnen");
+    expect(links.cancel?.label).toBe("In der Zentrale");
+
+    const decision = notification({
+      id: "notification-2",
+      data: { decision_id: "decision-1" },
+      notification_types: { name: "task_decision_request", label: "Entscheidung", category: "decisions" },
+    });
+    expect(notificationToastLinks(decision).action.label).toBe("Abstimmen");
+
+    const withoutTarget = notification({
+      id: "notification-3",
+      data: null,
+      notification_types: { name: "unbekannt", label: "Unbekannt", category: "system" },
+    });
+    const fallback = notificationToastLinks(withoutTarget);
+    expect(fallback.action.label).toBe("Öffnen");
+    expect(fallback.cancel?.label).toBe("In der Zentrale");
+  });
+});
+
+describe("Gruppierung", () => {
+  it("bündelt Meldungen desselben Vorgangs und ignoriert doppelte IDs", () => {
+    const first = notification({ id: "a" });
+    const second = notification({ id: "b", title: "Zweite Meldung", message: "Noch etwas" });
+
+    const group = addNotificationToGroup(undefined, first);
+    const merged = addNotificationToGroup(group, second);
+    expect(merged.count).toBe(2);
+    expect(merged.latest.id).toBe("b");
+    expect(merged.seen.has("a")).toBe(true);
+    expect(summarizeToastGroup(merged).title).toBe("2 neue Meldungen");
+    expect(addNotificationToGroup(merged, first)).toBe(merged);
+  });
+
+  it("trennt verschiedene Vorgänge, Fachbereiche und Meldungen ohne Objekt", () => {
+    const task = toastGroupKey(notification());
+    expect(toastGroupKey(notification({ data: { task_id: "task-2" } }))).not.toBe(task);
+    expect(toastGroupKey(notification({
+      data: { task_id: "task-1" },
+      notification_types: { name: "task_assigned", label: "Aufgabe", category: "calendar" },
+    }))).not.toBe(task);
+    expect(toastGroupKey(notification({ id: "x", data: null }))).toBe("toast-single:x");
+  });
+
+  it("begrenzt den Gruppenspeicher und die sichtbaren Hinweise", () => {
+    const groups = new Map<string, ToastGroup>();
+    for (let index = 0; index < 60; index += 1) {
+      rememberToastGroup(groups, addNotificationToGroup(undefined, notification({ id: `id-${index}`, data: null })));
+    }
+    expect(groups.size).toBe(50);
+    expect(MAX_VISIBLE_TOASTS).toBe(3);
+  });
+
+  it("plant je Gruppe genau einen Toast mit stabiler ID", () => {
+    const group = addNotificationToGroup(undefined, notification());
+    const plan = planNotificationToast(group);
+    expect(plan.id).toBe(group.key);
+    expect(plan.category).toBe("tasks");
+    expect(plan.inboxPath).toContain("notification-1");
+  });
+});
+
+describe("Bildschirmgrößen", () => {
+  it("liefert für Telefon, Tablet und Desktop passende Maße", () => {
+    for (const width of [320, 375, 414, 639, 640, 768, 1023, 1024, 1280, 1440, 1920]) {
+      for (const height of [568, 667, 844, 900, 1080]) {
+        const layout = resolveToastLayout({
+          viewportWidth: width,
+          viewportHeight: height,
+          preferredPosition: "top-right",
+          size: "normal",
+        });
+        expect(layout.width).toBeLessThanOrEqual(width - 24);
+        expect(layout.width).toBeGreaterThan(0);
+        expect(layout.visibleToasts).toBe(width < 640 ? 2 : 3);
+        expect(layout.position).toBe(width < 640 ? "bottom-center" : "top-right");
+        expect(layout.offset).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("hält Tastatur, sichere Randzone und Felder frei", () => {
+    const base = resolveToastLayout({ viewportWidth: 390, viewportHeight: 844, preferredPosition: "bottom-right", size: "normal" });
+    const keyboard = resolveToastLayout({
+      viewportWidth: 390, viewportHeight: 844, preferredPosition: "bottom-right", size: "normal", keyboardInset: 300,
+    });
+    expect(keyboard.offset).toBeGreaterThan(base.offset);
+    expect(keyboard.offset - base.offset).toBe(300);
+
+    const safe = resolveToastLayout({
+      viewportWidth: 390, viewportHeight: 844, preferredPosition: "bottom-right", size: "normal", safeAreaBottom: 34,
+    });
+    expect(safe.offset - base.offset).toBe(34);
+
+    const field = resolveToastLayout({
+      viewportWidth: 390, viewportHeight: 844, preferredPosition: "bottom-right", size: "normal", activeFieldTop: 700,
+    });
+    expect(field.offset).toBeGreaterThan(base.offset);
+    expect(field.offset - base.offset).toBeLessThanOrEqual(844 * 0.45);
+
+    expect(toastBreakpointForWidth(639)).toBe("phone");
+    expect(toastBreakpointForWidth(640)).toBe("tablet");
+    expect(toastBreakpointForWidth(1024)).toBe("desktop");
+  });
+});
+
+describe("Privatsphäre und Bewegung", () => {
+  it("schützt vertrauliche Inhalte in exponierten Kontexten", () => {
+    const focused = { windowFocused: true, fullscreen: false };
+    expect(shouldRedactToast({ sensitive: true, settings: { mode: "auto", presentationMode: false }, context: focused })).toBe(false);
+    expect(shouldRedactToast({ sensitive: true, settings: { mode: "auto", presentationMode: false }, context: { windowFocused: false, fullscreen: false } })).toBe(true);
+    expect(shouldRedactToast({ sensitive: false, settings: { mode: "auto", presentationMode: false }, context: { windowFocused: true, fullscreen: true } })).toBe(true);
+    expect(shouldRedactToast({ sensitive: true, settings: { mode: "always", presentationMode: false }, context: focused })).toBe(true);
+    expect(shouldRedactToast({ sensitive: false, settings: { mode: "off", presentationMode: false }, context: { windowFocused: false, fullscreen: false } })).toBe(false);
+    expect(shouldRedactToast({ sensitive: false, settings: { mode: "off", presentationMode: true }, context: focused })).toBe(true);
+  });
+
+  it("bleibt bei kurzen, dezenten Bewegungen", () => {
+    expect(TOAST_MOTION.enterMs).toBeLessThanOrEqual(200);
+    expect(TOAST_MOTION.exitMs).toBeLessThan(TOAST_MOTION.enterMs);
+    expect(TOAST_MOTION.enterDistancePx).toBeLessThanOrEqual(8);
+    expect(TOAST_MOTION.stackScaleStep).toBeLessThanOrEqual(0.03);
+  });
+});
+
+// ── Gerenderte Toasts: echte Sonner-Ausgabe mit gemockten Anzeigeeinstellungen ──
+
+const displayState = vi.hoisted(() => ({
+  value: {
+    position: "bottom-right" as const,
+    size: "normal" as const,
+    duration: 60000,
+    persist: false,
+    soundEnabled: false,
+    soundName: "ping",
+    soundVolume: 0.5,
+    categorySounds: {},
+    toastScope: "all" as const,
+    focusMode: false,
+    quietHoursEnabled: false,
+    quietHoursStart: "22:00",
+    quietHoursEnd: "06:00",
+    disabledToastCategories: [],
+    disabledToastPriorities: [],
+    persistentFromPriority: "off" as const,
+    privacyMode: "auto" as const,
+    presentationMode: false,
+  },
+}));
+
+vi.mock("@/hooks/useNotificationDisplayPreferences", () => ({
+  useNotificationDisplayPreferences: () => ({
+    preferences: displayState.value,
+    setPreferences: () => undefined,
+    resetPreferences: () => undefined,
+  }),
+}));
+
+vi.mock("next-themes", () => ({ useTheme: () => ({ resolvedTheme: "light" }) }));
+
+const renderToaster = (children?: ReactNode) => render(<>{children}<Toaster /></>);
+
+beforeEach(() => {
+  // jsdom-Fenster hat keinen Fokus; im Browser ist ein sichtbares Fenster fokussiert.
+  vi.spyOn(document, "hasFocus").mockReturnValue(true);
+});
+const visibleToasts = () => document.querySelectorAll('[data-sonner-toast][data-visible="true"]');
+
+afterEach(async () => {
+  vi.restoreAllMocks();
+  await act(async () => {
+    toast.dismiss();
+    setToastPrivacySettings(DEFAULT_TOAST_PRIVACY_SETTINGS);
+  });
+  displayState.value = {
+    ...displayState.value,
+    position: "bottom-right",
+    size: "normal",
+    presentationMode: false,
+  };
+});
+
+describe("Gerenderte Toasts", () => {
+  it("zeigt Titel, Fachbereich, Handlungen und Schließen-Beschriftung", async () => {
+    renderToaster();
+    await act(async () => {
+      notify.info("Aufgabe zugewiesen", {
+        id: "render-1",
+        category: "tasks",
+        description: "Bitte prüfen",
+        duration: 60000,
+        action: { label: "Öffnen", onClick: () => undefined },
+        cancel: { label: "In der Zentrale", onClick: () => undefined },
+      });
+    });
+
+    await waitFor(() => expect(visibleToasts().length).toBe(1));
+    expect(screen.getByText("Aufgabe")).toBeInTheDocument();
+    expect(screen.getByText("Aufgabe zugewiesen")).toBeInTheDocument();
+    expect(screen.getByText("Bitte prüfen")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Öffnen" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "In der Zentrale" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Benachrichtigung schließen" })).toBeInTheDocument();
+  });
+
+  it("zeigt jeden der 16 Fachbereiche mit eigenem Label und dringende Meldungen mit eigenem Akzent", async () => {
+    renderToaster();
+    await act(async () => {
+      for (const category of NOTIFICATION_CATEGORIES) {
+        notify.info(`Meldung ${category}`, { id: `category-${category}`, category, duration: 60000 });
+      }
+      notify.urgent("Dringende Entscheidung", { id: "urgent-toast", category: "decisions", duration: 60000 });
+    });
+    await waitFor(() => expect(document.querySelectorAll("[data-sonner-toast]").length).toBe(NOTIFICATION_CATEGORIES.length + 1));
+    for (const category of NOTIFICATION_CATEGORIES) {
+      expect(screen.getAllByText(NOTIFICATION_CATEGORY_META[category].toastLabel, { exact: true }).length).toBeGreaterThan(0);
+    }
+    expect(document.querySelector('[data-sonner-toast].toast-severity-urgent')).not.toBeNull();
+  });
+
+  it("aktualisiert bei gleicher ID statt einen zweiten Toast zu stapeln", async () => {
+    renderToaster();
+    await act(async () => {
+      notify.info("Erste Fassung", { id: "render-same", category: "tasks", duration: 60000 });
+      notify.info("Zweite Fassung", { id: "render-same", category: "tasks", duration: 60000 });
+    });
+    await waitFor(() => expect(screen.getByText("Zweite Fassung")).toBeInTheDocument());
+    expect(document.querySelectorAll("[data-sonner-toast]").length).toBe(1);
+  });
+
+  it("begrenzt sichtbare Hinweise auf dem Desktop und passt sich dem Telefon an", async () => {
+    renderToaster();
+    await act(async () => {
+      for (let index = 0; index < 5; index += 1) {
+        notify.info(`Meldung ${index}`, { id: `limit-${index}`, category: "tasks", duration: 60000 });
+      }
+    });
+    await waitFor(() => expect(visibleToasts().length).toBe(3));
+
+    const originalWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 });
+    await act(async () => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    await waitFor(() => expect(visibleToasts().length).toBe(2));
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: originalWidth });
+  });
+
+  it("zeigt vertrauliche Inhalte im Präsentationsmodus nur neutral", async () => {
+    displayState.value = { ...displayState.value, presentationMode: true };
+    renderToaster();
+    await act(async () => {
+      notify.info("Fall Müller", {
+        id: "render-secret",
+        category: "cases",
+        description: "Vertraulicher Auszug",
+        duration: 60000,
+        action: { label: "Öffnen", onClick: () => undefined },
+        sensitive: true,
+      });
+    });
+    await waitFor(() => expect(screen.getByText("Vertrauliche Meldung")).toBeInTheDocument());
+    expect(screen.queryByText("Fall Müller")).not.toBeInTheDocument();
+    expect(screen.queryByText("Vertraulicher Auszug")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Öffnen" })).not.toBeInTheDocument();
+  });
+
+  it("übernimmt Position und Größe aus den Einstellungen", async () => {
+    displayState.value = { ...displayState.value, position: "top-center", size: "large" };
+    renderToaster();
+    await act(async () => {
+      notify.info("Große Meldung", { id: "render-large", category: "tasks", duration: 60000 });
+    });
+    await waitFor(() => expect(document.querySelector('[data-sonner-toast].toast-large')).not.toBeNull());
+    expect(document.querySelector('[data-sonner-toaster][data-y-position="top"]')).not.toBeNull();
+  });
+});

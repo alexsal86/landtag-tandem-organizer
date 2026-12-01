@@ -9,6 +9,10 @@ import type { UnknownRecord } from '@/utils/typeSafety';
 import { notify } from "@/lib/notify";
 import { retryToastAction } from "@/features/notifications/toastActions";
 import { planNotificationToast } from "@/features/notifications/notificationToast";
+import {
+  claimNotificationToastDisplay,
+  shouldOfferToast,
+} from "@/features/notifications/toastDisplayClaim";
 import { resolveNotificationDelivery } from "@/features/notifications/toastDelivery";
 import { resolveCategorySound } from "@/features/notifications/toastPreferences";
 import { useNotificationDisplayPreferences } from "@/hooks/useNotificationDisplayPreferences";
@@ -331,6 +335,20 @@ export const useNotifications = () => {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, tenantId, filters, page]);
+
+  // Der Service Worker zeigt bei sichtbarer App keinen Systemhinweis, sondern
+  // meldet den Push an den Tab: Zentrale und Zähler werden nachgeladen, ohne
+  // eine zweite Anzeige zu erzeugen.
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    const handlePushHandledInApp = (event: MessageEvent): void => {
+      if (event.data?.type === 'PUSH_HANDLED_IN_APP') {
+        void loadNotifications();
+      }
+    };
+    navigator.serviceWorker.addEventListener('message', handlePushHandledInApp);
+    return () => navigator.serviceWorker.removeEventListener('message', handlePushHandledInApp);
+  }, [loadNotifications]);
 
   /** Holt die Gesamtzahl ungelesener Meldungen neu aus der Datenbank. */
   const refreshUnreadCount = useCallback(async (): Promise<void> => {
@@ -845,6 +863,16 @@ export const useNotifications = () => {
 
                 emitNotificationsChanged({ source: 'notifications', notificationId: newNotification.id });
 
+                // Verspätet nachgelieferte oder inzwischen gelesene Meldungen
+                // bleiben in der Zentrale, statt als alter Toast zu erscheinen.
+                if (!shouldOfferToast({
+                  isRead: newNotification.is_read,
+                  createdAt: newNotification.created_at,
+                })) {
+                  debugConsole.log('Kein Toast: Meldung ist gelesen oder älter als die Verbindungspause.');
+                  return;
+                }
+
                 // Mehrere Meldungen zum selben Vorgang teilen sich einen Toast;
                 // eine bereits gemeldete Meldungs-ID löst keinen zweiten aus.
                 const groupKey = toastGroupKey(newNotification);
@@ -886,12 +914,28 @@ export const useNotifications = () => {
                   return;
                 }
 
+                // Mehrere Tabs empfangen dasselbe Realtime-Ereignis. Nur der Tab,
+                // der den Anspruch erhält, zeigt den Hinweis; die übrigen bleiben
+                // bei der aktualisierten Zentrale und am Glocken-Zähler.
+                const claimed = await claimNotificationToastDisplay({
+                  storage: window.localStorage,
+                  scope: `${user.id}:${tenantId}`,
+                  notificationId: newNotification.id,
+                });
+                if (!claimed) {
+                  debugConsole.log('Toast bereits in einem anderen Tab angezeigt.');
+                  return;
+                }
+
                 const notificationToast = {
                   id: plan.id,
                   description: plan.description,
                   category: plan.category,
                   // Priorität steuert die persönliche Regel „ab Priorität stehen lassen“.
                   priority: effectivePriority,
+                  // Eingehende Meldungen enthalten Fachinhalte: in exponierten
+                  // Kontexten erscheinen sie nur als neutraler Hinweis.
+                  sensitive: true,
                   // Primär in den Vorgang (öffnen, antworten, abstimmen), zweitens
                   // zum selben Eintrag in der Benachrichtigungszentrale.
                   action: plan.action,
