@@ -5,6 +5,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useTenant } from "@/hooks/useTenant";
 import { useResolvedUserRole } from "@/hooks/useResolvedUserRole";
 import { STALE_TIME } from "@/lib/query-cache";
+import { notify } from "@/lib/notify";
 
 export type ChecklistItem = {
   key: string;
@@ -128,12 +129,13 @@ export function useOnboardingChecklist(): OnboardingChecklist {
   const persistProgress = useCallback(
     async (next: Record<string, boolean>) => {
       if (!userId || !tenantId) return;
-      await supabase
+      const { error } = await supabase
         .from("user_onboarding_state")
         .upsert(
           { user_id: userId, tenant_id: tenantId, checklist_progress: next },
           { onConflict: "user_id,tenant_id" },
         );
+      if (error) throw error;
     },
     [userId, tenantId],
   );
@@ -150,9 +152,20 @@ export function useOnboardingChecklist(): OnboardingChecklist {
 
   const setItemDone = useCallback(
     async (key: string, done: boolean) => {
+      const previous = progress;
       const next = { ...progress, [key]: done };
       updateCache({ progress: next });
-      await persistProgress(next);
+      try {
+        await persistProgress(next);
+      } catch (error) {
+        // Der Haken darf nicht stehen bleiben, wenn der Server ihn nicht kennt.
+        updateCache({ progress: previous });
+        notify.actionError("Checklisten-Fortschritt speichern", {
+          error,
+          impact: "Der Haken wurde nicht gespeichert.",
+          nextStep: "Laden Sie die Seite neu und versuchen Sie es erneut.",
+        });
+      }
     },
     [progress, persistProgress, updateCache],
   );
@@ -160,23 +173,39 @@ export function useOnboardingChecklist(): OnboardingChecklist {
   const dismiss = useCallback(async () => {
     if (!userId || !tenantId) return;
     updateCache({ dismissed: true });
-    await supabase
+    const { error } = await supabase
       .from("user_onboarding_state")
       .upsert(
         { user_id: userId, tenant_id: tenantId, checklist_dismissed_at: new Date().toISOString() },
         { onConflict: "user_id,tenant_id" },
       );
+    if (error) {
+      updateCache({ dismissed: false });
+      notify.actionError("Checkliste ausblenden", {
+        error,
+        impact: "Die Checkliste bleibt sichtbar.",
+        nextStep: "Versuchen Sie es erneut oder laden Sie die Seite neu.",
+      });
+    }
   }, [userId, tenantId, updateCache]);
 
   const restore = useCallback(async () => {
     if (!userId || !tenantId) return;
     updateCache({ dismissed: false });
-    await supabase
+    const { error } = await supabase
       .from("user_onboarding_state")
       .upsert(
         { user_id: userId, tenant_id: tenantId, checklist_dismissed_at: null },
         { onConflict: "user_id,tenant_id" },
       );
+    if (error) {
+      updateCache({ dismissed: true });
+      notify.actionError("Checkliste einblenden", {
+        error,
+        impact: "Die Checkliste bleibt ausgeblendet.",
+        nextStep: "Versuchen Sie es erneut oder laden Sie die Seite neu.",
+      });
+    }
   }, [userId, tenantId, updateCache]);
 
   const detectAndSync = useCallback(async () => {

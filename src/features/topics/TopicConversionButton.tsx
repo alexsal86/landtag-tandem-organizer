@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRightLeft } from "lucide-react";
 import { useResolvedUserRole } from "@/hooks/useResolvedUserRole";
 import { supabase } from "@/integrations/supabase/client";
+import { notify } from "@/lib/notify";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -58,6 +59,10 @@ export function TopicConversionButton({
         cache.invalidateQueries({ queryKey: ["topic-catalog-links"] }),
         Promise.resolve(onConverted()),
       ]);
+      notify.success(
+        kind === "committee" ? "Als Ausschuss übernommen" : "Als Region übernommen",
+        { description: `„${topic.label}“ ist jetzt im Bereichskatalog geführt.` },
+      );
       setOpen(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Umwandlung fehlgeschlagen.");

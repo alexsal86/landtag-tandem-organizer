@@ -60,6 +60,8 @@ export function ConfigDeleteDialog({
     try {
       await onDeactivate(item.id);
       setOpen(false);
+    } catch {
+      // Der Aufrufer meldet den Fehler bereits über das Toast-System; der Dialog bleibt offen.
     } finally {
       setBusy(false);
     }
@@ -82,6 +84,12 @@ export function ConfigDeleteDialog({
       }
       await onDeleted(item.id);
       setOpen(false);
+    } catch (callbackError) {
+      setDeleteError(
+        callbackError instanceof Error
+          ? `Der Eintrag wurde gelöscht, aber die Ansicht konnte nicht aktualisiert werden: ${callbackError.message}`
+          : "Der Eintrag wurde gelöscht, aber die Ansicht konnte nicht aktualisiert werden. Bitte laden Sie die Seite neu.",
+      );
     } finally {
       setBusy(false);
     }
