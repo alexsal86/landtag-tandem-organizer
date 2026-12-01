@@ -38,6 +38,7 @@ import { shouldRedactToast } from "./toastPrivacy";
 import { normalizeToastProgress } from "./ToastProgress";
 import { holdSuccessToasts, releaseSuccessToasts, resetSuccessToastHold } from "./toastQuietContext";
 import { TOAST_MOTION } from "./toastMotion";
+import { clearToastContext } from "./toastSession";
 import type { Notification } from "@/hooks/useNotifications";
 
 const preferences = (over: Partial<ToastDeliveryPreferences> = {}): ToastDeliveryPreferences => ({
@@ -508,6 +509,27 @@ describe("Gerenderte Toasts", () => {
     });
     await waitFor(() => expect(screen.getByText("Zweite Fassung")).toBeInTheDocument());
     expect(document.querySelectorAll("[data-sonner-toast]").length).toBe(1);
+  });
+
+  it("entfernt beim Arbeitskontextwechsel sichtbare Hinweise und alte Abschlüsse", async () => {
+    renderToaster();
+    let progress: ReturnType<typeof notify.progress> | null = null;
+    await act(async () => {
+      notify.info("Alte Meldung", { id: "context-old", category: "tasks", duration: 60000 });
+      progress = notify.progress("Export läuft", { category: "documents" });
+    });
+    await waitFor(() => expect(visibleToasts().length).toBeGreaterThan(0));
+
+    await act(async () => {
+      clearToastContext();
+    });
+    await waitFor(() => expect(document.querySelectorAll("[data-sonner-toast]").length).toBe(0));
+
+    // Der Abschluss des alten Fortschritts darf im neuen Kontext nicht erscheinen.
+    await act(async () => {
+      progress?.success("Export fertig");
+    });
+    expect(document.querySelectorAll("[data-sonner-toast]").length).toBe(0);
   });
 
   it("begrenzt sichtbare Hinweise auf dem Desktop und passt sich dem Telefon an", async () => {

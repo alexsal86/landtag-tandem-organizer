@@ -37,6 +37,12 @@ import { registerAppServiceWorker } from '@/lib/appServiceWorker';
 import { readDeviceId } from '@/features/privacy/sessionIdentity';
 import { pushSubscriptionRow } from '@/features/notifications/pushDeviceBinding';
 import { registerSessionStateReset } from '@/features/privacy/sessionMemory';
+import {
+  belongsToCurrentToastContext,
+  clearToastContext,
+  setToastContextIdentity,
+  toastContextSnapshot,
+} from '@/features/notifications/toastSession';
 
 export interface NotificationFeedbackContext {
   target?: {
@@ -212,6 +218,11 @@ export const useNotifications = () => {
   // Antworten eines alten Mandanten dürfen einen Wechsel nicht überschreiben.
   const tenantRef = useRef<string | null>(tenantId);
   tenantRef.current = tenantId;
+  const userRef = useRef<string | null>(user?.id ?? null);
+  userRef.current = user?.id ?? null;
+  // Der Toast-Arbeitskontext folgt Konto und Büro; verspätete Meldungen eines
+  // früheren Kontexts erkennt er an derselben Kennung wie die Anzeige.
+  setToastContextIdentity({ userId: user?.id ?? null, tenantId });
   const [notifications, setNotifications] = useState<Notification[]>([]);
   // Gruppenzustand der Toast-Hinweise: Zielschlüssel → Anzahl und letzte Meldung.
   const toastGroupsRef = useRef<Map<string, ToastGroup>>(new Map());
@@ -251,6 +262,7 @@ export const useNotifications = () => {
     }
 
     const scopeTenant = tenantId;
+    const scopeUser = user.id;
     const { page: pageIndex, from, to } = notificationPageRange(page);
     const searchOr = notificationSearchOr(filters.search);
     setLoading(true);
@@ -294,7 +306,9 @@ export const useNotifications = () => {
       ]);
 
       if (listResult.error) throw listResult.error;
-      if (tenantRef.current !== scopeTenant) return;
+      // Nach einem Konto- oder Mandantenwechsel darf eine verspätete Antwort
+      // weder Liste noch Zähler des neuen Kontexts überschreiben.
+      if (tenantRef.current !== scopeTenant || userRef.current !== scopeUser) return;
 
       const notificationRows: NotificationRow[] = (listResult.data ?? []) as NotificationRow[];
       setNotifications(notificationRows.map(mapNotificationRow));
@@ -304,7 +318,7 @@ export const useNotifications = () => {
 
       if (unreadResult.error) {
         debugConsole.error('Error counting unread notifications:', unreadResult.error.message, unreadResult.error);
-      } else if (tenantRef.current === scopeTenant) {
+      } else if (tenantRef.current === scopeTenant && userRef.current === scopeUser) {
         setUnreadCount(unreadResult.count ?? 0);
       }
 
@@ -313,7 +327,7 @@ export const useNotifications = () => {
         setPage(1);
       }
     } catch (error: unknown) {
-      if (tenantRef.current !== scopeTenant) return;
+      if (tenantRef.current !== scopeTenant || userRef.current !== scopeUser) return;
       const errorMessage = error instanceof Error ? error.message : String(error);
       debugConsole.error('Error loading notifications:', errorMessage, error);
       // Preserve existing notifications (stale data > no data)
@@ -331,7 +345,7 @@ export const useNotifications = () => {
         });
       }
     } finally {
-      if (tenantRef.current === scopeTenant) setLoading(false);
+      if (tenantRef.current === scopeTenant && userRef.current === scopeUser) setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, tenantId, filters, page]);
@@ -796,6 +810,11 @@ export const useNotifications = () => {
 
       debugConsole.log(`Setting up notifications realtime subscription for user: ${user.id}, tenant ${tenantId} (attempt ${retryCount + 1})`);
 
+      // Kontext beim Aufbau des Kanals merken: Ereignisse, die nach einem
+      // Abmelde-, Konto- oder Mandantenwechsel eintreffen, gehören nicht mehr
+      // hierher und dürfen weder Liste noch Toast verändern.
+      const channelContext = toastContextSnapshot();
+
       currentChannel = supabase
         .channel(`user-notifications:${user.id}:${tenantId}:${Date.now()}`)
         .on(
@@ -850,7 +869,11 @@ export const useNotifications = () => {
                   ? mapNotificationRow(fullNotification as NotificationRow)
                   : mapNotificationRow(insertEventPayload.new);
 
-                if (tenantRef.current !== tenantId) return;
+                if (tenantRef.current !== tenantId || userRef.current !== user.id) return;
+                if (!belongsToCurrentToastContext(channelContext)) {
+                  debugConsole.log('Meldung gehört zu einem früheren Arbeitskontext; kein Hinweis.');
+                  return;
+                }
 
                 setNotifications((prev: Notification[]) => {
                   const exists = prev.some((notification: Notification) => notification.id === newNotification.id);
@@ -926,6 +949,13 @@ export const useNotifications = () => {
                 });
                 if (!claimed) {
                   debugConsole.log('Toast bereits in einem anderen Tab angezeigt.');
+                  return;
+                }
+
+                // Zwischen Ereignis und Anspruch kann der Arbeitskontext gewechselt
+                // haben (Abmeldung, Konto, Büro): dann bleibt der Hinweis aus.
+                if (!belongsToCurrentToastContext(channelContext)) {
+                  debugConsole.log('Toast verworfen: Arbeitskontext hat gewechselt.');
                   return;
                 }
 
@@ -1066,11 +1096,21 @@ export const useNotifications = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, tenantId]);
 
-  // Beim Mandanten- oder Kontowechsel darf kein fremder Bestand kurz weiterleuchten.
+  // Beim Kontowechsel oder Mandantenwechsel darf kein fremder Bestand kurz
+  // weiterleuchten: Liste, Zähler und Gruppenzustand werden geleert, sichtbare
+  // und wartende Hinweise des bisherigen Kontexts sofort entfernt. Beim ersten
+  // Lauf gibt es keinen vorherigen Kontext; dann bleibt Vorhandenes stehen.
+  const previousContextKey = useRef<string | null>(null);
   useEffect(() => {
     setNotifications([]);
     setUnreadCount(0);
     toastGroupsRef.current.clear();
+    const nextContextKey = user?.id && tenantId ? `${user.id}:${tenantId}` : null;
+    const previousKey = previousContextKey.current;
+    previousContextKey.current = nextContextKey;
+    if (previousKey !== null && previousKey !== nextContextKey) {
+      clearToastContext();
+    }
   }, [tenantId, user?.id]);
 
   // Die Meldungsliste liegt außerhalb des Query-Caches im Speicher. Sie wird
@@ -1078,6 +1118,9 @@ export const useNotifications = () => {
   // damit ein anschließender Kontowechsel nichts des vorherigen Kontos zeigt.
   const resetInboxState = useCallback((): void => {
     toastGroupsRef.current.clear();
+    // Abmeldung: sichtbare und wartende Hinweise des bisherigen Kontos entfernen
+    // und die Generation erhöhen, damit verspätete Meldungen verworfen werden.
+    clearToastContext();
     setNotifications([]);
     setUnreadCount(0);
     setTotalCount(0);

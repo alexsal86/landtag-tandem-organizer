@@ -45,6 +45,9 @@ import { TOAST_MOTION, toastMotionCssVariables } from "@/features/notifications/
 import {
   claimNotificationDisplay, shouldOfferToast, TOAST_CLAIM_TTL_MS,
 } from "@/features/notifications/toastDisplayClaim";
+import {
+  belongsToCurrentToastContext, type ToastContextSnapshot,
+} from "@/features/notifications/toastSession";
 import type { Notification } from "@/hooks/useNotifications";
 
 const tag = (run: string, label: string) => `${SELFTEST_PREFIX} ${label} (${run})`;
@@ -527,6 +530,10 @@ export const notificationInboxScenario: TestScenario = {
       id: "toast-context-rules", label: "Kontext: offener Arbeitsbereich statt Doppel-Toast", kind: "logic",
       run: async () => {
         const current = (path: string) => ({ currentPath: path });
+        // Reine Rechnung mit ausdrücklichen Ständen: Die Prüfung darf den echten
+        // Arbeitskontext des Selbsttests nicht verändern.
+        const context = (generation: number, userId: string | null, tenantId: string | null): ToastContextSnapshot =>
+          ({ generation, userId, tenantId });
         const checks = {
           sameAreaIsOpen: isCurrentToastWorkspace({ current: { pathname: "/calendar", search: "" }, target: "/calendar" }),
           otherAreaShows: !isCurrentToastWorkspace({ current: { pathname: "/tasks", search: "" }, target: "/calendar" }),
@@ -552,12 +559,30 @@ export const notificationInboxScenario: TestScenario = {
           mediumSuppressed: shouldSuppressForOpenWorkspace({ ...current("/tasks?highlight=task-1"), targetPath: "/tasks?highlight=task-1", entityId: "task-1", priority: "medium" }),
           highStaysVisible: !shouldSuppressForOpenWorkspace({ ...current("/tasks?highlight=task-1"), targetPath: "/tasks?highlight=task-1", entityId: "task-1", priority: "high" }),
           urgentStaysVisible: !shouldSuppressForOpenWorkspace({ ...current("/tasks"), targetPath: "/tasks", priority: "urgent" }),
+          currentContextAccepted: belongsToCurrentToastContext(
+            context(4, "user-a", "tenant-1"), context(4, "user-a", "tenant-1"),
+          ),
+          logoutDropsPending: !belongsToCurrentToastContext(
+            context(4, "user-a", "tenant-1"), context(5, null, null),
+          ),
+          accountSwitchDropsPending: !belongsToCurrentToastContext(
+            context(4, "user-a", "tenant-1"), context(5, "user-b", "tenant-1"),
+          ),
+          tenantSwitchDropsPending: !belongsToCurrentToastContext(
+            context(4, "user-a", "tenant-1"), context(5, "user-a", "tenant-2"),
+          ),
+          differentTenantRejected: !belongsToCurrentToastContext(
+            context(4, "user-a", "tenant-1"), context(4, "user-a", "tenant-2"),
+          ),
+          differentAccountRejected: !belongsToCurrentToastContext(
+            context(4, "user-a", "tenant-1"), context(4, "user-b", "tenant-1"),
+          ),
         };
         const ok = Object.values(checks).every(Boolean);
         return {
           ok,
           message: ok
-            ? "Meldungen zum bereits geöffneten Bereich oder Objekt (Hervorhebung, Detailpfad) erzeugen keinen zusätzlichen Toast; ein anderer Tab, ein anderes Objekt und eine andere Seite zeigen ihn weiterhin. Hohe und dringende Priorität erscheinen immer."
+            ? "Meldungen zum bereits geöffneten Bereich oder Objekt (Hervorhebung, Detailpfad) erzeugen keinen zusätzlichen Toast; ein anderer Tab, ein anderes Objekt und eine andere Seite zeigen ihn weiterhin. Hohe und dringende Priorität erscheinen immer. Verspätet eintreffende Meldungen eines früheren Kontos oder Büros werden verworfen."
             : "Die kontextbezogene Anzeige weicht von der Vereinbarung ab.",
           details: checks,
         };

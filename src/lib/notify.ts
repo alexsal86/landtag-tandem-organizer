@@ -33,6 +33,7 @@ import {
   shouldRedactToast,
 } from "@/features/notifications/toastPrivacy";
 import { areSuccessToastsHeld } from "@/features/notifications/toastQuietContext";
+import { toastContextSnapshot } from "@/features/notifications/toastSession";
 import type { ToastPriority } from "@/features/notifications/toastPreferences";
 import {
   TOAST_SEVERITY_META,
@@ -245,9 +246,15 @@ let progressToastSequence = 0;
  *
  * Für denselben Vorgang den zurückgegebenen Controller weiterverwenden; eine
  * eigene `id` ersetzt eine bereits laufende Meldung statt sie zu verdoppeln.
+ *
+ * Ein laufender Fortschritt gehört zum Arbeitskontext, in dem er begonnen hat:
+ * Nach Abmeldung, Konto- oder Mandantenwechsel werden seine Zwischenstände und
+ * sein Abschluss verworfen, statt im neuen Kontext aufzupoppen.
  */
 export const startToastProgress = (message: string, opts: ToastOptions = {}): ToastProgressHandle => {
   const id = opts.id ?? `toast-progress-${Date.now()}-${progressToastSequence++}`;
+  const contextGeneration = toastContextSnapshot().generation;
+  const contextStillCurrent = (): boolean => toastContextSnapshot().generation === contextGeneration;
   const base: ToastOptions = { ...opts, id };
   let currentMessage = message;
   let currentDescription = opts.description;
@@ -268,6 +275,7 @@ export const startToastProgress = (message: string, opts: ToastOptions = {}): To
   return {
     id,
     update: (next) => {
+      if (!contextStillCurrent()) return;
       if (next.message !== undefined) currentMessage = next.message;
       if (next.description !== undefined) currentDescription = next.description;
       show("loading", currentMessage, {
@@ -277,9 +285,13 @@ export const startToastProgress = (message: string, opts: ToastOptions = {}): To
       });
     },
     success: (nextMessage, extra) =>
-      show("success", nextMessage ?? currentMessage, completionOptions(extra)),
+      contextStillCurrent()
+        ? show("success", nextMessage ?? currentMessage, completionOptions(extra))
+        : -1,
     error: (nextMessage, extra) =>
-      show("error", nextMessage ?? currentMessage, completionOptions(extra)),
+      contextStillCurrent()
+        ? show("error", nextMessage ?? currentMessage, completionOptions(extra))
+        : -1,
     dismiss: () => sonnerToast.dismiss(id),
   };
 };
