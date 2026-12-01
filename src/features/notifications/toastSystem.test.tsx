@@ -490,6 +490,36 @@ describe("Gerenderte Toasts", () => {
     expect(document.querySelector("[data-sonner-toast]")?.classList.contains("toast-severity-info")).toBe(true);
   });
 
+  it("behält den Vertraulichkeitsschutz bei nachträglichen Aktualisierungen", async () => {
+    renderToaster();
+    await act(async () => {
+      setToastPrivacySettings({ mode: "always", presentationMode: false });
+      notify.info("Vertraulicher Vorgang", {
+        id: "privacy-sticky",
+        description: "Name der Person",
+        category: "employee",
+        sensitive: true,
+        duration: 60000,
+      });
+    });
+    await waitFor(() => expect(screen.getByText("Vertrauliche Meldung")).toBeInTheDocument());
+
+    // Ein Update derselben Kennung ohne erneutes sensitive-Merkmal darf weder
+    // Titel noch Auszug sichtbar machen.
+    await act(async () => {
+      notify.info("Nachtrag zum Vorgang", {
+        id: "privacy-sticky",
+        description: "Weiterer Name",
+        category: "employee",
+        duration: 60000,
+      });
+    });
+
+    expect(screen.queryByText("Nachtrag zum Vorgang")).toBeNull();
+    expect(screen.queryByText("Weiterer Name")).toBeNull();
+    expect(screen.getByText("Vertrauliche Meldung")).toBeInTheDocument();
+  });
+
   it("kündigt Fehler sofort an und ist per Tastatur erreichbar", async () => {
     renderToaster();
     await act(async () => {

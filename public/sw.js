@@ -143,7 +143,9 @@ function askOpenClients(clients, payload) {
       const channel = new MessageChannel();
       channel.port1.onmessage = (event) => {
         const outcome = event.data && event.data.outcome;
-        if (outcome === 'taken-over' || outcome === 'muted' || outcome === 'push-shown') {
+        // privacy-hold: Der Tab ist im Präsentationsschutz; der Systemhinweis
+        // mit vollem Inhalt unterbleibt.
+        if (outcome === 'taken-over' || outcome === 'muted' || outcome === 'push-shown' || outcome === 'privacy-hold') {
           clearTimeout(timer);
           finish(true);
         }

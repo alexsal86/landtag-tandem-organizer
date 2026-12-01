@@ -43,6 +43,18 @@ let activeContext: ToastPrivacyContext = { windowFocused: true, fullscreen: fals
 const sensitiveToastIds = new Set<string | number>();
 const MAX_REMEMBERED_SENSITIVE_TOASTS = 100;
 
+/**
+ * Bleibt eine Kennung vertraulich? Nachträgliche Aktualisierungen derselben
+ * Meldung (Fortschritt, Abschluss, Fehler) dürfen den Schutz nicht aufheben,
+ * nur weil der Aufrufer das Merkmal nicht erneut mitschickt.
+ */
+export const isSensitiveToastId = (id: string | number): boolean => sensitiveToastIds.has(id);
+
+/** Gibt die Kennung nach dem Schließen frei. */
+export const forgetSensitiveToastId = (id: string | number): void => {
+  sensitiveToastIds.delete(id);
+};
+
 export const rememberSensitiveToastId = (id: string | number): void => {
   if (sensitiveToastIds.size >= MAX_REMEMBERED_SENSITIVE_TOASTS) {
     const oldest = sensitiveToastIds.values().next().value;

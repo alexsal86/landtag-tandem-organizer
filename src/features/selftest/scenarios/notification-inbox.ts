@@ -48,7 +48,9 @@ import {
 import {
   belongsToCurrentToastContext, toastsToDismiss, type ToastContextSnapshot,
 } from "@/features/notifications/toastSession";
-import { isPresentationShieldShortcut } from "@/features/notifications/toastPrivacy";
+import {
+  forgetSensitiveToastId, isPresentationShieldShortcut, isSensitiveToastId, rememberSensitiveToastId,
+} from "@/features/notifications/toastPrivacy";
 import {
   burstSummaryMessage,
   createNotificationBurst,
@@ -525,6 +527,9 @@ export const notificationInboxScenario: TestScenario = {
         const settings = (over: Partial<ToastPrivacySettings> = {}): ToastPrivacySettings => ({
           mode: "auto", presentationMode: false, ...over,
         });
+        rememberSensitiveToastId("selftest-sticky");
+        const stickySensitivity = isSensitiveToastId("selftest-sticky");
+        forgetSensitiveToastId("selftest-sticky");
 
         const checks = {
           focusedShowsContent: !shouldRedactToast({ sensitive: true, settings: settings(), context: context() }),
@@ -542,6 +547,7 @@ export const notificationInboxScenario: TestScenario = {
           shortcutIgnoresTypingAndShift: !isPresentationShieldShortcut({ key: "p" })
             && !isPresentationShieldShortcut({ code: "KeyP", ctrlKey: true, altKey: true, shiftKey: true }),
           placeholderWithoutContent: REDACTED_TOAST_MESSAGE === "Vertrauliche Meldung",
+          stickySensitivity: stickySensitivity && !isSensitiveToastId("selftest-sticky"),
         };
         const ok = Object.values(checks).every(Boolean);
         return {
@@ -737,6 +743,7 @@ export const notificationInboxScenario: TestScenario = {
           takenOverSuppressesPush: suppressesPush("taken-over"),
           mutedSuppressesPush: suppressesPush("muted"),
           pushShownSuppressesToast: suppressesPush("push-shown"),
+          privacyHoldSuppressesPush: suppressesPush("privacy-hold"),
           unhandledKeepsPush: !suppressesPush("not-taken-over") && !suppressesPush(null),
           settingsHoldBackPush: deliberateMuteReason(payload(), prefs({ disabledToastCategories: ["cases"] })) === "category-muted"
             && deliberateMuteReason(payload(), prefs({ disabledToastPriorities: ["medium"] })) === "priority-muted"

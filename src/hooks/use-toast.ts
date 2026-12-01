@@ -27,6 +27,8 @@ export interface ToastOptions {
   severity?: ToastSeverity;
   /** Fortbestehendes Problem: bleibt bis zum Schließen sichtbar. */
   persistent?: boolean;
+  /** Inhalt ist vertraulich; im geschützten Kontext nur neutraler Hinweis. */
+  sensitive?: boolean;
 }
 
 export interface ToastResult {
@@ -64,6 +66,7 @@ const render = (options: ToastOptions, id?: string | number): string | number =>
     category: options.category,
     duration: options.duration,
     persistent: options.persistent,
+    sensitive: options.sensitive,
   });
 };
 

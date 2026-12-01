@@ -43,9 +43,16 @@ export const PUSH_HANDOVER_ANSWER_TIMEOUT_MS = 1_200;
  * - `taken-over`: als Toast gezeigt (der Push wäre eine Dopplung).
  * - `muted`: wegen persönlicher Einstellungen bewusst zurückgehalten.
  * - `push-shown`: der Systemhinweis war zuerst da; der Toast entfällt.
+ * - `privacy-hold`: Präsentationsschutz aktiv; der Systemhinweis mit Inhalten
+ *   unterbleibt, der geschützte In-App-Hinweis bleibt möglich.
  * - `not-taken-over`: nicht gezeigt, aber nicht aus persönlicher Einstellung.
  */
-export type PushHandoverOutcome = "taken-over" | "muted" | "push-shown" | "not-taken-over";
+export type PushHandoverOutcome =
+  | "taken-over"
+  | "muted"
+  | "push-shown"
+  | "privacy-hold"
+  | "not-taken-over";
 
 export interface PushHandoverPayload {
   title?: string | null;
@@ -156,7 +163,10 @@ export const resetPushHandover = (): void => {
  * und ein bereits gezeigter Systemhinweis verhindern eine zweite Anzeige.
  */
 export const suppressesPush = (outcome: PushHandoverOutcome | null): boolean =>
-  outcome === "taken-over" || outcome === "muted" || outcome === "push-shown";
+  outcome === "taken-over"
+  || outcome === "muted"
+  || outcome === "push-shown"
+  || outcome === "privacy-hold";
 
 const SETTINGS_REASONS: ReadonlyArray<ToastDeliveryReason> = [
   "category-muted",

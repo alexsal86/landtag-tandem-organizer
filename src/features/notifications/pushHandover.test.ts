@@ -95,6 +95,7 @@ describe("Übergabe zwischen Push und Toast", () => {
     expect(suppressesPush("taken-over")).toBe(true);
     expect(suppressesPush("muted")).toBe(true);
     expect(suppressesPush("push-shown")).toBe(true);
+    expect(suppressesPush("privacy-hold")).toBe(true);
     expect(suppressesPush("not-taken-over")).toBe(false);
     expect(suppressesPush(null)).toBe(false);
   });

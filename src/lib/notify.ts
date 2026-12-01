@@ -29,6 +29,7 @@ import { debugConsole } from "@/utils/debugConsole";
 import {
   REDACTED_TOAST_DESCRIPTION,
   REDACTED_TOAST_MESSAGE,
+  isSensitiveToastId,
   rememberSensitiveToastId,
   shouldRedactToast,
 } from "@/features/notifications/toastPrivacy";
@@ -129,7 +130,11 @@ const show = (
     return -1;
   }
   const severity = forcedSeverity ?? severityForKind(kind);
-  const redacted = shouldRedactToast({ sensitive: sensitive === true });
+  // Ein bereits vertraulicher Hinweis bleibt es auch bei späteren Updates
+  // derselben Kennung, etwa beim Abschluss einer Fortschrittsmeldung.
+  const effectiveSensitive = sensitive === true
+    || (rest.id !== undefined && isSensitiveToastId(rest.id));
+  const redacted = shouldRedactToast({ sensitive: effectiveSensitive });
   // Technische Details gehören ins Log, nicht in die Oberfläche. Die zentrale
   // Bereinigung greift auch für ältere Aufrufer, die noch error.message
   // übergeben; der Nutzer sieht stattdessen Wirkung und nächsten Schritt.
@@ -237,7 +242,7 @@ const show = (
   trackToastContext(id);
   // Vertrauliche Hinweise werden gemerkt: Wechselt der Kontext in eine
   // Präsentation oder Freigabe, entfernt der Toaster sie sofort.
-  if (sensitive === true) rememberSensitiveToastId(id);
+  if (effectiveSensitive) rememberSensitiveToastId(id);
 
   return id;
 };

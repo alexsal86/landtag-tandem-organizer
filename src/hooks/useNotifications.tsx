@@ -54,6 +54,7 @@ import {
   missedNotificationsMessage,
 } from '@/features/notifications/missedNotifications';
 import { queryClient } from '@/providers/queryClient';
+import { getToastPrivacyContext } from '@/features/notifications/toastPrivacy';
 import {
   deliberateMuteReason,
   isDeliberateMuteReason,
@@ -427,6 +428,17 @@ export const useNotifications = () => {
       const respond = (outcome: PushHandoverOutcome): void => {
         port?.postMessage({ type: 'PUSH_HANDOVER_REPLY', outcome });
       };
+
+      // Präsentationsschutz: Der Systemhinweis würde Titel und Text zeigen,
+      // obwohl die App jeden Inhalt ersetzt. Er unterbleibt daher; die Meldung
+      // bleibt in der Zentrale, der geschützte In-App-Hinweis ist weiter möglich.
+      const privacy = getToastPrivacyContext();
+      const preferences = displayPreferencesRef.current;
+      if (preferences.presentationMode || privacy.fullscreen || preferences.privacyMode === 'always') {
+        rememberPushHandover(key, 'privacy-hold');
+        respond('privacy-hold');
+        return;
+      }
 
       const known = readPushHandover(key);
       if (known) {

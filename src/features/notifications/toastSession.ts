@@ -11,7 +11,7 @@
 import { toast } from "sonner";
 
 import { resetPushHandover } from "./pushHandover";
-import { takeSensitiveToastIds } from "./toastPrivacy";
+import { forgetSensitiveToastId, takeSensitiveToastIds } from "./toastPrivacy";
 
 export interface ToastContextIdentity {
   userId: string | null;
@@ -86,6 +86,7 @@ export const dismissToast = (id?: string | number): void => {
     return;
   }
   toastOwners.delete(id);
+  forgetSensitiveToastId(id);
   toast.dismiss(id);
 };
 
