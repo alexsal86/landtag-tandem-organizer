@@ -5,7 +5,7 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/legacy/migrations",
-    "migrationCount": 1119,
+    "migrationCount": 1120,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
@@ -2694,6 +2694,7 @@
             "check:supabase/legacy/migrations/20261113120000_employee_protocol_acknowledgement.sql",
             "write:supabase/legacy/migrations/20261113120000_employee_protocol_acknowledgement.sql",
             "write:supabase/migrations/20261201140000_protocol_acknowledgement_hash.sql",
+            "write:supabase/migrations/20261201150000_protocol_viewable_quick_action.sql",
             "guard:supabase/legacy/migrations/20261113120000_employee_protocol_acknowledgement.sql",
             "guard:supabase/legacy/migrations/20261127160000_release_guard_rule_repair.sql",
             "guard:supabase/legacy/migrations/20261128040000_employee_meeting_version_guard_repair.sql",
@@ -2737,7 +2738,8 @@
           "param": null,
           "sources": [
             "supabase/legacy/migrations/20261113120000_employee_protocol_acknowledgement.sql",
-            "supabase/migrations/20261201140000_protocol_acknowledgement_hash.sql"
+            "supabase/migrations/20261201140000_protocol_acknowledgement_hash.sql",
+            "supabase/migrations/20261201150000_protocol_viewable_quick_action.sql"
           ],
           "guards": [
             "guard_employee_protocol"

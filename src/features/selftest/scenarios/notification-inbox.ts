@@ -772,7 +772,7 @@ export const notificationInboxScenario: TestScenario = {
       run: async () => {
         const task = planToastQuickActions("task_due", { task_id: "task-1" });
         const protocol = planToastQuickActions("employee_protocol_requested", {
-          meeting_id: "meeting-1", protocol_hash: "hash-1",
+          meeting_id: "meeting-1", protocol_hash: "hash-1", protocol_viewable: true,
         });
         const checks = {
           taskReminderOffersCompleteAndSeen: task.length === 2
@@ -788,6 +788,12 @@ export const notificationInboxScenario: TestScenario = {
             && protocol[0].kind === "protocol-acknowledge",
           protocolNeedsReleasedHash: planToastQuickActions("employee_protocol_requested", { meeting_id: "meeting-1" }).length === 0
             && protocol[0]?.protocolHash === "hash-1",
+          protocolNeedsViewableProof: planToastQuickActions("employee_protocol_requested", {
+            meeting_id: "meeting-1", protocol_hash: "hash-1",
+          }).length === 0
+            && planToastQuickActions("employee_protocol_requested", {
+              meeting_id: "meeting-1", protocol_hash: "hash-1", protocol_viewable: true,
+            }).length === 1,
           decisionsStayInWorkspace: planToastQuickActions("task_decision_request", { decision_id: "d-1" }).length === 0,
           unknownTypesStayQuiet: planToastQuickActions("case_item_comment", { case_item_id: "c-1" }).length === 0,
         };

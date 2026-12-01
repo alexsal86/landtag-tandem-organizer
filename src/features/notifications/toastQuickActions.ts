@@ -28,6 +28,11 @@ export interface ToastQuickActionPlan {
    * zwischenzeitliche Neu-Freigabe erkennen, bevor bestätigt wird.
    */
   protocolHash?: string;
+  /**
+   * Serverseitig bestätigt: Die Fassung war für den Empfänger einsehbar.
+   * Ohne dieses Kennzeichen bleibt die Bestätigung im Gesprächsbereich.
+   */
+  protocolViewable?: boolean;
 }
 
 const asId = (value: unknown): string | null =>
@@ -43,7 +48,9 @@ const asId = (value: unknown): string | null =>
  *   einverstanden“ bestätigt ausschließlich die in der Meldung festgehaltene
  *   Protokollfassung. Fehlt die Prüfsumme, bleibt die Bestätigung dem
  *   Gesprächsbereich vorbehalten, damit keine geänderte Fassung blind
- *   bestätigt wird; ein Einspruch mit Begründung bleibt ohnehin dort.
+ *   bestätigt wird; ein Einspruch mit Begründung bleibt ohnehin dort. Die
+ *   Aktion erscheint außerdem nur, wenn der Freigabe-Trigger die Fassung
+ *   ausdrücklich als für den Empfänger einsehbar gekennzeichnet hat.
  */
 export const planToastQuickActions = (
   typeName: string | null | undefined,
@@ -77,9 +84,12 @@ export const planToastQuickActions = (
   if (type === "employee_protocol_requested") {
     const meetingId = asId(data?.meeting_id);
     const protocolHash = asId(data?.protocol_hash ?? data?.protocolHash);
-    // Ohne die freigegebene Fassung wäre die Bestätigung nicht prüfbar; dann
-    // führt nur der Weg in den Gesprächsbereich weiter.
-    if (!meetingId || !protocolHash) return [];
+    // Der Freigabe-Trigger setzt das Kennzeichen nur für die eigene,
+    // freigegebene und damit einsehbare Fassung. Alte Meldungen ohne Nachweis
+    // und nachträglich wieder geöffnete Protokolle bieten keine Bestätigung
+    // an; dann führt nur der Weg in den Gesprächsbereich weiter.
+    const protocolViewable = data?.protocol_viewable === true || data?.protocolViewable === true;
+    if (!meetingId || !protocolHash || !protocolViewable) return [];
     return [
       {
         kind: "protocol-acknowledge",

@@ -26,14 +26,25 @@ describe("Sofort-Aktionen im Toast", () => {
     expect(planToastQuickActions("task_due", null)).toEqual([]);
   });
 
-  it("bestätigt nur die freigegebene Protokollfassung", () => {
+  it("bestätigt nur die freigegebene und einsehbare Protokollfassung", () => {
     // Ohne Prüfsumme wäre nicht erkennbar, ob das Protokoll inzwischen neu
     // freigegeben wurde; dann bleibt die Bestätigung im Gesprächsbereich.
     expect(planToastQuickActions("employee_protocol_requested", { meeting_id: "meeting-1" })).toEqual([]);
+    expect(planToastQuickActions("employee_protocol_requested", {
+      meeting_id: "meeting-1",
+      protocol_hash: "hash-1",
+    })).toEqual([]);
+    // Auch ein nur behauptetes Kennzeichen muss exakt `true` sein.
+    expect(planToastQuickActions("employee_protocol_requested", {
+      meeting_id: "meeting-1",
+      protocol_hash: "hash-1",
+      protocol_viewable: "true",
+    })).toEqual([]);
 
     const actions = planToastQuickActions("employee_protocol_requested", {
       meeting_id: "meeting-1",
       protocol_hash: "hash-1",
+      protocol_viewable: true,
     });
 
     expect(actions).toHaveLength(1);

@@ -169,7 +169,12 @@ describe("Toast-Zusammenspiel", () => {
     expect(taskActions.every((action) => action.targetId === "task-1")).toBe(true);
 
     expect(planToastQuickActions("employee_protocol_requested", { meeting_id: "m-1" })).toEqual([]);
-    const protocol = planToastQuickActions("employee_protocol_requested", { meeting_id: "m-1", protocol_hash: "abc123" });
+    expect(planToastQuickActions("employee_protocol_requested", { meeting_id: "m-1", protocol_hash: "abc123" })).toEqual([]);
+    const protocol = planToastQuickActions("employee_protocol_requested", {
+      meeting_id: "m-1",
+      protocol_hash: "abc123",
+      protocol_viewable: true,
+    });
     expect(protocol).toHaveLength(1);
     expect(protocol[0].protocolHash).toBe("abc123");
 

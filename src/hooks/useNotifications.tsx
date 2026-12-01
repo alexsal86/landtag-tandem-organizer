@@ -100,6 +100,11 @@ export interface NotificationData extends UnknownRecord {
   documentId?: string | null;
   letter_id?: string | null;
   meeting_id?: string | null;
+  protocol_hash?: string | null;
+  protocolHash?: string | null;
+  /** Serverseitig bestätigt: freigegebene Fassung war für den Empfänger einsehbar. */
+  protocol_viewable?: boolean | null;
+  protocolViewable?: boolean | null;
   noteId?: string | null;
   feedback_context?: NotificationFeedbackContext | null;
   feedback_id?: string | null;
