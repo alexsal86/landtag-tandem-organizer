@@ -22103,6 +22103,19 @@ export type Database = {
         }
         Returns: number
       }
+      save_appointment_debrief_memory: {
+        Args: {
+          _appointment_id: string
+          _contact_id: string
+          _content: string
+          _due?: string
+          _source_preparation_id?: string
+          _task_description?: string
+          _task_title?: string
+          _tenant: string
+        }
+        Returns: Json
+      }
       save_office_debrief_memory: {
         Args: {
           _contact_id: string

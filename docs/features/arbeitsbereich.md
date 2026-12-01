@@ -99,7 +99,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `appointment-briefing-lifecycle` | `appointment-focus-templates` | Terminvorlagen: mandantenbezogen, übernehmbar und vor dem Speichern änderbar | logic | — |
 | `appointment-briefing-lifecycle` | `appointment-focus-templates-edit` | Terminvorlagen bearbeiten und umbenennen: gleiche Prüfung wie beim Anlegen | logic | — |
 | `appointment-briefing-lifecycle` | `appointment-feedback-drafts-memory` | Private Entwürfe, Zusage-Gedächtnis und eindeutige Personennamen | logic | — |
-| `appointment-briefing-lifecycle` | `office-debrief-memory-handoff` | Nachbereitung: Zusage und Erkenntnis ins Kontaktgedächtnis, ohne doppelte Aufgabe | logic | — |
+| `appointment-briefing-lifecycle` | `office-debrief-memory-handoff` | Nachbereitung und Abgeordneten-Dialog: Zusage und Erkenntnis ins Kontaktgedächtnis, ohne doppelte Aufgabe | logic | — |
 | `appointment-briefing-lifecycle` | `appointment-travel-weather-forecast` | Fahrtzeit-Schätzung mit Ausgangsort und Wetterprognose zum Termin | logic | — |
 | `appointment-briefing-lifecycle` | `appointment-focus-suggestions` | Vorschläge: eindeutige Quellen, keine Überschreibung | logic | — |
 | `appointment-briefing-lifecycle` | `appointment-dashboard-focus` | Termin-Fokus: Größe, Abfahrt und laufender Termin | logic | — |

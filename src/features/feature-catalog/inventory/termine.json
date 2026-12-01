@@ -438,7 +438,7 @@
       "id": "appointments.feedback-drafts",
       "subarea": "Briefings",
       "name": "Private Rückmeldungsentwürfe und verzahnte Nachbereitung",
-      "description": "Rückmeldungsentwürfe zum laufenden oder vergangenen Termin liegen privat pro Person in appointment_feedback_drafts (RLS nur Eigentümer, kein Admin- oder Bürozugriff) und werden über alle Geräte synchronisiert; lokal bleibt ein Puffer, der beim ersten Laden einmalig in die Datenbank übernommen wird. Erst „Ans Büro senden“ übermittelt den Text als Rückmeldung. Eine Zusage aus der Nachbereitung legt über create_briefing_follow_up_task eine Aufgabe an und kann im selben Schritt als Kontaktgedächtnis-Eintrag (role_note) mit Terminbezug gespeichert werden; Erkenntnisse tragen ebenfalls den Terminbezug. Nachbereitung und Erinnerungen nennen die erwartete Person ausdrücklich („Rückmeldung von …“), statt nur den Termin zu zeigen.",
+      "description": "Rückmeldungsentwürfe zum laufenden oder vergangenen Termin liegen privat pro Person in appointment_feedback_drafts (RLS nur Eigentümer, kein Admin- oder Bürozugriff) und werden über alle Geräte synchronisiert; lokal bleibt ein Puffer, der beim ersten Laden einmalig in die Datenbank übernommen wird. Erst „Ans Büro senden“ übermittelt den Text als Rückmeldung. Eine Zusage aus der Nachbereitung wird über save_appointment_debrief_memory als Aufgabe und Kontaktgedächtnis-Eintrag (role_note) mit Terminbezug in einer Transaktion gespeichert; schlägt der Eintrag fehl, entsteht auch keine Aufgabe, und ein erneuter Klick legt nichts doppelt an. Erkenntnisse tragen ebenfalls den Terminbezug. Nachbereitung und Erinnerungen nennen die erwartete Person ausdrücklich („Rückmeldung von …“), statt nur den Termin zu zeigen.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -448,9 +448,11 @@
         "src/features/appointments/briefing/feedbackDraftStore.ts",
         "src/features/appointments/briefing/useOfficeFeedbackDrafts.ts",
         "src/features/appointments/briefing/debriefActions.ts",
+        "src/features/appointments/briefing/officeDebriefHandoff.ts",
         "src/features/appointments/briefing/officeDebriefInbox.ts",
         "src/features/selftest/scenarios/appointment-briefing-lifecycle.ts",
-        "supabase/migrations/20261201010000_private_feedback_drafts.sql"
+        "supabase/migrations/20261201010000_private_feedback_drafts.sql",
+        "supabase/migrations/20261201120000_debrief_memory_shared_core.sql"
       ],
       "routes": [
         "/mywork",
@@ -471,6 +473,11 @@
         "contact_briefing_memory",
         "tasks"
       ],
+      "rpcs": [
+        "save_appointment_debrief_memory",
+        "write_debrief_memory",
+        "create_briefing_follow_up_task"
+      ],
       "roles": [
         "abgeordneter",
         "bueroleitung",
@@ -482,7 +489,8 @@
       "unitTests": [
         "src/features/appointments/briefing/feedbackDraftStore.test.ts",
         "src/features/appointments/briefing/debriefActions.test.ts",
-        "src/features/appointments/briefing/officeDebriefInbox.test.ts"
+        "src/features/appointments/briefing/officeDebriefInbox.test.ts",
+        "src/features/appointments/briefing/DebriefQuickActions.preview.test.tsx"
       ],
       "dependsOn": ["appointments.briefing"]
     },
@@ -626,6 +634,7 @@
         "list_office_debriefs",
         "update_office_debrief",
         "save_office_debrief_memory",
+        "write_debrief_memory",
         "close_office_feedback_reminder",
         "get_office_feedback_promise_hint_stats"
       ],

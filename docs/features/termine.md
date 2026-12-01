@@ -93,7 +93,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `appointment-briefing-lifecycle` | `appointment-focus-templates` | Terminvorlagen: mandantenbezogen, übernehmbar und vor dem Speichern änderbar | logic | — |
 | `appointment-briefing-lifecycle` | `appointment-focus-templates-edit` | Terminvorlagen bearbeiten und umbenennen: gleiche Prüfung wie beim Anlegen | logic | — |
 | `appointment-briefing-lifecycle` | `appointment-feedback-drafts-memory` | Private Entwürfe, Zusage-Gedächtnis und eindeutige Personennamen | logic | — |
-| `appointment-briefing-lifecycle` | `office-debrief-memory-handoff` | Nachbereitung: Zusage und Erkenntnis ins Kontaktgedächtnis, ohne doppelte Aufgabe | logic | — |
+| `appointment-briefing-lifecycle` | `office-debrief-memory-handoff` | Nachbereitung und Abgeordneten-Dialog: Zusage und Erkenntnis ins Kontaktgedächtnis, ohne doppelte Aufgabe | logic | — |
 | `appointment-briefing-lifecycle` | `appointment-travel-weather-forecast` | Fahrtzeit-Schätzung mit Ausgangsort und Wetterprognose zum Termin | logic | — |
 | `appointment-briefing-lifecycle` | `appointment-focus-suggestions` | Vorschläge: eindeutige Quellen, keine Überschreibung | logic | — |
 | `appointment-briefing-lifecycle` | `appointment-dashboard-focus` | Termin-Fokus: Größe, Abfahrt und laufender Termin | logic | — |
@@ -670,7 +670,7 @@ Mandantenbezogene Vorlagen für die Angaben „Für den Abgeordneten“: Beitrag
 - Keine.
 
 ### `appointments.feedback-drafts` — Private Rückmeldungsentwürfe und verzahnte Nachbereitung
-Rückmeldungsentwürfe zum laufenden oder vergangenen Termin liegen privat pro Person in appointment_feedback_drafts (RLS nur Eigentümer, kein Admin- oder Bürozugriff) und werden über alle Geräte synchronisiert; lokal bleibt ein Puffer, der beim ersten Laden einmalig in die Datenbank übernommen wird. Erst „Ans Büro senden“ übermittelt den Text als Rückmeldung. Eine Zusage aus der Nachbereitung legt über create_briefing_follow_up_task eine Aufgabe an und kann im selben Schritt als Kontaktgedächtnis-Eintrag (role_note) mit Terminbezug gespeichert werden; Erkenntnisse tragen ebenfalls den Terminbezug. Nachbereitung und Erinnerungen nennen die erwartete Person ausdrücklich („Rückmeldung von …“), statt nur den Termin zu zeigen.
+Rückmeldungsentwürfe zum laufenden oder vergangenen Termin liegen privat pro Person in appointment_feedback_drafts (RLS nur Eigentümer, kein Admin- oder Bürozugriff) und werden über alle Geräte synchronisiert; lokal bleibt ein Puffer, der beim ersten Laden einmalig in die Datenbank übernommen wird. Erst „Ans Büro senden“ übermittelt den Text als Rückmeldung. Eine Zusage aus der Nachbereitung wird über save_appointment_debrief_memory als Aufgabe und Kontaktgedächtnis-Eintrag (role_note) mit Terminbezug in einer Transaktion gespeichert; schlägt der Eintrag fehl, entsteht auch keine Aufgabe, und ein erneuter Klick legt nichts doppelt an. Erkenntnisse tragen ebenfalls den Terminbezug. Nachbereitung und Erinnerungen nennen die erwartete Person ausdrücklich („Rückmeldung von …“), statt nur den Termin zu zeigen.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -683,11 +683,11 @@ Rückmeldungsentwürfe zum laufenden oder vergangenen Termin liegen privat pro P
 - **Services:** —
 - **Hooks:** `src/features/appointments/briefing/useOfficeFeedbackDrafts.ts`
 - **Edge Functions:** —
-- **Datenbankfunktionen:** —
+- **Datenbankfunktionen:** `save_appointment_debrief_memory`, `write_debrief_memory`, `create_briefing_follow_up_task`
 - **Tabellen:** `appointment_feedback_drafts`, `appointment_feedback`, `contact_briefing_memory`, `tasks`
 - **Abhängigkeiten:** `appointments.briefing`
 - **Selbsttests:** `appointment-briefing-lifecycle`
-- **Unit-Tests:** `src/features/appointments/briefing/feedbackDraftStore.test.ts`, `src/features/appointments/briefing/debriefActions.test.ts`, `src/features/appointments/briefing/officeDebriefInbox.test.ts`
+- **Unit-Tests:** `src/features/appointments/briefing/feedbackDraftStore.test.ts`, `src/features/appointments/briefing/debriefActions.test.ts`, `src/features/appointments/briefing/officeDebriefInbox.test.ts`, `src/features/appointments/briefing/DebriefQuickActions.preview.test.tsx`
 - **Integrationstests:** —
 - **Browser-Tests:** —
 - **Dokumentation:** —
@@ -697,9 +697,11 @@ Rückmeldungsentwürfe zum laufenden oder vergangenen Termin liegen privat pro P
 - src/features/appointments/briefing/feedbackDraftStore.ts
 - src/features/appointments/briefing/useOfficeFeedbackDrafts.ts
 - src/features/appointments/briefing/debriefActions.ts
+- src/features/appointments/briefing/officeDebriefHandoff.ts
 - src/features/appointments/briefing/officeDebriefInbox.ts
 - src/features/selftest/scenarios/appointment-briefing-lifecycle.ts
 - supabase/migrations/20261201010000_private_feedback_drafts.sql
+- supabase/migrations/20261201120000_debrief_memory_shared_core.sql
 
 **Bekannte Einschränkungen**
 
@@ -798,7 +800,7 @@ Sammelt Rückmeldungen aus dem Termin, zeigt offene Nachbereitungen und schließ
 - **Services:** `src/features/appointments/briefing/officeDebriefInbox.ts`, `src/features/appointments/briefing/officeFeedback.ts`, `src/features/appointments/briefing/officeFeedbackPromises.ts`, `src/features/appointments/briefing/officeFeedbackPromiseHintStats.ts`, `src/features/appointments/briefing/officeDebriefHandoff.ts`
 - **Hooks:** —
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `list_office_debriefs`, `update_office_debrief`, `save_office_debrief_memory`, `close_office_feedback_reminder`, `get_office_feedback_promise_hint_stats`
+- **Datenbankfunktionen:** `list_office_debriefs`, `update_office_debrief`, `save_office_debrief_memory`, `write_debrief_memory`, `close_office_feedback_reminder`, `get_office_feedback_promise_hint_stats`
 - **Tabellen:** `appointment_feedback`, `appointment_preparations`, `contact_briefing_memory`, `tasks`
 - **Abhängigkeiten:** `appointments.briefing`
 - **Selbsttests:** `appointment-lifecycle`, `appointment-briefing-lifecycle`

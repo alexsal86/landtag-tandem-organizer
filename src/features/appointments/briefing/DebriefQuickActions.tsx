@@ -6,7 +6,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useTenant } from "@/hooks/useTenant";
 import { notify } from "@/lib/notify";
-import { debriefTopic, promiseMemory, promiseTask } from "./debriefActions";
+import { debriefTopic, promiseTask } from "./debriefActions";
+import { promiseHandoff } from "./officeDebriefHandoff";
 
 interface Props { appointmentId: string; title: string; debrief: string; preparationId?: string | null }
 interface ContactOption { id: string; name: string }
@@ -47,28 +48,33 @@ export function DebriefQuickActions({ appointmentId, title, debrief, preparation
   const savePromise = async () => {
     const task = promiseTask(promise, contactName);
     if (!task) return;
+    // Mit Gedächtnis-Eintrag läuft alles über denselben atomaren Weg wie der Nachbereitungseingang:
+    // Aufgabe und Eintrag entstehen in einer Transaktion. Schlägt der Eintrag fehl, bleibt keine
+    // Aufgabe stehen, und ein erneuter Klick legt nichts doppelt an.
+    const handoff = rememberPromise && currentTenant
+      ? promiseHandoff({ promise, due, target: { appointmentId, contactId: contactId || null, contactName } })
+      : null;
     setBusy("promise");
+    if (handoff && currentTenant) {
+      const { error } = await supabase.rpc("save_appointment_debrief_memory", {
+        _tenant: currentTenant.id, _appointment_id: appointmentId, _contact_id: contactId,
+        _content: handoff._content, _task_title: handoff._task_title ?? undefined,
+        _task_description: handoff._task_description ?? undefined, _due: handoff._due ?? undefined,
+        _source_preparation_id: preparationId ?? undefined,
+      });
+      setBusy(null);
+      if (error) return notify.error("Zusage konnte nicht gespeichert werden.", {
+        description: `${error.message} – es wurde auch keine Aufgabe angelegt.`,
+      });
+      setPromise(""); setDue("");
+      return notify.success("Zusage als Aufgabe angelegt und beim Kontakt gemerkt.");
+    }
     const { error } = await supabase.rpc("create_briefing_follow_up_task", {
       _appointment_id: appointmentId, _title: task.title, _description: task.description,
       _due: due ? new Date(`${due}T12:00:00`).toISOString() : undefined, _priority: "high",
     });
-    if (error) {
-      setBusy(null);
-      return notify.error("Zusage konnte nicht gespeichert werden.");
-    }
-    const memory = promiseMemory(promise, due, contactName);
-    if (rememberPromise && contactId && memory && currentTenant && user) {
-      const { error: memoryError } = await supabase.from("contact_briefing_memory").insert({
-        tenant_id: currentTenant.id, contact_id: contactId, ...memory,
-        source_preparation_id: preparationId ?? null, source_appointment_id: appointmentId,
-        pinned_by: user.id,
-      });
-      setBusy(null);
-      if (memoryError) return notify.error("Aufgabe angelegt, aber nicht beim Kontakt gemerkt.");
-      setPromise(""); setDue("");
-      return notify.success("Zusage als Aufgabe angelegt und beim Kontakt gemerkt.");
-    }
     setBusy(null);
+    if (error) return notify.error("Zusage konnte nicht gespeichert werden.");
     setPromise(""); setDue("");
     notify.success("Zusage als Aufgabe angelegt – sie liegt jetzt bei dir.");
   };

@@ -567,7 +567,7 @@ export const appointmentBriefingLifecycleScenario: TestScenario = {
       },
     },
     {
-      id: "office-debrief-memory-handoff", label: "Nachbereitung: Zusage und Erkenntnis ins Kontaktgedächtnis, ohne doppelte Aufgabe", kind: "logic",
+      id: "office-debrief-memory-handoff", label: "Nachbereitung und Abgeordneten-Dialog: Zusage und Erkenntnis ins Kontaktgedächtnis, ohne doppelte Aufgabe", kind: "logic",
       run: async () => {
         const target = { appointmentId: "11111111-1111-4111-8111-111111111111", contactId: "22222222-2222-4222-8222-222222222222", contactName: "Bürgermeister Müller" };
         const promise = promiseHandoff({ promise: "Beim Ministerium nachhaken", due: "2026-12-04", target });
@@ -587,7 +587,7 @@ export const appointmentBriefingLifecycleScenario: TestScenario = {
           handoffBlockedReason(target) === null,
         ];
         return { ok: checks.every(Boolean), message: checks.every(Boolean)
-          ? "Zusage und Erkenntnis gehen mit Terminbezug ins Kontaktgedächtnis; die Zusage wird zur Aufgabe, externe Termine und fehlende Kontakte werden abgewiesen, und Aufgabe plus Eintrag entstehen nur gemeinsam."
+          ? "Zusage und Erkenntnis gehen mit Terminbezug ins Kontaktgedächtnis; die Zusage wird zur Aufgabe, externe Termine und fehlende Kontakte werden abgewiesen, und Aufgabe plus Eintrag entstehen für Nachbereitungseingang und Abgeordneten-Dialog nur gemeinsam."
           : "Handoff aus dem Nachbereitungseingang weicht von der Regel ab: Terminbezug, Kontakt oder Aufgabentext fehlen." };
       },
     },
