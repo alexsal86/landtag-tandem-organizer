@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { webcrypto } from "node:crypto";
-import { appendEntries, carryLines, collectCarryLines, completedArchiveDays, emptyDay, exportId, normalizeStore, removeLineFromDay, restoreLineToDay, sourcePath } from "../daySlipState";
+import { appendEntries, carryLines, collectCarryLines, completedArchiveDays, emptyDay, exportId, legacyExportId, normalizeStore, removeLineFromDay, restoreLineToDay, sourcePath } from "../daySlipState";
 import { extractLinesFromHtml, isRuleLine, stripHtml, toParagraphHtml, toRuleHtml, type DaySlipStore } from "../dayslipTypes";
 
 const day = (id: string, text = id) => ({ html: toParagraphHtml({ id, text }), plainText: text });
@@ -111,12 +111,16 @@ describe("Tageszettel state", () => {
     expect(result.day).toBe(exported);
   });
 
-  it("uses stable export primary keys scoped to account, day, line and destination", async () => {
+  it("uses stable export primary keys scoped to account, tenant, day, line and destination", async () => {
     Object.defineProperty(crypto, "subtle", { configurable: true, value: webcrypto.subtle });
-    const id = await exportId("user-1", "2026-11-04", "line", "task");
-    expect(await exportId("user-1", "2026-11-04", "line", "task")).toBe(id);
-    expect(await exportId("user-2", "2026-11-04", "line", "task")).not.toBe(id);
-    expect(await exportId("user-1", "2026-11-04", "line", "note")).not.toBe(id);
+    const id = await exportId("user-1", "tenant-1", "2026-11-04", "line", "task");
+    expect(await exportId("user-1", "tenant-1", "2026-11-04", "line", "task")).toBe(id);
+    expect(await exportId("user-2", "tenant-1", "2026-11-04", "line", "task")).not.toBe(id);
+    // Derselbe Tag, dieselbe Zeile, derselbe Benutzer: in zwei Büros zwei Ziele.
+    expect(await exportId("user-1", "tenant-2", "2026-11-04", "line", "task")).not.toBe(id);
+    expect(await exportId("user-1", "tenant-1", "2026-11-04", "line", "note")).not.toBe(id);
+    // Alt-Schlüssel bleiben auffindbar, sind aber nicht der neue Schlüssel.
+    expect(await legacyExportId("user-1", "2026-11-04", "line", "task")).not.toBe(id);
     expect(id).toMatch(/^[a-f0-9]{8}-[a-f0-9]{4}-5[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);
     expect(sourcePath({ type: "task", id: "task-1" })).toBe("/tasks?highlight=task-1");
     expect(sourcePath({ type: "note", id: "note-1" })).toBe("/notes?highlight=note-1");

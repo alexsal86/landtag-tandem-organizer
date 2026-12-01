@@ -800,7 +800,7 @@
       "id": "daily.briefing",
       "subarea": "Tagesbriefing",
       "name": "Tagesbriefing und Tageszettel",
-      "description": "Erzeugt Tagesbriefings und Tageszettel mit Terminen und Aufgaben, hält Lesebestätigungen fest und archiviert Tageszettel. Vergangene Zettel bleiben auch ohne Abschluss lesbar; Löschen ist rückgängig zu machen. Getippte Kürzel (+ Aufgabe, ~ Notiz, ? Entscheidung, @Person, >Fälligkeit) belegen die Zuordnung am Tagesende vor. Das Archiv ist durchsuchbar, per Datum anwählbar und zeigt je Zeile, ob sie erledigt, zugewiesen oder offen ist. Der Stimmungsverlauf der letzten 14 Tage klappt nach fünf Sekunden zu einer kleinen Box mit dem Durchschnitt links neben dem Tagesabschluss zusammen. Tagesvorlagen lassen sich je Wochentag fest zuordnen (Standard: Dienstag Plenartag, Donnerstag Ausschusstag) und werden nur an noch leeren, unbegonnenen Tagen einmalig automatisch eingefügt; die Vorlagenentscheidung wird für den Tag festgehalten, sodass auch ein später geleerter, bereits begonnener Zettel unverändert bleibt. Über „Heute zuerst“ übernommene Aufgaben behalten ihre Verknüpfung ohne doppelte Zeile. Beim Abhaken wird die Originalaufgabe als erledigt gespeichert und bleibt über den Link erreichbar. Die Erstellung des Tagesbriefings listet die Termine des gewählten Tages mit Ausfüllstand und fehlenden Angaben (Briefing-Auftrag, Zuordnung, Frist, Ort, Ansprechperson); unvollständige Termine stehen zuerst. Die Ausführlichkeit (kurz/lang) lässt sich dort direkt setzen, ein offenes oder begonnenes Briefing öffnet sich zum Ausfüllen. Mitarbeiter dürfen dafür die Briefing-Tiefe im eigenen Mandanten setzen; Vergabe und Freigabe bleiben Abgeordneten und Büroleitung vorbehalten.",
+      "description": "Erzeugt Tagesbriefings und Tageszettel mit Terminen und Aufgaben, hält Lesebestätigungen fest und archiviert Tageszettel. Vergangene Zettel bleiben auch ohne Abschluss lesbar; Löschen ist rückgängig zu machen. Getippte Kürzel (+ Aufgabe, ~ Notiz, ? Entscheidung, @Person, >Fälligkeit) belegen die Zuordnung am Tagesende vor. Das Archiv ist durchsuchbar, per Datum anwählbar und zeigt je Zeile, ob sie erledigt, zugewiesen oder offen ist. Der Stimmungsverlauf der letzten 14 Tage klappt nach fünf Sekunden zu einer kleinen Box mit dem Durchschnitt links neben dem Tagesabschluss zusammen. Tagesvorlagen lassen sich je Wochentag fest zuordnen (Standard: Dienstag Plenartag, Donnerstag Ausschusstag) und werden nur an noch leeren, unbegonnenen Tagen einmalig automatisch eingefügt; die Vorlagenentscheidung wird für den Tag festgehalten, sodass auch ein später geleerter, bereits begonnener Zettel unverändert bleibt. Über „Heute zuerst“ übernommene Aufgaben behalten ihre Verknüpfung ohne doppelte Zeile. Beim Abhaken wird die Originalaufgabe als erledigt gespeichert und bleibt über den Link erreichbar. Parallele Bearbeitung desselben Tages – zwei Tabs, Laptop und Telefon – verliert keine Zeile: Jeder Tag trägt eine Server-Revision (`day_slips.revision`), und `save_day_slip` schreibt nur auf genau der gelesenen Revision. Weicht sie ab, gibt der Server seinen aktuellen Stand zurück, und der Client führt beide Stände zeilenweise über die stabilen `data-line-id` zusammen: Zeilen, die nur eine Seite kennt, werden übernommen, Haken, Quell-Links, Erledigt-Zuordnungen und Tagesflags vereinigt. Ändern beide Seiten dieselbe Zeile, bleibt die lokale Fassung an der Zeile stehen und die fremde bleibt als eigene Kopie (`data-merge-copy`) sichtbar, statt still zu verschwinden. Danach lädt der Editor den vereinigten Stand neu, damit der nächste Tastendruck die fremden Zeilen nicht wieder überschreibt. Bleibt es nach drei Anläufen bei einem Konflikt, steht der Zettel sichtbar als Fehler und wird nicht still verworfen. Der Tageszettel ist durchgängig am Mandanten getrennt: eindeutige Zeile ist (`tenant_id`, `user_id`, `day_key`), Abfragen und RLS verlangen eine aktive Mitgliedschaft im Mandanten, und `save_day_slip` verweigert fremde Mandanten, bevor es eine Zeile anfasst. Beim Konto- oder Mandantenwechsel wird kein Zustand des vorherigen Büros weiterverwendet; wartende Tage bleiben im lokalen Cache des alten Büros und werden dort geschrieben. Export-Ziele leiten ihre ID aus Konto, Mandant, Tag, Zeile und Ziel ab; ein vor der Trennung abgeleiteter Schlüssel dient nur noch dem Wiederfinden eines bereits angelegten Ziels, nie dem Anlegen. Die Erstellung des Tagesbriefings listet die Termine des gewählten Tages mit Ausfüllstand und fehlenden Angaben (Briefing-Auftrag, Zuordnung, Frist, Ort, Ansprechperson); unvollständige Termine stehen zuerst. Die Ausführlichkeit (kurz/lang) lässt sich dort direkt setzen, ein offenes oder begonnenes Briefing öffnet sich zum Ausfüllen. Mitarbeiter dürfen dafür die Briefing-Tiefe im eigenen Mandanten setzen; Vergabe und Freigabe bleiben Abgeordneten und Büroleitung vorbehalten.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -815,6 +815,7 @@
         "src/components/dayslip/daySlipShorthand.ts",
         "src/components/dayslip/daySlipArchive.ts",
         "src/components/dayslip/daySlipState.ts",
+        "src/components/dayslip/daySlipMerge.ts",
         "src/components/dayslip/daySlipTaskCompletion.ts",
         "src/components/dayslip/hooks/useDaySlipStore.ts",
         "src/components/dayslip/__tests__/daySlipNavigation.test.ts",
@@ -848,6 +849,8 @@
         "src/components/dayslip/__tests__/daySlipState.test.ts",
         "src/components/dayslip/__tests__/DaySlipLexicalEditor.test.tsx",
         "src/components/dayslip/__tests__/daySlipLifecycle.test.tsx",
+        "src/components/dayslip/__tests__/daySlipMerge.test.ts",
+        "src/components/dayslip/__tests__/daySlipExport.test.ts",
         "src/features/selftest/scenarios/day-slip-lifecycle.test.ts",
         "src/features/selftest/scenarios/daily-briefing-lifecycle.test.ts",
         "src/features/briefings/appointmentBriefingReadiness.test.ts",
@@ -856,12 +859,15 @@
       "limitations": [
         "Frühere Tage sind schreibgeschützt; abgeschlossen werden kann nur der aktuelle Tag.",
         "Wochentag-Vorlage, Wochenplan und wiederkehrende Punkte werden als eine Startentscheidung einmal pro Tag getroffen: Vorlage und Wochenplan kommen nur in noch unbegonnene Zettel und auch nach späterem Leeren nicht nachträglich; Routinen höchstens einmal, auch auf einem bereits begonnenen Zettel. Die Entscheidung wird auch dann festgehalten, wenn nichts eingefügt wurde. Manuell gewählte Vorlagen ersetzen sie für den Tag. Fehlende Wochenplan-Zeilen eines bereits begonnenen Zettels zeigt der Zettel mit Anzahl und manueller Übernahme an, statt sie stillschweigend zu übergehen.",
-        "Kürzel belegen die Zuordnung nur vor; mehrdeutige Namen und unbekannte Fälligkeiten bleiben Text und werden in der Zuordnung geklärt."
+        "Kürzel belegen die Zuordnung nur vor; mehrdeutige Namen und unbekannte Fälligkeiten bleiben Text und werden in der Zuordnung geklärt.",
+        "Die Zusammenführung arbeitet auf Zeilen-IDs: Bearbeiten zwei Geräte dieselbe Zeile unterschiedlich, bleiben beide Fassungen sichtbar, statt automatisch eine zu verwerfen; ein solcher Widerspruch wird nicht stillschweigend aufgelöst.",
+        "Tageszettel-Zeilen ohne Mandant (Benutzer ohne Profil und ohne Mitgliedschaft) bleiben nach der Migration unverändert bestehen, sind über die RLS aber für niemanden mehr lesbar; sie werden nicht automatisch gelöscht."
       ],
       "rpcs": [
         "can_view_daily_briefing_receipt",
         "get_authored_daily_briefing_read_status",
         "validate_daily_briefing_date",
+        "save_day_slip",
         "set_appointment_briefing_depth"
       ],
       "tables": [

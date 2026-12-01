@@ -2,7 +2,10 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import type { TestScenario } from "../types";
 import { describeError } from "../verify";
-import { appendEntries, carryLines, collectCarryLines, completedArchiveDays, decideDayStart, missingDaySlipLines, normalizeStore, removeLineFromDay, restoreLineToDay, sourcePath } from "@/components/dayslip/daySlipState";
+import { appendEntries, carryLines, collectCarryLines, completedArchiveDays, decideDayStart, exportId, legacyExportId, missingDaySlipLines, normalizeStore, removeLineFromDay, restoreLineToDay, sourcePath } from "@/components/dayslip/daySlipState";
+import { mergeDaySlips } from "@/components/dayslip/daySlipMerge";
+import { reconcileDaySlip } from "@/components/dayslip/daySlipReconcile";
+import { daySlipCacheKey } from "@/components/dayslip/hooks/useDaySlipPersistence";
 import { createExportTarget } from "@/components/dayslip/daySlipExport";
 import { openLineCount, openPastDays, resolveDayView, shiftDayKey, snoozePresets } from "@/components/dayslip/daySlipNavigation";
 import { parseDaySlipLine } from "@/components/dayslip/daySlipShorthand";
@@ -20,7 +23,7 @@ export const daySlipLifecycleScenario: TestScenario = {
   description: "Schreibt einen Tageszettel mit verlinkten Zeilen (Notiz, Aufgabe, Vorgang, Entscheidung), lädt ihn neu, prüft Vorlagen-, Wochenplan- und Routinenentscheidung, die Übernahme auf den Folgetag und den Export ohne Dublette. Prüft zudem den Abschluss einer übernommenen Originalaufgabe.",
   touches: ["day_slips", "tasks", "quick_notes"],
   features: ["dayslip"],
-  checks: ["Speichern und erneutes Laden", "Link-Erhalt bei Übernahme", "Keine doppelte Übernahme", "Abschluss der verknüpften Originalaufgabe", "Wochentag-Vorlage, Wochenplan und Routinen entscheiden einmal pro Tag; nur leere Zettel erhalten Vorlage und Plan", "Archivierte Vorlagenentscheidung übersteht Speichern und Neuladen", "Export trifft dasselbe Ziel ohne Dublette (Aufgabe und Notiz)", "Schreiben in einen fremden Zettel wird verweigert, fremde Zettel bleiben unlesbar", "Stimmung übersteht Speichern und Neuladen", "Archiv trennt abgeschlossene und offene Tage nach dem Neuladen", "Frühere Tage ohne Abschluss bleiben lesbar", "Snooze-Vorschläge ohne doppeltes Ziel", "Löschen mit Rückgängig", "Getippte Kürzel ohne Automatik", "Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn"],
+  checks: ["Speichern und erneutes Laden", "Fremder Mandant wird beim Speichern abgewiesen", "Export-Ziele und lokaler Cache sind je Mandant getrennt", "Parallele Bearbeitung wird zeilenweise zusammengeführt", "Zustandsabgleich verknüpfter Zeilen (erledigt, wieder geöffnet, Frist, gelöscht)", "Link-Erhalt bei Übernahme", "Keine doppelte Übernahme", "Abschluss der verknüpften Originalaufgabe", "Wochentag-Vorlage, Wochenplan und Routinen entscheiden einmal pro Tag; nur leere Zettel erhalten Vorlage und Plan", "Archivierte Vorlagenentscheidung übersteht Speichern und Neuladen", "Export trifft dasselbe Ziel ohne Dublette (Aufgabe und Notiz)", "Schreiben in einen fremden Zettel wird verweigert, fremde Zettel bleiben unlesbar", "Stimmung übersteht Speichern und Neuladen", "Archiv trennt abgeschlossene und offene Tage nach dem Neuladen", "Frühere Tage ohne Abschluss bleiben lesbar", "Snooze-Vorschläge ohne doppeltes Ziel", "Löschen mit Rückgängig", "Getippte Kürzel ohne Automatik", "Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn"],
   limitations: [
     "Der Abschluss prüft die gespeicherte Originalaufgabe. Die Bedienung im Browser wird dabei nicht geprüft.",
     "Kürzel belegen die Zuordnung nur vor; erstellt wird erst mit dem Abschluss, und Mehrdeutiges bleibt Text.",
@@ -87,6 +90,72 @@ export const daySlipLifecycleScenario: TestScenario = {
       },
     },
     {
+      id: "foreign-tenant-blocked", label: "Schreiben in einen fremden Mandanten wird serverseitig verweigert",
+      run: async (ctx) => {
+        const foreignTenant = crypto.randomUUID();
+        const { error } = await supabase.rpc("save_day_slip", {
+          p_day_key: testDay(ctx.runId, 7),
+          p_data: { html: "", plainText: "" } as unknown as Json,
+          p_base_revision: null,
+          p_tenant_id: foreignTenant,
+        });
+        if (!error) return { ok: false, message: "Der fremde Mandant wurde angenommen." };
+        return error.code === "42501"
+          ? { ok: true, message: "Fremder Mandant abgewiesen (42501)." }
+          : { ok: false, message: `Unerwarteter Fehler statt Zugriffsverweigerung: ${describeError(error)}`, details: { code: error.code } };
+      },
+    },
+    {
+      id: "tenant-scoped-ids", label: "Export-Schlüssel und lokaler Cache sind am Mandanten getrennt", kind: "logic",
+      run: async () => {
+        const shared = ["user-a", "2026-11-04", "line", "task"] as const;
+        const firstOffice = await exportId(shared[0], "tenant-a", shared[1], shared[2], shared[3]);
+        const secondOffice = await exportId(shared[0], "tenant-b", shared[1], shared[2], shared[3]);
+        const checks = {
+          gleicherTagZweiBueroZweiZiele: firstOffice !== secondOffice,
+          stabilInnerhalbDesBuero: firstOffice === await exportId("user-a", "tenant-a", "2026-11-04", "line", "task"),
+          altSchluesselBleibtAuffindbar: await legacyExportId("user-a", "2026-11-04", "line", "task") !== firstOffice,
+          cacheProBuero: daySlipCacheKey("user-a", "tenant-a") !== daySlipCacheKey("user-a", "tenant-b"),
+        };
+        const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        return failed.length
+          ? { ok: false, message: `Fehler: ${failed.join(", ")}`, details: checks }
+          : { ok: true, message: "Derselbe Tag in zwei Büros ergibt getrennte Ziele und getrennte lokale Kopien.", details: checks };
+      },
+    },
+    {
+      id: "merge-parallel-edits", label: "Parallele Änderungen werden über die Zeilen-IDs zusammengeführt", kind: "logic",
+      run: async () => {
+        const local: DaySlipDayData = {
+          html: toParagraphHtml({ id: "geteilt", text: "Büro" })
+            + toParagraphHtml({ id: "nur-lokal", text: "im Büro ergänzt" })
+            + toParagraphHtml({ id: "streit", text: "Fassung Büro" }),
+          plainText: "Büro\nim Büro ergänzt\nFassung Büro",
+          struckLineIds: ["nur-lokal"],
+        };
+        const remote: DaySlipDayData = {
+          html: toParagraphHtml({ id: "geteilt", text: "Büro" })
+            + toParagraphHtml({ id: "nur-remote", text: "von unterwegs" })
+            + toParagraphHtml({ id: "streit", text: "Fassung unterwegs" }),
+          plainText: "Büro\nvon unterwegs\nFassung unterwegs",
+        };
+        const { day, stats } = mergeDaySlips(local, remote);
+        const texts = extractLinesFromHtml(day.html).map(line => line.text);
+        const checks = {
+          beideGeraeteErhalten: ["im Büro ergänzt", "von unterwegs"].every(text => texts.includes(text)),
+          streitfallBeideFassungen: texts.includes("Fassung Büro") && texts.includes("Fassung unterwegs"),
+          keineDublette: texts.filter(text => text === "Büro").length === 1,
+          hakenErhalten: (day.struckLineIds ?? []).includes("nur-lokal"),
+          editorKopieVerworfen: day.nodes === undefined,
+          konfliktGezaehlt: stats.conflicts === 1,
+        };
+        const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        return failed.length
+          ? { ok: false, message: `Fehler: ${failed.join(", ")}`, details: checks }
+          : { ok: true, message: "Beide Geräte behalten ihre Zeilen; derselbe Text bleibt an der Zeile, die fremde Fassung steht als Kopie daneben.", details: checks };
+      },
+    },
+    {
       id: "template-flag-persisted", label: "Vorlagenentscheidung bleibt nach Speichern und Neuladen erhalten",
       run: async (ctx) => {
         const DAY3 = testDay(ctx.runId, 2);
@@ -108,6 +177,40 @@ export const daySlipLifecycleScenario: TestScenario = {
         return failed.length
           ? { ok: false, message: `Fehler: ${failed.join(", ")}`, details: checks }
           : { ok: true, message: "Gespeicherte Vorlagenentscheidung bleibt nach dem Neuladen erhalten; der geleerte Zettel bekommt keine Vorlage.", details: checks };
+      },
+    },
+    {
+      id: "link-state-reconcile", label: "Verknüpfte Zeilen folgen Erledigung, Wiedereröffnung, Frist und Löschung", kind: "logic",
+      run: async () => {
+        const key = "2026-12-01";
+        const linked = (source: DaySlipSource, text: string): DaySlipDayData =>
+          appendEntries({ html: "", plainText: "", struckLineIds: [] }, [{ id: "zeile", text, source }]);
+        const states = (...items: Array<{ type: DaySlipSource["type"]; id: string; state: "open" | "done" | "deleted"; nextActionLabel?: string | null; dueDay?: string | null }>) =>
+          new Map(items.map(item => [`${item.type}:${item.id}`, item]));
+        const done = reconcileDaySlip(linked({ type: "task", id: "t1" }, "Anrufen"), states({ type: "task", id: "t1", state: "done" }), key);
+        const reopened = reconcileDaySlip(done.day, states({ type: "task", id: "t1", state: "open" }), key);
+        const manual = reconcileDaySlip({ ...done.day, linkSyncedDone: undefined }, states({ type: "task", id: "t1", state: "open" }), key);
+        const deleted = reconcileDaySlip(linked({ type: "note", id: "n1" }, "📝 Notiz"), states({ type: "note", id: "n1", state: "deleted" }), key);
+        const reminder = linked({ type: "task", id: "t2", reminderDay: key, reminderText: "📋 Frist" }, "📋 Frist");
+        const moved = reconcileDaySlip(reminder, states({ type: "task", id: "t2", state: "open", dueDay: "2026-12-02" }), key);
+        const carried = reconcileDaySlip(reminder, states({ type: "task", id: "t2", state: "open", dueDay: "2026-12-05" }), "2026-12-02");
+        const step = linked({ type: "case", id: "c1", nextActionLabel: "Alter Schritt" }, "📁 Vorgang");
+        const relabeled = reconcileDaySlip(step, states({ type: "case", id: "c1", state: "open", nextActionLabel: "Neuer Schritt" }), key);
+        const checks = {
+          erledigtHaktAb: done.changes.checked.includes("zeile") && done.day.struckLineIds?.includes("zeile") === true,
+          wiedereroeffnetNimmtZurueck: reopened.changes.reopened.includes("zeile") && (reopened.day.struckLineIds ?? []).length === 0,
+          handhakenBleibt: !manual.changed,
+          geloeschtLoestVerknuepfungUndBehaeltText: deleted.changes.unlinked.includes("zeile")
+            && !deleted.day.sources?.zeile && deleted.day.html.includes("📝 Notiz"),
+          fristWechselEntferntErinnerung: moved.changes.removed.includes("zeile") && moved.day.html === "",
+          uebernommeneErinnerungBleibt: !carried.changed,
+          fremderSchrittWirdGeloest: relabeled.changes.relabeled.includes("zeile")
+            && !relabeled.day.html.includes("data-source-label") && relabeled.day.html.includes('data-source-id="c1"'),
+        };
+        const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        return failed.length
+          ? { ok: false, message: `Zustandsabgleich weicht ab: ${failed.join(", ")}.`, details: checks }
+          : { ok: true, message: "Erledigung hakt ab, Wiedereröffnung nimmt nur automatische Häkchen zurück, Löschung löst die Verknüpfung, Fristwechsel räumt nur die eigene Erinnerung, ein fremder Schritt wird gelöst.", details: checks };
       },
     },
     {

@@ -291,8 +291,22 @@ export function sourcePath(source: DaySlipSource): string {
 }
 
 /** Same source and destination always use the same primary key, including retries after a lost response. */
-export async function exportId(userId: string, dayKey: string, lineId: string, target: string): Promise<string> {
-  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(["dayslip-v3", userId, dayKey, lineId, target]))));
+/**
+ * Export primary keys are scoped to account, tenant, day, line and destination. The tenant
+ * belongs in the key: the same line on the same day in two offices is two different records,
+ * and without it the second office would find and reuse the first office's task.
+ */
+export async function exportId(userId: string, tenantId: string, dayKey: string, lineId: string, target: string): Promise<string> {
+  return derivedExportId("dayslip-v4", [userId, tenantId, dayKey, lineId, target]);
+}
+
+/** Keys derived before tenant separation; only used to find an already committed target, never to create one. */
+export async function legacyExportId(userId: string, dayKey: string, lineId: string, target: string): Promise<string> {
+  return derivedExportId("dayslip-v3", [userId, dayKey, lineId, target]);
+}
+
+async function derivedExportId(version: string, parts: string[]): Promise<string> {
+  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([version, ...parts]))));
   bytes[6] = (bytes[6] & 0x0f) | 0x50;
   bytes[8] = (bytes[8] & 0x3f) | 0x80;
   const hex = Array.from(bytes.slice(0, 16), b => b.toString(16).padStart(2, "0")).join("");

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { supabase } from "@/integrations/supabase/client";
 import { CORE_TASK_STATUS_KEYS } from "@/components/tasks/types";
 import { createExportTarget } from "../daySlipExport";
+import { legacyExportId } from "../daySlipState";
 import type { createBackend } from "./backend";
 
 vi.mock("@/integrations/supabase/client", async () => {
@@ -32,5 +33,28 @@ describe("Tageszettel-Export in eine Aufgabe", () => {
     expect(write).toBeTruthy();
     expect(CORE_TASK_STATUS_KEYS).toContain(write?.rows[0]?.status);
     expect(write?.rows[0]?.status).toBe("todo");
+  });
+
+  it("legt dasselbe Ziel in zwei Mandanten getrennt an und findet es dort wieder", async () => {
+    const input = { userId: "user-a", dayKey: "2026-11-27", lineId: "line-1", text: "Rückruf", target: "task" as const };
+    const first = await createExportTarget({ ...input, tenantId: "tenant-a" });
+    const second = await createExportTarget({ ...input, tenantId: "tenant-b" });
+
+    expect(second).not.toBe(first);
+    expect(db.tables.get("tasks")).toHaveLength(2);
+    expect(db.tables.get("tasks")!.map(row => row.tenant_id)).toEqual(["tenant-a", "tenant-b"]);
+
+    // Ein Wiederholungslauf findet das eigene Ziel und nie das des anderen Büros.
+    expect(await createExportTarget({ ...input, tenantId: "tenant-b" })).toBe(second);
+    expect(db.tables.get("tasks")).toHaveLength(2);
+  });
+
+  it("findet ein Ziel, das noch unter dem alten, mandantenlosen Schlüssel liegt", async () => {
+    const input = { userId: "user-a", tenantId: "tenant", dayKey: "2026-11-27", lineId: "line-1", text: "Rückruf", target: "task" as const };
+    const legacy = await legacyExportId("user-a", "2026-11-27", "line-1", "task");
+    db.tables.set("tasks", [{ id: legacy, user_id: "user-a", tenant_id: "tenant", title: "Rückruf", status: "todo" }]);
+
+    expect(await createExportTarget(input)).toBe(legacy);
+    expect(db.tables.get("tasks")).toHaveLength(1);
   });
 });

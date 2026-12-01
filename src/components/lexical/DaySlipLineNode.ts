@@ -25,7 +25,16 @@ export type SerializedDaySlipLineNode = Spread<
   SerializedParagraphNode
 >;
 
-export type DaySlipLineSource = { type: "task" | "note" | "case" | "decision"; id: string; nextActionLabel?: string; completeTask?: boolean };
+export type DaySlipLineSource = {
+  type: "task" | "note" | "case" | "decision";
+  id: string;
+  nextActionLabel?: string;
+  completeTask?: boolean;
+  /** Tag, für den die Zeile als Fristerinnerung erzeugt wurde; nur solche Zeilen räumt der Abgleich weg. */
+  reminderDay?: string;
+  /** Erzeugter Zeilentext einer Fristerinnerung; eine bearbeitete Zeile wird nie entfernt. */
+  reminderText?: string;
+};
 const SOURCE_TYPES = ["task", "note", "case", "decision"];
 
 /** Reads a line's object link from DOM attributes (legacy data-linked-task-id counts as task). */
@@ -36,6 +45,8 @@ export function readSourceFromDataset(ds: DOMStringMap): DaySlipLineSource | und
       id: ds.sourceId,
       ...(ds.sourceLabel ? { nextActionLabel: ds.sourceLabel } : {}),
       ...(ds.sourceType === "task" && ds.completeTask === "true" ? { completeTask: true } : {}),
+      ...(ds.reminderDay ? { reminderDay: ds.reminderDay } : {}),
+      ...(ds.reminderText ? { reminderText: ds.reminderText } : {}),
     };
   }
   return ds.linkedTaskId ? { type: "task", id: ds.linkedTaskId } : undefined;
@@ -43,10 +54,13 @@ export function readSourceFromDataset(ds: DOMStringMap): DaySlipLineSource | und
 
 export function writeSourceToDataset(ds: DOMStringMap, source: DaySlipLineSource | undefined): void {
   delete ds.linkedTaskId; delete ds.sourceType; delete ds.sourceId; delete ds.sourceLabel; delete ds.completeTask;
+  delete ds.reminderDay; delete ds.reminderText;
   if (!source) return;
   ds.sourceType = source.type; ds.sourceId = source.id;
   if (source.nextActionLabel) ds.sourceLabel = source.nextActionLabel;
   if (source.completeTask) ds.completeTask = "true";
+  if (source.reminderDay) ds.reminderDay = source.reminderDay;
+  if (source.reminderText) ds.reminderText = source.reminderText;
 }
 
 /** undefined keeps legacy lines legacy until the day is written again. */

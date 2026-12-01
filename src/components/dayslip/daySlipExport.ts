@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { exportId } from "./daySlipState";
+import { exportId, legacyExportId } from "./daySlipState";
 import type { DaySlipSource, TaskOptions } from "./dayslipTypes";
 
 export type ExportTarget = "note" | "task" | "decision";
@@ -22,21 +22,29 @@ export type ExportTargetInput = {
 
 /**
  * Creates the destination for one day-slip line, or returns the existing one.
- * The primary key is derived from account, day, line and target, so a retry after a lost
- * response finds the committed record instead of creating a second one.
+ * The primary key is derived from account, tenant, day, line and target, so a retry after a
+ * lost response finds the committed record instead of creating a second one. Der Lookup ist
+ * zusätzlich am Mandanten gefiltert: eine ID aus einem anderen Büro darf nie als Ziel gelten.
  */
 export async function createExportTarget(input: ExportTargetInput): Promise<string> {
   const { userId, tenantId, dayKey, lineId, text, target, taskOptions, existingSource } = input;
   if (existingSource?.type === target) return existingSource.id;
-  const id = input.entityId ?? await exportId(userId, dayKey, lineId, target);
-  const find = () => target === "task"
-    ? supabase.from("tasks").select("id").eq("id", id).eq("user_id", userId).maybeSingle()
+  const id = input.entityId ?? await exportId(userId, tenantId, dayKey, lineId, target);
+  // Vor der Mandanten-Trennung abgeleitete Schlüssel weiter finden, aber nie neu anlegen.
+  const previousId = input.entityId ? null : await legacyExportId(userId, dayKey, lineId, target);
+  const find = (candidate: string) => target === "task"
+    ? supabase.from("tasks").select("id").eq("id", candidate).eq("user_id", userId).eq("tenant_id", tenantId).maybeSingle()
     : target === "note"
-      ? supabase.from("quick_notes").select("id").eq("id", id).eq("user_id", userId).maybeSingle()
-      : supabase.from("task_decisions").select("id").eq("id", id).eq("created_by", userId).maybeSingle();
-  const found = await find();
+      ? supabase.from("quick_notes").select("id").eq("id", candidate).eq("user_id", userId).eq("tenant_id", tenantId).maybeSingle()
+      : supabase.from("task_decisions").select("id").eq("id", candidate).eq("created_by", userId).eq("tenant_id", tenantId).maybeSingle();
+  const found = await find(id);
   if (found.error) throw found.error;
   if (found.data) return id;
+  if (previousId && previousId !== id) {
+    const previous = await find(previousId);
+    if (previous.error) throw previous.error;
+    if (previous.data) return previousId;
+  }
   const title = text.replace(/^!{1,2}\s*/, "").trim();
   if (!title) throw new Error("Der Eintrag benötigt einen Titel.");
   const description = `Aus Tageszettel (${dayKey})`;
@@ -48,7 +56,7 @@ export async function createExportTarget(input: ExportTargetInput): Promise<stri
   if (response.error) {
     // Concurrent creation or a response lost on a previous attempt: verify the exact destination.
     if (response.error.code !== "23505") throw response.error;
-    const concurrent = await find();
+    const concurrent = await find(id);
     if (concurrent.error || !concurrent.data) throw response.error;
   }
   return id;

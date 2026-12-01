@@ -4338,6 +4338,7 @@ export type Database = {
           data: NonNullable<Json>
           day_key: string
           id: string
+          revision: number
           tenant_id: string | null
           updated_at: string
           user_id: string
@@ -4347,6 +4348,7 @@ export type Database = {
           data?: NonNullable<Json>
           day_key: string
           id?: string
+          revision?: number
           tenant_id?: string | null
           updated_at?: string
           user_id: string
@@ -4355,6 +4357,7 @@ export type Database = {
           data?: NonNullable<Json>
           day_key?: string
           id?: string
+          revision?: number
           tenant_id?: string | null
           updated_at?: string
           user_id?: string
@@ -23315,6 +23318,15 @@ export type Database = {
       }
       run_quick_note_retention: {
         Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      save_day_slip: {
+        Args: {
+          p_base_revision: number | null
+          p_data: Json
+          p_day_key: string
+          p_tenant_id: string
+        }
         Returns: Json
       }
       save_employee_hr_gdpr_declaration: {

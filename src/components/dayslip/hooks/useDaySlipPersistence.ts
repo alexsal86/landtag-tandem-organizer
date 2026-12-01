@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { DEFAULT_DAY_TEMPLATES, DEFAULT_WEEKDAY_TEMPLATES, STORAGE_KEY, normalizeDayTemplates, normalizeWeekdayTemplates, type DaySlipSettings, type DaySlipStore } from "../dayslipTypes";
 import { normalizeStore } from "../daySlipState";
+import { mergeDaySlips } from "../daySlipMerge";
 import { registerLocalFlush } from "@/features/privacy/localSync";
 import { localWritesAllowed } from "@/features/privacy/localWriteLock";
 import { syncWriteAllowedNow, trackLocalSync } from "@/features/privacy/syncSessionState";
@@ -14,6 +15,15 @@ interface Cache {
   dirtyDays: string[];
   settingsDirty: boolean;
 }
+/** Nach einem Konflikt wird zusammengeführt und erneut geschrieben; drei Anläufe reichen für jedes realistische Maß an Parallelität. */
+const MAX_MERGE_ATTEMPTS = 3;
+
+interface SaveResult {
+  status?: string;
+  revision?: number;
+  data?: unknown;
+}
+
 const defaultSettings = (): DaySlipSettings => ({ recurringItems: [], dayTemplates: DEFAULT_DAY_TEMPLATES, weekdayTemplates: { ...DEFAULT_WEEKDAY_TEMPLATES }, weekPlan: null });
 export const daySlipCacheKey = (userId: string, tenantId: string) => `${STORAGE_KEY}:${userId}:${tenantId}`;
 
@@ -51,10 +61,17 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
   const [saveError, setSaveError] = useState<string | null>(null);
   const active = useRef(true);
   const loading = useRef<Promise<void> | null>(null);
+  // Ein Ladevorgang des vorherigen Kontos oder Mandanten darf keinen Zustand mehr übernehmen.
+  const loadToken = useRef(0);
   const saving = useRef<Promise<boolean> | null>(null);
   const savingAbort = useRef<AbortController | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const retryCount = useRef(0);
+  // Konto und Mandant, unter denen der aktuelle Zustand geladen wurde.
+  const cacheKeyRef = useRef(cacheKey);
+  // Serverstand je Tag: Grundlage für den nächsten Schreibvorgang.
+  const revisions = useRef(new Map<string, number>());
+  const [mergeVersion, setMergeVersion] = useState(0);
 
   const cache = useCallback(() => {
     // Während einer Abmeldung entsteht keine neue Tageszettel-Kopie.
@@ -66,6 +83,41 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
     setSaveStatus("error");
     setSaveError(error && typeof error === "object" && "message" in error ? String(error.message) : String(error));
   }, []);
+
+  const saveDay = useCallback(async (key: string, signal: AbortSignal): Promise<boolean> => {
+    for (let attempt = 0; attempt < MAX_MERGE_ATTEMPTS; attempt += 1) {
+      // Wurde inzwischen das Konto oder der Mandant gewechselt, gehört dieser Tag nicht mehr
+      // hierher: er bleibt im lokalen Cache des alten Büros und wird dort beim nächsten
+      // Öffnen geschrieben, statt in den neuen Mandanten zu rutschen.
+      if (cacheKeyRef.current !== cacheKey) return false;
+      const base = revisions.current.get(key) ?? null;
+      // Das Signal bricht die Anfrage selbst ab, nicht nur das Warten.
+      const { data, error } = await supabase.rpc("save_day_slip", {
+        p_day_key: key,
+        p_data: storeRef.current[key] as unknown as Json,
+        p_base_revision: base,
+        p_tenant_id: tenantId,
+      }).abortSignal(signal);
+      if (error) throw error;
+      const result = (data ?? {}) as SaveResult;
+      if (result.status === "saved") {
+        revisions.current.set(key, Number(result.revision ?? base ?? 0));
+        return true;
+      }
+      if (result.status !== "conflict") throw new Error("Tageszettel konnte nicht gespeichert werden.");
+      // Ein anderes Gerät war schneller: dessen Stand übernehmen, zeilenweise mit dem
+      // lokalen zusammenführen und auf der neuen Revision erneut schreiben.
+      const remote = result.data ? normalizeStore({ [key]: result.data })[key] : undefined;
+      const local = storeRef.current[key];
+      const merged = remote ? mergeDaySlips(local, remote).day : local;
+      storeRef.current = { ...storeRef.current, [key]: merged };
+      if (active.current) renderStore(storeRef.current);
+      revisions.current.set(key, Number(result.revision ?? 0));
+      setMergeVersion(version => version + 1);
+      cache();
+    }
+    throw new Error("Der Tageszettel wurde parallel zu oft geändert. Bitte erneut speichern.");
+  }, [cache, cacheKey, tenantId]);
 
   const flush = useCallback((signal?: AbortSignal): Promise<boolean> => {
     if (saving.current) {
@@ -99,17 +151,20 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
           // Vor jedem weiteren Schreibvorgang: abgebrochen, gesperrt oder anderes Konto?
           if (!syncWriteAllowedNow(userId, abortSignal)) return false;
           const versions = new Map(dirty.current);
-          const rows = [...versions.keys()].filter(key => storeRef.current[key]).map(key => ({ user_id: userId, tenant_id: tenantId, day_key: key, data: storeRef.current[key] as unknown as Json, updated_at: new Date().toISOString() }));
-          if (rows.length) {
-            // Das Signal bricht die Anfrage selbst ab, nicht nur das Warten.
-            const { error } = await supabase.from("day_slips").upsert(rows, { onConflict: "user_id,day_key" }).abortSignal(abortSignal);
-            if (error) throw error;
+          const keys = [...versions.keys()].filter(key => storeRef.current[key]);
+          let allSaved = true;
+          for (const key of keys) {
+            if (!syncWriteAllowedNow(userId, abortSignal)) return false;
+            if (!await saveDay(key, abortSignal)) { allSaved = false; break; }
           }
+          // Ein Tag ohne Serverbestätigung bleibt in der Warteschlange und der Lauf meldet
+          // "nicht übertragen" – sonst meldet die Abmeldung Erfolg für Daten, die noch hier liegen.
+          if (!allSaved) return false;
           if (!syncWriteAllowedNow(userId, abortSignal)) return false;
           versions.forEach((version, key) => { if (dirty.current.get(key) === version) dirty.current.delete(key); });
           const preferenceVersion = settingsVersion.current;
           if (preferenceVersion) {
-            const { error } = await supabase.from("user_preferences").upsert({ user_id: userId, tenant_id: tenantId, key: "dayslip_settings_v3", value: settingsRef.current as unknown as Json, updated_at: new Date().toISOString() }, { onConflict: "user_id,tenant_id,key" }).abortSignal(abortSignal);
+            const { error } = await supabase.from("user_preferences").upsert({ user_id: userId, tenant_id: tenantId, key: "dayslip_settings_v3", value: settingsRef.current as unknown as NonNullable<Json>, updated_at: new Date().toISOString() }, { onConflict: "user_id,tenant_id,key" }).abortSignal(abortSignal);
             if (error) throw error;
             if (settingsVersion.current === preferenceVersion) settingsVersion.current = 0;
           }
@@ -131,7 +186,7 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
     };
     saving.current = run();
     return saving.current;
-  }, [cache, reportError, userId, tenantId]);
+  }, [cache, reportError, userId, tenantId, saveDay]);
 
   const schedule = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
@@ -165,17 +220,20 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
 
   const load = useCallback((): Promise<void> => {
     if (loading.current) return loading.current;
+    const token = loadToken.current;
     const run = async () => {
       try {
         setSaveStatus("loading"); setSaveError(null);
         const [days, preferences] = await Promise.all([
-          supabase.from("day_slips").select("day_key, data").eq("user_id", userId),
+          supabase.from("day_slips").select("day_key, data, revision").eq("user_id", userId).eq("tenant_id", tenantId),
           supabase.from("user_preferences").select("key, value").eq("user_id", userId).eq("tenant_id", tenantId).in("key", ["dayslip_settings_v3", "dayslip_recurring", "dayslip_day_templates", "dayslip_week_plan"]),
         ]);
-        if (!active.current) return;
+        // Nach einem Wechsel gehört diese Antwort zu einem anderen Büro: verwerfen.
+        if (!active.current || token !== loadToken.current) return;
         if (days.error) throw days.error;
         if (preferences.error) throw preferences.error;
         const db = normalizeStore(Object.fromEntries((days.data ?? []).map(row => [row.day_key, row.data])));
+        revisions.current = new Map((days.data ?? []).map(row => [row.day_key, Number(row.revision ?? 0)]));
         // A dirty local day is newer than the last acknowledged DB write. Never replace it on reload.
         const merged = { ...storeRef.current, ...db };
         dirty.current.forEach((_, key) => { if (storeRef.current[key]) merged[key] = storeRef.current[key]; });
@@ -203,7 +261,7 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
         cache();
         setSaveStatus(dirty.current.size || settingsVersion.current ? "saving" : "saved");
       } catch (error) { reportError(error); }
-      finally { loading.current = null; }
+      finally { if (token === loadToken.current) loading.current = null; }
     };
     loading.current = run();
     return loading.current;
@@ -211,6 +269,25 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
 
   useEffect(() => {
     active.current = true;
+    if (cacheKeyRef.current !== cacheKey) {
+      // Kontowechsel oder Mandantenwechsel: Der Zustand des vorherigen Büros wird nicht
+      // weiterverwendet. Der Aufräumlauf des vorherigen Effekts hat seine wartenden Tage
+      // bereits unter dem alten Konto und Mandanten geschrieben.
+      cacheKeyRef.current = cacheKey;
+      loadToken.current += 1;
+      loading.current = null;
+      const next = readCache(cacheKey);
+      storeRef.current = next.store;
+      settingsRef.current = next.settings;
+      renderStore(next.store);
+      renderSettings(next.settings);
+      dirty.current = new Map(next.dirtyDays.map(key => [key, 1]));
+      settingsVersion.current = next.settingsDirty ? 1 : 0;
+      revisions.current = new Map();
+      readyRef.current = false;
+      setReady(false);
+      setMergeVersion(0);
+    }
     void load();
     return () => {
       active.current = false;
@@ -218,7 +295,7 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
       // Queue has already been written synchronously to this account's local cache.
       void flush();
     };
-  }, [load, flush]);
+  }, [load, flush, cacheKey]);
 
   useEffect(() => {
     if (ready && (dirty.current.size || settingsVersion.current)) schedule();
@@ -246,7 +323,9 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
   useEffect(() => registerLocalFlush({
     id: `day-slip:${userId}:${tenantId}`,
     label: "Tageszettel",
-    flush: async signal => { await flush(signal); },
+    // Das Ergebnis muss durchgereicht werden: `false` heißt "nicht übertragen" und
+    // darf bei der Abmeldung nicht als Erfolg erscheinen.
+    flush: signal => flush(signal),
   }), [userId, tenantId, flush]);
-  return { store, storeRef, setStore, settings, setSettings, ready, saveStatus, saveError, flush, retrySave };
+  return { store, storeRef, setStore, settings, setSettings, ready, saveStatus, saveError, flush, retrySave, mergeVersion };
 }

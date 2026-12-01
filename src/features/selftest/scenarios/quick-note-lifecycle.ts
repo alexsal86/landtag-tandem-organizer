@@ -977,6 +977,10 @@ export const quickNoteLifecycleScenario: TestScenario = {
         const bounded = await flushLocalChanges({ budgetMs: 30 });
         const syncElapsed = Date.now() - syncStarted;
         unregisterHang(); unregisterOk();
+        // 2b. Ein Flush, der `false` zurückgibt, hat nichts übertragen und darf nicht als Erfolg gelten.
+        const unregisterFalse = registerLocalFlush({ id: "selftest-false", label: "Tageszettel", flush: async () => false });
+        const refused = await flushLocalChanges({ budgetMs: 200 });
+        unregisterFalse();
         // 3. Reihenfolge: Matrix awaited trennen, löschen, prüfen, Sitzung beenden.
         const calls: string[] = [];
         const ordered = await performSignOut({
@@ -1012,6 +1016,8 @@ export const quickNoteLifecycleScenario: TestScenario = {
           boundedSync: bounded.outcomes.some(outcome => outcome.id === "selftest-hang" && outcome.status === "timeout")
             && bounded.outcomes.some(outcome => outcome.id === "selftest-ok" && outcome.status === "synced")
             && syncElapsed < 1500,
+          falseFlushIsNotSuccess: refused.outcomes.find(outcome => outcome.id === "selftest-false")?.status === "failed"
+            && !refused.note.includes("wurden vor der Abmeldung übertragen"),
           orderMatrixPurgeSession: calls.join(",") === "matrix,purge,session",
           sessionAlwaysEnds: callsOnFailure.join(",") === "matrix,session"
             && failed.sessionEnded && failed.problems.join(" ").includes("Speicher blockiert"),

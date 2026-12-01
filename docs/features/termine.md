@@ -63,7 +63,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `appointment-lifecycle` | Termin-Lifecycle (Kalender + Briefing + Feedback) | 3 | 0 | — |
 | `appointment-request-lifecycle` | Terminanfragen-Lifecycle (Eingang → Sperre → Entscheidung → Termin) | 2 | 4 | — |
 | `daily-briefing-lifecycle` | Tages-Briefings (Vortag-Regel) | 1 | 0 | — |
-| `day-slip-lifecycle` | Tageszettel-Lifecycle (Links → Neuladen → Übernahme auf Folgetag) | 3 | 15 | — |
+| `day-slip-lifecycle` | Tageszettel-Lifecycle (Links → Neuladen → Übernahme auf Folgetag) | 3 | 19 | — |
 | `decision-lifecycle` | Entscheidungs-Lifecycle (active → open → archived) | 13 | 21 | — |
 | `jour-fixe-platform-integration` | Jour Fixe: Plattformquellen & Stafetten-Abschluss | 4 | 4 | — |
 | `poll-lifecycle` | Terminabstimmung (Gewinner-Slot übernehmen + Nachfassen) | 5 | 6 | — |
@@ -153,7 +153,11 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `day-slip-lifecycle` | `reload` | Neuladen: alle Links + Sprungziele vorhanden | db | — |
 | `day-slip-lifecycle` | `carry` | Offene Zeilen auf Folgetag übernehmen (Links bleiben) | db | — |
 | `day-slip-lifecycle` | `no-duplicate-carry` | Erneute Übernahme erzeugt keine doppelten Zeilen | logic | — |
+| `day-slip-lifecycle` | `foreign-tenant-blocked` | Schreiben in einen fremden Mandanten wird serverseitig verweigert | db | — |
+| `day-slip-lifecycle` | `tenant-scoped-ids` | Export-Schlüssel und lokaler Cache sind am Mandanten getrennt | logic | — |
+| `day-slip-lifecycle` | `merge-parallel-edits` | Parallele Änderungen werden über die Zeilen-IDs zusammengeführt | logic | — |
 | `day-slip-lifecycle` | `template-flag-persisted` | Vorlagenentscheidung bleibt nach Speichern und Neuladen erhalten | db | — |
+| `day-slip-lifecycle` | `link-state-reconcile` | Verknüpfte Zeilen folgen Erledigung, Wiedereröffnung, Frist und Löschung | logic | — |
 | `day-slip-lifecycle` | `start-injection-once` | Vorlage, Wochenplan und Routinen entscheiden einmal pro Tag | logic | — |
 | `day-slip-lifecycle` | `week-plan-manual-adoption` | Fehlende Wochenplan-Zeilen bleiben sichtbar und lassen sich nachtragen | logic | — |
 | `day-slip-lifecycle` | `navigation-rules` | Frühere Tage lesbar, Zukunft gesperrt | logic | — |
@@ -269,20 +273,24 @@ Keine Prüfungen deklariert.
 ### `day-slip-lifecycle`
 
 1. Speichern und erneutes Laden
-2. Link-Erhalt bei Übernahme
-3. Keine doppelte Übernahme
-4. Abschluss der verknüpften Originalaufgabe
-5. Wochentag-Vorlage, Wochenplan und Routinen entscheiden einmal pro Tag; nur leere Zettel erhalten Vorlage und Plan
-6. Archivierte Vorlagenentscheidung übersteht Speichern und Neuladen
-7. Export trifft dasselbe Ziel ohne Dublette (Aufgabe und Notiz)
-8. Schreiben in einen fremden Zettel wird verweigert, fremde Zettel bleiben unlesbar
-9. Stimmung übersteht Speichern und Neuladen
-10. Archiv trennt abgeschlossene und offene Tage nach dem Neuladen
-11. Frühere Tage ohne Abschluss bleiben lesbar
-12. Snooze-Vorschläge ohne doppeltes Ziel
-13. Löschen mit Rückgängig
-14. Getippte Kürzel ohne Automatik
-15. Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn
+2. Fremder Mandant wird beim Speichern abgewiesen
+3. Export-Ziele und lokaler Cache sind je Mandant getrennt
+4. Parallele Bearbeitung wird zeilenweise zusammengeführt
+5. Zustandsabgleich verknüpfter Zeilen (erledigt, wieder geöffnet, Frist, gelöscht)
+6. Link-Erhalt bei Übernahme
+7. Keine doppelte Übernahme
+8. Abschluss der verknüpften Originalaufgabe
+9. Wochentag-Vorlage, Wochenplan und Routinen entscheiden einmal pro Tag; nur leere Zettel erhalten Vorlage und Plan
+10. Archivierte Vorlagenentscheidung übersteht Speichern und Neuladen
+11. Export trifft dasselbe Ziel ohne Dublette (Aufgabe und Notiz)
+12. Schreiben in einen fremden Zettel wird verweigert, fremde Zettel bleiben unlesbar
+13. Stimmung übersteht Speichern und Neuladen
+14. Archiv trennt abgeschlossene und offene Tage nach dem Neuladen
+15. Frühere Tage ohne Abschluss bleiben lesbar
+16. Snooze-Vorschläge ohne doppeltes Ziel
+17. Löschen mit Rückgängig
+18. Getippte Kürzel ohne Automatik
+19. Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn
 
 ### `decision-lifecycle`
 
@@ -941,7 +949,7 @@ Füllt die Jour-fixe-Agende aus Vorgängen, Aufgaben, Geburtstagen und weiteren 
 - Keine.
 
 ### `daily.briefing` — Tagesbriefing und Tageszettel
-Erzeugt Tagesbriefings und Tageszettel mit Terminen und Aufgaben, hält Lesebestätigungen fest und archiviert Tageszettel. Vergangene Zettel bleiben auch ohne Abschluss lesbar; Löschen ist rückgängig zu machen. Getippte Kürzel (+ Aufgabe, ~ Notiz, ? Entscheidung, @Person, >Fälligkeit) belegen die Zuordnung am Tagesende vor. Das Archiv ist durchsuchbar, per Datum anwählbar und zeigt je Zeile, ob sie erledigt, zugewiesen oder offen ist. Der Stimmungsverlauf der letzten 14 Tage klappt nach fünf Sekunden zu einer kleinen Box mit dem Durchschnitt links neben dem Tagesabschluss zusammen. Tagesvorlagen lassen sich je Wochentag fest zuordnen (Standard: Dienstag Plenartag, Donnerstag Ausschusstag) und werden nur an noch leeren, unbegonnenen Tagen einmalig automatisch eingefügt; die Vorlagenentscheidung wird für den Tag festgehalten, sodass auch ein später geleerter, bereits begonnener Zettel unverändert bleibt. Über „Heute zuerst“ übernommene Aufgaben behalten ihre Verknüpfung ohne doppelte Zeile. Beim Abhaken wird die Originalaufgabe als erledigt gespeichert und bleibt über den Link erreichbar. Die Erstellung des Tagesbriefings listet die Termine des gewählten Tages mit Ausfüllstand und fehlenden Angaben (Briefing-Auftrag, Zuordnung, Frist, Ort, Ansprechperson); unvollständige Termine stehen zuerst. Die Ausführlichkeit (kurz/lang) lässt sich dort direkt setzen, ein offenes oder begonnenes Briefing öffnet sich zum Ausfüllen. Mitarbeiter dürfen dafür die Briefing-Tiefe im eigenen Mandanten setzen; Vergabe und Freigabe bleiben Abgeordneten und Büroleitung vorbehalten.
+Erzeugt Tagesbriefings und Tageszettel mit Terminen und Aufgaben, hält Lesebestätigungen fest und archiviert Tageszettel. Vergangene Zettel bleiben auch ohne Abschluss lesbar; Löschen ist rückgängig zu machen. Getippte Kürzel (+ Aufgabe, ~ Notiz, ? Entscheidung, @Person, >Fälligkeit) belegen die Zuordnung am Tagesende vor. Das Archiv ist durchsuchbar, per Datum anwählbar und zeigt je Zeile, ob sie erledigt, zugewiesen oder offen ist. Der Stimmungsverlauf der letzten 14 Tage klappt nach fünf Sekunden zu einer kleinen Box mit dem Durchschnitt links neben dem Tagesabschluss zusammen. Tagesvorlagen lassen sich je Wochentag fest zuordnen (Standard: Dienstag Plenartag, Donnerstag Ausschusstag) und werden nur an noch leeren, unbegonnenen Tagen einmalig automatisch eingefügt; die Vorlagenentscheidung wird für den Tag festgehalten, sodass auch ein später geleerter, bereits begonnener Zettel unverändert bleibt. Über „Heute zuerst“ übernommene Aufgaben behalten ihre Verknüpfung ohne doppelte Zeile. Beim Abhaken wird die Originalaufgabe als erledigt gespeichert und bleibt über den Link erreichbar. Parallele Bearbeitung desselben Tages – zwei Tabs, Laptop und Telefon – verliert keine Zeile: Jeder Tag trägt eine Server-Revision (`day_slips.revision`), und `save_day_slip` schreibt nur auf genau der gelesenen Revision. Weicht sie ab, gibt der Server seinen aktuellen Stand zurück, und der Client führt beide Stände zeilenweise über die stabilen `data-line-id` zusammen: Zeilen, die nur eine Seite kennt, werden übernommen, Haken, Quell-Links, Erledigt-Zuordnungen und Tagesflags vereinigt. Ändern beide Seiten dieselbe Zeile, bleibt die lokale Fassung an der Zeile stehen und die fremde bleibt als eigene Kopie (`data-merge-copy`) sichtbar, statt still zu verschwinden. Danach lädt der Editor den vereinigten Stand neu, damit der nächste Tastendruck die fremden Zeilen nicht wieder überschreibt. Bleibt es nach drei Anläufen bei einem Konflikt, steht der Zettel sichtbar als Fehler und wird nicht still verworfen. Der Tageszettel ist durchgängig am Mandanten getrennt: eindeutige Zeile ist (`tenant_id`, `user_id`, `day_key`), Abfragen und RLS verlangen eine aktive Mitgliedschaft im Mandanten, und `save_day_slip` verweigert fremde Mandanten, bevor es eine Zeile anfasst. Beim Konto- oder Mandantenwechsel wird kein Zustand des vorherigen Büros weiterverwendet; wartende Tage bleiben im lokalen Cache des alten Büros und werden dort geschrieben. Export-Ziele leiten ihre ID aus Konto, Mandant, Tag, Zeile und Ziel ab; ein vor der Trennung abgeleiteter Schlüssel dient nur noch dem Wiederfinden eines bereits angelegten Ziels, nie dem Anlegen. Die Erstellung des Tagesbriefings listet die Termine des gewählten Tages mit Ausfüllstand und fehlenden Angaben (Briefing-Auftrag, Zuordnung, Frist, Ort, Ansprechperson); unvollständige Termine stehen zuerst. Die Ausführlichkeit (kurz/lang) lässt sich dort direkt setzen, ein offenes oder begonnenes Briefing öffnet sich zum Ausfüllen. Mitarbeiter dürfen dafür die Briefing-Tiefe im eigenen Mandanten setzen; Vergabe und Freigabe bleiben Abgeordneten und Büroleitung vorbehalten.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -954,11 +962,11 @@ Erzeugt Tagesbriefings und Tageszettel mit Terminen und Aufgaben, hält Lesebest
 - **Services:** —
 - **Hooks:** `src/features/briefings/hooks/useTodayBriefings.ts`, `src/features/briefings/hooks/useMarkBriefingRead.ts`, `src/features/briefings/hooks/useMyDraftBriefing.ts`, `src/features/briefings/hooks/useBriefingDayAppointments.ts`, `src/components/dayslip/hooks/useDaySlipStore.ts`, `src/components/dayslip/hooks/useDaySlipPersistence.ts`
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `can_view_daily_briefing_receipt`, `get_authored_daily_briefing_read_status`, `validate_daily_briefing_date`, `set_appointment_briefing_depth`
+- **Datenbankfunktionen:** `can_view_daily_briefing_receipt`, `get_authored_daily_briefing_read_status`, `validate_daily_briefing_date`, `save_day_slip`, `set_appointment_briefing_depth`
 - **Tabellen:** `daily_briefings`, `daily_briefing_reads`, `day_slips`, `tasks`, `appointments`, `appointment_preparations`, `appointment_contacts`
 - **Abhängigkeiten:** —
 - **Selbsttests:** `daily-briefing-lifecycle`, `day-slip-lifecycle`
-- **Unit-Tests:** `src/components/dayslip/__tests__/GlobalDaySlipPanel.test.tsx`, `src/components/dayslip/__tests__/daySlipNavigation.test.ts`, `src/components/dayslip/__tests__/daySlipShorthand.test.ts`, `src/components/dayslip/__tests__/daySlipArchive.test.ts`, `src/components/dayslip/__tests__/daySlipState.test.ts`, `src/components/dayslip/__tests__/DaySlipLexicalEditor.test.tsx`, `src/components/dayslip/__tests__/daySlipLifecycle.test.tsx`, `src/features/selftest/scenarios/day-slip-lifecycle.test.ts`, `src/features/selftest/scenarios/daily-briefing-lifecycle.test.ts`, `src/features/briefings/appointmentBriefingReadiness.test.ts`, `src/features/briefings/components/BriefingAppointmentsOverview.test.tsx`
+- **Unit-Tests:** `src/components/dayslip/__tests__/GlobalDaySlipPanel.test.tsx`, `src/components/dayslip/__tests__/daySlipNavigation.test.ts`, `src/components/dayslip/__tests__/daySlipShorthand.test.ts`, `src/components/dayslip/__tests__/daySlipArchive.test.ts`, `src/components/dayslip/__tests__/daySlipState.test.ts`, `src/components/dayslip/__tests__/DaySlipLexicalEditor.test.tsx`, `src/components/dayslip/__tests__/daySlipLifecycle.test.tsx`, `src/components/dayslip/__tests__/daySlipMerge.test.ts`, `src/components/dayslip/__tests__/daySlipExport.test.ts`, `src/features/selftest/scenarios/day-slip-lifecycle.test.ts`, `src/features/selftest/scenarios/daily-briefing-lifecycle.test.ts`, `src/features/briefings/appointmentBriefingReadiness.test.ts`, `src/features/briefings/components/BriefingAppointmentsOverview.test.tsx`
 - **Integrationstests:** —
 - **Browser-Tests:** —
 - **Dokumentation:** `docs/my-work-architecture.md`
@@ -973,6 +981,7 @@ Erzeugt Tagesbriefings und Tageszettel mit Terminen und Aufgaben, hält Lesebest
 - src/components/dayslip/daySlipShorthand.ts
 - src/components/dayslip/daySlipArchive.ts
 - src/components/dayslip/daySlipState.ts
+- src/components/dayslip/daySlipMerge.ts
 - src/components/dayslip/daySlipTaskCompletion.ts
 - src/components/dayslip/hooks/useDaySlipStore.ts
 - src/components/dayslip/__tests__/daySlipNavigation.test.ts
@@ -984,6 +993,8 @@ Erzeugt Tagesbriefings und Tageszettel mit Terminen und Aufgaben, hält Lesebest
 - Frühere Tage sind schreibgeschützt; abgeschlossen werden kann nur der aktuelle Tag.
 - Wochentag-Vorlage, Wochenplan und wiederkehrende Punkte werden als eine Startentscheidung einmal pro Tag getroffen: Vorlage und Wochenplan kommen nur in noch unbegonnene Zettel und auch nach späterem Leeren nicht nachträglich; Routinen höchstens einmal, auch auf einem bereits begonnenen Zettel. Die Entscheidung wird auch dann festgehalten, wenn nichts eingefügt wurde. Manuell gewählte Vorlagen ersetzen sie für den Tag. Fehlende Wochenplan-Zeilen eines bereits begonnenen Zettels zeigt der Zettel mit Anzahl und manueller Übernahme an, statt sie stillschweigend zu übergehen.
 - Kürzel belegen die Zuordnung nur vor; mehrdeutige Namen und unbekannte Fälligkeiten bleiben Text und werden in der Zuordnung geklärt.
+- Die Zusammenführung arbeitet auf Zeilen-IDs: Bearbeiten zwei Geräte dieselbe Zeile unterschiedlich, bleiben beide Fassungen sichtbar, statt automatisch eine zu verwerfen; ein solcher Widerspruch wird nicht stillschweigend aufgelöst.
+- Tageszettel-Zeilen ohne Mandant (Benutzer ohne Profil und ohne Mitgliedschaft) bleiben nach der Migration unverändert bestehen, sind über die RLS aber für niemanden mehr lesbar; sie werden nicht automatisch gelöscht.
 
 **Offene Prüfpunkte**
 

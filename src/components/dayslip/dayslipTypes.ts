@@ -12,6 +12,8 @@ export interface DaySlipDayData {
   struckLineIds?: string[];
   resolved?: ResolvedItem[];
   sources?: Record<string, DaySlipSource>;
+  /** Zeilen, die der Zustandsabgleich selbst abgehakt hat; nur diese nimmt er bei Wiedereröffnung zurück. */
+  linkSyncedDone?: string[];
   carriedTo?: Record<string, string>;
   completedAt?: string;
   recurringInjected?: boolean;
@@ -202,7 +204,7 @@ export const escapeHtml = (value: string) =>
   value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
 
 export const sourceAttrs = (source?: DaySlipSource) => source
-  ? ` data-source-type="${escapeHtml(source.type)}" data-source-id="${escapeHtml(source.id)}"${source.nextActionLabel ? ` data-source-label="${escapeHtml(source.nextActionLabel)}"` : ""}${source.completeTask ? ' data-complete-task="true"' : ""}`
+  ? ` data-source-type="${escapeHtml(source.type)}" data-source-id="${escapeHtml(source.id)}"${source.nextActionLabel ? ` data-source-label="${escapeHtml(source.nextActionLabel)}"` : ""}${source.completeTask ? ' data-complete-task="true"' : ""}${source.reminderDay ? ` data-reminder-day="${escapeHtml(source.reminderDay)}"` : ""}${source.reminderText ? ` data-reminder-text="${escapeHtml(source.reminderText)}"` : ""}`
   : "";
 
 export const toParagraphHtml = (entry: DaySlipLineEntry & { source?: DaySlipSource }) =>

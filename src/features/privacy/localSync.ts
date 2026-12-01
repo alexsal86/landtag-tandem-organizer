@@ -97,7 +97,27 @@ function outcomeFor(target: Flusher, budgetMs: number): Promise<LocalFlushOutcom
     if (!controller.signal.aborted) controller.abort(new SyncTimeout(budgetMs));
   }, Math.max(0, budgetMs));
   return raceAbort(Promise.resolve(target.flush(controller.signal)), controller.signal)
-    .then((): LocalFlushOutcome => ({ id: target.id, label: target.label, status: "synced" }))
+    .then((result): LocalFlushOutcome => {
+      // `false` heißt: Der Lauf hat seinen Stand nicht übertragen (gesperrt, abgebrochen,
+      // falsches Konto oder Mandant) und behält ihn lokal. Das darf nie als Erfolg gelten,
+      // sonst meldet die Abmeldung "übertragen" für Daten, die gleich gelöscht werden.
+      if (result !== false) return { id: target.id, label: target.label, status: "synced" };
+      if (controller.signal.aborted) {
+        const reason = controller.signal.reason;
+        return {
+          id: target.id,
+          label: target.label,
+          status: reason instanceof SyncTimeout ? "timeout" : "aborted",
+          error: reason instanceof Error ? reason.message : String(reason),
+        };
+      }
+      return {
+        id: target.id,
+        label: target.label,
+        status: "failed",
+        error: "Der lokale Stand wurde nicht übertragen.",
+      };
+    })
     .catch((error: unknown): LocalFlushOutcome => {
       if (controller.signal.aborted) {
         const reason = controller.signal.reason;

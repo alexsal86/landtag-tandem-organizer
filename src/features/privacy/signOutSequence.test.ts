@@ -35,6 +35,52 @@ describe("begrenzte Übertragung vor der Abmeldung", () => {
     expect(result.note).toContain("Zeitlimit");
   });
 
+  it("wertet einen Flush, der false zurückgibt, als nicht übertragen", async () => {
+    // Der Tageszettel-Flush meldet `false`, wenn er seinen Stand nicht bestätigt bekam.
+    registerLocalFlush({ id: "day-slip:user:tenant", label: "Tageszettel", flush: async () => false });
+
+    const result = await flushLocalChanges({ budgetMs: 200 });
+
+    expect(result.outcomes).toEqual([
+      { id: "day-slip:user:tenant", label: "Tageszettel", status: "failed", error: "Der lokale Stand wurde nicht übertragen." },
+    ]);
+    expect(result.note).toContain("nicht vollständig übertragen");
+    expect(result.note).not.toContain("wurden vor der Abmeldung übertragen");
+  });
+
+  it("meldet einen false-Lauf nach dem Zeitlimit als Zeitlimit, nicht als Erfolg", async () => {
+    registerLocalFlush({
+      id: "day-slip:user:tenant",
+      label: "Tageszettel",
+      flush: signal => new Promise(resolve => {
+        signal.addEventListener("abort", () => resolve(false), { once: true });
+      }),
+    });
+
+    const result = await flushLocalChanges({ budgetMs: 30 });
+
+    expect(result.outcomes[0].status).toBe("timeout");
+    expect(result.note).toContain("Zeitlimit");
+  });
+
+  it("warnt nach einem nicht übertragenen Tageszettel weiter", async () => {
+    const cacheKey = `day-slip-v2:${USER}:8f0c1a2b`;
+    localStorage.setItem(cacheKey, JSON.stringify({ store: { "2026-11-04": { html: "", plainText: "" } }, settings: {}, dirtyDays: ["2026-11-04"], settingsDirty: false }));
+    try {
+      const preparation = await prepareSignOut({
+        userId: USER,
+        sync: async () => summary([{ id: cacheKey, status: "failed" }]),
+        countPendingWrites: async () => 0,
+        keys: () => [cacheKey],
+      });
+      expect(preparation.pendingDaySlips.days).toBe(1);
+      expect(preparation.warning.required).toBe(true);
+      expect(preparation.warning.pendingDaySlipDays).toBe(1);
+    } finally {
+      localStorage.removeItem(cacheKey);
+    }
+  });
+
   it("bricht beim Zeitlimit den laufenden Flush selbst ab, nicht nur das Warten", async () => {
     const seenSignals: AbortSignal[] = [];
     let stopped = false;

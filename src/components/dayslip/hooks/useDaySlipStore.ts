@@ -18,13 +18,15 @@ import {
 } from "../dayslipTypes";
 import { appendEntries, appendStructuredLines, carryLines, collectCarryLines, completedArchiveDays, decideDayStart, emptyDay, removeLineFromDay, restoreLineToDay, type RemovedDaySlipLine } from "../daySlipState";
 import { createExportTarget, isExportTarget } from "../daySlipExport";
+import { collectLinkedIds, countLinkedIds, reconcileDaySlip, type DaySlipReconcileChanges } from "../daySlipReconcile";
+import { loadLinkedStates } from "../daySlipLinkStates";
 
 const errorMessage = (error: unknown) => error && typeof error === "object" && "message" in error ? String(error.message) : String(error);
 
 export function useDaySlipStore(userId: string, tenantId: string) {
   const queryClient = useQueryClient();
   const persistence = useDaySlipPersistence(userId, tenantId);
-  const { store, storeRef, setStore, settings, setSettings, ready, flush } = persistence;
+  const { store, storeRef, setStore, settings, setSettings, ready, flush, mergeVersion } = persistence;
   const [resolveMode, setResolveMode] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const processing = useRef(false);
@@ -33,6 +35,11 @@ export function useDaySlipStore(userId: string, tenantId: string) {
   const editorRef = useRef<LexicalEditor | null>(null);
   const [editorReadyVersion, setEditorReadyVersion] = useState(0);
   const [editorReloadToken, setEditorReloadToken] = useState(0);
+  // Nach einer Zusammenführung mit einem anderen Gerät zeigt der Editor den vereinigten
+  // Stand; sonst würde der nächste Tastendruck die fremden Zeilen wieder überschreiben.
+  useEffect(() => {
+    if (mergeVersion > 0) setEditorReloadToken(token => token + 1);
+  }, [mergeVersion]);
   const [todayKey, setTodayKey] = useState(() => toDayKey(new Date()));
   useEffect(() => {
     const update = () => setTodayKey(toDayKey(new Date()));
@@ -88,7 +95,9 @@ export function useDaySlipStore(userId: string, tenantId: string) {
       if (done) struck.add(lineId); else struck.delete(lineId);
       const stamp = { ...(day.lineTimestamps?.[lineId] ?? { addedAt: new Date().toISOString() }) };
       if (done) stamp.checkedAt ??= new Date().toISOString(); else delete stamp.checkedAt;
-      return { ...day, struckLineIds: [...struck], lineTimestamps: { ...day.lineTimestamps, [lineId]: stamp }, resolved: done ? day.resolved : day.resolved?.filter(item => item.lineId !== lineId || item.persisted) };
+      // Von Hand gesetzt oder gelöst: Der Abgleich nimmt dieses Häkchen nie zurück.
+      const auto = day.linkSyncedDone?.filter(id => id !== lineId);
+      return { ...day, struckLineIds: [...struck], linkSyncedDone: auto?.length ? auto : undefined, lineTimestamps: { ...day.lineTimestamps, [lineId]: stamp }, resolved: done ? day.resolved : day.resolved?.filter(item => item.lineId !== lineId || item.persisted) };
     }, false, key);
     const source = storeRef.current[key]?.sources?.[lineId];
     if (done && source?.type === "case" && source.nextActionLabel) {
@@ -270,7 +279,7 @@ export function useDaySlipStore(userId: string, tenantId: string) {
         // html is the record of checked lines, so a reloaded sheet keeps its state even without the mirror list.
         const doneInHtml = new DOMParser().parseFromString(html, "text/html").querySelectorAll('p[data-done="true"]');
         const struck = new Set([...(day.struckLineIds ?? day.struckLines ?? []), ...Array.from(doneInHtml, p => p.getAttribute("data-line-id") ?? "")].filter(id => ids.has(id)));
-        return { ...prev, [todayKey]: { ...day, html, plainText, nodes, sources, lineTimestamps, resolved: day.resolved?.filter(item => ids.has(item.lineId)), struckLineIds: [...struck] } };
+        return { ...prev, [todayKey]: { ...day, html, plainText, nodes, sources, lineTimestamps, linkSyncedDone: day.linkSyncedDone?.filter(id => ids.has(id)), resolved: day.resolved?.filter(item => ids.has(item.lineId)), struckLineIds: [...struck] } };
       });
     });
   }, [ready, storeRef, todayKey, setStore]);
@@ -320,7 +329,12 @@ export function useDaySlipStore(userId: string, tenantId: string) {
         const error = responses.find(result => result.error)?.error;
         if (error) throw error;
         const entries: Array<DaySlipLineEntry & { source: DaySlipSource }> = [];
-        const add = (type: DaySlipSource["type"], id: string, text: string) => { if (text.trim()) entries.push({ id: crypto.randomUUID(), text: text.trim(), source: { type, id } }); };
+        // Fristzeilen werden als Erinnerung für heute markiert: Ändert sich die Frist, räumt
+        // der Zustandsabgleich die Zeile wieder weg; selbst angelegte Verknüpfungen nie.
+        const add = (type: DaySlipSource["type"], id: string, text: string) => {
+          const line = text.trim();
+          if (line) entries.push({ id: crypto.randomUUID(), text: line, source: { type, id, reminderDay: todayKey, reminderText: line } });
+        };
         responses[0].data?.forEach(row => add("task", row.id, `📋 ${row.title}`));
         responses[1].data?.forEach(row => add("note", row.id, `📝 ${(row.title || row.content || "").slice(0, 80)}`));
         responses[2].data?.forEach(row => add("case", row.id, `📁 ${row.subject || "Vorgang"}`));
@@ -333,21 +347,88 @@ export function useDaySlipStore(userId: string, tenantId: string) {
     return () => { cancelled = true; };
   }, [ready, userId, tenantId, todayKey, todayData.completedAt, deadlineRefresh, changeDay, isProcessing]);
 
+  /**
+   * Zustandsabgleich der verknüpften Zeilen mit dem Serverstand. Läuft beim Start, bei
+   * Fokus/Rückkehr ins Fenster, online, periodisch und nach jedem Realtime-Ereignis –
+   * damit werden auch verpasste Ereignisse (Verbindungsabbruch, Hintergrundtab) nachgeholt.
+   */
+  const identityRef = useRef({ userId, tenantId });
+  useEffect(() => { identityRef.current = { userId, tenantId }; }, [userId, tenantId]);
+  const reconcileOnce = useCallback(async (): Promise<{ changedDays: string[]; changes: DaySlipReconcileChanges } | null> => {
+    const ids = collectLinkedIds(storeRef.current);
+    if (!countLinkedIds(ids)) return null;
+    const identity = { ...identityRef.current };
+    const { states, error } = await loadLinkedStates({ userId: identity.userId, tenantId: identity.tenantId, ids });
+      // Antwort gehört zu einem anderen Konto oder Büro: nicht anwenden.
+      if (identityRef.current.userId !== identity.userId || identityRef.current.tenantId !== identity.tenantId || !mounted.current) return null;
+      if (error) {
+        debugConsole.error("Verknüpfungen des Tageszettels konnten nicht abgeglichen werden", error);
+        return null;
+      }
+      const changedDays: string[] = [];
+      const changes: DaySlipReconcileChanges = { checked: [], reopened: [], unlinked: [], relabeled: [], removed: [] };
+      for (const key of Object.keys(storeRef.current)) {
+        const preview = reconcileDaySlip(storeRef.current[key], states, key);
+        if (!preview.changed) continue;
+        // Immer auf dem aktuellen Stand anwenden: Zwischenzeitliche Bearbeitungen bleiben.
+        if (!changeDay(day => reconcileDaySlip(day, states, key).day, key === todayKey, key)) continue;
+        changedDays.push(key);
+        (Object.keys(changes) as Array<keyof DaySlipReconcileChanges>).forEach(name => changes[name].push(...preview.changes[name]));
+      }
+    return { changedDays, changes };
+  }, [changeDay, storeRef, todayKey]);
+
+  // Läufe werden aneinandergereiht: Ein während eines Abgleichs ausgelöstes Ereignis wird
+  // danach mit den dann aktuellen Daten nachgeholt, statt verloren zu gehen.
+  const reconcileChain = useRef<Promise<unknown>>(Promise.resolve());
+  const reconcileLinks = useCallback((): Promise<{ changedDays: string[]; changes: DaySlipReconcileChanges } | null> => {
+    const run = reconcileChain.current.then(() => reconcileOnce());
+    reconcileChain.current = run.catch(() => undefined);
+    return run;
+  }, [reconcileOnce]);
+
   useEffect(() => {
     if (!ready) return;
+    let cancelled = false;
+    const run = () => { if (!cancelled) void reconcileLinks(); };
+    run();
+    const timer = setInterval(run, 60000);
+    const visible = () => { if (document.visibilityState === "visible") run(); };
+    window.addEventListener("focus", run);
+    window.addEventListener("online", run);
+    document.addEventListener("visibilitychange", visible);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      window.removeEventListener("focus", run);
+      window.removeEventListener("online", run);
+      document.removeEventListener("visibilitychange", visible);
+    };
+  }, [ready, reconcileLinks]);
+
+  useEffect(() => {
+    if (!ready) return;
+    // Ereignisse werden gebündelt und lösen den vollständigen Abgleich aus: Nur so kommen
+    // auch Wiedereröffnungen, Löschungen und Friständerungen an, die kein UPDATE-Payload trägt.
+    let pending: ReturnType<typeof setTimeout> | undefined;
+    const schedule = () => {
+      if (pending) clearTimeout(pending);
+      pending = setTimeout(() => { pending = undefined; void reconcileLinks(); }, 300);
+    };
     const sync = (type: DaySlipSource["type"], row: { id?: string; status?: string; is_archived?: boolean }) => {
       const done = type === "task" ? row.status === "completed" : type === "case" ? row.status === "erledigt" : type === "decision" ? row.status === "resolved" : row.is_archived === true;
-      if (!done) return;
-      Object.entries(storeRef.current[todayKey]?.sources ?? {}).forEach(([lineId, source]) => { if (source.type === type && source.id === row.id) setLineDone(lineId, true); });
+      if (done) Object.entries(storeRef.current[todayKey]?.sources ?? {}).forEach(([lineId, source]) => { if (source.type === type && source.id === row.id) setLineDone(lineId, true); });
+      schedule();
     };
     const channel = supabase.channel(`dayslip-sync-${userId}-${tenantId}`)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "tasks", filter: `tenant_id=eq.${tenantId}` }, payload => sync("task", payload.new))
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "case_items", filter: `tenant_id=eq.${tenantId}` }, payload => sync("case", payload.new))
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "task_decisions", filter: `tenant_id=eq.${tenantId}` }, payload => sync("decision", payload.new))
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "quick_notes", filter: `user_id=eq.${userId}` }, payload => sync("note", payload.new))
-      .subscribe();
-    return () => { void supabase.removeChannel(channel); };
-  }, [ready, userId, tenantId, todayKey, storeRef, setLineDone]);
+      // Nach einem Verbindungsabbruch fehlten Ereignisse: beim erneuten Abonnieren nachgleichen.
+      .subscribe(status => { if (status === "SUBSCRIBED") schedule(); });
+    return () => { if (pending) clearTimeout(pending); void supabase.removeChannel(channel); };
+  }, [ready, userId, tenantId, todayKey, storeRef, setLineDone, reconcileLinks]);
 
   const setMood = useCallback((dayMood: 1 | 2 | 3 | 4 | 5) => changeDay(day => ({ ...day, dayMood })), [changeDay]);
   const editorConfig = useMemo(() => ({
@@ -370,6 +451,6 @@ export function useDaySlipStore(userId: string, tenantId: string) {
     allLineEntries, struckLineIds, resolvedItems, resolvedByLineId, openLines, unresolvedCount: openLines.length, triageEntries, archiveDays,
     carryEntries, carryOver, toggleStrike, appendLinesToToday, insertStructuredLines, deleteLine, restoreLine, toggleResolveLine, updateTaskOptions,
     createFromLine, completeDay, reopenDay, onEditorChange, handleEditorReady,
-    deadlineError,
+    reconcileLinks, deadlineError,
   };
 }
