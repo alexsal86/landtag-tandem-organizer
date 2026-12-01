@@ -1,5 +1,6 @@
-import { StrictMode } from "react";
+import { StrictMode, type ReactNode } from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { webcrypto } from "node:crypto";
 import { supabase } from "@/integrations/supabase/client";
@@ -22,8 +23,15 @@ beforeEach(() => {
   Object.defineProperty(crypto, "subtle", { configurable: true, value: webcrypto.subtle });
 });
 
+// Der Store nutzt den Query-Client für die Aufgaben-Aktualisierung; der echte Hook
+// läuft deshalb im echten Provider statt gegen einen Ersatz.
+function queryWrapper() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+}
+
 async function openStore() {
-  const hook = renderHook(() => useDaySlipStore("user-a", "tenant"));
+  const hook = renderHook(() => useDaySlipStore("user-a", "tenant"), { wrapper: queryWrapper() });
   await waitFor(() => expect(hook.result.current.ready).toBe(true));
   return hook;
 }
@@ -256,6 +264,9 @@ describe("Tageszettel lifecycle", () => {
     expect(result.current.resolvedItems[0]).toMatchObject({ persisted: true, error: undefined });
   });
   it("uses an existing linked task instead of creating another", async () => {
+    // Die verknüpfte Aufgabe existiert serverseitig; ein fehlender Datensatz würde die
+    // Verknüpfung zu Recht lösen und beim Abschluss eine neue Aufgabe anlegen.
+    db.tables.set("tasks", [{ id: "existing-task", title: "Call back", tenant_id: "tenant", user_id: "user-a", assigned_to: "user-a", status: "todo" }]);
     db.tables.set("day_slips", [{ user_id: "user-a", tenant_id: "tenant", day_key: today(), data: { ...day(), sources: { "line-1": { type: "task", id: "existing-task" } } } }]);
     const { result } = await openStore();
     act(() => result.current.toggleResolveLine("line-1", "Call back", "task"));
@@ -290,7 +301,7 @@ describe("Tageszettel lifecycle", () => {
   it("uses the inserted deadline line ID and keeps repeated completion events checked", async () => {
     db.tables.set("tasks", [{ id: "deadline-task", title: "Due today", tenant_id: "tenant", user_id: "user-a", status: "open" }]);
     const { result } = await openStore();
-    await waitFor(() => expect(Object.values(result.current.todayData.sources ?? {})).toContainEqual({ type: "task", id: "deadline-task" }));
+    await waitFor(() => expect(Object.values(result.current.todayData.sources ?? {})).toContainEqual({ type: "task", id: "deadline-task", reminderDay: today(), reminderText: "📋 Due today" }));
     const lineId = Object.entries(result.current.todayData.sources ?? {}).find(([, source]) => source.id === "deadline-task")![0];
     expect(result.current.allLineEntries.some(line => line.id === lineId)).toBe(true);
     act(() => db.emit("tasks", { id: "deadline-task", status: "completed" }));

@@ -120,7 +120,8 @@ describe("Tageszettel panel", () => {
     fireEvent.contextMenu(screen.getByRole("textbox").querySelector('[data-line-id="a"]')!);
     fireEvent.click(screen.getByText("Löschen"));
     await waitFor(() => expect(screen.getByRole("textbox")).not.toHaveTextContent("Disposable"));
-    const [, options] = notifications.toast.mock.calls.at(-1)! as [string, { action: { label: string; onClick: () => void } }];
+    // Das Panel meldet über notify.success, nicht über den bloßen Toast-Aufruf.
+    const [, options] = notifications.toast.success.mock.calls.at(-1)! as [unknown, { action: { label: string; onClick: () => void } }];
     expect(options.action.label).toBe("Rückgängig");
     act(() => options.action.onClick());
     await waitFor(() => expect(screen.getByRole("textbox")).toHaveTextContent("Disposable"));
