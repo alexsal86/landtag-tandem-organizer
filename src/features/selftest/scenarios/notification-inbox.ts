@@ -48,6 +48,10 @@ import {
 import {
   belongsToCurrentToastContext, type ToastContextSnapshot,
 } from "@/features/notifications/toastSession";
+import {
+  deliberateMuteReason, isDeliberateMuteReason, pushHandoverKey, suppressesPush,
+  type PushHandoverPayload,
+} from "@/features/notifications/pushHandover";
 import type { Notification } from "@/hooks/useNotifications";
 
 const tag = (run: string, label: string) => `${SELFTEST_PREFIX} ${label} (${run})`;
@@ -584,6 +588,53 @@ export const notificationInboxScenario: TestScenario = {
           message: ok
             ? "Meldungen zum bereits geöffneten Bereich oder Objekt (Hervorhebung, Detailpfad) erzeugen keinen zusätzlichen Toast; ein anderer Tab, ein anderes Objekt und eine andere Seite zeigen ihn weiterhin. Hohe und dringende Priorität erscheinen immer. Verspätet eintreffende Meldungen eines früheren Kontos oder Büros werden verworfen."
             : "Die kontextbezogene Anzeige weicht von der Vereinbarung ab.",
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "toast-push-handover-rules", label: "Push und Toast: Übernahme statt offener App", kind: "logic",
+      run: async () => {
+        const prefs = (over: Partial<ToastDeliveryPreferences> = {}): ToastDeliveryPreferences => ({
+          toastScope: "all", focusMode: false, quietHoursEnabled: false,
+          quietHoursStart: "22:00", quietHoursEnd: "06:00", ...over,
+        });
+        const payload = (over: Partial<PushHandoverPayload> = {}): PushHandoverPayload => ({
+          title: "Neuer Kommentar", body: "Bitte prüfen", priority: "medium",
+          data: { type: "case_item_comment", case_item_id: "case-1" }, ...over,
+        });
+        const night = new Date(2026, 0, 15, 23, 0);
+
+        const checks = {
+          pushAndRealtimeShareKey: pushHandoverKey(payload()) === pushHandoverKey({
+            title: "Neuer Kommentar", message: "Bitte prüfen", priority: "medium",
+            data: { type: "case_item_comment", case_item_id: "case-1" },
+          }),
+          otherObjectDiffers: pushHandoverKey(payload()) !== pushHandoverKey(
+            payload({ data: { type: "case_item_comment", case_item_id: "case-2" } }),
+          ),
+          takenOverSuppressesPush: suppressesPush("taken-over"),
+          mutedSuppressesPush: suppressesPush("muted"),
+          pushShownSuppressesToast: suppressesPush("push-shown"),
+          unhandledKeepsPush: !suppressesPush("not-taken-over") && !suppressesPush(null),
+          settingsHoldBackPush: deliberateMuteReason(payload(), prefs({ disabledToastCategories: ["cases"] })) === "category-muted"
+            && deliberateMuteReason(payload(), prefs({ disabledToastPriorities: ["medium"] })) === "priority-muted"
+            && deliberateMuteReason(payload(), prefs({ toastScope: "important" })) === "scope-important"
+            && deliberateMuteReason(payload(), prefs({ focusMode: true })) === "focus-mode"
+            && deliberateMuteReason(payload(), prefs({ quietHoursEnabled: true }), night) === "quiet-hours",
+          urgentIsNeverMuted: deliberateMuteReason(
+            payload({ priority: "urgent" }), prefs({ focusMode: true, quietHoursEnabled: true }), night,
+          ) === null,
+          situationalReasonsKeepPush: !isDeliberateMuteReason("inbox-open")
+            && !isDeliberateMuteReason("workspace-open")
+            && !isDeliberateMuteReason("app-hidden"),
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return {
+          ok,
+          message: ok
+            ? "Eine geöffnete App unterdrückt keinen Systemhinweis: Nur die tatsächliche Übernahme als Toast oder ein bewusstes Zurückhalten aus persönlichen Einstellungen lässt den Push aus; sonst zeigt der Service Worker die Meldung, und ein bereits gezeigter Systemhinweis spart den doppelten Toast. Dringendes wird nie bewusst zurückgehalten."
+            : "Das Zusammenspiel von Push und Toast weicht von der Vereinbarung ab.",
           details: checks,
         };
       },

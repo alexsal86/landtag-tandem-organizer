@@ -2761,6 +2761,10 @@
               "label": "Kontext: offener Arbeitsbereich statt Doppel-Toast"
             },
             {
+              "id": "toast-push-handover-rules",
+              "label": "Push und Toast: Übernahme statt offener App"
+            },
+            {
               "id": "toast-accessibility-rules",
               "label": "Barrierearm: Vorlesehilfe, Bedeutung und Dringlichkeit"
             },

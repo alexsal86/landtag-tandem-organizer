@@ -9,6 +9,7 @@
  */
 import { toast } from "sonner";
 
+import { resetPushHandover } from "./pushHandover";
 import { takeSensitiveToastIds } from "./toastPrivacy";
 
 export interface ToastContextIdentity {
@@ -47,6 +48,8 @@ export const clearToastContext = (): ToastContextSnapshot => {
   // Kennungen vertraulicher Hinweise gehören zum alten Kontext; sie dürfen
   // keinen Hinweis des neuen Kontos treffen.
   takeSensitiveToastIds();
+  // Übergaben von Push und Toast gelten nur im Kontext ihrer Meldung.
+  resetPushHandover();
   toast.dismiss();
   return toastContextSnapshot();
 };

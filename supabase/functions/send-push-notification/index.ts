@@ -450,6 +450,9 @@ serve(withSafeHandler("send-push-notification", async (req) => {
     const notificationPayload = JSON.stringify({
       title: body.title || 'Neue Benachrichtigung 🔔',
       body: body.message || 'Sie haben eine neue Benachrichtigung erhalten.',
+      // Die Priorität entscheidet im Service Worker über requireInteraction und
+      // über die Frage, ob die Meldung persönlich bewusst zurückgehalten wurde.
+      priority: body.priority || 'medium',
       icon: '/favicon.ico',
       badge: '/favicon.ico',
       data: body.data || { timestamp: new Date().toISOString() },

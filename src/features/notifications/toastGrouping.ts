@@ -48,15 +48,18 @@ const ENTITY_KEYS: Array<keyof NotificationData> = [
   "content_item_id",
 ];
 
-/** Stabiler Bezug auf das betroffene Objekt, sofern die Meldung eines nennt. */
-export const notificationEntityId = (notification: Notification): string | null => {
-  const data = notification.data ?? {};
+/** Stabiler Bezug auf das betroffene Objekt, sofern die Daten eines nennen. */
+export const entityIdFromData = (data: NotificationData | null | undefined): string | null => {
   for (const key of ENTITY_KEYS) {
-    const value = data[key];
+    const value = data?.[key];
     if (typeof value === "string" && value.trim() !== "") return value.trim();
   }
   return null;
 };
+
+/** Stabiler Bezug auf das betroffene Objekt, sofern die Meldung eines nennt. */
+export const notificationEntityId = (notification: Notification): string | null =>
+  entityIdFromData(notification.data);
 
 /**
  * Gruppenschlüssel: gleicher Fachbereich und gleiches Objekt teilen sich einen

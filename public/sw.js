@@ -115,9 +115,48 @@ self.addEventListener('fetch', function (e) {
 });
 
 // ── Push notification handler ──
-// Ist die App sichtbar, zeigt sie den Hinweis selbst (In-App-Toast, einmal je
-// Meldung). Der Push würde sonst dieselbe Meldung ein zweites Mal anzeigen und
-// wird deshalb nur im Hintergrund als Systembenachrichtigung gezeigt.
+// Eine geöffnete App ist kein Grund, den Systemhinweis zu unterdrücken. Der
+// Service Worker fragt die offenen Fenster, ob die Meldung tatsächlich als Toast
+// übernommen oder persönlich bewusst zurückgehalten wurde. Nur dann bleibt der
+// Push aus; sonst zeigt er den Hinweis, damit nichts verloren geht. Ein bereits
+// gezeigter Systemhinweis verhindert danach den doppelten Toast.
+const PUSH_HANDOVER_ANSWER_TIMEOUT_MS = 1200;
+
+const pushHandoverPayload = (data, payloadData) => ({
+  title: data.title || '',
+  body: data.body || data.message || '',
+  priority: data.priority || null,
+  data: payloadData || {},
+});
+
+function askOpenClients(clients, payload) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (handled) => {
+      if (settled) return;
+      settled = true;
+      resolve(handled);
+    };
+    const timer = setTimeout(() => finish(false), PUSH_HANDOVER_ANSWER_TIMEOUT_MS);
+
+    clients.forEach((client) => {
+      const channel = new MessageChannel();
+      channel.port1.onmessage = (event) => {
+        const outcome = event.data && event.data.outcome;
+        if (outcome === 'taken-over' || outcome === 'muted' || outcome === 'push-shown') {
+          clearTimeout(timer);
+          finish(true);
+        }
+      };
+      try {
+        client.postMessage({ type: 'PUSH_HANDOVER_QUERY', payload }, [channel.port2]);
+      } catch (error) {
+        // Kanal nicht verfügbar: nach dem Zeitlimit gilt der Standardweg.
+      }
+    });
+  });
+}
+
 self.addEventListener('push', (event) => {
   console.log('Push received:', event);
 
@@ -130,16 +169,22 @@ self.addEventListener('push', (event) => {
     }
 
     const payloadData = data.data && typeof data.data === 'object' ? data.data : {};
+    const handoverPayload = pushHandoverPayload(data, payloadData);
     const clientList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const visibleClients = clientList.filter((client) => client.visibilityState === 'visible');
 
     if (visibleClients.length > 0) {
-      // Die App ist offen: sie aktualisiert Zentrale und Zähler; ein zusätzlicher
-      // Systemhinweis würde die Meldung doppelt anzeigen.
-      visibleClients.forEach((client) => {
-        client.postMessage({ type: 'PUSH_HANDLED_IN_APP', notification: payloadData });
-      });
-      return;
+      const handledInApp = await askOpenClients(visibleClients, handoverPayload);
+      if (handledInApp) {
+        // Übernommen oder bewusst zurückgehalten: keine zweite Anzeige.
+        visibleClients.forEach((client) => {
+          client.postMessage({ type: 'PUSH_HANDLED_IN_APP', notification: payloadData });
+        });
+        return;
+      }
+      // Die App ist offen, hat die Meldung aber nicht übernommen (etwa wegen
+      // einer offenen Zentrale oder eines offenen Arbeitsbereichs): Der
+      // Systemhinweis zeigt sie trotzdem.
     }
 
     // Eine Systembenachrichtigung je Meldung bzw. Vorgang: erneute Zustellungen
@@ -166,6 +211,13 @@ self.addEventListener('push', (event) => {
     };
 
     await self.registration.showNotification(data.title || 'Neue Benachrichtigung', options);
+
+    // Offene Fenster erfahren vom Systemhinweis und sparen ihren Toast.
+    if (visibleClients.length > 0) {
+      visibleClients.forEach((client) => {
+        client.postMessage({ type: 'PUSH_SHOWN', payload: handoverPayload });
+      });
+    }
   })());
 });
 

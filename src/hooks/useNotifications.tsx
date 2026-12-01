@@ -43,6 +43,16 @@ import {
   setToastContextIdentity,
   toastContextSnapshot,
 } from '@/features/notifications/toastSession';
+import {
+  deliberateMuteReason,
+  isDeliberateMuteReason,
+  PUSH_HANDOVER_GRACE_MS,
+  pushHandoverKey,
+  readPushHandover,
+  rememberPushHandover,
+  type PushHandoverOutcome,
+  type PushHandoverPayload,
+} from '@/features/notifications/pushHandover';
 
 export interface NotificationFeedbackContext {
   target?: {
@@ -353,15 +363,60 @@ export const useNotifications = () => {
   // Der Service Worker zeigt bei sichtbarer App keinen Systemhinweis, sondern
   // meldet den Push an den Tab: Zentrale und Zähler werden nachgeladen, ohne
   // eine zweite Anzeige zu erzeugen.
+  //
+  // Der Service Worker fragt offene Fenster vor dem Systemhinweis, ob die
+  // Meldung als Toast übernommen oder bewusst zurückgehalten wurde. Die Antwort
+  // darf kurz warten, damit eine noch laufende Echtzeit-Meldung zählt.
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
-    const handlePushHandledInApp = (event: MessageEvent): void => {
-      if (event.data?.type === 'PUSH_HANDLED_IN_APP') {
+
+    const answerHandoverQuery = (payload: PushHandoverPayload, port: MessagePort | undefined): void => {
+      const key = pushHandoverKey(payload);
+      const respond = (outcome: PushHandoverOutcome): void => {
+        port?.postMessage({ type: 'PUSH_HANDOVER_REPLY', outcome });
+      };
+
+      const known = readPushHandover(key);
+      if (known) {
+        respond(known);
+        return;
+      }
+
+      const muted = deliberateMuteReason(payload, displayPreferencesRef.current);
+      if (muted) {
+        rememberPushHandover(key, 'muted');
+        respond('muted');
+        return;
+      }
+
+      // Die Echtzeit-Meldung kann noch unterwegs sein; danach entscheidet die
+      // tatsächliche Übernahme. Ohne Antwort zeigt der Service Worker den
+      // Systemhinweis, damit die Meldung nicht verloren geht.
+      window.setTimeout(() => respond(readPushHandover(key) ?? 'not-taken-over'), PUSH_HANDOVER_GRACE_MS);
+    };
+
+    const handleServiceWorkerMessage = (event: MessageEvent): void => {
+      const raw = event.data as unknown;
+      if (!raw || typeof raw !== 'object') return;
+      const message = raw as { type?: unknown; payload?: unknown };
+
+      if (message.type === 'PUSH_HANDOVER_QUERY') {
+        answerHandoverQuery((message.payload ?? {}) as PushHandoverPayload, event.ports?.[0]);
+        return;
+      }
+      if (message.type === 'PUSH_SHOWN') {
+        // Der Systemhinweis war zuerst da: derselbe Toast entfällt.
+        rememberPushHandover(pushHandoverKey((message.payload ?? {}) as PushHandoverPayload), 'push-shown');
+        void loadNotifications();
+        return;
+      }
+      if (message.type === 'PUSH_HANDLED_IN_APP') {
         void loadNotifications();
       }
     };
-    navigator.serviceWorker.addEventListener('message', handlePushHandledInApp);
-    return () => navigator.serviceWorker.removeEventListener('message', handlePushHandledInApp);
+
+    navigator.serviceWorker.addEventListener('message', handleServiceWorkerMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', handleServiceWorkerMessage);
   }, [loadNotifications]);
 
   /** Holt die Gesamtzahl ungelesener Meldungen neu aus der Datenbank. */
@@ -921,6 +976,14 @@ export const useNotifications = () => {
                 // gelten die persönlichen Regeln je Fachbereich und Priorität. Die
                 // Meldungen bleiben gespeichert und ungelesen in der Zentrale;
                 // Dringendes erscheint immer.
+                // Dieselbe Kennung trägt der Systemhinweis; so erkennen beide
+                // Wege, dass es sich um dieselbe Meldung handelt.
+                const handoverKey = pushHandoverKey({
+                  title: newNotification.title,
+                  message: newNotification.message,
+                  priority: newNotification.priority,
+                  data: newNotification.data,
+                });
                 const delivery = resolveNotificationDelivery({
                   priority: effectivePriority,
                   category: plan.category,
@@ -935,6 +998,12 @@ export const useNotifications = () => {
                   },
                 });
                 if (!delivery.show) {
+                  // Bewusst zurückgehaltene Meldungen (persönliche Einstellungen)
+                  // unterdrücken auch den Push; rein situative Gründe nicht.
+                  rememberPushHandover(
+                    handoverKey,
+                    isDeliberateMuteReason(delivery.reason) ? 'muted' : 'not-taken-over',
+                  );
                   debugConsole.log(`Toast zurückgehalten (${delivery.reason}); Meldung bleibt in der Zentrale.`);
                   return;
                 }
@@ -959,6 +1028,12 @@ export const useNotifications = () => {
                   return;
                 }
 
+                // Der Systemhinweis war schneller: derselbe Inhalt entfällt als Toast.
+                if (readPushHandover(handoverKey) === 'push-shown') {
+                  debugConsole.log('Toast entfällt: Der Systemhinweis zeigt die Meldung bereits.');
+                  return;
+                }
+
                 const notificationToast = {
                   id: plan.id,
                   description: plan.description,
@@ -978,6 +1053,8 @@ export const useNotifications = () => {
                 } else {
                   notify.info(plan.title, notificationToast);
                 }
+                // Übernahme merken: Der Push zu dieser Meldung bleibt aus.
+                rememberPushHandover(handoverKey, 'taken-over');
 
                 // Der Ton gehört zur Kategorie: persönlicher Kategorierton, sonst
                 // der Standardton. Nur wenn der Hinweis tatsächlich erscheint.
