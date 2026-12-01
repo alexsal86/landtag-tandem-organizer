@@ -186,8 +186,10 @@ export function TaskQuickCapture({ tenantId, userId, profiles, onCreated }: Prop
       reset();
       await onCreated();
     } catch (error) {
-      notify.error("Aufgabe konnte nicht angelegt werden", {
-        description: error instanceof Error ? error.message : undefined,
+      notify.actionError("Aufgabe anlegen", {
+        error,
+        impact: "Die Aufgabe wurde nicht angelegt.",
+        nextStep: "Prüfen Sie die Angaben und versuchen Sie es erneut.",
       });
     } finally {
       setSaving(false);

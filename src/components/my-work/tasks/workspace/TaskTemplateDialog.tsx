@@ -34,7 +34,14 @@ export function TaskTemplateButton({ userId, tenantId, onCreated }: Props) {
       },
     });
     setBusyId(null);
-    if (error) { notify.error("Aufgabenpaket konnte nicht gestartet werden", { description: error.message }); return; }
+    if (error) {
+      notify.actionError("Aufgabenpaket starten", {
+        error,
+        impact: "Es wurden keine Aufgaben angelegt.",
+        nextStep: "Prüfen Sie die Vorlage und versuchen Sie es erneut.",
+      });
+      return;
+    }
     notify.success(`„${template.title}“ mit ${template.subtasks.length} Unteraufgaben angelegt`);
     setOpen(false);
     onCreated();

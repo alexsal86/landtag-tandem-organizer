@@ -309,7 +309,17 @@ export function TasksView() {
                                           if (error) throw error;
                                           data.loadSubtasksForTask(task.id);
                                           if (isChecked) ops.setShowCelebration(true);
-                                          notify.success(isChecked ? "Unteraufgabe erledigt" : "Unteraufgabe wieder geöffnet");
+                                          notify.undoable(isChecked ? "Unteraufgabe erledigt" : "Unteraufgabe wieder geöffnet", {
+                                            id: `subtask-status-${subtask.id}`,
+                                            description: isChecked ? "Die Unteraufgabe wurde als erledigt markiert." : "Die Unteraufgabe wurde wieder geöffnet.",
+                                            onUndo: async () => {
+                                              const { error: undoError } = await supabase.from('tasks').update({ status: isChecked ? 'todo' : 'completed' }).eq('id', subtask.id);
+                                              if (undoError) throw undoError;
+                                              data.loadSubtasksForTask(task.id);
+                                            },
+                                            undoneMessage: isChecked ? "Unteraufgabe wieder geöffnet" : "Unteraufgabe wieder erledigt",
+                                            undoFailedMessage: "Status konnte nicht zurückgesetzt werden",
+                                          });
                                         } catch (error) { debugConsole.error('Error:', error); notify.error("Fehler"); }
                                       }} onClick={(e) => e.stopPropagation()} className="mt-0.5" />
                                       <div className="flex-1 min-w-0">
@@ -321,8 +331,8 @@ export function TasksView() {
                                         </div>
                                       </div>
                                       <div className="flex gap-1 opacity-0 pointer-events-none transition-opacity group-hover/subtask:opacity-100 group-hover/subtask:pointer-events-auto">
-                                        <Button variant="ghost" size="sm" className="h-8 w-8 p-0" onClick={(e) => { e.stopPropagation(); const newTitle = prompt('Neuer Titel:', subtask.title); if (newTitle) { (async () => { try { await supabase.from('tasks').update({ title: newTitle }).eq('id', subtask.id); data.loadSubtasksForTask(task.id); notify.success("Unteraufgabe aktualisiert"); } catch { notify.error("Fehler"); } })(); } }} title="Bearbeiten"><Edit2 className="h-4 w-4" /></Button>
-                                        <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-destructive" onClick={async (e) => { e.stopPropagation(); if (confirm('Unteraufgabe wirklich löschen?')) { try { await supabase.from('tasks').delete().eq('id', subtask.id); data.loadSubtasksForTask(task.id); data.loadSubtaskCounts(); notify.success("Unteraufgabe gelöscht"); } catch { notify.error("Fehler"); } } }} title="Löschen"><Trash2 className="h-4 w-4" /></Button>
+                                        <Button variant="ghost" size="sm" className="h-8 w-8 p-0" onClick={(e) => { e.stopPropagation(); const newTitle = prompt('Neuer Titel:', subtask.title); if (newTitle) { (async () => { try { const { error } = await supabase.from('tasks').update({ title: newTitle }).eq('id', subtask.id); if (error) throw error; data.loadSubtasksForTask(task.id); notify.success("Unteraufgabe aktualisiert"); } catch { notify.error("Unteraufgabe konnte nicht aktualisiert werden"); } })(); } }} title="Bearbeiten"><Edit2 className="h-4 w-4" /></Button>
+                                        <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-destructive" onClick={async (e) => { e.stopPropagation(); if (confirm('Unteraufgabe wirklich löschen?')) { try { const { error } = await supabase.from('tasks').delete().eq('id', subtask.id); if (error) throw error; data.loadSubtasksForTask(task.id); data.loadSubtaskCounts(); notify.success("Unteraufgabe gelöscht"); } catch { notify.error("Unteraufgabe konnte nicht gelöscht werden"); } } }} title="Löschen"><Trash2 className="h-4 w-4" /></Button>
                                       </div>
                                     </div>
                                   </div>
@@ -342,7 +352,7 @@ export function TasksView() {
                                 input.onchange = async (event) => {
                                   const file = (event.target as HTMLInputElement).files?.[0];
                                   if (file && data.user) {
-                                    try { await supabase.from('task_documents').insert([{ task_id: task.id, user_id: data.user.id, file_name: file.name, file_path: `tasks/${task.id}/${file.name}`, file_type: file.type, file_size: file.size }]); data.loadTaskDocuments(); data.loadTaskDocumentCounts(); notify.success("Dokument hinzugefügt"); } catch { notify.error("Fehler"); }
+                                    try { const { error } = await supabase.from('task_documents').insert([{ task_id: task.id, user_id: data.user.id, file_name: file.name, file_path: `tasks/${task.id}/${file.name}`, file_type: file.type, file_size: file.size }]); if (error) throw error; data.loadTaskDocuments(); data.loadTaskDocumentCounts(); notify.success("Dokument hinzugefügt"); } catch { notify.error("Dokument konnte nicht hinzugefügt werden"); }
                                   }
                                 }; input.click();
                               }}><Plus className="h-4 w-4" />Dokument hinzufügen</Button>
@@ -352,7 +362,7 @@ export function TasksView() {
                                 <Paperclip className="h-4 w-4" /><span className="flex-1">{doc.file_name}</span>
                                 <div className="flex gap-1">
                                   <Button variant="ghost" size="sm" className="h-8 w-8 p-0" onClick={(e) => e.stopPropagation()} title="Herunterladen"><Download className="h-4 w-4" /></Button>
-                                  <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-destructive" onClick={async (e) => { e.stopPropagation(); try { await supabase.from('task_documents').delete().eq('id', doc.id); data.loadTaskDocuments(); data.loadTaskDocumentCounts(); notify.success("Dokument gelöscht"); } catch { notify.error("Fehler"); } }} title="Löschen"><Trash2 className="h-4 w-4" /></Button>
+                                  <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-destructive" onClick={async (e) => { e.stopPropagation(); try { const { error } = await supabase.from('task_documents').delete().eq('id', doc.id); if (error) throw error; data.loadTaskDocuments(); data.loadTaskDocumentCounts(); notify.success("Dokument gelöscht"); } catch { notify.error("Dokument konnte nicht gelöscht werden"); } }} title="Löschen"><Trash2 className="h-4 w-4" /></Button>
                                 </div>
                               </div>
                             ))}
@@ -385,7 +395,7 @@ export function TasksView() {
                                     {comment.userId === data.user?.id && (
                                       <div className="flex gap-1">
                                         <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => setEditingComment(prev => ({ ...prev, [comment.id]: comment.content }))}><Edit2 className="h-3 w-3" /></Button>
-                                        <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-destructive" onClick={async () => { try { await supabase.from('task_comments').delete().eq('id', comment.id); data.loadTaskComments(); notify.success("Kommentar gelöscht"); } catch { notify.error("Fehler"); } }}><Trash2 className="h-3 w-3" /></Button>
+                                        <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-destructive" onClick={async () => { try { const { error } = await supabase.from('task_comments').delete().eq('id', comment.id); if (error) throw error; data.loadTaskComments(); notify.success("Kommentar gelöscht"); } catch { notify.error("Kommentar konnte nicht gelöscht werden"); } }}><Trash2 className="h-3 w-3" /></Button>
                                       </div>
                                     )}
                                   </div>
@@ -394,7 +404,7 @@ export function TasksView() {
                                   <div className="space-y-2">
                                     <SimpleRichTextEditor initialContent={editingComment[comment.id]} onChange={(value) => setEditingComment(prev => ({ ...prev, [comment.id]: value }))} minHeight="60px" />
                                     <div className="flex justify-end gap-1">
-                                      <Button size="sm" className="h-8" onClick={async () => { try { await supabase.from('task_comments').update({ content: editingComment[comment.id] }).eq('id', comment.id); setEditingComment(prev => { const { [comment.id]: _, ...rest } = prev; return rest; }); data.loadTaskComments(); notify.success("Kommentar aktualisiert"); } catch { notify.error("Fehler"); } }}><Check className="h-3 w-3" /></Button>
+                                      <Button size="sm" className="h-8" onClick={async () => { try { const { error } = await supabase.from('task_comments').update({ content: editingComment[comment.id] }).eq('id', comment.id); if (error) throw error; setEditingComment(prev => { const { [comment.id]: _, ...rest } = prev; return rest; }); data.loadTaskComments(); notify.success("Kommentar aktualisiert"); } catch { notify.error("Fehler"); } }}><Check className="h-3 w-3" /></Button>
                                       <Button variant="outline" size="sm" className="h-8" onClick={() => setEditingComment(prev => { const { [comment.id]: _, ...rest } = prev; return rest; })}><X className="h-3 w-3" /></Button>
                                     </div>
                                   </div>

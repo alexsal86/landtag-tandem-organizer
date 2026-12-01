@@ -14,6 +14,7 @@ import { de } from "date-fns/locale";
 import { supabase } from "@/integrations/supabase/client";
 import { getCaseFileProcessingStatuses } from "@/features/cases/shared/utils/caseInteropAdapters";
 import { debugConsole } from "@/utils/debugConsole";
+import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 
 interface StatusHistoryEntry {
@@ -79,14 +80,18 @@ export function CaseFileCurrentStatus({ caseFile, onUpdate, onUpdateProcessingSt
           .eq('user_id', (await supabase.auth.getUser()).data.user?.id || '')
           .single();
 
-        await supabase.from('case_file_status_history').insert([{
+        const { error: historyError } = await supabase.from('case_file_status_history').insert([{
           case_file_id: caseFile.id,
           content: caseFile.current_status_note,
           user_id: (await supabase.auth.getUser()).data.user?.id ?? '',
           user_display_name: profile?.display_name || null,
         }]);
+        if (historyError) throw historyError;
       } catch (error) {
         debugConsole.error('Error saving history:', error);
+        notify.warning('Verlaufsnotiz nicht gespeichert', {
+          description: 'Der neue Status wird gespeichert, die bisherige Notiz fehlt aber im Verlauf.',
+        });
       }
     }
 

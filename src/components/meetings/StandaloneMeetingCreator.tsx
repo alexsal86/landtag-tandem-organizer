@@ -73,12 +73,14 @@ export function StandaloneMeetingCreator({ open, onOpenChange, onMeetingCreated 
 
       if (error) throw error;
 
+      const partialWarnings: string[] = [];
+
       // Create calendar appointment
       if (data?.id) {
         const dateStr = format(meetingDate, "yyyy-MM-dd");
         const localStartTime = new Date(`${dateStr}T${meetingTime}:00`);
         const localEndTime = new Date(localStartTime.getTime() + 60 * 60 * 1000);
-        await supabase.from("appointments").insert([{
+        const { error: appointmentError } = await supabase.from("appointments").insert([{
           title: title.trim(),
           description: description || null,
           location: location || null,
@@ -89,18 +91,31 @@ export function StandaloneMeetingCreator({ open, onOpenChange, onMeetingCreated 
           user_id: user.id,
           tenant_id: currentTenant.id,
           meeting_id: data.id,
-        }]).then(({ error: e }) => { if (e) debugConsole.error("Error creating appointment:", e); });
+        }]);
+        if (appointmentError) {
+          debugConsole.error("Error creating appointment:", appointmentError);
+          partialWarnings.push("Der Kalendereintrag");
+        }
       }
 
       // Add participants
       if (participants.length > 0 && data?.id) {
-        await supabase.from("meeting_participants").insert(
+        const { error: participantError } = await supabase.from("meeting_participants").insert(
           participants.map(p => ({ meeting_id: data.id, user_id: p.userId, role: p.role, status: "pending" }))
         );
+        if (participantError) {
+          debugConsole.error("Error adding participants:", participantError);
+          partialWarnings.push("Die Teilnehmer");
+        }
       }
 
-      notify.success("Meeting erstellt", { description: "Das Meeting wurde erfolgreich erstellt." 
-});
+      if (partialWarnings.length > 0) {
+        notify.warning("Meeting erstellt, aber unvollständig", {
+          description: `${partialWarnings.join(" und ")} konnte(n) nicht gespeichert werden.`,
+        });
+      } else {
+        notify.success("Meeting erstellt", { description: "Das Meeting wurde erfolgreich erstellt." });
+      }
       resetForm();
       onOpenChange(false);
       onMeetingCreated?.();

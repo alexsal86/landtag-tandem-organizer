@@ -107,14 +107,21 @@ export function useTimeTrackingOperations({
     if (pause > MAX_PAUSE_MINUTES) { notify.error(`Die Pause darf maximal ${MAX_PAUSE_MINUTES} Minuten betragen`); return; }
     try {
       const day = await validateDay(entryDate, start, end, pause);
-      await supabase.from("time_entries").insert([{ user_id: userId, work_date: entryDate, started_at: start.toISOString(), ended_at: end.toISOString(), minutes: gross - pause, pause_minutes: pause, arbzg_pause_minutes: 0, notes: notes || null }]);
+      const { error } = await supabase.from("time_entries").insert([{ user_id: userId, work_date: entryDate, started_at: start.toISOString(), ended_at: end.toISOString(), minutes: gross - pause, pause_minutes: pause, arbzg_pause_minutes: 0, notes: notes || null }]);
+      if (error) throw error;
       if (day.missingPauseMinutes > 0) {
         notify.warning(`Gespeichert – Pausenpflicht: ${day.requiredPauseMinutes} Min am Tag, ${day.missingPauseMinutes} Min fehlen. Klärungsbedarf für die Büroleitung vermerkt.`);
       } else {
         notify.success("Gespeichert");
       }
       resetEntryForm(); loadData();
-    } catch (error: unknown) { notify.error(error instanceof Error ? error.message : "Fehler beim Speichern"); }
+    } catch (error: unknown) {
+      notify.actionError("Zeiteintrag speichern", {
+        error,
+        impact: "Der Zeiteintrag wurde nicht gespeichert.",
+        nextStep: "Prüfen Sie Datum, Zeiten und Pause und versuchen Sie es erneut.",
+      });
+    }
   };
 
   const handleEditEntry = (entry: TimeEntryRow) => {
@@ -146,7 +153,14 @@ export function useTimeTrackingOperations({
         notify.success("Eintrag aktualisiert");
       }
       setIsEditDialogOpen(false); setEditingEntry(null); resetEntryForm(); loadData();
-    } catch (error: unknown) { debugConsole.error("Update error:", error); notify.error(error instanceof Error ? error.message : "Fehler beim Aktualisieren"); }
+    } catch (error: unknown) {
+      debugConsole.error("Update error:", error);
+      notify.actionError("Zeiteintrag aktualisieren", {
+        error,
+        impact: "Die Änderung wurde nicht gespeichert.",
+        nextStep: "Prüfen Sie die Zeiten und versuchen Sie es erneut.",
+      });
+    }
   };
 
   const handleDeleteEntry = async (entryId: string) => {
@@ -160,7 +174,14 @@ export function useTimeTrackingOperations({
       if (!data || data.length === 0) notify.warning("Eintrag wurde möglicherweise bereits gelöscht");
       else notify.success("Eintrag gelöscht");
       loadData();
-    } catch (error: unknown) { debugConsole.error("Delete error:", error); notify.error("Fehler beim Löschen: " + (error instanceof Error ? error.message : String(error))); }
+    } catch (error: unknown) {
+      debugConsole.error("Delete error:", error);
+      notify.actionError("Zeiteintrag löschen", {
+        error,
+        impact: "Der Zeiteintrag wurde nicht gelöscht.",
+        nextStep: "Laden Sie die Ansicht neu und versuchen Sie es erneut.",
+      });
+    }
   };
 
   // Save checklist responses after leave request is created
@@ -173,7 +194,12 @@ export function useTimeTrackingOperations({
       completed_at: item.completed ? new Date().toISOString() : null,
       user_id: userId,
     }));
-    await supabase.from("vacation_checklist_responses").insert(rows);
+    const { error } = await supabase.from("vacation_checklist_responses").insert(rows);
+    if (error) {
+      notify.warning("Checkliste nicht übernommen", {
+        description: "Der Urlaubsantrag wurde gespeichert, die Checklisten-Antworten fehlen aber. Öffnen Sie den Antrag und ergänzen Sie sie erneut.",
+      });
+    }
   };
 
   // Leave request handlers
@@ -202,7 +228,13 @@ export function useTimeTrackingOperations({
       setVacationStartDate(""); setVacationEndDate(""); setVacationReason("");
       setVacationDeputy(""); setVacationChecklistItems([]);
       loadData();
-    } catch (error: unknown) { notify.error(error instanceof Error ? error.message : "Fehler"); }
+    } catch (error: unknown) {
+      notify.actionError("Urlaubsantrag senden", {
+        error,
+        impact: "Der Urlaubsantrag wurde nicht eingereicht.",
+        nextStep: "Prüfen Sie die Angaben und versuchen Sie es erneut.",
+      });
+    }
   };
 
   const handleReportSick = async () => {
@@ -210,7 +242,7 @@ export function useTimeTrackingOperations({
     if (!sickDeputy) { notify.error("Bitte eine Stellvertretung auswählen"); return; }
     if (sickEndDate < sickStartDate) { notify.error("Das Enddatum darf nicht vor dem Startdatum liegen"); return; }
     try {
-      await supabase.from("leave_requests").insert([{
+      const { error } = await supabase.from("leave_requests").insert([{
         user_id: userId,
         type: "sick" as const,
         start_date: sickStartDate,
@@ -219,10 +251,17 @@ export function useTimeTrackingOperations({
         status: "pending" as const,
         deputy_user_id: sickDeputy,
       }]);
+      if (error) throw error;
       notify.success("Krankmeldung eingereicht");
       setSickStartDate(""); setSickEndDate(""); setSickNotes(""); setSickDeputy("");
       loadData();
-    } catch (error: unknown) { notify.error(error instanceof Error ? error.message : "Fehler"); }
+    } catch (error: unknown) {
+      notify.actionError("Krankmeldung senden", {
+        error,
+        impact: "Die Krankmeldung wurde nicht eingereicht.",
+        nextStep: "Prüfen Sie Zeitraum und Stellvertretung und versuchen Sie es erneut.",
+      });
+    }
   };
 
   const handleReportMedical = async () => {
@@ -235,20 +274,34 @@ export function useTimeTrackingOperations({
       const { error } = await supabase.from("leave_requests").insert([{ user_id: userId, type: "medical", start_date: medicalDate, end_date: medicalDate, medical_reason: medicalReason, start_time: medicalStartTime, end_time: medicalEndTime, minutes_counted: minutesCounted, reason: medicalNotes || null, status: "pending" }]).select();
       if (error) throw error;
       notify.success("Arzttermin eingereicht"); setMedicalDate(""); setMedicalStartTime(""); setMedicalEndTime(""); setMedicalReason("acute"); setMedicalNotes(""); loadData();
-    } catch (error: unknown) { debugConsole.error("Medical appointment error:", error); notify.error(error instanceof Error ? error.message : "Fehler"); }
+    } catch (error: unknown) {
+      debugConsole.error("Medical appointment error:", error);
+      notify.actionError("Arzttermin melden", {
+        error,
+        impact: "Der Arzttermin wurde nicht eingereicht.",
+        nextStep: "Prüfen Sie Datum und Zeiten und versuchen Sie es erneut.",
+      });
+    }
   };
 
   const handleRequestOvertimeReduction = async () => {
     if (!userId || !overtimeStartDate || !overtimeEndDate) { notify.error("Bitte beide Datumsfelder ausfüllen"); return; }
     if (overtimeEndDate < overtimeStartDate) { notify.error("Das Enddatum darf nicht vor dem Startdatum liegen"); return; }
-    let days = 0;
+    let days: number;
     try { days = eachDayOfInterval({ start: parseISO(overtimeStartDate), end: parseISO(overtimeEndDate) }).filter(d => d.getDay() !== 0 && d.getDay() !== 6).length; } catch { notify.error("Ungültiger Datumsbereich für den Überstundenabbau"); return; }
     if (days === 0) { notify.error("Bitte mindestens einen Werktag auswählen"); return; }
     try {
       const { error } = await supabase.from("leave_requests").insert([{ user_id: userId, type: "overtime_reduction", start_date: overtimeStartDate, end_date: overtimeEndDate, reason: overtimeReason || null, status: "pending" }]).select();
       if (error) throw error;
       notify.success("Überstundenabbau beantragt"); setOvertimeStartDate(""); setOvertimeEndDate(""); setOvertimeReason(""); loadData();
-    } catch (error: unknown) { debugConsole.error("Overtime reduction error:", error); notify.error(error instanceof Error ? error.message : "Fehler"); }
+    } catch (error: unknown) {
+      debugConsole.error("Overtime reduction error:", error);
+      notify.actionError("Überstundenabbau beantragen", {
+        error,
+        impact: "Der Antrag wurde nicht eingereicht.",
+        nextStep: "Prüfen Sie den Zeitraum und versuchen Sie es erneut.",
+      });
+    }
   };
 
   const removeLeaveCalendarEntry = async (leave: LeaveRow, type: string) => {
@@ -270,7 +323,14 @@ export function useTimeTrackingOperations({
       if (newStatus === "cancelled") await removeLeaveCalendarEntry(leave, type);
       notify.success(newStatus === "cancelled" ? successMsg : "Stornierungsanfrage gesendet");
       loadData();
-    } catch (error: unknown) { debugConsole.error(`Error cancelling ${type}:`, error); notify.error("Fehler beim Stornieren"); }
+    } catch (error: unknown) {
+      debugConsole.error(`Error cancelling ${type}:`, error);
+      notify.actionError("Antrag stornieren", {
+        error,
+        impact: "Der Antrag wurde nicht storniert.",
+        nextStep: "Laden Sie die Ansicht neu und versuchen Sie es erneut.",
+      });
+    }
   };
 
   const handleCancelVacationRequest = (leaveId: string) => {

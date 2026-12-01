@@ -20,6 +20,7 @@ import { useLetterData } from '@/components/letters/hooks/useLetterData';
 import { useLetterOperations } from '@/components/letters/hooks/useLetterOperations';
 import { approveLetterWithoutReview } from '@/services/letterWorkflow';
 import { debugConsole } from '@/utils/debugConsole';
+import { notify } from '@/lib/notify';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -594,11 +595,29 @@ const LetterEditor: React.FC<LetterEditorProps> = ({ letter, isOpen, onClose, on
         }}
         onReviewAssigned={async (mode) => {
           const now = new Date().toISOString();
+          const previousStatus = editedLetter.status;
           fetchCollaborators(); setShowAssignmentDialog(false);
           const newStatus = mode === 'review' ? 'review' : 'pending_approval';
           setEditedLetter(prev => ({ ...prev, status: newStatus, submitted_for_review_at: now, submitted_for_review_by: user?.id }));
           setIsProofreadingMode(true); setSaving(true);
-          try { const { error } = await supabase.from('letters').update({ status: newStatus, submitted_for_review_at: now, submitted_for_review_by: user?.id, updated_at: now }).eq('id', letter!.id); if (error) throw error; } catch (error) { debugConsole.error('Error saving status:', error); } finally { setSaving(false); }
+          try {
+            const { error } = await supabase.from('letters').update({ status: newStatus, submitted_for_review_at: now, submitted_for_review_by: user?.id, updated_at: now }).eq('id', letter!.id);
+            if (error) throw error;
+            notify.success(mode === 'review' ? 'Zur Prüfung freigegeben' : 'Zur Freigabe vorgelegt');
+          } catch (error) {
+            debugConsole.error('Error saving status:', error);
+            setEditedLetter(prev => ({
+              ...prev,
+              ...(previousStatus ? { status: previousStatus } : {}),
+              submitted_for_review_at: undefined,
+              submitted_for_review_by: undefined,
+            }));
+            notify.actionError('Status speichern', {
+              error,
+              impact: 'Der Status wurde nicht geändert.',
+              nextStep: 'Laden Sie den Brief neu und versuchen Sie es erneut.',
+            });
+          } finally { setSaving(false); }
         }}
         onSkipReview={async () => {
           setShowAssignmentDialog(false); setSaving(true);
@@ -608,7 +627,15 @@ const LetterEditor: React.FC<LetterEditorProps> = ({ letter, isOpen, onClose, on
             const result = await approveLetterWithoutReview(letter!.id, editedLetter.status || 'draft', user!.id, !!editedLetter.workflow_locked);
             setEditedLetter(prev => ({ ...prev, ...(result.updates as Partial<Letter>) }));
             setIsProofreadingMode(false);
-          } catch (error) { debugConsole.error('Error saving status:', error); } finally { setSaving(false); }
+            notify.success('Ohne Prüfung freigegeben');
+          } catch (error) {
+            debugConsole.error('Error saving status:', error);
+            notify.actionError('Freigabe speichern', {
+              error,
+              impact: 'Die Freigabe wurde nicht gespeichert.',
+              nextStep: 'Laden Sie den Brief neu und versuchen Sie es erneut.',
+            });
+          } finally { setSaving(false); }
         }}
       />
 

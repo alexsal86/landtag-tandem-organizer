@@ -155,7 +155,8 @@ export function SenderInformationManager() {
       if (!user) return;
 
       if (formData.is_default) {
-        await supabase.from('sender_information').update({ is_default: false }).eq('tenant_id', currentTenant.id).eq('is_active', true);
+        const { error: resetError } = await supabase.from('sender_information').update({ is_default: false }).eq('tenant_id', currentTenant.id).eq('is_active', true);
+        if (resetError) throw resetError;
       }
 
       const payload = {
@@ -221,7 +222,8 @@ export function SenderInformationManager() {
   const handleSetDefault = async (id: string) => {
     if (!currentTenant) return;
     try {
-      await supabase.from('sender_information').update({ is_default: false }).eq('tenant_id', currentTenant.id).eq('is_active', true);
+      const { error: resetError } = await supabase.from('sender_information').update({ is_default: false }).eq('tenant_id', currentTenant.id).eq('is_active', true);
+      if (resetError) throw resetError;
       const { error } = await supabase.from('sender_information').update({ is_default: true }).eq('id', id);
       if (error) throw error;
       notify.success("Standard-Absender gesetzt");

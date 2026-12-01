@@ -12,7 +12,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Building2, Plus, Users, Check, X, ArrowLeftRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { notify } from "@/lib/notify";
-interface TenantCollaboration {
+interface TenantCollaborationRow {
   id: string;
   tenant_a_id: string;
   tenant_b_id: string;
@@ -28,7 +28,7 @@ interface TenantCollaboration {
 export function TenantCollaboration() {
   const { user } = useAuth();
   const { currentTenant } = useTenant();
-  const [collaborations, setCollaborations] = useState<TenantCollaboration[]>([]);
+  const [collaborations, setCollaborations] = useState<TenantCollaborationRow[]>([]);
   const [availableTenants, setAvailableTenants] = useState<Array<{ id: string; name: string }>>([]);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [selectedTenantId, setSelectedTenantId] = useState("");
@@ -120,6 +120,7 @@ export function TenantCollaboration() {
       fetchCollaborations();
     } catch (error) {
       debugConsole.error("Error requesting collaboration:", error);
+      notify.error("Kollaborationsanfrage konnte nicht gesendet werden");
     }
   };
 
@@ -151,6 +152,7 @@ export function TenantCollaboration() {
       fetchCollaborations();
     } catch (error) {
       debugConsole.error("Error approving collaboration:", error);
+      notify.error("Kollaboration konnte nicht genehmigt werden");
     }
   };
 
@@ -175,6 +177,7 @@ export function TenantCollaboration() {
       fetchCollaborations();
     } catch (error) {
       debugConsole.error("Error rejecting collaboration:", error);
+      notify.error("Kollaboration konnte nicht abgelehnt werden");
     }
   };
 

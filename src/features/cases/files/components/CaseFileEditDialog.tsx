@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { debugConsole } from "@/utils/debugConsole";
+import { notify } from "@/lib/notify";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { MultiSelect } from "@/components/ui/multi-select-simple";
@@ -109,9 +110,9 @@ export function CaseFileEditDialog({ caseFile, open, onOpenChange }: CaseFileEdi
         .eq('case_file_id', caseFile.id);
       if (error) throw error;
       
-      const ids = data?.map((p: Record<string, any>) => p.user_id) || [];
+      const ids = data?.map((p: { user_id: string; role: string }) => p.user_id) || [];
       const roles: Record<string, 'viewer' | 'editor'> = {};
-      data?.forEach((p: Record<string, any>) => { roles[p.user_id] = p.role as 'viewer' | 'editor'; });
+      data?.forEach((p: { user_id: string; role: string }) => { roles[p.user_id] = p.role as 'viewer' | 'editor'; });
       
       setSelectedParticipantIds(ids);
       setParticipantRoles(roles);
@@ -144,15 +145,19 @@ export function CaseFileEditDialog({ caseFile, open, onOpenChange }: CaseFileEdi
 
     if (success) {
       // Update participants: delete old, insert new
-      await supabase.from('case_file_participants').delete().eq('case_file_id', caseFile.id);
-      
-      if (visibility === 'shared' && selectedParticipantIds.length > 0) {
+      const { error: clearError } = await supabase.from('case_file_participants').delete().eq('case_file_id', caseFile.id);
+      if (clearError) {
+        notify.error('Teilnehmer konnten nicht aktualisiert werden', { description: clearError.message });
+      } else if (visibility === 'shared' && selectedParticipantIds.length > 0) {
         const participants = selectedParticipantIds.map(userId => ({
           case_file_id: caseFile.id,
           user_id: userId,
           role: participantRoles[userId] || 'viewer',
         }));
-        await supabase.from('case_file_participants').insert(participants);
+        const { error: participantError } = await supabase.from('case_file_participants').insert(participants);
+        if (participantError) {
+          notify.error('Teilnehmer konnten nicht gespeichert werden', { description: participantError.message });
+        }
       }
       
       onOpenChange(false);

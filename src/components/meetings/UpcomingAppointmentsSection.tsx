@@ -11,6 +11,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { format, addDays, startOfDay, endOfDay, isSameWeek, addWeeks } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { debugConsole } from '@/utils/debugConsole';
+import { notify } from '@/lib/notify';
 import { cn } from '@/lib/utils';
 import { MultiUserAssignSelect } from './MultiUserAssignSelect';
 import type { ExternalCalendarSummary, MeetingUpcomingAppointment } from '@/components/meetings/types';
@@ -223,12 +224,13 @@ export const UpcomingAppointmentsSection: React.FC<UpcomingAppointmentsSectionPr
     try {
       if (isCurrentlyStarred) {
         // Remove star
-        await supabase
+        const { error } = await supabase
           .from('starred_appointments')
           .delete()
           .eq('meeting_id', meetingId)
           .eq('user_id', user.id)
           .or(`appointment_id.eq.${apt.id},external_event_id.eq.${apt.id}`);
+        if (error) throw error;
       } else {
         // Add star
         const insertData: StarredAppointmentInsert = {
@@ -243,10 +245,16 @@ export const UpcomingAppointmentsSection: React.FC<UpcomingAppointmentsSectionPr
           insertData.appointment_id = apt.id;
         }
 
-        await supabase.from('starred_appointments').insert(insertData);
+        const { error } = await supabase.from('starred_appointments').insert(insertData);
+        if (error) throw error;
       }
     } catch (error) {
       debugConsole.error('Error toggling star:', error);
+      notify.actionError('Favorit speichern', {
+        error,
+        impact: 'Der Favorit wurde nicht gespeichert; die Ansicht bleibt unverändert.',
+        nextStep: 'Versuchen Sie es erneut.',
+      });
       // Rollback on error
       setStarredIds(prev => {
         const newSet = new Set(prev);
@@ -274,15 +282,24 @@ export const UpcomingAppointmentsSection: React.FC<UpcomingAppointmentsSectionPr
       return next;
     });
 
+    const previousAssignments = { ...starredAssignments };
+
     try {
-      await supabase
+      const { error } = await supabase
         .from('starred_appointments')
         .update({ assigned_to: userIds.length > 0 ? userIds : null })
         .eq('meeting_id', meetingId)
         .eq('user_id', user.id)
         .or(`appointment_id.eq.${aptId},external_event_id.eq.${aptId}`);
+      if (error) throw error;
     } catch (error) {
       debugConsole.error('Error updating starred assignment:', error);
+      setStarredAssignments(previousAssignments);
+      notify.actionError('Zuweisung speichern', {
+        error,
+        impact: 'Die Zuweisung wurde nicht gespeichert und zurückgesetzt.',
+        nextStep: 'Wählen Sie die Person erneut aus.',
+      });
     }
   };
 

@@ -145,13 +145,25 @@ export function OnboardingSlidesManager(): React.JSX.Element {
     if (idx < 0 || target < 0 || target >= rows.length) return;
     const a = rows[idx];
     const b = rows[target];
-    await supabase.from("tenant_onboarding_slides").update({ position: b.position }).eq("id", a.id);
-    await supabase.from("tenant_onboarding_slides").update({ position: a.position }).eq("id", b.id);
+    const { error: firstError } = await supabase.from("tenant_onboarding_slides").update({ position: b.position }).eq("id", a.id);
+    if (firstError) {
+      notify.error("Reihenfolge konnte nicht gespeichert werden", { description: firstError.message });
+      return;
+    }
+    const { error: secondError } = await supabase.from("tenant_onboarding_slides").update({ position: a.position }).eq("id", b.id);
+    if (secondError) {
+      notify.error("Reihenfolge konnte nicht gespeichert werden", { description: secondError.message });
+      return;
+    }
     await load();
   };
 
   const toggleActive = async (row: Row): Promise<void> => {
-    await supabase.from("tenant_onboarding_slides").update({ active: !row.active }).eq("id", row.id);
+    const { error } = await supabase.from("tenant_onboarding_slides").update({ active: !row.active }).eq("id", row.id);
+    if (error) {
+      notify.error("Sichtbarkeit konnte nicht geändert werden", { description: error.message });
+      return;
+    }
     await load();
   };
 

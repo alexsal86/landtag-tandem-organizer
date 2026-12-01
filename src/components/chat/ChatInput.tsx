@@ -4,6 +4,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Send, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { debugConsole } from '@/utils/debugConsole';
+import { notify } from '@/lib/notify';
 
 interface ChatInputProps {
   onSendMessage: (message: string) => Promise<void>;
@@ -72,6 +73,7 @@ export function ChatInput({ onSendMessage, onTyping, disabled, placeholder }: Ch
       setMessage('');
     } catch (error) {
       debugConsole.error('Error sending message:', error);
+      notify.error('Nachricht konnte nicht gesendet werden');
     } finally {
       setIsSending(false);
       sendLockRef.current = false;

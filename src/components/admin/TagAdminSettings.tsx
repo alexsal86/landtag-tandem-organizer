@@ -132,8 +132,17 @@ export function TagAdminSettings() {
       if (error) throw error;
       
       await loadTags();
-      notify.success("Erfolg", { description: `Tag wurde ${!isActive ? 'aktiviert' : 'deaktiviert'}.` 
-});
+      notify.undoable(`Tag ${!isActive ? 'aktiviert' : 'deaktiviert'}`, {
+        id: `tag-active-${id}`,
+        description: `Der Tag wurde ${!isActive ? 'aktiviert' : 'deaktiviert'}.`,
+        onUndo: async () => {
+          const { error: undoError } = await supabase.from('tags').update({ is_active: isActive }).eq('id', id);
+          if (undoError) throw undoError;
+          await loadTags();
+        },
+        undoneMessage: 'Status zurückgesetzt',
+        undoFailedMessage: 'Status konnte nicht zurückgesetzt werden',
+      });
     } catch (error: unknown) {
       debugConsole.error('Error toggling tag:', error);
       notify.error("Fehler", { description: "Status konnte nicht geändert werden."
@@ -144,6 +153,7 @@ export function TagAdminSettings() {
   const handleDragEnd = async (result: DropResult) => {
     if (!result.destination) return;
 
+    const previousOrder = tags.map((tag) => ({ id: tag.id, order_index: tag.order_index }));
     const items = Array.from(tags);
     const [reorderedItem] = items.splice(result.source.index, 1);
     items.splice(result.destination.index, 0, reorderedItem);
@@ -159,10 +169,22 @@ export function TagAdminSettings() {
     // Save new order to database
     try {
       for (const item of updatedItems) {
-        await supabase.from('tags').update({ order_index: item.order_index }).eq('id', item.id);
+        const { error } = await supabase.from('tags').update({ order_index: item.order_index }).eq('id', item.id);
+        if (error) throw error;
       }
-      notify.success("Erfolg", { description: "Reihenfolge wurde gespeichert." 
-});
+      notify.undoable("Reihenfolge gespeichert", {
+        id: "tag-order",
+        description: "Die Tag-Reihenfolge wurde geändert.",
+        onUndo: async () => {
+          for (const item of previousOrder) {
+            const { error: undoError } = await supabase.from('tags').update({ order_index: item.order_index }).eq('id', item.id);
+            if (undoError) throw undoError;
+          }
+          await loadTags();
+        },
+        undoneMessage: "Reihenfolge zurückgesetzt",
+        undoFailedMessage: "Reihenfolge konnte nicht zurückgesetzt werden",
+      });
     } catch (error) {
       debugConsole.error('Error updating order:', error);
       notify.error("Fehler", { description: "Reihenfolge konnte nicht gespeichert werden."

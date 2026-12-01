@@ -126,9 +126,11 @@ export function PressReleasesList({ onCreateNew, onSelect }: PressReleasesListPr
           .maybeSingle();
 
         if (existing) {
-          await supabase.from('app_settings').update({ setting_value: value }).eq('id', existing.id);
+          const { error } = await supabase.from('app_settings').update({ setting_value: value }).eq('id', existing.id);
+          if (error) throw error;
         } else {
-          await supabase.from('app_settings').insert([{ tenant_id: currentTenant.id, setting_key: key, setting_value: value }]);
+          const { error } = await supabase.from('app_settings').insert([{ tenant_id: currentTenant.id, setting_key: key, setting_value: value }]);
+          if (error) throw error;
         }
       }
 

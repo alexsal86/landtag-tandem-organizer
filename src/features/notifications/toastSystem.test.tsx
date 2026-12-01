@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
@@ -33,6 +33,7 @@ import { TOAST_PRIORITIES, resolveCategorySound } from "./toastPreferences";
 import { severityForNotificationPriority, TOAST_SEVERITIES } from "./toastSeverity";
 import { toastAnnouncementPrefix, toastLiveRegionFor } from "./toastA11y";
 import { shouldRedactToast } from "./toastPrivacy";
+import { normalizeToastProgress } from "./ToastProgress";
 import { TOAST_MOTION } from "./toastMotion";
 import type { Notification } from "@/hooks/useNotifications";
 
@@ -468,6 +469,155 @@ describe("Gerenderte Toasts", () => {
     expect(screen.queryByText("Fall Müller")).not.toBeInTheDocument();
     expect(screen.queryByText("Vertraulicher Auszug")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Öffnen" })).not.toBeInTheDocument();
+  });
+
+  it("begrenzt Fortschrittswerte auf 0 bis 100 und rundet sie", () => {
+    expect(normalizeToastProgress(-20)).toBe(0);
+    expect(normalizeToastProgress(42.6)).toBe(43);
+    expect(normalizeToastProgress(120)).toBe(100);
+    expect(normalizeToastProgress(Number.NaN)).toBeUndefined();
+    expect(normalizeToastProgress(undefined)).toBeUndefined();
+  });
+
+  it("aktualisiert eine laufende Fortschrittsmeldung an Ort und Stelle", async () => {
+    renderToaster();
+    let task!: ReturnType<typeof notify.progress>;
+
+    await act(async () => {
+      task = notify.progress("Brief wird erstellt", {
+        id: "progress-1",
+        category: "documents",
+        description: "Briefdaten werden geladen",
+        progress: 10,
+        duration: 60000,
+      });
+    });
+
+    await waitFor(() => expect(visibleToasts().length).toBe(1));
+    expect(screen.getByText("Brief wird erstellt")).toBeInTheDocument();
+    expect(screen.getByText("Briefdaten werden geladen")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "10");
+
+    await act(async () => {
+      task.update({ description: "PDF wird erzeugt", progress: 55 });
+    });
+
+    await waitFor(() => expect(screen.getByText("PDF wird erzeugt")).toBeInTheDocument());
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "55");
+    expect(document.querySelectorAll("[data-sonner-toast]").length).toBe(1);
+
+    await act(async () => {
+      task.success("PDF erstellt");
+    });
+
+    await waitFor(() => expect(screen.getByText("PDF erstellt")).toBeInTheDocument());
+    expect(screen.queryByText("PDF wird erzeugt")).not.toBeInTheDocument();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    expect(document.querySelectorAll("[data-sonner-toast]").length).toBe(1);
+    expect(document.querySelector('[data-sonner-toast].toast-severity-success')).not.toBeNull();
+  });
+
+  it("wandelt eine laufende Meldung in eine Fehlermeldung um", async () => {
+    renderToaster();
+    let task!: ReturnType<typeof notify.progress>;
+
+    await act(async () => {
+      task = notify.progress("Export läuft", { id: "progress-error", category: "documents", progress: 25 });
+    });
+
+    await waitFor(() => expect(visibleToasts().length).toBe(1));
+
+    await act(async () => {
+      task.error("Export fehlgeschlagen", { description: "Keine Verbindung zum Speicher." });
+    });
+
+    await waitFor(() => expect(screen.getByText("Export fehlgeschlagen")).toBeInTheDocument());
+    expect(screen.getByText("Keine Verbindung zum Speicher.")).toBeInTheDocument();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    expect(document.querySelectorAll("[data-sonner-toast]").length).toBe(1);
+    expect(document.querySelector('[data-sonner-toast].toast-severity-error')).not.toBeNull();
+  });
+
+  it("erklärt eine fehlgeschlagene Aktion mit Wirkung, nächstem Schritt und Retry", async () => {
+    renderToaster();
+    const retry = vi.fn();
+
+    await act(async () => {
+      notify.actionError("Speichern", {
+        id: "action-error",
+        category: "tasks",
+        error: new Error('duplicate key value violates unique constraint "tasks_title_key"'),
+        impact: "Die Änderung wurde nicht gespeichert.",
+        nextStep: "Prüfen Sie die Angaben und versuchen Sie es erneut.",
+        retry,
+      });
+    });
+
+    await waitFor(() => expect(screen.getByText("Speichern fehlgeschlagen")).toBeInTheDocument());
+    expect(screen.getByText("Die Änderung wurde nicht gespeichert. Prüfen Sie die Angaben und versuchen Sie es erneut.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Erneut versuchen" })).toBeInTheDocument();
+    expect(screen.queryByText(/duplicate key/i)).not.toBeInTheDocument();
+  });
+
+  it("ersetzt technische Fehlertexte auch bei bestehenden notify.error-Aufrufen", async () => {
+    renderToaster();
+
+    await act(async () => {
+      notify.error("Fehler", {
+        id: "legacy-technical-error",
+        description: 'new row violates row-level security policy for table "tasks"',
+      });
+    });
+
+    await waitFor(() => expect(screen.getByText("Aktion fehlgeschlagen")).toBeInTheDocument());
+    expect(screen.getByText(/nicht abgeschlossen/)).toBeInTheDocument();
+    expect(screen.queryByText(/row-level security/i)).not.toBeInTheDocument();
+  });
+
+  it("bietet eine direkte Rückgängig-Handlung und ersetzt die Meldung danach", async () => {
+    renderToaster();
+    const onUndo = vi.fn().mockResolvedValue(undefined);
+
+    await act(async () => {
+      notify.undoable("Tag gelöscht", {
+        id: "undo-1",
+        category: "system",
+        description: "Der Tag wurde entfernt.",
+        onUndo,
+        undoneMessage: "Löschung rückgängig gemacht",
+      });
+    });
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Rückgängig" })).toBeInTheDocument());
+    expect(screen.getByText("Der Tag wurde entfernt.")).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Rückgängig" }));
+    });
+
+    await waitFor(() => expect(onUndo).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByText("Löschung rückgängig gemacht")).toBeInTheDocument());
+    expect(document.querySelectorAll("[data-sonner-toast]").length).toBe(1);
+    expect(screen.queryByRole("button", { name: "Rückgängig" })).not.toBeInTheDocument();
+  });
+
+  it("bietet nach einem fehlgeschlagenen Rückgängigmachen einen erneuten Versuch an", async () => {
+    renderToaster();
+    const onUndo = vi.fn().mockRejectedValue(new Error("Datenbank nicht erreichbar"));
+
+    await act(async () => {
+      notify.undoable("Zuweisung geändert", { id: "undo-error", onUndo });
+    });
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Rückgängig" })).toBeInTheDocument());
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Rückgängig" }));
+    });
+
+    await waitFor(() => expect(screen.getByText("Rückgängig machen fehlgeschlagen")).toBeInTheDocument());
+    expect(screen.getByText("Datenbank nicht erreichbar")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Erneut versuchen" })).toBeInTheDocument();
+    expect(document.querySelectorAll("[data-sonner-toast]").length).toBe(1);
   });
 
   it("übernimmt Position und Größe aus den Einstellungen", async () => {

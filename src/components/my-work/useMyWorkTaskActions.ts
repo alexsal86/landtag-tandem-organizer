@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { MyWorkTask } from "@/hooks/useMyWorkTasksData";
 import { debugConsole } from "@/utils/debugConsole";
@@ -105,6 +105,18 @@ export function useMyWorkTaskActions({
   const [editTaskCategory, setEditTaskCategory] = useState(
     DEFAULT_EDIT_CATEGORY,
   );
+  const [inlineSaveStatus, setInlineSaveStatus] = useState("");
+  const inlineSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (inlineSaveTimer.current) clearTimeout(inlineSaveTimer.current);
+  }, []);
+
+  const showInlineSaveStatus = (message: string) => {
+    setInlineSaveStatus(message);
+    if (inlineSaveTimer.current) clearTimeout(inlineSaveTimer.current);
+    inlineSaveTimer.current = setTimeout(() => setInlineSaveStatus(""), 2500);
+  };
 
   const allTasks = useMemo(
     () => [
@@ -205,7 +217,11 @@ export function useMyWorkTaskActions({
       _tenant_id: tenantId,
     });
     if (error) {
-      notify.error("Rücknahme nicht möglich", { description: error.message });
+      notify.actionError("Archivierte Aufgabe zurückholen", {
+        error,
+        impact: "Die Aufgabe bleibt im Archiv.",
+        nextStep: "Laden Sie die Ansicht neu und versuchen Sie es erneut.",
+      });
       return;
     }
     const restored = typeof data === "number" ? data : 0;
@@ -260,7 +276,11 @@ export function useMyWorkTaskActions({
       .update({ status: "todo", progress: 0 })
       .eq("id", subtaskId);
     if (error) {
-      notify.error("Rücknahme fehlgeschlagen", { description: error.message });
+      notify.actionError("Unteraufgabe wieder öffnen", {
+        error,
+        impact: "Die Unteraufgabe bleibt als erledigt markiert.",
+        nextStep: "Laden Sie die Ansicht neu und versuchen Sie es erneut.",
+      });
       return;
     }
     notify.success("Unteraufgabe wieder offen");
@@ -305,7 +325,7 @@ export function useMyWorkTaskActions({
         .select();
       if (error) throw error;
       updateTaskInCollections(taskId, (task) => ({ ...task, title }));
-      notify.success("Titel aktualisiert");
+      showInlineSaveStatus("Titel gespeichert");
     } catch (error) {
       debugConsole.error("Error updating title:", error);
       notify.error("Fehler beim Speichern");
@@ -324,7 +344,7 @@ export function useMyWorkTaskActions({
         .select();
       if (error) throw error;
       updateTaskInCollections(taskId, (task) => ({ ...task, description }));
-      notify.success("Beschreibung aktualisiert");
+      showInlineSaveStatus("Beschreibung gespeichert");
     } catch (error) {
       debugConsole.error("Error updating description:", error);
       notify.error("Fehler beim Speichern");
@@ -344,7 +364,7 @@ export function useMyWorkTaskActions({
         ...task,
         due_date: dueDate,
       }));
-      notify.success("Frist aktualisiert");
+      showInlineSaveStatus("Frist gespeichert");
     } catch (error) {
       debugConsole.error("Error updating due date:", error);
       notify.error("Fehler beim Speichern");
@@ -561,10 +581,11 @@ export function useMyWorkTaskActions({
       notify.success(`Aufgabe zu "${meetingTitle}" hinzugefügt`);
     } catch (error: unknown) {
       debugConsole.error("Error adding task to meeting:", error);
-      notify.error("Fehler", {
-        description:
-          error instanceof Error ? error.message : "Unbekannter Fehler"
-});
+      notify.actionError("Aufgabe zum Meeting hinzufügen", {
+        error,
+        impact: "Die Aufgabe wurde dem Meeting nicht zugeordnet.",
+        nextStep: "Öffnen Sie das Meeting erneut und versuchen Sie es noch einmal.",
+      });
     } finally {
       setMeetingTaskId(null);
       setMeetingSelectorOpen(false);
@@ -583,10 +604,11 @@ export function useMyWorkTaskActions({
 
       if (error) {
         debugConsole.error("Error marking task:", error);
-        notify.error("Fehler", {
-          description:
-            error.message || "Aufgabe konnte nicht vorgemerkt werden."
-});
+        notify.actionError("Aufgabe vormerken", {
+          error,
+          impact: "Die Aufgabe wurde nicht für den nächsten Jour Fixe vorgemerkt.",
+          nextStep: "Laden Sie die Ansicht neu und versuchen Sie es erneut.",
+        });
         return;
       }
 
@@ -598,10 +620,11 @@ export function useMyWorkTaskActions({
       notify.success("Aufgabe für nächsten Jour Fixe vorgemerkt");
     } catch (error: unknown) {
       debugConsole.error("Error marking task for next jour fixe:", error);
-      notify.error("Fehler", {
-        description:
-          error instanceof Error ? error.message : "Unbekannter Fehler"
-});
+      notify.actionError("Aufgabe vormerken", {
+        error,
+        impact: "Die Aufgabe wurde nicht für den nächsten Jour Fixe vorgemerkt.",
+        nextStep: "Laden Sie die Ansicht neu und versuchen Sie es erneut.",
+      });
     } finally {
       setMeetingTaskId(null);
       setMeetingSelectorOpen(false);
@@ -764,6 +787,7 @@ export function useMyWorkTaskActions({
       getChildTasks,
       resolveAssigneeName,
     },
+    inlineSaveStatus,
     actions: {
       handleToggleComplete,
       handleToggleSubtaskComplete,

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { notify } from "@/lib/notify";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -212,6 +213,79 @@ export function ChecklistSection(props: ChecklistSectionProps) {
     addPhaseItem,
   } = props;
 
+  const deleteSubtaskWithUndo = (subtask: PlanningSubtask, itemId: string) => {
+    supabase.from('planning_item_subtasks').delete().eq('id', subtask.id).then(({ error }) => {
+      if (error) {
+        notify.actionError('Unteraufgabe löschen', {
+          error,
+          impact: 'Die Unteraufgabe wurde nicht gelöscht.',
+          nextStep: 'Laden Sie die Checkliste neu und versuchen Sie es erneut.',
+        });
+        return;
+      }
+
+      loadItemSubtasks(itemId);
+      loadAllItemCounts();
+
+      notify.undoable('Unteraufgabe gelöscht', {
+        id: `subtask-delete-${subtask.id}`,
+        description: `„${subtask.description}“ wurde entfernt.`,
+        onUndo: async () => {
+          const { error: restoreError } = await supabase.from('planning_item_subtasks').insert([{
+            id: subtask.id,
+            planning_item_id: subtask.planning_item_id,
+            user_id: subtask.user_id,
+            description: subtask.description,
+            assigned_to: subtask.assigned_to ?? null,
+            due_date: subtask.due_date ?? null,
+            is_completed: subtask.is_completed,
+            order_index: subtask.order_index,
+            created_at: subtask.created_at,
+            updated_at: subtask.updated_at,
+            result_text: subtask.result_text ?? null,
+            completed_at: subtask.completed_at ?? null,
+          }]);
+          if (restoreError) throw restoreError;
+          loadItemSubtasks(itemId);
+          loadAllItemCounts();
+        },
+        undoneMessage: 'Unteraufgabe wiederhergestellt',
+        undoFailedMessage: 'Unteraufgabe konnte nicht wiederhergestellt werden',
+      });
+    });
+  };
+
+  const updateSubtaskAssignment = (subtask: PlanningSubtask, itemId: string, value: string) => {
+    const previous = subtask.assigned_to ?? null;
+    const next = value === 'unassigned' ? null : value;
+    if (previous === next) return;
+
+    supabase.from('planning_item_subtasks').update({ assigned_to: next }).eq('id', subtask.id).then(({ error }) => {
+      if (error) {
+        notify.actionError('Zuweisung speichern', {
+          error,
+          impact: 'Die Zuweisung wurde nicht gespeichert.',
+          nextStep: 'Wählen Sie die Person erneut aus.',
+        });
+        return;
+      }
+
+      loadItemSubtasks(itemId);
+
+      notify.undoable('Zuweisung geändert', {
+        id: `subtask-assignment-${subtask.id}`,
+        description: 'Die Zuweisung der Unteraufgabe wurde aktualisiert.',
+        onUndo: async () => {
+          const { error: undoError } = await supabase.from('planning_item_subtasks').update({ assigned_to: previous }).eq('id', subtask.id);
+          if (undoError) throw undoError;
+          loadItemSubtasks(itemId);
+        },
+        undoneMessage: 'Zuweisung zurückgesetzt',
+        undoFailedMessage: 'Zuweisung konnte nicht zurückgesetzt werden',
+      });
+    });
+  };
+
   const phaseGroups = useMemo(() => groupItemsByPhase(checklistItems), [checklistItems]);
   const hasPhases = phaseGroups.some((g) => g.phaseName !== null);
 
@@ -336,18 +410,18 @@ export function ChecklistSection(props: ChecklistSectionProps) {
                   <div className="flex items-center space-x-2">
                     <Checkbox checked={subtask.is_completed} onCheckedChange={(checked) => {
                       if (checked) { setCompletingSubtask(subtask.id); setCompletionResult(''); }
-                      else { supabase.from('planning_item_subtasks').update({ is_completed: false, result_text: null, completed_at: null }).eq('id', subtask.id).then(() => { loadItemSubtasks(item.id); loadAllItemCounts(); }); }
+                      else { supabase.from('planning_item_subtasks').update({ is_completed: false, result_text: null, completed_at: null }).eq('id', subtask.id).then(({ error }) => { if (error) { notify.actionError('Unteraufgabe aktualisieren', { error, impact: 'Der Status wurde nicht geändert.', nextStep: 'Laden Sie die Checkliste neu und versuchen Sie es erneut.' }); return; } loadItemSubtasks(item.id); loadAllItemCounts(); }); }
                     }} />
-                    <Input value={subtask.description} onChange={(e) => { supabase.from('planning_item_subtasks').update({ description: e.target.value }).eq('id', subtask.id).then(() => { loadItemSubtasks(item.id); }); }} className={cn("flex-1 text-sm border-none bg-transparent focus:bg-background", subtask.is_completed && "line-through text-muted-foreground")} />
-                    <Select value={subtask.assigned_to || 'unassigned'} onValueChange={(value) => { supabase.from('planning_item_subtasks').update({ assigned_to: value === 'unassigned' ? null : value }).eq('id', subtask.id).then(() => { loadItemSubtasks(item.id); }); }}>
+                    <Input value={subtask.description} onChange={(e) => { supabase.from('planning_item_subtasks').update({ description: e.target.value }).eq('id', subtask.id).then(({ error }) => { if (error) { notify.actionError('Unteraufgabe speichern', { error, impact: 'Die Beschreibung wurde nicht gespeichert.', nextStep: 'Laden Sie die Checkliste neu und versuchen Sie es erneut.' }); return; } loadItemSubtasks(item.id); }); }} className={cn("flex-1 text-sm border-none bg-transparent focus:bg-background", subtask.is_completed && "line-through text-muted-foreground")} />
+                    <Select value={subtask.assigned_to || 'unassigned'} onValueChange={(value) => updateSubtaskAssignment(subtask, item.id, value)}>
                       <SelectTrigger className="h-8 w-[140px] text-xs"><SelectValue placeholder="Zuweisen..." /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="unassigned">Niemand</SelectItem>
                         {allProfiles.map((profile) => <SelectItem key={profile.user_id} value={profile.user_id}>{profile.display_name || 'Unbekannt'}</SelectItem>)}
                       </SelectContent>
                     </Select>
-                    <Input type="date" value={subtask.due_date ? format(new Date(subtask.due_date), "yyyy-MM-dd") : ''} onChange={(e) => { supabase.from('planning_item_subtasks').update({ due_date: e.target.value || null }).eq('id', subtask.id).then(() => { loadItemSubtasks(item.id); }); }} className="w-[130px] h-8 text-xs" placeholder="Frist..." />
-                    <Button variant="ghost" size="sm" onClick={() => { supabase.from('planning_item_subtasks').delete().eq('id', subtask.id).then(() => { loadItemSubtasks(item.id); loadAllItemCounts(); }); }} className="h-6 w-6 p-0 text-destructive hover:text-destructive"><Trash2 className="h-3 w-3" /></Button>
+                    <Input type="date" value={subtask.due_date ? format(new Date(subtask.due_date), "yyyy-MM-dd") : ''} onChange={(e) => { supabase.from('planning_item_subtasks').update({ due_date: e.target.value || null }).eq('id', subtask.id).then(({ error }) => { if (error) { notify.actionError('Frist speichern', { error, impact: 'Die Frist wurde nicht gespeichert.', nextStep: 'Laden Sie die Checkliste neu und versuchen Sie es erneut.' }); return; } loadItemSubtasks(item.id); }); }} className="w-[130px] h-8 text-xs" placeholder="Frist..." />
+                    <Button variant="ghost" size="sm" onClick={() => deleteSubtaskWithUndo(subtask, item.id)} className="h-6 w-6 p-0 text-destructive hover:text-destructive"><Trash2 className="h-3 w-3" /></Button>
                   </div>
                 </div>
               ))}

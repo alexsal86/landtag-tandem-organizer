@@ -131,16 +131,17 @@ export default function BriefingLivePage() {
 
     if (existing) {
       if (existing.feedback_status !== 'completed') {
-        await supabase.from('appointment_feedback').update({
+        const { error } = await supabase.from('appointment_feedback').update({
           feedback_status: 'completed',
           completed_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         }).eq('id', existing.id);
+        if (error) throw error;
       }
       return existing.id;
     }
 
-    const { data: newFeedback } = await supabase
+    const { data: newFeedback, error: feedbackError } = await supabase
       .from('appointment_feedback')
       .insert({
         appointment_id: effectiveAppointmentId,
@@ -153,6 +154,7 @@ export default function BriefingLivePage() {
       .select('id')
       .single();
 
+    if (feedbackError) throw feedbackError;
     return newFeedback?.id ?? null;
   }, [user?.id, currentTenant?.id, effectiveAppointmentId]);
 
@@ -168,10 +170,11 @@ export default function BriefingLivePage() {
       if (!feedbackId) throw new Error('Feedback konnte nicht erstellt werden');
 
       const noteWithAuthor = `<p><strong>Rückmeldung ${displayName}:</strong></p>${noteText}`;
-      await supabase.from('appointment_feedback').update({
+      const { error: noteError } = await supabase.from('appointment_feedback').update({
         notes: noteWithAuthor,
         updated_at: new Date().toISOString(),
       }).eq('id', feedbackId);
+      if (noteError) throw noteError;
 
       queryClient.invalidateQueries({ queryKey: ['appointment-feedback-appointments'] });
       setNoteSaved(true);

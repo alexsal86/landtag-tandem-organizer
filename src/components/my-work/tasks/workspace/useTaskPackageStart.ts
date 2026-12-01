@@ -29,7 +29,11 @@ async function applyChipsToParent(runId: string | undefined, patch: Record<strin
     return;
   }
   const { error } = await supabase.from("tasks").update(patch).eq("id", parentId);
-  if (error) notify.warning("Paket angelegt, Angaben nicht übernommen", { description: error.message });
+  if (error) {
+    notify.warning("Paket angelegt, Angaben nicht übernommen", {
+      description: "Die Aufgaben wurden angelegt, die zusätzlichen Angaben fehlen aber. Öffnen Sie die Hauptaufgabe und ergänzen Sie sie erneut.",
+    });
+  }
 }
 
 /**
@@ -95,8 +99,10 @@ export function useTaskPackageStart(tenantId?: string) {
       });
       return true;
     } catch (error) {
-      notify.error("Aufgabenpaket konnte nicht angelegt werden", {
-        description: error instanceof Error ? error.message : undefined,
+      notify.actionError("Aufgabenpaket anlegen", {
+        error,
+        impact: "Es wurden keine Aufgaben angelegt.",
+        nextStep: "Prüfen Sie die Vorlage und versuchen Sie es erneut.",
       });
       return false;
     }
