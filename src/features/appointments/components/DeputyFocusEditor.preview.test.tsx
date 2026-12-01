@@ -61,6 +61,35 @@ const suggestions = [
     source: "Programm: „Grußwort“ um 14:00" },
 ];
 
+describe("DeputyFocusEditor verwaiste Briefing-Markierungen", () => {
+  const statements = [{ ref: "talking_point_items:a", text: "Radweg ausbauen", group: "Positionen" }];
+
+  it("kennzeichnet Markierungen ohne Aussage statt „Im Briefing markiert“", () => {
+    const onChange = vi.fn();
+    render(<MemoryRouter><DeputyFocusEditor
+      value={{ dashboard_key_points: [
+        { ref: "talking_point_items:a", visible: true },
+        { ref: "talking_point_items:weg", visible: true },
+        { text: "Manuell", visible: true },
+      ] }}
+      statements={statements} appointment={appointment} onChange={onChange} /></MemoryRouter>);
+
+    // Der Editor ist wegen des manuellen Stichpunkts bereits aufgeklappt; die
+    // gültige Aussage erscheint als Markierung und als Auswahl im Briefing.
+    expect(screen.getAllByText("Radweg ausbauen").length).toBeGreaterThan(0);
+    expect(screen.getByText("Markierungen ohne Briefing-Aussage")).toBeInTheDocument();
+    expect(screen.getByText("Aussage nicht mehr im Briefing")).toBeInTheDocument();
+    expect(screen.queryByText("Im Briefing markiert")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Verwaiste Briefing-Markierung entfernen" }));
+
+    expect(onChange).toHaveBeenCalledWith({ dashboard_key_points: [
+      { ref: "talking_point_items:a", visible: true },
+      { text: "Manuell", visible: true },
+    ] });
+  });
+});
+
 describe("DeputyFocusEditor Vorschlags-Hinweis", () => {
   it("nennt eingeklappt die Anzahl der Vorschläge, ohne etwas zu übernehmen", () => {
     const onChange = vi.fn();

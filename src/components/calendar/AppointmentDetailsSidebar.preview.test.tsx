@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { AppointmentDetailsSidebar } from "./AppointmentDetailsSidebar";
@@ -10,9 +10,14 @@ vi.mock("@/hooks/useTenant", () => ({
   useTenant: () => ({ currentTenant: { id: "tenant-1" }, tenants: [], memberships: [], loading: false }),
 }));
 
-vi.mock("@/features/appointments/departureBuffer", () => ({
-  useDepartureBuffer: () => 5,
-}));
+vi.mock("@/features/appointments/departureBuffer", async () => {
+  const actual = await vi.importActual<typeof import("@/features/appointments/departureBuffer")>("@/features/appointments/departureBuffer");
+  return {
+    ...actual,
+    useDepartureBuffer: () => 5,
+    useDepartureBufferPreference: () => [5, () => undefined] as const,
+  };
+});
 
 vi.mock("@/features/appointments/components/useTravelEstimate", () => ({
   useTravelEstimate: () => ({ estimate: null }),
@@ -96,6 +101,11 @@ describe("AppointmentDetailsSidebar focus preview", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Bearbeiten/ }));
     expect(await screen.findByText("Für den Abgeordneten")).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText("Abfahrt")).toBeInTheDocument());
+
+    // Der persönliche Puffer ist in der Kalenderbearbeitung direkt einstellbar.
+    const personalBuffer = screen.getByLabelText("Persönlicher Standard für alle Termine");
+    expect(personalBuffer).toHaveValue("5");
+    expect(within(personalBuffer).getByRole("option", { name: "0 Min." })).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText(/Darstellung in „Als Nächstes“/), { target: { value: "hint" } });
     expect(screen.queryByText("Abfahrt")).not.toBeInTheDocument();

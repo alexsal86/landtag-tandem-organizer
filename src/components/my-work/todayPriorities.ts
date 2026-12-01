@@ -141,10 +141,14 @@ function earliestSince(a?: string | null, b?: string | null): string | null {
   return left <= right ? a! : b!;
 }
 
+/**
+ * Rang, Frist, Wichtigkeit und Wirkung entscheiden vor dem Alter des Bedarfs. Der
+ * Eingangszeitpunkt von Nachbereitungen steckt bereits in `since` und darf als eigener
+ * Schlüssel nicht die dokumentierte Reihenfolge (Wichtigkeit, Wirkung) überholen.
+ */
 export function compareTodayPriorities(a: TodayPriority, b: TodayPriority): number {
   return a.rank - b.rank
     || (a.due?.at ?? Infinity) - (b.due?.at ?? Infinity)
-    || (a.received ?? "\uffff").localeCompare(b.received ?? "\uffff")
     || (b.importance ?? 0) - (a.importance ?? 0)
     || (b.impact ?? IMPACT_CORRECTION) - (a.impact ?? IMPACT_CORRECTION)
     || olderNeedFirst(a.since, b.since)

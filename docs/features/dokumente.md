@@ -668,6 +668,7 @@ Erzeugt beim Versand ein PDF-Archivdokument, verknüpft es und sichert die Folge
 - src/hooks/useLetterArchiving.tsx
 - supabase/functions/archive-letter/index.ts
 - src/components/letters/ArchivedLetterDetails.tsx
+- supabase/migrations/20261130230000_letter_followup_expected_response_date.sql
 
 **Bekannte Einschränkungen**
 

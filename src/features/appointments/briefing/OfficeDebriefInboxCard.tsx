@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ChevronDown, ChevronRight, Mic } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { berlinDateShort, berlinDaysSince, berlinWeekdayShortDate } from "@/utils/berlinDate";
 import { debriefDuration, debriefNeed, debriefPersonLabel, debriefReceivedAt, debriefSourceLabel, debriefSources, sortDebriefReports, type DebriefEvent, type DebriefReport, type DebriefSource } from "./officeDebriefInbox";
 import { officeDebriefPromiseEdit, officeFeedbackPromiseMaxLength, suggestOfficeFeedbackPromises } from "./officeFeedbackPromises";
+import { handoffBlockedReason, insightHandoff, promiseHandoff, type OfficeDebriefMemoryArgs } from "./officeDebriefHandoff";
 import { useOfficeDebriefInbox } from "./useOfficeDebriefInbox";
 
 export const debriefButton = "rounded-xl bg-muted px-3 py-2 text-sm font-medium hover:bg-muted/70 disabled:opacity-50";
@@ -214,6 +215,7 @@ function ReportRow({ report, open, toggle, tenantId, update, createCase }: {
           }}>Als Vorgang übernehmen</button>
           <button type="button" className={debriefButton} onClick={() => setSelection("")}>Auswahl löschen</button>
         </div>}
+        <DebriefMemoryHandoff report={report} tenantId={tenantId} />
         {report.question && <p className="rounded-xl bg-muted p-3 text-sm"><strong>Offene Rückfrage:</strong> {report.question}</p>}
         {asking && !report.question && <form className="space-y-2" onSubmit={event => {
           event.preventDefault();
@@ -273,17 +275,84 @@ function PromiseEditor({ report, update, close }: { report: DebriefReport; updat
   </form>;
 }
 
-function DebriefTranscript({ report, tenantId }: { report: DebriefReport; tenantId: string }) {
-  const contacts = useQuery({
-    queryKey: ["debrief-contacts", tenantId, report.appointment_id],
-    enabled: !!report.appointment_id,
+function useDebriefContacts(tenantId: string, appointmentId: string | null) {
+  return useQuery({
+    queryKey: ["debrief-contacts", tenantId, appointmentId],
+    enabled: !!appointmentId,
     queryFn: async () => {
       const { data, error } = await supabase.from("appointment_contacts").select("contacts!inner(id,name,tenant_id)")
-        .eq("appointment_id", report.appointment_id!).eq("contacts.tenant_id", tenantId).limit(50);
+        .eq("appointment_id", appointmentId!).eq("contacts.tenant_id", tenantId).limit(50);
       if (error) throw error;
       return data.flatMap(row => row.contacts ? [row.contacts] : []);
     },
   });
+}
+
+/**
+ * Zusagen und Erkenntnisse aus dem Bericht ins Kontaktgedächtnis übernehmen. Aufgabe und
+ * Eintrag entstehen in einer Datenbanktransaktion und werden dort wiedererkannt, sodass
+ * ein fehlgeschlagener Eintrag beim erneuten Klick keine zweite Aufgabe anlegt.
+ */
+function DebriefMemoryHandoff({ report, tenantId }: { report: DebriefReport; tenantId: string }) {
+  const contacts = useDebriefContacts(tenantId, report.appointment_id);
+  const [contactId, setContactId] = useState("");
+  const [insight, setInsight] = useState("");
+  const list = contacts.data ?? [];
+  const activeId = list.some(contact => contact.id === contactId) ? contactId : (list[0]?.id ?? "");
+  const target = {
+    appointmentId: report.appointment_id, contactId: activeId || null,
+    contactName: list.find(contact => contact.id === activeId)?.name ?? null,
+  };
+  const blocked = handoffBlockedReason(target);
+  const save = useMutation({
+    mutationFn: async (input: { args: OfficeDebriefMemoryArgs; message: string }) => {
+      const { error } = await supabase.rpc("save_office_debrief_memory", {
+        _tenant: tenantId, _feedback_id: report.id, _contact_id: activeId, ...input.args,
+      });
+      if (error) throw error;
+      return input.message;
+    },
+    onSuccess: message => { setInsight(""); notify.success(message); },
+    onError: error => notify.error("Nichts beim Kontakt gemerkt.", {
+      description: `${error.message} – es wurde auch keine Aufgabe angelegt.`,
+    }),
+  });
+  const promise = report.promise ? promiseHandoff({ promise: report.promise, due: report.due_on, target }) : null;
+  const insightArgs = insightHandoff({ text: insight, target });
+  return <section aria-label="Ins Kontaktgedächtnis" className="space-y-2 rounded-2xl border border-dashed p-3">
+    <h3 className="text-sm font-medium">Ins Kontaktgedächtnis</h3>
+    {contacts.isPending ? <p className="text-sm text-muted-foreground">Kontakte am Termin werden geladen …</p>
+      : blocked ? <p className="text-sm text-muted-foreground">{blocked}</p> : <>
+      <label className="flex flex-wrap items-center gap-2 text-sm">
+        Kontakt
+        <select aria-label="Kontakt für das Gedächtnis" className="rounded-lg border bg-background px-2 py-1"
+          value={activeId} onChange={event => setContactId(event.target.value)}>
+          {list.map(contact => <option key={contact.id} value={contact.id}>{contact.name}</option>)}
+        </select>
+      </label>
+      {report.promise && <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className={debriefButton} disabled={save.isPending || !promise}
+          onClick={() => { if (promise) save.mutate({ args: promise, message: "Zusage als Aufgabe angelegt und beim Kontakt gemerkt." }); }}>
+          Zusage als Aufgabe und beim Kontakt merken
+        </button>
+        <span className="text-xs text-muted-foreground">Schlägt der Eintrag fehl, legt ein erneuter Klick keine zweite Aufgabe an.</span>
+      </div>}
+      <div className="space-y-2">
+        <textarea aria-label="Erkenntnis zum Kontakt" rows={2} maxLength={4000} value={insight}
+          onChange={event => setInsight(event.target.value)}
+          placeholder="Erkenntnis, z. B. legt Wert auf einen Anruf vor Pressemitteilungen."
+          className="w-full rounded-xl border bg-background p-2 text-sm" />
+        <button type="button" className={debriefButton} disabled={save.isPending || !insightArgs}
+          onClick={() => { if (insightArgs) save.mutate({ args: insightArgs, message: "Erkenntnis beim Kontakt gemerkt – sie wird beim nächsten Briefing vorgeschlagen." }); }}>
+          Erkenntnis beim Kontakt merken
+        </button>
+      </div>
+    </>}
+  </section>;
+}
+
+function DebriefTranscript({ report, tenantId }: { report: DebriefReport; tenantId: string }) {
+  const contacts = useDebriefContacts(tenantId, report.appointment_id);
   const linked = contacts.data ?? [];
   const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const lastName = (name: string) => name.trim().split(/\s+/).at(-1) || name;

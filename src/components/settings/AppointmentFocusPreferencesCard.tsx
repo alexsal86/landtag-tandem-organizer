@@ -2,7 +2,7 @@ import { CalendarClock } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { departureBufferOptions, useDepartureBufferPreference } from "@/features/appointments/departureBuffer";
+import { departureBufferChoices, useDepartureBufferPreference } from "@/features/appointments/departureBuffer";
 import { normalizeDepartureBuffer } from "@/features/appointments/dashboardFocus";
 
 /** Persönlicher Abfahrtspuffer für die Karte „Als Nächstes“ (eine Nutzereinstellung). */
@@ -27,7 +27,7 @@ export function AppointmentFocusPreferencesCard() {
           <Select value={String(buffer)} onValueChange={value => setBuffer(normalizeDepartureBuffer(value))}>
             <SelectTrigger id="departure-buffer" className="w-32"><SelectValue /></SelectTrigger>
             <SelectContent>
-              {departureBufferOptions.map(minutes => (
+              {departureBufferChoices(buffer).map(minutes => (
                 <SelectItem key={minutes} value={String(minutes)}>
                   {minutes === 0 ? "Kein Puffer" : `${minutes} Min.`}
                 </SelectItem>

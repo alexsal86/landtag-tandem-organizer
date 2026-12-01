@@ -22103,6 +22103,18 @@ export type Database = {
         }
         Returns: number
       }
+      save_office_debrief_memory: {
+        Args: {
+          _contact_id: string
+          _content: string
+          _due?: string
+          _feedback_id: string
+          _task_description?: string
+          _task_title?: string
+          _tenant: string
+        }
+        Returns: Json
+      }
       save_quick_note: {
         Args: {
           p_actor_id: string

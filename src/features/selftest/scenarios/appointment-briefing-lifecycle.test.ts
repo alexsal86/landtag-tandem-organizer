@@ -10,7 +10,8 @@ const context = (): TestContext => ({
 
 const logicIds = [
   "appointment-dashboard-sources", "appointment-focus-precedence-changes", "briefing-role-approval",
-  "mobile-focus-layout", "appointment-focus-timing",
+  "mobile-focus-layout", "appointment-focus-timing", "office-debrief-memory-handoff",
+  "appointment-briefing-key-points", "today-priorities",
 ];
 
 describe("appointment-briefing-lifecycle: reine Regeln", () => {

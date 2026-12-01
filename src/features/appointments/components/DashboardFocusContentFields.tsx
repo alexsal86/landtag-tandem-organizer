@@ -19,10 +19,12 @@ import { DashboardContactField } from "./DashboardContactField";
 const selectClass = "h-9 w-full rounded-md border bg-background px-2";
 const blankPoint: DashboardKeyPoint = { text: "", visible: true };
 
-export function DashboardFocusContentFields({ value, onChange, refLabels }: {
+export function DashboardFocusContentFields({ value, onChange, refLabels, knownRefs }: {
   value?: DashboardFocusContent;
   onChange: (patch: DashboardFocusContent) => void;
   refLabels?: Record<string, string>;
+  /** Referenzen der aktuellen Briefing-Aussagen; ohne Angabe gilt jede Markierung als gültig. */
+  knownRefs?: ReadonlySet<string>;
 }) {
   const [custom, setCustom] = useState(false);
   const contribution = value?.dashboard_contribution ?? "";
@@ -30,6 +32,13 @@ export function DashboardFocusContentFields({ value, onChange, refLabels }: {
   const isCustom = !isPreset && (custom || Boolean(contribution));
   const entries = value?.dashboard_key_points ?? [];
   const refEntries = entries.filter(isKeyPointRef);
+  // Verwaiste Markierungen (Aussage gelöscht oder ersetzt) belegen keinen Platz
+  // und werden getrennt gekennzeichnet, statt als „Im Briefing markiert“ zu gelten.
+  const orphanRefs = knownRefs ? refEntries.filter(entry => !knownRefs.has(entry.ref)) : [];
+  const validRefs = knownRefs ? refEntries.filter(entry => knownRefs.has(entry.ref)) : refEntries;
+  const occupied = knownRefs
+    ? entries.filter(entry => !isKeyPointRef(entry) || knownRefs.has(entry.ref)).length
+    : entries.length;
   const textPoints = entries.filter((entry): entry is DashboardKeyPoint => !isKeyPointRef(entry));
   const points = textPoints.length ? textPoints : [blankPoint];
   const withRefs = (next: DashboardKeyPoint[]) => [...next, ...refEntries];
@@ -84,7 +93,7 @@ export function DashboardFocusContentFields({ value, onChange, refLabels }: {
         <p className="text-xs text-muted-foreground">
           Bis zu {maxDashboardKeyPoints} Stichpunkte oder Briefing-Markierungen erscheinen im Abgeordneten-Dashboard.
         </p>
-        {refEntries.map(entry => (
+        {validRefs.map(entry => (
           <div key={entry.ref} className="flex items-center gap-2 rounded-md border bg-muted/30 px-2 py-1">
             <span className="min-w-0 flex-1 break-words text-sm">{refLabels?.[entry.ref] ?? "Im Briefing markiert"}</span>
             <span className="shrink-0 text-xs text-muted-foreground">Briefing</span>
@@ -94,6 +103,25 @@ export function DashboardFocusContentFields({ value, onChange, refLabels }: {
             </Button>
           </div>
         ))}
+        {orphanRefs.length > 0 && <div className="space-y-2 rounded-md border border-dashed border-destructive/40 bg-destructive/5 px-2 py-2">
+          <p className="text-xs font-medium">Markierungen ohne Briefing-Aussage</p>
+          <p className="text-xs text-muted-foreground">
+            Die Aussage wurde im Briefing gelöscht oder ersetzt. Diese Markierungen belegen keinen der
+            {` ${maxDashboardKeyPoints} `}Plätze und werden beim Speichern entfernt.
+          </p>
+          {orphanRefs.map(entry => (
+            <div key={entry.ref} className="flex items-center gap-2">
+              <span className="min-w-0 flex-1 break-words text-sm text-muted-foreground">
+                Aussage nicht mehr im Briefing
+              </span>
+              <Button type="button" variant="ghost" size="icon" className="shrink-0"
+                aria-label="Verwaiste Briefing-Markierung entfernen"
+                onClick={() => onChange({ dashboard_key_points: entries.filter(candidate => candidate !== entry) })}>
+                <X className="size-4" aria-hidden="true" />
+              </Button>
+            </div>
+          ))}
+        </div>}
         {points.map((point, index) => (
           <div key={index} className="flex items-center gap-2">
             <input type="checkbox" className="size-4 shrink-0 accent-primary"
@@ -108,7 +136,7 @@ export function DashboardFocusContentFields({ value, onChange, refLabels }: {
             </Button>
           </div>
         ))}
-        {entries.length < maxDashboardKeyPoints && <Button type="button" variant="outline" size="sm"
+        {occupied < maxDashboardKeyPoints && <Button type="button" variant="outline" size="sm"
           onClick={() => onChange({ dashboard_key_points: withRefs([...points, blankPoint]) })}>
           Stichpunkt hinzufügen
         </Button>}
@@ -188,8 +216,13 @@ export function DeputyFocusEditor({ value, onChange, onSave, saving = false, dir
     dashboard_contribution_minutes: draft.dashboard_contribution_minutes ?? null,
     travel_minutes: draft.travel_minutes ?? null,
   };
-  const selectedRefs = new Set(points.filter(isKeyPointRef).map(entry => entry.ref));
-  const atLimit = points.length >= maxDashboardKeyPoints;
+  // Nur Markierungen, deren Aussage das Briefing noch kennt, belegen einen Platz.
+  const knownRefs = statements.length ? new Set(statements.map(statement => statement.ref)) : undefined;
+  const selectedRefs = new Set(points
+    .filter(entry => isKeyPointRef(entry) && (!knownRefs || knownRefs.has(entry.ref)))
+    .map(entry => (entry as { ref: string }).ref));
+  const occupied = points.filter(entry => !isKeyPointRef(entry) || !knownRefs || knownRefs.has(entry.ref)).length;
+  const atLimit = occupied >= maxDashboardKeyPoints;
   const refLabels = statements.length
     ? Object.fromEntries(statements.map(statement => [statement.ref, statement.text]))
     : undefined;
@@ -278,7 +311,7 @@ export function DeputyFocusEditor({ value, onChange, onSave, saving = false, dir
             </span>
           </label>
         </div>
-        <DashboardFocusContentFields value={content} onChange={update} refLabels={refLabels} />
+        <DashboardFocusContentFields value={content} onChange={update} refLabels={refLabels} knownRefs={knownRefs} />
         {statements.length > 0 && <fieldset className="space-y-2 rounded-lg border bg-background p-3">
           <legend className="text-sm font-medium">Aussagen aus dem Briefing markieren</legend>
           <p className="text-xs text-muted-foreground">

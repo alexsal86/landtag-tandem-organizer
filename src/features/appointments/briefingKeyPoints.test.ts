@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { briefingStatements, resolveBriefingKeyPoint, toggleBriefingKeyPoint } from "./briefingKeyPoints";
+import {
+  briefingStatements, orphanedBriefingKeyPointRefs, pruneBriefingKeyPoints, resolveBriefingKeyPoint,
+  toggleBriefingKeyPoint,
+} from "./briefingKeyPoints";
 import { resolveDashboardKeyPoints } from "./dashboardFocus";
 
 const preparation = {
@@ -48,6 +51,36 @@ describe("Das Wichtigste aus dem Briefing", () => {
     expect(resolved.value).toEqual(["Manuell", "2 Mio. Euro"]);
     expect(resolveDashboardKeyPoints(marked, [], ref => resolveBriefingKeyPoint(ref, null)).value)
       .toEqual(["Manuell"]);
+  });
+
+  it("erkennt Markierungen, deren Aussage nicht mehr im Briefing steht", () => {
+    const statements = briefingStatements(preparation);
+    const marked = [...toggleBriefingKeyPoint([], "talking_point_items:a"), { ref: "talking_point_items:weg", visible: true }];
+    expect(orphanedBriefingKeyPointRefs(marked, statements)).toEqual(["talking_point_items:weg"]);
+    expect(orphanedBriefingKeyPointRefs(toggleBriefingKeyPoint([], "talking_point_items:a"), statements)).toEqual([]);
+    // Ohne bekannte Aussagen gilt alles als verwaist; die Oberfläche prüft daher
+    // nur, wenn die Briefing-Aussagen geladen sind.
+    expect(orphanedBriefingKeyPointRefs(marked, [])).toEqual(["talking_point_items:a", "talking_point_items:weg"]);
+  });
+
+  it("entfernt beim Speichern nur verwaiste Markierungen und gibt den Platz frei", () => {
+    const statements = briefingStatements(preparation);
+    const entries = [
+      { text: "Manuell", visible: true },
+      { ref: "talking_point_items:a", visible: true },
+      { ref: "talking_point_items:weg", visible: true },
+    ];
+    expect(pruneBriefingKeyPoints(entries, statements)).toEqual([
+      { text: "Manuell", visible: true },
+      { ref: "talking_point_items:a", visible: true },
+    ]);
+
+    const full = [...statements.slice(0, 4).map(statement => ({ ref: statement.ref, visible: true })),
+      { ref: "talking_point_items:weg", visible: true }];
+    expect(full).toHaveLength(5);
+    const pruned = pruneBriefingKeyPoints(full, statements);
+    expect(pruned).toHaveLength(4);
+    expect(toggleBriefingKeyPoint(pruned, "talking_point_items:neu")).toHaveLength(5);
   });
 
   it("beachtet ausgeblendete Markierungen", () => {

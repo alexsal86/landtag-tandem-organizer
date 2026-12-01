@@ -1033,6 +1033,11 @@
   ],
   "contact_briefing_memory": [
     {
+      "id": "appointments.debrief",
+      "name": "Nachbereitung und Büro-Feedback",
+      "area": "termine"
+    },
+    {
       "id": "appointments.feedback-drafts",
       "name": "Private Rückmeldungsentwürfe und verzahnte Nachbereitung",
       "area": "termine"
@@ -4395,6 +4400,11 @@
     {
       "id": "appointments.briefing-live",
       "name": "Live-Briefing und Nachbereitung",
+      "area": "termine"
+    },
+    {
+      "id": "appointments.debrief",
+      "name": "Nachbereitung und Büro-Feedback",
       "area": "termine"
     },
     {

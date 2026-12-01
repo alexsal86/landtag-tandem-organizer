@@ -7,7 +7,7 @@ import {
   deputyFocusPatch, focusSettingsColumns, focusValuesEqual, readDashboardKeyPoints, type DeputyFocusData,
 } from "@/features/appointments/dashboardFocus";
 import { focusSuggestions } from "@/features/appointments/focusSuggestions";
-import { briefingStatements } from "@/features/appointments/briefingKeyPoints";
+import { briefingStatements, pruneBriefingKeyPoints } from "@/features/appointments/briefingKeyPoints";
 import { useFocusSuggestionSources } from "./useFocusSuggestionSources";
 import { useTravelEstimate } from "./useTravelEstimate";
 import { DeputyFocusEditor } from "./DashboardFocusContentFields";
@@ -82,7 +82,13 @@ export function DeputyFocusPanel({ appointmentId, className }: { appointmentId: 
   if (query.isPending) return <p className={className ?? "text-sm text-muted-foreground"}>Angaben für den Abgeordneten werden geladen …</p>;
   if (query.isError || !baseline || !draft) return null;
 
-  const patch = deputyFocusPatch(baseline, draft);
+  // Markierungen ohne Briefing-Aussage werden beim Speichern entfernt; sie
+  // belegen keinen Platz und zeigen keinen irreführenden Platzhalter.
+  const statements = briefingStatements(suggestionSources.preparation);
+  const effectiveDraft = suggestionSources.loaded
+    ? { ...draft, dashboard_key_points: pruneBriefingKeyPoints(draft.dashboard_key_points, statements) }
+    : draft;
+  const patch = deputyFocusPatch(baseline, effectiveDraft);
   const dirty = Object.keys(patch).length > 0;
   const suggestions = focusSuggestions({
     linkedContacts: suggestionSources.contacts,
@@ -118,7 +124,7 @@ export function DeputyFocusPanel({ appointmentId, className }: { appointmentId: 
     <div className={className}>
       <DeputyFocusEditor value={draft} onChange={next => setDraft(previous => ({ ...previous, ...next }))}
         onSave={save} saving={saving} dirty={dirty} suggestions={suggestions}
-        statements={briefingStatements(suggestionSources.preparation)}
+        statements={statements}
         appointment={query.data?.appointment} briefingReady={query.data?.briefingReady}
         preparation={suggestionSources.preparation} />
     </div>

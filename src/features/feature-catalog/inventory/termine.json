@@ -322,7 +322,7 @@
       "id": "appointments.briefing",
       "subarea": "Briefings",
       "name": "Terminbriefing erstellen",
-      "description": "Erstellt Kurz-, 7-Phasen- und Live-Briefings auf einem gemeinsamen preparation_data-Datensatz, erzeugt Folgeaufgaben und zeigt zur Freigabe vorgelegte Briefings mit bevorstehendem Termin in „Beim Abgeordneten“; vergangene Termine verlangen keine Handlung mehr. Im Dashboard für Abgeordnete erscheint bei Terminen ohne Briefing-Auftrag kein Hinweis darauf, weder in „Als Nächstes“ noch in „Dein Tag“. Der gemeinsame Editor „Für den Abgeordneten“ steht im Kurz- und im Langbriefing (Phase Briefing-Freigabe) und schreibt ausschließlich die Dashboard-Spalten des Termins; der preparation_data-Datensatz bleibt dafür unverändert und es entsteht kein zusätzlicher Datensatz. Der Editor schlägt dort Ansprechperson, Beitrag, Redezeit und Fahrtzeit aus verknüpften Kontakten und dem Briefing vor und überschreibt keine manuellen Angaben. Ein Neuladen der Terminabfrage mit demselben gespeicherten Stand verwirft laufende, noch nicht gespeicherte Eingaben nicht; erst ein inhaltlich neuer Terminstand ersetzt den Entwurf. Die Kleiderordnung im Briefing bietet denselben Wortschatz wie Kalender und Dashboard (Sakko, Sakko ohne Krawatte, Anzug mit Krawatte, Business Casual, Leger) statt eigener Kurzcodes; bereits gespeicherte alte Codes werden weiterhin auf dieselbe Bezeichnung abgebildet, unbekannte Altbestände wie „Festlich“ bleiben als zusätzliche Auswahl sichtbar, und ein benutzerdefinierter Text wird unverändert angezeigt. Ohne Fahrtzeitangabe im Termin oder Briefing schätzt er sie für bekannte Orte aus Ausgangs- und Zieladresse, kennzeichnet den Schätzwert und lässt ihn vor dem Speichern korrigieren. Im Kurz- und Langbriefing lassen sich bis zu fünf Aussagen für „Das Wichtigste“ markieren; gespeichert werden nur Referenzen auf die Briefing-Aussage, der Text wird erst mit der Freigabe aus dem Briefing aufgelöst. Der gemeinsame Editor zeigt eine Live-Vorschau der Karte „Als Nächstes“ aus den aktuellen Eingaben; sie rendert dieselbe Komponente und dieselbe Ableitung wie das Dashboard und speichert nichts vor dem Speichern der Ansicht. Eingeklappt nennt der Editor-Kopf die Anzahl offener Vorschläge, ohne etwas zu übernehmen. Mandantenbezogene Terminvorlagen liefern Beitrag, Redezeit, Dresscode, Darstellungsmodus und Abfahrtspuffer; übernommene Werte landen im Entwurf und bleiben vor dem Speichern änderbar.",
+      "description": "Erstellt Kurz-, 7-Phasen- und Live-Briefings auf einem gemeinsamen preparation_data-Datensatz, erzeugt Folgeaufgaben und zeigt zur Freigabe vorgelegte Briefings mit bevorstehendem Termin in „Beim Abgeordneten“; vergangene Termine verlangen keine Handlung mehr. Im Dashboard für Abgeordnete erscheint bei Terminen ohne Briefing-Auftrag kein Hinweis darauf, weder in „Als Nächstes“ noch in „Dein Tag“. Der gemeinsame Editor „Für den Abgeordneten“ steht im Kurz- und im Langbriefing (Phase Briefing-Freigabe) und schreibt ausschließlich die Dashboard-Spalten des Termins; der preparation_data-Datensatz bleibt dafür unverändert und es entsteht kein zusätzlicher Datensatz. Der Editor schlägt dort Ansprechperson, Beitrag, Redezeit und Fahrtzeit aus verknüpften Kontakten und dem Briefing vor und überschreibt keine manuellen Angaben. Ein Neuladen der Terminabfrage mit demselben gespeicherten Stand verwirft laufende, noch nicht gespeicherte Eingaben nicht; erst ein inhaltlich neuer Terminstand ersetzt den Entwurf. Die Kleiderordnung im Briefing bietet denselben Wortschatz wie Kalender und Dashboard (Sakko, Sakko ohne Krawatte, Anzug mit Krawatte, Business Casual, Leger) statt eigener Kurzcodes; bereits gespeicherte alte Codes werden weiterhin auf dieselbe Bezeichnung abgebildet, unbekannte Altbestände wie „Festlich“ bleiben als zusätzliche Auswahl sichtbar, und ein benutzerdefinierter Text wird unverändert angezeigt. Ohne Fahrtzeitangabe im Termin oder Briefing schätzt er sie für bekannte Orte aus Ausgangs- und Zieladresse, kennzeichnet den Schätzwert und lässt ihn vor dem Speichern korrigieren. Im Kurz- und Langbriefing lassen sich bis zu fünf Aussagen für „Das Wichtigste“ markieren; gespeichert werden nur Referenzen auf die Briefing-Aussage, der Text wird erst mit der Freigabe aus dem Briefing aufgelöst. Wird die markierte Aussage im Briefing gelöscht oder ersetzt, gilt die Markierung als verwaist: Der Editor nennt sie ausdrücklich, sie belegt keinen der fünf Plätze mehr und wird beim Speichern entfernt; gültige Markierungen und eigene Stichpunkte bleiben erhalten. Der gemeinsame Editor zeigt eine Live-Vorschau der Karte „Als Nächstes“ aus den aktuellen Eingaben; sie rendert dieselbe Komponente und dieselbe Ableitung wie das Dashboard und speichert nichts vor dem Speichern der Ansicht. Eingeklappt nennt der Editor-Kopf die Anzahl offener Vorschläge, ohne etwas zu übernehmen. Mandantenbezogene Terminvorlagen liefern Beitrag, Redezeit, Dresscode, Darstellungsmodus und Abfahrtspuffer; übernommene Werte landen im Entwurf und bleiben vor dem Speichern änderbar.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
@@ -581,7 +581,7 @@
       "id": "appointments.debrief",
       "subarea": "Nachbereitung",
       "name": "Nachbereitung und Büro-Feedback",
-      "description": "Sammelt Rückmeldungen aus dem Termin, zeigt offene Nachbereitungen und schließt Feedback-Erinnerungen. Nach dem Diktat können Abgeordnete Zusagen bestätigen und regelbasierte Vorschläge vor dem Versand bearbeiten. Mitarbeitende können Zusagen und Fristen in offenen Nachbereitungen ergänzen, ändern oder entfernen. Wie der Zusagen-Vorschlag ankommt, wird ohne Gesprächsinhalt gemessen: erschienene Vorschläge sowie die Ausgänge unverändert gesendet, geändert und verworfen. Fehlende Rückmeldungen werden in „Heute zuerst“ mit der Wartezeit dringlicher und lösen keine neue Frist aus; bewusst als nicht erforderlich geschlossene Termine (`skipped`) stehen dort nicht und werden in der Nachbereitungsliste getrennt von tatsächlich fehlenden geführt, eine Rückmeldung ohne Text gilt als fehlend. Zusagen gegenüber Dritten erscheinen in „Heute zuerst“ ab drei Kalendertagen vor ihrer Frist als wichtige Ergänzung mit der Frist als Bezug, fernere Zusagen bleiben normale Rückläufer.",
+      "description": "Sammelt Rückmeldungen aus dem Termin, zeigt offene Nachbereitungen und schließt Feedback-Erinnerungen. Nach dem Diktat können Abgeordnete Zusagen bestätigen und regelbasierte Vorschläge vor dem Versand bearbeiten. Mitarbeitende können Zusagen und Fristen in offenen Nachbereitungen ergänzen, ändern oder entfernen. Wie der Zusagen-Vorschlag ankommt, wird ohne Gesprächsinhalt gemessen: erschienene Vorschläge sowie die Ausgänge unverändert gesendet, geändert und verworfen. Fehlende Rückmeldungen werden in „Heute zuerst“ mit der Wartezeit dringlicher und lösen keine neue Frist aus; bewusst als nicht erforderlich geschlossene Termine (`skipped`) stehen dort nicht und werden in der Nachbereitungsliste getrennt von tatsächlich fehlenden geführt, eine Rückmeldung ohne Text gilt als fehlend. Zusagen gegenüber Dritten erscheinen in „Heute zuerst“ ab drei Kalendertagen vor ihrer Frist als wichtige Ergänzung mit der Frist als Bezug, fernere Zusagen bleiben normale Rückläufer, eine Zusage ohne Frist steht als eigener Handlungsschritt. Zusagen und Erkenntnisse aus einem Bericht lassen sich im Nachbereitungseingang ins Kontaktgedächtnis mit Terminbezug übernehmen; eine Zusage wird dabei Aufgabe und Eintrag in einer Datenbanktransaktion, sodass ein fehlgeschlagener Eintrag beim erneuten Klick keine zweite Aufgabe anlegt.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -590,9 +590,11 @@
       "evidence": [
         "src/features/appointments/briefing/OfficeDebriefInboxCard.tsx",
         "src/features/appointments/briefing/officeDebriefInbox.ts",
+        "src/features/appointments/briefing/officeDebriefHandoff.ts",
         "src/features/appointments/briefing/OfficeFeedbackCard.tsx",
         "src/features/appointments/briefing/PromiseHintStatsReadout.tsx",
-        "supabase/migrations/20261130120000_office_debrief_missing_classification.sql"
+        "supabase/migrations/20261130120000_office_debrief_missing_classification.sql",
+        "supabase/migrations/20261201100000_office_debrief_memory_handoff.sql"
       ],
       "components": [
         "src/features/appointments/briefing/OfficeDebriefInboxCard.tsx",
@@ -604,9 +606,11 @@
         "src/features/appointments/briefing/officeDebriefInbox.ts",
         "src/features/appointments/briefing/officeFeedback.ts",
         "src/features/appointments/briefing/officeFeedbackPromises.ts",
-        "src/features/appointments/briefing/officeFeedbackPromiseHintStats.ts"
+        "src/features/appointments/briefing/officeFeedbackPromiseHintStats.ts",
+        "src/features/appointments/briefing/officeDebriefHandoff.ts"
       ],
       "unitTests": [
+        "src/features/appointments/briefing/officeDebriefHandoff.test.ts",
         "src/features/appointments/briefing/officeDebriefInbox.test.ts",
         "src/features/appointments/briefing/officeFeedbackPromises.test.ts",
         "src/features/appointments/briefing/officeFeedbackPromiseHintStats.test.ts"
@@ -615,17 +619,21 @@
         "Die Messung liegt als Zähler-JSON in user_preferences (pro Nutzer und Tenant) und hat keine Auswertungsoberfläche; per RLS sind nur die eigenen Zähler sichtbar, eine Gesamtauswertung braucht SQL mit Service-Rolle.",
         "Ein Vorschlag zählt einmal pro Termin als erschienen, auch wenn mehrere Trigger (Diktat-Ende, Stopp, Weiter) denselben Vorschlag melden; erneutes Diktat zum selben Termin erhöht shown nicht.",
         "shown zählt auch ohne gesendete Rückmeldung; die Trefferquote ist gegen shown zu rechnen, nicht gegen die Summe der Ausgänge. Abgebrochene Sitzungen bleiben als wirkungslos stehen.",
-        "Die Erhöhung läuft clientseitig und um 500 ms entprellt; ein sofort geschlossener Tab kann die letzte Erhöhung verlieren. Der Zähler wird nie vom Gesprächsinhalt abgeleitet, sondern nur aus Vorschlag und gesendeter Zusage."
+        "Die Erhöhung läuft clientseitig und um 500 ms entprellt; ein sofort geschlossener Tab kann die letzte Erhöhung verlieren. Der Zähler wird nie vom Gesprächsinhalt abgeleitet, sondern nur aus Vorschlag und gesendeter Zusage.",
+        "Externe Termine haben keinen Terminbezug im Kalender; dort bleibt die Übernahme aus der Textauswahl als Aufgabe, ein Kontaktgedächtnis-Eintrag entsteht nur für Termine mit Kalenderbezug."
       ],
       "rpcs": [
         "list_office_debriefs",
         "update_office_debrief",
+        "save_office_debrief_memory",
         "close_office_feedback_reminder",
         "get_office_feedback_promise_hint_stats"
       ],
       "tables": [
         "appointment_feedback",
-        "appointment_preparations"
+        "appointment_preparations",
+        "contact_briefing_memory",
+        "tasks"
       ],
       "roles": [
         "abgeordneter",

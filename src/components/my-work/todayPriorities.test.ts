@@ -53,6 +53,18 @@ describe("Heute zuerst", () => {
     expect(result.filter(entry => entry.type === "Rückläufer").map(entry => entry.id)).toEqual(["report:report", "report:new"]);
   });
 
+  it("ordnet bei gleichem Rang nach Wichtigkeit und Wirkung, nicht nach dem Eingangszeitpunkt", () => {
+    const result = buildTodayPriorities({
+      briefings: [{ ...briefing, id: "compact", start_time: "2026-11-28T10:00:00+01:00", briefing_due_at: null, briefing_depth: "compact" }],
+      reports: [{ ...report, id: "promise", promise: "Rückruf", due_on: null, received_at: "2026-11-20T08:00:00Z" }],
+      tasks: [task("handover", { ball_owner: "deputy", ball_assignee_id: "me", ball_handed_by: "author", next_action: "Freigabe vorbereiten" })],
+    }, context);
+    expect(result.map(entry => [entry.id, entry.rank])).toEqual([
+      ["task:handover", 3], ["report:promise", 3], ["briefing:compact", 4],
+    ]);
+    expect(result.find(entry => entry.id === "report:promise")?.reason).toBe("Zusage ohne geklärte Frist");
+  });
+
   it("uses personal assignment, tenant, reminders, snoozes and Berlin resubmission", () => {
     const snoozes = { snoozed: "2026-11-26T12:00:00Z" };
     const result = buildTodayPriorities({ tasks: [

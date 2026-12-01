@@ -308,9 +308,10 @@
             "Der Editor „Für den Abgeordneten“ schreibt nur geänderte Terminfelder und behält beim Neuladen den Entwurf",
             "Die Kleiderordnung heißt in Kalender, Briefing und Dashboard gleich; alte Kurzcodes bleiben sichtbar",
             "Vorschläge nennen ihre Quelle und überschreiben keine manuellen Angaben; eingeklappt nennt der Kopf die Anzahl",
-            "Markierungen für „Das Wichtigste“ sind Referenzen, auf fünf begrenzt und erst mit der Freigabe sichtbar",
+            "Markierungen für „Das Wichtigste“ sind Referenzen, auf fünf begrenzt, erst mit der Freigabe sichtbar; verwaiste Markierungen werden gekennzeichnet und beim Speichern entfernt",
             "Die Live-Vorschau nutzt dieselbe Karte und Ableitung wie „Als Nächstes“ und speichert nichts",
-            "Countdown, Abfahrtspuffer, überfällige Abfahrt und Anschlusskonflikte folgen einer Regel",
+            "Zusagen und Erkenntnisse aus dem Nachbereitungseingang werden als Aufgabe und Kontaktgedächtnis-Eintrag mit Terminbezug gespeichert, ohne bei einem Fehler eine zweite Aufgabe anzulegen",
+            "Countdown, Abfahrtspuffer, überfällige Abfahrt und Anschlusskonflikte folgen einer Regel; der persönliche Standard ist auch in der Kalenderbearbeitung wählbar",
             "Terminvorlagen übernehmen nur gesetzte Werte und bleiben vor dem Speichern änderbar",
             "Bestehende Terminvorlagen lassen sich mit denselben Regeln bearbeiten und umbenennen",
             "Kalenderangabe vor Briefing, Terminänderung verschiebt Abfahrt und Anschlusskonflikt",
@@ -412,6 +413,10 @@
             {
               "id": "appointment-feedback-drafts-memory",
               "label": "Private Entwürfe, Zusage-Gedächtnis und eindeutige Personennamen"
+            },
+            {
+              "id": "office-debrief-memory-handoff",
+              "label": "Nachbereitung: Zusage und Erkenntnis ins Kontaktgedächtnis, ohne doppelte Aufgabe"
             },
             {
               "id": "appointment-travel-weather-forecast",

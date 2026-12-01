@@ -5,9 +5,10 @@ import {
 } from "@/features/appointments/briefing/officeFeedbackPromiseHintStats";
 import { appendDictatedText } from "@/lib/speechCommandUtils";
 import { buildTodayPriorities, selectTodayPriorities } from "@/components/my-work/todayPriorities";
-import { appointmentFocusMode, briefingDressCodeChoice, departureTime, deputyFocusPatch, dressCodeOptions, focusCardState, focusContactAction, focusCountdown, formatDashboardContribution, normalizeDressCode, pickFocusAppointment, resolveDashboardKeyPoints, resolveFocusDressCode, resolveFocusTravel, visibleDashboardKeyPoints } from "@/features/appointments/dashboardFocus";
+import { appointmentFocusMode, briefingDressCodeChoice, departureBufferMinutes, departureTime, deputyFocusPatch, dressCodeOptions, focusCardState, focusContactAction, focusCountdown, formatDashboardContribution, normalizeDepartureBuffer, normalizeDressCode, pickFocusAppointment, resolveDashboardKeyPoints, resolveFocusDressCode, resolveFocusTravel, visibleDashboardKeyPoints } from "@/features/appointments/dashboardFocus";
+import { departureBufferChoices, departureBufferOptions } from "@/features/appointments/departureBuffer";
 import { focusSuggestionHint, focusSuggestions } from "@/features/appointments/focusSuggestions";
-import { briefingStatements, resolveBriefingKeyPoint, toggleBriefingKeyPoint } from "@/features/appointments/briefingKeyPoints";
+import { briefingStatements, orphanedBriefingKeyPointRefs, pruneBriefingKeyPoints, resolveBriefingKeyPoint, toggleBriefingKeyPoint } from "@/features/appointments/briefingKeyPoints";
 import { departureFrom, focusValuesEqual } from "@/features/appointments/dashboardFocus";
 import { buildFocusCardModel } from "@/features/appointments/focusCardModel";
 import {
@@ -20,6 +21,7 @@ import { visibleSentChanges } from "@/features/appointments/change-alerts/sentCh
 import { preparationChangeLabel, preparationChanges } from "@/features/appointments/change-alerts/preparationChanges";
 import { debriefDuration, debriefNeed, debriefPersonLabel, debriefReceivedAt, debriefSourceLabel, debriefWaitingDays, needsPromisePreparation, sortDebriefReports } from "@/features/appointments/briefing/officeDebriefInbox";
 import { promiseMemory } from "@/features/appointments/briefing/debriefActions";
+import { handoffBlockedReason, insightHandoff, promiseHandoff } from "@/features/appointments/briefing/officeDebriefHandoff";
 import { feedbackDraftKey, feedbackDraftRef, mergeFeedbackDrafts } from "@/features/appointments/briefing/feedbackDraftStore";
 import { isOfficeReminderDue, isOlderOfficeFeedback, needsOfficeFeedback, officeReminderLabel, officeReminderTime, readOfficeSnooze, showsOfficeTaskHint } from "@/features/appointments/briefing/officeFeedback";
 import { appointmentProgress, showTimelineNowMarker, appointmentCountdown, dashboardTimelineState, appointmentSummary, hasAppointmentEnded, nextAppointmentId, pendingSummary, timelineNowIndex } from "@/utils/dashboard/daySummary";
@@ -44,7 +46,8 @@ export const appointmentBriefingLifecycleScenario: TestScenario = {
   touches: ["appointments", "tasks", "appointment_change_alerts"],
   features: ["appointments", "tasks"],
   requiredRoles: ["abgeordneter", "bueroleitung"],
-  checks: ["Regeln für Freigabe und Fristvorschlag", "Aufgabe entsteht beim Vergeben", "Ball wechselt bei Vorlage", "Freigabe erledigt Aufgabe", "Kein Briefing schließt Aufgabe", "Bevorstehende Termine behalten einen der sieben sichtbaren Plätze vor älteren Wiedervorlagen", "Entscheidung, Aufgabe, Vorbereitung und Zusage mit gleicher Frist werden gleich eingeordnet", "Kalenderangabe vor Briefing; ausgeblendete Stichpunkte bleiben ausgeblendet", "Der Editor „Für den Abgeordneten“ schreibt nur geänderte Terminfelder und behält beim Neuladen den Entwurf", "Die Kleiderordnung heißt in Kalender, Briefing und Dashboard gleich; alte Kurzcodes bleiben sichtbar", "Vorschläge nennen ihre Quelle und überschreiben keine manuellen Angaben; eingeklappt nennt der Kopf die Anzahl", "Markierungen für „Das Wichtigste“ sind Referenzen, auf fünf begrenzt und erst mit der Freigabe sichtbar", "Die Live-Vorschau nutzt dieselbe Karte und Ableitung wie „Als Nächstes“ und speichert nichts", "Countdown, Abfahrtspuffer, überfällige Abfahrt und Anschlusskonflikte folgen einer Regel", "Terminvorlagen übernehmen nur gesetzte Werte und bleiben vor dem Speichern änderbar", "Bestehende Terminvorlagen lassen sich mit denselben Regeln bearbeiten und umbenennen", "Kalenderangabe vor Briefing, Terminänderung verschiebt Abfahrt und Anschlusskonflikt", "Nur Entscheidungsberechtigte geben frei; Zuarbeit darf einreichen", "Termine lassen sich keinem fremden Büro zuordnen", "Externe Termine nehmen am selben Fokus teil", "Ein Ladefehler blendet bekannte Termindaten nicht aus", "Schmale Darstellung nutzt Hinweis- und Kompaktmodus ohne Detailblock"],
+  checks: ["Regeln für Freigabe und Fristvorschlag", "Aufgabe entsteht beim Vergeben", "Ball wechselt bei Vorlage", "Freigabe erledigt Aufgabe", "Kein Briefing schließt Aufgabe", "Bevorstehende Termine behalten einen der sieben sichtbaren Plätze vor älteren Wiedervorlagen", "Entscheidung, Aufgabe, Vorbereitung und Zusage mit gleicher Frist werden gleich eingeordnet", "Kalenderangabe vor Briefing; ausgeblendete Stichpunkte bleiben ausgeblendet", "Der Editor „Für den Abgeordneten“ schreibt nur geänderte Terminfelder und behält beim Neuladen den Entwurf", "Die Kleiderordnung heißt in Kalender, Briefing und Dashboard gleich; alte Kurzcodes bleiben sichtbar", "Vorschläge nennen ihre Quelle und überschreiben keine manuellen Angaben; eingeklappt nennt der Kopf die Anzahl", "Markierungen für „Das Wichtigste“ sind Referenzen, auf fünf begrenzt, erst mit der Freigabe sichtbar; verwaiste Markierungen werden gekennzeichnet und beim Speichern entfernt", "Die Live-Vorschau nutzt dieselbe Karte und Ableitung wie „Als Nächstes“ und speichert nichts",
+          "Zusagen und Erkenntnisse aus dem Nachbereitungseingang werden als Aufgabe und Kontaktgedächtnis-Eintrag mit Terminbezug gespeichert, ohne bei einem Fehler eine zweite Aufgabe anzulegen", "Countdown, Abfahrtspuffer, überfällige Abfahrt und Anschlusskonflikte folgen einer Regel; der persönliche Standard ist auch in der Kalenderbearbeitung wählbar", "Terminvorlagen übernehmen nur gesetzte Werte und bleiben vor dem Speichern änderbar", "Bestehende Terminvorlagen lassen sich mit denselben Regeln bearbeiten und umbenennen", "Kalenderangabe vor Briefing, Terminänderung verschiebt Abfahrt und Anschlusskonflikt", "Nur Entscheidungsberechtigte geben frei; Zuarbeit darf einreichen", "Termine lassen sich keinem fremden Büro zuordnen", "Externe Termine nehmen am selben Fokus teil", "Ein Ladefehler blendet bekannte Termindaten nicht aus", "Schmale Darstellung nutzt Hinweis- und Kompaktmodus ohne Detailblock"],
   limitations: ["Bedienung von Kalender- und Jour-Fixe-Oberfläche wird nicht geprüft."],
   writes: [
     { table: "appointments", columns: ["title", "tenant_id", "user_id", "start_time", "end_time"] },
@@ -315,19 +318,29 @@ export const appointmentBriefingLifecycleScenario: TestScenario = {
         const marked = toggleBriefingKeyPoint([], "talking_point_items:a");
         let capped: ReturnType<typeof toggleBriefingKeyPoint> = [];
         for (const statement of statements) capped = toggleBriefingKeyPoint(capped, statement.ref);
+        const orphaned = [...marked, { ref: "talking_point_items:weg", visible: true }];
+        const full = [...statements.map(statement => ({ ref: statement.ref, visible: true })),
+          { ref: "talking_point_items:weg", visible: true }];
+        const pruned = pruneBriefingKeyPoints([{ text: "Manuell", visible: true }, ...orphaned], statements);
+        const prunedFull = pruneBriefingKeyPoints(full, statements);
         const checks = [
           statements.length === 4,
           marked.length === 1 && Object.keys(marked[0]).join(",") === "ref,visible",
           resolveDashboardKeyPoints(marked, [], ref => resolveBriefingKeyPoint(ref, preparation)).value[0] === "Radweg ausbauen",
           resolveDashboardKeyPoints(marked, [], ref => resolveBriefingKeyPoint(ref, null)).value.length === 0,
-          capped.length === 5,
+          capped.length === statements.length,
+          toggleBriefingKeyPoint([...capped, { ref: "talking_point_items:extra", visible: true }], "talking_point_items:neu").length === 5,
           toggleBriefingKeyPoint(marked, "talking_point_items:a").length === 0,
           resolveDashboardKeyPoints([{ text: "Manuell", visible: true }, ...marked], [],
             ref => resolveBriefingKeyPoint(ref, preparation)).value.join("|") === "Manuell|Radweg ausbauen",
+          orphanedBriefingKeyPointRefs(orphaned, statements).join("|") === "talking_point_items:weg",
+          orphanedBriefingKeyPointRefs(marked, statements).length === 0,
+          pruned.length === 2 && pruned.every(entry => !("ref" in entry) || entry.ref !== "talking_point_items:weg"),
+          prunedFull.length === 4 && toggleBriefingKeyPoint(prunedFull, "talking_point_items:neu").length === 5,
         ];
         return { ok: checks.every(Boolean), message: checks.every(Boolean)
-          ? "Markierungen speichern nur Referenzen, sind auf fünf begrenzt und erscheinen erst mit der Briefing-Freigabe."
-          : "Markierungen kopieren Text, überschreiten fünf Einträge oder umgehen die Freigabe." };
+          ? "Markierungen speichern nur Referenzen, sind auf fünf begrenzt, erscheinen erst mit der Briefing-Freigabe und verwaiste Markierungen werden gekennzeichnet und beim Speichern entfernt."
+          : "Markierungen kopieren Text, überschreiten fünf Einträge, umgehen die Freigabe oder verwaiste Markierungen bleiben als Platzhalter stehen." };
       },
     },
     {
@@ -379,9 +392,12 @@ export const appointmentBriefingLifecycleScenario: TestScenario = {
           overlap.conflict?.kind === "overlap" && overlap.conflict.minutes === 30,
           tooLate.conflict?.kind === "departure" && tooLate.conflict.minutes === 5,
           quiet.conflict === null,
+          departureBufferChoices(5).length === departureBufferOptions.length,
+          departureBufferChoices(7).includes(7) && departureBufferChoices(7).includes(0),
+          normalizeDepartureBuffer(999) === departureBufferMinutes,
         ];
         return { ok: checks.every(Boolean), message: checks.every(Boolean)
-          ? "Countdown, Puffer, überfällige Abfahrt und Anschlusskonflikte folgen derselben Regel wie die Dashboard-Karte."
+          ? "Countdown, Puffer, überfällige Abfahrt und Anschlusskonflikte folgen derselben Regel wie die Dashboard-Karte; der persönliche Standard ist in der Kalenderbearbeitung wählbar."
           : "Fokuszeit weicht ab: Puffer, Countdown, Überfälligkeit oder Konflikt stimmen nicht." };
       },
     },
@@ -551,6 +567,31 @@ export const appointmentBriefingLifecycleScenario: TestScenario = {
       },
     },
     {
+      id: "office-debrief-memory-handoff", label: "Nachbereitung: Zusage und Erkenntnis ins Kontaktgedächtnis, ohne doppelte Aufgabe", kind: "logic",
+      run: async () => {
+        const target = { appointmentId: "11111111-1111-4111-8111-111111111111", contactId: "22222222-2222-4222-8222-222222222222", contactName: "Bürgermeister Müller" };
+        const promise = promiseHandoff({ promise: "Beim Ministerium nachhaken", due: "2026-12-04", target });
+        const insight = insightHandoff({ text: "  Legt Wert auf einen Anruf vor Pressemitteilungen.  ", target });
+        const checks = [
+          promise?._task_title === "Zusage: Beim Ministerium nachhaken",
+          !!promise?._task_description?.includes("Bürgermeister Müller"),
+          !!promise?._content.includes("Zusage an Bürgermeister Müller") && !!promise?._content.includes("2026-12-04"),
+          promise?._due === "2026-12-04",
+          promiseHandoff({ promise: "Rückruf", target: { ...target, appointmentId: null } }) === null,
+          promiseHandoff({ promise: "Rückruf", target: { ...target, contactId: null } }) === null,
+          promiseHandoff({ promise: "   ", target }) === null,
+          insight?._content === "Legt Wert auf einen Anruf vor Pressemitteilungen." && insight?._task_title === null,
+          insightHandoff({ text: "   ", target }) === null,
+          handoffBlockedReason({ appointmentId: null, contactId: target.contactId })?.includes("Externe Termine") === true,
+          handoffBlockedReason({ appointmentId: target.appointmentId, contactId: null })?.includes("Kontakt am Termin") === true,
+          handoffBlockedReason(target) === null,
+        ];
+        return { ok: checks.every(Boolean), message: checks.every(Boolean)
+          ? "Zusage und Erkenntnis gehen mit Terminbezug ins Kontaktgedächtnis; die Zusage wird zur Aufgabe, externe Termine und fehlende Kontakte werden abgewiesen, und Aufgabe plus Eintrag entstehen nur gemeinsam."
+          : "Handoff aus dem Nachbereitungseingang weicht von der Regel ab: Terminbezug, Kontakt oder Aufgabentext fehlen." };
+      },
+    },
+    {
       id: "appointment-travel-weather-forecast", label: "Fahrtzeit-Schätzung mit Ausgangsort und Wetterprognose zum Termin", kind: "logic",
       run: async () => {
         const estimate = travelEstimateFrom({ lat: 49.0069, lng: 8.4037 }, { lat: 49.04, lng: 8.46 }, {
@@ -679,7 +720,7 @@ export const appointmentBriefingLifecycleScenario: TestScenario = {
         const cleanup = priorities.find(entry => entry.target.kind === "review")?.target;
         const noInventedDeadlines = priorities.filter(entry => entry.id.startsWith("task:")).every(entry => !entry.due);
         const ok = priorities.map(entry => entry.id).join(",")
-            === "briefing:today,task:urgent,task:nudged,task:handover,briefing:tomorrow,report:promise,report:report,follow-up:appointment:missing,deadline-review"
+            === "briefing:today,task:urgent,task:nudged,task:handover,report:promise,briefing:tomorrow,report:report,follow-up:appointment:missing,deadline-review"
           && noInventedDeadlines
           && cleanup?.kind === "review" && cleanup.items.length === 1 && cleanup.items[0].id === deadline.id;
         return { ok, message: ok ? "Rangfolge, Briefing-Vorlauf, fristlose Priorisierung und Fristenauswahl stimmen." : "Rangfolge, Briefing-Vorlauf, fristlose Priorisierung oder Fristenauswahl weicht ab." };
@@ -1045,7 +1086,7 @@ export const appointmentBriefingLifecycleScenario: TestScenario = {
       run: async (ctx) => {
         const id = ctx.data.appointmentId as string;
         const foreignTenant = crypto.randomUUID();
-        let error: { code?: string; message?: string } | null = null;
+        let error: { code?: string; message?: string } | null;
         try {
           const result = await supabase.from("appointments").update({ tenant_id: foreignTenant }).eq("id", id);
           error = result.error;

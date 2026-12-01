@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { DeputyFocusEditor } from "@/features/appointments/components/DashboardFocusContentFields";
 import { useTravelEstimate } from "@/features/appointments/components/useTravelEstimate";
 import { focusSettingsColumns, maxDepartureBufferMinutes, type DashboardFocusContent } from "@/features/appointments/dashboardFocus";
-import { useDepartureBuffer } from "@/features/appointments/departureBuffer";
+import { departureBufferChoices, useDepartureBufferPreference } from "@/features/appointments/departureBuffer";
 import { focusSuggestions } from "@/features/appointments/focusSuggestions";
 import { useFocusSuggestionSources } from "@/features/appointments/components/useFocusSuggestionSources";
 import { useTenant } from "@/hooks/useTenant";
@@ -61,7 +61,8 @@ export function AppointmentDetailsSidebar({
   const qc = useQueryClient();
   const { currentTenant } = useTenant();
   const { role: resolvedRole } = useResolvedUserRole();
-  const departureBufferDefault = useDepartureBuffer();
+  // Der persönliche Standard ist hier direkt änderbar, nicht nur in den Einstellungen.
+  const [departureBufferDefault, setDepartureBufferDefault] = useDepartureBufferPreference();
   const isFocusAppointment = Boolean(appointment?.id
     && !appointment.id.startsWith("blocked-") && !appointment.id.startsWith("external-")
     && appointment.id !== "no-id");
@@ -668,6 +669,24 @@ export function AppointmentDetailsSidebar({
                   <p className="mt-1 text-xs text-muted-foreground">
                     Zusätzliche Minuten vor der Abfahrt. Leer = persönlicher Standard ({departureBufferDefault} Min.).
                   </p>
+                  <div className="mt-3">
+                    <label htmlFor="calendar-departure-buffer-default" className="text-xs font-medium text-muted-foreground">
+                      Persönlicher Standard für alle Termine
+                    </label>
+                    <select
+                      id="calendar-departure-buffer-default"
+                      className="mt-1 block h-9 w-full max-w-[10rem] rounded-md border bg-background px-2 text-sm"
+                      value={departureBufferDefault}
+                      onChange={event => setDepartureBufferDefault(Number(event.target.value))}
+                    >
+                      {departureBufferChoices(departureBufferDefault).map(minutes => (
+                        <option key={minutes} value={minutes}>{minutes} Min.</option>
+                      ))}
+                    </select>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Gilt sofort für Dashboard und Vorschau; die Angabe am Termin oben hat Vorrang.
+                    </p>
+                  </div>
                 </> : <p className="text-sm text-muted-foreground">
                   {focusSettings.isLoading ? "Wird geladen…"
                     : focusSettings.isError ? "Abfahrtspuffer konnte nicht geladen werden."
@@ -675,7 +694,7 @@ export function AppointmentDetailsSidebar({
                         ? `${focusValues.departure_buffer_minutes} Minuten zusätzlich zur Fahrtzeit`
                         : `Persönlicher Standard: ${departureBufferDefault} Minuten`}
                 </p>}
-                {!isEditing && <p className="mt-0.5 text-xs text-muted-foreground">In „Bearbeiten“ direkt am Termin änderbar.</p>}
+                {!isEditing && <p className="mt-0.5 text-xs text-muted-foreground">In „Bearbeiten“ sind Terminangabe und persönlicher Standard direkt hier änderbar.</p>}
               </div>
             </div>
           )}

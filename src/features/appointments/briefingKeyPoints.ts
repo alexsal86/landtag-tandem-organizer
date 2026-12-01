@@ -51,6 +51,31 @@ export function resolveBriefingKeyPoint(ref: string, preparation: unknown): stri
   return briefingStatements(preparation).find(statement => statement.ref === ref)?.text ?? null;
 }
 
+/**
+ * Markierungen, deren Aussage im Briefing nicht mehr steht – gelöscht oder
+ * durch eine neue Aussage ersetzt. Sie zeigen sonst nur „Im Briefing markiert“
+ * und belegen still einen der fünf Plätze.
+ */
+export function orphanedBriefingKeyPointRefs(
+  value: unknown, statements: ReadonlyArray<Pick<BriefingStatement, "ref">>,
+): string[] {
+  const known = new Set(statements.map(statement => statement.ref));
+  return [...new Set(readDashboardKeyPoints(value)
+    .filter(isKeyPointRef).map(entry => entry.ref).filter(ref => !known.has(ref)))];
+}
+
+/**
+ * Verwaiste Markierungen entfernen, gültige Markierungen und manuelle
+ * Stichpunkte unverändert lassen. Wird beim Speichern angewendet, damit eine
+ * gelöschte Aussage keinen Platz mehr belegt.
+ */
+export function pruneBriefingKeyPoints(
+  value: unknown, statements: ReadonlyArray<Pick<BriefingStatement, "ref">>,
+): DashboardKeyPointEntry[] {
+  const known = new Set(statements.map(statement => statement.ref));
+  return readDashboardKeyPoints(value).filter(entry => !isKeyPointRef(entry) || known.has(entry.ref));
+}
+
 export function isBriefingKeyPointSelected(value: unknown, ref: string): boolean {
   return readDashboardKeyPoints(value).some(entry => isKeyPointRef(entry) && entry.ref === ref);
 }
