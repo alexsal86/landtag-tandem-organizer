@@ -36,9 +36,8 @@ const RSSMonitoringManager = lazy(() => import("@/components/administration/RSSM
 const CalendarSyncSettings = lazy(() => import("@/components/administration/CalendarSyncSettings").then(module => ({ default: module.CalendarSyncSettings })));
 const LoginCustomization = lazy(() => import("@/components/administration/LoginCustomization").then(module => ({ default: module.LoginCustomization })));
 const UserColorManager = lazy(() => import("@/components/administration/UserColorManager").then(module => ({ default: module.UserColorManager })));
-const DecisionArchiveSettings = lazy(() => import("@/components/administration/DecisionArchiveSettings").then(module => ({ default: module.DecisionArchiveSettings })));
 const MatrixWidgetAdmin = lazy(() => import("@/components/administration/MatrixWidgetAdmin"));
-const MatrixSettings = lazy(() => import("@/components/admin/MatrixSettings").then(module => ({ default: module.MatrixSettings })));
+const DecisionArchiveSettings = lazy(() => import("@/components/administration/DecisionArchiveSettings").then(module => ({ default: module.DecisionArchiveSettings })));
 const VacationChecklistAdmin = lazy(() => import("@/components/administration/VacationChecklistAdmin").then(module => ({ default: module.VacationChecklistAdmin })));
 const NewsEmailTemplateManager = lazy(() => import("@/components/administration/NewsEmailTemplateManager").then(module => ({ default: module.NewsEmailTemplateManager })));
 const EventEmailTemplateManager = lazy(() => import("@/components/administration/EventEmailTemplateManager").then(module => ({ default: module.EventEmailTemplateManager })));
@@ -249,7 +248,6 @@ export default function Administration(): React.JSX.Element | null {
         case "usercolors":
           if (!isSuperAdmin) return null;
           return <UserColorManager />;
-        case "matrix": return <MatrixSettings />;
         case "office-social-media": return <OfficeSocialMediaSettings />;
         case "vacation-checklist": return <VacationChecklistAdmin />;
         case "onboarding": return <OnboardingSlidesManager />;
