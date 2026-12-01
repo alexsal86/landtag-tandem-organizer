@@ -484,6 +484,9 @@ describe("Gerenderte Toasts", () => {
     expect(screen.getByRole("button", { name: "Öffnen" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "In der Zentrale" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Benachrichtigung schließen" })).toBeInTheDocument();
+    // Akzent und Symbol kommen aus der Meldung selbst, nicht aus Typ-Klassen
+    // des Toasters; so gibt es genau eine Quelle für die Bedeutungsebene.
+    expect(document.querySelector("[data-sonner-toast]")?.classList.contains("toast-severity-info")).toBe(true);
   });
 
   it("kündigt Fehler sofort an und ist per Tastatur erreichbar", async () => {

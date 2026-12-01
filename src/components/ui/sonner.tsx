@@ -3,7 +3,6 @@ import { useTheme } from "next-themes"
 import { Toaster as Sonner, toast } from "sonner"
 import { useNotificationDisplayPreferences } from "@/hooks/useNotificationDisplayPreferences"
 import { setToastDurationPreferences } from "@/features/notifications/toastDuration"
-import { toastSeverityClassName } from "@/features/notifications/toastSeverity"
 import { setToastAppVisible } from "@/features/notifications/toastDelivery"
 import { useToastLayout } from "@/hooks/useToastLayout"
 import { useToastPauseOnFocus } from "@/hooks/useToastPauseOnFocus"
@@ -120,19 +119,12 @@ const Toaster = ({ ...props }: ToasterProps) => {
       offset={layout.offset}
       mobileOffset={layout.offset}
       gap={layout.gap}
-      duration={preferences.persist ? Infinity : preferences.duration}
       toastOptions={{
         // Die Breite kommt aus der Bildschirmfläche, nicht aus einer festen Zahl.
         style: { width: layout.width, maxWidth: "calc(100vw - 1.5rem)" },
         closeButtonAriaLabel: "Benachrichtigung schließen",
-        classNames: {
-          toast: isLarge ? 'toast-large' : '',
-          // Bedeutungsebene aus dem Toast-Typ: Akzentkante, Chipfarbe und Symbol.
-          success: toastSeverityClassName('success'),
-          error: toastSeverityClassName('error'),
-          warning: toastSeverityClassName('warning'),
-          info: toastSeverityClassName('info'),
-        },
+        // Akzent und Dauer bringt jede Meldung selbst mit (siehe notify).
+        classNames: { toast: isLarge ? 'toast-large' : '' },
       }}
       {...props}
       /* Kurze, ruhige Übergänge: die Werte kommen aus toastMotion.ts, damit
@@ -142,4 +134,4 @@ const Toaster = ({ ...props }: ToasterProps) => {
   )
 }
 
-export { Toaster, toast }
+export { Toaster }

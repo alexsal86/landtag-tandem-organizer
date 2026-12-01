@@ -5,7 +5,6 @@ import { ToastCategoryHeading } from "@/features/notifications/ToastCategoryHead
 import { ToastProgress, normalizeToastProgress } from "@/features/notifications/ToastProgress";
 import { ToastQuickActions, type ToastQuickAction } from "@/features/notifications/ToastQuickActions";
 import {
-  NOTIFICATION_CATEGORY_META,
   toastCategoryClassName,
   type NotificationCategory,
 } from "@/features/notifications/notificationCategories";
@@ -165,9 +164,9 @@ const show = (
   const classes = [
     rest.className,
     displayCategory ? toastCategoryClassName(displayCategory) : "",
-    // Die typisierten Toasts erhalten ihre Klasse zentral im Toaster; nur eine
-    // erzwungene Ebene (dringend) bringt sie selbst mit.
-    forcedSeverity ? toastSeverityClassName(forcedSeverity) : "",
+    // Eine einzige Quelle für den Bedeutungsakzent: Die Klasse kommt mit der
+    // Meldung, nicht zusätzlich aus den Typ-Klassen des Toasters.
+    severity ? toastSeverityClassName(severity) : "",
   ]
     .filter(Boolean)
     .join(" ");

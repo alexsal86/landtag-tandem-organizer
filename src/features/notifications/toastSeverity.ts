@@ -56,7 +56,7 @@ export const severityForKind = (kind: ToastKind): ToastSeverity | null => {
 export const severityForNotificationPriority = (priority?: string | null): ToastSeverity =>
   priority === "urgent" ? "urgent" : "info";
 
-/** Radix-Toasts ohne eigene Stufe: die Fehlervariante ist ein Fehler, sonst neutral. */
+/** Übergangsschnittstelle: Die frühere Fehlervariante bleibt ein Fehler. */
 export const severityForVariant = (variant?: "default" | "destructive" | null): ToastSeverity | null =>
   variant === "destructive" ? "error" : null;
 
