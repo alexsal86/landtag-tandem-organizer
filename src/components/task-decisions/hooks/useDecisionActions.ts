@@ -93,7 +93,8 @@ export function useDecisionActions({
         description:
           mode === "creator_response"
             ? "Antwort wurde gesendet."
-            : "Rückmeldung wurde gesendet."
+            : "Rückmeldung wurde gesendet.",
+        category: "decisions",
 });
 
       setCreatorResponses((prev) => ({ ...prev, [responseId]: "" }));
@@ -104,7 +105,8 @@ export function useDecisionActions({
     } catch (error) {
       debugConsole.error("Creator response core action failed:", error);
       notify.error("Fehler", {
-        description: "Antwort konnte nicht gesendet werden."
+        description: "Antwort konnte nicht gesendet werden.",
+        category: "decisions",
 });
     } finally {
       setIsLoading(false);

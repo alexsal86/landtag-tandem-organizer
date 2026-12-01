@@ -1,191 +1,97 @@
-import * as React from "react"
+import type { ReactNode } from "react";
 
-import type {
-  ToastActionElement,
-  ToastProps,
-} from "@/components/ui/toast"
+import { notify } from "@/lib/notify";
+import type { NotificationCategory } from "@/features/notifications/notificationCategories";
+import type { ToastSeverity } from "@/features/notifications/toastSeverity";
 
-const TOAST_LIMIT = 1
-const TOAST_REMOVE_DELAY = 1000000
+/**
+ * Einheitliche Meldungen über das Sonner-System.
+ *
+ * Diese Datei ist die schmale Übergangsschnittstelle für den früheren
+ * Radix-Toast (`toast({ title, description, variant })`): Sie übersetzt die
+ * alten Aufrufe in `notify` und nutzt damit dieselbe Gestaltung, dieselben
+ * Dauern, dieselben Kategorie- und Prioritätsregeln sowie dieselben
+ * Barrierefreiheits-Einstellungen wie alle anderen Module. Ein zweiter
+ * Toast-Renderer existiert nicht mehr.
+ */
 
-type ToasterToast = ToastProps & {
-  id: string
-  title?: React.ReactNode
-  description?: React.ReactNode
-  action?: ToastActionElement
+export type ToastVariant = "default" | "destructive";
+
+export interface ToastOptions {
+  title?: ReactNode;
+  description?: ReactNode;
+  variant?: ToastVariant;
+  duration?: number;
+  category?: NotificationCategory;
+  /** Bedeutungsebene; ohne Angabe entscheidet die Variante (neutral = Information). */
+  severity?: ToastSeverity;
+  /** Fortbestehendes Problem: bleibt bis zum Schließen sichtbar. */
+  persistent?: boolean;
+  /** Altbestand des Radix-Aufrufs; wird nicht mehr gerendert. */
+  action?: ReactNode;
 }
 
-const actionTypes = {
-  ADD_TOAST: "ADD_TOAST",
-  UPDATE_TOAST: "UPDATE_TOAST",
-  DISMISS_TOAST: "DISMISS_TOAST",
-  REMOVE_TOAST: "REMOVE_TOAST",
-} as const
-
-let count = 0
-
-function genId() {
-  count = (count + 1) % Number.MAX_SAFE_INTEGER
-  return count.toString()
+export interface ToastResult {
+  id: string | number;
+  dismiss: () => void;
+  update: (next: Partial<ToastOptions>) => void;
 }
 
-type ActionType = typeof actionTypes
+const plainText = (value: ReactNode): string | undefined =>
+  typeof value === "string" ? value : undefined;
 
-type Action =
-  | {
-      type: ActionType["ADD_TOAST"]
-      toast: ToasterToast
-    }
-  | {
-      type: ActionType["UPDATE_TOAST"]
-      toast: Partial<ToasterToast>
-    }
-  | {
-      type: ActionType["DISMISS_TOAST"]
-      toastId?: ToasterToast["id"]
-    }
-  | {
-      type: ActionType["REMOVE_TOAST"]
-      toastId?: ToasterToast["id"]
-    }
+type NotifyKind = "success" | "error" | "warning" | "info" | "urgent";
 
-interface State {
-  toasts: ToasterToast[]
-}
+const notifyFor: Record<NotifyKind, (message: string, options: Parameters<typeof notify.success>[1]) => string | number> = {
+  success: notify.success,
+  error: notify.error,
+  warning: notify.warning,
+  info: notify.info,
+  urgent: notify.urgent,
+};
 
-const toastTimeouts = new Map<string, ReturnType<typeof setTimeout>>()
+const kindFor = (severity: ToastSeverity | undefined, variant: ToastVariant | undefined): NotifyKind => {
+  if (severity) return severity;
+  return variant === "destructive" ? "error" : "info";
+};
 
-const addToRemoveQueue = (toastId: string) => {
-  if (toastTimeouts.has(toastId)) {
-    return
-  }
+const render = (options: ToastOptions, id?: string | number): string | number => {
+  const kind = kindFor(options.severity, options.variant);
+  const title = plainText(options.title) ?? "";
+  const description = plainText(options.description);
 
-  const timeout = setTimeout(() => {
-    toastTimeouts.delete(toastId)
-    dispatch({
-      type: "REMOVE_TOAST",
-      toastId: toastId,
-    })
-  }, TOAST_REMOVE_DELAY)
+  return notifyFor[kind](title, {
+    ...(id === undefined ? {} : { id }),
+    description,
+    category: options.category,
+    duration: options.duration,
+    persistent: options.persistent,
+  });
+};
 
-  toastTimeouts.set(toastId, timeout)
-}
+/**
+ * Zeigt eine Meldung im einheitlichen Toast-System. Rückgabe wie bisher:
+ * `id`, `dismiss` und `update` (aktualisiert denselben Hinweis).
+ */
+export const toast = (options: ToastOptions): ToastResult => {
+  const id = render(options);
+  let current = options;
 
-export const reducer = (state: State, action: Action): State => {
-  switch (action.type) {
-    case "ADD_TOAST":
-      return {
-        ...state,
-        toasts: [action.toast, ...state.toasts].slice(0, TOAST_LIMIT),
-      }
-
-    case "UPDATE_TOAST":
-      return {
-        ...state,
-        toasts: state.toasts.map((t) =>
-          t.id === action.toast.id ? { ...t, ...action.toast } : t
-        ),
-      }
-
-    case "DISMISS_TOAST": {
-      const { toastId } = action
-
-      // ! Side effects ! - This could be extracted into a dismissToast() action,
-      // but I'll keep it here for simplicity
-      if (toastId) {
-        addToRemoveQueue(toastId)
-      } else {
-        state.toasts.forEach((toast) => {
-          addToRemoveQueue(toast.id)
-        })
-      }
-
-      return {
-        ...state,
-        toasts: state.toasts.map((t) =>
-          t.id === toastId || toastId === undefined
-            ? {
-                ...t,
-                open: false,
-              }
-            : t
-        ),
-      }
-    }
-    case "REMOVE_TOAST":
-      if (action.toastId === undefined) {
-        return {
-          ...state,
-          toasts: [],
-        }
-      }
-      return {
-        ...state,
-        toasts: state.toasts.filter((t) => t.id !== action.toastId),
-      }
-  }
-}
-
-const listeners: Array<(state: State) => void> = []
-
-let memoryState: State = { toasts: [] }
-
-function dispatch(action: Action) {
-  memoryState = reducer(memoryState, action)
-  listeners.forEach((listener) => {
-    listener(memoryState)
-  })
-}
-
-type Toast = Omit<ToasterToast, "id">
-
-function toast({ ...props }: Toast) {
-  const id = genId()
-
-  const update = (props: ToasterToast) =>
-    dispatch({
-      type: "UPDATE_TOAST",
-      toast: { ...props, id },
-    })
-  const dismiss = () => dispatch({ type: "DISMISS_TOAST", toastId: id })
-
-  dispatch({
-    type: "ADD_TOAST",
-    toast: {
-      ...props,
-      id,
-      open: true,
-      onOpenChange: (open) => {
-        if (!open) dismiss()
-      },
+  return {
+    id,
+    dismiss: () => notify.dismiss(id),
+    update: (next: Partial<ToastOptions>) => {
+      current = { ...current, ...next };
+      render(current, id);
     },
-  })
+  };
+};
 
-  return {
-    id: id,
-    dismiss,
-    update,
-  }
-}
+export const useToast = () => ({
+  /** Der sichtbare Zustand liegt im Sonner-Toaster; hier bleibt er leer. */
+  toasts: [] as const,
+  toast,
+  dismiss: (id?: string | number) => notify.dismiss(id),
+});
 
-function useToast() {
-  const [state, setState] = React.useState<State>(memoryState)
-
-  React.useEffect(() => {
-    listeners.push(setState)
-    return () => {
-      const index = listeners.indexOf(setState)
-      if (index > -1) {
-        listeners.splice(index, 1)
-      }
-    }
-  }, [state])
-
-  return {
-    ...state,
-    toast,
-    dismiss: (toastId?: string) => dispatch({ type: "DISMISS_TOAST", toastId }),
-  }
-}
-
-export { useToast, toast }
+export { toast as default };

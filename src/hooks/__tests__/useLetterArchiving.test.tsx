@@ -9,8 +9,11 @@ vi.mock('@/hooks/useAuth', () => ({
   useAuth: () => useAuthMock(),
 }));
 
-vi.mock('@/hooks/use-toast', () => ({
-  useToast: () => ({ toast: toastSpy }),
+vi.mock('@/lib/notify', () => ({
+  notify: {
+    success: (title: string, options?: { description?: string }) => toastSpy({ title, ...options }),
+    error: (title: string, options?: { description?: string }) => toastSpy({ title, description: options?.description, variant: 'destructive' }),
+  },
 }));
 
 vi.mock('@/utils/letterArchiving', () => ({

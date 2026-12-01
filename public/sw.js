@@ -115,24 +115,49 @@ self.addEventListener('fetch', function (e) {
 });
 
 // ── Push notification handler ──
+// Ist die App sichtbar, zeigt sie den Hinweis selbst (In-App-Toast, einmal je
+// Meldung). Der Push würde sonst dieselbe Meldung ein zweites Mal anzeigen und
+// wird deshalb nur im Hintergrund als Systembenachrichtigung gezeigt.
 self.addEventListener('push', (event) => {
   console.log('Push received:', event);
 
-  if (!event.data) {
-    console.log('Push event has no data');
-    return;
-  }
+  event.waitUntil((async () => {
+    let data = {};
+    try {
+      if (event.data) data = event.data.json() || {};
+    } catch (error) {
+      console.error('Error parsing push data:', error);
+    }
 
-  try {
-    const data = event.data.json();
-    console.log('Push data received:', data);
+    const payloadData = data.data && typeof data.data === 'object' ? data.data : {};
+    const clientList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const visibleClients = clientList.filter((client) => client.visibilityState === 'visible');
+
+    if (visibleClients.length > 0) {
+      // Die App ist offen: sie aktualisiert Zentrale und Zähler; ein zusätzlicher
+      // Systemhinweis würde die Meldung doppelt anzeigen.
+      visibleClients.forEach((client) => {
+        client.postMessage({ type: 'PUSH_HANDLED_IN_APP', notification: payloadData });
+      });
+      return;
+    }
+
+    // Eine Systembenachrichtigung je Meldung bzw. Vorgang: erneute Zustellungen
+    // ersetzen den vorhandenen Hinweis, statt weitere Stapel zu erzeugen.
+    const entityId = payloadData.notification_id || payloadData.task_id || payloadData.case_item_id
+      || payloadData.decision_id || payloadData.document_id || payloadData.appointment_id
+      || payloadData.message_id || payloadData.poll_id || payloadData.request_id;
+    const tag = data.tag
+      || (entityId ? String(entityId) : [data.type, payloadData.type].filter(Boolean).join(':'))
+      || 'notification';
 
     const options = {
       body: data.body || data.message || 'Sie haben eine neue Benachrichtigung erhalten.',
       icon: data.icon || '/favicon.ico',
       badge: data.badge || '/favicon.ico',
-      data: data.data || data,
-      tag: data.tag || 'default',
+      data: payloadData,
+      tag,
+      renotify: false,
       requireInteraction: data.requireInteraction || data.priority === 'urgent' || data.priority === 'high',
       actions: [
         { action: 'view', title: 'Anzeigen' },
@@ -140,23 +165,8 @@ self.addEventListener('push', (event) => {
       ]
     };
 
-    console.log('Showing notification:', data.title, options);
-
-    event.waitUntil(
-      self.registration.showNotification(data.title || 'Neue Benachrichtigung', options)
-    );
-  } catch (error) {
-    console.error('Error parsing push data:', error);
-
-    event.waitUntil(
-      self.registration.showNotification('Neue Benachrichtigung', {
-        body: 'Sie haben eine neue Benachrichtigung erhalten.',
-        icon: '/favicon.ico',
-        badge: '/favicon.ico',
-        actions: [{ action: 'view', title: 'Anzeigen' }]
-      })
-    );
-  }
+    await self.registration.showNotification(data.title || 'Neue Benachrichtigung', options);
+  })());
 });
 
 // ── Notification click handler ──

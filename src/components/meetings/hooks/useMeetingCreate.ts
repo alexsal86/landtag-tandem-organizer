@@ -4,6 +4,7 @@ import { getErrorMessage } from "@/utils/errorHandler";
 import { debugConsole } from "@/utils/debugConsole";
 import { format } from "date-fns";
 import type { RecurrenceData, NewMeetingParticipant, AgendaItem, Meeting, MeetingTemplate, Profile } from "@/components/meetings/types";
+import type { NotificationCategory } from "@/features/notifications/notificationCategories";
 
 interface AuthUser {
   id: string;
@@ -14,7 +15,12 @@ interface Tenant {
 }
 
 interface ToastFn {
-  (opts: { title: string; description: string; variant?: "default" | "destructive" }): void;
+  (opts: {
+    title: string;
+    description: string;
+    variant?: "default" | "destructive";
+    category?: NotificationCategory;
+  }): void;
 }
 
 interface UseMeetingCreateDeps {
@@ -182,10 +188,10 @@ export function useMeetingCreate(deps: UseMeetingCreateDeps) {
       setNewMeeting({ title: "", description: "", meeting_date: new Date(), location: "", status: "planned", is_public: false });
       setNewMeetingParticipants([]);
       setNewMeetingRecurrence({ enabled: false, frequency: 'weekly', interval: 1, weekdays: [] });
-      toast({ title: "Meeting erstellt", description: "Das Meeting wurde mit vordefinierter Agenda erstellt." });
+      toast({ title: "Meeting erstellt", description: "Das Meeting wurde mit vordefinierter Agenda erstellt.", category: "meetings" });
     } catch (error: unknown) {
       debugConsole.error('Error creating meeting:', error);
-      notify.error("Fehler beim Erstellen", { description: getErrorMessage(error) });
+      notify.error("Fehler beim Erstellen", { description: getErrorMessage(error), category: "meetings" });
     }
   };
 

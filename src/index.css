@@ -179,6 +179,7 @@ All colors MUST be HSL.
     --shadow-lg: 0 12px 24px -6px hsl(var(--foreground) / 0.12), 0 4px 8px -4px hsl(var(--foreground) / 0.06);
     --shadow-popover: 0 8px 28px -4px hsl(var(--foreground) / 0.16), 0 2px 4px -2px hsl(var(--foreground) / 0.06);
     --shadow-focus-ring: 0 0 0 3px hsl(var(--ring) / 0.35);
+    --shadow-toast: 0 1px 2px 0 rgb(15 23 42 / 0.05), 0 12px 32px -16px rgb(15 23 42 / 0.28);
 
     /* Motion */
     --ease-standard: cubic-bezier(0.2, 0, 0, 1);
@@ -195,6 +196,9 @@ All colors MUST be HSL.
     --z-overlay: 200;
     --z-modal: 300;
     --z-toast: 400;
+
+    /* Untere sichere Randzone, von der Toast-Messung gelesen */
+    --toast-safe-bottom: env(safe-area-inset-bottom, 0px);
 
     --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 
@@ -317,6 +321,7 @@ All colors MUST be HSL.
     /* Subtilere Schatten mit mehr Kontrast */
     --shadow-card: 0 4px 20px -4px rgba(0, 0, 0, 0.5);
     --shadow-elegant: 0 8px 30px -6px rgba(0, 0, 0, 0.7);
+    --shadow-toast: 0 1px 2px 0 rgb(0 0 0 / 0.5), 0 18px 40px -20px rgb(0 0 0 / 0.85);
     
     /* Navigation Dark Mode */
     --nav: 220 10% 12%;
@@ -745,30 +750,428 @@ All colors MUST be HSL.
   }
 }
 
-/* Large notification toast styling - uses high specificity to override Sonner inline styles */
-[data-sonner-toaster] [data-sonner-toast].toast-large {
-  --width: 520px;
-  width: 520px !important;
-  max-width: 90vw !important;
-  font-size: 1.125rem !important;
-  padding: 1.5rem !important;
-  border-radius: 0.75rem !important;
-  box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25) !important;
-  border-width: 2px !important;
+/* Toast system (Sonner): neutral surface, hairline border, soft elevation and a
+   clear type hierarchy. Signal colours stay on the small status icon only.
+   The scoped attribute selectors outrank Sonner's injected base styles. */
+html [data-sonner-toaster][data-sonner-toaster] {
+  --border-radius: var(--radius-lg);
+  --normal-bg: hsl(var(--popover));
+  --normal-text: hsl(var(--popover-foreground));
+  --normal-border: hsl(var(--border) / 0.8);
+  --gap: 0.5rem;
 }
 
-[data-sonner-toaster] [data-sonner-toast].toast-large [data-description] {
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] {
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid hsl(var(--border) / 0.8);
+  border-radius: var(--radius-lg);
+  background: hsl(var(--popover));
+  color: hsl(var(--popover-foreground));
+  box-shadow: var(--shadow-toast);
+  font-family: inherit;
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] [data-title] {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: var(--tracking-tight);
+  color: hsl(var(--popover-foreground));
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] [data-description] {
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.55;
+  letter-spacing: var(--tracking-normal);
+  color: hsl(var(--muted-foreground));
+  opacity: 1;
+}
+
+/* Status is carried by a small tinted icon chip, never by a full coloured surface */
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] [data-icon] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+  border-radius: var(--radius-sm);
+  background: hsl(var(--muted-foreground) / 0.1);
+  color: hsl(var(--muted-foreground));
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] [data-icon] svg {
+  width: 0.9375rem;
+  height: 0.9375rem;
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast][data-type="success"] [data-icon] {
+  background: hsl(var(--success) / 0.12);
+  color: hsl(var(--success));
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast][data-type="error"] [data-icon] {
+  background: hsl(var(--destructive) / 0.12);
+  color: hsl(var(--destructive));
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast][data-type="warning"] [data-icon] {
+  background: hsl(var(--warning) / 0.14);
+  color: hsl(var(--warning));
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast][data-type="info"] [data-icon] {
+  background: hsl(var(--info) / 0.12);
+  color: hsl(var(--info));
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] [data-close-button] {
+  width: 1.375rem;
+  height: 1.375rem;
+  border: 1px solid hsl(var(--border) / 0.8);
+  border-radius: var(--radius-sm);
+  background: hsl(var(--popover));
+  color: hsl(var(--muted-foreground));
+  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard);
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] [data-close-button]:hover {
+  border-color: hsl(var(--border));
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground));
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] [data-close-button] svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+/* Tastaturbedienung: klarer Fokus, und die Schließen-Schaltfläche wird sichtbar,
+   sobald der Fokus im Hinweis liegt (Sonner zeigt sie sonst nur bei Hover). */
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast]:focus-visible {
+  outline: 2px solid hsl(var(--foreground));
+  outline-offset: 2px;
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] [data-close-button]:focus-visible,
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] [data-button]:focus-visible,
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] [data-cancel]:focus-visible {
+  outline: 2px solid hsl(var(--foreground));
+  outline-offset: 2px;
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast]:focus-within [data-close-button] {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] [data-close-button] {
+    opacity: 1;
+  }
+}
+
+/* Bewegung: kurze, dezente Übergänge. Die Dauer und Wege kommen aus
+   toastMotion.ts (CSS-Variablen am Toaster); Ein- und Ausblenden legen nur
+   wenige Pixel zurück, ohne Zoom, Feder oder Sprung. */
+html [data-sonner-toaster][data-sonner-toaster] {
+  transition: transform var(--toast-motion-reflow-duration, 200ms)
+    var(--toast-motion-enter-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] {
+  transition:
+    transform var(--toast-motion-enter-duration, 180ms)
+      var(--toast-motion-enter-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    opacity var(--toast-motion-fade-duration, 160ms) ease-out,
+    height var(--toast-motion-reflow-duration, 200ms)
+      var(--toast-motion-enter-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow 180ms ease-out;
+  will-change: transform, opacity;
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] > * {
+  transition: opacity var(--toast-motion-fade-duration, 160ms) ease-out;
+}
+
+/* Einblenden: kurzer Weg aus der Bildschirmkante statt voller Kartenhöhe. */
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast][data-mounted='false'][data-y-position='bottom'] {
+  --y: translateY(var(--toast-motion-enter-distance, 6px));
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast][data-mounted='false'][data-y-position='top'] {
+  --y: translateY(calc(-1 * var(--toast-motion-enter-distance, 6px)));
+}
+
+/* Stapel beim Gruppieren: kaum sichtbare Verkleinerung, ruhige Kante. */
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast][data-expanded='false'][data-front='false'] {
+  --scale: calc(var(--toasts-before) * var(--toast-motion-stack-step, 0.02) + 1);
+}
+
+/* Ausblenden: gleicher kurzer Weg, ohne die verbleibenden Karten zu ziehen. */
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast][data-removed='true'] {
+  transition:
+    transform var(--toast-motion-exit-duration, 130ms)
+      var(--toast-motion-exit-ease, cubic-bezier(0.4, 0, 1, 1)),
+    opacity var(--toast-motion-exit-duration, 130ms) ease-out,
+    height var(--toast-motion-reflow-duration, 200ms) ease-out;
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast][data-removed='true'][data-front='true'][data-swipe-out='false'] {
+  --y: translateY(calc(var(--lift) * var(--toast-motion-exit-distance, 4px) * -1));
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast][data-removed='true'][data-front='false'][data-swipe-out='false'][data-expanded='true'] {
+  --y: translateY(
+    calc(var(--lift) * var(--offset) + var(--lift) * var(--toast-motion-exit-distance, 4px) * -1)
+  );
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast][data-removed='true'][data-front='false'][data-swipe-out='false'][data-expanded='false'] {
+  --y: translateY(var(--toast-motion-exit-distance, 4px));
+}
+
+/* Reduzierte Animationen: Hinweise erscheinen und verschwinden ohne Bewegung. */
+@media (prefers-reduced-motion: reduce) {
+  html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast],
+  html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast]::before,
+  html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast]::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] [data-button] {
+  height: 1.75rem;
+  padding: 0 0.625rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: hsl(var(--foreground));
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: var(--tracking-normal);
+  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] [data-button]:hover {
+  background: hsl(var(--muted));
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] [data-cancel] {
+  border-color: transparent;
+  color: hsl(var(--muted-foreground));
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] [data-cancel]:hover {
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground));
+}
+
+/* Large notification toasts keep their size preference, in the same quiet visual language */
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast].toast-large {
+  --width: min(520px, calc(100vw - 3rem));
+  width: min(520px, calc(100vw - 3rem)) !important;
+  max-width: calc(100vw - 3rem) !important;
+  gap: 0.875rem !important;
+  padding: 1.125rem 1.25rem !important;
+  border-width: 1px !important;
+  border-radius: var(--radius-xl) !important;
+  box-shadow: var(--shadow-toast) !important;
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast].toast-large [data-title] {
   font-size: 1rem !important;
+  font-weight: 500 !important;
 }
 
-[data-sonner-toaster] [data-sonner-toast].toast-large [data-title] {
-  font-size: 1.125rem !important;
-  font-weight: 600 !important;
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast].toast-large [data-description] {
+  font-size: 0.875rem !important;
 }
 
-[data-sonner-toaster] [data-sonner-toast].toast-large [data-close-button] {
-  width: 24px !important;
-  height: 24px !important;
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast].toast-large [data-icon] {
+  width: 1.75rem !important;
+  height: 1.75rem !important;
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast].toast-large [data-icon] svg {
+  width: 1.0625rem !important;
+  height: 1.0625rem !important;
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast].toast-large [data-close-button] {
+  width: 1.5rem !important;
+  height: 1.5rem !important;
+}
+
+/* Bildschirmgerechte Maße: Auf Tablet und Telefon werden Karten schmaler,
+   Abstände kleiner und Schaltflächen fingerfreundlich; die Typografie bleibt
+   ohne Zoomen lesbar. Die Breiten entsprechen toastLayout.ts. */
+@media (max-width: 1023px) {
+  html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast].toast-large {
+    width: min(440px, calc(100vw - 2rem)) !important;
+    max-width: calc(100vw - 2rem) !important;
+    padding: 1rem 1.125rem !important;
+    gap: 0.75rem !important;
+  }
+}
+
+@media (max-width: 639px) {
+  html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] {
+    gap: 0.625rem;
+    padding: 0.75rem 0.875rem;
+    border-radius: var(--radius-md);
+  }
+
+  html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] [data-title] {
+    font-size: 0.875rem;
+  }
+
+  html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] [data-description] {
+    font-size: 0.8125rem;
+    line-height: 1.5;
+  }
+
+  /* Fingerfreundliche Bedienung, ohne die Karte zu vergrößern */
+  html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] [data-button] {
+    height: 1.875rem;
+    padding: 0 0.75rem;
+  }
+
+  html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] [data-close-button] {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+
+  html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast].toast-large {
+    width: min(480px, calc(100vw - 1.5rem)) !important;
+    max-width: calc(100vw - 1.5rem) !important;
+    gap: 0.75rem !important;
+    padding: 0.875rem 1rem !important;
+    border-radius: var(--radius-lg) !important;
+  }
+
+  html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast].toast-large [data-title] {
+    font-size: 0.9375rem !important;
+  }
+
+  html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast].toast-large [data-description] {
+    font-size: 0.875rem !important;
+  }
+
+  html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast].toast-large [data-icon] {
+    width: 1.5rem !important;
+    height: 1.5rem !important;
+  }
+}
+
+/* Fachbereichs-Kennzeichnung: Symbol und Kurzlabel ordnen jede Meldung ihrem
+   Bereich zu. Farbe bleibt auf Chip und Label beschränkt, nie auf der Fläche. */
+.toast-category-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: var(--tracking-wider);
+  text-transform: uppercase;
+  /* Kontraststark: der Farbton sitzt nur im Symbol, nicht im Text. */
+  color: hsl(var(--muted-foreground));
+}
+
+.toast-category-glyph {
+  width: 0.75rem;
+  height: 0.75rem;
+  flex: none;
+  color: hsl(var(--toast-accent, var(--muted-foreground)));
+}
+
+.toast-severity-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--radius-sm);
+  background: hsl(var(--toast-severity, var(--muted-foreground)) / 0.12);
+  color: hsl(var(--toast-severity, var(--muted-foreground)));
+}
+
+/* Bedeutungsebenen: Akzentfarbe und Symbol folgen der Meldungsart */
+.toast-severity-success { --toast-severity: var(--success); }
+.toast-severity-info { --toast-severity: var(--info); }
+.toast-severity-warning { --toast-severity: var(--warning); }
+.toast-severity-error { --toast-severity: var(--destructive); }
+.toast-severity-urgent { --toast-severity: var(--palette-rose); }
+
+.toast-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1875rem;
+  min-width: 0;
+}
+
+.toast-heading-text {
+  display: block;
+}
+
+.toast-category-tasks { --toast-accent: var(--palette-blue); }
+.toast-category-decisions { --toast-accent: var(--palette-violet); }
+.toast-category-cases { --toast-accent: var(--palette-teal); }
+.toast-category-calendar { --toast-accent: var(--palette-indigo); }
+.toast-category-messages { --toast-accent: var(--palette-cyan); }
+.toast-category-documents { --toast-accent: var(--palette-amber); }
+.toast-category-knowledge { --toast-accent: var(--palette-purple); }
+.toast-category-meetings { --toast-accent: var(--palette-orange); }
+.toast-category-employee { --toast-accent: var(--palette-pink); }
+.toast-category-time { --toast-accent: var(--palette-lime); }
+.toast-category-notes { --toast-accent: var(--palette-yellow); }
+.toast-category-polls { --toast-accent: var(--palette-green); }
+.toast-category-planning { --toast-accent: var(--palette-rose); }
+.toast-category-editorial { --toast-accent: var(--palette-red); }
+.toast-category-team,
+.toast-category-system { --toast-accent: var(--palette-gray); }
+
+/* Sonner: Akzentkante und Symbol zeigen die Bedeutung (Erfolg, Information,
+   Warnung, Fehler, dringend); der Fachbereich bleibt eine ruhige Kontextzeile. */
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast][data-styled][class*="toast-severity-"] {
+  box-shadow: inset 2px 0 0 0 hsl(var(--toast-severity) / 0.7), var(--shadow-toast);
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast][data-styled][class*="toast-severity-"] [data-icon] {
+  background: hsl(var(--toast-severity) / 0.12);
+  color: hsl(var(--toast-severity));
+}
+
+/* Dringend: kräftigere Kante, leicht getönter Grund und das Glockensymbol */
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast][data-styled].toast-severity-urgent {
+  border-color: hsl(var(--palette-rose) / 0.35);
+  background-image: linear-gradient(180deg, hsl(var(--palette-rose) / 0.06), transparent 70%);
+  box-shadow: inset 3px 0 0 0 hsl(var(--palette-rose) / 0.9), var(--shadow-toast);
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast][data-styled].toast-severity-urgent [data-icon] {
+  background: hsl(var(--palette-rose) / 0.16);
+}
+
+/* Radix-Toasts: dieselbe Akzentkante, Chip und Kontextzeile */
+.toast-accent-bar {
+  box-shadow: inset 2px 0 0 0 hsl(var(--toast-severity) / 0.7), var(--shadow-toast);
+}
+
+.toast-accent-bar.toast-severity-urgent {
+  border-color: hsl(var(--palette-rose) / 0.35);
+  background-image: linear-gradient(180deg, hsl(var(--palette-rose) / 0.06), transparent 70%);
+  box-shadow: inset 3px 0 0 0 hsl(var(--palette-rose) / 0.9), var(--shadow-toast);
+}
+
+html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast].toast-large .toast-category-label {
+  font-size: 0.75rem !important;
 }
 
 /* Quick-Notes checklist markers ("[ ]" / "[x]") rendered as checkboxes */

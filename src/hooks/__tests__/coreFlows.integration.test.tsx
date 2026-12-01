@@ -19,8 +19,11 @@ vi.mock("@/hooks/useAuditLog", () => ({
   AuditActions: { LOGOUT: "LOGOUT" },
 }));
 
-vi.mock("@/hooks/use-toast", () => ({
-  useToast: () => ({ toast: toastSpy }),
+vi.mock("@/lib/notify", () => ({
+  notify: {
+    success: (title: string, options?: { description?: string }) => toastSpy({ title, ...options }),
+    error: (title: string, options?: { description?: string }) => toastSpy({ title, description: options?.description, variant: "destructive" }),
+  },
 }));
 
 import { AuthProvider, useAuth } from "@/hooks/useAuth";

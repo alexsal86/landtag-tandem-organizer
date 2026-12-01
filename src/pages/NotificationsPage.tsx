@@ -9,7 +9,8 @@ import {
   Bell, CheckCheck, Calendar, MessageSquare, FileText, Users,
   BookOpen, Clock, BarChart3, MapPin, StickyNote, Tag, Settings,
   Search, Filter, X, DollarSign, Volume2, VolumeX, Play,
-  Monitor, ArrowUpRight, ArrowDownRight, ArrowUp, Upload, Trash2, Info
+  Monitor, ArrowUpRight, ArrowDownRight, ArrowUp, Upload, Trash2, Info,
+  BellOff, SlidersHorizontal, ShieldCheck
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DecisionQuickResponse } from '@/components/notifications/DecisionQuickResponse';
@@ -26,10 +27,22 @@ import { useNotifications, type Notification } from '@/contexts/NotificationCont
 import type { NotificationDisplayPreferences } from '@/hooks/useNotificationDisplayPreferences';
 import { NotificationSettings } from '@/components/notifications/NotificationSettings';
 import { useNotificationDisplayPreferences } from '@/hooks/useNotificationDisplayPreferences';
-import { NOTIFICATION_SOUNDS, playNotificationSound, hasCustomSound, saveCustomSound, removeCustomSound } from '@/utils/notificationSounds';
+import { NOTIFICATION_SOUNDS, playNotificationSound, hasCustomSound, saveCustomSound, removeCustomSound, type SoundName } from '@/utils/notificationSounds';
 import { cn } from '@/lib/utils';
 import { isLetterNotificationType } from '@/utils/letterNotificationTypes';
 import { notify } from "@/lib/notify";
+import { registerInboxSurface } from "@/features/notifications/toastDelivery";
+import {
+  NOTIFICATION_CATEGORIES,
+  NOTIFICATION_CATEGORY_META,
+} from "@/features/notifications/notificationCategories";
+import {
+  TOAST_PRIORITIES,
+  TOAST_PRIORITY_LABELS,
+  isCategoryToastEnabled,
+  isPriorityToastEnabled,
+  type ToastPriority,
+} from "@/features/notifications/toastPreferences";
 
 
 type NotificationPosition = NotificationDisplayPreferences['position'];
@@ -161,6 +174,27 @@ function NotificationDisplaySettings(): JSX.Element {
       setPreferences({ soundName: 'ping' });
     }
     notify.success('Eigener Ton entfernt');
+  };
+
+  const setCategoryToastEnabled = (category: string, enabled: boolean): void => {
+    const disabled = preferences.disabledToastCategories.filter((entry: string) => entry !== category);
+    setPreferences({ disabledToastCategories: enabled ? disabled : [...disabled, category] });
+  };
+
+  const setCategorySound = (category: string, value: string): void => {
+    const next = { ...preferences.categorySounds };
+    if (value === 'default') {
+      delete next[category];
+    } else {
+      next[category] = value as SoundName;
+    }
+    setPreferences({ categorySounds: next });
+  };
+
+  const setPriorityToastEnabled = (priority: ToastPriority, enabled: boolean): void => {
+    if (priority === 'urgent') return;
+    const disabled = preferences.disabledToastPriorities.filter((entry: ToastPriority) => entry !== priority);
+    setPreferences({ disabledToastPriorities: enabled ? disabled : [...disabled, priority] });
   };
 
   return (
@@ -390,6 +424,274 @@ function NotificationDisplaySettings(): JSX.Element {
           )}
         </CardContent>
       </Card>
+
+      {/* Unterbrechungen: wann ein Toast erscheint und wann nur die Zentrale */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <BellOff className="h-5 w-5" />
+            Unterbrechungen
+          </CardTitle>
+          <CardDescription>
+            Wann Meldungen als Toast erscheinen. In der Benachrichtigungszentrale bleiben sie immer erhalten.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <div className="space-y-2">
+            <Label htmlFor="toast-scope">Toasts anzeigen</Label>
+            <Select
+              value={preferences.toastScope}
+              onValueChange={(value: string) => {
+                if (value === 'all' || value === 'important') {
+                  setPreferences({ toastScope: value });
+                }
+              }}
+            >
+              <SelectTrigger id="toast-scope" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Alle Meldungen</SelectItem>
+                <SelectItem value="important">Nur wichtige Meldungen</SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              Übrige Meldungen erscheinen ausschließlich in der Benachrichtigungszentrale.
+            </p>
+          </div>
+
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <Label>Fokusmodus</Label>
+              <p className="text-xs text-muted-foreground">
+                Keine Toasts für normale Meldungen; dringende erscheinen weiterhin.
+              </p>
+            </div>
+            <Switch
+              checked={preferences.focusMode}
+              onCheckedChange={(checked: boolean) => setPreferences({ focusMode: checked })}
+            />
+          </div>
+
+          <div className="space-y-3">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <Label>Ruhezeiten</Label>
+                <p className="text-xs text-muted-foreground">
+                  In diesem Zeitraum bleiben normale Meldungen still; dringende erscheinen weiterhin.
+                </p>
+              </div>
+              <Switch
+                checked={preferences.quietHoursEnabled}
+                onCheckedChange={(checked: boolean) => setPreferences({ quietHoursEnabled: checked })}
+              />
+            </div>
+
+            {preferences.quietHoursEnabled && (
+              <div className="flex items-end gap-3">
+                <div className="space-y-1">
+                  <Label htmlFor="quiet-hours-start" className="text-xs text-muted-foreground">Von</Label>
+                  <Input
+                    id="quiet-hours-start"
+                    type="time"
+                    value={preferences.quietHoursStart}
+                    onChange={(event: ChangeEvent<HTMLInputElement>): void => {
+                      setPreferences({ quietHoursStart: event.target.value });
+                    }}
+                    className="w-32"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="quiet-hours-end" className="text-xs text-muted-foreground">Bis</Label>
+                  <Input
+                    id="quiet-hours-end"
+                    type="time"
+                    value={preferences.quietHoursEnd}
+                    onChange={(event: ChangeEvent<HTMLInputElement>): void => {
+                      setPreferences({ quietHoursEnd: event.target.value });
+                    }}
+                    className="w-32"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          <p className="text-xs text-muted-foreground flex items-start gap-1.5">
+            <Info className="h-3.5 w-3.5 mt-0.5 flex-shrink-0" />
+            Dringende Meldungen erscheinen auch in Ruhezeiten, im Fokusmodus und bei geschlossenem Fenster.
+          </p>
+        </CardContent>
+      </Card>
+
+      {/* Vertraulichkeit: parlamentarische Inhalte bei Freigaben schützen */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <ShieldCheck className="h-5 w-5" />
+            Vertraulichkeit
+          </CardTitle>
+          <CardDescription>
+            Vertrauliche Meldungen erscheinen bei Präsentationen und Bildschirmfreigaben ohne Inhalte.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <div className="space-y-2">
+            <Label htmlFor="privacy-mode">Schutz vertraulicher Inhalte</Label>
+            <Select
+              value={preferences.privacyMode}
+              onValueChange={(value: string) => {
+                if (value === 'auto' || value === 'always' || value === 'off') {
+                  setPreferences({ privacyMode: value });
+                }
+              }}
+            >
+              <SelectTrigger id="privacy-mode" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="auto">Automatisch ohne Fensterfokus oder im Vollbild</SelectItem>
+                <SelectItem value="always">Immer</SelectItem>
+                <SelectItem value="off">Aus</SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+Ohne Fensterfokus oder im Vollbild zeigen alle Hinweise nur „Vertrauliche Meldung“; „Immer“ schützt vertrauliche Meldungen auch im eigenen Fenster. Die Details bleiben in der Benachrichtigungszentrale.
+            </p>
+          </div>
+
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <Label>Präsentationsmodus</Label>
+              <p className="text-xs text-muted-foreground">
+                Alle Toasts erscheinen ohne Inhalte – auch bei Bildschirmfreigaben ohne Vollbild.
+              </p>
+            </div>
+            <Switch
+              checked={preferences.presentationMode}
+              onCheckedChange={(checked: boolean) => setPreferences({ presentationMode: checked })}
+            />
+          </div>
+
+          <p className="text-xs text-muted-foreground flex items-start gap-1.5">
+            <Info className="h-3.5 w-3.5 mt-0.5 flex-shrink-0" />
+            Auch ein geschützter Hinweis bleibt ungelesen in der Zentrale. Dringende Meldungen erscheinen weiterhin, dann ebenfalls ohne Details.
+          </p>
+        </CardContent>
+      </Card>
+
+      {/* Kategorien und Prioritäten: differenzierte Regeln je Fachbereich */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <SlidersHorizontal className="h-5 w-5" />
+            Kategorien &amp; Prioritäten
+          </CardTitle>
+          <CardDescription>
+            Je Fachbereich und Priorität festlegen, was als Toast erscheint und wie es klingt.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <div className="space-y-3">
+            <div>
+              <Label>Fachbereiche</Label>
+              <p className="text-xs text-muted-foreground">
+                Ohne Toast erscheint der Fachbereich nur in der Benachrichtigungszentrale.
+              </p>
+            </div>
+            <div className="divide-y rounded-lg border">
+              {NOTIFICATION_CATEGORIES.map((category) => {
+                const meta = NOTIFICATION_CATEGORY_META[category];
+                const Icon = meta.icon;
+                return (
+                  <div key={category} className="flex items-center justify-between gap-3 px-3 py-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Icon className="h-4 w-4 text-muted-foreground flex-shrink-0" aria-hidden />
+                      <span className="text-sm truncate">{meta.label}</span>
+                    </div>
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      {preferences.soundEnabled && (
+                        <Select
+                          value={preferences.categorySounds[category] ?? 'default'}
+                          onValueChange={(value: string) => setCategorySound(category, value)}
+                        >
+                          <SelectTrigger className="h-8 w-36" aria-label={`Ton für ${meta.label}`}>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="default">Standardton</SelectItem>
+                            {NOTIFICATION_SOUNDS
+                              .filter((sound) => sound.value !== 'custom' || customSoundLoaded)
+                              .map((sound) => (
+                                <SelectItem key={sound.value} value={sound.value}>{sound.label}</SelectItem>
+                              ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                      <Switch
+                        checked={isCategoryToastEnabled(preferences, category)}
+                        onCheckedChange={(checked: boolean) => setCategoryToastEnabled(category, checked)}
+                        aria-label={`Toast für ${meta.label}`}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <div>
+              <Label>Prioritäten</Label>
+              <p className="text-xs text-muted-foreground">
+                Dringende Meldungen erscheinen immer und lassen sich nicht abschalten.
+              </p>
+            </div>
+            <div className="divide-y rounded-lg border">
+              {TOAST_PRIORITIES.map((priority) => (
+                <div key={priority} className="flex items-center justify-between gap-3 px-3 py-2">
+                  <span className="text-sm">{TOAST_PRIORITY_LABELS[priority]}</span>
+                  <Switch
+                    checked={priority === 'urgent' || isPriorityToastEnabled(preferences, priority)}
+                    disabled={priority === 'urgent'}
+                    onCheckedChange={(checked: boolean) => setPriorityToastEnabled(priority, checked)}
+                    aria-label={`Toast für Priorität ${TOAST_PRIORITY_LABELS[priority]}`}
+                  />
+                </div>
+              ))}
+            </div>
+
+            <div className="space-y-2 pt-1">
+              <Label htmlFor="persistent-from-priority">Dauerhaft anzeigen</Label>
+              <Select
+                value={preferences.persistentFromPriority}
+                onValueChange={(value: string) => {
+                  if (value === 'off' || value === 'high' || value === 'urgent') {
+                    setPreferences({ persistentFromPriority: value });
+                  }
+                }}
+              >
+                <SelectTrigger id="persistent-from-priority" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="off">Automatisch schließen</SelectItem>
+                  <SelectItem value="high">Ab hoher Priorität stehen lassen</SelectItem>
+                  <SelectItem value="urgent">Nur dringende stehen lassen</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                Stehen gelassene Hinweise verschwinden erst, wenn Sie sie schließen.
+              </p>
+            </div>
+          </div>
+
+          <p className="text-xs text-muted-foreground flex items-start gap-1.5">
+            <Info className="h-3.5 w-3.5 mt-0.5 flex-shrink-0" />
+            Abgeschaltete Kategorien und Prioritäten bleiben in der Zentrale erhalten und zählen als ungelesen.
+          </p>
+        </CardContent>
+      </Card>
     </div>
   );
 }
@@ -415,6 +717,41 @@ export function NotificationsPage(): JSX.Element {
   // erst nach kurzer Pause, damit nicht jede Tasteneingabe eine Abfrage auslöst.
   const [searchQuery, setSearchQuery] = useState(filters.search);
   const pageCount = Math.max(1, Math.ceil(totalCount / pageSize));
+  // Aus einem Toast heraus geöffnet: /notifications?notification=<id>.
+  const [focusedNotificationId, setFocusedNotificationId] = useState<string | null>(null);
+  const focusedScrollRef = useRef<string | null>(null);
+
+  // Wer die Zentrale offen hat, sieht neue Meldungen hier – kein zusätzlicher Toast.
+  useEffect(() => registerInboxSurface(), []);
+
+  // Der Eintrag wird gezeigt und hervorgehoben, aber ausdrücklich nicht als
+  // gelesen markiert: Das Schließen eines Toasts ändert keinen Lesestatus.
+  useEffect(() => {
+    const requestedId = new URLSearchParams(window.location.search).get('notification');
+    if (!requestedId) return;
+
+    setFocusedNotificationId(requestedId);
+    setActiveTab('all');
+    setSearchQuery('');
+    setFilters({ status: 'all', search: '' });
+    setPage(1);
+  }, [setFilters, setPage]);
+
+  useEffect(() => {
+    if (!focusedNotificationId) return;
+
+    if (focusedScrollRef.current !== focusedNotificationId) {
+      const element = document.getElementById(`notification-${focusedNotificationId}`);
+      if (element) {
+        focusedScrollRef.current = focusedNotificationId;
+        element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+
+    // Nach kurzer Hervorhebung wieder in den ruhigen Zustand.
+    const timer = setTimeout(() => setFocusedNotificationId(null), 5000);
+    return () => clearTimeout(timer);
+  }, [focusedNotificationId, notifications]);
 
   useEffect(() => {
     const timer = setTimeout(() => setFilters({ search: searchQuery }), 300);
@@ -522,9 +859,11 @@ export function NotificationsPage(): JSX.Element {
                       return (
                         <div
                           key={notification.id}
+                          id={`notification-${notification.id}`}
                           className={cn(
-                            "flex items-start gap-3 p-4 hover:bg-accent cursor-pointer transition-colors group",
-                            !notification.is_read && "bg-accent/5"
+                            "flex items-start gap-3 p-4 hover:bg-accent cursor-pointer transition-colors group scroll-mt-24",
+                            !notification.is_read && "bg-accent/5",
+                            focusedNotificationId === notification.id && "ring-2 ring-inset ring-primary"
                           )}
                           onClick={() => {
                             if (!notification.is_read) markAsRead(notification.id);

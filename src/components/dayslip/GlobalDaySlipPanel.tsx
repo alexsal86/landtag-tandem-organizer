@@ -6,7 +6,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useTenant } from "@/hooks/useTenant";
 import { useTenantUsers } from "@/hooks/useTenantUsers";
 import { useNavigate } from "react-router-dom";
-import { toast } from "sonner";
+import { notify } from "@/lib/notify";
 import { sourcePath, normalizeStore, emptyDay, missingDaySlipLines } from "./daySlipState";
 import { resolveDayView, openPastDays, openLineCount, snoozePresets } from "./daySlipNavigation";
 import { parseDaySlipLine } from "./daySlipShorthand";
@@ -238,7 +238,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
     try {
       if (!await ds.completeDay()) {
         ds.setResolveMode(true);
-        toast.error("Der Tag bleibt offen. Bitte prüfe die markierten Einträge und den Speicherstatus.");
+        notify.error("Der Tag bleibt offen. Bitte prüfe die markierten Einträge und den Speicherstatus.");
         return;
       }
       setCompletionMessage("✅ Tag erfolgreich abgeschlossen");
@@ -262,7 +262,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
     const typeIcons: Record<string, string> = { task: "✅", note: "📝", case: "💼", decision: "🗳️" };
     const icon = (droppedItemType && typeIcons[droppedItemType]) || (droppedTaskTitle ? "✅" : "");
     const withIcon = icon && !rawValue.startsWith(icon) ? `${icon} ${rawValue}` : rawValue;
-    if (ds.todayData.completedAt || !ds.ready || ds.isProcessing) { toast.info("Bitte den Tageszettel zuerst öffnen und den Tag gegebenenfalls wieder öffnen."); return; }
+    if (ds.todayData.completedAt || !ds.ready || ds.isProcessing) { notify.info("Bitte den Tageszettel zuerst öffnen und den Tag gegebenenfalls wieder öffnen."); return; }
     const sourceType = ["task", "note", "case", "decision"].includes(droppedItemType) ? droppedItemType as "task" | "note" | "case" | "decision" : "task";
     ds.appendLinesToToday([withIcon], droppedTaskId ? { type: sourceType, id: droppedTaskId } : undefined);
     setOpen(true); ds.setResolveMode(false); setShowArchive(false); setShowSettings(false);
@@ -273,7 +273,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
       const detail = (event as CustomEvent<DaySlipAppendDetail>).detail;
       const text = detail?.text?.trim();
       if (!text) return;
-      if (ds.todayData.completedAt || !ds.ready || ds.isProcessing) { toast.info("Bitte den Tageszettel zuerst öffnen und den Tag gegebenenfalls wieder öffnen."); return; }
+      if (ds.todayData.completedAt || !ds.ready || ds.isProcessing) { notify.info("Bitte den Tageszettel zuerst öffnen und den Tag gegebenenfalls wieder öffnen."); return; }
       if (!dayView.isToday) setViewKey(ds.todayKey);
       const added = ds.appendLinesToToday([withDaySlipSourceIcon(text, detail.source)], detail.source);
       if (detail.showSheet) {
@@ -282,8 +282,8 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
         setShowArchive(false);
         setShowSettings(false);
       }
-      if (added) toast.success("Auf den Tageszettel gesetzt");
-      else toast.info("Steht bereits auf dem Tageszettel");
+      if (added) notify.success("Auf den Tageszettel gesetzt");
+      else notify.info("Steht bereits auf dem Tageszettel");
     };
     window.addEventListener(DAY_SLIP_APPEND_EVENT, onAppend);
     return () => window.removeEventListener(DAY_SLIP_APPEND_EVENT, onAppend);
@@ -349,8 +349,8 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
   const handleDeleteLine = useCallback((lineId: string, text: string) => {
     setLineContextMenu(null);
     const removed = ds.deleteLine(lineId);
-    if (!removed) { toast.info("Bereits verknüpfte Zeilen bleiben erhalten."); return; }
-    toast("Zeile gelöscht", { description: text, duration: 8000, action: { label: "Rückgängig", onClick: () => ds.restoreLine(removed) } });
+    if (!removed) { notify.info("Bereits verknüpfte Zeilen bleiben erhalten."); return; }
+    notify.success("Zeile gelöscht", { description: text, duration: 8000, action: { label: "Rückgängig", onClick: () => ds.restoreLine(removed) } });
   }, [ds]);
 
   const switchView = (view: "settings" | "archive" | "default") => {
@@ -847,7 +847,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
             }}>Aufgabe erledigen</button>
           )}
           <button className="flex w-full rounded px-2 py-1 text-left text-sm hover:bg-accent" onClick={async () => { setTaskDraft({ lineId: lineContextMenu.lineId, text: lineContextMenu.text, options: { assignedTo: userId } }); setLineContextMenu(null); }}>Als Aufgabe erstellen</button>
-          <button className="flex w-full rounded px-2 py-1 text-left text-sm hover:bg-accent" onClick={async () => { if (await ds.createFromLine(lineContextMenu.lineId, lineContextMenu.text, "note")) { toast.success("Notiz erstellt / verknüpft"); setLineContextMenu(null); } else toast.error("Notiz konnte nicht gespeichert werden. Bitte erneut versuchen."); }}>Als Notiz speichern</button>
+          <button className="flex w-full rounded px-2 py-1 text-left text-sm hover:bg-accent" onClick={async () => { if (await ds.createFromLine(lineContextMenu.lineId, lineContextMenu.text, "note")) { notify.success("Notiz erstellt / verknüpft"); setLineContextMenu(null); } else notify.error("Notiz konnte nicht gespeichert werden. Bitte erneut versuchen."); }}>Als Notiz speichern</button>
           <button className="flex w-full rounded px-2 py-1 text-left text-sm hover:bg-accent" onClick={() => { ds.toggleResolveLine(lineContextMenu.lineId, lineContextMenu.text, "snoozed"); setLineContextMenu(null); }}>Snoozen</button>
           <button className="flex w-full rounded px-2 py-1 text-left text-sm text-destructive hover:bg-destructive/10" onClick={() => handleDeleteLine(lineContextMenu.lineId, lineContextMenu.text)}>Löschen</button>
         </div>
@@ -858,8 +858,8 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
           {taskDraft && (ds.todayData.sources?.[taskDraft.lineId]?.type === "task" ? <p className="text-sm">Diese Aufgabe ist bereits verknüpft. Es wird keine neue Aufgabe erstellt.</p> : taskFields(taskDraft.options, options => setTaskDraft({ ...taskDraft, options }), ds.isProcessing))}
           <button disabled={ds.isProcessing} className="rounded border bg-primary px-3 py-2 text-primary-foreground disabled:opacity-50" onClick={async () => {
             if (!taskDraft) return;
-            if (await ds.createFromLine(taskDraft.lineId, taskDraft.text, "task", taskDraft.options)) { toast.success("Aufgabe erstellt / verknüpft"); setTaskDraft(null); }
-            else toast.error("Aufgabe konnte nicht gespeichert werden. Bitte erneut versuchen.");
+            if (await ds.createFromLine(taskDraft.lineId, taskDraft.text, "task", taskDraft.options)) { notify.success("Aufgabe erstellt / verknüpft"); setTaskDraft(null); }
+            else notify.error("Aufgabe konnte nicht gespeichert werden. Bitte erneut versuchen.");
           }}>{ds.isProcessing ? "Wird erstellt …" : "Aufgabe erstellen"}</button>
         </DialogContent>
       </Dialog>
@@ -873,8 +873,8 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
               if (!ds.recurringItems.length && Array.isArray(recurring)) ds.setRecurringItems(recurring.map(item => typeof item === "string" ? { id: crypto.randomUUID(), text: item, weekday: "all" as const } : item));
               const templates = localStorage.getItem(DAY_TEMPLATE_STORAGE_KEY);
               if (templates && ds.dayTemplates === DEFAULT_DAY_TEMPLATES) ds.setDayTemplates(normalizeDayTemplates(JSON.parse(templates)));
-            } catch { toast.error("Die älteren Einstellungen konnten nicht übernommen werden."); }
-            setLegacyImported(true); setShowLegacy(false); toast.success("Fehlende Tage übernommen. Die ursprünglichen lokalen Daten bleiben erhalten.");
+            } catch { notify.error("Die älteren Einstellungen konnten nicht übernommen werden."); }
+            setLegacyImported(true); setShowLegacy(false); notify.success("Fehlende Tage übernommen. Die ursprünglichen lokalen Daten bleiben erhalten.");
           }}>Diese Daten gehören mir – fehlende Tage übernehmen</button>
         </DialogContent>
       </Dialog>

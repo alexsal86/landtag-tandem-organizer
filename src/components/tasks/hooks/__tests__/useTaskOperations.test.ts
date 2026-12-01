@@ -22,7 +22,15 @@ const { mockSupabase, mockToast } = vi.hoisted(() => {
 });
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: mockSupabase }));
-vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: mockToast }) }));
+vi.mock("@/lib/notify", () => ({
+  notify: {
+    success: (title: string, options?: Record<string, unknown>) => mockToast({ title, ...options }),
+    error: (title: string, options?: Record<string, unknown>) => mockToast({ title, ...options, variant: "destructive" }),
+    warning: (title: string, options?: Record<string, unknown>) => mockToast({ title, ...options }),
+    info: (title: string, options?: Record<string, unknown>) => mockToast({ title, ...options }),
+    urgent: (title: string, options?: Record<string, unknown>) => mockToast({ title, ...options }),
+  },
+}));
 
 import { useTaskOperations } from "../useTaskOperations";
 import type { Task } from "../../types";

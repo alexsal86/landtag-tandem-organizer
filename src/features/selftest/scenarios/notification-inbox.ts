@@ -12,6 +12,40 @@ import {
 import {
   base64FromBytes, planPushDeviceRelease, pushSubscriptionRow, runPushDeviceRelease,
 } from "@/features/notifications/pushDeviceBinding";
+import {
+  NOTIFICATION_CATEGORIES, NOTIFICATION_CATEGORY_META, resolveNotificationCategory,
+} from "@/features/notifications/notificationCategories";
+import {
+  TOAST_SEVERITIES, TOAST_SEVERITY_META, severityForKind, severityForNotificationPriority,
+  severityForVariant,
+} from "@/features/notifications/toastSeverity";
+import { resolveToastActionKind, TOAST_ACTION_LABELS } from "@/features/notifications/toastActions";
+import {
+  DEFAULT_TOAST_DURATION_PREFERENCES, PERSISTENT_TOAST_DURATION, TOAST_BASE_DURATION_MS,
+  TOAST_DURATION_LIMITS, resolveToastDuration,
+} from "@/features/notifications/toastDuration";
+import {
+  MAX_VISIBLE_TOASTS, addNotificationToGroup, summarizeToastGroup, toastGroupKey,
+} from "@/features/notifications/toastGrouping";
+import { planNotificationToast } from "@/features/notifications/notificationToast";
+import { notificationInboxTarget } from "@/features/notifications/toastActions";
+import {
+  isWithinQuietHours, resolveNotificationDelivery, type ToastDeliveryPreferences,
+} from "@/features/notifications/toastDelivery";
+import {
+  isCategoryToastEnabled, isPriorityToastEnabled, resolveCategorySound, shouldPersistForPriority,
+} from "@/features/notifications/toastPreferences";
+import { resolveToastLayout } from "@/features/notifications/toastLayout";
+import { toastAnnouncementPrefix, toastLiveRegionFor } from "@/features/notifications/toastA11y";
+import { isCurrentToastWorkspace, shouldSuppressForOpenWorkspace } from "@/features/notifications/toastContext";
+import {
+  REDACTED_TOAST_MESSAGE, shouldRedactToast, type ToastPrivacyContext, type ToastPrivacySettings,
+} from "@/features/notifications/toastPrivacy";
+import { TOAST_MOTION, toastMotionCssVariables } from "@/features/notifications/toastMotion";
+import {
+  claimNotificationDisplay, shouldOfferToast, TOAST_CLAIM_TTL_MS,
+} from "@/features/notifications/toastDisplayClaim";
+import type { Notification } from "@/hooks/useNotifications";
 
 const tag = (run: string, label: string) => `${SELFTEST_PREFIX} ${label} (${run})`;
 
@@ -41,6 +75,13 @@ export const notificationInboxScenario: TestScenario = {
     "Push-Meldungen zeigen ohne eigene Wahl nur einen neutralen Hinweis; voller Text, neutraler Hinweis und textloser Hinweis sind je Person wählbar, und die Meldung in der App bleibt vollständig",
     "Ruhezeiten und die persönliche Push-Einstellung gelten in allen Fachbereichen gleich; nur die begründeten kritischen Meldungen (Frist, Friständerung, Rückzug, Alarm) werden nie zurückgestellt",
     "Der Ungelesen-Zähler stammt aus einer eigenen Zählabfrage und nicht aus der geladenen Seite; Blättern und Filtern der Historie übernimmt die Datenbank",
+    "Jede Meldung erhält im Toast ihren Fachbereich (Symbol und Kurzlabel): Die gespeicherte Kategorie hat Vorrang, sonst entscheidet der Typname, zuletzt bleibt System",
+    "Erfolg, Information, Warnung, Fehler und dringend sind an Akzentkante, Symbol und Farbton unterscheidbar; eine eingehende Glocken-Meldung ist Information, nur Priorität „urgent“ wird dringend",
+    "Jede eingehende Meldung bietet im Toast die passende Handlung: abstimmen bei Entscheidungs- und Abstimmungsanfragen, antworten bei Nachrichten und Kommentaren, sonst den Vorgang öffnen",
+    "Die Anzeigedauer folgt Bedeutung und Textmenge, wächst mit einer Handlung und der persönlichen Einstellung, bleibt aber begrenzt; kritische, fortbestehende Probleme stehen bis zum Schließen",
+    "Meldungen zum selben Vorgang erscheinen als ein gemeinsamer Toast mit Anzahl und neuester Meldung, eine bereits gemeldete Meldung löst keinen zweiten Toast aus, und höchstens drei Toasts sind gleichzeitig sichtbar",
+    "Jeder Meldungs-Toast führt zweitens in die Benachrichtigungszentrale auf genau seinen Eintrag, der dort hervorgehoben wird; weder Schließen noch automatisches Ausblenden setzen einen Lesestatus",
+    "Unterbrechungsarm: Normale Meldungen bleiben in Ruhezeiten, im Fokusmodus, bei unsichtbarem Fenster und bei offener Zentrale still und erscheinen nur in der Zentrale; dringende Meldungen erscheinen immer",
   ],
   limitations: [
     "Die Zustellung je Fach-Trigger (Aufgaben, Termine, Nachrichten, Freigaben) prüft das Szenario nicht; es erzeugt seine Benachrichtigung direkt über die Inbox-Tabelle.",
@@ -267,6 +308,504 @@ export const notificationInboxScenario: TestScenario = {
             ? "Zustellzeilen entstehen je Kanal und Gerät, der Status folgt der Kanalrückmeldung, Fehlversuche warten mit Backoff und Mobile-Receipts entscheiden über die Gerätezustellung."
             : report?.message ?? "Die Outbox-Prüfung ist fehlgeschlagen.",
           details: report?.checks ?? null,
+        };
+      },
+    },
+    {
+      id: "toast-delivery-rules", label: "Unterbrechungsarm: Ruhezeiten, Fokus, Abwesenheit, offene Zentrale", kind: "logic",
+      run: async () => {
+        const prefs = (over: Partial<ToastDeliveryPreferences> = {}): ToastDeliveryPreferences => ({
+          toastScope: "all", focusMode: false, quietHoursEnabled: false,
+          quietHoursStart: "22:00", quietHoursEnd: "06:00", ...over,
+        });
+        const at = (hours: number, minutes = 0): Date => new Date(2026, 0, 15, hours, minutes);
+        const show = (
+          priority: "low" | "medium" | "high" | "urgent",
+          preferences: ToastDeliveryPreferences = prefs(),
+          extra: { now?: Date; appVisible?: boolean; inboxVisible?: boolean; category?: string } = {},
+        ): boolean => resolveNotificationDelivery({ priority, category: extra.category, preferences, now: extra.now ?? at(12), appVisible: extra.appVisible ?? true, inboxVisible: extra.inboxVisible ?? false }).show;
+
+        const checks = {
+          quietOvernight: isWithinQuietHours(at(23, 30), "22:00", "06:00") && !isWithinQuietHours(at(12), "22:00", "06:00"),
+          quietSameDay: isWithinQuietHours(at(10), "08:00", "16:00") && !isWithinQuietHours(at(17), "08:00", "16:00"),
+          quietInvalidIgnored: !isWithinQuietHours(at(10), "26:00", "08:00") && !isWithinQuietHours(at(10), "08:00", "08:00"),
+          quietHidesNormal: !show("medium", prefs({ quietHoursEnabled: true }), { now: at(23) }),
+          quietKeepsUrgent: show("urgent", prefs({ quietHoursEnabled: true }), { now: at(23) }),
+          focusHidesNormal: !show("medium", prefs({ focusMode: true })),
+          focusKeepsUrgent: show("urgent", prefs({ focusMode: true })),
+          hiddenTabHidesNormal: !show("medium", prefs(), { appVisible: false }),
+          hiddenTabKeepsUrgent: show("urgent", prefs(), { appVisible: false }),
+          openInboxHidesNormal: !show("medium", prefs(), { inboxVisible: true }),
+          openInboxKeepsUrgent: show("urgent", prefs(), { inboxVisible: true }),
+          importantScopeKeepsHigh: show("high", prefs({ toastScope: "important" })),
+          importantScopeHidesMedium: !show("medium", prefs({ toastScope: "important" })),
+          categoryMutedHidesNormal: !show("medium", prefs({ disabledToastCategories: ["editorial"] }), { category: "editorial" }),
+          categoryMutedKeepsOtherAreas: show("medium", prefs({ disabledToastCategories: ["editorial"] }), { category: "tasks" }),
+          categoryMutedKeepsUrgent: show("urgent", prefs({ disabledToastCategories: ["editorial"] }), { category: "editorial" }),
+          priorityMutedHidesHigh: !show("high", prefs({ disabledToastPriorities: ["high"] })),
+          priorityMutedKeepsUrgent: show("urgent", prefs({ disabledToastPriorities: ["low", "medium", "high"] })),
+          urgentCannotBeMuted: show("urgent", prefs({ disabledToastPriorities: ["urgent"] })),
+          defaultShowsNormal: show("medium"),
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return {
+          ok,
+          message: ok
+            ? "Normale Meldungen bleiben in Ruhezeiten (auch über Mitternacht), im Fokusmodus, bei unsichtbarem Fenster und bei offener Zentrale still und erscheinen nur in der Zentrale; „nur wichtige“ hält mittlere Prioritäten zurück, und dringende Meldungen erscheinen in jeder Lage."
+            : "Die unterbrechungsarme Zustellung weicht von der Vereinbarung ab.",
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "toast-category-priority-rules", label: "Einstellungen je Kategorie und Priorität: Ton, Stille und dauerhafte Anzeige", kind: "logic",
+      run: async () => {
+        const standard = DEFAULT_TOAST_DURATION_PREFERENCES;
+        const persistedHigh = resolveToastDuration({
+          severity: "info", message: "Frist heute", priority: "high",
+          preferences: { ...standard, persistentFromPriority: "high" },
+        });
+        const automaticLow = resolveToastDuration({
+          severity: "info", message: "Frist heute", priority: "low",
+          preferences: { ...standard, persistentFromPriority: "high" },
+        });
+        const restricted = { disabledToastCategories: ["editorial"], disabledToastPriorities: ["low"] as const };
+
+        const checks = {
+          persistenceOffKeepsAutomatic: !shouldPersistForPriority("urgent", "off")
+            && !shouldPersistForPriority("high", "off"),
+          persistenceFromHigh: shouldPersistForPriority("high", "high")
+            && shouldPersistForPriority("urgent", "high")
+            && !shouldPersistForPriority("medium", "high"),
+          persistenceOnlyUrgent: shouldPersistForPriority("urgent", "urgent")
+            && !shouldPersistForPriority("high", "urgent"),
+          priorityKeepsToastOpen: persistedHigh === PERSISTENT_TOAST_DURATION
+            && automaticLow < PERSISTENT_TOAST_DURATION,
+          categorySoundOverride: resolveCategorySound({ soundName: "ping", categorySounds: { tasks: "chime" } }, "tasks") === "chime",
+          categorySoundFallsBack: resolveCategorySound({ soundName: "ping", categorySounds: { tasks: "chime" } }, "calendar") === "ping",
+          categoryRuleApplies: isCategoryToastEnabled(restricted, "tasks") && !isCategoryToastEnabled(restricted, "editorial"),
+          priorityRuleApplies: isPriorityToastEnabled(restricted, "medium") && !isPriorityToastEnabled(restricted, "low")
+            && isPriorityToastEnabled(restricted, "urgent"),
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return {
+          ok,
+          message: ok
+            ? "Jede Kategorie nutzt ihren eigenen Ton (sonst den Standardton) und lässt sich still schalten; Prioritäten lassen sich einzeln abschalten, „dringend“ nie. Die dauerhafte Anzeige folgt der gewählten Prioritätsschwelle."
+            : "Die Einstellungen je Kategorie und Priorität weichen von der Vereinbarung ab.",
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "toast-layout-rules", label: "Bildschirmgerechte Toasts: Telefon, Tablet, Desktop", kind: "logic",
+      run: async () => {
+        const layout = (over: Partial<Parameters<typeof resolveToastLayout>[0]> = {}) => resolveToastLayout({
+          viewportWidth: 1280, viewportHeight: 900, preferredPosition: "bottom-right", size: "normal", ...over,
+        });
+
+        const checks = {
+          phoneAlwaysBottom: layout({ viewportWidth: 390, preferredPosition: "top-right" }).position === "bottom-center",
+          phoneUsesAvailableWidth: layout({ viewportWidth: 390 }).width === 366,
+          phoneWidthCapped: layout({ viewportWidth: 600 }).width === 480,
+          phoneGutterFits: layout({ viewportWidth: 320 }).width === 296,
+          tabletWidths: layout({ viewportWidth: 834 }).width === 360
+            && layout({ viewportWidth: 834, size: "large" }).width === 440,
+          desktopWidths: layout({}).width === 380 && layout({ size: "large" }).width === 520,
+          desktopKeepsPreference: layout({ preferredPosition: "top-right" }).position === "top-right",
+          spacingShrinksOnSmallScreens: layout({ viewportWidth: 390 }).gap < layout({ viewportWidth: 834 }).gap
+            && layout({ viewportWidth: 834 }).gap < layout({}).gap,
+          fewerToastsOnPhone: layout({ viewportWidth: 390 }).visibleToasts === 2
+            && layout({}).visibleToasts === MAX_VISIBLE_TOASTS,
+          safeAreaLifts: layout({ viewportWidth: 390, safeAreaBottom: 34 }).offset === 46,
+          keyboardLifts: layout({ viewportWidth: 390, keyboardInset: 300 }).offset === 312,
+          focusedFieldKeepsClearance: layout({ viewportWidth: 1280, viewportHeight: 900, activeFieldTop: 820 }).offset
+            > layout({ viewportWidth: 1280, viewportHeight: 900 }).offset,
+          topClearsHeader: layout({ viewportWidth: 834, preferredPosition: "top-right" }).offset >= 56,
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return {
+          ok,
+          message: ok
+            ? "Auf dem Telefon sitzen Toasts unten über die verfügbare Breite (höchstens 480 px), auf dem Tablet bei 360/440 px und auf dem Desktop bei 380/520 px; Abstände und Anzahl sichtbarer Hinweise sinken mit der Fläche, sichere Randzone, Tastatur und fokussierte Eingabefelder heben den Toast an, und obere Positionen lassen die Kopfzeile frei."
+            : "Die bildschirmgerechten Toast-Maße weichen von der Vereinbarung ab.",
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "toast-display-claim", label: "Einmalige Anzeige über Tabs, Push und Wiederverbindung", kind: "logic",
+      run: async () => {
+        const values = new Map<string, string>();
+        const storage = {
+          getItem: (key: string): string | null => values.get(key) ?? null,
+          setItem: (key: string, value: string): void => { values.set(key, value); },
+        };
+        const now = Date.parse("2026-12-01T10:00:00.000Z");
+        const claim = (notificationId: string, at: number) =>
+          claimNotificationDisplay({ storage, scope: "user:tenant", notificationId, now: at });
+
+        const checks = {
+          firstTabShows: claim("notification-1", now),
+          secondTabStaysQuiet: !claim("notification-1", now + 500),
+          otherMessageShows: claim("notification-2", now + 600),
+          afterTtlShowsAgain: claim("notification-1", now + TOAST_CLAIM_TTL_MS + 1),
+          freshMessageShows: shouldOfferToast({ isRead: false, createdAt: new Date(now - 1000).toISOString(), now }),
+          staleReplayStaysQuiet: !shouldOfferToast({ isRead: false, createdAt: new Date(now - 10 * 60_000).toISOString(), now }),
+          readMessageStaysQuiet: !shouldOfferToast({ isRead: true, createdAt: new Date(now - 1000).toISOString(), now }),
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return {
+          ok,
+          message: ok
+            ? "Ein kurzer, geteilter Anspruch lässt nur einen Tab den Hinweis zeigen; weitere Tabs aktualisieren nur die Zentrale. Gelesene und nach der Verbindungspause veraltete Meldungen erscheinen gar nicht, und bei sichtbarer App zeigt der Service Worker keinen zweiten Systemhinweis."
+            : "Die Einmalanzeige weicht von der Vereinbarung ab.",
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "toast-motion-rules", label: "Bewegung: kurz, dezent und ohne Sprung", kind: "logic",
+      run: async () => {
+        const variables = toastMotionCssVariables();
+        const required = [
+          "--toast-motion-enter-duration", "--toast-motion-exit-duration",
+          "--toast-motion-reflow-duration", "--toast-motion-fade-duration",
+          "--toast-motion-enter-distance", "--toast-motion-exit-distance",
+          "--toast-motion-stack-step", "--toast-motion-enter-ease", "--toast-motion-exit-ease",
+        ];
+        const checks = {
+          enterIsShort: TOAST_MOTION.enterMs <= 200,
+          exitIsQuicker: TOAST_MOTION.exitMs < TOAST_MOTION.enterMs && TOAST_MOTION.exitMs <= 150,
+          groupingIsCalm: TOAST_MOTION.reflowMs <= 220 && TOAST_MOTION.stackScaleStep <= 0.03,
+          travelIsSubtle: TOAST_MOTION.enterDistancePx <= 8 && TOAST_MOTION.exitDistancePx <= 6,
+          noBounceOrZoom: !/bounce|elastic|back/i.test(`${TOAST_MOTION.enterEase} ${TOAST_MOTION.exitEase}`),
+          variablesComplete: required.every((key) => typeof variables[key] === "string" && variables[key].length > 0),
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return {
+          ok,
+          message: ok
+            ? `Hinweise blenden in ${TOAST_MOTION.enterMs} ms über ${TOAST_MOTION.enterDistancePx} px ein und in ${TOAST_MOTION.exitMs} ms aus; Gruppieren läuft in ${TOAST_MOTION.reflowMs} ms mit höchstens ${Math.round(TOAST_MOTION.stackScaleStep * 100)} % Verkleinerung je Karte, ohne Feder, Zoom oder Sprung.`
+            : "Die Bewegung weicht von den vereinbarten Grenzen ab.",
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "toast-privacy-rules", label: "Vertraulichkeit: Inhalte im exponierten Kontext ersetzen", kind: "logic",
+      run: async () => {
+        const context = (over: Partial<ToastPrivacyContext> = {}): ToastPrivacyContext => ({
+          windowFocused: true, fullscreen: false, ...over,
+        });
+        const settings = (over: Partial<ToastPrivacySettings> = {}): ToastPrivacySettings => ({
+          mode: "auto", presentationMode: false, ...over,
+        });
+
+        const checks = {
+          focusedShowsContent: !shouldRedactToast({ sensitive: true, settings: settings(), context: context() }),
+          unfocusedMasksSensitive: shouldRedactToast({ sensitive: true, settings: settings(), context: context({ windowFocused: false }) }),
+          fullscreenMasksSensitive: shouldRedactToast({ sensitive: true, settings: settings(), context: context({ fullscreen: true }) }),
+          unfocusedMasksOrdinaryToo: shouldRedactToast({ sensitive: false, settings: settings(), context: context({ windowFocused: false }) }),
+          alwaysMasksSensitive: shouldRedactToast({ sensitive: true, settings: settings({ mode: "always" }), context: context() }),
+          alwaysKeepsOrdinary: !shouldRedactToast({ sensitive: false, settings: settings({ mode: "always" }), context: context() }),
+          offDisablesProtection: !shouldRedactToast({ sensitive: true, settings: settings({ mode: "off" }), context: context({ windowFocused: false }) }),
+          presentationMasksEverything: shouldRedactToast({ sensitive: false, settings: settings({ mode: "off", presentationMode: true }), context: context() }),
+          placeholderWithoutContent: REDACTED_TOAST_MESSAGE === "Vertrauliche Meldung",
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return {
+          ok,
+          message: ok
+            ? "Ohne Fensterfokus und im Vollbild tragen alle Hinweise nur „Vertrauliche Meldung“; „immer“ schützt vertrauliche Meldungen auch im eigenen Fenster, „aus“ hebt den automatischen Schutz auf, und der Präsentationsmodus ersetzt jeden Hinweis durch den neutralen Text. Die Meldung bleibt in der Zentrale."
+            : "Der Vertraulichkeitsschutz weicht von der Vereinbarung ab.",
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "toast-context-rules", label: "Kontext: offener Arbeitsbereich statt Doppel-Toast", kind: "logic",
+      run: async () => {
+        const current = (path: string) => ({ currentPath: path });
+        const checks = {
+          sameAreaIsOpen: isCurrentToastWorkspace({ current: { pathname: "/calendar", search: "" }, target: "/calendar" }),
+          otherAreaShows: !isCurrentToastWorkspace({ current: { pathname: "/tasks", search: "" }, target: "/calendar" }),
+          sameObjectHighlight: isCurrentToastWorkspace({
+            current: { pathname: "/tasks", search: "?highlight=task-1" },
+            target: "/tasks?highlight=task-1", entityId: "task-1",
+          }),
+          otherObjectShows: !isCurrentToastWorkspace({
+            current: { pathname: "/tasks", search: "?highlight=task-2" },
+            target: "/tasks?highlight=task-1", entityId: "task-1",
+          }),
+          detailPathIsOpen: isCurrentToastWorkspace({
+            current: { pathname: "/letters/letter-1", search: "" },
+            target: "/letters/letter-1", entityId: "letter-1",
+          }),
+          otherTabShows: !isCurrentToastWorkspace({
+            current: { pathname: "/documents", search: "?tab=press" },
+            target: "/documents?tab=letters",
+          }),
+          trailingSlashIgnored: isCurrentToastWorkspace({
+            current: { pathname: "/calendar", search: "" }, target: "/calendar/",
+          }),
+          mediumSuppressed: shouldSuppressForOpenWorkspace({ ...current("/tasks?highlight=task-1"), targetPath: "/tasks?highlight=task-1", entityId: "task-1", priority: "medium" }),
+          highStaysVisible: !shouldSuppressForOpenWorkspace({ ...current("/tasks?highlight=task-1"), targetPath: "/tasks?highlight=task-1", entityId: "task-1", priority: "high" }),
+          urgentStaysVisible: !shouldSuppressForOpenWorkspace({ ...current("/tasks"), targetPath: "/tasks", priority: "urgent" }),
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return {
+          ok,
+          message: ok
+            ? "Meldungen zum bereits geöffneten Bereich oder Objekt (Hervorhebung, Detailpfad) erzeugen keinen zusätzlichen Toast; ein anderer Tab, ein anderes Objekt und eine andere Seite zeigen ihn weiterhin. Hohe und dringende Priorität erscheinen immer."
+            : "Die kontextbezogene Anzeige weicht von der Vereinbarung ab.",
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "toast-accessibility-rules", label: "Barrierearm: Vorlesehilfe, Bedeutung und Dringlichkeit", kind: "logic",
+      run: async () => {
+        const checks = {
+          errorsAreAssertive: toastLiveRegionFor("error") === "assertive"
+            && toastLiveRegionFor("urgent") === "assertive",
+          routineIsPolite: toastLiveRegionFor("success") === "polite"
+            && toastLiveRegionFor("info") === "polite"
+            && toastLiveRegionFor("warning") === "polite"
+            && toastLiveRegionFor(null) === "polite",
+          announcementNamesSeverity: toastAnnouncementPrefix("urgent") === "Dringend: "
+            && toastAnnouncementPrefix("error") === "Fehler: ",
+          announcementForRoutine: toastAnnouncementPrefix("success") === "Erfolg: ",
+          announcementEmptyForPlain: toastAnnouncementPrefix(null) === "",
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return {
+          ok,
+          message: ok
+            ? "Fehler und dringende Meldungen werden sofort angekündigt, alles andere höflich; Vorlesehilfen hören die Bedeutung vor dem Titel („Dringend: “), der Fachbereich steht sichtbar in der Kontextzeile, und ein Toast ohne Bedeutungston bleibt ohne Vorsatz."
+            : "Die barrierefreie Ausgabe weicht von der Vereinbarung ab.",
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "toast-inbox-link-rules", label: "Toast und Zentrale: auffindbar bleiben, Schließen ohne Lese-Wirkung", kind: "logic",
+      run: async () => {
+        const decision = (id: string, message: string): Notification => ({
+          id, title: message, message, data: { decision_id: "dec-1" },
+          is_read: false, priority: "medium", created_at: "2026-01-01T10:00:00.000Z",
+          notification_types: { name: "task_decision_request", label: "Entscheidung", category: "decisions" },
+        });
+
+        const group = addNotificationToGroup(
+          addNotificationToGroup(undefined, decision("d1", "Bitte abstimmen")),
+          decision("d2", "Erinnerung: bitte abstimmen"),
+        );
+        const plan = planNotificationToast(group);
+        const single = planNotificationToast(addNotificationToGroup(undefined, decision("d3", "Bitte abstimmen")));
+
+        const checks = {
+          inboxPathPointsAtLatest: plan.inboxPath === "/notifications?notification=d2",
+          toastKeepsGroup: plan.id === group.key && plan.title === "2 neue Meldungen",
+          primaryActionVotes: plan.action.label === "Abstimmen",
+          secondaryActionOpensInbox: plan.cancel?.label === "In der Zentrale",
+          singleAlsoLinksInbox: single.cancel?.label === "In der Zentrale",
+          // Kein Abschluss-Handler: Schließen oder Ausblenden kann nichts als gelesen setzen.
+          noLifecycleHandlers: !("onDismiss" in plan) && !("onAutoClose" in plan),
+          inboxTargetWithoutId: notificationInboxTarget() === "/notifications",
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return {
+          ok,
+          message: ok
+            ? "Jeder Meldungs-Toast führt zweitens in die Zentrale auf seinen Eintrag (bei Gruppen auf die neueste Meldung), der dort hervorgehoben wird. Der Toast trägt keinen Abschluss-Handler; Schließen und automatisches Ausblenden ändern den Lesestatus nicht."
+            : "Die Verzahnung von Toast und Benachrichtigungszentrale weicht von der Vereinbarung ab.",
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "toast-grouping-rules", label: "Toast-Gruppierung: Vorgang, Duplikat und Sichtbarkeitsgrenze", kind: "logic",
+      run: async () => {
+        const notification = (id: string, data: Record<string, unknown>, message: string): Notification => ({
+          id, title: message, message, data, is_read: false, priority: "medium",
+          created_at: "2026-01-01T10:00:00.000Z", notification_types: null,
+        });
+
+        // Zwei Kommentare zum selben Vorgang gehören in einen Toast.
+        const firstComment = notification("c1", { case_item_id: "case-1" }, "Erster Kommentar");
+        const secondComment = notification("c2", { case_item_id: "case-1" }, "Zweiter Kommentar");
+        const otherCase = notification("c3", { case_item_id: "case-2" }, "Anderer Vorgang");
+        const withoutReference = notification("n1", {}, "Ohne Bezug");
+
+        const first = addNotificationToGroup(undefined, firstComment);
+        const grouped = addNotificationToGroup(first, secondComment);
+        const duplicate = addNotificationToGroup(grouped, secondComment);
+        const singleSummary = summarizeToastGroup(first);
+        const groupedSummary = summarizeToastGroup(grouped);
+
+        const checks = {
+          sameCaseSharesKey: toastGroupKey(firstComment) === toastGroupKey(secondComment),
+          differentCasesDiffer: toastGroupKey(firstComment) !== toastGroupKey(otherCase),
+          missingReferenceStaysSingle: toastGroupKey(withoutReference) === `toast-single:${withoutReference.id}`,
+          countIncreases: first.count === 1 && grouped.count === 2,
+          latestWins: grouped.latest.id === "c2" && groupedSummary.description === "Zweiter Kommentar",
+          groupedTitleShowsCount: groupedSummary.title === "2 neue Meldungen" && groupedSummary.count === 2,
+          singleKeepsOwnTitle: singleSummary.title === "Erster Kommentar",
+          duplicateIsIgnored: duplicate === grouped && grouped.count === 2,
+          visibleLimitIsThree: MAX_VISIBLE_TOASTS === 3,
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return {
+          ok,
+          message: ok
+            ? "Meldungen zum selben Vorgang teilen sich einen Toast: der Zähler wächst, die neueste Meldung bestimmt den Text, ein bereits gemeldetes Duplikat ändert nichts, und höchstens drei Toasts sind gleichzeitig sichtbar."
+            : "Die Gruppierung zusammengehöriger Meldungen weicht von der Vereinbarung ab.",
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "toast-duration-rules", label: "Anzeigedauer: Bedeutung, Textmenge, Handlung und Einstellung", kind: "logic",
+      run: async () => {
+        // Reine Rechnung: gleiche Eingabe, gleiche Dauer – ohne Timer und Oberfläche.
+        const standard = DEFAULT_TOAST_DURATION_PREFERENCES;
+        const short = { severity: "success" as const, message: "Gespeichert", preferences: standard };
+        const actionable = resolveToastDuration({
+          severity: "info", message: "Neue Meldung", hasAction: true, preferences: standard,
+        });
+        const longText = resolveToastDuration({
+          severity: "info",
+          message: "Neue Meldung",
+          description: "".padEnd(400, "x"),
+          preferences: standard,
+        });
+        const baseInfo = resolveToastDuration({ severity: "info", message: "", preferences: standard });
+        const fastPreference = resolveToastDuration({
+          ...short, preferences: { ...standard, duration: 3000 },
+        });
+        const slowPreference = resolveToastDuration({
+          ...short, preferences: { ...standard, duration: 8000 },
+        });
+
+        const severityOrder = (["success", "info", "warning", "error", "urgent"] as const)
+          .map((severity) => TOAST_BASE_DURATION_MS[severity]);
+
+        const checks = {
+          successIsShortest: TOAST_BASE_DURATION_MS.success === Math.min(...severityOrder)
+            && TOAST_BASE_DURATION_MS.urgent === Math.max(...severityOrder),
+          shortConfirmationUnderFiveSeconds: resolveToastDuration(short) < 5000,
+          textExtendsDuration: longText > baseInfo,
+          actionExtendsDuration: actionable > baseInfo,
+          userDurationScales: fastPreference < resolveToastDuration(short) && slowPreference > resolveToastDuration(short),
+          boundedByLimits: resolveToastDuration({
+            severity: "urgent", message: "".padEnd(5000, "x"), hasAction: true, preferences: { duration: 8000, persist: false },
+          }) <= TOAST_DURATION_LIMITS.max,
+          neverBelowMinimum: fastPreference >= TOAST_DURATION_LIMITS.min,
+          criticalStaysOpen: resolveToastDuration({ ...short, persistent: true }) === PERSISTENT_TOAST_DURATION,
+          persistPreferenceStaysOpen: resolveToastDuration({
+            ...short, preferences: { ...standard, persist: true },
+          }) === PERSISTENT_TOAST_DURATION,
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return {
+          ok,
+          message: ok
+            ? "Kurze Bestätigungen verschwinden unter fünf Sekunden, mehr Text und eine Handlung verlängern die Anzeige, höhere Bedeutungsebenen bleiben länger, die persönliche Einstellung skaliert die Dauer innerhalb fester Grenzen, und kritische Hinweise sowie die Einstellung „stehen lassen“ laufen nie ab."
+            : "Die Berechnung der Anzeigedauer weicht von der Vereinbarung ab.",
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "toast-action-rules", label: "Toast-Handlung: öffnen, antworten und abstimmen nach Meldungstyp", kind: "logic",
+      run: async () => {
+        // Reine Zuordnungsregel: Der Typ entscheidet, welche Handlung der Toast anbietet.
+        const decisionPath = "/decisions?highlight=abc&respond=1";
+        const checks = {
+          decisionRequestVotes: resolveToastActionKind("task_decision_request", decisionPath) === "vote",
+          digestVotes: resolveToastActionKind("task_decision_digest") === "vote",
+          pollVotes: resolveToastActionKind("poll_follow_up") === "vote",
+          messageReplies: resolveToastActionKind("message_received", "/messages") === "reply",
+          commentReplies: resolveToastActionKind("task_decision_comment_received") === "reply",
+          knowledgeReplies: resolveToastActionKind("knowledge_qa_assigned") === "reply",
+          respondFormCountsAsReply: resolveToastActionKind("unknown_type", decisionPath) === "reply",
+          plainNotificationsOpen: resolveToastActionKind("task_due", "/tasks?highlight=1") === "open",
+          missingTypeOpens: resolveToastActionKind(null, "/documents") === "open",
+          everyActionLabelled: (["open", "reply", "vote", "undo"] as const).every(
+            (kind) => Boolean(TOAST_ACTION_LABELS[kind]),
+          ),
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return {
+          ok,
+          message: ok
+            ? "Entscheidungs- und Abstimmungsanfragen bieten „Abstimmen“, Nachrichten, Kommentare und Wissensfragen „Antworten“, alle übrigen Meldungen „Öffnen“; jede Handlungsart hat eine Beschriftung."
+            : "Die Zuordnung von Meldungstyp zu Toast-Handlung weicht von der Vereinbarung ab.",
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "toast-severity-rules", label: "Toast-Bedeutung: Erfolg, Information, Warnung, Fehler und dringend", kind: "logic",
+      run: async () => {
+        // Reine Zuordnungsregel: Toast-Art, Meldungspriorität und Radix-Variante
+        // entscheiden über Akzent und Symbol, nicht über den Fachbereich.
+        const checks = {
+          successKind: severityForKind("success") === "success",
+          errorKind: severityForKind("error") === "error",
+          warningKind: severityForKind("warning") === "warning",
+          infoKind: severityForKind("info") === "info" && severityForKind("message") === "info",
+          loadingNeutral: severityForKind("loading") === null,
+          urgentPriority: severityForNotificationPriority("urgent") === "urgent",
+          otherPrioritiesAreInfo: ["low", "medium", "high", null, undefined].every(
+            (priority) => severityForNotificationPriority(priority) === "info",
+          ),
+          destructiveVariantIsError: severityForVariant("destructive") === "error"
+            && severityForVariant("default") === null,
+          everySeverityDescribed: TOAST_SEVERITIES.every((severity) => {
+            const meta = TOAST_SEVERITY_META[severity];
+            return Boolean(meta && meta.label && meta.icon);
+          }),
+          urgentHasOwnIcon: TOAST_SEVERITY_META.urgent.icon !== TOAST_SEVERITY_META.error.icon,
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return {
+          ok,
+          message: ok
+            ? "Erfolg, Warnung, Fehler und Information folgen der Toast-Art; eine reine Mitteilung ist Information, ein laufender Vorgang bleibt neutral. Nur die Meldungspriorität „urgent“ wird dringend dargestellt, und jede Stufe hat eigenes Symbol und Label."
+            : "Die Zuordnung von Toast-Art, Priorität oder Variante zur Bedeutungsebene weicht von der Vereinbarung ab.",
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "toast-category-rules", label: "Toast-Fachbereich: gespeicherte Kategorie, Typname und neutraler Auffangbereich", kind: "logic",
+      run: async () => {
+        // Reine Zuordnungsregel: Sie entscheidet, welches Symbol und Kurzlabel ein Toast trägt.
+        const checks = {
+          storedCategoryWins: resolveNotificationCategory("task_created", "calendar") === "calendar",
+          decisionBeforeTask: resolveNotificationCategory("task_decision_request") === "decisions",
+          tasks: resolveNotificationCategory("task_due") === "tasks",
+          appointments: resolveNotificationCategory("appointment_reminder") === "calendar",
+          messages: resolveNotificationCategory("message_received") === "messages",
+          letters: resolveNotificationCategory("letter_review_requested") === "documents",
+          meetings: resolveNotificationCategory("meeting_created") === "meetings",
+          employee: resolveNotificationCategory("leave_request_approved") === "employee",
+          unknownStoredIgnored: resolveNotificationCategory("poll_follow_up", "birthday") === "polls",
+          emptyTypeFallsBack: resolveNotificationCategory(null) === "system",
+          everyCategoryDescribed: NOTIFICATION_CATEGORIES.every((category) => {
+            const meta = NOTIFICATION_CATEGORY_META[category];
+            return Boolean(meta && meta.toastLabel && meta.label && meta.icon);
+          }),
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return {
+          ok,
+          message: ok
+            ? "Die gespeicherte Kategorie gewinnt, sonst ordnet der Typname (Entscheidung vor Aufgabe) den Fachbereich zu; unbekannte oder fehlende Angaben landen neutral bei System, und jeder Fachbereich hat Symbol und Kurzlabel."
+            : "Die Zuordnung von Meldungstyp zu Fachbereich weicht von der vereinbarten Reihenfolge ab.",
+          details: checks,
         };
       },
     },

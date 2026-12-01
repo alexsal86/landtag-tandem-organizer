@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Play, CheckCircle, XCircle } from 'lucide-react';
 import { debugConsole } from '@/utils/debugConsole';
+import { notify } from '@/lib/notify';
 
 interface TestResult {
   name: string;
@@ -85,7 +86,7 @@ export const HeaderEditorTest: React.FC = () => {
 
   const handleSave = (headerData: unknown) => {
     debugConsole.log('Header gespeichert:', headerData);
-    alert('Header erfolgreich gespeichert! (Test Mode)');
+    notify.success('Header erfolgreich gespeichert', { description: 'Test-Modus' });
     setShowEditor(false);
   };
 

@@ -209,7 +209,8 @@ export default function CreateTask() {
         }
         
         notify.success("Aufgabe erstellt", {
-          description: "Die neue Aufgabe wurde erfolgreich erstellt."
+          description: "Die neue Aufgabe wurde erfolgreich erstellt.",
+          category: "tasks",
 });
 
         // Reset form

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const toastSpy = vi.fn();
 const notifyErrorSpy = vi.fn();
+const notifyCriticalSpy = vi.fn();
 const useAuthMock = vi.fn();
 
 type NotificationRow = {
@@ -100,6 +101,29 @@ vi.mock('@/hooks/useAuth', () => ({
 
 vi.mock('@/hooks/useTenant', () => ({
   useOptionalTenant: () => ({ currentTenant: { id: 'tenant-1' } }),
+  useTenant: () => ({ currentTenant: { id: 'tenant-1' } }),
+}));
+
+vi.mock('@/hooks/useNotificationDisplayPreferences', () => ({
+  useNotificationDisplayPreferences: () => ({
+    preferences: {
+      position: 'bottom-right',
+      size: 'normal',
+      duration: 5000,
+      persist: false,
+      soundEnabled: false,
+      soundName: 'ping',
+      soundVolume: 0.5,
+      categorySounds: {},
+      toastScope: 'all',
+      focusMode: false,
+      quietHoursEnabled: false,
+      quietHoursStart: '18:00',
+      quietHoursEnd: '08:00',
+    },
+    setPreferences: vi.fn(),
+    resetPreferences: vi.fn(),
+  }),
 }));
 
 vi.mock('@/hooks/use-toast', () => ({
@@ -110,6 +134,7 @@ vi.mock('@/hooks/use-toast', () => ({
 vi.mock('@/lib/notify', () => ({
   notify: {
     error: (...args: unknown[]) => notifyErrorSpy(...args),
+    critical: (...args: unknown[]) => notifyCriticalSpy(...args),
     success: vi.fn(),
     warning: vi.fn(),
     info: vi.fn(),
@@ -165,6 +190,7 @@ describe('useNotifications', () => {
     state.unreadResult = { data: null, error: null, count: 1 };
     state.updateResult = { data: null, error: null };
     notifyErrorSpy.mockClear();
+    notifyCriticalSpy.mockClear();
   });
 
   it('loads notifications and persists markAllAsRead through Supabase', async () => {
@@ -227,7 +253,7 @@ describe('useNotifications', () => {
     expect(state.orCalls).toContain('title.ilike.%Frist%,message.ilike.%Frist%');
   });
 
-  it('shows a destructive toast when the initial notifications fetch fails', async () => {
+  it('shows a persistent critical hint with retry when the initial notifications fetch fails', async () => {
     state.notificationsResult = { data: null, error: new Error('select failed') };
 
     const { result } = renderHook(() => useNotifications());
@@ -238,12 +264,16 @@ describe('useNotifications', () => {
 
     expect(result.current.notifications).toEqual([]);
     expect(result.current.unreadCount).toBe(0);
-    expect(notifyErrorSpy).toHaveBeenCalledWith(
-      'Fehler',
+    expect(notifyCriticalSpy).toHaveBeenCalledWith(
+      'Benachrichtigungen nicht verfügbar',
       expect.objectContaining({
-        description: 'Benachrichtigungen konnten nicht geladen werden.',
+        description: 'Die Meldungsliste konnte nicht geladen werden.',
+        id: 'notifications-unavailable',
+        category: 'system',
+        action: expect.objectContaining({ label: 'Erneut versuchen' }),
       }),
     );
+    expect(notifyErrorSpy).not.toHaveBeenCalled();
   });
 
   it('rolls back optimistic markAllAsRead and shows a destructive toast on Supabase errors', async () => {

@@ -68,7 +68,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `decision-lifecycle` | Entscheidungs-Lifecycle (active → open → archived) | 13 | 21 | — |
 | `event-planning-lifecycle` | Event-Planung (komplett: Termine, Speaker, Checkliste, Timeline) | 6 | 0 | — |
 | `letter-lifecycle` | Brief-Lifecycle (Entwurf → Prüfung → Freigabe → Archiv und Folgeaufgabe) | 6 | 5 | — |
-| `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | 6 | 19 | — |
+| `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | 6 | 26 | — |
 | `quick-note-lifecycle` | Notizen-Lifecycle (Anlegen → Priorität → Anheften → Aufgabe → Archiv) | 4 | 0 | — |
 | `social-content-lifecycle` | Social-Content-Lifecycle (Planung, Kanalvariante, Freigabe und Ereignisprotokoll) | 10 | 9 | — |
 | `task-lifecycle` | Aufgaben-Lifecycle (Zuweisung → Frist → Entscheidung → Jour fixe → erledigt) | 6 | 8 | — |
@@ -268,6 +268,20 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `notification-inbox` | `access-boundary` | Fremde Benachrichtigungen bleiben unlesbar und unverändert | db | — |
 | `notification-inbox` | `tenant-rpc` | Mandantengebundene Meldung nur im eigenen Büro | db | — |
 | `notification-inbox` | `delivery-outbox` | Zustell-Outbox: Enqueue, Bestätigung, Backoff und Receipt | workflow | — |
+| `notification-inbox` | `toast-delivery-rules` | Unterbrechungsarm: Ruhezeiten, Fokus, Abwesenheit, offene Zentrale | logic | — |
+| `notification-inbox` | `toast-category-priority-rules` | Einstellungen je Kategorie und Priorität: Ton, Stille und dauerhafte Anzeige | logic | — |
+| `notification-inbox` | `toast-layout-rules` | Bildschirmgerechte Toasts: Telefon, Tablet, Desktop | logic | — |
+| `notification-inbox` | `toast-display-claim` | Einmalige Anzeige über Tabs, Push und Wiederverbindung | logic | — |
+| `notification-inbox` | `toast-motion-rules` | Bewegung: kurz, dezent und ohne Sprung | logic | — |
+| `notification-inbox` | `toast-privacy-rules` | Vertraulichkeit: Inhalte im exponierten Kontext ersetzen | logic | — |
+| `notification-inbox` | `toast-context-rules` | Kontext: offener Arbeitsbereich statt Doppel-Toast | logic | — |
+| `notification-inbox` | `toast-accessibility-rules` | Barrierearm: Vorlesehilfe, Bedeutung und Dringlichkeit | logic | — |
+| `notification-inbox` | `toast-inbox-link-rules` | Toast und Zentrale: auffindbar bleiben, Schließen ohne Lese-Wirkung | logic | — |
+| `notification-inbox` | `toast-grouping-rules` | Toast-Gruppierung: Vorgang, Duplikat und Sichtbarkeitsgrenze | logic | — |
+| `notification-inbox` | `toast-duration-rules` | Anzeigedauer: Bedeutung, Textmenge, Handlung und Einstellung | logic | — |
+| `notification-inbox` | `toast-action-rules` | Toast-Handlung: öffnen, antworten und abstimmen nach Meldungstyp | logic | — |
+| `notification-inbox` | `toast-severity-rules` | Toast-Bedeutung: Erfolg, Information, Warnung, Fehler und dringend | logic | — |
+| `notification-inbox` | `toast-category-rules` | Toast-Fachbereich: gespeicherte Kategorie, Typname und neutraler Auffangbereich | logic | — |
 | `notification-inbox` | `history-paging` | Verlauf: Ungelesen-Zähler, Seitenbereich und Suche | logic | — |
 | `notification-inbox` | `delivery-health-rules` | Zustelllage: Schwellen und Warnung | logic | — |
 | `notification-inbox` | `delivery-health` | Zustelllage: Kennzahlen-Sicht je Mandant | workflow | — |
@@ -484,6 +498,13 @@ Keine Prüfungen deklariert.
 17. Push-Meldungen zeigen ohne eigene Wahl nur einen neutralen Hinweis; voller Text, neutraler Hinweis und textloser Hinweis sind je Person wählbar, und die Meldung in der App bleibt vollständig
 18. Ruhezeiten und die persönliche Push-Einstellung gelten in allen Fachbereichen gleich; nur die begründeten kritischen Meldungen (Frist, Friständerung, Rückzug, Alarm) werden nie zurückgestellt
 19. Der Ungelesen-Zähler stammt aus einer eigenen Zählabfrage und nicht aus der geladenen Seite; Blättern und Filtern der Historie übernimmt die Datenbank
+20. Jede Meldung erhält im Toast ihren Fachbereich (Symbol und Kurzlabel): Die gespeicherte Kategorie hat Vorrang, sonst entscheidet der Typname, zuletzt bleibt System
+21. Erfolg, Information, Warnung, Fehler und dringend sind an Akzentkante, Symbol und Farbton unterscheidbar; eine eingehende Glocken-Meldung ist Information, nur Priorität „urgent“ wird dringend
+22. Jede eingehende Meldung bietet im Toast die passende Handlung: abstimmen bei Entscheidungs- und Abstimmungsanfragen, antworten bei Nachrichten und Kommentaren, sonst den Vorgang öffnen
+23. Die Anzeigedauer folgt Bedeutung und Textmenge, wächst mit einer Handlung und der persönlichen Einstellung, bleibt aber begrenzt; kritische, fortbestehende Probleme stehen bis zum Schließen
+24. Meldungen zum selben Vorgang erscheinen als ein gemeinsamer Toast mit Anzahl und neuester Meldung, eine bereits gemeldete Meldung löst keinen zweiten Toast aus, und höchstens drei Toasts sind gleichzeitig sichtbar
+25. Jeder Meldungs-Toast führt zweitens in die Benachrichtigungszentrale auf genau seinen Eintrag, der dort hervorgehoben wird; weder Schließen noch automatisches Ausblenden setzen einen Lesestatus
+26. Unterbrechungsarm: Normale Meldungen bleiben in Ruhezeiten, im Fokusmodus, bei unsichtbarem Fenster und bei offener Zentrale still und erscheinen nur in der Zentrale; dringende Meldungen erscheinen immer
 
 ### `quick-note-lifecycle`
 
@@ -802,7 +823,7 @@ Bündelt persönliche Aufgaben und fällige Vorgänge, die Unterschriftenmappe u
 - Keine.
 
 ### `notifications.inbox` — Benachrichtigungen lesen und als gelesen markieren
-Zeigt In-App-Benachrichtigungen, ungelesene Zähler und Deep-Links in den auslösenden Fachbereich; Lesen wird pro Nutzer persistiert. Liste, Ungelesen-Zähler, Realtime-Kanal sowie Gelesen-Markieren und Löschen sind auf den aktiven Mandanten begrenzt; beim Mandantenwechsel werden sie geleert und neu geladen. Meldungen aus dem Client laufen über create_tenant_notification und tragen den Mandanten des Fachobjekts; die Funktion weist Fremdmandanten mit 42501 ab. Jeder clientseitig erzeugte Meldungstyp ist im Büro geseedet und hat ein ausdrückliches Deep-Link-Ziel. Die Kategorie-Schlüssel entsprechen den Anzeige-Gruppen der Einstellungsseite (calendar, cases, documents, editorial, team …). Der Ungelesen-Zähler kommt aus einer eigenen Zählabfrage (head + count) und hängt damit weder an der Seitengröße noch am Filter; die Historie lädt seitenweise (25 je Seite) und filtert nach Status und Suchbegriff in der Datenbank.
+Zeigt In-App-Benachrichtigungen, ungelesene Zähler und Deep-Links in den auslösenden Fachbereich; Lesen wird pro Nutzer persistiert. Liste, Ungelesen-Zähler, Realtime-Kanal sowie Gelesen-Markieren und Löschen sind auf den aktiven Mandanten begrenzt; beim Mandantenwechsel werden sie geleert und neu geladen. Meldungen aus dem Client laufen über create_tenant_notification und tragen den Mandanten des Fachobjekts; die Funktion weist Fremdmandanten mit 42501 ab. Jeder clientseitig erzeugte Meldungstyp ist im Büro geseedet und hat ein ausdrückliches Deep-Link-Ziel. Die Kategorie-Schlüssel entsprechen den Anzeige-Gruppen der Einstellungsseite (calendar, cases, documents, editorial, team …). Der Ungelesen-Zähler kommt aus einer eigenen Zählabfrage (head + count) und hängt damit weder an der Seitengröße noch am Filter; die Historie lädt seitenweise (25 je Seite) und filtert nach Status und Suchbegriff in der Datenbank. Zustell-Toasts kennzeichnen jede eingehende Meldung mit Symbol und Kurzlabel ihres Fachbereichs; die Zuordnung stammt aus notification_types.category und fällt sonst auf den Typnamen zurück. Erfolg, Information, Warnung, Fehler und dringende Meldungen tragen je einen eigenen Akzent und ein eigenes Symbol; eingehende Glocken-Meldungen gelten als Information und werden nur bei Priorität „urgent“ dringend dargestellt. Eingehende Meldungen bieten im Toast eine kontextbezogene Handlung: „Abstimmen“ bei Entscheidungs- und Abstimmungsanfragen, „Antworten“ bei Nachrichten, Kommentaren und Wissensfragen, sonst „Öffnen“ des Vorgangs; ausgeführte Aktionen können über „Rückgängig“ zurückgenommen werden. Die Anzeigedauer richtet sich nach Bedeutung und Textumfang (kurze Bestätigungen kurz, dringende und informationsreiche Meldungen länger), verlängert sich bei angebotener Handlung, folgt der persönlichen Einstellung innerhalb fester Grenzen und bleibt bei kritischen, fortbestehenden Problemen bis zum Schließen stehen. Zusammengehörige Meldungen zum selben Vorgang werden in einem Toast gebündelt (Anzahl und neueste Meldung), bereits gemeldete Meldungen erzeugen keinen zweiten Toast, und es sind höchstens drei Toasts gleichzeitig sichtbar. Jeder Meldungs-Toast führt zusätzlich in die Benachrichtigungszentrale auf genau seinen Eintrag (bei Gruppen auf die neueste Meldung), der dort hervorgehoben wird, ohne als gelesen zu gelten; Schließen und automatisches Ausblenden ändern weder Lesestatus noch Erledigungsstand. Unterbrechungsarm: Normale Meldungen bleiben in Ruhezeiten, im Fokusmodus, bei unsichtbarem Fenster und bei bereits offener Zentrale still und erscheinen nur in der Zentrale; einstellbar sind Umfang (alle oder nur wichtige), Fokusmodus und Ruhezeiten, dringende Meldungen erscheinen immer und bleiben ungelesen erhalten. Differenziert nach Fachbereich und Priorität: Für jeden Fachbereich lässt sich der Toast abschalten (dann nur Zentrale) und ein eigener Ton wählen (sonst Standardton); Prioritäten niedrig, mittel und hoch lassen sich einzeln still schalten, dringend nie. Zusätzlich lässt sich die dauerhafte Anzeige an eine Prioritätsschwelle binden (ab hoch oder nur dringend). Position, Größe, Anzeigedauer, dauerhafte Anzeige und Töne bleiben als persönliche Einstellungen erhalten. Bildschirmgerecht: Auf dem Telefon erscheinen Toasts unten über die verfügbare Breite (höchstens 480 px, zwei gleichzeitig), auf dem Tablet bei 360/440 px und auf dem Desktop bei 380/520 px; Abstände, Typografie und Schaltflächen passen sich an. Sichere Randzone, eingeblendete Tastatur und ein fokussiertes Eingabefeld heben den Toast an, obere Positionen lassen die Kopfzeile frei, und Navigationsflächen werden nicht überdeckt. Barrierearm: Titel und Beschreibung nutzen kontraststarke Textfarben (hell 14,5:1 bzw. 4,7:1, dunkel 18,3:1 bzw. 8,8:1), die Kategoriezeile ist neutral gefärbt, die Schrift ist größer und luftiger. Toasts sind per Tastatur erreichbar, haben sichtbare Fokusringe und eine benannte Schließen-Schaltfläche; die Anzeigedauer pausiert bei Hover, Berührung und Tastaturfokus. Fehler und dringende Meldungen werden sofort, alles andere höflich angekündigt, Bedeutung und Fachbereich gehen als Vorlesetext mit. Reduzierte Animationen (prefers-reduced-motion) schalten Bewegung ab. Ein einziges Toast-System: alle Bestätigungen, Fehler, Warnungen und fachlichen Meldungen laufen über notify (Sonner); der frühere parallele Radix-Toaster ist entfernt, und useToast/toast leiten als schmale Schnittstelle auf dieselben Regeln für Gestaltung, Dauer, Kategorie, Priorität und Barrierefreiheit weiter. Tagezettel-Meldungen und die letzten window.alert-Hinweise nutzen ebenfalls notify. Kontextbezogen: Ist der Zielbereich der Meldung samt Objekt (Detailpfad oder Hervorhebung) bereits geöffnet, entfällt der zusätzliche Toast – der Eintrag bleibt in der Zentrale bzw. in der live aktualisierten Ansicht. Ein anderer Tab (etwa Briefe statt Presse), ein anderes Objekt oder eine andere Seite zeigt den Toast weiterhin; hohe und dringende Priorität erscheinen immer. Vertraulichkeit: Eingehende Meldungen sind als sensibel markiert; ohne Fensterfokus oder im Vollbild (Präsentation, geteilter Bildschirm) zeigen alle Toasts nur „Vertrauliche Meldung“ mit dem Hinweis auf die Zentrale, ohne Titel, Auszug oder Fachaktion. Der Schutzmodus lässt sich auf „Immer“ (auch im eigenen Fenster, für vertrauliche Meldungen) oder „Aus“ stellen; ein manueller Präsentationsmodus schützt auch Freigaben ohne Vollbild. Die Meldung bleibt ungelesen in der Zentrale, dringende Meldungen erscheinen weiterhin – dann ebenfalls ohne Inhalte. Bereits sichtbare vertrauliche Hinweise werden beim Wechsel in eine Freigabe sofort entfernt, im Präsentationsmodus alle Hinweise. Bewegung: Toasts blenden in 180 ms über 6 px ein und in 130 ms über 4 px aus, ohne Zoom, Feder oder Sprung; beim Gruppieren wechseln Höhe und Stapel in 200 ms mit nur 2 % Verkleinerung je Karte. Die Werte liegen in `toastMotion.ts` und werden als CSS-Variablen gesetzt, damit Selbsttest und Darstellung dieselben Grenzen nutzen; bei reduzierten Animationen entfallen alle Übergänge. Einmalanzeige: Ein kurzer, geteilter Anspruch (localStorage, pro Nutzer und Büro, 20 s, per Web Locks serialisiert) lässt dieselbe Meldung nur in einem Tab als Toast erscheinen; weitere Tabs aktualisieren nur Zentrale und Glocken-Zähler. Gelesene sowie nach der Verbindungspause (5 min) verspätet zugestellte Meldungen erzeugen keinen Hinweis. Ist die App sichtbar, zeigt der Service Worker keinen zusätzlichen Systemhinweis, sondern meldet den Push an den Tab; im Hintergrund ersetzt eine Systembenachrichtigung je Vorgang frühere Zustellungen.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -833,10 +854,35 @@ Zeigt In-App-Benachrichtigungen, ungelesene Zähler und Deep-Links in den auslö
 - src/features/selftest/notificationTypeExpectations.ts
 - supabase/legacy/migrations/20261128214000_create_tenant_notification.sql
 - src/features/notifications/historyQuery.ts
+- src/features/notifications/notificationCategories.ts
+- src/features/notifications/ToastCategoryHeading.tsx
+- src/lib/notify.ts
+- src/features/notifications/toastSeverity.ts
+- src/features/notifications/toastActions.ts
+- src/hooks/useDeadlineActions.ts
+- src/features/notifications/toastDuration.ts
+- src/features/notifications/toastGrouping.ts
+- src/components/ui/sonner.tsx
+- src/features/notifications/notificationToast.ts
+- src/features/notifications/toastDelivery.ts
+- src/hooks/useNotificationDisplayPreferences.ts
+- src/features/notifications/toastPreferences.ts
+- src/features/notifications/toastLayout.ts
+- src/hooks/useToastLayout.ts
+- src/features/notifications/toastA11y.ts
+- src/hooks/useToastPauseOnFocus.ts
+- src/hooks/use-toast.ts
+- src/features/notifications/toastContext.ts
+- src/features/notifications/toastPrivacy.ts
+- src/features/notifications/toastMotion.ts
+- src/features/notifications/toastDisplayClaim.ts
+- public/sw.js
+- src/features/notifications/toastSystem.test.tsx
+- src/features/notifications/toastDisplayClaim.test.ts
 
 **Bekannte Einschränkungen**
 
-- Erzeugen, Gelesen-Markieren und Zurücksetzen laufen über die Inbox-Tabelle; die Zustellung je Fach-Trigger (Aufgaben, Termine, Nachrichten, Freigaben) sowie Push und Oberfläche prüft das Szenario nicht. Die mandantenscharfe Begrenzung von Liste, Zähler und Realtime ist eine Client-Regel und wird dort nicht geprüft. Der Schritt notification-types prüft nur die Existenz der Typen im Büro, nicht ihre Auslösung; check:notification-types prüft Seed, Client-Aufrufe und Deep-Link-Ziele statisch. Blättern, Zähler und Suche prüft der Selbsttest nur als reine Rechnung (Seitenbereich, Seitenzahl, Suchausdruck); Abfrageergebnis, Zählwert und Oberfläche prüft er nicht.
+- Erzeugen, Gelesen-Markieren und Zurücksetzen laufen über die Inbox-Tabelle; die Zustellung je Fach-Trigger (Aufgaben, Termine, Nachrichten, Freigaben) sowie Push und Oberfläche prüft das Szenario nicht. Die mandantenscharfe Begrenzung von Liste, Zähler und Realtime ist eine Client-Regel und wird dort nicht geprüft. Der Schritt notification-types prüft nur die Existenz der Typen im Büro, nicht ihre Auslösung; check:notification-types prüft Seed, Client-Aufrufe und Deep-Link-Ziele statisch. Blättern, Zähler und Suche prüft der Selbsttest nur als reine Rechnung (Seitenbereich, Seitenzahl, Suchausdruck); Abfrageergebnis, Zählwert und Oberfläche prüft er nicht. Kategorieregeln, Prioritätsregeln, Prioritätsschwelle für dauerhafte Anzeige und Kategorieton prüft der Selbsttest als reine Rechnung; hörbar sind die Töne dort nicht. Die bildschirmgerechten Maße (Breite, Abstand, Position, Tastatur- und Feldausweichen, Anzahl sichtbarer Toasts) prüft der Selbsttest als reine Rechnung; die tatsächliche Darstellung auf Telefon, Tablet und Desktop ist nicht visuell geprüft. Kontraste sind aus den Farbwerten berechnet, nicht mit einem Prüfwerkzeug gemessen; Screenreader-, Fokus- und Pausenverhalten ist nicht mit Hilfstechnik oder im Browser geprüft. Dringende Sonner-Hinweise laufen über die höfliche Live-Region; die Dringlichkeit steht im Vorlesetext. Der Altbestand toast({ title, description, variant }) wird als Information (destruktiv als Fehler) ohne eigene Aktion gerendert; echte Aktionsknöpfe bietet nur notify. Die früheren Radix-Renderer-Dateien sind entfernt. Die Kontexterkennung vergleicht nur die aktuelle Adresse (Pfad, Tab, Objektkennung) mit dem Deep-Link-Ziel; ob das Objekt im sichtbaren Ausschnitt oder hinter einem Filter liegt, prüft sie nicht. Der Schutz greift für Toasts; die Benachrichtigungszentrale und andere Ansichten zeigen weiterhin die vollen Inhalte. Bildschirmfreigaben ohne Vollbild und ohne fokussierten Tab erkennt nur der manuelle Präsentationsmodus, nicht automatisch. Die Bewegung ist nur rechnerisch geprüft (Selbsttest-Grenzen); ein visueller Abgleich im Browser fand nicht statt. Die Einmalanzeige stützt sich auf Sichtbarkeit und einen 20-Sekunden-Anspruch im Browser; ein echter Mehr-Tab-, Push- und Wiederverbindungstest im Browser fand nicht statt. Push-Nachrichten tragen keine Meldungs-ID, daher gruppiert der Systemhinweis über Vorgangs- oder Typkennung.
 
 **Offene Prüfpunkte**
 
