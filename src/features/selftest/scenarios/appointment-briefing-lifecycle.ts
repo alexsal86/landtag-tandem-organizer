@@ -5,15 +5,19 @@ import {
 } from "@/features/appointments/briefing/officeFeedbackPromiseHintStats";
 import { appendDictatedText } from "@/lib/speechCommandUtils";
 import { buildTodayPriorities, selectTodayPriorities } from "@/components/my-work/todayPriorities";
-import { appointmentFocusMode, departureTime, deputyFocusPatch, focusContactAction, focusCountdown, formatDashboardContribution, pickFocusAppointment, resolveDashboardKeyPoints, resolveFocusDressCode, resolveFocusTravel, visibleDashboardKeyPoints } from "@/features/appointments/dashboardFocus";
+import { appointmentFocusMode, departureTime, deputyFocusPatch, focusCardState, focusContactAction, focusCountdown, formatDashboardContribution, pickFocusAppointment, resolveDashboardKeyPoints, resolveFocusDressCode, resolveFocusTravel, visibleDashboardKeyPoints } from "@/features/appointments/dashboardFocus";
 import { focusSuggestions } from "@/features/appointments/focusSuggestions";
 import { briefingStatements, resolveBriefingKeyPoint, toggleBriefingKeyPoint } from "@/features/appointments/briefingKeyPoints";
 import { departureFrom } from "@/features/appointments/dashboardFocus";
 import { buildFocusCardModel } from "@/features/appointments/focusCardModel";
 import { focusTemplateNameError, focusTemplatePatch, focusTemplateValues } from "@/features/appointments/focusTemplates";
+import { travelEstimateFrom, travelEstimateSource } from "@/features/appointments/travelEstimate";
+import { pickForecastEntry } from "@/utils/dashboard/weatherApi";
 import { visibleSentChanges } from "@/features/appointments/change-alerts/sentChangeVisibility";
 import { preparationChangeLabel, preparationChanges } from "@/features/appointments/change-alerts/preparationChanges";
-import { debriefDuration, debriefNeed, debriefReceivedAt, debriefSourceLabel, debriefWaitingDays, needsPromisePreparation, sortDebriefReports } from "@/features/appointments/briefing/officeDebriefInbox";
+import { debriefDuration, debriefNeed, debriefPersonLabel, debriefReceivedAt, debriefSourceLabel, debriefWaitingDays, needsPromisePreparation, sortDebriefReports } from "@/features/appointments/briefing/officeDebriefInbox";
+import { promiseMemory } from "@/features/appointments/briefing/debriefActions";
+import { feedbackDraftKey, feedbackDraftRef, mergeFeedbackDrafts } from "@/features/appointments/briefing/feedbackDraftStore";
 import { isOfficeReminderDue, isOlderOfficeFeedback, needsOfficeFeedback, officeReminderLabel, officeReminderTime, readOfficeSnooze, showsOfficeTaskHint } from "@/features/appointments/briefing/officeFeedback";
 import { appointmentProgress, showTimelineNowMarker, appointmentCountdown, dashboardTimelineState, appointmentSummary, hasAppointmentEnded, nextAppointmentId, pendingSummary, timelineNowIndex } from "@/utils/dashboard/daySummary";
 import { canCompleteBriefing, canGoLive, followUpTaskFromLive, mergeLegacy, saveCompact } from "@/features/appointments/briefing/briefingModel";
@@ -37,7 +41,7 @@ export const appointmentBriefingLifecycleScenario: TestScenario = {
   touches: ["appointments", "tasks", "appointment_change_alerts"],
   features: ["appointments", "tasks"],
   requiredRoles: ["abgeordneter", "bueroleitung"],
-  checks: ["Regeln für Freigabe und Fristvorschlag", "Aufgabe entsteht beim Vergeben", "Ball wechselt bei Vorlage", "Freigabe erledigt Aufgabe", "Kein Briefing schließt Aufgabe", "Bevorstehende Termine behalten einen der sieben sichtbaren Plätze vor älteren Wiedervorlagen", "Entscheidung, Aufgabe, Vorbereitung und Zusage mit gleicher Frist werden gleich eingeordnet", "Kalenderangabe vor Briefing; ausgeblendete Stichpunkte bleiben ausgeblendet", "Der Editor „Für den Abgeordneten“ schreibt nur geänderte Terminfelder", "Vorschläge nennen ihre Quelle und überschreiben keine manuellen Angaben", "Markierungen für „Das Wichtigste“ sind Referenzen, auf fünf begrenzt und erst mit der Freigabe sichtbar", "Die Live-Vorschau nutzt dieselbe Karte und Ableitung wie „Als Nächstes“ und speichert nichts", "Countdown, Abfahrtspuffer, überfällige Abfahrt und Anschlusskonflikte folgen einer Regel", "Terminvorlagen übernehmen nur gesetzte Werte und bleiben vor dem Speichern änderbar"],
+  checks: ["Regeln für Freigabe und Fristvorschlag", "Aufgabe entsteht beim Vergeben", "Ball wechselt bei Vorlage", "Freigabe erledigt Aufgabe", "Kein Briefing schließt Aufgabe", "Bevorstehende Termine behalten einen der sieben sichtbaren Plätze vor älteren Wiedervorlagen", "Entscheidung, Aufgabe, Vorbereitung und Zusage mit gleicher Frist werden gleich eingeordnet", "Kalenderangabe vor Briefing; ausgeblendete Stichpunkte bleiben ausgeblendet", "Der Editor „Für den Abgeordneten“ schreibt nur geänderte Terminfelder", "Vorschläge nennen ihre Quelle und überschreiben keine manuellen Angaben", "Markierungen für „Das Wichtigste“ sind Referenzen, auf fünf begrenzt und erst mit der Freigabe sichtbar", "Die Live-Vorschau nutzt dieselbe Karte und Ableitung wie „Als Nächstes“ und speichert nichts", "Countdown, Abfahrtspuffer, überfällige Abfahrt und Anschlusskonflikte folgen einer Regel", "Terminvorlagen übernehmen nur gesetzte Werte und bleiben vor dem Speichern änderbar", "Kalenderangabe vor Briefing, Terminänderung verschiebt Abfahrt und Anschlusskonflikt", "Nur Entscheidungsberechtigte geben frei; Zuarbeit darf einreichen", "Termine lassen sich keinem fremden Büro zuordnen", "Externe Termine nehmen am selben Fokus teil", "Ein Ladefehler blendet bekannte Termindaten nicht aus", "Schmale Darstellung nutzt Hinweis- und Kompaktmodus ohne Detailblock"],
   limitations: ["Bedienung von Kalender- und Jour-Fixe-Oberfläche wird nicht geprüft."],
   writes: [
     { table: "appointments", columns: ["title", "tenant_id", "user_id", "start_time", "end_time"] },
@@ -354,6 +358,83 @@ export const appointmentBriefingLifecycleScenario: TestScenario = {
       },
     },
     {
+      id: "appointment-focus-precedence-changes", label: "Datenvorrang, Terminänderung, Abfahrtskonflikt und Ladefehler", kind: "logic",
+      run: async () => {
+        const now = new Date("2026-11-30T09:00:00.000Z");
+        const appointment = {
+          id: "a", title: "Ausschuss", start_time: "2026-11-30T11:00:00.000Z",
+          end_time: "2026-11-30T12:30:00.000Z", is_all_day: false, category: "extern",
+        };
+        const moved = applyReportedStart(appointment, "2026-11-30T12:00:00.000Z");
+        const before = buildFocusCardModel({
+          appointment, now, running: false,
+          settings: { travel_minutes: 30, departure_buffer_minutes: 5 },
+          next: { start_time: "2026-11-30T12:00:00.000Z" },
+        });
+        const after = buildFocusCardModel({
+          appointment: moved, now, running: false,
+          settings: { travel_minutes: 30, departure_buffer_minutes: 5 },
+          next: { start_time: "2026-11-30T14:00:00.000Z", travel_minutes: 20 },
+        });
+        const external = pickFocusAppointment([{ ...appointment, id: "external-1", category: null }], now);
+        const checks = [
+          resolveFocusTravel(30, { travel_time: "45 Minuten" }).value === 30,
+          resolveFocusTravel(null, { travel_time: "45 Minuten" }).value === 45,
+          moved.start_time === "2026-11-30T12:00:00.000Z" && moved.end_time === "2026-11-30T13:30:00.000Z",
+          before.departure?.at.toISOString() === "2026-11-30T10:25:00.000Z",
+          after.departure?.at.toISOString() === "2026-11-30T11:25:00.000Z" && after.countdown === "in 3 Std.",
+          before.conflict?.kind === "overlap" && before.conflict.minutes === 30,
+          after.conflict === null,
+          external.appointment?.id === "external-1" && !external.running,
+          focusCardState({ hasAppointment: true, hasTenant: true, pending: false, error: true }) === "reduced",
+          focusCardState({ hasAppointment: false, hasTenant: true, pending: false, error: false }) === "hidden",
+        ];
+        return { ok: checks.every(Boolean), message: checks.every(Boolean)
+          ? "Kalenderangabe vor Briefing, Änderungen verschieben Ende und Abfahrt, Konflikte folgen dem Anschluss und ein Ladefehler zeigt bekannte Termindaten reduziert."
+          : "Vorrang, Terminänderung, Abfahrtskonflikt, externe Termine oder Ladefehler weichen von der Regel ab." };
+      },
+    },
+    {
+      id: "briefing-role-approval", label: "Rollenrechte und Freigaben: Zuarbeit reicht nicht zum Entscheiden", kind: "logic",
+      run: async () => {
+        const now = new Date("2026-11-30T09:00:00.000Z");
+        const future = { briefing_status: "in_review", start_time: "2026-11-30T11:00:00.000Z" };
+        const past = { briefing_status: "in_review", start_time: "2026-11-29T11:00:00.000Z" };
+        const checks = [
+          canAdvanceBriefing("assigned", "submit", { isDecider: false, isAssignee: true }),
+          !canAdvanceBriefing("assigned", "submit", { isDecider: false, isAssignee: false }),
+          !canAdvanceBriefing("in_review", "approve", { isDecider: false, isAssignee: true }),
+          !canAdvanceBriefing("in_review", "return", { isDecider: false, isAssignee: true }),
+          canAdvanceBriefing("in_review", "approve", { isDecider: true, isAssignee: false }),
+          canAdvanceBriefing("in_review", "return", { isDecider: true, isAssignee: true }),
+          !canAdvanceBriefing("approved", "approve", { isDecider: true, isAssignee: true }),
+          needsBriefingApproval(future, now) && !needsBriefingApproval(past, now),
+          !needsBriefingApproval({ briefing_status: "approved", start_time: future.start_time }, now),
+          dashboardBriefingState("in_review", false)?.label === "Briefing zur Freigabe",
+        ];
+        return { ok: checks.every(Boolean), message: checks.every(Boolean)
+          ? "Nur die entscheidungsberechtigte Person gibt frei oder weist zurück; Zuarbeit darf einreichen, Freigaben gelten nur für künftige Termine."
+          : "Rollen- oder Freigaberegel weicht ab." };
+      },
+    },
+    {
+      id: "mobile-focus-layout", label: "Mobile Darstellung: kurze interne Termine als Hinweis, sonst kompakt", kind: "logic",
+      run: async () => {
+        const shortInternal = { id: "kurz", category: "intern", is_all_day: false, start_time: "2026-11-30T11:00:00.000Z", end_time: "2026-11-30T11:25:00.000Z" };
+        const longExternal = { ...shortInternal, id: "lang", category: "extern", end_time: "2026-11-30T12:30:00.000Z" };
+        const checks = [
+          appointmentFocusMode(shortInternal, false) === "hint",
+          appointmentFocusMode(longExternal, false) === "compact",
+          appointmentFocusMode(longExternal, true) === "detailed",
+          appointmentFocusMode(longExternal, true, "compact") === "compact",
+          appointmentFocusMode(longExternal, true, "hint") === "hint",
+        ];
+        return { ok: checks.every(Boolean), message: checks.every(Boolean)
+          ? "Auf schmalen Ansichten bleibt der kurze interne Termin ein Hinweis, sonst gilt kompakt; Details nur in der ausführlichen Darstellung."
+          : "Die Darstellungsmodi für schmale Ansichten weichen ab." };
+      },
+    },
+    {
       id: "appointment-focus-templates", label: "Terminvorlagen: mandantenbezogen, übernehmbar und vor dem Speichern änderbar", kind: "logic",
       run: async () => {
         const template = {
@@ -386,6 +467,57 @@ export const appointmentBriefingLifecycleScenario: TestScenario = {
         return { ok: checks.every(Boolean), message: checks.every(Boolean)
           ? "Vorlagen übernehmen nur ihre gesetzten Werte, bleiben bis zum Speichern änderbar und der Termin-Puffer hat Vorrang vor dem persönlichen Standard."
           : "Vorlagen überschreiben Unbeteiligtes, sind nicht mehr änderbar oder der Termin-Puffer wird ignoriert." };
+      },
+    },
+    {
+      id: "appointment-feedback-drafts-memory", label: "Private Entwürfe, Zusage-Gedächtnis und eindeutige Personennamen", kind: "logic",
+      run: async () => {
+        const id = "11111111-1111-4111-8111-111111111111";
+        const key = feedbackDraftKey("appointment", id);
+        const ref = feedbackDraftRef(key);
+        const merged = mergeFeedbackDrafts({ [key]: "alt" }, { [key]: "vom anderen Gerät" }, new Set());
+        const kept = mergeFeedbackDrafts({ [key]: "alt" }, { [key]: "vom anderen Gerät" }, new Set([key]));
+        const memory = promiseMemory("Beim Ministerium nachhaken", "2026-12-04", "Bürgermeister Müller");
+        const checks = [
+          ref?.appointmentId === id && ref.externalEventId === null,
+          feedbackDraftRef(`external_event:${id}`)?.externalEventId === id,
+          feedbackDraftRef("series:keine-uuid") === null,
+          merged[key] === "vom anderen Gerät" && kept[key] === "alt",
+          memory?.kind === "role_note" && memory.content.includes("Bürgermeister Müller") && memory.content.includes("2026-12-04"),
+          promiseMemory("   ") === null,
+          debriefPersonLabel("  ") === "Abgeordneter" && debriefPersonLabel("Dr. Anna Beispiel") === "Dr. Anna Beispiel",
+        ];
+        return { ok: checks.every(Boolean), message: checks.every(Boolean)
+          ? "Entwürfe sind privat und geräteübergreifend zusammenführbar, Zusagen werden als Aufgabe und Kontaktgedächtnis belegt und Erinnerungen nennen die erwartete Person."
+          : "Entwurfsschlüssel, Zusammenführung, Zusage-Gedächtnis oder Personenzuordnung weichen von der Regel ab." };
+      },
+    },
+    {
+      id: "appointment-travel-weather-forecast", label: "Fahrtzeit-Schätzung mit Ausgangsort und Wetterprognose zum Termin", kind: "logic",
+      run: async () => {
+        const estimate = travelEstimateFrom({ lat: 49.0069, lng: 8.4037 }, { lat: 49.04, lng: 8.46 }, {
+          originLabel: "Büro", destinationLabel: "Stadthalle",
+        });
+        const source = travelEstimateSource(estimate);
+        const suggested = focusSuggestions({ travelEstimate: estimate });
+        const travel = suggested.find(suggestion => suggestion.target === "travel_minutes");
+        const entries = [
+          { timestamp: "2026-11-30T12:00:00+00:00", temperature: 8, condition: "dry", icon: "dry" },
+          { timestamp: "2026-11-30T13:00:00+00:00", temperature: 9, condition: "rain", icon: "rain" },
+          { timestamp: "2026-11-30T14:00:00+00:00", temperature: 10, condition: "cloudy", icon: "cloudy" },
+        ];
+        const checks = [
+          estimate.distanceKm > 4 && estimate.minutes >= 10 && estimate.minutes % 5 === 0,
+          source.includes("Schätzung") && source.includes("Büro → Stadthalle") && source.includes("keine Route"),
+          travel?.estimated === true && travel.display.includes("(Schätzung)") && travel.value === estimate.minutes,
+          focusSuggestions({ travelEstimate: estimate, current: { travel_minutes: 30 } }).length === 0,
+          pickForecastEntry(entries, new Date("2026-11-30T13:20:00+00:00"))?.temperature === 9,
+          pickForecastEntry(entries, new Date("2026-11-30T13:50:00+00:00"))?.temperature === 10,
+          pickForecastEntry([], new Date("2026-11-30T13:20:00+00:00")) === null,
+        ];
+        return { ok: checks.every(Boolean), message: checks.every(Boolean)
+          ? "Die Fahrtzeit folgt aus Ausgangsort und bekanntem Ort, ist als Schätzung gekennzeichnet und die Wetterprognose wählt die Stunde des Terminbeginns."
+          : "Fahrtzeit-Schätzung, Kennzeichnung oder Prognoseauswahl weichen von der Regel ab." };
       },
     },
     {
@@ -838,6 +970,30 @@ export const appointmentBriefingLifecycleScenario: TestScenario = {
         ctx.data.appointmentId = id;
         const a = await read(id);
         return { ok: a.briefing_status === "undecided", message: `Status: ${a.briefing_status}` };
+      },
+    },
+    {
+      id: "appointment-tenant-boundary", label: "Termin bleibt im eigenen Büro", kind: "workflow",
+      run: async (ctx) => {
+        const id = ctx.data.appointmentId as string;
+        const foreignTenant = crypto.randomUUID();
+        let error: { code?: string; message?: string } | null = null;
+        try {
+          const result = await supabase.from("appointments").update({ tenant_id: foreignTenant }).eq("id", id);
+          error = result.error;
+        } catch (thrown) {
+          error = { code: "TENANT_SCOPE_CONFLICT", message: thrown instanceof Error ? thrown.message : String(thrown) };
+        }
+        const row = await supabase.from("appointments").select("tenant_id").eq("id", id).maybeSingle();
+        if (row.error) return { ok: false, message: describeError(row.error) };
+        if (row.data?.tenant_id !== ctx.tenantId) {
+          return { ok: false, message: "Der Termin wurde in ein fremdes Büro umgehängt — Mandantensperre fehlt!", details: row.data };
+        }
+        const blocked = !error || error.code === "42501" || error.code === "TENANT_SCOPE_CONFLICT"
+          || /tenant reassignment|row-level security/i.test(error.message ?? "");
+        return blocked
+          ? { ok: true, message: error ? `Umhängen verweigert (${error.code ?? error.message}).` : "Umhängen blieb ohne Wirkung; Termin bleibt im eigenen Büro." }
+          : { ok: false, message: `Unerwarteter Fehler statt Mandantensperre: ${describeError(error)}`, details: error };
       },
     },
     {

@@ -1,4 +1,6 @@
 import { dailyBriefingReadDayLabel, canReadDailyBriefing, dailyBriefingTargetLabel, isReadBriefingCollapsed, dailyBriefingReadLabel, briefingDateOptions } from "@/features/briefings/utils";
+import { appointmentBriefingReadiness, summarizeBriefingReadiness } from "@/features/briefings/appointmentBriefingReadiness";
+import { isOfficePreparationRelevant, officePreparationStatusLabel, officePreparationWindow } from "@/features/briefings/officePreparation";
 import { supabase } from "@/integrations/supabase/client";
 import type { TestScenario } from "../types";
 import { SELFTEST_MARKER, SELFTEST_PREFIX } from "../runner";
@@ -77,6 +79,52 @@ export const dailyBriefingLifecycleScenario: TestScenario = {
           && midnight.tomorrow === '2027-01-02' && midnight.dayAfter === '2027-01-03'
           && dst.tomorrow === '2026-03-29' && dst.dayAfter === '2026-03-30';
         return { ok, message: 'Datum-Chips berücksichtigen Wochenenden, Jahreswechsel und Sommerzeit.' };
+      },
+    },
+    {
+      id: "appointment-readiness", label: "Tagesbriefing zeigt fehlende Terminangaben und Ausfüllstand", kind: "logic",
+      run: async () => {
+        const base = {
+          id: "termin", title: "Ausschuss", start_time: "2026-12-02T09:00:00+01:00",
+          location: "Landtag", contact_id: "kontakt", briefing_status: "assigned",
+          briefing_depth: "compact", briefing_assignee_id: "mitarbeiter", briefing_due_at: "2026-12-01T18:00:00+01:00",
+        };
+        const open = appointmentBriefingReadiness({ ...base, briefing_assignee_id: null, location: null }, null);
+        const draft = appointmentBriefingReadiness(base, { id: "p1", preparation_data: { agenda: " " } });
+        const filled = appointmentBriefingReadiness({ ...base, briefing_depth: "full" }, { id: "p2", preparation_data: { agenda: { items: ["Begrüßung"] } } });
+        const none = appointmentBriefingReadiness({ ...base, briefing_status: "none" }, null);
+        const summary = summarizeBriefingReadiness([open, draft, filled, none]);
+        const checks = [
+          open.state === "open" && open.missing.includes("Nicht zugewiesen") && open.missing.includes("Briefing fehlt"),
+          open.missing.includes("Ort fehlt"),
+          draft.state === "draft" && draft.missing.includes("Briefing noch nicht ausgefüllt"),
+          filled.state === "filled" && filled.depth === "full" && filled.missing.length === 0,
+          none.state === "none" && !none.missing.includes("Briefing fehlt"),
+          summary.appointments === 4 && summary.open === 2 && summary.filled === 1 && summary.missingDetails === 1,
+        ];
+        return { ok: checks.every(Boolean), message: checks.every(Boolean)
+          ? "Der Briefingstand kommt aus den echten Vorbereitungsdaten; fehlende Zuordnung, Frist, Ort und Ansprechperson werden vor dem Ausfüllen benannt."
+          : "Die Terminübersicht verwechselt Entwurf, ausgefülltes Briefing oder fehlende Angaben." };
+      },
+    },
+    {
+      id: "office-preparation-window", label: "Büro-Vorbereitungsliste: sieben Tage, kein Briefing ohne Auftrag", kind: "logic",
+      run: async () => {
+        const now = new Date("2026-12-01T10:00:00Z");
+        const window = officePreparationWindow(now);
+        const checks = [
+          officePreparationWindow(now).to === new Date(now.getTime() + 7 * 86_400_000).toISOString(),
+          isOfficePreparationRelevant({ start_time: "2026-12-02T09:00:00Z", end_time: "2026-12-02T10:00:00Z", briefing_status: "assigned" }, now),
+          isOfficePreparationRelevant({ start_time: "2026-12-01T09:30:00Z", end_time: "2026-12-01T10:30:00Z", briefing_status: "in_review" }, now),
+          !isOfficePreparationRelevant({ start_time: "2026-12-01T08:00:00Z", end_time: "2026-12-01T09:00:00Z", briefing_status: "assigned" }, now),
+          !isOfficePreparationRelevant({ start_time: "2026-12-09T09:00:00Z", end_time: "2026-12-09T10:00:00Z", briefing_status: "assigned" }, now),
+          !isOfficePreparationRelevant({ start_time: "2026-12-03T09:00:00Z", end_time: "2026-12-03T10:00:00Z", briefing_status: "none" }, now),
+          officePreparationStatusLabel("undecided") === "Nicht beauftragt" && officePreparationStatusLabel("in_review") === "Zur Freigabe",
+          window.from === now.toISOString(),
+        ];
+        return { ok: checks.every(Boolean), message: checks.every(Boolean)
+          ? "Die Vorbereitungsliste umfasst sieben Tage, lässt beendete und briefingfreie Termine weg und benennt den Briefingstatus."
+          : "Die Vorbereitungsliste zieht beendete, briefingfreie oder zu ferne Termine in die Woche." };
       },
     },
     {

@@ -1,6 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { DeputyFocusEditor } from "@/features/appointments/components/DashboardFocusContentFields";
-import { focusSettingsColumns, type DashboardFocusContent } from "@/features/appointments/dashboardFocus";
+import { useTravelEstimate } from "@/features/appointments/components/useTravelEstimate";
+import { focusSettingsColumns, maxDepartureBufferMinutes, type DashboardFocusContent } from "@/features/appointments/dashboardFocus";
+import { useDepartureBuffer } from "@/features/appointments/departureBuffer";
 import { focusSuggestions } from "@/features/appointments/focusSuggestions";
 import { useFocusSuggestionSources } from "@/features/appointments/components/useFocusSuggestionSources";
 import { useTenant } from "@/hooks/useTenant";
@@ -59,6 +61,10 @@ export function AppointmentDetailsSidebar({
   const qc = useQueryClient();
   const { currentTenant } = useTenant();
   const { role: resolvedRole } = useResolvedUserRole();
+  const departureBufferDefault = useDepartureBuffer();
+  const isFocusAppointment = Boolean(appointment?.id
+    && !appointment.id.startsWith("blocked-") && !appointment.id.startsWith("external-")
+    && appointment.id !== "no-id");
   const reportedChange = appointment?.reportedChange;
   const reportedStart = reportedChange?.newStartTime ? new Date(reportedChange.newStartTime) : null;
   const reportedEndIso = reportedStart && appointment
@@ -74,7 +80,7 @@ export function AppointmentDetailsSidebar({
   }>({});
   const focusSettings = useQuery({
     queryKey: ["calendar-focus-settings", currentTenant?.id, appointment?.id],
-    enabled: open && isEditing && !!appointment?.id && !appointment.id.startsWith("external-") && !!currentTenant?.id,
+    enabled: open && isFocusAppointment && !!currentTenant?.id,
     retry: false,
     queryFn: async () => {
       const { data, error } = await supabase.from("appointments").select(`${focusSettingsColumns},briefing_status`)
@@ -87,9 +93,11 @@ export function AppointmentDetailsSidebar({
     open && isEditing && appointment && !appointment.id.startsWith("external-") ? appointment.id : null,
   );
   const focusValues = { ...focusSettings.data, ...focusEdits };
+  const focusTravel = useTravelEstimate(open && isEditing ? appointment?.location : null);
   const focusProposals = focusSuggestions({
     linkedContacts: focusSuggestionSources.contacts,
     preparation: focusSuggestionSources.preparation,
+    travelEstimate: focusTravel.estimate,
     current: {
       dashboard_contact_id: focusValues.dashboard_contact_id ?? null,
       dashboard_contribution: focusValues.dashboard_contribution ?? null,
@@ -630,6 +638,47 @@ export function AppointmentDetailsSidebar({
               </div>
             </div>
           </div>
+
+          {isFocusAppointment && !appointment.is_all_day && (
+            <div className="flex items-start gap-3">
+              <Clock className="h-5 w-5 text-muted-foreground mt-0.5" />
+              <div className="min-w-0 flex-1">
+                <div className="font-medium">Abfahrtspuffer</div>
+                {isEditing ? <>
+                  <Input
+                    id="calendar-departure-buffer"
+                    type="number"
+                    min={0}
+                    max={maxDepartureBufferMinutes}
+                    step={1}
+                    className="mt-1 max-w-[10rem]"
+                    value={focusValues.departure_buffer_minutes ?? ""}
+                    placeholder={`Standard: ${departureBufferDefault}`}
+                    disabled={focusSettings.isLoading}
+                    onChange={event => {
+                      const minutes = event.target.valueAsNumber;
+                      if (event.target.value === "" || Number.isInteger(minutes) && minutes >= 0 && minutes <= maxDepartureBufferMinutes) {
+                        setFocusEdits(previous => ({
+                          ...previous,
+                          departure_buffer_minutes: event.target.value === "" ? null : minutes,
+                        }));
+                      }
+                    }}
+                  />
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Zusätzliche Minuten vor der Abfahrt. Leer = persönlicher Standard ({departureBufferDefault} Min.).
+                  </p>
+                </> : <p className="text-sm text-muted-foreground">
+                  {focusSettings.isLoading ? "Wird geladen…"
+                    : focusSettings.isError ? "Abfahrtspuffer konnte nicht geladen werden."
+                      : focusValues.departure_buffer_minutes != null
+                        ? `${focusValues.departure_buffer_minutes} Minuten zusätzlich zur Fahrtzeit`
+                        : `Persönlicher Standard: ${departureBufferDefault} Minuten`}
+                </p>}
+                {!isEditing && <p className="mt-0.5 text-xs text-muted-foreground">In „Bearbeiten“ direkt am Termin änderbar.</p>}
+              </div>
+            </div>
+          )}
 
           <AppointmentContactCards key={appointment._originalId ?? appointment.id} appointmentId={appointment._originalId ?? appointment.id} />
 

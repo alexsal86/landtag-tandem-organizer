@@ -1,6 +1,7 @@
 // Vorschläge für den gemeinsamen Editor „Für den Abgeordneten“.
 // Reine Regeln: nur eindeutige Quellen, keine Überschreibung, keine Schreibvorgänge.
 import { contributionOptions, parseTravelMinutes, type DeputyFocusData } from "./dashboardFocus";
+import { travelEstimateSource, type TravelEstimate } from "./travelEstimate";
 
 export type FocusSuggestionTarget =
   | "dashboard_contact_id"
@@ -15,6 +16,8 @@ export interface FocusSuggestion {
   display: string;
   /** Nachvollziehbare Herkunft: welche Quelle welchen Wert nennt. */
   source: string;
+  /** Schätzwert (keine Route, kein Briefing): vor dem Speichern prüfen. */
+  estimated?: boolean;
 }
 
 export interface FocusSuggestionPreparation {
@@ -28,6 +31,8 @@ export interface FocusSuggestionInput {
   linkedContacts?: ReadonlyArray<{ id: string; name?: string | null }>;
   preparation?: FocusSuggestionPreparation | null;
   current?: DeputyFocusData;
+  /** Fahrtzeit-Schätzung aus Ausgangsort und bekanntem Ort, nur ohne bessere Quelle. */
+  travelEstimate?: TravelEstimate | null;
 }
 
 const str = (value: unknown) => (typeof value === "string" ? value.trim() : "");
@@ -144,6 +149,18 @@ export function focusSuggestions(input: FocusSuggestionInput): FocusSuggestion[]
         display: `${minutes} Min.`, source: `Briefing: Fahrtzeit „${raw}“`,
       });
     }
+  }
+
+  // Nur wenn weder Termin noch Briefing eine Fahrtzeit nennen: Schätzung für
+  // den bekannten Ort, mit Ausgangsort und Entfernung als Begründung.
+  if (!isFocusTargetFilled(current, "travel_minutes") && input.travelEstimate
+    && !suggestions.some(suggestion => suggestion.target === "travel_minutes")) {
+    const estimate = input.travelEstimate;
+    suggestions.push({
+      target: "travel_minutes", value: estimate.minutes, title: "Fahrtzeit",
+      display: `${estimate.minutes} Min. (Schätzung)`,
+      source: travelEstimateSource(estimate), estimated: true,
+    });
   }
 
   return suggestions;

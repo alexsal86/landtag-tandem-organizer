@@ -496,6 +496,64 @@ export type Database = {
           },
         ]
       }
+      appointment_feedback_drafts: {
+        Row: {
+          appointment_id: string | null
+          content: string
+          created_at: string
+          event_key: string
+          external_event_id: string | null
+          id: string
+          tenant_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          appointment_id?: string | null
+          content: string
+          created_at?: string
+          event_key: string
+          external_event_id?: string | null
+          id?: string
+          tenant_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          appointment_id?: string | null
+          content?: string
+          created_at?: string
+          event_key?: string
+          external_event_id?: string | null
+          id?: string
+          tenant_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "appointment_feedback_drafts_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appointment_feedback_drafts_external_event_id_fkey"
+            columns: ["external_event_id"]
+            isOneToOne: false
+            referencedRelation: "external_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appointment_feedback_drafts_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       appointment_feedback_settings: {
         Row: {
           auto_skip_internal: boolean | null
@@ -3302,6 +3360,7 @@ export type Database = {
           kind: string
           pinned_by: string | null
           question: string | null
+          source_appointment_id: string | null
           source_preparation_id: string | null
           tenant_id: string
           updated_at: string
@@ -3315,6 +3374,7 @@ export type Database = {
           kind: string
           pinned_by?: string | null
           question?: string | null
+          source_appointment_id?: string | null
           source_preparation_id?: string | null
           tenant_id: string
           updated_at?: string
@@ -3328,6 +3388,7 @@ export type Database = {
           kind?: string
           pinned_by?: string | null
           question?: string | null
+          source_appointment_id?: string | null
           source_preparation_id?: string | null
           tenant_id?: string
           updated_at?: string

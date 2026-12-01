@@ -14,7 +14,7 @@ import { mergeLegacy } from "@/features/appointments/briefing/briefingModel";
 import { resolveBriefingKeyPoint } from "@/features/appointments/briefingKeyPoints";
 import { applyReportedStart, summarizeReportedChanges, type MinimalChangeAlert } from "@/features/appointments/change-alerts/changeModel";
 import {
-  departureFrom, focusSettingsColumns, pickFocusAppointment, resolveFocusTravel,
+  departureFrom, focusCardState, focusSettingsColumns, pickFocusAppointment, resolveFocusTravel,
 } from "@/features/appointments/dashboardFocus";
 import { buildFocusCardModel } from "@/features/appointments/focusCardModel";
 import { useDepartureBuffer } from "@/features/appointments/departureBuffer";
@@ -74,19 +74,24 @@ export function DeputyAppointmentFocus({ data, now, alerts }: {
       return !!data;
     },
   });
-  if (!focus.appointment || !tenant || metadata.isPending || metadata.isError) return null;
+  if (!focus.appointment || !tenant) return null;
+  const cardState = focusCardState({
+    hasAppointment: true, hasTenant: true, pending: metadata.isPending, error: metadata.isError,
+  });
+  if (cardState === "loading") return null;
   const afterInfo = focus.after ? byId.get(focus.after.id) : undefined;
   const draftKey = isAbgeordneter && user && (internal ? internal.user_id === user.id : externalOwner.data)
     ? officeFeedbackDraftKey(tenant, user.id, `${internal ? "appointment" : "external_event"}:${focus.appointment.id.replace(/^external-/, "")}`)
     : undefined;
   return <FocusCard key={`${tenant}:${user?.id}:${focus.appointment.id}`} appointment={focus.appointment} now={now}
     running={focus.running} after={focus.after} tenant={tenant} briefingStatus={internal?.briefing_status}
-    internal={!!internal} description={internal?.description} contactId={internal?.contact_id} draftKey={draftKey} afterStatus={afterInfo?.briefing_status} afterInternal={!!afterInfo} />;
+    internal={!!internal} description={internal?.description} contactId={internal?.contact_id} draftKey={draftKey}
+    afterStatus={afterInfo?.briefing_status} afterInternal={!!afterInfo} dataIncomplete={cardState === "reduced"} />;
 }
 
-function FocusCard({ appointment, now, running, after, tenant, briefingStatus, internal, description, contactId, draftKey, afterStatus, afterInternal }: {
+function FocusCard({ appointment, now, running, after, tenant, briefingStatus, internal, description, contactId, draftKey, afterStatus, afterInternal, dataIncomplete }: {
   appointment: Candidate; now: Date; running: boolean; after?: Candidate; tenant: string;
-  briefingStatus?: string; internal: boolean; description?: string | null; contactId?: string | null; draftKey?: string; afterStatus?: string; afterInternal: boolean;
+  briefingStatus?: string; internal: boolean; description?: string | null; contactId?: string | null; draftKey?: string; afterStatus?: string; afterInternal: boolean; dataIncomplete?: boolean;
 }) {
   const id = appointment.id;
   const bufferMinutes = useDepartureBuffer();
@@ -216,6 +221,8 @@ function FocusCard({ appointment, now, running, after, tenant, briefingStatus, i
     details={<DeputyAppointmentDetails tenant={tenant}
       contactId={info?.settings?.dashboard_contact_id} contribution={contribution}
       dressCode={model.dressCode ?? undefined} travel={model.travel.value ?? undefined} route={route}
-      weatherLocation={address.data || destination} addressPending={!!destination && address.isPending} />}
+      weatherLocation={address.data || destination} addressPending={!!destination && address.isPending}
+      appointmentStart={appointment.start_time} />}
+    dataIncomplete={dataIncomplete}
   />;
 }

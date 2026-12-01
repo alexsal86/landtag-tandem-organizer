@@ -20,6 +20,17 @@ export function promiseTask(promise: string, contactName?: string | null) {
   };
 }
 
+/** Kontaktgedächtnis-Eintrag zu einer Zusage; ohne Zusage kein Eintrag. */
+export function promiseMemory(promise: string, due?: string | null, contactName?: string | null) {
+  const text = promise.trim();
+  if (!text) return null;
+  const to = contactName?.trim() ? ` an ${contactName.trim()}` : "";
+  return {
+    kind: "role_note" as const,
+    content: `Zusage${to}: ${text}${due ? ` – Frist ${due}` : ""}`,
+  };
+}
+
 export function quickDebriefNotes(result: string, nextStep: string) {
   const r = result.trim();
   const n = nextStep.trim();

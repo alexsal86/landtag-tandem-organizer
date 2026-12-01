@@ -310,7 +310,13 @@
             "Markierungen für „Das Wichtigste“ sind Referenzen, auf fünf begrenzt und erst mit der Freigabe sichtbar",
             "Die Live-Vorschau nutzt dieselbe Karte und Ableitung wie „Als Nächstes“ und speichert nichts",
             "Countdown, Abfahrtspuffer, überfällige Abfahrt und Anschlusskonflikte folgen einer Regel",
-            "Terminvorlagen übernehmen nur gesetzte Werte und bleiben vor dem Speichern änderbar"
+            "Terminvorlagen übernehmen nur gesetzte Werte und bleiben vor dem Speichern änderbar",
+            "Kalenderangabe vor Briefing, Terminänderung verschiebt Abfahrt und Anschlusskonflikt",
+            "Nur Entscheidungsberechtigte geben frei; Zuarbeit darf einreichen",
+            "Termine lassen sich keinem fremden Büro zuordnen",
+            "Externe Termine nehmen am selben Fokus teil",
+            "Ein Ladefehler blendet bekannte Termindaten nicht aus",
+            "Schmale Darstellung nutzt Hinweis- und Kompaktmodus ohne Detailblock"
           ],
           "tables": [
             "appointments",
@@ -321,7 +327,9 @@
             "appointments.briefing",
             "appointments.briefing-live",
             "appointments.debrief",
+            "appointments.feedback-drafts",
             "appointments.focus-templates",
+            "appointments.travel-weather-suggestions",
             "calendar.edit-move",
             "mywork.dashboard",
             "mywork.dashboard.today-priorities"
@@ -376,8 +384,28 @@
               "label": "Fokuszeit: Countdown, Puffer, überfällige Abfahrt und Anschlusskonflikte"
             },
             {
+              "id": "appointment-focus-precedence-changes",
+              "label": "Datenvorrang, Terminänderung, Abfahrtskonflikt und Ladefehler"
+            },
+            {
+              "id": "briefing-role-approval",
+              "label": "Rollenrechte und Freigaben: Zuarbeit reicht nicht zum Entscheiden"
+            },
+            {
+              "id": "mobile-focus-layout",
+              "label": "Mobile Darstellung: kurze interne Termine als Hinweis, sonst kompakt"
+            },
+            {
               "id": "appointment-focus-templates",
               "label": "Terminvorlagen: mandantenbezogen, übernehmbar und vor dem Speichern änderbar"
+            },
+            {
+              "id": "appointment-feedback-drafts-memory",
+              "label": "Private Entwürfe, Zusage-Gedächtnis und eindeutige Personennamen"
+            },
+            {
+              "id": "appointment-travel-weather-forecast",
+              "label": "Fahrtzeit-Schätzung mit Ausgangsort und Wetterprognose zum Termin"
             },
             {
               "id": "appointment-focus-suggestions",
@@ -450,6 +478,10 @@
             {
               "id": "create",
               "label": "Termin anlegen (Briefing offen)"
+            },
+            {
+              "id": "appointment-tenant-boundary",
+              "label": "Termin bleibt im eigenen Büro"
             },
             {
               "id": "change-alert",
@@ -599,7 +631,8 @@
             "daily_briefings"
           ],
           "features": [
-            "daily.briefing"
+            "daily.briefing",
+            "mywork.office-preparation-list"
           ],
           "steps": [
             {
@@ -621,6 +654,14 @@
             {
               "id": "date-chips",
               "label": "Morgen und übermorgen sind Berliner Kalendertage"
+            },
+            {
+              "id": "appointment-readiness",
+              "label": "Tagesbriefing zeigt fehlende Terminangaben und Ausfüllstand"
+            },
+            {
+              "id": "office-preparation-window",
+              "label": "Büro-Vorbereitungsliste: sieben Tage, kein Briefing ohne Auftrag"
             },
             {
               "id": "reject-today",

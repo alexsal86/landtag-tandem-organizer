@@ -1,4 +1,5 @@
 import { AuthoredBriefingReadStatus } from "./AuthoredBriefingReadStatus";
+import { BriefingAppointmentsOverview } from "./BriefingAppointmentsOverview";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { format, parseISO } from "date-fns";
 import { de } from "date-fns/locale";
@@ -130,6 +131,7 @@ function BriefingForm({ date, existing, earliestDate, onBusyChange }: {
     }
   };
   return <div className="space-y-3">
+    <BriefingAppointmentsOverview date={date} />
     <SimpleRichTextEditor key={existing?.id ?? 'new'} initialContent={content} contentVersion={existing?.id ?? 'new'}
       onChange={html => { latestContent.current = html; setContent(html); }}
       placeholder="Was sollte der oder die Abgeordnete wissen? Termine, sensible Themen, neue Hintergründe…"

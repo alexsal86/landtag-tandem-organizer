@@ -162,6 +162,7 @@ export function DeputyFocusEditor({ value, onChange, onSave, saving = false, dir
   };
   const filled = Boolean(content.dashboard_contribution?.trim() || content.dashboard_dress_code
     || points.some(entry => !isKeyPointRef(entry) && entry.text.trim()) || value?.travel_minutes || value?.dashboard_contact_id
+    || value?.departure_buffer_minutes != null
     || (value?.dashboard_focus && value.dashboard_focus !== "auto"));
   const [open, setOpen] = useState(filled);
   const current: DeputyFocusData = {
@@ -201,13 +202,16 @@ export function DeputyFocusEditor({ value, onChange, onSave, saving = false, dir
         {openSuggestions.length > 0 && <div className="space-y-2 rounded-lg border border-dashed bg-background p-3">
           <div>
             <p className="text-sm font-medium">Vorschläge aus Termin und Briefing</p>
-            <p className="text-xs text-muted-foreground">Nur eindeutige Quellen; ausgefüllte Angaben bleiben unverändert.</p>
+            <p className="text-xs text-muted-foreground">Nur eindeutige Quellen; ausgefüllte Angaben bleiben unverändert. Schätzwerte sind markiert und vor dem Speichern korrigierbar.</p>
           </div>
           <ul className="space-y-2">
             {openSuggestions.map(suggestion => (
               <li key={suggestion.target} className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="text-sm"><span className="font-medium">{suggestion.title}:</span> {suggestion.display}</p>
+                  <p className="text-sm">
+                    <span className="font-medium">{suggestion.title}:</span> {suggestion.display}
+                    {suggestion.estimated && <span className="ml-1.5 rounded bg-palette-amber/15 px-1.5 py-0.5 text-[11px] font-medium text-palette-amber">Schätzung</span>}
+                  </p>
                   <p className="text-xs text-muted-foreground">{suggestion.source}</p>
                 </div>
                 <Button type="button" size="sm" variant="outline" onClick={() => applySuggestion(suggestion)}>

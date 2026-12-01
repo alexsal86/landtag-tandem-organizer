@@ -12,7 +12,7 @@ import { useCaseItems } from "@/features/cases/items/hooks/useCaseItems";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { berlinDateShort, berlinDaysSince, berlinWeekdayShortDate } from "@/utils/berlinDate";
-import { debriefDuration, debriefNeed, debriefReceivedAt, debriefSourceLabel, debriefSources, sortDebriefReports, type DebriefEvent, type DebriefReport, type DebriefSource } from "./officeDebriefInbox";
+import { debriefDuration, debriefNeed, debriefPersonLabel, debriefReceivedAt, debriefSourceLabel, debriefSources, sortDebriefReports, type DebriefEvent, type DebriefReport, type DebriefSource } from "./officeDebriefInbox";
 import { officeDebriefPromiseEdit, officeFeedbackPromiseMaxLength, suggestOfficeFeedbackPromises } from "./officeFeedbackPromises";
 import { useOfficeDebriefInbox } from "./useOfficeDebriefInbox";
 
@@ -62,7 +62,7 @@ function DebriefInbox({ tenantId, userId }: { tenantId: string; userId: string }
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0 flex-1 basis-36">
                     <p className="font-medium">{event.title} <span className="font-normal text-muted-foreground">· {berlinWeekdayShortDate(event.starts_at)}</span></p>
-                    <p className="text-sm text-muted-foreground">seit {berlinDaysSince(event.starts_at)} Tagen ohne Rückmeldung</p>
+                    <p className="text-sm text-muted-foreground">Rückmeldung von {debriefPersonLabel(event.deputy_name)} fehlt · seit {berlinDaysSince(event.starts_at)} Tagen</p>
                   </div>
                   <div className="flex flex-wrap gap-2 text-sm text-muted-foreground">
                     <button type="button" aria-expanded={openMissing === event.id} className="rounded-lg p-2 hover:bg-muted"
@@ -162,7 +162,7 @@ function ReportRow({ report, open, toggle, tenantId, update, createCase }: {
         <span aria-hidden="true" className={cn("size-2.5 shrink-0 rounded-full", missingDue ? "bg-amber-700" : "bg-blue-600")} />
         <span className="min-w-0 flex-1 basis-36">
           <span className="block font-medium">{report.title}</span>
-          <span className="block text-sm text-muted-foreground">{[report.received_at && debriefReceivedAt(report.received_at), mode].filter(Boolean).join(" · ")}</span>
+          <span className="block text-sm text-muted-foreground">von {debriefPersonLabel(report.deputy_name)} · {[report.received_at && debriefReceivedAt(report.received_at), mode].filter(Boolean).join(" · ")}</span>
         </span>
         {unconfirmed && <span className={cn("rounded-full px-2 py-0.5 text-xs", violet)}>unbestätigt</span>}
         {report.promise && <span className={cn("rounded-full px-2 py-0.5 text-xs", amber)}>{missingDue ? "Zusage · Frist fehlt" : "Zusage"}</span>}
@@ -171,7 +171,7 @@ function ReportRow({ report, open, toggle, tenantId, update, createCase }: {
       </button>}
       {open && <div id={detailsId} className="space-y-3 pb-4 pl-5">
         <p className="text-sm text-muted-foreground">{[
-          report.title, report.source ? mode : report.deputy_name && `von ${report.deputy_name}`,
+          report.title, `von ${debriefPersonLabel(report.deputy_name)}`,
           report.source && `Quelle: ${debriefSourceLabel(report.source, report.deputy_name)}`,
           unconfirmed ? "noch nicht bestätigt" : report.source ? "bestätigt" : null,
           report.spoken_seconds && `${debriefDuration(report.spoken_seconds)} · nur Text gespeichert`,

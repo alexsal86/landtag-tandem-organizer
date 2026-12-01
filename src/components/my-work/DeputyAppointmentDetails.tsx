@@ -2,11 +2,12 @@ import { useQuery } from "@tanstack/react-query";
 import { Mail, Navigation, Phone } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { focusContactAction } from "@/features/appointments/dashboardFocus";
-import { getWeather, getWeatherIcon, translateCondition } from "@/utils/dashboard/weatherApi";
+import { getWeatherForecast, getWeatherIcon, translateCondition } from "@/utils/dashboard/weatherApi";
+import { berlinClock } from "@/utils/berlinDate";
 
 const box = "min-w-0 rounded-xl bg-muted px-3 py-2";
 
-export function DeputyAppointmentDetails({ tenant, contactId, contribution, dressCode, travel, route, weatherLocation, addressPending, showWeather = true }: {
+export function DeputyAppointmentDetails({ tenant, contactId, contribution, dressCode, travel, route, weatherLocation, addressPending, appointmentStart, showWeather = true }: {
   tenant: string;
   contactId?: string | null;
   contribution: string;
@@ -15,6 +16,8 @@ export function DeputyAppointmentDetails({ tenant, contactId, contribution, dres
   route: string | null;
   weatherLocation: string | null;
   addressPending: boolean;
+  /** Terminbeginn: dafür gilt die Wetterprognose. */
+  appointmentStart?: string | null;
   /** Die Editor-Vorschau fragt kein Wetter ab; die Dashboard-Karte schon. */
   showWeather?: boolean;
 }) {
@@ -66,11 +69,11 @@ export function DeputyAppointmentDetails({ tenant, contactId, contribution, dres
   });
   const location = coordinates.data;
   const weather = useQuery({
-    queryKey: ["appointment-focus-weather", location?.lat, location?.lng],
+    queryKey: ["appointment-focus-weather", location?.lat, location?.lng, appointmentStart],
     enabled: showWeather && !!location,
-    queryFn: () => getWeather(location!.lat, location!.lng),
-    staleTime: 5 * 60_000,
-    refetchInterval: 5 * 60_000,
+    queryFn: () => getWeatherForecast(location!.lat, location!.lng, appointmentStart ?? new Date()),
+    staleTime: 15 * 60_000,
+    refetchInterval: 15 * 60_000,
   });
 
   // Nur gefüllte Angaben rendern: keine „Kein Beitrag/keine Fahrtzeit“-Platzhalter.
@@ -110,6 +113,9 @@ export function DeputyAppointmentDetails({ tenant, contactId, contribution, dres
         {hasWeather && <dd className="mt-1 text-xs text-muted-foreground">
           <span aria-hidden="true">{getWeatherIcon(weather.data!.icon)}</span>{" "}
           {weather.data!.temperature} °C · {translateCondition(weather.data!.condition)}
+          {" · "}{weather.data!.kind === "forecast"
+            ? `Prognose ${berlinClock(weather.data!.at)}`
+            : "aktuell"}
         </dd>}
       </div>}
     </dl>

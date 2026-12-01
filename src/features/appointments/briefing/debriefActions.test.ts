@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { debriefTopic, needsQuickDebrief, promiseTask, quickDebriefNotes } from "./debriefActions";
+import { debriefTopic, needsQuickDebrief, promiseMemory, promiseTask, quickDebriefNotes } from "./debriefActions";
 
 describe("debrief actions", () => {
   it("builds an editorial idea from the appointment", () => {
@@ -11,6 +11,12 @@ describe("debrief actions", () => {
   it("rejects empty promises", () => expect(promiseTask("  ")).toBeNull());
   it("names the contact in a promise", () =>
     expect(promiseTask("Beim Ministerium nachhaken", "Bürgermeister Müller")?.description).toContain("Bürgermeister Müller"));
+  it("legt eine Zusage als Kontaktgedächtnis mit Frist und Person ab", () => {
+    expect(promiseMemory(" Beim Ministerium nachhaken ", "2026-12-04", "Bürgermeister Müller"))
+      .toEqual({ kind: "role_note", content: "Zusage an Bürgermeister Müller: Beim Ministerium nachhaken – Frist 2026-12-04" });
+    expect(promiseMemory("Rückruf", null, null)).toEqual({ kind: "role_note", content: "Zusage: Rückruf" });
+    expect(promiseMemory("  ", "2026-12-04", "Müller")).toBeNull();
+  });
   it("formats the 3-line quick debrief", () =>
     expect(quickDebriefNotes("Einig", "Brief schreiben")).toBe("Ergebnis: Einig\nNächster Schritt: Brief schreiben"));
   it("ignores an empty quick debrief", () => expect(quickDebriefNotes("", " ")).toBeNull());

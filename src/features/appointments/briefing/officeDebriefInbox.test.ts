@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { debriefNeed, debriefWaitingDays, needsPromisePreparation } from "./officeDebriefInbox";
+import { debriefNeed, debriefPersonLabel, debriefWaitingDays, needsPromisePreparation } from "./officeDebriefInbox";
 
 describe("Terminrückmeldungen", () => {
   it("unterscheidet fehlende von bewusst nicht erforderlichen Nachbereitungen", () => {
@@ -9,6 +9,12 @@ describe("Terminrückmeldungen", () => {
     // Eine Rückmeldung ohne Text ist keine Nachbereitung.
     expect(debriefNeed({ feedback_status: "completed" })).toBe("missing");
     expect(debriefNeed({ feedback_status: "skipped" })).toBe("not_required");
+  });
+
+  it("benennt die erwartete Person eindeutig", () => {
+    expect(debriefPersonLabel("Dr. Anna Beispiel")).toBe("Dr. Anna Beispiel");
+    expect(debriefPersonLabel("  ")).toBe("Abgeordneter");
+    expect(debriefPersonLabel(null)).toBe("Abgeordneter");
   });
 
   it("zählt die Wartezeit in Berliner Kalendertagen und nie negativ", () => {

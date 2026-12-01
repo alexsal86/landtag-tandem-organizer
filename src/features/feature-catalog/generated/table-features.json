@@ -91,8 +91,18 @@
       "area": "termine"
     },
     {
+      "id": "daily.briefing",
+      "name": "Tagesbriefing und Tageszettel",
+      "area": "termine"
+    },
+    {
       "id": "mywork.navigation-previews",
       "name": "Vorschauen für Kalender, Aufgaben, Akten, Chat und Kontakte",
+      "area": "arbeitsbereich"
+    },
+    {
+      "id": "mywork.office-preparation-list",
+      "name": "Vorbereitungsliste der nächsten sieben Tage",
       "area": "arbeitsbereich"
     }
   ],
@@ -105,6 +115,18 @@
     {
       "id": "appointments.feedback",
       "name": "Termin-Feedback erfassen",
+      "area": "termine"
+    },
+    {
+      "id": "appointments.feedback-drafts",
+      "name": "Private Rückmeldungsentwürfe und verzahnte Nachbereitung",
+      "area": "termine"
+    }
+  ],
+  "appointment_feedback_drafts": [
+    {
+      "id": "appointments.feedback-drafts",
+      "name": "Private Rückmeldungsentwürfe und verzahnte Nachbereitung",
       "area": "termine"
     }
   ],
@@ -135,6 +157,11 @@
     }
   ],
   "appointment_locations": [
+    {
+      "id": "appointments.travel-weather-suggestions",
+      "name": "Fahrtzeit-Schätzung und Wetterprognose",
+      "area": "termine"
+    },
     {
       "id": "calendar.categories-locations",
       "name": "Terminkategorien und -orte pflegen",
@@ -214,6 +241,11 @@
       "area": "termine"
     },
     {
+      "id": "daily.briefing",
+      "name": "Tagesbriefing und Tageszettel",
+      "area": "termine"
+    },
+    {
       "id": "integration.ai-suggestions",
       "name": "KI-Vorschläge für Vorbereitung und Eingang",
       "area": "schnittstellen"
@@ -221,6 +253,11 @@
     {
       "id": "mywork.navigation-previews",
       "name": "Vorschauen für Kalender, Aufgaben, Akten, Chat und Kontakte",
+      "area": "arbeitsbereich"
+    },
+    {
+      "id": "mywork.office-preparation-list",
+      "name": "Vorbereitungsliste der nächsten sieben Tage",
       "area": "arbeitsbereich"
     }
   ],
@@ -309,6 +346,11 @@
       "area": "termine"
     },
     {
+      "id": "appointments.travel-weather-suggestions",
+      "name": "Fahrtzeit-Schätzung und Wetterprognose",
+      "area": "termine"
+    },
+    {
       "id": "calendar.create-appointment",
       "name": "Termin anlegen",
       "area": "termine"
@@ -344,6 +386,11 @@
       "area": "vorgaenge"
     },
     {
+      "id": "daily.briefing",
+      "name": "Tagesbriefing und Tageszettel",
+      "area": "termine"
+    },
+    {
       "id": "decisions.remind",
       "name": "Offene Entscheidungen anmahnen",
       "area": "entscheidungen"
@@ -361,6 +408,11 @@
     {
       "id": "mywork.navigation-previews",
       "name": "Vorschauen für Kalender, Aufgaben, Akten, Chat und Kontakte",
+      "area": "arbeitsbereich"
+    },
+    {
+      "id": "mywork.office-preparation-list",
+      "name": "Vorbereitungsliste der nächsten sieben Tage",
       "area": "arbeitsbereich"
     },
     {
@@ -980,6 +1032,11 @@
     }
   ],
   "contact_briefing_memory": [
+    {
+      "id": "appointments.feedback-drafts",
+      "name": "Private Rückmeldungsentwürfe und verzahnte Nachbereitung",
+      "area": "termine"
+    },
     {
       "id": "contacts.briefing-memory",
       "name": "Briefingwissen je Kontakt",
@@ -3775,6 +3832,11 @@
       "area": "verwaltung"
     },
     {
+      "id": "appointments.travel-weather-suggestions",
+      "name": "Fahrtzeit-Schätzung und Wetterprognose",
+      "area": "termine"
+    },
+    {
       "id": "letters.templates",
       "name": "Briefvorlagen und Anlässe",
       "area": "dokumente"
@@ -4333,6 +4395,11 @@
     {
       "id": "appointments.briefing-live",
       "name": "Live-Briefing und Nachbereitung",
+      "area": "termine"
+    },
+    {
+      "id": "appointments.feedback-drafts",
+      "name": "Private Rückmeldungsentwürfe und verzahnte Nachbereitung",
       "area": "termine"
     },
     {

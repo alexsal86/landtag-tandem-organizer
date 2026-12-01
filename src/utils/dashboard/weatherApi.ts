@@ -57,6 +57,87 @@ export const getWeather = async (lat: number, lon: number): Promise<WeatherData 
   }
 };
 
+export interface WeatherAtData extends WeatherData {
+  /** Zeitpunkt der Prognose (stündlich) bzw. der Messung. */
+  at: Date;
+  kind: "forecast" | "current";
+}
+
+interface BrightSkyForecastEntry {
+  timestamp: string;
+  temperature: number;
+  condition: string;
+  icon: string;
+}
+
+interface BrightSkyForecastResponse {
+  weather: BrightSkyForecastEntry[];
+}
+
+const forecastCache = new Map<string, { data: WeatherAtData; timestamp: number }>();
+
+/** Wählt die stündliche Prognose, die dem Terminbeginn am nächsten liegt. */
+export function pickForecastEntry(
+  entries: ReadonlyArray<BrightSkyForecastEntry>, at: Date,
+): BrightSkyForecastEntry | null {
+  const target = at.getTime();
+  if (!Number.isFinite(target) || entries.length === 0) return null;
+  let best: BrightSkyForecastEntry | null = null;
+  let bestDistance = Infinity;
+  for (const entry of entries) {
+    const time = Date.parse(entry.timestamp);
+    if (!Number.isFinite(time)) continue;
+    const distance = Math.abs(time - target);
+    if (distance < bestDistance) { best = entry; bestDistance = distance; }
+  }
+  return best;
+}
+
+const toWeatherAt = (entry: BrightSkyForecastEntry, kind: WeatherAtData["kind"]): WeatherAtData => ({
+  temperature: Math.round(entry.temperature),
+  condition: entry.condition,
+  icon: entry.icon,
+  at: new Date(entry.timestamp),
+  kind,
+});
+
+/**
+ * Wetter zum Terminzeitpunkt: stündliche Bright-Sky-Prognose für den Termintag.
+ * Liegt der Termin in der Vergangenheit oder in der nächsten halben Stunde,
+ * wird die aktuelle Messung als „current“ zurückgegeben; ohne Daten `null`.
+ */
+export const getWeatherForecast = async (lat: number, lon: number, at: Date | string): Promise<WeatherAtData | null> => {
+  const target = new Date(at);
+  if (!Number.isFinite(target.getTime())) return null;
+  const now = Date.now();
+  if (target.getTime() - now < 30 * 60 * 1000) {
+    const current = await getWeather(lat, lon);
+    return current ? { ...current, at: new Date(now), kind: "current" } : null;
+  }
+  const day = target.toISOString().slice(0, 10);
+  const cacheKey = `${lat},${lon},${day}`;
+  const cached = forecastCache.get(cacheKey);
+  if (cached && now - cached.timestamp < CACHE_DURATION) return cached.data;
+  try {
+    const response = await fetch(
+      `https://api.brightsky.dev/weather?lat=${lat}&lon=${lon}&date=${day}&last_date=${day}`,
+    );
+    if (!response.ok) {
+      debugConsole.error("Weather forecast API error:", response.statusText);
+      return null;
+    }
+    const data: BrightSkyForecastResponse = await response.json();
+    const entry = pickForecastEntry(data.weather ?? [], target);
+    if (!entry) return null;
+    const forecast = toWeatherAt(entry, "forecast");
+    forecastCache.set(cacheKey, { data: forecast, timestamp: now });
+    return forecast;
+  } catch (error) {
+    debugConsole.error("Failed to fetch weather forecast:", error);
+    return null;
+  }
+};
+
 export const getWeatherIcon = (condition: string): string => {
   const iconMap: Record<string, string> = {
     'clear-day': '☀️',

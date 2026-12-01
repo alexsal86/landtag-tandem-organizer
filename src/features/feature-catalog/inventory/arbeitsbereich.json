@@ -9,7 +9,7 @@
       "id": "mywork.dashboard",
       "subarea": "Meine Arbeit",
       "name": "Meine Arbeit – Dashboard",
-      "description": "Aggregiert Fristen, Termine, Aufgaben, Entscheidungen und Jour-fixe-Hinweise auf einer Arbeitsfläche; Kennzahlen kommen aus get_dashboard_data und get_my_work_counts. Die ausführliche Terminansicht für Abgeordnete zeigt Beitrag, Fahrtzeit mit Route und aktuellem Wetter am auflösbaren Terminort sowie die Ansprechperson. Ohne ausgewählten Kontakt verwendet sie die Absenderdaten des eigenen Büros. Die Telefonnummer hat Vorrang vor der E-Mail-Adresse. Die ausführliche Karte zeigt die Ansprechperson mit Position und Kontakt-Icon links, Beitrag und Dresscode mittig und Fahrt mit Wetter rechts. Der Beitrag mit Dauer erscheint auch hinter dem Ort. Markierte Stichpunkte stehen unter „Das Wichtigste“; bei älteren Terminen ohne eigene Liste können freigegebene Briefing-Stichpunkte erscheinen. Im Briefing markierte Aussagen werden als Referenz aufgelöst und erscheinen erst mit der Freigabe; der Text wird nicht in die Dashboard-Spalte kopiert. Fahrtzeit und Dresscode löst der Fokus an einer Stelle auf: Eine Angabe am Termin im Kalender hat Vorrang, ohne sie gilt der Wert aus dem freigegebenen Briefing; die Briefing-Auswahl wird dabei auf den Wortschatz des Kalenders abgebildet und gespeicherte Werte bleiben unverändert. Bewusst ausgeblendete Stichpunkte bleiben ausgeblendet und werden nie durch Briefing-Inhalte ersetzt, eine gesetzte leere Liste blendet die Ableitung ebenfalls aus. Die Karte „Als Nächstes“ wird aus einer gemeinsamen Komponente und Ableitung gerendert, die auch die Live-Vorschau im Editor „Für den Abgeordneten“ nutzt; die Vorschau zeigt die aktuellen Eingaben und speichert nichts. Die Karte zeigt zuerst Status, Beginn und Countdown, dann Termin und Abfahrt; genau eine Hauptaktion richtet sich nach der Zeit (Route beim Losfahren, sonst Briefing). Fahrtzeit und Beitrag erscheinen je nach Ansicht nur einmal, fehlende Angaben erzeugen keine leeren Platzhalter. Der Abfahrtspuffer ist eine persönliche Einstellung (Standard 5, 0–60 Min.); eine überschrittene Abfahrt wird als überfällig ausgewiesen und Konflikte mit dem Anschlusstermin (Überschneidung oder zu späte Abfahrt) werden benannt.",
+      "description": "Aggregiert Fristen, Termine, Aufgaben, Entscheidungen und Jour-fixe-Hinweise auf einer Arbeitsfläche; Kennzahlen kommen aus get_dashboard_data und get_my_work_counts. Die ausführliche Terminansicht für Abgeordnete zeigt Beitrag, Fahrtzeit mit Route und einer Wetterprognose für den Terminbeginn am auflösbaren Terminort sowie die Ansprechperson. Liegt der Termin in der Vergangenheit oder unmittelbar bevor, erscheint stattdessen die aktuelle Messung; ohne Prognosedaten bleibt das Wetter leer. Ohne ausgewählten Kontakt verwendet sie die Absenderdaten des eigenen Büros. Die Telefonnummer hat Vorrang vor der E-Mail-Adresse. Die ausführliche Karte zeigt die Ansprechperson mit Position und Kontakt-Icon links, Beitrag und Dresscode mittig und Fahrt mit Wetter rechts. Der Beitrag mit Dauer erscheint auch hinter dem Ort. Markierte Stichpunkte stehen unter „Das Wichtigste“; bei älteren Terminen ohne eigene Liste können freigegebene Briefing-Stichpunkte erscheinen. Im Briefing markierte Aussagen werden als Referenz aufgelöst und erscheinen erst mit der Freigabe; der Text wird nicht in die Dashboard-Spalte kopiert. Fahrtzeit und Dresscode löst der Fokus an einer Stelle auf: Eine Angabe am Termin im Kalender hat Vorrang, ohne sie gilt der Wert aus dem freigegebenen Briefing; die Briefing-Auswahl wird dabei auf den Wortschatz des Kalenders abgebildet und gespeicherte Werte bleiben unverändert. Bewusst ausgeblendete Stichpunkte bleiben ausgeblendet und werden nie durch Briefing-Inhalte ersetzt, eine gesetzte leere Liste blendet die Ableitung ebenfalls aus. Die Karte „Als Nächstes“ wird aus einer gemeinsamen Komponente und Ableitung gerendert, die auch die Live-Vorschau im Editor „Für den Abgeordneten“ nutzt; die Vorschau zeigt die aktuellen Eingaben und speichert nichts. Die Karte zeigt zuerst Status, Beginn und Countdown, dann Termin und Abfahrt; genau eine Hauptaktion richtet sich nach der Zeit (Route beim Losfahren, sonst Briefing). Ein Ladefehler der Zusatzdaten (Einstellungen, Briefing, Kontakt) blendet den bekannten Termin nicht aus: Die Karte erscheint reduziert mit Titel, Zeit und Ort und weist den fehlenden Zusatzstand aus; nur fehlender Termin oder Mandant bzw. der laufende Ladevorgang halten sie zurück. Fahrtzeit und Beitrag erscheinen je nach Ansicht nur einmal, fehlende Angaben erzeugen keine leeren Platzhalter. Erinnerungen zur Terminrückmeldung nennen die erwartete Person ausdrücklich („Rückmeldung von …“). Der Abfahrtspuffer ist eine persönliche Einstellung (Standard 5, 0–60 Min.); eine überschrittene Abfahrt wird als überfällig ausgewiesen und Konflikte mit dem Anschlusstermin (Überschneidung oder zu späte Abfahrt) werden benannt. Fahrtzeitvorschläge für bekannte Orte schätzt der Editor aus Ausgangsort (Wahlkreis-, sonst Landtagsadresse des Büros) und Zieladresse nach Luftlinie, Straßenfaktor und Durchschnittsgeschwindigkeit; die Schätzung ist im Vorschlag gekennzeichnet und vor dem Speichern korrigierbar.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
@@ -68,13 +68,63 @@
         "appointment-briefing-lifecycle"
       ],
       "unitTests": [
-        "src/features/appointments/dashboardFocus.test.ts"
+        "src/features/appointments/dashboardFocus.test.ts",
+        "src/components/my-work/DeputyFocusCardView.test.tsx"
       ],
       "docs": [
         "docs/my-work-architecture.md"
       ],
       "reviewPoints": [
         "Kein Szenario prüft die Dashboard-Aggregation selbst; die Zuordnung stützt sich auf die dort erzeugten Datensätze."
+      ]
+    },
+    {
+      "id": "mywork.office-preparation-list",
+      "subarea": "Meine Arbeit",
+      "name": "Vorbereitungsliste der nächsten sieben Tage",
+      "description": "Zeigt im Büro-Dashboard der Mitarbeiteransicht die Termine der nächsten sieben Tage mit Briefingbedarf als kompakte Vorbereitungsliste. Jede Zeile nennt Datum, Uhrzeit, Briefingstatus (Nicht beauftragt, In Zuarbeit, Zur Freigabe, Freigegeben, Abgeschlossen) und den Ausfüllstand aus der vorhandenen Terminvorbereitung. Fehlende relevante Angaben – Briefing-Auftrag, Zuordnung, Frist, Ort, Ansprechperson und ein noch nicht ausgefülltes Briefing – stehen direkt am Termin. Die Liste folgt dem Terminverlauf. Beendete Termine und Termine ohne Briefingbedarf bleiben außen vor. „Bearbeiten“ öffnet die bestehende Terminvorbereitung, „Termin“ den Kalendertermin; es entsteht keine parallele Aufgabenverwaltung.",
+      "category": "fachlich",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "ui",
+      "coverage": "selftest",
+      "testResult": "nicht-ausgefuehrt",
+      "evidence": [
+        "src/features/briefings/officePreparation.ts",
+        "src/features/briefings/hooks/useOfficePreparationList.ts",
+        "src/components/my-work/MyWorkDashboardTab.tsx"
+      ],
+      "routes": [
+        "/mywork",
+        "/mywork?tab=dashboard"
+      ],
+      "components": [
+        "src/features/briefings/components/OfficePreparationList.tsx"
+      ],
+      "hooks": [
+        "src/features/briefings/hooks/useOfficePreparationList.ts"
+      ],
+      "tables": [
+        "appointments",
+        "appointment_preparations",
+        "appointment_contacts"
+      ],
+      "roles": [
+        "mitarbeiter",
+        "bueroleitung",
+        "praktikant"
+      ],
+      "scenarios": [
+        "daily-briefing-lifecycle"
+      ],
+      "unitTests": [
+        "src/features/briefings/officePreparation.test.ts",
+        "src/features/briefings/components/OfficePreparationList.test.tsx"
+      ],
+      "docs": [
+        "docs/my-work-architecture.md"
+      ],
+      "limitations": [
+        "Die Liste zeigt nur Termine mit Briefingbedarf; bewusst briefingfreie Termine erscheinen nicht."
       ]
     },
     {
