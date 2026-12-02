@@ -14,6 +14,7 @@ interface DynFilter<T> extends DynResult<T> {
 interface DynTable {
   select(columns: string): DynFilter<Array<Record<string, unknown>> | null>;
   delete(): DynFilter<null>;
+  update(values: Record<string, unknown>): DynFilter<null>;
 }
 interface DynamicDatabase {
   from(table: string): DynTable;

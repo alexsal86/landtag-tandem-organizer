@@ -49,6 +49,24 @@ export const CLEANUP_ORDER = [
 // mit 42501 scheitern würde.
 const CASCADE_ONLY_TABLES: ReadonlySet<string> = new Set(["task_decision_responses"]);
 
+/**
+ * Notizen haben bewusst kein DELETE-Recht: endgültig entfernt sie nur die
+ * Papierkorb-RPC. Der Aufräumlauf geht deshalb denselben Weg wie die
+ * Oberfläche — erst in den Papierkorb, dann purgen.
+ */
+async function purgeQuickNote(id: string): Promise<{ error: unknown }> {
+  const existing = await selftestDatabase.from("quick_notes").select("id").eq("id", id).maybeSingle();
+  if (existing.error) return { error: existing.error };
+  if (!existing.data) return { error: null };
+  const now = new Date().toISOString();
+  const trash = await selftestDatabase.from("quick_notes")
+    .update({ deleted_at: now, permanent_delete_at: now })
+    .eq("id", id);
+  if (trash.error) return { error: trash.error };
+  const purge = await selftestDatabase.rpc("purge_quick_note_with_links", { p_note_id: id });
+  return { error: purge.error };
+}
+
 export async function cleanupCreated(records: CreatedRecord[], storageObjects: StorageObject[] = [], onDiscover?: (records: CreatedRecord[], objects: StorageObject[]) => void, archiveOwner?: string) {
   const recovered = await recoverArtifacts(records, storageObjects, archiveOwner);
   records = recovered.records;
@@ -86,9 +104,11 @@ export async function cleanupCreated(records: CreatedRecord[], storageObjects: S
         ? await selftestDatabase.rpc("delete_selftest_notification", { _notification_id: record.id })
         : record.table === "task_decisions"
           ? await selftestDatabase.rpc("delete_decision_selftest_record", { _decision_id: record.id })
-          : CASCADE_ONLY_TABLES.has(record.table)
-            ? { error: null }
-            : await selftestDatabase.from(record.table).delete().eq("id", record.id);
+          : record.table === "quick_notes"
+            ? await purgeQuickNote(record.id)
+            : CASCADE_ONLY_TABLES.has(record.table)
+              ? { error: null }
+              : await selftestDatabase.from(record.table).delete().eq("id", record.id);
       if (error) throw error;
       // RLS kann DELETE ohne Fehler und ohne gelöschte Zeile beantworten.
       const check = await selftestDatabase.from(record.table).select("id").eq("id", record.id).maybeSingle();
