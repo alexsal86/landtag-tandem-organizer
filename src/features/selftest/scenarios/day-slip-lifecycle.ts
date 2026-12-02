@@ -3,7 +3,7 @@ import { asJson } from "@/lib/json";
 import type { Json } from "@/integrations/supabase/types";
 import type { TestScenario } from "../types";
 import { describeError } from "../verify";
-import { appendEntries, carryLines, collectCarryLines, completedArchiveDays, decideDayStart, exportId, legacyExportId, missingDaySlipLines, normalizeStore, removeLineFromDay, restoreLineToDay, sourcePath } from "@/components/dayslip/daySlipState";
+import { appendEntries, attachLineToAppointment, carryLines, collectCarryLines, completedArchiveDays, decideDayStart, exportId, legacyExportId, missingDaySlipLines, moveLineToDay, normalizeStore, removeLineFromDay, restoreLineToDay, sourcePath } from "@/components/dayslip/daySlipState";
 import { mergeDaySlips, mergeDaySlipsWithBase } from "@/components/dayslip/daySlipMerge";
 import { reconcileDaySlip } from "@/components/dayslip/daySlipReconcile";
 import { linkedEntityStatus } from "@/components/dayslip/daySlipLinkStatus";
@@ -15,7 +15,7 @@ import { archivePageHasMore, pruneDaySlipStore } from "@/components/dayslip/dayS
 import { daySlipCacheKey } from "@/components/dayslip/hooks/useDaySlipPersistence";
 import { createExportTarget } from "@/components/dayslip/daySlipExport";
 import { openLineCount, openPastDays, resolveDayView, shiftDayKey, snoozePresets } from "@/components/dayslip/daySlipNavigation";
-import { parseDaySlipLine } from "@/components/dayslip/daySlipShorthand";
+import { nextWeekdayKey, parseDaySlipLine } from "@/components/dayslip/daySlipShorthand";
 import { archiveNeighbours, buildArchiveEntry, matchesArchiveQuery } from "@/components/dayslip/daySlipArchive";
 import { groupSearchHits, lineMatchesQuery, searchDayLines, searchLineStatus } from "@/components/dayslip/daySlipSearch";
 import { buildDaySlipCloseOverview } from "@/components/dayslip/daySlipCloseOverview";
@@ -676,6 +676,19 @@ export const daySlipLifecycleScenario: TestScenario = {
         const decision = parseDaySlipLine("? Zustimmen?", { todayKey: today, users });
         const ambiguous = parseDaySlipLine("+ Termin @Müller", { todayKey: today, users });
         const phone = parseDaySlipLine("+49 30 123456", { todayKey: today, users });
+        const pushed = parseDaySlipLine("Bericht prüfen @Fr", { todayKey: today, users });
+        const dated = parseDaySlipLine("Frist notieren @12.12.", { todayKey: today, users });
+        const timed = parseDaySlipLine("Ausschuss vorbereiten 14:30", { todayKey: today, users });
+        const delegated = parseDaySlipLine("Rückruf @Joschka", { todayKey: today, users });
+        const targetDay = pushed.moveToDay ?? "";
+        const movedStore = moveLineToDay(
+          { [today]: appendEntries({ html: "", plainText: "" }, [{ id: "zeile", text: "Bericht prüfen" }]) },
+          today, "zeile", pushed.text, undefined, targetDay,
+        );
+        const attached = attachLineToAppointment(
+          appendEntries({ html: "", plainText: "" }, [{ id: "termin", text: timed.text }]),
+          "termin", timed.appointmentTime ?? "",
+        );
         const checks = {
           aufgabe: task.kind === "task" && task.text === "Rückruf",
           person: task.person?.id === "user-1",
@@ -684,11 +697,18 @@ export const daySlipLifecycleScenario: TestScenario = {
           entscheidung: decision.kind === "decision" && decision.text === "Zustimmen?",
           mehrdeutig: ambiguous.kind === "task" && ambiguous.person === undefined && ambiguous.text === "Termin @Müller",
           telefon: phone.kind === undefined && phone.text === "+49 30 123456",
+          wochentagSchiebt: pushed.text === "Bericht prüfen" && pushed.moveToDay === nextWeekdayKey(today, 5),
+          datumSchiebt: dated.text === "Frist notieren" && Boolean(dated.moveToDay?.endsWith("-12-12")),
+          zeileAufTag: extractLinesFromHtml(movedStore[targetDay]?.html ?? "").map(line => line.text).join() === "Bericht prüfen"
+            && movedStore[today]?.carriedTo?.zeile === targetDay,
+          terminHaengt: timed.text === "Ausschuss vorbereiten" && timed.appointmentTime === "14:30"
+            && extractLinesFromHtml(attached.html).map(line => line.text).join() === "14:30 Ausschuss vorbereiten",
+          delegiertAnPerson: delegated.person?.id === "user-1" && delegated.text === "Rückruf" && delegated.kind === undefined,
         };
         const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
         return failed.length
           ? { ok: false, message: `Fehler: ${failed.join(", ")}`, details: checks }
-          : { ok: true, message: "Aufgabe, Notiz, Entscheidung, Person und Fälligkeit werden erkannt; Mehrdeutiges bleibt Text.", details: checks };
+          : { ok: true, message: "Aufgabe, Notiz, Entscheidung, Person und Fälligkeit werden erkannt; @Fr/@12.12. schieben auf einen Tag, 14:30 hängt an einen Termin, @Name delegiert; Mehrdeutiges bleibt Text.", details: checks };
       },
     },
     {

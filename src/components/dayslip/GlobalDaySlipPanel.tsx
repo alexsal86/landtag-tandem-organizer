@@ -120,6 +120,8 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
     todayData: ds.todayData,
     overview: closeOverview,
     toggleResolveLine: ds.toggleResolveLine,
+    moveLineToDay: ds.moveLineToDay,
+    attachToAppointment: ds.attachToAppointment,
     completeDay: ds.completeDay,
     createFromLine: ds.createFromLine,
     userId,
