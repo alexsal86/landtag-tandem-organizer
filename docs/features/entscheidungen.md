@@ -6,10 +6,10 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Kennzahlen
 
-- Funktionen: **23** in **9** Unterbereichen
-- implementiert: **23**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
+- Funktionen: **28** in **14** Unterbereichen
+- implementiert: **28**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
 - ohne zugeordneten Test: **3**
-- ohne Dokumentationsverweis: **9**
+- ohne Dokumentationsverweis: **6**
 
 ## Funktionen
 
@@ -22,8 +22,11 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `decisions.attachments` Anhänge an Entscheidungen | Anlegen | fachlich | implementiert | UI | teilweise |
 | `decisions.create` Entscheidung anlegen | Anlegen | fachlich | implementiert | rollenabhängig | Selbsttest |
 | `decisions.archive` Entscheidungen archivieren | Archiv | automatisiert | implementiert | systemseitig | kein Test |
+| `decisions.edit-transaction` Entscheidung bearbeiten mit Teilnehmerverwaltung als Transaktion | Bearbeiten | fachlich | implementiert | UI | Selbsttest |
 | `decisions.email` Entscheidungs-E-Mails | Benachrichtigung | integration | implementiert | rollenabhängig | kein Test |
+| `decisions.token-security` Antwortlinks absichern | Einladungen | fachlich | implementiert | UI | Selbsttest |
 | `decisions.remind` Offene Entscheidungen anmahnen | Erinnerungen | fachlich | implementiert | UI | teilweise |
+| `decisions.follow-ups` Folgeaktionen für Aufgaben, Briefe und Termine | Folgeaktionen | fachlich | implementiert | UI | Selbsttest |
 | `decisions.matrix` Entscheidungen über Matrix beantworten | Integration | integration | implementiert | systemseitig | kein Test |
 | `decisions.comment-mentions` Direkte Erwähnungen | Kommentare | fachlich | implementiert | rollenabhängig | Selbsttest |
 | `decisions.result-summary` Aggregierte Antwortzahlen im Ergebnis | Meldungen | fachlich | implementiert | rollenabhängig | Selbsttest |
@@ -37,18 +40,25 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `decisions.daily-digest` Optionaler Tagesüberblick | Meldungen | fachlich | implementiert | rollenabhängig | Selbsttest |
 | `decisions.delivery-preferences` Persönliche Zustellfrequenz und Ruhezeiten | Meldungen | fachlich | implementiert | rollenabhängig | Selbsttest |
 | `decisions.notification-metrics` Wirkung der Entscheidungs-Meldungen messen | Meldungen | fachlich | implementiert | rollenabhängig | Selbsttest |
+| `decisions.server-rules` Serverseitige Entscheidungsregeln | Regeln | fachlich | implementiert | UI | Selbsttest |
 | `decisions.participants` Teilnehmende und Antwort-Token verwalten | Teilnehmende | fachlich | implementiert | rollenabhängig | Selbsttest |
+| `decisions.typed-references` Typisierte Verknüpfungen zu Briefen und Terminen | Verknüpfungen | fachlich | implementiert | UI | Selbsttest |
 
 ## Unterbereiche
 
 - Anlegen
 - Teilnehmende
 - Abstimmung
+- Folgeaktionen
+- Verknüpfungen
+- Bearbeiten
+- Regeln
 - Meldungen
 - Kommentare
 - Erinnerungen
 - Archiv
 - Benachrichtigung
+- Einladungen
 - Integration
 
 ## Rollen
@@ -57,13 +67,14 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Datenbanktabellen
 
-`appointment_requests`, `appointments`, `case_items`, `dashboard_decision_nudges`, `decision_archive_settings`, `decision_daily_digest_deliveries`, `decision_deadline_reminders`, `decision_email_templates`, `decision_invitation_dispatches`, `decision_matrix_messages`, `decision_notification_email_dispatches`, `decision_notification_preferences`, `decision_notification_trigger_errors`, `deputy_dashboard_item_nudges`, `email_logs`, `employee_meeting_requests`, `leave_requests`, `letters`, `meeting_protocol_details`, `meetings`, `notification_delivery_health`, `notification_types`, `notifications`, `press_releases`, `profiles`, `social_content_items`, `task_decision_attachments`, `task_decision_comment_reactions`, `task_decision_comments`, `task_decision_participants`, `task_decision_response_history`, `task_decision_responses`, `task_decision_topics`, `task_decision_vote_effects`, `task_decisions`, `tasks`, `tenant_notification_settings`, `user_notification_settings`
+`appointment_requests`, `appointments`, `case_items`, `dashboard_decision_nudges`, `decision_archive_settings`, `decision_daily_digest_deliveries`, `decision_deadline_reminders`, `decision_email_templates`, `decision_follow_up_effects`, `decision_invitation_dispatches`, `decision_matrix_messages`, `decision_notification_email_dispatches`, `decision_notification_preferences`, `decision_notification_trigger_errors`, `deputy_dashboard_item_nudges`, `email_logs`, `employee_meeting_requests`, `leave_requests`, `letters`, `meeting_protocol_details`, `meetings`, `notification_delivery_health`, `notification_types`, `notifications`, `press_releases`, `profiles`, `social_content_items`, `task_decision_attachments`, `task_decision_comment_reactions`, `task_decision_comments`, `task_decision_participants`, `task_decision_response_history`, `task_decision_responses`, `task_decision_topics`, `task_decision_vote_effects`, `task_decisions`, `tasks`, `tenant_notification_settings`, `user_notification_settings`
 
 ## Selbsttest-Szenarien
 
 | Szenario | Titel | deklarierte Tabellen | deklarierte Prüfungen | letzter Lauf |
 |---|---|---:|---:|---|
 | `decision-lifecycle` | Entscheidungs-Lifecycle (active → open → archived) | 13 | 21 | — |
+| `letter-lifecycle` | Brief-Lifecycle (Entwurf → Prüfung → Freigabe → Archiv und Folgeaufgabe) | 6 | 5 | — |
 | `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | 6 | 26 | — |
 | `task-lifecycle` | Aufgaben-Lifecycle (Zuweisung → Frist → Entscheidung → Jour fixe → erledigt) | 6 | 8 | — |
 
@@ -101,6 +112,13 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `decision-lifecycle` | `daily-digest` | Optionaler Tagesüberblick über mehrere Entscheidungen und eigene Rückfragen | workflow | — |
 | `decision-lifecycle` | `notification-metrics` | Zustellungen, Abschaltquote, Antwortzeit, Anstupser und Trigger-Fehler messen | workflow | — |
 | `decision-lifecycle` | `notification-actions` | Aus der Meldung abstimmen und Antwort aktualisieren | workflow | — |
+| `decision-lifecycle` | `single-vote-path` | Detailansicht und Link/Matrix schreiben dieselbe Antwortzeile | workflow | — |
+| `decision-lifecycle` | `discussion-write-path` | Ersteller-Antwort und Rückfragen laufen serverseitig | workflow | — |
+| `decision-lifecycle` | `email-vote-confirmation` | E-Mail-Link stimmt nie ohne Bestätigung ab | logic | — |
+| `decision-lifecycle` | `token-security` | Antwortlinks laufen ab, sind widerrufbar und prüfen die Büromitgliedschaft | workflow | — |
+| `decision-lifecycle` | `server-rules` | Frist, Statusübergänge und Antwortoptionen prüft die Datenbank | workflow | — |
+| `decision-lifecycle` | `vote-idempotency` | Wiederholte Stimmen ändern nichts und erzeugen keine Duplikate | workflow | — |
+| `decision-lifecycle` | `follow-ups` | Brief- und Terminfolgen wendet die Datenbank für jeden Kanal an | workflow | — |
 | `decision-lifecycle` | `digest` | Meldungen werden gebündelt und nur der Digest wird gepusht | workflow | — |
 | `decision-lifecycle` | `set-open` | Status auf 'open' | db | — |
 | `decision-lifecycle` | `archive` | Archivieren | db | — |
@@ -113,7 +131,23 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `decision-lifecycle` | `deputy-queue-leave` | Beim Abgeordneten: eigene Urlaubs- und Stornierungsanträge | workflow | — |
 | `decision-lifecycle` | `deputy-queue-nudges` | Beim Abgeordneten: Freigaben anstupsen, letzte Erinnerung und 24-Stunden-Sperre | workflow | — |
 | `decision-lifecycle` | `deputy-queue-handovers` | Beim Abgeordneten: übergebene Vorgangsschritte und Gesprächsanfragen | workflow | — |
+| `decision-lifecycle` | `edit-transaction` | Bearbeiten als Transaktion: Teilnehmerwechsel und Votenschutz | workflow | — |
+| `decision-lifecycle` | `typed-references` | Typisierte Verknüpfungen: Brief- und Terminbezug ohne Textmarker | workflow | — |
 | `decision-lifecycle` | `nudge-open-decision` | Offene Entscheidung anmahnen: Eintrag, Meldung und 24-Stunden-Sperre | workflow | — |
+| `letter-lifecycle` | `create-letter` | Briefentwurf mit Empfänger anlegen | db | — |
+| `letter-lifecycle` | `invalid-transition` | Direkter Sprung vom Entwurf zu versendet ist verboten | logic | — |
+| `letter-lifecycle` | `db-invalid-transition` | Datenbank weist Entwurf → versendet ab | workflow | — |
+| `letter-lifecycle` | `attachment` | Echte Anlage hochladen und Inhalt zurücklesen | workflow | — |
+| `letter-lifecycle` | `return-targets` | Rückgabeziele folgen dem Freigabemodell | logic | — |
+| `letter-lifecycle` | `today-priorities` | Heute zuerst: Freigabe, Versand und Überarbeitung von Briefen und Pressemitteilungen | logic | — |
+| `letter-lifecycle` | `approval-register` | Gemeinsames Freigabe-Register: Brief, Pressemitteilung und Redaktionsbeitrag folgen denselben Schritten | logic | — |
+| `letter-lifecycle` | `assign-reviewer` | Aktuelles Konto als Prüfer zuweisen | workflow | — |
+| `letter-lifecycle` | `comment-on-passage` | Kommentar mit Textstelle anlegen und als erledigt markieren | workflow | — |
+| `letter-lifecycle` | `return-with-reason` | Brief mit Begründung aus der Prüfung zurückgeben | workflow | — |
+| `letter-lifecycle` | `resubmit-after-return` | Nach der Rückgabe erneut zur Prüfung einreichen | workflow | — |
+| `letter-lifecycle` | `approve-by-rpc` | Freigabe über RPC: Status, eine Versandaufgabe und Wiederholung | workflow | — |
+| `letter-lifecycle` | `archive` | Versandstatus, Archiv-PDF und Folgeaufgabe über Anwendungsfunktion | workflow | — |
+| `letter-lifecycle` | `verify-archive` | Archivdatei und Folgeaufgabe sind tatsächlich vorhanden | db | — |
 | `notification-inbox` | `create-notification` | Benachrichtigung erzeugen | db | — |
 | `notification-inbox` | `notification-types` | Alle vom Client erzeugten Meldungstypen existieren im Büro | db | — |
 | `notification-inbox` | `mark-read` | Benachrichtigung als gelesen markieren | db | — |
@@ -196,6 +230,14 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 19. Die Wirkungsansicht sortiert Abschaltungen nach Quote, erkennt Push-Lücken und stellt Trigger-Alarme nach oben
 20. Der Tagesüberblick nennt offene Rückfragen einer eigenen Entscheidung samt Alter der ältesten
 21. Teilnehmer-Insert stellt genau eine Einladungs-Versandzeile ein, die der Worker übernimmt und verbucht
+
+### `letter-lifecycle`
+
+1. Datei hochladen und wieder herunterladen
+2. Prüfung und Freigabe über Anwendungsfunktionen
+3. Archivfunktion erzeugt PDF, Dokument und Folgeaufgabe
+4. Prüferzuordnung und Kommentar mit Textstelle werden gespeichert, erledigt markiert und wieder entfernt
+5. Brief, Pressemitteilung und Redaktionsbeitrag folgen im gemeinsamen Freigabe-Register denselben Schritten, Rängen und Zielen
 
 ### `notification-inbox`
 
@@ -281,7 +323,7 @@ Erstellt eine Entscheidung mit Optionen, Frist, Teilnehmenden, Anhängen und Bez
 - Keine.
 
 ### `decisions.participants` — Teilnehmende und Antwort-Token verwalten
-Bestimmt den Teilnehmerkreis, erzeugt eindeutige Antwort-Token und schützt den Zugriff auf die Antwortseite.
+Bestimmt den Teilnehmerkreis, erzeugt eindeutige Antwort-Token und schützt den Zugriff auf die Antwortseite. Der Antwortlink wählt eine Option nur vor; gespeichert wird sie erst nach bewusster Bestätigung der Person, damit Link-Scanner kein Votum auslösen.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -298,15 +340,16 @@ Bestimmt den Teilnehmerkreis, erzeugt eindeutige Antwort-Token und schützt den 
 - **Tabellen:** `task_decision_participants`, `task_decisions`
 - **Abhängigkeiten:** `decisions.create`
 - **Selbsttests:** `decision-lifecycle`
-- **Unit-Tests:** —
+- **Unit-Tests:** `src/features/decisions/emailVoteIntent.test.ts`
 - **Integrationstests:** —
 - **Browser-Tests:** —
-- **Dokumentation:** —
+- **Dokumentation:** `docs/decision-vote-write-path.md`
 
 **Nachweise im Quellcode**
 
 - src/pages/DecisionResponse.tsx
 - supabase/functions/process-decision-response/index.ts
+- src/features/decisions/emailVoteIntent.ts
 
 **Bekannte Einschränkungen**
 
@@ -317,7 +360,52 @@ Bestimmt den Teilnehmerkreis, erzeugt eindeutige Antwort-Token und schützt den 
 - Keine.
 
 ### `decisions.vote` — Abstimmen
-Nimmt Ja/Nein/Enthaltung an, protokolliert die Antwort und stößt Aufgabenfolgen an. Abschluss und Ersteller-Antwort meldet ein Trigger im Mandanten der Entscheidung.
+Nimmt die konfigurierte Antwortoption an, protokolliert sie und stößt Aufgabenfolgen an. Detailansicht, Schnellabstimmung, E-Mail-Link und Matrix nutzen denselben serverseitigen Weg (decision_response_record); Status, Antwortfrist, Option, Kommentarpflicht, Teilnahme und Mitgliedschaft prüft die Datenbank. Der Schreibvorgang sperrt Entscheidung und Teilnehmerzeile, ein partieller Unique-Index erlaubt genau eine Wurzelantwort je Person, und eine identische Wiederholung schreibt nichts (idempotent).
+
+- **Kategorie:** fachlich
+- **Implementierung:** implementiert
+- **Einbindung:** UI
+- **Testabdeckung:** Selbsttest
+- **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`
+- **Routen:** —
+- **Frontend-Komponenten:** `src/components/task-decisions/TaskDecisionResponse.tsx`, `src/components/my-work/tasks/workspace/TaskStafetteWorkspace.tsx`, `src/components/my-work/decisions/MyWorkDecisionCard.tsx`
+- **Services:** —
+- **Hooks:** `src/components/task-decisions/hooks/useDecisionActions.ts`, `src/components/my-work/decisions/hooks/useDecisionActions.ts`
+- **Edge Functions:** —
+- **Datenbankfunktionen:** `decision_response_record`, `respond_to_decision`, `respond_to_decision_with_token`, `decision_response_write_path_selftest`, `log_decision_response_change`, `return_task_ball_after_vote`, `decision_vote_idempotency_selftest`, `guard_decision_response_identity`
+- **Tabellen:** `task_decision_responses`, `task_decision_participants`, `tasks`
+- **Abhängigkeiten:** `decisions.participants`
+- **Selbsttests:** `decision-lifecycle`
+- **Unit-Tests:** —
+- **Integrationstests:** —
+- **Browser-Tests:** —
+- **Dokumentation:** `docs/decision-vote-write-path.md`
+
+**Nachweise im Quellcode**
+
+- src/pages/DecisionResponse.tsx
+- src/hooks/useDecisionRefreshScheduler.ts
+- src/components/task-decisions/TaskDecisionResponse.tsx
+- src/components/my-work/tasks/workspace/TaskStafetteWorkspace.tsx
+- src/components/my-work/decisions/MyWorkDecisionCard.tsx
+- src/components/task-decisions/hooks/useDecisionActions.ts
+- src/components/my-work/decisions/hooks/useDecisionActions.ts
+- supabase/functions/process-decision-response/index.ts
+- supabase/functions/matrix-decision-handler/index.ts
+- supabase/migrations/20261201170000_decision_single_vote_write_path.sql
+- supabase/migrations/20261201210000_decision_vote_idempotency.sql
+
+**Bekannte Einschränkungen**
+
+- Geprüft ist der gemeinsame Schreibweg über den Selbsttest (beide Eintrittspunkte, Options- und Kommentarpflicht, Ersteller-Sperre, geschlossene Entscheidung). Echte E-Mail- und Matrix-Zustellung sowie Klicks in der Oberfläche sind nicht ausgeführt.
+
+**Offene Prüfpunkte**
+
+- Keine.
+
+### `decisions.follow-ups` — Folgeaktionen für Aufgaben, Briefe und Termine
+Wendet die fachlichen Folgen einer Stimme serverseitig und kanalunabhängig an: Aufgabenfolge per bestehendem Trigger, Brieffreigabe (approved, genau eine Versandaufgabe, Benachrichtigung) und Briefrückgabe (revision_requested, genau eine Überarbeitungsaufgabe) sowie die einmalige Terminanlage bei einer Terminanfrage. decision_follow_up_effects macht die Folgen idempotent, sodass Wiederholungen und Antwortwechsel keine doppelten Aufgaben oder Termine erzeugen; die Oberfläche stößt keine Folgen mehr selbst an.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -330,23 +418,141 @@ Nimmt Ja/Nein/Enthaltung an, protokolliert die Antwort und stößt Aufgabenfolge
 - **Services:** —
 - **Hooks:** —
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `log_decision_response_change`, `return_task_ball_after_vote`
-- **Tabellen:** `task_decision_responses`, `task_decision_participants`, `tasks`
-- **Abhängigkeiten:** `decisions.participants`
+- **Datenbankfunktionen:** `decision_apply_follow_ups`, `decision_letter_follow_up`, `decision_appointment_follow_up`, `decision_follow_up_apply_once`, `record_letter_approval`, `decision_follow_ups_selftest`
+- **Tabellen:** `task_decisions`, `task_decision_responses`, `decision_follow_up_effects`, `letters`, `tasks`, `appointments`
+- **Abhängigkeiten:** `decisions.vote`, `decisions.email`
+- **Selbsttests:** `decision-lifecycle`, `letter-lifecycle`
+- **Unit-Tests:** —
+- **Integrationstests:** —
+- **Browser-Tests:** —
+- **Dokumentation:** `docs/decision-follow-ups.md`
+
+**Nachweise im Quellcode**
+
+- supabase/migrations/20261201220000_decision_follow_ups.sql
+- src/components/task-decisions/TaskDecisionResponse.tsx
+- docs/decision-follow-ups.md
+
+**Bekannte Einschränkungen**
+
+- Geprüft ist die Folge-Logik über den Selbsttest (Terminanlage, Brieffreigabe, Wiederholung, Antwortwechsel). Die Migration lief gegen keine Datenbank; echter Mail-/Matrix-Versand und Klicks in der Oberfläche sind nicht ausgeführt.
+
+**Offene Prüfpunkte**
+
+- Keine.
+
+### `decisions.typed-references` — Typisierte Verknüpfungen zu Briefen und Terminen
+Ersetzt die Textmarker in Entscheidungsbeschreibungen durch typisierte Spalten: task_decisions.letter_id verweist auf den freizugebenden Brief, appointment_request_title/start/location/requester/target_user und appointment_id beschreiben die Terminanfrage, appointments.task_decision_id verweist zurück. Fremdschlüssel, Unique-Index und Trigger-Guards prüfen den Mandanten bei jedem Schreibzugriff; die Folgeaktionslogik und die Meine-Arbeit-Sicht lesen nur noch diese Spalten. Der Altbestand wird aus den bisherigen Markern übernommen und die Markerzeilen werden entfernt.
+
+- **Kategorie:** fachlich
+- **Implementierung:** implementiert
+- **Einbindung:** UI
+- **Testabdeckung:** Selbsttest
+- **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`
+- **Routen:** —
+- **Frontend-Komponenten:** —
+- **Services:** —
+- **Hooks:** —
+- **Edge Functions:** —
+- **Datenbankfunktionen:** `decision_typed_references_selftest`, `get_my_work_decisions`, `decision_letter_follow_up`, `decision_appointment_follow_up`, `decision_try_uuid`, `decision_try_timestamptz`
+- **Tabellen:** `task_decisions`, `appointments`, `letters`
+- **Abhängigkeiten:** —
 - **Selbsttests:** `decision-lifecycle`
 - **Unit-Tests:** —
 - **Integrationstests:** —
 - **Browser-Tests:** —
-- **Dokumentation:** —
+- **Dokumentation:** `docs/decision-typed-references.md`
 
 **Nachweise im Quellcode**
 
-- src/pages/DecisionResponse.tsx
-- src/hooks/useDecisionRefreshScheduler.ts
+- supabase/migrations/20261201230000_decision_typed_references.sql
+- src/hooks/useAppointmentRequest.ts
+- src/utils/letterWorkflowActions.ts
+- docs/decision-typed-references.md
 
 **Bekannte Einschränkungen**
 
 - Keine.
+
+**Offene Prüfpunkte**
+
+- Keine.
+
+### `decisions.edit-transaction` — Entscheidung bearbeiten mit Teilnehmerverwaltung als Transaktion
+Bearbeitet Kopfdaten (Titel, Beschreibung, Antwortfrist, Sichtbarkeit) und die Teilnehmerliste in einem Datenbankaufruf. edit_decision sperrt die Entscheidung, prüft Mandant und Bearbeitungsrecht (Ersteller oder Büroleitung), validiert Titel, Frist und Sichtbarkeit und wendet den Teilnehmer-Diff an; jeder Fehler rollt alle Änderungen zurück. Neue Teilnehmende müssen aktive Mitglieder des Büros sein. Bereits abgegebene Stimmen sind bindend: Wer abgestimmt hat, kann weder über die Bearbeitung noch einzeln entfernt werden, und ein Trigger guard_decision_participant_removal sichert die Regel gegen direkte DELETEs ab. add_decision_participants und remove_decision_participant sind die einzigen weiteren Teilnehmerpfade.
+
+- **Kategorie:** fachlich
+- **Implementierung:** implementiert
+- **Einbindung:** UI
+- **Testabdeckung:** Selbsttest
+- **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`
+- **Routen:** —
+- **Frontend-Komponenten:** —
+- **Services:** —
+- **Hooks:** —
+- **Edge Functions:** —
+- **Datenbankfunktionen:** `edit_decision`, `edit_decision_selftest`, `add_decision_participants`, `remove_decision_participant`, `decision_editable_for_actor`
+- **Tabellen:** `task_decisions`, `task_decision_participants`, `task_decision_responses`
+- **Abhängigkeiten:** `decisions.server-rules`, `decisions.vote`
+- **Selbsttests:** `decision-lifecycle`
+- **Unit-Tests:** —
+- **Integrationstests:** —
+- **Browser-Tests:** —
+- **Dokumentation:** `docs/decision-edit-transaction.md`
+
+**Nachweise im Quellcode**
+
+- supabase/migrations/20261202090000_decision_edit_transaction.sql
+- src/components/task-decisions/DecisionEditDialog.tsx
+- src/components/my-work/decisions/hooks/useDecisionActions.ts
+- docs/decision-edit-transaction.md
+
+**Bekannte Einschränkungen**
+
+- Keine.
+
+**Offene Prüfpunkte**
+
+- Keine.
+
+### `decisions.server-rules` — Serverseitige Entscheidungsregeln
+Prüft Fristen, zulässige Statusübergänge und die Stabilität der Antwortoptionen in der Datenbank. Stimmen nach Ablauf von response_deadline lehnt decision_response_record für alle Kanäle ab; Statuswechsel laufen ausschließlich über set_decision_status (Ersteller oder Büroleitung, feste Übergangstabelle, Archivierungsfelder), die derselbe Trigger auch bei direkten UPDATEs durchsetzt; response_options sind gesperrt, sobald jemand geantwortet hat.
+
+- **Kategorie:** fachlich
+- **Implementierung:** implementiert
+- **Einbindung:** UI
+- **Testabdeckung:** Selbsttest
+- **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`
+- **Routen:** —
+- **Frontend-Komponenten:** —
+- **Services:** —
+- **Hooks:** —
+- **Edge Functions:** —
+- **Datenbankfunktionen:** `set_decision_status`, `decision_status_transition_allowed`, `decision_response_record`, `guard_decision_status_transition`, `guard_decision_response_options`, `decision_server_rules_selftest`
+- **Tabellen:** `task_decisions`, `task_decision_responses`, `task_decision_participants`
+- **Abhängigkeiten:** `decisions.vote`, `decisions.archive`
+- **Selbsttests:** `decision-lifecycle`
+- **Unit-Tests:** —
+- **Integrationstests:** —
+- **Browser-Tests:** —
+- **Dokumentation:** `docs/decision-server-rules.md`
+
+**Nachweise im Quellcode**
+
+- supabase/migrations/20261201200000_decision_server_side_rules.sql
+- src/components/task-decisions/TaskDecisionDetails.tsx
+- src/components/task-decisions/TaskDecisionStatus.tsx
+- src/components/task-decisions/hooks/useDecisionActions.ts
+- src/components/my-work/decisions/hooks/useDecisionActions.ts
+- src/hooks/useDeadlineActions.ts
+- src/pages/DecisionResponse.tsx
+
+**Bekannte Einschränkungen**
+
+- Geprüft ist die Regel-Logik über den Selbsttest (Frist über beide Eintrittspunkte, Fristverlängerung, Optionensperre, Statusübergänge, Berechtigung). Die Migration lief gegen keine Datenbank, und Klicks in der Oberfläche sind nicht ausgeführt.
 
 **Offene Prüfpunkte**
 
@@ -425,7 +631,7 @@ Erlaubt die Änderung einer abgegebenen Antwort und hält die Antwort-Historie r
 - Die Änderungsmöglichkeit ist im Szenario nur als Folgepfad, nicht als eigener Prüfschritt abgedeckt.
 
 ### `decisions.comments` — Kommentare und Reaktionen
-Ermöglicht Kommentare zu Entscheidungen, Antworten auf Kommentare und Emoji-Reaktionen. Kommentar- und Reaktionsmeldungen entstehen per Trigger im Mandanten der Entscheidung; eine direkte Antwort meldet sich gezielt beim Elternautor statt als allgemeine Kommentarmeldung. Je Empfänger, Kommentar und Emoji höchstens eine Reaktionsmeldung in fünf Minuten, und Meldungsfehler rollen den Kommentar nicht zurück. Offene Rückfragen (Antworttyp „Rückfrage“ ohne Erstellerantwort) und Erwähnungen in Kommentaren, die ausdrücklich eine Frage stellen und noch unbeantwortet sind, erscheinen je Entscheidung einmal in „Heute zuerst“ – gesucht in allen für mich sichtbaren, nicht archivierten Entscheidungen, auch bereits beantworteten; reine Erwähnungen und ungelesene Meldungen werden nicht zur Aufgabe.
+Ermöglicht Kommentare zu Entscheidungen, Antworten auf Kommentare und Emoji-Reaktionen. Ersteller-Antworten auf Antworten und Rückfragen im Antwort-Thread laufen ausschließlich über set_decision_creator_response (nur der Ersteller) und reply_to_decision_response (Teilnehmende, eigene Rückfrage); die Oberflächen schreiben die Antworttabelle nicht mehr direkt. Kommentar- und Reaktionsmeldungen entstehen per Trigger im Mandanten der Entscheidung; eine direkte Antwort meldet sich gezielt beim Elternautor statt als allgemeine Kommentarmeldung. Je Empfänger, Kommentar und Emoji höchstens eine Reaktionsmeldung in fünf Minuten, und Meldungsfehler rollen den Kommentar nicht zurück. Offene Rückfragen (Antworttyp „Rückfrage“ ohne Erstellerantwort) und Erwähnungen in Kommentaren, die ausdrücklich eine Frage stellen und noch unbeantwortet sind, erscheinen je Entscheidung einmal in „Heute zuerst“ – gesucht in allen für mich sichtbaren, nicht archivierten Entscheidungen, auch bereits beantworteten; reine Erwähnungen und ungelesene Meldungen werden nicht zur Aufgabe.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -434,12 +640,12 @@ Ermöglicht Kommentare zu Entscheidungen, Antworten auf Kommentare und Emoji-Rea
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`
 - **Routen:** —
-- **Frontend-Komponenten:** `src/components/shared/DecisionResponseSummary.tsx`
+- **Frontend-Komponenten:** `src/components/shared/DecisionResponseSummary.tsx`, `src/components/task-decisions/TaskDecisionDetails.tsx`, `src/components/task-decisions/DecisionSidebar.tsx`, `src/components/my-work/decisions/MyWorkDecisionSidebar.tsx`
 - **Services:** —
 - **Hooks:** `src/hooks/useDecisionComments.ts`, `src/components/my-work/useTodayPriorityQuestionMentions.ts`
 - **Edge Functions:** —
-- **Datenbankfunktionen:** —
-- **Tabellen:** `task_decision_comments`, `task_decision_comment_reactions`
+- **Datenbankfunktionen:** `set_decision_creator_response`, `reply_to_decision_response`, `decision_discussion_write_path_selftest`
+- **Tabellen:** `task_decision_comments`, `task_decision_comment_reactions`, `task_decision_responses`
 - **Abhängigkeiten:** `decisions.create`
 - **Selbsttests:** `decision-lifecycle`
 - **Unit-Tests:** `src/features/decisions/todayQuestions.test.ts`
@@ -453,13 +659,17 @@ Ermöglicht Kommentare zu Entscheidungen, Antworten auf Kommentare und Emoji-Rea
 - src/features/decisions/todayQuestions.ts
 - src/features/decisions/todayQuestions.test.ts
 - src/components/shared/DecisionResponseSummary.tsx
+- src/components/task-decisions/TaskDecisionDetails.tsx
+- src/components/task-decisions/DecisionSidebar.tsx
+- src/components/my-work/decisions/MyWorkDecisionSidebar.tsx
 - supabase/legacy/migrations/20261128210000_decision_notification_tenant.sql
 - supabase/legacy/migrations/20261128213000_decision_notification_trigger_safety.sql
 - supabase/legacy/migrations/20261128217000_decision_lifecycle_notifications.sql
+- supabase/migrations/20261201180000_decision_response_discussion_write_path.sql
 
 **Bekannte Einschränkungen**
 
-- Geprüft sind Anlegen, Antwort, Reaktion samt Emoji-Allowlist, Entfernen, die Fünf-Minuten-Sperre samt Ablauf und der Ausschluss von Nicht-Mitgliedern. Das Bearbeiten eigener Kommentare und die Sichtbarkeitsgrenze für Nicht-Beteiligte haben keinen Schritt.
+- Geprüft sind Anlegen, Antwort, Reaktion samt Emoji-Allowlist, Entfernen, die Fünf-Minuten-Sperre samt Ablauf, der Ausschluss von Nicht-Mitgliedern sowie Ersteller-Antwort und Rückfragen über den serverseitigen Antwortweg. Das Bearbeiten eigener Kommentare und die Sichtbarkeitsgrenze für Nicht-Beteiligte haben keinen Schritt; die Oberflächenklicks selbst sind nicht ausgeführt.
 
 **Offene Prüfpunkte**
 
@@ -1058,7 +1268,7 @@ Archiviert abgeschlossene Entscheidungen automatisch oder manuell und hält die 
 - Der Cron-Lauf wurde hier nicht ausgeführt; der Nachweis ist die Funktion plus Einstellungsdialog.
 
 ### `decisions.email` — Entscheidungs-E-Mails
-Versendet Einladungs- und Erinnerungs-E-Mails zu Entscheidungen auf Basis konfigurierbarer Vorlagen.
+Versendet Einladungs- und Erinnerungs-E-Mails zu Entscheidungen auf Basis konfigurierbarer Vorlagen. Antwortlinks wählen eine Option nur vor; sie stimmen beim Öffnen nicht ab, sondern führen zur Antwortseite mit Bestätigung.
 
 - **Kategorie:** integration
 - **Implementierung:** implementiert
@@ -1093,8 +1303,47 @@ Versendet Einladungs- und Erinnerungs-E-Mails zu Entscheidungen auf Basis konfig
 
 - Keine.
 
+### `decisions.token-security` — Antwortlinks absichern
+Prüft den Teilnehmer-Token der E-Mail- und Matrix-Antwort serverseitig: begrenzte Laufzeit (Standard 30 Tage), Widerruf und Neuaustellung durch Ersteller oder Büroleitung, Sperre nach zehn Fehlversuchen und Prüfung der aktuellen Büromitgliedschaft bei jedem Zugriff. Alle Fehlerfälle melden denselben Text; die Antwortseite liest Entscheidung und Optionen nur noch über die token-geprüfte Funktion.
+
+- **Kategorie:** fachlich
+- **Implementierung:** implementiert
+- **Einbindung:** UI
+- **Testabdeckung:** Selbsttest
+- **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`
+- **Routen:** —
+- **Frontend-Komponenten:** —
+- **Services:** —
+- **Hooks:** —
+- **Edge Functions:** —
+- **Datenbankfunktionen:** `get_decision_response_invitation`, `revoke_decision_participant_token`, `issue_decision_participant_token`, `ensure_decision_participant_token`, `decision_participant_token_state`, `decision_token_security_selftest`, `decision_participant_id_for_token`, `decision_participant_token_lifetime`, `decision_token_invalid_payload`, `decision_token_register_failure`, `decision_token_register_success`
+- **Tabellen:** `task_decision_participants`, `task_decisions`
+- **Abhängigkeiten:** `decisions.email`, `decisions.participants`
+- **Selbsttests:** `decision-lifecycle`
+- **Unit-Tests:** —
+- **Integrationstests:** —
+- **Browser-Tests:** —
+- **Dokumentation:** `docs/decision-token-security.md`
+
+**Nachweise im Quellcode**
+
+- supabase/migrations/20261201190000_decision_participant_token_security.sql
+- src/pages/DecisionResponse.tsx
+- supabase/functions/send-decision-email/index.ts
+- supabase/functions/process-decision-response/index.ts
+- supabase/functions/matrix-decision-handler/index.ts
+
+**Bekannte Einschränkungen**
+
+- Geprüft ist die Token-Logik über den Selbsttest (Ablauf, Widerruf, Neuaustellung, Sperre, Mitgliedschaft, gleicher Fehlertext). Ein echter Mailversand und Klicks in der Oberfläche sind nicht ausgeführt.
+
+**Offene Prüfpunkte**
+
+- Keine.
+
 ### `decisions.matrix` — Entscheidungen über Matrix beantworten
-Nimmt Antworten über einen Matrix-Handler entgegen und protokolliert die Zustellung im Matrix-Verlauf.
+Nimmt Antworten über einen Matrix-Handler entgegen, schreibt sie über denselben serverseitigen Abstimmungsweg wie Detailansicht und E-Mail-Link und protokolliert die Zustellung im Matrix-Verlauf.
 
 - **Kategorie:** integration
 - **Implementierung:** implementiert
@@ -1107,18 +1356,19 @@ Nimmt Antworten über einen Matrix-Handler entgegen und protokolliert die Zustel
 - **Services:** —
 - **Hooks:** —
 - **Edge Functions:** `matrix-decision-handler`
-- **Datenbankfunktionen:** —
+- **Datenbankfunktionen:** `respond_to_decision_with_token`
 - **Tabellen:** `decision_matrix_messages`, `task_decision_responses`
 - **Abhängigkeiten:** `decisions.vote`
 - **Selbsttests:** —
 - **Unit-Tests:** —
 - **Integrationstests:** —
 - **Browser-Tests:** —
-- **Dokumentation:** —
+- **Dokumentation:** `docs/decision-vote-write-path.md`
 
 **Nachweise im Quellcode**
 
 - supabase/functions/matrix-decision-handler/index.ts
+- supabase/migrations/20261201170000_decision_single_vote_write_path.sql
 
 **Bekannte Einschränkungen**
 

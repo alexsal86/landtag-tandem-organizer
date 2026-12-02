@@ -129,14 +129,12 @@ export const TaskDecisionStatus = ({ taskId, createdBy }: TaskDecisionStatusProp
   const archiveDecision = async (decisionId: string) => {
     setIsLoading(true);
     try {
-      const { error } = await supabase
-        .from('task_decisions')
-        .update({
-          status: 'archived',
-          archived_at: new Date().toISOString(),
-          archived_by: currentUserId,
-        })
-        .eq('id', decisionId);
+      // Statuswechsel prüft die Datenbank (Ersteller/Büroleitung, zulässiger
+      // Übergang) und setzt die Archivierungsfelder selbst.
+      const { error } = await supabase.rpc('set_decision_status', {
+        _decision_id: decisionId,
+        _status: 'archived',
+      });
 
       if (error) throw error;
 

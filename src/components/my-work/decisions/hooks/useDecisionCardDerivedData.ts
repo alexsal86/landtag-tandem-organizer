@@ -16,14 +16,23 @@ import {
 } from "../utils";
 
 export const useDecisionCardDerivedData = (decision: MyWorkDecision) => {
-  const isAppointmentRequest = decision.title.toLowerCase().startsWith("terminanfrage:");
+  const isAppointmentRequest = Boolean(decision.appointment_request_start)
+    || decision.title.toLowerCase().startsWith("terminanfrage:");
+  // Typisierte Spalten sind führend; die Marker dienen nur noch als Rückfall
+  // für Datensätze, die vor der Migration angelegt wurden.
   const requestedTitle =
+    decision.appointment_request_title ||
     extractMarkerValue(decision.description, APPOINTMENT_REQUEST_TITLE_MARKER) ||
     decision.title.replace(/^Terminanfrage:\s*/i, "");
-  const requestedStartIso = extractMarkerValue(decision.description, APPOINTMENT_REQUEST_START_MARKER);
-  const appointmentId = extractMarkerValue(decision.description, APPOINTMENT_REQUEST_APPOINTMENT_MARKER);
-  const requestedBy = extractMarkerValue(decision.description, APPOINTMENT_REQUEST_REQUESTER_MARKER) || "Ein Mitarbeiter";
-  const targetDeputy = extractMarkerValue(decision.description, APPOINTMENT_REQUEST_TARGET_DEPUTY_MARKER);
+  const requestedStartIso = decision.appointment_request_start
+    ?? extractMarkerValue(decision.description, APPOINTMENT_REQUEST_START_MARKER);
+  const appointmentId = decision.appointment_id
+    ?? extractMarkerValue(decision.description, APPOINTMENT_REQUEST_APPOINTMENT_MARKER);
+  const requestedBy = decision.appointment_request_requester
+    || extractMarkerValue(decision.description, APPOINTMENT_REQUEST_REQUESTER_MARKER)
+    || "Ein Mitarbeiter";
+  const targetDeputy = decision.appointment_request_target_user
+    ?? extractMarkerValue(decision.description, APPOINTMENT_REQUEST_TARGET_DEPUTY_MARKER);
   const requestedStart = useMemo(
     () => (requestedStartIso ? new Date(requestedStartIso) : null),
     [requestedStartIso],

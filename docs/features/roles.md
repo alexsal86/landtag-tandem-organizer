@@ -6,7 +6,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 
 ## Funktionen je Rolle
 
-### `abgeordneter` — 210 Funktionen
+### `abgeordneter` — 215 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -65,6 +65,10 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `decisions.create` — Entscheidung anlegen
 - `decisions.participants` — Teilnehmende und Antwort-Token verwalten
 - `decisions.vote` — Abstimmen
+- `decisions.follow-ups` — Folgeaktionen für Aufgaben, Briefe und Termine
+- `decisions.typed-references` — Typisierte Verknüpfungen zu Briefen und Terminen
+- `decisions.edit-transaction` — Entscheidung bearbeiten mit Teilnehmerverwaltung als Transaktion
+- `decisions.server-rules` — Serverseitige Entscheidungsregeln
 - `decisions.withdraw-vote` — Votum zurücknehmen
 - `decisions.change-vote` — Antwort ändern und Verlauf einsehen
 - `decisions.comments` — Kommentare und Reaktionen
@@ -83,6 +87,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `decisions.attachments` — Anhänge an Entscheidungen
 - `decisions.remind` — Offene Entscheidungen anmahnen
 - `decisions.email` — Entscheidungs-E-Mails
+- `decisions.token-security` — Antwortlinks absichern
 - `decisions.matrix` — Entscheidungen über Matrix beantworten
 - `redaktion.planner` — Social-Media-Planung
 - `redaktion.approval` — Social-Media-Freigabe
@@ -219,7 +224,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.global-question` — Globale Wissensfrage aus jedem Bereich
 - `knowledge.persons` — Wissenspersonen und Zuständigkeit
 
-### `bueroleitung` — 255 Funktionen
+### `bueroleitung` — 260 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -292,6 +297,10 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `decisions.create` — Entscheidung anlegen
 - `decisions.participants` — Teilnehmende und Antwort-Token verwalten
 - `decisions.vote` — Abstimmen
+- `decisions.follow-ups` — Folgeaktionen für Aufgaben, Briefe und Termine
+- `decisions.typed-references` — Typisierte Verknüpfungen zu Briefen und Terminen
+- `decisions.edit-transaction` — Entscheidung bearbeiten mit Teilnehmerverwaltung als Transaktion
+- `decisions.server-rules` — Serverseitige Entscheidungsregeln
 - `decisions.withdraw-vote` — Votum zurücknehmen
 - `decisions.change-vote` — Antwort ändern und Verlauf einsehen
 - `decisions.comments` — Kommentare und Reaktionen
@@ -311,6 +320,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `decisions.remind` — Offene Entscheidungen anmahnen
 - `decisions.archive` — Entscheidungen archivieren
 - `decisions.email` — Entscheidungs-E-Mails
+- `decisions.token-security` — Antwortlinks absichern
 - `redaktion.planner` — Social-Media-Planung
 - `redaktion.approval` — Social-Media-Freigabe
 - `redaktion.assets-campaigns` — Social-Assets und Kampagnen
@@ -477,7 +487,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.persons` — Wissenspersonen und Zuständigkeit
 - `knowledge.management` — Wissensverwaltung
 
-### `mitarbeiter` — 216 Funktionen
+### `mitarbeiter` — 221 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -538,6 +548,10 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `decisions.create` — Entscheidung anlegen
 - `decisions.participants` — Teilnehmende und Antwort-Token verwalten
 - `decisions.vote` — Abstimmen
+- `decisions.follow-ups` — Folgeaktionen für Aufgaben, Briefe und Termine
+- `decisions.typed-references` — Typisierte Verknüpfungen zu Briefen und Terminen
+- `decisions.edit-transaction` — Entscheidung bearbeiten mit Teilnehmerverwaltung als Transaktion
+- `decisions.server-rules` — Serverseitige Entscheidungsregeln
 - `decisions.withdraw-vote` — Votum zurücknehmen
 - `decisions.change-vote` — Antwort ändern und Verlauf einsehen
 - `decisions.comments` — Kommentare und Reaktionen
@@ -556,6 +570,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `decisions.attachments` — Anhänge an Entscheidungen
 - `decisions.remind` — Offene Entscheidungen anmahnen
 - `decisions.email` — Entscheidungs-E-Mails
+- `decisions.token-security` — Antwortlinks absichern
 - `redaktion.planner` — Social-Media-Planung
 - `redaktion.approval` — Social-Media-Freigabe
 - `redaktion.assets-campaigns` — Social-Assets und Kampagnen
@@ -1012,7 +1027,9 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `decisions.deadline-reminders` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.delivery-preferences` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.digest-items` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
+| `decisions.edit-transaction` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.email` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
+| `decisions.follow-ups` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.inbox-hygiene` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.matrix` | `system`, `abgeordneter` |
 | `decisions.notification-actions` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
@@ -1022,6 +1039,9 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `decisions.participants` | `oeffentlich`, `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.remind` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.result-summary` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
+| `decisions.server-rules` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
+| `decisions.token-security` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
+| `decisions.typed-references` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.vote` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.withdraw-vote` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `documents.contacts` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |

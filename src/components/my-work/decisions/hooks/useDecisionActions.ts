@@ -82,14 +82,12 @@ export function useDecisionActions({
     setDecisions((current) => current.filter((decision) => decision.id !== decisionId));
 
     try {
-      const { error } = await supabase
-        .from("task_decisions")
-        .update({
-          status: "archived",
-          archived_at: new Date().toISOString(),
-          archived_by: user.id,
-        })
-        .eq("id", decisionId);
+      // Statuswechsel prüft die Datenbank (Ersteller/Büroleitung, zulässiger
+      // Übergang) und setzt die Archivierungsfelder selbst.
+      const { error } = await supabase.rpc("set_decision_status", {
+        _decision_id: decisionId,
+        _status: "archived",
+      });
 
       if (error) throw error;
 
@@ -206,45 +204,20 @@ export function useDecisionActions({
     if (!text.trim()) return;
 
     try {
-      if (mode === "creator_response") {
-        const { error } = await supabase
-          .from("task_decision_responses")
-          .update({ creator_response: text.trim() })
-          .eq("id", responseId);
+      // Ersteller-Antwort und Rückfrage schreibt nur der serverseitige
+      // Antwortweg; er entscheidet auch, ob eine bestehende Rückfrage geändert
+      // oder eine neue angehängt wird.
+      const { error } = mode === "creator_response"
+        ? await supabase.rpc("set_decision_creator_response", {
+            _response_id: responseId,
+            _response: text.trim(),
+          })
+        : await supabase.rpc("reply_to_decision_response", {
+            _response_id: responseId,
+            _comment: text.trim(),
+          });
 
-        if (error) throw error;
-      } else {
-        const { data: currentResponse, error: responseError } = await supabase
-          .from("task_decision_responses")
-          .select("id, decision_id, participant_id, parent_response_id")
-          .eq("id", responseId)
-          .maybeSingle();
-
-        if (responseError || !currentResponse) {
-          throw responseError || new Error("Ausgangsnachricht nicht gefunden.");
-        }
-
-        if (currentResponse.parent_response_id) {
-          const { error } = await supabase
-            .from("task_decision_responses")
-            .update({ comment: text.trim(), updated_at: new Date().toISOString() })
-            .eq("id", currentResponse.id);
-
-          if (error) throw error;
-        } else {
-          const { error } = await supabase.from("task_decision_responses").insert([
-            {
-              decision_id: currentResponse.decision_id,
-              participant_id: currentResponse.participant_id,
-              response_type: "question",
-              comment: text.trim(),
-              parent_response_id: responseId,
-            },
-          ]);
-
-          if (error) throw error;
-        }
-      }
+      if (error) throw error;
 
       notify.success("Erfolgreich", {
         description:
@@ -321,14 +294,17 @@ export function useDecisionActions({
     if (userIds.length === 0) return;
 
     try {
-      const { error } = await supabase
-        .from("task_decision_participants")
-        .insert(userIds.map((userId) => ({ decision_id: decisionId, user_id: userId })));
+      // Serverseitig: Bürozugehörigkeit prüfen und doppelte Einträge vermeiden.
+      const { data, error } = await supabase.rpc("add_decision_participants", {
+        _decision_id: decisionId,
+        _user_ids: userIds,
+      });
 
       if (error) throw error;
 
+      const added = (data as { added_count?: number } | null)?.added_count ?? 0;
       notify.success("Hinzugefügt", {
-        description: `${userIds.length} Teilnehmer hinzugefügt.`
+        description: `${added} Teilnehmer hinzugefügt.`
 });
       refreshNow();
     } catch (error) {
@@ -341,11 +317,11 @@ export function useDecisionActions({
 
   const removeParticipant = async (decisionId: string, userId: string) => {
     try {
-      const { error } = await supabase
-        .from("task_decision_participants")
-        .delete()
-        .eq("decision_id", decisionId)
-        .eq("user_id", userId);
+      // Serverseitig: Wer bereits abgestimmt hat, bleibt Teil der Entscheidung.
+      const { error } = await supabase.rpc("remove_decision_participant", {
+        _decision_id: decisionId,
+        _user_id: userId,
+      });
 
       if (error) throw error;
 
@@ -354,8 +330,11 @@ export function useDecisionActions({
       refreshNow();
     } catch (error) {
       debugConsole.error("Error removing participant:", error);
+      const message = error && typeof error === "object" && "message" in error
+        ? String((error as { message?: unknown }).message ?? "")
+        : "";
       notify.error("Fehler", {
-        description: "Teilnehmer konnte nicht entfernt werden."
+        description: message || "Teilnehmer konnte nicht entfernt werden."
 });
     }
   };

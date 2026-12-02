@@ -50,14 +50,15 @@ export async function changeDeadline(item: DeadlineItem, action: DeadlineAction)
       await checked(await supabase.from('case_items').update(discard ? { next_action_due_at: null } : { next_action_label: null, next_action_due_at: null }).eq('id', item.id).eq('next_action_due_at', item.dueDate).select('id').single());
       return discard ? async () => { await checked(await supabase.from('case_items').update({ next_action_due_at: item.dueDate }).eq('id', item.id).is('next_action_due_at', null).select('id').single()); } : undefined;
     case 'decision': {
-      let completion: { status: string; archived_at: string; archived_by: string } | undefined;
-      if (!discard) {
-        const { data: { user }, error } = await supabase.auth.getUser();
-        if (error || !user) throw new Error('Nicht angemeldet.');
-        completion = { status: 'archived', archived_at: new Date().toISOString(), archived_by: user.id };
+      if (discard) {
+        await checked(await supabase.from('task_decisions').update({ response_deadline: null }).eq('id', item.id).eq('response_deadline', item.dueDate).select('id').single());
+        return async () => { await checked(await supabase.from('task_decisions').update({ response_deadline: item.dueDate }).eq('id', item.id).is('response_deadline', null).select('id').single()); };
       }
-      await checked(await supabase.from('task_decisions').update(discard ? { response_deadline: null } : completion!).eq('id', item.id).eq('response_deadline', item.dueDate).select('id').single());
-      return discard ? async () => { await checked(await supabase.from('task_decisions').update({ response_deadline: item.dueDate }).eq('id', item.id).is('response_deadline', null).select('id').single()); } : undefined;
+      // Statuswechsel läuft über die Datenbankfunktion (Ersteller/Büroleitung,
+      // zulässiger Übergang); sie setzt auch die Archivierungsfelder.
+      const { error } = await supabase.rpc('set_decision_status', { _decision_id: item.id, _status: 'archived' });
+      if (error) throw new Error(error.message);
+      return undefined;
     }
     case 'eventPlanning': {
       if (discard) {

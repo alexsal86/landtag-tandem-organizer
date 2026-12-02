@@ -229,11 +229,29 @@ const handler = async (req: Request): Promise<Response> => {
           continue;
         }
 
-        if (!participant.token) {
-          console.error("No token found for participant:", participantId);
-          emailResults.push({ participantId, success: false, error: "Kein Token gefunden" });
+        // Laufzeit und Widerruf prüft die Datenbank: ein abgelaufener oder bald
+        // ablaufender Link bekommt beim Versand eine frische Laufzeit, ein
+        // widerrufener Link wird nie wieder verschickt.
+        const { data: tokenState, error: tokenError } = await supabase.rpc(
+          "ensure_decision_participant_token",
+          { _participant_id: participant.id },
+        );
+
+        if (tokenError) {
+          console.error("Error preparing participant token:", tokenError);
+          emailResults.push({ participantId, success: false, error: "Antwortlink nicht verfügbar" });
           continue;
         }
+
+        const securedToken = tokenState as { revoked?: boolean; token?: string | null } | null;
+
+        if (!securedToken || securedToken.revoked === true || !securedToken.token) {
+          console.warn("Participant link revoked; no e-mail sent:", participantId);
+          emailResults.push({ participantId, success: true, skipped: "Antwortlink widerrufen" });
+          continue;
+        }
+
+        const participantToken = securedToken.token;
 
         // Get participant profile info
         const { data: participantProfile, error: profileError } = await supabase
@@ -257,7 +275,6 @@ const handler = async (req: Request): Promise<Response> => {
 
         const participantName = participantProfile?.display_name || 'Team-Mitglied';
         const participantEmail = authUserData.user.email;
-        const participantToken = participant.token;
 
         // Intern kommt die URL explizit aus dem Worker, sonst aus der Anfrage.
         const domain = isInternalDispatch ? internalAppBaseUrl : requireAppBaseUrl(req);
@@ -329,17 +346,22 @@ const handler = async (req: Request): Promise<Response> => {
               <div style="text-align: center; margin: 30px 0;">
                 <a href="${yesUrl}"
                    style="background: #22c55e; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block; margin: 0 5px; box-shadow: 0 2px 4px rgba(34, 197, 94, 0.2);">
-                  ✓ Ja
+                  ✓ Ja auswählen
                 </a>
                 <a href="${questionUrl}"
                    style="background: #f59e0b; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block; margin: 0 5px; box-shadow: 0 2px 4px rgba(245, 158, 11, 0.2);">
-                  ? Frage
+                  ? Rückfrage
                 </a>
                 <a href="${noUrl}"
                    style="background: #ef4444; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block; margin: 0 5px; box-shadow: 0 2px 4px rgba(239, 68, 68, 0.2);">
-                  ✗ Nein
+                  ✗ Nein auswählen
                 </a>
               </div>
+
+              <p style="color: #666; font-size: 14px; margin: 0 0 20px; text-align: center;">
+                Die Schaltflächen wählen Ihre Antwort nur vor. Gespeichert wird sie erst,
+                wenn Sie sie auf der Antwortseite bestätigen.
+              </p>
 
               <div style="background: #fafafa; padding: 16px; border-radius: 4px; margin: 20px 0;">
                 <p style="color: #666; font-size: 14px; margin: 0; font-style: italic;">

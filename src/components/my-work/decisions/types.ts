@@ -5,6 +5,13 @@ export interface MyWorkDecision {
   title: string;
   description: string | null;
   response_deadline: string | null;
+  letter_id?: string | null;
+  appointment_id?: string | null;
+  appointment_request_title?: string | null;
+  appointment_request_start?: string | null;
+  appointment_request_location?: string | null;
+  appointment_request_requester?: string | null;
+  appointment_request_target_user?: string | null;
   status: string;
   created_at: string;
   created_by: string;

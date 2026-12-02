@@ -8,8 +8,9 @@ und erlauben die Antwort direkt aus der Meldung.
 `task_decision_request`- und `task_decision_digest`-Meldungen laden die in der
 Entscheidung konfigurierten `response_options` und zeigen deren Bezeichnungen als
 Schaltflächen. Sie rufen `respond_to_decision(decision_id, response_type, comment?)`
-auf. Optionen mit Kommentarpflicht öffnen statt eines stillen Klicks die Detailansicht.
-Die RPC prüft:
+auf – denselben serverseitigen Weg wie Detailansicht, E-Mail-Link und Matrix
+(siehe `docs/decision-vote-write-path.md`). Optionen mit Kommentarpflicht öffnen
+statt eines stillen Klicks die Detailansicht. Die RPC prüft:
 
 - angemeldete Person und aktive Mandantenmitgliedschaft,
 - Zugriff auf die Entscheidung über `user_can_access_task_decision`,
@@ -21,8 +22,8 @@ Die RPC prüft:
 - dass der Aufrufer nicht der Ersteller ist; die Sperre gilt damit auch für direkte
   RPC-Aufrufe, nicht nur für die Detailansicht.
 
-Eine bestehende Antwort wird aktualisiert, nicht dupliziert. Nach dem Speichern wird die
-Meldung als gelesen markiert. Direkte Antworten sind nur für diese beiden Typen sichtbar;
+Eine bestehende Antwort wird aktualisiert, nicht dupliziert; die Regeln selbst liegen
+in `decision_response_record`. Nach dem Speichern wird die Meldung als gelesen markiert. Direkte Antworten sind nur für diese beiden Typen sichtbar;
 Frist-, Ergebnis- oder Kommentarmeldungen zeigen keine Abstimmungsbuttons.
 
 ## Kommentar und Antwort fokussieren

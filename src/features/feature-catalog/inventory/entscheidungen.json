@@ -78,7 +78,7 @@
       "id": "decisions.participants",
       "subarea": "Teilnehmende",
       "name": "Teilnehmende und Antwort-Token verwalten",
-      "description": "Bestimmt den Teilnehmerkreis, erzeugt eindeutige Antwort-Token und schützt den Zugriff auf die Antwortseite.",
+      "description": "Bestimmt den Teilnehmerkreis, erzeugt eindeutige Antwort-Token und schützt den Zugriff auf die Antwortseite. Der Antwortlink wählt eine Option nur vor; gespeichert wird sie erst nach bewusster Bestätigung der Person, damit Link-Scanner kein Votum auslösen.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
@@ -86,7 +86,8 @@
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
         "src/pages/DecisionResponse.tsx",
-        "supabase/functions/process-decision-response/index.ts"
+        "supabase/functions/process-decision-response/index.ts",
+        "src/features/decisions/emailVoteIntent.ts"
       ],
       "routes": [
         "/decision-response/:participantId"
@@ -116,13 +117,21 @@
       "scenarios": [
         "decision-lifecycle"
       ],
-      "dependsOn": ["decisions.create"]
+      "unitTests": [
+        "src/features/decisions/emailVoteIntent.test.ts"
+      ],
+      "docs": [
+        "docs/decision-vote-write-path.md"
+      ],
+      "dependsOn": [
+        "decisions.create"
+      ]
     },
     {
       "id": "decisions.vote",
       "subarea": "Abstimmung",
       "name": "Abstimmen",
-      "description": "Nimmt Ja/Nein/Enthaltung an, protokolliert die Antwort und stößt Aufgabenfolgen an. Abschluss und Ersteller-Antwort meldet ein Trigger im Mandanten der Entscheidung.",
+      "description": "Nimmt die konfigurierte Antwortoption an, protokolliert sie und stößt Aufgabenfolgen an. Detailansicht, Schnellabstimmung, E-Mail-Link und Matrix nutzen denselben serverseitigen Weg (decision_response_record); Status, Antwortfrist, Option, Kommentarpflicht, Teilnahme und Mitgliedschaft prüft die Datenbank. Der Schreibvorgang sperrt Entscheidung und Teilnehmerzeile, ein partieller Unique-Index erlaubt genau eine Wurzelantwort je Person, und eine identische Wiederholung schreibt nichts (idempotent).",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -130,11 +139,35 @@
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
         "src/pages/DecisionResponse.tsx",
-        "src/hooks/useDecisionRefreshScheduler.ts"
+        "src/hooks/useDecisionRefreshScheduler.ts",
+        "src/components/task-decisions/TaskDecisionResponse.tsx",
+        "src/components/my-work/tasks/workspace/TaskStafetteWorkspace.tsx",
+        "src/components/my-work/decisions/MyWorkDecisionCard.tsx",
+        "src/components/task-decisions/hooks/useDecisionActions.ts",
+        "src/components/my-work/decisions/hooks/useDecisionActions.ts",
+        "supabase/functions/process-decision-response/index.ts",
+        "supabase/functions/matrix-decision-handler/index.ts",
+        "supabase/migrations/20261201170000_decision_single_vote_write_path.sql",
+        "supabase/migrations/20261201210000_decision_vote_idempotency.sql"
+      ],
+      "components": [
+        "src/components/task-decisions/TaskDecisionResponse.tsx",
+        "src/components/my-work/tasks/workspace/TaskStafetteWorkspace.tsx",
+        "src/components/my-work/decisions/MyWorkDecisionCard.tsx"
+      ],
+      "hooks": [
+        "src/components/task-decisions/hooks/useDecisionActions.ts",
+        "src/components/my-work/decisions/hooks/useDecisionActions.ts"
       ],
       "rpcs": [
+        "decision_response_record",
+        "respond_to_decision",
+        "respond_to_decision_with_token",
+        "decision_response_write_path_selftest",
         "log_decision_response_change",
-        "return_task_ball_after_vote"
+        "return_task_ball_after_vote",
+        "decision_vote_idempotency_selftest",
+        "guard_decision_response_identity"
       ],
       "tables": [
         "task_decision_responses",
@@ -149,7 +182,205 @@
       "scenarios": [
         "decision-lifecycle"
       ],
-      "dependsOn": ["decisions.participants"]
+      "docs": [
+        "docs/decision-vote-write-path.md"
+      ],
+      "limitations": [
+        "Geprüft ist der gemeinsame Schreibweg über den Selbsttest (beide Eintrittspunkte, Options- und Kommentarpflicht, Ersteller-Sperre, geschlossene Entscheidung). Echte E-Mail- und Matrix-Zustellung sowie Klicks in der Oberfläche sind nicht ausgeführt."
+      ],
+      "dependsOn": [
+        "decisions.participants"
+      ]
+    },
+    {
+      "id": "decisions.follow-ups",
+      "subarea": "Folgeaktionen",
+      "name": "Folgeaktionen für Aufgaben, Briefe und Termine",
+      "description": "Wendet die fachlichen Folgen einer Stimme serverseitig und kanalunabhängig an: Aufgabenfolge per bestehendem Trigger, Brieffreigabe (approved, genau eine Versandaufgabe, Benachrichtigung) und Briefrückgabe (revision_requested, genau eine Überarbeitungsaufgabe) sowie die einmalige Terminanlage bei einer Terminanfrage. decision_follow_up_effects macht die Folgen idempotent, sodass Wiederholungen und Antwortwechsel keine doppelten Aufgaben oder Termine erzeugen; die Oberfläche stößt keine Folgen mehr selbst an.",
+      "category": "fachlich",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "ui",
+      "coverage": "selftest",
+      "testResult": "nicht-ausgefuehrt",
+      "evidence": [
+        "supabase/migrations/20261201220000_decision_follow_ups.sql",
+        "src/components/task-decisions/TaskDecisionResponse.tsx",
+        "docs/decision-follow-ups.md"
+      ],
+      "rpcs": [
+        "decision_apply_follow_ups",
+        "decision_letter_follow_up",
+        "decision_appointment_follow_up",
+        "decision_follow_up_apply_once",
+        "record_letter_approval",
+        "decision_follow_ups_selftest"
+      ],
+      "tables": [
+        "task_decisions",
+        "task_decision_responses",
+        "decision_follow_up_effects",
+        "letters",
+        "tasks",
+        "appointments"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter"
+      ],
+      "scenarios": [
+        "decision-lifecycle",
+        "letter-lifecycle"
+      ],
+      "docs": [
+        "docs/decision-follow-ups.md"
+      ],
+      "limitations": [
+        "Geprüft ist die Folge-Logik über den Selbsttest (Terminanlage, Brieffreigabe, Wiederholung, Antwortwechsel). Die Migration lief gegen keine Datenbank; echter Mail-/Matrix-Versand und Klicks in der Oberfläche sind nicht ausgeführt."
+      ],
+      "dependsOn": [
+        "decisions.vote",
+        "decisions.email"
+      ]
+    },
+    {
+      "id": "decisions.typed-references",
+      "subarea": "Verknüpfungen",
+      "name": "Typisierte Verknüpfungen zu Briefen und Terminen",
+      "description": "Ersetzt die Textmarker in Entscheidungsbeschreibungen durch typisierte Spalten: task_decisions.letter_id verweist auf den freizugebenden Brief, appointment_request_title/start/location/requester/target_user und appointment_id beschreiben die Terminanfrage, appointments.task_decision_id verweist zurück. Fremdschlüssel, Unique-Index und Trigger-Guards prüfen den Mandanten bei jedem Schreibzugriff; die Folgeaktionslogik und die Meine-Arbeit-Sicht lesen nur noch diese Spalten. Der Altbestand wird aus den bisherigen Markern übernommen und die Markerzeilen werden entfernt.",
+      "category": "fachlich",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "ui",
+      "coverage": "selftest",
+      "testResult": "nicht-ausgefuehrt",
+      "evidence": [
+        "supabase/migrations/20261201230000_decision_typed_references.sql",
+        "src/hooks/useAppointmentRequest.ts",
+        "src/utils/letterWorkflowActions.ts",
+        "docs/decision-typed-references.md"
+      ],
+      "rpcs": [
+        "decision_typed_references_selftest",
+        "get_my_work_decisions",
+        "decision_letter_follow_up",
+        "decision_appointment_follow_up",
+        "decision_try_uuid",
+        "decision_try_timestamptz"
+      ],
+      "tables": [
+        "task_decisions",
+        "appointments",
+        "letters"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter"
+      ],
+      "scenarios": [
+        "decision-lifecycle"
+      ],
+      "docs": [
+        "docs/decision-typed-references.md"
+      ],
+      "limitations": [],
+      "dependsOn": []
+    },
+    {
+      "id": "decisions.edit-transaction",
+      "subarea": "Bearbeiten",
+      "name": "Entscheidung bearbeiten mit Teilnehmerverwaltung als Transaktion",
+      "description": "Bearbeitet Kopfdaten (Titel, Beschreibung, Antwortfrist, Sichtbarkeit) und die Teilnehmerliste in einem Datenbankaufruf. edit_decision sperrt die Entscheidung, prüft Mandant und Bearbeitungsrecht (Ersteller oder Büroleitung), validiert Titel, Frist und Sichtbarkeit und wendet den Teilnehmer-Diff an; jeder Fehler rollt alle Änderungen zurück. Neue Teilnehmende müssen aktive Mitglieder des Büros sein. Bereits abgegebene Stimmen sind bindend: Wer abgestimmt hat, kann weder über die Bearbeitung noch einzeln entfernt werden, und ein Trigger guard_decision_participant_removal sichert die Regel gegen direkte DELETEs ab. add_decision_participants und remove_decision_participant sind die einzigen weiteren Teilnehmerpfade.",
+      "category": "fachlich",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "ui",
+      "coverage": "selftest",
+      "testResult": "nicht-ausgefuehrt",
+      "evidence": [
+        "supabase/migrations/20261202090000_decision_edit_transaction.sql",
+        "src/components/task-decisions/DecisionEditDialog.tsx",
+        "src/components/my-work/decisions/hooks/useDecisionActions.ts",
+        "docs/decision-edit-transaction.md"
+      ],
+      "rpcs": [
+        "edit_decision",
+        "edit_decision_selftest",
+        "add_decision_participants",
+        "remove_decision_participant",
+        "decision_editable_for_actor"
+      ],
+      "tables": [
+        "task_decisions",
+        "task_decision_participants",
+        "task_decision_responses"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter"
+      ],
+      "scenarios": [
+        "decision-lifecycle"
+      ],
+      "docs": [
+        "docs/decision-edit-transaction.md"
+      ],
+      "limitations": [],
+      "dependsOn": [
+        "decisions.server-rules",
+        "decisions.vote"
+      ]
+    },
+    {
+      "id": "decisions.server-rules",
+      "subarea": "Regeln",
+      "name": "Serverseitige Entscheidungsregeln",
+      "description": "Prüft Fristen, zulässige Statusübergänge und die Stabilität der Antwortoptionen in der Datenbank. Stimmen nach Ablauf von response_deadline lehnt decision_response_record für alle Kanäle ab; Statuswechsel laufen ausschließlich über set_decision_status (Ersteller oder Büroleitung, feste Übergangstabelle, Archivierungsfelder), die derselbe Trigger auch bei direkten UPDATEs durchsetzt; response_options sind gesperrt, sobald jemand geantwortet hat.",
+      "category": "fachlich",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "ui",
+      "coverage": "selftest",
+      "testResult": "nicht-ausgefuehrt",
+      "evidence": [
+        "supabase/migrations/20261201200000_decision_server_side_rules.sql",
+        "src/components/task-decisions/TaskDecisionDetails.tsx",
+        "src/components/task-decisions/TaskDecisionStatus.tsx",
+        "src/components/task-decisions/hooks/useDecisionActions.ts",
+        "src/components/my-work/decisions/hooks/useDecisionActions.ts",
+        "src/hooks/useDeadlineActions.ts",
+        "src/pages/DecisionResponse.tsx"
+      ],
+      "rpcs": [
+        "set_decision_status",
+        "decision_status_transition_allowed",
+        "decision_response_record",
+        "guard_decision_status_transition",
+        "guard_decision_response_options",
+        "decision_server_rules_selftest"
+      ],
+      "tables": [
+        "task_decisions",
+        "task_decision_responses",
+        "task_decision_participants"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter"
+      ],
+      "scenarios": [
+        "decision-lifecycle"
+      ],
+      "docs": [
+        "docs/decision-server-rules.md"
+      ],
+      "limitations": [
+        "Geprüft ist die Regel-Logik über den Selbsttest (Frist über beide Eintrittspunkte, Fristverlängerung, Optionensperre, Statusübergänge, Berechtigung). Die Migration lief gegen keine Datenbank, und Klicks in der Oberfläche sind nicht ausgeführt."
+      ],
+      "dependsOn": [
+        "decisions.vote",
+        "decisions.archive"
+      ]
     },
     {
       "id": "decisions.withdraw-vote",
@@ -182,7 +413,9 @@
         "bueroleitung",
         "mitarbeiter"
       ],
-      "dependsOn": ["decisions.vote"],
+      "dependsOn": [
+        "decisions.vote"
+      ],
       "scenarios": [
         "decision-lifecycle",
         "task-lifecycle"
@@ -220,7 +453,9 @@
       "rpcs": [
         "check_archive_after_creator_response"
       ],
-      "dependsOn": ["decisions.vote"],
+      "dependsOn": [
+        "decisions.vote"
+      ],
       "scenarios": [
         "decision-lifecycle"
       ]
@@ -229,7 +464,7 @@
       "id": "decisions.comments",
       "subarea": "Abstimmung",
       "name": "Kommentare und Reaktionen",
-      "description": "Ermöglicht Kommentare zu Entscheidungen, Antworten auf Kommentare und Emoji-Reaktionen. Kommentar- und Reaktionsmeldungen entstehen per Trigger im Mandanten der Entscheidung; eine direkte Antwort meldet sich gezielt beim Elternautor statt als allgemeine Kommentarmeldung. Je Empfänger, Kommentar und Emoji höchstens eine Reaktionsmeldung in fünf Minuten, und Meldungsfehler rollen den Kommentar nicht zurück. Offene Rückfragen (Antworttyp „Rückfrage“ ohne Erstellerantwort) und Erwähnungen in Kommentaren, die ausdrücklich eine Frage stellen und noch unbeantwortet sind, erscheinen je Entscheidung einmal in „Heute zuerst“ – gesucht in allen für mich sichtbaren, nicht archivierten Entscheidungen, auch bereits beantworteten; reine Erwähnungen und ungelesene Meldungen werden nicht zur Aufgabe.",
+      "description": "Ermöglicht Kommentare zu Entscheidungen, Antworten auf Kommentare und Emoji-Reaktionen. Ersteller-Antworten auf Antworten und Rückfragen im Antwort-Thread laufen ausschließlich über set_decision_creator_response (nur der Ersteller) und reply_to_decision_response (Teilnehmende, eigene Rückfrage); die Oberflächen schreiben die Antworttabelle nicht mehr direkt. Kommentar- und Reaktionsmeldungen entstehen per Trigger im Mandanten der Entscheidung; eine direkte Antwort meldet sich gezielt beim Elternautor statt als allgemeine Kommentarmeldung. Je Empfänger, Kommentar und Emoji höchstens eine Reaktionsmeldung in fünf Minuten, und Meldungsfehler rollen den Kommentar nicht zurück. Offene Rückfragen (Antworttyp „Rückfrage“ ohne Erstellerantwort) und Erwähnungen in Kommentaren, die ausdrücklich eine Frage stellen und noch unbeantwortet sind, erscheinen je Entscheidung einmal in „Heute zuerst“ – gesucht in allen für mich sichtbaren, nicht archivierten Entscheidungen, auch bereits beantworteten; reine Erwähnungen und ungelesene Meldungen werden nicht zur Aufgabe.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -240,20 +475,33 @@
         "src/features/decisions/todayQuestions.ts",
         "src/features/decisions/todayQuestions.test.ts",
         "src/components/shared/DecisionResponseSummary.tsx",
+        "src/components/task-decisions/TaskDecisionDetails.tsx",
+        "src/components/task-decisions/DecisionSidebar.tsx",
+        "src/components/my-work/decisions/MyWorkDecisionSidebar.tsx",
         "supabase/legacy/migrations/20261128210000_decision_notification_tenant.sql",
         "supabase/legacy/migrations/20261128213000_decision_notification_trigger_safety.sql",
-        "supabase/legacy/migrations/20261128217000_decision_lifecycle_notifications.sql"
+        "supabase/legacy/migrations/20261128217000_decision_lifecycle_notifications.sql",
+        "supabase/migrations/20261201180000_decision_response_discussion_write_path.sql"
       ],
       "components": [
-        "src/components/shared/DecisionResponseSummary.tsx"
+        "src/components/shared/DecisionResponseSummary.tsx",
+        "src/components/task-decisions/TaskDecisionDetails.tsx",
+        "src/components/task-decisions/DecisionSidebar.tsx",
+        "src/components/my-work/decisions/MyWorkDecisionSidebar.tsx"
       ],
       "hooks": [
         "src/hooks/useDecisionComments.ts",
         "src/components/my-work/useTodayPriorityQuestionMentions.ts"
       ],
+      "rpcs": [
+        "set_decision_creator_response",
+        "reply_to_decision_response",
+        "decision_discussion_write_path_selftest"
+      ],
       "tables": [
         "task_decision_comments",
-        "task_decision_comment_reactions"
+        "task_decision_comment_reactions",
+        "task_decision_responses"
       ],
       "roles": [
         "abgeordneter",
@@ -265,7 +513,9 @@
         "docs/emoji-reactions-dod-v1.md",
         "docs/decision-notifications.md"
       ],
-      "dependsOn": ["decisions.create"],
+      "dependsOn": [
+        "decisions.create"
+      ],
       "scenarios": [
         "decision-lifecycle"
       ],
@@ -273,7 +523,7 @@
         "src/features/decisions/todayQuestions.test.ts"
       ],
       "limitations": [
-        "Geprüft sind Anlegen, Antwort, Reaktion samt Emoji-Allowlist, Entfernen, die Fünf-Minuten-Sperre samt Ablauf und der Ausschluss von Nicht-Mitgliedern. Das Bearbeiten eigener Kommentare und die Sichtbarkeitsgrenze für Nicht-Beteiligte haben keinen Schritt."
+        "Geprüft sind Anlegen, Antwort, Reaktion samt Emoji-Allowlist, Entfernen, die Fünf-Minuten-Sperre samt Ablauf, der Ausschluss von Nicht-Mitgliedern sowie Ersteller-Antwort und Rückfragen über den serverseitigen Antwortweg. Das Bearbeiten eigener Kommentare und die Sichtbarkeitsgrenze für Nicht-Beteiligte haben keinen Schritt; die Oberflächenklicks selbst sind nicht ausgeführt."
       ]
     },
     {
@@ -306,7 +556,9 @@
         "bueroleitung",
         "mitarbeiter"
       ],
-      "dependsOn": ["decisions.comments"],
+      "dependsOn": [
+        "decisions.comments"
+      ],
       "scenarios": [
         "decision-lifecycle"
       ],
@@ -354,7 +606,9 @@
         "bueroleitung",
         "mitarbeiter"
       ],
-      "dependsOn": ["decisions.notification-digest"],
+      "dependsOn": [
+        "decisions.notification-digest"
+      ],
       "scenarios": [
         "decision-lifecycle"
       ],
@@ -396,7 +650,9 @@
         "bueroleitung",
         "mitarbeiter"
       ],
-      "dependsOn": ["decisions.notification-digest"],
+      "dependsOn": [
+        "decisions.notification-digest"
+      ],
       "scenarios": [
         "decision-lifecycle"
       ],
@@ -514,7 +770,9 @@
         "bueroleitung",
         "mitarbeiter"
       ],
-      "dependsOn": ["decisions.notification-digest"],
+      "dependsOn": [
+        "decisions.notification-digest"
+      ],
       "scenarios": [
         "decision-lifecycle"
       ],
@@ -564,7 +822,9 @@
         "bueroleitung",
         "mitarbeiter"
       ],
-      "dependsOn": ["decisions.deadline-reminders"],
+      "dependsOn": [
+        "decisions.deadline-reminders"
+      ],
       "scenarios": [
         "decision-lifecycle"
       ],
@@ -613,7 +873,9 @@
         "bueroleitung",
         "mitarbeiter"
       ],
-      "dependsOn": ["decisions.notification-digest"],
+      "dependsOn": [
+        "decisions.notification-digest"
+      ],
       "scenarios": [
         "decision-lifecycle"
       ],
@@ -658,7 +920,9 @@
         "bueroleitung",
         "mitarbeiter"
       ],
-      "dependsOn": ["decisions.notification-digest"],
+      "dependsOn": [
+        "decisions.notification-digest"
+      ],
       "scenarios": [
         "decision-lifecycle"
       ],
@@ -855,7 +1119,9 @@
         "bueroleitung",
         "mitarbeiter"
       ],
-      "dependsOn": ["decisions.vote"],
+      "dependsOn": [
+        "decisions.vote"
+      ],
       "scenarios": [
         "decision-lifecycle"
       ],
@@ -891,7 +1157,9 @@
         "bueroleitung",
         "mitarbeiter"
       ],
-      "dependsOn": ["decisions.create"],
+      "dependsOn": [
+        "decisions.create"
+      ],
       "scenarios": [
         "decision-lifecycle"
       ],
@@ -955,7 +1223,9 @@
         "bueroleitung",
         "mitarbeiter"
       ],
-      "dependsOn": ["decisions.create"],
+      "dependsOn": [
+        "decisions.create"
+      ],
       "scenarios": [
         "decision-lifecycle"
       ],
@@ -980,7 +1250,9 @@
         "supabase/functions/auto-archive-decisions/index.ts",
         "src/components/administration/DecisionArchiveSettings.tsx"
       ],
-      "routes": ["/settings?tab=sicherheit"],
+      "routes": [
+        "/settings?tab=sicherheit"
+      ],
       "components": [
         "src/components/administration/DecisionArchiveSettings.tsx"
       ],
@@ -1003,13 +1275,15 @@
       "reviewPoints": [
         "Der Cron-Lauf wurde hier nicht ausgeführt; der Nachweis ist die Funktion plus Einstellungsdialog."
       ],
-      "dependsOn": ["decisions.vote"]
+      "dependsOn": [
+        "decisions.vote"
+      ]
     },
     {
       "id": "decisions.email",
       "subarea": "Benachrichtigung",
       "name": "Entscheidungs-E-Mails",
-      "description": "Versendet Einladungs- und Erinnerungs-E-Mails zu Entscheidungen auf Basis konfigurierbarer Vorlagen.",
+      "description": "Versendet Einladungs- und Erinnerungs-E-Mails zu Entscheidungen auf Basis konfigurierbarer Vorlagen. Antwortlinks wählen eine Option nur vor; sie stimmen beim Öffnen nicht ab, sondern führen zur Antwortseite mit Bestätigung.",
       "category": "integration",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
@@ -1031,23 +1305,83 @@
         "bueroleitung",
         "mitarbeiter"
       ],
-      "dependsOn": ["decisions.create", "integration.email"]
+      "dependsOn": [
+        "decisions.create",
+        "integration.email"
+      ]
+    },
+    {
+      "id": "decisions.token-security",
+      "subarea": "Einladungen",
+      "name": "Antwortlinks absichern",
+      "description": "Prüft den Teilnehmer-Token der E-Mail- und Matrix-Antwort serverseitig: begrenzte Laufzeit (Standard 30 Tage), Widerruf und Neuaustellung durch Ersteller oder Büroleitung, Sperre nach zehn Fehlversuchen und Prüfung der aktuellen Büromitgliedschaft bei jedem Zugriff. Alle Fehlerfälle melden denselben Text; die Antwortseite liest Entscheidung und Optionen nur noch über die token-geprüfte Funktion.",
+      "category": "fachlich",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "ui",
+      "coverage": "selftest",
+      "testResult": "nicht-ausgefuehrt",
+      "evidence": [
+        "supabase/migrations/20261201190000_decision_participant_token_security.sql",
+        "src/pages/DecisionResponse.tsx",
+        "supabase/functions/send-decision-email/index.ts",
+        "supabase/functions/process-decision-response/index.ts",
+        "supabase/functions/matrix-decision-handler/index.ts"
+      ],
+      "rpcs": [
+        "get_decision_response_invitation",
+        "revoke_decision_participant_token",
+        "issue_decision_participant_token",
+        "ensure_decision_participant_token",
+        "decision_participant_token_state",
+        "decision_token_security_selftest",
+        "decision_participant_id_for_token",
+        "decision_participant_token_lifetime",
+        "decision_token_invalid_payload",
+        "decision_token_register_failure",
+        "decision_token_register_success"
+      ],
+      "tables": [
+        "task_decision_participants",
+        "task_decisions"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter"
+      ],
+      "scenarios": [
+        "decision-lifecycle"
+      ],
+      "docs": [
+        "docs/decision-token-security.md"
+      ],
+      "limitations": [
+        "Geprüft ist die Token-Logik über den Selbsttest (Ablauf, Widerruf, Neuaustellung, Sperre, Mitgliedschaft, gleicher Fehlertext). Ein echter Mailversand und Klicks in der Oberfläche sind nicht ausgeführt."
+      ],
+      "dependsOn": [
+        "decisions.email",
+        "decisions.participants"
+      ]
     },
     {
       "id": "decisions.matrix",
       "subarea": "Integration",
       "name": "Entscheidungen über Matrix beantworten",
-      "description": "Nimmt Antworten über einen Matrix-Handler entgegen und protokolliert die Zustellung im Matrix-Verlauf.",
+      "description": "Nimmt Antworten über einen Matrix-Handler entgegen, schreibt sie über denselben serverseitigen Abstimmungsweg wie Detailansicht und E-Mail-Link und protokolliert die Zustellung im Matrix-Verlauf.",
       "category": "integration",
       "implementationStatus": "implementiert",
       "integrationStatus": "system",
       "coverage": "keine",
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
-        "supabase/functions/matrix-decision-handler/index.ts"
+        "supabase/functions/matrix-decision-handler/index.ts",
+        "supabase/migrations/20261201170000_decision_single_vote_write_path.sql"
       ],
       "edgeFunctions": [
         "matrix-decision-handler"
+      ],
+      "rpcs": [
+        "respond_to_decision_with_token"
       ],
       "tables": [
         "decision_matrix_messages",
@@ -1057,13 +1391,18 @@
         "system",
         "abgeordneter"
       ],
+      "docs": [
+        "docs/decision-vote-write-path.md"
+      ],
       "limitations": [
         "Der Handler ist öffentlich erreichbar und benötigt einen eigenen Signatur-/Secret-Schutz; die Härtung ist offen."
       ],
       "reviewPoints": [
         "Sicherheitsklassifikation public-webhook; zusätzlicher Schutz im Code nicht nachgewiesen."
       ],
-      "dependsOn": ["decisions.vote"]
+      "dependsOn": [
+        "decisions.vote"
+      ]
     }
   ]
 }

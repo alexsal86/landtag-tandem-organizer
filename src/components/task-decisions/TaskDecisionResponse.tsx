@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef } from "react";
 import { debugConsole } from '@/utils/debugConsole';
-import { APPOINTMENT_REQUEST_DEFAULT_DURATION_MINUTES } from '@/features/appointments/requestMarkers';
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
@@ -14,7 +13,6 @@ import { RichTextDisplay } from "@/components/ui/RichTextDisplay";
 import { ResponseOption, getColorClasses, getDefaultOptions } from "@/lib/decisionTemplates";
 import { notify } from "@/lib/notify";
 import { getDecisionRecommendationStyle } from "./recommendationStyle";
-import { letterApprovalLetterId } from '@/features/publishing/todaySteps';
 
 interface ResponseSubmitMeta {
   responseType: string;
@@ -175,190 +173,28 @@ export const TaskDecisionResponse = ({
   const handleResponse = async (responseType: string, comment?: string) => {
     setIsLoading(true);
     try {
-      const { data: existingResponse, error: checkError } = await supabase
-        .from('task_decision_responses')
-        .select('id')
-        .eq('participant_id', participantId)
-        .eq('decision_id', decisionId)
-        .is('parent_response_id', null)
-        .maybeSingle();
+      // Abstimmungen laufen ausschließlich über respond_to_decision: Status,
+      // Antwortoptionen, Kommentarpflicht, Teilnahme und Ersteller-Sperre prüft
+      // die Datenbank, und eine bestehende Antwort wird dort aktualisiert statt
+      // dupliziert. Abschluss- und Kommentar-Meldungen entstehen per Trigger.
+      const trimmedComment = comment?.trim();
+      const { error } = await supabase.rpc('respond_to_decision', {
+        _decision_id: decisionId,
+        _response_type: responseType,
+        _comment: trimmedComment ? trimmedComment : undefined,
+      });
 
-      if (checkError) {
-        debugConsole.error('Error checking existing response:', checkError);
-        throw new Error('Antwort konnte nicht überprüft werden');
+      if (error) {
+        debugConsole.error('Error submitting response:', error);
+        throw new Error(error.message || 'Antwort konnte nicht gespeichert werden.');
       }
-
-      if (existingResponse) {
-        const { error } = await supabase
-          .from('task_decision_responses')
-          .update({
-            response_type: responseType,
-            comment: comment || null,
-            updated_at: new Date().toISOString()
-          })
-          .eq('id', existingResponse.id);
-
-        if (error) {
-          debugConsole.error('Error updating response:', error);
-          throw new Error('Antwort konnte nicht aktualisiert werden');
-        }
-      } else {
-        const { error } = await supabase
-          .from('task_decision_responses')
-          .insert([{
-            decision_id: decisionId,
-            participant_id: participantId,
-            response_type: responseType,
-            comment: comment || null,
-          }]);
-
-        if (error) {
-          debugConsole.error('Error inserting response:', error);
-          throw new Error('Antwort konnte nicht gespeichert werden');
-        }
-      }
-
-      // Abschluss- und Kommentar-Meldungen entstehen per Trigger auf
-      // task_decision_responses im Mandanten der Entscheidung.
 
       // Nur die Anfrage-Meldung dieser Entscheidung als gelesen markieren.
       await supabase.rpc('mark_decision_request_notifications_read', { _decision_id: decisionId });
 
-      // Auto-create appointment when approving a Terminanfrage
-      if (responseType === 'yes') {
-        try {
-          const { data: decisionData } = await supabase
-            .from('task_decisions')
-            .select('title, description, created_by')
-            .eq('id', decisionId)
-            .single();
-
-          if (decisionData?.title?.startsWith('Terminanfrage:')) {
-            const desc = decisionData.description || '';
-            const extractMarker = (marker: string): string | null => {
-              const line = desc.split('\n').find((l: string) => l.startsWith(marker));
-              return line ? line.slice(marker.length).trim() || null : null;
-            };
-
-            const appointmentTitle = extractMarker('appointment_request_title:')
-              || decisionData.title.replace(/^Terminanfrage:\s*/i, '');
-            const appointmentStart = extractMarker('appointment_request_start:');
-            const appointmentLocation = extractMarker('appointment_request_location:');
-            const existingAppointmentId = extractMarker('appointment_request_appointment_id:');
-
-            if (!existingAppointmentId && appointmentStart) {
-              const currentUser = (await supabase.auth.getUser()).data.user;
-              if (currentUser) {
-                const { data: tenantData } = await supabase
-                  .from('user_tenant_memberships')
-                  .select('tenant_id')
-                  .eq('user_id', currentUser.id)
-                  .eq('is_active', true)
-                  .limit(1)
-                  .single();
-
-                if (tenantData) {
-                  const startDate = new Date(appointmentStart);
-                  const endDate = new Date(startDate.getTime() + APPOINTMENT_REQUEST_DEFAULT_DURATION_MINUTES * 60 * 1000);
-
-                  const { data: createdApt } = await supabase
-                    .from('appointments')
-                    .insert([{
-                      title: appointmentTitle,
-                      description: `Automatisch aus Terminanfrage erstellt.\nappointment_request_decision_id:${decisionId}`,
-                      location: appointmentLocation,
-                      start_time: startDate.toISOString(),
-                      end_time: endDate.toISOString(),
-                      user_id: currentUser.id,
-                      tenant_id: tenantData.tenant_id,
-                      is_all_day: false,
-                    }])
-                    .select('id')
-                    .single();
-
-                  if (createdApt?.id) {
-                    // Link appointment back to decision
-                    const nextDescription = [
-                      desc,
-                      `appointment_request_appointment_id:${createdApt.id}`,
-                    ].join('\n');
-
-                    await supabase
-                      .from('task_decisions')
-                      .update({ description: nextDescription })
-                      .eq('id', decisionId);
-                  }
-                }
-              }
-            }
-          }
-        } catch (appointmentError) {
-          debugConsole.error('Error auto-creating appointment from Terminanfrage:', appointmentError);
-        }
-      }
-
-      // Auto-update letter status when responding to a Brief freigeben decision
-      try {
-        // Explizite Spalten statt select('*'); letter_id fehlt noch in den
-        // generierten Typen, deshalb der lokale Vertrag.
-        const decisionQuery = supabase.from('task_decisions') as unknown as {
-          select: (columns: string) => {
-            eq: (column: string, value: string) => {
-              single: () => Promise<{ data: {
-                title: string; description: string | null; created_by: string;
-                tenant_id: string | null; letter_id: string | null;
-              } | null }>;
-            };
-          };
-        };
-        const { data: decisionRow } = await decisionQuery
-          .select('title, description, created_by, tenant_id, letter_id')
-          .eq('id', decisionId)
-          .single();
-
-        // Der Briefbezug steht als stabile Spalte an der Entscheidung; der alte
-        // Marker bleibt nur als Rückfall für noch nicht nachgezogene Datensätze.
-        const letterId = decisionRow?.letter_id ?? letterApprovalLetterId(decisionRow?.description);
-
-        if (letterId && decisionRow) {
-          const currentUser = (await supabase.auth.getUser()).data.user;
-
-          if (responseType === 'approve') {
-            // Freigabe, Benachrichtigung und Versandaufgabe laufen in einem
-            // serverseitigen, idempotenten Schritt. Die Antwort selbst ist oben
-            // bereits gespeichert und wird dort geprüft.
-            const callRecordApproval = (supabase.rpc as unknown as (
-              fn: string,
-              args?: Record<string, unknown>,
-            ) => Promise<{ data: unknown; error: { message?: string } | null }>).bind(supabase);
-            const { error: approvalError } = await callRecordApproval('record_letter_approval', { _decision_id: decisionId });
-            if (approvalError) {
-              debugConsole.error('Error recording letter approval:', approvalError);
-              notify.error('Brief konnte nicht freigegeben werden', {
-                description: approvalError.message || 'Serverseitige Freigabe fehlgeschlagen.',
-              });
-            }
-          } else if (responseType === 'reject') {
-            // Rückgabe und Benachrichtigung laufen serverseitig über das RPC mit
-            // Rollenprüfung; die Begründung wird direkt am Brief gespeichert.
-            const { returnLetterForRevision } = await import('@/services/letterWorkflow');
-            await returnLetterForRevision({
-              letterId,
-              from: 'pending_approval',
-              userId: currentUser?.id || '',
-              reason: comment?.trim() || 'Zurückgewiesen ohne Begründung.',
-            });
-
-            if (decisionRow.tenant_id) {
-              const { createLetterRevisionTask } = await import('@/utils/letterWorkflowActions');
-              const letterTitle = decisionRow.title.replace(/^Brief freigeben:\s*/i, '');
-              await createLetterRevisionTask(letterTitle, comment || '', decisionRow.created_by, currentUser?.id || '', decisionRow.tenant_id);
-            }
-          }
-        }
-      } catch (letterError) {
-        debugConsole.error('Error auto-updating letter status from decision:', letterError);
-      }
+      // Brief- und Terminfolgen (Freigabe, Rückgabe, Terminanlage) wendet die
+      // Datenbank nach dem Speichern der Antwort selbst an – für alle Kanäle
+      // gleich und idempotent. Hier bleibt nur die Meldung an die Oberfläche.
 
       notify.success("Erfolgreich", {
         description: "Ihre Antwort wurde gespeichert."

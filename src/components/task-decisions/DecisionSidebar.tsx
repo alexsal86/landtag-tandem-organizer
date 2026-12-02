@@ -100,10 +100,12 @@ export function DecisionSidebar({
     setIsLoading(true);
     
     try {
-      const { error } = await supabase
-        .from('task_decision_responses')
-        .update({ creator_response: responseText.trim() })
-        .eq('id', responseId);
+      // Antworten des Erstellers prüft und schreibt serverseitig nur
+      // set_decision_creator_response; Rollen- und Mandantenprüfung liegen dort.
+      const { error } = await supabase.rpc('set_decision_creator_response', {
+        _response_id: responseId,
+        _response: responseText.trim(),
+      });
 
       if (error) throw error;
       

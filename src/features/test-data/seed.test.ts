@@ -406,7 +406,8 @@ describe("Testdaten-Seeds und Aufräumen", () => {
     const decision = fake.rows("task_decisions")
       .find((row) => row.title === `Brief freigeben: ${DEMO_PREFIX}Antwort an die Bürgerinitiative`)!;
     expect(decision.created_by).toBe(USER);
-    expect(decision.description).toContain(`letter_approval_letter_id:${letter.id}`);
+    expect(decision.letter_id).toBe(letter.id);
+    expect(decision.description).not.toContain("letter_approval_letter_id:");
     // Der Abgeordnete ist Teilnehmer ohne Antwort – Grundlage für „Beim Abgeordneten“.
     const participant = fake.rows("task_decision_participants").find((row) => row.decision_id === decision.id)!;
     expect(participant.user_id).toBe("deputy-1");

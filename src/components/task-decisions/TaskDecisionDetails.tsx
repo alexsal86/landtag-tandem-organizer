@@ -287,10 +287,11 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
 
     setIsLoading(true);
     try {
-      const { error } = await supabase
-        .from('task_decision_responses')
-        .update({ creator_response: responseText })
-        .eq('id', responseId);
+      // Nur der Ersteller darf hier antworten; die Prüfung liegt serverseitig.
+      const { error } = await supabase.rpc('set_decision_creator_response', {
+        _response_id: responseId,
+        _response: responseText.trim(),
+      });
 
       if (error) throw error;
 
@@ -310,21 +311,16 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
     }
   };
 
-  // Participant replying to a creator_response (creates a new response with parent_response_id)
-  const sendParticipantReply = async (parentResponseId: string, participantId: string) => {
-    if (!replyText.trim() || !currentUserId || !decisionId) return;
+  // Participant replying to a creator_response (server creates the threaded reply)
+  const sendParticipantReply = async (parentResponseId: string) => {
+    if (!replyText.trim() || !currentUserId) return;
     
     setIsLoading(true);
     try {
-      const { error } = await supabase
-        .from('task_decision_responses')
-        .insert([{
-          decision_id: decisionId,
-          participant_id: participantId,
-          response_type: 'question',
-          comment: replyText.trim(),
-          parent_response_id: parentResponseId,
-        }]);
+      const { error } = await supabase.rpc('reply_to_decision_response', {
+        _response_id: parentResponseId,
+        _comment: replyText.trim(),
+      });
 
       if (error) throw error;
 
@@ -443,14 +439,12 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
 
     setIsLoading(true);
     try {
-      const { error } = await supabase
-        .from('task_decisions')
-        .update({
-          status: 'archived',
-          archived_at: new Date().toISOString(),
-          archived_by: currentUserId,
-        })
-        .eq('id', decision.id);
+      // Statuswechsel prüft die Datenbank (Ersteller/Büroleitung, zulässiger
+      // Übergang) und setzt die Archivierungsfelder selbst.
+      const { error } = await supabase.rpc('set_decision_status', {
+        _decision_id: decision.id,
+        _status: 'archived',
+      });
 
       if (error) throw error;
 
@@ -556,7 +550,7 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
   };
 
 
-  const renderResponseThread = (thread: ResponseThread, participantId: string, depth: number): React.ReactNode => {
+  const renderResponseThread = (thread: ResponseThread, depth: number): React.ReactNode => {
     return (
       <div
         key={thread.id}
@@ -629,7 +623,7 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
                 <div className="flex gap-2">
                   <Button
                     size="sm"
-                    onClick={() => sendParticipantReply(thread.id, participantId)}
+                    onClick={() => sendParticipantReply(thread.id)}
                     disabled={isLoading || !replyText.trim()}
                   >
                     <Send className="h-3 w-3 mr-1" />Senden
@@ -674,7 +668,7 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
         {/* Nested replies */}
         {thread.replies && thread.replies.length > 0 && (
           <div className="space-y-2">
-            {thread.replies.map(reply => renderResponseThread(reply, participantId, depth + 1))}
+            {thread.replies.map(reply => renderResponseThread(reply, depth + 1))}
           </div>
         )}
       </div>
@@ -941,7 +935,7 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
                       {/* Render threaded conversation */}
                       {participantThreads.map(thread => (
                         <div key={thread.id} className="space-y-2">
-                          {renderResponseThread(thread, participant.id, 0)}
+                          {renderResponseThread(thread, 0)}
                         </div>
                       ))}
                       

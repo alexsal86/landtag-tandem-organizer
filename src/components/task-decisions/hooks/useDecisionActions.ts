@@ -5,24 +5,6 @@ import { supabase } from "@/integrations/supabase/client";
 import type { DecisionRequest } from "../utils/decisionOverview";
 import { notify } from "@/lib/notify";
 
-type FollowupSourceResponseRow = {
-  decision_id: string;
-  participant_id: string;
-};
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
-
-const hasOwnProperty = <TKey extends PropertyKey>(
-  value: object,
-  key: TKey,
-): value is Record<TKey, unknown> => Object.prototype.hasOwnProperty.call(value, key);
-
-const isFollowupSourceResponseRow = (value: unknown): value is FollowupSourceResponseRow => {
-  if (!isRecord(value)) return false;
-  return typeof value.decision_id === "string" && typeof value.participant_id === "string";
-};
-
 interface UseDecisionActionsOptions {
   user: User | null;
   currentTenant: { id: string } | null;
@@ -53,39 +35,17 @@ export function useDecisionActions({
     setIsLoading(true);
 
     try {
-      const actionError =
-        mode === "creator_response"
-          ? (
-              await supabase
-                .from("task_decision_responses")
-                .update({ creator_response: text.trim() })
-                .eq("id", responseId)
-            ).error
-          : await supabase
-              .from("task_decision_responses")
-              .select("decision_id, participant_id")
-              .eq("id", responseId)
-              .maybeSingle()
-              .then(async ({ data, error }) => {
-                if (error) return error;
-                if (!isFollowupSourceResponseRow(data)) {
-                  return new Error("Ausgangsnachricht nicht gefunden.");
-                }
-
-                const { error: insertError } = await supabase
-                  .from("task_decision_responses")
-                  .insert([
-                    {
-                      decision_id: data.decision_id,
-                      participant_id: data.participant_id,
-                      response_type: "question",
-                      comment: text.trim(),
-                      parent_response_id: responseId,
-                    },
-                  ]);
-
-                return insertError;
-              });
+      // Ersteller-Antwort und Rückfrage laufen über die serverseitigen
+      // Antwortfunktionen; Rollen- und Teilnehmerprüfung liegen dort.
+      const { error: actionError } = mode === "creator_response"
+        ? await supabase.rpc("set_decision_creator_response", {
+            _response_id: responseId,
+            _response: text.trim(),
+          })
+        : await supabase.rpc("reply_to_decision_response", {
+            _response_id: responseId,
+            _comment: text.trim(),
+          });
 
       if (actionError) throw actionError;
 
@@ -121,14 +81,12 @@ export function useDecisionActions({
     }
 
     try {
-      const { error } = await supabase
-        .from("task_decisions")
-        .update({
-          status: "archived",
-          archived_at: new Date().toISOString(),
-          archived_by: user.id,
-        })
-        .eq("id", decisionId);
+      // Statuswechsel prüft die Datenbank (Ersteller/Büroleitung, zulässiger
+      // Übergang) und setzt die Archivierungsfelder selbst.
+      const { error } = await supabase.rpc("set_decision_status", {
+        _decision_id: decisionId,
+        _status: "archived",
+      });
 
       if (error) throw error;
 
@@ -165,10 +123,10 @@ export function useDecisionActions({
 
   const restoreDecision = async (decisionId: string) => {
     try {
-      const { error } = await supabase
-        .from("task_decisions")
-        .update({ status: "active", archived_at: null, archived_by: null })
-        .eq("id", decisionId);
+      const { error } = await supabase.rpc("set_decision_status", {
+        _decision_id: decisionId,
+        _status: "active",
+      });
 
       if (error) throw error;
 

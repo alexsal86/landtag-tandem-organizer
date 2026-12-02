@@ -391,8 +391,18 @@
       "area": "termine"
     },
     {
+      "id": "decisions.follow-ups",
+      "name": "Folgeaktionen für Aufgaben, Briefe und Termine",
+      "area": "entscheidungen"
+    },
+    {
       "id": "decisions.remind",
       "name": "Offene Entscheidungen anmahnen",
+      "area": "entscheidungen"
+    },
+    {
+      "id": "decisions.typed-references",
+      "name": "Typisierte Verknüpfungen zu Briefen und Terminen",
       "area": "entscheidungen"
     },
     {
@@ -1256,6 +1266,13 @@
     {
       "id": "decisions.email",
       "name": "Entscheidungs-E-Mails",
+      "area": "entscheidungen"
+    }
+  ],
+  "decision_follow_up_effects": [
+    {
+      "id": "decisions.follow-ups",
+      "name": "Folgeaktionen für Aufgaben, Briefe und Termine",
       "area": "entscheidungen"
     }
   ],
@@ -2816,8 +2833,18 @@
       "area": "vorgaenge"
     },
     {
+      "id": "decisions.follow-ups",
+      "name": "Folgeaktionen für Aufgaben, Briefe und Termine",
+      "area": "entscheidungen"
+    },
+    {
       "id": "decisions.remind",
       "name": "Offene Entscheidungen anmahnen",
+      "area": "entscheidungen"
+    },
+    {
+      "id": "decisions.typed-references",
+      "name": "Typisierte Verknüpfungen zu Briefen und Terminen",
       "area": "entscheidungen"
     },
     {
@@ -4150,6 +4177,11 @@
       "area": "entscheidungen"
     },
     {
+      "id": "decisions.edit-transaction",
+      "name": "Entscheidung bearbeiten mit Teilnehmerverwaltung als Transaktion",
+      "area": "entscheidungen"
+    },
+    {
       "id": "decisions.notification-metrics",
       "name": "Wirkung der Entscheidungs-Meldungen messen",
       "area": "entscheidungen"
@@ -4157,6 +4189,16 @@
     {
       "id": "decisions.participants",
       "name": "Teilnehmende und Antwort-Token verwalten",
+      "area": "entscheidungen"
+    },
+    {
+      "id": "decisions.server-rules",
+      "name": "Serverseitige Entscheidungsregeln",
+      "area": "entscheidungen"
+    },
+    {
+      "id": "decisions.token-security",
+      "name": "Antwortlinks absichern",
       "area": "entscheidungen"
     },
     {
@@ -4194,6 +4236,11 @@
       "area": "entscheidungen"
     },
     {
+      "id": "decisions.comments",
+      "name": "Kommentare und Reaktionen",
+      "area": "entscheidungen"
+    },
+    {
       "id": "decisions.creator-deadline-warnings",
       "name": "Fristwarnungen für den Ersteller",
       "area": "entscheidungen"
@@ -4201,6 +4248,16 @@
     {
       "id": "decisions.daily-digest",
       "name": "Optionaler Tagesüberblick",
+      "area": "entscheidungen"
+    },
+    {
+      "id": "decisions.edit-transaction",
+      "name": "Entscheidung bearbeiten mit Teilnehmerverwaltung als Transaktion",
+      "area": "entscheidungen"
+    },
+    {
+      "id": "decisions.follow-ups",
+      "name": "Folgeaktionen für Aufgaben, Briefe und Termine",
       "area": "entscheidungen"
     },
     {
@@ -4221,6 +4278,11 @@
     {
       "id": "decisions.result-summary",
       "name": "Aggregierte Antwortzahlen im Ergebnis",
+      "area": "entscheidungen"
+    },
+    {
+      "id": "decisions.server-rules",
+      "name": "Serverseitige Entscheidungsregeln",
       "area": "entscheidungen"
     },
     {
@@ -4295,6 +4357,16 @@
       "area": "entscheidungen"
     },
     {
+      "id": "decisions.edit-transaction",
+      "name": "Entscheidung bearbeiten mit Teilnehmerverwaltung als Transaktion",
+      "area": "entscheidungen"
+    },
+    {
+      "id": "decisions.follow-ups",
+      "name": "Folgeaktionen für Aufgaben, Briefe und Termine",
+      "area": "entscheidungen"
+    },
+    {
       "id": "decisions.inbox-hygiene",
       "name": "Inbox-Hygiene für Entscheidungs-Meldungen",
       "area": "entscheidungen"
@@ -4317,6 +4389,21 @@
     {
       "id": "decisions.result-summary",
       "name": "Aggregierte Antwortzahlen im Ergebnis",
+      "area": "entscheidungen"
+    },
+    {
+      "id": "decisions.server-rules",
+      "name": "Serverseitige Entscheidungsregeln",
+      "area": "entscheidungen"
+    },
+    {
+      "id": "decisions.token-security",
+      "name": "Antwortlinks absichern",
+      "area": "entscheidungen"
+    },
+    {
+      "id": "decisions.typed-references",
+      "name": "Typisierte Verknüpfungen zu Briefen und Terminen",
       "area": "entscheidungen"
     },
     {
@@ -4448,6 +4535,11 @@
       "id": "daily.briefing",
       "name": "Tagesbriefing und Tageszettel",
       "area": "termine"
+    },
+    {
+      "id": "decisions.follow-ups",
+      "name": "Folgeaktionen für Aufgaben, Briefe und Termine",
+      "area": "entscheidungen"
     },
     {
       "id": "decisions.remind",

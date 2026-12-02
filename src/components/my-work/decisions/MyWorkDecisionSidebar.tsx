@@ -115,45 +115,21 @@ export function MyWorkDecisionSidebar({
     setIsLoading(true);
     
     try {
-      if (mode === 'creator_response') {
-        const { error } = await supabase
-          .from('task_decision_responses')
-          .update({ creator_response: responseText.trim() })
-          .eq('id', responseId);
+      // Beide Wege laufen über serverseitige Funktionen: die Ersteller-Antwort
+      // prüft set_decision_creator_response, Rückfrage und deren Änderung
+      // prüft reply_to_decision_response (eigene Rückfrage, Teilnehmerrolle).
+      const request = mode === 'creator_response'
+        ? supabase.rpc('set_decision_creator_response', {
+            _response_id: responseId,
+            _response: responseText.trim(),
+          })
+        : supabase.rpc('reply_to_decision_response', {
+            _response_id: responseId,
+            _comment: responseText.trim(),
+          });
+      const { error } = await request;
 
-        if (error) throw error;
-      } else {
-        const { data: currentResponse, error: responseError } = await supabase
-          .from('task_decision_responses')
-          .select('id, decision_id, participant_id, parent_response_id')
-          .eq('id', responseId)
-          .maybeSingle();
-
-        if (responseError || !currentResponse) {
-          throw responseError || new Error('Ausgangsnachricht nicht gefunden.');
-        }
-
-        if (currentResponse.parent_response_id) {
-          const { error } = await supabase
-            .from('task_decision_responses')
-            .update({ comment: responseText.trim(), updated_at: new Date().toISOString() })
-            .eq('id', currentResponse.id);
-
-          if (error) throw error;
-        } else {
-          const { error } = await supabase
-            .from('task_decision_responses')
-            .insert([{
-              decision_id: currentResponse.decision_id,
-              participant_id: currentResponse.participant_id,
-              response_type: 'question',
-              comment: responseText.trim(),
-              parent_response_id: responseId,
-            }]);
-
-          if (error) throw error;
-        }
-      }
+      if (error) throw error;
       
       notify.success("Antwort gesendet");
       setResponseText("");

@@ -40,6 +40,13 @@ type RpcDecision = {
   id: string; title: string; description: string | null; response_deadline: string | null;
   status: string; created_at: string; created_by: string; visible_to_all: boolean;
   response_options: unknown; priority: number | null;
+  letter_id?: string | null;
+  appointment_id?: string | null;
+  appointment_request_title?: string | null;
+  appointment_request_start?: string | null;
+  appointment_request_location?: string | null;
+  appointment_request_requester?: string | null;
+  appointment_request_target_user?: string | null;
   participant_id: string | null; is_participant: boolean; is_creator: boolean; is_public: boolean;
   task_decision_attachments: DecisionAttachment[];
   task_decision_participants: Array<{
@@ -95,6 +102,13 @@ async function fetchMyWorkDecisions(userId: string): Promise<MyWorkDecision[]> {
       responseType: userParticipant?.task_decision_responses[0]?.response_type ?? null,
       visible_to_all: item.visible_to_all,
       priority: item.priority ?? 0,
+      letter_id: item.letter_id ?? null,
+      appointment_id: item.appointment_id ?? null,
+      appointment_request_title: item.appointment_request_title ?? null,
+      appointment_request_start: item.appointment_request_start ?? null,
+      appointment_request_location: item.appointment_request_location ?? null,
+      appointment_request_requester: item.appointment_request_requester ?? null,
+      appointment_request_target_user: item.appointment_request_target_user ?? null,
       ...attachmentInfo,
       response_options: Array.isArray(item.response_options) ? item.response_options as ResponseOption[] : undefined,
       topicIds: item.topic_ids ?? [],

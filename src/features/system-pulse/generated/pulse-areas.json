@@ -1731,6 +1731,8 @@
             "decisions.deadline-reminders",
             "decisions.delivery-preferences",
             "decisions.digest-items",
+            "decisions.edit-transaction",
+            "decisions.follow-ups",
             "decisions.inbox-hygiene",
             "decisions.notification-actions",
             "decisions.notification-digest",
@@ -1739,6 +1741,9 @@
             "decisions.participants",
             "decisions.remind",
             "decisions.result-summary",
+            "decisions.server-rules",
+            "decisions.token-security",
+            "decisions.typed-references",
             "decisions.vote",
             "decisions.withdraw-vote",
             "mywork.dashboard",
@@ -1858,6 +1863,34 @@
               "label": "Aus der Meldung abstimmen und Antwort aktualisieren"
             },
             {
+              "id": "single-vote-path",
+              "label": "Detailansicht und Link/Matrix schreiben dieselbe Antwortzeile"
+            },
+            {
+              "id": "discussion-write-path",
+              "label": "Ersteller-Antwort und Rückfragen laufen serverseitig"
+            },
+            {
+              "id": "email-vote-confirmation",
+              "label": "E-Mail-Link stimmt nie ohne Bestätigung ab"
+            },
+            {
+              "id": "token-security",
+              "label": "Antwortlinks laufen ab, sind widerrufbar und prüfen die Büromitgliedschaft"
+            },
+            {
+              "id": "server-rules",
+              "label": "Frist, Statusübergänge und Antwortoptionen prüft die Datenbank"
+            },
+            {
+              "id": "vote-idempotency",
+              "label": "Wiederholte Stimmen ändern nichts und erzeugen keine Duplikate"
+            },
+            {
+              "id": "follow-ups",
+              "label": "Brief- und Terminfolgen wendet die Datenbank für jeden Kanal an"
+            },
+            {
               "id": "digest",
               "label": "Meldungen werden gebündelt und nur der Digest wird gepusht"
             },
@@ -1904,6 +1937,14 @@
             {
               "id": "deputy-queue-handovers",
               "label": "Beim Abgeordneten: übergebene Vorgangsschritte und Gesprächsanfragen"
+            },
+            {
+              "id": "edit-transaction",
+              "label": "Bearbeiten als Transaktion: Teilnehmerwechsel und Votenschutz"
+            },
+            {
+              "id": "typed-references",
+              "label": "Typisierte Verknüpfungen: Brief- und Terminbezug ohne Textmarker"
             },
             {
               "id": "nudge-open-decision",
@@ -2297,6 +2338,7 @@
             "tasks"
           ],
           "features": [
+            "decisions.follow-ups",
             "letters.archive",
             "letters.attachments",
             "letters.collaboration",

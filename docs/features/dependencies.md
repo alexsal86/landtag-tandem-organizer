@@ -73,6 +73,12 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `letters.attachments` | `letters.create` |
 | `decisions.participants` | `decisions.create` |
 | `decisions.vote` | `decisions.participants` |
+| `decisions.follow-ups` | `decisions.vote` |
+| `decisions.follow-ups` | `decisions.email` |
+| `decisions.edit-transaction` | `decisions.server-rules` |
+| `decisions.edit-transaction` | `decisions.vote` |
+| `decisions.server-rules` | `decisions.vote` |
+| `decisions.server-rules` | `decisions.archive` |
 | `decisions.withdraw-vote` | `decisions.vote` |
 | `decisions.change-vote` | `decisions.vote` |
 | `decisions.comments` | `decisions.create` |
@@ -91,6 +97,8 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `decisions.archive` | `decisions.vote` |
 | `decisions.email` | `decisions.create` |
 | `decisions.email` | `integration.email` |
+| `decisions.token-security` | `decisions.email` |
+| `decisions.token-security` | `decisions.participants` |
 | `decisions.matrix` | `decisions.vote` |
 | `redaktion.planner` | `redaktion.themenspeicher` |
 | `redaktion.approval` | `redaktion.planner` |

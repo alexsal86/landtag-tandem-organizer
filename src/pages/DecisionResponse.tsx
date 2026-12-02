@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { useState, useEffect, useRef } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -7,6 +7,7 @@ import { CheckCircle, XCircle, Loader2, Check, X, MessageCircle, Circle, Star } 
 import { supabase } from "@/integrations/supabase/client";
 import SimpleRichTextEditor from "@/components/ui/SimpleRichTextEditor";
 import { ResponseOption, getColorClasses, getDefaultOptions } from "@/lib/decisionTemplates";
+import { resolveEmailVoteIntent } from "@/features/decisions/emailVoteIntent";
 import { debugConsole } from "@/utils/debugConsole";
 
 const getIcon = (iconName?: string, className = "h-4 w-4") => {
@@ -24,8 +25,27 @@ const getIcon = (iconName?: string, className = "h-4 w-4") => {
   }
 };
 
+// Die Edge Function nimmt nur bestätigte Antworten an. Der Header belegt, dass
+// die Antwort in der Ansicht bewusst bestätigt wurde; ein bloßer Linkaufruf
+// (auch durch einen Link-Scanner) sendet ihn nie.
+const CONFIRMATION_HEADER = { "x-decision-vote-confirmed": "true" };
+
+type DecisionInvitation = {
+  ok: boolean;
+  decision_id?: string;
+  decision_title?: string;
+  response_options?: unknown;
+  response_deadline?: string | null;
+  token_expires_at?: string;
+  participant_name?: string;
+  answered?: boolean;
+  response_type?: string;
+  message?: string;
+};
+
 export default function DecisionResponse() {
-  const { participantId } = useParams<{ participantId: string }>();
+  // Die Teilnehmer-ID bleibt Teil des Links, die Berechtigung ist aber allein
+  // der Token; die Datenbank prüft ihn samt Laufzeit und Mitgliedschaft.
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token');
   const initialResponse = searchParams.get('response');
@@ -36,6 +56,8 @@ export default function DecisionResponse() {
   const [error, setError] = useState<string | null>(null);
   const [comment, setComment] = useState("");
   const [selectedOption, setSelectedOption] = useState<ResponseOption | null>(null);
+  const [preselectedFromEmail, setPreselectedFromEmail] = useState(false);
+  const preselectionApplied = useRef(false);
   type DecisionResponseResult = {
     selectedOption: ResponseOption;
     participantName?: string;
@@ -45,59 +67,64 @@ export default function DecisionResponse() {
   };
   const [result, setResult] = useState<DecisionResponseResult | null>(null);
   const [responseOptions, setResponseOptions] = useState<ResponseOption[]>(getDefaultOptions());
+  const [invitation, setInvitation] = useState<DecisionInvitation | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
-    if (token && participantId) {
-      loadDecisionOptions();
+    if (token) {
+      loadInvitation();
     }
-  }, [token, participantId]);
+  }, [token]);
 
+  // Der Link aus der E-Mail wählt eine Option nur vor. Abgestimmt wird
+  // ausschließlich über den Knopf "Antwort verbindlich senden": Öffnen,
+  // Vorschau oder ein Link-Scanner lösen kein Votum aus.
   useEffect(() => {
-    if (!isLoadingOptions && initialResponse && token && participantId) {
-      const option = responseOptions.find(o => o.key === initialResponse);
-      if (option && !option.requires_comment) {
-        handleSubmit(option);
-      }
+    if (isLoadingOptions || preselectionApplied.current) return;
+    preselectionApplied.current = true;
+    const intent = resolveEmailVoteIntent(initialResponse, responseOptions);
+    if (intent.preselectedOption) {
+      setSelectedOption(intent.preselectedOption);
+      setPreselectedFromEmail(true);
     }
-  }, [isLoadingOptions, initialResponse, token, participantId, responseOptions]);
+  }, [isLoadingOptions, initialResponse, responseOptions]);
 
-  const loadDecisionOptions = async () => {
+  // Titel und Optionen liefert die Datenbank nur nach Prüfung von Laufzeit,
+  // Widerruf, Sperre und aktueller Büromitgliedschaft. Die Seite liest die
+  // Entscheidungstabellen nicht mehr direkt.
+  const loadInvitation = async () => {
     try {
-      // First get the decision_id from participant
-      const { data: participant, error: participantError } = await supabase
-        .from('task_decision_participants')
-        .select('decision_id')
-        .eq('id', participantId!)
-        .eq('token', token!)
-        .single();
+      const { data, error } = await supabase.rpc('get_decision_response_invitation', {
+        _token: token!,
+      });
+      const payload = (data ?? null) as DecisionInvitation | null;
 
-      if (participantError || !participant) {
-        debugConsole.error('Error loading participant:', participantError);
-        setIsLoadingOptions(false);
+      if (error || !payload || payload.ok !== true) {
+        if (error) debugConsole.error('Error loading invitation:', error);
+        setLoadFailed(true);
         return;
       }
 
-      // Then get the response options
-      const { data, error } = await supabase
-        .from('task_decisions')
-        .select('response_options')
-        .eq('id', participant.decision_id)
-        .single();
-
-      if (error) throw error;
-      if (data?.response_options && Array.isArray(data.response_options)) {
-        setResponseOptions(data.response_options as unknown as ResponseOption[]);
+      setInvitation(payload);
+      if (Array.isArray(payload.response_options) && payload.response_options.length > 0) {
+        setResponseOptions(payload.response_options as unknown as ResponseOption[]);
       }
     } catch (error) {
-      debugConsole.error('Error loading decision options:', error);
+      debugConsole.error('Error loading invitation:', error);
+      setLoadFailed(true);
     } finally {
       setIsLoadingOptions(false);
     }
   };
 
   const handleSubmit = async (option: ResponseOption) => {
-    if (!token || !participantId) {
+    if (!token) {
       setError("Ungültiger Link");
+      return;
+    }
+
+    if (invitation?.response_deadline && Date.parse(invitation.response_deadline) < Date.now()) {
+      setError("Die Antwortfrist dieser Entscheidung ist abgelaufen.");
       return;
     }
 
@@ -112,15 +139,18 @@ export default function DecisionResponse() {
     try {
       const { data, error: functionError } = await supabase.functions.invoke('process-decision-response', {
         body: {
-          participantId,
           token,
           responseType: option.key,
           comment: comment.trim() || undefined,
         },
+        headers: CONFIRMATION_HEADER,
       });
 
       if (functionError) {
         throw new Error(functionError.message);
+      }
+      if (data?.error) {
+        throw new Error(String(data.error));
       }
 
       setResult({ ...data, selectedOption: option });
@@ -134,20 +164,21 @@ export default function DecisionResponse() {
   };
 
   const handleAddComment = async () => {
-    if (!token || !participantId || !comment.trim() || !result?.selectedOption) return;
+    if (!token || !comment.trim() || !result?.selectedOption) return;
 
     setIsLoading(true);
     try {
-      const { error: functionError } = await supabase.functions.invoke('process-decision-response', {
+      const { data, error: functionError } = await supabase.functions.invoke('process-decision-response', {
         body: {
-          participantId,
           token,
           responseType: result.selectedOption.key,
           comment: comment.trim(),
         },
+        headers: CONFIRMATION_HEADER,
       });
 
       if (functionError) throw new Error(functionError.message);
+      if (data?.error) throw new Error(String(data.error));
 
       setResult({ ...result, commentAdded: true });
       setComment("");
@@ -228,7 +259,7 @@ export default function DecisionResponse() {
     );
   }
 
-  if (!token || !participantId) {
+  if (!token || loadFailed) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-palette-blue/10 to-palette-indigo/20 flex items-center justify-center p-4">
         <Card className="w-full max-w-md">
@@ -259,16 +290,29 @@ export default function DecisionResponse() {
     );
   }
 
-  // Check if any option requires comment for special handling
+  const commentRequired = selectedOption?.requires_comment === true;
+  const deadlinePassed = Boolean(
+    invitation?.response_deadline && Date.parse(invitation.response_deadline) < Date.now()
+  );
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-palette-blue/10 to-palette-indigo/20 flex items-center justify-center p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <CardTitle className="text-xl">Entscheidungsanfrage</CardTitle>
+          <CardTitle className="text-xl">{invitation?.decision_title ?? "Entscheidungsanfrage"}</CardTitle>
           <p className="text-sm text-muted-foreground">
-            Bitte wählen Sie Ihre Antwort
+            Bitte wählen Sie Ihre Antwort und bestätigen Sie sie anschließend.
           </p>
+          {invitation?.token_expires_at && (
+            <p className="text-xs text-muted-foreground">
+              Dieser Link ist bis {new Date(invitation.token_expires_at).toLocaleString("de-DE")} gültig.
+            </p>
+          )}
+          {invitation?.answered && (
+            <p className="text-xs text-muted-foreground">
+              Ihre bisherige Antwort ist gespeichert; eine neue Bestätigung ersetzt sie.
+            </p>
+          )}
         </CardHeader>
         <CardContent className="space-y-6">
           {error && (
@@ -277,94 +321,84 @@ export default function DecisionResponse() {
             </div>
           )}
 
-          {selectedOption?.requires_comment ? (
-            <div className="space-y-4">
-              <div>
-                <label className="text-sm font-medium">Ihre Frage oder Kommentar:</label>
-                <div className="mt-1">
-                  <SimpleRichTextEditor
-                    initialContent={comment}
-                    onChange={setComment}
-                    placeholder="Bitte beschreiben Sie Ihre Frage oder Anmerkung..."
-                    minHeight="100px"
-                  />
-                </div>
-              </div>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  onClick={() => setSelectedOption(null)}
-                  disabled={isLoading}
-                  className="flex-1"
-                >
-                  Zurück
-                </Button>
-                <Button
-                  onClick={() => handleSubmit(selectedOption)}
-                  disabled={isLoading || !comment.trim()}
-                  className="flex-1"
-                >
-                  {isLoading ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    "Senden"
-                  )}
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              <div>
-                <label className="text-sm font-medium">Kommentar (optional):</label>
-                <div className="mt-1">
-                  <SimpleRichTextEditor
-                    initialContent={comment}
-                    onChange={setComment}
-                    placeholder="Optionaler Kommentar zu Ihrer Antwort..."
-                    minHeight="80px"
-                  />
-                </div>
-              </div>
-              
-              <div className="grid gap-3">
-                {responseOptions.map((option) => {
-                  const colorClasses = getColorClasses(option.color);
-                  
-                  if (option.requires_comment) {
-                    return (
-                      <Button
-                        key={option.key}
-                        onClick={() => setSelectedOption(option)}
-                        disabled={isLoading}
-                        variant="outline"
-                        className={`py-3 ${colorClasses.textClass} ${colorClasses.borderClass}`}
-                      >
-                        {getIcon(option.icon)}
-                        <span className="ml-2">{option.label}</span>
-                      </Button>
-                    );
-                  }
-
-                  return (
-                    <Button
-                      key={option.key}
-                      onClick={() => handleSubmit(option)}
-                      disabled={isLoading}
-                      className={`py-3 ${colorClasses.bgClass} ${colorClasses.textClass} hover:opacity-90`}
-                      variant="outline"
-                    >
-                      {isLoading && selectedOption?.key === option.key ? (
-                        <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                      ) : (
-                        getIcon(option.icon)
-                      )}
-                      <span className="ml-2">{option.label}</span>
-                    </Button>
-                  );
-                })}
-              </div>
+          {preselectedFromEmail && selectedOption && (
+            <div className="p-3 bg-palette-blue/10 border border-palette-blue/30 rounded-md">
+              <p className="text-sm text-palette-blue">
+                Aus der E-Mail übernommen: <strong>{selectedOption.label}</strong>. Gespeichert wird sie
+                erst, wenn Sie unten bestätigen.
+              </p>
             </div>
           )}
+
+          {deadlinePassed && (
+            <div className="p-3 bg-palette-red/10 border border-palette-red/30 rounded-md">
+              <p className="text-sm text-palette-red">
+                Die Antwortfrist dieser Entscheidung ist abgelaufen. Antworten werden nicht mehr angenommen.
+              </p>
+            </div>
+          )}
+
+          <div className="grid gap-3">
+            {responseOptions.map((option) => {
+              const colorClasses = getColorClasses(option.color);
+              const isSelected = selectedOption?.key === option.key;
+
+              return (
+                <Button
+                  key={option.key}
+                  onClick={() => {
+                    setSelectedOption(option);
+                    setPreselectedFromEmail(false);
+                    setError(null);
+                  }}
+                  disabled={isLoading || deadlinePassed}
+                  variant="outline"
+                  aria-pressed={isSelected}
+                  className={`py-3 ${isSelected
+                    ? `${colorClasses.bgClass} ${colorClasses.textClass} hover:opacity-90`
+                    : `${colorClasses.textClass} ${colorClasses.borderClass}`}`}
+                >
+                  {getIcon(option.icon)}
+                  <span className="ml-2">{option.label}</span>
+                  {option.requires_comment && (
+                    <span className="ml-2 text-xs opacity-70">(mit Kommentar)</span>
+                  )}
+                </Button>
+              );
+            })}
+          </div>
+
+          <div className="border-t pt-4 space-y-3">
+            <label className="text-sm font-medium">
+              {commentRequired ? "Ihre Frage oder Ihr Kommentar:" : "Kommentar (optional):"}
+            </label>
+            <SimpleRichTextEditor
+              initialContent={comment}
+              onChange={setComment}
+              placeholder={commentRequired
+                ? "Bitte beschreiben Sie Ihre Frage oder Anmerkung..."
+                : "Optionaler Kommentar zu Ihrer Antwort..."}
+              minHeight="80px"
+            />
+            {commentRequired && !comment.trim() && (
+              <p className="text-xs text-muted-foreground">
+                Diese Antwortoption benötigt einen Kommentar.
+              </p>
+            )}
+            <Button
+              onClick={() => selectedOption && handleSubmit(selectedOption)}
+              disabled={isLoading || !selectedOption || (commentRequired && !comment.trim()) || deadlinePassed}
+              className="w-full"
+            >
+              {isLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              ) : null}
+              Antwort verbindlich senden
+            </Button>
+            <p className="text-xs text-muted-foreground text-center">
+              Das Öffnen des Links allein stimmt nicht ab; erst dieser Klick speichert Ihre Antwort.
+            </p>
+          </div>
         </CardContent>
       </Card>
     </div>
