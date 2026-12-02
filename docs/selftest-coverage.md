@@ -4,7 +4,7 @@ _Auto-generiert mit `npm run update:selftest-coverage`._
 
 Quelle: `src/integrations/supabase/types.ts`. Die Angaben beschreiben deklarierte Prüfumfänge, keine erfolgreichen Testläufe und keine Code-Coverage.
 
-Von 380 Tabellen haben 123 ein registriertes Szenario; 0 sind noch nicht eingeordnet. 257 sind befristet ausgenommen, davon 115 als Ausbau offen und 142 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
+Von 382 Tabellen haben 125 ein registriertes Szenario; 0 sind noch nicht eingeordnet. 257 sind befristet ausgenommen, davon 115 als Ausbau offen und 142 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
 
 ## Szenarien
 
@@ -34,6 +34,9 @@ Von 380 Tabellen haben 123 ein registriertes Szenario; 0 sind noch nicht eingeor
 | `event-planning-lifecycle` | Event-Planung (komplett: Termine, Speaker, Checkliste, Timeline) | event_plannings, event_planning_dates, event_planning_speakers, event_planning_contacts, event_planning_checklist_items, event_planning_timeline_assignments |
 | `jour-fixe-platform-integration` | Jour Fixe: Plattformquellen & Stafetten-Abschluss | meetings, meeting_agenda_items, tasks, task_decisions |
 | `knowledge-lifecycle` | Wissen: Fragen, Antworten und manuelle Prüfung | knowledge_questions, knowledge_question_events, knowledge_qa_notification_deliveries |
+| `laws-catalog` | Gesetzeskatalog | laws |
+| `laws-links` | Gesetzeszuordnungen | knowledge_law_links, knowledge_questions, knowledge_question_events, laws |
+| `legislative-memory` | Gesetzesgedächtnis: vollständiger Lebenszyklus | laws, knowledge_law_links, knowledge_questions, knowledge_question_events |
 | `letter-lifecycle` | Brief-Lifecycle (Entwurf → Prüfung → Freigabe → Archiv und Folgeaufgabe) | letters, letter_attachments, letter_collaborators, letter_comments, documents, tasks |
 | `meeting-lifecycle` | Meeting-Lifecycle (vollständig + Field-Verifikation) | meetings, meeting_templates, meeting_protocol_details, meeting_protocol_addenda, meeting_agenda_items, meeting_agenda_documents, meeting_participants, appointments, tasks |
 | `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | notifications, notification_deliveries, user_notification_privacy, push_subscriptions, mobile_push_tokens, user_sessions |
@@ -248,17 +251,19 @@ Von 380 Tabellen haben 123 ein registriertes Szenario; 0 sind noch nicht eingeor
 | `knowledge_document_topics` | Ausgenommen bis 2027-06-30 | — |
 | `knowledge_document_versions` | Ausgenommen bis 2027-06-30 | — |
 | `knowledge_documents` | Ausstehend bis 2027-06-30 | — |
+| `knowledge_law_links` | Szenario vorhanden | laws-links, legislative-memory |
 | `knowledge_qa_notification_deliveries` | Szenario vorhanden | knowledge-lifecycle |
 | `knowledge_question_attachments` | Ausstehend bis 2027-06-30 | — |
 | `knowledge_question_comments` | Ausstehend bis 2027-06-30 | — |
-| `knowledge_question_events` | Szenario vorhanden | knowledge-lifecycle |
+| `knowledge_question_events` | Szenario vorhanden | knowledge-lifecycle, laws-links, legislative-memory |
 | `knowledge_question_followers` | Ausstehend bis 2027-06-30 | — |
 | `knowledge_question_outdated_reports` | Ausstehend bis 2027-06-30 | — |
 | `knowledge_question_sources` | Ausstehend bis 2027-06-30 | — |
 | `knowledge_question_tags` | Ausstehend bis 2027-06-30 | — |
 | `knowledge_question_topics` | Szenario vorhanden | topic-linking |
-| `knowledge_questions` | Szenario vorhanden | knowledge-lifecycle |
+| `knowledge_questions` | Szenario vorhanden | knowledge-lifecycle, laws-links, legislative-memory |
 | `knowledge_tags` | Ausstehend bis 2027-06-30 | — |
+| `laws` | Szenario vorhanden | laws-catalog, laws-links, legislative-memory |
 | `leave_requests` | Ausstehend bis 2027-03-31 | — |
 | `leave_return_tasks` | Ausgenommen bis 2027-06-30 | — |
 | `letter_archive_settings` | Ausgenommen bis 2027-06-30 | — |
@@ -572,6 +577,14 @@ Diese Manifeste sind keine Messung ausgeführter Assertions.
 - jour-fixe-platform-integration: `meeting_agenda_items`: meeting_id, title, assigned_to, result_text, order_index, system_type, is_completed, is_recurring
 - jour-fixe-platform-integration: `task_decisions`: title, description, created_by, tenant_id, status, meeting_id, meeting_result
 - jour-fixe-platform-integration: `tasks`: meeting_id, source_type, source_id, ball_owner, ball_assignee_id, next_action, next_action_due, timeline
+- laws-catalog: `laws`: tenant_id, title, short_title, jurisdiction, official_url, description, created_by, updated_by, created_at, updated_at, archived_at, archived_by, revision
+- laws-links: `knowledge_law_links`: tenant_id, law_id, question_id, provision_reference, legal_as_of, created_by, created_at
+- laws-links: `knowledge_questions`: tenant_id, title, description, assigned_to, created_by, updated_by, revision, metadata_revision, metadata_event, metadata_note, updated_at
+- laws-links: `knowledge_question_events`: tenant_id, question_id, revision, event_type, actor_id, snapshot
+- legislative-memory: `laws`: tenant_id, title, short_title, jurisdiction, official_url, description, created_by, updated_by, created_at, updated_at, archived_at, archived_by, revision
+- legislative-memory: `knowledge_law_links`: tenant_id, law_id, question_id, provision_reference, legal_as_of, created_by, created_at
+- legislative-memory: `knowledge_questions`: tenant_id, title, description, assigned_to, created_by, updated_by, revision, metadata_revision, metadata_event, metadata_note, updated_at, answer_content, answer_short, answered_at, answer_revision
+- legislative-memory: `knowledge_question_events`: tenant_id, question_id, revision, event_type, actor_id, snapshot
 - letter-lifecycle: `letters`: title, subject, content, content_html, status, created_by, tenant_id, recipient_name, recipient_address, letter_date, expected_response_date, submitted_for_review_at, submitted_for_review_by, approved_at, approved_by, sent_at, sent_by, sent_date, workflow_locked, archived_document_id, revision_comment, revision_requested_at, revision_requested_by
 - letter-lifecycle: `letter_attachments`: letter_id, file_name, file_path, file_type, file_size, uploaded_by
 - letter-lifecycle: `letter_collaborators`: letter_id, user_id, role, assigned_by

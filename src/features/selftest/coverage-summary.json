@@ -2,8 +2,8 @@
   "schemaVersion": 2,
   "source": "src/integrations/supabase/types.ts",
   "counts": {
-    "total": 380,
-    "scenario": 123,
+    "total": 382,
+    "scenario": 125,
     "deferred": 115,
     "excluded": 142,
     "missing": 0,
@@ -1596,6 +1596,175 @@
         "permissions"
       ],
       "writes": [],
+      "registered": true
+    },
+    {
+      "id": "laws-catalog",
+      "title": "Gesetzeskatalog",
+      "touches": [
+        "laws"
+      ],
+      "features": [
+        "knowledge",
+        "legislation",
+        "permissions"
+      ],
+      "writes": [
+        {
+          "table": "laws",
+          "columns": [
+            "tenant_id",
+            "title",
+            "short_title",
+            "jurisdiction",
+            "official_url",
+            "description",
+            "created_by",
+            "updated_by",
+            "created_at",
+            "updated_at",
+            "archived_at",
+            "archived_by",
+            "revision"
+          ]
+        }
+      ],
+      "registered": true
+    },
+    {
+      "id": "laws-links",
+      "title": "Gesetzeszuordnungen",
+      "touches": [
+        "knowledge_law_links",
+        "knowledge_questions",
+        "knowledge_question_events",
+        "laws"
+      ],
+      "features": [
+        "knowledge",
+        "legislation",
+        "permissions"
+      ],
+      "writes": [
+        {
+          "table": "knowledge_law_links",
+          "columns": [
+            "tenant_id",
+            "law_id",
+            "question_id",
+            "provision_reference",
+            "legal_as_of",
+            "created_by",
+            "created_at"
+          ]
+        },
+        {
+          "table": "knowledge_questions",
+          "columns": [
+            "tenant_id",
+            "title",
+            "description",
+            "assigned_to",
+            "created_by",
+            "updated_by",
+            "revision",
+            "metadata_revision",
+            "metadata_event",
+            "metadata_note",
+            "updated_at"
+          ]
+        },
+        {
+          "table": "knowledge_question_events",
+          "columns": [
+            "tenant_id",
+            "question_id",
+            "revision",
+            "event_type",
+            "actor_id",
+            "snapshot"
+          ]
+        }
+      ],
+      "registered": true
+    },
+    {
+      "id": "legislative-memory",
+      "title": "Gesetzesgedächtnis: vollständiger Lebenszyklus",
+      "touches": [
+        "laws",
+        "knowledge_law_links",
+        "knowledge_questions",
+        "knowledge_question_events"
+      ],
+      "features": [
+        "knowledge",
+        "legislation",
+        "permissions"
+      ],
+      "writes": [
+        {
+          "table": "laws",
+          "columns": [
+            "tenant_id",
+            "title",
+            "short_title",
+            "jurisdiction",
+            "official_url",
+            "description",
+            "created_by",
+            "updated_by",
+            "created_at",
+            "updated_at",
+            "archived_at",
+            "archived_by",
+            "revision"
+          ]
+        },
+        {
+          "table": "knowledge_law_links",
+          "columns": [
+            "tenant_id",
+            "law_id",
+            "question_id",
+            "provision_reference",
+            "legal_as_of",
+            "created_by",
+            "created_at"
+          ]
+        },
+        {
+          "table": "knowledge_questions",
+          "columns": [
+            "tenant_id",
+            "title",
+            "description",
+            "assigned_to",
+            "created_by",
+            "updated_by",
+            "revision",
+            "metadata_revision",
+            "metadata_event",
+            "metadata_note",
+            "updated_at",
+            "answer_content",
+            "answer_short",
+            "answered_at",
+            "answer_revision"
+          ]
+        },
+        {
+          "table": "knowledge_question_events",
+          "columns": [
+            "tenant_id",
+            "question_id",
+            "revision",
+            "event_type",
+            "actor_id",
+            "snapshot"
+          ]
+        }
+      ],
       "registered": true
     },
     {
@@ -4130,6 +4299,15 @@
       }
     },
     {
+      "table": "knowledge_law_links",
+      "status": "scenario",
+      "scenarios": [
+        "laws-links",
+        "legislative-memory"
+      ],
+      "exception": null
+    },
+    {
       "table": "knowledge_qa_notification_deliveries",
       "status": "scenario",
       "scenarios": [
@@ -4159,7 +4337,9 @@
       "table": "knowledge_question_events",
       "status": "scenario",
       "scenarios": [
-        "knowledge-lifecycle"
+        "knowledge-lifecycle",
+        "laws-links",
+        "legislative-memory"
       ],
       "exception": null
     },
@@ -4211,7 +4391,9 @@
       "table": "knowledge_questions",
       "status": "scenario",
       "scenarios": [
-        "knowledge-lifecycle"
+        "knowledge-lifecycle",
+        "laws-links",
+        "legislative-memory"
       ],
       "exception": null
     },
@@ -4223,6 +4405,16 @@
         "kind": "deferred",
         "expiresOn": "2027-06-30"
       }
+    },
+    {
+      "table": "laws",
+      "status": "scenario",
+      "scenarios": [
+        "laws-catalog",
+        "laws-links",
+        "legislative-memory"
+      ],
+      "exception": null
     },
     {
       "table": "leave_requests",
