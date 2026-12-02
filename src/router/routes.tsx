@@ -125,6 +125,8 @@ export const AppRoutes = () => (
       <Route path="/vorgaenge/:caseItemId" element={<CaseItemDetail />} />
       <Route path="/redaktion" element={<RedaktionRedirect />} />
       <Route path="/funktionskatalog" element={<FeatureCatalogRedirect />} />
+      {/* Die Gesetzesakte ist eine eigene, direkt teilbare URL innerhalb des Wissensbereichs. */}
+      <Route path="/wissen/gesetze/:lawId" element={<Index />} />
       {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
       <Route path="/:section/:subId" element={<Index />} />
       <Route path="/:section" element={<Index />} />

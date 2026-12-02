@@ -197,6 +197,7 @@ import { knowledgeUrlState } from "./logic";
     ),
   ).toEqual({
     view: "assigned",
+    area: "questions",
     filters: { status: "open", assignee: "unassigned", sort: "oldest" },
   });
   expect(knowledgeUrlState(new URLSearchParams("ansicht=review")).view).toBe(
@@ -215,6 +216,19 @@ import { knowledgeUrlState } from "./logic";
     ),
   ).toEqual({
     view: "answers",
+    area: "questions",
     filters: { status: "", assignee: "", sort: "updated" },
   });
+  expect(
+    knowledgeUrlState(new URLSearchParams("ansicht=gesetze")),
+  ).toEqual({
+    view: "answers",
+    area: "laws",
+    filters: { status: "", assignee: "", sort: "updated" },
+  });
+  expect(
+    knowledgeUrlState(
+      new URLSearchParams("ansicht=gesetze&frage=11111111-1111-1111-1111-111111111111"),
+    ).area,
+  ).toBe("questions");
 });

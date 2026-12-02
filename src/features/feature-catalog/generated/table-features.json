@@ -2619,6 +2619,18 @@
       "area": "wissen"
     }
   ],
+  "knowledge_law_links": [
+    {
+      "id": "knowledge.law-links",
+      "name": "Zuordnung von Wissenseinträgen zu Gesetzen und Normen",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.laws-catalog",
+      "name": "Gesetzeskatalog und Rechtsgrundlagen",
+      "area": "wissen"
+    }
+  ],
   "knowledge_qa_notification_deliveries": [
     {
       "id": "knowledge.comments-follow",
@@ -2646,6 +2658,11 @@
     }
   ],
   "knowledge_question_events": [
+    {
+      "id": "knowledge.law-links",
+      "name": "Zuordnung von Wissenseinträgen zu Gesetzen und Normen",
+      "area": "wissen"
+    },
     {
       "id": "knowledge.review",
       "name": "Wissensantwort prüfen und freigeben",
@@ -2726,6 +2743,16 @@
       "area": "wissen"
     },
     {
+      "id": "knowledge.law-links",
+      "name": "Zuordnung von Wissenseinträgen zu Gesetzen und Normen",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.laws-catalog",
+      "name": "Gesetzeskatalog und Rechtsgrundlagen",
+      "area": "wissen"
+    },
+    {
       "id": "knowledge.persons",
       "name": "Wissenspersonen und Zuständigkeit",
       "area": "wissen"
@@ -2764,6 +2791,11 @@
     }
   ],
   "laws": [
+    {
+      "id": "knowledge.law-links",
+      "name": "Zuordnung von Wissenseinträgen zu Gesetzen und Normen",
+      "area": "wissen"
+    },
     {
       "id": "knowledge.laws-catalog",
       "name": "Gesetzeskatalog und Rechtsgrundlagen",

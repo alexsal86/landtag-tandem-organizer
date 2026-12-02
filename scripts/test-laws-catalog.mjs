@@ -88,7 +88,7 @@ try {
       ('${officeB}', 'knowledge.manage', ARRAY['mitarbeiter']::public.app_role[]);
   `);
 
-  await db.exec(await readFile(new URL('../supabase/migrations/20261202100000_laws_catalog.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261202360000_laws_catalog.sql', import.meta.url), 'utf8'));
 
   const columns = (await read(`
     SELECT column_name FROM information_schema.columns

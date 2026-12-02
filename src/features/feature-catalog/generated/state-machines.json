@@ -5,7 +5,7 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/legacy/migrations",
-    "migrationCount": 1160,
+    "migrationCount": 1166,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
@@ -3558,7 +3558,8 @@
             "check:supabase/legacy/migrations/20261110180000_knowledge_qa_core.sql",
             "write:supabase/legacy/migrations/20261111101000_knowledge_conversation_followers.sql",
             "write:supabase/legacy/migrations/20261112090000_knowledge_validity_and_review_tasks.sql",
-            "guard:supabase/legacy/migrations/20261110180000_knowledge_qa_core.sql"
+            "guard:supabase/legacy/migrations/20261110180000_knowledge_qa_core.sql",
+            "guard:supabase/migrations/20261202370000_knowledge_law_links.sql"
           ]
         },
         {
@@ -3577,7 +3578,8 @@
           "sources": [
             "check:supabase/legacy/migrations/20261110180000_knowledge_qa_core.sql",
             "guard:supabase/legacy/migrations/20261110180000_knowledge_qa_core.sql",
-            "guard:supabase/legacy/migrations/20261112090000_knowledge_validity_and_review_tasks.sql"
+            "guard:supabase/legacy/migrations/20261112090000_knowledge_validity_and_review_tasks.sql",
+            "guard:supabase/migrations/20261202370000_knowledge_law_links.sql"
           ]
         }
       ],

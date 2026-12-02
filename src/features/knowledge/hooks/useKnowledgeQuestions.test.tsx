@@ -77,6 +77,26 @@ it("does not display a delayed result from the previous office after switching o
   client.clear();
 });
 
+it("skips the knowledge list while the laws tab disables the questions view", async () => {
+  state.rpc.mockClear();
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const { unmount } = renderHook(
+    () => useKnowledgeQuestions("", "answers", null, undefined, false),
+    { wrapper },
+  );
+  await act(async () => {
+    await Promise.resolve();
+  });
+  expect(state.rpc).not.toHaveBeenCalled();
+  unmount();
+  client.clear();
+});
+
 it("uses the compact list RPC with a bounded page and preserves server excerpts", async () => {
   state.tenant = { id: "office-a" };
   state.rpc.mockImplementation(() => ({

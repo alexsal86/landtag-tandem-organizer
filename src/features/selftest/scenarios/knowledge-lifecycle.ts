@@ -28,9 +28,11 @@ export const knowledgeLifecycleScenario: TestScenario = {
       ok: knowledgeQuestionPath('test-id') === '/wissen?frage=test-id' && knowledgeQuestionPath(null) === '/wissen',
       message: 'Zuweisung, Antwort und Prüfung führen direkt zur Frage.',
     }) },
-    { id: 'filter-state', label: 'Ansichten und Filter aus URL wiederherstellen', kind: 'logic', run: async () => {
+    { id: 'filter-state', label: 'Ansichten, Filter und Gesetzesreiter aus URL wiederherstellen', kind: 'logic', run: async () => {
       const state = knowledgeUrlState(new URLSearchParams('ansicht=assigned&status=open&zustaendig=unassigned&sortierung=oldest'));
-      return { ok: state.view === 'assigned' && state.filters.status === 'open' && state.filters.assignee === 'unassigned' && state.filters.sort === 'oldest', message: 'Filter bleiben teilbar und werden gegen Whitelists geprüft.' };
+      const laws = knowledgeUrlState(new URLSearchParams('ansicht=gesetze'));
+      const question = knowledgeUrlState(new URLSearchParams('ansicht=gesetze&frage=test-id'));
+      return { ok: state.view === 'assigned' && state.filters.status === 'open' && state.filters.assignee === 'unassigned' && state.filters.sort === 'oldest' && laws.area === 'laws' && laws.view === 'answers' && question.area === 'questions', message: 'Filter und Gesetzesreiter bleiben teilbar; eine konkrete Frage behält Vorrang.' };
     } },
     { id: 'bounded-list', label: 'Kompakte Seite mit explizitem Cursor und Gesamtzahl', kind: 'workflow', run: async ctx => {
       const { data, error } = await supabase.rpc('knowledge_qa_list', { p_tenant: ctx.tenantId, p_limit: 1 });

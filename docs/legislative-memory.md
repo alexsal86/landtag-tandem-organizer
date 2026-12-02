@@ -4,9 +4,9 @@ Stand: 2. Dezember 2026
 
 Analysierter Stand: `68a68f000` auf `main`
 
-Status: **Analyse und Spezifikation. Keine Implementierung, keine Migration, keine funktionalen Änderungen.**
+Status: **Analyse und Spezifikation. Katalog, Zuordnung, Frontend-Datenschicht, Gesetzesreiter, Gesetzesdetail mit Frage-/Zuordnungsaktionen, Gesetzesbezüge im Wissensdetail sowie das vollständige Selftest-Szenario sind umgesetzt; der Listenfilter ist offen.**
 
-> **Umsetzungsstand 2. Dezember 2026:** Die Datenbankgrundlage des Katalogs ist als `public.laws` umgesetzt (Migration `20261202100000_laws_catalog.sql`). Die hier beschriebenen Verknüpfungs-, Listen- und UI-Teile bleiben spätere Aufträge. Die Bezeichnung `legislative_acts` in dieser Spezifikation ist die ursprüngliche Planungsbezeichnung; die konkrete Tabelle heißt `laws`.
+> **Umsetzungsstand 2. Dezember 2026:** Die Datenbankgrundlage des Katalogs ist als `public.laws` umgesetzt (Migration `20261202360000_laws_catalog.sql`). Die Zuordnung bestehender Wissenseinträge zu Gesetzen und Normen ist als `public.knowledge_law_links` umgesetzt (Migration `20261202370000_knowledge_law_links.sql`), einschließlich RLS, revisionsgesicherter RPCs, Verlauf und Server-Selbsttest. Die begrenzte Frontend-Datenschicht liegt unter `src/features/knowledge/laws/`; die Read-RPCs `laws_list` und `law_knowledge_list` (Migration `20261202380000_laws_read_api.sql`, erweitert um Detailfilter und Kennzahlen in `20261202390000_law_detail.sql`) liefern RLS-gefilterte Listen und Aggregatzahlen. Der Reiter „Gesetze“ im Wissensbereich (`src/features/knowledge/laws/components/LawCatalog.tsx`) bietet Suche, Archivfilter, sichtbare Wissens- und Offen-Zähler sowie Anlage, Bearbeitung, Archivierung und Wiederherstellung für `knowledge.manage`. Die Wissensdetailansicht zeigt Gesetzesbezüge mit Norm und Rechtsstand und erlaubt deren Anlage, Bearbeitung und Entfernung über revisionsgeprüfte RPCs. Jedes Gesetz hat eine eigene Detailroute `/wissen/gesetze/:lawId` mit Kopfdaten, amtlichem Link, Kennzahlen, Norm- und Statusfiltern sowie den sichtbaren zugeordneten Wissenseinträgen; der Gesetzesfilter der Wissensliste bleibt ein späterer Auftrag. Die Bezeichnungen `legislative_acts` und `knowledge_question_legislative_acts` in dieser Spezifikation sind die ursprünglichen Planungsbezeichnungen; die konkreten Tabellen heißen `laws` und `knowledge_law_links`.
 
 Dieses Dokument ist vor der Umsetzung vollständig zu lesen. Es beschreibt, wie ein mandantenbezogener Gesetzeskatalog an das bestehende Wissensmodul angebunden wird, ohne eine zweite Wissensdatenbank aufzubauen.
 
@@ -154,7 +154,7 @@ Der URL-State ist heute bewusst klein und teilbar:
 
 Ungültige UUIDs, unbekannte Ansichten und alte `tag`-Links werden ignoriert, nicht als Fehler angezeigt. `knowledgeQuestionPath(id)` erzeugt `/wissen?frage=<id>`. Benachrichtigungen und Aufgaben verlinken bereits auf diesen Pfad.
 
-Das Gesetzesgedächtnis erweitert diesen State, ohne einen neuen Router-Pfad einzuführen:
+Das Gesetzesgedächtnis erweitert diesen State; der ausgelieferte Stand nutzt für die Gesetzesakte zusätzlich die direkt teilbare Route `/wissen/gesetze/<id>`. Die ursprünglich geplanten Query-Parameter lauten:
 
 - `?gesetz=<uuid>` filtert die Wissensliste auf Einträge mit dieser Rechtsgrundlage.
 - `?katalog=gesetze` öffnet das Katalog-Sheet.
@@ -174,6 +174,8 @@ Der Selbsttest ist zentral und szenariobasiert:
 - `docs/selftest-coverage.md` wird aus dieser Konfiguration erzeugt und ist keine Erfolgsmeldung.
 
 Für das Gesetzesgedächtnis ist ein eigenes Szenario `legislative-memory` erforderlich. Es darf nicht in `knowledge-lifecycle` versteckt werden, weil Katalogpflege und Zuordnung eigene Geschäftsregeln und eigene Tabellen haben. Die neuen Tabellen dürfen nicht als „reine Verknüpfungstabelle“ ausgenommen werden, solange das Szenario sie tatsächlich schreibt.
+
+**Umsetzungsstand 2. Dezember 2026:** Das Szenario `legislative-memory` ist in `src/features/selftest/scenarios/legislative-memory.ts` angelegt und in `src/features/selftest/registry.ts` registriert. Es verbindet einen Logic-Schritt für Deep Links und Eingaberegeln mit dem Server-Selbsttest `legislative_memory_selftest` (Migration `20261202410000_legislative_memory_selftest.sql`) und einem Schritt für Fremdmandanten sowie direkte Schreibpfade. Der Server-Selbsttest führt den vollständigen Ablauf in einer Untertransaktion aus und rollt ihn zurück; die Zwei-Konten-Fälle bleiben im PGlite-Test `scripts/test-knowledge-law-links.mjs`.
 
 ### 2.8 Vorgaben aus `AGENTS.md`
 
@@ -464,6 +466,18 @@ Die bestehenden Ansichten („Antworten“, „Offene Fragen“, „Meine Beitr�
 
 Die Sektion verwendet vorhandene `Button`, `Badge`, `Select`, `Input`, `Sheet`- und `Label`-Komponenten sowie die bestehenden CSS-Module. Sie erhält keine eigene visuelle Sprache.
 
+**Umsetzungsstand:** Die Karte heißt „Gesetzesbezüge“ und steht in der Wissensdetailansicht unter „Quellen“. Sie zeigt Gesetzestitel, Abkürzung, optionale Normangabe, optionalen Rechtsstand und einen Link zur Gesetzesakte. Bei `knowledge.write` bietet sie eine durchsuchbare Gesetzesauswahl, ein Freitextfeld für die Norm und ein optionales Datumsfeld; der Rechtsstand wird nie automatisch auf den aktuellen Tag gesetzt. Bearbeiten und Entfernen laufen über die bestehenden RPCs mit der aktuellen Frage-Revision, sodass Konflikte als Revisionsfehler sichtbar bleiben. Die Karte ist auf 100 Bezüge je Wissenseintrag begrenzt.
+
+### 6.2a Gesetzesdetail
+
+Jedes Gesetz ist unter `/wissen/gesetze/<id>` direkt erreichbar und wird aus dem Gesetzeskatalog sowie aus den Gesetzesbezügen der Wissensdetailansicht verlinkt. Die Ansicht zeigt Titel, Abkürzung, Geltungsbereich, amtlichen Gesetzestext-Link und Beschreibung; bei `knowledge.manage` kann der aktive Katalogdatensatz über den bestehenden `LawEditDialog` bearbeitet werden.
+
+Die Kennzahlen werden zusammen mit der Wissensliste serverseitig aus denselben RLS-sichtbaren Zeilen gebildet: sichtbare Wissenseinträge, offene Fragen, fachlich aktuell geprüfte Antworten und prüfungsbedürftige Antworten. `Aktuell geprüft` bezeichnet ausschließlich die fachliche Prüfung der Wissensantwort (`review_status`/`review_due_at`), nicht einen verifizierten aktuellen Rechtsstand. Der an jedem Gesetzesbezug angezeigte Rechtsstand ist ein hinterlegtes Datum; fehlt er, wird er ausdrücklich als „nicht hinterlegt“ angezeigt. Die Ansicht ist keine Bestätigung der aktuellen Gesetzeslage und keine Volltext- oder PARLIS-Integration.
+
+Die Liste lässt sich serverseitig nach „Alle Normen“, „Allgemeiner Gesetzesbezug ohne Paragraph“, einer vorhandenen Paragraph-/Normangabe und nach Wissensstatus filtern. Pagination, Lade-, Fehler- und Leerzustände sind vorhanden; ein Klick auf einen Eintrag öffnet den ursprünglichen Wissenseintrag über `knowledgeQuestionPath`, keine Kopie. Die Ansicht verwendet die vorhandenen Wissenszeilen und CSS-Variablen, damit Dark Mode und mobile Darstellung mit dem Wissensbereich übereinstimmen.
+
+Für aktive Gesetze und `knowledge.write` bietet die Detailansicht zwei Aktionen. „Wissensfrage stellen“ öffnet den bestehenden `AskQuestionDialog` mit dem geöffneten Gesetz als Kontext sowie optionaler Norm und optionalem Rechtsstand. Der neue RPC `knowledge_qa_create_question_with_law` legt Frage und Gesetzesbezug in einer Transaktion an, prüft `knowledge.write`, die Zuständigkeit im Büro und das aktive Gesetz; die Frage bleibt eine offene Frage, eine Antwort entsteht ausschließlich über die bestehende Wissenslogik. „Bestehendes Wissen zuordnen“ öffnet einen durchsuchbaren Auswahl-Dialog über die sichtbaren, beantworteten Wissenseinträge. Die Auswahl wird über `knowledge_law_link_assign_many` atomar zugeordnet; identische Norm-/Rechtsstand-Kombinationen, offene, archivierte oder nicht sichtbare Einträge werden übersprungen. Beide Aktionen sind auf aktive Gesetze begrenzt und geben den Fokus nach dem Schließen zurück.
+
 ### 6.3 Katalog-Sheet
 
 Ein `Sheet` (rechts, wie das Detail-Sheet) mit:
@@ -501,6 +515,8 @@ Regeln:
 
 Die reinen Regeln (UUID-Prüfung, Filterkombination, Maximalzahl, Duplikatbereinigung, Status-Labels) liegen in `src/features/knowledge/legislation.ts` und werden von UI und Selbsttest gemeinsam importiert. Damit bleibt die Logik testbar, ohne eine zweite Implementierung im Selbsttest.
 
+**Umsetzungsstand:** Der ausgelieferte Reiter verwendet `?ansicht=gesetze`; der Bestandsfilter liegt in `?gesetzbestand=active|archived|all` und bleibt beim Zurücknavigieren erhalten. Für `knowledge.manage` bietet die Liste Anlage, Bearbeitung, Archivierung und Wiederherstellung über den gemeinsamen `LawEditDialog`; Archivieren erhält alle Wissensverknüpfungen und es gibt keinen Hard-Delete. Die oben beschriebenen Felder `?gesetz` und `?katalog` sind noch nicht umgesetzt.
+
 ### 6.5 Rückmeldung und Barrierefreiheit
 
 - Katalog speichern: Bei Erfolg schließt der Dialog, die Liste ist aktualisiert; bei Fehler bleibt der Dialog mit Eingaben offen und nennt Ursache und nächsten Schritt.
@@ -515,11 +531,13 @@ Die reinen Regeln (UUID-Prüfung, Filterkombination, Maximalzahl, Duplikatberein
 
 ### 7.1 Ausgangslage und Reihenfolge
 
-Der aktuelle Stand hat 23 Migrationen unter `supabase/migrations/`. Die letzte ist:
+Der ursprüngliche Analysestand hatte 23 Migrationen unter `supabase/migrations/`. Der tatsächliche Stand nach dem Zusammenführen mit `main` umfasst 69 Migrationen; die letzte ist:
 
 ```text
-20261201150000_protocol_viewable_quick_action.sql
+20261202410000_legislative_memory_selftest.sql
 ```
+
+Die fünf Gesetzesmigrationen sind `20261202360000_laws_catalog.sql`, `20261202370000_knowledge_law_links.sql`, `20261202380000_laws_read_api.sql`, `20261202390000_law_detail.sql` und `20261202400000_law_detail_actions.sql`; der vollständige Integrationsselbsttest folgt in `20261202410000_legislative_memory_selftest.sql`.
 
 `20261130110000_live_schema_baseline.sql` ist der Live-Schema-Snapshot und wird **nicht** verändert. Neue Migrationen werden ausschließlich angehängt. `node scripts/check-migration-history.mjs` prüft 14-stellige Versionspräfixe, Duplikate und identische SQL-Dateien.
 
@@ -638,6 +656,10 @@ knowledge_question_events
 
 Die Funktion wird in der zweiten Migration angelegt und erhält `REVOKE ALL ... FROM PUBLIC, anon` sowie `GRANT EXECUTE ... TO authenticated`.
 
+**Tatsächliche Umsetzung:** `public.legislative_memory_selftest(uuid)` liegt in `supabase/migrations/20261202410000_legislative_memory_selftest.sql`. Sie prüft Anlage und Suche eines Gesetzes, die Zuordnung bestehenden Wissens mit Norm und Rechtsstand, die Anzeige in der Gesetzesakte, die atomare Frage aus der Akte, die Zuordnung zu einem zweiten Gesetz, die Antwortbearbeitung im Wissensmodul, die aktualisierte Anzeige, das Entfernen einer Zuordnung, den Verlauf sowie Archivierung und Wiederherstellung. Negativ geprüft werden doppelte Zuordnungen, offene Fragen, archivierte Gesetze, veraltete Revisionen, fremde Gesetze/Mandanten und direkte Schreibzugriffe. Der Aufruf liefert `ok`, `mode: "rollback"`, `checks` und `unverified`.
+
+Der PGlite-Test wendet alle sechs Gesetzesmigrationen unverändert an und prüft zusätzlich die echten Zwei-Konten-Grenzen, die Sichtbarkeit einer geschützten Privatfrage in Aggregatzählern, direkte Fremdschlüssel und die RPC-Sperren. Ein Produktionslauf des Selbsttests und ein angemeldeter Browser-Klicktest sind in dieser Umgebung nicht möglich; beides bleibt ausdrücklich offen. Mobile Darstellung und Dark Mode wurden nur statisch an den CSS-Modulen geprüft, nicht visuell.
+
 ### 8.3 Unit-Tests
 
 - `src/features/knowledge/legislation.ts` mit `legislation.test.ts`: URL-Erkennung, Filterkombination, Validierung, Deduplizierung, Maximalzahl, Status-Labels.
@@ -675,6 +697,29 @@ Nach der Umsetzung sind `npm run check:feature-catalog`, `npm run audit:feature-
 - Die bestehende Ausnahme für `knowledge_question_sources` bleibt unberührt, weil dieser Auftrag keine Quellen schreibt.
 - `npm run check:selftest-coverage` muss nach der Implementierung grün sein. Eine Ausnahme ist kein Testergebnis.
 
+### 8.6 Abschließende Prüfungen am 2. Dezember 2026
+
+Ausgeführt und bestanden:
+
+- `npm run test:laws:db` und `npm run test:knowledge:db`: bestehende Katalog- und Wissensabläufe weiterhin bestanden.
+- `node scripts/test-knowledge-law-links.mjs`: sechs Gesetzesmigrationen in PGlite, darunter `legislative_memory_selftest`; vollständiger Ablauf, fehlende Schreibberechtigung, Zwei-Konten-Mandantengrenzen, geschützte Privatfrage in Aggregaten, direkte Fremdschlüssel, Duplikate und Rückrollung.
+- `node scripts/check-migration-history.mjs`: 69 Migrationen, keine doppelten Versionen.
+- `npx vitest run src/features/knowledge src/features/selftest/scenarios/legislative-memory.test.ts`: 74 Tests in 15 Dateien, einschließlich des neuen Szenarios.
+- `npm run check:feature-catalog`, `npm run audit:feature-catalog` und `npm run test:feature-catalog`: Katalog konsistent, 111 Katalogtests bestanden.
+- `npm run lint:knowledge` und gezieltes ESLint für Szenario und Registry.
+
+Bekannte, nicht durch diesen Auftrag verursachte Fehlschläge:
+
+- `npm run test:selftest`: 136 von 137 Tests bestanden; der bestehende `runner.test.ts`-Cleanup-Test erwartet keine `press_releases`/`leave_requests`-Einträge aus `decision-lifecycle`.
+- `npm run typecheck:selftest` endet mit den bestehenden `Json`-Typfehlern in `history.ts`, `case-item-lifecycle.ts` und `day-slip-lifecycle.ts`; das neue Szenario und die Registry haben keine Typfehler.
+- `npm run typecheck:knowledge` endet mit dem bestehenden Fehler in `src/components/knowledge/hooks/useKnowledgeData.ts`; in `src/features/knowledge` und den neuen Dateien gibt es keine Typfehler.
+- `npm run check:supabase-rpc-types` meldet weiterhin die bestehenden fehlenden Typen `create_preparation_followup` und `get_latest_employee_meetings`; `legislative_memory_selftest` ist typisiert.
+- `npm run check:selftest-coverage` meldet bestehende veraltete Schema-/Coverage-Dateien und unzugeordnete Tabellen außerhalb dieses Auftrags; die Gesetzestabellen sind durch `laws-catalog`, `laws-links` und `legislative-memory` abgedeckt.
+
+Nicht ausgeführt: ein echter Lauf im angemeldeten Selbsttest-Center, ein Browser-Klicktest der Gesetzesakte, echte Mehrbenutzer-Gleichzeitigkeit sowie eine visuelle Prüfung von Mobile und Dark Mode. Die Vorschau antwortet ohne Anmeldung nur mit der Zugriffsschicht; ein belastbarer visueller Nachweis ist in dieser Umgebung nicht möglich.
+
+Abweichungen vom ursprünglichen Zielbild: Die Tabellen heißen `laws` und `knowledge_law_links`; die Gesetzesakte ist die eigene Route `/wissen/gesetze/:lawId`, nicht `?gesetz=`. Die Sammelzuordnung bis 50 Einträge und die atomare Frage aus der Akte sind umgesetzt. Der Funktionskatalog führt diese Arbeit unter den bestehenden IDs `knowledge.laws-catalog` und `knowledge.law-links`, nicht unter einer neuen ID `knowledge.legislative-memory`.
+
 ## 9. Abnahmekriterien
 
 | Nr. | Kriterium | Nachweis |
@@ -700,9 +745,9 @@ Nach der Umsetzung sind `npm run check:feature-catalog`, `npm run audit:feature-
 | 19 | Funktionskatalog ist aktualisiert und konsistent | `check:feature-catalog`, `audit:feature-catalog`, `test:feature-catalog` |
 | 20 | Keine bestehenden Wissensdaten, Quellen oder Themen werden durch die Migration verändert | Migrationsreview; Vorher-/Nachher-Zählung |
 
-## 10. Vorgesehene Prüfungen bei der Umsetzung
+## 10. Prüfungen bei der Umsetzung
 
-Reine Analysephase, noch nicht ausgeführt:
+Die frühere Formulierung „reine Analysephase“ ist überholt. Die unten stehende Liste ist der reproduzierbare Prüfplan; die am 2. Dezember 2026 tatsächlich ausgeführten und bestandenen Prüfungen stehen in Abschnitt 8.6. Insbesondere liefen der vollständige PGlite-Ablauf, die beiden bestehenden Datenbanktests, das neue Szenario und die Katalogprüfungen. Ein Lauf im angemeldeten Selbsttest-Center, ein Browser-Klicktest und eine visuelle Mobile-/Dark-Mode-Prüfung bleiben offen.
 
 ```bash
 node scripts/check-migration-history.mjs
@@ -732,7 +777,7 @@ Zusätzlich erforderlich, sofern die lokale Testumgebung dies hergibt:
 1. **Normhierarchie:** Das Modell ist flach. Gesetz/Paragraph/Absatz-Hierarchie, Normversionen und Änderungshistorie des Gesetzestexts sind nicht enthalten.
 2. **Übernahme bestehender Rechtsquellen:** `knowledge_question_sources.kind = 'law'` wird nicht automatisch importiert. Ein späterer, separat freizugebender Import muss normalisieren und deduplizieren.
 3. **Katalogberechtigung:** Katalogpflege nutzt `knowledge.manage`. Eine eigene Aktion `knowledge.legislation.manage` ist erst sinnvoll, wenn die Rechtematrix dafür bewusst erweitert wird.
-4. **Massenzuordnung:** Keine Bulk-Zuordnung und keine Zuordnung aus einer importierten Liste. Die erste Ausbaustufe bleibt bei einzelnen Fragen.
+4. **Massenzuordnung:** Die Sammelzuordnung bestehender beantworteter Einträge ist bis 50 Einträge umgesetzt. Eine Zuordnung aus einer importierten Liste bleibt außerhalb des MVP.
 5. **Externe Rechtsdaten:** Keine Anbindung an amtliche Gesetzesdatenbanken, keine automatische Statuspflege.
 6. **Lösch- und Aufbewahrungsregeln:** Katalogeinträge werden archiviert, nicht gelöscht. Eine endgültige Löschung mit Verknüpfungsschutz ist nicht spezifiziert.
 7. **Suchrelevanz:** Die Freitextsuche über verknüpfte Gesetze ist vorgesehen, aber die genaue Gewichtung (Frage vor Gesetz) muss bei der Umsetzung anhand der bestehenden `ts_rank_cd`-Logik festgelegt werden.
@@ -757,4 +802,4 @@ Spätere Aufträge dürfen nicht:
 - den Katalog ohne Mandantenprüfung lesbar oder schreibbar machen;
 - die Migrationsreihenfolge durch Änderungen an bereits angewendeten Migrationen umgehen.
 
-Der ursprüngliche Analyseauftrag endete ohne funktionale Änderungen. Der separate Umsetzungsauftrag vom 2. Dezember 2026 hat die Datenbankgrundlage als `laws` ergänzt; Verknüpfung, Listenfilter und UI bleiben spätere Aufträge.
+Der ursprüngliche Analyseauftrag endete ohne funktionale Änderungen. Die Umsetzungsaufträge vom 2. Dezember 2026 haben Datenbankgrundlage, Verknüpfung, Read-API, den Gesetzesreiter, die Verwaltungsoberfläche für Anlage, Bearbeitung, Archivierung und Wiederherstellung, die Gesetzesbezüge in der Wissensdetailansicht, die direkt verlinkbare Gesetzesdetailansicht sowie deren atomare Frage- und Sammelzuordnungsaktionen ergänzt. Das vollständige Selftest-Szenario `legislative-memory` und der zugehörige Server-Selbsttest sind implementiert und in der Registry erfasst; der Listenfilter bleibt ein späterer Auftrag.

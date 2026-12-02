@@ -173,11 +173,15 @@
 .footer a { color: var(--knowledge-muted); }
 .footer a:hover { text-decoration: underline; }
 
-.theme.dialog { width: min(520px, 92vw); max-height: 90dvh; overflow-y: auto; gap: 0; padding: 24px; border: 1px solid var(--knowledge-line); border-radius: 16px; background: var(--knowledge-surface); color: var(--knowledge-ink); }
+.theme.dialog { width: min(var(--knowledge-dialog-width, 520px), 92vw); max-height: 90dvh; overflow-y: auto; gap: 0; padding: 24px; border: 1px solid var(--knowledge-line); border-radius: 16px; background: var(--knowledge-surface); color: var(--knowledge-ink); }
 .dialogHeader { text-align: left; }
 .dialogTitle { font-size: 19px; line-height: 1.5; font-weight: 600; letter-spacing: 0; }
 .dialogDescription { margin-top: 4px; color: var(--knowledge-muted); font-size: 14px; }
 .formField { margin-top: 14px; }
+.lawContext { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; margin-top: 14px; padding: 10px 12px; border: 1px solid var(--knowledge-line); border-radius: 10px; background: var(--knowledge-bg); font-size: 13.5px; }
+.lawContextLabel { width: 100%; color: var(--knowledge-muted); font-size: 12px; }
+.lawContext strong { min-width: 0; overflow-wrap: anywhere; }
+.lawContextBadge { padding: 2px 8px; border: 1px solid var(--knowledge-line); border-radius: 99px; color: var(--knowledge-muted); font-size: 11.5px; }
 .theme .formField label { display: block; margin-bottom: 6px; color: var(--knowledge-muted); font-size: 13px; font-weight: 400; }
 .theme .formInput { width: 100%; height: auto; padding: 10px 12px; border: 1px solid var(--knowledge-line); border-radius: 10px; background: var(--knowledge-bg); color: var(--knowledge-ink); font: inherit; }
 .theme .formInput:focus-visible, .theme .select:focus-visible { outline: 2px solid var(--knowledge-primary); outline-offset: 1px; box-shadow: none; }
@@ -312,3 +316,20 @@
 .frequentTopics { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--knowledge-muted); font-size: 12px; }
 .theme .frequentTopicChip { display: inline-flex; gap: 5px; height: auto; min-height: 28px; padding: 3px 8px; border: 1px solid var(--knowledge-line); border-radius: 7px; background: var(--knowledge-surface); color: var(--knowledge-muted); font-size: 12px; font-weight: 400; }
 .theme .frequentTopicChip:hover, .theme .frequentTopicChip[aria-pressed="true"] { border-color: var(--knowledge-muted); background: var(--knowledge-bg); color: var(--knowledge-muted); }
+
+.lawLinks { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.lawLink { display: flex; align-items: flex-start; gap: 10px; min-width: 0; padding: 10px 0; border-top: 1px solid var(--knowledge-line); }
+.lawLink:first-child { padding-top: 0; border-top: 0; }
+.lawLinkIcon { flex: none; width: 16px; height: 16px; margin-top: 3px; color: var(--knowledge-muted); }
+.lawLinkMain { flex: 1; min-width: 0; }
+.lawLinkTitle { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.lawLinkLaw { color: var(--knowledge-ink); font-weight: 500; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.lawLinkBadge { padding: 2px 8px; font-size: 11.5px; }
+.lawLinkMeta { margin: 3px 0 0; color: var(--knowledge-muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.lawLinkFile { display: inline-block; margin-top: 4px; color: var(--knowledge-primary-text); font-size: 12.5px; text-decoration: underline; }
+.lawLinkActions { display: flex; flex: none; gap: 2px; }
+@media (max-width: 480px) {
+  .lawLink { flex-wrap: wrap; }
+  .lawLinkMain { flex-basis: calc(100% - 26px); }
+  .lawLinkActions { margin-left: 26px; }
+}

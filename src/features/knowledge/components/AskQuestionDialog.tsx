@@ -19,14 +19,23 @@ import {
   useKnowledgeWrite,
 } from "../hooks/useKnowledgeQuestions";
 import { validateQuestion } from "../logic";
+import { validateKnowledgeLawLinkDraft } from "../laws/logic";
+
+export interface AskQuestionLawContext {
+  id: string;
+  title: string;
+  shortTitle: string;
+}
 
 export function AskQuestionDialog({
   initialQuestion,
+  lawContext,
   onClose,
   onCreated,
   onReturnFocus,
 }: {
   initialQuestion: string;
+  lawContext?: AskQuestionLawContext;
   onClose: () => void;
   onCreated: (id: string) => void;
   onReturnFocus?: () => void;
@@ -34,6 +43,8 @@ export function AskQuestionDialog({
   const [title, setTitle] = useState(initialQuestion);
   const [description, setDescription] = useState("");
   const [assignee, setAssignee] = useState("");
+  const [provisionReference, setProvisionReference] = useState("");
+  const [legalAsOf, setLegalAsOf] = useState("");
   const [error, setError] = useState("");
   const { tenantId } = useKnowledgeScope();
   const { assignable: profiles } = useKnowledgePeople();
@@ -60,10 +71,12 @@ export function AskQuestionDialog({
       >
         <DialogHeader className={styles.dialogHeader}>
           <DialogTitle className={styles.dialogTitle}>
-            Frage stellen
+            {lawContext ? "Wissensfrage zum Gesetz stellen" : "Frage stellen"}
           </DialogTitle>
           <DialogDescription className={styles.dialogDescription}>
-            Eine Frage genügt. Ein Kollege kann sie hier beantworten.
+            {lawContext
+              ? "Die Frage wird beim Anlegen mit dem geöffneten Gesetz verknüpft."
+              : "Eine Frage genügt. Ein Kollege kann sie hier beantworten."}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -74,17 +87,51 @@ export function AskQuestionDialog({
               setError(validation);
               return;
             }
+            if (lawContext) {
+              const linkValidation = validateKnowledgeLawLinkDraft({
+                lawId: lawContext.id,
+                provisionReference,
+                legalAsOf,
+              });
+              const linkError =
+                linkValidation.provisionReference ?? linkValidation.legalAsOf;
+              if (linkError) {
+                setError(linkError);
+                document
+                  .getElementById(
+                    linkValidation.provisionReference
+                      ? "knowledge-question-law-provision"
+                      : "knowledge-question-law-as-of",
+                  )
+                  ?.focus();
+                return;
+              }
+            }
             setError("");
             try {
-              const question = await write.mutateAsync({
-                name: "knowledge_qa_create_question",
-                args: {
-                  p_tenant: tenantId!,
-                  p_title: title.trim(),
-                  p_description: description,
-                  p_assigned_to: assignee || undefined,
-                },
-              });
+              const question = lawContext
+                ? await write.mutateAsync({
+                    name: "knowledge_qa_create_question_with_law",
+                    args: {
+                      p_tenant: tenantId!,
+                      p_title: title.trim(),
+                      p_description: description,
+                      p_assigned_to: assignee || undefined,
+                      p_law: lawContext.id,
+                      p_provision_reference:
+                        provisionReference.trim() || undefined,
+                      p_legal_as_of: legalAsOf || undefined,
+                    },
+                  })
+                : await write.mutateAsync({
+                    name: "knowledge_qa_create_question",
+                    args: {
+                      p_tenant: tenantId!,
+                      p_title: title.trim(),
+                      p_description: description,
+                      p_assigned_to: assignee || undefined,
+                    },
+                  });
               onCreated(question.id);
             } catch (cause) {
               setError(
@@ -95,6 +142,15 @@ export function AskQuestionDialog({
             }
           }}
         >
+          {lawContext && (
+            <div className={styles.lawContext} aria-label="Gesetzesbezug">
+              <span className={styles.lawContextLabel}>Gesetzesbezug</span>
+              <strong>{lawContext.title}</strong>
+              <span className={styles.lawContextBadge}>
+                {lawContext.shortTitle}
+              </span>
+            </div>
+          )}
           <div className={styles.formField}>
             <Label htmlFor="knowledge-question">Frage</Label>
             <Input
@@ -146,6 +202,40 @@ export function AskQuestionDialog({
               onChange={(event) => setDescription(event.target.value)}
             />
           </div>
+          {lawContext && (
+            <>
+              <div className={styles.formField}>
+                <Label htmlFor="knowledge-question-law-provision">
+                  Paragraph oder Norm (optional)
+                </Label>
+                <Input
+                  className={styles.formInput}
+                  id="knowledge-question-law-provision"
+                  maxLength={200}
+                  value={provisionReference}
+                  onChange={(event) =>
+                    setProvisionReference(event.target.value)
+                  }
+                  placeholder="z. B. § 23 Abs. 2"
+                />
+              </div>
+              <div className={styles.formField}>
+                <Label htmlFor="knowledge-question-law-as-of">
+                  Rechtsstand (optional)
+                </Label>
+                <Input
+                  className={styles.formInput}
+                  id="knowledge-question-law-as-of"
+                  type="date"
+                  value={legalAsOf}
+                  onChange={(event) => setLegalAsOf(event.target.value)}
+                />
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Der Rechtsstand wird nicht automatisch gesetzt.
+                </p>
+              </div>
+            </>
+          )}
           <div className={styles.formField}>
             <Label htmlFor="knowledge-assignee">Zuständig (optional)</Label>
             <select

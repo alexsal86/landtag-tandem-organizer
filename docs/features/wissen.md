@@ -6,8 +6,8 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Kennzahlen
 
-- Funktionen: **17** in **9** Unterbereichen
-- implementiert: **17**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
+- Funktionen: **18** in **9** Unterbereichen
+- implementiert: **18**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
 - ohne zugeordneten Test: **5**
 - ohne Dokumentationsverweis: **11**
 
@@ -20,7 +20,8 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `knowledge.short-answer` Kurzantwort neben der Langantwort | Antworten | fachlich | implementiert | UI | Selbsttest |
 | `knowledge.global-question` Globale Wissensfrage aus jedem Bereich | Fragen | fachlich | implementiert | UI | teilweise |
 | `knowledge.ask` Wissensfrage stellen | Fragen | fachlich | implementiert | UI | Selbsttest |
-| `knowledge.laws-catalog` Gesetzeskatalog und Rechtsgrundlagen | Gesetzeskatalog | fachlich | implementiert | systemseitig | Selbsttest |
+| `knowledge.laws-catalog` Gesetzeskatalog und Rechtsgrundlagen | Gesetzeskatalog | fachlich | implementiert | UI | Selbsttest |
+| `knowledge.law-links` Zuordnung von Wissenseinträgen zu Gesetzen und Normen | Gesetzeskatalog | fachlich | implementiert | UI | Selbsttest |
 | `knowledge.validity` Gültigkeit und Veraltung | Qualität | automatisiert | implementiert | systemseitig | Unit-Test |
 | `knowledge.versions` Snapshots und Versionen | Qualität | fachlich | implementiert | UI | kein Test |
 | `knowledge.review` Wissensantwort prüfen und freigeben | Qualität | fachlich | implementiert | rollenabhängig | Selbsttest |
@@ -51,7 +52,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Datenbanktabellen
 
-`knowledge_document_collaborators`, `knowledge_document_permissions`, `knowledge_document_snapshots`, `knowledge_document_topics`, `knowledge_document_versions`, `knowledge_documents`, `knowledge_qa_notification_deliveries`, `knowledge_question_attachments`, `knowledge_question_comments`, `knowledge_question_events`, `knowledge_question_followers`, `knowledge_question_outdated_reports`, `knowledge_question_sources`, `knowledge_question_summaries`, `knowledge_question_tags`, `knowledge_question_topics`, `knowledge_questions`, `knowledge_tags`, `laws`, `notifications`, `profiles`, `tasks`, `topic_module_settings`, `topics`
+`knowledge_document_collaborators`, `knowledge_document_permissions`, `knowledge_document_snapshots`, `knowledge_document_topics`, `knowledge_document_versions`, `knowledge_documents`, `knowledge_law_links`, `knowledge_qa_notification_deliveries`, `knowledge_question_attachments`, `knowledge_question_comments`, `knowledge_question_events`, `knowledge_question_followers`, `knowledge_question_outdated_reports`, `knowledge_question_sources`, `knowledge_question_summaries`, `knowledge_question_tags`, `knowledge_question_topics`, `knowledge_questions`, `knowledge_tags`, `laws`, `notifications`, `profiles`, `tasks`, `topic_module_settings`, `topics`
 
 ## Selbsttest-Szenarien
 
@@ -59,7 +60,9 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 |---|---|---:|---:|---|
 | `access-boundaries` | Zugriffsschutz (Bürogrenzen und Entscheiderrolle) | 1 | 11 | — |
 | `knowledge-lifecycle` | Wissen: Fragen, Antworten und manuelle Prüfung | 3 | 7 | — |
-| `laws-catalog` | Gesetzeskatalog | 1 | 7 | — |
+| `laws-catalog` | Gesetzeskatalog | 1 | 9 | — |
+| `laws-links` | Gesetzeszuordnungen | 4 | 13 | — |
+| `legislative-memory` | Gesetzesgedächtnis: vollständiger Lebenszyklus | 4 | 12 | — |
 
 ## Selbsttest-Schritte
 
@@ -86,7 +89,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `knowledge-lifecycle` | `notification-delivery` | Serverzustellung, Einstellungen und dauerhafte Duplikatsperre | workflow | — |
 | `knowledge-lifecycle` | `manage-workflow` | Pflegeberechtigung, Bearbeiten, Archiv und Duplikat mit Revisionsschutz | workflow | — |
 | `knowledge-lifecycle` | `notification-question-link` | Benachrichtigungen öffnen die konkrete Wissensfrage | logic | — |
-| `knowledge-lifecycle` | `filter-state` | Ansichten und Filter aus URL wiederherstellen | logic | — |
+| `knowledge-lifecycle` | `filter-state` | Ansichten, Filter und Gesetzesreiter aus URL wiederherstellen | logic | — |
 | `knowledge-lifecycle` | `bounded-list` | Kompakte Seite mit explizitem Cursor und Gesamtzahl | workflow | — |
 | `knowledge-lifecycle` | `real-workflow` | Echte Speicherung, Verlauf, Prüfbestätigung und Rücksetzung ohne bleibende Testdaten | workflow | — |
 | `knowledge-lifecycle` | `question-input` | Frage ohne Kategorien oder Zuständigkeit zulässig | logic | — |
@@ -96,8 +99,20 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `knowledge-lifecycle` | `review-status` | Ungeprüft, manuell bestätigt und fällige Überprüfung unterscheiden | logic | — |
 | `knowledge-lifecycle` | `attachment-input` | Nur unterstützte Dateien innerhalb der Größenbegrenzung | logic | — |
 | `knowledge-lifecycle` | `foreign-office-search` | Suche mit nicht zugehöriger Büro-ID liefert keine Daten | workflow | — |
+| `laws-catalog` | `editor-rules` | Gesetzesdialog: Geltungsbereiche und Eingabeprüfung | logic | — |
 | `laws-catalog` | `catalog-lifecycle` | Katalog anlegen, ändern, archivieren und wiederherstellen | db | — |
 | `laws-catalog` | `tenant-read-scope` | Lesen bleibt auf das eigene Büro begrenzt | db | — |
+| `laws-catalog` | `bounded-list-read` | Begrenzte Katalogliste und Suche prüfen | db | — |
+| `laws-links` | `editor-rules` | Gesetzesbezug-Dialog: Gesetz, Norm und bewusster Rechtsstand | logic | — |
+| `laws-links` | `law-detail-rules` | Gesetzesdetail: URL, Normfilter und Statusfilter | logic | — |
+| `laws-links` | `law-detail-actions` | Gesetzesdetail: Frage atomar anlegen und bestehendes Wissen sammeln | logic | — |
+| `laws-links` | `law-detail-action-lifecycle` | Atomare Frage mit Gesetz und Sammelzuordnung prüfen | db | — |
+| `laws-links` | `link-lifecycle` | Zuordnungen anlegen, ändern, entfernen und Verlauf prüfen | db | — |
+| `laws-links` | `law-knowledge-read` | Begrenzte Wissensliste und Aggregatzahlen je Gesetz prüfen | db | — |
+| `laws-links` | `tenant-read-scope` | Lesen bleibt auf das eigene Büro begrenzt; direkte Schreibpfade sind gesperrt | db | — |
+| `legislative-memory` | `navigation-and-deep-links` | Gesetzesakte und Wissensfrage bleiben direkt verlinkbar | logic | — |
+| `legislative-memory` | `complete-lifecycle` | Gesetz, Wissen, Antwort, Zuordnung, Archiv und Verlauf durchlaufen | db | — |
+| `legislative-memory` | `access-boundaries` | Fremde Gesetze und direkte Schreibpfade werden abgewiesen | db | — |
 
 ## Deklarierter Prüfumfang
 
@@ -134,11 +149,44 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 5. Archivierte Einträge sind nicht änderbar und geben ihre Kurzbezeichnung für neue aktive Einträge frei
 6. Die Wiederherstellung wird bei belegter Kurzbezeichnung abgewiesen (23505); nach Freigabe gelingt sie
 7. Direkte INSERT-, UPDATE- und DELETE-Rechte auf laws sind für authenticated entzogen
+8. Die begrenzte Katalogliste liefert nur eigene Einträge, respektiert das Limit und weist fremde Mandanten ab
+9. Der Gesetzesdialog bietet Baden-Württemberg, Bund, Europäische Union und Sonstige und weist leere Pflichtfelder sowie unsichere URLs vor dem RPC ab
+
+### `laws-links`
+
+1. knowledge_law_link_create prüft knowledge.write, die erwartete Frage-Revision und die Mandantenzugehörigkeit von Frage und Gesetz
+2. Die Normangabe wird getrimmt; identische Zuordnungen werden auch bei NULL-Werten abgewiesen (23505)
+3. Dieselbe Frage kann mehreren Gesetzen und mehreren Normen eines Gesetzes zugeordnet werden
+4. knowledge_law_link_update und knowledge_law_link_remove prüfen die erwartete Revision und liefern bei Abweichung PT409
+5. Anlegen, Ändern und Entfernen erhöhen die Frage-Revision und erzeugen law_link_created, law_link_updated bzw. law_link_removed
+6. Der Ereignis-Snapshot enthält die Gesetzeszuordnungen; die Antwortrevision und der Prüfstatus bleiben unverändert
+7. Die Verknüpfung erzeugt keine zusätzlichen Leserechte auf fremde Wissenseinträge
+8. Direkte INSERT-, UPDATE- und DELETE-Rechte auf knowledge_law_links sind für authenticated entzogen
+9. law_knowledge_list liefert begrenzte Wissenseinträge mit Normverweisen sowie plausible Gesamt- und Offen-Zähler
+10. Die Gesetzesdetailansicht filtert serverseitig nach Allgemeinem Bezug, einzelner Norm und Wissensstatus; die Kennzahlen unterscheiden fachlich geprüfte Antworten von einem hinterlegten Rechtsstand
+11. Der Gesetzesbezug-Dialog verlangt ein Gesetz, prüft die Normangabe und übernimmt den Rechtsstand nur als bewusst eingegebenes Kalenderdatum
+12. Die Gesetzesdetailansicht legt eine neue Wissensfrage und ihren Gesetzesbezug atomar an; Zuständigkeit und knowledge.write werden serverseitig geprüft
+13. Bestehendes beantwortetes Wissen wird atomar zugeordnet; identische Norm-/Rechtsstand-Kombinationen und nicht sichtbare Einträge werden übersprungen
+
+### `legislative-memory`
+
+1. Gesetz wird über laws_create angelegt, getrimmt und mit Sitzungsidentität gespeichert
+2. laws_list findet das angelegte Gesetz über Kurzbezeichnung und Suche
+3. Bestehendes beantwortetes Wissen wird mit Paragraph und Rechtsstand atomar zugeordnet
+4. Die Gesetzesakte zeigt den Wissenseintrag samt Normverweis und konsistenten Zählern
+5. Eine Wissensfrage wird direkt aus der Gesetzesakte atomar und offen mit Gesetzesbezug angelegt
+6. Dasselbe Wissen wird einem zweiten Gesetz zugeordnet und in beiden Akten angezeigt
+7. Die Antwort wird im ursprünglichen Wissensmodul bearbeitet; Revision und Verlauf bleiben erhalten
+8. Die Gesetzesakte liest die aktualisierte Kurzantwort und Frage-Revision
+9. Eine Zuordnung wird entfernt; die andere bleibt erhalten und der frühere Stand bleibt im Verlauf
+10. Doppelte Zuordnungen, offene Fragen und archivierte Gesetze werden abgewiesen
+11. Gesetz wird archiviert und mit erhaltener Zuordnung wiederhergestellt
+12. Fremde Gesetze, fremde Mandanten und direkte Tabellenschreibzugriffe werden abgewiesen
 
 ## Funktionsdetails
 
 ### `knowledge.ask` — Wissensfrage stellen
-Erstellt eine Frage mit Titel, Kontext, Frist, Zuständigkeit, Tags und optionalen Anhängen.
+Erstellt eine Frage mit Titel, Kontext, Frist, Zuständigkeit, Tags und optionalen Anhängen. In der Gesetzesdetailansicht wird die Frage zusammen mit Gesetz, optionaler Norm und Rechtsstand atomar angelegt.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -146,16 +194,16 @@ Erstellt eine Frage mit Titel, Kontext, Frist, Zuständigkeit, Tags und optional
 - **Testabdeckung:** Selbsttest
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
-- **Routen:** `/knowledge`, `/wissen`
+- **Routen:** `/knowledge`, `/wissen`, `/wissen/gesetze/:lawId`
 - **Frontend-Komponenten:** `src/features/knowledge/components/KnowledgeBaseView.tsx`, `src/features/knowledge/components/AskQuestionDialog.tsx`, `src/features/knowledge/components/KnowledgeQuestionCard.tsx`
 - **Services:** —
 - **Hooks:** `src/features/knowledge/hooks/useKnowledgeQuestions.ts`
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `knowledge_qa_create_question`, `knowledge_qa_list`
+- **Datenbankfunktionen:** `knowledge_qa_create_question`, `knowledge_qa_create_question_with_law`, `knowledge_qa_list`
 - **Tabellen:** `knowledge_questions`, `knowledge_question_tags`, `knowledge_question_attachments`, `knowledge_question_followers`
 - **Abhängigkeiten:** —
-- **Selbsttests:** `knowledge-lifecycle`
-- **Unit-Tests:** —
+- **Selbsttests:** `knowledge-lifecycle`, `laws-links`
+- **Unit-Tests:** `src/features/knowledge/components/AskQuestionDialog.test.tsx`
 - **Integrationstests:** —
 - **Browser-Tests:** —
 - **Dokumentation:** `docs/knowledge-global-question.md`
@@ -164,6 +212,9 @@ Erstellt eine Frage mit Titel, Kontext, Frist, Zuständigkeit, Tags und optional
 
 - src/features/knowledge/components/AskQuestionDialog.tsx
 - src/features/knowledge/components/KnowledgeBaseView.tsx
+- src/features/knowledge/components/AskQuestionDialog.test.tsx
+- src/features/knowledge/laws/components/LawDetail.tsx
+- supabase/migrations/20261202400000_law_detail_actions.sql
 - src/features/selftest/scenarios/knowledge-lifecycle.ts
 
 **Bekannte Einschränkungen**
@@ -712,38 +763,124 @@ Verwaltet Tags, Berechtigungen, Review-Zuweisungen und administrative Wissensein
 - Keine.
 
 ### `knowledge.laws-catalog` — Gesetzeskatalog und Rechtsgrundlagen
-Mandantenbezogener Katalog von Gesetzen und Rechtsgrundlagen mit serverseitig geprüfter Anlage, Änderung, Archivierung und Wiederherstellung; Fragen und Antworten bleiben ausschließlich in knowledge_questions.
+Mandantenbezogener Katalog von Gesetzen und Rechtsgrundlagen mit serverseitig geprüfter Anlage, Änderung, Archivierung und Wiederherstellung. Im Wissensmodul als Reiter „Gesetze“ mit Suche, Archivfilter, sichtbaren Wissens- und Offen-Zählern sowie Pflegeaktionen sichtbar. Jedes Gesetz hat eine direkt verlinkbare Detailansicht mit Kopfdaten, amtlichem Link, Kennzahlen, Norm- und Statusfiltern sowie den zugeordneten sichtbaren Wissenseinträgen; Fragen und Antworten bleiben ausschließlich in knowledge_questions.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
-- **Einbindung:** systemseitig
+- **Einbindung:** UI
 - **Testabdeckung:** Selbsttest
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
-- **Routen:** —
-- **Frontend-Komponenten:** —
+- **Routen:** `/wissen`, `/wissen/gesetze/:lawId`
+- **Frontend-Komponenten:** `src/features/knowledge/laws/components/LawCatalog.tsx`, `src/features/knowledge/laws/components/LawDetail.tsx`, `src/features/knowledge/laws/components/LawEditDialog.tsx`, `src/features/knowledge/laws/components/LawKnowledgeAssignDialog.tsx`
 - **Services:** —
-- **Hooks:** —
+- **Hooks:** `src/features/knowledge/laws/hooks.ts`
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `laws_create`, `laws_update`, `laws_archive`, `laws_restore`, `laws_selftest`
-- **Tabellen:** `laws`
+- **Datenbankfunktionen:** `laws_list`, `laws_create`, `laws_update`, `laws_archive`, `laws_restore`, `laws_selftest`, `law_knowledge_list`, `knowledge_qa_create_question_with_law`, `knowledge_law_link_assign_many`, `knowledge_law_detail_actions_selftest`, `legislative_memory_selftest`
+- **Tabellen:** `laws`, `knowledge_law_links`, `knowledge_questions`
 - **Abhängigkeiten:** —
-- **Selbsttests:** `laws-catalog`
-- **Unit-Tests:** —
+- **Selbsttests:** `laws-catalog`, `legislative-memory`
+- **Unit-Tests:** `src/features/knowledge/laws/logic.test.ts`, `src/features/knowledge/laws/hooks.test.tsx`, `src/features/knowledge/laws/components/LawDetail.test.tsx`, `src/features/knowledge/laws/components/LawEditDialog.test.tsx`, `src/features/knowledge/laws/components/LawCatalog.test.tsx`, `src/features/knowledge/laws/components/LawKnowledgeAssignDialog.test.tsx`, `src/features/selftest/scenarios/legislative-memory.test.ts`
 - **Integrationstests:** —
 - **Browser-Tests:** —
 - **Dokumentation:** `docs/legislative-memory.md`
 
 **Nachweise im Quellcode**
 
-- supabase/migrations/20261202100000_laws_catalog.sql
+- supabase/migrations/20261202360000_laws_catalog.sql
+- supabase/migrations/20261202380000_laws_read_api.sql
+- supabase/migrations/20261202390000_law_detail.sql
+- supabase/migrations/20261202400000_law_detail_actions.sql
+- supabase/migrations/20261202410000_legislative_memory_selftest.sql
+- src/features/knowledge/laws/hooks.ts
+- src/features/knowledge/laws/logic.ts
+- src/features/knowledge/laws/types.ts
+- src/features/knowledge/laws/components/LawCatalog.tsx
+- src/features/knowledge/laws/components/LawDetail.tsx
+- src/features/knowledge/laws/components/LawDetail.module.css
+- src/features/knowledge/laws/components/LawEditDialog.tsx
+- src/features/knowledge/laws/components/LawCatalog.module.css
+- src/features/knowledge/laws/components/LawDetail.test.tsx
+- src/features/knowledge/laws/components/LawEditDialog.test.tsx
+- src/features/knowledge/laws/components/LawCatalog.test.tsx
+- src/features/knowledge/components/KnowledgeWorkspace.tsx
+- src/router/routes.tsx
 - src/features/selftest/scenarios/laws-catalog.ts
+- src/features/selftest/scenarios/laws-links.ts
+- src/features/selftest/scenarios/legislative-memory.ts
+- src/features/selftest/scenarios/legislative-memory.test.ts
+- scripts/test-knowledge-law-links.mjs
 - src/integrations/supabase/types.ts
 
 **Bekannte Einschränkungen**
 
-- Noch keine Oberfläche und keine Verknüpfung mit Wissenseinträgen in diesem Auftrag.
+- Die Oberfläche bietet keinen Hard-Delete; Archivieren blendet den Eintrag aus und erhält alle bestehenden Wissensverknüpfungen. Zuordnungen zu Wissenseinträgen sind im separaten Eintrag knowledge.law-links erfasst.
+- Die Detailansicht erlaubt für aktive Gesetze das atomare Anlegen einer offenen Wissensfrage und die Sammelzuordnung bestehender beantworteter Einträge; Antworten selbst werden nicht in der Gesetzesakte erstellt.
+- Die Kennzahl „Aktuell geprüft“ bewertet die fachliche Prüfung der Wissensantwort. Ein hinterlegter Rechtsstand ist keine Bestätigung, dass der Gesetzestext aktuell oder verifiziert ist.
+- Es werden keine vollständigen Gesetzestexte, PARLIS-Verknüpfungen oder KI-Auswertungen angezeigt; der amtliche Link verlässt die Anwendung.
+- Die Geltungsbereiche im Dialog sind Baden-Württemberg, Bund, Europäische Union und Sonstige; bestehende kommunale Einträge bleiben mit ihrer bisherigen Auswahl bearbeitbar.
 - Direkte Tabellenschreibzugriffe sind gesperrt; Pflege ausschließlich über die RPCs.
+
+**Offene Prüfpunkte**
+
+- Keine.
+
+### `knowledge.law-links` — Zuordnung von Wissenseinträgen zu Gesetzen und Normen
+Mandantenbezogene Junction zwischen bestehenden Wissensfragen und dem Gesetzeskatalog. Sie speichert nur Verweise, optionale Normangaben und den Rechtsstand; Fragen und Antworten bleiben ausschließlich in knowledge_questions. Die Gesetzesdetailansicht zeigt alle Bezüge und bietet für knowledge.write eine atomare neue Wissensfrage, eine durchsuchbare Sammelzuordnung bestehender beantworteter Einträge sowie Bearbeitung und Entfernung. Identische Norm-/Rechtsstand-Kombinationen werden serverseitig übersprungen; die Frontend-Datenschicht liest begrenzte, RLS-gefilterte Wissenslisten samt Normverweisen und distinct Zählern.
+
+- **Kategorie:** fachlich
+- **Implementierung:** implementiert
+- **Einbindung:** UI
+- **Testabdeckung:** Selbsttest
+- **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
+- **Routen:** —
+- **Frontend-Komponenten:** `src/features/knowledge/components/KnowledgeLawLinksPanel.tsx`, `src/features/knowledge/components/KnowledgeLawLinkDialog.tsx`, `src/features/knowledge/laws/components/LawDetail.tsx`, `src/features/knowledge/laws/components/LawKnowledgeAssignDialog.tsx`
+- **Services:** —
+- **Hooks:** `src/features/knowledge/laws/hooks.ts`
+- **Edge Functions:** —
+- **Datenbankfunktionen:** `knowledge_law_link_create`, `knowledge_law_link_update`, `knowledge_law_link_remove`, `knowledge_law_link_assign_many`, `knowledge_qa_create_question_with_law`, `knowledge_law_links_selftest`, `knowledge_law_detail_actions_selftest`, `legislative_memory_selftest`, `law_knowledge_list`
+- **Tabellen:** `knowledge_law_links`, `knowledge_questions`, `knowledge_question_events`, `laws`
+- **Abhängigkeiten:** —
+- **Selbsttests:** `laws-links`, `legislative-memory`
+- **Unit-Tests:** `src/features/knowledge/laws/logic.test.ts`, `src/features/knowledge/laws/hooks.test.tsx`, `src/features/knowledge/components/KnowledgeLawLinksPanel.test.tsx`, `src/features/knowledge/laws/components/LawDetail.test.tsx`, `src/features/knowledge/laws/components/LawKnowledgeAssignDialog.test.tsx`, `src/features/knowledge/components/AskQuestionDialog.test.tsx`, `src/features/selftest/scenarios/legislative-memory.test.ts`
+- **Integrationstests:** —
+- **Browser-Tests:** —
+- **Dokumentation:** `docs/legislative-memory.md`
+
+**Nachweise im Quellcode**
+
+- supabase/migrations/20261202370000_knowledge_law_links.sql
+- supabase/migrations/20261202380000_laws_read_api.sql
+- supabase/migrations/20261202390000_law_detail.sql
+- supabase/migrations/20261202400000_law_detail_actions.sql
+- supabase/migrations/20261202410000_legislative_memory_selftest.sql
+- src/features/knowledge/laws/hooks.ts
+- src/features/knowledge/laws/types.ts
+- src/features/knowledge/laws/components/LawCatalog.tsx
+- src/features/knowledge/components/KnowledgeLawLinksPanel.tsx
+- src/features/knowledge/components/KnowledgeLawLinkDialog.tsx
+- src/features/knowledge/components/KnowledgeQuestionCard.tsx
+- src/features/knowledge/components/presentation.ts
+- src/features/knowledge/components/KnowledgeLawLinksPanel.test.tsx
+- src/features/knowledge/laws/components/LawDetail.tsx
+- src/features/knowledge/laws/components/LawDetail.test.tsx
+- src/features/knowledge/laws/components/LawKnowledgeAssignDialog.tsx
+- src/features/knowledge/laws/components/LawKnowledgeAssignDialog.test.tsx
+- src/features/knowledge/components/AskQuestionDialog.test.tsx
+- src/features/selftest/scenarios/laws-links.ts
+- src/features/selftest/scenarios/legislative-memory.ts
+- src/features/selftest/scenarios/legislative-memory.test.ts
+- scripts/test-knowledge-law-links.mjs
+- src/integrations/supabase/types.ts
+
+**Bekannte Einschränkungen**
+
+- Ein Wissenseintrag kann bis zu 100 Gesetzesbezüge anzeigen; die Liste ist entsprechend begrenzt.
+- Die Sammelzuordnung verarbeitet höchstens 50 bestehende, beantwortete Wissenseinträge pro Aufruf; offene Fragen werden dabei übersprungen.
+- Die neue Wissensfrage wird als offene Frage mit Gesetzesbezug angelegt; eine Antwort entsteht weiterhin ausschließlich über die bestehende Wissenslogik.
+- Das Zusammenführen von Fragen verschiebt bestehende Zuordnungen in diesem Auftrag nicht.
+- Archivierte Gesetze bleiben an bestehenden Zuordnungen lesbar, können aber nicht neu zugeordnet werden.
 
 **Offene Prüfpunkte**
 
