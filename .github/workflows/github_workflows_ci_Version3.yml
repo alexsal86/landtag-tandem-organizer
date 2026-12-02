@@ -100,7 +100,7 @@ jobs:
         run: pip install semgrep
 
       - name: Semgrep scan (src + supabase functions)
-        run: semgrep scan --config p/security-audit --error --severity ERROR --exclude-from .semgrepignore src/ supabase/functions/
+        run: semgrep scan --config p/security-audit --error --severity ERROR src/ supabase/functions/
 
   node-quality-gates:
     runs-on: ubuntu-latest
