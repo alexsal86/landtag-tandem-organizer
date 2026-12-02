@@ -11,10 +11,16 @@ export const SELFTEST_MARKER = "__SELFTEST__";
 // Fremdschlüssel: Antworten vor Teilnehmern, Anfragen vor Terminen, Kinder vor Eltern.
 // Jede Tabelle, die ein Szenario aufzeichnet, braucht hier einen Eintrag; sonst
 // scheitert der Lauf erst beim Aufräumen (siehe runner.test.ts).
+// Ausnahme sind Entscheidungen: Antworten, Teilnehmende, Kommentare und Anhänge
+// hängen per ON DELETE CASCADE an der Entscheidung. Direktes DELETE auf Antworten
+// ist im Client gesperrt (Voten werden nur über withdraw_decision_response
+// zurückgenommen), und der Teilnehmer-Schutz verweigert das Entfernen von
+// Wählern. Deshalb steht die Entscheidung vor ihren Kindern; die Datenbank nimmt
+// sie mit, und die Nachkontrolle prüft jede aufgezeichnete Zeile trotzdem einzeln.
 export const CLEANUP_ORDER = [
   "employee_meeting_action_items", "employee_meeting_requests", "employee_meetings",
-  "task_decision_comment_reactions", "task_decision_comments", "task_decision_attachments",
-  "task_decision_responses", "task_decision_participants", "task_decisions", "task_documents",
+  "task_decisions", "task_decision_comment_reactions", "task_decision_comments", "task_decision_attachments",
+  "task_decision_responses", "task_decision_participants", "task_documents",
   "document_annotations", "document_contacts", "letter_comments", "letter_attachments", "documents", "letter_collaborators", "letters", "quick_notes",
   "funding_participants", "fundings", "contact_briefing_memory", "contact_topics",
   "distribution_list_members", "distribution_lists", "call_logs",

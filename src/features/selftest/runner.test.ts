@@ -165,4 +165,14 @@ describe("Selbsttest-Runner", () => {
     const unknown = [...tracked].filter(([table]) => !(CLEANUP_ORDER as readonly string[]).includes(table));
     expect(unknown.map(([table, files]) => `${table} (${files.join(", ")})`)).toEqual([]);
   });
+  it("löscht eine Entscheidung vor ihren Kindern, damit Fristen und Stimmen kaskadieren", () => {
+    // Antworten sind im Client nicht löschbar und Wähler nicht entfernbar; nur
+    // das Löschen der Entscheidung räumt beides über ON DELETE CASCADE ab.
+    const decision = CLEANUP_ORDER.indexOf("task_decisions");
+    expect(decision).toBeGreaterThanOrEqual(0);
+    for (const child of ["task_decision_responses", "task_decision_participants", "task_decision_comments",
+      "task_decision_attachments", "task_decision_comment_reactions"] as const) {
+      expect(CLEANUP_ORDER.indexOf(child), `${child} muss nach task_decisions stehen`).toBeGreaterThan(decision);
+    }
+  });
 });
