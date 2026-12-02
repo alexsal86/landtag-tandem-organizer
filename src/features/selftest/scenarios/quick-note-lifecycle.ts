@@ -836,6 +836,8 @@ export const quickNoteLifecycleScenario: TestScenario = {
           clearCache: () => { minimalCalls.push("clear"); },
         };
         const minimal = await runSessionMemoryReset(minimalInput);
+        // Aufrufe des ersten Laufs festhalten; der zweite Lauf kommt gleich dazu.
+        const minimalFirstRunCalls = minimalCalls.join(",");
         const repeated = await runSessionMemoryReset(minimalInput);
         const checks = {
           order: calls.join(",") === "cancel,realtime:vor-clear,clear,global",
@@ -848,7 +850,7 @@ export const quickNoteLifecycleScenario: TestScenario = {
             && failing.problems.some(problem => problem.includes("Abbruch fehlgeschlagen"))
             && failing.problems.some(problem => problem.includes("Kanal bleibt offen"))
             && failing.problems.some(problem => problem.includes("Meldungsliste")),
-          optionalGlobalReset: minimalCalls.join(",") === "cancel,realtime,clear"
+          optionalGlobalReset: minimalFirstRunCalls === "cancel,realtime,clear"
             && minimal.globalStateReset === false && minimal.problems.length === 0,
           repeatable: repeated.problems.length === 0 && repeated.cacheCleared
             && minimalCalls.length === 6,

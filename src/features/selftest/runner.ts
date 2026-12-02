@@ -63,7 +63,11 @@ export async function cleanupCreated(records: CreatedRecord[], storageObjects: S
     try {
       if (recovered.blocked.has(`${record.table}/${record.id}`)) { remaining.push(record); continue; }
       if (!(CLEANUP_ORDER as readonly string[]).includes(record.table)) throw new Error(`Kein Cleanup für ${record.table} definiert.`);
-      const { error } = await selftestDatabase.from(record.table).delete().eq("id", record.id);
+      // Meldungen sind im Client bewusst nicht löschbar; der Selbsttest entfernt
+      // seine eigene, in `data.selftest` markierte Zeile über die Datenbankfunktion.
+      const { error } = record.table === "notifications"
+        ? await selftestDatabase.rpc("delete_selftest_notification", { _notification_id: record.id })
+        : await selftestDatabase.from(record.table).delete().eq("id", record.id);
       if (error) throw error;
       // RLS kann DELETE ohne Fehler und ohne gelöschte Zeile beantworten.
       const check = await selftestDatabase.from(record.table).select("id").eq("id", record.id).maybeSingle();

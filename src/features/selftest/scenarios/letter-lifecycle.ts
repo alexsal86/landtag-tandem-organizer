@@ -245,7 +245,8 @@ export const letterLifecycleScenario: TestScenario = {
         if (buildTodayPriorities({ publications: [coveredApprovalLetter] }, { ...context, userId: "chef" }).length) {
           fails.push("Freigabe erscheint trotz Abwesenheit bei der prüfenden Person");
         }
-        if (buildTodayPriorities({ publications: [coveredApprovalLetter] }, { ...context, userId: "vertretung" }).length) {
+        if (buildTodayPriorities({ publications: [coveredApprovalLetter] },
+          { ...context, userId: "vertretung", canDecideApprovals: false }).length) {
           fails.push("Freigabe geht an eine Vertretung ohne Freigaberecht");
         }
         const coveredApproval = buildTodayPriorities({ publications: [coveredApprovalLetter] }, { ...context, userId: "vertretung" });

@@ -94,9 +94,10 @@ export const decisionLifecycleScenario: TestScenario = {
           decisionNudgePriority(now.toISOString(), now) > 0,
           decisionNudgePriority(new Date(now.getTime() - 24 * 3600_000).toISOString(), now) === 0,
           decisionNudgePriority(undefined, now) === 0,
-          decisionNudgeSummary("Anna", 1, now.toISOString()).startsWith("Angestupst von Anna · heute"),
-          decisionNudgeSummary("Anna", 3, now.toISOString()).includes("von Anna · 3×"),
-          decisionNudgeSummary(null, 0, now.toISOString()).startsWith("Angestupst · heute"),
+          // Bezugszeit mitgeben, sonst rechnet die Zusammenfassung mit der echten Uhr.
+          decisionNudgeSummary("Anna", 1, now.toISOString(), now).startsWith("Angestupst von Anna · heute"),
+          decisionNudgeSummary("Anna", 3, now.toISOString(), now).includes("von Anna · 3×"),
+          decisionNudgeSummary(null, 0, now.toISOString(), now).startsWith("Angestupst · heute"),
           decisionNudgeSecondsRemaining(deadline, now.getTime()) === 10,
           decisionNudgeSecondsRemaining(deadline, deadline - 1) === 1,
           decisionNudgeSecondsRemaining(deadline, deadline) === 0,

@@ -5,7 +5,7 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/legacy/migrations",
-    "migrationCount": 1147,
+    "migrationCount": 1151,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
@@ -5842,7 +5842,8 @@
           "sources": [
             "check:supabase/legacy/migrations/20260317113000_add_social_content_domain.sql",
             "write:supabase/legacy/migrations/20261124200000_editorial_approval_workflow.sql",
-            "write:supabase/legacy/migrations/20261128070000_social_change_request_resolve_assignee.sql"
+            "write:supabase/legacy/migrations/20261128070000_social_change_request_resolve_assignee.sql",
+            "write:supabase/migrations/20261202240000_social_change_request_notification_type_ensure.sql"
           ]
         },
         {
@@ -5890,7 +5891,8 @@
           "param": null,
           "sources": [
             "supabase/legacy/migrations/20261124200000_editorial_approval_workflow.sql",
-            "supabase/legacy/migrations/20261128070000_social_change_request_resolve_assignee.sql"
+            "supabase/legacy/migrations/20261128070000_social_change_request_resolve_assignee.sql",
+            "supabase/migrations/20261202240000_social_change_request_notification_type_ensure.sql"
           ],
           "guards": []
         },
@@ -6180,7 +6182,8 @@
             "write:supabase/legacy/migrations/20261128218000_decision_lifecycle_notification_selftest.sql",
             "write:supabase/legacy/migrations/20261128238000_decision_inbox_hygiene_selftest.sql",
             "param:supabase/migrations/20261202040000_decision_server_side_rules.sql",
-            "guard:supabase/legacy/migrations/20261128217000_decision_lifecycle_notifications.sql"
+            "guard:supabase/legacy/migrations/20261128217000_decision_lifecycle_notifications.sql",
+            "guard:supabase/migrations/20261202040000_decision_server_side_rules.sql"
           ]
         },
         {
@@ -6365,6 +6368,48 @@
           ],
           "allowedFrom": [
             "active",
+            "open"
+          ]
+        },
+        {
+          "trigger": "guard_decision_status_transition",
+          "function": "guard_decision_status_transition",
+          "timing": "before",
+          "events": "update of status",
+          "source": "supabase/migrations/20261202040000_decision_server_side_rules.sql",
+          "functionSource": "supabase/migrations/20261202230000_decision_trigger_definer_permissions.sql",
+          "kind": "guard",
+          "readsOld": true,
+          "readsNew": true,
+          "raises": true,
+          "message": "Unbekannter Status für Entscheidungen: %",
+          "checks": [
+            {
+              "side": "NEW",
+              "operator": "not in",
+              "negated": true,
+              "values": [
+                "active",
+                "archived",
+                "open"
+              ]
+            }
+          ],
+          "states": [
+            "active",
+            "archived",
+            "open"
+          ],
+          "blockedTo": [],
+          "blockedFrom": [],
+          "allowedTo": [
+            "active",
+            "archived",
+            "open"
+          ],
+          "allowedFrom": [
+            "active",
+            "archived",
             "open"
           ]
         },
@@ -6597,10 +6642,12 @@
             "insert:supabase/migrations/20261201190000_leave_handover_and_return.sql",
             "insert:supabase/migrations/20261202060000_decision_follow_ups.sql",
             "insert:supabase/migrations/20261202070000_decision_typed_references.sql",
+            "insert:supabase/migrations/20261202240000_social_change_request_notification_type_ensure.sql",
             "write:supabase/legacy/migrations/20261109100000_connect_appointment_preparation_workflow.sql",
             "write:supabase/legacy/migrations/20261124200000_editorial_approval_workflow.sql",
             "write:supabase/legacy/migrations/20261124280000_social_approval_reopen_notifications.sql",
-            "write:supabase/legacy/migrations/20261128070000_social_change_request_resolve_assignee.sql"
+            "write:supabase/legacy/migrations/20261128070000_social_change_request_resolve_assignee.sql",
+            "write:supabase/migrations/20261202240000_social_change_request_notification_type_ensure.sql"
           ]
         }
       ],
@@ -6717,7 +6764,8 @@
             "supabase/migrations/20261130230000_letter_followup_expected_response_date.sql",
             "supabase/migrations/20261201190000_leave_handover_and_return.sql",
             "supabase/migrations/20261202060000_decision_follow_ups.sql",
-            "supabase/migrations/20261202070000_decision_typed_references.sql"
+            "supabase/migrations/20261202070000_decision_typed_references.sql",
+            "supabase/migrations/20261202240000_social_change_request_notification_type_ensure.sql"
           ],
           "guards": [
             "case_step_reverse"
@@ -6732,7 +6780,8 @@
             "supabase/legacy/migrations/20261109100000_connect_appointment_preparation_workflow.sql",
             "supabase/legacy/migrations/20261124200000_editorial_approval_workflow.sql",
             "supabase/legacy/migrations/20261124280000_social_approval_reopen_notifications.sql",
-            "supabase/legacy/migrations/20261128070000_social_change_request_resolve_assignee.sql"
+            "supabase/legacy/migrations/20261128070000_social_change_request_resolve_assignee.sql",
+            "supabase/migrations/20261202240000_social_change_request_notification_type_ensure.sql"
           ],
           "guards": [
             "case_step_reverse"

@@ -756,7 +756,8 @@ export const caseItemLifecycleScenario: TestScenario = {
           openCountIgnoresCompleted: handoverOpenCount(items) === 2,
           overdueOnlyBeforeDue: isHandoverOverdue(items[0], today) && !isHandoverOverdue(items[1], today),
           completedNeverOverdue: !isHandoverOverdue(items[2], today),
-          absenceWindowInclusive: duringAbsence.length === 2,
+          // Zeitraum [start, end] ist einschließlich beider Tage (leaveHandover.test.ts).
+          absenceWindowInclusive: duringAbsence.length === 3,
           finishedDeadlinesExcluded: duringAbsence.every((d) => d.status === "todo"),
           noDeadlineNoMiss: deadlinesDuringAbsence(deadlines, { start: "2026-12-14", end: "2026-12-18" })
             .every((d) => d.dueDate !== null),

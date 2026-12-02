@@ -17,6 +17,7 @@ interface DynTable {
 }
 interface DynamicDatabase {
   from(table: string): DynTable;
+  rpc(name: string, args: Record<string, unknown>): DynResult<unknown>;
 }
 
 export const selftestDatabase = supabase as unknown as DynamicDatabase;

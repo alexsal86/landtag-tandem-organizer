@@ -92,7 +92,12 @@ und – bei verknüpftem Anhang – die zur Entscheidung Berechtigten.
   ihre `anon`-Tabellenrechte. RLS hatte den Zugriff zwar bereits auf
   `authenticated`-Ausdrücke gestützt, die Rechte waren aber unnötig weit.
 - `set_decision_participant_token()` (Triggerfunktion) verliert das
-  `anon`-Recht.
+  `anon`-Recht und läuft als `security definer` mit festem `search_path`, weil
+  die Laufzeit über die für Clients gesperrte
+  `decision_participant_token_lifetime()` kommt. Ebenso läuft
+  `guard_decision_status_transition()` als `security definer`, weil es
+  `decision_status_transition_allowed()` aufruft. Beide Triggerfunktionen
+  bleiben nur für `authenticated` und `service_role` ausführbar.
 - `get_decision_response_invitation(text)` bleibt bewusst für `anon`
   erreichbar: Sie ist der öffentliche Einladungslink, liefert nur Daten zum
   vorgelegten Token und zählt Fehlversuche.
