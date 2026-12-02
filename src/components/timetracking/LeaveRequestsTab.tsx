@@ -9,8 +9,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { VacationHistoryDialog } from "@/features/timetracking/components/VacationHistoryDialog";
 import { DeputySelect } from "./DeputySelect";
 import { VacationChecklistForm, useVacationChecklistItems } from "./VacationChecklistForm";
+import { LeaveDeputyCard } from "./LeaveDeputyCard";
+import { LeaveHandoverDialog } from "./LeaveHandoverDialog";
+import { useNotificationHighlight } from "@/hooks/useNotificationHighlight";
 import type { ChecklistItem } from "./VacationChecklistForm";
-import { format, parseISO, eachDayOfInterval } from "date-fns";
+import { format, parseISO } from "date-fns";
+import { countLeaveDays, type LeaveDayOptions } from "@/features/timetracking/leaveDays";
 import { AlertTriangle, Clock, History, Stethoscope, Timer, Undo2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { LeaveRow, EmployeeSettingsRow } from "./types";
@@ -36,8 +40,9 @@ interface LeaveRequestsTabProps {
   medicalLeaves: LeaveRow[];
   overtimeLeaves: LeaveRow[];
   employeeSettings: EmployeeSettingsRow;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  vacationBalance: { totalEntitlement: number; taken: number; remaining: number; carryOver: number; carryOverRemaining: number; carryOverExpired: boolean; newVacationRemaining: number; prorated: number };
+  /** Arbeitsplan und Feiertage für die gemeinsame Tageszählung. */
+  leaveDayOptions: LeaveDayOptions;
+  vacationBalance: { totalEntitlement: number; taken: number; remaining: number; carryOver: number; carryOverRemaining: number; carryOverExpired: boolean; carryOverExpiredDays?: number; newVacationRemaining: number; prorated: number };
   yearlyBalance: number;
   // Vacation form
   vacationStartDate: string; setVacationStartDate: (v: string) => void;
@@ -71,6 +76,9 @@ interface LeaveRequestsTabProps {
 
 export function LeaveRequestsTab(props: LeaveRequestsTabProps) {
   const [vacationHistoryOpen, setVacationHistoryOpen] = useState(false);
+  const [handoverLeave, setHandoverLeave] = useState<LeaveRow | null>(null);
+  // ?highlight=<Antrag-ID> aus der Benachrichtigung: Zeile markieren und hinscrollen.
+  const { isHighlighted, highlightRef } = useNotificationHighlight();
   const year = props.selectedMonth.getFullYear();
 
   // Load checklist items from DB
@@ -85,6 +93,8 @@ export function LeaveRequestsTab(props: LeaveRequestsTabProps) {
 
   return (
     <div className="space-y-6">
+      <LeaveDeputyCard />
+
       {/* Pending Requests Alert */}
       {props.pendingLeaves.length > 0 && (
         <Card className="border-palette-yellow/40 bg-palette-yellow/10">
@@ -97,7 +107,11 @@ export function LeaveRequestsTab(props: LeaveRequestsTabProps) {
           <CardContent>
             <ul className="space-y-2 text-sm">
               {props.pendingLeaves.map(p => (
-                <li key={p.id} className="flex items-center gap-2">
+                <li
+                  key={p.id}
+                  ref={highlightRef(p.id)}
+                  className={`flex items-center gap-2${isHighlighted(p.id) ? " rounded-md bg-primary/10 ring-2 ring-primary/40" : ""}`}
+                >
                   <Badge variant="outline" className="bg-palette-yellow/20 text-palette-yellow border-palette-yellow/40">
                     {p.type === "vacation" ? "🏖️ Urlaub" : p.type === "sick" ? "🤒 Krankheit" : p.type === "medical" ? "🏥 Arzttermin" : p.type === "overtime_reduction" ? "⏰ Überstundenabbau" : "📋 Sonstiges"}
                   </Badge>
@@ -166,7 +180,11 @@ export function LeaveRequestsTab(props: LeaveRequestsTabProps) {
               <div className="p-3 rounded-lg border border-palette-red/30 bg-palette-red/10">
                 <div className="flex items-center gap-2">
                   <AlertTriangle className="h-4 w-4 text-palette-red" />
-                  <span className="text-sm text-palette-red">Resturlaub aus dem Vorjahr ist am 31.03. verfallen.</span>
+                  <span className="text-sm text-palette-red">
+                    {props.vacationBalance.carryOverExpiredDays
+                      ? `${props.vacationBalance.carryOverExpiredDays} Tage Resturlaub aus dem Vorjahr sind am 31.03. verfallen.`
+                      : "Resturlaub aus dem Vorjahr ist am 31.03. verfallen."}
+                  </span>
                 </div>
               </div>
             )}
@@ -193,11 +211,11 @@ export function LeaveRequestsTab(props: LeaveRequestsTabProps) {
                 </TableHeader>
                 <TableBody>
                   {props.vacationLeaves.map(v => {
-                    const d = eachDayOfInterval({ start: parseISO(v.start_date), end: parseISO(v.end_date) }).filter(d => d.getDay() !== 0 && d.getDay() !== 6).length;
+                    const d = countLeaveDays(v.start_date, v.end_date, props.leaveDayOptions);
                     const canCancel = (v.status === "pending" || v.status === "approved") && parseISO(v.start_date) > new Date();
                     const isCancelRequested = v.status === "cancel_requested";
                     return (
-                      <TableRow key={v.id}>
+                      <TableRow key={v.id} ref={highlightRef(v.id)} className={isHighlighted(v.id) ? "bg-primary/10 ring-2 ring-primary/40" : undefined}>
                         <TableCell>{format(parseISO(v.start_date), "dd.MM.yyyy")}</TableCell>
                         <TableCell>{format(parseISO(v.end_date), "dd.MM.yyyy")}</TableCell>
                         <TableCell>{d}</TableCell>
@@ -210,6 +228,11 @@ export function LeaveRequestsTab(props: LeaveRequestsTabProps) {
                             </Button>
                           )}
                           {isCancelRequested && <span className="text-xs text-palette-amber flex items-center gap-1"><Clock className="h-3 w-3" />Wird geprüft</span>}
+                          {(v.status === "approved" || v.status === "cancel_requested") && (
+                            <Button variant="ghost" size="sm" onClick={() => setHandoverLeave(v)} className="h-8 px-2 text-muted-foreground">
+                              Übergabe
+                            </Button>
+                          )}
                         </TableCell>
                       </TableRow>
                     );
@@ -245,9 +268,9 @@ export function LeaveRequestsTab(props: LeaveRequestsTabProps) {
                 <TableHeader><TableRow><TableHead>Von</TableHead><TableHead>Bis</TableHead><TableHead>Tage</TableHead><TableHead>Notizen</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
                 <TableBody>
                   {props.sickLeaves.map(s => {
-                    const d = eachDayOfInterval({ start: parseISO(s.start_date), end: parseISO(s.end_date) }).filter(d => d.getDay() !== 0 && d.getDay() !== 6).length;
+                    const d = countLeaveDays(s.start_date, s.end_date, props.leaveDayOptions);
                     return (
-                      <TableRow key={s.id}>
+                      <TableRow key={s.id} ref={highlightRef(s.id)} className={isHighlighted(s.id) ? "bg-primary/10 ring-2 ring-primary/40" : undefined}>
                         <TableCell>{format(parseISO(s.start_date), "dd.MM.yyyy")}</TableCell>
                         <TableCell>{format(parseISO(s.end_date), "dd.MM.yyyy")}</TableCell>
                         <TableCell>{d}</TableCell>
@@ -307,7 +330,7 @@ export function LeaveRequestsTab(props: LeaveRequestsTabProps) {
                     const canCancel = (m.status === "pending" || m.status === "approved") && parseISO(m.start_date) > new Date();
                     const isCancelRequested = m.status === "cancel_requested";
                     return (
-                      <TableRow key={m.id}>
+                      <TableRow key={m.id} ref={highlightRef(m.id)} className={isHighlighted(m.id) ? "bg-primary/10 ring-2 ring-primary/40" : undefined}>
                         <TableCell>{format(parseISO(m.start_date), "dd.MM.yyyy")}</TableCell>
                         <TableCell>{m.start_time && m.end_time ? `${m.start_time} - ${m.end_time}` : "-"}</TableCell>
                         <TableCell><Badge variant="outline" className="text-xs">{getMedicalReasonLabel(m.medical_reason)}</Badge></TableCell>
@@ -367,11 +390,11 @@ export function LeaveRequestsTab(props: LeaveRequestsTabProps) {
                 <TableHeader><TableRow><TableHead>Von</TableHead><TableHead>Bis</TableHead><TableHead>Tage</TableHead><TableHead>Grund</TableHead><TableHead>Status</TableHead><TableHead>Aktion</TableHead></TableRow></TableHeader>
                 <TableBody>
                   {props.overtimeLeaves.map(o => {
-                    const d = eachDayOfInterval({ start: parseISO(o.start_date), end: parseISO(o.end_date) }).filter(d => d.getDay() !== 0 && d.getDay() !== 6).length;
+                    const d = countLeaveDays(o.start_date, o.end_date, props.leaveDayOptions);
                     const canCancel = (o.status === "pending" || o.status === "approved") && parseISO(o.start_date) > new Date();
                     const isCancelRequested = o.status === "cancel_requested";
                     return (
-                      <TableRow key={o.id}>
+                      <TableRow key={o.id} ref={highlightRef(o.id)} className={isHighlighted(o.id) ? "bg-primary/10 ring-2 ring-primary/40" : undefined}>
                         <TableCell>{format(parseISO(o.start_date), "dd.MM.yyyy")}</TableCell>
                         <TableCell>{format(parseISO(o.end_date), "dd.MM.yyyy")}</TableCell>
                         <TableCell>{d}</TableCell>
@@ -398,6 +421,14 @@ export function LeaveRequestsTab(props: LeaveRequestsTabProps) {
       <VacationHistoryDialog
         open={vacationHistoryOpen}
         onOpenChange={setVacationHistoryOpen}
+      />
+
+      <LeaveHandoverDialog
+        open={handoverLeave !== null}
+        onOpenChange={(open) => !open && setHandoverLeave(null)}
+        leaveId={handoverLeave?.id ?? null}
+        title={handoverLeave ? `${format(parseISO(handoverLeave.start_date), "dd.MM.yyyy")} – ${format(parseISO(handoverLeave.end_date), "dd.MM.yyyy")}` : ""}
+        canSchedule
       />
     </div>
   );

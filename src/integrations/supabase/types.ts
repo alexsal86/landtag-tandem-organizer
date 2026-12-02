@@ -1331,6 +1331,7 @@ export type Database = {
           has_external_guests: boolean | null
           id: string
           is_all_day: boolean
+          leave_request_id: string | null
           last_invitation_sent_at: string | null
           last_invitation_sequence: number
           location: string | null
@@ -1429,6 +1430,7 @@ export type Database = {
           has_external_guests?: boolean | null
           id?: string
           is_all_day?: boolean
+          leave_request_id?: string | null
           last_invitation_sent_at?: string | null
           last_invitation_sequence?: number
           location?: string | null
@@ -1477,6 +1479,7 @@ export type Database = {
           has_external_guests?: boolean | null
           id?: string
           is_all_day?: boolean
+          leave_request_id?: string | null
           last_invitation_sent_at?: string | null
           last_invitation_sequence?: number
           location?: string | null
@@ -8867,6 +8870,8 @@ export type Database = {
         Row: {
           annual_vacation_days: number
           carry_over_days: number
+          carry_over_expired_days: number
+          carry_over_expires_at: string | null
           created_at: string | null
           id: string
           sick_days_count: number
@@ -8879,6 +8884,8 @@ export type Database = {
         Insert: {
           annual_vacation_days?: number
           carry_over_days?: number
+          carry_over_expired_days?: number
+          carry_over_expires_at?: string | null
           created_at?: string | null
           id?: string
           sick_days_count?: number
@@ -8890,6 +8897,8 @@ export type Database = {
         Update: {
           annual_vacation_days?: number
           carry_over_days?: number
+          carry_over_expired_days?: number
+          carry_over_expires_at?: string | null
           created_at?: string | null
           id?: string
           sick_days_count?: number
@@ -11313,6 +11322,9 @@ export type Database = {
       leave_requests: {
         Row: {
           created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string | null
           deputy_user_id: string | null
           end_date: string
           end_time: string | null
@@ -11330,6 +11342,9 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
           deputy_user_id?: string | null
           end_date: string
           end_time?: string | null
@@ -11355,13 +11370,45 @@ export type Database = {
           reason?: string | null
           start_date?: string
           start_time?: string | null
-          status?: Database["public"]["Enums"]["leave_status"]
           type?: Database["public"]["Enums"]["leave_type"]
           updated_at?: string
           user_id?: string
         }
         Relationships: []
       }
+      leave_return_tasks: {
+        Row: {
+          created_at: string
+          leave_request_id: string
+          task_id: string | null
+          tenant_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          leave_request_id: string
+          task_id?: string | null
+          tenant_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          leave_request_id?: string
+          task_id?: string | null
+          tenant_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "leave_return_tasks_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+
       letter_archive_settings: {
         Row: {
           auto_archive_days: number | null
@@ -19829,28 +19876,40 @@ export type Database = {
       }
       vacation_checklist_responses: {
         Row: {
+          assigned_to: string | null
           checklist_item_id: string
           completed: boolean
           completed_at: string | null
+          completed_by: string | null
           created_at: string
+          due_on: string | null
           id: string
           leave_request_id: string
+          note: string | null
           user_id: string
         }
         ComputedFields: never
         Insert: {
+          assigned_to?: string | null
           checklist_item_id: string
           completed?: boolean
           completed_at?: string | null
+          completed_by?: string | null
           created_at?: string
+          due_on?: string | null
           id?: string
           leave_request_id: string
+          note?: string | null
           user_id: string
         }
         Update: {
+          assigned_to?: string | null
           checklist_item_id?: string
           completed?: boolean
           completed_at?: string | null
+          completed_by?: string | null
+          due_on?: string | null
+          note?: string | null
           created_at?: string
           id?: string
           leave_request_id?: string
@@ -21256,6 +21315,55 @@ export type Database = {
         Args: { p_device_id: string; p_reason: string; p_user_id: string }
         Returns: Json
       }
+      complete_leave_handover_item: {
+        Args: { _completed: boolean; _item_id: string; _note?: string }
+        Returns: Json
+      }
+      create_leave_handover_items: {
+        Args: { _leave_id: string }
+        Returns: number
+      }
+      leave_covered_absences: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          end_date: string
+          leave_id: string
+          start_date: string
+          status: Database["public"]["Enums"]["leave_status"]
+          user_id: string
+          user_name: string | null
+        }[]
+      }
+      leave_handover_items: {
+        Args: { _leave_id: string }
+        Returns: {
+          assigned_to: string | null
+          assignee_name: string | null
+          completed: boolean
+          completed_at: string | null
+          description: string | null
+          due_on: string | null
+          item_id: string
+          label: string
+          note: string | null
+        }[]
+      }
+      open_leave_return: {
+        Args: { _leave_id: string }
+        Returns: Json
+      }
+      schedule_leave_handover_item: {
+        Args: { _assigned_to: string; _due_on: string; _item_id: string }
+        Returns: Json
+      }
+      decide_leave_request: {
+        Args: { _decision: string; _leave_id: string; _note?: string }
+        Returns: Json
+      }
+      request_leave_cancellation: {
+        Args: { _leave_id: string }
+        Returns: Json
+      }
       decide_appointment_request: {
         Args: {
           _briefing?: string
@@ -21626,7 +21734,9 @@ export type Database = {
         Returns: string
       }
       expire_carry_over_vacation: {
-        Args: Record<PropertyKey, never>
+        Args: {
+          p_tenant_id: string
+        }
         Returns: undefined
       }
       explain_action_permission: {
@@ -21759,6 +21869,18 @@ export type Database = {
       }
       flush_decision_notification_digests: {
         Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      leave_carry_over_expired_days: {
+        Args: { _on?: string; _user_id: string; _year: number }
+        Returns: number
+      }
+      leave_carry_over_expiry: {
+        Args: { _user_id: string; _year: number }
+        Returns: string
+      }
+      leave_carry_over_valid_days: {
+        Args: { _on?: string; _user_id: string; _year: number }
         Returns: number
       }
       generate_current_year_stats: {

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { format, endOfMonth, eachDayOfInterval, parseISO } from "date-fns";
+import { format, endOfMonth, parseISO } from "date-fns";
+import { holidayDateSet, isLeaveWorkday, leaveDatesInRange, workingDaysInRange } from "@/features/timetracking/leaveDays";
 import { debugConsole } from "@/utils/debugConsole";
 import { MonthlyBreakdown, YearlyBalanceResult, EmployeeSettingsBase } from "@/types/timeTracking";
 
@@ -62,7 +63,8 @@ export function useYearlyBalance(
         const daysPerWeek = employeeSettings.days_per_week || 5;
         const dailyMin = Math.round((hoursPerWeek / daysPerWeek) * 60);
 
-        const holidayDates = new Set((holidaysRes.data || []).map((h: Record<string, any>) => h.holiday_date));
+        const holidayDates = holidayDateSet((holidaysRes.data || []) as { holiday_date: string }[]);
+        const dayOptions = { workdays: employeeSettings.workdays ?? null, holidayDates };
 
         const monthlyBreakdown: MonthlyBreakdown[] = [];
         const currentMonthIndex = effectiveEnd.getMonth();
@@ -72,40 +74,22 @@ export function useYearlyBalance(
           const mEnd = endOfMonth(mStart);
           const mEffectiveEnd = mEnd > effectiveEnd ? effectiveEnd : mEnd;
 
-          // Work days in this month (excluding weekends and holidays)
-          const monthDays = eachDayOfInterval({ start: mStart, end: mEffectiveEnd });
-          const monthWorkDays = monthDays.filter(
-            (d) => d.getDay() !== 0 && d.getDay() !== 6 && !holidayDates.has(format(d, "yyyy-MM-dd"))
-          );
-          const monthTarget = monthWorkDays.length * dailyMin;
+          // Solltage nach individuellem Arbeitsplan und Feiertagen – dieselbe
+          // Regel wie Urlaubskonto und Monatsgutschrift.
+          const monthTarget = workingDaysInRange(mStart, mEffectiveEnd, dayOptions) * dailyMin;
 
           // Absence dates for this month
           const monthAbsenceDates = new Set<string>();
           const medicalAbsenceDates = new Set<string>();
           const overtimeReductionDates = new Set<string>();
           (leavesRes.data || []).forEach((leave: Record<string, any>) => {
-            if (["sick", "vacation", "medical", "overtime_reduction"].includes(leave.type)) {
-              try {
-                eachDayOfInterval({
-                  start: parseISO(leave.start_date),
-                  end: parseISO(leave.end_date),
-                })
-                  .filter(
-                    (d) =>
-                      d.getMonth() === m &&
-                      d.getFullYear() === year &&
-                      d <= mEffectiveEnd
-                  )
-                  .forEach((d) => {
-                    const dateStr = format(d, "yyyy-MM-dd");
-                    monthAbsenceDates.add(dateStr);
-                    if (leave.type === "medical") medicalAbsenceDates.add(dateStr);
-                    if (leave.type === "overtime_reduction") overtimeReductionDates.add(dateStr);
-                  });
-              } catch {
-                // ignore invalid date ranges
-              }
-            }
+            if (!["sick", "vacation", "medical", "overtime_reduction"].includes(leave.type)) return;
+            leaveDatesInRange(leave.start_date, leave.end_date, mStart, mEffectiveEnd, dayOptions)
+              .forEach((dateStr) => {
+                monthAbsenceDates.add(dateStr);
+                if (leave.type === "medical") medicalAbsenceDates.add(dateStr);
+                if (leave.type === "overtime_reduction") overtimeReductionDates.add(dateStr);
+              });
           });
 
           // Worked minutes excluding holidays and absence days (avoids double-counting)
@@ -128,11 +112,7 @@ export function useYearlyBalance(
             [...monthAbsenceDates]
               .filter((d) => !holidayDates.has(d))
               .filter((d) => !medicalAbsenceDates.has(d))
-              .filter((d) => !overtimeReductionDates.has(d))
-              .filter((d) => {
-                const date = parseISO(d);
-                return date.getDay() !== 0 && date.getDay() !== 6;
-              }).length * dailyMin;
+              .filter((d) => !overtimeReductionDates.has(d)).length * dailyMin;
 
           // Medical leave is credited by its actual counted minutes (only on work days)
           const medicalCredit = (leavesRes.data || [])
@@ -140,25 +120,14 @@ export function useYearlyBalance(
             .filter((leave: Record<string, any>) => {
               const date = parseISO(leave.start_date);
               if (date.getMonth() !== m || date.getFullYear() !== year || date > mEffectiveEnd) return false;
-              const dateStr = format(date, "yyyy-MM-dd");
-              if (holidayDates.has(dateStr)) return false;
-              return date.getDay() !== 0 && date.getDay() !== 6;
+              return isLeaveWorkday(date, dayOptions);
             })
             .reduce((sum: Record<string, any>, leave: Record<string, any>) => sum + (leave.minutes_counted || 0), 0);
 
           const monthCredit = dayBasedCredit + medicalCredit;
 
           // Overtime reduction minutes (count of OT reduction workdays × daily target)
-          const monthOvertimeReduction =
-            [...overtimeReductionDates]
-              .filter((d) => !holidayDates.has(d))
-              .filter((d) => {
-                const date = parseISO(d);
-                return date.getMonth() === m &&
-                  date.getFullYear() === year &&
-                  date <= mEffectiveEnd &&
-                  date.getDay() !== 0 && date.getDay() !== 6;
-              }).length * dailyMin;
+          const monthOvertimeReduction = overtimeReductionDates.size * dailyMin;
 
           const monthBalance = monthWorked + monthCredit - monthTarget;
 

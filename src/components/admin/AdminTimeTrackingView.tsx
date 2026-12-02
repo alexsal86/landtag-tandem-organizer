@@ -278,6 +278,7 @@ export function AdminTimeTrackingView() {
             actualAfterEntryById={calculations.actualAfterEntryById}
             dailyMinutes={calculations.dailyMinutes}
             holidays={holidays}
+            workdays={selectedEmployee?.workdays ?? null}
             onEditEntry={(original, combined) => {
               setEditingEntry(original ?? null);
               setEditingCombinedEntry(combined);

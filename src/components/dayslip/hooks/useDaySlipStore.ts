@@ -20,6 +20,8 @@ import { appendEntries, appendStructuredLines, carryLines, collectCarryLines, co
 import { createExportTarget, isExportTarget } from "../daySlipExport";
 import { collectLinkedIds, countLinkedIds, reconcileDaySlip, type DaySlipReconcileChanges } from "../daySlipReconcile";
 import { loadLinkedStates } from "../daySlipLinkStates";
+import { linkedEntityStatus } from "../daySlipLinkStatus";
+import { caseStepReleased } from "../daySlipWriteGuard";
 
 const errorMessage = (error: unknown) => error && typeof error === "object" && "message" in error ? String(error.message) : String(error);
 
@@ -101,11 +103,32 @@ export function useDaySlipStore(userId: string, tenantId: string) {
     }, false, key);
     const source = storeRef.current[key]?.sources?.[lineId];
     if (done && source?.type === "case" && source.nextActionLabel) {
-      void supabase.from("case_items").update({ next_action_label: null, next_action_due_at: null })
-        .eq("id", source.id).eq("next_action_label", source.nextActionLabel)
-        .then(({ error }) => { if (error) debugConsole.error("Nächster Schritt konnte nicht erledigt werden", error); });
+      const expected = source.nextActionLabel;
+      // Das Häkchen steht erst fest, wenn die Datenbank den Schritt wirklich gelöst hat:
+      // Ein Fehler oder eine abgewiesene Zeile nimmt es zurück, statt einen fremden
+      // Schritt auf dem Zettel als erledigt zu führen.
+      void (async () => {
+        const { data, error } = await supabase.from("case_items")
+          .update({ next_action_label: null, next_action_due_at: null })
+          .eq("tenant_id", tenantId)
+          .eq("id", source.id)
+          .eq("next_action_label", expected)
+          .select("id")
+          .maybeSingle();
+        if (caseStepReleased({ error, matched: Boolean(data) })) return;
+        // Kein Treffer kann auch bedeuten, dass der Schritt inzwischen anderweitig
+        // gelöst wurde; erst der nachgelesene Stand entscheidet.
+        const { data: current, error: readError } = await supabase.from("case_items")
+          .select("id,next_action_label").eq("tenant_id", tenantId).eq("id", source.id).maybeSingle();
+        const remaining = (current as { next_action_label?: string | null } | null)?.next_action_label ?? null;
+        if (caseStepReleased({ error: readError, matched: false, remainingLabel: remaining })) return;
+        debugConsole.error("Nächster Schritt konnte nicht erledigt werden", error ?? readError);
+        if (!mounted.current) return;
+        setLineDone(lineId, false, key);
+        notify.error("Der nächste Schritt des Vorgangs konnte nicht erledigt werden. Bitte erneut versuchen.");
+      })();
     }
-  }, [changeDay, ready, todayKey, storeRef]);
+  }, [changeDay, ready, tenantId, todayKey, storeRef]);
   const toggleStrike = useCallback((lineId: string) => {
     const day = storeRef.current[todayKey];
     if (!ready || processing.current || !day || day.completedAt) return;
@@ -212,7 +235,32 @@ export function useDaySlipStore(userId: string, tenantId: string) {
         });
       } catch (error) {
         success = false;
-        setStore(prev => ({ ...prev, [key]: { ...prev[key], resolved: prev[key]?.resolved?.map(row => row.lineId === item.lineId ? { ...row, error: errorMessage(error) } : row) } }));
+        // Ein fehlgeschlagener Export ist kein erledigter Eintrag: Das Häkchen geht zurück,
+        // der Text bleibt offen und der Fehler steht an der Zeile. Sonst sähe der Zettel
+        // erledigt aus, obwohl weder Notiz, Aufgabe noch Entscheidung entstanden ist.
+        const message = errorMessage(error);
+        setStore(prev => {
+          const day = prev[key];
+          if (!day) return prev;
+          const struck = new Set(day.struckLineIds ?? day.struckLines ?? []);
+          struck.delete(item.lineId);
+          const doc = new DOMParser().parseFromString(day.html, "text/html");
+          doc.querySelectorAll<HTMLElement>("p[data-line-id]").forEach(node => {
+            if (node.dataset.lineId === item.lineId) node.dataset.done = "false";
+          });
+          return {
+            ...prev,
+            [key]: {
+              ...day,
+              html: doc.body.innerHTML,
+              struckLineIds: [...struck],
+              linkSyncedDone: day.linkSyncedDone?.filter(id => id !== item.lineId),
+              resolved: day.resolved?.map(row => row.lineId === item.lineId ? { ...row, error: message } : row),
+            },
+          };
+        });
+        // Der Editor hält den alten Erledigt-Zustand im Knoten; neu laden zeigt den offenen Stand.
+        setEditorReloadToken(token => token + 1);
       }
     }
     if (!mounted.current) return false;
@@ -320,7 +368,7 @@ export function useDaySlipStore(userId: string, tenantId: string) {
         const end = new Date(`${next}T00:00:00`).toISOString();
         const responses = await Promise.all([
           supabase.from("tasks").select("id,title,status").eq("tenant_id", tenantId).or(`assigned_to.eq.${userId},assigned_to.ilike.%${userId}%,user_id.eq.${userId}`).neq("status", "completed").gte("due_date", start).lt("due_date", end),
-          supabase.from("quick_notes").select("id,title,content").eq("user_id", userId).is("deleted_at", null).or("is_archived.is.null,is_archived.eq.false").gte("follow_up_date", todayKey).lt("follow_up_date", next),
+          supabase.from("quick_notes").select("id,title,content").eq("user_id", userId).eq("tenant_id", tenantId).is("deleted_at", null).or("is_archived.is.null,is_archived.eq.false").gte("follow_up_date", todayKey).lt("follow_up_date", next),
           supabase.from("case_items").select("id,subject").eq("tenant_id", tenantId).neq("status", "erledigt").gte("due_at", start).lt("due_at", end),
           // Offene Entscheidungen tragen 'active' oder 'open'; 'resolved' existiert im Schema nicht.
           supabase.from("task_decisions").select("id,title").eq("tenant_id", tenantId).in("status", ["active", "open"]).is("archived_at", null).gte("response_deadline", start).lt("response_deadline", end),
@@ -415,16 +463,36 @@ export function useDaySlipStore(userId: string, tenantId: string) {
       if (pending) clearTimeout(pending);
       pending = setTimeout(() => { pending = undefined; void reconcileLinks(); }, 300);
     };
-    const sync = (type: DaySlipSource["type"], row: { id?: string; status?: string; is_archived?: boolean }) => {
-      const done = type === "task" ? row.status === "completed" : type === "case" ? row.status === "erledigt" : type === "decision" ? row.status === "resolved" : row.is_archived === true;
-      if (done) Object.entries(storeRef.current[todayKey]?.sources ?? {}).forEach(([lineId, source]) => { if (source.type === type && source.id === row.id) setLineDone(lineId, true); });
+    const sync = (type: DaySlipSource["type"], row: Record<string, unknown>) => {
+      // Notiz-Ereignisse lassen sich nur am Konto filtern; ein Ereignis aus einem anderen
+      // Büro darf keine Zeile dieses Zettels abhaken.
+      if (typeof row.tenant_id === "string" && row.tenant_id !== tenantId) return;
+      const id = typeof row.id === "string" ? row.id : "";
+      // Sofort sichtbar wird nur „erledigt“; Wiedereröffnung, Fristen und Löschungen brauchen
+      // den vollständigen Abgleich. Beide Wege nutzen dieselbe Statusregel, damit ein Ereignis
+      // und der nachgeholte Abgleich nie zu unterschiedlichen Häkchen kommen.
+      if (id && linkedEntityStatus(type, row) === "done") {
+        Object.entries(storeRef.current).forEach(([key, day]) => {
+          Object.entries(day.sources ?? {}).forEach(([lineId, source]) => {
+            if (source.type === type && source.id === id) setLineDone(lineId, true, key);
+          });
+        });
+      }
       schedule();
     };
+    // Harte Löschungen tragen im Ereignis oft nur den Schlüssel und kein `tenant_id`; ein
+    // Mandantenfilter würde sie verwerfen. Deshalb löst jedes DELETE den vollständigen,
+    // mandantengefilterten Abgleich aus, der den Bestand prüft und erst dann löst.
+    const deleted = () => schedule();
     const channel = supabase.channel(`dayslip-sync-${userId}-${tenantId}`)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "tasks", filter: `tenant_id=eq.${tenantId}` }, payload => sync("task", payload.new))
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "case_items", filter: `tenant_id=eq.${tenantId}` }, payload => sync("case", payload.new))
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "task_decisions", filter: `tenant_id=eq.${tenantId}` }, payload => sync("decision", payload.new))
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "quick_notes", filter: `user_id=eq.${userId}` }, payload => sync("note", payload.new))
+      .on("postgres_changes", { event: "DELETE", schema: "public", table: "tasks" }, deleted)
+      .on("postgres_changes", { event: "DELETE", schema: "public", table: "case_items" }, deleted)
+      .on("postgres_changes", { event: "DELETE", schema: "public", table: "task_decisions" }, deleted)
+      .on("postgres_changes", { event: "DELETE", schema: "public", table: "quick_notes" }, deleted)
       // Nach einem Verbindungsabbruch fehlten Ereignisse: beim erneuten Abonnieren nachgleichen.
       .subscribe(status => { if (status === "SUBSCRIBED") schedule(); });
     return () => { if (pending) clearTimeout(pending); void supabase.removeChannel(channel); };

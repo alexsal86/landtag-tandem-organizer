@@ -1,5 +1,6 @@
 import { getErrorMessage } from "@/utils/errorHandler";
 import { purgeLocalNoteData, type LocalCleanupResult } from "@/features/quick-notes/localCleanup";
+import { clearDaySlipOfflineCopies } from "@/components/dayslip/offline/offlineStore";
 import {
   deleteMatrixCryptoStores,
   listLocalDataKeys,
@@ -12,6 +13,8 @@ export type LocalUserDataCleanup = {
   notes: LocalCleanupResult;
   entries: LocalDataPurgeEntry[];
   matrixStores: number;
+  /** Dauerhafte Tageszettel-Kopien dieses Kontos (IndexedDB und Rückfallablage). */
+  daySlipCopies: number;
   /** Gesetzt, wenn die Notiz-Kopie nicht vollständig gelesen werden konnte. */
   notesError?: string;
 };
@@ -49,6 +52,12 @@ export async function purgeLocalUserData(
   } catch (error) {
     notesError = getErrorMessage(error);
   }
+  // Der Tageszettel liegt seit der Offline-First-Ablage auch in IndexedDB; die
+  // localStorage-Schlüssel allein decken ihn nicht mehr ab.
+  let daySlipCopies = 0;
+  try {
+    daySlipCopies = await clearDaySlipOfflineCopies(userId);
+  } catch { /* Die kleinen Schlüssel oben sind bereits entfernt. */ }
   // Ist ein anderes Konto angemeldet, gehört der geräteweite Speicher
   // möglicherweise zu diesem; dann bleibt er unangetastet.
   const includeMatrixStores = options.includeMatrixStores ?? true;
@@ -59,5 +68,5 @@ export async function purgeLocalUserData(
     && (identity.matrixUserIds.length > 0 || options.forceMatrixStores === true)
     && (options.shouldDeleteMatrixStores?.() ?? true);
   const matrixStores = shouldDeleteStores ? await deleteMatrixCryptoStores() : 0;
-  return { notes, entries, matrixStores, notesError };
+  return { notes, entries, matrixStores, daySlipCopies, notesError };
 }

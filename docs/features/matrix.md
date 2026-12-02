@@ -154,7 +154,7 @@ Die Spalten zählen **zugeordnete** Prüfungen, nicht bestandene Läufe. „Erge
 | `teamrituals.weekly` | mitarbeit | fachlich | implementiert | rollenabhängig | Selbsttest | nicht-ausgefuehrt | 1 | 2 | 0 | 0 | ja |
 | `timetracking.entries` | mitarbeit | fachlich | implementiert | rollenabhängig | Unit-Test | unbekannt | 0 | 1 | 0 | 0 | nein |
 | `timetracking.annual-tasks` | mitarbeit | fachlich | implementiert | UI | Unit-Test | unbekannt | 0 | 1 | 0 | 0 | nein |
-| `timetracking.vacation` | mitarbeit | fachlich | implementiert | rollenabhängig | Unit-Test | unbekannt | 0 | 2 | 0 | 0 | nein |
+| `timetracking.vacation` | mitarbeit | fachlich | implementiert | rollenabhängig | Unit-Test | bestanden | 0 | 4 | 0 | 0 | nein |
 | `timetracking.admin` | mitarbeit | administrativ | implementiert | rollenabhängig | kein Test | nicht-ausgefuehrt | 0 | 0 | 0 | 0 | nein |
 | `responsibilities.coverage` | mitarbeit | fachlich | implementiert | UI | Unit-Test | unbekannt | 0 | 1 | 0 | 0 | nein |
 | `responsibilities.matrix` | mitarbeit | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 2 | 0 | 0 | nein |
@@ -204,7 +204,7 @@ Die Spalten zählen **zugeordnete** Prüfungen, nicht bestandene Läufe. „Erge
 | `calendar.categories-locations` | termine | administrativ | implementiert | rollenabhängig | kein Test | nicht-ausgefuehrt | 0 | 0 | 0 | 0 | nein |
 | `appointments.debrief` | termine | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 2 | 4 | 0 | 0 | nein |
 | `appointments.feedback` | termine | automatisiert | implementiert | systemseitig | kein Test | nicht-ausgefuehrt | 0 | 0 | 0 | 0 | nein |
-| `daily.briefing` | termine | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 2 | 13 | 0 | 0 | ja |
+| `daily.briefing` | termine | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 2 | 20 | 0 | 0 | ja |
 | `calendar.polls` | termine | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | nein |
 | `appointments.requests` | termine | fachlich | implementiert | rollenabhängig | Selbsttest | nicht-ausgefuehrt | 2 | 0 | 0 | 0 | ja |
 | `appointments.preparation` | termine | fachlich | implementiert | UI | teilweise | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | nein |

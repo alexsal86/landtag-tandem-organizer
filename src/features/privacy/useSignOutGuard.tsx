@@ -53,7 +53,13 @@ export function useSignOutGuard(userId: string | undefined, confirm: () => Promi
       return;
     }
     lockLocalWrites(userId, "Abmeldung bestätigt");
-    const current = await assessSignOutRisk({ userId, countPendingWrites: countPending });
+    // Ein unbestätigter Sync bleibt Warnfall und wird beim erneuten Zählen mitgeführt.
+    const current = await assessSignOutRisk({
+      userId,
+      countPendingWrites: countPending,
+      syncIncomplete: shown?.syncIncomplete ?? false,
+      syncTargets: shown?.syncTargets ?? [],
+    });
     if (signOutRiskIncreased(shown ? signOutRiskOf(shown) : null, current.warning)) {
       setState({
         warning: current.warning,

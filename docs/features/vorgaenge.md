@@ -97,6 +97,11 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `case-item-lifecycle` | `waiting-parties` | Andere Personen und Folgeschritte: wartende persönliche Handlungen stehen mindestens bei Rang 5 | logic | — |
 | `case-item-lifecycle` | `clarification-visibility` | Zuständigkeitslücken: nur die Büroleitung sieht die Klärung, je Sachverhalt einmal | logic | — |
 | `case-item-lifecycle` | `leave-actions` | Personal & Urlaub: Freigaben, Rückfragen und fehlende Angaben nur für administrierte Personen | logic | — |
+| `case-item-lifecycle` | `vacation-day-counting` | Urlaubskonto, Statistik und Resturlaub nutzen dieselbe Tageszählung | logic | — |
+| `case-item-lifecycle` | `leave-decisions` | Urlaubsentscheidung: zulässige Übergänge und feste Benachrichtigungsadressaten | logic | — |
+| `case-item-lifecycle` | `leave-carry-over-expiry` | Resturlaub: am 31.03. noch gültig, ab 01.04. in Konto, Statistik und Übertrag 0 | logic | — |
+| `case-item-lifecycle` | `leave-day-counting-parity` | Monats-Soll und Urlaubskonto zählen für Teilzeit dieselben Arbeitstage | logic | — |
+| `case-item-lifecycle` | `leave-handover` | Urlaubsübergabe: Verantwortliche, Fristen und Rückkehr-Fristen sind eindeutig | logic | — |
 | `case-item-lifecycle` | `time-issues` | Arbeitszeiten: nur tatsächliche Klärungsfälle, fehlende Tage gesammelt statt täglich | logic | — |
 | `case-item-lifecycle` | `question-actions` | Rückfragen: nur unbeantwortete Fragen an mich, Erwähnungen ohne Frage zählen nicht | logic | — |
 | `case-item-lifecycle` | `today-target-reachability` | Heute zuerst: jedes Ziel ist mit der empfangenden Rolle erreichbar | logic | — |

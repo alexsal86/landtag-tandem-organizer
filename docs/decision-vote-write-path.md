@@ -1,7 +1,7 @@
 # Ein Abstimmungsweg für alle Kanäle
 
 Abstimmungen zu Entscheidungen laufen ausschließlich über die serverseitige
-Fachlogik in `supabase/migrations/20261201170000_decision_single_vote_write_path.sql`.
+Fachlogik in `supabase/migrations/20261202010000_decision_single_vote_write_path.sql`.
 Die Kanäle unterscheiden sich nur in der Auflösung der Teilnehmerzeile, nicht in
 den Regeln und nicht im Schreibvorgang.
 

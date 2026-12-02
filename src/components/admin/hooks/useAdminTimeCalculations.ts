@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { format, eachDayOfInterval, isWeekend } from "date-fns";
+import { format } from "date-fns";
+import { holidayDateSet, workingDaysInRange } from "@/features/timetracking/leaveDays";
 import { useCombinedTimeEntries, type CombinedTimeEntry } from "@/hooks/useCombinedTimeEntries";
 import type { Employee, TimeEntry, LeaveRequest, Correction, PublicHoliday } from "../types";
 
@@ -53,13 +54,16 @@ export function useAdminTimeCalculations({
     monthStart,
     monthEnd,
     dailyMinutes,
+    workdays: selectedEmployee?.workdays ?? null,
   });
 
-  const workdaysInMonth = useMemo(() => {
-    const days = eachDayOfInterval({ start: monthStart, end: monthEnd });
-    const holidayDates = new Set(holidays.map((h) => h.holiday_date));
-    return days.filter((d) => !isWeekend(d) && !holidayDates.has(format(d, "yyyy-MM-dd"))).length;
-  }, [monthStart, monthEnd, holidays]);
+  const workdaysInMonth = useMemo(
+    () => workingDaysInRange(monthStart, monthEnd, {
+      workdays: selectedEmployee?.workdays ?? null,
+      holidayDates: holidayDateSet(holidays),
+    }),
+    [monthStart, monthEnd, holidays, selectedEmployee?.workdays],
+  );
 
   const monthlyTargetMinutes = useMemo(
     () => Math.round(dailyHours * workdaysInMonth * 60),

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type SetStateAction } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { DEFAULT_DAY_TEMPLATES, DEFAULT_WEEKDAY_TEMPLATES, STORAGE_KEY, normalizeDayTemplates, normalizeWeekdayTemplates, type DaySlipSettings, type DaySlipStore } from "../dayslipTypes";
@@ -7,6 +7,8 @@ import { mergeDaySlips } from "../daySlipMerge";
 import { registerLocalFlush } from "@/features/privacy/localSync";
 import { localWritesAllowed } from "@/features/privacy/localWriteLock";
 import { syncWriteAllowedNow, trackLocalSync } from "@/features/privacy/syncSessionState";
+import { acknowledgeWrite, recordFailure, type PendingWrite } from "../offline/changeQueue";
+import { createDaySlipOfflineStore } from "../offline/offlineStore";
 
 export type SaveStatus = "loading" | "saving" | "saved" | "error";
 interface Cache {
@@ -73,11 +75,21 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
   const revisions = useRef(new Map<string, number>());
   const [mergeVersion, setMergeVersion] = useState(0);
 
+  // Dauerhafte Ablage (IndexedDB, sonst localStorage): startet offline und hält die
+  // Warteschlange über Neustarts. Der synchrone localStorage-Stand bleibt für den
+  // schnellen Start und die Verlustzählung bei der Abmeldung erhalten.
+  const offline = useMemo(() => createDaySlipOfflineStore(cacheKey), [cacheKey]);
+  const pendingWrites = useRef<Map<string, PendingWrite>>(new Map());
+  const persistOffline = useCallback(() => {
+    const snapshot = { store: storeRef.current, settings: settingsRef.current, queue: [...pendingWrites.current.values()], savedAt: Date.now() };
+    void offline.then(target => target.write(snapshot)).catch(() => undefined);
+  }, [offline]);
   const cache = useCallback(() => {
     // Während einer Abmeldung entsteht keine neue Tageszettel-Kopie.
     if (!localWritesAllowed()) return;
     localStorage.setItem(cacheKey, JSON.stringify({ store: storeRef.current, settings: settingsRef.current, dirtyDays: [...dirty.current.keys()], settingsDirty: settingsVersion.current > 0 } satisfies Cache));
-  }, [cacheKey]);
+    persistOffline();
+  }, [cacheKey, persistOffline]);
   const reportError = useCallback((error: unknown) => {
     if (!active.current) return;
     setSaveStatus("error");
@@ -144,6 +156,7 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
       else signal.addEventListener("abort", () => controller.abort(signal.reason), { once: true });
     }
     const run = async () => {
+      let attemptedKey: string | null = null;
       try {
         if (active.current) { setSaveStatus("saving"); setSaveError(null); }
         // Versions prevent a response from clearing edits made while the request was in flight.
@@ -155,13 +168,20 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
           let allSaved = true;
           for (const key of keys) {
             if (!syncWriteAllowedNow(userId, abortSignal)) return false;
+            attemptedKey = key;
             if (!await saveDay(key, abortSignal)) { allSaved = false; break; }
           }
           // Ein Tag ohne Serverbestätigung bleibt in der Warteschlange und der Lauf meldet
           // "nicht übertragen" – sonst meldet die Abmeldung Erfolg für Daten, die noch hier liegen.
           if (!allSaved) return false;
           if (!syncWriteAllowedNow(userId, abortSignal)) return false;
-          versions.forEach((version, key) => { if (dirty.current.get(key) === version) dirty.current.delete(key); });
+          versions.forEach((version, key) => {
+            if (dirty.current.get(key) !== version) return;
+            dirty.current.delete(key);
+            // Bestätigte Fassung verlässt die dauerhafte Warteschlange.
+            pendingWrites.current.delete(key);
+          });
+          persistOffline();
           const preferenceVersion = settingsVersion.current;
           if (preferenceVersion) {
             const { error } = await supabase.from("user_preferences").upsert({ user_id: userId, tenant_id: tenantId, key: "dayslip_settings_v3", value: settingsRef.current as unknown as NonNullable<Json>, updated_at: new Date().toISOString() }, { onConflict: "user_id,tenant_id,key" }).abortSignal(abortSignal);
@@ -179,6 +199,16 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
         // Ein Abbruch ist kein Speicherfehler: Der Lauf endet, der Rest bleibt
         // in der Warteschlange und wird nicht als Fehler gemeldet.
         if (abortSignal.aborted || !syncWriteAllowedNow(userId, abortSignal)) return false;
+        // Die Fassung bleibt mit Fehler und Versuchszähler in der Warteschlange, damit ein
+        // Neustart oder die nächste Verbindung genau dort weitermacht.
+        if (attemptedKey) {
+          const entry = pendingWrites.current.get(attemptedKey);
+          const version = dirty.current.get(attemptedKey) ?? entry?.version ?? 1;
+          const base = entry ?? { key: attemptedKey, version, enqueuedAt: Date.now(), attempts: 0 };
+          const message = error && typeof error === "object" && "message" in error ? String((error as { message: unknown }).message) : String(error);
+          pendingWrites.current.set(attemptedKey, recordFailure([base], attemptedKey, version, message)[0]);
+          persistOffline();
+        }
         reportError(error);
         // The local queue is retained for manual retry, reconnect and the next session.
         return false;
@@ -186,7 +216,7 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
     };
     saving.current = run();
     return saving.current;
-  }, [cache, reportError, userId, tenantId, saveDay]);
+  }, [cache, persistOffline, reportError, userId, tenantId, saveDay]);
 
   const schedule = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
@@ -199,7 +229,13 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
     const next = typeof action === "function" ? action(prev) : action;
     if (next === prev) return;
     for (const key of Object.keys(next)) {
-      if (next[key] !== prev[key]) dirty.current.set(key, (dirty.current.get(key) ?? 0) + 1);
+      if (next[key] === prev[key]) continue;
+      dirty.current.set(key, (dirty.current.get(key) ?? 0) + 1);
+      // Jede Bearbeitung wird als dauerhafte Fassung vorgemerkt; die Warteschlange
+      // wächst dabei nicht, weil derselbe Tag an seiner Stelle bleibt.
+      const version = dirty.current.get(key) ?? 0;
+      const previous = pendingWrites.current.get(key);
+      pendingWrites.current.set(key, { key, version, enqueuedAt: previous?.enqueuedAt ?? Date.now(), attempts: previous?.attempts ?? 0 });
     }
     storeRef.current = next;
     renderStore(next);
@@ -222,8 +258,26 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
     if (loading.current) return loading.current;
     const token = loadToken.current;
     const run = async () => {
+      setSaveStatus("loading"); setSaveError(null);
+      // 1) Dauerhafter lokaler Stand zuerst. Der Zettel ist damit auch ohne Netz
+      //    benutzbar; wartende Fassungen bleiben sichtbar vorgemerkt.
       try {
-        setSaveStatus("loading"); setSaveError(null);
+        const snapshot = await (await offline).read();
+        if (!active.current || token !== loadToken.current) return;
+        if (snapshot) {
+          storeRef.current = { ...normalizeStore(snapshot.store), ...storeRef.current };
+          renderStore(storeRef.current);
+          snapshot.queue.forEach(entry => {
+            pendingWrites.current.set(entry.key, entry);
+            dirty.current.set(entry.key, Math.max(dirty.current.get(entry.key) ?? 0, entry.version));
+          });
+          readyRef.current = true;
+          setReady(true);
+          if (active.current) setSaveStatus(dirty.current.size ? "saving" : "saved");
+        }
+      } catch { /* Die dauerhafte Ablage ist optional; der localStorage-Stand bleibt. */ }
+      // 2) Serverstand abgleichen. Schlägt er fehl, bleibt der lokale Stand nutzbar.
+      try {
         const [days, preferences] = await Promise.all([
           supabase.from("day_slips").select("day_key, data, revision").eq("user_id", userId).eq("tenant_id", tenantId),
           supabase.from("user_preferences").select("key, value").eq("user_id", userId).eq("tenant_id", tenantId).in("key", ["dayslip_settings_v3", "dayslip_recurring", "dayslip_day_templates", "dayslip_week_plan"]),
@@ -260,12 +314,21 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
         setReady(true);
         cache();
         setSaveStatus(dirty.current.size || settingsVersion.current ? "saving" : "saved");
-      } catch (error) { reportError(error); }
+      } catch (error) {
+        // Offline-Start: Der Serverabgleich fehlt, aber der Zettel ist lokal da und
+        // bearbeitbar. Ein späterer Verbindungsaufbau holt den Abgleich nach.
+        reportError(error);
+        if (!readyRef.current) {
+          readyRef.current = true;
+          setReady(true);
+          if (active.current) setSaveStatus(dirty.current.size ? "saving" : "saved");
+        }
+      }
       finally { if (token === loadToken.current) loading.current = null; }
     };
     loading.current = run();
     return loading.current;
-  }, [userId, tenantId, cache, reportError]);
+  }, [userId, tenantId, cache, offline, reportError]);
 
   useEffect(() => {
     active.current = true;
@@ -294,8 +357,10 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
       if (timer.current) clearTimeout(timer.current);
       // Queue has already been written synchronously to this account's local cache.
       void flush();
+      // Abmeldung oder Sitzungsende: Die dauerhafte Kopie dieses Kontos verschwindet mit.
+      if (!localWritesAllowed()) void offline.then(target => target.clear()).catch(() => undefined);
     };
-  }, [load, flush, cacheKey]);
+  }, [load, flush, cacheKey, offline]);
 
   useEffect(() => {
     if (ready && (dirty.current.size || settingsVersion.current)) schedule();
@@ -311,10 +376,13 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
     const retry = () => { retryCount.current = 0; if (readyRef.current) void flush(); else void load(); };
     const leave = () => { try { cache(); } catch { /* Reported on the preceding write. */ } void flush(); };
     const visibility = () => { if (document.visibilityState === "hidden") leave(); };
+    // Rückkehr ins Fenster ist der häufigste Moment, in dem das Netz wieder da ist.
+    const focus = () => { if (readyRef.current) void flush(); };
     window.addEventListener("online", retry);
+    window.addEventListener("focus", focus);
     window.addEventListener("pagehide", leave);
     document.addEventListener("visibilitychange", visibility);
-    return () => { window.removeEventListener("online", retry); window.removeEventListener("pagehide", leave); document.removeEventListener("visibilitychange", visibility); };
+    return () => { window.removeEventListener("online", retry); window.removeEventListener("focus", focus); window.removeEventListener("pagehide", leave); document.removeEventListener("visibilitychange", visibility); };
   }, [cache, flush, load]);
 
   const retrySave = useCallback(async () => { retryCount.current = 0; if (!readyRef.current) await load(); return flush(); }, [load, flush]);

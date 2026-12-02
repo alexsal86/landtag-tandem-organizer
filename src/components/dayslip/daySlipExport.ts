@@ -28,15 +28,27 @@ export type ExportTargetInput = {
  */
 export async function createExportTarget(input: ExportTargetInput): Promise<string> {
   const { userId, tenantId, dayKey, lineId, text, target, taskOptions, existingSource } = input;
-  if (existingSource?.type === target) return existingSource.id;
-  const id = input.entityId ?? await exportId(userId, tenantId, dayKey, lineId, target);
-  // Vor der Mandanten-Trennung abgeleitete Schlüssel weiter finden, aber nie neu anlegen.
-  const previousId = input.entityId ? null : await legacyExportId(userId, dayKey, lineId, target);
   const find = (candidate: string) => target === "task"
     ? supabase.from("tasks").select("id").eq("id", candidate).eq("user_id", userId).eq("tenant_id", tenantId).maybeSingle()
     : target === "note"
       ? supabase.from("quick_notes").select("id").eq("id", candidate).eq("user_id", userId).eq("tenant_id", tenantId).maybeSingle()
       : supabase.from("task_decisions").select("id").eq("id", candidate).eq("created_by", userId).eq("tenant_id", tenantId).maybeSingle();
+  // Eine Verknüpfung darf nur ein Ziel desselben Büros wiederverwenden. Der Zettel ist
+  // zwar am Mandanten gespeichert, aber eine aus der alten, kontolosen Kopie übernommene
+  // Verknüpfung kann auf einen fremden Datensatz zeigen; der würde sonst still zum Ziel.
+  const findLinked = (candidate: string) => target === "task"
+    ? supabase.from("tasks").select("id").eq("id", candidate).eq("tenant_id", tenantId).maybeSingle()
+    : target === "note"
+      ? supabase.from("quick_notes").select("id").eq("id", candidate).eq("user_id", userId).eq("tenant_id", tenantId).maybeSingle()
+      : supabase.from("task_decisions").select("id").eq("id", candidate).eq("tenant_id", tenantId).maybeSingle();
+  if (existingSource?.type === target) {
+    const linked = await findLinked(existingSource.id);
+    if (linked.error) throw linked.error;
+    if (linked.data) return existingSource.id;
+  }
+  const id = input.entityId ?? await exportId(userId, tenantId, dayKey, lineId, target);
+  // Vor der Mandanten-Trennung abgeleitete Schlüssel weiter finden, aber nie neu anlegen.
+  const previousId = input.entityId ? null : await legacyExportId(userId, dayKey, lineId, target);
   const found = await find(id);
   if (found.error) throw found.error;
   if (found.data) return id;

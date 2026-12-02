@@ -7,7 +7,8 @@ import { useTenant } from "@/hooks/useTenant";
 import { useTenantUsers } from "@/hooks/useTenantUsers";
 import { useNavigate } from "react-router-dom";
 import { notify } from "@/lib/notify";
-import { sourcePath, normalizeStore, emptyDay, missingDaySlipLines } from "./daySlipState";
+import { sourcePath, emptyDay, missingDaySlipLines } from "./daySlipState";
+import { clearLegacyDaySlipData, hasLegacyDaySlipData, planLegacyMigration, readLegacyDaySlipData } from "./daySlipLegacyMigration";
 import { resolveDayView, openPastDays, openLineCount, snoozePresets } from "./daySlipNavigation";
 import { parseDaySlipLine } from "./daySlipShorthand";
 import { archiveNeighbours, archiveStatusLabel, buildArchiveEntry, filterArchive } from "./daySlipArchive";
@@ -30,7 +31,7 @@ import { useDaySlipStore } from "@/components/dayslip/hooks/useDaySlipStore";
 import {
   type DayTemplate, type TaskOptions,
   WEEK_DAYS, WEEK_DAY_LABELS, DEFAULT_DAY_TEMPLATES,
-  STORAGE_KEY, RECURRING_STORAGE_KEY, DAY_TEMPLATE_STORAGE_KEY, formatDate, stripHtml, isRuleLine, formatTimeStamp, normalizeDayTemplates,
+  formatDate, stripHtml, isRuleLine, formatTimeStamp,
 } from "@/components/dayslip/dayslipTypes";
 
 const archiveBadgeClass = (status: "done" | "assigned" | "snoozed" | "open") =>
@@ -159,10 +160,29 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
       window.removeEventListener("blur", reset);
     };
   }, [canDropToDaySlip]);
-  const legacyData = useMemo(() => {
-    try { return normalizeStore(JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}")); } catch { return {}; }
-  }, []);
+  // Altbestand vor der Kontotrennung: liegt ungebunden auf diesem Gerät und wird nur
+  // nach ausdrücklicher Bestätigung in den angemeldeten Zettel übernommen.
+  const legacy = useMemo(() => readLegacyDaySlipData(localStorage), []);
   const [legacyImported, setLegacyImported] = useState(false);
+  const migrateLegacy = async () => {
+    const plan = planLegacyMigration({
+      legacy,
+      store: ds.store,
+      settings: { recurringItems: ds.recurringItems, dayTemplates: ds.dayTemplates, weekdayTemplates: ds.weekdayTemplates, weekPlan: ds.weekPlan },
+    });
+    ds.setStore(prev => ({ ...plan.store, ...prev }));
+    if (plan.settings.recurringItems !== ds.recurringItems) ds.setRecurringItems(plan.settings.recurringItems);
+    if (plan.settings.dayTemplates !== ds.dayTemplates) ds.setDayTemplates(plan.settings.dayTemplates);
+    // Erst nach bestätigter Speicherung verschwindet die kontoungebundene Kopie.
+    if (!await ds.flush()) {
+      notify.error("Die Übernahme konnte nicht gespeichert werden. Die kontoungebundene Altkopie bleibt erhalten; bitte erneut versuchen.");
+      return;
+    }
+    clearLegacyDaySlipData(localStorage);
+    setLegacyImported(true);
+    setShowLegacy(false);
+    notify.success(`${plan.importedDays === 1 ? "Ein Tag wurde" : `${plan.importedDays} Tage wurden`} übernommen. Die kontoungebundene Altkopie wurde von diesem Gerät gelöscht.`);
+  };
   const taskFields = (options: TaskOptions, onChange: (value: TaskOptions) => void, disabled = false) => (
     <div className="mt-2 flex flex-wrap gap-2">
       <label className="flex flex-col gap-1 text-xs">Zuständig
@@ -500,15 +520,16 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
           </div>
 
           {dayView.isToday && <div className="border-b px-4 py-2 text-xs" role="status" aria-live="polite">
-            {ds.saveStatus === "loading" ? "Tageszettel wird geladen …" : ds.saveStatus === "saving" ? "Speichert …" : ds.saveStatus === "saved" ? "Gespeichert" : "Speichern fehlgeschlagen"}
-            {ds.saveStatus === "error" && <><p className="mt-1 text-destructive">{ds.saveError}</p><button className="mt-1 underline" onClick={() => void ds.retrySave()}>Erneut versuchen</button></>}
+            {ds.saveStatus === "loading" ? "Tageszettel wird geladen …" : ds.saveStatus === "error" ? "Speichern fehlgeschlagen" : ds.saveError ? "Serverabgleich ausstehend" : ds.saveStatus === "saving" ? "Speichert …" : "Gespeichert"}
+            {/* Offline-first: Der lokale Stand bleibt benutzbar, der fehlende Abgleich wird angeboten. */}
+            {ds.saveError && <><p className="mt-1 text-destructive">{ds.saveError}</p><button className="mt-1 underline" onClick={() => void ds.retrySave()}>Erneut versuchen</button></>}
             {ds.deadlineError && <p className="mt-1 text-destructive">Fristen konnten nicht aktualisiert werden. Die Aktualisierung wird erneut versucht.</p>}
           </div>}
           {!showArchive && !showSettings && dayView.isToday && <DaySlipAppointments />}
           {!ds.ready ? <div className="flex-1 p-4 text-sm text-muted-foreground">{ds.saveStatus === "error" ? "Deine lokalen Einträge bleiben erhalten. Bitte versuche das Laden erneut." : "Deine Einträge werden geladen …"}</div> : showSettings ? (
             <div className={`flex-1 space-y-4 overflow-y-auto p-4 transition-all duration-300 ease-out ${contentTransitioning ? "opacity-0 translate-y-1" : "opacity-100 translate-y-0"}`}>
               <div><p className="text-sm font-medium">Einstellungen</p><p className="text-xs text-muted-foreground">Wiederkehrende Punkte verwalten</p></div>
-              {Object.keys(legacyData).length > 0 && !legacyImported && <button className="rounded border px-3 py-2 text-xs" onClick={() => setShowLegacy(true)}>Ältere lokale Daten prüfen und übernehmen</button>}
+              {hasLegacyDaySlipData(legacy) && !legacyImported && <button className="rounded border px-3 py-2 text-xs" onClick={() => setShowLegacy(true)}>Kontoungebundene Altkopie prüfen</button>}
               <div className="space-y-2 rounded-lg border border-border/60 p-3">
                 <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Wiederkehrende Punkte</p>
                 <div className="mb-2 flex flex-wrap gap-1">
@@ -864,18 +885,9 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
         </DialogContent>
       </Dialog>
       <Dialog open={showLegacy} onOpenChange={setShowLegacy}>
-        <DialogContent className="max-h-[80vh] overflow-y-auto"><DialogHeader><DialogTitle>Ältere lokale Tageszettel</DialogTitle><DialogDescription>Diese Daten haben keine sichere Kontozuordnung. Übernimm sie nur, wenn sie dir gehören. Bereits vorhandene Tage werden beibehalten.</DialogDescription></DialogHeader>
-          {Object.entries(legacyData).map(([day, data]) => <div key={day} className="rounded border p-2 text-xs"><strong>{formatDate(day)}</strong><p className="whitespace-pre-wrap">{stripHtml(data.html)}</p></div>)}
-          <button className="rounded border px-3 py-2" onClick={() => {
-            ds.setStore(prev => ({ ...legacyData, ...prev }));
-            try {
-              const recurring = JSON.parse(localStorage.getItem(RECURRING_STORAGE_KEY) || "[]");
-              if (!ds.recurringItems.length && Array.isArray(recurring)) ds.setRecurringItems(recurring.map(item => typeof item === "string" ? { id: crypto.randomUUID(), text: item, weekday: "all" as const } : item));
-              const templates = localStorage.getItem(DAY_TEMPLATE_STORAGE_KEY);
-              if (templates && ds.dayTemplates === DEFAULT_DAY_TEMPLATES) ds.setDayTemplates(normalizeDayTemplates(JSON.parse(templates)));
-            } catch { notify.error("Die älteren Einstellungen konnten nicht übernommen werden."); }
-            setLegacyImported(true); setShowLegacy(false); notify.success("Fehlende Tage übernommen. Die ursprünglichen lokalen Daten bleiben erhalten.");
-          }}>Diese Daten gehören mir – fehlende Tage übernehmen</button>
+        <DialogContent className="max-h-[80vh] overflow-y-auto"><DialogHeader><DialogTitle>Kontoungebundene Altkopie</DialogTitle><DialogDescription>Diese Daten liegen ohne Kontozuordnung auf diesem Gerät. Übernimm sie nur, wenn sie zu deinem angemeldeten Konto gehören. Vorhandene Tage deines Zettels bleiben unangetastet; nach bestätigter Speicherung wird die Altkopie von diesem Gerät gelöscht.</DialogDescription></DialogHeader>
+          {Object.entries(legacy.days).map(([day, data]) => <div key={day} className="rounded border p-2 text-xs"><strong>{formatDate(day)}</strong><p className="whitespace-pre-wrap">{stripHtml(data.html)}</p></div>)}
+          <button className="rounded border px-3 py-2" onClick={() => { void migrateLegacy(); }}>Daten gehören mir – übernehmen und Altkopie löschen</button>
         </DialogContent>
       </Dialog>
 

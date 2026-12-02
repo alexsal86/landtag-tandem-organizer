@@ -977,6 +977,11 @@
       "area": "vorgaenge"
     },
     {
+      "id": "daily.briefing",
+      "name": "Tagesbriefing und Tageszettel",
+      "area": "termine"
+    },
+    {
       "id": "decisions.remind",
       "name": "Offene Entscheidungen anmahnen",
       "area": "entscheidungen"
@@ -3719,6 +3724,11 @@
       "area": "verwaltung"
     },
     {
+      "id": "daily.briefing",
+      "name": "Tagesbriefing und Tageszettel",
+      "area": "termine"
+    },
+    {
       "id": "integration.transcription",
       "name": "Sprachaufnahme transkribieren",
       "area": "schnittstellen"
@@ -4325,6 +4335,11 @@
       "id": "cases.link-decision",
       "name": "Vorgang mit Entscheidung verknüpfen",
       "area": "vorgaenge"
+    },
+    {
+      "id": "daily.briefing",
+      "name": "Tagesbriefing und Tageszettel",
+      "area": "termine"
     },
     {
       "id": "decisions.archive",

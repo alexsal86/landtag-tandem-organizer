@@ -981,6 +981,14 @@ export const quickNoteLifecycleScenario: TestScenario = {
         const unregisterFalse = registerLocalFlush({ id: "selftest-false", label: "Tageszettel", flush: async () => false });
         const refused = await flushLocalChanges({ budgetMs: 200 });
         unregisterFalse();
+        // 2c. Der unbestätigte Sync ist selbst ein Warnfall – auch wenn der lokale
+        //     Zähler nichts Offenes mehr findet. Sonst sähe die Abmeldung wie ein Erfolg aus.
+        const failedSyncWarning = (await prepareSignOut({
+          userId: user,
+          sync: async () => refused,
+          countPendingWrites: async () => 0,
+          keys: () => [],
+        })).warning;
         // 3. Reihenfolge: Matrix awaited trennen, löschen, prüfen, Sitzung beenden.
         const calls: string[] = [];
         const ordered = await performSignOut({
@@ -1017,7 +1025,12 @@ export const quickNoteLifecycleScenario: TestScenario = {
             && bounded.outcomes.some(outcome => outcome.id === "selftest-ok" && outcome.status === "synced")
             && syncElapsed < 1500,
           falseFlushIsNotSuccess: refused.outcomes.find(outcome => outcome.id === "selftest-false")?.status === "failed"
-            && !refused.note.includes("wurden vor der Abmeldung übertragen"),
+            && !refused.note.includes("wurden vor der Abmeldung übertragen")
+            && refused.note.includes("Tageszettel"),
+          failedSyncWarnsWithoutCounters: failedSyncWarning.required
+            && failedSyncWarning.syncIncomplete
+            && failedSyncWarning.syncTargets.includes("Tageszettel")
+            && failedSyncWarning.description.includes("nicht bestätigt"),
           orderMatrixPurgeSession: calls.join(",") === "matrix,purge,session",
           sessionAlwaysEnds: callsOnFailure.join(",") === "matrix,session"
             && failed.sessionEnded && failed.problems.join(" ").includes("Speicher blockiert"),

@@ -1,4 +1,4 @@
-import { format, isWeekend, parseISO } from "date-fns";
+import { format, parseISO } from "date-fns";
 import { de } from "date-fns/locale";
 import { Clock, Edit } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -9,6 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import type { CombinedTimeEntry } from "@/hooks/useCombinedTimeEntries";
 import { getLeaveAccentClass, getLeaveTypeBadge } from "../utils/badgeHelpers";
+import { isLeaveWorkday } from "@/features/timetracking/leaveDays";
 import { fmt } from "../utils/timeFormatting";
 import type { PublicHoliday, TimeEntry } from "../types";
 
@@ -19,14 +20,17 @@ interface AdminEntriesTabProps {
   actualAfterEntryById: Map<string, number>;
   dailyMinutes: number;
   holidays: PublicHoliday[];
+  /** Arbeitsplan Montag zuerst; fehlt er, gilt Mo–Fr. */
+  workdays?: readonly boolean[] | null;
   onEditEntry: (entry: TimeEntry | undefined, combinedEntry: CombinedTimeEntry) => void;
 }
 
 export function AdminEntriesTab({
-  currentMonth, combinedEntries, timeEntries, actualAfterEntryById, dailyMinutes, holidays, onEditEntry,
+  currentMonth, combinedEntries, timeEntries, actualAfterEntryById, dailyMinutes, holidays, workdays = null, onEditEntry,
 }: AdminEntriesTabProps) {
   // Display the existing monthly actual/target calculation per day, once even for split shifts.
   const holidayDates = new Set(holidays.map(holiday => holiday.holiday_date));
+  const dayOptions = { workdays, holidayDates };
   const actualByDate = new Map<string, number>();
   combinedEntries.forEach(entry => {
     const actual = ["work", "sick", "vacation", "medical"].includes(entry.entry_type) ? entry.minutes || 0 : 0;
@@ -82,7 +86,8 @@ export function AdminEntriesTab({
                 const grossMinutes = entry.started_at && entry.ended_at
                   ? Math.round((new Date(entry.ended_at).getTime() - new Date(entry.started_at).getTime()) / 60000)
                   : entry.minutes || 0;
-                const dailyTarget = isWeekend(date) || holidayDates.has(entry.work_date) ? 0 : dailyMinutes;
+                // Tages-Soll nach demselben Arbeitsplan wie Monats-Soll und Konto.
+                const dailyTarget = isLeaveWorkday(date, dayOptions) ? dailyMinutes : 0;
                 const dayActual = actualByDate.get(entry.work_date) || 0;
                 const delta = dayActual - dailyTarget;
                 const firstForDay = !displayedDates.has(entry.work_date);

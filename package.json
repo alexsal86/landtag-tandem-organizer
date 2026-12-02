@@ -18,6 +18,8 @@
     "typecheck:batch-governed": "npm run typecheck:flow-auth-tenant && npm run typecheck:flow-calendar-sync && npm run typecheck:flow-letter-workflow && npm run typecheck:flow-notifications && npm run typecheck:flow-edge-auth-role-tenant && npm run typecheck:knowledge && npm run typecheck:auth && npm run typecheck:quicknotes && npm run typecheck:notifications && npm run typecheck:dashboard && npm run typecheck:utils && npm run typecheck:hooks-batch2 && npm run typecheck:hooks-batch3 && npm run typecheck:services-features-batch2 && npm run typecheck:services-features-batch3 && npm run typecheck:pages-batch2 && npm run typecheck:pages-batch3 && npm run typecheck:employees",
     "typecheck:onboarding-hr": "tsc -p tsconfig.onboarding-hr.json --noEmit",
     "test:onboarding-hr:db": "node scripts/test-employee-hr.mjs",
+    "test:vacation-balance:db": "node scripts/test-vacation-balance.mjs",
+    "test:leave-decision:db": "node scripts/test-leave-decision.mjs",
     "test:onboarding-hr": "vitest run src/features/onboarding-hr",
     "typecheck:election-analysis": "tsc -p tsconfig.election-analysis.json --noEmit",
     "typecheck:election-history": "tsc -p tsconfig.election-history.json --noEmit",

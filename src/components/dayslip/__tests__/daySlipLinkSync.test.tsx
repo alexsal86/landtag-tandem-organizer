@@ -82,6 +82,103 @@ describe("Verpasste Realtime-Ereignisse", () => {
     expect(hook.result.current.todayData.plainText).toContain("Anrufen");
   });
 
+  it("holt mehrere verpasste Änderungen in einem Lauf nach", async () => {
+    const sources = {
+      "line-task": { type: "task", id: "t1" },
+      "line-note": { type: "note", id: "n1" },
+      "line-case": { type: "case", id: "c1", reminderDay: today(), reminderText: "📁 Vorgang" },
+      "line-decision": { type: "decision", id: "d1" },
+    } as const;
+    const html = [
+      toParagraphHtml({ id: "line-task", text: "📋 Anrufen", source: sources["line-task"] }),
+      toParagraphHtml({ id: "line-note", text: "📝 Notiz", source: sources["line-note"] }),
+      toParagraphHtml({ id: "line-case", text: "📁 Vorgang", source: sources["line-case"] }),
+      toParagraphHtml({ id: "line-decision", text: "⚖️ Entscheidung", source: sources["line-decision"] }),
+    ].join("");
+    db.tables.set("tasks", [{ id: "t1", tenant_id: "tenant", status: "open" }]);
+    db.tables.set("quick_notes", [{ id: "n1", tenant_id: "tenant", user_id: "user-a", is_archived: false }]);
+    db.tables.set("case_items", [{ id: "c1", tenant_id: "tenant", status: "offen", due_at: `${today()}T12:00:00` }]);
+    db.tables.set("task_decisions", [{ id: "d1", tenant_id: "tenant", status: "open" }]);
+    db.tables.set("day_slips", [{
+      user_id: "user-a",
+      tenant_id: "tenant",
+      day_key: today(),
+      data: { html, plainText: "📋 Anrufen\n📝 Notiz\n📁 Vorgang\n⚖️ Entscheidung", sources, recurringInjected: true },
+      revision: 1,
+    }]);
+
+    const hook = await openStore();
+
+    // Alle vier Objekte ändern sich, während der Tab im Hintergrund war: kein Ereignis kommt an.
+    const tomorrow = new Date(`${today()}T12:00:00`); tomorrow.setDate(tomorrow.getDate() + 1);
+    db.tables.set("tasks", [{ id: "t1", tenant_id: "tenant", status: "completed" }]);
+    db.tables.set("quick_notes", [{ id: "n1", tenant_id: "tenant", user_id: "user-a", deleted_at: "2026-12-01T10:00:00Z" }]);
+    db.tables.set("case_items", [{ id: "c1", tenant_id: "tenant", status: "offen", due_at: `${toDayKey(tomorrow)}T12:00:00` }]);
+    db.tables.set("task_decisions", [{ id: "d1", tenant_id: "tenant", status: "open", archived_at: "2026-12-01T10:00:00Z" }]);
+
+    await act(async () => { await hook.result.current.reconcileLinks(); });
+
+    const data = hook.result.current.todayData;
+    // Erledigung: Aufgabe und Entscheidung sind abgehakt.
+    expect(hook.result.current.struckLineIds).toEqual(expect.arrayContaining(["line-task", "line-decision"]));
+    // Löschung: Verknüpfung gelöst, Text bleibt stehen.
+    expect(data.sources?.["line-note"]).toBeUndefined();
+    expect(data.plainText).toContain("📝 Notiz");
+    // Friständerung: nur die eigene Erinnerungszeile verschwindet.
+    expect(data.sources?.["line-case"]).toBeUndefined();
+    expect(data.plainText).not.toContain("Vorgang");
+
+    // Wiedereröffnung: nur die automatisch gesetzten Häkchen gehen zurück.
+    db.tables.set("tasks", [{ id: "t1", tenant_id: "tenant", status: "open" }]);
+    db.tables.set("task_decisions", [{ id: "d1", tenant_id: "tenant", status: "open", archived_at: null }]);
+    await act(async () => { await hook.result.current.reconcileLinks(); });
+    expect(hook.result.current.struckLineIds).not.toContain("line-task");
+    expect(hook.result.current.struckLineIds).not.toContain("line-decision");
+  });
+
+  it("löst die Verknüpfung auch bei einer harten Löschung ohne Status-Update", async () => {
+    const html = toParagraphHtml({ id: "line-1", text: "📋 Anrufen", source: { type: "task", id: "t1" } });
+    db.tables.set("tasks", [{ id: "t1", tenant_id: "tenant", status: "open", title: "Anrufen" }]);
+    db.tables.set("day_slips", [{
+      user_id: "user-a",
+      tenant_id: "tenant",
+      day_key: today(),
+      data: { html, plainText: "📋 Anrufen", sources: { "line-1": { type: "task", id: "t1" } }, recurringInjected: true },
+      revision: 1,
+    }]);
+
+    const hook = await openStore();
+    expect(hook.result.current.todayData.sources?.["line-1"]).toBeDefined();
+
+    db.tables.set("tasks", []);
+    // DELETE-Ereignisse tragen oft nur den Schlüssel; der Abgleich prüft den Bestand selbst.
+    act(() => { expect(db.emit("tasks", { id: "t1" }, "DELETE")).toBeGreaterThan(0); });
+
+    await waitFor(() => expect(hook.result.current.todayData.sources?.["line-1"]).toBeUndefined());
+    expect(hook.result.current.todayData.plainText).toContain("Anrufen");
+  });
+
+  it("löst bei einem Lesefehler keine Verknüpfung", async () => {
+    const html = toParagraphHtml({ id: "line-1", text: "📋 Anrufen", source: { type: "task", id: "t1" } });
+    db.tables.set("tasks", [{ id: "t1", tenant_id: "tenant", status: "open", title: "Anrufen" }]);
+    db.tables.set("day_slips", [{
+      user_id: "user-a",
+      tenant_id: "tenant",
+      day_key: today(),
+      data: { html, plainText: "📋 Anrufen", sources: { "line-1": { type: "task", id: "t1" } }, recurringInjected: true },
+      revision: 1,
+    }]);
+
+    const hook = await openStore();
+    db.failures.set("tasks:select", { message: "offline" });
+
+    await act(async () => { await hook.result.current.reconcileLinks(); });
+
+    // Ein Netzfehler ist kein Löschbeweis: Verknüpfung und Häkchen bleiben unangetastet.
+    expect(hook.result.current.todayData.sources?.["line-1"]).toBeDefined();
+    expect(hook.result.current.struckLineIds).not.toContain("line-1");
+  });
+
   it("nimmt einen von Hand abgehakten Eintrag bei Wiedereröffnung nicht zurück", async () => {
     const html = toParagraphHtml({ id: "line-1", text: "📋 Anrufen", source: { type: "task", id: "t1" } })
       .replace("<p ", '<p data-done="true" ');

@@ -5,7 +5,7 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/legacy/migrations",
-    "migrationCount": 1130,
+    "migrationCount": 1138,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
@@ -825,6 +825,9 @@
             "insert:supabase/legacy/migrations/20261124240002_poll_followup_queue_and_scope.sql",
             "insert:supabase/legacy/migrations/20261125113000_appointment_dashboard_focus.sql",
             "insert:supabase/legacy/migrations/20261127230000_poll_winner_slot_guard.sql",
+            "insert:supabase/migrations/20261201200000_leave_calendar_entry.sql",
+            "insert:supabase/migrations/20261201210000_leave_workday_tenant.sql",
+            "insert:supabase/migrations/20261201220000_leave_appointment_description.sql",
             "write:supabase/legacy/migrations/20261125113000_appointment_dashboard_focus.sql"
           ]
         },
@@ -859,7 +862,10 @@
             "supabase/legacy/migrations/20261124230001_poll_winner_guests_and_list_result.sql",
             "supabase/legacy/migrations/20261124240002_poll_followup_queue_and_scope.sql",
             "supabase/legacy/migrations/20261125113000_appointment_dashboard_focus.sql",
-            "supabase/legacy/migrations/20261127230000_poll_winner_slot_guard.sql"
+            "supabase/legacy/migrations/20261127230000_poll_winner_slot_guard.sql",
+            "supabase/migrations/20261201200000_leave_calendar_entry.sql",
+            "supabase/migrations/20261201210000_leave_workday_tenant.sql",
+            "supabase/migrations/20261201220000_leave_appointment_description.sql"
           ],
           "guards": []
         },
@@ -3978,8 +3984,8 @@
             "write:supabase/legacy/migrations/20250901004331_e7e79e52-32bb-4315-bcc1-5e23585bb7ce.sql",
             "write:supabase/legacy/migrations/20250901004403_e601cf2f-3dd2-46f8-9f5f-5b8731fa03eb.sql",
             "write:supabase/migrations/20261130220000_record_letter_approval.sql",
-            "write:supabase/migrations/20261201220000_decision_follow_ups.sql",
-            "write:supabase/migrations/20261201230000_decision_typed_references.sql"
+            "write:supabase/migrations/20261202060000_decision_follow_ups.sql",
+            "write:supabase/migrations/20261202070000_decision_typed_references.sql"
           ]
         },
         {
@@ -4000,7 +4006,7 @@
           "value": "pending_approval",
           "sources": [
             "check:supabase/legacy/migrations/20261125130001_align_task_and_letter_status_values.sql",
-            "insert:supabase/migrations/20261201220000_decision_follow_ups.sql"
+            "insert:supabase/migrations/20261202060000_decision_follow_ups.sql"
           ]
         },
         {
@@ -4040,8 +4046,8 @@
             "supabase/legacy/migrations/20250901004331_e7e79e52-32bb-4315-bcc1-5e23585bb7ce.sql",
             "supabase/legacy/migrations/20250901004403_e601cf2f-3dd2-46f8-9f5f-5b8731fa03eb.sql",
             "supabase/migrations/20261130220000_record_letter_approval.sql",
-            "supabase/migrations/20261201220000_decision_follow_ups.sql",
-            "supabase/migrations/20261201230000_decision_typed_references.sql"
+            "supabase/migrations/20261202060000_decision_follow_ups.sql",
+            "supabase/migrations/20261202070000_decision_typed_references.sql"
           ],
           "guards": []
         },
@@ -4061,7 +4067,7 @@
           "kind": "initial",
           "param": null,
           "sources": [
-            "supabase/migrations/20261201220000_decision_follow_ups.sql"
+            "supabase/migrations/20261202060000_decision_follow_ups.sql"
           ],
           "guards": []
         },
@@ -6089,16 +6095,16 @@
             "insert:supabase/legacy/migrations/20261113150000_employee_hr_lifecycle.sql",
             "insert:supabase/legacy/migrations/20261128235150_edcaf5c9-d430-4b52-bfc0-a21fee31cb5c.sql",
             "insert:supabase/legacy/migrations/20261128300100_notification_delivery_permission_selftest.sql",
-            "insert:supabase/migrations/20261201200000_decision_server_side_rules.sql",
-            "insert:supabase/migrations/20261201210000_decision_vote_idempotency.sql",
-            "insert:supabase/migrations/20261201220000_decision_follow_ups.sql",
-            "insert:supabase/migrations/20261201230000_decision_typed_references.sql",
+            "insert:supabase/migrations/20261202040000_decision_server_side_rules.sql",
+            "insert:supabase/migrations/20261202050000_decision_vote_idempotency.sql",
+            "insert:supabase/migrations/20261202060000_decision_follow_ups.sql",
+            "insert:supabase/migrations/20261202070000_decision_typed_references.sql",
             "write:supabase/legacy/migrations/20260209100455_1f1d79dc-a773-4379-82bd-99a16d806d49.sql",
             "write:supabase/legacy/migrations/20261128210000_decision_notification_tenant.sql",
-            "param:supabase/migrations/20261201200000_decision_server_side_rules.sql",
+            "param:supabase/migrations/20261202040000_decision_server_side_rules.sql",
             "guard:supabase/legacy/migrations/20261128217000_decision_lifecycle_notifications.sql",
             "guard:supabase/legacy/migrations/20261128252000_decision_deadline_rearm.sql",
-            "guard:supabase/migrations/20261201200000_decision_server_side_rules.sql"
+            "guard:supabase/migrations/20261202040000_decision_server_side_rules.sql"
           ]
         },
         {
@@ -6107,13 +6113,13 @@
             "check:supabase/legacy/migrations/20260209094421_7cce038b-0e7e-4f45-931d-19b0fc237929.sql",
             "insert:supabase/legacy/migrations/20261128235150_edcaf5c9-d430-4b52-bfc0-a21fee31cb5c.sql",
             "insert:supabase/legacy/migrations/20261128300100_notification_delivery_permission_selftest.sql",
-            "insert:supabase/migrations/20261201170000_decision_single_vote_write_path.sql",
+            "insert:supabase/migrations/20261202010000_decision_single_vote_write_path.sql",
             "write:supabase/legacy/migrations/20251008092242_13bc77ce-3770-4a50-b88c-2444fb69206c.sql",
             "write:supabase/legacy/migrations/20260209100455_1f1d79dc-a773-4379-82bd-99a16d806d49.sql",
             "write:supabase/legacy/migrations/20261128210000_decision_notification_tenant.sql",
             "write:supabase/legacy/migrations/20261128218000_decision_lifecycle_notification_selftest.sql",
             "write:supabase/legacy/migrations/20261128238000_decision_inbox_hygiene_selftest.sql",
-            "param:supabase/migrations/20261201200000_decision_server_side_rules.sql",
+            "param:supabase/migrations/20261202040000_decision_server_side_rules.sql",
             "guard:supabase/legacy/migrations/20261128217000_decision_lifecycle_notifications.sql"
           ]
         },
@@ -6128,17 +6134,17 @@
             "insert:supabase/legacy/migrations/20261128221000_decision_notification_actions.sql",
             "insert:supabase/legacy/migrations/20261128224000_decision_notification_metrics_selftest.sql",
             "insert:supabase/legacy/migrations/20261128226000_decision_quick_response_options.sql",
-            "insert:supabase/migrations/20261201170000_decision_single_vote_write_path.sql",
-            "insert:supabase/migrations/20261201180000_decision_response_discussion_write_path.sql",
-            "insert:supabase/migrations/20261201190000_decision_participant_token_security.sql",
-            "insert:supabase/migrations/20261201200000_decision_server_side_rules.sql",
+            "insert:supabase/migrations/20261202010000_decision_single_vote_write_path.sql",
+            "insert:supabase/migrations/20261202020000_decision_response_discussion_write_path.sql",
+            "insert:supabase/migrations/20261202030000_decision_participant_token_security.sql",
+            "insert:supabase/migrations/20261202040000_decision_server_side_rules.sql",
             "insert:supabase/migrations/20261202090000_decision_edit_transaction.sql",
             "write:supabase/legacy/migrations/20260209100455_1f1d79dc-a773-4379-82bd-99a16d806d49.sql",
             "write:supabase/legacy/migrations/20261128210000_decision_notification_tenant.sql",
-            "param:supabase/migrations/20261201200000_decision_server_side_rules.sql",
+            "param:supabase/migrations/20261202040000_decision_server_side_rules.sql",
             "guard:supabase/legacy/migrations/20261128217000_decision_lifecycle_notifications.sql",
             "guard:supabase/legacy/migrations/20261128252000_decision_deadline_rearm.sql",
-            "guard:supabase/migrations/20261201200000_decision_server_side_rules.sql"
+            "guard:supabase/migrations/20261202040000_decision_server_side_rules.sql"
           ]
         }
       ],
@@ -6175,10 +6181,10 @@
             "supabase/legacy/migrations/20261113150000_employee_hr_lifecycle.sql",
             "supabase/legacy/migrations/20261128235150_edcaf5c9-d430-4b52-bfc0-a21fee31cb5c.sql",
             "supabase/legacy/migrations/20261128300100_notification_delivery_permission_selftest.sql",
-            "supabase/migrations/20261201200000_decision_server_side_rules.sql",
-            "supabase/migrations/20261201210000_decision_vote_idempotency.sql",
-            "supabase/migrations/20261201220000_decision_follow_ups.sql",
-            "supabase/migrations/20261201230000_decision_typed_references.sql"
+            "supabase/migrations/20261202040000_decision_server_side_rules.sql",
+            "supabase/migrations/20261202050000_decision_vote_idempotency.sql",
+            "supabase/migrations/20261202060000_decision_follow_ups.sql",
+            "supabase/migrations/20261202070000_decision_typed_references.sql"
           ],
           "guards": []
         },
@@ -6188,7 +6194,7 @@
           "kind": "parametric",
           "param": "_status",
           "sources": [
-            "supabase/migrations/20261201200000_decision_server_side_rules.sql"
+            "supabase/migrations/20261202040000_decision_server_side_rules.sql"
           ],
           "guards": []
         },
@@ -6200,7 +6206,7 @@
           "sources": [
             "supabase/legacy/migrations/20261128235150_edcaf5c9-d430-4b52-bfc0-a21fee31cb5c.sql",
             "supabase/legacy/migrations/20261128300100_notification_delivery_permission_selftest.sql",
-            "supabase/migrations/20261201170000_decision_single_vote_write_path.sql"
+            "supabase/migrations/20261202010000_decision_single_vote_write_path.sql"
           ],
           "guards": []
         },
@@ -6210,7 +6216,7 @@
           "kind": "parametric",
           "param": "_status",
           "sources": [
-            "supabase/migrations/20261201200000_decision_server_side_rules.sql"
+            "supabase/migrations/20261202040000_decision_server_side_rules.sql"
           ],
           "guards": []
         },
@@ -6239,10 +6245,10 @@
             "supabase/legacy/migrations/20261128221000_decision_notification_actions.sql",
             "supabase/legacy/migrations/20261128224000_decision_notification_metrics_selftest.sql",
             "supabase/legacy/migrations/20261128226000_decision_quick_response_options.sql",
-            "supabase/migrations/20261201170000_decision_single_vote_write_path.sql",
-            "supabase/migrations/20261201180000_decision_response_discussion_write_path.sql",
-            "supabase/migrations/20261201190000_decision_participant_token_security.sql",
-            "supabase/migrations/20261201200000_decision_server_side_rules.sql",
+            "supabase/migrations/20261202010000_decision_single_vote_write_path.sql",
+            "supabase/migrations/20261202020000_decision_response_discussion_write_path.sql",
+            "supabase/migrations/20261202030000_decision_participant_token_security.sql",
+            "supabase/migrations/20261202040000_decision_server_side_rules.sql",
             "supabase/migrations/20261202090000_decision_edit_transaction.sql"
           ],
           "guards": []
@@ -6253,7 +6259,7 @@
           "kind": "parametric",
           "param": "_status",
           "sources": [
-            "supabase/migrations/20261201200000_decision_server_side_rules.sql"
+            "supabase/migrations/20261202040000_decision_server_side_rules.sql"
           ],
           "guards": []
         }
@@ -6264,8 +6270,8 @@
           "function": "guard_decision_response_options",
           "timing": "before",
           "events": "update of response_options",
-          "source": "supabase/migrations/20261201200000_decision_server_side_rules.sql",
-          "functionSource": "supabase/migrations/20261201200000_decision_server_side_rules.sql",
+          "source": "supabase/migrations/20261202040000_decision_server_side_rules.sql",
+          "functionSource": "supabase/migrations/20261202040000_decision_server_side_rules.sql",
           "kind": "guard",
           "readsOld": true,
           "readsNew": true,
@@ -6526,8 +6532,9 @@
             "insert:supabase/legacy/migrations/20261128140000_office_debrief_edit_promise.sql",
             "insert:supabase/migrations/20261130220000_record_letter_approval.sql",
             "insert:supabase/migrations/20261130230000_letter_followup_expected_response_date.sql",
-            "insert:supabase/migrations/20261201220000_decision_follow_ups.sql",
-            "insert:supabase/migrations/20261201230000_decision_typed_references.sql",
+            "insert:supabase/migrations/20261201190000_leave_handover_and_return.sql",
+            "insert:supabase/migrations/20261202060000_decision_follow_ups.sql",
+            "insert:supabase/migrations/20261202070000_decision_typed_references.sql",
             "write:supabase/legacy/migrations/20261109100000_connect_appointment_preparation_workflow.sql",
             "write:supabase/legacy/migrations/20261124200000_editorial_approval_workflow.sql",
             "write:supabase/legacy/migrations/20261124280000_social_approval_reopen_notifications.sql",
@@ -6646,8 +6653,9 @@
             "supabase/legacy/migrations/20261128140000_office_debrief_edit_promise.sql",
             "supabase/migrations/20261130220000_record_letter_approval.sql",
             "supabase/migrations/20261130230000_letter_followup_expected_response_date.sql",
-            "supabase/migrations/20261201220000_decision_follow_ups.sql",
-            "supabase/migrations/20261201230000_decision_typed_references.sql"
+            "supabase/migrations/20261201190000_leave_handover_and_return.sql",
+            "supabase/migrations/20261202060000_decision_follow_ups.sql",
+            "supabase/migrations/20261202070000_decision_typed_references.sql"
           ],
           "guards": [
             "case_step_reverse"

@@ -15,7 +15,7 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | Teilweise implementiert | 2 |
 | Deaktiviert | 0 |
 | Potenziell verwaist | 0 |
-| Prüfkandidaten (offene Punkte) | 58 |
+| Prüfkandidaten (offene Punkte) | 59 |
 | Funktionen mit Selbsttest | 172 |
 | Funktionen mit Unit-Test | 92 |
 | Funktionen mit Integrationstest | 7 |
@@ -25,7 +25,7 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | Funktionen ohne Dokumentationsverweis | 179 |
 | Funktionen mit bekannten Einschränkungen | 125 |
 | Nicht nachweisbar eingebundene Funktionen | 1 |
-| Technische Zuordnungen | 1715 |
+| Technische Zuordnungen | 1739 |
 
 ## Funktionsbereiche
 

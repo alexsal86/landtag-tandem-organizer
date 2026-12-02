@@ -94,6 +94,9 @@ function matchesAnyLocalDataPattern(key: string, patterns: readonly string[]): b
 }
 
 const DAY_SLIP_PREFIX = "day-slip-v2:";
+// Rückfallablage des Tageszettels, wenn IndexedDB nicht verfügbar ist: Sie enthält
+// denselben Inhalt wie die Tageszettel-Kopie und wird mit ihr bereinigt.
+const DAY_SLIP_OFFLINE_PREFIX = "day-slip-offline-v1:";
 const MATRIX_OWNER_PREFIX = "matrix_owner:";
 const MATRIX_RECOVERY_PREFIX = "matrix_recovery_key:";
 const MATRIX_RECOVERY_CONFIRMATION_PREFIX = "matrix_recovery_key_confirmed:";
@@ -177,6 +180,10 @@ function isOwnMatrixSecret(key: string, prefix: string, identity: LocalDataIdent
 
 function isDaySlipCacheKey(key: string, userId: string): boolean {
   return key.startsWith(DAY_SLIP_PREFIX) && key.slice(DAY_SLIP_PREFIX.length).startsWith(`${userId}:`);
+}
+
+function isDaySlipOfflineKey(key: string, userId: string): boolean {
+  return key.startsWith(DAY_SLIP_OFFLINE_PREFIX) && key.slice(DAY_SLIP_OFFLINE_PREFIX.length).startsWith(`${DAY_SLIP_PREFIX}${userId}:`);
 }
 
 export const LOCAL_DATA_RULES: LocalDataRule[] = [
@@ -389,6 +396,15 @@ export const LOCAL_DATA_RULES: LocalDataRule[] = [
     disposition: "purge",
     patterns: ["day-slip-v2:*"],
     match: (key, identity) => isDaySlipCacheKey(key, identity.userId),
+  },
+  {
+    id: "day-slip-offline-cache",
+    label: "Tageszettel-Offline-Kopie",
+    category: "content",
+    ownership: "user",
+    disposition: "purge",
+    patterns: ["day-slip-offline-v1:*"],
+    match: (key, identity) => isDaySlipOfflineKey(key, identity.userId),
   },
   {
     id: "day-slip-legacy-settings",
@@ -830,6 +846,10 @@ export type SignOutWarning = {
   pendingDaySlipDays: number;
   pendingDaySlipSettings: boolean;
   pendingDrafts: number;
+  /** Die Übertragung vor der Abmeldung wurde nicht für alle Bereiche bestätigt. */
+  syncIncomplete: boolean;
+  /** Bereiche (Flush-Labels), deren Stand unbestätigt blieb – z. B. „Tageszettel“. */
+  syncTargets: string[];
   title: string;
   description: string;
   confirmLabel: string;
@@ -850,6 +870,10 @@ export function planSignOutWarning(input: {
   pendingDaySlipDays?: number;
   pendingDaySlipSettings?: boolean;
   pendingDrafts?: number;
+  /** Ein Flush hat seinen Stand nicht bestätigt (`false`, Fehler, Zeitlimit, Abbruch). */
+  syncIncomplete?: boolean;
+  /** Betroffene Bereiche aus dem Sync-Ergebnis. */
+  syncTargets?: string[];
 }): SignOutWarning {
   // Nur warnen, solange keine zweite Kopie bestätigt ist: Wer den Schlüssel
   // gesichert hat, verliert beim Abmelden nichts.
@@ -859,6 +883,8 @@ export function planSignOutWarning(input: {
   const pendingDaySlipDays = Math.max(0, Math.trunc(input.pendingDaySlipDays ?? 0));
   const pendingDaySlipSettings = input.pendingDaySlipSettings === true;
   const pendingDrafts = Math.max(0, Math.trunc(input.pendingDrafts ?? 0));
+  const syncIncomplete = input.syncIncomplete === true;
+  const syncTargets = [...new Set((input.syncTargets ?? []).filter(label => label.trim().length > 0))];
   const losesDaySlips = pendingDaySlipDays > 0 || pendingDaySlipSettings;
   const parts: string[] = [];
   if (losesRecoveryKey) {
@@ -893,6 +919,13 @@ export function planSignOutWarning(input: {
           + "Tageszettel-Kopie gelöscht; die Einstellungen sind danach weg.",
     );
   }
+  if (syncIncomplete) {
+    parts.push(
+      `Die Übertragung vor der Abmeldung wurde für ${syncTargets.length ? syncTargets.join(", ") : "mindestens einen Bereich"} nicht bestätigt. `
+      + "Beim Abmelden wird die lokale Kopie gelöscht; was nicht übertragen wurde, ist danach auf diesem Gerät nicht mehr vorhanden. "
+      + "Prüfe die Verbindung und speichere vor dem Abmelden erneut.",
+    );
+  }
   if (pendingDrafts > 0) {
     parts.push(
       `Auf diesem Gerät ${pendingDrafts === 1 ? "liegt ein Entwurf" : `liegen ${pendingDrafts} Entwürfe`} `
@@ -913,15 +946,19 @@ export function planSignOutWarning(input: {
             ? "Nicht übertragene Notizen bleiben zurück?"
             : losesDaySlips
               ? "Nicht übertragene Tageszettel bleiben zurück?"
-              : "Nicht abgeschickte Entwürfe werden verworfen";
+              : syncIncomplete
+                ? "Übertragung vor der Abmeldung nicht bestätigt"
+                : "Nicht abgeschickte Entwürfe werden verworfen";
   return {
-    required: losesRecoveryKey || pendingWritesUnknown || pendingWrites > 0 || losesDaySlips || pendingDrafts > 0,
+    required: losesRecoveryKey || pendingWritesUnknown || pendingWrites > 0 || losesDaySlips || pendingDrafts > 0 || syncIncomplete,
     losesRecoveryKey,
     pendingWrites: pendingWritesUnknown ? null : pendingWrites,
     pendingWritesUnknown,
     pendingDaySlipDays,
     pendingDaySlipSettings,
     pendingDrafts,
+    syncIncomplete,
+    syncTargets,
     title,
     description: parts.join(" "),
     confirmLabel: "Trotzdem abmelden",

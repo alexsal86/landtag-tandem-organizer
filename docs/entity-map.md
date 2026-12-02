@@ -2,7 +2,7 @@
 
 _Auto-generiert mit `npm run update:feature-catalog` aus den Fremdschlüsseln in `src/integrations/supabase/types.ts`. Nicht von Hand bearbeiten._
 
-378 Tabellen, 529 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
+379 Tabellen, 530 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
 
 ## Zentrale Tabellen
 
@@ -264,7 +264,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `task_decision_topics` | `decision_id` |
 | `task_decision_vote_effects` | `decision_id` |
 
-### `tasks` — 15 eingehende Verweise
+### `tasks` — 16 eingehende Verweise
 
 | Von | Spalte |
 |---|---|
@@ -272,6 +272,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `case_file_tasks` | `task_id` |
 | `document_annotation_tasks` | `task_id` |
 | `employee_meeting_action_items` | `task_id` |
+| `leave_return_tasks` | `task_id` |
 | `matrix_widget_callback_requests` | `task_id` |
 | `quick_notes` | `task_id` |
 | `routine_package_runs` | `task_id` |
@@ -973,6 +974,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `knowledge_questions` | `tenant_id`, `merged_into` | `knowledge_questions` |
 | `knowledge_questions` | `tenant_id` | `tenants` |
 | `knowledge_tags` | `tenant_id` | `tenants` |
+| `leave_return_tasks` | `task_id` | `tasks` |
 | `letter_collaborators` | `letter_id` | `letters` |
 | `letter_comments` | `parent_comment_id` | `letter_comments` |
 | `letter_comments` | `letter_id` | `letters` |

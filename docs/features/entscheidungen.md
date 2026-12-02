@@ -393,8 +393,8 @@ Nimmt die konfigurierte Antwortoption an, protokolliert sie und stößt Aufgaben
 - src/components/my-work/decisions/hooks/useDecisionActions.ts
 - supabase/functions/process-decision-response/index.ts
 - supabase/functions/matrix-decision-handler/index.ts
-- supabase/migrations/20261201170000_decision_single_vote_write_path.sql
-- supabase/migrations/20261201210000_decision_vote_idempotency.sql
+- supabase/migrations/20261202010000_decision_single_vote_write_path.sql
+- supabase/migrations/20261202050000_decision_vote_idempotency.sql
 
 **Bekannte Einschränkungen**
 
@@ -429,7 +429,7 @@ Wendet die fachlichen Folgen einer Stimme serverseitig und kanalunabhängig an: 
 
 **Nachweise im Quellcode**
 
-- supabase/migrations/20261201220000_decision_follow_ups.sql
+- supabase/migrations/20261202060000_decision_follow_ups.sql
 - src/components/task-decisions/TaskDecisionResponse.tsx
 - docs/decision-follow-ups.md
 
@@ -466,7 +466,7 @@ Ersetzt die Textmarker in Entscheidungsbeschreibungen durch typisierte Spalten: 
 
 **Nachweise im Quellcode**
 
-- supabase/migrations/20261201230000_decision_typed_references.sql
+- supabase/migrations/20261202070000_decision_typed_references.sql
 - src/hooks/useAppointmentRequest.ts
 - src/utils/letterWorkflowActions.ts
 - docs/decision-typed-references.md
@@ -542,7 +542,7 @@ Prüft Fristen, zulässige Statusübergänge und die Stabilität der Antwortopti
 
 **Nachweise im Quellcode**
 
-- supabase/migrations/20261201200000_decision_server_side_rules.sql
+- supabase/migrations/20261202040000_decision_server_side_rules.sql
 - src/components/task-decisions/TaskDecisionDetails.tsx
 - src/components/task-decisions/TaskDecisionStatus.tsx
 - src/components/task-decisions/hooks/useDecisionActions.ts
@@ -665,7 +665,7 @@ Ermöglicht Kommentare zu Entscheidungen, Antworten auf Kommentare und Emoji-Rea
 - supabase/legacy/migrations/20261128210000_decision_notification_tenant.sql
 - supabase/legacy/migrations/20261128213000_decision_notification_trigger_safety.sql
 - supabase/legacy/migrations/20261128217000_decision_lifecycle_notifications.sql
-- supabase/migrations/20261201180000_decision_response_discussion_write_path.sql
+- supabase/migrations/20261202020000_decision_response_discussion_write_path.sql
 
 **Bekannte Einschränkungen**
 
@@ -1328,7 +1328,7 @@ Prüft den Teilnehmer-Token der E-Mail- und Matrix-Antwort serverseitig: begrenz
 
 **Nachweise im Quellcode**
 
-- supabase/migrations/20261201190000_decision_participant_token_security.sql
+- supabase/migrations/20261202030000_decision_participant_token_security.sql
 - src/pages/DecisionResponse.tsx
 - supabase/functions/send-decision-email/index.ts
 - supabase/functions/process-decision-response/index.ts
@@ -1368,7 +1368,7 @@ Nimmt Antworten über einen Matrix-Handler entgegen, schreibt sie über denselbe
 **Nachweise im Quellcode**
 
 - supabase/functions/matrix-decision-handler/index.ts
-- supabase/migrations/20261201170000_decision_single_vote_write_path.sql
+- supabase/migrations/20261202010000_decision_single_vote_write_path.sql
 
 **Bekannte Einschränkungen**
 

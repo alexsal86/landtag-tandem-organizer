@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { asJson } from "@/lib/json";
 import type { Json, TablesUpdate } from "@/integrations/supabase/types";
 import type { TestContext, TestScenario, StepResult } from "../types";
 import { SELFTEST_MARKER, SELFTEST_PREFIX } from "../runner";
@@ -15,7 +16,13 @@ import { COMPLETED_TTL_MS, nextCompletedEntries } from "@/components/my-work/rec
 import { caseClosureReason, closedReasonFor, closedSubject, noteClosureReason, taskClosureReason } from "@/components/my-work/closedPriorities";
 import { buildCaseItemHref, buildSearchHref } from "@/lib/appTargets";
 import { canApproveLeaveRequests, LEAVE_APPROVAL_HREF, managedEmployeeIds, pendingLeaveActions } from "@/features/employees/todayLeaveActions";
+import { allowedLeaveDecisions, decisionForCancelApproval, LEAVE_NOTIFICATION_CONTRACT } from "@/features/employees/leaveDecision";
+import { deadlinesDuringAbsence, handoverOpenCount, isHandoverOverdue } from "@/features/timetracking/leaveHandover";
+import { carryOverExpiryDate, expiredCarryOverDays, isCarryOverExpired, validCarryOverDays } from "@/features/timetracking/leaveDays";
 import { timeTrackingIssues } from "@/features/timetracking/todayTimeIssues";
+import { absenceDateSet, countLeaveDays, countLeaveDaysInYear, countsAsTaken, leaveOverlapsYear, takenVacationDays, workingDaysInRange } from "@/features/timetracking/leaveDays";
+import { calculateVacationBalance } from "@/utils/vacationCalculations";
+import vacationScenario from "@/features/timetracking/__fixtures__/vacationScenario.json";
 import { groupDecisionQuestions, mentionQuestions, participantQuestions, type DecisionCommentLike } from "@/features/decisions/todayQuestions";
 import { appendEntries, normalizeStore } from "@/components/dayslip/daySlipState";
 import { parseTimelineEvents } from "@/components/my-work/cases/workspace/utils/timeline";
@@ -599,6 +606,168 @@ export const caseItemLifecycleScenario: TestScenario = {
       },
     },
     {
+      id: "vacation-day-counting", label: "Urlaubskonto, Statistik und Resturlaub nutzen dieselbe Tageszählung", kind: "logic", critical: false,
+      run: async () => {
+        const options = {
+          workdays: vacationScenario.workdays,
+          holidayDates: new Set(vacationScenario.holidays),
+        };
+        const leaves = vacationScenario.leaves;
+        const balance = calculateVacationBalance({
+          annualVacationDays: vacationScenario.annualVacationDays,
+          carryOverDays: vacationScenario.carryOverDays,
+          employmentStartDate: vacationScenario.employmentStartDate,
+          vacationLeaves: leaves,
+          currentYear: vacationScenario.year,
+          workdays: vacationScenario.workdays,
+          holidayDates: options.holidayDates,
+          today: new Date(2026, 11, 1),
+        });
+        const perLeave = Object.fromEntries(leaves.map(leave =>
+          [leave.id, countLeaveDays(leave.start_date, leave.end_date, options)]));
+        const expected = vacationScenario.expected;
+        const checks = {
+          // Arbeitsplan (Mo/Mi/Fr) und Feiertag am 25.12. zählen mit.
+          perLeaveMatches: leaves.every(leave =>
+            perLeave[leave.id] === expected.leaveDays[leave.id as keyof typeof expected.leaveDays]),
+          holidaySkipped: countLeaveDays("2026-12-25", "2026-12-25", options) === 0
+            && countLeaveDays("2026-12-25", "2026-12-25", { workdays: options.workdays }) === 1,
+          // Urlaub über den Jahreswechsel gehört in beide Jahre.
+          crossYearSpilt: leaveOverlapsYear("2026-12-30", "2027-01-05", 2026)
+            && countLeaveDaysInYear("2026-12-30", "2027-01-05", 2026, options)
+              === countLeaveDaysInYear("2026-12-30", "2027-01-05", 2027, options),
+          // Stornobehaftet zählt bis zur Entscheidung, storniert und offen nicht.
+          statusRule: countsAsTaken("approved") && countsAsTaken("cancel_requested")
+            && !countsAsTaken("cancelled") && !countsAsTaken("pending"),
+          noDoubleCounting: takenVacationDays([
+            { start_date: "2026-12-21", end_date: "2026-12-31", status: "approved" },
+            { start_date: "2026-12-28", end_date: "2026-12-30", status: "cancel_requested" },
+          ], 2026, options) === perLeave.weihnachten,
+          accountMatchesStatistics: balance.taken === expected.statisticsUsedVacationDays2026
+            && balance.taken === expected.countedDays2026,
+          carriedRemainderMatchesAccount: balance.remaining === expected.remaining2026
+            && balance.remaining === expected.carryOverTo2027,
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return { ok, message: ok
+          ? "Urlaubstage zählen nach Arbeitsplan und Feiertagen, überlappen nicht doppelt, verteilen sich über den Jahreswechsel und ergeben in Konto, Statistik und Übertrag dieselbe Zahl."
+          : "Die Tageszählung von Konto, Statistik und Resturlaub weicht ab.", details: checks };
+      },
+    },
+    {
+      id: "leave-decisions", label: "Urlaubsentscheidung: zulässige Übergänge und feste Benachrichtigungsadressaten", kind: "logic", critical: false,
+      run: async () => {
+        const contract = LEAVE_NOTIFICATION_CONTRACT;
+        const checks = {
+          pendingDecidable: allowedLeaveDecisions("pending").join() === "approved,rejected",
+          cancellationDecidable: allowedLeaveDecisions("cancel_requested").join() === "cancelled,approved",
+          decidedImmutable: allowedLeaveDecisions("approved").length === 0
+            && allowedLeaveDecisions("rejected").length === 0
+            && allowedLeaveDecisions("cancelled").length === 0,
+          cancelApprovalMapping: decisionForCancelApproval(true) === "cancelled"
+            && decisionForCancelApproval(false) === "approved",
+          tenantScoped: contract.tenantScoped === true,
+          requestToLeadership: contract.events.pending.recipients.join() === "admin,tenant-leadership"
+            && contract.events.cancellation_requested.recipients.join() === "admin,tenant-leadership",
+          decisionToEmployeeAndDeputy: contract.events.approved.recipients.includes("employee")
+            && contract.events.approved.recipients.includes("deputy")
+            && contract.events.cancelled.recipients.includes("deputy"),
+          rejectionToEmployeeOnly: contract.events.rejected.recipients.join() === "employee",
+          selfWithdrawalToDeputyOnly: contract.events.self_withdrawn.recipients.join() === "deputy",
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return { ok, message: ok
+          ? "Offene Anträge sind genehmigbar/ablehnbar, Stornierungen nur stornierbar oder ablehnbar; Mitarbeiter und Vertretung werden bei Entscheidungen benachrichtigt, ohne admin_id übernimmt die Mandantenleitung."
+          : "Übergänge oder Benachrichtigungsadressaten weichen ab.", details: checks };
+      },
+    },
+    {
+      id: "leave-carry-over-expiry", label: "Resturlaub: am 31.03. noch gültig, ab 01.04. in Konto, Statistik und Übertrag 0", kind: "logic", critical: false,
+      run: async () => {
+        const lastValidDay = new Date(2026, 2, 31, 16, 30);
+        const firstExpiredDay = new Date(2026, 3, 1, 0, 15);
+        const checks = {
+          cutoffIsMarch31: carryOverExpiryDate(2026, null).getMonth() === 2
+            && carryOverExpiryDate(2026, null).getDate() === 31,
+          explicitDateWins: carryOverExpiryDate(2026, "2026-04-30").getMonth() === 3,
+          lastDayStillValid: !isCarryOverExpired(5, 2026, { today: lastValidDay })
+            && validCarryOverDays(5, 2026, { today: lastValidDay }) === 5,
+          dayAfterExpired: isCarryOverExpired(5, 2026, { today: firstExpiredDay })
+            && validCarryOverDays(5, 2026, { today: firstExpiredDay }) === 0,
+          expiredAmountKept: expiredCarryOverDays(5, 2026, { today: firstExpiredDay }) === 5
+            && expiredCarryOverDays(5, 2026, { today: lastValidDay }) === 0,
+          noneNeverExpires: !isCarryOverExpired(0, 2026, { today: firstExpiredDay }),
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return { ok, message: ok
+          ? "Resturlaub gilt bis einschließlich 31.03. und ist ab 01.04. in Konto, Statistik und Übertrag 0 – die verfallene Zahl bleibt benannt."
+          : "Stichtag oder Verfallsbetrag weicht von der gemeinsamen Regel ab.", details: checks };
+      },
+    },
+    {
+      id: "leave-day-counting-parity", label: "Monats-Soll und Urlaubskonto zählen für Teilzeit dieselben Arbeitstage", kind: "logic", critical: false,
+      run: async () => {
+        // Arbeitsplan Mo/Mi/Fr, Feiertag am 25.12. (Freitag).
+        const options = { workdays: vacationScenario.workdays, holidayDates: new Set(vacationScenario.holidays) };
+        const monthStart = new Date(2026, 11, 1);
+        const monthEnd = new Date(2026, 11, 31);
+        const targetDays = workingDaysInRange(monthStart, monthEnd, options);
+        const wholeMonthLeave = [{ start_date: "2026-12-01", end_date: "2026-12-31", status: "approved" }];
+        const checks = {
+          partTimeTargetBelowFullTime: targetDays > 0 && targetDays < 23,
+          targetMatchesAccount: takenVacationDays(wholeMonthLeave, 2026, options) === targetDays
+            && countLeaveDays("2026-12-01", "2026-12-31", options) === targetDays,
+          weekendWithoutCredit: absenceDateSet(
+            [{ start_date: "2026-12-26", end_date: "2026-12-27", status: "approved" }],
+            monthStart, monthEnd, options,
+          ).size === 0,
+          freeWeekdayWithoutCredit: absenceDateSet(
+            [{ start_date: "2026-12-22", end_date: "2026-12-22", status: "approved" }],
+            monthStart, monthEnd, options,
+          ).size === 0,
+          holidayOnWorkdayReduces: countLeaveDays("2026-12-25", "2026-12-25", options) === 0
+            && workingDaysInRange(monthStart, monthEnd, { workdays: vacationScenario.workdays, holidayDates: new Set() }) === targetDays + 1,
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return { ok, message: ok
+          ? "Monats-Soll, Gutschrift und Konto zählen für Teilzeit nach Arbeitsplan und Feiertagen – ein Urlaub über den ganzen Monat kostet genau die Solltage."
+          : "Soll und Konto zählen für Teilzeit unterschiedlich.", details: checks };
+      },
+    },
+    {
+      id: "leave-handover", label: "Urlaubsübergabe: Verantwortliche, Fristen und Rückkehr-Fristen sind eindeutig", kind: "logic", critical: false,
+      run: async () => {
+        const today = new Date("2026-12-01T09:00:00");
+        const items = [
+          { completed: false, due_on: "2026-11-30" },
+          { completed: false, due_on: "2026-12-13" },
+          { completed: true, due_on: "2026-11-01" },
+        ];
+        const deadlines = [
+          { status: "todo", dueDate: "2026-12-15" },
+          { status: "todo", dueDate: "2026-12-17" },
+          { status: "done", dueDate: "2026-12-16" },
+          { status: "cancelled", dueDate: "2026-12-16" },
+          { status: "todo", dueDate: "2026-12-18" },
+          { status: "todo", dueDate: null },
+        ];
+        const duringAbsence = deadlinesDuringAbsence(deadlines, { start: "2026-12-14", end: "2026-12-18" });
+        const checks = {
+          openCountIgnoresCompleted: handoverOpenCount(items) === 2,
+          overdueOnlyBeforeDue: isHandoverOverdue(items[0], today) && !isHandoverOverdue(items[1], today),
+          completedNeverOverdue: !isHandoverOverdue(items[2], today),
+          absenceWindowInclusive: duringAbsence.length === 2,
+          finishedDeadlinesExcluded: duringAbsence.every((d) => d.status === "todo"),
+          noDeadlineNoMiss: deadlinesDuringAbsence(deadlines, { start: "2026-12-14", end: "2026-12-18" })
+            .every((d) => d.dueDate !== null),
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return { ok, message: ok
+          ? "Offene Übergaben zählen ohne erledigte Punkte, überfällig ist nur vor der Frist, und als verpasst gelten ausschließlich offene Fristen im Abwesenheitszeitraum."
+          : "Übergabe- oder Rückkehr-Fristen weichen von der Regel ab.", details: checks };
+      },
+    },
+    {
       id: "time-issues", label: "Arbeitszeiten: nur tatsächliche Klärungsfälle, fehlende Tage gesammelt statt täglich", kind: "logic", critical: false,
       run: async () => {
         const now = new Date(2026, 10, 26, 10);
@@ -1001,7 +1170,7 @@ export const caseItemLifecycleScenario: TestScenario = {
       run: wrap(async (ctx) => {
         const dayKey = testDay(ctx.runId, 2);
         const day = appendEntries({ html: "", plainText: "" }, [{ id: crypto.randomUUID(), text: "Rückruf Bürger", source: { type: "case", id: ctx.data.caseItemId as string } }]);
-        const { data, error } = await supabase.from("day_slips").insert({ user_id: ctx.userId, tenant_id: ctx.tenantId, day_key: dayKey, data: day as unknown as Json }).select("id").single();
+        const { data, error } = await supabase.from("day_slips").insert({ user_id: ctx.userId, tenant_id: ctx.tenantId, day_key: dayKey, data: asJson(day) }).select("id").single();
         if (error || !data) return { ok: false, message: describeError(error) };
         ctx.trackRecord({ table: "day_slips", id: data.id });
         const { data: back } = await supabase.from("day_slips").select("data").eq("id", data.id).single();

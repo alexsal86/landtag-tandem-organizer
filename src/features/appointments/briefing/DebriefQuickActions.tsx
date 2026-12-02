@@ -7,7 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useTenant } from "@/hooks/useTenant";
 import { notify } from "@/lib/notify";
 import { debriefTopic, promiseTask } from "./debriefActions";
-import { promiseHandoff } from "./officeDebriefHandoff";
+import { insightHandoff, promiseHandoff } from "./officeDebriefHandoff";
 
 interface Props { appointmentId: string; title: string; debrief: string; preparationId?: string | null }
 interface ContactOption { id: string; name: string }
@@ -80,12 +80,17 @@ export function DebriefQuickActions({ appointmentId, title, debrief, preparation
   };
 
   const saveInsight = async () => {
-    if (!currentTenant || !contactId || !insight.trim()) return;
+    // Dieselbe Serverfunktion wie „Zusage festhalten“, nur ohne Aufgabe: Rollen-, Mandanten-
+    // und Kontaktprüfung sowie der Terminbezug entstehen damit an einer Stelle.
+    const handoff = insightHandoff({
+      text: insight,
+      target: { appointmentId, contactId: contactId || null, contactName },
+    });
+    if (!currentTenant || !handoff) return;
     setBusy("insight");
-    const { error } = await supabase.from("contact_briefing_memory").insert({
-      tenant_id: currentTenant.id, contact_id: contactId, kind: "role_note", content: insight.trim(),
-      source_preparation_id: preparationId ?? null, source_appointment_id: appointmentId,
-      pinned_by: user?.id ?? null,
+    const { error } = await supabase.rpc("save_appointment_debrief_memory", {
+      _tenant: currentTenant.id, _appointment_id: appointmentId, _contact_id: contactId,
+      _content: handoff._content, _source_preparation_id: preparationId ?? undefined,
     });
     setBusy(null);
     if (error) return notify.error("Erkenntnis konnte nicht gespeichert werden.");
