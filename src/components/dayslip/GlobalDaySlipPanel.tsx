@@ -299,7 +299,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
           aria-label="Tageszettel"
           className={cn(
             "flex flex-col border border-border/60 bg-background/95 backdrop-blur transition-[opacity,transform] duration-300 ease-out",
-            docked ? "relative h-full w-full border-y-0 border-r-0" : "fixed inset-0 z-50 h-dvh w-full overflow-hidden border-0 bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] lg:inset-auto lg:bottom-24 lg:right-6 lg:h-[min(84vh,920px)] lg:max-w-[calc(100vw-1rem)] lg:rounded-2xl lg:border lg:bg-background/95 lg:shadow-2xl",
+            docked ? "relative h-full w-full border-y-0 border-r-0" : "fixed inset-0 z-50 h-dvh w-full overflow-hidden border-0 bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] lg:inset-auto lg:bottom-6 lg:right-6 lg:h-[min(84vh,920px)] lg:max-w-[calc(100vw-1rem)] lg:rounded-2xl lg:border lg:bg-background/95 lg:shadow-2xl",
             // Ohne Andockplatz schwebt der Zettel über dem Inhalt und startet dort
             // schmaler, damit mehr vom Inhalt sichtbar bleibt.
             !docked && (layout?.desktop && !layout.canDock ? "lg:w-[min(24rem,calc(100vw-3rem))]" : "lg:w-[min(35rem,calc(100vw-3rem))]"),
