@@ -72,6 +72,7 @@ jobs:
           cache: npm
           cache-dependency-path: tests/database/package-lock.json
       - run: node scripts/check-migration-history.mjs
+      - run: npm ci --legacy-peer-deps
       - run: npm ci --prefix tests/database
       - run: npm --prefix tests/database test
 

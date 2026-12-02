@@ -21643,6 +21643,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      delete_selftest_notification: {
+        Args: { _notification_id: string }
+        Returns: boolean
+      }
       delete_team_fun_facts: { Args: { p_tenant: string }; Returns: undefined }
       delete_weekly_answer: {
         Args: { p_tenant: string; p_week: string }

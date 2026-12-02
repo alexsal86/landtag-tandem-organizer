@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { acknowledgeWrite, enqueueWrite, nextWrite, pendingKeys, recordFailure, shouldRetryAutomatically, MAX_AUTOMATIC_ATTEMPTS, type PendingWrite } from "./changeQueue";
+import { acknowledgeWrite, enqueueWrite, nextWrite, pendingKeys, recordFailure, shouldRetryAutomatically, writeBaseRevision, MAX_AUTOMATIC_ATTEMPTS, UNKNOWN_BASE_REVISION, type PendingWrite } from "./changeQueue";
 
 const entry = (key: string, version: number, enqueuedAt: number, overrides: Partial<PendingWrite> = {}): PendingWrite => ({ key, version, enqueuedAt, attempts: 0, ...overrides });
 
@@ -27,6 +27,24 @@ describe("dauerhafte Änderungswarteschlange", () => {
     // Während der Übertragung neu bearbeitet: die neuere Fassung bleibt vorgemerkt.
     expect(acknowledgeWrite([entry("a", 3, 10)], "a", 1)).toEqual([entry("a", 3, 10)]);
     expect(acknowledgeWrite(queue, "b", 1)).toEqual(queue);
+  });
+
+  it("behält die beim Einreihen festgehaltene Grundlage und den Ausgangsstand", () => {
+    const started = { ...entry("a", 1, 10), baseRevision: 4, baseData: { html: "<p>alt</p>", plainText: "alt" } };
+    const updated = enqueueWrite([started], { ...started, version: 2 });
+
+    expect(updated[0]).toMatchObject({ version: 2, baseRevision: 4 });
+    expect(updated[0].baseData?.plainText).toBe("alt");
+  });
+
+  it("schreibt nie ungeprüft auf einer unbekannten oder fremden Revision", () => {
+    // Die persistierte Grundlage der ungespeicherten Änderung gilt.
+    expect(writeBaseRevision({ ...entry("a", 1, 10), baseRevision: 4 })).toBe(4);
+    // Eine bewusst als neu bekannte Zeile setzt auf Revision 0 auf.
+    expect(writeBaseRevision({ ...entry("a", 1, 10), baseRevision: null })).toBeNull();
+    // Altbestand ohne Grundlage erzwingt einen Konflikt, statt eine aktuelle Revision zu übernehmen.
+    expect(writeBaseRevision(entry("a", 1, 10))).toBe(UNKNOWN_BASE_REVISION);
+    expect(writeBaseRevision(undefined)).toBe(UNKNOWN_BASE_REVISION);
   });
 
   it("verliert bei einem Fehlschlag keine Fassung und zählt die Versuche", () => {

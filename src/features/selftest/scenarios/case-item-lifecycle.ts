@@ -756,7 +756,8 @@ export const caseItemLifecycleScenario: TestScenario = {
           openCountIgnoresCompleted: handoverOpenCount(items) === 2,
           overdueOnlyBeforeDue: isHandoverOverdue(items[0], today) && !isHandoverOverdue(items[1], today),
           completedNeverOverdue: !isHandoverOverdue(items[2], today),
-          absenceWindowInclusive: duringAbsence.length === 2,
+          // Zeitraum [start, end] ist einschließlich beider Tage (leaveHandover.test.ts).
+          absenceWindowInclusive: duringAbsence.length === 3,
           finishedDeadlinesExcluded: duringAbsence.every((d) => d.status === "todo"),
           noDeadlineNoMiss: deadlinesDuringAbsence(deadlines, { start: "2026-12-14", end: "2026-12-18" })
             .every((d) => d.dueDate !== null),
@@ -1252,12 +1253,22 @@ export const caseItemLifecycleScenario: TestScenario = {
       run: wrap(async (ctx) => {
         const { data, error } = await supabase.rpc("case_item_access_selftest", { p_tenant: ctx.tenantId });
         if (error) return { ok: false, message: describeError(error) };
-        const result = data as { ok?: boolean; skipped?: string; checks?: unknown } | null;
+        const result = data as { ok?: boolean; skipped?: string; message?: string; checks?: Record<string, unknown> } | null;
         if (!result) return { ok: false, message: "Kein Ergebnis vom Zugriffstest." };
         if (result.skipped) return { ok: true, message: result.skipped, details: result };
-        return result.ok
-          ? { ok: true, message: "Zugriffs- und Schreibregeln greifen für eine zweite Person.", details: result }
-          : { ok: false, message: "Zugriffsregeln greifen nicht wie erwartet.", details: result };
+        if (result.ok) {
+          return { ok: true, message: "Zugriffs- und Schreibregeln greifen für eine zweite Person.", details: result };
+        }
+        // Ohne die Namen der verletzten Teilprüfungen bliebe am Prüfpunkt nur "ok".
+        const failed = Object.entries(result.checks ?? {})
+          .filter(([, value]) => value === false)
+          .map(([key]) => key);
+        const reason = failed.length > 0 ? failed.join(", ") : result.message;
+        return {
+          ok: false,
+          message: `Zugriffsregeln greifen nicht wie erwartet${reason ? `: ${reason}` : ""}.`,
+          details: result,
+        };
       }),
     },
     {

@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
-import { DEFAULT_DAY_TEMPLATES, DEFAULT_WEEKDAY_TEMPLATES, STORAGE_KEY, normalizeDayTemplates, normalizeWeekdayTemplates, toDayKey, type DaySlipSettings, type DaySlipStore } from "../dayslipTypes";
+import { DEFAULT_DAY_TEMPLATES, DEFAULT_WEEKDAY_TEMPLATES, STORAGE_KEY, normalizeDayTemplates, normalizeWeekdayTemplates, toDayKey, type DaySlipDayData, type DaySlipSettings, type DaySlipStore } from "../dayslipTypes";
 import { normalizeStore } from "../daySlipState";
 import { archivePageHasMore, DAY_SLIP_ARCHIVE_PAGE_SIZE, daySlipWindowStart, oldestCompletedDayKey, pruneDaySlipStore } from "../daySlipWindow";
 import { fetchDaySlipArchivePage, fetchDaySlipDay, fetchDaySlipWindow, fetchUnfinishedDaySlips } from "../daySlipRepository";
-import { mergeDaySlips } from "../daySlipMerge";
+import { mergeDaySlipsWithBase } from "../daySlipMerge";
 import { registerLocalFlush } from "@/features/privacy/localSync";
 import { localWritesAllowed } from "@/features/privacy/localWriteLock";
 import { syncWriteAllowedNow, trackLocalSync } from "@/features/privacy/syncSessionState";
-import { acknowledgeWrite, recordFailure, type PendingWrite } from "../offline/changeQueue";
+import { acknowledgeWrite, recordFailure, writeBaseRevision, type PendingWrite } from "../offline/changeQueue";
 import { createDaySlipOfflineStore } from "../offline/offlineStore";
 
 export type SaveStatus = "loading" | "saving" | "saved" | "error";
@@ -18,6 +18,10 @@ interface Cache {
   settings: DaySlipSettings;
   dirtyDays: string[];
   settingsDirty: boolean;
+  /** Zuletzt bestätigte Serverrevision je Tag; überlebt einen Neustart. */
+  revisions?: Record<string, number>;
+  /** Wartende Fassungen samt echter Grundlage und Ausgangsstand. */
+  queue?: PendingWrite[];
 }
 /** Nach einem Konflikt wird zusammengeführt und erneut geschrieben; drei Anläufe reichen für jedes realistische Maß an Parallelität. */
 const MAX_MERGE_ATTEMPTS = 3;
@@ -38,15 +42,35 @@ function readCache(key: string): Cache {
       const parsed = JSON.parse(raw) as Cache;
       const merged = { ...defaultSettings(), ...parsed.settings };
       const dayTemplates = normalizeDayTemplates(merged.dayTemplates);
+      const revisions = parsed.revisions && typeof parsed.revisions === "object"
+        ? Object.fromEntries(Object.entries(parsed.revisions)
+          .filter(([, value]) => Number.isFinite(Number(value)))
+          .map(([key, value]) => [key, Number(value)]))
+        : {};
+      const queue = Array.isArray(parsed.queue)
+        ? parsed.queue
+          .filter(entry => entry && typeof entry.key === "string" && Number.isFinite(Number(entry.version)))
+          .map(entry => ({
+            key: entry.key,
+            version: Math.max(1, Number(entry.version)),
+            enqueuedAt: Number.isFinite(Number(entry.enqueuedAt)) ? Number(entry.enqueuedAt) : 0,
+            attempts: Number.isFinite(Number(entry.attempts)) ? Number(entry.attempts) : 0,
+            lastError: typeof entry.lastError === "string" ? entry.lastError : undefined,
+            baseRevision: typeof entry.baseRevision === "number" ? entry.baseRevision : entry.baseRevision === null ? null : undefined,
+            baseData: entry.baseData && typeof entry.baseData === "object" ? entry.baseData as DaySlipDayData : null,
+          }))
+        : [];
       return {
         store: normalizeStore(parsed.store),
         settings: { ...merged, dayTemplates, weekdayTemplates: normalizeWeekdayTemplates(merged.weekdayTemplates, dayTemplates) },
         dirtyDays: Array.isArray(parsed.dirtyDays) ? parsed.dirtyDays : [],
         settingsDirty: !!parsed.settingsDirty,
+        revisions,
+        queue,
       };
     }
   } catch { /* A broken cache must never be uploaded. */ }
-  return { store: {}, settings: defaultSettings(), dirtyDays: [], settingsDirty: false };
+  return { store: {}, settings: defaultSettings(), dirtyDays: [], settingsDirty: false, revisions: {}, queue: [] };
 }
 
 /** Mount under a user/tenant key. All writes, including metadata, go through this queue. */
@@ -57,10 +81,18 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
   const [settings, renderSettings] = useState(initial.settings);
   const storeRef = useRef(store);
   const settingsRef = useRef(settings);
-  const dirty = useRef(new Map(initial.dirtyDays.map(key => [key, 1])));
+  const dirty = useRef(new Map(initial.dirtyDays.map(key => [
+    key,
+    // Die persistierte Fassung zählt weiter; sonst würde ein Neustart neuere
+    // Bearbeitungen als bereits übertragen behandeln.
+    Math.max(1, initial.queue?.find(entry => entry.key === key)?.version ?? 1),
+  ])));
   const settingsVersion = useRef(initial.settingsDirty ? 1 : 0);
   const [ready, setReady] = useState(false);
   const readyRef = useRef(false);
+  // Ob das Arbeitsfenster in dieser Sitzung erfolgreich geladen wurde. Nur dann ist
+  // das Fehlen einer Revision ein belastbarer Hinweis auf eine wirklich neue Zeile.
+  const windowKnown = useRef(false);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("loading");
   const [saveError, setSaveError] = useState<string | null>(null);
   const active = useRef(true);
@@ -73,15 +105,18 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
   const retryCount = useRef(0);
   // Konto und Mandant, unter denen der aktuelle Zustand geladen wurde.
   const cacheKeyRef = useRef(cacheKey);
-  // Serverstand je Tag: Grundlage für den nächsten Schreibvorgang.
-  const revisions = useRef(new Map<string, number>());
+  // Serverstand je Tag, den der lokale Inhalt zuletzt kannte. Überlebt einen Neustart,
+  // damit ein ungespeicherter Tag nicht plötzlich auf einer fremden Revision aufsetzt.
+  const revisions = useRef(new Map(Object.entries(initial.revisions ?? {})));
   const [mergeVersion, setMergeVersion] = useState(0);
 
   // Dauerhafte Ablage (IndexedDB, sonst localStorage): startet offline und hält die
   // Warteschlange über Neustarts. Der synchrone localStorage-Stand bleibt für den
   // schnellen Start und die Verlustzählung bei der Abmeldung erhalten.
   const offline = useMemo(() => createDaySlipOfflineStore(cacheKey), [cacheKey]);
-  const pendingWrites = useRef<Map<string, PendingWrite>>(new Map());
+  const pendingWrites = useRef<Map<string, PendingWrite>>(new Map(
+    (initial.queue ?? []).map(entry => [entry.key, entry]),
+  ));
   // Auch nach Jahren bleibt die lokale Kopie klein: nur das Arbeitsfenster und
   // ungespeicherte Tage werden geschrieben, nicht der gesamte Bestand.
   const boundedStore = useCallback(() => pruneDaySlipStore(storeRef.current, {
@@ -93,21 +128,43 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
       ...Object.keys(storeRef.current).filter(key => !storeRef.current[key]?.completedAt),
     ],
   }).store, []);
-  const persistOffline = useCallback(() => {
-    const snapshot = { store: boundedStore(), settings: settingsRef.current, queue: [...pendingWrites.current.values()], savedAt: Date.now() };
-    void offline.then(target => target.write(snapshot)).catch(() => undefined);
-  }, [offline, boundedStore]);
-  const cache = useCallback(() => {
-    // Während einer Abmeldung entsteht keine neue Tageszettel-Kopie.
-    if (!localWritesAllowed()) return;
-    localStorage.setItem(cacheKey, JSON.stringify({ store: boundedStore(), settings: settingsRef.current, dirtyDays: [...dirty.current.keys()], settingsDirty: settingsVersion.current > 0 } satisfies Cache));
-    persistOffline();
-  }, [cacheKey, persistOffline, boundedStore]);
   const reportError = useCallback((error: unknown) => {
     if (!active.current) return;
     setSaveStatus("error");
     setSaveError(error && typeof error === "object" && "message" in error ? String(error.message) : String(error));
   }, []);
+  const persistOffline = useCallback(() => {
+    const snapshot = {
+      store: boundedStore(),
+      settings: settingsRef.current,
+      // Bestätigte Revisionen und je wartender Fassung die echte Basisrevision
+      // samt Ausgangsstand bleiben damit auch ohne localStorage erhalten.
+      revisions: Object.fromEntries(revisions.current),
+      queue: [...pendingWrites.current.values()],
+      savedAt: Date.now(),
+    };
+    // Ein IndexedDB-Fehler ist ein echter Dauerhaftigkeitsfehler und wird gemeldet,
+    // statt einen gespeicherten Stand vorzutäuschen.
+    void offline.then(target => target.write(snapshot)).catch(reportError);
+  }, [offline, boundedStore, reportError]);
+  const cache = useCallback(() => {
+    // Während einer Abmeldung entsteht keine neue Tageszettel-Kopie.
+    if (!localWritesAllowed()) return;
+    try {
+      localStorage.setItem(cacheKey, JSON.stringify({
+        store: boundedStore(),
+        settings: settingsRef.current,
+        dirtyDays: [...dirty.current.keys()],
+        settingsDirty: settingsVersion.current > 0,
+        revisions: Object.fromEntries(revisions.current),
+        queue: [...pendingWrites.current.values()],
+      } satisfies Cache));
+    } catch {
+      // localStorage ist nur der schnelle Spiegel (z. B. volle Quota). Die
+      // dauerhafte IndexedDB-Kopie wird davon unabhängig geschrieben.
+    }
+    persistOffline();
+  }, [cacheKey, persistOffline, boundedStore]);
 
 
   const saveDay = useCallback(async (key: string, signal: AbortSignal): Promise<boolean> => {
@@ -116,29 +173,48 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
       // hierher: er bleibt im lokalen Cache des alten Büros und wird dort beim nächsten
       // Öffnen geschrieben, statt in den neuen Mandanten zu rutschen.
       if (cacheKeyRef.current !== cacheKey) return false;
-      const base = revisions.current.get(key) ?? null;
+      // Grundlage ist die Revision, auf der die ungespeicherte Änderung tatsächlich
+      // aufsetzt – nicht die zuletzt vom Server geladene. Ist sie unbekannt, erzwingt
+      // der Aufruf einen Konflikt, statt veralteten Inhalt ungeprüft zu schreiben.
+      const pending = pendingWrites.current.get(key);
+      const base = writeBaseRevision(pending);
+      // Der gesendete Stand wird bei Erfolg zur Grundlage der nächsten Fassung.
+      const sent = storeRef.current[key];
       // Das Signal bricht die Anfrage selbst ab, nicht nur das Warten.
       const { data, error } = await supabase.rpc("save_day_slip", {
         p_day_key: key,
-        p_data: storeRef.current[key] as unknown as Json,
+        p_data: sent as unknown as Json,
         p_base_revision: base,
         p_tenant_id: tenantId,
       }).abortSignal(signal);
       if (error) throw error;
       const result = (data ?? {}) as SaveResult;
       if (result.status === "saved") {
-        revisions.current.set(key, Number(result.revision ?? base ?? 0));
+        const confirmed = Number(result.revision ?? base ?? 0);
+        revisions.current.set(key, confirmed);
+        // Während des Schreibens kann eine neuere lokale Fassung entstanden sein. Sie
+        // setzt auf dem gerade bestätigten Stand auf – nicht auf der alten Grundlage.
+        const current = pendingWrites.current.get(key);
+        if (current) pendingWrites.current.set(key, { ...current, baseRevision: confirmed, baseData: sent ?? null });
         return true;
       }
       if (result.status !== "conflict") throw new Error("Tageszettel konnte nicht gespeichert werden.");
-      // Ein anderes Gerät war schneller: dessen Stand übernehmen, zeilenweise mit dem
-      // lokalen zusammenführen und auf der neuen Revision erneut schreiben.
+      // Ein anderes Gerät war schneller: dessen Stand übernehmen, dreiseitig mit dem
+      // lokalen Ausgangsstand zusammenführen und auf der neuen Revision erneut schreiben.
       const remote = result.data ? normalizeStore({ [key]: result.data })[key] : undefined;
       const local = storeRef.current[key];
-      const merged = remote ? mergeDaySlips(local, remote).day : local;
+      const merged = remote ? mergeDaySlipsWithBase(pending?.baseData ?? null, local, remote).day : local;
+      const confirmed = Number(result.revision ?? 0);
       storeRef.current = { ...storeRef.current, [key]: merged };
       if (active.current) renderStore(storeRef.current);
-      revisions.current.set(key, Number(result.revision ?? 0));
+      revisions.current.set(key, confirmed);
+      // Die zusammengeführte Fassung setzt auf dem Serverstand auf. Diese neue
+      // Grundlage gehört in die Warteschlange, damit ein Neustart sie wiederfindet.
+      pendingWrites.current.set(key, {
+        ...(pendingWrites.current.get(key) ?? { key, version: dirty.current.get(key) ?? 1, enqueuedAt: Date.now(), attempts: 0 }),
+        baseRevision: confirmed,
+        baseData: remote ?? null,
+      });
       setMergeVersion(version => version + 1);
       cache();
     }
@@ -244,12 +320,31 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
     if (next === prev) return;
     for (const key of Object.keys(next)) {
       if (next[key] === prev[key]) continue;
+      const wasDirty = dirty.current.has(key);
       dirty.current.set(key, (dirty.current.get(key) ?? 0) + 1);
       // Jede Bearbeitung wird als dauerhafte Fassung vorgemerkt; die Warteschlange
-      // wächst dabei nicht, weil derselbe Tag an seiner Stelle bleibt.
+      // wächst dabei nicht, weil derselbe Tag an seiner Stelle bleibt. Die Grundlage
+      // (Revision und Ausgangsstand) wird nur beim ersten Bearbeiten festgehalten und
+      // danach unverändert mitgeschrieben – auch über einen Neustart hinweg.
       const version = dirty.current.get(key) ?? 0;
       const previous = pendingWrites.current.get(key);
-      pendingWrites.current.set(key, { key, version, enqueuedAt: previous?.enqueuedAt ?? Date.now(), attempts: previous?.attempts ?? 0 });
+      const baseRevision = previous
+        ? previous.baseRevision
+        : wasDirty
+          ? undefined
+          : revisions.current.has(key)
+            ? revisions.current.get(key)
+            // Nur ein erfolgreich geladenes Arbeitsfenster darf eine fehlende
+            // Revision als "neue Zeile" deuten. Sonst bleibt die Grundlage unbekannt.
+            : windowKnown.current ? null : undefined;
+      pendingWrites.current.set(key, {
+        key,
+        version,
+        enqueuedAt: previous?.enqueuedAt ?? Date.now(),
+        attempts: previous?.attempts ?? 0,
+        baseRevision,
+        baseData: previous ? previous.baseData : wasDirty ? null : prev[key] ?? null,
+      });
     }
     storeRef.current = next;
     renderStore(next);
@@ -287,6 +382,12 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
             pendingWrites.current.set(entry.key, entry);
             dirty.current.set(entry.key, Math.max(dirty.current.get(entry.key) ?? 0, entry.version));
           });
+          Object.entries(snapshot.revisions ?? {}).forEach(([key, revision]) => {
+            const value = Number(revision);
+            if (!Number.isFinite(value)) return;
+            const current = revisions.current.get(key);
+            if (current === undefined || value > current) revisions.current.set(key, value);
+          });
           readyRef.current = true;
           setReady(true);
           if (active.current) setSaveStatus(dirty.current.size ? "saving" : "saved");
@@ -308,7 +409,13 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
         if (preferences.error) throw preferences.error;
         const loadedRows = [...days, ...unfinished.filter(row => !days.some(day => day.dayKey === row.dayKey))];
         const db = normalizeStore(Object.fromEntries(loadedRows.map(row => [row.dayKey, row.data])));
-        revisions.current = new Map(loadedRows.map(row => [row.dayKey, row.revision]));
+        // Ein ungespeicherter Tag behält seine tatsächliche Basisrevision. Die frisch
+        // geladene Serverrevision darf nicht als Grundlage gelten, sonst würde der
+        // veraltete lokale Inhalt sie ungeprüft überschreiben.
+        loadedRows.forEach(row => {
+          if (!dirty.current.has(row.dayKey)) revisions.current.set(row.dayKey, row.revision);
+        });
+        windowKnown.current = true;
         // A dirty local day is newer than the last acknowledged DB write. Never replace it on reload.
         const merged = { ...storeRef.current, ...db };
         dirty.current.forEach((_, key) => { if (storeRef.current[key]) merged[key] = storeRef.current[key]; });
@@ -370,9 +477,14 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
       settingsRef.current = next.settings;
       renderStore(next.store);
       renderSettings(next.settings);
-      dirty.current = new Map(next.dirtyDays.map(key => [key, 1]));
+      dirty.current = new Map(next.dirtyDays.map(key => [
+        key,
+        Math.max(1, next.queue?.find(entry => entry.key === key)?.version ?? 1),
+      ]));
       settingsVersion.current = next.settingsDirty ? 1 : 0;
-      revisions.current = new Map();
+      revisions.current = new Map(Object.entries(next.revisions ?? {}));
+      pendingWrites.current = new Map((next.queue ?? []).map(entry => [entry.key, entry]));
+      windowKnown.current = false;
       readyRef.current = false;
       setReady(false);
       setMergeVersion(0);

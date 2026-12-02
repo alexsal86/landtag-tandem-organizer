@@ -11,10 +11,18 @@ export const SELFTEST_MARKER = "__SELFTEST__";
 // Fremdschlüssel: Antworten vor Teilnehmern, Anfragen vor Terminen, Kinder vor Eltern.
 // Jede Tabelle, die ein Szenario aufzeichnet, braucht hier einen Eintrag; sonst
 // scheitert der Lauf erst beim Aufräumen (siehe runner.test.ts).
+// Ausnahme sind Entscheidungen: Antworten, Teilnehmende, Kommentare und Anhänge
+// hängen per ON DELETE CASCADE an der Entscheidung. Direktes DELETE auf Antworten
+// ist im Client gesperrt (Voten werden nur über withdraw_decision_response
+// zurückgenommen), und der Teilnehmer-Schutz verweigert das Entfernen von
+// Wählern. Deshalb steht die Entscheidung vor ihren Kindern; die Datenbank nimmt
+// sie mit, und die Nachkontrolle prüft jede aufgezeichnete Zeile trotzdem einzeln.
+// Antworten werden gar nicht erst direkt gelöscht (siehe CASCADE_ONLY_TABLES):
+// ein DELETE ohne Tabellenrecht scheitert auch dann, wenn die Zeile schon weg ist.
 export const CLEANUP_ORDER = [
   "employee_meeting_action_items", "employee_meeting_requests", "employee_meetings",
-  "task_decision_comment_reactions", "task_decision_comments", "task_decision_attachments",
-  "task_decision_responses", "task_decision_participants", "task_decisions", "task_documents",
+  "task_decisions", "task_decision_comment_reactions", "task_decision_comments", "task_decision_attachments",
+  "task_decision_responses", "task_decision_participants", "task_documents",
   "document_annotations", "document_contacts", "letter_comments", "letter_attachments", "documents", "letter_collaborators", "letters", "quick_notes",
   "funding_participants", "fundings", "contact_briefing_memory", "contact_topics",
   "distribution_list_members", "distribution_lists", "call_logs",
@@ -33,6 +41,12 @@ export const CLEANUP_ORDER = [
   "event_planning_checklist_items", "event_planning_contacts", "event_planning_speakers",
   "event_planning_dates", "event_plannings", "daily_briefings", "notifications",
 ] as const;
+
+// Zeilen, die nur die Datenbank entfernt: Das Löschen selbst ist dem Client
+// verwehrt, die Zeile verschwindet mit ihrer Entscheidung. Der Aufräumlauf sieht
+// deshalb nur nach, ob sie tatsächlich weg ist, statt ein DELETE zu senden, das
+// mit 42501 scheitern würde.
+const CASCADE_ONLY_TABLES: ReadonlySet<string> = new Set(["task_decision_responses"]);
 
 export async function cleanupCreated(records: CreatedRecord[], storageObjects: StorageObject[] = [], onDiscover?: (records: CreatedRecord[], objects: StorageObject[]) => void, archiveOwner?: string) {
   const recovered = await recoverArtifacts(records, storageObjects, archiveOwner);
@@ -63,9 +77,17 @@ export async function cleanupCreated(records: CreatedRecord[], storageObjects: S
     try {
       if (recovered.blocked.has(`${record.table}/${record.id}`)) { remaining.push(record); continue; }
       if (!(CLEANUP_ORDER as readonly string[]).includes(record.table)) throw new Error(`Kein Cleanup für ${record.table} definiert.`);
-      const { error } = record.table === "task_decisions"
-        ? await supabase.rpc("delete_decision_selftest_record", { _decision_id: record.id })
-        : await selftestDatabase.from(record.table).delete().eq("id", record.id);
+      // Meldungen und Entscheidungen sind im Client bewusst nicht löschbar; der
+      // Selbsttest entfernt seine eigenen, markierten Zeilen über die jeweilige
+      // Datenbankfunktion. Antworten verschwinden mit ihrer Entscheidung
+      // (ON DELETE CASCADE) und werden hier nur noch geprüft.
+      const { error } = record.table === "notifications"
+        ? await selftestDatabase.rpc("delete_selftest_notification", { _notification_id: record.id })
+        : record.table === "task_decisions"
+          ? await selftestDatabase.rpc("delete_decision_selftest_record", { _decision_id: record.id })
+          : CASCADE_ONLY_TABLES.has(record.table)
+            ? { error: null }
+            : await selftestDatabase.from(record.table).delete().eq("id", record.id);
       if (error) throw error;
       // RLS kann DELETE ohne Fehler und ohne gelöschte Zeile beantworten.
       const check = await selftestDatabase.from(record.table).select("id").eq("id", record.id).maybeSingle();

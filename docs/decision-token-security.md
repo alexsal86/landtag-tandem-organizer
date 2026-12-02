@@ -7,7 +7,10 @@ E-Mail- und Matrix-Antwort. Er wird ausschließlich serverseitig geprüft.
 
 - Beim Ausstellen setzt der Trigger `set_decision_participant_token` neben dem
   Token auch `token_expires_at` (Standard 30 Tage,
-  `decision_participant_token_lifetime()`).
+  `decision_participant_token_lifetime()`). Der Trigger läuft als `security
+  definer` mit festem `search_path`; die Laufzeitfunktion bleibt für `public`,
+  `anon` und `authenticated` gesperrt, und direkte Teilnehmer-Inserts aus der
+  Oberfläche scheitern nicht an fehlenden Funktionsrechten.
 - Beim Versand einer Einladung ruft `send-decision-email`
   `ensure_decision_participant_token` auf: Ein abgelaufener oder innerhalb eines
   Tages ablaufender Link bekommt eine frische Laufzeit. Ein widerrufener Link

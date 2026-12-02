@@ -4,11 +4,11 @@ import type { Json } from "@/integrations/supabase/types";
 import type { TestScenario } from "../types";
 import { describeError } from "../verify";
 import { appendEntries, carryLines, collectCarryLines, completedArchiveDays, decideDayStart, exportId, legacyExportId, missingDaySlipLines, normalizeStore, removeLineFromDay, restoreLineToDay, sourcePath } from "@/components/dayslip/daySlipState";
-import { mergeDaySlips } from "@/components/dayslip/daySlipMerge";
+import { mergeDaySlips, mergeDaySlipsWithBase } from "@/components/dayslip/daySlipMerge";
 import { reconcileDaySlip } from "@/components/dayslip/daySlipReconcile";
 import { linkedEntityStatus } from "@/components/dayslip/daySlipLinkStatus";
 import { caseStepReleased } from "@/components/dayslip/daySlipWriteGuard";
-import { acknowledgeWrite, enqueueWrite, MAX_AUTOMATIC_ATTEMPTS, pendingKeys, recordFailure, shouldRetryAutomatically } from "@/components/dayslip/offline/changeQueue";
+import { acknowledgeWrite, enqueueWrite, MAX_AUTOMATIC_ATTEMPTS, pendingKeys, recordFailure, shouldRetryAutomatically, writeBaseRevision, UNKNOWN_BASE_REVISION } from "@/components/dayslip/offline/changeQueue";
 import { clearLegacyDaySlipData, LEGACY_DAY_SLIP_KEYS, planLegacyMigration, readLegacyDaySlipData } from "@/components/dayslip/daySlipLegacyMigration";
 import { DAY_SLIP_SCHEMA_VERSION, normalizeDaySlipDay } from "@/components/dayslip/daySlipDocument";
 import { archivePageHasMore, pruneDaySlipStore } from "@/components/dayslip/daySlipWindow";
@@ -32,7 +32,7 @@ export const daySlipLifecycleScenario: TestScenario = {
   description: "Schreibt einen Tageszettel mit verlinkten Zeilen (Notiz, Aufgabe, Vorgang, Entscheidung), lädt ihn neu, prüft Vorlagen-, Wochenplan- und Routinenentscheidung, die Übernahme auf den Folgetag und den Export ohne Dublette. Prüft zudem den Abschluss einer übernommenen Originalaufgabe.",
   touches: ["day_slips", "tasks", "quick_notes"],
   features: ["dayslip"],
-  checks: ["Speichern und erneutes Laden", "Fremder Mandant wird beim Speichern abgewiesen", "Export-Ziele und lokaler Cache sind je Mandant getrennt", "Parallele Bearbeitung wird zeilenweise zusammengeführt", "Zustandsabgleich verknüpfter Zeilen (erledigt, wieder geöffnet, Frist, gelöscht)", "Link-Erhalt bei Übernahme", "Keine doppelte Übernahme", "Abschluss der verknüpften Originalaufgabe", "Wochentag-Vorlage, Wochenplan und Routinen entscheiden einmal pro Tag; nur leere Zettel erhalten Vorlage und Plan", "Archivierte Vorlagenentscheidung übersteht Speichern und Neuladen", "Export trifft dasselbe Ziel ohne Dublette (Aufgabe und Notiz)", "Schreiben in einen fremden Zettel wird verweigert, fremde Zettel bleiben unlesbar", "Stimmung übersteht Speichern und Neuladen", "Archiv trennt abgeschlossene und offene Tage nach dem Neuladen", "Frühere Tage ohne Abschluss bleiben lesbar", "Snooze-Vorschläge ohne doppeltes Ziel", "Löschen mit Rückgängig", "Getippte Kürzel ohne Automatik", "Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn", "Volltextsuche über alle Tage mit Datums-, Status- und Entitätsfiltern und Zeilensprung", "Tagesabschluss bündelt Fristen, Zusagen, Aufgaben, Unzugeordnetes, Wiedervorlagen und verlangt eine Bestätigung für offene Vortage"],
+  checks: ["Speichern und erneutes Laden", "Fremder Mandant wird beim Speichern abgewiesen", "Export-Ziele und lokaler Cache sind je Mandant getrennt", "Parallele Bearbeitung wird dreiseitig über stabile Zeilen-IDs zusammengeführt (Löschung, Formatierung, Reihenfolge, Wiedereröffnung, Metadaten)", "Zustandsabgleich verknüpfter Zeilen (erledigt, wieder geöffnet, Frist, gelöscht)", "Link-Erhalt bei Übernahme", "Keine doppelte Übernahme", "Abschluss der verknüpften Originalaufgabe", "Wochentag-Vorlage, Wochenplan und Routinen entscheiden einmal pro Tag; nur leere Zettel erhalten Vorlage und Plan", "Archivierte Vorlagenentscheidung übersteht Speichern und Neuladen", "Export trifft dasselbe Ziel ohne Dublette (Aufgabe und Notiz)", "Schreiben in einen fremden Zettel wird verweigert, fremde Zettel bleiben unlesbar", "Stimmung übersteht Speichern und Neuladen", "Archiv trennt abgeschlossene und offene Tage nach dem Neuladen", "Frühere Tage ohne Abschluss bleiben lesbar", "Snooze-Vorschläge ohne doppeltes Ziel", "Löschen mit Rückgängig", "Getippte Kürzel ohne Automatik", "Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn", "Volltextsuche über alle Tage mit Datums-, Status- und Entitätsfiltern und Zeilensprung", "Tagesabschluss bündelt Fristen, Zusagen, Aufgaben, Unzugeordnetes, Wiedervorlagen und verlangt eine Bestätigung für offene Vortage"],
   limitations: [
     "Der Abschluss prüft die gespeicherte Originalaufgabe. Die Bedienung im Browser wird dabei nicht geprüft.",
     "Kürzel belegen die Zuordnung nur vor; erstellt wird erst mit dem Abschluss, und Mehrdeutiges bleibt Text.",
@@ -167,6 +167,49 @@ export const daySlipLifecycleScenario: TestScenario = {
       },
     },
     {
+      id: "merge-three-way", label: "Dreiseitige Zusammenführung: Löschung, Formatierung, Reihenfolge, Wiedereröffnung und Metadaten", kind: "logic",
+      run: async () => {
+        const line = (id: string, text: string) => toParagraphHtml({ id, text });
+        const base: DaySlipDayData = {
+          html: line("a", "A") + line("b", "B"),
+          plainText: "A\nB",
+          struckLineIds: ["b"],
+          linkSyncedDone: ["b"],
+          completedAt: "2026-12-01T18:00:00.000Z",
+          dayMood: 3,
+          sources: { b: { type: "task", id: "t1" } },
+          lineTimestamps: { b: { addedAt: "2026-12-01T08:00:00.000Z", checkedAt: "2026-12-01T18:00:00.000Z" } },
+        };
+        const reopened: DaySlipDayData = { html: line("a", "A") + line("b", "B"), plainText: "A\nB", dayMood: 4 };
+        const withoutB: DaySlipDayData = { html: line("a", "A"), plainText: "A" };
+        const reordered: DaySlipDayData = { html: line("b", "B") + line("a", "A"), plainText: "B\nA" };
+        const bold: DaySlipDayData = { html: '<p data-line-id="a"><strong>A</strong></p>' + line("b", "B"), plainText: "A\nB" };
+        const remoteChanged: DaySlipDayData = { html: line("a", "A") + line("b", "B remote"), plainText: "A\nB remote" };
+
+        const deleted = mergeDaySlipsWithBase(base, withoutB, base).day;
+        const reopenedDay = mergeDaySlipsWithBase(base, reopened, base).day;
+        const order = mergeDaySlipsWithBase(base, base, reordered).day;
+        const formatted = mergeDaySlipsWithBase(base, bold, base).day;
+        const changed = mergeDaySlipsWithBase(base, base, remoteChanged).day;
+        const checks = {
+          loeschungBleibt: extractLinesFromHtml(deleted.html).map(entry => entry.id).join() === "a",
+          formatierungBleibt: formatted.html.includes("<strong>A</strong>"),
+          reihenfolgeBleibt: extractLinesFromHtml(order.html).map(entry => entry.id).join() === "b,a",
+          wiedereroeffnungBleibt: (reopenedDay.struckLineIds ?? []).length === 0
+            && reopenedDay.completedAt === undefined
+            && reopenedDay.linkSyncedDone === undefined
+            && !reopenedDay.html.includes("data-done"),
+          serveraenderungNichtUeberschrieben: extractLinesFromHtml(changed.html).map(entry => entry.text).includes("B remote"),
+          metadatenDreiseitig: reopenedDay.dayMood === 4
+            && changed.sources?.b === undefined,
+        };
+        const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        return failed.length
+          ? { ok: false, message: `Fehler: ${failed.join(", ")}`, details: checks }
+          : { ok: true, message: "Löschung, Formatierung, Reihenfolge, Wiedereröffnung und Metadaten folgen dem dreiseitigen Ausgangsstand.", details: checks };
+      },
+    },
+    {
       id: "template-flag-persisted", label: "Vorlagenentscheidung bleibt nach Speichern und Neuladen erhalten",
       run: async (ctx) => {
         const DAY3 = testDay(ctx.runId, 2);
@@ -292,6 +335,30 @@ export const daySlipLifecycleScenario: TestScenario = {
             && fehlgeschlagen[0].lastError === "offline"
             && shouldRetryAutomatically(fehlgeschlagen[0])
             && !shouldRetryAutomatically({ ...fehlgeschlagen[0], attempts: MAX_AUTOMATIC_ATTEMPTS }),
+          // Neustart-Grundlage: Die echte Basisrevision bleibt erhalten; eine unbekannte
+          // Grundlage erzwingt einen Konflikt, und veraltete Zeilen werden nicht als
+          // Kopie neben den neueren Serverstand gespeichert.
+          revisionsgrundlageUeberlebtNeustart: (() => {
+            const entry = { key, version: 2, enqueuedAt: 10, attempts: 0 };
+            const base: DaySlipDayData = { html: toParagraphHtml({ id: "a", text: "A" }), plainText: "A" };
+            const local: DaySlipDayData = {
+              html: toParagraphHtml({ id: "a", text: "A" }) + toParagraphHtml({ id: "c", text: "C" }),
+              plainText: "A\nC",
+            };
+            const remote: DaySlipDayData = {
+              html: toParagraphHtml({ id: "a", text: "A neu" }) + toParagraphHtml({ id: "b", text: "B" }),
+              plainText: "A neu\nB",
+            };
+            const merged = mergeDaySlipsWithBase(base, local, remote);
+            const texts = extractLinesFromHtml(merged.day.html).map(line => line.text);
+            return writeBaseRevision({ ...entry, baseRevision: 4 }) === 4
+              && writeBaseRevision({ ...entry, baseRevision: null }) === null
+              && writeBaseRevision(entry) === UNKNOWN_BASE_REVISION
+              && texts.length === 3
+              && texts.filter(text => text === "A neu").length === 1
+              && ["B", "C"].every(text => texts.includes(text))
+              && merged.stats.conflicts === 0;
+          })(),
           erledigtHaktAb: done.changes.checked.includes("zeile") && done.day.struckLineIds?.includes("zeile") === true,
           wiedereroeffnetNimmtZurueck: reopened.changes.reopened.includes("zeile") && (reopened.day.struckLineIds ?? []).length === 0,
           handhakenBleibt: !manual.changed,

@@ -1558,7 +1558,7 @@
             "Speichern und erneutes Laden",
             "Fremder Mandant wird beim Speichern abgewiesen",
             "Export-Ziele und lokaler Cache sind je Mandant getrennt",
-            "Parallele Bearbeitung wird zeilenweise zusammengeführt",
+            "Parallele Bearbeitung wird dreiseitig über stabile Zeilen-IDs zusammengeführt (Löschung, Formatierung, Reihenfolge, Wiedereröffnung, Metadaten)",
             "Zustandsabgleich verknüpfter Zeilen (erledigt, wieder geöffnet, Frist, gelöscht)",
             "Link-Erhalt bei Übernahme",
             "Keine doppelte Übernahme",
@@ -1614,6 +1614,10 @@
             {
               "id": "merge-parallel-edits",
               "label": "Parallele Änderungen werden über die Zeilen-IDs zusammengeführt"
+            },
+            {
+              "id": "merge-three-way",
+              "label": "Dreiseitige Zusammenführung: Löschung, Formatierung, Reihenfolge, Wiedereröffnung und Metadaten"
             },
             {
               "id": "template-flag-persisted",
