@@ -46,7 +46,7 @@ describe("CommentThread reactions", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /👍\s*1/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Reaktion 👍 mit 1 Stimmen umschalten" }));
 
     expect(onToggleReaction).toHaveBeenCalledWith("comment-1", "👍", false);
   });
@@ -80,6 +80,6 @@ describe("CommentThread reactions", () => {
       />,
     );
 
-    expect(screen.getByRole("button", { name: /👍\s*2/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reaktion 👍 mit 2 Stimmen umschalten" })).toBeInTheDocument();
   });
 });

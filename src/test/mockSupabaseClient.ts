@@ -5,6 +5,7 @@ type MockSession = { user: { id: string; email?: string | null } } | null;
 type QueryResult = {
   data: unknown;
   error: unknown;
+  count?: number | null;
 };
 
 const state = {
@@ -84,6 +85,7 @@ class MockQueryBuilder {
       return { data: state.tenantMemberships, error: null };
     }
 
+
     return state.tableResults.get(this.table) ?? { data: [], error: null };
   }
 }
@@ -98,6 +100,15 @@ export const mockSupabaseClient = {
       state.rpcCalls.push({ fn, params });
       return Promise.resolve(state.rpcResults.get(fn) ?? { data: null, error: null });
     }),
+    channel: vi.fn(() => {
+      const channel = {
+        on: vi.fn(() => channel),
+        subscribe: vi.fn(() => channel),
+        unsubscribe: vi.fn(),
+      };
+      return channel;
+    }),
+    removeChannel: vi.fn(() => Promise.resolve()),
     storage: {
       from: vi.fn((_bucket: string) => ({
         upload: vi.fn(() => Promise.resolve(state.storageUploadResult)),
@@ -147,6 +158,8 @@ export const mockSupabaseClient = {
     this.supabase.from.mockClear();
     this.supabase.functions.invoke.mockClear();
     this.supabase.rpc.mockClear();
+    this.supabase.channel.mockClear();
+    this.supabase.removeChannel.mockClear();
     this.supabase.storage.from.mockClear();
     this.supabase.auth.onAuthStateChange.mockClear();
     this.supabase.auth.getSession.mockClear();

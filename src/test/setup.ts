@@ -8,7 +8,8 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 
 vi.mock("@/utils/debugConsole", () => ({
-  debugConsole: { error: vi.fn(), log: vi.fn(), warn: vi.fn() },
+  isDebugConsoleEnabled: () => false,
+  debugConsole: { error: vi.fn(), info: vi.fn(), log: vi.fn(), warn: vi.fn() },
 }));
 
 vi.mock("@/hooks/useAuditLog", () => ({

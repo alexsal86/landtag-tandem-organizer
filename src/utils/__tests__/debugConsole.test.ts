@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { debugConsole, isDebugConsoleEnabled } from '../debugConsole';
 
+// The global test setup mutes debug output; this suite exercises the real module.
+vi.mock('@/utils/debugConsole', async () => await vi.importActual('@/utils/debugConsole'));
+
 describe('isDebugConsoleEnabled', () => {
   beforeEach(() => {
     localStorage.clear();

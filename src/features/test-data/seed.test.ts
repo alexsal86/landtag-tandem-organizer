@@ -543,7 +543,7 @@ describe("Testdaten-Seeds und Aufräumen", () => {
     expect(result.ok).toBe(true);
     const withdraw = fake.operations.filter((operation) => operation.kind === "rpc" && operation.name === "withdraw_decision_response");
     expect(withdraw).toHaveLength(1);
-    expect(withdraw[0].args).toEqual({ _decision_id: response.decision_id, _participant_id: response.participant_id });
+    expect(withdraw[0].args).toEqual({ _decision_id: response.decision_id, _participant_id: response.participant_id, _tenant_id: TENANT });
     expect(fake.operations.some((operation) => operation.kind === "delete" && operation.table === "task_decision_responses")).toBe(false);
     expect(fake.rows("task_decision_responses")).toEqual([]);
   });

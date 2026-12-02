@@ -89,7 +89,7 @@ describe("agenda editor", () => {
     fireEvent.focus(screen.getByLabelText("Titel des Agenda-Punkts"));
     fireEvent.click(screen.getByRole("button", {name: "Dauer um fünf Minuten erhöhen"}));
     expect(update).toHaveBeenCalledWith(0, "duration_minutes", 15);
-    expect(screen.getByText("10:15")).toBeTruthy();
+    expect(screen.getByText(/Ende ca\. 10:15 Uhr/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Beschreibung"), {
       target: { value: "Bericht" },
     });
@@ -98,7 +98,7 @@ describe("agenda editor", () => {
       screen.getByRole("checkbox", { name: /Auf nächstes Meeting übertragen/ }),
     );
     expect(update).toHaveBeenCalledWith(0, "carry_over_to_next", true);
-    expect(screen.getByText("↩ Übertragen")).toBeTruthy();
+    expect(screen.getByText("Für nächstes Meeting")).toBeTruthy();
     expect(screen.getByRole("button", {name: "Speichern"})).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
     await waitFor(() =>
