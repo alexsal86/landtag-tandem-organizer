@@ -17,7 +17,7 @@ assert.equal(dbCalls,0);
 const archive=load('supabase/functions/archive-letter/index.ts',{requireAuth:async()=>null,unauthorizedResponse:()=>new Response(null,{status:401}),createClient:forbiddenDb});
 assert.equal((await archive(new Request('https://test/',{method:'POST'}))).status,401);
 assert.equal(dbCalls,0);
-const dispatcher=load('supabase/functions/workflow-dispatcher/index.ts',{requireServiceRole:()=>false,requireAuth:async()=>({userId:'actor'}),forbiddenResponse:()=>new Response(null,{status:403}),createClient:()=>({rpc:async()=>({data:false,error:null}),from:forbiddenDb})});
+const dispatcher=load('supabase/functions/workflow-dispatcher/index.ts',{requireServiceRole:()=>false,requireAuth:async()=>({userId:'actor'}),requireTenantAccess:async()=>({membership:{role:'admin'}}),forbiddenResponse:()=>new Response(null,{status:403}),createClient:()=>({rpc:async()=>({data:false,error:null}),from:forbiddenDb})});
 assert.equal((await dispatcher(new Request('https://test/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({trigger_type:'manual',tenant_id:'office',workflow_id:'workflow',dry_run:true})}))).status,403);
 assert.equal(dbCalls,0);
 console.log('Admin edge guards passed: cron, archive and dispatcher deny unauthorized callers before business data access.');
