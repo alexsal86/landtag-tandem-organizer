@@ -76,10 +76,13 @@ export const appointmentLifecycleScenario: TestScenario = {
       run: async (ctx) => {
         const range = { p_from: "2026-12-01T00:00:00Z", p_to: "2026-12-02T00:00:00Z" };
         const own = await supabase.rpc("list_private_calendar_appointments", { ...range, p_tenant_id: ctx.tenantId });
-        const foreign = await supabase.rpc("list_private_calendar_appointments", { ...range, p_tenant_id: crypto.randomUUID() });
+        const foreignTenant = crypto.randomUUID();
+        const foreign = await supabase.rpc("list_private_calendar_appointments", { ...range, p_tenant_id: foreignTenant });
+        const foreignSource = await supabase.rpc("has_private_calendar_source", { p_tenant_id: foreignTenant });
+        const ok = !own.error && foreign.error?.code === "42501" && !foreignSource.error && foreignSource.data === false;
         return {
-          ok: !own.error && foreign.error?.code === "42501",
-          message: !own.error && foreign.error?.code === "42501"
+          ok,
+          message: ok
             ? "Der Kalender des eigenen Mandanten ist verfügbar; mandantenfremder Zugriff wird abgewiesen."
             : "Die Mandantengrenze für private Zeitblöcke konnte nicht bestätigt werden.",
         };

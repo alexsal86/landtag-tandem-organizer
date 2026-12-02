@@ -20889,6 +20889,10 @@ export type Database = {
         Args: { p_tenant_id: string; p_id: string }
         Returns: undefined
       }
+      has_private_calendar_source: {
+        Args: { p_tenant_id: string }
+        Returns: boolean
+      }
       list_private_calendar_appointments: {
         Args: { p_tenant_id: string; p_from: string; p_to: string }
         Returns: { start_time: string; end_time: string; all_day: boolean; owner_details: Json | null }[]

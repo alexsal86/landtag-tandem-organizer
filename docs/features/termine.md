@@ -401,7 +401,7 @@ Stellt Termine in Monats-, Wochen- und Tagesansicht dar, inklusive Quellen, Koll
 - Keine.
 
 ### `calendar.private-appointments` — Private Termine und Zeitblöcke
-Abgeordnete können private Einzeltermine und Serien mit Titel, Ort und Beschreibung anlegen, bearbeiten und löschen. Für das Team sind nur „Privater Termin“ und der reservierte Zeitraum sichtbar. Die Kalenderfunktion liefert Details ausschließlich an den eigenen Abgeordnetenzugang. Serien werden in Berliner Ortszeit berechnet; Änderungen an einem Serientermin gelten für die gesamte Serie.
+Abgeordnete können private Einzeltermine und Serien mit Titel, Ort und Beschreibung anlegen, bearbeiten und löschen. Für das Team sind nur „Privater Termin“ und der reservierte Zeitraum sichtbar. Die Kalenderfunktion liefert Details ausschließlich an den eigenen Abgeordnetenzugang. Die Kalenderquelle „Private Termine“ erscheint nach dem ersten privaten Termin im Mandanten und lässt sich ein- und ausblenden. Serien werden in Berliner Ortszeit berechnet; Änderungen an einem Serientermin gelten für die gesamte Serie.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -414,7 +414,7 @@ Abgeordnete können private Einzeltermine und Serien mit Titel, Ort und Beschrei
 - **Services:** —
 - **Hooks:** `src/features/calendar/usePrivateCalendarAppointments.ts`
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `list_private_calendar_appointments`, `save_private_calendar_appointment`, `delete_private_calendar_appointment`
+- **Datenbankfunktionen:** `has_private_calendar_source`, `list_private_calendar_appointments`, `save_private_calendar_appointment`, `delete_private_calendar_appointment`
 - **Tabellen:** —
 - **Abhängigkeiten:** —
 - **Selbsttests:** `appointment-lifecycle`

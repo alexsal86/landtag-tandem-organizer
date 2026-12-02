@@ -103,11 +103,13 @@ export function CalendarView() {
     ? savedPrivateAppointment : null;
   const savedPrivateEvent = privateCalendar.data?.find(event => event.privateDetails?.id === savedPrivate?.id);
   const handlePrivateAppointmentSaved = (saved?: { id: string; startsAt: string }) => {
-    void privateCalendar.refresh();
+    void privateCalendar.refresh(!!saved);
     if (!saved) {
       setSavedPrivateAppointment(null);
       return;
     }
+    const sourceKey = `system:${privateCalendar.sourceId}`;
+    setHiddenSourceKeys(keys => keys.includes(sourceKey) ? keys.filter(key => key !== sourceKey) : keys);
     const calendarDate = new Date(`${saved.startsAt.slice(0, 10)}T12:00:00`);
     setSavedPrivateAppointment({ id: saved.id, scope: privateCalendar.scopeKey, calendarDate });
     setCurrentDate(calendarDate);
@@ -208,6 +210,7 @@ export function CalendarView() {
 
   const calendarHeader = (
     <CalendarHeader
+      privateSource={privateCalendar.source}
       collapsed={!isMobile && sidebarOpen}
       onCreateAppointment={() => setMobileSourcesOpen(false)}
       selectedDate={currentDate}
