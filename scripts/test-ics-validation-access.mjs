@@ -1,7 +1,7 @@
 // Execute the actual edge handler with local service/auth/feed doubles. No live requests.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { transform } from '../tests/database/node_modules/esbuild/lib/main.js';
+import { transform } from 'esbuild';
 let source=await readFile(new URL('../supabase/functions/ics-validation/index.ts',import.meta.url),'utf8');
 source=source.replace(/^import .*$/gm,'').replace(/if \(import.meta.main\) \{[\s\S]*$/,'');
 const {code}=await transform(source,{loader:'ts',format:'cjs'});
