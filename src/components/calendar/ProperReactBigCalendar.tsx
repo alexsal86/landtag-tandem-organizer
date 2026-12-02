@@ -199,7 +199,7 @@ const ProperReactBigCalendar: React.FC<ProperReactBigCalendarProps> = ({
     debugConsole.log('🔄 REACT BIG CALENDAR - Processing events:', { 
       eventsProvided: !!events, 
       eventsCount: events?.length || 0,
-      eventsData: events?.slice(0, 2)
+      eventsData: events?.filter(event => !event.privateAppointment).slice(0, 2)
     });
     
     if (!events || events.length === 0) {
@@ -212,7 +212,7 @@ const ProperReactBigCalendar: React.FC<ProperReactBigCalendarProps> = ({
     debugConsole.log('🔄 REACT BIG CALENDAR - Converted events:', { 
       originalCount: events.length, 
       convertedCount: convertedEvents.length,
-      convertedEvents: convertedEvents.slice(0, 2)
+      convertedEvents: convertedEvents.filter(event => !toCalendarEventViewModel(event)?.resource.privateAppointment).slice(0, 2)
     });
     
     // Validate converted events
@@ -225,7 +225,7 @@ const ProperReactBigCalendar: React.FC<ProperReactBigCalendarProps> = ({
     });
 
     debugConsole.log(`✅ REACT BIG CALENDAR - Final result: ${validEvents.length} valid events out of ${convertedEvents.length} total`);
-    debugConsole.log('✅ REACT BIG CALENDAR - Sample events for rendering:', validEvents.slice(0, 3).map(e => ({
+    debugConsole.log('✅ REACT BIG CALENDAR - Sample events for rendering:', validEvents.filter(event => !toCalendarEventViewModel(event)?.resource.privateAppointment).slice(0, 3).map(e => ({
       id: e.id,
       title: e.title,
       start: e.start?.toISOString(),
@@ -476,6 +476,8 @@ const ProperReactBigCalendar: React.FC<ProperReactBigCalendarProps> = ({
         }}
         toolbar={false}
         selectable
+        draggableAccessor={(event: RBCEvent) => !toCalendarEventViewModel(event)?.resource.privateAppointment}
+        resizableAccessor={(event: RBCEvent) => !toCalendarEventViewModel(event)?.resource.privateAppointment}
         resizable
         popup
         showMultiDayTimes

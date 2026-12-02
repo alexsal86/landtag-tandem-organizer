@@ -7,10 +7,26 @@ export interface ReportedCalendarChange {
   notes: string[];
 }
 
+export const privateAppointmentFrequencies = ["once", "daily", "weekly", "biweekly", "monthly", "yearly"] as const;
+
+export interface PrivateAppointmentDetails {
+  id: string;
+  title: string;
+  description: string;
+  location: string;
+  startsAt: string;
+  endsAt: string;
+  allDay: boolean;
+  frequency: typeof privateAppointmentFrequencies[number];
+  repeatUntil: string | null;
+}
+
 export interface CalendarEvent {
   id: string;
   title: string;
   hasCollision?: boolean;
+  privateAppointment?: true;
+  privateDetails?: PrivateAppointmentDetails;
   description?: string;
   time: string;
   duration: string;

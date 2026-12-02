@@ -1,10 +1,12 @@
 import type { Demographic } from "./types";
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ElectionAnalysis from './ElectionAnalysis';
 
 const queries = vi.hoisted(() => ({ years: vi.fn(), demographics: [] as Demographic[] }));
+vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'user-1' }, loading: false }) }));
 const result = { data: [], isLoading: false, error: null, refetch: vi.fn() };
 vi.mock('./useElectionAnalysis', () => ({
   useAnalysisYears: (enabled: boolean) => {
@@ -30,8 +32,13 @@ function Location() {
   const navigate = useNavigate();
   return <><output aria-label="Auswahl-URL">{location.search}</output><button onClick={() => navigate(-1)}>Zurück</button><button onClick={() => navigate(1)}>Vorwärts</button></>;
 }
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 function open(query: string) {
-  render(<MemoryRouter initialEntries={[`/daten?${query}`]}><ElectionAnalysis /><Location /></MemoryRouter>);
+  render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[`/daten?${query}`]}><ElectionAnalysis /><Location /></MemoryRouter>
+    </QueryClientProvider>,
+  );
 }
 
 describe('Navigation der Wahlanalyse', () => {

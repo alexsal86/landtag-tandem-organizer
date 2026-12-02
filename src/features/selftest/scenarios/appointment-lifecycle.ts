@@ -40,7 +40,7 @@ export const appointmentLifecycleScenario: TestScenario = {
   description:
     "Erzeugt einen vollständigen Kalender-Termin inkl. Vorbereitung/Briefing (visit_reason, conversation_partners, companions, program, sections) und Feedback. Verifiziert jedes geschriebene Feld.",
   touches: ["appointments", "appointment_preparations", "appointment_feedback"],
-  features: ["appointments", "briefings"],
+  features: ["appointments", "briefings", "calendar.private-appointments"],
   writes: [
     {
       table: "appointments",
@@ -71,6 +71,20 @@ export const appointmentLifecycleScenario: TestScenario = {
     return links;
   },
   steps: [
+    {
+      id: "private-calendar-tenant-scope", label: "Private Zeitblöcke sind auf den eigenen Mandanten begrenzt", kind: "db",
+      run: async (ctx) => {
+        const range = { p_from: "2026-12-01T00:00:00Z", p_to: "2026-12-02T00:00:00Z" };
+        const own = await supabase.rpc("list_private_calendar_appointments", { ...range, p_tenant_id: ctx.tenantId });
+        const foreign = await supabase.rpc("list_private_calendar_appointments", { ...range, p_tenant_id: crypto.randomUUID() });
+        return {
+          ok: !own.error && foreign.error?.code === "42501",
+          message: !own.error && foreign.error?.code === "42501"
+            ? "Der Kalender des eigenen Mandanten ist verfügbar; mandantenfremder Zugriff wird abgewiesen."
+            : "Die Mandantengrenze für private Zeitblöcke konnte nicht bestätigt werden.",
+        };
+      },
+    },
     {
       id: "birthday-congratulations-options", label: "Dashboard und Jour fixe teilen die Glückwunsch-Optionen", kind: "logic",
       run: async () => ({

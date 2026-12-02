@@ -771,7 +771,7 @@ Ausgeführt und bestanden:
 
 - `npm run test:law-proceedings:db`: PGlite mit den Migrationen `20261202360000_laws_catalog.sql`, `20261202460000_law_proceedings.sql`, `20261202470000_law_proceeding_list.sql` und `20261202480000_law_proceeding_targets.sql`; geprüft sind Mandanten-RLS (auch inaktive Mitgliedschaft und anon), verbotene Direktschreibpfade, zusammengesetzte Fremdschlüssel, Duplikate, ungültige Einordnungen, unbekannte Vorgänge, Revisionen, Verlauf, Archivierung, unveränderte PARLIS-Daten, eindeutige RPC-Signaturen und der zurückgerollte Server-Selbsttest. Für `law_proceeding_list` kommen Filter nach Wahlperiode und Beziehungstyp, Kennzahlen, Limitbegrenzung 1–50, Pagination, leere Folgeseiten, sichere Dokument-URLs, deduplizierte Unterzeichner sowie `42501` für fremde/unbekannte Gesetze und inaktive Mitgliedschaften hinzu. Für `law_proceeding_targets` sind gebündelte Bezüge mehrerer Vorgänge, Duplikatfreiheit, Gesetzeskopfdaten, archivierte Gesetze, leere Treffer, `22023` für ungültige Ziele/mehr als 200 Ziele, der Lookup-Index sowie die Mandantentrennung geprüft.
 - `npx vitest run src/features/knowledge src/features/selftest src/features/parlis`: 246 Tests in 51 Dateien, darunter die Law-Tests (Reiter-/URL-Regeln, Listen- und Ziel-RPC, Chronik, Panels, Gesetzesbezug-Block und Zuordnungsdialoge) sowie der PARLIS-Integrationstest für gebündelte Bezüge und die Aktion.
-- `node scripts/check-migration-history.mjs`: 76 Migrationen, keine Duplikate.
+- `node scripts/check-migration-history.mjs`: 77 Migrationen, keine Duplikate (nach dem Zusammenführen mit `20261202430000_private_calendar_appointments.sql`).
 - `npm run check:selftest-coverage`, `npm run check:feature-catalog`, `npm run audit:feature-catalog` und `npm run test:feature-catalog`: bestanden; die generierten Dateien wurden mit `npm run update:selftest-coverage` und `npm run update:feature-catalog` aktualisiert.
 - `npm run typecheck:selftest`, `npm run lint:knowledge`, gezieltes ESLint für die PARLIS-Dateien, `npm run check:tenant-scope`, `npm run check:supabase-rpc-types` und `npm run check:selftest-coverage`: bestanden. Der volle App-Typecheck (`tsconfig.app.json`) ist ohne Fehler.
 - `npm run typecheck:knowledge`: 6 vorbestehende Fehler in `useKnowledgeData.ts`, `useKnowledgeDocumentTopics.tsx` und `useTopics.tsx` (fehlendes `tenant_id`); keine Fehler in den geänderten Law-Dateien.
@@ -853,7 +853,7 @@ Damit ist die Regel dokumentiert und getestet: Grün ist ein Lauf nur, wenn alle
 - `npx tsc -p tsconfig.app.json --noEmit`: bestanden.
 - `npm run lint:knowledge`: bestanden.
 - `npm run check:tenant-scope`, `npm run check:supabase-rpc-types`, `npm run check:selftest-coverage`, `npm run check:feature-catalog`, `npm run audit:feature-catalog` und `npm run test:feature-catalog` (111 Tests): bestanden; die generierten Dateien wurden mit `npm run update:selftest-coverage` und `npm run update:feature-catalog` aktualisiert.
-- `node scripts/check-migration-history.mjs`: 76 Migrationen, keine Duplikate.
+- `node scripts/check-migration-history.mjs`: 77 Migrationen, keine Duplikate (nach dem Zusammenführen mit `20261202430000_private_calendar_appointments.sql`).
 - Browseraufruf der laufenden Vorschau: Anmeldeseite rendert; der Deep Link auf die Chronik einer Gesetzesakte wird ohne Sitzung nach `/auth?redirect=…` umgeleitet und bewahrt den vollständigen Pfad samt `reiter`/`chronik_art`. Dabei wurden nur die öffentliche Zugriffsschicht und die Weiterleitung geprüft, keine angemeldete Gesetzesakte.
 
 #### Nicht ausgeführte Prüfungen

@@ -1,17 +1,8 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
-import { requireServiceRole, forbiddenResponse } from "../_shared/security.ts";
+import { requireServiceRole, forbiddenResponse, withSafeHandler } from "../_shared/security.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
-
-serve(async (req: Request) => {
-  if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
-  }
-
+serve(withSafeHandler("social-planner-reminders", async (req: Request) => {
   if (!requireServiceRole(req)) return forbiddenResponse("Service role required");
 
   try {
@@ -93,13 +84,13 @@ serve(async (req: Request) => {
 
     return new Response(
       JSON.stringify({ success: true, sent, failed, total: items?.length || 0 }),
-      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      { status: 200, headers: { "Content-Type": "application/json" } },
     );
   } catch (error) {
     console.error("social-planner-reminders error:", error);
     return new Response(
       JSON.stringify({ error: "internal" }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      { status: 500, headers: { "Content-Type": "application/json" } },
     );
   }
-});
+}));

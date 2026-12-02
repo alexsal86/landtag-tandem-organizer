@@ -13,11 +13,6 @@ import {
   countSeededDefaults,
   type SeedReport,
 } from "../_shared/tenant-seed.ts";
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version',
-};
-
 class HttpError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -93,7 +88,7 @@ async function revokeMatrixCredentials(
     });
   } catch (error) {
     console.error('Matrix revocation failed:', error);
-    return { error: error instanceof Error ? error.message : String(error) };
+    return { error: 'Matrix-Abmeldung fehlgeschlagen' };
   }
 }
 
@@ -130,7 +125,7 @@ async function revokeLegacyMatrixCredentials(
     });
   } catch (error) {
     console.error('Legacy matrix revocation failed:', error);
-    return { error: error instanceof Error ? error.message : String(error) };
+    return { error: 'Matrix-Abmeldung fehlgeschlagen' };
   }
 }
 
@@ -165,10 +160,6 @@ async function logAdminAction(
 }
 
 serve(withSafeHandler("manage-tenant-user", async (req) => {
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
-  }
-
   try {
     const supabaseAdmin = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
@@ -279,7 +270,7 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
 
         console.log(`Found ${users.length} users`);
         return new Response(JSON.stringify({ success: true, users }), {
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          headers: { 'Content-Type': 'application/json' }
         });
       }
 
@@ -366,7 +357,7 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
             password
           }
         }), {
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          headers: { 'Content-Type': 'application/json' }
         });
       }
 
@@ -427,7 +418,7 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
         );
 
         return new Response(JSON.stringify({ success: true }), {
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          headers: { 'Content-Type': 'application/json' }
         });
       }
 
@@ -469,7 +460,7 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
         );
 
         return new Response(JSON.stringify({ success: true, matrixRevocation }), {
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          headers: { 'Content-Type': 'application/json' }
         });
       }
 
@@ -532,7 +523,7 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
         );
 
         return new Response(JSON.stringify({ success: true, matrixRevocation }), {
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          headers: { 'Content-Type': 'application/json' }
         });
       }
 
@@ -553,7 +544,7 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
           null,
         );
         return new Response(JSON.stringify({ success: true, dryRun, report }), {
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          headers: { 'Content-Type': 'application/json' }
         });
       }
 
@@ -620,7 +611,7 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
         );
 
         return new Response(JSON.stringify({ success: true }), {
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          headers: { 'Content-Type': 'application/json' }
         });
       }
 
@@ -822,7 +813,7 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
           adminPassword,
           adminEmail,
         }), {
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json' },
         });
       }
 
@@ -852,7 +843,7 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
         );
 
         return new Response(JSON.stringify({ success: true, report }), {
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json' },
         });
       }
 
@@ -866,7 +857,7 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
         }
         const health = await getTenantHealth(supabaseAdmin, tenantId);
         return new Response(JSON.stringify({ success: true, health }), {
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json' },
         });
       }
 
@@ -886,7 +877,7 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
       error: safeMessage,
     }), {
       status,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
     });
   }
 }));

@@ -2,11 +2,6 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.56.1";
 import { withSafeHandler } from "../_shared/security.ts";
 
-const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-automation-secret",
-};
-
 type Watcher = {
   id: string;
   dossier_id: string;
@@ -100,8 +95,6 @@ const matchesKeywords = (item: FeedItem, keywords: string[]) => {
 };
 
 serve(withSafeHandler("sync-dossier-external-sources", async (req) => {
-  if (req.method === "OPTIONS") return new Response(null, { headers: CORS_HEADERS });
-
   const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
   const automationSecret = Deno.env.get("AUTOMATION_CRON_SECRET") ?? "";
@@ -120,7 +113,7 @@ serve(withSafeHandler("sync-dossier-external-sources", async (req) => {
     if (!authed) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401,
-        headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json" },
       });
     }
 
@@ -135,7 +128,7 @@ serve(withSafeHandler("sync-dossier-external-sources", async (req) => {
     if (!tenantId || !allowed.has(tenantId)) {
       return new Response(JSON.stringify({ error: "Forbidden" }), {
         status: 403,
-        headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json" },
       });
     }
   }
@@ -232,5 +225,5 @@ serve(withSafeHandler("sync-dossier-external-sources", async (req) => {
     inserted,
     skipped,
     errors,
-  }), { headers: { ...CORS_HEADERS, "Content-Type": "application/json" } });
+  }), { headers: { "Content-Type": "application/json" } });
 }));

@@ -91,6 +91,20 @@ describe("validateWorkflowDefinition", () => {
     expect(result.issues.some((issue) => issue.code === "cycle")).toBe(true);
   });
 
+  it("rejects a dependency cycle even without onSuccess links", () => {
+    const workflow = baseWorkflow();
+    workflow.actions[0].onSuccessActionIds = [];
+    workflow.actions[0].dependsOnActionIds = ["action-2"];
+    workflow.actions[1].dependsOnActionIds = ["action-1"];
+
+    const result = validateWorkflowDefinition(workflow);
+
+    expect(result.valid).toBe(false);
+    expect(
+      result.issues.some((issue) => issue.code === "cycle" && issue.path === "actions"),
+    ).toBe(true);
+  });
+
   it("rejects unresolved action references", () => {
     const workflow = baseWorkflow();
     workflow.actions[0].dependsOnActionIds = ["missing-action"];

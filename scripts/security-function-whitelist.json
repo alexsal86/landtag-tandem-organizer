@@ -295,12 +295,6 @@
       "reason": "Legacy implementation; remediation tracked separately."
     },
     {
-      "functionName": "manage-tenant-user",
-      "rule": "wildcard-cors",
-      "reviewer": "@security-reviewer",
-      "reason": "Legacy implementation; remediation tracked separately."
-    },
-    {
       "functionName": "matrix-bot-handler",
       "rule": "wildcard-cors",
       "reviewer": "@security-reviewer",

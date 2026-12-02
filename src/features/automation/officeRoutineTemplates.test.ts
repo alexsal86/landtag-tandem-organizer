@@ -3,8 +3,8 @@ import { OFFICE_ROUTINE_TEMPLATES,officeRoutineDeadline,parseRoutineSteps,routin
 import { RULE_TEMPLATES } from '@/components/administration/automationRule/constants';
 import { unconfirmedOfficeRoutine } from '../../../supabase/functions/_shared/officeRoutinePlan';
 describe('Saisonale Büropakete',()=>{
- it('provides the five office workflows through the existing annual rule action',()=>{
-  expect(OFFICE_ROUTINE_TEMPLATES.map(t=>t.id)).toEqual(['annual-budget','annual-greetings','annual-summer-tour','annual-office-planning','annual-mandate-report']);
+ it('provides the eight office workflows through the existing annual rule action',()=>{
+  expect(OFFICE_ROUTINE_TEMPLATES.map(t=>t.id)).toEqual(['team-walk-talk','team-regional-snack','team-constituency-trip','annual-budget','annual-greetings','annual-summer-tour','annual-office-planning','annual-mandate-report']);
   for(const t of OFFICE_ROUTINE_TEMPLATES){
    const rule=RULE_TEMPLATES.find(rule=>rule.id===t.id)!;
    expect(rule.actions).toHaveLength(1);expect(rule.actions[0].type).toBe('run_annual_routine');

@@ -38,7 +38,9 @@ describe('protocol presentation',()=>{
  });
  it('retains decision status, deadlines, notes, appointments and task hierarchy',()=>{
   render(<><ProtocolDecisions decisions={decisions}/><ProtocolNotes notesWithResults={notes}/><ProtocolAppointments starredAppointments={appointments}/><ProtocolTasks parentTasks={tasks.filter(t=>!t.parent_task_id)} createdTasks={tasks} getAssignedUserNames={names}/></>);
-  for(const value of ['Entschieden','Frist: 20.11.2026','Vertretung bestätigt','Wird im Dezember getestet.','Ausschusssitzung','Antwort schreiben','Entwurf abstimmen','Franziska']) expect(screen.getByText(value)).toBeTruthy();
+  for(const value of ['Entschieden','Frist: 20.11.2026','Vertretung bestätigt','Wird im Dezember getestet.','Ausschusssitzung','Antwort schreiben','Entwurf abstimmen']) expect(screen.getByText(value)).toBeTruthy();
+  // Parent and child tasks name their assignee; the hierarchy shows both.
+  expect(screen.getAllByText('Franziska').length).toBeGreaterThan(0);
  });
  it('omits all optional sections when their data is empty',()=>{
   const {container}=render(<><ProtocolDecisions decisions={[]}/><ProtocolNotes notesWithResults={[]}/><ProtocolAppointments starredAppointments={[]}/><ProtocolTasks parentTasks={[]} createdTasks={[]} getAssignedUserNames={names}/></>);

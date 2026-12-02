@@ -6,10 +6,10 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Kennzahlen
 
-- Funktionen: **20** in **8** Unterbereichen
-- implementiert: **20**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
+- Funktionen: **21** in **8** Unterbereichen
+- implementiert: **21**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
 - ohne zugeordneten Test: **4**
-- ohne Dokumentationsverweis: **14**
+- ohne Dokumentationsverweis: **15**
 
 ## Funktionen
 
@@ -23,6 +23,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `appointments.jour-fixe` Jour-fixe-Agende und Systempunkte | Jour fixe | fachlich | implementiert | UI | Selbsttest |
 | `calendar.holidays` Feiertage synchronisieren | Kalender | automatisiert | implementiert | systemseitig | kein Test |
 | `calendar.guests` Gäste und Teilnehmende verwalten | Kalender | fachlich | implementiert | UI | teilweise |
+| `calendar.private-appointments` Private Termine und Zeitblöcke | Kalender | fachlich | implementiert | rollenabhängig | Selbsttest |
 | `calendar.create-appointment` Termin anlegen | Kalender | fachlich | implementiert | rollenabhängig | Selbsttest |
 | `calendar.edit-move` Termin bearbeiten und verschieben | Kalender | fachlich | implementiert | UI | teilweise |
 | `calendar.invitations` Termineinladungen und Kalendereinträge versenden | Kalender | integration | implementiert | UI | Unit-Test |
@@ -120,6 +121,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `appointment-briefing-lifecycle` | `approve` | Freigeben → Aufgabe erledigt | workflow | — |
 | `appointment-briefing-lifecycle` | `none` | „Kein Briefing“ setzt Status und löst Aufgabe | workflow | — |
 | `appointment-briefing-lifecycle` | `accept-with-briefing` | Zusage im Jour Fixe vergibt Briefing in einem Schritt | workflow | — |
+| `appointment-lifecycle` | `private-calendar-tenant-scope` | Private Zeitblöcke sind auf den eigenen Mandanten begrenzt | db | — |
 | `appointment-lifecycle` | `birthday-congratulations-options` | Dashboard und Jour fixe teilen die Glückwunsch-Optionen | logic | — |
 | `appointment-lifecycle` | `dashboard-occasions` | Geburtstage und ganztägige Termine getrennt darstellen | logic | — |
 | `appointment-lifecycle` | `invitation-uid-sequence` | Einladungen: stabile UID und fortlaufende SEQUENCE | logic | — |
@@ -393,6 +395,42 @@ Stellt Termine in Monats-, Wochen- und Tagesansicht dar, inklusive Quellen, Koll
 **Bekannte Einschränkungen**
 
 - Keine.
+
+**Offene Prüfpunkte**
+
+- Keine.
+
+### `calendar.private-appointments` — Private Termine und Zeitblöcke
+Abgeordnete können private Einzeltermine und Serien mit Titel, Ort und Beschreibung anlegen, bearbeiten und löschen. Für das Team sind nur „Privater Termin“ und der reservierte Zeitraum sichtbar. Die Kalenderfunktion liefert Details ausschließlich an den eigenen Abgeordnetenzugang. Serien werden in Berliner Ortszeit berechnet; Änderungen an einem Serientermin gelten für die gesamte Serie.
+
+- **Kategorie:** fachlich
+- **Implementierung:** implementiert
+- **Einbindung:** rollenabhängig
+- **Testabdeckung:** Selbsttest
+- **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
+- **Routen:** `/calendar`
+- **Frontend-Komponenten:** `src/features/calendar/components/CalendarView.tsx`, `src/features/calendar/components/PrivateAppointmentDialog.tsx`
+- **Services:** —
+- **Hooks:** `src/features/calendar/usePrivateCalendarAppointments.ts`
+- **Edge Functions:** —
+- **Datenbankfunktionen:** `list_private_calendar_appointments`, `save_private_calendar_appointment`, `delete_private_calendar_appointment`
+- **Tabellen:** —
+- **Abhängigkeiten:** —
+- **Selbsttests:** `appointment-lifecycle`
+- **Unit-Tests:** —
+- **Integrationstests:** —
+- **Browser-Tests:** —
+- **Dokumentation:** —
+
+**Nachweise im Quellcode**
+
+- supabase/migrations/20261202430000_private_calendar_appointments.sql
+- src/features/selftest/scenarios/appointment-lifecycle.ts
+
+**Bekannte Einschränkungen**
+
+- Der Selbsttest prüft die Mandantengrenze. Er beobachtet die Darstellung unter zwei verschiedenen Konten nicht.
 
 **Offene Prüfpunkte**
 

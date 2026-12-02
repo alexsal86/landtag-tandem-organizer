@@ -7,6 +7,8 @@ const ALLOWED_ORIGINS = [
   "https://alexsal86.github.io",
   "http://localhost:5173",
   "http://localhost:3000",
+  // Expo web dev server (`expo start --web`) used by apps/mobile.
+  "http://localhost:8081",
 ];
 
 /** Checks whether an origin matches the static list or known Lovable host patterns. */
@@ -130,6 +132,19 @@ export function requireServiceRole(req: Request): boolean {
   const token = authHeader.replace("Bearer ", "");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
   return token === serviceRoleKey && serviceRoleKey.length > 0;
+}
+
+// ─── Participant-Token Guard (public token endpoints) ─────────────────────────
+// Poll and RSVP endpoints are reachable without a user session; the
+// high-entropy per-participant token is their credential. Validate its shape
+// centrally so every public token endpoint rejects missing or short tokens
+// before it queries the database.
+export const PARTICIPANT_TOKEN_MIN_LENGTH = 8;
+
+export function isValidParticipantToken(token: unknown): token is string {
+  return (
+    typeof token === "string" && token.length >= PARTICIPANT_TOKEN_MIN_LENGTH
+  );
 }
 
 // ─── Shared-Secret Guard (Webhooks) ───────────────────────────────────────────

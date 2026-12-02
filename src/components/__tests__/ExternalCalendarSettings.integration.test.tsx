@@ -4,12 +4,7 @@ import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { ExternalCalendarSettings } from "@/features/calendar/components/ExternalCalendarSettings";
 import { mockSupabaseClient } from "@/test/mockSupabaseClient";
 
-const toastSuccess = vi.fn();
-const toastError = vi.fn();
-
-vi.mock("@/integrations/supabase/client", () => ({
-  supabase: mockSupabaseClient.supabase,
-}));
+const { toastSuccess, toastError } = vi.hoisted(() => ({ toastSuccess: vi.fn(), toastError: vi.fn() }));
 
 vi.mock("@/hooks/useAuth", () => ({
   useAuth: () => ({ user: { id: "user-1" } }),
@@ -19,10 +14,12 @@ vi.mock("@/hooks/useTenant", () => ({
   useTenant: () => ({ currentTenant: { id: "tenant-a" } }),
 }));
 
-vi.mock("sonner", () => ({
-  toast: {
+vi.mock("@/lib/notify", () => ({
+  notify: {
     success: toastSuccess,
     error: toastError,
+    warning: vi.fn(),
+    info: vi.fn(),
   },
 }));
 

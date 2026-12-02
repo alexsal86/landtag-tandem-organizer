@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ElementNode, TextNode, type EditorConfig, type LexicalNode, type NodeKey } from 'lexical';
+import { createEditor, ElementNode, TextNode, type EditorConfig, type LexicalNode, type NodeKey } from 'lexical';
 
 import { isElementNode } from '@/components/plugins/TrackChangesPlugin';
 
@@ -27,10 +27,19 @@ class DummyElementNode extends ElementNode {
 
 describe('isElementNode', () => {
   it('detects lexical element nodes and excludes text nodes', () => {
-    const element = new DummyElementNode();
-    const text = new TextNode('abc');
+    // Lexical 0.40 requires an active editor both for node construction and for
+    // `$isElementNode`, so the whole check runs inside one update.
+    const editor = createEditor({ namespace: 'track-changes-test' });
 
-    expect(isElementNode(element as LexicalNode)).toBe(true);
-    expect(isElementNode(text as LexicalNode)).toBe(false);
+    editor.update(
+      () => {
+        const element = new DummyElementNode();
+        const text = new TextNode('abc');
+
+        expect(isElementNode(element as LexicalNode)).toBe(true);
+        expect(isElementNode(text as LexicalNode)).toBe(false);
+      },
+      { discrete: true },
+    );
   });
 });

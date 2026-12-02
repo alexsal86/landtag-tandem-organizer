@@ -6,7 +6,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 
 ## Funktionen je Rolle
 
-### `abgeordneter` — 226 Funktionen
+### `abgeordneter` — 227 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -156,6 +156,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `integration.transcription` — Sprachaufnahme transkribieren
 - `integration.unsplash` — Bildsuche für Beiträge
 - `calendar.view` — Terminkalender anzeigen
+- `calendar.private-appointments` — Private Termine und Zeitblöcke
 - `calendar.create-appointment` — Termin anlegen
 - `calendar.edit-move` — Termin bearbeiten und verschieben
 - `calendar.guests` — Gäste und Teilnehmende verwalten
@@ -235,7 +236,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.law-proceedings` — Zuordnung parlamentarischer Vorgänge zu Gesetzen
 - `knowledge.law-chronicle` — Chronik der Gesetzesakte
 
-### `bueroleitung` — 271 Funktionen
+### `bueroleitung` — 272 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -415,6 +416,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `integration.transcription` — Sprachaufnahme transkribieren
 - `integration.unsplash` — Bildsuche für Beiträge
 - `calendar.view` — Terminkalender anzeigen
+- `calendar.private-appointments` — Private Termine und Zeitblöcke
 - `calendar.create-appointment` — Termin anlegen
 - `calendar.edit-move` — Termin bearbeiten und verschieben
 - `calendar.guests` — Gäste und Teilnehmende verwalten
@@ -509,7 +511,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.law-proceedings` — Zuordnung parlamentarischer Vorgänge zu Gesetzen
 - `knowledge.law-chronicle` — Chronik der Gesetzesakte
 
-### `mitarbeiter` — 232 Funktionen
+### `mitarbeiter` — 233 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -667,6 +669,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `integration.transcription` — Sprachaufnahme transkribieren
 - `integration.unsplash` — Bildsuche für Beiträge
 - `calendar.view` — Terminkalender anzeigen
+- `calendar.private-appointments` — Private Termine und Zeitblöcke
 - `calendar.create-appointment` — Termin anlegen
 - `calendar.edit-move` — Termin bearbeiten und verschieben
 - `calendar.guests` — Gäste und Teilnehmende verwalten
@@ -744,7 +747,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.law-proceedings` — Zuordnung parlamentarischer Vorgänge zu Gesetzen
 - `knowledge.law-chronicle` — Chronik der Gesetzesakte
 
-### `praktikant` — 55 Funktionen
+### `praktikant` — 56 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -792,6 +795,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `timetracking.entries` — Arbeitszeit erfassen
 - `timetracking.vacation` — Urlaub und Resturlaub
 - `calendar.view` — Terminkalender anzeigen
+- `calendar.private-appointments` — Private Termine und Zeitblöcke
 - `calendar.create-appointment` — Termin anlegen
 - `calendar.guests` — Gäste und Teilnehmende verwalten
 - `settings.personal-tabs` — Persönliche Einstellungen
@@ -1014,6 +1018,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `calendar.holidays` | `system` |
 | `calendar.invitations` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `calendar.polls` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
+| `calendar.private-appointments` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `calendar.reminders` | `system`, `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `calendar.view` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `casefiles.document-upload` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |

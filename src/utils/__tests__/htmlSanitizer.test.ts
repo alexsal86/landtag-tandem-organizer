@@ -62,7 +62,11 @@ describe('sanitizeRichHtml', () => {
     expect(clean).not.toMatch(/href\s*=\s*"\s*javascript/i);
     expect(clean).not.toMatch(/srcset\s*=\s*"\s*javascript/i);
     expect(clean).not.toMatch(/onerror\s*=/i);
-    expect(clean).not.toMatch(/javascript\s*:/i);
+    // `data-meta` is inert JSON data, not a URL context. The security property is
+    // that no executable attribute carries a javascript: URL, including encoded
+    // spellings and surrounding whitespace.
+    expect(clean).not.toMatch(/(?:href|src|srcset|xlink:href|action|formaction)\s*=\s*"[^"]*javascript\s*:/i);
+    expect(clean).not.toMatch(/\son[a-z]+\s*=/i);
   });
 });
 

@@ -20885,6 +20885,29 @@ export type Database = {
       }
     }
     Functions: {
+      delete_private_calendar_appointment: {
+        Args: { p_tenant_id: string; p_id: string }
+        Returns: undefined
+      }
+      list_private_calendar_appointments: {
+        Args: { p_tenant_id: string; p_from: string; p_to: string }
+        Returns: { start_time: string; end_time: string; all_day: boolean; owner_details: Json | null }[]
+      }
+      save_private_calendar_appointment: {
+        Args: {
+          p_tenant_id: string
+          p_id: string | null
+          p_title: string
+          p_description: string
+          p_location: string
+          p_starts_at: string
+          p_ends_at: string
+          p_all_day: boolean
+          p_frequency: string
+          p_repeat_until: string | null
+        }
+        Returns: string
+      }
       _briefing_task_event: {
         Args: { _task: string; _text: string }
         Returns: undefined

@@ -102,7 +102,7 @@ function getWeekStart(date: Date): Date {
   return new Date(d.setDate(diff));
 }
 
-function getDateRange(currentDate: Date, view: string): [Date, Date] {
+export function getDateRange(currentDate: Date, view: string): [Date, Date] {
   if (view === "month") {
     const start = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
     start.setHours(0, 0, 0, 0);

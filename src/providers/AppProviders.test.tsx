@@ -7,8 +7,14 @@ import { SunflowerThemeToggle } from "@/components/ui/sunflower-theme-toggle";
 import { Toaster } from "@/components/ui/sonner";
 
 // Isolate account/data providers; exercise the real app-level theme boundary.
-vi.mock("@/hooks/useAuth", () => ({ AuthProvider: ({ children }: PropsWithChildren) => children }));
-vi.mock("@/hooks/useTenant", () => ({ TenantProvider: ({ children }: PropsWithChildren) => children }));
+vi.mock("@/hooks/useAuth", () => ({
+  AuthProvider: ({ children }: PropsWithChildren) => children,
+  useAuth: () => ({ user: null, session: null, loading: false }),
+}));
+vi.mock("@/hooks/useTenant", () => ({
+  TenantProvider: ({ children }: PropsWithChildren) => children,
+  useTenant: () => ({ tenants: [], currentTenant: null, memberships: [], loading: false, switchTenant: vi.fn(), refreshTenants: vi.fn() }),
+}));
 vi.mock("@/hooks/useAppSettings", () => ({ AppSettingsProvider: ({ children }: PropsWithChildren) => children }));
 vi.mock("@/contexts/NotificationContext", () => ({ NotificationProvider: ({ children }: PropsWithChildren) => children }));
 vi.mock("@/features/quick-notes/useQuickNotesData", () => ({ QuickNotesRuntime: () => null }));
