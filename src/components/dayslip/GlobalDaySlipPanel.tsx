@@ -416,6 +416,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
 
               {showLineList && <DaySlipList
                 entries={listEntries}
+                html={ds.todayData.html}
                 filter={listFilter}
                 grouped={grouped}
                 readOnly={!canDropToDaySlip}

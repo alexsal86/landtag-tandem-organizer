@@ -61,7 +61,7 @@ export function DaySlipPanelHeader({
   return (
     <header className="shrink-0 border-b border-border/60 px-4 pb-1.5 pt-2">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="flex min-w-0 items-center gap-2.5 text-lg font-bold">
+        <h2 className="flex min-w-0 items-center gap-2.5 text-lg font-semibold">
           <NotebookText className="size-[18px] shrink-0" aria-hidden="true" />
           Tageszettel
         </h2>

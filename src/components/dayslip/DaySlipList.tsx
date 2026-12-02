@@ -1,3 +1,4 @@
+import { createElement, useMemo, type ReactNode } from "react";
 import { ArrowUpRight, Check, ChevronDown, List, ListTree, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DAY_SLIP_FILTERS, DAY_SLIP_GROUPS, matchesDaySlipFilter, type DaySlipFilter, type DaySlipListEntry } from "./daySlipListModel";
@@ -17,10 +18,10 @@ export function DaySlipListToolbar({ entries, filter, grouped, onFilter, onToggl
       <div role="group" aria-label="Tageszettel filtern" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
         {DAY_SLIP_FILTERS.map(([key, label]) => (
           <button key={key} type="button" aria-pressed={filter === key} onClick={() => onFilter(key)} className={cn(
-            "shrink-0 rounded-full border border-transparent px-1.5 py-1 text-xs whitespace-nowrap sm:px-2.5 text-muted-foreground hover:bg-muted",
-            filter === key && "border-border bg-muted font-semibold text-foreground",
+            "shrink-0 rounded-full border border-transparent px-1.5 py-1 text-xs whitespace-nowrap sm:px-2.5 text-muted-foreground hover:bg-[rgb(240,242,237)] dark:hover:text-slate-950",
+            filter === key && "border-border bg-[rgb(240,242,237)] font-semibold text-foreground dark:text-slate-950",
           )}>
-            {label} <span className="font-normal tabular-nums text-muted-foreground">{entries.filter(entry => matchesDaySlipFilter(entry, key)).length}</span>
+            {label} <span className="font-normal tabular-nums opacity-75">{entries.filter(entry => matchesDaySlipFilter(entry, key)).length}</span>
           </button>
         ))}
       </div>
@@ -34,24 +35,61 @@ export function DaySlipListToolbar({ entries, filter, grouped, onFilter, onToggl
   );
 }
 
-export function DaySlipList({ entries, filter, grouped, readOnly, onOpenLine, onToggleDone, onOpenSource }: {
+// Render the editor's inline text formats without carrying over stored DOM attributes.
+function renderLineContent(nodes: NodeListOf<ChildNode>): ReactNode {
+  return Array.from(nodes, (node, key) => {
+    if (node.nodeType === Node.TEXT_NODE) return node.textContent;
+    if (!(node instanceof HTMLElement)) return null;
+
+    switch (node.localName) {
+      case "br": return <br key={key} />;
+      case "b":
+      case "strong": return <strong key={key}>{renderLineContent(node.childNodes)}</strong>;
+      case "i":
+      case "em": return <em key={key}>{renderLineContent(node.childNodes)}</em>;
+      case "u":
+      case "s":
+      case "sub":
+      case "sup":
+      case "code":
+      case "mark":
+        return createElement(node.localName, { key }, renderLineContent(node.childNodes));
+      case "span": {
+        const { textDecoration, fontWeight, fontStyle } = node.style;
+        return <span key={key} style={{ textDecoration, fontWeight, fontStyle }}>{renderLineContent(node.childNodes)}</span>;
+      }
+      case "script":
+      case "style": return null;
+      default: return renderLineContent(node.childNodes);
+    }
+  });
+}
+
+export function DaySlipList({ entries, html, filter, grouped, readOnly, onOpenLine, onToggleDone, onOpenSource }: {
   entries: DaySlipListEntry[];
   filter: DaySlipFilter;
   grouped: boolean;
+  html: string;
   readOnly: boolean;
   onOpenLine: (id: string) => void;
   onToggleDone: (id: string) => void;
   onOpenSource: (source: DaySlipSource) => void;
 }) {
+  const contentById = useMemo(() => {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    return new Map(Array.from(doc.querySelectorAll<HTMLParagraphElement>("p[data-line-id]"), line => [
+      line.dataset.lineId, renderLineContent(line.childNodes),
+    ]));
+  }, [html]);
   const visible = entries.filter(entry => matchesDaySlipFilter(entry, filter));
   const renderEntries = (items: DaySlipListEntry[]) => (
-    <ul className="space-y-0.5">
+    <ul>
       {items.map(({ id, text, done, priority, source }) => (
-        <li key={id} className={cn("flex items-start gap-1 rounded px-2 py-1 text-sm", priority === "high" && "bg-priority-high/10", priority === "normal" && "bg-palette-amber/10")}>
-          {!readOnly && <button type="button" aria-label={`${done ? "Erneut öffnen" : "Abhaken"}: ${text}`} className="mt-0.5 grid size-4 shrink-0 place-items-center rounded border border-muted-foreground/60 text-primary" onClick={() => onToggleDone(id)}>
-            {done && <Check className="size-3" aria-hidden="true" />}
+        <li key={id} data-done={done} data-priority={priority} className="day-slip-item relative mb-1.5 flex items-start gap-1 pl-6">
+          {!readOnly && <button type="button" aria-label={`${done ? "Erneut öffnen" : "Abhaken"}: ${text}`} className="absolute left-1 top-1/2 grid size-4 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:bg-muted" onClick={() => onToggleDone(id)}>
+            {done ? <Check className="size-3" aria-hidden="true" /> : <span aria-hidden="true">–</span>}
           </button>}
-          <button type="button" className={cn("min-w-0 flex-1 text-left whitespace-pre-wrap [overflow-wrap:anywhere] hover:underline", done && "text-muted-foreground line-through")} onClick={() => onOpenLine(id)}>{text}</button>
+          <button type="button" className="min-w-0 flex-1 text-left whitespace-pre-wrap [overflow-wrap:anywhere]" onClick={() => onOpenLine(id)}>{contentById.get(id) ?? text}</button>
           {source && <button type="button" aria-label={`Original öffnen: ${text}`} className="shrink-0 rounded p-0.5 text-primary hover:bg-muted" onClick={() => onOpenSource(source)}><ArrowUpRight className="size-4" aria-hidden="true" /></button>}
         </li>
       ))}
@@ -59,7 +97,7 @@ export function DaySlipList({ entries, filter, grouped, readOnly, onOpenLine, on
   );
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-b border-border/60 px-3 py-1">
+    <div className="editor-input day-slip-list-content flex-1 overflow-y-auto overscroll-contain border-b border-border/60">
       {visible.length === 0 ? <p className="py-2 text-sm text-muted-foreground">Keine passenden Zeilen.</p> : grouped ? DAY_SLIP_GROUPS.map(([key, label]) => {
         const items = visible.filter(entry => entry.group === key);
         if (!items.length) return null;

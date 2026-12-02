@@ -53,13 +53,16 @@ function selectPanelOption(name: string) {
 describe("Tageszettel panel", () => {
   it("filtert Zeilen mit Zählern und klappt die Gruppen einzeln ein", async () => {
     db.tables.set("day_slips", [{ user_id: "user-a", tenant_id: "tenant", day_key: today, data: {
-      html: toParagraphHtml({ id: "hot", text: "!! Rückruf" }) + toParagraphHtml({ id: "more", text: "Lesen" }),
+      html: '<p data-line-id="hot">!! <strong>Rückruf</strong> <em>heute</em></p>' + toParagraphHtml({ id: "more", text: "Lesen" }),
       struckLineIds: ["more"],
       recurringInjected: true,
     } }]);
     render(view());
 
     expect(await screen.findByRole("button", { name: "Alle 2" })).toHaveAttribute("aria-pressed", "true");
+    const formattedLine = screen.getByRole("button", { name: "!! Rückruf heute" });
+    expect(formattedLine.querySelector("strong")).toHaveTextContent("Rückruf");
+    expect(formattedLine.querySelector("em")).toHaveTextContent("heute");
     const urgentGroup = screen.getByText("1 offen").closest("details")!;
     expect(urgentGroup).toHaveAttribute("open");
     fireEvent.click(urgentGroup.querySelector("summary")!);
