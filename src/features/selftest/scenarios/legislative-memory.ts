@@ -199,7 +199,17 @@ export const legislativeMemoryScenario: TestScenario = {
           message: failed.length === 0
             ? "Fremde Mandanten und Gesetze liefern keine Daten; direkte Inserts in Katalog und Zuordnungen sind gesperrt."
             : `Fehlgeschlagen: ${failed.join(", ")}`,
-          details: checks,
+          details: {
+            ...checks,
+            // Die tatsächlichen Codes der fremden Mandantenabfragen und direkten
+            // Schreibpfade bleiben am Prüfpunkt lesbar.
+            errors: {
+              foreignLaws: foreignLaws.error?.code,
+              foreignKnowledge: foreignKnowledge.error?.code,
+              directLaw: directLaw.error?.code,
+              directLink: directLink.error?.code,
+            },
+          },
         };
       },
     },

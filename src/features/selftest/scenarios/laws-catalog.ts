@@ -148,6 +148,9 @@ export const lawsCatalogScenario: TestScenario = {
             foreignEmpty,
             ownError: own.error?.code ?? null,
             foreignError: foreign.error?.code ?? null,
+            // Die tatsächlichen Codes bleiben am Prüfpunkt sichtbar, damit ein
+            // Restfehler ohne neuen Lauf benannt werden kann.
+            errors: { own: own.error?.code, foreign: foreign.error?.code },
           },
         };
       },

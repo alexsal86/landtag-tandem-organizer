@@ -41,9 +41,25 @@ it("führt Deep-Link-, Lebenszyklus- und Zugriffsgrenzen-Schritte aus", async ()
     trackStorage: vi.fn(),
   };
 
+  const results = new Map<string, unknown>();
   for (const step of legislativeMemoryScenario.steps) {
-    await expect(step.run(context), step.label).resolves.toMatchObject({ ok: true });
+    const result = await step.run(context);
+    expect(result, step.label).toMatchObject({ ok: true });
+    results.set(step.id, result);
   }
+
+  // Die Zugriffsgrenzen nennen die tatsächlichen Codes der fremden
+  // Mandantenabfragen und direkten Schreibpfade in details.errors.
+  expect(results.get("access-boundaries")).toMatchObject({
+    details: {
+      errors: {
+        foreignLaws: "42501",
+        foreignKnowledge: "42501",
+        directLaw: "42501",
+        directLink: "42501",
+      },
+    },
+  });
   expect(context.trackRecord).not.toHaveBeenCalled();
   expect(context.trackStorage).not.toHaveBeenCalled();
 });
