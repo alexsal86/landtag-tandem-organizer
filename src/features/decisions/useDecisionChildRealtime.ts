@@ -1,4 +1,4 @@
-import { useEffect, useId } from "react";
+import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
 /**
@@ -27,6 +27,72 @@ export function decisionChildRealtimeFilter(decisionIds: string[]): string | nul
   return `decision_id=in.(${ids.join(",")})`;
 }
 
+interface ListenerEntry {
+  onChange: () => void;
+  timer: ReturnType<typeof setTimeout> | null;
+}
+
+interface SubscriptionEntry {
+  references: number;
+  channel: ReturnType<typeof supabase.channel>;
+  listeners: Set<ListenerEntry>;
+}
+
+/**
+ * Ein Kanal pro Mandant und Filter, den sich alle Ansichten teilen. Ansichten mit
+ * denselben geladenen Entscheidungs-IDs (etwa Übersicht und Mein Arbeitsbereich)
+ * hören so auf einen einzigen Kanal; erst der letzte Abnehmer entfernt ihn.
+ */
+const subscriptions = new Map<string, SubscriptionEntry>();
+
+function scheduleListenerRefresh(listener: ListenerEntry) {
+  if (listener.timer) clearTimeout(listener.timer);
+  listener.timer = setTimeout(() => {
+    listener.timer = null;
+    listener.onChange();
+  }, REFRESH_DEBOUNCE_MS);
+}
+
+function notifyListeners(entry: SubscriptionEntry) {
+  for (const listener of entry.listeners) scheduleListenerRefresh(listener);
+}
+
+function acquireSubscription(tenantId: string, filter: string, listener: ListenerEntry): string {
+  const key = `${tenantId}|${filter}`;
+  const existing = subscriptions.get(key);
+  if (existing) {
+    existing.references += 1;
+    existing.listeners.add(listener);
+    return key;
+  }
+
+  const entry: SubscriptionEntry = {
+    references: 1,
+    channel: supabase.channel(`decision-children-${tenantId}-${crypto.randomUUID()}`),
+    listeners: new Set([listener]),
+  };
+  for (const table of DECISION_CHILD_TABLES) {
+    entry.channel = entry.channel.on(
+      "postgres_changes",
+      { event: "*", schema: "public", table, filter },
+      () => notifyListeners(entry),
+    );
+  }
+  entry.channel.subscribe();
+  subscriptions.set(key, entry);
+  return key;
+}
+
+function releaseSubscription(key: string, listener: ListenerEntry) {
+  const entry = subscriptions.get(key);
+  if (!entry) return;
+  entry.listeners.delete(listener);
+  entry.references -= 1;
+  if (entry.references > 0) return;
+  subscriptions.delete(key);
+  void supabase.removeChannel(entry.channel);
+}
+
 interface UseDecisionChildRealtimeOptions {
   tenantId?: string;
   decisionIds: string[];
@@ -42,6 +108,9 @@ interface UseDecisionChildRealtimeOptions {
  * diesen Kindtabellen aktualisieren die Entscheidungszeile nicht zuverlässig
  * (Anhänge und Teilnehmende gar nicht), die Änderung käme sonst stillschweigend
  * nie im Client an. Der Filter enthält deshalb genau die angezeigten IDs.
+ *
+ * Der Kanal wird mandanten- und filterweise mit Referenzzählung geteilt; jede
+ * Ansicht entprellt ihre eigene Aktualisierung weiterhin für sich.
  */
 export function useDecisionChildRealtime({
   tenantId,
@@ -49,31 +118,17 @@ export function useDecisionChildRealtime({
   enabled = true,
   onChange,
 }: UseDecisionChildRealtimeOptions): void {
-  const subscriptionId = useId();
   const filter = decisionChildRealtimeFilter(decisionIds);
 
   useEffect(() => {
     if (!enabled || !tenantId || !filter) return;
 
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const scheduleRefresh = () => {
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(onChange, REFRESH_DEBOUNCE_MS);
-    };
-
-    let channel = supabase.channel(`decision-children-${tenantId}-${subscriptionId}`);
-    for (const table of DECISION_CHILD_TABLES) {
-      channel = channel.on(
-        "postgres_changes",
-        { event: "*", schema: "public", table, filter },
-        scheduleRefresh,
-      );
-    }
-    channel.subscribe();
+    const listener: ListenerEntry = { onChange, timer: null };
+    const key = acquireSubscription(tenantId, filter, listener);
 
     return () => {
-      if (timer) clearTimeout(timer);
-      void supabase.removeChannel(channel);
+      if (listener.timer) clearTimeout(listener.timer);
+      releaseSubscription(key, listener);
     };
-  }, [enabled, filter, onChange, subscriptionId, tenantId]);
+  }, [enabled, filter, onChange, tenantId]);
 }
