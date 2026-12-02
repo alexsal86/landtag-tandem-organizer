@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useDaySlipPersistence, daySlipCacheKey } from "../hooks/useDaySlipPersistence";
 import { useDaySlipStore } from "../hooks/useDaySlipStore";
 import { createDaySlipOfflineStore } from "../offline/offlineStore";
+import { fakeIndexedDb } from "../offline/__tests__/fakeIndexedDb";
 import { shiftDayKey } from "../daySlipNavigation";
 import { extractLinesFromHtml, toDayKey, toParagraphHtml, STORAGE_KEY, type DaySlipDayData } from "../dayslipTypes";
 import type { createBackend } from "./backend";
@@ -63,6 +64,103 @@ describe("Tageszettel persistence", () => {
     await act(async () => { expect(await second.result.current.retrySave()).toBe(true); });
     expect(second.result.current.saveStatus).toBe("saved");
     expect(JSON.parse(localStorage.getItem(daySlipCacheKey("user-a", "tenant"))!).dirtyDays).toEqual([]);
+  });
+  it("persists the real base revision and starting state so an offline restart merges instead of overwriting a newer server revision", async () => {
+    db.tables.set("day_slips", [{ user_id: "user-a", tenant_id: "tenant", day_key: today(), data: day("start"), revision: 4 }]);
+    const first = renderHook(() => useDaySlipPersistence("user-a", "tenant"));
+    await waitFor(() => expect(first.result.current.ready).toBe(true));
+    db.failures.set("day_slips:upsert", { message: "offline" });
+    act(() => first.result.current.setStore({
+      [today()]: {
+        ...first.result.current.store[today()],
+        html: toParagraphHtml({ id: "line-1", text: "start" }) + toParagraphHtml({ id: "this-tab", text: "im Büro" }),
+        plainText: "start\nim Büro",
+      },
+    }));
+    await act(async () => { expect(await first.result.current.flush()).toBe(false); });
+
+    // Die tatsächliche Grundlage und der Ausgangsstand überleben den Neustart; nur den
+    // lokalen Inhalt zu merken, macht aus der fremden Revision später eine falsche Basis.
+    const cache = JSON.parse(localStorage.getItem(daySlipCacheKey("user-a", "tenant"))!) as {
+      revisions?: Record<string, number>;
+      queue?: Array<{ key: string; baseRevision?: number | null; baseData?: DaySlipDayData | null }>;
+    };
+    expect(cache.revisions?.[today()]).toBe(4);
+    expect(cache.queue?.[0]).toMatchObject({ key: today(), baseRevision: 4 });
+    expect(cache.queue?.[0]?.baseData?.plainText).toBe("start");
+    first.unmount();
+    // Den Aufräumversuch des Unmounts noch im Offline-Zustand scheitern lassen, damit er
+    // nicht mit dem gleichzeitig aktualisierten Serverstand konkurriert.
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+
+    // Ein anderes Gerät schreibt denselben Tag weiter, während dieser Tab offline war.
+    db.tables.set("day_slips", [{
+      user_id: "user-a", tenant_id: "tenant", day_key: today(), revision: 5,
+      data: {
+        ...day("start"),
+        html: toParagraphHtml({ id: "line-1", text: "start" }) + toParagraphHtml({ id: "other-device", text: "von unterwegs" }),
+        plainText: "start\nvon unterwegs",
+      },
+    }]);
+    db.failures.clear();
+    const second = renderHook(() => useDaySlipPersistence("user-a", "tenant"));
+    await waitFor(() => expect(second.result.current.ready).toBe(true));
+    await waitFor(() => expect(second.result.current.saveStatus).toBe("saved"), { timeout: 3000 });
+
+    const row = db.tables.get("day_slips")![0];
+    expect(row.revision).toBe(6);
+    const texts = extractLinesFromHtml((row.data as DaySlipDayData).html).map(line => line.text);
+    expect(texts).toEqual(expect.arrayContaining(["start", "im Büro", "von unterwegs"]));
+    // Die unveränderte Offline-Zeile wird nicht als veraltete Zweitfassung gespeichert.
+    expect(texts.filter(text => text === "start")).toHaveLength(1);
+  });
+  it("uses the persisted starting state so a local deletion survives a conflicting server edit after restart", async () => {
+    db.tables.set("day_slips", [{
+      user_id: "user-a", tenant_id: "tenant", day_key: today(), revision: 2,
+      data: {
+        ...day("A"),
+        html: toParagraphHtml({ id: "line-1", text: "A" }) + toParagraphHtml({ id: "line-2", text: "B" }),
+        plainText: "A\nB",
+      },
+    }]);
+    const first = renderHook(() => useDaySlipPersistence("user-a", "tenant"));
+    await waitFor(() => expect(first.result.current.ready).toBe(true));
+    db.failures.set("day_slips:upsert", { message: "offline" });
+    // Lokal wird die zweite Zeile gelöscht; der Ausgangsstand enthält sie noch.
+    act(() => first.result.current.setStore({
+      [today()]: {
+        ...first.result.current.store[today()],
+        html: toParagraphHtml({ id: "line-1", text: "A" }),
+        plainText: "A",
+      },
+    }));
+    await act(async () => { expect(await first.result.current.flush()).toBe(false); });
+    const cache = JSON.parse(localStorage.getItem(daySlipCacheKey("user-a", "tenant"))!) as {
+      queue?: Array<{ baseData?: DaySlipDayData | null }>;
+    };
+    expect(cache.queue?.[0]?.baseData?.plainText).toBe("A\nB");
+    first.unmount();
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+
+    // Das andere Gerät ändert nur die erste Zeile; die gelöschte zweite bleibt unverändert.
+    db.tables.set("day_slips", [{
+      user_id: "user-a", tenant_id: "tenant", day_key: today(), revision: 3,
+      data: {
+        ...day("A remote"),
+        html: toParagraphHtml({ id: "line-1", text: "A remote" }) + toParagraphHtml({ id: "line-2", text: "B" }),
+        plainText: "A remote\nB",
+      },
+    }]);
+    db.failures.clear();
+    const second = renderHook(() => useDaySlipPersistence("user-a", "tenant"));
+    await waitFor(() => expect(second.result.current.ready).toBe(true));
+    await waitFor(() => expect(second.result.current.saveStatus).toBe("saved"), { timeout: 3000 });
+
+    const row = db.tables.get("day_slips")![0];
+    expect(row.revision).toBe(4);
+    const texts = extractLinesFromHtml((row.data as DaySlipDayData).html).map(line => line.text);
+    // Die Löschung bleibt bestehen; die fremde Bearbeitung der anderen Zeile kommt an.
+    expect(texts).toEqual(["A remote"]);
   });
   it("saves edits made while a previous save is still in flight", async () => {
     const { result } = renderHook(() => useDaySlipPersistence("user-a", "tenant"));
@@ -287,6 +385,43 @@ describe("Tageszettel persistence", () => {
     db.failures.clear();
     await act(async () => { await result.current.retrySave(); });
     expect(result.current.saveError).toBeNull();
+  });
+  it("writes settings and base revisions to IndexedDB even when localStorage is full", async () => {
+    const { factory } = fakeIndexedDb();
+    vi.stubGlobal("indexedDB", factory);
+    db.tables.set("day_slips", [{ user_id: "user-a", tenant_id: "tenant", day_key: today(), data: day("remote"), revision: 4 }]);
+    db.failures.set("day_slips:upsert", { message: "offline" });
+    const cacheWrite = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    try {
+      const { result } = renderHook(() => useDaySlipPersistence("user-a", "tenant"));
+      await waitFor(() => expect(result.current.ready).toBe(true));
+      act(() => result.current.setStore({ [today()]: day("dauerhaft trotz Quota") }));
+      act(() => result.current.setSettings(prev => ({
+        ...prev,
+        recurringItems: [{ id: "r", text: "Trotz Quota", weekday: "all" }],
+      })));
+      await act(async () => { expect(await result.current.flush()).toBe(false); });
+
+      const offline = await createDaySlipOfflineStore(daySlipCacheKey("user-a", "tenant"), {
+        indexedDB: factory as never,
+        storage: null,
+      });
+      await waitFor(async () => {
+        const snapshot = await offline.read();
+        expect(snapshot?.store[today()]?.plainText).toBe("dauerhaft trotz Quota");
+        expect(snapshot?.settings.recurringItems[0]?.text).toBe("Trotz Quota");
+        expect(snapshot?.revisions?.[today()]).toBe(4);
+        expect(snapshot?.queue?.[0]).toMatchObject({ key: today(), baseRevision: 4 });
+      });
+      // Der Serverfehler bleibt sichtbar; die fehlende localStorage-Kopie allein
+      // verhindert weder Speicherversuch noch dauerhafte IndexedDB-Ablage.
+      expect(result.current.saveStatus).toBe("error");
+    } finally {
+      cacheWrite.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
   it("can still save to the server when the browser cache is full", async () => {
     const { result } = renderHook(() => useDaySlipPersistence("user-a", "tenant"));

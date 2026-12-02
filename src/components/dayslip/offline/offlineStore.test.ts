@@ -1,51 +1,32 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { clearDaySlipOfflineCopies, createDaySlipOfflineStore, type OfflineSnapshot } from "./offlineStore";
+import { fakeIndexedDb } from "./__tests__/fakeIndexedDb";
 
 const snapshot = (): OfflineSnapshot => ({
   store: { "2026-12-01": { html: "<p data-line-id=\"a\">Test</p>", plainText: "Test" } },
-  settings: { recurringItems: [], dayTemplates: [], weekdayTemplates: {}, weekPlan: null },
-  queue: [{ key: "2026-12-01", version: 2, enqueuedAt: 1, attempts: 1, lastError: "offline" }],
+  settings: {
+    recurringItems: [{ id: "r", text: "Postfach leeren", weekday: "all" }],
+    dayTemplates: [],
+    weekdayTemplates: {},
+    weekPlan: null,
+  },
+  queue: [{
+    key: "2026-12-01",
+    version: 2,
+    enqueuedAt: 1,
+    attempts: 1,
+    lastError: "offline",
+    baseRevision: 4,
+    baseData: { html: "<p data-line-id=\"a\">Ausgang</p>", plainText: "Ausgang" },
+  }],
+  revisions: { "2026-12-01": 4 },
   savedAt: 42,
 });
-
-/** Kleiner IndexedDB-Ersatz: nur die Aufrufe, die die Ablage tatsächlich nutzt. */
-function fakeIndexedDb() {
-  const data = new Map<string, Map<string, unknown>>();
-  const factory = {
-    open() {
-      const db = {
-        objectStoreNames: { contains: (name: string) => data.has(name) },
-        createObjectStore: (name: string) => { data.set(name, new Map()); },
-        transaction: (name: string) => ({
-          objectStore: () => {
-            const rows = data.get(name) ?? new Map<string, unknown>();
-            data.set(name, rows);
-            const done = (request: Record<string, unknown>) => queueMicrotask(() => (request.onsuccess as (() => void) | null)?.());
-            return {
-              put: (value: unknown, key: string) => { rows.set(key, structuredClone(value)); const request = { onsuccess: null, onerror: null }; done(request); return request; },
-              get: (key: string) => { const request: Record<string, unknown> = { onsuccess: null, onerror: null }; queueMicrotask(() => (request.onsuccess as ((event: { target: { result: unknown } }) => void) | null)?.({ target: { result: rows.get(key) } })); return request; },
-              delete: (key: string) => { rows.delete(key); const request = { onsuccess: null, onerror: null }; done(request); return request; },
-              getAllKeys: () => { const request: Record<string, unknown> = { onsuccess: null, onerror: null }; queueMicrotask(() => (request.onsuccess as ((event: { target: { result: string[] } }) => void) | null)?.({ target: { result: [...rows.keys()] } })); return request; },
-            };
-          },
-        }),
-        close: () => undefined,
-      };
-      const request: Record<string, unknown> = { onsuccess: null, onerror: null, onupgradeneeded: null, result: db };
-      queueMicrotask(() => {
-        if (!data.has("snapshots")) (request.onupgradeneeded as ((event: { target: { result: typeof db } }) => void) | null)?.({ target: { result: db } });
-        (request.onsuccess as ((event: { target: { result: typeof db } }) => void) | null)?.({ target: { result: db } });
-      });
-      return request;
-    },
-  };
-  return { factory, data };
-}
 
 beforeEach(() => localStorage.clear());
 
 describe("dauerhafte Tageszettel-Ablage", () => {
-  it("schreibt und liest den vollständigen Stand samt Warteschlange in IndexedDB", async () => {
+  it("schreibt und liest Zettel, Einstellungen, Revisionen und Basisstände aus IndexedDB", async () => {
     const { factory, data } = fakeIndexedDb();
     const store = await createDaySlipOfflineStore("user-a:tenant", { indexedDB: factory as never, storage: null });
 
@@ -57,6 +38,73 @@ describe("dauerhafte Tageszettel-Ablage", () => {
 
     await store.clear();
     expect(await store.read()).toBeNull();
+  });
+
+  it("löst erst auf, wenn die Transaktion abgeschlossen ist", async () => {
+    const { factory, holdCompletion, releaseCompletion } = fakeIndexedDb();
+    const store = await createDaySlipOfflineStore("user-a:tenant", { indexedDB: factory as never, storage: null });
+
+    holdCompletion();
+    const writing = store.write(snapshot());
+    await new Promise(resolve => setTimeout(resolve, 0));
+    let settled = false;
+    void writing.then(() => { settled = true; });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(settled).toBe(false);
+
+    releaseCompletion();
+    await expect(writing).resolves.toBeUndefined();
+    expect(await store.read()).toEqual(snapshot());
+  });
+
+  it("meldet Schreibfehler und behält den letzten erfolgreichen Stand", async () => {
+    const { factory, failNext } = fakeIndexedDb();
+    const store = await createDaySlipOfflineStore("user-a:tenant", { indexedDB: factory as never, storage: null });
+    await store.write(snapshot());
+
+    failNext("put", "Quota im IndexedDB");
+    await expect(store.write({ ...snapshot(), savedAt: 99 })).rejects.toThrow("Quota im IndexedDB");
+    expect((await store.read())?.savedAt).toBe(42);
+  });
+
+  it("meldet Löschfehler, statt eine vollständige Bereinigung vorzutäuschen", async () => {
+    const { factory, failNext } = fakeIndexedDb();
+    const store = await createDaySlipOfflineStore("user-a:tenant", { indexedDB: factory as never, storage: null });
+    await store.write(snapshot());
+
+    failNext("delete", "Löschen blockiert");
+    await expect(store.clear()).rejects.toThrow("Löschen blockiert");
+    expect(await store.read()).toEqual(snapshot());
+  });
+
+  it("reinigt IndexedDB auch dann, wenn die localStorage-Rückfallebene nicht löschen kann", async () => {
+    const { factory } = fakeIndexedDb();
+    const own = await createDaySlipOfflineStore("day-slip-v2:user-a:tenant", { indexedDB: factory as never, storage: null });
+    await own.write(snapshot());
+    const blockedStorage = {
+      length: 1,
+      key: () => "day-slip-offline-v1:day-slip-v2:user-a:tenant",
+      getItem: () => null,
+      setItem: () => undefined,
+      removeItem: () => { throw new Error("localStorage blockiert"); },
+      clear: () => undefined,
+    } as Storage;
+
+    await expect(clearDaySlipOfflineCopies("user-a", { indexedDB: factory as never, storage: blockedStorage }))
+      .rejects.toThrow("localStorage blockiert");
+    // Der Fehler wird gemeldet, aber die tiefere Ablage wurde trotzdem bereinigt.
+    expect(await own.read()).toBeNull();
+  });
+
+  it("meldet auch Fehler beim Löschen der Kontokopien", async () => {
+    const { factory, failNext } = fakeIndexedDb();
+    const own = await createDaySlipOfflineStore("day-slip-v2:user-a:tenant", { indexedDB: factory as never, storage: null });
+    await own.write(snapshot());
+
+    failNext("delete", "Kontokopie blockiert");
+    await expect(clearDaySlipOfflineCopies("user-a", { indexedDB: factory as never, storage: null }))
+      .rejects.toThrow("Kontokopie blockiert");
+    expect((await own.read())?.savedAt).toBe(42);
   });
 
   it("fällt auf localStorage zurück, wenn IndexedDB fehlt", async () => {

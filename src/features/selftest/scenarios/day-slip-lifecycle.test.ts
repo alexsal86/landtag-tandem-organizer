@@ -15,7 +15,8 @@ it("führt die Tageszettel-Regeln im Selbsttest als reine Logik aus", async () =
   const steps = daySlipLifecycleScenario.steps.filter((step) => step.kind === "logic");
   expect(steps.length).toBeGreaterThanOrEqual(5);
   for (const step of steps) {
-    expect((await step.run(ctx)).ok).toBe(true);
+    const result = await step.run(ctx);
+    expect(result.ok, `${step.id}: ${result.message}`).toBe(true);
   }
   expect(daySlipLifecycleScenario.steps.some((step) => step.kind !== "logic")).toBe(true);
 });

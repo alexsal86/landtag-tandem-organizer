@@ -190,6 +190,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `day-slip-lifecycle` | `foreign-tenant-blocked` | Schreiben in einen fremden Mandanten wird serverseitig verweigert | db | — |
 | `day-slip-lifecycle` | `tenant-scoped-ids` | Export-Schlüssel und lokaler Cache sind am Mandanten getrennt | logic | — |
 | `day-slip-lifecycle` | `merge-parallel-edits` | Parallele Änderungen werden über die Zeilen-IDs zusammengeführt | logic | — |
+| `day-slip-lifecycle` | `merge-three-way` | Dreiseitige Zusammenführung: Löschung, Formatierung, Reihenfolge, Wiedereröffnung und Metadaten | logic | — |
 | `day-slip-lifecycle` | `template-flag-persisted` | Vorlagenentscheidung bleibt nach Speichern und Neuladen erhalten | db | — |
 | `day-slip-lifecycle` | `link-state-reconcile` | Verknüpfte Zeilen folgen Erledigung, Wiedereröffnung, Frist und Löschung | logic | — |
 | `day-slip-lifecycle` | `start-injection-once` | Vorlage, Wochenplan und Routinen entscheiden einmal pro Tag | logic | — |
@@ -460,7 +461,7 @@ Keine Prüfungen deklariert.
 1. Speichern und erneutes Laden
 2. Fremder Mandant wird beim Speichern abgewiesen
 3. Export-Ziele und lokaler Cache sind je Mandant getrennt
-4. Parallele Bearbeitung wird zeilenweise zusammengeführt
+4. Parallele Bearbeitung wird dreiseitig über stabile Zeilen-IDs zusammengeführt (Löschung, Formatierung, Reihenfolge, Wiedereröffnung, Metadaten)
 5. Zustandsabgleich verknüpfter Zeilen (erledigt, wieder geöffnet, Frist, gelöscht)
 6. Link-Erhalt bei Übernahme
 7. Keine doppelte Übernahme

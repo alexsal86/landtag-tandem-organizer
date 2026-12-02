@@ -8,6 +8,8 @@
  * dieselbe Reihenfolge und dieselben Zusagen prüfen.
  */
 
+import type { DaySlipDayData } from "../dayslipTypes";
+
 export type PendingWrite = {
   /** Tagesschlüssel (YYYY-MM-DD). */
   key: string;
@@ -18,7 +20,33 @@ export type PendingWrite = {
   /** Fehlgeschlagene Übertragungsversuche. */
   attempts: number;
   lastError?: string;
+  /**
+   * Server-Revision, auf der die ungespeicherte Änderung aufsetzt. `null` heißt
+   * "beim Beginn der Änderung existierte keine Serverzeile"; `undefined` heißt
+   * "Grundlage unbekannt" (Altbestand) und darf nie als aktuelle Revision gelten.
+   */
+  baseRevision?: number | null;
+  /** Stand vor der ersten ungespeicherten Änderung, für die dreiseitige Zusammenführung. */
+  baseData?: DaySlipDayData | null;
 };
+
+/**
+ * Erzwingt einen Serverkonflikt, wenn die Grundlage nicht bekannt ist. Der Server
+ * vergleicht nur auf Gleichheit; eine Revision, die es nicht geben kann, lässt ihn
+ * den aktuellen Stand zurückgeben, statt veralteten Inhalt ungeprüft zu übernehmen.
+ */
+export const UNKNOWN_BASE_REVISION = -1;
+
+/**
+ * Die Revision, gegen die tatsächlich geschrieben werden darf: die persistierte
+ * Grundlage der ungespeicherten Änderung, sonst der zuletzt bestätigte Stand.
+ * Ist beides unbekannt, wird bewusst kein Schreibvorgang auf der aktuellen
+ * Serverrevision zugelassen.
+ */
+export function writeBaseRevision(write: PendingWrite | undefined): number | null {
+  if (!write) return UNKNOWN_BASE_REVISION;
+  return write.baseRevision === undefined ? UNKNOWN_BASE_REVISION : write.baseRevision;
+}
 
 /**
  * Nimmt eine Fassung auf. Eine bereits wartende Zeile desselben Tages bleibt an
