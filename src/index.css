@@ -1291,3 +1291,47 @@ html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast].toast-large 
     transition: none;
   }
 }
+
+/* The floating day slip grows from its launcher at the bottom right. */
+.dayslip-surface-open,
+.dayslip-surface-close {
+  transform-origin: bottom right;
+  animation: dayslip-open 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.dayslip-surface-close {
+  pointer-events: none;
+  animation: dayslip-close 220ms ease-in both;
+}
+.dayslip-trigger-hidden {
+  opacity: 0;
+  transform: scale(0.35);
+}
+@keyframes dayslip-open {
+  from { opacity: 0; transform: translateY(3rem) scale(0.12); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes dayslip-close {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(3rem) scale(0.12); }
+}
+@media (min-width: 1024px) {
+  .dayslip-surface-open { animation-name: dayslip-desktop-open; }
+  .dayslip-surface-close { animation-name: dayslip-desktop-close; }
+  @keyframes dayslip-desktop-open {
+    from { opacity: 0; transform: translate(-1.75rem, 2.75rem) scale(0.08); }
+    to { opacity: 1; transform: translate(0, 0) scale(1); }
+  }
+  @keyframes dayslip-desktop-close {
+    from { opacity: 1; transform: translate(0, 0) scale(1); }
+    to { opacity: 0; transform: translate(-1.75rem, 2.75rem) scale(0.08); }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dayslip-surface-open,
+  .dayslip-surface-close {
+    animation: none;
+    transform: none;
+    transition: none;
+  }
+  .dayslip-surface-close { opacity: 0; }
+}

@@ -303,7 +303,8 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
             // Ohne Andockplatz schwebt der Zettel über dem Inhalt und startet dort
             // schmaler, damit mehr vom Inhalt sichtbar bleibt.
             !docked && (layout?.desktop && !layout.canDock ? "lg:w-[min(24rem,calc(100vw-3rem))]" : "lg:w-[min(35rem,calc(100vw-3rem))]"),
-            closing ? "translate-y-3 opacity-0" : "translate-y-0 opacity-100",
+            !docked && (closing ? "dayslip-surface-close" : "dayslip-surface-open"),
+            docked && closing && "opacity-0",
           )}
           onDragOver={(event) => event.preventDefault()}
           onDrop={dragDrop.handleDrop}

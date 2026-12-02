@@ -33,9 +33,9 @@ export function DaySlipPanelTrigger({
   if (docked && open) return null;
   const accepting = isDragging && canDrop;
   return (
-    <button type="button" className={cn(
-      open && "max-lg:hidden",
-      "fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full border shadow-lg backdrop-blur transition-[transform,background-color,box-shadow] duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+    <button type="button" tabIndex={open ? -1 : undefined} aria-hidden={open || undefined} className={cn(
+      open && "dayslip-trigger-hidden pointer-events-none",
+      "fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full border shadow-lg backdrop-blur transition-[transform,opacity,background-color,box-shadow] duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
       accepting
         ? "border-palette-green bg-palette-green text-white ring-4 ring-palette-green/30 scale-110"
         : "border-border/70 bg-background/90 hover:bg-muted",

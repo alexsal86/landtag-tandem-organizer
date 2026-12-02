@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ArrowLeft, ChevronLeft, ChevronRight, Ellipsis, NotebookText, Search, X } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Ellipsis, ClipboardPen, Search, X } from "lucide-react";
 import { Anchor as PopoverAnchor } from "@radix-ui/react-popover";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
@@ -66,7 +66,7 @@ export function DaySlipPanelHeader({
     <header className="shrink-0 border-b border-border/60 px-4 pb-1.5 pt-2">
       <div className="flex items-center justify-between gap-2">
         <h2 className="flex min-w-0 items-center gap-2.5 text-lg font-semibold">
-          <NotebookText className="size-[18px] shrink-0" aria-hidden="true" />
+          <ClipboardPen className="size-[18px] shrink-0" aria-hidden="true" />
           Tageszettel
         </h2>
         <div className="flex items-center gap-0.5">
