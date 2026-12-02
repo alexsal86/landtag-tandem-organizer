@@ -1389,7 +1389,7 @@ export const quickNoteLifecycleScenario: TestScenario = {
         const { data, error } = await supabase.rpc("quick_note_share_notification_selftest", { p_tenant: ctx.tenantId });
         if (error) return { ok: false, message: describeError(error) };
         const result = data as { ok?: boolean; skipped?: string; message?: string; delivered?: number } | null;
-        if (result?.skipped) return { ok: true, message: result.skipped };
+        if (result?.skipped) return { ok: true, skipped: result.skipped, message: result.skipped };
         const ok = result?.ok === true;
         return {
           ok,

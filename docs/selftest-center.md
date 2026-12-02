@@ -8,6 +8,7 @@ Das bestehende Center unter `/selftest` bleibt der Einstieg für interaktive Pr�
 - Szenarien laufen nacheinander. Ein fehlgeschlagenes Szenario verhindert die übrigen nicht. Abhängige Schritte innerhalb eines Szenarios werden übersprungen.
 - „Nach diesem Schritt stoppen“ wartet die laufende Operation ab und räumt anschließend auf. Es gibt keinen scheinbaren Timeout, nach dem noch unkontrolliert Schreiboperationen weiterlaufen.
 - Fehlende Anmeldung, Mitgliedschaft oder notwendige Rolle ergibt „Voraussetzung fehlt“, niemals „Bestanden“.
+- Meldet ein Server-Selbsttest eine fehlende Voraussetzung als `skipped`, wird der Schritt als übersprungen geführt und der gesamte Lauf als `blocked` („Voraussetzung fehlt“) gewertet. Ein solcher Lauf gilt nicht als vollständig bestanden, auch wenn andere Schritte erfolgreich waren; grün ist nur ein Lauf, in dem alle Schritte `ok` sind und das Aufräumen gelingt.
 - Demo-Daten werden nur bei vollständig erfolgreichem Lauf behalten. Fehlerhafte oder abgebrochene Demos werden aufgeräumt.
 - Berichte enthalten Lauf-ID, Benutzer/Büro, Ursprung, optional `VITE_COMMIT_SHA`, Einzelprüfungen, Soll/Ist-Details und Aufräumergebnis. Sie sind pro Benutzer und Büro im Browser gespeichert und als JSON exportierbar. Zusätzlich bleibt der gemeinsame serverseitige Verlauf im Büro mit Vergleich zum vorherigen Lauf erhalten. Die lokale Historie hält die IDs für Wiederherstellung und Cleanup bereit.
 

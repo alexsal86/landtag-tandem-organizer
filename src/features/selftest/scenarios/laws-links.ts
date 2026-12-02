@@ -21,8 +21,15 @@ export const lawsLinksScenario: TestScenario = {
   id: "laws-links",
   title: "Gesetzeszuordnungen",
   description:
-    "Prüft die mandantenbezogene Zuordnung von Wissenseinträgen zu Gesetzen und Normen über die echten RPCs: Anlage mit serverseitiger Identität, getrimmte Normangabe, Duplikatsperre auch bei NULL-Werten, Revisionskonflikte, Änderung und Entfernen samt Verlauf. Dazu kommen die Eingabeprüfung des Gesetzesbezug-Dialogs, die begrenzte Wissensliste je Gesetz, die Lesetrennung nach Mandant und die gesperrten direkten Schreibpfade.",
-  touches: ["knowledge_law_links", "knowledge_questions", "knowledge_question_events", "laws"],
+    "Prüft die mandantenbezogene Zuordnung von Wissenseinträgen zu Gesetzen und Normen über die echten RPCs: Anlage mit serverseitiger Identität, getrimmte Normangabe, Duplikatsperre auch bei NULL-Werten, Revisionskonflikte, Änderung und Entfernen samt Verlauf – auch an unbeantworteten aktiven Fragen. Dazu kommen die Übernahme und Deduplizierung beim Zusammenführen, die nachvollziehbare Ablösung der Quellzuordnungen, das Wiederherstellen ohne Wissensverlust, das atomare Zuordnungslimit, die Eingabeprüfung des Gesetzesbezug-Dialogs, die begrenzte Wissensliste je Gesetz, die Lesetrennung nach Mandant und die gesperrten direkten Schreibpfade.",
+  touches: [
+    "knowledge_law_links",
+    "knowledge_questions",
+    "knowledge_question_events",
+    "knowledge_question_topics",
+    "laws",
+    "topics",
+  ],
   features: ["knowledge", "legislation", "permissions"],
   checks: [
     "knowledge_law_link_create prüft knowledge.write, die erwartete Frage-Revision und die Mandantenzugehörigkeit von Frage und Gesetz",
@@ -37,15 +44,23 @@ export const lawsLinksScenario: TestScenario = {
     "Die Gesetzesdetailansicht filtert serverseitig nach Allgemeinem Bezug, einzelner Norm und Wissensstatus; die Kennzahlen unterscheiden fachlich geprüfte Antworten von einem hinterlegten Rechtsstand",
     "Der Gesetzesbezug-Dialog verlangt ein Gesetz, prüft die Normangabe und übernimmt den Rechtsstand nur als bewusst eingegebenes Kalenderdatum",
     "Die Gesetzesdetailansicht legt eine neue Wissensfrage und ihren Gesetzesbezug atomar an; Zuständigkeit und knowledge.write werden serverseitig geprüft",
-    "Bestehendes beantwortetes Wissen wird atomar zugeordnet; identische Norm-/Rechtsstand-Kombinationen und nicht sichtbare Einträge werden übersprungen",
+    "Ein Gesetzesfilter in der Wissensliste liefert jeden Eintrag nur einmal, auch bei mehreren Normen desselben Gesetzes, und hält Kennzahlen und Pagination konsistent",
+    "Bestehendes aktives Wissen – auch unbeantwortet – wird atomar zugeordnet; identische Norm-/Rechtsstand-Kombinationen und nicht sichtbare Einträge werden übersprungen",
+    "Unbeantwortete aktive Fragen erhalten, ändern und entfernen Gesetzesbezüge über dieselben revisionsgeprüften RPCs; answer_revision und Prüfstatus bleiben unverändert",
+    "Beim Zusammenführen werden fehlende Gesetzesbezüge auf die Zielfrage kopiert und identische Kombinationen dedupliziert; die Quellzeilen bleiben mit superseded_at und Zielverweis nachvollziehbar",
+    "Beim Wiederherstellen werden die Zuordnungen der Quelle reaktiviert; nur unveränderte, vom Zusammenführen erzeugte Kopien auf einer aktiven Zielfrage entfallen, bearbeitete Kopien bleiben erhalten",
+    "Archivierung erhält alle Zuordnungen und sperrt nur neue Änderungen; das Wiederherstellen bringt sie unverändert zurück",
+    "Mehr als 100 aktive Zuordnungen je Wissenseintrag werden in der Datenbank abgewiesen; ein Zusammenführen über dem Limit bricht vollständig ab",
+    "Die Wissensliste filtert nach einem Gesetz, kombiniert Themen, Status und Zuständigkeit, durchsucht Gesetzestitel, Abkürzungen und Paragraphen und gewichtet Treffer im Wissensinhalt höher als reine Gesetzestreffer",
   ],
   limitations: [
     "Der Server-Selbsttest läuft in einer Untertransaktion und rollt alle Prüfdaten zurück; es bleiben keine Zuordnungen zurück.",
     "Mandantenübergreifende Schreibversuche, RLS und die zusammengesetzten Fremdschlüssel werden im separaten PGlite-Datenbanktest geprüft.",
     "Gleichzeitige Schreibvorgänge und ein echter Browserpfad werden nicht geprüft; die Dialogregeln laufen als Logic-Schritt.",
-    "Das Zusammenführen von Fragen verschiebt bestehende Zuordnungen in diesem Auftrag nicht.",
+    "Das Zuordnungslimit von 100 Bezügen je Wissenseintrag wird im Server-Selbsttest nicht ausgeschöpft; der atomare Abbruch wird im separaten PGlite-Datenbanktest geprüft.",
     "Die Aggregatprüfung mit einer nur für die Büroleitung sichtbaren Privatfrage liegt im separaten PGlite-Datenbanktest.",
     "Die Gesetzesdetailansicht ist eine eigene Route; ein vollständiger Browser-Klicktest wird nicht ausgeführt. Der Selftest prüft die reinen Filter- und URL-Regeln sowie die Datenzugriffe.",
+    "Die Wissensliste mit Gesetzesfilter wird zusätzlich im separaten PGlite-Datenbanktest gegen RLS, private Fragen, unscharfe Suche und doppelte Bezüge geprüft.",
     "Die Sammelzuordnung verarbeitet höchstens 50 ausgewählte Einträge pro Aufruf; die Oberfläche begrenzt die Auswahl entsprechend.",
   ],
   writes: [
@@ -53,7 +68,8 @@ export const lawsLinksScenario: TestScenario = {
       table: "knowledge_law_links",
       columns: [
         "tenant_id", "law_id", "question_id", "provision_reference",
-        "legal_as_of", "created_by", "created_at",
+        "legal_as_of", "created_by", "created_at", "superseded_at",
+        "superseded_by_link_id", "transferred_from_link_id",
       ],
     },
     {
@@ -61,8 +77,25 @@ export const lawsLinksScenario: TestScenario = {
       columns: [
         "tenant_id", "title", "description", "assigned_to", "created_by",
         "updated_by", "revision", "metadata_revision", "metadata_event",
-        "metadata_note", "updated_at",
+        "metadata_note", "updated_at", "answer_revision", "review_status",
+        "archived_at", "archive_reason", "archived_by", "merged_into",
+        "answer_text", "answer_short", "answered_by", "answered_at",
       ],
+    },
+    {
+      table: "laws",
+      columns: [
+        "tenant_id", "title", "short_title", "jurisdiction", "official_url",
+        "description", "created_by", "updated_by",
+      ],
+    },
+    {
+      table: "topics",
+      columns: ["tenant_id", "label"],
+    },
+    {
+      table: "knowledge_question_topics",
+      columns: ["tenant_id", "question_id", "topic_id"],
     },
     {
       table: "knowledge_question_events",
@@ -181,8 +214,46 @@ export const lawsLinksScenario: TestScenario = {
           : null;
         return {
           ok: result?.ok === true,
+          skipped: result?.skipped,
           message: result?.ok === true
             ? result.skipped ?? "Frage und Gesetzesbezug entstehen atomar; bestehende Zuordnungen werden gesammelt angelegt und Duplikate übersprungen."
+            : result?.message ?? "Der Server-Selbsttest liefert kein Ergebnis.",
+          details: result?.checks,
+        };
+      },
+    },
+    {
+      id: "law-filter",
+      label: "Wissensliste nach Gesetz filtern, durchsuchen und zählen",
+      kind: "db",
+      critical: true,
+      run: async ctx => {
+        const callSelftest = (supabase.rpc as unknown as (
+          fn: string,
+          args?: Record<string, unknown>,
+        ) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>).bind(supabase);
+        const response = await callSelftest("knowledge_qa_law_filter_selftest", {
+          p_tenant: ctx.tenantId,
+        });
+        if (response.error) {
+          return {
+            ok: false,
+            message: response.error.message ?? response.error.code ?? "Server-Selbsttest nicht ausführbar",
+          };
+        }
+        const result = response.data && typeof response.data === "object" && !Array.isArray(response.data)
+          ? response.data as {
+              ok?: boolean;
+              skipped?: string;
+              message?: string;
+              checks?: Record<string, boolean>;
+            }
+          : null;
+        return {
+          ok: result?.ok === true,
+          skipped: result?.skipped,
+          message: result?.ok === true
+            ? result.skipped ?? "Gesetzesfilter, kombinierte Filter, Kennzahlen, Suche und Rangfolge sind geprüft; die Daten wurden zurückgerollt."
             : result?.message ?? "Der Server-Selbsttest liefert kein Ergebnis.",
           details: result?.checks,
         };
@@ -218,10 +289,53 @@ export const lawsLinksScenario: TestScenario = {
           : null;
         return {
           ok: result?.ok === true,
+          skipped: result?.skipped,
           message: result?.ok === true
             ? result.skipped ?? "Anlegen, Duplikate, Normänderung, Revision, Entfernen und Verlauf sind geprüft; die Daten wurden zurückgerollt."
             : result?.message ?? "Der Server-Selbsttest liefert kein Ergebnis.",
           details: result?.checks,
+        };
+      },
+    },
+    {
+      id: "link-merge-restore",
+      label: "Offene Fragen, Zusammenführen, Wiederherstellen und Limit prüfen",
+      kind: "db",
+      critical: true,
+      run: async ctx => {
+        const callSelftest = (supabase.rpc as unknown as (
+          fn: string,
+          args?: Record<string, unknown>,
+        ) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>).bind(supabase);
+        const response = await callSelftest("knowledge_law_links_lifecycle_selftest", {
+          p_tenant: ctx.tenantId,
+        });
+        if (response.error) {
+          return {
+            ok: false,
+            message: response.error.message ?? response.error.code ?? "Server-Selbsttest nicht ausführbar",
+          };
+        }
+        const result = response.data && typeof response.data === "object" && !Array.isArray(response.data)
+          ? response.data as {
+              ok?: boolean;
+              skipped?: string;
+              message?: string;
+              mode?: string;
+              checks?: Record<string, boolean>;
+              unverified?: string[];
+            }
+          : null;
+        return {
+          ok: result?.ok === true,
+          skipped: result?.skipped,
+          message: result?.ok === true
+            ? result.skipped ?? "Offene Fragen tragen Bezüge; Zusammenführen übernimmt und dedupliziert, der Verlauf bleibt nachvollziehbar, Wiederherstellen verliert kein Wissen und Archivierung erhält die Bezüge; alle Prüfdaten wurden zurückgerollt."
+            : result?.message ?? "Der Server-Selbsttest liefert kein Ergebnis.",
+          details: {
+            checks: result?.checks,
+            unverified: result?.unverified,
+          },
         };
       },
     },

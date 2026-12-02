@@ -76,6 +76,29 @@ describe("Selbsttest-Runner", () => {
     expect(config.onUpdate.mock.calls.some(([s]) => s.records.some(r => r.id === "created") && s.steps[0].status === "running")).toBe(true);
     expect(config.onUpdate.mock.calls[0][0].cleanup.status).toBe("pending");
   });
+  it("wertet übersprungene Prüfungen nicht als bestandene Geschäftsprozesse", async () => {
+    const next = vi.fn(ok.run);
+    const result = await runScenario(scenario([
+      { id: "skip", label: "Ohne Prüfdaten", run: async () => ({ ok: true, skipped: "Keine Daten vorhanden", message: "übersprungen" }) },
+      { ...ok, id: "next", run: next },
+    ]), options());
+    expect(result.steps[0].status).toBe("skipped");
+    expect(result.steps[1].status).toBe("skipped");
+    expect(result.status).toBe("blocked");
+    expect(result.message).toContain("nicht als vollständig bestanden");
+    expect(next).not.toHaveBeenCalled();
+  });
+  it("blockiert den Gesamtstatus auch bei einem übersprungenen nichtkritischen Schritt", async () => {
+    const next = vi.fn(ok.run);
+    const result = await runScenario(scenario([
+      { id: "skip", label: "Optional", critical: false, run: async () => ({ ok: true, skipped: "Keine Daten", message: "" }) },
+      { ...ok, id: "next", run: next },
+    ]), options());
+    expect(result.steps[0].status).toBe("skipped");
+    expect(result.steps[1].status).toBe("ok");
+    expect(next).toHaveBeenCalled();
+    expect(result.status).toBe("blocked");
+  });
   it("ignoriert den fehlgeschlagenen nichtkritischen Schritt nicht im Gesamtergebnis", async () => {
     const next = vi.fn(ok.run);
     const result = await runScenario(scenario([{ ...ok, id: "fail", critical: false, run: async () => ({ ok: false, message: "Fehler" }) }, { ...ok, run: next }]), options());

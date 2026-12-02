@@ -2508,6 +2508,7 @@
       "scenarioIds": [],
       "scenarios": [
         "knowledge-lifecycle",
+        "law-proceedings",
         "laws-catalog",
         "laws-links",
         "legislative-memory"
@@ -2515,6 +2516,7 @@
       "tables": [
         "knowledge_law_links",
         "knowledge_questions",
+        "law_proceedings",
         "laws"
       ],
       "workflows": [
@@ -2605,6 +2607,86 @@
           ]
         },
         {
+          "scenario": "law-proceedings",
+          "title": "Vorgangszuordnungen zu Gesetzen",
+          "description": "Prüft die mandantenbezogene Zuordnung parlamentarischer PARLIS-Vorgänge zu Gesetzen über die echten RPCs: fachliche Beziehungstypen, getrimmte Angaben, Duplikatsperre je Gesetz/Vorgang/Einordnung, Revisionskonflikte, Änderung und Entfernen samt append-only-Verlauf, zusammengesetzte Fremdschlüssel, Archivierung ohne Verknüpfungsverlust sowie unveränderte PARLIS-Originaldaten. Dazu kommen Reiter- und Filterregeln der Gesetzesakte, die filterbare Vorgangsliste mit PARLIS-Kopfdaten, die gebündelten Gesetzesbezüge an der PARLIS-Liste samt Zuordnung mehrerer Gesetze, die chronologische Gesetzesakte aus öffentlichen Vorgängen und internem Wissen sowie die Lesetrennung nach Mandant.",
+          "checks": [
+            "Die fachlichen Beziehungstypen Gesetzentwurf, Änderungsantrag, Parlamentarische Anfrage, Antrag, Stellungnahme, Umsetzung und Evaluation sowie Sonstiger Bezug sind vollständig und eindeutig",
+            "Unbekannte Beziehungstypen und ungetrimmte PARLIS-IDs werden abgewiesen; die Vorgangs-ID wird nie normalisiert",
+            "law_proceeding_link_create prüft knowledge.write, den Mandanten des Gesetzes und die Existenz des Vorgangs in der angegebenen Wahlperiode",
+            "Ein Vorgang wird je Gesetz und Beziehungstyp nur einmal zugeordnet; unterschiedliche Einordnungen bleiben möglich",
+            "Normbezug und Notiz werden getrimmt und serverseitig in der Länge begrenzt",
+            "law_proceeding_link_update und law_proceeding_link_remove prüfen die erwartete Revision und liefern bei Abweichung PT409",
+            "Anlegen, Ändern und Entfernen schreiben einen append-only-Verlauf mit Akteur, Revision und Snapshot",
+            "Zusammengesetzte Fremdschlüssel halten Mandant und Gesetz sowie Wahlperiode und Vorgang konsistent",
+            "Archivierte Gesetze behalten alle Vorgangszuordnungen; neue Zuordnungen sind gesperrt, bestehende bleiben bearbeitbar",
+            "PARLIS-Originaldaten werden weder kopiert noch verändert und bleiben für authenticated schreibgeschützt",
+            "Direkte INSERT-, UPDATE- und DELETE-Rechte auf law_proceedings und law_proceeding_events sind für authenticated entzogen",
+            "law_proceeding_list liefert nur Einträge des eigenen Büros, filtert nach Wahlperiode und Beziehungstyp und begrenzt die Seitengröße auf 1 bis 50",
+            "Die Liste liefert unveränderte PARLIS-Kopfdaten, nur Landtag-Dokument-URLs und die Gesamtzahlen für Pagination und Filter",
+            "Reiter und Filter der Gesetzesakte werden aus der URL gelesen; ungültige Werte werden verworfen und die Vorgänge erst beim Öffnen des Reiters geladen",
+            "Die Zuordnung erfolgt ausschließlich durch eine ausdrückliche Auswahl im Dialog; es gibt keine automatische Zuordnung oder Übernahme von Regierungsantworten",
+            "law_proceeding_targets liefert die Bezüge aller sichtbaren Vorgänge eines Blocks in einem Aufruf, nur für den eigenen Mandanten, mit höchstens 200 Zielen",
+            "Die PARLIS-Liste zeigt vorhandene Gesetzesbezüge kompakt und verlinkt in die gefilterte Gesetzesakte; die Aktion ordnet ein oder mehrere Gesetze mit gemeinsamer Einordnung zu",
+            "Der Reiter Chronik führt öffentliche PARLIS-Vorgänge, interne Wissenseinträge und ausgewählte Wissensereignisse aus den bestehenden Daten zusammen, ohne eine eigene Timeline-Tabelle anzulegen",
+            "Chronikeinträge werden absteigend nach Ereignis- bzw. Dokumentationsdatum sortiert und nach Jahren gruppiert; Wahlperioden erscheinen nur aus expliziten PARLIS-Angaben und werden für internes Wissen nicht erfunden",
+            "Ereignis-, Wissensstand-, Rechtsstand- und Erfassungsdatum bleiben getrennt; ein später erfasster historischer Sachverhalt wird nicht nach seinem Erfassungsdatum einsortiert",
+            "Die Chronik filtert serverseitig nach Informationsart, Zeitraum und Paragraphenbezug, begrenzt die Seitengröße auf 1 bis 50 und prüft die Leseberechtigung des Mandanten",
+            "Öffentliche Dokumente und internes Wissen sind in der Oberfläche über Badge, Farbe und Quellenlink eindeutig unterscheidbar; Originaldokumente und Wissenseinträge sind direkt verlinkt"
+          ],
+          "tables": [
+            "law_proceedings",
+            "law_proceeding_events",
+            "laws",
+            "parlis_proceedings",
+            "knowledge_questions",
+            "knowledge_law_links",
+            "knowledge_question_events"
+          ],
+          "features": [
+            "knowledge.law-chronicle",
+            "knowledge.law-proceedings"
+          ],
+          "steps": [
+            {
+              "id": "relation-rules",
+              "label": "Beziehungstypen, Eingabeprüfung und RPC-Nutzlast"
+            },
+            {
+              "id": "law-detail-tabs",
+              "label": "Reiter, URL-Filter und Zuordnungsrückmeldung"
+            },
+            {
+              "id": "parlis-law-assign",
+              "label": "Gebündelte Gesetzesbezüge und Zuordnung aus PARLIS"
+            },
+            {
+              "id": "chronology-rules",
+              "label": "Chronik: Gruppierung, Datumsarten und Filterregeln"
+            },
+            {
+              "id": "chronology-read",
+              "label": "Chronik lesen, filtern und Mandantengrenze prüfen"
+            },
+            {
+              "id": "proceedings-lifecycle",
+              "label": "Zuordnen, ändern, entfernen, archivieren und Verlauf prüfen"
+            },
+            {
+              "id": "tenant-read-scope",
+              "label": "Lesen bleibt auf das eigene Büro begrenzt; direkte Schreibpfade sind gesperrt"
+            },
+            {
+              "id": "proceeding-targets",
+              "label": "Gebündelte Gesetzesbezüge für PARLIS-Vorgänge lesen"
+            },
+            {
+              "id": "proceeding-read",
+              "label": "Filterbare Vorgangsliste über law_proceeding_list lesen"
+            }
+          ]
+        },
+        {
           "scenario": "laws-catalog",
           "title": "Gesetzeskatalog",
           "description": "Prüft den mandantenbezogenen Gesetzeskatalog über die echten RPCs: Anlage mit serverseitiger Identität, bereinigte Felder und URL-Prüfung, Duplikatsperre je Büro, Revisionskonflikte, Archivierung und Wiederherstellung samt Kollisionsschutz. Dazu kommen die Geltungsbereiche und Eingabeprüfung des Gesetzesdialogs, die begrenzte Katalogliste, die Lesetrennung nach Mandant und die gesperrten direkten Schreibpfade.",
@@ -2647,7 +2729,7 @@
         {
           "scenario": "laws-links",
           "title": "Gesetzeszuordnungen",
-          "description": "Prüft die mandantenbezogene Zuordnung von Wissenseinträgen zu Gesetzen und Normen über die echten RPCs: Anlage mit serverseitiger Identität, getrimmte Normangabe, Duplikatsperre auch bei NULL-Werten, Revisionskonflikte, Änderung und Entfernen samt Verlauf. Dazu kommen die Eingabeprüfung des Gesetzesbezug-Dialogs, die begrenzte Wissensliste je Gesetz, die Lesetrennung nach Mandant und die gesperrten direkten Schreibpfade.",
+          "description": "Prüft die mandantenbezogene Zuordnung von Wissenseinträgen zu Gesetzen und Normen über die echten RPCs: Anlage mit serverseitiger Identität, getrimmte Normangabe, Duplikatsperre auch bei NULL-Werten, Revisionskonflikte, Änderung und Entfernen samt Verlauf – auch an unbeantworteten aktiven Fragen. Dazu kommen die Übernahme und Deduplizierung beim Zusammenführen, die nachvollziehbare Ablösung der Quellzuordnungen, das Wiederherstellen ohne Wissensverlust, das atomare Zuordnungslimit, die Eingabeprüfung des Gesetzesbezug-Dialogs, die begrenzte Wissensliste je Gesetz, die Lesetrennung nach Mandant und die gesperrten direkten Schreibpfade.",
           "checks": [
             "knowledge_law_link_create prüft knowledge.write, die erwartete Frage-Revision und die Mandantenzugehörigkeit von Frage und Gesetz",
             "Die Normangabe wird getrimmt; identische Zuordnungen werden auch bei NULL-Werten abgewiesen (23505)",
@@ -2661,17 +2743,27 @@
             "Die Gesetzesdetailansicht filtert serverseitig nach Allgemeinem Bezug, einzelner Norm und Wissensstatus; die Kennzahlen unterscheiden fachlich geprüfte Antworten von einem hinterlegten Rechtsstand",
             "Der Gesetzesbezug-Dialog verlangt ein Gesetz, prüft die Normangabe und übernimmt den Rechtsstand nur als bewusst eingegebenes Kalenderdatum",
             "Die Gesetzesdetailansicht legt eine neue Wissensfrage und ihren Gesetzesbezug atomar an; Zuständigkeit und knowledge.write werden serverseitig geprüft",
-            "Bestehendes beantwortetes Wissen wird atomar zugeordnet; identische Norm-/Rechtsstand-Kombinationen und nicht sichtbare Einträge werden übersprungen"
+            "Ein Gesetzesfilter in der Wissensliste liefert jeden Eintrag nur einmal, auch bei mehreren Normen desselben Gesetzes, und hält Kennzahlen und Pagination konsistent",
+            "Bestehendes aktives Wissen – auch unbeantwortet – wird atomar zugeordnet; identische Norm-/Rechtsstand-Kombinationen und nicht sichtbare Einträge werden übersprungen",
+            "Unbeantwortete aktive Fragen erhalten, ändern und entfernen Gesetzesbezüge über dieselben revisionsgeprüften RPCs; answer_revision und Prüfstatus bleiben unverändert",
+            "Beim Zusammenführen werden fehlende Gesetzesbezüge auf die Zielfrage kopiert und identische Kombinationen dedupliziert; die Quellzeilen bleiben mit superseded_at und Zielverweis nachvollziehbar",
+            "Beim Wiederherstellen werden die Zuordnungen der Quelle reaktiviert; nur unveränderte, vom Zusammenführen erzeugte Kopien auf einer aktiven Zielfrage entfallen, bearbeitete Kopien bleiben erhalten",
+            "Archivierung erhält alle Zuordnungen und sperrt nur neue Änderungen; das Wiederherstellen bringt sie unverändert zurück",
+            "Mehr als 100 aktive Zuordnungen je Wissenseintrag werden in der Datenbank abgewiesen; ein Zusammenführen über dem Limit bricht vollständig ab",
+            "Die Wissensliste filtert nach einem Gesetz, kombiniert Themen, Status und Zuständigkeit, durchsucht Gesetzestitel, Abkürzungen und Paragraphen und gewichtet Treffer im Wissensinhalt höher als reine Gesetzestreffer"
           ],
           "tables": [
             "knowledge_law_links",
             "knowledge_questions",
             "knowledge_question_events",
-            "laws"
+            "knowledge_question_topics",
+            "laws",
+            "topics"
           ],
           "features": [
             "knowledge.ask",
-            "knowledge.law-links"
+            "knowledge.law-links",
+            "knowledge.search"
           ],
           "steps": [
             {
@@ -2691,8 +2783,16 @@
               "label": "Atomare Frage mit Gesetz und Sammelzuordnung prüfen"
             },
             {
+              "id": "law-filter",
+              "label": "Wissensliste nach Gesetz filtern, durchsuchen und zählen"
+            },
+            {
               "id": "link-lifecycle",
               "label": "Zuordnungen anlegen, ändern, entfernen und Verlauf prüfen"
+            },
+            {
+              "id": "link-merge-restore",
+              "label": "Offene Fragen, Zusammenführen, Wiederherstellen und Limit prüfen"
             },
             {
               "id": "law-knowledge-read",
@@ -2711,14 +2811,14 @@
           "checks": [
             "Gesetz wird über laws_create angelegt, getrimmt und mit Sitzungsidentität gespeichert",
             "laws_list findet das angelegte Gesetz über Kurzbezeichnung und Suche",
-            "Bestehendes beantwortetes Wissen wird mit Paragraph und Rechtsstand atomar zugeordnet",
+            "Bestehendes Wissen – beantwortet oder offen – wird mit Paragraph und Rechtsstand atomar zugeordnet",
             "Die Gesetzesakte zeigt den Wissenseintrag samt Normverweis und konsistenten Zählern",
             "Eine Wissensfrage wird direkt aus der Gesetzesakte atomar und offen mit Gesetzesbezug angelegt",
             "Dasselbe Wissen wird einem zweiten Gesetz zugeordnet und in beiden Akten angezeigt",
             "Die Antwort wird im ursprünglichen Wissensmodul bearbeitet; Revision und Verlauf bleiben erhalten",
             "Die Gesetzesakte liest die aktualisierte Kurzantwort und Frage-Revision",
             "Eine Zuordnung wird entfernt; die andere bleibt erhalten und der frühere Stand bleibt im Verlauf",
-            "Doppelte Zuordnungen, offene Fragen und archivierte Gesetze werden abgewiesen",
+            "Doppelte Zuordnungen und archivierte Gesetze werden abgewiesen; offene Fragen erhalten Bezüge ohne Antwortrevision",
             "Gesetz wird archiviert und mit erhaltener Zuordnung wiederhergestellt",
             "Fremde Gesetze, fremde Mandanten und direkte Tabellenschreibzugriffe werden abgewiesen"
           ],

@@ -520,6 +520,8 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `field_permissions` | kontakte, verwaltung |
 | `gdpr_requests` | kontakte, verwaltung |
 | `knowledge_question_topics` | organisation, wissen |
+| `law_proceedings` | vorgaenge, wissen |
+| `laws` | vorgaenge, wissen |
 | `leave_requests` | entscheidungen, mitarbeit |
 | `letter_collaborators` | dokumente, verwaltung |
 | `map_layers` | kontakte, wahl |
@@ -531,6 +533,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `notification_delivery_health` | entscheidungen, verwaltung |
 | `parlis_ministry_lines` | organisation, vorgaenge |
 | `parlis_ministry_topics` | organisation, vorgaenge |
+| `parlis_proceedings` | vorgaenge, wissen |
 | `party_associations` | kontakte, wahl |
 | `poll_participants` | termine, veranstaltungen |
 | `poll_time_slots` | termine, veranstaltungen |

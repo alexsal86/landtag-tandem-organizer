@@ -1042,7 +1042,7 @@ export const caseItemLifecycleScenario: TestScenario = {
         if (error) return { ok: false, message: describeError(error) };
         const result = data as { ok: boolean; skipped?: string; delivered?: number; message?: string };
         if (!result?.ok) return { ok: false, message: result?.message ?? "Selbsttest fehlgeschlagen" };
-        return { ok: true, message: result.skipped ?? `${result.delivered ?? 0} Meldung(en) im Mandanten des Vorgangs zugestellt.` };
+        return { ok: true, skipped: result.skipped, message: result.skipped ?? `${result.delivered ?? 0} Meldung(en) im Mandanten des Vorgangs zugestellt.` };
       }),
     },
     {
@@ -1255,7 +1255,7 @@ export const caseItemLifecycleScenario: TestScenario = {
         if (error) return { ok: false, message: describeError(error) };
         const result = data as { ok?: boolean; skipped?: string; message?: string; checks?: Record<string, unknown> } | null;
         if (!result) return { ok: false, message: "Kein Ergebnis vom Zugriffstest." };
-        if (result.skipped) return { ok: true, message: result.skipped, details: result };
+        if (result.skipped) return { ok: true, skipped: result.skipped, message: result.skipped, details: result };
         if (result.ok) {
           return { ok: true, message: "Zugriffs- und Schreibregeln greifen für eine zweite Person.", details: result };
         }

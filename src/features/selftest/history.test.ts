@@ -56,6 +56,21 @@ describe("toHistoryPayload", () => {
     expect(p.steps[0].detailsTruncated).toBe(true);
   });
 
+  it("keeps a skipped step and a blocked run from looking like a passed process", () => {
+    const p = toHistoryPayload({
+      ...runState(undefined),
+      status: "blocked",
+      steps: [
+        { step: { id: "skip", label: "Ohne Prüfdaten", run: async () => ({ ok: true }) }, status: "skipped", message: "Keine Daten" },
+        { step: { id: "ok", label: "OK", run: async () => ({ ok: true }) }, status: "ok" },
+      ],
+    });
+    expect(p.status).toBe("blocked");
+    expect(p.steps.map((step) => step.status)).toEqual(["skipped", "ok"]);
+    expect(p.failed_steps).toBe(0);
+    expect(p.total_steps).toBe(2);
+  });
+
   it("does not try to store details for steps that never produced any", () => {
     const p = toHistoryPayload({ ...runState(undefined), status: "ok" });
     expect(p.steps[0].details).toBeUndefined();

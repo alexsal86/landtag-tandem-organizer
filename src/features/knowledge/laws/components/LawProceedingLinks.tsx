@@ -1,0 +1,109 @@
+import { Link } from "react-router-dom";
+import { Landmark, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  lawProceedingRelationLabel,
+  lawProceedingTargetLawPath,
+} from "../proceedings";
+import type { LawProceedingTargetLink } from "../proceedings";
+import styles from "./LawProceedingLinks.module.css";
+
+export function LawProceedingLinks({
+  proceedingTitle,
+  links,
+  isPending,
+  isError,
+  canWrite,
+  onAssign,
+  onRetry,
+}: {
+  proceedingTitle: string;
+  links: readonly LawProceedingTargetLink[];
+  isPending: boolean;
+  isError: boolean;
+  canWrite: boolean;
+  onAssign: () => void;
+  onRetry: () => void;
+}) {
+  return (
+    <section
+      className={styles.links}
+      aria-label={`Gesetzesbezüge zu ${proceedingTitle}`}
+    >
+      <div className={styles.header}>
+        <h4 className={styles.heading}>Gesetzesbezüge</h4>
+        {canWrite && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className={styles.assign}
+            aria-label={`Gesetz zuordnen: ${proceedingTitle}`}
+            onClick={onAssign}
+          >
+            <Plus aria-hidden="true" className="h-3.5 w-3.5" />
+            Gesetz zuordnen
+          </Button>
+        )}
+      </div>
+
+      {isError ? (
+        <p className={styles.state} role="alert">
+          Gesetzesbezüge konnten nicht geladen werden.{" "}
+          <button type="button" className={styles.retry} onClick={onRetry}>
+            Erneut laden
+          </button>
+        </p>
+      ) : isPending && links.length === 0 ? (
+        <p className={styles.state} role="status">
+          Gesetzesbezüge werden geladen …
+        </p>
+      ) : links.length === 0 ? (
+        <p className={styles.state}>Noch kein Gesetzesbezug.</p>
+      ) : (
+        <ul className={styles.list}>
+          {links.map((link) => {
+            const label = link.law.short_title || link.law.title;
+            return (
+              <li className={styles.row} key={link.id}>
+                <Link
+                  className={styles.item}
+                  to={lawProceedingTargetLawPath(link)}
+                  title={`${label} in der Gesetzesakte öffnen`}
+                >
+                  <Landmark
+                    aria-hidden="true"
+                    className={styles.icon}
+                    size={13}
+                  />
+                  <span className={styles.law}>{label}</span>
+                  <span className={styles.relation}>
+                    {lawProceedingRelationLabel(link.relation_type)}
+                  </span>
+                  {link.law.archived_at && (
+                    <span className={styles.archived}>archiviert</span>
+                  )}
+                </Link>
+                {(link.provision_reference || link.note) && (
+                  <p className={styles.meta}>
+                    {link.provision_reference && (
+                      <span className={styles.provision}>
+                        {link.provision_reference}
+                      </span>
+                    )}
+                    {link.provision_reference && link.note && " · "}
+                    {link.note && (
+                      <span className={styles.note} title={link.note}>
+                        {link.note}
+                      </span>
+                    )}
+                  </p>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}

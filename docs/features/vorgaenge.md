@@ -55,7 +55,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Datenbanktabellen
 
-`appointments`, `audit_log_entries`, `case_file_appointments`, `case_file_contacts`, `case_file_documents`, `case_file_letters`, `case_file_notes`, `case_file_participants`, `case_file_processing_statuses`, `case_file_status_history`, `case_file_tasks`, `case_file_timeline`, `case_file_topics`, `case_file_types`, `case_files`, `case_item_categories`, `case_item_escalation_suggestions`, `case_item_handover_log`, `case_item_interactions`, `case_item_participants`, `case_item_timeline`, `case_item_topics`, `case_items`, `documents`, `election_history_mandates`, `letters`, `ministry_history_changes`, `ministry_history_entries`, `ministry_history_lines`, `ministry_history_links`, `notification_types`, `notifications`, `parlis_deputy_mandates`, `parlis_ministry_assignments`, `parlis_ministry_lines`, `parlis_ministry_suggestions`, `parlis_ministry_topics`, `parlis_proceedings`, `task_decisions`, `tasks`, `topic_module_settings`, `topics`
+`appointments`, `audit_log_entries`, `case_file_appointments`, `case_file_contacts`, `case_file_documents`, `case_file_letters`, `case_file_notes`, `case_file_participants`, `case_file_processing_statuses`, `case_file_status_history`, `case_file_tasks`, `case_file_timeline`, `case_file_topics`, `case_file_types`, `case_files`, `case_item_categories`, `case_item_escalation_suggestions`, `case_item_handover_log`, `case_item_interactions`, `case_item_participants`, `case_item_timeline`, `case_item_topics`, `case_items`, `documents`, `election_history_mandates`, `law_proceedings`, `laws`, `letters`, `ministry_history_changes`, `ministry_history_entries`, `ministry_history_lines`, `ministry_history_links`, `notification_types`, `notifications`, `parlis_deputy_mandates`, `parlis_ministry_assignments`, `parlis_ministry_lines`, `parlis_ministry_suggestions`, `parlis_ministry_topics`, `parlis_proceedings`, `task_decisions`, `tasks`, `topic_module_settings`, `topics`
 
 ## Selbsttest-Szenarien
 
@@ -1082,7 +1082,7 @@ Zeigt für die 17. Wahlperiode vorab berechnete Ranglisten für Abgeordnete, Fra
 - Keine.
 
 ### `parlis.proceedings` — Parlamentarische Vorgänge auswerten
-Lädt die Vorgänge der Wahlperioden 9 bis 18 des Landtags Baden-Württemberg aus der Datenbank, gruppiert sie nach Datum und Merkmalen, verlinkt die Originaldokumente und verbindet namentlich zugeordnete Urheber über Mandate mit ihren Abgeordnetenprofilen. Lädt Dokumentenkarten beim Scrollen seitenweise mit serverseitiger Suche und Filterung, Schlagwortvorschläge bei Eingabe. Zeigt das Datum direkt auf der Dokumentkarte und bietet Suche, Sortierung und Filter nach Typ, Fraktion, Zeitraum und Schlagwort. Abgeordnetenprofile zeigen bis zu fünf persönlich zugeordnete Anträge der ausgewählten Wahlperiode und für die 17. Wahlperiode gespeicherte Zähler je Vorgangstyp mit gefilterten Links. Geprüfte PARLIS-Namensvarianten lösen auf bestehende Mandate auf; Urheberlinks verwenden den vollständigen Namen aus der Quelle und Parteikürzel werden farblich markiert. Für Kleine und Große Anfragen sowie Anträge ergänzt der Batch-Extraktor die Unterzeichner aus dem Originaldokument (semikolongetrennt in signers, ohne Haupteinbringer), aufgelöst nur gegen Abgeordnete der laufenden Wahlperiode; mehrdeutige Nachnamen bleiben unverknüpft, gedrehte Seiten werden ausgewiesen. Frage, Begründung, Antwort und Unterzeichner liegen nicht in der Datenbank, sondern als JSON je Vorgang unter public/parlis und werden erst beim Öffnen eines Vorgangs nachgeladen. Tabellen werden als Zeilen und Zellen übernommen und an ihrer Stelle im Text als Tabelle dargestellt, statt als Zahlenfluss zu erscheinen.
+Lädt die Vorgänge der Wahlperioden 9 bis 18 des Landtags Baden-Württemberg aus der Datenbank, gruppiert sie nach Datum und Merkmalen, verlinkt die Originaldokumente und verbindet namentlich zugeordnete Urheber über Mandate mit ihren Abgeordnetenprofilen. Lädt Dokumentenkarten beim Scrollen seitenweise mit serverseitiger Suche und Filterung, Schlagwortvorschläge bei Eingabe. Zeigt das Datum direkt auf der Dokumentkarte und bietet Suche, Sortierung und Filter nach Typ, Fraktion, Zeitraum und Schlagwort. Abgeordnetenprofile zeigen bis zu fünf persönlich zugeordnete Anträge der ausgewählten Wahlperiode und für die 17. Wahlperiode gespeicherte Zähler je Vorgangstyp mit gefilterten Links. Geprüfte PARLIS-Namensvarianten lösen auf bestehende Mandate auf; Urheberlinks verwenden den vollständigen Namen aus der Quelle und Parteikürzel werden farblich markiert. Für Kleine und Große Anfragen sowie Anträge ergänzt der Batch-Extraktor die Unterzeichner aus dem Originaldokument (semikolongetrennt in signers, ohne Haupteinbringer), aufgelöst nur gegen Abgeordnete der laufenden Wahlperiode; mehrdeutige Nachnamen bleiben unverknüpft, gedrehte Seiten werden ausgewiesen. Frage, Begründung, Antwort und Unterzeichner liegen nicht in der Datenbank, sondern als JSON je Vorgang unter public/parlis und werden erst beim Öffnen eines Vorgangs nachgeladen. Tabellen werden als Zeilen und Zellen übernommen und an ihrer Stelle im Text als Tabelle dargestellt, statt als Zahlenfluss zu erscheinen. An jeder Dokumentkarte werden die internen Gesetzesbezüge des eigenen Büros kompakt angezeigt; berechtigte Nutzer können ein oder mehrere Gesetze aus dem eigenen Katalog mit fachlicher Einordnung, optionaler Paragraphenreferenz und Anmerkung zuordnen und in die gefilterte Gesetzesakte wechseln. Die Bezüge werden für alle sichtbaren Vorgänge gebündelt geladen, nicht je Karte; die öffentlichen PARLIS-Daten bleiben unverändert.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -1091,15 +1091,15 @@ Lädt die Vorgänge der Wahlperioden 9 bis 18 des Landtags Baden-Württemberg au
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** Keine besondere Rolle deklariert
 - **Routen:** `/daten`
-- **Frontend-Komponenten:** `src/components/admin/DataView.tsx`, `src/features/parlis/ParlisView.tsx`, `src/features/parlis/DocumentCard.tsx`, `src/features/parlis/TopicFilter.tsx`, `src/features/parlis/DeputyMotions.tsx`, `src/features/parlis/DeputyActivity.tsx`, `src/features/parlis/ProceedingDetails.tsx`, `src/features/parlis/details.ts`, `src/features/election-analysis/DeputyDirectory.tsx`
+- **Frontend-Komponenten:** `src/components/admin/DataView.tsx`, `src/features/parlis/ParlisView.tsx`, `src/features/parlis/DocumentCard.tsx`, `src/features/parlis/TopicFilter.tsx`, `src/features/parlis/DeputyMotions.tsx`, `src/features/parlis/DeputyActivity.tsx`, `src/features/parlis/ProceedingDetails.tsx`, `src/features/parlis/details.ts`, `src/features/election-analysis/DeputyDirectory.tsx`, `src/features/knowledge/laws/components/LawProceedingLinks.tsx`, `src/features/knowledge/laws/components/LawProceedingLawAssignDialog.tsx`
 - **Services:** —
 - **Hooks:** —
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `parlis_page`, `parlis_filter_options`, `parlis_topic_suggestions`, `get_parlis_deputy_motions`, `get_parlis_wp17_deputy_activity`
-- **Tabellen:** `parlis_proceedings`, `parlis_deputy_mandates`, `election_history_mandates`
+- **Datenbankfunktionen:** `parlis_page`, `parlis_filter_options`, `parlis_topic_suggestions`, `get_parlis_deputy_motions`, `get_parlis_wp17_deputy_activity`, `law_proceeding_targets`, `law_proceeding_link_create`
+- **Tabellen:** `parlis_proceedings`, `parlis_deputy_mandates`, `election_history_mandates`, `law_proceedings`, `laws`
 - **Abhängigkeiten:** —
 - **Selbsttests:** `parlis`
-- **Unit-Tests:** —
+- **Unit-Tests:** `src/features/parlis/ParlisView.test.tsx`, `src/features/knowledge/laws/components/LawProceedingLinks.test.tsx`, `src/features/knowledge/laws/components/LawProceedingLawAssignDialog.test.tsx`
 - **Integrationstests:** —
 - **Browser-Tests:** —
 - **Dokumentation:** —
@@ -1130,10 +1130,16 @@ Lädt die Vorgänge der Wahlperioden 9 bis 18 des Landtags Baden-Württemberg au
 - src/features/parlis/details.ts
 - public/parlis/V-246384.json
 - src/features/selftest/scenarios/parlis.ts
+- supabase/migrations/20261202480000_law_proceeding_targets.sql
+- src/features/knowledge/laws/proceedingsHooks.ts
+- src/features/knowledge/laws/proceedings.ts
+- src/features/parlis/ParlisView.tsx
 
 **Bekannte Einschränkungen**
 
-- Keine.
+- Interne Gesetzesbezüge und Anmerkungen sind nur für aktive Mitglieder des jeweiligen Büros sichtbar; öffentliche PARLIS-Daten und Originaldokumente bleiben unverändert.
+- Die PARLIS-Ansicht legt Zuordnungen an und zeigt bestehende Bezüge; Bearbeiten und Entfernen erfolgen derzeit nicht dort.
+- Ein Browserpfad für die Zuordnung aus PARLIS wird nicht automatisiert geprüft.
 
 **Offene Prüfpunkte**
 

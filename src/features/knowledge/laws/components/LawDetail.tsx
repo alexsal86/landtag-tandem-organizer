@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   ExternalLink,
@@ -22,8 +22,29 @@ import {
   type LawKnowledgeStatus,
   type LawProvisionMode,
 } from "../logic";
+import {
+  LAW_DETAIL_TAB_PARAM,
+  LAW_PROCEEDING_LEGISLATURE_PARAM,
+  LAW_PROCEEDING_RELATION_PARAM,
+  normalizeLawDetailTab,
+  readLawProceedingFilters,
+} from "../proceedings";
+import type {
+  LawDetailTab,
+  LawProceedingFilters,
+} from "../proceedings";
+import {
+  LAW_CHRONOLOGY_FROM_PARAM,
+  LAW_CHRONOLOGY_KIND_PARAM,
+  LAW_CHRONOLOGY_PROVISION_PARAM,
+  LAW_CHRONOLOGY_TO_PARAM,
+  readLawChronologyFilters,
+} from "../chronology";
+import type { LawChronologyFilters } from "../chronology";
+import { LawChronologyPanel } from "./LawChronologyPanel";
 import { LawEditDialog } from "./LawEditDialog";
 import { LawKnowledgeAssignDialog } from "./LawKnowledgeAssignDialog";
+import { LawProceedingsPanel } from "./LawProceedingsPanel";
 import { AskQuestionDialog } from "../../components/AskQuestionDialog";
 import { KnowledgeQuestionRow } from "../../components/KnowledgeQuestionRow";
 import { formatKnowledgeCalendarDate } from "../../components/presentation";
@@ -100,6 +121,10 @@ function LinkMeta({ item }: { item: LawKnowledgeItem }) {
 
 export function LawDetail({ lawId }: { lawId: string }) {
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const tab = normalizeLawDetailTab(params.get(LAW_DETAIL_TAB_PARAM));
+  const proceedingFilters = readLawProceedingFilters(params);
+  const chronologyFilters = readLawChronologyFilters(params);
   const law = useLaw(lawId);
   const { allowed: canManage } = useActionPermission("knowledge.manage");
   const { allowed: canWrite } = useActionPermission("knowledge.write");
@@ -113,6 +138,48 @@ export function LawDetail({ lawId }: { lawId: string }) {
   const [provisionSelection, setProvisionSelection] =
     useState<ProvisionSelection>(ALL_PROVISIONS);
   const [status, setStatus] = useState<LawKnowledgeStatus>("");
+
+  const changeTab = (next: LawDetailTab) => {
+    const nextParams = new URLSearchParams(params);
+    if (next === "fachwissen") {
+      nextParams.delete(LAW_DETAIL_TAB_PARAM);
+    } else {
+      nextParams.set(LAW_DETAIL_TAB_PARAM, next);
+    }
+    setParams(nextParams);
+  };
+
+  const changeChronologyFilters = (next: LawChronologyFilters) => {
+    const nextParams = new URLSearchParams(params);
+    nextParams.set(LAW_DETAIL_TAB_PARAM, "chronik");
+    if (next.kind === "all") nextParams.delete(LAW_CHRONOLOGY_KIND_PARAM);
+    else nextParams.set(LAW_CHRONOLOGY_KIND_PARAM, next.kind);
+    if (!next.from) nextParams.delete(LAW_CHRONOLOGY_FROM_PARAM);
+    else nextParams.set(LAW_CHRONOLOGY_FROM_PARAM, next.from);
+    if (!next.to) nextParams.delete(LAW_CHRONOLOGY_TO_PARAM);
+    else nextParams.set(LAW_CHRONOLOGY_TO_PARAM, next.to);
+    if (!next.provision) nextParams.delete(LAW_CHRONOLOGY_PROVISION_PARAM);
+    else nextParams.set(LAW_CHRONOLOGY_PROVISION_PARAM, next.provision);
+    setParams(nextParams);
+  };
+
+  const changeProceedingFilters = (next: LawProceedingFilters) => {
+    const nextParams = new URLSearchParams(params);
+    if (next.legislature === null) {
+      nextParams.delete(LAW_PROCEEDING_LEGISLATURE_PARAM);
+    } else {
+      nextParams.set(
+        LAW_PROCEEDING_LEGISLATURE_PARAM,
+        String(next.legislature),
+      );
+    }
+    if (next.relationType === null) {
+      nextParams.delete(LAW_PROCEEDING_RELATION_PARAM);
+    } else {
+      nextParams.set(LAW_PROCEEDING_RELATION_PARAM, next.relationType);
+    }
+    setParams(nextParams);
+  };
 
   const provisionMode = provisionModeFor(provisionSelection);
   const provision = provisionFor(provisionSelection);
@@ -249,6 +316,54 @@ export function LawDetail({ lawId }: { lawId: string }) {
             </p>
           )}
 
+          <div className={styles.tabs} role="tablist" aria-label="Gesetzesakte">
+            <button
+              type="button"
+              role="tab"
+              id="law-tab-fachwissen"
+              className={`${styles.tab} ${tab === "fachwissen" ? styles.tabActive : ""}`}
+              aria-selected={tab === "fachwissen"}
+              aria-controls={
+                tab === "fachwissen" ? "law-panel-fachwissen" : undefined
+              }
+              onClick={() => changeTab("fachwissen")}
+            >
+              Fachwissen
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="law-tab-vorgaenge"
+              className={`${styles.tab} ${tab === "vorgaenge" ? styles.tabActive : ""}`}
+              aria-selected={tab === "vorgaenge"}
+              aria-controls={
+                tab === "vorgaenge" ? "law-panel-vorgaenge" : undefined
+              }
+              onClick={() => changeTab("vorgaenge")}
+            >
+              Parlamentarische Vorgänge
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="law-tab-chronik"
+              className={`${styles.tab} ${tab === "chronik" ? styles.tabActive : ""}`}
+              aria-selected={tab === "chronik"}
+              aria-controls={
+                tab === "chronik" ? "law-panel-chronik" : undefined
+              }
+              onClick={() => changeTab("chronik")}
+            >
+              Chronik
+            </button>
+          </div>
+
+          <div
+            role="tabpanel"
+            id="law-panel-fachwissen"
+            aria-labelledby="law-tab-fachwissen"
+            hidden={tab !== "fachwissen"}
+          >
           <div
             className={styles.stats}
             role="list"
@@ -428,6 +543,24 @@ export function LawDetail({ lawId }: { lawId: string }) {
                 weitere)
               </Button>
             </div>
+          )}
+          </div>
+
+          {tab === "vorgaenge" && (
+            <LawProceedingsPanel
+              law={law.data}
+              canWrite={canWrite}
+              filters={proceedingFilters}
+              onFiltersChange={changeProceedingFilters}
+            />
+          )}
+
+          {tab === "chronik" && (
+            <LawChronologyPanel
+              law={law.data}
+              filters={chronologyFilters}
+              onFiltersChange={changeChronologyFilters}
+            />
           )}
 
           {editing && (

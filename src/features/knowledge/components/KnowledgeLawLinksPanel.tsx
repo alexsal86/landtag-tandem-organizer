@@ -34,8 +34,10 @@ export function KnowledgeLawLinksPanel({
   const addButton = useRef<HTMLButtonElement>(null);
   const actionButton = useRef<HTMLButtonElement | null>(null);
   const items = links.data ?? [];
+  // Zuordnungen gehören zu jeder aktiven Frage – auch zu einer offenen Frage
+  // ohne Antwort. Archivierte und zusammengeführte Fragen bleiben gesperrt.
   const editable = Boolean(
-    canWrite && question.answered_at && !question.archived_at,
+    canWrite && !question.archived_at && !question.merged_into,
   );
 
   const openDialog = (
@@ -148,6 +150,11 @@ export function KnowledgeLawLinksPanel({
                         Archiviert
                       </span>
                     )}
+                    {link.superseded_at && (
+                      <span className={`${styles.badge} ${styles.lawLinkBadge}`}>
+                        In Zielfrage übernommen
+                      </span>
+                    )}
                   </div>
                   <p className={styles.lawLinkMeta}>
                     {link.provision_reference || "Ohne Normangabe"}
@@ -164,7 +171,7 @@ export function KnowledgeLawLinksPanel({
                     </Link>
                   )}
                 </div>
-                {editable && (
+                {editable && !link.superseded_at && (
                   <div className={styles.lawLinkActions}>
                     <Button
                       className={`${styles.button} ${styles.compactAction}`}

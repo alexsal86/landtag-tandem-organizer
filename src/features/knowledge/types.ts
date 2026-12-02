@@ -79,6 +79,7 @@ export interface KnowledgeFilters {
   sort: "updated" | "oldest";
   topic?: string;
   quick?: string;
+  law?: string;
 }
 
 export interface KnowledgeTopic {

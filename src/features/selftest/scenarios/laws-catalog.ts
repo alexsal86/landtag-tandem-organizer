@@ -120,6 +120,7 @@ export const lawsCatalogScenario: TestScenario = {
           : null;
         return {
           ok: result?.ok === true,
+          skipped: result?.skipped,
           message: result?.ok === true
             ? result.skipped ?? "Anlage, Duplikat, URL-Prüfung, Revision, Archivierung und Wiederherstellung sind geprüft; die Daten wurden zurückgerollt."
             : result?.message ?? "Der Server-Selbsttest liefert kein Ergebnis.",

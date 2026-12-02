@@ -19,6 +19,7 @@ import { KnowledgeQuestionRow } from "./KnowledgeQuestionRow";
 import { KnowledgeDetailPanel } from "./KnowledgeDetailPanel";
 import { LawCatalog } from "../laws/components/LawCatalog";
 import { LawDetail } from "../laws/components/LawDetail";
+import { KnowledgeLawFilter } from "./KnowledgeLawFilter";
 
 export function KnowledgeWorkspace() {
   const { tenantId, userId } = useKnowledgeScope();
@@ -248,6 +249,10 @@ function KnowledgeWorkspaceContent() {
                   <option value="needs_review">Prüfung fällig</option>
                 </select>
               </label>
+              <KnowledgeLawFilter
+                value={filters.law ?? ""}
+                onChange={(lawId) => updateParam("gesetz", lawId)}
+              />
               <label className={styles.filterLabel}>
                 <span className="sr-only">Zuständig</span>
                 <select

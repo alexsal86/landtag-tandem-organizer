@@ -274,7 +274,8 @@ export function useLawKnowledgeExistingLinks(
         .select("question_id")
         .eq("tenant_id", tenantId!)
         .eq("law_id", lawId!)
-        .in("question_id", ids);
+        .in("question_id", ids)
+        .is("superseded_at", null);
       request = provision
         ? request.eq("provision_reference", provision)
         : request.is("provision_reference", null);
@@ -352,7 +353,7 @@ export function useKnowledgeLawLinks(questionId: string | null | undefined) {
       const { data, error } = await supabase
         .from("knowledge_law_links")
         .select(
-          "id,tenant_id,law_id,question_id,provision_reference,legal_as_of,created_by,created_at,laws(id,title,short_title,archived_at)",
+          "id,tenant_id,law_id,question_id,provision_reference,legal_as_of,created_by,created_at,superseded_at,superseded_by_link_id,transferred_from_link_id,laws(id,title,short_title,archived_at)",
         )
         .eq("tenant_id", tenantId!)
         .eq("question_id", questionId!)

@@ -196,12 +196,19 @@ export function knowledgeUrlState(params: URLSearchParams): {
   const topic = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(rawTopic)
     ? rawTopic
     : "";
+  // Ein syntaktisch ungültiger Gesetzeswert wird verworfen; die Liste bleibt
+  // dann ungefiltert. Ein fremdes Gesetz weist der Server mandantenbezogen ab.
+  const rawLaw = params.get("gesetz") ?? "";
+  const law = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(rawLaw)
+    ? rawLaw
+    : "";
   return {
     view,
     area,
     filters: {
       status,
       assignee,
+      ...(law ? { law } : {}),
       ...(topic ? { topic } : {}),
       ...(params.has("schnell") ? { quick: params.get("schnell") ?? "" } : {}),
       sort: params.get("sortierung") === "oldest" ? "oldest" : "updated",

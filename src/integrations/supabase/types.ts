@@ -10776,7 +10776,10 @@ export type Database = {
           legal_as_of: string | null
           provision_reference: string | null
           question_id: string
+          superseded_at: string | null
+          superseded_by_link_id: string | null
           tenant_id: string
+          transferred_from_link_id: string | null
         }
         Insert: {
           created_at?: string
@@ -10786,7 +10789,10 @@ export type Database = {
           legal_as_of?: string | null
           provision_reference?: string | null
           question_id: string
+          superseded_at?: string | null
+          superseded_by_link_id?: string | null
           tenant_id: string
+          transferred_from_link_id?: string | null
         }
         Update: {
           created_at?: string
@@ -10796,9 +10802,26 @@ export type Database = {
           legal_as_of?: string | null
           provision_reference?: string | null
           question_id?: string
+          superseded_at?: string | null
+          superseded_by_link_id?: string | null
           tenant_id?: string
+          transferred_from_link_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "knowledge_law_links_superseded_by_link_id_fkey"
+            columns: ["superseded_by_link_id"]
+            isOneToOne: false
+            referencedRelation: "knowledge_law_links"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "knowledge_law_links_transferred_from_link_id_fkey"
+            columns: ["transferred_from_link_id"]
+            isOneToOne: false
+            referencedRelation: "knowledge_law_links"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "knowledge_law_links_law_fkey"
             columns: ["tenant_id", "law_id"]
@@ -11502,6 +11525,129 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "laws_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      law_proceeding_events: {
+        Row: {
+          actor_id: string | null
+          created_at: string
+          event_type: string
+          id: string
+          law_id: string
+          legislature: number
+          link_id: string
+          relation_type: string
+          revision: number
+          snapshot: Json
+          tenant_id: string
+          vorgangs_id: string
+        }
+        Insert: {
+          actor_id?: string | null
+          created_at?: string
+          event_type: string
+          id?: string
+          law_id: string
+          legislature: number
+          link_id: string
+          relation_type: string
+          revision: number
+          snapshot?: Json
+          tenant_id: string
+          vorgangs_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          created_at?: string
+          event_type?: string
+          id?: string
+          law_id?: string
+          legislature?: number
+          link_id?: string
+          relation_type?: string
+          revision?: number
+          snapshot?: Json
+          tenant_id?: string
+          vorgangs_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "law_proceeding_events_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      law_proceedings: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          law_id: string
+          legislature: number
+          note: string | null
+          provision_reference: string | null
+          relation_type: string
+          revision: number
+          tenant_id: string
+          updated_at: string
+          updated_by: string
+          vorgangs_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          id?: string
+          law_id: string
+          legislature: number
+          note?: string | null
+          provision_reference?: string | null
+          relation_type: string
+          revision?: number
+          tenant_id: string
+          updated_at?: string
+          updated_by: string
+          vorgangs_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          law_id?: string
+          legislature?: number
+          note?: string | null
+          provision_reference?: string | null
+          relation_type?: string
+          revision?: number
+          tenant_id?: string
+          updated_at?: string
+          updated_by?: string
+          vorgangs_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "law_proceedings_proceeding_fkey"
+            columns: ["legislature", "vorgangs_id"]
+            isOneToOne: false
+            referencedRelation: "parlis_proceedings"
+            referencedColumns: ["legislature", "vorgangs_id"]
+          },
+          {
+            foreignKeyName: "law_proceedings_law_fkey"
+            columns: ["tenant_id", "law_id"]
+            isOneToOne: false
+            referencedRelation: "laws"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "law_proceedings_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
             referencedRelation: "tenants"
@@ -22685,7 +22831,7 @@ export type Database = {
         Returns: undefined
       }
       knowledge_qa_counts: {
-        Args: { p_tenant: string }
+        Args: { p_law?: string; p_tenant: string }
         Returns: {
           answers: number
           assigned: number
@@ -22852,6 +22998,7 @@ export type Database = {
         Args: {
           p_assignee?: string
           p_cursor?: Json
+          p_law?: string
           p_limit?: number
           p_query?: string
           p_quick?: string
@@ -23180,7 +23327,7 @@ export type Database = {
         }[]
       }
       knowledge_qa_topic_counts: {
-        Args: { p_tenant: string }
+        Args: { p_law?: string; p_tenant: string }
         Returns: {
           count: number
           id: string
@@ -23232,6 +23379,107 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      law_chronology: {
+        Args: {
+          p_from?: string | null
+          p_kind?: string
+          p_law: string
+          p_limit?: number
+          p_offset?: number
+          p_provision?: string | null
+          p_tenant: string
+          p_to?: string | null
+        }
+        Returns: { items: Json; total_count: number }[]
+      }
+      law_proceeding_link_create: {
+        Args: {
+          p_legislature: number
+          p_law: string
+          p_note?: string | null
+          p_provision_reference?: string | null
+          p_relation_type: string
+          p_tenant: string
+          p_vorgangs_id: string
+        }
+        Returns: {
+          created_at: string
+          created_by: string
+          id: string
+          law_id: string
+          legislature: number
+          note: string | null
+          provision_reference: string | null
+          relation_type: string
+          revision: number
+          tenant_id: string
+          updated_at: string
+          updated_by: string
+          vorgangs_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "law_proceedings"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      law_proceeding_link_remove: {
+        Args: { p_expected_revision: number; p_link: string }
+        Returns: undefined
+      }
+      law_proceeding_link_update: {
+        Args: {
+          p_expected_revision: number
+          p_link: string
+          p_note?: string | null
+          p_provision_reference?: string | null
+          p_relation_type: string
+        }
+        Returns: {
+          created_at: string
+          created_by: string
+          id: string
+          law_id: string
+          legislature: number
+          note: string | null
+          provision_reference: string | null
+          relation_type: string
+          revision: number
+          tenant_id: string
+          updated_at: string
+          updated_by: string
+          vorgangs_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "law_proceedings"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      law_proceeding_list: {
+        Args: {
+          p_law: string
+          p_legislature?: number | null
+          p_limit?: number
+          p_offset?: number
+          p_relation_type?: string | null
+          p_tenant: string
+        }
+        Returns: {
+          items: Json
+          legislature_counts: Json
+          relation_counts: Json
+          total_count: number
+          visible_count: number
+        }[]
+      }
+      law_proceeding_targets: {
+        Args: { p_targets: Json; p_tenant: string }
+        Returns: Json
+      }
+      law_proceedings_selftest: { Args: { p_tenant: string }; Returns: Json }
       laws_create: {
         Args: {
           p_description?: string

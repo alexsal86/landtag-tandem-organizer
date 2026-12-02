@@ -62,6 +62,9 @@ function makeLink(overrides: Partial<KnowledgeLawLinkWithLaw> = {}) {
     legal_as_of: "2026-01-01",
     created_by: "user-1",
     created_at: "2026-01-02T10:00:00Z",
+    superseded_at: null,
+    superseded_by_link_id: null,
+    transferred_from_link_id: null,
     law: {
       id: "law-1",
       title: "Schulgesetz Baden-Württemberg",
@@ -72,10 +75,16 @@ function makeLink(overrides: Partial<KnowledgeLawLinkWithLaw> = {}) {
   } as KnowledgeLawLinkWithLaw;
 }
 
-function renderPanel(canWrite = true) {
+function renderPanel(
+  canWrite = true,
+  card: Partial<KnowledgeCard> = {},
+) {
   return render(
     <MemoryRouter>
-      <KnowledgeLawLinksPanel question={question} canWrite={canWrite} />
+      <KnowledgeLawLinksPanel
+        question={{ ...question, ...card } as KnowledgeCard}
+        canWrite={canWrite}
+      />
     </MemoryRouter>,
   );
 }
@@ -194,6 +203,67 @@ it("entfernt einen Gesetzesbezug und zeigt mehrere Bezüge an", async () => {
       args: { p_link: "link-2", p_expected_revision: 7 },
     }),
   );
+});
+
+it("bietet Gesetzesbezüge auch für unbeantwortete aktive Fragen an", async () => {
+  renderPanel(true, { answered_at: null });
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "Gesetzesbezug hinzufügen" }),
+  );
+  fireEvent.change(screen.getByLabelText("Gesetz auswählen"), {
+    target: { value: "law-1" },
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Gesetzesbezug speichern" }),
+  );
+
+  await waitFor(() =>
+    expect(state.mutateAsync).toHaveBeenCalledWith({
+      name: "knowledge_law_link_create",
+      args: {
+        p_question: "question-1",
+        p_law: "law-1",
+        p_expected_revision: 7,
+      },
+    }),
+  );
+});
+
+it("zeigt beim Zusammenführen übernommene Bezüge nur lesbar an", () => {
+  state.links = [
+    makeLink({
+      superseded_at: "2026-02-01T10:00:00Z",
+      superseded_by_link_id: "link-target",
+    }),
+  ];
+  renderPanel();
+
+  expect(screen.getByText("In Zielfrage übernommen")).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", {
+      name: "Gesetzesbezug Schulgesetz Baden-Württemberg bearbeiten",
+    }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", {
+      name: "Gesetzesbezug Schulgesetz Baden-Württemberg entfernen",
+    }),
+  ).not.toBeInTheDocument();
+});
+
+it("zeigt für archivierte Fragen keine Verwaltungsaktionen", () => {
+  state.links = [makeLink()];
+  renderPanel(true, { archived_at: "2026-02-01T10:00:00Z" });
+
+  expect(
+    screen.queryByRole("button", { name: "Gesetzesbezug hinzufügen" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", {
+      name: "Gesetzesbezug Schulgesetz Baden-Württemberg bearbeiten",
+    }),
+  ).not.toBeInTheDocument();
 });
 
 it("zeigt ohne Schreibberechtigung keine Verwaltungsaktionen", () => {

@@ -452,6 +452,7 @@ export const decisionLifecycleScenario: TestScenario = {
 
         return {
           ok: true,
+          skipped: result.skipped,
           message: result.skipped ?? `Anfrage, Kommentar, Reaktion, Ersteller-Antwort und Abschluss wurden im Mandanten der Entscheidung zugestellt (${JSON.stringify(result.delivered)}).`,
           details: result.delivered,
         };
@@ -462,9 +463,10 @@ export const decisionLifecycleScenario: TestScenario = {
       run: async (ctx) => {
         const { data, error } = await supabase.rpc("decision_invitation_dispatch_selftest", { p_tenant: ctx.tenantId });
         if (error) return { ok: false, message: describeError(error) };
-        const report = data as { ok?: boolean; message?: string; checks?: Record<string, unknown> } | null;
+        const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
         return {
           ok: report?.ok === true,
+          skipped: report?.skipped,
           message: report?.ok === true
             ? "Der Teilnehmer-Insert stellt eine Versandzeile ein, der Worker übernimmt sie und verbucht den Versand."
             : (report?.message ?? "Einladungs-Selbsttest fehlgeschlagen."),
@@ -480,6 +482,7 @@ export const decisionLifecycleScenario: TestScenario = {
         const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
         return {
           ok: report?.ok === true,
+          skipped: report?.skipped,
           message: report?.ok === true
             ? "Friständerung, früher Rückzug, Ergebnis an Teilnehmende, gezielte Antwort und visible_to_all-Anfrage wurden zugestellt."
             : (report?.skipped ?? report?.message ?? "Lebenszyklus-Selbsttest fehlgeschlagen."),
@@ -495,6 +498,7 @@ export const decisionLifecycleScenario: TestScenario = {
         const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
         return {
           ok: report?.ok === true,
+          skipped: report?.skipped,
           message: report?.ok === true
             ? "Gebündelt erzeugt einen Digest, aus unterdrückt unkritische Meldungen, Ruhezeiten blockieren den Push und Friständerungen gehen weiterhin sofort durch."
             : (report?.skipped ?? report?.message ?? "Zustellfrequenz-Selbsttest fehlgeschlagen."),
@@ -510,6 +514,7 @@ export const decisionLifecycleScenario: TestScenario = {
         const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
         return {
           ok: report?.ok === true,
+          skipped: report?.skipped,
           message: report?.ok === true
             ? "Der Digest enthält Kommentar, Reaktion und Ergebnis mit Person, Kommentar-ID und Entscheidungsziel."
             : (report?.skipped ?? report?.message ?? "Digest-Inhalts-Selbsttest fehlgeschlagen."),
@@ -525,6 +530,7 @@ export const decisionLifecycleScenario: TestScenario = {
         const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
         return {
           ok: report?.ok === true,
+          skipped: report?.skipped,
           message: report?.ok === true
             ? "Erwähnungen erreichen die Person auch bei aus, erzeugen keine doppelte Kommentarmeldung und landen nicht im Digest."
             : (report?.skipped ?? report?.message ?? "Erwähnungs-Selbsttest fehlgeschlagen."),
@@ -540,6 +546,7 @@ export const decisionLifecycleScenario: TestScenario = {
         const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
         return {
           ok: report?.ok === true,
+          skipped: report?.skipped,
           message: report?.ok === true
             ? "24-h- und 2-h-Erinnerung kommen je einmal, Ruhezeiten verschieben den Versand und verhindern keine Erinnerung dauerhaft."
             : (report?.skipped ?? report?.message ?? "Frist-Erinnerungs-Selbsttest fehlgeschlagen."),
@@ -555,6 +562,7 @@ export const decisionLifecycleScenario: TestScenario = {
         const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
         return {
           ok: report?.ok === true,
+          skipped: report?.skipped,
           message: report?.ok === true
             ? "Eine spätere Frist setzt die gespeicherten Stufen zurück; 24-h-Erinnerung und Ersteller-Warnung greifen zur neuen Frist erneut, beim Vorziehen entstehen keine Doppelungen."
             : (report?.skipped ?? report?.message ?? "Fristverlängerungs-Selbsttest fehlgeschlagen."),
@@ -616,6 +624,7 @@ export const decisionLifecycleScenario: TestScenario = {
         const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
         return {
           ok: report?.ok === true,
+          skipped: report?.skipped,
           message: report?.ok === true
             ? "Der E-Mail-Schalter stellt eine Outbox-Zeile ein; Frequenz und Ruhezeiten werden beachtet und der Versand als gesendet verbucht."
             : (report?.skipped ?? report?.message ?? "E-Mail-Kanal-Selbsttest fehlgeschlagen."),
@@ -631,6 +640,7 @@ export const decisionLifecycleScenario: TestScenario = {
         const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
         return {
           ok: report?.ok === true,
+          skipped: report?.skipped,
           message: report?.ok === true
             ? "Der Ersteller erhält vor Ablauf und einmal bei Überfälligkeit eine Warnung mit der Zahl fehlender Antworten sowie offenen Rückfragen samt Alter und Antwortbitte; ohne fehlende Antworten und offene Rückfrage bleibt sie aus."
             : (report?.skipped ?? report?.message ?? "Ersteller-Fristwarnungs-Selbsttest fehlgeschlagen."),
@@ -646,6 +656,7 @@ export const decisionLifecycleScenario: TestScenario = {
         const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
         return {
           ok: report?.ok === true,
+          skipped: report?.skipped,
           message: report?.ok === true
             ? "Öffnen markiert die Anfrage als gelesen; Archivieren lässt offene Meldungen verfallen, die Rückzugsmeldung bleibt ungelesen."
             : (report?.skipped ?? report?.message ?? "Inbox-Hygiene-Selbsttest fehlgeschlagen."),
@@ -661,6 +672,7 @@ export const decisionLifecycleScenario: TestScenario = {
         const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
         return {
           ok: report?.ok === true,
+          skipped: report?.skipped,
           message: report?.ok === true
             ? "Ergebniseinträge erscheinen ohne Person; Kommentar- und Reaktionseinträge behalten ihre Person."
             : (report?.skipped ?? report?.message ?? "Digest-Personen-Selbsttest fehlgeschlagen."),
@@ -676,6 +688,7 @@ export const decisionLifecycleScenario: TestScenario = {
         const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
         return {
           ok: report?.ok === true,
+          skipped: report?.skipped,
           message: report?.ok === true
             ? "Ergebnis-Meldung und Digest zeigen die aggregierten Antwortzahlen mit den konfigurierten Beschriftungen."
             : (report?.skipped ?? report?.message ?? "Ergebniszahlen-Selbsttest fehlgeschlagen."),
@@ -691,6 +704,7 @@ export const decisionLifecycleScenario: TestScenario = {
         const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
         return {
           ok: report?.ok === true,
+          skipped: report?.skipped,
           message: report?.ok === true
             ? "Sofortmeldungen und Digests werden während der Ruhezeit gepuffert, nach ihrem Ende genau einmal nachgeholt und nicht doppelt gepusht."
             : (report?.skipped ?? report?.message ?? "Ruhezeit-Catch-up-Selbsttest fehlgeschlagen."),
@@ -706,6 +720,7 @@ export const decisionLifecycleScenario: TestScenario = {
         const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
         return {
           ok: report?.ok === true,
+          skipped: report?.skipped,
           message: report?.ok === true
             ? "Der Tagesüberblick erscheint einmal pro Tag, nennt offene Rückfragen mit Alter und Antwortbitte, wiederholt sich nicht und bleibt nach dem Abschalten aus."
             : (report?.skipped ?? report?.message ?? "Tagesüberblick-Selbsttest fehlgeschlagen."),
@@ -718,9 +733,10 @@ export const decisionLifecycleScenario: TestScenario = {
       run: async (ctx) => {
         const { data, error } = await supabase.rpc("decision_notification_metrics_selftest", { p_tenant: ctx.tenantId });
         if (error) return { ok: false, message: describeError(error) };
-        const report = data as { ok?: boolean; message?: string; checks?: Record<string, unknown> } | null;
+        const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
         return {
           ok: report?.ok === true,
+          skipped: report?.skipped,
           message: report?.ok === true
             ? "Die Kennzahlen liefern Kanalzustellungen, Abschaltquoten, Antwortzeit, Anstupser-Wirkung; ein protokollierter Trigger-Fehler erhöht die Fehlerquote und setzt den Alarm."
             : (report?.message ?? "Kennzahlen-Selbsttest fehlgeschlagen."),
@@ -733,9 +749,10 @@ export const decisionLifecycleScenario: TestScenario = {
       run: async (ctx) => {
         const { data, error } = await supabase.rpc("decision_notification_actions_selftest", { p_tenant: ctx.tenantId });
         if (error) return { ok: false, message: describeError(error) };
-        const report = data as { ok?: boolean; message?: string; checks?: Record<string, unknown> } | null;
+        const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
         return {
           ok: report?.ok === true,
+          skipped: report?.skipped,
           message: report?.ok === true
             ? "Antwort aus der Meldung wurde gespeichert, eine zweite Antwort aktualisiert dieselbe Zeile; ungültige Typen und fremde Entscheidungen werden abgewiesen."
             : (report?.message ?? "Aktions-Selbsttest fehlgeschlagen."),
@@ -751,6 +768,7 @@ export const decisionLifecycleScenario: TestScenario = {
         const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
         return {
           ok: report?.ok === true,
+          skipped: report?.skipped,
           message: report?.ok === true
             ? "Angemeldete Person und Token-Weg aktualisieren dieselbe Antwortzeile; unkonfigurierte Option, fehlender Kommentar, Ersteller und geschlossene Entscheidung werden abgewiesen."
             : (report?.skipped ?? report?.message ?? "Abstimmungsweg-Selbsttest fehlgeschlagen."),
@@ -766,6 +784,7 @@ export const decisionLifecycleScenario: TestScenario = {
         const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
         return {
           ok: report?.ok === true,
+          skipped: report?.skipped,
           message: report?.ok === true
             ? "Der Ersteller antwortet serverseitig auf eine Antwort, Teilnehmende hängen Rückfragen an und ändern nur die eigene; leere und fremde Antworten werden abgewiesen."
             : (report?.skipped ?? report?.message ?? "Antwortweg-Selbsttest fehlgeschlagen."),
@@ -799,6 +818,7 @@ export const decisionLifecycleScenario: TestScenario = {
         const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
         return {
           ok: report?.ok === true,
+          skipped: report?.skipped,
           message: report?.ok === true
             ? "Abgelaufene, widerrufene und gesperrte Links werden mit demselben Fehlertext abgewiesen; eine Neuaustellung ist wieder gültig, und ohne aktuelle Büromitgliedschaft bleibt der Link ungültig."
             : (report?.skipped ?? report?.message ?? "Token-Sicherheits-Selbsttest fehlgeschlagen."),
@@ -814,6 +834,7 @@ export const decisionLifecycleScenario: TestScenario = {
         const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
         return {
           ok: report?.ok === true,
+          skipped: report?.skipped,
           message: report?.ok === true
             ? "Antwortseite und Matrix-Status lesen nur nach der zentralen Zugriffsprüfung; ohne Büromitgliedschaft und für Fremde bleiben beide gesperrt, und der Status liefert nur Summen."
             : (report?.skipped ?? report?.message ?? "Lesepfad-Selbsttest fehlgeschlagen."),
@@ -829,6 +850,7 @@ export const decisionLifecycleScenario: TestScenario = {
         const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
         return {
           ok: report?.ok === true,
+          skipped: report?.skipped,
           message: report?.ok === true
             ? "Nach Fristablauf lehnen Detailansicht und Token-Weg die Antwort ab; Statuswechsel laufen nur über set_decision_status mit zulässigen Übergängen, und Antwortoptionen sind nach der ersten Antwort gesperrt."
             : (report?.skipped ?? report?.message ?? "Regel-Selbsttest fehlgeschlagen."),
@@ -844,6 +866,7 @@ export const decisionLifecycleScenario: TestScenario = {
         const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
         return {
           ok: report?.ok === true,
+          skipped: report?.skipped,
           message: report?.ok === true
             ? "Eine identische Wiederholung liefert dieselbe Antwortzeile ohne Schreibvorgang und ohne Verlaufseintrag; ein Typwechsel und eine Kommentaränderung werden übernommen, und ein direkter zweiter Eintrag wird vom Unique-Index abgewiesen."
             : (report?.skipped ?? report?.message ?? "Idempotenz-Selbsttest fehlgeschlagen."),
@@ -859,6 +882,7 @@ export const decisionLifecycleScenario: TestScenario = {
         const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
         return {
           ok: report?.ok === true,
+          skipped: report?.skipped,
           message: report?.ok === true
             ? "Eine Zusage auf eine Terminanfrage legt genau einen Termin an; eine Brieffreigabe per Token setzt den Brief auf approved und erzeugt genau eine Versandaufgabe – auch bei Wiederholung und Antwortwechsel."
             : (report?.skipped ?? report?.message ?? "Folgeaktions-Selbsttest fehlgeschlagen."),
@@ -874,6 +898,7 @@ export const decisionLifecycleScenario: TestScenario = {
         const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
         return {
           ok: report?.ok === true,
+          skipped: report?.skipped,
           message: report?.ok === true
             ? "Ein Fehler bei Brief oder Termin bleibt als Auftrag mit Fehlertext sichtbar, wird mit Backoff wiederholt, erzeugt nach der Behebung genau eine Wirkung und lässt sich nach dem Endstatus „fehlgeschlagen“ manuell neu starten."
             : (report?.skipped ?? report?.message ?? "Wiederholungs-Selbsttest fehlgeschlagen."),
@@ -889,6 +914,7 @@ export const decisionLifecycleScenario: TestScenario = {
         const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
         return {
           ok: report?.ok === true,
+          skipped: report?.skipped,
           message: report?.ok === true
             ? "approve/reject und individuelle Optionen zählen als Zustimmung, Ablehnung oder neutral; Mehrheit, Schwelle, Quorum, Einstimmigkeit und die Auswahl der häufigsten Option liefern das erwartete Ergebnis, und decide_decision speichert es mit den Optionszahlen."
             : (report?.skipped ?? report?.message ?? "Beschluss-Selbsttest fehlgeschlagen."),
@@ -904,6 +930,7 @@ export const decisionLifecycleScenario: TestScenario = {
         const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
         return {
           ok: report?.ok === true,
+          skipped: report?.skipped,
           message: report?.ok === true
             ? "Offene Kommentar- und Reaktionsmeldungen wurden zu einem Digest gebündelt, die Einzelmeldungen als ersetzt markiert und das Reaktionsfenster aus der Mandanteneinstellung gelesen."
             : (report?.skipped ?? report?.message ?? "Digest-Selbsttest fehlgeschlagen."),
@@ -1759,7 +1786,7 @@ export const decisionLifecycleScenario: TestScenario = {
           ? response.data as { ok?: boolean; skipped?: string; checks?: Record<string, unknown> }
           : null;
         if (!report) return { ok: false, message: "Der Server-Selbsttest liefert kein Ergebnis." };
-        if (report.skipped) return { ok: true, message: report.skipped, details: report.checks ?? {} };
+        if (report.skipped) return { ok: true, skipped: report.skipped, message: report.skipped, details: report.checks ?? {} };
         return {
           ok: report.ok === true,
           message: report.ok === true
@@ -1778,7 +1805,7 @@ export const decisionLifecycleScenario: TestScenario = {
           ? response.data as { ok?: boolean; skipped?: string; checks?: Record<string, unknown> }
           : null;
         if (!report) return { ok: false, message: "Der Server-Selbsttest liefert kein Ergebnis." };
-        if (report.skipped) return { ok: true, message: report.skipped, details: report.checks ?? {} };
+        if (report.skipped) return { ok: true, skipped: report.skipped, message: report.skipped, details: report.checks ?? {} };
         return {
           ok: report.ok === true,
           message: report.ok === true
@@ -1797,7 +1824,7 @@ export const decisionLifecycleScenario: TestScenario = {
           ? response.data as { ok?: boolean; skipped?: string; checks?: Record<string, unknown> }
           : null;
         if (!report) return { ok: false, message: "Der Server-Selbsttest liefert kein Ergebnis." };
-        if (report.skipped) return { ok: true, message: report.skipped, details: report.checks ?? {} };
+        if (report.skipped) return { ok: true, skipped: report.skipped, message: report.skipped, details: report.checks ?? {} };
         return {
           ok: report.ok === true,
           message: report.ok === true
@@ -1816,7 +1843,7 @@ export const decisionLifecycleScenario: TestScenario = {
           ? response.data as { ok?: boolean; skipped?: string; checks?: Record<string, unknown> }
           : null;
         if (!report) return { ok: false, message: "Der Server-Selbsttest liefert kein Ergebnis." };
-        if (report.skipped) return { ok: true, message: report.skipped, details: report.checks ?? {} };
+        if (report.skipped) return { ok: true, skipped: report.skipped, message: report.skipped, details: report.checks ?? {} };
         return {
           ok: report.ok === true,
           message: report.ok === true
@@ -1835,7 +1862,7 @@ export const decisionLifecycleScenario: TestScenario = {
           ? response.data as { ok?: boolean; skipped?: string; checks?: Record<string, unknown> }
           : null;
         if (!report) return { ok: false, message: "Der Server-Selbsttest liefert kein Ergebnis." };
-        if (report.skipped) return { ok: true, message: report.skipped, details: report.checks ?? {} };
+        if (report.skipped) return { ok: true, skipped: report.skipped, message: report.skipped, details: report.checks ?? {} };
         return {
           ok: report.ok === true,
           message: report.ok === true
@@ -1854,7 +1881,7 @@ export const decisionLifecycleScenario: TestScenario = {
           ? response.data as { ok?: boolean; skipped?: string; checks?: Record<string, unknown> }
           : null;
         if (!report) return { ok: false, message: "Der Server-Selbsttest liefert kein Ergebnis." };
-        if (report.skipped) return { ok: true, message: report.skipped, details: report.checks ?? {} };
+        if (report.skipped) return { ok: true, skipped: report.skipped, message: report.skipped, details: report.checks ?? {} };
         return {
           ok: report.ok === true,
           message: report.ok === true
@@ -1870,7 +1897,7 @@ export const decisionLifecycleScenario: TestScenario = {
         const response = await supabase.rpc("decision_typed_references_selftest", { p_tenant: ctx.tenantId });
         if (response.error) return { ok: false, message: describeError(response.error) };
         const report = response.data && typeof response.data === "object" && !Array.isArray(response.data)
-          ? response.data as { ok?: boolean; message?: string; checks?: Record<string, unknown> }
+          ? response.data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> }
           : null;
         if (!report) return { ok: false, message: "Der Server-Selbsttest liefert kein Ergebnis." };
         return {

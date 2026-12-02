@@ -178,8 +178,8 @@ export async function runScenario(scenario: TestScenario, options: RunOptions): 
       const started = performance.now();
       try {
         const result = await slot.step.run(ctx);
-        slot.status = result.ok ? "ok" : "failed";
-        slot.message = result.message;
+        slot.status = result.skipped ? "skipped" : result.ok ? "ok" : "failed";
+        slot.message = result.skipped ?? result.message;
         slot.details = result.details;
       } catch (error) {
         slot.status = "failed";
@@ -188,7 +188,7 @@ export async function runScenario(scenario: TestScenario, options: RunOptions): 
         slot.details = failure.details;
       }
       slot.durationMs = Math.round(performance.now() - started);
-      if (slot.status === "failed" && slot.step.critical !== false) failedDependency = true;
+      if ((slot.status === "failed" || slot.status === "skipped") && slot.step.critical !== false) failedDependency = true;
       emit();
     }
   } finally {
@@ -215,8 +215,12 @@ export async function runScenario(scenario: TestScenario, options: RunOptions): 
         remaining: result.remaining, storageRemaining: result.storageRemaining };
     }
     if (state.status !== "blocked") {
+      const skippedSteps = state.steps.filter(s => s.status === "skipped").length;
       state.status = state.cleanup.status === "failed" || state.steps.some(s => s.status === "failed") ? "failed"
-        : options.signal?.aborted ? "cancelled" : stepsOk ? "ok" : "failed";
+        : options.signal?.aborted ? "cancelled" : skippedSteps > 0 ? "blocked" : stepsOk ? "ok" : "failed";
+      if (state.status === "blocked") {
+        state.message = `${skippedSteps} Prüfschritt(e) übersprungen; der Lauf gilt nicht als vollständig bestanden.`;
+      }
     }
     state.records = [...ctx.created];
     state.storageObjects = [...ctx.storageObjects];

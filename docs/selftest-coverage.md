@@ -4,7 +4,7 @@ _Auto-generiert mit `npm run update:selftest-coverage`._
 
 Quelle: `src/integrations/supabase/types.ts`. Die Angaben beschreiben deklarierte Prüfumfänge, keine erfolgreichen Testläufe und keine Code-Coverage.
 
-Von 382 Tabellen haben 125 ein registriertes Szenario; 0 sind noch nicht eingeordnet. 257 sind befristet ausgenommen, davon 115 als Ausbau offen und 142 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
+Von 384 Tabellen haben 128 ein registriertes Szenario; 0 sind noch nicht eingeordnet. 256 sind befristet ausgenommen, davon 114 als Ausbau offen und 142 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
 
 ## Szenarien
 
@@ -34,8 +34,9 @@ Von 382 Tabellen haben 125 ein registriertes Szenario; 0 sind noch nicht eingeor
 | `event-planning-lifecycle` | Event-Planung (komplett: Termine, Speaker, Checkliste, Timeline) | event_plannings, event_planning_dates, event_planning_speakers, event_planning_contacts, event_planning_checklist_items, event_planning_timeline_assignments |
 | `jour-fixe-platform-integration` | Jour Fixe: Plattformquellen & Stafetten-Abschluss | meetings, meeting_agenda_items, tasks, task_decisions |
 | `knowledge-lifecycle` | Wissen: Fragen, Antworten und manuelle Prüfung | knowledge_questions, knowledge_question_events, knowledge_qa_notification_deliveries |
+| `law-proceedings` | Vorgangszuordnungen zu Gesetzen | law_proceedings, law_proceeding_events, laws, parlis_proceedings, knowledge_questions, knowledge_law_links, knowledge_question_events |
 | `laws-catalog` | Gesetzeskatalog | laws |
-| `laws-links` | Gesetzeszuordnungen | knowledge_law_links, knowledge_questions, knowledge_question_events, laws |
+| `laws-links` | Gesetzeszuordnungen | knowledge_law_links, knowledge_questions, knowledge_question_events, knowledge_question_topics, laws, topics |
 | `legislative-memory` | Gesetzesgedächtnis: vollständiger Lebenszyklus | laws, knowledge_law_links, knowledge_questions, knowledge_question_events |
 | `letter-lifecycle` | Brief-Lifecycle (Entwurf → Prüfung → Freigabe → Archiv und Folgeaufgabe) | letters, letter_attachments, letter_collaborators, letter_comments, documents, tasks |
 | `meeting-lifecycle` | Meeting-Lifecycle (vollständig + Field-Verifikation) | meetings, meeting_templates, meeting_protocol_details, meeting_protocol_addenda, meeting_agenda_items, meeting_agenda_documents, meeting_participants, appointments, tasks |
@@ -251,19 +252,21 @@ Von 382 Tabellen haben 125 ein registriertes Szenario; 0 sind noch nicht eingeor
 | `knowledge_document_topics` | Ausgenommen bis 2027-06-30 | — |
 | `knowledge_document_versions` | Ausgenommen bis 2027-06-30 | — |
 | `knowledge_documents` | Ausstehend bis 2027-06-30 | — |
-| `knowledge_law_links` | Szenario vorhanden | laws-links, legislative-memory |
+| `knowledge_law_links` | Szenario vorhanden | law-proceedings, laws-links, legislative-memory |
 | `knowledge_qa_notification_deliveries` | Szenario vorhanden | knowledge-lifecycle |
 | `knowledge_question_attachments` | Ausstehend bis 2027-06-30 | — |
 | `knowledge_question_comments` | Ausstehend bis 2027-06-30 | — |
-| `knowledge_question_events` | Szenario vorhanden | knowledge-lifecycle, laws-links, legislative-memory |
+| `knowledge_question_events` | Szenario vorhanden | knowledge-lifecycle, law-proceedings, laws-links, legislative-memory |
 | `knowledge_question_followers` | Ausstehend bis 2027-06-30 | — |
 | `knowledge_question_outdated_reports` | Ausstehend bis 2027-06-30 | — |
 | `knowledge_question_sources` | Ausstehend bis 2027-06-30 | — |
 | `knowledge_question_tags` | Ausstehend bis 2027-06-30 | — |
-| `knowledge_question_topics` | Szenario vorhanden | topic-linking |
-| `knowledge_questions` | Szenario vorhanden | knowledge-lifecycle, laws-links, legislative-memory |
+| `knowledge_question_topics` | Szenario vorhanden | laws-links, topic-linking |
+| `knowledge_questions` | Szenario vorhanden | knowledge-lifecycle, law-proceedings, laws-links, legislative-memory |
 | `knowledge_tags` | Ausstehend bis 2027-06-30 | — |
-| `laws` | Szenario vorhanden | laws-catalog, laws-links, legislative-memory |
+| `law_proceeding_events` | Szenario vorhanden | law-proceedings |
+| `law_proceedings` | Szenario vorhanden | law-proceedings |
+| `laws` | Szenario vorhanden | law-proceedings, laws-catalog, laws-links, legislative-memory |
 | `leave_requests` | Ausstehend bis 2027-03-31 | — |
 | `leave_return_tasks` | Ausgenommen bis 2027-06-30 | — |
 | `letter_archive_settings` | Ausgenommen bis 2027-06-30 | — |
@@ -320,7 +323,7 @@ Von 382 Tabellen haben 125 ein registriertes Szenario; 0 sind noch nicht eingeor
 | `parlis_ministry_lines` | Ausstehend bis 2027-06-30 | — |
 | `parlis_ministry_suggestions` | Ausstehend bis 2027-06-30 | — |
 | `parlis_ministry_topics` | Ausstehend bis 2027-06-30 | — |
-| `parlis_proceedings` | Ausstehend bis 2027-06-30 | — |
+| `parlis_proceedings` | Szenario vorhanden | law-proceedings |
 | `party_associations` | Ausstehend bis 2027-03-31 | — |
 | `planning_item_comments` | Ausgenommen bis 2027-06-30 | — |
 | `planning_item_documents` | Ausgenommen bis 2027-06-30 | — |
@@ -420,7 +423,7 @@ Von 382 Tabellen haben 125 ein registriertes Szenario; 0 sind noch nicht eingeor
 | `topic_backlog` | Szenario vorhanden | social-content-lifecycle |
 | `topic_catalog_links` | Szenario vorhanden | topic-linking |
 | `topic_module_settings` | Szenario vorhanden | topic-linking |
-| `topics` | Szenario vorhanden | contact-relations, topic-linking |
+| `topics` | Szenario vorhanden | contact-relations, laws-links, topic-linking |
 | `user_mywork_settings` | Ausgenommen bis 2027-06-30 | — |
 | `user_navigation_visits` | Ausgenommen bis 2027-06-30 | — |
 | `user_notification_privacy` | Szenario vorhanden | notification-inbox |
@@ -455,7 +458,7 @@ Jede Ausnahme verlangt eine Begründung und ein Ablaufdatum. Abgelaufene, unbegr
 | Ausgenommen | 2027-06-30 | 35 Tabellen | Reine Verknüpfungstabelle ohne eigene Fachlogik; die Beziehung entsteht im Szenario der zugehörigen Funktion. |
 | Ausstehend | 2027-06-30 | 12 Tabellen | Sicherheits-, Onboarding- oder Automationsablauf: Für diese Tabelle fehlt ein eigenes Szenario; der Ausbau ist geplant. |
 | Ausstehend | 2027-06-30 | 8 Tabellen | Knowledge 11–14 nutzen eine gezielte Abnahme-Suite; ein Live-Selbsttest-Szenario für diese Tabelle steht aus. |
-| Ausstehend | 2027-06-30 | `parlis_proceedings`, `parlis_deputy_mandates` | Parlis: Der Selbsttest prüft importierte Referenzdaten lesend. Schreibzugriffe bleiben der Datenbankmigration vorbehalten. |
+| Ausstehend | 2027-06-30 | `parlis_deputy_mandates` | Parlis-Mandatszuordnungen: Der Selbsttest prüft importierte Referenzdaten lesend. Schreibzugriffe bleiben der Datenbankmigration vorbehalten. |
 | Ausstehend | 2027-06-30 | 36 Tabellen | Wahlanalyse und Wahlhistorie: Szenarien prüfen Regeln und Lesezugriffe, schreiben aber bewusst keine importierten Bestandsdaten. |
 | Ausstehend | 2027-03-31 | 50 Tabellen | Fachlicher Ausbau offen: Für diese Tabelle fehlt noch ein Szenario oder Step; der Eintrag muss bis zum Ablauf geprüft werden. |
 | Ausstehend | 2027-06-30 | `ministry_history_entries`, `ministry_history_lines`, `ministry_history_links` | Ministerien-Historie: Der Selbsttest prüft Regeln und Lesezugriffe; Stammdaten und Verknüpfungen pflegt ausschließlich die Administration, ein schreibender Selbsttest würde echte Bestandsdaten verändern. |
@@ -577,9 +580,15 @@ Diese Manifeste sind keine Messung ausgeführter Assertions.
 - jour-fixe-platform-integration: `meeting_agenda_items`: meeting_id, title, assigned_to, result_text, order_index, system_type, is_completed, is_recurring
 - jour-fixe-platform-integration: `task_decisions`: title, description, created_by, tenant_id, status, meeting_id, meeting_result
 - jour-fixe-platform-integration: `tasks`: meeting_id, source_type, source_id, ball_owner, ball_assignee_id, next_action, next_action_due, timeline
+- law-proceedings: `law_proceedings`: tenant_id, law_id, legislature, vorgangs_id, relation_type, provision_reference, note, created_by, updated_by, created_at, updated_at, revision
+- law-proceedings: `law_proceeding_events`: tenant_id, link_id, law_id, legislature, vorgangs_id, relation_type, event_type, revision, actor_id, snapshot, created_at
+- law-proceedings: `laws`: tenant_id, title, short_title, jurisdiction, official_url, description, created_by, updated_by
 - laws-catalog: `laws`: tenant_id, title, short_title, jurisdiction, official_url, description, created_by, updated_by, created_at, updated_at, archived_at, archived_by, revision
-- laws-links: `knowledge_law_links`: tenant_id, law_id, question_id, provision_reference, legal_as_of, created_by, created_at
-- laws-links: `knowledge_questions`: tenant_id, title, description, assigned_to, created_by, updated_by, revision, metadata_revision, metadata_event, metadata_note, updated_at
+- laws-links: `knowledge_law_links`: tenant_id, law_id, question_id, provision_reference, legal_as_of, created_by, created_at, superseded_at, superseded_by_link_id, transferred_from_link_id
+- laws-links: `knowledge_questions`: tenant_id, title, description, assigned_to, created_by, updated_by, revision, metadata_revision, metadata_event, metadata_note, updated_at, answer_revision, review_status, archived_at, archive_reason, archived_by, merged_into, answer_text, answer_short, answered_by, answered_at
+- laws-links: `laws`: tenant_id, title, short_title, jurisdiction, official_url, description, created_by, updated_by
+- laws-links: `topics`: tenant_id, label
+- laws-links: `knowledge_question_topics`: tenant_id, question_id, topic_id
 - laws-links: `knowledge_question_events`: tenant_id, question_id, revision, event_type, actor_id, snapshot
 - legislative-memory: `laws`: tenant_id, title, short_title, jurisdiction, official_url, description, created_by, updated_by, created_at, updated_at, archived_at, archived_by, revision
 - legislative-memory: `knowledge_law_links`: tenant_id, law_id, question_id, provision_reference, legal_as_of, created_by, created_at

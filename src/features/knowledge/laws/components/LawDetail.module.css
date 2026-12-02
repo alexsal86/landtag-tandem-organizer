@@ -592,3 +592,309 @@
     padding: 26px 18px;
   }
 }
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin-top: 18px;
+  border-bottom: 1px solid var(--knowledge-line);
+  overflow-x: auto;
+}
+
+.tab {
+  flex: none;
+  appearance: none;
+  padding: 10px 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--knowledge-muted);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tab:hover {
+  color: var(--knowledge-ink);
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--knowledge-primary-text);
+  outline-offset: 2px;
+}
+
+.tabActive {
+  border-bottom-color: var(--knowledge-primary-text);
+  color: var(--knowledge-primary-text);
+}
+
+.proceedings {
+  min-width: 0;
+  padding-top: 18px;
+}
+
+.proceedingList {
+  display: grid;
+  gap: 16px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.proceedingItem {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.proceedingItem :global(.parlis-page) {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  min-height: 0;
+}
+
+.proceedingMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  color: var(--knowledge-muted);
+  font-size: 12.5px;
+}
+
+.proceedingPeriod {
+  color: var(--knowledge-muted);
+}
+
+.provisionBadge {
+  padding: 2px 8px;
+  border: 1px solid var(--knowledge-line);
+  border-radius: 999px;
+  background: var(--knowledge-bg);
+  color: var(--knowledge-ink);
+  font-size: 12px;
+}
+
+.proceedingNote {
+  margin: 0;
+  color: var(--knowledge-ink);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.proceedingDialog {
+  --knowledge-dialog-width: 760px;
+}
+
+.pickerMode {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+  font-size: 13px;
+}
+
+.pickerMode label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.pickerResults {
+  max-height: min(42vh, 360px);
+  margin-top: 12px;
+  padding: 10px;
+  overflow: auto;
+  border: 1px solid var(--knowledge-line);
+  border-radius: 10px;
+  background: var(--knowledge-bg);
+}
+
+.pickerLegend {
+  padding: 0 4px;
+  color: var(--knowledge-muted);
+  font-size: 12px;
+}
+
+.pickerList {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pickerOption {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.pickerOption:hover {
+  background: var(--knowledge-surface);
+}
+
+.pickerOptionSelected {
+  border-color: var(--knowledge-primary-text);
+  background: var(--knowledge-surface);
+}
+
+.pickerText {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pickerMeta {
+  color: var(--knowledge-muted);
+  font-size: 12px;
+}
+
+.pickerTitle {
+  font-size: 13.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.pickerState {
+  margin: 0;
+  padding: 8px;
+  color: var(--knowledge-muted);
+  font-size: 13px;
+}
+
+.pickerMore {
+  display: flex;
+  justify-content: center;
+  margin-top: 10px;
+}
+
+.pickerPreview {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--knowledge-line);
+  border-radius: 10px;
+  background: var(--knowledge-bg);
+  font-size: 13px;
+}
+
+.pickerPreview summary {
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.pickerPreview :global(.parlis-page) {
+  margin: 10px 0 0;
+  padding: 0;
+  background: transparent;
+  min-height: 0;
+}
+
+@media (max-width: 639px) {
+  .proceedings {
+    padding-top: 14px;
+  }
+
+  .tabs {
+    margin-top: 14px;
+  }
+
+  .tab {
+    padding: 10px 8px;
+    font-size: 13.5px;
+  }
+
+  .proceedingList {
+    gap: 14px;
+  }
+
+  .proceedingMeta {
+    gap: 5px 8px;
+  }
+
+  .proceedingDialog {
+    --knowledge-dialog-width: 760px;
+  }
+
+  .pickerResults {
+    max-height: 46vh;
+  }
+}
+
+.assignField {
+  margin-top: 14px;
+}
+
+.assignFieldLabel {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--knowledge-muted);
+  font-size: 13px;
+}
+
+.assignRetry {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--knowledge-primary-text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.existingLinks {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--knowledge-line);
+  border-radius: 10px;
+  background: var(--knowledge-bg);
+  font-size: 12.5px;
+}
+
+.existingLinks h3 {
+  margin: 0 0 6px;
+  color: var(--knowledge-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.existingLinks ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.existingLinks li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.existingLinks a {
+  color: var(--knowledge-primary-text);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.existingLinks li span {
+  color: var(--knowledge-muted);
+}
+
+.proceedingItem[id^="vorgang-"] {
+  scroll-margin-top: 96px;
+}

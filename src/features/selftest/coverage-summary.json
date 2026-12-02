@@ -2,12 +2,12 @@
   "schemaVersion": 2,
   "source": "src/integrations/supabase/types.ts",
   "counts": {
-    "total": 382,
-    "scenario": 125,
-    "deferred": 115,
+    "total": 384,
+    "scenario": 128,
+    "deferred": 114,
     "excluded": 142,
     "missing": 0,
-    "exceptions": 257
+    "exceptions": 256
   },
   "exceptionGroups": [
     {
@@ -230,10 +230,9 @@
     },
     {
       "kind": "deferred",
-      "reason": "Parlis: Der Selbsttest prüft importierte Referenzdaten lesend. Schreibzugriffe bleiben der Datenbankmigration vorbehalten.",
+      "reason": "Parlis-Mandatszuordnungen: Der Selbsttest prüft importierte Referenzdaten lesend. Schreibzugriffe bleiben der Datenbankmigration vorbehalten.",
       "expiresOn": "2027-06-30",
       "tables": [
-        "parlis_proceedings",
         "parlis_deputy_mandates"
       ]
     },
@@ -1599,6 +1598,73 @@
       "registered": true
     },
     {
+      "id": "law-proceedings",
+      "title": "Vorgangszuordnungen zu Gesetzen",
+      "touches": [
+        "law_proceedings",
+        "law_proceeding_events",
+        "laws",
+        "parlis_proceedings",
+        "knowledge_questions",
+        "knowledge_law_links",
+        "knowledge_question_events"
+      ],
+      "features": [
+        "knowledge",
+        "parlis.proceedings",
+        "permissions"
+      ],
+      "writes": [
+        {
+          "table": "law_proceedings",
+          "columns": [
+            "tenant_id",
+            "law_id",
+            "legislature",
+            "vorgangs_id",
+            "relation_type",
+            "provision_reference",
+            "note",
+            "created_by",
+            "updated_by",
+            "created_at",
+            "updated_at",
+            "revision"
+          ]
+        },
+        {
+          "table": "law_proceeding_events",
+          "columns": [
+            "tenant_id",
+            "link_id",
+            "law_id",
+            "legislature",
+            "vorgangs_id",
+            "relation_type",
+            "event_type",
+            "revision",
+            "actor_id",
+            "snapshot",
+            "created_at"
+          ]
+        },
+        {
+          "table": "laws",
+          "columns": [
+            "tenant_id",
+            "title",
+            "short_title",
+            "jurisdiction",
+            "official_url",
+            "description",
+            "created_by",
+            "updated_by"
+          ]
+        }
+      ],
+      "registered": true
+    },
+    {
       "id": "laws-catalog",
       "title": "Gesetzeskatalog",
       "touches": [
@@ -1638,7 +1704,9 @@
         "knowledge_law_links",
         "knowledge_questions",
         "knowledge_question_events",
-        "laws"
+        "knowledge_question_topics",
+        "laws",
+        "topics"
       ],
       "features": [
         "knowledge",
@@ -1655,7 +1723,10 @@
             "provision_reference",
             "legal_as_of",
             "created_by",
-            "created_at"
+            "created_at",
+            "superseded_at",
+            "superseded_by_link_id",
+            "transferred_from_link_id"
           ]
         },
         {
@@ -1671,7 +1742,45 @@
             "metadata_revision",
             "metadata_event",
             "metadata_note",
-            "updated_at"
+            "updated_at",
+            "answer_revision",
+            "review_status",
+            "archived_at",
+            "archive_reason",
+            "archived_by",
+            "merged_into",
+            "answer_text",
+            "answer_short",
+            "answered_by",
+            "answered_at"
+          ]
+        },
+        {
+          "table": "laws",
+          "columns": [
+            "tenant_id",
+            "title",
+            "short_title",
+            "jurisdiction",
+            "official_url",
+            "description",
+            "created_by",
+            "updated_by"
+          ]
+        },
+        {
+          "table": "topics",
+          "columns": [
+            "tenant_id",
+            "label"
+          ]
+        },
+        {
+          "table": "knowledge_question_topics",
+          "columns": [
+            "tenant_id",
+            "question_id",
+            "topic_id"
           ]
         },
         {
@@ -4302,6 +4411,7 @@
       "table": "knowledge_law_links",
       "status": "scenario",
       "scenarios": [
+        "law-proceedings",
         "laws-links",
         "legislative-memory"
       ],
@@ -4338,6 +4448,7 @@
       "status": "scenario",
       "scenarios": [
         "knowledge-lifecycle",
+        "law-proceedings",
         "laws-links",
         "legislative-memory"
       ],
@@ -4383,6 +4494,7 @@
       "table": "knowledge_question_topics",
       "status": "scenario",
       "scenarios": [
+        "laws-links",
         "topic-linking"
       ],
       "exception": null
@@ -4392,6 +4504,7 @@
       "status": "scenario",
       "scenarios": [
         "knowledge-lifecycle",
+        "law-proceedings",
         "laws-links",
         "legislative-memory"
       ],
@@ -4407,9 +4520,26 @@
       }
     },
     {
+      "table": "law_proceeding_events",
+      "status": "scenario",
+      "scenarios": [
+        "law-proceedings"
+      ],
+      "exception": null
+    },
+    {
+      "table": "law_proceedings",
+      "status": "scenario",
+      "scenarios": [
+        "law-proceedings"
+      ],
+      "exception": null
+    },
+    {
       "table": "laws",
       "status": "scenario",
       "scenarios": [
+        "law-proceedings",
         "laws-catalog",
         "laws-links",
         "legislative-memory"
@@ -4911,12 +5041,11 @@
     },
     {
       "table": "parlis_proceedings",
-      "status": "deferred",
-      "scenarios": [],
-      "exception": {
-        "kind": "deferred",
-        "expiresOn": "2027-06-30"
-      }
+      "status": "scenario",
+      "scenarios": [
+        "law-proceedings"
+      ],
+      "exception": null
     },
     {
       "table": "party_associations",
@@ -5810,6 +5939,7 @@
       "status": "scenario",
       "scenarios": [
         "contact-relations",
+        "laws-links",
         "topic-linking"
       ],
       "exception": null

@@ -2,13 +2,13 @@
 
 _Auto-generiert mit `npm run update:feature-catalog` aus den Fremdschlüsseln in `src/integrations/supabase/types.ts`. Nicht von Hand bearbeiten._
 
-382 Tabellen, 536 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
+384 Tabellen, 542 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
 
 ## Zentrale Tabellen
 
 Tabellen mit mindestens drei eingehenden Verweisen.
 
-### `tenants` — 160 eingehende Verweise
+### `tenants` — 162 eingehende Verweise
 
 | Von | Spalte |
 |---|---|
@@ -91,6 +91,8 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `knowledge_question_topics` | `tenant_id` |
 | `knowledge_questions` | `tenant_id` |
 | `knowledge_tags` | `tenant_id` |
+| `law_proceeding_events` | `tenant_id` |
+| `law_proceedings` | `tenant_id` |
 | `laws` | `tenant_id` |
 | `letter_occasions` | `tenant_id` |
 | `letter_template_settings` | `tenant_id` |
@@ -947,6 +949,8 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `knowledge_document_versions` | `document_id` | `knowledge_documents` |
 | `knowledge_document_versions` | `tenant_id` | `tenants` |
 | `knowledge_documents` | `tenant_id` | `tenants` |
+| `knowledge_law_links` | `superseded_by_link_id` | `knowledge_law_links` |
+| `knowledge_law_links` | `transferred_from_link_id` | `knowledge_law_links` |
 | `knowledge_law_links` | `tenant_id`, `question_id` | `knowledge_questions` |
 | `knowledge_law_links` | `tenant_id`, `law_id` | `laws` |
 | `knowledge_law_links` | `tenant_id` | `tenants` |
@@ -984,6 +988,10 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `knowledge_questions` | `tenant_id`, `merged_into` | `knowledge_questions` |
 | `knowledge_questions` | `tenant_id` | `tenants` |
 | `knowledge_tags` | `tenant_id` | `tenants` |
+| `law_proceeding_events` | `tenant_id` | `tenants` |
+| `law_proceedings` | `tenant_id`, `law_id` | `laws` |
+| `law_proceedings` | `legislature`, `vorgangs_id` | `parlis_proceedings` |
+| `law_proceedings` | `tenant_id` | `tenants` |
 | `laws` | `tenant_id` | `tenants` |
 | `leave_return_tasks` | `task_id` | `tasks` |
 | `letter_collaborators` | `letter_id` | `letters` |
