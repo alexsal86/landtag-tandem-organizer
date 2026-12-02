@@ -1,16 +1,9 @@
 // Sammelt tägliche Egress- und Datenbankgrößen-Metriken.
 // Wird via pg_cron einmal täglich um 02:00 aufgerufen.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { requireServiceRole, requireAuth, forbiddenResponse } from "../_shared/security.ts";
+import { requireServiceRole, requireAuth, forbiddenResponse, withSafeHandler } from "../_shared/security.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
-
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
-
+Deno.serve(withSafeHandler("collect-egress-metrics", async (req) => {
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
@@ -83,14 +76,14 @@ Deno.serve(async (req) => {
 
     return new Response(
       JSON.stringify({ success: true, date: today, tables: tableSizes?.length ?? 0 }),
-      { headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      { headers: { "Content-Type": "application/json" } },
     );
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     console.error("collect-egress-metrics error:", message);
     return new Response(JSON.stringify({ success: false, error: message }), {
       status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json" },
     });
   }
-});
+}));

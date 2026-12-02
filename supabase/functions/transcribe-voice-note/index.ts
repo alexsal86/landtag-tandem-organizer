@@ -1,9 +1,9 @@
 // Transcribe a voice note (m4a/wav/mp3) using OpenAI Whisper.
 // Body: { audioBase64: string, mimeType?: string, language?: string }
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.105.3";
-import { getCorsHeaders } from "../_shared/security.ts";
+import { getCorsHeaders, withSafeHandler } from "../_shared/security.ts";
 
-Deno.serve(async (req) => {
+Deno.serve(withSafeHandler("transcribe-voice-note", async (req) => {
   const cors = getCorsHeaders(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
 
@@ -89,4 +89,4 @@ Deno.serve(async (req) => {
       { status: 500, headers: { ...cors, "Content-Type": "application/json" } },
     );
   }
-});
+}));

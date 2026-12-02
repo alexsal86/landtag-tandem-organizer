@@ -11,12 +11,6 @@ import {
 } from "../_shared/gdprAnonymize.ts";
 import { hasPersonalDeletionApproval } from "./approval.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-};
-
 interface Body {
   request_id: string;
 }
@@ -24,7 +18,7 @@ interface Body {
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json" },
   });
 
 /**
@@ -56,8 +50,6 @@ async function recordGdprEvent(
 }
 
 Deno.serve(withSafeHandler("gdpr-process", async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-
   try {
     const actor = await requireAuth(req);
     if (!actor) return json({ error: "unauthorized" }, 401);

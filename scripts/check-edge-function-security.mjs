@@ -8,6 +8,7 @@ const AUTH_GUARD_PATTERNS = [
   /auth\.getUser\s*\(/,
   /Authorization/i,
   /unauthorizedResponse\s*\(/,
+  /isValidParticipantToken\s*\(/,
   /status\s*:\s*401/,
 ];
 const ROLE_GUARD_PATTERNS = [/requireRole\s*\(/, /has_role/, /\.eq\(['"]role['"]/, /forbiddenResponse\s*\(/];

@@ -1,9 +1,8 @@
 // Edge Function: generate-preparation-suggestions
 // Uses Lovable AI to generate Talking Points, Q&A, sensitive points, background facts
 // for an appointment preparation based on linked partners and event context.
-import { corsHeaders } from "https://esm.sh/@supabase/supabase-js@2.95.0/cors";
 import { chat, aiErrorResponse } from "../_shared/aiClient.ts";
-import { requireAuth, unauthorizedResponse } from "../_shared/security.ts";
+import { requireAuth, unauthorizedResponse, withSafeHandler } from "../_shared/security.ts";
 
 interface SuggestionRequest {
   visit_reason?: string;
@@ -25,9 +24,7 @@ interface SuggestionResponse {
   sensitive?: string[];
 }
 
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
-
+Deno.serve(withSafeHandler("generate-preparation-suggestions", async (req) => {
   const auth = await requireAuth(req);
   if (!auth) return unauthorizedResponse();
 
@@ -116,16 +113,16 @@ Aufgabe: ${phaseInstructions}`;
 
       const parsed: SuggestionResponse = (result.toolArgs ?? {}) as SuggestionResponse;
       return new Response(JSON.stringify(parsed), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json" },
       });
     } catch (aiErr) {
-      return aiErrorResponse(aiErr, corsHeaders);
+      return aiErrorResponse(aiErr, {});
     }
   } catch (e) {
     console.error("generate-preparation-suggestions error", e);
     return new Response(JSON.stringify({ error: e instanceof Error ? e.message : "Unknown" }), {
       status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json" },
     });
   }
-});
+}));

@@ -4,12 +4,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { chat, aiErrorResponse } from "../_shared/aiClient.ts";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-};
+import { withSafeHandler } from "../_shared/security.ts";
 
 type Mode = "contact" | "letter" | "auto";
 
@@ -21,16 +16,14 @@ interface Body {
 
 const MAX_BYTES = 15 * 1024 * 1024; // ~15 MB
 
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
-
+Deno.serve(withSafeHandler("extract-photo-data", async (req) => {
   try {
     // Auth
     const auth = req.headers.get("Authorization") ?? "";
     if (!auth.startsWith("Bearer ")) {
       return new Response(JSON.stringify({ error: "unauthorized" }), {
         status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json" },
       });
     }
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
@@ -42,7 +35,7 @@ Deno.serve(async (req) => {
     if (userErr || !userData?.user) {
       return new Response(JSON.stringify({ error: "unauthorized" }), {
         status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json" },
       });
     }
 
@@ -50,14 +43,14 @@ Deno.serve(async (req) => {
     if (!body?.imageBase64) {
       return new Response(JSON.stringify({ error: "imageBase64 required" }), {
         status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json" },
       });
     }
     const approxBytes = Math.floor((body.imageBase64.length * 3) / 4);
     if (approxBytes > MAX_BYTES) {
       return new Response(
         JSON.stringify({ error: "image too large", maxBytes: MAX_BYTES }),
-        { status: 413, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        { status: 413, headers: { "Content-Type": "application/json" } },
       );
     }
 
@@ -167,9 +160,9 @@ Deno.serve(async (req) => {
         provider: result.provider,
         model: result.model,
       }),
-      { headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      { headers: { "Content-Type": "application/json" } },
     );
   } catch (e) {
-    return aiErrorResponse(e, corsHeaders);
+    return aiErrorResponse(e, {});
   }
-});
+}));

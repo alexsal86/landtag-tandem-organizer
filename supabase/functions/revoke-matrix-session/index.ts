@@ -51,13 +51,14 @@ Deno.serve(withSafeHandler("revoke-matrix-session", async (req) => {
     .select("user_id, tenant_id, matrix_user_id, access_token, homeserver_url")
     .eq("user_id", userId);
   if (listError) {
+    console.error("revoke-matrix-session: credential lookup failed", listError);
     return json({
       report: {
         revoked: 0,
         alreadyInvalid: 0,
         failed: rows === null ? 1 : 0,
         keptRows: 1,
-        outcomes: [{ status: "failed", error: listError.message }],
+        outcomes: [{ status: "failed", error: "Zugangsdaten konnten nicht gelesen werden" }],
       },
     });
   }
@@ -75,12 +76,16 @@ Deno.serve(withSafeHandler("revoke-matrix-session", async (req) => {
             .delete()
             .eq("user_id", userId)
             .eq("tenant_id", tenantId);
-          if (error) throw new Error(error.message);
+          if (error) {
+            console.error("revoke-matrix-session: credential delete failed", error);
+            throw new Error("Zugangszeile konnte nicht entfernt werden");
+          }
         },
       },
       timeoutMs: 3_000,
     });
   } catch (error) {
+    console.error("revoke-matrix-session: revocation failed", error);
     return json({
       report: {
         revoked: 0,
@@ -89,7 +94,7 @@ Deno.serve(withSafeHandler("revoke-matrix-session", async (req) => {
         keptRows: credentials.length || 1,
         outcomes: [{
           status: "failed",
-          error: error instanceof Error ? error.message : String(error),
+          error: "Entwertung fehlgeschlagen",
         }],
       },
     });
