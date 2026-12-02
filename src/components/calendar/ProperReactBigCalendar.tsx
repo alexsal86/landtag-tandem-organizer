@@ -96,6 +96,7 @@ const TimeGridEvent = ({ event, title }: EventProps<RBCEvent>) => {
 
 interface ProperReactBigCalendarProps {
   events: CalendarEvent[];
+  focusEventId?: string;
   onEventSelect?: (event: CalendarEvent) => void;
   onEventDrop?: (event: CalendarEvent, start: Date, end: Date) => void;
   onEventResize?: (event: CalendarEvent, start: Date, end: Date) => void;
@@ -179,6 +180,7 @@ const formats = {
 
 const ProperReactBigCalendar: React.FC<ProperReactBigCalendarProps> = ({
   events,
+  focusEventId,
   date,
   view,
   onNavigate,
@@ -307,6 +309,12 @@ const ProperReactBigCalendar: React.FC<ProperReactBigCalendarProps> = ({
       return { className, style };
     }
 
+    if (event.id === focusEventId) {
+      className += ' calendar-focused-event';
+      style.outline = '2px solid hsl(var(--ring))';
+      style.outlineOffset = '-2px';
+    }
+
     if (originalEvent?.priority === 'high') {
       style.fontWeight = 'bold';
       style.boxShadow = '0 2px 8px rgba(0,0,0,0.2)';
@@ -316,7 +324,7 @@ const ProperReactBigCalendar: React.FC<ProperReactBigCalendarProps> = ({
       className, 
       style 
     };
-  }, [overlappingEventIds]);
+  }, [focusEventId, overlappingEventIds]);
 
   // Day prop getter for today highlighting
   const dayPropGetter = useCallback((date: Date) => {
@@ -369,6 +377,11 @@ const ProperReactBigCalendar: React.FC<ProperReactBigCalendarProps> = ({
         return;
       }
 
+      if (focusEventId) {
+        calendarContainer.querySelector('.calendar-focused-event')?.scrollIntoView?.({ block: 'center', inline: 'nearest' });
+        return;
+      }
+
       const currentTimeIndicator = calendarContainer.querySelector('.rbc-current-time-indicator') as HTMLElement | null;
       const timeContent = calendarContainer.querySelector('.rbc-time-content') as HTMLElement | null;
 
@@ -383,7 +396,7 @@ const ProperReactBigCalendar: React.FC<ProperReactBigCalendarProps> = ({
     return () => {
       window.clearTimeout(timeoutId);
     };
-  }, [date, view]);
+  }, [date, view, focusEventId]);
 
   useEffect(() => {
     if (view !== Views.DAY && view !== Views.WEEK) {

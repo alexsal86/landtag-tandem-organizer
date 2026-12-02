@@ -59,6 +59,7 @@ export function CalendarView() {
   const { appointments: sharedAppointments, loading, refreshAppointments } = useCalendarData(currentDate, view);
   const privateCalendar = usePrivateCalendarAppointments(currentDate, view);
   const [privateSlot, setPrivateSlot] = useState<{ start: Date; end: Date; event?: CalendarEvent; scope: string } | null>(null);
+  const [savedPrivateAppointment, setSavedPrivateAppointment] = useState<{ id: string; scope: string; calendarDate: Date } | null>(null);
   const [privateBlock, setPrivateBlock] = useState<{ event: CalendarEvent; scope: string } | null>(null);
   const appointments = useMemo(() => [...sharedAppointments, ...(privateCalendar.data ?? [])], [sharedAppointments, privateCalendar.data]);
   const { handleEventDrop, handleEventResize } = useCalendarOperations(refreshAppointments);
@@ -97,6 +98,21 @@ export function CalendarView() {
   const radarAppointments = useMemo(() => [...visibleAppointments, ...requestEvents].map(event => ({ ...event, hasCollision: appointments.some(other => overlaps(event, other)) })), [visibleAppointments, appointments]);
   const currentAppointment = appointments.find(event => event.id === selectedAppointment?.id) ?? selectedAppointment;
 
+  const savedPrivate = savedPrivateAppointment?.scope === privateCalendar.scopeKey && savedPrivateAppointment.calendarDate === currentDate
+    ? savedPrivateAppointment : null;
+  const savedPrivateEvent = privateCalendar.data?.find(event => event.privateDetails?.id === savedPrivate?.id);
+  const handlePrivateAppointmentSaved = (saved?: { id: string; startsAt: string }) => {
+    void privateCalendar.refresh();
+    if (!saved) {
+      setSavedPrivateAppointment(null);
+      return;
+    }
+    const calendarDate = new Date(`${saved.startsAt.slice(0, 10)}T12:00:00`);
+    setSavedPrivateAppointment({ id: saved.id, scope: privateCalendar.scopeKey, calendarDate });
+    setCurrentDate(calendarDate);
+    setView("day");
+  };
+
   const handleToggleSourceVisibility = (source: CalendarSource) => {
     const key = `${source.scope}:${source.id}`;
     setHiddenSourceKeys((prev) =>
@@ -106,7 +122,6 @@ export function CalendarView() {
 
   // Deep-link support
   useEffect(() => {
-    const highlightId = searchParams.get("highlight");
     const dateParam = searchParams.get("date");
 
     if (dateParam) {
@@ -114,6 +129,10 @@ export function CalendarView() {
       if (!Number.isNaN(parsed.getTime())) setCurrentDate(parsed);
     }
 
+  }, [searchParams]);
+
+  useEffect(() => {
+    const highlightId = searchParams.get("highlight");
     if (!highlightId || highlightId.startsWith("private-") || handledHighlightRef.current === highlightId) return;
 
     const match = appointments.find((a) => a.id === highlightId);
@@ -331,9 +350,13 @@ export function CalendarView() {
                 <div className="text-center py-8 text-muted-foreground">Termine werden geladen...</div>
               ) : isCalendarView(view) ? (
                 <div className="flex h-full min-h-0 flex-col">
+                  {savedPrivate && !savedPrivateEvent && privateCalendar.isSuccess && !privateCalendar.isFetching && (
+                    <p role="status" className="shrink-0 px-3 py-1 text-sm text-muted-foreground">Der Termin wurde gespeichert, konnte aber in dieser Tagesansicht noch nicht gefunden werden. <button type="button" className="underline" onClick={() => void privateCalendar.refetch()}>Erneut laden</button></p>
+                  )}
                   {privateCalendar.isError && <p role="status" className="px-3 py-1 text-sm text-muted-foreground">Private Zeitblöcke konnten nicht geladen werden. <button className="underline" onClick={() => void privateCalendar.refetch()}>Erneut versuchen</button></p>}
                   <ProperReactBigCalendar
                     events={radarAppointments}
+                    focusEventId={savedPrivateEvent?.id}
                     view={view}
                     date={currentDate}
                     onNavigate={setCurrentDate}
@@ -426,7 +449,7 @@ export function CalendarView() {
           end={privateSlot.end}
           appointment={privateSlot.event?.privateDetails}
           onClose={() => setPrivateSlot(null)}
-          onSaved={privateCalendar.refresh}
+          onSaved={handlePrivateAppointmentSaved}
         />
       )}
       {privateBlock?.scope === privateCalendar.scopeKey && (

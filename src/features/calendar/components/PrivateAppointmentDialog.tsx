@@ -37,7 +37,7 @@ export function PrivateAppointmentDialog({ tenantId, start, end, appointment, on
   end: Date;
   appointment?: PrivateAppointmentDetails;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (saved?: { id: string; startsAt: string }) => void;
 }) {
   const defaultStart = berlinInput.format(start).replace(" ", "T");
   const defaultEnd = berlinInput.format(end).replace(" ", "T");
@@ -46,6 +46,7 @@ export function PrivateAppointmentDialog({ tenantId, start, end, appointment, on
   const [description, setDescription] = useState(appointment?.description ?? "");
   const [location, setLocation] = useState(appointment?.location ?? "");
   const [startsAt, setStartsAt] = useState(appointment?.startsAt ?? defaultStart);
+  const [endChanged, setEndChanged] = useState(false);
   const [endsAt, setEndsAt] = useState(() => {
     const exclusiveEnd = appointment?.endsAt ?? defaultEnd;
     return (appointment?.allDay ?? defaultAllDay) ? `${shiftDate(exclusiveEnd, -1)}T00:00` : exclusiveEnd;
@@ -57,8 +58,30 @@ export function PrivateAppointmentDialog({ tenantId, start, end, appointment, on
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState("");
 
-  const finish = (message: string) => {
-    onSaved();
+  const changeStart = (value: string) => {
+    const next = value && allDay ? `${value}T00:00` : value;
+    const previousStart = Date.parse(`${startsAt}Z`);
+    const previousEnd = Date.parse(`${endsAt}Z`);
+    const nextStart = Date.parse(`${next}Z`);
+    if (Number.isFinite(nextStart) && (!endChanged || !endsAt || (allDay ? endsAt.slice(0, 10) < value : endsAt <= next))) {
+      const offset = Number.isFinite(previousEnd - previousStart)
+        ? Math.max(allDay ? 0 : 60_000, previousEnd - previousStart)
+        : allDay ? 0 : 60 * 60_000;
+      setEndsAt(new Date(nextStart + offset).toISOString().slice(0, 16));
+    }
+    setStartsAt(next);
+  };
+
+  const changeAllDay = (next: boolean) => {
+    if (!next && startsAt && endsAt <= startsAt) {
+      const start = Date.parse(`${startsAt}Z`);
+      if (Number.isFinite(start)) setEndsAt(new Date(start + 60 * 60_000).toISOString().slice(0, 16));
+    }
+    setAllDay(next);
+  };
+
+  const finish = (message: string, saved?: { id: string; startsAt: string }) => {
+    onSaved(saved);
     onClose();
     notify.success(message);
   };
@@ -73,6 +96,10 @@ export function PrivateAppointmentDialog({ tenantId, start, end, appointment, on
       setError("Bitte einen Titel und einen Zeitraum mit Ende nach dem Beginn angeben.");
       return;
     }
+    if (frequency !== "once" && repeatUntil && repeatUntil < startsAt.slice(0, 10)) {
+      setError("Der letzte Serientag muss am oder nach dem Beginn liegen.");
+      return;
+    }
     setBusy(true);
     try {
       const result = await supabase.rpc("save_private_calendar_appointment", {
@@ -81,8 +108,12 @@ export function PrivateAppointmentDialog({ tenantId, start, end, appointment, on
         p_starts_at: startValue, p_ends_at: endValue, p_all_day: allDay,
         p_frequency: frequency, p_repeat_until: frequency === "once" ? null : repeatUntil || null,
       });
-      if (result.error) throw result.error;
-      finish("Privater Termin gespeichert");
+      if (result.error?.code === "42501") {
+        setError("Private Termine kann nur der Abgeordnete im eigenen Kalender speichern.");
+        return;
+      }
+      if (result.error || !result.data) throw result.error ?? new Error("Fehlende Termin-ID");
+      finish("Privater Termin gespeichert", { id: result.data, startsAt: startValue });
     } catch {
       setError("Der private Termin konnte nicht gespeichert werden.");
     } finally {
@@ -116,10 +147,10 @@ export function PrivateAppointmentDialog({ tenantId, start, end, appointment, on
           <div className="space-y-1"><Label htmlFor="private-appointment-title">Titel</Label><Input id="private-appointment-title" required value={title} onChange={event => setTitle(event.target.value)} /></div>
           <div className="space-y-1"><Label htmlFor="private-appointment-location">Ort</Label><Input id="private-appointment-location" value={location} onChange={event => setLocation(event.target.value)} /></div>
           <div className="space-y-1"><Label htmlFor="private-appointment-description">Beschreibung</Label><Textarea id="private-appointment-description" value={description} onChange={event => setDescription(event.target.value)} /></div>
-          <div className="flex items-center gap-2"><Checkbox id="private-appointment-all-day" checked={allDay} onCheckedChange={value => setAllDay(value === true)} /><Label htmlFor="private-appointment-all-day">Ganztägig</Label></div>
+          <div className="flex items-center gap-2"><Checkbox id="private-appointment-all-day" checked={allDay} onCheckedChange={value => changeAllDay(value === true)} /><Label htmlFor="private-appointment-all-day">Ganztägig</Label></div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1"><Label htmlFor="private-appointment-start">Beginn</Label><Input id="private-appointment-start" required type={allDay ? "date" : "datetime-local"} value={allDay ? startsAt.slice(0, 10) : startsAt} onChange={event => setStartsAt(event.target.value && allDay ? `${event.target.value}T00:00` : event.target.value)} /></div>
-            <div className="space-y-1"><Label htmlFor="private-appointment-end">Ende</Label><Input id="private-appointment-end" required type={allDay ? "date" : "datetime-local"} value={allDay ? endsAt.slice(0, 10) : endsAt} onChange={event => setEndsAt(event.target.value && allDay ? `${event.target.value}T00:00` : event.target.value)} /></div>
+            <div className="space-y-1"><Label htmlFor="private-appointment-start">Beginn</Label><Input id="private-appointment-start" required type={allDay ? "date" : "datetime-local"} value={allDay ? startsAt.slice(0, 10) : startsAt} onChange={event => changeStart(event.target.value)} /></div>
+            <div className="space-y-1"><Label htmlFor="private-appointment-end">Ende</Label><Input id="private-appointment-end" required type={allDay ? "date" : "datetime-local"} value={allDay ? endsAt.slice(0, 10) : endsAt} onChange={event => { setEndChanged(true); setEndsAt(event.target.value && allDay ? `${event.target.value}T00:00` : event.target.value); }} /></div>
           </div>
           <div className="space-y-1">
             <Label htmlFor="private-appointment-frequency">Wiederholung</Label>
