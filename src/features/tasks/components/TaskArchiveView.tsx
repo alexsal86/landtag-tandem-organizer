@@ -10,9 +10,11 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
+import { getActiveTenantScope } from "@/integrations/supabase/tenantScope";
 import { notify } from "@/lib/notify";
 import { deleteDecision } from "@/features/decisions/api";
 import { useNotificationHighlight } from "@/hooks/useNotificationHighlight";
+import { useTenant } from "@/hooks/useTenant";
 type ArchivedTaskRow = Tables<"archived_tasks">;
 type TaskDecisionRow = Tables<"task_decisions">;
 type TaskDecisionResponseRow = Tables<"task_decision_responses">;
@@ -72,12 +74,17 @@ export function TaskArchiveView() {
   const [loading, setLoading] = useState(true);
   // Archivierte Aufgaben werden aus der globalen Suche mit ?highlight=<id> verlinkt.
   const { isHighlighted, highlightRef } = useNotificationHighlight();
+  // Nur der Wechselimpuls: den Mandanten selbst lesen Liste und Löschpfad aus
+  // derselben zentralen Quelle (getActiveTenantScope).
+  const { currentTenant } = useTenant();
+  const activeTenantId = currentTenant?.id ?? null;
 
   useEffect(() => {
     loadArchivedTasks();
     loadArchivedDecisions();
     loadArchiveSettings();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTenantId]);
 
   const loadArchivedTasks = async () => {
     try {
@@ -115,6 +122,15 @@ export function TaskArchiveView() {
   };
 
   const loadArchivedDecisions = async () => {
+    // Dieselbe Mandantenquelle wie deleteDecision: nur der zentral geprüfte
+    // aktive Mandant. Sonst listet das Archiv Entscheidungen anderer Büros, an
+    // denen der RPC-Löschpfad anschließend mit der Mandantenprüfung scheitert.
+    const tenantId = getActiveTenantScope()?.tenantId;
+    if (!tenantId) {
+      setArchivedDecisions([]);
+      return;
+    }
+
     try {
       const { data, error } = await supabase
         .from('task_decisions')
@@ -131,6 +147,7 @@ export function TaskArchiveView() {
           )
         `)
         .eq('status', 'archived')
+        .eq('tenant_id', tenantId)
         .order('archived_at', { ascending: false });
 
       if (error) throw error;
