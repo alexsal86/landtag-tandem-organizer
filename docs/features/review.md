@@ -96,7 +96,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `knowledge.collaboration` — Kollaborative Wissensbearbeitung
 - `knowledge.management` — Wissensverwaltung
 
-## Funktionen ohne Dokumentationsverweis (178)
+## Funktionen ohne Dokumentationsverweis (179)
 
 - `mywork.tabs` — Meine Arbeit – Bereichsnavigation und Einstellungen
 - `mywork.quick-access` — Schnellzugriff und zuletzt besuchte Seiten
@@ -204,6 +204,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `integration.ai-suggestions` — KI-Vorschläge für Vorbereitung und Eingang
 - `integration.transcription` — Sprachaufnahme transkribieren
 - `integration.unsplash` — Bildsuche für Beiträge
+- `calendar.private-appointments` — Private Termine und Zeitblöcke
 - `calendar.create-appointment` — Termin anlegen
 - `calendar.edit-move` — Termin bearbeiten und verschieben
 - `calendar.guests` — Gäste und Teilnehmende verwalten
@@ -293,7 +294,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `platform.notification-delivery-legacy-policy` — Frühere fachübergreifende Zustellrichtlinie (ersetzt) (entfernt)
 - `cases.legacy-routes` — Legacy-Vorgangsrouten (veraltet)
 
-## Funktionen mit Einschränkungen oder offenen Punkten (159)
+## Funktionen mit Einschränkungen oder offenen Punkten (160)
 
 ### `mywork.dashboard`
 
@@ -889,6 +890,10 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 ### `integration.edge-contract-tests`
 
 - Die Contract-Tests wurden hier nicht ausgeführt; der Nachweis ist die Datei.
+
+### `calendar.private-appointments`
+
+- Der Selbsttest prüft die Mandantengrenze. Er beobachtet die Darstellung unter zwei verschiedenen Konten nicht.
 
 ### `calendar.edit-move`
 

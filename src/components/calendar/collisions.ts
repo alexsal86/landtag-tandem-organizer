@@ -1,7 +1,8 @@
 import type { CalendarEvent } from "./types";
 
 export function overlaps(a: CalendarEvent, b: CalendarEvent): boolean {
-  return a.id !== b.id && !a.is_all_day && !a.allDay && !b.is_all_day && !b.allDay &&
+  return a.id !== b.id && (a.privateAppointment || (!a.is_all_day && !a.allDay)) &&
+    (b.privateAppointment || (!b.is_all_day && !b.allDay)) &&
     !!a.endTime && !!b.endTime && a.date < b.endTime && b.date < a.endTime;
 }
 
@@ -19,6 +20,6 @@ export function nextFreeSlot(event: CalendarEvent, events: CalendarEvent[]): Dat
 }
 
 export function canMoveAppointment(event: CalendarEvent): boolean {
-  return event.sourceScope === "internal" && !event._isExternal && !event._isRecurring &&
+  return !event.privateAppointment && event.sourceScope === "internal" && !event._isExternal && !event._isRecurring &&
     !/^(external-|blocked-)/.test(event.id) && event.type !== "birthday";
 }

@@ -44,12 +44,14 @@ const mockTenant = {
 };
 
 function setupSupabaseMock(data: any[] | null, error: any = null) {
+  const result = Promise.resolve({ data, error });
+  const chain = {
+    eq: vi.fn(),
+    returns: vi.fn(() => result),
+  };
+  chain.eq.mockReturnValue(chain);
   mockSupabase.from.mockReturnValue({
-    select: vi.fn(() => ({
-      eq: vi.fn(() => ({
-        eq: vi.fn(() => Promise.resolve({ data, error })),
-      })),
-    })),
+    select: vi.fn(() => chain),
   });
 }
 

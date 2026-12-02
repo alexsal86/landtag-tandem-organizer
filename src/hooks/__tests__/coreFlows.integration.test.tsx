@@ -23,6 +23,10 @@ vi.mock("@/lib/notify", () => ({
   notify: {
     success: (title: string, options?: { description?: string }) => toastSpy({ title, ...options }),
     error: (title: string, options?: { description?: string }) => toastSpy({ title, description: options?.description, variant: "destructive" }),
+    info: (title: string, options?: { description?: string }) => toastSpy({ title, ...options }),
+    critical: (title: string, options?: { description?: string }) => toastSpy({ title, ...options }),
+    urgent: (title: string, options?: { description?: string }) => toastSpy({ title, ...options }),
+    dismiss: vi.fn(),
   },
 }));
 
@@ -81,6 +85,7 @@ describe("Core flows integration", () => {
     mockSupabaseClient.setSession({ user: { id: "user-1", email: "user@example.com" } });
     mockSupabaseClient.setTenantMemberships(tenantMemberships);
     mockSupabaseClient.setTableResult("notifications", {
+      count: 1,
       data: [
         {
           id: "n1",
@@ -107,6 +112,8 @@ describe("Core flows integration", () => {
 
     const tenantHook = renderHook(() => useTenant(), { wrapper });
     await waitFor(() => expect(tenantHook.result.current.loading).toBe(false));
+    // The session resolves before the memberships; switching needs loaded tenants.
+    await waitFor(() => expect(tenantHook.result.current.tenants).toHaveLength(2));
 
     act(() => tenantHook.result.current.switchTenant("tenant-b"));
     expect(tenantHook.result.current.currentTenant?.id).toBe("tenant-b");
@@ -128,11 +135,13 @@ describe("Core flows integration", () => {
   });
 
   it("archives letter through the unified edge-function path", async () => {
-    const { result } = renderHook(() => useLetterArchiving(), { wrapper });
+    const { result } = renderHook(() => ({ auth: useAuth(), archiving: useLetterArchiving() }), { wrapper });
+    // Archiving requires the resolved session, not just a rendered provider.
+    await waitFor(() => expect(result.current.auth.user?.id).toBe("user-1"));
 
     let archived = false;
     await act(async () => {
-      archived = await result.current.archiveLetter({
+      archived = await result.current.archiving.archiveLetter({
         id: "letter-1",
         title: "Testbrief",
         content: "Hallo",

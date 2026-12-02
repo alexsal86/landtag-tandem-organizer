@@ -28,11 +28,12 @@ vi.mock('./admin/FactionsAdmin', () => ({ FactionsAdmin: () => null }));
 const openCandidates = () => fireEvent.mouseDown(screen.getByRole('tab', { name: /Kandidaturen, Ergebnisse & Landeslisten/ }), { button: 0 });
 
 describe('Gemeinsamer Kandidatur- und Landeslistenbereich', () => {
-  it('erhält die gewählte Periode beim Wechsel der Unteransicht und platziert das Register zuletzt', () => {
+  it('erhält die gewählte Periode beim Wechsel der Unteransicht und hält Register und Landestrends am Ende', () => {
     render(<ElectionHistoryAdmin />);
     const tabs = screen.getAllByRole('tab');
-    expect(tabs[tabs.length - 1]).toHaveTextContent('Gesamtregister');
-    expect(tabs[tabs.length - 2]).toHaveTextContent('Problemfälle');
+    expect(tabs[tabs.length - 1]).toHaveTextContent('Landestrends');
+    expect(tabs[tabs.length - 2]).toHaveTextContent('Gesamtregister');
+    expect(tabs[tabs.length - 3]).toHaveTextContent('Problemfälle');
     openCandidates();
     expect(screen.getByText('Grid candidacies p18')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Excel / CSV importieren' })).toBeInTheDocument();

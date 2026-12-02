@@ -233,11 +233,12 @@ export const validateWorkflowDefinition = (payload: unknown): {
   }
 
   const actionIds = new Set(workflow.actions.map((action) => action.id));
-  const actionEdges = new Map<string, string[]>();
+  const actionEdges = new Map<string, string[]>(
+    workflow.actions.map((action) => [action.id, [...action.onSuccessActionIds, ...action.onFailureActionIds]]),
+  );
 
   for (const action of workflow.actions) {
     const refs = [...action.dependsOnActionIds, ...action.onSuccessActionIds, ...action.onFailureActionIds];
-    actionEdges.set(action.id, refs);
 
     for (const ref of refs) {
       if (!actionIds.has(ref)) {
@@ -247,6 +248,12 @@ export const validateWorkflowDefinition = (payload: unknown): {
           path: "actions",
         });
       }
+    }
+
+    // A dependency is an edge from the prerequisite to the dependent action;
+    // drawing it the other way would turn a normal sequence into a cycle.
+    for (const dependency of action.dependsOnActionIds) {
+      actionEdges.get(dependency)?.push(action.id);
     }
   }
 

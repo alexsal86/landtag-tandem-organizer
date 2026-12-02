@@ -8,6 +8,13 @@ const mock = vi.hoisted(() => ({
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   auth: { getSession: mock.getSession },
+  rpc: async (name: string, args: Record<string, string>) => {
+    if (name === "delete_decision_selftest_record") {
+      mock.deletes.push(`task_decisions/${args._decision_id}`);
+      mock.rows.delete(args._decision_id);
+    }
+    return { data: null, error: null };
+  },
   from: (table: string) => {
     let id = "";
     let deleting = false;

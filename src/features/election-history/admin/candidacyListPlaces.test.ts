@@ -31,9 +31,9 @@ describe('Listenplätze bei Kandidaturergebnissen', () => {
 });
 
 describe('Wahldaten-Werkbank', () => {
-  it('gruppiert Ergebnisse und Landeslisten, hält alle anderen Ansichten und das Register zuletzt', () => {
+  it('gruppiert Ergebnisse und Landeslisten und hält das Register vor den Landestrends', () => {
     expect(historyWorkspaceTab('state_lists')).toBe('candidacies');
     expect(historyWorkspaceTab('issues')).toBe('issues');
-    expect(historyWorkspaceTabs.map(tab => tab.id)).toEqual(['periods', 'districts', 'mandates', 'candidacies', 'factions', 'quality', 'sources', 'issues', 'deputies']);
+    expect(historyWorkspaceTabs.map(tab => tab.id)).toEqual(['periods', 'districts', 'mandates', 'candidacies', 'factions', 'quality', 'sources', 'issues', 'deputies', 'polls']);
   });
 });

@@ -2,7 +2,7 @@ import { CollisionRadar } from "@/components/calendar/CollisionRadar";
 import { overlaps } from "@/components/calendar/collisions";
 import { useState, useEffect, useRef, startTransition, useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Calendar, CalendarClock, ChevronLeft, ChevronRight, SlidersHorizontal, X } from "lucide-react";
+import { Calendar, CalendarClock, LockKeyhole, ChevronLeft, ChevronRight, SlidersHorizontal, X } from "lucide-react";
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -24,6 +24,8 @@ import { CalendarHeader } from "@/components/calendar/CalendarHeader";
 import { useCalendarData } from "@/components/calendar/hooks/useCalendarData";
 import { useCalendarOperations } from "@/components/calendar/hooks/useCalendarOperations";
 import type { CalendarEvent } from "@/components/calendar/types";
+import { usePrivateCalendarAppointments, PRIVATE_APPOINTMENT_LABEL } from "../usePrivateCalendarAppointments";
+import { PrivateAppointmentDialog } from "./PrivateAppointmentDialog";
 import { usePersistentState } from "@/hooks/usePersistentState";
 import type { CalendarSource } from "@/components/calendar/CalendarSidebarSources";
 
@@ -54,7 +56,11 @@ export function CalendarView() {
   const handledHighlightRef = useRef<string | null>(null);
   const [hiddenSourceKeys, setHiddenSourceKeys] = usePersistentState<string[]>("calendar.hidden-source-keys", []);
 
-  const { appointments, loading, refreshAppointments } = useCalendarData(currentDate, view);
+  const { appointments: sharedAppointments, loading, refreshAppointments } = useCalendarData(currentDate, view);
+  const privateCalendar = usePrivateCalendarAppointments(currentDate, view);
+  const [privateSlot, setPrivateSlot] = useState<{ start: Date; end: Date; event?: CalendarEvent; scope: string } | null>(null);
+  const [privateBlock, setPrivateBlock] = useState<{ event: CalendarEvent; scope: string } | null>(null);
+  const appointments = useMemo(() => [...sharedAppointments, ...(privateCalendar.data ?? [])], [sharedAppointments, privateCalendar.data]);
   const { handleEventDrop, handleEventResize } = useCalendarOperations(refreshAppointments);
   const visibleAppointments = useMemo(
     () => appointments.filter((appointment) => !appointment.sourceScope || !appointment.sourceId || !hiddenSourceKeys.includes(`${appointment.sourceScope}:${appointment.sourceId}`)),
@@ -108,7 +114,7 @@ export function CalendarView() {
       if (!Number.isNaN(parsed.getTime())) setCurrentDate(parsed);
     }
 
-    if (!highlightId || handledHighlightRef.current === highlightId) return;
+    if (!highlightId || highlightId.startsWith("private-") || handledHighlightRef.current === highlightId) return;
 
     const match = appointments.find((a) => a.id === highlightId);
     if (match) {
@@ -259,6 +265,11 @@ export function CalendarView() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+            {privateCalendar.canEdit && <Button variant="outline" size="sm" onClick={() => {
+              const start = new Date(currentDate);
+              start.setHours(9, 0, 0, 0);
+              setPrivateSlot({ start, end: new Date(start.getTime() + 60 * 60_000), scope: privateCalendar.scopeKey });
+            }}><LockKeyhole className="mr-2 size-4" />Privater Termin</Button>}
             {isMobile && (
               <Sheet open={mobileSourcesOpen} onOpenChange={setMobileSourcesOpen}>
                 <SheetTrigger asChild>
@@ -316,23 +327,34 @@ export function CalendarView() {
             <CardContent className="p-0 flex-1 min-h-0 overflow-hidden">
               {view === "polls" ? (
                 <PollListView />
-              ) : loading ? (
+              ) : loading || privateCalendar.isLoading ? (
                 <div className="text-center py-8 text-muted-foreground">Termine werden geladen...</div>
               ) : isCalendarView(view) ? (
-                <ProperReactBigCalendar
-                  events={radarAppointments}
-                  view={view}
-                  date={currentDate}
-                  onNavigate={setCurrentDate}
-                  onView={(v) => setView(v as CalendarViewType)}
-                  onEventSelect={(a) => {
-                    if (a.id.startsWith(REQUEST_EVENT_PREFIX)) { openAppointmentRequestDetail(a.id.slice(REQUEST_EVENT_PREFIX.length)); return; }
-                    setSelectedAppointment(a); setSidebarOpen(true);
-                  }}
-                  onEventDrop={handleEventDrop}
-                  onEventResize={handleEventResize}
-                  onSelectSlot={(slot) => setSlotChoice({ start: slot.start, end: slot.end })}
-                />
+                <div className="flex h-full min-h-0 flex-col">
+                  {privateCalendar.isError && <p role="status" className="px-3 py-1 text-sm text-muted-foreground">Private Zeitblöcke konnten nicht geladen werden. <button className="underline" onClick={() => void privateCalendar.refetch()}>Erneut versuchen</button></p>}
+                  <ProperReactBigCalendar
+                    events={radarAppointments}
+                    view={view}
+                    date={currentDate}
+                    onNavigate={setCurrentDate}
+                    onView={(v) => setView(v as CalendarViewType)}
+                    onEventSelect={(a) => {
+                      if (a.privateAppointment) {
+                        if (a.privateDetails && privateCalendar.canEdit) {
+                          setPrivateSlot({ start: a.date, end: a.endTime ?? a.date, event: a, scope: privateCalendar.scopeKey });
+                        } else {
+                          setPrivateBlock({ event: a, scope: privateCalendar.scopeKey });
+                        }
+                        return;
+                      }
+                      if (a.id.startsWith(REQUEST_EVENT_PREFIX)) { openAppointmentRequestDetail(a.id.slice(REQUEST_EVENT_PREFIX.length)); return; }
+                      setSelectedAppointment(a); setSidebarOpen(true);
+                    }}
+                    onEventDrop={handleEventDrop}
+                    onEventResize={handleEventResize}
+                    onSelectSlot={(slot) => setSlotChoice({ start: slot.start, end: slot.end })}
+                  />
+                </div>
               ) : null}
             </CardContent>
           </Card>
@@ -374,6 +396,11 @@ export function CalendarView() {
             >
               <Calendar className="mr-2 h-4 w-4" /> Fester Termin
             </Button>
+            {privateCalendar.canEdit && <Button variant="outline" onClick={() => {
+              if (!slotChoice) return;
+              setPrivateSlot({ ...slotChoice, scope: privateCalendar.scopeKey });
+              setSlotChoice(null);
+            }}><LockKeyhole className="mr-2 size-4" />Privater Termin</Button>}
             <Button
               variant="outline"
               onClick={() => {
@@ -391,6 +418,31 @@ export function CalendarView() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {privateSlot?.scope === privateCalendar.scopeKey && privateCalendar.canEdit && privateCalendar.tenantId && (
+        <PrivateAppointmentDialog
+          tenantId={privateCalendar.tenantId}
+          start={privateSlot.start}
+          end={privateSlot.end}
+          appointment={privateSlot.event?.privateDetails}
+          onClose={() => setPrivateSlot(null)}
+          onSaved={privateCalendar.refresh}
+        />
+      )}
+      {privateBlock?.scope === privateCalendar.scopeKey && (
+        <Dialog open onOpenChange={open => { if (!open) setPrivateBlock(null); }}>
+          <DialogContent className="sm:max-w-sm">
+            <DialogHeader>
+              <DialogTitle>{PRIVATE_APPOINTMENT_LABEL}</DialogTitle>
+              <DialogDescription>
+                {format(privateBlock.event.date, "dd.MM.yyyy, HH:mm", { locale: de })}
+                {" – "}
+                {format(privateBlock.event.endTime ?? privateBlock.event.date, "dd.MM.yyyy, HH:mm", { locale: de })}
+              </DialogDescription>
+            </DialogHeader>
+          </DialogContent>
+        </Dialog>
+      )}
 
       <AppointmentPreparationSidebar
         appointmentId={selectedAppointmentForPreparation?.id || null}

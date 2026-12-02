@@ -40,6 +40,7 @@ export const CLEANUP_ORDER = [
   "appointment_guests", "appointments", "appointment_polls", "meetings", "meeting_templates", "event_planning_timeline_assignments",
   "event_planning_checklist_items", "event_planning_contacts", "event_planning_speakers",
   "event_planning_dates", "event_plannings", "daily_briefings", "notifications",
+  "press_releases", "leave_requests",
 ] as const;
 
 // Zeilen, die nur die Datenbank entfernt: Das Löschen selbst ist dem Client
