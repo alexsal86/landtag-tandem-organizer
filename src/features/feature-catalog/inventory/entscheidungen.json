@@ -386,7 +386,7 @@
       "id": "decisions.withdraw-vote",
       "subarea": "Abstimmung",
       "name": "Votum zurücknehmen",
-      "description": "Nimmt die eigene Antwort samt ihrer Aufgabenwirkung zurück: Ball, nächster Schritt und Frist kehren auf den Stand vor dem Votum zurück, solange die Aufgabe unverändert ist; eine weitergelaufene Aufgabe erhält nur einen Rücknahme-Vermerk.",
+      "description": "Nimmt die eigene Antwort samt ihrer Aufgabenwirkung zurück: Ball, nächster Schritt und Frist kehren auf den Stand vor dem Votum zurück, solange die Aufgabe unverändert ist; eine weitergelaufene Aufgabe erhält nur einen Rücknahme-Vermerk. Nach dem verbindlichen Beschluss (decided_at) und nach Ablauf der Antwortfrist ist die Rücknahme gesperrt. Hat das eigene Votum bereits eine fachliche Folgeaktion ausgelöst (Brieffreigabe, Briefrückgabe oder Terminanlage in decision_follow_up_effects), wird sie abgewiesen und auf den Brief- bzw. Terminbereich verwiesen, damit Freigabe, Versand-/Überarbeitungsaufgabe oder Termin nicht stillschweigend verschwinden. Die Rücknahme läuft ausschließlich über den RPC; die bisherige Implementierung ist als withdraw_decision_response_internal nur für die Service-Rolle erreichbar.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -394,18 +394,23 @@
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
         "src/components/dashboard/DashboardDecisionsWidget.tsx",
-        "supabase/legacy/migrations/20261128090001_decision_vote_withdrawal_snapshot.sql"
+        "supabase/legacy/migrations/20261128090001_decision_vote_withdrawal_snapshot.sql",
+        "supabase/migrations/20261202200000_decision_vote_revision_guards.sql",
+        "docs/decision-vote-revision.md"
       ],
       "components": [
         "src/components/dashboard/DashboardDecisionsWidget.tsx"
       ],
       "rpcs": [
-        "withdraw_decision_response"
+        "withdraw_decision_response",
+        "withdraw_decision_response_internal",
+        "decision_vote_revision_selftest"
       ],
       "tables": [
         "task_decision_responses",
         "task_decision_vote_effects",
         "task_decision_participants",
+        "decision_follow_up_effects",
         "tasks"
       ],
       "roles": [
@@ -422,21 +427,24 @@
       ],
       "limitations": [
         "Die Zustellung der Votum-Benachrichtigung lässt sich nicht zurückholen; die Rücknahme berührt sie nicht, weil sie zum Votum gehört hat.",
-        "Ein Votum aus der Zeit vor dem Snapshot (Migration 20261128090000) hat keinen gespeicherten Vorher-Zustand; seine Rücknahme vermerkt das im Verlauf und lässt den Ball beim Büro."
+        "Ein Votum aus der Zeit vor dem Snapshot (Migration 20261128090000) hat keinen gespeicherten Vorher-Zustand; seine Rücknahme vermerkt das im Verlauf und lässt den Ball beim Büro.",
+        "Bereits ausgelöste Brief- oder Terminfolgen werden nicht automatisch zurückgenommen; die Rücknahme wird dann abgewiesen. Der Selbsttest prüft das mit einem Effekt-Eintrag, nicht mit echten Briefen oder Terminen."
       ]
     },
     {
       "id": "decisions.change-vote",
       "subarea": "Abstimmung",
       "name": "Antwort ändern und Verlauf einsehen",
-      "description": "Erlaubt die Änderung einer abgegebenen Antwort und hält die Antwort-Historie revisionsfähig fest.",
+      "description": "Erlaubt die Änderung einer abgegebenen Antwort und hält die Antwort-Historie revisionsfähig fest. Die Änderung ist gesperrt, sobald der verbindliche Beschluss gefasst ist (decided_at), die Antwortfrist abgelaufen ist oder das eigene Votum bereits eine Folgeaktion ausgelöst hat (Brieffreigabe, Briefrückgabe, Terminanlage). Der Guard greift unabhängig vom Aufrufer; die Meldung verweist auf den Brief- bzw. Terminbereich, statt Folgen stillschweigend zu ändern.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
       "coverage": "selftest",
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
-        "src/pages/DecisionResponse.tsx"
+        "src/pages/DecisionResponse.tsx",
+        "supabase/migrations/20261202200000_decision_vote_revision_guards.sql",
+        "docs/decision-vote-revision.md"
       ],
       "tables": [
         "task_decision_responses",
@@ -448,7 +456,7 @@
         "mitarbeiter"
       ],
       "reviewPoints": [
-        "Die Änderungsmöglichkeit ist im Szenario nur als Folgepfad, nicht als eigener Prüfschritt abgedeckt."
+        "Die Änderung ist im Szenario über den Schritt vote-revision als eigener Prüfschritt abgedeckt (Sperre nach Folgeaktion und nach Beschluss)."
       ],
       "rpcs": [
         "check_archive_after_creator_response"
@@ -781,6 +789,52 @@
       "limitations": [],
       "dependsOn": [
         "decisions.notification-email"
+      ]
+    },
+    {
+      "id": "decisions.phase-model",
+      "subarea": "Abstimmung",
+      "name": "Einheitliches Statusmodell mit Beschluss und Umsetzung",
+      "description": "Führt eine serverseitig gepflegte Phase für Entscheidungen: voting (Abstimmung läuft), questions (mindestens eine unbeantwortete Rückfrage), decided (verbindlicher Beschluss), implementation (Umsetzung begonnen) und archived. Die Phase wird aus Status, decided_at, implementation_started_at und offenen Rückfragen abgeleitet und von Triggern auf Entscheidung und Antworten aktuell gehalten; sie ist nicht frei setzbar. decide_decision (Ersteller oder Büroleitung) verlangt, dass alle Teilnehmenden geantwortet haben und keine Rückfrage offen ist, friert Voten und Inhalte ein und speichert das Ergebnis (yes/no/question/outcome). start_decision_implementation beginnt die Umsetzung, set_decision_status archiviert. Die Oberfläche zeigt die Phase als Badge und bietet Beschluss und Umsetzung im Ersteller-Menü an.",
+      "category": "fachlich",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "ui",
+      "coverage": "selftest",
+      "testResult": "nicht-ausgefuehrt",
+      "evidence": [
+        "supabase/migrations/20261202180000_decision_phase_model.sql",
+        "src/features/decisions/phase.ts",
+        "src/components/task-decisions/DecisionCompactCard.tsx",
+        "docs/decision-phase-model.md"
+      ],
+      "rpcs": [
+        "decide_decision",
+        "start_decision_implementation",
+        "decision_phase_for",
+        "refresh_decision_phase",
+        "decision_phase_model_selftest"
+      ],
+      "tables": [
+        "task_decisions",
+        "task_decision_responses",
+        "task_decision_participants"
+      ],
+      "roles": [
+        "bueroleitung",
+        "mitarbeiter",
+        "abgeordneter"
+      ],
+      "scenarios": [
+        "decision-lifecycle"
+      ],
+      "docs": [
+        "docs/decision-phase-model.md"
+      ],
+      "limitations": [
+        "Der Selbsttest läuft nur gegen die Datenbank und ist in dieser Umgebung ohne Supabase-Instanz nicht ausgeführt. Die Phasen-Badges und das Ersteller-Menü sind nicht im Browser geprüft."
+      ],
+      "dependsOn": [
+        "decisions.edit-transaction"
       ]
     },
     {

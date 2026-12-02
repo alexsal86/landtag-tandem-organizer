@@ -34,6 +34,7 @@ import {
   type TaskDecisionDetailsProps,
 } from "./taskDecisionDetails/types";
 import { notify } from "@/lib/notify";
+import { archiveDecision as archiveDecisionRequest, markDecisionNotificationsRead, replyToDecisionResponse, setDecisionCreatorResponse } from "@/features/decisions/api";
 
 export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, highlightCommentId = null, highlightResponseId = null }: TaskDecisionDetailsProps) => {
   const [decision, setDecision] = useState<DecisionDetailsState | null>(null);
@@ -66,7 +67,7 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
 
   useEffect(() => {
     if (!decisionId || !isOpen) return;
-    void supabase.rpc('mark_decision_request_notifications_read', { _decision_id: decisionId });
+    void markDecisionNotificationsRead(decisionId);
   }, [decisionId, isOpen]);
 
   useEffect(() => {
@@ -288,12 +289,7 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
     setIsLoading(true);
     try {
       // Nur der Ersteller darf hier antworten; die Prüfung liegt serverseitig.
-      const { error } = await supabase.rpc('set_decision_creator_response', {
-        _response_id: responseId,
-        _response: responseText.trim(),
-      });
-
-      if (error) throw error;
+      await setDecisionCreatorResponse(responseId, responseText.trim());
 
       notify.success("Erfolgreich", {
         description: "Antwort wurde gesendet."
@@ -317,12 +313,7 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
     
     setIsLoading(true);
     try {
-      const { error } = await supabase.rpc('reply_to_decision_response', {
-        _response_id: parentResponseId,
-        _comment: replyText.trim(),
-      });
-
-      if (error) throw error;
+      await replyToDecisionResponse(parentResponseId, replyText.trim());
 
       notify.success("Erfolgreich", { description: "Antwort wurde gesendet." 
 });
@@ -441,12 +432,7 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
     try {
       // Statuswechsel prüft die Datenbank (Ersteller/Büroleitung, zulässiger
       // Übergang) und setzt die Archivierungsfelder selbst.
-      const { error } = await supabase.rpc('set_decision_status', {
-        _decision_id: decision.id,
-        _status: 'archived',
-      });
-
-      if (error) throw error;
+      await archiveDecisionRequest(decision.id);
 
       // Erfolg melden BEVOR optionale Operationen laufen
       notify.success("Erfolgreich", {

@@ -13,6 +13,7 @@ import { RichTextDisplay } from "@/components/ui/RichTextDisplay";
 import { ResponseOption, getColorClasses, getDefaultOptions } from "@/lib/decisionTemplates";
 import { notify } from "@/lib/notify";
 import { getDecisionRecommendationStyle } from "./recommendationStyle";
+import { markDecisionNotificationsRead, respondToDecision } from "@/features/decisions/api";
 
 interface ResponseSubmitMeta {
   responseType: string;
@@ -178,19 +179,15 @@ export const TaskDecisionResponse = ({
       // die Datenbank, und eine bestehende Antwort wird dort aktualisiert statt
       // dupliziert. Abschluss- und Kommentar-Meldungen entstehen per Trigger.
       const trimmedComment = comment?.trim();
-      const { error } = await supabase.rpc('respond_to_decision', {
-        _decision_id: decisionId,
-        _response_type: responseType,
-        _comment: trimmedComment ? trimmedComment : undefined,
-      });
-
-      if (error) {
+      try {
+        await respondToDecision(decisionId, responseType, trimmedComment || undefined);
+      } catch (error) {
         debugConsole.error('Error submitting response:', error);
-        throw new Error(error.message || 'Antwort konnte nicht gespeichert werden.');
+        throw new Error(error instanceof Error ? error.message : 'Antwort konnte nicht gespeichert werden.');
       }
 
       // Nur die Anfrage-Meldung dieser Entscheidung als gelesen markieren.
-      await supabase.rpc('mark_decision_request_notifications_read', { _decision_id: decisionId });
+      await markDecisionNotificationsRead(decisionId);
 
       // Brief- und Terminfolgen (Freigabe, Rückgabe, Terminanlage) wendet die
       // Datenbank nach dem Speichern der Antwort selbst an – für alle Kanäle

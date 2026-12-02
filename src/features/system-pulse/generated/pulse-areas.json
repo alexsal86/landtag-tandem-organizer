@@ -1760,6 +1760,7 @@
             "decisions.notification-metrics",
             "decisions.outbox-hardening",
             "decisions.participants",
+            "decisions.phase-model",
             "decisions.remind",
             "decisions.result-summary",
             "decisions.security-boundaries",
@@ -1963,6 +1964,14 @@
             {
               "id": "outbox-hardening",
               "label": "Outbox: Nachttrag, Doppelversand, Worker-Abbruch und Backoff"
+            },
+            {
+              "id": "vote-revision",
+              "label": "Rücknahme und Änderung von Voten samt Folgeaktionen"
+            },
+            {
+              "id": "phase-model",
+              "label": "Statusmodell: Abstimmung, Rückfragen, Beschluss, Umsetzung, Archiv"
             },
             {
               "id": "security-boundaries",

@@ -1554,6 +1554,44 @@ export const decisionLifecycleScenario: TestScenario = {
       },
     },
     {
+      id: "vote-revision", label: "Rücknahme und Änderung von Voten samt Folgeaktionen", kind: "workflow",
+      run: async (ctx) => {
+        const response = await supabase.rpc("decision_vote_revision_selftest", { p_tenant: ctx.tenantId });
+        if (response.error) return { ok: false, message: describeError(response.error) };
+        const report = response.data && typeof response.data === "object" && !Array.isArray(response.data)
+          ? response.data as { ok?: boolean; skipped?: string; checks?: Record<string, unknown> }
+          : null;
+        if (!report) return { ok: false, message: "Der Server-Selbsttest liefert kein Ergebnis." };
+        if (report.skipped) return { ok: true, message: report.skipped, details: report.checks ?? {} };
+        return {
+          ok: report.ok === true,
+          message: report.ok === true
+            ? "Nach dem Beschluss und nach der Frist sind Rücknahme und Änderung gesperrt; hat ein Votum bereits Brief oder Termin ausgelöst, bleibt es bestehen und wird im jeweiligen Arbeitsbereich korrigiert. Ohne Folgeaktion nimmt die Rücknahme die Antwort und die Aufgaben-Stafette zurück."
+            : "Die Grenzen für Rücknahme und Änderung von Voten haben den Selbsttest nicht bestanden.",
+          details: report.checks ?? {},
+        };
+      },
+    },
+    {
+      id: "phase-model", label: "Statusmodell: Abstimmung, Rückfragen, Beschluss, Umsetzung, Archiv", kind: "workflow",
+      run: async (ctx) => {
+        const response = await supabase.rpc("decision_phase_model_selftest", { p_tenant: ctx.tenantId });
+        if (response.error) return { ok: false, message: describeError(response.error) };
+        const report = response.data && typeof response.data === "object" && !Array.isArray(response.data)
+          ? response.data as { ok?: boolean; skipped?: string; checks?: Record<string, unknown> }
+          : null;
+        if (!report) return { ok: false, message: "Der Server-Selbsttest liefert kein Ergebnis." };
+        if (report.skipped) return { ok: true, message: report.skipped, details: report.checks ?? {} };
+        return {
+          ok: report.ok === true,
+          message: report.ok === true
+            ? "Die Phase folgt dem Zustand (Abstimmung, offene Rückfrage, Beschluss, Umsetzung, Archiv), offene Rückfragen blockieren den Beschluss, und nach dem Beschluss sind Voten und Inhalte eingefroren."
+            : "Das Statusmodell hat den Selbsttest nicht bestanden.",
+          details: report.checks ?? {},
+        };
+      },
+    },
+    {
       id: "security-boundaries", label: "Sicherheit: Mandantengrenzen, RLS, RPC- und Storage-Rechte", kind: "workflow",
       run: async (ctx) => {
         const response = await supabase.rpc("decision_security_boundaries_selftest", { p_tenant: ctx.tenantId });

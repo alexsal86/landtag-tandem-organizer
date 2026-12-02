@@ -1279,6 +1279,11 @@
       "id": "decisions.follow-ups",
       "name": "Folgeaktionen für Aufgaben, Briefe und Termine",
       "area": "entscheidungen"
+    },
+    {
+      "id": "decisions.withdraw-vote",
+      "name": "Votum zurücknehmen",
+      "area": "entscheidungen"
     }
   ],
   "decision_invitation_dispatches": [
@@ -4227,6 +4232,11 @@
       "area": "entscheidungen"
     },
     {
+      "id": "decisions.phase-model",
+      "name": "Einheitliches Statusmodell mit Beschluss und Umsetzung",
+      "area": "entscheidungen"
+    },
+    {
       "id": "decisions.security-boundaries",
       "name": "Mandantengrenzen, RLS, RPC- und Storage-Rechte prüfen",
       "area": "entscheidungen"
@@ -4313,6 +4323,11 @@
     {
       "id": "decisions.notification-metrics",
       "name": "Wirkung der Entscheidungs-Meldungen messen",
+      "area": "entscheidungen"
+    },
+    {
+      "id": "decisions.phase-model",
+      "name": "Einheitliches Statusmodell mit Beschluss und Umsetzung",
       "area": "entscheidungen"
     },
     {
@@ -4429,6 +4444,11 @@
     {
       "id": "decisions.participants",
       "name": "Teilnehmende und Antwort-Token verwalten",
+      "area": "entscheidungen"
+    },
+    {
+      "id": "decisions.phase-model",
+      "name": "Einheitliches Statusmodell mit Beschluss und Umsetzung",
       "area": "entscheidungen"
     },
     {

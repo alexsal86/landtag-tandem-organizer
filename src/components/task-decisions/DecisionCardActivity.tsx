@@ -24,7 +24,7 @@ interface Participant {
     creator_response: string | null;
     parent_response_id?: string | null;
     created_at: string;
-    updated_at?: string;
+    updated_at?: string | null;
   }>;
 }
 

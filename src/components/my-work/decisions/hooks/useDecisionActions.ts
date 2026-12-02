@@ -2,7 +2,16 @@ import { useCallback, useMemo, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import type { User } from "@supabase/supabase-js";
 import { debugConsole } from "@/utils/debugConsole";
-import { supabase } from "@/integrations/supabase/client";
+import {
+  addDecisionParticipants,
+  archiveDecision as archiveDecisionRequest,
+  createDecisionTask,
+  deleteDecision,
+  removeDecisionParticipant,
+  replyToDecisionResponse,
+  setDecisionCreatorResponse,
+  updateDecisionFields,
+} from "@/features/decisions/api";
 import type { MyWorkDecision } from "../types";
 import { notify } from "@/lib/notify";
 
@@ -84,12 +93,7 @@ export function useDecisionActions({
     try {
       // Statuswechsel prüft die Datenbank (Ersteller/Büroleitung, zulässiger
       // Übergang) und setzt die Archivierungsfelder selbst.
-      const { error } = await supabase.rpc("set_decision_status", {
-        _decision_id: decisionId,
-        _status: "archived",
-      });
-
-      if (error) throw error;
+      await archiveDecisionRequest(decisionId);
 
       notify.success("Archiviert", { description: "Entscheidung wurde archiviert." 
 });
@@ -113,8 +117,7 @@ export function useDecisionActions({
     setDecisions((current) => current.filter((decision) => decision.id !== decisionId));
 
     try {
-      const { error } = await supabase.from("task_decisions").delete().eq("id", decisionId);
-      if (error) throw error;
+      await deleteDecision(decisionId);
 
       notify.success("Gelöscht", { description: "Entscheidung wurde gelöscht." 
 });
@@ -134,9 +137,7 @@ export function useDecisionActions({
 
     setCreatingTaskId(decision.id);
     try {
-      const { error } = await supabase.rpc("create_decision_task", { p_decision_id: decision.id });
-
-      if (error) throw error;
+      await createDecisionTask(decision.id);
 
       notify.success("Aufgabe erstellt", {
         description: "Aufgabe wurde aus der Entscheidung erstellt."
@@ -155,12 +156,10 @@ export function useDecisionActions({
     if (!meetingSelectorDecisionId) return;
 
     try {
-      const { error } = await supabase
-        .from("task_decisions")
-        .update({ meeting_id: meetingId, pending_for_jour_fixe: false } as never)
-        .eq("id", meetingSelectorDecisionId);
-
-      if (error) throw error;
+      await updateDecisionFields(meetingSelectorDecisionId, {
+        meeting_id: meetingId,
+        pending_for_jour_fixe: false,
+      });
 
       notify.success("Zugeordnet", { description: "Entscheidung wurde dem Jour Fixe zugeordnet." 
 });
@@ -179,12 +178,10 @@ export function useDecisionActions({
     if (!meetingSelectorDecisionId) return;
 
     try {
-      const { error } = await supabase
-        .from("task_decisions")
-        .update({ pending_for_jour_fixe: true, meeting_id: null } as never)
-        .eq("id", meetingSelectorDecisionId);
-
-      if (error) throw error;
+      await updateDecisionFields(meetingSelectorDecisionId, {
+        pending_for_jour_fixe: true,
+        meeting_id: null,
+      });
 
       notify.success("Vorgemerkt", {
         description: "Entscheidung wurde für den nächsten Jour Fixe vorgemerkt."
@@ -207,17 +204,11 @@ export function useDecisionActions({
       // Ersteller-Antwort und Rückfrage schreibt nur der serverseitige
       // Antwortweg; er entscheidet auch, ob eine bestehende Rückfrage geändert
       // oder eine neue angehängt wird.
-      const { error } = mode === "creator_response"
-        ? await supabase.rpc("set_decision_creator_response", {
-            _response_id: responseId,
-            _response: text.trim(),
-          })
-        : await supabase.rpc("reply_to_decision_response", {
-            _response_id: responseId,
-            _comment: text.trim(),
-          });
-
-      if (error) throw error;
+      if (mode === "creator_response") {
+        await setDecisionCreatorResponse(responseId, text.trim());
+      } else {
+        await replyToDecisionResponse(responseId, text.trim());
+      }
 
       notify.success("Erfolgreich", {
         description:
@@ -242,12 +233,7 @@ export function useDecisionActions({
     )));
 
     try {
-      const { error } = await supabase
-        .from("task_decisions")
-        .update({ response_deadline: date } as never)
-        .eq("id", decisionId);
-
-      if (error) throw error;
+      await updateDecisionFields(decisionId, { response_deadline: date });
 
       notify.success("Gespeichert", {
         description: date ? "Antwortfrist wurde geändert." : "Antwortfrist wurde entfernt."
@@ -269,12 +255,7 @@ export function useDecisionActions({
     )));
 
     try {
-      const { error } = await supabase
-        .from("task_decisions")
-        .update({ visible_to_all: newValue } as never)
-        .eq("id", decisionId);
-
-      if (error) throw error;
+      await updateDecisionFields(decisionId, { visible_to_all: newValue });
 
       notify.success(newValue ? "Öffentlich" : "Nicht öffentlich", {
         description: newValue
@@ -295,14 +276,7 @@ export function useDecisionActions({
 
     try {
       // Serverseitig: Bürozugehörigkeit prüfen und doppelte Einträge vermeiden.
-      const { data, error } = await supabase.rpc("add_decision_participants", {
-        _decision_id: decisionId,
-        _user_ids: userIds,
-      });
-
-      if (error) throw error;
-
-      const added = (data as { added_count?: number } | null)?.added_count ?? 0;
+      const added = await addDecisionParticipants(decisionId, userIds);
       notify.success("Hinzugefügt", {
         description: `${added} Teilnehmer hinzugefügt.`
 });
@@ -318,12 +292,7 @@ export function useDecisionActions({
   const removeParticipant = async (decisionId: string, userId: string) => {
     try {
       // Serverseitig: Wer bereits abgestimmt hat, bleibt Teil der Entscheidung.
-      const { error } = await supabase.rpc("remove_decision_participant", {
-        _decision_id: decisionId,
-        _user_id: userId,
-      });
-
-      if (error) throw error;
+      await removeDecisionParticipant(decisionId, userId);
 
       notify.success("Entfernt", { description: "Teilnehmer wurde entfernt." 
 });
@@ -347,12 +316,7 @@ export function useDecisionActions({
     )));
 
     try {
-      const { error } = await supabase
-        .from("task_decisions")
-        .update({ priority: newPriority } as never)
-        .eq("id", decisionId);
-
-      if (error) throw error;
+      await updateDecisionFields(decisionId, { priority: newPriority });
 
       notify.success(newPriority > 0 ? "Prioritär" : "Priorität entfernt");
     } catch (error) {

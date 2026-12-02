@@ -5,12 +5,12 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/legacy/migrations",
-    "migrationCount": 1141,
+    "migrationCount": 1143,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
   },
-  "machineCount": 57,
+  "machineCount": 58,
   "anomalies": [],
   "machines": [
     {
@@ -6062,6 +6062,61 @@
           "value": "warning",
           "sources": [
             "check:supabase/legacy/migrations/20260507190104_964aec00-97b8-4df7-817d-fba76bba4038.sql"
+          ]
+        }
+      ],
+      "initialStates": [],
+      "transitions": [],
+      "guards": [],
+      "reconciliation": null,
+      "limitations": [
+        "Kein Trigger im Migrationsbestand gefunden; Übergänge sind nicht durch Trigger abgesichert.",
+        "Keine belegten Statusübergänge im Migrationsbestand.",
+        "Kein Startzustand belegt; der Eintritt in die Maschine ist nicht nachweisbar."
+      ],
+      "findings": [
+        {
+          "kind": "kein-startzustand",
+          "severity": "warn",
+          "states": [],
+          "message": "Kein Spalten-Default und kein literaler INSERT belegt einen Startzustand."
+        }
+      ]
+    },
+    {
+      "id": "task_decisions.phase",
+      "table": "task_decisions",
+      "column": "phase",
+      "enumType": null,
+      "states": [
+        {
+          "value": "archived",
+          "sources": [
+            "check:supabase/migrations/20261202180000_decision_phase_model.sql"
+          ]
+        },
+        {
+          "value": "decided",
+          "sources": [
+            "check:supabase/migrations/20261202180000_decision_phase_model.sql"
+          ]
+        },
+        {
+          "value": "implementation",
+          "sources": [
+            "check:supabase/migrations/20261202180000_decision_phase_model.sql"
+          ]
+        },
+        {
+          "value": "questions",
+          "sources": [
+            "check:supabase/migrations/20261202180000_decision_phase_model.sql"
+          ]
+        },
+        {
+          "value": "voting",
+          "sources": [
+            "check:supabase/migrations/20261202180000_decision_phase_model.sql"
           ]
         }
       ],

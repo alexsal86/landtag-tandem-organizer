@@ -4,6 +4,7 @@ import { notify } from '@/lib/notify';
 import { undoToastAction } from '@/features/notifications/toastActions';
 import { caseDeadlineCompletionPatch } from '@/features/cases/items/completion';
 import type { DeadlineItem } from '@/types/dashboardDeadlines';
+import { archiveDecision } from "@/features/decisions/api";
 
 export type DeadlineAction = 'complete' | 'discard';
 type Undo = () => Promise<void>;
@@ -56,8 +57,7 @@ export async function changeDeadline(item: DeadlineItem, action: DeadlineAction)
       }
       // Statuswechsel läuft über die Datenbankfunktion (Ersteller/Büroleitung,
       // zulässiger Übergang); sie setzt auch die Archivierungsfelder.
-      const { error } = await supabase.rpc('set_decision_status', { _decision_id: item.id, _status: 'archived' });
-      if (error) throw new Error(error.message);
+      await archiveDecision(item.id);
       return undefined;
     }
     case 'eventPlanning': {

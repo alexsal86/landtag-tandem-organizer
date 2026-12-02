@@ -15,6 +15,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { cn } from '@/lib/utils';
 import { notify } from "@/lib/notify";
 import { ErrorState } from '@/components/ui-patterns';
+import { withdrawDecisionVote } from "@/features/decisions/api";
 
 /**
  * Antwortfristen werden über Berliner Kalendertage bewertet: `new Date('2026-11-25')`
@@ -81,11 +82,7 @@ function DecisionRow({ decision, expanded, onToggle, nudge, onDismissConfirmed, 
     try {
       // Die Rücknahme läuft über den RPC, weil er die vom Votum ausgelöste
       // Aufgabenwirkung (Ball, nächster Schritt, Timeline) mit zurücknimmt.
-      const { error } = await supabase.rpc('withdraw_decision_response', {
-        _decision_id: decision.id,
-        _participant_id: decision.participant_id,
-      });
-      if (error) throw error;
+      await withdrawDecisionVote(decision.id, decision.participant_id);
 
       const { data: remaining, error: verifyError } = await supabase
         .from('task_decision_responses')

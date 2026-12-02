@@ -16,6 +16,7 @@ import { SidebarDiscussionComment } from "./types";
 import { formatDistanceToNow } from "date-fns";
 import { de } from "date-fns/locale";
 import { notify } from "@/lib/notify";
+import { replyToDecisionResponse, setDecisionCreatorResponse } from "@/features/decisions/api";
 
 interface OpenQuestion {
   id: string;
@@ -118,18 +119,11 @@ export function MyWorkDecisionSidebar({
       // Beide Wege laufen über serverseitige Funktionen: die Ersteller-Antwort
       // prüft set_decision_creator_response, Rückfrage und deren Änderung
       // prüft reply_to_decision_response (eigene Rückfrage, Teilnehmerrolle).
-      const request = mode === 'creator_response'
-        ? supabase.rpc('set_decision_creator_response', {
-            _response_id: responseId,
-            _response: responseText.trim(),
-          })
-        : supabase.rpc('reply_to_decision_response', {
-            _response_id: responseId,
-            _comment: responseText.trim(),
-          });
-      const { error } = await request;
-
-      if (error) throw error;
+      if (mode === 'creator_response') {
+        await setDecisionCreatorResponse(responseId, responseText.trim());
+      } else {
+        await replyToDecisionResponse(responseId, responseText.trim());
+      }
       
       notify.success("Antwort gesendet");
       setResponseText("");

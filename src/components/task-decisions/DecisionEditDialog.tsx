@@ -12,6 +12,7 @@ import { TopicSelector } from "@/components/topics/TopicSelector";
 import { useDecisionTopics } from "@/hooks/useDecisionTopics";
 import { notify } from "@/lib/notify";
 import { berlinDateTimeToInstant, berlinDateTimeValue } from "@/utils/berlinDate";
+import { editDecision } from "@/features/decisions/api";
 
 interface DecisionEditDialogProps {
   decisionId: string;
@@ -178,16 +179,14 @@ export const DecisionEditDialog = ({ decisionId, isOpen, onClose, onUpdated }: D
       // Datenbank. Sie sperrt die Entscheidung, prüft Titel, Frist, Sichtbarkeit
       // und Bürozugehörigkeit und weist das Entfernen bereits abgegebener
       // Stimmen mit Namen ab; jeder Fehler rollt alles zurück.
-      const { error: updateError } = await supabase.rpc('edit_decision', {
-        _decision_id: decisionId,
-        _title: title.trim(),
-        _description: description.trim() || null,
-        _response_deadline: responseDeadline ? berlinDateTimeToInstant(responseDeadline).toISOString() : null,
-        _visible_to_all: visibleToAll,
-        _participant_ids: validSelectedUsers,
+      await editDecision({
+        decisionId,
+        title: title.trim(),
+        description: description.trim() || null,
+        responseDeadline: responseDeadline ? berlinDateTimeToInstant(responseDeadline).toISOString() : null,
+        visibleToAll,
+        participantUserIds: validSelectedUsers,
       });
-
-      if (updateError) throw updateError;
 
       // Die Einladung neuer Teilnehmender meldet der Trigger auf
       // task_decision_participants im Mandanten der Entscheidung.

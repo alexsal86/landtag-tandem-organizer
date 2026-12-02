@@ -17803,14 +17803,19 @@ export type Database = {
           case_item_id: string | null
           created_at: string
           created_by: string
+          decided_at: string | null
+          decision_result: Json | null
           description: string | null
           id: string
+          implementation_started_at: string | null
           invite_via_email: boolean
           jour_fixe_reserved_meeting_id: string | null
           letter_id: string | null
           meeting_id: string | null
           meeting_result: string | null
           pending_for_jour_fixe: boolean
+          phase: string
+          phase_changed_at: string
           priority: number | null
           response_deadline: string | null
           response_options: Json | null
@@ -23538,7 +23543,31 @@ export type Database = {
         Args: { p_tenant: string }
         Returns: Json
       }
+      decide_decision: {
+        Args: { _decision_id: string }
+        Returns: Json
+      }
+      decision_phase_for: {
+        Args: { _decision_id: string }
+        Returns: string
+      }
+      decision_phase_model_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      start_decision_implementation: {
+        Args: { _decision_id: string }
+        Returns: Json
+      }
+      refresh_decision_phase: {
+        Args: { _decision_id: string }
+        Returns: string
+      }
       decision_outbox_hardening_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_vote_revision_selftest: {
         Args: { p_tenant: string }
         Returns: Json
       }
@@ -24090,6 +24119,10 @@ export type Database = {
       valid_bw_poll_shares: {
         Args: { other: number; shares: Json }
         Returns: boolean
+      }
+      withdraw_decision_response_internal: {
+        Args: { _decision_id: string; _participant_id?: string }
+        Returns: Json
       }
       withdraw_decision_response: {
         Args: { _decision_id: string; _participant_id?: string }

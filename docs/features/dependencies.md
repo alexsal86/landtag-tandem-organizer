@@ -87,6 +87,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `decisions.inbox-hygiene` | `decisions.notification-digest` |
 | `decisions.notification-email` | `decisions.notification-digest` |
 | `decisions.outbox-hardening` | `decisions.notification-email` |
+| `decisions.phase-model` | `decisions.edit-transaction` |
 | `decisions.security-boundaries` | `decisions.typed-references` |
 | `decisions.deadline-reminders` | `decisions.notification-digest` |
 | `decisions.creator-deadline-warnings` | `decisions.deadline-reminders` |

@@ -25,6 +25,7 @@ import { DecisionCardActivity } from "./card/DecisionCardActivity";
 import { CalendarDays, ChevronDown, ChevronUp, Info } from "lucide-react";
 import { getPalettePromptClasses } from "@/lib/paletteStyles";
 import { notify } from "@/lib/notify";
+import { respondToDecision } from "@/features/decisions/api";
 
 interface MyWorkDecisionCardProps {
   decision: MyWorkDecision;
@@ -194,12 +195,7 @@ const MyWorkDecisionCardInner = ({ decision, isHighlighted, highlightRef, onOpen
       if (!existingResponse) throw new Error("Keine Rückmeldung gefunden, die ergänzt werden kann.");
       // Die Begründung ist eine Änderung der eigenen Antwort und läuft über
       // denselben serverseitigen Weg wie die Abstimmung selbst.
-      const { error } = await supabase.rpc("respond_to_decision", {
-        _decision_id: decision.id,
-        _response_type: existingResponse.response_type,
-        _comment: commentDraft.trim(),
-      });
-      if (error) throw error;
+      await respondToDecision(decision.id, existingResponse.response_type, commentDraft.trim());
       notify.success("Begründung gespeichert", { description: "Deine Begründung wurde als Rückmeldung zur Entscheidung gespeichert." 
 });
       clearResponseRefreshTimeout();

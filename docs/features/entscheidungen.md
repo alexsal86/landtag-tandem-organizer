@@ -6,8 +6,8 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Kennzahlen
 
-- Funktionen: **30** in **15** Unterbereichen
-- implementiert: **30**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
+- Funktionen: **31** in **15** Unterbereichen
+- implementiert: **31**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
 - ohne zugeordneten Test: **3**
 - ohne Dokumentationsverweis: **6**
 
@@ -17,6 +17,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 |---|---|---|---|---|---|
 | `decisions.vote` Abstimmen | Abstimmung | fachlich | implementiert | UI | Selbsttest |
 | `decisions.change-vote` Antwort ändern und Verlauf einsehen | Abstimmung | fachlich | implementiert | UI | Selbsttest |
+| `decisions.phase-model` Einheitliches Statusmodell mit Beschluss und Umsetzung | Abstimmung | fachlich | implementiert | UI | Selbsttest |
 | `decisions.comments` Kommentare und Reaktionen | Abstimmung | fachlich | implementiert | UI | Selbsttest |
 | `decisions.withdraw-vote` Votum zurücknehmen | Abstimmung | fachlich | implementiert | UI | Selbsttest |
 | `decisions.attachments` Anhänge an Entscheidungen | Anlegen | fachlich | implementiert | UI | teilweise |
@@ -135,6 +136,8 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `decision-lifecycle` | `deputy-queue-nudges` | Beim Abgeordneten: Freigaben anstupsen, letzte Erinnerung und 24-Stunden-Sperre | workflow | — |
 | `decision-lifecycle` | `deputy-queue-handovers` | Beim Abgeordneten: übergebene Vorgangsschritte und Gesprächsanfragen | workflow | — |
 | `decision-lifecycle` | `outbox-hardening` | Outbox: Nachttrag, Doppelversand, Worker-Abbruch und Backoff | workflow | — |
+| `decision-lifecycle` | `vote-revision` | Rücknahme und Änderung von Voten samt Folgeaktionen | workflow | — |
+| `decision-lifecycle` | `phase-model` | Statusmodell: Abstimmung, Rückfragen, Beschluss, Umsetzung, Archiv | workflow | — |
 | `decision-lifecycle` | `security-boundaries` | Sicherheit: Mandantengrenzen, RLS, RPC- und Storage-Rechte | workflow | — |
 | `decision-lifecycle` | `notification-single-path` | Benachrichtigungen: ein E-Mail-Pfad je Ereignis | workflow | — |
 | `decision-lifecycle` | `edit-transaction` | Bearbeiten als Transaktion: Teilnehmerwechsel und Votenschutz | workflow | — |
@@ -565,7 +568,7 @@ Prüft Fristen, zulässige Statusübergänge und die Stabilität der Antwortopti
 - Keine.
 
 ### `decisions.withdraw-vote` — Votum zurücknehmen
-Nimmt die eigene Antwort samt ihrer Aufgabenwirkung zurück: Ball, nächster Schritt und Frist kehren auf den Stand vor dem Votum zurück, solange die Aufgabe unverändert ist; eine weitergelaufene Aufgabe erhält nur einen Rücknahme-Vermerk.
+Nimmt die eigene Antwort samt ihrer Aufgabenwirkung zurück: Ball, nächster Schritt und Frist kehren auf den Stand vor dem Votum zurück, solange die Aufgabe unverändert ist; eine weitergelaufene Aufgabe erhält nur einen Rücknahme-Vermerk. Nach dem verbindlichen Beschluss (decided_at) und nach Ablauf der Antwortfrist ist die Rücknahme gesperrt. Hat das eigene Votum bereits eine fachliche Folgeaktion ausgelöst (Brieffreigabe, Briefrückgabe oder Terminanlage in decision_follow_up_effects), wird sie abgewiesen und auf den Brief- bzw. Terminbereich verwiesen, damit Freigabe, Versand-/Überarbeitungsaufgabe oder Termin nicht stillschweigend verschwinden. Die Rücknahme läuft ausschließlich über den RPC; die bisherige Implementierung ist als withdraw_decision_response_internal nur für die Service-Rolle erreichbar.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -578,8 +581,8 @@ Nimmt die eigene Antwort samt ihrer Aufgabenwirkung zurück: Ball, nächster Sch
 - **Services:** —
 - **Hooks:** —
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `withdraw_decision_response`
-- **Tabellen:** `task_decision_responses`, `task_decision_vote_effects`, `task_decision_participants`, `tasks`
+- **Datenbankfunktionen:** `withdraw_decision_response`, `withdraw_decision_response_internal`, `decision_vote_revision_selftest`
+- **Tabellen:** `task_decision_responses`, `task_decision_vote_effects`, `task_decision_participants`, `decision_follow_up_effects`, `tasks`
 - **Abhängigkeiten:** `decisions.vote`
 - **Selbsttests:** `decision-lifecycle`, `task-lifecycle`
 - **Unit-Tests:** —
@@ -591,18 +594,21 @@ Nimmt die eigene Antwort samt ihrer Aufgabenwirkung zurück: Ball, nächster Sch
 
 - src/components/dashboard/DashboardDecisionsWidget.tsx
 - supabase/legacy/migrations/20261128090001_decision_vote_withdrawal_snapshot.sql
+- supabase/migrations/20261202200000_decision_vote_revision_guards.sql
+- docs/decision-vote-revision.md
 
 **Bekannte Einschränkungen**
 
 - Die Zustellung der Votum-Benachrichtigung lässt sich nicht zurückholen; die Rücknahme berührt sie nicht, weil sie zum Votum gehört hat.
 - Ein Votum aus der Zeit vor dem Snapshot (Migration 20261128090000) hat keinen gespeicherten Vorher-Zustand; seine Rücknahme vermerkt das im Verlauf und lässt den Ball beim Büro.
+- Bereits ausgelöste Brief- oder Terminfolgen werden nicht automatisch zurückgenommen; die Rücknahme wird dann abgewiesen. Der Selbsttest prüft das mit einem Effekt-Eintrag, nicht mit echten Briefen oder Terminen.
 
 **Offene Prüfpunkte**
 
 - Keine.
 
 ### `decisions.change-vote` — Antwort ändern und Verlauf einsehen
-Erlaubt die Änderung einer abgegebenen Antwort und hält die Antwort-Historie revisionsfähig fest.
+Erlaubt die Änderung einer abgegebenen Antwort und hält die Antwort-Historie revisionsfähig fest. Die Änderung ist gesperrt, sobald der verbindliche Beschluss gefasst ist (decided_at), die Antwortfrist abgelaufen ist oder das eigene Votum bereits eine Folgeaktion ausgelöst hat (Brieffreigabe, Briefrückgabe, Terminanlage). Der Guard greift unabhängig vom Aufrufer; die Meldung verweist auf den Brief- bzw. Terminbereich, statt Folgen stillschweigend zu ändern.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -627,6 +633,8 @@ Erlaubt die Änderung einer abgegebenen Antwort und hält die Antwort-Historie r
 **Nachweise im Quellcode**
 
 - src/pages/DecisionResponse.tsx
+- supabase/migrations/20261202200000_decision_vote_revision_guards.sql
+- docs/decision-vote-revision.md
 
 **Bekannte Einschränkungen**
 
@@ -634,7 +642,7 @@ Erlaubt die Änderung einer abgegebenen Antwort und hält die Antwort-Historie r
 
 **Offene Prüfpunkte**
 
-- Die Änderungsmöglichkeit ist im Szenario nur als Folgepfad, nicht als eigener Prüfschritt abgedeckt.
+- Die Änderung ist im Szenario über den Schritt vote-revision als eigener Prüfschritt abgedeckt (Sperre nach Folgeaktion und nach Beschluss).
 
 ### `decisions.comments` — Kommentare und Reaktionen
 Ermöglicht Kommentare zu Entscheidungen, Antworten auf Kommentare und Emoji-Reaktionen. Ersteller-Antworten auf Antworten und Rückfragen im Antwort-Thread laufen ausschließlich über set_decision_creator_response (nur der Ersteller) und reply_to_decision_response (Teilnehmende, eigene Rückfrage); die Oberflächen schreiben die Antworttabelle nicht mehr direkt. Kommentar- und Reaktionsmeldungen entstehen per Trigger im Mandanten der Entscheidung; eine direkte Antwort meldet sich gezielt beim Elternautor statt als allgemeine Kommentarmeldung. Je Empfänger, Kommentar und Emoji höchstens eine Reaktionsmeldung in fünf Minuten, und Meldungsfehler rollen den Kommentar nicht zurück. Offene Rückfragen (Antworttyp „Rückfrage“ ohne Erstellerantwort) und Erwähnungen in Kommentaren, die ausdrücklich eine Frage stellen und noch unbeantwortet sind, erscheinen je Entscheidung einmal in „Heute zuerst“ – gesucht in allen für mich sichtbaren, nicht archivierten Entscheidungen, auch bereits beantworteten; reine Erwähnungen und ungelesene Meldungen werden nicht zur Aufgabe.
@@ -875,6 +883,44 @@ Sichert die E-Mail-Outbox der Entscheidungs-Meldungen ab: reconcile_decision_not
 **Bekannte Einschränkungen**
 
 - Keine.
+
+**Offene Prüfpunkte**
+
+- Keine.
+
+### `decisions.phase-model` — Einheitliches Statusmodell mit Beschluss und Umsetzung
+Führt eine serverseitig gepflegte Phase für Entscheidungen: voting (Abstimmung läuft), questions (mindestens eine unbeantwortete Rückfrage), decided (verbindlicher Beschluss), implementation (Umsetzung begonnen) und archived. Die Phase wird aus Status, decided_at, implementation_started_at und offenen Rückfragen abgeleitet und von Triggern auf Entscheidung und Antworten aktuell gehalten; sie ist nicht frei setzbar. decide_decision (Ersteller oder Büroleitung) verlangt, dass alle Teilnehmenden geantwortet haben und keine Rückfrage offen ist, friert Voten und Inhalte ein und speichert das Ergebnis (yes/no/question/outcome). start_decision_implementation beginnt die Umsetzung, set_decision_status archiviert. Die Oberfläche zeigt die Phase als Badge und bietet Beschluss und Umsetzung im Ersteller-Menü an.
+
+- **Kategorie:** fachlich
+- **Implementierung:** implementiert
+- **Einbindung:** UI
+- **Testabdeckung:** Selbsttest
+- **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Rollen:** `bueroleitung`, `mitarbeiter`, `abgeordneter`
+- **Routen:** —
+- **Frontend-Komponenten:** —
+- **Services:** —
+- **Hooks:** —
+- **Edge Functions:** —
+- **Datenbankfunktionen:** `decide_decision`, `start_decision_implementation`, `decision_phase_for`, `refresh_decision_phase`, `decision_phase_model_selftest`
+- **Tabellen:** `task_decisions`, `task_decision_responses`, `task_decision_participants`
+- **Abhängigkeiten:** `decisions.edit-transaction`
+- **Selbsttests:** `decision-lifecycle`
+- **Unit-Tests:** —
+- **Integrationstests:** —
+- **Browser-Tests:** —
+- **Dokumentation:** `docs/decision-phase-model.md`
+
+**Nachweise im Quellcode**
+
+- supabase/migrations/20261202180000_decision_phase_model.sql
+- src/features/decisions/phase.ts
+- src/components/task-decisions/DecisionCompactCard.tsx
+- docs/decision-phase-model.md
+
+**Bekannte Einschränkungen**
+
+- Der Selbsttest läuft nur gegen die Datenbank und ist in dieser Umgebung ohne Supabase-Instanz nicht ausgeführt. Die Phasen-Badges und das Ersteller-Menü sind nicht im Browser geprüft.
 
 **Offene Prüfpunkte**
 

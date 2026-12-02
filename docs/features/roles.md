@@ -6,7 +6,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 
 ## Funktionen je Rolle
 
-### `abgeordneter` — 217 Funktionen
+### `abgeordneter` — 218 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -77,6 +77,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `decisions.inbox-hygiene` — Inbox-Hygiene für Entscheidungs-Meldungen
 - `decisions.notification-email` — Entscheidungs-Meldungen per E-Mail
 - `decisions.outbox-hardening` — Outbox gegen Ereignisverlust und Doppelversand härten
+- `decisions.phase-model` — Einheitliches Statusmodell mit Beschluss und Umsetzung
 - `decisions.security-boundaries` — Mandantengrenzen, RLS, RPC- und Storage-Rechte prüfen
 - `decisions.deadline-reminders` — Frist-Erinnerungen vor Ablauf
 - `decisions.creator-deadline-warnings` — Fristwarnungen für den Ersteller
@@ -226,7 +227,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.global-question` — Globale Wissensfrage aus jedem Bereich
 - `knowledge.persons` — Wissenspersonen und Zuständigkeit
 
-### `bueroleitung` — 262 Funktionen
+### `bueroleitung` — 263 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -311,6 +312,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `decisions.inbox-hygiene` — Inbox-Hygiene für Entscheidungs-Meldungen
 - `decisions.notification-email` — Entscheidungs-Meldungen per E-Mail
 - `decisions.outbox-hardening` — Outbox gegen Ereignisverlust und Doppelversand härten
+- `decisions.phase-model` — Einheitliches Statusmodell mit Beschluss und Umsetzung
 - `decisions.security-boundaries` — Mandantengrenzen, RLS, RPC- und Storage-Rechte prüfen
 - `decisions.deadline-reminders` — Frist-Erinnerungen vor Ablauf
 - `decisions.creator-deadline-warnings` — Fristwarnungen für den Ersteller
@@ -491,7 +493,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.persons` — Wissenspersonen und Zuständigkeit
 - `knowledge.management` — Wissensverwaltung
 
-### `mitarbeiter` — 223 Funktionen
+### `mitarbeiter` — 224 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -564,6 +566,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `decisions.inbox-hygiene` — Inbox-Hygiene für Entscheidungs-Meldungen
 - `decisions.notification-email` — Entscheidungs-Meldungen per E-Mail
 - `decisions.outbox-hardening` — Outbox gegen Ereignisverlust und Doppelversand härten
+- `decisions.phase-model` — Einheitliches Statusmodell mit Beschluss und Umsetzung
 - `decisions.security-boundaries` — Mandantengrenzen, RLS, RPC- und Storage-Rechte prüfen
 - `decisions.deadline-reminders` — Frist-Erinnerungen vor Ablauf
 - `decisions.creator-deadline-warnings` — Fristwarnungen für den Ersteller
@@ -1044,6 +1047,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `decisions.notification-metrics` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `superadmin` |
 | `decisions.outbox-hardening` | `bueroleitung`, `mitarbeiter`, `abgeordneter` |
 | `decisions.participants` | `oeffentlich`, `abgeordneter`, `bueroleitung`, `mitarbeiter` |
+| `decisions.phase-model` | `bueroleitung`, `mitarbeiter`, `abgeordneter` |
 | `decisions.remind` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.result-summary` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.security-boundaries` | `bueroleitung`, `mitarbeiter`, `abgeordneter` |

@@ -7,6 +7,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Check, X, MessageCircle, Archive } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { notify } from "@/lib/notify";
+import { decisionPhaseMeta, getResponseSummary } from "@/features/decisions/model";
+import { archiveDecision as archiveDecisionRequest } from "@/features/decisions/api";
 interface TaskDecisionStatusProps {
   taskId: string;
   createdBy: string;
@@ -17,6 +19,7 @@ interface DecisionWithResponses {
   title: string;
   description: string | null;
   status: string;
+  phase?: string | null;
   created_at: string;
   created_by: string; // Add this field
   participants: {
@@ -53,7 +56,7 @@ export const TaskDecisionStatus = ({ taskId, createdBy }: TaskDecisionStatusProp
       // First get the decisions
       const { data: decisionsData, error: decisionsError } = await supabase
         .from('task_decisions')
-        .select('id, title, description, status, created_at, created_by')
+        .select('id, title, description, status, phase, created_at, created_by')
         .eq('task_id', taskId)
         .in('status', ['active', 'open'])
         .is('archived_at', null)
@@ -131,12 +134,7 @@ export const TaskDecisionStatus = ({ taskId, createdBy }: TaskDecisionStatusProp
     try {
       // Statuswechsel prüft die Datenbank (Ersteller/Büroleitung, zulässiger
       // Übergang) und setzt die Archivierungsfelder selbst.
-      const { error } = await supabase.rpc('set_decision_status', {
-        _decision_id: decisionId,
-        _status: 'archived',
-      });
-
-      if (error) throw error;
+      await archiveDecisionRequest(decisionId);
 
       notify.success("Erfolgreich", {
         description: "Entscheidung wurde archiviert."
@@ -151,16 +149,6 @@ export const TaskDecisionStatus = ({ taskId, createdBy }: TaskDecisionStatusProp
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const getResponseSummary = (participants: DecisionWithResponses['participants']) => {
-    const yesCount = participants.filter(p => p.responses.length > 0 && p.responses[0].response_type === 'yes').length;
-    const noCount = participants.filter(p => p.responses.length > 0 && p.responses[0].response_type === 'no').length;
-    const questionCount = participants.filter(p => p.responses.length > 0 && p.responses[0].response_type === 'question').length;
-    const totalResponses = yesCount + noCount + questionCount;
-    const pending = participants.length - totalResponses;
-
-    return { yesCount, noCount, questionCount, pending, total: participants.length };
   };
 
   const getBorderColor = (summary: ReturnType<typeof getResponseSummary>) => {
@@ -191,7 +179,6 @@ export const TaskDecisionStatus = ({ taskId, createdBy }: TaskDecisionStatusProp
     <div className="space-y-3">
       {decisions.map((decision) => {
         const summary = getResponseSummary(decision.participants);
-        const allResponsesReceived = summary.pending === 0;
         const isDecisionCreator = currentUserId && decision.created_by && currentUserId === decision.created_by; // Check if user created this specific decision
         
         return (
@@ -204,20 +191,9 @@ export const TaskDecisionStatus = ({ taskId, createdBy }: TaskDecisionStatusProp
                 <div className="flex items-center space-x-2">
                   <Badge 
                     variant="outline" 
-                    className={`${
-                      summary.questionCount > 0 
-                        ? 'text-palette-orange border-palette-orange'
-                        : allResponsesReceived 
-                          ? 'text-palette-green border-palette-green' 
-                          : 'text-palette-orange border-palette-orange'
-                    }`}
+                    className={decisionPhaseMeta(decision.phase, decision.status).badgeClassName}
                   >
-                    {summary.questionCount > 0 
-                      ? 'Rückfragen stehen aus' 
-                      : allResponsesReceived 
-                        ? 'Ergebnis verfügbar' 
-                        : 'Entscheidung'
-                    }
+                    {decisionPhaseMeta(decision.phase, decision.status).label}
                   </Badge>
                   {isDecisionCreator && (
                     <Button

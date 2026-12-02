@@ -18,6 +18,7 @@ import { TaskIntakeDialog } from "./TaskIntakeDialog";
 import { TaskReviewDialog } from "./TaskReviewDialog";
 import { TaskSlaDialog } from "./TaskSlaDialog";
 import { TaskDetailView, type TaskPatch } from "./TaskDetailView";
+import { respondToDecision } from "@/features/decisions/api";
 
 interface Props {
   userId?: string;
@@ -113,12 +114,12 @@ export function TaskStafetteWorkspace({ userId, tenantId, tasks, profiles, onRel
     // Abstimmungen laufen ausschließlich über respond_to_decision: Status,
     // Option und Kommentarpflicht prüft die Datenbank, eine bestehende Antwort
     // wird dort aktualisiert.
-    const { error } = await supabase.rpc("respond_to_decision", {
-      _decision_id: decisionId,
-      _response_type: key,
-      _comment: comment?.trim() || undefined,
-    });
-    if (error) { notify.error("Abstimmung fehlgeschlagen", { description: error.message }); return; }
+    try {
+      await respondToDecision(decisionId, key, comment?.trim() || undefined);
+    } catch (error) {
+      notify.error("Abstimmung fehlgeschlagen", { description: error instanceof Error ? error.message : "Unbekannter Fehler" });
+      return;
+    }
     notify.success("Abgestimmt");
     void refetchVotes();
     void onReload();

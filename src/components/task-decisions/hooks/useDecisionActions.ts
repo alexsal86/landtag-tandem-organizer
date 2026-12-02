@@ -1,8 +1,17 @@
 import { useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { debugConsole } from "@/utils/debugConsole";
-import { supabase } from "@/integrations/supabase/client";
-import type { DecisionRequest } from "../utils/decisionOverview";
+import {
+  archiveDecision as archiveDecisionRequest,
+  createDecisionTask,
+  decideDecision as decideDecisionRequest,
+  deleteDecision as deleteDecisionRequest,
+  replyToDecisionResponse,
+  restoreDecision as restoreDecisionRequest,
+  setDecisionCreatorResponse,
+  startDecisionImplementation,
+} from "@/features/decisions/api";
+import type { DecisionRequest } from "@/features/decisions/model";
 import { notify } from "@/lib/notify";
 
 interface UseDecisionActionsOptions {
@@ -37,17 +46,11 @@ export function useDecisionActions({
     try {
       // Ersteller-Antwort und Rückfrage laufen über die serverseitigen
       // Antwortfunktionen; Rollen- und Teilnehmerprüfung liegen dort.
-      const { error: actionError } = mode === "creator_response"
-        ? await supabase.rpc("set_decision_creator_response", {
-            _response_id: responseId,
-            _response: text.trim(),
-          })
-        : await supabase.rpc("reply_to_decision_response", {
-            _response_id: responseId,
-            _comment: text.trim(),
-          });
-
-      if (actionError) throw actionError;
+      if (mode === "creator_response") {
+        await setDecisionCreatorResponse(responseId, text.trim());
+      } else {
+        await replyToDecisionResponse(responseId, text.trim());
+      }
 
       notify.success("Erfolgreich", {
         description:
@@ -83,12 +86,7 @@ export function useDecisionActions({
     try {
       // Statuswechsel prüft die Datenbank (Ersteller/Büroleitung, zulässiger
       // Übergang) und setzt die Archivierungsfelder selbst.
-      const { error } = await supabase.rpc("set_decision_status", {
-        _decision_id: decisionId,
-        _status: "archived",
-      });
-
-      if (error) throw error;
+      await archiveDecisionRequest(decisionId);
 
       notify.success("Archiviert", { description: "Entscheidung wurde archiviert." 
 });
@@ -101,14 +99,43 @@ export function useDecisionActions({
     }
   };
 
+  const decideDecision = async (decisionId: string) => {
+    try {
+      await decideDecisionRequest(decisionId);
+      notify.success("Beschluss gefasst", {
+        description: "Der Beschluss ist verbindlich; Voten und Inhalte sind eingefroren.",
+        category: "decisions",
+      });
+      refresh();
+    } catch (error) {
+      debugConsole.error("Decision decide failed:", error);
+      notify.error("Beschluss nicht möglich", {
+        description: error instanceof Error ? error.message : "Bitte offene Rückfragen und fehlende Voten prüfen.",
+        category: "decisions",
+      });
+    }
+  };
+
+  const startImplementation = async (decisionId: string) => {
+    try {
+      await startDecisionImplementation(decisionId);
+      notify.success("Umsetzung gestartet", {
+        description: "Die Entscheidung ist jetzt in Umsetzung.",
+        category: "decisions",
+      });
+      refresh();
+    } catch (error) {
+      debugConsole.error("Decision implementation start failed:", error);
+      notify.error("Umsetzung nicht gestartet", {
+        description: error instanceof Error ? error.message : "Bitte den Beschluss prüfen.",
+        category: "decisions",
+      });
+    }
+  };
+
   const deleteDecision = async (decisionId: string) => {
     try {
-      const { error } = await supabase
-        .from("task_decisions")
-        .delete()
-        .eq("id", decisionId);
-
-      if (error) throw error;
+      await deleteDecisionRequest(decisionId);
 
       notify.success("Gelöscht", { description: "Entscheidung wurde endgültig gelöscht." 
 });
@@ -123,12 +150,7 @@ export function useDecisionActions({
 
   const restoreDecision = async (decisionId: string) => {
     try {
-      const { error } = await supabase.rpc("set_decision_status", {
-        _decision_id: decisionId,
-        _status: "active",
-      });
-
-      if (error) throw error;
+      await restoreDecisionRequest(decisionId);
 
       notify.success("Erfolgreich", { description: "Entscheidung wurde wiederhergestellt." 
 });
@@ -150,9 +172,7 @@ export function useDecisionActions({
 
     setCreatingTaskFromDecisionId(decision.id);
     try {
-      const { error } = await supabase.rpc("create_decision_task", { p_decision_id: decision.id });
-
-      if (error) throw error;
+      await createDecisionTask(decision.id);
 
       notify.success("Aufgabe erstellt", { description: "Die Aufgabe wurde aus der Entscheidung erstellt." 
 });
@@ -173,6 +193,8 @@ export function useDecisionActions({
     creatingTaskFromDecisionId,
     sendCreatorResponse,
     archiveDecision,
+    decideDecision,
+    startImplementation,
     deleteDecision,
     restoreDecision,
     createTaskFromDecision,
