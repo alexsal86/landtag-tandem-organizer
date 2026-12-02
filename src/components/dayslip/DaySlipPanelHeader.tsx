@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Ellipsis, NotebookText, Search, X } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Ellipsis, NotebookText, Search, X } from "lucide-react";
 import { Anchor as PopoverAnchor } from "@radix-ui/react-popover";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
@@ -24,6 +24,7 @@ type DaySlipPanelHeaderProps = {
   onToggleSettings: () => void;
   onToggleArchive: () => void;
   onClose: () => void;
+  onBackToSheet?: () => void;
 };
 
 const iconButtonClass = "flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 disabled:hover:bg-transparent";
@@ -42,6 +43,7 @@ export function DaySlipPanelHeader({
   onToggleSettings,
   onToggleArchive,
   onClose,
+  onBackToSheet,
 }: DaySlipPanelHeaderProps) {
   const layout = useDaySlipLayout();
   const docked = !!(layout?.docked && layout.host);
@@ -92,6 +94,7 @@ export function DaySlipPanelHeader({
               </DropdownMenuContent>
             </DropdownMenu>
             <PopoverContent aria-label="Befehle im Tageszettel" align="end" alignOffset={-26} sideOffset={12} collisionPadding={8} className="z-[60] max-h-[var(--radix-popover-content-available-height)] w-80 max-w-[calc(100vw-1rem)] space-y-3 overflow-y-auto rounded-xl text-sm">
+              <button type="button" className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground" onClick={() => { setCommandsOpen(false); onBackToSheet?.(); }}><ArrowLeft className="size-3.5" />Zurück zum Zettel</button>
               <DaySlipCommandHelp />
             </PopoverContent>
           </Popover>
@@ -142,6 +145,7 @@ export function DaySlipPanelHeader({
           {deadlineError && <p className="mt-1 text-destructive">Fristen konnten nicht aktualisiert werden. Die Aktualisierung wird erneut versucht.</p>}
         </div>
       )}
+      {onBackToSheet && <button type="button" className="mt-2 flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground" onClick={onBackToSheet}><ArrowLeft className="size-3.5" />Zurück zum Zettel</button>}
       {appointments}
     </header>
   );

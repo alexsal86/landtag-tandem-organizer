@@ -342,6 +342,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
             onToggleSearch={() => switchView(showSearch ? "default" : "search")}
             onToggleSettings={() => switchView(showSettings ? "default" : "settings")}
             onToggleArchive={() => switchView(showArchive ? "default" : "archive")}
+            onBackToSheet={showSettings || showArchive || showSearch || ds.resolveMode || !dayView.isToday ? () => { switchView("default"); ds.setResolveMode(false); if (!showSettings && !showArchive && !showSearch) switchToToday(); } : undefined}
             onClose={animateClosePanel}
           />
           {sourcePreview && sourcePreview.anchor.isConnected && <DaySlipSourcePreview
@@ -352,7 +353,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
             onClose={() => setSourcePreview(null)}
           />}
           {!ds.ready ? <div className="flex-1 p-4 text-sm text-muted-foreground">{ds.saveStatus === "error" ? "Deine lokalen Einträge bleiben erhalten. Bitte versuche das Laden erneut." : "Deine Einträge werden geladen …"}</div> : showSettings ? (
-            <DaySlipSettingsView form={settings} dayTemplateInjected={!!ds.todayData.dayTemplateInjected} transitioning={contentTransitioning} />
+            <DaySlipSettingsView todayKey={ds.todayKey} form={settings} dayTemplateInjected={!!ds.todayData.dayTemplateInjected} transitioning={contentTransitioning} />
           ) : showArchive ? (
             <DaySlipArchiveView archive={archive} transitioning={contentTransitioning} />
           ) : showSearch ? (
