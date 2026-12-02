@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { loadDecisionPage } from "@/features/decisions/api";
 import type { DecisionRequest } from "@/features/decisions/model";
+import { useDecisionChildRealtime } from "@/features/decisions/useDecisionChildRealtime";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/hooks/useTenant";
 import { debugConsole } from "@/utils/debugConsole";
@@ -121,7 +122,10 @@ export const useDecisionOverviewData = (userId?: string) => {
       debugConsole.error("Error loading more open decisions:", loadError);
       setError(loadError instanceof Error ? loadError.message : String(loadError));
     } finally {
-      if (generation === generationRef.current) setLoadingMore(null);
+      // Auch wenn Suche oder Realtime-Refresh die Generation erhöht haben:
+      // sonst bliebe der Nachlade-Button dauerhaft gesperrt und die Seite
+      // ließe sich nie wieder erweitern.
+      setLoadingMore(null);
     }
   }, [debouncedSearch, loadingMore, openCursor, tenantId]);
 
@@ -149,7 +153,10 @@ export const useDecisionOverviewData = (userId?: string) => {
       debugConsole.error("Error loading more archived decisions:", loadError);
       setError(loadError instanceof Error ? loadError.message : String(loadError));
     } finally {
-      if (generation === generationRef.current) setLoadingMore(null);
+      // Wie bei den offenen Entscheidungen: der Ladezustand wird unabhängig
+      // von der Generation zurückgesetzt, damit ein zwischenzeitlicher
+      // Refresh oder eine neue Suche das Nachladen nicht dauerhaft sperrt.
+      setLoadingMore(null);
     }
   }, [archivedCursor, debouncedSearch, loadingMore, tenantId]);
 
@@ -198,6 +205,21 @@ export const useDecisionOverviewData = (userId?: string) => {
       void supabase.removeChannel(channel);
     };
   }, [debouncedSearch, loadFirstPages, tenantId]);
+
+  // Antworten, Teilnehmende und Anhänge tragen keine tenant_id und lösen keine
+  // zuverlässige Änderung an task_decisions aus. Die Übersicht hört deshalb
+  // gezielt auf die IDs der geladenen Entscheidungen.
+  const loadedDecisionIds = useMemo(() => decisions.map((decision) => decision.id), [decisions]);
+  const refreshFromDecisionChildren = useCallback(() => {
+    const currentUserId = lastUserIdRef.current;
+    if (currentUserId) void loadFirstPages(currentUserId, debouncedSearch);
+  }, [debouncedSearch, loadFirstPages]);
+  useDecisionChildRealtime({
+    tenantId,
+    decisionIds: loadedDecisionIds,
+    enabled: !!tenantId,
+    onChange: refreshFromDecisionChildren,
+  });
 
   return {
     decisions,

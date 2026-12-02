@@ -32,14 +32,21 @@ Entscheidung. Ein leerer Suchbegriff hebt den Filter auf.
 
 - `p_bucket` ist `open` (Status `open`/`active`, nicht archiviert) oder
   `archived`.
-- Offene Seiten sortieren stabil nach `coalesce(priority, 0) DESC`,
-  `created_at DESC`, `id DESC`.
+- Offene Seiten sortieren stabil nach `coalesce(priority, 0) DESC`, dann
+  ausstehende eigene Antwort, dann offene Rückfragen (Wurzelantwort vom Typ
+  `question`), dann `created_at DESC`, `id DESC`.
 - Archivseiten sortieren nach `created_at DESC`, `id DESC`.
 - Es werden `p_limit + 1` Zeilen gelesen; die zusätzliche Zeile setzt nur
   `has_more` und wird nicht ausgeliefert.
-- `next_cursor` ist ein opaker Base64-Cursor mit Mandant, Bucket, Suchbegriff und
-  den letzten Sortierwerten. Ein Cursor aus einer anderen Suche, einem anderen
-  Bucket oder einem anderen Mandanten wird mit `22023` abgewiesen.
+- `next_cursor` wird aus der letzten ausgelieferten Zeile gebildet (nicht aus
+  der ersten), damit eine Folgeseite bei Seitengrößen über 1 ohne
+  Überschneidung weiterläuft. Er ist ein opaker Base64-Cursor mit Mandant,
+  Bucket, Suchbegriff und den letzten Sortierwerten einschließlich der beiden
+  nutzerbezogenen Flags. Ein
+  Cursor aus einer anderen Suche, einem anderen Bucket oder einem anderen
+  Mandanten wird mit `22023` abgewiesen. Cursor ohne die Flags (aus der Zeit vor
+  ihrer Einführung) gelten als 0, damit ein offener Tab nach dem Deploy ohne
+  Fehler weiterlädt.
 - `p_limit` ist auf 1–100 begrenzt.
 
 Die Indizes `idx_task_decisions_open_cursor` und
@@ -58,6 +65,21 @@ Damit nutzt die Liste denselben zentralen Zugriffshelfer wie Antworten,
 Kommentare und Anhänge, ohne dass der Browser eine ungefilterte
 Entscheidungsliste laden muss.
 
+## Sortierung offener Entscheidungen
+
+Die Übersicht sortierte früher im Browser (`sortDecisions`): Priorität, dann
+eigene noch unbeantwortete Teilnahmen, dann Entscheidungen mit offenen
+Rückfragen, dann Erstellungsdatum. Diese Reihenfolge gilt wieder, jetzt im
+Server-RPC und damit cursorfähig: Beide Flags (`sort_unanswered`,
+`sort_questions`) stehen im Cursor, sodass eine Folgeseite weder Zeilen
+überspringt noch doppelt liefert, wenn die Sortierung mehrere gleiche
+Prioritäten und Zeitstempel enthält.
+
+Die beiden Flags hängen von der anmeldenden Person ab und sind deshalb nicht
+Teil von `idx_task_decisions_open_cursor`. Der Index deckt weiterhin Mandant und
+Priorität ab; sortiert wird auf der bereits nach Mandant, Zugriff und
+Suchbegriff eingegrenzten Ergebnismenge.
+
 ## Oberfläche
 
 `useDecisionOverviewData` hält getrennte Zustände für:
@@ -69,8 +91,17 @@ Entscheidungsliste laden muss.
 „Weitere offene Entscheidungen laden“ und „Weitere archivierte Entscheidungen
 laden“ senden ausschließlich den jeweiligen Cursor und hängen die neue Seite an.
 Doppelte IDs werden abgefangen. Eine neue Suche setzt beide Cursor zurück.
+Ein laufendes Nachladen wird in beiden Buckets in jedem Fall wieder freigegeben:
+Startet währenddessen ein Realtime-Refresh oder eine neue Suche, wird die
+veraltete Seite verworfen, der Ladezustand aber zurückgesetzt.
 
 ## Selbsttest
+
+`npm run test:decision-page-order` prüft die Reihenfolge und das Keyset-Verhalten
+in einer isolierten PGlite-Instanz mit minimalem Schema: Priorität, ausstehende
+eigene Antwort, Rückfrage, Datum, dazu Seiten ohne Lücken und Wiederholungen
+sowie das unveränderte, datumsbasierte Archiv. Der Test ersetzt keinen Lauf
+gegen die echte Datenbank.
 
 Der Szenarioschritt `search-cursor` in `decision-lifecycle` legt zwei passende
 Entscheidungen an und prüft:

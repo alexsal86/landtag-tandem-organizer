@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type SetStateAction } from "react";
+import { useCallback, useEffect, useMemo, useRef, type SetStateAction } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { handleAppError } from "@/utils/errorHandler";
@@ -11,6 +11,7 @@ import { STALE_TIME } from "@/lib/query-cache";
 import { useAuth } from "@/hooks/useAuth";
 import { useTenant } from "@/hooks/useTenant";
 import { useDashboardRealtime } from "@/hooks/useDashboardRealtime";
+import { useDecisionChildRealtime } from "@/features/decisions/useDecisionChildRealtime";
 
 const isEmailFile = (name: string) => /\.(eml|msg)$/i.test(name);
 
@@ -192,6 +193,23 @@ export function useMyWorkDecisionsData(userId?: string) {
 
   useDashboardRealtime(user?.id, currentTenant?.id);
 
+  const decisions = query.data ?? [];
+  // Antworten, Teilnehmende und Anhänge haben keine tenant_id und lösen keine
+  // zuverlässige Änderung an task_decisions aus; deshalb gezielt auf die
+  // geladenen Entscheidungs-IDs hören.
+  const decisionIds = useMemo(() => decisions.map((decision) => decision.id), [decisions]);
+  const refreshDecisionsFromChildren = useCallback(() => {
+    void queryClient.invalidateQueries({
+      predicate: (cached) => cached.queryKey[0] === "my-work-decisions" && cached.queryKey.includes(currentTenant?.id),
+    });
+  }, [currentTenant?.id]);
+  useDecisionChildRealtime({
+    tenantId: currentTenant?.id,
+    decisionIds,
+    enabled: !!userId,
+    onChange: refreshDecisionsFromChildren,
+  });
+
   useEffect(() => {
     if (!query.error || reportedErrorRef.current === query.error) return;
     reportedErrorRef.current = query.error;
@@ -211,7 +229,6 @@ export function useMyWorkDecisionsData(userId?: string) {
     await queryClient.refetchQueries({ queryKey, exact: true });
   }, [currentTenant?.id, queryKey, userId]);
 
-  const decisions = query.data ?? [];
   const error = query.error instanceof Error ? query.error.message : query.error ? String(query.error) : null;
 
   return {

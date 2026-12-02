@@ -1,9 +1,10 @@
-import { useEffect, useId } from "react";
+import { useCallback, useEffect, useId } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useTenant } from "@/hooks/useTenant";
 import type { Database } from "@/integrations/supabase/types";
+import { useDecisionChildRealtime } from "./useDecisionChildRealtime";
 
 /** Bestehender Abgeordneten-Pfad: Entscheidungen ohne Antwort, mit `_decision_ids`. */
 export type DeputyDashboardDecision = Database["public"]["Functions"]["get_deputy_dashboard_decisions"]["Returns"][number];
@@ -21,7 +22,6 @@ export function useDeputyDashboardDecisions(decisionIds?: string[]) {
   const qc = useQueryClient();
   const subscriptionId = useId();
   const enabled = !!user?.id && !!tenantId && (!decisionIds || decisionIds.length > 0);
-  const decisionIdsKey = decisionIds?.join(",") ?? "";
   const query = useQuery<DeputyDashboardDecision[]>({
     queryKey: ["deputy-dashboard-decisions", tenantId, user?.id, decisionIds ?? null],
     enabled,
@@ -44,25 +44,27 @@ export function useDeputyDashboardDecisions(decisionIds?: string[]) {
         void qc.invalidateQueries({ queryKey: ["deputy-dashboard-decisions", tenantId] });
       }, 200);
     };
-    let channel = supabase.channel(`deputy-dashboard-nudges-${tenantId}-${subscriptionId}`)
+    const channel = supabase.channel(`deputy-dashboard-nudges-${tenantId}-${subscriptionId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "dashboard_decision_nudges", filter: `tenant_id=eq.${tenantId}` }, refresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "task_decisions", filter: `tenant_id=eq.${tenantId}` }, refresh);
-    // Antworten haben keine tenant_id. Ohne ausdrücklich gewählte Entscheidungen
-    // wird deshalb nicht auf die Tabelle gehört; der Antwort-Trigger aktualisiert
-    // die Entscheidung selbst, die über `task_decisions.tenant_id` ankommt.
-    if (decisionIdsKey) {
-      channel = channel.on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "task_decision_responses", filter: `decision_id=in.(${decisionIdsKey})` },
-        refresh,
-      );
-    }
-    channel.subscribe();
+      .on("postgres_changes", { event: "*", schema: "public", table: "task_decisions", filter: `tenant_id=eq.${tenantId}` }, refresh)
+      .subscribe();
     return () => {
       if (timer) clearTimeout(timer);
       void supabase.removeChannel(channel);
     };
-  }, [enabled, tenantId, subscriptionId, qc, decisionIdsKey]);
+  }, [enabled, tenantId, subscriptionId, qc]);
+
+  // Kindtabellen ohne tenant_id: nur mit den ausdrücklich gewählten
+  // Entscheidungs-IDs abonnieren. Ohne IDs bleibt es beim Kanal oben.
+  const refreshDecisions = useCallback(() => {
+    void qc.invalidateQueries({ queryKey: ["deputy-dashboard-decisions", tenantId] });
+  }, [qc, tenantId]);
+  useDecisionChildRealtime({
+    tenantId,
+    decisionIds: decisionIds ?? [],
+    enabled,
+    onChange: refreshDecisions,
+  });
   return query;
 }
 

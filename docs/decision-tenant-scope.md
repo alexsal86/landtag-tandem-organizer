@@ -65,10 +65,18 @@ gewählten Mandanten entspricht.
   `comment_id=in.(...)` aus einer solchen Liste. Ohne bekannte IDs wird die
   Tabelle nicht abonniert.
 - Breite Dashboards hören auf `task_decisions` mit
-  `filter: tenant_id=eq.<tenant>`. Die Antwort-, Teilnehmer- und
-  Anhangs-Trigger aktualisieren die Entscheidung, sodass die Änderung über
-  diesen Kanal ankommt. `external_events` hat ebenfalls keine eigene
-  `tenant_id` und wird deshalb nicht ungefiltert abonniert.
+  `filter: tenant_id=eq.<tenant>`. Das allein genügt für die Kindtabellen nicht:
+  Die Trigger auf Antworten aktualisieren die Entscheidungszeile nicht in jedem
+  Fall, Teilnehmende und Anhänge gar nicht. Deshalb abonnieren
+  `useDecisionOverviewData`, `useMyWorkDecisionsData` und
+  `useDeputyDashboardDecisions` ihre geladenen Entscheidungs-IDs zusätzlich
+  gezielt über `useDecisionChildRealtime`
+  (`task_decision_responses`, `task_decision_participants`,
+  `task_decision_attachments`, jeweils `decision_id=in.(...)`).
+- `useDecisionChildRealtime` abonniert ohne bekannte IDs oder oberhalb von 100
+  IDs bewusst gar nicht; dann bleiben der Kanal auf `task_decisions` und der
+  reguläre Reload. `external_events` hat ebenfalls keine eigene `tenant_id` und
+  wird deshalb nicht ungefiltert abonniert.
 
 ## Cache und Realtime
 
@@ -81,6 +89,9 @@ gewählten Mandanten entspricht.
   `filter: tenant_id=eq.<tenant>`.
 - `useDecisionOverviewData` und `useDeputyDashboardDecisions` tragen den
   Mandanten im Kanalnamen und im Filter.
+- `useDecisionOverviewData`, `useMyWorkDecisionsData` und
+  `useDeputyDashboardDecisions` invalidieren ihre Entscheidungs-Caches
+  gedebounced, wenn sich eine der geladenen Kindzeilen ändert.
 - Der Tageszettel abonniert `task_decisions`-DELETEs nur noch mit
   `tenant_id=eq.<tenant>`.
 - Kommentar-Reaktionen verwenden einen Kanal pro Mandant und Entscheidung und

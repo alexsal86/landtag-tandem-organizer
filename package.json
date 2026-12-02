@@ -29,6 +29,7 @@
     "test:case-files:db": "node scripts/test-case-file-contracts.mjs",
     "test:decision-vote-withdrawal:db": "node scripts/test-decision-vote-withdrawal.mjs",
     "test:decision-concurrency:db": "node scripts/test-decision-concurrency.mjs",
+    "test:decision-page-order": "node scripts/test-decision-page-order.mjs",
     "test:audit-writepath:db": "node scripts/test-audit-writepath.mjs",
     "typecheck:employees": "tsc -p tsconfig.employees.json --noEmit",
     "typecheck:knowledge": "tsc -p tsconfig.knowledge-strict.json --noEmit",
