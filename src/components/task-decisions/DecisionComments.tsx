@@ -278,8 +278,16 @@ export function DecisionComments({
     applyReactionEventToComments(commentId, reactionRows);
   }, [applyReactionEventToComments, loadReactionRowsWithProfiles]);
 
+  const visibleCommentIds = comments.map((comment) => comment.id);
+  const visibleCommentIdsKey = visibleCommentIds.join(',');
+  // Realtime-Filter sind URL-Parameter; bei sehr langen Threads bleibt der
+  // sichtbarkeitsgeprüfte Fallback ohne Filter aktiv.
+  const reactionFilter = visibleCommentIds.length > 0 && visibleCommentIds.length <= 80
+    ? { filter: `comment_id=in.(${visibleCommentIdsKey})` }
+    : {};
+
   useEffect(() => {
-    if (!isOpen || !decisionId) return;
+    if (!isOpen || !decisionId || !visibleCommentIdsKey) return;
 
     const channel = supabase
       .channel(`decision-comment-reactions-${decisionId}`)
@@ -287,6 +295,7 @@ export function DecisionComments({
         event: '*',
         schema: 'public',
         table: 'task_decision_comment_reactions',
+        ...reactionFilter,
       }, async (payload: Record<string, any>) => {
         const newRow = payload.new as { comment_id?: string } | null;
         const oldRow = payload.old as { comment_id?: string } | null;
@@ -305,7 +314,7 @@ export function DecisionComments({
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [decisionId, isOpen, loadComments, refreshSingleCommentReactions]);
+  }, [decisionId, isOpen, visibleCommentIdsKey, reactionFilter.filter, loadComments, refreshSingleCommentReactions]);
 
   const trackReactionMetric = useCallback(async (emoji: string, eventType: 'insert' | 'delete') => {
     if (!user) return;

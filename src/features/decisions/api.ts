@@ -36,204 +36,123 @@ const sortDecisions = (decisions: DecisionRequest[]) => {
   });
 };
 
-export async function loadDecisionOverview(currentUserId: string): Promise<DecisionRequest[]> {
-    try {
-      const { data: participantDecisions, error: participantError } = await supabase
-        .from('task_decision_participants')
-        .select(`
-          id,
-          decision_id,
-          task_decisions!inner (
-            id,
-            task_id,
-            title,
-            description,
-            response_deadline,
-            created_at,
-            created_by,
-            status,
-            phase,
-            decided_at,
-            implementation_started_at,
-            archived_at,
-            archived_by,
-            visible_to_all,
-            priority,
-            response_options,
-            tasks (
-              title
-            ),
-            task_decision_attachments (count)
-          ),
-          task_decision_responses (
-            id
-          )
-        `)
-        .eq('user_id', currentUserId)
-        .in('task_decisions.status', ['active', 'open'])
-        .is('task_decisions.archived_at', null);
+export interface DecisionOverviewOptions {
+  tenantId?: string;
+  activeLimit?: number;
+  archivedLimit?: number;
+}
 
-      if (participantError) throw participantError;
+const DECISION_OVERVIEW_SELECT = `
+  id,
+  task_id,
+  title,
+  description,
+  response_deadline,
+  created_at,
+  created_by,
+  status,
+  phase,
+  decided_at,
+  implementation_started_at,
+  archived_at,
+  archived_by,
+  visible_to_all,
+  priority,
+  response_options,
+  tasks (
+    title,
+    assigned_to
+  ),
+  task_decision_participants (
+    id,
+    user_id,
+    task_decision_responses (
+      id,
+      response_type
+    )
+  ),
+  task_decision_attachments (count)
+`;
 
-      const { data: allDecisions, error: allError } = await supabase
-        .from('task_decisions')
-        .select(`
-          id,
-          task_id,
-          title,
-          description,
-          response_deadline,
-          created_at,
-          created_by,
-          status,
-          phase,
-          decided_at,
-          implementation_started_at,
-          archived_at,
-          archived_by,
-          visible_to_all,
-          priority,
-          response_options,
-          tasks (
-            title,
-            assigned_to
-          ),
-          task_decision_participants (
-            id,
-            user_id,
-            task_decision_responses (
-              id
-            )
-          ),
-          task_decision_attachments (count)
-        `)
-        .in('status', ['active', 'open'])
-        .is('archived_at', null);
+/**
+ * Lädt die sichtbaren Entscheidungen in zwei parallelen, begrenzten Abfragen:
+ * offene/aktive (nach Priorität und Datum) und die neuesten archivierten.
+ * Die Detaildaten (Teilnehmerprofile, Themen) folgen in einem zweiten, ebenfalls
+ * parallelen Schritt nur für die tatsächlich sichtbaren Entscheidungen.
+ */
+export async function loadDecisionOverview(
+  currentUserId: string,
+  { tenantId, activeLimit = 200, archivedLimit = 30 }: DecisionOverviewOptions = {},
+): Promise<DecisionRequest[]> {
+  try {
+    const activeQuery = supabase
+      .from('task_decisions')
+      .select(DECISION_OVERVIEW_SELECT)
+      .in('status', ['active', 'open'])
+      .is('archived_at', null)
+      .order('priority', { ascending: false, nullsFirst: false })
+      .order('created_at', { ascending: false })
+      .limit(activeLimit);
 
-      if (allError) throw allError;
+    const archivedQuery = supabase
+      .from('task_decisions')
+      .select(DECISION_OVERVIEW_SELECT)
+      .eq('status', 'archived')
+      .order('created_at', { ascending: false })
+      .limit(archivedLimit);
 
-      const { data: archivedDecisions, error: archivedError } = await supabase
-        .from('task_decisions')
-        .select(`
-          id,
-          task_id,
-          title,
-          description,
-          response_deadline,
-          created_at,
-          created_by,
-          status,
-          phase,
-          decided_at,
-          implementation_started_at,
-          archived_at,
-          archived_by,
-          visible_to_all,
-          priority,
-          response_options,
-          tasks (
-            title,
-            assigned_to
-          ),
-          task_decision_participants (
-            id,
-            user_id,
-            task_decision_responses (
-              id
-            )
-          ),
-          task_decision_attachments (count)
-        `)
-        .eq('status', 'archived');
+    const [{ data: activeDecisions, error: activeError }, { data: archivedDecisions, error: archivedError }] =
+      await Promise.all([
+        tenantId ? activeQuery.eq('tenant_id', tenantId) : activeQuery,
+        tenantId ? archivedQuery.eq('tenant_id', tenantId) : archivedQuery,
+      ]);
 
-      if (archivedError) throw archivedError;
+    if (activeError) throw activeError;
+    if (archivedError) throw archivedError;
 
-      const combinedDecisions = [...(allDecisions || []), ...(archivedDecisions || [])];
-      const formattedParticipantData = participantDecisions?.map((item: Record<string, any>) => ({
-        id: item.task_decisions.id,
-        task_id: item.task_decisions.task_id,
-        title: item.task_decisions.title,
-        description: item.task_decisions.description,
-        created_at: item.task_decisions.created_at,
-        response_deadline: item.task_decisions.response_deadline,
-        created_by: item.task_decisions.created_by,
-        status: item.task_decisions.status,
-        phase: item.task_decisions.phase,
-        decided_at: item.task_decisions.decided_at,
-        implementation_started_at: item.task_decisions.implementation_started_at,
-        archived_at: item.task_decisions.archived_at,
-        archived_by: item.task_decisions.archived_by,
-        visible_to_all: item.task_decisions.visible_to_all,
-        priority: item.task_decisions.priority ?? 0,
-        response_options: item.task_decisions.response_options,
-        participant_id: item.id,
-        task: item.task_decisions.tasks ? { title: item.task_decisions.tasks.title } : null,
-        hasResponded: item.task_decision_responses.length > 0,
-        isParticipant: true,
-        isStandalone: !item.task_decisions.task_id,
-        isCreator: item.task_decisions.created_by === currentUserId,
-        attachmentCount: item.task_decisions.task_decision_attachments?.[0]?.count || 0,
-      })) || [];
-
-      const formattedAllData = combinedDecisions
-        ?.filter((item) => {
-          const isCreator = item.created_by === currentUserId;
-          const isParticipant = item.task_decision_participants.some((p: Record<string, any>) => p.user_id === currentUserId);
-          const assignedTo = item.tasks?.assigned_to;
-          const isAssigned = assignedTo ? assignedTo.includes(currentUserId) : false;
-          const isVisibleToAll = item.visible_to_all === true;
-          return isCreator || isParticipant || isAssigned || isVisibleToAll;
-        })
-        ?.map((item) => {
-          const userParticipant = item.task_decision_participants.find((p: Record<string, any>) => p.user_id === currentUserId);
-          return {
-            id: item.id,
-            task_id: item.task_id,
-            title: item.title,
-            description: item.description,
-            created_at: item.created_at,
-            response_deadline: item.response_deadline,
-            created_by: item.created_by,
-            status: item.status,
-            phase: item.phase,
-            decided_at: item.decided_at,
-            implementation_started_at: item.implementation_started_at,
-            archived_at: item.archived_at,
-            archived_by: item.archived_by,
-            visible_to_all: item.visible_to_all,
-            priority: item.priority ?? 0,
-            response_options: item.response_options,
-            participant_id: userParticipant?.id || null,
-            task: item.tasks ? { title: item.tasks.title } : null,
-            hasResponded: userParticipant ? userParticipant.task_decision_responses.length > 0 : false,
-            isParticipant: !!userParticipant,
-            isStandalone: !item.task_id,
-            isCreator: item.created_by === currentUserId,
-            attachmentCount: item.task_decision_attachments?.[0]?.count || 0,
-          };
-        }) || [];
-
-      const decisionsMap = new Map<string, DecisionRequest>();
-      formattedAllData.forEach((decision) => decisionsMap.set(decision.id, decision));
-      formattedParticipantData.forEach((participantDecision: Record<string, any>) => {
-        const existing = decisionsMap.get(participantDecision.id);
-        if (existing) {
-          decisionsMap.set(participantDecision.id, {
-            ...existing,
-            participant_id: participantDecision.participant_id,
-            hasResponded: participantDecision.hasResponded,
-            isParticipant: true,
-          });
-        } else {
-          decisionsMap.set(participantDecision.id, participantDecision as DecisionRequest);
-        }
+    const formatted = [...(activeDecisions || []), ...(archivedDecisions || [])]
+      .filter((item: Record<string, any>) => {
+        const isCreator = item.created_by === currentUserId;
+        const isParticipant = item.task_decision_participants.some((p: Record<string, any>) => p.user_id === currentUserId);
+        const assignedTo = item.tasks?.assigned_to;
+        const isAssigned = assignedTo ? assignedTo.includes(currentUserId) : false;
+        return isCreator || isParticipant || isAssigned || item.visible_to_all === true;
+      })
+      .map((item: Record<string, any>): DecisionRequest => {
+        const userParticipant = item.task_decision_participants.find((p: Record<string, any>) => p.user_id === currentUserId);
+        return {
+          id: item.id,
+          task_id: item.task_id,
+          title: item.title,
+          description: item.description,
+          created_at: item.created_at,
+          response_deadline: item.response_deadline,
+          created_by: item.created_by,
+          status: item.status,
+          phase: item.phase,
+          decided_at: item.decided_at,
+          implementation_started_at: item.implementation_started_at,
+          archived_at: item.archived_at,
+          archived_by: item.archived_by,
+          visible_to_all: item.visible_to_all,
+          priority: item.priority ?? 0,
+          response_options: item.response_options,
+          participant_id: userParticipant?.id || null,
+          task: item.tasks ? { title: item.tasks.title } : null,
+          hasResponded: userParticipant ? userParticipant.task_decision_responses.length > 0 : false,
+          isParticipant: !!userParticipant,
+          isStandalone: !item.task_id,
+          isCreator: item.created_by === currentUserId,
+          attachmentCount: item.task_decision_attachments?.[0]?.count || 0,
+        } as DecisionRequest;
       });
 
-      const allDecisionsList = Array.from(decisionsMap.values()) as unknown as DecisionRequest[];
+    if (formatted.length === 0) return [];
 
-      if (allDecisionsList.length > 0) {
-        const decisionIds = allDecisionsList.map((d) => d.id);
-        const { data: participantsData, error: participantsError } = await supabase
+    const decisionIds = formatted.map((d) => d.id);
+    const [{ data: participantsData, error: participantsError }, { data: topicsData, error: topicsError }] =
+      await Promise.all([
+        supabase
           .from('task_decision_participants')
           .select(`
             id,
@@ -249,70 +168,73 @@ export async function loadDecisionOverview(currentUserId: string): Promise<Decis
               updated_at
             )
           `)
-          .in('decision_id', decisionIds);
-
-        if (participantsError) throw participantsError;
-
-        const { data: topicsData, error: topicsError } = await supabase
+          .in('decision_id', decisionIds),
+        supabase
           .from('task_decision_topics')
           .select('decision_id, topic_id')
-          .in('decision_id', decisionIds);
+          .in('decision_id', decisionIds),
+      ]);
 
-        if (topicsError) throw topicsError;
+    if (participantsError) throw participantsError;
+    if (topicsError) throw topicsError;
 
-        const topicsByDecision = new Map<string, string[]>();
-        topicsData?.forEach((topic: Record<string, any>) => {
-          if (!topicsByDecision.has(topic.decision_id)) topicsByDecision.set(topic.decision_id, []);
-          topicsByDecision.get(topic.decision_id)!.push(topic.topic_id);
-        });
+    const allUserIds = [...new Set([
+      ...(participantsData?.map((p: Record<string, any>) => p.user_id) || []),
+      ...formatted.map((d) => d.created_by),
+    ])];
+    const { data: profiles } = await supabase
+      .from('profiles')
+      .select('user_id, display_name, badge_color, avatar_url')
+      .in('user_id', allUserIds);
 
-        const allUserIds = [...new Set([...(participantsData?.map((p: Record<string, any>) => p.user_id) || []), ...allDecisionsList.map((d) => d.created_by)])];
-        const { data: profiles } = await supabase
-          .from('profiles')
-          .select('user_id, display_name, badge_color, avatar_url')
-          .in('user_id', allUserIds);
+    const topicsByDecision = new Map<string, string[]>();
+    topicsData?.forEach((topic: Record<string, any>) => {
+      const ids = topicsByDecision.get(topic.decision_id) ?? [];
+      ids.push(topic.topic_id);
+      topicsByDecision.set(topic.decision_id, ids);
+    });
 
-        const profileMap = new Map<string, DecisionProfile>((profiles ?? []).map((profile: Record<string, any>) => [profile.user_id, profile]));
-        const participantsByDecision = new Map<string, DecisionRequest['participants']>();
+    const profileMap = new Map<string, DecisionProfile>((profiles ?? []).map((profile: Record<string, any>) => [profile.user_id, profile]));
+    const participantsByDecision = new Map<string, DecisionRequest['participants']>();
 
-        participantsData?.forEach((participant: Record<string, any>) => {
-          if (!participantsByDecision.has(participant.decision_id)) participantsByDecision.set(participant.decision_id, []);
-          participantsByDecision.get(participant.decision_id)?.push({
-            id: participant.id,
-            user_id: participant.user_id,
-            profile: {
-              display_name: profileMap.get(participant.user_id)?.display_name || null,
-              badge_color: profileMap.get(participant.user_id)?.badge_color || null,
-              avatar_url: profileMap.get(participant.user_id)?.avatar_url || null,
-            },
-            responses: (participant.task_decision_responses || []).sort((a: Record<string, any>, b: Record<string, any>) => {
-              const aIsChild = !!a.parent_response_id;
-              const bIsChild = !!b.parent_response_id;
-              if (aIsChild !== bIsChild) return aIsChild ? 1 : -1;
-              return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-            }),
-          });
-        });
+    participantsData?.forEach((participant: Record<string, any>) => {
+      const list = participantsByDecision.get(participant.decision_id) ?? [];
+      list.push({
+        id: participant.id,
+        user_id: participant.user_id,
+        profile: {
+          display_name: profileMap.get(participant.user_id)?.display_name || null,
+          badge_color: profileMap.get(participant.user_id)?.badge_color || null,
+          avatar_url: profileMap.get(participant.user_id)?.avatar_url || null,
+        },
+        responses: (participant.task_decision_responses || []).sort((a: Record<string, any>, b: Record<string, any>) => {
+          const aIsChild = !!a.parent_response_id;
+          const bIsChild = !!b.parent_response_id;
+          if (aIsChild !== bIsChild) return aIsChild ? 1 : -1;
+          return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+        }),
+      });
+      participantsByDecision.set(participant.decision_id, list);
+    });
 
-        allDecisionsList.forEach((decision) => {
-          decision.participants = participantsByDecision.get(decision.id) || [];
-          decision.topicIds = topicsByDecision.get(decision.id) || [];
-          const creatorProfile = profileMap.get(decision.created_by);
-          decision.creator = {
-            user_id: decision.created_by,
-            display_name: creatorProfile?.display_name || null,
-            badge_color: creatorProfile?.badge_color || null,
-            avatar_url: creatorProfile?.avatar_url || null,
-          };
-        });
-      }
+    formatted.forEach((decision) => {
+      decision.participants = participantsByDecision.get(decision.id) || [];
+      decision.topicIds = topicsByDecision.get(decision.id) || [];
+      const creatorProfile = profileMap.get(decision.created_by);
+      decision.creator = {
+        user_id: decision.created_by,
+        display_name: creatorProfile?.display_name || null,
+        badge_color: creatorProfile?.badge_color || null,
+        avatar_url: creatorProfile?.avatar_url || null,
+      };
+    });
 
-      sortDecisions(allDecisionsList);
-      return allDecisionsList;
-    } catch (error) {
-      debugConsole.error('Error loading decision requests:', error);
-      return [];
-    }
+    sortDecisions(formatted);
+    return formatted;
+  } catch (error) {
+    debugConsole.error('Error loading decision requests:', error);
+    return [];
+  }
 }
 
 export async function markDecisionNotificationsRead(decisionId: string): Promise<void> {

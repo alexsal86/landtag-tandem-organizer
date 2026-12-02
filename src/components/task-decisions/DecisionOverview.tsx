@@ -32,7 +32,7 @@ export const DecisionOverview = () => {
   const { currentTenant } = useTenant();
   const { decisionTabOrder, hiddenDecisionTabs, updateDecisionTabSettings } = useMyWorkSettings();
   const { isHighlighted, highlightRef } = useNotificationHighlight();
-  const { decisions, loadDecisionRequests } = useDecisionOverviewData();
+  const { decisions, loadDecisionRequests, loadMoreArchived, hasMoreArchived } = useDecisionOverviewData();
 
   // Dialog/panel state
   const [selectedDecisionId, setSelectedDecisionId] = useState<string | null>(null);
@@ -74,7 +74,7 @@ export const DecisionOverview = () => {
 
   useEffect(() => {
     if (user?.id) loadDecisionRequests(user.id);
-  }, [user?.id]);
+  }, [user?.id, currentTenant?.id]);
 
   // Kommentar- oder Antwortmeldung öffnet die Entscheidung direkt an der Stelle.
   useEffect(() => {
@@ -294,6 +294,13 @@ export const DecisionOverview = () => {
                 renderArchivedCard={renderArchivedCard}
                 renderCompactCard={renderCompactCard}
               />
+              {filtering.activeTab === "archived" && hasMoreArchived && (
+                <div className="flex justify-center pt-2">
+                  <Button variant="outline" size="sm" onClick={loadMoreArchived}>
+                    Weitere archivierte Entscheidungen laden
+                  </Button>
+                </div>
+              )}
             </TabsContent>
           </div>
 

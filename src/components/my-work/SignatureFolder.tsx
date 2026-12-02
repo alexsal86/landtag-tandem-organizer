@@ -51,7 +51,7 @@ function SignatureFolderContent({ tenantId, userId }: { tenantId: string; userId
       qc.invalidateQueries({ queryKey }),
       qc.invalidateQueries({ queryKey: ["jour-fixe-platform", tenantId] }),
       qc.invalidateQueries({ queryKey: ["deputy-dashboard-decisions", tenantId] }),
-      qc.invalidateQueries({ queryKey: ["my-work-decisions", userId] }),
+      qc.invalidateQueries({ queryKey: ["my-work-decisions"] }),
     ]);
   };
   useEffect(() => {

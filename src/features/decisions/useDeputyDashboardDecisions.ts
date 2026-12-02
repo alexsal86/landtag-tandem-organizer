@@ -21,6 +21,7 @@ export function useDeputyDashboardDecisions(decisionIds?: string[]) {
   const qc = useQueryClient();
   const subscriptionId = useId();
   const enabled = !!user?.id && !!tenantId && (!decisionIds || decisionIds.length > 0);
+  const decisionIdsKey = decisionIds?.join(",") ?? "";
   const query = useQuery<DeputyDashboardDecision[]>({
     queryKey: ["deputy-dashboard-decisions", tenantId, user?.id, decisionIds ?? null],
     enabled,
@@ -43,16 +44,26 @@ export function useDeputyDashboardDecisions(decisionIds?: string[]) {
         void qc.invalidateQueries({ queryKey: ["deputy-dashboard-decisions", tenantId] });
       }, 200);
     };
-    const channel = supabase.channel("deputy-dashboard-nudges-" + subscriptionId)
+    let channel = supabase.channel(`deputy-dashboard-nudges-${tenantId}-${subscriptionId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "dashboard_decision_nudges", filter: `tenant_id=eq.${tenantId}` }, refresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "task_decision_responses" }, refresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "task_decisions", filter: `tenant_id=eq.${tenantId}` }, refresh)
-      .subscribe();
+      .on("postgres_changes", { event: "*", schema: "public", table: "task_decisions", filter: `tenant_id=eq.${tenantId}` }, refresh);
+    // Antworten haben keine tenant_id. Bei gezielten IDs bleibt der Kanal auf diese
+    // Entscheidungen begrenzt; ohne IDs muss er alle Antworten sehen.
+    if (decisionIdsKey) {
+      channel = channel.on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "task_decision_responses", filter: `decision_id=in.(${decisionIdsKey})` },
+        refresh,
+      );
+    } else {
+      channel = channel.on("postgres_changes", { event: "*", schema: "public", table: "task_decision_responses" }, refresh);
+    }
+    channel.subscribe();
     return () => {
       if (timer) clearTimeout(timer);
       void supabase.removeChannel(channel);
     };
-  }, [enabled, tenantId, subscriptionId, qc]);
+  }, [enabled, tenantId, subscriptionId, qc, decisionIdsKey]);
   return query;
 }
 
@@ -87,7 +98,7 @@ export function useDeputyDashboardQueue() {
       }, 200);
     };
     const filter = `tenant_id=eq.${tenantId}`;
-    const channel = supabase.channel("deputy-dashboard-queue-" + subscriptionId)
+    const channel = supabase.channel(`deputy-dashboard-queue-${tenantId}-${subscriptionId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "dashboard_decision_nudges", filter }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "task_decision_responses" }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "task_decisions", filter }, refresh)
