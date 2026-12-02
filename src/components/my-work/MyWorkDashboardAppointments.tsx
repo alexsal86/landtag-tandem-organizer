@@ -29,13 +29,6 @@ import { useTenant } from "@/hooks/useTenant";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { STALE_TIME } from "@/lib/query-cache";
-import {
-  APPOINTMENT_REQUEST_APPOINTMENT_MARKER,
-  APPOINTMENT_REQUEST_LOCATION_MARKER,
-  APPOINTMENT_REQUEST_REQUESTER_MARKER,
-  APPOINTMENT_REQUEST_START_MARKER,
-  APPOINTMENT_REQUEST_TITLE_MARKER,
-} from "@/features/appointments/requestMarkers";
 
 interface Props {
   data: DashboardData;
@@ -98,27 +91,6 @@ const setSpecialDayDismissals = (dismissals: Record<string, StoredSpecialDayDism
 };
 
 const buildSpecialDayDismissalKey = (name: string, targetDate: string) => `${name}::${targetDate}`;
-
-const extractMarkerValue = (description: string | null | undefined, marker: string): string | null => {
-  if (!description) return null;
-  const line = description.split("\n").find((l) => l.startsWith(marker));
-  return line ? line.slice(marker.length).trim() || null : null;
-};
-
-const getAppointmentIdFromDescription = (description: string | null | undefined): string | null =>
-  extractMarkerValue(description, APPOINTMENT_REQUEST_APPOINTMENT_MARKER);
-
-const getRequestedStartFromDescription = (description: string | null | undefined): string | null =>
-  extractMarkerValue(description, APPOINTMENT_REQUEST_START_MARKER);
-
-const getRequestedTitleFromDescription = (description: string | null | undefined): string | null =>
-  extractMarkerValue(description, APPOINTMENT_REQUEST_TITLE_MARKER);
-
-const getRequestedLocationFromDescription = (description: string | null | undefined): string | null =>
-  extractMarkerValue(description, APPOINTMENT_REQUEST_LOCATION_MARKER);
-
-const getRequesterFromDescription = (description: string | null | undefined): string | null =>
-  extractMarkerValue(description, APPOINTMENT_REQUEST_REQUESTER_MARKER);
 
 export const DashboardAppointments = ({ data }: Props) => {
   const navigate = useNavigate();

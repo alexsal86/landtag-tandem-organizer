@@ -191,14 +191,30 @@ const handler = async (req: Request): Promise<Response> => {
         ? `${baseUrl}/decisions?highlight=${encodeURIComponent(row.decision_id)}`
         : `${baseUrl}/decisions`;
 
+      // Idempotenzschlüssel je Outbox-Zeile: übernimmt nach einem
+      // Worker-Absturz ein zweiter Lauf die Zeile, unterdrückt der Provider die
+      // bereits angenommene Mail, statt sie doppelt zuzustellen.
       const { error: sendError } = await resend.emails.send({
         from: FROM_ADDRESS,
         to: [recipientEmail],
         subject: row.title ?? "Entscheidungs-Meldung",
         html: renderHtml(row, link),
+        headers: { "Idempotency-Key": row.dispatch_id },
       });
 
       if (sendError) {
+        const statusCode = (sendError as { statusCode?: number }).statusCode;
+        // Dauerhafte 4xx-Fehler (außer Ratenlimit) werden nicht wiederholt.
+        if (typeof statusCode === "number" && statusCode >= 400 && statusCode < 500 && statusCode !== 429) {
+          if (await record(row, "skipped", `Dauerhafter Fehler (${statusCode}): ${sendError.message}`)) {
+            skipped += 1;
+            results.push({ dispatchId: row.dispatch_id, status: "skipped_permanent", error: sendError.message });
+          } else {
+            rejected += 1;
+            results.push({ dispatchId: row.dispatch_id, status: "rejected", error: sendError.message });
+          }
+          continue;
+        }
         throw new Error(sendError.message ?? "Resend-Fehler");
       }
 

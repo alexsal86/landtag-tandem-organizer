@@ -67,13 +67,13 @@ export async function loadPlatformAgenda(type: PlatformAgendaType, tenantId: str
     const { data, error } = await supabase.from('letters').select('id, title, subject, recipient_name, status, content_html, created_by')
       .eq('tenant_id', tenantId).in('status', ['review', 'pending_approval', 'approved']).order('updated_at').limit(200);
     if (error) throw error;
-    const decisions = await supabase.from('task_decisions').select('id, description').eq('tenant_id', tenantId)
-      .in('status', ['active', 'open']).is('archived_at', null).like('description', '%letter_approval_letter_id:%').limit(200);
+    const decisions = await supabase.from('task_decisions').select('id, letter_id').eq('tenant_id', tenantId)
+      .in('status', ['active', 'open']).is('archived_at', null).not('letter_id', 'is', null).limit(200);
     if (decisions.error) throw decisions.error;
     return (data ?? []).map(row => ({ id: row.id, title: row.subject || row.title, detail: row.recipient_name || 'Empfänger offen',
       status: row.status === 'approved' ? 'Freigegeben · Versand offen' : row.status === 'review' ? 'Kollegenprüfung' : 'Zur Freigabe',
       path: `/letters/${row.id}`, content: row.content_html, needsApproval: row.status === 'pending_approval',
-      decisionId: decisions.data?.find(decision => decision.description?.split('\n').some(line => line.trim() === `letter_approval_letter_id:${row.id}`))?.id }));
+      decisionId: decisions.data?.find(decision => decision.letter_id === row.id)?.id }));
   }
   if (type === 'critical_radar') {
     const until = agendaHorizon(date, 7).end;

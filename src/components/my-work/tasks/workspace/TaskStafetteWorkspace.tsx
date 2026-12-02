@@ -18,6 +18,7 @@ import { TaskIntakeDialog } from "./TaskIntakeDialog";
 import { TaskReviewDialog } from "./TaskReviewDialog";
 import { TaskSlaDialog } from "./TaskSlaDialog";
 import { TaskDetailView, type TaskPatch } from "./TaskDetailView";
+import { respondToDecision } from "@/features/decisions/api";
 
 interface Props {
   userId?: string;
@@ -109,9 +110,16 @@ export function TaskStafetteWorkspace({ userId, tenantId, tasks, profiles, onRel
     return { decisionId: d.id, participantId: part.id, title: d.title, options: options.length ? options : [{ key: "yes", label: "Ja", requiresComment: false }, { key: "no", label: "Nein", requiresComment: false }] };
   }, [decisions, myVotes]);
 
-  const vote = async (participantId: string, decisionId: string, key: string, comment: string) => {
-    const { error } = await supabase.from("task_decision_responses").insert({ decision_id: decisionId, participant_id: participantId, response_type: key, comment: comment || null });
-    if (error) { notify.error("Abstimmung fehlgeschlagen"); return; }
+  const vote = async (decisionId: string, key: string, comment: string) => {
+    // Abstimmungen laufen ausschließlich über respond_to_decision: Status,
+    // Option und Kommentarpflicht prüft die Datenbank, eine bestehende Antwort
+    // wird dort aktualisiert.
+    try {
+      await respondToDecision(decisionId, key, comment?.trim() || undefined);
+    } catch (error) {
+      notify.error("Abstimmung fehlgeschlagen", { description: error instanceof Error ? error.message : "Unbekannter Fehler" });
+      return;
+    }
     notify.success("Abgestimmt");
     void refetchVotes();
     void onReload();
@@ -431,7 +439,7 @@ export function TaskStafetteWorkspace({ userId, tenantId, tasks, profiles, onRel
                 nameOf={nameOf}
                 meId={userId}
                 pendingVote={pendingVoteFor(selected.id)}
-                onVote={(key, comment) => { const pv = pendingVoteFor(selected.id); return pv ? vote(pv.participantId, pv.decisionId, key, comment) : Promise.resolve(); }}
+                onVote={(key, comment) => { const pv = pendingVoteFor(selected.id); return pv ? vote(pv.decisionId, key, comment) : Promise.resolve(); }}
                 onNudge={(n) => nudge(selected, n)}
                 onAckNudge={(r) => ackNudge(selected, r)}
                 onSave={async (p) => { await save(selected, p); }}

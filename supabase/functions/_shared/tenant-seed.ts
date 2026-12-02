@@ -54,8 +54,6 @@ export const STANDARD_NOTIFICATION_TYPES = [
   { name: "case_item_assigned", label: "Vorgang zugewiesen", category: "cases" },
   { name: "case_item_status_changed", label: "Vorgang-Status geändert", category: "cases" },
   { name: "case_item_comment", label: "Vorgang-Kommentar", category: "cases" },
-  { name: "decision_requested", label: "Entscheidung erbeten", category: "decisions" },
-  { name: "decision_finalized", label: "Entscheidung getroffen", category: "decisions" },
   { name: "task_decision_request", label: "Entscheidungsanfrage erhalten", category: "decisions" },
   { name: "task_decision_completed", label: "Entscheidungsergebnis verfügbar", category: "decisions" },
   { name: "task_decision_creator_response", label: "Antwort auf Ihren Kommentar", category: "decisions" },

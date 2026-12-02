@@ -760,7 +760,8 @@ export function buildTodayPriorities(sources: Sources, context: TaskContext): To
       && task.next_action === "Freigabe prüfen" && !isOnResubmission(task, now);
     const folder = folderDecisions.get(decision.id);
     const due = readPriorityDeadline(decision.response_deadline, "Antwortfrist", "berlin");
-    const letterApprovalId = letterApprovalLetterId(decision.description);
+    const typedLetterId = (decision as { letter_id?: string | null }).letter_id;
+    const letterApprovalId = typedLetterId ?? letterApprovalLetterId(decision.description);
     const letterApproval = letterApprovalId ? pendingLetters.get(letterApprovalId) : undefined;
     if (letterApproval) {
       merge({ id: `decision:${decision.id}`, source: decision.id,
@@ -861,7 +862,8 @@ export function buildTodayPriorities(sources: Sources, context: TaskContext): To
   const votedLetters = new Set<string>();
   for (const decision of sources.decisions ?? []) {
     if (!needsOwnDecision(decision)) continue;
-    const letterId = letterApprovalLetterId(decision.description);
+    const letterId = (decision as { letter_id?: string | null }).letter_id
+      ?? letterApprovalLetterId(decision.description);
     if (letterId) votedLetters.add(letterId);
   }
   const approvalDocuments: ApprovalDocument[] = sources.approvals ?? [

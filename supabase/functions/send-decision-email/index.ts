@@ -1,8 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { Resend } from "https://esm.sh/resend@4.0.0";
-import { requireAppBaseUrl } from "../_shared/url.ts";
 import { createServiceRoleClient } from "../_shared/supabase.ts";
-import { requireTenantAccess } from "../_shared/tenant-access.ts";
 
 import { requireServiceRole, withSafeHandler } from "../_shared/security.ts";
 const resend = new Resend(Deno.env.get("RESEND_API_KEY"));
@@ -32,48 +30,34 @@ const handler = async (req: Request): Promise<Response> => {
 
     const requestBody = await req.json();
 
-    // Zwei Wege: der Ersteller sendet direkt aus der Oberfläche (bisheriges
-    // Verhalten) oder der Cron-Worker dispatch-decision-invitations übernimmt eine
-    // Outbox-Zeile. Der interne Weg verlangt Service-Role UND ein gemeinsames
-    // Geheimnis; ohne gesetztes Geheimnis bleibt er abgeschaltet.
-    // Das Secret ist eine zusätzliche Absicherung, keine Voraussetzung: Der
-    // Service-Role-Aufruf stammt aus dem Cron-Worker, der die Zeilen bereits
-    // atomar aus der Outbox übernommen hat. Ist das Secret gesetzt, muss es passen;
-    // fehlt es, bleibt der interne Weg trotzdem nutzbar, statt den gesamten
-    // Einladungsversand stillzulegen.
+    // Einziger Aufrufer ist der Einladungs-Worker aus der Outbox
+    // (dispatch-decision-invitations) mit Service-Role. Der frühere Direktaufruf
+    // aus der Oberfläche ist entfernt; Entscheidungs-Meldungen laufen
+    // ausschließlich über die zentrale Meldungs-Outbox.
     const internalSecret = (Deno.env.get("DECISION_DISPATCH_SECRET") ?? "").trim();
     const providedSecret = (req.headers.get("x-decision-dispatch-secret") ?? "").trim();
-    const isServiceRole = requireServiceRole(req);
-    // Ohne Header bleibt der Dienst nutzbar; ein mitgeschicktes Secret muss passen.
+    if (!requireServiceRole(req)) {
+      return new Response(
+        JSON.stringify({ error: 'Nur der Einladungs-Worker darf Entscheidungs-E-Mails senden.' }),
+        { status: 403, headers: { "Content-Type": "application/json", ...corsHeaders } },
+      );
+    }
     const secretMatches = providedSecret.length === 0
       || (internalSecret.length > 0 && providedSecret === internalSecret);
-    const isInternalDispatch = isServiceRole && secretMatches;
-
-    let effectiveTenantId: string;
-    let authorizedCreatorId: string | null = null;
-
-    if (isInternalDispatch) {
-      if (!requestBody.tenant_id) {
-        return new Response(
-          JSON.stringify({ error: 'tenant_id fehlt für den internen Versand' }),
-          { status: 400, headers: { "Content-Type": "application/json", ...corsHeaders } },
-        );
-      }
-      effectiveTenantId = requestBody.tenant_id;
-    } else {
-      const tenantAccess = await requireTenantAccess({
-        req,
-        functionName: "send-decision-email",
-        requestedTenantId: requestBody.tenant_id,
-      });
-
-      if ("response" in tenantAccess) {
-        return tenantAccess.response;
-      }
-
-      effectiveTenantId = tenantAccess.tenantId;
-      authorizedCreatorId = tenantAccess.user.id;
+    if (!secretMatches) {
+      return new Response(
+        JSON.stringify({ error: 'Ungültiges Versandgeheimnis.' }),
+        { status: 403, headers: { "Content-Type": "application/json", ...corsHeaders } },
+      );
     }
+
+    if (!requestBody.tenant_id) {
+      return new Response(
+        JSON.stringify({ error: 'tenant_id fehlt für den internen Versand' }),
+        { status: 400, headers: { "Content-Type": "application/json", ...corsHeaders } },
+      );
+    }
+    const effectiveTenantId: string = requestBody.tenant_id;
 
     const {
       decisionId,
@@ -101,13 +85,6 @@ const handler = async (req: Request): Promise<Response> => {
           status: 404,
           headers: { "Content-Type": "application/json", ...corsHeaders },
         },
-      );
-    }
-
-    if (!isInternalDispatch && decisionData.created_by !== authorizedCreatorId) {
-      return new Response(
-        JSON.stringify({ error: 'Only the decision creator can send invitations' }),
-        { status: 403, headers: { "Content-Type": "application/json", ...corsHeaders } },
       );
     }
 
@@ -180,22 +157,22 @@ const handler = async (req: Request): Promise<Response> => {
 
     // Interne Aufrufe kommen ohne Origin/Referer; die App-URL muss dann explizit
     // mitgegeben werden, sonst würden die Antwortlinks auf den Supabase-Host zeigen.
+    // Interne Aufrufe kommen ohne Origin/Referer; die App-URL muss explizit
+    // mitgegeben werden, sonst würden die Antwortlinks auf den Supabase-Host zeigen.
     let internalAppBaseUrl = "";
-    if (isInternalDispatch) {
-      try {
-        const parsed = new URL(String(requestBody.app_base_url ?? ""));
-        if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-          internalAppBaseUrl = parsed.origin;
-        }
-      } catch {
-        internalAppBaseUrl = "";
+    try {
+      const parsed = new URL(String(requestBody.app_base_url ?? ""));
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+        internalAppBaseUrl = parsed.origin;
       }
-      if (!internalAppBaseUrl) {
-        return new Response(
-          JSON.stringify({ error: 'app_base_url fehlt oder ist ungültig' }),
-          { status: 400, headers: { "Content-Type": "application/json", ...corsHeaders } },
-        );
-      }
+    } catch {
+      internalAppBaseUrl = "";
+    }
+    if (!internalAppBaseUrl) {
+      return new Response(
+        JSON.stringify({ error: 'app_base_url fehlt oder ist ungültig' }),
+        { status: 400, headers: { "Content-Type": "application/json", ...corsHeaders } },
+      );
     }
 
     const emailResults = [];
@@ -229,11 +206,29 @@ const handler = async (req: Request): Promise<Response> => {
           continue;
         }
 
-        if (!participant.token) {
-          console.error("No token found for participant:", participantId);
-          emailResults.push({ participantId, success: false, error: "Kein Token gefunden" });
+        // Laufzeit und Widerruf prüft die Datenbank: ein abgelaufener oder bald
+        // ablaufender Link bekommt beim Versand eine frische Laufzeit, ein
+        // widerrufener Link wird nie wieder verschickt.
+        const { data: tokenState, error: tokenError } = await supabase.rpc(
+          "ensure_decision_participant_token",
+          { _participant_id: participant.id },
+        );
+
+        if (tokenError) {
+          console.error("Error preparing participant token:", tokenError);
+          emailResults.push({ participantId, success: false, error: "Antwortlink nicht verfügbar" });
           continue;
         }
+
+        const securedToken = tokenState as { revoked?: boolean; token?: string | null } | null;
+
+        if (!securedToken || securedToken.revoked === true || !securedToken.token) {
+          console.warn("Participant link revoked; no e-mail sent:", participantId);
+          emailResults.push({ participantId, success: true, skipped: "Antwortlink widerrufen" });
+          continue;
+        }
+
+        const participantToken = securedToken.token;
 
         // Get participant profile info
         const { data: participantProfile, error: profileError } = await supabase
@@ -257,10 +252,9 @@ const handler = async (req: Request): Promise<Response> => {
 
         const participantName = participantProfile?.display_name || 'Team-Mitglied';
         const participantEmail = authUserData.user.email;
-        const participantToken = participant.token;
 
         // Intern kommt die URL explizit aus dem Worker, sonst aus der Anfrage.
-        const domain = isInternalDispatch ? internalAppBaseUrl : requireAppBaseUrl(req);
+        const domain = internalAppBaseUrl;
 
         // Generate response URLs
         const baseUrl = `${domain}/decision-response/${participant.id}?token=${participantToken}`;
@@ -329,17 +323,22 @@ const handler = async (req: Request): Promise<Response> => {
               <div style="text-align: center; margin: 30px 0;">
                 <a href="${yesUrl}"
                    style="background: #22c55e; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block; margin: 0 5px; box-shadow: 0 2px 4px rgba(34, 197, 94, 0.2);">
-                  ✓ Ja
+                  ✓ Ja auswählen
                 </a>
                 <a href="${questionUrl}"
                    style="background: #f59e0b; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block; margin: 0 5px; box-shadow: 0 2px 4px rgba(245, 158, 11, 0.2);">
-                  ? Frage
+                  ? Rückfrage
                 </a>
                 <a href="${noUrl}"
                    style="background: #ef4444; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block; margin: 0 5px; box-shadow: 0 2px 4px rgba(239, 68, 68, 0.2);">
-                  ✗ Nein
+                  ✗ Nein auswählen
                 </a>
               </div>
+
+              <p style="color: #666; font-size: 14px; margin: 0 0 20px; text-align: center;">
+                Die Schaltflächen wählen Ihre Antwort nur vor. Gespeichert wird sie erst,
+                wenn Sie sie auf der Antwortseite bestätigen.
+              </p>
 
               <div style="background: #fafafa; padding: 16px; border-radius: 4px; margin: 20px 0;">
                 <p style="color: #666; font-size: 14px; margin: 0; font-style: italic;">

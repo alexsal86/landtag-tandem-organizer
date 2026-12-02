@@ -135,7 +135,7 @@ export const letterLifecycleScenario: TestScenario = {
         const context = { userId: "me", tenantId: "office", now, snoozes: {}, canDecideApprovals: true };
         const doc = (kind: PublicationItem["kind"], id: string, fields: Partial<PublicationItem> = {}): PublicationItem =>
           ({ id, kind, title: `Titel ${id}`, status: "draft", created_by: "kollegin", ...fields });
-        const vote = { id: "vote", title: "Brief freigeben", description: `letter_approval_letter_id:${letterId}`,
+        const vote = { id: "vote", title: "Brief freigeben", description: "Der Brief wartet auf Freigabe.", letter_id: letterId,
           isCreator: false, isParticipant: true, hasResponded: false, status: "active", response_deadline: null, created_by: "chef" };
         const fails: string[] = [];
 

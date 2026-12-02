@@ -74,12 +74,8 @@ const getNotificationIcon = (type: string): LucideIcon => {
     case 'employee_meeting_action_item_overdue':
     case 'employee_meeting_scheduled':
       return Users;
-    case 'decision_request':
-    case 'decision_response':
-    case 'decision_completed':
     case 'task_decision_request':
     case 'task_decision_completed':
-    case 'task_decision_complete':
     case 'task_decision_comment_received':
     case 'task_decision_creator_response':
     case 'task_decision_comment_reaction_received':

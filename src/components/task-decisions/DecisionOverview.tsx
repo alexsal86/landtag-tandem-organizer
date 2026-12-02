@@ -212,6 +212,8 @@ export const DecisionOverview = () => {
       onEdit={setEditingDecisionId}
       onDelete={setDeletingDecisionId}
       onArchive={actions.archiveDecision}
+      onDecideDecision={actions.decideDecision}
+      onStartImplementation={actions.startImplementation}
       onCreateTask={actions.createTaskFromDecision}
       onResponseSubmitted={() => user?.id && loadDecisionRequests(user.id)}
       onSendCreatorResponse={actions.sendCreatorResponse}

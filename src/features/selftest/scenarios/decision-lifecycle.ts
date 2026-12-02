@@ -8,6 +8,8 @@ import {
   type NotificationMetrics,
 } from "@/features/notification-metrics/decisionNotificationEffect";
 import { needsOwnDecision } from "@/components/my-work/decisions/types";
+import { getDefaultOptions } from "@/lib/decisionTemplates";
+import { resolveEmailVoteIntent } from "@/features/decisions/emailVoteIntent";
 import { supabase } from "@/integrations/supabase/client";
 import type { TestScenario } from "../types";
 import { SELFTEST_MARKER, SELFTEST_PREFIX } from "../runner";
@@ -731,6 +733,114 @@ export const decisionLifecycleScenario: TestScenario = {
       },
     },
     {
+      id: "single-vote-path", label: "Detailansicht und Link/Matrix schreiben dieselbe Antwortzeile", kind: "workflow",
+      run: async (ctx) => {
+        const { data, error } = await supabase.rpc("decision_response_write_path_selftest", { p_tenant: ctx.tenantId });
+        if (error) return { ok: false, message: describeError(error) };
+        const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
+        return {
+          ok: report?.ok === true,
+          message: report?.ok === true
+            ? "Angemeldete Person und Token-Weg aktualisieren dieselbe Antwortzeile; unkonfigurierte Option, fehlender Kommentar, Ersteller und geschlossene Entscheidung werden abgewiesen."
+            : (report?.skipped ?? report?.message ?? "Abstimmungsweg-Selbsttest fehlgeschlagen."),
+          details: report?.checks,
+        };
+      },
+    },
+    {
+      id: "discussion-write-path", label: "Ersteller-Antwort und Rückfragen laufen serverseitig", kind: "workflow",
+      run: async (ctx) => {
+        const { data, error } = await supabase.rpc("decision_discussion_write_path_selftest", { p_tenant: ctx.tenantId });
+        if (error) return { ok: false, message: describeError(error) };
+        const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
+        return {
+          ok: report?.ok === true,
+          message: report?.ok === true
+            ? "Der Ersteller antwortet serverseitig auf eine Antwort, Teilnehmende hängen Rückfragen an und ändern nur die eigene; leere und fremde Antworten werden abgewiesen."
+            : (report?.skipped ?? report?.message ?? "Antwortweg-Selbsttest fehlgeschlagen."),
+          details: report?.checks,
+        };
+      },
+    },
+    {
+      id: "email-vote-confirmation", label: "E-Mail-Link stimmt nie ohne Bestätigung ab", kind: "logic",
+      run: async () => {
+        const intent = resolveEmailVoteIntent("yes", getDefaultOptions());
+        const unknown = resolveEmailVoteIntent("manipuliert", getDefaultOptions());
+        const checks = {
+          preselectOnly: intent.preselectedOption?.key === "yes",
+          noAutoSubmit: intent.autoSubmit === false,
+          confirmationRequired: intent.requiresConfirmation === true,
+          unknownIgnored: unknown.preselectedOption === null,
+        };
+        return {
+          ok: Object.values(checks).every(Boolean),
+          message: "Der Antwortlink wählt eine Option nur vor; gespeichert wird sie erst nach der bewussten Bestätigung.",
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "token-security", label: "Antwortlinks laufen ab, sind widerrufbar und prüfen die Büromitgliedschaft", kind: "workflow",
+      run: async (ctx) => {
+        const { data, error } = await supabase.rpc("decision_token_security_selftest", { p_tenant: ctx.tenantId });
+        if (error) return { ok: false, message: describeError(error) };
+        const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
+        return {
+          ok: report?.ok === true,
+          message: report?.ok === true
+            ? "Abgelaufene, widerrufene und gesperrte Links werden mit demselben Fehlertext abgewiesen; eine Neuaustellung ist wieder gültig, und ohne aktuelle Büromitgliedschaft bleibt der Link ungültig."
+            : (report?.skipped ?? report?.message ?? "Token-Sicherheits-Selbsttest fehlgeschlagen."),
+          details: report?.checks,
+        };
+      },
+    },
+    {
+      id: "server-rules", label: "Frist, Statusübergänge und Antwortoptionen prüft die Datenbank", kind: "workflow",
+      run: async (ctx) => {
+        const { data, error } = await supabase.rpc("decision_server_rules_selftest", { p_tenant: ctx.tenantId });
+        if (error) return { ok: false, message: describeError(error) };
+        const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
+        return {
+          ok: report?.ok === true,
+          message: report?.ok === true
+            ? "Nach Fristablauf lehnen Detailansicht und Token-Weg die Antwort ab; Statuswechsel laufen nur über set_decision_status mit zulässigen Übergängen, und Antwortoptionen sind nach der ersten Antwort gesperrt."
+            : (report?.skipped ?? report?.message ?? "Regel-Selbsttest fehlgeschlagen."),
+          details: report?.checks,
+        };
+      },
+    },
+    {
+      id: "vote-idempotency", label: "Wiederholte Stimmen ändern nichts und erzeugen keine Duplikate", kind: "workflow",
+      run: async (ctx) => {
+        const { data, error } = await supabase.rpc("decision_vote_idempotency_selftest", { p_tenant: ctx.tenantId });
+        if (error) return { ok: false, message: describeError(error) };
+        const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
+        return {
+          ok: report?.ok === true,
+          message: report?.ok === true
+            ? "Eine identische Wiederholung liefert dieselbe Antwortzeile ohne Schreibvorgang und ohne Verlaufseintrag; ein Typwechsel und eine Kommentaränderung werden übernommen, und ein direkter zweiter Eintrag wird vom Unique-Index abgewiesen."
+            : (report?.skipped ?? report?.message ?? "Idempotenz-Selbsttest fehlgeschlagen."),
+          details: report?.checks,
+        };
+      },
+    },
+    {
+      id: "follow-ups", label: "Brief- und Terminfolgen wendet die Datenbank für jeden Kanal an", kind: "workflow",
+      run: async (ctx) => {
+        const { data, error } = await supabase.rpc("decision_follow_ups_selftest", { p_tenant: ctx.tenantId });
+        if (error) return { ok: false, message: describeError(error) };
+        const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
+        return {
+          ok: report?.ok === true,
+          message: report?.ok === true
+            ? "Eine Zusage auf eine Terminanfrage legt genau einen Termin an; eine Brieffreigabe per Token setzt den Brief auf approved und erzeugt genau eine Versandaufgabe – auch bei Wiederholung und Antwortwechsel."
+            : (report?.skipped ?? report?.message ?? "Folgeaktions-Selbsttest fehlgeschlagen."),
+          details: report?.checks,
+        };
+      },
+    },
+    {
       id: "digest", label: "Meldungen werden gebündelt und nur der Digest wird gepusht", kind: "workflow",
       run: async (ctx) => {
         const { data, error } = await supabase.rpc("decision_digest_selftest", { p_tenant: ctx.tenantId });
@@ -986,7 +1096,8 @@ export const decisionLifecycleScenario: TestScenario = {
         ctx.trackRecord({ table: "letters", id: linkedLetter.data.id });
         const linkedDecision = await supabase.from("task_decisions").insert({
           title: `${SELFTEST_PREFIX} Brief freigeben (${ctx.runId})`,
-          description: `letter_approval_letter_id:${linkedLetter.data.id}`,
+          description: "Der Brief wartet auf die Freigabe des Abgeordneten.",
+          letter_id: linkedLetter.data.id,
           status: "active",
           created_by: ctx.userId,
           tenant_id: ctx.tenantId,
@@ -1420,6 +1531,138 @@ export const decisionLifecycleScenario: TestScenario = {
             ? "Der eigene Vorgang mit übergebenem Schritt und die eigene Gesprächsanfrage stehen beim Abgeordneten; eine Wiedervorlage erscheint noch nicht."
             : `Fehlgeschlagen: ${failed.join(", ")}`,
           details: { ...checks, caseItem: caseRow ?? null, meetingRequest: meetingRow ?? null, rows: rows.map((row) => `${row.item_kind}:${row.item_id}`) },
+        };
+      },
+    },
+    {
+      id: "outbox-hardening", label: "Outbox: Nachttrag, Doppelversand, Worker-Abbruch und Backoff", kind: "workflow",
+      run: async (ctx) => {
+        const response = await supabase.rpc("decision_outbox_hardening_selftest", { p_tenant: ctx.tenantId });
+        if (response.error) return { ok: false, message: describeError(response.error) };
+        const report = response.data && typeof response.data === "object" && !Array.isArray(response.data)
+          ? response.data as { ok?: boolean; skipped?: string; checks?: Record<string, unknown> }
+          : null;
+        if (!report) return { ok: false, message: "Der Server-Selbsttest liefert kein Ergebnis." };
+        if (report.skipped) return { ok: true, message: report.skipped, details: report.checks ?? {} };
+        return {
+          ok: report.ok === true,
+          message: report.ok === true
+            ? "Verlorene Outbox-Zeilen werden nachgetragen, je Meldung existiert genau eine Zeile, falsche Versuchskennungen verbuchen nichts, Retries warten mit Backoff und der dritte Fehlversuch schließt endgültig."
+            : "Die Outbox-Regeln haben den Selbsttest nicht bestanden.",
+          details: report.checks ?? {},
+        };
+      },
+    },
+    {
+      id: "vote-revision", label: "Rücknahme und Änderung von Voten samt Folgeaktionen", kind: "workflow",
+      run: async (ctx) => {
+        const response = await supabase.rpc("decision_vote_revision_selftest", { p_tenant: ctx.tenantId });
+        if (response.error) return { ok: false, message: describeError(response.error) };
+        const report = response.data && typeof response.data === "object" && !Array.isArray(response.data)
+          ? response.data as { ok?: boolean; skipped?: string; checks?: Record<string, unknown> }
+          : null;
+        if (!report) return { ok: false, message: "Der Server-Selbsttest liefert kein Ergebnis." };
+        if (report.skipped) return { ok: true, message: report.skipped, details: report.checks ?? {} };
+        return {
+          ok: report.ok === true,
+          message: report.ok === true
+            ? "Nach dem Beschluss und nach der Frist sind Rücknahme und Änderung gesperrt; hat ein Votum bereits Brief oder Termin ausgelöst, bleibt es bestehen und wird im jeweiligen Arbeitsbereich korrigiert. Ohne Folgeaktion nimmt die Rücknahme die Antwort und die Aufgaben-Stafette zurück."
+            : "Die Grenzen für Rücknahme und Änderung von Voten haben den Selbsttest nicht bestanden.",
+          details: report.checks ?? {},
+        };
+      },
+    },
+    {
+      id: "phase-model", label: "Statusmodell: Abstimmung, Rückfragen, Beschluss, Umsetzung, Archiv", kind: "workflow",
+      run: async (ctx) => {
+        const response = await supabase.rpc("decision_phase_model_selftest", { p_tenant: ctx.tenantId });
+        if (response.error) return { ok: false, message: describeError(response.error) };
+        const report = response.data && typeof response.data === "object" && !Array.isArray(response.data)
+          ? response.data as { ok?: boolean; skipped?: string; checks?: Record<string, unknown> }
+          : null;
+        if (!report) return { ok: false, message: "Der Server-Selbsttest liefert kein Ergebnis." };
+        if (report.skipped) return { ok: true, message: report.skipped, details: report.checks ?? {} };
+        return {
+          ok: report.ok === true,
+          message: report.ok === true
+            ? "Die Phase folgt dem Zustand (Abstimmung, offene Rückfrage, Beschluss, Umsetzung, Archiv), offene Rückfragen blockieren den Beschluss, und nach dem Beschluss sind Voten und Inhalte eingefroren."
+            : "Das Statusmodell hat den Selbsttest nicht bestanden.",
+          details: report.checks ?? {},
+        };
+      },
+    },
+    {
+      id: "security-boundaries", label: "Sicherheit: Mandantengrenzen, RLS, RPC- und Storage-Rechte", kind: "workflow",
+      run: async (ctx) => {
+        const response = await supabase.rpc("decision_security_boundaries_selftest", { p_tenant: ctx.tenantId });
+        if (response.error) return { ok: false, message: describeError(response.error) };
+        const report = response.data && typeof response.data === "object" && !Array.isArray(response.data)
+          ? response.data as { ok?: boolean; skipped?: string; checks?: Record<string, unknown> }
+          : null;
+        if (!report) return { ok: false, message: "Der Server-Selbsttest liefert kein Ergebnis." };
+        if (report.skipped) return { ok: true, message: report.skipped, details: report.checks ?? {} };
+        return {
+          ok: report.ok === true,
+          message: report.ok === true
+            ? "Zugriff auf Entscheidungen, Kommentare und Anhänge endet an der Mandantengrenze; Ersteller und Teilnehmende sind nicht fälschbar; anon hat keine Tabellen- oder RPC-Rechte, der Einladungslink bleibt tokenbasiert erreichbar."
+            : "Die Mandanten- und Rechteprüfung hat den Selbsttest nicht bestanden.",
+          details: report.checks ?? {},
+        };
+      },
+    },
+    {
+      id: "notification-single-path", label: "Benachrichtigungen: ein E-Mail-Pfad je Ereignis", kind: "workflow",
+      run: async (ctx) => {
+        const response = await supabase.rpc("decision_notification_single_path_selftest", { p_tenant: ctx.tenantId });
+        if (response.error) return { ok: false, message: describeError(response.error) };
+        const report = response.data && typeof response.data === "object" && !Array.isArray(response.data)
+          ? response.data as { ok?: boolean; skipped?: string; checks?: Record<string, unknown> }
+          : null;
+        if (!report) return { ok: false, message: "Der Server-Selbsttest liefert kein Ergebnis." };
+        if (report.skipped) return { ok: true, message: report.skipped, details: report.checks ?? {} };
+        return {
+          ok: report.ok === true,
+          message: report.ok === true
+            ? "Eine Einladung erzeugt genau eine Einladungs-E-Mail und keine zusätzliche Meldungs-E-Mail; andere Entscheidungs-Meldungen gehen weiterhin über die zentrale Outbox."
+            : "Die Meldungspfade haben den Selbsttest nicht bestanden.",
+          details: report.checks ?? {},
+        };
+      },
+    },
+    {
+      id: "edit-transaction", label: "Bearbeiten als Transaktion: Teilnehmerwechsel und Votenschutz", kind: "workflow",
+      run: async (ctx) => {
+        const response = await supabase.rpc("edit_decision_selftest", { p_tenant: ctx.tenantId });
+        if (response.error) return { ok: false, message: describeError(response.error) };
+        const report = response.data && typeof response.data === "object" && !Array.isArray(response.data)
+          ? response.data as { ok?: boolean; skipped?: string; checks?: Record<string, unknown> }
+          : null;
+        if (!report) return { ok: false, message: "Der Server-Selbsttest liefert kein Ergebnis." };
+        if (report.skipped) return { ok: true, message: report.skipped, details: report.checks ?? {} };
+        return {
+          ok: report.ok === true,
+          message: report.ok === true
+            ? "Kopfdaten und Teilnehmerliste ändern sich in einer Transaktion; bereits abgegebene Stimmen bleiben erhalten und blockieren das Entfernen, ein Fehler nach dem Schreiben rollt zurück."
+            : "Die Bearbeitungsregeln haben den Selbsttest nicht bestanden.",
+          details: report.checks ?? {},
+        };
+      },
+    },
+    {
+      id: "typed-references", label: "Typisierte Verknüpfungen: Brief- und Terminbezug ohne Textmarker", kind: "workflow",
+      run: async (ctx) => {
+        const response = await supabase.rpc("decision_typed_references_selftest", { p_tenant: ctx.tenantId });
+        if (response.error) return { ok: false, message: describeError(response.error) };
+        const report = response.data && typeof response.data === "object" && !Array.isArray(response.data)
+          ? response.data as { ok?: boolean; message?: string; checks?: Record<string, unknown> }
+          : null;
+        if (!report) return { ok: false, message: "Der Server-Selbsttest liefert kein Ergebnis." };
+        return {
+          ok: report.ok === true,
+          message: report.ok === true
+            ? "Brief und Termin sind über typisierte Spalten mit der Entscheidung verknüpft; Mandantengrenzen und der Marker-Rückfall sind geprüft, alle Schreibzugriffe wurden zurückgerollt."
+            : `Typisierte Verknüpfungen fehlgeschlagen: ${report.message ?? "unbekannter Grund"}`,
+          details: report.checks ?? {},
         };
       },
     },

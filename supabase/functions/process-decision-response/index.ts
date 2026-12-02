@@ -5,20 +5,49 @@ import { withSafeHandler } from "../_shared/security.ts";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
+    "authorization, x-client-info, apikey, content-type, x-decision-vote-confirmed",
 };
 
 interface DecisionResponseRequest {
-  participantId: string;
   token: string;
   responseType: string; // Now accepts any string key from response_options
   comment?: string;
 }
 
+const json = (status: number, payload: Record<string, unknown>) =>
+  new Response(JSON.stringify(payload), {
+    status,
+    headers: { "Content-Type": "application/json", ...corsHeaders },
+  });
+
 const handler = async (req: Request): Promise<Response> => {
   // Handle CORS preflight requests
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
+  }
+
+  // Kein Votum ohne bewusste Bestätigung: Ein Linkaufruf (auch durch einen
+  // Link-Scanner) ist immer ein GET und wird hier abgewiesen.
+  if (req.method !== "POST") {
+    return json(405, { success: false, error: "Antworten sind nur über die Bestätigung in der Entscheidungsansicht möglich." });
+  }
+  if (req.headers.get("x-decision-vote-confirmed") !== "true") {
+    return json(400, { success: false, error: "Bitte bestätigen Sie die Antwort in der Entscheidungsansicht." });
+  }
+
+  let body: Partial<DecisionResponseRequest>;
+  try {
+    body = await req.json();
+  } catch {
+    return json(400, { success: false, error: "Ungültige Anfrage" });
+  }
+
+  const token = typeof body.token === "string" ? body.token : "";
+  const responseType = typeof body.responseType === "string" ? body.responseType : "";
+  const comment = typeof body.comment === "string" ? body.comment : null;
+
+  if (!token || !responseType) {
+    return json(400, { success: false, error: "Ungültiger Link oder Token" });
   }
 
   try {
@@ -27,224 +56,50 @@ const handler = async (req: Request): Promise<Response> => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""
     );
 
-    const {
-      participantId,
-      token,
-      responseType,
-      comment
-    }: DecisionResponseRequest = await req.json();
+    // Status, Antwortoptionen, Kommentarpflicht, Teilnahme und Ersteller-Sperre
+    // prüft respond_to_decision_with_token: derselbe serverseitige Weg wie
+    // Detailansicht, Schnellabstimmung und Matrix. Eine bestehende Antwort wird
+    // dort aktualisiert, der Abschluss entsteht per Trigger.
+    const { data, error } = await supabase.rpc("respond_to_decision_with_token", {
+      _token: token,
+      _response_type: responseType,
+      _comment: comment,
+      _source: "email",
+    });
 
-    console.log("=== PROCESS DECISION RESPONSE DEBUG ===");
-    console.log("Participant ID:", participantId);
-    console.log("Response type:", responseType);
-    console.log("Comment:", comment ? "Present" : "None");
-    console.log("=== END DEBUG INFO ===");
-
-    // Validate token and get participant
-    const { data: participant, error: participantError } = await supabase
-      .from('task_decision_participants')
-      .select('id, decision_id, user_id, token')
-      .eq('id', participantId)
-      .eq('token', token)
-      .single();
-
-    console.log("Participant found:", !!participant);
-
-    if (participantError || !participant) {
-      console.error("Invalid participant or token:", participantError);
-      return new Response(
-        JSON.stringify({ error: "Ungültiger Link oder Token" }),
-        {
-          status: 400,
-          headers: { "Content-Type": "application/json", ...corsHeaders },
-        }
-      );
+    if (error) {
+      console.error("Decision response rejected:", error.message);
+      return json(200, { success: false, error: error.message });
     }
 
-    // Get decision details separately
-    const { data: decision, error: decisionError } = await supabase
-      .from('task_decisions')
-      .select('id, title, created_by, task_id, response_options')
-      .eq('id', participant.decision_id)
-      .single();
+    // Abgelaufene, widerrufene, gesperrte oder nicht mehr berechtigte Tokens
+    // meldet die Datenbank als Ergebnis, damit der Fehlversuch gezählt wird.
+    const tokenPayload = (data ?? {}) as { ok?: boolean; message?: string };
 
-    console.log("Decision data:", JSON.stringify(decision));
-
-    if (decisionError || !decision) {
-      console.error("Invalid decision:", decisionError);
-      return new Response(
-        JSON.stringify({ error: "Entscheidung nicht gefunden" }),
-        {
-          status: 400,
-          headers: { "Content-Type": "application/json", ...corsHeaders },
-        }
-      );
+    if (tokenPayload.ok === false) {
+      console.warn("Decision token rejected:", tokenPayload.message);
+      return json(403, {
+        success: false,
+        error: tokenPayload.message ?? "Dieser Link ist ungültig oder abgelaufen.",
+      });
     }
 
-    // Validate response type against allowed options
-    const responseOptions = decision.response_options || [];
-    const validOption = responseOptions.find((opt: any) => opt.key === responseType);
+    const result = (data ?? {}) as {
+      response_type?: string;
+      decision_title?: string | null;
+      participant_name?: string | null;
+    };
 
-    if (!validOption) {
-      console.error("Invalid response type:", responseType, "Valid options:", responseOptions.map((o: any) => o.key));
-      return new Response(
-        JSON.stringify({ error: "Ungültiger Antworttyp" }),
-        {
-          status: 400,
-          headers: { "Content-Type": "application/json", ...corsHeaders },
-        }
-      );
-    }
-
-    // Check if option requires comment
-    if (validOption.requires_comment && !comment?.trim()) {
-      return new Response(
-        JSON.stringify({ error: "Ein Kommentar ist für diese Antwortoption erforderlich" }),
-        {
-          status: 400,
-          headers: { "Content-Type": "application/json", ...corsHeaders },
-        }
-      );
-    }
-
-    // Check if response already exists
-    const { data: existingResponse, error: existingError } = await supabase
-      .from('task_decision_responses')
-      .select('id')
-      .eq('decision_id', participant.decision_id)
-      .eq('participant_id', participantId)
-      .maybeSingle();
-
-    if (existingError) {
-      console.error("Error checking existing response:", existingError);
-      return new Response(
-        JSON.stringify({ error: "Fehler beim Überprüfen der Antwort" }),
-        {
-          status: 500,
-          headers: { "Content-Type": "application/json", ...corsHeaders },
-        }
-      );
-    }
-
-    if (existingResponse) {
-      // Update existing response
-      const { error: updateError } = await supabase
-        .from('task_decision_responses')
-        .update({
-          response_type: responseType,
-          comment: comment || null,
-          updated_at: new Date().toISOString()
-        })
-        .eq('id', existingResponse.id);
-
-      if (updateError) {
-        console.error("Error updating response:", updateError);
-        return new Response(
-          JSON.stringify({ error: "Fehler beim Aktualisieren der Antwort" }),
-          {
-            status: 500,
-            headers: { "Content-Type": "application/json", ...corsHeaders },
-          }
-        );
-      }
-    } else {
-      // Create new response
-      const { error: insertError } = await supabase
-        .from('task_decision_responses')
-        .insert([{
-          decision_id: participant.decision_id,
-          participant_id: participantId,
-          response_type: responseType,
-          comment: comment || null
-        }]);
-
-      if (insertError) {
-        console.error("Error creating response:", insertError);
-        return new Response(
-          JSON.stringify({ error: "Fehler beim Speichern der Antwort" }),
-          {
-            status: 500,
-            headers: { "Content-Type": "application/json", ...corsHeaders },
-          }
-        );
-      }
-    }
-
-    // Check if all participants have responded
-    const { data: allParticipants, error: allParticipantsError } = await supabase
-      .from('task_decision_participants')
-      .select('id')
-      .eq('decision_id', participant.decision_id);
-
-    if (allParticipantsError) {
-      console.error("Error getting all participants:", allParticipantsError);
-    } else {
-      const { data: allResponses, error: allResponsesError } = await supabase
-        .from('task_decision_responses')
-        .select('participant_id')
-        .eq('decision_id', participant.decision_id);
-
-      if (!allResponsesError && allParticipants && allResponses) {
-        const allResponded = allParticipants.length === allResponses.length;
-
-        if (allResponded) {
-          // Notify the decision creator that all participants have responded
-          try {
-            await supabase.rpc('create_notification', {
-              user_id_param: decision.created_by,
-              type_name: 'task_decision_complete',
-              title_param: 'Entscheidungsanfrage abgeschlossen',
-              message_param: `Alle Teilnehmer haben zu "${decision.title}" geantwortet.`,
-              data_param: {
-                decision_id: decision.id,
-                task_id: decision.task_id,
-                decision_title: decision.title
-              },
-              priority_param: 'medium'
-            });
-          } catch (notificationError) {
-            console.error('Error creating completion notification:', notificationError);
-          }
-        }
-      }
-    }
-
-    // Get participant name for response
-    const { data: participantProfile, error: profileError } = await supabase
-      .from('profiles')
-      .select('display_name')
-      .eq('user_id', participant.user_id)
-      .single();
-
-    const participantName = participantProfile?.display_name || 'Ein Teammitglied';
-
-    return new Response(
-      JSON.stringify({
-        success: true,
-        message: "Antwort erfolgreich gespeichert",
-        participantName,
-        decisionTitle: decision.title,
-        responseType,
-        responseOptions: decision.response_options
-      }),
-      {
-        status: 200,
-        headers: {
-          "Content-Type": "application/json",
-          ...corsHeaders,
-        },
-      }
-    );
-
+    return json(200, {
+      success: true,
+      message: "Antwort erfolgreich gespeichert",
+      participantName: result.participant_name ?? "Ein Teammitglied",
+      decisionTitle: result.decision_title ?? "",
+      responseType: result.response_type ?? responseType,
+    });
   } catch (error: any) {
     console.error("Error in process-decision-response function:", error);
-    return new Response(
-      JSON.stringify({ error: "Internal server error" }),
-      {
-        status: 500,
-        headers: { "Content-Type": "application/json", ...corsHeaders },
-      }
-    );
+    return json(500, { success: false, error: "Internal server error" });
   }
 };
 

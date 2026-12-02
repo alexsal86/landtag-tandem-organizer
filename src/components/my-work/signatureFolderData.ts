@@ -69,10 +69,10 @@ export async function loadSignatureFolder(tenantId: string, userId: string): Pro
       .select("meeting_id,recorder_name,meetings!inner(title,description,meeting_date,updated_at,meeting_agenda_items(title,result_html,result_text,order_index))")
       .eq("meetings.tenant_id", tenantId).eq("meetings.status", "archived").is("approved_at", null).limit(200),
     supabase.from("task_decision_participants")
-      .select("id,task_decisions!inner(id,description,created_by,dashboard_decision_nudges(nudged_at,nudged_by))")
+      .select("id,task_decisions!inner(id,letter_id,created_by,dashboard_decision_nudges(nudged_at,nudged_by))")
       .eq("user_id", userId).eq("task_decisions.tenant_id", tenantId).neq("task_decisions.created_by", userId)
       .in("task_decisions.status", ["active", "open"])
-      .like("task_decisions.description", "%letter_approval_letter_id:%").limit(200),
+      .not("task_decisions.letter_id", "is", null).limit(200),
     supabase.from("profiles").select("user_id,display_name").eq("tenant_id", tenantId),
   ]);
   for (const result of [press, social, protocols, decisions, profiles]) {
@@ -82,7 +82,7 @@ export async function loadSignatureFolder(tenantId: string, userId: string): Pro
   for (const profile of profiles.data ?? []) names.set(profile.user_id, profile.display_name);
   const approvalByLetter = new Map<string, NonNullable<typeof decisions.data>[number]>();
   for (const participant of decisions.data ?? []) {
-    const id = participant.task_decisions.description?.match(/^letter_approval_letter_id:([0-9a-f-]{36})\s*$/im)?.[1];
+    const id = participant.task_decisions.letter_id;
     if (id) approvalByLetter.set(id, participant);
   }
   const letterIds = [...approvalByLetter.keys()];

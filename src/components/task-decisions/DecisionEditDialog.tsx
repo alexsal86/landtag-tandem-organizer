@@ -12,6 +12,7 @@ import { TopicSelector } from "@/components/topics/TopicSelector";
 import { useDecisionTopics } from "@/hooks/useDecisionTopics";
 import { notify } from "@/lib/notify";
 import { berlinDateTimeToInstant, berlinDateTimeValue } from "@/utils/berlinDate";
+import { editDecision } from "@/features/decisions/api";
 
 interface DecisionEditDialogProps {
   decisionId: string;
@@ -174,60 +175,21 @@ export const DecisionEditDialog = ({ decisionId, isOpen, onClose, onUpdated }: D
         return;
       }
 
-      // Update decision
-      const { error: updateError } = await supabase
-        .from('task_decisions')
-        .update({
-          title: title.trim(),
-          description: description.trim() || null,
-          visible_to_all: visibleToAll,
-          response_deadline: responseDeadline ? berlinDateTimeToInstant(responseDeadline).toISOString() : null,
-        })
-        .eq('id', decisionId);
+      // Kopfdaten und Teilnehmerliste gehen als eine Transaktion an die
+      // Datenbank. Sie sperrt die Entscheidung, prüft Titel, Frist, Sichtbarkeit
+      // und Bürozugehörigkeit und weist das Entfernen bereits abgegebener
+      // Stimmen mit Namen ab; jeder Fehler rollt alles zurück.
+      await editDecision({
+        decisionId,
+        title: title.trim(),
+        description: description.trim() || null,
+        responseDeadline: responseDeadline ? berlinDateTimeToInstant(responseDeadline).toISOString() : null,
+        visibleToAll,
+        participantUserIds: validSelectedUsers,
+      });
 
-      if (updateError) throw updateError;
-
-      // Get current participants
-      const { data: currentParticipants, error: currentError } = await supabase
-        .from('task_decision_participants')
-        .select('user_id')
-        .eq('decision_id', decisionId);
-
-      if (currentError) throw currentError;
-
-      const currentUserIds = currentParticipants.map((p: { user_id: string }) => p.user_id);
-
-      // Delete removed participants
-      const toDelete = currentUserIds.filter((id: string) => !validSelectedUsers.includes(id));
-      if (toDelete.length > 0) {
-        const { error: deleteError } = await supabase
-          .from('task_decision_participants')
-          .delete()
-          .eq('decision_id', decisionId)
-          .in('user_id', toDelete);
-
-        if (deleteError) throw deleteError;
-      }
-
-      // Add new participants
-      const toAdd = validSelectedUsers.filter(id => !currentUserIds.includes(id));
-      if (toAdd.length > 0) {
-        const newParticipants = toAdd.map(userId => ({
-          decision_id: decisionId,
-          user_id: userId,
-        }));
-
-        const { error: insertError } = await supabase
-          .from('task_decision_participants')
-          .insert(newParticipants);
-
-        if (insertError) throw insertError;
-
-        // Die Anfrage an neue Teilnehmende meldet der Trigger auf
-        // task_decision_participants im Mandanten der Entscheidung.
-      }
-
-      // Update topics
+      // Die Einladung neuer Teilnehmender meldet der Trigger auf
+      // task_decision_participants im Mandanten der Entscheidung.
       await setTopics(assignedTopics);
 
       notify.success("Erfolgreich", {
@@ -238,8 +200,11 @@ export const DecisionEditDialog = ({ decisionId, isOpen, onClose, onUpdated }: D
       onClose();
     } catch (error) {
       debugConsole.error('Error updating decision:', error);
+      const message = error && typeof error === 'object' && 'message' in error
+        ? String((error as { message?: unknown }).message ?? '')
+        : '';
       notify.error("Fehler", {
-        description: "Entscheidung konnte nicht aktualisiert werden."
+        description: message || "Entscheidung konnte nicht aktualisiert werden."
 });
     } finally {
       setIsLoading(false);

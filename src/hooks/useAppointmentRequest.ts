@@ -3,13 +3,6 @@ import { useAuth } from "@/hooks/useAuth";
 import { useTenant } from "@/hooks/useTenant";
 import { supabase } from "@/integrations/supabase/client";
 import { debugConsole } from "@/utils/debugConsole";
-import {
-  APPOINTMENT_REQUEST_LOCATION_MARKER,
-  APPOINTMENT_REQUEST_REQUESTER_MARKER,
-  APPOINTMENT_REQUEST_START_MARKER,
-  APPOINTMENT_REQUEST_TARGET_DEPUTY_MARKER,
-  APPOINTMENT_REQUEST_TITLE_MARKER,
-} from "@/features/appointments/requestMarkers";
 
 type Notify = (message: string, description?: string) => void;
 
@@ -79,16 +72,12 @@ export function useAppointmentRequest(options: UseAppointmentRequestOptions = {}
         .insert([
           {
             title: `Terminanfrage: ${requestTitle.trim()}`,
-            description: [
-              "Bitte reagieren: Zusage, Absage oder Rückfrage.",
-              `${APPOINTMENT_REQUEST_TITLE_MARKER}${requestTitle.trim()}`,
-              `${APPOINTMENT_REQUEST_START_MARKER}${requestedStartIso}`,
-              `${APPOINTMENT_REQUEST_TARGET_DEPUTY_MARKER}${adminId}`,
-              requestRequester.trim() ? `${APPOINTMENT_REQUEST_REQUESTER_MARKER}${requestRequester.trim()}` : null,
-              requestLocation.trim() ? `${APPOINTMENT_REQUEST_LOCATION_MARKER}${requestLocation.trim()}` : null,
-            ]
-              .filter(Boolean)
-              .join("\n"),
+            description: "Bitte reagieren: Zusage, Absage oder Rückfrage.",
+            appointment_request_title: requestTitle.trim(),
+            appointment_request_start: requestedStartIso,
+            appointment_request_target_user: adminId,
+            appointment_request_requester: requestRequester.trim() || null,
+            appointment_request_location: requestLocation.trim() || null,
             created_by: user.id,
             tenant_id: currentTenant.id,
             response_deadline: requestedStartIso,

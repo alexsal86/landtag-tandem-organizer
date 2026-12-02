@@ -25,6 +25,7 @@ import { DecisionCardActivity } from "./card/DecisionCardActivity";
 import { CalendarDays, ChevronDown, ChevronUp, Info } from "lucide-react";
 import { getPalettePromptClasses } from "@/lib/paletteStyles";
 import { notify } from "@/lib/notify";
+import { respondToDecision } from "@/features/decisions/api";
 
 interface MyWorkDecisionCardProps {
   decision: MyWorkDecision;
@@ -189,11 +190,12 @@ const MyWorkDecisionCardInner = ({ decision, isHighlighted, highlightRef, onOpen
     if (!sanitizedCommentDraft || isSubmittingComment || !decision.participant_id) return;
     setIsSubmittingComment(true);
     try {
-      const { data: existingResponse, error: responseLookupError } = await supabase.from("task_decision_responses").select("id").eq("decision_id", decision.id).eq("participant_id", decision.participant_id).is("parent_response_id", null).maybeSingle();
+      const { data: existingResponse, error: responseLookupError } = await supabase.from("task_decision_responses").select("id, response_type").eq("decision_id", decision.id).eq("participant_id", decision.participant_id).is("parent_response_id", null).maybeSingle();
       if (responseLookupError) throw responseLookupError;
       if (!existingResponse) throw new Error("Keine Rückmeldung gefunden, die ergänzt werden kann.");
-      const { error } = await supabase.from("task_decision_responses").update({ comment: commentDraft.trim(), updated_at: new Date().toISOString() }).eq("id", existingResponse.id);
-      if (error) throw error;
+      // Die Begründung ist eine Änderung der eigenen Antwort und läuft über
+      // denselben serverseitigen Weg wie die Abstimmung selbst.
+      await respondToDecision(decision.id, existingResponse.response_type, commentDraft.trim());
       notify.success("Begründung gespeichert", { description: "Deine Begründung wurde als Rückmeldung zur Entscheidung gespeichert." 
 });
       clearResponseRefreshTimeout();

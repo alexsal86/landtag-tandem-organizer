@@ -1341,6 +1341,7 @@ export type Database = {
           party_association_id: string | null
           poll_id: string | null
           priority: string | null
+          task_decision_id: string | null
           recurrence_end_date: string | null
           recurrence_rule: string | null
           reminder_minutes: number | null
@@ -1439,6 +1440,7 @@ export type Database = {
           party_association_id?: string | null
           poll_id?: string | null
           priority?: string | null
+          task_decision_id?: string | null
           recurrence_end_date?: string | null
           recurrence_rule?: string | null
           reminder_minutes?: number | null
@@ -1493,6 +1495,7 @@ export type Database = {
           start_time?: string
           status?: string | null
           tenant_id?: string
+          task_decision_id?: string | null
           title?: string
           travel_minutes?: number | null
           updated_at?: string
@@ -4486,6 +4489,46 @@ export type Database = {
             columns: ["tenant_id"]
             isOneToOne: false
             referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      decision_follow_up_effects: {
+        Row: {
+          created_at: string
+          decision_id: string
+          entity_id: string | null
+          kind: string
+          response_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          decision_id: string
+          entity_id?: string | null
+          kind: string
+          response_id: string
+        }
+        Update: {
+          created_at?: string
+          decision_id?: string
+          entity_id?: string | null
+          kind?: string
+          response_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "decision_follow_up_effects_decision_id_fkey"
+            columns: ["decision_id"]
+            isOneToOne: false
+            referencedRelation: "task_decisions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "decision_follow_up_effects_response_id_fkey"
+            columns: ["response_id"]
+            isOneToOne: false
+            referencedRelation: "task_decision_responses"
             referencedColumns: ["id"]
           },
         ]
@@ -17748,20 +17791,31 @@ export type Database = {
       }
       task_decisions: {
         Row: {
+          appointment_id: string | null
+          appointment_request_location: string | null
+          appointment_request_requester: string | null
+          appointment_request_start: string | null
+          appointment_request_target_user: string | null
+          appointment_request_title: string | null
           archived_at: string | null
           archived_by: string | null
           case_file_id: string | null
           case_item_id: string | null
           created_at: string
           created_by: string
+          decided_at: string | null
+          decision_result: Json | null
           description: string | null
           id: string
+          implementation_started_at: string | null
           invite_via_email: boolean
           jour_fixe_reserved_meeting_id: string | null
           letter_id: string | null
           meeting_id: string | null
           meeting_result: string | null
           pending_for_jour_fixe: boolean
+          phase: string
+          phase_changed_at: string
           priority: number | null
           response_deadline: string | null
           response_options: Json | null
@@ -17775,6 +17829,12 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          appointment_id?: string | null
+          appointment_request_location?: string | null
+          appointment_request_requester?: string | null
+          appointment_request_start?: string | null
+          appointment_request_target_user?: string | null
+          appointment_request_title?: string | null
           archived_at?: string | null
           archived_by?: string | null
           case_file_id?: string | null
@@ -17801,6 +17861,12 @@ export type Database = {
           visible_to_all?: boolean
         }
         Update: {
+          appointment_id?: string | null
+          appointment_request_location?: string | null
+          appointment_request_requester?: string | null
+          appointment_request_start?: string | null
+          appointment_request_target_user?: string | null
+          appointment_request_title?: string | null
           archived_at?: string | null
           archived_by?: string | null
           case_file_id?: string | null
@@ -21434,6 +21500,24 @@ export type Database = {
         Returns: Json
       }
       decision_response_label: { Args: { _key: string }; Returns: string }
+      decision_response_record: {
+        Args: {
+          _comment?: string
+          _decision_id: string
+          _participant_id: string
+          _response_type: string
+          _source?: string
+        }
+        Returns: Json
+      }
+      decision_response_write_path_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_discussion_write_path_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
       decision_result_counts: { Args: { _decision_id: string }; Returns: Json }
       decision_result_summary: {
         Args: { _decision_id: string }
@@ -23406,6 +23490,130 @@ export type Database = {
         }
         Returns: Json
       }
+      respond_to_decision_with_token: {
+        Args: {
+          _comment?: string
+          _response_type: string
+          _source?: string
+          _token: string
+        }
+        Returns: Json
+      }
+      get_decision_response_invitation: {
+        Args: { _token: string }
+        Returns: Json
+      }
+      revoke_decision_participant_token: {
+        Args: { _participant_id: string }
+        Returns: string
+      }
+      issue_decision_participant_token: {
+        Args: { _participant_id: string; _valid_for?: string }
+        Returns: Json
+      }
+      ensure_decision_participant_token: {
+        Args: { _participant_id: string }
+        Returns: Json
+      }
+      decision_token_security_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      set_decision_status: {
+        Args: { _decision_id: string; _status: string }
+        Returns: Json
+      }
+      decision_server_rules_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_vote_idempotency_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_follow_ups_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      add_decision_participants: {
+        Args: { _decision_id: string; _user_ids: string[] }
+        Returns: Json
+      }
+      decision_notification_single_path_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decide_decision: {
+        Args: { _decision_id: string }
+        Returns: Json
+      }
+      decision_phase_for: {
+        Args: { _decision_id: string }
+        Returns: string
+      }
+      decision_phase_model_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      start_decision_implementation: {
+        Args: { _decision_id: string }
+        Returns: Json
+      }
+      refresh_decision_phase: {
+        Args: { _decision_id: string }
+        Returns: string
+      }
+      decision_outbox_hardening_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_vote_revision_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_security_boundaries_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      reconcile_decision_notification_email_dispatches: {
+        Args: { _max_age?: string; _limit?: number }
+        Returns: Json
+      }
+      decision_editable_for_actor: {
+        Args: { _decision_id: string }
+        Returns: unknown
+      }
+      edit_decision: {
+        Args: {
+          _decision_id: string
+          _description: string | null
+          _participant_ids: string[]
+          _response_deadline: string | null
+          _title: string
+          _visible_to_all: boolean
+        }
+        Returns: Json
+      }
+      edit_decision_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      remove_decision_participant: {
+        Args: { _decision_id: string; _user_id: string }
+        Returns: Json
+      }
+      decision_typed_references_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      reply_to_decision_response: {
+        Args: { _comment: string; _response_id: string }
+        Returns: Json
+      }
+      set_decision_creator_response: {
+        Args: { _response: string; _response_id: string }
+        Returns: Json
+      }
       respond_to_meeting_invitation: {
         Args: { _meeting_id: string; _status: string }
         Returns: {
@@ -23926,6 +24134,10 @@ export type Database = {
       valid_bw_poll_shares: {
         Args: { other: number; shares: Json }
         Returns: boolean
+      }
+      withdraw_decision_response_internal: {
+        Args: { _decision_id: string; _participant_id?: string }
+        Returns: Json
       }
       withdraw_decision_response: {
         Args: { _decision_id: string; _participant_id?: string }

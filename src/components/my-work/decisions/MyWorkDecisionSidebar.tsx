@@ -16,6 +16,7 @@ import { SidebarDiscussionComment } from "./types";
 import { formatDistanceToNow } from "date-fns";
 import { de } from "date-fns/locale";
 import { notify } from "@/lib/notify";
+import { replyToDecisionResponse, setDecisionCreatorResponse } from "@/features/decisions/api";
 
 interface OpenQuestion {
   id: string;
@@ -115,44 +116,13 @@ export function MyWorkDecisionSidebar({
     setIsLoading(true);
     
     try {
+      // Beide Wege laufen über serverseitige Funktionen: die Ersteller-Antwort
+      // prüft set_decision_creator_response, Rückfrage und deren Änderung
+      // prüft reply_to_decision_response (eigene Rückfrage, Teilnehmerrolle).
       if (mode === 'creator_response') {
-        const { error } = await supabase
-          .from('task_decision_responses')
-          .update({ creator_response: responseText.trim() })
-          .eq('id', responseId);
-
-        if (error) throw error;
+        await setDecisionCreatorResponse(responseId, responseText.trim());
       } else {
-        const { data: currentResponse, error: responseError } = await supabase
-          .from('task_decision_responses')
-          .select('id, decision_id, participant_id, parent_response_id')
-          .eq('id', responseId)
-          .maybeSingle();
-
-        if (responseError || !currentResponse) {
-          throw responseError || new Error('Ausgangsnachricht nicht gefunden.');
-        }
-
-        if (currentResponse.parent_response_id) {
-          const { error } = await supabase
-            .from('task_decision_responses')
-            .update({ comment: responseText.trim(), updated_at: new Date().toISOString() })
-            .eq('id', currentResponse.id);
-
-          if (error) throw error;
-        } else {
-          const { error } = await supabase
-            .from('task_decision_responses')
-            .insert([{
-              decision_id: currentResponse.decision_id,
-              participant_id: currentResponse.participant_id,
-              response_type: 'question',
-              comment: responseText.trim(),
-              parent_response_id: responseId,
-            }]);
-
-          if (error) throw error;
-        }
+        await replyToDecisionResponse(responseId, responseText.trim());
       }
       
       notify.success("Antwort gesendet");

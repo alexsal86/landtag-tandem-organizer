@@ -7,32 +7,50 @@
 -- Schlüssel an eine aktive Mitgliedschaft; globale Einstellungen ohne Mandanten und
 -- Einstellungen anderer Fachbereiche bleiben wie bisher nur am Konto gebunden.
 
--- 1) Alte Einstellungen ohne Mandanten dem eindeutigen Mitglieds-Mandanten zuordnen
---    (gleiche Regel wie bei day_slips), damit das Laden mit Mandantenfilter sie nicht
---    still verliert. Mehrdeutige Fälle über den Heimat-Mandanten des Profils.
-UPDATE public.user_preferences p
-   SET tenant_id = m.tenant_id
-  FROM (
-    SELECT user_id, min(tenant_id) AS tenant_id
-      FROM public.user_tenant_memberships
-     WHERE is_active
-     GROUP BY user_id
-    HAVING count(*) = 1
-  ) m
- WHERE p.tenant_id IS NULL AND p.key LIKE 'dayslip\_%' AND p.user_id = m.user_id;
+-- Die Erstzuordnung von NULL-Mandanten erfolgt unter derselben Tabellensperre
+-- wie das Aus- und Einschalten des Schutztriggers.
+DO $$
+BEGIN
+  ALTER TABLE public.user_preferences DISABLE TRIGGER a00_guard_tenant_references;
 
-UPDATE public.user_preferences p
-   SET tenant_id = t.tenant_id
-  FROM (
+  -- Vorhandene Mandanten-Einstellungen haben Vorrang. Gibt es mehrere globale
+  -- Altzeilen für denselben Schlüssel, wird nur die zuletzt aktualisierte zugeordnet.
+  WITH single_memberships AS (
+    SELECT user_id, min(tenant_id::text)::uuid AS tenant_id
+    FROM public.user_tenant_memberships
+    WHERE is_active
+    GROUP BY user_id
+    HAVING count(*) = 1
+  ), home_tenants AS (
     SELECT DISTINCT ON (user_id) user_id, tenant_id
-      FROM public.profiles
-     ORDER BY user_id, updated_at DESC
-  ) t
- WHERE p.tenant_id IS NULL AND p.key LIKE 'dayslip\_%' AND t.user_id = p.user_id;
+    FROM public.profiles
+    ORDER BY user_id, updated_at DESC NULLS LAST, id
+  ), legacy_preferences AS (
+    SELECT DISTINCT ON (p.user_id, p.key)
+      p.id, p.user_id, p.key, coalesce(m.tenant_id, t.tenant_id) AS tenant_id
+    FROM public.user_preferences p
+    LEFT JOIN single_memberships m ON m.user_id = p.user_id
+    LEFT JOIN home_tenants t ON t.user_id = p.user_id
+    WHERE p.tenant_id IS NULL AND p.key LIKE 'dayslip\_%'
+    ORDER BY p.user_id, p.key, p.updated_at DESC NULLS LAST, p.id
+  )
+  UPDATE public.user_preferences p
+     SET tenant_id = legacy.tenant_id
+    FROM legacy_preferences legacy
+   WHERE p.id = legacy.id AND legacy.tenant_id IS NOT NULL
+     AND NOT EXISTS (
+       SELECT 1
+       FROM public.user_preferences current_preference
+       WHERE current_preference.user_id = legacy.user_id
+         AND current_preference.tenant_id = legacy.tenant_id
+         AND current_preference.key = legacy.key
+     );
+
+  ALTER TABLE public.user_preferences ENABLE TRIGGER a00_guard_tenant_references;
+END $$;
 
 -- 2) Jede Tageszettel-Einstellung trägt einen Mandanten; neue Zeilen ohne Mandanten
---    werden abgewiesen. Bestandszeilen ohne Profil und Mitgliedschaft bleiben gesperrt,
---    statt still in einem fremden Büro aufzutauchen.
+--    werden abgewiesen. Nicht zugeordnete Altzeilen bleiben ohne Mandant erhalten.
 ALTER TABLE public.user_preferences
   DROP CONSTRAINT IF EXISTS user_preferences_dayslip_tenant_required;
 ALTER TABLE public.user_preferences
@@ -43,7 +61,7 @@ DO $$
 BEGIN
   ALTER TABLE public.user_preferences VALIDATE CONSTRAINT user_preferences_dayslip_tenant_required;
 EXCEPTION WHEN check_violation THEN
-  RAISE WARNING 'user_preferences: % Tageszettel-Einstellungen ohne Mandanten bleiben gesperrt (Bestand)',
+  RAISE WARNING 'user_preferences: % Tageszettel-Einstellungen bleiben ohne Mandant (Bestand)',
     (SELECT count(*) FROM public.user_preferences WHERE tenant_id IS NULL AND key LIKE 'dayslip\_%');
 END $$;
 

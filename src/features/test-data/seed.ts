@@ -820,7 +820,8 @@ async function seedCollaboration(ctx: SeedContext): Promise<void> {
     response_options: decisionOptions,
   } : {
     title: `Brief freigeben: ${demoLabel("Antwort an die Bürgerinitiative")}`,
-    description: `${DEMO_MARKER} Das Büro bittet um Freigabe, bevor der Brief herausgeht.\nletter_approval_letter_id:${letterId}`,
+    description: `${DEMO_MARKER} Das Büro bittet um Freigabe, bevor der Brief herausgeht.`,
+    letter_id: letterId,
     status: "open",
     priority: 2,
     response_deadline: futureIso(3),

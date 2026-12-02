@@ -98,7 +98,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `knowledge.collaboration` — Kollaborative Wissensbearbeitung
 - `knowledge.management` — Wissensverwaltung
 
-## Funktionen ohne Dokumentationsverweis (182)
+## Funktionen ohne Dokumentationsverweis (179)
 
 - `mywork.tabs` — Meine Arbeit – Bereichsnavigation und Einstellungen
 - `mywork.quick-access` — Schnellzugriff und zuletzt besuchte Seiten
@@ -145,15 +145,12 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `letters.export` — Brief als PDF oder DOCX exportieren
 - `letters.collaboration` — Brief-Kommentare und Zusammenarbeit
 - `letters.attachments` — Briefanlagen verwalten
-- `decisions.participants` — Teilnehmende und Antwort-Token verwalten
-- `decisions.vote` — Abstimmen
 - `decisions.withdraw-vote` — Votum zurücknehmen
 - `decisions.change-vote` — Antwort ändern und Verlauf einsehen
 - `decisions.attachments` — Anhänge an Entscheidungen
 - `decisions.remind` — Offene Entscheidungen anmahnen
 - `decisions.archive` — Entscheidungen archivieren
 - `decisions.email` — Entscheidungs-E-Mails
-- `decisions.matrix` — Entscheidungen über Matrix beantworten
 - `redaktion.approval` — Social-Media-Freigabe
 - `redaktion.assets-campaigns` — Social-Assets und Kampagnen
 - `redaktion.themenspeicher` — Themenspeicher und Hashtags
@@ -299,7 +296,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `platform.notification-delivery-legacy-policy` — Frühere fachübergreifende Zustellrichtlinie (ersetzt) (entfernt)
 - `cases.legacy-routes` — Legacy-Vorgangsrouten (veraltet)
 
-## Funktionen mit Einschränkungen oder offenen Punkten (147)
+## Funktionen mit Einschränkungen oder offenen Punkten (153)
 
 ### `mywork.dashboard`
 
@@ -571,18 +568,31 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 - Die Folgeaufgabe hat genau einen Erzeuger: den Trigger trigger_letter_followup_task beim Wechsel auf sent. Die Archivfunktion erzeugt keine zweite Aufgabe, sondern liefert die bestehende ID über create_letter_archive_follow_up_task; ein Fehler dabei wird als followUpTaskError gemeldet, ohne den abgeschlossenen Versand abzubrechen. Der Client zieht die Aufgabe nur nach, wenn die Funktion keine ID liefert. Trigger und RPC verknüpfen die Aufgabe über source_type letter_followup und source_id des Briefes; der zusammengebaute Titel dient nur noch dem Altbestand und wird dabei in die Verknüpfung überführt. Die Frist folgt der gepflegten Antwortfrist letters.expected_response_date, sonst letter_templates.response_time_days, sonst 21 Tagen; es wird keine zusätzliche Frist erfunden.
 
+### `decisions.vote`
+
+- Geprüft ist der gemeinsame Schreibweg über den Selbsttest (beide Eintrittspunkte, Options- und Kommentarpflicht, Ersteller-Sperre, geschlossene Entscheidung). Echte E-Mail- und Matrix-Zustellung sowie Klicks in der Oberfläche sind nicht ausgeführt.
+
+### `decisions.follow-ups`
+
+- Geprüft ist die Folge-Logik über den Selbsttest (Terminanlage, Brieffreigabe, Wiederholung, Antwortwechsel). Die Migration lief gegen keine Datenbank; echter Mail-/Matrix-Versand und Klicks in der Oberfläche sind nicht ausgeführt.
+
+### `decisions.server-rules`
+
+- Geprüft ist die Regel-Logik über den Selbsttest (Frist über beide Eintrittspunkte, Fristverlängerung, Optionensperre, Statusübergänge, Berechtigung). Die Migration lief gegen keine Datenbank, und Klicks in der Oberfläche sind nicht ausgeführt.
+
 ### `decisions.withdraw-vote`
 
 - Die Zustellung der Votum-Benachrichtigung lässt sich nicht zurückholen; die Rücknahme berührt sie nicht, weil sie zum Votum gehört hat.
 - Ein Votum aus der Zeit vor dem Snapshot (Migration 20261128090000) hat keinen gespeicherten Vorher-Zustand; seine Rücknahme vermerkt das im Verlauf und lässt den Ball beim Büro.
+- Bereits ausgelöste Brief- oder Terminfolgen werden nicht automatisch zurückgenommen; die Rücknahme wird dann abgewiesen. Der Selbsttest prüft das mit einem Effekt-Eintrag, nicht mit echten Briefen oder Terminen.
 
 ### `decisions.change-vote`
 
-- Die Änderungsmöglichkeit ist im Szenario nur als Folgepfad, nicht als eigener Prüfschritt abgedeckt.
+- Die Änderung ist im Szenario über den Schritt vote-revision als eigener Prüfschritt abgedeckt (Sperre nach Folgeaktion und nach Beschluss).
 
 ### `decisions.comments`
 
-- Geprüft sind Anlegen, Antwort, Reaktion samt Emoji-Allowlist, Entfernen, die Fünf-Minuten-Sperre samt Ablauf und der Ausschluss von Nicht-Mitgliedern. Das Bearbeiten eigener Kommentare und die Sichtbarkeitsgrenze für Nicht-Beteiligte haben keinen Schritt.
+- Geprüft sind Anlegen, Antwort, Reaktion samt Emoji-Allowlist, Entfernen, die Fünf-Minuten-Sperre samt Ablauf, der Ausschluss von Nicht-Mitgliedern sowie Ersteller-Antwort und Rückfragen über den serverseitigen Antwortweg. Das Bearbeiten eigener Kommentare und die Sichtbarkeitsgrenze für Nicht-Beteiligte haben keinen Schritt; die Oberflächenklicks selbst sind nicht ausgeführt.
 
 ### `decisions.notification-digest`
 
@@ -599,6 +609,14 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 ### `decisions.notification-email`
 
 - Offene und fehlgeschlagene Zeilen erscheinen in der Kennzahlen-Sicht notification_delivery_health und damit in der Zustellkachel des System-Puls. Nicht geprüft: echter Resend-Versand, echter Cron-Lauf und die Browserdarstellung; die Zählung im Worker (abgelehnte Rückmeldungen) hat keinen eigenen Test und setzt auf der geprüften boolean-Rückgabe der Verbuchung auf. Andere Bereiche als Entscheidungen versenden weiterhin keine E-Mail; dort zeigt die Oberfläche bewusst keinen Schalter.
+
+### `decisions.phase-model`
+
+- Der Selbsttest läuft nur gegen die Datenbank und ist in dieser Umgebung ohne Supabase-Instanz nicht ausgeführt. Die Phasen-Badges und das Ersteller-Menü sind nicht im Browser geprüft.
+
+### `decisions.security-boundaries`
+
+- Der Selbsttest läuft nur gegen die Datenbank; in dieser Umgebung ohne Supabase-Instanz ist er nicht ausgeführt. Die Storage-Policy wird über ihren Katalogeintrag geprüft, nicht mit echten Uploads; der anon-Zugriff auf den Einladungslink wird über die Ausführungsrechte, nicht über einen echten Browseraufruf geprüft.
 
 ### `decisions.deadline-reminders`
 
@@ -646,6 +664,10 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 ### `decisions.archive`
 
 - Der Cron-Lauf wurde hier nicht ausgeführt; der Nachweis ist die Funktion plus Einstellungsdialog.
+
+### `decisions.token-security`
+
+- Geprüft ist die Token-Logik über den Selbsttest (Ablauf, Widerruf, Neuaustellung, Sperre, Mitgliedschaft, gleicher Fehlertext). Ein echter Mailversand und Klicks in der Oberfläche sind nicht ausgeführt.
 
 ### `decisions.matrix`
 

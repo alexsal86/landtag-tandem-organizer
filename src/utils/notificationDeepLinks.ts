@@ -46,7 +46,6 @@ export const buildDeepLinkPath = (notification: Notification): string => {
 
     case 'task_decision_request':
     case 'task_decision_completed':
-    case 'task_decision_complete':
     case 'task_decision_comment_received':
     case 'task_decision_creator_response':
     case 'task_decision_comment_reaction_received':
@@ -56,12 +55,7 @@ export const buildDeepLinkPath = (notification: Notification): string => {
     case 'task_decision_deadline_reminder':
     case 'task_decision_daily_digest':
     case 'task_decision_withdrawn':
-    case 'task_decision_trigger_alert':
-    case 'decision_requested':
-    case 'decision_finalized':
-    case 'decision_request':
-    case 'decision_response':
-    case 'decision_completed': {
+    case 'task_decision_trigger_alert': {
       let path = buildHighlightPath('/decisions', getNotificationDataId(data, 'decision_id'));
       const commentId = getNotificationDataId(data, 'comment_id', 'parent_comment_id');
       const responseId = getNotificationDataId(data, 'response_id');

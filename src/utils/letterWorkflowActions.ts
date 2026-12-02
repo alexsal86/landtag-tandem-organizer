@@ -189,9 +189,6 @@ export async function createLetterApprovalDecision(
       descriptionParts.push(letterContent.closingName);
     }
 
-    // Embed letter_id as a marker for auto-processing
-    descriptionParts.push('');
-    descriptionParts.push(`letter_approval_letter_id:${letterId}`);
 
     const decisionPayload = {
       created_by: createdByUserId,

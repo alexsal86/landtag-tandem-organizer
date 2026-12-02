@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { getDefaultOptions, type ResponseOption } from '@/lib/decisionTemplates';
 import { notify } from '@/lib/notify';
+import { respondToDecision } from "@/features/decisions/api";
 
 const QUICK_TYPES = new Set([
   'task_decision_request',
@@ -71,16 +72,14 @@ export const DecisionQuickResponse = ({ notification, onDone }: DecisionQuickRes
     }
 
     setSaving(option.key);
-    const { error } = await supabase.rpc('respond_to_decision', {
-      _decision_id: decisionId,
-      _response_type: option.key,
-    });
-    setSaving(null);
-
-    if (error) {
-      notify.error('Antwort nicht gespeichert', { description: error.message });
+    try {
+      await respondToDecision(decisionId, option.key);
+    } catch (error) {
+      setSaving(null);
+      notify.error('Antwort nicht gespeichert', { description: error instanceof Error ? error.message : 'Unbekannter Fehler' });
       return;
     }
+    setSaving(null);
 
     notify.success('Antwort gespeichert');
     onDone?.();

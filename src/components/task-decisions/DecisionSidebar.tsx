@@ -13,6 +13,7 @@ import { debugConsole } from "@/utils/debugConsole";
 import { formatDistanceToNow } from "date-fns";
 import { de } from "date-fns/locale";
 import { notify } from "@/lib/notify";
+import { setDecisionCreatorResponse } from "@/features/decisions/api";
 
 interface OpenQuestion {
   id: string;
@@ -100,12 +101,9 @@ export function DecisionSidebar({
     setIsLoading(true);
     
     try {
-      const { error } = await supabase
-        .from('task_decision_responses')
-        .update({ creator_response: responseText.trim() })
-        .eq('id', responseId);
-
-      if (error) throw error;
+      // Antworten des Erstellers prüft und schreibt serverseitig nur
+      // set_decision_creator_response; Rollen- und Mandantenprüfung liegen dort.
+      await setDecisionCreatorResponse(responseId, responseText.trim());
       
       notify.success("Antwort gesendet");
       setResponseText("");

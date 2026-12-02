@@ -26,6 +26,7 @@ import { QuickAccessMenuItem } from "@/components/shared/QuickAccessMenuItem";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { TopicDisplay } from "@/components/topics/TopicSelector";
 import { cn } from "@/lib/utils";
+import { decisionPhaseMeta, normalizeDecisionPhase } from "@/features/decisions/phase";
 import { berlinClock, berlinDate } from "@/utils/berlinDate";
 import { DecisionCardActivity } from "./DecisionCardActivity";
 import { TaskDecisionResponse } from "./TaskDecisionResponse";
@@ -54,6 +55,8 @@ interface DecisionCompactCardProps {
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
   onArchive: (id: string) => Promise<void>;
+  onDecideDecision: (id: string) => Promise<void>;
+  onStartImplementation: (id: string) => Promise<void>;
   onCreateTask: (decision: DecisionRequest) => Promise<void>;
   onResponseSubmitted: () => void;
   onSendCreatorResponse: (
@@ -83,12 +86,16 @@ export function DecisionCompactCard({
   onEdit,
   onDelete,
   onArchive,
+  onDecideDecision,
+  onStartImplementation,
   onCreateTask,
   onResponseSubmitted,
   onSendCreatorResponse,
 }: DecisionCompactCardProps) {
   const summary = getResponseSummary(decision.participants);
   const avatarParticipants = getAvatarParticipants(decision);
+  const phase = normalizeDecisionPhase(decision.phase, decision.status, decision.archived_at);
+  const phaseMeta = decisionPhaseMeta(decision.phase, decision.status, decision.archived_at);
 
   return (
     <Card
@@ -104,22 +111,9 @@ export function DecisionCompactCard({
         {/* Header: Status badges + Actions */}
         <div className="flex items-center justify-between gap-2 mb-2">
           <div className="flex items-center gap-2 flex-wrap">
-            {summary.questionCount > 0 ? (
-              <Badge className="bg-palette-orange/20 hover:bg-palette-orange/20 text-palette-orange text-sm px-3 py-1 font-bold">
-                <span className="w-2 h-2 rounded-full bg-palette-orange mr-1.5 inline-block" />
-                Rückfrage
-              </Badge>
-            ) : summary.pending === 0 && summary.total > 0 ? (
-              <Badge className="bg-palette-green/20 hover:bg-palette-green/20 text-palette-green text-sm px-3 py-1 font-bold">
-                <span className="w-2 h-2 rounded-full bg-palette-green mr-1.5 inline-block" />
-                Entschieden
-              </Badge>
-            ) : summary.total > 0 ? (
-              <Badge className="bg-palette-blue/20 hover:bg-palette-blue/20 text-palette-blue text-sm px-3 py-1 font-bold">
-                <span className="w-2 h-2 rounded-full bg-palette-blue mr-1.5 inline-block" />
-                Ausstehend
-              </Badge>
-            ) : null}
+            <Badge variant="outline" className={cn("text-sm px-3 py-1 font-bold", phaseMeta.badgeClassName)}>
+              {phaseMeta.label}
+            </Badge>
 
             {(decision.priority ?? 0) > 0 && (
               <TooltipProvider>
@@ -167,25 +161,51 @@ export function DecisionCompactCard({
                   route={`/decisions?highlight=${decision.id}`}
                 />
                 <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onEdit(decision.id);
-                  }}
-                >
-                  <Edit className="h-4 w-4 mr-2" />
-                  Bearbeiten
-                </DropdownMenuItem>
-                {decision.status !== "archived" && (
+                {(phase === "voting" || phase === "questions") && (
                   <DropdownMenuItem
                     onClick={(e) => {
                       e.stopPropagation();
-                      onArchive(decision.id);
+                      onEdit(decision.id);
                     }}
                   >
-                    <Archive className="h-4 w-4 mr-2" />
-                    Archivieren
+                    <Edit className="h-4 w-4 mr-2" />
+                    Bearbeiten
                   </DropdownMenuItem>
+                )}
+                {phase !== "archived" && (
+                  <>
+                    {phase === "voting" && summary.pending === 0 && (
+                      <DropdownMenuItem
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDecideDecision(decision.id);
+                        }}
+                      >
+                        <CheckCircle className="h-4 w-4 mr-2" />
+                        Beschluss fassen
+                      </DropdownMenuItem>
+                    )}
+                    {phase === "decided" && (
+                      <DropdownMenuItem
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onStartImplementation(decision.id);
+                        }}
+                      >
+                        <ClipboardList className="h-4 w-4 mr-2" />
+                        Umsetzung starten
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onArchive(decision.id);
+                      }}
+                    >
+                      <Archive className="h-4 w-4 mr-2" />
+                      Archivieren
+                    </DropdownMenuItem>
+                  </>
                 )}
                 {summary.pending === 0 && decision.participants && decision.participants.length > 0 && (
                   <>

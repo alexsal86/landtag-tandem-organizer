@@ -176,33 +176,7 @@ async function handleMatrixMessage(
     return { success: false, error: 'Invalid token' };
   }
 
-  // Antworten stehen in task_decision_responses (eine Wurzelantwort je
-  // Teilnehmer). task_decision_participants kennt weder response_type noch
-  // responded_at; die Abfrage danach scheiterte mit 42703, sodass jeder
-  // Matrix-Befehl als "Ungültiger Token" endete.
-  const { data: existingResponse } = await supabase
-    .from('task_decision_responses')
-    .select('id, response_type')
-    .eq('decision_id', participant.decision_id)
-    .eq('participant_id', participant.id)
-    .is('parent_response_id', null)
-    .maybeSingle();
-
-  if (existingResponse) {
-    console.log('⚠️ User has already responded to this decision');
-
-    await sendMatrixResponse(message.room_id,
-      `ℹ️ Sie haben bereits geantwortet: ${existingResponse.response_type}`,
-      matrixToken, matrixHomeserver);
-
-    return { success: false, error: 'Already responded' };
-  }
-
   const decision = participant.task_decisions;
-  const { data: activeMember } = await supabase.from('user_tenant_memberships')
-    .select('id').eq('user_id', participant.user_id).eq('tenant_id', decision.tenant_id)
-    .eq('is_active', true).maybeSingle();
-  if (!activeMember || !decision.tenant_id) return { success: false, error: 'Inactive office membership' };
 
   // Process the response
   let responseType: string;
@@ -247,25 +221,42 @@ async function handleMatrixMessage(
       return { success: false, error: 'Unknown command' };
   }
 
-  // Antwort als Wurzelantwort festhalten; Matrix-Kennung und Zeitpunkt ergeben
-  // sich aus decision_matrix_messages beziehungsweise created_at.
-  const { error: responseError } = await supabase
-    .from('task_decision_responses')
-    .insert({
-      decision_id: participant.decision_id,
-      participant_id: participant.id,
-      response_type: responseType,
-      comment: comments,
-    });
+  // Abstimmungen laufen über denselben serverseitigen Weg wie Detailansicht,
+  // Schnellabstimmung und E-Mail-Link: Option, Status, Kommentarpflicht,
+  // Mitgliedschaft und Ersteller-Sperre prüft die Datenbank, und eine bestehende
+  // Antwort wird aktualisiert statt dupliziert.
+  const { data: responseResult, error: responseError } = await supabase.rpc(
+    'respond_to_decision_with_token',
+    {
+      _token: token,
+      _response_type: responseType,
+      _comment: comments ?? undefined,
+      _source: 'matrix',
+    },
+  );
 
   if (responseError) {
     console.error('❌ Error storing participant response:', responseError);
 
     await sendMatrixResponse(message.room_id,
-      '❌ Fehler beim Speichern der Antwort.',
+      `❌ Antwort nicht gespeichert: ${responseError.message}`,
       matrixToken, matrixHomeserver);
 
-    return { success: false, error: 'Database error' };
+    return { success: false, error: responseError.message };
+  }
+
+  // Abgelaufene, widerrufene, gesperrte oder nicht mehr berechtigte Tokens
+  // meldet die Datenbank als Ergebnis, damit der Fehlversuch gezählt wird.
+  const tokenPayload = (responseResult ?? {}) as { ok?: boolean; message?: string };
+
+  if (tokenPayload.ok === false) {
+    console.warn('❌ Decision token rejected:', tokenPayload.message);
+
+    await sendMatrixResponse(message.room_id,
+      `❌ Antwort nicht gespeichert: ${tokenPayload.message ?? 'Dieser Link ist ungültig oder abgelaufen.'}`,
+      matrixToken, matrixHomeserver);
+
+    return { success: false, error: 'invalid_token' };
   }
 
   // Track Matrix response
@@ -280,6 +271,8 @@ async function handleMatrixMessage(
     });
 
   // Send confirmation message
+  const previousType = (responseResult as { previous_response_type?: string | null } | null)
+    ?.previous_response_type ?? null;
   let confirmationMessage: string;
   switch (responseType) {
     case 'yes':
@@ -294,35 +287,14 @@ async function handleMatrixMessage(
     default:
       confirmationMessage = `📝 Antwort gespeichert für "${decision.title}"`;
   }
+  if (previousType && previousType !== responseType) {
+    confirmationMessage += `\nIhre vorherige Antwort (${previousType}) wurde ersetzt.`;
+  }
 
   await sendMatrixResponse(message.room_id, confirmationMessage, matrixToken, matrixHomeserver);
 
-  // Check if all participants have responded
-  const { data: allParticipants } = await supabase
-    .from('task_decision_participants')
-    .select('id, task_decision_responses(id, parent_response_id)')
-    .eq('decision_id', participant.decision_id);
-
-  const allResponded = (allParticipants ?? []).length > 0
-    && allParticipants.every((p: any) => (p.task_decision_responses ?? []).some((r: any) => !r.parent_response_id));
-
-  if (allResponded) {
-    console.log('🎉 All participants have responded, notifying creator');
-
-    // Notify the decision creator
-    await supabase.rpc('create_notification', {
-      user_id_param: decision.created_by,
-      type_name: 'task_decision_completed',
-      title_param: 'Entscheidung abgeschlossen',
-      message_param: `Alle Teilnehmer haben auf "${decision.title}" geantwortet.`,
-      data_param: {
-        decision_id: participant.decision_id,
-        completed_via_matrix: true
-      },
-      priority_param: 'high',
-      tenant_id_param: decision.tenant_id
-    });
-  }
+  // Abschlussmeldung und Aufgabenwirkung entstehen per Trigger auf
+  // task_decision_responses; der Handler schreibt keine Meldung selbst.
 
   console.log(`✅ Decision response processed successfully: ${responseType}`);
 
