@@ -88,13 +88,13 @@ try {
  await actor(lead);
  await assert.rejects(db.query('SELECT claim_calendar_sync($1)',[setting]),e=>e.code==='42501');
  await actor(lead,'service_role');
- const claim=(await q('SELECT claim_calendar_sync($1) AS slot',[setting]))[0].slot;
+ const claim=(await q('SELECT claim_calendar_sync($1)::text AS slot',[setting]))[0].slot;
  assert.ok(claim);
- assert.equal((await q('SELECT claim_calendar_sync($1) AS slot',[setting]))[0].slot,null,'Claim prevents duplicate execution');
+ assert.equal((await q('SELECT claim_calendar_sync($1)::text AS slot',[setting]))[0].slot,null,'Claim prevents duplicate execution');
  await db.query('SELECT finish_calendar_sync($1,$2,false)',[setting,claim]);
- assert.ok((await q('SELECT claim_calendar_sync($1) AS slot',[setting]))[0].slot,'A failed run can retry');
+ assert.ok((await q('SELECT claim_calendar_sync($1)::text AS slot',[setting]))[0].slot,'A failed run can retry');
  await db.query('SELECT finish_calendar_sync($1,$2,true)',[setting,claim]);
- assert.equal((await q('SELECT claim_calendar_sync($1) AS slot',[setting]))[0].slot,null,'A completed slot is not repeated');
+ assert.equal((await q('SELECT claim_calendar_sync($1)::text AS slot',[setting]))[0].slot,null,'A completed slot is not repeated');
  await owner(); await db.exec(`INSERT INTO platform_roles VALUES('${lead}','platform_admin')`);
  await actor(lead);
  await db.query('SELECT set_admin_user_colors($1,$2)',[a,JSON.stringify([{user_id:staff,badge_color:'green'}])]);
