@@ -45,7 +45,7 @@ export function DaySlipPanelTrigger({
         <Plus className="pointer-events-none h-9 w-9" strokeWidth={3} aria-hidden="true" />
         <span className="pointer-events-none absolute bottom-full right-0 mb-4 whitespace-nowrap rounded-lg bg-popover px-3 py-2 text-xs font-medium text-popover-foreground shadow-lg border border-palette-green/40">{isOverButton ? "Loslassen zum Hinzufügen" : "Hier zum Tageszettel hinzufügen"}</span>
       </> : showCompletePulse ? <Check className="h-5 w-5 text-palette-green" /> : <ClipboardPen className="h-5 w-5" />}
-      {unresolvedCount > 0 && !accepting && <span className="pointer-events-none absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-palette-green px-1 text-[10px] font-semibold text-white">{unresolvedCount}</span>}
+      {unresolvedCount > 0 && !accepting && <span className="pointer-events-none absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#397d16] px-1 text-[10px] font-semibold text-white">{unresolvedCount}</span>}
     </button>
   );
 }

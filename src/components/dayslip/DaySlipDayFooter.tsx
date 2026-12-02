@@ -51,9 +51,9 @@ export function DaySlipDayFooter({
       >
         {completedAt ? <div className="space-y-2 rounded border border-palette-green/40 p-3 text-sm">
           <p>✓ Tag abgeschlossen</p><button className="flex items-center gap-1 underline" onClick={onReopen}><RotateCcw className="h-4 w-4" />Tag wieder öffnen</button>
-        </div> : <button type="button" disabled={isProcessing} onClick={onComplete} className="flex min-h-10 w-full flex-wrap items-center justify-between gap-x-2 rounded-lg border border-[#55ad21] bg-[#eaf5df] px-3 py-1 text-left text-sm font-medium text-palette-green">
+        </div> : <button type="button" disabled={isProcessing} onClick={onComplete} className="flex min-h-10 w-full flex-wrap items-center justify-between gap-x-2 rounded-lg border border-[#55ad21] bg-[#eaf5df] px-3 py-1 text-left text-sm font-medium text-[#397d16]">
           <span>{isProcessing ? "Einträge werden verarbeitet …" : completeButtonLabel}</span>
-          <span className="text-xs opacity-70">{completeButtonHint}</span>
+          <span className="text-xs">{completeButtonHint}</span>
         </button>}
       </DaySlipMoodTrend>
     </div>
