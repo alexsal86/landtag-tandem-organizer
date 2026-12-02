@@ -118,6 +118,25 @@ export const ResponseOptionsEditor = ({ options, onChange }: ResponseOptionsEdit
               placeholder="Beschreibung (Tooltip beim Hovern)"
               className="h-7 text-xs ml-6 w-[calc(100%-1.5rem)]"
             />
+            <div className="flex items-center gap-2 ml-6">
+              <span className="text-xs text-muted-foreground whitespace-nowrap">Beschlusswert</span>
+              <Select
+                value={option.outcome ?? "auto"}
+                onValueChange={(value) => updateOption(index, {
+                  outcome: value === "auto" ? undefined : value as ResponseOption["outcome"],
+                })}
+              >
+                <SelectTrigger className="h-7 w-48 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="auto">Automatisch aus Schlüssel</SelectItem>
+                  <SelectItem value="accept">Zustimmung</SelectItem>
+                  <SelectItem value="reject">Ablehnung</SelectItem>
+                  <SelectItem value="neutral">Neutral (zählt nicht)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
             {option.recommended && (
               <Input
                 value={option.recommendation_reason || ""}
@@ -143,6 +162,7 @@ export const ResponseOptionsEditor = ({ options, onChange }: ResponseOptionsEdit
       
       <p className="text-xs text-muted-foreground">
         Mindestens 2 Optionen erforderlich. "Kommentar" bedeutet, dass bei Auswahl dieser Option ein Kommentar eingegeben werden muss.
+        Der Beschlusswert legt fest, ob eine Option als Zustimmung, Ablehnung oder neutral in die Beschlussregel eingeht.
       </p>
     </div>
   );

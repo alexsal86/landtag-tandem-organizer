@@ -142,8 +142,11 @@ export function useDecisionActions({
       refresh();
     } catch (error) {
       debugConsole.error("Error deleting decision:", error);
-      notify.error("Fehler", {
-        description: "Entscheidung konnte nicht gelöscht werden."
+      const message = error && typeof error === "object" && "message" in error
+        ? String((error as { message?: unknown }).message ?? "")
+        : "";
+      notify.error("Nicht gelöscht", {
+        description: message || "Entscheidung konnte nicht gelöscht werden."
 });
     }
   };

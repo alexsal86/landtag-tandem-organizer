@@ -22,6 +22,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useTenant } from "@/hooks/useTenant";
 import type { QuickNote } from "./QuickNotesList";
 import { notify } from "@/lib/notify";
+import { discardDecisionDraft } from "@/features/decisions/api";
 
 interface NoteDecisionCreatorProps {
   note: QuickNote;
@@ -258,7 +259,8 @@ export function NoteDecisionCreator({
       };
 
       const { data: decisionJson, error: decisionError } = await supabase.rpc("create_work_decision", {
-        p_id: creationId.current, p_data: insertData, p_participants: selectedUsers, p_note_id: note.id,
+        p_id: creationId.current, p_data: insertData, p_participants: selectedUsers,
+        p_tenant_id: currentTenant.id, p_note_id: note.id,
       });
       const decision = decisionJson as unknown as { id: string };
 
@@ -278,7 +280,9 @@ export function NoteDecisionCreator({
         });
 
         if (uploadResult.failed.length > 0) {
-          await supabase.from('task_decisions').delete().eq('id', decision.id);
+          await discardDecisionDraft(decision.id).catch((rollbackError) => {
+            debugConsole.error("Decision draft rollback failed:", rollbackError);
+          });
           throw new Error(`Anhänge konnten nicht gespeichert werden: ${uploadResult.failed.map(f => `${f.fileName}: ${f.reason}`).join(' | ')}`);
         }
       }
@@ -288,7 +292,7 @@ export function NoteDecisionCreator({
       // Erstellers festgehalten, zugestellt wird serverseitig.
       if (sendByEmail) {
         const { data: released, error: inviteError } = await supabase
-          .rpc("request_decision_email_invites", { _decision_id: decision.id });
+          .rpc("request_decision_email_invites", { _decision_id: decision.id, _tenant_id: currentTenant.id });
         if (inviteError || released !== true) {
           debugConsole.warn("Einladungsversand konnte nicht freigegeben werden:", inviteError ?? released);
         }

@@ -102,20 +102,16 @@ serve(withSafeHandler("auto-archive-decisions", async (req) => {
             );
 
             if (daysSinceLastResponse >= setting.auto_archive_days) {
-              // Archiviere die Entscheidung
-              const { error: archiveError } = await supabase
-                .from('task_decisions')
-                .update({
-                  status: 'archived',
-                  archived_at: new Date().toISOString(),
-                  archived_by: decision.created_by,
-                  updated_at: new Date().toISOString()
-                })
-                .eq('id', decision.id);
+              // Archivierung läuft über die serverseitige Statusregel und den Audit-Trigger.
+              const { data: archiveResult, error: archiveError } = await supabase
+                .rpc('archive_decision_system', {
+                  _decision_id: decision.id,
+                  _tenant_id: setting.tenant_id
+                });
 
               if (archiveError) {
                 console.error(`Error archiving decision ${decision.id}:`, archiveError);
-              } else {
+              } else if ((archiveResult as { changed?: boolean } | null)?.changed === true) {
                 console.log(`Archived decision ${decision.id}`);
                 archivedCount++;
 
@@ -155,26 +151,27 @@ serve(withSafeHandler("auto-archive-decisions", async (req) => {
         }
       }
 
-      // 2.2 Auto-Löschung (nur wenn auto_delete_after_days gesetzt ist)
+      // 2.2 Auto-Löschung (nur wenn auto_delete_after_days gesetzt ist).
+      // Der RPC prüft Aufbewahrungsfrist, Schutzregeln und Audit; der Job löscht
+      // selbst keine Zeilen.
       if (setting.auto_delete_after_days) {
-        const deleteThreshold = new Date();
-        deleteThreshold.setDate(deleteThreshold.getDate() - setting.auto_delete_after_days);
-
-        const { data: decisionsToDelete, error: deleteError } = await supabase
-          .from('task_decisions')
-          .delete()
-          .eq('created_by', setting.user_id)
-          .eq('tenant_id', setting.tenant_id)
-          .eq('status', 'archived')
-          .lt('archived_at', deleteThreshold.toISOString())
-          .select('id, title');
+        const { data: purgeResult, error: deleteError } = await supabase
+          .rpc('purge_expired_decision_archive', {
+            _tenant_id: setting.tenant_id,
+            _user_id: setting.user_id,
+            _limit: 500
+          });
 
         if (deleteError) {
-          console.error('Error deleting archived decisions:', deleteError);
+          console.error('Error purging archived decisions:', deleteError);
         } else {
-          const deleteCount = decisionsToDelete?.length || 0;
+          const result = (purgeResult ?? {}) as { deleted?: number; skipped_protected?: number };
+          const deleteCount = Number(result.deleted ?? 0);
           deletedCount += deleteCount;
-          console.log(`Deleted ${deleteCount} archived decisions for user ${setting.user_id}`);
+          console.log(
+            `Deleted ${deleteCount} archived decisions for user ${setting.user_id}; ` +
+            `${Number(result.skipped_protected ?? 0)} protected decisions kept`
+          );
 
           // Sende Notification bei Löschung
           if (deleteCount > 0) {
@@ -182,9 +179,10 @@ serve(withSafeHandler("auto-archive-decisions", async (req) => {
               user_id_param: setting.user_id,
               type_name: 'decision_archived',
               title_param: 'Archivierte Entscheidungen gelöscht',
-              message_param: `${deleteCount} archivierte Entscheidungsanfrage(n) wurden nach ${setting.auto_delete_after_days} Tagen automatisch gelöscht.`,
+              message_param: `${deleteCount} nicht mehr benötigte archivierte Entscheidungsanfrage(n) wurden nach ${setting.auto_delete_after_days} Tagen automatisch gelöscht. Voten, Beschlüsse und verknüpfte Vorgänge bleiben erhalten.`,
               data_param: {
                 deleted_count: deleteCount,
+                skipped_protected: Number(result.skipped_protected ?? 0),
                 days: setting.auto_delete_after_days
               },
               priority_param: 'low'

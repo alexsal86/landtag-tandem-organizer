@@ -153,6 +153,10 @@ Anzeige. Die Regeln liegen in SQL-Helfern und werden von der Oberfläche gespieg
   Regel über `canManageCaseItemVisibility` und blendet den Kontextmenü-Eintrag
   „Öffentlich machen“ für fremde Vorgänge aus.
 - `case_item_access_selftest(p_tenant)` prüft die Regeln mit einer echten zweiten
-  Person im Büro (strenge Stufe unsichtbar, `restricted` lesbar/schreibbar je
-  Teilnehmerrolle) und rollt die Testdaten zurück. Gibt es keine zweite aktive
-  Person, meldet der Schritt „skipped“ statt eines falschen Erfolgs.
+  Person im Büro und rollt die Testdaten zurück. Bevorzugt wird eine Person ohne
+  Büroleitung; ist die zweite Person Abgeordneter oder Büroleitung, erwartet der
+  Test die Rechte dieser Rolle (strenge Stufe sichtbar, Sichtbarkeit änderbar).
+  Für die strenge Stufe gilt: ohne Bürorolle unsichtbar. `restricted` ist für
+  Teilnehmende mit `viewer` unsichtbar und nicht schreibbar, mit `editor`
+  sichtbar und schreibbar. Gibt es keine zweite aktive Person, meldet der Schritt
+  „skipped“ statt eines falschen Erfolgs.

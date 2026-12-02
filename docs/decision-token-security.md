@@ -7,7 +7,10 @@ E-Mail- und Matrix-Antwort. Er wird ausschließlich serverseitig geprüft.
 
 - Beim Ausstellen setzt der Trigger `set_decision_participant_token` neben dem
   Token auch `token_expires_at` (Standard 30 Tage,
-  `decision_participant_token_lifetime()`).
+  `decision_participant_token_lifetime()`). Der Trigger läuft als `security
+  definer` mit festem `search_path`; die Laufzeitfunktion bleibt für `public`,
+  `anon` und `authenticated` gesperrt, und direkte Teilnehmer-Inserts aus der
+  Oberfläche scheitern nicht an fehlenden Funktionsrechten.
 - Beim Versand einer Einladung ruft `send-decision-email`
   `ensure_decision_participant_token` auf: Ein abgelaufener oder innerhalb eines
   Tages ablaufender Link bekommt eine frische Laufzeit. Ein widerrufener Link
@@ -56,6 +59,31 @@ E-Mail- und Matrix-Antwort. Er wird ausschließlich serverseitig geprüft.
   mehr direkt.
 - `anon` hat keine Tabellenrechte mehr auf `task_decisions` und
   `task_decision_participants`; der Token-RPC ist der einzige anonyme Zugriff.
+
+## Lesende Matrix- und Token-Endpunkte
+
+- Alle lesenden Token- und Matrix-Pfade nutzen dieselbe zentrale
+  Berechtigungsprüfung wie die Schreibpfade:
+  `can_access_decision(decision_id, participant.user_id)` verlangt eine aktive
+  Mitgliedschaft im Mandanten der Entscheidung und Zugriff auf genau diese
+  Entscheidung (Teilnahme, Ersteller, Aufgabeninhaber oder `visible_to_all`).
+- `decision_participant_token_state` prüft den Zugriff über diesen Helfer statt
+  über eine eigene Mitgliedschaftsabfrage. Damit gelten Antwortseite,
+  Matrix-Antwort und Matrix-Status identisch.
+- `get_decision_response_invitation(token)` liefert Titel, Optionen und die
+  bisherige Antwort nur noch, wenn zusätzlich `can_access_decision` gilt.
+- `get_decision_token_status(token)` ist der lesende Matrix-Endpunkt für den
+  Abstimmungsstand (`/decision-status`). Er prüft Token, Laufzeit, Widerruf,
+  Sperre und den zentralen Zugriff und liefert ausschließlich Summen (Ja, Nein,
+  Fragen, beantwortet/gesamt) – keine einzelnen Antworten, Kommentare oder
+  Teilnehmer-IDs. Ausführbar ist er nur für `service_role`; der Handler liest
+  die Entscheidungstabellen nicht mehr direkt.
+- `matrix-bot-handler` liest Titel und Beschreibung einer Entscheidung für den
+  Matrix-Versand nur nach `can_access_decision`; der reine Ersteller-Vergleich
+  entfällt.
+- Der Selbsttest `decision_read_access_selftest` prüft gültigen Lesezugriff,
+  verweigerte Fremd- und Ex-Mitglieder, die reine Summenausgabe und die
+  Beschränkung des Status-RPC auf `service_role`.
 
 ## Selbsttest
 

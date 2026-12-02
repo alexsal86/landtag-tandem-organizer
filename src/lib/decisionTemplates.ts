@@ -3,6 +3,9 @@ export interface ResponseOption {
   label: string;
   color: string;
   icon?: string;
+  /** Beschlusswert: Zustimmung, Ablehnung oder neutral. Fehlt er, leitet die
+   * Auswertung ihn aus dem Schlüssel ab. */
+  outcome?: "accept" | "reject" | "neutral";
   requires_comment?: boolean;
   description?: string;
   recommended?: boolean;
@@ -22,9 +25,9 @@ export const DECISION_TEMPLATES: Record<string, DecisionTemplate> = {
     name: "Ja / Nein / Rückfrage",
     description: "Standard-Abstimmung mit Rückfrage-Option",
     options: [
-      { key: "yes", label: "Ja", color: "green", icon: "check" },
-      { key: "no", label: "Nein", color: "red", icon: "x" },
-      { key: "question", label: "Rückfrage", color: "orange", icon: "message-circle", requires_comment: true }
+      { key: "yes", label: "Ja", color: "green", icon: "check", outcome: "accept" },
+      { key: "no", label: "Nein", color: "red", icon: "x", outcome: "reject" },
+      { key: "question", label: "Rückfrage", color: "orange", icon: "message-circle", requires_comment: true, outcome: "neutral" }
     ]
   },
   yesNo: {
@@ -32,8 +35,8 @@ export const DECISION_TEMPLATES: Record<string, DecisionTemplate> = {
     name: "Ja / Nein",
     description: "Einfache Ja/Nein-Abstimmung",
     options: [
-      { key: "yes", label: "Ja", color: "green", icon: "check" },
-      { key: "no", label: "Nein", color: "red", icon: "x" }
+      { key: "yes", label: "Ja", color: "green", icon: "check", outcome: "accept" },
+      { key: "no", label: "Nein", color: "red", icon: "x", outcome: "reject" }
     ]
   },
   rating5: {
@@ -63,7 +66,7 @@ export const DECISION_TEMPLATES: Record<string, DecisionTemplate> = {
     name: "Zur Kenntnisnahme",
     description: "Information teilen – Teilnehmer bestätigen den Erhalt",
     options: [
-      { key: "acknowledged", label: "Zur Kenntnis genommen", color: "green", icon: "check" }
+      { key: "acknowledged", label: "Zur Kenntnis genommen", color: "green", icon: "check", outcome: "accept" }
     ]
   },
   freetext: {
@@ -71,7 +74,7 @@ export const DECISION_TEMPLATES: Record<string, DecisionTemplate> = {
     name: "Nur Freitext",
     description: "Nur eine schriftliche Rückmeldung ohne Abstimmung",
     options: [
-      { key: "comment", label: "Rückmeldung", color: "blue", icon: "message-circle", requires_comment: true }
+      { key: "comment", label: "Rückmeldung", color: "blue", icon: "message-circle", requires_comment: true, outcome: "neutral" }
     ]
   },
   custom: {

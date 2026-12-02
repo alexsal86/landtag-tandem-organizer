@@ -12,6 +12,9 @@ import { responsibilitiesScenario } from "./scenarios/responsibilities";
 import { documentListScenario } from "./scenarios/document-list";
 import { documentAnnotationScenario } from "./scenarios/document-annotation";
 import { knowledgeLifecycleScenario } from './scenarios/knowledge-lifecycle';
+import { lawsCatalogScenario } from './scenarios/laws-catalog';
+import { lawsLinksScenario } from './scenarios/laws-links';
+import { legislativeMemoryScenario } from './scenarios/legislative-memory';
 import { adminControlsScenario } from './scenarios/admin-controls';
 import { annualTaskStafetteScenario } from './scenarios/annual-task-stafette';
 import { pollLifecycleScenario } from './scenarios/poll-lifecycle';
@@ -54,6 +57,9 @@ export const SELFTEST_SCENARIOS: TestScenario[] = [
   electionDeputyReaderScenario,
   documentAnnotationScenario,
   knowledgeLifecycleScenario,
+  lawsCatalogScenario,
+  lawsLinksScenario,
+  legislativeMemoryScenario,
   adminControlsScenario,
   annualTaskStafetteScenario,
   workflowRulesScenario,

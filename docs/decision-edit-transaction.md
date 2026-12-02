@@ -45,11 +45,14 @@ Entscheidung ohne Teilnehmende zurückbleibt.
 
 ## Nebenläufigkeit
 
-Stimmen sperren die Entscheidung `FOR SHARE` und ihre Teilnehmerzeile
+Stimmen sperren die Entscheidung `FOR UPDATE` und ihre Teilnehmerzeile
 `FOR UPDATE`; die Bearbeitung sperrt die Entscheidung `FOR UPDATE` und danach
 die Teilnehmerzeilen in Nutzerreihenfolge. Eine Bearbeitung und eine gleichzeitige
 Stimme laufen damit nacheinander, und zwei Bearbeitungen können sich nicht
-gegenseitig überschreiben.
+gegenseitig überschreiben. Die frühere `FOR SHARE`-Sperre der Stimme vermied das
+nicht: Die Phase- und Ergebnis-Trigger aktualisieren die Entscheidung, sodass
+zwei Stimmen von Share auf Update hochstiegen und deadlockten. Die einheitliche
+Reihenfolge dokumentiert `docs/decision-lock-ordering.md`.
 
 ## Selbsttest
 

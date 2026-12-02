@@ -1066,7 +1066,7 @@ async function withdrawDemoResponse(id: string): Promise<void> {
   if (response.error) throw response.error;
   if (!response.data) return;
   const decisionId = response.data.decision_id as string;
-  const decision = await db.from("task_decisions").select("status").eq("id", decisionId).maybeSingle();
+  const decision = await db.from("task_decisions").select("status, tenant_id").eq("id", decisionId).maybeSingle();
   if (decision.error) throw decision.error;
   if (decision.data?.status === "archived") {
     const reopen = await db.from("task_decisions").update({ status: "open" }).eq("id", decisionId);
@@ -1075,6 +1075,7 @@ async function withdrawDemoResponse(id: string): Promise<void> {
   const withdraw = await db.rpc("withdraw_decision_response", {
     _decision_id: decisionId,
     _participant_id: response.data.participant_id,
+    _tenant_id: decision.data?.tenant_id,
   });
   if (withdraw.error) throw withdraw.error;
 }

@@ -8,6 +8,13 @@ const mock = vi.hoisted(() => ({
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   auth: { getSession: mock.getSession },
+  rpc: async (name: string, args: Record<string, string>) => {
+    if (name === "delete_decision_selftest_record") {
+      mock.deletes.push(`task_decisions/${args._decision_id}`);
+      mock.rows.delete(args._decision_id);
+    }
+    return { data: null, error: null };
+  },
   from: (table: string) => {
     let id = "";
     let deleting = false;
@@ -95,9 +102,23 @@ describe("Selbsttest-Runner", () => {
     expect(result.steps[0].message).toContain("Code 42501");
     expect(result.steps[0].details).toMatchObject({ step: { id: "archive", label: "Archivierung" }, error: { code: "42501", details: "policy letters_insert", hint: "Büro prüfen" } });
   });
-  it("entfernt Antworten vor Teilnehmern und nur bekannte Tabellen", async () => {
-    await cleanupCreated([{ table: "task_decision_participants", id: "p" }, { table: "task_decision_responses", id: "r" }]);
-    expect(mock.deletes).toEqual(["task_decision_responses/r", "task_decision_participants/p"]);
+  it("löscht Antworten nicht direkt, sondern verlässt sich auf die Kaskade der Entscheidung", async () => {
+    // Antworten haben im Client kein DELETE-Recht; ein DELETE würde mit 42501
+    // scheitern, auch wenn die Zeile längst mit der Entscheidung verschwunden ist.
+    const cleaned = await cleanupCreated([
+      { table: "task_decision_responses", id: "r" },
+      { table: "task_decision_participants", id: "p" },
+      { table: "task_decisions", id: "d" },
+    ]);
+    expect(mock.deletes).toEqual(["task_decisions/d", "task_decision_participants/p"]);
+    expect(cleaned.ok).toBe(true);
+
+    // Bleibt eine Antwort liegen, wird sie gemeldet statt stillschweigend übergangen.
+    mock.rows.add("stuck");
+    const stuck = await cleanupCreated([{ table: "task_decision_responses", id: "stuck" }]);
+    expect(stuck.ok).toBe(false);
+    expect(stuck.errors.some(message => message.includes("nach DELETE noch vorhanden"))).toBe(true);
+
     const result = await cleanupCreated([{ table: "user_roles", id: "unrelated" }]);
     expect(result.ok).toBe(false); expect(mock.deletes).not.toContain("user_roles/unrelated");
   });
@@ -164,5 +185,15 @@ describe("Selbsttest-Runner", () => {
     expect([...tracked.keys()]).toEqual(expect.arrayContaining(["annual_tasks", "annual_task_completions", "tasks"]));
     const unknown = [...tracked].filter(([table]) => !(CLEANUP_ORDER as readonly string[]).includes(table));
     expect(unknown.map(([table, files]) => `${table} (${files.join(", ")})`)).toEqual([]);
+  });
+  it("löscht eine Entscheidung vor ihren Kindern, damit Fristen und Stimmen kaskadieren", () => {
+    // Antworten sind im Client nicht löschbar und Wähler nicht entfernbar; nur
+    // das Löschen der Entscheidung räumt beides über ON DELETE CASCADE ab.
+    const decision = CLEANUP_ORDER.indexOf("task_decisions");
+    expect(decision).toBeGreaterThanOrEqual(0);
+    for (const child of ["task_decision_responses", "task_decision_participants", "task_decision_comments",
+      "task_decision_attachments", "task_decision_comment_reactions"] as const) {
+      expect(CLEANUP_ORDER.indexOf(child), `${child} muss nach task_decisions stehen`).toBeGreaterThan(decision);
+    }
   });
 });

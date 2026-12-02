@@ -1,4 +1,5 @@
 import {
+  AlertTriangle,
   Archive,
   CheckCircle,
   ClipboardList,
@@ -7,6 +8,7 @@ import {
   MessageSquare,
   MoreVertical,
   Paperclip,
+  RefreshCw,
   Star,
   Trash2,
 } from "lucide-react";
@@ -32,6 +34,7 @@ import { DecisionCardActivity } from "./DecisionCardActivity";
 import { TaskDecisionResponse } from "./TaskDecisionResponse";
 import { TruncatedDescription } from "./TruncatedDescription";
 import { getAvatarParticipants, getBorderColor, getResponseSummary } from "./utils/decisionOverview";
+import { decisionOutcomeMeta, resolveDecisionOutcome } from "@/features/decisions/model";
 import type { DecisionRequest } from "./utils/decisionOverview";
 
 interface AttachmentFile {
@@ -114,6 +117,20 @@ export function DecisionCompactCard({
             <Badge variant="outline" className={cn("text-sm px-3 py-1 font-bold", phaseMeta.badgeClassName)}>
               {phaseMeta.label}
             </Badge>
+
+            {(decision.followUpFailed ?? 0) > 0 && (
+              <Badge variant="destructive" className="gap-1">
+                <AlertTriangle className="h-3.5 w-3.5" />
+                Folgeaktion fehlgeschlagen
+              </Badge>
+            )}
+
+            {(decision.followUpFailed ?? 0) === 0 && (decision.followUpPending ?? 0) > 0 && (
+              <Badge variant="secondary" className="gap-1">
+                <RefreshCw className="h-3.5 w-3.5" />
+                Wiederholung läuft
+              </Badge>
+            )}
 
             {(decision.priority ?? 0) > 0 && (
               <TooltipProvider>
@@ -406,103 +423,57 @@ interface VotingResultsProps {
 }
 
 function VotingResults({ decision, summary }: VotingResultsProps) {
-  const responseOptions = decision.response_options;
-  const isCustom =
-    responseOptions &&
-    responseOptions.length > 0 &&
-    !(
-      ["yes", "no", "question"].every((k: string) => responseOptions.some((o) => o.key === k)) &&
-      responseOptions.length <= 3
-    );
+  const outcome = resolveDecisionOutcome(decision);
+  const meta = decisionOutcomeMeta(outcome);
 
-  if (isCustom) {
-    const optionCounts: Record<string, number> = {};
-    decision.participants?.forEach((p) => {
-      const rt = p.responses[0]?.response_type;
-      if (rt) optionCounts[rt] = (optionCounts[rt] || 0) + 1;
-    });
-
-    const sortedOptions = [...responseOptions].sort((a, b) => {
-      const countDiff = (optionCounts[b.key] || 0) - (optionCounts[a.key] || 0);
-      if (countDiff !== 0) return countDiff;
-      return (
-        responseOptions.findIndex((opt) => opt.key === a.key) -
-        responseOptions.findIndex((opt) => opt.key === b.key)
-      );
-    });
-
-    const winningOption = sortedOptions[0];
-    const winningCount = winningOption ? optionCounts[winningOption.key] || 0 : 0;
-
-    if (!winningOption || winningCount === 0) {
-      return <span className="text-muted-foreground font-medium">Noch offen</span>;
-    }
-
-    const winnerTextColorMap: Record<string, string> = {
-      green: "text-palette-green",
-      red: "text-palette-red",
-      orange: "text-palette-orange",
-      yellow: "text-palette-yellow",
-      blue: "text-palette-blue",
-      purple: "text-palette-purple",
-      teal: "text-palette-teal",
-      pink: "text-palette-pink",
-      lime: "text-palette-lime",
-      gray: "text-muted-foreground",
-    };
-
-    return (
-      <>
-        {summary.pending === 0 && !winningOption.requires_comment && (
-          <span
-            className={cn(
-              "text-lg font-extrabold",
-              winnerTextColorMap[winningOption.color || "gray"] || "text-foreground",
-            )}
-          >
-            Ergebnis: {winningOption.label}
-          </span>
-        )}
-        <div className="flex items-center gap-1 flex-wrap justify-end">
-          {sortedOptions.map((opt, idx) => {
-            const optColor = winnerTextColorMap[opt.color || "gray"] || "text-foreground";
-            return (
-              <span key={opt.key} className="inline-flex items-center gap-1">
-                {idx > 0 && <span className="text-muted-foreground">•</span>}
-                <span className={optColor}>{optionCounts[opt.key] || 0}</span>
-                <span className={optColor}>{opt.label}</span>
-              </span>
-            );
-          })}
-          <span className="text-muted-foreground">•</span>
-          <span className="text-muted-foreground">{summary.pending} Ausstehend</span>
-        </div>
-      </>
-    );
+  if (outcome.answered === 0) {
+    return <span className="text-muted-foreground font-medium">Noch offen</span>;
   }
+
+  const textColorMap: Record<string, string> = {
+    green: "text-palette-green",
+    red: "text-palette-red",
+    orange: "text-palette-orange",
+    yellow: "text-palette-yellow",
+    blue: "text-palette-blue",
+    purple: "text-palette-purple",
+    teal: "text-palette-teal",
+    pink: "text-palette-pink",
+    lime: "text-palette-lime",
+    gray: "text-muted-foreground",
+  };
+
+  const outcomeColor = outcome.outcome === "accepted"
+    ? "text-palette-green"
+    : outcome.outcome === "rejected"
+      ? "text-palette-red"
+      : outcome.outcome === "tie" || outcome.outcome === "no_quorum"
+        ? "text-palette-orange"
+        : "text-palette-blue";
 
   return (
     <>
-      {summary.pending === 0 && summary.total > 0 && summary.questionCount === 0 && (
-        <span
-          className={cn(
-            "text-lg font-extrabold",
-            summary.yesCount >= summary.noCount ? "text-palette-green" : "text-palette-red",
-          )}
-        >
-          Ergebnis: {summary.yesCount >= summary.noCount ? "Ja" : "Nein"}
-        </span>
-      )}
+      <span className={cn("text-lg font-extrabold", outcomeColor)}>
+        {outcome.outcome === "selected"
+          ? `Gewählt: ${outcome.winner?.label ?? meta.label}`
+          : `Ergebnis: ${meta.label}`}
+      </span>
       <div className="flex items-center gap-1 flex-wrap justify-end">
-        <span className="text-palette-green">{summary.yesCount} Ja</span>
-        <span className="text-muted-foreground">•</span>
-        <span className="text-palette-red">{summary.noCount} Nein</span>
-        <span className="text-muted-foreground">•</span>
-        <span className="text-palette-orange">{summary.questionCount} Rückfrage</span>
-        {summary.otherCount > 0 && (
+        {outcome.options.filter((option) => option.count > 0).map((option, index) => {
+          const configured = decision.response_options?.find((entry) => entry.key === option.key);
+          const optColor = textColorMap[configured?.color || "gray"] || "text-foreground";
+          return (
+            <span key={option.key} className="inline-flex items-center gap-1">
+              {index > 0 && <span className="text-muted-foreground">•</span>}
+              <span className={optColor}>{option.count}</span>
+              <span className={optColor}>{option.label}</span>
+            </span>
+          );
+        })}
+        {summary.pending > 0 && (
           <>
             <span className="text-muted-foreground">•</span>
-            <span className="text-palette-blue">{summary.otherCount} Sonstige</span>
+            <span className="text-muted-foreground">{summary.pending} Ausstehend</span>
           </>
         )}
       </div>

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   isJsonProtocol,
-  isProtocolAgendaItem,
   parseJSONProtocol,
   validateJSONProtocol,
 } from '@/utils/jsonProtocolParser';
+import { isProtocolAgendaItem } from '@/utils/protocolGuards';
 import { analyzeProtocolStructure } from '@/utils/pdfParser';
 import {
   buildEmlFromOutlookHtml,

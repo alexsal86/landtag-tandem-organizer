@@ -27,10 +27,15 @@ export function decisionNudgeDateTime(value: string, now = new Date()): string {
   return `${prefix} um ${decisionNudgeTime(value)}`;
 }
 
-export function decisionNudgeSummary(byName: string | null | undefined, count: number | null | undefined, at: string): string {
+export function decisionNudgeSummary(
+  byName: string | null | undefined,
+  count: number | null | undefined,
+  at: string,
+  now = new Date(),
+): string {
   const person = byName ? ` von ${byName}` : "";
   const times = (count ?? 0) > 1 ? ` · ${count}×` : "";
-  return `Angestupst${person}${times} · ${decisionNudgeDateTime(at)}`;
+  return `Angestupst${person}${times} · ${decisionNudgeDateTime(at, now)}`;
 }
 
 export function decisionNudgeSecondsRemaining(deadline: number, now = Date.now()): number {

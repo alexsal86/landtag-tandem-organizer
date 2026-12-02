@@ -1,4 +1,5 @@
 import type { ResponseOption } from "@/lib/decisionTemplates";
+import type { DecisionRule } from "@/features/decisions/model";
 import type { ParticipantProfile } from "@/types/taskDecisions";
 
 export type DecisionProfile = ParticipantProfile;
@@ -12,6 +13,9 @@ export interface DecisionDetailsState {
   created_by: string;
   created_at: string;
   status: string;
+  decided_at?: string | null;
+  decision_rule?: DecisionRule | null;
+  decision_result?: unknown;
   meeting_id?: string | null;
   pending_for_jour_fixe?: boolean | null;
   tasks: { id: string; title: string } | null;

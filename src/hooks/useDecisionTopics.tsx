@@ -2,15 +2,19 @@ import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { debugConsole } from '@/utils/debugConsole';
 import { notify } from "@/lib/notify";
+import { useTenant } from "@/hooks/useTenant";
+import { getActiveTenantScope } from "@/integrations/supabase/tenantScope";
 
 type DecisionTopicRow = { topic_id: string | null };
 
 export const useDecisionTopics = (decisionId: string | undefined) => {
+  const { currentTenant } = useTenant();
+  const tenantId = currentTenant?.id;
   const [assignedTopics, setAssignedTopics] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
 
   const fetchAssignedTopics = useCallback(async () => {
-    if (!decisionId) {
+    if (!decisionId || !tenantId) {
       setAssignedTopics([]);
       return;
     }
@@ -20,6 +24,7 @@ export const useDecisionTopics = (decisionId: string | undefined) => {
       const { data, error } = await supabase
         .from('task_decision_topics')
         .select('topic_id')
+        .eq('tenant_id', tenantId)
         .eq('decision_id', decisionId);
 
       if (error) throw error;
@@ -31,21 +36,22 @@ export const useDecisionTopics = (decisionId: string | undefined) => {
     } finally {
       setLoading(false);
     }
-  }, [decisionId]);
+  }, [decisionId, tenantId]);
 
   useEffect(() => {
     fetchAssignedTopics();
   }, [fetchAssignedTopics]);
 
   const assignTopic = async (topicId: string): Promise<boolean> => {
-    if (!decisionId) return false;
+    if (!decisionId || !tenantId) return false;
 
     try {
       const { error } = await supabase
         .from('task_decision_topics')
         .insert([{
           decision_id: decisionId,
-          topic_id: topicId
+          topic_id: topicId,
+          tenant_id: tenantId,
         }]);
 
       if (error) throw error;
@@ -62,12 +68,13 @@ export const useDecisionTopics = (decisionId: string | undefined) => {
   };
 
   const removeTopic = async (topicId: string): Promise<boolean> => {
-    if (!decisionId) return false;
+    if (!decisionId || !tenantId) return false;
 
     try {
       const { error } = await supabase
         .from('task_decision_topics')
         .delete()
+        .eq('tenant_id', tenantId)
         .eq('decision_id', decisionId)
         .eq('topic_id', topicId);
 
@@ -85,13 +92,14 @@ export const useDecisionTopics = (decisionId: string | undefined) => {
   };
 
   const setTopics = async (topicIds: string[]): Promise<boolean> => {
-    if (!decisionId) return false;
+    if (!decisionId || !tenantId) return false;
 
     try {
       // Delete all existing topics
       const { error: deleteError } = await supabase
         .from('task_decision_topics')
         .delete()
+        .eq('tenant_id', tenantId)
         .eq('decision_id', decisionId);
 
       if (deleteError) throw deleteError;
@@ -102,7 +110,8 @@ export const useDecisionTopics = (decisionId: string | undefined) => {
           .from('task_decision_topics')
           .insert(topicIds.map((topicId: string) => ({
             decision_id: decisionId,
-            topic_id: topicId
+            topic_id: topicId,
+            tenant_id: tenantId,
           })));
 
         if (insertError) throw insertError;
@@ -132,13 +141,16 @@ export const useDecisionTopics = (decisionId: string | undefined) => {
 // Utility function to save topics for a new decision
 export const saveDecisionTopics = async (decisionId: string, topicIds: string[]): Promise<boolean> => {
   if (!decisionId || topicIds.length === 0) return true;
+  const tenantId = getActiveTenantScope()?.tenantId;
+  if (!tenantId) return false;
 
   try {
     const { error } = await supabase
       .from('task_decision_topics')
       .insert(topicIds.map((topicId: string) => ({
         decision_id: decisionId,
-        topic_id: topicId
+        topic_id: topicId,
+        tenant_id: tenantId,
       })));
 
     if (error) throw error;

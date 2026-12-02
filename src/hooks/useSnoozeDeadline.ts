@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { getActiveTenantScope } from '@/integrations/supabase/tenantScope';
 import type { DeadlineItem } from '@/types/dashboardDeadlines';
 import { notify } from "@/lib/notify";
 import { berlinDate, berlinDayKey, berlinStartOfDay, berlinWeekday } from '@/utils/berlinDate';
@@ -43,11 +44,14 @@ export const performSnooze = async ({ item, newDate }: SnoozePayload): Promise<v
       return;
     }
     case 'decision': {
-      // task_decisions.response_deadline is timestamptz
+      // task_decisions.response_deadline is timestamptz. Die Frist wird nur im
+      // ausdrücklich aktiven Mandanten geändert, auch wenn die ID bereits bekannt ist.
+      const tenantId = getActiveTenantScope()?.tenantId;
+      if (!tenantId) throw new Error('Kein Mandant ausgewählt.');
       const { error } = await supabase
         .from('task_decisions')
         .update({ response_deadline: instant.toISOString() })
-        .eq('id', item.id).eq('response_deadline', item.dueDate).select('id').single();
+        .eq('tenant_id', tenantId).eq('id', item.id).eq('response_deadline', item.dueDate).select('id').single();
       if (error) throw error;
       return;
     }

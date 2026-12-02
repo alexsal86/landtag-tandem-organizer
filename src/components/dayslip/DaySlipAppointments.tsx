@@ -1,12 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { startOfDay, endOfDay, format } from "date-fns";
-import { NotebookPen, Plus, X } from "lucide-react";
+import { NotebookPen, X } from "lucide-react";
 import { useCalendarData } from "@/components/calendar/hooks/useCalendarData";
-import type { CalendarEvent } from "@/components/calendar/types";
 import { useAuth } from "@/hooks/useAuth";
 import { sendToDaySlip } from "@/lib/daySlipBridge";
-import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { minutesUntil, splitDayEvents } from "./daySlipAppointmentState";
 
@@ -27,10 +24,9 @@ function useFollowUpMemory(userId: string | undefined) {
   return { asked, markAsked };
 }
 
-export function DaySlipAppointments() {
+export function DaySlipAppointments({ canAdd }: { canAdd: boolean }) {
   const [now, setNow] = useState(() => new Date());
-  const [showPast, setShowPast] = useState(false);
-  const navigate = useNavigate();
+  const [expanded, setExpanded] = useState(false);
   const { user } = useAuth();
   const { asked, markAsked } = useFollowUpMemory(user?.id);
 
@@ -45,75 +41,48 @@ export function DaySlipAppointments() {
     [appointments, now],
   );
   const { remaining, past, runningIds, next } = splitDayEvents(todays, now);
+  const ordered = [...remaining, ...past];
+  const extraCount = Math.max(0, ordered.length - 2);
+  const nextMinutes = next ? minutesUntil(next.date, now) : 0;
 
   // Ask once per finished internal appointment (not leave, birthdays, blocked or external entries).
   const followUp = past.find(
     (e) => !e.is_all_day && !e._isExternal && e.sourceScope === "internal" && e.type !== "birthday" && !asked.includes(e.id),
   );
 
-  const addLine = (text: string) => {
-    sendToDaySlip({ text });
-    notify.success("Zum Tageszettel hinzugefügt");
-  };
+  if (isError) return <button type="button" className="mt-2 text-left text-xs text-destructive underline" onClick={refreshAppointments}>Termine konnten nicht geladen werden. Erneut versuchen</button>;
+  if (loading || todays.length === 0) return null;
 
-  const renderEvent = (event: CalendarEvent, muted = false) => {
-    const running = runningIds.has(event.id);
-    const isNext = next?.id === event.id;
-    return (
-      <div key={event.id} className={cn("group flex items-start gap-1 rounded-r border-l-2 pl-3 py-1 hover:bg-muted", running ? "border-primary bg-primary/5" : "border-primary/50", muted && "opacity-50")}>
-        <button className="min-w-0 flex-1 text-left" onClick={() => navigate(`/calendar?highlight=${encodeURIComponent(event.id)}&date=${format(now, "yyyy-MM-dd")}`)}>
-          <span className="text-xs text-muted-foreground tabular-nums">
-            {event.is_all_day ? "Ganztägig" : `${format(event.date, "HH:mm")}–${format(event.endTime ?? event.date, "HH:mm")}`}
-            {running && <span className="ml-2 font-semibold text-primary">Jetzt</span>}
-            {isNext && <span className="ml-2 font-medium text-foreground">Als Nächstes in {minutesUntil(event.date, now)} Min.</span>}
-          </span>
-          <span className="block font-medium">{event.title}</span>
-          {event.location && <span className="block text-xs text-muted-foreground">{event.location}</span>}
+  return <section aria-label="Heutige Termine" className="pb-1 pt-2">
+    <div className="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto">
+      {(expanded ? ordered : ordered.slice(0, 2)).map(event => (
+        <button
+          key={event.id}
+          type="button"
+          disabled={!canAdd}
+          title={`Als Zeile übernehmen: ${event.title}`}
+          className={cn("flex min-w-0 max-w-full items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-xs hover:bg-muted disabled:opacity-60", (runningIds.has(event.id) || next?.id === event.id) && "border-l-[3px] border-l-green-700")}
+          onClick={() => sendToDaySlip({ text: `${event.is_all_day ? "" : format(event.date, "HH:mm") + " "}${cleanTitle(event.title)}` })}
+        >
+          <span className="shrink-0 font-semibold tabular-nums">{event.is_all_day ? "Ganztägig" : format(event.date, "HH:mm")}</span>
+          <span className="truncate">{cleanTitle(event.title)}</span>
+          {runningIds.has(event.id) && <span className="shrink-0 text-green-700 dark:text-green-400">jetzt</span>}
+          {next?.id === event.id && <span className="shrink-0 text-green-700 dark:text-green-400">in {nextMinutes < 60 ? `${nextMinutes} Min.` : `${Math.round(nextMinutes / 60)} Std.`}</span>}
         </button>
-        {!muted && (
-          <button
-            type="button"
-            className="mt-1 rounded p-1 text-muted-foreground opacity-0 hover:bg-background hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100"
-            aria-label="Als Zeile in den Tageszettel übernehmen"
-            title="Als Zeile übernehmen"
-            onClick={() => addLine(`${event.is_all_day ? "" : format(event.date, "HH:mm") + " "}${cleanTitle(event.title)}`)}
-          >
-            <Plus className="h-3.5 w-3.5" />
-          </button>
-        )}
-      </div>
-    );
-  };
-
-  const summary = todays.length === 0
-    ? "Heutige Termine (0)"
-    : remaining.length === 0
-      ? "Für heute keine Termine mehr"
-      : past.length > 0 ? `Heutige Termine (${remaining.length} von ${todays.length})` : `Heutige Termine (${remaining.length})`;
-
-  return <details className="border-b px-4 py-2 text-sm" open>
-    <summary className="cursor-pointer font-medium">{summary}</summary>
-    {followUp && (
+      ))}
+      {extraCount > 0 && (
+        <button type="button" aria-expanded={expanded} className="rounded-lg border border-border px-2.5 py-1 text-xs text-muted-foreground hover:bg-muted" onClick={() => setExpanded(value => !value)}>
+          {expanded ? "Weniger anzeigen" : `+${extraCount} ${extraCount === 1 ? "weiterer" : "weitere"}`}
+        </button>
+      )}
+    </div>
+    {canAdd && followUp && (
       <div className="mt-2 flex items-center gap-2 rounded-md border border-border bg-muted/50 px-2 py-1.5 text-xs">
         <NotebookPen className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 truncate">„{cleanTitle(followUp.title)}“ ist vorbei – Nachbereitung notieren?</span>
-        <button type="button" className="rounded border border-border px-2 py-0.5 font-medium hover:bg-background" onClick={() => { addLine(`Nachbereitung: ${cleanTitle(followUp.title)}`); markAsked(followUp.id); }}>Notieren</button>
+        <button type="button" className="rounded border border-border px-2 py-0.5 font-medium hover:bg-background" onClick={() => { sendToDaySlip({ text: `Nachbereitung: ${cleanTitle(followUp.title)}` }); markAsked(followUp.id); }}>Notieren</button>
         <button type="button" className="rounded p-0.5 text-muted-foreground hover:text-foreground" aria-label="Nicht nachbereiten" onClick={() => markAsked(followUp.id)}><X className="h-3.5 w-3.5" /></button>
       </div>
     )}
-    <div className="mt-2 max-h-48 overflow-y-auto space-y-1">
-      {isError ? <button className="text-destructive underline" onClick={refreshAppointments}>Termine konnten nicht geladen werden. Erneut versuchen</button>
-        : loading ? <p className="text-muted-foreground">Termine werden geladen …</p>
-        : todays.length === 0 ? <p className="text-muted-foreground">Heute stehen keine Termine an.</p>
-        : <>
-          {remaining.map((e) => renderEvent(e))}
-          {past.length > 0 && (
-            <button type="button" className="text-xs text-muted-foreground hover:text-foreground" onClick={() => setShowPast((v) => !v)}>
-              {showPast ? "Vergangene ausblenden" : `${past.length} vorbei anzeigen`}
-            </button>
-          )}
-          {showPast && past.map((e) => renderEvent(e, true))}
-        </>}
-    </div>
-  </details>;
+  </section>;
 }

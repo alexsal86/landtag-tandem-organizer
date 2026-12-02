@@ -18,7 +18,8 @@ describe("Isolierte Tageszettel", () => {
     const single = vi.fn().mockResolvedValue({ data: null, error: { code: "23505", message: "unique violation" } });
     insert.mockReturnValue({ select: () => ({ single }) });
     const ctx: TestContext = { runId: crypto.randomUUID(), tenantId: "office", userId: "user", data: {}, created: [], storageObjects: [], trackRecord: vi.fn(), trackStorage: vi.fn() };
-    const result = await daySlipLifecycleScenario.steps[0].run(ctx);
+    const writeStep = daySlipLifecycleScenario.steps.find(step => step.id === "write")!;
+    const result = await writeStep.run(ctx);
     expect(result.ok).toBe(false); expect(ctx.trackRecord).not.toHaveBeenCalled();
     expect(insert).toHaveBeenCalledWith(expect.objectContaining({ day_key: testDay(ctx.runId) }));
     // Der Adapter bietet absichtlich weder DELETE noch UPSERT an.

@@ -13,6 +13,7 @@ import { useDecisionTopics } from "@/hooks/useDecisionTopics";
 import { notify } from "@/lib/notify";
 import { berlinDateTimeToInstant, berlinDateTimeValue } from "@/utils/berlinDate";
 import { editDecision } from "@/features/decisions/api";
+import { useTenant } from "@/hooks/useTenant";
 
 interface DecisionEditDialogProps {
   decisionId: string;
@@ -27,6 +28,8 @@ interface Profile {
 }
 
 export const DecisionEditDialog = ({ decisionId, isOpen, onClose, onUpdated }: DecisionEditDialogProps) => {
+  const { currentTenant } = useTenant();
+  const tenantId = currentTenant?.id;
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [responseDeadline, setResponseDeadline] = useState("");
@@ -37,36 +40,19 @@ export const DecisionEditDialog = ({ decisionId, isOpen, onClose, onUpdated }: D
   const { assignedTopics, setTopics } = useDecisionTopics(decisionId);
 
   useEffect(() => {
-    if (isOpen && decisionId) {
+    if (isOpen && decisionId && tenantId) {
       loadDecisionData();
       loadProfiles();
     }
-  }, [isOpen, decisionId]);
+  }, [isOpen, decisionId, tenantId]);
 
   const loadProfiles = async () => {
+    if (!tenantId) return;
     try {
-      const { data: userData } = await supabase.auth.getUser();
-      if (!userData.user) {
-        setProfiles([]);
-        return;
-      }
-
-      const { data: tenantData } = await supabase
-        .from('user_tenant_memberships')
-        .select('tenant_id')
-        .eq('user_id', userData.user.id)
-        .eq('is_active', true)
-        .single();
-
-      if (!tenantData?.tenant_id) {
-        setProfiles([]);
-        return;
-      }
-
       const { data: tenantMembers } = await supabase
         .from('user_tenant_memberships')
         .select('user_id')
-        .eq('tenant_id', tenantData.tenant_id)
+        .eq('tenant_id', tenantId)
         .eq('is_active', true);
 
       const tenantUserIds = tenantMembers?.map((m: Record<string, any>) => m.user_id) || [];
@@ -89,11 +75,13 @@ export const DecisionEditDialog = ({ decisionId, isOpen, onClose, onUpdated }: D
   };
 
   const loadDecisionData = async () => {
+    if (!tenantId) return;
     try {
       const { data: decision, error: decisionError } = await supabase
         .from('task_decisions')
         .select('title, description, visible_to_all, response_deadline')
         .eq('id', decisionId)
+        .eq('tenant_id', tenantId)
         .single();
 
       if (decisionError) throw decisionError;
@@ -141,6 +129,11 @@ export const DecisionEditDialog = ({ decisionId, isOpen, onClose, onUpdated }: D
       return;
     }
 
+    if (!tenantId) {
+      notify.error("Fehler", { description: "Kein Mandant ausgewählt." });
+      return;
+    }
+
     setIsLoading(true);
     try {
       const { data: userData } = await supabase.auth.getUser();
@@ -148,21 +141,10 @@ export const DecisionEditDialog = ({ decisionId, isOpen, onClose, onUpdated }: D
         throw new Error('User not authenticated');
       }
 
-      const { data: tenantData, error: tenantError } = await supabase
-        .from('user_tenant_memberships')
-        .select('tenant_id')
-        .eq('user_id', userData.user.id)
-        .eq('is_active', true)
-        .single();
-
-      if (tenantError || !tenantData?.tenant_id) {
-        throw new Error('Unable to determine user tenant');
-      }
-
       const { data: tenantMembers } = await supabase
         .from('user_tenant_memberships')
         .select('user_id')
-        .eq('tenant_id', tenantData.tenant_id)
+        .eq('tenant_id', tenantId)
         .eq('is_active', true);
 
       const tenantUserIds = new Set((tenantMembers || []).map((m: Record<string, any>) => m.user_id));

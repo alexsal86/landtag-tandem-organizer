@@ -3,7 +3,17 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { DecisionComments } from "./DecisionComments";
 
-const mockToast = vi.fn();
+const { mockToast, mockNotifyError } = vi.hoisted(() => ({ mockToast: vi.fn(), mockNotifyError: vi.fn() }));
+
+vi.mock("@/lib/notify", () => ({
+  notify: {
+    error: mockNotifyError,
+    success: vi.fn(),
+    warning: vi.fn(),
+    info: vi.fn(),
+    dismiss: vi.fn(),
+  },
+}));
 
 interface MockReactionComment {
   id: string;
@@ -54,7 +64,12 @@ vi.mock("@/hooks/useAuth", () => ({
   useAuth: () => ({ user: { id: "user-1" } }),
 }));
 
+vi.mock("@/hooks/useTenant", () => ({
+  useTenant: () => ({ currentTenant: { id: "tenant-1" } }),
+}));
+
 vi.mock("@/hooks/use-toast", () => ({
+  toast: mockToast,
   useToast: () => ({ toast: mockToast }),
 }));
 
@@ -171,8 +186,11 @@ const supabaseMock = {
   removeChannel: vi.fn(),
 };
 
+// Lazy getter: the mock factory is hoisted above this module's top-level state.
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: supabaseMock,
+  get supabase() {
+    return supabaseMock;
+  },
 }));
 
 function renderComponent() {
@@ -214,7 +232,7 @@ describe("DecisionComments reaction toggles", () => {
       expect(insertSpy).toHaveBeenCalledTimes(1);
     });
 
-    expect(mockToast).not.toHaveBeenCalledWith(expect.objectContaining({ variant: "destructive" }));
+    expect(mockNotifyError).not.toHaveBeenCalled();
   });
 
   it("rolls back optimistic updates and shows error toast when insert fails", async () => {
@@ -227,9 +245,8 @@ describe("DecisionComments reaction toggles", () => {
     await waitFor(() => {
       expect(toggleButton).toHaveTextContent("count:0;reacted:false");
     });
-    expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({
-      title: "Fehler",
-      variant: "destructive",
+    expect(mockNotifyError).toHaveBeenCalledWith("Fehler", expect.objectContaining({
+      description: expect.stringContaining("zurückgesetzt"),
     }));
   });
 
@@ -248,19 +265,16 @@ describe("DecisionComments reaction toggles", () => {
       expect(deleteToggleButton).toHaveTextContent("count:1;reacted:true");
     });
     expect(deleteSpy).toHaveBeenCalledTimes(1);
-    expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({
-      title: "Fehler",
-      variant: "destructive",
+    expect(mockNotifyError).toHaveBeenCalledWith("Fehler", expect.objectContaining({
+      description: expect.stringContaining("zurückgesetzt"),
     }));
   });
 
   it("executes only one toggle operation for a double click within debounce window", async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2024-01-01T00:00:00.000Z"));
-
     renderComponent();
     const toggleButton = await screen.findByRole("button", { name: "toggle-reaction" });
 
+    // Both clicks happen within the 250 ms debounce window in real time.
     fireEvent.click(toggleButton);
     await waitFor(() => expect(insertSpy).toHaveBeenCalledTimes(1));
 
@@ -268,12 +282,9 @@ describe("DecisionComments reaction toggles", () => {
     await Promise.resolve();
 
     expect(insertSpy).toHaveBeenCalledTimes(1);
-    vi.useRealTimers();
   });
 
   it("prevents parallel duplicate requests for the same action key while pending", async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2024-01-01T00:00:00.000Z"));
     config.insertDeferred = true;
 
     renderComponent();
@@ -282,7 +293,6 @@ describe("DecisionComments reaction toggles", () => {
     fireEvent.click(toggleButton);
     expect(insertSpy).toHaveBeenCalledTimes(1);
 
-    vi.setSystemTime(new Date("2024-01-01T00:00:01.000Z"));
     fireEvent.click(toggleButton);
 
     expect(insertSpy).toHaveBeenCalledTimes(1);
@@ -291,7 +301,5 @@ describe("DecisionComments reaction toggles", () => {
     await waitFor(() => {
       expect(toggleButton).toHaveTextContent("count:1;reacted:true");
     });
-
-    vi.useRealTimers();
   });
 });

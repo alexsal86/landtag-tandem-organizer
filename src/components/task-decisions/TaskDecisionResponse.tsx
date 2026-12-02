@@ -14,6 +14,7 @@ import { ResponseOption, getColorClasses, getDefaultOptions } from "@/lib/decisi
 import { notify } from "@/lib/notify";
 import { getDecisionRecommendationStyle } from "./recommendationStyle";
 import { markDecisionNotificationsRead, respondToDecision } from "@/features/decisions/api";
+import { useTenant } from "@/hooks/useTenant";
 
 interface ResponseSubmitMeta {
   responseType: string;
@@ -87,6 +88,8 @@ export const TaskDecisionResponse = ({
   showCreatorResponse = true,
   renderActions,
 }: TaskDecisionResponseProps) => {
+  const { currentTenant } = useTenant();
+  const tenantId = currentTenant?.id;
   const [isQuestionDialogOpen, setIsQuestionDialogOpen] = useState(false);
   const [questionComment, setQuestionComment] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -108,7 +111,7 @@ export const TaskDecisionResponse = ({
     if (hasResponded) {
       loadCurrentResponse();
     }
-  }, [hasResponded, participantId, decisionId]);
+  }, [hasResponded, participantId, decisionId, tenantId]);
 
 
   useEffect(() => {
@@ -125,11 +128,13 @@ export const TaskDecisionResponse = ({
   };
 
   const loadDecisionOptions = async () => {
+    if (!tenantId) return;
     try {
       const { data, error } = await supabase
         .from('task_decisions')
         .select('response_options')
         .eq('id', decisionId)
+        .eq('tenant_id', tenantId)
         .maybeSingle();
 
       if (error) {
@@ -149,6 +154,7 @@ export const TaskDecisionResponse = ({
       const { data, error } = await supabase
         .from('task_decision_responses')
         .select('id, participant_id, response_type, comment, creator_response, created_at')
+        .eq('decision_id', decisionId)
         .eq('participant_id', participantId)
         .is('parent_response_id', null)
         .order('created_at', { ascending: false })

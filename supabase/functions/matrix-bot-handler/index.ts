@@ -707,7 +707,7 @@ async function sendDecisionMessages(
     const { data: decisionRow } = decisionId
       ? await supabaseAdmin
           .from("task_decisions")
-          .select("id, title, description, created_by")
+          .select("id, title, description")
           .eq("id", decisionId)
           .maybeSingle()
       : { data: null };
@@ -717,11 +717,20 @@ async function sendDecisionMessages(
         { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
-    if (callerUserId && decisionRow.created_by !== callerUserId) {
-      return new Response(
-        JSON.stringify({ success: false, error: "Forbidden" }),
-        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    // Ein angemeldeter Aufrufer darf nur Entscheidungen lesen, für die die
+    // zentrale Berechtigungsprüfung den Zugriff erlaubt (Mandant, Ersteller,
+    // Teilnahme, Aufgabeninhaber oder visible_to_all).
+    if (callerUserId) {
+      const { data: allowed, error: accessError } = await supabaseAdmin.rpc(
+        "can_access_decision",
+        { p_decision_id: decisionId, p_user_id: callerUserId },
       );
+      if (accessError || allowed !== true) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Forbidden" }),
+          { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
     }
     const decisionTitle: string = decisionRow.title || "Entscheidung";
     const decisionDescription: string = decisionRow.description || "";

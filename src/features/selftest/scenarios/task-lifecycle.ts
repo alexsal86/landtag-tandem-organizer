@@ -380,14 +380,14 @@ export const taskLifecycleScenario: TestScenario = {
           && task.data.next_action === "Freigabe umsetzen"
           && task.data.next_action_due === null
           && timelineTexts(task.data.timeline).some((text) => text.startsWith("Votum zu"));
-        const generated = await supabase.rpc("create_decision_task", { p_decision_id: decision.data.id });
+        const generated = await supabase.rpc("create_decision_task", { _decision_id: decision.data.id, _tenant_id: ctx.tenantId });
         if (generated.error || !generated.data) return { ok: false, message: describeError(generated.error) };
         ctx.trackRecord({ table: "tasks", id: generated.data });
         const followUp = await supabase.from("tasks")
           .select("source_type,source_id,status,assigned_to,title,description")
           .eq("id", generated.data).eq("tenant_id", ctx.tenantId).single();
         if (followUp.error || !followUp.data) return { ok: false, message: describeError(followUp.error) };
-        const repeated = await supabase.rpc("create_decision_task", { p_decision_id: decision.data.id });
+        const repeated = await supabase.rpc("create_decision_task", { _decision_id: decision.data.id, _tenant_id: ctx.tenantId });
         const follow = followUp.data;
         const followUpOk = follow.source_type === "decision"
           && follow.source_id === decision.data.id
@@ -438,7 +438,7 @@ export const taskLifecycleScenario: TestScenario = {
           ctx.trackRecord({ table: "task_decision_responses", id: response.data.id });
         };
         const withdraw = () => supabase.rpc("withdraw_decision_response", {
-          _decision_id: decision.data.id, _participant_id: participant.data.id,
+          _decision_id: decision.data.id, _participant_id: participant.data.id, _tenant_id: ctx.tenantId,
         });
         const readTask = async () => {
           const { data, error } = await supabase.from("tasks")

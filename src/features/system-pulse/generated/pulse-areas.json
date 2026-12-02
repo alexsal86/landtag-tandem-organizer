@@ -540,9 +540,14 @@
             "calendar.create-appointment",
             "calendar.edit-move",
             "calendar.guests",
+            "calendar.private-appointments",
             "calendar.view"
           ],
           "steps": [
+            {
+              "id": "private-calendar-tenant-scope",
+              "label": "Private Zeitblöcke sind auf den eigenen Mandanten begrenzt"
+            },
             {
               "id": "birthday-congratulations-options",
               "label": "Dashboard und Jour fixe teilen die Glückwunsch-Optionen"
@@ -1588,6 +1593,10 @@
           ],
           "steps": [
             {
+              "id": "list-filters",
+              "label": "Tageszettel nach Dringlichkeit, Verknüpfung und offenen Zeilen filtern"
+            },
+            {
               "id": "write",
               "label": "Tageszettel mit 4 verlinkten Zeilen speichern"
             },
@@ -1728,6 +1737,8 @@
             "Beim Abgeordneten erscheinen eigene offene Urlaubs- und Abwesenheitsanträge sowie Stornierungswünsche mit ihrem Beginn; genehmigte Anträge und die Anträge anderer Personen erscheinen nicht",
             "Freigaben, Briefings, Terminanfragen und Anträge in „Beim Abgeordneten“ lassen sich anstupsen; die Kachel zeigt die letzte Erinnerung mit Absender, und dieselbe Handlung ist für alle Mitarbeiter 24 Stunden gesperrt",
             "Beim Abgeordneten erscheinen eigene Vorgänge mit einem an einen Abgeordneten übergebenen nächsten Schritt sowie die eigene offene Gesprächsanfrage; Wiedervorlagen und fremde vertrauliche Vorgänge erscheinen nicht",
+            "Die Entscheidungsübersicht sucht serverseitig in Titel und Beschreibung und liefert offene wie archivierte Treffer über getrennte, überschneidungsfreie Cursor-Seiten",
+            "Endgültig löschen ist nur für archivierte, nie verwendete Entscheidungen erlaubt; Voten, Beschlüsse, Folgeaktionen, Kommentare, Anhänge und Verknüpfungen bleiben geschützt, und Aufbewahrungslöschungen werden auditiert",
             "Anfrage-, Kommentar-, Reaktions-, Ersteller-Antwort- und Abschlussmeldung entstehen im Mandanten der Entscheidung",
             "Der Ersteller erhält vor Ablauf und einmalig bei Überfälligkeit eine Warnung mit der Zahl fehlender Antworten und offener Rückfragen samt Alter der ältesten",
             "Eine verlängerte Frist setzt die gespeicherten Erinnerungsstufen zurück, sodass Teilnehmende und Ersteller erneut erinnert werden; beim Vorziehen entstehen keine Doppelungen",
@@ -1738,6 +1749,8 @@
           ],
           "tables": [
             "task_decisions",
+            "decision_archive_settings",
+            "audit_log_entries",
             "task_decision_participants",
             "task_decision_responses",
             "task_decision_response_history",
@@ -1747,6 +1760,8 @@
             "task_decision_comments",
             "task_decision_comment_reactions",
             "dashboard_decision_nudges",
+            "decision_follow_up_effects",
+            "decision_follow_up_jobs",
             "notifications",
             "decision_invitation_dispatches",
             "decision_notification_email_dispatches"
@@ -1755,6 +1770,7 @@
             "appointments.briefing",
             "appointments.requests",
             "cases.handover",
+            "decisions.archive",
             "decisions.attachments",
             "decisions.change-vote",
             "decisions.comment-mentions",
@@ -1768,17 +1784,22 @@
             "decisions.edit-transaction",
             "decisions.follow-ups",
             "decisions.inbox-hygiene",
+            "decisions.lifecycle-audit",
+            "decisions.matrix",
             "decisions.notification-actions",
             "decisions.notification-digest",
             "decisions.notification-email",
             "decisions.notification-metrics",
             "decisions.outbox-hardening",
+            "decisions.outcome-rules",
             "decisions.participants",
             "decisions.phase-model",
             "decisions.remind",
             "decisions.result-summary",
+            "decisions.search-pagination",
             "decisions.security-boundaries",
             "decisions.server-rules",
+            "decisions.tenant-scope",
             "decisions.token-security",
             "decisions.typed-references",
             "decisions.vote",
@@ -1916,6 +1937,10 @@
               "label": "Antwortlinks laufen ab, sind widerrufbar und prüfen die Büromitgliedschaft"
             },
             {
+              "id": "read-access-guards",
+              "label": "Lesende Token- und Matrix-Pfade prüfen die zentrale Berechtigung"
+            },
+            {
               "id": "server-rules",
               "label": "Frist, Statusübergänge und Antwortoptionen prüft die Datenbank"
             },
@@ -1926,6 +1951,14 @@
             {
               "id": "follow-ups",
               "label": "Brief- und Terminfolgen wendet die Datenbank für jeden Kanal an"
+            },
+            {
+              "id": "follow-up-retries",
+              "label": "Fehlgeschlagene Folgeaktionen werden persistent und idempotent wiederholt"
+            },
+            {
+              "id": "outcome-rules",
+              "label": "Beschlussermittlung wertet alle Antwortoptionen und die Regel aus"
             },
             {
               "id": "digest",
@@ -1942,6 +1975,14 @@
             {
               "id": "verify",
               "label": "Verifikation"
+            },
+            {
+              "id": "search-cursor",
+              "label": "Volltextsuche und Cursor-Seiten für offen und archiviert"
+            },
+            {
+              "id": "archive-retention-audit",
+              "label": "Löschsperren, Aufbewahrung und Audit für Entscheidungen"
             },
             {
               "id": "nudge-boundary",
@@ -2471,10 +2512,15 @@
       ],
       "scenarioIds": [],
       "scenarios": [
-        "knowledge-lifecycle"
+        "knowledge-lifecycle",
+        "laws-catalog",
+        "laws-links",
+        "legislative-memory"
       ],
       "tables": [
-        "knowledge_questions"
+        "knowledge_law_links",
+        "knowledge_questions",
+        "laws"
       ],
       "workflows": [
         {
@@ -2523,7 +2569,7 @@
             },
             {
               "id": "filter-state",
-              "label": "Ansichten und Filter aus URL wiederherstellen"
+              "label": "Ansichten, Filter und Gesetzesreiter aus URL wiederherstellen"
             },
             {
               "id": "bounded-list",
@@ -2560,6 +2606,149 @@
             {
               "id": "foreign-office-search",
               "label": "Suche mit nicht zugehöriger Büro-ID liefert keine Daten"
+            }
+          ]
+        },
+        {
+          "scenario": "laws-catalog",
+          "title": "Gesetzeskatalog",
+          "description": "Prüft den mandantenbezogenen Gesetzeskatalog über die echten RPCs: Anlage mit serverseitiger Identität, bereinigte Felder und URL-Prüfung, Duplikatsperre je Büro, Revisionskonflikte, Archivierung und Wiederherstellung samt Kollisionsschutz. Dazu kommen die Geltungsbereiche und Eingabeprüfung des Gesetzesdialogs, die begrenzte Katalogliste, die Lesetrennung nach Mandant und die gesperrten direkten Schreibpfade.",
+          "checks": [
+            "laws_create übernimmt Titel, Kurzbezeichnung, Zuständigkeit, URL und Beschreibung bereinigt und setzt created_by/updated_by aus der Sitzung",
+            "Eine aktive Kurzbezeichnung ist je Mandant eindeutig; Groß-/Kleinschreibung und Leerzeichen werden normalisiert (23505)",
+            "Unsichere oder zu lange URLs, leere Titel und ungültige Zuständigkeiten werden abgewiesen (22023)",
+            "laws_update, laws_archive und laws_restore prüfen die erwartete Revision und liefern bei Abweichung PT409",
+            "Archivierte Einträge sind nicht änderbar und geben ihre Kurzbezeichnung für neue aktive Einträge frei",
+            "Die Wiederherstellung wird bei belegter Kurzbezeichnung abgewiesen (23505); nach Freigabe gelingt sie",
+            "Direkte INSERT-, UPDATE- und DELETE-Rechte auf laws sind für authenticated entzogen",
+            "Die begrenzte Katalogliste liefert nur eigene Einträge, respektiert das Limit und weist fremde Mandanten ab",
+            "Der Gesetzesdialog bietet Baden-Württemberg, Bund, Europäische Union und Sonstige und weist leere Pflichtfelder sowie unsichere URLs vor dem RPC ab"
+          ],
+          "tables": [
+            "laws"
+          ],
+          "features": [
+            "knowledge.laws-catalog"
+          ],
+          "steps": [
+            {
+              "id": "editor-rules",
+              "label": "Gesetzesdialog: Geltungsbereiche und Eingabeprüfung"
+            },
+            {
+              "id": "catalog-lifecycle",
+              "label": "Katalog anlegen, ändern, archivieren und wiederherstellen"
+            },
+            {
+              "id": "tenant-read-scope",
+              "label": "Lesen bleibt auf das eigene Büro begrenzt"
+            },
+            {
+              "id": "bounded-list-read",
+              "label": "Begrenzte Katalogliste und Suche prüfen"
+            }
+          ]
+        },
+        {
+          "scenario": "laws-links",
+          "title": "Gesetzeszuordnungen",
+          "description": "Prüft die mandantenbezogene Zuordnung von Wissenseinträgen zu Gesetzen und Normen über die echten RPCs: Anlage mit serverseitiger Identität, getrimmte Normangabe, Duplikatsperre auch bei NULL-Werten, Revisionskonflikte, Änderung und Entfernen samt Verlauf. Dazu kommen die Eingabeprüfung des Gesetzesbezug-Dialogs, die begrenzte Wissensliste je Gesetz, die Lesetrennung nach Mandant und die gesperrten direkten Schreibpfade.",
+          "checks": [
+            "knowledge_law_link_create prüft knowledge.write, die erwartete Frage-Revision und die Mandantenzugehörigkeit von Frage und Gesetz",
+            "Die Normangabe wird getrimmt; identische Zuordnungen werden auch bei NULL-Werten abgewiesen (23505)",
+            "Dieselbe Frage kann mehreren Gesetzen und mehreren Normen eines Gesetzes zugeordnet werden",
+            "knowledge_law_link_update und knowledge_law_link_remove prüfen die erwartete Revision und liefern bei Abweichung PT409",
+            "Anlegen, Ändern und Entfernen erhöhen die Frage-Revision und erzeugen law_link_created, law_link_updated bzw. law_link_removed",
+            "Der Ereignis-Snapshot enthält die Gesetzeszuordnungen; die Antwortrevision und der Prüfstatus bleiben unverändert",
+            "Die Verknüpfung erzeugt keine zusätzlichen Leserechte auf fremde Wissenseinträge",
+            "Direkte INSERT-, UPDATE- und DELETE-Rechte auf knowledge_law_links sind für authenticated entzogen",
+            "law_knowledge_list liefert begrenzte Wissenseinträge mit Normverweisen sowie plausible Gesamt- und Offen-Zähler",
+            "Die Gesetzesdetailansicht filtert serverseitig nach Allgemeinem Bezug, einzelner Norm und Wissensstatus; die Kennzahlen unterscheiden fachlich geprüfte Antworten von einem hinterlegten Rechtsstand",
+            "Der Gesetzesbezug-Dialog verlangt ein Gesetz, prüft die Normangabe und übernimmt den Rechtsstand nur als bewusst eingegebenes Kalenderdatum",
+            "Die Gesetzesdetailansicht legt eine neue Wissensfrage und ihren Gesetzesbezug atomar an; Zuständigkeit und knowledge.write werden serverseitig geprüft",
+            "Bestehendes beantwortetes Wissen wird atomar zugeordnet; identische Norm-/Rechtsstand-Kombinationen und nicht sichtbare Einträge werden übersprungen"
+          ],
+          "tables": [
+            "knowledge_law_links",
+            "knowledge_questions",
+            "knowledge_question_events",
+            "laws"
+          ],
+          "features": [
+            "knowledge.ask",
+            "knowledge.law-links"
+          ],
+          "steps": [
+            {
+              "id": "editor-rules",
+              "label": "Gesetzesbezug-Dialog: Gesetz, Norm und bewusster Rechtsstand"
+            },
+            {
+              "id": "law-detail-rules",
+              "label": "Gesetzesdetail: URL, Normfilter und Statusfilter"
+            },
+            {
+              "id": "law-detail-actions",
+              "label": "Gesetzesdetail: Frage atomar anlegen und bestehendes Wissen sammeln"
+            },
+            {
+              "id": "law-detail-action-lifecycle",
+              "label": "Atomare Frage mit Gesetz und Sammelzuordnung prüfen"
+            },
+            {
+              "id": "link-lifecycle",
+              "label": "Zuordnungen anlegen, ändern, entfernen und Verlauf prüfen"
+            },
+            {
+              "id": "law-knowledge-read",
+              "label": "Begrenzte Wissensliste und Aggregatzahlen je Gesetz prüfen"
+            },
+            {
+              "id": "tenant-read-scope",
+              "label": "Lesen bleibt auf das eigene Büro begrenzt; direkte Schreibpfade sind gesperrt"
+            }
+          ]
+        },
+        {
+          "scenario": "legislative-memory",
+          "title": "Gesetzesgedächtnis: vollständiger Lebenszyklus",
+          "description": "Prüft den durchgängigen Gesetzesgedächtnis-Ablauf über die echten RPCs: Gesetz anlegen und suchen, bestehendes Wissen mit Norm und Rechtsstand zuordnen, in der Gesetzesakte anzeigen, eine Frage direkt aus der Akte anlegen, dasselbe Wissen einem zweiten Gesetz zuordnen, die Antwort im Wissensmodul bearbeiten, die Änderung in der Akte nachvollziehen, die Zuordnung entfernen sowie das Gesetz archivieren und wiederherstellen. Enthalten sind Revisionskonflikte, Duplikate, offene Fragen, archivierte Gesetze und gesperrte direkte Schreibpfade.",
+          "checks": [
+            "Gesetz wird über laws_create angelegt, getrimmt und mit Sitzungsidentität gespeichert",
+            "laws_list findet das angelegte Gesetz über Kurzbezeichnung und Suche",
+            "Bestehendes beantwortetes Wissen wird mit Paragraph und Rechtsstand atomar zugeordnet",
+            "Die Gesetzesakte zeigt den Wissenseintrag samt Normverweis und konsistenten Zählern",
+            "Eine Wissensfrage wird direkt aus der Gesetzesakte atomar und offen mit Gesetzesbezug angelegt",
+            "Dasselbe Wissen wird einem zweiten Gesetz zugeordnet und in beiden Akten angezeigt",
+            "Die Antwort wird im ursprünglichen Wissensmodul bearbeitet; Revision und Verlauf bleiben erhalten",
+            "Die Gesetzesakte liest die aktualisierte Kurzantwort und Frage-Revision",
+            "Eine Zuordnung wird entfernt; die andere bleibt erhalten und der frühere Stand bleibt im Verlauf",
+            "Doppelte Zuordnungen, offene Fragen und archivierte Gesetze werden abgewiesen",
+            "Gesetz wird archiviert und mit erhaltener Zuordnung wiederhergestellt",
+            "Fremde Gesetze, fremde Mandanten und direkte Tabellenschreibzugriffe werden abgewiesen"
+          ],
+          "tables": [
+            "laws",
+            "knowledge_law_links",
+            "knowledge_questions",
+            "knowledge_question_events"
+          ],
+          "features": [
+            "knowledge.law-links",
+            "knowledge.laws-catalog"
+          ],
+          "steps": [
+            {
+              "id": "navigation-and-deep-links",
+              "label": "Gesetzesakte und Wissensfrage bleiben direkt verlinkbar"
+            },
+            {
+              "id": "complete-lifecycle",
+              "label": "Gesetz, Wissen, Antwort, Zuordnung, Archiv und Verlauf durchlaufen"
+            },
+            {
+              "id": "access-boundaries",
+              "label": "Fremde Gesetze und direkte Schreibpfade werden abgewiesen"
             }
           ]
         }

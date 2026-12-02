@@ -28,6 +28,8 @@ const { mockSupabase, mockToast, mockUser, mockTenant, enqueue, responses } = vi
 
   const mockSupabase = {
     from: vi.fn((table: string) => createChain(table)),
+    // Agenda loading claims Jour-fixe reservations before reading items.
+    rpc: vi.fn(() => Promise.resolve({ data: 0, error: null })),
     storage: { from: vi.fn(() => ({ upload: vi.fn(), remove: vi.fn() })) },
   };
   const mockToast = vi.fn();

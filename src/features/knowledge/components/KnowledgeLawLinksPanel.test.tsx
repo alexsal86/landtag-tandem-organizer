@@ -1,0 +1,241 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { beforeEach, expect, it, vi } from "vitest";
+import type { KnowledgeCard } from "../types";
+import type { KnowledgeLawLinkWithLaw } from "../laws/types";
+
+const state = vi.hoisted(() => ({
+  links: [] as KnowledgeLawLinkWithLaw[],
+  mutateAsync: vi.fn(),
+}));
+
+vi.mock("../laws/hooks", () => ({
+  useKnowledgeLawLinks: () => ({
+    data: state.links,
+    isPending: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
+  useKnowledgeLawMutations: () => ({
+    mutateAsync: state.mutateAsync,
+    isPending: false,
+  }),
+  useLaws: () => ({
+    items: [
+      {
+        id: "law-1",
+        title: "Schulgesetz Baden-Württemberg",
+        short_title: "SchulG",
+        archived_at: null,
+      },
+      {
+        id: "law-2",
+        title: "Bauordnung",
+        short_title: "BauO",
+        archived_at: null,
+      },
+    ],
+    isPending: false,
+    isError: false,
+    isFetching: false,
+    debouncing: false,
+    hasNextPage: false,
+  }),
+}));
+
+import { KnowledgeLawLinksPanel } from "./KnowledgeLawLinksPanel";
+
+const question = {
+  id: "question-1",
+  revision: 7,
+  answered_at: "2026-01-02T10:00:00Z",
+  archived_at: null,
+} as KnowledgeCard;
+
+function makeLink(overrides: Partial<KnowledgeLawLinkWithLaw> = {}) {
+  return {
+    id: "link-1",
+    tenant_id: "office-1",
+    law_id: "law-1",
+    question_id: "question-1",
+    provision_reference: "§ 23 Abs. 2",
+    legal_as_of: "2026-01-01",
+    created_by: "user-1",
+    created_at: "2026-01-02T10:00:00Z",
+    law: {
+      id: "law-1",
+      title: "Schulgesetz Baden-Württemberg",
+      short_title: "SchulG",
+      archived_at: null,
+    },
+    ...overrides,
+  } as KnowledgeLawLinkWithLaw;
+}
+
+function renderPanel(canWrite = true) {
+  return render(
+    <MemoryRouter>
+      <KnowledgeLawLinksPanel question={question} canWrite={canWrite} />
+    </MemoryRouter>,
+  );
+}
+
+beforeEach(() => {
+  state.links = [];
+  state.mutateAsync.mockReset();
+  state.mutateAsync.mockResolvedValue({});
+  HTMLElement.prototype.scrollIntoView = vi.fn();
+});
+
+it("legt einen Gesetzesbezug mit Norm und bewusst gewähltem Rechtsstand an", async () => {
+  renderPanel();
+
+  expect(screen.getByText("Noch keine Gesetzesbezüge.")).toBeInTheDocument();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Gesetzesbezug hinzufügen" }),
+  );
+
+  expect(screen.getByLabelText("Rechtsstand (optional)")).toHaveValue("");
+  fireEvent.change(screen.getByLabelText("Gesetz suchen"), {
+    target: { value: "Schulgesetz" },
+  });
+  fireEvent.change(screen.getByLabelText("Gesetz auswählen"), {
+    target: { value: "law-1" },
+  });
+  fireEvent.change(screen.getByLabelText("Paragraph oder Norm (optional)"), {
+    target: { value: "§ 23 Abs. 2" },
+  });
+  fireEvent.change(screen.getByLabelText("Rechtsstand (optional)"), {
+    target: { value: "2026-01-01" },
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Gesetzesbezug speichern" }),
+  );
+
+  await waitFor(() =>
+    expect(state.mutateAsync).toHaveBeenCalledWith({
+      name: "knowledge_law_link_create",
+      args: {
+        p_question: "question-1",
+        p_law: "law-1",
+        p_expected_revision: 7,
+        p_provision_reference: "§ 23 Abs. 2",
+        p_legal_as_of: "2026-01-01",
+      },
+    }),
+  );
+});
+
+it("bearbeitet einen Gesetzesbezug mit der aktuellen Frage-Revision", async () => {
+  state.links = [makeLink()];
+  renderPanel();
+
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "Gesetzesbezug Schulgesetz Baden-Württemberg bearbeiten",
+    }),
+  );
+  expect(screen.getByLabelText("Gesetz auswählen")).toHaveValue("law-1");
+  expect(screen.getByLabelText("Paragraph oder Norm (optional)")).toHaveValue(
+    "§ 23 Abs. 2",
+  );
+  expect(screen.getByLabelText("Rechtsstand (optional)")).toHaveValue(
+    "2026-01-01",
+  );
+
+  fireEvent.change(screen.getByLabelText("Paragraph oder Norm (optional)"), {
+    target: { value: "§ 24" },
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Änderungen speichern" }),
+  );
+
+  await waitFor(() =>
+    expect(state.mutateAsync).toHaveBeenCalledWith({
+      name: "knowledge_law_link_update",
+      args: {
+        p_link: "link-1",
+        p_law: "law-1",
+        p_expected_revision: 7,
+        p_provision_reference: "§ 24",
+        p_legal_as_of: "2026-01-01",
+      },
+    }),
+  );
+});
+
+it("entfernt einen Gesetzesbezug und zeigt mehrere Bezüge an", async () => {
+  state.links = [
+    makeLink(),
+    makeLink({
+      id: "link-2",
+      law_id: "law-2",
+      law: {
+        id: "law-2",
+        title: "Bauordnung",
+        short_title: "BauO",
+        archived_at: null,
+      },
+    }),
+  ];
+  renderPanel();
+
+  expect(screen.getByText("Schulgesetz Baden-Württemberg")).toBeInTheDocument();
+  expect(screen.getByText("Bauordnung")).toBeInTheDocument();
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "Gesetzesbezug Bauordnung entfernen",
+    }),
+  );
+
+  await waitFor(() =>
+    expect(state.mutateAsync).toHaveBeenCalledWith({
+      name: "knowledge_law_link_remove",
+      args: { p_link: "link-2", p_expected_revision: 7 },
+    }),
+  );
+});
+
+it("zeigt ohne Schreibberechtigung keine Verwaltungsaktionen", () => {
+  state.links = [makeLink()];
+  renderPanel(false);
+
+  expect(screen.getByText("Schulgesetz Baden-Württemberg")).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Gesetzesbezug hinzufügen" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", {
+      name: "Gesetzesbezug Schulgesetz Baden-Württemberg bearbeiten",
+    }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", {
+      name: "Gesetzesbezug Schulgesetz Baden-Württemberg entfernen",
+    }),
+  ).not.toBeInTheDocument();
+});
+
+it("zeigt einen Revisionskonflikt im Dialog und lässt die Eingaben stehen", async () => {
+  state.mutateAsync.mockRejectedValueOnce(
+    new Error("Die Frage wurde inzwischen geändert."),
+  );
+  renderPanel();
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "Gesetzesbezug hinzufügen" }),
+  );
+  fireEvent.change(screen.getByLabelText("Gesetz auswählen"), {
+    target: { value: "law-1" },
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Gesetzesbezug speichern" }),
+  );
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Die Frage wurde inzwischen geändert.",
+  );
+  expect(screen.getByRole("dialog")).toHaveTextContent(
+    "Gesetzesbezug hinzufügen",
+  );
+});

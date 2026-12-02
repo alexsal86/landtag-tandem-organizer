@@ -11,6 +11,7 @@ import { DecisionFileUpload } from "./DecisionFileUpload";
 import { TopicSelector } from "@/components/topics/TopicSelector";
 import { ResponseOptionsEditor } from "./ResponseOptionsEditor";
 import { ResponseOptionsPreview } from "./ResponseOptionsPreview";
+import { DecisionRuleEditor } from "./DecisionRuleEditor";
 import { DECISION_TEMPLATES } from "@/lib/decisionTemplates";
 import { useDecisionCreator } from "./hooks/useDecisionCreator";
 
@@ -113,6 +114,8 @@ export const StandaloneDecisionCreator = ({
     setSelectedTopicIds,
     priority,
     setPriority,
+    decisionRule,
+    setDecisionRule,
     selectedTemplateId,
     handleTemplateChange,
     customOptions,
@@ -330,6 +333,8 @@ export const StandaloneDecisionCreator = ({
                   />
                 </div>
               )}
+
+              <DecisionRuleEditor value={decisionRule} onChange={setDecisionRule} />
             </div>
           )}
 

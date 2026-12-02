@@ -11,6 +11,7 @@ import { TopicSelector } from "@/components/topics/TopicSelector";
 import { ResponseOptionsEditor } from "./ResponseOptionsEditor";
 import { ResponseOptionsPreview } from "./ResponseOptionsPreview";
 import { DECISION_TEMPLATES } from "@/lib/decisionTemplates";
+import { DecisionRuleEditor } from "./DecisionRuleEditor";
 import { useDecisionCreator } from "./hooks/useDecisionCreator";
 
 interface TaskDecisionCreatorProps {
@@ -60,6 +61,8 @@ export const TaskDecisionCreator = ({
     setSelectedTopicIds,
     priority,
     setPriority,
+    decisionRule,
+    setDecisionRule,
     selectedTemplateId,
     handleTemplateChange,
     customOptions,
@@ -201,6 +204,8 @@ export const TaskDecisionCreator = ({
               </div>
             </div>
           </div>
+
+          <DecisionRuleEditor value={decisionRule} onChange={setDecisionRule} />
 
           <div className="grid grid-cols-2 gap-4">
             <div>

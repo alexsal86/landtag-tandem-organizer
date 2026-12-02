@@ -43,8 +43,8 @@ export function DecisionDialogs({ commentsDecisionId, commentsDecisionTitle, dec
       <AlertDialog open={!!deletingDecisionId} onOpenChange={onDeleteDialogOpenChange}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Entscheidung löschen?</AlertDialogTitle>
-            <AlertDialogDescription>Diese Aktion löscht die Entscheidung unwiderruflich mit allen Antworten und Kommentaren.</AlertDialogDescription>
+            <AlertDialogTitle>Entscheidung endgültig löschen?</AlertDialogTitle>
+            <AlertDialogDescription>Endgültig löschen geht nur für archivierte Entscheidungen ohne Voten, Beschluss, Folgeaktionen, Kommentare, Anhänge oder Verknüpfungen zu Briefen, Terminen und Meetings. Sonst bleibt die Entscheidung im Archiv.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Abbrechen</AlertDialogCancel>

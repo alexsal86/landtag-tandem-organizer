@@ -1,11 +1,12 @@
 import styles from "./KnowledgeWorkspace.module.css";
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Plus, Search, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useActionPermission } from "@/hooks/useActionPermission";
 import {
+  useKnowledgeCounts,
   useKnowledgePeople,
   useKnowledgeQuestions,
   useKnowledgeScope,
@@ -16,6 +17,8 @@ import type { KnowledgeView } from "../types";
 import { AskQuestionDialog } from "./AskQuestionDialog";
 import { KnowledgeQuestionRow } from "./KnowledgeQuestionRow";
 import { KnowledgeDetailPanel } from "./KnowledgeDetailPanel";
+import { LawCatalog } from "../laws/components/LawCatalog";
+import { LawDetail } from "../laws/components/LawDetail";
 
 export function KnowledgeWorkspace() {
   const { tenantId, userId } = useKnowledgeScope();
@@ -29,6 +32,10 @@ export function KnowledgeWorkspace() {
 }
 function KnowledgeWorkspaceContent() {
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const { lawId } = useParams<{ lawId?: string }>();
+  const { view, area, filters } = knowledgeUrlState(params);
+  const lawsActive = area === "laws" || Boolean(lawId);
   const searchInput = useRef<HTMLInputElement>(null);
   const returnFocus = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
@@ -40,7 +47,9 @@ function KnowledgeWorkspaceContent() {
         event.metaKey ||
         event.altKey ||
         event.defaultPrevented ||
-        params.get("frage")
+        params.get("frage") ||
+        area === "laws" ||
+        lawId
       )
         return;
       if (
@@ -55,17 +64,25 @@ function KnowledgeWorkspaceContent() {
     };
     document.addEventListener("keydown", focusSearch);
     return () => document.removeEventListener("keydown", focusSearch);
-  }, [params]);
+  }, [area, lawId, params]);
   const [search, setSearch] = useState("");
   const [asking, setAsking] = useState<string | null>(null);
   const questionId = params.get("frage");
-  const { view, filters } = knowledgeUrlState(params);
   const topicRule = useTopicModuleSettings("knowledge_questions");
   const showTopicFilter = topicRule.isEnabled && topicRule.showFilter;
   const listFilters = showTopicFilter
     ? filters
     : { ...filters, topic: undefined };
-  const list = useKnowledgeQuestions(search, view, null, listFilters);
+  const list = useKnowledgeQuestions(
+    search,
+    view,
+    null,
+    listFilters,
+    !lawsActive,
+  );
+  // While the law catalog is open the list query is disabled; keep the other
+  // tab counts available for direct law links.
+  const counts = useKnowledgeCounts(lawsActive);
 
   const updateParam = (key: string, value: string) => {
     setParams((previous) => {
@@ -85,16 +102,22 @@ function KnowledgeWorkspaceContent() {
   const { allowed: canWrite } = useActionPermission("knowledge.write");
   const { allowed: canManage } = useActionPermission("knowledge.manage");
   const { allowed: canVerify } = useActionPermission("knowledge.verify");
-  const navigateView = (next: KnowledgeView) => {
-    setParams((previous) => {
-      const value = new URLSearchParams(previous);
-      value.delete("frage");
+  const navigateView = (next: KnowledgeView | "laws") => {
+    const value = new URLSearchParams(params);
+    value.delete("frage");
+    if (next === "laws") {
+      value.set("ansicht", "gesetze");
+      value.delete("schnell");
+    } else {
       value.set("ansicht", next);
       if (["open", "assigned", "review"].includes(next))
         value.set("schnell", next);
       else value.delete("schnell");
-      return value;
-    });
+    }
+    // Die Gesetzesdetailansicht ist eine eigene Route. Ein Tabwechsel muss
+    // deshalb auf /wissen zurückkehren, statt nur den Query-State zu ändern.
+    if (lawId) navigate(`/wissen?${value.toString()}`);
+    else setParams(value);
   };
   return (
     <div className={`${styles.theme} ${styles.workspace}`}>
@@ -106,7 +129,7 @@ function KnowledgeWorkspaceContent() {
               Fragen stellen. Wissen miteinander teilen.
             </p>
           </div>
-          {canWrite && (
+          {canWrite && !lawsActive && (
             <Button
               className={`${styles.button} ${styles.primaryButton}`}
               onClick={() => setAsking("")}
@@ -116,28 +139,30 @@ function KnowledgeWorkspaceContent() {
             </Button>
           )}
         </header>
-        <div className={styles.search}>
-          <Search className={styles.searchIcon} />
-          <Input
-            ref={searchInput}
-            className={styles.searchInput}
-            aria-label="Wissen durchsuchen"
-            placeholder="Was möchtest du wissen?"
-            maxLength={300}
-            value={search}
-            onChange={(event) => {
-              setSearch(event.target.value);
-              if (questionId) setParams({ ansicht: view });
-            }}
-          />
-          {(list.isFetching || list.debouncing) && (
-            <Loader2
-              aria-label="Suche läuft"
-              className={`${styles.searchPending} animate-spin`}
+        {!lawsActive && (
+          <div className={styles.search}>
+            <Search className={styles.searchIcon} />
+            <Input
+              ref={searchInput}
+              className={styles.searchInput}
+              aria-label="Wissen durchsuchen"
+              placeholder="Was möchtest du wissen?"
+              maxLength={300}
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                if (questionId) setParams({ ansicht: view });
+              }}
             />
-          )}
-        </div>
-        {showTopicFilter && filters.topic && (
+            {(list.isFetching || list.debouncing) && (
+              <Loader2
+                aria-label="Suche läuft"
+                className={`${styles.searchPending} animate-spin`}
+              />
+            )}
+          </div>
+        )}
+        {!lawsActive && showTopicFilter && filters.topic && (
           <Button
             variant="ghost"
             size="sm"
@@ -146,7 +171,7 @@ function KnowledgeWorkspaceContent() {
             Themenfilter entfernen
           </Button>
         )}
-        {showTopicFilter && list.topics.length > 0 && (
+        {!lawsActive && showTopicFilter && list.topics.length > 0 && (
           <nav
             aria-label="Häufige Themen"
             className={styles.frequentTopics}
@@ -179,77 +204,88 @@ function KnowledgeWorkspaceContent() {
               ["mine", "Meine Beiträge"],
               ["assigned", "Mir zugewiesen"],
               ...(canVerify ? [["review", "Prüfung fällig"] as const] : []),
+              ["laws", "Gesetze"],
             ] as const
-          ).map(([key, label]) => (
-            <Button
-              key={key}
-              variant="ghost"
-              className={`${styles.button} ${styles.tab} ${view === key && !questionId ? styles.activeTab : ""}`}
-              aria-current={view === key && !questionId ? "page" : undefined}
-              onClick={() => navigateView(key as KnowledgeView)}
-            >
-              {label}{" "}
-              <span className={styles.tabCount}>
-                {list.counts?.[key as KnowledgeView] ?? "–"}
-              </span>
-            </Button>
-          ))}
+          ).map(([key, label]) => {
+            const active =
+              key === "laws"
+                ? lawsActive
+                : !lawsActive && view === key && !questionId;
+            return (
+              <Button
+                key={key}
+                variant="ghost"
+                className={`${styles.button} ${styles.tab} ${active ? styles.activeTab : ""}`}
+                aria-current={active ? "page" : undefined}
+                onClick={() => navigateView(key)}
+              >
+                {label}{" "}
+                {key !== "laws" && (
+                  <span className={styles.tabCount}>
+                    {list.counts?.[key] ?? counts.data?.[key] ?? "–"}
+                  </span>
+                )}
+              </Button>
+            );
+          })}
         </nav>
-        {
-          <div className={styles.filters} aria-label="Wissen filtern">
-            <label className={styles.filterLabel}>
-              <span className="sr-only">Status</span>
-              <select
-                className={styles.select}
-                value={filters.status}
-                onChange={(event) => updateParam("status", event.target.value)}
-              >
-                <option value="">Alle Status</option>
-                <option value="open">Offen</option>
-                <option value="unverified">Ungeprüft</option>
-                <option value="verified">Aktuell geprüft</option>
-                <option value="needs_review">Prüfung fällig</option>
-              </select>
-            </label>
-            <label className={styles.filterLabel}>
-              <span className="sr-only">Zuständig</span>
-              <select
-                className={styles.select}
-                value={filters.assignee}
-                onChange={(event) =>
-                  updateParam("zustaendig", event.target.value)
-                }
-              >
-                <option value="">Alle Zuständigen</option>
-                <option value="unassigned">Noch nicht zugeordnet</option>
-                {profiles.map((profile) => (
-                  <option key={profile.user_id} value={profile.user_id}>
-                    {profile.display_name || "Unbekannt"}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className={styles.filterLabel}>
-              <span className="sr-only">Sortierung</span>
-              <select
-                className={styles.select}
-                disabled={Boolean(search.trim())}
-                value={filters.sort}
-                onChange={(event) =>
-                  updateParam("sortierung", event.target.value)
-                }
-              >
-                <option value="updated">Zuletzt aktualisiert</option>
-                <option value="oldest">Älteste zuerst</option>
-              </select>
-              {search.trim() && (
-                <span className="ml-2 text-muted-foreground">
-                  Suche nach Relevanz
-                </span>
-              )}
-            </label>
-          </div>
-        }
+        {lawsActive ? (
+          lawId ? <LawDetail key={lawId} lawId={lawId} /> : <LawCatalog />
+        ) : (
+          <>
+            <div className={styles.filters} aria-label="Wissen filtern">
+              <label className={styles.filterLabel}>
+                <span className="sr-only">Status</span>
+                <select
+                  className={styles.select}
+                  value={filters.status}
+                  onChange={(event) => updateParam("status", event.target.value)}
+                >
+                  <option value="">Alle Status</option>
+                  <option value="open">Offen</option>
+                  <option value="unverified">Ungeprüft</option>
+                  <option value="verified">Aktuell geprüft</option>
+                  <option value="needs_review">Prüfung fällig</option>
+                </select>
+              </label>
+              <label className={styles.filterLabel}>
+                <span className="sr-only">Zuständig</span>
+                <select
+                  className={styles.select}
+                  value={filters.assignee}
+                  onChange={(event) =>
+                    updateParam("zustaendig", event.target.value)
+                  }
+                >
+                  <option value="">Alle Zuständigen</option>
+                  <option value="unassigned">Noch nicht zugeordnet</option>
+                  {profiles.map((profile) => (
+                    <option key={profile.user_id} value={profile.user_id}>
+                      {profile.display_name || "Unbekannt"}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className={styles.filterLabel}>
+                <span className="sr-only">Sortierung</span>
+                <select
+                  className={styles.select}
+                  disabled={Boolean(search.trim())}
+                  value={filters.sort}
+                  onChange={(event) =>
+                    updateParam("sortierung", event.target.value)
+                  }
+                >
+                  <option value="updated">Zuletzt aktualisiert</option>
+                  <option value="oldest">Älteste zuerst</option>
+                </select>
+                {search.trim() && (
+                  <span className="ml-2 text-muted-foreground">
+                    Suche nach Relevanz
+                  </span>
+                )}
+              </label>
+            </div>
         {profileError && (
           <p role="alert" className="text-sm text-muted-foreground">
             Mitarbeiternamen konnten nicht geladen werden.
@@ -349,29 +385,33 @@ function KnowledgeWorkspaceContent() {
             Bisheriger Wissensbereich
           </a>
         </footer>
-        <KnowledgeDetailPanel
-          questionId={questionId}
-          profiles={profiles}
-          assignable={assignable}
-          canWrite={canWrite}
-          canVerify={canVerify}
-          canManage={canManage}
-          onClose={() =>
-            setParams((previous) => {
-              const next = new URLSearchParams(previous);
-              next.delete("frage");
-              return next;
-            })
-          }
-          onReturnFocus={() => {
-            if (returnFocus.current?.isConnected) {
-              returnFocus.current.focus();
-            } else {
-              searchInput.current?.focus();
+          </>
+        )}
+        {!lawsActive && (
+          <KnowledgeDetailPanel
+            questionId={questionId}
+            profiles={profiles}
+            assignable={assignable}
+            canWrite={canWrite}
+            canVerify={canVerify}
+            canManage={canManage}
+            onClose={() =>
+              setParams((previous) => {
+                const next = new URLSearchParams(previous);
+                next.delete("frage");
+                return next;
+              })
             }
-          }}
-        />
-        {asking !== null && (
+            onReturnFocus={() => {
+              if (returnFocus.current?.isConnected) {
+                returnFocus.current.focus();
+              } else {
+                searchInput.current?.focus();
+              }
+            }}
+          />
+        )}
+        {!lawsActive && asking !== null && (
           <AskQuestionDialog
             initialQuestion={asking}
             onClose={() => setAsking(null)}

@@ -65,7 +65,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `case-item-lifecycle` | Vorgangs-Lifecycle (Am Zug → Schritt → Wiedervorlage → Entscheidung → Tageszettel → Abschluss) | 10 | 9 | — |
 | `daily-briefing-lifecycle` | Tages-Briefings (Vortag-Regel) | 1 | 0 | — |
 | `day-slip-lifecycle` | Tageszettel-Lifecycle (Links → Neuladen → Übernahme auf Folgetag) | 3 | 21 | — |
-| `decision-lifecycle` | Entscheidungs-Lifecycle (active → open → archived) | 13 | 21 | — |
+| `decision-lifecycle` | Entscheidungs-Lifecycle (active → open → archived) | 17 | 23 | — |
 | `event-planning-lifecycle` | Event-Planung (komplett: Termine, Speaker, Checkliste, Timeline) | 6 | 0 | — |
 | `letter-lifecycle` | Brief-Lifecycle (Entwurf → Prüfung → Freigabe → Archiv und Folgeaufgabe) | 6 | 5 | — |
 | `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | 6 | 26 | — |
@@ -183,6 +183,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `daily-briefing-lifecycle` | `create-yesterday` | Briefing für morgen anlegen | db | — |
 | `daily-briefing-lifecycle` | `create-today` | Briefing für übermorgen anlegen | db | — |
 | `daily-briefing-lifecycle` | `verify-list` | Beide Briefings für Tenant lesbar | db | — |
+| `day-slip-lifecycle` | `list-filters` | Tageszettel nach Dringlichkeit, Verknüpfung und offenen Zeilen filtern | logic | — |
 | `day-slip-lifecycle` | `write` | Tageszettel mit 4 verlinkten Zeilen speichern | db | — |
 | `day-slip-lifecycle` | `reload` | Neuladen: alle Links + Sprungziele vorhanden | db | — |
 | `day-slip-lifecycle` | `carry` | Offene Zeilen auf Folgetag übernehmen (Links bleiben) | db | — |
@@ -241,13 +242,18 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `decision-lifecycle` | `discussion-write-path` | Ersteller-Antwort und Rückfragen laufen serverseitig | workflow | — |
 | `decision-lifecycle` | `email-vote-confirmation` | E-Mail-Link stimmt nie ohne Bestätigung ab | logic | — |
 | `decision-lifecycle` | `token-security` | Antwortlinks laufen ab, sind widerrufbar und prüfen die Büromitgliedschaft | workflow | — |
+| `decision-lifecycle` | `read-access-guards` | Lesende Token- und Matrix-Pfade prüfen die zentrale Berechtigung | workflow | — |
 | `decision-lifecycle` | `server-rules` | Frist, Statusübergänge und Antwortoptionen prüft die Datenbank | workflow | — |
 | `decision-lifecycle` | `vote-idempotency` | Wiederholte Stimmen ändern nichts und erzeugen keine Duplikate | workflow | — |
 | `decision-lifecycle` | `follow-ups` | Brief- und Terminfolgen wendet die Datenbank für jeden Kanal an | workflow | — |
+| `decision-lifecycle` | `follow-up-retries` | Fehlgeschlagene Folgeaktionen werden persistent und idempotent wiederholt | workflow | — |
+| `decision-lifecycle` | `outcome-rules` | Beschlussermittlung wertet alle Antwortoptionen und die Regel aus | workflow | — |
 | `decision-lifecycle` | `digest` | Meldungen werden gebündelt und nur der Digest wird gepusht | workflow | — |
 | `decision-lifecycle` | `set-open` | Status auf 'open' | db | — |
 | `decision-lifecycle` | `archive` | Archivieren | db | — |
 | `decision-lifecycle` | `verify` | Verifikation | db | — |
+| `decision-lifecycle` | `search-cursor` | Volltextsuche und Cursor-Seiten für offen und archiviert | workflow | — |
+| `decision-lifecycle` | `archive-retention-audit` | Löschsperren, Aufbewahrung und Audit für Entscheidungen | workflow | — |
 | `decision-lifecycle` | `nudge-boundary` | Fremde oder unbekannte Entscheidung lässt sich nicht anstupsen | workflow | — |
 | `decision-lifecycle` | `deputy-queue-tasks` | Beim Abgeordneten: offene Aufgaben mit Handlungsschritt, verknüpfte Entscheidung ohne Dopplung | workflow | — |
 | `decision-lifecycle` | `deputy-queue-approvals` | Beim Abgeordneten: Briefe, Presse, Social und Protokolle aus der Unterschriftenmappe | workflow | — |
@@ -496,13 +502,15 @@ Keine Prüfungen deklariert.
 12. Beim Abgeordneten erscheinen eigene offene Urlaubs- und Abwesenheitsanträge sowie Stornierungswünsche mit ihrem Beginn; genehmigte Anträge und die Anträge anderer Personen erscheinen nicht
 13. Freigaben, Briefings, Terminanfragen und Anträge in „Beim Abgeordneten“ lassen sich anstupsen; die Kachel zeigt die letzte Erinnerung mit Absender, und dieselbe Handlung ist für alle Mitarbeiter 24 Stunden gesperrt
 14. Beim Abgeordneten erscheinen eigene Vorgänge mit einem an einen Abgeordneten übergebenen nächsten Schritt sowie die eigene offene Gesprächsanfrage; Wiedervorlagen und fremde vertrauliche Vorgänge erscheinen nicht
-15. Anfrage-, Kommentar-, Reaktions-, Ersteller-Antwort- und Abschlussmeldung entstehen im Mandanten der Entscheidung
-16. Der Ersteller erhält vor Ablauf und einmalig bei Überfälligkeit eine Warnung mit der Zahl fehlender Antworten und offener Rückfragen samt Alter der ältesten
-17. Eine verlängerte Frist setzt die gespeicherten Erinnerungsstufen zurück, sodass Teilnehmende und Ersteller erneut erinnert werden; beim Vorziehen entstehen keine Doppelungen
-18. Der E-Mail-Schalter für Entscheidungs-Meldungen stellt eine Outbox-Zeile ein; Frequenz, Ruhezeiten und Verbuchung werden auf demselben Weg geprüft
-19. Die Wirkungsansicht sortiert Abschaltungen nach Quote, erkennt Push-Lücken und stellt Trigger-Alarme nach oben
-20. Der Tagesüberblick nennt offene Rückfragen einer eigenen Entscheidung samt Alter der ältesten
-21. Teilnehmer-Insert stellt genau eine Einladungs-Versandzeile ein, die der Worker übernimmt und verbucht
+15. Die Entscheidungsübersicht sucht serverseitig in Titel und Beschreibung und liefert offene wie archivierte Treffer über getrennte, überschneidungsfreie Cursor-Seiten
+16. Endgültig löschen ist nur für archivierte, nie verwendete Entscheidungen erlaubt; Voten, Beschlüsse, Folgeaktionen, Kommentare, Anhänge und Verknüpfungen bleiben geschützt, und Aufbewahrungslöschungen werden auditiert
+17. Anfrage-, Kommentar-, Reaktions-, Ersteller-Antwort- und Abschlussmeldung entstehen im Mandanten der Entscheidung
+18. Der Ersteller erhält vor Ablauf und einmalig bei Überfälligkeit eine Warnung mit der Zahl fehlender Antworten und offener Rückfragen samt Alter der ältesten
+19. Eine verlängerte Frist setzt die gespeicherten Erinnerungsstufen zurück, sodass Teilnehmende und Ersteller erneut erinnert werden; beim Vorziehen entstehen keine Doppelungen
+20. Der E-Mail-Schalter für Entscheidungs-Meldungen stellt eine Outbox-Zeile ein; Frequenz, Ruhezeiten und Verbuchung werden auf demselben Weg geprüft
+21. Die Wirkungsansicht sortiert Abschaltungen nach Quote, erkennt Push-Lücken und stellt Trigger-Alarme nach oben
+22. Der Tagesüberblick nennt offene Rückfragen einer eigenen Entscheidung samt Alter der ältesten
+23. Teilnehmer-Insert stellt genau eine Einladungs-Versandzeile ein, die der Worker übernimmt und verbucht
 
 ### `event-planning-lifecycle`
 
@@ -877,7 +885,7 @@ Zeigt In-App-Benachrichtigungen, ungelesene Zähler und Deep-Links in den auslö
 - **Services:** —
 - **Hooks:** `src/hooks/useNotifications.tsx`, `src/hooks/useNavigationNotifications.tsx`, `src/hooks/useNewItemIndicators.tsx`, `src/hooks/useNotificationHighlight.tsx`
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `get_unread_notification_counts`, `get_authored_messages`, `create_tenant_notification`
+- **Datenbankfunktionen:** `get_unread_notification_counts`, `get_authored_messages`, `create_tenant_notification`, `delete_selftest_notification`, `private.notification_delivery_claim_token_selftest`, `private.notification_delivery_receipt_token_selftest`
 - **Tabellen:** `notifications`, `notification_types`, `notification_navigation_mapping`, `message_confirmations`
 - **Abhängigkeiten:** —
 - **Selbsttests:** `notification-inbox`
@@ -948,7 +956,7 @@ Zeigt In-App-Benachrichtigungen, ungelesene Zähler und Deep-Links in den auslö
 
 **Bekannte Einschränkungen**
 
-- Erzeugen, Gelesen-Markieren und Zurücksetzen laufen über die Inbox-Tabelle; die Zustellung je Fach-Trigger (Aufgaben, Termine, Nachrichten, Freigaben) sowie Push und Oberfläche prüft das Szenario nicht. Die mandantenscharfe Begrenzung von Liste, Zähler und Realtime ist eine Client-Regel und wird dort nicht geprüft. Der Schritt notification-types prüft nur die Existenz der Typen im Büro, nicht ihre Auslösung; check:notification-types prüft Seed, Client-Aufrufe und Deep-Link-Ziele statisch. Blättern, Zähler und Suche prüft der Selbsttest nur als reine Rechnung (Seitenbereich, Seitenzahl, Suchausdruck); Abfrageergebnis, Zählwert und Oberfläche prüft er nicht. Kategorieregeln, Prioritätsregeln, Prioritätsschwelle für dauerhafte Anzeige und Kategorieton prüft der Selbsttest als reine Rechnung; hörbar sind die Töne dort nicht. Die bildschirmgerechten Maße (Breite, Abstand, Position, Tastatur- und Feldausweichen, Anzahl sichtbarer Toasts) prüft der Selbsttest als reine Rechnung; die tatsächliche Darstellung auf Telefon, Tablet und Desktop ist nicht visuell geprüft. Kontraste sind aus den Farbwerten berechnet, nicht mit einem Prüfwerkzeug gemessen; Screenreader-, Fokus- und Pausenverhalten ist nicht mit Hilfstechnik oder im Browser geprüft. Dringende Sonner-Hinweise laufen über die höfliche Live-Region; die Dringlichkeit steht im Vorlesetext. Der Altbestand toast({ title, description, variant }) wird als Information (destruktiv als Fehler) ohne eigene Aktion gerendert; echte Aktionsknöpfe bietet nur notify. Die früheren Radix-Renderer-Dateien sind entfernt. Die Kontexterkennung vergleicht nur die aktuelle Adresse (Pfad, Tab, Objektkennung) mit dem Deep-Link-Ziel; ob das Objekt im sichtbaren Ausschnitt oder hinter einem Filter liegt, prüft sie nicht. Der Schutz greift für Toasts; die Benachrichtigungszentrale und andere Ansichten zeigen weiterhin die vollen Inhalte. Bildschirmfreigaben ohne Vollbild und ohne fokussierten Tab erkennt nur der manuelle Präsentationsmodus, nicht automatisch. Die Bewegung ist nur rechnerisch geprüft (Selbsttest-Grenzen); ein visueller Abgleich im Browser fand nicht statt. Die Einmalanzeige stützt sich auf Sichtbarkeit und einen 20-Sekunden-Anspruch im Browser; ein echter Mehr-Tab-, Push- und Wiederverbindungstest im Browser fand nicht statt. Push-Nachrichten tragen keine Meldungs-ID, daher gruppiert der Systemhinweis über Vorgangs- oder Typkennung.
+- Erzeugen, Gelesen-Markieren und Zurücksetzen laufen über die Inbox-Tabelle; die Zustellung je Fach-Trigger (Aufgaben, Termine, Nachrichten, Freigaben) sowie Push und Oberfläche prüft das Szenario nicht. Die mandantenscharfe Begrenzung von Liste, Zähler und Realtime ist eine Client-Regel und wird dort nicht geprüft. Der Schritt notification-types prüft nur die Existenz der Typen im Büro, nicht ihre Auslösung; check:notification-types prüft Seed, Client-Aufrufe und Deep-Link-Ziele statisch. Blättern, Zähler und Suche prüft der Selbsttest nur als reine Rechnung (Seitenbereich, Seitenzahl, Suchausdruck); Abfrageergebnis, Zählwert und Oberfläche prüft er nicht. Kategorieregeln, Prioritätsregeln, Prioritätsschwelle für dauerhafte Anzeige und Kategorieton prüft der Selbsttest als reine Rechnung; hörbar sind die Töne dort nicht. Die bildschirmgerechten Maße (Breite, Abstand, Position, Tastatur- und Feldausweichen, Anzahl sichtbarer Toasts) prüft der Selbsttest als reine Rechnung; die tatsächliche Darstellung auf Telefon, Tablet und Desktop ist nicht visuell geprüft. Kontraste sind aus den Farbwerten berechnet, nicht mit einem Prüfwerkzeug gemessen; Screenreader-, Fokus- und Pausenverhalten ist nicht mit Hilfstechnik oder im Browser geprüft. Dringende Sonner-Hinweise laufen über die höfliche Live-Region; die Dringlichkeit steht im Vorlesetext. Der Altbestand toast({ title, description, variant }) wird als Information (destruktiv als Fehler) ohne eigene Aktion gerendert; echte Aktionsknöpfe bietet nur notify. Die früheren Radix-Renderer-Dateien sind entfernt. Die Kontexterkennung vergleicht nur die aktuelle Adresse (Pfad, Tab, Objektkennung) mit dem Deep-Link-Ziel; ob das Objekt im sichtbaren Ausschnitt oder hinter einem Filter liegt, prüft sie nicht. Der Schutz greift für Toasts; die Benachrichtigungszentrale und andere Ansichten zeigen weiterhin die vollen Inhalte. Bildschirmfreigaben ohne Vollbild und ohne fokussierten Tab erkennt nur der manuelle Präsentationsmodus, nicht automatisch. Die Bewegung ist nur rechnerisch geprüft (Selbsttest-Grenzen); ein visueller Abgleich im Browser fand nicht statt. Die Einmalanzeige stützt sich auf Sichtbarkeit und einen 20-Sekunden-Anspruch im Browser; ein echter Mehr-Tab-, Push- und Wiederverbindungstest im Browser fand nicht statt. Push-Nachrichten tragen keine Meldungs-ID, daher gruppiert der Systemhinweis über Vorgangs- oder Typkennung. Das Aufräumen des Selbsttests entfernt seine eigene, in `data.selftest` markierte Meldung über `delete_selftest_notification`; anderen Meldungen fehlt im Client weiterhin jedes Löschrecht. Ob die Funktion im Zielsystem eingespielt ist, zeigt erst ein Lauf gegen das Backend.
 
 **Offene Prüfpunkte**
 

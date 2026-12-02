@@ -24,6 +24,8 @@ export const decisionLifecycleScenario: TestScenario = {
     "Erstellt eine Entscheidung, fügt sich selbst als Teilnehmer hinzu, prüft die Default-Antwortoptionen, archiviert die Entscheidung und liest jedes geschriebene Feld zurück.",
   touches: [
     "task_decisions",
+    "decision_archive_settings",
+    "audit_log_entries",
     "task_decision_participants",
     "task_decision_responses",
     "task_decision_response_history",
@@ -33,6 +35,8 @@ export const decisionLifecycleScenario: TestScenario = {
     "task_decision_comments",
     "task_decision_comment_reactions",
     "dashboard_decision_nudges",
+    "decision_follow_up_effects",
+    "decision_follow_up_jobs",
     "notifications",
     "decision_invitation_dispatches",
     "decision_notification_email_dispatches",
@@ -53,6 +57,8 @@ export const decisionLifecycleScenario: TestScenario = {
     "Beim Abgeordneten erscheinen eigene offene Urlaubs- und Abwesenheitsanträge sowie Stornierungswünsche mit ihrem Beginn; genehmigte Anträge und die Anträge anderer Personen erscheinen nicht",
     "Freigaben, Briefings, Terminanfragen und Anträge in „Beim Abgeordneten“ lassen sich anstupsen; die Kachel zeigt die letzte Erinnerung mit Absender, und dieselbe Handlung ist für alle Mitarbeiter 24 Stunden gesperrt",
     "Beim Abgeordneten erscheinen eigene Vorgänge mit einem an einen Abgeordneten übergebenen nächsten Schritt sowie die eigene offene Gesprächsanfrage; Wiedervorlagen und fremde vertrauliche Vorgänge erscheinen nicht",
+    "Die Entscheidungsübersicht sucht serverseitig in Titel und Beschreibung und liefert offene wie archivierte Treffer über getrennte, überschneidungsfreie Cursor-Seiten",
+    "Endgültig löschen ist nur für archivierte, nie verwendete Entscheidungen erlaubt; Voten, Beschlüsse, Folgeaktionen, Kommentare, Anhänge und Verknüpfungen bleiben geschützt, und Aufbewahrungslöschungen werden auditiert",
     "Anfrage-, Kommentar-, Reaktions-, Ersteller-Antwort- und Abschlussmeldung entstehen im Mandanten der Entscheidung",
     "Der Ersteller erhält vor Ablauf und einmalig bei Überfälligkeit eine Warnung mit der Zahl fehlender Antworten und offener Rückfragen samt Alter der ältesten",
     "Eine verlängerte Frist setzt die gespeicherten Erinnerungsstufen zurück, sodass Teilnehmende und Ersteller erneut erinnert werden; beim Vorziehen entstehen keine Doppelungen",
@@ -69,6 +75,8 @@ export const decisionLifecycleScenario: TestScenario = {
   ],
   writes: [
     { table: "task_decisions", columns: ["title", "description", "status", "created_by", "tenant_id", "visible_to_all", "priority", "response_deadline", "archived_at", "archived_by"] },
+    { table: "decision_archive_settings", columns: ["user_id", "tenant_id", "auto_archive_on_completion", "auto_delete_after_days"] },
+    { table: "audit_log_entries", columns: ["tenant_id", "user_id", "action", "payload"] },
     { table: "task_decision_participants", columns: ["decision_id", "user_id"] },
     { table: "task_decision_responses", columns: ["decision_id", "participant_id", "response_type", "comment"] },
     { table: "task_decision_response_history", columns: ["response_id", "decision_id", "participant_id", "response_type", "comment", "changed_by"] },
@@ -77,6 +85,7 @@ export const decisionLifecycleScenario: TestScenario = {
     { table: "task_decision_comments", columns: ["decision_id", "user_id", "parent_id", "content"] },
     { table: "task_decision_comment_reactions", columns: ["comment_id", "user_id", "emoji"] },
     { table: "dashboard_decision_nudges", columns: ["decision_id", "tenant_id", "nudged_by", "note"] },
+    { table: "decision_follow_up_jobs", columns: ["decision_id", "kind", "status"] },
     { table: "notifications", columns: ["tenant_id", "user_id", "notification_type_id", "title", "message", "data", "priority", "is_read"] },
   ],
   steps: [
@@ -94,9 +103,10 @@ export const decisionLifecycleScenario: TestScenario = {
           decisionNudgePriority(now.toISOString(), now) > 0,
           decisionNudgePriority(new Date(now.getTime() - 24 * 3600_000).toISOString(), now) === 0,
           decisionNudgePriority(undefined, now) === 0,
-          decisionNudgeSummary("Anna", 1, now.toISOString()).startsWith("Angestupst von Anna · heute"),
-          decisionNudgeSummary("Anna", 3, now.toISOString()).includes("von Anna · 3×"),
-          decisionNudgeSummary(null, 0, now.toISOString()).startsWith("Angestupst · heute"),
+          // Bezugszeit mitgeben, sonst rechnet die Zusammenfassung mit der echten Uhr.
+          decisionNudgeSummary("Anna", 1, now.toISOString(), now).startsWith("Angestupst von Anna · heute"),
+          decisionNudgeSummary("Anna", 3, now.toISOString(), now).includes("von Anna · 3×"),
+          decisionNudgeSummary(null, 0, now.toISOString(), now).startsWith("Angestupst · heute"),
           decisionNudgeSecondsRemaining(deadline, now.getTime()) === 10,
           decisionNudgeSecondsRemaining(deadline, deadline - 1) === 1,
           decisionNudgeSecondsRemaining(deadline, deadline) === 0,
@@ -180,6 +190,7 @@ export const decisionLifecycleScenario: TestScenario = {
           ctx.trackRecord({ table: "task_decision_responses", id: response.id });
           const withdrawn = await supabase.rpc("withdraw_decision_response", {
             _decision_id: ctx.data.decisionId as string, _participant_id: ctx.data.participantId as string,
+            _tenant_id: ctx.tenantId,
           });
           if (withdrawn.error) return { ok: false, message: describeError(withdrawn.error) };
           const { data: remaining, error: readError } = await supabase.from("task_decision_responses")
@@ -232,7 +243,7 @@ export const decisionLifecycleScenario: TestScenario = {
           .select("ball_owner,next_action,timeline").eq("id", task.data.id).single();
 
         const withdrawal = await supabase.rpc("withdraw_decision_response", {
-          _decision_id: linked.data.id, _participant_id: participant.data.id,
+          _decision_id: linked.data.id, _participant_id: participant.data.id, _tenant_id: ctx.tenantId,
         });
         if (withdrawal.error) return { ok: false, message: describeError(withdrawal.error) };
         const report = withdrawal.data as { status?: string } | null;
@@ -796,6 +807,21 @@ export const decisionLifecycleScenario: TestScenario = {
       },
     },
     {
+      id: "read-access-guards", label: "Lesende Token- und Matrix-Pfade prüfen die zentrale Berechtigung", kind: "workflow",
+      run: async (ctx) => {
+        const { data, error } = await supabase.rpc("decision_read_access_selftest", { p_tenant: ctx.tenantId });
+        if (error) return { ok: false, message: describeError(error) };
+        const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
+        return {
+          ok: report?.ok === true,
+          message: report?.ok === true
+            ? "Antwortseite und Matrix-Status lesen nur nach der zentralen Zugriffsprüfung; ohne Büromitgliedschaft und für Fremde bleiben beide gesperrt, und der Status liefert nur Summen."
+            : (report?.skipped ?? report?.message ?? "Lesepfad-Selbsttest fehlgeschlagen."),
+          details: report?.checks,
+        };
+      },
+    },
+    {
       id: "server-rules", label: "Frist, Statusübergänge und Antwortoptionen prüft die Datenbank", kind: "workflow",
       run: async (ctx) => {
         const { data, error } = await supabase.rpc("decision_server_rules_selftest", { p_tenant: ctx.tenantId });
@@ -836,6 +862,36 @@ export const decisionLifecycleScenario: TestScenario = {
           message: report?.ok === true
             ? "Eine Zusage auf eine Terminanfrage legt genau einen Termin an; eine Brieffreigabe per Token setzt den Brief auf approved und erzeugt genau eine Versandaufgabe – auch bei Wiederholung und Antwortwechsel."
             : (report?.skipped ?? report?.message ?? "Folgeaktions-Selbsttest fehlgeschlagen."),
+          details: report?.checks,
+        };
+      },
+    },
+    {
+      id: "follow-up-retries", label: "Fehlgeschlagene Folgeaktionen werden persistent und idempotent wiederholt", kind: "workflow",
+      run: async (ctx) => {
+        const { data, error } = await supabase.rpc("decision_follow_up_retry_selftest", { p_tenant: ctx.tenantId });
+        if (error) return { ok: false, message: describeError(error) };
+        const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
+        return {
+          ok: report?.ok === true,
+          message: report?.ok === true
+            ? "Ein Fehler bei Brief oder Termin bleibt als Auftrag mit Fehlertext sichtbar, wird mit Backoff wiederholt, erzeugt nach der Behebung genau eine Wirkung und lässt sich nach dem Endstatus „fehlgeschlagen“ manuell neu starten."
+            : (report?.skipped ?? report?.message ?? "Wiederholungs-Selbsttest fehlgeschlagen."),
+          details: report?.checks,
+        };
+      },
+    },
+    {
+      id: "outcome-rules", label: "Beschlussermittlung wertet alle Antwortoptionen und die Regel aus", kind: "workflow",
+      run: async (ctx) => {
+        const { data, error } = await supabase.rpc("decision_outcome_selftest", { p_tenant: ctx.tenantId });
+        if (error) return { ok: false, message: describeError(error) };
+        const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
+        return {
+          ok: report?.ok === true,
+          message: report?.ok === true
+            ? "approve/reject und individuelle Optionen zählen als Zustimmung, Ablehnung oder neutral; Mehrheit, Schwelle, Quorum, Einstimmigkeit und die Auswahl der häufigsten Option liefern das erwartete Ergebnis, und decide_decision speichert es mit den Optionszahlen."
+            : (report?.skipped ?? report?.message ?? "Beschluss-Selbsttest fehlgeschlagen."),
           details: report?.checks,
         };
       },
@@ -895,6 +951,166 @@ export const decisionLifecycleScenario: TestScenario = {
         if (error) return { ok: false, message: error.message };
         const ok = data?.status === "archived" && !!data?.archived_at;
         return { ok, message: ok ? "Entscheidung archiviert." : `Status: ${data?.status}` };
+      },
+    },
+    {
+      id: "search-cursor",
+      label: "Volltextsuche und Cursor-Seiten für offen und archiviert",
+      kind: "workflow",
+      run: async (ctx) => {
+        const marker = `${SELFTEST_MARKER} suchcursor ${ctx.runId}`;
+        const insertDecision = async (suffix: string, description: string) => supabase
+          .from("task_decisions")
+          .insert({
+            title: `${marker} ${suffix}`,
+            description,
+            status: "active",
+            created_by: ctx.userId,
+            tenant_id: ctx.tenantId,
+            visible_to_all: false,
+            priority: 0,
+          })
+          .select("id")
+          .single();
+
+        const firstDecision = await insertDecision("Alpha", `${marker} Beschreibung Alpha`);
+        if (firstDecision.error || !firstDecision.data) {
+          return { ok: false, message: describeError(firstDecision.error) };
+        }
+        ctx.trackRecord({ table: "task_decisions", id: firstDecision.data.id });
+
+        const secondDecision = await insertDecision("Beta", `${marker} Beschreibung Beta`);
+        if (secondDecision.error || !secondDecision.data) {
+          return { ok: false, message: describeError(secondDecision.error) };
+        }
+        ctx.trackRecord({ table: "task_decisions", id: secondDecision.data.id });
+
+        const firstPage = await supabase.rpc("get_decision_page", {
+          p_tenant_id: ctx.tenantId,
+          p_bucket: "open",
+          p_search: marker,
+          p_limit: 1,
+        });
+        if (firstPage.error) return { ok: false, message: describeError(firstPage.error) };
+        const pageOne = firstPage.data as { items?: Array<{ id: string }>; next_cursor?: string | null; has_more?: boolean };
+        const firstIds = pageOne.items?.map((item) => item.id) ?? [];
+        if (firstIds.length !== 1 || !pageOne.next_cursor || pageOne.has_more !== true) {
+          return { ok: false, message: "Die erste Suchseite lieferte nicht genau einen Treffer mit Folgecursor.", details: pageOne };
+        }
+
+        const secondPage = await supabase.rpc("get_decision_page", {
+          p_tenant_id: ctx.tenantId,
+          p_bucket: "open",
+          p_search: marker,
+          p_cursor: pageOne.next_cursor,
+          p_limit: 1,
+        });
+        if (secondPage.error) return { ok: false, message: describeError(secondPage.error) };
+        const pageTwo = secondPage.data as { items?: Array<{ id: string }>; next_cursor?: string | null; has_more?: boolean };
+        const secondIds = pageTwo.items?.map((item) => item.id) ?? [];
+        const bothSeen = new Set([...firstIds, ...secondIds]);
+        if (
+          secondIds.length !== 1
+          || bothSeen.size !== 2
+          || pageTwo.has_more === true
+          || pageTwo.next_cursor
+        ) {
+          return { ok: false, message: "Die zweite Suchseite war nicht überschneidungsfrei oder meldete fälschlich weitere Treffer.", details: pageTwo };
+        }
+
+        const archiveFirst = await supabase.rpc("set_decision_status", {
+          _decision_id: firstDecision.data.id,
+          _status: "archived",
+          _tenant_id: ctx.tenantId,
+        });
+        if (archiveFirst.error) return { ok: false, message: describeError(archiveFirst.error) };
+
+        const archivedPage = await supabase.rpc("get_decision_page", {
+          p_tenant_id: ctx.tenantId,
+          p_bucket: "archived",
+          p_search: marker,
+          p_limit: 10,
+        });
+        const openPage = await supabase.rpc("get_decision_page", {
+          p_tenant_id: ctx.tenantId,
+          p_bucket: "open",
+          p_search: marker,
+          p_limit: 10,
+        });
+        if (archivedPage.error) return { ok: false, message: describeError(archivedPage.error) };
+        if (openPage.error) return { ok: false, message: describeError(openPage.error) };
+        const archivedIds = ((archivedPage.data as { items?: Array<{ id: string }> })?.items ?? []).map((item) => item.id);
+        const openIds = ((openPage.data as { items?: Array<{ id: string }> })?.items ?? []).map((item) => item.id);
+
+        const guards = await supabase.rpc("decision_search_cursor_selftest", { p_tenant: ctx.tenantId });
+        if (guards.error) return { ok: false, message: describeError(guards.error) };
+        const guardResult = guards.data as {
+          invalid_bucket_rejected?: boolean;
+          invalid_cursor_rejected?: boolean;
+          foreign_tenant_rejected?: boolean;
+        };
+        const checks = {
+          archivedOnly: archivedIds.length === 1 && archivedIds[0] === firstDecision.data.id,
+          openWithoutArchived: openIds.length === 1 && openIds[0] === secondDecision.data.id,
+          invalidBucketRejected: guardResult.invalid_bucket_rejected === true,
+          invalidCursorRejected: guardResult.invalid_cursor_rejected === true,
+          foreignTenantRejected: guardResult.foreign_tenant_rejected === true,
+        };
+        const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        return {
+          ok: failed.length === 0,
+          message: failed.length === 0
+            ? "Volltextsuche, getrennte Open-/Archiv-Seiten, Cursor-Fortsetzung und Cursor-Grenzen bestanden."
+            : `Fehlgeschlagen: ${failed.join(", ")}`,
+          details: { checks, pageOne, pageTwo, archivedIds, openIds },
+        };
+      },
+    },
+    {
+      id: "archive-retention-audit",
+      label: "Löschsperren, Aufbewahrung und Audit für Entscheidungen",
+      kind: "workflow",
+      run: async (ctx) => {
+        const { data, error } = await supabase.rpc("decision_archive_retention_selftest", {
+          p_tenant: ctx.tenantId,
+        });
+        if (error) return { ok: false, message: describeError(error) };
+        const result = data as {
+          archived_audit?: boolean;
+          delete_audit?: boolean;
+          retention_audit?: boolean;
+          comment_delete_blocked?: boolean;
+          vote_delete_blocked?: boolean;
+          empty_archived_deleted?: boolean;
+          draft_discarded?: boolean;
+          draft_delete_audited?: boolean;
+          auto_archive_off_respected?: boolean;
+          auto_archive_on_still_works?: boolean;
+          retention_deleted?: boolean;
+          retention_purge_count?: number;
+        };
+        const checks = {
+          archivedAudit: result.archived_audit === true,
+          deleteAudit: result.delete_audit === true,
+          retentionAudit: result.retention_audit === true,
+          commentBlocked: result.comment_delete_blocked === true,
+          voteBlocked: result.vote_delete_blocked === true,
+          emptyDeleted: result.empty_archived_deleted === true,
+          draftDiscarded: result.draft_discarded === true,
+          draftAudited: result.draft_delete_audited === true,
+          autoArchiveOffRespected: result.auto_archive_off_respected === true,
+          autoArchiveOnWorks: result.auto_archive_on_still_works === true,
+          retentionDeleted: result.retention_deleted === true,
+          retentionCount: result.retention_purge_count === 1,
+        };
+        const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        return {
+          ok: failed.length === 0,
+          message: failed.length === 0
+            ? "Löschsperren, Aufbewahrungslöschung, Audit und die Archiv-Einstellung bestanden."
+            : `Fehlgeschlagen: ${failed.join(", ")}`,
+          details: { checks, result },
+        };
       },
     },
     {

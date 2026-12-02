@@ -9,7 +9,7 @@
       "id": "knowledge.ask",
       "subarea": "Fragen",
       "name": "Wissensfrage stellen",
-      "description": "Erstellt eine Frage mit Titel, Kontext, Frist, Zuständigkeit, Tags und optionalen Anhängen.",
+      "description": "Erstellt eine Frage mit Titel, Kontext, Frist, Zuständigkeit, Tags und optionalen Anhängen. In der Gesetzesdetailansicht wird die Frage zusammen mit Gesetz, optionaler Norm und Rechtsstand atomar angelegt.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -18,11 +18,15 @@
       "evidence": [
         "src/features/knowledge/components/AskQuestionDialog.tsx",
         "src/features/knowledge/components/KnowledgeBaseView.tsx",
+        "src/features/knowledge/components/AskQuestionDialog.test.tsx",
+        "src/features/knowledge/laws/components/LawDetail.tsx",
+        "supabase/migrations/20261202400000_law_detail_actions.sql",
         "src/features/selftest/scenarios/knowledge-lifecycle.ts"
       ],
       "routes": [
         "/knowledge",
-        "/wissen"
+        "/wissen",
+        "/wissen/gesetze/:lawId"
       ],
       "components": [
         "src/features/knowledge/components/KnowledgeBaseView.tsx",
@@ -34,6 +38,7 @@
       ],
       "rpcs": [
         "knowledge_qa_create_question",
+        "knowledge_qa_create_question_with_law",
         "knowledge_qa_list"
       ],
       "tables": [
@@ -48,8 +53,12 @@
         "mitarbeiter",
         "praktikant"
       ],
+      "unitTests": [
+        "src/features/knowledge/components/AskQuestionDialog.test.tsx"
+      ],
       "scenarios": [
-        "knowledge-lifecycle"
+        "knowledge-lifecycle",
+        "laws-links"
       ],
       "docs": [
         "docs/knowledge-global-question.md"
@@ -636,6 +645,195 @@
         "bueroleitung",
         "admin",
         "mitarbeiter"
+      ]
+    },
+    {
+      "id": "knowledge.laws-catalog",
+      "subarea": "Gesetzeskatalog",
+      "name": "Gesetzeskatalog und Rechtsgrundlagen",
+      "description": "Mandantenbezogener Katalog von Gesetzen und Rechtsgrundlagen mit serverseitig geprüfter Anlage, Änderung, Archivierung und Wiederherstellung. Im Wissensmodul als Reiter „Gesetze“ mit Suche, Archivfilter, sichtbaren Wissens- und Offen-Zählern sowie Pflegeaktionen sichtbar. Jedes Gesetz hat eine direkt verlinkbare Detailansicht mit Kopfdaten, amtlichem Link, Kennzahlen, Norm- und Statusfiltern sowie den zugeordneten sichtbaren Wissenseinträgen; Fragen und Antworten bleiben ausschließlich in knowledge_questions.",
+      "category": "fachlich",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "ui",
+      "coverage": "selftest",
+      "testResult": "nicht-ausgefuehrt",
+      "routes": [
+        "/wissen",
+        "/wissen/gesetze/:lawId"
+      ],
+      "evidence": [
+        "supabase/migrations/20261202360000_laws_catalog.sql",
+        "supabase/migrations/20261202380000_laws_read_api.sql",
+        "supabase/migrations/20261202390000_law_detail.sql",
+        "supabase/migrations/20261202400000_law_detail_actions.sql",
+        "supabase/migrations/20261202410000_legislative_memory_selftest.sql",
+        "src/features/knowledge/laws/hooks.ts",
+        "src/features/knowledge/laws/logic.ts",
+        "src/features/knowledge/laws/types.ts",
+        "src/features/knowledge/laws/components/LawCatalog.tsx",
+        "src/features/knowledge/laws/components/LawDetail.tsx",
+        "src/features/knowledge/laws/components/LawDetail.module.css",
+        "src/features/knowledge/laws/components/LawEditDialog.tsx",
+        "src/features/knowledge/laws/components/LawCatalog.module.css",
+        "src/features/knowledge/laws/components/LawDetail.test.tsx",
+        "src/features/knowledge/laws/components/LawEditDialog.test.tsx",
+        "src/features/knowledge/laws/components/LawCatalog.test.tsx",
+        "src/features/knowledge/components/KnowledgeWorkspace.tsx",
+        "src/router/routes.tsx",
+        "src/features/selftest/scenarios/laws-catalog.ts",
+        "src/features/selftest/scenarios/laws-links.ts",
+        "src/features/selftest/scenarios/legislative-memory.ts",
+        "src/features/selftest/scenarios/legislative-memory.test.ts",
+        "scripts/test-knowledge-law-links.mjs",
+        "src/integrations/supabase/types.ts"
+      ],
+      "rpcs": [
+        "laws_list",
+        "laws_create",
+        "laws_update",
+        "laws_archive",
+        "laws_restore",
+        "laws_selftest",
+        "law_knowledge_list",
+        "knowledge_qa_create_question_with_law",
+        "knowledge_law_link_assign_many",
+        "knowledge_law_detail_actions_selftest",
+        "legislative_memory_selftest"
+      ],
+      "tables": [
+        "laws",
+        "knowledge_law_links",
+        "knowledge_questions"
+      ],
+      "components": [
+        "src/features/knowledge/laws/components/LawCatalog.tsx",
+        "src/features/knowledge/laws/components/LawDetail.tsx",
+        "src/features/knowledge/laws/components/LawEditDialog.tsx",
+        "src/features/knowledge/laws/components/LawKnowledgeAssignDialog.tsx"
+      ],
+      "hooks": [
+        "src/features/knowledge/laws/hooks.ts"
+      ],
+      "unitTests": [
+        "src/features/knowledge/laws/logic.test.ts",
+        "src/features/knowledge/laws/hooks.test.tsx",
+        "src/features/knowledge/laws/components/LawDetail.test.tsx",
+        "src/features/knowledge/laws/components/LawEditDialog.test.tsx",
+        "src/features/knowledge/laws/components/LawCatalog.test.tsx",
+        "src/features/knowledge/laws/components/LawKnowledgeAssignDialog.test.tsx",
+        "src/features/selftest/scenarios/legislative-memory.test.ts"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter",
+        "praktikant"
+      ],
+      "scenarios": [
+        "laws-catalog",
+        "legislative-memory"
+      ],
+      "docs": [
+        "docs/legislative-memory.md"
+      ],
+      "limitations": [
+        "Die Oberfläche bietet keinen Hard-Delete; Archivieren blendet den Eintrag aus und erhält alle bestehenden Wissensverknüpfungen. Zuordnungen zu Wissenseinträgen sind im separaten Eintrag knowledge.law-links erfasst.",
+        "Die Detailansicht erlaubt für aktive Gesetze das atomare Anlegen einer offenen Wissensfrage und die Sammelzuordnung bestehender beantworteter Einträge; Antworten selbst werden nicht in der Gesetzesakte erstellt.",
+        "Die Kennzahl „Aktuell geprüft“ bewertet die fachliche Prüfung der Wissensantwort. Ein hinterlegter Rechtsstand ist keine Bestätigung, dass der Gesetzestext aktuell oder verifiziert ist.",
+        "Es werden keine vollständigen Gesetzestexte, PARLIS-Verknüpfungen oder KI-Auswertungen angezeigt; der amtliche Link verlässt die Anwendung.",
+        "Die Geltungsbereiche im Dialog sind Baden-Württemberg, Bund, Europäische Union und Sonstige; bestehende kommunale Einträge bleiben mit ihrer bisherigen Auswahl bearbeitbar.",
+        "Direkte Tabellenschreibzugriffe sind gesperrt; Pflege ausschließlich über die RPCs."
+      ]
+    },
+    {
+      "id": "knowledge.law-links",
+      "subarea": "Gesetzeskatalog",
+      "name": "Zuordnung von Wissenseinträgen zu Gesetzen und Normen",
+      "description": "Mandantenbezogene Junction zwischen bestehenden Wissensfragen und dem Gesetzeskatalog. Sie speichert nur Verweise, optionale Normangaben und den Rechtsstand; Fragen und Antworten bleiben ausschließlich in knowledge_questions. Die Gesetzesdetailansicht zeigt alle Bezüge und bietet für knowledge.write eine atomare neue Wissensfrage, eine durchsuchbare Sammelzuordnung bestehender beantworteter Einträge sowie Bearbeitung und Entfernung. Identische Norm-/Rechtsstand-Kombinationen werden serverseitig übersprungen; die Frontend-Datenschicht liest begrenzte, RLS-gefilterte Wissenslisten samt Normverweisen und distinct Zählern.",
+      "category": "fachlich",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "ui",
+      "coverage": "selftest",
+      "testResult": "nicht-ausgefuehrt",
+      "evidence": [
+        "supabase/migrations/20261202370000_knowledge_law_links.sql",
+        "supabase/migrations/20261202380000_laws_read_api.sql",
+        "supabase/migrations/20261202390000_law_detail.sql",
+        "supabase/migrations/20261202400000_law_detail_actions.sql",
+        "supabase/migrations/20261202410000_legislative_memory_selftest.sql",
+        "src/features/knowledge/laws/hooks.ts",
+        "src/features/knowledge/laws/types.ts",
+        "src/features/knowledge/laws/components/LawCatalog.tsx",
+        "src/features/knowledge/components/KnowledgeLawLinksPanel.tsx",
+        "src/features/knowledge/components/KnowledgeLawLinkDialog.tsx",
+        "src/features/knowledge/components/KnowledgeQuestionCard.tsx",
+        "src/features/knowledge/components/presentation.ts",
+        "src/features/knowledge/components/KnowledgeLawLinksPanel.test.tsx",
+        "src/features/knowledge/laws/components/LawDetail.tsx",
+        "src/features/knowledge/laws/components/LawDetail.test.tsx",
+        "src/features/knowledge/laws/components/LawKnowledgeAssignDialog.tsx",
+        "src/features/knowledge/laws/components/LawKnowledgeAssignDialog.test.tsx",
+        "src/features/knowledge/components/AskQuestionDialog.test.tsx",
+        "src/features/selftest/scenarios/laws-links.ts",
+        "src/features/selftest/scenarios/legislative-memory.ts",
+        "src/features/selftest/scenarios/legislative-memory.test.ts",
+        "scripts/test-knowledge-law-links.mjs",
+        "src/integrations/supabase/types.ts"
+      ],
+      "rpcs": [
+        "knowledge_law_link_create",
+        "knowledge_law_link_update",
+        "knowledge_law_link_remove",
+        "knowledge_law_link_assign_many",
+        "knowledge_qa_create_question_with_law",
+        "knowledge_law_links_selftest",
+        "knowledge_law_detail_actions_selftest",
+        "legislative_memory_selftest",
+        "law_knowledge_list"
+      ],
+      "tables": [
+        "knowledge_law_links",
+        "knowledge_questions",
+        "knowledge_question_events",
+        "laws"
+      ],
+      "components": [
+        "src/features/knowledge/components/KnowledgeLawLinksPanel.tsx",
+        "src/features/knowledge/components/KnowledgeLawLinkDialog.tsx",
+        "src/features/knowledge/laws/components/LawDetail.tsx",
+        "src/features/knowledge/laws/components/LawKnowledgeAssignDialog.tsx"
+      ],
+      "hooks": [
+        "src/features/knowledge/laws/hooks.ts"
+      ],
+      "unitTests": [
+        "src/features/knowledge/laws/logic.test.ts",
+        "src/features/knowledge/laws/hooks.test.tsx",
+        "src/features/knowledge/components/KnowledgeLawLinksPanel.test.tsx",
+        "src/features/knowledge/laws/components/LawDetail.test.tsx",
+        "src/features/knowledge/laws/components/LawKnowledgeAssignDialog.test.tsx",
+        "src/features/knowledge/components/AskQuestionDialog.test.tsx",
+        "src/features/selftest/scenarios/legislative-memory.test.ts"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter",
+        "praktikant"
+      ],
+      "scenarios": [
+        "laws-links",
+        "legislative-memory"
+      ],
+      "docs": [
+        "docs/legislative-memory.md"
+      ],
+      "limitations": [
+        "Ein Wissenseintrag kann bis zu 100 Gesetzesbezüge anzeigen; die Liste ist entsprechend begrenzt.",
+        "Die Sammelzuordnung verarbeitet höchstens 50 bestehende, beantwortete Wissenseinträge pro Aufruf; offene Fragen werden dabei übersprungen.",
+        "Die neue Wissensfrage wird als offene Frage mit Gesetzesbezug angelegt; eine Antwort entsteht weiterhin ausschließlich über die bestehende Wissenslogik.",
+        "Das Zusammenführen von Fragen verschiebt bestehende Zuordnungen in diesem Auftrag nicht.",
+        "Archivierte Gesetze bleiben an bestehenden Zuordnungen lesbar, können aber nicht neu zugeordnet werden."
       ]
     }
   ]

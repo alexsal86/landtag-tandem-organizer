@@ -2,13 +2,13 @@
 
 _Auto-generiert mit `npm run update:feature-catalog` aus den Fremdschlüsseln in `src/integrations/supabase/types.ts`. Nicht von Hand bearbeiten._
 
-379 Tabellen, 530 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
+382 Tabellen, 536 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
 
 ## Zentrale Tabellen
 
 Tabellen mit mindestens drei eingehenden Verweisen.
 
-### `tenants` — 158 eingehende Verweise
+### `tenants` — 160 eingehende Verweise
 
 | Von | Spalte |
 |---|---|
@@ -87,9 +87,11 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `habits` | `tenant_id` |
 | `knowledge_document_versions` | `tenant_id` |
 | `knowledge_documents` | `tenant_id` |
+| `knowledge_law_links` | `tenant_id` |
 | `knowledge_question_topics` | `tenant_id` |
 | `knowledge_questions` | `tenant_id` |
 | `knowledge_tags` | `tenant_id` |
+| `laws` | `tenant_id` |
 | `letter_occasions` | `tenant_id` |
 | `letter_template_settings` | `tenant_id` |
 | `login_customization` | `tenant_id` |
@@ -222,6 +224,28 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `topic_backlog` | `created_by` |
 | `topic_backlog` | `owner_id` |
 
+### `task_decisions` — 17 eingehende Verweise
+
+| Von | Spalte |
+|---|---|
+| `dashboard_decision_nudges` | `decision_id` |
+| `decision_deadline_reminders` | `decision_id` |
+| `decision_follow_up_effects` | `decision_id` |
+| `decision_follow_up_jobs` | `decision_id` |
+| `decision_invitation_dispatches` | `decision_id` |
+| `decision_matrix_messages` | `decision_id` |
+| `decision_notification_email_dispatches` | `decision_id` |
+| `decision_notification_trigger_errors` | `decision_id` |
+| `quick_notes` | `decision_id` |
+| `routine_package_steps` | `approval_id` |
+| `task_decision_attachments` | `decision_id` |
+| `task_decision_comments` | `decision_id` |
+| `task_decision_participants` | `decision_id` |
+| `task_decision_response_history` | `decision_id` |
+| `task_decision_responses` | `decision_id` |
+| `task_decision_topics` | `decision_id` |
+| `task_decision_vote_effects` | `decision_id` |
+
 ### `case_files` — 16 eingehende Verweise
 
 | Von | Spalte |
@@ -242,27 +266,6 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `case_items` | `case_file_id` |
 | `knowledge_question_sources` | `case_id` |
 | `task_decisions` | `case_file_id` |
-
-### `task_decisions` — 16 eingehende Verweise
-
-| Von | Spalte |
-|---|---|
-| `dashboard_decision_nudges` | `decision_id` |
-| `decision_deadline_reminders` | `decision_id` |
-| `decision_follow_up_effects` | `decision_id` |
-| `decision_invitation_dispatches` | `decision_id` |
-| `decision_matrix_messages` | `decision_id` |
-| `decision_notification_email_dispatches` | `decision_id` |
-| `decision_notification_trigger_errors` | `decision_id` |
-| `quick_notes` | `decision_id` |
-| `routine_package_steps` | `approval_id` |
-| `task_decision_attachments` | `decision_id` |
-| `task_decision_comments` | `decision_id` |
-| `task_decision_participants` | `decision_id` |
-| `task_decision_response_history` | `decision_id` |
-| `task_decision_responses` | `decision_id` |
-| `task_decision_topics` | `decision_id` |
-| `task_decision_vote_effects` | `decision_id` |
 
 ### `tasks` — 16 eingehende Verweise
 
@@ -356,6 +359,21 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `task_decisions` | `meeting_id` |
 | `tasks` | `meeting_id` |
 
+### `knowledge_questions` — 10 eingehende Verweise
+
+| Von | Spalte |
+|---|---|
+| `knowledge_law_links` | `tenant_id`, `question_id` |
+| `knowledge_question_attachments` | `tenant_id`, `question_id` |
+| `knowledge_question_comments` | `tenant_id`, `question_id` |
+| `knowledge_question_events` | `tenant_id`, `question_id` |
+| `knowledge_question_followers` | `tenant_id`, `question_id` |
+| `knowledge_question_outdated_reports` | `tenant_id`, `question_id` |
+| `knowledge_question_sources` | `tenant_id`, `question_id` |
+| `knowledge_question_tags` | `tenant_id`, `question_id` |
+| `knowledge_question_topics` | `tenant_id`, `question_id` |
+| `knowledge_questions` | `tenant_id`, `merged_into` |
+
 ### `case_items` — 9 eingehende Verweise
 
 | Von | Spalte |
@@ -399,20 +417,6 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `knowledge_questions` | `tenant_id`, `merged_into` |
 
 ### `knowledge_question_summaries` — 9 eingehende Verweise
-
-| Von | Spalte |
-|---|---|
-| `knowledge_question_attachments` | `tenant_id`, `question_id` |
-| `knowledge_question_comments` | `tenant_id`, `question_id` |
-| `knowledge_question_events` | `tenant_id`, `question_id` |
-| `knowledge_question_followers` | `tenant_id`, `question_id` |
-| `knowledge_question_outdated_reports` | `tenant_id`, `question_id` |
-| `knowledge_question_sources` | `tenant_id`, `question_id` |
-| `knowledge_question_tags` | `tenant_id`, `question_id` |
-| `knowledge_question_topics` | `tenant_id`, `question_id` |
-| `knowledge_questions` | `tenant_id`, `merged_into` |
-
-### `knowledge_questions` — 9 eingehende Verweise
 
 | Von | Spalte |
 |---|---|
@@ -496,6 +500,16 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `election_history_mandates` | `subsequent_faction` |
 | `election_history_state_lists` | `party` |
 
+### `task_decision_responses` — 5 eingehende Verweise
+
+| Von | Spalte |
+|---|---|
+| `decision_follow_up_effects` | `response_id` |
+| `decision_follow_up_jobs` | `response_id` |
+| `task_decision_response_history` | `response_id` |
+| `task_decision_responses` | `parent_response_id` |
+| `task_decision_vote_effects` | `response_id` |
+
 ### `automation_rules` — 4 eingehende Verweise
 
 | Von | Spalte |
@@ -576,15 +590,6 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `decision_matrix_messages` | `participant_id` |
 | `task_decision_response_history` | `participant_id` |
 | `task_decision_responses` | `participant_id` |
-
-### `task_decision_responses` — 4 eingehende Verweise
-
-| Von | Spalte |
-|---|---|
-| `decision_follow_up_effects` | `response_id` |
-| `task_decision_response_history` | `response_id` |
-| `task_decision_responses` | `parent_response_id` |
-| `task_decision_vote_effects` | `response_id` |
 
 ### `election_history_mandates` — 3 eingehende Verweise
 
@@ -787,6 +792,8 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `decision_deadline_reminders` | `tenant_id` | `tenants` |
 | `decision_follow_up_effects` | `response_id` | `task_decision_responses` |
 | `decision_follow_up_effects` | `decision_id` | `task_decisions` |
+| `decision_follow_up_jobs` | `response_id` | `task_decision_responses` |
+| `decision_follow_up_jobs` | `decision_id` | `task_decisions` |
 | `decision_invitation_dispatches` | `participant_id` | `task_decision_participants` |
 | `decision_invitation_dispatches` | `decision_id` | `task_decisions` |
 | `decision_invitation_dispatches` | `tenant_id` | `tenants` |
@@ -940,6 +947,9 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `knowledge_document_versions` | `document_id` | `knowledge_documents` |
 | `knowledge_document_versions` | `tenant_id` | `tenants` |
 | `knowledge_documents` | `tenant_id` | `tenants` |
+| `knowledge_law_links` | `tenant_id`, `question_id` | `knowledge_questions` |
+| `knowledge_law_links` | `tenant_id`, `law_id` | `laws` |
+| `knowledge_law_links` | `tenant_id` | `tenants` |
 | `knowledge_question_attachments` | `tenant_id`, `question_id` | `knowledge_question_cards` |
 | `knowledge_question_attachments` | `tenant_id`, `question_id` | `knowledge_question_summaries` |
 | `knowledge_question_attachments` | `tenant_id`, `question_id` | `knowledge_questions` |
@@ -974,6 +984,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `knowledge_questions` | `tenant_id`, `merged_into` | `knowledge_questions` |
 | `knowledge_questions` | `tenant_id` | `tenants` |
 | `knowledge_tags` | `tenant_id` | `tenants` |
+| `laws` | `tenant_id` | `tenants` |
 | `leave_return_tasks` | `task_id` | `tasks` |
 | `letter_collaborators` | `letter_id` | `letters` |
 | `letter_comments` | `parent_comment_id` | `letter_comments` |

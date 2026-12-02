@@ -8,24 +8,24 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 
 | Kennzahl | Wert |
 |---|---:|
-| Erfasste Funktionen | 305 |
+| Erfasste Funktionen | 312 |
 | Funktionsbereiche | 16 |
-| Unterbereiche | 122 |
-| Implementiert | 298 |
+| Unterbereiche | 125 |
+| Implementiert | 305 |
 | Teilweise implementiert | 2 |
 | Deaktiviert | 0 |
 | Potenziell verwaist | 0 |
-| Prüfkandidaten (offene Punkte) | 59 |
-| Funktionen mit Selbsttest | 175 |
-| Funktionen mit Unit-Test | 92 |
-| Funktionen mit Integrationstest | 7 |
+| Prüfkandidaten (offene Punkte) | 58 |
+| Funktionen mit Selbsttest | 184 |
+| Funktionen mit Unit-Test | 95 |
+| Funktionen mit Integrationstest | 11 |
 | Funktionen mit Browser-Test | 4 |
 | Funktionen mit Security-Test | 1 |
-| Funktionen ohne zugeordneten Test | 84 |
+| Funktionen ohne zugeordneten Test | 82 |
 | Funktionen ohne Dokumentationsverweis | 179 |
-| Funktionen mit bekannten Einschränkungen | 127 |
+| Funktionen mit bekannten Einschränkungen | 135 |
 | Nicht nachweisbar eingebundene Funktionen | 1 |
-| Technische Zuordnungen | 1777 |
+| Technische Zuordnungen | 1884 |
 
 ## Funktionsbereiche
 
@@ -35,26 +35,26 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | [Aufgaben & Stafette](./aufgaben.md) | 13 | 21 | 20 | 3 | 12 |
 | [Automatisierung & Workflows](./automation.md) | 8 | 15 | 15 | 9 | 8 |
 | [Dokumente, Briefe & Annotationen](./dokumente.md) | 3 | 18 | 18 | 2 | 14 |
-| [Entscheidungen](./entscheidungen.md) | 15 | 31 | 31 | 3 | 6 |
+| [Entscheidungen](./entscheidungen.md) | 17 | 35 | 35 | 1 | 5 |
 | [Externe Schnittstellen](./schnittstellen.md) | 7 | 10 | 10 | 6 | 5 |
 | [Jour fixe, Dossiers & Themen](./organisation.md) | 5 | 19 | 18 | 10 | 16 |
 | [Kontakte & Netzwerk](./kontakte.md) | 10 | 16 | 16 | 0 | 12 |
 | [Meine Arbeit & Benachrichtigungen](./arbeitsbereich.md) | 9 | 21 | 19 | 4 | 11 |
 | [Mitarbeit, Personal & Zeit](./mitarbeit.md) | 5 | 20 | 20 | 2 | 14 |
 | [Redaktion, News & Chat](./kommunikation.md) | 5 | 14 | 14 | 10 | 9 |
-| [Termine, Anfragen & Briefings](./termine.md) | 8 | 20 | 20 | 4 | 14 |
+| [Termine, Anfragen & Briefings](./termine.md) | 8 | 21 | 21 | 4 | 15 |
 | [Veranstaltungen & Umfragen](./veranstaltungen.md) | 3 | 9 | 8 | 2 | 6 |
 | [Vorgänge & Fallakten](./vorgaenge.md) | 7 | 23 | 22 | 2 | 14 |
 | [Wahlanalyse & Wahlhistorie](./wahl.md) | 4 | 23 | 23 | 12 | 15 |
-| [Wissensbereich](./wissen.md) | 8 | 16 | 16 | 5 | 11 |
+| [Wissensbereich](./wissen.md) | 9 | 18 | 18 | 5 | 11 |
 
 ## Kategorien
 
 | Kategorie | Funktionen |
 |---|---:|
-| fachlich | 206 |
+| fachlich | 212 |
 | administrativ | 28 |
-| automatisiert | 21 |
+| automatisiert | 22 |
 | integration | 27 |
 | sicherheit | 18 |
 | technisch | 5 |
@@ -63,7 +63,7 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 
 | Status | Funktionen |
 |---|---:|
-| implementiert | 298 |
+| implementiert | 305 |
 | teilweise | 2 |
 | deaktiviert | 0 |
 | verwaist | 0 |
@@ -75,9 +75,9 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 
 | Einbindung | Funktionen |
 |---|---:|
-| UI | 155 |
-| systemseitig | 39 |
-| rollenabhängig | 105 |
+| UI | 160 |
+| systemseitig | 40 |
+| rollenabhängig | 106 |
 | Feature Flag | 1 |
 | ohne Einbindung | 1 |
 | ungeprüft | 0 |
@@ -87,13 +87,13 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 
 | Abdeckung | Funktionen |
 |---|---:|
-| Selbsttest | 150 |
+| Selbsttest | 159 |
 | Unit-Test | 48 |
 | Integrationstest | 5 |
 | Browser-Test | 0 |
 | Security-Test | 1 |
 | teilweise | 17 |
-| kein Test | 84 |
+| kein Test | 82 |
 | ungeprüft | 0 |
 
 ## Konsistenz

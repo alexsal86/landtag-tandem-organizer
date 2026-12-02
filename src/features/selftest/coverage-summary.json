@@ -2,12 +2,12 @@
   "schemaVersion": 2,
   "source": "src/integrations/supabase/types.ts",
   "counts": {
-    "total": 373,
-    "scenario": 119,
-    "deferred": 112,
-    "excluded": 137,
-    "missing": 5,
-    "exceptions": 249
+    "total": 382,
+    "scenario": 125,
+    "deferred": 115,
+    "excluded": 142,
+    "missing": 0,
+    "exceptions": 257
   },
   "exceptionGroups": [
     {
@@ -16,6 +16,14 @@
       "expiresOn": "2027-06-30",
       "tables": [
         "matrix_credentials"
+      ]
+    },
+    {
+      "kind": "excluded",
+      "reason": "Persönlicher Entwurfsstand einer Person; geprüft wird der abgeschlossene Fachdatensatz, nicht der nur für die verfassende Person sichtbare Zwischenstand.",
+      "expiresOn": "2027-06-30",
+      "tables": [
+        "appointment_feedback_drafts"
       ]
     },
     {
@@ -31,6 +39,7 @@
         "decision_deadline_reminders",
         "decision_notification_preferences",
         "decision_notification_trigger_errors",
+        "deputy_dashboard_item_nudges",
         "edge_function_cache",
         "egress_anomalies",
         "egress_metrics",
@@ -38,8 +47,7 @@
         "matrix_widget_callback_requests",
         "matrix_widget_improvement_triggers",
         "matrix_widget_message_feedback",
-        "mobile_push_tokens",
-        "push_subscriptions",
+        "matrix_revocation_outbox",
         "quick_note_topic_mention_deliveries",
         "quick_note_write_receipts",
         "rls_policy_snapshot_20261124",
@@ -58,6 +66,7 @@
         "app_settings",
         "appointment_categories",
         "appointment_feedback_settings",
+        "appointment_focus_templates",
         "appointment_locations",
         "appointment_statuses",
         "calendar_sync_settings",
@@ -68,7 +77,6 @@
         "celebration_animations",
         "celebration_settings",
         "dashboard_layouts",
-        "decision_archive_settings",
         "decision_email_templates",
         "default_appointment_guests",
         "document_categories",
@@ -117,7 +125,6 @@
       "reason": "Audit-, Verlaufs- oder Versionsprotokoll; wird von Datenbankfunktionen geschrieben und im Szenario der auslösenden Funktion mitgeprüft.",
       "expiresOn": "2027-06-30",
       "tables": [
-        "audit_log_entries",
         "automation_rate_limits",
         "automation_rule_run_steps",
         "automation_rule_runs",
@@ -132,6 +139,7 @@
         "knowledge_document_versions",
         "letter_workflow_history",
         "matrix_bot_logs",
+        "ministry_history_changes",
         "news_article_states",
         "news_articles",
         "poll_versions",
@@ -140,7 +148,6 @@
         "search_analytics",
         "time_entry_corrections",
         "time_entry_history",
-        "user_sessions",
         "vacation_history",
         "widget_rate_limits"
       ]
@@ -173,6 +180,7 @@
         "knowledge_document_collaborators",
         "knowledge_document_permissions",
         "knowledge_document_topics",
+        "leave_return_tasks",
         "message_confirmations",
         "message_recipients",
         "planning_item_comments",
@@ -327,6 +335,16 @@
         "time_entries",
         "todos",
         "vacation_checklist_responses"
+      ]
+    },
+    {
+      "kind": "deferred",
+      "reason": "Ministerien-Historie: Der Selbsttest prüft Regeln und Lesezugriffe; Stammdaten und Verknüpfungen pflegt ausschließlich die Administration, ein schreibender Selbsttest würde echte Bestandsdaten verändern.",
+      "expiresOn": "2027-06-30",
+      "tables": [
+        "ministry_history_entries",
+        "ministry_history_lines",
+        "ministry_history_links"
       ]
     },
     {
@@ -1118,6 +1136,8 @@
       "title": "Entscheidungs-Lifecycle (active → open → archived)",
       "touches": [
         "task_decisions",
+        "decision_archive_settings",
+        "audit_log_entries",
         "task_decision_participants",
         "task_decision_responses",
         "task_decision_response_history",
@@ -1127,6 +1147,8 @@
         "task_decision_comments",
         "task_decision_comment_reactions",
         "dashboard_decision_nudges",
+        "decision_follow_up_effects",
+        "decision_follow_up_jobs",
         "notifications",
         "decision_invitation_dispatches",
         "decision_notification_email_dispatches"
@@ -1148,6 +1170,24 @@
             "response_deadline",
             "archived_at",
             "archived_by"
+          ]
+        },
+        {
+          "table": "decision_archive_settings",
+          "columns": [
+            "user_id",
+            "tenant_id",
+            "auto_archive_on_completion",
+            "auto_delete_after_days"
+          ]
+        },
+        {
+          "table": "audit_log_entries",
+          "columns": [
+            "tenant_id",
+            "user_id",
+            "action",
+            "payload"
           ]
         },
         {
@@ -1227,6 +1267,14 @@
             "tenant_id",
             "nudged_by",
             "note"
+          ]
+        },
+        {
+          "table": "decision_follow_up_jobs",
+          "columns": [
+            "decision_id",
+            "kind",
+            "status"
           ]
         },
         {
@@ -1551,6 +1599,175 @@
       "registered": true
     },
     {
+      "id": "laws-catalog",
+      "title": "Gesetzeskatalog",
+      "touches": [
+        "laws"
+      ],
+      "features": [
+        "knowledge",
+        "legislation",
+        "permissions"
+      ],
+      "writes": [
+        {
+          "table": "laws",
+          "columns": [
+            "tenant_id",
+            "title",
+            "short_title",
+            "jurisdiction",
+            "official_url",
+            "description",
+            "created_by",
+            "updated_by",
+            "created_at",
+            "updated_at",
+            "archived_at",
+            "archived_by",
+            "revision"
+          ]
+        }
+      ],
+      "registered": true
+    },
+    {
+      "id": "laws-links",
+      "title": "Gesetzeszuordnungen",
+      "touches": [
+        "knowledge_law_links",
+        "knowledge_questions",
+        "knowledge_question_events",
+        "laws"
+      ],
+      "features": [
+        "knowledge",
+        "legislation",
+        "permissions"
+      ],
+      "writes": [
+        {
+          "table": "knowledge_law_links",
+          "columns": [
+            "tenant_id",
+            "law_id",
+            "question_id",
+            "provision_reference",
+            "legal_as_of",
+            "created_by",
+            "created_at"
+          ]
+        },
+        {
+          "table": "knowledge_questions",
+          "columns": [
+            "tenant_id",
+            "title",
+            "description",
+            "assigned_to",
+            "created_by",
+            "updated_by",
+            "revision",
+            "metadata_revision",
+            "metadata_event",
+            "metadata_note",
+            "updated_at"
+          ]
+        },
+        {
+          "table": "knowledge_question_events",
+          "columns": [
+            "tenant_id",
+            "question_id",
+            "revision",
+            "event_type",
+            "actor_id",
+            "snapshot"
+          ]
+        }
+      ],
+      "registered": true
+    },
+    {
+      "id": "legislative-memory",
+      "title": "Gesetzesgedächtnis: vollständiger Lebenszyklus",
+      "touches": [
+        "laws",
+        "knowledge_law_links",
+        "knowledge_questions",
+        "knowledge_question_events"
+      ],
+      "features": [
+        "knowledge",
+        "legislation",
+        "permissions"
+      ],
+      "writes": [
+        {
+          "table": "laws",
+          "columns": [
+            "tenant_id",
+            "title",
+            "short_title",
+            "jurisdiction",
+            "official_url",
+            "description",
+            "created_by",
+            "updated_by",
+            "created_at",
+            "updated_at",
+            "archived_at",
+            "archived_by",
+            "revision"
+          ]
+        },
+        {
+          "table": "knowledge_law_links",
+          "columns": [
+            "tenant_id",
+            "law_id",
+            "question_id",
+            "provision_reference",
+            "legal_as_of",
+            "created_by",
+            "created_at"
+          ]
+        },
+        {
+          "table": "knowledge_questions",
+          "columns": [
+            "tenant_id",
+            "title",
+            "description",
+            "assigned_to",
+            "created_by",
+            "updated_by",
+            "revision",
+            "metadata_revision",
+            "metadata_event",
+            "metadata_note",
+            "updated_at",
+            "answer_content",
+            "answer_short",
+            "answered_at",
+            "answer_revision"
+          ]
+        },
+        {
+          "table": "knowledge_question_events",
+          "columns": [
+            "tenant_id",
+            "question_id",
+            "revision",
+            "event_type",
+            "actor_id",
+            "snapshot"
+          ]
+        }
+      ],
+      "registered": true
+    },
+    {
       "id": "letter-lifecycle",
       "title": "Brief-Lifecycle (Entwurf → Prüfung → Freigabe → Archiv und Folgeaufgabe)",
       "touches": [
@@ -1564,7 +1781,8 @@
       "features": [
         "letters",
         "documents",
-        "tasks"
+        "tasks",
+        "redaktion"
       ],
       "writes": [
         {
@@ -1580,6 +1798,7 @@
             "recipient_name",
             "recipient_address",
             "letter_date",
+            "expected_response_date",
             "submitted_for_review_at",
             "submitted_for_review_by",
             "approved_at",
@@ -2261,6 +2480,17 @@
       "registered": true
     },
     {
+      "id": "test-data-lifecycle",
+      "title": "Testdaten: bereichsweise anlegen und vollständig löschen",
+      "touches": [],
+      "features": [
+        "test-data",
+        "administration"
+      ],
+      "writes": [],
+      "registered": true
+    },
+    {
       "id": "topic-linking",
       "title": "Themenverknüpfung und Modul-Steuerung",
       "touches": [
@@ -2471,7 +2701,25 @@
       "exception": null
     },
     {
+      "table": "appointment_feedback_drafts",
+      "status": "excluded",
+      "scenarios": [],
+      "exception": {
+        "kind": "excluded",
+        "expiresOn": "2027-06-30"
+      }
+    },
+    {
       "table": "appointment_feedback_settings",
+      "status": "excluded",
+      "scenarios": [],
+      "exception": {
+        "kind": "excluded",
+        "expiresOn": "2027-06-30"
+      }
+    },
+    {
+      "table": "appointment_focus_templates",
       "status": "excluded",
       "scenarios": [],
       "exception": {
@@ -2590,12 +2838,11 @@
     },
     {
       "table": "audit_log_entries",
-      "status": "excluded",
-      "scenarios": [],
-      "exception": {
-        "kind": "excluded",
-        "expiresOn": "2027-06-30"
-      }
+      "status": "scenario",
+      "scenarios": [
+        "decision-lifecycle"
+      ],
+      "exception": null
     },
     {
       "table": "automation_rate_limits",
@@ -2985,12 +3232,11 @@
     },
     {
       "table": "decision_archive_settings",
-      "status": "excluded",
-      "scenarios": [],
-      "exception": {
-        "kind": "excluded",
-        "expiresOn": "2027-06-30"
-      }
+      "status": "scenario",
+      "scenarios": [
+        "decision-lifecycle"
+      ],
+      "exception": null
     },
     {
       "table": "decision_daily_digest_deliveries",
@@ -3018,6 +3264,22 @@
         "kind": "excluded",
         "expiresOn": "2027-06-30"
       }
+    },
+    {
+      "table": "decision_follow_up_effects",
+      "status": "scenario",
+      "scenarios": [
+        "decision-lifecycle"
+      ],
+      "exception": null
+    },
+    {
+      "table": "decision_follow_up_jobs",
+      "status": "scenario",
+      "scenarios": [
+        "decision-lifecycle"
+      ],
+      "exception": null
     },
     {
       "table": "decision_invitation_dispatches",
@@ -3064,6 +3326,15 @@
     },
     {
       "table": "default_appointment_guests",
+      "status": "excluded",
+      "scenarios": [],
+      "exception": {
+        "kind": "excluded",
+        "expiresOn": "2027-06-30"
+      }
+    },
+    {
+      "table": "deputy_dashboard_item_nudges",
       "status": "excluded",
       "scenarios": [],
       "exception": {
@@ -4028,6 +4299,15 @@
       }
     },
     {
+      "table": "knowledge_law_links",
+      "status": "scenario",
+      "scenarios": [
+        "laws-links",
+        "legislative-memory"
+      ],
+      "exception": null
+    },
+    {
       "table": "knowledge_qa_notification_deliveries",
       "status": "scenario",
       "scenarios": [
@@ -4057,7 +4337,9 @@
       "table": "knowledge_question_events",
       "status": "scenario",
       "scenarios": [
-        "knowledge-lifecycle"
+        "knowledge-lifecycle",
+        "laws-links",
+        "legislative-memory"
       ],
       "exception": null
     },
@@ -4109,7 +4391,9 @@
       "table": "knowledge_questions",
       "status": "scenario",
       "scenarios": [
-        "knowledge-lifecycle"
+        "knowledge-lifecycle",
+        "laws-links",
+        "legislative-memory"
       ],
       "exception": null
     },
@@ -4123,12 +4407,31 @@
       }
     },
     {
+      "table": "laws",
+      "status": "scenario",
+      "scenarios": [
+        "laws-catalog",
+        "laws-links",
+        "legislative-memory"
+      ],
+      "exception": null
+    },
+    {
       "table": "leave_requests",
       "status": "deferred",
       "scenarios": [],
       "exception": {
         "kind": "deferred",
         "expiresOn": "2027-03-31"
+      }
+    },
+    {
+      "table": "leave_return_tasks",
+      "status": "excluded",
+      "scenarios": [],
+      "exception": {
+        "kind": "excluded",
+        "expiresOn": "2027-06-30"
       }
     },
     {
@@ -4289,6 +4592,15 @@
       }
     },
     {
+      "table": "matrix_credentials",
+      "status": "excluded",
+      "scenarios": [],
+      "exception": {
+        "kind": "excluded",
+        "expiresOn": "2027-06-30"
+      }
+    },
+    {
       "table": "matrix_morning_settings",
       "status": "excluded",
       "scenarios": [],
@@ -4299,9 +4611,12 @@
     },
     {
       "table": "matrix_revocation_outbox",
-      "status": "missing",
+      "status": "excluded",
       "scenarios": [],
-      "exception": null
+      "exception": {
+        "kind": "excluded",
+        "expiresOn": "2027-06-30"
+      }
     },
     {
       "table": "matrix_subscriptions",
@@ -4426,27 +4741,39 @@
     },
     {
       "table": "ministry_history_changes",
-      "status": "missing",
+      "status": "excluded",
       "scenarios": [],
-      "exception": null
+      "exception": {
+        "kind": "excluded",
+        "expiresOn": "2027-06-30"
+      }
     },
     {
       "table": "ministry_history_entries",
-      "status": "missing",
+      "status": "deferred",
       "scenarios": [],
-      "exception": null
+      "exception": {
+        "kind": "deferred",
+        "expiresOn": "2027-06-30"
+      }
     },
     {
       "table": "ministry_history_lines",
-      "status": "missing",
+      "status": "deferred",
       "scenarios": [],
-      "exception": null
+      "exception": {
+        "kind": "deferred",
+        "expiresOn": "2027-06-30"
+      }
     },
     {
       "table": "ministry_history_links",
-      "status": "missing",
+      "status": "deferred",
       "scenarios": [],
-      "exception": null
+      "exception": {
+        "kind": "deferred",
+        "expiresOn": "2027-06-30"
+      }
     },
     {
       "table": "mobile_push_tokens",
@@ -5891,6 +6218,14 @@
       ]
     },
     {
+      "id": "tasks.batch-select",
+      "name": "Mehrfachauswahl für Sammelaktionen",
+      "area": "aufgaben",
+      "tables": [
+        "tasks"
+      ]
+    },
+    {
       "id": "tasks.search-filter",
       "name": "Aufgaben suchen, filtern und sortieren",
       "area": "aufgaben",
@@ -5899,27 +6234,7 @@
         "task_statuses",
         "task_categories"
       ]
-    },
-    {
-      "id": "timetracking.entries",
-      "name": "Arbeitszeit erfassen",
-      "area": "mitarbeit",
-      "tables": [
-        "time_entries",
-        "time_entry_corrections",
-        "time_entry_history"
-      ]
     }
   ],
-  "errors": [
-    "Ausnahme für unbekannte Tabelle: matrix_credentials",
-    "Ausnahme für mobile_push_tokens ist überflüssig: bereits durch notification-inbox gedeckt.",
-    "Ausnahme für push_subscriptions ist überflüssig: bereits durch notification-inbox gedeckt.",
-    "Ausnahme für user_sessions ist überflüssig: bereits durch notification-inbox gedeckt.",
-    "Neue Tabelle ohne Einordnung: matrix_revocation_outbox",
-    "Neue Tabelle ohne Einordnung: ministry_history_changes",
-    "Neue Tabelle ohne Einordnung: ministry_history_entries",
-    "Neue Tabelle ohne Einordnung: ministry_history_lines",
-    "Neue Tabelle ohne Einordnung: ministry_history_links"
-  ]
+  "errors": []
 }

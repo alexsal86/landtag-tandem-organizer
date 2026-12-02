@@ -110,7 +110,7 @@ export const DecisionDialogs = ({
         <AlertDialogHeader>
           <AlertDialogTitle>Entscheidung endgültig löschen?</AlertDialogTitle>
           <AlertDialogDescription>
-            Diese Aktion löscht die Entscheidung unwiderruflich. Alle zugehörigen Antworten und Kommentare werden ebenfalls gelöscht.
+            Endgültig löschen geht nur für archivierte Entscheidungen ohne Voten, Beschluss, Folgeaktionen, Kommentare, Anhänge oder Verknüpfungen zu Briefen, Terminen und Meetings. Sonst bleibt die Entscheidung im Archiv; dort ist sie weiterhin einsehbar.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

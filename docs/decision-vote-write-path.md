@@ -68,9 +68,13 @@ sowie die Ablehnung leerer Antworten.
 
 ## Transaktional und idempotent
 
-`decision_response_record` sperrt die Entscheidung (`for share`) und die
+`decision_response_record` sperrt die Entscheidung (`for update`) und die
 Teilnehmerzeile (`for update`). Status und Frist sind damit für die Dauer des
-Schreibvorgangs stabil, und Stimmen derselben Person laufen nacheinander. Ein
+Schreibvorgangs stabil, und Stimmen derselben Person laufen nacheinander. Die
+exklusive Sperre ist nötig, weil die Phase- und Ergebnis-Trigger die Entscheidung
+in derselben Transaktion aktualisieren; ein Upgrade von `for share` auf
+`for update` könnte gegen Bearbeitung, Rücknahme oder Statuswechsel deadlocken
+(siehe `docs/decision-lock-ordering.md`). Ein
 partieller Unique-Index (`task_decision_responses_one_root_per_participant`)
 erlaubt genau eine Wurzelantwort je Entscheidung und Teilnehmerzeile;
 Rückfragen bleiben mehrfach möglich. Eine identische Wiederholung (gleicher Typ,

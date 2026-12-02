@@ -42,12 +42,19 @@ Zugriffslogik.
 
 - Entscheidung existiert und ist nicht archiviert,
 - keine offene Rückfrage (`question` ohne Ersteller-Antwort),
-- alle Teilnehmenden haben eine Wurzelantwort abgegeben.
+- alle Teilnehmenden haben eine Wurzelantwort abgegeben (oder das bei der
+  Entscheidung konfigurierte Quorum ist erreicht).
 
 Dann setzt die Funktion `decided_at`, löscht ein früheres
-`implementation_started_at` und speichert `decision_result` als Momentaufnahme
-(`yes`, `no`, `question`, `answered`, `participants`, `outcome` =
-`accepted`/`rejected`/`tie`/`no_votes`). Wiederholte Aufrufe sind idempotent.
+`implementation_started_at` und speichert `decision_result` als Momentaufnahme.
+Die Auswertung kommt aus `decision_outcome_for` und berücksichtigt alle
+Antwortoptionen über ihren Beschlusswert (`accept`/`reject`/`neutral`) sowie die
+konfigurierte `decision_rule` (`majority`, `threshold`, `unanimous`,
+`most_votes` mit Quorum und Tie-Behandlung). Das Ergebnis enthält `outcome`
+(`accepted`/`rejected`/`tie`/`selected`/`no_votes`/`no_quorum`), `winner`,
+`yes`, `no`, `question`, `answered`, `participants`, `accept`, `reject`,
+`neutral`, die Optionszahlen und die angewandte Regel. Wiederholte Aufrufe sind
+idempotent. Details: [Beschlussermittlung und Beschlussregeln](decision-outcome-rules.md).
 
 Mit dem Beschluss ist die Abstimmung beendet:
 

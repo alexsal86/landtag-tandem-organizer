@@ -43,13 +43,13 @@ export function useCaseWorkflow(itemId: string | null) {
   useEffect(() => {
     if (!itemId || !tenantId) return;
     const refresh = () => { void client.invalidateQueries({ queryKey: ["case-workflow", tenantId, itemId] }); };
-    let channel = supabase.channel(`case-workflow-${itemId}`);
+    let channel = supabase.channel(`case-workflow-${tenantId}-${itemId}`);
     for (const table of ["appointment_requests", "task_decisions", "meetings", "case_items", "tasks", "case_item_interactions"]) {
       channel = channel.on("postgres_changes", { event: "*", schema: "public", table, filter: `tenant_id=eq.${tenantId}` }, refresh);
     }
-    for (const table of ["meeting_agenda_items", "task_decision_participants", "task_decision_responses"]) {
-      channel = channel.on("postgres_changes", { event: "*", schema: "public", table }, refresh);
-    }
+    // Kindtabellen ohne eigene tenant_id werden nicht ungefiltert abonniert.
+    // Änderungen an Antworten und Teilnehmenden aktualisieren die Entscheidung
+    // über Trigger und kommen über task_decisions mit Tenant-Filter an.
     channel.subscribe();
     return () => { void supabase.removeChannel(channel); };
   }, [client, itemId, tenantId]);

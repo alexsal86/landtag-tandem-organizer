@@ -53,6 +53,18 @@ Der Filter wird als `action`-Bedingung an die Datenbank gegeben und wirkt damit
 geladenen Einträgen liegt. Die Zuordnung ist eine feste Liste; eine neue Aktion muss
 dort ergänzt werden, sonst erscheint sie nur unter „Alle“.
 
+## Fachliches Entscheidungs-Audit
+
+Der Lebenszyklus von Entscheidungen schreibt eigene Aktionen:
+`decision.created`, `decision.archived`, `decision.restored`,
+`decision.decided`, `decision.implemented`, `decision.deleted` und
+`decision.retention_purged`. Sie enthalten nur IDs, Status und Zeitstempel,
+keine Titel, Beschreibungen oder Antworttexte. `decision.deleted` und
+`decision.retention_purged` werden vor dem `DELETE` geschrieben; die übrigen
+Ereignisse kommen aus `trg_audit_decision_lifecycle`. Die Einträge erscheinen
+bewusst nur unter „Alle“, nicht in den Sicherheitsfiltern. Details stehen in
+[decision-archive-retention-audit.md](decision-archive-retention-audit.md).
+
 ## Prüfweg
 
 ```bash

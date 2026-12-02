@@ -147,27 +147,23 @@ async function handleMatrixMessage(
 
   console.log(`⚡ Decision command detected: ${command}`);
 
-  // Find the participant by token
-  const { data: participant, error: participantError } = await supabase
-    .from('task_decision_participants')
-    .select(`
-      id,
-      user_id,
-      decision_id,
-      token,
-      task_decisions!inner(
-        id,
-        title,
-        description,
-        created_by,
-        tenant_id
-      )
-    `)
-    .eq('token', token)
-    .maybeSingle();
+  // Lesepfad über den Token: Laufzeit, Widerruf, Sperre, Entscheidungsstatus
+  // und die zentrale Berechtigungsprüfung prüft die Datenbank. Der Handler liest
+  // die Entscheidung nicht mehr mit Service-Role direkt.
+  const { data: invitationResult, error: invitationError } = await supabase.rpc(
+    'get_decision_response_invitation',
+    { _token: token },
+  );
 
-  if (participantError || !participant) {
-    console.error('❌ Participant not found for supplied token', participantError?.message ?? '');
+  const invitation = (invitationResult ?? {}) as {
+    ok?: boolean;
+    participant_id?: string;
+    decision_id?: string;
+    decision_title?: string;
+  };
+
+  if (invitationError || invitation.ok !== true || !invitation.participant_id || !invitation.decision_id) {
+    console.error('❌ Decision token rejected', invitationError?.message ?? '');
 
     await sendMatrixResponse(message.room_id,
       '❌ Ungültiger Token oder Entscheidung nicht gefunden.',
@@ -176,7 +172,11 @@ async function handleMatrixMessage(
     return { success: false, error: 'Invalid token' };
   }
 
-  const decision = participant.task_decisions;
+  const participant = {
+    id: invitation.participant_id,
+    decision_id: invitation.decision_id,
+  };
+  const decision = { title: invitation.decision_title ?? 'Entscheidung' };
 
   // Process the response
   let responseType: string;
@@ -193,30 +193,44 @@ async function handleMatrixMessage(
       responseType = 'question';
       comments = messageText || 'Rückfrage gestellt via Matrix';
       break;
-    case 'status':
-      // Show current decision status
-      const { data: allParticipants } = await supabase
-        .from('task_decision_participants')
-        .select('id, task_decision_responses(response_type, parent_response_id)')
-        .eq('decision_id', participant.decision_id);
+    case 'status': {
+      // Der Abstimmungsstand ist ein lesender Matrix-Endpunkt: dieselbe
+      // Token- und Zugriffsprüfung wie die Antwortseite, und nur Summen.
+      const { data: statusResult, error: statusError } = await supabase.rpc(
+        'get_decision_token_status',
+        { _token: token },
+      );
 
-      const rootResponses = (allParticipants ?? []).flatMap((p: any) =>
-        (p.task_decision_responses ?? []).filter((r: any) => !r.parent_response_id));
-      const responded = rootResponses.length;
-      const total = allParticipants?.length || 0;
-      const yesCount = rootResponses.filter((r: any) => r.response_type === 'yes').length;
-      const noCount = rootResponses.filter((r: any) => r.response_type === 'no').length;
-      const questionCount = rootResponses.filter((r: any) => r.response_type === 'question').length;
+      const status = (statusResult ?? {}) as {
+        ok?: boolean;
+        decision_title?: string;
+        yes?: number;
+        no?: number;
+        questions?: number;
+        answered?: number;
+        total?: number;
+      };
+
+      if (statusError || status.ok !== true) {
+        console.warn('❌ Decision status rejected', statusError?.message ?? '');
+
+        await sendMatrixResponse(message.room_id,
+          '❌ Ungültiger Token oder Entscheidung nicht gefunden.',
+          matrixToken, matrixHomeserver);
+
+        return { success: false, error: 'Invalid token' };
+      }
 
       await sendMatrixResponse(message.room_id,
-        `📊 Status für "${decision.title}":\n` +
-        `✅ Ja: ${yesCount}\n` +
-        `❌ Nein: ${noCount}\n` +
-        `❓ Fragen: ${questionCount}\n` +
-        `📈 Geantwortet: ${responded}/${total}`,
+        `📊 Status für "${status.decision_title ?? decision.title}":\n` +
+        `✅ Ja: ${status.yes ?? 0}\n` +
+        `❌ Nein: ${status.no ?? 0}\n` +
+        `❓ Fragen: ${status.questions ?? 0}\n` +
+        `📈 Geantwortet: ${status.answered ?? 0}/${status.total ?? 0}`,
         matrixToken, matrixHomeserver);
 
       return { success: true, message: 'Status sent' };
+    }
     default:
       return { success: false, error: 'Unknown command' };
   }
