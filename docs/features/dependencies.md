@@ -88,6 +88,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `decisions.notification-email` | `decisions.notification-digest` |
 | `decisions.outbox-hardening` | `decisions.notification-email` |
 | `decisions.phase-model` | `decisions.edit-transaction` |
+| `decisions.outcome-rules` | `decisions.phase-model` |
 | `decisions.security-boundaries` | `decisions.typed-references` |
 | `decisions.deadline-reminders` | `decisions.notification-digest` |
 | `decisions.creator-deadline-warnings` | `decisions.deadline-reminders` |
@@ -98,11 +99,18 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `decisions.attachments` | `decisions.create` |
 | `decisions.remind` | `decisions.create` |
 | `decisions.archive` | `decisions.vote` |
+| `decisions.lifecycle-audit` | `decisions.archive` |
 | `decisions.email` | `decisions.create` |
 | `decisions.email` | `integration.email` |
 | `decisions.token-security` | `decisions.email` |
 | `decisions.token-security` | `decisions.participants` |
 | `decisions.matrix` | `decisions.vote` |
+| `decisions.matrix` | `decisions.token-security` |
+| `decisions.tenant-scope` | `decisions.create` |
+| `decisions.tenant-scope` | `decisions.vote` |
+| `decisions.tenant-scope` | `decisions.follow-ups` |
+| `decisions.search-pagination` | `decisions.tenant-scope` |
+| `decisions.search-pagination` | `decisions.archive` |
 | `redaktion.planner` | `redaktion.themenspeicher` |
 | `redaktion.approval` | `redaktion.planner` |
 | `redaktion.assets-campaigns` | `redaktion.planner` |
@@ -464,6 +472,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `profiles` | arbeitsbereich, aufgaben, entscheidungen, verwaltung, wissen |
 | `task_decisions` | aufgaben, entscheidungen, termine, verwaltung, vorgaenge |
 | `appointment_preparations` | arbeitsbereich, schnittstellen, termine, verwaltung |
+| `audit_log_entries` | entscheidungen, kontakte, verwaltung, vorgaenge |
 | `meetings` | entscheidungen, organisation, termine, verwaltung |
 | `quick_notes` | arbeitsbereich, schnittstellen, termine, verwaltung |
 | `sender_information` | arbeitsbereich, dokumente, termine, verwaltung |
@@ -471,7 +480,6 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `annual_task_completions` | aufgaben, automation, mitarbeit |
 | `annual_tasks` | aufgaben, automation, mitarbeit |
 | `appointment_requests` | entscheidungen, termine, verwaltung |
-| `audit_log_entries` | kontakte, verwaltung, vorgaenge |
 | `bulk_action_audit` | aufgaben, kontakte, verwaltung |
 | `case_files` | arbeitsbereich, verwaltung, vorgaenge |
 | `case_item_timeline` | aufgaben, verwaltung, vorgaenge |
@@ -594,7 +602,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `log-audit-event` | verwaltung |
 | `log-auth-failure` | verwaltung |
 | `manage-tenant-user` | verwaltung |
-| `matrix-bot-handler` | kommunikation |
+| `matrix-bot-handler` | entscheidungen, kommunikation |
 | `matrix-decision-handler` | entscheidungen |
 | `process-decision-response` | entscheidungen |
 | `process-scheduled-emails` | automation, schnittstellen |

@@ -1724,6 +1724,8 @@
             "Beim Abgeordneten erscheinen eigene offene Urlaubs- und Abwesenheitsanträge sowie Stornierungswünsche mit ihrem Beginn; genehmigte Anträge und die Anträge anderer Personen erscheinen nicht",
             "Freigaben, Briefings, Terminanfragen und Anträge in „Beim Abgeordneten“ lassen sich anstupsen; die Kachel zeigt die letzte Erinnerung mit Absender, und dieselbe Handlung ist für alle Mitarbeiter 24 Stunden gesperrt",
             "Beim Abgeordneten erscheinen eigene Vorgänge mit einem an einen Abgeordneten übergebenen nächsten Schritt sowie die eigene offene Gesprächsanfrage; Wiedervorlagen und fremde vertrauliche Vorgänge erscheinen nicht",
+            "Die Entscheidungsübersicht sucht serverseitig in Titel und Beschreibung und liefert offene wie archivierte Treffer über getrennte, überschneidungsfreie Cursor-Seiten",
+            "Endgültig löschen ist nur für archivierte, nie verwendete Entscheidungen erlaubt; Voten, Beschlüsse, Folgeaktionen, Kommentare, Anhänge und Verknüpfungen bleiben geschützt, und Aufbewahrungslöschungen werden auditiert",
             "Anfrage-, Kommentar-, Reaktions-, Ersteller-Antwort- und Abschlussmeldung entstehen im Mandanten der Entscheidung",
             "Der Ersteller erhält vor Ablauf und einmalig bei Überfälligkeit eine Warnung mit der Zahl fehlender Antworten und offener Rückfragen samt Alter der ältesten",
             "Eine verlängerte Frist setzt die gespeicherten Erinnerungsstufen zurück, sodass Teilnehmende und Ersteller erneut erinnert werden; beim Vorziehen entstehen keine Doppelungen",
@@ -1734,6 +1736,8 @@
           ],
           "tables": [
             "task_decisions",
+            "decision_archive_settings",
+            "audit_log_entries",
             "task_decision_participants",
             "task_decision_responses",
             "task_decision_response_history",
@@ -1743,6 +1747,8 @@
             "task_decision_comments",
             "task_decision_comment_reactions",
             "dashboard_decision_nudges",
+            "decision_follow_up_effects",
+            "decision_follow_up_jobs",
             "notifications",
             "decision_invitation_dispatches",
             "decision_notification_email_dispatches"
@@ -1751,6 +1757,7 @@
             "appointments.briefing",
             "appointments.requests",
             "cases.handover",
+            "decisions.archive",
             "decisions.attachments",
             "decisions.change-vote",
             "decisions.comment-mentions",
@@ -1764,17 +1771,22 @@
             "decisions.edit-transaction",
             "decisions.follow-ups",
             "decisions.inbox-hygiene",
+            "decisions.lifecycle-audit",
+            "decisions.matrix",
             "decisions.notification-actions",
             "decisions.notification-digest",
             "decisions.notification-email",
             "decisions.notification-metrics",
             "decisions.outbox-hardening",
+            "decisions.outcome-rules",
             "decisions.participants",
             "decisions.phase-model",
             "decisions.remind",
             "decisions.result-summary",
+            "decisions.search-pagination",
             "decisions.security-boundaries",
             "decisions.server-rules",
+            "decisions.tenant-scope",
             "decisions.token-security",
             "decisions.typed-references",
             "decisions.vote",
@@ -1912,6 +1924,10 @@
               "label": "Antwortlinks laufen ab, sind widerrufbar und prüfen die Büromitgliedschaft"
             },
             {
+              "id": "read-access-guards",
+              "label": "Lesende Token- und Matrix-Pfade prüfen die zentrale Berechtigung"
+            },
+            {
               "id": "server-rules",
               "label": "Frist, Statusübergänge und Antwortoptionen prüft die Datenbank"
             },
@@ -1922,6 +1938,14 @@
             {
               "id": "follow-ups",
               "label": "Brief- und Terminfolgen wendet die Datenbank für jeden Kanal an"
+            },
+            {
+              "id": "follow-up-retries",
+              "label": "Fehlgeschlagene Folgeaktionen werden persistent und idempotent wiederholt"
+            },
+            {
+              "id": "outcome-rules",
+              "label": "Beschlussermittlung wertet alle Antwortoptionen und die Regel aus"
             },
             {
               "id": "digest",
@@ -1938,6 +1962,14 @@
             {
               "id": "verify",
               "label": "Verifikation"
+            },
+            {
+              "id": "search-cursor",
+              "label": "Volltextsuche und Cursor-Seiten für offen und archiviert"
+            },
+            {
+              "id": "archive-retention-audit",
+              "label": "Löschsperren, Aufbewahrung und Audit für Entscheidungen"
             },
             {
               "id": "nudge-boundary",

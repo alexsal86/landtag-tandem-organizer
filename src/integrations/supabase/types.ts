@@ -4533,6 +4533,82 @@ export type Database = {
           },
         ]
       }
+      decision_follow_up_jobs: {
+        Row: {
+          actor: string | null
+          attempts: number
+          comment: string | null
+          created_at: string
+          decision_id: string
+          id: string
+          kind: string
+          last_attempt_at: string | null
+          last_error: string | null
+          last_error_at: string | null
+          max_attempts: number
+          next_attempt_at: string
+          response_id: string | null
+          response_type: string | null
+          result: Json | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor?: string | null
+          attempts?: number
+          comment?: string | null
+          created_at?: string
+          decision_id: string
+          id?: string
+          kind: string
+          last_attempt_at?: string | null
+          last_error?: string | null
+          last_error_at?: string | null
+          max_attempts?: number
+          next_attempt_at?: string
+          response_id?: string | null
+          response_type?: string | null
+          result?: Json | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          actor?: string | null
+          attempts?: number
+          comment?: string | null
+          created_at?: string
+          decision_id?: string
+          id?: string
+          kind?: string
+          last_attempt_at?: string | null
+          last_error?: string | null
+          last_error_at?: string | null
+          max_attempts?: number
+          next_attempt_at?: string
+          response_id?: string | null
+          response_type?: string | null
+          result?: Json | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "decision_follow_up_jobs_decision_id_fkey"
+            columns: ["decision_id"]
+            isOneToOne: false
+            referencedRelation: "task_decisions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "decision_follow_up_jobs_response_id_fkey"
+            columns: ["response_id"]
+            isOneToOne: false
+            referencedRelation: "task_decision_responses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       decision_email_templates: {
         Row: {
           closing: string
@@ -17805,6 +17881,7 @@ export type Database = {
           created_by: string
           decided_at: string | null
           decision_result: Json | null
+          decision_rule: Json
           description: string | null
           id: string
           implementation_started_at: string | null
@@ -17841,6 +17918,7 @@ export type Database = {
           case_item_id?: string | null
           created_at?: string
           created_by: string
+          decision_rule?: Json
           description?: string | null
           id?: string
           invite_via_email?: boolean
@@ -17873,6 +17951,7 @@ export type Database = {
           case_item_id?: string | null
           created_at?: string
           created_by?: string
+          decision_rule?: Json
           description?: string | null
           id?: string
           invite_via_email?: boolean
@@ -21215,7 +21294,10 @@ export type Database = {
         }
         Returns: string
       }
-      create_decision_task: { Args: { p_decision_id: string }; Returns: string }
+      create_decision_task: {
+        Args: { _decision_id: string; _tenant_id: string }
+        Returns: string
+      }
       create_default_checklist_items:
         | { Args: { planning_id: string }; Returns: undefined }
         | {
@@ -21309,6 +21391,7 @@ export type Database = {
           p_id: string
           p_note_id?: string
           p_participants: string[]
+          p_tenant_id: string
         }
         Returns: Json
       }
@@ -21515,6 +21598,16 @@ export type Database = {
         Returns: Json
       }
       decision_discussion_write_path_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_rule_normalized: { Args: { _rule: Json }; Returns: Json }
+      decision_option_outcome: { Args: { _key: string; _option: Json }; Returns: string }
+      decision_outcome_for: {
+        Args: { _rule: Json; _options: Json; _counts: Json; _participants: number }
+        Returns: Json
+      }
+      decision_outcome_selftest: {
         Args: { p_tenant: string }
         Returns: Json
       }
@@ -22160,7 +22253,10 @@ export type Database = {
         Args: { p_include_team?: boolean; p_user_id: string }
         Returns: Json
       }
-      get_my_work_decisions: { Args: { p_user_id: string }; Returns: Json }
+      get_my_work_decisions: {
+        Args: { p_tenant_id: string; p_user_id: string }
+        Returns: Json
+      }
       get_my_work_new_counts: {
         Args: { p_contexts?: string[]; p_user_id: string }
         Returns: Json
@@ -22960,7 +23056,7 @@ export type Database = {
         Returns: undefined
       }
       mark_decision_request_notifications_read: {
-        Args: { _decision_id: string }
+        Args: { _decision_id: string; _tenant_id: string }
         Returns: number
       }
       mark_message_read: {
@@ -23419,7 +23515,7 @@ export type Database = {
         Returns: string
       }
       request_decision_email_invites: {
-        Args: { _decision_id: string }
+        Args: { _decision_id: string; _tenant_id: string }
         Returns: boolean
       }
       request_notification_delivery_dispatch: {
@@ -23484,9 +23580,10 @@ export type Database = {
       }
       respond_to_decision: {
         Args: {
-          _comment?: string
+          _comment: string | null
           _decision_id: string
           _response_type: string
+          _tenant_id: string
         }
         Returns: Json
       }
@@ -23497,6 +23594,20 @@ export type Database = {
           _source?: string
           _token: string
         }
+        Returns: Json
+      }
+      get_decision_page: {
+        Args: {
+          p_bucket: string
+          p_cursor?: string | null
+          p_limit?: number
+          p_search?: string | null
+          p_tenant_id: string
+        }
+        Returns: Json
+      }
+      decision_search_cursor_selftest: {
+        Args: { p_tenant: string }
         Returns: Json
       }
       get_decision_response_invitation: {
@@ -23519,8 +23630,64 @@ export type Database = {
         Args: { p_tenant: string }
         Returns: Json
       }
+      get_decision_token_status: {
+        Args: { _token: string }
+        Returns: Json
+      }
+      decision_read_access_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      get_decision_follow_up_jobs: {
+        Args: { _decision_id: string; _tenant_id: string }
+        Returns: Json
+      }
+      get_decision_follow_up_failures: {
+        Args: { _tenant_id: string }
+        Returns: Json
+      }
+      retry_decision_follow_up: {
+        Args: { _job_id: string; _tenant_id: string }
+        Returns: Json
+      }
+      process_decision_follow_up_jobs: {
+        Args: { _limit?: number; _tenant?: string }
+        Returns: Json
+      }
+      decision_follow_up_retry_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_tenant_scope_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
       set_decision_status: {
-        Args: { _decision_id: string; _status: string }
+        Args: { _decision_id: string; _status: string; _tenant_id: string }
+        Returns: Json
+      }
+      delete_decision: {
+        Args: { _decision_id: string; _tenant_id: string }
+        Returns: Json
+      }
+      discard_decision_draft: {
+        Args: { _decision_id: string; _tenant_id: string }
+        Returns: Json
+      }
+      delete_decision_selftest_record: {
+        Args: { _decision_id: string }
+        Returns: Json
+      }
+      archive_decision_system: {
+        Args: { _decision_id: string; _tenant_id: string }
+        Returns: Json
+      }
+      purge_expired_decision_archive: {
+        Args: { _limit?: number; _tenant_id: string; _user_id: string }
+        Returns: Json
+      }
+      decision_archive_retention_selftest: {
+        Args: { p_tenant: string }
         Returns: Json
       }
       decision_server_rules_selftest: {
@@ -23536,7 +23703,7 @@ export type Database = {
         Returns: Json
       }
       add_decision_participants: {
-        Args: { _decision_id: string; _user_ids: string[] }
+        Args: { _decision_id: string; _tenant_id: string; _user_ids: string[] }
         Returns: Json
       }
       decision_notification_single_path_selftest: {
@@ -23544,7 +23711,7 @@ export type Database = {
         Returns: Json
       }
       decide_decision: {
-        Args: { _decision_id: string }
+        Args: { _decision_id: string; _tenant_id: string }
         Returns: Json
       }
       decision_phase_for: {
@@ -23556,7 +23723,7 @@ export type Database = {
         Returns: Json
       }
       start_decision_implementation: {
-        Args: { _decision_id: string }
+        Args: { _decision_id: string; _tenant_id: string }
         Returns: Json
       }
       refresh_decision_phase: {
@@ -23589,6 +23756,7 @@ export type Database = {
           _description: string | null
           _participant_ids: string[]
           _response_deadline: string | null
+          _tenant_id: string
           _title: string
           _visible_to_all: boolean
         }
@@ -23599,7 +23767,7 @@ export type Database = {
         Returns: Json
       }
       remove_decision_participant: {
-        Args: { _decision_id: string; _user_id: string }
+        Args: { _decision_id: string; _tenant_id: string; _user_id: string }
         Returns: Json
       }
       decision_typed_references_selftest: {
@@ -23607,11 +23775,11 @@ export type Database = {
         Returns: Json
       }
       reply_to_decision_response: {
-        Args: { _comment: string; _response_id: string }
+        Args: { _comment: string; _response_id: string; _tenant_id: string }
         Returns: Json
       }
       set_decision_creator_response: {
-        Args: { _response: string; _response_id: string }
+        Args: { _response: string; _response_id: string; _tenant_id: string }
         Returns: Json
       }
       respond_to_meeting_invitation: {
@@ -24140,7 +24308,7 @@ export type Database = {
         Returns: Json
       }
       withdraw_decision_response: {
-        Args: { _decision_id: string; _participant_id?: string }
+        Args: { _decision_id: string; _participant_id: string | null; _tenant_id: string }
         Returns: Json
       }
     }

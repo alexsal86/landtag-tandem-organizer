@@ -32,7 +32,19 @@ export const DecisionOverview = () => {
   const { currentTenant } = useTenant();
   const { decisionTabOrder, hiddenDecisionTabs, updateDecisionTabSettings } = useMyWorkSettings();
   const { isHighlighted, highlightRef } = useNotificationHighlight();
-  const { decisions, loadDecisionRequests, loadMoreArchived, hasMoreArchived } = useDecisionOverviewData();
+  const {
+    decisions,
+    loadDecisionRequests,
+    loadMoreOpen,
+    loadMoreArchived,
+    hasMoreOpen,
+    hasMoreArchived,
+    loadingMore,
+    isLoading,
+    error,
+    searchQuery,
+    setSearchQuery,
+  } = useDecisionOverviewData(user?.id);
 
   // Dialog/panel state
   const [selectedDecisionId, setSelectedDecisionId] = useState<string | null>(null);
@@ -71,10 +83,6 @@ export const DecisionOverview = () => {
       setSearchParams(searchParams, { replace: true });
     }
   }, [searchParams, setSearchParams]);
-
-  useEffect(() => {
-    if (user?.id) loadDecisionRequests(user.id);
-  }, [user?.id, currentTenant?.id]);
 
   // Kommentar- oder Antwortmeldung öffnet die Entscheidung direkt an der Stelle.
   useEffect(() => {
@@ -288,16 +296,46 @@ export const DecisionOverview = () => {
             </TabsList>
 
             <TabsContent value={filtering.activeTab} className="mt-0 space-y-3">
-              <DecisionCardList
-                activeTab={filtering.activeTab}
-                filteredDecisions={filtering.filteredDecisions}
-                renderArchivedCard={renderArchivedCard}
-                renderCompactCard={renderCompactCard}
-              />
+              {error && (
+                <div className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+                  Entscheidungen konnten nicht geladen werden: {error}
+                </div>
+              )}
+              {isLoading && decisions.length === 0 ? (
+                <div className="space-y-2">
+                  {[1, 2, 3].map((item) => (
+                    <div key={item} className="h-24 animate-pulse rounded-md bg-muted" />
+                  ))}
+                </div>
+              ) : (
+                <DecisionCardList
+                  activeTab={filtering.activeTab}
+                  filteredDecisions={filtering.filteredDecisions}
+                  renderArchivedCard={renderArchivedCard}
+                  renderCompactCard={renderCompactCard}
+                />
+              )}
               {filtering.activeTab === "archived" && hasMoreArchived && (
                 <div className="flex justify-center pt-2">
-                  <Button variant="outline" size="sm" onClick={loadMoreArchived}>
-                    Weitere archivierte Entscheidungen laden
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={loadMoreArchived}
+                    disabled={loadingMore === "archived"}
+                  >
+                    {loadingMore === "archived" ? "Lädt…" : "Weitere archivierte Entscheidungen laden"}
+                  </Button>
+                </div>
+              )}
+              {filtering.activeTab !== "archived" && hasMoreOpen && (
+                <div className="flex justify-center pt-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={loadMoreOpen}
+                    disabled={loadingMore === "open"}
+                  >
+                    {loadingMore === "open" ? "Lädt…" : "Weitere offene Entscheidungen laden"}
                   </Button>
                 </div>
               )}
@@ -311,8 +349,8 @@ export const DecisionOverview = () => {
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   placeholder="Entscheidungen durchsuchen..."
-                  value={filtering.searchQuery}
-                  onChange={(e) => filtering.setSearchQuery(e.target.value)}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
                   className="pl-9"
                 />
               </div>

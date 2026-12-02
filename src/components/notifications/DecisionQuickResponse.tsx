@@ -6,6 +6,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { getDefaultOptions, type ResponseOption } from '@/lib/decisionTemplates';
 import { notify } from '@/lib/notify';
 import { respondToDecision } from "@/features/decisions/api";
+import { useTenant } from "@/hooks/useTenant";
 
 const QUICK_TYPES = new Set([
   'task_decision_request',
@@ -26,6 +27,8 @@ interface DecisionQuickResponseProps {
 /** Direkt aus einer Meldung mit den konfigurierten Antwortoptionen abstimmen. */
 export const DecisionQuickResponse = ({ notification, onDone }: DecisionQuickResponseProps) => {
   const navigate = useNavigate();
+  const { currentTenant } = useTenant();
+  const tenantId = currentTenant?.id;
   const [options, setOptions] = useState<ResponseOption[]>([]);
   const [saving, setSaving] = useState<string | null>(null);
   const typeName = notification.notification_types?.name ?? '';
@@ -36,12 +39,13 @@ export const DecisionQuickResponse = ({ notification, onDone }: DecisionQuickRes
   const isQuickType = Boolean(decisionId) && QUICK_TYPES.has(typeName) && data.creator_warning !== true;
 
   useEffect(() => {
-    if (!decisionId || !isQuickType) return;
+    if (!decisionId || !isQuickType || !tenantId) return;
     let cancelled = false;
 
     void supabase
       .from('task_decisions')
       .select('response_options')
+      .eq('tenant_id', tenantId)
       .eq('id', decisionId)
       .maybeSingle()
       .then(({ data: row, error }) => {
@@ -57,7 +61,7 @@ export const DecisionQuickResponse = ({ notification, onDone }: DecisionQuickRes
       });
 
     return () => { cancelled = true; };
-  }, [decisionId, isQuickType]);
+  }, [decisionId, isQuickType, tenantId]);
 
   if (!decisionId || !isQuickType) return null;
 

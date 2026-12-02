@@ -127,7 +127,8 @@ export const DecisionArchiveSettings = () => {
         <AlertCircle className="h-4 w-4" />
         <AlertDescription>
           Diese Einstellungen gelten für alle Ihre Entscheidungsanfragen. Archivierte Entscheidungen
-          werden aus der aktiven Liste entfernt, bleiben aber im Archiv einsehbar.
+          werden aus der aktiven Liste entfernt, bleiben aber im Archiv einsehbar. Endgültig gelöscht
+          werden nur archivierte Entscheidungen, die nie verwendet wurden.
         </AlertDescription>
       </Alert>
 
@@ -217,7 +218,7 @@ export const DecisionArchiveSettings = () => {
             Automatische Löschung
           </CardTitle>
           <CardDescription>
-            Archivierte Entscheidungsanfragen nach einer bestimmten Zeit endgültig löschen
+            Nicht mehr benötigte, nie verwendete archivierte Entscheidungsanfragen nach einer bestimmten Zeit endgültig löschen
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -234,8 +235,10 @@ export const DecisionArchiveSettings = () => {
               onChange={(e) => setAutoDeleteDays(e.target.value)}
             />
             <p className="text-sm text-muted-foreground">
-              Archivierte Entscheidungen werden nach X Tagen endgültig gelöscht.
-              Leer lassen für keine automatische Löschung.
+              Nur archivierte Entscheidungen ohne Voten, Beschluss, Folgeaktionen, Kommentare,
+              Anhänge oder Brief-, Termin- und Meetingverknüpfungen werden nach X Tagen endgültig
+              gelöscht. Alle anderen bleiben als Nachweis im Archiv. Leer lassen für keine
+              automatische Löschung.
             </p>
           </div>
 
@@ -243,8 +246,10 @@ export const DecisionArchiveSettings = () => {
             <Alert variant="destructive">
               <Trash2 className="h-4 w-4" />
               <AlertDescription>
-                ⚠️ Archivierte Entscheidungen werden nach {autoDeleteDays} Tagen endgültig gelöscht 
-                und können nicht wiederhergestellt werden!
+                ⚠️ Nicht mehr benötigte archivierte Entscheidungen werden nach {autoDeleteDays} Tagen
+                endgültig gelöscht und können nicht wiederhergestellt werden. Entscheidungen mit Voten,
+                Beschluss, Folgeaktionen, Kommentaren, Anhängen oder Brief-, Termin- und
+                Meetingverknüpfungen bleiben erhalten.
               </AlertDescription>
             </Alert>
           )}

@@ -7,8 +7,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Check, X, MessageCircle, Archive } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { notify } from "@/lib/notify";
-import { decisionPhaseMeta, getResponseSummary } from "@/features/decisions/model";
+import { decisionOutcomeMeta, decisionPhaseMeta, getResponseSummary, resolveDecisionOutcome } from "@/features/decisions/model";
+import type { DecisionRule, ResponseOption } from "@/features/decisions/model";
 import { archiveDecision as archiveDecisionRequest } from "@/features/decisions/api";
+import { useTenant } from "@/hooks/useTenant";
 interface TaskDecisionStatusProps {
   taskId: string;
   createdBy: string;
@@ -20,6 +22,9 @@ interface DecisionWithResponses {
   description: string | null;
   status: string;
   phase?: string | null;
+  response_options?: ResponseOption[] | null;
+  decision_rule?: DecisionRule | null;
+  decision_result?: unknown;
   created_at: string;
   created_by: string; // Add this field
   participants: {
@@ -37,6 +42,8 @@ interface DecisionWithResponses {
 }
 
 export const TaskDecisionStatus = ({ taskId, createdBy }: TaskDecisionStatusProps) => {
+  const { currentTenant } = useTenant();
+  const tenantId = currentTenant?.id;
   const [decisions, setDecisions] = useState<DecisionWithResponses[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
@@ -44,7 +51,7 @@ export const TaskDecisionStatus = ({ taskId, createdBy }: TaskDecisionStatusProp
   useEffect(() => {
     loadDecisions();
     getCurrentUser();
-  }, [taskId]);
+  }, [taskId, tenantId]);
 
   const getCurrentUser = async () => {
     const { data: { user } } = await supabase.auth.getUser();
@@ -52,11 +59,13 @@ export const TaskDecisionStatus = ({ taskId, createdBy }: TaskDecisionStatusProp
   };
 
   const loadDecisions = async () => {
+    if (!tenantId) return;
     try {
       // First get the decisions
       const { data: decisionsData, error: decisionsError } = await supabase
         .from('task_decisions')
-        .select('id, title, description, status, phase, created_at, created_by')
+        .select('id, title, description, status, phase, response_options, decision_rule, decision_result, created_at, created_by')
+        .eq('tenant_id', tenantId)
         .eq('task_id', taskId)
         .in('status', ['active', 'open'])
         .is('archived_at', null)
@@ -151,24 +160,17 @@ export const TaskDecisionStatus = ({ taskId, createdBy }: TaskDecisionStatusProp
     }
   };
 
-  const getBorderColor = (summary: ReturnType<typeof getResponseSummary>) => {
-    const allResponsesReceived = summary.pending === 0;
-    const hasQuestions = summary.questionCount > 0;
-    
-    if (hasQuestions) {
-      return 'border-l-palette-orange'; // Es gibt Rückfragen
+  const getBorderColor = (outcome: ReturnType<typeof resolveDecisionOutcome>) => {
+    if (outcome.question > 0 || outcome.outcome === "no_quorum" || outcome.outcome === "tie") {
+      return "border-l-palette-orange";
     }
-    
-    if (!allResponsesReceived) {
-      return 'border-l-gray-400'; // Noch nicht alle haben abgestimmt
+    if (outcome.outcome === "accepted" || outcome.outcome === "selected") {
+      return "border-l-palette-green";
     }
-    
-    // Alle haben abgestimmt, keine Rückfragen
-    if (summary.yesCount > summary.noCount) {
-      return 'border-l-palette-green'; // Mehr ja als nein
-    } else {
-      return 'border-l-red-600'; // Mehr nein als ja (oder gleich)
+    if (outcome.outcome === "rejected") {
+      return "border-l-red-600";
     }
+    return "border-l-gray-400";
   };
 
   if (decisions.length === 0) {
@@ -179,16 +181,23 @@ export const TaskDecisionStatus = ({ taskId, createdBy }: TaskDecisionStatusProp
     <div className="space-y-3">
       {decisions.map((decision) => {
         const summary = getResponseSummary(decision.participants);
+        const outcome = resolveDecisionOutcome({ ...decision, participants: decision.participants });
+        const outcomeInfo = decisionOutcomeMeta(outcome);
         const isDecisionCreator = currentUserId && decision.created_by && currentUserId === decision.created_by; // Check if user created this specific decision
         
         return (
-          <Card key={decision.id} className={`border-l-4 ${getBorderColor(summary)}`}>
+          <Card key={decision.id} className={`border-l-4 ${getBorderColor(outcome)}`}>
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
                 <CardTitle className="text-sm font-medium">
                   {decision.title}
                 </CardTitle>
                 <div className="flex items-center space-x-2">
+                  {summary.pending === 0 && summary.total > 0 && (
+                    <Badge variant="outline" className={outcomeInfo.badgeClassName}>
+                      {outcomeInfo.label}
+                    </Badge>
+                  )}
                   <Badge 
                     variant="outline" 
                     className={decisionPhaseMeta(decision.phase, decision.status).badgeClassName}
@@ -215,19 +224,15 @@ export const TaskDecisionStatus = ({ taskId, createdBy }: TaskDecisionStatusProp
             </CardHeader>
             <CardContent className="pt-0">
               <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-4 text-xs">
-                  <span className="flex items-center text-palette-green">
-                    <Check className="h-3 w-3 mr-1" />
-                    {summary.yesCount}
-                  </span>
-                  <span className="flex items-center text-palette-orange">
-                    <MessageCircle className="h-3 w-3 mr-1" />
-                    {summary.questionCount}
-                  </span>
-                  <span className="flex items-center text-palette-red">
-                    <X className="h-3 w-3 mr-1" />
-                    {summary.noCount}
-                  </span>
+                <div className="flex items-center flex-wrap gap-x-4 gap-y-1 text-xs">
+                  {outcome.options.filter((option) => option.count > 0).map((option) => (
+                    <span key={option.key} className="text-foreground">
+                      {option.count} {option.label}
+                    </span>
+                  ))}
+                  {outcome.answered === 0 && (
+                    <span className="text-muted-foreground">Keine Antworten</span>
+                  )}
                   <span className="text-muted-foreground">
                     ({summary.pending} ausstehend)
                   </span>

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { debugConsole } from "@/utils/debugConsole";
+import { useTenant } from "@/hooks/useTenant";
 import { Check, X, HelpCircle, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -23,6 +24,8 @@ export function DecisionResponseSummary({
   className,
   compact = true 
 }: DecisionResponseSummaryProps) {
+  const { currentTenant } = useTenant();
+  const tenantId = currentTenant?.id;
   const [summary, setSummary] = useState<ResponseSummary>({
     yes: 0,
     no: 0,
@@ -34,12 +37,19 @@ export function DecisionResponseSummary({
 
   useEffect(() => {
     loadSummary();
-  }, [decisionId]);
+  }, [decisionId, tenantId]);
 
   const loadSummary = async () => {
-    if (!decisionId) return;
+    if (!decisionId || !tenantId) return;
     
     try {
+      const { data: decision } = await supabase
+        .from("task_decisions")
+        .select("id")
+        .eq("id", decisionId)
+        .eq("tenant_id", tenantId)
+        .maybeSingle();
+      if (!decision) return;
       // Get all participants for this decision
       const { data: participants, error: participantsError } = await supabase
         .from("task_decision_participants")

@@ -11,6 +11,7 @@ import { debugConsole } from '@/utils/debugConsole';
 import type { ParticipantProfile } from '@/types/taskDecisions';
 import { notify } from "@/lib/notify";
 import { InlineActionFeedback, useInlineActionFeedback } from "@/components/ui/inline-action-feedback";
+import { useTenant } from "@/hooks/useTenant";
 
 interface UploadedFile {
   id?: string;
@@ -50,6 +51,8 @@ export function DecisionFileUpload({
   onFilesSelected,
   onFilesPrepared
 }: DecisionFileUploadProps) {
+  const { currentTenant } = useTenant();
+  const tenantId = currentTenant?.id;
   const [files, setFiles] = useState<UploadedFile[]>([]);
   const [uploading, setUploading] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState<SelectedFileEntry[]>([]);
@@ -96,7 +99,16 @@ export function DecisionFileUpload({
   }, [canUpload, isPasteZoneArmed, mode, decisionId]);
 
   const loadExistingFiles = async () => {
+    if (!tenantId) return;
     try {
+      const { data: decision } = await supabase
+        .from('task_decisions')
+        .select('id')
+        .eq('id', decisionId!)
+        .eq('tenant_id', tenantId)
+        .maybeSingle();
+      if (!decision) return;
+
       const { data, error } = await supabase
         .from('task_decision_attachments')
         .select('id, file_name, file_path, file_size, file_type, email_metadata, uploaded_by, created_at')
@@ -405,6 +417,7 @@ export function DecisionFileUpload({
   };
 
   const canDelete = async (fileUploadedBy: string) => {
+    if (!tenantId) return false;
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return false;
     if (fileUploadedBy === user.id) return true;
@@ -412,6 +425,7 @@ export function DecisionFileUpload({
       .from('task_decisions')
       .select('created_by')
       .eq('id', decisionId!)
+      .eq('tenant_id', tenantId)
       .single();
     return decision?.created_by === user.id;
   };

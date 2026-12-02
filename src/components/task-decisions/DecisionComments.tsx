@@ -8,6 +8,7 @@ import { CommentThread, CommentData } from "./CommentThread";
 import { Send, MessageSquare } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useTenant } from "@/hooks/useTenant";
 import { debugConsole } from "@/utils/debugConsole";
 import { buildReactionMap, sortReactionEntries, type ReactionRow } from "./commentReactions";
 import { shouldHandleReactionEvent } from "./reactionEventVisibility";
@@ -36,6 +37,8 @@ export function DecisionComments({
   onCommentAdded,
 }: DecisionCommentsProps) {
   const { user } = useAuth();
+  const { currentTenant } = useTenant();
+  const tenantId = currentTenant?.id;
   const [comments, setComments] = useState<CommentData[]>([]);
   const [newComment, setNewComment] = useState("");
   const [newCommentEditorKey, setNewCommentEditorKey] = useState(0);
@@ -280,17 +283,17 @@ export function DecisionComments({
 
   const visibleCommentIds = comments.map((comment) => comment.id);
   const visibleCommentIdsKey = visibleCommentIds.join(',');
-  // Realtime-Filter sind URL-Parameter; bei sehr langen Threads bleibt der
-  // sichtbarkeitsgeprüfte Fallback ohne Filter aktiv.
+  // Realtime-Filter sind URL-Parameter. Bei sehr langen Threads wird nicht
+  // ungefiltert abonniert, sondern auf den nächsten Reload verwiesen.
   const reactionFilter = visibleCommentIds.length > 0 && visibleCommentIds.length <= 80
     ? { filter: `comment_id=in.(${visibleCommentIdsKey})` }
-    : {};
+    : null;
 
   useEffect(() => {
-    if (!isOpen || !decisionId || !visibleCommentIdsKey) return;
+    if (!isOpen || !decisionId || !tenantId || !visibleCommentIdsKey || !reactionFilter) return;
 
     const channel = supabase
-      .channel(`decision-comment-reactions-${decisionId}`)
+      .channel(`decision-comment-reactions-${tenantId}-${decisionId}`)
       .on('postgres_changes', {
         event: '*',
         schema: 'public',
@@ -314,7 +317,7 @@ export function DecisionComments({
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [decisionId, isOpen, visibleCommentIdsKey, reactionFilter.filter, loadComments, refreshSingleCommentReactions]);
+  }, [decisionId, isOpen, tenantId, visibleCommentIdsKey, reactionFilter?.filter, loadComments, refreshSingleCommentReactions]);
 
   const trackReactionMetric = useCallback(async (emoji: string, eventType: 'insert' | 'delete') => {
     if (!user) return;

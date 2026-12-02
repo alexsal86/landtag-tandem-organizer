@@ -131,7 +131,7 @@
       "id": "decisions.vote",
       "subarea": "Abstimmung",
       "name": "Abstimmen",
-      "description": "Nimmt die konfigurierte Antwortoption an, protokolliert sie und stößt Aufgabenfolgen an. Detailansicht, Schnellabstimmung, E-Mail-Link und Matrix nutzen denselben serverseitigen Weg (decision_response_record); Status, Antwortfrist, Option, Kommentarpflicht, Teilnahme und Mitgliedschaft prüft die Datenbank. Der Schreibvorgang sperrt Entscheidung und Teilnehmerzeile, ein partieller Unique-Index erlaubt genau eine Wurzelantwort je Person, und eine identische Wiederholung schreibt nichts (idempotent).",
+      "description": "Nimmt die konfigurierte Antwortoption an, protokolliert sie und stößt Aufgabenfolgen an. Detailansicht, Schnellabstimmung, E-Mail-Link und Matrix nutzen denselben serverseitigen Weg (decision_response_record); Status, Antwortfrist, Option, Kommentarpflicht, Teilnahme und Mitgliedschaft prüft die Datenbank. Der Schreibvorgang sperrt Entscheidung und Teilnehmerzeile exklusiv (FOR UPDATE; die Phase- und Ergebnis-Trigger aktualisieren die Entscheidung in derselben Transaktion), ein partieller Unique-Index erlaubt genau eine Wurzelantwort je Person, und eine identische Wiederholung schreibt nichts (idempotent).",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -148,7 +148,8 @@
         "supabase/functions/process-decision-response/index.ts",
         "supabase/functions/matrix-decision-handler/index.ts",
         "supabase/migrations/20261202010000_decision_single_vote_write_path.sql",
-        "supabase/migrations/20261202050000_decision_vote_idempotency.sql"
+        "supabase/migrations/20261202050000_decision_vote_idempotency.sql",
+        "supabase/migrations/20261202310000_decision_lock_ordering.sql"
       ],
       "components": [
         "src/components/task-decisions/TaskDecisionResponse.tsx",
@@ -182,11 +183,16 @@
       "scenarios": [
         "decision-lifecycle"
       ],
+      "integrationTests": [
+        "scripts/test-decision-concurrency.mjs"
+      ],
       "docs": [
-        "docs/decision-vote-write-path.md"
+        "docs/decision-vote-write-path.md",
+        "docs/decision-lock-ordering.md"
       ],
       "limitations": [
-        "Geprüft ist der gemeinsame Schreibweg über den Selbsttest (beide Eintrittspunkte, Options- und Kommentarpflicht, Ersteller-Sperre, geschlossene Entscheidung). Echte E-Mail- und Matrix-Zustellung sowie Klicks in der Oberfläche sind nicht ausgeführt."
+        "Geprüft ist der gemeinsame Schreibweg über den Selbsttest (beide Eintrittspunkte, Options- und Kommentarpflicht, Ersteller-Sperre, geschlossene Entscheidung). Echte E-Mail- und Matrix-Zustellung sowie Klicks in der Oberfläche sind nicht ausgeführt.",
+        "Der parallele Test scripts/test-decision-concurrency.mjs braucht eine echte PostgreSQL-Datenbank mit allen Migrationen; in dieser Umgebung ist keine Datenbank verfügbar, daher nicht ausgeführt."
       ],
       "dependsOn": [
         "decisions.participants"
@@ -196,7 +202,7 @@
       "id": "decisions.follow-ups",
       "subarea": "Folgeaktionen",
       "name": "Folgeaktionen für Aufgaben, Briefe und Termine",
-      "description": "Wendet die fachlichen Folgen einer Stimme serverseitig und kanalunabhängig an: Aufgabenfolge per bestehendem Trigger, Brieffreigabe (approved, genau eine Versandaufgabe, Benachrichtigung) und Briefrückgabe (revision_requested, genau eine Überarbeitungsaufgabe) sowie die einmalige Terminanlage bei einer Terminanfrage. decision_follow_up_effects macht die Folgen idempotent, sodass Wiederholungen und Antwortwechsel keine doppelten Aufgaben oder Termine erzeugen; die Oberfläche stößt keine Folgen mehr selbst an.",
+      "description": "Wendet die fachlichen Folgen einer Stimme serverseitig und kanalunabhängig an: Aufgabenfolge per bestehendem Trigger, Brieffreigabe (approved, genau eine Versandaufgabe, Benachrichtigung) und Briefrückgabe (revision_requested, genau eine Überarbeitungsaufgabe) sowie die einmalige Terminanlage bei einer Terminanfrage. decision_follow_up_effects macht die Folgen idempotent, sodass Wiederholungen und Antwortwechsel keine doppelten Aufgaben oder Termine erzeugen; die Oberfläche stößt keine Folgen mehr selbst an. Fehlgeschlagene Folgen werden je Entscheidung und Art in decision_follow_up_jobs festgehalten, mit der Sperrreihenfolge Entscheidung-vor-Auftrag und Backoff wiederholt, nach max_attempts als fehlgeschlagen sichtbar und können vom Ersteller oder der Büroleitung manuell neu gestartet werden. Der Processor sperrt nie einen Auftrag vor seiner Entscheidung, weil der Antwort-Trigger die Entscheidung hält und den Auftrag nach der Briefaktion auflöst.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -204,7 +210,11 @@
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
         "supabase/migrations/20261202060000_decision_follow_ups.sql",
+        "supabase/migrations/20261202290000_decision_follow_up_retries.sql",
+        "supabase/migrations/20261202310000_decision_lock_ordering.sql",
         "src/components/task-decisions/TaskDecisionResponse.tsx",
+        "src/components/task-decisions/DecisionFollowUpStatus.tsx",
+        "src/features/decisions/api.ts",
         "docs/decision-follow-ups.md"
       ],
       "rpcs": [
@@ -212,13 +222,22 @@
         "decision_letter_follow_up",
         "decision_appointment_follow_up",
         "decision_follow_up_apply_once",
+        "decision_follow_up_enqueue_failure",
+        "decision_follow_up_resolve",
+        "decision_follow_up_process_job",
+        "process_decision_follow_up_jobs",
+        "retry_decision_follow_up",
+        "get_decision_follow_up_jobs",
+        "get_decision_follow_up_failures",
         "record_letter_approval",
-        "decision_follow_ups_selftest"
+        "decision_follow_ups_selftest",
+        "decision_follow_up_retry_selftest"
       ],
       "tables": [
         "task_decisions",
         "task_decision_responses",
         "decision_follow_up_effects",
+        "decision_follow_up_jobs",
         "letters",
         "tasks",
         "appointments"
@@ -232,11 +251,16 @@
         "decision-lifecycle",
         "letter-lifecycle"
       ],
+      "integrationTests": [
+        "scripts/test-decision-concurrency.mjs"
+      ],
       "docs": [
-        "docs/decision-follow-ups.md"
+        "docs/decision-follow-ups.md",
+        "docs/decision-lock-ordering.md"
       ],
       "limitations": [
-        "Geprüft ist die Folge-Logik über den Selbsttest (Terminanlage, Brieffreigabe, Wiederholung, Antwortwechsel). Die Migration lief gegen keine Datenbank; echter Mail-/Matrix-Versand und Klicks in der Oberfläche sind nicht ausgeführt."
+        "Geprüft ist die Folge-Logik über die Selbsttests (Terminanlage, Brieffreigabe, Wiederholung, Antwortwechsel sowie Fehlerfesthaltung, Backoff, Endstatus und manueller Neustart). Die Migrationen liefen gegen keine Datenbank; der pg_cron-Lauf, echter Mail-/Matrix-Versand und Klicks in der Oberfläche sind nicht ausgeführt.",
+        "Der parallele Test scripts/test-decision-concurrency.mjs prüft Antwort-Trigger und Processor mit echten Verbindungen, benötigt aber eine PostgreSQL-Datenbank mit allen Migrationen; in dieser Umgebung nicht ausgeführt."
       ],
       "dependsOn": [
         "decisions.vote",
@@ -396,7 +420,9 @@
         "src/components/dashboard/DashboardDecisionsWidget.tsx",
         "supabase/legacy/migrations/20261128090001_decision_vote_withdrawal_snapshot.sql",
         "supabase/migrations/20261202200000_decision_vote_revision_guards.sql",
-        "docs/decision-vote-revision.md"
+        "supabase/migrations/20261202310000_decision_lock_ordering.sql",
+        "docs/decision-vote-revision.md",
+        "docs/decision-lock-ordering.md"
       ],
       "components": [
         "src/components/dashboard/DashboardDecisionsWidget.tsx"
@@ -425,8 +451,12 @@
         "decision-lifecycle",
         "task-lifecycle"
       ],
+      "integrationTests": [
+        "scripts/test-decision-concurrency.mjs"
+      ],
       "limitations": [
         "Die Zustellung der Votum-Benachrichtigung lässt sich nicht zurückholen; die Rücknahme berührt sie nicht, weil sie zum Votum gehört hat.",
+        "Die Rücknahme sperrt seit 20261202290000 Entscheidung, Teilnahme und Aufgabe vor dem internen Effektpfad. Der parallele Test gegen eine echte PostgreSQL-Datenbank ist in dieser Umgebung nicht ausgeführt.",
         "Ein Votum aus der Zeit vor dem Snapshot (Migration 20261128090000) hat keinen gespeicherten Vorher-Zustand; seine Rücknahme vermerkt das im Verlauf und lässt den Ball beim Büro.",
         "Bereits ausgelöste Brief- oder Terminfolgen werden nicht automatisch zurückgenommen; die Rücknahme wird dann abgewiesen. Der Selbsttest prüft das mit einem Effekt-Eintrag, nicht mit echten Briefen oder Terminen."
       ]
@@ -444,7 +474,9 @@
       "evidence": [
         "src/pages/DecisionResponse.tsx",
         "supabase/migrations/20261202200000_decision_vote_revision_guards.sql",
-        "docs/decision-vote-revision.md"
+        "supabase/migrations/20261202310000_decision_lock_ordering.sql",
+        "docs/decision-vote-revision.md",
+        "docs/decision-lock-ordering.md"
       ],
       "tables": [
         "task_decision_responses",
@@ -466,6 +498,9 @@
       ],
       "scenarios": [
         "decision-lifecycle"
+      ],
+      "integrationTests": [
+        "scripts/test-decision-concurrency.mjs"
       ]
     },
     {
@@ -795,7 +830,7 @@
       "id": "decisions.phase-model",
       "subarea": "Abstimmung",
       "name": "Einheitliches Statusmodell mit Beschluss und Umsetzung",
-      "description": "Führt eine serverseitig gepflegte Phase für Entscheidungen: voting (Abstimmung läuft), questions (mindestens eine unbeantwortete Rückfrage), decided (verbindlicher Beschluss), implementation (Umsetzung begonnen) und archived. Die Phase wird aus Status, decided_at, implementation_started_at und offenen Rückfragen abgeleitet und von Triggern auf Entscheidung und Antworten aktuell gehalten; sie ist nicht frei setzbar. decide_decision (Ersteller oder Büroleitung) verlangt, dass alle Teilnehmenden geantwortet haben und keine Rückfrage offen ist, friert Voten und Inhalte ein und speichert das Ergebnis (yes/no/question/outcome). start_decision_implementation beginnt die Umsetzung, set_decision_status archiviert. Die Oberfläche zeigt die Phase als Badge und bietet Beschluss und Umsetzung im Ersteller-Menü an.",
+      "description": "Führt eine serverseitig gepflegte Phase für Entscheidungen: voting (Abstimmung läuft), questions (mindestens eine unbeantwortete Rückfrage), decided (verbindlicher Beschluss), implementation (Umsetzung begonnen) und archived. Die Phase wird aus Status, decided_at, implementation_started_at und offenen Rückfragen abgeleitet und von Triggern auf Entscheidung und Antworten aktuell gehalten; sie ist nicht frei setzbar. decide_decision (Ersteller oder Büroleitung) verlangt, dass alle Teilnehmenden geantwortet haben (oder das konfigurierte Quorum erreicht ist) und keine Rückfrage offen ist, friert Voten und Inhalte ein und speichert das Ergebnis über decision_outcome_for (outcome, winner, Optionszahlen, Regel; yes/no/question bleiben kompatibel). start_decision_implementation beginnt die Umsetzung, set_decision_status archiviert. Die Oberfläche zeigt die Phase als Badge und bietet Beschluss und Umsetzung im Ersteller-Menü an.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -803,6 +838,7 @@
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
         "supabase/migrations/20261202180000_decision_phase_model.sql",
+        "supabase/migrations/20261202300000_decision_outcome_rules.sql",
         "src/features/decisions/phase.ts",
         "src/components/task-decisions/DecisionCompactCard.tsx",
         "docs/decision-phase-model.md"
@@ -838,10 +874,59 @@
       ]
     },
     {
+      "id": "decisions.outcome-rules",
+      "subarea": "Abstimmung",
+      "name": "Beschlussermittlung für alle Antwortoptionen und Regeln",
+      "description": "Wertet Beschlüsse über alle konfigurierten Antwortoptionen aus, nicht nur über yes/no. Jede Option trägt einen Beschlusswert (accept, reject, neutral; fehlt er, wird er aus dem Schlüssel abgeleitet), und task_decisions.decision_rule legt Mehrheit, qualifizierte Schwelle, Einstimmigkeit oder die häufigste Option samt Quorum und Tie-Behandlung fest. decision_outcome_for ist die einzige Auswertung; decide_decision speichert outcome, Gewinner, Optionszahlen und Regel in decision_result, während decision_result_counts und decision_result_summary die letzte Hauptantwort je Teilnehmer zählen. Die Oberfläche konfiguriert die Regel bei der Anfrage, setzt den Beschlusswert je Option und zeigt das gespeicherte Ergebnis; Stimmengleichheit gilt als offen, nicht als Ablehnung.",
+      "category": "fachlich",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "ui",
+      "coverage": "selftest",
+      "testResult": "nicht-ausgefuehrt",
+      "evidence": [
+        "supabase/migrations/20261202300000_decision_outcome_rules.sql",
+        "src/features/decisions/model.ts",
+        "src/features/decisions/outcome.test.ts",
+        "src/components/task-decisions/ResponseOptionsEditor.tsx",
+        "src/components/task-decisions/TaskDecisionCreator.tsx",
+        "src/components/task-decisions/TaskDecisionDetails.tsx",
+        "docs/decision-outcome-rules.md"
+      ],
+      "rpcs": [
+        "decide_decision",
+        "decision_outcome_for",
+        "decision_rule_normalized",
+        "decision_option_outcome",
+        "decision_outcome_selftest"
+      ],
+      "tables": [
+        "task_decisions",
+        "task_decision_responses",
+        "task_decision_participants"
+      ],
+      "roles": [
+        "bueroleitung",
+        "mitarbeiter",
+        "abgeordneter"
+      ],
+      "scenarios": [
+        "decision-lifecycle"
+      ],
+      "docs": [
+        "docs/decision-outcome-rules.md"
+      ],
+      "limitations": [
+        "Migration und Datenbank-Selbsttest sind ohne Supabase-Instanz nicht ausgeführt; die Regel- und Optionsauswahl ist nicht im Browser geprüft."
+      ],
+      "dependsOn": [
+        "decisions.phase-model"
+      ]
+    },
+    {
       "id": "decisions.security-boundaries",
       "subarea": "Regeln",
       "name": "Mandantengrenzen, RLS, RPC- und Storage-Rechte prüfen",
-      "description": "Zieht die Sicherheitsgrenzen der Entscheidungen nach: can_access_decision und user_can_access_task_decision verlangen eine aktive Mitgliedschaft im Mandanten der Entscheidung, bevor Ersteller, Teilnahme, Aufgabeninhaber oder visible_to_all zählen. Damit enden Kommentar-, Themen-, Reaktions-, Verlaufs-, Nudge- und Anhangs-Policies an der Mandantengrenze, und ehemalige Mitglieder verlieren den Zugriff. task_decisions-INSERT verlangt created_by = auth.uid(), Teilnehmer-Policies verlangen die Zugehörigkeit der eingetragenen Person zum Büro. Die Storage-Lesepolicy für decision-attachments folgt der Entscheidungs-Sichtbarkeit statt „alle aktiven Büromitglieder“. get_my_work_decisions prüft p_user_id gegen auth.uid() (Service-Role ausgenommen), ist für anon gesperrt, und die Entscheidungstabellen sowie der Token-Trigger verlieren ihre anon-Rechte. Öffentlich bleibt nur der tokenbasierte Einladungslink; respond_to_decision_with_token ist service-role-only.",
+      "description": "Zieht die Sicherheitsgrenzen der Entscheidungen nach: can_access_decision und user_can_access_task_decision verlangen eine aktive Mitgliedschaft im Mandanten der Entscheidung, bevor Ersteller, Teilnahme, Aufgabeninhaber oder visible_to_all zählen. Damit enden Kommentar-, Themen-, Reaktions-, Verlaufs-, Nudge- und Anhangs-Policies an der Mandantengrenze, und ehemalige Mitglieder verlieren den Zugriff. task_decisions-INSERT verlangt created_by = auth.uid(), Teilnehmer-Policies verlangen die Zugehörigkeit der eingetragenen Person zum Büro. Die Storage-Lesepolicy für decision-attachments folgt der Entscheidungs-Sichtbarkeit statt „alle aktiven Büromitglieder“. get_my_work_decisions prüft p_user_id gegen auth.uid() (Service-Role ausgenommen), ist für anon gesperrt, und die Entscheidungstabellen sowie der Token-Trigger verlieren ihre anon-Rechte. Öffentlich bleibt nur der tokenbasierte Einladungslink; respond_to_decision_with_token ist service-role-only. Auch die lesenden Token- und Matrix-Pfade (Antwortseite, Matrix-Status, Matrix-Versand) verlangen can_access_decision, bevor Entscheidungsdaten herausgehen; der Matrix-Status liefert nur Summen und ist service-role-only.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -849,13 +934,17 @@
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
         "supabase/migrations/20261202160000_decision_security_boundaries.sql",
-        "docs/decision-security-boundaries.md"
+        "supabase/migrations/20261202280000_decision_read_access_guards.sql",
+        "docs/decision-security-boundaries.md",
+        "docs/decision-token-security.md"
       ],
       "rpcs": [
         "can_access_decision",
         "user_can_access_task_decision",
         "get_my_work_decisions",
-        "decision_security_boundaries_selftest"
+        "get_decision_token_status",
+        "decision_security_boundaries_selftest",
+        "decision_read_access_selftest"
       ],
       "tables": [
         "task_decisions",
@@ -876,7 +965,7 @@
         "docs/decision-security-boundaries.md"
       ],
       "limitations": [
-        "Der Selbsttest läuft nur gegen die Datenbank; in dieser Umgebung ohne Supabase-Instanz ist er nicht ausgeführt. Die Storage-Policy wird über ihren Katalogeintrag geprüft, nicht mit echten Uploads; der anon-Zugriff auf den Einladungslink wird über die Ausführungsrechte, nicht über einen echten Browseraufruf geprüft."
+        "Der Selbsttest läuft nur gegen die Datenbank; in dieser Umgebung ohne Supabase-Instanz ist er nicht ausgeführt. Die Storage-Policy wird über ihren Katalogeintrag geprüft, nicht mit echten Uploads; der anon-Zugriff auf den Einladungslink wird über die Ausführungsrechte, nicht über einen echten Browseraufruf geprüft. Die lesenden Matrix-Pfade sind über den Status-RPC und den Versand-Guard abgedeckt, aber nicht gegen einen echten Matrix-Server ausgeführt."
       ],
       "dependsOn": [
         "decisions.typed-references"
@@ -1386,16 +1475,17 @@
     {
       "id": "decisions.archive",
       "subarea": "Archiv",
-      "name": "Entscheidungen archivieren",
-      "description": "Archiviert abgeschlossene Entscheidungen automatisch oder manuell und hält die persönliche Archivkonfiguration je Büro unter Einstellungen → Sicherheit.",
+      "name": "Entscheidungen archivieren, löschen und aufbewahren",
+      "description": "Archiviert abgeschlossene Entscheidungen automatisch oder manuell, respektiert dabei auto_archive_on_completion, löscht endgültig nur archivierte und nie verwendete Entscheidungen und führt die persönliche Aufbewahrungsfrist je Büro unter Einstellungen → Sicherheit aus. Voten, Beschlüsse, Folgeaktionen, Kommentare, Anhänge sowie Brief-, Termin- und Meetingverknüpfungen schützen vor dem Löschen.",
       "category": "automatisiert",
       "implementationStatus": "implementiert",
       "integrationStatus": "system",
-      "coverage": "keine",
+      "coverage": "selftest",
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
         "supabase/functions/auto-archive-decisions/index.ts",
-        "src/components/administration/DecisionArchiveSettings.tsx"
+        "src/components/administration/DecisionArchiveSettings.tsx",
+        "supabase/migrations/20261202340000_decision_archive_retention_audit.sql"
       ],
       "routes": [
         "/settings?tab=sicherheit"
@@ -1408,22 +1498,88 @@
       ],
       "rpcs": [
         "auto_archive_completed_decisions",
-        "check_and_archive_decision"
+        "check_and_archive_decision",
+        "archive_decision_system",
+        "delete_decision",
+        "discard_decision_draft",
+        "delete_decision_selftest_record",
+        "purge_expired_decision_archive",
+        "purge_expired_decision_archive_internal",
+        "decision_delete_block_reason",
+        "decision_archive_retention_selftest"
       ],
       "tables": [
         "task_decisions",
-        "decision_archive_settings"
+        "decision_archive_settings",
+        "decision_follow_up_effects",
+        "decision_follow_up_jobs",
+        "audit_log_entries"
+      ],
+      "roles": [
+        "abgeordneter",
+        "admin",
+        "bueroleitung",
+        "mitarbeiter",
+        "system"
+      ],
+      "scenarios": [
+        "decision-lifecycle"
+      ],
+      "docs": [
+        "docs/decision-archive-retention-audit.md"
+      ],
+      "reviewPoints": [
+        "Der Cron-Lauf wurde hier nicht ausgeführt; der Nachweis ist die Funktion plus Einstellungsdialog."
+      ],
+      "limitations": [
+        "Die Migration ist syntaktisch mit PGlite geprüft, aber nicht gegen eine echte Supabase-/PostgreSQL-Instanz angewendet. Der Szenarioschritt archive-retention-audit wurde in dieser Umgebung nicht ausgeführt.",
+        "Die Aufbewahrung löscht bewusst keine Entscheidungen mit Voten, Beschluss, Folgeaktionen, Kommentaren, Anhängen oder Brief-, Termin- und Meetingverknüpfungen; diese bleiben unabhängig von auto_delete_after_days im Archiv.",
+        "Der Edge-Job wird durch den externen Scheduler ausgelöst; Laufzeit, Cron-Zeitplan und Zustellung der Löschmeldung wurden hier nicht geprüft."
+      ],
+      "dependsOn": [
+        "decisions.vote"
+      ]
+    },
+    {
+      "id": "decisions.lifecycle-audit",
+      "subarea": "Archiv",
+      "name": "Lebenszyklus-Audit für Entscheidungen",
+      "description": "Protokolliert Anlegen, Archivieren, Wiederherstellen, Beschluss, Umsetzung, endgültiges Löschen und Aufbewahrungslöschung in audit_log_entries. Die Einträge enthalten IDs, Status und Zeitstempel, aber keine Titel oder Beschreibungstexte, und bleiben bei Kaskadenlöschungen erhalten.",
+      "category": "automatisiert",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "system",
+      "coverage": "selftest",
+      "testResult": "nicht-ausgefuehrt",
+      "evidence": [
+        "supabase/migrations/20261202340000_decision_archive_retention_audit.sql"
+      ],
+      "rpcs": [
+        "audit_decision_lifecycle",
+        "delete_decision",
+        "purge_expired_decision_archive",
+        "decision_archive_retention_selftest"
+      ],
+      "tables": [
+        "task_decisions",
+        "audit_log_entries"
       ],
       "roles": [
         "admin",
         "bueroleitung",
         "system"
       ],
-      "reviewPoints": [
-        "Der Cron-Lauf wurde hier nicht ausgeführt; der Nachweis ist die Funktion plus Einstellungsdialog."
+      "scenarios": [
+        "decision-lifecycle"
+      ],
+      "docs": [
+        "docs/decision-archive-retention-audit.md"
+      ],
+      "limitations": [
+        "Der Audit-Trigger ist mit PGlite geprüft, aber nicht gegen eine echte Supabase-Instanz ausgeführt. Die Anzeige im Security-Cockpit wurde nicht im Browser geprüft.",
+        "Audit-Einträge sind bewusst nicht Teil der Löschkaskade; eine allgemeine Aufbewahrungs- oder Anonymisierungsroutine für audit_log_entries besteht weiterhin nicht."
       ],
       "dependsOn": [
-        "decisions.vote"
+        "decisions.archive"
       ]
     },
     {
@@ -1461,7 +1617,7 @@
       "id": "decisions.token-security",
       "subarea": "Einladungen",
       "name": "Antwortlinks absichern",
-      "description": "Prüft den Teilnehmer-Token der E-Mail- und Matrix-Antwort serverseitig: begrenzte Laufzeit (Standard 30 Tage), Widerruf und Neuaustellung durch Ersteller oder Büroleitung, Sperre nach zehn Fehlversuchen und Prüfung der aktuellen Büromitgliedschaft bei jedem Zugriff. Alle Fehlerfälle melden denselben Text; die Antwortseite liest Entscheidung und Optionen nur noch über die token-geprüfte Funktion.",
+      "description":         "Prüft den Teilnehmer-Token der E-Mail- und Matrix-Antwort serverseitig: begrenzte Laufzeit (Standard 30 Tage), Widerruf und Neuaustellung durch Ersteller oder Büroleitung, Sperre nach zehn Fehlversuchen und Prüfung der aktuellen Büromitgliedschaft bei jedem Zugriff. Alle Fehlerfälle melden denselben Text; die Antwortseite liest Entscheidung und Optionen nur noch über die token-geprüfte Funktion. Der lesende Matrix-Status nutzt denselben Token- und Zugriffspfad und liefert nur Summen; beide Lesepfade verlangen can_access_decision.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -1469,6 +1625,7 @@
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
         "supabase/migrations/20261202030000_decision_participant_token_security.sql",
+        "supabase/migrations/20261202280000_decision_read_access_guards.sql",
         "src/pages/DecisionResponse.tsx",
         "supabase/functions/send-decision-email/index.ts",
         "supabase/functions/process-decision-response/index.ts",
@@ -1476,6 +1633,8 @@
       ],
       "rpcs": [
         "get_decision_response_invitation",
+        "get_decision_token_status",
+        "decision_read_access_selftest",
         "revoke_decision_participant_token",
         "issue_decision_participant_token",
         "ensure_decision_participant_token",
@@ -1503,7 +1662,7 @@
         "docs/decision-token-security.md"
       ],
       "limitations": [
-        "Geprüft ist die Token-Logik über den Selbsttest (Ablauf, Widerruf, Neuaustellung, Sperre, Mitgliedschaft, gleicher Fehlertext). Ein echter Mailversand und Klicks in der Oberfläche sind nicht ausgeführt."
+        "Geprüft ist die Token-Logik über den Selbsttest (Ablauf, Widerruf, Neuaustellung, Sperre, Mitgliedschaft, gleicher Fehlertext) sowie der lesende Status-RPC (zentrale Zugriffsprüfung, nur Summen, service-role-only). Ein echter Mailversand, ein Matrix-Server und Klicks in der Oberfläche sind nicht ausgeführt."
       ],
       "dependsOn": [
         "decisions.email",
@@ -1514,21 +1673,28 @@
       "id": "decisions.matrix",
       "subarea": "Integration",
       "name": "Entscheidungen über Matrix beantworten",
-      "description": "Nimmt Antworten über einen Matrix-Handler entgegen, schreibt sie über denselben serverseitigen Abstimmungsweg wie Detailansicht und E-Mail-Link und protokolliert die Zustellung im Matrix-Verlauf.",
+      "description": "Nimmt Antworten über einen Matrix-Handler entgegen, schreibt sie über denselben serverseitigen Abstimmungsweg wie Detailansicht und E-Mail-Link und protokolliert die Zustellung im Matrix-Verlauf. Antworten und Status lesen über die token-geprüfte zentrale Berechtigungsprüfung; der Statusbefehl liefert nur Summen.",
       "category": "integration",
       "implementationStatus": "implementiert",
       "integrationStatus": "system",
-      "coverage": "keine",
+      "coverage": "selftest",
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
         "supabase/functions/matrix-decision-handler/index.ts",
-        "supabase/migrations/20261202010000_decision_single_vote_write_path.sql"
+        "supabase/functions/matrix-bot-handler/index.ts",
+        "supabase/migrations/20261202010000_decision_single_vote_write_path.sql",
+        "supabase/migrations/20261202280000_decision_read_access_guards.sql"
       ],
       "edgeFunctions": [
-        "matrix-decision-handler"
+        "matrix-decision-handler",
+        "matrix-bot-handler"
       ],
       "rpcs": [
-        "respond_to_decision_with_token"
+        "respond_to_decision_with_token",
+        "get_decision_response_invitation",
+        "get_decision_token_status",
+        "can_access_decision",
+        "decision_read_access_selftest"
       ],
       "tables": [
         "decision_matrix_messages",
@@ -1542,13 +1708,148 @@
         "docs/decision-vote-write-path.md"
       ],
       "limitations": [
-        "Der Handler ist öffentlich erreichbar und benötigt einen eigenen Signatur-/Secret-Schutz; die Härtung ist offen."
+        "Der Handler verlangt ein angemeldetes Konto oder das Matrix-Webhook-Secret und liest Entscheidungen nur über die token-geprüften RPCs. Gegen einen echten Matrix-Server ist der Ablauf nicht ausgeführt; der Selbsttest deckt Status-Lesepfad und zentrale Zugriffsprüfung ab, nicht den Matrix-Transport."
       ],
-      "reviewPoints": [
-        "Sicherheitsklassifikation public-webhook; zusätzlicher Schutz im Code nicht nachgewiesen."
+      "scenarios": [
+        "decision-lifecycle"
       ],
       "dependsOn": [
-        "decisions.vote"
+        "decisions.vote",
+        "decisions.token-security"
+      ]
+    },
+    {
+      "id": "decisions.tenant-scope",
+      "subarea": "Sicherheit",
+      "name": "Explizite Mandantenauswahl für Entscheidungen",
+      "description": "Jede Entscheidungs-RPC, jede Abfrage, jeder Cache-Key und jeder Realtime-Kanal ist an den ausdrücklich aktiven Mandanten gebunden. Die Oberfläche übergibt die Mandanten-ID aus useTenant; die zentrale API fällt nur auf den validierten aktiven Scope zurück. Neue tenant-pflichtige RPC-Überladungen prüfen zuerst die Mitgliedschaft und danach task_decisions.tenant_id; die bisherigen mandantenlosen Überladungen sind für authenticated gesperrt und dienen nur noch als interne Implementierung. Kindtabellen ohne eigene tenant_id werden über die zugehörige Entscheidung bzw. deren IDs gefiltert, nie ungefiltert abonniert. Cache-Invalidierungen treffen nur Query-Keys, die den aktiven Mandanten enthalten.",
+      "category": "fachlich",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "ui",
+      "coverage": "selftest",
+      "testResult": "nicht-ausgefuehrt",
+      "evidence": [
+        "supabase/migrations/20261202320000_decision_explicit_tenant_scope.sql",
+        "src/features/decisions/api.ts",
+        "src/hooks/useMyWorkDecisionsData.ts",
+        "src/hooks/useDashboardRealtime.ts",
+        "src/features/decisions/useDeputyDashboardDecisions.ts",
+        "src/components/task-decisions/hooks/useDecisionOverviewData.ts",
+        "docs/decision-tenant-scope.md"
+      ],
+      "rpcs": [
+        "get_my_work_decisions",
+        "get_decision_follow_up_jobs",
+        "get_decision_follow_up_failures",
+        "retry_decision_follow_up",
+        "respond_to_decision",
+        "withdraw_decision_response",
+        "set_decision_status",
+        "decide_decision",
+        "start_decision_implementation",
+        "set_decision_creator_response",
+        "reply_to_decision_response",
+        "edit_decision",
+        "add_decision_participants",
+        "remove_decision_participant",
+        "create_decision_task",
+        "mark_decision_request_notifications_read",
+        "request_decision_email_invites",
+        "create_work_decision",
+        "decision_tenant_guard",
+        "decision_response_tenant_guard",
+        "decision_follow_up_job_tenant_guard",
+        "decision_tenant_scope_selftest"
+      ],
+      "tables": [
+        "task_decisions",
+        "task_decision_participants",
+        "task_decision_responses",
+        "task_decision_attachments",
+        "task_decision_comments",
+        "task_decision_comment_reactions",
+        "decision_follow_up_jobs"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter"
+      ],
+      "scenarios": [
+        "decision-lifecycle"
+      ],
+      "docs": [
+        "docs/decision-tenant-scope.md"
+      ],
+      "limitations": [
+        "Die Migration ist syntaktisch mit PGlite geprüft, aber nicht gegen eine echte Supabase-/PostgreSQL-Instanz angewendet. Der Selbsttest decision_tenant_scope_selftest sowie die bestehenden Entscheidungs-Selbsttests wurden in dieser Umgebung nicht ausgeführt.",
+        "Kindtabellen ohne tenant_id (Antworten, Teilnehmende, Anhänge, Kommentare, Reaktionen) können nicht direkt per tenant_id gefiltert werden. Sie werden ausschließlich über die zugehörige, tenant-geprüfte Entscheidung oder deren IDs gelesen und abonniert; für breite Dashboards wird auf den Trigger aktualisierte task_decisions-Zeile zurückgegriffen."
+      ],
+      "dependsOn": [
+        "decisions.create",
+        "decisions.vote",
+        "decisions.follow-ups"
+      ]
+    },
+    {
+      "id": "decisions.search-pagination",
+      "subarea": "Übersicht",
+      "name": "Serverseitige Suche und Cursor-Pagination",
+      "description": "Die Entscheidungsübersicht sucht Titel und Beschreibung serverseitig über einen deutschen tsvector-Index und lädt offene sowie archivierte Entscheidungen getrennt über echte Keyset-Cursor. get_decision_page prüft Mandant und Sichtbarkeit, liefert pro Seite einen opaken Cursor und weist fremde Mandanten, unbekannte Buckets sowie Cursor aus einer anderen Abfrage ab. Die Oberfläche hält je Bucket nur den nächsten Cursor und hängt weitere Seiten ohne Doppelungen an.",
+      "category": "fachlich",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "ui",
+      "coverage": "selftest",
+      "testResult": "nicht-ausgefuehrt",
+      "evidence": [
+        "supabase/migrations/20261202330000_decision_search_cursor.sql",
+        "src/features/decisions/api.ts",
+        "src/components/task-decisions/hooks/useDecisionOverviewData.ts",
+        "src/components/task-decisions/hooks/useDecisionFiltering.ts",
+        "src/components/task-decisions/DecisionOverview.tsx",
+        "src/features/selftest/scenarios/decision-lifecycle.ts",
+        "docs/decision-search-pagination.md"
+      ],
+      "routes": [
+        "/decisions"
+      ],
+      "components": [
+        "src/components/task-decisions/DecisionOverview.tsx",
+        "src/components/task-decisions/DecisionCardList.tsx"
+      ],
+      "hooks": [
+        "src/components/task-decisions/hooks/useDecisionOverviewData.ts",
+        "src/components/task-decisions/hooks/useDecisionFiltering.ts"
+      ],
+      "rpcs": [
+        "get_decision_page",
+        "decision_search_cursor_selftest"
+      ],
+      "tables": [
+        "task_decisions",
+        "task_decision_participants",
+        "task_decision_responses",
+        "task_decision_attachments",
+        "tasks"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter"
+      ],
+      "scenarios": [
+        "decision-lifecycle"
+      ],
+      "docs": [
+        "docs/decision-search-pagination.md"
+      ],
+      "limitations": [
+        "Die Migration ist syntaktisch mit PGlite geprüft, aber nicht gegen eine echte Supabase-/PostgreSQL-Instanz angewendet. Der Szenarioschritt search-cursor wurde in dieser Umgebung nicht ausgeführt.",
+        "Die Tab-Zähler zeigen weiterhin die geladenen Seiten; für Kategorien außerhalb der ersten offenen Seite kann ein Zähler daher vor dem Nachladen unvollständig sein."
+      ],
+      "dependsOn": [
+        "decisions.tenant-scope",
+        "decisions.archive"
       ]
     }
   ]

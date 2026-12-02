@@ -17,11 +17,13 @@ import { CommentThread, CommentData } from "./CommentThread";
 import { DecisionFileUpload } from "./DecisionFileUpload";
 import { TaskDecisionResponse } from "./TaskDecisionResponse";
 import { DecisionEditDialog } from "./DecisionEditDialog";
+import { DecisionFollowUpStatus } from "./DecisionFollowUpStatus";
 import { CaseItemMeetingSelector } from "@/components/my-work/CaseItemMeetingSelector";
 import { cn } from "@/lib/utils";
 import { formatDistanceToNow } from "date-fns";
 import { de } from "date-fns/locale";
 import { ResponseOption, getColorClasses, getDefaultOptions } from "@/lib/decisionTemplates";
+import { decisionOutcomeMeta, resolveDecisionOutcome } from "@/features/decisions/model";
 import { berlinClock, berlinDate } from "@/utils/berlinDate";
 import type { ParticipantProfile } from "@/types/taskDecisions";
 
@@ -34,9 +36,12 @@ import {
   type TaskDecisionDetailsProps,
 } from "./taskDecisionDetails/types";
 import { notify } from "@/lib/notify";
+import { useTenant } from "@/hooks/useTenant";
 import { archiveDecision as archiveDecisionRequest, markDecisionNotificationsRead, replyToDecisionResponse, setDecisionCreatorResponse } from "@/features/decisions/api";
 
 export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, highlightCommentId = null, highlightResponseId = null }: TaskDecisionDetailsProps) => {
+  const { currentTenant } = useTenant();
+  const tenantId = currentTenant?.id;
   const [decision, setDecision] = useState<DecisionDetailsState | null>(null);
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
@@ -60,15 +65,15 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
   }, []);
 
   useEffect(() => {
-    if (decisionId && isOpen) {
+    if (decisionId && tenantId && isOpen) {
       loadDecisionDetails();
     }
-  }, [decisionId, isOpen]);
+  }, [decisionId, tenantId, isOpen]);
 
   useEffect(() => {
-    if (!decisionId || !isOpen) return;
+    if (!decisionId || !isOpen || !tenantId) return;
     void markDecisionNotificationsRead(decisionId);
-  }, [decisionId, isOpen]);
+  }, [decisionId, isOpen, tenantId]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -90,7 +95,7 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
   };
 
   const loadDecisionDetails = async () => {
-    if (!decisionId) return;
+    if (!decisionId || !tenantId) return;
 
     try {
       // Load decision details
@@ -105,12 +110,16 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
           created_by,
           created_at,
           status,
+          decided_at,
+          decision_rule,
+          decision_result,
           tasks (
             id,
             title
           )
         `)
         .eq('id', decisionId)
+        .eq('tenant_id', tenantId)
         .maybeSingle();
 
       if (decisionError) throw decisionError;
@@ -127,6 +136,7 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
       const { data: topicsData } = await supabase
         .from('task_decision_topics')
         .select('topic_id')
+        .eq('tenant_id', tenantId)
         .eq('decision_id', decisionId);
       
       const topicIds = topicsData?.map((t: Record<string, any>) => t.topic_id) || [];
@@ -460,7 +470,8 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
       const { error } = await supabase
         .from('task_decisions')
         .update({ meeting_id: meetingId, pending_for_jour_fixe: false })
-        .eq('id', decision.id);
+        .eq('id', decision.id)
+        .eq('tenant_id', tenantId!);
       if (error) throw error;
       setDecision((prev) => prev ? { ...prev, meeting_id: meetingId, pending_for_jour_fixe: false } : prev);
       notify.success("Zugeordnet", { description: "Entscheidung wurde dem Jour Fixe zugeordnet." 
@@ -479,7 +490,8 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
       const { error } = await supabase
         .from('task_decisions')
         .update({ pending_for_jour_fixe: true, meeting_id: null })
-        .eq('id', decision.id);
+        .eq('id', decision.id)
+        .eq('tenant_id', tenantId!);
       if (error) throw error;
       setDecision((prev) => prev ? { ...prev, meeting_id: null, pending_for_jour_fixe: true } : prev);
       notify.success("Vorgemerkt", { description: "Entscheidung wurde für den nächsten Jour Fixe vorgemerkt." 
@@ -518,17 +530,9 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
   const isCreator = currentUserId === decision.created_by;
   const summary = getResponseSummary();
   const currentUserParticipant = participants.find(p => p.user_id === currentUserId);
-  const responseOptionKeys = summary.responseOptions.map(option => option.key).sort();
-  const isYesNoTypeDecision =
-    responseOptionKeys.length === 2 &&
-    responseOptionKeys[0] === 'no' &&
-    responseOptionKeys[1] === 'yes';
-  const isYesNoQuestionTypeDecision =
-    responseOptionKeys.length === 3 &&
-    responseOptionKeys[0] === 'no' &&
-    responseOptionKeys[1] === 'question' &&
-    responseOptionKeys[2] === 'yes';
-  const shouldShowDecisionResultBadge = isYesNoTypeDecision || isYesNoQuestionTypeDecision;
+  const decisionOutcome = resolveDecisionOutcome({ ...decision, participants });
+  const decisionOutcomeInfo = decisionOutcomeMeta(decisionOutcome);
+  const shouldShowDecisionResultBadge = summary.pending === 0 && summary.total > 0;
 
   const getInitials = (name: string | null) => {
     if (!name) return '?';
@@ -728,6 +732,8 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
           )}
         </DialogHeader>
 
+        <DecisionFollowUpStatus decisionId={decision.id} />
+
         <div className="space-y-4">
           <div className={cn("grid gap-4", currentUserParticipant ? "md:grid-cols-2" : "grid-cols-1")}>
           {/* Response Summary */}
@@ -757,31 +763,26 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
               </div>
               
               {/* Result badge when all have responded */}
-              {shouldShowDecisionResultBadge && summary.pending === 0 && summary.total > 0 && (
+              {shouldShowDecisionResultBadge && (
                 <div className="mt-3 pt-3 border-t">
-                  {summary.responseOptions.some(option => option.key === 'question') && summary.questionCount > 0 ? (
-                    <Badge 
-                      variant="outline" 
+                  {summary.questionCount > 0 ? (
+                    <Badge
+                      variant="outline"
                       className="text-sm text-palette-orange border-palette-orange bg-palette-orange/10"
                     >
                       <HelpCircle className="h-3.5 w-3.5 mr-1" />
                       Rückfragen offen
                     </Badge>
-                  ) : summary.yesCount > summary.noCount ? (
-                    <Badge 
-                      variant="outline" 
-                      className="text-sm text-palette-green border-palette-green bg-palette-green/10"
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
-                      Angenommen
-                    </Badge>
                   ) : (
-                    <Badge 
-                      variant="outline" 
-                      className="text-sm text-palette-red border-palette-red bg-palette-red/10"
-                    >
-                      <XCircle className="h-3.5 w-3.5 mr-1" />
-                      Abgelehnt
+                    <Badge variant="outline" className={cn("text-sm", decisionOutcomeInfo.badgeClassName)}>
+                      {decisionOutcome.outcome === "accepted" ? (
+                        <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
+                      ) : decisionOutcome.outcome === "rejected" ? (
+                        <XCircle className="h-3.5 w-3.5 mr-1" />
+                      ) : (
+                        <HelpCircle className="h-3.5 w-3.5 mr-1" />
+                      )}
+                      {decisionOutcomeInfo.label}
                     </Badge>
                   )}
                 </div>

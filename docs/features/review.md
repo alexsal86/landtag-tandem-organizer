@@ -11,7 +11,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Review-Hinweise: **0**
 - Nicht zugeordnete Objekte: **4**, davon ohne Ausnahme: **0**
 
-## Funktionen ohne zugeordneten Test (84)
+## Funktionen ohne zugeordneten Test (82)
 
 - `mywork.tabs` — Meine Arbeit – Bereichsnavigation und Einstellungen
 - `mywork.navigation-previews` — Vorschauen für Kalender, Aufgaben, Akten, Chat und Kontakte
@@ -31,9 +31,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `automation.templates` — Automatisierungs-Vorlagen
 - `documents.email` — Dokumente per E-Mail versenden
 - `letters.templates` — Briefvorlagen und Anlässe
-- `decisions.archive` — Entscheidungen archivieren
 - `decisions.email` — Entscheidungs-E-Mails
-- `decisions.matrix` — Entscheidungen über Matrix beantworten
 - `redaktion.assets-campaigns` — Social-Assets und Kampagnen
 - `redaktion.calendar-reminders` — Redaktionskalender und Erinnerungen
 - `press.releases` — Pressemitteilungen erstellen und freigeben
@@ -98,7 +96,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `knowledge.collaboration` — Kollaborative Wissensbearbeitung
 - `knowledge.management` — Wissensverwaltung
 
-## Funktionen ohne Dokumentationsverweis (179)
+## Funktionen ohne Dokumentationsverweis (178)
 
 - `mywork.tabs` — Meine Arbeit – Bereichsnavigation und Einstellungen
 - `mywork.quick-access` — Schnellzugriff und zuletzt besuchte Seiten
@@ -149,7 +147,6 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `decisions.change-vote` — Antwort ändern und Verlauf einsehen
 - `decisions.attachments` — Anhänge an Entscheidungen
 - `decisions.remind` — Offene Entscheidungen anmahnen
-- `decisions.archive` — Entscheidungen archivieren
 - `decisions.email` — Entscheidungs-E-Mails
 - `redaktion.approval` — Social-Media-Freigabe
 - `redaktion.assets-campaigns` — Social-Assets und Kampagnen
@@ -296,7 +293,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `platform.notification-delivery-legacy-policy` — Frühere fachübergreifende Zustellrichtlinie (ersetzt) (entfernt)
 - `cases.legacy-routes` — Legacy-Vorgangsrouten (veraltet)
 
-## Funktionen mit Einschränkungen oder offenen Punkten (153)
+## Funktionen mit Einschränkungen oder offenen Punkten (157)
 
 ### `mywork.dashboard`
 
@@ -571,10 +568,12 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 ### `decisions.vote`
 
 - Geprüft ist der gemeinsame Schreibweg über den Selbsttest (beide Eintrittspunkte, Options- und Kommentarpflicht, Ersteller-Sperre, geschlossene Entscheidung). Echte E-Mail- und Matrix-Zustellung sowie Klicks in der Oberfläche sind nicht ausgeführt.
+- Der parallele Test scripts/test-decision-concurrency.mjs braucht eine echte PostgreSQL-Datenbank mit allen Migrationen; in dieser Umgebung ist keine Datenbank verfügbar, daher nicht ausgeführt.
 
 ### `decisions.follow-ups`
 
-- Geprüft ist die Folge-Logik über den Selbsttest (Terminanlage, Brieffreigabe, Wiederholung, Antwortwechsel). Die Migration lief gegen keine Datenbank; echter Mail-/Matrix-Versand und Klicks in der Oberfläche sind nicht ausgeführt.
+- Geprüft ist die Folge-Logik über die Selbsttests (Terminanlage, Brieffreigabe, Wiederholung, Antwortwechsel sowie Fehlerfesthaltung, Backoff, Endstatus und manueller Neustart). Die Migrationen liefen gegen keine Datenbank; der pg_cron-Lauf, echter Mail-/Matrix-Versand und Klicks in der Oberfläche sind nicht ausgeführt.
+- Der parallele Test scripts/test-decision-concurrency.mjs prüft Antwort-Trigger und Processor mit echten Verbindungen, benötigt aber eine PostgreSQL-Datenbank mit allen Migrationen; in dieser Umgebung nicht ausgeführt.
 
 ### `decisions.server-rules`
 
@@ -583,6 +582,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 ### `decisions.withdraw-vote`
 
 - Die Zustellung der Votum-Benachrichtigung lässt sich nicht zurückholen; die Rücknahme berührt sie nicht, weil sie zum Votum gehört hat.
+- Die Rücknahme sperrt seit 20261202290000 Entscheidung, Teilnahme und Aufgabe vor dem internen Effektpfad. Der parallele Test gegen eine echte PostgreSQL-Datenbank ist in dieser Umgebung nicht ausgeführt.
 - Ein Votum aus der Zeit vor dem Snapshot (Migration 20261128090000) hat keinen gespeicherten Vorher-Zustand; seine Rücknahme vermerkt das im Verlauf und lässt den Ball beim Büro.
 - Bereits ausgelöste Brief- oder Terminfolgen werden nicht automatisch zurückgenommen; die Rücknahme wird dann abgewiesen. Der Selbsttest prüft das mit einem Effekt-Eintrag, nicht mit echten Briefen oder Terminen.
 
@@ -614,9 +614,13 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 - Der Selbsttest läuft nur gegen die Datenbank und ist in dieser Umgebung ohne Supabase-Instanz nicht ausgeführt. Die Phasen-Badges und das Ersteller-Menü sind nicht im Browser geprüft.
 
+### `decisions.outcome-rules`
+
+- Migration und Datenbank-Selbsttest sind ohne Supabase-Instanz nicht ausgeführt; die Regel- und Optionsauswahl ist nicht im Browser geprüft.
+
 ### `decisions.security-boundaries`
 
-- Der Selbsttest läuft nur gegen die Datenbank; in dieser Umgebung ohne Supabase-Instanz ist er nicht ausgeführt. Die Storage-Policy wird über ihren Katalogeintrag geprüft, nicht mit echten Uploads; der anon-Zugriff auf den Einladungslink wird über die Ausführungsrechte, nicht über einen echten Browseraufruf geprüft.
+- Der Selbsttest läuft nur gegen die Datenbank; in dieser Umgebung ohne Supabase-Instanz ist er nicht ausgeführt. Die Storage-Policy wird über ihren Katalogeintrag geprüft, nicht mit echten Uploads; der anon-Zugriff auf den Einladungslink wird über die Ausführungsrechte, nicht über einen echten Browseraufruf geprüft. Die lesenden Matrix-Pfade sind über den Status-RPC und den Versand-Guard abgedeckt, aber nicht gegen einen echten Matrix-Server ausgeführt.
 
 ### `decisions.deadline-reminders`
 
@@ -663,16 +667,33 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 ### `decisions.archive`
 
+- Die Migration ist syntaktisch mit PGlite geprüft, aber nicht gegen eine echte Supabase-/PostgreSQL-Instanz angewendet. Der Szenarioschritt archive-retention-audit wurde in dieser Umgebung nicht ausgeführt.
+- Die Aufbewahrung löscht bewusst keine Entscheidungen mit Voten, Beschluss, Folgeaktionen, Kommentaren, Anhängen oder Brief-, Termin- und Meetingverknüpfungen; diese bleiben unabhängig von auto_delete_after_days im Archiv.
+- Der Edge-Job wird durch den externen Scheduler ausgelöst; Laufzeit, Cron-Zeitplan und Zustellung der Löschmeldung wurden hier nicht geprüft.
 - Der Cron-Lauf wurde hier nicht ausgeführt; der Nachweis ist die Funktion plus Einstellungsdialog.
+
+### `decisions.lifecycle-audit`
+
+- Der Audit-Trigger ist mit PGlite geprüft, aber nicht gegen eine echte Supabase-Instanz ausgeführt. Die Anzeige im Security-Cockpit wurde nicht im Browser geprüft.
+- Audit-Einträge sind bewusst nicht Teil der Löschkaskade; eine allgemeine Aufbewahrungs- oder Anonymisierungsroutine für audit_log_entries besteht weiterhin nicht.
 
 ### `decisions.token-security`
 
-- Geprüft ist die Token-Logik über den Selbsttest (Ablauf, Widerruf, Neuaustellung, Sperre, Mitgliedschaft, gleicher Fehlertext). Ein echter Mailversand und Klicks in der Oberfläche sind nicht ausgeführt.
+- Geprüft ist die Token-Logik über den Selbsttest (Ablauf, Widerruf, Neuaustellung, Sperre, Mitgliedschaft, gleicher Fehlertext) sowie der lesende Status-RPC (zentrale Zugriffsprüfung, nur Summen, service-role-only). Ein echter Mailversand, ein Matrix-Server und Klicks in der Oberfläche sind nicht ausgeführt.
 
 ### `decisions.matrix`
 
-- Der Handler ist öffentlich erreichbar und benötigt einen eigenen Signatur-/Secret-Schutz; die Härtung ist offen.
-- Sicherheitsklassifikation public-webhook; zusätzlicher Schutz im Code nicht nachgewiesen.
+- Der Handler verlangt ein angemeldetes Konto oder das Matrix-Webhook-Secret und liest Entscheidungen nur über die token-geprüften RPCs. Gegen einen echten Matrix-Server ist der Ablauf nicht ausgeführt; der Selbsttest deckt Status-Lesepfad und zentrale Zugriffsprüfung ab, nicht den Matrix-Transport.
+
+### `decisions.tenant-scope`
+
+- Die Migration ist syntaktisch mit PGlite geprüft, aber nicht gegen eine echte Supabase-/PostgreSQL-Instanz angewendet. Der Selbsttest decision_tenant_scope_selftest sowie die bestehenden Entscheidungs-Selbsttests wurden in dieser Umgebung nicht ausgeführt.
+- Kindtabellen ohne tenant_id (Antworten, Teilnehmende, Anhänge, Kommentare, Reaktionen) können nicht direkt per tenant_id gefiltert werden. Sie werden ausschließlich über die zugehörige, tenant-geprüfte Entscheidung oder deren IDs gelesen und abonniert; für breite Dashboards wird auf den Trigger aktualisierte task_decisions-Zeile zurückgegriffen.
+
+### `decisions.search-pagination`
+
+- Die Migration ist syntaktisch mit PGlite geprüft, aber nicht gegen eine echte Supabase-/PostgreSQL-Instanz angewendet. Der Szenarioschritt search-cursor wurde in dieser Umgebung nicht ausgeführt.
+- Die Tab-Zähler zeigen weiterhin die geladenen Seiten; für Kategorien außerhalb der ersten offenen Seite kann ein Zähler daher vor dem Nachladen unvollständig sein.
 
 ### `redaktion.planner`
 

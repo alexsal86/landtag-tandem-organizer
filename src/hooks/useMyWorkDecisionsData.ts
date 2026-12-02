@@ -61,8 +61,11 @@ type RpcDecision = {
 type RpcProfile = { user_id: string; display_name: string | null; badge_color: string | null; avatar_url: string | null };
 type RpcResult = { decisions: RpcDecision[]; profiles: RpcProfile[] };
 
-async function fetchMyWorkDecisions(userId: string): Promise<MyWorkDecision[]> {
-  const { data: rpcData, error: rpcError } = await supabase.rpc("get_my_work_decisions", { p_user_id: userId });
+async function fetchMyWorkDecisions(userId: string, tenantId: string): Promise<MyWorkDecision[]> {
+  const { data: rpcData, error: rpcError } = await supabase.rpc("get_my_work_decisions", {
+    p_user_id: userId,
+    p_tenant_id: tenantId,
+  });
   if (rpcError) throw rpcError;
 
   debugConsole.log("[useMyWorkDecisionsData] RPC ok", {
@@ -179,8 +182,8 @@ export function useMyWorkDecisionsData(userId?: string) {
   const reportedErrorRef = useRef<unknown>(null);
   const query = useQuery({
     queryKey,
-    queryFn: () => fetchMyWorkDecisions(userId!),
-    enabled: !!userId,
+    queryFn: () => fetchMyWorkDecisions(userId!, currentTenant!.id),
+    enabled: !!userId && !!currentTenant?.id,
     staleTime: STALE_TIME.LIST_WITH_REALTIME,
     gcTime: 15 * 60_000,
     refetchOnWindowFocus: false,
@@ -204,9 +207,9 @@ export function useMyWorkDecisionsData(userId?: string) {
   }, [queryKey]);
 
   const loadDecisions = useCallback(async (_options?: LoadDecisionsOptions) => {
-    if (!userId) return;
+    if (!userId || !currentTenant?.id) return;
     await queryClient.refetchQueries({ queryKey, exact: true });
-  }, [queryKey]);
+  }, [currentTenant?.id, queryKey, userId]);
 
   const decisions = query.data ?? [];
   const error = query.error instanceof Error ? query.error.message : query.error ? String(query.error) : null;

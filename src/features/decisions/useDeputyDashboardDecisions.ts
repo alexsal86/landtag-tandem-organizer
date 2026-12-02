@@ -47,16 +47,15 @@ export function useDeputyDashboardDecisions(decisionIds?: string[]) {
     let channel = supabase.channel(`deputy-dashboard-nudges-${tenantId}-${subscriptionId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "dashboard_decision_nudges", filter: `tenant_id=eq.${tenantId}` }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "task_decisions", filter: `tenant_id=eq.${tenantId}` }, refresh);
-    // Antworten haben keine tenant_id. Bei gezielten IDs bleibt der Kanal auf diese
-    // Entscheidungen begrenzt; ohne IDs muss er alle Antworten sehen.
+    // Antworten haben keine tenant_id. Ohne ausdrücklich gewählte Entscheidungen
+    // wird deshalb nicht auf die Tabelle gehört; der Antwort-Trigger aktualisiert
+    // die Entscheidung selbst, die über `task_decisions.tenant_id` ankommt.
     if (decisionIdsKey) {
       channel = channel.on(
         "postgres_changes",
         { event: "*", schema: "public", table: "task_decision_responses", filter: `decision_id=in.(${decisionIdsKey})` },
         refresh,
       );
-    } else {
-      channel = channel.on("postgres_changes", { event: "*", schema: "public", table: "task_decision_responses" }, refresh);
     }
     channel.subscribe();
     return () => {
@@ -100,7 +99,6 @@ export function useDeputyDashboardQueue() {
     const filter = `tenant_id=eq.${tenantId}`;
     const channel = supabase.channel(`deputy-dashboard-queue-${tenantId}-${subscriptionId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "dashboard_decision_nudges", filter }, refresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "task_decision_responses" }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "task_decisions", filter }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "tasks", filter }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "appointment_requests", filter }, refresh)

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { changeDeadline } from '../useDeadlineActions';
 import { performSnooze } from '../useSnoozeDeadline';
 import { supabase } from '@/integrations/supabase/client';
+import { setActiveTenantScope } from '@/integrations/supabase/tenantScope';
 import type { DeadlineItem } from '@/types/dashboardDeadlines';
 
 const base: DeadlineItem = { id: 'id', title: 'Frist', dueDate: '2026-02-01', type: 'task', canSnooze: true };
@@ -15,7 +16,10 @@ function mockQuery(data: unknown = { id: 'id' }, error: { message: string } | nu
   return query;
 }
 describe('deadline mutations', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    setActiveTenantScope({ userId: 'actor', tenantId: 'tenant' });
+  });
   it('rejects read-only records before writing', async () => {
     const query = mockQuery();
     await expect(changeDeadline({ ...base, canSnooze: false }, 'complete')).rejects.toThrow('Berechtigung');
@@ -31,11 +35,16 @@ describe('deadline mutations', () => {
     expect(archive).toHaveBeenCalledWith('archive_completed_task', { p_task_id: 'id', p_user_id: 'actor' });
     expect(query.update).not.toHaveBeenCalled();
   });
-  it('archives completed decisions using the authenticated actor', async () => {
-    const query = mockQuery();
-    Object.defineProperty(supabase.auth, 'getUser', { configurable: true, value: vi.fn().mockResolvedValue({ data: { user: { id: 'actor' } }, error: null }) });
+  it('archives completed decisions through the tenant-scoped status RPC', async () => {
+    mockQuery();
+    const rpc = vi.fn().mockResolvedValue({ data: {}, error: null });
+    Object.defineProperty(supabase, 'rpc', { configurable: true, value: rpc });
     await changeDeadline({ ...base, type: 'decision' }, 'complete');
-    expect(query.update).toHaveBeenCalledWith(expect.objectContaining({ status: 'archived', archived_by: 'actor' }));
+    expect(rpc).toHaveBeenCalledWith('set_decision_status', {
+      _decision_id: 'id',
+      _status: 'archived',
+      _tenant_id: 'tenant',
+    });
   });
   it('closes a case deadline with the completion note the database requires', async () => {
     const query = mockQuery();

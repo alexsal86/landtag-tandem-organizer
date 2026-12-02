@@ -126,8 +126,11 @@ export function useDecisionActions({
     } catch (error) {
       setDecisions(previousDecisions);
       debugConsole.error("Error deleting decision:", error);
-      notify.error("Fehler", {
-        description: "Löschen fehlgeschlagen."
+      const message = error && typeof error === "object" && "message" in error
+        ? String((error as { message?: unknown }).message ?? "")
+        : "";
+      notify.error("Nicht gelöscht", {
+        description: message || "Löschen fehlgeschlagen."
 });
     }
   };

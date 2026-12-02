@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { notify } from "@/lib/notify";
+import { deleteDecision } from "@/features/decisions/api";
 import { useNotificationHighlight } from "@/hooks/useNotificationHighlight";
 type ArchivedTaskRow = Tables<"archived_tasks">;
 type TaskDecisionRow = Tables<"task_decisions">;
@@ -241,12 +242,7 @@ export function TaskArchiveView() {
 
   const deleteArchivedDecision = async (decisionId: string) => {
     try {
-      const { error } = await supabase
-        .from('task_decisions')
-        .delete()
-        .eq('id', decisionId);
-
-      if (error) throw error;
+      await deleteDecision(decisionId);
 
       setArchivedDecisions(prev => prev.filter(d => d.id !== decisionId));
       notify.success("Entscheidung gelöscht", {
@@ -254,8 +250,11 @@ export function TaskArchiveView() {
 });
     } catch (error) {
       debugConsole.error('Error deleting archived decision:', error);
-      notify.error("Fehler", {
-        description: "Entscheidung konnte nicht gelöscht werden."
+      const message = error && typeof error === "object" && "message" in error
+        ? String((error as { message?: unknown }).message ?? "")
+        : "";
+      notify.error("Nicht gelöscht", {
+        description: message || "Entscheidung konnte nicht gelöscht werden."
 });
     }
   };

@@ -477,6 +477,16 @@
       "area": "kontakte"
     },
     {
+      "id": "decisions.archive",
+      "name": "Entscheidungen archivieren, löschen und aufbewahren",
+      "area": "entscheidungen"
+    },
+    {
+      "id": "decisions.lifecycle-audit",
+      "name": "Lebenszyklus-Audit für Entscheidungen",
+      "area": "entscheidungen"
+    },
+    {
       "id": "platform.notification-dispatch",
       "name": "Benachrichtigungs- und Audit-Trigger",
       "area": "verwaltung"
@@ -1244,7 +1254,7 @@
   "decision_archive_settings": [
     {
       "id": "decisions.archive",
-      "name": "Entscheidungen archivieren",
+      "name": "Entscheidungen archivieren, löschen und aufbewahren",
       "area": "entscheidungen"
     }
   ],
@@ -1276,6 +1286,11 @@
   ],
   "decision_follow_up_effects": [
     {
+      "id": "decisions.archive",
+      "name": "Entscheidungen archivieren, löschen und aufbewahren",
+      "area": "entscheidungen"
+    },
+    {
       "id": "decisions.follow-ups",
       "name": "Folgeaktionen für Aufgaben, Briefe und Termine",
       "area": "entscheidungen"
@@ -1283,6 +1298,23 @@
     {
       "id": "decisions.withdraw-vote",
       "name": "Votum zurücknehmen",
+      "area": "entscheidungen"
+    }
+  ],
+  "decision_follow_up_jobs": [
+    {
+      "id": "decisions.archive",
+      "name": "Entscheidungen archivieren, löschen und aufbewahren",
+      "area": "entscheidungen"
+    },
+    {
+      "id": "decisions.follow-ups",
+      "name": "Folgeaktionen für Aufgaben, Briefe und Termine",
+      "area": "entscheidungen"
+    },
+    {
+      "id": "decisions.tenant-scope",
+      "name": "Explizite Mandantenauswahl für Entscheidungen",
       "area": "entscheidungen"
     }
   ],
@@ -4146,8 +4178,18 @@
       "area": "entscheidungen"
     },
     {
+      "id": "decisions.search-pagination",
+      "name": "Serverseitige Suche und Cursor-Pagination",
+      "area": "entscheidungen"
+    },
+    {
       "id": "decisions.security-boundaries",
       "name": "Mandantengrenzen, RLS, RPC- und Storage-Rechte prüfen",
+      "area": "entscheidungen"
+    },
+    {
+      "id": "decisions.tenant-scope",
+      "name": "Explizite Mandantenauswahl für Entscheidungen",
       "area": "entscheidungen"
     }
   ],
@@ -4160,6 +4202,11 @@
     {
       "id": "decisions.digest-items",
       "name": "Aufklappbarer Digest mit Einzelmeldungen",
+      "area": "entscheidungen"
+    },
+    {
+      "id": "decisions.tenant-scope",
+      "name": "Explizite Mandantenauswahl für Entscheidungen",
       "area": "entscheidungen"
     }
   ],
@@ -4182,6 +4229,11 @@
     {
       "id": "decisions.security-boundaries",
       "name": "Mandantengrenzen, RLS, RPC- und Storage-Rechte prüfen",
+      "area": "entscheidungen"
+    },
+    {
+      "id": "decisions.tenant-scope",
+      "name": "Explizite Mandantenauswahl für Entscheidungen",
       "area": "entscheidungen"
     }
   ],
@@ -4227,6 +4279,11 @@
       "area": "entscheidungen"
     },
     {
+      "id": "decisions.outcome-rules",
+      "name": "Beschlussermittlung für alle Antwortoptionen und Regeln",
+      "area": "entscheidungen"
+    },
+    {
       "id": "decisions.participants",
       "name": "Teilnehmende und Antwort-Token verwalten",
       "area": "entscheidungen"
@@ -4237,6 +4294,11 @@
       "area": "entscheidungen"
     },
     {
+      "id": "decisions.search-pagination",
+      "name": "Serverseitige Suche und Cursor-Pagination",
+      "area": "entscheidungen"
+    },
+    {
       "id": "decisions.security-boundaries",
       "name": "Mandantengrenzen, RLS, RPC- und Storage-Rechte prüfen",
       "area": "entscheidungen"
@@ -4244,6 +4306,11 @@
     {
       "id": "decisions.server-rules",
       "name": "Serverseitige Entscheidungsregeln",
+      "area": "entscheidungen"
+    },
+    {
+      "id": "decisions.tenant-scope",
+      "name": "Explizite Mandantenauswahl für Entscheidungen",
       "area": "entscheidungen"
     },
     {
@@ -4326,6 +4393,11 @@
       "area": "entscheidungen"
     },
     {
+      "id": "decisions.outcome-rules",
+      "name": "Beschlussermittlung für alle Antwortoptionen und Regeln",
+      "area": "entscheidungen"
+    },
+    {
       "id": "decisions.phase-model",
       "name": "Einheitliches Statusmodell mit Beschluss und Umsetzung",
       "area": "entscheidungen"
@@ -4336,8 +4408,18 @@
       "area": "entscheidungen"
     },
     {
+      "id": "decisions.search-pagination",
+      "name": "Serverseitige Suche und Cursor-Pagination",
+      "area": "entscheidungen"
+    },
+    {
       "id": "decisions.server-rules",
       "name": "Serverseitige Entscheidungsregeln",
+      "area": "entscheidungen"
+    },
+    {
+      "id": "decisions.tenant-scope",
+      "name": "Explizite Mandantenauswahl für Entscheidungen",
       "area": "entscheidungen"
     },
     {
@@ -4393,7 +4475,7 @@
     },
     {
       "id": "decisions.archive",
-      "name": "Entscheidungen archivieren",
+      "name": "Entscheidungen archivieren, löschen und aufbewahren",
       "area": "entscheidungen"
     },
     {
@@ -4437,8 +4519,18 @@
       "area": "entscheidungen"
     },
     {
+      "id": "decisions.lifecycle-audit",
+      "name": "Lebenszyklus-Audit für Entscheidungen",
+      "area": "entscheidungen"
+    },
+    {
       "id": "decisions.notification-metrics",
       "name": "Wirkung der Entscheidungs-Meldungen messen",
+      "area": "entscheidungen"
+    },
+    {
+      "id": "decisions.outcome-rules",
+      "name": "Beschlussermittlung für alle Antwortoptionen und Regeln",
       "area": "entscheidungen"
     },
     {
@@ -4462,6 +4554,11 @@
       "area": "entscheidungen"
     },
     {
+      "id": "decisions.search-pagination",
+      "name": "Serverseitige Suche und Cursor-Pagination",
+      "area": "entscheidungen"
+    },
+    {
       "id": "decisions.security-boundaries",
       "name": "Mandantengrenzen, RLS, RPC- und Storage-Rechte prüfen",
       "area": "entscheidungen"
@@ -4469,6 +4566,11 @@
     {
       "id": "decisions.server-rules",
       "name": "Serverseitige Entscheidungsregeln",
+      "area": "entscheidungen"
+    },
+    {
+      "id": "decisions.tenant-scope",
+      "name": "Explizite Mandantenauswahl für Entscheidungen",
       "area": "entscheidungen"
     },
     {
@@ -4619,6 +4721,11 @@
     {
       "id": "decisions.remind",
       "name": "Offene Entscheidungen anmahnen",
+      "area": "entscheidungen"
+    },
+    {
+      "id": "decisions.search-pagination",
+      "name": "Serverseitige Suche und Cursor-Pagination",
       "area": "entscheidungen"
     },
     {

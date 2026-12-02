@@ -63,7 +63,9 @@ export async function cleanupCreated(records: CreatedRecord[], storageObjects: S
     try {
       if (recovered.blocked.has(`${record.table}/${record.id}`)) { remaining.push(record); continue; }
       if (!(CLEANUP_ORDER as readonly string[]).includes(record.table)) throw new Error(`Kein Cleanup für ${record.table} definiert.`);
-      const { error } = await selftestDatabase.from(record.table).delete().eq("id", record.id);
+      const { error } = record.table === "task_decisions"
+        ? await supabase.rpc("delete_decision_selftest_record", { _decision_id: record.id })
+        : await selftestDatabase.from(record.table).delete().eq("id", record.id);
       if (error) throw error;
       // RLS kann DELETE ohne Fehler und ohne gelöschte Zeile beantworten.
       const check = await selftestDatabase.from(record.table).select("id").eq("id", record.id).maybeSingle();

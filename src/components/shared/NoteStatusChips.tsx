@@ -5,6 +5,7 @@ import { Vote, Calendar as CalendarIcon, ChevronDown, CheckSquare, FileText } fr
 import { format } from "date-fns";
 import { de } from "date-fns/locale";
 import { supabase } from "@/integrations/supabase/client";
+import { useTenant } from "@/hooks/useTenant";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -22,11 +23,14 @@ export const noteChipBase =
   "inline-flex h-7 items-center gap-2 rounded-md border border-border bg-background/60 px-2.5 text-xs font-medium hover:bg-muted/60 cursor-pointer text-foreground transition-colors duration-fast ease-standard hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 function DecisionDetails({ id, canEdit, onOpen, onRemove }: { id: string; canEdit: boolean; onOpen: () => void; onRemove: () => void }) {
+  const { currentTenant } = useTenant();
+  const tenantId = currentTenant?.id;
   const { data, isLoading } = useQuery({
-    queryKey: ["note-chip-decision", id],
+    queryKey: ["note-chip-decision", tenantId, id],
+    enabled: !!tenantId,
     staleTime: 60_000,
     queryFn: async () => {
-      const { data: d } = await supabase.from("task_decisions").select("title, status, response_deadline").eq("id", id).maybeSingle();
+      const { data: d } = await supabase.from("task_decisions").select("title, status, response_deadline").eq("tenant_id", tenantId!).eq("id", id).maybeSingle();
       const { data: parts } = await supabase.from("task_decision_participants").select("user_id").eq("decision_id", id);
       const ids = (parts ?? []).map((p) => p.user_id);
       let names: string[] = [];

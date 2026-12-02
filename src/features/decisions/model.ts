@@ -2,6 +2,279 @@ import type { ResponseOption } from "@/lib/decisionTemplates";
 
 export type { ResponseOption };
 
+/** Beschlusswert einer einzelnen Antwortoption. */
+export type DecisionOptionOutcome = "accept" | "reject" | "neutral";
+
+export type DecisionRuleType = "majority" | "threshold" | "unanimous" | "most_votes";
+
+export type DecisionOutcomeKind =
+  | "accepted"
+  | "rejected"
+  | "tie"
+  | "selected"
+  | "no_votes"
+  | "no_quorum";
+
+/** Konfigurierbare Beschlussregel einer Entscheidung. */
+export interface DecisionRule {
+  type: DecisionRuleType;
+  threshold?: number | null;
+  quorum?: number | null;
+  tie?: "tie" | "accepted" | "rejected";
+}
+
+export const DEFAULT_DECISION_RULE: DecisionRule = {
+  type: "majority",
+  threshold: null,
+  quorum: null,
+  tie: "tie",
+};
+
+const DECISION_RULE_TYPES: DecisionRuleType[] = ["majority", "threshold", "unanimous", "most_votes"];
+const DECISION_TIE_RULES: Array<DecisionRule["tie"]> = ["tie", "accepted", "rejected"];
+const DECISION_OPTION_OUTCOMES: DecisionOptionOutcome[] = ["accept", "reject", "neutral"];
+
+const clampFraction = (value: unknown, fallback: number): number => {
+  const numeric = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(numeric)) return fallback;
+  return Math.min(1, Math.max(0.01, numeric));
+};
+
+export function normalizeDecisionRule(rule?: Partial<DecisionRule> | null): DecisionRule {
+  const type = rule?.type && DECISION_RULE_TYPES.includes(rule.type) ? rule.type : "majority";
+  return {
+    type,
+    threshold: type === "threshold" ? clampFraction(rule?.threshold, 0.5) : null,
+    quorum: rule?.quorum === null || rule?.quorum === undefined ? null : clampFraction(rule.quorum, 0.5),
+    tie: rule?.tie && DECISION_TIE_RULES.includes(rule.tie) ? rule.tie : "tie",
+  };
+}
+
+const ACCEPT_OPTION_KEYS = new Set([
+  "yes", "approve", "approved", "accept", "accepted", "ja", "zustimmung", "acknowledged",
+]);
+const REJECT_OPTION_KEYS = new Set([
+  "no", "reject", "rejected", "decline", "declined", "nein", "ablehnung",
+]);
+
+/** Expliziter Beschlusswert, sonst Ableitung aus dem Optionsschlüssel. */
+export function inferOptionOutcome(
+  key: string,
+  option?: Pick<ResponseOption, "outcome"> | null,
+): DecisionOptionOutcome {
+  const explicit = option?.outcome;
+  if (explicit && DECISION_OPTION_OUTCOMES.includes(explicit)) return explicit;
+
+  const normalized = key.trim().toLowerCase();
+  if (ACCEPT_OPTION_KEYS.has(normalized)) return "accept";
+  if (REJECT_OPTION_KEYS.has(normalized)) return "reject";
+  return "neutral";
+}
+
+export interface DecisionOutcomeOption {
+  key: string;
+  label: string;
+  outcome: DecisionOptionOutcome;
+  count: number;
+}
+
+export interface DecisionOutcomeResult {
+  outcome: DecisionOutcomeKind;
+  winner: { key: string; label: string } | null;
+  accept: number;
+  reject: number;
+  neutral: number;
+  answered: number;
+  participants: number;
+  yes: number;
+  no: number;
+  question: number;
+  rule: DecisionRule;
+  options: DecisionOutcomeOption[];
+}
+
+const countValue = (value: unknown): number => {
+  const numeric = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(numeric) && numeric > 0 ? Math.floor(numeric) : 0;
+};
+
+/**
+ * Wertet einen Beschluss über alle konfigurierten Optionen aus. Dieselbe Logik
+ * liegt serverseitig in decision_outcome_for; die Oberfläche nutzt sie für die
+ * Vorschau, der verbindliche Beschluss kommt aus decide_decision.
+ */
+export function computeDecisionOutcome(
+  ruleInput: Partial<DecisionRule> | null | undefined,
+  responseOptions: ResponseOption[] | null | undefined,
+  counts: Record<string, number>,
+  participants: number,
+): DecisionOutcomeResult {
+  const rule = normalizeDecisionRule(ruleInput);
+  const options: DecisionOutcomeOption[] = [];
+  const seen = new Set<string>();
+
+  for (const option of responseOptions ?? []) {
+    const key = option.key?.trim();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    options.push({
+      key,
+      label: option.label || key,
+      outcome: inferOptionOutcome(key, option),
+      count: countValue(counts[key]),
+    });
+  }
+
+  for (const [key, count] of Object.entries(counts)) {
+    if (seen.has(key) || countValue(count) === 0) continue;
+    seen.add(key);
+    options.push({
+      key,
+      label: key,
+      outcome: inferOptionOutcome(key),
+      count: countValue(count),
+    });
+  }
+
+  const accept = options.filter((option) => option.outcome === "accept").reduce((sum, option) => sum + option.count, 0);
+  const reject = options.filter((option) => option.outcome === "reject").reduce((sum, option) => sum + option.count, 0);
+  const neutral = options.filter((option) => option.outcome === "neutral").reduce((sum, option) => sum + option.count, 0);
+  const answered = accept + reject + neutral;
+
+  const hasDecisiveOptions = options.some((option) => option.outcome === "accept" || option.outcome === "reject");
+  const maxCount = options.reduce((max, option) => Math.max(max, option.count), 0);
+  const maxOptions = options.filter((option) => option.count === maxCount);
+  const winnerOption = maxCount > 0 ? maxOptions[0] : undefined;
+
+  let outcome: DecisionOutcomeKind;
+  if (answered === 0) {
+    outcome = "no_votes";
+  } else if (rule.quorum !== null && rule.quorum !== undefined && participants > 0
+    && answered / participants < rule.quorum) {
+    outcome = "no_quorum";
+  } else if (rule.type === "most_votes" || !hasDecisiveOptions) {
+    if (maxCount === 0) outcome = "no_votes";
+    else if (maxOptions.length > 1) outcome = "tie";
+    else outcome = "selected";
+  } else if (rule.type === "unanimous") {
+    outcome = reject === 0 && accept > 0 ? "accepted" : "rejected";
+  } else if (rule.type === "threshold") {
+    outcome = accept + reject === 0
+      ? "tie"
+      : accept / (accept + reject) >= (rule.threshold ?? 0.5) ? "accepted" : "rejected";
+  } else if (accept > reject) {
+    outcome = "accepted";
+  } else if (reject > accept) {
+    outcome = "rejected";
+  } else {
+    outcome = rule.tie === "accepted" ? "accepted" : rule.tie === "rejected" ? "rejected" : "tie";
+  }
+
+  return {
+    outcome,
+    winner: outcome === "selected" && winnerOption ? { key: winnerOption.key, label: winnerOption.label } : null,
+    accept,
+    reject,
+    neutral,
+    answered,
+    participants,
+    yes: countValue(counts.yes),
+    no: countValue(counts.no),
+    question: countValue(counts.question),
+    rule,
+    options,
+  };
+}
+
+export function countDecisionResponses(participants: ResponseHolder[] = []): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const participant of participants) {
+    const responseType = participant.responses[0]?.response_type;
+    if (!responseType) continue;
+    counts[responseType] = (counts[responseType] ?? 0) + 1;
+  }
+  return counts;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+
+const isDecisionOutcomeResult = (value: unknown): value is DecisionOutcomeResult => {
+  if (!isRecord(value)) return false;
+  return typeof value.outcome === "string"
+    && Array.isArray(value.options)
+    && isRecord(value.rule)
+    && typeof value.accept === "number"
+    && typeof value.reject === "number";
+};
+
+/** Verbindliches Ergebnis, sonst Live-Auswertung aus den Antworten. */
+export function resolveDecisionOutcome(
+  decision: {
+    decision_result?: unknown;
+    decision_rule?: DecisionRule | null;
+    response_options?: ResponseOption[] | null;
+    participants?: ResponseHolder[];
+  },
+): DecisionOutcomeResult {
+  if (isDecisionOutcomeResult(decision.decision_result)) return decision.decision_result;
+
+  const participants = decision.participants ?? [];
+  return computeDecisionOutcome(
+    decision.decision_rule,
+    decision.response_options,
+    countDecisionResponses(participants),
+    participants.length,
+  );
+}
+
+export interface DecisionOutcomeMeta {
+  label: string;
+  description: string;
+  badgeClassName: string;
+}
+
+export function decisionOutcomeMeta(result: DecisionOutcomeResult): DecisionOutcomeMeta {
+  switch (result.outcome) {
+    case "accepted":
+      return {
+        label: "Angenommen",
+        description: "Die erforderliche Zustimmung wurde erreicht.",
+        badgeClassName: "border-palette-green text-palette-green bg-palette-green/10",
+      };
+    case "rejected":
+      return {
+        label: "Abgelehnt",
+        description: "Die erforderliche Zustimmung wurde nicht erreicht.",
+        badgeClassName: "border-palette-red text-palette-red bg-palette-red/10",
+      };
+    case "selected":
+      return {
+        label: result.winner ? `Gewählt: ${result.winner.label}` : "Option gewählt",
+        description: "Die häufigste Antwortoption wurde gewählt.",
+        badgeClassName: "border-palette-blue text-palette-blue bg-palette-blue/10",
+      };
+    case "tie":
+      return {
+        label: "Stimmengleichheit",
+        description: "Es gibt keine eindeutige Mehrheit.",
+        badgeClassName: "border-palette-orange text-palette-orange bg-palette-orange/10",
+      };
+    case "no_quorum":
+      return {
+        label: "Kein Quorum",
+        description: "Es haben zu wenige Teilnehmende geantwortet.",
+        badgeClassName: "border-palette-orange text-palette-orange bg-palette-orange/10",
+      };
+    default:
+      return {
+        label: "Keine Stimmen",
+        description: "Es liegt keine gültige Antwort vor.",
+        badgeClassName: "border-muted-foreground/40 text-muted-foreground",
+      };
+  }
+}
+
 /** Serverseitig gepflegte Phase einer Entscheidung. */
 export type DecisionPhase = "voting" | "questions" | "decided" | "implementation" | "archived";
 
@@ -125,6 +398,8 @@ export interface DecisionBase {
   visible_to_all?: boolean;
   priority?: number;
   response_options?: ResponseOption[];
+  decision_rule?: DecisionRule | null;
+  decision_result?: unknown;
 }
 
 /** Entscheidung in der Übersicht (Liste, Karten, Sidebar). */
@@ -144,6 +419,10 @@ export interface DecisionRequest extends DecisionBase {
   topicIds?: string[];
   creator?: DecisionProfile;
   participants?: DecisionParticipantRecord[];
+  /** Fehlgeschlagene Folgeaktionen (persistente Wiederholung). */
+  followUpFailed?: number;
+  /** Folgeaktionen, die auf ihre nächste Wiederholung warten. */
+  followUpPending?: number;
 }
 
 export interface DecisionResponseSummary {
@@ -234,39 +513,21 @@ const PALETTE_BORDER_COLORS: Record<string, string> = {
  * Ja/Nein/Rückfrage-Logik.
  */
 export function getDecisionBorderColor(
-  decision: Pick<DecisionRequest, "response_options" | "participants">,
+  decision: Pick<DecisionRequest, "response_options" | "participants" | "decision_rule" | "decision_result">,
   summary: DecisionResponseSummary,
 ): string {
-  const responseOptions = decision.response_options;
+  if (summary.pending !== 0 || summary.total === 0) return "border-l-gray-400";
 
-  if (!isStandardDecisionTemplate(responseOptions) && responseOptions && decision.participants) {
-    const optionCounts: Record<string, number> = {};
-    decision.participants.forEach((participant) => {
-      const responseType = participant.responses[0]?.response_type;
-      if (responseType) optionCounts[responseType] = (optionCounts[responseType] || 0) + 1;
-    });
-
-    const sortedOptions = [...responseOptions].sort((a, b) => {
-      const countDiff = (optionCounts[b.key] || 0) - (optionCounts[a.key] || 0);
-      if (countDiff !== 0) return countDiff;
-      return responseOptions.findIndex((option) => option.key === a.key)
-        - responseOptions.findIndex((option) => option.key === b.key);
-    });
-
-    const winningOption = sortedOptions[0];
-    const winningCount = winningOption ? (optionCounts[winningOption.key] || 0) : 0;
-    if (summary.pending > 0 || summary.total === 0 || !winningOption || winningCount === 0) {
-      return "border-l-gray-400";
-    }
-
-    return PALETTE_BORDER_COLORS[winningOption.color ?? "gray"] || "border-l-gray-400";
+  const outcome = resolveDecisionOutcome(decision);
+  if (outcome.question > 0 || outcome.outcome === "no_quorum") return "border-l-orange-500";
+  if (outcome.outcome === "accepted") return "border-l-green-500";
+  if (outcome.outcome === "rejected") return "border-l-red-600";
+  if (outcome.outcome === "tie") return "border-l-orange-500";
+  if (outcome.outcome === "selected" && outcome.winner) {
+    const winner = decision.response_options?.find((option) => option.key === outcome.winner?.key);
+    return PALETTE_BORDER_COLORS[winner?.color ?? "gray"] || "border-l-gray-400";
   }
-
-  const hasResponses = summary.yesCount + summary.noCount + summary.questionCount > 0;
-  if (summary.questionCount > 0) return "border-l-orange-500";
-  if (summary.pending !== 0 || !hasResponses) return "border-l-gray-400";
-  if (summary.yesCount > summary.noCount) return "border-l-green-500";
-  return "border-l-red-600";
+  return "border-l-gray-400";
 }
 
 /** Rahmenfarbe der Karten in „Meine Arbeit“ (einfache Farbklassen). */
@@ -280,13 +541,17 @@ export function getPlainDecisionBorderColor(
     if (summary.questionCount > 0) return "border-l-orange-500";
     if (summary.pending !== 0 || !hasResponses) return "border-l-gray-400";
     if (summary.yesCount > summary.noCount) return "border-l-green-500";
-    return "border-l-red-600";
+    if (summary.yesCount < summary.noCount) return "border-l-red-600";
+    return "border-l-orange-500";
   }
 
   if (responseOptions && participants) {
     const custom = getCustomResponseCounts(participants, responseOptions);
     if (custom.pending > 0 || custom.total === 0) return "border-l-gray-400";
     const sorted = [...custom.counts].sort((a, b) => b.count - a.count);
+    if (sorted.length > 1 && sorted[0].count > 0 && sorted[0].count === sorted[1].count) {
+      return "border-l-orange-500";
+    }
     if (sorted.length > 0 && sorted[0].count > 0) {
       return PALETTE_BORDER_COLORS[sorted[0].color] || "border-l-gray-400";
     }

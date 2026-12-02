@@ -2,12 +2,12 @@
   "schemaVersion": 2,
   "source": "src/integrations/supabase/types.ts",
   "counts": {
-    "total": 373,
-    "scenario": 119,
+    "total": 380,
+    "scenario": 123,
     "deferred": 112,
-    "excluded": 137,
-    "missing": 5,
-    "exceptions": 249
+    "excluded": 136,
+    "missing": 9,
+    "exceptions": 248
   },
   "exceptionGroups": [
     {
@@ -68,7 +68,6 @@
         "celebration_animations",
         "celebration_settings",
         "dashboard_layouts",
-        "decision_archive_settings",
         "decision_email_templates",
         "default_appointment_guests",
         "document_categories",
@@ -117,7 +116,6 @@
       "reason": "Audit-, Verlaufs- oder Versionsprotokoll; wird von Datenbankfunktionen geschrieben und im Szenario der auslösenden Funktion mitgeprüft.",
       "expiresOn": "2027-06-30",
       "tables": [
-        "audit_log_entries",
         "automation_rate_limits",
         "automation_rule_run_steps",
         "automation_rule_runs",
@@ -1118,6 +1116,8 @@
       "title": "Entscheidungs-Lifecycle (active → open → archived)",
       "touches": [
         "task_decisions",
+        "decision_archive_settings",
+        "audit_log_entries",
         "task_decision_participants",
         "task_decision_responses",
         "task_decision_response_history",
@@ -1127,6 +1127,8 @@
         "task_decision_comments",
         "task_decision_comment_reactions",
         "dashboard_decision_nudges",
+        "decision_follow_up_effects",
+        "decision_follow_up_jobs",
         "notifications",
         "decision_invitation_dispatches",
         "decision_notification_email_dispatches"
@@ -1148,6 +1150,24 @@
             "response_deadline",
             "archived_at",
             "archived_by"
+          ]
+        },
+        {
+          "table": "decision_archive_settings",
+          "columns": [
+            "user_id",
+            "tenant_id",
+            "auto_archive_on_completion",
+            "auto_delete_after_days"
+          ]
+        },
+        {
+          "table": "audit_log_entries",
+          "columns": [
+            "tenant_id",
+            "user_id",
+            "action",
+            "payload"
           ]
         },
         {
@@ -1227,6 +1247,14 @@
             "tenant_id",
             "nudged_by",
             "note"
+          ]
+        },
+        {
+          "table": "decision_follow_up_jobs",
+          "columns": [
+            "decision_id",
+            "kind",
+            "status"
           ]
         },
         {
@@ -1564,7 +1592,8 @@
       "features": [
         "letters",
         "documents",
-        "tasks"
+        "tasks",
+        "redaktion"
       ],
       "writes": [
         {
@@ -1580,6 +1609,7 @@
             "recipient_name",
             "recipient_address",
             "letter_date",
+            "expected_response_date",
             "submitted_for_review_at",
             "submitted_for_review_by",
             "approved_at",
@@ -2261,6 +2291,17 @@
       "registered": true
     },
     {
+      "id": "test-data-lifecycle",
+      "title": "Testdaten: bereichsweise anlegen und vollständig löschen",
+      "touches": [],
+      "features": [
+        "test-data",
+        "administration"
+      ],
+      "writes": [],
+      "registered": true
+    },
+    {
       "id": "topic-linking",
       "title": "Themenverknüpfung und Modul-Steuerung",
       "touches": [
@@ -2471,6 +2512,12 @@
       "exception": null
     },
     {
+      "table": "appointment_feedback_drafts",
+      "status": "missing",
+      "scenarios": [],
+      "exception": null
+    },
+    {
       "table": "appointment_feedback_settings",
       "status": "excluded",
       "scenarios": [],
@@ -2478,6 +2525,12 @@
         "kind": "excluded",
         "expiresOn": "2027-06-30"
       }
+    },
+    {
+      "table": "appointment_focus_templates",
+      "status": "missing",
+      "scenarios": [],
+      "exception": null
     },
     {
       "table": "appointment_guests",
@@ -2590,12 +2643,11 @@
     },
     {
       "table": "audit_log_entries",
-      "status": "excluded",
-      "scenarios": [],
-      "exception": {
-        "kind": "excluded",
-        "expiresOn": "2027-06-30"
-      }
+      "status": "scenario",
+      "scenarios": [
+        "decision-lifecycle"
+      ],
+      "exception": null
     },
     {
       "table": "automation_rate_limits",
@@ -2985,12 +3037,11 @@
     },
     {
       "table": "decision_archive_settings",
-      "status": "excluded",
-      "scenarios": [],
-      "exception": {
-        "kind": "excluded",
-        "expiresOn": "2027-06-30"
-      }
+      "status": "scenario",
+      "scenarios": [
+        "decision-lifecycle"
+      ],
+      "exception": null
     },
     {
       "table": "decision_daily_digest_deliveries",
@@ -3018,6 +3069,22 @@
         "kind": "excluded",
         "expiresOn": "2027-06-30"
       }
+    },
+    {
+      "table": "decision_follow_up_effects",
+      "status": "scenario",
+      "scenarios": [
+        "decision-lifecycle"
+      ],
+      "exception": null
+    },
+    {
+      "table": "decision_follow_up_jobs",
+      "status": "scenario",
+      "scenarios": [
+        "decision-lifecycle"
+      ],
+      "exception": null
     },
     {
       "table": "decision_invitation_dispatches",
@@ -3070,6 +3137,12 @@
         "kind": "excluded",
         "expiresOn": "2027-06-30"
       }
+    },
+    {
+      "table": "deputy_dashboard_item_nudges",
+      "status": "missing",
+      "scenarios": [],
+      "exception": null
     },
     {
       "table": "distribution_list_members",
@@ -4132,6 +4205,12 @@
       }
     },
     {
+      "table": "leave_return_tasks",
+      "status": "missing",
+      "scenarios": [],
+      "exception": null
+    },
+    {
       "table": "letter_archive_settings",
       "status": "excluded",
       "scenarios": [],
@@ -4281,6 +4360,15 @@
     },
     {
       "table": "matrix_bot_logs",
+      "status": "excluded",
+      "scenarios": [],
+      "exception": {
+        "kind": "excluded",
+        "expiresOn": "2027-06-30"
+      }
+    },
+    {
+      "table": "matrix_credentials",
       "status": "excluded",
       "scenarios": [],
       "exception": {
@@ -5891,6 +5979,14 @@
       ]
     },
     {
+      "id": "tasks.batch-select",
+      "name": "Mehrfachauswahl für Sammelaktionen",
+      "area": "aufgaben",
+      "tables": [
+        "tasks"
+      ]
+    },
+    {
       "id": "tasks.search-filter",
       "name": "Aufgaben suchen, filtern und sortieren",
       "area": "aufgaben",
@@ -5899,23 +5995,16 @@
         "task_statuses",
         "task_categories"
       ]
-    },
-    {
-      "id": "timetracking.entries",
-      "name": "Arbeitszeit erfassen",
-      "area": "mitarbeit",
-      "tables": [
-        "time_entries",
-        "time_entry_corrections",
-        "time_entry_history"
-      ]
     }
   ],
   "errors": [
-    "Ausnahme für unbekannte Tabelle: matrix_credentials",
     "Ausnahme für mobile_push_tokens ist überflüssig: bereits durch notification-inbox gedeckt.",
     "Ausnahme für push_subscriptions ist überflüssig: bereits durch notification-inbox gedeckt.",
     "Ausnahme für user_sessions ist überflüssig: bereits durch notification-inbox gedeckt.",
+    "Neue Tabelle ohne Einordnung: appointment_feedback_drafts",
+    "Neue Tabelle ohne Einordnung: appointment_focus_templates",
+    "Neue Tabelle ohne Einordnung: deputy_dashboard_item_nudges",
+    "Neue Tabelle ohne Einordnung: leave_return_tasks",
     "Neue Tabelle ohne Einordnung: matrix_revocation_outbox",
     "Neue Tabelle ohne Einordnung: ministry_history_changes",
     "Neue Tabelle ohne Einordnung: ministry_history_entries",

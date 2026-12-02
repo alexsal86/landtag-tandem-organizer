@@ -81,7 +81,6 @@ export const COVERAGE_EXCEPTIONS: CoverageExceptionGroup[] = [
       "celebration_animations",
       "celebration_settings",
       "dashboard_layouts",
-      "decision_archive_settings",
       "decision_email_templates",
       "default_appointment_guests",
       "document_categories",
@@ -130,7 +129,6 @@ export const COVERAGE_EXCEPTIONS: CoverageExceptionGroup[] = [
     reason: "Audit-, Verlaufs- oder Versionsprotokoll; wird von Datenbankfunktionen geschrieben und im Szenario der auslösenden Funktion mitgeprüft.",
     expiresOn: "2027-06-30",
     tables: [
-      "audit_log_entries",
       "automation_rate_limits",
       "automation_rule_run_steps",
       "automation_rule_runs",

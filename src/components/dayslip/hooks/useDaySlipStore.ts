@@ -493,7 +493,7 @@ export function useDaySlipStore(userId: string, tenantId: string) {
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "quick_notes", filter: `user_id=eq.${userId}` }, payload => sync("note", payload.new))
       .on("postgres_changes", { event: "DELETE", schema: "public", table: "tasks" }, deleted)
       .on("postgres_changes", { event: "DELETE", schema: "public", table: "case_items" }, deleted)
-      .on("postgres_changes", { event: "DELETE", schema: "public", table: "task_decisions" }, deleted)
+      .on("postgres_changes", { event: "DELETE", schema: "public", table: "task_decisions", filter: `tenant_id=eq.${tenantId}` }, deleted)
       .on("postgres_changes", { event: "DELETE", schema: "public", table: "quick_notes" }, deleted)
       // Nach einem Verbindungsabbruch fehlten Ereignisse: beim erneuten Abonnieren nachgleichen.
       .subscribe(status => { if (status === "SUBSCRIBED") schedule(); });

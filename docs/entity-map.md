@@ -2,7 +2,7 @@
 
 _Auto-generiert mit `npm run update:feature-catalog` aus den Fremdschlüsseln in `src/integrations/supabase/types.ts`. Nicht von Hand bearbeiten._
 
-379 Tabellen, 530 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
+380 Tabellen, 532 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
 
 ## Zentrale Tabellen
 
@@ -222,6 +222,28 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `topic_backlog` | `created_by` |
 | `topic_backlog` | `owner_id` |
 
+### `task_decisions` — 17 eingehende Verweise
+
+| Von | Spalte |
+|---|---|
+| `dashboard_decision_nudges` | `decision_id` |
+| `decision_deadline_reminders` | `decision_id` |
+| `decision_follow_up_effects` | `decision_id` |
+| `decision_follow_up_jobs` | `decision_id` |
+| `decision_invitation_dispatches` | `decision_id` |
+| `decision_matrix_messages` | `decision_id` |
+| `decision_notification_email_dispatches` | `decision_id` |
+| `decision_notification_trigger_errors` | `decision_id` |
+| `quick_notes` | `decision_id` |
+| `routine_package_steps` | `approval_id` |
+| `task_decision_attachments` | `decision_id` |
+| `task_decision_comments` | `decision_id` |
+| `task_decision_participants` | `decision_id` |
+| `task_decision_response_history` | `decision_id` |
+| `task_decision_responses` | `decision_id` |
+| `task_decision_topics` | `decision_id` |
+| `task_decision_vote_effects` | `decision_id` |
+
 ### `case_files` — 16 eingehende Verweise
 
 | Von | Spalte |
@@ -242,27 +264,6 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `case_items` | `case_file_id` |
 | `knowledge_question_sources` | `case_id` |
 | `task_decisions` | `case_file_id` |
-
-### `task_decisions` — 16 eingehende Verweise
-
-| Von | Spalte |
-|---|---|
-| `dashboard_decision_nudges` | `decision_id` |
-| `decision_deadline_reminders` | `decision_id` |
-| `decision_follow_up_effects` | `decision_id` |
-| `decision_invitation_dispatches` | `decision_id` |
-| `decision_matrix_messages` | `decision_id` |
-| `decision_notification_email_dispatches` | `decision_id` |
-| `decision_notification_trigger_errors` | `decision_id` |
-| `quick_notes` | `decision_id` |
-| `routine_package_steps` | `approval_id` |
-| `task_decision_attachments` | `decision_id` |
-| `task_decision_comments` | `decision_id` |
-| `task_decision_participants` | `decision_id` |
-| `task_decision_response_history` | `decision_id` |
-| `task_decision_responses` | `decision_id` |
-| `task_decision_topics` | `decision_id` |
-| `task_decision_vote_effects` | `decision_id` |
 
 ### `tasks` — 16 eingehende Verweise
 
@@ -496,6 +497,16 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `election_history_mandates` | `subsequent_faction` |
 | `election_history_state_lists` | `party` |
 
+### `task_decision_responses` — 5 eingehende Verweise
+
+| Von | Spalte |
+|---|---|
+| `decision_follow_up_effects` | `response_id` |
+| `decision_follow_up_jobs` | `response_id` |
+| `task_decision_response_history` | `response_id` |
+| `task_decision_responses` | `parent_response_id` |
+| `task_decision_vote_effects` | `response_id` |
+
 ### `automation_rules` — 4 eingehende Verweise
 
 | Von | Spalte |
@@ -576,15 +587,6 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `decision_matrix_messages` | `participant_id` |
 | `task_decision_response_history` | `participant_id` |
 | `task_decision_responses` | `participant_id` |
-
-### `task_decision_responses` — 4 eingehende Verweise
-
-| Von | Spalte |
-|---|---|
-| `decision_follow_up_effects` | `response_id` |
-| `task_decision_response_history` | `response_id` |
-| `task_decision_responses` | `parent_response_id` |
-| `task_decision_vote_effects` | `response_id` |
 
 ### `election_history_mandates` — 3 eingehende Verweise
 
@@ -787,6 +789,8 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `decision_deadline_reminders` | `tenant_id` | `tenants` |
 | `decision_follow_up_effects` | `response_id` | `task_decision_responses` |
 | `decision_follow_up_effects` | `decision_id` | `task_decisions` |
+| `decision_follow_up_jobs` | `response_id` | `task_decision_responses` |
+| `decision_follow_up_jobs` | `decision_id` | `task_decisions` |
 | `decision_invitation_dispatches` | `participant_id` | `task_decision_participants` |
 | `decision_invitation_dispatches` | `decision_id` | `task_decisions` |
 | `decision_invitation_dispatches` | `tenant_id` | `tenants` |

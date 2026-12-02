@@ -1489,13 +1489,13 @@ export const quickNoteLifecycleScenario: TestScenario = {
       id: "decision-links", label: "Entscheidung atomar verknüpfen und Folgeaufgabe mit Herkunft erzeugen", kind: "workflow",
       run: async ctx => {
         const id = crypto.randomUUID();
-        const result = await supabase.rpc("create_work_decision", { p_id: id, p_data: { title: `${SELFTEST_PREFIX} Entscheidung`, tenant_id: ctx.tenantId }, p_participants: [ctx.userId], p_note_id: ctx.data.noteId as string });
+        const result = await supabase.rpc("create_work_decision", { p_id: id, p_data: { title: `${SELFTEST_PREFIX} Entscheidung`, tenant_id: ctx.tenantId }, p_participants: [ctx.userId], p_tenant_id: ctx.tenantId, p_note_id: ctx.data.noteId as string });
         if (result.error) return { ok: false, message: describeError(result.error) };
         ctx.trackRecord({ table: "task_decisions", id });
-        const task = await supabase.rpc("create_decision_task", { p_decision_id: id });
+        const task = await supabase.rpc("create_decision_task", { _decision_id: id, _tenant_id: ctx.tenantId });
         if (task.error || !task.data) return { ok: false, message: describeError(task.error) };
         ctx.trackRecord({ table: "tasks", id: task.data });
-        const retry = await supabase.rpc("create_decision_task", { p_decision_id: id });
+        const retry = await supabase.rpc("create_decision_task", { _decision_id: id, _tenant_id: ctx.tenantId });
         if (retry.error || retry.data !== task.data) return { ok: false, message: "Folgeaufgabe nicht idempotent" };
         const unlink = await supabase.from("quick_notes").update({ decision_id: null }).eq("id", ctx.data.noteId as string);
         if (unlink.error) return { ok: false, message: describeError(unlink.error) };

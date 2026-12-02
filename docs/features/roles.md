@@ -6,7 +6,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 
 ## Funktionen je Rolle
 
-### `abgeordneter` — 218 Funktionen
+### `abgeordneter` — 222 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -78,6 +78,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `decisions.notification-email` — Entscheidungs-Meldungen per E-Mail
 - `decisions.outbox-hardening` — Outbox gegen Ereignisverlust und Doppelversand härten
 - `decisions.phase-model` — Einheitliches Statusmodell mit Beschluss und Umsetzung
+- `decisions.outcome-rules` — Beschlussermittlung für alle Antwortoptionen und Regeln
 - `decisions.security-boundaries` — Mandantengrenzen, RLS, RPC- und Storage-Rechte prüfen
 - `decisions.deadline-reminders` — Frist-Erinnerungen vor Ablauf
 - `decisions.creator-deadline-warnings` — Fristwarnungen für den Ersteller
@@ -89,9 +90,12 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `decisions.notification-actions` — Meldungen bedienbar machen
 - `decisions.attachments` — Anhänge an Entscheidungen
 - `decisions.remind` — Offene Entscheidungen anmahnen
+- `decisions.archive` — Entscheidungen archivieren, löschen und aufbewahren
 - `decisions.email` — Entscheidungs-E-Mails
 - `decisions.token-security` — Antwortlinks absichern
 - `decisions.matrix` — Entscheidungen über Matrix beantworten
+- `decisions.tenant-scope` — Explizite Mandantenauswahl für Entscheidungen
+- `decisions.search-pagination` — Serverseitige Suche und Cursor-Pagination
 - `redaktion.planner` — Social-Media-Planung
 - `redaktion.approval` — Social-Media-Freigabe
 - `redaktion.assets-campaigns` — Social-Assets und Kampagnen
@@ -227,7 +231,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.global-question` — Globale Wissensfrage aus jedem Bereich
 - `knowledge.persons` — Wissenspersonen und Zuständigkeit
 
-### `bueroleitung` — 263 Funktionen
+### `bueroleitung` — 267 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -313,6 +317,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `decisions.notification-email` — Entscheidungs-Meldungen per E-Mail
 - `decisions.outbox-hardening` — Outbox gegen Ereignisverlust und Doppelversand härten
 - `decisions.phase-model` — Einheitliches Statusmodell mit Beschluss und Umsetzung
+- `decisions.outcome-rules` — Beschlussermittlung für alle Antwortoptionen und Regeln
 - `decisions.security-boundaries` — Mandantengrenzen, RLS, RPC- und Storage-Rechte prüfen
 - `decisions.deadline-reminders` — Frist-Erinnerungen vor Ablauf
 - `decisions.creator-deadline-warnings` — Fristwarnungen für den Ersteller
@@ -324,9 +329,12 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `decisions.notification-actions` — Meldungen bedienbar machen
 - `decisions.attachments` — Anhänge an Entscheidungen
 - `decisions.remind` — Offene Entscheidungen anmahnen
-- `decisions.archive` — Entscheidungen archivieren
+- `decisions.archive` — Entscheidungen archivieren, löschen und aufbewahren
+- `decisions.lifecycle-audit` — Lebenszyklus-Audit für Entscheidungen
 - `decisions.email` — Entscheidungs-E-Mails
 - `decisions.token-security` — Antwortlinks absichern
+- `decisions.tenant-scope` — Explizite Mandantenauswahl für Entscheidungen
+- `decisions.search-pagination` — Serverseitige Suche und Cursor-Pagination
 - `redaktion.planner` — Social-Media-Planung
 - `redaktion.approval` — Social-Media-Freigabe
 - `redaktion.assets-campaigns` — Social-Assets und Kampagnen
@@ -493,7 +501,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.persons` — Wissenspersonen und Zuständigkeit
 - `knowledge.management` — Wissensverwaltung
 
-### `mitarbeiter` — 224 Funktionen
+### `mitarbeiter` — 228 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -567,6 +575,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `decisions.notification-email` — Entscheidungs-Meldungen per E-Mail
 - `decisions.outbox-hardening` — Outbox gegen Ereignisverlust und Doppelversand härten
 - `decisions.phase-model` — Einheitliches Statusmodell mit Beschluss und Umsetzung
+- `decisions.outcome-rules` — Beschlussermittlung für alle Antwortoptionen und Regeln
 - `decisions.security-boundaries` — Mandantengrenzen, RLS, RPC- und Storage-Rechte prüfen
 - `decisions.deadline-reminders` — Frist-Erinnerungen vor Ablauf
 - `decisions.creator-deadline-warnings` — Fristwarnungen für den Ersteller
@@ -578,8 +587,11 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `decisions.notification-actions` — Meldungen bedienbar machen
 - `decisions.attachments` — Anhänge an Entscheidungen
 - `decisions.remind` — Offene Entscheidungen anmahnen
+- `decisions.archive` — Entscheidungen archivieren, löschen und aufbewahren
 - `decisions.email` — Entscheidungs-E-Mails
 - `decisions.token-security` — Antwortlinks absichern
+- `decisions.tenant-scope` — Explizite Mandantenauswahl für Entscheidungen
+- `decisions.search-pagination` — Serverseitige Suche und Cursor-Pagination
 - `redaktion.planner` — Social-Media-Planung
 - `redaktion.approval` — Social-Media-Freigabe
 - `redaktion.assets-campaigns` — Social-Assets und Kampagnen
@@ -774,7 +786,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `cases.create` — Vorgang erfassen
 - `knowledge.ask` — Wissensfrage stellen
 
-### `admin` — 56 Funktionen
+### `admin` — 57 Funktionen
 
 - `tasks.templates` — Aufgabenvorlagen anwenden und pflegen
 - `tasks.annual` — Jahresaufgaben und Jahresabschluss
@@ -791,7 +803,8 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `automation.rss` — RSS-Quellen und Monitoring
 - `automation.templates` — Automatisierungs-Vorlagen
 - `letters.templates` — Briefvorlagen und Anlässe
-- `decisions.archive` — Entscheidungen archivieren
+- `decisions.archive` — Entscheidungen archivieren, löschen und aufbewahren
+- `decisions.lifecycle-audit` — Lebenszyklus-Audit für Entscheidungen
 - `widget.matrix-website` — Matrix-Website-Widget
 - `contacts.duplicates` — Dubletten finden
 - `contacts.privacy` — Kontakt-Datenschutz und Aufbewahrung
@@ -877,7 +890,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `events.legacy-rsvp` — Legacy-Einladungslinks
 - `polls.respond` — An Umfrage teilnehmen
 
-### `system` — 37 Funktionen
+### `system` — 38 Funktionen
 
 - `tasks.recurring` — Wiederkehrende Aufgabe
 - `tasks.nudge` — Aufgabe anmahnen und Erinnerungen versenden
@@ -888,7 +901,8 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `automation.webhooks` — Automatisierungs-Webhooks
 - `automation.calendar-schedule` — Kalenderbezogene Zeitberechnung
 - `letters.archive` — Brief archivieren und Folgeaufgabe anlegen
-- `decisions.archive` — Entscheidungen archivieren
+- `decisions.archive` — Entscheidungen archivieren, löschen und aufbewahren
+- `decisions.lifecycle-audit` — Lebenszyklus-Audit für Entscheidungen
 - `decisions.matrix` — Entscheidungen über Matrix beantworten
 - `redaktion.calendar-reminders` — Redaktionskalender und Erinnerungen
 - `news.matrix` — News über Matrix verteilen
@@ -1025,7 +1039,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `contacts.stakeholders` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `contacts.tags-topics` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `daily.briefing` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
-| `decisions.archive` | `admin`, `bueroleitung`, `system` |
+| `decisions.archive` | `abgeordneter`, `admin`, `bueroleitung`, `mitarbeiter`, `system` |
 | `decisions.attachments` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.change-vote` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.comment-mentions` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
@@ -1040,18 +1054,22 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `decisions.email` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.follow-ups` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.inbox-hygiene` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
+| `decisions.lifecycle-audit` | `admin`, `bueroleitung`, `system` |
 | `decisions.matrix` | `system`, `abgeordneter` |
 | `decisions.notification-actions` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.notification-digest` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.notification-email` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.notification-metrics` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `superadmin` |
 | `decisions.outbox-hardening` | `bueroleitung`, `mitarbeiter`, `abgeordneter` |
+| `decisions.outcome-rules` | `bueroleitung`, `mitarbeiter`, `abgeordneter` |
 | `decisions.participants` | `oeffentlich`, `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.phase-model` | `bueroleitung`, `mitarbeiter`, `abgeordneter` |
 | `decisions.remind` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.result-summary` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
+| `decisions.search-pagination` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.security-boundaries` | `bueroleitung`, `mitarbeiter`, `abgeordneter` |
 | `decisions.server-rules` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
+| `decisions.tenant-scope` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.token-security` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.typed-references` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.vote` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |

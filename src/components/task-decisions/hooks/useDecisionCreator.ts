@@ -13,6 +13,8 @@ import {
 } from "@/lib/decisionTemplates";
 import type { DecisionParticipantProfile } from "../types/domain";
 import { notify } from "@/lib/notify";
+import { DEFAULT_DECISION_RULE, normalizeDecisionRule, type DecisionRule } from "@/features/decisions/model";
+import { discardDecisionDraft } from "@/features/decisions/api";
 
 type Profile = Pick<DecisionParticipantProfile, "user_id" | "display_name">;
 
@@ -83,6 +85,7 @@ export const useDecisionCreator = ({
   const [selectedFileMetadata, setSelectedFileMetadata] = useState<Record<string, EmailMetadata | null>>({});
   const [selectedTopicIds, setSelectedTopicIds] = useState<string[]>([]);
   const [priority, setPriority] = useState(false);
+  const [decisionRule, setDecisionRule] = useState<DecisionRule>({ ...DEFAULT_DECISION_RULE });
   const [selectedTemplateId, setSelectedTemplateId] = useState(DEFAULT_TEMPLATE_ID);
   const defaultTemplate = getTemplateById(DEFAULT_TEMPLATE_ID);
   const [customOptions, setCustomOptions] = useState<ResponseOption[]>(
@@ -227,6 +230,7 @@ export const useDecisionCreator = ({
     setSendViaMatrix(false);
     setVisibleToAll(true);
     setPriority(false);
+    setDecisionRule({ ...DEFAULT_DECISION_RULE });
     setSelectedTemplateId(DEFAULT_TEMPLATE_ID);
     const resetTemplate = getTemplateById(DEFAULT_TEMPLATE_ID);
     setCustomOptions(resetTemplate ? resetTemplate.options.map((option) => ({ ...option })) : []);
@@ -284,11 +288,13 @@ export const useDecisionCreator = ({
         tenant_id: tenantData.id,
         visible_to_all: visibleToAll,
         response_options: JSON.parse(JSON.stringify(currentOptions)),
+        decision_rule: normalizeDecisionRule(decisionRule),
         priority: priority ? 1 : 0,
       };
 
       const { data: decisionJson, error: decisionError } = await supabase.rpc("create_work_decision", {
-        p_id: creationId.current, p_data: insertData, p_participants: validSelectedUsers, p_note_id: undefined,
+        p_id: creationId.current, p_data: insertData, p_participants: validSelectedUsers,
+        p_tenant_id: tenantData.id, p_note_id: undefined,
       });
       const decision = decisionJson as unknown as { id: string };
 
@@ -310,7 +316,9 @@ export const useDecisionCreator = ({
         });
 
         if (uploadResult.failed.length > 0) {
-          await supabase.from("task_decisions").delete().eq("id", decision.id);
+          await discardDecisionDraft(decision.id).catch((rollbackError) => {
+            debugConsole.error("Decision draft rollback failed:", rollbackError);
+          });
           throw new Error(
             `Anhänge konnten nicht gespeichert werden: ${uploadResult.failed.map((failedFile) => `${failedFile.fileName}: ${failedFile.reason}`).join(" | ")}`,
           );
@@ -376,7 +384,7 @@ export const useDecisionCreator = ({
       if (sendByEmail) {
         try {
           const { data: released, error: inviteError } = await supabase
-            .rpc("request_decision_email_invites", { _decision_id: decision.id });
+            .rpc("request_decision_email_invites", { _decision_id: decision.id, _tenant_id: tenantData.id });
 
           if (inviteError || released !== true) {
             debugConsole.error("Einladungsversand konnte nicht freigegeben werden:", inviteError);
@@ -424,6 +432,7 @@ export const useDecisionCreator = ({
     caseItemId,
     caseFileId,
     currentOptions,
+    decisionRule,
     description,
     handleOpenChange,
     onCreatedWithId,
@@ -486,6 +495,8 @@ export const useDecisionCreator = ({
     setSelectedTopicIds,
     priority,
     setPriority,
+    decisionRule,
+    setDecisionRule,
     selectedTemplateId,
     handleTemplateChange,
     customOptions,

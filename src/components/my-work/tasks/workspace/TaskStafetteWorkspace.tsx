@@ -78,11 +78,15 @@ export function TaskStafetteWorkspace({ userId, tenantId, tasks, profiles, onRel
 
   const taskIds = useMemo(() => tasks.map((t) => t.id).sort(), [tasks]);
   const { data: decisions } = useQuery({
-    queryKey: ["task-stafette-decisions", taskIds.join(",")],
-    enabled: taskIds.length > 0,
+    queryKey: ["task-stafette-decisions", tenantId, taskIds.join(",")],
+    enabled: !!tenantId && taskIds.length > 0,
     staleTime: 60_000,
     queryFn: async () => {
-      const { data } = await supabase.from("task_decisions").select("id, task_id, status, title, response_options").in("task_id", taskIds);
+      const { data } = await supabase
+        .from("task_decisions")
+        .select("id, task_id, status, title, response_options")
+        .eq("tenant_id", tenantId!)
+        .in("task_id", taskIds);
       return data ?? [];
     },
   });

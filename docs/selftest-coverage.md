@@ -4,7 +4,7 @@ _Auto-generiert mit `npm run update:selftest-coverage`._
 
 Quelle: `src/integrations/supabase/types.ts`. Die Angaben beschreiben deklarierte Prüfumfänge, keine erfolgreichen Testläufe und keine Code-Coverage.
 
-Von 373 Tabellen haben 119 ein registriertes Szenario; 5 sind noch nicht eingeordnet. 249 sind befristet ausgenommen, davon 112 als Ausbau offen und 137 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
+Von 380 Tabellen haben 123 ein registriertes Szenario; 9 sind noch nicht eingeordnet. 248 sind befristet ausgenommen, davon 112 als Ausbau offen und 136 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
 
 ## Szenarien
 
@@ -22,7 +22,7 @@ Von 373 Tabellen haben 119 ein registriertes Szenario; 5 sind noch nicht eingeor
 | `contact-relations` | Kontakt-Beziehungen (Datenschutz → Themen → Duplikate → Sammelaktion → Verteiler → Wissen → Förderungen) | contacts, contact_activities, contact_topics, topics, call_logs, distribution_lists, distribution_list_members, gdpr_requests, map_flags, map_flag_types, contact_briefing_memory, fundings, funding_participants |
 | `daily-briefing-lifecycle` | Tages-Briefings (Vortag-Regel) | daily_briefings |
 | `day-slip-lifecycle` | Tageszettel-Lifecycle (Links → Neuladen → Übernahme auf Folgetag) | day_slips, tasks, quick_notes |
-| `decision-lifecycle` | Entscheidungs-Lifecycle (active → open → archived) | task_decisions, task_decision_participants, task_decision_responses, task_decision_response_history, task_decision_vote_effects, tasks, task_decision_attachments, task_decision_comments, task_decision_comment_reactions, dashboard_decision_nudges, notifications, decision_invitation_dispatches, decision_notification_email_dispatches |
+| `decision-lifecycle` | Entscheidungs-Lifecycle (active → open → archived) | task_decisions, decision_archive_settings, audit_log_entries, task_decision_participants, task_decision_responses, task_decision_response_history, task_decision_vote_effects, tasks, task_decision_attachments, task_decision_comments, task_decision_comment_reactions, dashboard_decision_nudges, decision_follow_up_effects, decision_follow_up_jobs, notifications, decision_invitation_dispatches, decision_notification_email_dispatches |
 | `document-annotation` | Dokument-Annotation | documents, document_annotations, document_annotation_events, document_annotation_tasks, tasks, task_assignees |
 | `document-list` | Dokumente: Suche, Kategorien, Sortierung und Auswahl | Keine (reine Regeln) |
 | `election-analysis` | Wahlanalyse: Datenqualität und Vergleichbarkeit | Keine (reine Regeln) |
@@ -47,6 +47,7 @@ Von 373 Tabellen haben 119 ein registriertes Szenario; 5 sind noch nicht eingeor
 | `task-lifecycle` | Aufgaben-Lifecycle (Zuweisung → Frist → Entscheidung → Jour fixe → erledigt) | tasks, task_documents, task_decisions, task_decision_participants, task_decision_responses, task_statuses |
 | `task-stafette-lifecycle` | Aufgaben-Stafette (Am Zug, Wiedervorlage, Freigabe) | tasks, task_assignees, task_snoozes, archived_tasks, task_batch_actions |
 | `team-rituals` | Freiwillige Team-Rituale | Keine (reine Regeln) |
+| `test-data-lifecycle` | Testdaten: bereichsweise anlegen und vollständig löschen | Keine (reine Regeln) |
 | `topic-linking` | Themenverknüpfung und Modul-Steuerung | topics, case_item_topics, case_items, knowledge_question_topics, topic_module_settings, committees, regions, employee_responsibilities, topic_catalog_links |
 | `workflow-rules` | Geschäftsregeln (Freigabe, Rollen, Fristen) | Keine (reine Regeln) |
 
@@ -64,7 +65,9 @@ Von 373 Tabellen haben 119 ein registriertes Szenario; 5 sind noch nicht eingeor
 | `appointment_contacts` | Ausgenommen bis 2027-06-30 | — |
 | `appointment_documents` | Ausgenommen bis 2027-06-30 | — |
 | `appointment_feedback` | Szenario vorhanden | appointment-lifecycle |
+| `appointment_feedback_drafts` | Einordnung fehlt | — |
 | `appointment_feedback_settings` | Ausgenommen bis 2027-06-30 | — |
+| `appointment_focus_templates` | Einordnung fehlt | — |
 | `appointment_guests` | Szenario vorhanden | poll-lifecycle |
 | `appointment_locations` | Ausgenommen bis 2027-06-30 | — |
 | `appointment_polls` | Szenario vorhanden | poll-lifecycle |
@@ -77,7 +80,7 @@ Von 373 Tabellen haben 119 ein registriertes Szenario; 5 sind noch nicht eingeor
 | `appointment_topics` | Ausgenommen bis 2027-06-30 | — |
 | `appointments` | Szenario vorhanden | appointment-briefing-lifecycle, appointment-lifecycle, appointment-request-lifecycle, case-file-lifecycle, meeting-lifecycle, poll-lifecycle |
 | `archived_tasks` | Szenario vorhanden | task-stafette-lifecycle |
-| `audit_log_entries` | Ausgenommen bis 2027-06-30 | — |
+| `audit_log_entries` | Szenario vorhanden | decision-lifecycle |
 | `automation_rate_limits` | Ausgenommen bis 2027-06-30 | — |
 | `automation_rule_run_steps` | Ausgenommen bis 2027-06-30 | — |
 | `automation_rule_runs` | Ausgenommen bis 2027-06-30 | — |
@@ -123,16 +126,19 @@ Von 373 Tabellen haben 119 ein registriertes Szenario; 5 sind noch nicht eingeor
 | `dashboard_layouts` | Ausgenommen bis 2027-06-30 | — |
 | `data_lint_findings` | Ausgenommen bis 2027-06-30 | — |
 | `day_slips` | Szenario vorhanden | case-item-lifecycle, day-slip-lifecycle |
-| `decision_archive_settings` | Ausgenommen bis 2027-06-30 | — |
+| `decision_archive_settings` | Szenario vorhanden | decision-lifecycle |
 | `decision_daily_digest_deliveries` | Ausgenommen bis 2027-06-30 | — |
 | `decision_deadline_reminders` | Ausgenommen bis 2027-06-30 | — |
 | `decision_email_templates` | Ausgenommen bis 2027-06-30 | — |
+| `decision_follow_up_effects` | Szenario vorhanden | decision-lifecycle |
+| `decision_follow_up_jobs` | Szenario vorhanden | decision-lifecycle |
 | `decision_invitation_dispatches` | Szenario vorhanden | decision-lifecycle |
 | `decision_matrix_messages` | Ausgenommen bis 2027-06-30 | — |
 | `decision_notification_email_dispatches` | Szenario vorhanden | decision-lifecycle |
 | `decision_notification_preferences` | Ausgenommen bis 2027-06-30 | — |
 | `decision_notification_trigger_errors` | Ausgenommen bis 2027-06-30 | — |
 | `default_appointment_guests` | Ausgenommen bis 2027-06-30 | — |
+| `deputy_dashboard_item_nudges` | Einordnung fehlt | — |
 | `distribution_list_members` | Szenario vorhanden | contact-relations |
 | `distribution_lists` | Szenario vorhanden | contact-relations |
 | `district_notes` | Ausstehend bis 2027-03-31 | — |
@@ -254,6 +260,7 @@ Von 373 Tabellen haben 119 ein registriertes Szenario; 5 sind noch nicht eingeor
 | `knowledge_questions` | Szenario vorhanden | knowledge-lifecycle |
 | `knowledge_tags` | Ausstehend bis 2027-06-30 | — |
 | `leave_requests` | Ausstehend bis 2027-03-31 | — |
+| `leave_return_tasks` | Einordnung fehlt | — |
 | `letter_archive_settings` | Ausgenommen bis 2027-06-30 | — |
 | `letter_attachments` | Szenario vorhanden | letter-lifecycle |
 | `letter_collaborators` | Szenario vorhanden | letter-lifecycle |
@@ -272,6 +279,7 @@ Von 373 Tabellen haben 119 ein registriertes Szenario; 5 sind noch nicht eingeor
 | `map_layers` | Ausgenommen bis 2027-06-30 | — |
 | `map_routes` | Ausstehend bis 2027-03-31 | — |
 | `matrix_bot_logs` | Ausgenommen bis 2027-06-30 | — |
+| `matrix_credentials` | Ausgenommen bis 2027-06-30 | — |
 | `matrix_morning_settings` | Ausgenommen bis 2027-06-30 | — |
 | `matrix_revocation_outbox` | Einordnung fehlt | — |
 | `matrix_subscriptions` | Ausgenommen bis 2027-06-30 | — |
@@ -436,8 +444,8 @@ Jede Ausnahme verlangt eine Begründung und ein Ablaufdatum. Abgelaufene, unbegr
 |---|---|---|---|
 | Ausgenommen | 2027-06-30 | `matrix_credentials` | Zugangsdaten-Speicher je Benutzer; die Zeilentrennung prüft der Schritt own-matrix-token-only in access-boundaries, ein schreibender Selbsttest würde echte Zugangsdaten überschreiben. |
 | Ausgenommen | 2027-06-30 | 24 Tabellen | Technische Infrastruktur-, Push-, Cache- oder Protokolltabelle ohne eigenen fachlichen Workflow; geprüft wird die auslösende Funktion. |
-| Ausgenommen | 2027-06-30 | 56 Tabellen | Konfigurations-, Lookup- oder Einstellungstabelle; das fachlich relevante Verhalten prüfen die Szenarien der zugehörigen Funktion. |
-| Ausgenommen | 2027-06-30 | 26 Tabellen | Audit-, Verlaufs- oder Versionsprotokoll; wird von Datenbankfunktionen geschrieben und im Szenario der auslösenden Funktion mitgeprüft. |
+| Ausgenommen | 2027-06-30 | 55 Tabellen | Konfigurations-, Lookup- oder Einstellungstabelle; das fachlich relevante Verhalten prüfen die Szenarien der zugehörigen Funktion. |
+| Ausgenommen | 2027-06-30 | 25 Tabellen | Audit-, Verlaufs- oder Versionsprotokoll; wird von Datenbankfunktionen geschrieben und im Szenario der auslösenden Funktion mitgeprüft. |
 | Ausgenommen | 2027-06-30 | 34 Tabellen | Reine Verknüpfungstabelle ohne eigene Fachlogik; die Beziehung entsteht im Szenario der zugehörigen Funktion. |
 | Ausstehend | 2027-06-30 | 12 Tabellen | Sicherheits-, Onboarding- oder Automationsablauf: Für diese Tabelle fehlt ein eigenes Szenario; der Ausbau ist geplant. |
 | Ausstehend | 2027-06-30 | 8 Tabellen | Knowledge 11–14 nutzen eine gezielte Abnahme-Suite; ein Live-Selbsttest-Szenario für diese Tabelle steht aus. |
@@ -477,8 +485,8 @@ Diese implementierten Fachfunktionen haben laut Funktionskatalog keine Selbsttes
 | `press.releases` | Pressemitteilungen erstellen und freigeben | kommunikation | press_releases |
 | `profile.edit` | Eigenes Profil bearbeiten | arbeitsbereich | profiles, user_preferences, user_notification_settings |
 | `redaktion.assets-campaigns` | Social-Assets und Kampagnen | kommunikation | social_assets, social_campaigns |
+| `tasks.batch-select` | Mehrfachauswahl für Sammelaktionen | aufgaben | tasks |
 | `tasks.search-filter` | Aufgaben suchen, filtern und sortieren | aufgaben | tasks, task_statuses, task_categories |
-| `timetracking.entries` | Arbeitszeit erfassen | mitarbeit | time_entries, time_entry_corrections, time_entry_history |
 
 ## Deklarierte Schreibfelder
 
@@ -535,6 +543,8 @@ Diese Manifeste sind keine Messung ausgeführter Assertions.
 - day-slip-lifecycle: `tasks`: id, user_id, tenant_id, title, description, status, priority, category, assigned_to, due_date, progress
 - day-slip-lifecycle: `quick_notes`: id, user_id, tenant_id, title, content
 - decision-lifecycle: `task_decisions`: title, description, status, created_by, tenant_id, visible_to_all, priority, response_deadline, archived_at, archived_by
+- decision-lifecycle: `decision_archive_settings`: user_id, tenant_id, auto_archive_on_completion, auto_delete_after_days
+- decision-lifecycle: `audit_log_entries`: tenant_id, user_id, action, payload
 - decision-lifecycle: `task_decision_participants`: decision_id, user_id
 - decision-lifecycle: `task_decision_responses`: decision_id, participant_id, response_type, comment
 - decision-lifecycle: `task_decision_response_history`: response_id, decision_id, participant_id, response_type, comment, changed_by
@@ -543,6 +553,7 @@ Diese Manifeste sind keine Messung ausgeführter Assertions.
 - decision-lifecycle: `task_decision_comments`: decision_id, user_id, parent_id, content
 - decision-lifecycle: `task_decision_comment_reactions`: comment_id, user_id, emoji
 - decision-lifecycle: `dashboard_decision_nudges`: decision_id, tenant_id, nudged_by, note
+- decision-lifecycle: `decision_follow_up_jobs`: decision_id, kind, status
 - decision-lifecycle: `notifications`: tenant_id, user_id, notification_type_id, title, message, data, priority, is_read
 - employee-meetings: `employee_meeting_requests`: employee_id, tenant_id, reason, urgency, status
 - employee-meetings: `employee_meetings`: employee_id, conducted_by, tenant_id, meeting_date, meeting_type, status, employee_preparation
@@ -559,7 +570,7 @@ Diese Manifeste sind keine Messung ausgeführter Assertions.
 - jour-fixe-platform-integration: `meeting_agenda_items`: meeting_id, title, assigned_to, result_text, order_index, system_type, is_completed, is_recurring
 - jour-fixe-platform-integration: `task_decisions`: title, description, created_by, tenant_id, status, meeting_id, meeting_result
 - jour-fixe-platform-integration: `tasks`: meeting_id, source_type, source_id, ball_owner, ball_assignee_id, next_action, next_action_due, timeline
-- letter-lifecycle: `letters`: title, subject, content, content_html, status, created_by, tenant_id, recipient_name, recipient_address, letter_date, submitted_for_review_at, submitted_for_review_by, approved_at, approved_by, sent_at, sent_by, sent_date, workflow_locked, archived_document_id, revision_comment, revision_requested_at, revision_requested_by
+- letter-lifecycle: `letters`: title, subject, content, content_html, status, created_by, tenant_id, recipient_name, recipient_address, letter_date, expected_response_date, submitted_for_review_at, submitted_for_review_by, approved_at, approved_by, sent_at, sent_by, sent_date, workflow_locked, archived_document_id, revision_comment, revision_requested_at, revision_requested_by
 - letter-lifecycle: `letter_attachments`: letter_id, file_name, file_path, file_type, file_size, uploaded_by
 - letter-lifecycle: `letter_collaborators`: letter_id, user_id, role, assigned_by
 - letter-lifecycle: `letter_comments`: letter_id, user_id, content, text_position, text_length, comment_type, resolved

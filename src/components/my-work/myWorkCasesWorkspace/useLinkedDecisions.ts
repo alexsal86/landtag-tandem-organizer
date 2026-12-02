@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { debugConsole } from "@/utils/debugConsole";
+import { useTenant } from "@/hooks/useTenant";
 
 export type LinkedDecision = {
   id: string;
@@ -23,10 +24,12 @@ interface UseLinkedDecisionsParams {
 }
 
 export function useLinkedDecisions({ detailItemId, runAsync }: UseLinkedDecisionsParams) {
+  const { currentTenant } = useTenant();
   const [linkedDecisions, setLinkedDecisions] = useState<Record<string, LinkedDecision[]>>({});
   const [loadingDecisions, setLoadingDecisions] = useState(false);
 
   const loadLinkedDecisions = useCallback(async (itemId: string) => {
+    if (!currentTenant?.id) return;
     setLoadingDecisions(true);
     try {
       const { data, error } = await supabase
@@ -45,6 +48,7 @@ export function useLinkedDecisions({ detailItemId, runAsync }: UseLinkedDecision
             task_decision_responses (id, response_type)
           )
         `)
+        .eq("tenant_id", currentTenant.id)
         .eq("case_item_id", itemId)
         .order("created_at", { ascending: false });
 
@@ -59,7 +63,7 @@ export function useLinkedDecisions({ detailItemId, runAsync }: UseLinkedDecision
     } finally {
       setLoadingDecisions(false);
     }
-  }, []);
+  }, [currentTenant?.id]);
 
   useEffect(() => {
     if (detailItemId) {

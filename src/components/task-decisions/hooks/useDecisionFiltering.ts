@@ -15,7 +15,6 @@ export function useDecisionFiltering({
   hiddenDecisionTabs,
 }: UseDecisionFilteringOptions) {
   const [activeTab, setActiveTab] = useState("for-me");
-  const [searchQuery, setSearchQuery] = useState("");
 
   const configuredDecisionTabs = decisionTabOrder.filter(
     (tab) => !hiddenDecisionTabs.includes(tab),
@@ -71,16 +70,9 @@ export function useDecisionFiltering({
   };
 
   const filteredDecisions = useMemo(() => {
+    // Die Volltextsuche läuft bereits serverseitig; hier werden nur noch die
+    // geladenen Treffer auf den gewählten Tab verteilt.
     let filtered = decisions;
-
-    if (searchQuery.trim()) {
-      const query = searchQuery.toLowerCase();
-      filtered = filtered.filter(
-        (d) =>
-          d.title.toLowerCase().includes(query) ||
-          (d.description && d.description.toLowerCase().includes(query)),
-      );
-    }
 
     if (activeTab === "archived") {
       return filtered.filter((d) => d.status === "archived");
@@ -114,13 +106,11 @@ export function useDecisionFiltering({
       default:
         return filtered;
     }
-  }, [decisions, activeTab, searchQuery]);
+  }, [decisions, activeTab]);
 
   return {
     activeTab,
     setActiveTab,
-    searchQuery,
-    setSearchQuery,
     configuredDecisionTabs,
     tabCounts,
     decisionTabCounts,
