@@ -843,7 +843,7 @@ Stellt Entscheidungs-Meldungen für Personen mit aktiviertem E-Mail-Schalter in 
 - **Services:** —
 - **Hooks:** —
 - **Edge Functions:** `dispatch-decision-notification-emails`
-- **Datenbankfunktionen:** `enqueue_decision_notification_email`, `claim_decision_notification_email_dispatches`, `finish_decision_notification_email_dispatch`, `decision_quiet_hours_end_at`, `decision_notification_email_selftest`, `private.decision_notification_email_selftest`, `fail_abandoned_decision_notification_email_dispatches`, `dispatch_decision_notification_email_dispatches`, `skip_stale_decision_notification_email_dispatches`, `decision_notification_email_expiry_selftest`, `decision_notification_email_claim_token_selftest`, `private.decision_notification_email_claim_token_selftest`, `settle_decision_notification_email_dispatches`, `decision_notification_email_membership_selftest`, `decision_notification_single_path_selftest`
+- **Datenbankfunktionen:** `enqueue_decision_notification_email`, `claim_decision_notification_email_dispatches`, `claim_decision_notification_email_dispatch_for`, `finish_decision_notification_email_dispatch`, `decision_quiet_hours_end_at`, `decision_notification_email_selftest`, `private.decision_notification_email_selftest`, `fail_abandoned_decision_notification_email_dispatches`, `dispatch_decision_notification_email_dispatches`, `skip_stale_decision_notification_email_dispatches`, `decision_notification_email_expiry_selftest`, `decision_notification_email_claim_token_selftest`, `private.decision_notification_email_claim_token_selftest`, `settle_decision_notification_email_dispatches`, `decision_notification_email_membership_selftest`, `decision_notification_single_path_selftest`
 - **Tabellen:** `decision_notification_email_dispatches`, `notification_delivery_health`, `notifications`, `notification_types`, `user_notification_settings`, `decision_notification_preferences`
 - **Abhängigkeiten:** `decisions.notification-digest`
 - **Selbsttests:** `decision-lifecycle`, `notification-inbox`
@@ -858,6 +858,9 @@ Stellt Entscheidungs-Meldungen für Personen mit aktiviertem E-Mail-Schalter in 
 - supabase/legacy/migrations/20261128255000_decision_notification_email_selftest.sql
 - supabase/legacy/migrations/20261128304000_decision_notification_email_claim_token.sql
 - supabase/migrations/20261202590000_decision_email_selftest_targeted_claim.sql
+- supabase/migrations/20261202620000_decision_email_dispatch_targeted_claim.sql
+- supabase/migrations/20261202630000_decision_email_selftest_enqueued_types.sql
+- supabase/migrations/20261202640000_decision_email_claim_token_selftest_targeted_claim.sql
 - supabase/legacy/migrations/20261128304100_decision_notification_email_claim_token_selftest.sql
 - supabase/legacy/migrations/20261128304400_decision_notification_email_expiry.sql
 - supabase/legacy/migrations/20261128304500_decision_notification_email_expiry_selftest.sql

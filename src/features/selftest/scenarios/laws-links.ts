@@ -436,14 +436,22 @@ export const lawsLinksScenario: TestScenario = {
       label: "Lesen bleibt auf das eigene Büro begrenzt; direkte Schreibpfade sind gesperrt",
       kind: "db",
       run: async ctx => {
+        // Direkte Tabellenabfragen filtert der Client-Guard auf das aktive Büro;
+        // ein fremder Mandantenfilter scheiterte deshalb schon im Browser
+        // (TENANT_SCOPE_CONFLICT). Die Serverentscheidung zeigt der Lesepfad
+        // `law_knowledge_list`: Er prüft die Mitgliedschaft selbst und weist
+        // fremde Mandanten mit 42501 ab.
+        const call = (supabase.rpc as unknown as (
+          fn: string,
+          args?: Record<string, unknown>,
+        ) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>).bind(supabase);
         const own = await supabase
           .from("knowledge_law_links")
           .select("id,tenant_id")
           .eq("tenant_id", ctx.tenantId);
-        const foreign = await supabase
-          .from("knowledge_law_links")
-          .select("id,tenant_id")
-          .eq("tenant_id", crypto.randomUUID());
+        const foreign = await call("law_knowledge_list", {
+          p_tenant: crypto.randomUUID(), p_law: crypto.randomUUID(), p_limit: 5, p_offset: 0,
+        });
         const direct = await supabase.from("knowledge_law_links").insert({
           tenant_id: ctx.tenantId,
           law_id: crypto.randomUUID(),
@@ -451,17 +459,18 @@ export const lawsLinksScenario: TestScenario = {
           created_by: ctx.userId,
         });
         const ownScoped = !own.error && (own.data ?? []).every(row => row.tenant_id === ctx.tenantId);
-        const foreignEmpty = !foreign.error && (foreign.data ?? []).length === 0;
+        const foreignDenied = foreign.error?.code === "42501";
         const writeDenied = direct.error?.code === "42501";
         return {
-          ok: ownScoped && foreignEmpty && writeDenied,
-          message: ownScoped && foreignEmpty && writeDenied
-            ? "Zuordnungen liefern nur Einträge des eigenen Büros; ein fremder Mandant bleibt leer und direkte Inserts sind gesperrt."
+          ok: ownScoped && foreignDenied && writeDenied,
+          message: ownScoped && foreignDenied && writeDenied
+            ? "Zuordnungen liefern nur Einträge des eigenen Büros; ein fremder Mandant wird abgewiesen und direkte Inserts sind gesperrt."
             : "Lesetrennung oder Schreibsperre der Zuordnungen entspricht nicht der Mandantenprüfung.",
           details: {
             ownReadable: !own.error,
             ownScoped,
-            foreignEmpty,
+            foreignDenied,
+            errors: { foreign: foreign.error?.code, direct: direct.error?.code },
             writeDenied,
             ownError: own.error?.code ?? null,
             foreignError: foreign.error?.code ?? null,

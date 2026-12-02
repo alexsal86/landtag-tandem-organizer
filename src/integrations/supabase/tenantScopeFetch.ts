@@ -91,6 +91,7 @@ const READ_ONLY_TENANT_RPCS = new Set([
   // Prüft die Mitgliedschaft selbst und antwortet fremd nur mit 42501; der
   // Selbsttest soll die Serverentscheidung sehen, nicht den Client-Guard.
   "laws_list",
+  "law_knowledge_list",
   "read_secured_contacts",
   "read_secured_letters",
   // Beide prüfen die aktive Mitgliedschaft selbst und antworten sonst nur mit
