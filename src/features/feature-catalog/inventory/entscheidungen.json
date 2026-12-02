@@ -748,6 +748,7 @@
         "skip_stale_decision_notification_email_dispatches",
         "decision_notification_email_expiry_selftest",
         "decision_notification_email_claim_token_selftest",
+        "private.decision_notification_email_claim_token_selftest",
         "settle_decision_notification_email_dispatches",
         "decision_notification_email_membership_selftest",
         "decision_notification_single_path_selftest"

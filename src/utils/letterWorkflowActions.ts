@@ -9,13 +9,15 @@ type DecisionParticipantInsert = Database['public']['Tables']['task_decision_par
 type TaskInsert = Database['public']['Tables']['tasks']['Insert'];
 
 type LetterApprovalResponseOption = {
+  key: 'approve' | 'reject';
   label: string;
-  value: 'approve' | 'reject';
 };
 
+// `key` ist das Feld der Entscheidungsoptionen in der Datenbank; der Guard
+// `guard_decision_rule_and_options` weist Optionen ohne Schlüssel ab.
 const LETTER_APPROVAL_OPTIONS: LetterApprovalResponseOption[] = [
-  { label: 'Freigeben', value: 'approve' },
-  { label: 'Zurückweisen', value: 'reject' },
+  { key: 'approve', label: 'Freigeben' },
+  { key: 'reject', label: 'Zurückweisen' },
 ];
 
 const LETTER_TASK_STATUS = 'todo';

@@ -176,7 +176,7 @@ Führt Beiträge durch Freigabe, fordert Änderungen an, protokolliert Entscheid
 - **Services:** `src/features/redaktion/approval.ts`, `src/features/redaktion/approvalEvents.ts`, `src/features/redaktion/status.ts`
 - **Hooks:** —
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `request_social_post_changes`, `notify_social_post_approved`, `queue_social_content_reapproval`, `reopen_social_content_after_variant_change`, `enforce_social_content_approval_permissions`, `log_social_content_approval_event`
+- **Datenbankfunktionen:** `request_social_post_changes`, `notify_social_post_approved`, `queue_social_content_reapproval`, `reopen_social_content_after_variant_change`, `enforce_social_content_approval_permissions`, `log_social_content_approval_event`, `delete_social_content_item_notifications`
 - **Tabellen:** `social_content_items`, `social_content_approval_events`, `social_approval_comments`
 - **Abhängigkeiten:** `redaktion.planner`
 - **Selbsttests:** `social-content-lifecycle`
