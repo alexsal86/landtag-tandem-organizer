@@ -5,7 +5,7 @@ import { useCalendarData } from "@/components/calendar/hooks/useCalendarData";
 import { useAuth } from "@/hooks/useAuth";
 import { sendToDaySlip } from "@/lib/daySlipBridge";
 import { cn } from "@/lib/utils";
-import { splitDayEvents } from "./daySlipAppointmentState";
+import { minutesUntil, splitDayEvents } from "./daySlipAppointmentState";
 
 const cleanTitle = (t: string) => t.replace(/^[^\p{L}\p{N}]+/u, "").trim() || t;
 
@@ -26,6 +26,7 @@ function useFollowUpMemory(userId: string | undefined) {
 
 export function DaySlipAppointments({ canAdd }: { canAdd: boolean }) {
   const [now, setNow] = useState(() => new Date());
+  const [expanded, setExpanded] = useState(false);
   const { user } = useAuth();
   const { asked, markAsked } = useFollowUpMemory(user?.id);
 
@@ -39,31 +40,41 @@ export function DaySlipAppointments({ canAdd }: { canAdd: boolean }) {
     () => appointments.filter((e) => e.date <= endOfDay(now) && (e.endTime ?? e.date) >= startOfDay(now)),
     [appointments, now],
   );
-  const { remaining, past, runningIds } = splitDayEvents(todays, now);
+  const { remaining, past, runningIds, next } = splitDayEvents(todays, now);
+  const ordered = [...remaining, ...past];
+  const extraCount = Math.max(0, ordered.length - 2);
+  const nextMinutes = next ? minutesUntil(next.date, now) : 0;
 
   // Ask once per finished internal appointment (not leave, birthdays, blocked or external entries).
   const followUp = past.find(
     (e) => !e.is_all_day && !e._isExternal && e.sourceScope === "internal" && e.type !== "birthday" && !asked.includes(e.id),
   );
 
-  if (isError) return <button type="button" className="shrink-0 border-b px-4 py-2 text-left text-xs text-destructive underline" onClick={refreshAppointments}>Termine konnten nicht geladen werden. Erneut versuchen</button>;
+  if (isError) return <button type="button" className="mt-2 text-left text-xs text-destructive underline" onClick={refreshAppointments}>Termine konnten nicht geladen werden. Erneut versuchen</button>;
   if (loading || todays.length === 0) return null;
 
-  return <section aria-label="Heutige Termine" className="shrink-0 border-b border-border/60 px-3 py-1.5">
-    <div className="flex gap-1.5 overflow-x-auto">
-      {[...past, ...remaining].map(event => (
+  return <section aria-label="Heutige Termine" className="pb-1 pt-2">
+    <div className="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto">
+      {(expanded ? ordered : ordered.slice(0, 2)).map(event => (
         <button
           key={event.id}
           type="button"
           disabled={!canAdd}
           title={`Als Zeile übernehmen: ${event.title}`}
-          className={cn("flex shrink-0 items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-xs hover:bg-muted disabled:opacity-60", runningIds.has(event.id) && "border-primary/50 bg-primary/10")}
+          className={cn("flex min-w-0 max-w-full items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-xs hover:bg-muted disabled:opacity-60", (runningIds.has(event.id) || next?.id === event.id) && "border-l-[3px] border-l-green-700")}
           onClick={() => sendToDaySlip({ text: `${event.is_all_day ? "" : format(event.date, "HH:mm") + " "}${cleanTitle(event.title)}` })}
         >
-          <span className="tabular-nums text-muted-foreground">{event.is_all_day ? "Ganztägig" : format(event.date, "HH:mm")}</span>
-          {cleanTitle(event.title)}
+          <span className="shrink-0 font-semibold tabular-nums">{event.is_all_day ? "Ganztägig" : format(event.date, "HH:mm")}</span>
+          <span className="truncate">{cleanTitle(event.title)}</span>
+          {runningIds.has(event.id) && <span className="shrink-0 text-green-700 dark:text-green-400">jetzt</span>}
+          {next?.id === event.id && <span className="shrink-0 text-green-700 dark:text-green-400">in {nextMinutes < 60 ? `${nextMinutes} Min.` : `${Math.round(nextMinutes / 60)} Std.`}</span>}
         </button>
       ))}
+      {extraCount > 0 && (
+        <button type="button" aria-expanded={expanded} className="rounded-lg border border-border px-2.5 py-1 text-xs text-muted-foreground hover:bg-muted" onClick={() => setExpanded(value => !value)}>
+          {expanded ? "Weniger anzeigen" : `+${extraCount} ${extraCount === 1 ? "weiterer" : "weitere"}`}
+        </button>
+      )}
     </div>
     {canAdd && followUp && (
       <div className="mt-2 flex items-center gap-2 rounded-md border border-border bg-muted/50 px-2 py-1.5 text-xs">

@@ -2,6 +2,7 @@ import {
   KnowledgeConversationPanel,
   KnowledgeOutdatedReport,
 } from "./KnowledgeConversationPanel";
+import { KnowledgeLawLinksPanel } from "./KnowledgeLawLinksPanel";
 import { KnowledgeSourcesPanel } from "./KnowledgeSourcesPanel";
 import { KnowledgeTagsPanel } from "./KnowledgeTagsPanel";
 import styles from "./KnowledgeWorkspace.module.css";
@@ -176,6 +177,7 @@ export function KnowledgeQuestionDetailContent({
       </section>
       <KnowledgeTagsPanel question={question} canWrite={canWrite} />
       <KnowledgeSourcesPanel question={question} canWrite={canWrite} />
+      <KnowledgeLawLinksPanel question={question} canWrite={canWrite} />
       <details
         className={styles.slideCard}
         open={detailsOpen}

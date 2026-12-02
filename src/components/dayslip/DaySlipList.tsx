@@ -2,7 +2,8 @@ import { createElement, useMemo, type ReactNode } from "react";
 import { ArrowUpRight, Check, ChevronDown, List, ListTree, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DAY_SLIP_FILTERS, DAY_SLIP_GROUPS, matchesDaySlipFilter, type DaySlipFilter, type DaySlipListEntry } from "./daySlipListModel";
-import type { DaySlipSource } from "./dayslipTypes";
+import type { DaySlipPreviewTarget } from "./DaySlipSourcePreview";
+import { DaySlipPages } from "./DaySlipPages";
 
 export function DaySlipListToolbar({ entries, filter, grouped, onFilter, onToggle, onAdd }: {
   entries: DaySlipListEntry[];
@@ -73,7 +74,7 @@ export function DaySlipList({ entries, html, filter, grouped, readOnly, onOpenLi
   readOnly: boolean;
   onOpenLine: (id: string) => void;
   onToggleDone: (id: string) => void;
-  onOpenSource: (source: DaySlipSource) => void;
+  onOpenSource: (target: DaySlipPreviewTarget) => void;
 }) {
   const contentById = useMemo(() => {
     const doc = new DOMParser().parseFromString(html, "text/html");
@@ -90,27 +91,29 @@ export function DaySlipList({ entries, html, filter, grouped, readOnly, onOpenLi
             {done ? <Check className="size-3" aria-hidden="true" /> : <span aria-hidden="true">–</span>}
           </button>}
           <button type="button" className="min-w-0 flex-1 text-left whitespace-pre-wrap [overflow-wrap:anywhere]" onClick={() => onOpenLine(id)}>{contentById.get(id) ?? text}</button>
-          {source && <button type="button" aria-label={`Original öffnen: ${text}`} className="shrink-0 rounded p-0.5 text-primary hover:bg-muted" onClick={() => onOpenSource(source)}><ArrowUpRight className="size-4" aria-hidden="true" /></button>}
+          {source && <button type="button" aria-label={`Vorschau: ${text}`} className="shrink-0 rounded p-0.5 text-primary hover:bg-muted" aria-haspopup="dialog" onClick={event => onOpenSource({ source, text, anchor: event.currentTarget })}><ArrowUpRight className="size-4" aria-hidden="true" /></button>}
         </li>
       ))}
     </ul>
   );
 
   return (
-    <div className="editor-input day-slip-list-content flex-1 overflow-y-auto overscroll-contain border-b border-border/60">
-      {visible.length === 0 ? <p className="py-2 text-sm text-muted-foreground">Keine passenden Zeilen.</p> : grouped ? DAY_SLIP_GROUPS.map(([key, label]) => {
-        const items = visible.filter(entry => entry.group === key);
-        if (!items.length) return null;
-        return (
-          <details key={key} open className="group border-b border-border/60 pb-1 last:border-b-0">
-            <summary className="flex cursor-pointer list-none items-center gap-1.5 py-1.5 text-xs font-semibold [&::-webkit-details-marker]:hidden">
-              <ChevronDown className="size-3.5 -rotate-90 group-open:rotate-0" aria-hidden="true" />
-              {label} <span className="font-normal text-muted-foreground">{items.filter(entry => entry.open).length} offen</span>
-            </summary>
-            {renderEntries(items)}
-          </details>
-        );
-      }) : renderEntries(visible)}
-    </div>
+    <DaySlipPages>
+      <div className="editor-input day-slip-list-content flex-1">
+        {visible.length === 0 ? <p className="py-2 text-sm text-muted-foreground">Keine passenden Zeilen.</p> : grouped ? DAY_SLIP_GROUPS.map(([key, label]) => {
+          const items = visible.filter(entry => entry.group === key);
+          if (!items.length) return null;
+          return (
+            <details key={key} open className="group border-b border-border/60 pb-1 last:border-b-0">
+              <summary className="flex cursor-pointer list-none items-center gap-1.5 py-1.5 text-xs font-semibold [&::-webkit-details-marker]:hidden">
+                <ChevronDown className="size-3.5 -rotate-90 group-open:rotate-0" aria-hidden="true" />
+                {label} <span className="font-normal text-muted-foreground">{items.filter(entry => entry.open).length} offen</span>
+              </summary>
+              {renderEntries(items)}
+            </details>
+          );
+        }) : renderEntries(visible)}
+      </div>
+    </DaySlipPages>
   );
 }

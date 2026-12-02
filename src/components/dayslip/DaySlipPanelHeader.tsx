@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Ellipsis, NotebookText, Search, X } from "lucide-react";
 import { Anchor as PopoverAnchor } from "@radix-ui/react-popover";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -16,6 +16,7 @@ type DaySlipPanelHeaderProps = {
   saveStatus: SaveStatus;
   saveError: string | null;
   deadlineError: string | null;
+  appointments?: ReactNode;
   onRetrySave: () => void;
   onSelectDay: (key: string) => void;
   onToday: () => void;
@@ -33,6 +34,7 @@ export function DaySlipPanelHeader({
   saveStatus,
   saveError,
   deadlineError,
+  appointments,
   onRetrySave,
   onSelectDay,
   onToday,
@@ -140,6 +142,7 @@ export function DaySlipPanelHeader({
           {deadlineError && <p className="mt-1 text-destructive">Fristen konnten nicht aktualisiert werden. Die Aktualisierung wird erneut versucht.</p>}
         </div>
       )}
+      {appointments}
     </header>
   );
 }

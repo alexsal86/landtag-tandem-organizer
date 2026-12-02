@@ -57,12 +57,13 @@ export function useKnowledgeQuestions(
   view: KnowledgeView,
   questionId: string | null,
   filters: KnowledgeFilters = { status: "", assignee: "", sort: "updated" },
+  enabled = true,
 ) {
   const { userId, tenantId } = useKnowledgeScope();
   const client = useQueryClient();
   const detail = useKnowledgeQuestion(questionId);
   useEffect(() => {
-    if (!tenantId || !userId) return;
+    if (!enabled || !tenantId || !userId) return;
     const channel = supabase
       .channel(`knowledge-${userId}-${tenantId}`)
       .on(
@@ -83,7 +84,7 @@ export function useKnowledgeQuestions(
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [client, tenantId, userId]);
+  }, [client, enabled, tenantId, userId]);
   const [debounced, setDebounced] = useState(query);
   useEffect(() => {
     const timer = setTimeout(() => setDebounced(query), 300);
@@ -98,7 +99,7 @@ export function useKnowledgeQuestions(
       questionId,
       filters,
     ],
-    enabled: Boolean(userId && tenantId && !questionId),
+    enabled: Boolean(enabled && userId && tenantId && !questionId),
     initialPageParam: null as
       import("@/integrations/supabase/types").Json | null,
     getNextPageParam: (last: KnowledgePage) => last.next_cursor ?? undefined,
@@ -163,6 +164,7 @@ export function useKnowledgeQuestions(
 type WriteName =
   | "knowledge_qa_manage"
   | "knowledge_qa_create_question"
+  | "knowledge_qa_create_question_with_law"
   | "knowledge_qa_save_answer"
   | "knowledge_qa_review"
   | "knowledge_qa_set_assignee"
@@ -267,11 +269,11 @@ export function useKnowledgeQuestion(id: string | null) {
   });
 }
 
-export function useKnowledgeCounts() {
+export function useKnowledgeCounts(enabled = true) {
   const { tenantId, userId } = useKnowledgeScope();
   return useQuery({
     queryKey: [...knowledgeKey(userId, tenantId), "counts"],
-    enabled: Boolean(tenantId && userId),
+    enabled: Boolean(enabled && tenantId && userId),
     staleTime: 60_000,
     queryFn: async ({ signal }) => {
       const { data, error } = await supabase

@@ -80,8 +80,11 @@ describe("Tageszettel panel", () => {
     await screen.findByRole("textbox");
     expect(screen.queryByRole("region", { name: "Heutige Termine" })).not.toBeInTheDocument();
 
-    calendar.appointments = [{ id: "appointment", title: "Teamrunde", date: new Date(), is_all_day: true } as CalendarEvent];
+    calendar.appointments = ["Teamrunde", "Ausschuss", "Sitzung"].map((title, i) => ({ id: String(i), title, date: new Date(), is_all_day: true } as CalendarEvent));
     page.rerender(view());
+    expect(screen.queryByRole("button", { name: "Ganztägig Sitzung" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "+1 weiterer" }));
+    expect(screen.getByRole("button", { name: "Ganztägig Sitzung" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Ganztägig Teamrunde" }));
     expect(await screen.findByRole("button", { name: "Teamrunde" })).toBeInTheDocument();
   });
@@ -113,6 +116,9 @@ describe("Tageszettel panel", () => {
     expect(screen.getByRole("textbox")).not.toHaveTextContent("Account A content");
   });
   it("shows the icon on an appended case and links to the highlighted My Work case", async () => {
+    db.tables.set("case_items", [{
+      id: "case-1", tenant_id: "tenant", subject: "Anfrage zum Radweg", status: "neu", next_action_label: "Antwort nachhalten",
+    }]);
     db.tables.set("day_slips", [{ user_id: "user-a", tenant_id: "tenant", day_key: today, data: { html: toParagraphHtml({ id: "a", text: "Initial" }), plainText: "Initial", recurringInjected: true } }]);
     render(view());
     await switchToFlatList();
@@ -124,6 +130,11 @@ describe("Tageszettel panel", () => {
     const line = screen.getByRole("textbox").querySelector('[data-source-type="case"]');
     expect(line).toHaveAttribute("data-source-id", "case-1");
     fireEvent.click(line!, { clientX: 0 });
+    expect(window.location.pathname).toBe("/");
+    expect(screen.getByRole("dialog", { name: "Vorschau der Verknüpfung" })).toHaveTextContent("Vorgang:");
+    expect(await screen.findByText("Vorgang: Anfrage zum Radweg")).toBeVisible();
+    expect(screen.getByText("Antwort nachhalten")).toBeVisible();
+    fireEvent.click(screen.getByRole("link", { name: "Öffnen" }));
     expect(window.location.pathname).toBe("/mywork");
     const params = new URLSearchParams(window.location.search);
     expect(params.get("tab")).toBe("cases");

@@ -10767,6 +10767,61 @@ export type Database = {
           },
         ]
       }
+      knowledge_law_links: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          law_id: string
+          legal_as_of: string | null
+          provision_reference: string | null
+          question_id: string
+          tenant_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          id?: string
+          law_id: string
+          legal_as_of?: string | null
+          provision_reference?: string | null
+          question_id: string
+          tenant_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          law_id?: string
+          legal_as_of?: string | null
+          provision_reference?: string | null
+          question_id?: string
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "knowledge_law_links_law_fkey"
+            columns: ["tenant_id", "law_id"]
+            isOneToOne: false
+            referencedRelation: "laws"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "knowledge_law_links_question_fkey"
+            columns: ["tenant_id", "question_id"]
+            isOneToOne: false
+            referencedRelation: "knowledge_questions"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "knowledge_law_links_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       knowledge_qa_notification_deliveries: {
         Row: {
           created_at: string
@@ -11388,6 +11443,65 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "knowledge_tags_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      laws: {
+        Row: {
+          archived_at: string | null
+          archived_by: string | null
+          created_at: string
+          created_by: string
+          description: string
+          id: string
+          jurisdiction: string
+          official_url: string | null
+          revision: number
+          short_title: string
+          tenant_id: string
+          title: string
+          updated_at: string
+          updated_by: string
+        }
+        Insert: {
+          archived_at?: string | null
+          archived_by?: string | null
+          created_at?: string
+          created_by: string
+          description?: string
+          id?: string
+          jurisdiction: string
+          official_url?: string | null
+          revision?: number
+          short_title: string
+          tenant_id: string
+          title: string
+          updated_at?: string
+          updated_by: string
+        }
+        Update: {
+          archived_at?: string | null
+          archived_by?: string | null
+          created_at?: string
+          created_by?: string
+          description?: string
+          id?: string
+          jurisdiction?: string
+          official_url?: string | null
+          revision?: number
+          short_title?: string
+          tenant_id?: string
+          title?: string
+          updated_at?: string
+          updated_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "laws_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
             referencedRelation: "tenants"
@@ -22481,6 +22595,70 @@ export type Database = {
         Args: { _tenant_id: string; _user_id: string }
         Returns: boolean
       }
+      knowledge_law_link_assign_many: {
+        Args: {
+          p_law: string
+          p_legal_as_of?: string
+          p_provision_reference?: string
+          p_question_ids: string[]
+        }
+        Returns: Json
+      }
+      knowledge_law_link_create: {
+        Args: {
+          p_expected_revision: number
+          p_law: string
+          p_legal_as_of?: string
+          p_provision_reference?: string
+          p_question: string
+        }
+        Returns: {
+          created_at: string
+          created_by: string
+          id: string
+          law_id: string
+          legal_as_of: string | null
+          provision_reference: string | null
+          question_id: string
+          tenant_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "knowledge_law_links"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      knowledge_law_link_remove: {
+        Args: { p_expected_revision: number; p_link: string }
+        Returns: undefined
+      }
+      knowledge_law_link_update: {
+        Args: {
+          p_expected_revision: number
+          p_law: string
+          p_legal_as_of?: string
+          p_link: string
+          p_provision_reference?: string
+        }
+        Returns: {
+          created_at: string
+          created_by: string
+          id: string
+          law_id: string
+          legal_as_of: string | null
+          provision_reference: string | null
+          question_id: string
+          tenant_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "knowledge_law_links"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      knowledge_law_links_selftest: { Args: { p_tenant: string }; Returns: Json }
       knowledge_qa_add_source: {
         Args: {
           p_as_of?: string
@@ -22520,6 +22698,57 @@ export type Database = {
         Args: {
           p_assigned_to?: string
           p_description?: string
+          p_tenant: string
+          p_title: string
+        }
+        Returns: {
+          answer_content: Json | null
+          answer_revision: number
+          answer_short: string | null
+          answer_text: string
+          answer_updated_at: string | null
+          answered_at: string | null
+          answered_by: string | null
+          archive_reason: string | null
+          archived_at: string | null
+          archived_by: string | null
+          assigned_to: string | null
+          created_at: string
+          created_by: string
+          description: string
+          id: string
+          merged_into: string | null
+          metadata_event: string | null
+          metadata_note: string | null
+          metadata_revision: number
+          review_due_at: string | null
+          review_status: string
+          revision: number
+          search_vector: unknown
+          tag_search_text: string
+          tenant_id: string
+          title: string
+          title_search_vector: unknown
+          updated_at: string
+          updated_by: string
+          verified_answer_revision: number | null
+          verified_at: string | null
+          verified_by: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "knowledge_questions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      knowledge_qa_create_question_with_law: {
+        Args: {
+          p_assigned_to?: string
+          p_description?: string
+          p_law?: string
+          p_legal_as_of?: string
+          p_provision_reference?: string
           p_tenant: string
           p_title: string
         }
@@ -22957,6 +23186,156 @@ export type Database = {
           id: string
           name: string
         }[]
+      }
+      law_knowledge_list: {
+        Args: {
+          p_law: string
+          p_limit?: number
+          p_offset?: number
+          p_provision?: string | null
+          p_provision_mode?: string
+          p_status?: string
+          p_tenant: string
+        }
+        Returns: {
+          items: Json
+          needs_review_count: number
+          open_count: number
+          provisions: Json
+          total_count: number
+          verified_count: number
+          visible_count: number
+        }[]
+      }
+      laws_archive: {
+        Args: { p_expected_revision: number; p_law: string }
+        Returns: {
+          archived_at: string | null
+          archived_by: string | null
+          created_at: string
+          created_by: string
+          description: string
+          id: string
+          jurisdiction: string
+          official_url: string | null
+          revision: number
+          short_title: string
+          tenant_id: string
+          title: string
+          updated_at: string
+          updated_by: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "laws"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      laws_create: {
+        Args: {
+          p_description?: string
+          p_jurisdiction: string
+          p_official_url?: string
+          p_short_title: string
+          p_tenant: string
+          p_title: string
+        }
+        Returns: {
+          archived_at: string | null
+          archived_by: string | null
+          created_at: string
+          created_by: string
+          description: string
+          id: string
+          jurisdiction: string
+          official_url: string | null
+          revision: number
+          short_title: string
+          tenant_id: string
+          title: string
+          updated_at: string
+          updated_by: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "laws"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      laws_list: {
+        Args: {
+          p_archived?: string
+          p_limit?: number
+          p_offset?: number
+          p_query?: string
+          p_tenant: string
+        }
+        Returns: {
+          items: Json
+          total_count: number
+        }[]
+      }
+      laws_restore: {
+        Args: { p_expected_revision: number; p_law: string }
+        Returns: {
+          archived_at: string | null
+          archived_by: string | null
+          created_at: string
+          created_by: string
+          description: string
+          id: string
+          jurisdiction: string
+          official_url: string | null
+          revision: number
+          short_title: string
+          tenant_id: string
+          title: string
+          updated_at: string
+          updated_by: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "laws"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      laws_selftest: { Args: { p_tenant: string }; Returns: Json }
+      legislative_memory_selftest: { Args: { p_tenant: string }; Returns: Json }
+      laws_update: {
+        Args: {
+          p_description?: string
+          p_expected_revision: number
+          p_jurisdiction: string
+          p_law: string
+          p_official_url?: string
+          p_short_title: string
+          p_title: string
+        }
+        Returns: {
+          archived_at: string | null
+          archived_by: string | null
+          created_at: string
+          created_by: string
+          description: string
+          id: string
+          jurisdiction: string
+          official_url: string | null
+          revision: number
+          short_title: string
+          tenant_id: string
+          title: string
+          updated_at: string
+          updated_by: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "laws"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       letter_cover_assignments: {
         Args: {

@@ -293,7 +293,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `platform.notification-delivery-legacy-policy` — Frühere fachübergreifende Zustellrichtlinie (ersetzt) (entfernt)
 - `cases.legacy-routes` — Legacy-Vorgangsrouten (veraltet)
 
-## Funktionen mit Einschränkungen oder offenen Punkten (157)
+## Funktionen mit Einschränkungen oder offenen Punkten (159)
 
 ### `mywork.dashboard`
 
@@ -1135,6 +1135,23 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 ### `knowledge.global-question`
 
 - Frageanlage und Validierung sind geprüft. Der Aufruf aus einem fremden Bereich heraus ist ein Oberflächenpfad und wird nicht automatisiert geprüft.
+
+### `knowledge.laws-catalog`
+
+- Die Oberfläche bietet keinen Hard-Delete; Archivieren blendet den Eintrag aus und erhält alle bestehenden Wissensverknüpfungen. Zuordnungen zu Wissenseinträgen sind im separaten Eintrag knowledge.law-links erfasst.
+- Die Detailansicht erlaubt für aktive Gesetze das atomare Anlegen einer offenen Wissensfrage und die Sammelzuordnung bestehender beantworteter Einträge; Antworten selbst werden nicht in der Gesetzesakte erstellt.
+- Die Kennzahl „Aktuell geprüft“ bewertet die fachliche Prüfung der Wissensantwort. Ein hinterlegter Rechtsstand ist keine Bestätigung, dass der Gesetzestext aktuell oder verifiziert ist.
+- Es werden keine vollständigen Gesetzestexte, PARLIS-Verknüpfungen oder KI-Auswertungen angezeigt; der amtliche Link verlässt die Anwendung.
+- Die Geltungsbereiche im Dialog sind Baden-Württemberg, Bund, Europäische Union und Sonstige; bestehende kommunale Einträge bleiben mit ihrer bisherigen Auswahl bearbeitbar.
+- Direkte Tabellenschreibzugriffe sind gesperrt; Pflege ausschließlich über die RPCs.
+
+### `knowledge.law-links`
+
+- Ein Wissenseintrag kann bis zu 100 Gesetzesbezüge anzeigen; die Liste ist entsprechend begrenzt.
+- Die Sammelzuordnung verarbeitet höchstens 50 bestehende, beantwortete Wissenseinträge pro Aufruf; offene Fragen werden dabei übersprungen.
+- Die neue Wissensfrage wird als offene Frage mit Gesetzesbezug angelegt; eine Antwort entsteht weiterhin ausschließlich über die bestehende Wissenslogik.
+- Das Zusammenführen von Fragen verschiebt bestehende Zuordnungen in diesem Auftrag nicht.
+- Archivierte Gesetze bleiben an bestehenden Zuordnungen lesbar, können aber nicht neu zugeordnet werden.
 
 ## Nicht zugeordnete Prüfkandidaten
 

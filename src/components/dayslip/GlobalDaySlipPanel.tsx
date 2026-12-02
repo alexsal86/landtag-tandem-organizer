@@ -1,8 +1,9 @@
+import { DaySlipSourcePreview, type DaySlipPreviewTarget } from "./DaySlipSourcePreview";
 import { DaySlipAppointments } from "./DaySlipAppointments";
 import { useCallback, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { $getRoot } from "lexical";
-import { $createDaySlipLineNode } from "@/components/lexical/DaySlipLineNode";
+import { $createDaySlipLineNode, readSourceFromDataset } from "@/components/lexical/DaySlipLineNode";
 import { DAY_SLIP_APPEND_EVENT, withDaySlipSourceIcon, type DaySlipAppendDetail } from "@/lib/daySlipBridge";
 import { useAuth } from "@/hooks/useAuth";
 import { useTenant } from "@/hooks/useTenant";
@@ -38,7 +39,7 @@ import { DaySlipPanelTrigger } from "./DaySlipPanelTrigger";
 import { DaySlipList, DaySlipListToolbar } from "./DaySlipList";
 import { getDaySlipList, type DaySlipFilter } from "./daySlipListModel";
 import { DaySlipLexicalEditor } from "./DaySlipLexicalEditor";
-import { formatDate, formatTimeStamp, isRuleLine, type DaySlipSource } from "./dayslipTypes";
+import { formatDate, formatTimeStamp, isRuleLine } from "./dayslipTypes";
 
 function DaySlipSurface({ children }: { children: ReactNode }) {
   const layout = useDaySlipLayout();
@@ -60,6 +61,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
   const chrome = useDaySlipPanelChrome();
   const { open, setOpen, docked, layout, showSettings, showArchive, showSearch, switchView, contentTransitioning, closing, closePanel } = chrome;
 
+  const [sourcePreview, setSourcePreview] = useState<DaySlipPreviewTarget | null>(null);
   const [grouped, setGrouped] = useState(true);
   const [listFilter, setListFilter] = useState<DaySlipFilter>("all");
   const listEntries = getDaySlipList(ds.allLineEntries, ds.todayData.sources, new Set(ds.openLines.map(line => line.id)), new Set(ds.struckLineIds));
@@ -73,6 +75,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
   useEffect(() => { if (!open) setViewKey(ds.todayKey); }, [open, ds.todayKey]);
   const dayView = useMemo(() => resolveDayView(ds.store, ds.todayKey, viewKey), [ds.store, ds.todayKey, viewKey]);
   const viewDay = useMemo(() => ds.store[dayView.key] ?? emptyDay(), [ds.store, dayView.key]);
+  useEffect(() => { setSourcePreview(null); }, [dayView.key, grouped, listFilter, open, showSettings, showArchive, showSearch]);
   const viewOpenCount = useMemo(() => openLineCount(viewDay), [viewDay]);
   // Planned lines the automatic start decision left out because today's slip had already begun.
   const missingPlanLines = useMemo(() => {
@@ -251,11 +254,10 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
     const item = target.closest(".day-slip-item") as HTMLElement | null;
     if (!item) return;
     const rect = item.getBoundingClientRect();
-    const linkType = item.dataset.sourceType; const linkId = item.dataset.sourceId;
-    if (linkType && linkId && rect.right - e.clientX <= 24) {
+    const source = viewDay.sources?.[item.dataset.lineId ?? ""] ?? readSourceFromDataset(item.dataset);
+    if (source && rect.right - e.clientX <= 28) {
       e.preventDefault();
-      const source = viewDay.sources?.[item.dataset.lineId ?? ""];
-      navigate(sourcePath(source ?? { type: linkType as DaySlipSource["type"], id: linkId }));
+      setSourcePreview({ source, text: item.textContent?.trim() ?? "", anchor: item });
       return;
     }
     if (!dayView.isToday || ds.todayData.completedAt || ds.isProcessing || e.clientX - rect.left > 24) return;
@@ -264,7 +266,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
     const lineId = item.dataset.lineId;
     if (!lineId) return;
     ds.toggleStrike(lineId);
-  }, [ds, navigate, dayView.isToday, viewDay.sources]);
+  }, [ds, dayView.isToday, viewDay.sources]);
 
   const handleEditorContextMenu = useCallback((e: MouseEvent<HTMLDivElement>) => {
     if (!dayView.isToday || ds.todayData.completedAt || ds.isProcessing) return;
@@ -331,6 +333,9 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
             saveStatus={ds.saveStatus}
             saveError={ds.saveError}
             deadlineError={ds.deadlineError}
+            appointments={ds.ready && dayView.isToday && !showSettings && !showArchive && !showSearch
+              ? <DaySlipAppointments canAdd={canDropToDaySlip && !ds.resolveMode} />
+              : undefined}
             onRetrySave={() => void ds.retrySave()}
             onSelectDay={setViewKey}
             onToday={switchToToday}
@@ -339,6 +344,13 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
             onToggleArchive={() => switchView(showArchive ? "default" : "archive")}
             onClose={animateClosePanel}
           />
+          {sourcePreview && sourcePreview.anchor.isConnected && <DaySlipSourcePreview
+            key={`${sourcePreview.source.type}:${sourcePreview.source.id}`}
+            target={sourcePreview}
+            tenantId={tenantId}
+            userId={userId}
+            onClose={() => setSourcePreview(null)}
+          />}
           {!ds.ready ? <div className="flex-1 p-4 text-sm text-muted-foreground">{ds.saveStatus === "error" ? "Deine lokalen Einträge bleiben erhalten. Bitte versuche das Laden erneut." : "Deine Einträge werden geladen …"}</div> : showSettings ? (
             <DaySlipSettingsView form={settings} dayTemplateInjected={!!ds.todayData.dayTemplateInjected} transitioning={contentTransitioning} />
           ) : showArchive ? (
@@ -382,7 +394,6 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
                 onToggle={() => setGrouped(value => !value)}
                 onAdd={canDropToDaySlip && showLineList ? addEditorLine : undefined}
               />}
-              <DaySlipAppointments canAdd={canDropToDaySlip && !ds.resolveMode} />
               {!ds.todayData.completedAt && <DaySlipWeekPlanning
                 key={`week-${ds.todayKey}`}
                 recurringItems={ds.recurringItems}
@@ -422,7 +433,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
                 readOnly={!canDropToDaySlip}
                 onOpenLine={id => { openFlatEditor(); jumpToLine(ds.todayKey, id, canDropToDaySlip); }}
                 onToggleDone={ds.toggleStrike}
-                onOpenSource={source => navigate(sourcePath(source))}
+                onOpenSource={setSourcePreview}
               />}
 
               {ds.resolveMode && (ds.triageEntries.length > 0 || closeOverview.requiresAcknowledgement) && <DaySlipTriagePanel

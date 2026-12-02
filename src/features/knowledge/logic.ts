@@ -3,6 +3,7 @@ import type {
   KnowledgeQuestion,
   ReviewStatus,
   KnowledgeView,
+  KnowledgeArea,
   KnowledgeFilters,
 } from "./types";
 
@@ -159,16 +160,22 @@ export function answerExcerpt(text: string, query: string): string {
 
 export function knowledgeUrlState(params: URLSearchParams): {
   view: KnowledgeView;
+  area: KnowledgeArea;
   filters: KnowledgeFilters;
 } {
   const rawView = params.get("ansicht");
-  const view: KnowledgeView =
+  // Eine konkrete Frage bleibt auch bei einem älteren Gesetzes-Link die
+  // Wissensansicht; der Gesetzeskatalog ist nur ohne offene Frage aktiv.
+  const area: KnowledgeArea =
+    rawView === "gesetze" && !params.get("frage") ? "laws" : "questions";
+  const requestedView: KnowledgeView =
     rawView === "open" ||
     rawView === "mine" ||
     rawView === "assigned" ||
     rawView === "review"
       ? rawView
       : "answers";
+  const view: KnowledgeView = area === "laws" ? "answers" : requestedView;
   const rawStatus = params.get("status");
   const status =
     rawStatus === "open" ||
@@ -191,6 +198,7 @@ export function knowledgeUrlState(params: URLSearchParams): {
     : "";
   return {
     view,
+    area,
     filters: {
       status,
       assignee,

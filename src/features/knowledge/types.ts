@@ -25,6 +25,7 @@ export type KnowledgeAttachment =
 export type KnowledgeEvent =
   Database["public"]["Tables"]["knowledge_question_events"]["Row"];
 export type KnowledgeView = "answers" | "open" | "mine" | "assigned" | "review";
+export type KnowledgeArea = "questions" | "laws";
 export type ReviewStatus = "unverified" | "verified" | "needs_review";
 export interface AnswerDraft {
   plainText: string;

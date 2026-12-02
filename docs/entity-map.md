@@ -2,13 +2,13 @@
 
 _Auto-generiert mit `npm run update:feature-catalog` aus den Fremdschlüsseln in `src/integrations/supabase/types.ts`. Nicht von Hand bearbeiten._
 
-380 Tabellen, 532 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
+382 Tabellen, 536 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
 
 ## Zentrale Tabellen
 
 Tabellen mit mindestens drei eingehenden Verweisen.
 
-### `tenants` — 158 eingehende Verweise
+### `tenants` — 160 eingehende Verweise
 
 | Von | Spalte |
 |---|---|
@@ -87,9 +87,11 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `habits` | `tenant_id` |
 | `knowledge_document_versions` | `tenant_id` |
 | `knowledge_documents` | `tenant_id` |
+| `knowledge_law_links` | `tenant_id` |
 | `knowledge_question_topics` | `tenant_id` |
 | `knowledge_questions` | `tenant_id` |
 | `knowledge_tags` | `tenant_id` |
+| `laws` | `tenant_id` |
 | `letter_occasions` | `tenant_id` |
 | `letter_template_settings` | `tenant_id` |
 | `login_customization` | `tenant_id` |
@@ -357,6 +359,21 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `task_decisions` | `meeting_id` |
 | `tasks` | `meeting_id` |
 
+### `knowledge_questions` — 10 eingehende Verweise
+
+| Von | Spalte |
+|---|---|
+| `knowledge_law_links` | `tenant_id`, `question_id` |
+| `knowledge_question_attachments` | `tenant_id`, `question_id` |
+| `knowledge_question_comments` | `tenant_id`, `question_id` |
+| `knowledge_question_events` | `tenant_id`, `question_id` |
+| `knowledge_question_followers` | `tenant_id`, `question_id` |
+| `knowledge_question_outdated_reports` | `tenant_id`, `question_id` |
+| `knowledge_question_sources` | `tenant_id`, `question_id` |
+| `knowledge_question_tags` | `tenant_id`, `question_id` |
+| `knowledge_question_topics` | `tenant_id`, `question_id` |
+| `knowledge_questions` | `tenant_id`, `merged_into` |
+
 ### `case_items` — 9 eingehende Verweise
 
 | Von | Spalte |
@@ -400,20 +417,6 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `knowledge_questions` | `tenant_id`, `merged_into` |
 
 ### `knowledge_question_summaries` — 9 eingehende Verweise
-
-| Von | Spalte |
-|---|---|
-| `knowledge_question_attachments` | `tenant_id`, `question_id` |
-| `knowledge_question_comments` | `tenant_id`, `question_id` |
-| `knowledge_question_events` | `tenant_id`, `question_id` |
-| `knowledge_question_followers` | `tenant_id`, `question_id` |
-| `knowledge_question_outdated_reports` | `tenant_id`, `question_id` |
-| `knowledge_question_sources` | `tenant_id`, `question_id` |
-| `knowledge_question_tags` | `tenant_id`, `question_id` |
-| `knowledge_question_topics` | `tenant_id`, `question_id` |
-| `knowledge_questions` | `tenant_id`, `merged_into` |
-
-### `knowledge_questions` — 9 eingehende Verweise
 
 | Von | Spalte |
 |---|---|
@@ -944,6 +947,9 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `knowledge_document_versions` | `document_id` | `knowledge_documents` |
 | `knowledge_document_versions` | `tenant_id` | `tenants` |
 | `knowledge_documents` | `tenant_id` | `tenants` |
+| `knowledge_law_links` | `tenant_id`, `question_id` | `knowledge_questions` |
+| `knowledge_law_links` | `tenant_id`, `law_id` | `laws` |
+| `knowledge_law_links` | `tenant_id` | `tenants` |
 | `knowledge_question_attachments` | `tenant_id`, `question_id` | `knowledge_question_cards` |
 | `knowledge_question_attachments` | `tenant_id`, `question_id` | `knowledge_question_summaries` |
 | `knowledge_question_attachments` | `tenant_id`, `question_id` | `knowledge_questions` |
@@ -978,6 +984,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `knowledge_questions` | `tenant_id`, `merged_into` | `knowledge_questions` |
 | `knowledge_questions` | `tenant_id` | `tenants` |
 | `knowledge_tags` | `tenant_id` | `tenants` |
+| `laws` | `tenant_id` | `tenants` |
 | `leave_return_tasks` | `task_id` | `tasks` |
 | `letter_collaborators` | `letter_id` | `letters` |
 | `letter_comments` | `parent_comment_id` | `letter_comments` |

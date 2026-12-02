@@ -1,0 +1,127 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, expect, it, vi } from "vitest";
+import type { AnchorHTMLAttributes, ReactNode } from "react";
+import type { LawListItem } from "../types";
+
+const state = vi.hoisted(() => ({
+  laws: [] as LawListItem[],
+  setParams: vi.fn(),
+}));
+
+vi.mock("react-router-dom", () => ({
+  useSearchParams: () => [new URLSearchParams(""), state.setParams],
+  Link: ({
+    to,
+    children,
+    ...props
+  }: { to: string; children: ReactNode } & AnchorHTMLAttributes<HTMLAnchorElement>) => (
+    <a href={String(to)} {...props}>
+      {children}
+    </a>
+  ),
+}));
+
+vi.mock("../hooks", () => ({
+  useLaws: () => ({
+    items: state.laws,
+    totalCount: state.laws.length,
+    isPending: false,
+    isError: false,
+    isFetching: false,
+    debouncing: false,
+    hasNextPage: false,
+    refetch: vi.fn(),
+    fetchNextPage: vi.fn(),
+  }),
+  useLawMutations: () => ({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  }),
+}));
+
+vi.mock("@/hooks/useActionPermission", () => ({
+  useActionPermission: () => ({ allowed: true, isLoading: false }),
+}));
+
+import { LawCatalog } from "./LawCatalog";
+
+function makeLaw(overrides: Partial<LawListItem> = {}): LawListItem {
+  return {
+    id: "law-1",
+    tenant_id: "office-1",
+    title: "Bauordnung",
+    short_title: "BauO",
+    jurisdiction: "land",
+    official_url: null,
+    description: "",
+    created_by: "user-1",
+    updated_by: "user-1",
+    created_at: "2026-01-01T10:00:00Z",
+    updated_at: "2026-01-02T10:00:00Z",
+    archived_at: null,
+    archived_by: null,
+    revision: 4,
+    knowledge_count: 2,
+    open_count: 1,
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  state.laws = [makeLaw()];
+  state.setParams.mockReset();
+  HTMLElement.prototype.scrollIntoView = vi.fn();
+});
+
+it("öffnet die Bearbeitung aus der Gesetzeszeile", async () => {
+  render(<LawCatalog />);
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "Bauordnung bearbeiten" }),
+  );
+
+  expect(await screen.findByRole("dialog")).toHaveTextContent(
+    "Gesetz bearbeiten",
+  );
+});
+
+it("bietet für archivierte Gesetze die Wiederherstellung statt Bearbeiten an", async () => {
+  state.laws = [
+    makeLaw({
+      archived_at: "2026-01-03T10:00:00Z",
+      archived_by: "user-1",
+    }),
+  ];
+  render(<LawCatalog />);
+
+  expect(
+    screen.queryByRole("button", { name: "Bauordnung bearbeiten" }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Bauordnung wiederherstellen" }),
+  );
+
+  expect(await screen.findByRole("dialog")).toHaveTextContent(
+    "Gesetz wiederherstellen",
+  );
+});
+
+it("verlinkt den Gesetzestitel auf die direkt erreichbare Detailansicht", () => {
+  render(<LawCatalog />);
+
+  expect(
+    screen.getByRole("link", { name: "Bauordnung öffnen" }),
+  ).toHaveAttribute("href", "/wissen/gesetze/law-1");
+});
+
+it("öffnet die Archivierungsbestätigung aus der Gesetzeszeile", async () => {
+  render(<LawCatalog />);
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "Bauordnung archivieren" }),
+  );
+
+  expect(await screen.findByRole("dialog")).toHaveTextContent(
+    "Gesetz archivieren",
+  );
+});
