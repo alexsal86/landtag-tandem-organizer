@@ -298,6 +298,13 @@ const ProperReactBigCalendar: React.FC<ProperReactBigCalendarProps> = ({
       className = `event-${originalEvent.type}`;
     }
 
+    if (originalEvent?.privateAppointment) {
+      style.background = 'hsl(var(--muted))';
+      style.backgroundColor = 'hsl(var(--muted))';
+      style.color = 'hsl(var(--foreground))';
+      style.border = '1px solid hsl(var(--muted-foreground) / 0.65)';
+    }
+
     // Pending appointment requests: pale, dashed placeholder
     if (String(event.id).startsWith('blocked-request-')) {
       style.background = 'hsl(var(--muted))';
