@@ -67,22 +67,21 @@ const TimeGridEvent = ({ event, title }: EventProps<RBCEvent>) => {
   }
 
   const start = event.start as Date;
-  const end = event.end as Date;
   const endLabel = reportedEnd
     ? (isSameDay(reportedStart!, reportedEnd) ? format(reportedEnd, 'HH:mm', { locale: de }) : format(reportedEnd, 'd.MM. HH:mm', { locale: de }))
     : null;
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-0.5 overflow-hidden">
-      <div className="rbc-event-label">
-        {reportedStart ? (
+      {reportedStart && (
+        <div className="rbc-event-label">
           <span className="inline-flex flex-wrap items-baseline gap-1">
             <span className="line-through opacity-70">{format(start, 'HH:mm', { locale: de })}</span>
             <span className="font-semibold">{format(reportedStart, 'HH:mm', { locale: de })}</span>
             {endLabel && <><span aria-hidden="true">–</span><span>{endLabel}</span></>}
           </span>
-        ) : `${format(start, 'HH:mm', { locale: de })} – ${format(end, 'HH:mm', { locale: de })}`}
-      </div>
+        </div>
+      )}
       <div className="rbc-event-content">{text}</div>
       {reportedLocation && (
         <div className="truncate text-[0.65rem] leading-tight opacity-90">
@@ -296,6 +295,10 @@ const ProperReactBigCalendar: React.FC<ProperReactBigCalendarProps> = ({
 
     if (originalEvent?.type) {
       className = `event-${originalEvent.type}`;
+    }
+
+    if (!event.allDay && originalEvent?.reportedChange?.newStartTime) {
+      className += ' event-reported-time';
     }
 
     if (originalEvent?.privateAppointment) {

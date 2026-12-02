@@ -54,7 +54,7 @@
       "id": "calendar.private-appointments",
       "subarea": "Kalender",
       "name": "Private Termine und Zeitblöcke",
-      "description": "Abgeordnete können private Einzeltermine und Serien mit Titel, Ort und Beschreibung anlegen, bearbeiten und löschen. Für das Team sind nur „Privater Termin“ und der reservierte Zeitraum sichtbar. Die Kalenderfunktion liefert Details ausschließlich an den eigenen Abgeordnetenzugang. Serien werden in Berliner Ortszeit berechnet; Änderungen an einem Serientermin gelten für die gesamte Serie.",
+      "description": "Abgeordnete können private Einzeltermine und Serien mit Titel, Ort und Beschreibung anlegen, bearbeiten und löschen. Für das Team sind nur „Privater Termin“ und der reservierte Zeitraum sichtbar. Die Kalenderfunktion liefert Details ausschließlich an den eigenen Abgeordnetenzugang. Die Kalenderquelle „Private Termine“ erscheint nach dem ersten privaten Termin im Mandanten und lässt sich ein- und ausblenden. Serien werden in Berliner Ortszeit berechnet; Änderungen an einem Serientermin gelten für die gesamte Serie.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
@@ -67,7 +67,7 @@
       "routes": ["/calendar"],
       "components": ["src/features/calendar/components/CalendarView.tsx", "src/features/calendar/components/PrivateAppointmentDialog.tsx"],
       "hooks": ["src/features/calendar/usePrivateCalendarAppointments.ts"],
-      "rpcs": ["list_private_calendar_appointments", "save_private_calendar_appointment", "delete_private_calendar_appointment"],
+      "rpcs": ["has_private_calendar_source", "list_private_calendar_appointments", "save_private_calendar_appointment", "delete_private_calendar_appointment"],
       "roles": ["abgeordneter", "bueroleitung", "mitarbeiter", "praktikant"],
       "scenarios": ["appointment-lifecycle"],
       "limitations": ["Der Selbsttest prüft die Mandantengrenze. Er beobachtet die Darstellung unter zwei verschiedenen Konten nicht."]

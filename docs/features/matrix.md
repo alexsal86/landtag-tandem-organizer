@@ -15,7 +15,7 @@ Die Spalten zählen **zugeordnete** Prüfungen, nicht bestandene Läufe. „Erge
 | `mywork.quick-access` | arbeitsbereich | fachlich | implementiert | UI | Integrationstest | bestanden | 0 | 0 | 1 | 0 | nein |
 | `mywork.office-preparation-list` | arbeitsbereich | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 2 | 0 | 0 | ja |
 | `mobile.app` | arbeitsbereich | fachlich | teilweise | ohne Einbindung | kein Test | nicht-ausgefuehrt | 0 | 0 | 0 | 0 | ja |
-| `mywork.personal-sidebar` | arbeitsbereich | technisch | implementiert | UI | Integrationstest | bestanden | 0 | 1 | 1 | 0 | nein |
+| `mywork.personal-sidebar` | arbeitsbereich | technisch | implementiert | UI | Integrationstest | nicht-ausgefuehrt | 0 | 1 | 1 | 0 | nein |
 | `mywork.navigation-previews` | arbeitsbereich | fachlich | implementiert | UI | kein Test | nicht-ausgefuehrt | 0 | 0 | 0 | 0 | nein |
 | `profile.edit` | arbeitsbereich | fachlich | implementiert | UI | kein Test | nicht-ausgefuehrt | 0 | 0 | 0 | 0 | nein |
 | `quicknotes.retention` | arbeitsbereich | sicherheit | implementiert | systemseitig | Unit-Test | bestanden | 1 | 1 | 0 | 0 | ja |

@@ -20,28 +20,29 @@ const green = "bg-[#38761c] text-white hover:bg-[#2b5e15] disabled:opacity-50";
 const muted = "bg-muted text-foreground hover:bg-muted/75";
 const entryKey = (entry: FolderEntry) => `${entry.type}:${entry.id}:${entry.version ?? ""}`;
 
-export function SignatureFolder() {
+export function SignatureFolder({ onNavigate }: { onNavigate?: () => void } = {}) {
   const { currentTenant } = useTenant();
   const { user } = useAuth();
   const { isAbgeordneter } = useResolvedUserRole();
   if (!currentTenant?.id || !user?.id || !isAbgeordneter) return null;
-  return <SignatureFolderContent key={`${currentTenant.id}:${user.id}`} tenantId={currentTenant.id} userId={user.id} />;
+  return <SignatureFolderContent key={`${currentTenant.id}:${user.id}`} tenantId={currentTenant.id} userId={user.id} onNavigate={onNavigate} />;
 }
 
-function SignatureFolderContent({ tenantId, userId }: { tenantId: string; userId: string }) {
+function SignatureFolderContent({ tenantId, userId, onNavigate }: { tenantId: string; userId: string; onNavigate?: () => void }) {
   const qc = useQueryClient();
   const listId = useId();
   const header = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const queryKey = signatureFolderKey(tenantId, userId);
   const query = useSignatureFolderQuery(tenantId, userId);
   const { hash, search } = useLocation();
   const [visible, setVisible] = useState(true);
   useEffect(() => {
-    if (hash !== "#unterschriftenmappe") return;
+    if (onNavigate || hash !== "#unterschriftenmappe") return;
     setVisible(true);
     header.current?.focus({ preventScroll: true });
     header.current?.scrollIntoView?.({ block: "nearest" });
-  }, [hash, search]);
+  }, [hash, search, onNavigate]);
   const [filter, setFilter] = useState<FolderType | "all">("all");
   const [expanded, setExpanded] = useState<string | null>(null);
   const [read, setRead] = useState<Set<string>>(() => new Set());
@@ -55,17 +56,17 @@ function SignatureFolderContent({ tenantId, userId }: { tenantId: string; userId
     ]);
   };
   useEffect(() => {
-    if (hash !== "#unterschriftenmappe") return;
+    if (onNavigate || hash !== "#unterschriftenmappe") return;
     const target = new URLSearchParams(search).get("folderEntry");
     const entry = query.data?.find(item => `${item.type}:${item.id}` === target);
     if (!entry) return;
     setFilter("all");
     setExpanded(entryKey(entry));
-  }, [hash, search, query.data]);
+  }, [hash, search, query.data, onNavigate]);
   const filtered = filter === "all" ? entries : entries.filter(entry => entry.type === filter);
   return (
-    <Card className="min-w-0 gap-0 rounded-dashboard-card shadow-dashboard-card">
-      <CardHeader className="px-4 pb-3 pt-5 sm:px-5">
+    <Card className={cn("min-w-0 gap-0", onNavigate ? "border-0 shadow-none" : "rounded-dashboard-card shadow-dashboard-card")}>
+      {!onNavigate && <CardHeader className="px-4 pb-3 pt-5 sm:px-5">
         <h3 id="unterschriftenmappe" className="text-card-title">
           <button type="button" ref={header} className="flex w-full items-center gap-2 text-left" aria-expanded={visible}
             aria-controls={listId} onClick={() => { setVisible(!visible); setExpanded(null); }}>
@@ -74,8 +75,8 @@ function SignatureFolderContent({ tenantId, userId }: { tenantId: string; userId
             {query.data && <span className="ml-auto text-sm font-normal text-muted-foreground">{entries.length}</span>}
           </button>
         </h3>
-      </CardHeader>
-      <CardContent id={listId} hidden={!visible} className="px-4 pb-4 pt-3 sm:px-5">
+      </CardHeader>}
+      <CardContent ref={list} id={listId} tabIndex={onNavigate ? -1 : undefined} hidden={!visible} className={onNavigate ? "p-0" : "px-4 pb-4 pt-3 sm:px-5"}>
         {query.isPending ? <LoadingState variant="list" rows={3} /> :
           query.isError ? <ErrorState description="Die Unterschriftenmappe konnte nicht geladen werden." onRetry={() => void query.refetch()} /> :
           <>
@@ -92,34 +93,35 @@ function SignatureFolderContent({ tenantId, userId }: { tenantId: string; userId
             {filtered.map(entry => {
               const key = entryKey(entry);
               return <FolderRow key={key} entry={entry} open={expanded === key} read={read.has(key)}
-                toggle={() => {
+                onNavigate={onNavigate} toggle={() => {
                   setExpanded(expanded === key ? null : key);
                   if (!read.has(key)) setRead(previous => new Set([...previous, key]));
                 }} decide={note => decideFolderEntry(entry, tenantId, userId, note)}
                 onDone={() => {
                   setExpanded(null);
                   qc.setQueryData<FolderEntry[]>(queryKey, previous => previous?.filter(item => entryKey(item) !== key));
-                  header.current?.focus();
+                  (header.current ?? list.current)?.focus();
                   void refresh();
                 }} />;
             })}
           </>}
-        <button type="button" className="mt-3 rounded-md px-1 py-2 text-sm text-muted-foreground hover:text-foreground"
+        {!onNavigate && <button type="button" className="mt-3 rounded-md px-1 py-2 text-sm text-muted-foreground hover:text-foreground"
           onClick={() => { setVisible(false); setExpanded(null); header.current?.focus(); }}>
           Einklappen
-        </button>
+        </button>}
       </CardContent>
     </Card>
   );
 }
 
-function FolderRow({ entry, open, read, toggle, decide, onDone }: {
+function FolderRow({ entry, open, read, toggle, decide, onDone, onNavigate }: {
   entry: FolderEntry;
   open: boolean;
   read: boolean;
   toggle: () => void;
   decide: (note?: string) => Promise<void>;
   onDone: () => void;
+  onNavigate?: () => void;
 }) {
   const panelId = useId();
   const category = folderTypes.find(type => type.id === entry.type);
@@ -155,7 +157,7 @@ function FolderRow({ entry, open, read, toggle, decide, onDone }: {
               <h5 className="text-sm font-semibold">{result.title}</h5>
               <RichTextDisplay content={result.content} />
             </div>)}
-            {entry.path && <Link to={entry.path} className="inline-block text-sm text-muted-foreground underline underline-offset-2">
+            {entry.path && <Link to={entry.path} onClick={onNavigate} className="inline-block text-sm text-muted-foreground underline underline-offset-2">
               {entry.type === "protocol" ? "Protokoll öffnen" : entry.type === "letter" ? "Brief öffnen" : "In der Redaktion öffnen"}
             </Link>}
           </div>

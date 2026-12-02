@@ -857,7 +857,7 @@ Stellt Entscheidungs-Meldungen für Personen mit aktiviertem E-Mail-Schalter in 
 - supabase/legacy/migrations/20261128254000_decision_notification_email.sql
 - supabase/legacy/migrations/20261128255000_decision_notification_email_selftest.sql
 - supabase/legacy/migrations/20261128304000_decision_notification_email_claim_token.sql
-- supabase/migrations/20261202580000_decision_email_selftest_targeted_claim.sql
+- supabase/migrations/20261202590000_decision_email_selftest_targeted_claim.sql
 - supabase/legacy/migrations/20261128304100_decision_notification_email_claim_token_selftest.sql
 - supabase/legacy/migrations/20261128304400_decision_notification_email_expiry.sql
 - supabase/legacy/migrations/20261128304500_decision_notification_email_expiry_selftest.sql

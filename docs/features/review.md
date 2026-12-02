@@ -8,8 +8,12 @@ Dieser Bericht trennt **eindeutig nachweisbare Inkonsistenzen** von **heuristisc
 
 Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie werden hier nicht dupliziert. Dieser Bericht listet die verbleibenden Review-Hinweise und Prüfkandidaten.
 
-- Review-Hinweise: **0**
-- Nicht zugeordnete Objekte: **4**, davon ohne Ausnahme: **0**
+- Review-Hinweise: **1**
+- Nicht zugeordnete Objekte: **5**, davon ohne Ausnahme: **1**
+
+### Review-Hinweise
+
+- Prüfkandidat ohne Funktionszuordnung (rpc): calendar_private.enable_calendar_source
 
 ## Funktionen ohne zugeordneten Test (82)
 
@@ -318,7 +322,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 ### `mywork.personal-sidebar`
 
-- Die Freigabeanzeige basiert auf der Unterschriftenmappe und ist in der Abgeordnetenansicht für tatsächlich Abgeordnete verfügbar. Matrix-Ungelesenstände zählen getrennt.
+- Die Freigabeanzeige basiert auf der Unterschriftenmappe und ist in der Abgeordnetenansicht für tatsächlich Abgeordnete verfügbar. Matrix-Ungelesenstände zählen getrennt. Das Ansehen und Freigeben im Dialog ist durch den Sidebar-Integrationstest nicht abgedeckt.
 
 ### `mywork.navigation-previews`
 
@@ -1198,11 +1202,11 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 - Keine.
 
-### Datenbankfunktionen ohne Zuordnung (0)
+### Datenbankfunktionen ohne Zuordnung (1)
 
 Diese Liste ist heuristisch gefiltert (technische Präfixe gelten als Hilfsfunktionen). Sie ist ein Prüfauftrag, keine automatische Aussage über Verwaistheit.
 
-- Keine.
+- `calendar_private.enable_calendar_source` (supabase/migrations/20261202580000_private_calendar_source.sql)
 
 ### Registrierte Selbsttests ohne Funktionszuordnung (0)
 
