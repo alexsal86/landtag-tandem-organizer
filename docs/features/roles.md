@@ -6,7 +6,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 
 ## Funktionen je Rolle
 
-### `abgeordneter` — 215 Funktionen
+### `abgeordneter` — 217 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -76,6 +76,8 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `decisions.daily-digest` — Optionaler Tagesüberblick
 - `decisions.inbox-hygiene` — Inbox-Hygiene für Entscheidungs-Meldungen
 - `decisions.notification-email` — Entscheidungs-Meldungen per E-Mail
+- `decisions.outbox-hardening` — Outbox gegen Ereignisverlust und Doppelversand härten
+- `decisions.security-boundaries` — Mandantengrenzen, RLS, RPC- und Storage-Rechte prüfen
 - `decisions.deadline-reminders` — Frist-Erinnerungen vor Ablauf
 - `decisions.creator-deadline-warnings` — Fristwarnungen für den Ersteller
 - `decisions.digest-items` — Aufklappbarer Digest mit Einzelmeldungen
@@ -224,7 +226,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.global-question` — Globale Wissensfrage aus jedem Bereich
 - `knowledge.persons` — Wissenspersonen und Zuständigkeit
 
-### `bueroleitung` — 260 Funktionen
+### `bueroleitung` — 262 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -308,6 +310,8 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `decisions.daily-digest` — Optionaler Tagesüberblick
 - `decisions.inbox-hygiene` — Inbox-Hygiene für Entscheidungs-Meldungen
 - `decisions.notification-email` — Entscheidungs-Meldungen per E-Mail
+- `decisions.outbox-hardening` — Outbox gegen Ereignisverlust und Doppelversand härten
+- `decisions.security-boundaries` — Mandantengrenzen, RLS, RPC- und Storage-Rechte prüfen
 - `decisions.deadline-reminders` — Frist-Erinnerungen vor Ablauf
 - `decisions.creator-deadline-warnings` — Fristwarnungen für den Ersteller
 - `decisions.digest-items` — Aufklappbarer Digest mit Einzelmeldungen
@@ -487,7 +491,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.persons` — Wissenspersonen und Zuständigkeit
 - `knowledge.management` — Wissensverwaltung
 
-### `mitarbeiter` — 221 Funktionen
+### `mitarbeiter` — 223 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -559,6 +563,8 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `decisions.daily-digest` — Optionaler Tagesüberblick
 - `decisions.inbox-hygiene` — Inbox-Hygiene für Entscheidungs-Meldungen
 - `decisions.notification-email` — Entscheidungs-Meldungen per E-Mail
+- `decisions.outbox-hardening` — Outbox gegen Ereignisverlust und Doppelversand härten
+- `decisions.security-boundaries` — Mandantengrenzen, RLS, RPC- und Storage-Rechte prüfen
 - `decisions.deadline-reminders` — Frist-Erinnerungen vor Ablauf
 - `decisions.creator-deadline-warnings` — Fristwarnungen für den Ersteller
 - `decisions.digest-items` — Aufklappbarer Digest mit Einzelmeldungen
@@ -1036,9 +1042,11 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `decisions.notification-digest` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.notification-email` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.notification-metrics` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `superadmin` |
+| `decisions.outbox-hardening` | `bueroleitung`, `mitarbeiter`, `abgeordneter` |
 | `decisions.participants` | `oeffentlich`, `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.remind` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.result-summary` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
+| `decisions.security-boundaries` | `bueroleitung`, `mitarbeiter`, `abgeordneter` |
 | `decisions.server-rules` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.token-security` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.typed-references` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |

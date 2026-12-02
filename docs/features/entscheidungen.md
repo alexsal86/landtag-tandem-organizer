@@ -6,8 +6,8 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Kennzahlen
 
-- Funktionen: **28** in **14** Unterbereichen
-- implementiert: **28**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
+- Funktionen: **30** in **15** Unterbereichen
+- implementiert: **30**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
 - ohne zugeordneten Test: **3**
 - ohne Dokumentationsverweis: **6**
 
@@ -40,9 +40,11 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `decisions.daily-digest` Optionaler Tagesüberblick | Meldungen | fachlich | implementiert | rollenabhängig | Selbsttest |
 | `decisions.delivery-preferences` Persönliche Zustellfrequenz und Ruhezeiten | Meldungen | fachlich | implementiert | rollenabhängig | Selbsttest |
 | `decisions.notification-metrics` Wirkung der Entscheidungs-Meldungen messen | Meldungen | fachlich | implementiert | rollenabhängig | Selbsttest |
+| `decisions.security-boundaries` Mandantengrenzen, RLS, RPC- und Storage-Rechte prüfen | Regeln | fachlich | implementiert | UI | Selbsttest |
 | `decisions.server-rules` Serverseitige Entscheidungsregeln | Regeln | fachlich | implementiert | UI | Selbsttest |
 | `decisions.participants` Teilnehmende und Antwort-Token verwalten | Teilnehmende | fachlich | implementiert | rollenabhängig | Selbsttest |
 | `decisions.typed-references` Typisierte Verknüpfungen zu Briefen und Terminen | Verknüpfungen | fachlich | implementiert | UI | Selbsttest |
+| `decisions.outbox-hardening` Outbox gegen Ereignisverlust und Doppelversand härten | Zustellung | fachlich | implementiert | UI | Selbsttest |
 
 ## Unterbereiche
 
@@ -54,6 +56,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 - Bearbeiten
 - Regeln
 - Meldungen
+- Zustellung
 - Kommentare
 - Erinnerungen
 - Archiv
@@ -67,7 +70,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Datenbanktabellen
 
-`appointment_requests`, `appointments`, `case_items`, `dashboard_decision_nudges`, `decision_archive_settings`, `decision_daily_digest_deliveries`, `decision_deadline_reminders`, `decision_email_templates`, `decision_follow_up_effects`, `decision_invitation_dispatches`, `decision_matrix_messages`, `decision_notification_email_dispatches`, `decision_notification_preferences`, `decision_notification_trigger_errors`, `deputy_dashboard_item_nudges`, `email_logs`, `employee_meeting_requests`, `leave_requests`, `letters`, `meeting_protocol_details`, `meetings`, `notification_delivery_health`, `notification_types`, `notifications`, `press_releases`, `profiles`, `social_content_items`, `task_decision_attachments`, `task_decision_comment_reactions`, `task_decision_comments`, `task_decision_participants`, `task_decision_response_history`, `task_decision_responses`, `task_decision_topics`, `task_decision_vote_effects`, `task_decisions`, `tasks`, `tenant_notification_settings`, `user_notification_settings`
+`appointment_requests`, `appointments`, `case_items`, `dashboard_decision_nudges`, `decision_archive_settings`, `decision_daily_digest_deliveries`, `decision_deadline_reminders`, `decision_email_templates`, `decision_follow_up_effects`, `decision_invitation_dispatches`, `decision_matrix_messages`, `decision_notification_email_dispatches`, `decision_notification_preferences`, `decision_notification_trigger_errors`, `deputy_dashboard_item_nudges`, `email_logs`, `employee_meeting_requests`, `leave_requests`, `letters`, `meeting_protocol_details`, `meetings`, `notification_deliveries`, `notification_delivery_health`, `notification_types`, `notifications`, `press_releases`, `profiles`, `social_content_items`, `task_decision_attachments`, `task_decision_comment_reactions`, `task_decision_comments`, `task_decision_participants`, `task_decision_response_history`, `task_decision_responses`, `task_decision_topics`, `task_decision_vote_effects`, `task_decisions`, `tasks`, `tenant_notification_settings`, `user_notification_settings`
 
 ## Selbsttest-Szenarien
 
@@ -131,6 +134,9 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `decision-lifecycle` | `deputy-queue-leave` | Beim Abgeordneten: eigene Urlaubs- und Stornierungsanträge | workflow | — |
 | `decision-lifecycle` | `deputy-queue-nudges` | Beim Abgeordneten: Freigaben anstupsen, letzte Erinnerung und 24-Stunden-Sperre | workflow | — |
 | `decision-lifecycle` | `deputy-queue-handovers` | Beim Abgeordneten: übergebene Vorgangsschritte und Gesprächsanfragen | workflow | — |
+| `decision-lifecycle` | `outbox-hardening` | Outbox: Nachttrag, Doppelversand, Worker-Abbruch und Backoff | workflow | — |
+| `decision-lifecycle` | `security-boundaries` | Sicherheit: Mandantengrenzen, RLS, RPC- und Storage-Rechte | workflow | — |
+| `decision-lifecycle` | `notification-single-path` | Benachrichtigungen: ein E-Mail-Pfad je Ereignis | workflow | — |
 | `decision-lifecycle` | `edit-transaction` | Bearbeiten als Transaktion: Teilnehmerwechsel und Votenschutz | workflow | — |
 | `decision-lifecycle` | `typed-references` | Typisierte Verknüpfungen: Brief- und Terminbezug ohne Textmarker | workflow | — |
 | `decision-lifecycle` | `nudge-open-decision` | Offene Entscheidung anmahnen: Eintrag, Meldung und 24-Stunden-Sperre | workflow | — |
@@ -791,7 +797,7 @@ Freiwilliger morgendlicher Überblick über alle offenen Entscheidungen einer Pe
 - Keine.
 
 ### `decisions.notification-email` — Entscheidungs-Meldungen per E-Mail
-Stellt Entscheidungs-Meldungen für Personen mit aktiviertem E-Mail-Schalter in eine Outbox und versendet sie über Resend. Der Versand folgt der Zustellfrequenz (gebündelt heißt Digest-Mail, aus heißt keine Einzelmail), stellt während der Ruhezeiten zurück verbucht Erfolg, Übersprung oder Fehlversuch. Jeder Versand läuft mit eigener Versuchskennung: Sie ist beim Verbuchen Pflicht (zweiter Parameter, leere Kennung wird mit 22023 abgewiesen), nur der laufende Versuch einer Zeile in Bearbeitung verbucht, abgewiesene Rückmeldungen erscheinen getrennt als abgelehnt, hängende letzte Versuche schließt die Bereinigung vor dem Claim ab, und Zeilen älter als sieben Tage enden mit Begründung als übersprungen statt dauerhaft offen zu bleiben. Vor jedem Versuch wird außerdem die Büromitgliedschaft erneut geprüft wie bei Push: Wer das Büro verlassen hat, bekommt keine eingeplante Meldung mehr; die Zeile endet übersprungen mit Begründung. Fehlende Adresse und abgeschalteter Schalter werden übersprungen statt als Fehler gezählt.
+Stellt Entscheidungs-Meldungen für Personen mit aktiviertem E-Mail-Schalter in eine Outbox und versendet sie über Resend. Der Versand folgt der Zustellfrequenz (gebündelt heißt Digest-Mail, aus heißt keine Einzelmail). Einladungen (task_decision_request) werden nicht zusätzlich über diese Outbox verschickt: dafür ist die tokenbasierte Einladungs-Outbox die einzige E-Mail-Quelle, sodass je Ereignis genau eine E-Mail entsteht. Der Renderer send-decision-email ist nur noch für den internen Einladungs-Worker aufrufbar; die Oberfläche stößt keine Entscheidungs-E-Mails mehr selbst an, und der Client kennt nur noch die tatsächlich erzeugten task_decision_*-Typen.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -804,14 +810,14 @@ Stellt Entscheidungs-Meldungen für Personen mit aktiviertem E-Mail-Schalter in 
 - **Services:** —
 - **Hooks:** —
 - **Edge Functions:** `dispatch-decision-notification-emails`
-- **Datenbankfunktionen:** `enqueue_decision_notification_email`, `claim_decision_notification_email_dispatches`, `finish_decision_notification_email_dispatch`, `decision_quiet_hours_end_at`, `decision_notification_email_selftest`, `fail_abandoned_decision_notification_email_dispatches`, `dispatch_decision_notification_email_dispatches`, `skip_stale_decision_notification_email_dispatches`, `decision_notification_email_expiry_selftest`, `decision_notification_email_claim_token_selftest`, `settle_decision_notification_email_dispatches`, `decision_notification_email_membership_selftest`
+- **Datenbankfunktionen:** `enqueue_decision_notification_email`, `claim_decision_notification_email_dispatches`, `finish_decision_notification_email_dispatch`, `decision_quiet_hours_end_at`, `decision_notification_email_selftest`, `fail_abandoned_decision_notification_email_dispatches`, `dispatch_decision_notification_email_dispatches`, `skip_stale_decision_notification_email_dispatches`, `decision_notification_email_expiry_selftest`, `decision_notification_email_claim_token_selftest`, `settle_decision_notification_email_dispatches`, `decision_notification_email_membership_selftest`, `decision_notification_single_path_selftest`
 - **Tabellen:** `decision_notification_email_dispatches`, `notification_delivery_health`, `notifications`, `notification_types`, `user_notification_settings`, `decision_notification_preferences`
 - **Abhängigkeiten:** `decisions.notification-digest`
 - **Selbsttests:** `decision-lifecycle`, `notification-inbox`
 - **Unit-Tests:** —
 - **Integrationstests:** —
 - **Browser-Tests:** —
-- **Dokumentation:** `docs/decision-notification-email.md`
+- **Dokumentation:** `docs/decision-notification-email.md`, `docs/decision-notification-single-path.md`
 
 **Nachweise im Quellcode**
 
@@ -832,6 +838,79 @@ Stellt Entscheidungs-Meldungen für Personen mit aktiviertem E-Mail-Schalter in 
 **Bekannte Einschränkungen**
 
 - Offene und fehlgeschlagene Zeilen erscheinen in der Kennzahlen-Sicht notification_delivery_health und damit in der Zustellkachel des System-Puls. Nicht geprüft: echter Resend-Versand, echter Cron-Lauf und die Browserdarstellung; die Zählung im Worker (abgelehnte Rückmeldungen) hat keinen eigenen Test und setzt auf der geprüften boolean-Rückgabe der Verbuchung auf. Andere Bereiche als Entscheidungen versenden weiterhin keine E-Mail; dort zeigt die Oberfläche bewusst keinen Schalter.
+
+**Offene Prüfpunkte**
+
+- Keine.
+
+### `decisions.outbox-hardening` — Outbox gegen Ereignisverlust und Doppelversand härten
+Sichert die E-Mail-Outbox der Entscheidungs-Meldungen ab: reconcile_decision_notification_email_dispatches gleicht Meldungen und Outbox-Zeilen ab, trägt verlorene Zeilen nach und schließt Zeilen ohne Meldung; der Claim beansprucht nur existierende Meldungen mit SKIP LOCKED und Versuchskennung; eine Unique-Regel verhindert mehr als eine Zeile je Meldung; finish_... verbucht nur die laufende Kennung, wartet bei Fehlversuchen 1 und 4 Minuten und schließt den dritten Versuch endgültig als failed. Der Worker sendet je Zeile einen Idempotenzschlüssel an Resend, sodass ein abgestürzter Lauf nach der Lease-Übernahme keine zweite Mail erzeugt, und behandelt dauerhafte 4xx-Fehler (außer 429) als Überspringen statt als Retry.
+
+- **Kategorie:** fachlich
+- **Implementierung:** implementiert
+- **Einbindung:** UI
+- **Testabdeckung:** Selbsttest
+- **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Rollen:** `bueroleitung`, `mitarbeiter`, `abgeordneter`
+- **Routen:** —
+- **Frontend-Komponenten:** —
+- **Services:** —
+- **Hooks:** —
+- **Edge Functions:** —
+- **Datenbankfunktionen:** `reconcile_decision_notification_email_dispatches`, `claim_decision_notification_email_dispatches`, `finish_decision_notification_email_dispatch`, `dispatch_decision_notification_email_dispatches`, `skip_stale_decision_notification_email_dispatches`, `fail_abandoned_decision_notification_email_dispatches`, `settle_decision_notification_email_dispatches`, `decision_outbox_hardening_selftest`
+- **Tabellen:** `decision_notification_email_dispatches`, `notifications`, `notification_deliveries`
+- **Abhängigkeiten:** `decisions.notification-email`
+- **Selbsttests:** `decision-lifecycle`
+- **Unit-Tests:** —
+- **Integrationstests:** —
+- **Browser-Tests:** —
+- **Dokumentation:** `docs/decision-outbox-hardening.md`
+
+**Nachweise im Quellcode**
+
+- supabase/migrations/20261202140000_decision_outbox_hardening.sql
+- supabase/functions/dispatch-decision-notification-emails/index.ts
+- docs/decision-outbox-hardening.md
+
+**Bekannte Einschränkungen**
+
+- Keine.
+
+**Offene Prüfpunkte**
+
+- Keine.
+
+### `decisions.security-boundaries` — Mandantengrenzen, RLS, RPC- und Storage-Rechte prüfen
+Zieht die Sicherheitsgrenzen der Entscheidungen nach: can_access_decision und user_can_access_task_decision verlangen eine aktive Mitgliedschaft im Mandanten der Entscheidung, bevor Ersteller, Teilnahme, Aufgabeninhaber oder visible_to_all zählen. Damit enden Kommentar-, Themen-, Reaktions-, Verlaufs-, Nudge- und Anhangs-Policies an der Mandantengrenze, und ehemalige Mitglieder verlieren den Zugriff. task_decisions-INSERT verlangt created_by = auth.uid(), Teilnehmer-Policies verlangen die Zugehörigkeit der eingetragenen Person zum Büro. Die Storage-Lesepolicy für decision-attachments folgt der Entscheidungs-Sichtbarkeit statt „alle aktiven Büromitglieder“. get_my_work_decisions prüft p_user_id gegen auth.uid() (Service-Role ausgenommen), ist für anon gesperrt, und die Entscheidungstabellen sowie der Token-Trigger verlieren ihre anon-Rechte. Öffentlich bleibt nur der tokenbasierte Einladungslink; respond_to_decision_with_token ist service-role-only.
+
+- **Kategorie:** fachlich
+- **Implementierung:** implementiert
+- **Einbindung:** UI
+- **Testabdeckung:** Selbsttest
+- **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Rollen:** `bueroleitung`, `mitarbeiter`, `abgeordneter`
+- **Routen:** —
+- **Frontend-Komponenten:** —
+- **Services:** —
+- **Hooks:** —
+- **Edge Functions:** —
+- **Datenbankfunktionen:** `can_access_decision`, `user_can_access_task_decision`, `get_my_work_decisions`, `decision_security_boundaries_selftest`
+- **Tabellen:** `task_decisions`, `task_decision_participants`, `task_decision_attachments`, `task_decision_comments`, `task_decision_topics`
+- **Abhängigkeiten:** `decisions.typed-references`
+- **Selbsttests:** `decision-lifecycle`
+- **Unit-Tests:** —
+- **Integrationstests:** —
+- **Browser-Tests:** —
+- **Dokumentation:** `docs/decision-security-boundaries.md`
+
+**Nachweise im Quellcode**
+
+- supabase/migrations/20261202160000_decision_security_boundaries.sql
+- docs/decision-security-boundaries.md
+
+**Bekannte Einschränkungen**
+
+- Der Selbsttest läuft nur gegen die Datenbank; in dieser Umgebung ohne Supabase-Instanz ist er nicht ausgeführt. Die Storage-Policy wird über ihren Katalogeintrag geprüft, nicht mit echten Uploads; der anon-Zugriff auf den Einladungslink wird über die Ausführungsrechte, nicht über einen echten Browseraufruf geprüft.
 
 **Offene Prüfpunkte**
 

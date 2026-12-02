@@ -1758,9 +1758,11 @@
             "decisions.notification-digest",
             "decisions.notification-email",
             "decisions.notification-metrics",
+            "decisions.outbox-hardening",
             "decisions.participants",
             "decisions.remind",
             "decisions.result-summary",
+            "decisions.security-boundaries",
             "decisions.server-rules",
             "decisions.token-security",
             "decisions.typed-references",
@@ -1957,6 +1959,18 @@
             {
               "id": "deputy-queue-handovers",
               "label": "Beim Abgeordneten: übergebene Vorgangsschritte und Gesprächsanfragen"
+            },
+            {
+              "id": "outbox-hardening",
+              "label": "Outbox: Nachttrag, Doppelversand, Worker-Abbruch und Backoff"
+            },
+            {
+              "id": "security-boundaries",
+              "label": "Sicherheit: Mandantengrenzen, RLS, RPC- und Storage-Rechte"
+            },
+            {
+              "id": "notification-single-path",
+              "label": "Benachrichtigungen: ein E-Mail-Pfad je Ereignis"
             },
             {
               "id": "edit-transaction",

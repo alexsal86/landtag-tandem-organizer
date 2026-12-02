@@ -21,7 +21,6 @@ const VOTE_TYPES = new Set<string>([
   "task_decision_request",
   "task_decision_digest",
   "task_decision_daily_digest",
-  "decision_request",
 ]);
 
 /** Meldungen, auf die fachlich eine Antwort gehört. */

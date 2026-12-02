@@ -1,8 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { Resend } from "https://esm.sh/resend@4.0.0";
-import { requireAppBaseUrl } from "../_shared/url.ts";
 import { createServiceRoleClient } from "../_shared/supabase.ts";
-import { requireTenantAccess } from "../_shared/tenant-access.ts";
 
 import { requireServiceRole, withSafeHandler } from "../_shared/security.ts";
 const resend = new Resend(Deno.env.get("RESEND_API_KEY"));
@@ -32,48 +30,34 @@ const handler = async (req: Request): Promise<Response> => {
 
     const requestBody = await req.json();
 
-    // Zwei Wege: der Ersteller sendet direkt aus der Oberfläche (bisheriges
-    // Verhalten) oder der Cron-Worker dispatch-decision-invitations übernimmt eine
-    // Outbox-Zeile. Der interne Weg verlangt Service-Role UND ein gemeinsames
-    // Geheimnis; ohne gesetztes Geheimnis bleibt er abgeschaltet.
-    // Das Secret ist eine zusätzliche Absicherung, keine Voraussetzung: Der
-    // Service-Role-Aufruf stammt aus dem Cron-Worker, der die Zeilen bereits
-    // atomar aus der Outbox übernommen hat. Ist das Secret gesetzt, muss es passen;
-    // fehlt es, bleibt der interne Weg trotzdem nutzbar, statt den gesamten
-    // Einladungsversand stillzulegen.
+    // Einziger Aufrufer ist der Einladungs-Worker aus der Outbox
+    // (dispatch-decision-invitations) mit Service-Role. Der frühere Direktaufruf
+    // aus der Oberfläche ist entfernt; Entscheidungs-Meldungen laufen
+    // ausschließlich über die zentrale Meldungs-Outbox.
     const internalSecret = (Deno.env.get("DECISION_DISPATCH_SECRET") ?? "").trim();
     const providedSecret = (req.headers.get("x-decision-dispatch-secret") ?? "").trim();
-    const isServiceRole = requireServiceRole(req);
-    // Ohne Header bleibt der Dienst nutzbar; ein mitgeschicktes Secret muss passen.
+    if (!requireServiceRole(req)) {
+      return new Response(
+        JSON.stringify({ error: 'Nur der Einladungs-Worker darf Entscheidungs-E-Mails senden.' }),
+        { status: 403, headers: { "Content-Type": "application/json", ...corsHeaders } },
+      );
+    }
     const secretMatches = providedSecret.length === 0
       || (internalSecret.length > 0 && providedSecret === internalSecret);
-    const isInternalDispatch = isServiceRole && secretMatches;
-
-    let effectiveTenantId: string;
-    let authorizedCreatorId: string | null = null;
-
-    if (isInternalDispatch) {
-      if (!requestBody.tenant_id) {
-        return new Response(
-          JSON.stringify({ error: 'tenant_id fehlt für den internen Versand' }),
-          { status: 400, headers: { "Content-Type": "application/json", ...corsHeaders } },
-        );
-      }
-      effectiveTenantId = requestBody.tenant_id;
-    } else {
-      const tenantAccess = await requireTenantAccess({
-        req,
-        functionName: "send-decision-email",
-        requestedTenantId: requestBody.tenant_id,
-      });
-
-      if ("response" in tenantAccess) {
-        return tenantAccess.response;
-      }
-
-      effectiveTenantId = tenantAccess.tenantId;
-      authorizedCreatorId = tenantAccess.user.id;
+    if (!secretMatches) {
+      return new Response(
+        JSON.stringify({ error: 'Ungültiges Versandgeheimnis.' }),
+        { status: 403, headers: { "Content-Type": "application/json", ...corsHeaders } },
+      );
     }
+
+    if (!requestBody.tenant_id) {
+      return new Response(
+        JSON.stringify({ error: 'tenant_id fehlt für den internen Versand' }),
+        { status: 400, headers: { "Content-Type": "application/json", ...corsHeaders } },
+      );
+    }
+    const effectiveTenantId: string = requestBody.tenant_id;
 
     const {
       decisionId,
@@ -101,13 +85,6 @@ const handler = async (req: Request): Promise<Response> => {
           status: 404,
           headers: { "Content-Type": "application/json", ...corsHeaders },
         },
-      );
-    }
-
-    if (!isInternalDispatch && decisionData.created_by !== authorizedCreatorId) {
-      return new Response(
-        JSON.stringify({ error: 'Only the decision creator can send invitations' }),
-        { status: 403, headers: { "Content-Type": "application/json", ...corsHeaders } },
       );
     }
 
@@ -180,22 +157,22 @@ const handler = async (req: Request): Promise<Response> => {
 
     // Interne Aufrufe kommen ohne Origin/Referer; die App-URL muss dann explizit
     // mitgegeben werden, sonst würden die Antwortlinks auf den Supabase-Host zeigen.
+    // Interne Aufrufe kommen ohne Origin/Referer; die App-URL muss explizit
+    // mitgegeben werden, sonst würden die Antwortlinks auf den Supabase-Host zeigen.
     let internalAppBaseUrl = "";
-    if (isInternalDispatch) {
-      try {
-        const parsed = new URL(String(requestBody.app_base_url ?? ""));
-        if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-          internalAppBaseUrl = parsed.origin;
-        }
-      } catch {
-        internalAppBaseUrl = "";
+    try {
+      const parsed = new URL(String(requestBody.app_base_url ?? ""));
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+        internalAppBaseUrl = parsed.origin;
       }
-      if (!internalAppBaseUrl) {
-        return new Response(
-          JSON.stringify({ error: 'app_base_url fehlt oder ist ungültig' }),
-          { status: 400, headers: { "Content-Type": "application/json", ...corsHeaders } },
-        );
-      }
+    } catch {
+      internalAppBaseUrl = "";
+    }
+    if (!internalAppBaseUrl) {
+      return new Response(
+        JSON.stringify({ error: 'app_base_url fehlt oder ist ungültig' }),
+        { status: 400, headers: { "Content-Type": "application/json", ...corsHeaders } },
+      );
     }
 
     const emailResults = [];
@@ -277,7 +254,7 @@ const handler = async (req: Request): Promise<Response> => {
         const participantEmail = authUserData.user.email;
 
         // Intern kommt die URL explizit aus dem Worker, sonst aus der Anfrage.
-        const domain = isInternalDispatch ? internalAppBaseUrl : requireAppBaseUrl(req);
+        const domain = internalAppBaseUrl;
 
         // Generate response URLs
         const baseUrl = `${domain}/decision-response/${participant.id}?token=${participantToken}`;

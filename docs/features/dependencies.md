@@ -86,6 +86,8 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `decisions.daily-digest` | `decisions.notification-digest` |
 | `decisions.inbox-hygiene` | `decisions.notification-digest` |
 | `decisions.notification-email` | `decisions.notification-digest` |
+| `decisions.outbox-hardening` | `decisions.notification-email` |
+| `decisions.security-boundaries` | `decisions.typed-references` |
 | `decisions.deadline-reminders` | `decisions.notification-digest` |
 | `decisions.creator-deadline-warnings` | `decisions.deadline-reminders` |
 | `decisions.digest-items` | `decisions.notification-digest` |
@@ -474,6 +476,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `case_item_timeline` | aufgaben, verwaltung, vorgaenge |
 | `external_events` | arbeitsbereich, schnittstellen, termine |
 | `meeting_agenda_items` | organisation, termine, verwaltung |
+| `notification_deliveries` | entscheidungen, schnittstellen, verwaltung |
 | `notification_types` | arbeitsbereich, entscheidungen, vorgaenge |
 | `push_subscriptions` | arbeitsbereich, schnittstellen, verwaltung |
 | `regions` | kontakte, mitarbeit, organisation |
@@ -516,7 +519,6 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `message_confirmations` | arbeitsbereich, kommunikation |
 | `mobile_push_tokens` | arbeitsbereich, schnittstellen |
 | `news_articles` | kommunikation, verwaltung |
-| `notification_deliveries` | schnittstellen, verwaltung |
 | `notification_delivery_health` | entscheidungen, verwaltung |
 | `parlis_ministry_lines` | organisation, vorgaenge |
 | `parlis_ministry_topics` | organisation, vorgaenge |

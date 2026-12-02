@@ -23534,6 +23534,22 @@ export type Database = {
         Args: { _decision_id: string; _user_ids: string[] }
         Returns: Json
       }
+      decision_notification_single_path_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_outbox_hardening_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_security_boundaries_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      reconcile_decision_notification_email_dispatches: {
+        Args: { _max_age?: string; _limit?: number }
+        Returns: Json
+      }
       decision_editable_for_actor: {
         Args: { _decision_id: string }
         Returns: unknown

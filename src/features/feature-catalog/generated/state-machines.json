@@ -5,7 +5,7 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/legacy/migrations",
-    "migrationCount": 1138,
+    "migrationCount": 1141,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
@@ -1683,7 +1683,8 @@
             "write:supabase/legacy/migrations/20261128235608_5ae6e5ec-75f2-4c71-ad47-5ad63030f528.sql",
             "write:supabase/legacy/migrations/20261128304100_decision_notification_email_claim_token_selftest.sql",
             "write:supabase/legacy/migrations/20261128304400_decision_notification_email_expiry.sql",
-            "write:supabase/legacy/migrations/20261128304600_decision_notification_email_membership.sql"
+            "write:supabase/legacy/migrations/20261128304600_decision_notification_email_membership.sql",
+            "write:supabase/migrations/20261202140000_decision_outbox_hardening.sql"
           ]
         },
         {
@@ -1700,7 +1701,8 @@
             "write:supabase/legacy/migrations/20261128254000_decision_notification_email.sql",
             "write:supabase/legacy/migrations/20261128304000_decision_notification_email_claim_token.sql",
             "write:supabase/legacy/migrations/20261128304400_decision_notification_email_expiry.sql",
-            "write:supabase/legacy/migrations/20261128304600_decision_notification_email_membership.sql"
+            "write:supabase/legacy/migrations/20261128304600_decision_notification_email_membership.sql",
+            "write:supabase/migrations/20261202140000_decision_outbox_hardening.sql"
           ]
         },
         {
@@ -1720,7 +1722,8 @@
             "write:supabase/legacy/migrations/20261128235536_33718f59-c98c-463f-abc9-067148252de8.sql",
             "write:supabase/legacy/migrations/20261128235608_5ae6e5ec-75f2-4c71-ad47-5ad63030f528.sql",
             "write:supabase/legacy/migrations/20261128304400_decision_notification_email_expiry.sql",
-            "write:supabase/legacy/migrations/20261128304600_decision_notification_email_membership.sql"
+            "write:supabase/legacy/migrations/20261128304600_decision_notification_email_membership.sql",
+            "write:supabase/migrations/20261202140000_decision_outbox_hardening.sql"
           ]
         }
       ],
@@ -1782,7 +1785,8 @@
             "supabase/legacy/migrations/20261128254000_decision_notification_email.sql",
             "supabase/legacy/migrations/20261128304000_decision_notification_email_claim_token.sql",
             "supabase/legacy/migrations/20261128304400_decision_notification_email_expiry.sql",
-            "supabase/legacy/migrations/20261128304600_decision_notification_email_membership.sql"
+            "supabase/legacy/migrations/20261128304600_decision_notification_email_membership.sql",
+            "supabase/migrations/20261202140000_decision_outbox_hardening.sql"
           ],
           "guards": []
         },
@@ -1811,7 +1815,8 @@
             "supabase/legacy/migrations/20261128235536_33718f59-c98c-463f-abc9-067148252de8.sql",
             "supabase/legacy/migrations/20261128235608_5ae6e5ec-75f2-4c71-ad47-5ad63030f528.sql",
             "supabase/legacy/migrations/20261128304400_decision_notification_email_expiry.sql",
-            "supabase/legacy/migrations/20261128304600_decision_notification_email_membership.sql"
+            "supabase/legacy/migrations/20261128304600_decision_notification_email_membership.sql",
+            "supabase/migrations/20261202140000_decision_outbox_hardening.sql"
           ],
           "guards": []
         },
@@ -6139,6 +6144,7 @@
             "insert:supabase/migrations/20261202030000_decision_participant_token_security.sql",
             "insert:supabase/migrations/20261202040000_decision_server_side_rules.sql",
             "insert:supabase/migrations/20261202090000_decision_edit_transaction.sql",
+            "insert:supabase/migrations/20261202120000_decision_notification_single_path.sql",
             "write:supabase/legacy/migrations/20260209100455_1f1d79dc-a773-4379-82bd-99a16d806d49.sql",
             "write:supabase/legacy/migrations/20261128210000_decision_notification_tenant.sql",
             "param:supabase/migrations/20261202040000_decision_server_side_rules.sql",
@@ -6249,7 +6255,8 @@
             "supabase/migrations/20261202020000_decision_response_discussion_write_path.sql",
             "supabase/migrations/20261202030000_decision_participant_token_security.sql",
             "supabase/migrations/20261202040000_decision_server_side_rules.sql",
-            "supabase/migrations/20261202090000_decision_edit_transaction.sql"
+            "supabase/migrations/20261202090000_decision_edit_transaction.sql",
+            "supabase/migrations/20261202120000_decision_notification_single_path.sql"
           ],
           "guards": []
         },

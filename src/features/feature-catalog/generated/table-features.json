@@ -1310,6 +1310,11 @@
       "id": "decisions.notification-metrics",
       "name": "Wirkung der Entscheidungs-Meldungen messen",
       "area": "entscheidungen"
+    },
+    {
+      "id": "decisions.outbox-hardening",
+      "name": "Outbox gegen Ereignisverlust und Doppelversand härten",
+      "area": "entscheidungen"
     }
   ],
   "decision_notification_preferences": [
@@ -3217,6 +3222,11 @@
   ],
   "notification_deliveries": [
     {
+      "id": "decisions.outbox-hardening",
+      "name": "Outbox gegen Ereignisverlust und Doppelversand härten",
+      "area": "entscheidungen"
+    },
+    {
       "id": "integration.push",
       "name": "Push-Benachrichtigungen",
       "area": "schnittstellen"
@@ -3357,6 +3367,11 @@
     {
       "id": "decisions.notification-metrics",
       "name": "Wirkung der Entscheidungs-Meldungen messen",
+      "area": "entscheidungen"
+    },
+    {
+      "id": "decisions.outbox-hardening",
+      "name": "Outbox gegen Ereignisverlust und Doppelversand härten",
       "area": "entscheidungen"
     },
     {
@@ -4124,6 +4139,11 @@
       "id": "decisions.create",
       "name": "Entscheidung anlegen",
       "area": "entscheidungen"
+    },
+    {
+      "id": "decisions.security-boundaries",
+      "name": "Mandantengrenzen, RLS, RPC- und Storage-Rechte prüfen",
+      "area": "entscheidungen"
     }
   ],
   "task_decision_comment_reactions": [
@@ -4152,6 +4172,11 @@
     {
       "id": "decisions.digest-items",
       "name": "Aufklappbarer Digest mit Einzelmeldungen",
+      "area": "entscheidungen"
+    },
+    {
+      "id": "decisions.security-boundaries",
+      "name": "Mandantengrenzen, RLS, RPC- und Storage-Rechte prüfen",
       "area": "entscheidungen"
     }
   ],
@@ -4199,6 +4224,11 @@
     {
       "id": "decisions.participants",
       "name": "Teilnehmende und Antwort-Token verwalten",
+      "area": "entscheidungen"
+    },
+    {
+      "id": "decisions.security-boundaries",
+      "name": "Mandantengrenzen, RLS, RPC- und Storage-Rechte prüfen",
       "area": "entscheidungen"
     },
     {
@@ -4311,6 +4341,11 @@
       "id": "decisions.create",
       "name": "Entscheidung anlegen",
       "area": "entscheidungen"
+    },
+    {
+      "id": "decisions.security-boundaries",
+      "name": "Mandantengrenzen, RLS, RPC- und Storage-Rechte prüfen",
+      "area": "entscheidungen"
     }
   ],
   "task_decision_vote_effects": [
@@ -4404,6 +4439,11 @@
     {
       "id": "decisions.result-summary",
       "name": "Aggregierte Antwortzahlen im Ergebnis",
+      "area": "entscheidungen"
+    },
+    {
+      "id": "decisions.security-boundaries",
+      "name": "Mandantengrenzen, RLS, RPC- und Storage-Rechte prüfen",
       "area": "entscheidungen"
     },
     {

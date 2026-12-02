@@ -1535,6 +1535,63 @@ export const decisionLifecycleScenario: TestScenario = {
       },
     },
     {
+      id: "outbox-hardening", label: "Outbox: Nachttrag, Doppelversand, Worker-Abbruch und Backoff", kind: "workflow",
+      run: async (ctx) => {
+        const response = await supabase.rpc("decision_outbox_hardening_selftest", { p_tenant: ctx.tenantId });
+        if (response.error) return { ok: false, message: describeError(response.error) };
+        const report = response.data && typeof response.data === "object" && !Array.isArray(response.data)
+          ? response.data as { ok?: boolean; skipped?: string; checks?: Record<string, unknown> }
+          : null;
+        if (!report) return { ok: false, message: "Der Server-Selbsttest liefert kein Ergebnis." };
+        if (report.skipped) return { ok: true, message: report.skipped, details: report.checks ?? {} };
+        return {
+          ok: report.ok === true,
+          message: report.ok === true
+            ? "Verlorene Outbox-Zeilen werden nachgetragen, je Meldung existiert genau eine Zeile, falsche Versuchskennungen verbuchen nichts, Retries warten mit Backoff und der dritte Fehlversuch schließt endgültig."
+            : "Die Outbox-Regeln haben den Selbsttest nicht bestanden.",
+          details: report.checks ?? {},
+        };
+      },
+    },
+    {
+      id: "security-boundaries", label: "Sicherheit: Mandantengrenzen, RLS, RPC- und Storage-Rechte", kind: "workflow",
+      run: async (ctx) => {
+        const response = await supabase.rpc("decision_security_boundaries_selftest", { p_tenant: ctx.tenantId });
+        if (response.error) return { ok: false, message: describeError(response.error) };
+        const report = response.data && typeof response.data === "object" && !Array.isArray(response.data)
+          ? response.data as { ok?: boolean; skipped?: string; checks?: Record<string, unknown> }
+          : null;
+        if (!report) return { ok: false, message: "Der Server-Selbsttest liefert kein Ergebnis." };
+        if (report.skipped) return { ok: true, message: report.skipped, details: report.checks ?? {} };
+        return {
+          ok: report.ok === true,
+          message: report.ok === true
+            ? "Zugriff auf Entscheidungen, Kommentare und Anhänge endet an der Mandantengrenze; Ersteller und Teilnehmende sind nicht fälschbar; anon hat keine Tabellen- oder RPC-Rechte, der Einladungslink bleibt tokenbasiert erreichbar."
+            : "Die Mandanten- und Rechteprüfung hat den Selbsttest nicht bestanden.",
+          details: report.checks ?? {},
+        };
+      },
+    },
+    {
+      id: "notification-single-path", label: "Benachrichtigungen: ein E-Mail-Pfad je Ereignis", kind: "workflow",
+      run: async (ctx) => {
+        const response = await supabase.rpc("decision_notification_single_path_selftest", { p_tenant: ctx.tenantId });
+        if (response.error) return { ok: false, message: describeError(response.error) };
+        const report = response.data && typeof response.data === "object" && !Array.isArray(response.data)
+          ? response.data as { ok?: boolean; skipped?: string; checks?: Record<string, unknown> }
+          : null;
+        if (!report) return { ok: false, message: "Der Server-Selbsttest liefert kein Ergebnis." };
+        if (report.skipped) return { ok: true, message: report.skipped, details: report.checks ?? {} };
+        return {
+          ok: report.ok === true,
+          message: report.ok === true
+            ? "Eine Einladung erzeugt genau eine Einladungs-E-Mail und keine zusätzliche Meldungs-E-Mail; andere Entscheidungs-Meldungen gehen weiterhin über die zentrale Outbox."
+            : "Die Meldungspfade haben den Selbsttest nicht bestanden.",
+          details: report.checks ?? {},
+        };
+      },
+    },
+    {
       id: "edit-transaction", label: "Bearbeiten als Transaktion: Teilnehmerwechsel und Votenschutz", kind: "workflow",
       run: async (ctx) => {
         const response = await supabase.rpc("edit_decision_selftest", { p_tenant: ctx.tenantId });

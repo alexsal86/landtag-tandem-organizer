@@ -46,11 +46,11 @@ describe('buildDeepLinkPath', () => {
   it('verlinkt Decisions', () => {
     const path = buildDeepLinkPath(
       makeNotification({
-        notification_types: { name: 'decision_request', label: 'Entscheidung' },
+        notification_types: { name: 'task_decision_request', label: 'Entscheidung' },
         data: { decision_id: 'dec-1' },
       }),
     );
-    expect(path).toBe('/decisions?highlight=dec-1');
+    expect(path).toBe('/decisions?highlight=dec-1&respond=1');
   });
 
   it('verlinkt serverseitig erzeugte Seed-Typen auf ihr Zielobjekt', () => {
@@ -58,7 +58,7 @@ describe('buildDeepLinkPath', () => {
       ['appointment_created', { appointment_id: 'appt-7' }, '/calendar?highlight=appt-7'],
       ['poll_invitation', { poll_id: 'poll-2' }, '/calendar?highlight=poll-2'],
       ['meeting_invitation', { meeting_id: 'meet-3' }, '/meetings?highlight=meet-3'],
-      ['decision_requested', { decision_id: 'dec-4' }, '/decisions?highlight=dec-4'],
+      ['task_decision_completed', { decision_id: 'dec-4' }, '/decisions?highlight=dec-4'],
       ['task_completed', { task_id: 'task-5' }, '/tasks?highlight=task-5'],
       ['vacation_request', { request_id: 'leave-6' }, '/time?tab=leave-requests&highlight=leave-6'],
       ['case_file_status_changed', { case_file_id: 'file-8' }, expect.stringContaining('file-8')],
