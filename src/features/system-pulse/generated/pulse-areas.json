@@ -1588,6 +1588,10 @@
           ],
           "steps": [
             {
+              "id": "list-filters",
+              "label": "Tageszettel nach Dringlichkeit, Verknüpfung und offenen Zeilen filtern"
+            },
+            {
               "id": "write",
               "label": "Tageszettel mit 4 verlinkten Zeilen speichern"
             },

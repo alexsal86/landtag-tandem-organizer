@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import type { LexicalEditor } from "lexical";
+import { $getRoot, type LexicalEditor } from "lexical";
+import { $isDaySlipLineNode } from "@/components/lexical/DaySlipLineNode";
 
 const HIGHLIGHT_CLASSES = ["ring-2", "ring-primary", "bg-primary/10", "rounded"];
 const HIGHLIGHT_MS = 2400;
 
-type LineJumpTarget = { dayKey: string; lineId: string };
+type LineJumpTarget = { dayKey: string; lineId: string; edit: boolean };
 
 /**
  * Springt nach Trefferwahl zu einer Zeile des sichtbaren Zettels. Der Editor wird beim
@@ -25,7 +26,7 @@ export function useDaySlipLineJump({
   const [target, setTarget] = useState<LineJumpTarget | null>(null);
   const highlight = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const jumpTo = useCallback((dayKey: string, lineId: string) => setTarget({ dayKey, lineId }), []);
+  const jumpTo = useCallback((dayKey: string, lineId: string, edit = false) => setTarget({ dayKey, lineId, edit }), []);
 
   useEffect(() => () => { if (highlight.current) clearInterval(highlight.current); }, []);
 
@@ -35,12 +36,17 @@ export function useDaySlipLineJump({
     let timer: ReturnType<typeof setTimeout>;
 
     const attempt = () => {
-      const root = editorRef.current?.getRootElement();
-      const element = root?.querySelector<HTMLElement>(`[data-line-id="${target.lineId}"]`) ?? null;
+      const editor = editorRef.current;
+      const root = editor?.getRootElement();
+      const element = Array.from(root?.querySelectorAll<HTMLElement>("[data-line-id]") ?? []).find(line => line.dataset.lineId === target.lineId);
       if (!element) {
         if (attempts++ < 25) timer = setTimeout(attempt, 60);
         return;
       }
+      if (target.edit && editor?.isEditable()) editor.focus(() => editor.update(() => {
+        const node = $getRoot().getChildren().find(child => $isDaySlipLineNode(child) && child.getLineId() === target.lineId);
+        node?.selectEnd();
+      }));
       const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       element.scrollIntoView?.({ block: "center", behavior: reducedMotion ? "auto" : "smooth" });
 
