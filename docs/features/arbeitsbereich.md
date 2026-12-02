@@ -291,7 +291,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `letter-lifecycle` | `comment-on-passage` | Kommentar mit Textstelle anlegen und als erledigt markieren | workflow | — |
 | `letter-lifecycle` | `return-with-reason` | Brief mit Begründung aus der Prüfung zurückgeben | workflow | — |
 | `letter-lifecycle` | `resubmit-after-return` | Nach der Rückgabe erneut zur Prüfung einreichen | workflow | — |
-| `letter-lifecycle` | `approve-by-rpc` | Freigabe über RPC: Status, eine Versandaufgabe und Wiederholung | workflow | — |
+| `letter-lifecycle` | `approve-by-rpc` | Zustimmung schaltet den Brief frei: eine Versandaufgabe, Freigabe-RPC bleibt idempotent | workflow | — |
 | `letter-lifecycle` | `archive` | Versandstatus, Archiv-PDF und Folgeaufgabe über Anwendungsfunktion | workflow | — |
 | `letter-lifecycle` | `verify-archive` | Archivdatei und Folgeaufgabe sind tatsächlich vorhanden | db | — |
 | `notification-inbox` | `create-notification` | Benachrichtigung erzeugen | db | — |

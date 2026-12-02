@@ -2490,7 +2490,7 @@
             },
             {
               "id": "approve-by-rpc",
-              "label": "Freigabe über RPC: Status, eine Versandaufgabe und Wiederholung"
+              "label": "Zustimmung schaltet den Brief frei: eine Versandaufgabe, Freigabe-RPC bleibt idempotent"
             },
             {
               "id": "archive",
