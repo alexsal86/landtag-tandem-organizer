@@ -175,7 +175,7 @@ async function fetchMyWorkDecisions(userId: string): Promise<MyWorkDecision[]> {
 export function useMyWorkDecisionsData(userId?: string) {
   const { user } = useAuth();
   const { currentTenant } = useTenant();
-  const queryKey = ["my-work-decisions", userId] as const;
+  const queryKey = ["my-work-decisions", currentTenant?.id, userId] as const;
   const reportedErrorRef = useRef<unknown>(null);
   const query = useQuery({
     queryKey,
@@ -198,15 +198,15 @@ export function useMyWorkDecisionsData(userId?: string) {
   }, [query.error]);
 
   const setDecisions = useCallback((update: SetStateAction<MyWorkDecision[]>) => {
-    queryClient.setQueryData<MyWorkDecision[]>(["my-work-decisions", userId], (current = []) =>
+    queryClient.setQueryData<MyWorkDecision[]>(queryKey, (current = []) =>
       typeof update === "function" ? update(current) : update,
     );
-  }, [userId]);
+  }, [queryKey]);
 
   const loadDecisions = useCallback(async (_options?: LoadDecisionsOptions) => {
     if (!userId) return;
-    await queryClient.refetchQueries({ queryKey: ["my-work-decisions", userId], exact: true });
-  }, [userId]);
+    await queryClient.refetchQueries({ queryKey, exact: true });
+  }, [queryKey]);
 
   const decisions = query.data ?? [];
   const error = query.error instanceof Error ? query.error.message : query.error ? String(query.error) : null;
