@@ -448,7 +448,8 @@
       ],
       "features": [
         "appointments",
-        "briefings"
+        "briefings",
+        "calendar.private-appointments"
       ],
       "writes": [
         {
