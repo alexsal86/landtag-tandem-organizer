@@ -2507,10 +2507,12 @@
       ],
       "scenarioIds": [],
       "scenarios": [
-        "knowledge-lifecycle"
+        "knowledge-lifecycle",
+        "laws-catalog"
       ],
       "tables": [
-        "knowledge_questions"
+        "knowledge_questions",
+        "laws"
       ],
       "workflows": [
         {
@@ -2596,6 +2598,36 @@
             {
               "id": "foreign-office-search",
               "label": "Suche mit nicht zugehöriger Büro-ID liefert keine Daten"
+            }
+          ]
+        },
+        {
+          "scenario": "laws-catalog",
+          "title": "Gesetzeskatalog",
+          "description": "Prüft den mandantenbezogenen Gesetzeskatalog über die echten RPCs: Anlage mit serverseitiger Identität, bereinigte Felder und URL-Prüfung, Duplikatsperre je Büro, Revisionskonflikte, Archivierung und Wiederherstellung samt Kollisionsschutz. Dazu kommen die Lesetrennung nach Mandant und die gesperrten direkten Schreibpfade.",
+          "checks": [
+            "laws_create übernimmt Titel, Kurzbezeichnung, Zuständigkeit, URL und Beschreibung bereinigt und setzt created_by/updated_by aus der Sitzung",
+            "Eine aktive Kurzbezeichnung ist je Mandant eindeutig; Groß-/Kleinschreibung und Leerzeichen werden normalisiert (23505)",
+            "Unsichere oder zu lange URLs, leere Titel und ungültige Zuständigkeiten werden abgewiesen (22023)",
+            "laws_update, laws_archive und laws_restore prüfen die erwartete Revision und liefern bei Abweichung PT409",
+            "Archivierte Einträge sind nicht änderbar und geben ihre Kurzbezeichnung für neue aktive Einträge frei",
+            "Die Wiederherstellung wird bei belegter Kurzbezeichnung abgewiesen (23505); nach Freigabe gelingt sie",
+            "Direkte INSERT-, UPDATE- und DELETE-Rechte auf laws sind für authenticated entzogen"
+          ],
+          "tables": [
+            "laws"
+          ],
+          "features": [
+            "knowledge.laws-catalog"
+          ],
+          "steps": [
+            {
+              "id": "catalog-lifecycle",
+              "label": "Katalog anlegen, ändern, archivieren und wiederherstellen"
+            },
+            {
+              "id": "tenant-read-scope",
+              "label": "Lesen bleibt auf das eigene Büro begrenzt"
             }
           ]
         }

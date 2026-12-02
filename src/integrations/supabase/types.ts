@@ -11395,6 +11395,65 @@ export type Database = {
           },
         ]
       }
+      laws: {
+        Row: {
+          archived_at: string | null
+          archived_by: string | null
+          created_at: string
+          created_by: string
+          description: string
+          id: string
+          jurisdiction: string
+          official_url: string | null
+          revision: number
+          short_title: string
+          tenant_id: string
+          title: string
+          updated_at: string
+          updated_by: string
+        }
+        Insert: {
+          archived_at?: string | null
+          archived_by?: string | null
+          created_at?: string
+          created_by: string
+          description?: string
+          id?: string
+          jurisdiction: string
+          official_url?: string | null
+          revision?: number
+          short_title: string
+          tenant_id: string
+          title: string
+          updated_at?: string
+          updated_by: string
+        }
+        Update: {
+          archived_at?: string | null
+          archived_by?: string | null
+          created_at?: string
+          created_by?: string
+          description?: string
+          id?: string
+          jurisdiction?: string
+          official_url?: string | null
+          revision?: number
+          short_title?: string
+          tenant_id?: string
+          title?: string
+          updated_at?: string
+          updated_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "laws_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       leave_requests: {
         Row: {
           created_at: string
@@ -22957,6 +23016,122 @@ export type Database = {
           id: string
           name: string
         }[]
+      }
+      laws_archive: {
+        Args: { p_expected_revision: number; p_law: string }
+        Returns: {
+          archived_at: string | null
+          archived_by: string | null
+          created_at: string
+          created_by: string
+          description: string
+          id: string
+          jurisdiction: string
+          official_url: string | null
+          revision: number
+          short_title: string
+          tenant_id: string
+          title: string
+          updated_at: string
+          updated_by: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "laws"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      laws_create: {
+        Args: {
+          p_description?: string
+          p_jurisdiction: string
+          p_official_url?: string
+          p_short_title: string
+          p_tenant: string
+          p_title: string
+        }
+        Returns: {
+          archived_at: string | null
+          archived_by: string | null
+          created_at: string
+          created_by: string
+          description: string
+          id: string
+          jurisdiction: string
+          official_url: string | null
+          revision: number
+          short_title: string
+          tenant_id: string
+          title: string
+          updated_at: string
+          updated_by: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "laws"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      laws_restore: {
+        Args: { p_expected_revision: number; p_law: string }
+        Returns: {
+          archived_at: string | null
+          archived_by: string | null
+          created_at: string
+          created_by: string
+          description: string
+          id: string
+          jurisdiction: string
+          official_url: string | null
+          revision: number
+          short_title: string
+          tenant_id: string
+          title: string
+          updated_at: string
+          updated_by: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "laws"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      laws_selftest: { Args: { p_tenant: string }; Returns: Json }
+      laws_update: {
+        Args: {
+          p_description?: string
+          p_expected_revision: number
+          p_jurisdiction: string
+          p_law: string
+          p_official_url?: string
+          p_short_title: string
+          p_title: string
+        }
+        Returns: {
+          archived_at: string | null
+          archived_by: string | null
+          created_at: string
+          created_by: string
+          description: string
+          id: string
+          jurisdiction: string
+          official_url: string | null
+          revision: number
+          short_title: string
+          tenant_id: string
+          title: string
+          updated_at: string
+          updated_by: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "laws"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       letter_cover_assignments: {
         Args: {

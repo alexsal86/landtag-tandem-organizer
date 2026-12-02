@@ -2763,6 +2763,13 @@
       "area": "wissen"
     }
   ],
+  "laws": [
+    {
+      "id": "knowledge.laws-catalog",
+      "name": "Gesetzeskatalog und Rechtsgrundlagen",
+      "area": "wissen"
+    }
+  ],
   "leave_requests": [
     {
       "id": "decisions.remind",

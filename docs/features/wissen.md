@@ -6,8 +6,8 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Kennzahlen
 
-- Funktionen: **16** in **8** Unterbereichen
-- implementiert: **16**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
+- Funktionen: **17** in **9** Unterbereichen
+- implementiert: **17**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
 - ohne zugeordneten Test: **5**
 - ohne Dokumentationsverweis: **11**
 
@@ -20,6 +20,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `knowledge.short-answer` Kurzantwort neben der Langantwort | Antworten | fachlich | implementiert | UI | Selbsttest |
 | `knowledge.global-question` Globale Wissensfrage aus jedem Bereich | Fragen | fachlich | implementiert | UI | teilweise |
 | `knowledge.ask` Wissensfrage stellen | Fragen | fachlich | implementiert | UI | Selbsttest |
+| `knowledge.laws-catalog` Gesetzeskatalog und Rechtsgrundlagen | Gesetzeskatalog | fachlich | implementiert | systemseitig | Selbsttest |
 | `knowledge.validity` Gültigkeit und Veraltung | Qualität | automatisiert | implementiert | systemseitig | Unit-Test |
 | `knowledge.versions` Snapshots und Versionen | Qualität | fachlich | implementiert | UI | kein Test |
 | `knowledge.review` Wissensantwort prüfen und freigeben | Qualität | fachlich | implementiert | rollenabhängig | Selbsttest |
@@ -42,6 +43,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 - Suchen
 - Sicherheit
 - Administration
+- Gesetzeskatalog
 
 ## Rollen
 
@@ -49,7 +51,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Datenbanktabellen
 
-`knowledge_document_collaborators`, `knowledge_document_permissions`, `knowledge_document_snapshots`, `knowledge_document_topics`, `knowledge_document_versions`, `knowledge_documents`, `knowledge_qa_notification_deliveries`, `knowledge_question_attachments`, `knowledge_question_comments`, `knowledge_question_events`, `knowledge_question_followers`, `knowledge_question_outdated_reports`, `knowledge_question_sources`, `knowledge_question_summaries`, `knowledge_question_tags`, `knowledge_question_topics`, `knowledge_questions`, `knowledge_tags`, `notifications`, `profiles`, `tasks`, `topic_module_settings`, `topics`
+`knowledge_document_collaborators`, `knowledge_document_permissions`, `knowledge_document_snapshots`, `knowledge_document_topics`, `knowledge_document_versions`, `knowledge_documents`, `knowledge_qa_notification_deliveries`, `knowledge_question_attachments`, `knowledge_question_comments`, `knowledge_question_events`, `knowledge_question_followers`, `knowledge_question_outdated_reports`, `knowledge_question_sources`, `knowledge_question_summaries`, `knowledge_question_tags`, `knowledge_question_topics`, `knowledge_questions`, `knowledge_tags`, `laws`, `notifications`, `profiles`, `tasks`, `topic_module_settings`, `topics`
 
 ## Selbsttest-Szenarien
 
@@ -57,6 +59,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 |---|---|---:|---:|---|
 | `access-boundaries` | Zugriffsschutz (Bürogrenzen und Entscheiderrolle) | 1 | 11 | — |
 | `knowledge-lifecycle` | Wissen: Fragen, Antworten und manuelle Prüfung | 3 | 7 | — |
+| `laws-catalog` | Gesetzeskatalog | 1 | 7 | — |
 
 ## Selbsttest-Schritte
 
@@ -93,6 +96,8 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `knowledge-lifecycle` | `review-status` | Ungeprüft, manuell bestätigt und fällige Überprüfung unterscheiden | logic | — |
 | `knowledge-lifecycle` | `attachment-input` | Nur unterstützte Dateien innerhalb der Größenbegrenzung | logic | — |
 | `knowledge-lifecycle` | `foreign-office-search` | Suche mit nicht zugehöriger Büro-ID liefert keine Daten | workflow | — |
+| `laws-catalog` | `catalog-lifecycle` | Katalog anlegen, ändern, archivieren und wiederherstellen | db | — |
+| `laws-catalog` | `tenant-read-scope` | Lesen bleibt auf das eigene Büro begrenzt | db | — |
 
 ## Deklarierter Prüfumfang
 
@@ -119,6 +124,16 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 5. Zitat mit Kurzantwort, Stand und Status
 6. Anhanggrenzen
 7. Lesen außerhalb des eigenen Büros
+
+### `laws-catalog`
+
+1. laws_create übernimmt Titel, Kurzbezeichnung, Zuständigkeit, URL und Beschreibung bereinigt und setzt created_by/updated_by aus der Sitzung
+2. Eine aktive Kurzbezeichnung ist je Mandant eindeutig; Groß-/Kleinschreibung und Leerzeichen werden normalisiert (23505)
+3. Unsichere oder zu lange URLs, leere Titel und ungültige Zuständigkeiten werden abgewiesen (22023)
+4. laws_update, laws_archive und laws_restore prüfen die erwartete Revision und liefern bei Abweichung PT409
+5. Archivierte Einträge sind nicht änderbar und geben ihre Kurzbezeichnung für neue aktive Einträge frei
+6. Die Wiederherstellung wird bei belegter Kurzbezeichnung abgewiesen (23505); nach Freigabe gelingt sie
+7. Direkte INSERT-, UPDATE- und DELETE-Rechte auf laws sind für authenticated entzogen
 
 ## Funktionsdetails
 
@@ -691,6 +706,44 @@ Verwaltet Tags, Berechtigungen, Review-Zuweisungen und administrative Wissensein
 **Bekannte Einschränkungen**
 
 - Keine.
+
+**Offene Prüfpunkte**
+
+- Keine.
+
+### `knowledge.laws-catalog` — Gesetzeskatalog und Rechtsgrundlagen
+Mandantenbezogener Katalog von Gesetzen und Rechtsgrundlagen mit serverseitig geprüfter Anlage, Änderung, Archivierung und Wiederherstellung; Fragen und Antworten bleiben ausschließlich in knowledge_questions.
+
+- **Kategorie:** fachlich
+- **Implementierung:** implementiert
+- **Einbindung:** systemseitig
+- **Testabdeckung:** Selbsttest
+- **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
+- **Routen:** —
+- **Frontend-Komponenten:** —
+- **Services:** —
+- **Hooks:** —
+- **Edge Functions:** —
+- **Datenbankfunktionen:** `laws_create`, `laws_update`, `laws_archive`, `laws_restore`, `laws_selftest`
+- **Tabellen:** `laws`
+- **Abhängigkeiten:** —
+- **Selbsttests:** `laws-catalog`
+- **Unit-Tests:** —
+- **Integrationstests:** —
+- **Browser-Tests:** —
+- **Dokumentation:** `docs/legislative-memory.md`
+
+**Nachweise im Quellcode**
+
+- supabase/migrations/20261202100000_laws_catalog.sql
+- src/features/selftest/scenarios/laws-catalog.ts
+- src/integrations/supabase/types.ts
+
+**Bekannte Einschränkungen**
+
+- Noch keine Oberfläche und keine Verknüpfung mit Wissenseinträgen in diesem Auftrag.
+- Direkte Tabellenschreibzugriffe sind gesperrt; Pflege ausschließlich über die RPCs.
 
 **Offene Prüfpunkte**
 

@@ -119,7 +119,8 @@
     "mobile:build:apk": "npx eas build --platform android --profile preview-apk --non-interactive --project-dir apps/mobile",
     "mobile:build:aab": "npx eas build --platform android --profile production-aab --non-interactive --project-dir apps/mobile",
     "mobile:eas:login": "npx eas login",
-    "test:knowledge:db": "node scripts/test-knowledge-qa.mjs"
+    "test:knowledge:db": "node scripts/test-knowledge-qa.mjs",
+    "test:laws:db": "node scripts/test-laws-catalog.mjs"
   },
   "dependencies": {
     "@eslint/js": "^10.0.1",

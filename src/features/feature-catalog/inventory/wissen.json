@@ -637,6 +637,48 @@
         "admin",
         "mitarbeiter"
       ]
+    },
+    {
+      "id": "knowledge.laws-catalog",
+      "subarea": "Gesetzeskatalog",
+      "name": "Gesetzeskatalog und Rechtsgrundlagen",
+      "description": "Mandantenbezogener Katalog von Gesetzen und Rechtsgrundlagen mit serverseitig geprüfter Anlage, Änderung, Archivierung und Wiederherstellung; Fragen und Antworten bleiben ausschließlich in knowledge_questions.",
+      "category": "fachlich",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "system",
+      "coverage": "selftest",
+      "testResult": "nicht-ausgefuehrt",
+      "evidence": [
+        "supabase/migrations/20261202100000_laws_catalog.sql",
+        "src/features/selftest/scenarios/laws-catalog.ts",
+        "src/integrations/supabase/types.ts"
+      ],
+      "rpcs": [
+        "laws_create",
+        "laws_update",
+        "laws_archive",
+        "laws_restore",
+        "laws_selftest"
+      ],
+      "tables": [
+        "laws"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter",
+        "praktikant"
+      ],
+      "scenarios": [
+        "laws-catalog"
+      ],
+      "docs": [
+        "docs/legislative-memory.md"
+      ],
+      "limitations": [
+        "Noch keine Oberfläche und keine Verknüpfung mit Wissenseinträgen in diesem Auftrag.",
+        "Direkte Tabellenschreibzugriffe sind gesperrt; Pflege ausschließlich über die RPCs."
+      ]
     }
   ]
 }

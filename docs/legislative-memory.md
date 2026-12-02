@@ -6,6 +6,8 @@ Analysierter Stand: `68a68f000` auf `main`
 
 Status: **Analyse und Spezifikation. Keine Implementierung, keine Migration, keine funktionalen Änderungen.**
 
+> **Umsetzungsstand 2. Dezember 2026:** Die Datenbankgrundlage des Katalogs ist als `public.laws` umgesetzt (Migration `20261202100000_laws_catalog.sql`). Die hier beschriebenen Verknüpfungs-, Listen- und UI-Teile bleiben spätere Aufträge. Die Bezeichnung `legislative_acts` in dieser Spezifikation ist die ursprüngliche Planungsbezeichnung; die konkrete Tabelle heißt `laws`.
+
 Dieses Dokument ist vor der Umsetzung vollständig zu lesen. Es beschreibt, wie ein mandantenbezogener Gesetzeskatalog an das bestehende Wissensmodul angebunden wird, ohne eine zweite Wissensdatenbank aufzubauen.
 
 ## 1. Auftrag und Ergebnis
@@ -755,4 +757,4 @@ Spätere Aufträge dürfen nicht:
 - den Katalog ohne Mandantenprüfung lesbar oder schreibbar machen;
 - die Migrationsreihenfolge durch Änderungen an bereits angewendeten Migrationen umgehen.
 
-Dieser Auftrag endet mit Analyse und Dokumentation. Es wurden keine funktionalen Änderungen, keine Migrationen und keine Tests implementiert oder ausgeführt.
+Der ursprüngliche Analyseauftrag endete ohne funktionale Änderungen. Der separate Umsetzungsauftrag vom 2. Dezember 2026 hat die Datenbankgrundlage als `laws` ergänzt; Verknüpfung, Listenfilter und UI bleiben spätere Aufträge.
