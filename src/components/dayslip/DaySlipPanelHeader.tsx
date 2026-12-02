@@ -82,7 +82,12 @@ export function DaySlipPanelHeader({
                   </button>
                 </DropdownMenuTrigger>
               </PopoverAnchor>
-              <DropdownMenuContent align="end" alignOffset={-26} sideOffset={12} collisionPadding={8} className="z-[60] w-[180px] rounded-xl bg-background p-1 shadow-xl">
+              <DropdownMenuContent
+                onCloseAutoFocus={event => {
+                  // The command popover owns focus after selecting its menu item.
+                  if (commandsOpen) event.preventDefault();
+                }}
+                align="end" alignOffset={-26} sideOffset={12} collisionPadding={8} className="z-[60] w-[180px] rounded-xl bg-background p-1 shadow-xl">
                 <DropdownMenuItem className={menuItemClass} onSelect={onToggleArchive}>Archiv</DropdownMenuItem>
                 <DropdownMenuItem className={menuItemClass} onSelect={onToggleSettings}>Einstellungen</DropdownMenuItem>
                 <DropdownMenuItem className={menuItemClass} onSelect={() => setCommandsOpen(true)}>Befehle</DropdownMenuItem>
