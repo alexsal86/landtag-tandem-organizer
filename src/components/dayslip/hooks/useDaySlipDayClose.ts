@@ -153,8 +153,8 @@ export function useDaySlipDayClose({
   const alreadyLinkedTask = !!taskDraft && todayData.sources?.[taskDraft.lineId]?.type === "task";
   const needsAcknowledgement = overview.requiresAcknowledgement && !acknowledged;
   const completeButtonLabel = needsAcknowledgement
-    ? "🏁 Tag abschließen – Vortagspunkte prüfen"
-    : resolveMode && unresolvedCount === 0 ? "✓ Alle zugewiesen – Tag abschließen" : "🏁 Tag abschließen";
+    ? "Tag abschließen – Vortagspunkte prüfen"
+    : resolveMode && unresolvedCount === 0 ? "✓ Alle zugewiesen – Tag abschließen" : "Tag abschließen";
   const completeButtonHint = needsAcknowledgement
     ? "Bestätigung nötig"
     : resolveMode && unresolvedCount > 0 ? "abbrechen" : unresolvedCount > 0 ? `${unresolvedCount} offen →` : "alles erledigt →";

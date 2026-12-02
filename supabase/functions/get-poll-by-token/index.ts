@@ -3,24 +3,16 @@
 // No JWT required — token check authorizes the caller.
 
 import { createServiceRoleClient } from "../_shared/supabase.ts";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-};
+import { isValidParticipantToken, withSafeHandler } from "../_shared/security.ts";
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json" },
   });
 }
 
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-
+Deno.serve(withSafeHandler("get-poll-by-token", async (req) => {
   try {
     let pollId: string | null = null;
     let token: string | null = null;
@@ -37,7 +29,7 @@ Deno.serve(async (req) => {
       return json({ error: "Method not allowed" }, 405);
     }
 
-    if (!pollId || !token || token.length < 8) {
+    if (!pollId || !isValidParticipantToken(token)) {
       return json({ error: "poll_id and token required" }, 400);
     }
 
@@ -92,4 +84,4 @@ Deno.serve(async (req) => {
     console.error("get-poll-by-token error", err);
     return json({ error: "server_error" }, 500);
   }
-});
+}));

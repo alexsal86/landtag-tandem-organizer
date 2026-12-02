@@ -136,6 +136,40 @@ it("uses the compact list RPC with a bounded page and preserves server excerpts"
   client.clear();
 });
 
+it("forwards the selected law to the list RPC", async () => {
+  state.rpc.mockClear();
+  state.rpc.mockImplementation(() => ({
+    abortSignal: () =>
+      Promise.resolve({ data: [{ items: [], total_count: 0 }], error: null }),
+  }));
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const { unmount } = renderHook(
+    () =>
+      useKnowledgeQuestions("", "answers", null, {
+        status: "",
+        assignee: "",
+        sort: "updated",
+        law: "22222222-2222-2222-2222-222222222222",
+      }),
+    { wrapper },
+  );
+  await waitFor(() =>
+    expect(state.rpc).toHaveBeenCalledWith(
+      "knowledge_qa_list",
+      expect.objectContaining({
+        p_law: "22222222-2222-2222-2222-222222222222",
+      }),
+    ),
+  );
+  unmount();
+  client.clear();
+});
+
 it("loads the server cursor and stops even when the last page contains twenty entries", async () => {
   const cursor = { id: "last", updated_at: "2026-11-11T00:00:00Z", rank: 0 };
   state.rpc.mockImplementation((_name, args) => ({

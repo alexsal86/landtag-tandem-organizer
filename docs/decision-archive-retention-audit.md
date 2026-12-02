@@ -50,7 +50,10 @@ Direkte `DELETE`-Rechte auf `task_decisions` sind für `anon` und
 `authenticated` entzogen; die alte Lösch-Policy wurde entfernt. Service-Role und
 Datenbankbesitzer behalten das Recht für Wartung. Für den generischen
 Selbsttest-Cleanup existiert `delete_decision_selftest_record`, der ausschließlich
-als `[SELFTEST]` gekennzeichnete Entscheidungen des eigenen Büros löscht.
+als `[SELFTEST]` gekennzeichnete Entscheidungen des eigenen Büros löscht. Die
+zugehörigen Meldungen (`data.decision_id` derselben Entscheidung im selben Büro)
+nimmt er mit, weil sie an keiner Fremdschlüsselbeziehung hängen und für Clients
+nicht löschbar sind; andere Meldungen bleiben unberührt.
 
 Ein fehlgeschlagener Anlegevorgang (z. B. wenn ein Anhang nicht gespeichert
 werden kann) nimmt seine eben erzeugte Entscheidung über

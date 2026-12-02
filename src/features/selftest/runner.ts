@@ -49,6 +49,24 @@ export const CLEANUP_ORDER = [
 // mit 42501 scheitern würde.
 const CASCADE_ONLY_TABLES: ReadonlySet<string> = new Set(["task_decision_responses"]);
 
+/**
+ * Notizen haben bewusst kein DELETE-Recht: endgültig entfernt sie nur die
+ * Papierkorb-RPC. Der Aufräumlauf geht deshalb denselben Weg wie die
+ * Oberfläche — erst in den Papierkorb, dann purgen.
+ */
+async function purgeQuickNote(id: string): Promise<{ error: unknown }> {
+  const existing = await selftestDatabase.from("quick_notes").select("id").eq("id", id).maybeSingle();
+  if (existing.error) return { error: existing.error };
+  if (!existing.data) return { error: null };
+  const now = new Date().toISOString();
+  const trash = await selftestDatabase.from("quick_notes")
+    .update({ deleted_at: now, permanent_delete_at: now })
+    .eq("id", id);
+  if (trash.error) return { error: trash.error };
+  const purge = await selftestDatabase.rpc("purge_quick_note_with_links", { p_note_id: id });
+  return { error: purge.error };
+}
+
 export async function cleanupCreated(records: CreatedRecord[], storageObjects: StorageObject[] = [], onDiscover?: (records: CreatedRecord[], objects: StorageObject[]) => void, archiveOwner?: string) {
   const recovered = await recoverArtifacts(records, storageObjects, archiveOwner);
   records = recovered.records;
@@ -86,9 +104,11 @@ export async function cleanupCreated(records: CreatedRecord[], storageObjects: S
         ? await selftestDatabase.rpc("delete_selftest_notification", { _notification_id: record.id })
         : record.table === "task_decisions"
           ? await selftestDatabase.rpc("delete_decision_selftest_record", { _decision_id: record.id })
-          : CASCADE_ONLY_TABLES.has(record.table)
-            ? { error: null }
-            : await selftestDatabase.from(record.table).delete().eq("id", record.id);
+          : record.table === "quick_notes"
+            ? await purgeQuickNote(record.id)
+            : CASCADE_ONLY_TABLES.has(record.table)
+              ? { error: null }
+              : await selftestDatabase.from(record.table).delete().eq("id", record.id);
       if (error) throw error;
       // RLS kann DELETE ohne Fehler und ohne gelöschte Zeile beantworten.
       const check = await selftestDatabase.from(record.table).select("id").eq("id", record.id).maybeSingle();
@@ -178,8 +198,8 @@ export async function runScenario(scenario: TestScenario, options: RunOptions): 
       const started = performance.now();
       try {
         const result = await slot.step.run(ctx);
-        slot.status = result.ok ? "ok" : "failed";
-        slot.message = result.message;
+        slot.status = result.skipped ? "skipped" : result.ok ? "ok" : "failed";
+        slot.message = result.skipped ?? result.message;
         slot.details = result.details;
       } catch (error) {
         slot.status = "failed";
@@ -188,7 +208,7 @@ export async function runScenario(scenario: TestScenario, options: RunOptions): 
         slot.details = failure.details;
       }
       slot.durationMs = Math.round(performance.now() - started);
-      if (slot.status === "failed" && slot.step.critical !== false) failedDependency = true;
+      if ((slot.status === "failed" || slot.status === "skipped") && slot.step.critical !== false) failedDependency = true;
       emit();
     }
   } finally {
@@ -215,8 +235,12 @@ export async function runScenario(scenario: TestScenario, options: RunOptions): 
         remaining: result.remaining, storageRemaining: result.storageRemaining };
     }
     if (state.status !== "blocked") {
+      const skippedSteps = state.steps.filter(s => s.status === "skipped").length;
       state.status = state.cleanup.status === "failed" || state.steps.some(s => s.status === "failed") ? "failed"
-        : options.signal?.aborted ? "cancelled" : stepsOk ? "ok" : "failed";
+        : options.signal?.aborted ? "cancelled" : skippedSteps > 0 ? "blocked" : stepsOk ? "ok" : "failed";
+      if (state.status === "blocked") {
+        state.message = `${skippedSteps} Prüfschritt(e) übersprungen; der Lauf gilt nicht als vollständig bestanden.`;
+      }
     }
     state.records = [...ctx.created];
     state.storageObjects = [...ctx.storageObjects];

@@ -11,10 +11,15 @@ const state = vi.hoisted(() => ({
   options: null as unknown,
   askContext: null as unknown,
   assignedLaw: null as unknown,
+  params: new URLSearchParams(),
+  setParams: vi.fn(),
+  proceedingPanel: null as unknown,
+  chronologyPanel: null as unknown,
 }));
 
 vi.mock("react-router-dom", () => ({
   useNavigate: () => state.navigate,
+  useSearchParams: () => [state.params, state.setParams],
   Link: ({
     to,
     children,
@@ -52,6 +57,63 @@ vi.mock("./LawKnowledgeAssignDialog", () => ({
   LawKnowledgeAssignDialog: ({ law }: { law: unknown }) => {
     state.assignedLaw = law;
     return <div role="dialog">Bestehendes Wissen zuordnen</div>;
+  },
+}));
+
+vi.mock("./LawChronologyPanel", () => ({
+  LawChronologyPanel: ({
+    filters,
+    onFiltersChange,
+  }: {
+    filters: unknown;
+    onFiltersChange: (next: unknown) => void;
+  }) => {
+    state.chronologyPanel = { filters };
+    return (
+      <div role="tabpanel" id="law-panel-chronik">
+        Chronik-Panel
+        <button
+          type="button"
+          onClick={() =>
+            onFiltersChange({
+              kind: "event",
+              from: "2025-01-01",
+              to: "2026-12-31",
+              provision: "§ 7",
+            })
+          }
+        >
+          Chronik-Filter setzen
+        </button>
+      </div>
+    );
+  },
+}));
+
+vi.mock("./LawProceedingsPanel", () => ({
+  LawProceedingsPanel: ({
+    filters,
+    canWrite,
+    onFiltersChange,
+  }: {
+    filters: unknown;
+    canWrite: boolean;
+    onFiltersChange: (next: unknown) => void;
+  }) => {
+    state.proceedingPanel = { filters, canWrite };
+    return (
+      <div role="tabpanel" id="law-panel-vorgaenge">
+        Vorgänge-Panel
+        <button
+          type="button"
+          onClick={() =>
+            onFiltersChange({ legislature: 17, relationType: "antrag" })
+          }
+        >
+          Filter setzen
+        </button>
+      </div>
+    );
   },
 }));
 
@@ -163,6 +225,10 @@ beforeEach(() => {
   state.options = null;
   state.askContext = null;
   state.assignedLaw = null;
+  state.params = new URLSearchParams();
+  state.setParams.mockReset();
+  state.proceedingPanel = null;
+  state.chronologyPanel = null;
 });
 
 it("zeigt Kopfdaten, amtlichen Link, Kennzahlen und den fachlichen Prüfhinweis", () => {
@@ -308,4 +374,121 @@ it("zeigt einen Fehlerzustand der Gesetzesakte mit Wiederholung", () => {
   );
   fireEvent.click(screen.getByRole("button", { name: "Erneut versuchen" }));
   expect(refetch).toHaveBeenCalled();
+});
+
+it("öffnet Fachwissen und wechselt über den URL-State zu den Vorgängen", () => {
+  render(<LawDetail lawId="law-1" />);
+
+  const fachwissen = screen.getByRole("tab", { name: "Fachwissen" });
+  const vorgaenge = screen.getByRole("tab", {
+    name: "Parlamentarische Vorgänge",
+  });
+  const chronik = screen.getByRole("tab", { name: "Chronik" });
+  expect(fachwissen).toHaveAttribute("aria-selected", "true");
+  expect(vorgaenge).toHaveAttribute("aria-selected", "false");
+  expect(chronik).toHaveAttribute("aria-selected", "false");
+  expect(screen.queryByText("Vorgänge-Panel")).not.toBeInTheDocument();
+  expect(screen.queryByText("Chronik-Panel")).not.toBeInTheDocument();
+  expect(
+    document.getElementById("law-panel-fachwissen")?.hasAttribute("hidden"),
+  ).toBe(false);
+
+  fireEvent.click(vorgaenge);
+  const params = state.setParams.mock.calls[0][0] as URLSearchParams;
+  expect(params.get("reiter")).toBe("vorgaenge");
+
+  fireEvent.click(chronik);
+  const chronologyParams = state.setParams.mock.calls[1][0] as URLSearchParams;
+  expect(chronologyParams.get("reiter")).toBe("chronik");
+});
+
+it("liest die Chronik und ihre Filter aus einem teilbaren Link", () => {
+  state.params = new URLSearchParams(
+    "reiter=chronik&chronik_art=knowledge&chronik_von=2025-01-01&chronik_bis=2026-12-31&chronik_norm=%C2%A7%207",
+  );
+  render(<LawDetail lawId="law-1" />);
+
+  expect(screen.getByRole("tab", { name: "Chronik" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  expect(state.chronologyPanel).toEqual({
+    filters: {
+      kind: "knowledge",
+      from: "2025-01-01",
+      to: "2026-12-31",
+      provision: "§ 7",
+    },
+  });
+  expect(screen.getByText("Chronik-Panel")).toBeInTheDocument();
+  expect(
+    document.getElementById("law-panel-fachwissen")?.hasAttribute("hidden"),
+  ).toBe(true);
+});
+
+it("verwirft ungültige Chronikfilter und schreibt gültige Filter in die URL", () => {
+  state.params = new URLSearchParams(
+    "reiter=chronik&chronik_art=erfunden&chronik_von=2026-02-30&chronik_bis=2025-02-30&chronik_norm=%01",
+  );
+  render(<LawDetail lawId="law-1" />);
+
+  expect(state.chronologyPanel).toEqual({
+    filters: { kind: "all", from: "", to: "", provision: "" },
+  });
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "Chronik-Filter setzen" }),
+  );
+  const params = state.setParams.mock.calls[0][0] as URLSearchParams;
+  expect(params.get("reiter")).toBe("chronik");
+  expect(params.get("chronik_art")).toBe("event");
+  expect(params.get("chronik_von")).toBe("2025-01-01");
+  expect(params.get("chronik_bis")).toBe("2026-12-31");
+  expect(params.get("chronik_norm")).toBe("§ 7");
+});
+
+it("liest Reiter und Filter aus einem teilbaren Link", () => {
+  state.params = new URLSearchParams(
+    "reiter=vorgaenge&wahlperiode=18&beziehung=antrag",
+  );
+  render(<LawDetail lawId="law-1" />);
+
+  expect(
+    screen.getByRole("tab", { name: "Parlamentarische Vorgänge" }),
+  ).toHaveAttribute("aria-selected", "true");
+  expect(state.proceedingPanel).toEqual({
+    filters: { legislature: 18, relationType: "antrag" },
+    canWrite: true,
+  });
+  expect(screen.getByText("Vorgänge-Panel")).toBeInTheDocument();
+  expect(
+    document.getElementById("law-panel-fachwissen")?.hasAttribute("hidden"),
+  ).toBe(true);
+});
+
+it("verwirft ungültige Filterwerte und schreibt Filter in die URL", () => {
+  state.params = new URLSearchParams(
+    "reiter=vorgaenge&wahlperiode=0&beziehung=erfunden",
+  );
+  render(<LawDetail lawId="law-1" />);
+
+  expect(state.proceedingPanel).toEqual({
+    filters: { legislature: null, relationType: null },
+    canWrite: true,
+  });
+
+  fireEvent.click(screen.getByRole("button", { name: "Filter setzen" }));
+  const params = state.setParams.mock.calls[0][0] as URLSearchParams;
+  expect(params.get("wahlperiode")).toBe("17");
+  expect(params.get("beziehung")).toBe("antrag");
+  expect(params.get("reiter")).toBe("vorgaenge");
+});
+
+it("entfernt den Reiterparameter beim Zurückwechseln", () => {
+  state.params = new URLSearchParams("reiter=vorgaenge");
+  render(<LawDetail lawId="law-1" />);
+
+  fireEvent.click(screen.getByRole("tab", { name: "Fachwissen" }));
+  const params = state.setParams.mock.calls[0][0] as URLSearchParams;
+  expect(params.has("reiter")).toBe(false);
 });

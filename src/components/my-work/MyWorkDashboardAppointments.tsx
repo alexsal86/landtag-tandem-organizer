@@ -349,7 +349,7 @@ export const DashboardAppointments = ({ data }: Props) => {
             type="button"
             className="absolute inset-0 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
             aria-label={`Termindetails öffnen: ${apt.title}`}
-            onClick={() => navigate(`/calendar?date=${aptDate}&event=${apt.id}`)}
+            onClick={() => navigate(`/calendar?date=${aptDate}&highlight=${apt.id}`)}
           />
           <div className="pointer-events-none relative tabular-nums">
             <p
@@ -418,7 +418,7 @@ export const DashboardAppointments = ({ data }: Props) => {
               </div>
             )}
           </div>
-          <div className="relative z-10 col-start-2 flex w-full flex-col items-end gap-2 @min-[32rem]:col-start-3 @min-[32rem]:row-start-1 @min-[32rem]:w-auto @min-[32rem]:max-w-[19rem] @min-[32rem]:self-start">
+          <div className="pointer-events-none relative z-10 col-start-2 flex w-full flex-col items-end gap-2 @min-[32rem]:col-start-3 @min-[32rem]:row-start-1 @min-[32rem]:w-auto @min-[32rem]:max-w-[19rem] @min-[32rem]:self-start">
             <div className="flex w-full flex-wrap items-center justify-end gap-2">
               {!ended && badgeLabel && <span className="relative z-10 inline-flex">
                 {canChooseBriefing ? (
@@ -444,7 +444,7 @@ export const DashboardAppointments = ({ data }: Props) => {
                   href={meetingUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 rounded px-2 py-2 text-caption text-primary hover:underline focus-visible:outline-primary"
+                  className="pointer-events-auto inline-flex items-center gap-1 rounded px-2 py-2 text-caption text-primary hover:underline focus-visible:outline-primary"
                 >
                   <Video className="h-3 w-3" aria-hidden="true" />
                   Meeting beitreten
@@ -456,7 +456,7 @@ export const DashboardAppointments = ({ data }: Props) => {
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="h-8 rounded-lg border border-border bg-transparent px-3 text-sm font-normal hover:bg-transparent hover:border-foreground/30"
+                    className="pointer-events-auto h-8 rounded-lg border border-border bg-transparent px-3 text-sm font-normal hover:bg-transparent hover:border-foreground/30"
                     aria-expanded={isBriefingExpanded}
                     aria-controls={`dashboard-briefing-${apt.id}`}
                     onClick={() => {
@@ -473,7 +473,7 @@ export const DashboardAppointments = ({ data }: Props) => {
                           type="button"
                           variant="ghost"
                           size="icon"
-                          className="h-8 w-8 rounded-lg border border-border bg-transparent hover:bg-transparent hover:border-foreground/30"
+                          className="pointer-events-auto h-8 w-8 rounded-lg border border-border bg-transparent hover:bg-transparent hover:border-foreground/30"
                           aria-label="Briefing als PDF herunterladen"
                           onClick={() => {
                             if (prep)

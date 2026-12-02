@@ -301,11 +301,12 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
           aria-label="Tageszettel"
           className={cn(
             "flex flex-col border border-border/60 bg-background/95 backdrop-blur transition-[opacity,transform] duration-300 ease-out",
-            docked ? "relative h-full w-full border-y-0 border-r-0" : "fixed inset-0 z-50 h-dvh w-full overflow-hidden border-0 bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] lg:inset-auto lg:bottom-24 lg:right-6 lg:h-[min(84vh,920px)] lg:max-w-[calc(100vw-1rem)] lg:rounded-2xl lg:border lg:bg-background/95 lg:shadow-2xl",
+            docked ? "relative h-full w-full border-y-0 border-r-0" : "fixed inset-0 z-50 h-dvh w-full overflow-hidden border-0 bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] lg:inset-auto lg:bottom-6 lg:right-6 lg:h-[min(84vh,920px)] lg:max-w-[calc(100vw-1rem)] lg:rounded-2xl lg:border lg:bg-background/95 lg:shadow-2xl",
             // Ohne Andockplatz schwebt der Zettel über dem Inhalt und startet dort
             // schmaler, damit mehr vom Inhalt sichtbar bleibt.
             !docked && (layout?.desktop && !layout.canDock ? "lg:w-[min(24rem,calc(100vw-3rem))]" : "lg:w-[min(35rem,calc(100vw-3rem))]"),
-            closing ? "translate-y-3 opacity-0" : "translate-y-0 opacity-100",
+            !docked && (closing ? "dayslip-surface-close" : "dayslip-surface-open"),
+            docked && closing && "opacity-0",
           )}
           onDragOver={(event) => event.preventDefault()}
           onDrop={dragDrop.handleDrop}
@@ -344,6 +345,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
             onToggleSearch={() => switchView(showSearch ? "default" : "search")}
             onToggleSettings={() => switchView(showSettings ? "default" : "settings")}
             onToggleArchive={() => switchView(showArchive ? "default" : "archive")}
+            onBackToSheet={showSettings || showArchive || showSearch || ds.resolveMode || !dayView.isToday ? () => { switchView("default"); ds.setResolveMode(false); if (!showSettings && !showArchive && !showSearch) switchToToday(); } : undefined}
             onClose={animateClosePanel}
           />
           {sourcePreview && sourcePreview.anchor.isConnected && <DaySlipSourcePreview
@@ -354,7 +356,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
             onClose={() => setSourcePreview(null)}
           />}
           {!ds.ready ? <div className="flex-1 p-4 text-sm text-muted-foreground">{ds.saveStatus === "error" ? "Deine lokalen Einträge bleiben erhalten. Bitte versuche das Laden erneut." : "Deine Einträge werden geladen …"}</div> : showSettings ? (
-            <DaySlipSettingsView form={settings} dayTemplateInjected={!!ds.todayData.dayTemplateInjected} transitioning={contentTransitioning} />
+            <DaySlipSettingsView todayKey={ds.todayKey} form={settings} dayTemplateInjected={!!ds.todayData.dayTemplateInjected} transitioning={contentTransitioning} />
           ) : showArchive ? (
             <DaySlipArchiveView archive={archive} transitioning={contentTransitioning} />
           ) : showSearch ? (

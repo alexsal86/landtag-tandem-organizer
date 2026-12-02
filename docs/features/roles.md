@@ -6,7 +6,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 
 ## Funktionen je Rolle
 
-### `abgeordneter` — 225 Funktionen
+### `abgeordneter` — 227 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -233,8 +233,10 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.persons` — Wissenspersonen und Zuständigkeit
 - `knowledge.laws-catalog` — Gesetzeskatalog und Rechtsgrundlagen
 - `knowledge.law-links` — Zuordnung von Wissenseinträgen zu Gesetzen und Normen
+- `knowledge.law-proceedings` — Zuordnung parlamentarischer Vorgänge zu Gesetzen
+- `knowledge.law-chronicle` — Chronik der Gesetzesakte
 
-### `bueroleitung` — 270 Funktionen
+### `bueroleitung` — 272 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -506,8 +508,10 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.management` — Wissensverwaltung
 - `knowledge.laws-catalog` — Gesetzeskatalog und Rechtsgrundlagen
 - `knowledge.law-links` — Zuordnung von Wissenseinträgen zu Gesetzen und Normen
+- `knowledge.law-proceedings` — Zuordnung parlamentarischer Vorgänge zu Gesetzen
+- `knowledge.law-chronicle` — Chronik der Gesetzesakte
 
-### `mitarbeiter` — 231 Funktionen
+### `mitarbeiter` — 233 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -740,8 +744,10 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.management` — Wissensverwaltung
 - `knowledge.laws-catalog` — Gesetzeskatalog und Rechtsgrundlagen
 - `knowledge.law-links` — Zuordnung von Wissenseinträgen zu Gesetzen und Normen
+- `knowledge.law-proceedings` — Zuordnung parlamentarischer Vorgänge zu Gesetzen
+- `knowledge.law-chronicle` — Chronik der Gesetzesakte
 
-### `praktikant` — 54 Funktionen
+### `praktikant` — 56 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -797,6 +803,8 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.ask` — Wissensfrage stellen
 - `knowledge.laws-catalog` — Gesetzeskatalog und Rechtsgrundlagen
 - `knowledge.law-links` — Zuordnung von Wissenseinträgen zu Gesetzen und Normen
+- `knowledge.law-proceedings` — Zuordnung parlamentarischer Vorgänge zu Gesetzen
+- `knowledge.law-chronicle` — Chronik der Gesetzesakte
 
 ### `admin` — 57 Funktionen
 
@@ -1157,7 +1165,9 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `knowledge.collaboration` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `knowledge.comments-follow` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `knowledge.global-question` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
+| `knowledge.law-chronicle` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `knowledge.law-links` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
+| `knowledge.law-proceedings` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `knowledge.laws-catalog` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `knowledge.management` | `bueroleitung`, `admin`, `mitarbeiter` |
 | `knowledge.permissions` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |

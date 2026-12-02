@@ -50,6 +50,10 @@
 .rbc-event.event-vacation_request { background-color: hsl(var(--chart-4)); color: white; }
 .rbc-event.event-birthday { background-color: hsl(var(--accent)); color: hsl(var(--accent-foreground)); }
 
+.rbc-event.event-reported-time > .rbc-event-label {
+  display: none;
+}
+
 /* ── Today highlight ── */
 .rbc-today {
   background-color: hsl(var(--accent) / 0.1);

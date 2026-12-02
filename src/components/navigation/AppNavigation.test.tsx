@@ -224,10 +224,11 @@ describe("Sidebar", () => {
     state.tenant = { id: "tenant-a" };
   });
 
-  it("links the summary to real destinations and labels Matrix unread separately", () => {
+  it("opens the approvals dialog, links the next appointment and labels Matrix unread separately", () => {
     renderSidebar();
-    expect(screen.getByRole("link", { name: "1 Freigabe wartet" })).toHaveAttribute("href", "/mywork?tab=dashboard#unterschriftenmappe");
     expect(screen.getByRole("link", { name: /Ausschuss/ })).toHaveAttribute("href", "/calendar?highlight=appointment");
     expect(screen.getByRole("link", { name: "Chat · 4 ungelesene Chatnachrichten" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "1 Freigabe wartet" }));
+    expect(screen.getByRole("dialog", { name: "Offene Freigaben" })).toBeVisible();
   });
 });

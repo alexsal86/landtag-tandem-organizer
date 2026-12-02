@@ -27,14 +27,14 @@ export const legislativeMemoryScenario: TestScenario = {
   checks: [
     "Gesetz wird über laws_create angelegt, getrimmt und mit Sitzungsidentität gespeichert",
     "laws_list findet das angelegte Gesetz über Kurzbezeichnung und Suche",
-    "Bestehendes beantwortetes Wissen wird mit Paragraph und Rechtsstand atomar zugeordnet",
+    "Bestehendes Wissen – beantwortet oder offen – wird mit Paragraph und Rechtsstand atomar zugeordnet",
     "Die Gesetzesakte zeigt den Wissenseintrag samt Normverweis und konsistenten Zählern",
     "Eine Wissensfrage wird direkt aus der Gesetzesakte atomar und offen mit Gesetzesbezug angelegt",
     "Dasselbe Wissen wird einem zweiten Gesetz zugeordnet und in beiden Akten angezeigt",
     "Die Antwort wird im ursprünglichen Wissensmodul bearbeitet; Revision und Verlauf bleiben erhalten",
     "Die Gesetzesakte liest die aktualisierte Kurzantwort und Frage-Revision",
     "Eine Zuordnung wird entfernt; die andere bleibt erhalten und der frühere Stand bleibt im Verlauf",
-    "Doppelte Zuordnungen, offene Fragen und archivierte Gesetze werden abgewiesen",
+    "Doppelte Zuordnungen und archivierte Gesetze werden abgewiesen; offene Fragen erhalten Bezüge ohne Antwortrevision",
     "Gesetz wird archiviert und mit erhaltener Zuordnung wiederhergestellt",
     "Fremde Gesetze, fremde Mandanten und direkte Tabellenschreibzugriffe werden abgewiesen",
   ],
@@ -140,6 +140,7 @@ export const legislativeMemoryScenario: TestScenario = {
           : null;
         return {
           ok: result?.ok === true,
+          skipped: result?.skipped,
           message: result?.ok === true
             ? result.skipped ?? "Der vollständige Gesetzesgedächtnis-Ablauf ist geprüft; alle Prüfdaten wurden zurückgerollt."
             : result?.message ?? "Der Server-Selbsttest liefert kein Ergebnis.",
@@ -198,7 +199,17 @@ export const legislativeMemoryScenario: TestScenario = {
           message: failed.length === 0
             ? "Fremde Mandanten und Gesetze liefern keine Daten; direkte Inserts in Katalog und Zuordnungen sind gesperrt."
             : `Fehlgeschlagen: ${failed.join(", ")}`,
-          details: checks,
+          details: {
+            ...checks,
+            // Die tatsächlichen Codes der fremden Mandantenabfragen und direkten
+            // Schreibpfade bleiben am Prüfpunkt lesbar.
+            errors: {
+              foreignLaws: foreignLaws.error?.code,
+              foreignKnowledge: foreignKnowledge.error?.code,
+              directLaw: directLaw.error?.code,
+              directLink: directLink.error?.code,
+            },
+          },
         };
       },
     },

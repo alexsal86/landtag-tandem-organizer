@@ -3,7 +3,7 @@ import type { ScenarioRunState, TestScenario, TestStep } from "./types";
 
 const mock = vi.hoisted(() => ({
   role: "bueroleitung", session: true, membership: true, denyDelete: false,
-  rows: new Set<string>(), deletes: [] as string[], storageDeletes: [] as string[], storageError: false,
+  rows: new Set<string>(), deletes: [] as string[], purges: [] as string[], storageDeletes: [] as string[], storageError: false,
   getSession: vi.fn(),
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
@@ -12,6 +12,10 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
     if (name === "delete_decision_selftest_record") {
       mock.deletes.push(`task_decisions/${args._decision_id}`);
       mock.rows.delete(args._decision_id);
+    }
+    if (name === "purge_quick_note_with_links") {
+      mock.purges.push(args.p_note_id);
+      mock.rows.delete(args.p_note_id);
     }
     return { data: null, error: null };
   },
@@ -22,6 +26,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
       select: () => query,
       eq: (key: string, value: string) => { if (key === "id") id = value; return query; },
       delete: () => { deleting = true; return query; },
+      update: () => query,
       maybeSingle: async () => ({ data: table === "user_tenant_memberships" ? mock.membership ? { id: "m1", role: mock.role } : null : mock.rows.has(id) ? { id } : null, error: null }),
       then: (resolve: (value: unknown) => void) => {
         if (deleting) { mock.deletes.push(`${table}/${id}`); if (!mock.denyDelete) mock.rows.delete(id); }
@@ -47,7 +52,7 @@ const scenarioSources = import.meta.glob("./scenarios/*.ts", { query: "?raw", im
 
 beforeEach(() => {
   mock.role = "bueroleitung"; mock.session = true; mock.membership = true; mock.denyDelete = false; mock.storageError = false;
-  mock.rows.clear(); mock.deletes.length = 0; mock.storageDeletes.length = 0;
+  mock.rows.clear(); mock.deletes.length = 0; mock.purges.length = 0; mock.storageDeletes.length = 0;
   mock.getSession.mockImplementation(async () => ({ data: { session: mock.session ? { access_token: "test-only", user: { id: "user-1" } } : null }, error: null }));
 });
 
@@ -75,6 +80,29 @@ describe("Selbsttest-Runner", () => {
     expect(result.status).toBe("failed"); expect(result.cleanup.status).toBe("ok"); expect(mock.rows.size).toBe(0); expect(next).not.toHaveBeenCalled();
     expect(config.onUpdate.mock.calls.some(([s]) => s.records.some(r => r.id === "created") && s.steps[0].status === "running")).toBe(true);
     expect(config.onUpdate.mock.calls[0][0].cleanup.status).toBe("pending");
+  });
+  it("wertet übersprungene Prüfungen nicht als bestandene Geschäftsprozesse", async () => {
+    const next = vi.fn(ok.run);
+    const result = await runScenario(scenario([
+      { id: "skip", label: "Ohne Prüfdaten", run: async () => ({ ok: true, skipped: "Keine Daten vorhanden", message: "übersprungen" }) },
+      { ...ok, id: "next", run: next },
+    ]), options());
+    expect(result.steps[0].status).toBe("skipped");
+    expect(result.steps[1].status).toBe("skipped");
+    expect(result.status).toBe("blocked");
+    expect(result.message).toContain("nicht als vollständig bestanden");
+    expect(next).not.toHaveBeenCalled();
+  });
+  it("blockiert den Gesamtstatus auch bei einem übersprungenen nichtkritischen Schritt", async () => {
+    const next = vi.fn(ok.run);
+    const result = await runScenario(scenario([
+      { id: "skip", label: "Optional", critical: false, run: async () => ({ ok: true, skipped: "Keine Daten", message: "" }) },
+      { ...ok, id: "next", run: next },
+    ]), options());
+    expect(result.steps[0].status).toBe("skipped");
+    expect(result.steps[1].status).toBe("ok");
+    expect(next).toHaveBeenCalled();
+    expect(result.status).toBe("blocked");
   });
   it("ignoriert den fehlgeschlagenen nichtkritischen Schritt nicht im Gesamtergebnis", async () => {
     const next = vi.fn(ok.run);
@@ -121,6 +149,15 @@ describe("Selbsttest-Runner", () => {
 
     const result = await cleanupCreated([{ table: "user_roles", id: "unrelated" }]);
     expect(result.ok).toBe(false); expect(mock.deletes).not.toContain("user_roles/unrelated");
+  });
+  it("entfernt Notizen über den Papierkorb, weil DELETE im Client gesperrt ist", async () => {
+    // Notizen haben bewusst kein DELETE-Recht; endgültig entfernt nur die RPC.
+    mock.rows.add("note"); mock.denyDelete = true;
+    const result = await cleanupCreated([{ table: "quick_notes", id: "note" }]);
+    expect(result.ok).toBe(true);
+    expect(mock.purges).toEqual(["note"]);
+    expect(mock.deletes).not.toContain("quick_notes/note");
+    expect(mock.rows.has("note")).toBe(false);
   });
   it("räumt Testdateien in Dokumenten- und Akten-Bucket auf", async () => {
     const result = await cleanupCreated([], [

@@ -398,7 +398,7 @@ export const letterLifecycleScenario: TestScenario = {
     },
     transition("review", "pending_approval", "Nach Prüfung zur Freigabe einreichen"),
     {
-      id: "approve-by-rpc", label: "Freigabe über RPC: Status, eine Versandaufgabe und Wiederholung", kind: "workflow",
+      id: "approve-by-rpc", label: "Zustimmung schaltet den Brief frei: eine Versandaufgabe, Freigabe-RPC bleibt idempotent", kind: "workflow",
       run: async ctx => {
         const letterId = ctx.data.letterId as string;
         const { createLetterApprovalDecision } = await import("@/utils/letterWorkflowActions");
@@ -420,6 +420,12 @@ export const letterLifecycleScenario: TestScenario = {
           return { ok: false, message: response.error?.message ?? "Zustimmung konnte nicht gespeichert werden." };
         }
 
+        // Die Folge entsteht im Datenbank-Trigger am Antwortvotum; der RPC ist nur
+        // der wiederholbare Weg dazu. Der Status muss deshalb schon vor dem RPC
+        // stehen, und der RPC darf keine zweite Aufgabe anlegen.
+        const afterVote = await supabase.from("letters").select("status").eq("id", letterId).maybeSingle();
+        const approvedByVote = !afterVote.error && afterVote.data?.status === "approved";
+
         const call = (supabase.rpc as unknown as (
           fn: string,
           args?: Record<string, unknown>,
@@ -440,7 +446,8 @@ export const letterLifecycleScenario: TestScenario = {
           .select("id, source_type, source_id")
           .eq("source_type", "letter_send").eq("source_id", letterId);
         const checks = {
-          firstTransitioned: firstReport.already_approved === false && firstReport.status === "approved",
+          approvedByVote,
+          firstRepeatIdempotent: firstReport.already_approved === true,
           secondIdempotent: secondReport.already_approved === true && secondReport.task_id === firstReport.task_id,
           singleTask: !tasks.error && tasks.data?.length === 1,
           taskLinked: tasks.data?.[0]?.source_type === "letter_send" && tasks.data?.[0]?.source_id === letterId,
@@ -450,7 +457,7 @@ export const letterLifecycleScenario: TestScenario = {
         return {
           ok: Object.values(checks).every(Boolean),
           message: Object.values(checks).every(Boolean)
-            ? "Die Zustimmung setzt den Brief auf freigegeben, legt genau eine verknüpfte Versandaufgabe an und bleibt bei Wiederholung ohne zweite Aufgabe."
+            ? "Die Zustimmung setzt den Brief über den Antwort-Trigger auf freigegeben, legt genau eine verknüpfte Versandaufgabe an und bleibt bei Wiederholung ohne zweite Aufgabe."
             : "Freigabe-RPC, Versandaufgabe oder Wiederholung weichen von der erwarteten Wirkung ab.",
           details: checks,
         };

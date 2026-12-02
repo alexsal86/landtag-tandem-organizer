@@ -1,19 +1,12 @@
 // Erkennt Anomalien (>50% Wachstum gegenüber 7-Tage-Mittelwert) und legt Einträge in egress_anomalies an.
 // Bei "critical" wird zusätzlich eine Notification an alle Superadmins gesendet.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { requireServiceRole, forbiddenResponse } from "../_shared/security.ts";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+import { requireServiceRole, forbiddenResponse, withSafeHandler } from "../_shared/security.ts";
 
 const WARN_PCT = 50;
 const CRIT_PCT = 150;
 
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
-
+Deno.serve(withSafeHandler("check-egress-anomaly", async (req) => {
   if (!requireServiceRole(req)) return forbiddenResponse("Service role required");
 
   try {
@@ -31,7 +24,7 @@ Deno.serve(async (req) => {
     if (error) throw error;
     if (!history || history.length < 2) {
       return new Response(JSON.stringify({ success: true, anomalies: 0, reason: "Not enough history" }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json" },
       });
     }
 
@@ -111,14 +104,14 @@ Deno.serve(async (req) => {
 
     return new Response(
       JSON.stringify({ success: true, anomalies: inserted, checked_tables: today.table_sizes?.length ?? 0 }),
-      { headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      { headers: { "Content-Type": "application/json" } },
     );
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     console.error("check-egress-anomaly error:", message);
     return new Response(JSON.stringify({ success: false, error: message }), {
       status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json" },
     });
   }
-});
+}));

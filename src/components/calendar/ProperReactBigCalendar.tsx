@@ -67,22 +67,21 @@ const TimeGridEvent = ({ event, title }: EventProps<RBCEvent>) => {
   }
 
   const start = event.start as Date;
-  const end = event.end as Date;
   const endLabel = reportedEnd
     ? (isSameDay(reportedStart!, reportedEnd) ? format(reportedEnd, 'HH:mm', { locale: de }) : format(reportedEnd, 'd.MM. HH:mm', { locale: de }))
     : null;
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-0.5 overflow-hidden">
-      <div className="rbc-event-label">
-        {reportedStart ? (
+      {reportedStart && (
+        <div className="rbc-event-label">
           <span className="inline-flex flex-wrap items-baseline gap-1">
             <span className="line-through opacity-70">{format(start, 'HH:mm', { locale: de })}</span>
             <span className="font-semibold">{format(reportedStart, 'HH:mm', { locale: de })}</span>
             {endLabel && <><span aria-hidden="true">–</span><span>{endLabel}</span></>}
           </span>
-        ) : `${format(start, 'HH:mm', { locale: de })} – ${format(end, 'HH:mm', { locale: de })}`}
-      </div>
+        </div>
+      )}
       <div className="rbc-event-content">{text}</div>
       {reportedLocation && (
         <div className="truncate text-[0.65rem] leading-tight opacity-90">
@@ -96,6 +95,7 @@ const TimeGridEvent = ({ event, title }: EventProps<RBCEvent>) => {
 
 interface ProperReactBigCalendarProps {
   events: CalendarEvent[];
+  focusEventId?: string;
   onEventSelect?: (event: CalendarEvent) => void;
   onEventDrop?: (event: CalendarEvent, start: Date, end: Date) => void;
   onEventResize?: (event: CalendarEvent, start: Date, end: Date) => void;
@@ -179,6 +179,7 @@ const formats = {
 
 const ProperReactBigCalendar: React.FC<ProperReactBigCalendarProps> = ({
   events,
+  focusEventId,
   date,
   view,
   onNavigate,
@@ -296,6 +297,17 @@ const ProperReactBigCalendar: React.FC<ProperReactBigCalendarProps> = ({
       className = `event-${originalEvent.type}`;
     }
 
+    if (!event.allDay && originalEvent?.reportedChange?.newStartTime) {
+      className += ' event-reported-time';
+    }
+
+    if (originalEvent?.privateAppointment) {
+      style.background = 'hsl(var(--muted))';
+      style.backgroundColor = 'hsl(var(--muted))';
+      style.color = 'hsl(var(--foreground))';
+      style.border = '1px solid hsl(var(--muted-foreground) / 0.65)';
+    }
+
     // Pending appointment requests: pale, dashed placeholder
     if (String(event.id).startsWith('blocked-request-')) {
       style.background = 'hsl(var(--muted))';
@@ -307,6 +319,12 @@ const ProperReactBigCalendar: React.FC<ProperReactBigCalendarProps> = ({
       return { className, style };
     }
 
+    if (event.id === focusEventId) {
+      className += ' calendar-focused-event';
+      style.outline = '2px solid hsl(var(--ring))';
+      style.outlineOffset = '-2px';
+    }
+
     if (originalEvent?.priority === 'high') {
       style.fontWeight = 'bold';
       style.boxShadow = '0 2px 8px rgba(0,0,0,0.2)';
@@ -316,7 +334,7 @@ const ProperReactBigCalendar: React.FC<ProperReactBigCalendarProps> = ({
       className, 
       style 
     };
-  }, [overlappingEventIds]);
+  }, [focusEventId, overlappingEventIds]);
 
   // Day prop getter for today highlighting
   const dayPropGetter = useCallback((date: Date) => {
@@ -369,6 +387,11 @@ const ProperReactBigCalendar: React.FC<ProperReactBigCalendarProps> = ({
         return;
       }
 
+      if (focusEventId) {
+        calendarContainer.querySelector('.calendar-focused-event')?.scrollIntoView?.({ block: 'center', inline: 'nearest' });
+        return;
+      }
+
       const currentTimeIndicator = calendarContainer.querySelector('.rbc-current-time-indicator') as HTMLElement | null;
       const timeContent = calendarContainer.querySelector('.rbc-time-content') as HTMLElement | null;
 
@@ -383,7 +406,7 @@ const ProperReactBigCalendar: React.FC<ProperReactBigCalendarProps> = ({
     return () => {
       window.clearTimeout(timeoutId);
     };
-  }, [date, view]);
+  }, [date, view, focusEventId]);
 
   useEffect(() => {
     if (view !== Views.DAY && view !== Views.WEEK) {

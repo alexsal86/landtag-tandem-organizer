@@ -333,3 +333,21 @@
   .lawLinkMain { flex-basis: calc(100% - 26px); }
   .lawLinkActions { margin-left: 26px; }
 }
+
+.lawFilter { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.lawFilterSearch { position: relative; }
+.theme .lawFilterInput { width: 240px; height: 36px; padding: 0 34px; border: 1px solid var(--knowledge-line); border-radius: 10px; background: var(--knowledge-surface); color: var(--knowledge-ink); font: inherit; font-size: 14px; box-shadow: none; }
+.theme .lawFilterInput:focus-visible { outline: 2px solid var(--knowledge-primary); outline-offset: 1px; box-shadow: none; }
+.lawFilterIcon { position: absolute; left: 10px; top: 10px; width: 16px; height: 16px; color: var(--knowledge-muted); pointer-events: none; }
+.lawFilterSpinner { position: absolute; right: 10px; top: 10px; width: 16px; height: 16px; color: var(--knowledge-muted); }
+.lawFilterChip { display: inline-flex; align-items: center; gap: 2px; max-width: 300px; padding: 3px 4px 3px 10px; border: 1px solid var(--knowledge-primary); border-radius: 99px; background: var(--knowledge-soft); color: var(--knowledge-primary-text); font-size: 13px; }
+.lawFilterChip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.theme .lawFilterClear { width: 24px; min-height: 24px; height: 24px; padding: 0; border: 0; background: transparent; color: inherit; }
+.lawFilterOptions { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; display: grid; gap: 2px; width: 320px; max-height: 280px; overflow: auto; padding: 6px; border: 1px solid var(--knowledge-line); border-radius: 12px; background: var(--knowledge-surface); box-shadow: 0 12px 32px rgb(0 0 0 / .16); }
+.theme .lawFilterOption { display: grid; justify-content: flex-start; width: 100%; min-height: 40px; padding: 7px 10px; border: 0; background: transparent; color: var(--knowledge-ink); text-align: left; }
+.theme .lawFilterOption:hover { background: var(--knowledge-bg); }
+.theme .selectedLawFilter, .theme .selectedLawFilter:hover { background: var(--knowledge-soft); color: var(--knowledge-primary-text); }
+.lawFilterTitle { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.lawFilterShort { display: block; color: var(--knowledge-muted); font-size: 12px; }
+.lawFilterHint { margin: 4px 10px; color: var(--knowledge-muted); font-size: 13px; }
+@media (max-width: 540px) { .theme .lawFilterInput { width: 100%; } .lawFilterOptions { width: min(320px, 88vw); } }

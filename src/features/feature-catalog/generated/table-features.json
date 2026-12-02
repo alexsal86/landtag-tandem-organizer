@@ -2621,6 +2621,11 @@
   ],
   "knowledge_law_links": [
     {
+      "id": "knowledge.law-chronicle",
+      "name": "Chronik der Gesetzesakte",
+      "area": "wissen"
+    },
+    {
       "id": "knowledge.law-links",
       "name": "Zuordnung von Wissenseinträgen zu Gesetzen und Normen",
       "area": "wissen"
@@ -2628,6 +2633,11 @@
     {
       "id": "knowledge.laws-catalog",
       "name": "Gesetzeskatalog und Rechtsgrundlagen",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.search",
+      "name": "Wissenssuche",
       "area": "wissen"
     }
   ],
@@ -2658,6 +2668,11 @@
     }
   ],
   "knowledge_question_events": [
+    {
+      "id": "knowledge.law-chronicle",
+      "name": "Chronik der Gesetzesakte",
+      "area": "wissen"
+    },
     {
       "id": "knowledge.law-links",
       "name": "Zuordnung von Wissenseinträgen zu Gesetzen und Normen",
@@ -2743,6 +2758,11 @@
       "area": "wissen"
     },
     {
+      "id": "knowledge.law-chronicle",
+      "name": "Chronik der Gesetzesakte",
+      "area": "wissen"
+    },
+    {
       "id": "knowledge.law-links",
       "name": "Zuordnung von Wissenseinträgen zu Gesetzen und Normen",
       "area": "wissen"
@@ -2790,16 +2810,60 @@
       "area": "wissen"
     }
   ],
+  "law_proceeding_events": [
+    {
+      "id": "knowledge.law-proceedings",
+      "name": "Zuordnung parlamentarischer Vorgänge zu Gesetzen",
+      "area": "wissen"
+    }
+  ],
+  "law_proceedings": [
+    {
+      "id": "knowledge.law-chronicle",
+      "name": "Chronik der Gesetzesakte",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.law-proceedings",
+      "name": "Zuordnung parlamentarischer Vorgänge zu Gesetzen",
+      "area": "wissen"
+    },
+    {
+      "id": "parlis.proceedings",
+      "name": "Parlamentarische Vorgänge auswerten",
+      "area": "vorgaenge"
+    }
+  ],
   "laws": [
+    {
+      "id": "knowledge.law-chronicle",
+      "name": "Chronik der Gesetzesakte",
+      "area": "wissen"
+    },
     {
       "id": "knowledge.law-links",
       "name": "Zuordnung von Wissenseinträgen zu Gesetzen und Normen",
       "area": "wissen"
     },
     {
+      "id": "knowledge.law-proceedings",
+      "name": "Zuordnung parlamentarischer Vorgänge zu Gesetzen",
+      "area": "wissen"
+    },
+    {
       "id": "knowledge.laws-catalog",
       "name": "Gesetzeskatalog und Rechtsgrundlagen",
       "area": "wissen"
+    },
+    {
+      "id": "knowledge.search",
+      "name": "Wissenssuche",
+      "area": "wissen"
+    },
+    {
+      "id": "parlis.proceedings",
+      "name": "Parlamentarische Vorgänge auswerten",
+      "area": "vorgaenge"
     }
   ],
   "leave_requests": [
@@ -3539,6 +3603,16 @@
     }
   ],
   "parlis_proceedings": [
+    {
+      "id": "knowledge.law-chronicle",
+      "name": "Chronik der Gesetzesakte",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.law-proceedings",
+      "name": "Zuordnung parlamentarischer Vorgänge zu Gesetzen",
+      "area": "wissen"
+    },
     {
       "id": "parlis.initiative-rankings",
       "name": "Initiativenbilanz einer abgeschlossenen Wahlperiode anzeigen",
@@ -5149,6 +5223,11 @@
       "id": "documents.upload-version",
       "name": "Dokument hochladen und versionieren",
       "area": "dokumente"
+    },
+    {
+      "id": "knowledge.search",
+      "name": "Wissenssuche",
+      "area": "wissen"
     },
     {
       "id": "knowledge.tags",

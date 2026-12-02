@@ -269,7 +269,7 @@ export const responsibilitiesScenario: TestScenario = {
                 checks?: Record<string, boolean>;
               })
             : null;
-        if (result?.skipped) return { ok: true, message: result.skipped };
+        if (result?.skipped) return { ok: true, skipped: result.skipped, message: result.skipped };
         return {
           ok: result?.ok === true,
           message:

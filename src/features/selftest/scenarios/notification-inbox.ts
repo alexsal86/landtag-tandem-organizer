@@ -327,7 +327,7 @@ export const notificationInboxScenario: TestScenario = {
         const { data, error } = await supabase.rpc("notification_delivery_outbox_selftest", { p_tenant: ctx.tenantId });
         if (error) return { ok: false, message: describeError(error) };
         const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
-        if (report?.skipped) return { ok: true, message: report.skipped };
+        if (report?.skipped) return { ok: true, skipped: report.skipped, message: report.skipped };
         return {
           ok: report?.ok === true,
           message: report?.ok === true
@@ -1198,7 +1198,7 @@ export const notificationInboxScenario: TestScenario = {
         const { data, error } = await supabase.rpc("notification_delivery_health_selftest", { p_tenant: ctx.tenantId });
         if (error) return { ok: false, message: describeError(error) };
         const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
-        if (report?.skipped) return { ok: true, message: report.skipped };
+        if (report?.skipped) return { ok: true, skipped: report.skipped, message: report.skipped };
 
         const health = normalizeDeliveryHealth(row);
         const assessment = assessDeliveryHealth(health);
@@ -1218,7 +1218,7 @@ export const notificationInboxScenario: TestScenario = {
         const { data, error } = await supabase.rpc("notification_delivery_cleanup_selftest", { p_tenant: ctx.tenantId });
         if (error) return { ok: false, message: describeError(error) };
         const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
-        if (report?.skipped) return { ok: true, message: report.skipped };
+        if (report?.skipped) return { ok: true, skipped: report.skipped, message: report.skipped };
         return {
           ok: report?.ok === true,
           message: report?.ok === true
@@ -1234,7 +1234,7 @@ export const notificationInboxScenario: TestScenario = {
         const { data, error } = await supabase.rpc("notification_delivery_permission_selftest", { p_tenant: ctx.tenantId });
         if (error) return { ok: false, message: describeError(error) };
         const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
-        if (report?.skipped) return { ok: true, message: report.skipped };
+        if (report?.skipped) return { ok: true, skipped: report.skipped, message: report.skipped };
         return {
           ok: report?.ok === true,
           message: report?.ok === true
@@ -1250,7 +1250,7 @@ export const notificationInboxScenario: TestScenario = {
         const { data, error } = await supabase.rpc("notification_delivery_health_email_selftest", { p_tenant: ctx.tenantId });
         if (error) return { ok: false, message: describeError(error) };
         const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
-        if (report?.skipped) return { ok: true, message: report.skipped };
+        if (report?.skipped) return { ok: true, skipped: report.skipped, message: report.skipped };
         return {
           ok: report?.ok === true,
           message: report?.ok === true
@@ -1266,7 +1266,7 @@ export const notificationInboxScenario: TestScenario = {
         const { data, error } = await supabase.rpc("notification_delivery_claim_token_selftest", { p_tenant: ctx.tenantId });
         if (error) return { ok: false, message: describeError(error) };
         const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
-        if (report?.skipped) return { ok: true, message: report.skipped };
+        if (report?.skipped) return { ok: true, skipped: report.skipped, message: report.skipped };
         return {
           ok: report?.ok === true,
           message: report?.ok === true
@@ -1282,7 +1282,7 @@ export const notificationInboxScenario: TestScenario = {
         const { data, error } = await supabase.rpc("notification_delivery_receipt_resolution_selftest", { p_tenant: ctx.tenantId });
         if (error) return { ok: false, message: describeError(error) };
         const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
-        if (report?.skipped) return { ok: true, message: report.skipped };
+        if (report?.skipped) return { ok: true, skipped: report.skipped, message: report.skipped };
         return {
           ok: report?.ok === true,
           message: report?.ok === true
@@ -1298,7 +1298,7 @@ export const notificationInboxScenario: TestScenario = {
         const { data, error } = await supabase.rpc("notification_delivery_receipt_token_selftest", { p_tenant: ctx.tenantId });
         if (error) return { ok: false, message: describeError(error) };
         const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
-        if (report?.skipped) return { ok: true, message: report.skipped };
+        if (report?.skipped) return { ok: true, skipped: report.skipped, message: report.skipped };
         return {
           ok: report?.ok === true,
           message: report?.ok === true
@@ -1314,7 +1314,7 @@ export const notificationInboxScenario: TestScenario = {
         const { data, error } = await supabase.rpc("decision_notification_email_expiry_selftest", { p_tenant: ctx.tenantId });
         if (error) return { ok: false, message: describeError(error) };
         const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
-        if (report?.skipped) return { ok: true, message: report.skipped };
+        if (report?.skipped) return { ok: true, skipped: report.skipped, message: report.skipped };
         return {
           ok: report?.ok === true,
           message: report?.ok === true
@@ -1330,7 +1330,7 @@ export const notificationInboxScenario: TestScenario = {
         const { data, error } = await supabase.rpc("decision_notification_email_claim_token_selftest", { p_tenant: ctx.tenantId });
         if (error) return { ok: false, message: describeError(error) };
         const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
-        if (report?.skipped) return { ok: true, message: report.skipped };
+        if (report?.skipped) return { ok: true, skipped: report.skipped, message: report.skipped };
         return {
           ok: report?.ok === true,
           message: report?.ok === true
@@ -1346,7 +1346,7 @@ export const notificationInboxScenario: TestScenario = {
         const { data, error } = await supabase.rpc("decision_notification_email_membership_selftest", { p_tenant: ctx.tenantId });
         if (error) return { ok: false, message: describeError(error) };
         const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
-        if (report?.skipped) return { ok: true, message: report.skipped };
+        if (report?.skipped) return { ok: true, skipped: report.skipped, message: report.skipped };
         return {
           ok: report?.ok === true,
           message: report?.ok === true
@@ -1362,7 +1362,7 @@ export const notificationInboxScenario: TestScenario = {
         const { data, error } = await supabase.rpc("notification_delivery_token_required_selftest", { p_tenant: ctx.tenantId });
         if (error) return { ok: false, message: describeError(error) };
         const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
-        if (report?.skipped) return { ok: true, message: report.skipped };
+        if (report?.skipped) return { ok: true, skipped: report.skipped, message: report.skipped };
         return {
           ok: report?.ok === true,
           message: report?.ok === true
@@ -1436,7 +1436,7 @@ export const notificationInboxScenario: TestScenario = {
         const { data, error } = await supabase.rpc("notification_privacy_mode_selftest", { p_tenant: ctx.tenantId });
         if (error) return { ok: false, message: describeError(error) };
         const report = data as { ok?: boolean; message?: string; skipped?: string; checks?: Record<string, unknown> } | null;
-        if (report?.skipped) return { ok: true, message: report.skipped };
+        if (report?.skipped) return { ok: true, skipped: report.skipped, message: report.skipped };
         return {
           ok: report?.ok === true,
           message: report?.ok === true

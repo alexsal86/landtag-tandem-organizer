@@ -211,6 +211,21 @@ import { knowledgeUrlState } from "./logic";
   expect(
     knowledgeUrlState(
       new URLSearchParams(
+        "status=verified&zustaendig=unassigned&gesetz=22222222-2222-2222-2222-222222222222",
+      ),
+    ).filters,
+  ).toEqual({
+    status: "verified",
+    assignee: "unassigned",
+    law: "22222222-2222-2222-2222-222222222222",
+    sort: "updated",
+  });
+  expect(
+    knowledgeUrlState(new URLSearchParams("gesetz=kein-gesetz")).filters.law,
+  ).toBeUndefined();
+  expect(
+    knowledgeUrlState(
+      new URLSearchParams(
         "ansicht=bad&status=bad&zustaendig=bad&sortierung=bad",
       ),
     ),

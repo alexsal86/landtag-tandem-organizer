@@ -1,7 +1,7 @@
 import { CollisionRadar } from "@/components/calendar/CollisionRadar";
 import { overlaps } from "@/components/calendar/collisions";
 import { useState, useEffect, useRef, startTransition, useMemo } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Calendar, CalendarClock, LockKeyhole, ChevronLeft, ChevronRight, SlidersHorizontal, X } from "lucide-react";
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -46,6 +46,7 @@ export function CalendarView() {
   const isMobile = useIsMobile();
   const [mobileSourcesOpen, setMobileSourcesOpen] = useState(false);
   const navigate = useNavigate();
+  const { key: locationKey } = useLocation();
   const [searchParams] = useSearchParams();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [view, setView] = useState<CalendarViewType>(() => window.matchMedia("(max-width: 767px)").matches ? "day" : "week");
@@ -59,6 +60,7 @@ export function CalendarView() {
   const { appointments: sharedAppointments, loading, refreshAppointments } = useCalendarData(currentDate, view);
   const privateCalendar = usePrivateCalendarAppointments(currentDate, view);
   const [privateSlot, setPrivateSlot] = useState<{ start: Date; end: Date; event?: CalendarEvent; scope: string } | null>(null);
+  const [savedPrivateAppointment, setSavedPrivateAppointment] = useState<{ id: string; scope: string; calendarDate: Date } | null>(null);
   const [privateBlock, setPrivateBlock] = useState<{ event: CalendarEvent; scope: string } | null>(null);
   const appointments = useMemo(() => [...sharedAppointments, ...(privateCalendar.data ?? [])], [sharedAppointments, privateCalendar.data]);
   const { handleEventDrop, handleEventResize } = useCalendarOperations(refreshAppointments);
@@ -97,6 +99,23 @@ export function CalendarView() {
   const radarAppointments = useMemo(() => [...visibleAppointments, ...requestEvents].map(event => ({ ...event, hasCollision: appointments.some(other => overlaps(event, other)) })), [visibleAppointments, appointments]);
   const currentAppointment = appointments.find(event => event.id === selectedAppointment?.id) ?? selectedAppointment;
 
+  const savedPrivate = savedPrivateAppointment?.scope === privateCalendar.scopeKey && savedPrivateAppointment.calendarDate === currentDate
+    ? savedPrivateAppointment : null;
+  const savedPrivateEvent = privateCalendar.data?.find(event => event.privateDetails?.id === savedPrivate?.id);
+  const handlePrivateAppointmentSaved = (saved?: { id: string; startsAt: string }) => {
+    void privateCalendar.refresh(!!saved);
+    if (!saved) {
+      setSavedPrivateAppointment(null);
+      return;
+    }
+    const sourceKey = `system:${privateCalendar.sourceId}`;
+    setHiddenSourceKeys(keys => keys.includes(sourceKey) ? keys.filter(key => key !== sourceKey) : keys);
+    const calendarDate = new Date(`${saved.startsAt.slice(0, 10)}T12:00:00`);
+    setSavedPrivateAppointment({ id: saved.id, scope: privateCalendar.scopeKey, calendarDate });
+    setCurrentDate(calendarDate);
+    setView("day");
+  };
+
   const handleToggleSourceVisibility = (source: CalendarSource) => {
     const key = `${source.scope}:${source.id}`;
     setHiddenSourceKeys((prev) =>
@@ -106,7 +125,6 @@ export function CalendarView() {
 
   // Deep-link support
   useEffect(() => {
-    const highlightId = searchParams.get("highlight");
     const dateParam = searchParams.get("date");
 
     if (dateParam) {
@@ -114,11 +132,15 @@ export function CalendarView() {
       if (!Number.isNaN(parsed.getTime())) setCurrentDate(parsed);
     }
 
-    if (!highlightId || highlightId.startsWith("private-") || handledHighlightRef.current === highlightId) return;
+  }, [searchParams]);
+
+  useEffect(() => {
+    const highlightId = searchParams.get("highlight") || searchParams.get("event");
+    if (!highlightId || highlightId.startsWith("private-") || handledHighlightRef.current === locationKey) return;
 
     const match = appointments.find((a) => a.id === highlightId);
     if (match) {
-      handledHighlightRef.current = highlightId;
+      handledHighlightRef.current = locationKey;
       setCurrentDate(new Date(match.date));
       setSelectedAppointment(match);
       setSidebarOpen(true);
@@ -143,13 +165,14 @@ export function CalendarView() {
         error = res.error;
       }
 
-      if (!active || error || !data) { handledHighlightRef.current = highlightId; return; }
+      if (!active) return;
+      if (error || !data) { handledHighlightRef.current = locationKey; return; }
 
       const startDate = new Date(data.start_time as string);
       const endDate = data.end_time ? new Date(data.end_time as string) : startDate;
       const allDay = data.all_day || data.is_all_day || false;
 
-      handledHighlightRef.current = highlightId;
+      handledHighlightRef.current = locationKey;
       setCurrentDate(startDate);
       setSelectedAppointment({
         id: isExt ? `external-${data.id}` : data.id,
@@ -169,7 +192,7 @@ export function CalendarView() {
     })();
 
     return () => { active = false; };
-  }, [appointments, searchParams, view]);
+  }, [appointments, locationKey, searchParams, view]);
 
   const isCalendarView = (v: string): v is "day" | "week" | "month" | "agenda" =>
     ["day", "week", "month", "agenda"].includes(v);
@@ -187,6 +210,7 @@ export function CalendarView() {
 
   const calendarHeader = (
     <CalendarHeader
+      privateSource={privateCalendar.source}
       collapsed={!isMobile && sidebarOpen}
       onCreateAppointment={() => setMobileSourcesOpen(false)}
       selectedDate={currentDate}
@@ -331,9 +355,13 @@ export function CalendarView() {
                 <div className="text-center py-8 text-muted-foreground">Termine werden geladen...</div>
               ) : isCalendarView(view) ? (
                 <div className="flex h-full min-h-0 flex-col">
+                  {savedPrivate && !savedPrivateEvent && privateCalendar.isSuccess && !privateCalendar.isFetching && (
+                    <p role="status" className="shrink-0 px-3 py-1 text-sm text-muted-foreground">Der Termin wurde gespeichert, konnte aber in dieser Tagesansicht noch nicht gefunden werden. <button type="button" className="underline" onClick={() => void privateCalendar.refetch()}>Erneut laden</button></p>
+                  )}
                   {privateCalendar.isError && <p role="status" className="px-3 py-1 text-sm text-muted-foreground">Private Zeitblöcke konnten nicht geladen werden. <button className="underline" onClick={() => void privateCalendar.refetch()}>Erneut versuchen</button></p>}
                   <ProperReactBigCalendar
                     events={radarAppointments}
+                    focusEventId={savedPrivateEvent?.id}
                     view={view}
                     date={currentDate}
                     onNavigate={setCurrentDate}
@@ -426,7 +454,7 @@ export function CalendarView() {
           end={privateSlot.end}
           appointment={privateSlot.event?.privateDetails}
           onClose={() => setPrivateSlot(null)}
-          onSaved={privateCalendar.refresh}
+          onSaved={handlePrivateAppointmentSaved}
         />
       )}
       {privateBlock?.scope === privateCalendar.scopeKey && (

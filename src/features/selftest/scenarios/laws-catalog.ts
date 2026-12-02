@@ -120,6 +120,7 @@ export const lawsCatalogScenario: TestScenario = {
           : null;
         return {
           ok: result?.ok === true,
+          skipped: result?.skipped,
           message: result?.ok === true
             ? result.skipped ?? "Anlage, Duplikat, URL-Prüfung, Revision, Archivierung und Wiederherstellung sind geprüft; die Daten wurden zurückgerollt."
             : result?.message ?? "Der Server-Selbsttest liefert kein Ergebnis.",
@@ -132,21 +133,43 @@ export const lawsCatalogScenario: TestScenario = {
       label: "Lesen bleibt auf das eigene Büro begrenzt",
       kind: "db",
       run: async ctx => {
+        // Direkte Tabellenabfragen filtert der Client-Guard auf das aktive Büro;
+        // ein fremder Mandantenfilter endete deshalb schon im Browser
+        // (TENANT_SCOPE_CONFLICT) und der Server wurde nie gefragt. Die
+        // Serverentscheidung zeigt nur der Lesepfad `laws_list`: eigene p_tenant
+        // liefert Zeilen, eine fremde wird mit 42501 abgewiesen.
+        const call = (supabase.rpc as unknown as (
+          fn: string,
+          args?: Record<string, unknown>,
+        ) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>).bind(supabase);
         const own = await supabase.from("laws").select("id,tenant_id").eq("tenant_id", ctx.tenantId);
-        const foreign = await supabase.from("laws").select("id,tenant_id").eq("tenant_id", crypto.randomUUID());
-        const ownScoped = !own.error && (own.data ?? []).every(row => row.tenant_id === ctx.tenantId);
-        const foreignEmpty = !foreign.error && (foreign.data ?? []).length === 0;
+        const ownList = await call("laws_list", {
+          p_tenant: ctx.tenantId, p_query: "", p_archived: "all", p_limit: 5, p_offset: 0,
+        });
+        const foreignList = await call("laws_list", {
+          p_tenant: crypto.randomUUID(), p_query: "", p_archived: "all", p_limit: 5, p_offset: 0,
+        });
+        const ownRows = (own.data ?? []).filter(row => row.tenant_id === ctx.tenantId);
+        const ownItems = (ownList.data as Array<{ items?: unknown }> | null)?.[0]?.items;
+        const ownScoped = !own.error && ownRows.length === (own.data ?? []).length;
+        const ownListed = !ownList.error && Array.isArray(ownItems);
+        const foreignDenied = foreignList.error?.code === "42501";
+        const ok = ownScoped && ownListed && foreignDenied;
         return {
-          ok: ownScoped && foreignEmpty,
-          message: ownScoped && foreignEmpty
-            ? "Der Katalog liefert nur Einträge des eigenen Büros; ein fremder Mandant bleibt leer."
+          ok,
+          message: ok
+            ? "Der Katalog liefert nur Einträge des eigenen Büros; ein fremder Mandant wird vom Server abgewiesen."
             : "Die Lesetrennung des Katalogs entspricht nicht der Mandantenprüfung.",
           details: {
             ownReadable: !own.error,
             ownScoped,
-            foreignEmpty,
+            ownListed,
+            foreignDenied,
             ownError: own.error?.code ?? null,
-            foreignError: foreign.error?.code ?? null,
+            foreignError: foreignList.error?.code ?? null,
+            // Die tatsächlichen Codes bleiben am Prüfpunkt sichtbar, damit ein
+            // Restfehler ohne neuen Lauf benannt werden kann.
+            errors: { own: own.error?.code ?? ownList.error?.code, foreign: foreignList.error?.code },
           },
         };
       },

@@ -3,16 +3,9 @@
 // Kann Supabase Management API aufrufen, falls MGMT_API_TOKEN gesetzt ist;
 // sonst macht der Selftest einen DB-Lebendcheck und markiert das Backup als "unverified".
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { requireServiceRole, forbiddenResponse } from "../_shared/security.ts";
+import { requireServiceRole, forbiddenResponse, withSafeHandler } from "../_shared/security.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
-
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-
+Deno.serve(withSafeHandler("selftest-backup-pointer", async (req) => {
   if (!requireServiceRole(req)) return forbiddenResponse("Service role required");
 
   const url = Deno.env.get("SUPABASE_URL")!;
@@ -80,6 +73,6 @@ Deno.serve(async (req) => {
   }
 
   return new Response(JSON.stringify({ status, details }), {
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json" },
   });
-});
+}));

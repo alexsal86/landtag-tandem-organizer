@@ -65,6 +65,11 @@ const createQuestionWithLaw = async (tenant, law, title, provision = null, date 
     'SELECT * FROM public.knowledge_qa_create_question_with_law($1,$2,$3,$4,$5,$6,$7)',
     [tenant, title, '', null, law.id, provision, date],
   ))[0];
+const manage = async (questionId, revision, action, target = null, targetRevision = null) =>
+  (await read(
+    "SELECT * FROM public.knowledge_qa_manage($1::uuid,$2::int,$3::text,NULL::text,NULL::text,$4::uuid,$5::int,NULL::text)",
+    [questionId, revision, action, target, targetRevision],
+  ))[0];
 const assignMany = async (law, ids, provision = null, date = null) => {
   const placeholders = ids.map((_, index) => `$${index + 2}`).join(',');
   return (await read(
@@ -159,8 +164,32 @@ try {
       metadata_note text,
       archive_reason text,
       archived_by uuid,
+      search_vector tsvector,
+      title_search_vector tsvector,
       CONSTRAINT knowledge_questions_tenant_id_id_key UNIQUE (tenant_id, id)
     );
+
+    -- Die Produktionsdatenbank pflegt diese Vektoren per Trigger. Der Test
+    -- bildet die Normalisierung ohne unaccent nach, damit die Suche der
+    -- Wissensliste dieselben Semantiken nutzt.
+    CREATE FUNCTION public.knowledge_qa_normalize(value text) RETURNS text
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE
+    AS $$ SELECT replace(replace(replace(lower(coalesce(value, '')), 'ae', 'ä'), 'oe', 'ö'), 'ue', 'ü') $$;
+
+    CREATE FUNCTION public.knowledge_qa_search_stub() RETURNS trigger LANGUAGE plpgsql
+    AS $$
+    BEGIN
+      NEW.search_vector := setweight(to_tsvector('german',
+        public.knowledge_qa_normalize(NEW.title) || ' ' || public.knowledge_qa_normalize(NEW.description)), 'A')
+        || setweight(to_tsvector('german', public.knowledge_qa_normalize(NEW.answer_text)), 'B');
+      NEW.title_search_vector := to_tsvector('german', public.knowledge_qa_normalize(NEW.title));
+      RETURN NEW;
+    END $$;
+
+    CREATE TRIGGER knowledge_qa_search_stub
+      BEFORE INSERT OR UPDATE OF title, description, answer_text
+      ON public.knowledge_questions
+      FOR EACH ROW EXECUTE FUNCTION public.knowledge_qa_search_stub();
 
     CREATE TABLE public.knowledge_question_events (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -173,6 +202,7 @@ try {
       snapshot jsonb NOT NULL,
       CONSTRAINT knowledge_question_events_question_id_revision_key UNIQUE (question_id, revision)
     );
+    GRANT SELECT ON public.knowledge_question_events TO authenticated;
 
     CREATE TABLE public.knowledge_question_tags (tenant_id uuid, question_id uuid, tag_id uuid);
     CREATE TABLE public.knowledge_tags (id uuid, tenant_id uuid, name text);
@@ -261,6 +291,59 @@ try {
       RETURN q;
     END $$;
 
+    -- Vorzustand des Pflege-RPCs vor der Lebenszyklus-Migration. Die Migration
+    -- ersetzt ihn; der Test prüft damit den echten Upgrade-Pfad.
+    CREATE FUNCTION public.knowledge_qa_refresh_tags(p_question uuid)
+    RETURNS void LANGUAGE sql AS $$ SELECT NULL::void $$;
+
+    CREATE FUNCTION public.knowledge_qa_manage(
+      p_question uuid, p_expected_revision integer, p_action text,
+      p_title text DEFAULT NULL, p_description text DEFAULT NULL,
+      p_target uuid DEFAULT NULL, p_target_revision integer DEFAULT NULL,
+      p_reason text DEFAULT NULL
+    ) RETURNS public.knowledge_questions
+    LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public', 'pg_temp'
+    AS $$
+    DECLARE q public.knowledge_questions; target public.knowledge_questions; office uuid; tag_count integer;
+    BEGIN
+      IF p_action IS NULL OR p_action NOT IN ('edit','archive','merge','restore') THEN RAISE EXCEPTION 'Ungültige Pflegeaktion' USING ERRCODE='22023'; END IF;
+      SELECT tenant_id INTO office FROM public.knowledge_questions WHERE id=p_question;
+      IF NOT FOUND OR NOT public.knowledge_qa_can_access(office,'knowledge.manage') THEN RAISE EXCEPTION 'Keine Pflegeberechtigung' USING ERRCODE='42501'; END IF;
+      IF p_action='merge' THEN PERFORM pg_advisory_xact_lock(hashtextextended('knowledge-tags:'||office::text,0)); END IF;
+      PERFORM 1 FROM public.knowledge_questions WHERE tenant_id=office AND (id=p_question OR (p_action='merge' AND id=p_target)) ORDER BY id FOR UPDATE;
+      SELECT * INTO q FROM public.knowledge_questions WHERE id=p_question AND tenant_id=office;
+      IF q.revision IS DISTINCT FROM p_expected_revision THEN RAISE EXCEPTION 'Die Frage wurde inzwischen geändert. Bitte neu laden.' USING ERRCODE='PT409'; END IF;
+      IF p_action='restore' THEN
+        IF q.archived_at IS NULL THEN RAISE EXCEPTION 'Die Frage ist nicht archiviert.' USING ERRCODE='22023'; END IF;
+        UPDATE public.knowledge_questions SET archived_at=NULL,archive_reason=NULL,archived_by=NULL,merged_into=NULL,revision=revision+1,
+         metadata_revision=metadata_revision+1,metadata_event='question_restored',metadata_note=NULL,updated_at=now(),updated_by=auth.uid() WHERE id=q.id RETURNING * INTO q;
+        RETURN q;
+      END IF;
+      IF q.archived_at IS NOT NULL THEN RAISE EXCEPTION 'Bitte die Frage zunächst wiederherstellen.' USING ERRCODE='22023'; END IF;
+      IF p_action='edit' THEN
+        IF p_title IS NULL OR length(btrim(p_title)) NOT BETWEEN 1 AND 300 OR p_description IS NULL OR length(p_description)>10000 THEN RAISE EXCEPTION 'Ungültiger Titel oder Beschreibung' USING ERRCODE='22023'; END IF;
+        IF q.title=btrim(p_title) AND q.description=p_description THEN RETURN q; END IF;
+        UPDATE public.knowledge_questions SET title=btrim(p_title),description=p_description,revision=revision+1,updated_at=now(),updated_by=auth.uid() WHERE id=q.id RETURNING * INTO q;
+      ELSE
+        IF p_action='merge' THEN
+          SELECT * INTO target FROM public.knowledge_questions WHERE id=p_target AND tenant_id=office;
+          IF NOT FOUND OR target.id=q.id OR target.archived_at IS NOT NULL OR target.merged_into IS NOT NULL THEN RAISE EXCEPTION 'Ungültige Zielfrage' USING ERRCODE='22023'; END IF;
+          IF target.revision IS DISTINCT FROM p_target_revision THEN RAISE EXCEPTION 'Die Zielfrage wurde inzwischen geändert. Bitte neu laden.' USING ERRCODE='PT409'; END IF;
+          SELECT count(DISTINCT tag_id) INTO tag_count FROM public.knowledge_question_tags WHERE question_id IN (q.id,target.id);
+          IF tag_count>5 THEN RAISE EXCEPTION 'Die Vereinigung enthält mehr als fünf Themen. Bitte Themen vorher reduzieren.' USING ERRCODE='22023'; END IF;
+          INSERT INTO public.knowledge_question_tags(tenant_id,question_id,tag_id) SELECT office,target.id,tag_id FROM public.knowledge_question_tags WHERE question_id=q.id ON CONFLICT DO NOTHING;
+          PERFORM public.knowledge_qa_refresh_tags(target.id);
+        ELSIF coalesce(p_reason,'completed') NOT IN ('completed','obsolete','duplicate','other') THEN
+          RAISE EXCEPTION 'Bitte einen gültigen Archivierungsgrund wählen.' USING ERRCODE='22023';
+        END IF;
+        UPDATE public.knowledge_questions SET archived_at=now(),archive_reason=CASE WHEN p_action='merge' THEN 'duplicate' ELSE coalesce(p_reason,'completed') END,
+         archived_by=auth.uid(),merged_into=CASE WHEN p_action='merge' THEN target.id END,revision=revision+1,
+         metadata_revision=metadata_revision+1,metadata_event=CASE WHEN p_action='merge' THEN 'question_merged' ELSE 'question_archived' END,
+         metadata_note=NULL,updated_at=now(),updated_by=auth.uid() WHERE id=q.id RETURNING * INTO q;
+      END IF;
+      RETURN q;
+    END $$;
+
     ALTER TABLE public.knowledge_questions ENABLE ROW LEVEL SECURITY;
     CREATE POLICY knowledge_questions_read ON public.knowledge_questions
       FOR SELECT TO authenticated USING (public.knowledge_qa_can_access(tenant_id));
@@ -288,6 +371,8 @@ try {
   await db.exec(await readFile(new URL('../supabase/migrations/20261202390000_law_detail.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261202400000_law_detail_actions.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261202410000_legislative_memory_selftest.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261202440000_knowledge_law_link_lifecycle.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261202450000_knowledge_qa_list_law_filter.sql', import.meta.url), 'utf8'));
 
   await actor(alice);
   const lawA = (await read(
@@ -690,9 +775,16 @@ try {
 
   const bulkFirst = await answer(await question(officeA, 'Bestehendes Wissen eins'));
   const bulkSecond = await answer(await question(officeA, 'Bestehendes Wissen zwei'));
-  const skippedOpen = await assignMany(lawA, [openQuestion.id], '§ 13', null);
-  assert.equal(skippedOpen.assigned.length, 0, 'Offene Fragen werden bei bestehendem Wissen nicht verknüpft');
-  assert.equal(skippedOpen.skipped.length, 1);
+  const assignedOpen = await assignMany(lawA, [openQuestion.id], '§ 13', null);
+  assert.equal(assignedOpen.assigned.length, 1, 'Offene aktive Fragen werden auch gesammelt verknüpft');
+  assert.equal(assignedOpen.skipped.length, 0);
+
+  const archivedSkip = await answer(await question(officeA, 'Archiviertes Wissen für Sammelzuordnung'));
+  let archivedSkipRow = await reloadQuestion(archivedSkip.id);
+  archivedSkipRow = await manage(archivedSkipRow.id, archivedSkipRow.revision, 'archive');
+  const skippedArchived = await assignMany(lawA, [archivedSkipRow.id], '§ 13', null);
+  assert.equal(skippedArchived.assigned.length, 0, 'Archivierte Fragen werden nicht verknüpft');
+  assert.equal(skippedArchived.skipped.length, 1);
 
   const assigned = await assignMany(
     lawA,
@@ -720,6 +812,174 @@ try {
     'Die Sammelzuordnung legt genau eine Zeile je Wissenseintrag an',
   );
 
+  // Offene aktive Fragen tragen Gesetzesbezüge und dürfen sie pflegen.
+  let openWithLink = await question(officeA, 'Offene Frage mit pflegbarem Gesetzesbezug');
+  let openLink = await createLink(openWithLink, lawA, '  § 30  ', '2026-03-01');
+  openWithLink = await reloadQuestion(openWithLink.id);
+  assert.equal(openLink.provision_reference, '§ 30');
+  assert.equal(openWithLink.answered_at, null);
+  assert.equal(openWithLink.answer_revision, 0, 'Zuordnung an offener Frage ändert die Antwortrevision nicht');
+  openLink = await updateLink(openLink, openWithLink, lawA, '§ 31', null);
+  openWithLink = await reloadQuestion(openWithLink.id);
+  assert.equal(openLink.provision_reference, '§ 31');
+  assert.equal(openWithLink.answer_revision, 0);
+  const openLawKnowledge = await lawKnowledgePage(officeA, lawA.id, 20, 0);
+  assert.ok(
+    openLawKnowledge.items.some(item => item.id === openWithLink.id),
+    'Offene Zuordnung erscheint in der Gesetzesakte',
+  );
+  await removeLink(openLink, openWithLink);
+  openWithLink = await reloadQuestion(openWithLink.id);
+  assert.equal((await read('SELECT * FROM public.knowledge_law_links WHERE id=$1', [openLink.id])).length, 0);
+  assert.equal(openWithLink.answer_revision, 0);
+
+  // Archivierung sperrt neue Bezüge, erhält aber vorhandene.
+  let archivable = await answer(await question(officeA, 'Frage für Archiv-Lebenszyklus'));
+  archivable = await reloadQuestion(archivable.id);
+  const archiveLink = await createLink(archivable, lawA, '§ 32');
+  archivable = await reloadQuestion(archivable.id);
+  const archivedQuestion = await manage(archivable.id, archivable.revision, 'archive');
+  await rejectsWith(
+    read('SELECT * FROM public.knowledge_law_link_create($1,$2,$3,$4)', [archivable.id, lawA.id, archivedQuestion.revision, '§ 33']),
+    '22023', 'Archivierte Frage nimmt keine neuen Bezüge an',
+  );
+  const restoredArchived = await manage(archivable.id, archivedQuestion.revision, 'restore');
+  assert.equal((await read('SELECT * FROM public.knowledge_law_links WHERE id=$1', [archiveLink.id])).length, 1, 'Archivierung und Wiederherstellung erhalten die Zuordnung');
+  assert.equal(restoredArchived.answer_revision, archivable.answer_revision);
+
+  // Zusammenführen: übernehmen, deduplizieren, Herkunft erhalten.
+  const mergeSourceBase = await answer(await question(officeA, 'Merge-Quelle mit Bezügen'));
+  const mergeTargetBase = await answer(await question(officeA, 'Merge-Ziel mit Bezügen'));
+  await createLink(mergeTargetBase, lawA, '§ 40');
+  let mergeSource = await reloadQuestion(mergeSourceBase.id);
+  let mergeTarget = await reloadQuestion(mergeTargetBase.id);
+  await createLink(mergeSource, lawA, '§ 40');
+  mergeSource = await reloadQuestion(mergeSource.id);
+  const uniqueSourceLink = await createLink(mergeSource, lawA, '§ 41');
+  mergeSource = await reloadQuestion(mergeSource.id);
+  const sourceAnswerRevision = mergeSource.answer_revision;
+  const targetAnswerRevision = mergeTarget.answer_revision;
+  const mergedQuestion = await manage(mergeSource.id, mergeSource.revision, 'merge', mergeTarget.id, mergeTarget.revision);
+  mergeTarget = await reloadQuestion(mergeTarget.id);
+  assert.equal(mergedQuestion.merged_into, mergeTarget.id);
+  assert.ok(mergedQuestion.archived_at);
+  const targetShared = await read("SELECT * FROM public.knowledge_law_links WHERE question_id=$1 AND provision_reference='§ 40'", [mergeTarget.id]);
+  const targetUnique = await read("SELECT * FROM public.knowledge_law_links WHERE question_id=$1 AND provision_reference='§ 41'", [mergeTarget.id]);
+  assert.equal(targetShared.length, 1, 'Identische Zuordnung wird dedupliziert');
+  assert.equal(targetUnique.length, 1, 'Eigene Zuordnung der Quelle wird übernommen');
+  const retainedSourceLinks = await read('SELECT * FROM public.knowledge_law_links WHERE question_id=$1 ORDER BY created_at,id', [mergeSource.id]);
+  assert.equal(retainedSourceLinks.length, 2, 'Historische Zuordnungen der Quelle bleiben erhalten');
+  assert.ok(retainedSourceLinks.every(link => link.superseded_at));
+  assert.equal(
+    retainedSourceLinks.find(link => link.provision_reference === '§ 41').superseded_by_link_id,
+    targetUnique[0].id,
+  );
+  assert.equal(targetUnique[0].transferred_from_link_id, uniqueSourceLink.id);
+  assert.ok(mergeTarget.revision > targetAnswerRevision);
+  assert.equal(mergeTarget.answer_revision, targetAnswerRevision, 'Zusammenführen ändert die Antwortrevision der Zielfrage nicht');
+  assert.equal(mergedQuestion.answer_revision, sourceAnswerRevision, 'Zusammenführen ändert die Antwortrevision der Quellfrage nicht');
+  await rejectsWith(
+    read('SELECT * FROM public.knowledge_law_link_update($1,$2,$3,$4,$5)', [uniqueSourceLink.id, mergedQuestion.revision, lawA.id, '§ 49', null]),
+    '22023', 'Übernommene Quellzuordnung ist unveränderlich',
+  );
+  await owner();
+  const mergeEvents = await read("SELECT event_type,snapshot FROM public.knowledge_question_events WHERE question_id=$1 AND event_type='question_merged'", [mergeSource.id]);
+  assert.ok(mergeEvents.length >= 1);
+  assert.ok(
+    mergeEvents[0].snapshot.law_links.some(link => link.provision_reference === '§ 41' && link.superseded_at !== null),
+    'Der Verlauf der Quelle dokumentiert die übernommenen Bezüge',
+  );
+  assert.equal(
+    (await read("SELECT * FROM public.knowledge_question_events WHERE question_id=$1 AND event_type='law_links_transferred'", [mergeTarget.id])).length,
+    1,
+  );
+  await actor(alice);
+  const mergeDetail = await lawKnowledgePage(officeA, lawA.id, 20, 0);
+  assert.ok(mergeDetail.items.every(item => item.id !== mergeSource.id), 'Zusammengeführte Quelle zählt nicht mehr als aktive Zuordnung');
+
+  // Wiederherstellen entfernt nur unveränderte, selbst erzeugte Kopien.
+  const restoredMerge = await manage(mergeSource.id, mergedQuestion.revision, 'restore');
+  mergeTarget = await reloadQuestion(mergeTarget.id);
+  assert.equal(restoredMerge.archived_at, null);
+  assert.equal(restoredMerge.merged_into, null);
+  assert.equal(
+    (await read("SELECT count(*)::int AS n FROM public.knowledge_law_links WHERE question_id=$1 AND provision_reference='§ 41'", [mergeTarget.id]))[0].n,
+    0,
+    'Unveränderte Kopie wird beim Wiederherstellen entfernt',
+  );
+  assert.equal(
+    (await read("SELECT count(*)::int AS n FROM public.knowledge_law_links WHERE question_id=$1 AND provision_reference='§ 40'", [mergeTarget.id]))[0].n,
+    1,
+    'Bestehende Zielzuordnung bleibt erhalten',
+  );
+  const restoredSourceLinks = await read('SELECT * FROM public.knowledge_law_links WHERE question_id=$1', [mergeSource.id]);
+  assert.equal(restoredSourceLinks.length, 2);
+  assert.ok(restoredSourceLinks.every(link => link.superseded_at === null));
+  assert.equal(mergeTarget.answer_revision, targetAnswerRevision);
+
+  // Eine nach dem Zusammenführen bearbeitete Kopie bleibt erhalten.
+  const editedSourceBase = await answer(await question(officeA, 'Merge-Quelle mit bearbeiteter Kopie'));
+  const editedTargetBase = await answer(await question(officeA, 'Merge-Ziel mit bearbeiteter Kopie'));
+  let editedSource = await reloadQuestion(editedSourceBase.id);
+  let editedTarget = await reloadQuestion(editedTargetBase.id);
+  await createLink(editedSource, lawA, '§ 42');
+  editedSource = await reloadQuestion(editedSource.id);
+  const editedMerge = await manage(editedSource.id, editedSource.revision, 'merge', editedTarget.id, editedTarget.revision);
+  editedTarget = await reloadQuestion(editedTarget.id);
+  const editedCopy = (await read("SELECT * FROM public.knowledge_law_links WHERE question_id=$1 AND provision_reference='§ 42'", [editedTarget.id]))[0];
+  await updateLink(editedCopy, editedTarget, lawA, '§ 43', null);
+  editedTarget = await reloadQuestion(editedTarget.id);
+  await manage(editedSource.id, editedMerge.revision, 'restore');
+  assert.equal(
+    (await read("SELECT count(*)::int AS n FROM public.knowledge_law_links WHERE question_id=$1 AND provision_reference='§ 43'", [editedTarget.id]))[0].n,
+    1,
+    'Bearbeitete Kopie bleibt auf der Zielfrage erhalten',
+  );
+  assert.equal(
+    (await read("SELECT count(*)::int AS n FROM public.knowledge_law_links WHERE question_id=$1 AND provision_reference='§ 42' AND superseded_at IS NULL", [editedSource.id]))[0].n,
+    1,
+    'Quellzuordnung wird wieder aktiv',
+  );
+
+  // Das Zuordnungslimit wird atomar durchgesetzt.
+  const limitTarget = await answer(await question(officeA, 'Limit-Ziel'));
+  await owner();
+  await read(
+    "INSERT INTO public.knowledge_law_links(tenant_id,law_id,question_id,provision_reference,created_by) SELECT $1,$2,$3,'§ L'||g,$4 FROM generate_series(1,99) g",
+    [officeA, lawA.id, limitTarget.id, alice],
+  );
+  await actor(alice);
+  let limitTargetRow = await reloadQuestion(limitTarget.id);
+  const hundredth = await createLink(limitTargetRow, lawA, '§ L100');
+  assert.ok(hundredth.id);
+  await owner();
+  await rejectsWith(
+    read("INSERT INTO public.knowledge_law_links(tenant_id,law_id,question_id,provision_reference,created_by) VALUES($1,$2,$3,'§ L101',$4)", [officeA, lawA.id, limitTarget.id, alice]),
+    '22023', 'Einhunderterste Zuordnung wird abgewiesen',
+  );
+  await actor(alice);
+  const limitSource = await answer(await question(officeA, 'Limit-Quelle'));
+  let limitSourceRow = await reloadQuestion(limitSource.id);
+  await createLink(limitSourceRow, lawA, '§ S1');
+  limitSourceRow = await reloadQuestion(limitSourceRow.id);
+  await createLink(limitSourceRow, lawA, '§ S2');
+  limitSourceRow = await reloadQuestion(limitSourceRow.id);
+  limitTargetRow = await reloadQuestion(limitTarget.id);
+  await rejectsWith(
+    manage(limitSourceRow.id, limitSourceRow.revision, 'merge', limitTargetRow.id, limitTargetRow.revision),
+    '22023', 'Zusammenführen über dem Zuordnungslimit',
+  );
+  const limitSourceAfter = await reloadQuestion(limitSource.id);
+  assert.equal(limitSourceAfter.archived_at, null, 'Abgebrochenes Zusammenführen lässt die Quelle aktiv');
+  assert.equal(
+    (await read('SELECT count(*)::int AS n FROM public.knowledge_law_links WHERE question_id=$1 AND superseded_at IS NOT NULL', [limitSource.id]))[0].n,
+    0,
+  );
+  assert.equal(
+    (await read('SELECT count(*)::int AS n FROM public.knowledge_law_links WHERE question_id=$1', [limitTarget.id]))[0].n,
+    100,
+  );
+
   const before = (await read('SELECT count(*)::int AS n FROM public.knowledge_law_links WHERE tenant_id=$1', [officeA]))[0].n;
   const selftest = (await read('SELECT public.knowledge_law_links_selftest($1) AS result', [officeA]))[0].result;
   assert.equal(selftest.ok, true, JSON.stringify(selftest));
@@ -732,6 +992,13 @@ try {
   assert.equal(detailSelftest.mode, 'rollback');
   assert.equal(detailSelftest.checks.atomic_question_created, true);
   assert.equal(detailSelftest.checks.bulk_duplicate_skipped, true);
+  const lifecycleSelftest = (await read('SELECT public.knowledge_law_links_lifecycle_selftest($1) AS result', [officeA]))[0].result;
+  assert.equal(lifecycleSelftest.ok, true, JSON.stringify(lifecycleSelftest));
+  assert.equal(lifecycleSelftest.mode, 'rollback');
+  assert.equal(lifecycleSelftest.checks.open_link_created, true);
+  assert.equal(lifecycleSelftest.checks.merge_dedup, true);
+  assert.equal(lifecycleSelftest.checks.restore_created_copy_removed, true);
+  assert.equal(lifecycleSelftest.checks.archive_blocks_new_links, true);
   const integrationSelftest = (await read('SELECT public.legislative_memory_selftest($1) AS result', [officeA]))[0].result;
   assert.equal(integrationSelftest.ok, true, JSON.stringify(integrationSelftest));
   assert.equal(integrationSelftest.mode, 'rollback');
@@ -752,6 +1019,12 @@ try {
   const claraSelftest = (await read('SELECT public.knowledge_law_links_selftest($1) AS result', [officeA]))[0].result;
   assert.equal(claraSelftest.ok, true, JSON.stringify(claraSelftest));
   assert.ok(claraSelftest.skipped || claraSelftest.checks.duplicate_null_blocked === true, 'Schreibberechtigung ohne Pflegerecht nutzt ein vorhandenes Gesetz');
+  const claralifecycleSelftest = (await read('SELECT public.knowledge_law_links_lifecycle_selftest($1) AS result', [officeA]))[0].result;
+  assert.equal(claralifecycleSelftest.ok, true, JSON.stringify(claralifecycleSelftest));
+  assert.ok(
+    claralifecycleSelftest.skipped || claralifecycleSelftest.checks.open_link_created === true,
+    'Lebenszyklus prüft ohne Pflegerecht mindestens offene Zuordnungen',
+  );
 
   await actor(bob);
   const bobSelftest = (await read('SELECT public.knowledge_law_links_selftest($1) AS result', [officeB]))[0].result;
@@ -779,7 +1052,194 @@ try {
   );
   await actor(alice);
 
-  console.log('Knowledge-law links passed: tenant-safe FKs, missing-write denial, atomic question/law creation, duplicate-safe bulk assignment, RLS-safe read lists and aggregates, revisions, audit snapshots and rollback selftest.');
+  // --- Wissensliste mit Gesetzesfilter --------------------------------------
+  await actor(alice);
+  const filterLaw = (await read(
+    'SELECT * FROM public.laws_create($1,$2,$3,$4)',
+    [officeA, 'Filtergesetz', 'FGT-FILTER', 'land'],
+  ))[0];
+  await owner();
+  const filterContent = (await read(
+    "INSERT INTO public.knowledge_questions(tenant_id,title,description,created_by,updated_by,answer_text,answer_short,answered_by,answered_at) VALUES($1,'Inhaltstreffer','',$2,$2,'Die Marke FGT-FILTER steht im eigentlichen Wissensinhalt.','Kurz',$2,now()) RETURNING id",
+    [officeA, alice],
+  ))[0].id;
+  const filterLawOnly = (await read(
+    "INSERT INTO public.knowledge_questions(tenant_id,title,description,created_by,updated_by,answer_text,answer_short,answered_by,answered_at) VALUES($1,'Normtreffer','',$2,$2,'Erstattung nach dem Filtergesetz.','Kurz',$2,now()) RETURNING id",
+    [officeA, alice],
+  ))[0].id;
+  const filterOpen = (await read(
+    "INSERT INTO public.knowledge_questions(tenant_id,title,description,created_by,updated_by) VALUES($1,'Offene Filterfrage','',$2,$2) RETURNING id",
+    [officeA, alice],
+  ))[0].id;
+  await read(
+    'INSERT INTO public.knowledge_law_links(tenant_id,law_id,question_id,provision_reference,created_by) VALUES($1,$2,$3,$4,$5)',
+    [officeA, filterLaw.id, filterContent, null, alice],
+  );
+  // Zwei Normen derselben Frage dürfen keinen doppelten Listeneintrag erzeugen.
+  await read(
+    'INSERT INTO public.knowledge_law_links(tenant_id,law_id,question_id,provision_reference,created_by) VALUES($1,$2,$3,$4,$5)',
+    [officeA, filterLaw.id, filterContent, '§ 5', alice],
+  );
+  await read(
+    'INSERT INTO public.knowledge_law_links(tenant_id,law_id,question_id,provision_reference,created_by) VALUES($1,$2,$3,$4,$5)',
+    [officeA, filterLaw.id, filterLawOnly, '§ 77 Abs. 4', alice],
+  );
+  await read(
+    'INSERT INTO public.knowledge_law_links(tenant_id,law_id,question_id,provision_reference,created_by) VALUES($1,$2,$3,$4,$5)',
+    [officeA, filterLaw.id, filterOpen, null, alice],
+  );
+
+  await actor(alice);
+  let filterPage = (await read(
+    "SELECT * FROM public.knowledge_qa_list($1,'','answers',20,NULL,'','','updated','','',$2)",
+    [officeA, filterLaw.id],
+  ))[0];
+  assert.equal(Number(filterPage.total_count), 2, 'Gesetzesfilter zählt nur verknüpfte Antworten');
+  assert.equal(filterPage.items.length, 2);
+  assert.equal(
+    filterPage.items.filter(item => item.id === filterContent).length,
+    1,
+    'Mehrere Normen erzeugen keinen doppelten Eintrag',
+  );
+
+  const filterCounts = (await read(
+    'SELECT * FROM public.knowledge_qa_counts($1,$2)', [officeA, filterLaw.id],
+  ))[0];
+  assert.equal(Number(filterCounts.answers), 2, 'Kennzahlen folgen dem Gesetzesfilter');
+  assert.equal(Number(filterCounts.open), 1, 'Offene Kennzahl folgt dem Gesetzesfilter');
+
+  filterPage = (await read(
+    "SELECT * FROM public.knowledge_qa_list($1,'FGT-FILTER','answers',20,NULL,'','','updated','','',$2)",
+    [officeA, filterLaw.id],
+  ))[0];
+  assert.equal(Number(filterPage.total_count), 2, 'Abkürzung des Gesetzes wird durchsucht');
+  assert.equal(filterPage.items[0].id, filterContent, 'Inhaltstreffer steht vor reinem Gesetzestreffer');
+
+  filterPage = (await read(
+    "SELECT * FROM public.knowledge_qa_list($1,'Filtergesetz','answers',20,NULL,'','','updated','','',$2)",
+    [officeA, filterLaw.id],
+  ))[0];
+  assert.equal(Number(filterPage.total_count), 2, 'Gesetzestitel wird durchsucht');
+
+  filterPage = (await read(
+    "SELECT * FROM public.knowledge_qa_list($1,'§ 77','answers',20,NULL,'','','updated','','',$2)",
+    [officeA, filterLaw.id],
+  ))[0];
+  assert.equal(Number(filterPage.total_count), 1, 'Paragraphenreferenz wird durchsucht');
+  assert.equal(filterPage.items[0].id, filterLawOnly);
+
+  filterPage = (await read(
+    "SELECT * FROM public.knowledge_qa_list($1,'Wissensinhalt','answers',20,NULL,'','','updated','','',$2)",
+    [officeA, filterLaw.id],
+  ))[0];
+  assert.equal(filterPage.items[0].id, filterContent, 'Antworttext wird durchsucht');
+
+  filterPage = (await read(
+    "SELECT * FROM public.knowledge_qa_list($1,'','answers',20,NULL,'unverified','','updated','','',$2)",
+    [officeA, filterLaw.id],
+  ))[0];
+  assert.equal(Number(filterPage.total_count), 2, 'Statusfilter bleibt mit Gesetzesfilter kombinierbar');
+  assert.deepEqual(
+    new Set(filterPage.items.map(item => item.id)),
+    new Set([filterContent, filterLawOnly]),
+  );
+
+  filterPage = (await read(
+    "SELECT * FROM public.knowledge_qa_list($1,'','answers',20,NULL,'','unassigned','updated','','',$2)",
+    [officeA, filterLaw.id],
+  ))[0];
+  assert.equal(Number(filterPage.total_count), 2, 'Zuständigkeitsfilter bleibt mit Gesetzesfilter kombinierbar');
+
+  filterPage = (await read(
+    "SELECT * FROM public.knowledge_qa_list($1,'','open',20,NULL,'','','updated','','',$2)",
+    [officeA, filterLaw.id],
+  ))[0];
+  assert.equal(Number(filterPage.total_count), 1, 'Offene Ansicht bleibt mit Gesetzesfilter kombinierbar');
+  assert.equal(filterPage.items[0].id, filterOpen);
+
+  const firstFilterPage = (await read(
+    "SELECT * FROM public.knowledge_qa_list($1,'','answers',1,NULL,'','','updated','','',$2)",
+    [officeA, filterLaw.id],
+  ))[0];
+  assert.equal(Number(firstFilterPage.total_count), 2, 'Gesamtzahl bleibt seitenunabhängig');
+  assert.equal(firstFilterPage.items.length, 1);
+  assert.ok(firstFilterPage.next_cursor, 'Cursor wird mit Gesetzesfilter geliefert');
+  const secondFilterPage = (await read(
+    "SELECT * FROM public.knowledge_qa_list($1,'','answers',1,$3,'','','updated','','',$2)",
+    [officeA, filterLaw.id, firstFilterPage.next_cursor],
+  ))[0];
+  assert.equal(secondFilterPage.items.length, 1);
+  assert.notEqual(secondFilterPage.items[0].id, firstFilterPage.items[0].id, 'Cursor liefert die Folgeseite');
+
+  await actor(bob);
+  const foreignFilterLaw = (await read(
+    'SELECT * FROM public.laws_create($1,$2,$3,$4)',
+    [officeB, 'Fremdes Filtergesetz', 'FGT-B', 'land'],
+  ))[0];
+  await actor(alice);
+  await rejectsWith(
+    read("SELECT * FROM public.knowledge_qa_list($1,'','answers',1,NULL,'','','updated','','',$2)", [officeA, foreignFilterLaw.id]),
+    '42501', 'Gesetz eines anderen Büros',
+  );
+
+  // Eine privat markierte Frage mit Gesetzesbezug darf weder in der Liste noch
+  // in den Kennzahlen auftauchen; die RLS der Wissensfragen bleibt maßgeblich.
+  await owner();
+  const privateFilterQuestion = (await read(
+    "INSERT INTO public.knowledge_questions(tenant_id,title,description,created_by,updated_by,answer_text,answered_by,answered_at) VALUES($1,'[PRIVATE] Geheime Filterfrage','',$2,$2,'Geheimer Inhalt.',$2,now()) RETURNING id",
+    [officeA, alice],
+  ))[0].id;
+  await read(
+    'INSERT INTO public.knowledge_law_links(tenant_id,law_id,question_id,provision_reference,created_by) VALUES($1,$2,$3,$4,$5)',
+    [officeA, filterLaw.id, privateFilterQuestion, null, alice],
+  );
+  await actor(clara);
+  filterPage = (await read(
+    "SELECT * FROM public.knowledge_qa_list($1,'','answers',20,NULL,'','','updated','','',$2)",
+    [officeA, filterLaw.id],
+  ))[0];
+  assert.equal(Number(filterPage.total_count), 2, 'Private Fragen bleiben außerhalb der Liste');
+  assert.ok(filterPage.items.every(item => item.id !== privateFilterQuestion));
+  const claraCounts = (await read(
+    'SELECT * FROM public.knowledge_qa_counts($1,$2)', [officeA, filterLaw.id],
+  ))[0];
+  assert.equal(Number(claraCounts.answers), 2, 'Kennzahlen verraten keine privaten Fragen');
+  await actor(alice);
+
+  // Genau eine Signatur je Listen-RPC; der optionale Gesetzesfilter bleibt
+  // für bestehende Aufrufe ohne p_law rückwärtskompatibel.
+  const listDefinitions = await read(
+    "SELECT proname, count(*)::integer AS signatures FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname IN ('knowledge_qa_list','knowledge_qa_counts','knowledge_qa_topic_counts') GROUP BY proname ORDER BY proname",
+  );
+  assert.deepEqual(
+    listDefinitions.map(row => [row.proname, Number(row.signatures)]),
+    [
+      ['knowledge_qa_counts', 1],
+      ['knowledge_qa_list', 1],
+      ['knowledge_qa_topic_counts', 1],
+    ],
+    'Keine mehrdeutigen RPC-Überladungen',
+  );
+  assert.ok(
+    (await read('SELECT * FROM public.knowledge_qa_list($1)', [officeA]))[0],
+    'Bestehender Aufruf ohne p_law bleibt gültig',
+  );
+  assert.ok(
+    (await read('SELECT * FROM public.knowledge_qa_counts($1)', [officeA]))[0],
+    'Kennzahlen ohne p_law bleiben gültig',
+  );
+
+  const lawFilterSelftest = (await read(
+    'SELECT public.knowledge_qa_law_filter_selftest($1) AS result', [officeA],
+  ))[0].result;
+  assert.equal(
+    lawFilterSelftest.ok,
+    true,
+    `Gesetzesfilter-Selbsttest: ${JSON.stringify(lawFilterSelftest)}`,
+  );
+  assert.equal(lawFilterSelftest.mode, 'rollback');
+
+  console.log('Knowledge-law links passed: tenant-safe FKs, open-question links, atomic question/law creation, duplicate-safe bulk assignment, merge transfer with dedupe and retained source history, restore without knowledge loss, atomic 100-link limit, RLS-safe reads, revisions, audit snapshots, rollback selftests and the law-filtered knowledge list without duplicate entries, leaks or pagination drift.');
 } catch (error) {
   console.error(error.message, error.code ?? '', error.query ?? '', error.stack);
   process.exitCode = 1;

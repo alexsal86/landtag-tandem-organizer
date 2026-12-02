@@ -27,7 +27,7 @@ export type CalendarSource = {
   id: string;
   name: string;
   color: string;
-  scope: "internal" | "external";
+  scope: "internal" | "external" | "system";
   subtitle: string;
 };
 
@@ -72,6 +72,7 @@ async function fetchCalendarSources(tenantId: string): Promise<CalendarSource[]>
 
 interface CalendarSidebarSourcesProps {
   collapsed?: boolean;
+  privateSource?: CalendarSource;
   onColorsUpdated?: () => void;
   hiddenSourceKeys?: string[];
   onToggleVisibility?: (source: CalendarSource) => void;
@@ -79,6 +80,7 @@ interface CalendarSidebarSourcesProps {
 
 export function CalendarSidebarSources({
   collapsed = false,
+  privateSource,
   onColorsUpdated,
   hiddenSourceKeys = [],
   onToggleVisibility,
@@ -90,15 +92,16 @@ export function CalendarSidebarSources({
   const [colorFeedbackKey, setColorFeedbackKey] = useState<string | null>(null);
   const { message: colorFeedback, show: showColorFeedback } = useInlineActionFeedback();
 
-  const { data: calendarSources = [], isLoading } = useQuery({
+  const { data: storedSources = [], isLoading } = useQuery({
     queryKey: ["calendar-sidebar-sources", currentTenant?.id],
     queryFn: () => fetchCalendarSources(currentTenant!.id),
     enabled: Boolean(currentTenant?.id),
     staleTime: 60 * 1000,
   });
 
+  const calendarSources = useMemo(() => privateSource ? [...storedSources, privateSource] : storedSources, [storedSources, privateSource]);
   const groupedSources = useMemo(() => ({
-    internal: calendarSources.filter((calendar) => calendar.scope === "internal"),
+    internal: calendarSources.filter((calendar) => calendar.scope !== "external"),
     external: calendarSources.filter((calendar) => calendar.scope === "external"),
   }), [calendarSources]);
 
@@ -112,6 +115,7 @@ export function CalendarSidebarSources({
   };
 
   const updateColor = async (calendar: CalendarSource, color: string) => {
+    if (calendar.scope === "system") return;
     const savingKey = `${calendar.scope}-${calendar.id}`;
     setSavingIds((prev) => new Set(prev).add(savingKey));
 
@@ -186,7 +190,7 @@ export function CalendarSidebarSources({
                   <p className="truncate text-sm font-medium text-foreground">{calendar.name}</p>
                   <p className="truncate text-[11px] text-muted-foreground">{calendar.subtitle}</p>
                 </div>
-                <label
+                {calendar.scope !== "system" && <label
                   className={cn(
                     "relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border bg-muted/40 text-muted-foreground transition hover:bg-muted",
                     isSaving && "cursor-wait opacity-60",
@@ -202,7 +206,7 @@ export function CalendarSidebarSources({
                     onChange={(event) => void updateColor(calendar, event.target.value)}
                     aria-label={`Farbe für ${calendar.name} ändern`}
                   />
-                </label>
+                </label>}
                 <InlineActionFeedback message={colorFeedbackKey === `${calendar.scope}-${calendar.id}` ? colorFeedback : null} />
               </div>
             );

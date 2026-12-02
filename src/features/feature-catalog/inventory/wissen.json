@@ -108,7 +108,9 @@
       "unitTests": [
         "src/features/knowledge/logic.test.ts"
       ],
-      "dependsOn": ["knowledge.ask"]
+      "dependsOn": [
+        "knowledge.ask"
+      ]
     },
     {
       "id": "knowledge.short-answer",
@@ -153,7 +155,9 @@
       "unitTests": [
         "src/features/knowledge/logic.test.ts"
       ],
-      "dependsOn": ["knowledge.answer"]
+      "dependsOn": [
+        "knowledge.answer"
+      ]
     },
     {
       "id": "knowledge.review",
@@ -203,7 +207,10 @@
       "docs": [
         "docs/knowledge-validity.md"
       ],
-      "dependsOn": ["knowledge.answer", "tasks.create"]
+      "dependsOn": [
+        "knowledge.answer",
+        "tasks.create"
+      ]
     },
     {
       "id": "knowledge.validity",
@@ -242,7 +249,9 @@
       "docs": [
         "docs/knowledge-validity.md"
       ],
-      "dependsOn": ["knowledge.answer"]
+      "dependsOn": [
+        "knowledge.answer"
+      ]
     },
     {
       "id": "knowledge.tags",
@@ -291,7 +300,10 @@
         "src/features/knowledge/logic.test.ts",
         "src/features/topics/moduleRules.test.ts"
       ],
-      "dependsOn": ["knowledge.answer", "topics.manage"]
+      "dependsOn": [
+        "knowledge.answer",
+        "topics.manage"
+      ]
     },
     {
       "id": "knowledge.sources",
@@ -323,7 +335,9 @@
         "bueroleitung",
         "mitarbeiter"
       ],
-      "dependsOn": ["knowledge.answer"]
+      "dependsOn": [
+        "knowledge.answer"
+      ]
     },
     {
       "id": "knowledge.attachments",
@@ -354,7 +368,9 @@
         "bueroleitung",
         "mitarbeiter"
       ],
-      "dependsOn": ["knowledge.ask"]
+      "dependsOn": [
+        "knowledge.ask"
+      ]
     },
     {
       "id": "knowledge.comments-follow",
@@ -387,7 +403,9 @@
         "bueroleitung",
         "mitarbeiter"
       ],
-      "dependsOn": ["knowledge.ask"],
+      "dependsOn": [
+        "knowledge.ask"
+      ],
       "scenarios": [
         "knowledge-lifecycle"
       ],
@@ -399,7 +417,7 @@
       "id": "knowledge.search",
       "subarea": "Suchen",
       "name": "Wissenssuche",
-      "description": "Durchsucht Fragen, Kurzantworten und Langantworten mit gepflegtem Suchindex und liefert Trefferzahlen.",
+      "description": "Durchsucht Fragen, Kurzantworten und Langantworten mit gepflegtem Suchindex und liefert Trefferzahlen. Optional filtert die Liste über ein verknüpftes Gesetz; der Wert steht teilbar als ?gesetz= in der URL und bleibt mit Themen, Wissensstatus und Zuständigkeit kombinierbar. Die Suche berücksichtigt auch Gesetzestitel, Abkürzungen und Paragraphenreferenzen; Treffer im eigentlichen Wissensinhalt stehen vor reinen Gesetzestreffern. Jeder Eintrag erscheint auch bei mehreren Normen nur einmal.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -407,16 +425,29 @@
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
         "src/features/knowledge/components/KnowledgeQuestionRow.tsx",
-        "src/features/knowledge/hooks/useKnowledgeQuestions.ts"
+        "src/features/knowledge/hooks/useKnowledgeQuestions.ts",
+        "supabase/migrations/20261202450000_knowledge_qa_list_law_filter.sql",
+        "src/features/knowledge/components/KnowledgeWorkspace.tsx",
+        "src/features/knowledge/components/KnowledgeLawFilter.tsx",
+        "src/features/knowledge/logic.ts",
+        "src/features/knowledge/types.ts",
+        "src/features/selftest/scenarios/laws-links.ts",
+        "src/features/knowledge/laws/hooks.ts"
       ],
       "rpcs": [
         "knowledge_qa_update_search",
         "search_knowledge_questions",
-        "knowledge_qa_counts"
+        "knowledge_qa_counts",
+        "knowledge_qa_list",
+        "knowledge_qa_topic_counts",
+        "knowledge_qa_law_filter_selftest"
       ],
       "tables": [
         "knowledge_questions",
-        "knowledge_question_summaries"
+        "knowledge_question_summaries",
+        "laws",
+        "knowledge_law_links",
+        "topics"
       ],
       "roles": [
         "abgeordneter",
@@ -424,13 +455,28 @@
         "mitarbeiter"
       ],
       "scenarios": [
-        "knowledge-lifecycle"
+        "knowledge-lifecycle",
+        "laws-links"
       ],
       "e2eTests": [
         "e2e/knowledge.spec.ts",
         "e2e/knowledge-workspace.spec.ts"
       ],
-      "dependsOn": ["knowledge.ask"]
+      "dependsOn": [
+        "knowledge.ask"
+      ],
+      "unitTests": [
+        "src/features/knowledge/logic.test.ts",
+        "src/features/knowledge/hooks/useKnowledgeQuestions.test.tsx",
+        "src/features/knowledge/components/KnowledgeLawFilter.test.tsx"
+      ],
+      "docs": [
+        "docs/legislative-memory.md"
+      ],
+      "limitations": [
+        "Ein Gesetzesfilter zeigt nur Einträge, deren Gesetzesbezug für die Person sichtbar ist; private Fragen bleiben auch in den Kennzahlen verborgen.",
+        "Der unscharfe Titelfallback wird im separaten PGlite-Datenbanktest geprüft; der Server-Selbsttest deckt die reguläre Suche ab."
+      ]
     },
     {
       "id": "knowledge.versions",
@@ -461,7 +507,9 @@
         "bueroleitung",
         "mitarbeiter"
       ],
-      "dependsOn": ["knowledge.answer"]
+      "dependsOn": [
+        "knowledge.answer"
+      ]
     },
     {
       "id": "knowledge.permissions",
@@ -538,7 +586,9 @@
       "reviewPoints": [
         "Sicherheitsklassifikation public-webhook; Schutzbedarf prüfen."
       ],
-      "dependsOn": ["knowledge.answer"]
+      "dependsOn": [
+        "knowledge.answer"
+      ]
     },
     {
       "id": "knowledge.global-question",
@@ -571,7 +621,9 @@
       "docs": [
         "docs/knowledge-global-question.md"
       ],
-      "dependsOn": ["knowledge.ask"],
+      "dependsOn": [
+        "knowledge.ask"
+      ],
       "scenarios": [
         "knowledge-lifecycle"
       ],
@@ -667,6 +719,7 @@
         "supabase/migrations/20261202390000_law_detail.sql",
         "supabase/migrations/20261202400000_law_detail_actions.sql",
         "supabase/migrations/20261202410000_legislative_memory_selftest.sql",
+        "supabase/migrations/20261202440000_knowledge_law_link_lifecycle.sql",
         "src/features/knowledge/laws/hooks.ts",
         "src/features/knowledge/laws/logic.ts",
         "src/features/knowledge/laws/types.ts",
@@ -738,9 +791,9 @@
       ],
       "limitations": [
         "Die Oberfläche bietet keinen Hard-Delete; Archivieren blendet den Eintrag aus und erhält alle bestehenden Wissensverknüpfungen. Zuordnungen zu Wissenseinträgen sind im separaten Eintrag knowledge.law-links erfasst.",
-        "Die Detailansicht erlaubt für aktive Gesetze das atomare Anlegen einer offenen Wissensfrage und die Sammelzuordnung bestehender beantworteter Einträge; Antworten selbst werden nicht in der Gesetzesakte erstellt.",
+        "Die Detailansicht erlaubt für aktive Gesetze das atomare Anlegen einer offenen Wissensfrage und die Sammelzuordnung bestehender aktiver Einträge – auch unbeantworteter; Antworten selbst werden nicht in der Gesetzesakte erstellt.",
         "Die Kennzahl „Aktuell geprüft“ bewertet die fachliche Prüfung der Wissensantwort. Ein hinterlegter Rechtsstand ist keine Bestätigung, dass der Gesetzestext aktuell oder verifiziert ist.",
-        "Es werden keine vollständigen Gesetzestexte, PARLIS-Verknüpfungen oder KI-Auswertungen angezeigt; der amtliche Link verlässt die Anwendung.",
+        "Es werden keine vollständigen Gesetzestexte oder KI-Auswertungen angezeigt; der amtliche Link verlässt die Anwendung. PARLIS-Vorgangszuordnungen sind in der Datenbank vorbereitet, aber noch nicht in der Oberfläche sichtbar.",
         "Die Geltungsbereiche im Dialog sind Baden-Württemberg, Bund, Europäische Union und Sonstige; bestehende kommunale Einträge bleiben mit ihrer bisherigen Auswahl bearbeitbar.",
         "Direkte Tabellenschreibzugriffe sind gesperrt; Pflege ausschließlich über die RPCs."
       ]
@@ -749,7 +802,7 @@
       "id": "knowledge.law-links",
       "subarea": "Gesetzeskatalog",
       "name": "Zuordnung von Wissenseinträgen zu Gesetzen und Normen",
-      "description": "Mandantenbezogene Junction zwischen bestehenden Wissensfragen und dem Gesetzeskatalog. Sie speichert nur Verweise, optionale Normangaben und den Rechtsstand; Fragen und Antworten bleiben ausschließlich in knowledge_questions. Die Gesetzesdetailansicht zeigt alle Bezüge und bietet für knowledge.write eine atomare neue Wissensfrage, eine durchsuchbare Sammelzuordnung bestehender beantworteter Einträge sowie Bearbeitung und Entfernung. Identische Norm-/Rechtsstand-Kombinationen werden serverseitig übersprungen; die Frontend-Datenschicht liest begrenzte, RLS-gefilterte Wissenslisten samt Normverweisen und distinct Zählern.",
+      "description": "Mandantenbezogene Junction zwischen bestehenden Wissensfragen und dem Gesetzeskatalog. Sie speichert nur Verweise, optionale Normangaben und den Rechtsstand; Fragen und Antworten bleiben ausschließlich in knowledge_questions. Aktive Fragen tragen Bezüge auch ohne Antwort, über dieselben revisionsgeprüften RPCs. Die Gesetzesdetailansicht zeigt alle Bezüge und bietet für knowledge.write eine atomare neue Wissensfrage, eine durchsuchbare Sammelzuordnung bestehender aktiver Einträge sowie Bearbeitung und Entfernung. Beim Zusammenführen werden fehlende Bezüge dedupliziert auf die Zielfrage kopiert und die Quellzeilen nachvollziehbar abgelöst; beim Wiederherstellen werden sie ohne Wissensverlust reaktiviert. Das Limit von 100 Bezügen je Eintrag wird in der Datenbank atomar durchgesetzt.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -761,6 +814,7 @@
         "supabase/migrations/20261202390000_law_detail.sql",
         "supabase/migrations/20261202400000_law_detail_actions.sql",
         "supabase/migrations/20261202410000_legislative_memory_selftest.sql",
+        "supabase/migrations/20261202440000_knowledge_law_link_lifecycle.sql",
         "src/features/knowledge/laws/hooks.ts",
         "src/features/knowledge/laws/types.ts",
         "src/features/knowledge/laws/components/LawCatalog.tsx",
@@ -788,6 +842,8 @@
         "knowledge_qa_create_question_with_law",
         "knowledge_law_links_selftest",
         "knowledge_law_detail_actions_selftest",
+        "knowledge_law_links_lifecycle_selftest",
+        "knowledge_law_links_enforce_limit",
         "legislative_memory_selftest",
         "law_knowledge_list"
       ],
@@ -829,11 +885,169 @@
         "docs/legislative-memory.md"
       ],
       "limitations": [
-        "Ein Wissenseintrag kann bis zu 100 Gesetzesbezüge anzeigen; die Liste ist entsprechend begrenzt.",
-        "Die Sammelzuordnung verarbeitet höchstens 50 bestehende, beantwortete Wissenseinträge pro Aufruf; offene Fragen werden dabei übersprungen.",
+        "Ein Wissenseintrag trägt höchstens 100 aktive Gesetzesbezüge; die Anlage darüber hinaus bricht den gesamten Schreibpfad ab.",
+        "Die Sammelzuordnung verarbeitet höchstens 50 aktive Wissenseinträge pro Aufruf; archivierte, zusammengeführte und unsichtbare Einträge werden übersprungen.",
         "Die neue Wissensfrage wird als offene Frage mit Gesetzesbezug angelegt; eine Antwort entsteht weiterhin ausschließlich über die bestehende Wissenslogik.",
-        "Das Zusammenführen von Fragen verschiebt bestehende Zuordnungen in diesem Auftrag nicht.",
-        "Archivierte Gesetze bleiben an bestehenden Zuordnungen lesbar, können aber nicht neu zugeordnet werden."
+        "Beim Wiederherstellen einer zusammengeführten Frage bleiben bearbeitete Kopien und Kopien auf bereits archivierten Zwischenzielen erhalten; nur unveränderte, vom Zusammenführen erzeugte Kopien auf einer aktiven Zielfrage entfallen.",
+        "Archivierte Gesetze bleiben an bestehenden Zuordnungen lesbar, können aber nicht neu zugeordnet werden.",
+        "Das Zuordnungslimit wird im Server-Selbsttest nicht ausgeschöpft; der atomare Abbruch über 100 Bezüge ist im PGlite-Datenbanktest belegt.",
+        "Am 2. Dezember 2026 wurden die PGlite- und Vitest-Prüfungen bestanden. Ein angemeldeter Browser-Klicktest und ein echter Lauf im Selbsttest-Center wurden mangels Testkonto nicht ausgeführt; die Bedienung der Zuordnungsdialoge gilt daher nicht als im Browser bestanden.",
+        "Ein übersprungener Server-Selbsttest wird seit dem 2. Dezember 2026 als `skipped` geführt und blockiert den Gesamtlauf; er zählt nicht als bestandener Schritt."
+      ]
+    },
+    {
+      "id": "knowledge.law-proceedings",
+      "subarea": "Gesetzeskatalog",
+      "name": "Zuordnung parlamentarischer Vorgänge zu Gesetzen",
+      "description": "Mandantenbezogene Junction zwischen dem Gesetzeskatalog und den importierten PARLIS-Vorgängen. Sie speichert nur Verweise und die fachliche Einordnung (Gesetzentwurf, Änderungsantrag, Parlamentarische Anfrage, Antrag, Stellungnahme, Umsetzung und Evaluation, Sonstiger Bezug) sowie optionalen Normbezug und Notiz. PARLIS-Titel, Drucksachen und Texte werden weder kopiert noch verändert. Zusammengesetzte Fremdschlüssel halten Mandant und Gesetz sowie Wahlperiode und Vorgang konsistent; ein Vorgang ist je Gesetz und Beziehungstyp nur einmal zugeordnet. Geschrieben wird ausschließlich über berechtigungsgeprüfte, revisionssichere RPCs; eine append-only-Historie dokumentiert Anlage, Änderung und Entfernung. Archivierte Gesetze behalten ihre Zuordnungen. In der Gesetzesakte zeigt der Reiter „Parlamentarische Vorgänge“ die Zuordnungen gefiltert nach Wahlperiode und Beziehungstyp, paginiert und mit PARLIS-Detailansicht und Originaldokument. Der Auswahldialog nutzt die vorhandene PARLIS-Suche oder eine manuell eingegebene Vorgangs-ID; in der PARLIS-Ansicht zeigt jede Vorgangskarte die internen Gesetzesbezüge kompakt, verlinkt in die gefilterte Gesetzesakte und bietet die Aktion „Gesetz zuordnen“ für ein oder mehrere Gesetze. Die Bezüge werden für sichtbare Vorgänge gebündelt geladen; es gibt keine automatische Zuordnung und keine automatische Übernahme von Regierungsantworten.",
+      "category": "fachlich",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "ui",
+      "coverage": "selftest",
+      "testResult": "nicht-ausgefuehrt",
+      "evidence": [
+        "supabase/migrations/20261202460000_law_proceedings.sql",
+        "supabase/migrations/20261202470000_law_proceeding_list.sql",
+        "src/features/knowledge/laws/proceedings.ts",
+        "src/features/knowledge/laws/proceedingsHooks.ts",
+        "src/features/knowledge/laws/components/LawProceedingsPanel.tsx",
+        "src/features/knowledge/laws/components/LawProceedingAssignDialog.tsx",
+        "src/features/selftest/scenarios/law-proceedings.ts",
+        "scripts/test-law-proceedings.mjs",
+        "src/integrations/supabase/types.ts",
+        "supabase/migrations/20261202480000_law_proceeding_targets.sql",
+        "src/features/parlis/ParlisView.tsx",
+        "src/features/parlis/ParlisView.test.tsx",
+        "src/features/knowledge/laws/components/LawProceedingLinks.test.tsx",
+        "src/features/knowledge/laws/components/LawProceedingLawAssignDialog.test.tsx"
+      ],
+      "rpcs": [
+        "law_proceeding_link_create",
+        "law_proceeding_link_update",
+        "law_proceeding_link_remove",
+        "law_proceeding_list",
+        "law_proceeding_targets",
+        "law_proceedings_selftest",
+        "law_proceedings_record_event"
+      ],
+      "tables": [
+        "law_proceedings",
+        "law_proceeding_events",
+        "laws",
+        "parlis_proceedings"
+      ],
+      "hooks": [
+        "src/features/knowledge/laws/proceedingsHooks.ts"
+      ],
+      "unitTests": [
+        "src/features/knowledge/laws/proceedings.test.ts",
+        "src/features/knowledge/laws/proceedingsHooks.test.tsx",
+        "src/features/knowledge/laws/components/LawDetail.test.tsx",
+        "src/features/knowledge/laws/components/LawProceedingsPanel.test.tsx",
+        "src/features/knowledge/laws/components/LawProceedingAssignDialog.test.tsx",
+        "src/features/knowledge/laws/components/LawProceedingLinks.test.tsx",
+        "src/features/knowledge/laws/components/LawProceedingLawAssignDialog.test.tsx",
+        "src/features/parlis/ParlisView.test.tsx"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter",
+        "praktikant"
+      ],
+      "scenarios": [
+        "law-proceedings"
+      ],
+      "docs": [
+        "docs/legislative-memory.md"
+      ],
+      "limitations": [
+        "Der Reiter legt Zuordnungen an und zeigt sie an; Bearbeiten und Entfernen sind über die berechtigungsgeprüften RPCs und Hooks vorhanden, aber noch nicht bedienbar.",
+        "Die PARLIS-Ansicht ordnet ebenfalls nur an; bestehende Bezüge lassen sich dort anzeigen und öffnen, aber nicht ändern oder entfernen.",
+        "Der Beziehungstyp ist eine fachliche Einordnung und kein amtlicher Verfahrensstatus; PARLIS-Originaldaten bleiben unverändert und werden nicht dupliziert.",
+        "Interne Anmerkungen und Bezüge liefert ausschließlich der mandantenbezogene RPC für aktive Mitgliedschaften; öffentliche PARLIS-Daten enthalten sie nicht.",
+        "Mandantenübergreifende Schreibversuche, zusammengesetzte Fremdschlüssel und die PARLIS-Schreibsperre prüft der separate PGlite-Datenbanktest; ein Browserpfad wird nicht geprüft.",
+        "Am 2. Dezember 2026 wurden die PGlite- und Vitest-Prüfungen bestanden. Die Zuordnung aus der Gesetzesakte und aus PARLIS wurde nicht angemeldet im Browser durchgeklickt; ein Selbsttest-Center-Lauf fand nicht statt."
+      ],
+      "routes": [
+        "/wissen/gesetze/:lawId"
+      ],
+      "components": [
+        "src/features/knowledge/laws/components/LawDetail.tsx",
+        "src/features/knowledge/laws/components/LawProceedingsPanel.tsx",
+        "src/features/knowledge/laws/components/LawProceedingAssignDialog.tsx",
+        "src/features/parlis/DocumentCard.tsx",
+        "src/features/parlis/ProceedingDetails.tsx",
+        "src/features/knowledge/laws/components/LawProceedingLinks.tsx",
+        "src/features/knowledge/laws/components/LawProceedingLawAssignDialog.tsx"
+      ]
+    },
+    {
+      "id": "knowledge.law-chronicle",
+      "subarea": "Gesetzeskatalog",
+      "name": "Chronik der Gesetzesakte",
+      "description": "Dritter Reiter der Gesetzesakte, der die zugeordneten öffentlichen PARLIS-Vorgänge, die zugeordneten internen Wissenseinträge und ausgewählte fachlich relevante Wissensereignisse (Prüfung, Prüfanforderung, Gesetzesbezug) aus den bestehenden Tabellen und Historien zusammenführt. Es gibt keine redundante Timeline-Tabelle: Die begrenzte Read-RPC law_chronology vereinigt die Quellen serverseitig, prüft die aktive Büromitgliedschaft, filtert nach Informationsart, Zeitraum und Paragraphenbezug und liefert eine nach Ereignisdatum absteigend sortierte Seite. Die Oberfläche gruppiert nach Jahren, zeigt Wahlperioden nur aus expliziten PARLIS-Angaben, unterscheidet öffentliche Dokumente und internes Wissen über Badge, Farbe und Quellenlink und trennt Ereignis-, Wissensstand-, Rechtsstand- und technisches Erfassungsdatum. Interne Einträge erhalten nie allein aus ihrem Erfassungsdatum eine Wahlperiode.",
+      "category": "fachlich",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "ui",
+      "coverage": "selftest",
+      "testResult": "nicht-ausgefuehrt",
+      "evidence": [
+        "supabase/migrations/20261202490000_law_chronology.sql",
+        "src/features/knowledge/laws/chronology.ts",
+        "src/features/knowledge/laws/chronologyHooks.ts",
+        "src/features/knowledge/laws/components/LawChronologyPanel.tsx",
+        "src/features/knowledge/laws/components/LawChronologyPanel.module.css",
+        "src/features/knowledge/laws/components/LawDetail.tsx",
+        "src/features/selftest/scenarios/law-proceedings.ts",
+        "scripts/test-law-proceedings.mjs",
+        "src/integrations/supabase/types.ts"
+      ],
+      "rpcs": [
+        "law_chronology"
+      ],
+      "tables": [
+        "law_proceedings",
+        "parlis_proceedings",
+        "knowledge_questions",
+        "knowledge_law_links",
+        "knowledge_question_events",
+        "laws"
+      ],
+      "hooks": [
+        "src/features/knowledge/laws/chronologyHooks.ts"
+      ],
+      "unitTests": [
+        "src/features/knowledge/laws/chronology.test.ts",
+        "src/features/knowledge/laws/chronologyHooks.test.tsx",
+        "src/features/knowledge/laws/components/LawChronologyPanel.test.tsx",
+        "src/features/knowledge/laws/components/LawDetail.test.tsx"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter",
+        "praktikant"
+      ],
+      "scenarios": [
+        "law-proceedings"
+      ],
+      "docs": [
+        "docs/legislative-memory.md"
+      ],
+      "limitations": [
+        "Die Chronik ist eine Leseansicht; sie legt keine Ereignisse an und verändert keine Quellobjekte.",
+        "Für internes Wissen existiert kein separates historisches Ereignisdatum. Die Chronik nutzt das Dokumentationsdatum der Antwort und weist Wissensstand, Rechtsstand und Erfassungsdatum getrennt aus; eine Wahlperiode wird daraus nicht abgeleitet.",
+        "Wissensereignisse sind auf Prüfung, Prüfanforderung sowie Anlage und Änderung eines Gesetzesbezugs begrenzt; jede Metadatenänderung würde die Chronik überladen.",
+        "Ein Browserpfad und die visuelle Darstellung werden nicht automatisiert geprüft; die Regeln, der Hook und die Komponente sind durch Vitest abgedeckt.",
+        "Am 2. Dezember 2026 wurde die Chronik über zwei Wahlperioden (17 und 18) im PGlite-Test geprüft; die PGlite- und Vitest-Prüfungen bestanden. Ein angemeldeter Browserlauf und ein Lauf im Selbsttest-Center wurden nicht ausgeführt und gelten nicht als bestandener Geschäftsprozess."
+      ],
+      "routes": [
+        "/wissen/gesetze/:lawId"
+      ],
+      "components": [
+        "src/features/knowledge/laws/components/LawDetail.tsx",
+        "src/features/knowledge/laws/components/LawChronologyPanel.tsx"
       ]
     }
   ]

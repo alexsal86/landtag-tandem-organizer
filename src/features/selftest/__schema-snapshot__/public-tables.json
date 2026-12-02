@@ -204,6 +204,8 @@
   "knowledge_question_topics",
   "knowledge_questions",
   "knowledge_tags",
+  "law_proceeding_events",
+  "law_proceedings",
   "laws",
   "leave_requests",
   "leave_return_tasks",

@@ -29,10 +29,11 @@ export const knowledgeLifecycleScenario: TestScenario = {
       message: 'Zuweisung, Antwort und Prüfung führen direkt zur Frage.',
     }) },
     { id: 'filter-state', label: 'Ansichten, Filter und Gesetzesreiter aus URL wiederherstellen', kind: 'logic', run: async () => {
-      const state = knowledgeUrlState(new URLSearchParams('ansicht=assigned&status=open&zustaendig=unassigned&sortierung=oldest'));
+      const state = knowledgeUrlState(new URLSearchParams('ansicht=assigned&status=open&zustaendig=unassigned&sortierung=oldest&gesetz=22222222-2222-2222-2222-222222222222&thema=11111111-1111-1111-1111-111111111111'));
       const laws = knowledgeUrlState(new URLSearchParams('ansicht=gesetze'));
       const question = knowledgeUrlState(new URLSearchParams('ansicht=gesetze&frage=test-id'));
-      return { ok: state.view === 'assigned' && state.filters.status === 'open' && state.filters.assignee === 'unassigned' && state.filters.sort === 'oldest' && laws.area === 'laws' && laws.view === 'answers' && question.area === 'questions', message: 'Filter und Gesetzesreiter bleiben teilbar; eine konkrete Frage behält Vorrang.' };
+      const invalidLaw = knowledgeUrlState(new URLSearchParams('gesetz=kein-gesetz'));
+      return { ok: state.view === 'assigned' && state.filters.status === 'open' && state.filters.assignee === 'unassigned' && state.filters.sort === 'oldest' && state.filters.law === '22222222-2222-2222-2222-222222222222' && state.filters.topic === '11111111-1111-1111-1111-111111111111' && invalidLaw.filters.law === undefined && laws.area === 'laws' && laws.view === 'answers' && question.area === 'questions', message: 'Filter, Gesetzesauswahl und Gesetzesreiter bleiben teilbar; ungültige Gesetzeswerte werden verworfen und eine konkrete Frage behält Vorrang.' };
     } },
     { id: 'bounded-list', label: 'Kompakte Seite mit explizitem Cursor und Gesamtzahl', kind: 'workflow', run: async ctx => {
       const { data, error } = await supabase.rpc('knowledge_qa_list', { p_tenant: ctx.tenantId, p_limit: 1 });

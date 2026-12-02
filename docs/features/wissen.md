@@ -6,10 +6,10 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Kennzahlen
 
-- Funktionen: **18** in **9** Unterbereichen
-- implementiert: **18**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
+- Funktionen: **20** in **9** Unterbereichen
+- implementiert: **20**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
 - ohne zugeordneten Test: **5**
-- ohne Dokumentationsverweis: **11**
+- ohne Dokumentationsverweis: **10**
 
 ## Funktionen
 
@@ -20,7 +20,9 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `knowledge.short-answer` Kurzantwort neben der Langantwort | Antworten | fachlich | implementiert | UI | Selbsttest |
 | `knowledge.global-question` Globale Wissensfrage aus jedem Bereich | Fragen | fachlich | implementiert | UI | teilweise |
 | `knowledge.ask` Wissensfrage stellen | Fragen | fachlich | implementiert | UI | Selbsttest |
+| `knowledge.law-chronicle` Chronik der Gesetzesakte | Gesetzeskatalog | fachlich | implementiert | UI | Selbsttest |
 | `knowledge.laws-catalog` Gesetzeskatalog und Rechtsgrundlagen | Gesetzeskatalog | fachlich | implementiert | UI | Selbsttest |
+| `knowledge.law-proceedings` Zuordnung parlamentarischer Vorgänge zu Gesetzen | Gesetzeskatalog | fachlich | implementiert | UI | Selbsttest |
 | `knowledge.law-links` Zuordnung von Wissenseinträgen zu Gesetzen und Normen | Gesetzeskatalog | fachlich | implementiert | UI | Selbsttest |
 | `knowledge.validity` Gültigkeit und Veraltung | Qualität | automatisiert | implementiert | systemseitig | Unit-Test |
 | `knowledge.versions` Snapshots und Versionen | Qualität | fachlich | implementiert | UI | kein Test |
@@ -52,7 +54,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Datenbanktabellen
 
-`knowledge_document_collaborators`, `knowledge_document_permissions`, `knowledge_document_snapshots`, `knowledge_document_topics`, `knowledge_document_versions`, `knowledge_documents`, `knowledge_law_links`, `knowledge_qa_notification_deliveries`, `knowledge_question_attachments`, `knowledge_question_comments`, `knowledge_question_events`, `knowledge_question_followers`, `knowledge_question_outdated_reports`, `knowledge_question_sources`, `knowledge_question_summaries`, `knowledge_question_tags`, `knowledge_question_topics`, `knowledge_questions`, `knowledge_tags`, `laws`, `notifications`, `profiles`, `tasks`, `topic_module_settings`, `topics`
+`knowledge_document_collaborators`, `knowledge_document_permissions`, `knowledge_document_snapshots`, `knowledge_document_topics`, `knowledge_document_versions`, `knowledge_documents`, `knowledge_law_links`, `knowledge_qa_notification_deliveries`, `knowledge_question_attachments`, `knowledge_question_comments`, `knowledge_question_events`, `knowledge_question_followers`, `knowledge_question_outdated_reports`, `knowledge_question_sources`, `knowledge_question_summaries`, `knowledge_question_tags`, `knowledge_question_topics`, `knowledge_questions`, `knowledge_tags`, `law_proceeding_events`, `law_proceedings`, `laws`, `notifications`, `parlis_proceedings`, `profiles`, `tasks`, `topic_module_settings`, `topics`
 
 ## Selbsttest-Szenarien
 
@@ -60,8 +62,9 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 |---|---|---:|---:|---|
 | `access-boundaries` | Zugriffsschutz (Bürogrenzen und Entscheiderrolle) | 1 | 11 | — |
 | `knowledge-lifecycle` | Wissen: Fragen, Antworten und manuelle Prüfung | 3 | 7 | — |
+| `law-proceedings` | Vorgangszuordnungen zu Gesetzen | 7 | 22 | — |
 | `laws-catalog` | Gesetzeskatalog | 1 | 9 | — |
-| `laws-links` | Gesetzeszuordnungen | 4 | 13 | — |
+| `laws-links` | Gesetzeszuordnungen | 6 | 20 | — |
 | `legislative-memory` | Gesetzesgedächtnis: vollständiger Lebenszyklus | 4 | 12 | — |
 
 ## Selbsttest-Schritte
@@ -99,6 +102,15 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `knowledge-lifecycle` | `review-status` | Ungeprüft, manuell bestätigt und fällige Überprüfung unterscheiden | logic | — |
 | `knowledge-lifecycle` | `attachment-input` | Nur unterstützte Dateien innerhalb der Größenbegrenzung | logic | — |
 | `knowledge-lifecycle` | `foreign-office-search` | Suche mit nicht zugehöriger Büro-ID liefert keine Daten | workflow | — |
+| `law-proceedings` | `relation-rules` | Beziehungstypen, Eingabeprüfung und RPC-Nutzlast | logic | — |
+| `law-proceedings` | `law-detail-tabs` | Reiter, URL-Filter und Zuordnungsrückmeldung | logic | — |
+| `law-proceedings` | `parlis-law-assign` | Gebündelte Gesetzesbezüge und Zuordnung aus PARLIS | logic | — |
+| `law-proceedings` | `chronology-rules` | Chronik: Gruppierung, Datumsarten und Filterregeln | logic | — |
+| `law-proceedings` | `chronology-read` | Chronik lesen, filtern und Mandantengrenze prüfen | db | — |
+| `law-proceedings` | `proceedings-lifecycle` | Zuordnen, ändern, entfernen, archivieren und Verlauf prüfen | db | — |
+| `law-proceedings` | `tenant-read-scope` | Lesen bleibt auf das eigene Büro begrenzt; direkte Schreibpfade sind gesperrt | db | — |
+| `law-proceedings` | `proceeding-targets` | Gebündelte Gesetzesbezüge für PARLIS-Vorgänge lesen | db | — |
+| `law-proceedings` | `proceeding-read` | Filterbare Vorgangsliste über law_proceeding_list lesen | db | — |
 | `laws-catalog` | `editor-rules` | Gesetzesdialog: Geltungsbereiche und Eingabeprüfung | logic | — |
 | `laws-catalog` | `catalog-lifecycle` | Katalog anlegen, ändern, archivieren und wiederherstellen | db | — |
 | `laws-catalog` | `tenant-read-scope` | Lesen bleibt auf das eigene Büro begrenzt | db | — |
@@ -107,7 +119,9 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `laws-links` | `law-detail-rules` | Gesetzesdetail: URL, Normfilter und Statusfilter | logic | — |
 | `laws-links` | `law-detail-actions` | Gesetzesdetail: Frage atomar anlegen und bestehendes Wissen sammeln | logic | — |
 | `laws-links` | `law-detail-action-lifecycle` | Atomare Frage mit Gesetz und Sammelzuordnung prüfen | db | — |
+| `laws-links` | `law-filter` | Wissensliste nach Gesetz filtern, durchsuchen und zählen | db | — |
 | `laws-links` | `link-lifecycle` | Zuordnungen anlegen, ändern, entfernen und Verlauf prüfen | db | — |
+| `laws-links` | `link-merge-restore` | Offene Fragen, Zusammenführen, Wiederherstellen und Limit prüfen | db | — |
 | `laws-links` | `law-knowledge-read` | Begrenzte Wissensliste und Aggregatzahlen je Gesetz prüfen | db | — |
 | `laws-links` | `tenant-read-scope` | Lesen bleibt auf das eigene Büro begrenzt; direkte Schreibpfade sind gesperrt | db | — |
 | `legislative-memory` | `navigation-and-deep-links` | Gesetzesakte und Wissensfrage bleiben direkt verlinkbar | logic | — |
@@ -140,6 +154,31 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 6. Anhanggrenzen
 7. Lesen außerhalb des eigenen Büros
 
+### `law-proceedings`
+
+1. Die fachlichen Beziehungstypen Gesetzentwurf, Änderungsantrag, Parlamentarische Anfrage, Antrag, Stellungnahme, Umsetzung und Evaluation sowie Sonstiger Bezug sind vollständig und eindeutig
+2. Unbekannte Beziehungstypen und ungetrimmte PARLIS-IDs werden abgewiesen; die Vorgangs-ID wird nie normalisiert
+3. law_proceeding_link_create prüft knowledge.write, den Mandanten des Gesetzes und die Existenz des Vorgangs in der angegebenen Wahlperiode
+4. Ein Vorgang wird je Gesetz und Beziehungstyp nur einmal zugeordnet; unterschiedliche Einordnungen bleiben möglich
+5. Normbezug und Notiz werden getrimmt und serverseitig in der Länge begrenzt
+6. law_proceeding_link_update und law_proceeding_link_remove prüfen die erwartete Revision und liefern bei Abweichung PT409
+7. Anlegen, Ändern und Entfernen schreiben einen append-only-Verlauf mit Akteur, Revision und Snapshot
+8. Zusammengesetzte Fremdschlüssel halten Mandant und Gesetz sowie Wahlperiode und Vorgang konsistent
+9. Archivierte Gesetze behalten alle Vorgangszuordnungen; neue Zuordnungen sind gesperrt, bestehende bleiben bearbeitbar
+10. PARLIS-Originaldaten werden weder kopiert noch verändert und bleiben für authenticated schreibgeschützt
+11. Direkte INSERT-, UPDATE- und DELETE-Rechte auf law_proceedings und law_proceeding_events sind für authenticated entzogen
+12. law_proceeding_list liefert nur Einträge des eigenen Büros, filtert nach Wahlperiode und Beziehungstyp und begrenzt die Seitengröße auf 1 bis 50
+13. Die Liste liefert unveränderte PARLIS-Kopfdaten, nur Landtag-Dokument-URLs und die Gesamtzahlen für Pagination und Filter
+14. Reiter und Filter der Gesetzesakte werden aus der URL gelesen; ungültige Werte werden verworfen und die Vorgänge erst beim Öffnen des Reiters geladen
+15. Die Zuordnung erfolgt ausschließlich durch eine ausdrückliche Auswahl im Dialog; es gibt keine automatische Zuordnung oder Übernahme von Regierungsantworten
+16. law_proceeding_targets liefert die Bezüge aller sichtbaren Vorgänge eines Blocks in einem Aufruf, nur für den eigenen Mandanten, mit höchstens 200 Zielen
+17. Die PARLIS-Liste zeigt vorhandene Gesetzesbezüge kompakt und verlinkt in die gefilterte Gesetzesakte; die Aktion ordnet ein oder mehrere Gesetze mit gemeinsamer Einordnung zu
+18. Der Reiter Chronik führt öffentliche PARLIS-Vorgänge, interne Wissenseinträge und ausgewählte Wissensereignisse aus den bestehenden Daten zusammen, ohne eine eigene Timeline-Tabelle anzulegen
+19. Chronikeinträge werden absteigend nach Ereignis- bzw. Dokumentationsdatum sortiert und nach Jahren gruppiert; Wahlperioden erscheinen nur aus expliziten PARLIS-Angaben und werden für internes Wissen nicht erfunden
+20. Ereignis-, Wissensstand-, Rechtsstand- und Erfassungsdatum bleiben getrennt; ein später erfasster historischer Sachverhalt wird nicht nach seinem Erfassungsdatum einsortiert
+21. Die Chronik filtert serverseitig nach Informationsart, Zeitraum und Paragraphenbezug, begrenzt die Seitengröße auf 1 bis 50 und prüft die Leseberechtigung des Mandanten
+22. Öffentliche Dokumente und internes Wissen sind in der Oberfläche über Badge, Farbe und Quellenlink eindeutig unterscheidbar; Originaldokumente und Wissenseinträge sind direkt verlinkt
+
 ### `laws-catalog`
 
 1. laws_create übernimmt Titel, Kurzbezeichnung, Zuständigkeit, URL und Beschreibung bereinigt und setzt created_by/updated_by aus der Sitzung
@@ -166,20 +205,27 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 10. Die Gesetzesdetailansicht filtert serverseitig nach Allgemeinem Bezug, einzelner Norm und Wissensstatus; die Kennzahlen unterscheiden fachlich geprüfte Antworten von einem hinterlegten Rechtsstand
 11. Der Gesetzesbezug-Dialog verlangt ein Gesetz, prüft die Normangabe und übernimmt den Rechtsstand nur als bewusst eingegebenes Kalenderdatum
 12. Die Gesetzesdetailansicht legt eine neue Wissensfrage und ihren Gesetzesbezug atomar an; Zuständigkeit und knowledge.write werden serverseitig geprüft
-13. Bestehendes beantwortetes Wissen wird atomar zugeordnet; identische Norm-/Rechtsstand-Kombinationen und nicht sichtbare Einträge werden übersprungen
+13. Ein Gesetzesfilter in der Wissensliste liefert jeden Eintrag nur einmal, auch bei mehreren Normen desselben Gesetzes, und hält Kennzahlen und Pagination konsistent
+14. Bestehendes aktives Wissen – auch unbeantwortet – wird atomar zugeordnet; identische Norm-/Rechtsstand-Kombinationen und nicht sichtbare Einträge werden übersprungen
+15. Unbeantwortete aktive Fragen erhalten, ändern und entfernen Gesetzesbezüge über dieselben revisionsgeprüften RPCs; answer_revision und Prüfstatus bleiben unverändert
+16. Beim Zusammenführen werden fehlende Gesetzesbezüge auf die Zielfrage kopiert und identische Kombinationen dedupliziert; die Quellzeilen bleiben mit superseded_at und Zielverweis nachvollziehbar
+17. Beim Wiederherstellen werden die Zuordnungen der Quelle reaktiviert; nur unveränderte, vom Zusammenführen erzeugte Kopien auf einer aktiven Zielfrage entfallen, bearbeitete Kopien bleiben erhalten
+18. Archivierung erhält alle Zuordnungen und sperrt nur neue Änderungen; das Wiederherstellen bringt sie unverändert zurück
+19. Mehr als 100 aktive Zuordnungen je Wissenseintrag werden in der Datenbank abgewiesen; ein Zusammenführen über dem Limit bricht vollständig ab
+20. Die Wissensliste filtert nach einem Gesetz, kombiniert Themen, Status und Zuständigkeit, durchsucht Gesetzestitel, Abkürzungen und Paragraphen und gewichtet Treffer im Wissensinhalt höher als reine Gesetzestreffer
 
 ### `legislative-memory`
 
 1. Gesetz wird über laws_create angelegt, getrimmt und mit Sitzungsidentität gespeichert
 2. laws_list findet das angelegte Gesetz über Kurzbezeichnung und Suche
-3. Bestehendes beantwortetes Wissen wird mit Paragraph und Rechtsstand atomar zugeordnet
+3. Bestehendes Wissen – beantwortet oder offen – wird mit Paragraph und Rechtsstand atomar zugeordnet
 4. Die Gesetzesakte zeigt den Wissenseintrag samt Normverweis und konsistenten Zählern
 5. Eine Wissensfrage wird direkt aus der Gesetzesakte atomar und offen mit Gesetzesbezug angelegt
 6. Dasselbe Wissen wird einem zweiten Gesetz zugeordnet und in beiden Akten angezeigt
 7. Die Antwort wird im ursprünglichen Wissensmodul bearbeitet; Revision und Verlauf bleiben erhalten
 8. Die Gesetzesakte liest die aktualisierte Kurzantwort und Frage-Revision
 9. Eine Zuordnung wird entfernt; die andere bleibt erhalten und der frühere Stand bleibt im Verlauf
-10. Doppelte Zuordnungen, offene Fragen und archivierte Gesetze werden abgewiesen
+10. Doppelte Zuordnungen und archivierte Gesetze werden abgewiesen; offene Fragen erhalten Bezüge ohne Antwortrevision
 11. Gesetz wird archiviert und mit erhaltener Zuordnung wiederhergestellt
 12. Fremde Gesetze, fremde Mandanten und direkte Tabellenschreibzugriffe werden abgewiesen
 
@@ -512,7 +558,7 @@ Kommentiert Fragen und Antworten, folgt Fragen und steuert Benachrichtigungen f�
 - Keine.
 
 ### `knowledge.search` — Wissenssuche
-Durchsucht Fragen, Kurzantworten und Langantworten mit gepflegtem Suchindex und liefert Trefferzahlen.
+Durchsucht Fragen, Kurzantworten und Langantworten mit gepflegtem Suchindex und liefert Trefferzahlen. Optional filtert die Liste über ein verknüpftes Gesetz; der Wert steht teilbar als ?gesetz= in der URL und bleibt mit Themen, Wissensstatus und Zuständigkeit kombinierbar. Die Suche berücksichtigt auch Gesetzestitel, Abkürzungen und Paragraphenreferenzen; Treffer im eigentlichen Wissensinhalt stehen vor reinen Gesetzestreffern. Jeder Eintrag erscheint auch bei mehreren Normen nur einmal.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -525,23 +571,31 @@ Durchsucht Fragen, Kurzantworten und Langantworten mit gepflegtem Suchindex und 
 - **Services:** —
 - **Hooks:** —
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `knowledge_qa_update_search`, `search_knowledge_questions`, `knowledge_qa_counts`
-- **Tabellen:** `knowledge_questions`, `knowledge_question_summaries`
+- **Datenbankfunktionen:** `knowledge_qa_update_search`, `search_knowledge_questions`, `knowledge_qa_counts`, `knowledge_qa_list`, `knowledge_qa_topic_counts`, `knowledge_qa_law_filter_selftest`
+- **Tabellen:** `knowledge_questions`, `knowledge_question_summaries`, `laws`, `knowledge_law_links`, `topics`
 - **Abhängigkeiten:** `knowledge.ask`
-- **Selbsttests:** `knowledge-lifecycle`
-- **Unit-Tests:** —
+- **Selbsttests:** `knowledge-lifecycle`, `laws-links`
+- **Unit-Tests:** `src/features/knowledge/logic.test.ts`, `src/features/knowledge/hooks/useKnowledgeQuestions.test.tsx`, `src/features/knowledge/components/KnowledgeLawFilter.test.tsx`
 - **Integrationstests:** —
 - **Browser-Tests:** `e2e/knowledge.spec.ts`, `e2e/knowledge-workspace.spec.ts`
-- **Dokumentation:** —
+- **Dokumentation:** `docs/legislative-memory.md`
 
 **Nachweise im Quellcode**
 
 - src/features/knowledge/components/KnowledgeQuestionRow.tsx
 - src/features/knowledge/hooks/useKnowledgeQuestions.ts
+- supabase/migrations/20261202450000_knowledge_qa_list_law_filter.sql
+- src/features/knowledge/components/KnowledgeWorkspace.tsx
+- src/features/knowledge/components/KnowledgeLawFilter.tsx
+- src/features/knowledge/logic.ts
+- src/features/knowledge/types.ts
+- src/features/selftest/scenarios/laws-links.ts
+- src/features/knowledge/laws/hooks.ts
 
 **Bekannte Einschränkungen**
 
-- Keine.
+- Ein Gesetzesfilter zeigt nur Einträge, deren Gesetzesbezug für die Person sichtbar ist; private Fragen bleiben auch in den Kennzahlen verborgen.
+- Der unscharfe Titelfallback wird im separaten PGlite-Datenbanktest geprüft; der Server-Selbsttest deckt die reguläre Suche ab.
 
 **Offene Prüfpunkte**
 
@@ -792,6 +846,7 @@ Mandantenbezogener Katalog von Gesetzen und Rechtsgrundlagen mit serverseitig ge
 - supabase/migrations/20261202390000_law_detail.sql
 - supabase/migrations/20261202400000_law_detail_actions.sql
 - supabase/migrations/20261202410000_legislative_memory_selftest.sql
+- supabase/migrations/20261202440000_knowledge_law_link_lifecycle.sql
 - src/features/knowledge/laws/hooks.ts
 - src/features/knowledge/laws/logic.ts
 - src/features/knowledge/laws/types.ts
@@ -815,9 +870,9 @@ Mandantenbezogener Katalog von Gesetzen und Rechtsgrundlagen mit serverseitig ge
 **Bekannte Einschränkungen**
 
 - Die Oberfläche bietet keinen Hard-Delete; Archivieren blendet den Eintrag aus und erhält alle bestehenden Wissensverknüpfungen. Zuordnungen zu Wissenseinträgen sind im separaten Eintrag knowledge.law-links erfasst.
-- Die Detailansicht erlaubt für aktive Gesetze das atomare Anlegen einer offenen Wissensfrage und die Sammelzuordnung bestehender beantworteter Einträge; Antworten selbst werden nicht in der Gesetzesakte erstellt.
+- Die Detailansicht erlaubt für aktive Gesetze das atomare Anlegen einer offenen Wissensfrage und die Sammelzuordnung bestehender aktiver Einträge – auch unbeantworteter; Antworten selbst werden nicht in der Gesetzesakte erstellt.
 - Die Kennzahl „Aktuell geprüft“ bewertet die fachliche Prüfung der Wissensantwort. Ein hinterlegter Rechtsstand ist keine Bestätigung, dass der Gesetzestext aktuell oder verifiziert ist.
-- Es werden keine vollständigen Gesetzestexte, PARLIS-Verknüpfungen oder KI-Auswertungen angezeigt; der amtliche Link verlässt die Anwendung.
+- Es werden keine vollständigen Gesetzestexte oder KI-Auswertungen angezeigt; der amtliche Link verlässt die Anwendung. PARLIS-Vorgangszuordnungen sind in der Datenbank vorbereitet, aber noch nicht in der Oberfläche sichtbar.
 - Die Geltungsbereiche im Dialog sind Baden-Württemberg, Bund, Europäische Union und Sonstige; bestehende kommunale Einträge bleiben mit ihrer bisherigen Auswahl bearbeitbar.
 - Direkte Tabellenschreibzugriffe sind gesperrt; Pflege ausschließlich über die RPCs.
 
@@ -826,7 +881,7 @@ Mandantenbezogener Katalog von Gesetzen und Rechtsgrundlagen mit serverseitig ge
 - Keine.
 
 ### `knowledge.law-links` — Zuordnung von Wissenseinträgen zu Gesetzen und Normen
-Mandantenbezogene Junction zwischen bestehenden Wissensfragen und dem Gesetzeskatalog. Sie speichert nur Verweise, optionale Normangaben und den Rechtsstand; Fragen und Antworten bleiben ausschließlich in knowledge_questions. Die Gesetzesdetailansicht zeigt alle Bezüge und bietet für knowledge.write eine atomare neue Wissensfrage, eine durchsuchbare Sammelzuordnung bestehender beantworteter Einträge sowie Bearbeitung und Entfernung. Identische Norm-/Rechtsstand-Kombinationen werden serverseitig übersprungen; die Frontend-Datenschicht liest begrenzte, RLS-gefilterte Wissenslisten samt Normverweisen und distinct Zählern.
+Mandantenbezogene Junction zwischen bestehenden Wissensfragen und dem Gesetzeskatalog. Sie speichert nur Verweise, optionale Normangaben und den Rechtsstand; Fragen und Antworten bleiben ausschließlich in knowledge_questions. Aktive Fragen tragen Bezüge auch ohne Antwort, über dieselben revisionsgeprüften RPCs. Die Gesetzesdetailansicht zeigt alle Bezüge und bietet für knowledge.write eine atomare neue Wissensfrage, eine durchsuchbare Sammelzuordnung bestehender aktiver Einträge sowie Bearbeitung und Entfernung. Beim Zusammenführen werden fehlende Bezüge dedupliziert auf die Zielfrage kopiert und die Quellzeilen nachvollziehbar abgelöst; beim Wiederherstellen werden sie ohne Wissensverlust reaktiviert. Das Limit von 100 Bezügen je Eintrag wird in der Datenbank atomar durchgesetzt.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -839,7 +894,7 @@ Mandantenbezogene Junction zwischen bestehenden Wissensfragen und dem Gesetzeska
 - **Services:** —
 - **Hooks:** `src/features/knowledge/laws/hooks.ts`
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `knowledge_law_link_create`, `knowledge_law_link_update`, `knowledge_law_link_remove`, `knowledge_law_link_assign_many`, `knowledge_qa_create_question_with_law`, `knowledge_law_links_selftest`, `knowledge_law_detail_actions_selftest`, `legislative_memory_selftest`, `law_knowledge_list`
+- **Datenbankfunktionen:** `knowledge_law_link_create`, `knowledge_law_link_update`, `knowledge_law_link_remove`, `knowledge_law_link_assign_many`, `knowledge_qa_create_question_with_law`, `knowledge_law_links_selftest`, `knowledge_law_detail_actions_selftest`, `knowledge_law_links_lifecycle_selftest`, `knowledge_law_links_enforce_limit`, `legislative_memory_selftest`, `law_knowledge_list`
 - **Tabellen:** `knowledge_law_links`, `knowledge_questions`, `knowledge_question_events`, `laws`
 - **Abhängigkeiten:** —
 - **Selbsttests:** `laws-links`, `legislative-memory`
@@ -855,6 +910,7 @@ Mandantenbezogene Junction zwischen bestehenden Wissensfragen und dem Gesetzeska
 - supabase/migrations/20261202390000_law_detail.sql
 - supabase/migrations/20261202400000_law_detail_actions.sql
 - supabase/migrations/20261202410000_legislative_memory_selftest.sql
+- supabase/migrations/20261202440000_knowledge_law_link_lifecycle.sql
 - src/features/knowledge/laws/hooks.ts
 - src/features/knowledge/laws/types.ts
 - src/features/knowledge/laws/components/LawCatalog.tsx
@@ -876,11 +932,114 @@ Mandantenbezogene Junction zwischen bestehenden Wissensfragen und dem Gesetzeska
 
 **Bekannte Einschränkungen**
 
-- Ein Wissenseintrag kann bis zu 100 Gesetzesbezüge anzeigen; die Liste ist entsprechend begrenzt.
-- Die Sammelzuordnung verarbeitet höchstens 50 bestehende, beantwortete Wissenseinträge pro Aufruf; offene Fragen werden dabei übersprungen.
+- Ein Wissenseintrag trägt höchstens 100 aktive Gesetzesbezüge; die Anlage darüber hinaus bricht den gesamten Schreibpfad ab.
+- Die Sammelzuordnung verarbeitet höchstens 50 aktive Wissenseinträge pro Aufruf; archivierte, zusammengeführte und unsichtbare Einträge werden übersprungen.
 - Die neue Wissensfrage wird als offene Frage mit Gesetzesbezug angelegt; eine Antwort entsteht weiterhin ausschließlich über die bestehende Wissenslogik.
-- Das Zusammenführen von Fragen verschiebt bestehende Zuordnungen in diesem Auftrag nicht.
+- Beim Wiederherstellen einer zusammengeführten Frage bleiben bearbeitete Kopien und Kopien auf bereits archivierten Zwischenzielen erhalten; nur unveränderte, vom Zusammenführen erzeugte Kopien auf einer aktiven Zielfrage entfallen.
 - Archivierte Gesetze bleiben an bestehenden Zuordnungen lesbar, können aber nicht neu zugeordnet werden.
+- Das Zuordnungslimit wird im Server-Selbsttest nicht ausgeschöpft; der atomare Abbruch über 100 Bezüge ist im PGlite-Datenbanktest belegt.
+- Am 2. Dezember 2026 wurden die PGlite- und Vitest-Prüfungen bestanden. Ein angemeldeter Browser-Klicktest und ein echter Lauf im Selbsttest-Center wurden mangels Testkonto nicht ausgeführt; die Bedienung der Zuordnungsdialoge gilt daher nicht als im Browser bestanden.
+- Ein übersprungener Server-Selbsttest wird seit dem 2. Dezember 2026 als `skipped` geführt und blockiert den Gesamtlauf; er zählt nicht als bestandener Schritt.
+
+**Offene Prüfpunkte**
+
+- Keine.
+
+### `knowledge.law-proceedings` — Zuordnung parlamentarischer Vorgänge zu Gesetzen
+Mandantenbezogene Junction zwischen dem Gesetzeskatalog und den importierten PARLIS-Vorgängen. Sie speichert nur Verweise und die fachliche Einordnung (Gesetzentwurf, Änderungsantrag, Parlamentarische Anfrage, Antrag, Stellungnahme, Umsetzung und Evaluation, Sonstiger Bezug) sowie optionalen Normbezug und Notiz. PARLIS-Titel, Drucksachen und Texte werden weder kopiert noch verändert. Zusammengesetzte Fremdschlüssel halten Mandant und Gesetz sowie Wahlperiode und Vorgang konsistent; ein Vorgang ist je Gesetz und Beziehungstyp nur einmal zugeordnet. Geschrieben wird ausschließlich über berechtigungsgeprüfte, revisionssichere RPCs; eine append-only-Historie dokumentiert Anlage, Änderung und Entfernung. Archivierte Gesetze behalten ihre Zuordnungen. In der Gesetzesakte zeigt der Reiter „Parlamentarische Vorgänge“ die Zuordnungen gefiltert nach Wahlperiode und Beziehungstyp, paginiert und mit PARLIS-Detailansicht und Originaldokument. Der Auswahldialog nutzt die vorhandene PARLIS-Suche oder eine manuell eingegebene Vorgangs-ID; in der PARLIS-Ansicht zeigt jede Vorgangskarte die internen Gesetzesbezüge kompakt, verlinkt in die gefilterte Gesetzesakte und bietet die Aktion „Gesetz zuordnen“ für ein oder mehrere Gesetze. Die Bezüge werden für sichtbare Vorgänge gebündelt geladen; es gibt keine automatische Zuordnung und keine automatische Übernahme von Regierungsantworten.
+
+- **Kategorie:** fachlich
+- **Implementierung:** implementiert
+- **Einbindung:** UI
+- **Testabdeckung:** Selbsttest
+- **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
+- **Routen:** `/wissen/gesetze/:lawId`
+- **Frontend-Komponenten:** `src/features/knowledge/laws/components/LawDetail.tsx`, `src/features/knowledge/laws/components/LawProceedingsPanel.tsx`, `src/features/knowledge/laws/components/LawProceedingAssignDialog.tsx`, `src/features/parlis/DocumentCard.tsx`, `src/features/parlis/ProceedingDetails.tsx`, `src/features/knowledge/laws/components/LawProceedingLinks.tsx`, `src/features/knowledge/laws/components/LawProceedingLawAssignDialog.tsx`
+- **Services:** —
+- **Hooks:** `src/features/knowledge/laws/proceedingsHooks.ts`
+- **Edge Functions:** —
+- **Datenbankfunktionen:** `law_proceeding_link_create`, `law_proceeding_link_update`, `law_proceeding_link_remove`, `law_proceeding_list`, `law_proceeding_targets`, `law_proceedings_selftest`, `law_proceedings_record_event`
+- **Tabellen:** `law_proceedings`, `law_proceeding_events`, `laws`, `parlis_proceedings`
+- **Abhängigkeiten:** —
+- **Selbsttests:** `law-proceedings`
+- **Unit-Tests:** `src/features/knowledge/laws/proceedings.test.ts`, `src/features/knowledge/laws/proceedingsHooks.test.tsx`, `src/features/knowledge/laws/components/LawDetail.test.tsx`, `src/features/knowledge/laws/components/LawProceedingsPanel.test.tsx`, `src/features/knowledge/laws/components/LawProceedingAssignDialog.test.tsx`, `src/features/knowledge/laws/components/LawProceedingLinks.test.tsx`, `src/features/knowledge/laws/components/LawProceedingLawAssignDialog.test.tsx`, `src/features/parlis/ParlisView.test.tsx`
+- **Integrationstests:** —
+- **Browser-Tests:** —
+- **Dokumentation:** `docs/legislative-memory.md`
+
+**Nachweise im Quellcode**
+
+- supabase/migrations/20261202460000_law_proceedings.sql
+- supabase/migrations/20261202470000_law_proceeding_list.sql
+- src/features/knowledge/laws/proceedings.ts
+- src/features/knowledge/laws/proceedingsHooks.ts
+- src/features/knowledge/laws/components/LawProceedingsPanel.tsx
+- src/features/knowledge/laws/components/LawProceedingAssignDialog.tsx
+- src/features/selftest/scenarios/law-proceedings.ts
+- scripts/test-law-proceedings.mjs
+- src/integrations/supabase/types.ts
+- supabase/migrations/20261202480000_law_proceeding_targets.sql
+- src/features/parlis/ParlisView.tsx
+- src/features/parlis/ParlisView.test.tsx
+- src/features/knowledge/laws/components/LawProceedingLinks.test.tsx
+- src/features/knowledge/laws/components/LawProceedingLawAssignDialog.test.tsx
+
+**Bekannte Einschränkungen**
+
+- Der Reiter legt Zuordnungen an und zeigt sie an; Bearbeiten und Entfernen sind über die berechtigungsgeprüften RPCs und Hooks vorhanden, aber noch nicht bedienbar.
+- Die PARLIS-Ansicht ordnet ebenfalls nur an; bestehende Bezüge lassen sich dort anzeigen und öffnen, aber nicht ändern oder entfernen.
+- Der Beziehungstyp ist eine fachliche Einordnung und kein amtlicher Verfahrensstatus; PARLIS-Originaldaten bleiben unverändert und werden nicht dupliziert.
+- Interne Anmerkungen und Bezüge liefert ausschließlich der mandantenbezogene RPC für aktive Mitgliedschaften; öffentliche PARLIS-Daten enthalten sie nicht.
+- Mandantenübergreifende Schreibversuche, zusammengesetzte Fremdschlüssel und die PARLIS-Schreibsperre prüft der separate PGlite-Datenbanktest; ein Browserpfad wird nicht geprüft.
+- Am 2. Dezember 2026 wurden die PGlite- und Vitest-Prüfungen bestanden. Die Zuordnung aus der Gesetzesakte und aus PARLIS wurde nicht angemeldet im Browser durchgeklickt; ein Selbsttest-Center-Lauf fand nicht statt.
+
+**Offene Prüfpunkte**
+
+- Keine.
+
+### `knowledge.law-chronicle` — Chronik der Gesetzesakte
+Dritter Reiter der Gesetzesakte, der die zugeordneten öffentlichen PARLIS-Vorgänge, die zugeordneten internen Wissenseinträge und ausgewählte fachlich relevante Wissensereignisse (Prüfung, Prüfanforderung, Gesetzesbezug) aus den bestehenden Tabellen und Historien zusammenführt. Es gibt keine redundante Timeline-Tabelle: Die begrenzte Read-RPC law_chronology vereinigt die Quellen serverseitig, prüft die aktive Büromitgliedschaft, filtert nach Informationsart, Zeitraum und Paragraphenbezug und liefert eine nach Ereignisdatum absteigend sortierte Seite. Die Oberfläche gruppiert nach Jahren, zeigt Wahlperioden nur aus expliziten PARLIS-Angaben, unterscheidet öffentliche Dokumente und internes Wissen über Badge, Farbe und Quellenlink und trennt Ereignis-, Wissensstand-, Rechtsstand- und technisches Erfassungsdatum. Interne Einträge erhalten nie allein aus ihrem Erfassungsdatum eine Wahlperiode.
+
+- **Kategorie:** fachlich
+- **Implementierung:** implementiert
+- **Einbindung:** UI
+- **Testabdeckung:** Selbsttest
+- **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
+- **Routen:** `/wissen/gesetze/:lawId`
+- **Frontend-Komponenten:** `src/features/knowledge/laws/components/LawDetail.tsx`, `src/features/knowledge/laws/components/LawChronologyPanel.tsx`
+- **Services:** —
+- **Hooks:** `src/features/knowledge/laws/chronologyHooks.ts`
+- **Edge Functions:** —
+- **Datenbankfunktionen:** `law_chronology`
+- **Tabellen:** `law_proceedings`, `parlis_proceedings`, `knowledge_questions`, `knowledge_law_links`, `knowledge_question_events`, `laws`
+- **Abhängigkeiten:** —
+- **Selbsttests:** `law-proceedings`
+- **Unit-Tests:** `src/features/knowledge/laws/chronology.test.ts`, `src/features/knowledge/laws/chronologyHooks.test.tsx`, `src/features/knowledge/laws/components/LawChronologyPanel.test.tsx`, `src/features/knowledge/laws/components/LawDetail.test.tsx`
+- **Integrationstests:** —
+- **Browser-Tests:** —
+- **Dokumentation:** `docs/legislative-memory.md`
+
+**Nachweise im Quellcode**
+
+- supabase/migrations/20261202490000_law_chronology.sql
+- src/features/knowledge/laws/chronology.ts
+- src/features/knowledge/laws/chronologyHooks.ts
+- src/features/knowledge/laws/components/LawChronologyPanel.tsx
+- src/features/knowledge/laws/components/LawChronologyPanel.module.css
+- src/features/knowledge/laws/components/LawDetail.tsx
+- src/features/selftest/scenarios/law-proceedings.ts
+- scripts/test-law-proceedings.mjs
+- src/integrations/supabase/types.ts
+
+**Bekannte Einschränkungen**
+
+- Die Chronik ist eine Leseansicht; sie legt keine Ereignisse an und verändert keine Quellobjekte.
+- Für internes Wissen existiert kein separates historisches Ereignisdatum. Die Chronik nutzt das Dokumentationsdatum der Antwort und weist Wissensstand, Rechtsstand und Erfassungsdatum getrennt aus; eine Wahlperiode wird daraus nicht abgeleitet.
+- Wissensereignisse sind auf Prüfung, Prüfanforderung sowie Anlage und Änderung eines Gesetzesbezugs begrenzt; jede Metadatenänderung würde die Chronik überladen.
+- Ein Browserpfad und die visuelle Darstellung werden nicht automatisiert geprüft; die Regeln, der Hook und die Komponente sind durch Vitest abgedeckt.
+- Am 2. Dezember 2026 wurde die Chronik über zwei Wahlperioden (17 und 18) im PGlite-Test geprüft; die PGlite- und Vitest-Prüfungen bestanden. Ein angemeldeter Browserlauf und ein Lauf im Selbsttest-Center wurden nicht ausgeführt und gelten nicht als bestandener Geschäftsprozess.
 
 **Offene Prüfpunkte**
 

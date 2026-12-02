@@ -99,7 +99,8 @@
         "queue_social_content_reapproval",
         "reopen_social_content_after_variant_change",
         "enforce_social_content_approval_permissions",
-        "log_social_content_approval_event"
+        "log_social_content_approval_event",
+        "delete_social_content_item_notifications"
       ],
       "tables": [
         "social_content_items",

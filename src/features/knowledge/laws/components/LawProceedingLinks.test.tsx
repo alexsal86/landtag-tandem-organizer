@@ -1,0 +1,112 @@
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { expect, it, vi } from "vitest";
+import type { ComponentProps } from "react";
+import type { LawProceedingTargetLink } from "../proceedings";
+import { LawProceedingLinks } from "./LawProceedingLinks";
+
+const link: LawProceedingTargetLink = {
+  id: "link-1",
+  law_id: "law-1",
+  legislature: 18,
+  vorgangs_id: "V-1",
+  relation_type: "gesetzentwurf",
+  provision_reference: "Art. 1",
+  note: "Nur intern",
+  revision: 1,
+  law: {
+    id: "law-1",
+    title: "Schulgesetz Baden-Württemberg",
+    short_title: "SchulG BW",
+    archived_at: null,
+  },
+};
+
+function renderLinks(
+  overrides: Partial<ComponentProps<typeof LawProceedingLinks>> = {},
+) {
+  const onAssign = vi.fn();
+  const onRetry = vi.fn();
+  render(
+    <MemoryRouter>
+      <LawProceedingLinks
+        proceedingTitle="Gesetzentwurf Schulgesetz"
+        links={[link]}
+        isPending={false}
+        isError={false}
+        canWrite
+        onAssign={onAssign}
+        onRetry={onRetry}
+        {...overrides}
+      />
+    </MemoryRouter>,
+  );
+  return { onAssign, onRetry };
+}
+
+it("zeigt Gesetz, Einordnung, Norm und interne Anmerkung kompakt", () => {
+  renderLinks();
+
+  const row = within(
+    screen.getByRole("region", {
+      name: "Gesetzesbezüge zu Gesetzentwurf Schulgesetz",
+    }),
+  );
+  expect(row.getByText("SchulG BW")).toBeInTheDocument();
+  expect(row.getByText("Gesetzentwurf")).toBeInTheDocument();
+  expect(row.getByText("Art. 1")).toBeInTheDocument();
+  expect(row.getByText("Nur intern")).toBeInTheDocument();
+
+  const target = row.getByRole("link", { name: /SchulG BW/ });
+  expect(target).toHaveAttribute(
+    "title",
+    "SchulG BW in der Gesetzesakte öffnen",
+  );
+  expect(target).toHaveAttribute(
+    "href",
+    "/wissen/gesetze/law-1?reiter=vorgaenge&wahlperiode=18&beziehung=gesetzentwurf#vorgang-link-1",
+  );
+});
+
+it("markiert archivierte Gesetze und erlaubt den Sprung in die Akte", () => {
+  renderLinks({
+    links: [{ ...link, law: { ...link.law, archived_at: "2026-01-01" } }],
+  });
+  expect(screen.getByText("archiviert")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /SchulG BW/ })).toBeInTheDocument();
+});
+
+it("öffnet die Zuordnung mit Schreibrecht", () => {
+  const { onAssign } = renderLinks();
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "Gesetz zuordnen: Gesetzentwurf Schulgesetz",
+    }),
+  );
+  expect(onAssign).toHaveBeenCalled();
+});
+
+it("blendet die Zuordnung ohne Schreibrecht aus", () => {
+  renderLinks({ canWrite: false });
+  expect(
+    screen.queryByRole("button", { name: /Gesetz zuordnen:/ }),
+  ).not.toBeInTheDocument();
+});
+
+it("zeigt den Ladezustand", () => {
+  renderLinks({ links: [], isPending: true });
+  expect(
+    screen.getByText("Gesetzesbezüge werden geladen …"),
+  ).toBeInTheDocument();
+});
+
+it("zeigt den Leerzustand", () => {
+  renderLinks({ links: [] });
+  expect(screen.getByText("Noch kein Gesetzesbezug.")).toBeInTheDocument();
+});
+
+it("bietet im Fehlerfall ein erneutes Laden an", () => {
+  const { onRetry } = renderLinks({ isError: true });
+  fireEvent.click(screen.getByRole("button", { name: "Erneut laden" }));
+  expect(onRetry).toHaveBeenCalled();
+});

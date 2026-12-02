@@ -3,18 +3,12 @@
 
 import { z } from "https://esm.sh/zod@3.23.8";
 import { createServiceRoleClient } from "../_shared/supabase.ts";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+import { isValidParticipantToken, withSafeHandler } from "../_shared/security.ts";
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json" },
   });
 }
 
@@ -26,12 +20,11 @@ const ResponseSchema = z.object({
 
 const BodySchema = z.object({
   poll_id: z.string().uuid(),
-  token: z.string().min(8).max(256),
+  token: z.string().max(256),
   responses: z.array(ResponseSchema).max(100),
 });
 
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+Deno.serve(withSafeHandler("submit-poll-response-by-token", async (req) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
   try {
@@ -40,6 +33,9 @@ Deno.serve(async (req) => {
       return json({ error: "invalid_input", details: parsed.error.flatten() }, 400);
     }
     const { poll_id, token, responses } = parsed.data;
+    if (!isValidParticipantToken(token)) {
+      return json({ error: "invalid_token" }, 400);
+    }
 
     const supabase = createServiceRoleClient();
 
@@ -108,4 +104,4 @@ Deno.serve(async (req) => {
     console.error("submit-poll-response-by-token error", err);
     return json({ error: "server_error" }, 500);
   }
-});
+}));

@@ -25,6 +25,10 @@ export interface TestContext {
 export interface StepResult {
   ok: boolean;
   message: string;
+  /** Gesetzt, wenn die Prüfung nicht ausgeführt werden konnte. Ein solcher
+   * Schritt ist weder bestanden noch fehlgeschlagen und blockiert den grünen
+   * Gesamtstatus. */
+  skipped?: string;
   details?: unknown;
 }
 

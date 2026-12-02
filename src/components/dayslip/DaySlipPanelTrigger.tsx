@@ -33,9 +33,9 @@ export function DaySlipPanelTrigger({
   if (docked && open) return null;
   const accepting = isDragging && canDrop;
   return (
-    <button type="button" className={cn(
-      open && "max-lg:hidden",
-      "fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full border shadow-lg backdrop-blur transition-[transform,background-color,box-shadow] duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+    <button type="button" tabIndex={open ? -1 : undefined} aria-hidden={open || undefined} className={cn(
+      open && "dayslip-trigger-hidden pointer-events-none",
+      "fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full border shadow-lg backdrop-blur transition-[transform,opacity,background-color,box-shadow] duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
       accepting
         ? "border-palette-green bg-palette-green text-white ring-4 ring-palette-green/30 scale-110"
         : "border-border/70 bg-background/90 hover:bg-muted",
@@ -45,7 +45,7 @@ export function DaySlipPanelTrigger({
         <Plus className="pointer-events-none h-9 w-9" strokeWidth={3} aria-hidden="true" />
         <span className="pointer-events-none absolute bottom-full right-0 mb-4 whitespace-nowrap rounded-lg bg-popover px-3 py-2 text-xs font-medium text-popover-foreground shadow-lg border border-palette-green/40">{isOverButton ? "Loslassen zum Hinzufügen" : "Hier zum Tageszettel hinzufügen"}</span>
       </> : showCompletePulse ? <Check className="h-5 w-5 text-palette-green" /> : <ClipboardPen className="h-5 w-5" />}
-      {unresolvedCount > 0 && !accepting && <span className="pointer-events-none absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-palette-green px-1 text-[10px] font-semibold text-white">{unresolvedCount}</span>}
+      {unresolvedCount > 0 && !accepting && <span className="pointer-events-none absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#397d16] px-1 text-[10px] font-semibold text-white">{unresolvedCount}</span>}
     </button>
   );
 }

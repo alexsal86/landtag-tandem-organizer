@@ -120,6 +120,7 @@ export function useKnowledgeQuestions(
           // The RPC keeps its historical argument name; it now carries a topic id.
           p_tag: filters.topic || "",
           p_quick: filters.quick || "",
+          p_law: filters.law || undefined,
         })
         .abortSignal(signal);
       if (error) throw new Error(error.message);

@@ -230,3 +230,15 @@
 @media (prefers-reduced-motion: reduce) {
   .parlis-details-toggle svg { transition: none; }
 }
+
+.parlis-law-notice {
+  margin: 0 0 12px;
+  padding: 9px 12px;
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+  font-size: .875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}

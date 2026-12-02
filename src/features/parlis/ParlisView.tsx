@@ -1,9 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ChevronDown, Search } from "lucide-react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { useActionPermission } from "@/hooks/useActionPermission";
+import { LawProceedingLinks } from "@/features/knowledge/laws/components/LawProceedingLinks";
+import { LawProceedingLawAssignDialog } from "@/features/knowledge/laws/components/LawProceedingLawAssignDialog";
+import type { LawProceedingLawAssignResult } from "@/features/knowledge/laws/components/LawProceedingLawAssignDialog";
+import { useLawProceedingTargets } from "@/features/knowledge/laws/proceedingsHooks";
+import { lawProceedingTargetKey } from "@/features/knowledge/laws/proceedings";
+import type { Proceeding } from "./documents";
 import { InitiativeRankings } from "./InitiativeRankings";
 import { TopicFilter } from "./TopicFilter";
 import { DocumentCard } from "./DocumentCard";
@@ -50,7 +57,10 @@ function ProceedingsForLegislature({ legislature, changeLegislature }: {
   const [dimension, setDimension] = useState<Dimension>("datum");
   const [analysisOpen, setAnalysisOpen] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
+  const [assignRow, setAssignRow] = useState<Proceeding | null>(null);
+  const [assignNotice, setAssignNotice] = useState("");
   const loadMore = useRef<HTMLButtonElement>(null);
+  const lawAssignment = useActionPermission("knowledge.write");
 
   useEffect(() => {
     const timer = window.setTimeout(() => setSearchText(search.trim()), 250);
@@ -100,9 +110,19 @@ function ProceedingsForLegislature({ legislature, changeLegislature }: {
   }, [fetchNextPage, hasNextPage, isFetching, isFetchNextPageError, search, searchText]);
 
   const first = query.data?.pages[0];
-  const rows = query.data?.pages.flatMap(page => page.rows) ?? [];
+  const rows = useMemo(
+    () => query.data?.pages.flatMap(page => page.rows) ?? [],
+    [query.data],
+  );
   const deputyName = deputyKey ? rows.find(row => row.deputies.some(([key]) => key === deputyKey))
     ?.deputies.find(([key]) => key === deputyKey)?.[1] : undefined;
+  // Ein Aufruf pro Block sichtbarer Vorgänge statt einer Abfrage je Karte.
+  const targets = useMemo(
+    () => rows.map(row => ({ legislature, vorgangs_id: row.vorgangs_id })),
+    [rows, legislature],
+  );
+  const proceedingLinks = useLawProceedingTargets(targets);
+  const canAssignLaw = lawAssignment.allowed;
   const chartGroups = first?.groups ?? [];
   const max = Math.max(1, ...chartGroups.map(([, count]) => count));
   const hasFilters = !!(search || documentKind || ministry || selected || deputyKey || oldestFirst || Object.values(filters).some(Boolean));
@@ -110,6 +130,20 @@ function ProceedingsForLegislature({ legislature, changeLegislature }: {
   function updateFilter(key: keyof typeof emptyFilters, value: string) {
     setFilters(current => ({ ...current, [key]: value }));
     setSelected(null);
+  }
+
+  function linksFor(row: Proceeding) {
+    return proceedingLinks.byTarget.get(
+      lawProceedingTargetKey(legislature, row.vorgangs_id),
+    ) ?? [];
+  }
+
+  function assignedNotice(result: LawProceedingLawAssignResult) {
+    const created = `${result.created} ${result.created === 1 ? "Gesetzesbezug" : "Gesetzesbezüge"} zugeordnet.`;
+    if (result.failed.length === 0) return created;
+    return `${created} ${result.failed.length} nicht zugeordnet: ${result.failed
+      .map(failure => `${failure.law} (${failure.message})`)
+      .join("; ")}`;
   }
 
   function clearDeputy() {
@@ -240,9 +274,24 @@ function ProceedingsForLegislature({ legislature, changeLegislature }: {
               {documentCount(first.count ?? 0)} <span>von {number.format(first.total ?? 0)}</span>
               {selected !== null && <span> · {groupLabel(selected, dimension)}</span>}
             </h2>
+            {assignNotice && <p className="parlis-law-notice" role="status">{assignNotice}</p>}
             {!rows.length && <p className="parlis-empty">Keine Vorgänge gefunden.</p>}
             {rows.length > 0 && <ul className="parlis-card-list">
-              {rows.map(row => <li key={row.vorgangs_id}><DocumentCard row={row} /></li>)}
+              {rows.map(row => <li key={row.vorgangs_id}>
+                <DocumentCard row={row} />
+                <LawProceedingLinks
+                  proceedingTitle={row.titel || row.vorgangs_id}
+                  links={linksFor(row)}
+                  isPending={proceedingLinks.isPending}
+                  isError={proceedingLinks.isError}
+                  canWrite={canAssignLaw}
+                  onAssign={() => {
+                    setAssignNotice("");
+                    setAssignRow(row);
+                  }}
+                  onRetry={() => void proceedingLinks.refetch()}
+                />
+              </li>)}
             </ul>}
             {hasNextPage && (
               <Button ref={loadMore} variant="outline" disabled={isFetching}
@@ -253,6 +302,19 @@ function ProceedingsForLegislature({ legislature, changeLegislature }: {
             )}
           </>}
         </section>
+        {assignRow && (
+          <LawProceedingLawAssignDialog
+            legislature={legislature}
+            vorgangsId={assignRow.vorgangs_id}
+            proceedingTitle={assignRow.titel || assignRow.vorgangs_id}
+            existingLinks={linksFor(assignRow)}
+            onClose={() => setAssignRow(null)}
+            onAssigned={result => {
+              setAssignRow(null);
+              setAssignNotice(assignedNotice(result));
+            }}
+          />
+        )}
       </div>
     </section>
   );

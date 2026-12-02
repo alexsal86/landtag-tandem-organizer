@@ -77,6 +77,11 @@ gewählten Mandanten entspricht.
   IDs bewusst gar nicht; dann bleiben der Kanal auf `task_decisions` und der
   reguläre Reload. `external_events` hat ebenfalls keine eigene `tenant_id` und
   wird deshalb nicht ungefiltert abonniert.
+- Der Hook teilt seine Kanäle wie `useDashboardRealtime`: ein Kanal pro Mandant
+  und Filter (also pro ID-Liste) mit Referenzzählung. Ansichten mit denselben
+  geladenen IDs hören auf denselben Kanal; erst der letzte Abnehmer entfernt
+  ihn. Jede Ansicht entprellt ihre eigene Aktualisierung weiterhin separat, das
+  Verhalten pro Ansicht bleibt unverändert.
 
 ## Cache und Realtime
 

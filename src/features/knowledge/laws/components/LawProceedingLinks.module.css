@@ -1,0 +1,152 @@
+.links {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 8px 12px 10px;
+  border: 1px solid var(--border-default, #e5e7eb);
+  border-radius: 10px;
+  background: var(--surface-muted, #f8fafc);
+  color: var(--text-secondary, #475569);
+  font-size: 0.8125rem;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+
+.heading {
+  margin: 0;
+  color: var(--text-secondary, #475569);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.assign {
+  min-height: 2rem;
+  padding: 0 10px;
+  font-size: 0.8125rem;
+}
+
+.state {
+  margin: 0;
+  color: var(--text-secondary, #475569);
+}
+
+.retry {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text, #1d4ed8);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  min-width: 0;
+}
+
+.item {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  color: var(--text-primary, #0f172a);
+  font-weight: 500;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.item:hover .law,
+.item:focus-visible .law {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.item:focus-visible {
+  outline: 2px solid var(--accent-text, #1d4ed8);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.icon {
+  flex: none;
+  color: var(--text-secondary, #475569);
+}
+
+.law {
+  font-size: 0.8125rem;
+}
+
+.relation,
+.archived {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--surface-card, #fff);
+  color: var(--text-secondary, #475569);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.archived {
+  color: #92400e;
+}
+
+.meta {
+  display: flex;
+  gap: 4px;
+  margin: 1px 0 0 19px;
+  color: var(--text-secondary, #475569);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  min-width: 0;
+}
+
+.provision {
+  flex: none;
+  font-weight: 500;
+  color: var(--text-secondary, #475569);
+}
+
+.note {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 639px) {
+  .links {
+    padding: 8px 10px 10px;
+  }
+
+  .assign {
+    min-height: 44px;
+  }
+
+  .meta {
+    margin-left: 0;
+    flex-wrap: wrap;
+  }
+
+  .note {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+}

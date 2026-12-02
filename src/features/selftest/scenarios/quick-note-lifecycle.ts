@@ -1088,8 +1088,12 @@ export const quickNoteLifecycleScenario: TestScenario = {
         } catch (error) {
           assertStops = error instanceof SyncSessionEndedError;
         }
+        // Die Abmeldung meldet alle im Browser angemeldeten Flushes (z. B. Notizen
+        // und Tageszettel). Der Prüfpunkt darf deshalb nicht den ersten Eintrag
+        // nehmen, sondern muss sein eigenes Ziel über die ID suchen.
+        const timedOut = timed.outcomes.find(outcome => outcome.id === "selftest-abortable")?.status === "timeout";
         const checks = {
-          timedOut: timed.outcomes[0]?.status === "timeout",
+          timedOut,
           signalDelivered: seen?.aborted === true,
           flushStopped: stopped,
           noteNamesTimeout: timed.note.includes("Zeitlimit"),
@@ -1389,7 +1393,7 @@ export const quickNoteLifecycleScenario: TestScenario = {
         const { data, error } = await supabase.rpc("quick_note_share_notification_selftest", { p_tenant: ctx.tenantId });
         if (error) return { ok: false, message: describeError(error) };
         const result = data as { ok?: boolean; skipped?: string; message?: string; delivered?: number } | null;
-        if (result?.skipped) return { ok: true, message: result.skipped };
+        if (result?.skipped) return { ok: true, skipped: result.skipped, message: result.skipped };
         const ok = result?.ok === true;
         return {
           ok,

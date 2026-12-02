@@ -6,6 +6,7 @@ import { CalendarSidebarSources, type CalendarSource } from "./CalendarSidebarSo
 
 interface CalendarHeaderProps {
   collapsed?: boolean;
+  privateSource?: CalendarSource;
   onShowPolls: () => void;
   onCreateAppointment?: () => void;
   selectedDate: Date;
@@ -16,6 +17,7 @@ interface CalendarHeaderProps {
 
 export function CalendarHeader({
   collapsed = false,
+  privateSource,
   onShowPolls,
   onCreateAppointment,
   selectedDate,
@@ -46,7 +48,7 @@ export function CalendarHeader({
     <div className="h-full border-r bg-muted/30 p-2 overflow-y-auto space-y-3">
       <Button size="icon" title="Neuer Termin" aria-label="Neuer Termin" onClick={createAppointment}><Plus className="h-4 w-4" /></Button>
       <Button size="icon" variant="outline" title="Abstimmungen" aria-label="Abstimmungen" onClick={onShowPolls}><Vote className="h-4 w-4" /></Button>
-      <CalendarSidebarSources collapsed hiddenSourceKeys={hiddenSourceKeys} onToggleVisibility={onToggleSourceVisibility} />
+      <CalendarSidebarSources collapsed privateSource={privateSource} hiddenSourceKeys={hiddenSourceKeys} onToggleVisibility={onToggleSourceVisibility} />
     </div>
   );
 
@@ -112,6 +114,7 @@ export function CalendarHeader({
       </div>
 
       <CalendarSidebarSources
+        privateSource={privateSource}
         hiddenSourceKeys={hiddenSourceKeys}
         onToggleVisibility={onToggleSourceVisibility}
       />
