@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
-import { DEFAULT_DAY_TEMPLATES, DEFAULT_WEEKDAY_TEMPLATES, STORAGE_KEY, normalizeDayTemplates, normalizeWeekdayTemplates, type DaySlipSettings, type DaySlipStore } from "../dayslipTypes";
+import { DEFAULT_DAY_TEMPLATES, DEFAULT_WEEKDAY_TEMPLATES, STORAGE_KEY, normalizeDayTemplates, normalizeWeekdayTemplates, toDayKey, type DaySlipSettings, type DaySlipStore } from "../dayslipTypes";
 import { normalizeStore } from "../daySlipState";
+import { archivePageHasMore, DAY_SLIP_ARCHIVE_PAGE_SIZE, daySlipWindowStart, oldestCompletedDayKey, pruneDaySlipStore } from "../daySlipWindow";
+import { fetchDaySlipArchivePage, fetchDaySlipDay, fetchDaySlipWindow, fetchUnfinishedDaySlips } from "../daySlipRepository";
 import { mergeDaySlips } from "../daySlipMerge";
 import { registerLocalFlush } from "@/features/privacy/localSync";
 import { localWritesAllowed } from "@/features/privacy/localWriteLock";
@@ -80,21 +82,33 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
   // schnellen Start und die Verlustzählung bei der Abmeldung erhalten.
   const offline = useMemo(() => createDaySlipOfflineStore(cacheKey), [cacheKey]);
   const pendingWrites = useRef<Map<string, PendingWrite>>(new Map());
+  // Auch nach Jahren bleibt die lokale Kopie klein: nur das Arbeitsfenster und
+  // ungespeicherte Tage werden geschrieben, nicht der gesamte Bestand.
+  const boundedStore = useCallback(() => pruneDaySlipStore(storeRef.current, {
+    todayKey: toDayKey(new Date()),
+    // Ungespeicherte und noch offene Tage bleiben erhalten, auch wenn sie älter sind;
+    // abgeschlossene Tage außerhalb des Fensters holt das Archiv bei Bedarf nach.
+    keep: [
+      ...dirty.current.keys(),
+      ...Object.keys(storeRef.current).filter(key => !storeRef.current[key]?.completedAt),
+    ],
+  }).store, []);
   const persistOffline = useCallback(() => {
-    const snapshot = { store: storeRef.current, settings: settingsRef.current, queue: [...pendingWrites.current.values()], savedAt: Date.now() };
+    const snapshot = { store: boundedStore(), settings: settingsRef.current, queue: [...pendingWrites.current.values()], savedAt: Date.now() };
     void offline.then(target => target.write(snapshot)).catch(() => undefined);
-  }, [offline]);
+  }, [offline, boundedStore]);
   const cache = useCallback(() => {
     // Während einer Abmeldung entsteht keine neue Tageszettel-Kopie.
     if (!localWritesAllowed()) return;
-    localStorage.setItem(cacheKey, JSON.stringify({ store: storeRef.current, settings: settingsRef.current, dirtyDays: [...dirty.current.keys()], settingsDirty: settingsVersion.current > 0 } satisfies Cache));
+    localStorage.setItem(cacheKey, JSON.stringify({ store: boundedStore(), settings: settingsRef.current, dirtyDays: [...dirty.current.keys()], settingsDirty: settingsVersion.current > 0 } satisfies Cache));
     persistOffline();
-  }, [cacheKey, persistOffline]);
+  }, [cacheKey, persistOffline, boundedStore]);
   const reportError = useCallback((error: unknown) => {
     if (!active.current) return;
     setSaveStatus("error");
     setSaveError(error && typeof error === "object" && "message" in error ? String(error.message) : String(error));
   }, []);
+
 
   const saveDay = useCallback(async (key: string, signal: AbortSignal): Promise<boolean> => {
     for (let attempt = 0; attempt < MAX_MERGE_ATTEMPTS; attempt += 1) {
@@ -240,6 +254,8 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
     storeRef.current = next;
     renderStore(next);
     schedule();
+    // Der lokale Stand bleibt synchron lesbar (Verlustzählung, Neustart); begrenzt ist er
+    // durch das Arbeitsfenster, nicht durch eine Verzögerung.
     try { cache(); } catch (error) { reportError(error); }
   }, [cache, schedule, reportError]);
 
@@ -278,20 +294,30 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
       } catch { /* Die dauerhafte Ablage ist optional; der localStorage-Stand bleibt. */ }
       // 2) Serverstand abgleichen. Schlägt er fehl, bleibt der lokale Stand nutzbar.
       try {
-        const [days, preferences] = await Promise.all([
-          supabase.from("day_slips").select("day_key, data, revision").eq("user_id", userId).eq("tenant_id", tenantId),
+        const todayKey = toDayKey(new Date());
+        const [days, unfinished, preferences] = await Promise.all([
+          // Bedarfsgerecht: nur das Arbeitsfenster statt des gesamten mehrjährigen Bestands.
+          fetchDaySlipWindow(userId, tenantId, todayKey),
+          // Offene Vortage bleiben unabhängig vom Alter sichtbar, damit nichts still
+          // aus der Übernahme fällt; abgeschlossene alte Tage kommen aus dem Archiv.
+          fetchUnfinishedDaySlips(userId, tenantId, daySlipWindowStart(todayKey)),
           supabase.from("user_preferences").select("key, value").eq("user_id", userId).eq("tenant_id", tenantId).in("key", ["dayslip_settings_v3", "dayslip_recurring", "dayslip_day_templates", "dayslip_week_plan"]),
         ]);
         // Nach einem Wechsel gehört diese Antwort zu einem anderen Büro: verwerfen.
         if (!active.current || token !== loadToken.current) return;
-        if (days.error) throw days.error;
         if (preferences.error) throw preferences.error;
-        const db = normalizeStore(Object.fromEntries((days.data ?? []).map(row => [row.day_key, row.data])));
-        revisions.current = new Map((days.data ?? []).map(row => [row.day_key, Number(row.revision ?? 0)]));
+        const loadedRows = [...days, ...unfinished.filter(row => !days.some(day => day.dayKey === row.dayKey))];
+        const db = normalizeStore(Object.fromEntries(loadedRows.map(row => [row.dayKey, row.data])));
+        revisions.current = new Map(loadedRows.map(row => [row.dayKey, row.revision]));
         // A dirty local day is newer than the last acknowledged DB write. Never replace it on reload.
         const merged = { ...storeRef.current, ...db };
         dirty.current.forEach((_, key) => { if (storeRef.current[key]) merged[key] = storeRef.current[key]; });
-        storeRef.current = merged;
+        // Geladene Altseiten und Cache-Reste außerhalb des Fensters werden nicht mitgeschleppt;
+        // offene Vortage bleiben als Übernahmekandidaten bestehen.
+        storeRef.current = pruneDaySlipStore(merged, {
+          todayKey,
+          keep: [...dirty.current.keys(), ...unfinished.map(row => row.dayKey)],
+        }).store;
         renderStore(merged);
         if (!settingsVersion.current) {
           const prefs = new Map((preferences.data ?? []).map(row => [row.key, row.value]));
@@ -386,6 +412,58 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
   }, [cache, flush, load]);
 
   const retrySave = useCallback(async () => { retryCount.current = 0; if (!readyRef.current) await load(); return flush(); }, [load, flush]);
+
+  // Archiv: seitenweise ältere abgeschlossene Tage, ohne den Bestand vollständig zu laden.
+  const [archiveLoading, setArchiveLoading] = useState(false);
+  const [archiveHasMore, setArchiveHasMore] = useState(true);
+  const archiveCursor = useRef<string | null>(null);
+  const archiveLoadingRef = useRef(false);
+  const loadArchivePage = useCallback(async (): Promise<number> => {
+    if (!readyRef.current || archiveLoadingRef.current) return 0;
+    archiveLoadingRef.current = true;
+    if (active.current) setArchiveLoading(true);
+    try {
+      const before = archiveCursor.current ?? oldestCompletedDayKey(storeRef.current) ?? toDayKey(new Date());
+      const rows = await fetchDaySlipArchivePage(userId, tenantId, before, DAY_SLIP_ARCHIVE_PAGE_SIZE);
+      if (!active.current) return 0;
+      const unseen = rows.filter(row => !storeRef.current[row.dayKey]);
+      if (unseen.length) {
+        const loaded = normalizeStore(Object.fromEntries(unseen.map(row => [row.dayKey, row.data])));
+        unseen.forEach(row => revisions.current.set(row.dayKey, row.revision));
+        storeRef.current = { ...storeRef.current, ...loaded };
+        renderStore(storeRef.current);
+        cache();
+      }
+      if (rows.length) archiveCursor.current = rows[rows.length - 1].dayKey;
+      setArchiveHasMore(archivePageHasMore(rows.length, DAY_SLIP_ARCHIVE_PAGE_SIZE));
+      return unseen.length;
+    } catch (error) {
+      reportError(error);
+      return 0;
+    } finally {
+      archiveLoadingRef.current = false;
+      if (active.current) setArchiveLoading(false);
+    }
+  }, [cache, reportError, tenantId, userId]);
+
+  // Direktsprung zu einem Datum: genau ein Tag, keine Seiten davor.
+  const loadArchiveDay = useCallback(async (dayKey: string): Promise<boolean> => {
+    if (storeRef.current[dayKey]) return true;
+    try {
+      const row = await fetchDaySlipDay(userId, tenantId, dayKey);
+      if (!row) return false;
+      const loaded = normalizeStore({ [dayKey]: row.data })[dayKey];
+      if (!loaded) return false;
+      revisions.current.set(dayKey, row.revision);
+      storeRef.current = { ...storeRef.current, [dayKey]: loaded };
+      renderStore(storeRef.current);
+      cache();
+      return true;
+    } catch (error) {
+      reportError(error);
+      return false;
+    }
+  }, [cache, reportError, tenantId, userId]);
   // Die Abmeldung überträgt wartende Tageszettel begrenzt, bevor sie den
   // verbleibenden Verlust zählt.
   useEffect(() => registerLocalFlush({
@@ -395,5 +473,5 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
     // darf bei der Abmeldung nicht als Erfolg erscheinen.
     flush: signal => flush(signal),
   }), [userId, tenantId, flush]);
-  return { store, storeRef, setStore, settings, setSettings, ready, saveStatus, saveError, flush, retrySave, mergeVersion };
+  return { store, storeRef, setStore, settings, setSettings, ready, saveStatus, saveError, flush, retrySave, mergeVersion, archiveLoading, archiveHasMore, loadArchivePage, loadArchiveDay };
 }

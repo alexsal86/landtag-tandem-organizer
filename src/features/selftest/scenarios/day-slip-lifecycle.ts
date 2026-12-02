@@ -10,11 +10,15 @@ import { linkedEntityStatus } from "@/components/dayslip/daySlipLinkStatus";
 import { caseStepReleased } from "@/components/dayslip/daySlipWriteGuard";
 import { acknowledgeWrite, enqueueWrite, MAX_AUTOMATIC_ATTEMPTS, pendingKeys, recordFailure, shouldRetryAutomatically } from "@/components/dayslip/offline/changeQueue";
 import { clearLegacyDaySlipData, LEGACY_DAY_SLIP_KEYS, planLegacyMigration, readLegacyDaySlipData } from "@/components/dayslip/daySlipLegacyMigration";
+import { DAY_SLIP_SCHEMA_VERSION, normalizeDaySlipDay } from "@/components/dayslip/daySlipDocument";
+import { archivePageHasMore, pruneDaySlipStore } from "@/components/dayslip/daySlipWindow";
 import { daySlipCacheKey } from "@/components/dayslip/hooks/useDaySlipPersistence";
 import { createExportTarget } from "@/components/dayslip/daySlipExport";
 import { openLineCount, openPastDays, resolveDayView, shiftDayKey, snoozePresets } from "@/components/dayslip/daySlipNavigation";
 import { parseDaySlipLine } from "@/components/dayslip/daySlipShorthand";
 import { archiveNeighbours, buildArchiveEntry, matchesArchiveQuery } from "@/components/dayslip/daySlipArchive";
+import { groupSearchHits, lineMatchesQuery, searchDayLines, searchLineStatus } from "@/components/dayslip/daySlipSearch";
+import { buildDaySlipCloseOverview } from "@/components/dayslip/daySlipCloseOverview";
 import type { DaySlipDayData, DaySlipSource, DaySlipStore } from "@/components/dayslip/dayslipTypes";
 import { extractLinesFromHtml, toDayKey, toParagraphHtml, toRuleHtml } from "@/components/dayslip/dayslipTypes";
 import { completeDaySlipTask } from "@/components/dayslip/daySlipTaskCompletion";
@@ -28,13 +32,15 @@ export const daySlipLifecycleScenario: TestScenario = {
   description: "Schreibt einen Tageszettel mit verlinkten Zeilen (Notiz, Aufgabe, Vorgang, Entscheidung), lädt ihn neu, prüft Vorlagen-, Wochenplan- und Routinenentscheidung, die Übernahme auf den Folgetag und den Export ohne Dublette. Prüft zudem den Abschluss einer übernommenen Originalaufgabe.",
   touches: ["day_slips", "tasks", "quick_notes"],
   features: ["dayslip"],
-  checks: ["Speichern und erneutes Laden", "Fremder Mandant wird beim Speichern abgewiesen", "Export-Ziele und lokaler Cache sind je Mandant getrennt", "Parallele Bearbeitung wird zeilenweise zusammengeführt", "Zustandsabgleich verknüpfter Zeilen (erledigt, wieder geöffnet, Frist, gelöscht)", "Link-Erhalt bei Übernahme", "Keine doppelte Übernahme", "Abschluss der verknüpften Originalaufgabe", "Wochentag-Vorlage, Wochenplan und Routinen entscheiden einmal pro Tag; nur leere Zettel erhalten Vorlage und Plan", "Archivierte Vorlagenentscheidung übersteht Speichern und Neuladen", "Export trifft dasselbe Ziel ohne Dublette (Aufgabe und Notiz)", "Schreiben in einen fremden Zettel wird verweigert, fremde Zettel bleiben unlesbar", "Stimmung übersteht Speichern und Neuladen", "Archiv trennt abgeschlossene und offene Tage nach dem Neuladen", "Frühere Tage ohne Abschluss bleiben lesbar", "Snooze-Vorschläge ohne doppeltes Ziel", "Löschen mit Rückgängig", "Getippte Kürzel ohne Automatik", "Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn"],
+  checks: ["Speichern und erneutes Laden", "Fremder Mandant wird beim Speichern abgewiesen", "Export-Ziele und lokaler Cache sind je Mandant getrennt", "Parallele Bearbeitung wird zeilenweise zusammengeführt", "Zustandsabgleich verknüpfter Zeilen (erledigt, wieder geöffnet, Frist, gelöscht)", "Link-Erhalt bei Übernahme", "Keine doppelte Übernahme", "Abschluss der verknüpften Originalaufgabe", "Wochentag-Vorlage, Wochenplan und Routinen entscheiden einmal pro Tag; nur leere Zettel erhalten Vorlage und Plan", "Archivierte Vorlagenentscheidung übersteht Speichern und Neuladen", "Export trifft dasselbe Ziel ohne Dublette (Aufgabe und Notiz)", "Schreiben in einen fremden Zettel wird verweigert, fremde Zettel bleiben unlesbar", "Stimmung übersteht Speichern und Neuladen", "Archiv trennt abgeschlossene und offene Tage nach dem Neuladen", "Frühere Tage ohne Abschluss bleiben lesbar", "Snooze-Vorschläge ohne doppeltes Ziel", "Löschen mit Rückgängig", "Getippte Kürzel ohne Automatik", "Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn", "Volltextsuche über alle Tage mit Datums-, Status- und Entitätsfiltern und Zeilensprung", "Tagesabschluss bündelt Fristen, Zusagen, Aufgaben, Unzugeordnetes, Wiedervorlagen und verlangt eine Bestätigung für offene Vortage"],
   limitations: [
     "Der Abschluss prüft die gespeicherte Originalaufgabe. Die Bedienung im Browser wird dabei nicht geprüft.",
     "Kürzel belegen die Zuordnung nur vor; erstellt wird erst mit dem Abschluss, und Mehrdeutiges bleibt Text.",
     "Frühere Tage werden nur gelesen; abgeschlossen werden kann weiterhin ausschließlich der aktuelle Tag.",
     "Die Startentscheidung wird als Regel und über den gespeicherten Zettel geprüft; das automatische Einfügen beim ersten Öffnen im Browser beobachtet der Selbsttest nicht.",
     "Die Lesesperre fremder Zettel wird mit einer erfundenen Nutzer-ID geprüft, nicht mit einem zweiten angemeldeten Konto.",
+    "Die Abschlussübersicht wird als Regel geprüft; das Setzen der Bestätigung im Browser beobachtet der Selbsttest nicht.",
+    "Offene Vortagspunkte werden aus den geladenen Tagen geprüft; ältere, nie abgeschlossene Tage erscheinen erst nach dem Nachladen.",
   ],
   writes: [
     { table: "day_slips", columns: ["user_id", "tenant_id", "day_key", "data"] },
@@ -250,6 +256,35 @@ export const daySlipLifecycleScenario: TestScenario = {
             && legacyPlan.settings.recurringItems.length === 1,
           altkopieGeloescht: LEGACY_DAY_SLIP_KEYS.every(storageKey => !legacyEntries.has(storageKey))
             && legacyEntries.has(`day-slip-v2:user:tenant`),
+          // Mehrjährige Nutzung: nur das Arbeitsfenster laden und lokal halten;
+          // ungespeicherte Tage bleiben unabhängig vom Alter erhalten.
+          ladefensterUndArchiv: (() => {
+            const store = {
+              "2026-12-01": { html: toParagraphHtml({ id: "heute", text: "Heute" }), plainText: "Heute", struckLineIds: [] },
+              "2026-06-01": { html: toParagraphHtml({ id: "alt", text: "Alt" }), plainText: "Alt", struckLineIds: [], completedAt: "2026-06-01T18:00:00.000Z" },
+              "2025-01-02": { html: toParagraphHtml({ id: "dirty", text: "Ungespeichert" }), plainText: "Ungespeichert", struckLineIds: [] },
+            };
+            const pruned = pruneDaySlipStore(store, { todayKey: "2026-12-01", keep: ["2025-01-02"] });
+            return Object.keys(pruned.store).sort().join() === "2025-01-02,2026-12-01"
+              && pruned.removed === 1
+              && archivePageHasMore(3, 3)
+              && !archivePageHasMore(2, 3);
+          })(),
+          // Ein Dokumentmodell: Klartext und Erledigt-Zustand stammen aus dem HTML,
+          // ein widersprechender Editor-Cache wird verworfen statt mitgeschleppt.
+          dokumentEinKlarText: (() => {
+            const doc = normalizeDaySlipDay({
+              html: toParagraphHtml({ id: "zeile", text: "Nur im HTML" }),
+              plainText: "veraltet",
+              struckLines: ["zeile"],
+              nodes: JSON.stringify({ root: { type: "root", children: [{ type: "dayslip-line", lineId: "fremd", children: [{ type: "text", text: "Andere Fassung" }] }] } }),
+            });
+            return doc?.plainText === "Nur im HTML"
+              && doc?.struckLineIds?.join() === "zeile"
+              && doc?.struckLines === undefined
+              && doc?.nodes === undefined
+              && doc?.schemaVersion === DAY_SLIP_SCHEMA_VERSION;
+          })(),
           offlineWarteschlange: aktualisiert.length === 1
             && pendingKeys(aktualisiert).includes(key)
             && bestaetigt.length === 0
@@ -614,6 +649,111 @@ export const daySlipLifecycleScenario: TestScenario = {
         return failed.length
           ? { ok: false, message: `Fehler: ${failed.join(", ")}`, details: checks }
           : { ok: true, message: "Archiv liest den Erledigt-Zustand aus dem Inhalt und trennt erledigt, zugewiesen und offen.", details: checks };
+      },
+    },
+    {
+      id: "cross-day-search", label: "Volltextsuche filtert Zeilen nach Text, Status, Entität und Zeitraum", kind: "logic",
+      run: async () => {
+        const day: DaySlipDayData = {
+          html: toParagraphHtml({ id: "aufgabe", text: "Ausschuss vorbereiten", source: { type: "task", id: "task-1" } })
+            + toParagraphHtml({ id: "offen", text: "Ausschuss nachbereiten" })
+            + toParagraphHtml({ id: "archiv", text: "Ausschuss archivieren" })
+            + toParagraphHtml({ id: "fremd", text: "Protokoll schreiben" }),
+          plainText: "",
+          struckLineIds: ["aufgabe", "archiv"],
+          resolved: [
+            { lineId: "aufgabe", text: "Ausschuss vorbereiten", target: "task" },
+            { lineId: "archiv", text: "Ausschuss archivieren", target: "archived" },
+          ],
+          sources: { aufgabe: { type: "task", id: "task-1" } },
+        };
+        const ids = (hits: ReturnType<typeof searchDayLines>) => hits.map(hit => hit.lineId).join();
+        const all = searchDayLines("2026-12-01", day, { query: "aussch" });
+        const assigned = searchDayLines("2026-12-01", day, { query: "ausschuss", status: "assigned" });
+        const archived = searchDayLines("2026-12-01", day, { query: "ausschuss", status: "archived" });
+        const open = searchDayLines("2026-12-01", day, { query: "ausschuss", status: "open" });
+        const entity = searchDayLines("2026-12-01", day, { query: "ausschuss", entity: "task" });
+        const olderDay: DaySlipDayData = { ...day, html: toParagraphHtml({ id: "alt", text: "Ausschuss alt" }), struckLineIds: [], resolved: [] };
+        const groups = groupSearchHits([...all, ...searchDayLines("2026-11-01", olderDay, { query: "ausschuss" })]);
+        const checks = {
+          teilwortUndKleinschreibung: ids(all) === "aufgabe,offen,archiv",
+          alleWoerterNoetig: !lineMatchesQuery("Ausschuss Beschluss", "ausschuss protokoll"),
+          umlautTolerant: lineMatchesQuery("Müller Termin", "muller"),
+          statusZugewiesen: ids(assigned) === "aufgabe" && searchLineStatus(day, "aufgabe") === "assigned",
+          statusArchiviert: ids(archived) === "archiv",
+          statusOffen: ids(open) === "offen",
+          entitaetTask: ids(entity) === "aufgabe",
+          zeitraumGrenzt: searchDayLines("2026-12-01", day, { query: "ausschuss", from: "2026-12-02" }).length === 0,
+          zeilensprungZiel: all.find(hit => hit.lineId === "offen")?.text === "Ausschuss nachbereiten",
+          gruppenNeuesteZuerst: groups.map(group => group.dayKey).join() === "2026-12-01,2026-11-01"
+            && groups[1].hits[0].lineId === "alt",
+        };
+        const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        return failed.length
+          ? { ok: false, message: `Suche weicht ab: ${failed.join(", ")}.`, details: checks }
+          : { ok: true, message: "Die Suche findet Teilwörter über alle Tage, filtert je Zeile nach Status, Entität und Zeitraum und liefert das Zeilenziel für den Sprung.", details: checks };
+      },
+    },
+    {
+      id: "close-overview", label: "Tagesabschluss bündelt Fristen, Zusagen, Aufgaben, Unzugeordnetes und Wiedervorlagen", kind: "logic",
+      run: async () => {
+        const today = "2026-12-02";
+        const users = [{ id: "user-1", name: "Ich" }, { id: "user-2", name: "Kollegin" }];
+        const frist: DaySlipSource = { type: "case", id: "case-1", reminderDay: today, nextActionLabel: "Antwort nachhalten" };
+        const aufgabe: DaySlipSource = { type: "task", id: "task-1", completeTask: true };
+        const todayData: DaySlipDayData = {
+          html: toParagraphHtml({ id: "frist", text: "Frist im Vorgang", source: frist })
+            + toParagraphHtml({ id: "zusage", text: "+ Rückruf @Kollegin" })
+            + toParagraphHtml({ id: "aufgabe", text: "Aufgabe aus der Liste", source: aufgabe })
+            + toParagraphHtml({ id: "offen", text: "Unsortierter Eintrag" }),
+          plainText: "",
+          struckLineIds: ["zusage"],
+          resolved: [{ lineId: "zusage", text: "Rückruf", target: "task", taskOptions: { assignedTo: "user-2" } }],
+          sources: { frist, aufgabe },
+        };
+        const store: DaySlipStore = {
+          "2026-11-30": {
+            html: toParagraphHtml({ id: "wv", text: "Fällige Wiedervorlage" }),
+            plainText: "",
+            struckLineIds: [],
+            resolved: [{ lineId: "wv", text: "Fällige Wiedervorlage", target: "snoozed", snoozeUntil: "2026-12-01" }],
+          },
+          "2026-12-01": { html: toParagraphHtml({ id: "alt", text: "Alter offener Punkt" }), plainText: "", struckLineIds: [] },
+        };
+        const overview = buildDaySlipCloseOverview({
+          store,
+          todayKey: today,
+          entries: extractLinesFromHtml(todayData.html),
+          sources: todayData.sources,
+          resolutions: todayData.resolved ?? [],
+          users,
+          userId: "user-1",
+        });
+        const ids = (items: { id: string }[]) => items.map(item => item.id).join();
+        const ohneVortag = buildDaySlipCloseOverview({
+          store: { [today]: todayData } as DaySlipStore,
+          todayKey: today,
+          entries: extractLinesFromHtml(todayData.html),
+          sources: todayData.sources,
+          resolutions: todayData.resolved ?? [],
+          users,
+          userId: "user-1",
+        });
+        const checks = {
+          fristen: ids(overview.deadlines) === "frist",
+          zusagen: ids(overview.promises) === "zusage" && overview.promises[0]?.assignee === "Kollegin",
+          aufgaben: ids(overview.tasks) === "aufgabe",
+          unzugeordnet: ids(overview.unassigned) === "offen",
+          offenHeute: overview.openToday === 3,
+          wiedervorlage: ids(overview.earlierFollowUps) === "wv",
+          vortag: ids(overview.earlierOpen) === "alt",
+          bestaetigungNoetig: overview.requiresAcknowledgement,
+          ohneVortagFrei: !ohneVortag.requiresAcknowledgement,
+        };
+        const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        return failed.length
+          ? { ok: false, message: `Abschlussübersicht weicht ab: ${failed.join(", ")}.`, details: checks }
+          : { ok: true, message: "Fristen, Zusagen, Aufgaben und Unzugeordnetes sind getrennt; fällige Wiedervorlagen und offene Vortage erzwingen eine bewusste Bestätigung.", details: checks };
       },
     },
   ],

@@ -878,6 +878,11 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Kürzel belegen die Zuordnung nur vor; mehrdeutige Namen und unbekannte Fälligkeiten bleiben Text und werden in der Zuordnung geklärt.
 - Die Zusammenführung arbeitet auf Zeilen-IDs: Bearbeiten zwei Geräte dieselbe Zeile unterschiedlich, bleiben beide Fassungen sichtbar, statt automatisch eine zu verwerfen; ein solcher Widerspruch wird nicht stillschweigend aufgelöst.
 - Tageszettel-Zeilen ohne Mandant (Benutzer ohne Profil und ohne Mitgliedschaft) bleiben nach der Migration unverändert bestehen, sind über die RLS aber für niemanden mehr lesbar; sie werden nicht automatisch gelöscht.
+- Die Volltextsuche durchsucht nur den gespeicherten Klartext des eigenen Kontos im gewählten Mandanten; ungespeicherte lokale Änderungen erscheinen erst nach dem Speichern. Gesucht werden Teilwörter, alle Suchwörter müssen in derselben Zeile vorkommen.
+- Der Status einer gefundenen Zeile folgt der Zuordnung vor dem Häkchen: Eine Zeile mit Notiz-, Aufgaben-, Entscheidungs-, Wiedervorlagen- oder Archivziel erscheint als zugewiesen, Wiedervorlage oder archiviert, auch wenn sie zugleich abgehakt ist. „Erledigt“ meint ein Häkchen ohne Zuordnung.
+- Status- und Entitätsfilter gelten je Zeile; weil sie im Dokument stehen, wendet der Client sie auf die geladenen Tage an und lädt bei vielen ausgeblendeten Tagen bis zu vier Datenseiten nach. Der Sprung zur Zeile lädt den Treffer-Tag bei Bedarf einzeln nach und markiert die Zeile nur kurz.
+- Der Tagesabschluss ordnet Zuordnungsentwürfe den Gruppen Fristen/Zusagen/Aufgaben zu; die Bestätigung für Vortagspunkte wird im Browser gesetzt, der Selbsttest prüft die Regel dahinter. Übernommene Vortagspunkte werden zu heutigen Zeilen und müssen dort erneut zugeordnet werden.
+- Offene Vortagspunkte und fällige Wiedervorlagen werden aus den geladenen Tagen (Arbeitsfenster 45 Tage) geprüft; ältere, nie abgeschlossene Tage erscheinen erst nach dem Nachladen im Archiv.
 
 ### `calendar.holidays`
 

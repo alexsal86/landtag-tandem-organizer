@@ -66,9 +66,11 @@ describe("Tageszettel panel", () => {
     expect(params.get("highlight")).toBe("case-1");
   });
   it("shows only explicitly completed days in the archive", async () => {
+    const openDay = shiftDayKey(today, -3);
+    const closedDay = shiftDayKey(today, -2);
     db.tables.set("day_slips", [
-      { user_id: "user-a", tenant_id: "tenant", day_key: "2026-01-01", data: { html: toParagraphHtml({ id: "open", text: "Open draft" }), plainText: "Open draft" } },
-      { user_id: "user-a", tenant_id: "tenant", day_key: "2026-01-02", data: { html: toParagraphHtml({ id: "closed", text: "Explicit report" }), plainText: "Explicit report", completedAt: "2026-01-02T18:00:00Z" } },
+      { user_id: "user-a", tenant_id: "tenant", day_key: openDay, data: { html: toParagraphHtml({ id: "open", text: "Open draft" }), plainText: "Open draft" } },
+      { user_id: "user-a", tenant_id: "tenant", day_key: closedDay, data: { html: toParagraphHtml({ id: "closed", text: "Explicit report" }), plainText: "Explicit report", completedAt: `${closedDay}T18:00:00Z` } },
     ]);
     render(view());
     await waitFor(() => expect(screen.getByRole("textbox")).toBeInTheDocument());
@@ -174,13 +176,15 @@ describe("Tageszettel panel", () => {
   });
 
   it("shows done and assigned lines in the archive and searches it", async () => {
+    const newerDay = shiftDayKey(today, -2);
+    const olderDay = shiftDayKey(today, -1);
     db.tables.set("day_slips", [
-      { user_id: "user-a", tenant_id: "tenant", day_key: "2026-01-02", data: {
+      { user_id: "user-a", tenant_id: "tenant", day_key: newerDay, data: {
         html: '<p data-line-id="done" data-done="true">Abgehakter Punkt</p><p data-line-id="task">Aufgabe Punkt</p><p data-line-id="open">Offener Punkt</p>',
-        plainText: "Abgehakter Punkt", completedAt: "2026-01-02T18:00:00Z",
+        plainText: "Abgehakter Punkt", completedAt: `${newerDay}T18:00:00Z`,
         resolved: [{ lineId: "task", text: "Aufgabe Punkt", target: "task" }],
       } },
-      { user_id: "user-a", tenant_id: "tenant", day_key: "2026-01-01", data: { html: toParagraphHtml({ id: "old", text: "Alter Archivtag" }), plainText: "Alter Archivtag", completedAt: "2026-01-01T18:00:00Z" } },
+      { user_id: "user-a", tenant_id: "tenant", day_key: olderDay, data: { html: toParagraphHtml({ id: "old", text: "Alter Archivtag" }), plainText: "Alter Archivtag", completedAt: `${olderDay}T18:00:00Z` } },
     ]);
     render(view());
     await waitFor(() => expect(screen.getByRole("button", { name: "Archiv anzeigen" })).toBeInTheDocument());
@@ -198,9 +202,11 @@ describe("Tageszettel panel", () => {
   });
 
   it("navigates archive days and opens the chosen date read-only", async () => {
+    const newerDay = shiftDayKey(today, -2);
+    const olderDay = shiftDayKey(today, -1);
     db.tables.set("day_slips", [
-      { user_id: "user-a", tenant_id: "tenant", day_key: "2026-01-02", data: { html: toParagraphHtml({ id: "new", text: "Neuer Tag" }), plainText: "Neuer Tag", completedAt: "2026-01-02T18:00:00Z" } },
-      { user_id: "user-a", tenant_id: "tenant", day_key: "2026-01-01", data: { html: toParagraphHtml({ id: "old", text: "Älterer Tag" }), plainText: "Älterer Tag", completedAt: "2026-01-01T18:00:00Z" } },
+      { user_id: "user-a", tenant_id: "tenant", day_key: newerDay, data: { html: toParagraphHtml({ id: "new", text: "Neuer Tag" }), plainText: "Neuer Tag", completedAt: `${newerDay}T18:00:00Z` } },
+      { user_id: "user-a", tenant_id: "tenant", day_key: olderDay, data: { html: toParagraphHtml({ id: "old", text: "Älterer Tag" }), plainText: "Älterer Tag", completedAt: `${olderDay}T18:00:00Z` } },
     ]);
     render(view());
     await waitFor(() => expect(screen.getByRole("button", { name: "Archiv anzeigen" })).toBeInTheDocument());
@@ -209,7 +215,7 @@ describe("Tageszettel panel", () => {
     expect(screen.getByRole("button", { name: "Nächster Archivtag" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Vorheriger Archivtag" }));
     expect(screen.getByRole("button", { name: "Nächster Archivtag" })).toBeEnabled();
-    fireEvent.change(screen.getByLabelText("Archivdatum"), { target: { value: "2026-01-01" } });
+    fireEvent.change(screen.getByLabelText("Archivdatum"), { target: { value: olderDay } });
     await waitFor(() => expect(screen.getByRole("textbox")).toHaveTextContent("Älterer Tag"));
     await waitFor(() => expect(screen.getByRole("textbox")).toHaveAttribute("contenteditable", "false"));
   });
@@ -246,5 +252,83 @@ describe("Tageszettel panel", () => {
     db.failures.clear();
     fireEvent.click(screen.getByRole("button", { name: "Erneut versuchen" }));
     await waitFor(() => expect(screen.queryByText("Network unavailable")).not.toBeInTheDocument());
+  });
+  it("lädt ältere Archivtage erst auf Anforderung nach", async () => {
+    const older = shiftDayKey(today, -70);
+    db.tables.set("day_slips", [{
+      user_id: "user-a",
+      tenant_id: "tenant",
+      day_key: older,
+      revision: 1,
+      data: {
+        schemaVersion: 2,
+        html: toParagraphHtml({ id: "old-line", text: "Alter Beschluss" }),
+        plainText: "Alter Beschluss",
+        struckLineIds: ["old-line"],
+        completedAt: new Date(`${older}T18:00:00`).toISOString(),
+      },
+    }]);
+    render(view());
+    await waitFor(() => expect(screen.getByRole("textbox")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Archiv anzeigen" }));
+
+    // Der Tag liegt außerhalb des Arbeitsfensters und ist deshalb noch nicht im Archiv.
+    expect(await screen.findByRole("button", { name: "Ältere Tage laden" })).toBeInTheDocument();
+    expect(screen.queryByText("Alter Beschluss")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Ältere Tage laden" }));
+    await waitFor(() => expect(screen.getByText("Alter Beschluss")).toBeInTheDocument());
+  });
+  it("gliedert den Tagesabschluss in Fristen, Zusagen, Aufgaben und Unzugeordnetes", async () => {
+    db.tables.set("day_slips", [{
+      user_id: "user-a",
+      tenant_id: "tenant",
+      day_key: today,
+      data: {
+        html: [
+          toParagraphHtml({ id: "d", text: "Frist im Vorgang" }),
+          toParagraphHtml({ id: "p", text: "+ Rückruf @Kollegin" }),
+          toParagraphHtml({ id: "t", text: "Aufgabe aus der Liste" }),
+          toParagraphHtml({ id: "u", text: "Einfach gesammelt" }),
+        ].join(""),
+        plainText: "Frist im Vorgang\n+ Rückruf @Kollegin\nAufgabe aus der Liste\nEinfach gesammelt",
+        resolved: [
+          { lineId: "d", text: "Frist im Vorgang", target: "task", taskOptions: { assignedTo: "user-a", dueDate: today } },
+          { lineId: "p", text: "Rückruf", target: "task", taskOptions: { assignedTo: "colleague" } },
+          { lineId: "t", text: "Aufgabe aus der Liste", target: "task", taskOptions: { assignedTo: "user-a" } },
+        ],
+        struckLineIds: ["d", "p", "t"],
+        recurringInjected: true,
+      },
+    }]);
+    render(view());
+    await waitFor(() => expect(screen.getByRole("textbox")).toHaveTextContent("Frist im Vorgang"));
+    fireEvent.click(screen.getByRole("button", { name: /Tag abschließen/ }));
+    expect(await screen.findByText(/Fristen heute/)).toBeInTheDocument();
+    expect(screen.getByText(/Zusagen an andere/)).toBeInTheDocument();
+    expect(screen.getByText(/Offene Aufgaben/)).toBeInTheDocument();
+    expect(screen.getByText(/Unzugeordnete Einträge/)).toBeInTheDocument();
+    expect(screen.getByText("Zusage an Kollegin")).toBeInTheDocument();
+    expect(screen.getByText("1 Eintrag noch offen – was soll damit passieren?")).toBeInTheDocument();
+  });
+  it("schließt nicht still, solange offene Punkte aus Vortagen ungeprüft sind", async () => {
+    const yesterday = shiftDayKey(today, -1);
+    db.tables.set("day_slips", [
+      { user_id: "user-a", tenant_id: "tenant", day_key: yesterday, data: { html: toParagraphHtml({ id: "old", text: "Alter offener Punkt" }), plainText: "Alter offener Punkt" } },
+      { user_id: "user-a", tenant_id: "tenant", day_key: today, data: { html: toParagraphHtml({ id: "a", text: "Heute erledigt" }), plainText: "Heute erledigt", struckLineIds: ["a"], recurringInjected: true } },
+    ]);
+    render(view());
+    await waitFor(() => expect(screen.getByRole("textbox")).toHaveTextContent("Heute erledigt"));
+    fireEvent.click(screen.getByRole("button", { name: /Tag abschließen/ }));
+
+    // Der Abschluss bleibt offen, bis die Vortagspunkte übernommen oder bewusst bestätigt sind.
+    expect(await screen.findByText("1 offener Punkt aus Vortagen")).toBeInTheDocument();
+    expect(screen.getByText("Alter offener Punkt")).toBeInTheDocument();
+    expect(notifications.toast.info).toHaveBeenCalled();
+    expect(db.tables.get("day_slips")!.find(row => row.day_key === today)!.data.completedAt).toBeUndefined();
+
+    fireEvent.click(screen.getByLabelText("Geprüft – ohne Übernahme abschließen"));
+    fireEvent.click(screen.getByRole("button", { name: /Tag abschließen/ }));
+    await waitFor(() => expect(db.tables.get("day_slips")!.find(row => row.day_key === today)!.data.completedAt).toEqual(expect.any(String)));
   });
 });

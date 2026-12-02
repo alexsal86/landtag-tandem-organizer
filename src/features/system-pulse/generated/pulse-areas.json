@@ -1573,7 +1573,9 @@
             "Snooze-Vorschläge ohne doppeltes Ziel",
             "Löschen mit Rückgängig",
             "Getippte Kürzel ohne Automatik",
-            "Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn"
+            "Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn",
+            "Volltextsuche über alle Tage mit Datums-, Status- und Entitätsfiltern und Zeilensprung",
+            "Tagesabschluss bündelt Fristen, Zusagen, Aufgaben, Unzugeordnetes, Wiedervorlagen und verlangt eine Bestätigung für offene Vortage"
           ],
           "tables": [
             "day_slips",
@@ -1676,6 +1678,14 @@
             {
               "id": "archive-status",
               "label": "Archiv trennt erledigt von zugewiesen und bleibt durchsuchbar"
+            },
+            {
+              "id": "cross-day-search",
+              "label": "Volltextsuche filtert Zeilen nach Text, Status, Entität und Zeitraum"
+            },
+            {
+              "id": "close-overview",
+              "label": "Tagesabschluss bündelt Fristen, Zusagen, Aufgaben, Unzugeordnetes und Wiedervorlagen"
             }
           ]
         }

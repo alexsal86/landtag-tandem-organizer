@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useDaySlipPersistence, daySlipCacheKey } from "../hooks/useDaySlipPersistence";
 import { useDaySlipStore } from "../hooks/useDaySlipStore";
 import { createDaySlipOfflineStore } from "../offline/offlineStore";
+import { shiftDayKey } from "../daySlipNavigation";
 import { extractLinesFromHtml, toDayKey, toParagraphHtml, STORAGE_KEY, type DaySlipDayData } from "../dayslipTypes";
 import type { createBackend } from "./backend";
 
@@ -319,16 +320,18 @@ describe("Tageszettel lifecycle", () => {
     expect(db.tables.get("tasks")).toHaveLength(1);
   });
   it("keeps unfinished past days out of the archive after loading and autosaving", async () => {
+    const openDay = shiftDayKey(today(), -3);
+    const completedDay = shiftDayKey(today(), -2);
     db.tables.set("day_slips", [
-      { user_id: "user-a", tenant_id: "tenant", day_key: "2026-01-01", data: day("Unfinished past work") },
-      { user_id: "user-a", tenant_id: "tenant", day_key: "2026-01-02", data: { ...day("Explicitly completed"), completedAt: "2026-01-02T18:00:00Z" } },
+      { user_id: "user-a", tenant_id: "tenant", day_key: openDay, data: day("Unfinished past work") },
+      { user_id: "user-a", tenant_id: "tenant", day_key: completedDay, data: { ...day("Explicitly completed"), completedAt: `${completedDay}T18:00:00Z` } },
     ]);
     const { result } = await openStore();
-    expect(result.current.archiveDays).toEqual(["2026-01-02"]);
+    expect(result.current.archiveDays).toEqual([completedDay]);
     expect(result.current.carryEntries.some((entry) => entry.text === "Unfinished past work")).toBe(true);
     await act(async () => { expect(await result.current.flush()).toBe(true); });
-    expect(result.current.archiveDays).toEqual(["2026-01-02"]);
-    expect(result.current.store["2026-01-01"].completedAt).toBeUndefined();
+    expect(result.current.archiveDays).toEqual([completedDay]);
+    expect(result.current.store[openDay].completedAt).toBeUndefined();
   });
 
   it("keeps a failed export open and retries without duplicating a committed but unacknowledged creation", async () => {
@@ -380,7 +383,8 @@ describe("Tageszettel lifecycle", () => {
     expect(result.current.carryEntries).toHaveLength(0);
   });
   it("uses the inserted deadline line ID and keeps repeated completion events checked", async () => {
-    db.tables.set("tasks", [{ id: "deadline-task", title: "Due today", tenant_id: "tenant", user_id: "user-a", status: "open" }]);
+    // Die Frist muss heute liegen; ohne Fälligkeit liefert die Abfrage sie zu Recht nicht.
+    db.tables.set("tasks", [{ id: "deadline-task", title: "Due today", tenant_id: "tenant", user_id: "user-a", status: "open", due_date: `${today()}T14:00:00Z` }]);
     const { result } = await openStore();
     await waitFor(() => expect(Object.values(result.current.todayData.sources ?? {})).toContainEqual({ type: "task", id: "deadline-task", reminderDay: today(), reminderText: "📋 Due today" }));
     const lineId = Object.entries(result.current.todayData.sources ?? {}).find(([, source]) => source.id === "deadline-task")![0];

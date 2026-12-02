@@ -23572,6 +23572,21 @@ export type Database = {
         }
         Returns: undefined
       }
+      search_day_slips: {
+        Args: {
+          p_from?: string
+          p_limit?: number
+          p_offset?: number
+          p_query: string
+          p_tenant_id: string
+          p_to?: string
+        }
+        Returns: {
+          data: Json
+          day_key: string
+          revision: number
+        }[]
+      }
       search_admin_audit_logs: {
         Args: {
           _ip?: string

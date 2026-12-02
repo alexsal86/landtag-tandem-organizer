@@ -1,0 +1,118 @@
+import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { notify } from "@/lib/notify";
+import { sourcePath } from "../daySlipState";
+import type { RemovedDaySlipLine } from "../daySlipState";
+import type { DaySlipSource, ResolveTarget, TaskOptions } from "../dayslipTypes";
+
+export type DaySlipContextMenuTarget = { x: number; y: number; lineId: string; text: string };
+
+type LineContextMenuOptions = {
+  sources?: Record<string, DaySlipSource>;
+  struckLineIds: string[];
+  deleteLine: (lineId: string) => RemovedDaySlipLine | null;
+  restoreLine: (removed: RemovedDaySlipLine) => void;
+  createFromLine: (lineId: string, text: string, target: "note" | "task", taskOptions?: TaskOptions) => Promise<boolean>;
+  toggleStrike: (lineId: string) => void;
+  toggleResolveLine: (lineId: string, text: string, target: ResolveTarget, snoozeUntil?: string) => void;
+  /** Öffnet den Dialog „Als Aufgabe erstellen“ für diese Zeile. */
+  startTask: (lineId: string, text: string) => void;
+};
+
+/**
+ * Kontextmenü einer Zettelzeile: Öffnen an der Mausposition, Schließen bei Klick
+ * oder Scrollen und die Aktionen auf der Zeile.
+ */
+export function useDaySlipLineContextMenu({
+  sources,
+  struckLineIds,
+  deleteLine,
+  restoreLine,
+  createFromLine,
+  toggleStrike,
+  toggleResolveLine,
+  startTask,
+}: LineContextMenuOptions) {
+  const navigate = useNavigate();
+  const [menu, setMenu] = useState<DaySlipContextMenuTarget | null>(null);
+
+  useEffect(() => {
+    const close = () => setMenu(null);
+    window.addEventListener("click", close);
+    window.addEventListener("scroll", close);
+    return () => {
+      window.removeEventListener("click", close);
+      window.removeEventListener("scroll", close);
+    };
+  }, []);
+
+  const open = useCallback((target: DaySlipContextMenuTarget) => setMenu(target), []);
+  const close = useCallback(() => setMenu(null), []);
+
+  const source = menu ? sources?.[menu.lineId] : undefined;
+  const canCompleteLinkedTask = !!source?.completeTask && !!menu && !struckLineIds.includes(menu.lineId);
+
+  const openSource = useCallback(() => {
+    if (!menu) return;
+    const linked = sources?.[menu.lineId];
+    setMenu(null);
+    if (linked) navigate(sourcePath(linked));
+  }, [menu, navigate, sources]);
+
+  const completeLinkedTask = useCallback(() => {
+    if (!menu) return;
+    toggleStrike(menu.lineId);
+    setMenu(null);
+  }, [menu, toggleStrike]);
+
+  const createTask = useCallback(() => {
+    if (!menu) return;
+    startTask(menu.lineId, menu.text);
+    setMenu(null);
+  }, [menu, startTask]);
+
+  const saveAsNote = useCallback(async () => {
+    if (!menu) return;
+    if (await createFromLine(menu.lineId, menu.text, "note")) {
+      notify.success("Notiz erstellt / verknüpft");
+      setMenu(null);
+    } else {
+      notify.error("Notiz konnte nicht gespeichert werden. Bitte erneut versuchen.");
+    }
+  }, [createFromLine, menu]);
+
+  const snooze = useCallback(() => {
+    if (!menu) return;
+    toggleResolveLine(menu.lineId, menu.text, "snoozed");
+    setMenu(null);
+  }, [menu, toggleResolveLine]);
+
+  const remove = useCallback(() => {
+    if (!menu) return;
+    setMenu(null);
+    const removed = deleteLine(menu.lineId);
+    if (!removed) {
+      notify.info("Bereits verknüpfte Zeilen bleiben erhalten.");
+      return;
+    }
+    notify.success("Zeile gelöscht", {
+      description: menu.text,
+      duration: 8000,
+      action: { label: "Rückgängig", onClick: () => restoreLine(removed) },
+    });
+  }, [deleteLine, menu, restoreLine]);
+
+  return {
+    menu,
+    source,
+    canCompleteLinkedTask,
+    open,
+    close,
+    openSource,
+    completeLinkedTask,
+    createTask,
+    saveAsNote,
+    snooze,
+    remove,
+  };
+}

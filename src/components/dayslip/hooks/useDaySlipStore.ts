@@ -17,6 +17,7 @@ import {
   toDayKey, extractLinesFromHtml, templateForDayKey, weekdayOfDayKey,
 } from "../dayslipTypes";
 import { appendEntries, appendStructuredLines, carryLines, collectCarryLines, completedArchiveDays, decideDayStart, emptyDay, removeLineFromDay, restoreLineToDay, type RemovedDaySlipLine } from "../daySlipState";
+import { DAY_SLIP_SCHEMA_VERSION, plainTextFromHtml } from "../daySlipDocument";
 import { createExportTarget, isExportTarget } from "../daySlipExport";
 import { collectLinkedIds, countLinkedIds, reconcileDaySlip, type DaySlipReconcileChanges } from "../daySlipReconcile";
 import { loadLinkedStates } from "../daySlipLinkStates";
@@ -311,7 +312,8 @@ export function useDaySlipStore(userId: string, tenantId: string) {
     if (!ready || processing.current || storeRef.current[todayKey]?.completedAt) return;
     editorState.read(() => {
       const html = $generateHtmlFromNodes(editor, null);
-      const plainText = $getRoot().getTextContent();
+      // Eine Definition von Klartext für alle Wege (Editor, Export, Suche, Merge).
+      const plainText = plainTextFromHtml(html);
       const nodes = JSON.stringify(editorState.toJSON());
       const linked: Record<string, DaySlipSource> = {};
       $getRoot().getChildren().forEach(node => {
@@ -327,7 +329,7 @@ export function useDaySlipStore(userId: string, tenantId: string) {
         // html is the record of checked lines, so a reloaded sheet keeps its state even without the mirror list.
         const doneInHtml = new DOMParser().parseFromString(html, "text/html").querySelectorAll('p[data-done="true"]');
         const struck = new Set([...(day.struckLineIds ?? day.struckLines ?? []), ...Array.from(doneInHtml, p => p.getAttribute("data-line-id") ?? "")].filter(id => ids.has(id)));
-        return { ...prev, [todayKey]: { ...day, html, plainText, nodes, sources, lineTimestamps, linkSyncedDone: day.linkSyncedDone?.filter(id => ids.has(id)), resolved: day.resolved?.filter(item => ids.has(item.lineId)), struckLineIds: [...struck] } };
+        return { ...prev, [todayKey]: { ...day, schemaVersion: DAY_SLIP_SCHEMA_VERSION, html, plainText, nodes, sources, lineTimestamps, linkSyncedDone: day.linkSyncedDone?.filter(id => ids.has(id)), resolved: day.resolved?.filter(item => ids.has(item.lineId)), struckLineIds: [...struck] } };
       });
     });
   }, [ready, storeRef, todayKey, setStore]);

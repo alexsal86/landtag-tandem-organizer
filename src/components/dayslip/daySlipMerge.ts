@@ -1,4 +1,5 @@
 import { extractLinesFromHtml, type DaySlipDayData, type DaySlipSource, type ResolvedItem } from "./dayslipTypes";
+import { normalizeDaySlipDay } from "./daySlipDocument";
 
 /**
  * Zeilenweise Zusammenführung zweier Tageszettel nach einem Revisionskonflikt.
@@ -153,5 +154,7 @@ export function mergeDaySlips(
     deadlinesInjected: once(remote.deadlinesInjected, local.deadlinesInjected),
   };
 
-  return { day, stats: { added, conflicts } };
+  // Nach dem Zusammenführen gilt wieder genau ein Dokumentmodell: HTML als Inhalt,
+  // `struckLineIds` als Erledigt-Zustand, abgeleiteter Klartext und kein Editor-Cache.
+  return { day: normalizeDaySlipDay(day) ?? day, stats: { added, conflicts } };
 }

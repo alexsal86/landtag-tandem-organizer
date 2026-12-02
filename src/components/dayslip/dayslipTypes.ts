@@ -5,8 +5,13 @@ import type { DaySlipLineSource } from "@/components/lexical/DaySlipLineNode";
 export type ResolveTarget = "note" | "task" | "decision" | "archived" | "snoozed";
 
 export interface DaySlipDayData {
+  /** Schemafassung des gespeicherten Dokuments; fehlend = Fassung 1 (vor der Konsolidierung). */
+  schemaVersion?: number;
+  /** Inhalt und Reihenfolge: die eine Inhaltswahrheit. `data-line-id` trägt die Identität. */
   html: string;
+  /** Immer aus `html` abgeleitet (`plainTextFromHtml`), nie eigenständig gepflegt. */
   plainText: string;
+  /** Reiner Editor-Cache; nur erhalten, solange er zeilengleich zum HTML ist. */
   nodes?: string;
   struckLines?: string[];
   struckLineIds?: string[];

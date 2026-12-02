@@ -1,33 +1,16 @@
 import { buildSearchHref } from "@/lib/appTargets";
-import { readSourceFromDataset, writeSourceToDataset } from "@/components/lexical/DaySlipLineNode";
+import { writeSourceToDataset } from "@/components/lexical/DaySlipLineNode";
+import { DAY_SLIP_SCHEMA_VERSION, normalizeDaySlipStore } from "./daySlipDocument";
 import {
   type CarryLine, type DaySlipStore, type DaySlipDayData, type DaySlipSource,
   type DaySlipLineEntry, type ResolvedItem, extractLinesFromHtml, toParagraphHtml, toRuleHtml, parseRuleLine, toDayKey, normalizeLineText, isDayKey,
 } from "./dayslipTypes";
 
-export const emptyDay = (): DaySlipDayData => ({ html: "", plainText: "", struckLineIds: [] });
+export const emptyDay = (): DaySlipDayData => ({ schemaVersion: DAY_SLIP_SCHEMA_VERSION, html: "", plainText: "", struckLineIds: [] });
 
+/** Jeder Lesepfad (DB, Cache, Offline-Ablage, Altimport) läuft durch das kanonische Dokument. */
 export function normalizeStore(value: unknown): DaySlipStore {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
-  const store: DaySlipStore = {};
-  for (const [key, raw] of Object.entries(value)) {
-    if (!isDayKey(key) || !raw || typeof raw !== "object") continue;
-    const day = raw as DaySlipDayData;
-    if (typeof day.html !== "string") continue;
-    const doc = new DOMParser().parseFromString(day.html, "text/html");
-    let changed = false;
-    const sources = { ...(day.sources ?? {}) };
-    doc.querySelectorAll("p").forEach(p => {
-      if (!p.dataset.lineId) { p.dataset.lineId = crypto.randomUUID(); changed = true; }
-      const own = readSourceFromDataset(p.dataset);
-      const listed = sources[p.dataset.lineId];
-      // The line itself carries its link; older days only had the separate list.
-      if (listed && !own) { writeSourceToDataset(p.dataset, listed); changed = true; }
-      else if (own && (!listed || listed.id !== own.id || listed.type !== own.type)) sources[p.dataset.lineId] = own;
-    });
-    store[key] = { ...day, sources, html: doc.body.innerHTML, plainText: typeof day.plainText === "string" ? day.plainText : "", ...(changed ? { nodes: undefined } : {}) };
-  }
-  return store;
+  return normalizeDaySlipStore(value);
 }
 
 export function collectCarryLines(store: DaySlipStore, today: string): CarryLine[] {

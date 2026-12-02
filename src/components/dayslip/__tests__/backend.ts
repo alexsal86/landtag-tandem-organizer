@@ -22,13 +22,32 @@ export function createBackend() {
       let patch: Record<string, unknown> = {};
       let single = false;
       const filters: Array<[string, unknown]> = [];
+      const conditions: Array<(row: Record<string, unknown>) => boolean> = [];
+      let orderBy: { column: string; ascending: boolean } | null = null;
+      let maxRows: number | null = null;
+      // PostgREST-Pfade wie `data->>completedAt` lesen aus dem JSON-Feld.
+      const read = (row: Record<string, unknown>, column: string): unknown => {
+        if (!column.includes("->>")) return row[column];
+        const [base, key] = column.split("->>");
+        const value = row[base];
+        return value && typeof value === "object" ? (value as Record<string, unknown>)[key] : undefined;
+      };
       const execute = async () => {
         await pause();
         const fail = failures.get(`${table}:${operation}`);
         if (fail) return { data: null, error: fail };
         const existing = tables.get(table) ?? [];
         if (operation === "select") {
-          const rows = existing.filter(row => filters.every(([key, value]) => row[key] === value));
+          let rows = existing.filter(row => filters.every(([key, value]) => row[key] === value) && conditions.every(condition => condition(row)));
+          if (orderBy) {
+            const { column, ascending } = orderBy;
+            rows = [...rows].sort((a, b) => {
+              const left = String(read(a, column) ?? "");
+              const right = String(read(b, column) ?? "");
+              return (left < right ? -1 : left > right ? 1 : 0) * (ascending ? 1 : -1);
+            });
+          }
+          if (maxRows !== null) rows = rows.slice(0, maxRows);
           return { data: single ? rows[0] ?? null : rows, error: null };
         }
         if (operation === "update") {
@@ -52,7 +71,17 @@ export function createBackend() {
       const builder = {
         select: () => builder,
         eq: (key: string, value: unknown) => { filters.push([key, value]); return builder; },
-        in: () => builder, or: () => builder, is: () => builder, neq: () => builder, gte: () => builder, lt: () => builder,
+        in: () => builder, or: () => builder, neq: () => builder,
+        is: (column: string, value: unknown) => { conditions.push(row => (read(row, column) ?? null) === value); return builder; },
+        gte: (column: string, value: unknown) => { conditions.push(row => String(read(row, column) ?? "") >= String(value)); return builder; },
+        lt: (column: string, value: unknown) => { conditions.push(row => String(read(row, column) ?? "") < String(value)); return builder; },
+        not: (column: string, operator: string, value: unknown) => {
+          if (operator === "is" && value === null) conditions.push(row => read(row, column) !== null && read(row, column) !== undefined);
+          return builder;
+        },
+        order: (column: string, options?: { ascending?: boolean }) => { orderBy = { column, ascending: options?.ascending ?? true }; return builder; },
+        limit: (count: number) => { maxRows = count; return builder; },
+        range: (from: number, to: number) => { maxRows = to - from + 1; return builder; },
         update: (values: Record<string, unknown>) => { operation = "update"; patch = values; return builder; },
         upsert: (rows: Record<string, unknown> | Record<string, unknown>[]) => { operation = "upsert"; payload = Array.isArray(rows) ? rows : [rows]; return builder; },
         insert: (rows: Record<string, unknown> | Record<string, unknown>[]) => { operation = "insert"; payload = Array.isArray(rows) ? rows : [rows]; return builder; },
@@ -68,6 +97,29 @@ export function createBackend() {
         await pause();
         const fail = failures.get("day_slips:upsert");
         if (fail) return { data: null, error: fail };
+        // Spiegelt public.search_day_slips: eigener Mandant, Klartext-Teilwörter, seitenweise.
+        if (name === "search_day_slips") {
+          const tenantId = params.p_tenant_id ?? null;
+          const tokens = String(params.p_query ?? "").trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+          const from = params.p_from == null ? null : String(params.p_from);
+          const to = params.p_to == null ? null : String(params.p_to);
+          const limit = Number(params.p_limit ?? 25);
+          const offset = Number(params.p_offset ?? 0);
+          const found = (tables.get("day_slips") ?? [])
+            .filter(row => row.user_id === signedInAs && row.tenant_id === tenantId)
+            .filter(row => !from || String(row.day_key) >= from)
+            .filter(row => !to || String(row.day_key) <= to)
+            .filter(row => {
+              const data = row.data as Record<string, unknown> | undefined;
+              const text = String(data?.plainText ?? "").toLocaleLowerCase();
+              return tokens.every(token => text.includes(token));
+            })
+            .sort((a, b) => String(b.day_key).localeCompare(String(a.day_key)));
+          return {
+            data: found.slice(offset, offset + limit).map(row => ({ day_key: row.day_key, data: structuredClone(row.data), revision: Number(row.revision ?? 0) })),
+            error: null,
+          };
+        }
         if (name !== "save_day_slip") return { data: null, error: { message: `unbekannte RPC ${name}` } };
         const rows = tables.get("day_slips") ?? [];
         const dayKey = String(params.p_day_key ?? "");
