@@ -72,9 +72,7 @@ export class CalendarEventAdapter {
     let startTime: Date;
     let endTime: Date;
 
-    debugConsole.log('🔄 Converting event to RBC:', event.id, event.title);
-    debugConsole.log('📅 Original date object:', event.date);
-    debugConsole.log('⏰ Original endTime object:', event.endTime);
+    if (!event.privateAppointment) debugConsole.log('🔄 Converting event to RBC:', event.id, event.title, event.date, event.endTime);
 
     // Handle nested date objects from Supabase
     startTime = this.extractDateFromObject(event.date);
@@ -84,7 +82,7 @@ export class CalendarEventAdapter {
       endTime = this.extractDateFromObject(event.endTime);
       
       // Special handling for all-day events (both external and internal)
-      if (event.is_all_day || event.duration === "Ganztägig") {
+      if (!event.privateAppointment && (event.is_all_day || event.duration === "Ganztägig")) {
         endTime = this.normalizeAllDayEnd(startTime, endTime, event);
       }
     } else if (event.duration && event.duration !== "Ganztägig") {

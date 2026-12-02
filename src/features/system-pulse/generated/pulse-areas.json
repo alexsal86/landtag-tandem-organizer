@@ -540,9 +540,14 @@
             "calendar.create-appointment",
             "calendar.edit-move",
             "calendar.guests",
+            "calendar.private-appointments",
             "calendar.view"
           ],
           "steps": [
+            {
+              "id": "private-calendar-tenant-scope",
+              "label": "Private Zeitblöcke sind auf den eigenen Mandanten begrenzt"
+            },
             {
               "id": "birthday-congratulations-options",
               "label": "Dashboard und Jour fixe teilen die Glückwunsch-Optionen"
