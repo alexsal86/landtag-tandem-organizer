@@ -21373,6 +21373,10 @@ export type Database = {
         }
         Returns: string
       }
+      create_preparation_followup: {
+        Args: { _preparation_id: string; _point_id?: string }
+        Returns: string
+      }
       create_tenant_notification: {
         Args: {
           data_param?: Json
@@ -22229,6 +22233,14 @@ export type Database = {
       get_globally_shared_user_ids: {
         Args: { _user_id: string }
         Returns: string[]
+      }
+      get_latest_employee_meetings: {
+        Args: { p_employee_ids: string[] }
+        Returns: {
+          employee_id: string
+          meeting_date: string
+          meeting_id: string
+        }[]
       }
       get_latest_selftest_runs: {
         Args: { p_tenant_id: string }

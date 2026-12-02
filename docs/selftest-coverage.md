@@ -4,7 +4,7 @@ _Auto-generiert mit `npm run update:selftest-coverage`._
 
 Quelle: `src/integrations/supabase/types.ts`. Die Angaben beschreiben deklarierte Prüfumfänge, keine erfolgreichen Testläufe und keine Code-Coverage.
 
-Von 380 Tabellen haben 123 ein registriertes Szenario; 9 sind noch nicht eingeordnet. 248 sind befristet ausgenommen, davon 112 als Ausbau offen und 136 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
+Von 380 Tabellen haben 123 ein registriertes Szenario; 0 sind noch nicht eingeordnet. 257 sind befristet ausgenommen, davon 115 als Ausbau offen und 142 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
 
 ## Szenarien
 
@@ -65,9 +65,9 @@ Von 380 Tabellen haben 123 ein registriertes Szenario; 9 sind noch nicht eingeor
 | `appointment_contacts` | Ausgenommen bis 2027-06-30 | — |
 | `appointment_documents` | Ausgenommen bis 2027-06-30 | — |
 | `appointment_feedback` | Szenario vorhanden | appointment-lifecycle |
-| `appointment_feedback_drafts` | Einordnung fehlt | — |
+| `appointment_feedback_drafts` | Ausgenommen bis 2027-06-30 | — |
 | `appointment_feedback_settings` | Ausgenommen bis 2027-06-30 | — |
-| `appointment_focus_templates` | Einordnung fehlt | — |
+| `appointment_focus_templates` | Ausgenommen bis 2027-06-30 | — |
 | `appointment_guests` | Szenario vorhanden | poll-lifecycle |
 | `appointment_locations` | Ausgenommen bis 2027-06-30 | — |
 | `appointment_polls` | Szenario vorhanden | poll-lifecycle |
@@ -138,7 +138,7 @@ Von 380 Tabellen haben 123 ein registriertes Szenario; 9 sind noch nicht eingeor
 | `decision_notification_preferences` | Ausgenommen bis 2027-06-30 | — |
 | `decision_notification_trigger_errors` | Ausgenommen bis 2027-06-30 | — |
 | `default_appointment_guests` | Ausgenommen bis 2027-06-30 | — |
-| `deputy_dashboard_item_nudges` | Einordnung fehlt | — |
+| `deputy_dashboard_item_nudges` | Ausgenommen bis 2027-06-30 | — |
 | `distribution_list_members` | Szenario vorhanden | contact-relations |
 | `distribution_lists` | Szenario vorhanden | contact-relations |
 | `district_notes` | Ausstehend bis 2027-03-31 | — |
@@ -260,7 +260,7 @@ Von 380 Tabellen haben 123 ein registriertes Szenario; 9 sind noch nicht eingeor
 | `knowledge_questions` | Szenario vorhanden | knowledge-lifecycle |
 | `knowledge_tags` | Ausstehend bis 2027-06-30 | — |
 | `leave_requests` | Ausstehend bis 2027-03-31 | — |
-| `leave_return_tasks` | Einordnung fehlt | — |
+| `leave_return_tasks` | Ausgenommen bis 2027-06-30 | — |
 | `letter_archive_settings` | Ausgenommen bis 2027-06-30 | — |
 | `letter_attachments` | Szenario vorhanden | letter-lifecycle |
 | `letter_collaborators` | Szenario vorhanden | letter-lifecycle |
@@ -281,7 +281,7 @@ Von 380 Tabellen haben 123 ein registriertes Szenario; 9 sind noch nicht eingeor
 | `matrix_bot_logs` | Ausgenommen bis 2027-06-30 | — |
 | `matrix_credentials` | Ausgenommen bis 2027-06-30 | — |
 | `matrix_morning_settings` | Ausgenommen bis 2027-06-30 | — |
-| `matrix_revocation_outbox` | Einordnung fehlt | — |
+| `matrix_revocation_outbox` | Ausgenommen bis 2027-06-30 | — |
 | `matrix_subscriptions` | Ausgenommen bis 2027-06-30 | — |
 | `matrix_widget_callback_requests` | Ausgenommen bis 2027-06-30 | — |
 | `matrix_widget_improvement_triggers` | Ausgenommen bis 2027-06-30 | — |
@@ -296,10 +296,10 @@ Von 380 Tabellen haben 123 ein registriertes Szenario; 9 sind noch nicht eingeor
 | `message_confirmations` | Ausgenommen bis 2027-06-30 | — |
 | `message_recipients` | Ausgenommen bis 2027-06-30 | — |
 | `messages` | Ausstehend bis 2027-03-31 | — |
-| `ministry_history_changes` | Einordnung fehlt | — |
-| `ministry_history_entries` | Einordnung fehlt | — |
-| `ministry_history_lines` | Einordnung fehlt | — |
-| `ministry_history_links` | Einordnung fehlt | — |
+| `ministry_history_changes` | Ausgenommen bis 2027-06-30 | — |
+| `ministry_history_entries` | Ausstehend bis 2027-06-30 | — |
+| `ministry_history_lines` | Ausstehend bis 2027-06-30 | — |
+| `ministry_history_links` | Ausstehend bis 2027-06-30 | — |
 | `mobile_push_tokens` | Szenario vorhanden | notification-inbox |
 | `news_article_states` | Ausgenommen bis 2027-06-30 | — |
 | `news_articles` | Ausgenommen bis 2027-06-30 | — |
@@ -443,15 +443,17 @@ Jede Ausnahme verlangt eine Begründung und ein Ablaufdatum. Abgelaufene, unbegr
 | Art | Gültig bis | Umfang | Begründung |
 |---|---|---|---|
 | Ausgenommen | 2027-06-30 | `matrix_credentials` | Zugangsdaten-Speicher je Benutzer; die Zeilentrennung prüft der Schritt own-matrix-token-only in access-boundaries, ein schreibender Selbsttest würde echte Zugangsdaten überschreiben. |
+| Ausgenommen | 2027-06-30 | `appointment_feedback_drafts` | Persönlicher Entwurfsstand einer Person; geprüft wird der abgeschlossene Fachdatensatz, nicht der nur für die verfassende Person sichtbare Zwischenstand. |
 | Ausgenommen | 2027-06-30 | 24 Tabellen | Technische Infrastruktur-, Push-, Cache- oder Protokolltabelle ohne eigenen fachlichen Workflow; geprüft wird die auslösende Funktion. |
-| Ausgenommen | 2027-06-30 | 55 Tabellen | Konfigurations-, Lookup- oder Einstellungstabelle; das fachlich relevante Verhalten prüfen die Szenarien der zugehörigen Funktion. |
+| Ausgenommen | 2027-06-30 | 56 Tabellen | Konfigurations-, Lookup- oder Einstellungstabelle; das fachlich relevante Verhalten prüfen die Szenarien der zugehörigen Funktion. |
 | Ausgenommen | 2027-06-30 | 25 Tabellen | Audit-, Verlaufs- oder Versionsprotokoll; wird von Datenbankfunktionen geschrieben und im Szenario der auslösenden Funktion mitgeprüft. |
-| Ausgenommen | 2027-06-30 | 34 Tabellen | Reine Verknüpfungstabelle ohne eigene Fachlogik; die Beziehung entsteht im Szenario der zugehörigen Funktion. |
+| Ausgenommen | 2027-06-30 | 35 Tabellen | Reine Verknüpfungstabelle ohne eigene Fachlogik; die Beziehung entsteht im Szenario der zugehörigen Funktion. |
 | Ausstehend | 2027-06-30 | 12 Tabellen | Sicherheits-, Onboarding- oder Automationsablauf: Für diese Tabelle fehlt ein eigenes Szenario; der Ausbau ist geplant. |
 | Ausstehend | 2027-06-30 | 8 Tabellen | Knowledge 11–14 nutzen eine gezielte Abnahme-Suite; ein Live-Selbsttest-Szenario für diese Tabelle steht aus. |
 | Ausstehend | 2027-06-30 | `parlis_proceedings`, `parlis_deputy_mandates` | Parlis: Der Selbsttest prüft importierte Referenzdaten lesend. Schreibzugriffe bleiben der Datenbankmigration vorbehalten. |
 | Ausstehend | 2027-06-30 | 36 Tabellen | Wahlanalyse und Wahlhistorie: Szenarien prüfen Regeln und Lesezugriffe, schreiben aber bewusst keine importierten Bestandsdaten. |
 | Ausstehend | 2027-03-31 | 50 Tabellen | Fachlicher Ausbau offen: Für diese Tabelle fehlt noch ein Szenario oder Step; der Eintrag muss bis zum Ablauf geprüft werden. |
+| Ausstehend | 2027-06-30 | `ministry_history_entries`, `ministry_history_lines`, `ministry_history_links` | Ministerien-Historie: Der Selbsttest prüft Regeln und Lesezugriffe; Stammdaten und Verknüpfungen pflegt ausschließlich die Administration, ein schreibender Selbsttest würde echte Bestandsdaten verändern. |
 | Ausstehend | 2027-06-30 | `parlis_ministry_assignments`, `parlis_ministry_lines`, `parlis_ministry_suggestions`, `parlis_ministry_topics` | Parlis-Ministerienzuordnung: Die Szenarien lesen Ressortlinien und Vorschläge nur; Zuordnungen schreibt die Administration, die Themen-Wolke der Trigger auf neue Büros. |
 
 ## Fachfunktionen ohne Selbsttest

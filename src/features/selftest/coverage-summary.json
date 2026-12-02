@@ -4,10 +4,10 @@
   "counts": {
     "total": 380,
     "scenario": 123,
-    "deferred": 112,
-    "excluded": 136,
-    "missing": 9,
-    "exceptions": 248
+    "deferred": 115,
+    "excluded": 142,
+    "missing": 0,
+    "exceptions": 257
   },
   "exceptionGroups": [
     {
@@ -16,6 +16,14 @@
       "expiresOn": "2027-06-30",
       "tables": [
         "matrix_credentials"
+      ]
+    },
+    {
+      "kind": "excluded",
+      "reason": "Persönlicher Entwurfsstand einer Person; geprüft wird der abgeschlossene Fachdatensatz, nicht der nur für die verfassende Person sichtbare Zwischenstand.",
+      "expiresOn": "2027-06-30",
+      "tables": [
+        "appointment_feedback_drafts"
       ]
     },
     {
@@ -31,6 +39,7 @@
         "decision_deadline_reminders",
         "decision_notification_preferences",
         "decision_notification_trigger_errors",
+        "deputy_dashboard_item_nudges",
         "edge_function_cache",
         "egress_anomalies",
         "egress_metrics",
@@ -38,8 +47,7 @@
         "matrix_widget_callback_requests",
         "matrix_widget_improvement_triggers",
         "matrix_widget_message_feedback",
-        "mobile_push_tokens",
-        "push_subscriptions",
+        "matrix_revocation_outbox",
         "quick_note_topic_mention_deliveries",
         "quick_note_write_receipts",
         "rls_policy_snapshot_20261124",
@@ -58,6 +66,7 @@
         "app_settings",
         "appointment_categories",
         "appointment_feedback_settings",
+        "appointment_focus_templates",
         "appointment_locations",
         "appointment_statuses",
         "calendar_sync_settings",
@@ -130,6 +139,7 @@
         "knowledge_document_versions",
         "letter_workflow_history",
         "matrix_bot_logs",
+        "ministry_history_changes",
         "news_article_states",
         "news_articles",
         "poll_versions",
@@ -138,7 +148,6 @@
         "search_analytics",
         "time_entry_corrections",
         "time_entry_history",
-        "user_sessions",
         "vacation_history",
         "widget_rate_limits"
       ]
@@ -171,6 +180,7 @@
         "knowledge_document_collaborators",
         "knowledge_document_permissions",
         "knowledge_document_topics",
+        "leave_return_tasks",
         "message_confirmations",
         "message_recipients",
         "planning_item_comments",
@@ -325,6 +335,16 @@
         "time_entries",
         "todos",
         "vacation_checklist_responses"
+      ]
+    },
+    {
+      "kind": "deferred",
+      "reason": "Ministerien-Historie: Der Selbsttest prüft Regeln und Lesezugriffe; Stammdaten und Verknüpfungen pflegt ausschließlich die Administration, ein schreibender Selbsttest würde echte Bestandsdaten verändern.",
+      "expiresOn": "2027-06-30",
+      "tables": [
+        "ministry_history_entries",
+        "ministry_history_lines",
+        "ministry_history_links"
       ]
     },
     {
@@ -2513,9 +2533,12 @@
     },
     {
       "table": "appointment_feedback_drafts",
-      "status": "missing",
+      "status": "excluded",
       "scenarios": [],
-      "exception": null
+      "exception": {
+        "kind": "excluded",
+        "expiresOn": "2027-06-30"
+      }
     },
     {
       "table": "appointment_feedback_settings",
@@ -2528,9 +2551,12 @@
     },
     {
       "table": "appointment_focus_templates",
-      "status": "missing",
+      "status": "excluded",
       "scenarios": [],
-      "exception": null
+      "exception": {
+        "kind": "excluded",
+        "expiresOn": "2027-06-30"
+      }
     },
     {
       "table": "appointment_guests",
@@ -3140,9 +3166,12 @@
     },
     {
       "table": "deputy_dashboard_item_nudges",
-      "status": "missing",
+      "status": "excluded",
       "scenarios": [],
-      "exception": null
+      "exception": {
+        "kind": "excluded",
+        "expiresOn": "2027-06-30"
+      }
     },
     {
       "table": "distribution_list_members",
@@ -4206,9 +4235,12 @@
     },
     {
       "table": "leave_return_tasks",
-      "status": "missing",
+      "status": "excluded",
       "scenarios": [],
-      "exception": null
+      "exception": {
+        "kind": "excluded",
+        "expiresOn": "2027-06-30"
+      }
     },
     {
       "table": "letter_archive_settings",
@@ -4387,9 +4419,12 @@
     },
     {
       "table": "matrix_revocation_outbox",
-      "status": "missing",
+      "status": "excluded",
       "scenarios": [],
-      "exception": null
+      "exception": {
+        "kind": "excluded",
+        "expiresOn": "2027-06-30"
+      }
     },
     {
       "table": "matrix_subscriptions",
@@ -4514,27 +4549,39 @@
     },
     {
       "table": "ministry_history_changes",
-      "status": "missing",
+      "status": "excluded",
       "scenarios": [],
-      "exception": null
+      "exception": {
+        "kind": "excluded",
+        "expiresOn": "2027-06-30"
+      }
     },
     {
       "table": "ministry_history_entries",
-      "status": "missing",
+      "status": "deferred",
       "scenarios": [],
-      "exception": null
+      "exception": {
+        "kind": "deferred",
+        "expiresOn": "2027-06-30"
+      }
     },
     {
       "table": "ministry_history_lines",
-      "status": "missing",
+      "status": "deferred",
       "scenarios": [],
-      "exception": null
+      "exception": {
+        "kind": "deferred",
+        "expiresOn": "2027-06-30"
+      }
     },
     {
       "table": "ministry_history_links",
-      "status": "missing",
+      "status": "deferred",
       "scenarios": [],
-      "exception": null
+      "exception": {
+        "kind": "deferred",
+        "expiresOn": "2027-06-30"
+      }
     },
     {
       "table": "mobile_push_tokens",
@@ -5997,18 +6044,5 @@
       ]
     }
   ],
-  "errors": [
-    "Ausnahme für mobile_push_tokens ist überflüssig: bereits durch notification-inbox gedeckt.",
-    "Ausnahme für push_subscriptions ist überflüssig: bereits durch notification-inbox gedeckt.",
-    "Ausnahme für user_sessions ist überflüssig: bereits durch notification-inbox gedeckt.",
-    "Neue Tabelle ohne Einordnung: appointment_feedback_drafts",
-    "Neue Tabelle ohne Einordnung: appointment_focus_templates",
-    "Neue Tabelle ohne Einordnung: deputy_dashboard_item_nudges",
-    "Neue Tabelle ohne Einordnung: leave_return_tasks",
-    "Neue Tabelle ohne Einordnung: matrix_revocation_outbox",
-    "Neue Tabelle ohne Einordnung: ministry_history_changes",
-    "Neue Tabelle ohne Einordnung: ministry_history_entries",
-    "Neue Tabelle ohne Einordnung: ministry_history_lines",
-    "Neue Tabelle ohne Einordnung: ministry_history_links"
-  ]
+  "errors": []
 }
