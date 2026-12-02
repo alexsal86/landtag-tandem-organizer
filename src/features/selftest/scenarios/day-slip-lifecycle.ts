@@ -18,6 +18,7 @@ import { openLineCount, openPastDays, resolveDayView, shiftDayKey, snoozePresets
 import { parseDaySlipLine } from "@/components/dayslip/daySlipShorthand";
 import { archiveNeighbours, buildArchiveEntry, matchesArchiveQuery } from "@/components/dayslip/daySlipArchive";
 import { groupSearchHits, lineMatchesQuery, searchDayLines, searchLineStatus } from "@/components/dayslip/daySlipSearch";
+import { getDaySlipList, matchesDaySlipFilter } from "@/components/dayslip/daySlipListModel";
 import { buildDaySlipCloseOverview } from "@/components/dayslip/daySlipCloseOverview";
 import type { DaySlipDayData, DaySlipSource, DaySlipStore } from "@/components/dayslip/dayslipTypes";
 import { extractLinesFromHtml, toDayKey, toParagraphHtml, toRuleHtml } from "@/components/dayslip/dayslipTypes";
@@ -48,6 +49,20 @@ export const daySlipLifecycleScenario: TestScenario = {
     { table: "quick_notes", columns: ["id", "user_id", "tenant_id", "title", "content"] },
   ],
   steps: [
+    {
+      id: "list-filters", label: "Tageszettel nach Dringlichkeit, Verknüpfung und offenen Zeilen filtern", kind: "logic",
+      run: async () => {
+        const entries = getDaySlipList([
+          { id: "urgent", text: "!! Rückruf" },
+          { id: "linked", text: "Aufgabe" },
+          { id: "other", text: "Notiz" },
+        ], { urgent: { type: "task", id: "a" }, linked: { type: "task", id: "b" } }, new Set(["urgent", "other"]), new Set(["linked"]));
+        const count = (filter: "urgent" | "linked" | "open") => entries.filter(entry => matchesDaySlipFilter(entry, filter)).length;
+        const ok = entries.map(entry => entry.group).join(",") === "urgent,linked,other"
+          && count("urgent") === 1 && count("linked") === 2 && count("open") === 2 && entries[1].done;
+        return { ok, message: ok ? "Gruppen und Filter zählen jede passende Zeile." : "Gruppenzuordnung oder Filterzählung weicht ab." };
+      },
+    },
     {
       id: "write", label: "Tageszettel mit 4 verlinkten Zeilen speichern", critical: true,
       run: async (ctx) => {

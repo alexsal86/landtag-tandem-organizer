@@ -1,5 +1,6 @@
 import '@/styles/lexical-editor.css';
 import { memo, useCallback, useEffect, useRef, useState, type DragEvent, type MouseEvent } from "react";
+import { cn } from "@/lib/utils";
 import { debugConsole } from "@/utils/debugConsole";
 import { LexicalComposer } from "@lexical/react/LexicalComposer";
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
@@ -189,6 +190,7 @@ export interface DaySlipEditorProps {
   editorConfig: Parameters<typeof LexicalComposer>[0]["initialConfig"];
   onEditorChange: (editorState: EditorState, editor: LexicalEditor) => void;
   onEditorReady: (editor: LexicalEditor) => void;
+  onFocus?: () => void;
   onEditorClick: (e: MouseEvent<HTMLDivElement>) => void;
   onEditorContextMenu: (e: MouseEvent<HTMLDivElement>) => void;
   onDrop: (e: DragEvent<HTMLElement>) => void;
@@ -201,13 +203,15 @@ export interface DaySlipEditorProps {
 }
 
 export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: DaySlipEditorProps) {
-  const { initialHtml, initialNodes, dayKey, forceReloadToken, resolveMode, editorConfig, onEditorChange, onEditorReady, onEditorClick, onEditorContextMenu, onDrop, onToggleLine, doneLineIds, hidden, readOnly } = props;
+  const { initialHtml, initialNodes, dayKey, forceReloadToken, resolveMode, editorConfig, onEditorChange, onEditorReady, onEditorClick, onEditorContextMenu, onDrop, onFocus, onToggleLine, doneLineIds, hidden, readOnly } = props;
   const [isFocused, setIsFocused] = useState(false);
   const handleFocusChange = useCallback((focused: boolean) => setIsFocused(focused), []);
 
   return (
     <div
-      className={`relative flex min-h-0 flex-1 flex-col overflow-hidden border-b border-border/60${hidden ? " hidden" : ""}`}
+      className={cn("relative flex min-h-0 flex-1 flex-col overflow-hidden border-b border-border/60", hidden && "hidden")}
+      hidden={hidden}
+      onFocus={onFocus}
       onClick={onEditorClick}
       onContextMenu={onEditorContextMenu}
       onDragOver={(event) => event.preventDefault()}

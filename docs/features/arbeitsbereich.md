@@ -183,6 +183,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `daily-briefing-lifecycle` | `create-yesterday` | Briefing für morgen anlegen | db | — |
 | `daily-briefing-lifecycle` | `create-today` | Briefing für übermorgen anlegen | db | — |
 | `daily-briefing-lifecycle` | `verify-list` | Beide Briefings für Tenant lesbar | db | — |
+| `day-slip-lifecycle` | `list-filters` | Tageszettel nach Dringlichkeit, Verknüpfung und offenen Zeilen filtern | logic | — |
 | `day-slip-lifecycle` | `write` | Tageszettel mit 4 verlinkten Zeilen speichern | db | — |
 | `day-slip-lifecycle` | `reload` | Neuladen: alle Links + Sprungziele vorhanden | db | — |
 | `day-slip-lifecycle` | `carry` | Offene Zeilen auf Folgetag übernehmen (Links bleiben) | db | — |
