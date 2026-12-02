@@ -318,7 +318,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 ### `mywork.personal-sidebar`
 
-- Die Freigabeanzeige basiert auf der Unterschriftenmappe und ist in der Abgeordnetenansicht für tatsächlich Abgeordnete verfügbar. Matrix-Ungelesenstände zählen getrennt.
+- Die Freigabeanzeige basiert auf der Unterschriftenmappe und ist in der Abgeordnetenansicht für tatsächlich Abgeordnete verfügbar. Matrix-Ungelesenstände zählen getrennt. Das Ansehen und Freigeben im Dialog ist durch den Sidebar-Integrationstest nicht abgedeckt.
 
 ### `mywork.navigation-previews`
 

@@ -5,7 +5,7 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/legacy/migrations",
-    "migrationCount": 1174,
+    "migrationCount": 1182,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
@@ -1817,7 +1817,8 @@
             "write:supabase/legacy/migrations/20261128304100_decision_notification_email_claim_token_selftest.sql",
             "write:supabase/legacy/migrations/20261128304400_decision_notification_email_expiry.sql",
             "write:supabase/legacy/migrations/20261128304600_decision_notification_email_membership.sql",
-            "write:supabase/migrations/20261202140000_decision_outbox_hardening.sql"
+            "write:supabase/migrations/20261202140000_decision_outbox_hardening.sql",
+            "write:supabase/migrations/20261202520000_decision_email_claim_token_selftest_order.sql"
           ]
         },
         {
@@ -1889,7 +1890,8 @@
           "param": null,
           "sources": [
             "supabase/legacy/migrations/20261128235435_2513646f-b10d-4998-bec4-11b1daa22e8b.sql",
-            "supabase/legacy/migrations/20261128304100_decision_notification_email_claim_token_selftest.sql"
+            "supabase/legacy/migrations/20261128304100_decision_notification_email_claim_token_selftest.sql",
+            "supabase/migrations/20261202520000_decision_email_claim_token_selftest_order.sql"
           ],
           "guards": []
         },
@@ -6370,6 +6372,7 @@
             "insert:supabase/migrations/20261202090000_decision_edit_transaction.sql",
             "insert:supabase/migrations/20261202120000_decision_notification_single_path.sql",
             "insert:supabase/migrations/20261202280000_decision_read_access_guards.sql",
+            "insert:supabase/migrations/20261202510000_decision_selftest_repair.sql",
             "write:supabase/legacy/migrations/20260209100455_1f1d79dc-a773-4379-82bd-99a16d806d49.sql",
             "write:supabase/legacy/migrations/20261128210000_decision_notification_tenant.sql",
             "write:supabase/migrations/20261202340000_decision_archive_retention_audit.sql",
@@ -6469,7 +6472,8 @@
             "supabase/migrations/20261202040000_decision_server_side_rules.sql",
             "supabase/migrations/20261202090000_decision_edit_transaction.sql",
             "supabase/migrations/20261202120000_decision_notification_single_path.sql",
-            "supabase/migrations/20261202280000_decision_read_access_guards.sql"
+            "supabase/migrations/20261202280000_decision_read_access_guards.sql",
+            "supabase/migrations/20261202510000_decision_selftest_repair.sql"
           ],
           "guards": []
         }

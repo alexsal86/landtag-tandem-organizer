@@ -1,7 +1,7 @@
 import { CollisionRadar } from "@/components/calendar/CollisionRadar";
 import { overlaps } from "@/components/calendar/collisions";
 import { useState, useEffect, useRef, startTransition, useMemo } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Calendar, CalendarClock, LockKeyhole, ChevronLeft, ChevronRight, SlidersHorizontal, X } from "lucide-react";
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -46,6 +46,7 @@ export function CalendarView() {
   const isMobile = useIsMobile();
   const [mobileSourcesOpen, setMobileSourcesOpen] = useState(false);
   const navigate = useNavigate();
+  const { key: locationKey } = useLocation();
   const [searchParams] = useSearchParams();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [view, setView] = useState<CalendarViewType>(() => window.matchMedia("(max-width: 767px)").matches ? "day" : "week");
@@ -132,12 +133,12 @@ export function CalendarView() {
   }, [searchParams]);
 
   useEffect(() => {
-    const highlightId = searchParams.get("highlight");
-    if (!highlightId || highlightId.startsWith("private-") || handledHighlightRef.current === highlightId) return;
+    const highlightId = searchParams.get("highlight") || searchParams.get("event");
+    if (!highlightId || highlightId.startsWith("private-") || handledHighlightRef.current === locationKey) return;
 
     const match = appointments.find((a) => a.id === highlightId);
     if (match) {
-      handledHighlightRef.current = highlightId;
+      handledHighlightRef.current = locationKey;
       setCurrentDate(new Date(match.date));
       setSelectedAppointment(match);
       setSidebarOpen(true);
@@ -162,13 +163,14 @@ export function CalendarView() {
         error = res.error;
       }
 
-      if (!active || error || !data) { handledHighlightRef.current = highlightId; return; }
+      if (!active) return;
+      if (error || !data) { handledHighlightRef.current = locationKey; return; }
 
       const startDate = new Date(data.start_time as string);
       const endDate = data.end_time ? new Date(data.end_time as string) : startDate;
       const allDay = data.all_day || data.is_all_day || false;
 
-      handledHighlightRef.current = highlightId;
+      handledHighlightRef.current = locationKey;
       setCurrentDate(startDate);
       setSelectedAppointment({
         id: isExt ? `external-${data.id}` : data.id,
@@ -188,7 +190,7 @@ export function CalendarView() {
     })();
 
     return () => { active = false; };
-  }, [appointments, searchParams, view]);
+  }, [appointments, locationKey, searchParams, view]);
 
   const isCalendarView = (v: string): v is "day" | "week" | "month" | "agenda" =>
     ["day", "week", "month", "agenda"].includes(v);
