@@ -170,6 +170,10 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
     userId,
     users: tenantUsers,
     onClose: animateClosePanel,
+    onReopen: async () => {
+      await ds.reopenDay();
+      showTodaySheet();
+    },
   });
 
   const contextMenu = useDaySlipLineContextMenu({

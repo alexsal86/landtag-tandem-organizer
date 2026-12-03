@@ -95,10 +95,11 @@ export function useDaySlipLineContextMenu({
       notify.info("Bereits verknüpfte Zeilen bleiben erhalten.");
       return;
     }
-    notify.success("Zeile gelöscht", {
+    notify.undoable("Zeile gelöscht", {
       description: menu.text,
       duration: 8000,
-      action: { label: "Rückgängig", onClick: () => restoreLine(removed) },
+      onUndo: () => restoreLine(removed),
+      undoneMessage: "Zeile wiederhergestellt",
     });
   }, [deleteLine, menu, restoreLine]);
 

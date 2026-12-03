@@ -3,7 +3,7 @@ import { asJson } from "@/lib/json";
 import type { Json } from "@/integrations/supabase/types";
 import type { TestScenario } from "../types";
 import { describeError } from "../verify";
-import { appendEntries, attachLineToAppointment, carryLines, collectCarryLines, completedArchiveDays, decideDayStart, exportId, legacyExportId, missingDaySlipLines, moveLineToDay, normalizeStore, removeLineFromDay, restoreLineToDay, sourcePath } from "@/components/dayslip/daySlipState";
+import { appendEntries, attachLineToAppointment, carryLines, collectCarryLines, completedArchiveDays, decideDayStart, exportId, legacyExportId, missingDaySlipLines, moveLineToDay, normalizeStore, removeLineFromDay, reopenDaySlip, restoreLineToDay, setLineChecked, sourcePath } from "@/components/dayslip/daySlipState";
 import { mergeDaySlips, mergeDaySlipsWithBase } from "@/components/dayslip/daySlipMerge";
 import { reconcileDaySlip } from "@/components/dayslip/daySlipReconcile";
 import { linkedEntityStatus } from "@/components/dayslip/daySlipLinkStatus";
@@ -34,7 +34,7 @@ export const daySlipLifecycleScenario: TestScenario = {
   description: "Schreibt einen Tageszettel mit verlinkten Zeilen (Notiz, Aufgabe, Vorgang, Entscheidung), lädt ihn neu, prüft Vorlagen-, Wochenplan- und Routinenentscheidung, die Übernahme auf den Folgetag und den Export ohne Dublette. Prüft zudem den Abschluss einer übernommenen Originalaufgabe.",
   touches: ["day_slips", "tasks", "quick_notes"],
   features: ["dayslip"],
-  checks: ["Speichern und erneutes Laden", "Fremder Mandant wird beim Speichern abgewiesen", "Export-Ziele und lokaler Cache sind je Mandant getrennt", "Parallele Bearbeitung wird dreiseitig über stabile Zeilen-IDs zusammengeführt (Löschung, Formatierung, Reihenfolge, Wiedereröffnung, Metadaten)", "Zustandsabgleich verknüpfter Zeilen (erledigt, wieder geöffnet, Frist, gelöscht)", "Link-Erhalt bei Übernahme", "Keine doppelte Übernahme", "Abschluss der verknüpften Originalaufgabe", "Wochentag-Vorlage, Wochenplan und Routinen entscheiden einmal pro Tag; nur leere Zettel erhalten Vorlage und Plan", "Ausschuss-Termin im Kalender wählt die Ausschuss-Vorlage statt der Wochentag-Vorlage", "Archivierte Vorlagenentscheidung übersteht Speichern und Neuladen", "Export trifft dasselbe Ziel ohne Dublette (Aufgabe und Notiz)", "Schreiben in einen fremden Zettel wird verweigert, fremde Zettel bleiben unlesbar", "Stimmung übersteht Speichern und Neuladen", "Archiv trennt abgeschlossene und offene Tage nach dem Neuladen", "Frühere Tage ohne Abschluss bleiben lesbar", "Snooze-Vorschläge ohne doppeltes Ziel", "Löschen mit Rückgängig", "Getippte Kürzel ohne Automatik", "Outliner: Alt+↑/↓ verschiebt Zeilen mit Unterpunkten, Tab rückt Unterpunkte ein, Shift+Tab aus", "Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn", "Volltextsuche über alle Tage mit Datums-, Status- und Entitätsfiltern und Zeilensprung", "Tagesabschluss bündelt Fristen, Zusagen, Aufgaben, Unzugeordnetes, Wiedervorlagen und verlangt eine Bestätigung für offene Vortage"],
+  checks: ["Speichern und erneutes Laden", "Fremder Mandant wird beim Speichern abgewiesen", "Export-Ziele und lokaler Cache sind je Mandant getrennt", "Parallele Bearbeitung wird dreiseitig über stabile Zeilen-IDs zusammengeführt (Löschung, Formatierung, Reihenfolge, Wiedereröffnung, Metadaten)", "Zustandsabgleich verknüpfter Zeilen (erledigt, wieder geöffnet, Frist, gelöscht)", "Link-Erhalt bei Übernahme", "Keine doppelte Übernahme", "Abschluss der verknüpften Originalaufgabe", "Wochentag-Vorlage, Wochenplan und Routinen entscheiden einmal pro Tag; nur leere Zettel erhalten Vorlage und Plan", "Ausschuss-Termin im Kalender wählt die Ausschuss-Vorlage statt der Wochentag-Vorlage", "Archivierte Vorlagenentscheidung übersteht Speichern und Neuladen", "Export trifft dasselbe Ziel ohne Dublette (Aufgabe und Notiz)", "Schreiben in einen fremden Zettel wird verweigert, fremde Zettel bleiben unlesbar", "Stimmung übersteht Speichern und Neuladen", "Archiv trennt abgeschlossene und offene Tage nach dem Neuladen", "Frühere Tage ohne Abschluss bleiben lesbar", "Snooze-Vorschläge ohne doppeltes Ziel", "Löschen mit Rückgängig", "Abhaken und Tagesabschluss lassen sich zurücknehmen", "Getippte Kürzel ohne Automatik", "Outliner: Alt+↑/↓ verschiebt Zeilen mit Unterpunkten, Tab rückt Unterpunkte ein, Shift+Tab aus", "Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn", "Volltextsuche über alle Tage mit Datums-, Status- und Entitätsfiltern und Zeilensprung", "Tagesabschluss bündelt Fristen, Zusagen, Aufgaben, Unzugeordnetes, Wiedervorlagen und verlangt eine Bestätigung für offene Vortage"],
   limitations: [
     "Der Abschluss prüft die gespeicherte Originalaufgabe. Die Bedienung im Browser wird dabei nicht geprüft.",
     "Kürzel belegen die Zuordnung nur vor; erstellt wird erst mit dem Abschluss, und Mehrdeutiges bleibt Text.",
@@ -711,6 +711,42 @@ export const daySlipLifecycleScenario: TestScenario = {
         return failed.length
           ? { ok: false, message: `Fehler: ${failed.join(", ")}`, details: checks }
           : { ok: true, message: "Löschen und Rückgängig erhalten Reihenfolge, Link, Status und Zeitstempel.", details: checks };
+      },
+    },
+    {
+      id: "undo-after-actions", label: "Abhaken, Löschen und Abschließen lassen sich zurücknehmen", kind: "logic",
+      run: async () => {
+        const source = { type: "task" as const, id: "task-undo" };
+        const html = toParagraphHtml({ id: "first", text: "Erste Zeile" }) + toParagraphHtml({ id: "second", text: "Zweite Zeile", source });
+        const day: DaySlipDayData = {
+          html,
+          plainText: "Erste Zeile\nZweite Zeile",
+          struckLineIds: [],
+          sources: { second: source },
+          lineTimestamps: { second: { addedAt: "2026-11-06T08:00:00.000Z" } },
+          resolved: [{ lineId: "second", text: "Zweite Zeile", target: "task" }],
+        };
+        const checked = setLineChecked(day, "first", true);
+        const unchecked = setLineChecked(checked, "first", false);
+        const completed: DaySlipDayData = { ...checked, completedAt: "2026-11-06T18:00:00.000Z" };
+        const reopened = reopenDaySlip(completed);
+        const { day: afterDelete, removed } = removeLineFromDay(day, "second");
+        const restored = removed ? restoreLineToDay(afterDelete, removed) : afterDelete;
+        const checks = {
+          abgehakt: checked.struckLineIds?.includes("first") === true,
+          zeitstempel: checked.lineTimestamps?.first?.checkedAt !== undefined,
+          hakenZurueck: unchecked.struckLineIds?.includes("first") === false,
+          zeitstempelZurueck: unchecked.lineTimestamps?.first?.checkedAt === undefined,
+          abgeschlossen: completed.completedAt === "2026-11-06T18:00:00.000Z",
+          wiederOffen: reopened.completedAt === undefined,
+          inhaltBleibt: extractLinesFromHtml(reopened.html).map(line => line.id).join() === "first,second",
+          loeschenZurueck: extractLinesFromHtml(restored.html).map(line => line.id).join() === "first,second",
+          verknuepfungBleibt: restored.sources?.second?.id === source.id,
+        };
+        const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        return failed.length
+          ? { ok: false, message: `Fehler: ${failed.join(", ")}`, details: checks }
+          : { ok: true, message: "Häkchen, Löschen und Abschluss lassen sich vollständig zurücknehmen.", details: checks };
       },
     },
     {

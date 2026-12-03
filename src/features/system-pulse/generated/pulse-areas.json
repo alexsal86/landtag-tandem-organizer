@@ -1578,6 +1578,7 @@
             "Frühere Tage ohne Abschluss bleiben lesbar",
             "Snooze-Vorschläge ohne doppeltes Ziel",
             "Löschen mit Rückgängig",
+            "Abhaken und Tagesabschluss lassen sich zurücknehmen",
             "Getippte Kürzel ohne Automatik",
             "Outliner: Alt+↑/↓ verschiebt Zeilen mit Unterpunkten, Tab rückt Unterpunkte ein, Shift+Tab aus",
             "Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn",
@@ -1689,6 +1690,10 @@
             {
               "id": "delete-undo",
               "label": "Löschen mit Rückgängig erhält Reihenfolge und Verknüpfung"
+            },
+            {
+              "id": "undo-after-actions",
+              "label": "Abhaken, Löschen und Abschließen lassen sich zurücknehmen"
             },
             {
               "id": "line-shortcuts",
