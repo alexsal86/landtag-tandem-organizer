@@ -36,7 +36,12 @@ export type DaySlipSource = DaySlipLineSource;
 export type TaskOptions = { assignedTo?: string; dueDate?: string };
 export type ResolvedItem = { lineId: string; text: string; target: ResolveTarget; persisted?: boolean; entityId?: string; snoozeUntil?: string; taskOptions?: TaskOptions; error?: string };
 export type DaySlipStore = Record<string, DaySlipDayData>;
-export type DaySlipLineEntry = { id: string; text: string };
+export type DaySlipLineEntry = {
+  id: string;
+  text: string;
+  /** 1..3 = Unterpunkt der Zeile davor (Tab/Shift+Tab), fehlend = eigene Zeile. */
+  indent?: number;
+};
 export type CarryLine = DaySlipLineEntry & { sourceDayKey: string; source?: DaySlipSource };
 
 export interface WeekPlan {
@@ -213,7 +218,7 @@ export const sourceAttrs = (source?: DaySlipSource) => source
   : "";
 
 export const toParagraphHtml = (entry: DaySlipLineEntry & { source?: DaySlipSource }) =>
-  `<p data-line-id="${escapeHtml(entry.id)}"${sourceAttrs(entry.source)}>${escapeHtml(entry.text)}</p>`;
+  `<p data-line-id="${escapeHtml(entry.id)}"${entry.indent && entry.indent > 0 ? ` data-indent="${Math.min(entry.indent, 3)}"` : ""}${sourceAttrs(entry.source)}>${escapeHtml(entry.text)}</p>`;
 
 export const toRuleHtml = (label?: string) => {
   const safeLabel = label ? escapeHtml(label) : "";
@@ -225,7 +230,14 @@ export const extractLinesFromHtml = (html: string): DaySlipLineEntry[] => {
   const parser = new DOMParser();
   const dom = parser.parseFromString(html, "text/html");
   return Array.from(dom.querySelectorAll("p"))
-    .map((p) => ({ id: p.dataset.lineId || crypto.randomUUID(), text: (p.textContent ?? "").trim() }))
+    .map((p) => {
+      const indent = Number(p.dataset.indent);
+      return {
+        id: p.dataset.lineId || crypto.randomUUID(),
+        text: (p.textContent ?? "").trim(),
+        ...(Number.isInteger(indent) && indent > 0 ? { indent: Math.min(indent, 3) } : {}),
+      };
+    })
     .filter((line) => line.text.length > 0 && !isRuleLine(line.text));
 };
 

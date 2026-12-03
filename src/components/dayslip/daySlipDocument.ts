@@ -37,7 +37,7 @@ export const DAY_SLIP_SCHEMA_VERSION = 2;
 /** Die eine Definition von Klartext: die sichtbaren Zeilen des HTML, in Reihenfolge. */
 export const plainTextFromHtml = (html: string): string => extractLinesFromHtml(html).map(line => line.text).join("\n");
 
-type DocumentLine = { id: string; text: string; done?: boolean; source?: DaySlipSource };
+type DocumentLine = { id: string; text: string; done?: boolean; indent?: number; source?: DaySlipSource };
 
 const nodeText = (node: unknown): string => {
   if (!node || typeof node !== "object") return "";
@@ -55,12 +55,14 @@ export function linesFromNodes(nodes?: string): DocumentLine[] | null {
   if (!root || !Array.isArray(root.children)) return null;
   const lines: DocumentLine[] = [];
   for (const child of root.children) {
-    const node = child as { type?: unknown; lineId?: unknown; done?: unknown; linkedSource?: unknown } | null;
+    const node = child as { type?: unknown; lineId?: unknown; done?: unknown; level?: unknown; linkedSource?: unknown } | null;
     if (!node || node.type !== "dayslip-line" || typeof node.lineId !== "string" || !node.lineId) continue;
+    const indent = typeof node.level === "number" && Number.isInteger(node.level) && node.level > 0 ? Math.min(node.level, 3) : undefined;
     lines.push({
       id: node.lineId,
       text: nodeText(child).trim(),
       done: typeof node.done === "boolean" ? node.done : undefined,
+      ...(indent ? { indent } : {}),
       source: node.linkedSource && typeof node.linkedSource === "object" ? node.linkedSource as DaySlipSource : undefined,
     });
   }
@@ -70,7 +72,7 @@ export function linesFromNodes(nodes?: string): DocumentLine[] | null {
 const htmlFromLines = (lines: DocumentLine[]): string => lines
   .filter(line => line.text.trim())
   .map(line => {
-    const html = toParagraphHtml({ id: line.id, text: line.text, source: line.source });
+    const html = toParagraphHtml({ id: line.id, text: line.text, ...(line.indent ? { indent: line.indent } : {}), source: line.source });
     return line.done ? html.replace("<p ", '<p data-done="true" ') : html;
   })
   .join("");
