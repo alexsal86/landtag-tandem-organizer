@@ -88,6 +88,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | Szenario | Schritt | Bezeichnung | Art | letzter Lauf |
 |---|---|---|---|---|
 | `access-boundaries` | `fraktion-role-separation` | Fraktionsrollen geben keine Büroflags und keine Rechte in fremden Mandanten | workflow | — |
+| `access-boundaries` | `mywork-new-counts-boundary` | Neu-Zähler bleiben beim eigenen Konto im gewählten Büro | workflow | — |
 | `access-boundaries` | `fraktion-tenant-topology` | Fraktionszuordnungen sind gültig und bleiben in der Plattformverwaltung | workflow | — |
 | `access-boundaries` | `edge-tenant-role-boundary` | Erhöhte Rechte gelten nur im ausgewählten Büro | logic | — |
 | `access-boundaries` | `active-tenant-query-guard` | Fachdatenabfragen bleiben im aktiven Büro | logic | — |
@@ -528,7 +529,7 @@ Schaltet Funktionen je Mandant oder global über Flags und macht die Entscheidun
 - Die Menge der tatsächlich ausgewerteten Flags ist nicht zentral deklariert; UI-Flächen wurden nicht einzeln geprüft.
 
 ### `admin.action-permissions` — Aktionsberechtigungen
-Legt je Aktion fest, welche Rollen sie ausführen dürfen, und prüft sie in UI und Datenbank.
+Legt je Aktion fest, welche Rollen sie ausführen dürfen, und prüft sie in UI und Datenbank. Die Büromitgliedschaft und ihre Regel gelten auch für Plattformadministratoren. Unbekannte Aktionsschlüssel werden abgelehnt.
 
 - **Kategorie:** sicherheit
 - **Implementierung:** implementiert
@@ -546,13 +547,14 @@ Legt je Aktion fest, welche Rollen sie ausführen dürfen, und prüft sie in UI 
 - **Abhängigkeiten:** —
 - **Selbsttests:** `access-boundaries`
 - **Unit-Tests:** —
-- **Integrationstests:** —
+- **Integrationstests:** `scripts/test-fraktion-roles.mjs`
 - **Browser-Tests:** —
 - **Dokumentation:** —
 
 **Nachweise im Quellcode**
 
 - src/hooks/useActionPermission.ts
+- supabase/migrations/20261204000500_office_access_audit.sql
 - src/features/selftest/scenarios/access-boundaries.ts
 
 **Bekannte Einschränkungen**
@@ -989,12 +991,12 @@ Erzwingt eine optionale Fraktion je Installation und verwaltet zeitlich eindeuti
 - **Services:** —
 - **Hooks:** —
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `is_superadmin`
+- **Datenbankfunktionen:** `is_superadmin`, `provision_fraktion_tenant`
 - **Tabellen:** `tenants`, `fraktion_buero_links`
 - **Abhängigkeiten:** —
 - **Selbsttests:** `access-boundaries`
 - **Unit-Tests:** —
-- **Integrationstests:** `scripts/test-tenant-foundation.mjs`, `scripts/test-tenant-provisioning.mjs`
+- **Integrationstests:** `scripts/test-tenant-foundation.mjs`, `scripts/test-tenant-provisioning.mjs`, `scripts/test-fraktion-roles.mjs`
 - **Browser-Tests:** —
 - **Dokumentation:** `docs/fraktion-architecture.md`
 
@@ -1008,7 +1010,8 @@ Erzwingt eine optionale Fraktion je Installation und verwaltet zeitlich eindeuti
 **Bekannte Einschränkungen**
 
 - Zuordnungen werden über die Datenbankschnittstelle verwaltet. Deaktivierung suspendiert die Wirksamkeit, begonnene Perioden bleiben historisch erhalten.
-- Fraktionsrollen und fachlicher Datenaustausch sind separate Ausbaustufen.
+- Die Fraktion und ihre Grundeinstellungen entstehen in einer Transaktion. Für Standard- und Klon-Büros bleibt der mehrstufige Wiederanlauf offen.
+- Die Legacy-Kollaboration ist auf unterschiedliche aktive Büros begrenzt und trägt keine Fraktionsfreigaben.
 
 **Offene Prüfpunkte**
 
@@ -1028,8 +1031,8 @@ Verwendet vier lokale Fraktionsrollen mit aktionsbezogener Positivliste. Die Pla
 - **Services:** —
 - **Hooks:** —
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `get_current_tenant_role`, `set_fraktion_membership`, `is_tenant_action_allowed`, `tenant_role_matches_type`, `active_tenant_role_internal`, `fraktion_action_roles`, `private.legacy_office_tenant`, `private.assert_office_routine_admin`, `private.unambiguous_office`
-- **Tabellen:** `user_tenant_memberships`, `action_permissions`
+- **Datenbankfunktionen:** `get_current_tenant_role`, `set_fraktion_membership`, `is_tenant_action_allowed`, `tenant_role_matches_type`, `active_tenant_role_internal`, `fraktion_action_roles`, `private.legacy_office_tenant`, `private.assert_office_routine_admin`, `private.unambiguous_office`, `private.prevent_profile_tenant_change`
+- **Tabellen:** `user_tenant_memberships`, `profiles`, `action_permissions`
 - **Abhängigkeiten:** —
 - **Selbsttests:** `access-boundaries`
 - **Unit-Tests:** `src/hooks/useResolvedUserRole.test.tsx`
@@ -1042,6 +1045,7 @@ Verwendet vier lokale Fraktionsrollen mit aktionsbezogener Positivliste. Die Pla
 - src/features/fraktion/FraktionWorkspace.tsx
 - src/hooks/useResolvedUserRole.ts
 - supabase/migrations/20261204000200_scoped_tenant_roles.sql
+- supabase/migrations/20261204000500_office_access_audit.sql
 
 **Bekannte Einschränkungen**
 

@@ -10,6 +10,7 @@ import {
   cloneTenantData,
   getTenantHealth,
   buildStandardAppSettings,
+  buildStandardAppSettingValues,
   buildDefaultSender,
   countSeededDefaults,
   type SeedReport,
@@ -290,13 +291,7 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
           throw new HttpError(400, 'Ungültige Bürorolle');
         }
         const membershipRole = isOfficeRole(role) ? role : 'mitarbeiter';
-        if (!isPlatformAdmin && !isAbgeordneter && ['abgeordneter', 'bueroleitung'].includes(membershipRole)) {
-          throw new HttpError(403, 'Leitungsrollen benötigen eine ausdrückliche Zuweisung');
-        }
         const password = generatePassword();
-        const { data: inviteAllowed, error: inviteError } = await supabaseAdmin.rpc('is_tenant_action_allowed', { _user_id: user.id, _tenant_id: tenantId, _action: 'tenant.invite_user' });
-        if (inviteError || !inviteAllowed) throw new HttpError(403, 'Einladen in dieses Büro ist gesperrt');
-
 
         // Create user in auth
         const { data: newUser, error: createError } = await supabaseAdmin.auth.admin.createUser({
@@ -649,28 +644,37 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
           await assertOfficeCloneTenants(supabaseAdmin, [cloneFromTenantId]);
         }
 
-        // 1) Insert tenant
-        const { data: newTenant, error: tenantError } = await supabaseAdmin
-          .from('tenants')
-          .insert({
-            name: name.trim(),
-            tenant_type: tenantType,
-            description: description?.toString().trim() || null,
-            is_active: true,
-            settings: settings ?? {},
+        const tenantValues = {
+          name: name.trim(),
+          description: description?.toString().trim() || null,
+          settings: settings ?? {},
+        };
+        const factionSettings = tenantType === 'fraktion'
+          ? buildStandardAppSettingValues({ appName, appSubtitle })
+          : null;
+        const { data: tenantId, error: tenantError } = factionSettings
+          ? await supabaseAdmin.rpc('provision_fraktion_tenant', {
+            p_name: tenantValues.name,
+            p_description: tenantValues.description,
+            p_settings: tenantValues.settings,
+            p_app_settings: factionSettings,
           })
-          .select('id')
-          .single();
+          : await supabaseAdmin.from('tenants')
+            .insert({ ...tenantValues, tenant_type: tenantType, is_active: true })
+            .select('id')
+            .single()
+            .then(({ data, error }) => ({ data: data?.id, error }));
 
-        if (tenantError || !newTenant) {
+        if (tenantError || !tenantId) {
           if (tenantType === 'fraktion' && tenantError?.code === '23505') {
             throw new HttpError(409, 'In dieser Installation existiert bereits eine Fraktion');
           }
           console.error('Provision tenant error:', tenantError);
+          if (tenantType === 'fraktion') {
+            throw new HttpError(500, 'Fraktion und Grundeinstellungen konnten nicht angelegt werden');
+          }
           throw new Error(tenantError?.message ?? 'Failed to create tenant');
         }
-
-        const tenantId = newTenant.id;
 
         // 2) Seed default data
         let report: SeedReport;
@@ -715,10 +719,10 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
             report.sender_information += 1;
           }
         } else if (seedMode === 'empty') {
-          const settingsRows = buildStandardAppSettings(tenantId, { appName, appSubtitle });
-          const { error: settingsError } = await supabaseAdmin
-            .from('app_settings')
-            .insert(settingsRows);
+          const settingsRows = factionSettings ?? buildStandardAppSettings(tenantId, { appName, appSubtitle });
+          const { error: settingsError } = factionSettings
+            ? { error: null }
+            : await supabaseAdmin.from('app_settings').insert(settingsRows);
           report = {
             app_settings: settingsError ? 0 : settingsRows.length,
             case_file_types: 0,

@@ -61,6 +61,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 | Szenario | Titel | deklarierte Tabellen | deklarierte Prüfungen | letzter Lauf |
 |---|---|---:|---:|---|
+| `access-boundaries` | Zugriffsschutz (Bürogrenzen und Entscheiderrolle) | 2 | 13 | — |
 | `appointment-briefing-lifecycle` | Briefing-Lifecycle (vergeben → Aufgabe → vorlegen → freigeben) | 3 | 23 | — |
 | `case-item-lifecycle` | Vorgangs-Lifecycle (Am Zug → Schritt → Wiedervorlage → Entscheidung → Tageszettel → Abschluss) | 10 | 9 | — |
 | `daily-briefing-lifecycle` | Tages-Briefings (Vortag-Regel) | 1 | 0 | — |
@@ -80,6 +81,24 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 
 | Szenario | Schritt | Bezeichnung | Art | letzter Lauf |
 |---|---|---|---|---|
+| `access-boundaries` | `fraktion-role-separation` | Fraktionsrollen geben keine Büroflags und keine Rechte in fremden Mandanten | workflow | — |
+| `access-boundaries` | `mywork-new-counts-boundary` | Neu-Zähler bleiben beim eigenen Konto im gewählten Büro | workflow | — |
+| `access-boundaries` | `fraktion-tenant-topology` | Fraktionszuordnungen sind gültig und bleiben in der Plattformverwaltung | workflow | — |
+| `access-boundaries` | `edge-tenant-role-boundary` | Erhöhte Rechte gelten nur im ausgewählten Büro | logic | — |
+| `access-boundaries` | `active-tenant-query-guard` | Fachdatenabfragen bleiben im aktiven Büro | logic | — |
+| `access-boundaries` | `own-matrix-token-only` | Matrix-Zugangstoken: nur eigene Zeile lesbar, keine Spalte in profiles | workflow | — |
+| `access-boundaries` | `matrix-offboarding-revocation` | Ausscheiden sperrt Matrix-Zugänge am Homeserver | logic | — |
+| `access-boundaries` | `legacy-matrix-token-revocation` | Altbestand der Matrix-Tokens: nicht verwenden, kontrolliert widerrufen | logic | — |
+| `access-boundaries` | `legacy-matrix-revocation-flow` | Altbestand in der Verwaltung: erst Trockenlauf, dann bestätigter Widerruf mit Ergebnis | logic | — |
+| `access-boundaries` | `global-signout-contract` | Von allen Geräten abmelden: JWT-Widerruf, Erfolg erst nach Bestätigung | logic | — |
+| `access-boundaries` | `global-signout-local-completion` | Von allen abmelden: Widerruf zuerst, dann die eigene Sitzung beenden | logic | — |
+| `access-boundaries` | `admin-sort-guard` | Konfigurationssortierung: Rollenprüfung und Tabellen-Whitelist | workflow | — |
+| `access-boundaries` | `calendar-schedule` | Kalenderplan: Minuten, Sommerzeit und Wiederholungsstunde | workflow | — |
+| `access-boundaries` | `office-default-template` | Meeting-Standardvorlage ist pro Büro eindeutig | workflow | — |
+| `access-boundaries` | `admin-role-guard` | Globale Rollenänderung: Plattformrecht und gültige Rolle erforderlich | workflow | — |
+| `access-boundaries` | `foreign-tenant` | Schreiben mit nicht zugehöriger Büro-ID wird verweigert | workflow | — |
+| `access-boundaries` | `create-request` | Eigene Testanfrage für Rollenprüfung anlegen | db | — |
+| `access-boundaries` | `role-decision` | Entscheidungsfunktion respektiert die aktuelle Rolle | workflow | — |
 | `appointment-briefing-lifecycle` | `personal-sent-changes` | Gemeldete Änderungen nur heute und persönlich ausblendbar | logic | — |
 | `appointment-briefing-lifecycle` | `day-appointment-progress` | Dein Tag: vergangen, laufend und als nächstes | logic | — |
 | `appointment-briefing-lifecycle` | `appointment-change-rules` | Terminänderung: Schnellwahl, eigene Zeit, Ort und Hinweis-Chip | logic | — |
@@ -425,6 +444,22 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 
 ## Deklarierter Prüfumfang
 
+### `access-boundaries`
+
+1. Fraktionsaktionen sind im Büro und bei unbekannter Regel gesperrt
+2. Fraktionszuordnungen sind typgerecht, zeitlich eindeutig und der Plattformverwaltung vorbehalten
+3. Fachdatenabfragen werden zentral auf das aktive Büro begrenzt
+4. Schreibversuch mit fremder Büro-ID scheitert am Client-Schutz oder an RLS
+5. Unberechtigte Rolle darf nicht entscheiden
+6. Berechtigte Rolle darf ablehnen
+7. Matrix-Zugangstoken ist nur für die eigene user_id lesbar
+8. Gelesene Matrix-Zugangsdaten liegen nur in Büros mit aktiver Mitgliedschaft
+9. Ausscheiden meldet den Matrix-Zugang am Homeserver ab, entfernt erst danach die Zeile und wiederholt fehlgeschlagene Sperrungen
+10. Von allen Geräten abmelden widerruft über das JWT und meldet Erfolg erst nach Bestätigung
+11. Altbestand der Matrix-Tokens wird nicht mehr verwendet und kontrolliert widerrufen
+12. Die Verwaltung zählt den Altbestand zuerst im Trockenlauf, widerruft erst nach Bestätigung und meldet widerrufene, fehlgeschlagene und verbliebene Zeilen
+13. Von allen abmelden widerruft serverseitig und beendet danach sofort die lokale Sitzung
+
 ### `appointment-briefing-lifecycle`
 
 1. Regeln für Freigabe und Fristvorschlag
@@ -621,9 +656,9 @@ Aggregiert Fristen, Termine, Aufgaben, Entscheidungen und Jour-fixe-Hinweise auf
 - **Datenbankfunktionen:** `get_dashboard_data`, `get_my_work_counts`, `get_my_work_new_counts`
 - **Tabellen:** `appointments`, `sender_information`, `dashboard_layouts`, `user_mywork_settings`, `widget_configurations`
 - **Abhängigkeiten:** —
-- **Selbsttests:** `task-lifecycle`, `decision-lifecycle`, `appointment-briefing-lifecycle`
-- **Unit-Tests:** `src/features/appointments/dashboardFocus.test.ts`, `src/components/my-work/DeputyFocusCardView.test.tsx`
-- **Integrationstests:** —
+- **Selbsttests:** `access-boundaries`, `task-lifecycle`, `decision-lifecycle`, `appointment-briefing-lifecycle`
+- **Unit-Tests:** `src/features/appointments/dashboardFocus.test.ts`, `src/components/my-work/DeputyFocusCardView.test.tsx`, `src/hooks/useMyWorkNewCounts.test.tsx`
+- **Integrationstests:** `scripts/test-fraktion-roles.mjs`
 - **Browser-Tests:** —
 - **Dokumentation:** `docs/my-work-architecture.md`
 
@@ -633,6 +668,7 @@ Aggregiert Fristen, Termine, Aufgaben, Entscheidungen und Jour-fixe-Hinweise auf
 - src/features/dashboard/components/BlackBoard.tsx
 - src/components/my-work/MyWorkDashboardTab.tsx
 - src/hooks/useDashboardData.ts
+- src/hooks/useMyWorkNewCounts.tsx
 - src/features/appointments/dashboardFocus.ts
 - src/features/appointments/focusCardModel.ts
 - src/features/appointments/departureBuffer.ts
@@ -643,7 +679,7 @@ Aggregiert Fristen, Termine, Aufgaben, Entscheidungen und Jour-fixe-Hinweise auf
 
 **Offene Prüfpunkte**
 
-- Kein Szenario prüft die Dashboard-Aggregation selbst; die Zuordnung stützt sich auf die dort erzeugten Datensätze.
+- Der Zugriffsschutz der Neu-Zähler prüft eigenes Konto und explizites Büro. Die Navigation merkt sich Besuchszeiten derzeit kontoweit.
 
 ### `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
 Zeigt im Büro-Dashboard der Mitarbeiteransicht die Termine der nächsten sieben Tage mit Briefingbedarf als kompakte Vorbereitungsliste. Jede Zeile nennt Datum, Uhrzeit, Briefingstatus (Nicht beauftragt, In Zuarbeit, Zur Freigabe, Freigegeben, Abgeschlossen) und den Ausfüllstand aus der vorhandenen Terminvorbereitung. Fehlende relevante Angaben – Briefing-Auftrag, Zuordnung, Frist, Ort, Ansprechperson und ein noch nicht ausgefülltes Briefing – stehen direkt am Termin. Die Liste folgt dem Terminverlauf. Beendete Termine und Termine ohne Briefingbedarf bleiben außen vor. „Bearbeiten“ öffnet die bestehende Terminvorbereitung, „Termin“ den Kalendertermin; es entsteht keine parallele Aufgabenverwaltung.

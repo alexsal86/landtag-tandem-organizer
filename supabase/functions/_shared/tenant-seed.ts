@@ -103,14 +103,18 @@ export const STANDARD_PLANNING_TEMPLATES = [
   { name: "Veranstaltungsplanung", description: "Standard-Checkliste für eigene Veranstaltungen" },
 ];
 
-export function buildStandardAppSettings(tenantId: string, opts: { appName?: string; appSubtitle?: string }) {
+export function buildStandardAppSettingValues(opts: { appName?: string; appSubtitle?: string }) {
   return [
-    { tenant_id: tenantId, setting_key: "app_name", setting_value: opts.appName || "LandtagsOS" },
-    { tenant_id: tenantId, setting_key: "app_subtitle", setting_value: opts.appSubtitle || "Koordinationssystem" },
-    { tenant_id: tenantId, setting_key: "app_logo_url", setting_value: "" },
-    { tenant_id: tenantId, setting_key: "default_dashboard_cover_url", setting_value: "https://images.unsplash.com/photo-1518611012118-696072aa579a?w=1920" },
-    { tenant_id: tenantId, setting_key: "default_dashboard_cover_position", setting_value: "center" },
+    { setting_key: "app_name", setting_value: opts.appName || "LandtagsOS" },
+    { setting_key: "app_subtitle", setting_value: opts.appSubtitle || "Koordinationssystem" },
+    { setting_key: "app_logo_url", setting_value: "" },
+    { setting_key: "default_dashboard_cover_url", setting_value: "https://images.unsplash.com/photo-1518611012118-696072aa579a?w=1920" },
+    { setting_key: "default_dashboard_cover_position", setting_value: "center" },
   ];
+}
+
+export function buildStandardAppSettings(tenantId: string, opts: { appName?: string; appSubtitle?: string }) {
+  return buildStandardAppSettingValues(opts).map(setting => ({ tenant_id: tenantId, ...setting }));
 }
 
 // ──────────────────────────────────────────────────────────────────────────────

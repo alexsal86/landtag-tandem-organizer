@@ -258,7 +258,7 @@
       "id": "admin.action-permissions",
       "subarea": "Rollen & Rechte",
       "name": "Aktionsberechtigungen",
-      "description": "Legt je Aktion fest, welche Rollen sie ausführen dürfen, und prüft sie in UI und Datenbank.",
+      "description": "Legt je Aktion fest, welche Rollen sie ausführen dürfen, und prüft sie in UI und Datenbank. Die Büromitgliedschaft und ihre Regel gelten auch für Plattformadministratoren. Unbekannte Aktionsschlüssel werden abgelehnt.",
       "category": "sicherheit",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
@@ -266,6 +266,7 @@
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
         "src/hooks/useActionPermission.ts",
+        "supabase/migrations/20261204000500_office_access_audit.sql",
         "src/features/selftest/scenarios/access-boundaries.ts"
       ],
       "hooks": [
@@ -275,6 +276,9 @@
         "is_action_allowed",
         "is_tenant_action_allowed",
         "enforce_configured_action"
+      ],
+      "integrationTests": [
+        "scripts/test-fraktion-roles.mjs"
       ],
       "tables": [
         "action_permissions"
@@ -791,7 +795,8 @@
         "src/features/selftest/scenarios/access-boundaries.ts"
       ],
       "rpcs": [
-        "is_superadmin"
+        "is_superadmin",
+        "provision_fraktion_tenant"
       ],
       "tables": [
         "tenants",
@@ -802,11 +807,13 @@
       ],
       "integrationTests": [
         "scripts/test-tenant-foundation.mjs",
-        "scripts/test-tenant-provisioning.mjs"
+        "scripts/test-tenant-provisioning.mjs",
+        "scripts/test-fraktion-roles.mjs"
       ],
       "limitations": [
         "Zuordnungen werden über die Datenbankschnittstelle verwaltet. Deaktivierung suspendiert die Wirksamkeit, begonnene Perioden bleiben historisch erhalten.",
-        "Fraktionsrollen und fachlicher Datenaustausch sind separate Ausbaustufen."
+        "Die Fraktion und ihre Grundeinstellungen entstehen in einer Transaktion. Für Standard- und Klon-Büros bleibt der mehrstufige Wiederanlauf offen.",
+        "Die Legacy-Kollaboration ist auf unterschiedliche aktive Büros begrenzt und trägt keine Fraktionsfreigaben."
       ],
       "roles": [
         "superadmin"
@@ -828,7 +835,8 @@
       "evidence": [
         "src/features/fraktion/FraktionWorkspace.tsx",
         "src/hooks/useResolvedUserRole.ts",
-        "supabase/migrations/20261204000200_scoped_tenant_roles.sql"
+        "supabase/migrations/20261204000200_scoped_tenant_roles.sql",
+        "supabase/migrations/20261204000500_office_access_audit.sql"
       ],
       "components": [
         "src/features/fraktion/FraktionWorkspace.tsx"
@@ -842,10 +850,12 @@
         "fraktion_action_roles",
         "private.legacy_office_tenant",
         "private.assert_office_routine_admin",
-        "private.unambiguous_office"
+        "private.unambiguous_office",
+        "private.prevent_profile_tenant_change"
       ],
       "tables": [
         "user_tenant_memberships",
+        "profiles",
         "action_permissions"
       ],
       "scenarios": [

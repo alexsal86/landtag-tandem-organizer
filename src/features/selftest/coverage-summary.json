@@ -370,7 +370,8 @@
         "appointment-requests",
         "permissions",
         "admin.tenant-topology",
-        "admin.fraktion-roles"
+        "admin.fraktion-roles",
+        "mywork.dashboard"
       ],
       "writes": [],
       "registered": true

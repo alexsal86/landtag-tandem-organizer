@@ -6,6 +6,8 @@ Das Zielmodell ist verbindlich für die Umsetzung. Eine Installation betreibt nu
 
 Die Bestandsanalyse stützt sich auf den Checkout, die aktive Migrationskette ab der Schema-Baseline und die Anwendungspfade im Quellcode. Historische Migrationen dienen der Einordnung. Die tatsächlich ausgerollten Policies, Grants und Edge Functions wurden auf keiner laufenden Supabase-Instanz geprüft. [Deployment-Grundlage][deploy]
 
+Der [Prüfbericht zur Umsetzung](fraktion-audit.md) dokumentiert den bestätigten Deploymentstand, die nachgelagerten Korrekturen und die verbleibenden Abnahmepunkte A1–A3.
+
 ## Mandantenfundament im Repository
 
 Die Migration `20261204000000_fraktion_tenant_foundation.sql` ergänzt `tenants.tenant_type`. Bestehende Mandanten und bisherige Aufrufe ohne Typ bleiben `buero`, einschließlich Vorlagen und deaktivierter Datensätze. Namen und Einstellungen werden bei der Zuordnung nicht ausgewertet. Eine bestehende Fraktion, die im Bestand bereits als Büro geführt wurde, erfordert eine geprüfte Umklassifizierung. Die Neuanlage im vorhandenen Assistenten akzeptiert `fraktion` mit Grundeinstellungen und ohne Bürokonto. Der eindeutige Index zählt auch die deaktivierte Fraktion.

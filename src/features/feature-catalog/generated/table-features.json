@@ -3974,6 +3974,11 @@
   ],
   "profiles": [
     {
+      "id": "admin.fraktion-roles",
+      "name": "Mandantengebundene Fraktionsrollen",
+      "area": "verwaltung"
+    },
+    {
       "id": "admin.roles",
       "name": "Benutzerrollen verwalten",
       "area": "verwaltung"

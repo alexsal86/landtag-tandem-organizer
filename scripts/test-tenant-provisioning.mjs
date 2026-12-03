@@ -61,6 +61,7 @@ const tenantRoles = loadModule('supabase/functions/_shared/tenant-roles.ts');
 /** Fake-Client, der Schreibzugriffe aufzeichnet und Spalten validiert. */
 function createFakeClient(options = {}) {
   const inserts = [];
+  const factionCalls = [];
   const updates = [];
   const selects = [];
   const columnProblems = [];
@@ -129,7 +130,13 @@ function createFakeClient(options = {}) {
 
   const client = {
     from: builder,
-    rpc: async (name) => {
+    rpc: async (name, args) => {
+      if (name === 'provision_fraktion_tenant') {
+        factionCalls.push(args);
+        return options.tenantError
+          ? { data: null, error: options.tenantError }
+          : { data: options.newTenantId ?? NEW_TENANT, error: null };
+      }
       assert.equal(name, 'is_superadmin');
       return { data: options.isSuperadmin ?? false, error: null };
     },
@@ -147,7 +154,7 @@ function createFakeClient(options = {}) {
     },
   };
 
-  return { client, inserts, updates, selects, columnProblems };
+  return { client, inserts, updates, selects, columnProblems, factionCalls };
 }
 
 function loadHandler(client) {
@@ -443,7 +450,11 @@ async function run() {
     }));
     assert.equal(status, 200);
     assert.equal(body.tenantType, 'fraktion');
-    assert.equal(rowsOf(fake.inserts, 'tenants')[0].rows[0].tenant_type, 'fraktion');
+    assert.equal(fake.factionCalls.length, 1);
+    assert.equal(fake.factionCalls[0].p_name, 'Fraktion');
+    assert.equal(fake.factionCalls[0].p_app_settings.length, 5);
+    assert.equal(rowsOf(fake.inserts, 'tenants').length, 0);
+    assert.equal(rowsOf(fake.inserts, 'app_settings').length, 0);
     assert.equal(body.report.app_settings, 5);
     for (const table of ['user_tenant_memberships', 'user_roles', 'sender_information', 'case_file_types', 'fraktion_buero_links']) {
       assert.equal(rowsOf(fake.inserts, table).length, 0, table);
@@ -473,7 +484,29 @@ async function run() {
       action: 'provisionTenant', name: 'Zweite Fraktion', tenantType: 'fraktion',
     }));
     assert.equal(status, 409);
-    assert.deepEqual(fake.inserts.map(entry => entry.table), ['tenants']);
+    assert.deepEqual(fake.inserts, []);
+    assert.equal(fake.factionCalls.length, 1);
+  }
+
+  {
+    const fake = createFakeClient({ isSuperadmin: true, tenantError: { code: '23502', message: 'settings failure' } });
+    const { status, body } = await json(await call(loadHandler(fake.client), {
+      action: 'provisionTenant', name: 'Fraktion', tenantType: 'fraktion',
+    }));
+    assert.equal(status, 500);
+    assert.equal(body.success, false);
+    assert.deepEqual(fake.inserts, []);
+    assert.equal(fake.factionCalls.length, 1);
+  }
+
+  {
+    const fake = createFakeClient({ isSuperadmin: true });
+    const { status, body } = await json(await call(loadHandler(fake.client), {
+      action: 'createUser', email: 'buero@example.org', displayName: 'Büro', tenantId: NEW_TENANT, role: 'mitarbeiter',
+    }));
+    assert.equal(status, 200);
+    assert.equal(body.success, true);
+    assert.equal(rowsOf(fake.inserts, 'user_tenant_memberships').length, 1);
   }
 
   for (const action of ['assignTenant', 'updateRole', 'createUser']) {

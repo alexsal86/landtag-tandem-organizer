@@ -11,7 +11,7 @@ Die Spalten zählen **zugeordnete** Prüfungen, nicht bestandene Läufe. „Erge
 | `privacy.local-data` | arbeitsbereich | sicherheit | implementiert | UI | Unit-Test | bestanden | 1 | 10 | 0 | 0 | ja |
 | `mywork.dashboard.today-priorities` | arbeitsbereich | fachlich | implementiert | rollenabhängig | Selbsttest | nicht-ausgefuehrt | 6 | 7 | 0 | 0 | ja |
 | `mywork.tabs` | arbeitsbereich | fachlich | implementiert | UI | kein Test | nicht-ausgefuehrt | 0 | 0 | 0 | 0 | nein |
-| `mywork.dashboard` | arbeitsbereich | fachlich | implementiert | rollenabhängig | Selbsttest | nicht-ausgefuehrt | 3 | 2 | 0 | 0 | ja |
+| `mywork.dashboard` | arbeitsbereich | fachlich | implementiert | rollenabhängig | Selbsttest | nicht-ausgefuehrt | 4 | 3 | 1 | 0 | ja |
 | `mywork.quick-access` | arbeitsbereich | fachlich | implementiert | UI | Integrationstest | bestanden | 0 | 0 | 1 | 0 | nein |
 | `mywork.office-preparation-list` | arbeitsbereich | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 2 | 0 | 0 | ja |
 | `mobile.app` | arbeitsbereich | fachlich | teilweise | ohne Einbindung | kein Test | nicht-ausgefuehrt | 0 | 0 | 0 | 0 | ja |
@@ -239,14 +239,14 @@ Die Spalten zählen **zugeordnete** Prüfungen, nicht bestandene Läufe. „Erge
 | `settings.personal-tabs` | verwaltung | fachlich | implementiert | UI | Unit-Test | nicht-ausgefuehrt | 0 | 1 | 0 | 0 | nein |
 | `admin.users-sessions` | verwaltung | administrativ | implementiert | rollenabhängig | Unit-Test | unbekannt | 0 | 2 | 0 | 0 | ja |
 | `admin.fraktion-roles` | verwaltung | administrativ | implementiert | rollenabhängig | Selbsttest | unbekannt | 1 | 1 | 1 | 0 | ja |
-| `admin.tenant-topology` | verwaltung | administrativ | implementiert | rollenabhängig | Selbsttest | unbekannt | 1 | 0 | 2 | 0 | ja |
+| `admin.tenant-topology` | verwaltung | administrativ | implementiert | rollenabhängig | Selbsttest | unbekannt | 1 | 0 | 3 | 0 | ja |
 | `admin.tenants` | verwaltung | administrativ | implementiert | rollenabhängig | Unit-Test | unbekannt | 0 | 2 | 1 | 0 | ja |
 | `admin.feature-catalog` | verwaltung | administrativ | implementiert | rollenabhängig | Unit-Test | unbekannt | 0 | 7 | 0 | 0 | ja |
 | `admin.selftest-center` | verwaltung | administrativ | implementiert | rollenabhängig | Unit-Test | nicht-ausgefuehrt | 0 | 4 | 0 | 1 | ja |
 | `admin.system-pulse` | verwaltung | administrativ | implementiert | rollenabhängig | Unit-Test | bestanden | 0 | 4 | 0 | 0 | ja |
 | `admin.test-data-collaboration` | verwaltung | administrativ | implementiert | rollenabhängig | Unit-Test | bestanden | 1 | 2 | 0 | 0 | ja |
 | `admin.test-data` | verwaltung | administrativ | implementiert | rollenabhängig | Unit-Test | nicht-ausgefuehrt | 1 | 3 | 0 | 0 | ja |
-| `admin.action-permissions` | verwaltung | sicherheit | implementiert | rollenabhängig | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | nein |
+| `admin.action-permissions` | verwaltung | sicherheit | implementiert | rollenabhängig | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 1 | 0 | nein |
 | `admin.roles` | verwaltung | administrativ | implementiert | rollenabhängig | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | ja |
 | `admin.feature-flags` | verwaltung | administrativ | implementiert | Feature Flag | kein Test | nicht-ausgefuehrt | 0 | 0 | 0 | 0 | nein |
 | `admin.field-permissions` | verwaltung | sicherheit | implementiert | rollenabhängig | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | ja |

@@ -34,6 +34,7 @@ import {
   type UserWithTenants,
 } from "./superadminTenant/constants";
 import { useSuperadminTenantData } from "./superadminTenant/useSuperadminTenantData";
+import { SuperadminFraktionManagement } from "./superadminTenant/SuperadminFraktionManagement";
 import { notify } from "@/lib/notify";
 
 export function SuperadminTenantManagement(): React.JSX.Element {
@@ -75,6 +76,7 @@ export function SuperadminTenantManagement(): React.JSX.Element {
 
   // Wizard / clone drawer
   const [wizardOpen, setWizardOpen] = useState<boolean>(false);
+  const [wizardFixedType, setWizardFixedType] = useState<"fraktion" | undefined>(undefined);
   const [cloneDrawerOpen, setCloneDrawerOpen] = useState<boolean>(false);
   const [cloneTarget, setCloneTarget] = useState<{ id: string; name: string } | null>(null);
   const [healthRefreshKey, setHealthRefreshKey] = useState<number>(0);
@@ -463,6 +465,7 @@ export function SuperadminTenantManagement(): React.JSX.Element {
         <Tabs defaultValue="tenants" className="space-y-4">
           <TabsList>
             <TabsTrigger value="tenants">Tenants</TabsTrigger>
+            <TabsTrigger value="fraktion">Fraktion</TabsTrigger>
             <TabsTrigger value="users">Benutzer</TabsTrigger>
             <TabsTrigger value="create-user">Neuer Benutzer</TabsTrigger>
             <TabsTrigger value="matrix-legacy">Matrix-Altbestand</TabsTrigger>
@@ -724,6 +727,15 @@ export function SuperadminTenantManagement(): React.JSX.Element {
           </TabsContent>
 
           {/* TAB: Matrix-Altbestand */}
+          <TabsContent value="fraktion">
+            <SuperadminFraktionManagement
+              tenants={tenants}
+              allUsers={allUsers}
+              onChanged={() => { loadTenants(); loadAllUsers(); }}
+              onCreateFraktion={() => { setWizardFixedType("fraktion"); setWizardOpen(true); }}
+            />
+          </TabsContent>
+
           <TabsContent value="matrix-legacy">
             <LegacyMatrixRevocationCard />
           </TabsContent>
@@ -1069,7 +1081,8 @@ export function SuperadminTenantManagement(): React.JSX.Element {
 
       <TenantProvisioningWizard
         open={wizardOpen}
-        onOpenChange={setWizardOpen}
+        onOpenChange={(o) => { setWizardOpen(o); if (!o) setWizardFixedType(undefined); }}
+        fixedTenantType={wizardFixedType}
         fraktionExists={tenants.some((tenant) => tenant.tenant_type === "fraktion")}
         templateTenants={tenants.filter((tenant) => tenant.tenant_type === "buero")}
         onCreated={() => {

@@ -4430,12 +4430,17 @@
             "admin.fraktion-roles",
             "admin.tenant-topology",
             "chat.messages",
-            "knowledge.permissions"
+            "knowledge.permissions",
+            "mywork.dashboard"
           ],
           "steps": [
             {
               "id": "fraktion-role-separation",
               "label": "Fraktionsrollen geben keine Büroflags und keine Rechte in fremden Mandanten"
+            },
+            {
+              "id": "mywork-new-counts-boundary",
+              "label": "Neu-Zähler bleiben beim eigenen Konto im gewählten Büro"
             },
             {
               "id": "fraktion-tenant-topology",

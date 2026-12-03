@@ -85,7 +85,7 @@ Die Shell nutzt zwei getrennte Quellen:
 | Zweck | Hook | RPC / Tabelle | Verhalten |
 |---|---|---|---|
 | Gesamtzahlen | `useMyWorkShellData` (`src/components/my-work/hooks/useMyWorkShellData.ts`) | `get_my_work_counts(p_user_id, p_include_team)` | Lädt beim Start; `p_include_team` nur für Abgeordneter/Büroleitung. `cases` ist die Summe aus `caseItems` + `caseFiles`. Fehler setzen `countLoadError` und `realtimeStatus = "degraded"`. |
-| Neu-Punkte | `useMyWorkNewCounts` (`src/hooks/useMyWorkNewCounts.tsx`) | `get_my_work_new_counts(p_user_id, p_contexts)` | Query mit 10 s staleTime; Aktualisierungen werden auf 1200 ms gedrosselt. Fehlt die RPC, bleiben die Werte 0. |
+| Neu-Punkte | `useMyWorkNewCounts` (`src/hooks/useMyWorkNewCounts.tsx`) | `get_my_work_new_counts(p_user_id, p_tenant_id, p_contexts)` | Abfrage und Cache gelten je Konto und aktivem Büro. Aktualisierungen werden auf 1200 ms gedrosselt. Fehlt die RPC, bleiben die Werte 0. |
 | Besuche | derselbe Hook | `user_navigation_visits` (Upsert) | `markTabAsVisited` setzt den Zähler im Cache auf 0 und schreibt zusätzlich `navigation_visit_sync` in `localStorage`. |
 
 Wichtig für die Anzeige: `totalCounts` wird zwar geladen, aber derzeit von keiner Komponente gerendert. Sichtbar sind nur der Neu-Punkt am Tab-Icon (`newCounts`) und der Freigaben-Zähler an „Redaktion“ (`useOpenApprovalCount`, nur bei aktivem Redaktionsmodul).
