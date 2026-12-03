@@ -1157,7 +1157,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Es gibt keinen externen Datenabruf und keine Schreiboberfläche; der Bestand wird ausschließlich über die RPCs gepflegt. Der digitale Reader liest veröffentlichte Fassungen.
 - Der Bestand ist global und enthält bewusst keine tenant_id; private Inhalte bleiben im bestehenden mandantenbezogenen Wissensmodell.
 - Unvollständige Fassungen werden mit is_complete=false und einem Hinweis ausgeliefert; sie dürfen nicht als vollständige Gesetzesfassung dargestellt werden.
-- Veröffentlichte Fassungen sind unveränderlich; Korrekturen erfordern eine neue Fassung. Ein Hard-Delete ist nicht vorgesehen.
+- Veröffentlichte Fassungen sind unveränderlich; Korrekturen erfordern eine neue Fassung. Veröffentlichte Fassungen können depubliziert und anschließend erneut bearbeitet oder veröffentlicht werden. Akten lassen sich auch mit veröffentlichten Fassungen archivieren und wiederherstellen; Verknüpfungen, Fragen, Anmerkungen, Fassungen und Protokolle bleiben dabei unverändert.
 - PGlite prüft Datenbankregeln und den Importvertrag, aber keine echten parallelen Schreibvorgänge, keine Produktionsdaten und keinen realen Quellenabruf. Am 3. Dezember 2026 bestanden die PGlite-Prüfungen für Import, Re-Import, Intervalle, Zukunft, Staffelung, Aufhebung, Umnummerierung, unvollständige Fassungen und Schreibschutz.
 
 ### `knowledge.legal-import`
@@ -1176,6 +1176,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Die Importvorschau kann neue, geänderte und unveränderte Normen nur dann einzeln ausweisen, wenn die Dry-Run-RPC diese Änderungen liefert; sonst werden nur Zählwerte und Konflikte angezeigt.
 - Eine Freigabe in der Oberfläche ersetzt keine Rechteklärung; gesperrte Quellen werden nicht automatisch abgerufen.
 - Es gibt keine automatische Quellenüberwachung, Veröffentlichung oder Neubewertung von Wissenseinträgen.
+- Das Archivieren einer gesamten Akte ist auch mit veröffentlichten Fassungen möglich und verlangt eine Begründung. Veröffentlichte Fassungen bleiben bis zur Depublikation unveränderlich. Verknüpfungen, Fragen, Anmerkungen, Fassungen und Protokolle bleiben unverändert; während der Archivierung sind neue oder geänderte Fassungen gesperrt. Der separate Purge ist nur für archivierte oder nie veröffentlichte Akten zulässig; eine Depublikation allein macht eine früher veröffentlichte Akte nicht purgebar. Er verlangt bei bestehenden Fragen, Anmerkungen oder Verknüpfungen eine ausdrückliche Bestätigung und archiviert die Verknüpfungsereignisse vor dem Entfernen.
 - Am 3. Dezember 2026 bestanden 10 Unit-/Komponententests und der PGlite-Datenbanktest. Ein echter Produktivimport, ein realer Quellenabruf und ein Browser-Klicktest wurden nicht ausgeführt.
 
 ### `knowledge.law-text-reader`

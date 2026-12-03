@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { AlertCircle, CheckCircle2, ExternalLink, GitBranch, Pencil, ShieldCheck } from "lucide-react";
+import { AlertCircle, Archive, CheckCircle2, ExternalLink, EyeOff, GitBranch, Pencil, ShieldCheck } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -34,9 +34,11 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  useAdminActUsage,
   useAdminVersion,
   useCreateAdminCorrection,
   usePublishAdminVersion,
+  useUnpublishAdminVersion,
   useVerifyAdminVersion,
 } from "../hooks";
 import {
@@ -105,11 +107,14 @@ const ProvisionBranch = ({ node, depth }: { node: ProvisionNode; depth: number }
 
 export function VersionPreview({ versionId, onClose, compact = false, onOpenVersion }: Props) {
   const document = useAdminVersion(versionId);
+  const usage = useAdminActUsage(document.data?.act.id ?? null);
   const verify = useVerifyAdminVersion();
   const publish = usePublishAdminVersion();
+  const unpublish = useUnpublishAdminVersion();
   const correction = useCreateAdminCorrection();
   const [verifyOpen, setVerifyOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
+  const [unpublishOpen, setUnpublishOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [correctionOpen, setCorrectionOpen] = useState(false);
   const [correctionLabel, setCorrectionLabel] = useState("");
@@ -153,6 +158,7 @@ export function VersionPreview({ versionId, onClose, compact = false, onOpenVers
   const version = data.version;
   const sourceUrl = safeHttpUrl(version.source_url);
   const published = data.is_published || version.is_published;
+  const archived = Boolean(data.act.archived_at);
 
   const runVerify = async () => {
     setActionError(null);
@@ -176,6 +182,21 @@ export function VersionPreview({ versionId, onClose, compact = false, onOpenVers
       setActionMessage("Fassung veröffentlicht. Veröffentlicher und Zeitpunkt sind dokumentiert.");
     } catch (error) {
       setActionError(error instanceof Error ? error.message : "Die Fassung konnte nicht veröffentlicht werden.");
+    }
+  };
+
+  const runUnpublish = async () => {
+    setActionError(null);
+    setActionMessage(null);
+    try {
+      await unpublish.mutateAsync({ versionId, revision: version.revision });
+      setUnpublishOpen(false);
+      setActionMessage(
+        "Fassung depubliziert. Sie ist wieder bearbeitbar und kann erneut geprüft und veröffentlicht werden.",
+      );
+    } catch (error) {
+      setUnpublishOpen(false);
+      setActionError(error instanceof Error ? error.message : "Die Fassung konnte nicht depubliziert werden.");
     }
   };
 
@@ -240,11 +261,18 @@ export function VersionPreview({ versionId, onClose, compact = false, onOpenVers
             <Badge variant="outline">{versionStatusLabel(version.status)}</Badge>
             <Badge variant="outline">{versionKindLabel(version.version_kind)}</Badge>
             <SyntheticBadge sourceKey={version.source_key} />
-            {published ? (
-              <Button size="sm" variant="outline" onClick={openCorrection}>
-                <GitBranch className="mr-2 h-4 w-4" aria-hidden="true" />
-                Korrekturfassung anlegen
-              </Button>
+            {archived ? <Badge variant="secondary">Archiviert</Badge> : null}
+            {archived ? null : published ? (
+              <>
+                <Button size="sm" variant="outline" onClick={openCorrection}>
+                  <GitBranch className="mr-2 h-4 w-4" aria-hidden="true" />
+                  Korrekturfassung anlegen
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => setUnpublishOpen(true)}>
+                  <EyeOff className="mr-2 h-4 w-4" aria-hidden="true" />
+                  Depublizieren
+                </Button>
+              </>
             ) : (
               <Button size="sm" variant="outline" onClick={() => setEditOpen(true)}>
                 <Pencil className="mr-2 h-4 w-4" aria-hidden="true" />
@@ -252,6 +280,18 @@ export function VersionPreview({ versionId, onClose, compact = false, onOpenVers
               </Button>
             )}
           </div>
+
+          {archived ? (
+            <Alert>
+              <Archive className="h-4 w-4" aria-hidden="true" />
+              <AlertTitle>Rechtsvorschrift archiviert</AlertTitle>
+              <AlertDescription>
+                {data.act.archive_reason ? `Grund: ${data.act.archive_reason}. ` : ""}
+                Fassungen und Normen bleiben erhalten, können aber erst nach dem Wiederherstellen
+                der Akte bearbeitet, geprüft oder veröffentlicht werden.
+              </AlertDescription>
+            </Alert>
+          ) : null}
 
           {version.source_key.startsWith("synthetic/") ? <SyntheticTextBadge /> : null}
 
@@ -360,7 +400,7 @@ export function VersionPreview({ versionId, onClose, compact = false, onOpenVers
             </Alert>
           ) : null}
 
-          {published ? (
+          {archived ? null : published ? (
             <Alert>
               <ShieldCheck className="h-4 w-4" aria-hidden="true" />
               <AlertTitle>Veröffentlichte Fassung</AlertTitle>
@@ -387,7 +427,7 @@ export function VersionPreview({ versionId, onClose, compact = false, onOpenVers
               </Button>
             </div>
           )}
-          {!published && data.provision_count === 0 ? (
+          {!archived && !published && data.provision_count === 0 ? (
             <p className="text-xs text-muted-foreground">
               Eine Fassung ohne Normen kann nicht veröffentlicht werden.
             </p>
@@ -467,7 +507,7 @@ export function VersionPreview({ versionId, onClose, compact = false, onOpenVers
         </DialogContent>
       </Dialog>
 
-      {!published ? (
+      {!archived && !published ? (
         <VersionEditDialog document={data} open={editOpen} onOpenChange={setEditOpen} />
       ) : null}
 
@@ -519,6 +559,43 @@ export function VersionPreview({ versionId, onClose, compact = false, onOpenVers
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={unpublishOpen} onOpenChange={setUnpublishOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Fassung depublizieren?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {data.act.title} · {version.version_label} wird aus dem öffentlichen Katalog
+              entfernt. Der Wortlaut bleibt unverändert; die Fassung ist anschließend wieder
+              bearbeitbar und kann erneut geprüft und veröffentlicht werden.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {usage.data && (usage.data.questions > 0 || usage.data.comments > 0) ? (
+            <div className="space-y-1 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+              <p className="font-medium">Bestehende Fragen und Anmerkungen</p>
+              <p>
+                Zu dieser Rechtsvorschrift gibt es bereits {usage.data.questions}{" "}
+                {usage.data.questions === 1 ? "Frage" : "Fragen"} und {usage.data.comments}{" "}
+                {usage.data.comments === 1 ? "Anmerkung" : "Anmerkungen"}. Sie bleiben erhalten;
+                der zentrale Gesetzestext ist bis zur erneuten Veröffentlichung nicht mehr
+                sichtbar.
+              </p>
+            </div>
+          ) : null}
+          <AlertDialogFooter>
+            <AlertDialogCancel>Abbrechen</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(event) => {
+                event.preventDefault();
+                void runUnpublish();
+              }}
+              disabled={unpublish.isPending}
+            >
+              {unpublish.isPending ? "Depublizieren …" : "Depublizierung bestätigen"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={publishOpen} onOpenChange={setPublishOpen}>
         <AlertDialogContent>

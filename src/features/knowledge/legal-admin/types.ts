@@ -54,6 +54,8 @@ export type AdminActListItem = {
   act_type: string | null;
   language: string | null;
   updated_at: string;
+  archived_at: string | null;
+  archive_reason: string | null;
   version_count: number;
   latest_version_id: string | null;
   latest_version_label: string | null;
@@ -126,6 +128,10 @@ export type AdminActDetail = {
   external_identifiers: Array<{ scheme: string; value: string; url?: string }>;
   created_at: string;
   updated_at: string;
+  archived_at: string | null;
+  archived_by: string | null;
+  archive_reason: string | null;
+  ever_published: boolean;
   revision: number;
   versions: AdminVersion[];
 };
@@ -161,6 +167,34 @@ export type AdminProvision = {
   paragraphs: AdminProvisionParagraph[] | null;
   canonical_key: string;
   provision_type: string;
+};
+
+export type AdminActUsage = {
+  linked_laws: number;
+  links: number;
+  questions: number;
+  comments: number;
+};
+
+export type AdminActArchiveResult = {
+  id: string;
+  archived_at: string | null;
+  archived_by: string | null;
+  archive_reason: string | null;
+  revision: number;
+};
+
+export type AdminActPurgeResult = {
+  id: string;
+  canonical_key: string;
+  title: string;
+  versions: number;
+  provisions: number;
+  provision_versions: number;
+  links_released: number;
+  events_archived: number;
+  questions: number;
+  comments: number;
 };
 
 export type AdminActUpdateInput = {
@@ -217,6 +251,8 @@ export type AdminActHeader = {
   source_url: string | null;
   description: string;
   external_identifiers: Array<{ scheme: string; value: string; url?: string }>;
+  archived_at?: string | null;
+  archive_reason?: string | null;
 };
 
 export type AdminVersionDocument = {
