@@ -23092,9 +23092,9 @@ export type Database = {
         | {
             Args: {
               _decision_id: string
-              _description: string
+              _description: string | null
               _participant_ids: string[]
-              _response_deadline: string
+              _response_deadline: string | null
               _title: string
               _visible_to_all: boolean
             }
@@ -23103,9 +23103,9 @@ export type Database = {
         | {
             Args: {
               _decision_id: string
-              _description: string
+              _description: string | null
               _participant_ids: string[]
-              _response_deadline: string
+              _response_deadline: string | null
               _tenant_id: string
               _title: string
               _visible_to_all: boolean
@@ -23464,9 +23464,9 @@ export type Database = {
       get_decision_page: {
         Args: {
           p_bucket: string
-          p_cursor?: string
+          p_cursor?: string | null
           p_limit?: number
-          p_search?: string
+          p_search?: string | null
           p_tenant_id: string
         }
         Returns: Json
@@ -24462,8 +24462,8 @@ export type Database = {
       }
       law_catalog_pin_set: {
         Args: {
-          p_law?: string
-          p_legal_act?: string
+          p_law?: string | null
+          p_legal_act?: string | null
           p_pinned?: boolean
           p_tenant: string
         }
@@ -24471,14 +24471,14 @@ export type Database = {
       }
       law_chronology: {
         Args: {
-          p_from?: string
-          p_kind?: string
+          p_from?: string | null
+          p_kind?: string | null
           p_law: string
           p_limit?: number
           p_offset?: number
-          p_provision?: string
+          p_provision?: string | null
           p_tenant: string
-          p_to?: string
+          p_to?: string | null
         }
         Returns: {
           items: Json
@@ -24490,7 +24490,7 @@ export type Database = {
           p_law: string
           p_limit?: number
           p_offset?: number
-          p_provision?: string
+          p_provision?: string | null
           p_provision_mode?: string
           p_status?: string
           p_tenant: string
@@ -24574,10 +24574,10 @@ export type Database = {
       law_proceeding_list: {
         Args: {
           p_law: string
-          p_legislature?: number
+          p_legislature?: number | null
           p_limit?: number
           p_offset?: number
-          p_relation_type?: string
+          p_relation_type?: string | null
           p_tenant: string
         }
         Returns: {
@@ -24607,7 +24607,7 @@ export type Database = {
           p_limit?: number
           p_provision: string
           p_tenant: string
-          p_version?: string
+          p_version?: string | null
         }
         Returns: {
           items: Json
@@ -24679,7 +24679,7 @@ export type Database = {
         Args: {
           p_description?: string
           p_jurisdiction: string
-          p_legal_act?: string
+          p_legal_act?: string | null
           p_official_url?: string
           p_short_title: string
           p_tenant: string
@@ -24797,7 +24797,7 @@ export type Database = {
           p_expected_revision: number
           p_jurisdiction: string
           p_law: string
-          p_legal_act?: string
+          p_legal_act?: string | null
           p_official_url?: string
           p_short_title: string
           p_title: string
@@ -25042,8 +25042,26 @@ export type Database = {
       }
       legal_act_version_read: { Args: { p_version: string }; Returns: Json }
       legal_corpus_admin_act: { Args: { p_act: string }; Returns: Json }
+      legal_corpus_admin_act_update: {
+        Args: {
+          p_act: string
+          p_description?: string
+          p_gliederungsnummer?: string | null
+          p_official_abbreviation?: string | null
+          p_official_reference?: string | null
+          p_revision: number
+          p_short_title: string
+          p_source_url?: string | null
+          p_title: string
+        }
+        Returns: Json
+      }
       legal_corpus_admin_acts: {
         Args: { p_limit?: number; p_offset?: number; p_query?: string }
+        Returns: Json
+      }
+      legal_corpus_admin_correction_create: {
+        Args: { p_reason: string; p_source_version: string; p_version_label: string }
         Returns: Json
       }
       legal_corpus_admin_identity: {
@@ -25075,9 +25093,30 @@ export type Database = {
         Returns: Json
       }
       legal_corpus_admin_version: { Args: { p_version: string }; Returns: Json }
+      legal_corpus_admin_version_edit: {
+        Args: {
+          p_completeness: string
+          p_items?: Json
+          p_notes?: string | null
+          p_official_reference?: string | null
+          p_promulgated_on?: string | null
+          p_revision: number
+          p_source_url?: string | null
+          p_status: string
+          p_valid_from: string
+          p_valid_to?: string | null
+          p_version: string
+          p_version_label: string
+        }
+        Returns: Json
+      }
       legal_corpus_can_write: {
         Args: Record<PropertyKey, never>
         Returns: boolean
+      }
+      legal_corpus_edit_selftest: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
       }
       legal_corpus_import: {
         Args: {
@@ -25951,7 +25990,7 @@ export type Database = {
       respond_to_decision:
         | {
             Args: {
-              _comment?: string
+              _comment?: string | null
               _decision_id: string
               _response_type: string
             }
@@ -25959,7 +25998,7 @@ export type Database = {
           }
         | {
             Args: {
-              _comment: string
+              _comment: string | null
               _decision_id: string
               _response_type: string
               _tenant_id: string
@@ -26033,7 +26072,7 @@ export type Database = {
       }
       save_day_slip: {
         Args: {
-          p_base_revision: number
+          p_base_revision: number | null
           p_data: Json
           p_day_key: string
           p_tenant_id: string
@@ -26544,13 +26583,13 @@ export type Database = {
       }
       withdraw_decision_response:
         | {
-            Args: { _decision_id: string; _participant_id?: string }
+            Args: { _decision_id: string; _participant_id?: string | null }
             Returns: Json
           }
         | {
             Args: {
               _decision_id: string
-              _participant_id: string
+              _participant_id: string | null
               _tenant_id: string
             }
             Returns: Json

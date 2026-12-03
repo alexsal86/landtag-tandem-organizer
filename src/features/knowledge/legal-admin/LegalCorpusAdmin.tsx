@@ -162,7 +162,13 @@ export function LegalCorpusAdmin({ isSuperAdmin }: Props) {
               Veröffentlichungsaktion. Dieser Link ist innerhalb der Verwaltung teilbar.
             </DialogDescription>
           </DialogHeader>
-          {versionId ? <VersionPreview versionId={versionId} onClose={closeVersion} /> : null}
+          {versionId ? (
+            <VersionPreview
+              versionId={versionId}
+              onClose={closeVersion}
+              onOpenVersion={openVersion}
+            />
+          ) : null}
         </DialogContent>
       </Dialog>
     </div>

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { AlertCircle, CheckCircle2, ExternalLink, ShieldCheck } from "lucide-react";
+import { AlertCircle, CheckCircle2, ExternalLink, GitBranch, Pencil, ShieldCheck } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -22,6 +22,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -32,7 +33,12 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
-import { useAdminVersion, usePublishAdminVersion, useVerifyAdminVersion } from "../hooks";
+import {
+  useAdminVersion,
+  useCreateAdminCorrection,
+  usePublishAdminVersion,
+  useVerifyAdminVersion,
+} from "../hooks";
 import {
   buildProvisionTree,
   formatAdminDate,
@@ -51,11 +57,13 @@ import {
   SyntheticTextBadge,
   VerificationBadge,
 } from "./StatusBadges";
+import { VersionEditDialog } from "./VersionEditDialog";
 
 type Props = {
   versionId: string;
   onClose?: () => void;
   compact?: boolean;
+  onOpenVersion?: (actId: string, versionId: string) => void;
 };
 
 const ProvisionBranch = ({ node, depth }: { node: ProvisionNode; depth: number }) => (
@@ -95,12 +103,18 @@ const ProvisionBranch = ({ node, depth }: { node: ProvisionNode; depth: number }
   </li>
 );
 
-export function VersionPreview({ versionId, onClose, compact = false }: Props) {
+export function VersionPreview({ versionId, onClose, compact = false, onOpenVersion }: Props) {
   const document = useAdminVersion(versionId);
   const verify = useVerifyAdminVersion();
   const publish = usePublishAdminVersion();
+  const correction = useCreateAdminCorrection();
   const [verifyOpen, setVerifyOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [correctionOpen, setCorrectionOpen] = useState(false);
+  const [correctionLabel, setCorrectionLabel] = useState("");
+  const [correctionReason, setCorrectionReason] = useState("");
+  const [correctionError, setCorrectionError] = useState<string | null>(null);
   const [status, setStatus] = useState<"verified" | "disputed" | "rejected">("verified");
   const [note, setNote] = useState("");
   const [actionMessage, setActionMessage] = useState<string | null>(null);
@@ -165,6 +179,37 @@ export function VersionPreview({ versionId, onClose, compact = false }: Props) {
     }
   };
 
+  const openCorrection = () => {
+    setCorrectionLabel(`${version.version_label} – Korrektur`);
+    setCorrectionReason("");
+    setCorrectionError(null);
+    correction.reset();
+    setCorrectionOpen(true);
+  };
+
+  const runCorrection = async () => {
+    setCorrectionError(null);
+    if (!correctionReason.trim()) {
+      setCorrectionError("Bitte begründen Sie die Korrektur.");
+      return;
+    }
+    try {
+      const created = await correction.mutateAsync({
+        sourceVersionId: versionId,
+        versionLabel: correctionLabel,
+        reason: correctionReason,
+      });
+      setCorrectionOpen(false);
+      if (onOpenVersion) {
+        onOpenVersion(data.act.id, created.id);
+      } else {
+        setActionMessage("Korrekturfassung angelegt. Sie ist unveröffentlicht und kann jetzt bearbeitet werden.");
+      }
+    } catch (error) {
+      setCorrectionError(error instanceof Error ? error.message : "Die Korrekturfassung konnte nicht angelegt werden.");
+    }
+  };
+
   return (
     <div className="space-y-4">
       <Card>
@@ -188,13 +233,24 @@ export function VersionPreview({ versionId, onClose, compact = false }: Props) {
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <PublishedBadge published={published} />
             <VerificationBadge status={version.verification_status} />
             <CompletenessBadge status={version.completeness} />
             <Badge variant="outline">{versionStatusLabel(version.status)}</Badge>
             <Badge variant="outline">{versionKindLabel(version.version_kind)}</Badge>
             <SyntheticBadge sourceKey={version.source_key} />
+            {published ? (
+              <Button size="sm" variant="outline" onClick={openCorrection}>
+                <GitBranch className="mr-2 h-4 w-4" aria-hidden="true" />
+                Korrekturfassung anlegen
+              </Button>
+            ) : (
+              <Button size="sm" variant="outline" onClick={() => setEditOpen(true)}>
+                <Pencil className="mr-2 h-4 w-4" aria-hidden="true" />
+                Fassung bearbeiten
+              </Button>
+            )}
           </div>
 
           {version.source_key.startsWith("synthetic/") ? <SyntheticTextBadge /> : null}
@@ -310,6 +366,8 @@ export function VersionPreview({ versionId, onClose, compact = false }: Props) {
               <AlertTitle>Veröffentlichte Fassung</AlertTitle>
               <AlertDescription>
                 Diese Fassung ist unveränderlich. Prüf- und Veröffentlichungsdaten sind dokumentiert.
+                Für Wortlautkorrekturen legen Sie eine Korrekturfassung an; die Ausgangsfassung
+                bleibt dabei erhalten.
               </AlertDescription>
             </Alert>
           ) : (
@@ -404,6 +462,59 @@ export function VersionPreview({ versionId, onClose, compact = false }: Props) {
             </Button>
             <Button onClick={runVerify} disabled={verify.isPending}>
               {verify.isPending ? "Speichern …" : "Prüfstatus speichern"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {!published ? (
+        <VersionEditDialog document={data} open={editOpen} onOpenChange={setEditOpen} />
+      ) : null}
+
+      <Dialog open={correctionOpen} onOpenChange={setCorrectionOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Korrekturfassung anlegen</DialogTitle>
+            <DialogDescription>
+              Die veröffentlichte Fassung bleibt unverändert. Der neue Entwurf übernimmt ihren
+              Wortlaut und kann anschließend berichtigt, geprüft und veröffentlicht werden.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <Label htmlFor="correction-label">Bezeichnung der Korrekturfassung</Label>
+              <Input
+                id="correction-label"
+                value={correctionLabel}
+                onChange={(event) => setCorrectionLabel(event.target.value)}
+                maxLength={200}
+              />
+            </div>
+            <div>
+              <Label htmlFor="correction-reason">Grund der Korrektur</Label>
+              <Textarea
+                id="correction-reason"
+                value={correctionReason}
+                onChange={(event) => setCorrectionReason(event.target.value)}
+                maxLength={1000}
+                rows={4}
+                placeholder="z. B. Tippfehler in § 4 Abs. 2, richtiggestellt nach amtlicher Berichtigung …"
+              />
+            </div>
+            {correctionError ? (
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" aria-hidden="true" />
+                <AlertTitle>Korrekturfassung nicht angelegt</AlertTitle>
+                <AlertDescription>{correctionError}</AlertDescription>
+              </Alert>
+            ) : null}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCorrectionOpen(false)}>
+              Abbrechen
+            </Button>
+            <Button onClick={runCorrection} disabled={correction.isPending || !correctionLabel.trim()}>
+              {correction.isPending ? "Anlegen …" : "Korrekturfassung anlegen"}
             </Button>
           </DialogFooter>
         </DialogContent>

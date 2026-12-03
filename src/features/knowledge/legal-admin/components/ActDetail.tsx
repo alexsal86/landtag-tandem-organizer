@@ -1,9 +1,11 @@
-import { AlertCircle, ArrowLeft, ExternalLink, FilePlus2, RefreshCw } from "lucide-react";
+import { useState } from "react";
+import { AlertCircle, ArrowLeft, ExternalLink, FilePlus2, Pencil, RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAdminAct } from "../hooks";
+import { ActEditDialog } from "./ActEditDialog";
 import {
   actTypeLabel,
   formatAdminDate,
@@ -30,6 +32,7 @@ type Props = {
 
 export function ActDetail({ actId, onBack, onPreview, onImport }: Props) {
   const act = useAdminAct(actId);
+  const [editOpen, setEditOpen] = useState(false);
 
   if (act.isLoading) {
     return (
@@ -79,10 +82,16 @@ export function ActDetail({ actId, onBack, onPreview, onImport }: Props) {
           <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
           Alle Rechtsvorschriften
         </Button>
-        <Button onClick={onImport}>
-          <FilePlus2 className="mr-2 h-4 w-4" aria-hidden="true" />
-          Neue Fassung importieren
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => setEditOpen(true)}>
+            <Pencil className="mr-2 h-4 w-4" aria-hidden="true" />
+            Stammdaten bearbeiten
+          </Button>
+          <Button onClick={onImport}>
+            <FilePlus2 className="mr-2 h-4 w-4" aria-hidden="true" />
+            Neue Fassung importieren
+          </Button>
+        </div>
       </div>
 
       <Card>
@@ -151,8 +160,10 @@ export function ActDetail({ actId, onBack, onPreview, onImport }: Props) {
 
       {published ? (
         <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-          Veröffentlichte Fassungen sind unveränderlich. Korrekturen an einer veröffentlichten
-          Fassung sind nicht möglich; eine neue Fassung muss separat importiert und geprüft werden.
+          Veröffentlichte Fassungen sind unveränderlich. Korrekturen am Wortlaut werden in einer
+          neuen Korrekturfassung vorgenommen, die erneut geprüft und veröffentlicht werden muss;
+          die veröffentlichte Ausgangsfassung bleibt erhalten. Stammdaten der Akte können direkt
+          berichtigt werden.
         </p>
       ) : null}
 
@@ -229,6 +240,8 @@ export function ActDetail({ actId, onBack, onPreview, onImport }: Props) {
           )}
         </CardContent>
       </Card>
+
+      <ActEditDialog act={data} open={editOpen} onOpenChange={setEditOpen} />
     </div>
   );
 }
