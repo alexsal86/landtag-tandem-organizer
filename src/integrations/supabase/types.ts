@@ -24599,14 +24599,14 @@ export type Database = {
       }
       law_chronology: {
         Args: {
-          p_from?: string
+          p_from?: string | null
           p_kind?: string
           p_law: string
           p_limit?: number
           p_offset?: number
-          p_provision?: string
+          p_provision?: string | null
           p_tenant: string
-          p_to?: string
+          p_to?: string | null
         }
         Returns: {
           items: Json

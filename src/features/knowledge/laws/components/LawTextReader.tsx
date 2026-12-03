@@ -27,7 +27,6 @@ import type {
   KnowledgeLawAssignResult,
   LawProvisionKnowledgeCount,
   LegalActSummary,
-  LegalActVersionSummary,
 } from "../types";
 import {
   buildLawTextTree,
@@ -46,7 +45,6 @@ import {
   legalVersionPeriodLabel,
   legalVersionStatusLabel,
   legalVerificationLabel,
-  normalizeLawTextDate,
   parseLegalProvisionParagraphs,
   promulgatedFutureVersions,
   readLawTextCutoffDate,
@@ -329,14 +327,6 @@ function StatusBadge({
   );
 }
 
-function VersionOption({
-  version,
-}: {
-  version: LegalActVersionSummary;
-}) {
-  return <>{legalVersionOptionLabel(version)}</>;
-}
-
 export function LawTextReader({
   lawId,
   lawTitle,
@@ -365,7 +355,6 @@ export function LawTextReader({
   const [searchQuery, setSearchQuery] = useState("");
   const [tocOpen, setTocOpen] = useState(false);
   const [copyNotice, setCopyNotice] = useState("");
-  const [cutoffInput, setCutoffInput] = useState(cutoffDate ?? "");
   const [comparisonOpen, setComparisonOpen] = useState(false);
   const [compareLeftId, setCompareLeftId] = useState<string | null>(null);
   const [compareRightId, setCompareRightId] = useState<string | null>(null);
@@ -486,8 +475,13 @@ export function LawTextReader({
       : new URL(sharePath, window.location.origin).toString();
 
   useEffect(() => {
-    setCutoffInput(cutoffDate ?? "");
-  }, [cutoffDate]);
+    // Ein Fassungswechsel in der Titelbox beendet einen offenen Vergleich,
+    // dessen ausgewählte Dokumente sonst nicht mehr zur Anzeige passen.
+    setComparisonOpen(false);
+    setCompareLeftId(null);
+    setCompareRightId(null);
+    setSelectedCompareProvisionId(null);
+  }, [activeVersionId]);
 
   useEffect(() => {
     setSelectionExcerpt(null);
@@ -520,26 +514,6 @@ export function LawTextReader({
     if (options.closeComparison) setComparisonOpen(false);
     setTocOpen(false);
     onParamsChange(next);
-  };
-
-  const applyCutoff = (value: string) => {
-    setCutoffInput(value);
-    const normalized = normalizeLawTextDate(value);
-    if (!normalized) {
-      if (!value) {
-        navigate(
-          { versionId: null, normKey: null },
-          { cutoffDate: null, closeComparison: true },
-        );
-      }
-      return;
-    }
-    if (!versions.data) return;
-    const selected = lawTextVersionAtDate(versions.data, normalized);
-    navigate(
-      { versionId: selected?.id ?? null, normKey: null },
-      { cutoffDate: normalized, closeComparison: true },
-    );
   };
 
   const openComparison = () => {
@@ -756,72 +730,6 @@ export function LawTextReader({
 
   return (
     <div className={styles.reader}>
-      <div className={styles.readerHeader}>
-        <div className={styles.readerTitleBlock}>
-          <p className={styles.eyebrow}>Digitaler Gesetzestext</p>
-          <h2 className={styles.readerTitle}>{act.title}</h2>
-          <p className={styles.readerSubtitle}>
-            {act.official_abbreviation || act.short_title}
-            {act.gliederungsnummer ? ` · ${act.gliederungsnummer}` : ""}
-            {lawTitle && lawTitle !== act.title
-              ? ` · Verknüpft mit der Akte „${lawTitle}“`
-              : ""}
-          </p>
-        </div>
-        <div className={styles.versionControls}>
-          <label className={styles.versionSelect} htmlFor="law-text-version">
-            <span>Ausgewählte Fassung</span>
-            <select
-              id="law-text-version"
-              className={workspaceStyles.select}
-              value={activeVersionId}
-              onChange={(event) =>
-                navigate(
-                  {
-                    versionId: event.target.value || null,
-                    normKey: null,
-                  },
-                  { clearCutoff: true, closeComparison: true },
-                )
-              }
-            >
-              {versionOptions.map((option) => (
-                <option key={option.id} value={option.id}>
-                  <VersionOption version={option} />
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className={styles.cutoffField} htmlFor="law-text-cutoff">
-            <span>Rechtsstand am Stichtag</span>
-            <span className={styles.cutoffRow}>
-              <Input
-                id="law-text-cutoff"
-                type="date"
-                value={cutoffInput}
-                disabled={versions.isPending}
-                onChange={(event) => applyCutoff(event.target.value)}
-              />
-              {cutoffDate && (
-                <Button
-                  className={workspaceStyles.button}
-                  type="button"
-                  variant="outline"
-                  onClick={() =>
-                    navigate(
-                      { versionId: null, normKey: null },
-                      { cutoffDate: null, closeComparison: true },
-                    )
-                  }
-                >
-                  Aktuell
-                </Button>
-              )}
-            </span>
-          </label>
-        </div>
-      </div>
-
       {futureVersions.length > 0 && (
         <div className={styles.futureVersions} aria-live="polite">
           <span>Bereits verkündet, noch nicht in Kraft:</span>
@@ -957,7 +865,7 @@ export function LawTextReader({
               >
                 {versionOptions.map((option) => (
                   <option key={option.id} value={option.id}>
-                    <VersionOption version={option} />
+                    {legalVersionOptionLabel(option)}
                   </option>
                 ))}
               </select>
@@ -975,7 +883,7 @@ export function LawTextReader({
               >
                 {versionOptions.map((option) => (
                   <option key={option.id} value={option.id}>
-                    <VersionOption version={option} />
+                    {legalVersionOptionLabel(option)}
                   </option>
                 ))}
               </select>

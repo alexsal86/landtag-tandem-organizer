@@ -246,11 +246,6 @@ beforeEach(() => {
 it("renders title, fassung, validity, official reference and the complete selected norm", () => {
   renderReader();
 
-  expect(
-    screen.getByRole("heading", { name: "Synthetisches Schulgesetz" }),
-  ).toBeInTheDocument();
-  expect(screen.getAllByText(/SynthSchG/).length).toBeGreaterThan(0);
-  expect(screen.getByLabelText("Ausgewählte Fassung")).toHaveValue("version-1");
   expect(screen.getAllByText(/01\.01\.2026/).length).toBeGreaterThan(0);
   expect(screen.getByText("GBl. 2025, S. 42")).toBeInTheDocument();
   expect(
@@ -314,28 +309,8 @@ it("bietet für eine Textmarkierung eine Wissensfrage mit Paragraph, Absatz und 
   selectionSpy.mockRestore();
 });
 
-it("uses the shared URL state for the version selector and norm links", () => {
-  state.versions = versionsState({
-    data: [
-      version,
-      {
-        ...version,
-        id: "version-2",
-        version_label: "Historische Gesamtausgabe 2025",
-        valid_from: "2025-01-01",
-        valid_to: "2025-12-31",
-      },
-    ],
-  });
+it("uses the shared URL state for norm links", () => {
   renderReader();
-
-  fireEvent.change(screen.getByLabelText("Ausgewählte Fassung"), {
-    target: { value: "version-2" },
-  });
-  const params = state.onParamsChange.mock.calls[0][0] as URLSearchParams;
-  expect(params.get("reiter")).toBe("gesetzestext");
-  expect(params.get("fassung")).toBe("version-2");
-  expect(params.has("norm")).toBe(false);
 
   fireEvent.click(screen.getByRole("link", { name: /§ 2/ }));
   expect(screen.getByRole("link", { name: /§ 2/ })).toHaveAttribute(
@@ -453,33 +428,6 @@ it("warns when a norm from a shared link is not part of the selected fassung", (
     screen.getByText(/ist in dieser Fassung nicht enthalten/),
   ).toBeInTheDocument();
   expect(screen.getByText("Diese Vorschrift gilt für das ganze Land.")).toBeInTheDocument();
-});
-
-it("selects a historical version by cutoff date without fallback reconstruction", () => {
-  const oldVersion = {
-    ...version,
-    id: "version-old",
-    version_label: "Lesefassung 2025",
-    valid_from: "2025-01-01",
-    valid_to: "2026-01-01",
-  } as LegalActVersion;
-  const newVersion = {
-    ...version,
-    id: "version-new",
-    version_label: "Lesefassung 2026",
-    valid_from: "2026-01-01",
-    valid_to: null,
-  } as LegalActVersion;
-  state.versions = versionsState({ data: [newVersion, oldVersion] });
-  renderReader();
-
-  fireEvent.change(screen.getByLabelText("Rechtsstand am Stichtag"), {
-    target: { value: "2025-06-01" },
-  });
-
-  const params = state.onParamsChange.mock.calls.at(-1)?.[0] as URLSearchParams;
-  expect(params.get("stichtag")).toBe("2025-06-01");
-  expect(params.get("fassung")).toBe("version-old");
 });
 
 it("shows promulgated future versions and can open them explicitly", () => {

@@ -38,6 +38,11 @@ vi.mock("../hooks", () => ({
     isError: state.error,
     refetch: state.refetch,
   }),
+  useLegalActVersions: () => ({
+    data: [],
+    isPending: false,
+    isError: false,
+  }),
 }));
 
 vi.mock("@/hooks/useActionPermission", () => ({

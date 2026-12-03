@@ -41,6 +41,7 @@ import { LawKnowledgeAssignDialog } from "./LawKnowledgeAssignDialog";
 import { LawKnowledgeOverview } from "./LawKnowledgeOverview";
 import { LawProceedingsPanel } from "./LawProceedingsPanel";
 import { LawTextReader } from "./LawTextReader";
+import { LawTextVersionControls } from "./LawTextVersionControls";
 import workspaceStyles from "../../components/KnowledgeWorkspace.module.css";
 import styles from "./LawDetail.module.css";
 
@@ -158,6 +159,14 @@ export function CentralLawDetail({
             <p className={styles.noOfficialLink}>
               Kein amtlicher Gesetzestext hinterlegt.
             </p>
+          )}
+          {tab === "gesetzestext" && (
+            <LawTextVersionControls
+              legalActId={lawId}
+              params={params}
+              onParamsChange={setParams}
+              className={styles.headerVersionControls}
+            />
           )}
         </div>
         <aside

@@ -353,7 +353,7 @@ export function useLawKnowledge(
           p_limit: pageSize,
           p_offset: offset,
           p_provision_mode: provisionMode,
-          p_provision: provisionMode === "exact" ? provision : null,
+          p_provision: provisionMode === "exact" ? provision : undefined,
           p_status: status,
         })
         .abortSignal(signal);
@@ -517,7 +517,7 @@ export function useLawProvisionKnowledge(
           p_tenant: tenantId!,
           p_law: lawId!,
           p_provision: provisionId!,
-          p_version: versionId ?? null,
+          p_version: versionId ?? undefined,
           p_limit: 50,
         })
         .abortSignal(signal);
@@ -549,7 +549,7 @@ export function useLawProvisionNotes(
           p_tenant: tenantId!,
           p_act: lawId!,
           p_provision: provisionId!,
-          p_version: null,
+          p_version: undefined,
         })
         .abortSignal(signal);
       if (error) throw new Error(error.message);
@@ -583,11 +583,11 @@ export function useLawProvisionNoteMutations() {
         p_tenant: tenantId,
         p_act: input.lawId,
         p_provision: input.provisionId,
-        p_version: input.data.versionId,
-        p_question: input.data.questionId,
+        p_version: input.data.versionId ?? undefined,
+        p_question: input.data.questionId ?? undefined,
         p_body: input.data.body,
-        p_note: input.data.noteId,
-        p_expected_revision: input.data.expectedRevision,
+        p_note: input.data.noteId ?? undefined,
+        p_expected_revision: input.data.expectedRevision ?? undefined,
       });
       if (error) throw new Error(error.message);
       return data;

@@ -174,8 +174,8 @@ export function useLawProceedingPage(
         .rpc("law_proceeding_list", {
           p_tenant: tenantId!,
           p_law: lawId!,
-          p_legislature: legislature,
-          p_relation_type: relationType,
+          p_legislature: legislature ?? undefined,
+          p_relation_type: relationType ?? undefined,
           p_limit: pageSize,
           p_offset: offset,
         })
