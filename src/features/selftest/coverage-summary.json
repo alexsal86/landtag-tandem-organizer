@@ -2,8 +2,8 @@
   "schemaVersion": 2,
   "source": "src/integrations/supabase/types.ts",
   "counts": {
-    "total": 392,
-    "scenario": 136,
+    "total": 393,
+    "scenario": 137,
     "deferred": 114,
     "excluded": 142,
     "missing": 0,
@@ -1675,7 +1675,9 @@
       "touches": [
         "legal_acts",
         "legal_act_versions",
-        "law_catalog_pins"
+        "law_catalog_pins",
+        "law_provision_notes",
+        "knowledge_law_links"
       ],
       "features": [
         "knowledge",
@@ -4535,6 +4537,7 @@
       "status": "scenario",
       "scenarios": [
         "law-proceedings",
+        "laws-catalog",
         "laws-links",
         "legislative-memory"
       ],
@@ -4663,6 +4666,14 @@
       "status": "scenario",
       "scenarios": [
         "law-proceedings"
+      ],
+      "exception": null
+    },
+    {
+      "table": "law_provision_notes",
+      "status": "scenario",
+      "scenarios": [
+        "laws-catalog"
       ],
       "exception": null
     },

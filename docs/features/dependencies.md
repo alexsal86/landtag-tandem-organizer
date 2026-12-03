@@ -290,6 +290,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `knowledge.law-text-reader` | `knowledge.legal-corpus` |
 | `knowledge.law-text-reader` | `knowledge.laws-catalog` |
 | `knowledge.laws-catalog` | `knowledge.legal-corpus` |
+| `knowledge.legal-usage` | `knowledge.legal-admin` |
 
 ## Bereichsübergänge
 

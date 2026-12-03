@@ -5,6 +5,7 @@ import {
   getAdminImportDetail,
   getAdminImports,
   getAdminOverview,
+  getAdminUsage,
   getAdminSources,
   getAdminVersion,
   getAdminActUsage,
@@ -38,6 +39,7 @@ export const legalAdminKeys = {
     [KEY, "imports", filters.from, filters.to, filters.source, filters.act, filters.status, offset, limit] as const,
   importDetail: (runId: string) => [KEY, "import", runId] as const,
   sources: [KEY, "sources"] as const,
+  usage: (days: number) => [KEY, "usage", days] as const,
 };
 
 const invalidateLegalAdmin = async (queryClient: ReturnType<typeof useQueryClient>): Promise<void> => {
@@ -56,6 +58,15 @@ const invalidateLawCatalog = async (queryClient: ReturnType<typeof useQueryClien
     predicate: (query) => query.queryKey.includes("laws"),
   });
 };
+
+export function useAdminUsage(days: number, enabled = true) {
+  return useQuery({
+    queryKey: legalAdminKeys.usage(days),
+    queryFn: () => getAdminUsage(days),
+    enabled,
+    staleTime: 30_000,
+  });
+}
 
 export function useAdminOverview(enabled = true) {
   return useQuery({

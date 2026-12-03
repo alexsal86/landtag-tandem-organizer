@@ -14,6 +14,7 @@ import type {
   AdminActPurgeResult,
   AdminActUsage,
   AdminActUpdateInput,
+  AdminUsage,
   AdminActsPage,
   AdminCorrectionInput,
   AdminImportDetail,
@@ -50,6 +51,9 @@ const call = async <T>(fn: string, args: Record<string, unknown> = {}): Promise<
 
 export const getAdminOverview = (): Promise<AdminOverview> =>
   call<AdminOverview>("legal_corpus_admin_overview");
+
+export const getAdminUsage = (days: number): Promise<AdminUsage> =>
+  call<AdminUsage>("legal_corpus_admin_usage", { p_days: days });
 
 export const getAdminActs = (query: string, limit: number, offset: number): Promise<AdminActsPage> =>
   call<AdminActsPage>("legal_corpus_admin_acts", {

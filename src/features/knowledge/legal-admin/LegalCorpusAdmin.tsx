@@ -18,6 +18,7 @@ import { ImportHistoryTab } from "./components/ImportHistoryTab";
 import { ImportWizard } from "./components/ImportWizard";
 import { OverviewTab } from "./components/OverviewTab";
 import { SourcesTab } from "./components/SourcesTab";
+import { UsageTab } from "./components/UsageTab";
 import { VersionPreview } from "./components/VersionPreview";
 import { isUuid, normalizeAdminTab, type LegalAdminTab } from "./logic";
 
@@ -110,11 +111,12 @@ export function LegalCorpusAdmin({ isSuperAdmin }: Props) {
       </Alert>
 
       <Tabs value={tab} onValueChange={(value) => openTab(normalizeAdminTab(value))}>
-        <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-5">
+        <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-6">
           <TabsTrigger value="overview">Übersicht</TabsTrigger>
           <TabsTrigger value="acts">Rechtsvorschriften</TabsTrigger>
           <TabsTrigger value="import">Import</TabsTrigger>
           <TabsTrigger value="history">Importhistorie</TabsTrigger>
+          <TabsTrigger value="usage">Nutzung</TabsTrigger>
           <TabsTrigger value="sources">Datenquellen</TabsTrigger>
         </TabsList>
 
@@ -146,6 +148,10 @@ export function LegalCorpusAdmin({ isSuperAdmin }: Props) {
 
         <TabsContent value="history" className="mt-4">
           <ImportHistoryTab />
+        </TabsContent>
+
+        <TabsContent value="usage" className="mt-4">
+          <UsageTab onOpenAct={openAct} />
         </TabsContent>
 
         <TabsContent value="sources" className="mt-4">

@@ -1017,3 +1017,14 @@ Spätere Aufträge dürfen nicht:
 - die Migrationsreihenfolge durch Änderungen an bereits angewendeten Migrationen umgehen.
 
 Der ursprüngliche Analyseauftrag endete ohne funktionale Änderungen. Die Umsetzungsaufträge vom 2. Dezember 2026 haben Datenbankgrundlage, Verknüpfung, Read-API, den Gesetzesreiter, die Verwaltungsoberfläche für Anlage, Bearbeitung, Archivierung und Wiederherstellung, die Gesetzesbezüge in der Wissensdetailansicht, die direkt verlinkbare Gesetzesdetailansicht sowie deren atomare Frage- und Sammelzuordnungsaktionen ergänzt. Das vollständige Selftest-Szenario `legislative-memory` und der zugehörige Server-Selbsttest sind implementiert und in der Registry erfasst. Der Gesetzesfilter der Wissensliste ist ebenfalls umgesetzt und wird über `knowledge_qa_law_filter_selftest` sowie den PGlite-Datenbanktest geprüft.
+
+## 13. Nachtrag vom 3. Dezember 2026: private Norm-Notizen und aggregierte Nutzung
+
+Die Migration `20261204000000_law_provision_notes.sql` ergänzt zwei getrennte Bausteine, ohne die vereinheitlichte Gesetzesbasis oder bestehende Migrationen zu verändern:
+
+- **Mandantenprivate Norm-Notizen:** `law_provision_notes` hängt an Büro, Rechtsakt, dauerhafter Norm und optional an einer Fassung sowie einer Wissensfrage. Die Tabelle ist für aktive Büromitglieder lesbar; direkte Schreibrechte gibt es nicht. Anlegen, Ändern und Löschen laufen über `law_provision_note_save` und `law_provision_note_delete`, Listen über `law_provision_notes_list`. Nur die verfassende Person darf ihre Notiz ändern oder löschen; eine veraltete Revision wird mit `40001` abgewiesen. Notizen erscheinen nicht in der Wissenssuche und werden nicht als Wissensbeitrag gezählt.
+- **Aggregierte Corpus-Nutzung:** `legal_corpus_admin_usage(p_days)` liefert ausschließlich Gesamtzahlen und Zählwerte je Akte: Fragen, offene und beantwortete Fragen, beteiligte Büros, letzte Nutzung sowie die Zahl der Norm-Notizen. Fragetexte, Notizinhalte, Autoren und einzelne Büro-IDs werden nicht ausgeliefert. Der Zugriff ist an `legal_corpus_can_write()` gebunden.
+
+Die Oberfläche zeigt die Notizen im digitalen Reader unter der ausgewählten Norm und die Nutzung als eigenen Reiter „Nutzung“ in der Superadmin-Verwaltung. Der Typen-Drift-Check `npm run check:supabase-type-drift` erzeugt die erwarteten Tabellen, Spalten und Funktionsargumente des Rechtsdatenbestands aus dem lokalen PGlite-Schema und vergleicht sie mit `src/integrations/supabase/types.ts`; Abweichungen brechen den Lauf ab.
+
+Grenzen: Der Drift-Check deckt bewusst den Rechtsdatenausschnitt ab, nicht das vollständige Schema aller Module; dafür wäre eine laufende Supabase-Instanz nötig. Die Notizoberfläche und der neue Verwaltungsreiter wurden nicht in einem angemeldeten Browser durchgeklickt. Die Datenbankregeln, die Mandantentrennung, der Revisionsschutz und die Aggregation sind im PGlite-Test `scripts/test-law-provision-notes.mjs` geprüft.

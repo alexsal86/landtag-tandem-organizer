@@ -96,7 +96,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `knowledge.collaboration` — Kollaborative Wissensbearbeitung
 - `knowledge.management` — Wissensverwaltung
 
-## Funktionen ohne Dokumentationsverweis (178)
+## Funktionen ohne Dokumentationsverweis (179)
 
 - `mywork.tabs` — Meine Arbeit – Bereichsnavigation und Einstellungen
 - `mywork.quick-access` — Schnellzugriff und zuletzt besuchte Seiten
@@ -276,6 +276,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `knowledge.collaboration` — Kollaborative Wissensbearbeitung
 - `knowledge.persons` — Wissenspersonen und Zuständigkeit
 - `knowledge.management` — Wissensverwaltung
+- `knowledge.legal-usage` — Aggregierte Nutzung des Rechtsbestands
 
 ## Nicht nachweisbar eingebundene Funktionen (1)
 
@@ -293,7 +294,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `platform.notification-delivery-legacy-policy` — Frühere fachübergreifende Zustellrichtlinie (ersetzt) (entfernt)
 - `cases.legacy-routes` — Legacy-Vorgangsrouten (veraltet)
 
-## Funktionen mit Einschränkungen oder offenen Punkten (168)
+## Funktionen mit Einschränkungen oder offenen Punkten (170)
 
 ### `mywork.dashboard`
 
@@ -1232,6 +1233,16 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Ein Browserpfad und die visuelle Darstellung werden nicht automatisiert geprüft; die Regeln, der Hook und die Komponente sind durch Vitest abgedeckt.
 - Am 2. Dezember 2026 wurde die Chronik über zwei Wahlperioden (17 und 18) im PGlite-Test geprüft; die PGlite- und Vitest-Prüfungen bestanden. Ein angemeldeter Browserlauf und ein Lauf im Selbsttest-Center wurden nicht ausgeführt und gelten nicht als bestandener Geschäftsprozess.
 - Die Chronik ist an den zentralen Rechtsakt gebunden; lokale Gesetzesakten mit eigenen PARLIS-Verknüpfungen gibt es nicht mehr.
+
+### `knowledge.law-provision-notes`
+
+- RLS und RPCs werden im PGlite-Datenbanktest mit zwei Büros geprüft; ein Browser-Klicktest der Notizoberfläche wurde nicht ausgeführt.
+- Notizen werden bewusst nicht in die Wissenssuche aufgenommen und nicht als Wissensbeitrag gezählt.
+
+### `knowledge.legal-usage`
+
+- Die Auswertung zählt Wissensverknüpfungen und Notizen; sie misst keine Leseaufrufe oder Verweildauer.
+- Ein Browser-Klicktest der neuen Registerkarte wurde nicht ausgeführt; RPC-Vertrag und Aggregation sind im PGlite-Test geprüft.
 
 ## Nicht zugeordnete Prüfkandidaten
 

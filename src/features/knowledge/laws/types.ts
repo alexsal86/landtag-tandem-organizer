@@ -119,6 +119,36 @@ export interface LawProvisionKnowledgeCount {
   open_count: number;
 }
 
+/** Mandantenprivate Notiz zu einer Norm; kein Eintrag der Wissenssuche. */
+export interface LawProvisionNote {
+  id: string;
+  provision_id: string;
+  version_id: string | null;
+  question_id: string | null;
+  body: string;
+  revision: number;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  author_name: string;
+  version_label: string | null;
+  question_title: string | null;
+  can_edit: boolean;
+}
+
+export interface LawProvisionNotesPage {
+  items: LawProvisionNote[];
+  total: number;
+}
+
+export interface LawProvisionNoteSaveInput {
+  noteId: string | null;
+  versionId: string | null;
+  questionId: string | null;
+  body: string;
+  expectedRevision: number | null;
+}
+
 export type LawKnowledgeItem = KnowledgeSummary & {
   links: LawKnowledgeLinkRef[];
 };

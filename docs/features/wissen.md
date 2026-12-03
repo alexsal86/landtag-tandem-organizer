@@ -6,10 +6,10 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Kennzahlen
 
-- Funktionen: **24** in **9** Unterbereichen
-- implementiert: **24**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
+- Funktionen: **26** in **9** Unterbereichen
+- implementiert: **26**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
 - ohne zugeordneten Test: **5**
-- ohne Dokumentationsverweis: **10**
+- ohne Dokumentationsverweis: **11**
 
 ## Funktionen
 
@@ -20,8 +20,10 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `knowledge.short-answer` Kurzantwort neben der Langantwort | Antworten | fachlich | implementiert | UI | Selbsttest |
 | `knowledge.global-question` Globale Wissensfrage aus jedem Bereich | Fragen | fachlich | implementiert | UI | teilweise |
 | `knowledge.ask` Wissensfrage stellen | Fragen | fachlich | implementiert | UI | Selbsttest |
+| `knowledge.legal-usage` Aggregierte Nutzung des Rechtsbestands | Gesetzeskatalog | administrativ | implementiert | rollenabhängig | Selbsttest |
 | `knowledge.law-chronicle` Chronik der Gesetzesakte | Gesetzeskatalog | fachlich | implementiert | UI | Selbsttest |
 | `knowledge.law-text-reader` Digitaler Gesetzestext und Gesetzesreader | Gesetzeskatalog | fachlich | implementiert | UI | Selbsttest |
+| `knowledge.law-provision-notes` Mandantenprivate Norm-Notizen | Gesetzeskatalog | fachlich | implementiert | UI | Selbsttest |
 | `knowledge.legal-import` Quellunabhängiger Import strukturierter Gesetzesfassungen | Gesetzeskatalog | fachlich | implementiert | systemseitig | Selbsttest |
 | `knowledge.legal-admin` Verwaltung des zentralen Rechtsdatenbestands und Import von Gesetzesfassungen | Gesetzeskatalog | fachlich | implementiert | UI | Selbsttest |
 | `knowledge.legal-corpus` Zentraler Bestand öffentlicher Rechtsvorschriften | Gesetzeskatalog | fachlich | implementiert | systemseitig | Selbsttest |
@@ -58,7 +60,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Datenbanktabellen
 
-`knowledge_document_collaborators`, `knowledge_document_permissions`, `knowledge_document_snapshots`, `knowledge_document_topics`, `knowledge_document_versions`, `knowledge_documents`, `knowledge_law_links`, `knowledge_qa_notification_deliveries`, `knowledge_question_attachments`, `knowledge_question_comments`, `knowledge_question_events`, `knowledge_question_followers`, `knowledge_question_outdated_reports`, `knowledge_question_sources`, `knowledge_question_summaries`, `knowledge_question_tags`, `knowledge_question_topics`, `knowledge_questions`, `knowledge_tags`, `law_catalog_pins`, `law_proceeding_events`, `law_proceedings`, `legal_act_versions`, `legal_acts`, `legal_import_findings`, `legal_import_runs`, `legal_provision_versions`, `legal_provisions`, `legal_source_documents`, `legal_sources`, `notifications`, `parlis_proceedings`, `profiles`, `tasks`, `topic_module_settings`, `topics`
+`knowledge_document_collaborators`, `knowledge_document_permissions`, `knowledge_document_snapshots`, `knowledge_document_topics`, `knowledge_document_versions`, `knowledge_documents`, `knowledge_law_links`, `knowledge_qa_notification_deliveries`, `knowledge_question_attachments`, `knowledge_question_comments`, `knowledge_question_events`, `knowledge_question_followers`, `knowledge_question_outdated_reports`, `knowledge_question_sources`, `knowledge_question_summaries`, `knowledge_question_tags`, `knowledge_question_topics`, `knowledge_questions`, `knowledge_tags`, `law_catalog_pins`, `law_proceeding_events`, `law_proceedings`, `law_provision_notes`, `legal_act_versions`, `legal_acts`, `legal_import_findings`, `legal_import_runs`, `legal_provision_versions`, `legal_provisions`, `legal_source_documents`, `legal_sources`, `notifications`, `parlis_proceedings`, `profiles`, `tasks`, `topic_module_settings`, `topics`
 
 ## Selbsttest-Szenarien
 
@@ -68,7 +70,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `knowledge-lifecycle` | Wissen: Fragen, Antworten und manuelle Prüfung | 3 | 7 | — |
 | `law-proceedings` | Vorgangszuordnungen zu Gesetzen | 7 | 22 | — |
 | `law-text-reader` | Digitaler Gesetzestext | 4 | 25 | — |
-| `laws-catalog` | Gesetzeskatalog: zentraler Rechtsbestand | 3 | 8 | — |
+| `laws-catalog` | Gesetzeskatalog: zentraler Rechtsbestand | 5 | 10 | — |
 | `laws-links` | Gesetzeszuordnungen | 9 | 24 | — |
 | `legal-corpus` | Zentraler Rechtsbestand | 8 | 24 | — |
 | `legislative-memory` | Gesetzesgedächtnis: vollständiger Lebenszyklus | 7 | 10 | — |
@@ -125,6 +127,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `laws-catalog` | `central-catalog-read` | Zentrale Katalogliste, Suche und Mandantengrenze lesen | db | — |
 | `laws-catalog` | `central-catalog-selftest` | Zentrale Sichtbarkeit und Anpinnen prüfen | db | — |
 | `laws-catalog` | `legal-base-selftest` | Einheitliche Gesetzesbasis prüfen | db | — |
+| `laws-catalog` | `provision-notes-contract` | Private Norm-Notizen und aggregierte Nutzung | db | — |
 | `laws-catalog` | `no-local-law-api` | Lokale Gesetzestabelle und Anlage-RPCs sind entfernt | db | — |
 | `laws-links` | `editor-rules` | Gesetzesbezug-Dialog: Gesetz, Norm und bewusster Rechtsstand | logic | — |
 | `laws-links` | `law-detail-rules` | Gesetzesdetail: URL, Normfilter und Statusfilter | logic | — |
@@ -237,6 +240,8 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 6. Die frühere lokale Gesetzestabelle laws und die Anlage-/Änderungs-RPCs laws_create, laws_update, laws_archive und laws_restore existieren nicht mehr
 7. Die Detailroute bleibt direkt verlinkbar; der Geltungsbereich wird einheitlich beschriftet
 8. Der zentrale Katalog-Selbsttest und der Selbsttest der einheitlichen Gesetzesbasis laufen in einer Untertransaktion und rollen alle Prüfdaten zurück
+9. Norm-Notizen validieren Norm und Fassung serverseitig, sind nicht direkt beschreibbar und bleiben auf das eigene Büro beschränkt
+10. Die aggregierte Corpus-Nutzung liefert nur Zählwerte und Akten, keine Fragetexte, Notizinhalte oder Bürozuordnungen
 
 ### `laws-links`
 
@@ -995,7 +1000,7 @@ Quellunabhängiger Import für Rechtsvorschriften: Das versionierte JSON-Format 
 - Keine.
 
 ### `knowledge.legal-admin` — Verwaltung des zentralen Rechtsdatenbestands und Import von Gesetzesfassungen
-Superadmin-Verwaltung „Rechtsdatenbestand“ mit fünf Reitern: Übersicht, Rechtsvorschriften, Import, Importhistorie und Datenquellen. Die Übersicht zeigt serverseitig aggregierte Kennzahlen zu Akten, veröffentlichten, unveröffentlichten, historischen, zukünftigen und unvollständigen Fassungen sowie fehlgeschlagenen Importen, dazu die letzten Importe und offenen Fassungen. Die Aktenliste ist durchsuchbar und serverseitig paginiert; die Detailansicht zeigt alle Fassungen mit Gültigkeitszeitraum, Fundstelle, Quelle, Prüf- und Veröffentlichungsstatus und öffnet eine administrative Vorschau auch unveröffentlichter Fassungen über die bestehende Reader-Struktur. Der Import-Assistent prüft Dateityp und -größe, nutzt den vorhandenen Validator und die Adapterpipeline, führt einen Dry Run aus, verlangt ausdrückliche Bestätigung aller Hinweise und übernimmt transaktional und idempotent über legal_corpus_import; die Fassung bleibt unveröffentlicht. Ein separater Schritt dokumentiert fachliche Prüfung (Prüfer, Zeitpunkt, Notiz) und Veröffentlichung (Veröffentlicher, Zeitpunkt); veröffentlichte Fassungen bleiben unveränderlich. Stammdaten einer Akte sowie unveröffentlichte Fassungen und ihre Normtexte lassen sich mit Revisionsschutz nachträglich berichtigen; eine Änderung setzt die fachliche Prüfung zurück. Für veröffentlichte Fassungen wird eine neue, unveröffentlichte Korrekturfassung mit Begründung geklont, die erneut geprüft und veröffentlicht werden muss. Veröffentlichte Fassungen lassen sich depublizieren und anschließend wieder bearbeiten. Rechtsvorschriften lassen sich in der Aktenansicht auch mit veröffentlichten Fassungen archivieren; dafür ist eine Begründung erforderlich. Die Akte wird aus Katalog und Auswahl für neue Verknüpfungen ausgeblendet, bleibt aber mit allen Fassungen, Normen, Fragen, Anmerkungen, Mandantenverknüpfungen und append-only-Protokollen vollständig bestehen und kann jederzeit wiederhergestellt werden. Neue oder geänderte Fassungen sind während der Archivierung gesperrt; der Vorgang schützt die Aktenrevision. Endgültiges Löschen ist davon getrennt und nur als ausdrücklich bestätigter Purge für archivierte oder nie veröffentlichte Akten möglich. Veröffentlichte, nicht archivierte Akten müssen zuerst archiviert werden; eine nur depublizierte Akte gilt weiterhin als veröffentlicht. Der Purge zählt bestehende Fragen, Anmerkungen, Wissensbezüge und Vorgänge, verlangt bei Bedarf eine zusätzliche Bestätigung und entfernt Wissensbezüge sowie Vorgangszuordnungen; Fragen und Anmerkungen der Büros bleiben erhalten. Ein durch den Purge entwerteter Importlauf blockiert einen späteren identischen Import nicht: Er wird als ersetzt markiert, der neue Lauf legt die Akte erneut an. Die Importhistorie ist filterbar und unveränderlich, Datenquellen werden aus dem typisierten Register und legal_sources angezeigt. Synthetische Testdaten bleiben dauerhaft gekennzeichnet; eine Freigabe in der Oberfläche ersetzt keine Nutzungsrechte.
+Superadmin-Verwaltung „Rechtsdatenbestand“ mit sechs Reitern: Übersicht, Rechtsvorschriften, Import, Importhistorie, Nutzung und Datenquellen. Der Reiter „Nutzung“ zeigt ausschließlich aggregierte Kennzahlen zur Verwendung des Bestands, ohne Fragetexte, Notizinhalte oder Zuordnung zu einzelnen Büros; nach Akte und offenen Fragen lässt sich die Pflege priorisieren. Die Übersicht zeigt serverseitig aggregierte Kennzahlen zu Akten, veröffentlichten, unveröffentlichten, historischen, zukünftigen und unvollständigen Fassungen sowie fehlgeschlagenen Importen, dazu die letzten Importe und offenen Fassungen. Die Aktenliste ist durchsuchbar und serverseitig paginiert; die Detailansicht zeigt alle Fassungen mit Gültigkeitszeitraum, Fundstelle, Quelle, Prüf- und Veröffentlichungsstatus und öffnet eine administrative Vorschau auch unveröffentlichter Fassungen über die bestehende Reader-Struktur. Der Import-Assistent prüft Dateityp und -größe, nutzt den vorhandenen Validator und die Adapterpipeline, führt einen Dry Run aus, verlangt ausdrückliche Bestätigung aller Hinweise und übernimmt transaktional und idempotent über legal_corpus_import; die Fassung bleibt unveröffentlicht. Ein separater Schritt dokumentiert fachliche Prüfung (Prüfer, Zeitpunkt, Notiz) und Veröffentlichung (Veröffentlicher, Zeitpunkt); veröffentlichte Fassungen bleiben unveränderlich. Stammdaten einer Akte sowie unveröffentlichte Fassungen und ihre Normtexte lassen sich mit Revisionsschutz nachträglich berichtigen; eine Änderung setzt die fachliche Prüfung zurück. Für veröffentlichte Fassungen wird eine neue, unveröffentlichte Korrekturfassung mit Begründung geklont, die erneut geprüft und veröffentlicht werden muss. Veröffentlichte Fassungen lassen sich depublizieren und anschließend wieder bearbeiten. Rechtsvorschriften lassen sich in der Aktenansicht auch mit veröffentlichten Fassungen archivieren; dafür ist eine Begründung erforderlich. Die Akte wird aus Katalog und Auswahl für neue Verknüpfungen ausgeblendet, bleibt aber mit allen Fassungen, Normen, Fragen, Anmerkungen, Mandantenverknüpfungen und append-only-Protokollen vollständig bestehen und kann jederzeit wiederhergestellt werden. Neue oder geänderte Fassungen sind während der Archivierung gesperrt; der Vorgang schützt die Aktenrevision. Endgültiges Löschen ist davon getrennt und nur als ausdrücklich bestätigter Purge für archivierte oder nie veröffentlichte Akten möglich. Veröffentlichte, nicht archivierte Akten müssen zuerst archiviert werden; eine nur depublizierte Akte gilt weiterhin als veröffentlicht. Der Purge zählt bestehende Fragen, Anmerkungen, Wissensbezüge und Vorgänge, verlangt bei Bedarf eine zusätzliche Bestätigung und entfernt Wissensbezüge sowie Vorgangszuordnungen; Fragen und Anmerkungen der Büros bleiben erhalten. Ein durch den Purge entwerteter Importlauf blockiert einen späteren identischen Import nicht: Er wird als ersetzt markiert, der neue Lauf legt die Akte erneut an. Die Importhistorie ist filterbar und unveränderlich, Datenquellen werden aus dem typisierten Register und legal_sources angezeigt. Synthetische Testdaten bleiben dauerhaft gekennzeichnet; eine Freigabe in der Oberfläche ersetzt keine Nutzungsrechte.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -1004,11 +1009,11 @@ Superadmin-Verwaltung „Rechtsdatenbestand“ mit fünf Reitern: Übersicht, Re
 - **Letztes Testergebnis:** bestanden (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `superadmin`
 - **Routen:** `/administration`
-- **Frontend-Komponenten:** `src/features/knowledge/legal-admin/LegalCorpusAdmin.tsx`, `src/features/knowledge/legal-admin/components/OverviewTab.tsx`, `src/features/knowledge/legal-admin/components/ActsTab.tsx`, `src/features/knowledge/legal-admin/components/ActDetail.tsx`, `src/features/knowledge/legal-admin/components/ActEditDialog.tsx`, `src/features/knowledge/legal-admin/components/VersionPreview.tsx`, `src/features/knowledge/legal-admin/components/VersionEditDialog.tsx`, `src/features/knowledge/legal-admin/components/ImportWizard.tsx`, `src/features/knowledge/legal-admin/components/ImportHistoryTab.tsx`, `src/features/knowledge/legal-admin/components/SourcesTab.tsx`
+- **Frontend-Komponenten:** `src/features/knowledge/legal-admin/LegalCorpusAdmin.tsx`, `src/features/knowledge/legal-admin/components/OverviewTab.tsx`, `src/features/knowledge/legal-admin/components/ActsTab.tsx`, `src/features/knowledge/legal-admin/components/ActDetail.tsx`, `src/features/knowledge/legal-admin/components/ActEditDialog.tsx`, `src/features/knowledge/legal-admin/components/VersionPreview.tsx`, `src/features/knowledge/legal-admin/components/VersionEditDialog.tsx`, `src/features/knowledge/legal-admin/components/ImportWizard.tsx`, `src/features/knowledge/legal-admin/components/ImportHistoryTab.tsx`, `src/features/knowledge/legal-admin/components/SourcesTab.tsx`, `src/features/knowledge/legal-admin/components/UsageTab.tsx`
 - **Services:** —
 - **Hooks:** `src/features/knowledge/legal-admin/hooks.ts`
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `legal_corpus_admin_overview`, `legal_corpus_admin_acts`, `legal_corpus_admin_act`, `legal_corpus_admin_version`, `legal_corpus_admin_identity`, `legal_corpus_admin_imports`, `legal_corpus_admin_verify`, `legal_corpus_admin_act_update`, `legal_corpus_admin_act_archive`, `legal_corpus_admin_act_restore`, `legal_corpus_admin_act_purge`, `legal_corpus_admin_act_usage`, `legal_corpus_admin_version_unpublish`, `legal_corpus_admin_version_edit`, `legal_corpus_admin_correction_create`, `legal_corpus_edit_selftest`, `legal_corpus_archive_selftest`, `legal_corpus_purge_selftest`, `legal_corpus_import_after_purge_selftest`, `legal_admin_provision_hash`, `legal_act_version_publish`, `legal_corpus_import`, `legal_corpus_import_read`, `legal_act_classify`, `legal_corpus_admin_sources`
+- **Datenbankfunktionen:** `legal_corpus_admin_overview`, `legal_corpus_admin_acts`, `legal_corpus_admin_act`, `legal_corpus_admin_version`, `legal_corpus_admin_identity`, `legal_corpus_admin_imports`, `legal_corpus_admin_verify`, `legal_corpus_admin_act_update`, `legal_corpus_admin_act_archive`, `legal_corpus_admin_act_restore`, `legal_corpus_admin_act_purge`, `legal_corpus_admin_act_usage`, `legal_corpus_admin_version_unpublish`, `legal_corpus_admin_version_edit`, `legal_corpus_admin_correction_create`, `legal_corpus_edit_selftest`, `legal_corpus_archive_selftest`, `legal_corpus_purge_selftest`, `legal_corpus_import_after_purge_selftest`, `legal_admin_provision_hash`, `legal_act_version_publish`, `legal_corpus_import`, `legal_corpus_import_read`, `legal_act_classify`, `legal_corpus_admin_sources`, `legal_corpus_admin_usage`
 - **Tabellen:** `legal_acts`, `legal_act_versions`, `legal_provisions`, `legal_provision_versions`, `legal_import_runs`, `legal_import_findings`, `legal_sources`
 - **Abhängigkeiten:** `knowledge.legal-corpus`, `knowledge.legal-import`, `knowledge.law-text-reader`
 - **Selbsttests:** `legal-corpus`
@@ -1048,6 +1053,7 @@ Superadmin-Verwaltung „Rechtsdatenbestand“ mit fünf Reitern: Übersicht, Re
 - src/pages/Administration.tsx
 - docs/legal-import-administration.md
 - src/features/knowledge/legal-admin/__tests__/api.test.ts
+- src/features/knowledge/legal-admin/components/UsageTab.tsx
 
 **Bekannte Einschränkungen**
 
@@ -1382,6 +1388,89 @@ Dritter Reiter der Gesetzesakte, der die zugeordneten öffentlichen PARLIS-Vorg�
 - Ein Browserpfad und die visuelle Darstellung werden nicht automatisiert geprüft; die Regeln, der Hook und die Komponente sind durch Vitest abgedeckt.
 - Am 2. Dezember 2026 wurde die Chronik über zwei Wahlperioden (17 und 18) im PGlite-Test geprüft; die PGlite- und Vitest-Prüfungen bestanden. Ein angemeldeter Browserlauf und ein Lauf im Selbsttest-Center wurden nicht ausgeführt und gelten nicht als bestandener Geschäftsprozess.
 - Die Chronik ist an den zentralen Rechtsakt gebunden; lokale Gesetzesakten mit eigenen PARLIS-Verknüpfungen gibt es nicht mehr.
+
+**Offene Prüfpunkte**
+
+- Keine.
+
+### `knowledge.law-provision-notes` — Mandantenprivate Norm-Notizen
+Interne Notizen zu einer Norm und optional zu einer konkreten Normfassung, getrennt vom Wissensbestand. Jede Notiz trägt Autor, Zeitpunkt und Revision; ein Fragenbezug ist optional und muss zum selben Büro gehören. Sichtbar sind die Notizen für aktive Mitglieder des eigenen Büros, änderbar und löschbar nur für die verfassende Person. Direkte Tabellenschreibzugriffe sind gesperrt; Anlegen, Ändern und Löschen laufen ausschließlich über SECURITY-DEFINER-RPCs mit Norm-, Fassungs- und Fragenprüfung. Notizen erscheinen nicht in der Wissenssuche und werden nicht als Frage oder Antwort gezählt.
+
+- **Kategorie:** fachlich
+- **Implementierung:** implementiert
+- **Einbindung:** UI
+- **Testabdeckung:** Selbsttest
+- **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
+- **Routen:** `/wissen/gesetze/:lawId`
+- **Frontend-Komponenten:** `src/features/knowledge/laws/components/LawProvisionKnowledge.tsx`
+- **Services:** —
+- **Hooks:** `src/features/knowledge/laws/hooks.ts`
+- **Edge Functions:** —
+- **Datenbankfunktionen:** `law_provision_notes_list`, `law_provision_note_save`, `law_provision_note_delete`
+- **Tabellen:** `law_provision_notes`, `legal_acts`, `legal_provisions`, `legal_act_versions`, `knowledge_questions`
+- **Abhängigkeiten:** —
+- **Selbsttests:** `laws-catalog`
+- **Unit-Tests:** —
+- **Integrationstests:** —
+- **Browser-Tests:** —
+- **Dokumentation:** `docs/legislative-memory.md`
+
+**Nachweise im Quellcode**
+
+- supabase/migrations/20261204000000_law_provision_notes.sql
+- src/features/knowledge/laws/components/LawProvisionKnowledge.tsx
+- src/features/knowledge/laws/hooks.ts
+- src/features/knowledge/laws/types.ts
+- scripts/test-law-provision-notes.mjs
+- src/features/selftest/scenarios/laws-catalog.ts
+
+**Bekannte Einschränkungen**
+
+- RLS und RPCs werden im PGlite-Datenbanktest mit zwei Büros geprüft; ein Browser-Klicktest der Notizoberfläche wurde nicht ausgeführt.
+- Notizen werden bewusst nicht in die Wissenssuche aufgenommen und nicht als Wissensbeitrag gezählt.
+
+**Offene Prüfpunkte**
+
+- Keine.
+
+### `knowledge.legal-usage` — Aggregierte Nutzung des Rechtsbestands
+Superadmin-Auswertung der tatsächlichen Verwendung des zentralen Rechtsbestands über einen wählbaren Zeitraum. Ausgegeben werden nur Gesamtzahlen und je Akte die Zahl der Fragen, offenen und beantworteten Fragen, beteiligten Büros und der letzten Nutzung; die Liste lässt sich nach Nutzung, Offenheit oder Aktenname sortieren. Fragetexte, Notizinhalte, Autoren und einzelne Bürozuordnungen werden nicht ausgeliefert.
+
+- **Kategorie:** administrativ
+- **Implementierung:** implementiert
+- **Einbindung:** rollenabhängig
+- **Testabdeckung:** Selbsttest
+- **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Rollen:** `superadmin`
+- **Routen:** —
+- **Frontend-Komponenten:** `src/features/knowledge/legal-admin/components/UsageTab.tsx`
+- **Services:** —
+- **Hooks:** `src/features/knowledge/legal-admin/hooks.ts`
+- **Edge Functions:** —
+- **Datenbankfunktionen:** `legal_corpus_admin_usage`
+- **Tabellen:** `knowledge_law_links`, `knowledge_questions`, `law_provision_notes`, `legal_acts`
+- **Abhängigkeiten:** `knowledge.legal-admin`
+- **Selbsttests:** `laws-catalog`
+- **Unit-Tests:** —
+- **Integrationstests:** —
+- **Browser-Tests:** —
+- **Dokumentation:** —
+
+**Nachweise im Quellcode**
+
+- supabase/migrations/20261204000000_law_provision_notes.sql
+- src/features/knowledge/legal-admin/components/UsageTab.tsx
+- src/features/knowledge/legal-admin/api.ts
+- src/features/knowledge/legal-admin/hooks.ts
+- src/features/knowledge/legal-admin/types.ts
+- scripts/test-law-provision-notes.mjs
+- src/features/selftest/scenarios/laws-catalog.ts
+
+**Bekannte Einschränkungen**
+
+- Die Auswertung zählt Wissensverknüpfungen und Notizen; sie misst keine Leseaufrufe oder Verweildauer.
+- Ein Browser-Klicktest der neuen Registerkarte wurde nicht ausgeführt; RPC-Vertrag und Aggregation sind im PGlite-Test geprüft.
 
 **Offene Prüfpunkte**
 

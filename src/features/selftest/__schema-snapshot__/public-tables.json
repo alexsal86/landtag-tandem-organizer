@@ -207,6 +207,7 @@
   "law_catalog_pins",
   "law_proceeding_events",
   "law_proceedings",
+  "law_provision_notes",
   "leave_requests",
   "leave_return_tasks",
   "legal_act_versions",

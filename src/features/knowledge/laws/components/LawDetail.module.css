@@ -2319,9 +2319,106 @@
   font-size: 13px;
 }
 
+.provisionNotes {
+  margin-top: 24px;
+  padding: 18px;
+  border: 1px solid var(--knowledge-line);
+  border-left: 3px solid var(--knowledge-primary);
+  border-radius: 12px;
+  background: var(--knowledge-surface);
+}
+
+.provisionNoteList {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.provisionNoteItem {
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--knowledge-line);
+  border-radius: 8px;
+  background: var(--knowledge-bg);
+}
+
+.provisionNoteBody {
+  margin: 0;
+  color: var(--knowledge-ink);
+  font-size: 13.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.provisionNoteMeta {
+  margin: 6px 0 0;
+  color: var(--knowledge-muted);
+  font-size: 11.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.provisionNoteQuestion {
+  display: inline-block;
+  margin-top: 5px;
+  color: var(--knowledge-primary-text);
+  font-size: 12px;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.provisionNoteQuestion:hover {
+  text-decoration: underline;
+}
+
+.provisionNoteActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.provisionNoteForm {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--knowledge-line);
+}
+
+.provisionNoteLabel {
+  color: var(--knowledge-ink);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.provisionNoteFormRow {
+  display: grid;
+  gap: 5px;
+}
+
+.provisionNoteFormRow select {
+  max-width: 100%;
+}
+
+.provisionNoteError {
+  margin: 0;
+  color: var(--knowledge-warn);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
 @media (max-width: 700px) {
   .provisionKnowledgeCounts {
     grid-template-columns: 1fr;
+  }
+
+  .provisionNotes {
+    padding: 14px;
   }
 }
 

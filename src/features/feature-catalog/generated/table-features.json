@@ -2641,6 +2641,11 @@
       "area": "wissen"
     },
     {
+      "id": "knowledge.legal-usage",
+      "name": "Aggregierte Nutzung des Rechtsbestands",
+      "area": "wissen"
+    },
+    {
       "id": "knowledge.search",
       "name": "Wissenssuche",
       "area": "wissen"
@@ -2773,8 +2778,18 @@
       "area": "wissen"
     },
     {
+      "id": "knowledge.law-provision-notes",
+      "name": "Mandantenprivate Norm-Notizen",
+      "area": "wissen"
+    },
+    {
       "id": "knowledge.laws-catalog",
       "name": "Zentraler Gesetzeskatalog und Rechtsgrundlagen",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.legal-usage",
+      "name": "Aggregierte Nutzung des Rechtsbestands",
       "area": "wissen"
     },
     {
@@ -2846,6 +2861,18 @@
       "area": "vorgaenge"
     }
   ],
+  "law_provision_notes": [
+    {
+      "id": "knowledge.law-provision-notes",
+      "name": "Mandantenprivate Norm-Notizen",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.legal-usage",
+      "name": "Aggregierte Nutzung des Rechtsbestands",
+      "area": "wissen"
+    }
+  ],
   "leave_requests": [
     {
       "id": "decisions.remind",
@@ -2867,6 +2894,11 @@
     {
       "id": "knowledge.law-links",
       "name": "Zuordnung von Wissenseinträgen zu Gesetzen und Normen",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.law-provision-notes",
+      "name": "Mandantenprivate Norm-Notizen",
       "area": "wissen"
     },
     {
@@ -2912,6 +2944,11 @@
       "area": "wissen"
     },
     {
+      "id": "knowledge.law-provision-notes",
+      "name": "Mandantenprivate Norm-Notizen",
+      "area": "wissen"
+    },
+    {
       "id": "knowledge.law-text-reader",
       "name": "Digitaler Gesetzestext und Gesetzesreader",
       "area": "wissen"
@@ -2934,6 +2971,11 @@
     {
       "id": "knowledge.legal-import",
       "name": "Quellunabhängiger Import strukturierter Gesetzesfassungen",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.legal-usage",
+      "name": "Aggregierte Nutzung des Rechtsbestands",
       "area": "wissen"
     },
     {
@@ -3007,6 +3049,11 @@
     {
       "id": "knowledge.law-links",
       "name": "Zuordnung von Wissenseinträgen zu Gesetzen und Normen",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.law-provision-notes",
+      "name": "Mandantenprivate Norm-Notizen",
       "area": "wissen"
     },
     {

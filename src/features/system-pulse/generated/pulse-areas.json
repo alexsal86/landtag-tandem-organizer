@@ -2789,15 +2789,21 @@
             "Ein fremder Mandant wird von der Katalog-RPC mit 42501 abgewiesen",
             "Die frühere lokale Gesetzestabelle laws und die Anlage-/Änderungs-RPCs laws_create, laws_update, laws_archive und laws_restore existieren nicht mehr",
             "Die Detailroute bleibt direkt verlinkbar; der Geltungsbereich wird einheitlich beschriftet",
-            "Der zentrale Katalog-Selbsttest und der Selbsttest der einheitlichen Gesetzesbasis laufen in einer Untertransaktion und rollen alle Prüfdaten zurück"
+            "Der zentrale Katalog-Selbsttest und der Selbsttest der einheitlichen Gesetzesbasis laufen in einer Untertransaktion und rollen alle Prüfdaten zurück",
+            "Norm-Notizen validieren Norm und Fassung serverseitig, sind nicht direkt beschreibbar und bleiben auf das eigene Büro beschränkt",
+            "Die aggregierte Corpus-Nutzung liefert nur Zählwerte und Akten, keine Fragetexte, Notizinhalte oder Bürozuordnungen"
           ],
           "tables": [
             "legal_acts",
             "legal_act_versions",
-            "law_catalog_pins"
+            "law_catalog_pins",
+            "law_provision_notes",
+            "knowledge_law_links"
           ],
           "features": [
-            "knowledge.laws-catalog"
+            "knowledge.law-provision-notes",
+            "knowledge.laws-catalog",
+            "knowledge.legal-usage"
           ],
           "steps": [
             {
@@ -2815,6 +2821,10 @@
             {
               "id": "legal-base-selftest",
               "label": "Einheitliche Gesetzesbasis prüfen"
+            },
+            {
+              "id": "provision-notes-contract",
+              "label": "Private Norm-Notizen und aggregierte Nutzung"
             },
             {
               "id": "no-local-law-api",

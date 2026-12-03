@@ -11680,6 +11680,88 @@ export type Database = {
           },
         ]
       }
+      law_provision_notes: {
+        Row: {
+          act_id: string
+          body: string
+          created_at: string
+          created_by: string
+          id: string
+          provision_id: string
+          question_id: string | null
+          revision: number
+          tenant_id: string
+          updated_at: string
+          updated_by: string
+          version_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          act_id: string
+          body: string
+          created_at?: string
+          created_by: string
+          id?: string
+          provision_id: string
+          question_id?: string | null
+          revision?: number
+          tenant_id: string
+          updated_at?: string
+          updated_by: string
+          version_id?: string | null
+        }
+        Update: {
+          act_id?: string
+          body?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          provision_id?: string
+          question_id?: string | null
+          revision?: number
+          tenant_id?: string
+          updated_at?: string
+          updated_by?: string
+          version_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "law_provision_notes_act_fkey"
+            columns: ["act_id"]
+            isOneToOne: false
+            referencedRelation: "legal_acts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "law_provision_notes_provision_fkey"
+            columns: ["act_id", "provision_id"]
+            isOneToOne: false
+            referencedRelation: "legal_provisions"
+            referencedColumns: ["act_id", "id"]
+          },
+          {
+            foreignKeyName: "law_provision_notes_question_fkey"
+            columns: ["tenant_id", "question_id"]
+            isOneToOne: false
+            referencedRelation: "knowledge_questions"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "law_provision_notes_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "law_provision_notes_version_fkey"
+            columns: ["act_id", "version_id"]
+            isOneToOne: false
+            referencedRelation: "legal_act_versions"
+            referencedColumns: ["act_id", "id"]
+          },
+        ]
+      }
       leave_requests: {
         Row: {
           created_at: string
@@ -11785,6 +11867,7 @@ export type Database = {
       legal_act_versions: {
         Row: {
           act_id: string
+          archived_at: string | null
           change_kind: string
           completeness: string
           content_hash: string
@@ -11820,6 +11903,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           act_id: string
+          archived_at?: string | null
           change_kind?: string
           completeness?: string
           content_hash: string
@@ -11854,6 +11938,7 @@ export type Database = {
         }
         Update: {
           act_id?: string
+          archived_at?: string | null
           change_kind?: string
           completeness?: string
           content_hash?: string
@@ -24515,6 +24600,32 @@ export type Database = {
           selected_count: number
         }[]
       }
+      law_provision_note_delete: {
+        Args: { p_note: string; p_tenant: string }
+        Returns: boolean
+      }
+      law_provision_note_save: {
+        Args: {
+          p_act: string
+          p_body?: string
+          p_expected_revision?: number | null
+          p_note?: string | null
+          p_provision: string
+          p_question?: string | null
+          p_tenant: string
+          p_version?: string | null
+        }
+        Returns: Json
+      }
+      law_provision_notes_list: {
+        Args: {
+          p_act: string
+          p_provision: string
+          p_tenant: string
+          p_version?: string | null
+        }
+        Returns: Json
+      }
       leave_appointment_category: {
         Args: { _type: Database["public"]["Enums"]["leave_type"] }
         Returns: string
@@ -24745,6 +24856,10 @@ export type Database = {
       }
       legal_corpus_admin_act_usage: {
         Args: { p_act: string }
+        Returns: Json
+      }
+      legal_corpus_admin_usage: {
+        Args: { p_days?: number }
         Returns: Json
       }
       legal_corpus_admin_version_unpublish: {

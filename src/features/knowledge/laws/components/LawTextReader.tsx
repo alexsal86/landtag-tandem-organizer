@@ -1359,6 +1359,7 @@ export function LawTextReader({
                   lawId={lawId}
                   provisionId={selectedProvision.provision_id}
                   versionId={version.id}
+                  canWrite={canWrite}
                 />
               )}
             </>

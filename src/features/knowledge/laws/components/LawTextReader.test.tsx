@@ -64,6 +64,17 @@ vi.mock("../hooks", () => ({
       refetch: vi.fn(),
     };
   },
+  useLawProvisionNotes: () => ({
+    data: { items: [], total: 0 },
+    isPending: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
+  useKnowledgeQuestionOptions: () => ({ data: [] }),
+  useLawProvisionNoteMutations: () => ({
+    save: { mutateAsync: vi.fn(), isPending: false },
+    remove: { mutateAsync: vi.fn(), isPending: false },
+  }),
 }));
 
 vi.mock("../../components/AskQuestionDialog", () => ({

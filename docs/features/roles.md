@@ -6,7 +6,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 
 ## Funktionen je Rolle
 
-### `abgeordneter` — 229 Funktionen
+### `abgeordneter` — 230 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -237,8 +237,9 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.law-links` — Zuordnung von Wissenseinträgen zu Gesetzen und Normen
 - `knowledge.law-proceedings` — Zuordnung parlamentarischer Vorgänge zu zentralen Rechtsakten
 - `knowledge.law-chronicle` — Chronik der Gesetzesakte
+- `knowledge.law-provision-notes` — Mandantenprivate Norm-Notizen
 
-### `bueroleitung` — 274 Funktionen
+### `bueroleitung` — 275 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -514,8 +515,9 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.law-links` — Zuordnung von Wissenseinträgen zu Gesetzen und Normen
 - `knowledge.law-proceedings` — Zuordnung parlamentarischer Vorgänge zu zentralen Rechtsakten
 - `knowledge.law-chronicle` — Chronik der Gesetzesakte
+- `knowledge.law-provision-notes` — Mandantenprivate Norm-Notizen
 
-### `mitarbeiter` — 235 Funktionen
+### `mitarbeiter` — 236 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -752,8 +754,9 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.law-links` — Zuordnung von Wissenseinträgen zu Gesetzen und Normen
 - `knowledge.law-proceedings` — Zuordnung parlamentarischer Vorgänge zu zentralen Rechtsakten
 - `knowledge.law-chronicle` — Chronik der Gesetzesakte
+- `knowledge.law-provision-notes` — Mandantenprivate Norm-Notizen
 
-### `praktikant` — 58 Funktionen
+### `praktikant` — 59 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -813,6 +816,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.law-links` — Zuordnung von Wissenseinträgen zu Gesetzen und Normen
 - `knowledge.law-proceedings` — Zuordnung parlamentarischer Vorgänge zu zentralen Rechtsakten
 - `knowledge.law-chronicle` — Chronik der Gesetzesakte
+- `knowledge.law-provision-notes` — Mandantenprivate Norm-Notizen
 
 ### `admin` — 57 Funktionen
 
@@ -874,7 +878,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.review` — Wissensantwort prüfen und freigeben
 - `knowledge.management` — Wissensverwaltung
 
-### `superadmin` — 35 Funktionen
+### `superadmin` — 36 Funktionen
 
 - `decisions.notification-metrics` — Wirkung der Entscheidungs-Meldungen messen
 - `appointments.debrief` — Nachbereitung und Büro-Feedback
@@ -911,6 +915,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.legal-corpus` — Zentraler Bestand öffentlicher Rechtsvorschriften
 - `knowledge.legal-import` — Quellunabhängiger Import strukturierter Gesetzesfassungen
 - `knowledge.legal-admin` — Verwaltung des zentralen Rechtsdatenbestands und Import von Gesetzesfassungen
+- `knowledge.legal-usage` — Aggregierte Nutzung des Rechtsbestands
 
 ### `oeffentlich` — 6 Funktionen
 
@@ -1181,11 +1186,13 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `knowledge.law-chronicle` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `knowledge.law-links` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `knowledge.law-proceedings` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
+| `knowledge.law-provision-notes` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `knowledge.law-text-reader` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `knowledge.laws-catalog` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `knowledge.legal-admin` | `superadmin` |
 | `knowledge.legal-corpus` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`, `superadmin`, `system` |
 | `knowledge.legal-import` | `superadmin`, `system` |
+| `knowledge.legal-usage` | `superadmin` |
 | `knowledge.management` | `bueroleitung`, `admin`, `mitarbeiter` |
 | `knowledge.permissions` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `knowledge.persons` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |

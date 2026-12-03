@@ -56,6 +56,11 @@ export const rejectsWith = async (promise, code, label) => {
 
     CREATE TYPE public.app_role AS ENUM ('abgeordneter','bueroleitung','mitarbeiter','praktikant');
     CREATE TABLE public.tenants (id uuid PRIMARY KEY);
+    CREATE TABLE public.profiles (
+      user_id uuid NOT NULL,
+      tenant_id uuid NOT NULL,
+      display_name text
+    );
     CREATE TABLE public.user_tenant_memberships (
       tenant_id uuid NOT NULL,
       user_id uuid NOT NULL,
@@ -488,3 +493,4 @@ export const rejectsWith = async (promise, code, label) => {
   await db.exec(await readFile(new URL('../supabase/migrations/20261202980000_legal_import_after_purge.sql', import.meta.url), 'utf8'));
 
   await db.exec(await readFile(new URL('../supabase/migrations/20261203920000_unified_legal_base.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261204000000_law_provision_notes.sql', import.meta.url), 'utf8'));

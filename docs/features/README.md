@@ -8,24 +8,24 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 
 | Kennzahl | Wert |
 |---|---:|
-| Erfasste Funktionen | 318 |
+| Erfasste Funktionen | 320 |
 | Funktionsbereiche | 16 |
 | Unterbereiche | 125 |
-| Implementiert | 311 |
+| Implementiert | 313 |
 | Teilweise implementiert | 2 |
 | Deaktiviert | 0 |
 | Potenziell verwaist | 0 |
 | Prüfkandidaten (offene Punkte) | 58 |
-| Funktionen mit Selbsttest | 190 |
+| Funktionen mit Selbsttest | 192 |
 | Funktionen mit Unit-Test | 102 |
 | Funktionen mit Integrationstest | 11 |
 | Funktionen mit Browser-Test | 4 |
 | Funktionen mit Security-Test | 1 |
 | Funktionen ohne zugeordneten Test | 82 |
-| Funktionen ohne Dokumentationsverweis | 178 |
-| Funktionen mit bekannten Einschränkungen | 143 |
+| Funktionen ohne Dokumentationsverweis | 179 |
+| Funktionen mit bekannten Einschränkungen | 145 |
 | Nicht nachweisbar eingebundene Funktionen | 1 |
-| Technische Zuordnungen | 2014 |
+| Technische Zuordnungen | 2025 |
 
 ## Funktionsbereiche
 
@@ -46,14 +46,14 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | [Veranstaltungen & Umfragen](./veranstaltungen.md) | 3 | 9 | 8 | 2 | 6 |
 | [Vorgänge & Fallakten](./vorgaenge.md) | 7 | 23 | 22 | 2 | 14 |
 | [Wahlanalyse & Wahlhistorie](./wahl.md) | 4 | 23 | 23 | 12 | 15 |
-| [Wissensbereich](./wissen.md) | 9 | 24 | 24 | 5 | 10 |
+| [Wissensbereich](./wissen.md) | 9 | 26 | 26 | 5 | 11 |
 
 ## Kategorien
 
 | Kategorie | Funktionen |
 |---|---:|
-| fachlich | 218 |
-| administrativ | 28 |
+| fachlich | 219 |
+| administrativ | 29 |
 | automatisiert | 22 |
 | integration | 27 |
 | sicherheit | 18 |
@@ -63,7 +63,7 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 
 | Status | Funktionen |
 |---|---:|
-| implementiert | 311 |
+| implementiert | 313 |
 | teilweise | 2 |
 | deaktiviert | 0 |
 | verwaist | 0 |
@@ -75,9 +75,9 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 
 | Einbindung | Funktionen |
 |---|---:|
-| UI | 164 |
+| UI | 165 |
 | systemseitig | 42 |
-| rollenabhängig | 106 |
+| rollenabhängig | 107 |
 | Feature Flag | 1 |
 | ohne Einbindung | 1 |
 | ungeprüft | 0 |
@@ -87,7 +87,7 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 
 | Abdeckung | Funktionen |
 |---|---:|
-| Selbsttest | 165 |
+| Selbsttest | 167 |
 | Unit-Test | 48 |
 | Integrationstest | 5 |
 | Browser-Test | 0 |

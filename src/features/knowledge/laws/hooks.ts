@@ -38,6 +38,8 @@ import type {
   LawProvisionKnowledgeCount,
   LawProvisionKnowledgeItem,
   LawProvisionKnowledgePage,
+  LawProvisionNoteSaveInput,
+  LawProvisionNotesPage,
   LegalActSummary,
   LegalActVersionDocument,
   LegalActVersionSummary,
@@ -133,6 +135,24 @@ export const lawProvisionKnowledgeCountsKey = (
     "provision-knowledge-counts",
     lawId,
   ] as const;
+
+export const lawProvisionNotesKey = (
+  userId: string | undefined,
+  tenantId: string | undefined,
+  lawId: string | null | undefined,
+  provisionId: string | null | undefined,
+) =>
+  [
+    ...lawsKey(userId, tenantId),
+    "provision-notes",
+    lawId,
+    provisionId,
+  ] as const;
+
+export const knowledgeQuestionOptionsKey = (
+  userId: string | undefined,
+  tenantId: string | undefined,
+) => [...knowledgeKey(userId, tenantId), "question-options"] as const;
 
 export const lawProvisionKnowledgeKey = (
   userId: string | undefined,
@@ -509,6 +529,107 @@ export function useLawProvisionKnowledge(
         other_count: Number(row?.other_count ?? 0),
         no_version_count: Number(row?.no_version_count ?? 0),
       } satisfies LawProvisionKnowledgePage;
+    },
+  });
+}
+
+/** Mandantenprivate Notizen einer Norm; bewusst getrennt von der Wissenssuche. */
+export function useLawProvisionNotes(
+  lawId: string | null | undefined,
+  provisionId: string | null | undefined,
+) {
+  const { userId, tenantId } = useKnowledgeScope();
+  return useQuery({
+    queryKey: lawProvisionNotesKey(userId, tenantId, lawId, provisionId),
+    enabled: Boolean(userId && tenantId && lawId && provisionId),
+    staleTime: 30_000,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase
+        .rpc("law_provision_notes_list", {
+          p_tenant: tenantId!,
+          p_act: lawId!,
+          p_provision: provisionId!,
+          p_version: null,
+        })
+        .abortSignal(signal);
+      if (error) throw new Error(error.message);
+      const page = data as unknown as LawProvisionNotesPage | null;
+      return {
+        items: Array.isArray(page?.items) ? page.items : [],
+        total: Number(page?.total ?? 0),
+      } satisfies LawProvisionNotesPage;
+    },
+  });
+}
+
+/** Speichert oder löscht ausschließlich die eigene Notiz im aktuellen Büro. */
+export function useLawProvisionNoteMutations() {
+  const client = useQueryClient();
+  const { userId, tenantId } = useKnowledgeScope();
+  const invalidate = () => {
+    void client.invalidateQueries({ queryKey: lawsKey(userId, tenantId) });
+    void client.invalidateQueries({ queryKey: knowledgeKey(userId, tenantId) });
+  };
+  const save = useMutation({
+    mutationFn: async (input: {
+      lawId: string;
+      provisionId: string;
+      data: LawProvisionNoteSaveInput;
+    }) => {
+      if (!userId || !tenantId) {
+        throw new Error("Bitte anmelden und ein Büro wählen.");
+      }
+      const { data, error } = await supabase.rpc("law_provision_note_save", {
+        p_tenant: tenantId,
+        p_act: input.lawId,
+        p_provision: input.provisionId,
+        p_version: input.data.versionId,
+        p_question: input.data.questionId,
+        p_body: input.data.body,
+        p_note: input.data.noteId,
+        p_expected_revision: input.data.expectedRevision,
+      });
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    onSuccess: invalidate,
+  });
+  const remove = useMutation({
+    mutationFn: async (noteId: string) => {
+      if (!userId || !tenantId) {
+        throw new Error("Bitte anmelden und ein Büro wählen.");
+      }
+      const { data, error } = await supabase.rpc("law_provision_note_delete", {
+        p_tenant: tenantId,
+        p_note: noteId,
+      });
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    onSuccess: invalidate,
+  });
+  return { save, remove };
+}
+
+/** Auswahl sichtbarer Wissensfragen für den optionalen Notizbezug. */
+export function useKnowledgeQuestionOptions(enabled: boolean) {
+  const { userId, tenantId } = useKnowledgeScope();
+  return useQuery({
+    queryKey: knowledgeQuestionOptionsKey(userId, tenantId),
+    enabled: Boolean(enabled && userId && tenantId),
+    staleTime: 60_000,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase
+        .from("knowledge_questions")
+        .select("id,title")
+        .eq("tenant_id", tenantId!)
+        .is("archived_at", null)
+        .order("updated_at", { ascending: false })
+        .order("id")
+        .limit(100)
+        .abortSignal(signal);
+      if (error) throw new Error(error.message);
+      return (data ?? []) as Array<{ id: string; title: string }>;
     },
   });
 }

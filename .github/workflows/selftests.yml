@@ -76,6 +76,8 @@ jobs:
       - run: node scripts/check-migration-history.mjs
       - run: npm ci --legacy-peer-deps
       - run: npm ci --prefix tests/database
+      - run: npm run check:supabase-type-drift
+      - run: npm run test:supabase-type-drift
       - run: npm --prefix tests/database test
 
   live-workflows:

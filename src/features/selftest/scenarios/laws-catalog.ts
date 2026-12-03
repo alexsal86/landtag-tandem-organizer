@@ -14,7 +14,13 @@ export const lawsCatalogScenario: TestScenario = {
   title: "Gesetzeskatalog: zentraler Rechtsbestand",
   description:
     "Prüft den vereinheitlichten Gesetzeskatalog über die echten RPCs: Es gibt nur noch den zentral bereitgestellten, veröffentlichten Rechtsbestand; ein Büro kann keinen eigenen Gesetzestext anlegen, muss aber auch nichts kopieren. Die Katalogliste liefert ausschließlich zentrale Akten mit mandantenbezogenen Wissens- und Offen-Zählern, Suche, Limit und persönlicher Anpinn-Markierung. Der Server-Selbsttest deckt Anpinnen, Suche, Mandantentrennung und die Wissenszähler ab; ein eigener Schritt belegt, dass die frühere lokale Gesetzestabelle und ihre Anlage-RPCs nicht mehr existieren.",
-  touches: ["legal_acts", "legal_act_versions", "law_catalog_pins"],
+  touches: [
+    "legal_acts",
+    "legal_act_versions",
+    "law_catalog_pins",
+    "law_provision_notes",
+    "knowledge_law_links",
+  ],
   features: ["knowledge", "legislation", "permissions"],
   checks: [
     "Die Katalogliste liefert ausschließlich veröffentlichte zentrale Rechtsakte mit catalog_kind central und dem aktiven Büro als tenant_id",
@@ -25,6 +31,8 @@ export const lawsCatalogScenario: TestScenario = {
     "Die frühere lokale Gesetzestabelle laws und die Anlage-/Änderungs-RPCs laws_create, laws_update, laws_archive und laws_restore existieren nicht mehr",
     "Die Detailroute bleibt direkt verlinkbar; der Geltungsbereich wird einheitlich beschriftet",
     "Der zentrale Katalog-Selbsttest und der Selbsttest der einheitlichen Gesetzesbasis laufen in einer Untertransaktion und rollen alle Prüfdaten zurück",
+    "Norm-Notizen validieren Norm und Fassung serverseitig, sind nicht direkt beschreibbar und bleiben auf das eigene Büro beschränkt",
+    "Die aggregierte Corpus-Nutzung liefert nur Zählwerte und Akten, keine Fragetexte, Notizinhalte oder Bürozuordnungen",
   ],
   limitations: [
     "Der Server-Selbsttest läuft in einer Untertransaktion und rollt alle Prüfdaten zurück; es bleiben keine Markierungen zurück.",
@@ -231,6 +239,69 @@ export const lawsCatalogScenario: TestScenario = {
           details: {
             checks: result?.checks,
             unverified: result?.unverified,
+          },
+        };
+      },
+    },
+    {
+      id: "provision-notes-contract",
+      label: "Private Norm-Notizen und aggregierte Nutzung",
+      kind: "db",
+      run: async ctx => {
+        const call = (supabase.rpc as unknown as (
+          fn: string,
+          args?: Record<string, unknown>,
+        ) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>).bind(supabase);
+        const list = await call("law_provision_notes_list", {
+          p_tenant: ctx.tenantId,
+          p_act: crypto.randomUUID(),
+          p_provision: crypto.randomUUID(),
+          p_version: null,
+        });
+        const validatesIdentity = list.error?.code === "22023";
+
+        const direct = await supabase
+          .from("law_provision_notes" as never)
+          .insert({
+            tenant_id: ctx.tenantId,
+            act_id: crypto.randomUUID(),
+            provision_id: crypto.randomUUID(),
+            body: "Direkter Selbsttest",
+            created_by: ctx.userId,
+            updated_by: ctx.userId,
+          } as never);
+        const directDenied = Boolean(direct.error) && direct.data === null;
+
+        const usage = await call("legal_corpus_admin_usage", { p_days: 30 });
+        const usageRow =
+          usage.data && typeof usage.data === "object" && !Array.isArray(usage.data)
+            ? (usage.data as {
+                totals?: Record<string, unknown>;
+                acts?: unknown[];
+              })
+            : null;
+        const aggregateOnly =
+          usage.error?.code === "42501" ||
+          (Boolean(usageRow?.totals) &&
+            Number.isFinite(Number(usageRow?.totals?.questions)) &&
+            Number.isFinite(Number(usageRow?.totals?.notes)) &&
+            !JSON.stringify(usageRow).includes("tenant_id") &&
+            !JSON.stringify(usageRow).includes("question_title") &&
+            !JSON.stringify(usageRow).includes("author_name"));
+
+        const ok = validatesIdentity && directDenied && aggregateOnly;
+        return {
+          ok,
+          message: ok
+            ? "Norm-Notizen prüfen Norm und Fassung serverseitig, direkte Schreibzugriffe sind gesperrt und die Nutzungsauswertung liefert nur aggregierte Kennzahlen."
+            : "Der Vertrag für Norm-Notizen oder die aggregierte Nutzung ist nicht erfüllt.",
+          details: {
+            validatesIdentity,
+            directDenied,
+            aggregateOnly,
+            listError: list.error?.code ?? null,
+            directError: direct.error?.code ?? null,
+            usageError: usage.error?.code ?? null,
           },
         };
       },

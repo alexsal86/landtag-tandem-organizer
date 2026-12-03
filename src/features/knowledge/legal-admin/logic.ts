@@ -8,7 +8,14 @@ import type {
   AdminVersion,
 } from "./types";
 
-export const LEGAL_ADMIN_TABS = ["overview", "acts", "import", "history", "sources"] as const;
+export const LEGAL_ADMIN_TABS = [
+  "overview",
+  "acts",
+  "import",
+  "history",
+  "usage",
+  "sources",
+] as const;
 export type LegalAdminTab = (typeof LEGAL_ADMIN_TABS)[number];
 
 export const ADMIN_IMPORT_MAX_BYTES = 15 * 1024 * 1024;

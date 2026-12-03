@@ -28,6 +28,17 @@ vi.mock("../hooks", () => ({
     isError: state.isError,
     refetch: state.refetch,
   }),
+  useLawProvisionNotes: () => ({
+    data: { items: [], total: 0 },
+    isPending: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
+  useKnowledgeQuestionOptions: () => ({ data: [] }),
+  useLawProvisionNoteMutations: () => ({
+    save: { mutateAsync: vi.fn(), isPending: false },
+    remove: { mutateAsync: vi.fn(), isPending: false },
+  }),
 }));
 
 import { LawProvisionKnowledge } from "./LawProvisionKnowledge";

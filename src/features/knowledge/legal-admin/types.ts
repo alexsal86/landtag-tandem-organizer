@@ -177,6 +177,36 @@ export type AdminActUsage = {
   proceedings: number;
 };
 
+export type AdminUsageAct = {
+  id: string;
+  title: string;
+  short_title: string;
+  official_abbreviation: string | null;
+  jurisdiction: string;
+  archived_at: string | null;
+  questions: number;
+  open_questions: number;
+  answered_questions: number;
+  offices: number;
+  last_used_at: string | null;
+};
+
+export type AdminUsageTotals = {
+  questions: number;
+  open_questions: number;
+  answered_questions: number;
+  offices: number;
+  notes: number;
+};
+
+/** Ausschließlich aggregierte Kennzahlen; keine Inhalte oder Bürozuordnung. */
+export type AdminUsage = {
+  window_days: number;
+  since: string;
+  totals: AdminUsageTotals;
+  acts: AdminUsageAct[];
+};
+
 export type AdminActArchiveResult = {
   id: string;
   archived_at: string | null;
