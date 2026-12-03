@@ -132,7 +132,22 @@ try {
     );
   `);
 
+  await db.exec(`
+    INSERT INTO public.knowledge_question_comments (tenant_id, question_id)
+    VALUES ('${question[0].tenant_id}', '${PURGE_QUESTION}');
+  `);
+
   await actor(alice);
+  const usageBeforePurge = (await read(
+    'SELECT public.legal_corpus_admin_act_usage($1) AS result',
+    [PURGE_ACT],
+  ))[0].result;
+  assert.equal(usageBeforePurge.tenants, 1, 'Ein Büro ist betroffen');
+  assert.equal(usageBeforePurge.questions, 1, 'Eine Frage ist betroffen');
+  const questionBeforePurge = (await read(
+    'SELECT revision, metadata_revision FROM public.knowledge_questions WHERE id = $1',
+    [PURGE_QUESTION],
+  ))[0];
   const purged = (await read(
     'SELECT public.legal_corpus_admin_act_purge($1,$2,true) AS result',
     [PURGE_ACT, 1],
@@ -147,17 +162,28 @@ try {
     [],
     'Wissensbezug ist nach dem Purge entfernt',
   );
+  const questionAfterPurge = (await read(
+    'SELECT revision, metadata_revision, metadata_event FROM public.knowledge_questions WHERE id = $1',
+    [PURGE_QUESTION],
+  ))[0];
+  assert.equal(questionAfterPurge.revision, questionBeforePurge.revision + 1);
+  assert.equal(questionAfterPurge.metadata_revision, questionBeforePurge.metadata_revision + 1);
+  assert.equal(questionAfterPurge.metadata_event, 'law_link_removed');
   assert.equal(
     (await read('SELECT count(*)::integer AS count FROM public.knowledge_questions WHERE id = $1', [PURGE_QUESTION]))[0].count,
     1,
     'Wissensfrage bleibt nach dem Purge erhalten',
   );
   assert.equal(
+    (await read('SELECT count(*)::integer AS count FROM public.knowledge_question_comments WHERE question_id = $1', [PURGE_QUESTION]))[0].count,
+    1,
+    'Anmerkungen bleiben nach dem Purge erhalten',
+  );
+  assert.equal(
     (await read("SELECT count(*)::integer AS count FROM public.law_proceedings WHERE vorgangs_id = 'V-MIGRATION-1'"))[0].count,
     1,
     'Vorgang eines anderen Rechtsakts bleibt beim Purge erhalten',
   );
-
   console.log(
     'Datenumzug und Purge bestanden: lokale Bezüge werden auf den zentralen Rechtsakt umgehängt, Duplikate zusammengeführt, private Bezüge entfernt, Fragen bleiben erhalten, Pins dedupliziert, Vorgänge ohne künstliche Verlaufsereignisse übernommen, laws samt RPCs entfernt und beim Purge nur die Bezüge gelöst.',
   );

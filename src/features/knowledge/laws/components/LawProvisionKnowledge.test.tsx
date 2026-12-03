@@ -46,7 +46,6 @@ const item = (
     links: [
       {
         id: "link-1",
-        law_id: "law-1",
         question_id: "knowledge-1",
         provision_reference: null,
         legal_as_of: null,

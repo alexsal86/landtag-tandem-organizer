@@ -160,14 +160,54 @@ ALTER TABLE public.law_proceedings
 
 -- Zwei lokale Gesetze können auf denselben zentralen Rechtsakt zeigen. Ihre
 -- identischen Vorgangszuordnungen werden auf die ältere Zeile zusammengeführt.
-DELETE FROM public.law_proceedings AS duplicate
-USING public.law_proceedings AS keep
-WHERE duplicate.tenant_id = keep.tenant_id
-  AND duplicate.legal_act_id = keep.legal_act_id
-  AND duplicate.legislature = keep.legislature
-  AND duplicate.vorgangs_id = keep.vorgangs_id
-  AND duplicate.relation_type = keep.relation_type
-  AND (duplicate.created_at, duplicate.id) > (keep.created_at, keep.id);
+-- Anmerkungen, Normangaben und die append-only-Historie der neueren Zeile
+-- dürfen dabei nicht durch den Fremdschlüssel-Cascade verloren gehen.
+DO $$
+DECLARE
+  duplicate public.law_proceedings;
+  keeper uuid;
+BEGIN
+  FOR duplicate IN
+    SELECT * FROM public.law_proceedings AS candidate
+    WHERE EXISTS (
+      SELECT 1 FROM public.law_proceedings AS older
+      WHERE older.tenant_id = candidate.tenant_id
+        AND older.legal_act_id = candidate.legal_act_id
+        AND older.legislature = candidate.legislature
+        AND older.vorgangs_id = candidate.vorgangs_id
+        AND older.relation_type = candidate.relation_type
+        AND (older.created_at, older.id) < (candidate.created_at, candidate.id)
+    )
+  LOOP
+    SELECT older.id INTO keeper
+    FROM public.law_proceedings AS older
+    WHERE older.tenant_id = duplicate.tenant_id
+      AND older.legal_act_id = duplicate.legal_act_id
+      AND older.legislature = duplicate.legislature
+      AND older.vorgangs_id = duplicate.vorgangs_id
+      AND older.relation_type = duplicate.relation_type
+      AND (older.created_at, older.id) < (duplicate.created_at, duplicate.id)
+    ORDER BY older.created_at, older.id
+    LIMIT 1;
+
+    UPDATE public.law_proceeding_events
+    SET link_id = keeper
+    WHERE link_id = duplicate.id;
+
+    UPDATE public.law_proceedings AS keep
+    SET note = coalesce(keep.note, duplicate.note),
+        provision_reference = coalesce(keep.provision_reference, duplicate.provision_reference),
+        revision = greatest(keep.revision, duplicate.revision),
+        updated_at = greatest(keep.updated_at, duplicate.updated_at),
+        updated_by = CASE
+          WHEN duplicate.updated_at > keep.updated_at THEN duplicate.updated_by
+          ELSE keep.updated_by
+        END
+    WHERE keep.id = keeper;
+
+    DELETE FROM public.law_proceedings WHERE id = duplicate.id;
+  END LOOP;
+END $$;
 
 ALTER TABLE public.law_proceedings
   ADD CONSTRAINT law_proceedings_identity_key
@@ -2325,6 +2365,7 @@ RETURNS jsonb
     AS $$
 DECLARE
   v_links integer := 0;
+  v_tenants integer := 0;
   v_questions integer := 0;
   v_comments integer := 0;
   v_proceedings integer := 0;
@@ -2337,8 +2378,10 @@ BEGIN
     RAISE EXCEPTION 'Die Rechtsvorschrift existiert nicht.' USING ERRCODE = '23503';
   END IF;
 
-  SELECT count(DISTINCT l.id)::integer, count(DISTINCT l.question_id)::integer
-  INTO v_links, v_questions
+  SELECT count(DISTINCT l.id)::integer,
+         count(DISTINCT l.tenant_id)::integer,
+         count(DISTINCT l.question_id)::integer
+  INTO v_links, v_tenants, v_questions
   FROM public.knowledge_law_links l
   WHERE l.legal_act_id = p_act;
 
@@ -2354,7 +2397,7 @@ BEGIN
 
   RETURN jsonb_build_object(
     'links', v_links,
-    'tenants', v_questions,
+    'tenants', v_tenants,
     'questions', v_questions,
     'comments', v_comments,
     'proceedings', v_proceedings
@@ -2433,7 +2476,23 @@ BEGIN
   PERFORM set_config('legal.admin_purge', 'on', true);
 
   -- Fragen und Antworten der Büros bleiben erhalten; nur der Gesetzesbezug
-  -- entfällt mit dem endgültig gelöschten Text.
+  -- entfällt mit dem endgültig gelöschten Text. Die betroffenen Fragen
+  -- erhalten dieselbe Revisions- und Metadatenspur wie beim einzelnen Entfernen.
+  UPDATE public.knowledge_questions AS question
+  SET revision = question.revision + 1,
+      metadata_revision = question.metadata_revision + 1,
+      metadata_event = 'law_link_removed',
+      metadata_note = NULL,
+      updated_at = now(),
+      updated_by = auth.uid()
+  WHERE EXISTS (
+    SELECT 1 FROM public.knowledge_law_links AS link
+    WHERE link.question_id = question.id
+      AND link.tenant_id = question.tenant_id
+      AND link.legal_act_id = p_act
+      AND link.superseded_at IS NULL
+  );
+
   DELETE FROM public.knowledge_law_links WHERE legal_act_id = p_act;
   GET DIAGNOSTICS v_links_released = ROW_COUNT;
 

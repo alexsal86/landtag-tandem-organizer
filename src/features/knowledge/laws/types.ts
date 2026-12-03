@@ -53,7 +53,6 @@ export type LegalActSummary = Pick<
  */
 export interface Law {
   id: string;
-  tenant_id: string;
   title: string;
   short_title: string;
   official_abbreviation: string | null;
@@ -61,8 +60,7 @@ export interface Law {
   official_url: string | null;
   official_reference: string | null;
   description: string;
-  archived_at: null;
-  legal_act_id: string;
+  catalog_kind: "central";
   revision: number;
   created_at: string;
   updated_at: string;

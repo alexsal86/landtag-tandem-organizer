@@ -56,11 +56,10 @@ vi.mock("../hooks", () => ({
 import { LawKnowledgeAssignDialog } from "./LawKnowledgeAssignDialog";
 
 const law = {
-  id: "law-1",
+  id: "act-1",
   title: "Schulgesetz Baden-Württemberg",
   short_title: "SchulG BW",
   archived_at: null,
-  legal_act_id: "act-1",
 } as Law;
 
 function candidate(id: string, title: string): KnowledgeSummary {

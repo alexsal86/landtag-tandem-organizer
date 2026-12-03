@@ -228,10 +228,7 @@ it("bietet Wissensfragen, Zuordnung und Chronik am zentralen Rechtsakt", () => {
   fireEvent.click(
     screen.getByRole("button", { name: "Bestehendes Wissen zuordnen" }),
   );
-  expect(state.assignedAct).toMatchObject({
-    id: "legal-act-1",
-    legal_act_id: "legal-act-1",
-  });
+  expect(state.assignedAct).toMatchObject({ id: "legal-act-1" });
 });
 
 it("wechselt über den URL-State zwischen Fachwissen, Gesetzestext, Vorgängen und Chronik", () => {

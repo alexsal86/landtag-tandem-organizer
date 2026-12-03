@@ -618,7 +618,6 @@ it("trennt sichtbares Fachwissen nach ausgewählter, anderer und fassungsloser N
       links: [
         {
           id: "link-selected",
-          law_id: "law-1",
           provision_reference: null,
           legal_as_of: null,
           legal_provision_id: "prov-1",
@@ -642,7 +641,6 @@ it("trennt sichtbares Fachwissen nach ausgewählter, anderer und fassungsloser N
       links: [
         {
           id: "link-other",
-          law_id: "law-1",
           provision_reference: null,
           legal_as_of: null,
           legal_provision_id: "prov-1",
@@ -666,7 +664,6 @@ it("trennt sichtbares Fachwissen nach ausgewählter, anderer und fassungsloser N
       links: [
         {
           id: "link-no-version",
-          law_id: "law-1",
           provision_reference: null,
           legal_as_of: null,
           legal_provision_id: "prov-1",

@@ -71,7 +71,6 @@ const law = {
 const item = {
   id: "link-1",
   tenant_id: "office-1",
-  law_id: "law-1",
   legislature: 18,
   vorgangs_id: "V-1",
   relation_type: "antrag",

@@ -115,7 +115,7 @@ export function CentralLawDetail({
     <section className={styles.detail} aria-label="Zentrales Gesetz">
       <Link
         className={styles.back}
-        to="/wissen?ansicht=gesetze&gesetzansicht=central"
+        to="/wissen?ansicht=gesetze"
       >
         <ArrowLeft aria-hidden="true" className="h-4 w-4" />
         Zurück zu den zentralen Gesetzen
@@ -277,7 +277,6 @@ export function CentralLawDetail({
             onParamsChange={setParams}
             canWrite={canWrite}
             knowledgeEnabled
-            knowledgeScope="legal_act"
           />
         </div>
       )}
@@ -326,8 +325,6 @@ export function CentralLawDetail({
             id: act.id,
             title: act.title,
             short_title: abbreviation,
-            legal_act_id: act.id,
-            archived_at: null,
           }}
           legalActId={act.id}
           onClose={() => setAssigning(false)}

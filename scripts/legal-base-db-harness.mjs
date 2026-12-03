@@ -477,6 +477,7 @@ export const rejectsWith = async (promise, code, label) => {
         '${officeA}', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 17,
         'V-MIGRATION-1', 'gesetzentwurf', '${alice}', '${alice}'
       );
+
     `);
   }
 

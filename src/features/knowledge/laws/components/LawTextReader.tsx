@@ -85,7 +85,6 @@ interface LawTextReaderProps {
   params: URLSearchParams;
   onParamsChange: (params: URLSearchParams) => void;
   knowledgeEnabled?: boolean;
-  knowledgeScope?: "law" | "legal_act";
 }
 
 function treeContainsKey(node: LawTextTreeNode, key: string): boolean {
@@ -343,7 +342,6 @@ export function LawTextReader({
   lawTitle,
   lawShortTitle = "",
   canWrite = false,
-  knowledgeScope = "law",
   legalActId,
   legalAct,
   officialUrl,
@@ -1409,17 +1407,13 @@ export function LawTextReader({
             id: lawId,
             title: lawTitle || act.title,
             short_title: lawShortTitle || legalAct?.short_title || "",
-            legal_act_id: legalActId,
-            archived_at: null,
           }}
           initialProvisionId={actionContext.provisionId}
           initialProvisionVersionId={actionContext.provisionVersionId}
           initialLegalAsOf={actionContext.legalAsOf}
           initialProvisionLabel={actionContext.provisionLabel}
           initialVersionLabel={actionContext.versionLabel}
-          legalActId={
-            knowledgeScope === "legal_act" ? (legalActId ?? undefined) : undefined
-          }
+          legalActId={legalActId ?? undefined}
           onClose={() => setAssigning(false)}
           onAssigned={(result: KnowledgeLawAssignResult) => {
             setAssigning(false);
