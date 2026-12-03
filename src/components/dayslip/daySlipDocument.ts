@@ -159,9 +159,15 @@ export function normalizeDaySlipDay(value: unknown): DaySlipDayData | null {
       .map(([id, count]) => [id, Number(count)]))
     : undefined;
 
+  // Eine dauerhafte Antwort auf „Noch aktuell?“ zählt nur als gültiger Zeitstempel;
+  // ein beschädigter Wert darf die Frage nicht stillschweigend unterdrücken.
+  const agePromptAnsweredAt = typeof raw.agePromptAnsweredAt === "string"
+    && Number.isFinite(Date.parse(raw.agePromptAnsweredAt)) ? raw.agePromptAnsweredAt : undefined;
+
   const { struckLines: _legacyStruckLines, ...rest } = raw;
   return {
     ...rest,
+    agePromptAnsweredAt,
     html: html2,
     plainText: plainTextFromHtml(html2),
     nodes: nodes ?? undefined,

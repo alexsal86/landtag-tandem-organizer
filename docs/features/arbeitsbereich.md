@@ -489,7 +489,7 @@ Keine Prüfungen deklariert.
 18. Löschen mit Rückgängig
 19. Abhaken und Tagesabschluss lassen sich zurücknehmen
 20. Offline: wartende Tage, Versuchsgrenze, Wochenrückblick, Zeilenverlauf und Wiedervorlage-Grund
-21. Alte Punkte: dritte Mitnahme, Alterszeichen, „Noch aktuell?“, Rückgängig und Zusammenführung
+21. Alte Punkte: Alter aus Vortagen abgeleitet, dritte Mitnahme, Alterszeichen, dauerhafte Antwort „Noch aktuell?“, Rückgängig und Zusammenführung
 22. Getippte Kürzel ohne Automatik
 23. Outliner: Alt+↑/↓ verschiebt Zeilen mit Unterpunkten, Tab rückt Unterpunkte ein, Shift+Tab aus
 24. Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn

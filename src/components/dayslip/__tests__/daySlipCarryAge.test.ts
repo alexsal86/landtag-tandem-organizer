@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { carryLines, removeLineFromDay, restoreLineToDay } from "../daySlipState";
 import { mergeDaySlipsWithBase } from "../daySlipMerge";
-import { STALE_CARRY_THRESHOLD, carriedTimes, isStaleCarry, staleCarryLines } from "../daySlipCarryAge";
+import { STALE_CARRY_THRESHOLD, carryAgesForDay, carriedTimes, isStaleCarry, staleCarryAgeLines, staleCarryLines } from "../daySlipCarryAge";
 import { normalizeDaySlipDay } from "../daySlipDocument";
 import { extractLinesFromHtml, toParagraphHtml, type DaySlipStore } from "../dayslipTypes";
 
@@ -43,6 +43,46 @@ describe("Alte mitgenommene Punkte", () => {
     const done = { ...store[dayKey], struckLineIds: [lineId] };
     expect(staleCarryLines(done)).toEqual([]);
     expect(isStaleCarry(done, lineId)).toBe(true);
+  });
+
+  it("leitet das Alter beim Öffnen aus demselben Text der Vortage ab", () => {
+    const text = "Antwort an Frau Muster";
+    const store: DaySlipStore = {
+      "2026-12-01": { html: toParagraphHtml({ id: "d1", text }), plainText: text },
+      "2026-12-02": { html: toParagraphHtml({ id: "d2", text }), plainText: text },
+      "2026-12-03": { html: toParagraphHtml({ id: "d3", text }), plainText: text },
+      "2026-12-04": { html: toParagraphHtml({ id: "d4", text }), plainText: text },
+    };
+    const ages = carryAgesForDay(store, "2026-12-04");
+    expect(ages.d4).toMatchObject({ count: 3, derived: true, sinceDayKey: "2026-12-01", evidence: "text" });
+    expect(staleCarryAgeLines(store["2026-12-04"], ages)).toMatchObject([
+      { id: "d4", text, count: 3, derived: true, sinceDayKey: "2026-12-01" },
+    ]);
+  });
+
+  it("bestätigt die Ableitung über die carriedTo-Kette", () => {
+    const text = "Antwort an Frau Muster";
+    const store: DaySlipStore = {
+      "2026-12-01": { html: toParagraphHtml({ id: "d1", text }), plainText: text, carriedTo: { d1: "2026-12-02" } },
+      "2026-12-02": { html: toParagraphHtml({ id: "d2", text }), plainText: text, carriedTo: { d2: "2026-12-03" } },
+      "2026-12-03": { html: toParagraphHtml({ id: "d3", text }), plainText: text },
+      "2026-12-04": { html: toParagraphHtml({ id: "d4", text }), plainText: text },
+    };
+    const ages = carryAgesForDay(store, "2026-12-04");
+    expect(ages.d4).toMatchObject({ count: 3, derived: true, sinceDayKey: "2026-12-01", evidence: "carriedTo" });
+  });
+
+  it("leitet die Herkunft auch bei geändertem Text über carriedTo ab", () => {
+    const oldText = "Antwort an Frau Muster";
+    const text = "Antwort an Frau Muster (aktualisiert)";
+    const store: DaySlipStore = {
+      "2026-12-01": { html: toParagraphHtml({ id: "d1", text: oldText }), plainText: oldText, carriedTo: { d1: "2026-12-02" } },
+      "2026-12-02": { html: toParagraphHtml({ id: "d2", text }), plainText: text },
+      "2026-12-03": { html: toParagraphHtml({ id: "d3", text }), plainText: text },
+      "2026-12-04": { html: toParagraphHtml({ id: "d4", text }), plainText: text },
+    };
+    const ages = carryAgesForDay(store, "2026-12-04");
+    expect(ages.d4).toMatchObject({ count: 3, derived: true, sinceDayKey: "2026-12-01", evidence: "carriedTo" });
   });
 
   it("behält das Alter bei Löschen mit Rückgängig", () => {

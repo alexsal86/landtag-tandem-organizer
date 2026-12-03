@@ -557,6 +557,27 @@ describe("Tageszettel lifecycle", () => {
     act(() => db.emit("quick_notes", { id: "n1", tenant_id: "tenant", is_archived: true }));
     expect(result.current.struckLineIds).toContain("line-1");
   });
+  it("merkt „Ja, bleibt“ dauerhaft am Tag und nimmt die Antwort mit Rückgängig zurück", async () => {
+    db.tables.set("day_slips", [{ user_id: "user-a", tenant_id: "tenant", day_key: today(), data: day() }]);
+    const first = await openStore();
+    act(() => { first.result.current.acknowledgeAgePrompt(); });
+    expect(first.result.current.todayData.agePromptAnsweredAt).toEqual(expect.any(String));
+    await act(async () => { expect(await first.result.current.flush()).toBe(true); });
+    expect(db.tables.get("day_slips")![0].data).toMatchObject({ agePromptAnsweredAt: expect.any(String) });
+
+    // Nach dem Neuladen fragt „Noch aktuell?“ nicht erneut.
+    first.unmount();
+    const second = await openStore();
+    expect(second.result.current.todayData.agePromptAnsweredAt).toEqual(expect.any(String));
+
+    // Rückgängig nimmt die Antwort dauerhaft zurück; erst dann fragt der Tag wieder.
+    act(() => { second.result.current.clearAgePromptAnswer(); });
+    await act(async () => { expect(await second.result.current.flush()).toBe(true); });
+    expect(db.tables.get("day_slips")![0].data.agePromptAnsweredAt).toBeUndefined();
+    second.unmount();
+    const third = await openStore();
+    expect(third.result.current.todayData.agePromptAnsweredAt).toBeUndefined();
+  });
   it("hält den Tag auch dann abgeschlossen, wenn der Server ihn noch nicht bestätigt hat", async () => {
     db.tables.set("day_slips", [{ user_id: "user-a", tenant_id: "tenant", day_key: today(), data: { ...day(), struckLineIds: ["line-1"] } }]);
     const { result } = await openStore();

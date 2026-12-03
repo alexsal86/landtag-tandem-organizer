@@ -1,0 +1,36 @@
+import "@testing-library/jest-dom/vitest";
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { DaySlipList } from "../DaySlipList";
+import { getDaySlipList } from "../daySlipListModel";
+import { toParagraphHtml } from "../dayslipTypes";
+
+describe("Tageszettel-Liste", () => {
+  it("nennt beim Öffnen das aus Vortagen abgeleitete Alterszeichen samt Herkunft", () => {
+    const text = "Alte Anfrage ohne Zähler";
+    const entries = getDaySlipList(
+      [{ id: "old-4", text }],
+      { "old-4": { type: "task", id: "task-1" } },
+      new Set(["old-4"]),
+      new Set(),
+    );
+    render(<DaySlipList
+      entries={entries}
+      html={toParagraphHtml({ id: "old-4", text })}
+      filter="all"
+      grouped={false}
+      readOnly={false}
+      carryAges={{ "old-4": { count: 3, derived: true, sinceDayKey: "2026-11-30" } }}
+      onOpenLine={vi.fn()}
+      onToggleDone={vi.fn()}
+      onOpenSource={vi.fn()}
+    />);
+
+    const marker = document.querySelector('[data-derived="true"]');
+    expect(marker).toHaveAttribute("title", expect.stringContaining("aus Vortagen abgeleitet"));
+    expect(marker).toHaveTextContent(/3×/);
+    // Quellpfeil und Alterszeichen stehen in derselben Zeile nebeneinander.
+    const row = marker?.closest("li");
+    expect(row).toContainElement(screen.getByRole("button", { name: `Vorschau: ${text}` }));
+  });
+});

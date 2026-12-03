@@ -4,7 +4,8 @@ import { cn } from "@/lib/utils";
 import { DAY_SLIP_FILTERS, DAY_SLIP_GROUPS, matchesDaySlipFilter, type DaySlipFilter, type DaySlipListEntry } from "./daySlipListModel";
 import type { DaySlipPreviewTarget } from "./DaySlipSourcePreview";
 import { DaySlipPages } from "./DaySlipPages";
-import { STALE_CARRY_THRESHOLD } from "./daySlipCarryAge";
+import { STALE_CARRY_THRESHOLD, type CarryAge } from "./daySlipCarryAge";
+import { formatDate } from "./dayslipTypes";
 
 export function DaySlipListToolbar({ entries, filter, grouped, onFilter, onToggle, onAdd }: {
   entries: DaySlipListEntry[];
@@ -74,7 +75,7 @@ export function DaySlipList({ entries, html, filter, grouped, readOnly, carryAge
   html: string;
   readOnly: boolean;
   /** Übernahme-Zähler je Zeile; ab der dritten Mitnahme erscheint das Alterszeichen. */
-  carryAges?: Record<string, number>;
+  carryAges?: Record<string, CarryAge>;
   onOpenLine: (id: string) => void;
   onToggleDone: (id: string) => void;
   onOpenSource: (target: DaySlipPreviewTarget) => void;
@@ -89,7 +90,11 @@ export function DaySlipList({ entries, html, filter, grouped, readOnly, carryAge
   const renderEntries = (items: DaySlipListEntry[]) => (
     <ul>
       {items.map(({ id, text, done, priority, source }) => {
-        const carried = carryAges?.[id] ?? 0;
+        const carryAge = carryAges?.[id];
+        const carried = carryAge?.count ?? 0;
+        const derivedNote = carryAge?.derived && carryAge.sinceDayKey
+          ? ` · aus Vortagen abgeleitet (seit ${formatDate(carryAge.sinceDayKey)})`
+          : "";
         return (
         <li key={id} data-done={done} data-priority={priority} className="day-slip-item relative mb-1.5 flex items-start gap-1 pl-6">
           {!readOnly && <button type="button" aria-label={`${done ? "Erneut öffnen" : "Abhaken"}: ${text}`} className="absolute left-1 top-1/2 grid size-4 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:bg-muted" onClick={() => onToggleDone(id)}>
@@ -99,8 +104,9 @@ export function DaySlipList({ entries, html, filter, grouped, readOnly, carryAge
           {carried >= STALE_CARRY_THRESHOLD && (
             <span
               className="mt-0.5 inline-flex shrink-0 items-center gap-0.5 rounded border border-border/60 px-1 py-0.5 text-[10px] text-muted-foreground"
-              title={`${carried}× mitgenommen – noch aktuell?`}
-              aria-label={`${carried}-mal mitgenommen – noch aktuell?`}
+              data-derived={carryAge?.derived ? "true" : undefined}
+              title={`${carried}× mitgenommen${derivedNote} – noch aktuell?`}
+              aria-label={`${carried}-mal mitgenommen${derivedNote} – noch aktuell?`}
             >
               <RotateCcw className="size-2.5" aria-hidden="true" />{carried}×
             </span>

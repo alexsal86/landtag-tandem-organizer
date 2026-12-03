@@ -513,6 +513,7 @@ function mergeWithBase(
     carryCount,
     deadlineLineMap,
     dayMood: pick(base?.dayMood, local.dayMood, remote.dayMood),
+    agePromptAnsweredAt: pick(base?.agePromptAnsweredAt, local.agePromptAnsweredAt, remote.agePromptAnsweredAt),
     completedAt: pick(base?.completedAt, local.completedAt, remote.completedAt),
     dayTemplateInjected: pickFlag(base?.dayTemplateInjected, local.dayTemplateInjected, remote.dayTemplateInjected),
     weekPlanInjected: pickFlag(base?.weekPlanInjected, local.weekPlanInjected, remote.weekPlanInjected),

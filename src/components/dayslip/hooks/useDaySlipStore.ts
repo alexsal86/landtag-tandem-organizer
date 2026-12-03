@@ -593,6 +593,12 @@ export function useDaySlipStore(userId: string, tenantId: string, options?: DayS
   }, [ready, userId, tenantId, todayKey, storeRef, setLineDone, reconcileLinks]);
 
   const setMood = useCallback((dayMood: 1 | 2 | 3 | 4 | 5) => changeDay(day => ({ ...day, dayMood })), [changeDay]);
+  /** Merkt „Ja, bleibt“ dauerhaft am Tag; `false` nimmt die Antwort für Rückgängig zurück. */
+  const setAgePromptAnswer = useCallback((answered: boolean, key = todayKey) => changeDay(
+    day => ({ ...day, agePromptAnsweredAt: answered ? new Date().toISOString() : undefined }), false, key,
+  ), [changeDay, todayKey]);
+  const acknowledgeAgePrompt = useCallback(() => setAgePromptAnswer(true), [setAgePromptAnswer]);
+  const clearAgePromptAnswer = useCallback(() => setAgePromptAnswer(false), [setAgePromptAnswer]);
   const editorConfig = useMemo(() => ({
     namespace: "DaySlipEditor",
     theme: {
@@ -608,7 +614,7 @@ export function useDaySlipStore(userId: string, tenantId: string, options?: DayS
     ...persistence, todayKey, todayData, resolveMode, setResolveMode, isProcessing,
     recurringItems: settings.recurringItems, setRecurringItems, dayTemplates: settings.dayTemplates, setDayTemplates,
     weekdayTemplates: settings.weekdayTemplates, setWeekdayTemplates,
-    weekPlan: settings.weekPlan, setWeekPlan, setMood,
+    weekPlan: settings.weekPlan, setWeekPlan, setMood, acknowledgeAgePrompt, clearAgePromptAnswer,
     editorRef, editorReadyVersion, editorReloadToken, editorConfig,
     allLineEntries, struckLineIds, resolvedItems, resolvedByLineId, openLines, unresolvedCount: openLines.length, triageEntries, archiveDays,
     carryEntries, carryOver, moveLineToDay, attachToAppointment, toggleStrike, appendLinesToToday, insertStructuredLines, deleteLine, restoreLine, toggleResolveLine, updateTaskOptions,
