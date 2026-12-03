@@ -64,6 +64,26 @@ describe("Tageszettel-Zusammenführung", () => {
     expect(merged.nodes).toBeUndefined();
   });
 
+  it("behält die dauerhafte Antwort auf „Noch aktuell?“ beim Zusammenführen", () => {
+    const html = toParagraphHtml({ id: "a", text: "A" });
+    const base = day(html);
+    const local = day(html, { agePromptAnsweredAt: "2026-12-03T10:00:00.000Z" });
+    const remote = day(html);
+
+    expect(mergeDaySlipsWithBase(base, local, remote).day.agePromptAnsweredAt).toBe("2026-12-03T10:00:00.000Z");
+    // Auch wenn die Antwort nur vom anderen Gerät kommt.
+    expect(mergeDaySlipsWithBase(base, remote, local).day.agePromptAnsweredAt).toBe("2026-12-03T10:00:00.000Z");
+  });
+
+  it("lässt eine ausdrücklich zurückgenommene Antwort nicht aus dem anderen Stand wieder aufleben", () => {
+    const html = toParagraphHtml({ id: "a", text: "A" });
+    const base = day(html, { agePromptAnsweredAt: "2026-12-03T10:00:00.000Z" });
+    const undone = day(html);
+    const remote = day(html, { agePromptAnsweredAt: "2026-12-03T10:00:00.000Z" });
+
+    expect(mergeDaySlipsWithBase(base, undone, remote).day.agePromptAnsweredAt).toBeUndefined();
+  });
+
   it("übernimmt einen lokal gesetzten Haken, auch wenn das andere Gerät die Zeile unverändert schrieb", () => {
     const local = day(`<p data-line-id="a" data-done="true">A</p>`);
     const remote = day(toParagraphHtml({ id: "a", text: "A" }));
