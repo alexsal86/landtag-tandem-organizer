@@ -648,7 +648,7 @@ describe("Tageszettel lifecycle", () => {
     // Wochentag-Vorlage schon da, bevor der Ausschuss-Termin sie verdrängen kann.
     await waitFor(() => expect(hook.result.current.todayData.dayTemplateInjected).toBeUndefined());
     expect(hook.result.current.todayData.html).toBe("");
-    hook.rerender({ types: ["meeting Jour fixe", "Ausschuss Verkehr"] });
+    hook.rerender({ types: ["meeting", "Ausschuss"] });
     await waitFor(() => expect(hook.result.current.todayData.dayTemplateInjected).toBe(true));
     expect(extractLinesFromHtml(hook.result.current.todayData.html).length).toBeGreaterThan(0);
   });

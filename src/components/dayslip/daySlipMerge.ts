@@ -463,6 +463,23 @@ function mergeWithBase(
   const resolved = mergeResolved(base, local, remote, keepId);
   const lineTimestamps = mergeTimestamps(base, local, remote, keepId, done);
   const carriedTo = mergeRecord(base?.carriedTo, local.carriedTo, remote.carriedTo, keepId);
+  // Das Alter einer Zeile gehört zum Inhalt: Eine Zusammenführung darf es weder
+  // verlieren noch zurücksetzen. Deshalb gilt je Zeile der höchste bekannte Zähler,
+  // auch wenn eine ältere Fassung ihn nicht mitschickt.
+  const carryCount = (() => {
+    const merged: Record<string, number> = {};
+    const ids = new Set([
+      ...Object.keys(base?.carryCount ?? {}),
+      ...Object.keys(local.carryCount ?? {}),
+      ...Object.keys(remote.carryCount ?? {}),
+    ]);
+    for (const id of ids) {
+      if (!keepId(id)) continue;
+      const value = Math.max(base?.carryCount?.[id] ?? 0, local.carryCount?.[id] ?? 0, remote.carryCount?.[id] ?? 0);
+      if (value > 0) merged[id] = value;
+    }
+    return Object.keys(merged).length ? merged : undefined;
+  })();
   const deadlineLineMap = mergeRecord(base?.deadlineLineMap, local.deadlineLineMap, remote.deadlineLineMap, keepId);
   const sources = Object.keys(mergedSources).length
     ? Object.fromEntries(Object.entries(mergedSources).filter(([id]) => keepId(id)))
@@ -493,6 +510,7 @@ function mergeWithBase(
     struckLines: undefined,
     linkSyncedDone: autoDone.length ? autoDone : undefined,
     carriedTo,
+    carryCount,
     deadlineLineMap,
     dayMood: pick(base?.dayMood, local.dayMood, remote.dayMood),
     completedAt: pick(base?.completedAt, local.completedAt, remote.completedAt),

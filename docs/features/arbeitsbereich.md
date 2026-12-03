@@ -64,7 +64,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `appointment-briefing-lifecycle` | Briefing-Lifecycle (vergeben → Aufgabe → vorlegen → freigeben) | 3 | 23 | — |
 | `case-item-lifecycle` | Vorgangs-Lifecycle (Am Zug → Schritt → Wiedervorlage → Entscheidung → Tageszettel → Abschluss) | 10 | 9 | — |
 | `daily-briefing-lifecycle` | Tages-Briefings (Vortag-Regel) | 1 | 0 | — |
-| `day-slip-lifecycle` | Tageszettel-Lifecycle (Links → Neuladen → Übernahme auf Folgetag) | 3 | 25 | — |
+| `day-slip-lifecycle` | Tageszettel-Lifecycle (Links → Neuladen → Übernahme auf Folgetag) | 3 | 26 | — |
 | `decision-lifecycle` | Entscheidungs-Lifecycle (active → open → archived) | 17 | 23 | — |
 | `event-planning-lifecycle` | Event-Planung (komplett: Termine, Speaker, Checkliste, Timeline) | 6 | 0 | — |
 | `letter-lifecycle` | Brief-Lifecycle (Entwurf → Prüfung → Freigabe → Archiv und Folgeaufgabe) | 6 | 5 | — |
@@ -194,7 +194,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `day-slip-lifecycle` | `merge-three-way` | Dreiseitige Zusammenführung: Löschung, Formatierung, Reihenfolge, Wiedereröffnung und Metadaten | logic | — |
 | `day-slip-lifecycle` | `template-flag-persisted` | Vorlagenentscheidung bleibt nach Speichern und Neuladen erhalten | db | — |
 | `day-slip-lifecycle` | `link-state-reconcile` | Verknüpfte Zeilen folgen Erledigung, Wiedereröffnung, Frist und Löschung | logic | — |
-| `day-slip-lifecycle` | `template-from-appointment` | Ausschuss-Termin im Kalender wählt die Ausschuss-Vorlage | logic | — |
+| `day-slip-lifecycle` | `template-from-appointment` | Ausschuss-Vorlage zählt nur die Terminkategorie, nie den Titel | logic | — |
 | `day-slip-lifecycle` | `start-injection-once` | Vorlage, Wochenplan und Routinen entscheiden einmal pro Tag | logic | — |
 | `day-slip-lifecycle` | `week-plan-manual-adoption` | Fehlende Wochenplan-Zeilen bleiben sichtbar und lassen sich nachtragen | logic | — |
 | `day-slip-lifecycle` | `navigation-rules` | Frühere Tage lesbar, Zukunft gesperrt | logic | — |
@@ -209,6 +209,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `day-slip-lifecycle` | `delete-undo` | Löschen mit Rückgängig erhält Reihenfolge und Verknüpfung | logic | — |
 | `day-slip-lifecycle` | `undo-after-actions` | Abhaken, Löschen und Abschließen lassen sich zurücknehmen | logic | — |
 | `day-slip-lifecycle` | `sync-transparency` | Sync-Zustand, Wochenrückblick und Zeilenverlauf sagen die Wahrheit | logic | — |
+| `day-slip-lifecycle` | `carry-age` | Dreimal mitgenommene Zeilen tragen ein Alterszeichen und fragen „Noch aktuell?“ | logic | — |
 | `day-slip-lifecycle` | `line-shortcuts` | Getippte Kürzel werden erkannt und aufgelöst | logic | — |
 | `day-slip-lifecycle` | `outline-rules` | Alt+↑/↓ verschiebt Zeilen, Tab rückt Unterpunkte ein | logic | — |
 | `day-slip-lifecycle` | `archive-status` | Archiv trennt erledigt von zugewiesen und bleibt durchsuchbar | logic | — |
@@ -477,7 +478,7 @@ Keine Prüfungen deklariert.
 7. Keine doppelte Übernahme
 8. Abschluss der verknüpften Originalaufgabe
 9. Wochentag-Vorlage, Wochenplan und Routinen entscheiden einmal pro Tag; nur leere Zettel erhalten Vorlage und Plan
-10. Ausschuss-Termin im Kalender wählt die Ausschuss-Vorlage statt der Wochentag-Vorlage
+10. Ausschuss-Vorlage aus den heutigen Terminarten (Kategorie, auch wiederkehrend)
 11. Archivierte Vorlagenentscheidung übersteht Speichern und Neuladen
 12. Export trifft dasselbe Ziel ohne Dublette (Aufgabe und Notiz)
 13. Schreiben in einen fremden Zettel wird verweigert, fremde Zettel bleiben unlesbar
@@ -488,11 +489,12 @@ Keine Prüfungen deklariert.
 18. Löschen mit Rückgängig
 19. Abhaken und Tagesabschluss lassen sich zurücknehmen
 20. Offline: wartende Tage, Versuchsgrenze, Wochenrückblick, Zeilenverlauf und Wiedervorlage-Grund
-21. Getippte Kürzel ohne Automatik
-22. Outliner: Alt+↑/↓ verschiebt Zeilen mit Unterpunkten, Tab rückt Unterpunkte ein, Shift+Tab aus
-23. Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn
-24. Volltextsuche über alle Tage mit Datums-, Status- und Entitätsfiltern und Zeilensprung
-25. Tagesabschluss bündelt Fristen, Zusagen, Aufgaben, Unzugeordnetes, Wiedervorlagen und verlangt eine Bestätigung für offene Vortage
+21. Alte Punkte: dritte Mitnahme, Alterszeichen, „Noch aktuell?“, Rückgängig und Zusammenführung
+22. Getippte Kürzel ohne Automatik
+23. Outliner: Alt+↑/↓ verschiebt Zeilen mit Unterpunkten, Tab rückt Unterpunkte ein, Shift+Tab aus
+24. Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn
+25. Volltextsuche über alle Tage mit Datums-, Status- und Entitätsfiltern und Zeilensprung
+26. Tagesabschluss bündelt Fristen, Zusagen, Aufgaben, Unzugeordnetes, Wiedervorlagen und verlangt eine Bestätigung für offene Vortage
 
 ### `decision-lifecycle`
 
