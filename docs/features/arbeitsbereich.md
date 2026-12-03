@@ -64,7 +64,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `appointment-briefing-lifecycle` | Briefing-Lifecycle (vergeben → Aufgabe → vorlegen → freigeben) | 3 | 23 | — |
 | `case-item-lifecycle` | Vorgangs-Lifecycle (Am Zug → Schritt → Wiedervorlage → Entscheidung → Tageszettel → Abschluss) | 10 | 9 | — |
 | `daily-briefing-lifecycle` | Tages-Briefings (Vortag-Regel) | 1 | 0 | — |
-| `day-slip-lifecycle` | Tageszettel-Lifecycle (Links → Neuladen → Übernahme auf Folgetag) | 3 | 22 | — |
+| `day-slip-lifecycle` | Tageszettel-Lifecycle (Links → Neuladen → Übernahme auf Folgetag) | 3 | 23 | — |
 | `decision-lifecycle` | Entscheidungs-Lifecycle (active → open → archived) | 17 | 23 | — |
 | `event-planning-lifecycle` | Event-Planung (komplett: Termine, Speaker, Checkliste, Timeline) | 6 | 0 | — |
 | `letter-lifecycle` | Brief-Lifecycle (Entwurf → Prüfung → Freigabe → Archiv und Folgeaufgabe) | 6 | 5 | — |
@@ -194,6 +194,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `day-slip-lifecycle` | `merge-three-way` | Dreiseitige Zusammenführung: Löschung, Formatierung, Reihenfolge, Wiedereröffnung und Metadaten | logic | — |
 | `day-slip-lifecycle` | `template-flag-persisted` | Vorlagenentscheidung bleibt nach Speichern und Neuladen erhalten | db | — |
 | `day-slip-lifecycle` | `link-state-reconcile` | Verknüpfte Zeilen folgen Erledigung, Wiedereröffnung, Frist und Löschung | logic | — |
+| `day-slip-lifecycle` | `template-from-appointment` | Ausschuss-Termin im Kalender wählt die Ausschuss-Vorlage | logic | — |
 | `day-slip-lifecycle` | `start-injection-once` | Vorlage, Wochenplan und Routinen entscheiden einmal pro Tag | logic | — |
 | `day-slip-lifecycle` | `week-plan-manual-adoption` | Fehlende Wochenplan-Zeilen bleiben sichtbar und lassen sich nachtragen | logic | — |
 | `day-slip-lifecycle` | `navigation-rules` | Frühere Tage lesbar, Zukunft gesperrt | logic | — |
@@ -474,19 +475,20 @@ Keine Prüfungen deklariert.
 7. Keine doppelte Übernahme
 8. Abschluss der verknüpften Originalaufgabe
 9. Wochentag-Vorlage, Wochenplan und Routinen entscheiden einmal pro Tag; nur leere Zettel erhalten Vorlage und Plan
-10. Archivierte Vorlagenentscheidung übersteht Speichern und Neuladen
-11. Export trifft dasselbe Ziel ohne Dublette (Aufgabe und Notiz)
-12. Schreiben in einen fremden Zettel wird verweigert, fremde Zettel bleiben unlesbar
-13. Stimmung übersteht Speichern und Neuladen
-14. Archiv trennt abgeschlossene und offene Tage nach dem Neuladen
-15. Frühere Tage ohne Abschluss bleiben lesbar
-16. Snooze-Vorschläge ohne doppeltes Ziel
-17. Löschen mit Rückgängig
-18. Getippte Kürzel ohne Automatik
-19. Outliner: Alt+↑/↓ verschiebt Zeilen mit Unterpunkten, Tab rückt Unterpunkte ein, Shift+Tab aus
-20. Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn
-21. Volltextsuche über alle Tage mit Datums-, Status- und Entitätsfiltern und Zeilensprung
-22. Tagesabschluss bündelt Fristen, Zusagen, Aufgaben, Unzugeordnetes, Wiedervorlagen und verlangt eine Bestätigung für offene Vortage
+10. Ausschuss-Termin im Kalender wählt die Ausschuss-Vorlage statt der Wochentag-Vorlage
+11. Archivierte Vorlagenentscheidung übersteht Speichern und Neuladen
+12. Export trifft dasselbe Ziel ohne Dublette (Aufgabe und Notiz)
+13. Schreiben in einen fremden Zettel wird verweigert, fremde Zettel bleiben unlesbar
+14. Stimmung übersteht Speichern und Neuladen
+15. Archiv trennt abgeschlossene und offene Tage nach dem Neuladen
+16. Frühere Tage ohne Abschluss bleiben lesbar
+17. Snooze-Vorschläge ohne doppeltes Ziel
+18. Löschen mit Rückgängig
+19. Getippte Kürzel ohne Automatik
+20. Outliner: Alt+↑/↓ verschiebt Zeilen mit Unterpunkten, Tab rückt Unterpunkte ein, Shift+Tab aus
+21. Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn
+22. Volltextsuche über alle Tage mit Datums-, Status- und Entitätsfiltern und Zeilensprung
+23. Tagesabschluss bündelt Fristen, Zusagen, Aufgaben, Unzugeordnetes, Wiedervorlagen und verlangt eine Bestätigung für offene Vortage
 
 ### `decision-lifecycle`
 

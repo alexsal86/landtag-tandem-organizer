@@ -22,7 +22,7 @@ import { groupSearchHits, lineMatchesQuery, searchDayLines, searchLineStatus } f
 import { getDaySlipList, matchesDaySlipFilter } from "@/components/dayslip/daySlipListModel";
 import { buildDaySlipCloseOverview } from "@/components/dayslip/daySlipCloseOverview";
 import type { DaySlipDayData, DaySlipSource, DaySlipStore } from "@/components/dayslip/dayslipTypes";
-import { extractLinesFromHtml, toDayKey, toParagraphHtml, toRuleHtml } from "@/components/dayslip/dayslipTypes";
+import { DEFAULT_DAY_TEMPLATES, DEFAULT_WEEKDAY_TEMPLATES, extractLinesFromHtml, templateForDayKey, toDayKey, toParagraphHtml, toRuleHtml } from "@/components/dayslip/dayslipTypes";
 import { completeDaySlipTask } from "@/components/dayslip/daySlipTaskCompletion";
 import { readSourceFromDataset } from "@/components/lexical/DaySlipLineNode";
 import { newDemoEntityId } from "@/features/test-data/catalog";
@@ -34,7 +34,7 @@ export const daySlipLifecycleScenario: TestScenario = {
   description: "Schreibt einen Tageszettel mit verlinkten Zeilen (Notiz, Aufgabe, Vorgang, Entscheidung), lädt ihn neu, prüft Vorlagen-, Wochenplan- und Routinenentscheidung, die Übernahme auf den Folgetag und den Export ohne Dublette. Prüft zudem den Abschluss einer übernommenen Originalaufgabe.",
   touches: ["day_slips", "tasks", "quick_notes"],
   features: ["dayslip"],
-  checks: ["Speichern und erneutes Laden", "Fremder Mandant wird beim Speichern abgewiesen", "Export-Ziele und lokaler Cache sind je Mandant getrennt", "Parallele Bearbeitung wird dreiseitig über stabile Zeilen-IDs zusammengeführt (Löschung, Formatierung, Reihenfolge, Wiedereröffnung, Metadaten)", "Zustandsabgleich verknüpfter Zeilen (erledigt, wieder geöffnet, Frist, gelöscht)", "Link-Erhalt bei Übernahme", "Keine doppelte Übernahme", "Abschluss der verknüpften Originalaufgabe", "Wochentag-Vorlage, Wochenplan und Routinen entscheiden einmal pro Tag; nur leere Zettel erhalten Vorlage und Plan", "Archivierte Vorlagenentscheidung übersteht Speichern und Neuladen", "Export trifft dasselbe Ziel ohne Dublette (Aufgabe und Notiz)", "Schreiben in einen fremden Zettel wird verweigert, fremde Zettel bleiben unlesbar", "Stimmung übersteht Speichern und Neuladen", "Archiv trennt abgeschlossene und offene Tage nach dem Neuladen", "Frühere Tage ohne Abschluss bleiben lesbar", "Snooze-Vorschläge ohne doppeltes Ziel", "Löschen mit Rückgängig", "Getippte Kürzel ohne Automatik", "Outliner: Alt+↑/↓ verschiebt Zeilen mit Unterpunkten, Tab rückt Unterpunkte ein, Shift+Tab aus", "Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn", "Volltextsuche über alle Tage mit Datums-, Status- und Entitätsfiltern und Zeilensprung", "Tagesabschluss bündelt Fristen, Zusagen, Aufgaben, Unzugeordnetes, Wiedervorlagen und verlangt eine Bestätigung für offene Vortage"],
+  checks: ["Speichern und erneutes Laden", "Fremder Mandant wird beim Speichern abgewiesen", "Export-Ziele und lokaler Cache sind je Mandant getrennt", "Parallele Bearbeitung wird dreiseitig über stabile Zeilen-IDs zusammengeführt (Löschung, Formatierung, Reihenfolge, Wiedereröffnung, Metadaten)", "Zustandsabgleich verknüpfter Zeilen (erledigt, wieder geöffnet, Frist, gelöscht)", "Link-Erhalt bei Übernahme", "Keine doppelte Übernahme", "Abschluss der verknüpften Originalaufgabe", "Wochentag-Vorlage, Wochenplan und Routinen entscheiden einmal pro Tag; nur leere Zettel erhalten Vorlage und Plan", "Ausschuss-Termin im Kalender wählt die Ausschuss-Vorlage statt der Wochentag-Vorlage", "Archivierte Vorlagenentscheidung übersteht Speichern und Neuladen", "Export trifft dasselbe Ziel ohne Dublette (Aufgabe und Notiz)", "Schreiben in einen fremden Zettel wird verweigert, fremde Zettel bleiben unlesbar", "Stimmung übersteht Speichern und Neuladen", "Archiv trennt abgeschlossene und offene Tage nach dem Neuladen", "Frühere Tage ohne Abschluss bleiben lesbar", "Snooze-Vorschläge ohne doppeltes Ziel", "Löschen mit Rückgängig", "Getippte Kürzel ohne Automatik", "Outliner: Alt+↑/↓ verschiebt Zeilen mit Unterpunkten, Tab rückt Unterpunkte ein, Shift+Tab aus", "Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn", "Volltextsuche über alle Tage mit Datums-, Status- und Entitätsfiltern und Zeilensprung", "Tagesabschluss bündelt Fristen, Zusagen, Aufgaben, Unzugeordnetes, Wiedervorlagen und verlangt eine Bestätigung für offene Vortage"],
   limitations: [
     "Der Abschluss prüft die gespeicherte Originalaufgabe. Die Bedienung im Browser wird dabei nicht geprüft.",
     "Kürzel belegen die Zuordnung nur vor; erstellt wird erst mit dem Abschluss, und Mehrdeutiges bleibt Text.",
@@ -400,6 +400,31 @@ export const daySlipLifecycleScenario: TestScenario = {
         return failed.length
           ? { ok: false, message: `Zustandsabgleich weicht ab: ${failed.join(", ")}.`, details: checks }
           : { ok: true, message: "Erledigung hakt ab, Wiedereröffnung nimmt nur automatische Häkchen zurück, Löschung löst die Verknüpfung, Fristwechsel räumt nur die eigene Erinnerung, ein fremder Schritt wird gelöst.", details: checks };
+      },
+    },
+    {
+      id: "template-from-appointment", label: "Ausschuss-Termin im Kalender wählt die Ausschuss-Vorlage", kind: "logic",
+      run: async () => {
+        // Der 1. Dezember 2026 ist ein Dienstag (Plenartag-Zuordnung), der 3. ein Donnerstag.
+        const tuesday = "2026-12-01";
+        const byWeekday = templateForDayKey(tuesday, DEFAULT_DAY_TEMPLATES, DEFAULT_WEEKDAY_TEMPLATES);
+        const committee = templateForDayKey(tuesday, DEFAULT_DAY_TEMPLATES, DEFAULT_WEEKDAY_TEMPLATES, ["Ausschuss Verkehr"]);
+        const meetingOnly = templateForDayKey(tuesday, DEFAULT_DAY_TEMPLATES, DEFAULT_WEEKDAY_TEMPLATES, ["meeting Jour fixe"]);
+        const plenaryTitle = templateForDayKey(tuesday, DEFAULT_DAY_TEMPLATES, DEFAULT_WEEKDAY_TEMPLATES, ["session Plenartag mit Ausschussvorlage"]);
+        const renamed = DEFAULT_DAY_TEMPLATES.map(template => template.id === "committee-day" ? { ...template, name: "Gremientag" } : template);
+        const withoutCommittee = DEFAULT_DAY_TEMPLATES.filter(template => template.id !== "committee-day");
+        const checks = {
+          dienstagIstPlenartag: byWeekday?.id === "plenary-day",
+          ausschussGewinnt: committee?.id === "committee-day",
+          ohneAusschussBleibtWochentag: meetingOnly?.id === "plenary-day",
+          plenartagBleibtWochentag: plenaryTitle?.id === "plenary-day",
+          umbenannteVorlageWirdErkannt: templateForDayKey(tuesday, renamed, DEFAULT_WEEKDAY_TEMPLATES, ["Ausschuss"])?.id === "committee-day",
+          ohneAusschussVorlageBleibtWochentag: templateForDayKey(tuesday, withoutCommittee, DEFAULT_WEEKDAY_TEMPLATES, ["Ausschuss"])?.id === "plenary-day",
+        };
+        const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        return failed.length
+          ? { ok: false, message: `Fehler: ${failed.join(", ")}`, details: checks }
+          : { ok: true, message: "Ein Ausschuss-Termin im Kalender wählt die Ausschuss-Vorlage auch am Dienstag; Plenartage und Tage ohne Ausschuss bleiben bei der Wochentag-Zuordnung.", details: checks };
       },
     },
     {

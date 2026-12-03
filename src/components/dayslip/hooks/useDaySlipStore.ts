@@ -26,7 +26,16 @@ import { caseStepReleased } from "../daySlipWriteGuard";
 
 const errorMessage = (error: unknown) => error && typeof error === "object" && "message" in error ? String(error.message) : String(error);
 
-export function useDaySlipStore(userId: string, tenantId: string) {
+export type DaySlipStoreOptions = {
+  /**
+   * Kategorie und Titel der heutigen Kalendertermine. `undefined` heißt: der Kalender
+   * wird noch geladen, die Vorlagenentscheidung wartet darauf. Fehlt die Option ganz,
+   * entscheidet die Wochentag-Zuordnung sofort wie bisher.
+   */
+  calendarAppointmentTypes?: string[];
+};
+
+export function useDaySlipStore(userId: string, tenantId: string, options?: DaySlipStoreOptions) {
   const queryClient = useQueryClient();
   const persistence = useDaySlipPersistence(userId, tenantId);
   const { store, storeRef, setStore, settings, setSettings, ready, flush, mergeVersion } = persistence;
@@ -356,11 +365,15 @@ export function useDaySlipStore(userId: string, tenantId: string) {
   }, [ready, storeRef, todayKey, setStore]);
   const handleEditorReady = useCallback((editor: LexicalEditor) => { editorRef.current = editor; setEditorReadyVersion(version => version + 1); }, []);
 
-  // One automatic start decision per day for the weekday template, the week plan and the routines; never race a remote load.
+  const calendarAppointmentTypes = options?.calendarAppointmentTypes;
+  // One automatic start decision per day for the day template, the week plan and the routines; never race a remote load.
   useEffect(() => {
     if (!ready || todayData.completedAt) return;
-    const weekdayTemplate = templateForDayKey(todayKey, settings.dayTemplates, settings.weekdayTemplates);
-    const templateLines = weekdayTemplate?.lines ?? [];
+    // Mit Kalender wartet die Entscheidung auf die heutigen Termine, damit ein
+    // Ausschuss-Termin die Wochentag-Vorlage verdrängt, bevor sie eingefügt wird.
+    if (options && calendarAppointmentTypes === undefined) return;
+    const dayTemplate = templateForDayKey(todayKey, settings.dayTemplates, settings.weekdayTemplates, calendarAppointmentTypes ?? []);
+    const templateLines = dayTemplate?.lines ?? [];
     const recurring = settings.recurringItems.filter(item => item.weekday === "all" || item.weekday === weekdayOfDayKey(todayKey)).map(item => item.text);
     const planned = settings.weekPlan?.applied ? settings.weekPlan.days[todayKey] ?? [] : [];
     // The decision is taken once per day even when nothing is inserted, so an emptied slip never
@@ -369,7 +382,7 @@ export function useDaySlipStore(userId: string, tenantId: string) {
     if (!pending) return;
     // Repeated inside the update so a parallel edit between render and update cannot add lines to a started slip.
     changeDay(day => decideDayStart(day, { templateLines, recurringLines: recurring, weekPlanLines: planned }).day, true);
-  }, [ready, todayData.completedAt, todayData.recurringInjected, todayData.weekPlanInjected, todayData.dayTemplateInjected, settings.recurringItems, settings.weekPlan, settings.dayTemplates, settings.weekdayTemplates, todayKey, changeDay]);
+  }, [ready, todayData.completedAt, todayData.recurringInjected, todayData.weekPlanInjected, todayData.dayTemplateInjected, settings.recurringItems, settings.weekPlan, settings.dayTemplates, settings.weekdayTemplates, todayKey, changeDay, options, calendarAppointmentTypes]);
 
   // Refresh deadlines after reconnect/focus and periodically, including deadlines added later in the day.
   const [deadlineRefresh, setDeadlineRefresh] = useState(0);
