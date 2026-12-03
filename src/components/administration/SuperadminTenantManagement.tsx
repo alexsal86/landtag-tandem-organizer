@@ -76,6 +76,7 @@ export function SuperadminTenantManagement(): React.JSX.Element {
 
   // Wizard / clone drawer
   const [wizardOpen, setWizardOpen] = useState<boolean>(false);
+  const [wizardFixedType, setWizardFixedType] = useState<"fraktion" | undefined>(undefined);
   const [cloneDrawerOpen, setCloneDrawerOpen] = useState<boolean>(false);
   const [cloneTarget, setCloneTarget] = useState<{ id: string; name: string } | null>(null);
   const [healthRefreshKey, setHealthRefreshKey] = useState<number>(0);
@@ -731,7 +732,7 @@ export function SuperadminTenantManagement(): React.JSX.Element {
               tenants={tenants}
               allUsers={allUsers}
               onChanged={() => { loadTenants(); loadAllUsers(); }}
-              onCreateFraktion={() => setWizardOpen(true)}
+              onCreateFraktion={() => { setWizardFixedType("fraktion"); setWizardOpen(true); }}
             />
           </TabsContent>
 
@@ -1080,7 +1081,8 @@ export function SuperadminTenantManagement(): React.JSX.Element {
 
       <TenantProvisioningWizard
         open={wizardOpen}
-        onOpenChange={setWizardOpen}
+        onOpenChange={(o) => { setWizardOpen(o); if (!o) setWizardFixedType(undefined); }}
+        fixedTenantType={wizardFixedType}
         fraktionExists={tenants.some((tenant) => tenant.tenant_type === "fraktion")}
         templateTenants={tenants.filter((tenant) => tenant.tenant_type === "buero")}
         onCreated={() => {

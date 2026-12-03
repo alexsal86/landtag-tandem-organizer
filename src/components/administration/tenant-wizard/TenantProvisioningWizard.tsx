@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -124,6 +124,8 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   templateTenants: TenantOption[];
   fraktionExists: boolean;
+  /** Fester Mandantentyp: blendet die Typauswahl aus. */
+  fixedTenantType?: Enums<"tenant_type">;
   onCreated: () => void;
 }
 
@@ -138,14 +140,15 @@ interface ProvisionResult {
   steps?: Record<TenantStepKey, TenantStepState>;
 }
 
-export function TenantProvisioningWizard({ open, onOpenChange, templateTenants, fraktionExists, onCreated }: Props): React.JSX.Element {
+export function TenantProvisioningWizard({ open, onOpenChange, templateTenants, fraktionExists, fixedTenantType, onCreated }: Props): React.JSX.Element {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [result, setResult] = useState<ProvisionResult | null>(null);
   const [passwordCopied, setPasswordCopied] = useState<boolean>(false);
 
   // Step 1
-  const [tenantType, setTenantType] = useState<Enums<"tenant_type">>("buero");
+  const [tenantType, setTenantType] = useState<Enums<"tenant_type">>(fixedTenantType ?? "buero");
+  useEffect(() => { if (open) setTenantType(fixedTenantType ?? "buero"); }, [open, fixedTenantType]);
   const [name, setName] = useState<string>("");
   const [description, setDescription] = useState<string>("");
   const [constituency, setConstituency] = useState<string>("");
@@ -174,7 +177,7 @@ export function TenantProvisioningWizard({ open, onOpenChange, templateTenants, 
     setSubmitting(false);
     setResult(null);
     setPasswordCopied(false);
-    setTenantType("buero");
+    setTenantType(fixedTenantType ?? "buero");
     setName("");
     setDescription("");
     setConstituency("");
@@ -333,7 +336,7 @@ export function TenantProvisioningWizard({ open, onOpenChange, templateTenants, 
         {step === 1 && (
           <div className="space-y-4 py-2">
             <div className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-2 md:col-span-2">
+              {!fixedTenantType && <div className="space-y-2 md:col-span-2">
                 <Label id="provision-tenant-type">Mandantentyp</Label>
                 <Select value={tenantType} onValueChange={(value) => setTenantType(value === "fraktion" ? "fraktion" : "buero")}>
                   <SelectTrigger aria-labelledby="provision-tenant-type"><SelectValue /></SelectTrigger>
@@ -344,7 +347,7 @@ export function TenantProvisioningWizard({ open, onOpenChange, templateTenants, 
                     </SelectItem>
                   </SelectContent>
                 </Select>
-              </div>
+              </div>}
               <div className="space-y-2 md:col-span-2">
                 <Label>Name *</Label>
                 <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={isFraktion ? "Name der Fraktion" : "z. B. Büro Max Mustermann"} />
