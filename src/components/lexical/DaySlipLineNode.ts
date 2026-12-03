@@ -19,6 +19,8 @@ export type SerializedDaySlipLineNode = Spread<
     linkedSource?: DaySlipLineSource;
     /** Checked-off state lives in the stored content so the archive can read it. */
     done?: boolean;
+    /** Nesting level for sub-items (1..3); missing means a top-level line. */
+    level?: number;
     type: "dayslip-line";
     version: 1;
   },
@@ -63,6 +65,20 @@ export function writeSourceToDataset(ds: DOMStringMap, source: DaySlipLineSource
   if (source.reminderText) ds.reminderText = source.reminderText;
 }
 
+const MAX_LEVEL = 3;
+
+/** Liest eine Ebene (1..3) aus dem HTML-Attribut; alles andere heißt „kein Unterpunkt“.
+ *  Lexical nutzt `indent` bereits für Absatz-Einzüge, deshalb heißt der Zustand hier `level`. */
+export function readLevelFromDataset(ds: DOMStringMap): number | undefined {
+  const level = Number(ds.indent);
+  return Number.isInteger(level) && level >= 1 && level <= MAX_LEVEL ? level : undefined;
+}
+
+function writeLevelToDataset(ds: DOMStringMap, level: number | undefined): void {
+  if (level && level > 0) ds.indent = String(Math.min(level, MAX_LEVEL));
+  else delete ds.indent;
+}
+
 /** undefined keeps legacy lines legacy until the day is written again. */
 export function readDoneFromDataset(ds: DOMStringMap): boolean | undefined {
   if (ds.done === "true") return true;
@@ -87,14 +103,16 @@ export class DaySlipLineNode extends ParagraphNode {
   __lineId: string;
   __source: DaySlipLineSource | undefined;
   __done: boolean | undefined;
+  __level: number;
   /** Derived from the text, never serialized; kept here so updateDOM can react to it. */
   __priority: DaySlipLinePriority | undefined;
 
-  constructor(lineId?: string, key?: NodeKey, source?: DaySlipLineSource | string, done?: boolean) {
+  constructor(lineId?: string, key?: NodeKey, source?: DaySlipLineSource | string, done?: boolean, level?: number) {
     super(key);
     this.__lineId = lineId ?? crypto.randomUUID();
     this.__source = typeof source === "string" ? { type: "task", id: source } : source;
     this.__done = done;
+    this.__level = level && level > 0 ? Math.min(level, MAX_LEVEL) : 0;
   }
 
   static getType(): string {
@@ -102,7 +120,7 @@ export class DaySlipLineNode extends ParagraphNode {
   }
 
   static clone(node: DaySlipLineNode): DaySlipLineNode {
-    const clone = new DaySlipLineNode(node.__lineId, node.__key, node.__source, node.__done);
+    const clone = new DaySlipLineNode(node.__lineId, node.__key, node.__source, node.__done, node.__level);
     clone.__priority = node.__priority;
     return clone;
   }
@@ -117,6 +135,15 @@ export class DaySlipLineNode extends ParagraphNode {
 
   /** undefined means "written before the state was part of the content". */
   getDone(): boolean | undefined { return this.__done; }
+
+  /** 0 = top-level line, 1..3 = sub-item of the line before (Tab/Shift+Tab). */
+  getLevel(): number { return this.__level; }
+
+  setLevel(level: number): this {
+    const self = this.getWritable();
+    self.__level = level > 0 ? Math.min(level, MAX_LEVEL) : 0;
+    return self;
+  }
 
   setDone(done: boolean): this {
     const self = this.getWritable();
@@ -143,6 +170,7 @@ export class DaySlipLineNode extends ParagraphNode {
     dom.dataset.lineId = this.__lineId;
     writeSourceToDataset(dom.dataset, this.__source);
     writeDoneToDataset(dom.dataset, this.__done);
+    writeLevelToDataset(dom.dataset, this.__level);
     // No node mutation here: exportDOM reuses createDOM inside a read-only context.
     const priority = daySlipLinePriority(this.getTextContent());
     if (priority) dom.dataset.priority = priority;
@@ -156,6 +184,7 @@ export class DaySlipLineNode extends ParagraphNode {
     }
     writeSourceToDataset(dom.dataset, this.__source);
     writeDoneToDataset(dom.dataset, this.__done);
+    writeLevelToDataset(dom.dataset, this.__level);
     if (this.__priority) dom.dataset.priority = this.__priority;
     else delete dom.dataset.priority;
     return updated;
@@ -167,13 +196,14 @@ export class DaySlipLineNode extends ParagraphNode {
       lineId: this.__lineId,
       ...(this.__source ? { linkedSource: this.__source } : {}),
       ...(this.__done === undefined ? {} : { done: this.__done }),
+      ...(this.__level > 0 ? { level: this.__level } : {}),
       type: "dayslip-line",
       version: 1,
     };
   }
 
   static importJSON(serializedNode: SerializedDaySlipLineNode): DaySlipLineNode {
-    const node = new DaySlipLineNode(serializedNode.lineId, undefined, serializedNode.linkedSource ?? serializedNode.linkedTaskId, serializedNode.done);
+    const node = new DaySlipLineNode(serializedNode.lineId, undefined, serializedNode.linkedSource ?? serializedNode.linkedTaskId, serializedNode.done, serializedNode.level);
     return node.updateFromJSON(serializedNode);
   }
 
@@ -183,6 +213,7 @@ export class DaySlipLineNode extends ParagraphNode {
       output.element.dataset.lineId = this.__lineId;
       writeSourceToDataset(output.element.dataset, this.__source);
       writeDoneToDataset(output.element.dataset, this.__done);
+      writeLevelToDataset(output.element.dataset, this.__level);
     }
     return output;
   }
@@ -196,7 +227,7 @@ export class DaySlipLineNode extends ParagraphNode {
       p: () => ({
         conversion: (domNode: Node): DOMConversionOutput | null => {
           if (!(domNode instanceof HTMLParagraphElement)) return null;
-          return { node: new DaySlipLineNode(domNode.dataset.lineId, undefined, readSourceFromDataset(domNode.dataset), readDoneFromDataset(domNode.dataset)) };
+          return { node: new DaySlipLineNode(domNode.dataset.lineId, undefined, readSourceFromDataset(domNode.dataset), readDoneFromDataset(domNode.dataset), readLevelFromDataset(domNode.dataset)) };
         },
         priority: 1,
       }),
@@ -204,8 +235,8 @@ export class DaySlipLineNode extends ParagraphNode {
   }
 }
 
-export function $createDaySlipLineNode(lineId?: string, source?: DaySlipLineSource | string, done?: boolean): DaySlipLineNode {
-  return new DaySlipLineNode(lineId, undefined, source, done);
+export function $createDaySlipLineNode(lineId?: string, source?: DaySlipLineSource | string, done?: boolean, level?: number): DaySlipLineNode {
+  return new DaySlipLineNode(lineId, undefined, source, done, level);
 }
 
 export function $isDaySlipLineNode(

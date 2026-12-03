@@ -16,6 +16,7 @@ import { daySlipCacheKey } from "@/components/dayslip/hooks/useDaySlipPersistenc
 import { createExportTarget } from "@/components/dayslip/daySlipExport";
 import { openLineCount, openPastDays, resolveDayView, shiftDayKey, snoozePresets } from "@/components/dayslip/daySlipNavigation";
 import { nextWeekdayKey, parseDaySlipLine } from "@/components/dayslip/daySlipShorthand";
+import { applyOutlineAction, type DaySlipOutlineLine } from "@/components/dayslip/daySlipOutline";
 import { archiveNeighbours, buildArchiveEntry, matchesArchiveQuery } from "@/components/dayslip/daySlipArchive";
 import { groupSearchHits, lineMatchesQuery, searchDayLines, searchLineStatus } from "@/components/dayslip/daySlipSearch";
 import { getDaySlipList, matchesDaySlipFilter } from "@/components/dayslip/daySlipListModel";
@@ -33,7 +34,7 @@ export const daySlipLifecycleScenario: TestScenario = {
   description: "Schreibt einen Tageszettel mit verlinkten Zeilen (Notiz, Aufgabe, Vorgang, Entscheidung), lädt ihn neu, prüft Vorlagen-, Wochenplan- und Routinenentscheidung, die Übernahme auf den Folgetag und den Export ohne Dublette. Prüft zudem den Abschluss einer übernommenen Originalaufgabe.",
   touches: ["day_slips", "tasks", "quick_notes"],
   features: ["dayslip"],
-  checks: ["Speichern und erneutes Laden", "Fremder Mandant wird beim Speichern abgewiesen", "Export-Ziele und lokaler Cache sind je Mandant getrennt", "Parallele Bearbeitung wird dreiseitig über stabile Zeilen-IDs zusammengeführt (Löschung, Formatierung, Reihenfolge, Wiedereröffnung, Metadaten)", "Zustandsabgleich verknüpfter Zeilen (erledigt, wieder geöffnet, Frist, gelöscht)", "Link-Erhalt bei Übernahme", "Keine doppelte Übernahme", "Abschluss der verknüpften Originalaufgabe", "Wochentag-Vorlage, Wochenplan und Routinen entscheiden einmal pro Tag; nur leere Zettel erhalten Vorlage und Plan", "Archivierte Vorlagenentscheidung übersteht Speichern und Neuladen", "Export trifft dasselbe Ziel ohne Dublette (Aufgabe und Notiz)", "Schreiben in einen fremden Zettel wird verweigert, fremde Zettel bleiben unlesbar", "Stimmung übersteht Speichern und Neuladen", "Archiv trennt abgeschlossene und offene Tage nach dem Neuladen", "Frühere Tage ohne Abschluss bleiben lesbar", "Snooze-Vorschläge ohne doppeltes Ziel", "Löschen mit Rückgängig", "Getippte Kürzel ohne Automatik", "Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn", "Volltextsuche über alle Tage mit Datums-, Status- und Entitätsfiltern und Zeilensprung", "Tagesabschluss bündelt Fristen, Zusagen, Aufgaben, Unzugeordnetes, Wiedervorlagen und verlangt eine Bestätigung für offene Vortage"],
+  checks: ["Speichern und erneutes Laden", "Fremder Mandant wird beim Speichern abgewiesen", "Export-Ziele und lokaler Cache sind je Mandant getrennt", "Parallele Bearbeitung wird dreiseitig über stabile Zeilen-IDs zusammengeführt (Löschung, Formatierung, Reihenfolge, Wiedereröffnung, Metadaten)", "Zustandsabgleich verknüpfter Zeilen (erledigt, wieder geöffnet, Frist, gelöscht)", "Link-Erhalt bei Übernahme", "Keine doppelte Übernahme", "Abschluss der verknüpften Originalaufgabe", "Wochentag-Vorlage, Wochenplan und Routinen entscheiden einmal pro Tag; nur leere Zettel erhalten Vorlage und Plan", "Archivierte Vorlagenentscheidung übersteht Speichern und Neuladen", "Export trifft dasselbe Ziel ohne Dublette (Aufgabe und Notiz)", "Schreiben in einen fremden Zettel wird verweigert, fremde Zettel bleiben unlesbar", "Stimmung übersteht Speichern und Neuladen", "Archiv trennt abgeschlossene und offene Tage nach dem Neuladen", "Frühere Tage ohne Abschluss bleiben lesbar", "Snooze-Vorschläge ohne doppeltes Ziel", "Löschen mit Rückgängig", "Getippte Kürzel ohne Automatik", "Outliner: Alt+↑/↓ verschiebt Zeilen mit Unterpunkten, Tab rückt Unterpunkte ein, Shift+Tab aus", "Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn", "Volltextsuche über alle Tage mit Datums-, Status- und Entitätsfiltern und Zeilensprung", "Tagesabschluss bündelt Fristen, Zusagen, Aufgaben, Unzugeordnetes, Wiedervorlagen und verlangt eine Bestätigung für offene Vortage"],
   limitations: [
     "Der Abschluss prüft die gespeicherte Originalaufgabe. Die Bedienung im Browser wird dabei nicht geprüft.",
     "Kürzel belegen die Zuordnung nur vor; erstellt wird erst mit dem Abschluss, und Mehrdeutiges bleibt Text.",
@@ -724,6 +725,32 @@ export const daySlipLifecycleScenario: TestScenario = {
         return failed.length
           ? { ok: false, message: `Fehler: ${failed.join(", ")}`, details: checks }
           : { ok: true, message: "Aufgabe, Notiz, Entscheidung, Person und Fälligkeit werden erkannt; @Fr/@12.12. schieben auf einen Tag, 14:30 hängt an einen Termin, @Name delegiert; Mehrdeutiges bleibt Text.", details: checks };
+      },
+    },
+    {
+      id: "outline-rules", label: "Alt+↑/↓ verschiebt Zeilen, Tab rückt Unterpunkte ein", kind: "logic",
+      run: async () => {
+        const line = (id: string, indent = 0): DaySlipOutlineLine => ({ id, indent });
+        const ids = (lines: DaySlipOutlineLine[]) => lines.map(entry => entry.id).join();
+        const levels = (lines: DaySlipOutlineLine[]) => lines.map(entry => entry.indent).join();
+        const draft = [line("pm"), line("s1"), line("s2"), line("s3")];
+        let steps = applyOutlineAction(draft, 1, "indent");
+        steps = applyOutlineAction(steps, 2, "indent");
+        steps = applyOutlineAction(steps, 3, "indent");
+        const moved = applyOutlineAction(steps, 1, "down");
+        const checks = {
+          pressemitteilungMitTeilschritten: ids(steps) === "pm,s1,s2,s3" && levels(steps) === "0,1,1,1",
+          ersteZeileBleibtWurzel: applyOutlineAction(draft, 0, "indent") === draft,
+          ausrueckenSammtUnterpunkten: levels(applyOutlineAction([line("pm"), line("s1", 1), line("s1a", 2)], 1, "outdent")) === "0,0,1",
+          verschiebtMitUnterpunkten: ids(moved) === "pm,s2,s1,s3" && levels(moved) === "0,1,1,1",
+          ersteZeileNichtNachOben: applyOutlineAction(draft, 0, "up") === draft,
+          letzteZeileNichtNachUnten: applyOutlineAction(draft, 3, "down") === draft,
+          tauschAufGleicherEbene: ids(applyOutlineAction([line("a"), line("b")], 0, "down")) === "b,a",
+        };
+        const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        return failed.length
+          ? { ok: false, message: `Gliederung weicht ab: ${failed.join(", ")}.`, details: checks }
+          : { ok: true, message: "Tab rückt Unterpunkte ein, Shift+Tab aus, Alt+↑/↓ verschiebt die Zeile samt Unterpunkten; ohne Geschwisterzeile bleibt sie stehen.", details: checks };
       },
     },
     {

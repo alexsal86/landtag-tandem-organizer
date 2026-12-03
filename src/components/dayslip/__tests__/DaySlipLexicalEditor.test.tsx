@@ -1,7 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { act, render, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { $getRoot, ParagraphNode, KEY_ENTER_COMMAND, type LexicalEditor, type TextNode } from "lexical";
+import { $getRoot, ParagraphNode, KEY_ARROW_DOWN_COMMAND, KEY_ENTER_COMMAND, KEY_TAB_COMMAND, type LexicalEditor, type TextNode } from "lexical";
 import { $generateHtmlFromNodes } from "@lexical/html";
 import { DaySlipLexicalEditor, type DaySlipEditorProps } from "../DaySlipLexicalEditor";
 import { $createDaySlipLineNode, DaySlipLineNode } from "@/components/lexical/DaySlipLineNode";
@@ -74,6 +74,42 @@ describe("Tageszettel editor", () => {
     const view = render(<DaySlipLexicalEditor {...props(value => { editor = value; })} initialHtml='<p data-line-id="legacy">Old line</p>' doneLineIds={["legacy"]} />);
     await waitFor(() => expect(view.container.querySelector('p[data-line-id="legacy"]')).toHaveAttribute("data-done", "true"));
     expect(editor.getEditorState().toJSON().root.children[0]).toMatchObject({ done: true });
+  });
+
+  it("rückt mit Tab zum Unterpunkt ein und mit Shift+Tab wieder aus", async () => {
+    let editor!: LexicalEditor;
+    const initial = props(value => { editor = value; });
+    const view = render(<DaySlipLexicalEditor {...initial} initialHtml='<p data-line-id="pm">Pressemitteilung</p><p data-line-id="step">Teilschritt</p>' />);
+    await waitFor(() => expect(view.getByRole("textbox")).toHaveTextContent("Pressemitteilung"));
+    const selectStep = () => editor.update(() => {
+      $getRoot().getChildren()[1].getFirstChildOrThrow<TextNode>().select(3, 3);
+    }, { discrete: true });
+    await act(async () => {
+      selectStep();
+      editor.dispatchCommand(KEY_TAB_COMMAND, new KeyboardEvent("keydown", { key: "Tab" }));
+    });
+    expect(view.container.querySelector('p[data-line-id="step"]')).toHaveAttribute("data-indent", "1");
+    expect(editor.getEditorState().toJSON().root.children[1]).toMatchObject({ type: "dayslip-line", level: 1 });
+    await act(async () => {
+      selectStep();
+      editor.dispatchCommand(KEY_TAB_COMMAND, new KeyboardEvent("keydown", { key: "Tab", shiftKey: true }));
+    });
+    expect(view.container.querySelector('p[data-line-id="step"]')).not.toHaveAttribute("data-indent");
+  });
+
+  it("verschiebt die Zeile mit Alt+↑/↓ samt ihren Unterpunkten", async () => {
+    let editor!: LexicalEditor;
+    const initial = props(value => { editor = value; });
+    const html = '<p data-line-id="pm">Pressemitteilung</p><p data-line-id="s1">Teilschritt 1</p><p data-line-id="s1a" data-indent="1">Detail</p><p data-line-id="s2">Teilschritt 2</p>';
+    const view = render(<DaySlipLexicalEditor {...initial} initialHtml={html} />);
+    await waitFor(() => expect(view.getByRole("textbox")).toHaveTextContent("Pressemitteilung"));
+    const order = () => Array.from(view.container.querySelectorAll("p")).map(node => node.dataset.lineId);
+    await act(async () => {
+      editor.update(() => { $getRoot().getChildren()[1].getFirstChildOrThrow<TextNode>().select(0, 0); }, { discrete: true });
+      editor.dispatchCommand(KEY_ARROW_DOWN_COMMAND, new KeyboardEvent("keydown", { key: "ArrowDown", altKey: true }));
+    });
+    expect(order()).toEqual(["pm", "s2", "s1", "s1a"]);
+    expect(view.container.querySelector('p[data-line-id="s1a"]')).toHaveAttribute("data-indent", "1");
   });
 
   it("retains an imported task link in both editor JSON and exported HTML", async () => {

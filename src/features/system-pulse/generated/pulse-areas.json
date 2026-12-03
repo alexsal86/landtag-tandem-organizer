@@ -1578,6 +1578,7 @@
             "Snooze-Vorschläge ohne doppeltes Ziel",
             "Löschen mit Rückgängig",
             "Getippte Kürzel ohne Automatik",
+            "Outliner: Alt+↑/↓ verschiebt Zeilen mit Unterpunkten, Tab rückt Unterpunkte ein, Shift+Tab aus",
             "Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn",
             "Volltextsuche über alle Tage mit Datums-, Status- und Entitätsfiltern und Zeilensprung",
             "Tagesabschluss bündelt Fristen, Zusagen, Aufgaben, Unzugeordnetes, Wiedervorlagen und verlangt eine Bestätigung für offene Vortage"
@@ -1687,6 +1688,10 @@
             {
               "id": "line-shortcuts",
               "label": "Getippte Kürzel werden erkannt und aufgelöst"
+            },
+            {
+              "id": "outline-rules",
+              "label": "Alt+↑/↓ verschiebt Zeilen, Tab rückt Unterpunkte ein"
             },
             {
               "id": "archive-status",

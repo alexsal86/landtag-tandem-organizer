@@ -18,7 +18,10 @@ import {
   COMMAND_PRIORITY_NORMAL,
   type EditorState,
   type LexicalEditor,
+  KEY_ARROW_DOWN_COMMAND,
+  KEY_ARROW_UP_COMMAND,
   KEY_ENTER_COMMAND,
+  KEY_TAB_COMMAND,
 } from "lexical";
 import { $createHorizontalRuleNode } from "@lexical/react/LexicalHorizontalRuleNode";
 import { BLUR_COMMAND, FOCUS_COMMAND } from "lexical";
@@ -27,6 +30,7 @@ import FloatingTextFormatToolbar from "@/components/lexical/FloatingTextFormatTo
 import { $createDaySlipLineNode, $isDaySlipLineNode, DaySlipLineNode, daySlipLinePriority } from "@/components/lexical/DaySlipLineNode";
 import { $createLabeledHorizontalRuleNode } from "@/components/lexical/LabeledHorizontalRuleNode";
 import { parseRuleLine } from "./dayslipTypes";
+import { applyOutlineAction, type DaySlipOutlineAction, type DaySlipOutlineLine } from "./daySlipOutline";
 import { DaySlipPages } from "./DaySlipPages";
 
 // ─── Lexical Plugins ─────────────────────────────────────────────────────────
@@ -149,6 +153,65 @@ function DaySlipEnterBehaviorPlugin({ onToggleLine }: { onToggleLine?: (lineId: 
   return null;
 }
 
+/**
+ * Alt+↑/↓ verschiebt die aktive Zeile samt ihren Unterpunkten, Tab rückt sie
+ * zum Unterpunkt ein, Shift+Tab wieder aus. Die Regeln liegen in
+ * daySlipOutline.ts, der Editor wendet sie an, und OnChange lädt den Stand.
+ */
+function DaySlipOutlinePlugin() {
+  const [editor] = useLexicalComposerContext();
+
+  const apply = useCallback((action: DaySlipOutlineAction): boolean => {
+    let changed = false;
+    editor.update(() => {
+      const selection = $getSelection();
+      if (!$isRangeSelection(selection)) return;
+      const current = selection.anchor.getNode().getTopLevelElement();
+      if (!$isDaySlipLineNode(current)) return;
+      const nodes = $getRoot().getChildren().filter($isDaySlipLineNode);
+      const index = nodes.findIndex(node => node.getLineId() === current.getLineId());
+      if (index < 0) return;
+      const outline: DaySlipOutlineLine[] = nodes.map(node => ({ id: node.getLineId(), indent: node.getLevel() }));
+      const next = applyOutlineAction(outline, index, action);
+      if (next === outline) return;
+      const byId = new Map(nodes.map(node => [node.getLineId(), node]));
+      const ordered = next.map(line => byId.get(line.id));
+      const reordered = ordered.some((node, position) => node !== nodes[position]);
+      // Unterpunkte wandern mit ihrer Zeile; die Auswahl bleibt an der aktiven Zeile.
+      if (reordered && ordered.every((node): node is DaySlipLineNode => Boolean(node))) {
+        $getRoot().clear();
+        $getRoot().append(...ordered);
+      }
+      next.forEach(line => byId.get(line.id)?.setLevel(line.indent));
+      byId.get(current.getLineId())?.selectEnd();
+      changed = true;
+    }, { discrete: true });
+    return changed;
+  }, [editor]);
+
+  useEffect(() => editor.registerCommand(KEY_TAB_COMMAND, (event) => {
+    const handled = apply(event.shiftKey ? "outdent" : "indent");
+    if (handled) event.preventDefault();
+    return handled;
+  }, COMMAND_PRIORITY_CRITICAL), [apply, editor]);
+
+  useEffect(() => editor.registerCommand(KEY_ARROW_UP_COMMAND, (event) => {
+    if (!event?.altKey) return false;
+    const handled = apply("up");
+    if (handled) event.preventDefault();
+    return handled;
+  }, COMMAND_PRIORITY_CRITICAL), [apply, editor]);
+
+  useEffect(() => editor.registerCommand(KEY_ARROW_DOWN_COMMAND, (event) => {
+    if (!event?.altKey) return false;
+    const handled = apply("down");
+    if (handled) event.preventDefault();
+    return handled;
+  }, COMMAND_PRIORITY_CRITICAL), [apply, editor]);
+
+  return null;
+}
+
 function FocusPlugin({ onFocusChange }: { onFocusChange: (focused: boolean) => void }) {
   const [editor] = useLexicalComposerContext();
   useEffect(() => {
@@ -221,7 +284,7 @@ export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: Da
         <EditorEditablePlugin editable={!resolveMode && !readOnly} />
         <DaySlipPages>
           <RichTextPlugin
-            contentEditable={<ContentEditable aria-keyshortcuts="Alt+Enter" className="editor-input min-h-full flex-1 p-4 text-sm focus:outline-none" />}
+            contentEditable={<ContentEditable aria-keyshortcuts="Alt+Enter Alt+ArrowUp Alt+ArrowDown Tab Shift+Tab" className="editor-input min-h-full flex-1 p-4 text-sm focus:outline-none" />}
             placeholder={
               <div className={`pointer-events-none absolute left-4 top-4 whitespace-pre-line text-base italic text-muted-foreground transition-opacity duration-200 ${isFocused ? "opacity-0" : "opacity-100"}`}>
                 {"Was steht heute an? Einfach drauflos schreiben …\n\n— Rückruf Joschka\n— Pressemitteilung Schulgesetz abstimmen\n— Unterlagen Ausschusssitzung"}
@@ -240,6 +303,7 @@ export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: Da
         <InitialContentPlugin initialHtml={initialHtml} initialNodes={initialNodes} dayKey={dayKey} forceReloadToken={forceReloadToken} />
         <DoneSeedPlugin dayKey={dayKey} doneLineIds={doneLineIds} />
         <LinePriorityPlugin />
+        <DaySlipOutlinePlugin />
       </LexicalComposer>
     </div>
   );

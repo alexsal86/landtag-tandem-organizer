@@ -37,7 +37,10 @@ export function DaySlipCommandHelp() {
         ))}
         <p className="text-[11px] text-muted-foreground">Wirkt beim Tag abschließen und bleibt in der Zuordnung änderbar.</p>
       </div>
-      <p className="border-t pt-2 text-xs text-muted-foreground">Zeile abhaken: links an den Rand klicken oder <code>Alt+Enter</code> in der Zeile drücken.</p>
+      <div className="border-t pt-2 text-xs text-muted-foreground">
+        <p>Zeile abhaken: links an den Rand klicken oder <code>Alt+Enter</code> in der Zeile drücken.</p>
+        <p>Zeile verschieben: <code>Alt+↑</code>/<code>Alt+↓</code> · Unterpunkt einrücken: <code>Tab</code> · ausrücken: <code>Shift+Tab</code></p>
+      </div>
       <p className="text-xs text-muted-foreground">Text markieren, um die Formatierungsleiste zu öffnen.</p>
     </>
   );
