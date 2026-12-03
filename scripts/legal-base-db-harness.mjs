@@ -390,4 +390,94 @@ export const rejectsWith = async (promise, code, label) => {
   `);
 
   await db.exec(await readFile(new URL('../supabase/migrations/20261203910000_central_law_knowledge.sql', import.meta.url), 'utf8'));
+
+  // Optional befüllter Altbestand: prüft den Datenumzug der Vereinheitlichung
+  // auf einer Datenbank, die die frühere Doppelpflege wirklich genutzt hat.
+  if (process.env.LEGACY_FIXTURE === '1') {
+    await db.exec(`
+      INSERT INTO public.legal_acts (
+        id, jurisdiction, canonical_key, title, short_title,
+        official_abbreviation, official_reference, description, created_by, updated_by
+      ) VALUES (
+        'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'land', 'selftest.migration-act',
+        'Migrationsgesetz', 'MigG', 'MigG', 'GBl. 2020, 1',
+        'Zentraler Rechtsakt für den Migrationsnachweis', '${alice}', '${alice}'
+      );
+
+      INSERT INTO public.legal_act_versions (
+        id, act_id, version_kind, version_label, status, completeness,
+        valid_from, source_key, content_hash, imported_by
+      ) VALUES (
+        'a1111111-1111-4111-8111-111111111111',
+        'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'consolidated', 'Fassung 2020',
+        'in_force', 'complete', DATE '2020-01-01', 'selftest-migration',
+        repeat('c', 64), '${alice}'
+      );
+
+      INSERT INTO public.legal_provisions (id, act_id, canonical_key, provision_type, created_by)
+      VALUES ('a2222222-2222-4222-8222-222222222222',
+        'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'migg.paragraph-1', 'paragraph', '${alice}');
+
+      INSERT INTO public.legal_provision_versions (
+        act_id, act_version_id, provision_id, label, text_content,
+        completeness, valid_from, source_key, content_hash, imported_by
+      ) VALUES (
+        'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        'a1111111-1111-4111-8111-111111111111',
+        'a2222222-2222-4222-8222-222222222222', '§ 1', 'Migrationsnorm.',
+        'complete', DATE '2020-01-01', 'selftest-migration', repeat('d', 64), '${alice}'
+      );
+
+      UPDATE public.legal_act_versions
+      SET is_published = true, published_at = now(), published_by = '${alice}'
+      WHERE id = 'a1111111-1111-4111-8111-111111111111';
+
+      INSERT INTO public.laws (
+        id, tenant_id, title, short_title, jurisdiction, legal_act_id,
+        description, created_by, updated_by
+      ) VALUES (
+        'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', '${officeA}',
+        'Lokale Akte mit zentralem Text', 'LokZ', 'land',
+        'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '', '${alice}', '${alice}'
+      ), (
+        'cccccccc-cccc-4ccc-8ccc-cccccccccccc', '${officeA}',
+        'Rein private Akte', 'Priv', 'land', NULL, '', '${alice}', '${alice}'
+      );
+
+      INSERT INTO public.knowledge_questions (id, tenant_id, title, description, created_by, updated_by)
+      VALUES ('dddddddd-dddd-4ddd-8ddd-dddddddddddd', '${officeA}',
+        'Frage mit lokalem Gesetzesbezug', '', '${alice}', '${alice}');
+
+      -- Ein lokaler Bezug und ein bereits vorhandener zentraler Bezug auf
+      -- dieselbe Norm müssen zu einer Zeile zusammenfallen.
+      INSERT INTO public.knowledge_law_links (
+        tenant_id, law_id, legal_act_id, question_id, provision_reference, created_by
+      ) VALUES
+        ('${officeA}', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', NULL,
+         'dddddddd-dddd-4ddd-8ddd-dddddddddddd', '§ 1', '${alice}'),
+        ('${officeA}', NULL, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+         'dddddddd-dddd-4ddd-8ddd-dddddddddddd', '§ 1', '${alice}'),
+        ('${officeA}', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', NULL,
+         'dddddddd-dddd-4ddd-8ddd-dddddddddddd', '§ 2', '${alice}');
+
+      -- Lokale und zentrale Markierung desselben Akts für dieselbe Person.
+      INSERT INTO public.law_catalog_pins (tenant_id, user_id, law_id, legal_act_id)
+      VALUES
+        ('${officeA}', '${alice}', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', NULL),
+        ('${officeA}', '${alice}', NULL, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+
+      INSERT INTO public.parlis_proceedings (
+        legislature, vorgangs_id, titel, drucksache, vorgangstyp, datum
+      ) VALUES (17, 'V-MIGRATION-1', 'Migrationstest', '17/1', 'Gesetzentwurf', DATE '2020-02-01');
+
+      INSERT INTO public.law_proceedings (
+        tenant_id, law_id, legislature, vorgangs_id, relation_type,
+        created_by, updated_by
+      ) VALUES (
+        '${officeA}', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 17,
+        'V-MIGRATION-1', 'gesetzentwurf', '${alice}', '${alice}'
+      );
+    `);
+  }
+
   await db.exec(await readFile(new URL('../supabase/migrations/20261203920000_unified_legal_base.sql', import.meta.url), 'utf8'));

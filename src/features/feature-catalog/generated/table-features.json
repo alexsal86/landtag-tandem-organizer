@@ -2822,13 +2822,6 @@
       "area": "wissen"
     }
   ],
-  "law_legal_act_link_event_archive": [
-    {
-      "id": "knowledge.legal-admin",
-      "name": "Verwaltung des zentralen Rechtsdatenbestands und Import von Gesetzesfassungen",
-      "area": "wissen"
-    }
-  ],
   "law_proceeding_events": [
     {
       "id": "knowledge.law-proceedings",

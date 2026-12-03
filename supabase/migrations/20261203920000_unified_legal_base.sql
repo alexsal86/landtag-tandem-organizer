@@ -23,6 +23,12 @@
 -- 1. Wissensbezüge: nur noch legal_act_id
 -- ---------------------------------------------------------------------------
 
+-- Der alte Dual-Scope-Schutz verbietet das gleichzeitige Setzen beider IDs.
+-- Er muss vor dem Umhängen weichen, sonst bricht die Migration auf jeder
+-- bestehenden Verknüpfung ab.
+ALTER TABLE public.knowledge_law_links
+  DROP CONSTRAINT IF EXISTS knowledge_law_links_scope_check;
+
 UPDATE public.knowledge_law_links AS link
 SET legal_act_id = law.legal_act_id
 FROM public.laws AS law
@@ -36,9 +42,6 @@ DELETE FROM public.knowledge_law_links WHERE legal_act_id IS NULL;
 
 ALTER TABLE public.knowledge_law_links
   DROP CONSTRAINT IF EXISTS knowledge_law_links_identity_key;
-
-ALTER TABLE public.knowledge_law_links
-  DROP CONSTRAINT IF EXISTS knowledge_law_links_scope_check;
 
 ALTER TABLE public.knowledge_law_links
   DROP CONSTRAINT IF EXISTS knowledge_law_links_law_fkey;
@@ -100,11 +103,35 @@ COMMENT ON COLUMN public.knowledge_law_links.legal_act_id IS
 ALTER TABLE public.law_proceedings
   ADD COLUMN IF NOT EXISTS legal_act_id uuid;
 
+-- Die Umstellung ist keine fachliche Änderung. Ohne Abschalten würde der
+-- Verlauf für jede Zeile ein künstliches "updated"-Ereignis schreiben.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_trigger
+    WHERE tgrelid = 'public.law_proceedings'::regclass
+      AND tgname = 'trg_law_proceedings_history'
+  ) THEN
+    ALTER TABLE public.law_proceedings DISABLE TRIGGER trg_law_proceedings_history;
+  END IF;
+END $$;
+
 UPDATE public.law_proceedings AS proceeding
 SET legal_act_id = law.legal_act_id
 FROM public.laws AS law
 WHERE proceeding.law_id = law.id
   AND proceeding.legal_act_id IS NULL;
+
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_trigger
+    WHERE tgrelid = 'public.law_proceedings'::regclass
+      AND tgname = 'trg_law_proceedings_history'
+  ) THEN
+    ALTER TABLE public.law_proceedings ENABLE TRIGGER trg_law_proceedings_history;
+  END IF;
+END $$;
 
 ALTER TABLE public.law_proceeding_events
   ADD COLUMN IF NOT EXISTS legal_act_id uuid;
@@ -171,6 +198,14 @@ CREATE INDEX IF NOT EXISTS law_proceeding_events_legal_act_idx
 -- 3. Persönliche Lesehilfe: nur noch zentrale Rechtsakte
 -- ---------------------------------------------------------------------------
 
+-- Ziel- und Eindeutigkeitsregeln der alten Mischform blockieren das Umhängen:
+-- eine lokale und eine zentrale Markierung desselben Akts würden kollidieren.
+ALTER TABLE public.law_catalog_pins
+  DROP CONSTRAINT IF EXISTS law_catalog_pins_target_check,
+  DROP CONSTRAINT IF EXISTS law_catalog_pins_law_tenant_fkey,
+  DROP CONSTRAINT IF EXISTS law_catalog_pins_user_law_key,
+  DROP CONSTRAINT IF EXISTS law_catalog_pins_user_act_key;
+
 UPDATE public.law_catalog_pins AS pin
 SET legal_act_id = law.legal_act_id
 FROM public.laws AS law
@@ -186,12 +221,6 @@ WHERE duplicate.tenant_id = kept.tenant_id
   AND duplicate.user_id = kept.user_id
   AND duplicate.legal_act_id = kept.legal_act_id
   AND duplicate.id > kept.id;
-
-ALTER TABLE public.law_catalog_pins
-  DROP CONSTRAINT IF EXISTS law_catalog_pins_target_check,
-  DROP CONSTRAINT IF EXISTS law_catalog_pins_law_tenant_fkey,
-  DROP CONSTRAINT IF EXISTS law_catalog_pins_user_law_key,
-  DROP CONSTRAINT IF EXISTS law_catalog_pins_user_act_key;
 
 ALTER TABLE public.law_catalog_pins
   DROP COLUMN IF EXISTS law_id;
@@ -241,19 +270,28 @@ CREATE SCHEMA IF NOT EXISTS private;
 -- echten Daten anlegen. Alle Aufrufer laufen in einer Untertransaktion, die am
 -- Ende zurückgerollt wird. Der Typ bildet nur die im Selbsttest gelesenen
 -- Felder ab, damit kein mandantenbezogener Gesetzesdatensatz mehr existiert.
-CREATE TYPE private.legal_selftest_law AS (
-  id uuid,
-  tenant_id uuid,
-  title text,
-  short_title text,
-  jurisdiction text,
-  official_url text,
-  description text,
-  archived_at timestamp with time zone,
-  legal_act_id uuid,
-  revision integer,
-  created_by uuid
-);
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_type t
+    JOIN pg_namespace n ON n.oid = t.typnamespace
+    WHERE n.nspname = 'private' AND t.typname = 'legal_selftest_law'
+  ) THEN
+    CREATE TYPE private.legal_selftest_law AS (
+      id uuid,
+      tenant_id uuid,
+      title text,
+      short_title text,
+      jurisdiction text,
+      official_url text,
+      description text,
+      archived_at timestamp with time zone,
+      legal_act_id uuid,
+      revision integer,
+      created_by uuid
+    );
+  END IF;
+END $$;
 
 CREATE OR REPLACE FUNCTION private.legal_selftest_create_act(
   p_tenant uuid,
@@ -2299,7 +2337,7 @@ BEGIN
     RAISE EXCEPTION 'Die Rechtsvorschrift existiert nicht.' USING ERRCODE = '23503';
   END IF;
 
-  SELECT count(DISTINCT l.id)::integer, count(DISTINCT l.tenant_id)::integer
+  SELECT count(DISTINCT l.id)::integer, count(DISTINCT l.question_id)::integer
   INTO v_links, v_questions
   FROM public.knowledge_law_links l
   WHERE l.legal_act_id = p_act;
@@ -2330,91 +2368,10 @@ GRANT EXECUTE ON FUNCTION public.legal_corpus_admin_act_usage(uuid) TO authentic
 COMMENT ON FUNCTION public.legal_corpus_admin_act_usage(uuid) IS
   'Zählt Wissensbezüge, betroffene Büros, Anmerkungen und Vorgänge eines zentralen Rechtsakts.';
 
-CREATE OR REPLACE FUNCTION public.legal_corpus_admin_act_delete(
-  p_act uuid,
-  p_revision integer,
-  p_acknowledge_usage boolean DEFAULT false
-) RETURNS jsonb
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'public', 'pg_temp'
-    AS $$
-DECLARE
-  v_act public.legal_acts;
-  v_usage jsonb;
-  v_versions integer := 0;
-  v_provisions integer := 0;
-  v_provision_versions integer := 0;
-  v_links_released integer := 0;
-BEGIN
-  IF NOT public.legal_corpus_can_write() THEN
-    RAISE EXCEPTION 'Nur Plattform-Superadmins dürfen den öffentlichen Rechtsbestand pflegen.'
-      USING ERRCODE = '42501';
-  END IF;
-
-  SELECT * INTO v_act
-  FROM public.legal_acts
-  WHERE id = p_act
-  FOR UPDATE;
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'Die Rechtsvorschrift existiert nicht.' USING ERRCODE = '23503';
-  END IF;
-  IF v_act.revision IS DISTINCT FROM p_revision THEN
-    RAISE EXCEPTION 'Die Rechtsvorschrift wurde inzwischen geändert. Bitte neu laden.'
-      USING ERRCODE = 'PT409';
-  END IF;
-
-  v_usage := public.legal_corpus_admin_act_usage(p_act);
-  IF (
-    (v_usage ->> 'links')::integer > 0
-    OR (v_usage ->> 'questions')::integer > 0
-    OR (v_usage ->> 'comments')::integer > 0
-    OR (v_usage ->> 'proceedings')::integer > 0
-  ) AND NOT coalesce(p_acknowledge_usage, false) THEN
-    RAISE EXCEPTION 'Zu dieser Rechtsvorschrift bestehen Wissensbezüge, Anmerkungen oder Vorgänge. Bitte die Warnung ausdrücklich bestätigen.'
-      USING ERRCODE = '55000';
-  END IF;
-
-  SELECT count(*)::integer INTO v_versions
-  FROM public.legal_act_versions WHERE act_id = p_act;
-  SELECT count(*)::integer INTO v_provisions
-  FROM public.legal_provisions WHERE act_id = p_act;
-  SELECT count(*)::integer INTO v_provision_versions
-  FROM public.legal_provision_versions WHERE act_id = p_act;
-
-  PERFORM set_config('legal.admin_purge', 'on', true);
-
-  -- Mit dem Rechtsakt entfällt der Gesetzesbezug. Die Wissensfragen und
-  -- Antworten der Büros bleiben vollständig erhalten.
-  DELETE FROM public.knowledge_law_links WHERE legal_act_id = p_act;
-  GET DIAGNOSTICS v_links_released = ROW_COUNT;
-
-  DELETE FROM public.legal_provision_versions WHERE act_id = p_act;
-  DELETE FROM public.legal_provisions WHERE act_id = p_act;
-  DELETE FROM public.legal_act_versions WHERE act_id = p_act;
-  DELETE FROM public.legal_acts WHERE id = p_act;
-
-  PERFORM set_config('legal.admin_purge', 'off', true);
-
-  RETURN jsonb_build_object(
-    'id', v_act.id,
-    'canonical_key', v_act.canonical_key,
-    'title', v_act.title,
-    'versions', v_versions,
-    'provisions', v_provisions,
-    'provision_versions', v_provision_versions,
-    'links_released', v_links_released,
-    'questions', (v_usage ->> 'questions')::integer,
-    'comments', (v_usage ->> 'comments')::integer,
-    'proceedings', (v_usage ->> 'proceedings')::integer
-  );
-END $$;
-
-ALTER FUNCTION public.legal_corpus_admin_act_delete(uuid, integer, boolean) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.legal_corpus_admin_act_delete(uuid, integer, boolean) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.legal_corpus_admin_act_delete(uuid, integer, boolean) TO authenticated, service_role;
-
-COMMENT ON FUNCTION public.legal_corpus_admin_act_delete(uuid, integer, boolean) IS
-  'Löscht eine zentrale Rechtsvorschrift samt Fassungen und Normen; bestehende Wissensbezüge und Vorgänge müssen bestätigt werden und werden gelöst; nur Superadmin.';
+-- Der frühere separate Löschpfad ist ersatzlos entfallen: endgültiges
+-- Entfernen läuft ausschließlich über legal_corpus_admin_act_purge, damit
+-- Wissensbezüge, Vorgänge und Audit-Historie nur an einer Stelle behandelt
+-- werden.
 
 CREATE OR REPLACE FUNCTION public.legal_corpus_admin_act_purge(
   p_act uuid,

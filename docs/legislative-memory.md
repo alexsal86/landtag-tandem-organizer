@@ -1,3 +1,10 @@
+> **Umsetzungsstand 3. Dezember 2026:** Die mandantenbezogenen Gesetzesakten
+> (`public.laws`) sind entfallen. Es gibt nur noch den zentralen Rechtsbestand
+> (`legal_acts`); Büros stellen Wissensfragen direkt dazu, die im Büro bleiben.
+> Die Migration `20261203920000_unified_legal_base.sql` hängt bestehende Bezüge,
+> Vorgänge und Pins um. Die folgenden Abschnitte dokumentieren die Entstehung
+> und den früheren Stand.
+
 # Gesetzesgedächtnis – technische Spezifikation
 
 Stand: 2. Dezember 2026

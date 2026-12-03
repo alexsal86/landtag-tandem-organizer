@@ -112,7 +112,7 @@ bleibt unverändert, die Fassung wird erneut bearbeitbar und verschwindet aus de
 archivieren, wenn Fassungen veröffentlicht sind. Dafür ist eine Begründung mit
 3–500 Zeichen erforderlich. `legal_corpus_admin_act_archive` setzt
 `archived_at`, `archived_by` und `archive_reason`; Katalog und Verknüpfungssuche
-blenden die Akte aus, bestehende lokale Verknüpfungen bleiben jedoch lesbar.
+blenden die Akte aus, bestehende Wissensbezüge und Vorgangszuordnungen bleiben jedoch lesbar.
 Fassungen, Normidentitäten, Normfassungen, Fragen, Anmerkungen und das
 append-only-Verknüpfungsprotokoll werden nicht verändert. Während der
 Archivierung sind neue oder geänderte Fassungen gesperrt;
@@ -123,13 +123,11 @@ oder nie veröffentlichte Akten zulässig. Eine veröffentlichte, nicht archivie
 Akte muss zuerst archiviert werden. Ein dauerhafter `ever_published`-Marker
 verhindert, dass eine nur depublizierte Akte als "nie veröffentlicht" gilt. Bestehen verknüpfte Mandantenakten, Fragen
 oder Anmerkungen, liefert `legal_corpus_admin_act_usage` die Zähler und die
-Oberfläche verlangt eine zusätzliche Bestätigung. Der Purge entkoppelt lokale
-Gesetze, löst strukturierte Normbezüge, übernimmt die zugehörigen Zeilen des
-append-only-Verknüpfungsprotokolls vollständig in
-`law_legal_act_link_event_archive` und entfernt erst danach Akte, Fassungen und
-Normen. Fragen, Anmerkungen und lokale Akten bleiben erhalten. Die
-gespeicherte Ereignis-Historie bleibt für die aktive Büromitgliedschaft lesbar;
-neue Purge-Einträge werden weiterhin geschrieben.
+Oberfläche verlangt eine zusätzliche Bestätigung. Der Purge entfernt
+Wissensbezüge und Vorgangszuordnungen, die auf die Akte zeigen, und löscht
+danach Akte, Fassungen und Normen. Fragen und Anmerkungen der Büros bleiben
+erhalten; eigene Gesetzesakten gibt es nicht mehr. Einen separaten Löschpfad
+neben dem Purge gibt es nicht.
 
 ### Import-Assistent
 

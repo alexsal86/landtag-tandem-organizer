@@ -2945,8 +2945,7 @@
             "legal_import_runs",
             "legal_import_findings",
             "legal_sources",
-            "legal_source_documents",
-            "law_legal_act_link_event_archive"
+            "legal_source_documents"
           ],
           "features": [
             "knowledge.legal-admin",

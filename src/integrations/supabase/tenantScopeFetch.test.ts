@@ -140,11 +140,11 @@ describe("active tenant transport boundary", () => {
     expect(send).toHaveBeenCalled();
   });
 
-  it("lets the laws catalog list probe another tenant", async () => {
+  it("lets the central law catalog probe another tenant", async () => {
     setActiveTenantScope(scope);
     const send = vi.fn<typeof fetch>().mockResolvedValue(json({ code: "42501", message: "Keine Leseberechtigung" }));
-    const response = await createTenantScopeFetch(base, send)(`${base}/rest/v1/rpc/laws_list`, {
-      method: "POST", body: JSON.stringify({ p_tenant: "tenant-b", p_query: "", p_archived: "all", p_limit: 5, p_offset: 0 }),
+    const response = await createTenantScopeFetch(base, send)(`${base}/rest/v1/rpc/law_catalog_list`, {
+      method: "POST", body: JSON.stringify({ p_tenant: "tenant-b", p_query: "", p_pinned: false, p_limit: 5, p_offset: 0 }),
     });
     expect(send).toHaveBeenCalled();
     expect(await errorCode(response)).toBe("42501");

@@ -139,7 +139,7 @@ Diese Prüfungen ersetzen keine juristische oder quellenbezogene Prüfung.
 4. **Vollständigkeit belegen.** Hierarchie, alle Normen, Absätze, Gültigkeitsdaten und Fundstellen prüfen. Eine unvollständige Fassung bleibt `partial` und wird nicht als vollständige Gesetzesfassung dargestellt.
 5. **Extraktion gegen Original prüfen.** Mindestens die im Dokument genannten Normen manuell vergleichen, Abweichungen dokumentieren und die Prüfung mit Prüfer, Datum und Quelle festhalten.
 6. **Import zunächst als Dry Run** mit `p_dry_run=true` ausführen. Erst nach Prüfung der Vorschau mit `p_dry_run=false` übernehmen und anschließend veröffentlichen.
-7. **Gesetzesakte verknüpfen.** Eine eigene Pilotakte anlegen und über `laws_create_linked` bzw. die bestehende Katalogoberfläche mit dem importierten Rechtsakt verbinden.
+7. **Zentralen Rechtsakt verwenden.** Der importierte Rechtsakt erscheint nach der Veröffentlichung automatisch im Gesetzeskatalog; eine eigene Pilotakte wird nicht mehr angelegt. Wissensfragen werden direkt am zentralen Rechtsakt verknüpft.
 8. **Reader, Fassungswahl und Vergleich prüfen.** Beide veröffentlichten Fassungen öffnen, die Fassungswahl testen und die Änderungen zwischen den Fassungen nachvollziehen.
 9. **Wissensverknüpfung prüfen.** Fragen mit der strukturierten Norm und Fassung verbinden; ausgewählte Fassung, andere Fassungen und Fragen ohne Fassungsbezug müssen getrennt erscheinen.
 10. **Pilotgrenze beachten.** Kein flächendeckender Import des Landesrechts. Der Pilot bleibt auf das Schulgesetz und die freigegebenen Dokumente begrenzt.

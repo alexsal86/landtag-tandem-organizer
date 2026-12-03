@@ -10830,13 +10830,6 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "knowledge_law_links_law_fkey"
-            columns: ["tenant_id", "legal_act_id"]
-            isOneToOne: false
-            referencedRelation: "laws"
-            referencedColumns: ["tenant_id", "id"]
-          },
-          {
             foreignKeyName: "knowledge_law_links_legal_act_fkey"
             columns: ["legal_act_id"]
             isOneToOne: false
@@ -11533,7 +11526,6 @@ export type Database = {
         Row: {
           created_at: string
           id: string
-          law_id: string | null
           legal_act_id: string | null
           tenant_id: string
           user_id: string
@@ -11542,7 +11534,6 @@ export type Database = {
         Insert: {
           created_at?: string
           id?: string
-          law_id?: string | null
           legal_act_id?: string | null
           tenant_id: string
           user_id: string
@@ -11550,19 +11541,11 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
-          law_id?: string | null
           legal_act_id?: string | null
           tenant_id?: string
           user_id?: string
         }
         Relationships: [
-          {
-            foreignKeyName: "law_catalog_pins_law_tenant_fkey"
-            columns: ["tenant_id", "law_id"]
-            isOneToOne: false
-            referencedRelation: "laws"
-            referencedColumns: ["tenant_id", "id"]
-          },
           {
             foreignKeyName: "law_catalog_pins_legal_act_id_fkey"
             columns: ["legal_act_id"]
@@ -11572,60 +11555,6 @@ export type Database = {
           },
           {
             foreignKeyName: "law_catalog_pins_tenant_id_fkey"
-            columns: ["tenant_id"]
-            isOneToOne: false
-            referencedRelation: "tenants"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      law_legal_act_link_event_archive: {
-        Row: {
-          action: string
-          archive_reason: string
-          archived_at: string
-          archived_by: string | null
-          changed_at: string
-          changed_by: string | null
-          event_id: string
-          id: string
-          law_id: string
-          legal_act_id: string | null
-          previous_legal_act_id: string | null
-          tenant_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          action: string
-          archive_reason: string
-          archived_at?: string
-          archived_by?: string | null
-          changed_at: string
-          changed_by?: string | null
-          event_id: string
-          id?: string
-          law_id: string
-          legal_act_id?: string | null
-          previous_legal_act_id?: string | null
-          tenant_id: string
-        }
-        Update: {
-          action?: string
-          archive_reason?: string
-          archived_at?: string
-          archived_by?: string | null
-          changed_at?: string
-          changed_by?: string | null
-          event_id?: string
-          id?: string
-          law_id?: string
-          legal_act_id?: string | null
-          previous_legal_act_id?: string | null
-          tenant_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "law_legal_act_link_event_archive_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
             referencedRelation: "tenants"
@@ -11735,13 +11664,6 @@ export type Database = {
           vorgangs_id?: string
         }
         Relationships: [
-          {
-            foreignKeyName: "law_proceedings_law_fkey"
-            columns: ["tenant_id", "legal_act_id"]
-            isOneToOne: false
-            referencedRelation: "laws"
-            referencedColumns: ["tenant_id", "id"]
-          },
           {
             foreignKeyName: "law_proceedings_proceeding_fkey"
             columns: ["legislature", "vorgangs_id"]
@@ -23809,7 +23731,7 @@ export type Database = {
           created_at: string
           created_by: string
           id: string
-          law_id: string
+          legal_act_id: string
           legal_as_of: string | null
           legal_provision_id: string | null
           legal_provision_version_id: string | null
@@ -23845,7 +23767,7 @@ export type Database = {
           created_at: string
           created_by: string
           id: string
-          law_id: string
+          legal_act_id: string
           legal_as_of: string | null
           legal_provision_id: string | null
           legal_provision_version_id: string | null
@@ -24481,7 +24403,7 @@ export type Database = {
           created_at: string
           created_by: string
           id: string
-          law_id: string
+          legal_act_id: string
           legislature: number
           note: string | null
           provision_reference: string | null
@@ -24515,7 +24437,7 @@ export type Database = {
           created_at: string
           created_by: string
           id: string
-          law_id: string
+          legal_act_id: string
           legislature: number
           note: string | null
           provision_reference: string | null

@@ -17,6 +17,18 @@ import {
   inactive,
 } from './legal-base-db-harness.mjs';
 
+// PGlite bringt pg_trgm nicht mit. Der unscharfe Titelfallback von
+// knowledge_qa_list wird hier deterministisch nachgebildet, damit der Test
+// nicht von optionalen Datenbankerweiterungen abhängt.
+await owner();
+await db.exec(`
+  CREATE SCHEMA IF NOT EXISTS extensions;
+  CREATE OR REPLACE FUNCTION extensions.similarity(text, text) RETURNS real
+    LANGUAGE sql IMMUTABLE AS $$ SELECT CASE WHEN $1 = $2 THEN 1::real ELSE 0::real END $$;
+  CREATE OR REPLACE FUNCTION extensions.word_similarity(text, text) RETURNS real
+    LANGUAGE sql IMMUTABLE AS $$ SELECT CASE WHEN $1 = $2 THEN 1::real ELSE 0::real END $$;
+`);
+
 const createAct = async (title, shortTitle) => {
   await owner();
   const act = (await read(

@@ -232,20 +232,6 @@ beforeEach(() => {
   state.onParamsChange.mockReset();
 });
 
-it("shows a useful empty state with the existing official link when no central text is linked", () => {
-  renderReader({ legalActId: null, legalAct: null });
-
-  expect(
-    screen.getByRole("heading", {
-      name: "Noch kein zentraler Gesetzestext verknüpft",
-    }),
-  ).toBeInTheDocument();
-  expect(
-    screen.getByRole("link", { name: /Amtlichen Gesetzestext der Akte öffnen/ }),
-  ).toHaveAttribute("href", "https://example.test/internal-law");
-  expect(screen.queryByText("Digitaler Gesetzestext")).not.toBeInTheDocument();
-});
-
 it("renders title, fassung, validity, official reference and the complete selected norm", () => {
   renderReader();
 

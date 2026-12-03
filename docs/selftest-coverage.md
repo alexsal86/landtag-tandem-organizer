@@ -4,7 +4,7 @@ _Auto-generiert mit `npm run update:selftest-coverage`._
 
 Quelle: `src/integrations/supabase/types.ts`. Die Angaben beschreiben deklarierte Prüfumfänge, keine erfolgreichen Testläufe und keine Code-Coverage.
 
-Von 393 Tabellen haben 137 ein registriertes Szenario; 0 sind noch nicht eingeordnet. 256 sind befristet ausgenommen, davon 114 als Ausbau offen und 142 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
+Von 392 Tabellen haben 136 ein registriertes Szenario; 0 sind noch nicht eingeordnet. 256 sind befristet ausgenommen, davon 114 als Ausbau offen und 142 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
 
 ## Szenarien
 
@@ -38,7 +38,7 @@ Von 393 Tabellen haben 137 ein registriertes Szenario; 0 sind noch nicht eingeor
 | `law-text-reader` | Digitaler Gesetzestext | legal_acts, legal_act_versions, legal_provisions, legal_provision_versions |
 | `laws-catalog` | Gesetzeskatalog: zentraler Rechtsbestand | legal_acts, legal_act_versions, law_catalog_pins |
 | `laws-links` | Gesetzeszuordnungen | knowledge_law_links, knowledge_questions, knowledge_question_events, knowledge_question_topics, legal_acts, legal_act_versions, legal_provisions, legal_provision_versions, topics |
-| `legal-corpus` | Zentraler Rechtsbestand | legal_acts, legal_act_versions, legal_provisions, legal_provision_versions, legal_import_runs, legal_import_findings, legal_sources, legal_source_documents, law_legal_act_link_event_archive |
+| `legal-corpus` | Zentraler Rechtsbestand | legal_acts, legal_act_versions, legal_provisions, legal_provision_versions, legal_import_runs, legal_import_findings, legal_sources, legal_source_documents |
 | `legislative-memory` | Gesetzesgedächtnis: vollständiger Lebenszyklus | legal_acts, legal_act_versions, legal_provisions, legal_provision_versions, knowledge_law_links, knowledge_questions, knowledge_question_events |
 | `letter-lifecycle` | Brief-Lifecycle (Entwurf → Prüfung → Freigabe → Archiv und Folgeaufgabe) | letters, letter_attachments, letter_collaborators, letter_comments, documents, tasks |
 | `meeting-lifecycle` | Meeting-Lifecycle (vollständig + Field-Verifikation) | meetings, meeting_templates, meeting_protocol_details, meeting_protocol_addenda, meeting_agenda_items, meeting_agenda_documents, meeting_participants, appointments, tasks |
@@ -267,7 +267,6 @@ Von 393 Tabellen haben 137 ein registriertes Szenario; 0 sind noch nicht eingeor
 | `knowledge_questions` | Szenario vorhanden | knowledge-lifecycle, law-proceedings, laws-links, legislative-memory |
 | `knowledge_tags` | Ausstehend bis 2027-06-30 | — |
 | `law_catalog_pins` | Szenario vorhanden | laws-catalog |
-| `law_legal_act_link_event_archive` | Szenario vorhanden | legal-corpus |
 | `law_proceeding_events` | Szenario vorhanden | law-proceedings |
 | `law_proceedings` | Szenario vorhanden | law-proceedings |
 | `leave_requests` | Ausstehend bis 2027-03-31 | — |
@@ -461,7 +460,6 @@ Jede Ausnahme verlangt eine Begründung und ein Ablaufdatum. Abgelaufene, unbegr
 
 | Art | Gültig bis | Umfang | Begründung |
 |---|---|---|---|
-| Ausgenommen | 2027-06-30 | `laws`, `law_legal_act_link_events` | Am 3. Dezember 2026 entfernte Tabellen. Die Vereinheitlichung der Gesetzesbasis hat laws und die append-only-Zuordnungshistorie der lokalen Gesetzesakten ersatzlos gelöscht; Wissensbezüge und Vorgänge zeigen jetzt auf legal_acts und werden in law-links und law-proceedings geprüft. |
 | Ausgenommen | 2027-06-30 | `matrix_credentials` | Zugangsdaten-Speicher je Benutzer; die Zeilentrennung prüft der Schritt own-matrix-token-only in access-boundaries, ein schreibender Selbsttest würde echte Zugangsdaten überschreiben. |
 | Ausgenommen | 2027-06-30 | `appointment_feedback_drafts` | Persönlicher Entwurfsstand einer Person; geprüft wird der abgeschlossene Fachdatensatz, nicht der nur für die verfassende Person sichtbare Zwischenstand. |
 | Ausgenommen | 2027-06-30 | 24 Tabellen | Technische Infrastruktur-, Push-, Cache- oder Protokolltabelle ohne eigenen fachlichen Workflow; geprüft wird die auslösende Funktion. |

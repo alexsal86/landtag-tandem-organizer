@@ -578,18 +578,6 @@ export function LawTextReader({
     section.scrollIntoView?.({ block: "start", behavior: "smooth" });
   };
 
-  if (!legalActId) {
-    return (
-      <div className={styles.reader}>
-        <EmptyState
-          title="Noch kein zentraler Gesetzestext verknüpft"
-          text="Diese Gesetzesakte ist nicht mit einer öffentlichen Rechtsvorschrift verbunden. Die Akte bleibt vollständig nutzbar; der hinterlegte amtliche Link führt weiterhin zur Quelle."
-          officialUrl={officialUrl}
-        />
-      </div>
-    );
-  }
-
   if (versions.isError) {
     return (
       <div className={styles.reader}>

@@ -31,7 +31,6 @@ export const legalCorpusScenario: TestScenario = {
     "legal_import_findings",
     "legal_sources",
     "legal_source_documents",
-    "law_legal_act_link_event_archive",
   ],
   features: ["knowledge", "legislation", "permissions"],
   checks: [

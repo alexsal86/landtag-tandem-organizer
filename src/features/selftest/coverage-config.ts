@@ -25,15 +25,6 @@ export interface CoverageExceptionGroup {
 export const COVERAGE_EXCEPTIONS: CoverageExceptionGroup[] = [
   {
     kind: "excluded",
-    reason: "Am 3. Dezember 2026 entfernte Tabellen. Die Vereinheitlichung der Gesetzesbasis hat laws und die append-only-Zuordnungshistorie der lokalen Gesetzesakten ersatzlos gelöscht; Wissensbezüge und Vorgänge zeigen jetzt auf legal_acts und werden in law-links und law-proceedings geprüft.",
-    expiresOn: "2027-06-30",
-    tables: [
-      "laws",
-      "law_legal_act_link_events",
-    ],
-  },
-  {
-    kind: "excluded",
     reason: "Zugangsdaten-Speicher je Benutzer; die Zeilentrennung prüft der Schritt own-matrix-token-only in access-boundaries, ein schreibender Selbsttest würde echte Zugangsdaten überschreiben.",
     expiresOn: "2027-06-30",
     tables: [

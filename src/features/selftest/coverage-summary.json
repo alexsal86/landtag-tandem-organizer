@@ -2,23 +2,14 @@
   "schemaVersion": 2,
   "source": "src/integrations/supabase/types.ts",
   "counts": {
-    "total": 393,
-    "scenario": 137,
+    "total": 392,
+    "scenario": 136,
     "deferred": 114,
     "excluded": 142,
     "missing": 0,
     "exceptions": 256
   },
   "exceptionGroups": [
-    {
-      "kind": "excluded",
-      "reason": "Am 3. Dezember 2026 entfernte Tabellen. Die Vereinheitlichung der Gesetzesbasis hat laws und die append-only-Zuordnungshistorie der lokalen Gesetzesakten ersatzlos gelöscht; Wissensbezüge und Vorgänge zeigen jetzt auf legal_acts und werden in law-links und law-proceedings geprüft.",
-      "expiresOn": "2027-06-30",
-      "tables": [
-        "laws",
-        "law_legal_act_link_events"
-      ]
-    },
     {
       "kind": "excluded",
       "reason": "Zugangsdaten-Speicher je Benutzer; die Zeilentrennung prüft der Schritt own-matrix-token-only in access-boundaries, ein schreibender Selbsttest würde echte Zugangsdaten überschreiben.",
@@ -1805,8 +1796,7 @@
         "legal_import_runs",
         "legal_import_findings",
         "legal_sources",
-        "legal_source_documents",
-        "law_legal_act_link_event_archive"
+        "legal_source_documents"
       ],
       "features": [
         "knowledge",
@@ -4661,14 +4651,6 @@
       "exception": null
     },
     {
-      "table": "law_legal_act_link_event_archive",
-      "status": "scenario",
-      "scenarios": [
-        "legal-corpus"
-      ],
-      "exception": null
-    },
-    {
       "table": "law_proceeding_events",
       "status": "scenario",
       "scenarios": [
@@ -6583,8 +6565,5 @@
       ]
     }
   ],
-  "errors": [
-    "Ausnahme für unbekannte Tabelle: laws",
-    "Ausnahme für unbekannte Tabelle: law_legal_act_link_events"
-  ]
+  "errors": []
 }
