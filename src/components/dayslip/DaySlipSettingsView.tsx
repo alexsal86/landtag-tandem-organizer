@@ -62,7 +62,7 @@ export function DaySlipSettingsView({ form, dayTemplateInjected, transitioning, 
         <p className="text-xs text-muted-foreground">Fügt vordefinierte Blöcke mit Trennlinien ein. Die Wochentag-Zuordnung wird nur an noch leeren, unbegonnenen Tagen automatisch übernommen.</p>
         <div className="space-y-1 rounded border border-border/50 p-2">
           <p className="text-[11px] font-medium">Automatisch je Wochentag</p>
-          <details className="text-[11px] text-muted-foreground"><summary className="cursor-pointer">Wie funktioniert das?</summary><p>Zum Beispiel Dienstag = Plenartag, Donnerstag = Ausschuss. Gilt einmal pro Tag und nur an noch leeren Zetteln; begonnene Zettel bleiben auch nach späterem Leeren unverändert.</p></details>
+          <details className="text-[11px] text-muted-foreground"><summary className="cursor-pointer">Wie funktioniert das?</summary><p>Zum Beispiel Dienstag = Plenartag, Donnerstag = Ausschuss. Steht im Kalender ein Termin vom Typ Ausschuss, gilt die Ausschuss-Vorlage auch an einem anderen Wochentag. Gilt einmal pro Tag und nur an noch leeren Zetteln; begonnene Zettel bleiben auch nach späterem Leeren unverändert.</p></details>
           <p className="text-[11px] text-muted-foreground">
             {dayTemplateInjected
               ? "Für heute ist die Entscheidung gefallen: automatisch kommt keine Vorlage mehr dazu. Jede Vorlage bleibt manuell wählbar."

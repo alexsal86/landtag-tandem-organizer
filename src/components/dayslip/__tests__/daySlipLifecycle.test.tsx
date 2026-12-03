@@ -634,4 +634,18 @@ describe("Tageszettel lifecycle", () => {
     await act(async () => { expect(await result.current.retrySave()).toBe(true); });
     await waitFor(async () => expect((await offline.read())?.queue).toEqual([]));
   });
+  it("wartet mit der Vorlage auf die Kalendertermine und nimmt dann den Ausschuss", async () => {
+    const hook = renderHook(
+      ({ types }: { types?: string[] }) => useDaySlipStore("user-a", "tenant", { calendarAppointmentTypes: types }),
+      { wrapper: queryWrapper(), initialProps: { types: undefined as string[] | undefined } },
+    );
+    await waitFor(() => expect(hook.result.current.ready).toBe(true));
+    // Solange der Kalender lädt, wird noch keine Vorlage eingefügt, sonst wäre die
+    // Wochentag-Vorlage schon da, bevor der Ausschuss-Termin sie verdrängen kann.
+    await waitFor(() => expect(hook.result.current.todayData.dayTemplateInjected).toBeUndefined());
+    expect(hook.result.current.todayData.html).toBe("");
+    hook.rerender({ types: ["meeting Jour fixe", "Ausschuss Verkehr"] });
+    await waitFor(() => expect(hook.result.current.todayData.dayTemplateInjected).toBe(true));
+    expect(extractLinesFromHtml(hook.result.current.todayData.html).length).toBeGreaterThan(0);
+  });
 });

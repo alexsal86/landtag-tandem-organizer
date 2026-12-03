@@ -2,6 +2,10 @@ import { DaySlipSourcePreview, type DaySlipPreviewTarget } from "./DaySlipSource
 import { DaySlipAppointments } from "./DaySlipAppointments";
 import { useCallback, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { endOfDay, startOfDay } from "date-fns";
+import { useQueryClient } from "@tanstack/react-query";
+import { fetchCalendarData, getDateRange } from "@/components/calendar/hooks/useCalendarData";
+import type { CalendarEvent } from "@/components/calendar/types";
 import { $getRoot } from "lexical";
 import { $createDaySlipLineNode, readSourceFromDataset } from "@/components/lexical/DaySlipLineNode";
 import { DAY_SLIP_APPEND_EVENT, withDaySlipSourceIcon, type DaySlipAppendDetail } from "@/lib/daySlipBridge";
@@ -57,9 +61,36 @@ export function GlobalDaySlipPanel() {
 function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }) {
   const navigate = useNavigate();
   const { users: tenantUsers } = useTenantUsers();
-  const ds = useDaySlipStore(userId, tenantId);
+  const queryClient = useQueryClient();
+  const [calendarAppointmentTypes, setCalendarAppointmentTypes] = useState<string[] | undefined>(undefined);
+  const storeOptions = useMemo(() => ({ calendarAppointmentTypes }), [calendarAppointmentTypes]);
+  const ds = useDaySlipStore(userId, tenantId, storeOptions);
   const chrome = useDaySlipPanelChrome();
   const { open, setOpen, docked, layout, showSettings, showArchive, showSearch, switchView, contentTransitioning, closing, closePanel } = chrome;
+
+  // Ein Ausschuss-Termin im Kalender wählt die Ausschuss-Vorlage statt der Wochentag-Vorlage.
+  // Die Tagesdaten kommen aus demselben Cache wie die Kalenderansicht, damit auch
+  // wiederkehrende Termine zählen; ohne Kalenderdaten bleibt es bei der Wochentag-Zuordnung.
+  useEffect(() => {
+    if (!ds.ready) return;
+    const today = new Date(`${ds.todayKey}T12:00:00`);
+    const [start, end] = getDateRange(today, "day");
+    const queryKey = ["calendar-data", start.toISOString(), end.toISOString(), tenantId];
+    let cancelled = false;
+    setCalendarAppointmentTypes(undefined);
+    const apply = (events: CalendarEvent[]) => {
+      if (cancelled) return;
+      setCalendarAppointmentTypes(events
+        .filter(event => event.date <= endOfDay(today) && (event.endTime ?? event.date) >= startOfDay(today))
+        .map(event => `${event.type} ${event.title}`));
+    };
+    const cached = queryClient.getQueryData<CalendarEvent[]>(queryKey);
+    if (cached) { apply(cached); return () => { cancelled = true; }; }
+    void queryClient.ensureQueryData({ queryKey, queryFn: () => fetchCalendarData(today, "day", tenantId) })
+      .then(apply)
+      .catch(() => apply([]));
+    return () => { cancelled = true; };
+  }, [ds.ready, ds.todayKey, tenantId, queryClient]);
 
   const [sourcePreview, setSourcePreview] = useState<DaySlipPreviewTarget | null>(null);
   const [grouped, setGrouped] = useState(true);

@@ -254,8 +254,32 @@ export const weekdayKey = (date: Date): (typeof WEEK_DAYS)[number] => {
 
 export const weekdayOfDayKey = (dayKey: string): (typeof WEEK_DAYS)[number] => weekdayKey(new Date(`${dayKey}T12:00:00`));
 
-/** The template mapped to that weekday, if the mapping still points at an existing template. */
-export const templateForDayKey = (dayKey: string, templates: DayTemplate[], weekdayTemplates: WeekdayTemplates): DayTemplate | undefined => {
+export const COMMITTEE_TEMPLATE_ID = "committee-day";
+
+/** Ein Ausschuss-Termin trägt „Ausschuss“ in Kategorie oder Titel; Plenartage zählen nicht. */
+export const isCommitteeAppointment = (label: string) =>
+  /ausschuss/i.test(label) && !/plenar/i.test(label);
+
+/** Die Ausschuss-Vorlage: die bekannte ID oder eine selbst umbenannte Vorlage mit Ausschuss im Namen. */
+export const committeeTemplateFor = (templates: DayTemplate[]): DayTemplate | undefined =>
+  templates.find(template => template.id === COMMITTEE_TEMPLATE_ID)
+  ?? templates.find(template => isCommitteeAppointment(template.name));
+
+/**
+ * Die Vorlage des Tages. Steht im Kalender ein Termin vom Typ Ausschuss, gilt die
+ * Ausschuss-Vorlage – auch an einem Dienstag mit Plenartag-Vorlage; sonst entscheidet
+ * die Wochentag-Zuordnung. Ohne Ausschuss-Vorlage bleibt es beim Wochentag.
+ */
+export const templateForDayKey = (
+  dayKey: string,
+  templates: DayTemplate[],
+  weekdayTemplates: WeekdayTemplates,
+  appointmentLabels: string[] = [],
+): DayTemplate | undefined => {
+  if (appointmentLabels.some(isCommitteeAppointment)) {
+    const committee = committeeTemplateFor(templates);
+    if (committee) return committee;
+  }
   const id = weekdayTemplates[weekdayOfDayKey(dayKey)];
   return id ? templates.find(template => template.id === id) : undefined;
 };

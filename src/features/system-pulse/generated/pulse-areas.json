@@ -1569,6 +1569,7 @@
             "Keine doppelte Übernahme",
             "Abschluss der verknüpften Originalaufgabe",
             "Wochentag-Vorlage, Wochenplan und Routinen entscheiden einmal pro Tag; nur leere Zettel erhalten Vorlage und Plan",
+            "Ausschuss-Termin im Kalender wählt die Ausschuss-Vorlage statt der Wochentag-Vorlage",
             "Archivierte Vorlagenentscheidung übersteht Speichern und Neuladen",
             "Export trifft dasselbe Ziel ohne Dublette (Aufgabe und Notiz)",
             "Schreiben in einen fremden Zettel wird verweigert, fremde Zettel bleiben unlesbar",
@@ -1636,6 +1637,10 @@
             {
               "id": "link-state-reconcile",
               "label": "Verknüpfte Zeilen folgen Erledigung, Wiedereröffnung, Frist und Löschung"
+            },
+            {
+              "id": "template-from-appointment",
+              "label": "Ausschuss-Termin im Kalender wählt die Ausschuss-Vorlage"
             },
             {
               "id": "start-injection-once",
