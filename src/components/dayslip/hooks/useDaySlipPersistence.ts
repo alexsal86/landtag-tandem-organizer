@@ -9,8 +9,8 @@ import { mergeDaySlipsWithBase } from "../daySlipMerge";
 import { registerLocalFlush } from "@/features/privacy/localSync";
 import { localWritesAllowed } from "@/features/privacy/localWriteLock";
 import { syncWriteAllowedNow, trackLocalSync } from "@/features/privacy/syncSessionState";
-import { acknowledgeWrite, recordFailure, writeBaseRevision, type PendingWrite } from "../offline/changeQueue";
-import { createDaySlipOfflineStore } from "../offline/offlineStore";
+import { acknowledgeWrite, pendingKeys, recordFailure, shouldRetryAutomatically, writeBaseRevision, type PendingWrite } from "../offline/changeQueue";
+import { createDaySlipOfflineStore, type DaySlipLinkStateSnapshot } from "../offline/offlineStore";
 
 export type SaveStatus = "loading" | "saving" | "saved" | "error";
 interface Cache {
@@ -25,6 +25,14 @@ interface Cache {
 }
 /** Nach einem Konflikt wird zusammengeführt und erneut geschrieben; drei Anläufe reichen für jedes realistische Maß an Parallelität. */
 const MAX_MERGE_ATTEMPTS = 3;
+
+/** Gleiche Warteschlange? Verhindert, dass jede Tasteneingabe die Anzeige neu rendert. */
+const samePending = (left: readonly PendingWrite[], right: readonly PendingWrite[]): boolean =>
+  left.length === right.length && left.every((entry, index) => {
+    const other = right[index];
+    return entry.key === other?.key && entry.version === other.version
+      && entry.attempts === other.attempts && entry.lastError === other.lastError;
+  });
 
 interface SaveResult {
   status?: string;
@@ -109,6 +117,15 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
   // damit ein ungespeicherter Tag nicht plötzlich auf einer fremden Revision aufsetzt.
   const revisions = useRef(new Map(Object.entries(initial.revisions ?? {})));
   const [mergeVersion, setMergeVersion] = useState(0);
+  // Netz und Warteschlange als sichtbarer Zustand: Die Anzeige behauptet nie
+  // "Gespeichert", solange noch Fassungen auf diesem Gerät liegen.
+  const [online, setOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine));
+  const [pending, setPending] = useState<PendingWrite[]>(initial.queue ?? []);
+  // Letzte Zusammenführung mit einem anderen Gerät: sichtbar machen, statt sie still zu vollziehen.
+  const [lastMerge, setLastMerge] = useState<{ conflicts: number; at: number } | null>(null);
+  // Letzter bekannter Verknüpfungsstand; offline nur zur Anzeige.
+  const linkStates = useRef<DaySlipLinkStateSnapshot>({});
+  const [linkStatesAt, setLinkStatesAt] = useState<number | null>(null);
 
   // Dauerhafte Ablage (IndexedDB, sonst localStorage): startet offline und hält die
   // Warteschlange über Neustarts. Der synchrone localStorage-Stand bleibt für den
@@ -133,6 +150,10 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
     setSaveStatus("error");
     setSaveError(error && typeof error === "object" && "message" in error ? String(error.message) : String(error));
   }, []);
+  const publishPending = useCallback(() => {
+    const next = [...pendingWrites.current.values()];
+    setPending(previous => (samePending(previous, next) ? previous : next));
+  }, []);
   const persistOffline = useCallback(() => {
     const snapshot = {
       store: boundedStore(),
@@ -141,13 +162,23 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
       // samt Ausgangsstand bleiben damit auch ohne localStorage erhalten.
       revisions: Object.fromEntries(revisions.current),
       queue: [...pendingWrites.current.values()],
+      linkStates: linkStates.current,
       savedAt: Date.now(),
     };
     // Ein IndexedDB-Fehler ist ein echter Dauerhaftigkeitsfehler und wird gemeldet,
     // statt einen gespeicherten Stand vorzutäuschen.
     void offline.then(target => target.write(snapshot)).catch(reportError);
   }, [offline, boundedStore, reportError]);
+  const clearMergeNotice = useCallback(() => setLastMerge(null), []);
+  const saveLinkStates = useCallback((entries: DaySlipLinkStateSnapshot) => {
+    linkStates.current = entries;
+    const lastCheck = Math.max(0, ...Object.values(entries).map(entry => Number(entry.checkedAt) || 0));
+    setLinkStatesAt(lastCheck || null);
+    persistOffline();
+  }, [persistOffline]);
   const cache = useCallback(() => {
+    // Die Anzeige folgt der dauerhaften Warteschlange, auch wenn localStorage voll ist.
+    publishPending();
     // Während einer Abmeldung entsteht keine neue Tageszettel-Kopie.
     if (!localWritesAllowed()) return;
     try {
@@ -164,7 +195,7 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
       // dauerhafte IndexedDB-Kopie wird davon unabhängig geschrieben.
     }
     persistOffline();
-  }, [cacheKey, persistOffline, boundedStore]);
+  }, [cacheKey, persistOffline, boundedStore, publishPending]);
 
 
   const saveDay = useCallback(async (key: string, signal: AbortSignal): Promise<boolean> => {
@@ -203,7 +234,11 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
       // lokalen Ausgangsstand zusammenführen und auf der neuen Revision erneut schreiben.
       const remote = result.data ? normalizeStore({ [key]: result.data })[key] : undefined;
       const local = storeRef.current[key];
-      const merged = remote ? mergeDaySlipsWithBase(pending?.baseData ?? null, local, remote).day : local;
+      const merge = remote
+        ? mergeDaySlipsWithBase(pending?.baseData ?? null, local, remote)
+        : { day: local, stats: { added: 0, conflicts: 0 } };
+      const merged = merge.day;
+      if (merge.stats.conflicts > 0) setLastMerge({ conflicts: merge.stats.conflicts, at: Date.now() });
       const confirmed = Number(result.revision ?? 0);
       storeRef.current = { ...storeRef.current, [key]: merged };
       if (active.current) renderStore(storeRef.current);
@@ -221,7 +256,10 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
     throw new Error("Der Tageszettel wurde parallel zu oft geändert. Bitte erneut speichern.");
   }, [cache, cacheKey, tenantId]);
 
-  const flush = useCallback((signal?: AbortSignal): Promise<boolean> => {
+  const flush = useCallback((signal?: AbortSignal, options?: { force?: boolean }): Promise<boolean> => {
+    // Automatische Läufe respektieren die Versuchsgrenze; nur ein ausdrücklicher
+    // Wiederholversuch startet aufgegebene Fassungen erneut.
+    const force = options?.force ?? false;
     if (saving.current) {
       // Ein bereits laufender Speichervorgang übernimmt den Abbruch des Aufrufs.
       if (signal) {
@@ -254,16 +292,34 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
           // Vor jedem weiteren Schreibvorgang: abgebrochen, gesperrt oder anderes Konto?
           if (!syncWriteAllowedNow(userId, abortSignal)) return false;
           const versions = new Map(dirty.current);
-          const keys = [...versions.keys()].filter(key => storeRef.current[key]);
+          // Reihenfolge aus der dauerhaften Warteschlange (FIFO nach erstem Eintrag),
+          // nicht aus der zufälligen Reihenfolge der Dirty-Map.
+          const keys = pendingKeys([...pendingWrites.current.values()])
+            .filter(key => versions.has(key) && storeRef.current[key]);
+          for (const key of versions.keys()) {
+            if (storeRef.current[key] && !keys.includes(key)) keys.push(key);
+          }
           let allSaved = true;
+          let skipped = 0;
           for (const key of keys) {
             if (!syncWriteAllowedNow(userId, abortSignal)) return false;
+            const entry = pendingWrites.current.get(key);
+            if (!force && entry && !shouldRetryAutomatically(entry)) {
+              skipped += 1;
+              allSaved = false;
+              continue;
+            }
             attemptedKey = key;
             if (!await saveDay(key, abortSignal)) { allSaved = false; break; }
           }
           // Ein Tag ohne Serverbestätigung bleibt in der Warteschlange und der Lauf meldet
           // "nicht übertragen" – sonst meldet die Abmeldung Erfolg für Daten, die noch hier liegen.
-          if (!allSaved) return false;
+          if (!allSaved) {
+            if (skipped > 0) {
+              reportError(new Error(`${skipped === 1 ? "Ein Tag" : `${skipped} Tage`} konnten nicht übertragen werden. „Erneut versuchen“ startet einen neuen Lauf.`));
+            }
+            return false;
+          }
           if (!syncWriteAllowedNow(userId, abortSignal)) return false;
           versions.forEach((version, key) => {
             if (dirty.current.get(key) !== version) return;
@@ -388,6 +444,10 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
             const current = revisions.current.get(key);
             if (current === undefined || value > current) revisions.current.set(key, value);
           });
+          linkStates.current = snapshot.linkStates ?? {};
+          const lastLinkCheck = Math.max(0, ...Object.values(linkStates.current).map(entry => Number(entry.checkedAt) || 0));
+          setLinkStatesAt(lastLinkCheck || null);
+          publishPending();
           readyRef.current = true;
           setReady(true);
           if (active.current) setSaveStatus(dirty.current.size ? "saving" : "saved");
@@ -484,6 +544,9 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
       settingsVersion.current = next.settingsDirty ? 1 : 0;
       revisions.current = new Map(Object.entries(next.revisions ?? {}));
       pendingWrites.current = new Map((next.queue ?? []).map(entry => [entry.key, entry]));
+      linkStates.current = {};
+      setLinkStatesAt(null);
+      publishPending();
       windowKnown.current = false;
       readyRef.current = false;
       setReady(false);
@@ -523,7 +586,33 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
     return () => { window.removeEventListener("online", retry); window.removeEventListener("focus", focus); window.removeEventListener("pagehide", leave); document.removeEventListener("visibilitychange", visibility); };
   }, [cache, flush, load]);
 
-  const retrySave = useCallback(async () => { retryCount.current = 0; if (!readyRef.current) await load(); return flush(); }, [load, flush]);
+  const retrySave = useCallback(async () => {
+    retryCount.current = 0;
+    if (!readyRef.current) await load();
+    return flush(undefined, { force: true });
+  }, [load, flush]);
+
+  // Offene Fassungen werden auch ohne Ereignis regelmäßig versucht: Wer den Tab
+  // offen lässt, soll nicht erst beim nächsten Fokus übertragen.
+  useEffect(() => {
+    if (!ready) return;
+    const timer = setInterval(() => {
+      if (!pendingWrites.current.size && !dirty.current.size && !settingsVersion.current) return;
+      void flush();
+    }, 60000);
+    return () => clearInterval(timer);
+  }, [ready, flush]);
+
+  useEffect(() => {
+    const up = () => setOnline(true);
+    const down = () => setOnline(false);
+    window.addEventListener("online", up);
+    window.addEventListener("offline", down);
+    return () => {
+      window.removeEventListener("online", up);
+      window.removeEventListener("offline", down);
+    };
+  }, []);
 
   // Archiv: seitenweise ältere abgeschlossene Tage, ohne den Bestand vollständig zu laden.
   const [archiveLoading, setArchiveLoading] = useState(false);
@@ -585,5 +674,9 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
     // darf bei der Abmeldung nicht als Erfolg erscheinen.
     flush: signal => flush(signal),
   }), [userId, tenantId, flush]);
-  return { store, storeRef, setStore, settings, setSettings, ready, saveStatus, saveError, flush, retrySave, mergeVersion, archiveLoading, archiveHasMore, loadArchivePage, loadArchiveDay };
+  return {
+    store, storeRef, setStore, settings, setSettings, ready, saveStatus, saveError,
+    flush, retrySave, mergeVersion, archiveLoading, archiveHasMore, loadArchivePage, loadArchiveDay,
+    online, pending, linkStatesAt, saveLinkStates, lastMerge, clearMergeNotice,
+  };
 }

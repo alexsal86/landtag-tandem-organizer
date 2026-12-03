@@ -83,7 +83,10 @@ export function DaySlipSettingsView({ form, dayTemplateInjected, transitioning, 
             </label>
           ))}
         </div>
-        <h3 className="text-sm font-medium">Deine Vorlagen</h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-medium">Deine Vorlagen</h3>
+          <button type="button" className="rounded border border-border/60 px-2 py-1 text-xs hover:bg-muted" onClick={() => form.prepareYesterdayTemplate(todayKey)}>Gestrigen Zettel als Vorlage</button>
+        </div>
         <div className="space-y-2">
           {form.dayTemplates.map(template => {
             const lines = template.lines.filter(line => line.trim() && !parseRuleLine(line).isRule);

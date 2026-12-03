@@ -30,6 +30,9 @@ import { useDaySlipLineJump } from "./hooks/useDaySlipLineJump";
 import { DaySlipSearchView } from "./DaySlipSearchView";
 import type { DaySlipSearchEntity, DaySlipSearchHit } from "./daySlipSearch";
 import { DaySlipPanelHeader } from "./DaySlipPanelHeader";
+import { summarizeDaySlipSync } from "./daySlipSyncStatus";
+import { daySlipLineHistory } from "./daySlipLineHistory";
+import { buildDaySlipWeekReview } from "./daySlipWeekReview";
 import { DaySlipSettingsView } from "./DaySlipSettingsView";
 import { DaySlipArchiveView } from "./DaySlipArchiveView";
 import { DaySlipWeekPlanning } from "./DaySlipWeekPlanning";
@@ -115,6 +118,13 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
   }, [ds.weekPlan, ds.todayData, ds.todayKey]);
   const pastOpenDays = useMemo(() => openPastDays(ds.store, ds.todayKey), [ds.store, ds.todayKey]);
   const snoozeOptions = useMemo(() => snoozePresets(ds.todayKey), [ds.todayKey]);
+  const weekReview = useMemo(() => buildDaySlipWeekReview(ds.store, ds.todayKey), [ds.store, ds.todayKey]);
+  const sync = useMemo(() => summarizeDaySlipSync({
+    pending: ds.pending,
+    online: ds.online,
+    saveStatus: ds.saveStatus,
+    linkStatesAt: ds.linkStatesAt,
+  }), [ds.pending, ds.online, ds.saveStatus, ds.linkStatesAt]);
   // Strukturierte Abschlussübersicht: Fristen, Zusagen, Aufgaben, Unzugeordnetes und Wiedervorlagen.
   const closeOverview = useMemo(() => buildDaySlipCloseOverview({
     store: ds.store,
@@ -185,6 +195,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
     toggleStrike: ds.toggleStrike,
     toggleResolveLine: ds.toggleResolveLine,
     startTask: dayClose.startTask,
+    historyFor: lineId => daySlipLineHistory(ds.todayData, lineId),
   });
 
   const openLineContextMenu = contextMenu.open;
@@ -199,7 +210,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
     onOpenDay: key => { setViewKey(key); switchView("default"); },
   });
 
-  const search = useDaySlipSearch({ tenantId, ready: ds.ready });
+  const search = useDaySlipSearch({ tenantId, ready: ds.ready, store: ds.store, online: ds.online });
   const { jumpTo: jumpToLine } = useDaySlipLineJump({
     editorRef: ds.editorRef,
     editorReadyVersion: ds.editorReadyVersion,
@@ -371,6 +382,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
             saveStatus={ds.saveStatus}
             saveError={ds.saveError}
             deadlineError={ds.deadlineError}
+            sync={sync}
             appointments={ds.ready && dayView.isToday && !showSettings && !showArchive && !showSearch
               ? <DaySlipAppointments canAdd={canDropToDaySlip && !ds.resolveMode} />
               : undefined}
@@ -433,6 +445,12 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
                 onToggle={() => setGrouped(value => !value)}
                 onAdd={canDropToDaySlip && showLineList ? addEditorLine : undefined}
               />}
+              {ds.lastMerge && (
+                <div className="border-b border-primary/30 bg-primary/5 px-4 py-2 text-xs" role="status">
+                  <p>{ds.lastMerge.conflicts === 1 ? "Eine Zeile wurde" : `${ds.lastMerge.conflicts} Zeilen wurden`} mit einem anderen Gerät zusammengeführt. Die fremde Fassung steht als Kopie daneben.</p>
+                  <button type="button" className="mt-1 underline" onClick={ds.clearMergeNotice}>Verstanden</button>
+                </div>
+              )}
               {!ds.todayData.completedAt && <DaySlipWeekPlanning
                 key={`week-${ds.todayKey}`}
                 recurringItems={ds.recurringItems}
@@ -442,6 +460,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
                 onAppendMissing={() => ds.appendLinesToToday(missingPlanLines)}
                 carryEntries={ds.carryEntries}
                 onCarryOver={ds.carryOver}
+                review={weekReview}
               />}
 
               <DaySlipLexicalEditor

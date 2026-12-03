@@ -10,7 +10,9 @@ import type { LegalImportRpc } from "../legal-import/pipeline";
 import { identitySnapshotFromRpc } from "./logic";
 import type {
   AdminActDetail,
+  AdminActUpdateInput,
   AdminActsPage,
+  AdminCorrectionInput,
   AdminImportDetail,
   AdminImportFilters,
   AdminImportsPage,
@@ -19,6 +21,7 @@ import type {
   AdminProvision,
   AdminSourceRow,
   AdminVersionDocument,
+  AdminVersionEditInput,
 } from "./types";
 
 type UntypedRpc = (
@@ -179,6 +182,51 @@ export const applyAdminImport = async (
     { rpc: legalImportRpc, classify },
   );
 };
+
+export const updateAdminAct = (input: AdminActUpdateInput): Promise<{ id: string; revision: number }> =>
+  call("legal_corpus_admin_act_update", {
+    p_act: input.actId,
+    p_revision: input.revision,
+    p_title: input.title,
+    p_short_title: input.shortTitle,
+    p_official_abbreviation: input.officialAbbreviation || null,
+    p_gliederungsnummer: input.gliederungsnummer || null,
+    p_official_reference: input.officialReference || null,
+    p_source_url: input.sourceUrl || null,
+    p_description: input.description,
+  });
+
+export const editAdminVersion = (
+  input: AdminVersionEditInput,
+): Promise<{ id: string; revision: number }> =>
+  call("legal_corpus_admin_version_edit", {
+    p_version: input.versionId,
+    p_revision: input.revision,
+    p_version_label: input.versionLabel,
+    p_status: input.status,
+    p_completeness: input.completeness,
+    p_valid_from: input.validFrom,
+    p_valid_to: input.validTo || null,
+    p_promulgated_on: input.promulgatedOn || null,
+    p_official_reference: input.officialReference || null,
+    p_source_url: input.sourceUrl || null,
+    p_notes: input.notes || null,
+    p_items: input.provisions.map((provision) => ({
+      id: provision.id,
+      label: provision.label,
+      heading: provision.heading || null,
+      text_content: provision.textContent,
+    })),
+  });
+
+export const createAdminCorrection = (
+  input: AdminCorrectionInput,
+): Promise<{ id: string; revision: number }> =>
+  call("legal_corpus_admin_correction_create", {
+    p_source_version: input.sourceVersionId,
+    p_version_label: input.versionLabel,
+    p_reason: input.reason,
+  });
 
 export const verifyAdminVersion = (
   versionId: string,

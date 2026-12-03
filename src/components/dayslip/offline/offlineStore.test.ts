@@ -20,6 +20,7 @@ const snapshot = (): OfflineSnapshot => ({
     baseData: { html: "<p data-line-id=\"a\">Ausgang</p>", plainText: "Ausgang" },
   }],
   revisions: { "2026-12-01": 4 },
+  linkStates: {},
   savedAt: 42,
 });
 

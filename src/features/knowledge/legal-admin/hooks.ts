@@ -7,10 +7,18 @@ import {
   getAdminOverview,
   getAdminSources,
   getAdminVersion,
+  updateAdminAct,
+  editAdminVersion,
+  createAdminCorrection,
   publishAdminVersion,
   verifyAdminVersion,
 } from "./api";
-import type { AdminImportFilters } from "./types";
+import type {
+  AdminActUpdateInput,
+  AdminCorrectionInput,
+  AdminImportFilters,
+  AdminVersionEditInput,
+} from "./types";
 
 const KEY = "legal-admin";
 
@@ -33,6 +41,14 @@ const invalidateLegalAdmin = async (queryClient: ReturnType<typeof useQueryClien
     queryClient.invalidateQueries({ queryKey: ["legal-act-version"] }),
     queryClient.invalidateQueries({ queryKey: ["legal-act-search"] }),
   ]);
+};
+
+/** Eine geänderte zentrale Akte muss auch im öffentlichen Gesetzeskatalog neu laden. */
+const invalidateLawCatalog = async (queryClient: ReturnType<typeof useQueryClient>): Promise<void> => {
+  await queryClient.invalidateQueries({
+    queryKey: ["knowledge"],
+    predicate: (query) => query.queryKey.includes("laws"),
+  });
 };
 
 export function useAdminOverview(enabled = true) {
@@ -106,6 +122,33 @@ export function useVerifyAdminVersion() {
       status: "verified" | "disputed" | "rejected" | "unverified";
       note: string | null;
     }) => verifyAdminVersion(input.versionId, input.status, input.note),
+    onSuccess: async () => invalidateLegalAdmin(queryClient),
+  });
+}
+
+export function useUpdateAdminAct() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: AdminActUpdateInput) => updateAdminAct(input),
+    onSuccess: async () => {
+      await invalidateLegalAdmin(queryClient);
+      await invalidateLawCatalog(queryClient);
+    },
+  });
+}
+
+export function useEditAdminVersion() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: AdminVersionEditInput) => editAdminVersion(input),
+    onSuccess: async () => invalidateLegalAdmin(queryClient),
+  });
+}
+
+export function useCreateAdminCorrection() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: AdminCorrectionInput) => createAdminCorrection(input),
     onSuccess: async () => invalidateLegalAdmin(queryClient),
   });
 }

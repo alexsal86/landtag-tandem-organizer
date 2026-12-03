@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { notify } from "@/lib/notify";
 import { sourcePath } from "../daySlipState";
 import type { RemovedDaySlipLine } from "../daySlipState";
+import type { DaySlipLineHistoryEntry } from "../daySlipLineHistory";
 import type { DaySlipSource, ResolveTarget, TaskOptions } from "../dayslipTypes";
 
 export type DaySlipContextMenuTarget = { x: number; y: number; lineId: string; text: string };
@@ -14,9 +15,11 @@ type LineContextMenuOptions = {
   restoreLine: (removed: RemovedDaySlipLine) => void;
   createFromLine: (lineId: string, text: string, target: "note" | "task", taskOptions?: TaskOptions) => Promise<boolean>;
   toggleStrike: (lineId: string) => void;
-  toggleResolveLine: (lineId: string, text: string, target: ResolveTarget, snoozeUntil?: string) => void;
+  toggleResolveLine: (lineId: string, text: string, target: ResolveTarget, snoozeUntil?: string, taskOptions?: TaskOptions, snoozeNote?: string) => void;
   /** Öffnet den Dialog „Als Aufgabe erstellen“ für diese Zeile. */
   startTask: (lineId: string, text: string) => void;
+  /** Verlauf der Zeile aus den vorhandenen Tagesdaten. */
+  historyFor: (lineId: string) => DaySlipLineHistoryEntry[];
 };
 
 /**
@@ -32,9 +35,13 @@ export function useDaySlipLineContextMenu({
   toggleStrike,
   toggleResolveLine,
   startTask,
+  historyFor,
 }: LineContextMenuOptions) {
   const navigate = useNavigate();
   const [menu, setMenu] = useState<DaySlipContextMenuTarget | null>(null);
+  const [history, setHistory] = useState<{ title: string; entries: DaySlipLineHistoryEntry[] } | null>(null);
+  const [snoozeOpen, setSnoozeOpen] = useState(false);
+  const [snoozeNote, setSnoozeNote] = useState("");
 
   useEffect(() => {
     const close = () => setMenu(null);
@@ -82,10 +89,30 @@ export function useDaySlipLineContextMenu({
   }, [createFromLine, menu]);
 
   const snooze = useCallback(() => {
+    setSnoozeNote("");
+    setSnoozeOpen(true);
+  }, []);
+
+  const confirmSnooze = useCallback(() => {
     if (!menu) return;
-    toggleResolveLine(menu.lineId, menu.text, "snoozed");
+    toggleResolveLine(menu.lineId, menu.text, "snoozed", undefined, undefined, snoozeNote);
+    setSnoozeOpen(false);
+    setSnoozeNote("");
     setMenu(null);
-  }, [menu, toggleResolveLine]);
+  }, [menu, snoozeNote, toggleResolveLine]);
+
+  const cancelSnooze = useCallback(() => {
+    setSnoozeOpen(false);
+    setSnoozeNote("");
+  }, []);
+
+  const showHistory = useCallback(() => {
+    if (!menu) return;
+    setHistory({ title: menu.text, entries: historyFor(menu.lineId) });
+    setMenu(null);
+  }, [historyFor, menu]);
+
+  const closeHistory = useCallback(() => setHistory(null), []);
 
   const remove = useCallback(() => {
     if (!menu) return;
@@ -114,6 +141,14 @@ export function useDaySlipLineContextMenu({
     createTask,
     saveAsNote,
     snooze,
+    snoozeOpen,
+    snoozeNote,
+    setSnoozeNote,
+    confirmSnooze,
+    cancelSnooze,
+    history,
+    showHistory,
+    closeHistory,
     remove,
   };
 }
