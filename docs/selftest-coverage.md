@@ -4,13 +4,13 @@ _Auto-generiert mit `npm run update:selftest-coverage`._
 
 Quelle: `src/integrations/supabase/types.ts`. Die Angaben beschreiben deklarierte Prüfumfänge, keine erfolgreichen Testläufe und keine Code-Coverage.
 
-Von 392 Tabellen haben 136 ein registriertes Szenario; 0 sind noch nicht eingeordnet. 256 sind befristet ausgenommen, davon 114 als Ausbau offen und 142 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
+Von 393 Tabellen haben 137 ein registriertes Szenario; 0 sind noch nicht eingeordnet. 256 sind befristet ausgenommen, davon 114 als Ausbau offen und 142 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
 
 ## Szenarien
 
 | ID | Titel | Tabellen |
 |---|---|---|
-| `access-boundaries` | Zugriffsschutz (Bürogrenzen und Entscheiderrolle) | appointment_requests |
+| `access-boundaries` | Zugriffsschutz (Bürogrenzen und Entscheiderrolle) | appointment_requests, fraktion_buero_links |
 | `admin-controls` | Adminregeln: Feldschutz, Aktionen, Export, Rücknahme und Feeds | Keine (reine Regeln) |
 | `annual-task-stafette` | Jahresaufgabe → Büroaufgabe → Jahresabschluss | annual_tasks, annual_task_completions, tasks |
 | `appointment-briefing-lifecycle` | Briefing-Lifecycle (vergeben → Aufgabe → vorlegen → freigeben) | appointments, tasks, appointment_change_alerts |
@@ -241,6 +241,7 @@ Von 392 Tabellen haben 136 ein registriertes Szenario; 0 sind noch nicht eingeor
 | `external_events` | Ausstehend bis 2027-06-30 | — |
 | `facts` | Ausstehend bis 2027-06-30 | — |
 | `field_permissions` | Ausstehend bis 2027-06-30 | — |
+| `fraktion_buero_links` | Szenario vorhanden | access-boundaries |
 | `funding_participants` | Szenario vorhanden | contact-relations |
 | `fundings` | Szenario vorhanden | contact-relations |
 | `gdpr_requests` | Szenario vorhanden | contact-relations |

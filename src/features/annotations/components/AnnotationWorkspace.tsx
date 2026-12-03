@@ -1,3 +1,4 @@
+import { isOfficeRole } from "../../../../supabase/functions/_shared/tenant-roles";
 import { documentBucket } from "@/features/documents/documentStorage";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -104,13 +105,10 @@ export function AnnotationWorkspace({ document: doc, open, onOpenChange, initial
   const roles = useQuery({
     queryKey: ["annotation-permissions", doc?.tenant_id, user?.id], enabled: !!user?.id && !!doc?.tenant_id, staleTime: 60_000,
     queryFn: async () => {
-      const [assigned, membership] = await Promise.all([
-        supabase.from('user_roles').select('role').eq('user_id', user!.id),
-        supabase.from('user_tenant_memberships').select('user_id').eq('tenant_id', doc!.tenant_id).eq('user_id', user!.id).eq('is_active', true).limit(1),
-      ]);
-      if (assigned.error) throw assigned.error;
-      if (membership.error) throw membership.error;
-      return { roles: (assigned.data ?? []).map(row => row.role), member: !!membership.data?.length };
+      const { data: role, error } = await supabase.rpc("get_current_tenant_role", { _tenant_id: doc!.tenant_id });
+      if (error) throw error;
+      const member = isOfficeRole(role);
+      return { roles: member ? [role] : [], member };
     },
   });
   useEffect(() => {

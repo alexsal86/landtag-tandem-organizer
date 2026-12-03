@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { notify } from "@/lib/notify";
 import type { Database } from "@/integrations/supabase/types";
-import { ACTION_KEYS, FEATURE_KEYS, FIELD_TARGETS, PERMISSION_ROLES } from "@/features/permissions/catalog";
+import { ACTION_KEYS, FEATURE_KEYS, FIELD_TARGETS, FRAKTION_ACTION_KEYS, PERMISSION_ROLES, roleLabel } from "@/features/permissions/catalog";
 
 type AppRole = Database["public"]["Enums"]["app_role"];
 const ALL_ROLES: AppRole[] = PERMISSION_ROLES.map((role) => role.value);
@@ -18,6 +18,7 @@ interface FieldPerm { can_read: boolean; can_write: boolean; read_mode?: "mask" 
 export function PermissionsManager() {
   const { currentTenant } = useTenant();
   const tenantId = currentTenant?.id;
+  const isFraktion = currentTenant?.tenant_type === "fraktion";
 
   const [flags, setFlags] = useState<Map<string, boolean>>(new Map());
   const [actions, setActions] = useState<Map<string, AppRole[]>>(new Map());
@@ -105,7 +106,7 @@ export function PermissionsManager() {
   );
 
   const toggleActionRole = (actionKey: string, role: AppRole) => {
-    const current = actions.get(actionKey) ?? ALL_ROLES;
+    const current = actions.get(actionKey) ?? (isFraktion ? [] : ALL_ROLES);
     const nextRoles = current.includes(role) ? current.filter(r => r !== role) : [...current, role];
     return save(
       () => supabase.from("action_permissions").upsert(
@@ -144,7 +145,9 @@ export function PermissionsManager() {
       <CardHeader>
         <CardTitle>Module und Berechtigungen</CardTitle>
         <CardDescription>
-          Module werden im Arbeitsbereich ein- oder ausgeblendet. Aktions- und Feldregeln gelten zusätzlich zu den bestehenden Büro- und Rollenrechten; Plattformadministratoren bleiben handlungsfähig.
+          {isFraktion
+            ? "Fraktionsaktionen benötigen eine ausdrücklich gespeicherte Freigabe. Die Matrix begrenzt die auswählbaren Rollen."
+            : "Aktions- und Feldregeln gelten zusätzlich zu den lokalen Büromitgliedschaften."}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -155,11 +158,11 @@ export function PermissionsManager() {
         ) : (
           <fieldset disabled={saving} aria-busy={saving} className="min-w-0">
             {saving && <p role="status">Wird gespeichert…</p>}
-            <Tabs defaultValue="features">
+            <Tabs key={tenantId} defaultValue={isFraktion ? "actions" : "features"}>
               <TabsList>
-                <TabsTrigger value="features">Module</TabsTrigger>
+                {!isFraktion && <TabsTrigger value="features">Module</TabsTrigger>}
                 <TabsTrigger value="actions">Aktionen</TabsTrigger>
-                <TabsTrigger value="fields">Felder</TabsTrigger>
+                {!isFraktion && <TabsTrigger value="fields">Felder</TabsTrigger>}
               </TabsList>
 
               <TabsContent value="features" className="space-y-3 pt-4">
@@ -179,8 +182,8 @@ export function PermissionsManager() {
               </TabsContent>
 
               <TabsContent value="actions" className="space-y-3 pt-4">
-                {ACTION_KEYS.map((a) => {
-                  const allowed = actions.get(a.key) ?? ALL_ROLES;
+                {(isFraktion ? FRAKTION_ACTION_KEYS : ACTION_KEYS.map(action => ({ ...action, roles: ALL_ROLES }))).map((a) => {
+                  const allowed = actions.get(a.key) ?? (isFraktion ? [] : ALL_ROLES);
                   return (
                     <div key={a.key} className="border rounded-md p-3">
                       <div className="flex items-baseline justify-between mb-2">
@@ -188,7 +191,7 @@ export function PermissionsManager() {
                         <code className="text-caption text-muted-foreground">{a.key}</code>
                       </div>
                       <div className="flex flex-wrap gap-2">
-                        {ALL_ROLES.map((role) => {
+                        {a.roles.map((role) => {
                           const active = allowed.includes(role);
                           return (
                             <button
@@ -198,7 +201,7 @@ export function PermissionsManager() {
                               className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold disabled:opacity-50 ${active ? "bg-primary text-primary-foreground" : "bg-background"}`}
                               onClick={() => toggleActionRole(a.key, role)}
                             >
-                              {role}
+                              {roleLabel(role)}
                             </button>
                           );
                         })}

@@ -1,0 +1,31 @@
+# Verbindliche Berechtigungsmatrix der Fraktion
+
+Rollen gelten ausschließlich für die aktive Mitgliedschaft der Person im aktiven Zielmandanten. Eine Büro-Fraktions-Zuordnung und eine kontoweite Altrolle erweitern diese Rechte nicht. Das Büro behält die Rollen `abgeordneter`, `bueroleitung`, `mitarbeiter` und `praktikant`. Die Fraktion verwendet die vier folgenden Rollen. Numerische Rangfolgen gibt es nur in der alten Bürokompatibilität.
+
+## Fraktionsaktionen
+
+Die Matrix definiert die Obergrenze und die initial gespeicherten Regeln. Die Plattform kann eine Erlaubnis in `action_permissions` einschränken. Eine fehlende oder leere Regel verweigert die Aktion. Dasselbe gilt für unbekannte Fraktionsaktionen, deaktivierte Mandanten, beendete Mitgliedschaften und Rollen eines anderen Mandantentyps.
+
+| Aktion | `fraktionsgeschaeftsfuehrer` | `parlamentarischer_berater` | `fraktionsverwaltung` | `fraktionsmitglied` |
+| --- | :---: | :---: | :---: | :---: |
+| `fraktion.workspace.read` – Arbeitsbereich öffnen | Ja | Ja | Ja | Ja |
+| `fraktion.members.read` – Fraktionsmitgliedschaften einsehen | Ja | — | Ja | — |
+| `fraktion.members.manage` – bestehende untergeordnete Mitgliedschaften ändern, deaktivieren oder reaktivieren | Ja | — | — | — |
+
+Für die Plattform gibt es einen getrennten Verwaltungsweg über `set_fraktion_membership`. Er erlaubt die Zuweisung vorhandener Konten und der Geschäftsführung. Die Geschäftsführung kann keine neuen Mitglieder hinzufügen, keine Geschäftsführung vergeben oder ändern und die eigene Mitgliedschaft nicht bearbeiten. Die Plattformrolle allein gilt bei Fachaktionsprüfungen der Fraktion nicht als Mitgliedschaft. Der Arbeitsbereich zeigt Mitgliedschaftsdaten ohne Zugriff auf personenbezogene Büroprofile.
+
+Weitere Fachaktionen, etwa Veröffentlichung, fachliche Entscheidung oder Abstimmung, benötigen einen eigenen Aktionseintrag, eine Objektprüfung und einen freigegebenen Serverpfad. Die Rollenbezeichnung allein schaltet sie nicht frei.
+
+## Technische Grenzen
+
+- **Speicherung.** `app_role` enthält alle acht Werte für Aktionslisten und generierte Typen. `user_tenant_memberships.role` bleibt für bestehende Schnittstellen ein Textfeld. Trigger prüfen den Mandantentyp und sperren einen Wechsel von Person oder Mandant einer Mitgliedschaft. `user_roles` und die alten Büro-Feldregeln akzeptieren nur Bürorollen. Aktive Altmitgliedschaften mit unklarer Rolle müssen vor der Migration ausdrücklich zugeordnet werden.
+- **Rollenauflösung.** Frontend und Edge prüfen den konkreten Mandanten und aktive Zugehörigkeit. Büroflags werden nur aus den vier Bürorollen abgeleitet. Globale Altrollen und JWT-Metadaten bilden keinen Ersatz für eine fehlende Fachmitgliedschaft. `get_current_tenant_role` verwendet die authentifizierte Identität. Legacy-RPCs ohne eindeutigen Bürokontext dürfen keine Leitungsberechtigung ableiten.
+- **Aktionsregeln.** Der vorhandene `is_tenant_action_allowed` wertet die Datenbankregeln aus. Der Rechte-Explorer simuliert nur Rollen des jeweiligen Mandantentyps. Die interne Simulationsfunktion ist für normale API-Konten gesperrt. Der Bürostandard für bestehende Aktionen bleibt erhalten. Fraktionsschlüssel sind in Büros stets gesperrt.
+- **Altpfade.** Die gemeinsam genutzten Büro-Mitgliedschaftshelfer und restriktive RLS auf vorhandenen mandantengebundenen Fachrelationen halten das alte Büromodell von Fraktionsdaten getrennt. Das gilt auch für permissive Policies. Für globale Diagnostik ist die Plattformzuordnung maßgeblich. Team-Ankündigungen, Kalender- und Briefkonfiguration, Ausgaben, Personal und Audit verwenden lokale Büroprüfungen. Arbeitsbereichszähler verlangen einen expliziten Büroparameter, außer bei einem eindeutig zuordenbaren Legacy-Aufruf. Annotieren und Aufgaben-Nudges verwenden den Objektmandanten. Die üblichen Edge-Fachendpunkte verwenden Bürozugriff; Fraktionszuweisungen laufen über den geprüften RPC.
+- **Ausbau.** Die Trennung bestehender Büro- und Fraktionspfade ist der Ausgangspunkt für spätere Freigaben einzelner gemeinsam genutzter Fachfunktionen. Jede solche Freigabe erfordert einen neuen expliziten Eintrag im Aktionskatalog und einen Test für RPC, RLS und Nebenpfade.
+
+## Prüfnachweis
+
+`npm run test:fraktion-roles:db` spielt die Rollenmigrationen in eine Testdatenbank mit Büro A, Büro B und Fraktion ein. Geprüft werden rollenverschiedene Doppelmitgliedschaften, Altrollen, gefälschte Personen- und Mandantenparameter, direkter Schreibzugriff, unzulässige Matrixregeln, fehlende Regeln, Sperren nach Entzug und Deaktivierung sowie die getrennte Plattformzuweisung.
+
+[Architektur](fraktion-architecture.md) · [Datenbanktests](../scripts/test-fraktion-roles.mjs)

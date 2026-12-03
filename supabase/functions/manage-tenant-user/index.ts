@@ -3,6 +3,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.52.0';
 
 import { withSafeHandler } from "../_shared/security.ts";
 import { requireTenantAccess } from "../_shared/tenant-access.ts";
+import { isOfficeRole } from "../_shared/tenant-roles.ts";
 import { revokeLegacyExposedMatrixAccess, revokeMatrixAccessForUser, type LegacyRevocationReport, type MatrixCredentialRow, type MatrixRevocationReport } from "../_shared/matrixRevocation.ts";
 import {
   seedStandardData,
@@ -30,25 +31,14 @@ function generatePassword(): string {
   return password;
 }
 
-async function hasPlatformAdminAccess(supabaseAdmin: any, user: any): Promise<boolean> {
-  const claimRoles = user?.app_metadata?.platform_roles;
-  if (Array.isArray(claimRoles) && claimRoles.includes('platform_admin')) {
-    return true;
+async function assertOfficeCloneTenants(supabaseAdmin: any, tenantIds: string[]): Promise<void> {
+  const { data, error } = await supabaseAdmin.from('tenants')
+    .select('id, tenant_type')
+    .in('id', tenantIds);
+  if (error) throw error;
+  if (data?.length !== tenantIds.length || data.some((tenant: { tenant_type: string }) => tenant.tenant_type !== 'buero')) {
+    throw new HttpError(400, 'Vorlagen können nur zwischen Abgeordnetenbüros kopiert werden');
   }
-
-  const { data, error } = await supabaseAdmin
-    .from('platform_roles')
-    .select('role')
-    .eq('user_id', user.id)
-    .eq('role', 'platform_admin')
-    .maybeSingle();
-
-  if (error) {
-    console.error('Failed to check platform admin role:', error);
-    return false;
-  }
-
-  return Boolean(data);
 }
 
 /**
@@ -180,12 +170,16 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
       throw new Error('Authentication failed');
     }
 
-    const isPlatformAdmin = await hasPlatformAdminAccess(supabaseAdmin, user);
+    const body = await req.json();
+    const platform = await supabaseAdmin.rpc('is_superadmin', { _user_id: user.id });
+    const isPlatformAdmin = !platform.error && platform.data === true;
     console.log(`User ${user.id} is platform admin: ${isPlatformAdmin}`);
 
-    const body = await req.json();
     const access = isPlatformAdmin ? null : await requireTenantAccess({ req, functionName: "manage-tenant-user", requestedTenantId: body.tenantId });
     if (access && "response" in access) return access.response;
+    if (access && body.tenantId && access.tenantId !== body.tenantId) {
+      throw new HttpError(403, 'Keine Berechtigung im Zielbüro');
+    }
     const callerMembership = access && "membership" in access ? access.membership : null;
     const isAbgeordneter = callerMembership?.role === 'abgeordneter';
 
@@ -207,6 +201,13 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
     };
 
     const { action } = body;
+    if (['createUser', 'assignTenant', 'removeTenantMembership', 'deleteUser', 'updateRole'].includes(action) && body.tenantId && isPlatformAdmin) {
+      const { data: target, error } = await supabaseAdmin.from('tenants')
+        .select('tenant_type, is_active').eq('id', body.tenantId).maybeSingle();
+      if (error || target?.tenant_type !== 'buero' || !target.is_active) {
+        throw new HttpError(403, 'Diese Aktion erfordert ein aktives Abgeordnetenbüro');
+      }
+    }
     console.log(`Action requested: ${action}`);
 
     switch (action) {
@@ -285,6 +286,13 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
           throw new Error('Email, displayName, and tenantId are required');
         }
 
+        if (role != null && !isOfficeRole(role) && role !== 'none') {
+          throw new HttpError(400, 'Ungültige Bürorolle');
+        }
+        const membershipRole = isOfficeRole(role) ? role : 'mitarbeiter';
+        if (!isPlatformAdmin && !isAbgeordneter && ['abgeordneter', 'bueroleitung'].includes(membershipRole)) {
+          throw new HttpError(403, 'Leitungsrollen benötigen eine ausdrückliche Zuweisung');
+        }
         const password = generatePassword();
         const { data: inviteAllowed, error: inviteError } = await supabaseAdmin.rpc('is_tenant_action_allowed', { _user_id: user.id, _tenant_id: tenantId, _action: 'tenant.invite_user' });
         if (inviteError || !inviteAllowed) throw new HttpError(403, 'Einladen in dieses Büro ist gesperrt');
@@ -315,7 +323,7 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
         const { error: membershipError } = await supabaseAdmin.from('user_tenant_memberships').insert({
           user_id: newUser.user.id,
           tenant_id: tenantId,
-          role: role || 'mitarbeiter',
+          role: membershipRole,
           is_active: true
         });
         if (membershipError) console.error('Membership creation error:', membershipError);
@@ -344,7 +352,7 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
           user.id,
           user.email,
           'platform_admin.create_user',
-          { target_user_id: newUser.user.id, target_email: email, role: role || 'mitarbeiter' },
+          { target_user_id: newUser.user.id, target_email: email, role: membershipRole },
           tenantId,
         );
 
@@ -372,6 +380,9 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
           throw new Error('userId and tenantId are required');
         }
 
+        if (role != null && !isOfficeRole(role)) {
+          throw new HttpError(400, 'Ungültige Bürorolle');
+        }
         console.log(`Assigning user ${userId} to tenant ${tenantId} with role ${role}`);
 
         // Check if membership exists
@@ -398,14 +409,6 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
             is_active: true
           });
           if (error) throw error;
-        }
-
-        // Update user_roles table
-        if (role && role !== 'none') {
-          await supabaseAdmin.from('user_roles').upsert({
-            user_id: userId,
-            role: role
-          }, { onConflict: 'user_id' });
         }
 
         await logAdminAction(
@@ -563,7 +566,7 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
         }
         if (!isPlatformAdmin) await assertTenantPermission(tenantId, 'abgeordneter');
 
-        if (!['abgeordneter', 'bueroleitung', 'mitarbeiter', 'praktikant'].includes(role)) {
+        if (!isOfficeRole(role)) {
           throw new HttpError(400, 'Invalid role');
         }
 
@@ -576,10 +579,6 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
         if (!roleMemberships.some((m) => m.tenant_id === tenantId && m.is_active)) {
           throw new HttpError(403, 'Insufficient permissions - user not in target tenant');
         }
-        // The account-wide role may only be changed by a tenant admin when the
-        // user belongs to no other tenant.
-        const mayWriteGlobalRole = isPlatformAdmin || !roleMemberships.some((m) => m.tenant_id !== tenantId);
-
         console.log(`Updating role for user ${userId} to ${role}`);
 
         // Update membership role
@@ -590,16 +589,6 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
           .eq('tenant_id', tenantId);
 
         if (membershipError) throw membershipError;
-
-        // Update user_roles
-        if (mayWriteGlobalRole) {
-          const { error: roleError } = await supabaseAdmin.from('user_roles').upsert({
-            user_id: userId,
-            role: role
-          }, { onConflict: 'user_id' });
-
-          if (roleError) throw roleError;
-        }
 
         await logAdminAction(
           supabaseAdmin,
@@ -622,15 +611,17 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
 
         const {
           name,
+          tenantType = 'buero',
           description,
           settings,
           appName,
           appSubtitle,
-          seedMode,
+          seedMode = tenantType === 'fraktion' ? 'empty' : 'standard',
           cloneFromTenantId,
           adminUser,
         } = body as {
           name?: string;
+          tenantType?: string;
           description?: string | null;
           settings?: Record<string, unknown>;
           appName?: string;
@@ -643,8 +634,19 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
         if (!name || !name.trim()) {
           throw new HttpError(400, 'Tenant name is required');
         }
-        if (seedMode === 'clone' && !cloneFromTenantId) {
-          throw new HttpError(400, 'cloneFromTenantId is required when seedMode = clone');
+        if (tenantType !== 'buero' && tenantType !== 'fraktion') {
+          throw new HttpError(400, 'Ungültiger Mandantentyp');
+        }
+        if (tenantType === 'fraktion') {
+          if (seedMode !== 'empty' || adminUser || cloneFromTenantId) {
+            throw new HttpError(400, 'Die Fraktion wird mit Grundeinstellungen und ohne Bürokonto angelegt');
+          }
+        }
+        if (seedMode === 'clone') {
+          if (!cloneFromTenantId) {
+            throw new HttpError(400, 'cloneFromTenantId is required when seedMode = clone');
+          }
+          await assertOfficeCloneTenants(supabaseAdmin, [cloneFromTenantId]);
         }
 
         // 1) Insert tenant
@@ -652,6 +654,7 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
           .from('tenants')
           .insert({
             name: name.trim(),
+            tenant_type: tenantType,
             description: description?.toString().trim() || null,
             is_active: true,
             settings: settings ?? {},
@@ -660,6 +663,9 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
           .single();
 
         if (tenantError || !newTenant) {
+          if (tenantType === 'fraktion' && tenantError?.code === '23505') {
+            throw new HttpError(409, 'In dieser Installation existiert bereits eine Fraktion');
+          }
           console.error('Provision tenant error:', tenantError);
           throw new Error(tenantError?.message ?? 'Failed to create tenant');
         }
@@ -709,11 +715,12 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
             report.sender_information += 1;
           }
         } else if (seedMode === 'empty') {
-          await supabaseAdmin
+          const settingsRows = buildStandardAppSettings(tenantId, { appName, appSubtitle });
+          const { error: settingsError } = await supabaseAdmin
             .from('app_settings')
-            .insert(buildStandardAppSettings(tenantId, { appName, appSubtitle }));
+            .insert(settingsRows);
           report = {
-            app_settings: 5,
+            app_settings: settingsError ? 0 : settingsRows.length,
             case_file_types: 0,
             notification_types: 0,
             letter_occasions: 0,
@@ -725,7 +732,7 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
             event_email_templates: 0,
             news_email_templates: 0,
             vacation_checklist_templates: 0,
-            errors: [],
+            errors: settingsError ? ['App-Einstellungen konnten nicht angelegt werden'] : [],
           };
         } else {
           const officeSettings = (settings ?? {}) as Record<string, unknown>;
@@ -802,13 +809,14 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
           user.id,
           user.email,
           'platform_admin.provision_tenant',
-          { tenant_id: tenantId, seed_mode: seedMode, has_admin: Boolean(adminUser) },
+          { tenant_id: tenantId, tenant_type: tenantType, seed_mode: seedMode, has_admin: Boolean(adminUser) },
           tenantId,
         );
 
         return new Response(JSON.stringify({
           success: true,
           tenantId,
+          tenantType,
           report,
           adminPassword,
           adminEmail,
@@ -828,6 +836,7 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
         if (sourceTenantId === targetTenantId) {
           throw new HttpError(400, 'source and target must differ');
         }
+        await assertOfficeCloneTenants(supabaseAdmin, [sourceTenantId, targetTenantId]);
 
         const report = await cloneTenantData(supabaseAdmin, sourceTenantId, targetTenantId, {
           createdBy: user.id,

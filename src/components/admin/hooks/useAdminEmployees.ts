@@ -30,7 +30,7 @@ export function useAdminEmployees({ currentTenant, isAdmin, roleLoading }: UseAd
     try {
       const { data: memberships } = await supabase
         .from("user_tenant_memberships")
-        .select("user_id")
+        .select("user_id, role")
         .eq("tenant_id", currentTenant.id)
         .eq("is_active", true);
 
@@ -40,16 +40,9 @@ export function useAdminEmployees({ currentTenant, isAdmin, roleLoading }: UseAd
         return;
       }
 
-      const userIds = memberships.map((m: Record<string, any>) => m.user_id);
-
-      const { data: roles } = await supabase
-        .from("user_roles")
-        .select("user_id, role")
-        .in("user_id", userIds);
-
-      const employeeIds = (roles || [])
-        .filter((r: Record<string, any>) => ["mitarbeiter", "praktikant", "bueroleitung"].includes(r.role))
-        .map((r: Record<string, any>) => r.user_id);
+      const employeeIds = memberships
+        .filter(row => ["mitarbeiter", "praktikant", "bueroleitung"].includes(row.role))
+        .map(row => row.user_id);
 
       if (employeeIds.length === 0) {
         setEmployees([]);

@@ -2,13 +2,13 @@
 
 _Auto-generiert mit `npm run update:feature-catalog` aus den Fremdschlüsseln in `src/integrations/supabase/types.ts`. Nicht von Hand bearbeiten._
 
-392 Tabellen, 559 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
+393 Tabellen, 561 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
 
 ## Zentrale Tabellen
 
 Tabellen mit mindestens drei eingehenden Verweisen.
 
-### `tenants` — 162 eingehende Verweise
+### `tenants` — 164 eingehende Verweise
 
 | Von | Spalte |
 |---|---|
@@ -83,6 +83,8 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `expense_categories` | `tenant_id` |
 | `expenses` | `tenant_id` |
 | `field_permissions` | `tenant_id` |
+| `fraktion_buero_links` | `buero_tenant_id` |
+| `fraktion_buero_links` | `fraktion_tenant_id` |
 | `fundings` | `tenant_id` |
 | `habits` | `tenant_id` |
 | `knowledge_document_versions` | `tenant_id` |
@@ -969,6 +971,8 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `facts` | `contact_id` | `contacts` |
 | `facts` | `dossier_id` | `dossiers` |
 | `field_permissions` | `tenant_id` | `tenants` |
+| `fraktion_buero_links` | `buero_tenant_id` | `tenants` |
+| `fraktion_buero_links` | `fraktion_tenant_id` | `tenants` |
 | `funding_participants` | `contact_id` | `contacts` |
 | `funding_participants` | `funding_id` | `fundings` |
 | `fundings` | `tenant_id` | `tenants` |

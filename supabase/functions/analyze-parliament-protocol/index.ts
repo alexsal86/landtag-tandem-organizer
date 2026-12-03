@@ -70,13 +70,7 @@ serve(withSafeHandler("analyze-parliament-protocol", async (req) => {
       .eq('id', protocolId)
       .maybeSingle();
     const { data: membership } = protocolRow?.tenant_id
-      ? await supabaseClient
-          .from('user_tenant_memberships')
-          .select('tenant_id')
-          .eq('user_id', auth.userId)
-          .eq('tenant_id', protocolRow.tenant_id)
-          .eq('is_active', true)
-          .maybeSingle()
+      ? await supabaseClient.rpc('is_tenant_member', { _tenant_id: protocolRow.tenant_id, _user_id: auth.userId })
       : { data: null };
     if (!membership) {
       return new Response(JSON.stringify({ error: 'Forbidden' }), {

@@ -84,9 +84,8 @@ Deno.serve(withSafeHandler("check-egress-anomaly", async (req) => {
       const critical = anomalies.filter((a) => a.severity === "critical");
       if (critical.length > 0) {
         const { data: admins } = await supabase
-          .from("user_roles")
-          .select("user_id")
-          .eq("role", "superadmin");
+          .from("superadmin_users")
+          .select("user_id");
         for (const admin of admins ?? []) {
           for (const a of critical) {
             await supabase.rpc("create_notification", {

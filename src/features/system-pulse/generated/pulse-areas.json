@@ -4396,6 +4396,8 @@
           "title": "Zugriffsschutz (Bürogrenzen und Entscheiderrolle)",
           "description": "Prüft Schreibsperren mit der aktuellen Anmeldung und die Entscheidung einer Terminanfrage gemäß der tatsächlichen Rolle.",
           "checks": [
+            "Fraktionsaktionen sind im Büro und bei unbekannter Regel gesperrt",
+            "Fraktionszuordnungen sind typgerecht, zeitlich eindeutig und der Plattformverwaltung vorbehalten",
             "Fachdatenabfragen werden zentral auf das aktive Büro begrenzt",
             "Schreibversuch mit fremder Büro-ID scheitert am Client-Schutz oder an RLS",
             "Unberechtigte Rolle darf nicht entscheiden",
@@ -4409,15 +4411,26 @@
             "Von allen abmelden widerruft serverseitig und beendet danach sofort die lokale Sitzung"
           ],
           "tables": [
-            "appointment_requests"
+            "appointment_requests",
+            "fraktion_buero_links"
           ],
           "features": [
             "admin.access-boundaries",
             "admin.action-permissions",
+            "admin.fraktion-roles",
+            "admin.tenant-topology",
             "chat.messages",
             "knowledge.permissions"
           ],
           "steps": [
+            {
+              "id": "fraktion-role-separation",
+              "label": "Fraktionsrollen geben keine Büroflags und keine Rechte in fremden Mandanten"
+            },
+            {
+              "id": "fraktion-tenant-topology",
+              "label": "Fraktionszuordnungen sind gültig und bleiben in der Plattformverwaltung"
+            },
             {
               "id": "edge-tenant-role-boundary",
               "label": "Erhöhte Rechte gelten nur im ausgewählten Büro"

@@ -33,7 +33,7 @@ export const LAST_RUNS_FILE = 'src/features/selftest/last-runs.json';
 const RESULT_BY_STATUS = { ok: 'bestanden', failed: 'fehlgeschlagen', blocked: 'voraussetzung-fehl', cancelled: 'uebersprungen' };
 /** Results older than this are shown as `veraltet` instead of claiming a current run. */
 const STALE_DAYS = 45;
-const ROLES = ['abgeordneter', 'bueroleitung', 'mitarbeiter', 'praktikant', 'admin', 'superadmin', 'oeffentlich', 'system'];
+const ROLES = ['abgeordneter', 'bueroleitung', 'mitarbeiter', 'praktikant', 'admin', 'superadmin', 'oeffentlich', 'system', "fraktionsgeschaeftsfuehrer", "parlamentarischer_berater", "fraktionsverwaltung", "fraktionsmitglied"];
 
 const FEATURE_FIELDS = new Set([
   'id', 'area', 'subarea', 'name', 'description', 'category', 'implementationStatus', 'integrationStatus',

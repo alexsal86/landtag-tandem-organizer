@@ -118,7 +118,10 @@ export function scopeTenantPayload(
 ): unknown {
   if (!scope || !payload || typeof payload !== "object") return payload;
   if (!isTenantScopedTable(table)) {
-    if (table.startsWith("rpc/") && !READ_ONLY_TENANT_RPCS.has(table.slice("rpc/".length))) {
+    // The platform assignment dialog explicitly targets a faction even when
+    // opened from an office. SQL validates both the actor and the target.
+    if (table.startsWith("rpc/") && table !== "rpc/set_fraktion_membership"
+      && !READ_ONLY_TENANT_RPCS.has(table.slice("rpc/".length))) {
       validateTenantArguments(payload as Record<string, unknown>, scope);
     }
     return payload;

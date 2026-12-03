@@ -113,7 +113,7 @@ export function useEmployeesData(): UseEmployeesDataResult {
 
   // Admin check
   useEffect(() => {
-    if (!user) {
+    if (!user || !currentTenant) {
       setIsAdmin(false);
       setRoleResolved(true);
       setLoading(false);
@@ -121,20 +121,20 @@ export function useEmployeesData(): UseEmployeesDataResult {
       return;
     }
 
+    let cancelled = false;
     const run = async () => {
       setRoleResolved(false);
       setLoading(true);
       const { data: roleData, error } = await supabase
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", user.id)
-        .single();
+        .rpc("get_current_tenant_role", { _tenant_id: currentTenant.id });
       if (error) debugConsole.error(error);
-      setIsAdmin(roleData?.role === "abgeordneter");
+      if (cancelled) return;
+      setIsAdmin(!error && roleData === "abgeordneter");
       setRoleResolved(true);
     };
-    run();
-  }, [user]);
+    void run();
+    return () => { cancelled = true; };
+  }, [user, currentTenant]);
 
   const adminOverviewQuery = useQuery({
     queryKey: adminOverviewKey,

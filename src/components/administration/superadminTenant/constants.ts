@@ -1,3 +1,5 @@
+import type { Enums } from "@/integrations/supabase/types";
+
 export const BUNDESLAENDER = [
   "Baden-Württemberg", "Bayern", "Berlin", "Brandenburg", "Bremen",
   "Hamburg", "Hessen", "Mecklenburg-Vorpommern", "Niedersachsen",
@@ -17,6 +19,7 @@ export interface TenantWithStats {
   name: string;
   description: string | null;
   is_active: boolean;
+  tenant_type: Enums<"tenant_type">;
   created_at: string;
   is_template?: boolean;
 }
