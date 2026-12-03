@@ -1579,6 +1579,7 @@
             "Snooze-Vorschläge ohne doppeltes Ziel",
             "Löschen mit Rückgängig",
             "Abhaken und Tagesabschluss lassen sich zurücknehmen",
+            "Offline: wartende Tage, Versuchsgrenze, Wochenrückblick, Zeilenverlauf und Wiedervorlage-Grund",
             "Getippte Kürzel ohne Automatik",
             "Outliner: Alt+↑/↓ verschiebt Zeilen mit Unterpunkten, Tab rückt Unterpunkte ein, Shift+Tab aus",
             "Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn",
@@ -1694,6 +1695,10 @@
             {
               "id": "undo-after-actions",
               "label": "Abhaken, Löschen und Abschließen lassen sich zurücknehmen"
+            },
+            {
+              "id": "sync-transparency",
+              "label": "Sync-Zustand, Wochenrückblick und Zeilenverlauf sagen die Wahrheit"
             },
             {
               "id": "line-shortcuts",
