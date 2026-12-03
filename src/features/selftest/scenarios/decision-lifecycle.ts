@@ -1790,7 +1790,7 @@ export const decisionLifecycleScenario: TestScenario = {
         return {
           ok: report.ok === true,
           message: report.ok === true
-            ? "Verlorene Outbox-Zeilen werden nachgetragen, je Meldung existiert genau eine Zeile, falsche Versuchskennungen verbuchen nichts, Retries warten mit Backoff und der dritte Fehlversuch schließt endgültig."
+            ? "Verlorene Outbox-Zeilen werden nachgetragen, je Meldung existiert genau eine Zeile, Meldungen gelöschter Entscheidungen werden übersprungen, falsche Versuchskennungen verbuchen nichts, Retries warten mit Backoff und der dritte Fehlversuch schließt endgültig."
             : "Die Outbox-Regeln haben den Selbsttest nicht bestanden.",
           details: report.checks ?? {},
         };

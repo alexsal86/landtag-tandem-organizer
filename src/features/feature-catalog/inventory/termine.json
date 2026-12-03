@@ -62,12 +62,13 @@
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
         "supabase/migrations/20261202430000_private_calendar_appointments.sql",
+        "supabase/migrations/20261202580000_private_calendar_source.sql",
         "src/features/selftest/scenarios/appointment-lifecycle.ts"
       ],
       "routes": ["/calendar"],
       "components": ["src/features/calendar/components/CalendarView.tsx", "src/features/calendar/components/PrivateAppointmentDialog.tsx"],
       "hooks": ["src/features/calendar/usePrivateCalendarAppointments.ts"],
-      "rpcs": ["has_private_calendar_source", "list_private_calendar_appointments", "save_private_calendar_appointment", "delete_private_calendar_appointment"],
+      "rpcs": ["has_private_calendar_source", "calendar_private.enable_calendar_source", "list_private_calendar_appointments", "save_private_calendar_appointment", "delete_private_calendar_appointment"],
       "roles": ["abgeordneter", "bueroleitung", "mitarbeiter", "praktikant"],
       "scenarios": ["appointment-lifecycle"],
       "limitations": ["Der Selbsttest prüft die Mandantengrenze. Er beobachtet die Darstellung unter zwei verschiedenen Konten nicht."]

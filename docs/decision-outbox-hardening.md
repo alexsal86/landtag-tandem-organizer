@@ -20,6 +20,7 @@ Die E-Mail-Outbox der Entscheidungs-Meldungen
 | Risiko | Mechanismus |
 | --- | --- |
 | Verlust | `reconcile_decision_notification_email_dispatches` trägt Entscheidungs-Meldungen ohne Outbox-Zeile nach (außer `task_decision_request`, das die Einladungs-Outbox besitzt) und läuft vor jedem Versandlauf |
+| Gelöschte Entscheidung | Meldungen, deren `decision_id` nicht mehr in `task_decisions` existiert, erhalten keine Outbox-Zeile (Trigger und Abgleich) und werden vor dem Limit übersprungen; ein einzelner Rest bricht den Versand nicht mehr mit `23503` ab |
 | Verwaiste Zeilen | derselbe Abgleich schließt Zeilen ohne Meldung endgültig als `skipped`; der Claim nimmt nur noch Zeilen mit existierender Meldung |
 | Doppelversand | Unique-Regel auf `notification_id` (eine Zeile je Meldung), Claim mit `FOR UPDATE SKIP LOCKED` und neuer `claim_token`, `finish_...` verbucht nur die laufende Kennung; zusätzlich `Idempotency-Key: <dispatch_id>` an Resend |
 | Worker-Abbruch | Lease (10 Minuten) erlaubt die Übernahme; `fail_abandoned_...` schließt den dritten hängenden Versuch endgültig als `failed`; abgestürzte frühere Versuche werden erneut beansprucht |
@@ -35,6 +36,7 @@ jeder Verbuchung geleert.
 `decision_outbox_hardening_selftest(p_tenant)` prüft:
 
 - eine Meldung ohne Outbox-Zeile wird nachgetragen,
+- eine Meldung zu einer gelöschten Entscheidung erhält keine Zeile und bricht den Abgleich nicht ab,
 - je Meldung existiert genau eine Zeile (Unique-Regel),
 - eine falsche Versuchskennung verbucht nichts,
 - ein Retry setzt `pending`, `attempts = 1` und `defer_until > now()`,
