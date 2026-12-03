@@ -10774,6 +10774,8 @@ export type Database = {
           id: string
           law_id: string
           legal_as_of: string | null
+          legal_provision_id: string | null
+          legal_provision_version_id: string | null
           provision_reference: string | null
           question_id: string
           superseded_at: string | null
@@ -10787,6 +10789,8 @@ export type Database = {
           id?: string
           law_id: string
           legal_as_of?: string | null
+          legal_provision_id?: string | null
+          legal_provision_version_id?: string | null
           provision_reference?: string | null
           question_id: string
           superseded_at?: string | null
@@ -10800,6 +10804,8 @@ export type Database = {
           id?: string
           law_id?: string
           legal_as_of?: string | null
+          legal_provision_id?: string | null
+          legal_provision_version_id?: string | null
           provision_reference?: string | null
           question_id?: string
           superseded_at?: string | null
@@ -10820,6 +10826,20 @@ export type Database = {
             columns: ["transferred_from_link_id"]
             isOneToOne: false
             referencedRelation: "knowledge_law_links"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "knowledge_law_links_legal_provision_fkey"
+            columns: ["legal_provision_id"]
+            isOneToOne: false
+            referencedRelation: "legal_provisions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "knowledge_law_links_legal_provision_version_fkey"
+            columns: ["legal_provision_version_id"]
+            isOneToOne: false
+            referencedRelation: "legal_provision_versions"
             referencedColumns: ["id"]
           },
           {
@@ -11473,6 +11493,465 @@ export type Database = {
           },
         ]
       }
+      legal_acts: {
+        Row: {
+          canonical_key: string
+          created_at: string
+          created_by: string | null
+          description: string
+          external_identifiers: Json
+          gliederungsnummer: string | null
+          id: string
+          jurisdiction: string
+          official_abbreviation: string | null
+          official_reference: string | null
+          revision: number
+          short_title: string
+          source_url: string | null
+          title: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          canonical_key: string
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          external_identifiers?: Json
+          gliederungsnummer?: string | null
+          id?: string
+          jurisdiction: string
+          official_abbreviation?: string | null
+          official_reference?: string | null
+          revision?: number
+          short_title: string
+          source_url?: string | null
+          title: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          canonical_key?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          external_identifiers?: Json
+          gliederungsnummer?: string | null
+          id?: string
+          jurisdiction?: string
+          official_abbreviation?: string | null
+          official_reference?: string | null
+          revision?: number
+          short_title?: string
+          source_url?: string | null
+          title?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      legal_act_versions: {
+        Row: {
+          act_id: string
+          change_kind: string
+          completeness: string
+          content_hash: string
+          correction_reason: string | null
+          created_at: string
+          id: string
+          imported_at: string
+          imported_by: string | null
+          import_run_id: string | null
+          is_published: boolean
+          notes: string | null
+          official_reference: string | null
+          promulgated_on: string | null
+          provenance: Json
+          published_at: string | null
+          published_by: string | null
+          revision: number
+          source_document_id: string | null
+          source_key: string
+          source_retrieved_at: string | null
+          source_url: string | null
+          status: string
+          updated_at: string
+          valid_from: string
+          valid_to: string | null
+          validity: string
+          verification_status: string
+          verified_at: string | null
+          verified_by: string | null
+          version_kind: string
+          version_label: string
+        }
+        Insert: {
+          act_id: string
+          change_kind?: string
+          completeness?: string
+          content_hash: string
+          correction_reason?: string | null
+          created_at?: string
+          id?: string
+          imported_at?: string
+          imported_by?: string | null
+          import_run_id?: string | null
+          is_published?: boolean
+          notes?: string | null
+          official_reference?: string | null
+          promulgated_on?: string | null
+          provenance?: Json
+          published_at?: string | null
+          published_by?: string | null
+          revision?: number
+          source_document_id?: string | null
+          source_key?: string
+          source_retrieved_at?: string | null
+          source_url?: string | null
+          status?: string
+          updated_at?: string
+          valid_from: string
+          valid_to?: string | null
+          verification_status?: string
+          verified_at?: string | null
+          verified_by?: string | null
+          version_kind: string
+          version_label: string
+        }
+        Update: {
+          act_id?: string
+          change_kind?: string
+          completeness?: string
+          content_hash?: string
+          correction_reason?: string | null
+          created_at?: string
+          id?: string
+          imported_at?: string
+          imported_by?: string | null
+          import_run_id?: string | null
+          is_published?: boolean
+          notes?: string | null
+          official_reference?: string | null
+          promulgated_on?: string | null
+          provenance?: Json
+          published_at?: string | null
+          published_by?: string | null
+          revision?: number
+          source_document_id?: string | null
+          source_key?: string
+          source_retrieved_at?: string | null
+          source_url?: string | null
+          status?: string
+          updated_at?: string
+          valid_from?: string
+          valid_to?: string | null
+          verification_status?: string
+          verified_at?: string | null
+          verified_by?: string | null
+          version_kind?: string
+          version_label?: string
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "legal_act_versions_act_fkey"
+            columns: ["act_id"]
+            isOneToOne: false
+            referencedRelation: "legal_acts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      legal_import_findings: {
+        Row: {
+          code: string
+          created_at: string
+          details: Json
+          id: string
+          message: string
+          path: string | null
+          run_id: string
+          severity: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          details?: Json
+          id?: string
+          message: string
+          path?: string | null
+          run_id: string
+          severity: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          details?: Json
+          id?: string
+          message?: string
+          path?: string | null
+          run_id?: string
+          severity?: string
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "legal_import_findings_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "legal_import_runs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      legal_import_runs: {
+        Row: {
+          act_canonical_key: string
+          act_id: string | null
+          act_version_id: string | null
+          applied_at: string | null
+          change_kind: string
+          created_at: string
+          created_by: string | null
+          error_message: string | null
+          id: string
+          idempotency_key: string
+          mode: string
+          payload_hash: string
+          preview: Json
+          schema_version: string
+          source_key: string
+          source_url: string | null
+          status: string
+          summary: Json
+          version_label: string | null
+        }
+        Insert: {
+          act_canonical_key: string
+          act_id?: string | null
+          act_version_id?: string | null
+          applied_at?: string | null
+          change_kind?: string
+          created_at?: string
+          created_by?: string | null
+          error_message?: string | null
+          id?: string
+          idempotency_key: string
+          mode?: string
+          payload_hash: string
+          preview?: Json
+          schema_version: string
+          source_key: string
+          source_url?: string | null
+          status: string
+          summary?: Json
+          version_label?: string | null
+        }
+        Update: {
+          act_canonical_key?: string
+          act_id?: string | null
+          act_version_id?: string | null
+          applied_at?: string | null
+          change_kind?: string
+          created_at?: string
+          created_by?: string | null
+          error_message?: string | null
+          id?: string
+          idempotency_key?: string
+          mode?: string
+          payload_hash?: string
+          preview?: Json
+          schema_version?: string
+          source_key?: string
+          source_url?: string | null
+          status?: string
+          summary?: Json
+          version_label?: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "legal_import_runs_act_id_fkey"
+            columns: ["act_id"]
+            isOneToOne: false
+            referencedRelation: "legal_acts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "legal_import_runs_act_version_id_fkey"
+            columns: ["act_version_id"]
+            isOneToOne: false
+            referencedRelation: "legal_act_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      legal_provisions: {
+        Row: {
+          act_id: string
+          canonical_key: string
+          created_at: string
+          created_by: string | null
+          external_identifiers: Json
+          id: string
+          provision_type: string
+        }
+        Insert: {
+          act_id: string
+          canonical_key: string
+          created_at?: string
+          created_by?: string | null
+          external_identifiers?: Json
+          id?: string
+          provision_type: string
+        }
+        Update: {
+          act_id?: string
+          canonical_key?: string
+          created_at?: string
+          created_by?: string | null
+          external_identifiers?: Json
+          id?: string
+          provision_type?: string
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "legal_provisions_act_fkey"
+            columns: ["act_id"]
+            isOneToOne: false
+            referencedRelation: "legal_acts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      legal_provision_versions: {
+        Row: {
+          act_id: string
+          act_version_id: string
+          change_type: string
+          completeness: string
+          content_hash: string
+          created_at: string
+          heading: string | null
+          id: string
+          imported_at: string
+          imported_by: string | null
+          import_run_id: string | null
+          label: string
+          paragraphs: Json
+          parent_provision_id: string | null
+          provenance: Json
+          provision_id: string
+          revision: number
+          sort_order: number
+          source_document_id: string | null
+          source_key: string
+          source_retrieved_at: string | null
+          source_url: string | null
+          status: string
+          text_content: string
+          text_format: string
+          updated_at: string
+          valid_from: string
+          valid_to: string | null
+          validity: string
+          verification_status: string
+          verified_at: string | null
+          verified_by: string | null
+        }
+        Insert: {
+          act_id: string
+          act_version_id: string
+          change_type?: string
+          completeness?: string
+          content_hash: string
+          created_at?: string
+          heading?: string | null
+          id?: string
+          imported_at?: string
+          imported_by?: string | null
+          import_run_id?: string | null
+          label: string
+          paragraphs?: Json
+          parent_provision_id?: string | null
+          provenance?: Json
+          provision_id: string
+          revision?: number
+          sort_order?: number
+          source_document_id?: string | null
+          source_key?: string
+          source_retrieved_at?: string | null
+          source_url?: string | null
+          status?: string
+          text_content?: string
+          text_format?: string
+          updated_at?: string
+          valid_from: string
+          valid_to?: string | null
+          verification_status?: string
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Update: {
+          act_id?: string
+          act_version_id?: string
+          change_type?: string
+          completeness?: string
+          content_hash?: string
+          created_at?: string
+          heading?: string | null
+          id?: string
+          imported_at?: string
+          imported_by?: string | null
+          import_run_id?: string | null
+          label?: string
+          paragraphs?: Json
+          parent_provision_id?: string | null
+          provenance?: Json
+          provision_id?: string
+          revision?: number
+          sort_order?: number
+          source_document_id?: string | null
+          source_key?: string
+          source_retrieved_at?: string | null
+          source_url?: string | null
+          status?: string
+          text_content?: string
+          text_format?: string
+          updated_at?: string
+          valid_from?: string
+          valid_to?: string | null
+          verification_status?: string
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "legal_provision_versions_act_version_fkey"
+            columns: ["act_id", "act_version_id"]
+            isOneToOne: false
+            referencedRelation: "legal_act_versions"
+            referencedColumns: ["act_id", "id"]
+          },
+          {
+            foreignKeyName: "legal_provision_versions_provision_fkey"
+            columns: ["act_id", "provision_id"]
+            isOneToOne: false
+            referencedRelation: "legal_provisions"
+            referencedColumns: ["act_id", "id"]
+          },
+          {
+            foreignKeyName: "legal_provision_versions_parent_fkey"
+            columns: ["act_id", "parent_provision_id"]
+            isOneToOne: false
+            referencedRelation: "legal_provisions"
+            referencedColumns: ["act_id", "id"]
+          },
+        ]
+      }
       laws: {
         Row: {
           archived_at: string | null
@@ -11482,6 +11961,7 @@ export type Database = {
           description: string
           id: string
           jurisdiction: string
+          legal_act_id: string | null
           official_url: string | null
           revision: number
           short_title: string
@@ -11498,6 +11978,7 @@ export type Database = {
           description?: string
           id?: string
           jurisdiction: string
+          legal_act_id?: string | null
           official_url?: string | null
           revision?: number
           short_title: string
@@ -11514,6 +11995,7 @@ export type Database = {
           description?: string
           id?: string
           jurisdiction?: string
+          legal_act_id?: string | null
           official_url?: string | null
           revision?: number
           short_title?: string
@@ -11524,7 +12006,76 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "laws_legal_act_fkey"
+            columns: ["legal_act_id"]
+            isOneToOne: false
+            referencedRelation: "legal_acts"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "laws_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      law_legal_act_link_events: {
+        Row: {
+          action: string
+          changed_at: string
+          changed_by: string | null
+          id: string
+          law_id: string
+          legal_act_id: string | null
+          previous_legal_act_id: string | null
+          tenant_id: string
+        }
+        Insert: {
+          action: string
+          changed_at?: string
+          changed_by?: string | null
+          id?: string
+          law_id: string
+          legal_act_id?: string | null
+          previous_legal_act_id?: string | null
+          tenant_id: string
+        }
+        Update: {
+          action?: string
+          changed_at?: string
+          changed_by?: string | null
+          id?: string
+          law_id?: string
+          legal_act_id?: string | null
+          previous_legal_act_id?: string | null
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "law_legal_act_link_events_law_id_fkey"
+            columns: ["law_id"]
+            isOneToOne: false
+            referencedRelation: "laws"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "law_legal_act_link_events_legal_act_id_fkey"
+            columns: ["legal_act_id"]
+            isOneToOne: false
+            referencedRelation: "legal_acts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "law_legal_act_link_events_previous_legal_act_id_fkey"
+            columns: ["previous_legal_act_id"]
+            isOneToOne: false
+            referencedRelation: "legal_acts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "law_legal_act_link_events_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
             referencedRelation: "tenants"
@@ -22772,6 +23323,8 @@ export type Database = {
         Args: {
           p_law: string
           p_legal_as_of?: string
+          p_legal_provision?: string
+          p_legal_provision_version?: string
           p_provision_reference?: string
           p_question_ids: string[]
         }
@@ -22782,6 +23335,8 @@ export type Database = {
           p_expected_revision: number
           p_law: string
           p_legal_as_of?: string
+          p_legal_provision?: string
+          p_legal_provision_version?: string
           p_provision_reference?: string
           p_question: string
         }
@@ -22791,6 +23346,8 @@ export type Database = {
           id: string
           law_id: string
           legal_as_of: string | null
+          legal_provision_id: string | null
+          legal_provision_version_id: string | null
           provision_reference: string | null
           question_id: string
           tenant_id: string
@@ -22811,6 +23368,8 @@ export type Database = {
           p_expected_revision: number
           p_law: string
           p_legal_as_of?: string
+          p_legal_provision?: string
+          p_legal_provision_version?: string
           p_link: string
           p_provision_reference?: string
         }
@@ -22820,6 +23379,8 @@ export type Database = {
           id: string
           law_id: string
           legal_as_of: string | null
+          legal_provision_id: string | null
+          legal_provision_version_id: string | null
           provision_reference: string | null
           question_id: string
           tenant_id: string
@@ -22921,6 +23482,8 @@ export type Database = {
           p_description?: string
           p_law?: string
           p_legal_as_of?: string
+          p_legal_provision?: string | null
+          p_legal_provision_version?: string | null
           p_provision_reference?: string
           p_tenant: string
           p_title: string
@@ -23361,6 +23924,32 @@ export type Database = {
           name: string
         }[]
       }
+      law_provision_knowledge_counts: {
+        Args: {
+          p_law: string
+          p_tenant: string
+        }
+        Returns: {
+          open_count: number
+          provision_id: string
+          visible_count: number
+        }[]
+      }
+      law_provision_knowledge_list: {
+        Args: {
+          p_law: string
+          p_limit?: number
+          p_provision: string
+          p_tenant: string
+          p_version?: string | null
+        }
+        Returns: {
+          items: Json
+          no_version_count: number
+          other_count: number
+          selected_count: number
+        }[]
+      }
       law_knowledge_list: {
         Args: {
           p_law: string
@@ -23391,6 +23980,7 @@ export type Database = {
           description: string
           id: string
           jurisdiction: string
+          legal_act_id: string | null
           official_url: string | null
           revision: number
           short_title: string
@@ -23507,6 +24097,244 @@ export type Database = {
         Returns: Json
       }
       law_proceedings_selftest: { Args: { p_tenant: string }; Returns: Json }
+      legal_act_create: {
+        Args: {
+          p_canonical_key: string
+          p_description?: string
+          p_gliederungsnummer?: string | null
+          p_jurisdiction: string
+          p_official_abbreviation?: string | null
+          p_official_reference?: string | null
+          p_short_title: string
+          p_source_url?: string | null
+          p_title: string
+        }
+        Returns: {
+          canonical_key: string
+          created_at: string
+          created_by: string | null
+          description: string
+          gliederungsnummer: string | null
+          id: string
+          jurisdiction: string
+          official_abbreviation: string | null
+          official_reference: string | null
+          revision: number
+          short_title: string
+          source_url: string | null
+          title: string
+          updated_at: string
+          updated_by: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "legal_acts"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      legal_act_version_create: {
+        Args: {
+          p_act: string
+          p_completeness?: string
+          p_content_hash?: string | null
+          p_notes?: string | null
+          p_official_reference?: string | null
+          p_promulgated_on?: string | null
+          p_provenance?: Json
+          p_source_document_id?: string | null
+          p_source_key?: string
+          p_source_retrieved_at?: string | null
+          p_source_url?: string | null
+          p_status?: string
+          p_valid_from: string
+          p_valid_to?: string | null
+          p_verification_status?: string
+          p_version_kind: string
+          p_version_label: string
+        }
+        Returns: {
+          act_id: string
+          completeness: string
+          content_hash: string
+          created_at: string
+          id: string
+          imported_at: string
+          imported_by: string | null
+          is_published: boolean
+          notes: string | null
+          official_reference: string | null
+          promulgated_on: string | null
+          provenance: Json
+          published_at: string | null
+          published_by: string | null
+          revision: number
+          source_document_id: string | null
+          source_key: string
+          source_retrieved_at: string | null
+          source_url: string | null
+          status: string
+          updated_at: string
+          valid_from: string
+          valid_to: string | null
+          validity: string
+          verification_status: string
+          verified_at: string | null
+          verified_by: string | null
+          version_kind: string
+          version_label: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "legal_act_versions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      legal_act_version_publish: {
+        Args: { p_version: string }
+        Returns: {
+          act_id: string
+          completeness: string
+          content_hash: string
+          created_at: string
+          id: string
+          imported_at: string
+          imported_by: string | null
+          is_published: boolean
+          notes: string | null
+          official_reference: string | null
+          promulgated_on: string | null
+          provenance: Json
+          published_at: string | null
+          published_by: string | null
+          revision: number
+          source_document_id: string | null
+          source_key: string
+          source_retrieved_at: string | null
+          source_url: string | null
+          status: string
+          updated_at: string
+          valid_from: string
+          valid_to: string | null
+          validity: string
+          verification_status: string
+          verified_at: string | null
+          verified_by: string | null
+          version_kind: string
+          version_label: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "legal_act_versions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      legal_act_version_read: {
+        Args: { p_version: string }
+        Returns: Json
+      }
+      legal_corpus_can_write: { Args: Record<PropertyKey, never>; Returns: boolean }
+      legal_corpus_import: {
+        Args: {
+          p_payload: Json
+          p_payload_hash: string
+          p_dry_run?: boolean
+          p_idempotency_key?: string
+          p_change_kind?: string
+          p_correction_reason?: string | null
+        }
+        Returns: Json
+      }
+      legal_corpus_import_read: {
+        Args: { p_run: string }
+        Returns: Json
+      }
+      legal_corpus_selftest: { Args: Record<PropertyKey, never>; Returns: Json }
+      legal_provision_create: {
+        Args: {
+          p_act: string
+          p_canonical_key: string
+          p_provision_type: string
+        }
+        Returns: {
+          act_id: string
+          canonical_key: string
+          created_at: string
+          created_by: string | null
+          id: string
+          provision_type: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "legal_provisions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      legal_provision_version_create: {
+        Args: {
+          p_act_version: string
+          p_change_type?: string
+          p_completeness?: string
+          p_content_hash?: string | null
+          p_heading?: string | null
+          p_label: string
+          p_parent_provision?: string | null
+          p_provenance?: Json
+          p_provision: string
+          p_sort_order?: number
+          p_source_document_id?: string | null
+          p_source_key?: string
+          p_source_retrieved_at?: string | null
+          p_source_url?: string | null
+          p_status?: string
+          p_text_content?: string
+          p_text_format?: string
+          p_valid_from: string
+          p_valid_to?: string | null
+          p_verification_status?: string
+        }
+        Returns: {
+          act_id: string
+          act_version_id: string
+          change_type: string
+          completeness: string
+          content_hash: string
+          created_at: string
+          heading: string | null
+          id: string
+          imported_at: string
+          imported_by: string | null
+          label: string
+          parent_provision_id: string | null
+          provenance: Json
+          provision_id: string
+          revision: number
+          sort_order: number
+          source_document_id: string | null
+          source_key: string
+          source_retrieved_at: string | null
+          source_url: string | null
+          status: string
+          text_content: string
+          text_format: string
+          updated_at: string
+          valid_from: string
+          valid_to: string | null
+          validity: string
+          verification_status: string
+          verified_at: string | null
+          verified_by: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "legal_provision_versions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       laws_create: {
         Args: {
           p_description?: string
@@ -23524,6 +24352,7 @@ export type Database = {
           description: string
           id: string
           jurisdiction: string
+          legal_act_id: string | null
           official_url: string | null
           revision: number
           short_title: string
@@ -23538,6 +24367,44 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      laws_create_linked: {
+        Args: {
+          p_description?: string
+          p_jurisdiction: string
+          p_legal_act?: string | null
+          p_official_url?: string
+          p_short_title: string
+          p_tenant: string
+          p_title: string
+        }
+        Returns: {
+          archived_at: string | null
+          archived_by: string | null
+          created_at: string
+          created_by: string
+          description: string
+          id: string
+          jurisdiction: string
+          legal_act_id: string | null
+          official_url: string | null
+          revision: number
+          short_title: string
+          tenant_id: string
+          title: string
+          updated_at: string
+          updated_by: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "laws"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      laws_legal_act_search: {
+        Args: { p_limit?: number; p_query?: string; p_tenant: string }
+        Returns: { items: Json; total_count: number }[]
       }
       laws_list: {
         Args: {
@@ -23562,6 +24429,7 @@ export type Database = {
           description: string
           id: string
           jurisdiction: string
+          legal_act_id: string | null
           official_url: string | null
           revision: number
           short_title: string
@@ -23597,6 +24465,42 @@ export type Database = {
           description: string
           id: string
           jurisdiction: string
+          legal_act_id: string | null
+          official_url: string | null
+          revision: number
+          short_title: string
+          tenant_id: string
+          title: string
+          updated_at: string
+          updated_by: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "laws"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      laws_update_linked: {
+        Args: {
+          p_description?: string
+          p_expected_revision: number
+          p_jurisdiction: string
+          p_law: string
+          p_legal_act?: string | null
+          p_official_url?: string
+          p_short_title: string
+          p_title: string
+        }
+        Returns: {
+          archived_at: string | null
+          archived_by: string | null
+          created_at: string
+          created_by: string
+          description: string
+          id: string
+          jurisdiction: string
+          legal_act_id: string | null
           official_url: string | null
           revision: number
           short_title: string

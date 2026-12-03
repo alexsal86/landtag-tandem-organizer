@@ -297,7 +297,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `platform.notification-delivery-legacy-policy` — Frühere fachübergreifende Zustellrichtlinie (ersetzt) (entfernt)
 - `cases.legacy-routes` — Legacy-Vorgangsrouten (veraltet)
 
-## Funktionen mit Einschränkungen oder offenen Punkten (164)
+## Funktionen mit Einschränkungen oder offenen Punkten (168)
 
 ### `mywork.dashboard`
 
@@ -1156,18 +1156,54 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 - Frageanlage und Validierung sind geprüft. Der Aufruf aus einem fremden Bereich heraus ist ein Oberflächenpfad und wird nicht automatisiert geprüft.
 
+### `knowledge.legal-corpus`
+
+- Es gibt keinen externen Datenabruf und keine Schreiboberfläche; der Bestand wird ausschließlich über die RPCs gepflegt. Der digitale Reader liest veröffentlichte Fassungen.
+- Der Bestand ist global und enthält bewusst keine tenant_id; private Inhalte bleiben im bestehenden mandantenbezogenen Wissensmodell.
+- Unvollständige Fassungen werden mit is_complete=false und einem Hinweis ausgeliefert; sie dürfen nicht als vollständige Gesetzesfassung dargestellt werden.
+- Veröffentlichte Fassungen sind unveränderlich; Korrekturen erfordern eine neue Fassung. Ein Hard-Delete ist nicht vorgesehen.
+- PGlite prüft Datenbankregeln und den Importvertrag, aber keine echten parallelen Schreibvorgänge, keine Produktionsdaten und keinen realen Quellenabruf. Am 3. Dezember 2026 bestanden die PGlite-Prüfungen für Import, Re-Import, Intervalle, Zukunft, Staffelung, Aufhebung, Umnummerierung, unvollständige Fassungen und Schreibschutz.
+
+### `knowledge.legal-import`
+
+- Der Import selbst hat keine Oberfläche, keinen Datei-Upload und keinen automatischen Abruf amtlicher Quellen; er erwartet ein bereits erzeugtes JSON-Dokument. Die Anzeige erfolgt über den separaten digitalen Reader.
+- Die mitgelieferten Beispieldaten sind ausschließlich synthetisch. Reale Quellen dürfen erst verwendet werden, wenn ihre Nutzungsrechte geklärt sind.
+- Die SHA-256-Prüfsumme des Dokuments wird vom Aufrufer berechnet; die Datenbank prüft Format und Eindeutigkeit, nicht die kryptografische Herkunft.
+- Veröffentlichte Fassungen werden nie still überschrieben. Eine spätere Korrektur muss als neue Fassung erfasst werden; eine technische In-Place-Korrektur ist nur vor der Veröffentlichung möglich.
+- Gleichzeitige Importläufe werden durch Transaktion und Eindeutigkeitsindizes geschützt; ein echter Mehrbenutzer-Lasttest ist nicht Teil dieses Schritts.
+- Am 3. Dezember 2026 wurden Import, Re-Import, der synthetische SchG-Pilot und die Wissensverknüpfung in PGlite bestanden. Ein realer Quellenimport, ein Produktionslauf und ein Browser-Klicktest wurden nicht ausgeführt.
+
+### `knowledge.law-text-reader`
+
+- Der Reader zeigt ausschließlich veröffentlichte Fassungen. Unveröffentlichte Entwürfe und historische Stände ohne veröffentlichte Fassung werden nicht als geltender Text dargestellt.
+- Die Suche läuft im Browser über die bereits geladene Fassung; sie ist keine Volltextsuche über alle Fassungen oder den gesamten Bestand.
+- Die Darstellung ist eine digitale Lesefassung. Rechtsverbindlich bleibt ausschließlich die amtliche Verkündung; die Ansicht ersetzt keine Rechtsprüfung.
+- Ein echter Browser-Klicktest und die Clipboard-API wurden nicht ausgeführt; URL-, Auswahl-, Vergleichs- und Darstellungsregeln sind über Komponenten- und Logiktests abgedeckt.
+- Am 3. Dezember 2026 bestanden 18 Reader-, 9 Vergleichs- und 4 Vergleichskomponenten-Tests sowie der synthetische SchG-Pilot. Ein angemeldeter Browser- und ein Live-Selbsttest-Lauf wurden nicht ausgeführt.
+- Der Vergleich ist ein Text- und Strukturvergleich der veröffentlichten Fassungen. Er ersetzt keine juristische Bewertung und leitet keine Normidentität aus gleichen Nummern oder Überschriften ab.
+- Bei unvollständigen Fassungen bleiben fehlende Normen ausdrücklich unklar; der Vergleich konstruiert keine vollständige historische Fassung aus anderen Ständen.
+
 ### `knowledge.laws-catalog`
 
 - Die Oberfläche bietet keinen Hard-Delete; Archivieren blendet den Eintrag aus und erhält alle bestehenden Wissensverknüpfungen. Zuordnungen zu Wissenseinträgen sind im separaten Eintrag knowledge.law-links erfasst.
 - Die Detailansicht erlaubt für aktive Gesetze das atomare Anlegen einer offenen Wissensfrage und die Sammelzuordnung bestehender aktiver Einträge – auch unbeantworteter; Antworten selbst werden nicht in der Gesetzesakte erstellt.
 - Die Kennzahl „Aktuell geprüft“ bewertet die fachliche Prüfung der Wissensantwort. Ein hinterlegter Rechtsstand ist keine Bestätigung, dass der Gesetzestext aktuell oder verifiziert ist.
-- Es werden keine vollständigen Gesetzestexte oder KI-Auswertungen angezeigt; der amtliche Link verlässt die Anwendung. PARLIS-Vorgangszuordnungen sind in der Datenbank vorbereitet, aber noch nicht in der Oberfläche sichtbar.
+- Die Gesetzesakte selbst zeigt keinen vollständigen Gesetzestext; dafür dient der separate Reiter knowledge.law-text-reader. KI-Auswertungen sind nicht Teil der Ansicht, und der amtliche Link verlässt die Anwendung. PARLIS-Vorgangszuordnungen sind im Reiter „Parlamentarische Vorgänge“ sichtbar.
 - Die Geltungsbereiche im Dialog sind Baden-Württemberg, Bund, Europäische Union und Sonstige; bestehende kommunale Einträge bleiben mit ihrer bisherigen Auswahl bearbeitbar.
 - Direkte Tabellenschreibzugriffe sind gesperrt; Pflege ausschließlich über die RPCs.
+
+### `knowledge.law-legal-act-link`
+
+- Die Zuordnung ersetzt keine Rechtsprüfung und übernimmt keine Titel automatisch. Ähnliche Titel bleiben unverbindliche Vorschläge.
+- Je Mandant ist dieselbe öffentliche Rechtsvorschrift nur einmal zugeordnet. Eine archivierte Akte behält ihre Zuordnung; zum Umschreiben muss sie zuerst wiederhergestellt und die bisherige Zuordnung entfernt werden.
+- Der öffentliche Bestand wird durch die Zuordnung nicht verändert. Ein interner Katalog kann ohne zentrale Vorschrift oder ohne veröffentlichte Fassung weiterverwendet werden.
+- Die konkrete Datenbankzuordnung, Dublettensperre und das Audit-Protokoll werden mit zwei Mandanten im PGlite-Test geprüft; ein angemeldeter Browser-Klicktest wurde nicht ausgeführt.
 
 ### `knowledge.law-links`
 
 - Ein Wissenseintrag trägt höchstens 100 aktive Gesetzesbezüge; die Anlage darüber hinaus bricht den gesamten Schreibpfad ab.
+- Strukturierte Normbezüge setzen voraus, dass das Gesetz mit einem Rechtsakt des zentralen Bestands verknüpft ist. Ohne diese Verknüpfung bleibt ausschließlich der bisherige Freitextweg verfügbar.
+- Ein Fassungsbezug ist nur zu einer veröffentlichten Normfassung möglich und wird beim Wechsel des Rechtsakts nicht automatisch umgeschrieben.
 - Die Sammelzuordnung verarbeitet höchstens 50 aktive Wissenseinträge pro Aufruf; archivierte, zusammengeführte und unsichtbare Einträge werden übersprungen.
 - Die neue Wissensfrage wird als offene Frage mit Gesetzesbezug angelegt; eine Antwort entsteht weiterhin ausschließlich über die bestehende Wissenslogik.
 - Beim Wiederherstellen einer zusammengeführten Frage bleiben bearbeitete Kopien und Kopien auf bereits archivierten Zwischenzielen erhalten; nur unveränderte, vom Zusammenführen erzeugte Kopien auf einer aktiven Zielfrage entfallen.
@@ -1175,6 +1211,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Das Zuordnungslimit wird im Server-Selbsttest nicht ausgeschöpft; der atomare Abbruch über 100 Bezüge ist im PGlite-Datenbanktest belegt.
 - Am 2. Dezember 2026 wurden die PGlite- und Vitest-Prüfungen bestanden. Ein angemeldeter Browser-Klicktest und ein echter Lauf im Selbsttest-Center wurden mangels Testkonto nicht ausgeführt; die Bedienung der Zuordnungsdialoge gilt daher nicht als im Browser bestanden.
 - Ein übersprungener Server-Selbsttest wird seit dem 2. Dezember 2026 als `skipped` geführt und blockiert den Gesamtlauf; er zählt nicht als bestandener Schritt.
+- Am 3. Dezember 2026 bestanden die Zwei-Büro-, Fassungs- und Privatfrageprüfungen in PGlite; historische Fassungsbezüge und offene Fragen blieben erhalten. Ein angemeldeter Browser- und ein Live-Selbsttest-Lauf wurden nicht ausgeführt.
 
 ### `knowledge.law-proceedings`
 

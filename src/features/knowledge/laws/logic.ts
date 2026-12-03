@@ -1,4 +1,4 @@
-import type { LawArchiveFilter } from "./types";
+import type { LawArchiveFilter, LegalActCandidate } from "./types";
 
 export type LawProvisionMode = "all" | "none" | "exact";
 export type LawKnowledgeStatus =
@@ -105,6 +105,7 @@ export interface LawDraft {
   jurisdiction: string;
   officialUrl: string;
   description: string;
+  legalActId?: string | null;
 }
 
 export type LawDraftErrors = Partial<Record<keyof LawDraft, string>>;
@@ -115,6 +116,61 @@ export interface LawDraftPayload {
   p_jurisdiction: string;
   p_official_url?: string;
   p_description: string;
+}
+
+export interface LawLinkedDraftPayload extends LawDraftPayload {
+  p_legal_act: string | null;
+}
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/** Eine leere Auswahl bleibt ausdrücklich "nicht verknüpft". */
+export function normalizeLegalActId(value?: string | null): string | null {
+  const normalized = (value ?? "").trim();
+  return normalized || null;
+}
+
+/** Liefert einen Suchbegriff für Vorschläge, ohne damit automatisch zu verknüpfen. */
+export function legalActSuggestionQuery(
+  title: string,
+  shortTitle: string,
+): string {
+  const normalizedTitle = title.trim();
+  if (normalizedTitle.length >= 3) return normalizedTitle;
+  return shortTitle.trim();
+}
+
+/** Die Schaltfläche bleibt gesperrt, wenn eine andere Akte dieselbe Vorschrift nutzt. */
+export function isLegalActLinkedToOtherLaw(
+  candidate: LegalActCandidate,
+  currentLawId?: string | null,
+): boolean {
+  return Boolean(
+    candidate.linked_law_id && candidate.linked_law_id !== currentLawId,
+  );
+}
+
+/** Kurze, nachvollziehbare Begründung für einen Treffer im Auswahldialog. */
+export function legalActMatchLabel(
+  candidate: LegalActCandidate,
+  query: string,
+): string {
+  const normalized = query.trim().toLocaleLowerCase("de-DE");
+  if (!normalized) return "Durchsuche den öffentlichen Bestand";
+  if (candidate.short_title.toLocaleLowerCase("de-DE") === normalized) {
+    return "Kurzbezeichnung stimmt überein";
+  }
+  if (
+    (candidate.official_abbreviation ?? "").toLocaleLowerCase("de-DE") ===
+    normalized
+  ) {
+    return "Amtliche Abkürzung stimmt überein";
+  }
+  if (candidate.title.toLocaleLowerCase("de-DE").includes(normalized)) {
+    return "Titel enthält den Suchbegriff";
+  }
+  return "Treffer im Rechtsgebiet";
 }
 
 /**
@@ -162,6 +218,10 @@ export function validateLawDraft(draft: LawDraft): LawDraftErrors {
     errors.description = `Die Beschreibung darf höchstens ${MAX_LAW_DESCRIPTION_LENGTH} Zeichen lang sein.`;
   }
 
+  if (!isLegalActId(draft.legalActId)) {
+    errors.legalActId = "Bitte eine gültige öffentliche Rechtsvorschrift auswählen.";
+  }
+
   return errors;
 }
 
@@ -169,6 +229,8 @@ export interface KnowledgeLawLinkDraft {
   lawId: string;
   provisionReference: string;
   legalAsOf: string;
+  legalProvisionId?: string;
+  legalProvisionVersionId?: string;
 }
 
 export type KnowledgeLawLinkDraftErrors = Partial<
@@ -179,6 +241,8 @@ export interface KnowledgeLawLinkPayload {
   p_law: string;
   p_provision_reference?: string;
   p_legal_as_of?: string;
+  p_legal_provision?: string;
+  p_legal_provision_version?: string;
 }
 
 /**
@@ -201,9 +265,25 @@ export function validateKnowledgeLawLinkDraft(
   const lawId = draft.lawId.trim();
   const provision = draft.provisionReference.trim();
   const legalAsOf = draft.legalAsOf.trim();
+  const legalProvisionId = (draft.legalProvisionId ?? "").trim();
+  const legalProvisionVersionId = (
+    draft.legalProvisionVersionId ?? ""
+  ).trim();
 
   if (!lawId) {
     errors.lawId = "Bitte ein Gesetz auswählen.";
+  }
+  if (legalProvisionId && !UUID_PATTERN.test(legalProvisionId)) {
+    errors.legalProvisionId = "Bitte eine gültige Norm auswählen.";
+  }
+  if (legalProvisionVersionId) {
+    if (!legalProvisionId) {
+      errors.legalProvisionId =
+        "Eine konkrete Fassung setzt eine ausgewählte Norm voraus.";
+    } else if (!UUID_PATTERN.test(legalProvisionVersionId)) {
+      errors.legalProvisionVersionId =
+        "Bitte eine gültige Normfassung auswählen.";
+    }
   }
   if (provision.length > MAX_LAW_LINK_PROVISION_LENGTH) {
     errors.provisionReference = `Die Normangabe darf höchstens ${MAX_LAW_LINK_PROVISION_LENGTH} Zeichen lang sein.`;
@@ -228,6 +308,14 @@ export function knowledgeLawLinkPayload(
   if (provision) payload.p_provision_reference = provision;
   const legalAsOf = draft.legalAsOf.trim();
   if (legalAsOf) payload.p_legal_as_of = legalAsOf;
+  const legalProvisionId = (draft.legalProvisionId ?? "").trim();
+  if (legalProvisionId) payload.p_legal_provision = legalProvisionId;
+  const legalProvisionVersionId = (
+    draft.legalProvisionVersionId ?? ""
+  ).trim();
+  if (legalProvisionVersionId) {
+    payload.p_legal_provision_version = legalProvisionVersionId;
+  }
   return payload;
 }
 
@@ -252,6 +340,8 @@ export interface LawKnowledgeAssignPayload {
   p_question_ids: string[];
   p_provision_reference?: string;
   p_legal_as_of?: string;
+  p_legal_provision?: string;
+  p_legal_provision_version?: string;
 }
 
 /** Baut den Aufruf für die atomare Sammelzuordnung bestehender Fragen. */
@@ -260,6 +350,8 @@ export function lawKnowledgeAssignPayload(
   questionIds: string[],
   provisionReference: string,
   legalAsOf: string,
+  legalProvisionId = "",
+  legalProvisionVersionId = "",
 ): LawKnowledgeAssignPayload {
   const payload: LawKnowledgeAssignPayload = {
     p_law: lawId.trim(),
@@ -269,7 +361,35 @@ export function lawKnowledgeAssignPayload(
   if (provision) payload.p_provision_reference = provision;
   const date = legalAsOf.trim();
   if (date) payload.p_legal_as_of = date;
+  const structuredProvision = legalProvisionId.trim();
+  if (structuredProvision) payload.p_legal_provision = structuredProvision;
+  const structuredVersion = legalProvisionVersionId.trim();
+  if (structuredVersion) {
+    payload.p_legal_provision_version = structuredVersion;
+  }
   return payload;
+}
+
+/**
+ * Sichtbarer Bezug eines Wissenseintrags: die konkrete Normfassung hat
+ * Vorrang vor der dauerhaften Norm, Freitext bleibt der letzte Rückfall.
+ */
+export function knowledgeLawLinkLabel(link: {
+  provisionReference?: string | null;
+  legalProvisionId?: string | null;
+  legalProvisionVersionId?: string | null;
+  provisionLabel?: string | null;
+  versionLabel?: string | null;
+}): string {
+  const version = (link.versionLabel ?? "").trim();
+  if (version) return version;
+  const provision = (link.provisionLabel ?? "").trim();
+  if (provision) return provision;
+  const reference = (link.provisionReference ?? "").trim();
+  if (reference) return reference;
+  if (link.legalProvisionVersionId) return "Konkrete Normfassung";
+  if (link.legalProvisionId) return "Dauerhafte Normidentität";
+  return "Allgemeiner Gesetzesbezug ohne Paragraph";
 }
 
 /** Trimmt die Dialogwerte genau so, wie sie anschließend an die RPC gehen. */
@@ -283,6 +403,22 @@ export function lawDraftPayload(draft: LawDraft): LawDraftPayload {
   const officialUrl = draft.officialUrl.trim();
   if (officialUrl) payload.p_official_url = officialUrl;
   return payload;
+}
+
+/** Payload für Anlage/Änderung mit expliziter zentraler Zuordnung. */
+export function lawLinkedDraftPayload(
+  draft: LawDraft,
+): LawLinkedDraftPayload {
+  return {
+    ...lawDraftPayload(draft),
+    p_legal_act: normalizeLegalActId(draft.legalActId),
+  };
+}
+
+/** Eine ungültige, nicht aus der Suche stammende ID wird vor dem RPC abgewiesen. */
+export function isLegalActId(value?: string | null): boolean {
+  const normalized = normalizeLegalActId(value);
+  return normalized === null || UUID_PATTERN.test(normalized);
 }
 
 /**

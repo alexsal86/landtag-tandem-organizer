@@ -105,6 +105,10 @@
   color: var(--knowledge-muted);
 }
 
+.centralBadge {
+  color: var(--knowledge-primary-text);
+}
+
 .meta {
   margin: 4px 0 0;
   color: var(--knowledge-muted);
@@ -183,6 +187,225 @@
   margin: 3px 0 0;
   color: var(--knowledge-muted);
   font-size: 13px;
+}
+
+.legalActPicker {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.legalActHint {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 11px;
+  border: 1px solid var(--knowledge-line);
+  border-radius: 9px;
+  background: var(--knowledge-bg);
+  color: var(--knowledge-muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.legalActHint svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--knowledge-primary-text);
+}
+
+.legalActSelected {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--knowledge-primary) 35%, var(--knowledge-line));
+  border-radius: 9px;
+  background: var(--knowledge-soft);
+}
+
+.legalActSelectedTitle {
+  margin: 0;
+  color: var(--knowledge-ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.legalActMeta {
+  display: block;
+  margin: 3px 0 0;
+  color: var(--knowledge-muted);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.legalActClear {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--knowledge-primary-text);
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.legalActSearch {
+  display: grid;
+  gap: 5px;
+}
+
+.legalActSearchLabel {
+  color: var(--knowledge-ink);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.legalActSearchField {
+  position: relative;
+  display: block;
+}
+
+.legalActSearchField input {
+  padding-left: 36px;
+  padding-right: 36px;
+}
+
+.legalActSearchIcon {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  width: 16px;
+  height: 16px;
+  color: var(--knowledge-muted);
+  pointer-events: none;
+}
+
+.legalActSearchPending {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 16px;
+  height: 16px;
+  color: var(--knowledge-muted);
+  animation: legalActSpin 1s linear infinite;
+}
+
+@keyframes legalActSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.legalActAssist {
+  display: block;
+  margin: 0;
+  color: var(--knowledge-muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.legalActResults {
+  max-height: min(34vh, 300px);
+  overflow: auto;
+  border: 1px solid var(--knowledge-line);
+  border-radius: 9px;
+  background: var(--knowledge-bg);
+}
+
+.legalActList {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legalActOption {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 11px;
+  border: 0;
+  border-bottom: 1px solid var(--knowledge-line);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.legalActOption:last-child {
+  border-bottom: 0;
+}
+
+.legalActOption:hover:not(:disabled) {
+  background: var(--knowledge-soft);
+}
+
+.legalActOption:focus-visible {
+  outline: 2px solid var(--knowledge-primary);
+  outline-offset: -2px;
+}
+
+.legalActOptionSelected {
+  background: var(--knowledge-soft);
+}
+
+.legalActOptionDisabled {
+  cursor: not-allowed;
+  opacity: 0.66;
+}
+
+.legalActOptionBody {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.legalActOptionTitle {
+  color: var(--knowledge-ink);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.legalActDuplicate {
+  color: var(--knowledge-warn);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.legalActCurrent {
+  flex: none;
+  color: var(--knowledge-primary-text);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.legalActState {
+  margin: 0;
+  padding: 18px 12px;
+  color: var(--knowledge-muted);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+.legalActCount {
+  margin: 0;
+  color: var(--knowledge-muted);
+  font-size: 11.5px;
+  text-align: right;
 }
 
 @media (max-width: 640px) {

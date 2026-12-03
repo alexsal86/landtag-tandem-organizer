@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { useKnowledgeQuestions } from "../../hooks/useKnowledgeQuestions";
 import { useKnowledgeLawBulkAssign, useLawKnowledgeExistingLinks } from "../hooks";
+import { LegalProvisionPicker } from "./LegalProvisionPicker";
 import {
   lawKnowledgeAssignPayload,
   MAX_LAW_ASSIGNMENTS,
@@ -25,18 +26,35 @@ import styles from "./LawDetail.module.css";
 
 export function LawKnowledgeAssignDialog({
   law,
+  initialProvisionId = "",
+  initialProvisionVersionId = "",
+  initialLegalAsOf = "",
+  initialProvisionLabel = "",
+  initialVersionLabel = "",
   onClose,
   onAssigned,
   onReturnFocus,
 }: {
-  law: Law;
+  law: Pick<
+    Law,
+    "id" | "title" | "short_title" | "legal_act_id" | "archived_at"
+  >;
+  initialProvisionId?: string;
+  initialProvisionVersionId?: string;
+  initialLegalAsOf?: string;
+  initialProvisionLabel?: string;
+  initialVersionLabel?: string;
   onClose: () => void;
   onAssigned: (result: KnowledgeLawAssignResult) => void;
   onReturnFocus?: () => void;
 }) {
   const [search, setSearch] = useState("");
   const [provisionReference, setProvisionReference] = useState("");
-  const [legalAsOf, setLegalAsOf] = useState("");
+  const [legalAsOf, setLegalAsOf] = useState(initialLegalAsOf);
+  const [legalProvisionId, setLegalProvisionId] = useState(initialProvisionId);
+  const [legalProvisionVersionId, setLegalProvisionVersionId] = useState(
+    initialProvisionVersionId,
+  );
   const [selected, setSelected] = useState<string[]>([]);
   const [error, setError] = useState("");
   const questions = useKnowledgeQuestions(search, "answers", null);
@@ -46,6 +64,8 @@ export function LawKnowledgeAssignDialog({
     candidates.map((question) => question.id),
     provisionReference,
     legalAsOf,
+    legalProvisionId,
+    legalProvisionVersionId,
   );
   const assignment = useKnowledgeLawBulkAssign();
   const duplicateIds = existing.data ?? new Set<string>();
@@ -86,9 +106,14 @@ export function LawKnowledgeAssignDialog({
       lawId: law.id,
       provisionReference,
       legalAsOf,
+      legalProvisionId,
+      legalProvisionVersionId,
     });
     const linkError =
-      validation.provisionReference ?? validation.legalAsOf;
+      validation.provisionReference ??
+      validation.legalAsOf ??
+      validation.legalProvisionId ??
+      validation.legalProvisionVersionId;
     if (linkError) {
       setError(linkError);
       return;
@@ -101,6 +126,8 @@ export function LawKnowledgeAssignDialog({
           ids,
           provisionReference,
           legalAsOf,
+          legalProvisionId,
+          legalProvisionVersionId,
         ),
       );
       if (result.assigned.length === 0) {
@@ -175,6 +202,27 @@ export function LawKnowledgeAssignDialog({
               )}
             </div>
           </div>
+
+          {(initialProvisionLabel || initialVersionLabel) && (
+            <p className={styles.assignHint} aria-label="Vorausgewählter Normbezug">
+              Vorausgewählt: {initialProvisionLabel}
+              {initialVersionLabel ? ` · ${initialVersionLabel}` : ""}
+            </p>
+          )}
+
+          <LegalProvisionPicker
+            legalActId={law.legal_act_id}
+            provisionId={legalProvisionId}
+            versionId={legalProvisionVersionId}
+            reference={provisionReference}
+            idPrefix="law-assign-structured"
+            disabled={assignment.isPending}
+            onChange={(selection) => {
+              setLegalProvisionId(selection.legalProvisionId);
+              setLegalProvisionVersionId(selection.legalProvisionVersionId);
+              setError("");
+            }}
+          />
 
           <div className={styles.assignContextFields}>
             <div className={workspaceStyles.formField}>

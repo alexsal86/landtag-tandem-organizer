@@ -10,6 +10,8 @@ const state = vi.hoisted(() => ({
   candidates: [] as KnowledgeSummary[],
   duplicates: new Set<string>(),
   search: "",
+  versions: [] as unknown[],
+  versionDocument: null as unknown,
 }));
 
 vi.mock("../../hooks/useKnowledgeQuestions", () => ({
@@ -30,6 +32,16 @@ vi.mock("../../hooks/useKnowledgeQuestions", () => ({
 }));
 
 vi.mock("../hooks", () => ({
+  useLegalActVersions: () => ({
+    data: state.versions,
+    isPending: false,
+    isError: false,
+  }),
+  useLegalActVersion: () => ({
+    data: state.versionDocument,
+    isPending: false,
+    isError: false,
+  }),
   useLawKnowledgeExistingLinks: () => ({
     data: state.duplicates,
     isPending: false,
@@ -48,6 +60,7 @@ const law = {
   title: "Schulgesetz Baden-Württemberg",
   short_title: "SchulG BW",
   archived_at: null,
+  legal_act_id: "act-1",
 } as Law;
 
 function candidate(id: string, title: string): KnowledgeSummary {
@@ -74,6 +87,37 @@ beforeEach(() => {
     candidate("question-new", "Neue Frage"),
   ];
   state.search = "";
+  state.versions = [
+    {
+      id: "22222222-2222-4222-8222-222222222222",
+      version_label: "Lesefassung 2026",
+      version_kind: "consolidated",
+      status: "in_force",
+      valid_from: "2026-01-01",
+      valid_to: null,
+    },
+  ];
+  state.versionDocument = {
+    version: {
+      id: "22222222-2222-4222-8222-222222222222",
+      is_published: true,
+      valid_from: "2026-01-01",
+      valid_to: null,
+    },
+    provisions: [
+      {
+        id: "pv-1",
+        provision_id: "11111111-1111-4111-8111-111111111111",
+        parent_provision_id: null,
+        label: "§ 23",
+        heading: "Schulpflicht",
+        text_content: "Synthetischer Normtext.",
+        canonical_key: "de-bw/test/paragraph-23",
+        sort_order: 0,
+        status: "in_force",
+      },
+    ],
+  };
   state.assign.mockResolvedValue({
     requested: 1,
     assigned: ["question-new"],
@@ -147,6 +191,73 @@ it("sendet bei fehlenden optionalen Angaben nur Gesetz und Auswahl", async () =>
     expect(state.assign).toHaveBeenCalledWith({
       p_law: "law-1",
       p_question_ids: ["question-new"],
+    }),
+  );
+});
+
+it("ordnet eine bestätigte dauerhafte Norm samt gewählter Fassung zu", async () => {
+  render(
+    <LawKnowledgeAssignDialog
+      law={law}
+      onClose={state.onClose}
+      onAssigned={state.onAssigned}
+    />,
+  );
+
+  fireEvent.click(screen.getByRole("checkbox", { name: /Neue Frage/ }));
+  fireEvent.change(screen.getByLabelText("Norm (optional)"), {
+    target: { value: "11111111-1111-4111-8111-111111111111" },
+  });
+  fireEvent.change(screen.getByLabelText("Konkrete Normfassung (optional)"), {
+    target: { value: "22222222-2222-4222-8222-222222222222" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Zuordnen" }));
+
+  await waitFor(() =>
+    expect(state.assign).toHaveBeenCalledWith({
+      p_law: "law-1",
+      p_question_ids: ["question-new"],
+      p_legal_provision: "11111111-1111-4111-8111-111111111111",
+      p_legal_provision_version: "22222222-2222-4222-8222-222222222222",
+    }),
+  );
+});
+
+it("übernimmt Norm, Fassung und Rechtsstand aus dem Reader vorausgewählt", async () => {
+  render(
+    <LawKnowledgeAssignDialog
+      law={law}
+      initialProvisionId="11111111-1111-4111-8111-111111111111"
+      initialProvisionVersionId="22222222-2222-4222-8222-222222222222"
+      initialLegalAsOf="2026-01-01"
+      initialProvisionLabel="§ 23 – Schulpflicht"
+      initialVersionLabel="Lesefassung 2026"
+      onClose={state.onClose}
+      onAssigned={state.onAssigned}
+    />,
+  );
+
+  expect(
+    screen.getByLabelText("Norm (optional)"),
+  ).toHaveValue("11111111-1111-4111-8111-111111111111");
+  expect(
+    screen.getByLabelText("Konkrete Normfassung (optional)"),
+  ).toHaveValue("22222222-2222-4222-8222-222222222222");
+  expect(screen.getByLabelText("Rechtsstand (optional)")).toHaveValue(
+    "2026-01-01",
+  );
+  expect(screen.getByText(/Vorausgewählt: § 23 – Schulpflicht/)).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("checkbox", { name: /Neue Frage/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Zuordnen" }));
+
+  await waitFor(() =>
+    expect(state.assign).toHaveBeenCalledWith({
+      p_law: "law-1",
+      p_question_ids: ["question-new"],
+      p_legal_as_of: "2026-01-01",
+      p_legal_provision: "11111111-1111-4111-8111-111111111111",
+      p_legal_provision_version: "22222222-2222-4222-8222-222222222222",
     }),
   );
 });

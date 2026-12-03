@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   setParams: vi.fn(),
   proceedingPanel: null as unknown,
   chronologyPanel: null as unknown,
+  legalAct: null as unknown,
 }));
 
 vi.mock("react-router-dom", () => ({
@@ -33,6 +34,11 @@ vi.mock("react-router-dom", () => ({
 
 vi.mock("../hooks", () => ({
   useLaw: () => state.law,
+  useLegalAct: () => ({
+    data: state.legalAct,
+    isPending: false,
+    isError: false,
+  }),
   useLawKnowledge: (_lawId: string, options: unknown) => {
     state.options = options;
     return state.knowledge;
@@ -58,6 +64,10 @@ vi.mock("./LawKnowledgeAssignDialog", () => ({
     state.assignedLaw = law;
     return <div role="dialog">Bestehendes Wissen zuordnen</div>;
   },
+}));
+
+vi.mock("./LawTextReader", () => ({
+  LawTextReader: () => <div role="tabpanel" id="law-panel-gesetzestext">Gesetzestext-Panel</div>,
 }));
 
 vi.mock("./LawChronologyPanel", () => ({
@@ -139,6 +149,7 @@ const law: Law = {
   title: "Schulgesetz Baden-Württemberg",
   short_title: "SchulG BW",
   jurisdiction: "land",
+  legal_act_id: null,
   official_url: "https://example.test/schulgesetz",
   description: "Regelt das Schulwesen im Land.",
   created_by: "user-1",
@@ -229,6 +240,7 @@ beforeEach(() => {
   state.setParams.mockReset();
   state.proceedingPanel = null;
   state.chronologyPanel = null;
+  state.legalAct = null;
 });
 
 it("zeigt Kopfdaten, amtlichen Link, Kennzahlen und den fachlichen Prüfhinweis", () => {
@@ -253,6 +265,29 @@ it("zeigt Kopfdaten, amtlichen Link, Kennzahlen und den fachlichen Prüfhinweis"
   ).toBeInTheDocument();
   expect(screen.getByText(/Wichtig zur Einordnung/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Bearbeiten" })).toBeInTheDocument();
+});
+
+it("zeigt eine verknüpfte öffentliche Rechtsvorschrift getrennt von den internen Daten", () => {
+  state.law = lawState({ data: { ...law, legal_act_id: "legal-act-1" } });
+  state.legalAct = {
+    id: "legal-act-1",
+    title: "Landesbauordnung",
+    short_title: "LBO",
+    official_abbreviation: "LBauO",
+    jurisdiction: "land",
+    official_reference: "GBl. 2026, S. 1",
+    source_url: "https://example.test/lbauo",
+  };
+  render(<LawDetail lawId="law-1" />);
+
+  expect(
+    screen.getByText("Verknüpfte öffentliche Rechtsvorschrift"),
+  ).toBeInTheDocument();
+  expect(screen.getByText("Landesbauordnung")).toBeInTheDocument();
+  expect(screen.getByText(/LBO · LBauO · Baden-Württemberg/)).toBeInTheDocument();
+  expect(
+    screen.getByRole("link", { name: /Zentralen Gesetzestext öffnen/ }),
+  ).toHaveAttribute("href", "https://example.test/lbauo");
 });
 
 it("zeigt den hinterlegten Rechtsstand und öffnet den ursprünglichen Wissenseintrag", () => {
@@ -387,6 +422,9 @@ it("öffnet Fachwissen und wechselt über den URL-State zu den Vorgängen", () =
   expect(fachwissen).toHaveAttribute("aria-selected", "true");
   expect(vorgaenge).toHaveAttribute("aria-selected", "false");
   expect(chronik).toHaveAttribute("aria-selected", "false");
+  expect(
+    screen.getByRole("tab", { name: "Gesetzestext" }),
+  ).toHaveAttribute("aria-selected", "false");
   expect(screen.queryByText("Vorgänge-Panel")).not.toBeInTheDocument();
   expect(screen.queryByText("Chronik-Panel")).not.toBeInTheDocument();
   expect(
@@ -482,6 +520,28 @@ it("verwirft ungültige Filterwerte und schreibt Filter in die URL", () => {
   expect(params.get("wahlperiode")).toBe("17");
   expect(params.get("beziehung")).toBe("antrag");
   expect(params.get("reiter")).toBe("vorgaenge");
+});
+
+it("öffnet den Gesetzestext-Reiter über den URL-State", () => {
+  render(<LawDetail lawId="law-1" />);
+
+  fireEvent.click(screen.getByRole("tab", { name: "Gesetzestext" }));
+  const params = state.setParams.mock.calls[0][0] as URLSearchParams;
+  expect(params.get("reiter")).toBe("gesetzestext");
+});
+
+it("rendert den Gesetzestext-Reiter aus einem teilbaren Link", () => {
+  state.params = new URLSearchParams("reiter=gesetzestext");
+  render(<LawDetail lawId="law-1" />);
+
+  expect(screen.getByRole("tab", { name: "Gesetzestext" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  expect(screen.getByText("Gesetzestext-Panel")).toBeInTheDocument();
+  expect(
+    document.getElementById("law-panel-fachwissen")?.hasAttribute("hidden"),
+  ).toBe(true);
 });
 
 it("entfernt den Reiterparameter beim Zurückwechseln", () => {

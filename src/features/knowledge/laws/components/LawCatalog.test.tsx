@@ -37,6 +37,19 @@ vi.mock("../hooks", () => ({
     mutateAsync: vi.fn(),
     isPending: false,
   }),
+  useLegalActSearch: () => ({
+    items: [],
+    totalCount: 0,
+    isPending: false,
+    isError: false,
+    isFetching: false,
+    debouncing: false,
+  }),
+  useLegalAct: () => ({
+    data: null,
+    isPending: false,
+    isError: false,
+  }),
 }));
 
 vi.mock("@/hooks/useActionPermission", () => ({
@@ -52,6 +65,7 @@ function makeLaw(overrides: Partial<LawListItem> = {}): LawListItem {
     title: "Bauordnung",
     short_title: "BauO",
     jurisdiction: "land",
+    legal_act_id: null,
     official_url: null,
     description: "",
     created_by: "user-1",
@@ -104,6 +118,15 @@ it("bietet für archivierte Gesetze die Wiederherstellung statt Bearbeiten an", 
   expect(await screen.findByRole("dialog")).toHaveTextContent(
     "Gesetz wiederherstellen",
   );
+});
+
+it("kennzeichnet eine zentral verknüpfte Akte in der Liste", () => {
+  state.laws = [
+    makeLaw({ legal_act_id: "11111111-1111-4111-8111-111111111111" }),
+  ];
+  render(<LawCatalog />);
+
+  expect(screen.getByText("Zentraler Text")).toBeInTheDocument();
 });
 
 it("verlinkt den Gesetzestitel auf die direkt erreichbare Detailansicht", () => {

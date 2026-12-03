@@ -10,15 +10,15 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useActionPermission } from "@/hooks/useActionPermission";
-import { useLaw, useLawKnowledge } from "../hooks";
+import { useLaw, useLawKnowledge, useLegalAct } from "../hooks";
 import type {
   KnowledgeLawAssignResult,
   LawKnowledgeItem,
 } from "../types";
 import {
   LAW_KNOWLEDGE_STATUS_LABELS,
+  knowledgeLawLinkLabel,
   lawJurisdictionLabel,
-  lawProvisionLabel,
   type LawKnowledgeStatus,
   type LawProvisionMode,
 } from "../logic";
@@ -45,6 +45,7 @@ import { LawChronologyPanel } from "./LawChronologyPanel";
 import { LawEditDialog } from "./LawEditDialog";
 import { LawKnowledgeAssignDialog } from "./LawKnowledgeAssignDialog";
 import { LawProceedingsPanel } from "./LawProceedingsPanel";
+import { LawTextReader } from "./LawTextReader";
 import { AskQuestionDialog } from "../../components/AskQuestionDialog";
 import { KnowledgeQuestionRow } from "../../components/KnowledgeQuestionRow";
 import { formatKnowledgeCalendarDate } from "../../components/presentation";
@@ -105,7 +106,15 @@ function LinkMeta({ item }: { item: LawKnowledgeItem }) {
       {links.map((link) => (
         <span className={styles.linkItem} key={link.id}>
           <span className={styles.linkProvision}>
-            {lawProvisionLabel(link.provision_reference)}
+            {knowledgeLawLinkLabel({
+              provisionReference: link.provision_reference,
+              legalProvisionId: link.legal_provision_id,
+              legalProvisionVersionId: link.legal_provision_version_id,
+              provisionLabel: link.provision_label,
+            })}
+            {link.legal_provision_version_id && link.version_label
+              ? ` · ${link.version_label}`
+              : ""}
           </span>
           <span className={styles.linkAsOf}>
             Rechtsstand:{" "}
@@ -126,6 +135,7 @@ export function LawDetail({ lawId }: { lawId: string }) {
   const proceedingFilters = readLawProceedingFilters(params);
   const chronologyFilters = readLawChronologyFilters(params);
   const law = useLaw(lawId);
+  const legalAct = useLegalAct(law.data?.legal_act_id);
   const { allowed: canManage } = useActionPermission("knowledge.manage");
   const { allowed: canWrite } = useActionPermission("knowledge.write");
   const [editing, setEditing] = useState(false);
@@ -264,6 +274,56 @@ export function LawDetail({ lawId }: { lawId: string }) {
                   Kein amtlicher Gesetzestext hinterlegt.
                 </p>
               )}
+              {law.data.legal_act_id && (
+                <div
+                  className={styles.centralAct}
+                  aria-label="Verknüpfte öffentliche Rechtsvorschrift"
+                >
+                  <Link2 aria-hidden="true" className="h-4 w-4" />
+                  <div className={styles.centralActBody}>
+                    <p className={styles.centralActLabel}>
+                      Verknüpfte öffentliche Rechtsvorschrift
+                    </p>
+                    {legalAct.isPending ? (
+                      <p className={styles.centralActMeta}>
+                        Wird geladen …
+                      </p>
+                    ) : legalAct.isError || !legalAct.data ? (
+                      <p className={styles.centralActMeta}>
+                        Die verknüpfte Vorschrift konnte nicht geladen werden.
+                      </p>
+                    ) : (
+                      <>
+                        <p className={styles.centralActTitle}>
+                          {legalAct.data.title}
+                        </p>
+                        <p className={styles.centralActMeta}>
+                          {legalAct.data.short_title}
+                          {legalAct.data.official_abbreviation
+                            ? ` · ${legalAct.data.official_abbreviation}`
+                            : ""}
+                          {" · "}
+                          {lawJurisdictionLabel(legalAct.data.jurisdiction)}
+                        </p>
+                        {legalAct.data.source_url && (
+                          <a
+                            className={styles.centralActLink}
+                            href={legalAct.data.source_url}
+                            target="_blank"
+                            rel="noreferrer noopener"
+                          >
+                            Zentralen Gesetzestext öffnen
+                            <ExternalLink
+                              aria-hidden="true"
+                              className="h-3.5 w-3.5"
+                            />
+                          </a>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
               {law.data.description.trim() && (
                 <p className={styles.description}>{law.data.description}</p>
               )}
@@ -329,6 +389,19 @@ export function LawDetail({ lawId }: { lawId: string }) {
               onClick={() => changeTab("fachwissen")}
             >
               Fachwissen
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="law-tab-gesetzestext"
+              className={`${styles.tab} ${tab === "gesetzestext" ? styles.tabActive : ""}`}
+              aria-selected={tab === "gesetzestext"}
+              aria-controls={
+                tab === "gesetzestext" ? "law-panel-gesetzestext" : undefined
+              }
+              onClick={() => changeTab("gesetzestext")}
+            >
+              Gesetzestext
             </button>
             <button
               type="button"
@@ -545,6 +618,26 @@ export function LawDetail({ lawId }: { lawId: string }) {
             </div>
           )}
           </div>
+
+          {tab === "gesetzestext" && (
+            <div
+              role="tabpanel"
+              id="law-panel-gesetzestext"
+              aria-labelledby="law-tab-gesetzestext"
+            >
+              <LawTextReader
+                lawId={law.data.id}
+                lawTitle={law.data.title}
+                lawShortTitle={law.data.short_title}
+                canWrite={canWrite && !law.data.archived_at}
+                legalActId={law.data.legal_act_id}
+                legalAct={legalAct.data ?? null}
+                officialUrl={law.data.official_url}
+                params={params}
+                onParamsChange={setParams}
+              />
+            </div>
+          )}
 
           {tab === "vorgaenge" && (
             <LawProceedingsPanel

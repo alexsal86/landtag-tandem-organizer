@@ -2,13 +2,13 @@
 
 _Auto-generiert mit `npm run update:feature-catalog` aus den Fremdschlüsseln in `src/integrations/supabase/types.ts`. Nicht von Hand bearbeiten._
 
-384 Tabellen, 542 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
+391 Tabellen, 557 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
 
 ## Zentrale Tabellen
 
 Tabellen mit mindestens drei eingehenden Verweisen.
 
-### `tenants` — 162 eingehende Verweise
+### `tenants` — 163 eingehende Verweise
 
 | Von | Spalte |
 |---|---|
@@ -91,6 +91,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `knowledge_question_topics` | `tenant_id` |
 | `knowledge_questions` | `tenant_id` |
 | `knowledge_tags` | `tenant_id` |
+| `law_legal_act_link_events` | `tenant_id` |
 | `law_proceeding_events` | `tenant_id` |
 | `law_proceedings` | `tenant_id` |
 | `laws` | `tenant_id` |
@@ -492,6 +493,17 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `election_representatives` | `district_id` |
 | `regions` | `election_district_id` |
 
+### `legal_acts` — 6 eingehende Verweise
+
+| Von | Spalte |
+|---|---|
+| `law_legal_act_link_events` | `legal_act_id` |
+| `law_legal_act_link_events` | `previous_legal_act_id` |
+| `laws` | `legal_act_id` |
+| `legal_act_versions` | `act_id` |
+| `legal_import_runs` | `act_id` |
+| `legal_provisions` | `act_id` |
+
 ### `election_history_factions` — 5 eingehende Verweise
 
 | Von | Spalte |
@@ -616,6 +628,22 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `appointment_feedback` | `external_event_id` |
 | `appointment_feedback_drafts` | `external_event_id` |
 | `starred_appointments` | `external_event_id` |
+
+### `laws` — 3 eingehende Verweise
+
+| Von | Spalte |
+|---|---|
+| `knowledge_law_links` | `tenant_id`, `law_id` |
+| `law_legal_act_link_events` | `law_id` |
+| `law_proceedings` | `tenant_id`, `law_id` |
+
+### `legal_provisions` — 3 eingehende Verweise
+
+| Von | Spalte |
+|---|---|
+| `knowledge_law_links` | `legal_provision_id` |
+| `legal_provision_versions` | `act_id`, `parent_provision_id` |
+| `legal_provision_versions` | `act_id`, `provision_id` |
 
 ### `letter_templates` — 3 eingehende Verweise
 
@@ -953,6 +981,8 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `knowledge_law_links` | `transferred_from_link_id` | `knowledge_law_links` |
 | `knowledge_law_links` | `tenant_id`, `question_id` | `knowledge_questions` |
 | `knowledge_law_links` | `tenant_id`, `law_id` | `laws` |
+| `knowledge_law_links` | `legal_provision_version_id` | `legal_provision_versions` |
+| `knowledge_law_links` | `legal_provision_id` | `legal_provisions` |
 | `knowledge_law_links` | `tenant_id` | `tenants` |
 | `knowledge_question_attachments` | `tenant_id`, `question_id` | `knowledge_question_cards` |
 | `knowledge_question_attachments` | `tenant_id`, `question_id` | `knowledge_question_summaries` |
@@ -988,12 +1018,25 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `knowledge_questions` | `tenant_id`, `merged_into` | `knowledge_questions` |
 | `knowledge_questions` | `tenant_id` | `tenants` |
 | `knowledge_tags` | `tenant_id` | `tenants` |
+| `law_legal_act_link_events` | `law_id` | `laws` |
+| `law_legal_act_link_events` | `legal_act_id` | `legal_acts` |
+| `law_legal_act_link_events` | `previous_legal_act_id` | `legal_acts` |
+| `law_legal_act_link_events` | `tenant_id` | `tenants` |
 | `law_proceeding_events` | `tenant_id` | `tenants` |
 | `law_proceedings` | `tenant_id`, `law_id` | `laws` |
 | `law_proceedings` | `legislature`, `vorgangs_id` | `parlis_proceedings` |
 | `law_proceedings` | `tenant_id` | `tenants` |
+| `laws` | `legal_act_id` | `legal_acts` |
 | `laws` | `tenant_id` | `tenants` |
 | `leave_return_tasks` | `task_id` | `tasks` |
+| `legal_act_versions` | `act_id` | `legal_acts` |
+| `legal_import_findings` | `run_id` | `legal_import_runs` |
+| `legal_import_runs` | `act_version_id` | `legal_act_versions` |
+| `legal_import_runs` | `act_id` | `legal_acts` |
+| `legal_provision_versions` | `act_id`, `act_version_id` | `legal_act_versions` |
+| `legal_provision_versions` | `act_id`, `parent_provision_id` | `legal_provisions` |
+| `legal_provision_versions` | `act_id`, `provision_id` | `legal_provisions` |
+| `legal_provisions` | `act_id` | `legal_acts` |
 | `letter_collaborators` | `letter_id` | `letters` |
 | `letter_comments` | `parent_comment_id` | `letter_comments` |
 | `letter_comments` | `letter_id` | `letters` |

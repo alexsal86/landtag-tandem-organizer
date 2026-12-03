@@ -181,6 +181,14 @@ export function LawCatalog() {
                   >
                     {law.short_title}
                   </span>
+                  {law.legal_act_id && (
+                    <span
+                      className={`${workspaceStyles.badge} ${styles.centralBadge}`}
+                      title="Mit einer öffentlichen Rechtsvorschrift verknüpft"
+                    >
+                      Zentraler Text
+                    </span>
+                  )}
                   {law.archived_at && (
                     <span
                       className={`${workspaceStyles.badge} ${styles.archivedBadge}`}

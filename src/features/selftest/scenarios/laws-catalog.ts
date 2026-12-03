@@ -1,7 +1,11 @@
 import { supabase } from "@/integrations/supabase/client";
 import {
+  isLegalActLinkedToOtherLaw,
   lawDraftPayload,
   lawJurisdictionLabel,
+  lawLinkedDraftPayload,
+  legalActMatchLabel,
+  legalActSuggestionQuery,
   validateLawDraft,
 } from "@/features/knowledge/laws/logic";
 import type { TestScenario } from "../types";
@@ -15,8 +19,8 @@ export const lawsCatalogScenario: TestScenario = {
   id: "laws-catalog",
   title: "Gesetzeskatalog",
   description:
-    "Prüft den mandantenbezogenen Gesetzeskatalog über die echten RPCs: Anlage mit serverseitiger Identität, bereinigte Felder und URL-Prüfung, Duplikatsperre je Büro, Revisionskonflikte, Archivierung und Wiederherstellung samt Kollisionsschutz. Dazu kommen die Geltungsbereiche und Eingabeprüfung des Gesetzesdialogs, die begrenzte Katalogliste, die Lesetrennung nach Mandant und die gesperrten direkten Schreibpfade.",
-  touches: ["laws"],
+    "Prüft den mandantenbezogenen Gesetzeskatalog über die echten RPCs: Anlage mit serverseitiger Identität, bereinigte Felder und URL-Prüfung, Duplikatsperre je Büro, Revisionskonflikte, Archivierung und Wiederherstellung samt Kollisionsschutz. Dazu kommen die optionale Verknüpfung mit dem öffentlichen Rechtsbestand, die durchsuchbare Auswahl nach Titel, Abkürzung und Rechtsgebiet, explizite statt automatische Trefferübernahme, die begrenzte Katalogliste, die Lesetrennung nach Mandant und die gesperrten direkten Schreibpfade.",
+  touches: ["laws", "legal_acts", "law_legal_act_link_events"],
   features: ["knowledge", "legislation", "permissions"],
   checks: [
     "laws_create übernimmt Titel, Kurzbezeichnung, Zuständigkeit, URL und Beschreibung bereinigt und setzt created_by/updated_by aus der Sitzung",
@@ -28,19 +32,24 @@ export const lawsCatalogScenario: TestScenario = {
     "Direkte INSERT-, UPDATE- und DELETE-Rechte auf laws sind für authenticated entzogen",
     "Die begrenzte Katalogliste liefert nur eigene Einträge, respektiert das Limit und weist fremde Mandanten ab",
     "Der Gesetzesdialog bietet Baden-Württemberg, Bund, Europäische Union und Sonstige und weist leere Pflichtfelder sowie unsichere URLs vor dem RPC ab",
+    "Die zentrale Auswahl durchsucht Titel, Kurzbezeichnung, amtliche Abkürzung und Rechtsgebiet; Treffer werden erst durch einen ausdrücklichen Klick übernommen",
+    "Eine bereits anderweitig im Büro verknüpfte öffentliche Vorschrift wird als solche angezeigt und kann nicht erneut ausgewählt werden",
+    "Die Zuordnung bleibt optional; Gesetze ohne veröffentlichte zentrale Fassung bleiben vollständig verwendbar",
+    "Änderungen an der Zuordnung werden append-only protokolliert; Wissens- und PARLIS-Bezüge bleiben unberührt",
   ],
   limitations: [
     "Der Server-Selbsttest läuft in einer Untertransaktion und rollt alle Prüfdaten zurück; es bleiben keine Katalogeinträge zurück.",
     "Mandantenübergreifender Zugriff und RLS werden im Szenario lesend geprüft; der vollständige Zwei-Mandanten-Schreibtest liegt im separaten PGlite-Datenbanktest.",
     "Gleichzeitige Schreibvorgänge und ein echter Browserpfad werden nicht geprüft; die Dialogregeln laufen als Logic-Schritt.",
     "Die Schritte prüfen Datenbanklogik und reine Dialogregeln; ein nicht dokumentierter Selbsttestlauf bleibt als 'nicht ausgeführt' ausgewiesen.",
+    "Die tatsächliche Zuordnung, Dublettensperre und das Audit-Protokoll werden mit zwei Mandanten und echten Fremdschlüsseln im separaten PGlite-Datenbanktest scripts/test-laws-catalog.mjs geprüft. Der Server-Selbsttest prüft die Such-RPC und die Dialogregeln; er legt keine öffentlichen Rechtsvorschriften an.",
   ],
   writes: [
     {
       table: "laws",
       columns: [
         "tenant_id", "title", "short_title", "jurisdiction", "official_url",
-        "description", "created_by", "updated_by", "created_at", "updated_at",
+        "description", "legal_act_id", "created_by", "updated_by", "created_at", "updated_at",
         "archived_at", "archived_by", "revision",
       ],
     },
@@ -87,6 +96,80 @@ export const lawsCatalogScenario: TestScenario = {
           ok: checks.every(Boolean),
           message: `${checks.filter(Boolean).length}/${checks.length} Dialogregeln bestanden.`,
           details: checks,
+        };
+      },
+    },
+    {
+      id: "central-selection-rules",
+      label: "Zentrale Auswahl und Dublettenschutz im Dialog",
+      kind: "logic",
+      run: async () => {
+        const candidate = {
+          id: "11111111-1111-4111-8111-111111111111",
+          title: "Landesbauordnung",
+          short_title: "LBO",
+          official_abbreviation: "LBauO",
+          jurisdiction: "land",
+          official_reference: "GBl. 2026, S. 1",
+          source_url: "https://example.test/lbauo",
+          published_version_count: 1,
+          linked_law_id: null,
+          linked_law_title: null,
+        };
+        const payload = lawLinkedDraftPayload({
+          title: "  Bauordnung  ",
+          shortTitle: "  BauO  ",
+          jurisdiction: "land",
+          officialUrl: "",
+          description: "",
+          legalActId: ` ${candidate.id} `,
+        });
+        const checks = [
+          legalActSuggestionQuery("Landesbauordnung", "LBO") === "Landesbauordnung",
+          legalActMatchLabel(candidate, "LBauO") === "Amtliche Abkürzung stimmt überein",
+          legalActMatchLabel(candidate, "Baden-Württemberg") === "Treffer im Rechtsgebiet",
+          payload.p_legal_act === candidate.id,
+          isLegalActLinkedToOtherLaw(candidate, "law-1") === false,
+          isLegalActLinkedToOtherLaw(
+            { ...candidate, linked_law_id: "law-2", linked_law_title: "Andere Akte" },
+            "law-1",
+          ) === true,
+        ];
+        return {
+          ok: checks.every(Boolean),
+          message: `${checks.filter(Boolean).length}/${checks.length} Regeln der zentralen Auswahl bestanden.`,
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "central-search-read",
+      label: "Öffentliche Auswahl ist über die RPC erreichbar",
+      kind: "db",
+      run: async ctx => {
+        const call = (supabase.rpc as unknown as (
+          fn: string,
+          args?: Record<string, unknown>,
+        ) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>).bind(supabase);
+        const response = await call("laws_legal_act_search", {
+          p_tenant: ctx.tenantId,
+          p_query: "__selftest_kein_treffer__",
+          p_limit: 5,
+        });
+        const row = Array.isArray(response.data) && response.data[0]
+          ? response.data[0] as { items?: unknown; total_count?: number }
+          : null;
+        const empty = Array.isArray(row?.items) ? row.items.length : -1;
+        return {
+          ok: !response.error && row !== null && empty === 0,
+          message: !response.error
+            ? `Die öffentliche Auswahl ist erreichbar; die synthetische Suche liefert ${empty} Treffer.`
+            : response.error.message ?? response.error.code ?? "Die öffentliche Auswahl ist nicht erreichbar.",
+          details: {
+            error: response.error?.code ?? null,
+            items: empty,
+            totalCount: row?.total_count ?? null,
+          },
         };
       },
     },

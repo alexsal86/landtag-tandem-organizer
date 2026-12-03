@@ -56,6 +56,7 @@ const law = {
   title: "Schulgesetz Baden-Württemberg",
   short_title: "SchulG BW",
   jurisdiction: "land",
+  legal_act_id: null,
   official_url: null,
   description: "",
   created_by: "user-1",

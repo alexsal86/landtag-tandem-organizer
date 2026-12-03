@@ -1,0 +1,225 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.example.test/legal-act-import/v1",
+  "title": "legal-act-import/v1",
+  "description": "Quellunabhängiges, versioniertes JSON-Format für strukturierte Gesetzesfassungen. Das Schema beschreibt nur Daten und enthält keine amtlichen Texte. Synthetische Beispiele sind ausdrücklich zulässig.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "schema_version", "source", "act", "version", "provisions"],
+  "properties": {
+    "format": { "const": "legal-act-import" },
+    "schema_version": { "const": "1.0.0" },
+    "source": { "$ref": "#/$defs/source" },
+    "act": { "$ref": "#/$defs/act" },
+    "version": { "$ref": "#/$defs/version" },
+    "provisions": {
+      "type": "array",
+      "maxItems": 5000,
+      "items": { "$ref": "#/$defs/provision" }
+    }
+  },
+  "$defs": {
+    "source_key": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 100,
+      "pattern": "^[a-z0-9][a-z0-9._/-]{1,99}$"
+    },
+    "http_url": {
+      "type": ["string", "null"],
+      "maxLength": 2048,
+      "pattern": "^https?://[^\\s\\u0000-\\u001f\\u007f]+$"
+    },
+    "external_identifier": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scheme", "value"],
+      "properties": {
+        "scheme": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-z][a-z0-9._-]*$"
+        },
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "url": { "$ref": "#/$defs/http_url" }
+      }
+    },
+    "paragraph": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "text"],
+      "properties": {
+        "label": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "text": { "type": "string", "maxLength": 2000000 },
+        "heading": { "type": ["string", "null"], "maxLength": 500 }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_key", "publisher", "retrieved_at"],
+      "properties": {
+        "source_key": { "$ref": "#/$defs/source_key" },
+        "publisher": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "source_url": { "$ref": "#/$defs/http_url" },
+        "retrieved_at": { "type": "string", "format": "date-time" },
+        "usage_basis": { "type": ["string", "null"], "maxLength": 200 },
+        "provenance": { "type": "object" }
+      }
+    },
+    "act": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["canonical_key", "jurisdiction", "title", "short_title"],
+      "properties": {
+        "canonical_key": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 201,
+          "pattern": "^[a-z0-9][a-z0-9._/-]{2,200}$"
+        },
+        "jurisdiction": {
+          "type": "string",
+          "enum": ["bund", "land", "kommune", "eu", "sonstige"]
+        },
+        "title": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "short_title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "official_abbreviation": { "type": ["string", "null"], "maxLength": 120 },
+        "gliederungsnummer": { "type": ["string", "null"], "maxLength": 80 },
+        "official_reference": { "type": ["string", "null"], "maxLength": 300 },
+        "source_url": { "$ref": "#/$defs/http_url" },
+        "description": { "type": "string", "maxLength": 4000 },
+        "external_identifiers": {
+          "type": "array",
+          "maxItems": 50,
+          "items": { "$ref": "#/$defs/external_identifier" }
+        }
+      }
+    },
+    "version": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version_kind",
+        "version_label",
+        "status",
+        "completeness",
+        "valid_from",
+        "valid_to",
+        "source_key",
+        "verification_status",
+        "content_hash"
+      ],
+      "properties": {
+        "version_kind": {
+          "type": "string",
+          "enum": ["official_promulgation", "consolidated", "parliamentary_draft"]
+        },
+        "version_label": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "future", "in_force", "repealed", "unknown"]
+        },
+        "completeness": {
+          "type": "string",
+          "enum": ["complete", "partial", "unknown"]
+        },
+        "valid_from": { "type": "string", "format": "date" },
+        "valid_to": { "type": ["string", "null"], "format": "date" },
+        "promulgated_on": { "type": ["string", "null"], "format": "date" },
+        "official_reference": { "type": ["string", "null"], "maxLength": 300 },
+        "source_key": { "$ref": "#/$defs/source_key" },
+        "source_url": { "$ref": "#/$defs/http_url" },
+        "source_document_id": { "type": ["string", "null"], "maxLength": 300 },
+        "source_retrieved_at": { "type": ["string", "null"], "format": "date-time" },
+        "verification_status": {
+          "type": "string",
+          "enum": ["unverified", "verified", "disputed", "rejected"]
+        },
+        "content_hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "provenance": { "type": "object" },
+        "notes": { "type": ["string", "null"], "maxLength": 4000 }
+      }
+    },
+    "provision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["canonical_key", "provision_type", "label", "content_hash"],
+      "properties": {
+        "canonical_key": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 221,
+          "pattern": "^[a-z0-9][a-z0-9._/-]{1,220}$"
+        },
+        "provision_type": {
+          "type": "string",
+          "enum": [
+            "part", "chapter", "section", "subsection", "title",
+            "article", "paragraph", "sentence", "heading", "annex",
+            "preamble", "other"
+          ]
+        },
+        "label": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "heading": { "type": ["string", "null"], "maxLength": 500 },
+        "text": { "type": "string", "maxLength": 2000000 },
+        "text_format": {
+          "type": "string",
+          "enum": ["plain", "markdown", "html", "xml"]
+        },
+        "paragraphs": {
+          "type": "array",
+          "maxItems": 500,
+          "items": { "$ref": "#/$defs/paragraph" }
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "future", "in_force", "repealed", "unknown"]
+        },
+        "change_type": {
+          "type": "string",
+          "enum": [
+            "original", "text_change", "renumbered", "inserted", "repealed",
+            "moved", "split", "merged", "corrected", "other"
+          ]
+        },
+        "completeness": {
+          "type": "string",
+          "enum": ["complete", "partial", "unknown"]
+        },
+        "valid_from": { "type": "string", "format": "date" },
+        "valid_to": { "type": ["string", "null"], "format": "date" },
+        "source_key": { "$ref": "#/$defs/source_key" },
+        "source_url": { "$ref": "#/$defs/http_url" },
+        "source_document_id": { "type": ["string", "null"], "maxLength": 300 },
+        "source_retrieved_at": { "type": ["string", "null"], "format": "date-time" },
+        "verification_status": {
+          "type": "string",
+          "enum": ["unverified", "verified", "disputed", "rejected"]
+        },
+        "content_hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "provenance": { "type": "object" },
+        "external_identifiers": {
+          "type": "array",
+          "maxItems": 50,
+          "items": { "$ref": "#/$defs/external_identifier" }
+        },
+        "children": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/provision" }
+        }
+      }
+    }
+  }
+}

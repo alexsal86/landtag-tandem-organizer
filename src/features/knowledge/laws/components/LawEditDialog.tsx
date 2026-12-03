@@ -16,11 +16,14 @@ import {
   LAW_JURISDICTIONS,
   lawDraftPayload,
   lawJurisdictionLabel,
+  lawLinkedDraftPayload,
+  normalizeLegalActId,
   validateLawDraft,
   type LawDraft,
   type LawDraftErrors,
 } from "../logic";
 import type { Law } from "../types";
+import { LegalActPicker } from "./LegalActPicker";
 import workspaceStyles from "../../components/KnowledgeWorkspace.module.css";
 import styles from "./LawCatalog.module.css";
 
@@ -40,6 +43,7 @@ const FIELD_IDS: Record<keyof LawDraft, string> = {
   jurisdiction: "law-jurisdiction",
   officialUrl: "law-official-url",
   description: "law-description",
+  legalActId: "law-legal-act-search",
 };
 
 const FIELD_ORDER: Array<keyof LawDraft> = [
@@ -48,6 +52,7 @@ const FIELD_ORDER: Array<keyof LawDraft> = [
   "jurisdiction",
   "officialUrl",
   "description",
+  "legalActId",
 ];
 
 const COPY: Record<
@@ -86,6 +91,7 @@ function emptyDraft(): LawDraft {
     jurisdiction: "land",
     officialUrl: "",
     description: "",
+    legalActId: null,
   };
 }
 
@@ -97,6 +103,7 @@ function draftFromLaw(law: Law | undefined): LawDraft {
     jurisdiction: law.jurisdiction,
     officialUrl: law.official_url ?? "",
     description: law.description,
+    legalActId: law.legal_act_id ?? null,
   };
 }
 
@@ -125,6 +132,20 @@ export function LawEditDialog({
     if (error) setError("");
   };
 
+  const updateLegalAct = (legalActId: string | null) => {
+    setDraft((previous) => ({
+      ...previous,
+      legalActId: normalizeLegalActId(legalActId),
+    }));
+    setErrors((previous) => {
+      if (!("legalActId" in previous)) return previous;
+      const next = { ...previous };
+      delete next.legalActId;
+      return next;
+    });
+    if (error) setError("");
+  };
+
   const submitForm = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError("");
@@ -138,24 +159,41 @@ export function LawEditDialog({
     }
 
     const payload = lawDraftPayload(draft);
+    const legalActId = normalizeLegalActId(draft.legalActId);
     try {
       if (mode === "create") {
-        const created = await mutation.mutateAsync({
-          name: "laws_create",
-          args: payload,
-        });
+        const created = await mutation.mutateAsync(
+          legalActId
+            ? {
+                name: "laws_create_linked",
+                args: lawLinkedDraftPayload(draft),
+              }
+            : { name: "laws_create", args: payload },
+        );
         onSaved(created);
         return;
       }
       if (!law) return;
-      const updated = await mutation.mutateAsync({
-        name: "laws_update",
-        args: {
-          ...payload,
-          p_law: law.id,
-          p_expected_revision: law.revision,
-        },
-      });
+      const linkChanged = legalActId !== (law.legal_act_id ?? null);
+      const updated = await mutation.mutateAsync(
+        linkChanged
+          ? {
+              name: "laws_update_linked",
+              args: {
+                ...lawLinkedDraftPayload(draft),
+                p_law: law.id,
+                p_expected_revision: law.revision,
+              },
+            }
+          : {
+              name: "laws_update",
+              args: {
+                ...payload,
+                p_law: law.id,
+                p_expected_revision: law.revision,
+              },
+            },
+      );
       onSaved(updated);
     } catch (cause) {
       setError(
@@ -339,6 +377,26 @@ export function LawEditDialog({
               {errors.officialUrl && (
                 <p id="law-official-url-error" className={styles.fieldError}>
                   {errors.officialUrl}
+                </p>
+              )}
+            </div>
+
+            <div className={workspaceStyles.formField}>
+              <LegalActPicker
+                selectedId={draft.legalActId}
+                lawId={law?.id}
+                lawTitle={draft.title}
+                lawShortTitle={draft.shortTitle}
+                onSelect={updateLegalAct}
+                disabled={mutation.isPending}
+                invalid={Boolean(errors.legalActId)}
+              />
+              {errors.legalActId && (
+                <p
+                  id="law-legal-act-error"
+                  className={styles.fieldError}
+                >
+                  {errors.legalActId}
                 </p>
               )}
             </div>

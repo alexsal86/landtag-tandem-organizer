@@ -4,6 +4,18 @@ import type { LawListItem } from "../types";
 
 const state = vi.hoisted(() => ({
   mutateAsync: vi.fn(),
+  candidates: [] as Array<{
+    id: string;
+    title: string;
+    short_title: string;
+    official_abbreviation: string | null;
+    jurisdiction: string;
+    official_reference: string | null;
+    source_url: string | null;
+    published_version_count: number;
+    linked_law_id: string | null;
+    linked_law_title: string | null;
+  }>,
 }));
 
 vi.mock("../hooks", () => ({
@@ -11,9 +23,35 @@ vi.mock("../hooks", () => ({
     mutateAsync: state.mutateAsync,
     isPending: false,
   }),
+  useLegalActSearch: () => ({
+    items: state.candidates,
+    totalCount: state.candidates.length,
+    isPending: false,
+    isError: false,
+    isFetching: false,
+    debouncing: false,
+  }),
+  useLegalAct: () => ({
+    data: null,
+    isPending: false,
+    isError: false,
+  }),
 }));
 
 import { LawEditDialog } from "./LawEditDialog";
+
+const candidate = {
+  id: "11111111-1111-4111-8111-111111111111",
+  title: "Landesbauordnung",
+  short_title: "LBO",
+  official_abbreviation: "LBauO",
+  jurisdiction: "land",
+  official_reference: "GBl. 2026, S. 1",
+  source_url: "https://example.test/lbauo",
+  published_version_count: 1,
+  linked_law_id: null,
+  linked_law_title: null,
+};
 
 function makeLaw(overrides: Partial<LawListItem> = {}): LawListItem {
   return {
@@ -22,6 +60,7 @@ function makeLaw(overrides: Partial<LawListItem> = {}): LawListItem {
     title: "Bauordnung",
     short_title: "BauO",
     jurisdiction: "land",
+    legal_act_id: null,
     official_url: "https://example.test/bauo",
     description: "Regelt Bauvorhaben.",
     created_by: "user-1",
@@ -57,6 +96,7 @@ function renderDialog(
 beforeEach(() => {
   state.mutateAsync.mockReset();
   state.mutateAsync.mockResolvedValue(makeLaw());
+  state.candidates = [candidate];
   HTMLElement.prototype.scrollIntoView = vi.fn();
 });
 
@@ -172,6 +212,55 @@ it("stellt ein archiviertes Gesetz wieder her", async () => {
     }),
   );
   expect(onSaved).toHaveBeenCalledWith(law);
+});
+
+it("verknüpft eine bestehende Akte erst nach expliziter Auswahl mit der zentralen Vorschrift", async () => {
+  const law = makeLaw();
+  const { onSaved } = renderDialog("edit", law);
+
+  expect(
+    screen.getByText(/Mögliche Übereinstimmungen aus Titel und Abkürzung/),
+  ).toBeInTheDocument();
+  expect(screen.getByText("Landesbauordnung")).toBeInTheDocument();
+  expect(state.mutateAsync).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole("button", { name: /Landesbauordnung/ }));
+  expect(screen.getByText("Ausgewählt")).toBeInTheDocument();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Änderungen speichern" }),
+  );
+
+  await waitFor(() =>
+    expect(state.mutateAsync).toHaveBeenCalledWith({
+      name: "laws_update_linked",
+      args: {
+        p_law: "law-1",
+        p_expected_revision: 4,
+        p_title: "Bauordnung",
+        p_short_title: "BauO",
+        p_jurisdiction: "land",
+        p_official_url: "https://example.test/bauo",
+        p_description: "Regelt Bauvorhaben.",
+        p_legal_act: candidate.id,
+      },
+    }),
+  );
+  expect(onSaved).toHaveBeenCalledWith(makeLaw());
+});
+
+it("sperrt eine zentrale Vorschrift, die bereits mit einer anderen Akte verknüpft ist", () => {
+  state.candidates = [
+    {
+      ...candidate,
+      linked_law_id: "law-2",
+      linked_law_title: "Zweite Bauordnung",
+    },
+  ];
+  renderDialog("edit", makeLaw());
+
+  const option = screen.getByRole("button", { name: /Landesbauordnung/ });
+  expect(option).toBeDisabled();
+  expect(screen.getByText(/Bereits mit „Zweite Bauordnung“ verknüpft/)).toBeInTheDocument();
 });
 
 it("zeigt Pflichtfeldfehler statt eine ungültige Anlage zu senden", async () => {

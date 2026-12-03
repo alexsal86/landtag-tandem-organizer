@@ -26,6 +26,11 @@ const lawContext = {
   id: "law-1",
   title: "Schulgesetz Baden-Württemberg",
   shortTitle: "SchulG BW",
+  legalProvisionId: "11111111-1111-4111-8111-111111111111",
+  legalProvisionVersionId: "22222222-2222-4222-8222-222222222222",
+  provisionLabel: "§ 23 – Schulpflicht",
+  versionLabel: "Lesefassung 2025",
+  legalAsOf: "2025-08-01",
 };
 
 beforeEach(() => {
@@ -47,6 +52,8 @@ it("stellt eine Wissensfrage atomar mit Gesetz, Norm und Rechtsstand", async () 
 
   expect(screen.getByText("Schulgesetz Baden-Württemberg")).toBeInTheDocument();
   expect(screen.getByText("SchulG BW")).toBeInTheDocument();
+  expect(screen.getByText("§ 23 – Schulpflicht")).toBeInTheDocument();
+  expect(screen.getByText("Lesefassung 2025")).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Frage"), {
     target: { value: "Wer entscheidet über die Aufnahme?" },
   });
@@ -69,6 +76,8 @@ it("stellt eine Wissensfrage atomar mit Gesetz, Norm und Rechtsstand", async () 
         p_law: "law-1",
         p_provision_reference: "§ 23 Abs. 2",
         p_legal_as_of: "2026-01-01",
+        p_legal_provision: "11111111-1111-4111-8111-111111111111",
+        p_legal_provision_version: "22222222-2222-4222-8222-222222222222",
       },
     }),
   );
@@ -100,6 +109,46 @@ it("behält den bisherigen Fragepfad ohne Gesetzeskontext bei", async () => {
         p_title: "Eine Frage ohne Gesetz",
         p_description: "",
         p_assigned_to: undefined,
+      },
+    }),
+  );
+});
+
+it("übernimmt den eindeutigen Rechtsstand einer historischen Fassung vorausgefüllt", async () => {
+  render(
+    <AskQuestionDialog
+      initialQuestion=""
+      lawContext={{
+        ...lawContext,
+        legalAsOf: "2024-05-01",
+        versionLabel: "Lesefassung 2024",
+      }}
+      onClose={state.onClose}
+      onCreated={state.onCreated}
+    />,
+  );
+
+  expect(screen.getByLabelText("Rechtsstand (optional)")).toHaveValue(
+    "2024-05-01",
+  );
+  fireEvent.change(screen.getByLabelText("Frage"), {
+    target: { value: "Welche Fassung gilt?" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Frage stellen" }));
+
+  await waitFor(() =>
+    expect(state.mutateAsync).toHaveBeenCalledWith({
+      name: "knowledge_qa_create_question_with_law",
+      args: {
+        p_tenant: "office-1",
+        p_title: "Welche Fassung gilt?",
+        p_description: "",
+        p_assigned_to: undefined,
+        p_law: "law-1",
+        p_provision_reference: undefined,
+        p_legal_as_of: "2024-05-01",
+        p_legal_provision: "11111111-1111-4111-8111-111111111111",
+        p_legal_provision_version: "22222222-2222-4222-8222-222222222222",
       },
     }),
   );

@@ -20,6 +20,16 @@ vi.mock("../laws/hooks", () => ({
     mutateAsync: state.mutateAsync,
     isPending: false,
   }),
+  useLegalActVersions: () => ({
+    data: [],
+    isPending: false,
+    isError: false,
+  }),
+  useLegalActVersion: () => ({
+    data: null,
+    isPending: false,
+    isError: false,
+  }),
   useLaws: () => ({
     items: [
       {

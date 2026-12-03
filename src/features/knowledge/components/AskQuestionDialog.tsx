@@ -25,6 +25,12 @@ export interface AskQuestionLawContext {
   id: string;
   title: string;
   shortTitle: string;
+  legalProvisionId?: string;
+  legalProvisionVersionId?: string;
+  provisionLabel?: string;
+  versionLabel?: string;
+  /** Nur bei einer abgeschlossenen historischen Fassung eindeutig. */
+  legalAsOf?: string;
 }
 
 export function AskQuestionDialog({
@@ -44,7 +50,7 @@ export function AskQuestionDialog({
   const [description, setDescription] = useState("");
   const [assignee, setAssignee] = useState("");
   const [provisionReference, setProvisionReference] = useState("");
-  const [legalAsOf, setLegalAsOf] = useState("");
+  const [legalAsOf, setLegalAsOf] = useState(lawContext?.legalAsOf ?? "");
   const [error, setError] = useState("");
   const { tenantId } = useKnowledgeScope();
   const { assignable: profiles } = useKnowledgePeople();
@@ -75,7 +81,9 @@ export function AskQuestionDialog({
           </DialogTitle>
           <DialogDescription className={styles.dialogDescription}>
             {lawContext
-              ? "Die Frage wird beim Anlegen mit dem geöffneten Gesetz verknüpft."
+              ? lawContext.provisionLabel
+                ? "Die Frage wird beim Anlegen atomar mit der ausgewählten Norm und Fassung verknüpft."
+                : "Die Frage wird beim Anlegen mit dem geöffneten Gesetz verknüpft."
               : "Eine Frage genügt. Ein Kollege kann sie hier beantworten."}
           </DialogDescription>
         </DialogHeader>
@@ -92,9 +100,15 @@ export function AskQuestionDialog({
                 lawId: lawContext.id,
                 provisionReference,
                 legalAsOf,
+                legalProvisionId: lawContext.legalProvisionId ?? "",
+                legalProvisionVersionId:
+                  lawContext.legalProvisionVersionId ?? "",
               });
               const linkError =
-                linkValidation.provisionReference ?? linkValidation.legalAsOf;
+                linkValidation.provisionReference ??
+                linkValidation.legalAsOf ??
+                linkValidation.legalProvisionId ??
+                linkValidation.legalProvisionVersionId;
               if (linkError) {
                 setError(linkError);
                 document
@@ -121,6 +135,15 @@ export function AskQuestionDialog({
                       p_provision_reference:
                         provisionReference.trim() || undefined,
                       p_legal_as_of: legalAsOf || undefined,
+                      ...(lawContext.legalProvisionId
+                        ? { p_legal_provision: lawContext.legalProvisionId }
+                        : {}),
+                      ...(lawContext.legalProvisionVersionId
+                        ? {
+                            p_legal_provision_version:
+                              lawContext.legalProvisionVersionId,
+                          }
+                        : {}),
                     },
                   })
                 : await write.mutateAsync({
@@ -149,6 +172,16 @@ export function AskQuestionDialog({
               <span className={styles.lawContextBadge}>
                 {lawContext.shortTitle}
               </span>
+              {lawContext.provisionLabel && (
+                <span className={styles.lawContextBadge}>
+                  {lawContext.provisionLabel}
+                </span>
+              )}
+              {lawContext.versionLabel && (
+                <span className={styles.lawContextBadge}>
+                  {lawContext.versionLabel}
+                </span>
+              )}
             </div>
           )}
           <div className={styles.formField}>

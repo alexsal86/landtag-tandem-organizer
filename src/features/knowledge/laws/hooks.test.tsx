@@ -30,6 +30,8 @@ import {
   lawKnowledgeKey,
   lawsKey,
   lawsListKey,
+  legalActVersionKey,
+  legalActVersionsKey,
   useKnowledgeLawBulkAssign,
   useKnowledgeLawLinks,
   useKnowledgeLawMutations,
@@ -38,6 +40,10 @@ import {
   useLawKnowledge,
   useLawMutations,
   useLaws,
+  useLegalAct,
+  useLegalActSearch,
+  useLegalActVersion,
+  useLegalActVersions,
 } from "./hooks";
 
 const wrapperFor = (client: QueryClient) =>
@@ -116,6 +122,184 @@ it("loads a single law only inside the active tenant scope", async () => {
   expect(request.eq).toHaveBeenCalledWith("tenant_id", "office-a");
   expect(request.eq).toHaveBeenCalledWith("id", "law-1");
   expect(client.getQueryData(lawKey("user-a", "office-a", "law-1"))).toBeDefined();
+  unmount();
+  client.clear();
+});
+
+it("searches the public legal corpus with the active tenant and a bounded query", async () => {
+  state.rpc.mockImplementation(() => ({
+    abortSignal: () =>
+      Promise.resolve({
+        data: [
+          {
+            items: [
+              {
+                id: "legal-act-1",
+                title: "Landesbauordnung",
+                short_title: "LBO",
+                official_abbreviation: "LBauO",
+                jurisdiction: "land",
+                linked_law_id: null,
+              },
+            ],
+            total_count: 1,
+          },
+        ],
+        error: null,
+      }),
+  }));
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const { result, unmount } = renderHook(
+    () => useLegalActSearch("Bau", { pageSize: 10 }),
+    { wrapper: wrapperFor(client) },
+  );
+
+  await waitFor(() => expect(result.current.items).toHaveLength(1));
+  expect(state.rpc).toHaveBeenCalledWith("laws_legal_act_search", {
+    p_tenant: "office-a",
+    p_query: "Bau",
+    p_limit: 10,
+  });
+  expect(result.current.items[0].short_title).toBe("LBO");
+  unmount();
+  client.clear();
+});
+
+it("loads one public legal act by id for the linked detail view", async () => {
+  const request = {
+    select: vi.fn(),
+    eq: vi.fn(),
+    abortSignal: vi.fn(),
+    maybeSingle: vi.fn(),
+  };
+  request.select.mockReturnValue(request);
+  request.eq.mockReturnValue(request);
+  request.abortSignal.mockReturnValue(request);
+  request.maybeSingle.mockResolvedValue({
+    data: { id: "legal-act-1", title: "Landesbauordnung" },
+    error: null,
+  });
+  state.from.mockReturnValue(request);
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const { result, unmount } = renderHook(() => useLegalAct("legal-act-1"), {
+    wrapper: wrapperFor(client),
+  });
+
+  await waitFor(() =>
+    expect(result.current.data?.title).toBe("Landesbauordnung"),
+  );
+  expect(state.from).toHaveBeenCalledWith("legal_acts");
+  expect(request.eq).toHaveBeenCalledWith("id", "legal-act-1");
+  unmount();
+  client.clear();
+});
+
+it("loads only published legal-act versions in one bounded query", async () => {
+  const request = {
+    select: vi.fn(),
+    eq: vi.fn(),
+    order: vi.fn(),
+    limit: vi.fn(),
+    abortSignal: vi.fn(),
+  };
+  request.select.mockReturnValue(request);
+  request.eq.mockReturnValue(request);
+  request.order.mockReturnValue(request);
+  request.limit.mockReturnValue(request);
+  request.abortSignal.mockResolvedValue({
+    data: [
+      {
+        id: "version-1",
+        act_id: "legal-act-1",
+        version_label: "Gesamtausgabe 2026",
+        is_published: true,
+      },
+    ],
+    error: null,
+  });
+  state.from.mockReturnValue(request);
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const { result, unmount } = renderHook(
+    () => useLegalActVersions("legal-act-1"),
+    { wrapper: wrapperFor(client) },
+  );
+
+  await waitFor(() => expect(result.current.data).toHaveLength(1));
+  expect(state.from).toHaveBeenCalledWith("legal_act_versions");
+  expect(request.eq).toHaveBeenCalledWith("act_id", "legal-act-1");
+  expect(request.eq).toHaveBeenCalledWith("is_published", true);
+  expect(request.order).toHaveBeenCalledWith("valid_from", {
+    ascending: false,
+  });
+  expect(request.limit).toHaveBeenCalledWith(100);
+  expect(
+    client.getQueryData(
+      legalActVersionsKey("user-a", "office-a", "legal-act-1"),
+    ),
+  ).toBeDefined();
+  unmount();
+  client.clear();
+});
+
+it("reads and parses one version through the legal-act read RPC", async () => {
+  state.rpc.mockImplementation(() => ({
+    abortSignal: () =>
+      Promise.resolve({
+        data: {
+          act: { id: "legal-act-1", title: "Landesbauordnung" },
+          version: {
+            id: "version-1",
+            act_id: "legal-act-1",
+            version_kind: "consolidated",
+            version_label: "Lesefassung 2026",
+            status: "in_force",
+            completeness: "partial",
+            verification_status: "unverified",
+            valid_from: "2026-01-01",
+            is_published: true,
+          },
+          is_complete: false,
+          completeness_notice: "Unvollständige Fassung",
+          provisions: [
+            {
+              id: "pv-1",
+              provision_id: "p-1",
+              canonical_key: "de-bw/lbo/§-1",
+              label: "§ 1",
+              text_content: "",
+            },
+          ],
+        },
+        error: null,
+      }),
+  }));
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const { result, unmount } = renderHook(
+    () => useLegalActVersion("version-1"),
+    { wrapper: wrapperFor(client) },
+  );
+
+  await waitFor(() => expect(result.current.data?.version.id).toBe("version-1"));
+  expect(state.rpc).toHaveBeenCalledWith("legal_act_version_read", {
+    p_version: "version-1",
+  });
+  expect(result.current.data?.is_complete).toBe(false);
+  expect(result.current.data?.provisions[0].canonical_key).toBe(
+    "de-bw/lbo/§-1",
+  );
+  expect(
+    client.getQueryData(
+      legalActVersionKey("user-a", "office-a", "version-1"),
+    ),
+  ).toBeDefined();
   unmount();
   client.clear();
 });
@@ -382,6 +566,63 @@ it("injects the active tenant into law creation and invalidates both roots", asy
   });
   expect(invalidate).toHaveBeenCalledWith({
     queryKey: knowledgeKey("user-a", "office-a"),
+  });
+  unmount();
+  client.clear();
+});
+
+it("creates and updates the central legal-act link through the linked RPCs", async () => {
+  state.rpc.mockImplementation(() => ({
+    single: () =>
+      Promise.resolve({
+        data: { id: "law-1", legal_act_id: "legal-act-1" },
+        error: null,
+      }),
+  }));
+  const client = new QueryClient();
+  const { result, unmount } = renderHook(() => useLawMutations(), {
+    wrapper: wrapperFor(client),
+  });
+
+  await act(async () => {
+    await result.current.mutateAsync({
+      name: "laws_create_linked",
+      args: {
+        p_title: "Bauordnung",
+        p_short_title: "BauO",
+        p_jurisdiction: "land",
+        p_legal_act: "legal-act-1",
+      },
+    });
+  });
+  expect(state.rpc).toHaveBeenCalledWith("laws_create_linked", {
+    p_title: "Bauordnung",
+    p_short_title: "BauO",
+    p_jurisdiction: "land",
+    p_legal_act: "legal-act-1",
+    p_tenant: "office-a",
+  });
+
+  await act(async () => {
+    await result.current.mutateAsync({
+      name: "laws_update_linked",
+      args: {
+        p_law: "law-1",
+        p_expected_revision: 4,
+        p_title: "Bauordnung",
+        p_short_title: "BauO",
+        p_jurisdiction: "land",
+        p_legal_act: null,
+      },
+    });
+  });
+  expect(state.rpc).toHaveBeenCalledWith("laws_update_linked", {
+    p_law: "law-1",
+    p_expected_revision: 4,
+    p_title: "Bauordnung",
+    p_short_title: "BauO",
+    p_jurisdiction: "land",
+    p_legal_act: null,
   });
   unmount();
   client.clear();

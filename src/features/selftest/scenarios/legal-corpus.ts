@@ -1,0 +1,190 @@
+import { supabase } from "@/integrations/supabase/client";
+import type { TestScenario } from "../types";
+
+type RpcCall = (
+  fn: string,
+  args?: Record<string, unknown>,
+) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>;
+
+/**
+ * Zentraler Rechtsbestand: Der Server-Selbsttest prüft die Schreib- und
+ * Veröffentlichungsregeln in einer zurückgerollten Untertransaktion. Das
+ * Szenario selbst liest nur; es legt keine globalen Rechtsakte an.
+ */
+export const legalCorpusScenario: TestScenario = {
+  id: "legal-corpus",
+  title: "Zentraler Rechtsbestand",
+  description:
+    "Prüft das mandantenunabhängige Modell für öffentliche Rechtsvorschriften: dauerhafte Rechtsakt- und Normidentitäten, historische, gegenwärtige und zukünftige Fassungen, halboffene Gültigkeitsintervalle, getrennte Verkündungs- und Importdaten, amtliche Fundstellen, Herkunft, Prüfsummen, Hierarchie, Umnummerierung, Aufhebung, Vollständigkeitshinweise und den Schutz veröffentlichter Fassungen. Dazu kommen die globale Lesbarkeit, die gesperrten direkten Schreibpfade und das Superadmin-Schreibgate.",
+  touches: [
+    "legal_acts",
+    "legal_act_versions",
+    "legal_provisions",
+    "legal_provision_versions",
+    "legal_import_runs",
+    "legal_import_findings",
+  ],
+  features: ["knowledge", "legislation", "permissions"],
+  checks: [
+    "Der Server-Selbsttest legt Rechtsakt, Fassungen, Normidentitäten und Normfassungen mit Sitzungsidentität an und rollt sie zurück",
+    "Verkündungsdatum, Inkrafttreten, Außerkrafttreten und Importdatum sind getrennte Felder; die Gültigkeit ist [valid_from, valid_to)",
+    "Historische, gegenwärtige und zukünftige Fassungen tragen getrennte Statuswerte; Entwürfe sind als draft gesperrt",
+    "Die hierarchische Zuordnung über parent_provision_id wird gespeichert und von der Read-RPC mitgeliefert",
+    "Unvollständige Fassungen werden mit is_complete=false und einem Hinweis ausgegeben",
+    "Umnummerierung behält dieselbe dauerhafte Normidentität und erzeugt eine neue historische Normfassung",
+    "Aufhebung verlangt Status repealed, change_type repealed und ein Außerkrafttretensdatum",
+    "Veröffentlichte Fassungen und ihre Normfassungen sind unveränderlich und nicht löschbar",
+    "Direkte INSERT-, UPDATE- und DELETE-Rechte auf allen vier Tabellen sind für authenticated entzogen",
+    "Reguläre Mandantennutzer werden am Schreiben über die RPC gehindert; Superadmins bestehen das Schreibgate",
+    "Die vier Tabellen sind für angemeldete Personen global lesbar und enthalten keine tenant_id",
+    "Der Importselbsttest prüft Dry Run ohne Schreibzugriff, transaktionale Übernahme und Idempotenz",
+    "Ein abweichender Text im selben Gültigkeitszeitraum wird als Konflikt abgewiesen und nicht überschrieben",
+    "Technische Korrekturen ändern nur unveröffentlichte Importfassungen; veröffentlichte Fassungen bleiben gesperrt",
+    "Importläufe und Findungen werden protokolliert; direkte Schreibzugriffe auf das Protokoll sind gesperrt",
+  ],
+  limitations: [
+    "Der Server-Selbsttest läuft in einer Untertransaktion und rollt alle Prüfdaten zurück; es bleiben keine globalen Rechtsdaten zurück.",
+    "Das Szenario liest nur den aktuellen Bestand und legt keine Rechtsakte an, damit ein Selbsttestlauf den öffentlichen Datenbestand nicht verändert.",
+    "Der Import nimmt ausschließlich ein bereits validiertes JSON-Dokument entgegen; amtliche Datenquellen, OCR, ein automatischer Abruf und die Oberfläche sind nicht Teil dieses Schritts.",
+    "Der Importselbsttest läuft nur für Superadmins; für normale Büromitglieder wird er im Rollback-Selbsttest als nicht ausgeführt ausgewiesen.",
+    "Gleichzeitige Schreibvorgänge werden nicht geprüft; die Datenbankregeln und der Importpfad laufen im PGlite-Test und im Server-Selbsttest.",
+  ],
+  writes: [
+    {
+      table: "legal_acts",
+      columns: [
+        "jurisdiction", "canonical_key", "title", "short_title",
+        "official_abbreviation", "gliederungsnummer", "official_reference",
+        "source_url", "description", "external_identifiers", "created_by", "updated_by", "revision",
+      ],
+    },
+    {
+      table: "legal_act_versions",
+      columns: [
+        "act_id", "version_kind", "version_label", "status", "completeness",
+        "valid_from", "valid_to", "promulgated_on", "official_reference",
+        "source_key", "source_url", "source_document_id", "source_retrieved_at",
+        "verification_status", "verified_at", "verified_by", "content_hash",
+        "provenance", "is_published", "published_at", "published_by",
+        "imported_at", "imported_by", "notes", "change_kind", "correction_reason",
+        "import_run_id", "revision",
+      ],
+    },
+    {
+      table: "legal_provisions",
+      columns: ["act_id", "canonical_key", "provision_type", "created_by"],
+    },
+    {
+      table: "legal_provision_versions",
+      columns: [
+        "act_id", "act_version_id", "provision_id", "parent_provision_id",
+        "label", "heading", "text_content", "text_format", "sort_order",
+        "status", "change_type", "completeness", "valid_from", "valid_to",
+        "source_key", "source_url", "source_document_id", "source_retrieved_at",
+        "verification_status", "verified_at", "verified_by", "content_hash",
+        "provenance", "paragraphs", "import_run_id", "imported_at", "imported_by", "revision",
+      ],
+    },
+    {
+      table: "legal_import_runs",
+      columns: [
+        "schema_version", "source_key", "source_url", "payload_hash",
+        "idempotency_key", "mode", "change_kind", "status", "act_id",
+        "act_version_id", "act_canonical_key", "version_label", "summary",
+        "preview", "error_message", "created_by", "created_at", "applied_at",
+      ],
+    },
+    {
+      table: "legal_import_findings",
+      columns: ["run_id", "severity", "code", "path", "message", "details", "created_at"],
+    },
+  ],
+  steps: [
+    {
+      id: "server-selftest",
+      label: "Identitäten, Intervalle, Hierarchie und Veröffentlichungsschutz",
+      kind: "db",
+      critical: true,
+      run: async () => {
+        const call = (supabase.rpc as unknown as RpcCall).bind(supabase);
+        const response = await call("legal_corpus_selftest");
+        if (response.error) {
+          return {
+            ok: false,
+            message: response.error.message ?? response.error.code ?? "Server-Selbsttest nicht ausführbar",
+          };
+        }
+        const result = response.data && typeof response.data === "object" && !Array.isArray(response.data)
+          ? response.data as {
+              ok?: boolean;
+              message?: string;
+              mode?: string;
+              checks?: Record<string, boolean>;
+              unverified?: string[];
+            }
+          : null;
+        const checks = result?.checks ?? {};
+        const failed = Object.entries(checks).filter(([, value]) => value !== true).map(([key]) => key);
+        const ok = result?.ok === true
+          && result.mode === "rollback"
+          && failed.length === 0
+          && Object.keys(checks).length > 0;
+        return {
+          ok,
+          message: ok
+            ? "Rechtsakt-, Norm- und Fassungsidentitäten, Intervalle, Hierarchie, Umnummerierung, Aufhebung, Vollständigkeit und Veröffentlichungsschutz sind geprüft; die Daten wurden zurückgerollt."
+            : result?.message ?? `Server-Selbsttest nicht bestanden: ${failed.join(", ") || "kein Ergebnis"}`,
+          details: {
+            mode: result?.mode ?? null,
+            failed,
+            unverified: result?.unverified ?? [],
+            checks,
+          },
+        };
+      },
+    },
+    {
+      id: "global-read",
+      label: "Globaler Bestand ist für angemeldete Personen lesbar",
+      kind: "db",
+      run: async () => {
+        const reads = await Promise.all([
+          supabase.from("legal_acts").select("id").limit(1),
+          supabase.from("legal_act_versions").select("id,act_id,validity").limit(1),
+          supabase.from("legal_provisions").select("id,act_id").limit(1),
+          supabase.from("legal_provision_versions").select("id,act_id,act_version_id,provision_id,validity").limit(1),
+        ]);
+        const errors = reads.map(response => response.error?.code ?? null);
+        const ok = errors.every(error => error === null);
+        return {
+          ok,
+          message: ok
+            ? "Alle vier Tabellen sind für angemeldete Personen lesbar; der Bestand ist global und nicht an einen Mandanten gebunden."
+            : `Mindestens eine Tabelle ist nicht lesbar: ${errors.filter(Boolean).join(", ")}`,
+          details: { errors },
+        };
+      },
+    },
+    {
+      id: "read-contract",
+      label: "Read-RPC liefert für unbekannte Fassungen kein erfundenes Ergebnis",
+      kind: "db",
+      run: async () => {
+        const call = (supabase.rpc as unknown as RpcCall).bind(supabase);
+        const response = await call("legal_act_version_read", { p_version: crypto.randomUUID() });
+        const noError = response.error === null;
+        const noData = response.data === null;
+        return {
+          ok: noError && noData,
+          message: noError && noData
+            ? "Die Read-RPC bleibt für eine unbekannte Fassung leer und liefert keine scheinbare Gesetzesfassung."
+            : "Die Read-RPC liefert für eine unbekannte Fassung ein unerwartetes Ergebnis.",
+          details: {
+            error: response.error?.code ?? null,
+            hasData: response.data !== null,
+          },
+        };
+      },
+    },
+  ],
+};

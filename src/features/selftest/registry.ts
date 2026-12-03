@@ -13,6 +13,8 @@ import { documentListScenario } from "./scenarios/document-list";
 import { documentAnnotationScenario } from "./scenarios/document-annotation";
 import { knowledgeLifecycleScenario } from './scenarios/knowledge-lifecycle';
 import { lawsCatalogScenario } from './scenarios/laws-catalog';
+import { legalCorpusScenario } from './scenarios/legal-corpus';
+import { lawTextReaderScenario } from './scenarios/law-text-reader';
 import { lawsLinksScenario } from './scenarios/laws-links';
 import { lawProceedingsScenario } from './scenarios/law-proceedings';
 import { legislativeMemoryScenario } from './scenarios/legislative-memory';
@@ -59,6 +61,8 @@ export const SELFTEST_SCENARIOS: TestScenario[] = [
   documentAnnotationScenario,
   knowledgeLifecycleScenario,
   lawsCatalogScenario,
+  legalCorpusScenario,
+  lawTextReaderScenario,
   lawsLinksScenario,
   lawProceedingsScenario,
   legislativeMemoryScenario,

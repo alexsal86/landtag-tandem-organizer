@@ -1,0 +1,469 @@
+{
+  "format": "legal-act-import",
+  "schema_version": "1.0.0",
+  "source": {
+    "source_key": "synthetic/schg-bw-pilot/v1",
+    "publisher": "Synthetische Pilotquelle (kein amtlicher Herausgeber)",
+    "source_url": "https://example.test/synthetic/schg-bw-pilot",
+    "retrieved_at": "2026-12-03T09:00:00Z",
+    "usage_basis": "synthetic-test-data",
+    "provenance": {
+      "pilot": "schg-bw",
+      "synthetic": true,
+      "real_law": false,
+      "historical_claim": false,
+      "generated_by": "scripts/generate-schg-pilot-fixtures.mjs",
+      "rights_status": "synthetic-only",
+      "note": "Keine Nutzung amtlicher Volltexte; der reale Import ist bis zur Rechteklärung blockiert."
+    }
+  },
+  "act": {
+    "canonical_key": "de-bw/pilot/synthetisches-schulgesetz/2026",
+    "jurisdiction": "land",
+    "title": "Synthetisches Schulgesetz Baden-Württemberg (Pilot)",
+    "short_title": "SynthSchG BW (Pilot)",
+    "official_abbreviation": "SynthSchG BW",
+    "gliederungsnummer": "PILOT-2200",
+    "official_reference": "SYNTHETISCH – keine amtliche Fundstelle",
+    "source_url": "https://example.test/synthetic/schg-bw-pilot/act",
+    "description": "Ausschließlich synthetische Daten für den Reader-Pilot. Kein amtlicher Gesetzestext, keine historische Fassung des Schulgesetzes Baden-Württemberg und keine Rechtswirkung.",
+    "external_identifiers": [
+      {
+        "scheme": "pilot",
+        "value": "SYNTH-SCHG-BW-2026"
+      },
+      {
+        "scheme": "source-doc",
+        "value": "SYNTH-SCHG-BW-PILOT"
+      }
+    ]
+  },
+  "version": {
+    "version_kind": "consolidated",
+    "version_label": "Synthetische Pilotfassung 2026/27",
+    "status": "in_force",
+    "completeness": "complete",
+    "valid_from": "2026-08-01",
+    "valid_to": null,
+    "promulgated_on": "2026-07-15",
+    "official_reference": "SYNTHETISCH – keine amtliche Fundstelle",
+    "source_key": "synthetic/schg-bw-pilot/v1",
+    "source_url": "https://example.test/synthetic/schg-bw-pilot/version/current",
+    "source_document_id": "SYNTH-SCHG-BW-2026",
+    "source_retrieved_at": "2026-12-03T09:00:00Z",
+    "verification_status": "unverified",
+    "content_hash": "c12046416cebd1ae05956b90e245fd14f9115fc2683b5a5e08b8f05ffec8eea4",
+    "provenance": {
+      "pilot": "schg-bw",
+      "synthetic": true,
+      "real_law": false,
+      "historical_claim": false,
+      "generated_by": "scripts/generate-schg-pilot-fixtures.mjs",
+      "variant": "current",
+      "note": "Nicht gegen eine Originalquelle geprüft, weil keine zulässig nutzbare reale Quelle vorliegt."
+    },
+    "notes": "Synthetische aktuelle Pilotfassung. Keine historische SchG-Fassung, kein amtlicher Wortlaut."
+  },
+  "provisions": [
+    {
+      "canonical_key": "de-bw/pilot/synthetisches-schulgesetz/2026/teil-1",
+      "provision_type": "part",
+      "label": "Teil 1",
+      "heading": "Synthetische Grundlagen",
+      "text": "",
+      "text_format": "plain",
+      "paragraphs": [],
+      "status": "in_force",
+      "change_type": "original",
+      "completeness": "complete",
+      "valid_from": "2026-08-01",
+      "valid_to": null,
+      "source_key": "synthetic/schg-bw-pilot/v1",
+      "source_url": "https://example.test/synthetic/schg-bw-pilot/provision/teil-1",
+      "source_document_id": "SYNTH-SCHG-BW-2026-teil-1",
+      "source_retrieved_at": "2026-12-03T09:00:00Z",
+      "verification_status": "unverified",
+      "content_hash": "98b5718db4ccb949c0522e184a45f6ee3a936dbff1e9e9d883b08e6de07ea833",
+      "provenance": {
+        "pilot": "schg-bw",
+        "synthetic": true,
+        "real_law": false,
+        "historical_claim": false,
+        "generated_by": "scripts/generate-schg-pilot-fixtures.mjs"
+      },
+      "external_identifiers": [
+        {
+          "scheme": "pilot",
+          "value": "SYNTH-SCHG-BW-2026-teil-1"
+        }
+      ],
+      "children": [
+        {
+          "canonical_key": "de-bw/pilot/synthetisches-schulgesetz/2026/abschnitt-1",
+          "provision_type": "section",
+          "label": "Abschnitt 1",
+          "heading": "Synthetischer Auftrag",
+          "text": "",
+          "text_format": "plain",
+          "paragraphs": [],
+          "status": "in_force",
+          "change_type": "original",
+          "completeness": "complete",
+          "valid_from": "2026-08-01",
+          "valid_to": null,
+          "source_key": "synthetic/schg-bw-pilot/v1",
+          "source_url": "https://example.test/synthetic/schg-bw-pilot/provision/abschnitt-1",
+          "source_document_id": "SYNTH-SCHG-BW-2026-abschnitt-1",
+          "source_retrieved_at": "2026-12-03T09:00:00Z",
+          "verification_status": "unverified",
+          "content_hash": "54f57ea36e68f5399be784179a0bfe69e4310f1df4a6177dd590a8f4a28c230d",
+          "provenance": {
+            "pilot": "schg-bw",
+            "synthetic": true,
+            "real_law": false,
+            "historical_claim": false,
+            "generated_by": "scripts/generate-schg-pilot-fixtures.mjs"
+          },
+          "external_identifiers": [
+            {
+              "scheme": "pilot",
+              "value": "SYNTH-SCHG-BW-2026-abschnitt-1"
+            }
+          ],
+          "children": [
+            {
+              "canonical_key": "de-bw/pilot/synthetisches-schulgesetz/2026/paragraph-1",
+              "provision_type": "paragraph",
+              "label": "§ 1",
+              "heading": "Synthetischer Bildungsauftrag",
+              "text": "(1) Diese Vorschrift ist ausschließlich Bestandteil eines synthetischen Pilotdatensatzes für den Gesetzesreader.\n(2) Sie beschreibt einen erfundenen Bildungsauftrag und hat keine rechtliche Wirkung.",
+              "text_format": "plain",
+              "paragraphs": [
+                {
+                  "label": "(1)",
+                  "text": "Diese Vorschrift ist ausschließlich Bestandteil eines synthetischen Pilotdatensatzes für den Gesetzesreader.",
+                  "heading": null
+                },
+                {
+                  "label": "(2)",
+                  "text": "Sie beschreibt einen erfundenen Bildungsauftrag und hat keine rechtliche Wirkung.",
+                  "heading": null
+                }
+              ],
+              "status": "in_force",
+              "change_type": "original",
+              "completeness": "complete",
+              "valid_from": "2026-08-01",
+              "valid_to": null,
+              "source_key": "synthetic/schg-bw-pilot/v1",
+              "source_url": "https://example.test/synthetic/schg-bw-pilot/provision/paragraph-1",
+              "source_document_id": "SYNTH-SCHG-BW-2026-paragraph-1",
+              "source_retrieved_at": "2026-12-03T09:00:00Z",
+              "verification_status": "unverified",
+              "content_hash": "b0833c0b2b864b87f40bfbed10a9bb8e1b0faaf9b4b4dce74e75b39c2369c140",
+              "provenance": {
+                "pilot": "schg-bw",
+                "synthetic": true,
+                "real_law": false,
+                "historical_claim": false,
+                "generated_by": "scripts/generate-schg-pilot-fixtures.mjs"
+              },
+              "external_identifiers": [
+                {
+                  "scheme": "pilot",
+                  "value": "SYNTH-SCHG-BW-2026-paragraph-1"
+                }
+              ],
+              "children": []
+            },
+            {
+              "canonical_key": "de-bw/pilot/synthetisches-schulgesetz/2026/paragraph-2",
+              "provision_type": "paragraph",
+              "label": "§ 2",
+              "heading": "Synthetischer Geltungsbereich",
+              "text": "(1) Der synthetische Geltungsbereich umfasst ausschließlich die Testumgebung und keine realen Schulverhältnisse.",
+              "text_format": "plain",
+              "paragraphs": [
+                {
+                  "label": "(1)",
+                  "text": "Der synthetische Geltungsbereich umfasst ausschließlich die Testumgebung und keine realen Schulverhältnisse.",
+                  "heading": null
+                }
+              ],
+              "status": "in_force",
+              "change_type": "original",
+              "completeness": "complete",
+              "valid_from": "2026-08-01",
+              "valid_to": null,
+              "source_key": "synthetic/schg-bw-pilot/v1",
+              "source_url": "https://example.test/synthetic/schg-bw-pilot/provision/paragraph-2",
+              "source_document_id": "SYNTH-SCHG-BW-2026-paragraph-2",
+              "source_retrieved_at": "2026-12-03T09:00:00Z",
+              "verification_status": "unverified",
+              "content_hash": "08f3c1b880ad6a9a406f128dfe82a7073bf8a2371bd12079567342e0db33802a",
+              "provenance": {
+                "pilot": "schg-bw",
+                "synthetic": true,
+                "real_law": false,
+                "historical_claim": false,
+                "generated_by": "scripts/generate-schg-pilot-fixtures.mjs"
+              },
+              "external_identifiers": [
+                {
+                  "scheme": "pilot",
+                  "value": "SYNTH-SCHG-BW-2026-paragraph-2"
+                }
+              ],
+              "children": []
+            }
+          ]
+        },
+        {
+          "canonical_key": "de-bw/pilot/synthetisches-schulgesetz/2026/abschnitt-2",
+          "provision_type": "section",
+          "label": "Abschnitt 2",
+          "heading": "Synthetische Gliederung",
+          "text": "",
+          "text_format": "plain",
+          "paragraphs": [],
+          "status": "in_force",
+          "change_type": "original",
+          "completeness": "complete",
+          "valid_from": "2026-08-01",
+          "valid_to": null,
+          "source_key": "synthetic/schg-bw-pilot/v1",
+          "source_url": "https://example.test/synthetic/schg-bw-pilot/provision/abschnitt-2",
+          "source_document_id": "SYNTH-SCHG-BW-2026-abschnitt-2",
+          "source_retrieved_at": "2026-12-03T09:00:00Z",
+          "verification_status": "unverified",
+          "content_hash": "a599c262b156a165c16078985d23d1cf27097f93342b665677410d607a24f49d",
+          "provenance": {
+            "pilot": "schg-bw",
+            "synthetic": true,
+            "real_law": false,
+            "historical_claim": false,
+            "generated_by": "scripts/generate-schg-pilot-fixtures.mjs"
+          },
+          "external_identifiers": [
+            {
+              "scheme": "pilot",
+              "value": "SYNTH-SCHG-BW-2026-abschnitt-2"
+            }
+          ],
+          "children": [
+            {
+              "canonical_key": "de-bw/pilot/synthetisches-schulgesetz/2026/paragraph-3",
+              "provision_type": "paragraph",
+              "label": "§ 3",
+              "heading": "Synthetische Schularten",
+              "text": "(1) Der Pilot unterscheidet eine synthetische Grundschule und eine synthetische weiterführende Schule.\n(2) Die Einteilung dient nur der Prüfung des hierarchischen Inhaltsverzeichnisses.",
+              "text_format": "plain",
+              "paragraphs": [
+                {
+                  "label": "(1)",
+                  "text": "Der Pilot unterscheidet eine synthetische Grundschule und eine synthetische weiterführende Schule.",
+                  "heading": null
+                },
+                {
+                  "label": "(2)",
+                  "text": "Die Einteilung dient nur der Prüfung des hierarchischen Inhaltsverzeichnisses.",
+                  "heading": null
+                }
+              ],
+              "status": "in_force",
+              "change_type": "original",
+              "completeness": "complete",
+              "valid_from": "2026-08-01",
+              "valid_to": null,
+              "source_key": "synthetic/schg-bw-pilot/v1",
+              "source_url": "https://example.test/synthetic/schg-bw-pilot/provision/paragraph-3",
+              "source_document_id": "SYNTH-SCHG-BW-2026-paragraph-3",
+              "source_retrieved_at": "2026-12-03T09:00:00Z",
+              "verification_status": "unverified",
+              "content_hash": "b5c4e2c4c02d79f95b108894d0fa6e6759d285f9f1048772cfa1ce50c2eae9d6",
+              "provenance": {
+                "pilot": "schg-bw",
+                "synthetic": true,
+                "real_law": false,
+                "historical_claim": false,
+                "generated_by": "scripts/generate-schg-pilot-fixtures.mjs"
+              },
+              "external_identifiers": [
+                {
+                  "scheme": "pilot",
+                  "value": "SYNTH-SCHG-BW-2026-paragraph-3"
+                }
+              ],
+              "children": []
+            },
+            {
+              "canonical_key": "de-bw/pilot/synthetisches-schulgesetz/2026/paragraph-4",
+              "provision_type": "paragraph",
+              "label": "§ 4",
+              "heading": "Synthetische Schulpflicht",
+              "text": "(1) Die synthetische Schulpflicht beginnt im Pilotjahr 2026.\n(2) Sie endet mit dem synthetischen Schuljahresende und begründet keine Rechte oder Pflichten.",
+              "text_format": "plain",
+              "paragraphs": [
+                {
+                  "label": "(1)",
+                  "text": "Die synthetische Schulpflicht beginnt im Pilotjahr 2026.",
+                  "heading": null
+                },
+                {
+                  "label": "(2)",
+                  "text": "Sie endet mit dem synthetischen Schuljahresende und begründet keine Rechte oder Pflichten.",
+                  "heading": null
+                }
+              ],
+              "status": "in_force",
+              "change_type": "text_change",
+              "completeness": "complete",
+              "valid_from": "2026-08-01",
+              "valid_to": null,
+              "source_key": "synthetic/schg-bw-pilot/v1",
+              "source_url": "https://example.test/synthetic/schg-bw-pilot/provision/paragraph-4",
+              "source_document_id": "SYNTH-SCHG-BW-2026-paragraph-4",
+              "source_retrieved_at": "2026-12-03T09:00:00Z",
+              "verification_status": "unverified",
+              "content_hash": "a13a3f5b7d22fc5026344e562a7bc1c7a62f92c8b14d7839cd8502b06a3e2390",
+              "provenance": {
+                "pilot": "schg-bw",
+                "synthetic": true,
+                "real_law": false,
+                "historical_claim": false,
+                "generated_by": "scripts/generate-schg-pilot-fixtures.mjs"
+              },
+              "external_identifiers": [
+                {
+                  "scheme": "pilot",
+                  "value": "SYNTH-SCHG-BW-2026-paragraph-4"
+                }
+              ],
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "canonical_key": "de-bw/pilot/synthetisches-schulgesetz/2026/teil-2",
+      "provision_type": "part",
+      "label": "Teil 2",
+      "heading": "Synthetisches Schulverhältnis",
+      "text": "",
+      "text_format": "plain",
+      "paragraphs": [],
+      "status": "in_force",
+      "change_type": "original",
+      "completeness": "complete",
+      "valid_from": "2026-08-01",
+      "valid_to": null,
+      "source_key": "synthetic/schg-bw-pilot/v1",
+      "source_url": "https://example.test/synthetic/schg-bw-pilot/provision/teil-2",
+      "source_document_id": "SYNTH-SCHG-BW-2026-teil-2",
+      "source_retrieved_at": "2026-12-03T09:00:00Z",
+      "verification_status": "unverified",
+      "content_hash": "8901013cebdd5b6f4e9ca1d77d3fd57fd6e3cb47e8dcc181c0e1281caf5c44db",
+      "provenance": {
+        "pilot": "schg-bw",
+        "synthetic": true,
+        "real_law": false,
+        "historical_claim": false,
+        "generated_by": "scripts/generate-schg-pilot-fixtures.mjs"
+      },
+      "external_identifiers": [
+        {
+          "scheme": "pilot",
+          "value": "SYNTH-SCHG-BW-2026-teil-2"
+        }
+      ],
+      "children": [
+        {
+          "canonical_key": "de-bw/pilot/synthetisches-schulgesetz/2026/paragraph-5",
+          "provision_type": "paragraph",
+          "label": "§ 5",
+          "heading": "Synthetische Mitwirkung",
+          "text": "(1) Die synthetische Mitwirkung ist ein Testgegenstand ohne rechtliche Bedeutung.",
+          "text_format": "plain",
+          "paragraphs": [
+            {
+              "label": "(1)",
+              "text": "Die synthetische Mitwirkung ist ein Testgegenstand ohne rechtliche Bedeutung.",
+              "heading": null
+            }
+          ],
+          "status": "in_force",
+          "change_type": "original",
+          "completeness": "complete",
+          "valid_from": "2026-08-01",
+          "valid_to": null,
+          "source_key": "synthetic/schg-bw-pilot/v1",
+          "source_url": "https://example.test/synthetic/schg-bw-pilot/provision/paragraph-5",
+          "source_document_id": "SYNTH-SCHG-BW-2026-paragraph-5",
+          "source_retrieved_at": "2026-12-03T09:00:00Z",
+          "verification_status": "unverified",
+          "content_hash": "92934defdf81fbcaa39cd74e78a3a723083723fa210828edff97059d785c2077",
+          "provenance": {
+            "pilot": "schg-bw",
+            "synthetic": true,
+            "real_law": false,
+            "historical_claim": false,
+            "generated_by": "scripts/generate-schg-pilot-fixtures.mjs"
+          },
+          "external_identifiers": [
+            {
+              "scheme": "pilot",
+              "value": "SYNTH-SCHG-BW-2026-paragraph-5"
+            }
+          ],
+          "children": []
+        },
+        {
+          "canonical_key": "de-bw/pilot/synthetisches-schulgesetz/2026/paragraph-6",
+          "provision_type": "paragraph",
+          "label": "§ 6",
+          "heading": "Synthetische Datenerhebung",
+          "text": "(1) Der Pilot erhebt ausschließlich erfundene Testdaten.\n(2) Eine Verarbeitung realer personenbezogener Daten findet nicht statt.",
+          "text_format": "plain",
+          "paragraphs": [
+            {
+              "label": "(1)",
+              "text": "Der Pilot erhebt ausschließlich erfundene Testdaten.",
+              "heading": null
+            },
+            {
+              "label": "(2)",
+              "text": "Eine Verarbeitung realer personenbezogener Daten findet nicht statt.",
+              "heading": null
+            }
+          ],
+          "status": "in_force",
+          "change_type": "inserted",
+          "completeness": "complete",
+          "valid_from": "2026-08-01",
+          "valid_to": null,
+          "source_key": "synthetic/schg-bw-pilot/v1",
+          "source_url": "https://example.test/synthetic/schg-bw-pilot/provision/paragraph-6",
+          "source_document_id": "SYNTH-SCHG-BW-2026-paragraph-6",
+          "source_retrieved_at": "2026-12-03T09:00:00Z",
+          "verification_status": "unverified",
+          "content_hash": "de186f63bca8d7dc340b1820ed1c11096e27d53efaf8bdce0b09230c43029780",
+          "provenance": {
+            "pilot": "schg-bw",
+            "synthetic": true,
+            "real_law": false,
+            "historical_claim": false,
+            "generated_by": "scripts/generate-schg-pilot-fixtures.mjs"
+          },
+          "external_identifiers": [
+            {
+              "scheme": "pilot",
+              "value": "SYNTH-SCHG-BW-2026-paragraph-6"
+            }
+          ],
+          "children": []
+        }
+      ]
+    }
+  ]
+}

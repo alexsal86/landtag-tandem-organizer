@@ -122,6 +122,7 @@
     "mobile:eas:login": "npx eas login",
     "test:knowledge:db": "node scripts/test-knowledge-qa.mjs",
     "test:laws:db": "node scripts/test-laws-catalog.mjs",
+    "test:legal-corpus:db": "node scripts/test-legal-corpus.mjs",
     "test:law-links:db": "node scripts/test-knowledge-law-links.mjs",
     "test:law-proceedings:db": "node scripts/test-law-proceedings.mjs"
   },

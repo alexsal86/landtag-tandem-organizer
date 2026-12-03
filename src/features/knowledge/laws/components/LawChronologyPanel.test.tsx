@@ -37,6 +37,7 @@ const law = {
   title: "Bauordnung",
   short_title: "BauO",
   jurisdiction: "land",
+  legal_act_id: null,
   official_url: null,
   description: "",
   created_by: "user-1",

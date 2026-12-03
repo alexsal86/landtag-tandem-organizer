@@ -2,6 +2,7 @@
 // No live data is used. The six migrations are applied unchanged; only their auth,
 // membership and permission prerequisites and two knowledge RPCs are simulated.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { PGlite } from '../tests/database/node_modules/@electric-sql/pglite/dist/index.js';
 
@@ -55,6 +56,16 @@ const lawsPage = async (tenant, query, archived, limit, offset) =>
   (await read('SELECT * FROM public.laws_list($1,$2,$3,$4,$5)', [tenant, query, archived, limit, offset]))[0];
 const lawKnowledgePage = async (tenant, law, limit, offset) =>
   (await read('SELECT * FROM public.law_knowledge_list($1,$2,$3,$4)', [tenant, law, limit, offset]))[0];
+const provisionKnowledgePage = async (tenant, law, provision, version = null, limit = 20) =>
+  (await read(
+    'SELECT * FROM public.law_provision_knowledge_list($1,$2,$3,$4,$5)',
+    [tenant, law, provision, version, limit],
+  ))[0];
+const createStructuredLink = async (q, law, provision = null, version = null, reference = null, date = null) =>
+  (await read(
+    'SELECT * FROM public.knowledge_law_link_create($1,$2,$3,$4,$5,$6,$7)',
+    [q.id, law.id, q.revision, reference, date, provision, version],
+  ))[0];
 const lawKnowledgeFilteredPage = async (tenant, law, mode, provision, status, limit = 20, offset = 0) =>
   (await read(
     'SELECT * FROM public.law_knowledge_list($1,$2,$3,$4,$5,$6,$7)',
@@ -64,6 +75,13 @@ const createQuestionWithLaw = async (tenant, law, title, provision = null, date 
   (await read(
     'SELECT * FROM public.knowledge_qa_create_question_with_law($1,$2,$3,$4,$5,$6,$7)',
     [tenant, title, '', null, law.id, provision, date],
+  ))[0];
+const createQuestionWithStructuredLaw = async (
+  tenant, law, title, provision = null, version = null, reference = null, date = null,
+) =>
+  (await read(
+    'SELECT * FROM public.knowledge_qa_create_question_with_law($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+    [tenant, title, '', null, law.id, reference, date, provision, version],
   ))[0];
 const manage = async (questionId, revision, action, target = null, targetRevision = null) =>
   (await read(
@@ -78,6 +96,22 @@ const assignMany = async (law, ids, provision = null, date = null) => {
   ))[0].result;
 };
 const count = value => Number(value);
+const canonicalizeJson = value => {
+  const normalize = current => {
+    if (Array.isArray(current)) return current.map(normalize);
+    if (current && typeof current === 'object') {
+      return Object.keys(current)
+        .sort()
+        .reduce((result, key) => {
+          if (current[key] !== undefined) result[key] = normalize(current[key]);
+          return result;
+        }, {});
+    }
+    return current;
+  };
+  return JSON.stringify(normalize(value));
+};
+const sha256 = value => createHash('sha256').update(value).digest('hex');
 
 try {
   await db.exec(`
@@ -105,6 +139,12 @@ try {
       action_key text NOT NULL,
       allowed_roles public.app_role[] NOT NULL
     );
+    CREATE TABLE public.superadmins (user_id uuid PRIMARY KEY);
+    INSERT INTO public.superadmins VALUES ('${alice}');
+
+    CREATE FUNCTION public.is_superadmin(p_user uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public'
+      AS $$ SELECT EXISTS (SELECT 1 FROM public.superadmins WHERE user_id = p_user) $$;
 
     CREATE FUNCTION public.is_tenant_action_allowed(p_user uuid, p_tenant uuid, p_action text)
     RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public'
@@ -373,6 +413,11 @@ try {
   await db.exec(await readFile(new URL('../supabase/migrations/20261202410000_legislative_memory_selftest.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261202440000_knowledge_law_link_lifecycle.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261202450000_knowledge_qa_list_law_filter.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261202810000_legal_corpus.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261202830000_legal_import.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261202840000_laws_legal_act_link.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261202850000_knowledge_law_link_provisions.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261202860000_law_reader_knowledge_actions.sql', import.meta.url), 'utf8'));
 
   await actor(alice);
   const lawA = (await read(
@@ -980,6 +1025,215 @@ try {
     100,
   );
 
+  // Strukturierte Norm- und Fassungsbezüge: Identität, Fassung, Mandant und
+  // Veröffentlichungsstatus werden serverseitig gemeinsam geprüft.
+  const structuredAct = (await read(
+    'SELECT * FROM public.legal_act_create($1,$2,$3,$4,$5)',
+    ['land', 'de-bw/structured-test/2026', 'Strukturiertes Testgesetz', 'STG-T', 'STG-T'],
+  ))[0];
+  const otherAct = (await read(
+    'SELECT * FROM public.legal_act_create($1,$2,$3,$4,$5)',
+    ['land', 'de-bw/structured-other/2026', 'Anderes Testgesetz', 'STG-O', 'STG-O'],
+  ))[0];
+  const structuredVersion = (await read(
+    'SELECT * FROM public.legal_act_version_create($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)',
+    [structuredAct.id, 'consolidated', 'Lesefassung 2026', '2026-01-01', '2027-01-01', null, null,
+      'structured-test', null, null, null, 'unverified', 'partial', 'in_force', 'c'.repeat(64), {}, null],
+  ))[0];
+  const laterVersion = (await read(
+    'SELECT * FROM public.legal_act_version_create($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)',
+    [structuredAct.id, 'consolidated', 'Lesefassung 2027', '2027-01-01', null, null, null,
+      'structured-test', null, null, null, 'unverified', 'partial', 'in_force', 'd'.repeat(64), {}, null],
+  ))[0];
+  const structuredProvision = (await read(
+    'SELECT * FROM public.legal_provision_create($1,$2,$3)',
+    [structuredAct.id, 'de-bw/structured-test/2026/paragraph-1', 'paragraph'],
+  ))[0];
+  const otherProvision = (await read(
+    'SELECT * FROM public.legal_provision_create($1,$2,$3)',
+    [otherAct.id, 'de-bw/structured-other/2026/paragraph-1', 'paragraph'],
+  ))[0];
+  const provisionArgs = (versionId, validFrom, validTo, hash) => [
+    versionId, structuredProvision.id, '§ 1', validFrom, null, 'Anwendungsbereich',
+    'Synthetischer Normtext.', 'plain', 0, validTo, 'in_force', 'original', 'complete',
+    'structured-test', null, null, null, 'unverified', hash, { fixture: 'knowledge-law-links' },
+  ];
+  await read(
+    'SELECT * FROM public.legal_provision_version_create($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)',
+    provisionArgs(structuredVersion.id, '2026-01-01', '2027-01-01', 'e'.repeat(64)),
+  );
+  await read(
+    'SELECT * FROM public.legal_provision_version_create($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)',
+    provisionArgs(laterVersion.id, '2027-01-01', null, 'f'.repeat(64)),
+  );
+  await read('SELECT * FROM public.legal_act_version_publish($1)', [structuredVersion.id]);
+  await read('SELECT * FROM public.legal_act_version_publish($1)', [laterVersion.id]);
+  const structuredProvisionVersion = (await read(
+    'SELECT * FROM public.legal_provision_versions WHERE act_version_id=$1 AND provision_id=$2',
+    [structuredVersion.id, structuredProvision.id],
+  ))[0];
+  const laterProvisionVersion = (await read(
+    'SELECT * FROM public.legal_provision_versions WHERE act_version_id=$1 AND provision_id=$2',
+    [laterVersion.id, structuredProvision.id],
+  ))[0];
+
+  const structuredLaw = (await read(
+    'SELECT * FROM public.laws_create($1,$2,$3,$4)',
+    [officeA, 'Gesetz mit strukturierten Normbezügen', 'STRUK-A', 'land'],
+  ))[0];
+  await owner();
+  await read('UPDATE public.laws SET legal_act_id=$2 WHERE id=$1', [structuredLaw.id, structuredAct.id]);
+  await actor(alice);
+
+  const selectedQuestion = await answer(await question(officeA, 'Wissen zur gewählten Fassung'));
+  const selectedLink = await createStructuredLink(
+    selectedQuestion, structuredLaw, structuredProvision.id, structuredProvisionVersion.id,
+  );
+  assert.equal(selectedLink.legal_provision_id, structuredProvision.id);
+  assert.equal(selectedLink.legal_provision_version_id, structuredProvisionVersion.id);
+  assert.equal(selectedLink.provision_reference, null, 'Strukturierte Auswahl erfindet keinen Freitext');
+
+  const otherQuestion = await answer(await question(officeA, 'Wissen zu einer anderen Fassung'));
+  await createStructuredLink(otherQuestion, structuredLaw, structuredProvision.id, laterProvisionVersion.id);
+  const noVersionQuestion = await answer(await question(officeA, 'Wissen ohne Fassungsbezug'));
+  await createStructuredLink(noVersionQuestion, structuredLaw, structuredProvision.id, null);
+
+  const selectedKnowledge = await provisionKnowledgePage(
+    officeA, structuredLaw.id, structuredProvision.id, structuredProvisionVersion.id,
+  );
+  assert.equal(count(selectedKnowledge.selected_count), 1);
+  assert.equal(count(selectedKnowledge.other_count), 1);
+  assert.equal(count(selectedKnowledge.no_version_count), 1);
+  assert.equal(selectedKnowledge.items.length, 3, 'Alle drei Bezugsarten bleiben sichtbar');
+  assert.deepEqual(
+    new Set(selectedKnowledge.items.map(item => item.relation)),
+    new Set(['selected_version', 'other_version', 'no_version']),
+  );
+  const selectedItem = selectedKnowledge.items.find(item => item.id === selectedQuestion.id);
+  assert.ok(selectedItem);
+  assert.equal(selectedItem.links[0].provision_label, '§ 1');
+  assert.equal(selectedItem.links[0].version_label, 'Lesefassung 2026');
+
+  const questionsBeforeAtomic = (await read(
+    'SELECT count(*)::int AS n FROM public.knowledge_questions WHERE tenant_id=$1', [officeA],
+  ))[0].n;
+  const readerAtomicQuestion = await createQuestionWithStructuredLaw(
+    officeA, structuredLaw, 'Atomare Frage aus dem Reader',
+    structuredProvision.id, structuredProvisionVersion.id, '§ 1', '2026-01-01',
+  );
+  assert.equal(readerAtomicQuestion.title, 'Atomare Frage aus dem Reader');
+  const readerAtomicLinks = await read(
+    'SELECT * FROM public.knowledge_law_links WHERE question_id=$1', [readerAtomicQuestion.id],
+  );
+  assert.equal(readerAtomicLinks.length, 1, 'Frage und Normverknüpfung entstehen in einem Vorgang');
+  assert.equal(readerAtomicLinks[0].legal_provision_id, structuredProvision.id);
+  assert.equal(readerAtomicLinks[0].legal_provision_version_id, structuredProvisionVersion.id);
+  await rejectsWith(
+    createQuestionWithStructuredLaw(
+      officeA, structuredLaw, 'Ungültige Kombination',
+      otherProvision.id, structuredProvisionVersion.id,
+    ),
+    '22023', 'Ungültige Norm und Fassung rollt die Frage zurück',
+  );
+  assert.equal(
+    (await read('SELECT count(*)::int AS n FROM public.knowledge_questions WHERE tenant_id=$1', [officeA]))[0].n,
+    questionsBeforeAtomic + 1,
+    'Nur die gültige atomare Frage bleibt bestehen',
+  );
+
+  const countsBefore = await read(
+    'SELECT * FROM public.law_provision_knowledge_counts($1,$2)', [officeA, structuredLaw.id],
+  );
+  const countRow = countsBefore.find(row => row.provision_id === structuredProvision.id);
+  assert.ok(countRow, 'Gebündelte Zähler liefern die dauerhafte Normidentität');
+  assert.equal(Number(countRow.visible_count), 4, 'Zähler umfassen alle Fassungen der Norm');
+  assert.equal(Number(countRow.open_count), 1, 'Die unbeantwortete Reader-Frage zählt als offen');
+
+  await actor(bob);
+  await rejectsWith(
+    read('SELECT * FROM public.law_provision_knowledge_counts($1,$2)', [officeA, structuredLaw.id]),
+    '42501', 'Fremder Mandant liest keine Wissenszähler',
+  );
+  await actor(alice);
+
+  const bulkStructuredQuestion = await answer(await question(officeA, 'Sammelzuordnung mit strukturierter Norm'));
+  const bulkStructured = (await read(
+    'SELECT public.knowledge_law_link_assign_many($1, ARRAY[$2]::uuid[], NULL, NULL, $3, $4) AS result',
+    [structuredLaw.id, bulkStructuredQuestion.id, structuredProvision.id, structuredProvisionVersion.id],
+  ))[0].result;
+  assert.equal(bulkStructured.assigned.length, 1, 'Sammelzuordnung übernimmt die bestätigte Norm und Fassung');
+  assert.equal(
+    (await read(
+      'SELECT * FROM public.knowledge_law_links WHERE question_id=$1 AND legal_provision_id=$2 AND legal_provision_version_id=$3',
+      [bulkStructuredQuestion.id, structuredProvision.id, structuredProvisionVersion.id],
+    )).length,
+    1,
+  );
+
+  const structuredMergeTargetBase = await answer(await question(officeA, 'Strukturiertes Merge-Ziel'));
+  const structuredMergeSourceBase = await answer(await question(officeA, 'Strukturiertes Merge-Quelle'));
+  let structuredMergeTarget = await reloadQuestion(structuredMergeTargetBase.id);
+  let structuredMergeSource = await reloadQuestion(structuredMergeSourceBase.id);
+  await createStructuredLink(structuredMergeTarget, structuredLaw, structuredProvision.id, null);
+  structuredMergeTarget = await reloadQuestion(structuredMergeTarget.id);
+  const structuredSourceLink = await createStructuredLink(
+    structuredMergeSource, structuredLaw, structuredProvision.id, null,
+  );
+  structuredMergeSource = await reloadQuestion(structuredMergeSource.id);
+  const structuredMerge = await manage(
+    structuredMergeSource.id, structuredMergeSource.revision, 'merge',
+    structuredMergeTarget.id, structuredMergeTarget.revision,
+  );
+  structuredMergeTarget = await reloadQuestion(structuredMergeTarget.id);
+  const mergedStructured = await read(
+    'SELECT * FROM public.knowledge_law_links WHERE question_id=$1 AND legal_provision_id=$2 AND superseded_at IS NULL',
+    [structuredMergeTarget.id, structuredProvision.id],
+  );
+  assert.equal(mergedStructured.length, 1, 'Merge dedupliziert identische strukturierte Bezüge');
+  const restoredStructured = await manage(
+    structuredMergeSource.id, structuredMerge.revision, 'restore',
+  );
+  assert.equal(restoredStructured.merged_into, null);
+  assert.equal(
+    (await read(
+      'SELECT * FROM public.knowledge_law_links WHERE question_id=$1 AND legal_provision_id=$2 AND superseded_at IS NULL',
+      [structuredMergeSource.id, structuredProvision.id],
+    )).length,
+    1,
+    'Restore reaktiviert den strukturierten Quellbezug',
+  );
+  assert.equal(
+    (await read('SELECT * FROM public.knowledge_law_links WHERE id=$1 AND legal_provision_id=$2',
+      [structuredSourceLink.id, structuredProvision.id])).length,
+    1,
+    'Die historische Normidentität bleibt am ursprünglichen Bezug erhalten',
+  );
+
+  const revision = await reloadQuestion(selectedQuestion.id);
+  await rejectsWith(
+    createStructuredLink(revision, structuredLaw, otherProvision.id, null),
+    '22023', 'Norm eines fremden Rechtsakts',
+  );
+  await rejectsWith(
+    createStructuredLink(revision, structuredLaw, otherProvision.id, structuredProvisionVersion.id),
+    '22023', 'Normfassung einer fremden Norm',
+  );
+  await rejectsWith(
+    provisionKnowledgePage(officeA, structuredLaw.id, otherProvision.id, structuredProvisionVersion.id),
+    '22023', 'Wissensliste mit fremder Norm und Fassung',
+  );
+  await rejectsWith(
+    createStructuredLink(revision, lawB, structuredProvision.id, null),
+    '42501', 'Fremdes Gesetz nimmt keine globale Norm an',
+  );
+
+  await owner();
+  await rejectsWith(
+    read('UPDATE public.laws SET legal_act_id=$2 WHERE id=$1', [structuredLaw.id, otherAct.id]),
+    '22023', 'Wechsel des Rechtsakts bei bestehenden strukturierten Bezügen',
+  );
+  await actor(alice);
+
   const before = (await read('SELECT count(*)::int AS n FROM public.knowledge_law_links WHERE tenant_id=$1', [officeA]))[0].n;
   const selftest = (await read('SELECT public.knowledge_law_links_selftest($1) AS result', [officeA]))[0].result;
   assert.equal(selftest.ok, true, JSON.stringify(selftest));
@@ -1239,7 +1493,107 @@ try {
   );
   assert.equal(lawFilterSelftest.mode, 'rollback');
 
-  console.log('Knowledge-law links passed: tenant-safe FKs, open-question links, atomic question/law creation, duplicate-safe bulk assignment, merge transfer with dedupe and retained source history, restore without knowledge loss, atomic 100-link limit, RLS-safe reads, revisions, audit snapshots, rollback selftests and the law-filtered knowledge list without duplicate entries, leaks or pagination drift.');
+  // Synthetischer SchG-Pilot: zwei vollständige Fassungen werden über den
+  // realen Importpfad übernommen, veröffentlicht und mit einer Pilotakte sowie
+  // Wissensfragen verbunden. Es werden keine amtlichen Texte verwendet.
+  const pilotDirectory = new URL('../data/legal-import/schg-bw/', import.meta.url);
+  const previousPilot = JSON.parse(await readFile(new URL('pilot-previous.json', pilotDirectory), 'utf8'));
+  const currentPilot = JSON.parse(await readFile(new URL('pilot-current.json', pilotDirectory), 'utf8'));
+  const previousPilotHash = sha256(canonicalizeJson(previousPilot));
+  const currentPilotHash = sha256(canonicalizeJson(currentPilot));
+  assert.equal(previousPilot.source.usage_basis, 'synthetic-test-data');
+  assert.equal(currentPilot.source.usage_basis, 'synthetic-test-data');
+  assert.equal(previousPilot.source.provenance.real_law, false);
+  assert.equal(currentPilot.source.provenance.real_law, false);
+  assert.equal(previousPilot.version.valid_to, currentPilot.version.valid_from);
+
+  const pilotPreview = (await read(
+    'SELECT public.legal_corpus_import($1::jsonb,$2,true,$3) AS result',
+    [previousPilot, previousPilotHash, 'schg-pilot-previous-preview'],
+  ))[0].result;
+  assert.equal(pilotPreview.applied, false, 'SchG-Pilot-Dry-Run schreibt nichts');
+  assert.equal((await read("SELECT count(*)::int AS n FROM public.legal_acts WHERE canonical_key=$1", [previousPilot.act.canonical_key]))[0].n, 0);
+
+  const previousImport = (await read(
+    'SELECT public.legal_corpus_import($1::jsonb,$2,false,$3) AS result',
+    [previousPilot, previousPilotHash, 'schg-pilot-previous-apply'],
+  ))[0].result;
+  assert.equal(previousImport.applied, true);
+  assert.equal(previousImport.act.canonical_key, previousPilot.act.canonical_key);
+
+  const currentImport = (await read(
+    'SELECT public.legal_corpus_import($1::jsonb,$2,false,$3) AS result',
+    [currentPilot, currentPilotHash, 'schg-pilot-current-apply'],
+  ))[0].result;
+  assert.equal(currentImport.applied, true);
+  assert.equal(currentImport.act.id, previousImport.act.id, 'Beide Pilotfassungen teilen die Act-Identität');
+
+  const repeatedPilot = (await read(
+    'SELECT public.legal_corpus_import($1::jsonb,$2,false,$3) AS result',
+    [currentPilot, currentPilotHash, 'schg-pilot-current-repeat'],
+  ))[0].result;
+  assert.equal(repeatedPilot.idempotent, true, 'Wiederholter SchG-Pilotimport ist idempotent');
+
+  await read('SELECT * FROM public.legal_act_version_publish($1)', [previousImport.version.id]);
+  await read('SELECT * FROM public.legal_act_version_publish($1)', [currentImport.version.id]);
+  const previousRead = (await read('SELECT public.legal_act_version_read($1) AS result', [previousImport.version.id]))[0].result;
+  const currentRead = (await read('SELECT public.legal_act_version_read($1) AS result', [currentImport.version.id]))[0].result;
+  assert.equal(previousRead.is_complete, true);
+  assert.equal(currentRead.is_complete, true);
+  assert.equal(previousRead.version.valid_to, currentRead.version.valid_from);
+  assert.equal(previousRead.provisions.length, 9);
+  assert.equal(currentRead.provisions.length, 10);
+  const pilotParagraph = (document, label) => document.provisions.find(item => item.label === label);
+  const previousSection4 = pilotParagraph(previousRead, '§ 4');
+  const currentSection4 = pilotParagraph(currentRead, '§ 4');
+  const currentSection6 = pilotParagraph(currentRead, '§ 6');
+  assert.ok(previousSection4 && currentSection4 && currentSection6);
+  assert.equal(previousSection4.provision_id, currentSection4.provision_id, '§ 4 behält die Normidentität');
+  assert.notEqual(previousSection4.text_content, currentSection4.text_content, '§ 4 ist zwischen den Fassungen geändert');
+  assert.equal(pilotParagraph(previousRead, '§ 6'), undefined, '§ 6 fehlt in der älteren Fassung');
+  assert.equal(currentSection6.change_type, 'inserted');
+  assert.equal(currentRead.provisions.find(item => item.label === '§ 1').provision_id, previousRead.provisions.find(item => item.label === '§ 1').provision_id);
+  assert.ok(previousRead.provisions.find(item => item.label === '§ 1').parent_provision_id);
+
+  const pilotActId = currentImport.act.id;
+  const pilotLaw = (await read(
+    'SELECT * FROM public.laws_create_linked($1,$2,$3,$4,$5,$6,$7)',
+    [officeA, 'Pilotakte Schulrecht Baden-Württemberg', 'SchulR-Pilot', 'land', null, 'Synthetische Pilotakte, kein amtlicher Gesetzestext.', pilotActId],
+  ))[0];
+  assert.equal(pilotLaw.legal_act_id, pilotActId, 'Pilotakte ist mit dem importierten Rechtsakt verbunden');
+
+  const pilotCurrentQuestion = await answer(await question(officeA, 'Synthetische Frage zur aktuellen Fassung'));
+  await createStructuredLink(pilotCurrentQuestion, pilotLaw, currentSection4.provision_id, currentSection4.id);
+  const pilotOpenQuestion = await question(officeA, 'Synthetische offene Frage zur aktuellen Fassung');
+  await createStructuredLink(pilotOpenQuestion, pilotLaw, currentSection6.provision_id, currentSection6.id);
+  const pilotNoVersionQuestion = await answer(await question(officeA, 'Synthetische Frage ohne Fassungsbezug'));
+  await createStructuredLink(pilotNoVersionQuestion, pilotLaw, currentSection4.provision_id, null);
+
+  const currentKnowledge = await provisionKnowledgePage(
+    officeA, pilotLaw.id, currentSection4.provision_id, currentSection4.id,
+  );
+  assert.equal(count(currentKnowledge.selected_count), 1);
+  assert.equal(count(currentKnowledge.other_count), 0);
+  assert.equal(count(currentKnowledge.no_version_count), 1);
+  assert.equal(currentKnowledge.items.length, 2);
+  const previousKnowledge = await provisionKnowledgePage(
+    officeA, pilotLaw.id, currentSection4.provision_id, previousSection4.id,
+  );
+  assert.equal(count(previousKnowledge.selected_count), 0);
+  assert.equal(count(previousKnowledge.other_count), 1, 'Fassungswahl ordnet die Frage der anderen Fassung zu');
+  assert.equal(count(previousKnowledge.no_version_count), 1);
+  const pilotCounts = (await read(
+    'SELECT * FROM public.law_provision_knowledge_counts($1,$2)', [officeA, pilotLaw.id],
+  ));
+  const section4Counts = pilotCounts.find(row => row.provision_id === currentSection4.provision_id);
+  assert.ok(section4Counts);
+  assert.equal(Number(section4Counts.visible_count), 2);
+  assert.equal(Number(section4Counts.open_count), 0);
+  const section6Counts = pilotCounts.find(row => row.provision_id === currentSection6.provision_id);
+  assert.ok(section6Counts);
+  assert.equal(Number(section6Counts.open_count), 1, 'Offene Frage wird der eingefügten Norm zugeordnet');
+
+  console.log('Knowledge-law links passed: tenant-safe FKs, open-question links, atomic question/law creation, duplicate-safe bulk assignment, structured provision/version identity with published-version and act consistency checks, locked legal-act changes, merge/restore without rewriting historical versions, reader grouping into selected/other/no version, atomic 100-link limit, RLS-safe reads, revisions, audit snapshots, rollback selftests and the law-filtered knowledge list without duplicate entries, leaks or pagination drift. Synthetic SchG pilot passed: dry run, two complete versions, idempotent import, publication, hierarchy, version switch, changed § 4, inserted § 6, linked pilot law and knowledge counts.');
 } catch (error) {
   console.error(error.message, error.code ?? '', error.query ?? '', error.stack);
   process.exitCode = 1;

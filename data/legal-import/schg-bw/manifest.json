@@ -1,0 +1,48 @@
+{
+  "format": "schg-bw-pilot-manifest/v1",
+  "prepared_on": "2026-12-03",
+  "pglite_test_on": "2026-12-03",
+  "production_import_date": null,
+  "real_import_status": "blocked",
+  "blocker": "Für die Volltexte des Schulgesetzes Baden-Württemberg liegt keine Nutzungsfreigabe für den geplanten Anwendungszweck vor.",
+  "data_classification": "synthetic-only",
+  "historical_claim": false,
+  "legal_act_key": "de-bw/pilot/synthetisches-schulgesetz/2026",
+  "source_key": "synthetic/schg-bw-pilot/v1",
+  "fixtures": [
+    {
+      "file": "pilot-previous.json",
+      "variant": "previous",
+      "version_label": "Synthetische Pilotfassung 2025/26",
+      "valid_from": "2025-08-01",
+      "valid_to": "2026-08-01",
+      "provisions": 9,
+      "paragraphs": 5,
+      "payload_hash": "cf77797024b8d2ba8d6fa5c01415b792bc65df0ed3396879d7a96be56aa7e8cc",
+      "version_content_hash": "9f61a611d3ccb38bd1ff66126b69f9b62dc4f56d15001df19cbef4745d00dfa3"
+    },
+    {
+      "file": "pilot-current.json",
+      "variant": "current",
+      "version_label": "Synthetische Pilotfassung 2026/27",
+      "valid_from": "2026-08-01",
+      "valid_to": null,
+      "provisions": 10,
+      "paragraphs": 6,
+      "payload_hash": "f19553b9c0c8d027a49c0ed302407a915e9cefc871e20833dde3e05ac14eca56",
+      "version_content_hash": "c12046416cebd1ae05956b90e245fd14f9115fc2683b5a5e08b8f05ffec8eea4"
+    }
+  ],
+  "link": {
+    "law_title": "Pilotakte Schulrecht Baden-Württemberg",
+    "law_short_title": "SchulR-Pilot",
+    "jurisdiction": "land",
+    "note": "Die Gesetzesakte wird erst nach dem Import mit der synthetischen Rechtsvorschrift verknüpft."
+  },
+  "checks": [
+    "Beide Dokumente tragen usage_basis=synthetic-test-data.",
+    "Beide Fassungen sind vollständig und teilen dieselbe Act-Identität.",
+    "Die ältere Fassung endet am Inkrafttretensdatum der aktuellen Fassung.",
+    "Die ältere Fassung ist ausdrücklich keine historische SchG-Fassung."
+  ]
+}
