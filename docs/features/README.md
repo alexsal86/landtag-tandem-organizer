@@ -8,24 +8,24 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 
 | Kennzahl | Wert |
 |---|---:|
-| Erfasste Funktionen | 314 |
+| Erfasste Funktionen | 318 |
 | Funktionsbereiche | 16 |
 | Unterbereiche | 125 |
-| Implementiert | 307 |
+| Implementiert | 311 |
 | Teilweise implementiert | 2 |
 | Deaktiviert | 0 |
 | Potenziell verwaist | 0 |
 | Prüfkandidaten (offene Punkte) | 58 |
-| Funktionen mit Selbsttest | 186 |
-| Funktionen mit Unit-Test | 99 |
+| Funktionen mit Selbsttest | 190 |
+| Funktionen mit Unit-Test | 102 |
 | Funktionen mit Integrationstest | 11 |
 | Funktionen mit Browser-Test | 4 |
 | Funktionen mit Security-Test | 1 |
 | Funktionen ohne zugeordneten Test | 82 |
 | Funktionen ohne Dokumentationsverweis | 178 |
-| Funktionen mit bekannten Einschränkungen | 139 |
+| Funktionen mit bekannten Einschränkungen | 143 |
 | Nicht nachweisbar eingebundene Funktionen | 1 |
-| Technische Zuordnungen | 1925 |
+| Technische Zuordnungen | 1979 |
 
 ## Funktionsbereiche
 
@@ -46,13 +46,13 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | [Veranstaltungen & Umfragen](./veranstaltungen.md) | 3 | 9 | 8 | 2 | 6 |
 | [Vorgänge & Fallakten](./vorgaenge.md) | 7 | 23 | 22 | 2 | 14 |
 | [Wahlanalyse & Wahlhistorie](./wahl.md) | 4 | 23 | 23 | 12 | 15 |
-| [Wissensbereich](./wissen.md) | 9 | 20 | 20 | 5 | 10 |
+| [Wissensbereich](./wissen.md) | 9 | 24 | 24 | 5 | 10 |
 
 ## Kategorien
 
 | Kategorie | Funktionen |
 |---|---:|
-| fachlich | 214 |
+| fachlich | 218 |
 | administrativ | 28 |
 | automatisiert | 22 |
 | integration | 27 |
@@ -63,7 +63,7 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 
 | Status | Funktionen |
 |---|---:|
-| implementiert | 307 |
+| implementiert | 311 |
 | teilweise | 2 |
 | deaktiviert | 0 |
 | verwaist | 0 |
@@ -75,8 +75,8 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 
 | Einbindung | Funktionen |
 |---|---:|
-| UI | 162 |
-| systemseitig | 40 |
+| UI | 164 |
+| systemseitig | 42 |
 | rollenabhängig | 106 |
 | Feature Flag | 1 |
 | ohne Einbindung | 1 |
@@ -87,7 +87,7 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 
 | Abdeckung | Funktionen |
 |---|---:|
-| Selbsttest | 161 |
+| Selbsttest | 165 |
 | Unit-Test | 48 |
 | Integrationstest | 5 |
 | Browser-Test | 0 |
@@ -98,7 +98,7 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 
 ## Konsistenz
 
-Der Generator inventarisiert Routen, Edge Functions, wirksame Datenbankfunktionen, Tabellen, Testszenarien und Testdateien. Aktuell **1** nicht zugeordnete Prüfkandidaten und **1** Review-Hinweise. Eindeutige Inkonsistenzen brechen `npm run check:feature-catalog` ab; Details: [Prüfbericht](./review.md).
+Der Generator inventarisiert Routen, Edge Functions, wirksame Datenbankfunktionen, Tabellen, Testszenarien und Testdateien. Aktuell **0** nicht zugeordnete Prüfkandidaten und **0** Review-Hinweise. Eindeutige Inkonsistenzen brechen `npm run check:feature-catalog` ab; Details: [Prüfbericht](./review.md).
 
 ## Dokumentation
 

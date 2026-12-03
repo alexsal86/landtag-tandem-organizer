@@ -902,12 +902,12 @@ Geprüft wurde der bestehende Stand aus zentralem Rechtsbestand, Import, Gesetze
 #### Tatsächlich ausgeführte Prüfungen
 
 - `npm run test:legal-corpus:db`, `npm run test:law-links:db`, `npm run test:laws:db`, `npm run test:law-proceedings:db` und `npm run test:knowledge:db`: **alle bestanden**.
-- `npx vitest run src/features/knowledge src/features/selftest`: **338 Tests in 60 Dateien bestanden**.
-- `npm run test:selftest`: **141 Tests in 29 Dateien bestanden**.
+- `npx vitest run src/features/knowledge src/features/selftest`: **339 Tests in 60 Dateien bestanden**.
+- `npm run test:selftest`: **142 Tests in 29 Dateien bestanden**.
 - `npm run test:feature-catalog`: **111 Tests in 10 Dateien bestanden**, zusätzlich 52 bestandene Node-Tests des Katalogs.
 - `npm run typecheck:selftest`, `npm run typecheck:app-selftest` und `npx tsc -p tsconfig.app.json --noEmit`: **bestanden**.
 - `npm run lint:knowledge`: **bestanden**.
-- `npm run check:tenant-scope`, `npm run check:supabase-rpc-types` und `node scripts/check-migration-history.mjs`: **bestanden**; 323 RPC-Namen aus 538 Aufrufen abgebildet, 5 dynamische Aufrufe bleiben ungeprüft, 83 Migrationen ohne Duplikate.
+- `npm run check:tenant-scope`, `npm run check:supabase-rpc-types` und `node scripts/check-migration-history.mjs`: **bestanden**; 325 RPC-Namen aus 542 Aufrufen abgebildet, 5 dynamische Aufrufe bleiben ungeprüft, 112 Migrationen ohne Duplikate.
 - `npm run check:feature-catalog`, `npm run audit:feature-catalog` und `npm run check:selftest-coverage`: **bestanden**; 318 Funktionen, 0 Katalogfehler, `missing: 0` in der Coverage.
 - `npm run typecheck:knowledge`: **nicht bestanden**, ausschließlich die drei bereits bekannten `tenant_id`-Fehler in `src/components/knowledge/hooks/useKnowledgeData.ts`, `src/hooks/useKnowledgeDocumentTopics.tsx` und `src/hooks/useTopics.tsx`; die neuen Gesetzesbuch-Dateien haben keine Typfehler.
 

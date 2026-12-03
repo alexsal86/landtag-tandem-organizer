@@ -555,8 +555,8 @@ Die Rechteprüfung ist unverändert: **Der reale Volltextimport bleibt blockiert
 Tatsächlich ausgeführt und bestanden:
 
 - `test:legal-corpus:db`, `test:law-links:db`, `test:laws:db`, `test:law-proceedings:db`, `test:knowledge:db`.
-- `npx vitest run src/features/knowledge src/features/selftest`: 338 Tests in 60 Dateien.
-- `npm run test:selftest`: 141 Tests in 29 Dateien.
+- `npx vitest run src/features/knowledge src/features/selftest`: 339 Tests in 60 Dateien.
+- `npm run test:selftest`: 142 Tests in 29 Dateien.
 - `npm run test:feature-catalog`: 111 Tests; `check:feature-catalog`, `audit:feature-catalog` und `check:selftest-coverage` bestanden.
 - `npm run typecheck:selftest`, `npm run typecheck:app-selftest`, `npx tsc -p tsconfig.app.json --noEmit` und `npm run lint:knowledge` bestanden.
 - `check:tenant-scope`, `check:supabase-rpc-types` und `check-migration-history` bestanden.

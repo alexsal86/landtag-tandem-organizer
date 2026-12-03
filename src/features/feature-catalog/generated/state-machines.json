@@ -5,12 +5,12 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/legacy/migrations",
-    "migrationCount": 1203,
+    "migrationCount": 1209,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
   },
-  "machineCount": 59,
+  "machineCount": 64,
   "anomalies": [],
   "machines": [
     {
@@ -3570,7 +3570,8 @@
             "write:supabase/legacy/migrations/20261112090000_knowledge_validity_and_review_tasks.sql",
             "guard:supabase/legacy/migrations/20261110180000_knowledge_qa_core.sql",
             "guard:supabase/migrations/20261202370000_knowledge_law_links.sql",
-            "guard:supabase/migrations/20261202440000_knowledge_law_link_lifecycle.sql"
+            "guard:supabase/migrations/20261202440000_knowledge_law_link_lifecycle.sql",
+            "guard:supabase/migrations/20261202850000_knowledge_law_link_provisions.sql"
           ]
         },
         {
@@ -3591,7 +3592,8 @@
             "guard:supabase/legacy/migrations/20261110180000_knowledge_qa_core.sql",
             "guard:supabase/legacy/migrations/20261112090000_knowledge_validity_and_review_tasks.sql",
             "guard:supabase/migrations/20261202370000_knowledge_law_links.sql",
-            "guard:supabase/migrations/20261202440000_knowledge_law_link_lifecycle.sql"
+            "guard:supabase/migrations/20261202440000_knowledge_law_link_lifecycle.sql",
+            "guard:supabase/migrations/20261202850000_knowledge_law_link_provisions.sql"
           ]
         }
       ],
@@ -3859,6 +3861,379 @@
           "severity": "warn",
           "states": [],
           "message": "Kein Spalten-Default und kein literaler INSERT belegt einen Startzustand."
+        }
+      ]
+    },
+    {
+      "id": "legal_act_versions.status",
+      "table": "legal_act_versions",
+      "column": "status",
+      "enumType": null,
+      "states": [
+        {
+          "value": "future",
+          "sources": [
+            "insert:supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+          ]
+        },
+        {
+          "value": "in_force",
+          "sources": [
+            "default:supabase/migrations/20261202810000_legal_corpus.sql",
+            "insert:supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+          ]
+        },
+        {
+          "value": "repealed",
+          "sources": [
+            "insert:supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+          ]
+        }
+      ],
+      "initialStates": [
+        "future",
+        "in_force",
+        "repealed"
+      ],
+      "transitions": [
+        {
+          "from": null,
+          "to": "future",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "in_force",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261202810000_legal_corpus.sql",
+            "supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "repealed",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+          ],
+          "guards": []
+        }
+      ],
+      "guards": [],
+      "reconciliation": null,
+      "limitations": [
+        "Keine Enum- oder CHECK-Beschränkung belegt; die Zustandswerte stammen nur aus Schreibvorgängen und Triggern.",
+        "Kein Trigger im Migrationsbestand gefunden; Übergänge sind nicht durch Trigger abgesichert."
+      ],
+      "findings": [
+        {
+          "kind": "sackgasse",
+          "severity": "info",
+          "states": [
+            "future",
+            "in_force",
+            "repealed"
+          ],
+          "message": "Zustände mit Eingang, aber ohne belegten ausgehenden Übergang (möglicher Endzustand)."
+        }
+      ]
+    },
+    {
+      "id": "legal_act_versions.verification_status",
+      "table": "legal_act_versions",
+      "column": "verification_status",
+      "enumType": null,
+      "states": [
+        {
+          "value": "unverified",
+          "sources": [
+            "default:supabase/migrations/20261202810000_legal_corpus.sql"
+          ]
+        },
+        {
+          "value": "verified",
+          "sources": [
+            "insert:supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+          ]
+        }
+      ],
+      "initialStates": [
+        "unverified",
+        "verified"
+      ],
+      "transitions": [
+        {
+          "from": null,
+          "to": "unverified",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261202810000_legal_corpus.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "verified",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+          ],
+          "guards": []
+        }
+      ],
+      "guards": [],
+      "reconciliation": null,
+      "limitations": [
+        "Keine Enum- oder CHECK-Beschränkung belegt; die Zustandswerte stammen nur aus Schreibvorgängen und Triggern.",
+        "Kein Trigger im Migrationsbestand gefunden; Übergänge sind nicht durch Trigger abgesichert."
+      ],
+      "findings": [
+        {
+          "kind": "sackgasse",
+          "severity": "info",
+          "states": [
+            "unverified",
+            "verified"
+          ],
+          "message": "Zustände mit Eingang, aber ohne belegten ausgehenden Übergang (möglicher Endzustand)."
+        }
+      ]
+    },
+    {
+      "id": "legal_import_runs.status",
+      "table": "legal_import_runs",
+      "column": "status",
+      "enumType": null,
+      "states": [
+        {
+          "value": "applying",
+          "sources": [
+            "insert:supabase/migrations/20261202830000_legal_import.sql"
+          ]
+        },
+        {
+          "value": "conflict",
+          "sources": [
+            "insert:supabase/migrations/20261202830000_legal_import.sql"
+          ]
+        },
+        {
+          "value": "failed",
+          "sources": [
+            "insert:supabase/migrations/20261202830000_legal_import.sql"
+          ]
+        }
+      ],
+      "initialStates": [
+        "applying",
+        "conflict",
+        "failed"
+      ],
+      "transitions": [
+        {
+          "from": null,
+          "to": "applying",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261202830000_legal_import.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "conflict",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261202830000_legal_import.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "failed",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261202830000_legal_import.sql"
+          ],
+          "guards": []
+        }
+      ],
+      "guards": [],
+      "reconciliation": null,
+      "limitations": [
+        "Keine Enum- oder CHECK-Beschränkung belegt; die Zustandswerte stammen nur aus Schreibvorgängen und Triggern.",
+        "Kein Trigger im Migrationsbestand gefunden; Übergänge sind nicht durch Trigger abgesichert."
+      ],
+      "findings": [
+        {
+          "kind": "sackgasse",
+          "severity": "info",
+          "states": [
+            "applying",
+            "conflict",
+            "failed"
+          ],
+          "message": "Zustände mit Eingang, aber ohne belegten ausgehenden Übergang (möglicher Endzustand)."
+        }
+      ]
+    },
+    {
+      "id": "legal_provision_versions.status",
+      "table": "legal_provision_versions",
+      "column": "status",
+      "enumType": null,
+      "states": [
+        {
+          "value": "future",
+          "sources": [
+            "insert:supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+          ]
+        },
+        {
+          "value": "in_force",
+          "sources": [
+            "default:supabase/migrations/20261202810000_legal_corpus.sql",
+            "insert:supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+          ]
+        },
+        {
+          "value": "repealed",
+          "sources": [
+            "insert:supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+          ]
+        }
+      ],
+      "initialStates": [
+        "future",
+        "in_force",
+        "repealed"
+      ],
+      "transitions": [
+        {
+          "from": null,
+          "to": "future",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "in_force",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261202810000_legal_corpus.sql",
+            "supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "repealed",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+          ],
+          "guards": []
+        }
+      ],
+      "guards": [],
+      "reconciliation": null,
+      "limitations": [
+        "Keine Enum- oder CHECK-Beschränkung belegt; die Zustandswerte stammen nur aus Schreibvorgängen und Triggern.",
+        "Kein Trigger im Migrationsbestand gefunden; Übergänge sind nicht durch Trigger abgesichert."
+      ],
+      "findings": [
+        {
+          "kind": "sackgasse",
+          "severity": "info",
+          "states": [
+            "future",
+            "in_force",
+            "repealed"
+          ],
+          "message": "Zustände mit Eingang, aber ohne belegten ausgehenden Übergang (möglicher Endzustand)."
+        }
+      ]
+    },
+    {
+      "id": "legal_provision_versions.verification_status",
+      "table": "legal_provision_versions",
+      "column": "verification_status",
+      "enumType": null,
+      "states": [
+        {
+          "value": "unverified",
+          "sources": [
+            "default:supabase/migrations/20261202810000_legal_corpus.sql"
+          ]
+        },
+        {
+          "value": "verified",
+          "sources": [
+            "insert:supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+          ]
+        }
+      ],
+      "initialStates": [
+        "unverified",
+        "verified"
+      ],
+      "transitions": [
+        {
+          "from": null,
+          "to": "unverified",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261202810000_legal_corpus.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "verified",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+          ],
+          "guards": []
+        }
+      ],
+      "guards": [],
+      "reconciliation": null,
+      "limitations": [
+        "Keine Enum- oder CHECK-Beschränkung belegt; die Zustandswerte stammen nur aus Schreibvorgängen und Triggern.",
+        "Kein Trigger im Migrationsbestand gefunden; Übergänge sind nicht durch Trigger abgesichert."
+      ],
+      "findings": [
+        {
+          "kind": "sackgasse",
+          "severity": "info",
+          "states": [
+            "unverified",
+            "verified"
+          ],
+          "message": "Zustände mit Eingang, aber ohne belegten ausgehenden Übergang (möglicher Endzustand)."
         }
       ]
     },
