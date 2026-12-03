@@ -21,7 +21,7 @@ export const legalCorpusScenario: TestScenario = {
   id: "legal-corpus",
   title: "Zentraler Rechtsbestand",
   description:
-    "Prüft das mandantenunabhängige Modell für öffentliche Rechtsvorschriften: dauerhafte Rechtsakt- und Normidentitäten, historische, gegenwärtige und zukünftige Fassungen, halboffene Gültigkeitsintervalle, getrennte Verkündungs- und Importdaten, amtliche Fundstellen, Herkunft, Prüfsummen, Hierarchie, Umnummerierung, Aufhebung, Vollständigkeitshinweise und den Schutz veröffentlichter Fassungen. Dazu kommen die globale Lesbarkeit, die gesperrten direkten Schreibpfade und das Superadmin-Schreibgate.",
+    "Prüft das mandantenunabhängige Modell für öffentliche Rechtsvorschriften: dauerhafte Rechtsakt- und Normidentitäten, historische, gegenwärtige und zukünftige Fassungen, halboffene Gültigkeitsintervalle, getrennte Verkündungs- und Importdaten, amtliche Fundstellen, Herkunft, Prüfsummen, Hierarchie, Umnummerierung, Aufhebung, Vollständigkeitshinweise und den Schutz veröffentlichter Fassungen. Dazu kommen nachträgliche Stammdaten- und Normtextkorrekturen mit Revisionsschutz, unveröffentlichte Korrekturfassungen veröffentlichter Fassungen, die globale Lesbarkeit, die gesperrten direkten Schreibpfade und das Superadmin-Schreibgate.",
   touches: [
     "legal_acts",
     "legal_act_versions",
@@ -46,6 +46,8 @@ export const legalCorpusScenario: TestScenario = {
     "Reguläre Mandantennutzer werden am Schreiben über die RPC gehindert; Superadmins bestehen das Schreibgate",
     "Die vier Tabellen sind für angemeldete Personen global lesbar und enthalten keine tenant_id",
     "Der Importselbsttest prüft Dry Run ohne Schreibzugriff, transaktionale Übernahme und Idempotenz",
+    "Stammdaten, unveröffentlichte Fassungen und Normtexte lassen sich mit Revisionsschutz berichtigen; eine Änderung setzt die Prüfung zurück",
+    "Veröffentlichte Fassungen bleiben unveränderlich; eine Korrekturfassung wird als neuer, unveröffentlichter Entwurf kopiert und kann dort bearbeitet werden",
     "Der Adapter-Selbsttest prüft Textimport, Sperrung nicht freigegebener Quellen und die Bestätigungspflicht ohne Netzzugriff",
     "Ein abweichender Text im selben Gültigkeitszeitraum wird als Konflikt abgewiesen und nicht überschrieben",
     "Technische Korrekturen ändern nur unveröffentlichte Importfassungen; veröffentlichte Fassungen bleiben gesperrt",
@@ -58,7 +60,8 @@ export const legalCorpusScenario: TestScenario = {
     "Das Szenario liest nur den aktuellen Bestand und legt keine Rechtsakte an, damit ein Selbsttestlauf den öffentlichen Datenbestand nicht verändert.",
     "Der Adapter-Selbsttest nutzt ausschließlich synthetischen Text und einen lokalen Test-RPC; er ruft keine externe Quelle ab und schreibt nichts.",
     "Der Importselbsttest läuft nur für Superadmins; für normale Büromitglieder wird er im Rollback-Selbsttest als nicht ausgeführt ausgewiesen.",
-    "Gleichzeitige Schreibvorgänge werden nicht geprüft; die Datenbankregeln und der Importpfad laufen im PGlite-Test und im Server-Selbsttest.",
+    "Gleichzeitige Schreibvorgänge werden nicht geprüft; Revisionskonflikte werden über eine veraltete Revision simuliert, nicht durch zwei parallele Sitzungen.",
+    "Die Bearbeitungsoberfläche wird statisch und über die RPC-Verträge geprüft; ein Browser-Klicktest ist in dieser Umgebung nicht verfügbar.",
   ],
   writes: [
     {
@@ -145,6 +148,48 @@ export const legalCorpusScenario: TestScenario = {
           message: ok
             ? "Rechtsakt-, Norm- und Fassungsidentitäten, Intervalle, Hierarchie, Umnummerierung, Aufhebung, Vollständigkeit und Veröffentlichungsschutz sind geprüft; die Daten wurden zurückgerollt."
             : result?.message ?? `Server-Selbsttest nicht bestanden: ${failed.join(", ") || "kein Ergebnis"}`,
+          details: {
+            mode: result?.mode ?? null,
+            failed,
+            unverified: result?.unverified ?? [],
+            checks,
+          },
+        };
+      },
+    },
+    {
+      id: "edit-selftest",
+      label: "Stammdaten, Normtexte und Korrekturfassungen",
+      kind: "db",
+      critical: true,
+      run: async () => {
+        const call = (supabase.rpc as unknown as RpcCall).bind(supabase);
+        const response = await call("legal_corpus_edit_selftest");
+        if (response.error) {
+          return {
+            ok: false,
+            message: response.error.message ?? response.error.code ?? "Bearbeitungs-Selbsttest nicht ausführbar",
+          };
+        }
+        const result = response.data && typeof response.data === "object" && !Array.isArray(response.data)
+          ? response.data as {
+              ok?: boolean;
+              skipped?: string;
+              message?: string;
+              mode?: string;
+              checks?: Record<string, boolean>;
+              unverified?: string[];
+            }
+          : null;
+        const checks = result?.checks ?? {};
+        const failed = Object.entries(checks).filter(([, value]) => value !== true).map(([key]) => key);
+        const ok = result?.ok === true && failed.length === 0;
+        return {
+          ok,
+          skipped: result?.skipped,
+          message: ok
+            ? result?.skipped ?? "Stammdaten- und Normtextkorrekturen, Revisionsschutz sowie die unveröffentlichte Korrekturfassung sind geprüft; die Daten wurden zurückgerollt."
+            : result?.message ?? `Bearbeitungs-Selbsttest nicht bestanden: ${failed.join(", ") || "kein Ergebnis"}`,
           details: {
             mode: result?.mode ?? null,
             failed,

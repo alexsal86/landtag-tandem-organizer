@@ -4,8 +4,9 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { PGlite } from '../tests/database/node_modules/@electric-sql/pglite/dist/index.js';
+import { pgcrypto } from '../tests/database/node_modules/@electric-sql/pglite/dist/contrib/pgcrypto.js';
 
-const db = new PGlite();
+const db = new PGlite({ extensions: { pgcrypto } });
 const editor = '11111111-1111-4111-8111-111111111111';
 const reader = '22222222-2222-4222-8222-222222222222';
 
@@ -44,9 +45,11 @@ try {
       AS $$ BEGIN NEW.updated_at = now(); RETURN NEW; END $$;
   `);
 
+  await db.exec('CREATE EXTENSION pgcrypto;');
   await db.exec(await readFile(new URL('../supabase/migrations/20261202810000_legal_corpus.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261202830000_legal_import.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261202820000_legal_corpus_selftest.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261202910000_legal_editing.sql', import.meta.url), 'utf8'));
 
   const requiredColumns = {
     legal_acts: ['id', 'jurisdiction', 'canonical_key', 'title', 'short_title', 'created_at', 'updated_at'],

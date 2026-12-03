@@ -93,8 +93,15 @@ Fassungen mit:
 
 Die administrative Vorschau nutzt `legal_act_version_read` und ergänzt nur
 Prüf-/Veröffentlichungsdaten. Sie zeigt den vollständigen Gesetzeswortlaut als
-Text, niemals als unbereinigtes HTML. Veröffentlichte Fassungen sind durch
-Trigger unveränderlich; die Oberfläche bietet dafür keine Änderungsaktion an.
+Text, niemals als unbereinigtes HTML. Stammdaten der Akte lassen sich über
+`legal_corpus_admin_act_update` berichtigen; kanonischer Schlüssel und
+Zuständigkeit bleiben unveränderlich. Unveröffentlichte Fassungen und ihre
+Normtexte sind über `legal_corpus_admin_version_edit` bearbeitbar. Jede
+Änderung setzt die fachliche Prüfung zurück. Veröffentlichte Fassungen sind
+durch Trigger unveränderlich; für sie legt `legal_corpus_admin_correction_create`
+eine neue, unveröffentlichte Korrekturfassung mit Begründung an. Die
+Ausgangsfassung bleibt dabei unverändert und die Korrektur muss erneut geprüft
+und veröffentlicht werden.
 
 ### Import-Assistent
 
@@ -127,6 +134,9 @@ Idempotenzschlüssel dient die Dokumentprüfsumme: Eine identische Wiederholung
 wird erkannt und legt keine Duplikate an. Die Fassung bleibt unveröffentlicht.
 Für eine technische Korrektur einer noch unveröffentlichten Importfassung sind
 Art und Begründung anzugeben; veröffentlichte Fassungen lehnt die Datenbank ab.
+Nachträgliche Wortlautkorrekturen an einer veröffentlichten Fassung laufen über
+eine Korrekturfassung in der Akten- bzw. Fassungsansicht, nicht über einen
+erneuten Import derselben Fassung.
 
 **Schritt 5 – Fachliche Prüfung und Veröffentlichung.** Die importierte Fassung
 wird vollständig mit Herkunft, Fundstelle, Gültigkeitszeitraum,

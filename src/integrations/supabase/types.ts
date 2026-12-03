@@ -24450,6 +24450,41 @@ export type Database = {
         Args: { p_act: string }
         Returns: Json
       }
+      legal_corpus_admin_act_update: {
+        Args: {
+          p_act: string
+          p_revision: number
+          p_title: string
+          p_short_title: string
+          p_official_abbreviation?: string | null
+          p_gliederungsnummer?: string | null
+          p_official_reference?: string | null
+          p_source_url?: string | null
+          p_description?: string
+        }
+        Returns: Json
+      }
+      legal_corpus_admin_correction_create: {
+        Args: { p_source_version: string; p_version_label: string; p_reason: string }
+        Returns: Json
+      }
+      legal_corpus_admin_version_edit: {
+        Args: {
+          p_version: string
+          p_revision: number
+          p_version_label: string
+          p_status: string
+          p_completeness: string
+          p_valid_from: string
+          p_valid_to?: string | null
+          p_promulgated_on?: string | null
+          p_official_reference?: string | null
+          p_source_url?: string | null
+          p_notes?: string | null
+          p_items?: Json
+        }
+        Returns: Json
+      }
       legal_corpus_admin_acts: {
         Args: { p_query?: string; p_limit?: number; p_offset?: number }
         Returns: Json
@@ -24487,6 +24522,7 @@ export type Database = {
         Returns: Json
       }
       legal_corpus_can_write: { Args: Record<PropertyKey, never>; Returns: boolean }
+      legal_corpus_edit_selftest: { Args: Record<PropertyKey, never>; Returns: Json }
       legal_corpus_import: {
         Args: {
           p_payload: Json

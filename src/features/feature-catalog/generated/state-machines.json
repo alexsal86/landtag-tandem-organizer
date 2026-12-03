@@ -5,7 +5,7 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/legacy/migrations",
-    "migrationCount": 1212,
+    "migrationCount": 1213,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
@@ -3871,22 +3871,38 @@
       "enumType": null,
       "states": [
         {
+          "value": "draft",
+          "sources": [
+            "param:supabase/migrations/20261202910000_legal_editing.sql"
+          ]
+        },
+        {
           "value": "future",
           "sources": [
-            "insert:supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+            "insert:supabase/migrations/20261202820000_legal_corpus_selftest.sql",
+            "param:supabase/migrations/20261202910000_legal_editing.sql"
           ]
         },
         {
           "value": "in_force",
           "sources": [
             "default:supabase/migrations/20261202810000_legal_corpus.sql",
-            "insert:supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+            "insert:supabase/migrations/20261202820000_legal_corpus_selftest.sql",
+            "insert:supabase/migrations/20261202910000_legal_editing.sql",
+            "param:supabase/migrations/20261202910000_legal_editing.sql"
           ]
         },
         {
           "value": "repealed",
           "sources": [
-            "insert:supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+            "insert:supabase/migrations/20261202820000_legal_corpus_selftest.sql",
+            "param:supabase/migrations/20261202910000_legal_editing.sql"
+          ]
+        },
+        {
+          "value": "unknown",
+          "sources": [
+            "param:supabase/migrations/20261202910000_legal_editing.sql"
           ]
         }
       ],
@@ -3896,6 +3912,16 @@
         "repealed"
       ],
       "transitions": [
+        {
+          "from": null,
+          "to": "draft",
+          "kind": "parametric",
+          "param": "p_status",
+          "sources": [
+            "supabase/migrations/20261202910000_legal_editing.sql"
+          ],
+          "guards": []
+        },
         {
           "from": null,
           "to": "future",
@@ -3908,12 +3934,33 @@
         },
         {
           "from": null,
+          "to": "future",
+          "kind": "parametric",
+          "param": "p_status",
+          "sources": [
+            "supabase/migrations/20261202910000_legal_editing.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
           "to": "in_force",
           "kind": "initial",
           "param": null,
           "sources": [
             "supabase/migrations/20261202810000_legal_corpus.sql",
-            "supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+            "supabase/migrations/20261202820000_legal_corpus_selftest.sql",
+            "supabase/migrations/20261202910000_legal_editing.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "in_force",
+          "kind": "parametric",
+          "param": "p_status",
+          "sources": [
+            "supabase/migrations/20261202910000_legal_editing.sql"
           ],
           "guards": []
         },
@@ -3926,6 +3973,26 @@
             "supabase/migrations/20261202820000_legal_corpus_selftest.sql"
           ],
           "guards": []
+        },
+        {
+          "from": null,
+          "to": "repealed",
+          "kind": "parametric",
+          "param": "p_status",
+          "sources": [
+            "supabase/migrations/20261202910000_legal_editing.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "unknown",
+          "kind": "parametric",
+          "param": "p_status",
+          "sources": [
+            "supabase/migrations/20261202910000_legal_editing.sql"
+          ],
+          "guards": []
         }
       ],
       "guards": [],
@@ -3936,12 +4003,26 @@
       ],
       "findings": [
         {
+          "kind": "parametrisch",
+          "severity": "info",
+          "states": [
+            "draft",
+            "future",
+            "in_force",
+            "repealed",
+            "unknown"
+          ],
+          "message": "Zielwerte stammen aus Funktionsparametern (p_status); der Ausgangszustand ist im SQL nicht benannt."
+        },
+        {
           "kind": "sackgasse",
           "severity": "info",
           "states": [
+            "draft",
             "future",
             "in_force",
-            "repealed"
+            "repealed",
+            "unknown"
           ],
           "message": "Zustände mit Eingang, aber ohne belegten ausgehenden Übergang (möglicher Endzustand)."
         }
@@ -3969,6 +4050,8 @@
           "value": "unverified",
           "sources": [
             "default:supabase/migrations/20261202810000_legal_corpus.sql",
+            "insert:supabase/migrations/20261202910000_legal_editing.sql",
+            "write:supabase/migrations/20261202910000_legal_editing.sql",
             "param:supabase/migrations/20261202880000_legal_admin.sql"
           ]
         },
@@ -4011,7 +4094,8 @@
           "kind": "initial",
           "param": null,
           "sources": [
-            "supabase/migrations/20261202810000_legal_corpus.sql"
+            "supabase/migrations/20261202810000_legal_corpus.sql",
+            "supabase/migrations/20261202910000_legal_editing.sql"
           ],
           "guards": []
         },
@@ -4022,6 +4106,16 @@
           "param": "p_status",
           "sources": [
             "supabase/migrations/20261202880000_legal_admin.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "unverified",
+          "kind": "write",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261202910000_legal_editing.sql"
           ],
           "guards": []
         },
@@ -4050,7 +4144,8 @@
       "reconciliation": null,
       "limitations": [
         "Keine Enum- oder CHECK-Beschränkung belegt; die Zustandswerte stammen nur aus Schreibvorgängen und Triggern.",
-        "Kein Trigger im Migrationsbestand gefunden; Übergänge sind nicht durch Trigger abgesichert."
+        "Kein Trigger im Migrationsbestand gefunden; Übergänge sind nicht durch Trigger abgesichert.",
+        "Übergänge ohne belegten Ausgangszustand sind mit \"from\": null gekennzeichnet."
       ],
       "findings": [
         {
@@ -4074,6 +4169,14 @@
             "verified"
           ],
           "message": "Zustände mit Eingang, aber ohne belegten ausgehenden Übergang (möglicher Endzustand)."
+        },
+        {
+          "kind": "unbelegter-start",
+          "severity": "info",
+          "states": [
+            "unverified"
+          ],
+          "message": "Schreibvorgänge ohne belegten Ausgangszustand; die Kante bleibt gerichtet, aber ohne Quelle."
         }
       ]
     },
@@ -4174,7 +4277,8 @@
           "value": "in_force",
           "sources": [
             "default:supabase/migrations/20261202810000_legal_corpus.sql",
-            "insert:supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+            "insert:supabase/migrations/20261202820000_legal_corpus_selftest.sql",
+            "insert:supabase/migrations/20261202910000_legal_editing.sql"
           ]
         },
         {
@@ -4207,7 +4311,8 @@
           "param": null,
           "sources": [
             "supabase/migrations/20261202810000_legal_corpus.sql",
-            "supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+            "supabase/migrations/20261202820000_legal_corpus_selftest.sql",
+            "supabase/migrations/20261202910000_legal_editing.sql"
           ],
           "guards": []
         },
@@ -4250,7 +4355,9 @@
         {
           "value": "unverified",
           "sources": [
-            "default:supabase/migrations/20261202810000_legal_corpus.sql"
+            "default:supabase/migrations/20261202810000_legal_corpus.sql",
+            "insert:supabase/migrations/20261202910000_legal_editing.sql",
+            "write:supabase/migrations/20261202910000_legal_editing.sql"
           ]
         },
         {
@@ -4271,7 +4378,18 @@
           "kind": "initial",
           "param": null,
           "sources": [
-            "supabase/migrations/20261202810000_legal_corpus.sql"
+            "supabase/migrations/20261202810000_legal_corpus.sql",
+            "supabase/migrations/20261202910000_legal_editing.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "unverified",
+          "kind": "write",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261202910000_legal_editing.sql"
           ],
           "guards": []
         },
@@ -4290,7 +4408,8 @@
       "reconciliation": null,
       "limitations": [
         "Keine Enum- oder CHECK-Beschränkung belegt; die Zustandswerte stammen nur aus Schreibvorgängen und Triggern.",
-        "Kein Trigger im Migrationsbestand gefunden; Übergänge sind nicht durch Trigger abgesichert."
+        "Kein Trigger im Migrationsbestand gefunden; Übergänge sind nicht durch Trigger abgesichert.",
+        "Übergänge ohne belegten Ausgangszustand sind mit \"from\": null gekennzeichnet."
       ],
       "findings": [
         {
@@ -4301,6 +4420,14 @@
             "verified"
           ],
           "message": "Zustände mit Eingang, aber ohne belegten ausgehenden Übergang (möglicher Endzustand)."
+        },
+        {
+          "kind": "unbelegter-start",
+          "severity": "info",
+          "states": [
+            "unverified"
+          ],
+          "message": "Schreibvorgänge ohne belegten Ausgangszustand; die Kante bleibt gerichtet, aber ohne Quelle."
         }
       ]
     },

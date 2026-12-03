@@ -4,8 +4,9 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { PGlite } from '../tests/database/node_modules/@electric-sql/pglite/dist/index.js';
+import { pgcrypto } from '../tests/database/node_modules/@electric-sql/pglite/dist/contrib/pgcrypto.js';
 
-const db = new PGlite();
+const db = new PGlite({ extensions: { pgcrypto } });
 const superadmin = '11111111-1111-4111-8111-111111111111';
 const regular = '22222222-2222-4222-8222-222222222222';
 
@@ -50,12 +51,14 @@ try {
     );
     INSERT INTO public.profiles (user_id, display_name) VALUES ('${superadmin}', 'Test-Admin');
   `);
+  await db.exec('CREATE EXTENSION pgcrypto;');
 
   for (const file of [
     '20261202810000_legal_corpus.sql',
     '20261202830000_legal_import.sql',
     '20261202870000_legal_universal_import.sql',
     '20261202880000_legal_admin.sql',
+    '20261202910000_legal_editing.sql',
   ]) {
     await db.exec(await readFile(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8'));
   }
@@ -251,6 +254,96 @@ try {
     '22023',
     'Veröffentlichte Fassung darf nicht nachträglich geprüft/geändert werden',
   );
+  await rejectsWith(
+    read(
+      'SELECT public.legal_corpus_admin_version_edit($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb)',
+      [versionId, afterVerify.version.revision, 'Unzulässig', 'in_force', 'complete', '2026-01-01', null, null, null, null, null, '[]'],
+    ),
+    '22023',
+    'Veröffentlichte Fassung darf nicht über die Bearbeitungs-RPC geändert werden',
+  );
+
+  const actBeforeEdit = (await read('SELECT revision FROM public.legal_acts WHERE id=$1', [actId]))[0];
+  const correctedAct = (await read(
+    'SELECT * FROM public.legal_corpus_admin_act_update($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+    [
+      actId,
+      actBeforeEdit.revision,
+      'Synthetisches Verwaltungsgesetz (berichtigt)',
+      payload.act.short_title,
+      payload.act.official_abbreviation,
+      payload.act.gliederungsnummer,
+      payload.act.official_reference,
+      payload.act.source_url,
+      'Stammdaten nachträglich berichtigt.',
+    ],
+  ))[0];
+  assert.equal(correctedAct.title, 'Synthetisches Verwaltungsgesetz (berichtigt)');
+  assert.equal(correctedAct.revision, actBeforeEdit.revision + 1);
+  assert.equal(correctedAct.canonical_key, payload.act.canonical_key);
+  await rejectsWith(
+    read(
+      'SELECT public.legal_corpus_admin_act_update($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+      [actId, actBeforeEdit.revision, 'Veraltet', payload.act.short_title, null, null, null, null, ''],
+    ),
+    'PT409',
+    'Veraltete Aktenrevision wird abgewiesen',
+  );
+
+  const correction = (await read(
+    'SELECT public.legal_corpus_admin_correction_create($1,$2,$3) AS result',
+    [versionId, 'Synthetische Gesamtausgabe – Korrektur', 'Tippfehler im synthetischen Text.'],
+  ))[0].result;
+  assert.equal(correction.is_published, false);
+  assert.equal(correction.change_kind, 'technical_correction');
+  assert.equal(correction.correction_reason, 'Tippfehler im synthetischen Text.');
+  assert.equal(correction.version_kind, 'consolidated');
+  const correctionDocument = (await read('SELECT public.legal_corpus_admin_version($1) AS result', [correction.id]))[0].result;
+  assert.ok(correctionDocument.provisions.length > 0, 'Korrekturfassung kopiert die Normen');
+  assert.equal(correctionDocument.provisions[0].change_type, 'corrected');
+  assert.equal(correctionDocument.provisions[0].verification_status, 'unverified');
+
+  const correctionProvision = correctionDocument.provisions[0];
+  const editedCorrection = (await read(
+    'SELECT public.legal_corpus_admin_version_edit($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb) AS result',
+    [
+      correction.id,
+      correction.revision,
+      correction.version_label,
+      correction.status,
+      correction.completeness,
+      correction.valid_from,
+      correction.valid_to,
+      correction.promulgated_on,
+      correction.official_reference,
+      correction.source_url,
+      'Korrektur geprüft.',
+      JSON.stringify([
+        {
+          id: correctionProvision.id,
+          label: correctionProvision.label,
+          heading: correctionProvision.heading,
+          text_content: 'Berichtigter synthetischer Wortlaut.',
+        },
+      ]),
+    ],
+  ))[0].result;
+  assert.equal(editedCorrection.version_label, correction.version_label);
+  const editedCorrectionDocument = (await read('SELECT public.legal_corpus_admin_version($1) AS result', [correction.id]))[0].result;
+  assert.equal(editedCorrectionDocument.provisions[0].text_content, 'Berichtigter synthetischer Wortlaut.');
+  assert.notEqual(editedCorrectionDocument.provisions[0].content_hash, correctionProvision.content_hash);
+  assert.equal(editedCorrectionDocument.version.verification_status, 'unverified');
+  assert.equal(
+    (await read('SELECT content_hash FROM public.legal_act_versions WHERE id=$1', [versionId]))[0].content_hash,
+    'a'.repeat(64),
+    'Die veröffentlichte Ausgangsfassung bleibt unverändert',
+  );
+
+  const editSelftest = (await read('SELECT public.legal_corpus_edit_selftest() AS result'))[0].result;
+  assert.equal(editSelftest.ok, true, `Bearbeitungs-Selbsttest: ${JSON.stringify(editSelftest.checks)}`);
+  assert.equal(editSelftest.mode, 'rollback');
+  assert.equal(editSelftest.checks.published_version_immutable, true);
+  assert.equal(editSelftest.checks.correction_editable, true);
 
   await actor(regular);
   await rejectsWith(read('SELECT public.legal_corpus_admin_overview()'), '42501', 'Regulärer Nutzer sieht keine Kennzahlen');
@@ -261,6 +354,25 @@ try {
   await rejectsWith(read('SELECT public.legal_corpus_admin_imports()'), '42501', 'Regulärer Nutzer sieht keine Importhistorie');
   await rejectsWith(read('SELECT public.legal_corpus_admin_sources()'), '42501', 'Regulärer Nutzer sieht keine Verwaltungs-Datenquellen');
   await rejectsWith(read("SELECT public.legal_corpus_admin_verify($1,'verified',NULL)", [versionId]), '42501', 'Regulärer Nutzer darf nicht prüfen');
+  await rejectsWith(
+    read('SELECT public.legal_corpus_admin_act_update($1,1,$2,$3,NULL,NULL,NULL,NULL,$4)', [actId, 'Titel', 'Kurz', '']),
+    '42501',
+    'Regulärer Nutzer darf Stammdaten nicht ändern',
+  );
+  await rejectsWith(
+    read('SELECT public.legal_corpus_admin_version_edit($1,1,$2,$3,$4,$5)', [versionId, 'Fassung', 'in_force', 'complete', '2026-01-01']),
+    '42501',
+    'Regulärer Nutzer darf Fassungen nicht ändern',
+  );
+  await rejectsWith(
+    read('SELECT public.legal_corpus_admin_correction_create($1,$2,$3)', [versionId, 'Korrektur', 'Test']),
+    '42501',
+    'Regulärer Nutzer darf keine Korrekturfassung anlegen',
+  );
+  const regularEditSelftest = (await read('SELECT public.legal_corpus_edit_selftest() AS result'))[0].result;
+  assert.equal(regularEditSelftest.ok, false, 'Ein übersprungener Selbsttest ist kein bestandener Lauf');
+  assert.match(regularEditSelftest.skipped, /Kein Superadmin/);
+  assert.equal(regularEditSelftest.checks.edit_gate_enforced, true);
 
   await actor(null, 'anon');
   await rejectsWith(read('SELECT public.legal_corpus_admin_overview()'), '42501', 'Anon sieht keine Kennzahlen');
@@ -273,7 +385,7 @@ try {
   );
 
   console.log(
-    'Legal admin passed: Kennzahlen, Aktenliste/Suche/Paginierung, Akte, Fassungsvorschau, Identitätsabgleich, Importhistorie, Prüfung, getrennte Veröffentlichung, Schutz veröffentlichter Fassungen und Zugriffsschutz.',
+    'Legal admin passed: Kennzahlen, Aktenliste/Suche/Paginierung, Akte, Fassungsvorschau, Identitätsabgleich, Importhistorie, Prüfung, getrennte Veröffentlichung, Stammdaten- und Normtextkorrektur, Korrekturfassung, Schutz veröffentlichter Fassungen und Zugriffsschutz.',
   );
 } catch (error) {
   console.error(error.message, error.code ?? '', error.query ?? '', error.stack);

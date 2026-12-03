@@ -126,6 +126,7 @@ export type AdminActDetail = {
   external_identifiers: Array<{ scheme: string; value: string; url?: string }>;
   created_at: string;
   updated_at: string;
+  revision: number;
   versions: AdminVersion[];
 };
 
@@ -160,6 +161,46 @@ export type AdminProvision = {
   paragraphs: AdminProvisionParagraph[] | null;
   canonical_key: string;
   provision_type: string;
+};
+
+export type AdminActUpdateInput = {
+  actId: string;
+  revision: number;
+  title: string;
+  shortTitle: string;
+  officialAbbreviation: string;
+  gliederungsnummer: string;
+  officialReference: string;
+  sourceUrl: string;
+  description: string;
+};
+
+export type AdminProvisionEditItem = {
+  id: string;
+  label: string;
+  heading: string;
+  textContent: string;
+};
+
+export type AdminVersionEditInput = {
+  versionId: string;
+  revision: number;
+  versionLabel: string;
+  status: string;
+  completeness: string;
+  validFrom: string;
+  validTo: string;
+  promulgatedOn: string;
+  officialReference: string;
+  sourceUrl: string;
+  notes: string;
+  provisions: AdminProvisionEditItem[];
+};
+
+export type AdminCorrectionInput = {
+  sourceVersionId: string;
+  versionLabel: string;
+  reason: string;
 };
 
 export type AdminActHeader = {

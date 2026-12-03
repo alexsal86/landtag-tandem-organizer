@@ -2914,7 +2914,7 @@
         {
           "scenario": "legal-corpus",
           "title": "Zentraler Rechtsbestand",
-          "description": "Prüft das mandantenunabhängige Modell für öffentliche Rechtsvorschriften: dauerhafte Rechtsakt- und Normidentitäten, historische, gegenwärtige und zukünftige Fassungen, halboffene Gültigkeitsintervalle, getrennte Verkündungs- und Importdaten, amtliche Fundstellen, Herkunft, Prüfsummen, Hierarchie, Umnummerierung, Aufhebung, Vollständigkeitshinweise und den Schutz veröffentlichter Fassungen. Dazu kommen die globale Lesbarkeit, die gesperrten direkten Schreibpfade und das Superadmin-Schreibgate.",
+          "description": "Prüft das mandantenunabhängige Modell für öffentliche Rechtsvorschriften: dauerhafte Rechtsakt- und Normidentitäten, historische, gegenwärtige und zukünftige Fassungen, halboffene Gültigkeitsintervalle, getrennte Verkündungs- und Importdaten, amtliche Fundstellen, Herkunft, Prüfsummen, Hierarchie, Umnummerierung, Aufhebung, Vollständigkeitshinweise und den Schutz veröffentlichter Fassungen. Dazu kommen nachträgliche Stammdaten- und Normtextkorrekturen mit Revisionsschutz, unveröffentlichte Korrekturfassungen veröffentlichter Fassungen, die globale Lesbarkeit, die gesperrten direkten Schreibpfade und das Superadmin-Schreibgate.",
           "checks": [
             "Der Server-Selbsttest legt Rechtsakt, Fassungen, Normidentitäten und Normfassungen mit Sitzungsidentität an und rollt sie zurück",
             "Verkündungsdatum, Inkrafttreten, Außerkrafttreten und Importdatum sind getrennte Felder; die Gültigkeit ist [valid_from, valid_to)",
@@ -2928,6 +2928,8 @@
             "Reguläre Mandantennutzer werden am Schreiben über die RPC gehindert; Superadmins bestehen das Schreibgate",
             "Die vier Tabellen sind für angemeldete Personen global lesbar und enthalten keine tenant_id",
             "Der Importselbsttest prüft Dry Run ohne Schreibzugriff, transaktionale Übernahme und Idempotenz",
+            "Stammdaten, unveröffentlichte Fassungen und Normtexte lassen sich mit Revisionsschutz berichtigen; eine Änderung setzt die Prüfung zurück",
+            "Veröffentlichte Fassungen bleiben unveränderlich; eine Korrekturfassung wird als neuer, unveröffentlichter Entwurf kopiert und kann dort bearbeitet werden",
             "Der Adapter-Selbsttest prüft Textimport, Sperrung nicht freigegebener Quellen und die Bestätigungspflicht ohne Netzzugriff",
             "Ein abweichender Text im selben Gültigkeitszeitraum wird als Konflikt abgewiesen und nicht überschrieben",
             "Technische Korrekturen ändern nur unveröffentlichte Importfassungen; veröffentlichte Fassungen bleiben gesperrt",
@@ -2954,6 +2956,10 @@
             {
               "id": "server-selftest",
               "label": "Identitäten, Intervalle, Hierarchie und Veröffentlichungsschutz"
+            },
+            {
+              "id": "edit-selftest",
+              "label": "Stammdaten, Normtexte und Korrekturfassungen"
             },
             {
               "id": "global-read",
