@@ -534,6 +534,7 @@ Bearbeitet Kopfdaten (Titel, Beschreibung, Antwortfrist, Sichtbarkeit) und die T
 **Nachweise im Quellcode**
 
 - supabase/migrations/20261202090000_decision_edit_transaction.sql
+- supabase/migrations/20261202930000_decision_edit_selftest_voter_removal.sql
 - src/components/task-decisions/DecisionEditDialog.tsx
 - src/components/my-work/decisions/hooks/useDecisionActions.ts
 - docs/decision-edit-transaction.md

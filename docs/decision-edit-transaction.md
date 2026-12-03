@@ -64,4 +64,9 @@ Reihenfolge dokumentiert `docs/decision-lock-ordering.md`.
   Stimme (`votes_preserved = 1`),
 - ein Fehler nach dem `DELETE` (letzte Teilnehmerin) rollt die Zeile zurück.
 
+Der Entfernversuch läuft auf einer öffentlichen Entscheidung: Bei
+`visible_to_all = false` greift zuerst die Pflicht „mindestens eine Person oder
+öffentlich“ (22023), und die Wählersperre käme nie zum Zug. Der Prüfpunkt
+verlangt deshalb ausdrücklich SQLSTATE 23503 mit der Meldung zur Wählersperre.
+
 Alle Testdaten werden anschließend gelöscht.
