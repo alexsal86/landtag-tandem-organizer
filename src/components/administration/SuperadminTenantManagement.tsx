@@ -34,6 +34,7 @@ import {
   type UserWithTenants,
 } from "./superadminTenant/constants";
 import { useSuperadminTenantData } from "./superadminTenant/useSuperadminTenantData";
+import { SuperadminFraktionManagement } from "./superadminTenant/SuperadminFraktionManagement";
 import { notify } from "@/lib/notify";
 
 export function SuperadminTenantManagement(): React.JSX.Element {
@@ -463,6 +464,7 @@ export function SuperadminTenantManagement(): React.JSX.Element {
         <Tabs defaultValue="tenants" className="space-y-4">
           <TabsList>
             <TabsTrigger value="tenants">Tenants</TabsTrigger>
+            <TabsTrigger value="fraktion">Fraktion</TabsTrigger>
             <TabsTrigger value="users">Benutzer</TabsTrigger>
             <TabsTrigger value="create-user">Neuer Benutzer</TabsTrigger>
             <TabsTrigger value="matrix-legacy">Matrix-Altbestand</TabsTrigger>
@@ -724,6 +726,15 @@ export function SuperadminTenantManagement(): React.JSX.Element {
           </TabsContent>
 
           {/* TAB: Matrix-Altbestand */}
+          <TabsContent value="fraktion">
+            <SuperadminFraktionManagement
+              tenants={tenants}
+              allUsers={allUsers}
+              onChanged={() => { loadTenants(); loadAllUsers(); }}
+              onCreateFraktion={() => setWizardOpen(true)}
+            />
+          </TabsContent>
+
           <TabsContent value="matrix-legacy">
             <LegacyMatrixRevocationCard />
           </TabsContent>
