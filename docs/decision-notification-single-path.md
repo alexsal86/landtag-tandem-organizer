@@ -50,3 +50,10 @@ mit einer zweiten aktiven Person an und prüft:
 
 Alle Testdaten (Meldungen, Outbox-Zeilen, Einstellung, Entscheidung) werden
 anschließend gelöscht.
+
+Der Selbsttest sucht beide Meldungstypen ausschließlich im eigenen, aktiven
+Bestand (`tenant_id` und `is_active`). Fehlen sie, meldet er ausdrücklich
+`skipped`, statt eine fremde oder inaktive Typzeile zu verwenden. Die Migration
+`20261202920000_decision_lifecycle_notification_types_repair.sql` stellt die vier
+Lebenszyklus-Typen für alle Büros wieder her und aktiviert sie; ohne den Typ im
+eigenen Büro legt `create_notification` bewusst keine Meldung an.
