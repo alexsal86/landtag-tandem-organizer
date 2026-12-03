@@ -83,6 +83,112 @@ interface LawTextReaderProps {
   knowledgeEnabled?: boolean;
 }
 
+function treeContainsKey(node: LawTextTreeNode, key: string): boolean {
+  return (
+    node.provision.canonical_key === key ||
+    node.children.some((child) => treeContainsKey(child, key))
+  );
+}
+
+function TocItem({
+  node,
+  lawId,
+  versionId,
+  selectedKey,
+  depth,
+  counts,
+  onNavigate,
+}: {
+  node: LawTextTreeNode;
+  lawId: string;
+  versionId: string;
+  selectedKey: string | null;
+  depth: number;
+  counts: ReadonlyMap<string, LawProvisionKnowledgeCount>;
+  onNavigate: () => void;
+}) {
+  const provision = node.provision;
+  const hasChildren = node.children.length > 0;
+  const [expanded, setExpanded] = useState(
+    depth === 0 || Boolean(selectedKey && treeContainsKey(node, selectedKey)),
+  );
+  const selected = provision.canonical_key === selectedKey;
+  const count = counts.get(provision.provision_id);
+  const countLabel = lawProvisionKnowledgeCountLabel(count);
+  const title = provision.heading
+    ? `${provision.label} ${provision.heading}`
+    : provision.label;
+
+  useEffect(() => {
+    if (selectedKey && treeContainsKey(node, selectedKey)) {
+      setExpanded(true);
+    }
+  }, [node, selectedKey]);
+
+  return (
+    <li className={styles.tocItem}>
+      <div className={styles.tocNodeRow}>
+        {hasChildren ? (
+          <button
+            type="button"
+            className={styles.tocExpand}
+            aria-expanded={expanded}
+            aria-label={`${title} ${expanded ? "einklappen" : "ausklappen"}`}
+            onClick={() => setExpanded((open) => !open)}
+          >
+            {expanded ? (
+              <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" />
+            ) : (
+              <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" />
+            )}
+          </button>
+        ) : (
+          <span className={styles.tocExpandPlaceholder} aria-hidden="true" />
+        )}
+        <Link
+          className={`${styles.tocLink} ${selected ? styles.tocLinkSelected : ""}`}
+          to={lawTextPath(lawId, {
+            versionId,
+            normKey: provision.canonical_key,
+          })}
+          aria-current={selected ? "page" : undefined}
+          onClick={onNavigate}
+        >
+          <span className={styles.tocLabel}>{provision.label}</span>
+          {provision.heading && (
+            <span className={styles.tocHeading}>{provision.heading}</span>
+          )}
+          {countLabel && (
+            <span className={styles.tocCounts} aria-label={countLabel}>
+              {count && count.visible_count > 0 && (
+                <span className={styles.tocCount}>
+                  {count.visible_count} Wissen
+                </span>
+              )}
+              {count && count.open_count > 0 && (
+                <span className={`${styles.tocCount} ${styles.tocCountOpen}`}>
+                  {count.open_count} offen
+                </span>
+              )}
+            </span>
+          )}
+        </Link>
+      </div>
+      {hasChildren && expanded && (
+        <TocItems
+          nodes={node.children}
+          lawId={lawId}
+          versionId={versionId}
+          selectedKey={selectedKey}
+          depth={depth + 1}
+          counts={counts}
+          onNavigate={onNavigate}
+        />
+      )}
+    </li>
+  );
+}
+
 function TocItems({
   nodes,
   lawId,
@@ -102,55 +208,18 @@ function TocItems({
 }) {
   return (
     <ul className={styles.tocList} data-depth={depth}>
-      {nodes.map((node) => {
-        const provision = node.provision;
-        const selected = provision.canonical_key === selectedKey;
-        const count = counts.get(provision.provision_id);
-        const countLabel = lawProvisionKnowledgeCountLabel(count);
-        return (
-          <li key={provision.provision_id} className={styles.tocItem}>
-            <Link
-              className={`${styles.tocLink} ${selected ? styles.tocLinkSelected : ""}`}
-              to={lawTextPath(lawId, {
-                versionId,
-                normKey: provision.canonical_key,
-              })}
-              aria-current={selected ? "page" : undefined}
-              onClick={onNavigate}
-            >
-              <span className={styles.tocLabel}>{provision.label}</span>
-              {provision.heading && (
-                <span className={styles.tocHeading}>{provision.heading}</span>
-              )}
-              {countLabel && (
-                <span className={styles.tocCounts} aria-label={countLabel}>
-                  {count && count.visible_count > 0 && (
-                    <span className={styles.tocCount}>
-                      {count.visible_count} Wissen
-                    </span>
-                  )}
-                  {count && count.open_count > 0 && (
-                    <span className={`${styles.tocCount} ${styles.tocCountOpen}`}>
-                      {count.open_count} offen
-                    </span>
-                  )}
-                </span>
-              )}
-            </Link>
-            {node.children.length > 0 && (
-              <TocItems
-                nodes={node.children}
-                lawId={lawId}
-                versionId={versionId}
-                selectedKey={selectedKey}
-                depth={depth + 1}
-                counts={counts}
-                onNavigate={onNavigate}
-              />
-            )}
-          </li>
-        );
-      })}
+      {nodes.map((node) => (
+        <TocItem
+          key={node.provision.provision_id}
+          node={node}
+          lawId={lawId}
+          versionId={versionId}
+          selectedKey={selectedKey}
+          depth={depth}
+          counts={counts}
+          onNavigate={onNavigate}
+        />
+      ))}
     </ul>
   );
 }
@@ -800,12 +869,16 @@ export function LawTextReader({
         </div>
         <div className={styles.metaCard}>
           <span className={styles.metaLabel}>Vollständigkeit</span>
-          <StatusBadge tone={doc.is_complete ? "ok" : "warning"}>
-            {legalCompletenessLabel(version.completeness, doc.is_complete)}
-          </StatusBadge>
+          {doc.is_complete ? (
+            <strong>Vollständig ausgewiesen</strong>
+          ) : (
+            <StatusBadge tone="warning">
+              {legalCompletenessLabel(version.completeness, false)}
+            </StatusBadge>
+          )}
           <span>
             {doc.is_complete
-              ? "Alle verfügbaren Normen sind als vollständig ausgewiesen."
+              ? "Alle verfügbaren Normen sind vorhanden."
               : "Die Datenlage ist ausdrücklich unvollständig."}
           </span>
         </div>
@@ -1120,15 +1193,6 @@ export function LawTextReader({
                       : ""}
                   </p>
                 </div>
-                <StatusBadge
-                  tone={
-                    selectedProvision.completeness === "complete"
-                      ? "ok"
-                      : "warning"
-                  }
-                >
-                  {legalCompletenessLabel(selectedProvision.completeness)}
-                </StatusBadge>
               </header>
 
               <div
@@ -1217,18 +1281,6 @@ export function LawTextReader({
                     Wähle eine untergeordnete Norm im Inhaltsverzeichnis.
                   </p>
                 </div>
-              )}
-
-              {selectedProvision.source_url && (
-                <a
-                  className={styles.normSource}
-                  href={selectedProvision.source_url}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                >
-                  Quelle dieser Norm öffnen
-                  <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
-                </a>
               )}
 
               {knowledgeEnabled && (

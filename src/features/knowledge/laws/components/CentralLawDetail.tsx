@@ -1,5 +1,5 @@
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ExternalLink } from "lucide-react";
+import { ArrowLeft, ExternalLink, Info } from "lucide-react";
 import type { LegalActSummary } from "../types";
 import { lawJurisdictionLabel } from "../logic";
 import { LawTextReader } from "./LawTextReader";
@@ -31,7 +31,7 @@ export function CentralLawDetail({
         Zurück zu den zentralen Gesetzen
       </Link>
 
-      <header className={styles.header}>
+      <header className={`${styles.header} ${styles.centralHeader}`}>
         <div className={styles.titleBlock}>
           <div className={styles.titleLine}>
             <h1 id="law-detail-heading" className={styles.title}>
@@ -67,13 +67,18 @@ export function CentralLawDetail({
               Kein amtlicher Gesetzestext hinterlegt.
             </p>
           )}
-          <p className={styles.centralOnlyNotice}>
-            Diese Vorschrift stammt aus dem zentralen Rechtsbestand und ist für
-            alle Büros automatisch sichtbar. Sie wird hier schreibgeschützt
-            gelesen; eigene Wissensverknüpfungen lassen sich über eine lokale
-            Gesetzesakte anlegen.
-          </p>
         </div>
+        <aside
+          className={styles.centralOnlyAside}
+          aria-label="Hinweis zum zentralen Rechtsbestand"
+        >
+          <Info aria-hidden="true" className="h-4 w-4" />
+          <p className={styles.centralOnlyNotice}>
+            Diese Vorschrift stammt aus dem zentralen Rechtsbestand: automatisch
+            für alle Büros sichtbar und schreibgeschützt. Wissensverknüpfungen
+            laufen über eine lokale Gesetzesakte.
+          </p>
+        </aside>
       </header>
 
       <LawTextReader
