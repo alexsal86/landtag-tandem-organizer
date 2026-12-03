@@ -11787,6 +11787,142 @@ export type Database = {
           },
         ]
       }
+      legal_source_documents: {
+        Row: {
+          act_canonical_key: string | null
+          adapter_key: string | null
+          adapter_version: string | null
+          content_hash: string | null
+          created_at: string
+          details: Json
+          etag: string | null
+          fetch_status: string
+          final_url: string | null
+          id: string
+          last_changed_at: string | null
+          last_fetched_at: string | null
+          last_modified: string | null
+          last_success_at: string | null
+          media_type: string | null
+          source_document_id: string
+          source_key: string
+          source_url: string | null
+          updated_at: string
+        }
+        Insert: {
+          act_canonical_key?: string | null
+          adapter_key?: string | null
+          adapter_version?: string | null
+          content_hash?: string | null
+          created_at?: string
+          details?: Json
+          etag?: string | null
+          fetch_status?: string
+          final_url?: string | null
+          id?: string
+          last_changed_at?: string | null
+          last_fetched_at?: string | null
+          last_modified?: string | null
+          last_success_at?: string | null
+          media_type?: string | null
+          source_document_id: string
+          source_key: string
+          source_url?: string | null
+          updated_at?: string
+        }
+        Update: {
+          act_canonical_key?: string | null
+          adapter_key?: string | null
+          adapter_version?: string | null
+          content_hash?: string | null
+          created_at?: string
+          details?: Json
+          etag?: string | null
+          fetch_status?: string
+          final_url?: string | null
+          id?: string
+          last_changed_at?: string | null
+          last_fetched_at?: string | null
+          last_modified?: string | null
+          last_success_at?: string | null
+          media_type?: string | null
+          source_document_id?: string
+          source_key?: string
+          source_url?: string | null
+          updated_at?: string
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "legal_source_documents_source_key_fkey"
+            columns: ["source_key"]
+            isOneToOne: false
+            referencedRelation: "legal_sources"
+            referencedColumns: ["source_key"]
+          },
+        ]
+      }
+      legal_sources: {
+        Row: {
+          adapter_key: string | null
+          adapter_version: string | null
+          attribution: string
+          created_at: string
+          formats: string[]
+          history_scope: string
+          identifier_schemes: string[]
+          label: string
+          last_reviewed_at: string | null
+          publisher: string
+          reason: string | null
+          source_key: string
+          status: string
+          terms_url: string | null
+          updated_at: string
+          usage_basis: string
+          usage_class: string
+        }
+        Insert: {
+          adapter_key?: string | null
+          adapter_version?: string | null
+          attribution: string
+          created_at?: string
+          formats?: string[]
+          history_scope?: string
+          identifier_schemes?: string[]
+          label: string
+          last_reviewed_at?: string | null
+          publisher: string
+          reason?: string | null
+          source_key: string
+          status: string
+          terms_url?: string | null
+          updated_at?: string
+          usage_basis: string
+          usage_class: string
+        }
+        Update: {
+          adapter_key?: string | null
+          adapter_version?: string | null
+          attribution?: string
+          created_at?: string
+          formats?: string[]
+          history_scope?: string
+          identifier_schemes?: string[]
+          label?: string
+          last_reviewed_at?: string | null
+          publisher?: string
+          reason?: string | null
+          source_key?: string
+          status?: string
+          terms_url?: string | null
+          updated_at?: string
+          usage_basis?: string
+          usage_class?: string
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       legal_provisions: {
         Row: {
           act_id: string
@@ -24231,8 +24367,34 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      legal_source_document_record: {
+        Args: {
+          p_source_key: string
+          p_source_document_id: string
+          p_source_url: string
+          p_final_url: string
+          p_content_hash: string
+          p_etag: string
+          p_last_modified: string
+          p_fetch_status: string
+          p_media_type?: string | null
+          p_adapter_key?: string | null
+          p_adapter_version?: string | null
+          p_act_canonical_key?: string | null
+          p_fetched_at?: string | null
+        }
+        Returns: Json
+      }
       legal_act_version_read: {
         Args: { p_version: string }
+        Returns: Json
+      }
+      legal_act_classify: {
+        Args: {
+          p_act_canonical_key: string
+          p_act_type: string
+          p_language?: string | null
+        }
         Returns: Json
       }
       legal_corpus_can_write: { Args: Record<PropertyKey, never>; Returns: boolean }

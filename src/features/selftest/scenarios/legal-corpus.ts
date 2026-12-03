@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { TestScenario } from "../types";
+import { applyLegalImport, prepareLegalImport } from "@/features/knowledge/legal-import/adapters/flow";
 
 type RpcCall = (
   fn: string,
@@ -23,6 +24,8 @@ export const legalCorpusScenario: TestScenario = {
     "legal_provision_versions",
     "legal_import_runs",
     "legal_import_findings",
+    "legal_sources",
+    "legal_source_documents",
   ],
   features: ["knowledge", "legislation", "permissions"],
   checks: [
@@ -38,6 +41,7 @@ export const legalCorpusScenario: TestScenario = {
     "Reguläre Mandantennutzer werden am Schreiben über die RPC gehindert; Superadmins bestehen das Schreibgate",
     "Die vier Tabellen sind für angemeldete Personen global lesbar und enthalten keine tenant_id",
     "Der Importselbsttest prüft Dry Run ohne Schreibzugriff, transaktionale Übernahme und Idempotenz",
+    "Der Adapter-Selbsttest prüft Textimport, Sperrung nicht freigegebener Quellen und die Bestätigungspflicht ohne Netzzugriff",
     "Ein abweichender Text im selben Gültigkeitszeitraum wird als Konflikt abgewiesen und nicht überschrieben",
     "Technische Korrekturen ändern nur unveröffentlichte Importfassungen; veröffentlichte Fassungen bleiben gesperrt",
     "Importläufe und Findungen werden protokolliert; direkte Schreibzugriffe auf das Protokoll sind gesperrt",
@@ -45,7 +49,7 @@ export const legalCorpusScenario: TestScenario = {
   limitations: [
     "Der Server-Selbsttest läuft in einer Untertransaktion und rollt alle Prüfdaten zurück; es bleiben keine globalen Rechtsdaten zurück.",
     "Das Szenario liest nur den aktuellen Bestand und legt keine Rechtsakte an, damit ein Selbsttestlauf den öffentlichen Datenbestand nicht verändert.",
-    "Der Import nimmt ausschließlich ein bereits validiertes JSON-Dokument entgegen; amtliche Datenquellen, OCR, ein automatischer Abruf und die Oberfläche sind nicht Teil dieses Schritts.",
+    "Der Adapter-Selbsttest nutzt ausschließlich synthetischen Text und einen lokalen Test-RPC; er ruft keine externe Quelle ab und schreibt nichts.",
     "Der Importselbsttest läuft nur für Superadmins; für normale Büromitglieder wird er im Rollback-Selbsttest als nicht ausgeführt ausgewiesen.",
     "Gleichzeitige Schreibvorgänge werden nicht geprüft; die Datenbankregeln und der Importpfad laufen im PGlite-Test und im Server-Selbsttest.",
   ],
@@ -162,6 +166,85 @@ export const legalCorpusScenario: TestScenario = {
             ? "Alle vier Tabellen sind für angemeldete Personen lesbar; der Bestand ist global und nicht an einen Mandanten gebunden."
             : `Mindestens eine Tabelle ist nicht lesbar: ${errors.filter(Boolean).join(", ")}`,
           details: { errors },
+        };
+      },
+    },
+    {
+      id: "universal-import",
+      label: "Adapter, Quellensperren und Bestätigungspflicht ohne Netzzugriff",
+      kind: "logic",
+      run: async () => {
+        const calls: Array<{ dryRun: boolean }> = [];
+        const rpc = async (_fn: string, args: Record<string, unknown>) => {
+          calls.push({ dryRun: args.p_dry_run === true });
+          return {
+            data: {
+              status: "create",
+              applied: false,
+              dry_run: true,
+              idempotent: false,
+              payload_hash: args.p_payload_hash,
+              conflicts: [],
+            },
+            error: null,
+          };
+        };
+        const dependencies = {
+          rpc: rpc as never,
+          fetch: async () => {
+            throw new Error("Der Selbsttest darf keine externe Quelle abrufen.");
+          },
+          now: () => new Date().toISOString(),
+        };
+        const synthetic = [
+          "Synthetisches Schulgesetz",
+          "SynthSchG",
+          "In der Fassung der synthetischen Gesamtausgabe.",
+          "Inkrafttreten am 1. Januar 2026.",
+          "§ 1 Anwendungsbereich",
+          "(1) Dieses Gesetz gilt ausschließlich für Tests.",
+        ].join("\n");
+
+        const prepared = await prepareLegalImport({ kind: "text", text: synthetic }, dependencies);
+        const preparation = prepared.preparations[0];
+        const draftCreated = preparation.document !== null
+          && preparation.document.provisions.length === 1
+          && preparation.metadata.validFrom === "2026-01-01";
+        const previewApplied = (preparation.preview as { applied?: boolean } | null)?.applied;
+        const dryRunOnly = calls.length === 1 && calls.every(call => call.dryRun) && previewApplied === false;
+
+        let blockedReason: string | null = null;
+        try {
+          const blocked = await prepareLegalImport(
+            { kind: "url", url: "https://www.landesrecht-bw.de/bsbw/document/jlr-Synthetisch" },
+            dependencies,
+          );
+          blockedReason = blocked.preparations[0].blockedReason ?? "";
+        } catch (error) {
+          blockedReason = error instanceof Error ? error.message : String(error);
+        }
+        const sourceBlocked = /gesperrt/i.test(blockedReason ?? "") && calls.length === 1;
+
+        let confirmationRequired = false;
+        if (preparation.preparedHash) {
+          try {
+            await applyLegalImport(
+              preparation,
+              { confirm: true, preparedHash: preparation.preparedHash, acknowledgedHints: [] },
+              { rpc: rpc as never },
+            );
+          } catch {
+            confirmationRequired = calls.length === 1;
+          }
+        }
+
+        const ok = draftCreated && dryRunOnly && sourceBlocked && confirmationRequired;
+        return {
+          ok,
+          message: ok
+            ? "Textimport erzeugt einen geprüften Entwurf ohne Schreibzugriff, gesperrte Quellen werden vor dem Abruf abgewiesen und die Übernahme verlangt eine Bestätigung."
+            : "Adapter-Selbsttest nicht bestanden.",
+          details: { draftCreated, dryRunOnly, sourceBlocked, confirmationRequired, blockedReason, calls },
         };
       },
     },

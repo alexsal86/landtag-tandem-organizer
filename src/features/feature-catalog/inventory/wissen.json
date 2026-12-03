@@ -764,7 +764,7 @@
       "id": "knowledge.legal-import",
       "subarea": "Gesetzeskatalog",
       "name": "Quellunabhängiger Import strukturierter Gesetzesfassungen",
-      "description": "Versioniertes JSON-Format legal-act-import/v1 für Gesetzesidentität, externe Identifikatoren, Titel, Geltungsbereich, amtliche Fundstelle, Quellen-URL, Verkündungsdatum, Gültigkeitszeitraum, Vollständigkeitsstatus, hierarchische Gliederung, Normen, Überschriften, Absätze, Gesetzeswortlaut, historische Normidentitäten und Herkunftsnachweise. Der typisierte Zod-Validator weist unbekannte Felder, doppelte Normschlüssel, ungültige Intervalle und unvollständige Pflichtangaben vor jedem Schreibzugriff ab. Die SECURITY-DEFINER-RPC legal_corpus_import validiert erneut, liefert standardmäßig eine Vorschau und übernimmt erst mit ausdrücklicher Freigabe in einer Transaktion. Ein erneuter Lauf desselben kanonischen Datenstands ist idempotent und legt keine Duplikate an. Abweichende Texte im selben Gültigkeitszeitraum werden als Konflikt abgewiesen; technische Korrekturen sind nur für unveröffentlichte Importfassungen zulässig und werden von inhaltlichen Rechtsänderungen getrennt. Importläufe, Änderungen, Konflikte und Fehler werden append-only protokolliert. Es gibt keine Oberfläche und keinen automatischen Quellenabruf; die mitgelieferten Beispiele sind synthetisch.",
+      "description": "Quellunabhängiger Import für Rechtsvorschriften: Das versionierte JSON-Format legal-act-import/v1 bleibt die einzige Zielschnittstelle. Vorgeschaltete Formatadapter lesen XML (Gesetze im Internet, Akoma Ntoso), HTML, PDF mit Spalten- und Kopfzeilenerkennung, TXT, Markdown, DOCX, ZIP-Archive und JSON (unverändert oder über eine ausdrückliche Transformationsregel); nicht unterstützte Formate werden verständlich abgewiesen. Ein Quellenregister führt Gesetze im Internet als aktiven Spezialadapter sowie Landesrecht BW (gesperrt), Gesetzblatt BW (manuell), recht.bund.de und EUR-Lex (vorbereitet), kommunale Quellen (manuell), allgemeine Webseiten (nur bestätigt) und manuelle Dateien. Ein serverseitiger Abruf prüft Berechtigung, SSRF, DNS, jede Weiterleitung, robots.txt, Zeit, Größe und Medientyp. Die gemeinsame Pipeline normalisiert Titel, Abkürzung, Rechtsordnung, Geltungsbereich, Gliederungen, Paragraphen, Artikel, Absätze, Anlagen und Fußnoten, trennt Wortlaut von Inhaltsverzeichnis, Begründung und Kommentar, prüft die Identität gegen den Bestand und erzeugt einen Entwurf mit SHA-256, Adapterversion, Extraktionsmethode und Seitenherkunft. Jeder Entwurf durchläuft den Zod-Validator und einen Dry Run; übernommen wird erst nach ausdrücklicher Bestätigung, Prüfsummenbindung und Bestätigung aller Hinweise. Die Übernahme bleibt unveröffentlicht, Änderungsgesetze sind nie vollständig, und es gibt keine automatischen Jobs oder Veröffentlichungen.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "system",
@@ -779,18 +779,31 @@
         "src/features/knowledge/legal-import/fixtures.ts",
         "src/features/knowledge/legal-import/contract.test.ts",
         "src/features/knowledge/legal-import/schgPilot.test.ts",
+        "src/features/knowledge/legal-import/adapters/flow.ts",
+        "src/features/knowledge/legal-import/adapters/__tests__/flow.test.ts",
+        "src/features/knowledge/legal-import/adapters/sources/registry.ts",
+        "supabase/migrations/20261202870000_legal_universal_import.sql",
+        "supabase/functions/legal-source-fetch/index.ts",
+        "scripts/test-legal-universal-import.mjs",
         "scripts/test-legal-corpus.mjs",
         "scripts/test-knowledge-law-links.mjs",
         "scripts/generate-schg-pilot-fixtures.mjs",
         "src/features/selftest/scenarios/legal-corpus.ts",
         "docs/legal-act-import.md",
+        "docs/universal-legal-import.md",
         "docs/schulgesetz-bw-pilot.md"
+      ],
+      "edgeFunctions": [
+        "legal-source-fetch"
       ],
       "services": [
         "src/features/knowledge/legal-import/contract.ts",
-        "src/features/knowledge/legal-import/pipeline.ts"
+        "src/features/knowledge/legal-import/pipeline.ts",
+        "src/features/knowledge/legal-import/adapters/flow.ts",
+        "src/features/knowledge/legal-import/adapters/sources/registry.ts"
       ],
       "rpcs": [
+        "legal_act_classify",
         "legal_corpus_import",
         "legal_corpus_import_read",
         "legal_import_count_provisions",
@@ -802,7 +815,8 @@
         "legal_import_text",
         "legal_import_timestamp",
         "legal_import_validate_document",
-        "legal_import_validate_identifiers"
+        "legal_import_validate_identifiers",
+        "legal_source_document_record"
       ],
       "tables": [
         "legal_acts",
@@ -810,7 +824,9 @@
         "legal_provisions",
         "legal_provision_versions",
         "legal_import_runs",
-        "legal_import_findings"
+        "legal_import_findings",
+        "legal_sources",
+        "legal_source_documents"
       ],
       "roles": [
         "superadmin",
@@ -821,22 +837,28 @@
       ],
       "unitTests": [
         "src/features/knowledge/legal-import/contract.test.ts",
-        "src/features/knowledge/legal-import/schgPilot.test.ts"
+        "src/features/knowledge/legal-import/schgPilot.test.ts",
+        "src/features/knowledge/legal-import/adapters/__tests__/structure.test.ts",
+        "src/features/knowledge/legal-import/adapters/__tests__/formats.test.ts",
+        "src/features/knowledge/legal-import/adapters/__tests__/security.test.ts",
+        "src/features/knowledge/legal-import/adapters/__tests__/sources.test.ts",
+        "src/features/knowledge/legal-import/adapters/__tests__/flow.test.ts"
       ],
       "docs": [
         "docs/legal-act-import.md",
+        "docs/universal-legal-import.md",
         "docs/schulgesetz-bw-pilot.md"
       ],
       "dependsOn": [
         "knowledge.legal-corpus"
       ],
       "limitations": [
-        "Der Import selbst hat keine Oberfläche, keinen Datei-Upload und keinen automatischen Abruf amtlicher Quellen; er erwartet ein bereits erzeugtes JSON-Dokument. Die Anzeige erfolgt über den separaten digitalen Reader.",
+        "Die Adapter und der serverseitige Abruf sind implementiert, aber nicht in eine Import-Verwaltungsoberfläche eingebunden; Auftrag 29 existiert im Repository nicht. Die Anzeige erfolgt über den separaten digitalen Reader.",
         "Die mitgelieferten Beispieldaten sind ausschließlich synthetisch. Reale Quellen dürfen erst verwendet werden, wenn ihre Nutzungsrechte geklärt sind.",
         "Die SHA-256-Prüfsumme des Dokuments wird vom Aufrufer berechnet; die Datenbank prüft Format und Eindeutigkeit, nicht die kryptografische Herkunft.",
         "Veröffentlichte Fassungen werden nie still überschrieben. Eine spätere Korrektur muss als neue Fassung erfasst werden; eine technische In-Place-Korrektur ist nur vor der Veröffentlichung möglich.",
         "Gleichzeitige Importläufe werden durch Transaktion und Eindeutigkeitsindizes geschützt; ein echter Mehrbenutzer-Lasttest ist nicht Teil dieses Schritts.",
-        "Am 3. Dezember 2026 wurden Import, Re-Import, der synthetische SchG-Pilot und die Wissensverknüpfung in PGlite bestanden. Ein realer Quellenimport, ein Produktionslauf und ein Browser-Klicktest wurden nicht ausgeführt."
+        "Am 3. Dezember 2026 bestanden 46 Adaptertests, der PGlite-Test der universellen Migration, die Knowledge- und Selftest-Typechecks sowie die Selftest-Abdeckung. Ein realer Quellenimport (auch GII), ein PDF-/OCR-Lauf mit echtem Gesetzblatt, ein Produktionslauf und ein Browser-Klicktest wurden nicht ausgeführt."
       ]
     },
     {

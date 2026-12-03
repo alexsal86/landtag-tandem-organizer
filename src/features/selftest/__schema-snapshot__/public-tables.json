@@ -216,6 +216,8 @@
   "legal_import_runs",
   "legal_provision_versions",
   "legal_provisions",
+  "legal_source_documents",
+  "legal_sources",
   "letter_archive_settings",
   "letter_attachments",
   "letter_collaborators",

@@ -2916,6 +2916,7 @@
             "Reguläre Mandantennutzer werden am Schreiben über die RPC gehindert; Superadmins bestehen das Schreibgate",
             "Die vier Tabellen sind für angemeldete Personen global lesbar und enthalten keine tenant_id",
             "Der Importselbsttest prüft Dry Run ohne Schreibzugriff, transaktionale Übernahme und Idempotenz",
+            "Der Adapter-Selbsttest prüft Textimport, Sperrung nicht freigegebener Quellen und die Bestätigungspflicht ohne Netzzugriff",
             "Ein abweichender Text im selben Gültigkeitszeitraum wird als Konflikt abgewiesen und nicht überschrieben",
             "Technische Korrekturen ändern nur unveröffentlichte Importfassungen; veröffentlichte Fassungen bleiben gesperrt",
             "Importläufe und Findungen werden protokolliert; direkte Schreibzugriffe auf das Protokoll sind gesperrt"
@@ -2926,7 +2927,9 @@
             "legal_provisions",
             "legal_provision_versions",
             "legal_import_runs",
-            "legal_import_findings"
+            "legal_import_findings",
+            "legal_sources",
+            "legal_source_documents"
           ],
           "features": [
             "knowledge.legal-corpus",
@@ -2940,6 +2943,10 @@
             {
               "id": "global-read",
               "label": "Globaler Bestand ist für angemeldete Personen lesbar"
+            },
+            {
+              "id": "universal-import",
+              "label": "Adapter, Quellensperren und Bestätigungspflicht ohne Netzzugriff"
             },
             {
               "id": "read-contract",

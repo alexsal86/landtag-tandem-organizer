@@ -3,7 +3,7 @@
 **Quellenanalyse und Importarchitektur für landtag-tandem-organizer**
 
 Stand: 3. Dezember 2026  
-Status: **Analyse und Architekturvorschlag. Keine Massendatenübernahme und keine realen Volltexte.** Der synthetische SchG-Pilot ist vorbereitet, der reale Volltextimport bleibt bis zur Nutzungsfreigabe blockiert; siehe [`docs/schulgesetz-bw-pilot.md`](./schulgesetz-bw-pilot.md).
+Status: **Analyse und umgesetzte Adapterarchitektur. Keine Massendatenübernahme und keine realen Volltexte.** Der zentrale Rechtsbestand, der Importvertrag, die universellen Adapter und der synthetische SchG-Pilot sind implementiert; der reale Volltextimport bleibt bis zur Nutzungsfreigabe blockiert. Siehe [`docs/universal-legal-import.md`](./universal-legal-import.md) und [`docs/schulgesetz-bw-pilot.md`](./schulgesetz-bw-pilot.md).
 
 ## 1. Ergebnis in Kürze
 
@@ -570,3 +570,33 @@ Nicht ausgeführt:
 - Keine automatische Neubewertung von Wissen bei Rechtsänderungen und keine KI-Funktion; beides ist ausdrücklich nicht implementiert.
 
 Die bestandenen Prüfungen belegen den technischen Datenpfad mit synthetischen Daten, nicht die rechtliche Richtigkeit oder Vollständigkeit einer realen SchG-Fassung.
+
+
+## 13. Umsetzungsstand der universellen Importarchitektur (3. Dezember 2026)
+
+Die in Abschnitt 5 beschriebene Architektur ist für den technischen Datenpfad
+umgesetzt. Sie ersetzt die dortigen Vorschlagsnamen durch das bestehende
+Datenmodell (`legal_acts`, `legal_act_versions`, `legal_provisions`,
+`legal_provision_versions`) und ergänzt es rückwärtskompatibel.
+
+| Baustein | Stand |
+| --- | --- |
+| Formatadapter | XML (GII, Akoma Ntoso), HTML, PDF, TXT/Markdown, JSON, DOCX, ZIP |
+| Quellenregister | acht Quellen in Code und Tabelle `legal_sources` |
+| GII | erster aktiver Spezialadapter (XML, HTML, PDF); nur Bundesrecht, nicht amtlich |
+| Landesrecht BW | `blocked`; kein Abruf ohne schriftliche Freigabe |
+| Gesetzblatt BW | `manual_only`; einzelne amtliche PDFs |
+| recht.bund.de, EUR-Lex | `prepared`; nur manueller Import |
+| Kommunale Quellen | `manual_only`; kein pauschaler Adapter |
+| Allgemeine Webseite | nur mit ausdrücklicher Bestätigung und robots-Prüfung |
+| Manuelle Datei/Text | Upload und eingefügter Text, inklusive Archive |
+| Serverabruf | Edge Function `legal-source-fetch` mit SSRF-, DNS-, Redirect- und robots-Schutz |
+| Datenmodell | `international`, `amendment`, `act_type`, `language`, `legal_source_documents` |
+| Automatisierung | keine Jobs, kein Polling, keine automatische Veröffentlichung |
+
+Die Nutzungsbewertung aus Abschnitt 2 bleibt maßgeblich: Ein aktiver Adapter
+ist keine rechtliche Freigabe. Für Landesrecht BW und PARLIS wurde nichts
+abgerufen. Der GII-Adapter ist implementiert, aber nicht gegen einen echten
+Live-Abruf getestet.
+
+Ausführliche Dokumentation: [`docs/universal-legal-import.md`](./universal-legal-import.md).

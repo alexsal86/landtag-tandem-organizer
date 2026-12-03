@@ -85,7 +85,7 @@
         },
         "jurisdiction": {
           "type": "string",
-          "enum": ["bund", "land", "kommune", "eu", "sonstige"]
+          "enum": ["bund", "land", "kommune", "eu", "international", "sonstige"]
         },
         "title": { "type": "string", "minLength": 1, "maxLength": 500 },
         "short_title": { "type": "string", "minLength": 1, "maxLength": 160 },
@@ -118,7 +118,7 @@
       "properties": {
         "version_kind": {
           "type": "string",
-          "enum": ["official_promulgation", "consolidated", "parliamentary_draft"]
+          "enum": ["official_promulgation", "consolidated", "parliamentary_draft", "amendment"]
         },
         "version_label": { "type": "string", "minLength": 1, "maxLength": 200 },
         "status": {

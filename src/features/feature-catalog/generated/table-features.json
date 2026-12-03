@@ -3002,6 +3002,20 @@
       "area": "wissen"
     }
   ],
+  "legal_source_documents": [
+    {
+      "id": "knowledge.legal-import",
+      "name": "Quellunabhängiger Import strukturierter Gesetzesfassungen",
+      "area": "wissen"
+    }
+  ],
+  "legal_sources": [
+    {
+      "id": "knowledge.legal-import",
+      "name": "Quellunabhängiger Import strukturierter Gesetzesfassungen",
+      "area": "wissen"
+    }
+  ],
   "letter_archive_settings": [
     {
       "id": "letters.workflow",

@@ -308,7 +308,7 @@ Die Spalten zählen **zugeordnete** Prüfungen, nicht bestandene Läufe. „Erge
 | `knowledge.law-chronicle` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 4 | 0 | 0 | ja |
 | `knowledge.law-text-reader` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 10 | 0 | 0 | ja |
 | `knowledge.laws-catalog` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 2 | 7 | 0 | 0 | ja |
-| `knowledge.legal-import` | wissen | fachlich | implementiert | systemseitig | Selbsttest | nicht-ausgefuehrt | 1 | 2 | 0 | 0 | ja |
+| `knowledge.legal-import` | wissen | fachlich | implementiert | systemseitig | Selbsttest | nicht-ausgefuehrt | 1 | 7 | 0 | 0 | ja |
 | `knowledge.law-legal-act-link` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 4 | 0 | 0 | ja |
 | `knowledge.legal-corpus` | wissen | fachlich | implementiert | systemseitig | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | ja |
 | `knowledge.law-proceedings` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 8 | 0 | 0 | ja |

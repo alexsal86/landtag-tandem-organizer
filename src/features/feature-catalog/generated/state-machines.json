@@ -5,12 +5,12 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/legacy/migrations",
-    "migrationCount": 1209,
+    "migrationCount": 1210,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
   },
-  "machineCount": 64,
+  "machineCount": 65,
   "anomalies": [],
   "machines": [
     {
@@ -4238,6 +4238,51 @@
       ]
     },
     {
+      "id": "legal_source_documents.fetch_status",
+      "table": "legal_source_documents",
+      "column": "fetch_status",
+      "enumType": null,
+      "states": [
+        {
+          "value": "unknown",
+          "sources": [
+            "default:supabase/migrations/20261202870000_legal_universal_import.sql"
+          ]
+        }
+      ],
+      "initialStates": [
+        "unknown"
+      ],
+      "transitions": [
+        {
+          "from": null,
+          "to": "unknown",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261202870000_legal_universal_import.sql"
+          ],
+          "guards": []
+        }
+      ],
+      "guards": [],
+      "reconciliation": null,
+      "limitations": [
+        "Keine Enum- oder CHECK-Beschränkung belegt; die Zustandswerte stammen nur aus Schreibvorgängen und Triggern.",
+        "Kein Trigger im Migrationsbestand gefunden; Übergänge sind nicht durch Trigger abgesichert."
+      ],
+      "findings": [
+        {
+          "kind": "sackgasse",
+          "severity": "info",
+          "states": [
+            "unknown"
+          ],
+          "message": "Zustände mit Eingang, aber ohne belegten ausgehenden Übergang (möglicher Endzustand)."
+        }
+      ]
+    },
+    {
       "id": "letter_status_transitions.from_status",
       "table": "letter_status_transitions",
       "column": "from_status",
@@ -8005,6 +8050,11 @@
     {
       "table": "event_planning_action_logs",
       "column": "execution_status",
+      "reason": "keine belegten Zustandswerte"
+    },
+    {
+      "table": "legal_sources",
+      "column": "status",
       "reason": "keine belegten Zustandswerte"
     },
     {

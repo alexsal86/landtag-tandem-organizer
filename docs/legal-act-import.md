@@ -9,6 +9,12 @@ vollständig geprüftes JSON-Dokument an die transaktionale RPC
 schreibt erst nach einer Vorschau. Bis zur ausdrücklichen Freigabe bleibt der
 Lauf ein Dry Run.
 
+Dieses Dokument beschreibt die Zielschnittstelle. Vorgeschaltete
+Format- und Quellenadapter, die ein solches Dokument erzeugen, sind in
+[`docs/universal-legal-import.md`](./universal-legal-import.md) dokumentiert.
+Sie schreiben nie direkt in die Datenbank, sondern übergeben den validierten
+Entwurf an dieselbe RPC.
+
 Die verbindlichen Dateien sind:
 
 - `src/features/knowledge/legal-import/legal-act-import.v1.schema.json` – JSON Schema 2020-12

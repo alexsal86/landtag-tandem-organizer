@@ -58,7 +58,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Datenbanktabellen
 
-`knowledge_document_collaborators`, `knowledge_document_permissions`, `knowledge_document_snapshots`, `knowledge_document_topics`, `knowledge_document_versions`, `knowledge_documents`, `knowledge_law_links`, `knowledge_qa_notification_deliveries`, `knowledge_question_attachments`, `knowledge_question_comments`, `knowledge_question_events`, `knowledge_question_followers`, `knowledge_question_outdated_reports`, `knowledge_question_sources`, `knowledge_question_summaries`, `knowledge_question_tags`, `knowledge_question_topics`, `knowledge_questions`, `knowledge_tags`, `law_legal_act_link_events`, `law_proceeding_events`, `law_proceedings`, `laws`, `legal_act_versions`, `legal_acts`, `legal_import_findings`, `legal_import_runs`, `legal_provision_versions`, `legal_provisions`, `notifications`, `parlis_proceedings`, `profiles`, `tasks`, `topic_module_settings`, `topics`
+`knowledge_document_collaborators`, `knowledge_document_permissions`, `knowledge_document_snapshots`, `knowledge_document_topics`, `knowledge_document_versions`, `knowledge_documents`, `knowledge_law_links`, `knowledge_qa_notification_deliveries`, `knowledge_question_attachments`, `knowledge_question_comments`, `knowledge_question_events`, `knowledge_question_followers`, `knowledge_question_outdated_reports`, `knowledge_question_sources`, `knowledge_question_summaries`, `knowledge_question_tags`, `knowledge_question_topics`, `knowledge_questions`, `knowledge_tags`, `law_legal_act_link_events`, `law_proceeding_events`, `law_proceedings`, `laws`, `legal_act_versions`, `legal_acts`, `legal_import_findings`, `legal_import_runs`, `legal_provision_versions`, `legal_provisions`, `legal_source_documents`, `legal_sources`, `notifications`, `parlis_proceedings`, `profiles`, `tasks`, `topic_module_settings`, `topics`
 
 ## Selbsttest-Szenarien
 
@@ -70,7 +70,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `law-text-reader` | Digitaler Gesetzestext | 4 | 23 | — |
 | `laws-catalog` | Gesetzeskatalog | 3 | 13 | — |
 | `laws-links` | Gesetzeszuordnungen | 6 | 20 | — |
-| `legal-corpus` | Zentraler Rechtsbestand | 6 | 15 | — |
+| `legal-corpus` | Zentraler Rechtsbestand | 8 | 16 | — |
 | `legislative-memory` | Gesetzesgedächtnis: vollständiger Lebenszyklus | 4 | 12 | — |
 
 ## Selbsttest-Schritte
@@ -138,6 +138,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `laws-links` | `tenant-read-scope` | Lesen bleibt auf das eigene Büro begrenzt; direkte Schreibpfade sind gesperrt | db | — |
 | `legal-corpus` | `server-selftest` | Identitäten, Intervalle, Hierarchie und Veröffentlichungsschutz | db | — |
 | `legal-corpus` | `global-read` | Globaler Bestand ist für angemeldete Personen lesbar | db | — |
+| `legal-corpus` | `universal-import` | Adapter, Quellensperren und Bestätigungspflicht ohne Netzzugriff | logic | — |
 | `legal-corpus` | `read-contract` | Read-RPC liefert für unbekannte Fassungen kein erfundenes Ergebnis | db | — |
 | `legislative-memory` | `navigation-and-deep-links` | Gesetzesakte und Wissensfrage bleiben direkt verlinkbar | logic | — |
 | `legislative-memory` | `complete-lifecycle` | Gesetz, Wissen, Antwort, Zuordnung, Archiv und Verlauf durchlaufen | db | — |
@@ -273,9 +274,10 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 10. Reguläre Mandantennutzer werden am Schreiben über die RPC gehindert; Superadmins bestehen das Schreibgate
 11. Die vier Tabellen sind für angemeldete Personen global lesbar und enthalten keine tenant_id
 12. Der Importselbsttest prüft Dry Run ohne Schreibzugriff, transaktionale Übernahme und Idempotenz
-13. Ein abweichender Text im selben Gültigkeitszeitraum wird als Konflikt abgewiesen und nicht überschrieben
-14. Technische Korrekturen ändern nur unveröffentlichte Importfassungen; veröffentlichte Fassungen bleiben gesperrt
-15. Importläufe und Findungen werden protokolliert; direkte Schreibzugriffe auf das Protokoll sind gesperrt
+13. Der Adapter-Selbsttest prüft Textimport, Sperrung nicht freigegebener Quellen und die Bestätigungspflicht ohne Netzzugriff
+14. Ein abweichender Text im selben Gültigkeitszeitraum wird als Konflikt abgewiesen und nicht überschrieben
+15. Technische Korrekturen ändern nur unveröffentlichte Importfassungen; veröffentlichte Fassungen bleiben gesperrt
+16. Importläufe und Findungen werden protokolliert; direkte Schreibzugriffe auf das Protokoll sind gesperrt
 
 ### `legislative-memory`
 
@@ -923,7 +925,7 @@ Mandantenunabhängiger Bestand für öffentliche Rechtsvorschriften mit vier get
 - Keine.
 
 ### `knowledge.legal-import` — Quellunabhängiger Import strukturierter Gesetzesfassungen
-Versioniertes JSON-Format legal-act-import/v1 für Gesetzesidentität, externe Identifikatoren, Titel, Geltungsbereich, amtliche Fundstelle, Quellen-URL, Verkündungsdatum, Gültigkeitszeitraum, Vollständigkeitsstatus, hierarchische Gliederung, Normen, Überschriften, Absätze, Gesetzeswortlaut, historische Normidentitäten und Herkunftsnachweise. Der typisierte Zod-Validator weist unbekannte Felder, doppelte Normschlüssel, ungültige Intervalle und unvollständige Pflichtangaben vor jedem Schreibzugriff ab. Die SECURITY-DEFINER-RPC legal_corpus_import validiert erneut, liefert standardmäßig eine Vorschau und übernimmt erst mit ausdrücklicher Freigabe in einer Transaktion. Ein erneuter Lauf desselben kanonischen Datenstands ist idempotent und legt keine Duplikate an. Abweichende Texte im selben Gültigkeitszeitraum werden als Konflikt abgewiesen; technische Korrekturen sind nur für unveröffentlichte Importfassungen zulässig und werden von inhaltlichen Rechtsänderungen getrennt. Importläufe, Änderungen, Konflikte und Fehler werden append-only protokolliert. Es gibt keine Oberfläche und keinen automatischen Quellenabruf; die mitgelieferten Beispiele sind synthetisch.
+Quellunabhängiger Import für Rechtsvorschriften: Das versionierte JSON-Format legal-act-import/v1 bleibt die einzige Zielschnittstelle. Vorgeschaltete Formatadapter lesen XML (Gesetze im Internet, Akoma Ntoso), HTML, PDF mit Spalten- und Kopfzeilenerkennung, TXT, Markdown, DOCX, ZIP-Archive und JSON (unverändert oder über eine ausdrückliche Transformationsregel); nicht unterstützte Formate werden verständlich abgewiesen. Ein Quellenregister führt Gesetze im Internet als aktiven Spezialadapter sowie Landesrecht BW (gesperrt), Gesetzblatt BW (manuell), recht.bund.de und EUR-Lex (vorbereitet), kommunale Quellen (manuell), allgemeine Webseiten (nur bestätigt) und manuelle Dateien. Ein serverseitiger Abruf prüft Berechtigung, SSRF, DNS, jede Weiterleitung, robots.txt, Zeit, Größe und Medientyp. Die gemeinsame Pipeline normalisiert Titel, Abkürzung, Rechtsordnung, Geltungsbereich, Gliederungen, Paragraphen, Artikel, Absätze, Anlagen und Fußnoten, trennt Wortlaut von Inhaltsverzeichnis, Begründung und Kommentar, prüft die Identität gegen den Bestand und erzeugt einen Entwurf mit SHA-256, Adapterversion, Extraktionsmethode und Seitenherkunft. Jeder Entwurf durchläuft den Zod-Validator und einen Dry Run; übernommen wird erst nach ausdrücklicher Bestätigung, Prüfsummenbindung und Bestätigung aller Hinweise. Die Übernahme bleibt unveröffentlicht, Änderungsgesetze sind nie vollständig, und es gibt keine automatischen Jobs oder Veröffentlichungen.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -933,17 +935,17 @@ Versioniertes JSON-Format legal-act-import/v1 für Gesetzesidentität, externe I
 - **Rollen:** `superadmin`, `system`
 - **Routen:** —
 - **Frontend-Komponenten:** —
-- **Services:** `src/features/knowledge/legal-import/contract.ts`, `src/features/knowledge/legal-import/pipeline.ts`
+- **Services:** `src/features/knowledge/legal-import/contract.ts`, `src/features/knowledge/legal-import/pipeline.ts`, `src/features/knowledge/legal-import/adapters/flow.ts`, `src/features/knowledge/legal-import/adapters/sources/registry.ts`
 - **Hooks:** —
-- **Edge Functions:** —
-- **Datenbankfunktionen:** `legal_corpus_import`, `legal_corpus_import_read`, `legal_import_count_provisions`, `legal_import_date`, `legal_import_insert_provisions`, `legal_import_nodes`, `legal_import_nullable_text`, `legal_import_test_payload`, `legal_import_text`, `legal_import_timestamp`, `legal_import_validate_document`, `legal_import_validate_identifiers`
-- **Tabellen:** `legal_acts`, `legal_act_versions`, `legal_provisions`, `legal_provision_versions`, `legal_import_runs`, `legal_import_findings`
+- **Edge Functions:** `legal-source-fetch`
+- **Datenbankfunktionen:** `legal_act_classify`, `legal_corpus_import`, `legal_corpus_import_read`, `legal_import_count_provisions`, `legal_import_date`, `legal_import_insert_provisions`, `legal_import_nodes`, `legal_import_nullable_text`, `legal_import_test_payload`, `legal_import_text`, `legal_import_timestamp`, `legal_import_validate_document`, `legal_import_validate_identifiers`, `legal_source_document_record`
+- **Tabellen:** `legal_acts`, `legal_act_versions`, `legal_provisions`, `legal_provision_versions`, `legal_import_runs`, `legal_import_findings`, `legal_sources`, `legal_source_documents`
 - **Abhängigkeiten:** `knowledge.legal-corpus`
 - **Selbsttests:** `legal-corpus`
-- **Unit-Tests:** `src/features/knowledge/legal-import/contract.test.ts`, `src/features/knowledge/legal-import/schgPilot.test.ts`
+- **Unit-Tests:** `src/features/knowledge/legal-import/contract.test.ts`, `src/features/knowledge/legal-import/schgPilot.test.ts`, `src/features/knowledge/legal-import/adapters/__tests__/structure.test.ts`, `src/features/knowledge/legal-import/adapters/__tests__/formats.test.ts`, `src/features/knowledge/legal-import/adapters/__tests__/security.test.ts`, `src/features/knowledge/legal-import/adapters/__tests__/sources.test.ts`, `src/features/knowledge/legal-import/adapters/__tests__/flow.test.ts`
 - **Integrationstests:** —
 - **Browser-Tests:** —
-- **Dokumentation:** `docs/legal-act-import.md`, `docs/schulgesetz-bw-pilot.md`
+- **Dokumentation:** `docs/legal-act-import.md`, `docs/universal-legal-import.md`, `docs/schulgesetz-bw-pilot.md`
 
 **Nachweise im Quellcode**
 
@@ -954,21 +956,28 @@ Versioniertes JSON-Format legal-act-import/v1 für Gesetzesidentität, externe I
 - src/features/knowledge/legal-import/fixtures.ts
 - src/features/knowledge/legal-import/contract.test.ts
 - src/features/knowledge/legal-import/schgPilot.test.ts
+- src/features/knowledge/legal-import/adapters/flow.ts
+- src/features/knowledge/legal-import/adapters/__tests__/flow.test.ts
+- src/features/knowledge/legal-import/adapters/sources/registry.ts
+- supabase/migrations/20261202870000_legal_universal_import.sql
+- supabase/functions/legal-source-fetch/index.ts
+- scripts/test-legal-universal-import.mjs
 - scripts/test-legal-corpus.mjs
 - scripts/test-knowledge-law-links.mjs
 - scripts/generate-schg-pilot-fixtures.mjs
 - src/features/selftest/scenarios/legal-corpus.ts
 - docs/legal-act-import.md
+- docs/universal-legal-import.md
 - docs/schulgesetz-bw-pilot.md
 
 **Bekannte Einschränkungen**
 
-- Der Import selbst hat keine Oberfläche, keinen Datei-Upload und keinen automatischen Abruf amtlicher Quellen; er erwartet ein bereits erzeugtes JSON-Dokument. Die Anzeige erfolgt über den separaten digitalen Reader.
+- Die Adapter und der serverseitige Abruf sind implementiert, aber nicht in eine Import-Verwaltungsoberfläche eingebunden; Auftrag 29 existiert im Repository nicht. Die Anzeige erfolgt über den separaten digitalen Reader.
 - Die mitgelieferten Beispieldaten sind ausschließlich synthetisch. Reale Quellen dürfen erst verwendet werden, wenn ihre Nutzungsrechte geklärt sind.
 - Die SHA-256-Prüfsumme des Dokuments wird vom Aufrufer berechnet; die Datenbank prüft Format und Eindeutigkeit, nicht die kryptografische Herkunft.
 - Veröffentlichte Fassungen werden nie still überschrieben. Eine spätere Korrektur muss als neue Fassung erfasst werden; eine technische In-Place-Korrektur ist nur vor der Veröffentlichung möglich.
 - Gleichzeitige Importläufe werden durch Transaktion und Eindeutigkeitsindizes geschützt; ein echter Mehrbenutzer-Lasttest ist nicht Teil dieses Schritts.
-- Am 3. Dezember 2026 wurden Import, Re-Import, der synthetische SchG-Pilot und die Wissensverknüpfung in PGlite bestanden. Ein realer Quellenimport, ein Produktionslauf und ein Browser-Klicktest wurden nicht ausgeführt.
+- Am 3. Dezember 2026 bestanden 46 Adaptertests, der PGlite-Test der universellen Migration, die Knowledge- und Selftest-Typechecks sowie die Selftest-Abdeckung. Ein realer Quellenimport (auch GII), ein PDF-/OCR-Lauf mit echtem Gesetzblatt, ein Produktionslauf und ein Browser-Klicktest wurden nicht ausgeführt.
 
 **Offene Prüfpunkte**
 

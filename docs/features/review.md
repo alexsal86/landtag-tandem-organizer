@@ -1162,12 +1162,12 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 ### `knowledge.legal-import`
 
-- Der Import selbst hat keine Oberfläche, keinen Datei-Upload und keinen automatischen Abruf amtlicher Quellen; er erwartet ein bereits erzeugtes JSON-Dokument. Die Anzeige erfolgt über den separaten digitalen Reader.
+- Die Adapter und der serverseitige Abruf sind implementiert, aber nicht in eine Import-Verwaltungsoberfläche eingebunden; Auftrag 29 existiert im Repository nicht. Die Anzeige erfolgt über den separaten digitalen Reader.
 - Die mitgelieferten Beispieldaten sind ausschließlich synthetisch. Reale Quellen dürfen erst verwendet werden, wenn ihre Nutzungsrechte geklärt sind.
 - Die SHA-256-Prüfsumme des Dokuments wird vom Aufrufer berechnet; die Datenbank prüft Format und Eindeutigkeit, nicht die kryptografische Herkunft.
 - Veröffentlichte Fassungen werden nie still überschrieben. Eine spätere Korrektur muss als neue Fassung erfasst werden; eine technische In-Place-Korrektur ist nur vor der Veröffentlichung möglich.
 - Gleichzeitige Importläufe werden durch Transaktion und Eindeutigkeitsindizes geschützt; ein echter Mehrbenutzer-Lasttest ist nicht Teil dieses Schritts.
-- Am 3. Dezember 2026 wurden Import, Re-Import, der synthetische SchG-Pilot und die Wissensverknüpfung in PGlite bestanden. Ein realer Quellenimport, ein Produktionslauf und ein Browser-Klicktest wurden nicht ausgeführt.
+- Am 3. Dezember 2026 bestanden 46 Adaptertests, der PGlite-Test der universellen Migration, die Knowledge- und Selftest-Typechecks sowie die Selftest-Abdeckung. Ein realer Quellenimport (auch GII), ein PDF-/OCR-Lauf mit echtem Gesetzblatt, ein Produktionslauf und ein Browser-Klicktest wurden nicht ausgeführt.
 
 ### `knowledge.law-text-reader`
 

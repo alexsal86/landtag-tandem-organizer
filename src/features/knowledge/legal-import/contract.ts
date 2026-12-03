@@ -9,11 +9,19 @@ export const LEGAL_ACT_IMPORT_FORMAT = "legal-act-import" as const;
 export const LEGAL_ACT_IMPORT_SCHEMA_VERSION = "1.0.0" as const;
 export const LEGAL_ACT_IMPORT_SCHEMA_ID = "legal-act-import/v1" as const;
 
-export const LEGAL_ACT_IMPORT_JURISDICTIONS = ["bund", "land", "kommune", "eu", "sonstige"] as const;
+export const LEGAL_ACT_IMPORT_JURISDICTIONS = [
+  "bund",
+  "land",
+  "kommune",
+  "eu",
+  "international",
+  "sonstige",
+] as const;
 export const LEGAL_ACT_IMPORT_VERSION_KINDS = [
   "official_promulgation",
   "consolidated",
   "parliamentary_draft",
+  "amendment",
 ] as const;
 export const LEGAL_ACT_IMPORT_VERSION_STATUSES = ["draft", "future", "in_force", "repealed", "unknown"] as const;
 export const LEGAL_ACT_IMPORT_COMPLETENESS = ["complete", "partial", "unknown"] as const;
@@ -276,6 +284,15 @@ const documentSchema = z
         code: z.ZodIssueCode.custom,
         message: "Ein parlamentarischer Entwurf muss den Status draft tragen.",
         path: ["version", "status"],
+      });
+    }
+
+    if (document.version.version_kind === "amendment" && document.version.completeness === "complete") {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message:
+          "Ein Änderungsgesetz ist keine vollständige konsolidierte Fassung; die Konsolidierung bleibt ausstehend.",
+        path: ["version", "completeness"],
       });
     }
 

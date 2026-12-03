@@ -607,6 +607,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `import-party-associations` | wahl |
 | `import-representatives` | wahl |
 | `knowledge-collaboration` | wissen |
+| `legal-source-fetch` | wissen |
 | `log-audit-event` | verwaltung |
 | `log-auth-failure` | verwaltung |
 | `manage-tenant-user` | verwaltung |
