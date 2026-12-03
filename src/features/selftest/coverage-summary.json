@@ -2,8 +2,8 @@
   "schemaVersion": 2,
   "source": "src/integrations/supabase/types.ts",
   "counts": {
-    "total": 384,
-    "scenario": 128,
+    "total": 394,
+    "scenario": 138,
     "deferred": 114,
     "excluded": 142,
     "missing": 0,
@@ -1666,10 +1666,30 @@
       "registered": true
     },
     {
+      "id": "law-text-reader",
+      "title": "Digitaler Gesetzestext",
+      "touches": [
+        "legal_acts",
+        "legal_act_versions",
+        "legal_provisions",
+        "legal_provision_versions"
+      ],
+      "features": [
+        "knowledge",
+        "legislation",
+        "permissions"
+      ],
+      "writes": [],
+      "registered": true
+    },
+    {
       "id": "laws-catalog",
       "title": "Gesetzeskatalog",
       "touches": [
-        "laws"
+        "laws",
+        "legal_acts",
+        "law_legal_act_link_events",
+        "law_catalog_pins"
       ],
       "features": [
         "knowledge",
@@ -1677,6 +1697,16 @@
         "permissions"
       ],
       "writes": [
+        {
+          "table": "law_catalog_pins",
+          "columns": [
+            "tenant_id",
+            "user_id",
+            "law_id",
+            "legal_act_id",
+            "created_at"
+          ]
+        },
         {
           "table": "laws",
           "columns": [
@@ -1686,6 +1716,7 @@
             "jurisdiction",
             "official_url",
             "description",
+            "legal_act_id",
             "created_by",
             "updated_by",
             "created_at",
@@ -1793,6 +1824,156 @@
             "event_type",
             "actor_id",
             "snapshot"
+          ]
+        }
+      ],
+      "registered": true
+    },
+    {
+      "id": "legal-corpus",
+      "title": "Zentraler Rechtsbestand",
+      "touches": [
+        "legal_acts",
+        "legal_act_versions",
+        "legal_provisions",
+        "legal_provision_versions",
+        "legal_import_runs",
+        "legal_import_findings",
+        "legal_sources",
+        "legal_source_documents"
+      ],
+      "features": [
+        "knowledge",
+        "legislation",
+        "permissions"
+      ],
+      "writes": [
+        {
+          "table": "legal_acts",
+          "columns": [
+            "jurisdiction",
+            "canonical_key",
+            "title",
+            "short_title",
+            "official_abbreviation",
+            "gliederungsnummer",
+            "official_reference",
+            "source_url",
+            "description",
+            "external_identifiers",
+            "created_by",
+            "updated_by",
+            "revision"
+          ]
+        },
+        {
+          "table": "legal_act_versions",
+          "columns": [
+            "act_id",
+            "version_kind",
+            "version_label",
+            "status",
+            "completeness",
+            "valid_from",
+            "valid_to",
+            "promulgated_on",
+            "official_reference",
+            "source_key",
+            "source_url",
+            "source_document_id",
+            "source_retrieved_at",
+            "verification_status",
+            "verified_at",
+            "verified_by",
+            "content_hash",
+            "provenance",
+            "is_published",
+            "published_at",
+            "published_by",
+            "imported_at",
+            "imported_by",
+            "notes",
+            "change_kind",
+            "correction_reason",
+            "import_run_id",
+            "revision"
+          ]
+        },
+        {
+          "table": "legal_provisions",
+          "columns": [
+            "act_id",
+            "canonical_key",
+            "provision_type",
+            "created_by"
+          ]
+        },
+        {
+          "table": "legal_provision_versions",
+          "columns": [
+            "act_id",
+            "act_version_id",
+            "provision_id",
+            "parent_provision_id",
+            "label",
+            "heading",
+            "text_content",
+            "text_format",
+            "sort_order",
+            "status",
+            "change_type",
+            "completeness",
+            "valid_from",
+            "valid_to",
+            "source_key",
+            "source_url",
+            "source_document_id",
+            "source_retrieved_at",
+            "verification_status",
+            "verified_at",
+            "verified_by",
+            "content_hash",
+            "provenance",
+            "paragraphs",
+            "import_run_id",
+            "imported_at",
+            "imported_by",
+            "revision"
+          ]
+        },
+        {
+          "table": "legal_import_runs",
+          "columns": [
+            "schema_version",
+            "source_key",
+            "source_url",
+            "payload_hash",
+            "idempotency_key",
+            "mode",
+            "change_kind",
+            "status",
+            "act_id",
+            "act_version_id",
+            "act_canonical_key",
+            "version_label",
+            "summary",
+            "preview",
+            "error_message",
+            "created_by",
+            "created_at",
+            "applied_at"
+          ]
+        },
+        {
+          "table": "legal_import_findings",
+          "columns": [
+            "run_id",
+            "severity",
+            "code",
+            "path",
+            "message",
+            "details",
+            "created_at"
           ]
         }
       ],
@@ -4521,6 +4702,22 @@
       }
     },
     {
+      "table": "law_catalog_pins",
+      "status": "scenario",
+      "scenarios": [
+        "laws-catalog"
+      ],
+      "exception": null
+    },
+    {
+      "table": "law_legal_act_link_events",
+      "status": "scenario",
+      "scenarios": [
+        "laws-catalog"
+      ],
+      "exception": null
+    },
+    {
       "table": "law_proceeding_events",
       "status": "scenario",
       "scenarios": [
@@ -4564,6 +4761,75 @@
         "kind": "excluded",
         "expiresOn": "2027-06-30"
       }
+    },
+    {
+      "table": "legal_act_versions",
+      "status": "scenario",
+      "scenarios": [
+        "law-text-reader",
+        "legal-corpus"
+      ],
+      "exception": null
+    },
+    {
+      "table": "legal_acts",
+      "status": "scenario",
+      "scenarios": [
+        "law-text-reader",
+        "laws-catalog",
+        "legal-corpus"
+      ],
+      "exception": null
+    },
+    {
+      "table": "legal_import_findings",
+      "status": "scenario",
+      "scenarios": [
+        "legal-corpus"
+      ],
+      "exception": null
+    },
+    {
+      "table": "legal_import_runs",
+      "status": "scenario",
+      "scenarios": [
+        "legal-corpus"
+      ],
+      "exception": null
+    },
+    {
+      "table": "legal_provision_versions",
+      "status": "scenario",
+      "scenarios": [
+        "law-text-reader",
+        "legal-corpus"
+      ],
+      "exception": null
+    },
+    {
+      "table": "legal_provisions",
+      "status": "scenario",
+      "scenarios": [
+        "law-text-reader",
+        "legal-corpus"
+      ],
+      "exception": null
+    },
+    {
+      "table": "legal_source_documents",
+      "status": "scenario",
+      "scenarios": [
+        "legal-corpus"
+      ],
+      "exception": null
+    },
+    {
+      "table": "legal_sources",
+      "status": "scenario",
+      "scenarios": [
+        "legal-corpus"
+      ],
+      "exception": null
     },
     {
       "table": "letter_archive_settings",

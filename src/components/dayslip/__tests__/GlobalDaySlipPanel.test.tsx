@@ -61,6 +61,7 @@ describe("Tageszettel panel", () => {
       html: '<p data-line-id="hot">!! <strong>Rückruf</strong> <em>heute</em></p>' + toParagraphHtml({ id: "more", text: "Lesen" }),
       struckLineIds: ["more"],
       recurringInjected: true,
+      dayTemplateInjected: true,
     } }]);
     render(view());
 
@@ -389,6 +390,7 @@ describe("Tageszettel panel", () => {
         ],
         struckLineIds: ["d", "p", "t"],
         recurringInjected: true,
+        dayTemplateInjected: true,
       },
     }]);
     render(view());

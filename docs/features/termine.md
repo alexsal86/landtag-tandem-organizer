@@ -420,7 +420,7 @@ Abgeordnete können private Einzeltermine und Serien mit Titel, Ort und Beschrei
 - **Services:** —
 - **Hooks:** `src/features/calendar/usePrivateCalendarAppointments.ts`
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `has_private_calendar_source`, `calendar_private.enable_calendar_source`, `list_private_calendar_appointments`, `save_private_calendar_appointment`, `delete_private_calendar_appointment`
+- **Datenbankfunktionen:** `has_private_calendar_source`, `list_private_calendar_appointments`, `save_private_calendar_appointment`, `delete_private_calendar_appointment`, `calendar_private.enable_calendar_source`
 - **Tabellen:** —
 - **Abhängigkeiten:** —
 - **Selbsttests:** `appointment-lifecycle`

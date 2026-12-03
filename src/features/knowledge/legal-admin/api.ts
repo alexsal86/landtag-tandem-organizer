@@ -1,0 +1,198 @@
+import { supabase } from "@/integrations/supabase/client";
+import { applyLegalImport, prepareLegalImport, type PrepareLegalImportInput } from "../legal-import/adapters/flow";
+import type {
+  ActClassification,
+  ExistingActSnapshot,
+  LegalImportApplyResult,
+  LegalImportPreparation,
+} from "../legal-import/adapters/types";
+import type { LegalImportRpc } from "../legal-import/pipeline";
+import { identitySnapshotFromRpc } from "./logic";
+import type {
+  AdminActDetail,
+  AdminActsPage,
+  AdminImportDetail,
+  AdminImportFilters,
+  AdminImportsPage,
+  AdminIdentityResult,
+  AdminOverview,
+  AdminProvision,
+  AdminSourceRow,
+  AdminVersionDocument,
+} from "./types";
+
+type UntypedRpc = (
+  name: string,
+  parameters?: Record<string, unknown>,
+) => Promise<{ data: unknown; error: { message?: string; code?: string } | null }>;
+
+/**
+ * supabase.rpc ist eine Methode und greift intern auf this.rest zu. Ein
+ * losgelöster Aufruf (`const rpc = supabase.rpc; rpc(...)`) scheitert mit
+ * "Cannot read properties of undefined (reading 'rest')". Deshalb wird die
+ * Methode einmal an den Client gebunden.
+ */
+const rpcCall = supabase.rpc.bind(supabase) as unknown as UntypedRpc;
+
+const call = async <T>(fn: string, args: Record<string, unknown> = {}): Promise<T> => {
+  const { data, error } = await rpcCall(fn, args);
+  if (error) {
+    throw new Error(error.message || error.code || "Die Serveranfrage ist fehlgeschlagen.");
+  }
+  return data as T;
+};
+
+export const getAdminOverview = (): Promise<AdminOverview> =>
+  call<AdminOverview>("legal_corpus_admin_overview");
+
+export const getAdminActs = (query: string, limit: number, offset: number): Promise<AdminActsPage> =>
+  call<AdminActsPage>("legal_corpus_admin_acts", {
+    p_query: query,
+    p_limit: limit,
+    p_offset: offset,
+  });
+
+export const getAdminAct = (actId: string): Promise<AdminActDetail | null> =>
+  call<AdminActDetail | null>("legal_corpus_admin_act", { p_act: actId });
+
+export const getAdminVersion = (versionId: string): Promise<AdminVersionDocument | null> =>
+  call<AdminVersionDocument | null>("legal_corpus_admin_version", { p_version: versionId });
+
+export const getAdminIdentity = async (canonicalKey: string): Promise<ExistingActSnapshot | null> => {
+  if (!canonicalKey.trim()) return null;
+  const raw = await call<unknown>("legal_corpus_admin_identity", { p_canonical_key: canonicalKey });
+  return identitySnapshotFromRpc(raw);
+};
+
+export const getAdminImports = (
+  filters: AdminImportFilters,
+  limit: number,
+  offset: number,
+): Promise<AdminImportsPage> =>
+  call<AdminImportsPage>("legal_corpus_admin_imports", {
+    p_from: filters.from || null,
+    p_to: filters.to || null,
+    p_source: filters.source || null,
+    p_act: filters.act || null,
+    p_status: filters.status || null,
+    p_limit: limit,
+    p_offset: offset,
+  });
+
+export const getAdminImportDetail = async (runId: string): Promise<AdminImportDetail | null> => {
+  const raw = await call<AdminImportDetail | null>("legal_corpus_import_read", { p_run: runId });
+  if (!raw) return null;
+  return {
+    ...raw,
+    warning_count: raw.warning_count ?? (raw.findings ?? []).filter((finding) => finding.severity === "warning").length,
+    error_count: raw.error_count ?? (raw.findings ?? []).filter((finding) => finding.severity === "error").length,
+    findings: Array.isArray(raw.findings) ? raw.findings : [],
+  };
+};
+
+export const getAdminSources = async (): Promise<AdminSourceRow[]> =>
+  call<AdminSourceRow[]>("legal_corpus_admin_sources");
+
+/** Der Import-Assistent ruft niemals eine externe URL ab. */
+const rejectRemoteFetch = async (): Promise<never> => {
+  throw new Error("Der Verwaltungsimport verarbeitet ausschließlich bereitgestellte Dateien.");
+};
+
+const legalImportRpc: LegalImportRpc = async (fn, args) => {
+  const { data, error } = await rpcCall(fn, args as unknown as Record<string, unknown>);
+  return {
+    data,
+    error: error ? { code: error.code, message: error.message } : null,
+  };
+};
+
+const classify = async (input: {
+  actCanonicalKey: string;
+  classification: ActClassification;
+}): Promise<unknown> =>
+  call("legal_act_classify", {
+    p_act_canonical_key: input.actCanonicalKey,
+    p_act_type: input.classification.actType,
+    p_language: input.classification.language,
+  });
+
+/**
+ * Bereitet eine Datei mit der vorhandenen Adapterpipeline vor. Ist eine
+ * vorhandene Rechtsvorschrift erkennbar, wird der Identitätsabgleich mit einem
+ * zweiten Dry Run ergänzt. Beide Läufe schreiben nichts.
+ */
+export const prepareAdminImport = async (
+  input: PrepareLegalImportInput,
+): Promise<AdminIdentityResult> => {
+  const dependencies = {
+    rpc: legalImportRpc,
+    fetch: rejectRemoteFetch,
+    now: () => new Date().toISOString(),
+  };
+  const first = await prepareLegalImport(input, dependencies);
+  const firstPreparation = first.preparations[0];
+  if (!firstPreparation) {
+    throw new Error("Der Import konnte nicht vorbereitet werden.");
+  }
+  const canonicalKey = firstPreparation.document?.act.canonical_key;
+  if (!canonicalKey) {
+    return { preparation: firstPreparation, identity: null };
+  }
+  try {
+    const identity = await getAdminIdentity(canonicalKey);
+    if (!identity) return { preparation: firstPreparation, identity: null };
+    const second = await prepareLegalImport(input, {
+      ...dependencies,
+      existingActs: [identity],
+    });
+    const preparation = second.preparations[0] ?? firstPreparation;
+    return { preparation, identity };
+  } catch {
+    // Der Entwurf bleibt nutzbar; die Oberfläche kennzeichnet die fehlende
+    // Identitätsprüfung über den Hinweis identity_unchecked.
+    return { preparation: firstPreparation, identity: null };
+  }
+};
+
+export const applyAdminImport = async (
+  preparation: LegalImportPreparation,
+  options: {
+    acknowledgedHints: string[];
+    changeKind?: "legal_change" | "technical_correction";
+    correctionReason?: string | null;
+  },
+): Promise<LegalImportApplyResult> => {
+  if (!preparation.preparedHash) {
+    throw new Error("Der Entwurf besitzt keine Prüfsumme und kann nicht übernommen werden.");
+  }
+  return applyLegalImport(
+    preparation,
+    {
+      confirm: true,
+      preparedHash: preparation.preparedHash,
+      // Die Prüfsumme bindet die Wiederholung an genau diesen Entwurf.
+      idempotencyKey: preparation.preparedHash,
+      acknowledgedHints: options.acknowledgedHints,
+      changeKind: options.changeKind ?? "legal_change",
+      correctionReason: options.correctionReason ?? null,
+    },
+    { rpc: legalImportRpc, classify },
+  );
+};
+
+export const verifyAdminVersion = (
+  versionId: string,
+  status: "verified" | "disputed" | "rejected" | "unverified",
+  note: string | null,
+): Promise<unknown> =>
+  call("legal_corpus_admin_verify", {
+    p_version: versionId,
+    p_status: status,
+    p_note: note && note.trim() ? note.trim() : null,
+  });
+
+export const publishAdminVersion = (versionId: string): Promise<unknown> =>
+  call("legal_act_version_publish", { p_version: versionId });
+
+export const provisionText = (provision: AdminProvision): string =>
+  provision.text_content?.trim() ? provision.text_content : "";

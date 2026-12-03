@@ -283,6 +283,14 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `knowledge.versions` | `knowledge.answer` |
 | `knowledge.collaboration` | `knowledge.answer` |
 | `knowledge.global-question` | `knowledge.ask` |
+| `knowledge.legal-import` | `knowledge.legal-corpus` |
+| `knowledge.legal-admin` | `knowledge.legal-corpus` |
+| `knowledge.legal-admin` | `knowledge.legal-import` |
+| `knowledge.legal-admin` | `knowledge.law-text-reader` |
+| `knowledge.law-text-reader` | `knowledge.legal-corpus` |
+| `knowledge.law-text-reader` | `knowledge.laws-catalog` |
+| `knowledge.law-legal-act-link` | `knowledge.laws-catalog` |
+| `knowledge.law-legal-act-link` | `knowledge.legal-corpus` |
 
 ## Bereichsübergänge
 
@@ -602,6 +610,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `import-party-associations` | wahl |
 | `import-representatives` | wahl |
 | `knowledge-collaboration` | wissen |
+| `legal-source-fetch` | wissen |
 | `log-audit-event` | verwaltung |
 | `log-auth-failure` | verwaltung |
 | `manage-tenant-user` | verwaltung |

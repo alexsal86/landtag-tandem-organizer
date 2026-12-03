@@ -1331,9 +1331,9 @@ export type Database = {
           has_external_guests: boolean | null
           id: string
           is_all_day: boolean
-          leave_request_id: string | null
           last_invitation_sent_at: string | null
           last_invitation_sequence: number
+          leave_request_id: string | null
           location: string | null
           meeting_details: string | null
           meeting_id: string | null
@@ -1341,12 +1341,12 @@ export type Database = {
           party_association_id: string | null
           poll_id: string | null
           priority: string | null
-          task_decision_id: string | null
           recurrence_end_date: string | null
           recurrence_rule: string | null
           reminder_minutes: number | null
           start_time: string
           status: string | null
+          task_decision_id: string | null
           tenant_id: string
           title: string
           travel_minutes: number | null
@@ -1430,9 +1430,9 @@ export type Database = {
           has_external_guests?: boolean | null
           id?: string
           is_all_day?: boolean
-          leave_request_id?: string | null
           last_invitation_sent_at?: string | null
           last_invitation_sequence?: number
+          leave_request_id?: string | null
           location?: string | null
           meeting_details?: string | null
           meeting_id?: string | null
@@ -1440,12 +1440,12 @@ export type Database = {
           party_association_id?: string | null
           poll_id?: string | null
           priority?: string | null
-          task_decision_id?: string | null
           recurrence_end_date?: string | null
           recurrence_rule?: string | null
           reminder_minutes?: number | null
           start_time: string
           status?: string | null
+          task_decision_id?: string | null
           tenant_id: string
           title: string
           travel_minutes?: number | null
@@ -1479,9 +1479,9 @@ export type Database = {
           has_external_guests?: boolean | null
           id?: string
           is_all_day?: boolean
-          leave_request_id?: string | null
           last_invitation_sent_at?: string | null
           last_invitation_sequence?: number
+          leave_request_id?: string | null
           location?: string | null
           meeting_details?: string | null
           meeting_id?: string | null
@@ -1494,8 +1494,8 @@ export type Database = {
           reminder_minutes?: number | null
           start_time?: string
           status?: string | null
-          tenant_id?: string
           task_decision_id?: string | null
+          tenant_id?: string
           title?: string
           travel_minutes?: number | null
           updated_at?: string
@@ -1531,6 +1531,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "appointments_leave_request_id_fkey"
+            columns: ["leave_request_id"]
+            isOneToOne: false
+            referencedRelation: "leave_requests"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "appointments_meeting_fk"
             columns: ["meeting_id"]
             isOneToOne: true
@@ -1549,6 +1556,13 @@ export type Database = {
             columns: ["poll_id"]
             isOneToOne: false
             referencedRelation: "appointment_polls"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appointments_task_decision_id_fkey"
+            columns: ["task_decision_id"]
+            isOneToOne: false
+            referencedRelation: "task_decisions"
             referencedColumns: ["id"]
           },
           {
@@ -4345,7 +4359,7 @@ export type Database = {
           day_key: string
           id: string
           revision: number
-          tenant_id: string | null
+          tenant_id: string
           updated_at: string
           user_id: string
         }
@@ -4355,7 +4369,7 @@ export type Database = {
           day_key: string
           id?: string
           revision?: number
-          tenant_id?: string | null
+          tenant_id: string
           updated_at?: string
           user_id: string
         }
@@ -4364,7 +4378,7 @@ export type Database = {
           day_key?: string
           id?: string
           revision?: number
-          tenant_id?: string | null
+          tenant_id?: string
           updated_at?: string
           user_id?: string
         }
@@ -4493,6 +4507,49 @@ export type Database = {
           },
         ]
       }
+      decision_email_templates: {
+        Row: {
+          closing: string
+          created_at: string
+          greeting: string
+          id: string
+          instruction: string
+          introduction: string
+          question_prompt: string
+          signature: string
+          subject: string
+          tenant_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          closing?: string
+          created_at?: string
+          greeting?: string
+          id?: string
+          instruction?: string
+          introduction?: string
+          question_prompt?: string
+          signature?: string
+          subject?: string
+          tenant_id: string
+          updated_at?: string
+        }
+        Update: {
+          closing?: string
+          created_at?: string
+          greeting?: string
+          id?: string
+          instruction?: string
+          introduction?: string
+          question_prompt?: string
+          signature?: string
+          subject?: string
+          tenant_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       decision_follow_up_effects: {
         Row: {
           created_at: string
@@ -4608,49 +4665,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
-      }
-      decision_email_templates: {
-        Row: {
-          closing: string
-          created_at: string
-          greeting: string
-          id: string
-          instruction: string
-          introduction: string
-          question_prompt: string
-          signature: string
-          subject: string
-          tenant_id: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          closing?: string
-          created_at?: string
-          greeting?: string
-          id?: string
-          instruction?: string
-          introduction?: string
-          question_prompt?: string
-          signature?: string
-          subject?: string
-          tenant_id: string
-          updated_at?: string
-        }
-        Update: {
-          closing?: string
-          created_at?: string
-          greeting?: string
-          id?: string
-          instruction?: string
-          introduction?: string
-          question_prompt?: string
-          signature?: string
-          subject?: string
-          tenant_id?: string
-          updated_at?: string
-        }
-        Relationships: []
       }
       decision_invitation_dispatches: {
         Row: {
@@ -10774,6 +10788,8 @@ export type Database = {
           id: string
           law_id: string
           legal_as_of: string | null
+          legal_provision_id: string | null
+          legal_provision_version_id: string | null
           provision_reference: string | null
           question_id: string
           superseded_at: string | null
@@ -10781,12 +10797,15 @@ export type Database = {
           tenant_id: string
           transferred_from_link_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
           id?: string
           law_id: string
           legal_as_of?: string | null
+          legal_provision_id?: string | null
+          legal_provision_version_id?: string | null
           provision_reference?: string | null
           question_id: string
           superseded_at?: string | null
@@ -10800,6 +10819,8 @@ export type Database = {
           id?: string
           law_id?: string
           legal_as_of?: string | null
+          legal_provision_id?: string | null
+          legal_provision_version_id?: string | null
           provision_reference?: string | null
           question_id?: string
           superseded_at?: string | null
@@ -10809,24 +10830,38 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "knowledge_law_links_superseded_by_link_id_fkey"
-            columns: ["superseded_by_link_id"]
-            isOneToOne: false
-            referencedRelation: "knowledge_law_links"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "knowledge_law_links_transferred_from_link_id_fkey"
-            columns: ["transferred_from_link_id"]
-            isOneToOne: false
-            referencedRelation: "knowledge_law_links"
-            referencedColumns: ["id"]
-          },
-          {
             foreignKeyName: "knowledge_law_links_law_fkey"
             columns: ["tenant_id", "law_id"]
             isOneToOne: false
             referencedRelation: "laws"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "knowledge_law_links_legal_provision_fkey"
+            columns: ["legal_provision_id"]
+            isOneToOne: false
+            referencedRelation: "legal_provisions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "knowledge_law_links_legal_provision_version_fkey"
+            columns: ["legal_provision_version_id"]
+            isOneToOne: false
+            referencedRelation: "legal_provision_versions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "knowledge_law_links_question_fkey"
+            columns: ["tenant_id", "question_id"]
+            isOneToOne: false
+            referencedRelation: "knowledge_question_cards"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "knowledge_law_links_question_fkey"
+            columns: ["tenant_id", "question_id"]
+            isOneToOne: false
+            referencedRelation: "knowledge_question_summaries"
             referencedColumns: ["tenant_id", "id"]
           },
           {
@@ -10837,10 +10872,24 @@ export type Database = {
             referencedColumns: ["tenant_id", "id"]
           },
           {
+            foreignKeyName: "knowledge_law_links_superseded_by_link_id_fkey"
+            columns: ["superseded_by_link_id"]
+            isOneToOne: false
+            referencedRelation: "knowledge_law_links"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "knowledge_law_links_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
             referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "knowledge_law_links_transferred_from_link_id_fkey"
+            columns: ["transferred_from_link_id"]
+            isOneToOne: false
+            referencedRelation: "knowledge_law_links"
             referencedColumns: ["id"]
           },
         ]
@@ -11473,58 +11522,112 @@ export type Database = {
           },
         ]
       }
-      laws: {
+      law_catalog_pins: {
         Row: {
-          archived_at: string | null
-          archived_by: string | null
           created_at: string
-          created_by: string
-          description: string
           id: string
-          jurisdiction: string
-          official_url: string | null
-          revision: number
-          short_title: string
+          law_id: string | null
+          legal_act_id: string | null
           tenant_id: string
-          title: string
-          updated_at: string
-          updated_by: string
+          user_id: string
         }
+        ComputedFields: never
         Insert: {
-          archived_at?: string | null
-          archived_by?: string | null
           created_at?: string
-          created_by: string
-          description?: string
           id?: string
-          jurisdiction: string
-          official_url?: string | null
-          revision?: number
-          short_title: string
+          law_id?: string | null
+          legal_act_id?: string | null
           tenant_id: string
-          title: string
-          updated_at?: string
-          updated_by: string
+          user_id: string
         }
         Update: {
-          archived_at?: string | null
-          archived_by?: string | null
           created_at?: string
-          created_by?: string
-          description?: string
           id?: string
-          jurisdiction?: string
-          official_url?: string | null
-          revision?: number
-          short_title?: string
+          law_id?: string | null
+          legal_act_id?: string | null
           tenant_id?: string
-          title?: string
-          updated_at?: string
-          updated_by?: string
+          user_id?: string
         }
         Relationships: [
           {
-            foreignKeyName: "laws_tenant_id_fkey"
+            foreignKeyName: "law_catalog_pins_law_tenant_fkey"
+            columns: ["tenant_id", "law_id"]
+            isOneToOne: false
+            referencedRelation: "laws"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "law_catalog_pins_legal_act_id_fkey"
+            columns: ["legal_act_id"]
+            isOneToOne: false
+            referencedRelation: "legal_acts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "law_catalog_pins_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      law_legal_act_link_events: {
+        Row: {
+          action: string
+          changed_at: string
+          changed_by: string | null
+          id: string
+          law_id: string
+          legal_act_id: string | null
+          previous_legal_act_id: string | null
+          tenant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          changed_at?: string
+          changed_by?: string | null
+          id?: string
+          law_id: string
+          legal_act_id?: string | null
+          previous_legal_act_id?: string | null
+          tenant_id: string
+        }
+        Update: {
+          action?: string
+          changed_at?: string
+          changed_by?: string | null
+          id?: string
+          law_id?: string
+          legal_act_id?: string | null
+          previous_legal_act_id?: string | null
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "law_legal_act_link_events_law_id_fkey"
+            columns: ["law_id"]
+            isOneToOne: false
+            referencedRelation: "laws"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "law_legal_act_link_events_legal_act_id_fkey"
+            columns: ["legal_act_id"]
+            isOneToOne: false
+            referencedRelation: "legal_acts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "law_legal_act_link_events_previous_legal_act_id_fkey"
+            columns: ["previous_legal_act_id"]
+            isOneToOne: false
+            referencedRelation: "legal_acts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "law_legal_act_link_events_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
             referencedRelation: "tenants"
@@ -11543,10 +11646,11 @@ export type Database = {
           link_id: string
           relation_type: string
           revision: number
-          snapshot: Json
+          snapshot: NonNullable<Json>
           tenant_id: string
           vorgangs_id: string
         }
+        ComputedFields: never
         Insert: {
           actor_id?: string | null
           created_at?: string
@@ -11557,7 +11661,7 @@ export type Database = {
           link_id: string
           relation_type: string
           revision: number
-          snapshot?: Json
+          snapshot?: NonNullable<Json>
           tenant_id: string
           vorgangs_id: string
         }
@@ -11571,7 +11675,7 @@ export type Database = {
           link_id?: string
           relation_type?: string
           revision?: number
-          snapshot?: Json
+          snapshot?: NonNullable<Json>
           tenant_id?: string
           vorgangs_id?: string
         }
@@ -11601,6 +11705,7 @@ export type Database = {
           updated_by: string
           vorgangs_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -11633,13 +11738,6 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "law_proceedings_proceeding_fkey"
-            columns: ["legislature", "vorgangs_id"]
-            isOneToOne: false
-            referencedRelation: "parlis_proceedings"
-            referencedColumns: ["legislature", "vorgangs_id"]
-          },
-          {
             foreignKeyName: "law_proceedings_law_fkey"
             columns: ["tenant_id", "law_id"]
             isOneToOne: false
@@ -11647,7 +11745,84 @@ export type Database = {
             referencedColumns: ["tenant_id", "id"]
           },
           {
+            foreignKeyName: "law_proceedings_proceeding_fkey"
+            columns: ["legislature", "vorgangs_id"]
+            isOneToOne: false
+            referencedRelation: "parlis_proceedings"
+            referencedColumns: ["legislature", "vorgangs_id"]
+          },
+          {
             foreignKeyName: "law_proceedings_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      laws: {
+        Row: {
+          archived_at: string | null
+          archived_by: string | null
+          created_at: string
+          created_by: string
+          description: string
+          id: string
+          jurisdiction: string
+          legal_act_id: string | null
+          official_url: string | null
+          revision: number
+          short_title: string
+          tenant_id: string
+          title: string
+          updated_at: string
+          updated_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          archived_by?: string | null
+          created_at?: string
+          created_by: string
+          description?: string
+          id?: string
+          jurisdiction: string
+          legal_act_id?: string | null
+          official_url?: string | null
+          revision?: number
+          short_title: string
+          tenant_id: string
+          title: string
+          updated_at?: string
+          updated_by: string
+        }
+        Update: {
+          archived_at?: string | null
+          archived_by?: string | null
+          created_at?: string
+          created_by?: string
+          description?: string
+          id?: string
+          jurisdiction?: string
+          legal_act_id?: string | null
+          official_url?: string | null
+          revision?: number
+          short_title?: string
+          tenant_id?: string
+          title?: string
+          updated_at?: string
+          updated_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "laws_legal_act_fkey"
+            columns: ["legal_act_id"]
+            isOneToOne: false
+            referencedRelation: "legal_acts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "laws_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
             referencedRelation: "tenants"
@@ -11674,8 +11849,9 @@ export type Database = {
           type: Database["public"]["Enums"]["leave_type"]
           updated_at: string
           user_id: string
+          leave_request_decider_allowed: boolean | null
         }
-        ComputedFields: never
+        ComputedFields: "leave_request_decider_allowed"
         Insert: {
           created_at?: string
           decided_at?: string | null
@@ -11697,6 +11873,9 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
           deputy_user_id?: string | null
           end_date?: string
           end_time?: string | null
@@ -11706,6 +11885,7 @@ export type Database = {
           reason?: string | null
           start_date?: string
           start_time?: string | null
+          status?: Database["public"]["Enums"]["leave_status"]
           type?: Database["public"]["Enums"]["leave_type"]
           updated_at?: string
           user_id?: string
@@ -11720,6 +11900,7 @@ export type Database = {
           tenant_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           leave_request_id: string
@@ -11736,6 +11917,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "leave_return_tasks_leave_request_id_fkey"
+            columns: ["leave_request_id"]
+            isOneToOne: true
+            referencedRelation: "leave_requests"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "leave_return_tasks_task_id_fkey"
             columns: ["task_id"]
             isOneToOne: false
@@ -11744,7 +11932,611 @@ export type Database = {
           },
         ]
       }
-
+      legal_act_versions: {
+        Row: {
+          act_id: string
+          change_kind: string
+          completeness: string
+          content_hash: string
+          correction_reason: string | null
+          created_at: string
+          id: string
+          import_run_id: string | null
+          imported_at: string
+          imported_by: string | null
+          is_published: boolean
+          notes: string | null
+          official_reference: string | null
+          promulgated_on: string | null
+          provenance: NonNullable<Json>
+          published_at: string | null
+          published_by: string | null
+          revision: number
+          source_document_id: string | null
+          source_key: string
+          source_retrieved_at: string | null
+          source_url: string | null
+          status: string
+          updated_at: string
+          valid_from: string
+          valid_to: string | null
+          validity: unknown
+          verification_status: string
+          verified_at: string | null
+          verified_by: string | null
+          version_kind: string
+          version_label: string
+        }
+        ComputedFields: never
+        Insert: {
+          act_id: string
+          change_kind?: string
+          completeness?: string
+          content_hash: string
+          correction_reason?: string | null
+          created_at?: string
+          id?: string
+          import_run_id?: string | null
+          imported_at?: string
+          imported_by?: string | null
+          is_published?: boolean
+          notes?: string | null
+          official_reference?: string | null
+          promulgated_on?: string | null
+          provenance?: NonNullable<Json>
+          published_at?: string | null
+          published_by?: string | null
+          revision?: number
+          source_document_id?: string | null
+          source_key: string
+          source_retrieved_at?: string | null
+          source_url?: string | null
+          status?: string
+          updated_at?: string
+          valid_from: string
+          valid_to?: string | null
+          validity?: never
+          verification_status?: string
+          verified_at?: string | null
+          verified_by?: string | null
+          version_kind: string
+          version_label: string
+        }
+        Update: {
+          act_id?: string
+          change_kind?: string
+          completeness?: string
+          content_hash?: string
+          correction_reason?: string | null
+          created_at?: string
+          id?: string
+          import_run_id?: string | null
+          imported_at?: string
+          imported_by?: string | null
+          is_published?: boolean
+          notes?: string | null
+          official_reference?: string | null
+          promulgated_on?: string | null
+          provenance?: NonNullable<Json>
+          published_at?: string | null
+          published_by?: string | null
+          revision?: number
+          source_document_id?: string | null
+          source_key?: string
+          source_retrieved_at?: string | null
+          source_url?: string | null
+          status?: string
+          updated_at?: string
+          valid_from?: string
+          valid_to?: string | null
+          validity?: never
+          verification_status?: string
+          verified_at?: string | null
+          verified_by?: string | null
+          version_kind?: string
+          version_label?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "legal_act_versions_act_fkey"
+            columns: ["act_id"]
+            isOneToOne: false
+            referencedRelation: "legal_acts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      legal_acts: {
+        Row: {
+          act_type: string | null
+          canonical_key: string
+          created_at: string
+          created_by: string | null
+          description: string
+          external_identifiers: NonNullable<Json>
+          gliederungsnummer: string | null
+          id: string
+          jurisdiction: string
+          language: string | null
+          official_abbreviation: string | null
+          official_reference: string | null
+          revision: number
+          short_title: string
+          source_url: string | null
+          title: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          act_type?: string | null
+          canonical_key: string
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          external_identifiers?: NonNullable<Json>
+          gliederungsnummer?: string | null
+          id?: string
+          jurisdiction: string
+          language?: string | null
+          official_abbreviation?: string | null
+          official_reference?: string | null
+          revision?: number
+          short_title: string
+          source_url?: string | null
+          title: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          act_type?: string | null
+          canonical_key?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          external_identifiers?: NonNullable<Json>
+          gliederungsnummer?: string | null
+          id?: string
+          jurisdiction?: string
+          language?: string | null
+          official_abbreviation?: string | null
+          official_reference?: string | null
+          revision?: number
+          short_title?: string
+          source_url?: string | null
+          title?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      legal_import_findings: {
+        Row: {
+          code: string
+          created_at: string
+          details: NonNullable<Json>
+          id: string
+          message: string
+          path: string | null
+          run_id: string
+          severity: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          details?: NonNullable<Json>
+          id?: string
+          message: string
+          path?: string | null
+          run_id: string
+          severity: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          details?: NonNullable<Json>
+          id?: string
+          message?: string
+          path?: string | null
+          run_id?: string
+          severity?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "legal_import_findings_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "legal_import_runs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      legal_import_runs: {
+        Row: {
+          act_canonical_key: string
+          act_id: string | null
+          act_version_id: string | null
+          applied_at: string | null
+          change_kind: string
+          created_at: string
+          created_by: string | null
+          error_message: string | null
+          id: string
+          idempotency_key: string
+          mode: string
+          payload_hash: string
+          preview: NonNullable<Json>
+          schema_version: string
+          source_key: string
+          source_url: string | null
+          status: string
+          summary: NonNullable<Json>
+          version_label: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          act_canonical_key: string
+          act_id?: string | null
+          act_version_id?: string | null
+          applied_at?: string | null
+          change_kind?: string
+          created_at?: string
+          created_by?: string | null
+          error_message?: string | null
+          id?: string
+          idempotency_key: string
+          mode?: string
+          payload_hash: string
+          preview?: NonNullable<Json>
+          schema_version: string
+          source_key: string
+          source_url?: string | null
+          status: string
+          summary?: NonNullable<Json>
+          version_label?: string | null
+        }
+        Update: {
+          act_canonical_key?: string
+          act_id?: string | null
+          act_version_id?: string | null
+          applied_at?: string | null
+          change_kind?: string
+          created_at?: string
+          created_by?: string | null
+          error_message?: string | null
+          id?: string
+          idempotency_key?: string
+          mode?: string
+          payload_hash?: string
+          preview?: NonNullable<Json>
+          schema_version?: string
+          source_key?: string
+          source_url?: string | null
+          status?: string
+          summary?: NonNullable<Json>
+          version_label?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "legal_import_runs_act_id_fkey"
+            columns: ["act_id"]
+            isOneToOne: false
+            referencedRelation: "legal_acts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "legal_import_runs_act_version_id_fkey"
+            columns: ["act_version_id"]
+            isOneToOne: false
+            referencedRelation: "legal_act_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      legal_provision_versions: {
+        Row: {
+          act_id: string
+          act_version_id: string
+          change_type: string
+          completeness: string
+          content_hash: string
+          created_at: string
+          heading: string | null
+          id: string
+          import_run_id: string | null
+          imported_at: string
+          imported_by: string | null
+          label: string
+          paragraphs: NonNullable<Json>
+          parent_provision_id: string | null
+          provenance: NonNullable<Json>
+          provision_id: string
+          revision: number
+          sort_order: number
+          source_document_id: string | null
+          source_key: string
+          source_retrieved_at: string | null
+          source_url: string | null
+          status: string
+          text_content: string
+          text_format: string
+          updated_at: string
+          valid_from: string
+          valid_to: string | null
+          validity: unknown
+          verification_status: string
+          verified_at: string | null
+          verified_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          act_id: string
+          act_version_id: string
+          change_type?: string
+          completeness?: string
+          content_hash: string
+          created_at?: string
+          heading?: string | null
+          id?: string
+          import_run_id?: string | null
+          imported_at?: string
+          imported_by?: string | null
+          label: string
+          paragraphs?: NonNullable<Json>
+          parent_provision_id?: string | null
+          provenance?: NonNullable<Json>
+          provision_id: string
+          revision?: number
+          sort_order?: number
+          source_document_id?: string | null
+          source_key: string
+          source_retrieved_at?: string | null
+          source_url?: string | null
+          status?: string
+          text_content?: string
+          text_format?: string
+          updated_at?: string
+          valid_from: string
+          valid_to?: string | null
+          validity?: never
+          verification_status?: string
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Update: {
+          act_id?: string
+          act_version_id?: string
+          change_type?: string
+          completeness?: string
+          content_hash?: string
+          created_at?: string
+          heading?: string | null
+          id?: string
+          import_run_id?: string | null
+          imported_at?: string
+          imported_by?: string | null
+          label?: string
+          paragraphs?: NonNullable<Json>
+          parent_provision_id?: string | null
+          provenance?: NonNullable<Json>
+          provision_id?: string
+          revision?: number
+          sort_order?: number
+          source_document_id?: string | null
+          source_key?: string
+          source_retrieved_at?: string | null
+          source_url?: string | null
+          status?: string
+          text_content?: string
+          text_format?: string
+          updated_at?: string
+          valid_from?: string
+          valid_to?: string | null
+          validity?: never
+          verification_status?: string
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "legal_provision_versions_act_version_fkey"
+            columns: ["act_id", "act_version_id"]
+            isOneToOne: false
+            referencedRelation: "legal_act_versions"
+            referencedColumns: ["act_id", "id"]
+          },
+          {
+            foreignKeyName: "legal_provision_versions_parent_fkey"
+            columns: ["act_id", "parent_provision_id"]
+            isOneToOne: false
+            referencedRelation: "legal_provisions"
+            referencedColumns: ["act_id", "id"]
+          },
+          {
+            foreignKeyName: "legal_provision_versions_provision_fkey"
+            columns: ["act_id", "provision_id"]
+            isOneToOne: false
+            referencedRelation: "legal_provisions"
+            referencedColumns: ["act_id", "id"]
+          },
+        ]
+      }
+      legal_provisions: {
+        Row: {
+          act_id: string
+          canonical_key: string
+          created_at: string
+          created_by: string | null
+          external_identifiers: NonNullable<Json>
+          id: string
+          provision_type: string
+        }
+        ComputedFields: never
+        Insert: {
+          act_id: string
+          canonical_key: string
+          created_at?: string
+          created_by?: string | null
+          external_identifiers?: NonNullable<Json>
+          id?: string
+          provision_type: string
+        }
+        Update: {
+          act_id?: string
+          canonical_key?: string
+          created_at?: string
+          created_by?: string | null
+          external_identifiers?: NonNullable<Json>
+          id?: string
+          provision_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "legal_provisions_act_fkey"
+            columns: ["act_id"]
+            isOneToOne: false
+            referencedRelation: "legal_acts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      legal_source_documents: {
+        Row: {
+          act_canonical_key: string | null
+          adapter_key: string | null
+          adapter_version: string | null
+          content_hash: string | null
+          created_at: string
+          details: NonNullable<Json>
+          etag: string | null
+          fetch_status: string
+          final_url: string | null
+          id: string
+          last_changed_at: string | null
+          last_fetched_at: string | null
+          last_modified: string | null
+          last_success_at: string | null
+          media_type: string | null
+          source_document_id: string
+          source_key: string
+          source_url: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          act_canonical_key?: string | null
+          adapter_key?: string | null
+          adapter_version?: string | null
+          content_hash?: string | null
+          created_at?: string
+          details?: NonNullable<Json>
+          etag?: string | null
+          fetch_status?: string
+          final_url?: string | null
+          id?: string
+          last_changed_at?: string | null
+          last_fetched_at?: string | null
+          last_modified?: string | null
+          last_success_at?: string | null
+          media_type?: string | null
+          source_document_id: string
+          source_key: string
+          source_url?: string | null
+          updated_at?: string
+        }
+        Update: {
+          act_canonical_key?: string | null
+          adapter_key?: string | null
+          adapter_version?: string | null
+          content_hash?: string | null
+          created_at?: string
+          details?: NonNullable<Json>
+          etag?: string | null
+          fetch_status?: string
+          final_url?: string | null
+          id?: string
+          last_changed_at?: string | null
+          last_fetched_at?: string | null
+          last_modified?: string | null
+          last_success_at?: string | null
+          media_type?: string | null
+          source_document_id?: string
+          source_key?: string
+          source_url?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "legal_source_documents_source_key_fkey"
+            columns: ["source_key"]
+            isOneToOne: false
+            referencedRelation: "legal_sources"
+            referencedColumns: ["source_key"]
+          },
+        ]
+      }
+      legal_sources: {
+        Row: {
+          adapter_key: string | null
+          adapter_version: string | null
+          attribution: string
+          created_at: string
+          formats: string[]
+          history_scope: string
+          identifier_schemes: string[]
+          label: string
+          last_reviewed_at: string | null
+          publisher: string
+          reason: string | null
+          source_key: string
+          status: string
+          terms_url: string | null
+          updated_at: string
+          usage_basis: string
+          usage_class: string
+        }
+        ComputedFields: never
+        Insert: {
+          adapter_key?: string | null
+          adapter_version?: string | null
+          attribution: string
+          created_at?: string
+          formats?: string[]
+          history_scope?: string
+          identifier_schemes?: string[]
+          label: string
+          last_reviewed_at?: string | null
+          publisher: string
+          reason?: string | null
+          source_key: string
+          status: string
+          terms_url?: string | null
+          updated_at?: string
+          usage_basis: string
+          usage_class: string
+        }
+        Update: {
+          adapter_key?: string | null
+          adapter_version?: string | null
+          attribution?: string
+          created_at?: string
+          formats?: string[]
+          history_scope?: string
+          identifier_schemes?: string[]
+          label?: string
+          last_reviewed_at?: string | null
+          publisher?: string
+          reason?: string | null
+          source_key?: string
+          status?: string
+          terms_url?: string | null
+          updated_at?: string
+          usage_basis?: string
+          usage_class?: string
+        }
+        Relationships: []
+      }
       letter_archive_settings: {
         Row: {
           auto_archive_days: number | null
@@ -17849,6 +18641,11 @@ export type Database = {
           id: string
           invited_at: string
           token: string | null
+          token_expires_at: string | null
+          token_failed_attempts: number
+          token_last_used_at: string | null
+          token_locked_until: string | null
+          token_revoked_at: string | null
           user_id: string
         }
         ComputedFields: never
@@ -17857,6 +18654,11 @@ export type Database = {
           id?: string
           invited_at?: string
           token?: string | null
+          token_expires_at?: string | null
+          token_failed_attempts?: number
+          token_last_used_at?: string | null
+          token_locked_until?: string | null
+          token_revoked_at?: string | null
           user_id: string
         }
         Update: {
@@ -17864,6 +18666,11 @@ export type Database = {
           id?: string
           invited_at?: string
           token?: string | null
+          token_expires_at?: string | null
+          token_failed_attempts?: number
+          token_last_used_at?: string | null
+          token_locked_until?: string | null
+          token_revoked_at?: string | null
           user_id?: string
         }
         Relationships: [
@@ -18141,7 +18948,7 @@ export type Database = {
           created_by: string
           decided_at: string | null
           decision_result: Json | null
-          decision_rule: Json
+          decision_rule: NonNullable<Json>
           description: string | null
           id: string
           implementation_started_at: string | null
@@ -18156,6 +18963,7 @@ export type Database = {
           priority: number | null
           response_deadline: string | null
           response_options: Json | null
+          search_vector: unknown
           status: string
           subtask_id: string | null
           task_id: string | null
@@ -18178,18 +18986,24 @@ export type Database = {
           case_item_id?: string | null
           created_at?: string
           created_by: string
-          decision_rule?: Json
+          decided_at?: string | null
+          decision_result?: Json | null
+          decision_rule?: NonNullable<Json>
           description?: string | null
           id?: string
+          implementation_started_at?: string | null
           invite_via_email?: boolean
           jour_fixe_reserved_meeting_id?: string | null
           letter_id?: string | null
           meeting_id?: string | null
           meeting_result?: string | null
           pending_for_jour_fixe?: boolean
+          phase?: string
+          phase_changed_at?: string
           priority?: number | null
           response_deadline?: string | null
           response_options?: Json | null
+          search_vector?: never
           status?: string
           subtask_id?: string | null
           task_id?: string | null
@@ -18211,18 +19025,24 @@ export type Database = {
           case_item_id?: string | null
           created_at?: string
           created_by?: string
-          decision_rule?: Json
+          decided_at?: string | null
+          decision_result?: Json | null
+          decision_rule?: NonNullable<Json>
           description?: string | null
           id?: string
+          implementation_started_at?: string | null
           invite_via_email?: boolean
           jour_fixe_reserved_meeting_id?: string | null
           letter_id?: string | null
           meeting_id?: string | null
           meeting_result?: string | null
           pending_for_jour_fixe?: boolean
+          phase?: string
+          phase_changed_at?: string
           priority?: number | null
           response_deadline?: string | null
           response_options?: Json | null
+          search_vector?: never
           status?: string
           subtask_id?: string | null
           task_id?: string | null
@@ -18232,6 +19052,13 @@ export type Database = {
           visible_to_all?: boolean
         }
         Relationships: [
+          {
+            foreignKeyName: "task_decisions_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "appointments"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "task_decisions_case_file_id_fkey"
             columns: ["case_file_id"]
@@ -20252,11 +21079,11 @@ export type Database = {
           completed?: boolean
           completed_at?: string | null
           completed_by?: string | null
-          due_on?: string | null
-          note?: string | null
           created_at?: string
+          due_on?: string | null
           id?: string
           leave_request_id?: string
+          note?: string | null
           user_id?: string
         }
         Relationships: [
@@ -20885,33 +21712,6 @@ export type Database = {
       }
     }
     Functions: {
-      delete_private_calendar_appointment: {
-        Args: { p_tenant_id: string; p_id: string }
-        Returns: undefined
-      }
-      has_private_calendar_source: {
-        Args: { p_tenant_id: string }
-        Returns: boolean
-      }
-      list_private_calendar_appointments: {
-        Args: { p_tenant_id: string; p_from: string; p_to: string }
-        Returns: { start_time: string; end_time: string; all_day: boolean; owner_details: Json | null }[]
-      }
-      save_private_calendar_appointment: {
-        Args: {
-          p_tenant_id: string
-          p_id: string | null
-          p_title: string
-          p_description: string
-          p_location: string
-          p_starts_at: string
-          p_ends_at: string
-          p_all_day: boolean
-          p_frequency: string
-          p_repeat_until: string | null
-        }
-        Returns: string
-      }
       _briefing_task_event: {
         Args: { _task: string; _text: string }
         Returns: undefined
@@ -20949,6 +21749,16 @@ export type Database = {
         }
         Returns: undefined
       }
+      add_decision_participants:
+        | { Args: { _decision_id: string; _user_ids: string[] }; Returns: Json }
+        | {
+            Args: {
+              _decision_id: string
+              _tenant_id: string
+              _user_ids: string[]
+            }
+            Returns: Json
+          }
       advance_appointment_briefing: {
         Args: { _action: string; _appointment_id: string }
         Returns: undefined
@@ -20971,6 +21781,10 @@ export type Database = {
       }
       archive_contact: {
         Args: { p_contact_id: string; p_reason?: string }
+        Returns: Json
+      }
+      archive_decision_system: {
+        Args: { _decision_id: string; _tenant_id: string }
         Returns: Json
       }
       archive_employee_year_stats: {
@@ -21146,6 +21960,13 @@ export type Database = {
           user_id: string
         }[]
       }
+      claim_decision_notification_email_dispatch_for: {
+        Args: { _notification_id: string }
+        Returns: {
+          claim_token: string
+          dispatch_id: string
+        }[]
+      }
       claim_decision_notification_email_dispatches: {
         Args: { _limit?: number }
         Returns: {
@@ -21243,6 +22064,10 @@ export type Database = {
           p_step: string
         }
         Returns: undefined
+      }
+      complete_leave_handover_item: {
+        Args: { _completed: boolean; _item_id: string; _note?: string }
+        Returns: Json
       }
       config_delete_impact: {
         Args: { _id: string; _table: string }
@@ -21581,10 +22406,12 @@ export type Database = {
         }
         Returns: string
       }
-      create_decision_task: {
-        Args: { _decision_id: string; _tenant_id: string }
-        Returns: string
-      }
+      create_decision_task:
+        | {
+            Args: { _decision_id: string; _tenant_id: string }
+            Returns: string
+          }
+        | { Args: { p_decision_id: string }; Returns: string }
       create_default_checklist_items:
         | { Args: { planning_id: string }; Returns: undefined }
         | {
@@ -21616,6 +22443,10 @@ export type Database = {
             }
             Returns: string
           }
+      create_leave_handover_items: {
+        Args: { _leave_id: string }
+        Returns: number
+      }
       create_letter_archive_follow_up_task: {
         Args: { _letter_id: string }
         Returns: string
@@ -21660,10 +22491,6 @@ export type Database = {
         }
         Returns: string
       }
-      create_preparation_followup: {
-        Args: { _preparation_id: string; _point_id?: string }
-        Returns: string
-      }
       create_tenant_notification: {
         Args: {
           data_param?: Json
@@ -21676,14 +22503,28 @@ export type Database = {
         }
         Returns: string
       }
-      create_work_decision: {
-        Args: {
-          p_data: Json
-          p_id: string
-          p_note_id?: string
-          p_participants: string[]
-          p_tenant_id: string
-        }
+      create_work_decision:
+        | {
+            Args: {
+              p_data: Json
+              p_id: string
+              p_note_id?: string
+              p_participants: string[]
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              p_data: Json
+              p_id: string
+              p_note_id?: string
+              p_participants: string[]
+              p_tenant_id: string
+            }
+            Returns: Json
+          }
+      day_slip_tenant_guard_selftest: {
+        Args: { p_tenant: string }
         Returns: Json
       }
       deactivate_my_push_targets: {
@@ -21692,55 +22533,6 @@ export type Database = {
       }
       deactivate_push_targets: {
         Args: { p_device_id: string; p_reason: string; p_user_id: string }
-        Returns: Json
-      }
-      complete_leave_handover_item: {
-        Args: { _completed: boolean; _item_id: string; _note?: string }
-        Returns: Json
-      }
-      create_leave_handover_items: {
-        Args: { _leave_id: string }
-        Returns: number
-      }
-      leave_covered_absences: {
-        Args: Record<PropertyKey, never>
-        Returns: {
-          end_date: string
-          leave_id: string
-          start_date: string
-          status: Database["public"]["Enums"]["leave_status"]
-          user_id: string
-          user_name: string | null
-        }[]
-      }
-      leave_handover_items: {
-        Args: { _leave_id: string }
-        Returns: {
-          assigned_to: string | null
-          assignee_name: string | null
-          completed: boolean
-          completed_at: string | null
-          description: string | null
-          due_on: string | null
-          item_id: string
-          label: string
-          note: string | null
-        }[]
-      }
-      open_leave_return: {
-        Args: { _leave_id: string }
-        Returns: Json
-      }
-      schedule_leave_handover_item: {
-        Args: { _assigned_to: string; _due_on: string; _item_id: string }
-        Returns: Json
-      }
-      decide_leave_request: {
-        Args: { _decision: string; _leave_id: string; _note?: string }
-        Returns: Json
-      }
-      request_leave_cancellation: {
-        Args: { _leave_id: string }
         Returns: Json
       }
       decide_appointment_request: {
@@ -21753,6 +22545,26 @@ export type Database = {
           _request_id: string
         }
         Returns: string
+      }
+      decide_decision:
+        | { Args: { _decision_id: string }; Returns: Json }
+        | { Args: { _decision_id: string; _tenant_id: string }; Returns: Json }
+      decide_leave_request: {
+        Args: { _decision: string; _leave_id: string; _note?: string }
+        Returns: Json
+      }
+      decision_appointment_follow_up: {
+        Args: {
+          _actor: string
+          _decision_id: string
+          _response_id: string
+          _response_type: string
+        }
+        Returns: Json
+      }
+      decision_archive_retention_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
       }
       decision_comment_mentions: {
         Args: { _content: string; _tenant_id: string }
@@ -21776,6 +22588,10 @@ export type Database = {
         Args: { p_tenant: string }
         Returns: Json
       }
+      decision_delete_block_reason: {
+        Args: { _decision_id: string }
+        Returns: string
+      }
       decision_delivery_preference_selftest: {
         Args: { p_tenant: string }
         Returns: Json
@@ -21789,12 +22605,115 @@ export type Database = {
         Returns: Json
       }
       decision_digest_selftest: { Args: { p_tenant: string }; Returns: Json }
+      decision_discussion_write_path_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_editable_for_actor: {
+        Args: { _decision_id: string }
+        Returns: {
+          appointment_id: string | null
+          appointment_request_location: string | null
+          appointment_request_requester: string | null
+          appointment_request_start: string | null
+          appointment_request_target_user: string | null
+          appointment_request_title: string | null
+          archived_at: string | null
+          archived_by: string | null
+          case_file_id: string | null
+          case_item_id: string | null
+          created_at: string
+          created_by: string
+          decided_at: string | null
+          decision_result: Json | null
+          decision_rule: NonNullable<Json>
+          description: string | null
+          id: string
+          implementation_started_at: string | null
+          invite_via_email: boolean
+          jour_fixe_reserved_meeting_id: string | null
+          letter_id: string | null
+          meeting_id: string | null
+          meeting_result: string | null
+          pending_for_jour_fixe: boolean
+          phase: string
+          phase_changed_at: string
+          priority: number | null
+          response_deadline: string | null
+          response_options: Json | null
+          search_vector: unknown
+          status: string
+          subtask_id: string | null
+          task_id: string | null
+          tenant_id: string | null
+          title: string
+          updated_at: string
+          visible_to_all: boolean
+        }
+        SetofOptions: {
+          from: "*"
+          to: "task_decisions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      decision_follow_up_apply_once: {
+        Args: {
+          _decision_id: string
+          _entity_id: string
+          _kind: string
+          _response_id: string
+        }
+        Returns: boolean
+      }
+      decision_follow_up_enqueue_failure: {
+        Args: {
+          _actor: string
+          _comment: string
+          _decision_id: string
+          _error: string
+          _kind: string
+          _response_id: string
+          _response_type: string
+        }
+        Returns: string
+      }
+      decision_follow_up_job_tenant_guard: {
+        Args: { _job_id: string; _tenant_id: string }
+        Returns: undefined
+      }
+      decision_follow_up_process_job: {
+        Args: { _job_id: string }
+        Returns: Json
+      }
+      decision_follow_up_resolve: {
+        Args: { _decision_id: string; _kind: string; _result: Json }
+        Returns: undefined
+      }
+      decision_follow_up_retry_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_follow_ups_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
       decision_inbox_hygiene_selftest: {
         Args: { p_tenant: string }
         Returns: Json
       }
       decision_invitation_dispatch_selftest: {
         Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_letter_follow_up: {
+        Args: {
+          _actor: string
+          _comment: string
+          _decision_id: string
+          _response_id: string
+          _response_type: string
+        }
         Returns: Json
       }
       decision_lifecycle_notification_selftest: {
@@ -21833,9 +22752,48 @@ export type Database = {
         Args: { p_tenant: string }
         Returns: Json
       }
+      decision_notification_single_path_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
       decision_nudge_selftest: { Args: { p_tenant: string }; Returns: Json }
       decision_open_question_stats: {
         Args: { _at?: string; _decision_id: string }
+        Returns: Json
+      }
+      decision_option_outcome: {
+        Args: { _key: string; _option: Json }
+        Returns: string
+      }
+      decision_outbox_hardening_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_outcome_for: {
+        Args: {
+          _counts: Json
+          _options: Json
+          _participants: number
+          _rule: Json
+        }
+        Returns: Json
+      }
+      decision_outcome_selftest: { Args: { p_tenant: string }; Returns: Json }
+      decision_participant_id_for_token: {
+        Args: { _token: string }
+        Returns: string
+      }
+      decision_participant_token_lifetime: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      decision_participant_token_state: {
+        Args: { _participant_id: string; _token: string }
+        Returns: string
+      }
+      decision_phase_for: { Args: { _decision_id: string }; Returns: string }
+      decision_phase_model_selftest: {
+        Args: { p_tenant: string }
         Returns: Json
       }
       decision_push_allowed: {
@@ -21873,6 +22831,10 @@ export type Database = {
         Args: { p_tenant: string }
         Returns: Json
       }
+      decision_read_access_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
       decision_response_label: { Args: { _key: string }; Returns: string }
       decision_response_record: {
         Args: {
@@ -21884,21 +22846,11 @@ export type Database = {
         }
         Returns: Json
       }
+      decision_response_tenant_guard: {
+        Args: { _response_id: string; _tenant_id: string }
+        Returns: undefined
+      }
       decision_response_write_path_selftest: {
-        Args: { p_tenant: string }
-        Returns: Json
-      }
-      decision_discussion_write_path_selftest: {
-        Args: { p_tenant: string }
-        Returns: Json
-      }
-      decision_rule_normalized: { Args: { _rule: Json }; Returns: Json }
-      decision_option_outcome: { Args: { _key: string; _option: Json }; Returns: string }
-      decision_outcome_for: {
-        Args: { _rule: Json; _options: Json; _counts: Json; _participants: number }
-        Returns: Json
-      }
-      decision_outcome_selftest: {
         Args: { p_tenant: string }
         Returns: Json
       }
@@ -21911,8 +22863,71 @@ export type Database = {
         Args: { p_tenant: string }
         Returns: Json
       }
+      decision_rule_normalized: { Args: { _rule: Json }; Returns: Json }
+      decision_search_cursor_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_security_boundaries_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_server_rules_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_status_transition_allowed: {
+        Args: { _from: string; _to: string }
+        Returns: boolean
+      }
+      decision_tenant_guard: {
+        Args: { _decision_id: string; _tenant_id: string }
+        Returns: undefined
+      }
+      decision_tenant_scope_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_token_invalid_payload: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      decision_token_register_failure: {
+        Args: { _participant_id: string }
+        Returns: number
+      }
+      decision_token_register_success: {
+        Args: { _participant_id: string }
+        Returns: undefined
+      }
+      decision_token_security_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_try_timestamptz: { Args: { _value: string }; Returns: string }
+      decision_try_uuid: { Args: { _value: string }; Returns: string }
+      decision_typed_references_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_vote_idempotency_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      decision_vote_revision_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
       delete_config_item: {
         Args: { _expected_refs: number; _id: string; _table: string }
+        Returns: Json
+      }
+      delete_decision: {
+        Args: { _decision_id: string; _tenant_id: string }
+        Returns: Json
+      }
+      delete_decision_selftest_record: {
+        Args: { _decision_id: string }
         Returns: Json
       }
       delete_employee_hr: { Args: { p_run: string }; Returns: undefined }
@@ -21922,6 +22937,10 @@ export type Database = {
       }
       delete_employee_meeting: {
         Args: { p_meeting_id: string }
+        Returns: undefined
+      }
+      delete_private_calendar_appointment: {
+        Args: { p_id: string; p_tenant_id: string }
         Returns: undefined
       }
       delete_quick_note_with_links: {
@@ -21952,6 +22971,10 @@ export type Database = {
         Returns: {
           notification_id: string
         }[]
+      }
+      discard_decision_draft: {
+        Args: { _decision_id: string; _tenant_id: string }
+        Returns: Json
       }
       dispatch_decision_daily_digests: {
         Args: { _at?: string }
@@ -22065,6 +23088,31 @@ export type Database = {
         }
         Returns: boolean
       }
+      edit_decision:
+        | {
+            Args: {
+              _decision_id: string
+              _description: string
+              _participant_ids: string[]
+              _response_deadline: string
+              _title: string
+              _visible_to_all: boolean
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              _decision_id: string
+              _description: string
+              _participant_ids: string[]
+              _response_deadline: string
+              _tenant_id: string
+              _title: string
+              _visible_to_all: boolean
+            }
+            Returns: Json
+          }
+      edit_decision_selftest: { Args: { p_tenant: string }; Returns: Json }
       election_history_1952_source: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -22097,6 +23145,10 @@ export type Database = {
         Args: { p_meeting_id: string }
         Returns: string
       }
+      ensure_decision_participant_token: {
+        Args: { _participant_id: string }
+        Returns: Json
+      }
       ensure_topic: {
         Args: { p_label: string; p_module?: string; p_tenant: string }
         Returns: string
@@ -22127,9 +23179,7 @@ export type Database = {
         Returns: string
       }
       expire_carry_over_vacation: {
-        Args: {
-          p_tenant_id: string
-        }
+        Args: { p_tenant_id: string }
         Returns: undefined
       }
       explain_action_permission: {
@@ -22262,18 +23312,6 @@ export type Database = {
       }
       flush_decision_notification_digests: {
         Args: Record<PropertyKey, never>
-        Returns: number
-      }
-      leave_carry_over_expired_days: {
-        Args: { _on?: string; _user_id: string; _year: number }
-        Returns: number
-      }
-      leave_carry_over_expiry: {
-        Args: { _user_id: string; _year: number }
-        Returns: string
-      }
-      leave_carry_over_valid_days: {
-        Args: { _on?: string; _user_id: string; _year: number }
         Returns: number
       }
       generate_current_year_stats: {
@@ -22417,6 +23455,27 @@ export type Database = {
         Returns: Json
       }
       get_database_size: { Args: Record<PropertyKey, never>; Returns: number }
+      get_decision_follow_up_failures:
+        | { Args: Record<PropertyKey, never>; Returns: Json }
+        | { Args: { _tenant_id: string }; Returns: Json }
+      get_decision_follow_up_jobs:
+        | { Args: { _decision_id: string }; Returns: Json }
+        | { Args: { _decision_id: string; _tenant_id: string }; Returns: Json }
+      get_decision_page: {
+        Args: {
+          p_bucket: string
+          p_cursor?: string
+          p_limit?: number
+          p_search?: string
+          p_tenant_id: string
+        }
+        Returns: Json
+      }
+      get_decision_response_invitation: {
+        Args: { _token: string }
+        Returns: Json
+      }
+      get_decision_token_status: { Args: { _token: string }; Returns: Json }
       get_deputy_dashboard_decisions: {
         Args: { _decision_ids?: string[]; _tenant_id: string }
         Returns: {
@@ -22521,14 +23580,6 @@ export type Database = {
         Args: { _user_id: string }
         Returns: string[]
       }
-      get_latest_employee_meetings: {
-        Args: { p_employee_ids: string[] }
-        Returns: {
-          employee_id: string
-          meeting_date: string
-          meeting_id: string
-        }[]
-      }
       get_latest_selftest_runs: {
         Args: { p_tenant_id: string }
         Returns: {
@@ -22556,10 +23607,9 @@ export type Database = {
         Args: { p_include_team?: boolean; p_user_id: string }
         Returns: Json
       }
-      get_my_work_decisions: {
-        Args: { p_tenant_id: string; p_user_id: string }
-        Returns: Json
-      }
+      get_my_work_decisions:
+        | { Args: { p_user_id: string }; Returns: Json }
+        | { Args: { p_tenant_id: string; p_user_id: string }; Returns: Json }
       get_my_work_new_counts: {
         Args: { p_contexts?: string[]; p_user_id: string }
         Returns: Json
@@ -22694,6 +23744,10 @@ export type Database = {
         Args: { _roles: string[]; _tenant_id: string; _user_id: string }
         Returns: boolean
       }
+      has_private_calendar_source: {
+        Args: { p_tenant_id: string }
+        Returns: boolean
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -22738,6 +23792,10 @@ export type Database = {
         Args: { _feature_key: string; _tenant_id: string }
         Returns: boolean
       }
+      is_leave_workday: {
+        Args: { _day: string; _tenant_id: string; _user_id: string }
+        Returns: boolean
+      }
       is_meeting_participant: {
         Args: { p_meeting_id: string }
         Returns: boolean
@@ -22768,10 +23826,20 @@ export type Database = {
         Args: { _tenant_id: string; _user_id: string }
         Returns: boolean
       }
+      issue_decision_participant_token: {
+        Args: { _participant_id: string; _valid_for?: string }
+        Returns: Json
+      }
+      knowledge_law_detail_actions_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
       knowledge_law_link_assign_many: {
         Args: {
           p_law: string
           p_legal_as_of?: string
+          p_legal_provision?: string
+          p_legal_provision_version?: string
           p_provision_reference?: string
           p_question_ids: string[]
         }
@@ -22782,6 +23850,8 @@ export type Database = {
           p_expected_revision: number
           p_law: string
           p_legal_as_of?: string
+          p_legal_provision?: string
+          p_legal_provision_version?: string
           p_provision_reference?: string
           p_question: string
         }
@@ -22791,9 +23861,14 @@ export type Database = {
           id: string
           law_id: string
           legal_as_of: string | null
+          legal_provision_id: string | null
+          legal_provision_version_id: string | null
           provision_reference: string | null
           question_id: string
+          superseded_at: string | null
+          superseded_by_link_id: string | null
           tenant_id: string
+          transferred_from_link_id: string | null
         }
         SetofOptions: {
           from: "*"
@@ -22811,6 +23886,8 @@ export type Database = {
           p_expected_revision: number
           p_law: string
           p_legal_as_of?: string
+          p_legal_provision?: string
+          p_legal_provision_version?: string
           p_link: string
           p_provision_reference?: string
         }
@@ -22820,9 +23897,14 @@ export type Database = {
           id: string
           law_id: string
           legal_as_of: string | null
+          legal_provision_id: string | null
+          legal_provision_version_id: string | null
           provision_reference: string | null
           question_id: string
+          superseded_at: string | null
+          superseded_by_link_id: string | null
           tenant_id: string
+          transferred_from_link_id: string | null
         }
         SetofOptions: {
           from: "*"
@@ -22831,7 +23913,14 @@ export type Database = {
           isSetofReturn: false
         }
       }
-      knowledge_law_links_selftest: { Args: { p_tenant: string }; Returns: Json }
+      knowledge_law_links_lifecycle_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      knowledge_law_links_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
       knowledge_qa_add_source: {
         Args: {
           p_as_of?: string
@@ -22921,6 +24010,8 @@ export type Database = {
           p_description?: string
           p_law?: string
           p_legal_as_of?: string
+          p_legal_provision?: string
+          p_legal_provision_version?: string
           p_provision_reference?: string
           p_tenant: string
           p_title: string
@@ -23020,6 +24111,10 @@ export type Database = {
       knowledge_qa_follow: {
         Args: { p_follow: boolean; p_question: string }
         Returns: undefined
+      }
+      knowledge_qa_law_filter_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
       }
       knowledge_qa_list: {
         Args: {
@@ -23361,12 +24456,41 @@ export type Database = {
           name: string
         }[]
       }
+      law_catalog_central_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      law_catalog_pin_set: {
+        Args: {
+          p_law?: string
+          p_legal_act?: string
+          p_pinned?: boolean
+          p_tenant: string
+        }
+        Returns: Json
+      }
+      law_chronology: {
+        Args: {
+          p_from?: string
+          p_kind?: string
+          p_law: string
+          p_limit?: number
+          p_offset?: number
+          p_provision?: string
+          p_tenant: string
+          p_to?: string
+        }
+        Returns: {
+          items: Json
+          total_count: number
+        }[]
+      }
       law_knowledge_list: {
         Args: {
           p_law: string
           p_limit?: number
           p_offset?: number
-          p_provision?: string | null
+          p_provision?: string
           p_provision_mode?: string
           p_status?: string
           p_tenant: string
@@ -23381,50 +24505,12 @@ export type Database = {
           visible_count: number
         }[]
       }
-      laws_archive: {
-        Args: { p_expected_revision: number; p_law: string }
-        Returns: {
-          archived_at: string | null
-          archived_by: string | null
-          created_at: string
-          created_by: string
-          description: string
-          id: string
-          jurisdiction: string
-          official_url: string | null
-          revision: number
-          short_title: string
-          tenant_id: string
-          title: string
-          updated_at: string
-          updated_by: string
-        }
-        SetofOptions: {
-          from: "*"
-          to: "laws"
-          isOneToOne: true
-          isSetofReturn: false
-        }
-      }
-      law_chronology: {
-        Args: {
-          p_from?: string | null
-          p_kind?: string
-          p_law: string
-          p_limit?: number
-          p_offset?: number
-          p_provision?: string | null
-          p_tenant: string
-          p_to?: string | null
-        }
-        Returns: { items: Json; total_count: number }[]
-      }
       law_proceeding_link_create: {
         Args: {
-          p_legislature: number
           p_law: string
-          p_note?: string | null
-          p_provision_reference?: string | null
+          p_legislature: number
+          p_note?: string
+          p_provision_reference?: string
           p_relation_type: string
           p_tenant: string
           p_vorgangs_id: string
@@ -23459,8 +24545,8 @@ export type Database = {
         Args: {
           p_expected_revision: number
           p_link: string
-          p_note?: string | null
-          p_provision_reference?: string | null
+          p_note?: string
+          p_provision_reference?: string
           p_relation_type: string
         }
         Returns: {
@@ -23488,10 +24574,10 @@ export type Database = {
       law_proceeding_list: {
         Args: {
           p_law: string
-          p_legislature?: number | null
+          p_legislature?: number
           p_limit?: number
           p_offset?: number
-          p_relation_type?: string | null
+          p_relation_type?: string
           p_tenant: string
         }
         Returns: {
@@ -23507,6 +24593,55 @@ export type Database = {
         Returns: Json
       }
       law_proceedings_selftest: { Args: { p_tenant: string }; Returns: Json }
+      law_provision_knowledge_counts: {
+        Args: { p_law: string; p_tenant: string }
+        Returns: {
+          open_count: number
+          provision_id: string
+          visible_count: number
+        }[]
+      }
+      law_provision_knowledge_list: {
+        Args: {
+          p_law: string
+          p_limit?: number
+          p_provision: string
+          p_tenant: string
+          p_version?: string
+        }
+        Returns: {
+          items: Json
+          no_version_count: number
+          other_count: number
+          selected_count: number
+        }[]
+      }
+      laws_archive: {
+        Args: { p_expected_revision: number; p_law: string }
+        Returns: {
+          archived_at: string | null
+          archived_by: string | null
+          created_at: string
+          created_by: string
+          description: string
+          id: string
+          jurisdiction: string
+          legal_act_id: string | null
+          official_url: string | null
+          revision: number
+          short_title: string
+          tenant_id: string
+          title: string
+          updated_at: string
+          updated_by: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "laws"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       laws_create: {
         Args: {
           p_description?: string
@@ -23524,6 +24659,7 @@ export type Database = {
           description: string
           id: string
           jurisdiction: string
+          legal_act_id: string | null
           official_url: string | null
           revision: number
           short_title: string
@@ -23539,12 +24675,54 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      laws_create_linked: {
+        Args: {
+          p_description?: string
+          p_jurisdiction: string
+          p_legal_act?: string
+          p_official_url?: string
+          p_short_title: string
+          p_tenant: string
+          p_title: string
+        }
+        Returns: {
+          archived_at: string | null
+          archived_by: string | null
+          created_at: string
+          created_by: string
+          description: string
+          id: string
+          jurisdiction: string
+          legal_act_id: string | null
+          official_url: string | null
+          revision: number
+          short_title: string
+          tenant_id: string
+          title: string
+          updated_at: string
+          updated_by: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "laws"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      laws_legal_act_search: {
+        Args: { p_limit?: number; p_query?: string; p_tenant: string }
+        Returns: {
+          items: Json
+          total_count: number
+        }[]
+      }
       laws_list: {
         Args: {
           p_archived?: string
           p_limit?: number
           p_offset?: number
           p_query?: string
+          p_scope?: string
           p_tenant: string
         }
         Returns: {
@@ -23562,6 +24740,7 @@ export type Database = {
           description: string
           id: string
           jurisdiction: string
+          legal_act_id: string | null
           official_url: string | null
           revision: number
           short_title: string
@@ -23578,7 +24757,6 @@ export type Database = {
         }
       }
       laws_selftest: { Args: { p_tenant: string }; Returns: Json }
-      legislative_memory_selftest: { Args: { p_tenant: string }; Returns: Json }
       laws_update: {
         Args: {
           p_description?: string
@@ -23597,6 +24775,7 @@ export type Database = {
           description: string
           id: string
           jurisdiction: string
+          legal_act_id: string | null
           official_url: string | null
           revision: number
           short_title: string
@@ -23612,6 +24791,475 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      laws_update_linked: {
+        Args: {
+          p_description?: string
+          p_expected_revision: number
+          p_jurisdiction: string
+          p_law: string
+          p_legal_act?: string
+          p_official_url?: string
+          p_short_title: string
+          p_title: string
+        }
+        Returns: {
+          archived_at: string | null
+          archived_by: string | null
+          created_at: string
+          created_by: string
+          description: string
+          id: string
+          jurisdiction: string
+          legal_act_id: string | null
+          official_url: string | null
+          revision: number
+          short_title: string
+          tenant_id: string
+          title: string
+          updated_at: string
+          updated_by: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "laws"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      leave_appointment_category: {
+        Args: { _type: Database["public"]["Enums"]["leave_type"] }
+        Returns: string
+      }
+      leave_carry_over_expired_days: {
+        Args: { _on?: string; _user_id: string; _year: number }
+        Returns: number
+      }
+      leave_carry_over_expiry: {
+        Args: { _user_id: string; _year: number }
+        Returns: string
+      }
+      leave_carry_over_valid_days: {
+        Args: { _on?: string; _user_id: string; _year: number }
+        Returns: number
+      }
+      leave_counted_days_in_year: {
+        Args: { _tenant_id: string; _user_id: string; _year: number }
+        Returns: number
+      }
+      leave_covered_absences: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          end_date: string
+          leave_id: string
+          start_date: string
+          status: Database["public"]["Enums"]["leave_status"]
+          user_id: string
+          user_name: string
+        }[]
+      }
+      leave_handover_items: {
+        Args: { _leave_id: string }
+        Returns: {
+          assigned_to: string
+          assignee_name: string
+          completed: boolean
+          completed_at: string
+          description: string
+          due_on: string
+          item_id: string
+          label: string
+          note: string
+        }[]
+      }
+      leave_request_decider_allowed: {
+        Args: {
+          _request: Omit<
+            Database["public"]["Tables"]["leave_requests"]["Row"],
+            Database["public"]["Tables"]["leave_requests"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
+      leave_workdays: {
+        Args: {
+          _end: string
+          _start: string
+          _tenant_id: string
+          _user_id: string
+        }
+        Returns: number
+      }
+      legal_act_classify: {
+        Args: {
+          p_act_canonical_key: string
+          p_act_type: string
+          p_language?: string
+        }
+        Returns: Json
+      }
+      legal_act_create: {
+        Args: {
+          p_canonical_key: string
+          p_description?: string
+          p_gliederungsnummer?: string
+          p_jurisdiction: string
+          p_official_abbreviation?: string
+          p_official_reference?: string
+          p_short_title: string
+          p_source_url?: string
+          p_title: string
+        }
+        Returns: {
+          act_type: string | null
+          canonical_key: string
+          created_at: string
+          created_by: string | null
+          description: string
+          external_identifiers: NonNullable<Json>
+          gliederungsnummer: string | null
+          id: string
+          jurisdiction: string
+          language: string | null
+          official_abbreviation: string | null
+          official_reference: string | null
+          revision: number
+          short_title: string
+          source_url: string | null
+          title: string
+          updated_at: string
+          updated_by: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "legal_acts"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      legal_act_version_create: {
+        Args: {
+          p_act: string
+          p_completeness?: string
+          p_content_hash?: string
+          p_notes?: string
+          p_official_reference?: string
+          p_promulgated_on?: string
+          p_provenance?: Json
+          p_source_document_id?: string
+          p_source_key?: string
+          p_source_retrieved_at?: string
+          p_source_url?: string
+          p_status?: string
+          p_valid_from: string
+          p_valid_to?: string
+          p_verification_status?: string
+          p_version_kind: string
+          p_version_label: string
+        }
+        Returns: {
+          act_id: string
+          change_kind: string
+          completeness: string
+          content_hash: string
+          correction_reason: string | null
+          created_at: string
+          id: string
+          import_run_id: string | null
+          imported_at: string
+          imported_by: string | null
+          is_published: boolean
+          notes: string | null
+          official_reference: string | null
+          promulgated_on: string | null
+          provenance: NonNullable<Json>
+          published_at: string | null
+          published_by: string | null
+          revision: number
+          source_document_id: string | null
+          source_key: string
+          source_retrieved_at: string | null
+          source_url: string | null
+          status: string
+          updated_at: string
+          valid_from: string
+          valid_to: string | null
+          validity: unknown
+          verification_status: string
+          verified_at: string | null
+          verified_by: string | null
+          version_kind: string
+          version_label: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "legal_act_versions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      legal_act_version_publish: {
+        Args: { p_version: string }
+        Returns: {
+          act_id: string
+          change_kind: string
+          completeness: string
+          content_hash: string
+          correction_reason: string | null
+          created_at: string
+          id: string
+          import_run_id: string | null
+          imported_at: string
+          imported_by: string | null
+          is_published: boolean
+          notes: string | null
+          official_reference: string | null
+          promulgated_on: string | null
+          provenance: NonNullable<Json>
+          published_at: string | null
+          published_by: string | null
+          revision: number
+          source_document_id: string | null
+          source_key: string
+          source_retrieved_at: string | null
+          source_url: string | null
+          status: string
+          updated_at: string
+          valid_from: string
+          valid_to: string | null
+          validity: unknown
+          verification_status: string
+          verified_at: string | null
+          verified_by: string | null
+          version_kind: string
+          version_label: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "legal_act_versions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      legal_act_version_read: { Args: { p_version: string }; Returns: Json }
+      legal_corpus_admin_act: { Args: { p_act: string }; Returns: Json }
+      legal_corpus_admin_acts: {
+        Args: { p_limit?: number; p_offset?: number; p_query?: string }
+        Returns: Json
+      }
+      legal_corpus_admin_identity: {
+        Args: { p_canonical_key: string }
+        Returns: Json
+      }
+      legal_corpus_admin_imports: {
+        Args: {
+          p_act?: string
+          p_from?: string
+          p_limit?: number
+          p_offset?: number
+          p_source?: string
+          p_status?: string
+          p_to?: string
+        }
+        Returns: Json
+      }
+      legal_corpus_admin_overview: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      legal_corpus_admin_sources: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      legal_corpus_admin_verify: {
+        Args: { p_note?: string; p_status: string; p_version: string }
+        Returns: Json
+      }
+      legal_corpus_admin_version: { Args: { p_version: string }; Returns: Json }
+      legal_corpus_can_write: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      legal_corpus_import: {
+        Args: {
+          p_change_kind?: string
+          p_correction_reason?: string
+          p_dry_run?: boolean
+          p_idempotency_key?: string
+          p_payload: Json
+          p_payload_hash: string
+        }
+        Returns: Json
+      }
+      legal_corpus_import_read: { Args: { p_run: string }; Returns: Json }
+      legal_corpus_selftest: { Args: Record<PropertyKey, never>; Returns: Json }
+      legal_import_count_provisions: {
+        Args: { p_provisions: Json }
+        Returns: number
+      }
+      legal_import_date: {
+        Args: { p_path: string; p_required: boolean; p_value: Json }
+        Returns: string
+      }
+      legal_import_insert_provisions: {
+        Args: {
+          p_act: string
+          p_act_version: string
+          p_depth?: number
+          p_import_run: string
+          p_parent: string
+          p_provisions: Json
+          p_version: Json
+        }
+        Returns: number
+      }
+      legal_import_nodes: {
+        Args: { p_provisions: Json }
+        Returns: {
+          depth: number
+          node: Json
+          path: string
+        }[]
+      }
+      legal_import_nullable_text: {
+        Args: {
+          p_max: number
+          p_path: string
+          p_pattern?: string
+          p_value: Json
+        }
+        Returns: string
+      }
+      legal_import_test_payload: {
+        Args: { p_act_key: string; p_content_hash?: string; p_text?: string }
+        Returns: Json
+      }
+      legal_import_text: {
+        Args: {
+          p_max: number
+          p_min: number
+          p_path: string
+          p_pattern?: string
+          p_value: Json
+        }
+        Returns: string
+      }
+      legal_import_timestamp: {
+        Args: { p_path: string; p_value: Json }
+        Returns: string
+      }
+      legal_import_validate_document: {
+        Args: { p_payload: Json }
+        Returns: undefined
+      }
+      legal_import_validate_identifiers: {
+        Args: { p_path: string; p_value: Json }
+        Returns: undefined
+      }
+      legal_provision_create: {
+        Args: {
+          p_act: string
+          p_canonical_key: string
+          p_provision_type: string
+        }
+        Returns: {
+          act_id: string
+          canonical_key: string
+          created_at: string
+          created_by: string | null
+          external_identifiers: NonNullable<Json>
+          id: string
+          provision_type: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "legal_provisions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      legal_provision_version_create: {
+        Args: {
+          p_act_version: string
+          p_change_type?: string
+          p_completeness?: string
+          p_content_hash?: string
+          p_heading?: string
+          p_label: string
+          p_parent_provision?: string
+          p_provenance?: Json
+          p_provision: string
+          p_sort_order?: number
+          p_source_document_id?: string
+          p_source_key?: string
+          p_source_retrieved_at?: string
+          p_source_url?: string
+          p_status?: string
+          p_text_content?: string
+          p_text_format?: string
+          p_valid_from: string
+          p_valid_to?: string
+          p_verification_status?: string
+        }
+        Returns: {
+          act_id: string
+          act_version_id: string
+          change_type: string
+          completeness: string
+          content_hash: string
+          created_at: string
+          heading: string | null
+          id: string
+          import_run_id: string | null
+          imported_at: string
+          imported_by: string | null
+          label: string
+          paragraphs: NonNullable<Json>
+          parent_provision_id: string | null
+          provenance: NonNullable<Json>
+          provision_id: string
+          revision: number
+          sort_order: number
+          source_document_id: string | null
+          source_key: string
+          source_retrieved_at: string | null
+          source_url: string | null
+          status: string
+          text_content: string
+          text_format: string
+          updated_at: string
+          valid_from: string
+          valid_to: string | null
+          validity: unknown
+          verification_status: string
+          verified_at: string | null
+          verified_by: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "legal_provision_versions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      legal_source_document_record: {
+        Args: {
+          p_act_canonical_key?: string
+          p_adapter_key?: string
+          p_adapter_version?: string
+          p_content_hash: string
+          p_etag: string
+          p_fetch_status: string
+          p_fetched_at?: string
+          p_final_url: string
+          p_last_modified: string
+          p_media_type?: string
+          p_source_document_id: string
+          p_source_key: string
+          p_source_url: string
+        }
+        Returns: Json
+      }
+      legislative_memory_selftest: { Args: { p_tenant: string }; Returns: Json }
       letter_cover_assignments: {
         Args: {
           _approval_user_ids?: string[]
@@ -23698,6 +25346,15 @@ export type Database = {
         Args: { _deputy_view?: boolean; _tenant: string }
         Returns: Json
       }
+      list_private_calendar_appointments: {
+        Args: { p_from: string; p_tenant_id: string; p_to: string }
+        Returns: {
+          all_day: boolean
+          end_time: string
+          owner_details: Json
+          start_time: string
+        }[]
+      }
       list_quick_notes: {
         Args: { p_note_id?: string; p_tenant_id: string }
         Returns: Json
@@ -23725,10 +25382,12 @@ export type Database = {
         }
         Returns: undefined
       }
-      mark_decision_request_notifications_read: {
-        Args: { _decision_id: string; _tenant_id: string }
-        Returns: number
-      }
+      mark_decision_request_notifications_read:
+        | { Args: { _decision_id: string }; Returns: number }
+        | {
+            Args: { _decision_id: string; _tenant_id: string }
+            Returns: number
+          }
       mark_message_read: {
         Args: {
           is_for_all_param: boolean
@@ -23902,6 +25561,7 @@ export type Database = {
           step_index: number
         }[]
       }
+      open_leave_return: { Args: { _leave_id: string }; Returns: Json }
       own_team_fun_facts: { Args: { p_tenant: string }; Returns: Json }
       parlis_filter_options: { Args: { period: number }; Returns: Json }
       parlis_page: {
@@ -23958,6 +25618,10 @@ export type Database = {
         Args: { _attempt: number; _participant_id: string; _poll_id: string }
         Returns: string
       }
+      process_decision_follow_up_jobs: {
+        Args: { _limit?: number; _tenant?: string }
+        Returns: Json
+      }
       prune_quick_note_versions: {
         Args: { p_days?: number; p_keep?: number; p_limit?: number }
         Returns: number
@@ -23973,6 +25637,19 @@ export type Database = {
       purge_demo_notifications_office: {
         Args: { p_entity_ids: string[]; p_tenant_id: string }
         Returns: number
+      }
+      purge_expired_decision_archive: {
+        Args: { _limit?: number; _tenant_id: string; _user_id: string }
+        Returns: Json
+      }
+      purge_expired_decision_archive_internal: {
+        Args: {
+          _limit?: number
+          _only_decision_id?: string
+          _tenant_id: string
+          _user_id: string
+        }
+        Returns: Json
       }
       purge_quick_note_trash: { Args: { p_limit?: number }; Returns: number }
       purge_quick_note_with_links: {
@@ -24120,6 +25797,10 @@ export type Database = {
         Args: { _approver_id?: string; _assignee_id: string; _step_id: string }
         Returns: undefined
       }
+      reconcile_decision_notification_email_dispatches: {
+        Args: { _limit?: number; _max_age?: string }
+        Returns: Json
+      }
       reconcile_employee_meeting_requests: {
         Args: {
           p_employee_id?: string
@@ -24139,11 +25820,21 @@ export type Database = {
         Returns: string
       }
       record_letter_approval: { Args: { _decision_id: string }; Returns: Json }
+      refresh_decision_phase: {
+        Args: { _decision_id: string }
+        Returns: string
+      }
       refresh_routine_package: {
         Args: { _retry_step_id?: string; _run_id: string }
         Returns: undefined
       }
       remind_employee_hr: { Args: { p_lifecycle: string }; Returns: number }
+      remove_decision_participant:
+        | { Args: { _decision_id: string; _user_id: string }; Returns: Json }
+        | {
+            Args: { _decision_id: string; _tenant_id: string; _user_id: string }
+            Returns: Json
+          }
       rename_config_item: {
         Args: {
           _color?: string
@@ -24180,14 +25871,23 @@ export type Database = {
         Args: { _role: string; _tenant_id: string; _user_id: string }
         Returns: undefined
       }
+      reply_to_decision_response:
+        | { Args: { _comment: string; _response_id: string }; Returns: Json }
+        | {
+            Args: { _comment: string; _response_id: string; _tenant_id: string }
+            Returns: Json
+          }
       request_birthday_congratulations: {
         Args: { _contact_id: string; _tenant_id: string }
         Returns: string
       }
-      request_decision_email_invites: {
-        Args: { _decision_id: string; _tenant_id: string }
-        Returns: boolean
-      }
+      request_decision_email_invites:
+        | { Args: { _decision_id: string }; Returns: boolean }
+        | {
+            Args: { _decision_id: string; _tenant_id: string }
+            Returns: boolean
+          }
+      request_leave_cancellation: { Args: { _leave_id: string }; Returns: Json }
       request_notification_delivery_dispatch: {
         Args: { _notification_id: string }
         Returns: boolean
@@ -24248,15 +25948,24 @@ export type Database = {
         Args: { _max_age?: string }
         Returns: number
       }
-      respond_to_decision: {
-        Args: {
-          _comment: string | null
-          _decision_id: string
-          _response_type: string
-          _tenant_id: string
-        }
-        Returns: Json
-      }
+      respond_to_decision:
+        | {
+            Args: {
+              _comment?: string
+              _decision_id: string
+              _response_type: string
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              _comment: string
+              _decision_id: string
+              _response_type: string
+              _tenant_id: string
+            }
+            Returns: Json
+          }
       respond_to_decision_with_token: {
         Args: {
           _comment?: string
@@ -24264,192 +25973,6 @@ export type Database = {
           _source?: string
           _token: string
         }
-        Returns: Json
-      }
-      get_decision_page: {
-        Args: {
-          p_bucket: string
-          p_cursor?: string | null
-          p_limit?: number
-          p_search?: string | null
-          p_tenant_id: string
-        }
-        Returns: Json
-      }
-      decision_search_cursor_selftest: {
-        Args: { p_tenant: string }
-        Returns: Json
-      }
-      get_decision_response_invitation: {
-        Args: { _token: string }
-        Returns: Json
-      }
-      revoke_decision_participant_token: {
-        Args: { _participant_id: string }
-        Returns: string
-      }
-      issue_decision_participant_token: {
-        Args: { _participant_id: string; _valid_for?: string }
-        Returns: Json
-      }
-      ensure_decision_participant_token: {
-        Args: { _participant_id: string }
-        Returns: Json
-      }
-      decision_token_security_selftest: {
-        Args: { p_tenant: string }
-        Returns: Json
-      }
-      get_decision_token_status: {
-        Args: { _token: string }
-        Returns: Json
-      }
-      decision_read_access_selftest: {
-        Args: { p_tenant: string }
-        Returns: Json
-      }
-      get_decision_follow_up_jobs: {
-        Args: { _decision_id: string; _tenant_id: string }
-        Returns: Json
-      }
-      get_decision_follow_up_failures: {
-        Args: { _tenant_id: string }
-        Returns: Json
-      }
-      retry_decision_follow_up: {
-        Args: { _job_id: string; _tenant_id: string }
-        Returns: Json
-      }
-      process_decision_follow_up_jobs: {
-        Args: { _limit?: number; _tenant?: string }
-        Returns: Json
-      }
-      decision_follow_up_retry_selftest: {
-        Args: { p_tenant: string }
-        Returns: Json
-      }
-      decision_tenant_scope_selftest: {
-        Args: { p_tenant: string }
-        Returns: Json
-      }
-      set_decision_status: {
-        Args: { _decision_id: string; _status: string; _tenant_id: string }
-        Returns: Json
-      }
-      delete_decision: {
-        Args: { _decision_id: string; _tenant_id: string }
-        Returns: Json
-      }
-      discard_decision_draft: {
-        Args: { _decision_id: string; _tenant_id: string }
-        Returns: Json
-      }
-      delete_decision_selftest_record: {
-        Args: { _decision_id: string }
-        Returns: Json
-      }
-      archive_decision_system: {
-        Args: { _decision_id: string; _tenant_id: string }
-        Returns: Json
-      }
-      purge_expired_decision_archive: {
-        Args: { _limit?: number; _tenant_id: string; _user_id: string }
-        Returns: Json
-      }
-      decision_archive_retention_selftest: {
-        Args: { p_tenant: string }
-        Returns: Json
-      }
-      decision_server_rules_selftest: {
-        Args: { p_tenant: string }
-        Returns: Json
-      }
-      decision_vote_idempotency_selftest: {
-        Args: { p_tenant: string }
-        Returns: Json
-      }
-      decision_follow_ups_selftest: {
-        Args: { p_tenant: string }
-        Returns: Json
-      }
-      add_decision_participants: {
-        Args: { _decision_id: string; _tenant_id: string; _user_ids: string[] }
-        Returns: Json
-      }
-      decision_notification_single_path_selftest: {
-        Args: { p_tenant: string }
-        Returns: Json
-      }
-      decide_decision: {
-        Args: { _decision_id: string; _tenant_id: string }
-        Returns: Json
-      }
-      decision_phase_for: {
-        Args: { _decision_id: string }
-        Returns: string
-      }
-      decision_phase_model_selftest: {
-        Args: { p_tenant: string }
-        Returns: Json
-      }
-      start_decision_implementation: {
-        Args: { _decision_id: string; _tenant_id: string }
-        Returns: Json
-      }
-      refresh_decision_phase: {
-        Args: { _decision_id: string }
-        Returns: string
-      }
-      decision_outbox_hardening_selftest: {
-        Args: { p_tenant: string }
-        Returns: Json
-      }
-      decision_vote_revision_selftest: {
-        Args: { p_tenant: string }
-        Returns: Json
-      }
-      decision_security_boundaries_selftest: {
-        Args: { p_tenant: string }
-        Returns: Json
-      }
-      reconcile_decision_notification_email_dispatches: {
-        Args: { _max_age?: string; _limit?: number }
-        Returns: Json
-      }
-      decision_editable_for_actor: {
-        Args: { _decision_id: string }
-        Returns: unknown
-      }
-      edit_decision: {
-        Args: {
-          _decision_id: string
-          _description: string | null
-          _participant_ids: string[]
-          _response_deadline: string | null
-          _tenant_id: string
-          _title: string
-          _visible_to_all: boolean
-        }
-        Returns: Json
-      }
-      edit_decision_selftest: {
-        Args: { p_tenant: string }
-        Returns: Json
-      }
-      remove_decision_participant: {
-        Args: { _decision_id: string; _tenant_id: string; _user_id: string }
-        Returns: Json
-      }
-      decision_typed_references_selftest: {
-        Args: { p_tenant: string }
-        Returns: Json
-      }
-      reply_to_decision_response: {
-        Args: { _comment: string; _response_id: string; _tenant_id: string }
-        Returns: Json
-      }
-      set_decision_creator_response: {
-        Args: { _response: string; _response_id: string; _tenant_id: string }
         Returns: Json
       }
       respond_to_meeting_invitation: {
@@ -24473,8 +25996,15 @@ export type Database = {
         Args: { _archived_id: string; _tenant_id: string }
         Returns: number
       }
+      retry_decision_follow_up:
+        | { Args: { _job_id: string }; Returns: Json }
+        | { Args: { _job_id: string; _tenant_id: string }; Returns: Json }
       return_letter_for_revision: {
         Args: { _letter_id: string; _reason: string }
+        Returns: string
+      }
+      revoke_decision_participant_token: {
+        Args: { _participant_id: string }
         Returns: string
       }
       run_data_lint: {
@@ -24488,17 +26018,26 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      save_appointment_debrief_memory: {
+        Args: {
+          _appointment_id: string
+          _contact_id: string
+          _content: string
+          _due?: string
+          _source_preparation_id?: string
+          _task_description?: string
+          _task_title?: string
+          _tenant: string
+        }
+        Returns: Json
+      }
       save_day_slip: {
         Args: {
-          p_base_revision: number | null
+          p_base_revision: number
           p_data: Json
           p_day_key: string
           p_tenant_id: string
         }
-        Returns: Json
-      }
-      day_slip_tenant_guard_selftest: {
-        Args: { p_tenant: string }
         Returns: Json
       }
       save_employee_hr_gdpr_declaration: {
@@ -24537,19 +26076,6 @@ export type Database = {
         }
         Returns: number
       }
-      save_appointment_debrief_memory: {
-        Args: {
-          _appointment_id: string
-          _contact_id: string
-          _content: string
-          _due?: string
-          _source_preparation_id?: string
-          _task_description?: string
-          _task_title?: string
-          _tenant: string
-        }
-        Returns: Json
-      }
       save_office_debrief_memory: {
         Args: {
           _contact_id: string
@@ -24561,6 +26087,21 @@ export type Database = {
           _tenant: string
         }
         Returns: Json
+      }
+      save_private_calendar_appointment: {
+        Args: {
+          p_all_day: boolean
+          p_description: string
+          p_ends_at: string
+          p_frequency: string
+          p_id: string
+          p_location: string
+          p_repeat_until: string
+          p_starts_at: string
+          p_tenant_id: string
+          p_title: string
+        }
+        Returns: string
       }
       save_quick_note: {
         Args: {
@@ -24622,6 +26163,20 @@ export type Database = {
         }
         Returns: undefined
       }
+      schedule_leave_handover_item: {
+        Args: { _assigned_to: string; _due_on: string; _item_id: string }
+        Returns: Json
+      }
+      search_admin_audit_logs: {
+        Args: {
+          _ip?: string
+          _limit?: number
+          _offset?: number
+          _search?: string
+          _tenant_id: string
+        }
+        Returns: Json
+      }
       search_day_slips: {
         Args: {
           p_from?: string
@@ -24636,16 +26191,6 @@ export type Database = {
           day_key: string
           revision: number
         }[]
-      }
-      search_admin_audit_logs: {
-        Args: {
-          _ip?: string
-          _limit?: number
-          _offset?: number
-          _search?: string
-          _tenant_id: string
-        }
-        Returns: Json
       }
       search_election_person_careers: {
         Args: { page_offset?: number; search_text?: string }
@@ -24757,6 +26302,16 @@ export type Database = {
         Args: { period: string }
         Returns: undefined
       }
+      set_decision_creator_response:
+        | { Args: { _response: string; _response_id: string }; Returns: Json }
+        | {
+            Args: {
+              _response: string
+              _response_id: string
+              _tenant_id: string
+            }
+            Returns: Json
+          }
       set_decision_daily_digest: {
         Args: { _enabled: boolean; _tenant_id: string }
         Returns: Json
@@ -24773,6 +26328,12 @@ export type Database = {
         }
         Returns: Json
       }
+      set_decision_status:
+        | { Args: { _decision_id: string; _status: string }; Returns: Json }
+        | {
+            Args: { _decision_id: string; _status: string; _tenant_id: string }
+            Returns: Json
+          }
       set_employee_responsibility: {
         Args: {
           p_kind: string
@@ -24815,6 +26376,9 @@ export type Database = {
         Args: { _annual_task_id: string; _assignee?: string; _year: number }
         Returns: string
       }
+      start_decision_implementation:
+        | { Args: { _decision_id: string }; Returns: Json }
+        | { Args: { _decision_id: string; _tenant_id: string }; Returns: Json }
       start_employee_hr: {
         Args: { p_lifecycle: string; p_template: string }
         Returns: string
@@ -24836,6 +26400,7 @@ export type Database = {
         Args: { _item_id?: string; _meeting_id: string }
         Returns: Json
       }
+      sync_leave_appointment: { Args: { _leave_id: string }; Returns: Json }
       task_approval_sla: { Args: { _tenant_id: string }; Returns: Json }
       task_batch_plan: {
         Args: { _action: string; _task_ids: string[]; _tenant_id: string }
@@ -24977,12 +26542,35 @@ export type Database = {
         Args: { other: number; shares: Json }
         Returns: boolean
       }
+      withdraw_decision_response:
+        | {
+            Args: { _decision_id: string; _participant_id?: string }
+            Returns: Json
+          }
+        | {
+            Args: {
+              _decision_id: string
+              _participant_id: string
+              _tenant_id: string
+            }
+            Returns: Json
+          }
       withdraw_decision_response_internal: {
         Args: { _decision_id: string; _participant_id?: string }
         Returns: Json
       }
-      withdraw_decision_response: {
-        Args: { _decision_id: string; _participant_id: string | null; _tenant_id: string }
+      write_debrief_memory: {
+        Args: {
+          _appointment_id: string
+          _contact_id: string
+          _content: string
+          _due?: string
+          _feedback_id?: string
+          _source_preparation_id?: string
+          _task_description?: string
+          _task_title?: string
+          _tenant: string
+        }
         Returns: Json
       }
     }

@@ -209,7 +209,7 @@ export function useKnowledgeData() {
       const { data, error } = await supabase.from('knowledge_documents').insert([{ title: newDoc.title, content: initialContent, category: 'general', created_by: user.id, tenant_id: tenantId, is_published: newDoc.is_published, is_locked: false }]).select().single();
       if (error) throw error;
       if (newDoc.selectedTopics.length > 0) {
-        await supabase.from('knowledge_document_topics').insert(newDoc.selectedTopics.map(t => ({ document_id: data.id, topic_id: t })));
+        await supabase.from('knowledge_document_topics').insert(newDoc.selectedTopics.map(t => ({ document_id: data.id, topic_id: t, tenant_id: tenantId })));
       }
       notify.success("Dokument erstellt", { description: "Das neue Dokument wurde erfolgreich erstellt." 
 });

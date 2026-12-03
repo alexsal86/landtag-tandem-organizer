@@ -77,7 +77,11 @@ export const DEFAULT_LAW_PROCEEDING_PAGE_SIZE = 20;
 export const MAX_LAW_PROCEEDING_PAGE_SIZE = 50;
 export const MAX_LAW_PROCEEDING_LEGISLATURE = 999;
 
-export type LawDetailTab = "fachwissen" | "vorgaenge" | "chronik";
+export type LawDetailTab =
+  | "fachwissen"
+  | "gesetzestext"
+  | "vorgaenge"
+  | "chronik";
 
 /** URL-Parameter der Gesetzesakte; alle drei sind teilbar und kombinierbar. */
 export const LAW_DETAIL_TAB_PARAM = "reiter";
@@ -87,6 +91,7 @@ export const LAW_PROCEEDING_RELATION_PARAM = "beziehung";
 export function normalizeLawDetailTab(
   value?: string | null,
 ): LawDetailTab {
+  if (value === "gesetzestext") return "gesetzestext";
   if (value === "vorgaenge") return "vorgaenge";
   if (value === "chronik") return "chronik";
   return "fachwissen";

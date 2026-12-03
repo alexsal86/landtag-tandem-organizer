@@ -2631,6 +2631,11 @@
       "area": "wissen"
     },
     {
+      "id": "knowledge.law-text-reader",
+      "name": "Digitaler Gesetzestext und Gesetzesreader",
+      "area": "wissen"
+    },
+    {
       "id": "knowledge.laws-catalog",
       "name": "Gesetzeskatalog und Rechtsgrundlagen",
       "area": "wissen"
@@ -2810,6 +2815,20 @@
       "area": "wissen"
     }
   ],
+  "law_catalog_pins": [
+    {
+      "id": "knowledge.laws-catalog",
+      "name": "Gesetzeskatalog und Rechtsgrundlagen",
+      "area": "wissen"
+    }
+  ],
+  "law_legal_act_link_events": [
+    {
+      "id": "knowledge.law-legal-act-link",
+      "name": "Verknüpfung interner Gesetzesakten mit öffentlichen Rechtsvorschriften",
+      "area": "wissen"
+    }
+  ],
   "law_proceeding_events": [
     {
       "id": "knowledge.law-proceedings",
@@ -2838,6 +2857,11 @@
     {
       "id": "knowledge.law-chronicle",
       "name": "Chronik der Gesetzesakte",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.law-legal-act-link",
+      "name": "Verknüpfung interner Gesetzesakten mit öffentlichen Rechtsvorschriften",
       "area": "wissen"
     },
     {
@@ -2876,6 +2900,172 @@
       "id": "timetracking.vacation",
       "name": "Urlaub und Resturlaub",
       "area": "mitarbeit"
+    }
+  ],
+  "legal_act_versions": [
+    {
+      "id": "knowledge.law-links",
+      "name": "Zuordnung von Wissenseinträgen zu Gesetzen und Normen",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.law-text-reader",
+      "name": "Digitaler Gesetzestext und Gesetzesreader",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.laws-catalog",
+      "name": "Gesetzeskatalog und Rechtsgrundlagen",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.legal-admin",
+      "name": "Verwaltung des zentralen Rechtsdatenbestands und Import von Gesetzesfassungen",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.legal-corpus",
+      "name": "Zentraler Bestand öffentlicher Rechtsvorschriften",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.legal-import",
+      "name": "Quellunabhängiger Import strukturierter Gesetzesfassungen",
+      "area": "wissen"
+    }
+  ],
+  "legal_acts": [
+    {
+      "id": "knowledge.law-legal-act-link",
+      "name": "Verknüpfung interner Gesetzesakten mit öffentlichen Rechtsvorschriften",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.law-links",
+      "name": "Zuordnung von Wissenseinträgen zu Gesetzen und Normen",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.law-text-reader",
+      "name": "Digitaler Gesetzestext und Gesetzesreader",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.laws-catalog",
+      "name": "Gesetzeskatalog und Rechtsgrundlagen",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.legal-admin",
+      "name": "Verwaltung des zentralen Rechtsdatenbestands und Import von Gesetzesfassungen",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.legal-corpus",
+      "name": "Zentraler Bestand öffentlicher Rechtsvorschriften",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.legal-import",
+      "name": "Quellunabhängiger Import strukturierter Gesetzesfassungen",
+      "area": "wissen"
+    }
+  ],
+  "legal_import_findings": [
+    {
+      "id": "knowledge.legal-admin",
+      "name": "Verwaltung des zentralen Rechtsdatenbestands und Import von Gesetzesfassungen",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.legal-import",
+      "name": "Quellunabhängiger Import strukturierter Gesetzesfassungen",
+      "area": "wissen"
+    }
+  ],
+  "legal_import_runs": [
+    {
+      "id": "knowledge.legal-admin",
+      "name": "Verwaltung des zentralen Rechtsdatenbestands und Import von Gesetzesfassungen",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.legal-import",
+      "name": "Quellunabhängiger Import strukturierter Gesetzesfassungen",
+      "area": "wissen"
+    }
+  ],
+  "legal_provision_versions": [
+    {
+      "id": "knowledge.law-links",
+      "name": "Zuordnung von Wissenseinträgen zu Gesetzen und Normen",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.law-text-reader",
+      "name": "Digitaler Gesetzestext und Gesetzesreader",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.legal-admin",
+      "name": "Verwaltung des zentralen Rechtsdatenbestands und Import von Gesetzesfassungen",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.legal-corpus",
+      "name": "Zentraler Bestand öffentlicher Rechtsvorschriften",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.legal-import",
+      "name": "Quellunabhängiger Import strukturierter Gesetzesfassungen",
+      "area": "wissen"
+    }
+  ],
+  "legal_provisions": [
+    {
+      "id": "knowledge.law-links",
+      "name": "Zuordnung von Wissenseinträgen zu Gesetzen und Normen",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.law-text-reader",
+      "name": "Digitaler Gesetzestext und Gesetzesreader",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.legal-admin",
+      "name": "Verwaltung des zentralen Rechtsdatenbestands und Import von Gesetzesfassungen",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.legal-corpus",
+      "name": "Zentraler Bestand öffentlicher Rechtsvorschriften",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.legal-import",
+      "name": "Quellunabhängiger Import strukturierter Gesetzesfassungen",
+      "area": "wissen"
+    }
+  ],
+  "legal_source_documents": [
+    {
+      "id": "knowledge.legal-import",
+      "name": "Quellunabhängiger Import strukturierter Gesetzesfassungen",
+      "area": "wissen"
+    }
+  ],
+  "legal_sources": [
+    {
+      "id": "knowledge.legal-admin",
+      "name": "Verwaltung des zentralen Rechtsdatenbestands und Import von Gesetzesfassungen",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.legal-import",
+      "name": "Quellunabhängiger Import strukturierter Gesetzesfassungen",
+      "area": "wissen"
     }
   ],
   "letter_archive_settings": [

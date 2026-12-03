@@ -7,6 +7,7 @@ import {
   useKnowledgeLawMutations,
 } from "../laws/hooks";
 import {
+  knowledgeLawLinkLabel,
   lawDetailPath,
   MAX_QUESTION_LAW_LINKS,
 } from "../laws/logic";
@@ -122,6 +123,16 @@ export function KnowledgeLawLinksPanel({
         <ul className={styles.lawLinks} aria-label="Bestehende Gesetzesbezüge">
           {items.map((link) => {
             const law = link.law;
+            const provisionLabel = knowledgeLawLinkLabel({
+              provisionReference: link.provision_reference,
+              legalProvisionId: link.legal_provision_id,
+              legalProvisionVersionId: link.legal_provision_version_id,
+              provisionLabel:
+                link.legal_provision_version?.label ??
+                link.legal_provision?.canonical_key,
+            });
+            const versionLabel =
+              link.legal_provision_version?.legal_act_versions?.version_label;
             return (
               <li key={link.id} className={styles.lawLink}>
                 <Scale
@@ -157,7 +168,15 @@ export function KnowledgeLawLinksPanel({
                     )}
                   </div>
                   <p className={styles.lawLinkMeta}>
-                    {link.provision_reference || "Ohne Normangabe"}
+                    {provisionLabel}
+                    {versionLabel
+                      ? ` · ${versionLabel}`
+                      : link.legal_provision_id
+                        ? " · dauerhafte Normidentität"
+                        : ""}
+                    {link.legal_provision_version_id
+                      ? " · konkrete Normfassung"
+                      : ""}
                     {link.legal_as_of
                       ? ` · Rechtsstand ${formatKnowledgeAsOfDate(link.legal_as_of)}`
                       : ""}

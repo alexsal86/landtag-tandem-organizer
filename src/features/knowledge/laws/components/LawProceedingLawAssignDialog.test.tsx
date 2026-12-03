@@ -46,6 +46,7 @@ function law(id: string, title: string, shortTitle: string): LawListItem {
     title,
     short_title: shortTitle,
     jurisdiction: "land",
+    legal_act_id: null,
     official_url: null,
     description: "",
     created_by: "user-1",

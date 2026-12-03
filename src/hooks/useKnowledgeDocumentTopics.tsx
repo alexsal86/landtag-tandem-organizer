@@ -1,9 +1,12 @@
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useTenant } from '@/hooks/useTenant';
 import { debugConsole } from '@/utils/debugConsole';
 import { notify } from "@/lib/notify";
 
 export const useKnowledgeDocumentTopics = (documentId: string | undefined) => {
+  const { currentTenant } = useTenant();
+  const tenantId = currentTenant?.id ?? null;
   const [assignedTopics, setAssignedTopics] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -31,12 +34,12 @@ export const useKnowledgeDocumentTopics = (documentId: string | undefined) => {
   }, [fetchAssignedTopics]);
 
   const assignTopic = async (topicId: string) => {
-    if (!documentId) return false;
+    if (!documentId || !tenantId) return false;
 
     try {
       const { error } = await supabase
         .from('knowledge_document_topics')
-        .insert([{ document_id: documentId, topic_id: topicId }]);
+        .insert([{ document_id: documentId, topic_id: topicId, tenant_id: tenantId }]);
 
       if (error) throw error;
       setAssignedTopics(prev => [...prev, topicId]);
@@ -77,7 +80,7 @@ export const useKnowledgeDocumentTopics = (documentId: string | undefined) => {
   };
 
   const setTopics = async (topicIds: string[]) => {
-    if (!documentId) return false;
+    if (!documentId || !tenantId) return false;
 
     try {
       // Remove all existing
@@ -90,7 +93,7 @@ export const useKnowledgeDocumentTopics = (documentId: string | undefined) => {
       if (topicIds.length > 0) {
         const { error } = await supabase
           .from('knowledge_document_topics')
-          .insert(topicIds.map(topic_id => ({ document_id: documentId, topic_id })));
+          .insert(topicIds.map(topic_id => ({ document_id: documentId, topic_id, tenant_id: tenantId })));
 
         if (error) throw error;
       }
@@ -111,11 +114,12 @@ export const useKnowledgeDocumentTopics = (documentId: string | undefined) => {
   // Function to save topics during document creation
   const saveDocumentTopics = async (newDocumentId: string, topicIds: string[]) => {
     if (!newDocumentId || topicIds.length === 0) return true;
+    if (!tenantId) return false;
 
     try {
       const { error } = await supabase
         .from('knowledge_document_topics')
-        .insert(topicIds.map(topic_id => ({ document_id: newDocumentId, topic_id })));
+        .insert(topicIds.map(topic_id => ({ document_id: newDocumentId, topic_id, tenant_id: tenantId })));
 
       if (error) throw error;
       return true;

@@ -1,0 +1,240 @@
+# Verwaltung des Rechtsdatenbestands und Import von Gesetzesfassungen
+
+Diese Dokumentation beschreibt die Superadmin-Verwaltung „Rechtsdatenbestand“
+und den Weg einer Gesetzesfassung von der Datei bis zur Veröffentlichung.
+Sie baut ausschließlich auf dem zentralen Rechtsbestand und der bestehenden
+Importpipeline auf; es gibt keine parallele Import- oder Veröffentlichungslogik.
+
+## 1. Zweck und Abgrenzung
+
+Die Oberfläche macht den zentralen, mandantenunabhängigen Rechtsbestand
+administrierbar:
+
+- Kennzahlen und offene Fassungen,
+- Suche und Detailansicht aller Rechtsvorschriften,
+- Import vorbereiteter Dateien mit Dry Run und ausdrücklicher Bestätigung,
+- unveränderliche Importhistorie,
+- Übersicht der Rechtsdatenquellen und ihrer Nutzungsgrundlagen.
+
+Nicht enthalten sind:
+
+- reale Produktivimporte (Auftrag 30),
+- automatische Quellenüberwachung oder automatische Abrufe,
+- automatische Veröffentlichung,
+- automatische Neubewertung von Wissenseinträgen,
+- eine zweite Wissens- oder Rechtsdatenbank.
+
+Der Bereich ist keine allgemeine Mandantenverwaltung. Mandantenbezogene
+Wissensinhalte werden nicht in den zentralen Rechtsbestand übernommen.
+
+## 2. Zugriff und Rollen
+
+Der Menüpunkt **Super-Admin → Rechtsdatenbestand** wird nur für
+Plattform-Superadmins gerendert. Zusätzlich prüft jede neue RPC serverseitig
+`legal_corpus_can_write()` und antwortet regulären Nutzern mit `42501`.
+Die Frontend-Prüfung ist damit nur eine Bedienhilfe, keine Sicherheitsgrenze.
+
+| RPC | Zweck | Berechtigung |
+| --- | --- | --- |
+| `legal_corpus_admin_overview()` | Kennzahlen, letzte Importe, offene Fassungen | Superadmin |
+| `legal_corpus_admin_acts(p_query,p_limit,p_offset)` | durchsuchbare, paginierte Aktenliste | Superadmin |
+| `legal_corpus_admin_act(p_act)` | Akte mit allen Fassungen | Superadmin |
+| `legal_corpus_admin_version(p_version)` | vollständige Fassungsvorschau, auch unveröffentlicht | Superadmin |
+| `legal_corpus_admin_identity(p_canonical_key)` | Identitätsabgleich für den Import | Superadmin |
+| `legal_corpus_admin_imports(...)` | filterbare, paginierte Importhistorie | Superadmin |
+| `legal_corpus_admin_sources()` | Datenquellenübersicht aus `legal_sources` | Superadmin |
+| `legal_corpus_admin_verify(p_version,p_status,p_note)` | fachliche Prüfung einer unveröffentlichten Fassung | Superadmin |
+| `legal_corpus_import(...)` | vorhandene transaktionale Import-RPC | Superadmin |
+| `legal_act_version_publish(p_version)` | vorhandene Veröffentlichungs-RPC | Superadmin |
+
+Alle Funktionen sind `SECURITY DEFINER` mit festem `search_path`. `PUBLIC` und
+`anon` haben kein `EXECUTE`; `authenticated` und `service_role` erhalten es,
+die inhaltliche Prüfung erfolgt in der Funktion. Die RPCs sind auf 50 Treffer
+pro Seite begrenzt und klemmen negative Offsets ab. Die Suche behandelt `%`
+und `_` als Literale.
+
+## 3. Aufbau der Oberfläche
+
+Der Bereich liegt unter `src/features/knowledge/legal-admin/` und wird in der
+Administration lazy geladen. Die fünf Reiter sind über URL-Parameter teilbar:
+
+- `legalTab=overview|acts|import|history|sources`
+- `legalAct=<uuid>` öffnet eine Akte
+- `legalVersion=<uuid>` öffnet die administrative Fassungsvorschau
+
+Die Parameter sind relative Links innerhalb der Verwaltung; es entsteht keine
+öffentliche Route. Ein ungültiger Parameter wird ignoriert.
+
+### Übersicht
+
+Die Kennzahlen werden vollständig serverseitig aggregiert: Akten,
+veröffentlichte, unveröffentlichte, historische, zukünftige und unvollständige
+Fassungen sowie fehlgeschlagene Importe. Dazu kommen die letzten acht Importe
+und die letzten acht unveröffentlichten Fassungen. Es werden keine
+unbeschränkten Tabellenabfragen an den Browser geliefert.
+
+„Historisch“ bedeutet `valid_to <= current_date`; „zukünftig“ bedeutet
+`status = 'future'` oder `valid_from > current_date`; „unvollständig“ bedeutet
+`completeness <> 'complete'`.
+
+### Rechtsvorschriften
+
+Die Liste zeigt Titel, Abkürzung, Geltungsbereich, Fassungszahl, letzten
+Rechtsstand, Quellenherkunft, Verifizierungs- und Vollständigkeitsstatus sowie
+den Hinweis auf unveröffentlichte Fassungen. Die Detailansicht zeigt alle
+Fassungen mit:
+
+- Fassungsart und Bezeichnung,
+- Gültigkeitszeitraum und Status,
+- amtlicher Fundstelle,
+- Quelle, Importzeit und importierender Person,
+- Prüf- und Veröffentlichungsstatus samt Person und Zeitpunkt,
+- Normenzahl und technischer Korrektur, falls vorhanden.
+
+Die administrative Vorschau nutzt `legal_act_version_read` und ergänzt nur
+Prüf-/Veröffentlichungsdaten. Sie zeigt den vollständigen Gesetzeswortlaut als
+Text, niemals als unbereinigtes HTML. Veröffentlichte Fassungen sind durch
+Trigger unveränderlich; die Oberfläche bietet dafür keine Änderungsaktion an.
+
+### Import-Assistent
+
+**Schritt 1 – Daten bereitstellen.** Der Assistent akzeptiert JSON im Format
+`legal-act-import/v1` und XML bis 15 MB. Dateiendung und Größe werden vor dem
+Einlesen geprüft. Es werden keine URLs abgerufen. Die Datei wird lokal gelesen
+und an `prepareLegalImport` übergeben. Der XML-Adapter verarbeitet kein DTD und
+keine externen Entitäten.
+
+**Schritt 2 – Validierung.** Angezeigt werden Status (`ready`, `needs_input`,
+`blocked`), fehlende Pflichtfelder, Hinweise mit Code, Schweregrad und
+Feldpfad sowie die erkannte Quelle und Nutzungsgrundlage. Fehler blockieren
+den Weiterweg; ein ungültiges Dokument kann nicht übernommen werden.
+
+**Schritt 3 – Importvorschau.** Der vorhandene Dry Run der Import-RPC liefert
+Akten- und Fassungsbezug, Zählwerte, Änderungen, Konflikte und die Gliederung.
+Die Oberfläche kennzeichnet neue, geänderte und unveränderte Normen nur dann
+einzeln, wenn die RPC diese Änderungen tatsächlich liefert; andernfalls werden
+nur die belegbaren Zählwerte und Konflikte gezeigt. Während der Vorschau werden
+keine Rechtsdaten verändert. Ist eine vorhandene Akte erkennbar, wird ein
+zweiter Dry Run mit dem Identitäts-Snapshot ausgeführt; auch dieser schreibt
+nichts. Die doppelte Vorbereitung ist bewusst, damit der Identitätsabgleich
+nicht auf einem geratenen Titel beruht.
+
+**Schritt 4 – Übernahme.** Vor der Übernahme müssen alle
+`confirmationCodes` ausdrücklich bestätigt werden. Die Aktion ist zusätzlich
+über einen Dialog abgesichert. `applyLegalImport` prüft Prüfsumme und
+Bestätigungen und ruft `legal_corpus_import` mit `dry_run=false` auf. Als
+Idempotenzschlüssel dient die Dokumentprüfsumme: Eine identische Wiederholung
+wird erkannt und legt keine Duplikate an. Die Fassung bleibt unveröffentlicht.
+Für eine technische Korrektur einer noch unveröffentlichten Importfassung sind
+Art und Begründung anzugeben; veröffentlichte Fassungen lehnt die Datenbank ab.
+
+**Schritt 5 – Fachliche Prüfung und Veröffentlichung.** Die importierte Fassung
+wird vollständig mit Herkunft, Fundstelle, Gültigkeitszeitraum,
+Vollständigkeit und Prüfstatus angezeigt. Die Prüfung wird separat bestätigt;
+`legal_corpus_admin_verify` speichert Status, Prüfer, Zeitpunkt und optional
+eine Notiz. Die Veröffentlichung ist ein weiterer, eigener Dialog und ruft
+`legal_act_version_publish` auf. Veröffentlicher und Zeitpunkt werden an der
+Fassung dokumentiert. Ein erfolgreicher Import ist ausdrücklich keine
+fachliche Verifizierung.
+
+### Importhistorie
+
+Die Historie liest `legal_import_runs` und `legal_import_findings` über die
+bestehenden RPCs. Filter: Zeitraum, Quelle, Rechtsvorschrift (kanonischer
+Schlüssel) und Status. Jeder Lauf zeigt Datum, verantwortliche Person (sofern
+ein Profil vorhanden ist), Quelle, Akte, Fassung, Status, Zählwerte, Warnungen,
+Konflikte, Fehler und die Prüfsumme. Die Detailansicht listet alle Findungen.
+Die Tabellen sind append-only; die Oberfläche bietet keine Änderung oder
+Löschung an.
+
+### Datenquellen
+
+Die Oberfläche führt den persistenten Stand aus `legal_sources` mit dem
+typisierten Quellenregister zusammen. Angezeigt werden Bezeichnung,
+Herausgeber, Quellen-URL, Formate, Nutzungsgrundlage, Nutzungsklasse,
+Automatisierungsstatus, Historienumfang, Adapter, Einschränkungen und Datum der
+letzten Quellenprüfung. Fehlt ein Datenbankeintrag, wird die Quelle aus dem
+Register ergänzt. Synthetische Testdaten werden zusätzlich als lokaler Eintrag
+geführt und dauerhaft rot gekennzeichnet.
+
+Die Oberfläche enthält bewusst keine „Freigeben“-Aktion. Eine Freigabe in einer
+Verwaltungsoberfläche würde keine tatsächlich geklärten Nutzungsrechte
+ersetzen. Gesperrte oder ungeklärte Quellen werden nicht automatisch abgerufen.
+
+## 4. Sicherheit
+
+- Keine `service_role` im Frontend; alle Schreibpfade laufen über RPCs mit
+  Sitzungsidentität.
+- Bestehende RLS-Regeln und Tabellenrechte bleiben unverändert. Die neuen
+  Funktionen sind lesend bzw. eng begrenzt schreibend und prüfen die Rolle.
+- Hochgeladene Inhalte gelten als nicht vertrauenswürdig. Der Validator und die
+  Adapter prüfen Struktur, Größe und Format; XML ohne DTD/externe Entitäten.
+- Kein `dangerouslySetInnerHTML`; Gesetzeswortlaut wird als Text gerendert.
+- Veröffentlichte Fassungen und ihre Normfassungen sind durch Trigger gegen
+  Änderung und Löschung geschützt. Auch die Prüf-RPC lehnt sie ab.
+- Die administrative Fassungsvorschau ist nur über die Superadmin-RPC
+  erreichbar; der öffentliche Reader zeigt weiterhin nur veröffentlichte
+  Fassungen.
+- Keine mandantenbezogenen Inhalte im zentralen Bestand; die Import-RPC bleibt
+  die einzige Übernahmeschnittstelle.
+- Keine automatischen Abrufe, Jobs, Veröffentlichungen oder Neubewertungen.
+
+## 5. Tests und Prüfungen
+
+Automatisiert geprüft:
+
+- `src/features/knowledge/legal-admin/__tests__/logic.test.ts`
+  (Dateitypen/Größe, synthetische Kennzeichnung, Bestätigungscodes,
+  Normhierarchie, Identitäts-Snapshot, Quellenzusammenführung, URL-/UUID-Prüfung),
+- `src/features/knowledge/legal-admin/__tests__/LegalCorpusAdmin.test.tsx`
+  (Frontend-Zugriffsschutz, Kennzeichnung synthetischer Quellen),
+- `scripts/test-legal-admin.mjs` in PGlite: Kennzahlen, Suche inkl.
+  Platzhalter-Escaping und Klemmung, Akte, Vorschau, Identitätsabgleich,
+  Importhistorie und Filter, Datenquellen, Prüfung mit Prüfer/Zeitpunkt,
+  getrennte Veröffentlichung, Schutz veröffentlichter Fassungen,
+  Dry Run ohne Schreibzugriff, idempotente Wiederholung, Konflikt ohne
+  Überschreiben, ungültiges Dokument ohne Teildatensatz sowie Zugriffsschutz
+  für reguläre Nutzer und `anon`,
+- Selftest-Schritt `admin-access` im Szenario `legal-corpus` (Rolle,
+  Dateiprüfung, synthetische Kennzeichnung, Bestätigungspflicht).
+
+Ausgeführte Prüfungen am 3. Dezember 2026:
+
+- `node scripts/test-legal-admin.mjs` – bestanden,
+- `npx vitest run src/features/knowledge/legal-admin` – 10 Tests bestanden, darunter ein Regressionstest für den gebundenen `supabase.rpc`-Aufruf,
+- `npx tsc -p tsconfig.knowledge-strict.json --noEmit` – bestanden,
+- `npx tsc --noEmit` – bestanden,
+- Feature-Catalog-Prüfung und weitere Repository-Checks siehe Abschlussbericht.
+
+Nicht ausgeführt:
+
+- ein echter Produktivimport oder ein realer Quellenabruf,
+- ein Browser-Klicktest der Verwaltung,
+- ein Mehrbenutzer-Lasttest gleichzeitiger Importe.
+
+## 6. Betrieb und Grenzen
+
+- Der Assistent ist auf JSON/XML beschränkt. Weitere Adapterformate (HTML, PDF,
+  DOCX, ZIP, Text) bleiben über die bestehende Pipeline nutzbar, sind aber
+  nicht Teil dieses Datei-Assistenten.
+- Die Importvorschau kann nur die Änderungen ausweisen, die der Dry Run
+  zurückgibt. Eine fehlende Einzelaufstellung wird nicht erfunden.
+- Die administrative Vorschau ist eine digitale Lesefassung, keine
+  rechtsverbindliche Verkündung.
+- Ein Import veröffentlicht nichts und verifiziert nichts. Beide Schritte
+  bleiben separat und werden mit Person und Zeitpunkt dokumentiert.
+- Synthetische Testdaten bleiben an Quelle und Nutzungsgrundlage erkennbar.
+- Reale Quellen dürfen erst nach geklärter Nutzungsgrundlage verwendet werden;
+  das ist nicht Teil dieses Auftrags.
+
+## 7. Relevante Dateien
+
+- `supabase/migrations/20261202880000_legal_admin.sql`
+- `src/features/knowledge/legal-admin/LegalCorpusAdmin.tsx`
+- `src/features/knowledge/legal-admin/api.ts`, `hooks.ts`, `logic.ts`, `types.ts`
+- `src/features/knowledge/legal-admin/components/`
+- `src/features/knowledge/legal-admin/__tests__/`
+- `scripts/test-legal-admin.mjs`
+- `src/features/selftest/scenarios/legal-corpus.ts`
+- `src/components/administration/AdminSidebar.tsx`
+- `src/pages/Administration.tsx`

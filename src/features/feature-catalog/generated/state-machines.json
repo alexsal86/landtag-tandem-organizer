@@ -5,12 +5,12 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/legacy/migrations",
-    "migrationCount": 1204,
+    "migrationCount": 1213,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
   },
-  "machineCount": 59,
+  "machineCount": 65,
   "anomalies": [],
   "machines": [
     {
@@ -1552,7 +1552,7 @@
             "default:supabase/migrations/20261202290000_decision_follow_up_retries.sql",
             "insert:supabase/migrations/20261202290000_decision_follow_up_retries.sql",
             "insert:supabase/migrations/20261202340000_decision_archive_retention_audit.sql",
-            "insert:supabase/migrations/20261202810000_decision_outbox_deleted_decision_guard.sql",
+            "insert:supabase/migrations/20261202900000_decision_outbox_deleted_decision_guard.sql",
             "write:supabase/migrations/20261202290000_decision_follow_up_retries.sql",
             "write:supabase/migrations/20261202310000_decision_lock_ordering.sql"
           ]
@@ -1597,7 +1597,7 @@
           "sources": [
             "supabase/migrations/20261202290000_decision_follow_up_retries.sql",
             "supabase/migrations/20261202340000_decision_archive_retention_audit.sql",
-            "supabase/migrations/20261202810000_decision_outbox_deleted_decision_guard.sql"
+            "supabase/migrations/20261202900000_decision_outbox_deleted_decision_guard.sql"
           ],
           "guards": []
         },
@@ -1823,7 +1823,7 @@
             "write:supabase/migrations/20261202520000_decision_email_claim_token_selftest_order.sql",
             "write:supabase/migrations/20261202640000_decision_email_claim_token_selftest_targeted_claim.sql",
             "write:supabase/migrations/20261202670000_decision_email_claim_token_selftest_backoff.sql",
-            "write:supabase/migrations/20261202810000_decision_outbox_deleted_decision_guard.sql"
+            "write:supabase/migrations/20261202900000_decision_outbox_deleted_decision_guard.sql"
           ]
         },
         {
@@ -1844,7 +1844,7 @@
             "write:supabase/migrations/20261202140000_decision_outbox_hardening.sql",
             "write:supabase/migrations/20261202620000_decision_email_dispatch_targeted_claim.sql",
             "write:supabase/migrations/20261202800000_decision_outbox_selftest_real_decision.sql",
-            "write:supabase/migrations/20261202810000_decision_outbox_deleted_decision_guard.sql"
+            "write:supabase/migrations/20261202900000_decision_outbox_deleted_decision_guard.sql"
           ]
         },
         {
@@ -1866,7 +1866,7 @@
             "write:supabase/legacy/migrations/20261128304400_decision_notification_email_expiry.sql",
             "write:supabase/legacy/migrations/20261128304600_decision_notification_email_membership.sql",
             "write:supabase/migrations/20261202140000_decision_outbox_hardening.sql",
-            "write:supabase/migrations/20261202810000_decision_outbox_deleted_decision_guard.sql"
+            "write:supabase/migrations/20261202900000_decision_outbox_deleted_decision_guard.sql"
           ]
         }
       ],
@@ -1935,7 +1935,7 @@
             "supabase/migrations/20261202140000_decision_outbox_hardening.sql",
             "supabase/migrations/20261202620000_decision_email_dispatch_targeted_claim.sql",
             "supabase/migrations/20261202800000_decision_outbox_selftest_real_decision.sql",
-            "supabase/migrations/20261202810000_decision_outbox_deleted_decision_guard.sql"
+            "supabase/migrations/20261202900000_decision_outbox_deleted_decision_guard.sql"
           ],
           "guards": []
         },
@@ -1966,7 +1966,7 @@
             "supabase/legacy/migrations/20261128304400_decision_notification_email_expiry.sql",
             "supabase/legacy/migrations/20261128304600_decision_notification_email_membership.sql",
             "supabase/migrations/20261202140000_decision_outbox_hardening.sql",
-            "supabase/migrations/20261202810000_decision_outbox_deleted_decision_guard.sql"
+            "supabase/migrations/20261202900000_decision_outbox_deleted_decision_guard.sql"
           ],
           "guards": []
         },
@@ -3577,7 +3577,8 @@
             "write:supabase/legacy/migrations/20261112090000_knowledge_validity_and_review_tasks.sql",
             "guard:supabase/legacy/migrations/20261110180000_knowledge_qa_core.sql",
             "guard:supabase/migrations/20261202370000_knowledge_law_links.sql",
-            "guard:supabase/migrations/20261202440000_knowledge_law_link_lifecycle.sql"
+            "guard:supabase/migrations/20261202440000_knowledge_law_link_lifecycle.sql",
+            "guard:supabase/migrations/20261202850000_knowledge_law_link_provisions.sql"
           ]
         },
         {
@@ -3598,7 +3599,8 @@
             "guard:supabase/legacy/migrations/20261110180000_knowledge_qa_core.sql",
             "guard:supabase/legacy/migrations/20261112090000_knowledge_validity_and_review_tasks.sql",
             "guard:supabase/migrations/20261202370000_knowledge_law_links.sql",
-            "guard:supabase/migrations/20261202440000_knowledge_law_link_lifecycle.sql"
+            "guard:supabase/migrations/20261202440000_knowledge_law_link_lifecycle.sql",
+            "guard:supabase/migrations/20261202850000_knowledge_law_link_provisions.sql"
           ]
         }
       ],
@@ -3866,6 +3868,491 @@
           "severity": "warn",
           "states": [],
           "message": "Kein Spalten-Default und kein literaler INSERT belegt einen Startzustand."
+        }
+      ]
+    },
+    {
+      "id": "legal_act_versions.status",
+      "table": "legal_act_versions",
+      "column": "status",
+      "enumType": null,
+      "states": [
+        {
+          "value": "future",
+          "sources": [
+            "insert:supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+          ]
+        },
+        {
+          "value": "in_force",
+          "sources": [
+            "default:supabase/migrations/20261202810000_legal_corpus.sql",
+            "insert:supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+          ]
+        },
+        {
+          "value": "repealed",
+          "sources": [
+            "insert:supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+          ]
+        }
+      ],
+      "initialStates": [
+        "future",
+        "in_force",
+        "repealed"
+      ],
+      "transitions": [
+        {
+          "from": null,
+          "to": "future",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "in_force",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261202810000_legal_corpus.sql",
+            "supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "repealed",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+          ],
+          "guards": []
+        }
+      ],
+      "guards": [],
+      "reconciliation": null,
+      "limitations": [
+        "Keine Enum- oder CHECK-Beschränkung belegt; die Zustandswerte stammen nur aus Schreibvorgängen und Triggern.",
+        "Kein Trigger im Migrationsbestand gefunden; Übergänge sind nicht durch Trigger abgesichert."
+      ],
+      "findings": [
+        {
+          "kind": "sackgasse",
+          "severity": "info",
+          "states": [
+            "future",
+            "in_force",
+            "repealed"
+          ],
+          "message": "Zustände mit Eingang, aber ohne belegten ausgehenden Übergang (möglicher Endzustand)."
+        }
+      ]
+    },
+    {
+      "id": "legal_act_versions.verification_status",
+      "table": "legal_act_versions",
+      "column": "verification_status",
+      "enumType": null,
+      "states": [
+        {
+          "value": "disputed",
+          "sources": [
+            "param:supabase/migrations/20261202880000_legal_admin.sql"
+          ]
+        },
+        {
+          "value": "rejected",
+          "sources": [
+            "param:supabase/migrations/20261202880000_legal_admin.sql"
+          ]
+        },
+        {
+          "value": "unverified",
+          "sources": [
+            "default:supabase/migrations/20261202810000_legal_corpus.sql",
+            "param:supabase/migrations/20261202880000_legal_admin.sql"
+          ]
+        },
+        {
+          "value": "verified",
+          "sources": [
+            "insert:supabase/migrations/20261202820000_legal_corpus_selftest.sql",
+            "param:supabase/migrations/20261202880000_legal_admin.sql"
+          ]
+        }
+      ],
+      "initialStates": [
+        "unverified",
+        "verified"
+      ],
+      "transitions": [
+        {
+          "from": null,
+          "to": "disputed",
+          "kind": "parametric",
+          "param": "p_status",
+          "sources": [
+            "supabase/migrations/20261202880000_legal_admin.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "rejected",
+          "kind": "parametric",
+          "param": "p_status",
+          "sources": [
+            "supabase/migrations/20261202880000_legal_admin.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "unverified",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261202810000_legal_corpus.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "unverified",
+          "kind": "parametric",
+          "param": "p_status",
+          "sources": [
+            "supabase/migrations/20261202880000_legal_admin.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "verified",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "verified",
+          "kind": "parametric",
+          "param": "p_status",
+          "sources": [
+            "supabase/migrations/20261202880000_legal_admin.sql"
+          ],
+          "guards": []
+        }
+      ],
+      "guards": [],
+      "reconciliation": null,
+      "limitations": [
+        "Keine Enum- oder CHECK-Beschränkung belegt; die Zustandswerte stammen nur aus Schreibvorgängen und Triggern.",
+        "Kein Trigger im Migrationsbestand gefunden; Übergänge sind nicht durch Trigger abgesichert."
+      ],
+      "findings": [
+        {
+          "kind": "parametrisch",
+          "severity": "info",
+          "states": [
+            "disputed",
+            "rejected",
+            "unverified",
+            "verified"
+          ],
+          "message": "Zielwerte stammen aus Funktionsparametern (p_status); der Ausgangszustand ist im SQL nicht benannt."
+        },
+        {
+          "kind": "sackgasse",
+          "severity": "info",
+          "states": [
+            "disputed",
+            "rejected",
+            "unverified",
+            "verified"
+          ],
+          "message": "Zustände mit Eingang, aber ohne belegten ausgehenden Übergang (möglicher Endzustand)."
+        }
+      ]
+    },
+    {
+      "id": "legal_import_runs.status",
+      "table": "legal_import_runs",
+      "column": "status",
+      "enumType": null,
+      "states": [
+        {
+          "value": "applying",
+          "sources": [
+            "insert:supabase/migrations/20261202830000_legal_import.sql"
+          ]
+        },
+        {
+          "value": "conflict",
+          "sources": [
+            "insert:supabase/migrations/20261202830000_legal_import.sql"
+          ]
+        },
+        {
+          "value": "failed",
+          "sources": [
+            "insert:supabase/migrations/20261202830000_legal_import.sql"
+          ]
+        }
+      ],
+      "initialStates": [
+        "applying",
+        "conflict",
+        "failed"
+      ],
+      "transitions": [
+        {
+          "from": null,
+          "to": "applying",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261202830000_legal_import.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "conflict",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261202830000_legal_import.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "failed",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261202830000_legal_import.sql"
+          ],
+          "guards": []
+        }
+      ],
+      "guards": [],
+      "reconciliation": null,
+      "limitations": [
+        "Keine Enum- oder CHECK-Beschränkung belegt; die Zustandswerte stammen nur aus Schreibvorgängen und Triggern.",
+        "Kein Trigger im Migrationsbestand gefunden; Übergänge sind nicht durch Trigger abgesichert."
+      ],
+      "findings": [
+        {
+          "kind": "sackgasse",
+          "severity": "info",
+          "states": [
+            "applying",
+            "conflict",
+            "failed"
+          ],
+          "message": "Zustände mit Eingang, aber ohne belegten ausgehenden Übergang (möglicher Endzustand)."
+        }
+      ]
+    },
+    {
+      "id": "legal_provision_versions.status",
+      "table": "legal_provision_versions",
+      "column": "status",
+      "enumType": null,
+      "states": [
+        {
+          "value": "future",
+          "sources": [
+            "insert:supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+          ]
+        },
+        {
+          "value": "in_force",
+          "sources": [
+            "default:supabase/migrations/20261202810000_legal_corpus.sql",
+            "insert:supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+          ]
+        },
+        {
+          "value": "repealed",
+          "sources": [
+            "insert:supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+          ]
+        }
+      ],
+      "initialStates": [
+        "future",
+        "in_force",
+        "repealed"
+      ],
+      "transitions": [
+        {
+          "from": null,
+          "to": "future",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "in_force",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261202810000_legal_corpus.sql",
+            "supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "repealed",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+          ],
+          "guards": []
+        }
+      ],
+      "guards": [],
+      "reconciliation": null,
+      "limitations": [
+        "Keine Enum- oder CHECK-Beschränkung belegt; die Zustandswerte stammen nur aus Schreibvorgängen und Triggern.",
+        "Kein Trigger im Migrationsbestand gefunden; Übergänge sind nicht durch Trigger abgesichert."
+      ],
+      "findings": [
+        {
+          "kind": "sackgasse",
+          "severity": "info",
+          "states": [
+            "future",
+            "in_force",
+            "repealed"
+          ],
+          "message": "Zustände mit Eingang, aber ohne belegten ausgehenden Übergang (möglicher Endzustand)."
+        }
+      ]
+    },
+    {
+      "id": "legal_provision_versions.verification_status",
+      "table": "legal_provision_versions",
+      "column": "verification_status",
+      "enumType": null,
+      "states": [
+        {
+          "value": "unverified",
+          "sources": [
+            "default:supabase/migrations/20261202810000_legal_corpus.sql"
+          ]
+        },
+        {
+          "value": "verified",
+          "sources": [
+            "insert:supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+          ]
+        }
+      ],
+      "initialStates": [
+        "unverified",
+        "verified"
+      ],
+      "transitions": [
+        {
+          "from": null,
+          "to": "unverified",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261202810000_legal_corpus.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "verified",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+          ],
+          "guards": []
+        }
+      ],
+      "guards": [],
+      "reconciliation": null,
+      "limitations": [
+        "Keine Enum- oder CHECK-Beschränkung belegt; die Zustandswerte stammen nur aus Schreibvorgängen und Triggern.",
+        "Kein Trigger im Migrationsbestand gefunden; Übergänge sind nicht durch Trigger abgesichert."
+      ],
+      "findings": [
+        {
+          "kind": "sackgasse",
+          "severity": "info",
+          "states": [
+            "unverified",
+            "verified"
+          ],
+          "message": "Zustände mit Eingang, aber ohne belegten ausgehenden Übergang (möglicher Endzustand)."
+        }
+      ]
+    },
+    {
+      "id": "legal_source_documents.fetch_status",
+      "table": "legal_source_documents",
+      "column": "fetch_status",
+      "enumType": null,
+      "states": [
+        {
+          "value": "unknown",
+          "sources": [
+            "default:supabase/migrations/20261202870000_legal_universal_import.sql"
+          ]
+        }
+      ],
+      "initialStates": [
+        "unknown"
+      ],
+      "transitions": [
+        {
+          "from": null,
+          "to": "unknown",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261202870000_legal_universal_import.sql"
+          ],
+          "guards": []
+        }
+      ],
+      "guards": [],
+      "reconciliation": null,
+      "limitations": [
+        "Keine Enum- oder CHECK-Beschränkung belegt; die Zustandswerte stammen nur aus Schreibvorgängen und Triggern.",
+        "Kein Trigger im Migrationsbestand gefunden; Übergänge sind nicht durch Trigger abgesichert."
+      ],
+      "findings": [
+        {
+          "kind": "sackgasse",
+          "severity": "info",
+          "states": [
+            "unknown"
+          ],
+          "message": "Zustände mit Eingang, aber ohne belegten ausgehenden Übergang (möglicher Endzustand)."
         }
       ]
     },
@@ -6371,7 +6858,7 @@
             "insert:supabase/migrations/20261202770000_decision_follow_ups_selftest_typed_columns.sql",
             "insert:supabase/migrations/20261202780000_decision_follow_ups_selftest_vote_change_guard.sql",
             "insert:supabase/migrations/20261202790000_decision_follow_up_retry_selftest_letter_status.sql",
-            "insert:supabase/migrations/20261202810000_decision_outbox_deleted_decision_guard.sql",
+            "insert:supabase/migrations/20261202900000_decision_outbox_deleted_decision_guard.sql",
             "write:supabase/legacy/migrations/20260209100455_1f1d79dc-a773-4379-82bd-99a16d806d49.sql",
             "write:supabase/legacy/migrations/20261128210000_decision_notification_tenant.sql",
             "write:supabase/migrations/20261202340000_decision_archive_retention_audit.sql",
@@ -6390,7 +6877,7 @@
             "insert:supabase/legacy/migrations/20261128300100_notification_delivery_permission_selftest.sql",
             "insert:supabase/migrations/20261202010000_decision_single_vote_write_path.sql",
             "insert:supabase/migrations/20261202340000_decision_archive_retention_audit.sql",
-            "insert:supabase/migrations/20261202810000_decision_outbox_deleted_decision_guard.sql",
+            "insert:supabase/migrations/20261202900000_decision_outbox_deleted_decision_guard.sql",
             "write:supabase/legacy/migrations/20251008092242_13bc77ce-3770-4a50-b88c-2444fb69206c.sql",
             "write:supabase/legacy/migrations/20260209100455_1f1d79dc-a773-4379-82bd-99a16d806d49.sql",
             "write:supabase/legacy/migrations/20261128210000_decision_notification_tenant.sql",
@@ -6481,7 +6968,7 @@
             "supabase/migrations/20261202770000_decision_follow_ups_selftest_typed_columns.sql",
             "supabase/migrations/20261202780000_decision_follow_ups_selftest_vote_change_guard.sql",
             "supabase/migrations/20261202790000_decision_follow_up_retry_selftest_letter_status.sql",
-            "supabase/migrations/20261202810000_decision_outbox_deleted_decision_guard.sql"
+            "supabase/migrations/20261202900000_decision_outbox_deleted_decision_guard.sql"
           ],
           "guards": []
         },
@@ -6495,7 +6982,7 @@
             "supabase/legacy/migrations/20261128300100_notification_delivery_permission_selftest.sql",
             "supabase/migrations/20261202010000_decision_single_vote_write_path.sql",
             "supabase/migrations/20261202340000_decision_archive_retention_audit.sql",
-            "supabase/migrations/20261202810000_decision_outbox_deleted_decision_guard.sql"
+            "supabase/migrations/20261202900000_decision_outbox_deleted_decision_guard.sql"
           ],
           "guards": []
         },
@@ -7641,6 +8128,11 @@
     {
       "table": "event_planning_action_logs",
       "column": "execution_status",
+      "reason": "keine belegten Zustandswerte"
+    },
+    {
+      "table": "legal_sources",
+      "column": "status",
       "reason": "keine belegten Zustandswerte"
     },
     {

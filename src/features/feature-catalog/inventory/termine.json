@@ -68,7 +68,7 @@
       "routes": ["/calendar"],
       "components": ["src/features/calendar/components/CalendarView.tsx", "src/features/calendar/components/PrivateAppointmentDialog.tsx"],
       "hooks": ["src/features/calendar/usePrivateCalendarAppointments.ts"],
-      "rpcs": ["has_private_calendar_source", "calendar_private.enable_calendar_source", "list_private_calendar_appointments", "save_private_calendar_appointment", "delete_private_calendar_appointment"],
+      "rpcs": ["has_private_calendar_source", "list_private_calendar_appointments", "save_private_calendar_appointment", "delete_private_calendar_appointment", "calendar_private.enable_calendar_source"],
       "roles": ["abgeordneter", "bueroleitung", "mitarbeiter", "praktikant"],
       "scenarios": ["appointment-lifecycle"],
       "limitations": ["Der Selbsttest prüft die Mandantengrenze. Er beobachtet die Darstellung unter zwei verschiedenen Konten nicht."]

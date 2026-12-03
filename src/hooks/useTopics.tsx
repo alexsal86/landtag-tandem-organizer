@@ -221,6 +221,8 @@ export const useTopics = () => {
 
 // Hook for managing topics on a specific entity
 export const useCaseFileTopics = (caseFileId: string | undefined) => {
+  const { currentTenant } = useTenant();
+  const tenantId = currentTenant?.id ?? null;
   const [assignedTopics, setAssignedTopics] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -248,12 +250,12 @@ export const useCaseFileTopics = (caseFileId: string | undefined) => {
   }, [fetchAssignedTopics]);
 
   const assignTopic = async (topicId: string) => {
-    if (!caseFileId) return false;
+    if (!caseFileId || !tenantId) return false;
 
     try {
       const { error } = await supabase
         .from('case_file_topics')
-        .insert([{ case_file_id: caseFileId, topic_id: topicId }]);
+        .insert([{ case_file_id: caseFileId, topic_id: topicId, tenant_id: tenantId }]);
 
       if (error) throw error;
       setAssignedTopics(prev => [...prev, topicId]);
@@ -284,7 +286,7 @@ export const useCaseFileTopics = (caseFileId: string | undefined) => {
   };
 
   const setTopics = async (topicIds: string[]) => {
-    if (!caseFileId) return false;
+    if (!caseFileId || !tenantId) return false;
 
     try {
       // Remove all existing
@@ -297,7 +299,7 @@ export const useCaseFileTopics = (caseFileId: string | undefined) => {
       if (topicIds.length > 0) {
         const { error } = await supabase
           .from('case_file_topics')
-          .insert(topicIds.map(topic_id => ({ case_file_id: caseFileId, topic_id })));
+          .insert(topicIds.map(topic_id => ({ case_file_id: caseFileId, topic_id, tenant_id: tenantId })));
 
         if (error) throw error;
       }

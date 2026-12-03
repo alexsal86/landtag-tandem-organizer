@@ -2529,15 +2529,18 @@
       "scenarios": [
         "knowledge-lifecycle",
         "law-proceedings",
+        "law-text-reader",
         "laws-catalog",
         "laws-links",
+        "legal-corpus",
         "legislative-memory"
       ],
       "tables": [
         "knowledge_law_links",
         "knowledge_questions",
         "law_proceedings",
-        "laws"
+        "laws",
+        "legal_acts"
       ],
       "workflows": [
         {
@@ -2707,9 +2710,66 @@
           ]
         },
         {
+          "scenario": "law-text-reader",
+          "title": "Digitaler Gesetzestext",
+          "description": "Prüft den Reader für veröffentlichte Gesetzesfassungen: teilbare URL-Zustände für Gesetz, Fassung und Norm, hierarchisches Inhaltsverzeichnis, Standardsuche im geladenen Wortlaut, Gültigkeits- und Statusanzeige, Auswahl über Stichtag, bereits verkündete zukünftige Fassungen, eindeutige Behandlung fehlender historischer Fassungen sowie die Trennung zwischen digitaler Lesefassung und amtlicher Verkündung. Der Änderungsvergleich wird als reine Logik gegen Normidentität, Unicode, Absatznummern, Formatänderungen und unvollständige Daten geprüft. Zusätzlich prüft der Lauf die hierarchische Normauswahl über die dauerhafte provision_id, die optionale Fassungswahl, eindeutige Freitextvorschläge nur zur Bestätigung, die Trennung des sichtbaren Fachwissens nach ausgewählter Fassung, anderen Fassungen und ohne Fassungsbezug sowie den vorausgefüllten Aktionskontext an der Norm. Dabei wird geprüft, dass nur eine abgeschlossene historische Fassung einen Rechtsstand vorausfüllt und dass Zähler sichtbare und offene Wissenseinträge knapp und ohne Abfrage pro Norm ausweisen. Die Read-RPC wird an einer vorhandenen veröffentlichten Fassung aufgerufen; fehlt eine solche, wird der Schritt ausdrücklich als nicht ausgeführt ausgewiesen.",
+          "checks": [
+            "Teilbare Reader-Links enthalten Reiter, Fassungs-ID und optional den kanonischen Normschlüssel",
+            "Ungültige Fassungs-IDs und Normschlüssel werden verworfen statt still auf eine falsche Stelle zu verweisen",
+            "Die flache Fassung wird zu einem sortierten hierarchischen Inhaltsverzeichnis; fehlende Eltern bleiben als Wurzel sichtbar",
+            "Der Reader startet mit der ersten Norm, die tatsächlich Wortlaut oder Absätze enthält",
+            "Die Suche findet Bezeichnung, Überschrift, Wortlaut und Absätze und liefert einen Kontextausschnitt",
+            "Die Standardfassung wird aus den veröffentlichten Fassungen anhand des Gültigkeitszeitraums gewählt",
+            "Historische, zukünftige und ungeprüfte Fassungen werden sprachlich unterschieden",
+            "Die Read-RPC liefert für eine veröffentlichte Fassung denselben Fassungs-, Norm- und Vollständigkeitsvertrag wie der Reader",
+            "Der Reader bietet für Akten ohne zentrale Fassung weiterhin den vorhandenen amtlichen Link",
+            "Der Reader kennzeichnet die digitale Lesefassung ausdrücklich als nicht rechtsverbindlich gegenüber der amtlichen Verkündung",
+            "Ein Stichtag wählt ausschließlich eine veröffentlichte Fassung, deren Gültigkeitsintervall den Tag enthält; sonst bleibt der Reader leer statt eine Ersatzfassung zu zeigen",
+            "Bereits verkündete zukünftige Fassungen werden mit Verkündungs- und Geltungsdatum ausgewiesen",
+            "Der Vergleich ordnet Normen ausschließlich über die bestätigte provision_id zu und behandelt gleichlautende Nummern ohne Identitätsnachweis als entfernt und neu",
+            "Inhaltliche Änderungen, Einfügungen, Aufhebungen, Umnummerierungen, reine Formatänderungen und unklare Datenlagen werden getrennt ausgewiesen",
+            "Textunterschiede werden wortgenau mit Unicode-, Absatznummern- und Sonderzeichenbehandlung hervorgehoben",
+            "Bei unvollständigen Fassungen wird das Fehlen einer Norm nicht als Einfügung oder Aufhebung dargestellt",
+            "Die Vergleichslogik verändert die übergebenen Originalfassungen nicht",
+            "Die Normauswahl verwendet den hierarchischen Normbaum und die dauerhafte provision_id, nie eine Nummer oder ein Label als Identität",
+            "Sichtbares Fachwissen wird nach ausgewählter Fassung, anderen Fassungen und ohne Fassungsbezug getrennt, ohne Gruppen zu erfinden",
+            "Ein Fassungsbezug wird nur aus einer ausdrücklich gewählten oder der ersten veröffentlichten Fassung angeboten",
+            "Wissensaktionen übernehmen Gesetz, dauerhafte Norm und konkrete Fassung in den vorhandenen Dialogen",
+            "Nur eine abgeschlossene historische Fassung füllt den Rechtsstand vor; laufende und zukünftige Fassungen bleiben offen",
+            "Wissenszähler werden je Norm als sichtbare Einträge und offene Fragen formatiert und gebündelt geladen"
+          ],
+          "tables": [
+            "legal_acts",
+            "legal_act_versions",
+            "legal_provisions",
+            "legal_provision_versions"
+          ],
+          "features": [
+            "knowledge.law-text-reader"
+          ],
+          "steps": [
+            {
+              "id": "reader-rules",
+              "label": "Reader: URL, Hierarchie, Suche und Fassungsauswahl"
+            },
+            {
+              "id": "comparison-rules",
+              "label": "Stichtag, Zukunftsfassungen und Änderungsvergleich"
+            },
+            {
+              "id": "provision-knowledge-rules",
+              "label": "Strukturierte Normauswahl und Wissensgruppen"
+            },
+            {
+              "id": "published-version-read",
+              "label": "Read-RPC einer veröffentlichten Fassung"
+            }
+          ]
+        },
+        {
           "scenario": "laws-catalog",
           "title": "Gesetzeskatalog",
-          "description": "Prüft den mandantenbezogenen Gesetzeskatalog über die echten RPCs: Anlage mit serverseitiger Identität, bereinigte Felder und URL-Prüfung, Duplikatsperre je Büro, Revisionskonflikte, Archivierung und Wiederherstellung samt Kollisionsschutz. Dazu kommen die Geltungsbereiche und Eingabeprüfung des Gesetzesdialogs, die begrenzte Katalogliste, die Lesetrennung nach Mandant und die gesperrten direkten Schreibpfade.",
+          "description": "Prüft den mandantenbezogenen Gesetzeskatalog über die echten RPCs: Anlage mit serverseitiger Identität, bereinigte Felder und URL-Prüfung, Duplikatsperre je Büro, Revisionskonflikte, Archivierung und Wiederherstellung samt Kollisionsschutz. Dazu kommen die optionale Verknüpfung mit dem öffentlichen Rechtsbestand, die durchsuchbare Auswahl nach Titel, Abkürzung und Rechtsgebiet, explizite statt automatische Trefferübernahme, die begrenzte Katalogliste, die Lesetrennung nach Mandant und die gesperrten direkten Schreibpfade. Zentrale veröffentlichte Vorschriften erscheinen automatisch ohne lokale Kopie; Anpinnen ist eine persönliche, mandantenbezogene Markierung.",
           "checks": [
             "laws_create übernimmt Titel, Kurzbezeichnung, Zuständigkeit, URL und Beschreibung bereinigt und setzt created_by/updated_by aus der Sitzung",
             "Eine aktive Kurzbezeichnung ist je Mandant eindeutig; Groß-/Kleinschreibung und Leerzeichen werden normalisiert (23505)",
@@ -2719,18 +2779,45 @@
             "Die Wiederherstellung wird bei belegter Kurzbezeichnung abgewiesen (23505); nach Freigabe gelingt sie",
             "Direkte INSERT-, UPDATE- und DELETE-Rechte auf laws sind für authenticated entzogen",
             "Die begrenzte Katalogliste liefert nur eigene Einträge, respektiert das Limit und weist fremde Mandanten ab",
-            "Der Gesetzesdialog bietet Baden-Württemberg, Bund, Europäische Union und Sonstige und weist leere Pflichtfelder sowie unsichere URLs vor dem RPC ab"
+            "Veröffentlichte zentrale Vorschriften erscheinen im Bereich all, central und pinned automatisch, ohne eine laws-Kopie anzulegen; der Bereich tenant bleibt lokal",
+            "Anpinnen ist persönlich und mandantenbezogen; angepinnte Treffer stehen oben und das Lösen entfernt die Markierung",
+            "Ungültige Katalogbereiche werden serverseitig abgewiesen (22023)",
+            "Der Gesetzesdialog bietet Baden-Württemberg, Bund, Europäische Union und Sonstige und weist leere Pflichtfelder sowie unsichere URLs vor dem RPC ab",
+            "Die zentrale Auswahl durchsucht Titel, Kurzbezeichnung, amtliche Abkürzung und Rechtsgebiet; Treffer werden erst durch einen ausdrücklichen Klick übernommen",
+            "Eine bereits anderweitig im Büro verknüpfte öffentliche Vorschrift wird als solche angezeigt und kann nicht erneut ausgewählt werden",
+            "Die Zuordnung bleibt optional; Gesetze ohne veröffentlichte zentrale Fassung bleiben vollständig verwendbar",
+            "Änderungen an der Zuordnung werden append-only protokolliert; Wissens- und PARLIS-Bezüge bleiben unberührt"
           ],
           "tables": [
-            "laws"
+            "laws",
+            "legal_acts",
+            "law_legal_act_link_events",
+            "law_catalog_pins"
           ],
           "features": [
+            "knowledge.law-legal-act-link",
             "knowledge.laws-catalog"
           ],
           "steps": [
             {
               "id": "editor-rules",
               "label": "Gesetzesdialog: Geltungsbereiche und Eingabeprüfung"
+            },
+            {
+              "id": "central-selection-rules",
+              "label": "Zentrale Auswahl und Dublettenschutz im Dialog"
+            },
+            {
+              "id": "central-search-read",
+              "label": "Öffentliche Auswahl ist über die RPC erreichbar"
+            },
+            {
+              "id": "catalog-scope-rules",
+              "label": "Katalogbereiche und Anpinnen: reine Regeln"
+            },
+            {
+              "id": "central-catalog-selftest",
+              "label": "Zentrale Sichtbarkeit und Anpinnen prüfen"
             },
             {
               "id": "catalog-lifecycle",
@@ -2821,6 +2908,68 @@
             {
               "id": "tenant-read-scope",
               "label": "Lesen bleibt auf das eigene Büro begrenzt; direkte Schreibpfade sind gesperrt"
+            }
+          ]
+        },
+        {
+          "scenario": "legal-corpus",
+          "title": "Zentraler Rechtsbestand",
+          "description": "Prüft das mandantenunabhängige Modell für öffentliche Rechtsvorschriften: dauerhafte Rechtsakt- und Normidentitäten, historische, gegenwärtige und zukünftige Fassungen, halboffene Gültigkeitsintervalle, getrennte Verkündungs- und Importdaten, amtliche Fundstellen, Herkunft, Prüfsummen, Hierarchie, Umnummerierung, Aufhebung, Vollständigkeitshinweise und den Schutz veröffentlichter Fassungen. Dazu kommen die globale Lesbarkeit, die gesperrten direkten Schreibpfade und das Superadmin-Schreibgate.",
+          "checks": [
+            "Der Server-Selbsttest legt Rechtsakt, Fassungen, Normidentitäten und Normfassungen mit Sitzungsidentität an und rollt sie zurück",
+            "Verkündungsdatum, Inkrafttreten, Außerkrafttreten und Importdatum sind getrennte Felder; die Gültigkeit ist [valid_from, valid_to)",
+            "Historische, gegenwärtige und zukünftige Fassungen tragen getrennte Statuswerte; Entwürfe sind als draft gesperrt",
+            "Die hierarchische Zuordnung über parent_provision_id wird gespeichert und von der Read-RPC mitgeliefert",
+            "Unvollständige Fassungen werden mit is_complete=false und einem Hinweis ausgegeben",
+            "Umnummerierung behält dieselbe dauerhafte Normidentität und erzeugt eine neue historische Normfassung",
+            "Aufhebung verlangt Status repealed, change_type repealed und ein Außerkrafttretensdatum",
+            "Veröffentlichte Fassungen und ihre Normfassungen sind unveränderlich und nicht löschbar",
+            "Direkte INSERT-, UPDATE- und DELETE-Rechte auf allen vier Tabellen sind für authenticated entzogen",
+            "Reguläre Mandantennutzer werden am Schreiben über die RPC gehindert; Superadmins bestehen das Schreibgate",
+            "Die vier Tabellen sind für angemeldete Personen global lesbar und enthalten keine tenant_id",
+            "Der Importselbsttest prüft Dry Run ohne Schreibzugriff, transaktionale Übernahme und Idempotenz",
+            "Der Adapter-Selbsttest prüft Textimport, Sperrung nicht freigegebener Quellen und die Bestätigungspflicht ohne Netzzugriff",
+            "Ein abweichender Text im selben Gültigkeitszeitraum wird als Konflikt abgewiesen und nicht überschrieben",
+            "Technische Korrekturen ändern nur unveröffentlichte Importfassungen; veröffentlichte Fassungen bleiben gesperrt",
+            "Importläufe und Findungen werden protokolliert; direkte Schreibzugriffe auf das Protokoll sind gesperrt",
+            "Die Verwaltungs-RPCs liefern Kennzahlen und Akten nur an Superadmins; reguläre Nutzer erhalten 42501",
+            "Der Import-Assistent akzeptiert nur JSON/XML bis zur Größengrenze, verlangt alle Bestätigungscodes und kennzeichnet synthetische Daten"
+          ],
+          "tables": [
+            "legal_acts",
+            "legal_act_versions",
+            "legal_provisions",
+            "legal_provision_versions",
+            "legal_import_runs",
+            "legal_import_findings",
+            "legal_sources",
+            "legal_source_documents"
+          ],
+          "features": [
+            "knowledge.legal-admin",
+            "knowledge.legal-corpus",
+            "knowledge.legal-import"
+          ],
+          "steps": [
+            {
+              "id": "server-selftest",
+              "label": "Identitäten, Intervalle, Hierarchie und Veröffentlichungsschutz"
+            },
+            {
+              "id": "global-read",
+              "label": "Globaler Bestand ist für angemeldete Personen lesbar"
+            },
+            {
+              "id": "universal-import",
+              "label": "Adapter, Quellensperren und Bestätigungspflicht ohne Netzzugriff"
+            },
+            {
+              "id": "admin-access",
+              "label": "Verwaltungszugriff, Dateiprüfung und Bestätigungspflicht"
+            },
+            {
+              "id": "read-contract",
+              "label": "Read-RPC liefert für unbekannte Fassungen kein erfundenes Ergebnis"
             }
           ]
         },

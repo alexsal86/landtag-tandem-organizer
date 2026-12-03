@@ -18,19 +18,27 @@ import {
   type KnowledgeLawLinkDraftErrors,
 } from "../laws/logic";
 import type { KnowledgeLawLinkWithLaw, Law } from "../laws/types";
+import { LegalProvisionPicker } from "../laws/components/LegalProvisionPicker";
 import type { KnowledgeCard } from "../types";
 import workspaceStyles from "./KnowledgeWorkspace.module.css";
 
-type LawOption = Pick<Law, "id" | "title" | "short_title" | "archived_at">;
+type LawOption = Pick<
+  Law,
+  "id" | "title" | "short_title" | "archived_at" | "legal_act_id"
+>;
 
 const FIELD_ORDER: Array<keyof KnowledgeLawLinkDraft> = [
   "lawId",
+  "legalProvisionId",
+  "legalProvisionVersionId",
   "provisionReference",
   "legalAsOf",
 ];
 
-const FIELD_IDS: Record<keyof KnowledgeLawLinkDraft, string> = {
+const FIELD_IDS: Partial<Record<keyof KnowledgeLawLinkDraft, string>> = {
   lawId: "knowledge-law-link-law",
+  legalProvisionId: "knowledge-law-link-structured-provision",
+  legalProvisionVersionId: "knowledge-law-link-structured-version",
   provisionReference: "knowledge-law-link-provision",
   legalAsOf: "knowledge-law-link-as-of",
 };
@@ -53,6 +61,8 @@ export function KnowledgeLawLinkDialog({
     lawId: link?.law_id ?? "",
     provisionReference: link?.provision_reference ?? "",
     legalAsOf: link?.legal_as_of ?? "",
+    legalProvisionId: link?.legal_provision_id ?? "",
+    legalProvisionVersionId: link?.legal_provision_version_id ?? "",
   }));
   const [errors, setErrors] = useState<KnowledgeLawLinkDraftErrors>({});
   const [error, setError] = useState("");
@@ -61,19 +71,27 @@ export function KnowledgeLawLinkDialog({
 
   const currentLaw = link?.law ?? null;
   const options: LawOption[] = laws.items.map(
-    ({ id, title, short_title, archived_at }) => ({
+    ({ id, title, short_title, archived_at, legal_act_id }) => ({
       id,
       title,
       short_title,
       archived_at,
+      legal_act_id,
     }),
   );
   if (currentLaw && !options.some((option) => option.id === currentLaw.id)) {
     options.unshift(currentLaw);
   }
+  const selectedLaw = options.find((option) => option.id === draft.lawId);
 
   const updateField = (field: keyof KnowledgeLawLinkDraft, value: string) => {
-    setDraft((previous) => ({ ...previous, [field]: value }));
+    setDraft((previous) => ({
+      ...previous,
+      [field]: value,
+      ...(field === "lawId"
+        ? { legalProvisionId: "", legalProvisionVersionId: "" }
+        : {}),
+    }));
     setErrors((previous) => {
       if (!(field in previous)) return previous;
       const next = { ...previous };
@@ -90,7 +108,8 @@ export function KnowledgeLawLinkDialog({
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
       const firstError = FIELD_ORDER.find((field) => nextErrors[field]);
-      if (firstError) document.getElementById(FIELD_IDS[firstError])?.focus();
+      const fieldId = firstError ? FIELD_IDS[firstError] : undefined;
+      if (fieldId) document.getElementById(fieldId)?.focus();
       return;
     }
 
@@ -226,6 +245,37 @@ export function KnowledgeLawLinkDialog({
               </p>
             )}
           </div>
+
+          {draft.lawId && (
+            <LegalProvisionPicker
+              legalActId={selectedLaw?.legal_act_id}
+              provisionId={draft.legalProvisionId ?? ""}
+              versionId={draft.legalProvisionVersionId ?? ""}
+              reference={draft.provisionReference}
+              idPrefix="knowledge-law-link-structured"
+              disabled={mutation.isPending}
+              onChange={(selection) => {
+                setDraft((previous) => ({
+                  ...previous,
+                  legalProvisionId: selection.legalProvisionId,
+                  legalProvisionVersionId: selection.legalProvisionVersionId,
+                }));
+                setErrors((previous) => {
+                  if (
+                    !("legalProvisionId" in previous) &&
+                    !("legalProvisionVersionId" in previous)
+                  ) {
+                    return previous;
+                  }
+                  const next = { ...previous };
+                  delete next.legalProvisionId;
+                  delete next.legalProvisionVersionId;
+                  return next;
+                });
+                if (error) setError("");
+              }}
+            />
+          )}
 
           <div className={workspaceStyles.formField}>
             <Label htmlFor={FIELD_IDS.provisionReference}>

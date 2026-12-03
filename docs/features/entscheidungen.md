@@ -906,7 +906,7 @@ Sichert die E-Mail-Outbox der Entscheidungs-Meldungen ab: reconcile_decision_not
 **Nachweise im Quellcode**
 
 - supabase/migrations/20261202140000_decision_outbox_hardening.sql
-- supabase/migrations/20261202810000_decision_outbox_deleted_decision_guard.sql
+- supabase/migrations/20261202900000_decision_outbox_deleted_decision_guard.sql
 - supabase/functions/dispatch-decision-notification-emails/index.ts
 - docs/decision-outbox-hardening.md
 
