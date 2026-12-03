@@ -35,21 +35,27 @@ export interface AskQuestionLawContext {
 
 export function AskQuestionDialog({
   initialQuestion,
+  initialDescription = "",
+  initialProvisionReference = "",
   lawContext,
   onClose,
   onCreated,
   onReturnFocus,
 }: {
   initialQuestion: string;
+  initialDescription?: string;
+  initialProvisionReference?: string;
   lawContext?: AskQuestionLawContext;
   onClose: () => void;
   onCreated: (id: string) => void;
   onReturnFocus?: () => void;
 }) {
   const [title, setTitle] = useState(initialQuestion);
-  const [description, setDescription] = useState("");
+  const [description, setDescription] = useState(initialDescription);
   const [assignee, setAssignee] = useState("");
-  const [provisionReference, setProvisionReference] = useState("");
+  const [provisionReference, setProvisionReference] = useState(
+    initialProvisionReference,
+  );
   const [legalAsOf, setLegalAsOf] = useState(lawContext?.legalAsOf ?? "");
   const [error, setError] = useState("");
   const { tenantId } = useKnowledgeScope();

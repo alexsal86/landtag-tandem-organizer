@@ -1219,6 +1219,8 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Am 2. Dezember 2026 wurden die PGlite- und Vitest-Prüfungen bestanden. Ein angemeldeter Browser-Klicktest und ein echter Lauf im Selbsttest-Center wurden mangels Testkonto nicht ausgeführt; die Bedienung der Zuordnungsdialoge gilt daher nicht als im Browser bestanden.
 - Ein übersprungener Server-Selbsttest wird seit dem 2. Dezember 2026 als `skipped` geführt und blockiert den Gesamtlauf; er zählt nicht als bestandener Schritt.
 - Am 3. Dezember 2026 bestanden die Zwei-Büro-, Fassungs- und Privatfrageprüfungen in PGlite; historische Fassungsbezüge und offene Fragen blieben erhalten. Ein angemeldeter Browser- und ein Live-Selbsttest-Lauf wurden nicht ausgeführt.
+- Zentrale Rechtsakte haben keine lokalen PARLIS-Vorgangsverknüpfungen; der Reiter „Parlamentarische Vorgänge“ bleibt lokalen Gesetzesakten vorbehalten. Die Chronik zentraler Akten führt Wissen und Wissensereignisse, keine öffentlichen Vorgänge.
+- Die zentrale Detailansicht und die Markierungsaktion wurden mit Komponenten- und Datenbanktests geprüft, aber nicht in einem angemeldeten Browser visuell begutachtet.
 
 ### `knowledge.law-proceedings`
 
@@ -1236,6 +1238,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Wissensereignisse sind auf Prüfung, Prüfanforderung sowie Anlage und Änderung eines Gesetzesbezugs begrenzt; jede Metadatenänderung würde die Chronik überladen.
 - Ein Browserpfad und die visuelle Darstellung werden nicht automatisiert geprüft; die Regeln, der Hook und die Komponente sind durch Vitest abgedeckt.
 - Am 2. Dezember 2026 wurde die Chronik über zwei Wahlperioden (17 und 18) im PGlite-Test geprüft; die PGlite- und Vitest-Prüfungen bestanden. Ein angemeldeter Browserlauf und ein Lauf im Selbsttest-Center wurden nicht ausgeführt und gelten nicht als bestandener Geschäftsprozess.
+- Bei zentralen Rechtsakten enthält die Chronik keine öffentlichen PARLIS-Vorgänge, weil diese nur an lokalen Gesetzesakten hängen.
 
 ## Nicht zugeordnete Prüfkandidaten
 

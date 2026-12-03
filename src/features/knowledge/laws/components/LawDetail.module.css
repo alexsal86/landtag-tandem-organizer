@@ -197,6 +197,14 @@
   overflow-wrap: anywhere;
 }
 
+.centralActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+
 .headerActions {
   display: flex;
   flex: none;
@@ -1467,6 +1475,48 @@
   line-height: 1.45;
 }
 
+.normTextBody {
+  min-width: 0;
+}
+
+.selectionAction {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--knowledge-primary) 28%, var(--knowledge-line));
+  border-radius: 9px;
+  background: var(--knowledge-soft);
+}
+
+.selectionActionBody {
+  min-width: 0;
+}
+
+.selectionActionBody strong {
+  color: var(--knowledge-ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.selectionActionBody p {
+  display: -webkit-box;
+  margin: 3px 0 0;
+  overflow: hidden;
+  color: var(--knowledge-muted);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.selectionAction button {
+  flex: none;
+}
+
 .normText {
   margin-top: 18px;
   color: var(--knowledge-ink);
@@ -1660,6 +1710,10 @@
 
   .readerHeader {
     padding: 15px;
+  }
+
+  .selectionAction {
+    flex-direction: column;
   }
 
   .readerTitle {

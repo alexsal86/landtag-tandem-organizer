@@ -31,6 +31,7 @@ export function LawKnowledgeAssignDialog({
   initialLegalAsOf = "",
   initialProvisionLabel = "",
   initialVersionLabel = "",
+  legalActId = "",
   onClose,
   onAssigned,
   onReturnFocus,
@@ -44,6 +45,7 @@ export function LawKnowledgeAssignDialog({
   initialLegalAsOf?: string;
   initialProvisionLabel?: string;
   initialVersionLabel?: string;
+  legalActId?: string;
   onClose: () => void;
   onAssigned: (result: KnowledgeLawAssignResult) => void;
   onReturnFocus?: () => void;
@@ -66,6 +68,7 @@ export function LawKnowledgeAssignDialog({
     legalAsOf,
     legalProvisionId,
     legalProvisionVersionId,
+    legalActId,
   );
   const assignment = useKnowledgeLawBulkAssign();
   const duplicateIds = existing.data ?? new Set<string>();

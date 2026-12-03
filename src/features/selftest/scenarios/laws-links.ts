@@ -21,7 +21,7 @@ export const lawsLinksScenario: TestScenario = {
   id: "laws-links",
   title: "Gesetzeszuordnungen",
   description:
-    "Prüft die mandantenbezogene Zuordnung von Wissenseinträgen zu Gesetzen und Normen über die echten RPCs: Anlage mit serverseitiger Identität, getrimmte Normangabe, Duplikatsperre auch bei NULL-Werten, Revisionskonflikte, Änderung und Entfernen samt Verlauf – auch an unbeantworteten aktiven Fragen. Dazu kommen die Übernahme und Deduplizierung beim Zusammenführen, die nachvollziehbare Ablösung der Quellzuordnungen, das Wiederherstellen ohne Wissensverlust, das atomare Zuordnungslimit, die Eingabeprüfung des Gesetzesbezug-Dialogs, die begrenzte Wissensliste je Gesetz, die Lesetrennung nach Mandant und die gesperrten direkten Schreibpfade.",
+    "Prüft die mandantenbezogene Zuordnung von Wissenseinträgen zu Gesetzen und Normen über die echten RPCs: Anlage mit serverseitiger Identität, getrimmte Normangabe, Duplikatsperre auch bei NULL-Werten, Revisionskonflikte, Änderung und Entfernen samt Verlauf – auch an unbeantworteten aktiven Fragen. Dazu kommen die Übernahme und Deduplizierung beim Zusammenführen, die nachvollziehbare Ablösung der Quellzuordnungen, das Wiederherstellen ohne Wissensverlust, das atomare Zuordnungslimit, die Eingabeprüfung des Gesetzesbezug-Dialogs, die begrenzte Wissensliste je Gesetz, die Lesetrennung nach Mandant und die gesperrten direkten Schreibpfade. Für zentrale veröffentlichte Rechtsakte gelten dieselben Wissenslisten, Normzähler und Chronikzugänge ohne lokale Aktenkopie; die Datenbankprüfung deckt diesen Scope mit einem synthetischen Rechtsakt ab.",
   touches: [
     "knowledge_law_links",
     "knowledge_questions",
@@ -52,6 +52,9 @@ export const lawsLinksScenario: TestScenario = {
     "Archivierung erhält alle Zuordnungen und sperrt nur neue Änderungen; das Wiederherstellen bringt sie unverändert zurück",
     "Mehr als 100 aktive Zuordnungen je Wissenseintrag werden in der Datenbank abgewiesen; ein Zusammenführen über dem Limit bricht vollständig ab",
     "Die Wissensliste filtert nach einem Gesetz, kombiniert Themen, Status und Zuständigkeit, durchsucht Gesetzestitel, Abkürzungen und Paragraphen und gewichtet Treffer im Wissensinhalt höher als reine Gesetzestreffer",
+    "Ein direkter Bezug zu einem zentralen Rechtsakt setzt legal_act_id und lässt law_id leer; die Datenbank erzwingt genau einen Scope",
+    "Die zentralen Wissensaktionen erkennen den Rechtsakt ohne lokale Aktenkopie und prüfen Norm, Fassung und Veröffentlichung gegen denselben Rechtsakt",
+    "Zentrale Wissensliste, Normzähler und Chronik liefern dieselben Wissensbezüge wie bei einer lokalen Akte, ohne eine laws-Kopie anzulegen",
   ],
   limitations: [
     "Der Server-Selbsttest läuft in einer Untertransaktion und rollt alle Prüfdaten zurück; es bleiben keine Zuordnungen zurück.",
@@ -62,6 +65,7 @@ export const lawsLinksScenario: TestScenario = {
     "Die Gesetzesdetailansicht ist eine eigene Route; ein vollständiger Browser-Klicktest wird nicht ausgeführt. Der Selftest prüft die reinen Filter- und URL-Regeln sowie die Datenzugriffe.",
     "Die Wissensliste mit Gesetzesfilter wird zusätzlich im separaten PGlite-Datenbanktest gegen RLS, private Fragen, unscharfe Suche und doppelte Bezüge geprüft.",
     "Die Sammelzuordnung verarbeitet höchstens 50 ausgewählte Einträge pro Aufruf; die Oberfläche begrenzt die Auswahl entsprechend.",
+    "Die zentrale Wissensliste, Normzähler und Chronik werden im PGlite-Datenbanktest mit einem synthetischen veröffentlichten Rechtsakt geprüft; der Server-Selbsttest legt keine globalen Rechtsdaten an.",
   ],
   writes: [
     {

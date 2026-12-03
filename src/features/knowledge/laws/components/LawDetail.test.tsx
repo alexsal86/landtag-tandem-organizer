@@ -578,3 +578,43 @@ it("zeigt eine zentrale Vorschrift ohne lokale Akte schreibgeschützt", () => {
     screen.queryByRole("button", { name: "Bearbeiten" }),
   ).not.toBeInTheDocument();
 });
+
+it("bietet zentralen Gesetzen Wissensfragen, Zuordnung und Chronik", () => {
+  state.law = lawState({ data: null });
+  state.legalAct = {
+    id: "legal-act-1",
+    title: "Landesbauordnung",
+    short_title: "LBO",
+    official_abbreviation: "LBauO",
+    jurisdiction: "land",
+    official_reference: "GBl. 2026, S. 1",
+    source_url: "https://example.test/lbauo",
+    description: "Bauordnungsrecht.",
+  };
+  state.params = new URLSearchParams();
+  render(<LawDetail lawId="legal-act-1" />);
+
+  expect(screen.getByRole("tab", { name: "Fachwissen" })).toBeInTheDocument();
+  expect(screen.getByRole("tab", { name: "Chronik" })).toBeInTheDocument();
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "Wissensfrage stellen" }),
+  );
+  expect(state.askContext).toMatchObject({
+    id: "legal-act-1",
+    title: "Landesbauordnung",
+    shortTitle: "LBauO",
+  });
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "Bestehendes Wissen zuordnen" }),
+  );
+  expect(state.assignedLaw).toMatchObject({
+    id: "legal-act-1",
+    legal_act_id: "legal-act-1",
+  });
+
+  fireEvent.click(screen.getByRole("tab", { name: "Chronik" }));
+  const chronologyParams = state.setParams.mock.calls.at(-1)?.[0] as URLSearchParams;
+  expect(chronologyParams.get("reiter")).toBe("chronik");
+});

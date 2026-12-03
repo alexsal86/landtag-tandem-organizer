@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { AnchorHTMLAttributes, ReactNode } from "react";
 import type {
@@ -270,6 +270,51 @@ it("renders title, fassung, validity, official reference and the complete select
     "href",
     expect.stringContaining("norm=de-bw%2Ftest%2Fparagraph-2"),
   );
+});
+
+it("bietet für eine Textmarkierung eine Wissensfrage mit Paragraph, Absatz und Kontext an", () => {
+  renderReader();
+  const target = screen.getByText("Erster Absatz mit Schulrecht.");
+  const range = {
+    commonAncestorContainer: target,
+    startContainer: target,
+    startOffset: 0,
+    endContainer: target,
+    endOffset: 8,
+    cloneRange: () => range,
+    selectNodeContents: () => undefined,
+    setEnd: () => undefined,
+    setStart: () => undefined,
+    toString: () => "Erster Absatz mit Schulrecht.",
+  };
+  const selectionSpy = vi.spyOn(window, "getSelection").mockReturnValue({
+    isCollapsed: false,
+    rangeCount: 1,
+    getRangeAt: () => range,
+    toString: () => "Erster Absatz mit Schulrecht.",
+  } as unknown as Selection);
+  fireEvent.mouseUp(target);
+
+  expect(
+    screen.getByText("Markierter Text · § 1 Abs. 1"),
+  ).toBeInTheDocument();
+  fireEvent.click(
+    within(screen.getByRole("status")).getByRole("button", {
+      name: "Wissensfrage stellen",
+    }),
+  );
+
+  expect(state.askProps).toMatchObject({
+    initialProvisionReference: "§ 1 Abs. 1",
+    initialDescription: expect.stringContaining(
+      "[Erster Absatz mit Schulrecht.]",
+    ),
+    lawContext: {
+      legalProvisionId: "prov-1",
+      provisionLabel: "§ 1 Abs. 1",
+    },
+  });
+  selectionSpy.mockRestore();
 });
 
 it("uses the shared URL state for the version selector and norm links", () => {

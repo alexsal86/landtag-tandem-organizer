@@ -82,7 +82,8 @@ export interface LawsPage {
 
 export interface LawKnowledgeLinkRef {
   id: string;
-  law_id: string;
+  law_id: string | null;
+  legal_act_id?: string | null;
   provision_reference: string | null;
   legal_as_of: string | null;
   legal_provision_id: string | null;
@@ -136,6 +137,10 @@ export interface KnowledgeLawLinkWithLaw extends KnowledgeLawLink {
   law:
     | Pick<Law, "id" | "title" | "short_title" | "archived_at" | "legal_act_id">
     | null;
+  legal_act: Pick<
+    LegalActSummary,
+    "id" | "title" | "short_title" | "official_abbreviation"
+  > | null;
   legal_provision?: {
     canonical_key: string;
     provision_type: string;

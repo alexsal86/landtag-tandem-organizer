@@ -66,6 +66,10 @@ import { knowledgeQuestionPath } from "../../logic";
 import { AskQuestionDialog } from "../../components/AskQuestionDialog";
 import { LawProvisionKnowledge } from "./LawProvisionKnowledge";
 import { LawKnowledgeAssignDialog } from "./LawKnowledgeAssignDialog";
+import {
+  buildLawSelectionExcerpt,
+  type LawTextSelectionExcerpt,
+} from "../selection";
 import { LawTextComparison as LawTextComparisonView } from "./LawTextComparison";
 import workspaceStyles from "../../components/KnowledgeWorkspace.module.css";
 import styles from "./LawDetail.module.css";
@@ -81,6 +85,7 @@ interface LawTextReaderProps {
   params: URLSearchParams;
   onParamsChange: (params: URLSearchParams) => void;
   knowledgeEnabled?: boolean;
+  knowledgeScope?: "law" | "legal_act";
 }
 
 function treeContainsKey(node: LawTextTreeNode, key: string): boolean {
@@ -338,6 +343,7 @@ export function LawTextReader({
   lawTitle,
   lawShortTitle = "",
   canWrite = false,
+  knowledgeScope = "law",
   legalActId,
   legalAct,
   officialUrl,
@@ -370,6 +376,11 @@ export function LawTextReader({
   const [asking, setAsking] = useState(false);
   const [assigning, setAssigning] = useState(false);
   const [actionNotice, setActionNotice] = useState("");
+  const [selectionExcerpt, setSelectionExcerpt] =
+    useState<LawTextSelectionExcerpt | null>(null);
+  const [selectionQuestion, setSelectionQuestion] =
+    useState<LawTextSelectionExcerpt | null>(null);
+  const normTextRef = useRef<HTMLDivElement>(null);
   const askButton = useRef<HTMLButtonElement>(null);
   const assignButton = useRef<HTMLButtonElement>(null);
   const knowledgeCounts = useLawProvisionKnowledgeCounts(
@@ -424,6 +435,44 @@ export function LawTextReader({
   const missingRequestedNorm = Boolean(
     urlState.normKey && !requestedProvision,
   );
+
+  const captureTextSelection = () => {
+    if (!canWrite || !knowledgeEnabled || !selectedProvision) return;
+    const root = normTextRef.current;
+    const browserSelection = window.getSelection();
+    if (!root || !browserSelection || browserSelection.isCollapsed) return;
+    if (browserSelection.rangeCount === 0) return;
+    const range = browserSelection.getRangeAt(0);
+    if (!root.contains(range.commonAncestorContainer)) return;
+
+    const text = browserSelection.toString().replace(/\s+/g, " ").trim();
+    if (!text) {
+      setSelectionExcerpt(null);
+      return;
+    }
+
+    const beforeRange = range.cloneRange();
+    beforeRange.selectNodeContents(root);
+    beforeRange.setEnd(range.startContainer, range.startOffset);
+    const afterRange = range.cloneRange();
+    afterRange.selectNodeContents(root);
+    afterRange.setStart(range.endContainer, range.endOffset);
+
+    const startElement =
+      range.startContainer instanceof Element
+        ? range.startContainer
+        : range.startContainer.parentElement;
+    const paragraphLabel = startElement?.closest("[data-paragraph-label]")
+      ?.getAttribute("data-paragraph-label") ?? null;
+    const excerpt = buildLawSelectionExcerpt({
+      text: text.slice(0, 4000),
+      before: beforeRange.toString(),
+      after: afterRange.toString(),
+      provisionLabel: selectedProvision.label,
+      paragraphLabel,
+    });
+    setSelectionExcerpt(excerpt);
+  };
   const searchMatches = useMemo(
     () => searchLawTextProvisions(flat, searchQuery),
     [flat, searchQuery],
@@ -441,6 +490,11 @@ export function LawTextReader({
   useEffect(() => {
     setCutoffInput(cutoffDate ?? "");
   }, [cutoffDate]);
+
+  useEffect(() => {
+    setSelectionExcerpt(null);
+    setSelectionQuestion(null);
+  }, [selectedProvision?.provision_id]);
 
   useEffect(() => {
     if (!urlState.normKey) return;
@@ -1208,6 +1262,7 @@ export function LawTextReader({
                       variant="outline"
                       onClick={() => {
                         setActionNotice("");
+                        setSelectionQuestion(null);
                         setAsking(true);
                       }}
                     >
@@ -1249,28 +1304,58 @@ export function LawTextReader({
                 </p>
               )}
 
-              {selectedProvision.text_content?.trim() && (
-                <div className={styles.normText}>
-                  {selectedProvision.text_content}
-                </div>
-              )}
+              <div
+                ref={normTextRef}
+                className={styles.normTextBody}
+                onMouseUp={captureTextSelection}
+                onKeyUp={captureTextSelection}
+              >
+                {selectedProvision.text_content?.trim() && (
+                  <div className={styles.normText} data-norm-text>
+                    {selectedProvision.text_content}
+                  </div>
+                )}
 
-              {paragraphs.length > 0 && (
-                <ol className={styles.paragraphList}>
-                  {paragraphs.map((paragraph, index) => (
-                    <li
-                      key={`${paragraph.label}-${index}`}
-                      className={styles.paragraph}
-                    >
-                      {paragraph.label && (
-                        <span className={styles.paragraphLabel}>
-                          {paragraph.label}
-                        </span>
-                      )}
-                      <span>{paragraph.text}</span>
-                    </li>
-                  ))}
-                </ol>
+                {paragraphs.length > 0 && (
+                  <ol className={styles.paragraphList}>
+                    {paragraphs.map((paragraph, index) => (
+                      <li
+                        key={`${paragraph.label}-${index}`}
+                        className={styles.paragraph}
+                        data-paragraph-label={paragraph.label || undefined}
+                      >
+                        {paragraph.label && (
+                          <span className={styles.paragraphLabel}>
+                            {paragraph.label}
+                          </span>
+                        )}
+                        <span>{paragraph.text}</span>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </div>
+
+              {selectionExcerpt && (
+                <div className={styles.selectionAction} role="status">
+                  <div className={styles.selectionActionBody}>
+                    <strong>
+                      Markierter Text · {selectionExcerpt.provisionReference}
+                    </strong>
+                    <p>{selectionExcerpt.text}</p>
+                  </div>
+                  <Button
+                    className={workspaceStyles.button}
+                    type="button"
+                    onClick={() => {
+                      setSelectionQuestion(selectionExcerpt);
+                      setAsking(true);
+                    }}
+                  >
+                    <Plus aria-hidden="true" className="h-4 w-4" />
+                    Wissensfrage stellen
+                  </Button>
+                </div>
               )}
 
               {!hasNormText && (
@@ -1300,19 +1385,29 @@ export function LawTextReader({
       {asking && actionContext && (
         <AskQuestionDialog
           initialQuestion=""
+          initialDescription={selectionQuestion?.excerpt ?? ""}
+          initialProvisionReference={
+            selectionQuestion?.provisionReference ?? ""
+          }
           lawContext={{
             id: lawId,
             title: lawTitle || act.title,
             shortTitle: lawShortTitle || legalAct?.short_title || "",
             legalProvisionId: actionContext.provisionId,
             legalProvisionVersionId: actionContext.provisionVersionId,
-            provisionLabel: actionContext.provisionLabel,
+            provisionLabel:
+              selectionQuestion?.provisionReference ??
+              actionContext.provisionLabel,
             versionLabel: actionContext.versionLabel,
             legalAsOf: actionContext.legalAsOf,
           }}
-          onClose={() => setAsking(false)}
+          onClose={() => {
+            setAsking(false);
+            setSelectionQuestion(null);
+          }}
           onCreated={(id) => {
             setAsking(false);
+            setSelectionQuestion(null);
             void knowledgeCounts.refetch();
             routerNavigate(knowledgeQuestionPath(id));
           }}
@@ -1334,6 +1429,9 @@ export function LawTextReader({
           initialLegalAsOf={actionContext.legalAsOf}
           initialProvisionLabel={actionContext.provisionLabel}
           initialVersionLabel={actionContext.versionLabel}
+          legalActId={
+            knowledgeScope === "legal_act" ? (legalActId ?? undefined) : undefined
+          }
           onClose={() => setAssigning(false)}
           onAssigned={(result: KnowledgeLawAssignResult) => {
             setAssigning(false);

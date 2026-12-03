@@ -21,8 +21,20 @@ const actor = async (user, role = 'authenticated') => {
   await db.query("SELECT set_config('test.actor',$1,false),set_config('test.role',$2,false)", [user ?? '', role]);
   await db.exec(`SET ROLE ${role}`);
 };
-const rejectsWith = (promise, code, label) =>
-  assert.rejects(promise, error => error.code === code, `${label} (erwartet ${code})`);
+const rejectsWith = async (promise, code, label) => {
+  let error;
+  try {
+    await promise;
+  } catch (cause) {
+    error = cause;
+  }
+  assert.ok(error, `${label} (erwartet ${code}, kein Fehler erhalten)`);
+  assert.equal(
+    error.code,
+    code,
+    `${label} (erwartet ${code}, erhalten ${error.code}: ${error.message})`,
+  );
+};
 const question = async (tenant, title) =>
   (await read('SELECT * FROM public.knowledge_qa_create_question($1,$2)', [tenant, title]))[0];
 const answer = async q =>
@@ -418,6 +430,34 @@ try {
   await db.exec(await readFile(new URL('../supabase/migrations/20261202840000_laws_legal_act_link.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261202850000_knowledge_law_link_provisions.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261202860000_law_reader_knowledge_actions.sql', import.meta.url), 'utf8'));
+  // Die Archivspalte stammt aus einer späteren Migration; für diesen isolierten
+  // Ausschnitt wird nur die Voraussetzung der zentralen Wissensbezüge ergänzt.
+  await db.exec('ALTER TABLE public.legal_acts ADD COLUMN IF NOT EXISTS archived_at timestamp with time zone');
+  // Die Chronikprüfung braucht nur die gelesenen Spalten der Vorgangstabellen.
+  await db.exec(`
+    CREATE TABLE IF NOT EXISTS public.parlis_proceedings (
+      legislature smallint NOT NULL,
+      vorgangs_id text NOT NULL,
+      datum date,
+      titel text,
+      drucksache text,
+      vorgangstyp text,
+      pdf_url text,
+      dokument_url text
+    );
+    CREATE TABLE IF NOT EXISTS public.law_proceedings (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      tenant_id uuid NOT NULL,
+      law_id uuid NOT NULL,
+      legislature smallint NOT NULL,
+      vorgangs_id text NOT NULL,
+      relation_type text NOT NULL,
+      provision_reference text,
+      note text,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+  `);
+  await db.exec(await readFile(new URL('../supabase/migrations/20261203910000_central_law_knowledge.sql', import.meta.url), 'utf8'));
 
   await actor(alice);
   const lawA = (await read(
@@ -1105,6 +1145,50 @@ try {
   assert.equal(count(selectedKnowledge.other_count), 1);
   assert.equal(count(selectedKnowledge.no_version_count), 1);
   assert.equal(selectedKnowledge.items.length, 3, 'Alle drei Bezugsarten bleiben sichtbar');
+
+  // Direkte zentrale Rechtsakte tragen Wissensbezüge ohne lokale Aktenkopie.
+  const centralQuestion = (await read(
+    'SELECT * FROM public.knowledge_qa_create_question_with_law($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+    [officeA, 'Frage zum zentralen Rechtsakt', '', null, structuredAct.id, '§ 1', null, structuredProvision.id, structuredProvisionVersion.id],
+  ))[0];
+  await answer(centralQuestion);
+  const centralLink = (await read(
+    'SELECT * FROM public.knowledge_law_links WHERE question_id=$1',
+    [centralQuestion.id],
+  ))[0];
+  assert.equal(centralLink.law_id, null, 'Zentraler Bezug braucht keine lokale Akte');
+  assert.equal(centralLink.legal_act_id, structuredAct.id);
+  assert.equal(centralLink.legal_provision_id, structuredProvision.id);
+
+  const centralPage = await lawKnowledgePage(officeA, structuredAct.id, 20, 0);
+  assert.equal(count(centralPage.total_count), 1, 'Zentrale Wissensliste findet den direkten Bezug');
+  assert.equal(centralPage.items[0].links[0].law_id, null);
+  assert.equal(centralPage.items[0].links[0].legal_act_id, structuredAct.id);
+
+  const centralProvision = await provisionKnowledgePage(
+    officeA, structuredAct.id, structuredProvision.id, structuredProvisionVersion.id,
+  );
+  assert.equal(count(centralProvision.selected_count), 1, 'Zentrale Normliste gruppiert die gewählte Fassung');
+  const centralCounts = await read(
+    'SELECT * FROM public.law_provision_knowledge_counts($1,$2)',
+    [officeA, structuredAct.id],
+  );
+  assert.equal(count(centralCounts[0].visible_count), 1, 'Zentrale Normzähler zählen den Bezug');
+
+  const centralChronology = (await read(
+    'SELECT * FROM public.law_chronology($1,$2,$3,$4,$5,$6,$7,$8)',
+    [officeA, structuredAct.id, 'all', null, null, null, 20, 0],
+  ))[0];
+  assert.ok(
+    centralChronology.items.some(
+      item => item.kind === 'knowledge' && item.question_id === centralQuestion.id,
+    ),
+    'Zentrale Chronik enthält den Wissensbezug',
+  );
+  assert.equal(
+    centralChronology.items.find(item => item.question_id === centralQuestion.id).law.id,
+    structuredAct.id,
+  );
   assert.deepEqual(
     new Set(selectedKnowledge.items.map(item => item.relation)),
     new Set(['selected_version', 'other_version', 'no_version']),

@@ -10786,7 +10786,8 @@ export type Database = {
           created_at: string
           created_by: string
           id: string
-          law_id: string
+          law_id: string | null
+          legal_act_id: string | null
           legal_as_of: string | null
           legal_provision_id: string | null
           legal_provision_version_id: string | null
@@ -10802,7 +10803,8 @@ export type Database = {
           created_at?: string
           created_by: string
           id?: string
-          law_id: string
+          law_id?: string | null
+          legal_act_id?: string | null
           legal_as_of?: string | null
           legal_provision_id?: string | null
           legal_provision_version_id?: string | null
@@ -10817,7 +10819,8 @@ export type Database = {
           created_at?: string
           created_by?: string
           id?: string
-          law_id?: string
+          law_id?: string | null
+          legal_act_id?: string | null
           legal_as_of?: string | null
           legal_provision_id?: string | null
           legal_provision_version_id?: string | null
@@ -10835,6 +10838,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "laws"
             referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "knowledge_law_links_legal_act_fkey"
+            columns: ["legal_act_id"]
+            isOneToOne: false
+            referencedRelation: "legal_acts"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "knowledge_law_links_legal_provision_fkey"
