@@ -20,13 +20,16 @@ import { applyOutlineAction, type DaySlipOutlineLine } from "@/components/daysli
 import { summarizeDaySlipSync } from "@/components/dayslip/daySlipSyncStatus";
 import { buildDaySlipWeekReview } from "@/components/dayslip/daySlipWeekReview";
 import { daySlipLineHistory } from "@/components/dayslip/daySlipLineHistory";
+import { STALE_CARRY_THRESHOLD, isStaleCarry, staleCarryLines } from "@/components/dayslip/daySlipCarryAge";
+import { shortcutPreview } from "@/components/dayslip/daySlipShortcutPreview";
 import type { PendingWrite } from "@/components/dayslip/offline/changeQueue";
 import { archiveNeighbours, buildArchiveEntry, matchesArchiveQuery } from "@/components/dayslip/daySlipArchive";
 import { groupSearchHits, lineMatchesQuery, searchDayLines, searchLineStatus } from "@/components/dayslip/daySlipSearch";
 import { getDaySlipList, matchesDaySlipFilter } from "@/components/dayslip/daySlipListModel";
 import { buildDaySlipCloseOverview } from "@/components/dayslip/daySlipCloseOverview";
 import type { DaySlipDayData, DaySlipSource, DaySlipStore } from "@/components/dayslip/dayslipTypes";
-import { DEFAULT_DAY_TEMPLATES, DEFAULT_WEEKDAY_TEMPLATES, extractLinesFromHtml, templateForDayKey, toDayKey, toParagraphHtml, toRuleHtml } from "@/components/dayslip/dayslipTypes";
+import { appointmentTypeLabelsForDay } from "@/components/calendar/appointmentTypes";
+import { appointmentTypeLabels, DEFAULT_DAY_TEMPLATES, DEFAULT_WEEKDAY_TEMPLATES, extractLinesFromHtml, templateForDayKey, toDayKey, toParagraphHtml, toRuleHtml } from "@/components/dayslip/dayslipTypes";
 import { completeDaySlipTask } from "@/components/dayslip/daySlipTaskCompletion";
 import { readSourceFromDataset } from "@/components/lexical/DaySlipLineNode";
 import { newDemoEntityId } from "@/features/test-data/catalog";
@@ -38,7 +41,7 @@ export const daySlipLifecycleScenario: TestScenario = {
   description: "Schreibt einen Tageszettel mit verlinkten Zeilen (Notiz, Aufgabe, Vorgang, Entscheidung), lädt ihn neu, prüft Vorlagen-, Wochenplan- und Routinenentscheidung, die Übernahme auf den Folgetag und den Export ohne Dublette. Prüft zudem den Abschluss einer übernommenen Originalaufgabe.",
   touches: ["day_slips", "tasks", "quick_notes"],
   features: ["dayslip"],
-  checks: ["Speichern und erneutes Laden", "Fremder Mandant wird beim Speichern abgewiesen", "Export-Ziele und lokaler Cache sind je Mandant getrennt", "Parallele Bearbeitung wird dreiseitig über stabile Zeilen-IDs zusammengeführt (Löschung, Formatierung, Reihenfolge, Wiedereröffnung, Metadaten)", "Zustandsabgleich verknüpfter Zeilen (erledigt, wieder geöffnet, Frist, gelöscht)", "Link-Erhalt bei Übernahme", "Keine doppelte Übernahme", "Abschluss der verknüpften Originalaufgabe", "Wochentag-Vorlage, Wochenplan und Routinen entscheiden einmal pro Tag; nur leere Zettel erhalten Vorlage und Plan", "Ausschuss-Termin im Kalender wählt die Ausschuss-Vorlage statt der Wochentag-Vorlage", "Archivierte Vorlagenentscheidung übersteht Speichern und Neuladen", "Export trifft dasselbe Ziel ohne Dublette (Aufgabe und Notiz)", "Schreiben in einen fremden Zettel wird verweigert, fremde Zettel bleiben unlesbar", "Stimmung übersteht Speichern und Neuladen", "Archiv trennt abgeschlossene und offene Tage nach dem Neuladen", "Frühere Tage ohne Abschluss bleiben lesbar", "Snooze-Vorschläge ohne doppeltes Ziel", "Löschen mit Rückgängig", "Abhaken und Tagesabschluss lassen sich zurücknehmen", "Offline: wartende Tage, Versuchsgrenze, Wochenrückblick, Zeilenverlauf und Wiedervorlage-Grund", "Getippte Kürzel ohne Automatik", "Outliner: Alt+↑/↓ verschiebt Zeilen mit Unterpunkten, Tab rückt Unterpunkte ein, Shift+Tab aus", "Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn", "Volltextsuche über alle Tage mit Datums-, Status- und Entitätsfiltern und Zeilensprung", "Tagesabschluss bündelt Fristen, Zusagen, Aufgaben, Unzugeordnetes, Wiedervorlagen und verlangt eine Bestätigung für offene Vortage"],
+  checks: ["Speichern und erneutes Laden", "Fremder Mandant wird beim Speichern abgewiesen", "Export-Ziele und lokaler Cache sind je Mandant getrennt", "Parallele Bearbeitung wird dreiseitig über stabile Zeilen-IDs zusammengeführt (Löschung, Formatierung, Reihenfolge, Wiedereröffnung, Metadaten)", "Zustandsabgleich verknüpfter Zeilen (erledigt, wieder geöffnet, Frist, gelöscht)", "Link-Erhalt bei Übernahme", "Keine doppelte Übernahme", "Abschluss der verknüpften Originalaufgabe", "Wochentag-Vorlage, Wochenplan und Routinen entscheiden einmal pro Tag; nur leere Zettel erhalten Vorlage und Plan", "Ausschuss-Vorlage aus den heutigen Terminarten (Kategorie, auch wiederkehrend)", "Archivierte Vorlagenentscheidung übersteht Speichern und Neuladen", "Export trifft dasselbe Ziel ohne Dublette (Aufgabe und Notiz)", "Schreiben in einen fremden Zettel wird verweigert, fremde Zettel bleiben unlesbar", "Stimmung übersteht Speichern und Neuladen", "Archiv trennt abgeschlossene und offene Tage nach dem Neuladen", "Frühere Tage ohne Abschluss bleiben lesbar", "Snooze-Vorschläge ohne doppeltes Ziel", "Löschen mit Rückgängig", "Abhaken und Tagesabschluss lassen sich zurücknehmen", "Offline: wartende Tage, Versuchsgrenze, Wochenrückblick, Zeilenverlauf und Wiedervorlage-Grund", "Alte Punkte: dritte Mitnahme, Alterszeichen, „Noch aktuell?“, Rückgängig und Zusammenführung", "Getippte Kürzel ohne Automatik", "Outliner: Alt+↑/↓ verschiebt Zeilen mit Unterpunkten, Tab rückt Unterpunkte ein, Shift+Tab aus", "Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn", "Volltextsuche über alle Tage mit Datums-, Status- und Entitätsfiltern und Zeilensprung", "Tagesabschluss bündelt Fristen, Zusagen, Aufgaben, Unzugeordnetes, Wiedervorlagen und verlangt eine Bestätigung für offene Vortage"],
   limitations: [
     "Der Abschluss prüft die gespeicherte Originalaufgabe. Die Bedienung im Browser wird dabei nicht geprüft.",
     "Kürzel belegen die Zuordnung nur vor; erstellt wird erst mit dem Abschluss, und Mehrdeutiges bleibt Text.",
@@ -407,19 +410,44 @@ export const daySlipLifecycleScenario: TestScenario = {
       },
     },
     {
-      id: "template-from-appointment", label: "Ausschuss-Termin im Kalender wählt die Ausschuss-Vorlage", kind: "logic",
+      id: "template-from-appointment", label: "Ausschuss-Vorlage zählt nur die Terminkategorie, nie den Titel", kind: "logic",
       run: async () => {
         // Der 1. Dezember 2026 ist ein Dienstag (Plenartag-Zuordnung), der 3. ein Donnerstag.
         const tuesday = "2026-12-01";
         const byWeekday = templateForDayKey(tuesday, DEFAULT_DAY_TEMPLATES, DEFAULT_WEEKDAY_TEMPLATES);
-        const committee = templateForDayKey(tuesday, DEFAULT_DAY_TEMPLATES, DEFAULT_WEEKDAY_TEMPLATES, ["Ausschuss Verkehr"]);
-        const meetingOnly = templateForDayKey(tuesday, DEFAULT_DAY_TEMPLATES, DEFAULT_WEEKDAY_TEMPLATES, ["meeting Jour fixe"]);
-        const plenaryTitle = templateForDayKey(tuesday, DEFAULT_DAY_TEMPLATES, DEFAULT_WEEKDAY_TEMPLATES, ["session Plenartag mit Ausschussvorlage"]);
+        const committee = templateForDayKey(tuesday, DEFAULT_DAY_TEMPLATES, DEFAULT_WEEKDAY_TEMPLATES,
+          appointmentTypeLabels([{ type: "ausschuss", categoryLabel: "Ausschuss" }]));
+        const byLabel = templateForDayKey(tuesday, DEFAULT_DAY_TEMPLATES, DEFAULT_WEEKDAY_TEMPLATES,
+          appointmentTypeLabels([{ type: "committee", categoryLabel: "Ausschuss" }]));
+        const meeting = { type: "meeting", categoryLabel: "Besprechung", title: "Rücksprache Ausschuss" };
+        const meetingOnly = templateForDayKey(tuesday, DEFAULT_DAY_TEMPLATES, DEFAULT_WEEKDAY_TEMPLATES,
+          appointmentTypeLabels([meeting]));
+        const plenary = { type: "session", categoryLabel: "Plenartag", title: "Plenartag mit Ausschussvorlage" };
+        const plenaryTitle = templateForDayKey(tuesday, DEFAULT_DAY_TEMPLATES, DEFAULT_WEEKDAY_TEMPLATES,
+          appointmentTypeLabels([plenary]));
+        // Nur die Terminarten des Tages zählen; der Abruf dafür bleibt auf Kategorien beschränkt.
+        const dayStart = new Date(`${tuesday}T00:00:00`);
+        const dayEnd = new Date(`${tuesday}T23:59:59`);
+        const kategorien = [{ name: "ausschuss", label: "Ausschuss" }, { name: "meeting", label: "Besprechung" }];
+        const dayLabels = appointmentTypeLabelsForDay(
+          [{ id: "heute", category: "ausschuss", start_time: `${tuesday}T14:00:00`, end_time: `${tuesday}T16:00:00` }],
+          kategorien, dayStart, dayEnd);
+        const recurringLabels = appointmentTypeLabelsForDay(
+          [{ id: "wieder", category: "ausschuss", start_time: "2026-11-03T14:00:00", end_time: "2026-11-03T16:00:00", recurrence_rule: "FREQ=WEEKLY;BYDAY=TU" }],
+          kategorien, dayStart, dayEnd);
+        const tomorrowLabels = appointmentTypeLabelsForDay(
+          [{ id: "morgen", category: "ausschuss", start_time: "2026-12-02T14:00:00", end_time: "2026-12-02T16:00:00" }],
+          kategorien, dayStart, dayEnd);
         const renamed = DEFAULT_DAY_TEMPLATES.map(template => template.id === "committee-day" ? { ...template, name: "Gremientag" } : template);
         const withoutCommittee = DEFAULT_DAY_TEMPLATES.filter(template => template.id !== "committee-day");
         const checks = {
           dienstagIstPlenartag: byWeekday?.id === "plenary-day",
-          ausschussGewinnt: committee?.id === "committee-day",
+          ausschussKategorieGewinnt: committee?.id === "committee-day",
+          kategorieBezeichnungZaehlt: byLabel?.id === "committee-day",
+          freierTitelZaehltNicht: !appointmentTypeLabels([meeting]).some(label => /ausschuss/i.test(label)),
+          heutigeTerminartZaehlt: templateForDayKey(tuesday, DEFAULT_DAY_TEMPLATES, DEFAULT_WEEKDAY_TEMPLATES, dayLabels)?.id === "committee-day",
+          wiederkehrenderTerminZaehlt: templateForDayKey(tuesday, DEFAULT_DAY_TEMPLATES, DEFAULT_WEEKDAY_TEMPLATES, recurringLabels)?.id === "committee-day",
+          fremderTagZaehltNicht: templateForDayKey(tuesday, DEFAULT_DAY_TEMPLATES, DEFAULT_WEEKDAY_TEMPLATES, tomorrowLabels)?.id === "plenary-day",
           ohneAusschussBleibtWochentag: meetingOnly?.id === "plenary-day",
           plenartagBleibtWochentag: plenaryTitle?.id === "plenary-day",
           umbenannteVorlageWirdErkannt: templateForDayKey(tuesday, renamed, DEFAULT_WEEKDAY_TEMPLATES, ["Ausschuss"])?.id === "committee-day",
@@ -428,7 +456,7 @@ export const daySlipLifecycleScenario: TestScenario = {
         const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
         return failed.length
           ? { ok: false, message: `Fehler: ${failed.join(", ")}`, details: checks }
-          : { ok: true, message: "Ein Ausschuss-Termin im Kalender wählt die Ausschuss-Vorlage auch am Dienstag; Plenartage und Tage ohne Ausschuss bleiben bei der Wochentag-Zuordnung.", details: checks };
+          : { ok: true, message: "Nur die heutigen Terminarten (Kategorie bzw. Bezeichnung, auch wiederkehrend) wählen die Ausschuss-Vorlage; ein freier Titel wie „Rücksprache Ausschuss“ und Termine anderer Tage lassen die Wochentag-Zuordnung stehen.", details: checks };
       },
     },
     {
@@ -795,6 +823,39 @@ export const daySlipLifecycleScenario: TestScenario = {
       },
     },
     {
+      id: "carry-age", label: "Dreimal mitgenommene Zeilen tragen ein Alterszeichen und fragen „Noch aktuell?“", kind: "logic",
+      run: async () => {
+        let store: DaySlipStore = {
+          "2026-11-01": { html: toParagraphHtml({ id: "alt", text: "Antwort an Frau Muster" }), plainText: "Antwort an Frau Muster", struckLineIds: [] },
+        };
+        let from = "2026-11-01";
+        let id = "alt";
+        for (const key of ["2026-11-02", "2026-11-03", "2026-11-04"]) {
+          store = carryLines(store, key, [{ id, text: "Antwort an Frau Muster", sourceDayKey: from }]);
+          id = extractLinesFromHtml(store[key].html)[0].id;
+          from = key;
+        }
+        const sheet = store["2026-11-04"];
+        const stale = staleCarryLines(sheet);
+        const { day: without, removed } = removeLineFromDay(sheet, id);
+        const restored = removed ? restoreLineToDay(without, removed) : without;
+        const merged = mergeDaySlipsWithBase(sheet, sheet, { ...sheet, carryCount: undefined }).day;
+        const checks = {
+          zaehlerReist: sheet.carryCount?.[id] === STALE_CARRY_THRESHOLD,
+          schwelleIstDrei: STALE_CARRY_THRESHOLD === 3,
+          frageNurBeiOffenen: stale.length === 1 && stale[0].count === 3,
+          erledigtKeineFrage: staleCarryLines({ ...sheet, struckLineIds: [id] }).length === 0,
+          zeichenBleibtNachHaken: isStaleCarry({ ...sheet, struckLineIds: [id] }, id),
+          rueckgaengigBehaeltAlter: restored.carryCount?.[id] === 3,
+          mergeBehaeltAlter: Object.values(merged.carryCount ?? {}).includes(3),
+        };
+        const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        return failed.length
+          ? { ok: false, message: `Fehler: ${failed.join(", ")}`, details: checks }
+          : { ok: true, message: "Der Übernahme-Zähler reist mit, markiert ab der dritten Mitnahme und übersteht Rückgängig und Zusammenführung.", details: checks };
+      },
+    },
+    {
       id: "line-shortcuts", label: "Getippte Kürzel werden erkannt und aufgelöst", kind: "logic",
       run: async () => {
         const today = toDayKey(new Date());
@@ -812,6 +873,8 @@ export const daySlipLifecycleScenario: TestScenario = {
         const dated = parseDaySlipLine("Frist notieren @12.12.", { todayKey: today, users });
         const timed = parseDaySlipLine("Ausschuss vorbereiten 14:30", { todayKey: today, users });
         const delegated = parseDaySlipLine("Rückruf @Joschka", { todayKey: today, users });
+        const pushedPreview = shortcutPreview("Bericht prüfen @Fr", { todayKey: today, users });
+        const timedPreview = shortcutPreview("Ausschuss vorbereiten 14:30", { todayKey: today, users });
         const targetDay = pushed.moveToDay ?? "";
         const movedStore = moveLineToDay(
           { [today]: appendEntries({ html: "", plainText: "" }, [{ id: "zeile", text: "Bericht prüfen" }]) },
@@ -836,11 +899,13 @@ export const daySlipLifecycleScenario: TestScenario = {
           terminHaengt: timed.text === "Ausschuss vorbereiten" && timed.appointmentTime === "14:30"
             && extractLinesFromHtml(attached.html).map(line => line.text).join() === "14:30 Ausschuss vorbereiten",
           delegiertAnPerson: delegated.person?.id === "user-1" && delegated.text === "Rückruf" && delegated.kind === undefined,
+          vorschauTag: pushedPreview?.kind === "day" && pushedPreview.dayKey === targetDay && pushedPreview.label.includes("."),
+          vorschauTermin: timedPreview?.kind === "appointment" && timedPreview.time === "14:30",
         };
         const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
         return failed.length
           ? { ok: false, message: `Fehler: ${failed.join(", ")}`, details: checks }
-          : { ok: true, message: "Aufgabe, Notiz, Entscheidung, Person und Fälligkeit werden erkannt; @Fr/@12.12. schieben auf einen Tag, 14:30 hängt an einen Termin, @Name delegiert; Mehrdeutiges bleibt Text.", details: checks };
+          : { ok: true, message: "Aufgabe, Notiz, Entscheidung, Person und Fälligkeit werden erkannt; @Fr/@12.12. schieben auf einen Tag, 14:30 hängt an einen Termin, @Name delegiert; Mehrdeutiges bleibt Text, und die Abschlussübersicht nennt Ziel-Tag und Termin vorab.", details: checks };
       },
     },
     {

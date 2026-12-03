@@ -1,12 +1,25 @@
 import "@testing-library/jest-dom/vitest";
 import { act, render, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { $getRoot, ParagraphNode, KEY_ARROW_DOWN_COMMAND, KEY_ENTER_COMMAND, KEY_TAB_COMMAND, type LexicalEditor, type TextNode } from "lexical";
+import { $getRoot, $getSelection, $isRangeSelection, ParagraphNode, KEY_ARROW_DOWN_COMMAND, KEY_ENTER_COMMAND, KEY_TAB_COMMAND, type LexicalEditor, type TextNode } from "lexical";
 import { $generateHtmlFromNodes } from "@lexical/html";
 import { DaySlipLexicalEditor, type DaySlipEditorProps } from "../DaySlipLexicalEditor";
 import { $createDaySlipLineNode, DaySlipLineNode } from "@/components/lexical/DaySlipLineNode";
 
 vi.mock("@/components/lexical/FloatingTextFormatToolbar", () => ({ default: () => null }));
+
+// jsdom kennt keine Layout-Rechtecke für Textknoten; Lexical fragt sie beim Cursor-Sync ab.
+Object.defineProperty(Text.prototype, "getBoundingClientRect", { configurable: true, value: () => new DOMRect() });
+Object.defineProperty(Range.prototype, "getBoundingClientRect", { configurable: true, value: () => new DOMRect() });
+
+function caret(editor: LexicalEditor) {
+  return editor.getEditorState().read(() => {
+    const selection = $getSelection();
+    if (!$isRangeSelection(selection)) return null;
+    const line = selection.anchor.getNode().getTopLevelElementOrThrow();
+    return { id: line instanceof DaySlipLineNode ? line.getLineId() : null, offset: selection.anchor.offset };
+  });
+}
 
 function props(onReady: (editor: LexicalEditor) => void): DaySlipEditorProps {
   return {
@@ -87,6 +100,8 @@ describe("Tageszettel editor", () => {
     await act(async () => {
       selectStep();
       editor.dispatchCommand(KEY_TAB_COMMAND, new KeyboardEvent("keydown", { key: "Tab" }));
+      // Innerhalb des Updates geprüft: jsdom verwirft danach die DOM-Auswahl.
+      expect(caret(editor)).toEqual({ id: "step", offset: 3 });
     });
     expect(view.container.querySelector('p[data-line-id="step"]')).toHaveAttribute("data-indent", "1");
     expect(editor.getEditorState().toJSON().root.children[1]).toMatchObject({ type: "dayslip-line", level: 1 });
@@ -107,6 +122,8 @@ describe("Tageszettel editor", () => {
     await act(async () => {
       editor.update(() => { $getRoot().getChildren()[1].getFirstChildOrThrow<TextNode>().select(0, 0); }, { discrete: true });
       editor.dispatchCommand(KEY_ARROW_DOWN_COMMAND, new KeyboardEvent("keydown", { key: "ArrowDown", altKey: true }));
+      // Innerhalb des Updates geprüft: jsdom verwirft danach die DOM-Auswahl.
+      expect(caret(editor)).toEqual({ id: "s1", offset: 0 });
     });
     expect(order()).toEqual(["pm", "s2", "s1", "s1a"]);
     expect(view.container.querySelector('p[data-line-id="s1a"]')).toHaveAttribute("data-indent", "1");

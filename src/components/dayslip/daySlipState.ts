@@ -196,12 +196,19 @@ export function appendStructuredLines(day: DaySlipDayData, lines: string[]): Day
 export function carryLines(store: DaySlipStore, today: string, lines: CarryLine[]): DaySlipStore {
   const next = { ...store };
   let day = next[today] ?? emptyDay();
+  const carryCount = { ...(day.carryCount ?? {}) };
   for (const line of lines) {
-    day = appendEntries(day, [{ id: crypto.randomUUID(), text: line.text, source: line.source }], false);
     const sourceDay = next[line.sourceDayKey];
+    if (!sourceDay) continue;
+    // Der Zähler reist mit der Zeile: Eine bereits zweimal mitgenommene Zeile
+    // startet auf dem neuen Tag bei drei.
+    const count = (sourceDay.carryCount?.[line.id] ?? 0) + 1;
+    const id = crypto.randomUUID();
+    day = appendEntries(day, [{ id, text: line.text, source: line.source }], false);
+    carryCount[id] = count;
     next[line.sourceDayKey] = { ...sourceDay, carriedTo: { ...sourceDay.carriedTo, [line.id]: today } };
   }
-  next[today] = day;
+  next[today] = Object.keys(carryCount).length ? { ...day, carryCount } : day;
   return next;
 }
 
@@ -257,6 +264,8 @@ export type RemovedDaySlipLine = {
   addedAt?: string;
   checkedAt?: string;
   resolved?: ResolvedItem;
+  /** Übernahme-Zähler der Zeile, damit Rückgängig das Alter nicht zurücksetzt. */
+  carryCount?: number;
 };
 
 /**
@@ -279,6 +288,7 @@ export function removeLineFromDay(day: DaySlipDayData, lineId: string): { day: D
     addedAt: day.lineTimestamps?.[lineId]?.addedAt,
     checkedAt: day.lineTimestamps?.[lineId]?.checkedAt,
     resolved,
+    carryCount: day.carryCount?.[lineId],
   };
   element.remove();
   const html = doc.body.innerHTML;
@@ -286,6 +296,8 @@ export function removeLineFromDay(day: DaySlipDayData, lineId: string): { day: D
   delete sources[lineId];
   const lineTimestamps = { ...day.lineTimestamps };
   delete lineTimestamps[lineId];
+  const carryCount = { ...day.carryCount };
+  delete carryCount[lineId];
   return {
     removed,
     day: {
@@ -295,6 +307,7 @@ export function removeLineFromDay(day: DaySlipDayData, lineId: string): { day: D
       nodes: undefined,
       sources,
       lineTimestamps,
+      carryCount: Object.keys(carryCount).length ? carryCount : undefined,
       struckLineIds: (day.struckLineIds ?? day.struckLines ?? []).filter(id => id !== lineId),
       resolved: day.resolved?.filter(item => item.lineId !== lineId),
     },
@@ -320,6 +333,9 @@ export function restoreLineToDay(day: DaySlipDayData, removed: RemovedDaySlipLin
       ...(removed.checkedAt ? { checkedAt: removed.checkedAt } : {}),
     };
   }
+  const carryCount = { ...day.carryCount };
+  if (removed.carryCount !== undefined) carryCount[removed.lineId] = removed.carryCount;
+  else delete carryCount[removed.lineId];
   return {
     ...day,
     html,
@@ -327,6 +343,7 @@ export function restoreLineToDay(day: DaySlipDayData, removed: RemovedDaySlipLin
     nodes: undefined,
     sources: removed.source ? { ...day.sources, [removed.lineId]: removed.source } : day.sources,
     lineTimestamps,
+    carryCount: Object.keys(carryCount).length ? carryCount : undefined,
     struckLineIds: [...struck],
     resolved: removed.resolved && !day.resolved?.some(item => item.lineId === removed.lineId)
       ? [...(day.resolved ?? []), removed.resolved]

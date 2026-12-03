@@ -20,6 +20,11 @@ export interface DaySlipDayData {
   /** Zeilen, die der Zustandsabgleich selbst abgehakt hat; nur diese nimmt er bei Wiedereröffnung zurück. */
   linkSyncedDone?: string[];
   carriedTo?: Record<string, string>;
+  /**
+   * Wie oft eine Zeile bereits mitgenommen wurde, je Zeilen-ID. Der Zähler wandert
+   * bei jeder Übernahme mit und macht alte Punkte sichtbar („Noch aktuell?“).
+   */
+  carryCount?: Record<string, number>;
   completedAt?: string;
   recurringInjected?: boolean;
   weekPlanInjected?: boolean;
@@ -256,7 +261,13 @@ export const weekdayOfDayKey = (dayKey: string): (typeof WEEK_DAYS)[number] => w
 
 export const COMMITTEE_TEMPLATE_ID = "committee-day";
 
-/** Ein Ausschuss-Termin trägt „Ausschuss“ in Kategorie oder Titel; Plenartage zählen nicht. */
+/** Nur Typ/Kategorie und deren Bezeichnung – der frei formulierte Titel zählt nie („Rücksprache Ausschuss“ bleibt eine Besprechung). */
+export const appointmentTypeLabels = (events: Array<{ type: string; categoryLabel?: string }>): string[] =>
+  events
+    .flatMap(event => [event.type, event.categoryLabel])
+    .filter((label): label is string => Boolean(label));
+
+/** Ein Ausschuss-Termin trägt „Ausschuss“ in der Terminkategorie; Plenartage zählen nicht. */
 export const isCommitteeAppointment = (label: string) =>
   /ausschuss/i.test(label) && !/plenar/i.test(label);
 

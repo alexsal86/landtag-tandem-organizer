@@ -153,6 +153,11 @@ export function normalizeDaySlipDay(value: unknown): DaySlipDayData | null {
   const keptDeadlineMap = raw.deadlineLineMap
     ? Object.fromEntries(Object.entries(raw.deadlineLineMap).filter(([id]) => lineIds.has(id)))
     : undefined;
+  const keptCarryCount = raw.carryCount
+    ? Object.fromEntries(Object.entries(raw.carryCount)
+      .filter(([id, count]) => lineIds.has(id) && Number.isFinite(Number(count)) && Number(count) > 0)
+      .map(([id, count]) => [id, Number(count)]))
+    : undefined;
 
   const { struckLines: _legacyStruckLines, ...rest } = raw;
   return {
@@ -164,6 +169,7 @@ export function normalizeDaySlipDay(value: unknown): DaySlipDayData | null {
     sources: Object.keys(keptSources).length ? keptSources : undefined,
     lineTimestamps: keptTimestamps && Object.keys(keptTimestamps).length ? keptTimestamps : undefined,
     deadlineLineMap: keptDeadlineMap && Object.keys(keptDeadlineMap).length ? keptDeadlineMap : undefined,
+    carryCount: keptCarryCount && Object.keys(keptCarryCount).length ? keptCarryCount : undefined,
     linkSyncedDone: raw.linkSyncedDone?.filter(id => lineIds.has(id)),
     schemaVersion: DAY_SLIP_SCHEMA_VERSION,
   } as DaySlipDayData;
