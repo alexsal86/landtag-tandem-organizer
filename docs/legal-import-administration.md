@@ -159,7 +159,10 @@ nicht auf einem geratenen Titel beruht.
 über einen Dialog abgesichert. `applyLegalImport` prüft Prüfsumme und
 Bestätigungen und ruft `legal_corpus_import` mit `dry_run=false` auf. Als
 Idempotenzschlüssel dient die Dokumentprüfsumme: Eine identische Wiederholung
-wird erkannt und legt keine Duplikate an. Die Fassung bleibt unveröffentlicht.
+wird erkannt und legt keine Duplikate an. Wurde die zugehörige Akte dagegen
+endgültig gelöscht, wird der frühere Importlauf als `superseded` markiert; der
+identische Quellstand kann anschließend erneut importiert werden, ohne dass der
+alte Lauf den neuen Import blockiert. Die Fassung bleibt unveröffentlicht.
 Für eine technische Korrektur einer noch unveröffentlichten Importfassung sind
 Art und Begründung anzugeben; veröffentlichte Fassungen lehnt die Datenbank ab.
 Nachträgliche Wortlautkorrekturen an einer veröffentlichten Fassung laufen über
@@ -181,7 +184,9 @@ Die Historie liest `legal_import_runs` und `legal_import_findings` über die
 bestehenden RPCs. Filter: Zeitraum, Quelle, Rechtsvorschrift (kanonischer
 Schlüssel) und Status. Jeder Lauf zeigt Datum, verantwortliche Person (sofern
 ein Profil vorhanden ist), Quelle, Akte, Fassung, Status, Zählwerte, Warnungen,
-Konflikte, Fehler und die Prüfsumme. Die Detailansicht listet alle Findungen.
+Konflikte, Fehler und die Prüfsumme. Ein durch einen Purge ersetzter Lauf
+erscheint als `superseded` und bleibt als Historie erhalten. Die Detailansicht
+listet alle Findungen.
 Die Tabellen sind append-only; die Oberfläche bietet keine Änderung oder
 Löschung an.
 

@@ -2943,6 +2943,7 @@
             "Veröffentlichte Fassungen lassen sich depublizieren und anschließend wieder bearbeiten oder erneut veröffentlichen",
             "Akten lassen sich auch mit veröffentlichten Fassungen archivieren und wiederherstellen; Fassungen, Normen, Fragen, Anmerkungen, Mandantenverknüpfungen und append-only-Verknüpfungsprotokolle bleiben dabei erhalten",
             "Endgültiges Löschen ist ein separater Purge und nur für archivierte oder nie veröffentlichte Akten zulässig; die Archivierung löst ihn nicht aus",
+            "Ein identischer Quellstand lässt sich nach dem Purge erneut importieren; der frühere Importlauf bleibt als ersetzt erhalten und blockiert den neuen Import nicht",
             "Der Adapter-Selbsttest prüft Textimport, Sperrung nicht freigegebener Quellen und die Bestätigungspflicht ohne Netzzugriff",
             "Ein abweichender Text im selben Gültigkeitszeitraum wird als Konflikt abgewiesen und nicht überschrieben",
             "Technische Korrekturen ändern nur unveröffentlichte Importfassungen; veröffentlichte Fassungen bleiben gesperrt",
@@ -2982,6 +2983,10 @@
             {
               "id": "purge-selftest",
               "label": "Endgültiges Löschen nur für archivierte oder nie veröffentlichte Akten"
+            },
+            {
+              "id": "import-after-purge-selftest",
+              "label": "Erneuter Import nach endgültigem Löschen"
             },
             {
               "id": "global-read",

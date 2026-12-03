@@ -126,6 +126,7 @@ try {
     '20261202950000_legal_act_unpublish.sql',
     '20261202960000_legal_act_archive.sql',
     '20261202970000_legal_act_purge.sql',
+    '20261202980000_legal_import_after_purge.sql',
   ]) {
     await db.exec(await readFile(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8'));
   }
@@ -736,6 +737,65 @@ try {
   assert.equal(purgeSelftest.checks.depublished_unarchived_rejected, true);
   assert.equal(purgeSelftest.checks.never_published_purge_allowed, true);
   assert.equal(purgeSelftest.checks.purge_revision_conflict, true);
+
+  // Ein identischer Quellstand darf nach dem Purge erneut importiert werden.
+  // Der frühere Lauf bleibt als Historie erhalten, blockiert aber weder den
+  // Idempotenzschlüssel noch die eindeutige Dokumentprüfsumme.
+  await owner();
+  const reimportPayload = (await read(
+    'SELECT public.legal_import_test_payload($1,$2,$3) AS p',
+    ['land/import-nach-purge/2026', '9'.repeat(64), 'Synthetischer Text für den Re-Import nach einem Purge.'],
+  ))[0].p;
+  await actor(superadmin);
+  const firstAfterPurge = (await read(
+    'SELECT public.legal_corpus_import($1::jsonb,$2,false,$3) AS result',
+    [reimportPayload, '9'.repeat(64), 'legal-import-nach-purge'],
+  ))[0].result;
+  assert.equal(firstAfterPurge.status, 'create');
+  const firstAfterPurgeActId = firstAfterPurge.act.id;
+  const firstAfterPurgeRunId = firstAfterPurge.run_id;
+  const firstAfterPurgeRevision = (await read(
+    'SELECT revision FROM public.legal_acts WHERE id=$1',
+    [firstAfterPurgeActId],
+  ))[0].revision;
+  await read(
+    'SELECT public.legal_corpus_admin_act_purge($1,$2,true)',
+    [firstAfterPurgeActId, firstAfterPurgeRevision],
+  );
+  assert.equal(
+    (await read('SELECT status FROM public.legal_import_runs WHERE id=$1', [firstAfterPurgeRunId]))[0].status,
+    'superseded',
+    'Der Importlauf der gelöschten Akte wird als ersetzt markiert',
+  );
+  const reimportedAfterPurge = (await read(
+    'SELECT public.legal_corpus_import($1::jsonb,$2,false,$3) AS result',
+    [reimportPayload, '9'.repeat(64), 'legal-import-nach-purge'],
+  ))[0].result;
+  assert.equal(reimportedAfterPurge.status, 'create');
+  assert.notEqual(reimportedAfterPurge.act.id, firstAfterPurgeActId);
+  assert.equal(
+    (await read(
+      'SELECT count(*)::int AS n FROM public.legal_acts WHERE canonical_key=$1',
+      [reimportPayload.act.canonical_key],
+    ))[0].n,
+    1,
+    'Nach dem Purge entsteht genau eine neue Akte',
+  );
+
+  const importAfterPurgeSelftest = (await read(
+    'SELECT public.legal_corpus_import_after_purge_selftest() AS result',
+  ))[0].result;
+  assert.equal(
+    importAfterPurgeSelftest.ok,
+    true,
+    `Re-Import-Selbsttest: ${JSON.stringify(importAfterPurgeSelftest.checks)}`,
+  );
+  assert.equal(importAfterPurgeSelftest.mode, 'rollback');
+  assert.equal(importAfterPurgeSelftest.checks.import_created_before_purge, true);
+  assert.equal(importAfterPurgeSelftest.checks.purge_supersedes_import_run, true);
+  assert.equal(importAfterPurgeSelftest.checks.reimport_creates_new_act, true);
+  assert.equal(importAfterPurgeSelftest.checks.reimport_uses_new_run, true);
+  assert.equal(importAfterPurgeSelftest.checks.reimport_leaves_one_act, true);
 
   await actor(regular);
   await rejectsWith(read('SELECT public.legal_corpus_admin_overview()'), '42501', 'Regulärer Nutzer sieht keine Kennzahlen');

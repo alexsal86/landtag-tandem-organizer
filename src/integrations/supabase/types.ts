@@ -25208,6 +25208,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      legal_corpus_import_after_purge_selftest: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       legal_corpus_edit_selftest: {
         Args: Record<PropertyKey, never>
         Returns: Json

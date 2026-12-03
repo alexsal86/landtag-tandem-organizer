@@ -52,6 +52,7 @@ export const legalCorpusScenario: TestScenario = {
     "Veröffentlichte Fassungen lassen sich depublizieren und anschließend wieder bearbeiten oder erneut veröffentlichen",
     "Akten lassen sich auch mit veröffentlichten Fassungen archivieren und wiederherstellen; Fassungen, Normen, Fragen, Anmerkungen, Mandantenverknüpfungen und append-only-Verknüpfungsprotokolle bleiben dabei erhalten",
     "Endgültiges Löschen ist ein separater Purge und nur für archivierte oder nie veröffentlichte Akten zulässig; die Archivierung löst ihn nicht aus",
+    "Ein identischer Quellstand lässt sich nach dem Purge erneut importieren; der frühere Importlauf bleibt als ersetzt erhalten und blockiert den neuen Import nicht",
     "Der Adapter-Selbsttest prüft Textimport, Sperrung nicht freigegebener Quellen und die Bestätigungspflicht ohne Netzzugriff",
     "Ein abweichender Text im selben Gültigkeitszeitraum wird als Konflikt abgewiesen und nicht überschrieben",
     "Technische Korrekturen ändern nur unveröffentlichte Importfassungen; veröffentlichte Fassungen bleiben gesperrt",
@@ -66,7 +67,7 @@ export const legalCorpusScenario: TestScenario = {
     "Der Importselbsttest läuft nur für Superadmins; für normale Büromitglieder wird er im Rollback-Selbsttest als nicht ausgeführt ausgewiesen.",
     "Gleichzeitige Schreibvorgänge werden nicht geprüft; Revisionskonflikte werden über eine veraltete Revision simuliert, nicht durch zwei parallele Sitzungen.",
     "Die Bearbeitungs- und Löschoberfläche wird statisch und über die RPC-Verträge geprüft; ein Browser-Klicktest ist in dieser Umgebung nicht verfügbar.",
-    "Der Selbsttest prüft Archivierung, Wiederherstellung, Depublikation und den separaten Purge in einer zurückgerollten Untertransaktion; ein Browser-Klicktest ist in dieser Umgebung nicht verfügbar.",
+    "Der Selbsttest prüft Archivierung, Wiederherstellung, Depublikation, den separaten Purge und den erneuten Import nach einem Purge in einer zurückgerollten Untertransaktion; ein Browser-Klicktest ist in dieser Umgebung nicht verfügbar.",
   ],
   writes: [
     {
@@ -279,6 +280,48 @@ export const legalCorpusScenario: TestScenario = {
           message: ok
             ? result?.skipped ?? "Der separate Purge entfernt archivierte und nie veröffentlichte Akten, schützt veröffentlichte nicht archivierte Akten und beachtet die Revision; die Daten wurden zurückgerollt."
             : result?.message ?? `Purge-Selbsttest nicht bestanden: ${failed.join(", ") || "kein Ergebnis"}`,
+          details: {
+            mode: result?.mode ?? null,
+            failed,
+            unverified: result?.unverified ?? [],
+            checks,
+          },
+        };
+      },
+    },
+    {
+      id: "import-after-purge-selftest",
+      label: "Erneuter Import nach endgültigem Löschen",
+      kind: "db",
+      critical: true,
+      run: async () => {
+        const call = (supabase.rpc as unknown as RpcCall).bind(supabase);
+        const response = await call("legal_corpus_import_after_purge_selftest");
+        if (response.error) {
+          return {
+            ok: false,
+            message: response.error.message ?? response.error.code ?? "Re-Import-Selbsttest nicht ausführbar",
+          };
+        }
+        const result = response.data && typeof response.data === "object" && !Array.isArray(response.data)
+          ? response.data as {
+              ok?: boolean;
+              skipped?: string;
+              message?: string;
+              mode?: string;
+              checks?: Record<string, boolean>;
+              unverified?: string[];
+            }
+          : null;
+        const checks = result?.checks ?? {};
+        const failed = Object.entries(checks).filter(([, value]) => value !== true).map(([key]) => key);
+        const ok = result?.ok === true && failed.length === 0;
+        return {
+          ok,
+          skipped: result?.skipped,
+          message: ok
+            ? result?.skipped ?? "Ein identischer Quellstand wurde nach dem Purge erneut importiert; der frühere Lauf ist als ersetzt markiert, und die Daten wurden zurückgerollt."
+            : result?.message ?? `Re-Import-Selbsttest nicht bestanden: ${failed.join(", ") || "kein Ergebnis"}`,
           details: {
             mode: result?.mode ?? null,
             failed,

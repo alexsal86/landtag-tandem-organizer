@@ -34,7 +34,13 @@ export function VersionStatusBadge({ status }: { status: string }) {
 
 export function ImportStatusBadge({ status }: { status: string }) {
   const variant =
-    status === "failed" ? "destructive" : status === "conflict" ? "outline" : status === "unchanged" ? "secondary" : "default";
+    status === "failed"
+      ? "destructive"
+      : status === "conflict"
+        ? "outline"
+        : status === "unchanged" || status === "superseded"
+          ? "secondary"
+          : "default";
   return <Badge variant={variant}>{importStatusLabel(status)}</Badge>;
 }
 
