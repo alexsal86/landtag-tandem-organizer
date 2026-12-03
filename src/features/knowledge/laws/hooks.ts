@@ -45,7 +45,7 @@ import type {
 import { parseLegalActVersionDocument } from "./reader";
 
 const LEGAL_ACT_SUMMARY_COLUMNS =
-  "id,title,short_title,official_abbreviation,jurisdiction,official_reference,source_url";
+  "id,title,short_title,official_abbreviation,jurisdiction,official_reference,source_url,archived_at";
 const LEGAL_ACT_VERSION_SUMMARY_COLUMNS =
   "id,act_id,version_kind,version_label,status,completeness,valid_from,valid_to,promulgated_on,official_reference,source_url,source_document_id,verification_status,verified_at,is_published,published_at,notes";
 export const MAX_LAW_TEXT_VERSIONS = 100;

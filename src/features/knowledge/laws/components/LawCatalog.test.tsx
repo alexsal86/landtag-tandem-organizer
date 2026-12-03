@@ -50,7 +50,6 @@ import { LawCatalog } from "./LawCatalog";
 function makeLaw(overrides: Partial<LawListItem> = {}): LawListItem {
   return {
     id: "law-1",
-    tenant_id: "office-1",
     title: "Bauordnung",
     short_title: "BauO",
     official_abbreviation: "BauO",
@@ -58,8 +57,6 @@ function makeLaw(overrides: Partial<LawListItem> = {}): LawListItem {
     official_url: null,
     official_reference: null,
     description: "",
-    archived_at: null,
-    legal_act_id: "law-1",
     revision: 4,
     created_at: "2026-01-01T10:00:00Z",
     updated_at: "2026-01-02T10:00:00Z",

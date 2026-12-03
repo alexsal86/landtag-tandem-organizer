@@ -481,4 +481,10 @@ export const rejectsWith = async (promise, code, label) => {
     `);
   }
 
+  await db.exec(await readFile(new URL('../supabase/migrations/20261202940000_legal_act_delete.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261202950000_legal_act_unpublish.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261202960000_legal_act_archive.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261202970000_legal_act_purge.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261202980000_legal_import_after_purge.sql', import.meta.url), 'utf8'));
+
   await db.exec(await readFile(new URL('../supabase/migrations/20261203920000_unified_legal_base.sql', import.meta.url), 'utf8'));

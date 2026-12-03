@@ -158,57 +158,11 @@ ALTER TABLE public.law_proceedings
 ALTER TABLE public.law_proceedings
   ALTER COLUMN legal_act_id SET NOT NULL;
 
--- Zwei lokale Gesetze können auf denselben zentralen Rechtsakt zeigen. Ihre
--- identischen Vorgangszuordnungen werden auf die ältere Zeile zusammengeführt.
--- Anmerkungen, Normangaben und die append-only-Historie der neueren Zeile
--- dürfen dabei nicht durch den Fremdschlüssel-Cascade verloren gehen.
-DO $$
-DECLARE
-  duplicate public.law_proceedings;
-  keeper uuid;
-BEGIN
-  FOR duplicate IN
-    SELECT * FROM public.law_proceedings AS candidate
-    WHERE EXISTS (
-      SELECT 1 FROM public.law_proceedings AS older
-      WHERE older.tenant_id = candidate.tenant_id
-        AND older.legal_act_id = candidate.legal_act_id
-        AND older.legislature = candidate.legislature
-        AND older.vorgangs_id = candidate.vorgangs_id
-        AND older.relation_type = candidate.relation_type
-        AND (older.created_at, older.id) < (candidate.created_at, candidate.id)
-    )
-  LOOP
-    SELECT older.id INTO keeper
-    FROM public.law_proceedings AS older
-    WHERE older.tenant_id = duplicate.tenant_id
-      AND older.legal_act_id = duplicate.legal_act_id
-      AND older.legislature = duplicate.legislature
-      AND older.vorgangs_id = duplicate.vorgangs_id
-      AND older.relation_type = duplicate.relation_type
-      AND (older.created_at, older.id) < (duplicate.created_at, duplicate.id)
-    ORDER BY older.created_at, older.id
-    LIMIT 1;
-
-    UPDATE public.law_proceeding_events
-    SET link_id = keeper
-    WHERE link_id = duplicate.id;
-
-    UPDATE public.law_proceedings AS keep
-    SET note = coalesce(keep.note, duplicate.note),
-        provision_reference = coalesce(keep.provision_reference, duplicate.provision_reference),
-        revision = greatest(keep.revision, duplicate.revision),
-        updated_at = greatest(keep.updated_at, duplicate.updated_at),
-        updated_by = CASE
-          WHEN duplicate.updated_at > keep.updated_at THEN duplicate.updated_by
-          ELSE keep.updated_by
-        END
-    WHERE keep.id = keeper;
-
-    DELETE FROM public.law_proceedings WHERE id = duplicate.id;
-  END LOOP;
-END $$;
-
+-- Eine doppelte Vorgangszeile desselben Büros für denselben zentralen
+-- Rechtsakt ist durch laws_tenant_legal_act_key bereits ausgeschlossen. Die
+-- Identitätsregel wird deshalb ohne Zusammenführungsblock gesetzt; sollte ein
+-- Altbestand sie dennoch verletzen, bricht die Migration sichtbar ab, statt
+-- Anmerkungen oder Historie still zu verwerfen.
 ALTER TABLE public.law_proceedings
   ADD CONSTRAINT law_proceedings_identity_key
   UNIQUE (tenant_id, legal_act_id, legislature, vorgangs_id, relation_type);
@@ -2484,7 +2438,7 @@ BEGIN
       metadata_event = 'law_link_removed',
       metadata_note = NULL,
       updated_at = now(),
-      updated_by = auth.uid()
+      updated_by = coalesce(auth.uid(), question.updated_by)
   WHERE EXISTS (
     SELECT 1 FROM public.knowledge_law_links AS link
     WHERE link.question_id = question.id
@@ -3691,7 +3645,7 @@ BEGIN
 
       SELECT to_jsonb(x) INTO v_page
       FROM public.knowledge_qa_list(
-        p_tenant, '§ 77', 'answers', 20, NULL, '', '', 'updated', '', '', v_law.id
+        p_tenant, 'Abs. 4', 'answers', 20, NULL, '', '', 'updated', '', '', v_law.id
       ) x;
       v_checks := v_checks || jsonb_build_object(
         'provision_search', (v_page->>'total_count')::integer = 1

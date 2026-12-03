@@ -66,6 +66,8 @@ export function CentralLawDetail({
   const chronologyFilters = readLawChronologyFilters(params);
   const proceedingFilters = readLawProceedingFilters(params);
   const { allowed: canWrite } = useActionPermission("knowledge.write");
+  const archived = Boolean(act.archived_at);
+  const canContribute = canWrite && !archived;
   const [asking, setAsking] = useState(false);
   const [assigning, setAssigning] = useState(false);
   const [actionNotice, setActionNotice] = useState("");
@@ -164,15 +166,15 @@ export function CentralLawDetail({
         >
           <Info aria-hidden="true" className="h-4 w-4" />
           <p className={styles.centralOnlyNotice}>
-            Diese Vorschrift stammt aus dem zentralen Rechtsbestand: automatisch
-            für alle Büros sichtbar und schreibgeschützt. Wissensfragen und
-            Zuordnungen werden direkt am zentralen Rechtsakt gespeichert.
+            {archived
+              ? "Diese Vorschrift ist archiviert. Sie bleibt mit ihren Fassungen und den bestehenden Wissensbezügen lesbar, neue Wissensfragen und Zuordnungen sind jedoch nicht mehr möglich."
+              : "Diese Vorschrift stammt aus dem zentralen Rechtsbestand: automatisch für alle Büros sichtbar und schreibgeschützt. Wissensfragen und Zuordnungen werden direkt am zentralen Rechtsakt gespeichert."}
           </p>
         </aside>
       </header>
 
       <div className={styles.centralActions}>
-        {canWrite && (
+        {canContribute && (
           <>
             <Button
               ref={askButton}
@@ -275,7 +277,7 @@ export function CentralLawDetail({
             officialUrl={act.source_url}
             params={params}
             onParamsChange={setParams}
-            canWrite={canWrite}
+            canWrite={canContribute}
             knowledgeEnabled
           />
         </div>
@@ -287,9 +289,9 @@ export function CentralLawDetail({
             id: act.id,
             title: act.title,
             short_title: abbreviation,
-            archived_at: null,
+            archived_at: act.archived_at,
           }}
-          canWrite={canWrite}
+          canWrite={canContribute}
           filters={proceedingFilters}
           onFiltersChange={changeProceedingFilters}
         />

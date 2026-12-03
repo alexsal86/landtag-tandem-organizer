@@ -52,32 +52,23 @@ import { LawProceedingsPanel } from "./LawProceedingsPanel";
 
 const law = {
   id: "law-1",
-  tenant_id: "office-1",
   title: "Schulgesetz Baden-Württemberg",
   short_title: "SchulG BW",
   jurisdiction: "land",
-  legal_act_id: null,
-  official_url: null,
   description: "",
-  created_by: "user-1",
-  updated_by: "user-1",
   created_at: "2026-01-01T10:00:00Z",
   updated_at: "2026-01-02T10:00:00Z",
   archived_at: null,
-  archived_by: null,
   revision: 1,
 } as Law;
 
 const item = {
   id: "link-1",
-  tenant_id: "office-1",
   legislature: 18,
   vorgangs_id: "V-1",
   relation_type: "antrag",
   provision_reference: "§ 7",
   note: "Nur intern",
-  created_by: "user-1",
-  updated_by: "user-1",
   created_at: "2026-05-02T10:00:00Z",
   updated_at: "2026-05-02T10:00:00Z",
   revision: 1,

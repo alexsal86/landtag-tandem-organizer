@@ -158,13 +158,19 @@ try {
 
   // 6. Archivierte Akte verschwinden aus Liste und Pin.
   await owner();
-  await read("UPDATE public.legal_acts SET archived_at=now() WHERE id=$1", [actB.id]);
+  await read(
+    "UPDATE public.legal_acts SET archived_at=now(), archived_by='33333333-3333-4333-8333-333333333333', archive_reason='Synthetischer Katalogtest' WHERE id=$1",
+    [actB.id],
+  );
   await actor(alice);
   page = await catalogPage(officeA);
   assert.ok(!page.items.some(item => item.id === actB.id), 'Archivierte zentrale Akte ist nicht im Katalog');
   await rejectsWith(pin(officeA, actB.id, true), '22023', 'Archivierte Akte ist nicht anpinnbar');
   await owner();
-  await read('UPDATE public.legal_acts SET archived_at=NULL WHERE id=$1', [actB.id]);
+  await read(
+    'UPDATE public.legal_acts SET archived_at=NULL, archived_by=NULL, archive_reason=NULL WHERE id=$1',
+    [actB.id],
+  );
   await actor(alice);
 
   // 7. Der Server-Selbsttest prüft dieselben Regeln zurückgerollt.

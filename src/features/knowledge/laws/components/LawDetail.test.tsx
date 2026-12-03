@@ -183,6 +183,21 @@ it("zeigt die zentrale Vorschrift schreibgeschützt ohne lokale Akte", () => {
   expect(screen.getByText("Gesetzestext-Panel legal-act-1")).toBeInTheDocument();
 });
 
+it("zeigt archivierte zentrale Akten lesbar, aber ohne Schreibaktionen", () => {
+  state.act = { ...act, archived_at: "2026-01-01T00:00:00Z" };
+  render(<LawDetail lawId="legal-act-1" />);
+
+  expect(
+    screen.getByText(/Diese Vorschrift ist archiviert/),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Wissensfrage stellen" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Bestehendes Wissen zuordnen" }),
+  ).not.toBeInTheDocument();
+});
+
 it("zeigt Lade- und Fehlerzustand der zentralen Akte mit Wiederholung", () => {
   state.pending = true;
   const { unmount } = render(<LawDetail lawId="legal-act-1" />);

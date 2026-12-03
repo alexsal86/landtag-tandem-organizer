@@ -45,6 +45,7 @@ export type LegalActSummary = Pick<
   | "jurisdiction"
   | "official_reference"
   | "source_url"
+  | "archived_at"
 >;
 
 /**
@@ -69,7 +70,6 @@ export interface Law {
 export type LawListItem = Law & {
   knowledge_count: number;
   open_count: number;
-  catalog_kind: "central";
   pinned: boolean;
 };
 

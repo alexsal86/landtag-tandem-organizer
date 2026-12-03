@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 
 process.env.LEGACY_FIXTURE = '1';
-const { db, read, actor, alice } = await import('./legal-base-db-harness.mjs');
+const { db, read, actor, alice, bob, officeB } = await import('./legal-base-db-harness.mjs');
 
 const ACT = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const QUESTION = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
@@ -96,13 +96,12 @@ try {
   assert.equal(LOCAL_PRIVATE.startsWith('cccc'), true);
 
   // Super-Admin-Purge nach der Vereinheitlichung: Wissensbezüge und Vorgänge
-  // entfallen, die Wissensfrage und ihre Antwort bleiben im Büro. Dafür dient
+  // entfallen, die Wissensfrage und ihre Anmerkungen bleiben im Büro. Dafür dient
   // eine nie veröffentlichte Akte, damit kein Unpublish vorausgehen muss.
   const PURGE_ACT = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
   const PURGE_QUESTION = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
   await db.exec(`
-    ALTER TABLE public.legal_acts
-      ADD COLUMN IF NOT EXISTS ever_published boolean NOT NULL DEFAULT false;
+    UPDATE public.legal_acts SET ever_published = true WHERE id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
     CREATE TABLE IF NOT EXISTS public.knowledge_question_comments (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
       tenant_id uuid,
@@ -130,6 +129,14 @@ try {
     ) VALUES (
       '${question[0].tenant_id}', '${PURGE_ACT}', '${PURGE_QUESTION}', '${alice}'
     );
+
+    INSERT INTO public.knowledge_questions (id, tenant_id, title, created_by, updated_by)
+    VALUES ('a9999999-9999-4999-8999-999999999999', '${officeB}', 'Frage eines zweiten Büros', '${bob}', '${bob}');
+    INSERT INTO public.knowledge_law_links (
+      tenant_id, legal_act_id, question_id, created_by
+    ) VALUES (
+      '${officeB}', '${PURGE_ACT}', 'a9999999-9999-4999-8999-999999999999', '${bob}'
+    );
   `);
 
   await db.exec(`
@@ -142,8 +149,8 @@ try {
     'SELECT public.legal_corpus_admin_act_usage($1) AS result',
     [PURGE_ACT],
   ))[0].result;
-  assert.equal(usageBeforePurge.tenants, 1, 'Ein Büro ist betroffen');
-  assert.equal(usageBeforePurge.questions, 1, 'Eine Frage ist betroffen');
+  assert.equal(usageBeforePurge.tenants, 2, 'Zwei Büros sind betroffen');
+  assert.equal(usageBeforePurge.questions, 2, 'Zwei Fragen sind betroffen');
   const questionBeforePurge = (await read(
     'SELECT revision, metadata_revision FROM public.knowledge_questions WHERE id = $1',
     [PURGE_QUESTION],
@@ -153,8 +160,8 @@ try {
     [PURGE_ACT, 1],
   ))[0].result;
   assert.equal(purged.id, PURGE_ACT);
-  assert.equal(purged.links_released, 1, 'Purge löst den Wissensbezug');
-  assert.equal(purged.questions, 1, 'Purge zählt die betroffene Frage');
+  assert.equal(purged.links_released, 2, 'Purge löst beide Wissensbezüge');
+  assert.equal(purged.questions, 2, 'Purge zählt beide betroffenen Fragen');
 
   await db.exec('RESET ROLE');
   assert.deepEqual(
@@ -184,6 +191,38 @@ try {
     1,
     'Vorgang eines anderen Rechtsakts bleibt beim Purge erhalten',
   );
+  // Service-Role ist als Aufrufer zugelassen; ohne auth.uid() darf die
+  // Metadatenspur die bestehende updated_by-Angabe nicht überschreiben.
+  const SERVICE_ACT = 'abababab-abab-4bab-8bab-abababababab';
+  const SERVICE_QUESTION = 'cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdcd';
+  await db.exec(`
+    INSERT INTO public.legal_acts (
+      id, jurisdiction, canonical_key, title, short_title,
+      official_abbreviation, description, created_by, updated_by
+    ) VALUES (
+      '${SERVICE_ACT}', 'land', 'selftest.service-purge',
+      'Service-Purge-Akte', 'ServG', 'ServG', '', '${alice}', '${alice}'
+    );
+    INSERT INTO public.legal_act_versions (
+      act_id, version_kind, version_label, status, completeness,
+      valid_from, source_key, content_hash, imported_by
+    ) VALUES (
+      '${SERVICE_ACT}', 'consolidated', 'Entwurf', 'draft', 'complete',
+      DATE '2022-01-01', 'selftest-service', repeat('f', 64), '${alice}'
+    );
+    INSERT INTO public.knowledge_questions (id, tenant_id, title, created_by, updated_by)
+    VALUES ('${SERVICE_QUESTION}', '${question[0].tenant_id}', 'Frage für Service-Purge', '${alice}', '${alice}');
+    INSERT INTO public.knowledge_law_links (tenant_id, legal_act_id, question_id, created_by)
+    VALUES ('${question[0].tenant_id}', '${SERVICE_ACT}', '${SERVICE_QUESTION}', '${alice}');
+    SET ROLE service_role;
+  `);
+  const servicePurge = (await read(
+    'SELECT public.legal_corpus_admin_act_purge($1,$2,true) AS result',
+    [SERVICE_ACT, 1],
+  ))[0].result;
+  assert.equal(servicePurge.links_released, 1, 'Service-Role kann eine genutzte Akte purgen');
+  await db.exec('RESET ROLE');
+
   console.log(
     'Datenumzug und Purge bestanden: lokale Bezüge werden auf den zentralen Rechtsakt umgehängt, Duplikate zusammengeführt, private Bezüge entfernt, Fragen bleiben erhalten, Pins dedupliziert, Vorgänge ohne künstliche Verlaufsereignisse übernommen, laws samt RPCs entfernt und beim Purge nur die Bezüge gelöst.',
   );
