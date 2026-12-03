@@ -17278,6 +17278,8 @@ export type Database = {
           app_version: string | null
           cleanup: Json | null
           created_at: string
+          definition_components: Json
+          definition_fingerprint: string | null
           duration_ms: number | null
           failed_steps: number
           id: string
@@ -17295,6 +17297,8 @@ export type Database = {
           app_version?: string | null
           cleanup?: Json | null
           created_at?: string
+          definition_components?: Json
+          definition_fingerprint?: string | null
           duration_ms?: number | null
           failed_steps?: number
           id?: string
@@ -17311,6 +17315,8 @@ export type Database = {
           app_version?: string | null
           cleanup?: Json | null
           created_at?: string
+          definition_components?: Json
+          definition_fingerprint?: string | null
           duration_ms?: number | null
           failed_steps?: number
           id?: string
@@ -23586,6 +23592,8 @@ export type Database = {
           app_version: string
           cleanup: Json
           created_at: string
+          definition_components: Json
+          definition_fingerprint: string
           duration_ms: number
           failed_steps: number
           keep_data: boolean
@@ -23674,6 +23682,8 @@ export type Database = {
         Args: { p_runs_per_scenario?: number; p_tenant_id: string }
         Returns: {
           created_at: string
+          definition_components: Json
+          definition_fingerprint: string
           duration_ms: number
           failed_steps: number
           scenario_id: string

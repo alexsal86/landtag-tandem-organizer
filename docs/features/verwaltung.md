@@ -1193,7 +1193,7 @@ Bereinigt Caches, veraltete Nachrichten, Workflow-Läufe und Testdaten über aut
 - Die Läufe sind nicht ausgeführt worden; Löschumfang und Aufbewahrungsfristen sind nicht geprüft.
 
 ### `admin.selftest-center` — Selbsttest-Center
-Führt registrierte Prüfszenarien gegen die Anwendung aus, protokolliert Läufe je Mandant, ordnet Fehler dem betroffenen Prüfpunkt mit Fehlercode, Details und Cleanup-Datensatz zu und räumt Testdaten auf. Jeder Lauf hält seinen Testumfang (Schritte, Prüftexte und je Schritt deklarierte Server-Prüfpunkte wie `deadline_updated`) fest; kommen Bestandteile hinzu oder entfallen sie, zeigt das Center den früheren Lauf grau als „Neu zu testen“ mit Begründung und letztem Ergebnis, statt ihn weiter als bestanden auszugeben.
+Führt registrierte Prüfszenarien gegen die Anwendung aus, protokolliert Läufe je Mandant, ordnet Fehler dem betroffenen Prüfpunkt mit Fehlercode, Details und Cleanup-Datensatz zu und räumt Testdaten auf. Jeder Lauf hält seinen Testumfang (Schritte, Prüftexte und je Schritt deklarierte Server-Prüfpunkte wie `deadline_updated`) mit Fingerabdruck in `selftest_runs` fest. Kommen Bestandteile hinzu oder entfallen sie, zeigt das Center den früheren Lauf grau als „Neu zu testen“ mit Begründung und letztem Ergebnis; gemeinsamer Verlauf und System-Puls werten denselben gespeicherten Umfang aus, sodass ein grüner Lauf eines Kollegen oder von einem anderen Rechner nur für den damals geprüften Umfang gilt.
 
 - **Kategorie:** administrativ
 - **Implementierung:** implementiert
@@ -1221,6 +1221,11 @@ Führt registrierte Prüfszenarien gegen die Anwendung aus, protokolliert Läufe
 - src/features/selftest/registry.ts
 - src/features/selftest/definition.ts
 - src/features/selftest/components
+- src/features/selftest/history.ts
+- src/features/selftest/components/SharedRunHistory.tsx
+- src/features/system-pulse/pulse.ts
+- src/features/system-pulse/SystemPulse.tsx
+- supabase/migrations/20261203900000_selftest_runs_definition_scope.sql
 
 **Bekannte Einschränkungen**
 

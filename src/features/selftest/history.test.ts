@@ -12,6 +12,16 @@ function runState(details: unknown): ScenarioRunState {
 }
 
 describe("toHistoryPayload", () => {
+  it("legt den Testumfang des Laufs mit ab", () => {
+    const p = toHistoryPayload({
+      ...runState(undefined),
+      definitionFingerprint: "abc12345",
+      definitionComponents: ["step:step-1", "stepchecks:step-1="],
+    });
+    expect(p.definition_fingerprint).toBe("abc12345");
+    expect(p.definition_components).toEqual(["step:step-1", "stepchecks:step-1="]);
+  });
+
   it("keeps small details unchanged and marks nothing as truncated", () => {
     const details = { step: { id: "step-1" }, error: { message: "RLS verweigert", code: "42501", hint: "Policy fehlt" } };
     const p = toHistoryPayload(runState(details));

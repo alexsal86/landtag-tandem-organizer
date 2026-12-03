@@ -49,6 +49,10 @@ describe("assessRun", () => {
     expect(assessRun(detail({ appVersion: "alt" }), { now: NOW, currentVersion: "neu" }))
       .toEqual({ level: "yellow", reason: "andere App-Version" });
   });
+  it("ist gelb, wenn der Lauf den heutigen Testumfang nicht abdeckt", () => {
+    expect(assessRun(detail({ definitionChanged: true }), { now: NOW }))
+      .toEqual({ level: "yellow", reason: "Testumfang geändert" });
+  });
   it("ist nach sieben Tagen gelb und nach dreißig Tagen grau", () => {
     expect(assessRun(detail({ createdAt: daysAgo(8) }), { now: NOW })).toEqual({ level: "yellow", reason: "seit 8 Tagen nicht getestet" });
     expect(assessRun(detail({ createdAt: daysAgo(31) }), { now: NOW }).level).toBe("grey");
