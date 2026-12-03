@@ -54,17 +54,22 @@ function InitialContentPlugin({ initialHtml, initialNodes, dayKey, forceReloadTo
   useEffect(() => {
     if (loadedForDayRef.current === reloadKey) return;
     loadedForDayRef.current = reloadKey;
+    // Ein Neuaufbau in einem Update: `setEditorState` innerhalb eines Updates würde
+    // erst den geleerten Root festschreiben, und dieser leere Zwischenstand landet
+    // über OnChange im Speicher und löscht die Zeilen.
+    if (initialNodes?.trim()) {
+      try {
+        editor.setEditorState(editor.parseEditorState(initialNodes));
+        return;
+      } catch (e) { debugConsole.warn("Failed to parse saved nodes, falling back to HTML", e); }
+    }
     editor.update(() => {
       const root = $getRoot();
       root.clear();
-      if (initialNodes?.trim()) {
-        try { const parsed = editor.parseEditorState(initialNodes); editor.setEditorState(parsed); return; } catch (e) { debugConsole.warn("Failed to parse saved nodes, falling back to HTML", e); }
-      }
       if (initialHtml.trim()) {
         const parser = new DOMParser();
         const dom = parser.parseFromString(initialHtml, "text/html");
-        const nodes = $generateNodesFromDOM(editor, dom);
-        root.append(...nodes);
+        root.append(...$generateNodesFromDOM(editor, dom));
         return;
       }
       root.append($createDaySlipLineNode());

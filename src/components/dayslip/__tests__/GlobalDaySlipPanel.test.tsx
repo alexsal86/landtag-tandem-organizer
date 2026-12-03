@@ -13,9 +13,12 @@ import type { CalendarEvent } from "@/components/calendar/types";
 import type { createBackend } from "./backend";
 
 const calendar = vi.hoisted(() => ({ appointments: [] as CalendarEvent[] }));
-vi.mock("@/components/calendar/hooks/useCalendarData", async importOriginal => ({
+// Nur die Anzeige-Termine ersetzen: Datumsbereich und Abruf bleiben die echten
+// Exporte des Moduls, weil das Panel sie für die Vorlagenwahl nutzt.
+vi.mock("@/components/calendar/hooks/useCalendarData", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/components/calendar/hooks/useCalendarData")>()),
   useCalendarData: () => ({ appointments: calendar.appointments, loading: false, isError: false }),
+  fetchCalendarData: async () => [],
 }));
 
 const account = vi.hoisted(() => ({ userId: "user-a" }));
