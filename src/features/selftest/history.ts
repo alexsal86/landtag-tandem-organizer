@@ -13,6 +13,9 @@ export interface HistoryRun {
   id: string; scenario_id: string; scenario_title: string; status: string; keep_data: boolean;
   duration_ms: number | null; failed_steps: number; total_steps: number; created_at: string;
   steps: HistoryStep[]; cleanup: { status: string; message?: string } | null;
+  /** Testumfang beim Lauf; ältere Läufe haben ihn nicht. */
+  definition_fingerprint?: string | null;
+  definition_components?: string[] | null;
 }
 
 const DETAIL_BUDGET = 4000;
@@ -99,6 +102,10 @@ export function toHistoryPayload(state: ScenarioRunState) {
     total_steps: steps.length,
     steps,
     cleanup: { status: state.cleanup.status, message: state.cleanup.message },
+    // Der Umfang gehört zum Lauf, nicht zum Browser: Nur so belegt ein Lauf
+    // eines Kollegen den heutigen Testumfang auch im gemeinsamen Verlauf.
+    definition_fingerprint: state.definitionFingerprint ?? null,
+    definition_components: state.definitionComponents ?? [],
   };
 }
 
@@ -122,13 +129,15 @@ export async function saveRun(state: ScenarioRunState, meta: { tenantId: string;
     keep_data: meta.keepData, status: p.status, duration_ms: p.duration_ms, failed_steps: p.failed_steps,
     total_steps: p.total_steps, steps: asJson(p.steps), cleanup: asJson(p.cleanup),
     app_version: import.meta.env.VITE_COMMIT_SHA ?? null,
+    definition_fingerprint: p.definition_fingerprint,
+    definition_components: asJson(p.definition_components),
   });
   if (error) console.warn("Selbsttest-Verlauf nicht gespeichert:", error.message);
 }
 
 export async function loadHistory(tenantId: string, limit = 200): Promise<HistoryRun[]> {
   const { data, error } = await supabase.from("selftest_runs")
-    .select("id,scenario_id,scenario_title,status,keep_data,duration_ms,failed_steps,total_steps,created_at,steps,cleanup")
+    .select("id,scenario_id,scenario_title,status,keep_data,duration_ms,failed_steps,total_steps,created_at,steps,cleanup,definition_fingerprint,definition_components")
     .eq("tenant_id", tenantId).order("created_at", { ascending: false }).limit(limit);
   if (error) throw error;
   return (data ?? []) as unknown as HistoryRun[];

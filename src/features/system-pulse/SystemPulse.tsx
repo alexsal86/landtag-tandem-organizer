@@ -14,6 +14,8 @@ import { useTenant } from "@/hooks/useTenant";
 import { supabase } from "@/integrations/supabase/client";
 import { featureCatalogHref } from "@/features/feature-catalog/securityLinks";
 import { detailsTruncationNote, stepDiagnostic } from "@/features/selftest/stepDiagnostics";
+import { definitionChange } from "@/features/selftest/definition";
+import { SELFTEST_SCENARIOS } from "@/features/selftest/registry";
 import { loadScenarioSuite, runAndSaveScenarioSuite } from "@/features/selftest/suite";
 import {
   assessDeliveryHealth, formatAge, normalizeDeliveryHealth, type DeliveryHealthRow,
@@ -178,7 +180,25 @@ export function SystemPulse({ gaps, gapsState }: Props) {
     [runsQuery.data, liveRuns],
   );
   const stepsByScenario = useMemo(() => latestRunSteps(runsQuery.data ?? []), [runsQuery.data]);
-  const runDetails = useMemo(() => latestRunDetails(runsQuery.data ?? []), [runsQuery.data]);
+  // Der gespeicherte Lauf bringt seinen Testumfang mit. Weicht er vom heutigen
+  // Szenario ab, gilt er auch für Kollegen nicht mehr als grün – unabhängig
+  // davon, auf welchem Rechner er gelaufen ist.
+  const runDetails = useMemo(() => {
+    const details = latestRunDetails(runsQuery.data ?? []);
+    const scenarios = new Map(SELFTEST_SCENARIOS.map((scenario) => [scenario.id, scenario]));
+    for (const [scenarioId, detail] of Object.entries(details)) {
+      const scenario = scenarios.get(scenarioId);
+      // Ältere Läufe ohne gespeicherten Umfang lassen sich nicht verlässlich
+      // vergleichen (Läufe können zusätzliche Schritte ausführen) und bleiben.
+      if (!scenario || !detail.definitionComponents?.length) continue;
+      const steps = Object.values(stepsByScenario[scenarioId] ?? {}).map((step) => ({ id: step.id }));
+      detail.definitionChanged = definitionChange({
+        definitionComponents: detail.definitionComponents,
+        steps,
+      }, scenario).changed;
+    }
+    return details;
+  }, [runsQuery.data, stepsByScenario]);
   const histories = useMemo(() => historyByScenario(historyQuery.data ?? []), [historyQuery.data]);
   const deliveryHealth = useMemo(() => normalizeDeliveryHealth(deliveryHealthQuery.data ?? null), [deliveryHealthQuery.data]);
   const deliveryAssessment = useMemo(() => assessDeliveryHealth(deliveryHealth), [deliveryHealth]);
@@ -605,6 +625,7 @@ export function SystemPulse({ gaps, gapsState }: Props) {
                   return !best || durationMs > best.durationMs ? { label: step.label, durationMs } : best;
                 }, null);
                 const runningWorkflow = runningArea === `scenario:${workflow.scenario}`;
+                const definitionChanged = storedRun?.definitionChanged === true;
                 const workflowGaps = gaps.filter((gap) => workflow.tables?.includes(gap.table_name));
                 const historyLabel = [...history].reverse()
                   .map((run) => `${stamp(run.created_at)} ${statusLabel(run.status)}`)
@@ -634,6 +655,11 @@ export function SystemPulse({ gaps, gapsState }: Props) {
                             </>
                           ) : "Noch kein gespeicherter Lauf"}
                         </p>
+                        {definitionChanged && (
+                          <p data-testid="pulse-definition-change" className="text-[11px] text-warning">
+                            Testumfang seit dem Lauf geändert – bitte neu testen.
+                          </p>
+                        )}
                       </div>
                       <Button size="sm" variant="outline" onClick={() => runWorkflow(selected.area, workflow)}
                         disabled={runningArea !== null} aria-label={`${title} erneut testen`}>

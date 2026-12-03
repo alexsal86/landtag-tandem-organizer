@@ -73,6 +73,9 @@ export function assessRun(
     };
   }
   if (run.status !== "ok") return { level: "yellow", reason: statusReason(run.status) };
+  // Ein grüner Lauf belegt nur den damaligen Umfang – auch wenn er von einem
+  // anderen Rechner oder Kollegen stammt.
+  if (run.definitionChanged) return { level: "yellow", reason: "Testumfang geändert" };
   if (run.keepData) return { level: "yellow", reason: "Demo-Lauf mit behaltenen Daten" };
   if (run.cleanupStatus === "failed") return { level: "yellow", reason: "Aufräumen fehlgeschlagen" };
   if (run.cleanupStatus === "pending") return { level: "yellow", reason: "Aufräumen steht aus" };
@@ -155,6 +158,8 @@ export interface PersistedRun {
   keep_data?: boolean;
   cleanup?: { status?: string; message?: string } | null;
   steps?: unknown;
+  definition_fingerprint?: string | null;
+  definition_components?: unknown;
 }
 export interface PersistedStep {
   id: string; label?: string; status: string; message?: string; durationMs?: number; details?: unknown;
@@ -173,6 +178,10 @@ export interface RunDetails {
   keepData?: boolean;
   cleanupStatus?: string;
   cleanupMessage?: string;
+  /** Beim Lauf festgehaltener Testumfang; ältere Läufe haben ihn nicht. */
+  definitionComponents?: string[];
+  /** Der Lauf deckt den heutigen Testumfang nicht mehr ab. */
+  definitionChanged?: boolean;
 }
 
 export interface HistoryRun {
@@ -229,6 +238,9 @@ export function latestRunDetails(rows: PersistedRun[]): Record<string, RunDetail
     keepData: row.keep_data === true,
     cleanupStatus: typeof row.cleanup?.status === "string" ? row.cleanup.status : undefined,
     cleanupMessage: typeof row.cleanup?.message === "string" ? row.cleanup.message : undefined,
+    definitionComponents: Array.isArray(row.definition_components) && row.definition_components.every((entry) => typeof entry === "string")
+      ? row.definition_components
+      : undefined,
   }]));
 }
 
