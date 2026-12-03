@@ -1,3 +1,5 @@
+import { FRAKTION_ROLES, isFraktionRole } from "../../../supabase/functions/_shared/tenant-roles";
+import { roleLabel } from "@/features/permissions/catalog";
 import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -127,7 +129,7 @@ export function SuperadminTenantManagement(): React.JSX.Element {
 
     try {
       if (editingTenant) {
-        const updatePayload: Record<string, unknown> = {
+        const updatePayload = {
           name: formName.trim(),
           description: formDescription.trim() || null,
           is_active: formIsActive,
@@ -200,6 +202,9 @@ export function SuperadminTenantManagement(): React.JSX.Element {
         .delete()
         .eq("id", tenant.id);
 
+      if (error && ["23503", "23001"].includes(error.code) && error.message.includes("fraktion_buero_links")) {
+        throw new Error("Für diesen Mandanten gibt es noch Fraktionszuordnungen. Die Zuordnungshistorie verhindert das Löschen.");
+      }
       if (error) throw error;
       notify.success("Gelöscht", { description: "Tenant wurde entfernt" 
 });
@@ -245,6 +250,8 @@ export function SuperadminTenantManagement(): React.JSX.Element {
     }
   };
 
+  const assignFraktion = tenants.some(tenant => tenant.id === assignTenantId && tenant.tenant_type === "fraktion");
+
   const handleAssignTenant = async (): Promise<void> => {
     if (!assigningUser || !assignTenantId) {
       notify.error("Fehler", { description: "Tenant ist erforderlich"
@@ -253,17 +260,19 @@ export function SuperadminTenantManagement(): React.JSX.Element {
     }
 
     try {
-      const { data, error } = await supabase.functions.invoke('manage-tenant-user', {
-        body: {
-          action: 'assignTenant',
-          userId: assigningUser.id,
-          tenantId: assignTenantId,
-          role: assignRole
-        }
-      });
-
-      if (error) throw error;
-      if (!data.success) throw new Error(data.error);
+      if (assignFraktion) {
+        if (!isFraktionRole(assignRole)) throw new Error("Ungültige Fraktionsrolle.");
+        const { error } = await supabase.rpc("set_fraktion_membership", {
+          _tenant_id: assignTenantId, _user_id: assigningUser.id, _role: assignRole,
+        });
+        if (error) throw error;
+      } else {
+        const { data, error } = await supabase.functions.invoke("manage-tenant-user", {
+          body: { action: "assignTenant", userId: assigningUser.id, tenantId: assignTenantId, role: assignRole },
+        });
+        if (error) throw error;
+        if (!data?.success) throw new Error(data?.error);
+      }
 
       notify.success("Zugewiesen", { description: `${assigningUser.display_name} wurde dem Tenant zugewiesen` 
 });
@@ -493,6 +502,7 @@ export function SuperadminTenantManagement(): React.JSX.Element {
                       <TableCell className="font-medium">
                         <div className="flex items-center gap-2">
                           {tenant.name}
+                          {tenant.tenant_type === "fraktion" && <Badge variant="outline">Fraktion</Badge>}
                           {tenant.is_template && (
                             <Sparkles className="h-3.5 w-3.5 text-primary" aria-label="Vorlage" />
                           )}
@@ -541,17 +551,19 @@ export function SuperadminTenantManagement(): React.JSX.Element {
                           >
                             <Edit className="h-4 w-4" />
                           </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => {
-                              setCloneTarget({ id: tenant.id, name: tenant.name });
-                              setCloneDrawerOpen(true);
-                            }}
-                            title="Daten aus anderem Tenant nachladen"
-                          >
-                            <Copy className="h-4 w-4" />
-                          </Button>
+                          {tenant.tenant_type === "buero" && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => {
+                                setCloneTarget({ id: tenant.id, name: tenant.name });
+                                setCloneDrawerOpen(true);
+                              }}
+                              title="Daten aus anderem Tenant nachladen"
+                            >
+                              <Copy className="h-4 w-4" />
+                            </Button>
+                          )}
                           <AlertDialog>
                             <AlertDialogTrigger asChild>
                               <Button
@@ -651,7 +663,7 @@ export function SuperadminTenantManagement(): React.JSX.Element {
                       <TableCell>
                         {u.tenants[0]?.role ? (
                           <Badge variant="secondary">
-                            {ROLE_OPTIONS.find(r => r.value === u.tenants[0].role)?.label || u.tenants[0].role}
+                            {roleLabel(u.tenants[0].role)}
                           </Badge>
                         ) : "—"}
                       </TableCell>
@@ -780,7 +792,7 @@ export function SuperadminTenantManagement(): React.JSX.Element {
                             <SelectValue placeholder="Tenant auswählen" />
                           </SelectTrigger>
                           <SelectContent>
-                            {tenants.map(t => (
+                            {tenants.filter(t => t.tenant_type === "buero" && t.is_active).map(t => (
                               <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
                             ))}
                           </SelectContent>
@@ -845,6 +857,7 @@ export function SuperadminTenantManagement(): React.JSX.Element {
                       </Label>
                       <Switch
                         checked={formIsTemplate}
+                        disabled={editingTenant?.tenant_type === "fraktion"}
                         onCheckedChange={setFormIsTemplate}
                       />
                     </div>
@@ -1013,7 +1026,11 @@ export function SuperadminTenantManagement(): React.JSX.Element {
             <div className="space-y-4 py-4">
               <div className="grid gap-2">
                 <Label>Tenant *</Label>
-                <Select value={assignTenantId} onValueChange={setAssignTenantId}>
+                <Select value={assignTenantId} onValueChange={id => {
+                  setAssignTenantId(id);
+                  setAssignRole(tenants.find(tenant => tenant.id === id)?.tenant_type === "fraktion"
+                    ? "fraktionsmitglied" : "mitarbeiter");
+                }}>
                   <SelectTrigger>
                     <SelectValue placeholder="Tenant auswählen" />
                   </SelectTrigger>
@@ -1031,7 +1048,7 @@ export function SuperadminTenantManagement(): React.JSX.Element {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {ROLE_OPTIONS.map(r => (
+                    {(assignFraktion ? FRAKTION_ROLES : ROLE_OPTIONS).map(r => (
                       <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
                     ))}
                   </SelectContent>
@@ -1053,7 +1070,8 @@ export function SuperadminTenantManagement(): React.JSX.Element {
       <TenantProvisioningWizard
         open={wizardOpen}
         onOpenChange={setWizardOpen}
-        templateTenants={tenants.map((t) => ({ id: t.id, name: t.name, is_template: t.is_template }))}
+        fraktionExists={tenants.some((tenant) => tenant.tenant_type === "fraktion")}
+        templateTenants={tenants.filter((tenant) => tenant.tenant_type === "buero")}
         onCreated={() => {
           loadTenants();
           loadAllUsers();
@@ -1065,7 +1083,7 @@ export function SuperadminTenantManagement(): React.JSX.Element {
         open={cloneDrawerOpen}
         onOpenChange={setCloneDrawerOpen}
         targetTenant={cloneTarget}
-        availableSources={tenants.map((t) => ({ id: t.id, name: t.name }))}
+        availableSources={tenants.filter((tenant) => tenant.tenant_type === "buero")}
         onDone={() => setHealthRefreshKey((k) => k + 1)}
       />
     </Card>

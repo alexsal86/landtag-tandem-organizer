@@ -1,3 +1,4 @@
+import { isOfficeRole } from "../../../supabase/functions/_shared/tenant-roles";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { debugConsole } from "@/utils/debugConsole";
@@ -61,7 +62,7 @@ export function UserRolesManager() {
     try {
       const { data: memberships, error: membershipError } = await supabase
         .from('user_tenant_memberships')
-        .select('user_id')
+        .select('user_id, role')
         .eq('tenant_id', tenantId)
         .eq('is_active', true);
 
@@ -75,15 +76,12 @@ export function UserRolesManager() {
       }
 
       const userIds = memberships.map(m => m.user_id);
-      const [profilesRes, rolesRes] = await Promise.all([
-        supabase.from('profiles').select('user_id, display_name, avatar_url').in('user_id', userIds).order('display_name'),
-        supabase.from('user_roles').select('user_id, role').in('user_id', userIds),
-      ]);
+      const profilesRes = await supabase.from('profiles')
+        .select('user_id, display_name, avatar_url').in('user_id', userIds).order('display_name');
       if (profilesRes.error) throw profilesRes.error;
-      if (rolesRes.error) throw rolesRes.error;
       if (sequence !== loadSequence.current || currentTenantRef.current !== tenantId) return;
       setProfiles(profilesRes.data || []);
-      setRoles(rolesRes.data || []);
+      setRoles(memberships.flatMap(row => isOfficeRole(row.role) ? [{ user_id: row.user_id, role: row.role }] : []));
     } catch (error) {
       debugConsole.error('Error loading data:', error);
       if (sequence === loadSequence.current && currentTenantRef.current === tenantId) setLoadError(true);
@@ -97,20 +95,20 @@ export function UserRolesManager() {
     return () => { loadSequence.current += 1; };
   }, [loadData]);
 
-  const updateUserRole = async (targetUserId: string, role: RoleValue | "none") => {
+  const updateUserRole = async (targetUserId: string, role: RoleValue) => {
     if (!user || !currentTenant || savingRef.current) return;
     const tenantId = currentTenant.id;
     savingRef.current = true;
     try {
       setBusyUserId(targetUserId);
-      const { error } = await supabase.rpc("replace_user_role", {
-        _tenant_id: tenantId, _user_id: targetUserId, _role: role === "none" ? null : role,
+      const { data, error } = await supabase.functions.invoke("manage-tenant-user", {
+        body: { action: "updateRole", tenantId, userId: targetUserId, role },
       });
-      if (error) throw error;
+      if (error || !data?.success) throw error ?? new Error("Die Bürorolle konnte nicht gespeichert werden.");
       if (currentTenantRef.current !== tenantId) return;
       setRoles(previous => [
         ...previous.filter(item => item.user_id !== targetUserId),
-        ...(role === "none" ? [] : [{ user_id: targetUserId, role }]),
+        { user_id: targetUserId, role },
       ]);
       notify.success("Gespeichert", { description: "Rolle erfolgreich aktualisiert." 
 });
@@ -129,9 +127,9 @@ export function UserRolesManager() {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Users className="h-5 w-5" />
-          Globale Benutzerrollen
+          Rollen im Abgeordnetenbüro
         </CardTitle>
-        <p className="text-sm text-muted-foreground">Globale Rollen gelten systemweit. Die Rollen der Büromitgliedschaften bleiben unverändert; widersprüchliche Änderungen werden abgelehnt.</p>
+        <p className="text-sm text-muted-foreground">Rollenänderungen gelten für die Mitgliedschaft im ausgewählten Büro.</p>
         <div className="flex gap-2">
           <Dialog>
             <DialogTrigger asChild>
@@ -181,10 +179,9 @@ export function UserRolesManager() {
                     </div>
                   </TableCell>
                   <TableCell className="text-right">
-                    <Select value={roles.find(r => r.user_id === p.user_id)?.role ?? "none"} onValueChange={(val) => updateUserRole(p.user_id, val as RoleValue | "none")} disabled={busyUserId !== null}>
+                    <Select value={roles.find(r => r.user_id === p.user_id)?.role ?? "none"} onValueChange={(val) => { if (isOfficeRole(val)) void updateUserRole(p.user_id, val); }} disabled={busyUserId !== null}>
                       <SelectTrigger className="w-56"><SelectValue /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="none">Keine globale Rolle</SelectItem>
                         {ROLE_OPTIONS.map(role => (<SelectItem key={role.value} value={role.value}>{role.label}</SelectItem>))}
                       </SelectContent>
                     </Select>

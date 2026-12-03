@@ -1020,7 +1020,7 @@ Der ursprüngliche Analyseauftrag endete ohne funktionale Änderungen. Die Umset
 
 ## 13. Nachtrag vom 3. Dezember 2026: private Norm-Notizen und aggregierte Nutzung
 
-Die Migration `20261204000000_law_provision_notes.sql` ergänzt zwei getrennte Bausteine, ohne die vereinheitlichte Gesetzesbasis oder bestehende Migrationen zu verändern:
+Die Migration `20261204000400_law_provision_notes.sql` ergänzt zwei getrennte Bausteine, ohne die vereinheitlichte Gesetzesbasis oder bestehende Migrationen zu verändern:
 
 - **Mandantenprivate Norm-Notizen:** `law_provision_notes` hängt an Büro, Rechtsakt, dauerhafter Norm und optional an einer Fassung sowie einer Wissensfrage. Die Tabelle ist für aktive Büromitglieder lesbar; direkte Schreibrechte gibt es nicht. Anlegen, Ändern und Löschen laufen über `law_provision_note_save` und `law_provision_note_delete`, Listen über `law_provision_notes_list`. Nur die verfassende Person darf ihre Notiz ändern oder löschen; eine veraltete Revision wird mit `40001` abgewiesen. Notizen erscheinen nicht in der Wissenssuche und werden nicht als Wissensbeitrag gezählt.
 - **Aggregierte Corpus-Nutzung:** `legal_corpus_admin_usage(p_days)` liefert ausschließlich Gesamtzahlen und Zählwerte je Akte: Fragen, offene und beantwortete Fragen, beteiligte Büros, letzte Nutzung sowie die Zahl der Norm-Notizen. Fragetexte, Notizinhalte, Autoren und einzelne Büro-IDs werden nicht ausgeliefert. Der Zugriff ist an `legal_corpus_can_write()` gebunden.

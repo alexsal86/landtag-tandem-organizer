@@ -1,6 +1,7 @@
 import { createClient, type User } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders } from "./security.ts";
 import { resolveTenantMembership } from "./tenant-policy.ts";
+import { isOfficeRole } from "./tenant-roles.ts";
 
 interface RequireTenantAccessOptions {
   req: Request;
@@ -11,6 +12,7 @@ interface RequireTenantAccessOptions {
 interface TenantMembership {
   tenant_id: string;
   role: string | null;
+  tenant: { tenant_type: string } | null;
 }
 
 interface TenantAccessSuccess {
@@ -87,7 +89,8 @@ export async function requireTenantAccess(
 
   let membershipQuery = supabaseAdmin
     .from("user_tenant_memberships")
-    .select("tenant_id, role")
+    .select("tenant_id, role, tenant:tenants!inner(tenant_type)")
+    .eq("tenant.is_active", true)
     .eq("user_id", user.id)
     .eq("is_active", true)
     .limit(2);
@@ -108,10 +111,16 @@ export async function requireTenantAccess(
     };
   }
 
-  const membership = resolveTenantMembership(memberships, requestedTenantId);
+  const membership = resolveTenantMembership(memberships as unknown as TenantMembership[], requestedTenantId);
   if (!membership) {
     securityLog(functionName, user.id, requestedTenantId ?? null, false, "ambiguous_tenant");
     return { response: new Response(JSON.stringify({ error: "Explicit tenant context required" }), {
+      status: 403, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" },
+    }) };
+  }
+  if (membership.tenant?.tenant_type !== "buero" || !isOfficeRole(membership.role)) {
+    securityLog(functionName, user.id, requestedTenantId ?? null, false, "office_role_required");
+    return { response: new Response(JSON.stringify({ error: "Office access required" }), {
       status: 403, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" },
     }) };
   }

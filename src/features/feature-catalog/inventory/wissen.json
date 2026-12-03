@@ -1508,7 +1508,7 @@
         "/wissen/gesetze/:lawId"
       ],
       "evidence": [
-        "supabase/migrations/20261204000000_law_provision_notes.sql",
+        "supabase/migrations/20261204000400_law_provision_notes.sql",
         "src/features/knowledge/laws/components/LawProvisionKnowledge.tsx",
         "src/features/knowledge/laws/hooks.ts",
         "src/features/knowledge/laws/types.ts",
@@ -1561,7 +1561,7 @@
       "coverage": "selftest",
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
-        "supabase/migrations/20261204000000_law_provision_notes.sql",
+        "supabase/migrations/20261204000400_law_provision_notes.sql",
         "src/features/knowledge/legal-admin/components/UsageTab.tsx",
         "src/features/knowledge/legal-admin/api.ts",
         "src/features/knowledge/legal-admin/hooks.ts",

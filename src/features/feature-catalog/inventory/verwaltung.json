@@ -706,7 +706,7 @@
       "id": "admin.tenants",
       "subarea": "Mandanten",
       "name": "Mandantenverwaltung",
-      "description": "Verwaltet Büros, Mitgliedschaften und Gesundheitskennzahlen; Superadmins legen neue Büros ausschließlich im Provisioning-Wizard an (Standard, Vorlage, leer) und sehen die offenen Übergabeschritte je Büro. Beim Entfernen aus einem Büro und beim Löschen eines Benutzers werden gespeicherte Matrix-Zugänge am Homeserver abgemeldet und erst danach entfernt. Die Aktion `revokeLegacyMatrixCredentials` widerruft zusätzlich den vor der Trennung von `profiles` gespeicherten Matrix-Altbestand (Standard ist ein Trockenlauf). Im Superadmin-Bereich steht dafür der Tab „Matrix-Altbestand“ (`LegacyMatrixRevocationCard`) bereit: Der Trockenlauf zeigt nur die Anzahl der belasteten Tokens, der echte Widerruf erscheint erst nach dieser Vorschau mit mindestens einem Kandidaten und einer ausdrücklichen Bestätigung und meldet danach widerrufene, fehlgeschlagene und verbliebene Zeilen samt fehlgeschlagenen Arbeitsbereichen.",
+      "description": "Verwaltet Abgeordnetenbüros, die optionale Fraktion, direkte Mitgliedschaften und Gesundheitskennzahlen. Der Provisioning-Wizard legt Büros mit Standardwerten, aus Vorlage oder leer an. Die Fraktion erhält Grundeinstellungen und kein automatisch angelegtes Bürokonto. Beim Entfernen aus einem Büro und beim Löschen eines Benutzers werden gespeicherte Matrix-Zugänge am Homeserver abgemeldet und erst danach entfernt. Die Aktion `revokeLegacyMatrixCredentials` widerruft zusätzlich den vor der Trennung von `profiles` gespeicherten Matrix-Altbestand (Standard ist ein Trockenlauf). Im Superadmin-Bereich steht dafür der Tab „Matrix-Altbestand“ (`LegacyMatrixRevocationCard`) bereit: Der Trockenlauf zeigt nur die Anzahl der belasteten Tokens, der echte Widerruf erscheint erst nach dieser Vorschau mit mindestens einem Kandidaten und einer ausdrücklichen Bestätigung und meldet danach widerrufene, fehlgeschlagene und verbliebene Zeilen samt fehlgeschlagenen Arbeitsbereichen.",
       "category": "administrativ",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
@@ -772,6 +772,98 @@
       ],
       "docs": [
         "docs/rollenrechte-matrix.md"
+      ]
+    },
+    {
+      "id": "admin.tenant-topology",
+      "subarea": "Mandanten",
+      "name": "Mandantentypen und Fraktionszuordnungen",
+      "description": "Erzwingt eine optionale Fraktion je Installation und verwaltet zeitlich eindeutige Organisationszuordnungen zwischen Fraktion und aktiven Büros. Die Zuordnung ist ausschließlich für die Plattformverwaltung sichtbar und begründet keine fachlichen Rechte.",
+      "category": "administrativ",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "rollenabhaengig",
+      "coverage": "selftest",
+      "testResult": "unbekannt",
+      "evidence": [
+        "supabase/migrations/20261204000000_fraktion_tenant_foundation.sql",
+        "src/components/administration/tenant-wizard/TenantProvisioningWizard.tsx",
+        "supabase/functions/manage-tenant-user/index.ts",
+        "src/features/selftest/scenarios/access-boundaries.ts"
+      ],
+      "rpcs": [
+        "is_superadmin"
+      ],
+      "tables": [
+        "tenants",
+        "fraktion_buero_links"
+      ],
+      "scenarios": [
+        "access-boundaries"
+      ],
+      "integrationTests": [
+        "scripts/test-tenant-foundation.mjs",
+        "scripts/test-tenant-provisioning.mjs"
+      ],
+      "limitations": [
+        "Zuordnungen werden über die Datenbankschnittstelle verwaltet. Deaktivierung suspendiert die Wirksamkeit, begonnene Perioden bleiben historisch erhalten.",
+        "Fraktionsrollen und fachlicher Datenaustausch sind separate Ausbaustufen."
+      ],
+      "roles": [
+        "superadmin"
+      ],
+      "docs": [
+        "docs/fraktion-architecture.md"
+      ]
+    },
+    {
+      "id": "admin.fraktion-roles",
+      "subarea": "Mandanten",
+      "name": "Mandantengebundene Fraktionsrollen",
+      "description": "Verwendet vier lokale Fraktionsrollen mit aktionsbezogener Positivliste. Die Plattform vergibt initiale Mitgliedschaften. Fraktionsgeschäftsführer können bestehende, untergeordnete Mitgliedschaften bearbeiten.",
+      "category": "administrativ",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "rollenabhaengig",
+      "coverage": "selftest",
+      "testResult": "unbekannt",
+      "evidence": [
+        "src/features/fraktion/FraktionWorkspace.tsx",
+        "src/hooks/useResolvedUserRole.ts",
+        "supabase/migrations/20261204000200_scoped_tenant_roles.sql"
+      ],
+      "components": [
+        "src/features/fraktion/FraktionWorkspace.tsx"
+      ],
+      "rpcs": [
+        "get_current_tenant_role",
+        "set_fraktion_membership",
+        "is_tenant_action_allowed",
+        "tenant_role_matches_type",
+        "active_tenant_role_internal",
+        "fraktion_action_roles",
+        "private.legacy_office_tenant",
+        "private.assert_office_routine_admin",
+        "private.unambiguous_office"
+      ],
+      "tables": [
+        "user_tenant_memberships",
+        "action_permissions"
+      ],
+      "scenarios": [
+        "access-boundaries"
+      ],
+      "unitTests": ["src/hooks/useResolvedUserRole.test.tsx"],
+      "integrationTests": [
+        "scripts/test-fraktion-roles.mjs"
+      ],
+      "roles": [
+        "superadmin",
+        "fraktionsgeschaeftsfuehrer",
+        "parlamentarischer_berater",
+        "fraktionsverwaltung",
+        "fraktionsmitglied"
+      ],
+      "docs": [
+        "docs/fraktion-permissions.md"
       ]
     },
     {

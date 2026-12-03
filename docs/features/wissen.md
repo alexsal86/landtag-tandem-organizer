@@ -66,7 +66,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 | Szenario | Titel | deklarierte Tabellen | deklarierte Prüfungen | letzter Lauf |
 |---|---|---:|---:|---|
-| `access-boundaries` | Zugriffsschutz (Bürogrenzen und Entscheiderrolle) | 1 | 11 | — |
+| `access-boundaries` | Zugriffsschutz (Bürogrenzen und Entscheiderrolle) | 2 | 13 | — |
 | `knowledge-lifecycle` | Wissen: Fragen, Antworten und manuelle Prüfung | 3 | 7 | — |
 | `law-proceedings` | Vorgangszuordnungen zu Gesetzen | 7 | 22 | — |
 | `law-text-reader` | Digitaler Gesetzestext | 4 | 25 | — |
@@ -81,6 +81,8 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 
 | Szenario | Schritt | Bezeichnung | Art | letzter Lauf |
 |---|---|---|---|---|
+| `access-boundaries` | `fraktion-role-separation` | Fraktionsrollen geben keine Büroflags und keine Rechte in fremden Mandanten | workflow | — |
+| `access-boundaries` | `fraktion-tenant-topology` | Fraktionszuordnungen sind gültig und bleiben in der Plattformverwaltung | workflow | — |
 | `access-boundaries` | `edge-tenant-role-boundary` | Erhöhte Rechte gelten nur im ausgewählten Büro | logic | — |
 | `access-boundaries` | `active-tenant-query-guard` | Fachdatenabfragen bleiben im aktiven Büro | logic | — |
 | `access-boundaries` | `own-matrix-token-only` | Matrix-Zugangstoken: nur eigene Zeile lesbar, keine Spalte in profiles | workflow | — |
@@ -155,17 +157,19 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 
 ### `access-boundaries`
 
-1. Fachdatenabfragen werden zentral auf das aktive Büro begrenzt
-2. Schreibversuch mit fremder Büro-ID scheitert am Client-Schutz oder an RLS
-3. Unberechtigte Rolle darf nicht entscheiden
-4. Berechtigte Rolle darf ablehnen
-5. Matrix-Zugangstoken ist nur für die eigene user_id lesbar
-6. Gelesene Matrix-Zugangsdaten liegen nur in Büros mit aktiver Mitgliedschaft
-7. Ausscheiden meldet den Matrix-Zugang am Homeserver ab, entfernt erst danach die Zeile und wiederholt fehlgeschlagene Sperrungen
-8. Von allen Geräten abmelden widerruft über das JWT und meldet Erfolg erst nach Bestätigung
-9. Altbestand der Matrix-Tokens wird nicht mehr verwendet und kontrolliert widerrufen
-10. Die Verwaltung zählt den Altbestand zuerst im Trockenlauf, widerruft erst nach Bestätigung und meldet widerrufene, fehlgeschlagene und verbliebene Zeilen
-11. Von allen abmelden widerruft serverseitig und beendet danach sofort die lokale Sitzung
+1. Fraktionsaktionen sind im Büro und bei unbekannter Regel gesperrt
+2. Fraktionszuordnungen sind typgerecht, zeitlich eindeutig und der Plattformverwaltung vorbehalten
+3. Fachdatenabfragen werden zentral auf das aktive Büro begrenzt
+4. Schreibversuch mit fremder Büro-ID scheitert am Client-Schutz oder an RLS
+5. Unberechtigte Rolle darf nicht entscheiden
+6. Berechtigte Rolle darf ablehnen
+7. Matrix-Zugangstoken ist nur für die eigene user_id lesbar
+8. Gelesene Matrix-Zugangsdaten liegen nur in Büros mit aktiver Mitgliedschaft
+9. Ausscheiden meldet den Matrix-Zugang am Homeserver ab, entfernt erst danach die Zeile und wiederholt fehlgeschlagene Sperrungen
+10. Von allen Geräten abmelden widerruft über das JWT und meldet Erfolg erst nach Bestätigung
+11. Altbestand der Matrix-Tokens wird nicht mehr verwendet und kontrolliert widerrufen
+12. Die Verwaltung zählt den Altbestand zuerst im Trockenlauf, widerruft erst nach Bestätigung und meldet widerrufene, fehlgeschlagene und verbliebene Zeilen
+13. Von allen abmelden widerruft serverseitig und beendet danach sofort die lokale Sitzung
 
 ### `knowledge-lifecycle`
 
@@ -1418,7 +1422,7 @@ Interne Notizen zu einer Norm und optional zu einer konkreten Normfassung, getre
 
 **Nachweise im Quellcode**
 
-- supabase/migrations/20261204000000_law_provision_notes.sql
+- supabase/migrations/20261204000400_law_provision_notes.sql
 - src/features/knowledge/laws/components/LawProvisionKnowledge.tsx
 - src/features/knowledge/laws/hooks.ts
 - src/features/knowledge/laws/types.ts
@@ -1459,7 +1463,7 @@ Superadmin-Auswertung der tatsächlichen Verwendung des zentralen Rechtsbestands
 
 **Nachweise im Quellcode**
 
-- supabase/migrations/20261204000000_law_provision_notes.sql
+- supabase/migrations/20261204000400_law_provision_notes.sql
 - src/features/knowledge/legal-admin/components/UsageTab.tsx
 - src/features/knowledge/legal-admin/api.ts
 - src/features/knowledge/legal-admin/hooks.ts

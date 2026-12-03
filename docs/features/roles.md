@@ -878,7 +878,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.review` — Wissensantwort prüfen und freigeben
 - `knowledge.management` — Wissensverwaltung
 
-### `superadmin` — 36 Funktionen
+### `superadmin` — 38 Funktionen
 
 - `decisions.notification-metrics` — Wirkung der Entscheidungs-Meldungen messen
 - `appointments.debrief` — Nachbereitung und Büro-Feedback
@@ -893,6 +893,8 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `admin.edge-function-security` — Edge-Function-Sicherheitsklassifikation
 - `admin.performance` — Performance- und Größen-Dashboard
 - `admin.tenants` — Mandantenverwaltung
+- `admin.tenant-topology` — Mandantentypen und Fraktionszuordnungen
+- `admin.fraktion-roles` — Mandantengebundene Fraktionsrollen
 - `admin.users-sessions` — Benutzer, MFA und Sitzungen
 - `admin.test-data` — Testdaten-Verwaltung
 - `admin.test-data-collaboration` — Testdaten für das Zusammenspiel Abgeordneter und Mitarbeiter
@@ -969,6 +971,22 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.legal-corpus` — Zentraler Bestand öffentlicher Rechtsvorschriften
 - `knowledge.legal-import` — Quellunabhängiger Import strukturierter Gesetzesfassungen
 
+### `fraktionsgeschaeftsfuehrer` — 1 Funktionen
+
+- `admin.fraktion-roles` — Mandantengebundene Fraktionsrollen
+
+### `parlamentarischer_berater` — 1 Funktionen
+
+- `admin.fraktion-roles` — Mandantengebundene Fraktionsrollen
+
+### `fraktionsverwaltung` — 1 Funktionen
+
+- `admin.fraktion-roles` — Mandantengebundene Fraktionsrollen
+
+### `fraktionsmitglied` — 1 Funktionen
+
+- `admin.fraktion-roles` — Mandantengebundene Fraktionsrollen
+
 ## Rollen je Funktion
 
 | Funktion | Rollen |
@@ -983,6 +1001,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `admin.feature-catalog` | `superadmin` |
 | `admin.feature-flags` | `admin`, `superadmin` |
 | `admin.field-permissions` | `admin`, `bueroleitung` |
+| `admin.fraktion-roles` | `superadmin`, `fraktionsgeschaeftsfuehrer`, `parlamentarischer_berater`, `fraktionsverwaltung`, `fraktionsmitglied` |
 | `admin.gdpr` | `admin`, `superadmin` |
 | `admin.maintenance` | `system` |
 | `admin.onboarding-login` | `admin`, `bueroleitung`, `abgeordneter`, `mitarbeiter` |
@@ -993,6 +1012,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `admin.selftest-center` | `admin`, `bueroleitung`, `abgeordneter`, `mitarbeiter` |
 | `admin.system-pulse` | `admin`, `superadmin` |
 | `admin.templates-senders` | `admin`, `bueroleitung` |
+| `admin.tenant-topology` | `superadmin` |
 | `admin.tenants` | `superadmin`, `admin` |
 | `admin.test-data` | `admin`, `superadmin` |
 | `admin.test-data-collaboration` | `admin`, `superadmin` |

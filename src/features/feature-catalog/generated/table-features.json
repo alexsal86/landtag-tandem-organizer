@@ -11,6 +11,11 @@
       "area": "verwaltung"
     },
     {
+      "id": "admin.fraktion-roles",
+      "name": "Mandantengebundene Fraktionsrollen",
+      "area": "verwaltung"
+    },
+    {
       "id": "admin.permissions-explorer",
       "name": "Rechte-Explorer und Rechteerklärung",
       "area": "verwaltung"
@@ -2495,6 +2500,13 @@
       "id": "contacts.edit",
       "name": "Kontakt bearbeiten",
       "area": "kontakte"
+    }
+  ],
+  "fraktion_buero_links": [
+    {
+      "id": "admin.tenant-topology",
+      "name": "Mandantentypen und Fraktionszuordnungen",
+      "area": "verwaltung"
     }
   ],
   "funding_participants": [
@@ -5337,6 +5349,11 @@
       "area": "verwaltung"
     },
     {
+      "id": "admin.tenant-topology",
+      "name": "Mandantentypen und Fraktionszuordnungen",
+      "area": "verwaltung"
+    },
+    {
       "id": "admin.tenants",
       "name": "Mandantenverwaltung",
       "area": "verwaltung"
@@ -5614,6 +5631,11 @@
     }
   ],
   "user_tenant_memberships": [
+    {
+      "id": "admin.fraktion-roles",
+      "name": "Mandantengebundene Fraktionsrollen",
+      "area": "verwaltung"
+    },
     {
       "id": "admin.roles",
       "name": "Benutzerrollen verwalten",

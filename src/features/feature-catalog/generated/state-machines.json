@@ -5,7 +5,7 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/legacy/migrations",
-    "migrationCount": 1226,
+    "migrationCount": 1230,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
@@ -289,7 +289,8 @@
             "write:supabase/legacy/migrations/20261124220001_poll_result_and_followups.sql",
             "write:supabase/legacy/migrations/20261124230001_poll_winner_guests_and_list_result.sql",
             "write:supabase/legacy/migrations/20261124240002_poll_followup_queue_and_scope.sql",
-            "write:supabase/legacy/migrations/20261127230000_poll_winner_slot_guard.sql"
+            "write:supabase/legacy/migrations/20261127230000_poll_winner_slot_guard.sql",
+            "write:supabase/migrations/20261204000300_legacy_office_role_boundaries.sql"
           ]
         }
       ],
@@ -341,7 +342,8 @@
             "supabase/legacy/migrations/20261124220001_poll_result_and_followups.sql",
             "supabase/legacy/migrations/20261124230001_poll_winner_guests_and_list_result.sql",
             "supabase/legacy/migrations/20261124240002_poll_followup_queue_and_scope.sql",
-            "supabase/legacy/migrations/20261127230000_poll_winner_slot_guard.sql"
+            "supabase/legacy/migrations/20261127230000_poll_winner_slot_guard.sql",
+            "supabase/migrations/20261204000300_legacy_office_role_boundaries.sql"
           ],
           "guards": []
         }
@@ -575,6 +577,7 @@
           "value": "completed",
           "sources": [
             "write:supabase/legacy/migrations/20261109101304_dcd43720-f9f8-4d30-9637-1bc1b0853954.sql",
+            "write:supabase/migrations/20261204000300_legacy_office_role_boundaries.sql",
             "guard:supabase/legacy/migrations/20261108113437_6ceab425-38b4-4d82-a042-446e77bbbd90.sql"
           ]
         },
@@ -645,7 +648,8 @@
           "kind": "write",
           "param": null,
           "sources": [
-            "supabase/legacy/migrations/20261109101304_dcd43720-f9f8-4d30-9637-1bc1b0853954.sql"
+            "supabase/legacy/migrations/20261109101304_dcd43720-f9f8-4d30-9637-1bc1b0853954.sql",
+            "supabase/migrations/20261204000300_legacy_office_role_boundaries.sql"
           ],
           "guards": []
         },
@@ -828,6 +832,7 @@
             "insert:supabase/migrations/20261201200000_leave_calendar_entry.sql",
             "insert:supabase/migrations/20261201210000_leave_workday_tenant.sql",
             "insert:supabase/migrations/20261201220000_leave_appointment_description.sql",
+            "insert:supabase/migrations/20261204000300_legacy_office_role_boundaries.sql",
             "write:supabase/legacy/migrations/20261125113000_appointment_dashboard_focus.sql"
           ]
         },
@@ -865,7 +870,8 @@
             "supabase/legacy/migrations/20261127230000_poll_winner_slot_guard.sql",
             "supabase/migrations/20261201200000_leave_calendar_entry.sql",
             "supabase/migrations/20261201210000_leave_workday_tenant.sql",
-            "supabase/migrations/20261201220000_leave_appointment_description.sql"
+            "supabase/migrations/20261201220000_leave_appointment_description.sql",
+            "supabase/migrations/20261204000300_legacy_office_role_boundaries.sql"
           ],
           "guards": []
         },
@@ -7515,6 +7521,7 @@
             "write:supabase/legacy/migrations/20261121230000_office_feedback_followup.sql",
             "write:supabase/legacy/migrations/20261122121517_29ae2f40-a68d-451b-988f-9d4e3d79b8a0.sql",
             "write:supabase/legacy/migrations/20261125110500_repair_office_feedback_reminder_source.sql",
+            "write:supabase/migrations/20261204000300_legacy_office_role_boundaries.sql",
             "guard:supabase/legacy/migrations/20261106180000_link_case_steps_to_tasks.sql",
             "guard:supabase/legacy/migrations/20261107150000_workflow_consistency.sql",
             "guard:supabase/legacy/migrations/20261109233505_20da467a-e374-40c6-9766-b08231ba5bc3.sql",
@@ -7582,6 +7589,7 @@
             "insert:supabase/migrations/20261202060000_decision_follow_ups.sql",
             "insert:supabase/migrations/20261202070000_decision_typed_references.sql",
             "insert:supabase/migrations/20261202240000_social_change_request_notification_type_ensure.sql",
+            "insert:supabase/migrations/20261204000300_legacy_office_role_boundaries.sql",
             "write:supabase/legacy/migrations/20261109100000_connect_appointment_preparation_workflow.sql",
             "write:supabase/legacy/migrations/20261124200000_editorial_approval_workflow.sql",
             "write:supabase/legacy/migrations/20261124280000_social_approval_reopen_notifications.sql",
@@ -7643,7 +7651,8 @@
             "supabase/legacy/migrations/20261113203000_employee_hr_gdpr_acknowledgement.sql",
             "supabase/legacy/migrations/20261121230000_office_feedback_followup.sql",
             "supabase/legacy/migrations/20261122121517_29ae2f40-a68d-451b-988f-9d4e3d79b8a0.sql",
-            "supabase/legacy/migrations/20261125110500_repair_office_feedback_reminder_source.sql"
+            "supabase/legacy/migrations/20261125110500_repair_office_feedback_reminder_source.sql",
+            "supabase/migrations/20261204000300_legacy_office_role_boundaries.sql"
           ],
           "guards": [
             "case_step_reverse",
@@ -7704,7 +7713,8 @@
             "supabase/migrations/20261201190000_leave_handover_and_return.sql",
             "supabase/migrations/20261202060000_decision_follow_ups.sql",
             "supabase/migrations/20261202070000_decision_typed_references.sql",
-            "supabase/migrations/20261202240000_social_change_request_notification_type_ensure.sql"
+            "supabase/migrations/20261202240000_social_change_request_notification_type_ensure.sql",
+            "supabase/migrations/20261204000300_legacy_office_role_boundaries.sql"
           ],
           "guards": [
             "case_step_reverse"

@@ -2,8 +2,8 @@
   "schemaVersion": 2,
   "source": "src/integrations/supabase/types.ts",
   "counts": {
-    "total": 393,
-    "scenario": 137,
+    "total": 394,
+    "scenario": 138,
     "deferred": 114,
     "excluded": 142,
     "missing": 0,
@@ -363,11 +363,14 @@
       "id": "access-boundaries",
       "title": "Zugriffsschutz (Bürogrenzen und Entscheiderrolle)",
       "touches": [
-        "appointment_requests"
+        "appointment_requests",
+        "fraktion_buero_links"
       ],
       "features": [
         "appointment-requests",
-        "permissions"
+        "permissions",
+        "admin.tenant-topology",
+        "admin.fraktion-roles"
       ],
       "writes": [],
       "registered": true
@@ -4417,6 +4420,14 @@
         "kind": "deferred",
         "expiresOn": "2027-06-30"
       }
+    },
+    {
+      "table": "fraktion_buero_links",
+      "status": "scenario",
+      "scenarios": [
+        "access-boundaries"
+      ],
+      "exception": null
     },
     {
       "table": "funding_participants",

@@ -219,7 +219,7 @@ export default function Administration(): React.JSX.Element | null {
         case "general": return <GeneralSettings />;
         case "roles":
           if (!isSuperAdmin) return null;
-          return <UserRolesManager />;
+          return currentTenant?.tenant_type === "buero" ? <UserRolesManager /> : null;
         case "tenants": return <SuperadminTenantManagement />;
         case "auditlogs": return <AuditLogViewer />;
         case "permissions": return <PermissionsManager />;
@@ -429,7 +429,7 @@ export default function Administration(): React.JSX.Element | null {
               </CardContent>
             </Card>
           );
-        case "roles": return <UserRolesManager />;
+        case "roles": return currentTenant?.tenant_type === "buero" ? <UserRolesManager /> : null;
         case "associations": return <PartyAssociationsAdmin />;
         case "districts":
           return (

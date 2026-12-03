@@ -33,7 +33,9 @@ jobs:
           persist-credentials: false
 
       - name: Check migration history
-        run: node scripts/check-migration-history.mjs
+        run: |
+          node scripts/check-migration-history.mjs
+          node --test scripts/__tests__/prepare-supabase-deploy.test.mjs
 
       - name: Prepare deployment migrations
         run: |
@@ -60,7 +62,8 @@ jobs:
           history_file="$SUPABASE_DEPLOY_DIR/history.txt"
           supabase --workdir "$SUPABASE_DEPLOY_DIR" migration list --linked | tee "$history_file"
           node scripts/prepare-supabase-deploy.mjs validate "$SUPABASE_DEPLOY_DIR" "$history_file" "$SUPABASE_NEW_DATABASE"
-          supabase --workdir "$SUPABASE_DEPLOY_DIR" db push --linked --dry-run
+          mapfile -t migration_flags < "$SUPABASE_DEPLOY_DIR/db-push-flags"
+          supabase --workdir "$SUPABASE_DEPLOY_DIR" db push --linked "${migration_flags[@]}" --dry-run
         env:
           SUPABASE_NEW_DATABASE: ${{ inputs.new_database && 'true' || 'false' }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
@@ -68,7 +71,9 @@ jobs:
 
       - name: Apply migrations
         if: github.event_name == 'push' || inputs.apply_migrations
-        run: supabase --workdir "$SUPABASE_DEPLOY_DIR" db push --linked
+        run: |
+          mapfile -t migration_flags < "$SUPABASE_DEPLOY_DIR/db-push-flags"
+          supabase --workdir "$SUPABASE_DEPLOY_DIR" db push --linked "${migration_flags[@]}"
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}

@@ -2,6 +2,8 @@ import { copyFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path';
 
 const baseline = '20261130110000';
+// This RPC restoration was merged after newer versions had already been deployed.
+const allowedLateMigration = '20261203140000';
 const source = new URL('../supabase/', import.meta.url);
 const [mode, workdir, historyFile, newDatabase] = process.argv.slice(2);
 
@@ -43,6 +45,16 @@ if (mode === 'validate') {
     throw new Error('Baseline is missing from target history. Adopt it only after verifying the existing schema, or explicitly select a new empty database.');
   }
 
+  const latestRemote = [...remote].sort().at(-1);
+  const pendingBeforeRemote = latestRemote
+    ? (await readdir(migrations)).map(name => /^(\d{14})_.+\.sql$/.exec(name)?.[1])
+      .filter(version => version && version < latestRemote && !remote.has(version)).sort()
+    : [];
+  const unexpectedLate = pendingBeforeRemote.filter(version => version !== allowedLateMigration);
+  if (unexpectedLate.length) {
+    throw new Error(`Target history has unreviewed migration gaps: ${unexpectedLate.join(', ')}`);
+  }
+
   const historic = [...remote].filter(version => version < baseline);
   if (historic.length) {
     const expected = (await readFile(new URL('legacy/versions.txt', source), 'utf8')).trim().split(/\r?\n/);
@@ -56,5 +68,8 @@ if (mode === 'validate') {
         '-- Existing target history entry. Never used for a new database.\nSELECT 1;\n', { flag: 'wx' });
     }
   }
+  const includeAll = pendingBeforeRemote.includes(allowedLateMigration);
+  await writeFile(join(workdir, 'db-push-flags'), includeAll ? '--include-all\n' : '');
+  if (includeAll) console.log(`Including reviewed late migration ${allowedLateMigration}.`);
   console.log(`Validated target migration history (${remote.size} existing versions).`);
 }

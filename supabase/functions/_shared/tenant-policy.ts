@@ -4,10 +4,10 @@ export interface MembershipScope {
 }
 
 /** Never choose an arbitrary office for a person with multiple memberships. */
-export function resolveTenantMembership(
-  memberships: MembershipScope[],
+export function resolveTenantMembership<T extends MembershipScope>(
+  memberships: T[],
   requestedTenantId?: string | null,
-): MembershipScope | null {
+): T | null {
   if (requestedTenantId) return memberships.find(m => m.tenant_id === requestedTenantId) ?? null;
   return memberships.length === 1 ? memberships[0] : null;
 }

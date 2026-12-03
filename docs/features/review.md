@@ -294,7 +294,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `platform.notification-delivery-legacy-policy` — Frühere fachübergreifende Zustellrichtlinie (ersetzt) (entfernt)
 - `cases.legacy-routes` — Legacy-Vorgangsrouten (veraltet)
 
-## Funktionen mit Einschränkungen oder offenen Punkten (170)
+## Funktionen mit Einschränkungen oder offenen Punkten (171)
 
 ### `mywork.dashboard`
 
@@ -1015,6 +1015,11 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Logo und Kalender stehen in der Mandantenzeile nicht als Kennzahl bereit und werden dort nicht bewertet.
 - Die Matrix-Sperrung beim Ausscheiden (manage-tenant-user → `_shared/matrixRevocation.ts`) ist als Regel im Selbsttest und Unit-Test geprüft, nicht gegen einen echten Homeserver. Schlägt die Abmeldung fehl, bleibt die Zugangszeile liegen und nur Audit-Protokoll und Antwort zeigen es; wiederholt wird sie erst beim nächsten Entfernen.
 - Der Widerruf des Matrix-Altbestands läuft nur auf ausdrückliche Admin-Anforderung (Standard: Trockenlauf) und ist weder zeitgesteuert noch wiederholend; ein bereits kopierter Token bleibt bis zur Abmeldung am Homeserver gültig. Der Oberflächenablauf ist als Regel geprüft (legacyMatrixRevocation.test.ts, Selbsttest-Schritt legacy-matrix-revocation-flow), nicht im Browser gegen einen echten Homeserver; Fehlschläge bleiben für einen erneuten Lauf liegen, ein automatischer Wiederholungsversuch fehlt.
+
+### `admin.tenant-topology`
+
+- Zuordnungen werden über die Datenbankschnittstelle verwaltet. Deaktivierung suspendiert die Wirksamkeit, begonnene Perioden bleiben historisch erhalten.
+- Fraktionsrollen und fachlicher Datenaustausch sind separate Ausbaustufen.
 
 ### `admin.users-sessions`
 

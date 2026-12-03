@@ -1,3 +1,4 @@
+import { useTenant } from "@/hooks/useTenant";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -17,6 +18,8 @@ const EMPTY_COUNTS: TabCounts = {
 
 export const useMyWorkShellData = () => {
   const { user } = useAuth();
+  const { currentTenant } = useTenant();
+  const tenantId = currentTenant?.id;
   const loadCountsRequestRef = useRef(0);
   const shouldIncludeTeamCountRef = useRef(false);
   const [feedbackFeedCoreRolesOnly, setFeedbackFeedCoreRolesOnly] = useState(false);
@@ -26,7 +29,7 @@ export const useMyWorkShellData = () => {
   const [realtimeStatus, setRealtimeStatus] = useState<"connecting" | "connected" | "degraded">("connecting");
 
   const loadCounts = useCallback(async (includeTeamCount = false) => {
-    if (!user) return;
+    if (!user || !tenantId) return;
 
     const requestId = ++loadCountsRequestRef.current;
     setIsCountsLoading(true);
@@ -35,6 +38,7 @@ export const useMyWorkShellData = () => {
     try {
       const { data, error } = await supabase.rpc("get_my_work_counts", {
         p_user_id: user.id,
+        p_tenant_id: tenantId,
         p_include_team: includeTeamCount,
       });
 
@@ -62,7 +66,7 @@ export const useMyWorkShellData = () => {
         setIsCountsLoading(false);
       }
     }
-  }, [user]);
+  }, [tenantId, user]);
 
   const { role, ...roleFlags } = useResolvedUserRole();
 

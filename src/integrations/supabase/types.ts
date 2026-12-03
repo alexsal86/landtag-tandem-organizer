@@ -10114,6 +10114,49 @@ export type Database = {
           },
         ]
       }
+      fraktion_buero_links: {
+        Row: {
+          buero_tenant_id: string
+          created_at: string
+          fraktion_tenant_id: string
+          id: string
+          valid_from: string
+          valid_until: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          buero_tenant_id: string
+          created_at?: string
+          fraktion_tenant_id: string
+          id?: string
+          valid_from?: string
+          valid_until?: string | null
+        }
+        Update: {
+          buero_tenant_id?: string
+          created_at?: string
+          fraktion_tenant_id?: string
+          id?: string
+          valid_from?: string
+          valid_until?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fraktion_buero_links_buero_tenant_id_fkey"
+            columns: ["buero_tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fraktion_buero_links_fraktion_tenant_id_fkey"
+            columns: ["fraktion_tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       funding_participants: {
         Row: {
           allocated_amount: number | null
@@ -20076,6 +20119,7 @@ export type Database = {
           is_template: boolean
           name: string
           settings: Json | null
+          tenant_type: Database["public"]["Enums"]["tenant_type"]
           updated_at: string
         }
         ComputedFields: never
@@ -20088,6 +20132,7 @@ export type Database = {
           is_template?: boolean
           name: string
           settings?: Json | null
+          tenant_type?: Database["public"]["Enums"]["tenant_type"]
           updated_at?: string
         }
         Update: {
@@ -20099,6 +20144,7 @@ export type Database = {
           is_template?: boolean
           name?: string
           settings?: Json | null
+          tenant_type?: Database["public"]["Enums"]["tenant_type"]
           updated_at?: string
         }
         Relationships: []
@@ -21410,6 +21456,33 @@ export type Database = {
           },
         ]
       }
+      fraktion_buero_aktive_links: {
+        Row: {
+          buero_tenant_id: string | null
+          created_at: string | null
+          fraktion_tenant_id: string | null
+          id: string | null
+          valid_from: string | null
+          valid_until: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "fraktion_buero_links_buero_tenant_id_fkey"
+            columns: ["buero_tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fraktion_buero_links_fraktion_tenant_id_fkey"
+            columns: ["fraktion_tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       knowledge_question_cards: {
         Row: {
           answer_content: Json | null
@@ -21702,6 +21775,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      active_tenant_role_internal: { Args: { _tenant_id: string; _user_id: string }; Returns: string | null }
       add_decision_participants:
         | { Args: { _decision_id: string; _user_ids: string[] }; Returns: Json }
         | {
@@ -23274,6 +23348,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      fraktion_action_roles: { Args: { _action: string }; Returns: Database["public"]["Enums"]["app_role"][] }
       generate_current_year_stats: {
         Args: { p_tenant_id: string }
         Returns: Json
@@ -23410,6 +23485,10 @@ export type Database = {
       }
       get_contact_counts: { Args: { p_tenant_id: string }; Returns: Json }
       get_daily_hours: { Args: { _user_id: string }; Returns: number }
+      get_current_tenant_role: {
+        Args: { _tenant_id: string }
+        Returns: string | null
+      }
       get_dashboard_data: {
         Args: { p_tenant_id: string; p_user_id: string }
         Returns: Json
@@ -23573,10 +23652,9 @@ export type Database = {
           user_id: string
         }[]
       }
-      get_my_work_counts: {
-        Args: { p_include_team?: boolean; p_user_id: string }
-        Returns: Json
-      }
+      get_my_work_counts:
+        | { Args: { p_include_team?: boolean; p_user_id: string }; Returns: Json }
+        | { Args: { p_include_team?: boolean; p_tenant_id: string; p_user_id: string }; Returns: Json }
       get_my_work_decisions:
         | { Args: { p_user_id: string }; Returns: Json }
         | { Args: { p_tenant_id: string; p_user_id: string }; Returns: Json }
@@ -26219,6 +26297,10 @@ export type Database = {
         }
         Returns: string
       }
+      set_fraktion_membership: {
+        Args: { _active?: boolean; _role: string; _tenant_id: string; _user_id: string }
+        Returns: undefined
+      }
       set_notification_privacy_mode: {
         Args: { _mode: string }
         Returns: string
@@ -26450,7 +26532,15 @@ export type Database = {
       }
     }
     Enums: {
-      app_role: "abgeordneter" | "bueroleitung" | "mitarbeiter" | "praktikant"
+      app_role:
+        | "abgeordneter"
+        | "bueroleitung"
+        | "mitarbeiter"
+        | "praktikant"
+        | "fraktionsgeschaeftsfuehrer"
+        | "parlamentarischer_berater"
+        | "fraktionsverwaltung"
+        | "fraktionsmitglied"
       case_item_escalation_status: "pending" | "accepted" | "rejected"
       case_item_interaction_visibility:
         | "internal"
@@ -26489,6 +26579,7 @@ export type Database = {
         | "other"
         | "medical"
         | "overtime_reduction"
+      tenant_type: "buero" | "fraktion"
       user_status_type:
         | "online"
         | "meeting"
@@ -26623,7 +26714,16 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["abgeordneter", "bueroleitung", "mitarbeiter", "praktikant"],
+      app_role: [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter",
+        "praktikant",
+        "fraktionsgeschaeftsfuehrer",
+        "parlamentarischer_berater",
+        "fraktionsverwaltung",
+        "fraktionsmitglied",
+      ],
       case_item_escalation_status: ["pending", "accepted", "rejected"],
       case_item_interaction_visibility: [
         "internal",
@@ -26668,6 +26768,7 @@ export const Constants = {
         "medical",
         "overtime_reduction",
       ],
+      tenant_type: ["buero", "fraktion"],
       user_status_type: [
         "online",
         "meeting",

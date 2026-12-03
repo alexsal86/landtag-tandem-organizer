@@ -19,13 +19,12 @@ export function useAdministrationAccess(userId: string | undefined, tenantId: st
         const [platform, membership] = await Promise.all([
           supabase.rpc("is_superadmin", { _user_id: userId }),
           tenantId
-            ? supabase.from("user_tenant_memberships").select("role")
-                .eq("user_id", userId).eq("tenant_id", tenantId).eq("is_active", true).maybeSingle()
+            ? supabase.rpc("get_current_tenant_role", { _tenant_id: tenantId })
             : Promise.resolve({ data: null, error: null }),
         ]);
         if (platform.error) throw platform.error;
         if (membership.error) throw membership.error;
-        if (!cancelled) setAccess({ key: accessKey, ...getAdministrationAccess(membership.data?.role ?? null, platform.data === true), error: false });
+        if (!cancelled) setAccess({ key: accessKey, ...getAdministrationAccess(membership.data ?? null, platform.data === true), error: false });
       } catch (error) {
         debugConsole.error("Error checking administration access:", error);
         if (!cancelled) setAccess({ key: accessKey, isAdmin: false, isSuperAdmin: false, error: true });

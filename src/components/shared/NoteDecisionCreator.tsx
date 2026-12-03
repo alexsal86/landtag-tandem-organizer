@@ -165,8 +165,10 @@ export function NoteDecisionCreator({
       
       // Fallback: Auto-select Abgeordneter
       const { data: abgeordneterRoles } = await supabase
-        .from("user_roles")
+        .from("user_tenant_memberships")
         .select("user_id")
+        .eq("tenant_id", currentTenant.id)
+        .eq("is_active", true)
         .eq("role", "abgeordneter")
         .in("user_id", userIds);
 

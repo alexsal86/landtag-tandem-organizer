@@ -1,3 +1,5 @@
+import type { Tables } from "@/integrations/supabase/types";
+import { FRAKTION_ROLES, isOfficeRole, officeRoleFlags } from "../../../../supabase/functions/_shared/tenant-roles";
 import { supabase } from "@/integrations/supabase/client";
 import { canDecide } from "@/features/appointment-requests/logic";
 import { scopeTenantUrl } from "@/integrations/supabase/tenantScopeFetch";
@@ -14,10 +16,76 @@ import type { TestScenario } from "../types";
 export const accessBoundariesScenario: TestScenario = {
   id: "access-boundaries", title: "Zugriffsschutz (Bürogrenzen und Entscheiderrolle)",
   description: "Prüft Schreibsperren mit der aktuellen Anmeldung und die Entscheidung einer Terminanfrage gemäß der tatsächlichen Rolle.",
-  features: ["appointment-requests", "permissions"], touches: ["appointment_requests"],
-  checks: ["Fachdatenabfragen werden zentral auf das aktive Büro begrenzt", "Schreibversuch mit fremder Büro-ID scheitert am Client-Schutz oder an RLS", "Unberechtigte Rolle darf nicht entscheiden", "Berechtigte Rolle darf ablehnen", "Matrix-Zugangstoken ist nur für die eigene user_id lesbar", "Gelesene Matrix-Zugangsdaten liegen nur in Büros mit aktiver Mitgliedschaft", "Ausscheiden meldet den Matrix-Zugang am Homeserver ab, entfernt erst danach die Zeile und wiederholt fehlgeschlagene Sperrungen", "Von allen Geräten abmelden widerruft über das JWT und meldet Erfolg erst nach Bestätigung",         "Altbestand der Matrix-Tokens wird nicht mehr verwendet und kontrolliert widerrufen",         "Die Verwaltung zählt den Altbestand zuerst im Trockenlauf, widerruft erst nach Bestätigung und meldet widerrufene, fehlgeschlagene und verbliebene Zeilen", "Von allen abmelden widerruft serverseitig und beendet danach sofort die lokale Sitzung"],
+  features: ["appointment-requests", "permissions", "admin.tenant-topology", "admin.fraktion-roles"], touches: ["appointment_requests", "fraktion_buero_links"],
+  checks: ["Fraktionsaktionen sind im Büro und bei unbekannter Regel gesperrt", "Fraktionszuordnungen sind typgerecht, zeitlich eindeutig und der Plattformverwaltung vorbehalten", "Fachdatenabfragen werden zentral auf das aktive Büro begrenzt", "Schreibversuch mit fremder Büro-ID scheitert am Client-Schutz oder an RLS", "Unberechtigte Rolle darf nicht entscheiden", "Berechtigte Rolle darf ablehnen", "Matrix-Zugangstoken ist nur für die eigene user_id lesbar", "Gelesene Matrix-Zugangsdaten liegen nur in Büros mit aktiver Mitgliedschaft", "Ausscheiden meldet den Matrix-Zugang am Homeserver ab, entfernt erst danach die Zeile und wiederholt fehlgeschlagene Sperrungen", "Von allen Geräten abmelden widerruft über das JWT und meldet Erfolg erst nach Bestätigung",         "Altbestand der Matrix-Tokens wird nicht mehr verwendet und kontrolliert widerrufen",         "Die Verwaltung zählt den Altbestand zuerst im Trockenlauf, widerruft erst nach Bestätigung und meldet widerrufene, fehlgeschlagene und verbliebene Zeilen", "Von allen abmelden widerruft serverseitig und beendet danach sofort die lokale Sitzung"],
   limitations: ["Getestet wird die aktuelle Rolle. Für die vollständige Rollenmatrix mit beiden Testkonten ausführen.", "Lesetrennung zweier existierender Büros erfordert eine separate Testumgebung mit zwei Konten."],
   steps: [
+    {
+      id: "fraktion-role-separation", label: "Fraktionsrollen geben keine Büroflags und keine Rechte in fremden Mandanten", kind: "workflow",
+      run: async (ctx) => {
+        const [own, unknown, officeGate] = await Promise.all([
+          supabase.rpc("get_current_tenant_role", { _tenant_id: ctx.tenantId }),
+          supabase.rpc("is_tenant_action_allowed", {
+            _user_id: ctx.userId, _tenant_id: ctx.tenantId, _action: "fraktion.undefined",
+          }),
+          supabase.rpc("is_tenant_action_allowed", {
+            _user_id: ctx.userId, _tenant_id: ctx.tenantId, _action: "fraktion.members.manage",
+          }),
+        ]);
+        if (own.error || unknown.error || officeGate.error) {
+          return { ok: false, message: describeError(own.error ?? unknown.error ?? officeGate.error) };
+        }
+        const checks = {
+          officeRole: isOfficeRole(own.data),
+          unknownDenied: unknown.data === false,
+          factionActionDeniedInOffice: officeGate.data === false,
+          noOfficeFallback: FRAKTION_ROLES.every(({ value }) => !isOfficeRole(value))
+            && Object.values(officeRoleFlags(null)).every(value => value === false),
+        };
+        return { ok: Object.values(checks).every(Boolean), message: "Fraktionsrollen und Büroflags bleiben getrennt.", details: checks };
+      },
+    },
+    {
+      id: "fraktion-tenant-topology", label: "Fraktionszuordnungen sind gültig und bleiben in der Plattformverwaltung", kind: "workflow",
+      run: async (ctx) => {
+        const [platform, tenants, links, activeLinks] = await Promise.all([
+          supabase.rpc("is_superadmin", { _user_id: ctx.userId }),
+          supabase.from("tenants").select("id, tenant_type, is_active, is_template"),
+          supabase.from("fraktion_buero_links").select("id, fraktion_tenant_id, buero_tenant_id"),
+          supabase.from("fraktion_buero_aktive_links").select("id, fraktion_tenant_id, buero_tenant_id"),
+        ]);
+        for (const result of [platform, tenants, links, activeLinks]) {
+          if (result.error) return { ok: false, message: describeError(result.error) };
+        }
+        const visibleTenants = (tenants.data ?? []) as Array<Pick<Tables<"tenants">,
+          "id" | "tenant_type" | "is_active" | "is_template">>;
+        const byId = new Map(visibleTenants.map(tenant => [tenant.id, tenant]));
+        const stored = links.data ?? [];
+        const active = activeLinks.data ?? [];
+        const storedIds = new Set(stored.map(link => link.id));
+        const checks = {
+          validTypes: visibleTenants.every(tenant => tenant.tenant_type === "buero" || tenant.tenant_type === "fraktion"),
+          singleFraktion: visibleTenants.filter(tenant => tenant.tenant_type === "fraktion").length <= 1,
+          platformOnly: platform.data === true || (stored.length === 0 && active.length === 0),
+          validEndpoints: stored.every(link => byId.get(link.fraktion_tenant_id)?.tenant_type === "fraktion"
+            && byId.get(link.buero_tenant_id)?.tenant_type === "buero"),
+          activeEndpoints: active.every(link => {
+            const fraktion = byId.get(link.fraktion_tenant_id ?? "");
+            const office = byId.get(link.buero_tenant_id ?? "");
+            return link.id !== null && storedIds.has(link.id) && fraktion?.is_active === true
+              && office?.is_active === true && !office.is_template;
+          }),
+          oneActiveLinkPerOffice: new Set(active.map(link => link.buero_tenant_id)).size === active.length,
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return {
+          ok,
+          message: ok ? "Sichtbare Mandantentypen und Zuordnungen sind konsistent."
+            : "Mandantentypen oder sichtbare Zuordnungen verletzen die Plattformgrenze.",
+          details: checks,
+        };
+      },
+    },
     {
       id: "edge-tenant-role-boundary", label: "Erhöhte Rechte gelten nur im ausgewählten Büro", kind: "logic",
       run: async () => {

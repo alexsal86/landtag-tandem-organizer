@@ -1,3 +1,4 @@
+import { FraktionWorkspace } from "@/features/fraktion/FraktionWorkspace";
 import React, { useState, useEffect, Suspense } from "react";
 import { lazyWithRetry } from "@/lib/lazyWithRetry";
 import { useNavigate, useLocation, useParams } from "react-router-dom";
@@ -155,6 +156,12 @@ const Index = (): React.JSX.Element => {
   }
 
   /** Wraps a section component with its own ErrorBoundary for isolated crash recovery */
+  if (currentTenant?.tenant_type === "fraktion") {
+    return activeSection === "administration"
+      ? <React.Suspense fallback={<Loader2 className="animate-spin" />}><Administration /></React.Suspense>
+      : <FraktionWorkspace key={currentTenant.id} />;
+  }
+
   const withSectionBoundary = (label: string, node: React.ReactNode): React.JSX.Element => (
     <ErrorBoundary fallbackMessage={`Der Bereich „${label}" konnte nicht geladen werden. Bitte laden Sie die Seite neu.`}>
       {node}

@@ -42,39 +42,13 @@ serve(withSafeHandler("create-demo-users", async (req) => {
       )
     }
 
-    // Check if user has admin role
-    const { data: userRoles, error: roleError } = await supabaseAdmin
-      .from('user_roles')
-      .select('role')
-      .eq('user_id', user.id)
-
-    if (roleError) {
-      console.error('Role check error:', roleError)
-      return new Response(
-        JSON.stringify({ error: 'Error checking user permissions' }),
-        {
-          status: 500,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-        }
-      )
-    }
-
-    const hasAdminRole = userRoles?.some(r => r.role === 'abgeordneter')
-    if (!hasAdminRole) {
-      return new Response(
-        JSON.stringify({ error: 'Insufficient permissions' }),
-        {
-          status: 403,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-        }
-      )
-    }
-
     // Get Erwin's tenant ID
     const { data: tenantData, error: tenantError } = await supabaseAdmin
       .from('tenants')
       .select('id')
       .eq('name', 'Büro Erwin')
+      .eq('tenant_type', 'buero')
+      .eq('is_active', true)
       .single()
 
     if (tenantError || !tenantData) {
@@ -89,6 +63,14 @@ serve(withSafeHandler("create-demo-users", async (req) => {
     }
 
     const tenantId = tenantData.id
+    const { data: allowed, error: accessError } = await supabaseAdmin.rpc('has_active_tenant_role', {
+      _tenant_id: tenantId, _user_id: user.id, _roles: ['abgeordneter'],
+    })
+    if (accessError || allowed !== true) {
+      return new Response(JSON.stringify({ error: 'Insufficient permissions' }), {
+        status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
 
     // Demo users to create
     const demoUsers = [

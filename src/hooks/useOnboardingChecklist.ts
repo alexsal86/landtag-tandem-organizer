@@ -224,7 +224,7 @@ export function useOnboardingChecklist(): OnboardingChecklist {
       supabase.from("contacts").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).limit(1),
       supabase.from("appointments").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).limit(1),
       supabase.from("letters").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).limit(1),
-      supabase.from("user_roles").select("id", { count: "exact", head: true }).limit(2),
+      supabase.from("user_tenant_memberships").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).eq("is_active", true).limit(2),
     ]);
 
     if (profileRes.data?.display_name) set("profile.complete", true);
