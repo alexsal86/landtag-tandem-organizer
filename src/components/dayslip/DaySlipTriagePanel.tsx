@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { Clock3, ExternalLink, FolderArchive, ListTodo, NotebookPen, Scale } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -6,6 +7,7 @@ import { DaySlipTaskFields } from "./DaySlipTaskFields";
 import { CLOSE_SECTION_LABELS, type DaySlipCloseOverview, type DaySlipCloseSection } from "./daySlipCloseOverview";
 import { formatDate, formatTimeStamp, type DaySlipLineEntry, type DaySlipSource, type ResolveTarget, type ResolvedItem, type TaskOptions } from "./dayslipTypes";
 import type { SnoozePreset } from "./daySlipNavigation";
+import { shortcutPreview } from "./daySlipShortcutPreview";
 
 const SECTIONS: DaySlipCloseSection[] = ["deadlines", "promises", "tasks", "unassigned"];
 const EARLIER_PREVIEW = 6;
@@ -19,6 +21,7 @@ type DaySlipTriagePanelProps = {
   unresolvedCount: number;
   isProcessing: boolean;
   snoozeOptions: SnoozePreset[];
+  todayKey: string;
   userId: string;
   users: { id: string; display_name: string }[];
   acknowledged: boolean;
@@ -41,6 +44,7 @@ export function DaySlipTriagePanel({
   unresolvedCount,
   isProcessing,
   snoozeOptions,
+  todayKey,
   userId,
   users,
   acknowledged,
@@ -52,6 +56,20 @@ export function DaySlipTriagePanel({
   onOpenSource,
 }: DaySlipTriagePanelProps) {
   const earlierCount = overview.earlierOpen.length + overview.earlierFollowUps.length;
+  // Nur die offenen Gruppen wirken beim Abschluss; Wiedervorlagen und Entschiedenes nicht.
+  const previews = useMemo(() => {
+    const people = users.map(person => ({ id: person.id, name: person.display_name }));
+    const map = new Map<string, NonNullable<ReturnType<typeof shortcutPreview>>>();
+    for (const section of SECTIONS) {
+      for (const line of overview[section]) {
+        // Nur offene Zeilen wirken beim Abschluss; bereits Zugewiesenes bleibt unberührt.
+        if (resolvedByLineId.has(line.id)) continue;
+        const preview = shortcutPreview(line.text, { todayKey, users: people });
+        if (preview) map.set(line.id, preview);
+      }
+    }
+    return map;
+  }, [overview, resolvedByLineId, todayKey, users]);
 
   const renderLine = (entry: DaySlipLineEntry & { assignee?: string; due?: string }) => {
     const { id, text } = entry;
@@ -63,10 +81,20 @@ export function DaySlipTriagePanel({
     const resolution = resolvedItems.find(item => item.lineId === id);
     const snoozeItem = resolution?.target === "snoozed" ? resolution : undefined;
     const source = sources?.[id];
+    const preview = previews.get(id);
     return (
       <div key={id} className={cn("flex items-center justify-between gap-2 rounded-md border border-border/60 px-2 py-1.5 text-sm", isHighPriority && "bg-priority-high/10 border-priority-high/40", isPriority && "bg-palette-amber/10 border-palette-amber/40")}>
         <div className="flex flex-1 flex-col">
-          <span className="line-clamp-1">{text}</span>
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="line-clamp-1">{text}</span>
+            {preview && (
+              <span
+                className="shrink-0 rounded border border-primary/30 bg-primary/5 px-1 py-0.5 text-[10px] text-primary"
+                title={preview.hint}
+                aria-label={preview.hint}
+              >→ {preview.label}</span>
+            )}
+          </span>
           {entry.assignee && <span className="text-[10px] text-muted-foreground">Zusage an {entry.assignee}{entry.due ? ` · Fällig ${entry.due}` : ""}</span>}
           {entry.due && !entry.assignee && <span className="text-[10px] text-muted-foreground">Fällig {entry.due}</span>}
           <span className="text-[10px] text-muted-foreground">
@@ -78,6 +106,7 @@ export function DaySlipTriagePanel({
           <span className="text-[10px] text-muted-foreground">
             Erfasst {formatTimeStamp(stamp?.addedAt)} · Abgehakt {formatTimeStamp(stamp?.checkedAt)}
             {snoozeItem?.snoozeUntil && <> · Snooze bis {snoozeItem.snoozeUntil}</>}
+            {snoozeItem?.snoozeNote && <> · Grund: {snoozeItem.snoozeNote}</>}
           </span>
         </div>
         <fieldset disabled={isProcessing || !!resolution?.persisted} className="flex items-center gap-1 flex-shrink-0 disabled:opacity-60">
@@ -132,6 +161,7 @@ export function DaySlipTriagePanel({
             {overview.followUps.length > 0 ? ` · ${overview.followUps.length} Wiedervorlagen` : ""}
           </p>
         )}
+        {previews.size > 0 && <p className="mt-1 text-[10px] text-muted-foreground">Kürzel wirken beim Abschluss: → nennt den Ziel-Tag oder den Termin.</p>}
       </div>
 
       <DaySlipPages>
@@ -167,7 +197,7 @@ export function DaySlipTriagePanel({
               <ul className="space-y-1">
                 {[...overview.earlierFollowUps, ...overview.earlierOpen].slice(0, EARLIER_PREVIEW).map(item => (
                   <li key={`${item.dayKey}:${item.id}`} className="flex items-start justify-between gap-2">
-                    <span className="min-w-0 break-words">{item.text}</span>
+                    <span className="min-w-0 break-words">{item.text}{item.note ? <span className="block text-[10px] opacity-80">Grund: {item.note}</span> : null}</span>
                     <span className="shrink-0 text-[10px] opacity-80">{formatDate(item.dayKey).replace(/^\w+, /, "")}{item.snoozeUntil ? ` · fällig ${item.snoozeUntil}` : ""}</span>
                   </li>
                 ))}

@@ -47,6 +47,8 @@ export interface CalendarEvent {
   category?: {
     color: string;
   };
+  /** Bezeichnung der Terminkategorie aus appointment_categories (z. B. „Ausschuss“). */
+  categoryLabel?: string;
   _isExternal?: boolean;
   _isRecurring?: boolean;
   _originalId?: string;

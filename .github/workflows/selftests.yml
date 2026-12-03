@@ -16,7 +16,9 @@ permissions:
 
 jobs:
   selftests:
-    runs-on: ubuntu-latest
+    # Playwright 1.56.1 supports Ubuntu up to 24.04; ubuntu-latest is 26.04 and
+    # `playwright install` aborts with "does not support chromium on ubuntu26.04-x64".
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -78,7 +80,8 @@ jobs:
 
   live-workflows:
     if: github.event_name == 'workflow_dispatch' && inputs.run_live
-    runs-on: ubuntu-latest
+    # Same Playwright 1.56.1 platform limit as the selftests job.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

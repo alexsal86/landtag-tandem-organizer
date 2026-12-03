@@ -1193,7 +1193,7 @@ Bereinigt Caches, veraltete Nachrichten, Workflow-Läufe und Testdaten über aut
 - Die Läufe sind nicht ausgeführt worden; Löschumfang und Aufbewahrungsfristen sind nicht geprüft.
 
 ### `admin.selftest-center` — Selbsttest-Center
-Führt registrierte Prüfszenarien gegen die Anwendung aus, protokolliert Läufe je Mandant, ordnet Fehler dem betroffenen Prüfpunkt mit Fehlercode, Details und Cleanup-Datensatz zu und räumt Testdaten auf.
+Führt registrierte Prüfszenarien gegen die Anwendung aus, protokolliert Läufe je Mandant, ordnet Fehler dem betroffenen Prüfpunkt mit Fehlercode, Details und Cleanup-Datensatz zu und räumt Testdaten auf. Jeder Lauf hält seinen Testumfang (Schritte, Prüftexte und je Schritt deklarierte Server-Prüfpunkte wie `deadline_updated`) fest; kommen Bestandteile hinzu oder entfallen sie, zeigt das Center den früheren Lauf grau als „Neu zu testen“ mit Begründung und letztem Ergebnis, statt ihn weiter als bestanden auszugeben.
 
 - **Kategorie:** administrativ
 - **Implementierung:** implementiert
@@ -1210,7 +1210,7 @@ Führt registrierte Prüfszenarien gegen die Anwendung aus, protokolliert Läufe
 - **Tabellen:** `selftest_runs`
 - **Abhängigkeiten:** —
 - **Selbsttests:** —
-- **Unit-Tests:** `src/features/selftest/runner.test.ts`, `src/features/selftest/reports.test.ts`, `src/features/selftest/verify.test.ts`
+- **Unit-Tests:** `src/features/selftest/runner.test.ts`, `src/features/selftest/reports.test.ts`, `src/features/selftest/definition.test.ts`, `src/features/selftest/verify.test.ts`
 - **Integrationstests:** —
 - **Browser-Tests:** `e2e/selftest-live.spec.ts`
 - **Dokumentation:** `docs/selftest-center.md`, `docs/selftest-coverage.md`
@@ -1219,6 +1219,7 @@ Führt registrierte Prüfszenarien gegen die Anwendung aus, protokolliert Läufe
 
 - src/features/selftest/runner.ts
 - src/features/selftest/registry.ts
+- src/features/selftest/definition.ts
 - src/features/selftest/components
 
 **Bekannte Einschränkungen**

@@ -1569,7 +1569,7 @@
             "Keine doppelte Übernahme",
             "Abschluss der verknüpften Originalaufgabe",
             "Wochentag-Vorlage, Wochenplan und Routinen entscheiden einmal pro Tag; nur leere Zettel erhalten Vorlage und Plan",
-            "Ausschuss-Termin im Kalender wählt die Ausschuss-Vorlage statt der Wochentag-Vorlage",
+            "Ausschuss-Vorlage aus den heutigen Terminarten (Kategorie, auch wiederkehrend)",
             "Archivierte Vorlagenentscheidung übersteht Speichern und Neuladen",
             "Export trifft dasselbe Ziel ohne Dublette (Aufgabe und Notiz)",
             "Schreiben in einen fremden Zettel wird verweigert, fremde Zettel bleiben unlesbar",
@@ -1579,6 +1579,8 @@
             "Snooze-Vorschläge ohne doppeltes Ziel",
             "Löschen mit Rückgängig",
             "Abhaken und Tagesabschluss lassen sich zurücknehmen",
+            "Offline: wartende Tage, Versuchsgrenze, Wochenrückblick, Zeilenverlauf und Wiedervorlage-Grund",
+            "Alte Punkte: dritte Mitnahme, Alterszeichen, „Noch aktuell?“, Rückgängig und Zusammenführung",
             "Getippte Kürzel ohne Automatik",
             "Outliner: Alt+↑/↓ verschiebt Zeilen mit Unterpunkten, Tab rückt Unterpunkte ein, Shift+Tab aus",
             "Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn",
@@ -1641,7 +1643,7 @@
             },
             {
               "id": "template-from-appointment",
-              "label": "Ausschuss-Termin im Kalender wählt die Ausschuss-Vorlage"
+              "label": "Ausschuss-Vorlage zählt nur die Terminkategorie, nie den Titel"
             },
             {
               "id": "start-injection-once",
@@ -1694,6 +1696,14 @@
             {
               "id": "undo-after-actions",
               "label": "Abhaken, Löschen und Abschließen lassen sich zurücknehmen"
+            },
+            {
+              "id": "sync-transparency",
+              "label": "Sync-Zustand, Wochenrückblick und Zeilenverlauf sagen die Wahrheit"
+            },
+            {
+              "id": "carry-age",
+              "label": "Dreimal mitgenommene Zeilen tragen ein Alterszeichen und fragen „Noch aktuell?“"
             },
             {
               "id": "line-shortcuts",

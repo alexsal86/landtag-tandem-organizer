@@ -1190,6 +1190,18 @@ html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast].toast-large 
 }
 .day-slip-item[data-source-id]:hover::after { background: hsl(var(--muted)); }
 
+/* Tageszettel: mehrfach mitgenommene Zeilen tragen rechts ein dezentes Alterszeichen. */
+.day-slip-item { position: relative; }
+.day-slip-item[data-carry-age] { padding-right: 2.5rem; }
+.day-slip-item[data-carry-age]::before {
+  content: "↻ " attr(data-carry-age) "×";
+  position: absolute; right: 0.25rem; top: 50%; transform: translateY(-50%);
+  font-size: 0.65rem; line-height: 1; white-space: nowrap; pointer-events: none;
+  color: hsl(var(--muted-foreground) / 0.8);
+}
+.day-slip-item[data-carry-age][data-source-id] { padding-right: 4rem; }
+.day-slip-item[data-carry-age][data-source-id]::before { right: 1.75rem; }
+
 
 /* Dashboard motion only changes composited properties. */
 @keyframes rise {

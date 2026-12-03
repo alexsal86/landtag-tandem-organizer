@@ -11,9 +11,12 @@ import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { HorizontalRulePlugin } from "@lexical/react/LexicalHorizontalRulePlugin";
 import {
+  $createRangeSelection,
+  $getNodeByKey,
   $getRoot,
   $getSelection,
   $isRangeSelection,
+  $setSelection,
   COMMAND_PRIORITY_CRITICAL,
   COMMAND_PRIORITY_NORMAL,
   type EditorState,
@@ -179,6 +182,10 @@ function DaySlipOutlinePlugin() {
       const outline: DaySlipOutlineLine[] = nodes.map(node => ({ id: node.getLineId(), indent: node.getLevel() }));
       const next = applyOutlineAction(outline, index, action);
       if (next === outline) return;
+      // Cursor nicht ans Zeilenende werfen: Anker und Fokus der Auswahl über die
+      // Aktion hinweg merken und danach exakt wiederherstellen.
+      const anchor = { key: selection.anchor.key, offset: selection.anchor.offset, type: selection.anchor.type };
+      const focus = { key: selection.focus.key, offset: selection.focus.offset, type: selection.focus.type };
       const byId = new Map(nodes.map(node => [node.getLineId(), node]));
       const ordered = next.map(line => byId.get(line.id));
       const reordered = ordered.some((node, position) => node !== nodes[position]);
@@ -188,7 +195,16 @@ function DaySlipOutlinePlugin() {
         $getRoot().append(...ordered);
       }
       next.forEach(line => byId.get(line.id)?.setLevel(line.indent));
-      byId.get(current.getLineId())?.selectEnd();
+      // Beim Verschieben bleiben die Knoten samt Text erhalten; nur die Reihenfolge
+      // ändert sich, deshalb zeigen die gemerkten Punkte weiter auf dieselbe Stelle.
+      if ($getNodeByKey(anchor.key) && $getNodeByKey(focus.key)) {
+        const restored = $createRangeSelection();
+        restored.anchor.set(anchor.key, anchor.offset, anchor.type);
+        restored.focus.set(focus.key, focus.offset, focus.type);
+        $setSelection(restored);
+      } else {
+        byId.get(current.getLineId())?.selectEnd();
+      }
       changed = true;
     }, { discrete: true });
     return changed;

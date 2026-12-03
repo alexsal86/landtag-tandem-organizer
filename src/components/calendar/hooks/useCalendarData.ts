@@ -4,7 +4,7 @@ import { debugConsole } from '@/utils/debugConsole';
 import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/hooks/useTenant";
 import { summarizeReportedChanges } from "@/features/appointments/change-alerts/changeModel";
-import { rrulestr } from "rrule";
+import { appointmentTypeLabelsForDay, expandRecurringAppointment, type AppointmentCategoryLabel, type AppointmentTypeSource } from "../appointmentTypes";
 import type { CalendarEvent } from "../types";
 import type { ExternalCalendarSummary } from "@/components/meetings/types";
 
@@ -39,6 +39,7 @@ interface AppointmentRow {
 interface AppointmentCategoryRow {
   id: string;
   name: string;
+  label: string | null;
   color: string;
 }
 
@@ -131,40 +132,6 @@ function isExternalAllDayEvent(start: Date, end: Date): boolean {
   return sm && em && diff === 1;
 }
 
-function expandRecurringEvent<T extends AppointmentRow | ExternalEventRow>(event: T, startDate: Date, endDate: Date): T[] {
-  if (!event.recurrence_rule) return [event];
-  try {
-    const rule = rrulestr(event.recurrence_rule, { dtstart: new Date(event.start_time) });
-    const expanded = event.recurrence_rule.includes("FREQ=YEARLY") || event.category === "birthday"
-      ? (() => {
-          const es = new Date(startDate); es.setFullYear(es.getFullYear() - 1);
-          const ee = new Date(endDate); ee.setFullYear(ee.getFullYear() + 2);
-          return rule.between(es, ee, true).filter((occurrence: Date) => occurrence >= startDate && occurrence <= endDate);
-        })()
-      : rule.between(startDate, endDate, true);
-
-    return expanded.map((occurrence: Date, index: number) => {
-      const origStart = new Date(event.start_time);
-      const origEnd = new Date(event.end_time);
-      const newStart = new Date(occurrence);
-
-      let newEnd: Date;
-      const isAllDayEvent = "is_all_day" in event ? Boolean(event.is_all_day) : Boolean(event.all_day);
-      if (isAllDayEvent || event.category === "birthday") {
-        newStart.setHours(origStart.getHours(), origStart.getMinutes(), origStart.getSeconds());
-        newEnd = new Date(newStart);
-        const dur24 = origEnd.getTime() - origStart.getTime() === 24 * 60 * 60 * 1000;
-        if (dur24) { newEnd.setDate(newEnd.getDate() + 1); newEnd.setHours(0, 0, 0, 0); }
-        else { newEnd = new Date(newStart.getTime() + (origEnd.getTime() - origStart.getTime())); }
-      } else {
-        newEnd = new Date(newStart.getTime() + (origEnd.getTime() - origStart.getTime()));
-      }
-
-      return { ...event, id: `${event.id}-recurrence-${index}`, start_time: newStart.toISOString(), end_time: newEnd.toISOString(), _isRecurring: true, _originalId: event.id };
-    });
-  } catch { return [event]; }
-}
-
 function expandBirthdayEvents(
   event: AppointmentRow,
   startDate: Date,
@@ -198,6 +165,49 @@ function expandBirthdayEvents(
   }
 
   return [event, ...instances];
+}
+
+const APPOINTMENT_TYPE_SELECT = "id, category, start_time, end_time, is_all_day, recurrence_rule";
+
+/**
+ * Nur die heutigen Terminarten für die Vorlagenwahl: Kategorien des Tages und
+ * wiederkehrende Termine, die heute stattfinden – ohne Profile, Urlaube,
+ * Teilnehmer oder externe Termine. Bereits geladene Kalenderdaten ersetzt das nicht.
+ */
+export async function fetchTodayAppointmentTypes(currentDate: Date, tenantId: string | undefined): Promise<string[]> {
+  if (!tenantId) return [];
+  const [startDate, endDate] = getDateRange(currentDate, "day");
+  const dayStart = startDate.toISOString();
+  const dayEnd = endDate.toISOString();
+  const dayKey = currentDate.toISOString().split("T")[0];
+  const [
+    { data: regular, error: regularError },
+    { data: recurring, error: recurringError },
+    { data: categories },
+  ] = await Promise.all([
+    supabase.from("appointments")
+      .select(APPOINTMENT_TYPE_SELECT)
+      .eq("tenant_id", tenantId)
+      .or(`and(start_time.lte.${dayEnd},end_time.gte.${dayStart}),and(start_time.gte.${dayStart},start_time.lte.${dayEnd})`)
+      .is("recurrence_rule", null),
+    supabase.from("appointments")
+      .select(APPOINTMENT_TYPE_SELECT)
+      .eq("tenant_id", tenantId)
+      .lte("start_time", dayEnd)
+      .or(`recurrence_end_date.is.null,recurrence_end_date.gte.${dayKey}`)
+      .not("recurrence_rule", "is", null),
+    supabase.from("appointment_categories").select("name, label").eq("tenant_id", tenantId),
+  ]);
+  if (regularError || recurringError) {
+    debugConsole.error("Error fetching appointment types:", regularError || recurringError);
+    return [];
+  }
+  return appointmentTypeLabelsForDay(
+    [...(regular ?? []), ...(recurring ?? [])] as AppointmentTypeSource[],
+    (categories ?? []) as AppointmentCategoryLabel[],
+    startDate,
+    endDate,
+  );
 }
 
 export async function fetchCalendarData(currentDate: Date, view: string, tenantId: string | undefined): Promise<CalendarEvent[]> {
@@ -235,7 +245,7 @@ export async function fetchCalendarData(currentDate: Date, view: string, tenantI
     { data: userData },
     { data: teamProfiles, error: profileError },
   ] = await Promise.all([
-    supabase.from("appointment_categories").select("id, name, color").eq('tenant_id', tenantId),
+    supabase.from("appointment_categories").select("id, name, label, color").eq('tenant_id', tenantId),
     supabase.auth.getUser(),
     supabase
       .from("profiles")
@@ -258,8 +268,8 @@ export async function fetchCalendarData(currentDate: Date, view: string, tenantI
     : { data: [], error: null };
   if (leaveError) debugConsole.error('Error fetching calendar leave requests:', leaveError);
 
-  const categoryMetadata = new Map<string, { id: string; color: string }>();
-  (categoriesData as AppointmentCategoryRow[] | null)?.forEach((cat) => categoryMetadata.set(cat.name, { id: cat.id, color: cat.color }));
+  const categoryMetadata = new Map<string, { id: string; color: string; label: string }>();
+  (categoriesData as AppointmentCategoryRow[] | null)?.forEach((cat) => categoryMetadata.set(cat.name, { id: cat.id, color: cat.color, label: cat.label ?? cat.name }));
 
   const formattedEvents: CalendarEvent[] = [];
 
@@ -288,7 +298,7 @@ export async function fetchCalendarData(currentDate: Date, view: string, tenantI
     if (appointment.category === "birthday") {
       expandedAppointments.push(...expandBirthdayEvents(appointment, startDate, endDate, birthdayByContactId));
     } else {
-      expandedAppointments.push(...expandRecurringEvent(appointment, startDate, endDate));
+      expandedAppointments.push(...expandRecurringAppointment(appointment, startDate, endDate));
     }
   }
 
@@ -323,6 +333,7 @@ export async function fetchCalendarData(currentDate: Date, view: string, tenantI
       date: startTime, endTime,
       location: appointment.location || undefined,
       type: (appointment.category as CalendarEvent["type"]) || "meeting",
+      categoryLabel: appointment.category ? categoryMetadata.get(appointment.category)?.label : undefined,
       priority: (appointment.priority as CalendarEvent["priority"]) || "medium",
       participants, attendees: participants.length,
       _isRecurring: appointment._isRecurring, _originalId: appointment._originalId,
@@ -343,7 +354,7 @@ export async function fetchCalendarData(currentDate: Date, view: string, tenantI
 
   if (externalEvents) {
     const expandedExternal: ExternalEventRow[] = [];
-    for (const ev of externalEvents as ExternalEventRow[]) expandedExternal.push(...expandRecurringEvent(ev, startDate, endDate));
+    for (const ev of externalEvents as ExternalEventRow[]) expandedExternal.push(...expandRecurringAppointment(ev, startDate, endDate));
 
     for (const ext of expandedExternal) {
       const st = new Date(ext.start_time);

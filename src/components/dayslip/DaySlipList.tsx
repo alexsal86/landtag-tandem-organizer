@@ -1,9 +1,10 @@
 import { createElement, useMemo, type ReactNode } from "react";
-import { ArrowUpRight, Check, ChevronDown, List, ListTree, Plus } from "lucide-react";
+import { ArrowUpRight, Check, ChevronDown, List, ListTree, Plus, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DAY_SLIP_FILTERS, DAY_SLIP_GROUPS, matchesDaySlipFilter, type DaySlipFilter, type DaySlipListEntry } from "./daySlipListModel";
 import type { DaySlipPreviewTarget } from "./DaySlipSourcePreview";
 import { DaySlipPages } from "./DaySlipPages";
+import { STALE_CARRY_THRESHOLD } from "./daySlipCarryAge";
 
 export function DaySlipListToolbar({ entries, filter, grouped, onFilter, onToggle, onAdd }: {
   entries: DaySlipListEntry[];
@@ -66,12 +67,14 @@ function renderLineContent(nodes: NodeListOf<ChildNode>): ReactNode {
   });
 }
 
-export function DaySlipList({ entries, html, filter, grouped, readOnly, onOpenLine, onToggleDone, onOpenSource }: {
+export function DaySlipList({ entries, html, filter, grouped, readOnly, carryAges, onOpenLine, onToggleDone, onOpenSource }: {
   entries: DaySlipListEntry[];
   filter: DaySlipFilter;
   grouped: boolean;
   html: string;
   readOnly: boolean;
+  /** Übernahme-Zähler je Zeile; ab der dritten Mitnahme erscheint das Alterszeichen. */
+  carryAges?: Record<string, number>;
   onOpenLine: (id: string) => void;
   onToggleDone: (id: string) => void;
   onOpenSource: (target: DaySlipPreviewTarget) => void;
@@ -85,15 +88,27 @@ export function DaySlipList({ entries, html, filter, grouped, readOnly, onOpenLi
   const visible = entries.filter(entry => matchesDaySlipFilter(entry, filter));
   const renderEntries = (items: DaySlipListEntry[]) => (
     <ul>
-      {items.map(({ id, text, done, priority, source }) => (
+      {items.map(({ id, text, done, priority, source }) => {
+        const carried = carryAges?.[id] ?? 0;
+        return (
         <li key={id} data-done={done} data-priority={priority} className="day-slip-item relative mb-1.5 flex items-start gap-1 pl-6">
           {!readOnly && <button type="button" aria-label={`${done ? "Erneut öffnen" : "Abhaken"}: ${text}`} className="absolute left-1 top-1/2 grid size-4 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:bg-muted" onClick={() => onToggleDone(id)}>
             {done ? <Check className="size-3" aria-hidden="true" /> : <span aria-hidden="true">–</span>}
           </button>}
           <button type="button" className="min-w-0 flex-1 text-left whitespace-pre-wrap [overflow-wrap:anywhere]" onClick={() => onOpenLine(id)}>{contentById.get(id) ?? text}</button>
+          {carried >= STALE_CARRY_THRESHOLD && (
+            <span
+              className="mt-0.5 inline-flex shrink-0 items-center gap-0.5 rounded border border-border/60 px-1 py-0.5 text-[10px] text-muted-foreground"
+              title={`${carried}× mitgenommen – noch aktuell?`}
+              aria-label={`${carried}-mal mitgenommen – noch aktuell?`}
+            >
+              <RotateCcw className="size-2.5" aria-hidden="true" />{carried}×
+            </span>
+          )}
           {source && <button type="button" aria-label={`Vorschau: ${text}`} className="shrink-0 rounded p-0.5 text-primary hover:bg-muted" aria-haspopup="dialog" onClick={event => onOpenSource({ source, text, anchor: event.currentTarget })}><ArrowUpRight className="size-4" aria-hidden="true" /></button>}
         </li>
-      ))}
+        );
+      })}
     </ul>
   );
 

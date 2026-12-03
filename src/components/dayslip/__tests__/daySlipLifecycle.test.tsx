@@ -557,17 +557,21 @@ describe("Tageszettel lifecycle", () => {
     act(() => db.emit("quick_notes", { id: "n1", tenant_id: "tenant", is_archived: true }));
     expect(result.current.struckLineIds).toContain("line-1");
   });
-  it("does not complete the day when a database save fails", async () => {
+  it("hält den Tag auch dann abgeschlossen, wenn der Server ihn noch nicht bestätigt hat", async () => {
     db.tables.set("day_slips", [{ user_id: "user-a", tenant_id: "tenant", day_key: today(), data: { ...day(), struckLineIds: ["line-1"] } }]);
     const { result } = await openStore();
     act(() => result.current.setMood(3));
     db.failures.set("day_slips:upsert", { message: "cannot save" });
-    await act(async () => { expect(await result.current.completeDay()).toBe(false); });
-    expect(result.current.todayData.completedAt).toBeUndefined();
-    expect(result.current.saveStatus).toBe("error");
-    db.failures.clear();
+    // Offline-first: Der Abschluss ist eine lokale Entscheidung. Er bleibt bestehen
+    // und steht als wartende Fassung in der Warteschlange.
     await act(async () => { expect(await result.current.completeDay()).toBe(true); });
     expect(result.current.todayData.completedAt).toEqual(expect.any(String));
+    expect(result.current.saveStatus).toBe("error");
+    expect(result.current.pending.some(entry => entry.key === today())).toBe(true);
+    db.failures.clear();
+    await act(async () => { expect(await result.current.retrySave()).toBe(true); });
+    expect(result.current.todayData.completedAt).toEqual(expect.any(String));
+    expect(result.current.saveStatus).toBe("saved");
   });
   it("nimmt das Häkchen zurück, wenn der Export in die Datenbank fehlschlägt", async () => {
     db.tables.set("day_slips", [{ user_id: "user-a", tenant_id: "tenant", day_key: today(), data: day("Rückruf") }]);
@@ -644,7 +648,7 @@ describe("Tageszettel lifecycle", () => {
     // Wochentag-Vorlage schon da, bevor der Ausschuss-Termin sie verdrängen kann.
     await waitFor(() => expect(hook.result.current.todayData.dayTemplateInjected).toBeUndefined());
     expect(hook.result.current.todayData.html).toBe("");
-    hook.rerender({ types: ["meeting Jour fixe", "Ausschuss Verkehr"] });
+    hook.rerender({ types: ["meeting", "Ausschuss"] });
     await waitFor(() => expect(hook.result.current.todayData.dayTemplateInjected).toBe(true));
     expect(extractLinesFromHtml(hook.result.current.todayData.html).length).toBeGreaterThan(0);
   });

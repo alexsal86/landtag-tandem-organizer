@@ -38,6 +38,12 @@ export function DaySlipSearchView({ search, transitioning, onOpenHit, onOpenEnti
         <p className="text-xs text-muted-foreground">Alle gespeicherten Tage, auch außerhalb des Archivs. Ein Treffer öffnet den Tag und springt zur Zeile.</p>
       </div>
 
+      {search.localOnly && (
+        <p role="status" className="rounded border border-palette-amber/40 bg-palette-amber/10 px-2 py-1 text-[11px] text-palette-amber">
+          Offline: Die Suche zeigt nur Tage, die auf diesem Gerät vorhanden sind. Ältere Archivtage brauchen eine Verbindung.
+        </p>
+      )}
+
       <input
         aria-label="Tageszettel durchsuchen"
         type="search"

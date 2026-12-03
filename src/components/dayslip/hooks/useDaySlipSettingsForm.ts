@@ -6,6 +6,7 @@ import {
   planLegacyMigration,
   readLegacyDaySlipData,
 } from "../daySlipLegacyMigration";
+import { extractLinesFromHtml, formatDate, toDayKey } from "../dayslipTypes";
 import {
   DEFAULT_DAY_TEMPLATES,
   WEEK_DAYS,
@@ -116,6 +117,30 @@ export function useDaySlipSettingsForm({
     setDayTemplateDraftLines("");
   }, []);
 
+  /**
+   * Übernimmt die Zeilen des gestrigen Zettels als Entwurf einer neuen Vorlage.
+   * Gespeichert wird erst mit „Neu anlegen“ – der gestrige Zettel bleibt unverändert.
+   */
+  const prepareYesterdayTemplate = useCallback((todayKey: string) => {
+    const yesterday = new Date(`${todayKey}T12:00:00`);
+    yesterday.setDate(yesterday.getDate() - 1);
+    const key = toDayKey(yesterday);
+    const day = store[key];
+    if (!day) {
+      notify.info("Für gestern ist kein Tageszettel gespeichert.");
+      return;
+    }
+    const lines = extractLinesFromHtml(day.html).map(line => line.text);
+    if (!lines.length) {
+      notify.info("Der gestrige Zettel enthält keine Zeilen.");
+      return;
+    }
+    setDayTemplateEditId(null);
+    setDayTemplateDraftName(`Vorlage ${formatDate(key)}`);
+    setDayTemplateDraftLines(lines.join("\n"));
+    notify.info("Gestern als Vorlagenentwurf übernommen – mit „Neu anlegen“ speichern.");
+  }, [store]);
+
   const saveDayTemplate = useCallback(() => {
     const name = dayTemplateDraftName.trim();
     const lines = dayTemplateDraftLines.split("\n").map(line => line.trim()).filter(Boolean);
@@ -187,6 +212,7 @@ export function useDaySlipSettingsForm({
     startEditDayTemplate,
     resetTemplateDraft,
     saveDayTemplate,
+    prepareYesterdayTemplate,
     removeDayTemplate,
     hasLegacy: hasLegacyDaySlipData(legacy),
     legacy,

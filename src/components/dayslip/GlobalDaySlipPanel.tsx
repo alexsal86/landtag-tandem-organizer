@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type MouseEvent, type ReactN
 import { createPortal } from "react-dom";
 import { endOfDay, startOfDay } from "date-fns";
 import { useQueryClient } from "@tanstack/react-query";
-import { fetchCalendarData, getDateRange } from "@/components/calendar/hooks/useCalendarData";
+import { fetchTodayAppointmentTypes, getDateRange } from "@/components/calendar/hooks/useCalendarData";
 import type { CalendarEvent } from "@/components/calendar/types";
 import { $getRoot } from "lexical";
 import { $createDaySlipLineNode, readSourceFromDataset } from "@/components/lexical/DaySlipLineNode";
@@ -30,6 +30,10 @@ import { useDaySlipLineJump } from "./hooks/useDaySlipLineJump";
 import { DaySlipSearchView } from "./DaySlipSearchView";
 import type { DaySlipSearchEntity, DaySlipSearchHit } from "./daySlipSearch";
 import { DaySlipPanelHeader } from "./DaySlipPanelHeader";
+import { summarizeDaySlipSync } from "./daySlipSyncStatus";
+import { daySlipLineHistory } from "./daySlipLineHistory";
+import { buildDaySlipWeekReview } from "./daySlipWeekReview";
+import { STALE_CARRY_THRESHOLD, carriedTimes, staleCarryLines } from "./daySlipCarryAge";
 import { DaySlipSettingsView } from "./DaySlipSettingsView";
 import { DaySlipArchiveView } from "./DaySlipArchiveView";
 import { DaySlipWeekPlanning } from "./DaySlipWeekPlanning";
@@ -43,7 +47,7 @@ import { DaySlipPanelTrigger } from "./DaySlipPanelTrigger";
 import { DaySlipList, DaySlipListToolbar } from "./DaySlipList";
 import { getDaySlipList, type DaySlipFilter } from "./daySlipListModel";
 import { DaySlipLexicalEditor } from "./DaySlipLexicalEditor";
-import { formatDate, formatTimeStamp, isRuleLine } from "./dayslipTypes";
+import { appointmentTypeLabels, formatDate, formatTimeStamp, isRuleLine } from "./dayslipTypes";
 
 function DaySlipSurface({ children }: { children: ReactNode }) {
   const layout = useDaySlipLayout();
@@ -69,8 +73,10 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
   const { open, setOpen, docked, layout, showSettings, showArchive, showSearch, switchView, contentTransitioning, closing, closePanel } = chrome;
 
   // Ein Ausschuss-Termin im Kalender wählt die Ausschuss-Vorlage statt der Wochentag-Vorlage.
-  // Die Tagesdaten kommen aus demselben Cache wie die Kalenderansicht, damit auch
-  // wiederkehrende Termine zählen; ohne Kalenderdaten bleibt es bei der Wochentag-Zuordnung.
+  // Es zählen nur Termintyp und Kategorie-Bezeichnung, nicht der freie Titel. Ist die
+  // Kalenderansicht schon geladen, nutzt der Zettel diese Daten; sonst holt er nur die
+  // heutigen Terminarten (inklusive Wiederholungen), nicht die vollständigen Kalenderdaten.
+  // Ohne Terminarten bleibt es bei der Wochentag-Zuordnung.
   useEffect(() => {
     if (!ds.ready) return;
     const today = new Date(`${ds.todayKey}T12:00:00`);
@@ -80,15 +86,15 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
     setCalendarAppointmentTypes(undefined);
     const apply = (events: CalendarEvent[]) => {
       if (cancelled) return;
-      setCalendarAppointmentTypes(events
-        .filter(event => event.date <= endOfDay(today) && (event.endTime ?? event.date) >= startOfDay(today))
-        .map(event => `${event.type} ${event.title}`));
+      setCalendarAppointmentTypes(appointmentTypeLabels(events
+        .filter(event => event.date <= endOfDay(today) && (event.endTime ?? event.date) >= startOfDay(today))));
     };
     const cached = queryClient.getQueryData<CalendarEvent[]>(queryKey);
     if (cached) { apply(cached); return () => { cancelled = true; }; }
-    void queryClient.ensureQueryData({ queryKey, queryFn: () => fetchCalendarData(today, "day", tenantId) })
-      .then(apply)
-      .catch(() => apply([]));
+    const typeKey = ["calendar-appointment-types", ds.todayKey, tenantId];
+    void queryClient.ensureQueryData({ queryKey: typeKey, queryFn: () => fetchTodayAppointmentTypes(today, tenantId) })
+      .then(types => { if (!cancelled) setCalendarAppointmentTypes(types); })
+      .catch(() => { if (!cancelled) setCalendarAppointmentTypes([]); });
     return () => { cancelled = true; };
   }, [ds.ready, ds.todayKey, tenantId, queryClient]);
 
@@ -115,6 +121,16 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
   }, [ds.weekPlan, ds.todayData, ds.todayKey]);
   const pastOpenDays = useMemo(() => openPastDays(ds.store, ds.todayKey), [ds.store, ds.todayKey]);
   const snoozeOptions = useMemo(() => snoozePresets(ds.todayKey), [ds.todayKey]);
+  const weekReview = useMemo(() => buildDaySlipWeekReview(ds.store, ds.todayKey), [ds.store, ds.todayKey]);
+  // „Noch aktuell?“ wird je Tag einmal beantwortet, nicht bei jedem Render erneut gefragt.
+  const [agePromptDay, setAgePromptDay] = useState<string | null>(null);
+  const staleLines = useMemo(() => staleCarryLines(ds.todayData), [ds.todayData]);
+  const sync = useMemo(() => summarizeDaySlipSync({
+    pending: ds.pending,
+    online: ds.online,
+    saveStatus: ds.saveStatus,
+    linkStatesAt: ds.linkStatesAt,
+  }), [ds.pending, ds.online, ds.saveStatus, ds.linkStatesAt]);
   // Strukturierte Abschlussübersicht: Fristen, Zusagen, Aufgaben, Unzugeordnetes und Wiedervorlagen.
   const closeOverview = useMemo(() => buildDaySlipCloseOverview({
     store: ds.store,
@@ -185,6 +201,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
     toggleStrike: ds.toggleStrike,
     toggleResolveLine: ds.toggleResolveLine,
     startTask: dayClose.startTask,
+    historyFor: lineId => daySlipLineHistory(ds.todayData, lineId),
   });
 
   const openLineContextMenu = contextMenu.open;
@@ -199,7 +216,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
     onOpenDay: key => { setViewKey(key); switchView("default"); },
   });
 
-  const search = useDaySlipSearch({ tenantId, ready: ds.ready });
+  const search = useDaySlipSearch({ tenantId, ready: ds.ready, store: ds.store, online: ds.online });
   const { jumpTo: jumpToLine } = useDaySlipLineJump({
     editorRef: ds.editorRef,
     editorReadyVersion: ds.editorReadyVersion,
@@ -275,16 +292,24 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
 
   // Done and priority live on the node; only the timestamp tooltip still needs the DOM.
   const timestampSignature = JSON.stringify(viewDay.lineTimestamps ?? {});
+  const carrySignature = JSON.stringify(viewDay.carryCount ?? {});
   useEffect(() => {
     if (!ds.editorRef.current) return;
     const stamps = viewDay.lineTimestamps ?? {};
     requestAnimationFrame(() => {
       document.querySelectorAll<HTMLElement>(".day-slip-item").forEach((node) => {
-        const stamp = stamps[node.dataset.lineId ?? ""];
-        node.title = stamp ? `Erfasst: ${formatTimeStamp(stamp.addedAt)} · Abgehakt: ${formatTimeStamp(stamp.checkedAt)}` : "";
+        const id = node.dataset.lineId ?? "";
+        const stamp = stamps[id];
+        const timestamp = stamp ? `Erfasst: ${formatTimeStamp(stamp.addedAt)} · Abgehakt: ${formatTimeStamp(stamp.checkedAt)}` : "";
+        const carried = carriedTimes(viewDay, id);
+        const age = carried >= STALE_CARRY_THRESHOLD ? `${carried}× mitgenommen – noch aktuell?` : "";
+        node.title = [timestamp, age].filter(Boolean).join(" · ");
+        // Nur Darstellung: Das Zeichen entsteht per CSS und wird nie Teil des HTML.
+        if (age) node.dataset.carryAge = String(carried);
+        else delete node.dataset.carryAge;
       });
     });
-  }, [ds.editorRef, timestampSignature, viewDay.lineTimestamps, ds.editorReadyVersion]);
+  }, [ds.editorRef, timestampSignature, carrySignature, viewDay.lineTimestamps, viewDay.carryCount, ds.editorReadyVersion]);
 
   const handleEditorClick = useCallback((e: MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
@@ -371,6 +396,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
             saveStatus={ds.saveStatus}
             saveError={ds.saveError}
             deadlineError={ds.deadlineError}
+            sync={sync}
             appointments={ds.ready && dayView.isToday && !showSettings && !showArchive && !showSearch
               ? <DaySlipAppointments canAdd={canDropToDaySlip && !ds.resolveMode} />
               : undefined}
@@ -433,6 +459,27 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
                 onToggle={() => setGrouped(value => !value)}
                 onAdd={canDropToDaySlip && showLineList ? addEditorLine : undefined}
               />}
+              {ds.lastMerge && (
+                <div className="border-b border-primary/30 bg-primary/5 px-4 py-2 text-xs" role="status">
+                  <p>{ds.lastMerge.conflicts === 1 ? "Eine Zeile wurde" : `${ds.lastMerge.conflicts} Zeilen wurden`} mit einem anderen Gerät zusammengeführt. Die fremde Fassung steht als Kopie daneben.</p>
+                  <button type="button" className="mt-1 underline" onClick={ds.clearMergeNotice}>Verstanden</button>
+                </div>
+              )}
+              {staleLines.length > 0 && !ds.todayData.completedAt && !ds.resolveMode && agePromptDay !== ds.todayKey && (
+                <div className="border-b border-palette-amber/40 bg-palette-amber/10 px-4 py-2 text-xs" role="status">
+                  <p className="font-medium">
+                    Noch aktuell? {staleLines.length === 1 ? "Eine Zeile wurde" : `${staleLines.length} Zeilen wurden`} schon {STALE_CARRY_THRESHOLD}× mitgenommen.
+                  </p>
+                  <ul className="mt-1 space-y-0.5 text-muted-foreground">
+                    {staleLines.slice(0, 3).map(line => <li key={line.id}>„{line.text}“ · {line.count}×</li>)}
+                    {staleLines.length > 3 && <li>… und {staleLines.length - 3} weitere</li>}
+                  </ul>
+                  <div className="mt-1 flex flex-wrap gap-2">
+                    <button type="button" className="rounded border border-palette-amber/50 px-2 py-0.5 hover:bg-palette-amber/20" onClick={() => setAgePromptDay(ds.todayKey)}>Ja, bleibt</button>
+                    <button type="button" className="rounded border border-border/60 px-2 py-0.5 hover:bg-muted" onClick={() => { setAgePromptDay(ds.todayKey); ds.setResolveMode(true); }}>Prüfen</button>
+                  </div>
+                </div>
+              )}
               {!ds.todayData.completedAt && <DaySlipWeekPlanning
                 key={`week-${ds.todayKey}`}
                 recurringItems={ds.recurringItems}
@@ -442,6 +489,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
                 onAppendMissing={() => ds.appendLinesToToday(missingPlanLines)}
                 carryEntries={ds.carryEntries}
                 onCarryOver={ds.carryOver}
+                review={weekReview}
               />}
 
               <DaySlipLexicalEditor
@@ -470,6 +518,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
                 filter={listFilter}
                 grouped={grouped}
                 readOnly={!canDropToDaySlip}
+                carryAges={ds.todayData.carryCount}
                 onOpenLine={id => { openFlatEditor(); jumpToLine(ds.todayKey, id, canDropToDaySlip); }}
                 onToggleDone={ds.toggleStrike}
                 onOpenSource={setSourcePreview}
@@ -484,6 +533,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
                 unresolvedCount={ds.unresolvedCount}
                 isProcessing={ds.isProcessing}
                 snoozeOptions={snoozeOptions}
+                todayKey={ds.todayKey}
                 userId={userId}
                 users={tenantUsers}
                 acknowledged={dayClose.acknowledged}
