@@ -394,7 +394,7 @@ export function LawCatalog() {
               : scope === "pinned"
                 ? "Pinne ein Gesetz über das Stecknadel-Symbol an, damit es oben erscheint."
                 : scope === "central"
-                  ? "Sobald der Super-Admin eine zentrale Vorschrift veröffentlicht, erscheint sie hier automatisch."
+                  ? "Sobald der Super-Admin eine zentrale Vorschrift im Rechtsdatenbestand veröffentlicht (Übersicht → Noch nicht veröffentlicht → Fassung prüfen), erscheint sie hier automatisch."
                   : scope === "tenant"
                     ? "Lege eine eigene Rechtsgrundlage an oder verknüpfe eine zentrale Vorschrift."
                     : archived === "archived"
