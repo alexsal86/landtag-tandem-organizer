@@ -893,7 +893,8 @@
         "src/features/selftest/scenarios/legal-corpus.ts",
         "src/components/administration/AdminSidebar.tsx",
         "src/pages/Administration.tsx",
-        "docs/legal-import-administration.md"
+        "docs/legal-import-administration.md",
+        "src/features/knowledge/legal-admin/__tests__/api.test.ts"
       ],
       "components": [
         "src/features/knowledge/legal-admin/LegalCorpusAdmin.tsx",
@@ -936,7 +937,8 @@
       ],
       "unitTests": [
         "src/features/knowledge/legal-admin/__tests__/logic.test.ts",
-        "src/features/knowledge/legal-admin/__tests__/LegalCorpusAdmin.test.tsx"
+        "src/features/knowledge/legal-admin/__tests__/LegalCorpusAdmin.test.tsx",
+        "src/features/knowledge/legal-admin/__tests__/api.test.ts"
       ],
       "scenarios": [
         "legal-corpus"
@@ -955,7 +957,7 @@
         "Die Importvorschau kann neue, geänderte und unveränderte Normen nur dann einzeln ausweisen, wenn die Dry-Run-RPC diese Änderungen liefert; sonst werden nur Zählwerte und Konflikte angezeigt.",
         "Eine Freigabe in der Oberfläche ersetzt keine Rechteklärung; gesperrte Quellen werden nicht automatisch abgerufen.",
         "Es gibt keine automatische Quellenüberwachung, Veröffentlichung oder Neubewertung von Wissenseinträgen.",
-        "Am 3. Dezember 2026 bestanden 9 Unit-/Komponententests und der PGlite-Datenbanktest. Ein echter Produktivimport, ein realer Quellenabruf und ein Browser-Klicktest wurden nicht ausgeführt."
+        "Am 3. Dezember 2026 bestanden 10 Unit-/Komponententests und der PGlite-Datenbanktest. Ein echter Produktivimport, ein realer Quellenabruf und ein Browser-Klicktest wurden nicht ausgeführt."
       ]
     },
     {

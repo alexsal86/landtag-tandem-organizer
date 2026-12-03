@@ -201,7 +201,7 @@ Automatisiert geprüft:
 Ausgeführte Prüfungen am 3. Dezember 2026:
 
 - `node scripts/test-legal-admin.mjs` – bestanden,
-- `npx vitest run src/features/knowledge/legal-admin` – 9 Tests bestanden,
+- `npx vitest run src/features/knowledge/legal-admin` – 10 Tests bestanden, darunter ein Regressionstest für den gebundenen `supabase.rpc`-Aufruf,
 - `npx tsc -p tsconfig.knowledge-strict.json --noEmit` – bestanden,
 - `npx tsc --noEmit` – bestanden,
 - Feature-Catalog-Prüfung und weitere Repository-Checks siehe Abschlussbericht.

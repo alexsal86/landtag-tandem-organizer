@@ -21,12 +21,21 @@ import type {
   AdminVersionDocument,
 } from "./types";
 
+type UntypedRpc = (
+  name: string,
+  parameters?: Record<string, unknown>,
+) => Promise<{ data: unknown; error: { message?: string; code?: string } | null }>;
+
+/**
+ * supabase.rpc ist eine Methode und greift intern auf this.rest zu. Ein
+ * losgelöster Aufruf (`const rpc = supabase.rpc; rpc(...)`) scheitert mit
+ * "Cannot read properties of undefined (reading 'rest')". Deshalb wird die
+ * Methode einmal an den Client gebunden.
+ */
+const rpcCall = supabase.rpc.bind(supabase) as unknown as UntypedRpc;
+
 const call = async <T>(fn: string, args: Record<string, unknown> = {}): Promise<T> => {
-  const rpc = supabase.rpc as unknown as (
-    name: string,
-    parameters?: Record<string, unknown>,
-  ) => Promise<{ data: unknown; error: { message?: string; code?: string } | null }>;
-  const { data, error } = await rpc(fn, args);
+  const { data, error } = await rpcCall(fn, args);
   if (error) {
     throw new Error(error.message || error.code || "Die Serveranfrage ist fehlgeschlagen.");
   }
@@ -90,11 +99,7 @@ const rejectRemoteFetch = async (): Promise<never> => {
 };
 
 const legalImportRpc: LegalImportRpc = async (fn, args) => {
-  const rpc = supabase.rpc as unknown as (
-    name: string,
-    parameters: Record<string, unknown>,
-  ) => Promise<{ data: unknown; error: { message?: string; code?: string } | null }>;
-  const { data, error } = await rpc(fn, args as unknown as Record<string, unknown>);
+  const { data, error } = await rpcCall(fn, args as unknown as Record<string, unknown>);
   return {
     data,
     error: error ? { code: error.code, message: error.message } : null,

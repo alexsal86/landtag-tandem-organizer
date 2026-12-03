@@ -1005,7 +1005,7 @@ Superadmin-Verwaltung „Rechtsdatenbestand“ mit fünf Reitern: Übersicht, Re
 - **Tabellen:** `legal_acts`, `legal_act_versions`, `legal_provisions`, `legal_provision_versions`, `legal_import_runs`, `legal_import_findings`, `legal_sources`
 - **Abhängigkeiten:** `knowledge.legal-corpus`, `knowledge.legal-import`, `knowledge.law-text-reader`
 - **Selbsttests:** `legal-corpus`
-- **Unit-Tests:** `src/features/knowledge/legal-admin/__tests__/logic.test.ts`, `src/features/knowledge/legal-admin/__tests__/LegalCorpusAdmin.test.tsx`
+- **Unit-Tests:** `src/features/knowledge/legal-admin/__tests__/logic.test.ts`, `src/features/knowledge/legal-admin/__tests__/LegalCorpusAdmin.test.tsx`, `src/features/knowledge/legal-admin/__tests__/api.test.ts`
 - **Integrationstests:** —
 - **Browser-Tests:** —
 - **Dokumentation:** `docs/legal-import-administration.md`
@@ -1031,6 +1031,7 @@ Superadmin-Verwaltung „Rechtsdatenbestand“ mit fünf Reitern: Übersicht, Re
 - src/components/administration/AdminSidebar.tsx
 - src/pages/Administration.tsx
 - docs/legal-import-administration.md
+- src/features/knowledge/legal-admin/__tests__/api.test.ts
 
 **Bekannte Einschränkungen**
 
@@ -1039,7 +1040,7 @@ Superadmin-Verwaltung „Rechtsdatenbestand“ mit fünf Reitern: Übersicht, Re
 - Die Importvorschau kann neue, geänderte und unveränderte Normen nur dann einzeln ausweisen, wenn die Dry-Run-RPC diese Änderungen liefert; sonst werden nur Zählwerte und Konflikte angezeigt.
 - Eine Freigabe in der Oberfläche ersetzt keine Rechteklärung; gesperrte Quellen werden nicht automatisch abgerufen.
 - Es gibt keine automatische Quellenüberwachung, Veröffentlichung oder Neubewertung von Wissenseinträgen.
-- Am 3. Dezember 2026 bestanden 9 Unit-/Komponententests und der PGlite-Datenbanktest. Ein echter Produktivimport, ein realer Quellenabruf und ein Browser-Klicktest wurden nicht ausgeführt.
+- Am 3. Dezember 2026 bestanden 10 Unit-/Komponententests und der PGlite-Datenbanktest. Ein echter Produktivimport, ein realer Quellenabruf und ein Browser-Klicktest wurden nicht ausgeführt.
 
 **Offene Prüfpunkte**
 
