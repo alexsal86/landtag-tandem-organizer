@@ -8,24 +8,24 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 
 | Kennzahl | Wert |
 |---|---:|
-| Erfasste Funktionen | 322 |
+| Erfasste Funktionen | 323 |
 | Funktionsbereiche | 16 |
 | Unterbereiche | 125 |
-| Implementiert | 315 |
+| Implementiert | 316 |
 | Teilweise implementiert | 2 |
 | Deaktiviert | 0 |
 | Potenziell verwaist | 0 |
 | Prüfkandidaten (offene Punkte) | 58 |
-| Funktionen mit Selbsttest | 194 |
-| Funktionen mit Unit-Test | 103 |
-| Funktionen mit Integrationstest | 15 |
+| Funktionen mit Selbsttest | 195 |
+| Funktionen mit Unit-Test | 104 |
+| Funktionen mit Integrationstest | 16 |
 | Funktionen mit Browser-Test | 4 |
 | Funktionen mit Security-Test | 1 |
 | Funktionen ohne zugeordneten Test | 82 |
 | Funktionen ohne Dokumentationsverweis | 179 |
-| Funktionen mit bekannten Einschränkungen | 146 |
+| Funktionen mit bekannten Einschränkungen | 147 |
 | Nicht nachweisbar eingebundene Funktionen | 1 |
-| Technische Zuordnungen | 2038 |
+| Technische Zuordnungen | 2044 |
 
 ## Funktionsbereiche
 
@@ -46,13 +46,13 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | [Veranstaltungen & Umfragen](./veranstaltungen.md) | 3 | 9 | 8 | 2 | 6 |
 | [Vorgänge & Fallakten](./vorgaenge.md) | 7 | 23 | 22 | 2 | 14 |
 | [Wahlanalyse & Wahlhistorie](./wahl.md) | 4 | 23 | 23 | 12 | 15 |
-| [Wissensbereich](./wissen.md) | 9 | 26 | 26 | 5 | 11 |
+| [Wissensbereich](./wissen.md) | 9 | 27 | 27 | 5 | 11 |
 
 ## Kategorien
 
 | Kategorie | Funktionen |
 |---|---:|
-| fachlich | 219 |
+| fachlich | 220 |
 | administrativ | 31 |
 | automatisiert | 22 |
 | integration | 27 |
@@ -63,7 +63,7 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 
 | Status | Funktionen |
 |---|---:|
-| implementiert | 315 |
+| implementiert | 316 |
 | teilweise | 2 |
 | deaktiviert | 0 |
 | verwaist | 0 |
@@ -77,7 +77,7 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 |---|---:|
 | UI | 165 |
 | systemseitig | 42 |
-| rollenabhängig | 109 |
+| rollenabhängig | 110 |
 | Feature Flag | 1 |
 | ohne Einbindung | 1 |
 | ungeprüft | 0 |
@@ -87,7 +87,7 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 
 | Abdeckung | Funktionen |
 |---|---:|
-| Selbsttest | 169 |
+| Selbsttest | 170 |
 | Unit-Test | 48 |
 | Integrationstest | 5 |
 | Browser-Test | 0 |

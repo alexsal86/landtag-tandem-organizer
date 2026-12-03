@@ -18,6 +18,7 @@ export const lawsCatalogScenario: TestScenario = {
     "legal_acts",
     "legal_act_versions",
     "law_catalog_pins",
+    "law_fraktion_notes",
     "law_provision_notes",
     "knowledge_law_links",
   ],
@@ -32,7 +33,9 @@ export const lawsCatalogScenario: TestScenario = {
     "Die Detailroute bleibt direkt verlinkbar; der Geltungsbereich wird einheitlich beschriftet",
     "Der zentrale Katalog-Selbsttest und der Selbsttest der einheitlichen Gesetzesbasis laufen in einer Untertransaktion und rollen alle Prüfdaten zurück",
     "Norm-Notizen validieren Norm und Fassung serverseitig, sind nicht direkt beschreibbar und bleiben auf das eigene Büro beschränkt",
+    "Der Fraktions-Fachvermerk validiert die dauerhafte Norm, ist nicht direkt beschreibbar und wird nur über die Fraktionsaktion für parlamentarische Berater gepflegt",
     "Die aggregierte Corpus-Nutzung liefert nur Zählwerte und Akten, keine Fragetexte, Notizinhalte oder Bürozuordnungen",
+    "Der Fraktions-Fachvermerk ist an die dauerhafte Norm gebunden, für verknüpfte Büros lesbar und nur für parlamentarische Berater über eine explizite Fraktionsaktion schreibbar",
   ],
   limitations: [
     "Der Server-Selbsttest läuft in einer Untertransaktion und rollt alle Prüfdaten zurück; es bleiben keine Markierungen zurück.",
@@ -239,6 +242,49 @@ export const lawsCatalogScenario: TestScenario = {
           details: {
             checks: result?.checks,
             unverified: result?.unverified,
+          },
+        };
+      },
+    },
+    {
+      id: "faction-note-contract",
+      label: "Fraktions-Fachvermerk: Normbindung und Schreibschutz",
+      kind: "db",
+      run: async ctx => {
+        const call = (supabase.rpc as unknown as (
+          fn: string,
+          args?: Record<string, unknown>,
+        ) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>).bind(supabase);
+        const missingNorm = await call("law_fraktion_note_get", {
+          p_tenant: ctx.tenantId,
+          p_act: crypto.randomUUID(),
+          p_provision: crypto.randomUUID(),
+        });
+        const validatesIdentity = missingNorm.error?.code === "22023";
+
+        const direct = await supabase
+          .from("law_fraktion_notes" as never)
+          .insert({
+            fraktion_tenant_id: ctx.tenantId,
+            act_id: crypto.randomUUID(),
+            provision_id: crypto.randomUUID(),
+            body: "Direkter Selbsttest",
+            created_by: ctx.userId,
+            updated_by: ctx.userId,
+          } as never);
+        const directDenied = Boolean(direct.error) && direct.data === null;
+
+        const ok = validatesIdentity && directDenied;
+        return {
+          ok,
+          message: ok
+            ? "Der Fraktions-Fachvermerk prüft die dauerhafte Norm serverseitig; direkte Tabellenschreibzugriffe sind gesperrt."
+            : "Der Vertrag für den Fraktions-Fachvermerk ist nicht erfüllt.",
+          details: {
+            validatesIdentity,
+            directDenied,
+            getError: missingNorm.error?.code ?? null,
+            directError: direct.error?.code ?? null,
           },
         };
       },

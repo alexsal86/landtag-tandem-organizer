@@ -11,8 +11,11 @@ Die Matrix definiert die Obergrenze und die initial gespeicherten Regeln. Die Pl
 | `fraktion.workspace.read` – Arbeitsbereich öffnen | Ja | Ja | Ja | Ja |
 | `fraktion.members.read` – Fraktionsmitgliedschaften einsehen | Ja | — | Ja | — |
 | `fraktion.members.manage` – bestehende untergeordnete Mitgliedschaften ändern, deaktivieren oder reaktivieren | Ja | — | — | — |
+| `fraktion.law-note.write` – offiziellen Fraktions-Fachvermerk an einer Norm hinterlegen, ändern oder entfernen | — | Ja | — | — |
 
 Für die Plattform gibt es einen getrennten Verwaltungsweg über `set_fraktion_membership`. Er erlaubt die Zuweisung vorhandener Konten und der Geschäftsführung. Die Geschäftsführung kann keine neuen Mitglieder hinzufügen, keine Geschäftsführung vergeben oder ändern und die eigene Mitgliedschaft nicht bearbeiten. Die Plattformrolle allein gilt bei Fachaktionsprüfungen der Fraktion nicht als Mitgliedschaft. Der Arbeitsbereich zeigt Mitgliedschaftsdaten ohne Zugriff auf personenbezogene Büroprofile.
+
+Der Fraktions-Fachvermerk ist eine eigene Ebene neben den mandantenprivaten Büro-Notizen. Er hängt an der dauerhaften Norm, nicht an einer einzelnen Fassung, und wird serverseitig aus dem aktuellen Mandanten und der aktiven Büro-Verknüpfung aufgelöst. Lesen dürfen aktive Mitglieder der Fraktion und alle aktiven Mitglieder der aktuell verknüpften Büros. Schreiben, Ändern und Entfernen darf nur `parlamentarischer_berater` über `fraktion.law-note.write`; pro Fraktion und Norm existiert genau ein offizieller Vermerk. Direkte Tabellenzugriffe sind gesperrt, und der Vermerk erscheint nicht in der Wissenssuche.
 
 Weitere Fachaktionen, etwa Veröffentlichung, fachliche Entscheidung oder Abstimmung, benötigen einen eigenen Aktionseintrag, eine Objektprüfung und einen freigegebenen Serverpfad. Die Rollenbezeichnung allein schaltet sie nicht frei.
 
@@ -27,6 +30,6 @@ Weitere Fachaktionen, etwa Veröffentlichung, fachliche Entscheidung oder Abstim
 
 ## Prüfnachweis
 
-`npm run test:fraktion-roles:db` spielt die Rollenmigrationen in eine Testdatenbank mit Büro A, Büro B und Fraktion ein. Geprüft werden rollenverschiedene Doppelmitgliedschaften, Altrollen, gefälschte Personen- und Mandantenparameter, direkter Schreibzugriff, unzulässige Matrixregeln, fehlende Regeln, Sperren nach Entzug und Deaktivierung sowie die getrennte Plattformzuweisung.
+`npm run test:fraktion-roles:db` spielt die Rollenmigrationen in eine Testdatenbank mit Büro A, Büro B und Fraktion ein. Geprüft werden rollenverschiedene Doppelmitgliedschaften, Altrollen, gefälschte Personen- und Mandantenparameter, direkter Schreibzugriff, unzulässige Matrixregeln, fehlende Regeln, Sperren nach Entzug und Deaktivierung sowie die getrennte Plattformzuweisung. Derselbe Lauf prüft den Fraktions-Fachvermerk: Lesbarkeit in beiden verknüpften Büros, Schreibsperre für Geschäftsführung und Verwaltung, Revisionsschutz, Ende einer Büro-Verknüpfung und die Sperre direkter Tabellenschreibzugriffe.
 
 [Architektur](fraktion-architecture.md) · [Datenbanktests](../scripts/test-fraktion-roles.mjs)

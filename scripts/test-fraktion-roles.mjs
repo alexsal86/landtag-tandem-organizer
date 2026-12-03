@@ -330,6 +330,188 @@ try {
   await as(managing);
   assert.equal(await action(managing, faction, 'fraktion.members.manage'), false);
   await reject(setRole(faction, member, 'fraktionsmitglied'), '42501');
+  // Fraktionsweiter Fachvermerk: eigene Tabelle, eine Zeile je Fraktion und
+  // dauerhafter Norm, Lesen für verknüpfte Büros, Schreiben nur für den
+  // parlamentarischen Berater.
+  await db.exec('reset role');
+  await db.exec(`
+    create table public.legal_acts (
+      id uuid primary key,
+      title text not null
+    );
+    create table public.legal_provisions (
+      id uuid not null,
+      act_id uuid not null references public.legal_acts(id) on delete cascade,
+      primary key (act_id, id)
+    );
+    create or replace function public.update_updated_at_column()
+    returns trigger language plpgsql as $$
+    begin
+      new.updated_at = now();
+      return new;
+    end
+    $$;
+    create table public.fraktion_buero_links (
+      id uuid primary key default gen_random_uuid(),
+      fraktion_tenant_id uuid not null references public.tenants(id),
+      buero_tenant_id uuid not null references public.tenants(id),
+      valid_from timestamptz not null default statement_timestamp(),
+      valid_until timestamptz
+    );
+    create view public.fraktion_buero_aktive_links as
+    select link.*
+    from public.fraktion_buero_links link
+    join public.tenants fraktion on fraktion.id = link.fraktion_tenant_id
+    join public.tenants buero on buero.id = link.buero_tenant_id
+    where fraktion.is_active and buero.is_active
+      and tstzrange(link.valid_from, link.valid_until, '[)') @> statement_timestamp();
+  `);
+  await db.exec(await sql('20261204000600_law_fraktion_notes.sql'));
+
+  const factionAct = uuid(41);
+  const factionProvision = uuid(42);
+  await query('update public.tenants set name=$2 where id=$1', [faction, 'Testfraktion']);
+  await query('update public.profiles set display_name=$2 where user_id=$1', [advising, 'Beraterin Beispiel']);
+  await query(
+    'insert into public.fraktion_buero_links (fraktion_tenant_id, buero_tenant_id) values ($1,$2),($1,$3)',
+    [faction, officeA, officeB],
+  );
+  await query('insert into public.legal_acts (id,title) values ($1,$2)', [factionAct, 'Fraktionsgesetz']);
+  await query('insert into public.legal_provisions (id,act_id) values ($1,$2)', [factionProvision, factionAct]);
+  assert.equal(
+    await scalar("select public.fraktion_action_roles('fraktion.law-note.write')::text"),
+    '{parlamentarischer_berater}',
+  );
+  assert.equal(
+    await scalar(
+      "select count(*) from public.action_permissions where tenant_id=$1 and action_key='fraktion.law-note.write' and allowed_roles=array['parlamentarischer_berater']::public.app_role[]",
+      [faction],
+    ),
+    1,
+  );
+
+  const factionPage = async (tenant) =>
+    (await query(
+      'select public.law_fraktion_note_get($1,$2,$3) as page',
+      [tenant, factionAct, factionProvision],
+    ))[0].page;
+  const saveFactionNote = (tenant, body, revision = null) =>
+    query(
+      'select public.law_fraktion_note_save($1,$2,$3,$4,$5) as note',
+      [tenant, factionAct, factionProvision, body, revision],
+    );
+
+  await as(advising);
+  const emptyNote = await factionPage(officeB);
+  assert.equal(emptyNote.faction_id, faction);
+  assert.equal(emptyNote.faction_name, 'Testfraktion');
+  assert.equal(emptyNote.can_write, true);
+  assert.equal(emptyNote.note, null);
+
+  const body =
+    'Achtung: § 8 Abs. 2 wird im kommenden Haushaltsbegleitgesetz geändert; ' +
+    'Streitpunkt: Kita-Finanzierung; Fraktionslinie: Ablehnung der Deckelung.';
+  const created = (await saveFactionNote(officeB, body))[0].note;
+  assert.equal(created.body, body);
+  assert.equal(created.revision, 1);
+  assert.equal(created.faction_id, faction);
+
+  const visibleInOfficeB = await factionPage(officeB);
+  assert.equal(visibleInOfficeB.note.body, body);
+  assert.equal(visibleInOfficeB.note.author_name, 'Beraterin Beispiel');
+
+  await as(managing);
+  const visibleInOfficeA = await factionPage(officeA);
+  assert.equal(visibleInOfficeA.note.body, body);
+  assert.equal(visibleInOfficeA.can_write, false);
+  await reject(
+    saveFactionNote(officeA, 'Nicht erlaubte Änderung'),
+    '42501',
+    'Nur parlamentarische Berater dürfen den Fraktionsvermerk ändern',
+  );
+
+  await as(secretary);
+  const visibleInFaction = await factionPage(faction);
+  assert.equal(visibleInFaction.note.body, body);
+  assert.equal(visibleInFaction.can_write, false);
+
+  await as(outsider);
+  await reject(
+    factionPage(faction),
+    '42501',
+    'Ohne Fraktionsmitgliedschaft ist der Fachvermerk nicht lesbar',
+  );
+
+  await as(advising);
+  await reject(
+    saveFactionNote(officeB, 'Veraltete Änderung', 99),
+    '40001',
+    'Veraltete Revision wird abgelehnt',
+  );
+  const updated = (await saveFactionNote(officeB, 'Aktualisierte Fraktionslinie.', 1))[0].note;
+  assert.equal(updated.revision, 2);
+  assert.equal(updated.body, 'Aktualisierte Fraktionslinie.');
+    await db.exec('reset role');
+  assert.equal(
+    await scalar('select count(*) from public.law_fraktion_notes where fraktion_tenant_id=$1', [faction]),
+    1,
+    'Pro Fraktion und Norm existiert genau ein offizieller Vermerk',
+  );
+  await as(advising);
+  await reject(saveFactionNote(officeB, ''),
+    '22023',
+    'Leerer Fraktionsvermerk wird abgelehnt',
+  );
+  await reject(
+    query('select public.law_fraktion_note_get($1,$2,$3)', [officeB, factionAct, uuid(99)]),
+    '22023',
+    'Fremde Norm wird abgelehnt',
+  );
+  await reject(
+    query(
+      `insert into public.law_fraktion_notes
+         (fraktion_tenant_id, act_id, provision_id, body, created_by, updated_by)
+       values ($1,$2,$3,'Direkt',$4,$4)`,
+      [faction, factionAct, factionProvision, advising],
+    ),
+    '42501',
+    'Direkter INSERT bleibt gesperrt',
+  );
+
+  // Eine beendete Büro-Verknüpfung entfernt die Lesbarkeit, ohne den Vermerk
+  // zu löschen; nach Wiederherstellung ist er erneut sichtbar.
+  await db.exec('reset role');
+  await query(
+    'update public.fraktion_buero_links set valid_until=statement_timestamp() where buero_tenant_id=$1',
+    [officeA],
+  );
+  await as(managing);
+  const withoutLink = await factionPage(officeA);
+  assert.equal(withoutLink.faction_id, null);
+  assert.equal(withoutLink.note, null);
+  await db.exec('reset role');
+  await query(
+    'update public.fraktion_buero_links set valid_until=null where buero_tenant_id=$1',
+    [officeA],
+  );
+
+  await as(managing);
+  await reject(
+    query('select public.law_fraktion_note_delete($1,$2,$3)', [officeA, factionAct, factionProvision]),
+    '42501',
+    'Nur parlamentarische Berater dürfen den Fraktionsvermerk entfernen',
+  );
+  await as(advising);
+  assert.equal(
+    (await query('select public.law_fraktion_note_delete($1,$2,$3) as ok', [officeB, factionAct, factionProvision]))[0].ok,
+    true,
+  );
+  await db.exec('reset role');
+  assert.equal(
+    await scalar('select count(*) from public.law_fraktion_notes where fraktion_tenant_id=$1', [faction]),
+    0,
+  );
+
   await as(null, 'service_role');
   await query('update public.tenants set is_active=false where id=$1', [faction]);
   await as(managing);
@@ -338,7 +520,7 @@ try {
   assert.equal(await scalar('select public.get_current_tenant_role($1)', [officeA]), 'praktikant');
   await as(null, 'anon');
   await reject(setRole(faction, member, 'fraktionsmitglied'), '42501');
-  console.log('Fraktionsrollen: Matrix, Büroleitungsgrenzen, Profil-RLS, Neu-Zähler und transaktionale Provisionierung geprüft.');
+  console.log('Fraktionsrollen: Matrix, Büroleitungsgrenzen, Profil-RLS, Neu-Zähler, transaktionale Provisionierung und Fraktions-Fachvermerk geprüft.');
 } catch (error) {
   console.error(error.stack, error.code);
   process.exitCode = 1;

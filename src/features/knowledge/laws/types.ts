@@ -149,6 +149,34 @@ export interface LawProvisionNoteSaveInput {
   expectedRevision: number | null;
 }
 
+/** Offizieller Fraktions-Fachvermerk zu einer dauerhaften Norm. */
+export interface LawFactionNote {
+  id: string;
+  faction_id: string;
+  act_id: string;
+  provision_id: string;
+  body: string;
+  revision: number;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  author_name: string;
+}
+
+export interface LawFactionNotePage {
+  faction_id: string | null;
+  faction_name: string | null;
+  can_write: boolean;
+  note: LawFactionNote | null;
+}
+
+export interface LawFactionNoteSaveInput {
+  lawId: string;
+  provisionId: string;
+  body: string;
+  expectedRevision: number | null;
+}
+
 export type LawKnowledgeItem = KnowledgeSummary & {
   links: LawKnowledgeLinkRef[];
 };

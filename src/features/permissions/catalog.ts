@@ -12,6 +12,7 @@ export const FRAKTION_ACTION_KEYS: Array<{ key: string; label: string; roles: re
   { key: "fraktion.workspace.read", label: "Fraktionsarbeitsbereich öffnen", roles: FRAKTION_ROLES.map(role => role.value) },
   { key: "fraktion.members.read", label: "Fraktionsmitgliedschaften einsehen", roles: ["fraktionsgeschaeftsfuehrer", "fraktionsverwaltung"] },
   { key: "fraktion.members.manage", label: "Bestehende Fraktionsmitgliedschaften verwalten", roles: ["fraktionsgeschaeftsfuehrer"] },
+  { key: "fraktion.law-note.write", label: "Fraktions-Fachvermerk an einer Norm pflegen", roles: ["parlamentarischer_berater"] },
 ];
 
 export type PermissionRole = (typeof PERMISSION_ROLES)[number]["value"];

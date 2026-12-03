@@ -2,8 +2,8 @@
   "schemaVersion": 2,
   "source": "src/integrations/supabase/types.ts",
   "counts": {
-    "total": 394,
-    "scenario": 138,
+    "total": 395,
+    "scenario": 139,
     "deferred": 114,
     "excluded": 142,
     "missing": 0,
@@ -1680,6 +1680,7 @@
         "legal_acts",
         "legal_act_versions",
         "law_catalog_pins",
+        "law_fraktion_notes",
         "law_provision_notes",
         "knowledge_law_links"
       ],
@@ -4659,6 +4660,14 @@
     },
     {
       "table": "law_catalog_pins",
+      "status": "scenario",
+      "scenarios": [
+        "laws-catalog"
+      ],
+      "exception": null
+    },
+    {
+      "table": "law_fraktion_notes",
       "status": "scenario",
       "scenarios": [
         "laws-catalog"

@@ -2849,6 +2849,13 @@
       "area": "wissen"
     }
   ],
+  "law_fraktion_notes": [
+    {
+      "id": "knowledge.law-faction-notes",
+      "name": "Fraktionsweiter Fachvermerk an Normen",
+      "area": "wissen"
+    }
+  ],
   "law_proceeding_events": [
     {
       "id": "knowledge.law-proceedings",
@@ -2943,6 +2950,11 @@
     {
       "id": "knowledge.law-chronicle",
       "name": "Chronik der Gesetzesakte",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.law-faction-notes",
+      "name": "Fraktionsweiter Fachvermerk an Normen",
       "area": "wissen"
     },
     {
@@ -3056,6 +3068,11 @@
     {
       "id": "knowledge.law-chronicle",
       "name": "Chronik der Gesetzesakte",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.law-faction-notes",
+      "name": "Fraktionsweiter Fachvermerk an Normen",
       "area": "wissen"
     },
     {
@@ -5362,6 +5379,11 @@
       "id": "admin.tenants",
       "name": "Mandantenverwaltung",
       "area": "verwaltung"
+    },
+    {
+      "id": "knowledge.law-faction-notes",
+      "name": "Fraktionsweiter Fachvermerk an Normen",
+      "area": "wissen"
     },
     {
       "id": "topics.ministry-cloud",

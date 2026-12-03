@@ -1495,6 +1495,70 @@
       ]
     },
     {
+      "id": "knowledge.law-faction-notes",
+      "subarea": "Gesetzeskatalog",
+      "name": "Fraktionsweiter Fachvermerk an Normen",
+      "description": "Offizieller Fraktions-Fachvermerk direkt unter dem Normtext, getrennt von den mandantenprivaten Büro-Notizen. Der Vermerk hängt an der dauerhaften Norm und bleibt beim Fassungswechsel sichtbar. Lesen dürfen aktive Mitglieder der Fraktion und alle aktiven Mitglieder der aktuell verknüpften Büros; die Fraktion wird serverseitig aus dem aktuellen Mandanten und der Büro-Verknüpfung aufgelöst. Schreiben, Ändern und Entfernen darf ausschließlich die Fraktionsrolle parlamentarischer_berater über die explizite Aktion fraktion.law-note.write. Es gibt genau einen offiziellen Vermerk je Fraktion und Norm; direkte Tabellenzugriffe sind gesperrt. Der Vermerk ist kein Wissensbestand und erscheint nicht in der Wissenssuche.",
+      "category": "fachlich",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "rollenabhaengig",
+      "coverage": "selftest",
+      "testResult": "nicht-ausgefuehrt",
+      "routes": [
+        "/wissen/gesetze/:lawId"
+      ],
+      "evidence": [
+        "supabase/migrations/20261204000600_law_fraktion_notes.sql",
+        "src/features/knowledge/laws/components/LawFactionNote.tsx",
+        "src/features/knowledge/laws/components/LawTextReader.tsx",
+        "src/features/knowledge/laws/hooks.ts",
+        "src/features/knowledge/laws/types.ts",
+        "scripts/test-fraktion-roles.mjs",
+        "src/features/selftest/scenarios/laws-catalog.ts"
+      ],
+      "components": [
+        "src/features/knowledge/laws/components/LawFactionNote.tsx"
+      ],
+      "hooks": [
+        "src/features/knowledge/laws/hooks.ts"
+      ],
+      "rpcs": [
+        "law_fraktion_note_get",
+        "law_fraktion_note_save",
+        "law_fraktion_note_delete"
+      ],
+      "tables": [
+        "law_fraktion_notes",
+        "legal_acts",
+        "legal_provisions",
+        "tenants"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter",
+        "praktikant",
+        "parlamentarischer_berater"
+      ],
+      "scenarios": [
+        "laws-catalog"
+      ],
+      "unitTests": [
+        "src/features/knowledge/laws/components/LawFactionNote.test.tsx"
+      ],
+      "integrationTests": [
+        "scripts/test-fraktion-roles.mjs"
+      ],
+      "docs": [
+        "docs/fraktion-permissions.md"
+      ],
+      "limitations": [
+        "Der PGlite-Test prüft Rollen, Büro-Verknüpfung, Revisionsschutz und direkte Tabellensperren; ein angemeldeter Browser-Klicktest der neuen Reader-Karte wurde nicht ausgeführt.",
+        "Der Vermerk wird bewusst nicht in die Wissenssuche aufgenommen und nicht als Wissensbeitrag gezählt.",
+        "Es gibt genau einen offiziellen Vermerk je Fraktion und dauerhafter Norm; mehrere parallele Fraktionsvermerke sind nicht vorgesehen."
+      ]
+    },
+    {
       "id": "knowledge.law-provision-notes",
       "subarea": "Gesetzeskatalog",
       "name": "Mandantenprivate Norm-Notizen",

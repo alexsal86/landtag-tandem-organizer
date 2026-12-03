@@ -9,7 +9,7 @@ Dieser Bericht trennt **eindeutig nachweisbare Inkonsistenzen** von **heuristisc
 Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie werden hier nicht dupliziert. Dieser Bericht listet die verbleibenden Review-Hinweise und Prüfkandidaten.
 
 - Review-Hinweise: **0**
-- Nicht zugeordnete Objekte: **4**, davon ohne Ausnahme: **0**
+- Nicht zugeordnete Objekte: **5**, davon ohne Ausnahme: **0**
 
 ## Funktionen ohne zugeordneten Test (82)
 
@@ -294,7 +294,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `platform.notification-delivery-legacy-policy` — Frühere fachübergreifende Zustellrichtlinie (ersetzt) (entfernt)
 - `cases.legacy-routes` — Legacy-Vorgangsrouten (veraltet)
 
-## Funktionen mit Einschränkungen oder offenen Punkten (171)
+## Funktionen mit Einschränkungen oder offenen Punkten (172)
 
 ### `mywork.dashboard`
 
@@ -1240,6 +1240,12 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Am 2. Dezember 2026 wurde die Chronik über zwei Wahlperioden (17 und 18) im PGlite-Test geprüft; die PGlite- und Vitest-Prüfungen bestanden. Ein angemeldeter Browserlauf und ein Lauf im Selbsttest-Center wurden nicht ausgeführt und gelten nicht als bestandener Geschäftsprozess.
 - Die Chronik ist an den zentralen Rechtsakt gebunden; lokale Gesetzesakten mit eigenen PARLIS-Verknüpfungen gibt es nicht mehr.
 
+### `knowledge.law-faction-notes`
+
+- Der PGlite-Test prüft Rollen, Büro-Verknüpfung, Revisionsschutz und direkte Tabellensperren; ein angemeldeter Browser-Klicktest der neuen Reader-Karte wurde nicht ausgeführt.
+- Der Vermerk wird bewusst nicht in die Wissenssuche aufgenommen und nicht als Wissensbeitrag gezählt.
+- Es gibt genau einen offiziellen Vermerk je Fraktion und dauerhafter Norm; mehrere parallele Fraktionsvermerke sind nicht vorgesehen.
+
 ### `knowledge.law-provision-notes`
 
 - RLS und RPCs werden im PGlite-Datenbanktest mit zwei Büros geprüft; ein Browser-Klicktest der Notizoberfläche wurde nicht ausgeführt.
@@ -1287,3 +1293,4 @@ Ausnahmen liegen versioniert in `src/features/feature-catalog/exceptions.json`; 
 | rpc | `mirror_case_item_timeline_event` | Triggerfunktion auf case_item_timeline; fachlich gehört sie zu cases.timeline, ist aber kein aufrufbarer Endpunkt. |
 | rpc | `case_item_timeline_append_only` | Triggerfunktion, die Änderungen und Löschungen am Verlauf abweist; kein aufrufbarer Endpunkt, geprüft über den Selbsttestschritt timeline-append-only. |
 | rpc | `storage_folder_uuid` | Technische UUID-Hilfsfunktion aus dem generierten Schema. Im Repository ist kein fachlicher Client-Aufruf belegt. |
+| rpc | `private.law_fraktion_note_context` | Interner Resolver für den Fraktions-Fachvermerk; löst Fraktion, verknüpftes Büro und Schreibrolle serverseitig auf. Kein öffentlicher Endpunkt, sondern ausschließlich von den drei Fach-RPCs aufgerufen. |

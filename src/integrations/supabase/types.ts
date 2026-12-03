@@ -11605,6 +11605,68 @@ export type Database = {
           },
         ]
       }
+      law_fraktion_notes: {
+        Row: {
+          act_id: string
+          body: string
+          created_at: string
+          created_by: string
+          fraktion_tenant_id: string
+          id: string
+          provision_id: string
+          revision: number
+          updated_at: string
+          updated_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          act_id: string
+          body: string
+          created_at?: string
+          created_by: string
+          fraktion_tenant_id: string
+          id?: string
+          provision_id: string
+          revision?: number
+          updated_at?: string
+          updated_by: string
+        }
+        Update: {
+          act_id?: string
+          body?: string
+          created_at?: string
+          created_by?: string
+          fraktion_tenant_id?: string
+          id?: string
+          provision_id?: string
+          revision?: number
+          updated_at?: string
+          updated_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "law_fraktion_notes_act_fkey"
+            columns: ["act_id"]
+            isOneToOne: false
+            referencedRelation: "legal_acts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "law_fraktion_notes_provision_fkey"
+            columns: ["act_id", "provision_id"]
+            isOneToOne: false
+            referencedRelation: "legal_provisions"
+            referencedColumns: ["act_id", "id"]
+          },
+          {
+            foreignKeyName: "law_fraktion_notes_fraktion_tenant_id_fkey"
+            columns: ["fraktion_tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       law_proceeding_events: {
         Row: {
           actor_id: string | null
@@ -24721,6 +24783,24 @@ export type Database = {
         Returns: Json
       }
       law_proceedings_selftest: { Args: { p_tenant: string }; Returns: Json }
+      law_fraktion_note_delete: {
+        Args: { p_act: string; p_provision: string; p_tenant: string }
+        Returns: boolean
+      }
+      law_fraktion_note_get: {
+        Args: { p_act: string; p_provision: string; p_tenant: string }
+        Returns: Json
+      }
+      law_fraktion_note_save: {
+        Args: {
+          p_act: string
+          p_body: string
+          p_expected_revision?: number
+          p_provision: string
+          p_tenant: string
+        }
+        Returns: Json
+      }
       law_provision_knowledge_counts: {
         Args: { p_law: string; p_tenant: string }
         Returns: {

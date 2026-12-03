@@ -62,6 +62,7 @@ import {
 } from "../provisionActions";
 import { knowledgeQuestionPath } from "../../logic";
 import { AskQuestionDialog } from "../../components/AskQuestionDialog";
+import { LawFactionNote } from "./LawFactionNote";
 import { LawProvisionKnowledge } from "./LawProvisionKnowledge";
 import { LawKnowledgeAssignDialog } from "./LawKnowledgeAssignDialog";
 import {
@@ -1229,6 +1230,14 @@ export function LawTextReader({
                   </ol>
                 )}
               </div>
+
+              {knowledgeEnabled && (
+                <LawFactionNote
+                  key={selectedProvision.provision_id}
+                  lawId={lawId}
+                  provisionId={selectedProvision.provision_id}
+                />
+              )}
 
               {selectionExcerpt && (
                 <div className={styles.selectionAction} role="status">

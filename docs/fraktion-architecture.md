@@ -65,7 +65,7 @@ Die folgenden Rollen sind Soll-Rollen. Aktionen werden je Mandantentyp explizit 
 | Büro | `praktikant` | Definierte lokale Leserechte und zugewiesene Aufgaben. Austauschfreigabe, Rollenverwaltung und HR-Daten bleiben gesperrt. |
 | Fraktion | `fraktionsgeschaeftsfuehrer` | Bestehende untergeordnete Fraktionsmitgliedschaften verwalten. Weitere Freigaben erfordern ausdrücklich registrierte Aktionen. |
 | Fraktion | `fraktionsmitglied` | Eigene Fraktionsarbeit und Teilnahme an ausdrücklich zugewiesenen Abstimmungen. Eine Büro-Rolle oder ein Mandat trägt diese Mitgliedschaft nicht automatisch ein. |
-| Fraktion | `parlamentarischer_berater` | Fraktionsarbeitsbereich öffnen. Vorbereitung von Entscheidungen und Veröffentlichungen erfordert jeweils eine Fachaktion. |
+| Fraktion | `parlamentarischer_berater` | Fraktionsarbeitsbereich öffnen und Fraktions-Fachvermerke an Normen pflegen. Vorbereitung von Entscheidungen und Veröffentlichungen erfordert jeweils eine weitere Fachaktion. |
 | Fraktion | `fraktionsverwaltung` | Fraktionsarbeitsbereich und Fraktionsmitgliedschaften einsehen. |
 | Plattform | Plattformadministration | Mandanten und Plattformkonfiguration verwalten, Betrieb und Wiederherstellung durchführen. Fachlicher Inhalt setzt eine separat zugewiesene Fachmitgliedschaft voraus. Identitäts- und Inhaltsverwaltung bleiben getrennte Aktionen. |
 | System | Dienstidentität | Zweckgebundene technische Aktionen wie Zustellung, Folgejob und Aufbewahrung. Jeder Lauf ist auf Mandant, Zielobjekt und erforderliche Aktion beschränkt. |

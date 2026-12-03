@@ -6,7 +6,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 
 ## Funktionen je Rolle
 
-### `abgeordneter` — 230 Funktionen
+### `abgeordneter` — 231 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -237,9 +237,10 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.law-links` — Zuordnung von Wissenseinträgen zu Gesetzen und Normen
 - `knowledge.law-proceedings` — Zuordnung parlamentarischer Vorgänge zu zentralen Rechtsakten
 - `knowledge.law-chronicle` — Chronik der Gesetzesakte
+- `knowledge.law-faction-notes` — Fraktionsweiter Fachvermerk an Normen
 - `knowledge.law-provision-notes` — Mandantenprivate Norm-Notizen
 
-### `bueroleitung` — 275 Funktionen
+### `bueroleitung` — 276 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -515,9 +516,10 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.law-links` — Zuordnung von Wissenseinträgen zu Gesetzen und Normen
 - `knowledge.law-proceedings` — Zuordnung parlamentarischer Vorgänge zu zentralen Rechtsakten
 - `knowledge.law-chronicle` — Chronik der Gesetzesakte
+- `knowledge.law-faction-notes` — Fraktionsweiter Fachvermerk an Normen
 - `knowledge.law-provision-notes` — Mandantenprivate Norm-Notizen
 
-### `mitarbeiter` — 236 Funktionen
+### `mitarbeiter` — 237 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -754,9 +756,10 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.law-links` — Zuordnung von Wissenseinträgen zu Gesetzen und Normen
 - `knowledge.law-proceedings` — Zuordnung parlamentarischer Vorgänge zu zentralen Rechtsakten
 - `knowledge.law-chronicle` — Chronik der Gesetzesakte
+- `knowledge.law-faction-notes` — Fraktionsweiter Fachvermerk an Normen
 - `knowledge.law-provision-notes` — Mandantenprivate Norm-Notizen
 
-### `praktikant` — 59 Funktionen
+### `praktikant` — 60 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -816,6 +819,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.law-links` — Zuordnung von Wissenseinträgen zu Gesetzen und Normen
 - `knowledge.law-proceedings` — Zuordnung parlamentarischer Vorgänge zu zentralen Rechtsakten
 - `knowledge.law-chronicle` — Chronik der Gesetzesakte
+- `knowledge.law-faction-notes` — Fraktionsweiter Fachvermerk an Normen
 - `knowledge.law-provision-notes` — Mandantenprivate Norm-Notizen
 
 ### `admin` — 57 Funktionen
@@ -975,9 +979,10 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 
 - `admin.fraktion-roles` — Mandantengebundene Fraktionsrollen
 
-### `parlamentarischer_berater` — 1 Funktionen
+### `parlamentarischer_berater` — 2 Funktionen
 
 - `admin.fraktion-roles` — Mandantengebundene Fraktionsrollen
+- `knowledge.law-faction-notes` — Fraktionsweiter Fachvermerk an Normen
 
 ### `fraktionsverwaltung` — 1 Funktionen
 
@@ -1204,6 +1209,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `knowledge.comments-follow` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `knowledge.global-question` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `knowledge.law-chronicle` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
+| `knowledge.law-faction-notes` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`, `parlamentarischer_berater` |
 | `knowledge.law-links` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `knowledge.law-proceedings` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `knowledge.law-provision-notes` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |

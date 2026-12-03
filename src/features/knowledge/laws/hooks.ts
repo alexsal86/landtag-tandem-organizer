@@ -37,6 +37,8 @@ import type {
   LawListItem,
   LawProvisionKnowledgeCount,
   LawProvisionKnowledgeItem,
+  LawFactionNotePage,
+  LawFactionNoteSaveInput,
   LawProvisionKnowledgePage,
   LawProvisionNoteSaveInput,
   LawProvisionNotesPage,
@@ -145,6 +147,19 @@ export const lawProvisionNotesKey = (
   [
     ...lawsKey(userId, tenantId),
     "provision-notes",
+    lawId,
+    provisionId,
+  ] as const;
+
+export const lawFactionNoteKey = (
+  userId: string | undefined,
+  tenantId: string | undefined,
+  lawId: string | null | undefined,
+  provisionId: string | null | undefined,
+) =>
+  [
+    ...lawsKey(userId, tenantId),
+    "faction-note",
     lawId,
     provisionId,
   ] as const;
@@ -607,6 +622,80 @@ export function useLawProvisionNoteMutations() {
       return data;
     },
     onSuccess: invalidate,
+  });
+  return { save, remove };
+}
+
+/** Offizieller Fraktions-Fachvermerk unter dem Normtext. */
+export function useLawFactionNote(
+  lawId: string | null | undefined,
+  provisionId: string | null | undefined,
+) {
+  const { userId, tenantId } = useKnowledgeScope();
+  return useQuery({
+    queryKey: lawFactionNoteKey(userId, tenantId, lawId, provisionId),
+    enabled: Boolean(userId && tenantId && lawId && provisionId),
+    staleTime: 30_000,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase
+        .rpc("law_fraktion_note_get", {
+          p_tenant: tenantId!,
+          p_act: lawId!,
+          p_provision: provisionId!,
+        })
+        .abortSignal(signal);
+      if (error) throw new Error(error.message);
+      const page = (data ?? null) as unknown as Partial<LawFactionNotePage> | null;
+      return {
+        faction_id: page?.faction_id ?? null,
+        faction_name: page?.faction_name ?? null,
+        can_write: page?.can_write === true,
+        note: page?.note ?? null,
+      } satisfies LawFactionNotePage;
+    },
+  });
+}
+
+/** Pflegt den offiziellen Fraktions-Fachvermerk; die Fraktion bleibt serverseitig. */
+export function useLawFactionNoteMutations() {
+  const client = useQueryClient();
+  const { userId, tenantId } = useKnowledgeScope();
+  const invalidate = (lawId: string, provisionId: string) => {
+    void client.invalidateQueries({
+      queryKey: lawFactionNoteKey(userId, tenantId, lawId, provisionId),
+    });
+  };
+  const save = useMutation({
+    mutationFn: async (input: LawFactionNoteSaveInput) => {
+      if (!userId || !tenantId) {
+        throw new Error("Bitte anmelden und ein Büro wählen.");
+      }
+      const { data, error } = await supabase.rpc("law_fraktion_note_save", {
+        p_tenant: tenantId,
+        p_act: input.lawId,
+        p_provision: input.provisionId,
+        p_body: input.body,
+        p_expected_revision: input.expectedRevision ?? undefined,
+      });
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    onSuccess: (_data, input) => invalidate(input.lawId, input.provisionId),
+  });
+  const remove = useMutation({
+    mutationFn: async (input: { lawId: string; provisionId: string }) => {
+      if (!userId || !tenantId) {
+        throw new Error("Bitte anmelden und ein Büro wählen.");
+      }
+      const { data, error } = await supabase.rpc("law_fraktion_note_delete", {
+        p_tenant: tenantId,
+        p_act: input.lawId,
+        p_provision: input.provisionId,
+      });
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    onSuccess: (_data, input) => invalidate(input.lawId, input.provisionId),
   });
   return { save, remove };
 }

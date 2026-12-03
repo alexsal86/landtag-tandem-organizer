@@ -500,6 +500,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `routine_package_runs` | aufgaben, automation, mitarbeit |
 | `routine_package_steps` | aufgaben, automation, mitarbeit |
 | `task_decision_participants` | aufgaben, entscheidungen, verwaltung |
+| `tenants` | organisation, verwaltung, wissen |
 | `topic_module_settings` | organisation, vorgaenge, wissen |
 | `appointment_categories` | termine, verwaltung |
 | `appointment_contacts` | arbeitsbereich, termine |
@@ -559,7 +560,6 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `task_snoozes` | arbeitsbereich, aufgaben |
 | `task_statuses` | aufgaben, verwaltung |
 | `team_announcements` | kommunikation, verwaltung |
-| `tenants` | organisation, verwaltung |
 | `time_entries` | mitarbeit, verwaltung |
 | `topic_backlog` | kommunikation, verwaltung |
 | `user_notification_privacy` | arbeitsbereich, verwaltung |

@@ -2,13 +2,13 @@
 
 _Auto-generiert mit `npm run update:feature-catalog` aus den Fremdschlüsseln in `src/integrations/supabase/types.ts`. Nicht von Hand bearbeiten._
 
-394 Tabellen, 569 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
+395 Tabellen, 572 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
 
 ## Zentrale Tabellen
 
 Tabellen mit mindestens drei eingehenden Verweisen.
 
-### `tenants` — 165 eingehende Verweise
+### `tenants` — 166 eingehende Verweise
 
 | Von | Spalte |
 |---|---|
@@ -94,6 +94,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `knowledge_questions` | `tenant_id` |
 | `knowledge_tags` | `tenant_id` |
 | `law_catalog_pins` | `tenant_id` |
+| `law_fraktion_notes` | `fraktion_tenant_id` |
 | `law_proceeding_events` | `tenant_id` |
 | `law_proceedings` | `tenant_id` |
 | `law_provision_notes` | `tenant_id` |
@@ -468,6 +469,19 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `event_planning_timeline_assignments` | `event_planning_id` |
 | `event_rsvps` | `event_planning_id` |
 
+### `legal_acts` — 8 eingehende Verweise
+
+| Von | Spalte |
+|---|---|
+| `knowledge_law_links` | `legal_act_id` |
+| `law_catalog_pins` | `legal_act_id` |
+| `law_fraktion_notes` | `act_id` |
+| `law_proceedings` | `legal_act_id` |
+| `law_provision_notes` | `act_id` |
+| `legal_act_versions` | `act_id` |
+| `legal_import_runs` | `act_id` |
+| `legal_provisions` | `act_id` |
+
 ### `election_history_periods` — 7 eingehende Verweise
 
 | Von | Spalte |
@@ -479,18 +493,6 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `election_history_districts` | `period_id` |
 | `election_history_mandates` | `period_id` |
 | `election_history_state_lists` | `period_id` |
-
-### `legal_acts` — 7 eingehende Verweise
-
-| Von | Spalte |
-|---|---|
-| `knowledge_law_links` | `legal_act_id` |
-| `law_catalog_pins` | `legal_act_id` |
-| `law_proceedings` | `legal_act_id` |
-| `law_provision_notes` | `act_id` |
-| `legal_act_versions` | `act_id` |
-| `legal_import_runs` | `act_id` |
-| `legal_provisions` | `act_id` |
 
 ### `appointment_polls` — 6 eingehende Verweise
 
@@ -523,6 +525,16 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `election_history_mandates` | `party_label` |
 | `election_history_mandates` | `subsequent_faction` |
 | `election_history_state_lists` | `party` |
+
+### `legal_provisions` — 5 eingehende Verweise
+
+| Von | Spalte |
+|---|---|
+| `knowledge_law_links` | `legal_provision_id` |
+| `law_fraktion_notes` | `act_id`, `provision_id` |
+| `law_provision_notes` | `act_id`, `provision_id` |
+| `legal_provision_versions` | `act_id`, `parent_provision_id` |
+| `legal_provision_versions` | `act_id`, `provision_id` |
 
 ### `task_decision_responses` — 5 eingehende Verweise
 
@@ -578,15 +590,6 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `knowledge_document_permissions` | `document_id` |
 | `knowledge_document_topics` | `document_id` |
 | `knowledge_document_versions` | `document_id` |
-
-### `legal_provisions` — 4 eingehende Verweise
-
-| Von | Spalte |
-|---|---|
-| `knowledge_law_links` | `legal_provision_id` |
-| `law_provision_notes` | `act_id`, `provision_id` |
-| `legal_provision_versions` | `act_id`, `parent_provision_id` |
-| `legal_provision_versions` | `act_id`, `provision_id` |
 
 ### `letters` — 4 eingehende Verweise
 
@@ -1045,6 +1048,9 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `knowledge_tags` | `tenant_id` | `tenants` |
 | `law_catalog_pins` | `legal_act_id` | `legal_acts` |
 | `law_catalog_pins` | `tenant_id` | `tenants` |
+| `law_fraktion_notes` | `act_id` | `legal_acts` |
+| `law_fraktion_notes` | `act_id`, `provision_id` | `legal_provisions` |
+| `law_fraktion_notes` | `fraktion_tenant_id` | `tenants` |
 | `law_proceeding_events` | `tenant_id` | `tenants` |
 | `law_proceedings` | `legal_act_id` | `legal_acts` |
 | `law_proceedings` | `legislature`, `vorgangs_id` | `parlis_proceedings` |

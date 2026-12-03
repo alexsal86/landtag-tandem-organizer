@@ -2282,6 +2282,99 @@
   font-size: 13px;
 }
 
+.factionNote {
+  margin-top: 18px;
+  padding: 18px 20px;
+  border: 1px solid color-mix(in srgb, var(--knowledge-primary) 38%, var(--knowledge-line));
+  border-left: 4px solid var(--knowledge-primary);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--knowledge-primary) 7%, var(--knowledge-surface));
+}
+
+.factionNoteHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.factionNoteEyebrow {
+  margin: 0 0 3px;
+  color: var(--knowledge-primary-text);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.factionNoteTitle {
+  margin: 0;
+  color: var(--knowledge-ink);
+  font-size: 18px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.factionNoteIcon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  color: var(--knowledge-primary-text);
+}
+
+.factionNoteBody {
+  margin: 12px 0 0;
+  color: var(--knowledge-ink);
+  font-size: 14.5px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.factionNoteMeta {
+  margin: 6px 0 0;
+  color: var(--knowledge-muted);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.factionNoteEmpty {
+  margin: 12px 0 0;
+  color: var(--knowledge-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.factionNoteActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin-top: 10px;
+}
+
+.factionNoteForm {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 13px;
+  border-top: 1px solid color-mix(in srgb, var(--knowledge-primary) 22%, var(--knowledge-line));
+}
+
+.factionNoteLabel {
+  color: var(--knowledge-ink);
+  font-size: 12.5px;
+  font-weight: 550;
+}
+
+.factionNoteError {
+  margin: 0;
+  color: var(--knowledge-warn);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
 .provisionNotes {
   margin-top: 24px;
   padding: 18px;
@@ -2382,6 +2475,14 @@
 
   .provisionNotes {
     padding: 14px;
+  }
+
+  .factionNote {
+    padding: 14px;
+  }
+
+  .factionNoteTitle {
+    font-size: 16.5px;
   }
 }
 

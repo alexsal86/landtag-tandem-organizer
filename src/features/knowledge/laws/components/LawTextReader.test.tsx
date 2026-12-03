@@ -75,6 +75,22 @@ vi.mock("../hooks", () => ({
     save: { mutateAsync: vi.fn(), isPending: false },
     remove: { mutateAsync: vi.fn(), isPending: false },
   }),
+  useLawFactionNote: () => ({
+    data: {
+      faction_id: null,
+      faction_name: null,
+      can_write: false,
+      note: null,
+    },
+    isPending: false,
+    isError: false,
+    isFetching: false,
+    refetch: vi.fn(),
+  }),
+  useLawFactionNoteMutations: () => ({
+    save: { mutateAsync: vi.fn(), isPending: false },
+    remove: { mutateAsync: vi.fn(), isPending: false },
+  }),
 }));
 
 vi.mock("../../components/AskQuestionDialog", () => ({
