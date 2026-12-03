@@ -881,7 +881,7 @@ Stellt Entscheidungs-Meldungen für Personen mit aktiviertem E-Mail-Schalter in 
 - Keine.
 
 ### `decisions.outbox-hardening` — Outbox gegen Ereignisverlust und Doppelversand härten
-Sichert die E-Mail-Outbox der Entscheidungs-Meldungen ab: reconcile_decision_notification_email_dispatches gleicht Meldungen und Outbox-Zeilen ab, trägt verlorene Zeilen nach und schließt Zeilen ohne Meldung; der Claim beansprucht nur existierende Meldungen mit SKIP LOCKED und Versuchskennung; eine Unique-Regel verhindert mehr als eine Zeile je Meldung; finish_... verbucht nur die laufende Kennung, wartet bei Fehlversuchen 1 und 4 Minuten und schließt den dritten Versuch endgültig als failed. Der Worker sendet je Zeile einen Idempotenzschlüssel an Resend, sodass ein abgestürzter Lauf nach der Lease-Übernahme keine zweite Mail erzeugt, und behandelt dauerhafte 4xx-Fehler (außer 429) als Überspringen statt als Retry.
+Sichert die E-Mail-Outbox der Entscheidungs-Meldungen ab: reconcile_decision_notification_email_dispatches gleicht Meldungen und Outbox-Zeilen ab, trägt verlorene Zeilen nach, überspringt Meldungen einer endgültig gelöschten Entscheidung (kein Fremdschlüsselabbruch) und schließt Zeilen ohne Meldung; der Claim beansprucht nur existierende Meldungen mit SKIP LOCKED und Versuchskennung; eine Unique-Regel verhindert mehr als eine Zeile je Meldung; finish_... verbucht nur die laufende Kennung, wartet bei Fehlversuchen 1 und 4 Minuten und schließt den dritten Versuch endgültig als failed. Der Worker sendet je Zeile einen Idempotenzschlüssel an Resend, sodass ein abgestürzter Lauf nach der Lease-Übernahme keine zweite Mail erzeugt, und behandelt dauerhafte 4xx-Fehler (außer 429) als Überspringen statt als Retry.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -906,6 +906,7 @@ Sichert die E-Mail-Outbox der Entscheidungs-Meldungen ab: reconcile_decision_not
 **Nachweise im Quellcode**
 
 - supabase/migrations/20261202140000_decision_outbox_hardening.sql
+- supabase/migrations/20261202900000_decision_outbox_deleted_decision_guard.sql
 - supabase/functions/dispatch-decision-notification-emails/index.ts
 - docs/decision-outbox-hardening.md
 
