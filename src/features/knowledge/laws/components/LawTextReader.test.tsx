@@ -722,7 +722,7 @@ it("zeigt Wissenszähler und stellt eine Frage mit Norm und Fassung vor", () => 
     lawContext: {
       id: "law-1",
       legalProvisionId: "prov-1",
-      legalProvisionVersionId: "version-1",
+      legalProvisionVersionId: "pv-1",
       provisionLabel: "§ 1 – Anwendungsbereich",
       versionLabel: "Synthetische Gesamtausgabe 2026",
       legalAsOf: "",
@@ -748,7 +748,7 @@ it("füllt beim Lesen einer historischen Fassung den eindeutigen Rechtsstand vor
   expect(state.askProps).toMatchObject({
     lawContext: {
       legalAsOf: "2026-01-01",
-      legalProvisionVersionId: "version-1",
+      legalProvisionVersionId: "pv-1",
     },
   });
 });
@@ -770,7 +770,7 @@ it("ordnet bestehendes Wissen mit derselben Norm und Fassung vor", () => {
 
   expect(state.assignProps).toMatchObject({
     initialProvisionId: "prov-1",
-    initialProvisionVersionId: "version-1",
+    initialProvisionVersionId: "pv-1",
     initialLegalAsOf: "2026-01-01",
     initialProvisionLabel: "§ 1 – Anwendungsbereich",
   });

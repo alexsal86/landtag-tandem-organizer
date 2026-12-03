@@ -434,7 +434,7 @@ export const lawTextReaderScenario: TestScenario = {
             legalProvisionId: null,
           }) === "§ 1",
           currentContext.provisionId === "prov-1" &&
-            currentContext.provisionVersionId === "version-1" &&
+            currentContext.provisionVersionId === "pv-1" &&
             currentContext.provisionLabel === "§ 1 – Anwendungsbereich" &&
             currentContext.legalAsOf === "",
           historicalContext.legalAsOf === "2026-01-01",

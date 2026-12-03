@@ -15,6 +15,7 @@ const version = {
 } as LegalActVersion;
 
 const provision = {
+  id: "pv-1",
   provision_id: "prov-1",
   label: "§ 1",
   heading: "Anwendungsbereich",
@@ -51,7 +52,7 @@ describe("lawProvisionActionContext", () => {
     expect(lawProvisionActionContext("law-1", provision, version)).toEqual({
       lawId: "law-1",
       provisionId: "prov-1",
-      provisionVersionId: "version-1",
+      provisionVersionId: "pv-1",
       provisionLabel: "§ 1 – Anwendungsbereich",
       versionLabel: "Lesefassung 2026",
       legalAsOf: "",
