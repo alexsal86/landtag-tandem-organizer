@@ -5,7 +5,7 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/legacy/migrations",
-    "migrationCount": 1201,
+    "migrationCount": 1202,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
@@ -4161,13 +4161,15 @@
             "insert:supabase/migrations/20261202770000_decision_follow_ups_selftest_typed_columns.sql",
             "insert:supabase/migrations/20261202780000_decision_follow_ups_selftest_vote_change_guard.sql",
             "write:supabase/migrations/20261202290000_decision_follow_up_retries.sql",
-            "write:supabase/migrations/20261202750000_decision_follow_up_selftests_uuid_min.sql"
+            "write:supabase/migrations/20261202750000_decision_follow_up_selftests_uuid_min.sql",
+            "write:supabase/migrations/20261202790000_decision_follow_up_retry_selftest_letter_status.sql"
           ]
         },
         {
           "value": "review",
           "sources": [
-            "check:supabase/legacy/migrations/20261125130001_align_task_and_letter_status_values.sql"
+            "check:supabase/legacy/migrations/20261125130001_align_task_and_letter_status_values.sql",
+            "insert:supabase/migrations/20261202790000_decision_follow_up_retry_selftest_letter_status.sql"
           ]
         },
         {
@@ -4191,6 +4193,7 @@
       ],
       "initialStates": [
         "pending_approval",
+        "review",
         "sent"
       ],
       "transitions": [
@@ -4239,7 +4242,18 @@
           "param": null,
           "sources": [
             "supabase/migrations/20261202290000_decision_follow_up_retries.sql",
-            "supabase/migrations/20261202750000_decision_follow_up_selftests_uuid_min.sql"
+            "supabase/migrations/20261202750000_decision_follow_up_selftests_uuid_min.sql",
+            "supabase/migrations/20261202790000_decision_follow_up_retry_selftest_letter_status.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "review",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261202790000_decision_follow_up_retry_selftest_letter_status.sql"
           ],
           "guards": []
         },
@@ -4563,7 +4577,6 @@
           "severity": "info",
           "states": [
             "draft",
-            "review",
             "revision_requested"
           ],
           "message": "Zustände ohne jede Verbindung im belegten Graphen."
@@ -4588,6 +4601,7 @@
             "approved",
             "archived",
             "pending_approval",
+            "review",
             "sent"
           ],
           "message": "Zustände mit Eingang, aber ohne belegten ausgehenden Übergang (möglicher Endzustand)."
@@ -4608,7 +4622,6 @@
           "severity": "info",
           "states": [
             "draft",
-            "review",
             "revision_requested"
           ],
           "message": "Zustände ohne belegten Eingang; der Graph enthält noch keinen Übergang mit Ausgangszustand, daher keine Aussage über Erreichbarkeit."
@@ -6348,6 +6361,7 @@
             "insert:supabase/migrations/20261202750000_decision_follow_up_selftests_uuid_min.sql",
             "insert:supabase/migrations/20261202770000_decision_follow_ups_selftest_typed_columns.sql",
             "insert:supabase/migrations/20261202780000_decision_follow_ups_selftest_vote_change_guard.sql",
+            "insert:supabase/migrations/20261202790000_decision_follow_up_retry_selftest_letter_status.sql",
             "write:supabase/legacy/migrations/20260209100455_1f1d79dc-a773-4379-82bd-99a16d806d49.sql",
             "write:supabase/legacy/migrations/20261128210000_decision_notification_tenant.sql",
             "write:supabase/migrations/20261202340000_decision_archive_retention_audit.sql",
@@ -6454,7 +6468,8 @@
             "supabase/migrations/20261202730000_decision_server_rules_selftest_tenant_status.sql",
             "supabase/migrations/20261202750000_decision_follow_up_selftests_uuid_min.sql",
             "supabase/migrations/20261202770000_decision_follow_ups_selftest_typed_columns.sql",
-            "supabase/migrations/20261202780000_decision_follow_ups_selftest_vote_change_guard.sql"
+            "supabase/migrations/20261202780000_decision_follow_ups_selftest_vote_change_guard.sql",
+            "supabase/migrations/20261202790000_decision_follow_up_retry_selftest_letter_status.sql"
           ],
           "guards": []
         },
