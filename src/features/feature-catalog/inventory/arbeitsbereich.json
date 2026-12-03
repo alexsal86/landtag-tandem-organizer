@@ -20,6 +20,7 @@
         "src/features/dashboard/components/BlackBoard.tsx",
         "src/components/my-work/MyWorkDashboardTab.tsx",
         "src/hooks/useDashboardData.ts",
+        "src/hooks/useMyWorkNewCounts.tsx",
         "src/features/appointments/dashboardFocus.ts",
         "src/features/appointments/focusCardModel.ts",
         "src/features/appointments/departureBuffer.ts"
@@ -65,19 +66,24 @@
         "praktikant"
       ],
       "scenarios": [
+        "access-boundaries",
         "task-lifecycle",
         "decision-lifecycle",
         "appointment-briefing-lifecycle"
       ],
       "unitTests": [
         "src/features/appointments/dashboardFocus.test.ts",
-        "src/components/my-work/DeputyFocusCardView.test.tsx"
+        "src/components/my-work/DeputyFocusCardView.test.tsx",
+        "src/hooks/useMyWorkNewCounts.test.tsx"
+      ],
+      "integrationTests": [
+        "scripts/test-fraktion-roles.mjs"
       ],
       "docs": [
         "docs/my-work-architecture.md"
       ],
       "reviewPoints": [
-        "Kein Szenario prüft die Dashboard-Aggregation selbst; die Zuordnung stützt sich auf die dort erzeugten Datensätze."
+        "Der Zugriffsschutz der Neu-Zähler prüft eigenes Konto und explizites Büro. Die Navigation merkt sich Besuchszeiten derzeit kontoweit."
       ]
     },
     {

@@ -16,33 +16,54 @@ import type { TestScenario } from "../types";
 export const accessBoundariesScenario: TestScenario = {
   id: "access-boundaries", title: "Zugriffsschutz (Bürogrenzen und Entscheiderrolle)",
   description: "Prüft Schreibsperren mit der aktuellen Anmeldung und die Entscheidung einer Terminanfrage gemäß der tatsächlichen Rolle.",
-  features: ["appointment-requests", "permissions", "admin.tenant-topology", "admin.fraktion-roles"], touches: ["appointment_requests", "fraktion_buero_links"],
+  features: ["appointment-requests", "permissions", "admin.tenant-topology", "admin.fraktion-roles", "mywork.dashboard"], touches: ["appointment_requests", "fraktion_buero_links"],
   checks: ["Fraktionsaktionen sind im Büro und bei unbekannter Regel gesperrt", "Fraktionszuordnungen sind typgerecht, zeitlich eindeutig und der Plattformverwaltung vorbehalten", "Fachdatenabfragen werden zentral auf das aktive Büro begrenzt", "Schreibversuch mit fremder Büro-ID scheitert am Client-Schutz oder an RLS", "Unberechtigte Rolle darf nicht entscheiden", "Berechtigte Rolle darf ablehnen", "Matrix-Zugangstoken ist nur für die eigene user_id lesbar", "Gelesene Matrix-Zugangsdaten liegen nur in Büros mit aktiver Mitgliedschaft", "Ausscheiden meldet den Matrix-Zugang am Homeserver ab, entfernt erst danach die Zeile und wiederholt fehlgeschlagene Sperrungen", "Von allen Geräten abmelden widerruft über das JWT und meldet Erfolg erst nach Bestätigung",         "Altbestand der Matrix-Tokens wird nicht mehr verwendet und kontrolliert widerrufen",         "Die Verwaltung zählt den Altbestand zuerst im Trockenlauf, widerruft erst nach Bestätigung und meldet widerrufene, fehlgeschlagene und verbliebene Zeilen", "Von allen abmelden widerruft serverseitig und beendet danach sofort die lokale Sitzung"],
   limitations: ["Getestet wird die aktuelle Rolle. Für die vollständige Rollenmatrix mit beiden Testkonten ausführen.", "Lesetrennung zweier existierender Büros erfordert eine separate Testumgebung mit zwei Konten."],
   steps: [
     {
       id: "fraktion-role-separation", label: "Fraktionsrollen geben keine Büroflags und keine Rechte in fremden Mandanten", kind: "workflow",
       run: async (ctx) => {
-        const [own, unknown, officeGate] = await Promise.all([
+        const [own, unknown, unknownOffice, officeGate] = await Promise.all([
           supabase.rpc("get_current_tenant_role", { _tenant_id: ctx.tenantId }),
           supabase.rpc("is_tenant_action_allowed", {
             _user_id: ctx.userId, _tenant_id: ctx.tenantId, _action: "fraktion.undefined",
           }),
           supabase.rpc("is_tenant_action_allowed", {
+            _user_id: ctx.userId, _tenant_id: ctx.tenantId, _action: "buero.undefined",
+          }),
+          supabase.rpc("is_tenant_action_allowed", {
             _user_id: ctx.userId, _tenant_id: ctx.tenantId, _action: "fraktion.members.manage",
           }),
         ]);
-        if (own.error || unknown.error || officeGate.error) {
-          return { ok: false, message: describeError(own.error ?? unknown.error ?? officeGate.error) };
+        if (own.error || unknown.error || unknownOffice.error || officeGate.error) {
+          return { ok: false, message: describeError(own.error ?? unknown.error ?? unknownOffice.error ?? officeGate.error) };
         }
         const checks = {
           officeRole: isOfficeRole(own.data),
           unknownDenied: unknown.data === false,
+          unknownOfficeDenied: unknownOffice.data === false,
           factionActionDeniedInOffice: officeGate.data === false,
           noOfficeFallback: FRAKTION_ROLES.every(({ value }) => !isOfficeRole(value))
             && Object.values(officeRoleFlags(null)).every(value => value === false),
         };
         return { ok: Object.values(checks).every(Boolean), message: "Fraktionsrollen und Büroflags bleiben getrennt.", details: checks };
+      },
+    },
+    {
+      id: "mywork-new-counts-boundary", label: "Neu-Zähler bleiben beim eigenen Konto im gewählten Büro", kind: "workflow",
+      run: async (ctx) => {
+        const [own, foreign] = await Promise.all([
+          supabase.rpc("get_my_work_new_counts", {
+            p_user_id: ctx.userId, p_tenant_id: ctx.tenantId, p_contexts: [],
+          }),
+          supabase.rpc("get_my_work_new_counts", {
+            p_user_id: crypto.randomUUID(), p_tenant_id: ctx.tenantId, p_contexts: [],
+          }),
+        ]);
+        if (own.error) return { ok: false, message: describeError(own.error) };
+        return foreign.error?.code === "42501"
+          ? { ok: true, message: "Eigenes Konto zugelassen, fremde Konto-ID serverseitig abgewiesen." }
+          : { ok: false, message: "Der Server hat die fremde Konto-ID nicht mit 42501 abgewiesen." };
       },
     },
     {

@@ -23658,10 +23658,12 @@ export type Database = {
       get_my_work_decisions:
         | { Args: { p_user_id: string }; Returns: Json }
         | { Args: { p_tenant_id: string; p_user_id: string }; Returns: Json }
-      get_my_work_new_counts: {
-        Args: { p_contexts?: string[]; p_user_id: string }
-        Returns: Json
-      }
+      get_my_work_new_counts:
+        | { Args: { p_contexts?: string[]; p_user_id: string }; Returns: Json }
+        | {
+            Args: { p_contexts?: string[]; p_tenant_id: string; p_user_id: string }
+            Returns: Json
+          }
       get_office_feedback_promise_hint_stats: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -25578,6 +25580,15 @@ export type Database = {
       prune_quick_note_versions: {
         Args: { p_days?: number; p_keep?: number; p_limit?: number }
         Returns: number
+      }
+      provision_fraktion_tenant: {
+        Args: {
+          p_app_settings: Json
+          p_description: string | null
+          p_name: string
+          p_settings: Json
+        }
+        Returns: string
       }
       purge_case_item_timeline: {
         Args: { p_case_item_ids: string[] }

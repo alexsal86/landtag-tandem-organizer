@@ -298,7 +298,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 ### `mywork.dashboard`
 
-- Kein Szenario prüft die Dashboard-Aggregation selbst; die Zuordnung stützt sich auf die dort erzeugten Datensätze.
+- Der Zugriffsschutz der Neu-Zähler prüft eigenes Konto und explizites Büro. Die Navigation merkt sich Besuchszeiten derzeit kontoweit.
 
 ### `mywork.office-preparation-list`
 
@@ -1019,7 +1019,8 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 ### `admin.tenant-topology`
 
 - Zuordnungen werden über die Datenbankschnittstelle verwaltet. Deaktivierung suspendiert die Wirksamkeit, begonnene Perioden bleiben historisch erhalten.
-- Fraktionsrollen und fachlicher Datenaustausch sind separate Ausbaustufen.
+- Die Fraktion und ihre Grundeinstellungen entstehen in einer Transaktion. Für Standard- und Klon-Büros bleibt der mehrstufige Wiederanlauf offen.
+- Die Legacy-Kollaboration ist auf unterschiedliche aktive Büros begrenzt und trägt keine Fraktionsfreigaben.
 
 ### `admin.users-sessions`
 
