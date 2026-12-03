@@ -63,14 +63,14 @@ function law(id: string, title: string, shortTitle: string): LawListItem {
 
 const existing: LawProceedingTargetLink = {
   id: "link-1",
-  law_id: "law-1",
+  legal_act_id: "law-1",
   legislature: 18,
   vorgangs_id: "V-1",
   relation_type: "gesetzentwurf",
   provision_reference: "Art. 1",
   note: null,
   revision: 1,
-  law: {
+  legal_act: {
     id: "law-1",
     title: "Schulgesetz Baden-Württemberg",
     short_title: "SchulG BW",

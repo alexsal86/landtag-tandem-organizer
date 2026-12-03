@@ -5,12 +5,8 @@ import {
   clampLawProceedingPageSize,
   hasLawProceedingFilters,
   lawProceedingTargetKey,
-  lawProceedingTargetLabel,
-  lawProceedingTargetLawPath,
-  lawProceedingTargetsMap,
   lawProceedingAssignmentError,
   lawProceedingCreatePayload,
-  lawProceedingDraftFrom,
   lawProceedingLegislatureLabel,
   lawProceedingRelationLabel,
   normalizeLawProceedingTargets,
@@ -36,6 +32,21 @@ import type { LawChronologyItem } from "@/features/knowledge/laws/chronology";
 import type { TestScenario } from "../types";
 
 /**
+ * Die generierten Datenbanktypen werden erst nach der Migration neu erzeugt.
+ * Bis dahin liest dieses Szenario die bereits umbenannten Spalten über einen
+ * schmalen, explizit typisierten Tabellenzugriff.
+ */
+type LooseTable = {
+  select: (columns: string) => LooseTable;
+  eq: (column: string, value: string) => LooseTable;
+  limit: (count: number) => Promise<{ data: Array<Record<string, unknown>> | null; error: { code?: string; message?: string } | null }>;
+  insert: (row: Record<string, unknown>) => Promise<{ error: { code?: string; message?: string } | null }>;
+};
+const dbTable = (name: string) =>
+  supabase.from(name as never) as unknown as LooseTable;
+
+
+/**
  * Zuordnung parlamentarischer PARLIS-Vorgänge zu Gesetzen. Die Schreibabläufe
  * laufen im Server-Selbsttest, weil direkte Tabellenschreibzugriffe für
  * authenticated gesperrt sind und die Prüfdaten zurückgerollt werden müssen.
@@ -44,11 +55,11 @@ export const lawProceedingsScenario: TestScenario = {
   id: "law-proceedings",
   title: "Vorgangszuordnungen zu Gesetzen",
   description:
-    "Prüft die mandantenbezogene Zuordnung parlamentarischer PARLIS-Vorgänge zu Gesetzen über die echten RPCs: fachliche Beziehungstypen, getrimmte Angaben, Duplikatsperre je Gesetz/Vorgang/Einordnung, Revisionskonflikte, Änderung und Entfernen samt append-only-Verlauf, zusammengesetzte Fremdschlüssel, Archivierung ohne Verknüpfungsverlust sowie unveränderte PARLIS-Originaldaten. Dazu kommen Reiter- und Filterregeln der Gesetzesakte, die filterbare Vorgangsliste mit PARLIS-Kopfdaten, die gebündelten Gesetzesbezüge an der PARLIS-Liste samt Zuordnung mehrerer Gesetze, die chronologische Gesetzesakte aus öffentlichen Vorgängen und internem Wissen sowie die Lesetrennung nach Mandant.",
+    "Prüft die mandantenbezogene Zuordnung parlamentarischer PARLIS-Vorgänge zu zentralen Rechtsakten über die echten RPCs: fachliche Beziehungstypen, getrimmte Angaben, Duplikatsperre je Rechtsakt/Vorgang/Einordnung, Revisionskonflikte, Änderung und Entfernen samt append-only-Verlauf, zusammengesetzte Fremdschlüssel sowie unveränderte PARLIS-Originaldaten. Dazu kommen Reiter- und Filterregeln der Akte, die filterbare Vorgangsliste mit PARLIS-Kopfdaten, die gebündelten Gesetzesbezüge an der PARLIS-Liste, die chronologische Akte aus öffentlichen Vorgängen und internem Wissen sowie die Lesetrennung nach Mandant. Rechtsakte werden ausschließlich zentral bereitgestellt; Büros legen keine eigenen Gesetze mehr an.",
   touches: [
     "law_proceedings",
     "law_proceeding_events",
-    "laws",
+    "legal_acts",
     "parlis_proceedings",
     "knowledge_questions",
     "knowledge_law_links",
@@ -58,13 +69,13 @@ export const lawProceedingsScenario: TestScenario = {
   checks: [
     "Die fachlichen Beziehungstypen Gesetzentwurf, Änderungsantrag, Parlamentarische Anfrage, Antrag, Stellungnahme, Umsetzung und Evaluation sowie Sonstiger Bezug sind vollständig und eindeutig",
     "Unbekannte Beziehungstypen und ungetrimmte PARLIS-IDs werden abgewiesen; die Vorgangs-ID wird nie normalisiert",
-    "law_proceeding_link_create prüft knowledge.write, den Mandanten des Gesetzes und die Existenz des Vorgangs in der angegebenen Wahlperiode",
-    "Ein Vorgang wird je Gesetz und Beziehungstyp nur einmal zugeordnet; unterschiedliche Einordnungen bleiben möglich",
+    "law_proceeding_link_create prüft knowledge.write, die Existenz des zentralen Rechtsakts und die Existenz des Vorgangs in der angegebenen Wahlperiode",
+    "Ein Vorgang wird je Rechtsakt und Beziehungstyp nur einmal zugeordnet; unterschiedliche Einordnungen bleiben möglich",
     "Normbezug und Notiz werden getrimmt und serverseitig in der Länge begrenzt",
     "law_proceeding_link_update und law_proceeding_link_remove prüfen die erwartete Revision und liefern bei Abweichung PT409",
     "Anlegen, Ändern und Entfernen schreiben einen append-only-Verlauf mit Akteur, Revision und Snapshot",
-    "Zusammengesetzte Fremdschlüssel halten Mandant und Gesetz sowie Wahlperiode und Vorgang konsistent",
-    "Archivierte Gesetze behalten alle Vorgangszuordnungen; neue Zuordnungen sind gesperrt, bestehende bleiben bearbeitbar",
+    "Zusammengesetzte Fremdschlüssel halten Mandant und Rechtsakt sowie Wahlperiode und Vorgang konsistent",
+    "Ein archivierter zentraler Rechtsakt behält alle Vorgangszuordnungen; neue Zuordnungen sind gesperrt",
     "PARLIS-Originaldaten werden weder kopiert noch verändert und bleiben für authenticated schreibgeschützt",
     "Direkte INSERT-, UPDATE- und DELETE-Rechte auf law_proceedings und law_proceeding_events sind für authenticated entzogen",
     "law_proceeding_list liefert nur Einträge des eigenen Büros, filtert nach Wahlperiode und Beziehungstyp und begrenzt die Seitengröße auf 1 bis 50",
@@ -72,7 +83,7 @@ export const lawProceedingsScenario: TestScenario = {
     "Reiter und Filter der Gesetzesakte werden aus der URL gelesen; ungültige Werte werden verworfen und die Vorgänge erst beim Öffnen des Reiters geladen",
     "Die Zuordnung erfolgt ausschließlich durch eine ausdrückliche Auswahl im Dialog; es gibt keine automatische Zuordnung oder Übernahme von Regierungsantworten",
     "law_proceeding_targets liefert die Bezüge aller sichtbaren Vorgänge eines Blocks in einem Aufruf, nur für den eigenen Mandanten, mit höchstens 200 Zielen",
-    "Die PARLIS-Liste zeigt vorhandene Gesetzesbezüge kompakt und verlinkt in die gefilterte Gesetzesakte; die Aktion ordnet ein oder mehrere Gesetze mit gemeinsamer Einordnung zu",
+    "Die PARLIS-Liste zeigt vorhandene Rechtsaktbezüge kompakt und verlinkt in die gefilterte Akte; die Aktion ordnet einen oder mehrere zentrale Rechtsakte mit gemeinsamer Einordnung zu",
     "Der Reiter Chronik führt öffentliche PARLIS-Vorgänge, interne Wissenseinträge und ausgewählte Wissensereignisse aus den bestehenden Daten zusammen, ohne eine eigene Timeline-Tabelle anzulegen",
     "Chronikeinträge werden absteigend nach Ereignis- bzw. Dokumentationsdatum sortiert und nach Jahren gruppiert; Wahlperioden erscheinen nur aus expliziten PARLIS-Angaben und werden für internes Wissen nicht erfunden",
     "Ereignis-, Wissensstand-, Rechtsstand- und Erfassungsdatum bleiben getrennt; ein später erfasster historischer Sachverhalt wird nicht nach seinem Erfassungsdatum einsortiert",
@@ -90,7 +101,7 @@ export const lawProceedingsScenario: TestScenario = {
     {
       table: "law_proceedings",
       columns: [
-        "tenant_id", "law_id", "legislature", "vorgangs_id", "relation_type",
+        "tenant_id", "legal_act_id", "legislature", "vorgangs_id", "relation_type",
         "provision_reference", "note", "created_by", "updated_by",
         "created_at", "updated_at", "revision",
       ],
@@ -98,16 +109,9 @@ export const lawProceedingsScenario: TestScenario = {
     {
       table: "law_proceeding_events",
       columns: [
-        "tenant_id", "link_id", "law_id", "legislature", "vorgangs_id",
+        "tenant_id", "link_id", "legal_act_id", "legislature", "vorgangs_id",
         "relation_type", "event_type", "revision", "actor_id", "snapshot",
         "created_at",
-      ],
-    },
-    {
-      table: "laws",
-      columns: [
-        "tenant_id", "title", "short_title", "jurisdiction", "official_url",
-        "description", "created_by", "updated_by",
       ],
     },
   ],
@@ -135,14 +139,6 @@ export const lawProceedingsScenario: TestScenario = {
           vorgangsId: " V-1 ",
           relationType: "erfunden",
         });
-        const roundTrip = lawProceedingDraftFrom({
-          law_id: "law-1",
-          legislature: 18,
-          vorgangs_id: "V-246382",
-          relation_type: "antrag",
-          provision_reference: "§ 7",
-          note: null,
-        });
         const checks = [
           values.length === 7 && new Set(values).size === 7,
           LAW_PROCEEDING_RELATIONS.every(relation => relation.label.length > 0),
@@ -163,7 +159,6 @@ export const lawProceedingsScenario: TestScenario = {
           errors.vorgangsId !== undefined,
           errors.relationType !== undefined,
           validateLawProceedingDraft(draft).note === undefined,
-          roundTrip.legislature === "18" && roundTrip.note === "",
         ];
         return {
           ok: checks.every(Boolean),
@@ -225,33 +220,12 @@ export const lawProceedingsScenario: TestScenario = {
             vorgangs_id: `V-${index + 1}`,
           })),
         );
-        const link = {
-          id: "link-1",
-          law_id: "law-1",
-          legislature: 18,
-          vorgangs_id: "V-1",
-          relation_type: "gesetzentwurf",
-          provision_reference: "Art. 1",
-          note: "Intern",
-          revision: 1,
-          law: {
-            id: "law-1",
-            title: "Schulgesetz",
-            short_title: "SchulG",
-            archived_at: null,
-          },
-        };
-        const map = lawProceedingTargetsMap([link]);
         const normalized = normalizeLawProceedingTargets(targets);
         const checks = [
           normalized.length === 2,
           normalized[0].vorgangs_id === "V-1",
           chunks.length === 3 && chunks[0].length === 100 && chunks[2].length === 5,
           lawProceedingTargetKey(18, "V-1") === "18:V-1",
-          map.get("18:V-1")?.length === 1 && !map.has("17:V-1"),
-          lawProceedingTargetLabel(link) === "SchulG · Gesetzentwurf",
-          lawProceedingTargetLawPath(link).includes("reiter=vorgaenge"),
-          lawProceedingTargetLawPath(link).endsWith("#vorgang-link-1"),
         ];
         return {
           ok: checks.every(Boolean),
@@ -362,9 +336,8 @@ export const lawProceedingsScenario: TestScenario = {
       label: "Chronik lesen, filtern und Mandantengrenze prüfen",
       kind: "db",
       run: async ctx => {
-        const { data: links, error: linkError } = await supabase
-          .from("law_proceedings")
-          .select("law_id")
+        const { data: links, error: linkError } = await dbTable("law_proceedings")
+          .select("legal_act_id")
           .eq("tenant_id", ctx.tenantId)
           .limit(1);
         if (linkError) {
@@ -373,7 +346,8 @@ export const lawProceedingsScenario: TestScenario = {
             message: linkError.message ?? linkError.code ?? "Chronik nicht prüfbar",
           };
         }
-        const lawId = (links ?? [])[0]?.law_id;
+        const firstLink = (links ?? [])[0] as { legal_act_id?: string } | undefined;
+        const lawId = firstLink?.legal_act_id;
         if (!lawId) {
           return {
             ok: true,
@@ -452,7 +426,7 @@ export const lawProceedingsScenario: TestScenario = {
           items.length <= 2,
           total >= items.length,
           items.every(item => item.kind === "proceeding" || item.kind === "knowledge" || item.kind === "event"),
-          items.every(item => (item.law as { id?: string } | undefined)?.id === lawId),
+          items.every(item => item.legal_act_id === lawId),
           items
             .filter(item => item.kind !== "proceeding")
             .every(item => item.legislature === null),
@@ -524,23 +498,21 @@ export const lawProceedingsScenario: TestScenario = {
       label: "Lesen bleibt auf das eigene Büro begrenzt; direkte Schreibpfade sind gesperrt",
       kind: "db",
       run: async ctx => {
-        const own = await supabase
-          .from("law_proceedings")
+        const own = await dbTable("law_proceedings")
           .select("id,tenant_id,legislature,vorgangs_id,relation_type")
           .eq("tenant_id", ctx.tenantId)
           .limit(MAX_LAW_PROCEEDINGS);
-        const foreign = await supabase
-          .from("law_proceedings")
+        const foreign = await dbTable("law_proceedings")
           .select("id,tenant_id")
-          .eq("tenant_id", crypto.randomUUID());
-        const ownEvents = await supabase
-          .from("law_proceeding_events")
+          .eq("tenant_id", crypto.randomUUID())
+          .limit(MAX_LAW_PROCEEDINGS);
+        const ownEvents = await dbTable("law_proceeding_events")
           .select("id,tenant_id")
           .eq("tenant_id", ctx.tenantId)
           .limit(MAX_LAW_PROCEEDINGS);
-        const direct = await supabase.from("law_proceedings").insert({
+        const direct = await dbTable("law_proceedings").insert({
           tenant_id: ctx.tenantId,
-          law_id: crypto.randomUUID(),
+          legal_act_id: crypto.randomUUID(),
           legislature: 18,
           vorgangs_id: "V-SELFTEST",
           relation_type: "antrag",
@@ -578,9 +550,8 @@ export const lawProceedingsScenario: TestScenario = {
       label: "Gebündelte Gesetzesbezüge für PARLIS-Vorgänge lesen",
       kind: "db",
       run: async ctx => {
-        const { data: ownLinks, error: linkError } = await supabase
-          .from("law_proceedings")
-          .select("id,law_id,legislature,vorgangs_id,provision_reference,note")
+        const { data: ownLinks, error: linkError } = await dbTable("law_proceedings")
+          .select("id,legal_act_id,legislature,vorgangs_id,provision_reference,note")
           .eq("tenant_id", ctx.tenantId)
           .limit(1);
         if (linkError) {
@@ -592,7 +563,7 @@ export const lawProceedingsScenario: TestScenario = {
         const link = (ownLinks ?? [])[0] as
           | {
               id: string;
-              law_id: string;
+              legal_act_id: string;
               legislature: number;
               vorgangs_id: string;
               provision_reference: string | null;
@@ -623,18 +594,18 @@ export const lawProceedingsScenario: TestScenario = {
         }
         const items = (Array.isArray(page.data) ? page.data : []) as Array<{
           id?: string;
-          law_id?: string;
+          legal_act_id?: string;
           legislature?: number;
           vorgangs_id?: string;
           provision_reference?: string | null;
           note?: string | null;
-          law?: { id?: string; short_title?: string; archived_at?: unknown };
+          legal_act?: { id?: string; short_title?: string; archived_at?: unknown };
         }>;
         const own = items.find(item => item.id === link.id);
         const containsOwn = Boolean(
           own &&
-            own.law_id === link.law_id &&
-            own.law?.id === link.law_id &&
+            own.legal_act_id === link.legal_act_id &&
+            own.legal_act?.id === link.legal_act_id &&
             own.legislature === link.legislature &&
             own.provision_reference === link.provision_reference &&
             own.note === link.note,
@@ -669,9 +640,8 @@ export const lawProceedingsScenario: TestScenario = {
       label: "Filterbare Vorgangsliste über law_proceeding_list lesen",
       kind: "db",
       run: async ctx => {
-        const { data: ownLinks, error: linkError } = await supabase
-          .from("law_proceedings")
-          .select("law_id,legislature,relation_type")
+        const { data: ownLinks, error: linkError } = await dbTable("law_proceedings")
+          .select("legal_act_id,legislature,relation_type")
           .eq("tenant_id", ctx.tenantId)
           .limit(1);
         if (linkError) {
@@ -681,7 +651,7 @@ export const lawProceedingsScenario: TestScenario = {
           };
         }
         const link = (ownLinks ?? [])[0] as
-          | { law_id: string; legislature: number; relation_type: string }
+          | { legal_act_id: string; legislature: number; relation_type: string }
           | undefined;
         if (!link) {
           return {
@@ -695,7 +665,7 @@ export const lawProceedingsScenario: TestScenario = {
         ) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>).bind(supabase);
         const page = await callList("law_proceeding_list", {
           p_tenant: ctx.tenantId,
-          p_law: link.law_id,
+          p_law: link.legal_act_id,
           p_legislature: link.legislature,
           p_relation_type: link.relation_type,
           p_limit: 1,
@@ -713,7 +683,7 @@ export const lawProceedingsScenario: TestScenario = {
         } | null;
         const items = Array.isArray(row?.items)
           ? row.items as Array<{
-              law_id?: string;
+              legal_act_id?: string;
               legislature?: number;
               relation_type?: string;
               proceeding?: { titel?: unknown; drucksache?: unknown; vorgangstyp?: unknown; url?: unknown };
@@ -722,7 +692,7 @@ export const lawProceedingsScenario: TestScenario = {
         const item = items[0];
         const bounded = items.length === 1;
         const filtered = items.every(entry =>
-          entry.law_id === link.law_id
+          entry.legal_act_id === link.legal_act_id
           && entry.legislature === link.legislature
           && entry.relation_type === link.relation_type,
         );

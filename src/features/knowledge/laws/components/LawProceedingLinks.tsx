@@ -63,7 +63,7 @@ export function LawProceedingLinks({
       ) : (
         <ul className={styles.list}>
           {links.map((link) => {
-            const label = link.law.short_title || link.law.title;
+            const label = link.legal_act.short_title || link.legal_act.title;
             return (
               <li className={styles.row} key={link.id}>
                 <Link
@@ -80,7 +80,7 @@ export function LawProceedingLinks({
                   <span className={styles.relation}>
                     {lawProceedingRelationLabel(link.relation_type)}
                   </span>
-                  {link.law.archived_at && (
+                  {link.legal_act.archived_at && (
                     <span className={styles.archived}>archiviert</span>
                   )}
                 </Link>

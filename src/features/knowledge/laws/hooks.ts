@@ -15,8 +15,6 @@ import {
   MAX_LAW_ASSIGNMENTS,
   MAX_QUESTION_LAW_LINKS,
   nextLawOffset,
-  normalizeLawArchiveFilter,
-  normalizeLawCatalogScope,
   normalizeLawKnowledgeStatus,
   normalizeLawProvision,
   normalizeLawProvisionMode,
@@ -32,28 +30,20 @@ import type {
   KnowledgeLawLink,
   KnowledgeLawLinkWithLaw,
   KnowledgeLawWriteRequest,
-  Law,
-  LawArchiveFilter,
-  LawCatalogScope,
+  LawCatalogPage,
+  LawCatalogResultRow,
   LawKnowledgeItem,
   LawKnowledgePage,
   LawListItem,
   LawProvisionKnowledgeCount,
   LawProvisionKnowledgeItem,
   LawProvisionKnowledgePage,
-  LawListResultRow,
-  LawsPage,
-  LawWriteRequest,
-  LegalActCandidate,
-  LegalActSearchPage,
   LegalActSummary,
   LegalActVersionDocument,
   LegalActVersionSummary,
 } from "./types";
 import { parseLegalActVersionDocument } from "./reader";
 
-const LAW_COLUMNS =
-  "id,tenant_id,title,short_title,jurisdiction,legal_act_id,official_url,description,created_by,updated_by,created_at,updated_at,archived_at,archived_by,revision";
 const LEGAL_ACT_SUMMARY_COLUMNS =
   "id,title,short_title,official_abbreviation,jurisdiction,official_reference,source_url";
 const LEGAL_ACT_VERSION_SUMMARY_COLUMNS =
@@ -67,17 +57,15 @@ export const lawsListKey = (
   userId: string | undefined,
   tenantId: string | undefined,
   search: string,
-  archived: LawArchiveFilter,
+  pinned: boolean,
   pageSize: number,
-  scope: LawCatalogScope = "tenant",
 ) =>
   [
     ...lawsKey(userId, tenantId),
     "list",
     search,
-    archived,
+    pinned,
     pageSize,
-    scope,
   ] as const;
 
 export const lawKey = (
@@ -163,23 +151,21 @@ export const lawProvisionKnowledgeKey = (
 
 export interface UseLawsOptions {
   search?: string;
-  archived?: LawArchiveFilter;
+  pinned?: boolean;
   pageSize?: number;
-  scope?: LawCatalogScope;
 }
 
 /**
- * Begrenzte Gesetzesliste mit serverseitiger Suche über Titel und
- * Kurzbezeichnung. Die Suche wird entprellt; der Server clamps Limit und Offset.
+ * Begrenzter zentraler Gesetzeskatalog mit serverseitiger Suche. Es gibt
+ * keinen lokalen Bestand mehr; alle Einträge sind veröffentlichte Rechtsakte
+ * des Super-Admins. Die Suche wird entprellt, Limit und Offset klemmt der
+ * Server.
  */
 export function useLaws(options: UseLawsOptions = {}) {
   const { userId, tenantId } = useKnowledgeScope();
   const requestedSearch = normalizeLawSearch(options.search ?? "");
   const [debouncedSearch, setDebouncedSearch] = useState(requestedSearch);
-  const archived = normalizeLawArchiveFilter(options.archived);
-  const scope = options.scope
-    ? normalizeLawCatalogScope(options.scope)
-    : "tenant";
+  const pinned = Boolean(options.pinned);
   const pageSize = clampLawPageSize(options.pageSize);
 
   useEffect(() => {
@@ -192,35 +178,33 @@ export function useLaws(options: UseLawsOptions = {}) {
       userId,
       tenantId,
       debouncedSearch,
-      archived,
+      pinned,
       pageSize,
-      scope,
     ),
     enabled: Boolean(userId && tenantId),
     initialPageParam: 0,
-    getNextPageParam: (last: LawsPage) => last.next_offset ?? undefined,
+    getNextPageParam: (last: LawCatalogPage) => last.next_offset ?? undefined,
     staleTime: 60_000,
     queryFn: async ({ signal, pageParam }) => {
       const offset = pageParam ?? 0;
       const { data, error } = await supabase
-        .rpc("laws_list", {
+        .rpc("law_catalog_list", {
           p_tenant: tenantId!,
           p_query: debouncedSearch,
-          p_archived: archived,
+          p_pinned: pinned,
           p_limit: pageSize,
           p_offset: offset,
-          p_scope: scope,
         })
         .abortSignal(signal);
       if (error) throw new Error(error.message);
-      const row = data?.[0] as LawListResultRow | undefined;
+      const row = data?.[0] as LawCatalogResultRow | undefined;
       const items = (row?.items ?? []) as unknown as LawListItem[];
       const total = Number(row?.total_count ?? 0);
       return {
         items,
         total_count: total,
         next_offset: nextLawOffset(offset, items.length, total),
-      } satisfies LawsPage;
+      } satisfies LawCatalogPage;
     },
   });
 
@@ -229,68 +213,6 @@ export function useLaws(options: UseLawsOptions = {}) {
     items: query.data?.pages.flatMap((page) => page.items) ?? [],
     totalCount: query.data?.pages[0]?.total_count ?? 0,
     debouncing: debouncedSearch !== requestedSearch,
-  };
-}
-
-export interface UseLegalActSearchOptions {
-  enabled?: boolean;
-  pageSize?: number;
-}
-
-/**
- * Durchsucht den öffentlichen Bestand über Titel, Kurzbezeichnung, amtliche
- * Abkürzung und Rechtsgebiet. Die Treffer sind nur Vorschläge; die Auswahl
- * wird ausschließlich durch einen expliziten Klick gesetzt.
- */
-export function useLegalActSearch(
-  query: string,
-  options: UseLegalActSearchOptions = {},
-) {
-  const { userId, tenantId } = useKnowledgeScope();
-  const requestedQuery = normalizeLawSearch(query);
-  const [debouncedQuery, setDebouncedQuery] = useState(requestedQuery);
-  const pageSize = clampLawPageSize(options.pageSize);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setDebouncedQuery(requestedQuery), 250);
-    return () => clearTimeout(timer);
-  }, [requestedQuery]);
-
-  const enabled =
-    Boolean(userId && tenantId && options.enabled !== false) &&
-    debouncedQuery.length >= 2;
-
-  const result = useQuery({
-    queryKey: legalActSearchKey(userId, tenantId, debouncedQuery),
-    enabled,
-    staleTime: 60_000,
-    queryFn: async ({ signal }) => {
-      const { data, error } = await supabase
-        .rpc("laws_legal_act_search", {
-          p_tenant: tenantId!,
-          p_query: debouncedQuery,
-          p_limit: pageSize,
-        })
-        .abortSignal(signal);
-      if (error) throw new Error(error.message);
-      const row = data?.[0] as
-        | { items?: unknown; total_count?: unknown }
-        | undefined;
-      const items = Array.isArray(row?.items)
-        ? (row.items as LegalActCandidate[])
-        : [];
-      return {
-        items,
-        total_count: Number(row?.total_count ?? 0),
-      } satisfies LegalActSearchPage;
-    },
-  });
-
-  return {
-    ...result,
-    items: result.data?.items ?? [],
-    totalCount: result.data?.total_count ?? 0,
-    debouncing: debouncedQuery !== requestedQuery,
   };
 }
 
@@ -360,26 +282,6 @@ export function useLegalActVersion(
         .abortSignal(signal);
       if (error) throw new Error(error.message);
       return parseLegalActVersionDocument(data) as LegalActVersionDocument | null;
-    },
-  });
-}
-
-export function useLaw(lawId: string | null | undefined) {
-  const { userId, tenantId } = useKnowledgeScope();
-  return useQuery({
-    queryKey: lawKey(userId, tenantId, lawId),
-    enabled: Boolean(userId && tenantId && lawId),
-    staleTime: 60_000,
-    queryFn: async ({ signal }) => {
-      const { data, error } = await supabase
-        .from("laws")
-        .select(LAW_COLUMNS)
-        .eq("tenant_id", tenantId!)
-        .eq("id", lawId!)
-        .abortSignal(signal)
-        .maybeSingle();
-      if (error) throw new Error(error.message);
-      return data as unknown as Law | null;
     },
   });
 }
@@ -466,13 +368,12 @@ export function useLawKnowledge(
 
 /** Liest die Gesetzesverknüpfungen einer Frage in einer begrenzten Abfrage. */
 export function useLawKnowledgeExistingLinks(
-  lawId: string | null | undefined,
+  legalActId: string | null | undefined,
   questionIds: string[],
   provisionReference: string,
   legalAsOf: string,
   legalProvisionId = "",
   legalProvisionVersionId = "",
-  legalActId = "",
 ) {
   const { userId, tenantId } = useKnowledgeScope();
   const ids = [...new Set(questionIds)].slice(0, MAX_LAW_ASSIGNMENTS).sort();
@@ -484,7 +385,6 @@ export function useLawKnowledgeExistingLinks(
     queryKey: [
       ...lawsKey(userId, tenantId),
       "existing-links",
-      lawId,
       legalActId,
       ids,
       provision,
@@ -492,14 +392,14 @@ export function useLawKnowledgeExistingLinks(
       structuredProvision,
       structuredVersion,
     ],
-    enabled: Boolean(userId && tenantId && lawId && ids.length > 0),
+    enabled: Boolean(userId && tenantId && legalActId && ids.length > 0),
     staleTime: 15_000,
     queryFn: async ({ signal }) => {
       let request = supabase
         .from("knowledge_law_links")
         .select("question_id")
         .eq("tenant_id", tenantId!)
-        .eq(legalActId ? "legal_act_id" : "law_id", legalActId || lawId!)
+        .eq("legal_act_id", legalActId!)
         .in("question_id", ids)
         .is("superseded_at", null);
       request = provision
@@ -655,7 +555,7 @@ export function useKnowledgeLawLinks(questionId: string | null | undefined) {
       const { data, error } = await supabase
         .from("knowledge_law_links")
         .select(
-          "id,tenant_id,law_id,legal_act_id,question_id,provision_reference,legal_as_of,legal_provision_id,legal_provision_version_id,created_by,created_at,superseded_at,superseded_by_link_id,transferred_from_link_id,laws(id,title,short_title,archived_at,legal_act_id),legal_acts(id,title,short_title,official_abbreviation),legal_provisions(canonical_key,provision_type),legal_provision_versions(label,heading,legal_act_versions(version_label,valid_from,valid_to))",
+          "id,tenant_id,legal_act_id,question_id,provision_reference,legal_as_of,legal_provision_id,legal_provision_version_id,created_by,created_at,superseded_at,superseded_by_link_id,transferred_from_link_id,legal_acts(id,title,short_title,official_abbreviation),legal_provisions(canonical_key,provision_type),legal_provision_versions(label,heading,legal_act_versions(version_label,valid_from,valid_to))",
         )
         .eq("tenant_id", tenantId!)
         .eq("question_id", questionId!)
@@ -665,7 +565,6 @@ export function useKnowledgeLawLinks(questionId: string | null | undefined) {
         .abortSignal(signal);
       if (error) throw new Error(error.message);
       type LinkRow = KnowledgeLawLink & {
-        laws: KnowledgeLawLinkWithLaw["law"];
         legal_acts: KnowledgeLawLinkWithLaw["legal_act"];
         legal_provisions: KnowledgeLawLinkWithLaw["legal_provision"];
         legal_provision_versions: KnowledgeLawLinkWithLaw["legal_provision_version"];
@@ -673,14 +572,12 @@ export function useKnowledgeLawLinks(questionId: string | null | undefined) {
       const rows = (data ?? []) as unknown as LinkRow[];
       return rows.map(
         ({
-          laws,
           legal_acts,
           legal_provisions,
           legal_provision_versions,
           ...link
         }): KnowledgeLawLinkWithLaw => ({
           ...link,
-          law: laws ?? null,
           legal_act: legal_acts ?? null,
           legal_provision: legal_provisions ?? null,
           legal_provision_version: legal_provision_versions ?? null,
@@ -690,74 +587,8 @@ export function useKnowledgeLawLinks(questionId: string | null | undefined) {
   });
 }
 
-/**
- * Anlegen, Bearbeiten, Archivieren und Wiederherstellen. Die Mandanten-ID wird
- * nur bei der Anlage aus dem aktiven Scope eingesetzt; alle RPCs prüfen die
- * Berechtigung serverseitig und liefern bei Revisionskonflikten PT409.
- */
-export function useLawMutations() {
-  const client = useQueryClient();
-  const { userId, tenantId } = useKnowledgeScope();
-  return useMutation({
-    mutationFn: async (request: LawWriteRequest): Promise<Law> => {
-      if (!userId || !tenantId)
-        throw new Error("Bitte anmelden und ein Büro wählen.");
-      switch (request.name) {
-        case "laws_create": {
-          const { data, error } = await supabase
-            .rpc("laws_create", { ...request.args, p_tenant: tenantId })
-            .single();
-          if (error) throw new Error(error.message);
-          return data as unknown as Law;
-        }
-        case "laws_create_linked": {
-          const { data, error } = await supabase
-            .rpc("laws_create_linked", {
-              ...request.args,
-              p_tenant: tenantId,
-            })
-            .single();
-          if (error) throw new Error(error.message);
-          return data as unknown as Law;
-        }
-        case "laws_update": {
-          const { data, error } = await supabase
-            .rpc("laws_update", request.args)
-            .single();
-          if (error) throw new Error(error.message);
-          return data as unknown as Law;
-        }
-        case "laws_update_linked": {
-          const { data, error } = await supabase
-            .rpc("laws_update_linked", request.args)
-            .single();
-          if (error) throw new Error(error.message);
-          return data as unknown as Law;
-        }
-        case "laws_archive": {
-          const { data, error } = await supabase
-            .rpc("laws_archive", request.args)
-            .single();
-          if (error) throw new Error(error.message);
-          return data as unknown as Law;
-        }
-        case "laws_restore": {
-          const { data, error } = await supabase
-            .rpc("laws_restore", request.args)
-            .single();
-          if (error) throw new Error(error.message);
-          return data as unknown as Law;
-        }
-      }
-      throw new Error("Unbekannte Gesetzesaktion.");
-    },
-    onSettled: () => invalidateLawRoots(client, userId, tenantId),
-  });
-}
-
 export interface LawPinInput {
-  lawId?: string | null;
-  legalActId?: string | null;
+  legalActId: string;
   pinned: boolean;
 }
 
@@ -769,12 +600,9 @@ export function useLawPin() {
     mutationFn: async (input: LawPinInput) => {
       if (!userId || !tenantId)
         throw new Error("Bitte anmelden und ein Büro wählen.");
-      if (Boolean(input.lawId) === Boolean(input.legalActId))
-        throw new Error("Genau ein Katalogeintrag muss angegeben werden.");
       const { data, error } = await supabase.rpc("law_catalog_pin_set", {
         p_tenant: tenantId,
-        p_law: input.lawId ?? null,
-        p_legal_act: input.legalActId ?? null,
+        p_legal_act: input.legalActId,
         p_pinned: input.pinned,
       });
       if (error) throw new Error(error.message);

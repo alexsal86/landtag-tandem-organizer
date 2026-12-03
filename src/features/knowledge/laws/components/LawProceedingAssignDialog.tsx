@@ -28,7 +28,6 @@ import {
   validateLawProceedingDraft,
 } from "../proceedings";
 import type { LawProceedingDraft } from "../proceedings";
-import type { Law } from "../types";
 import workspaceStyles from "../../components/KnowledgeWorkspace.module.css";
 import styles from "./LawDetail.module.css";
 
@@ -47,7 +46,11 @@ export function LawProceedingAssignDialog({
   onAssigned,
   onReturnFocus,
 }: {
-  law: Law;
+  law: {
+    id: string;
+    title: string;
+    short_title: string;
+  };
   defaultLegislature?: number | null;
   onClose: () => void;
   onAssigned: (created: unknown) => void;

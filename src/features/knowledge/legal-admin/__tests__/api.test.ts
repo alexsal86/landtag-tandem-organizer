@@ -101,12 +101,13 @@ describe("legal-admin api", () => {
 
   it("liest die Warnzähler und depubliziert revisionsgebunden", async () => {
     mocks.inner.mockResolvedValueOnce({
-      data: { linked_laws: 1, links: 2, questions: 1, comments: 1 },
+      data: { links: 2, tenants: 1, questions: 1, comments: 1, proceedings: 1 },
       error: null,
     });
     await expect(getAdminActUsage("11111111-1111-4111-8111-111111111111")).resolves.toEqual({
-      linked_laws: 1,
       links: 2,
+      tenants: 1,
+      proceedings: 1,
       questions: 1,
       comments: 1,
     });

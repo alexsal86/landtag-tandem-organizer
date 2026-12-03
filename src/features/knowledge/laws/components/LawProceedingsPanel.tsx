@@ -13,7 +13,6 @@ import {
   normalizeLawProceedingRelationFilter,
 } from "../proceedings";
 import type { LawProceedingFilters } from "../proceedings";
-import type { Law } from "../types";
 import { LawProceedingAssignDialog } from "./LawProceedingAssignDialog";
 import workspaceStyles from "../../components/KnowledgeWorkspace.module.css";
 import styles from "./LawDetail.module.css";
@@ -27,7 +26,12 @@ export function LawProceedingsPanel({
   filters,
   onFiltersChange,
 }: {
-  law: Law;
+  law: {
+    id: string;
+    title: string;
+    short_title: string;
+    archived_at: string | null;
+  };
   canWrite: boolean;
   filters: LawProceedingFilters;
   onFiltersChange: (next: LawProceedingFilters) => void;

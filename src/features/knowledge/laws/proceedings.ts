@@ -2,10 +2,40 @@ import type { Database } from "@/integrations/supabase/types";
 import type { Proceeding } from "@/features/parlis/documents";
 import { hasControlCharacters } from "./logic";
 
-export type LawProceeding =
-  Database["public"]["Tables"]["law_proceedings"]["Row"];
-export type LawProceedingEvent =
-  Database["public"]["Tables"]["law_proceeding_events"]["Row"];
+/**
+ * Mandantenbezogene Zuordnung eines PARLIS-Vorgangs zu einem zentralen
+ * Rechtsakt. Es gibt keine lokale Gesetzeskopie mehr.
+ */
+export interface LawProceeding {
+  id: string;
+  tenant_id: string;
+  legal_act_id: string;
+  legislature: number;
+  vorgangs_id: string;
+  relation_type: string;
+  provision_reference: string | null;
+  note: string | null;
+  revision: number;
+  created_by: string | null;
+  updated_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LawProceedingEvent {
+  id: string;
+  tenant_id: string;
+  link_id: string;
+  legal_act_id: string;
+  legislature: number;
+  vorgangs_id: string;
+  relation_type: string;
+  event_type: string;
+  revision: number;
+  actor_id: string | null;
+  snapshot: Record<string, unknown>;
+  created_at: string;
+}
 export type ParlisProceeding =
   Database["public"]["Tables"]["parlis_proceedings"]["Row"];
 
@@ -418,7 +448,7 @@ export function lawProceedingUpdatePayload(
 export function lawProceedingDraftFrom(
   item: Pick<
     LawProceeding,
-    | "law_id"
+    | "legal_act_id"
     | "legislature"
     | "vorgangs_id"
     | "relation_type"
@@ -427,7 +457,7 @@ export function lawProceedingDraftFrom(
   >,
 ): LawProceedingDraft {
   return {
-    lawId: item.law_id,
+    lawId: item.legal_act_id,
     legislature: String(item.legislature),
     vorgangsId: item.vorgangs_id,
     relationType: item.relation_type,
@@ -455,14 +485,14 @@ export interface LawProceedingTargetLawRef {
  */
 export interface LawProceedingTargetLink {
   id: string;
-  law_id: string;
+  legal_act_id: string;
   legislature: number;
   vorgangs_id: string;
   relation_type: string;
   provision_reference: string | null;
   note: string | null;
   revision: number;
-  law: LawProceedingTargetLawRef;
+  legal_act: LawProceedingTargetLawRef;
 }
 
 /** Der RPC akzeptiert höchstens 200 Vorgänge pro Aufruf. */
@@ -544,7 +574,7 @@ export function lawProceedingTargetsMap(
 export function lawProceedingTargetLawPath(
   link: Pick<
     LawProceedingTargetLink,
-    "id" | "law_id" | "legislature" | "relation_type"
+    "id" | "legal_act_id" | "legislature" | "relation_type"
   >,
 ): string {
   const params = new URLSearchParams({
@@ -552,14 +582,14 @@ export function lawProceedingTargetLawPath(
     [LAW_PROCEEDING_LEGISLATURE_PARAM]: String(link.legislature),
     [LAW_PROCEEDING_RELATION_PARAM]: link.relation_type,
   });
-  return `/wissen/gesetze/${link.law_id}?${params.toString()}#vorgang-${link.id}`;
+  return `/wissen/gesetze/${link.legal_act_id}?${params.toString()}#vorgang-${link.id}`;
 }
 
 /** Kompakte Bezeichnung der Zuordnung für Badges und Rückmeldungen. */
 export function lawProceedingTargetLabel(
-  link: Pick<LawProceedingTargetLink, "law" | "relation_type">,
+  link: Pick<LawProceedingTargetLink, "legal_act" | "relation_type">,
 ): string {
-  return `${link.law.short_title || link.law.title} · ${lawProceedingRelationLabel(link.relation_type)}`;
+  return `${link.legal_act.short_title || link.legal_act.title} · ${lawProceedingRelationLabel(link.relation_type)}`;
 }
 
 /** Obergrenze für eine Zuordnung mehrerer Gesetze in einem Dialog. */

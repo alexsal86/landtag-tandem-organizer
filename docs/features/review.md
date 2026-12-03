@@ -293,7 +293,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `platform.notification-delivery-legacy-policy` — Frühere fachübergreifende Zustellrichtlinie (ersetzt) (entfernt)
 - `cases.legacy-routes` — Legacy-Vorgangsrouten (veraltet)
 
-## Funktionen mit Einschränkungen oder offenen Punkten (169)
+## Funktionen mit Einschränkungen oder offenen Punkten (168)
 
 ### `mywork.dashboard`
 
@@ -1191,36 +1191,28 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 ### `knowledge.laws-catalog`
 
-- Die Oberfläche bietet keinen Hard-Delete; Archivieren blendet den Eintrag aus und erhält alle bestehenden Wissensverknüpfungen. Zuordnungen zu Wissenseinträgen sind im separaten Eintrag knowledge.law-links erfasst.
-- Die Detailansicht erlaubt für aktive Gesetze das atomare Anlegen einer offenen Wissensfrage und die Sammelzuordnung bestehender aktiver Einträge – auch unbeantworteter; Antworten selbst werden nicht in der Gesetzesakte erstellt.
+- Die Oberfläche bietet weder Anlage noch Bearbeitung oder Archivierung von Gesetzen; der Bestand wird ausschließlich vom Super-Admin bereitgestellt. Büros können nur lesen, anpinnen und Wissen zuordnen.
+- Die Detailansicht erlaubt für veröffentlichte Rechtsakte das atomare Anlegen einer offenen Wissensfrage und die Sammelzuordnung bestehender aktiver Einträge. Antworten selbst werden nicht in der Akte erstellt.
 - Die Kennzahl „Aktuell geprüft“ bewertet die fachliche Prüfung der Wissensantwort. Ein hinterlegter Rechtsstand ist keine Bestätigung, dass der Gesetzestext aktuell oder verifiziert ist.
-- Die Gesetzesakte selbst zeigt keinen vollständigen Gesetzestext; dafür dient der separate Reiter knowledge.law-text-reader. KI-Auswertungen sind nicht Teil der Ansicht, und der amtliche Link verlässt die Anwendung. PARLIS-Vorgangszuordnungen sind im Reiter „Parlamentarische Vorgänge“ sichtbar.
-- Zentrale Vorschriften werden ohne lokale laws-Kopie schreibgeschützt gelesen. Eigene Wissensverknüpfungen, Vorgänge und Chronik benötigen weiterhin eine lokale Gesetzesakte; das Anpinnen verändert keine zentrale Rechtsquelle.
-- Die Geltungsbereiche im Dialog sind Baden-Württemberg, Bund, Europäische Union und Sonstige; bestehende kommunale Einträge bleiben mit ihrer bisherigen Auswahl bearbeitbar.
-- Direkte Tabellenschreibzugriffe sind gesperrt; Pflege ausschließlich über die RPCs.
-
-### `knowledge.law-legal-act-link`
-
-- Die Zuordnung ersetzt keine Rechtsprüfung und übernimmt keine Titel automatisch. Ähnliche Titel bleiben unverbindliche Vorschläge.
-- Je Mandant ist dieselbe öffentliche Rechtsvorschrift nur einmal zugeordnet. Eine archivierte Akte behält ihre Zuordnung; zum Umschreiben muss sie zuerst wiederhergestellt und die bisherige Zuordnung entfernt werden.
-- Der öffentliche Bestand wird durch die Zuordnung nicht verändert. Ein interner Katalog kann ohne zentrale Vorschrift oder ohne veröffentlichte Fassung weiterverwendet werden.
-- Die konkrete Datenbankzuordnung, Dublettensperre und das Audit-Protokoll werden mit zwei Mandanten im PGlite-Test geprüft; ein angemeldeter Browser-Klicktest wurde nicht ausgeführt.
+- Die Akte zeigt den Gesetzestext im separaten Reiter; KI-Auswertungen sind nicht Teil der Ansicht, und der amtliche Link verlässt die Anwendung.
+- Fragen, Antworten und Zuordnungen bleiben mandantenbezogen; der zentrale Rechtsakt selbst ist für alle Büros gleich und schreibgeschützt.
+- Direkte Tabellenschreibzugriffe sind gesperrt; Wissensbezüge laufen ausschließlich über die RPCs.
+- Ein angemeldeter Browser-Klicktest wurde für diese Umstellung nicht ausgeführt; die Datenbank- und Komponentenprüfungen ersetzen ihn nicht.
 
 ### `knowledge.law-links`
 
 - Ein Wissenseintrag trägt höchstens 100 aktive Gesetzesbezüge; die Anlage darüber hinaus bricht den gesamten Schreibpfad ab.
-- Strukturierte Normbezüge setzen voraus, dass das Gesetz mit einem Rechtsakt des zentralen Bestands verknüpft ist. Ohne diese Verknüpfung bleibt ausschließlich der bisherige Freitextweg verfügbar.
 - Ein Fassungsbezug ist nur zu einer veröffentlichten Normfassung möglich und wird beim Wechsel des Rechtsakts nicht automatisch umgeschrieben.
 - Die Sammelzuordnung verarbeitet höchstens 50 aktive Wissenseinträge pro Aufruf; archivierte, zusammengeführte und unsichtbare Einträge werden übersprungen.
 - Die neue Wissensfrage wird als offene Frage mit Gesetzesbezug angelegt; eine Antwort entsteht weiterhin ausschließlich über die bestehende Wissenslogik.
 - Beim Wiederherstellen einer zusammengeführten Frage bleiben bearbeitete Kopien und Kopien auf bereits archivierten Zwischenzielen erhalten; nur unveränderte, vom Zusammenführen erzeugte Kopien auf einer aktiven Zielfrage entfallen.
-- Archivierte Gesetze bleiben an bestehenden Zuordnungen lesbar, können aber nicht neu zugeordnet werden.
 - Das Zuordnungslimit wird im Server-Selbsttest nicht ausgeschöpft; der atomare Abbruch über 100 Bezüge ist im PGlite-Datenbanktest belegt.
 - Am 2. Dezember 2026 wurden die PGlite- und Vitest-Prüfungen bestanden. Ein angemeldeter Browser-Klicktest und ein echter Lauf im Selbsttest-Center wurden mangels Testkonto nicht ausgeführt; die Bedienung der Zuordnungsdialoge gilt daher nicht als im Browser bestanden.
 - Ein übersprungener Server-Selbsttest wird seit dem 2. Dezember 2026 als `skipped` geführt und blockiert den Gesamtlauf; er zählt nicht als bestandener Schritt.
 - Am 3. Dezember 2026 bestanden die Zwei-Büro-, Fassungs- und Privatfrageprüfungen in PGlite; historische Fassungsbezüge und offene Fragen blieben erhalten. Ein angemeldeter Browser- und ein Live-Selbsttest-Lauf wurden nicht ausgeführt.
-- Zentrale Rechtsakte haben keine lokalen PARLIS-Vorgangsverknüpfungen; der Reiter „Parlamentarische Vorgänge“ bleibt lokalen Gesetzesakten vorbehalten. Die Chronik zentraler Akten führt Wissen und Wissensereignisse, keine öffentlichen Vorgänge.
 - Die zentrale Detailansicht und die Markierungsaktion wurden mit Komponenten- und Datenbanktests geprüft, aber nicht in einem angemeldeten Browser visuell begutachtet.
+- Es gibt keine lokalen Gesetzesakten mehr; strukturierte Normbezüge setzen einen veröffentlichten zentralen Rechtsakt voraus. Ohne veröffentlichte Fassung bleibt nur der Freitextweg.
+- Ein archivierter zentraler Rechtsakt bleibt an bestehenden Zuordnungen lesbar, kann aber nicht neu zugeordnet werden.
 
 ### `knowledge.law-proceedings`
 
@@ -1229,7 +1221,8 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Der Beziehungstyp ist eine fachliche Einordnung und kein amtlicher Verfahrensstatus; PARLIS-Originaldaten bleiben unverändert und werden nicht dupliziert.
 - Interne Anmerkungen und Bezüge liefert ausschließlich der mandantenbezogene RPC für aktive Mitgliedschaften; öffentliche PARLIS-Daten enthalten sie nicht.
 - Mandantenübergreifende Schreibversuche, zusammengesetzte Fremdschlüssel und die PARLIS-Schreibsperre prüft der separate PGlite-Datenbanktest; ein Browserpfad wird nicht geprüft.
-- Am 2. Dezember 2026 wurden die PGlite- und Vitest-Prüfungen bestanden. Die Zuordnung aus der Gesetzesakte und aus PARLIS wurde nicht angemeldet im Browser durchgeklickt; ein Selbsttest-Center-Lauf fand nicht statt.
+- Am 2. Dezember 2026 wurden die PGlite- und Vitest-Prüfungen bestanden. Die Zuordnung aus der Akte und aus PARLIS wurde nicht angemeldet im Browser durchgeklickt; ein Selbsttest-Center-Lauf fand nicht statt.
+- Gesetzestexte und Rechtsakte werden ausschließlich zentral vom Super-Admin bereitgestellt; Büros ordnen nur PARLIS-Vorgänge zu.
 
 ### `knowledge.law-chronicle`
 
@@ -1238,7 +1231,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Wissensereignisse sind auf Prüfung, Prüfanforderung sowie Anlage und Änderung eines Gesetzesbezugs begrenzt; jede Metadatenänderung würde die Chronik überladen.
 - Ein Browserpfad und die visuelle Darstellung werden nicht automatisiert geprüft; die Regeln, der Hook und die Komponente sind durch Vitest abgedeckt.
 - Am 2. Dezember 2026 wurde die Chronik über zwei Wahlperioden (17 und 18) im PGlite-Test geprüft; die PGlite- und Vitest-Prüfungen bestanden. Ein angemeldeter Browserlauf und ein Lauf im Selbsttest-Center wurden nicht ausgeführt und gelten nicht als bestandener Geschäftsprozess.
-- Bei zentralen Rechtsakten enthält die Chronik keine öffentlichen PARLIS-Vorgänge, weil diese nur an lokalen Gesetzesakten hängen.
+- Die Chronik ist an den zentralen Rechtsakt gebunden; lokale Gesetzesakten mit eigenen PARLIS-Verknüpfungen gibt es nicht mehr.
 
 ## Nicht zugeordnete Prüfkandidaten
 

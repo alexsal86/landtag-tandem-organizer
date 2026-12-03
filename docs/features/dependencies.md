@@ -289,8 +289,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `knowledge.legal-admin` | `knowledge.law-text-reader` |
 | `knowledge.law-text-reader` | `knowledge.legal-corpus` |
 | `knowledge.law-text-reader` | `knowledge.laws-catalog` |
-| `knowledge.law-legal-act-link` | `knowledge.laws-catalog` |
-| `knowledge.law-legal-act-link` | `knowledge.legal-corpus` |
+| `knowledge.laws-catalog` | `knowledge.legal-corpus` |
 
 ## Bereichsübergänge
 
@@ -529,8 +528,8 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `gdpr_requests` | kontakte, verwaltung |
 | `knowledge_question_topics` | organisation, wissen |
 | `law_proceedings` | vorgaenge, wissen |
-| `laws` | vorgaenge, wissen |
 | `leave_requests` | entscheidungen, mitarbeit |
+| `legal_acts` | vorgaenge, wissen |
 | `letter_collaborators` | dokumente, verwaltung |
 | `map_layers` | kontakte, wahl |
 | `meeting_participants` | organisation, verwaltung |

@@ -481,7 +481,7 @@
         "parlis_deputy_mandates",
         "election_history_mandates",
         "law_proceedings",
-        "laws"
+        "legal_acts"
       ],
       "scenarios": [
         "parlis"

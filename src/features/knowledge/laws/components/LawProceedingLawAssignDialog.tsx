@@ -68,9 +68,9 @@ export function LawProceedingLawAssignDialog({
   const existingByLaw = useMemo(() => {
     const map = new Map<string, LawProceedingTargetLink[]>();
     for (const link of existingLinks) {
-      const current = map.get(link.law_id);
+      const current = map.get(link.legal_act_id);
       if (current) current.push(link);
-      else map.set(link.law_id, [link]);
+      else map.set(link.legal_act_id, [link]);
     }
     return map;
   }, [existingLinks]);
@@ -224,7 +224,7 @@ export function LawProceedingLawAssignDialog({
                       to={lawProceedingTargetLawPath(link)}
                       onClick={(event) => event.stopPropagation()}
                     >
-                      {link.law.short_title || link.law.title}
+                      {link.legal_act.short_title || link.legal_act.title}
                     </Link>
                     <span>
                       {lawProceedingRelationLabel(link.relation_type)}

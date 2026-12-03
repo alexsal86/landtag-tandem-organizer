@@ -4,7 +4,7 @@ _Auto-generiert mit `npm run update:selftest-coverage`._
 
 Quelle: `src/integrations/supabase/types.ts`. Die Angaben beschreiben deklarierte Prüfumfänge, keine erfolgreichen Testläufe und keine Code-Coverage.
 
-Von 395 Tabellen haben 139 ein registriertes Szenario; 0 sind noch nicht eingeordnet. 256 sind befristet ausgenommen, davon 114 als Ausbau offen und 142 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
+Von 393 Tabellen haben 137 ein registriertes Szenario; 0 sind noch nicht eingeordnet. 256 sind befristet ausgenommen, davon 114 als Ausbau offen und 142 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
 
 ## Szenarien
 
@@ -34,12 +34,12 @@ Von 395 Tabellen haben 139 ein registriertes Szenario; 0 sind noch nicht eingeor
 | `event-planning-lifecycle` | Event-Planung (komplett: Termine, Speaker, Checkliste, Timeline) | event_plannings, event_planning_dates, event_planning_speakers, event_planning_contacts, event_planning_checklist_items, event_planning_timeline_assignments |
 | `jour-fixe-platform-integration` | Jour Fixe: Plattformquellen & Stafetten-Abschluss | meetings, meeting_agenda_items, tasks, task_decisions |
 | `knowledge-lifecycle` | Wissen: Fragen, Antworten und manuelle Prüfung | knowledge_questions, knowledge_question_events, knowledge_qa_notification_deliveries |
-| `law-proceedings` | Vorgangszuordnungen zu Gesetzen | law_proceedings, law_proceeding_events, laws, parlis_proceedings, knowledge_questions, knowledge_law_links, knowledge_question_events |
+| `law-proceedings` | Vorgangszuordnungen zu Gesetzen | law_proceedings, law_proceeding_events, legal_acts, parlis_proceedings, knowledge_questions, knowledge_law_links, knowledge_question_events |
 | `law-text-reader` | Digitaler Gesetzestext | legal_acts, legal_act_versions, legal_provisions, legal_provision_versions |
-| `laws-catalog` | Gesetzeskatalog | laws, legal_acts, law_legal_act_link_events, law_catalog_pins |
-| `laws-links` | Gesetzeszuordnungen | knowledge_law_links, knowledge_questions, knowledge_question_events, knowledge_question_topics, laws, topics |
+| `laws-catalog` | Gesetzeskatalog: zentraler Rechtsbestand | legal_acts, legal_act_versions, law_catalog_pins |
+| `laws-links` | Gesetzeszuordnungen | knowledge_law_links, knowledge_questions, knowledge_question_events, knowledge_question_topics, legal_acts, legal_act_versions, legal_provisions, legal_provision_versions, topics |
 | `legal-corpus` | Zentraler Rechtsbestand | legal_acts, legal_act_versions, legal_provisions, legal_provision_versions, legal_import_runs, legal_import_findings, legal_sources, legal_source_documents, law_legal_act_link_event_archive |
-| `legislative-memory` | Gesetzesgedächtnis: vollständiger Lebenszyklus | laws, knowledge_law_links, knowledge_questions, knowledge_question_events |
+| `legislative-memory` | Gesetzesgedächtnis: vollständiger Lebenszyklus | legal_acts, legal_act_versions, legal_provisions, legal_provision_versions, knowledge_law_links, knowledge_questions, knowledge_question_events |
 | `letter-lifecycle` | Brief-Lifecycle (Entwurf → Prüfung → Freigabe → Archiv und Folgeaufgabe) | letters, letter_attachments, letter_collaborators, letter_comments, documents, tasks |
 | `meeting-lifecycle` | Meeting-Lifecycle (vollständig + Field-Verifikation) | meetings, meeting_templates, meeting_protocol_details, meeting_protocol_addenda, meeting_agenda_items, meeting_agenda_documents, meeting_participants, appointments, tasks |
 | `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | notifications, notification_deliveries, user_notification_privacy, push_subscriptions, mobile_push_tokens, user_sessions |
@@ -268,18 +268,16 @@ Von 395 Tabellen haben 139 ein registriertes Szenario; 0 sind noch nicht eingeor
 | `knowledge_tags` | Ausstehend bis 2027-06-30 | — |
 | `law_catalog_pins` | Szenario vorhanden | laws-catalog |
 | `law_legal_act_link_event_archive` | Szenario vorhanden | legal-corpus |
-| `law_legal_act_link_events` | Szenario vorhanden | laws-catalog |
 | `law_proceeding_events` | Szenario vorhanden | law-proceedings |
 | `law_proceedings` | Szenario vorhanden | law-proceedings |
-| `laws` | Szenario vorhanden | law-proceedings, laws-catalog, laws-links, legislative-memory |
 | `leave_requests` | Ausstehend bis 2027-03-31 | — |
 | `leave_return_tasks` | Ausgenommen bis 2027-06-30 | — |
-| `legal_act_versions` | Szenario vorhanden | law-text-reader, legal-corpus |
-| `legal_acts` | Szenario vorhanden | law-text-reader, laws-catalog, legal-corpus |
+| `legal_act_versions` | Szenario vorhanden | law-text-reader, laws-catalog, laws-links, legal-corpus, legislative-memory |
+| `legal_acts` | Szenario vorhanden | law-proceedings, law-text-reader, laws-catalog, laws-links, legal-corpus, legislative-memory |
 | `legal_import_findings` | Szenario vorhanden | legal-corpus |
 | `legal_import_runs` | Szenario vorhanden | legal-corpus |
-| `legal_provision_versions` | Szenario vorhanden | law-text-reader, legal-corpus |
-| `legal_provisions` | Szenario vorhanden | law-text-reader, legal-corpus |
+| `legal_provision_versions` | Szenario vorhanden | law-text-reader, laws-links, legal-corpus, legislative-memory |
+| `legal_provisions` | Szenario vorhanden | law-text-reader, laws-links, legal-corpus, legislative-memory |
 | `legal_source_documents` | Szenario vorhanden | legal-corpus |
 | `legal_sources` | Szenario vorhanden | legal-corpus |
 | `letter_archive_settings` | Ausgenommen bis 2027-06-30 | — |
@@ -463,6 +461,7 @@ Jede Ausnahme verlangt eine Begründung und ein Ablaufdatum. Abgelaufene, unbegr
 
 | Art | Gültig bis | Umfang | Begründung |
 |---|---|---|---|
+| Ausgenommen | 2027-06-30 | `laws`, `law_legal_act_link_events` | Am 3. Dezember 2026 entfernte Tabellen. Die Vereinheitlichung der Gesetzesbasis hat laws und die append-only-Zuordnungshistorie der lokalen Gesetzesakten ersatzlos gelöscht; Wissensbezüge und Vorgänge zeigen jetzt auf legal_acts und werden in law-links und law-proceedings geprüft. |
 | Ausgenommen | 2027-06-30 | `matrix_credentials` | Zugangsdaten-Speicher je Benutzer; die Zeilentrennung prüft der Schritt own-matrix-token-only in access-boundaries, ein schreibender Selbsttest würde echte Zugangsdaten überschreiben. |
 | Ausgenommen | 2027-06-30 | `appointment_feedback_drafts` | Persönlicher Entwurfsstand einer Person; geprüft wird der abgeschlossene Fachdatensatz, nicht der nur für die verfassende Person sichtbare Zwischenstand. |
 | Ausgenommen | 2027-06-30 | 24 Tabellen | Technische Infrastruktur-, Push-, Cache- oder Protokolltabelle ohne eigenen fachlichen Workflow; geprüft wird die auslösende Funktion. |
@@ -593,14 +592,11 @@ Diese Manifeste sind keine Messung ausgeführter Assertions.
 - jour-fixe-platform-integration: `meeting_agenda_items`: meeting_id, title, assigned_to, result_text, order_index, system_type, is_completed, is_recurring
 - jour-fixe-platform-integration: `task_decisions`: title, description, created_by, tenant_id, status, meeting_id, meeting_result
 - jour-fixe-platform-integration: `tasks`: meeting_id, source_type, source_id, ball_owner, ball_assignee_id, next_action, next_action_due, timeline
-- law-proceedings: `law_proceedings`: tenant_id, law_id, legislature, vorgangs_id, relation_type, provision_reference, note, created_by, updated_by, created_at, updated_at, revision
-- law-proceedings: `law_proceeding_events`: tenant_id, link_id, law_id, legislature, vorgangs_id, relation_type, event_type, revision, actor_id, snapshot, created_at
-- law-proceedings: `laws`: tenant_id, title, short_title, jurisdiction, official_url, description, created_by, updated_by
-- laws-catalog: `law_catalog_pins`: tenant_id, user_id, law_id, legal_act_id, created_at
-- laws-catalog: `laws`: tenant_id, title, short_title, jurisdiction, official_url, description, legal_act_id, created_by, updated_by, created_at, updated_at, archived_at, archived_by, revision
-- laws-links: `knowledge_law_links`: tenant_id, law_id, question_id, provision_reference, legal_as_of, created_by, created_at, superseded_at, superseded_by_link_id, transferred_from_link_id
+- law-proceedings: `law_proceedings`: tenant_id, legal_act_id, legislature, vorgangs_id, relation_type, provision_reference, note, created_by, updated_by, created_at, updated_at, revision
+- law-proceedings: `law_proceeding_events`: tenant_id, link_id, legal_act_id, legislature, vorgangs_id, relation_type, event_type, revision, actor_id, snapshot, created_at
+- laws-catalog: `law_catalog_pins`: tenant_id, user_id, legal_act_id, created_at
+- laws-links: `knowledge_law_links`: tenant_id, legal_act_id, question_id, provision_reference, legal_as_of, created_by, created_at, superseded_at, superseded_by_link_id, transferred_from_link_id
 - laws-links: `knowledge_questions`: tenant_id, title, description, assigned_to, created_by, updated_by, revision, metadata_revision, metadata_event, metadata_note, updated_at, answer_revision, review_status, archived_at, archive_reason, archived_by, merged_into, answer_text, answer_short, answered_by, answered_at
-- laws-links: `laws`: tenant_id, title, short_title, jurisdiction, official_url, description, created_by, updated_by
 - laws-links: `topics`: tenant_id, label
 - laws-links: `knowledge_question_topics`: tenant_id, question_id, topic_id
 - laws-links: `knowledge_question_events`: tenant_id, question_id, revision, event_type, actor_id, snapshot
@@ -610,8 +606,7 @@ Diese Manifeste sind keine Messung ausgeführter Assertions.
 - legal-corpus: `legal_provision_versions`: act_id, act_version_id, provision_id, parent_provision_id, label, heading, text_content, text_format, sort_order, status, change_type, completeness, valid_from, valid_to, source_key, source_url, source_document_id, source_retrieved_at, verification_status, verified_at, verified_by, content_hash, provenance, paragraphs, import_run_id, imported_at, imported_by, revision
 - legal-corpus: `legal_import_runs`: schema_version, source_key, source_url, payload_hash, idempotency_key, mode, change_kind, status, act_id, act_version_id, act_canonical_key, version_label, summary, preview, error_message, created_by, created_at, applied_at
 - legal-corpus: `legal_import_findings`: run_id, severity, code, path, message, details, created_at
-- legislative-memory: `laws`: tenant_id, title, short_title, jurisdiction, official_url, description, created_by, updated_by, created_at, updated_at, archived_at, archived_by, revision
-- legislative-memory: `knowledge_law_links`: tenant_id, law_id, question_id, provision_reference, legal_as_of, created_by, created_at
+- legislative-memory: `knowledge_law_links`: tenant_id, legal_act_id, question_id, provision_reference, legal_as_of, created_by, created_at
 - legislative-memory: `knowledge_questions`: tenant_id, title, description, assigned_to, created_by, updated_by, revision, metadata_revision, metadata_event, metadata_note, updated_at, answer_content, answer_short, answered_at, answer_revision
 - legislative-memory: `knowledge_question_events`: tenant_id, question_id, revision, event_type, actor_id, snapshot
 - letter-lifecycle: `letters`: title, subject, content, content_html, status, created_by, tenant_id, recipient_name, recipient_address, letter_date, expected_response_date, submitted_for_review_at, submitted_for_review_by, approved_at, approved_by, sent_at, sent_by, sent_date, workflow_locked, archived_document_id, revision_comment, revision_requested_at, revision_requested_by

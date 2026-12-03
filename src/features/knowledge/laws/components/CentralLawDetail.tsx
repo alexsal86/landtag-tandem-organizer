@@ -19,9 +19,12 @@ import type {
 } from "../types";
 import {
   LAW_DETAIL_TAB_PARAM,
+  LAW_PROCEEDING_LEGISLATURE_PARAM,
+  LAW_PROCEEDING_RELATION_PARAM,
   normalizeLawDetailTab,
+  readLawProceedingFilters,
 } from "../proceedings";
-import type { LawDetailTab } from "../proceedings";
+import type { LawDetailTab, LawProceedingFilters } from "../proceedings";
 import {
   LAW_CHRONOLOGY_FROM_PARAM,
   LAW_CHRONOLOGY_KIND_PARAM,
@@ -36,6 +39,7 @@ import { AskQuestionDialog } from "../../components/AskQuestionDialog";
 import { LawChronologyPanel } from "./LawChronologyPanel";
 import { LawKnowledgeAssignDialog } from "./LawKnowledgeAssignDialog";
 import { LawKnowledgeOverview } from "./LawKnowledgeOverview";
+import { LawProceedingsPanel } from "./LawProceedingsPanel";
 import { LawTextReader } from "./LawTextReader";
 import workspaceStyles from "../../components/KnowledgeWorkspace.module.css";
 import styles from "./LawDetail.module.css";
@@ -60,6 +64,7 @@ export function CentralLawDetail({
     ? normalizeLawDetailTab(tabParam)
     : "gesetzestext";
   const chronologyFilters = readLawChronologyFilters(params);
+  const proceedingFilters = readLawProceedingFilters(params);
   const { allowed: canWrite } = useActionPermission("knowledge.write");
   const [asking, setAsking] = useState(false);
   const [assigning, setAssigning] = useState(false);
@@ -70,6 +75,25 @@ export function CentralLawDetail({
   const changeTab = (next: LawDetailTab) => {
     const nextParams = new URLSearchParams(params);
     nextParams.set(LAW_DETAIL_TAB_PARAM, next);
+    setParams(nextParams);
+  };
+
+  const changeProceedingFilters = (next: LawProceedingFilters) => {
+    const nextParams = new URLSearchParams(params);
+    nextParams.set(LAW_DETAIL_TAB_PARAM, "vorgaenge");
+    if (next.legislature === null) {
+      nextParams.delete(LAW_PROCEEDING_LEGISLATURE_PARAM);
+    } else {
+      nextParams.set(
+        LAW_PROCEEDING_LEGISLATURE_PARAM,
+        String(next.legislature),
+      );
+    }
+    if (next.relationType === null) {
+      nextParams.delete(LAW_PROCEEDING_RELATION_PARAM);
+    } else {
+      nextParams.set(LAW_PROCEEDING_RELATION_PARAM, next.relationType);
+    }
     setParams(nextParams);
   };
 
@@ -211,6 +235,19 @@ export function CentralLawDetail({
         <button
           type="button"
           role="tab"
+          id="law-tab-vorgaenge"
+          className={`${styles.tab} ${tab === "vorgaenge" ? styles.tabActive : ""}`}
+          aria-selected={tab === "vorgaenge"}
+          aria-controls={
+            tab === "vorgaenge" ? "law-panel-vorgaenge" : undefined
+          }
+          onClick={() => changeTab("vorgaenge")}
+        >
+          Parlamentarische Vorgänge
+        </button>
+        <button
+          type="button"
+          role="tab"
           id="law-tab-chronik"
           className={`${styles.tab} ${tab === "chronik" ? styles.tabActive : ""}`}
           aria-selected={tab === "chronik"}
@@ -243,6 +280,20 @@ export function CentralLawDetail({
             knowledgeScope="legal_act"
           />
         </div>
+      )}
+
+      {tab === "vorgaenge" && (
+        <LawProceedingsPanel
+          law={{
+            id: act.id,
+            title: act.title,
+            short_title: abbreviation,
+            archived_at: null,
+          }}
+          canWrite={canWrite}
+          filters={proceedingFilters}
+          onFiltersChange={changeProceedingFilters}
+        />
       )}
 
       {tab === "chronik" && (

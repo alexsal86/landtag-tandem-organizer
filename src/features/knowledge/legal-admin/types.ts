@@ -170,10 +170,11 @@ export type AdminProvision = {
 };
 
 export type AdminActUsage = {
-  linked_laws: number;
   links: number;
+  tenants: number;
   questions: number;
   comments: number;
+  proceedings: number;
 };
 
 export type AdminActArchiveResult = {

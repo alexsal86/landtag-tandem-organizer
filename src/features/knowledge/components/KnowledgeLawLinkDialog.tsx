@@ -17,15 +17,12 @@ import {
   type KnowledgeLawLinkDraft,
   type KnowledgeLawLinkDraftErrors,
 } from "../laws/logic";
-import type { KnowledgeLawLinkWithLaw, Law } from "../laws/types";
+import type { KnowledgeLawLinkWithLaw, LawListItem } from "../laws/types";
 import { LegalProvisionPicker } from "../laws/components/LegalProvisionPicker";
 import type { KnowledgeCard } from "../types";
 import workspaceStyles from "./KnowledgeWorkspace.module.css";
 
-type LawOption = Pick<
-  Law,
-  "id" | "title" | "short_title" | "archived_at" | "legal_act_id"
->;
+type LawOption = Pick<LawListItem, "id" | "title" | "short_title">;
 
 const FIELD_ORDER: Array<keyof KnowledgeLawLinkDraft> = [
   "lawId",
@@ -58,7 +55,7 @@ export function KnowledgeLawLinkDialog({
 }) {
   const [search, setSearch] = useState("");
   const [draft, setDraft] = useState<KnowledgeLawLinkDraft>(() => ({
-    lawId: link?.law_id ?? "",
+    lawId: link?.legal_act_id ?? "",
     provisionReference: link?.provision_reference ?? "",
     legalAsOf: link?.legal_as_of ?? "",
     legalProvisionId: link?.legal_provision_id ?? "",
@@ -67,17 +64,11 @@ export function KnowledgeLawLinkDialog({
   const [errors, setErrors] = useState<KnowledgeLawLinkDraftErrors>({});
   const [error, setError] = useState("");
   const mutation = useKnowledgeLawMutations();
-  const laws = useLaws({ search, archived: "active", pageSize: 20 });
+  const laws = useLaws({ search, pageSize: 20 });
 
-  const currentLaw = link?.law ?? null;
+  const currentLaw = link?.legal_act ?? null;
   const options: LawOption[] = laws.items.map(
-    ({ id, title, short_title, archived_at, legal_act_id }) => ({
-      id,
-      title,
-      short_title,
-      archived_at,
-      legal_act_id,
-    }),
+    ({ id, title, short_title }) => ({ id, title, short_title }),
   );
   if (currentLaw && !options.some((option) => option.id === currentLaw.id)) {
     options.unshift(currentLaw);
@@ -231,7 +222,6 @@ export function KnowledgeLawLinkDialog({
                 {options.map((law) => (
                   <option key={law.id} value={law.id}>
                     {law.title} ({law.short_title})
-                    {law.archived_at ? " · archiviert" : ""}
                   </option>
                 ))}
               </select>
@@ -248,7 +238,7 @@ export function KnowledgeLawLinkDialog({
 
           {draft.lawId && (
             <LegalProvisionPicker
-              legalActId={selectedLaw?.legal_act_id}
+              legalActId={selectedLaw?.id}
               provisionId={draft.legalProvisionId ?? ""}
               versionId={draft.legalProvisionVersionId ?? ""}
               reference={draft.provisionReference}

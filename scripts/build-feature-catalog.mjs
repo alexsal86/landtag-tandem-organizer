@@ -216,9 +216,15 @@ export function collectRpcInventory(root) {
   const active = new Map();
   for (const name of typed) {
     const definition = definitions.get(name);
-    active.set(name, definition && !definition.dropped
-      ? definition
-      : { name, schema: name.includes('.') ? name.split('.')[0] : 'public', file: 'src/integrations/supabase/types.ts', dropped: false });
+    // Eine später ausdrücklich entfernte Funktion bleibt entfernt, auch wenn
+    // die generierten Typen den historischen Eintrag noch enthalten.
+    if (definition?.dropped) continue;
+    active.set(name, definition ?? {
+      name,
+      schema: name.includes('.') ? name.split('.')[0] : 'public',
+      file: 'src/integrations/supabase/types.ts',
+      dropped: false,
+    });
   }
   for (const definition of definitions.values()) {
     if (!definition.dropped && !active.has(definition.name)) active.set(definition.name, definition);

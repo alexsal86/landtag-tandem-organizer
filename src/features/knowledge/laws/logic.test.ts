@@ -2,32 +2,21 @@ import { describe, expect, it } from "vitest";
 import {
   clampLawPageSize,
   isKnowledgeCalendarDate,
-  isLegalActId,
-  isLegalActLinkedToOtherLaw,
   knowledgeLawLinkLabel,
   knowledgeLawLinkPayload,
   lawKnowledgeAssignPayload,
-  LAW_JURISDICTIONS,
   lawDetailPath,
-  lawDraftPayload,
   lawJurisdictionLabel,
-  lawLinkedDraftPayload,
-  legalActMatchLabel,
-  legalActSuggestionQuery,
   lawProvisionLabel,
-  normalizeLegalActId,
   MAX_LAW_ASSIGNMENTS,
   MAX_LAW_PAGE_SIZE,
   MAX_LAW_SEARCH_LENGTH,
   nextLawOffset,
-  normalizeLawArchiveFilter,
-  normalizeLawCatalogScope,
   normalizeLawKnowledgeStatus,
   normalizeLawProvisionMode,
   normalizeLawQuestionIds,
   normalizeLawSearch,
   validateKnowledgeLawLinkDraft,
-  validateLawDraft,
 } from "./logic";
 
 describe("law data layer rules", () => {
@@ -51,22 +40,6 @@ describe("law data layer rules", () => {
     expect(clampLawPageSize(Number.NaN)).toBe(20);
   });
 
-  it("falls back to active laws for unknown archive filters", () => {
-    expect(normalizeLawArchiveFilter()).toBe("active");
-    expect(normalizeLawArchiveFilter("archived")).toBe("archived");
-    expect(normalizeLawArchiveFilter("all")).toBe("all");
-    expect(normalizeLawArchiveFilter("deleted")).toBe("active");
-  });
-
-  it("normalizes the catalog scope and falls back to all", () => {
-    expect(normalizeLawCatalogScope()).toBe("all");
-    expect(normalizeLawCatalogScope("all")).toBe("all");
-    expect(normalizeLawCatalogScope("pinned")).toBe("pinned");
-    expect(normalizeLawCatalogScope("central")).toBe("central");
-    expect(normalizeLawCatalogScope("tenant")).toBe("tenant");
-    expect(normalizeLawCatalogScope("unbekannt")).toBe("all");
-  });
-
   it("only exposes a next offset while visible rows remain", () => {
     expect(nextLawOffset(0, 20, 21)).toBe(20);
     expect(nextLawOffset(20, 1, 21)).toBeNull();
@@ -75,50 +48,13 @@ describe("law data layer rules", () => {
     expect(nextLawOffset(-5, 2, 10)).toBe(2);
   });
 
-  it("offers the four initial jurisdictions and an existing communal value", () => {
-    expect(LAW_JURISDICTIONS.map(option => option.label)).toEqual([
-      "Baden-Württemberg",
-      "Bund",
-      "Europäische Union",
-      "Sonstige",
-    ]);
+  it("labels all stored jurisdictions, including legacy communal values", () => {
     expect(lawJurisdictionLabel("land")).toBe("Baden-Württemberg");
     expect(lawJurisdictionLabel("bund")).toBe("Bund");
     expect(lawJurisdictionLabel("eu")).toBe("Europäische Union");
     expect(lawJurisdictionLabel("sonstige")).toBe("Sonstige");
     expect(lawJurisdictionLabel("kommune")).toBe("Kommunal");
-  });
-
-  it("validates required fields, URL and jurisdiction before the RPC", () => {
-    const valid = {
-      title: "  Bauordnung  ",
-      shortTitle: "  BauO  ",
-      jurisdiction: "land",
-      officialUrl: "  https://example.test/bauo  ",
-      description: "  Regelt Bauvorhaben.  ",
-    };
-    expect(validateLawDraft(valid)).toEqual({});
-    expect(lawDraftPayload(valid)).toEqual({
-      p_title: "Bauordnung",
-      p_short_title: "BauO",
-      p_jurisdiction: "land",
-      p_official_url: "https://example.test/bauo",
-      p_description: "Regelt Bauvorhaben.",
-    });
-
-    const empty = validateLawDraft({ ...valid, title: "   ", shortTitle: " " });
-    expect(empty.title).toMatch(/vollständigen Gesetzestitel/);
-    expect(empty.shortTitle).toMatch(/Abkürzung/);
-    expect(
-      validateLawDraft({ ...valid, jurisdiction: "planet" }).jurisdiction,
-    ).toMatch(/Geltungsbereich/);
-    expect(
-      validateLawDraft({ ...valid, officialUrl: "javascript:alert(1)" })
-        .officialUrl,
-    ).toMatch(/http:\/\/ oder https:\/\//);
-    expect(
-      validateLawDraft({ ...valid, title: "Titel\nmit Zeilenumbruch" }).title,
-    ).toMatch(/Steuerzeichen/);
+    expect(lawJurisdictionLabel("unbekannt")).toBe("unbekannt");
   });
 
   it("validates law links without inventing a legal-as-of date", () => {
@@ -182,84 +118,6 @@ describe("law data layer rules", () => {
 
   it("links directly to the detail page for a law file", () => {
     expect(lawDetailPath("law-1")).toBe("/wissen/gesetze/law-1");
-  });
-
-  it("bereitet die zentrale Auswahl vor, ohne Treffer automatisch zu übernehmen", () => {
-    const candidate = {
-      id: "11111111-1111-4111-8111-111111111111",
-      title: "Landesbauordnung",
-      short_title: "LBO",
-      official_abbreviation: "LBauO",
-      jurisdiction: "land",
-      official_reference: "GBl. 2026, S. 1",
-      source_url: "https://example.test/lbauo",
-      published_version_count: 1,
-      linked_law_id: null,
-      linked_law_title: null,
-    };
-
-    expect(normalizeLegalActId("  ")).toBeNull();
-    expect(normalizeLegalActId(" 11111111-1111-4111-8111-111111111111 ")).toBe(
-      "11111111-1111-4111-8111-111111111111",
-    );
-    expect(isLegalActId(null)).toBe(true);
-    expect(isLegalActId("11111111-1111-4111-8111-111111111111")).toBe(true);
-    expect(isLegalActId("keine-uuid")).toBe(false);
-    expect(legalActSuggestionQuery("Landesbauordnung", "LBO")).toBe(
-      "Landesbauordnung",
-    );
-    expect(legalActSuggestionQuery("L", "LBO")).toBe("LBO");
-    expect(legalActMatchLabel(candidate, "LBO")).toBe(
-      "Kurzbezeichnung stimmt überein",
-    );
-    expect(legalActMatchLabel(candidate, "LBauO")).toBe(
-      "Amtliche Abkürzung stimmt überein",
-    );
-    expect(legalActMatchLabel(candidate, "Bauordnung")).toBe(
-      "Titel enthält den Suchbegriff",
-    );
-    expect(legalActMatchLabel(candidate, "Baden-Württemberg")).toBe(
-      "Treffer im Rechtsgebiet",
-    );
-    expect(isLegalActLinkedToOtherLaw(candidate, "law-1")).toBe(false);
-    expect(
-      isLegalActLinkedToOtherLaw(
-        { ...candidate, linked_law_id: "law-2", linked_law_title: "Bauordnung" },
-        "law-1",
-      ),
-    ).toBe(true);
-    expect(
-      isLegalActLinkedToOtherLaw(
-        { ...candidate, linked_law_id: "law-1", linked_law_title: "Bauordnung" },
-        "law-1",
-      ),
-    ).toBe(false);
-    expect(
-      lawLinkedDraftPayload({
-        title: "  Bauordnung  ",
-        shortTitle: "  BauO  ",
-        jurisdiction: "land",
-        officialUrl: "",
-        description: "",
-        legalActId: " 11111111-1111-4111-8111-111111111111 ",
-      }),
-    ).toEqual({
-      p_title: "Bauordnung",
-      p_short_title: "BauO",
-      p_jurisdiction: "land",
-      p_description: "",
-      p_legal_act: "11111111-1111-4111-8111-111111111111",
-    });
-    expect(
-      lawLinkedDraftPayload({
-        title: "Bauordnung",
-        shortTitle: "BauO",
-        jurisdiction: "land",
-        officialUrl: "",
-        description: "",
-        legalActId: null,
-      }).p_legal_act,
-    ).toBeNull();
   });
 
   it("normalizes detail filters and labels a missing paragraph explicitly", () => {

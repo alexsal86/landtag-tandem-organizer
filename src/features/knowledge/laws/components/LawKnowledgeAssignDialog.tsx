@@ -62,13 +62,12 @@ export function LawKnowledgeAssignDialog({
   const questions = useKnowledgeQuestions(search, "answers", null);
   const candidates: KnowledgeSummary[] = questions.data ?? [];
   const existing = useLawKnowledgeExistingLinks(
-    law.id,
+    legalActId || law.legal_act_id || law.id,
     candidates.map((question) => question.id),
     provisionReference,
     legalAsOf,
     legalProvisionId,
     legalProvisionVersionId,
-    legalActId,
   );
   const assignment = useKnowledgeLawBulkAssign();
   const duplicateIds = existing.data ?? new Set<string>();
@@ -125,7 +124,7 @@ export function LawKnowledgeAssignDialog({
     try {
       const result = await assignment.mutateAsync(
         lawKnowledgeAssignPayload(
-          law.id,
+          legalActId || law.legal_act_id || law.id,
           ids,
           provisionReference,
           legalAsOf,
@@ -214,7 +213,7 @@ export function LawKnowledgeAssignDialog({
           )}
 
           <LegalProvisionPicker
-            legalActId={law.legal_act_id}
+            legalActId={legalActId || law.legal_act_id}
             provisionId={legalProvisionId}
             versionId={legalProvisionVersionId}
             reference={provisionReference}

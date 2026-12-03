@@ -52,7 +52,7 @@ it("requests a bounded proceeding page with filters and counts", async () => {
               {
                 id: "link-1",
                 tenant_id: "office-a",
-                law_id: "law-1",
+                legal_act_id: "law-1",
                 legislature: 18,
                 vorgangs_id: "V-1",
                 relation_type: "antrag",
@@ -139,7 +139,7 @@ it("reads the bounded change history of a law", async () => {
         id: "event-1",
         tenant_id: "office-a",
         link_id: "link-1",
-        law_id: "law-1",
+        legal_act_id: "law-1",
         event_type: "created",
         revision: 1,
         snapshot: {},
@@ -156,7 +156,7 @@ it("reads the bounded change history of a law", async () => {
   await waitFor(() => expect(result.current.data).toHaveLength(1));
   expect(state.from).toHaveBeenCalledWith("law_proceeding_events");
   expect(request.eq).toHaveBeenCalledWith("tenant_id", "office-a");
-  expect(request.eq).toHaveBeenCalledWith("law_id", "law-1");
+  expect(request.eq).toHaveBeenCalledWith("legal_act_id", "law-1");
   expect(request.limit).toHaveBeenCalledWith(100);
   expect(
     client.getQueryData(
@@ -239,7 +239,7 @@ it("loads the law links of visible proceedings in blocks, not per card", async (
                 data: (args.p_targets as Array<Record<string, unknown>>).map(
                   (target) => ({
                     id: `link-${target.legislature}-${target.vorgangs_id}`,
-                    law_id: "law-1",
+                    legal_act_id: "law-1",
                     legislature: target.legislature,
                     vorgangs_id: target.vorgangs_id,
                     relation_type: "antrag",

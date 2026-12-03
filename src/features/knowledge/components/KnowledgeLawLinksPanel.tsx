@@ -122,9 +122,8 @@ export function KnowledgeLawLinksPanel({
       ) : (
         <ul className={styles.lawLinks} aria-label="Bestehende Gesetzesbezüge">
           {items.map((link) => {
-            const law = link.law;
             const legalAct = link.legal_act;
-            const target = law ?? legalAct;
+            const target = legalAct;
             const provisionLabel = knowledgeLawLinkLabel({
               provisionReference: link.provision_reference,
               legalProvisionId: link.legal_provision_id,
@@ -163,11 +162,6 @@ export function KnowledgeLawLinksPanel({
                         Zentral
                       </span>
                     )}
-                    {law?.archived_at && (
-                      <span className={`${styles.badge} ${styles.lawLinkBadge}`}>
-                        Archiviert
-                      </span>
-                    )}
                     {link.superseded_at && (
                       <span className={`${styles.badge} ${styles.lawLinkBadge}`}>
                         In Zielfrage übernommen
@@ -193,11 +187,11 @@ export function KnowledgeLawLinksPanel({
                       className={styles.lawLinkFile}
                       to={lawDetailPath(target.id)}
                     >
-                      {law ? "Gesetzesakte öffnen" : "Zentrales Gesetz öffnen"}
+                      Zentrales Gesetz öffnen
                     </Link>
                   )}
                 </div>
-                {editable && !link.superseded_at && law && (
+                {editable && !link.superseded_at && target && (
                   <div className={styles.lawLinkActions}>
                     <Button
                       className={`${styles.button} ${styles.compactAction}`}
@@ -224,7 +218,7 @@ export function KnowledgeLawLinksPanel({
                       size="sm"
                       disabled={write.isPending}
                       aria-label={`Gesetzesbezug ${
-                        law?.title ?? "Gesetz"
+                        target.title
                       } entfernen`}
                       title="Gesetzesbezug entfernen"
                       onClick={() => void remove(link)}

@@ -31,7 +31,7 @@ import type {
 } from "./proceedings";
 
 const EVENT_COLUMNS =
-  "id,tenant_id,link_id,law_id,legislature,vorgangs_id,relation_type,event_type,revision,actor_id,snapshot,created_at";
+  "id,tenant_id,link_id,legal_act_id,legislature,vorgangs_id,relation_type,event_type,revision,actor_id,snapshot,created_at";
 
 export const lawProceedingPageKey = (
   userId: string | undefined,
@@ -217,7 +217,7 @@ export function useLawProceedingHistory(lawId: string | null | undefined) {
         .from("law_proceeding_events")
         .select(EVENT_COLUMNS)
         .eq("tenant_id", tenantId!)
-        .eq("law_id", lawId!)
+        .eq("legal_act_id", lawId!)
         .order("created_at", { ascending: false })
         .order("id", { ascending: false })
         .limit(MAX_LAW_PROCEEDING_HISTORY)

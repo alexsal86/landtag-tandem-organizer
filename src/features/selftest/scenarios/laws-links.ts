@@ -27,7 +27,10 @@ export const lawsLinksScenario: TestScenario = {
     "knowledge_questions",
     "knowledge_question_events",
     "knowledge_question_topics",
-    "laws",
+    "legal_acts",
+    "legal_act_versions",
+    "legal_provisions",
+    "legal_provision_versions",
     "topics",
   ],
   features: ["knowledge", "legislation", "permissions"],
@@ -52,9 +55,10 @@ export const lawsLinksScenario: TestScenario = {
     "Archivierung erhält alle Zuordnungen und sperrt nur neue Änderungen; das Wiederherstellen bringt sie unverändert zurück",
     "Mehr als 100 aktive Zuordnungen je Wissenseintrag werden in der Datenbank abgewiesen; ein Zusammenführen über dem Limit bricht vollständig ab",
     "Die Wissensliste filtert nach einem Gesetz, kombiniert Themen, Status und Zuständigkeit, durchsucht Gesetzestitel, Abkürzungen und Paragraphen und gewichtet Treffer im Wissensinhalt höher als reine Gesetzestreffer",
-    "Ein direkter Bezug zu einem zentralen Rechtsakt setzt legal_act_id und lässt law_id leer; die Datenbank erzwingt genau einen Scope",
-    "Die zentralen Wissensaktionen erkennen den Rechtsakt ohne lokale Aktenkopie und prüfen Norm, Fassung und Veröffentlichung gegen denselben Rechtsakt",
-    "Zentrale Wissensliste, Normzähler und Chronik liefern dieselben Wissensbezüge wie bei einer lokalen Akte, ohne eine laws-Kopie anzulegen",
+    "Ein Wissensbezug zeigt ausschließlich auf legal_act_id des zentralen Rechtsakts; ein lokaler Gesetzes-Scope existiert nicht mehr",
+    "Die zentralen Wissensaktionen prüfen Norm, Fassung und Veröffentlichung gegen denselben zentralen Rechtsakt",
+    "Zentrale Wissensliste, Normzähler und Chronik liefern die Wissensbezüge direkt am Rechtsakt, ohne lokale Aktenkopie",
+    "Es gibt keinen lokalen Gesetzes-Schreibpfad mehr; Büros legen nur noch Wissensbezüge an",
   ],
   limitations: [
     "Der Server-Selbsttest läuft in einer Untertransaktion und rollt alle Prüfdaten zurück; es bleiben keine Zuordnungen zurück.",
@@ -71,7 +75,7 @@ export const lawsLinksScenario: TestScenario = {
     {
       table: "knowledge_law_links",
       columns: [
-        "tenant_id", "law_id", "question_id", "provision_reference",
+        "tenant_id", "legal_act_id", "question_id", "provision_reference",
         "legal_as_of", "created_by", "created_at", "superseded_at",
         "superseded_by_link_id", "transferred_from_link_id",
       ],
@@ -84,13 +88,6 @@ export const lawsLinksScenario: TestScenario = {
         "metadata_note", "updated_at", "answer_revision", "review_status",
         "archived_at", "archive_reason", "archived_by", "merged_into",
         "answer_text", "answer_short", "answered_by", "answered_at",
-      ],
-    },
-    {
-      table: "laws",
-      columns: [
-        "tenant_id", "title", "short_title", "jurisdiction", "official_url",
-        "description", "created_by", "updated_by",
       ],
     },
     {
@@ -345,32 +342,32 @@ export const lawsLinksScenario: TestScenario = {
     },
     {
       id: "law-knowledge-read",
-      label: "Begrenzte Wissensliste und Aggregatzahlen je Gesetz prüfen",
+      label: "Begrenzte Wissensliste und Aggregatzahlen je zentralem Rechtsakt prüfen",
       kind: "db",
       run: async ctx => {
         const call = (supabase.rpc as unknown as (
           fn: string,
           args?: Record<string, unknown>,
         ) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>).bind(supabase);
-        const laws = await call("laws_list", {
+        const catalog = await call("law_catalog_list", {
           p_tenant: ctx.tenantId,
           p_query: "",
-          p_archived: "all",
+          p_pinned: false,
           p_limit: 1,
           p_offset: 0,
         });
-        if (laws.error) {
+        if (catalog.error) {
           return {
             ok: false,
-            message: laws.error.message ?? laws.error.code ?? "Gesetzesliste nicht lesbar",
+            message: catalog.error.message ?? catalog.error.code ?? "Zentraler Gesetzeskatalog nicht lesbar",
           };
         }
-        const lawRow = Array.isArray(laws.data) && laws.data[0] && typeof laws.data[0] === "object"
-          ? laws.data[0] as { items?: Array<{ id?: string }> }
+        const catalogRow = Array.isArray(catalog.data) && catalog.data[0] && typeof catalog.data[0] === "object"
+          ? catalog.data[0] as { items?: Array<{ id?: string }> }
           : null;
-        const law = lawRow?.items?.[0];
+        const law = catalogRow?.items?.[0];
         if (!law?.id) {
-          return { ok: true, message: "Kein Gesetz im Büro vorhanden; die Zuordnungsliste ist leer." };
+          return { ok: true, message: "Kein zentraler Rechtsakt verfügbar; die Zuordnungsliste ist leer." };
         }
         const response = await call("law_knowledge_list", {
           p_tenant: ctx.tenantId,
@@ -392,7 +389,7 @@ export const lawsLinksScenario: TestScenario = {
         });
         const row = Array.isArray(response.data) && response.data[0] && typeof response.data[0] === "object"
           ? response.data[0] as {
-              items?: Array<{ links?: Array<{ law_id?: string }> }>;
+              items?: Array<{ links?: Array<{ legal_act_id?: string }> }>;
               total_count?: number;
               open_count?: number;
               visible_count?: number;
@@ -403,7 +400,7 @@ export const lawsLinksScenario: TestScenario = {
         const items = Array.isArray(row?.items) ? row.items : [];
         const bounded = items.length <= 5;
         const scoped = items.every(item =>
-          (item.links ?? []).every(link => link.law_id === law.id),
+          (item.links ?? []).every(link => link.legal_act_id === law.id),
         );
         const counts = Number.isFinite(Number(row?.total_count))
           && Number.isFinite(Number(row?.open_count))
@@ -458,7 +455,7 @@ export const lawsLinksScenario: TestScenario = {
         });
         const direct = await supabase.from("knowledge_law_links").insert({
           tenant_id: ctx.tenantId,
-          law_id: crypto.randomUUID(),
+          legal_act_id: crypto.randomUUID(),
           question_id: crypto.randomUUID(),
           created_by: ctx.userId,
         });

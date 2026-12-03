@@ -5,7 +5,7 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/legacy/migrations",
-    "migrationCount": 1223,
+    "migrationCount": 1224,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
@@ -3900,6 +3900,7 @@
             "insert:supabase/migrations/20261202950000_legal_act_unpublish.sql",
             "insert:supabase/migrations/20261202960000_legal_act_archive.sql",
             "insert:supabase/migrations/20261202970000_legal_act_purge.sql",
+            "insert:supabase/migrations/20261203920000_unified_legal_base.sql",
             "param:supabase/migrations/20261202910000_legal_editing.sql"
           ]
         },
@@ -3965,7 +3966,8 @@
             "supabase/migrations/20261202940000_legal_act_delete.sql",
             "supabase/migrations/20261202950000_legal_act_unpublish.sql",
             "supabase/migrations/20261202960000_legal_act_archive.sql",
-            "supabase/migrations/20261202970000_legal_act_purge.sql"
+            "supabase/migrations/20261202970000_legal_act_purge.sql",
+            "supabase/migrations/20261203920000_unified_legal_base.sql"
           ],
           "guards": []
         },

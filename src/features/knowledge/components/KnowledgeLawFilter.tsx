@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Loader2, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useLaw, useLaws } from "../laws/hooks";
+import { useLegalAct, useLaws } from "../laws/hooks";
 import styles from "./KnowledgeWorkspace.module.css";
 
 /**
@@ -20,8 +20,8 @@ export function KnowledgeLawFilter({
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
-  const laws = useLaws({ search, archived: "active", pageSize: 20 });
-  const selected = useLaw(value || null);
+  const laws = useLaws({ search, pageSize: 20 });
+  const selected = useLegalAct(value || null);
 
   useEffect(() => {
     if (!open) return;
@@ -118,8 +118,8 @@ export function KnowledgeLawFilter({
           ) : laws.items.length === 0 ? (
             <p className={styles.lawFilterHint}>
               {search
-                ? "Keine passenden aktiven Gesetze gefunden."
-                : "Noch keine aktiven Gesetze im Katalog."}
+                ? "Keine passenden Gesetze gefunden."
+                : "Noch keine Gesetze im zentralen Bestand."}
             </p>
           ) : (
             laws.items.map((law) => (

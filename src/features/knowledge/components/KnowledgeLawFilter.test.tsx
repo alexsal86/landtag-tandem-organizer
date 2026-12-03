@@ -6,13 +6,11 @@ const state = vi.hoisted(() => ({
     id: string;
     title: string;
     short_title: string;
-    archived_at: string | null;
   }>,
   selected: null as {
     id: string;
     title: string;
     short_title: string;
-    archived_at: string | null;
   } | null,
   isPending: false,
   isError: false,
@@ -24,7 +22,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock("../laws/hooks", () => ({
   useLaws: () => ({ ...state, items: state.laws }),
-  useLaw: () => ({ data: state.selected }),
+  useLegalAct: () => ({ data: state.selected }),
 }));
 
 import { KnowledgeLawFilter } from "./KnowledgeLawFilter";
@@ -33,13 +31,11 @@ const schulgesetz = {
   id: "law-1",
   title: "Schulgesetz Baden-Württemberg",
   short_title: "SchulG",
-  archived_at: null,
 };
 const bauordnung = {
   id: "law-2",
   title: "Bauordnung",
   short_title: "BauO",
-  archived_at: null,
 };
 
 beforeEach(() => {
@@ -53,7 +49,7 @@ beforeEach(() => {
   state.fetchNextPage.mockReset();
 });
 
-it("durchsucht aktive Gesetze und übernimmt die Auswahl", () => {
+it("durchsucht den zentralen Bestand und übernimmt die Auswahl", () => {
   const onChange = vi.fn();
   render(<KnowledgeLawFilter value="" onChange={onChange} />);
 
@@ -85,12 +81,12 @@ it("zeigt den gewählten Gesetzesfilter und entfernt ihn wieder", () => {
   expect(onChange).toHaveBeenCalledWith("");
 });
 
-it("erklärt einen leeren aktiven Katalog", () => {
+it("erklärt einen leeren zentralen Katalog", () => {
   state.laws = [];
   render(<KnowledgeLawFilter value="" onChange={vi.fn()} />);
 
   fireEvent.focus(screen.getByRole("combobox", { name: "Gesetz suchen" }));
   expect(
-    screen.getByText("Noch keine aktiven Gesetze im Katalog."),
+    screen.getByText("Noch keine Gesetze im zentralen Bestand."),
   ).toBeTruthy();
 });

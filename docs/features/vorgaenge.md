@@ -55,7 +55,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Datenbanktabellen
 
-`appointments`, `audit_log_entries`, `case_file_appointments`, `case_file_contacts`, `case_file_documents`, `case_file_letters`, `case_file_notes`, `case_file_participants`, `case_file_processing_statuses`, `case_file_status_history`, `case_file_tasks`, `case_file_timeline`, `case_file_topics`, `case_file_types`, `case_files`, `case_item_categories`, `case_item_escalation_suggestions`, `case_item_handover_log`, `case_item_interactions`, `case_item_participants`, `case_item_timeline`, `case_item_topics`, `case_items`, `documents`, `election_history_mandates`, `law_proceedings`, `laws`, `letters`, `ministry_history_changes`, `ministry_history_entries`, `ministry_history_lines`, `ministry_history_links`, `notification_types`, `notifications`, `parlis_deputy_mandates`, `parlis_ministry_assignments`, `parlis_ministry_lines`, `parlis_ministry_suggestions`, `parlis_ministry_topics`, `parlis_proceedings`, `task_decisions`, `tasks`, `topic_module_settings`, `topics`
+`appointments`, `audit_log_entries`, `case_file_appointments`, `case_file_contacts`, `case_file_documents`, `case_file_letters`, `case_file_notes`, `case_file_participants`, `case_file_processing_statuses`, `case_file_status_history`, `case_file_tasks`, `case_file_timeline`, `case_file_topics`, `case_file_types`, `case_files`, `case_item_categories`, `case_item_escalation_suggestions`, `case_item_handover_log`, `case_item_interactions`, `case_item_participants`, `case_item_timeline`, `case_item_topics`, `case_items`, `documents`, `election_history_mandates`, `law_proceedings`, `legal_acts`, `letters`, `ministry_history_changes`, `ministry_history_entries`, `ministry_history_lines`, `ministry_history_links`, `notification_types`, `notifications`, `parlis_deputy_mandates`, `parlis_ministry_assignments`, `parlis_ministry_lines`, `parlis_ministry_suggestions`, `parlis_ministry_topics`, `parlis_proceedings`, `task_decisions`, `tasks`, `topic_module_settings`, `topics`
 
 ## Selbsttest-Szenarien
 
@@ -1096,7 +1096,7 @@ Lädt die Vorgänge der Wahlperioden 9 bis 18 des Landtags Baden-Württemberg au
 - **Hooks:** —
 - **Edge Functions:** —
 - **Datenbankfunktionen:** `parlis_page`, `parlis_filter_options`, `parlis_topic_suggestions`, `get_parlis_deputy_motions`, `get_parlis_wp17_deputy_activity`, `law_proceeding_targets`, `law_proceeding_link_create`
-- **Tabellen:** `parlis_proceedings`, `parlis_deputy_mandates`, `election_history_mandates`, `law_proceedings`, `laws`
+- **Tabellen:** `parlis_proceedings`, `parlis_deputy_mandates`, `election_history_mandates`, `law_proceedings`, `legal_acts`
 - **Abhängigkeiten:** —
 - **Selbsttests:** `parlis`
 - **Unit-Tests:** `src/features/parlis/ParlisView.test.tsx`, `src/features/knowledge/laws/components/LawProceedingLinks.test.tsx`, `src/features/knowledge/laws/components/LawProceedingLawAssignDialog.test.tsx`

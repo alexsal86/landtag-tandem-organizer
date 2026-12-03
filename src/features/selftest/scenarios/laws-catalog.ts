@@ -1,203 +1,144 @@
 import { supabase } from "@/integrations/supabase/client";
-import {
-  isLegalActLinkedToOtherLaw,
-  lawDraftPayload,
-  lawJurisdictionLabel,
-  lawLinkedDraftPayload,
-  legalActMatchLabel,
-  legalActSuggestionQuery,
-  normalizeLawCatalogScope,
-  validateLawDraft,
-} from "@/features/knowledge/laws/logic";
+import { lawDetailPath, lawJurisdictionLabel } from "@/features/knowledge/laws/logic";
 import type { TestScenario } from "../types";
 
 /**
- * Gesetzeskatalog: Die Schreibabläufe laufen im Server-Selbsttest, weil direkte
- * Tabellenschreibzugriffe für authenticated gesperrt sind und die Prüfdaten am
- * Ende zurückgerollt werden müssen.
+ * Der Gesetzeskatalog zeigt seit der Vereinheitlichung ausschließlich den vom
+ * Super-Admin bereitgestellten Rechtsbestand. Büros legen keine eigenen
+ * Gesetzestexte mehr an; sie lesen, pinnen und verknüpfen nur noch zentrale
+ * Rechtsakte. Schreibabläufe laufen im Server-Selbsttest und werden
+ * zurückgerollt.
  */
 export const lawsCatalogScenario: TestScenario = {
   id: "laws-catalog",
-  title: "Gesetzeskatalog",
+  title: "Gesetzeskatalog: zentraler Rechtsbestand",
   description:
-    "Prüft den mandantenbezogenen Gesetzeskatalog über die echten RPCs: Anlage mit serverseitiger Identität, bereinigte Felder und URL-Prüfung, Duplikatsperre je Büro, Revisionskonflikte, Archivierung und Wiederherstellung samt Kollisionsschutz. Dazu kommen die optionale Verknüpfung mit dem öffentlichen Rechtsbestand, die durchsuchbare Auswahl nach Titel, Abkürzung und Rechtsgebiet, explizite statt automatische Trefferübernahme, die begrenzte Katalogliste, die Lesetrennung nach Mandant und die gesperrten direkten Schreibpfade. Zentrale veröffentlichte Vorschriften erscheinen automatisch ohne lokale Kopie; Anpinnen ist eine persönliche, mandantenbezogene Markierung.",
-  touches: ["laws", "legal_acts", "law_legal_act_link_events", "law_catalog_pins"],
+    "Prüft den vereinheitlichten Gesetzeskatalog über die echten RPCs: Es gibt nur noch den zentral bereitgestellten, veröffentlichten Rechtsbestand; ein Büro kann keinen eigenen Gesetzestext anlegen, muss aber auch nichts kopieren. Die Katalogliste liefert ausschließlich zentrale Akten mit mandantenbezogenen Wissens- und Offen-Zählern, Suche, Limit und persönlicher Anpinn-Markierung. Der Server-Selbsttest deckt Anpinnen, Suche, Mandantentrennung und die Wissenszähler ab; ein eigener Schritt belegt, dass die frühere lokale Gesetzestabelle und ihre Anlage-RPCs nicht mehr existieren.",
+  touches: ["legal_acts", "legal_act_versions", "law_catalog_pins"],
   features: ["knowledge", "legislation", "permissions"],
   checks: [
-    "laws_create übernimmt Titel, Kurzbezeichnung, Zuständigkeit, URL und Beschreibung bereinigt und setzt created_by/updated_by aus der Sitzung",
-    "Eine aktive Kurzbezeichnung ist je Mandant eindeutig; Groß-/Kleinschreibung und Leerzeichen werden normalisiert (23505)",
-    "Unsichere oder zu lange URLs, leere Titel und ungültige Zuständigkeiten werden abgewiesen (22023)",
-    "laws_update, laws_archive und laws_restore prüfen die erwartete Revision und liefern bei Abweichung PT409",
-    "Archivierte Einträge sind nicht änderbar und geben ihre Kurzbezeichnung für neue aktive Einträge frei",
-    "Die Wiederherstellung wird bei belegter Kurzbezeichnung abgewiesen (23505); nach Freigabe gelingt sie",
-    "Direkte INSERT-, UPDATE- und DELETE-Rechte auf laws sind für authenticated entzogen",
-    "Die begrenzte Katalogliste liefert nur eigene Einträge, respektiert das Limit und weist fremde Mandanten ab",
-    "Veröffentlichte zentrale Vorschriften erscheinen im Bereich all, central und pinned automatisch, ohne eine laws-Kopie anzulegen; der Bereich tenant bleibt lokal",
-    "Anpinnen ist persönlich und mandantenbezogen; angepinnte Treffer stehen oben und das Lösen entfernt die Markierung",
-    "Ungültige Katalogbereiche werden serverseitig abgewiesen (22023)",
-    "Der Gesetzesdialog bietet Baden-Württemberg, Bund, Europäische Union und Sonstige und weist leere Pflichtfelder sowie unsichere URLs vor dem RPC ab",
-    "Die zentrale Auswahl durchsucht Titel, Kurzbezeichnung, amtliche Abkürzung und Rechtsgebiet; Treffer werden erst durch einen ausdrücklichen Klick übernommen",
-    "Eine bereits anderweitig im Büro verknüpfte öffentliche Vorschrift wird als solche angezeigt und kann nicht erneut ausgewählt werden",
-    "Die Zuordnung bleibt optional; Gesetze ohne veröffentlichte zentrale Fassung bleiben vollständig verwendbar",
-    "Änderungen an der Zuordnung werden append-only protokolliert; Wissens- und PARLIS-Bezüge bleiben unberührt",
+    "Die Katalogliste liefert ausschließlich veröffentlichte zentrale Rechtsakte mit catalog_kind central und dem aktiven Büro als tenant_id",
+    "Die Suche nach Titel, Kurzbezeichnung und amtlicher Abkürzung ist begrenzt und liefert bei einem synthetischen Begriff keine Treffer",
+    "Wissens- und Offen-Zähler zählen nur aktive Wissensbezüge des eigenen Büros",
+    "Anpinnen ist eine persönliche, mandantenbezogene Markierung; angepinnte Akten stehen oben und das Lösen entfernt die Markierung",
+    "Ein fremder Mandant wird von der Katalog-RPC mit 42501 abgewiesen",
+    "Die frühere lokale Gesetzestabelle laws und die Anlage-/Änderungs-RPCs laws_create, laws_update, laws_archive und laws_restore existieren nicht mehr",
+    "Die Detailroute bleibt direkt verlinkbar; der Geltungsbereich wird einheitlich beschriftet",
+    "Der zentrale Katalog-Selbsttest und der Selbsttest der einheitlichen Gesetzesbasis laufen in einer Untertransaktion und rollen alle Prüfdaten zurück",
   ],
   limitations: [
-    "Der Server-Selbsttest läuft in einer Untertransaktion und rollt alle Prüfdaten zurück; es bleiben keine Katalogeinträge zurück.",
-    "Mandantenübergreifender Zugriff und RLS werden im Szenario lesend geprüft; der vollständige Zwei-Mandanten-Schreibtest liegt im separaten PGlite-Datenbanktest.",
-    "Gleichzeitige Schreibvorgänge und ein echter Browserpfad werden nicht geprüft; die Dialogregeln laufen als Logic-Schritt.",
-    "Die Schritte prüfen Datenbanklogik und reine Dialogregeln; ein nicht dokumentierter Selbsttestlauf bleibt als 'nicht ausgeführt' ausgewiesen.",
-    "Die tatsächliche Zuordnung, Dublettensperre und das Audit-Protokoll werden mit zwei Mandanten und echten Fremdschlüsseln im separaten PGlite-Datenbanktest scripts/test-laws-catalog.mjs geprüft. Der Server-Selbsttest prüft die Such-RPC und die Dialogregeln; er legt keine öffentlichen Rechtsvorschriften an.",
+    "Der Server-Selbsttest läuft in einer Untertransaktion und rollt alle Prüfdaten zurück; es bleiben keine Markierungen zurück.",
+    "Mandantenübergreifender Zugriff wird lesend geprüft; der vollständige Zwei-Mandanten-Schreibtest liegt im separaten PGlite-Datenbanktest scripts/test-laws-catalog.mjs.",
+    "Gleichzeitige Schreibvorgänge und ein echter Browserpfad werden nicht geprüft; die Sichtbarkeit der zentralen Liste wird über die RPC geprüft, nicht visuell begutachtet.",
+    "Die Bereitstellung selbst erfolgt ausschließlich durch den Super-Admin und ist nicht Teil dieses Szenarios; geprüft wird die Sicht eines Büros auf den veröffentlichten Bestand.",
   ],
   writes: [
     {
       table: "law_catalog_pins",
-      columns: ["tenant_id", "user_id", "law_id", "legal_act_id", "created_at"],
-    },
-    {
-      table: "laws",
-      columns: [
-        "tenant_id", "title", "short_title", "jurisdiction", "official_url",
-        "description", "legal_act_id", "created_by", "updated_by", "created_at", "updated_at",
-        "archived_at", "archived_by", "revision",
-      ],
+      columns: ["tenant_id", "user_id", "legal_act_id", "created_at"],
     },
   ],
   steps: [
     {
-      id: "editor-rules",
-      label: "Gesetzesdialog: Geltungsbereiche und Eingabeprüfung",
+      id: "detail-rules",
+      label: "Detailroute und Geltungsbereich",
       kind: "logic",
       run: async () => {
-        const draft = {
-          title: "  Bauordnung  ",
-          shortTitle: "  BauO  ",
-          jurisdiction: "bund",
-          officialUrl: "  https://example.test/bauo  ",
-          description: "  Regelt Bauvorhaben.  ",
-        };
-        const errors = validateLawDraft(draft);
-        const missing = validateLawDraft({
-          ...draft,
-          title: "   ",
-          shortTitle: " ",
-        });
-        const unsafe = validateLawDraft({
-          ...draft,
-          officialUrl: "javascript:alert(1)",
-        });
-        const payload = lawDraftPayload(draft);
         const checks = [
-          Object.keys(errors).length === 0,
-          missing.title !== undefined,
-          missing.shortTitle !== undefined,
-          unsafe.officialUrl !== undefined,
+          lawDetailPath("11111111-1111-4111-8111-111111111111") ===
+            "/wissen/gesetze/11111111-1111-4111-8111-111111111111",
           lawJurisdictionLabel("land") === "Baden-Württemberg",
           lawJurisdictionLabel("bund") === "Bund",
           lawJurisdictionLabel("eu") === "Europäische Union",
           lawJurisdictionLabel("sonstige") === "Sonstige",
-          payload.p_title === "Bauordnung",
-          payload.p_short_title === "BauO",
-          payload.p_official_url === "https://example.test/bauo",
-          payload.p_description === "Regelt Bauvorhaben.",
         ];
         return {
           ok: checks.every(Boolean),
-          message: `${checks.filter(Boolean).length}/${checks.length} Dialogregeln bestanden.`,
+          message: `${checks.filter(Boolean).length}/${checks.length} Regeln für Route und Geltungsbereich bestanden.`,
           details: checks,
         };
       },
     },
     {
-      id: "central-selection-rules",
-      label: "Zentrale Auswahl und Dublettenschutz im Dialog",
-      kind: "logic",
-      run: async () => {
-        const candidate = {
-          id: "11111111-1111-4111-8111-111111111111",
-          title: "Landesbauordnung",
-          short_title: "LBO",
-          official_abbreviation: "LBauO",
-          jurisdiction: "land",
-          official_reference: "GBl. 2026, S. 1",
-          source_url: "https://example.test/lbauo",
-          published_version_count: 1,
-          linked_law_id: null,
-          linked_law_title: null,
-        };
-        const payload = lawLinkedDraftPayload({
-          title: "  Bauordnung  ",
-          shortTitle: "  BauO  ",
-          jurisdiction: "land",
-          officialUrl: "",
-          description: "",
-          legalActId: ` ${candidate.id} `,
-        });
-        const checks = [
-          legalActSuggestionQuery("Landesbauordnung", "LBO") === "Landesbauordnung",
-          legalActMatchLabel(candidate, "LBauO") === "Amtliche Abkürzung stimmt überein",
-          legalActMatchLabel(candidate, "Baden-Württemberg") === "Treffer im Rechtsgebiet",
-          payload.p_legal_act === candidate.id,
-          isLegalActLinkedToOtherLaw(candidate, "law-1") === false,
-          isLegalActLinkedToOtherLaw(
-            { ...candidate, linked_law_id: "law-2", linked_law_title: "Andere Akte" },
-            "law-1",
-          ) === true,
-        ];
-        return {
-          ok: checks.every(Boolean),
-          message: `${checks.filter(Boolean).length}/${checks.length} Regeln der zentralen Auswahl bestanden.`,
-          details: checks,
-        };
-      },
-    },
-    {
-      id: "central-search-read",
-      label: "Öffentliche Auswahl ist über die RPC erreichbar",
+      id: "central-catalog-read",
+      label: "Zentrale Katalogliste, Suche und Mandantengrenze lesen",
       kind: "db",
       run: async ctx => {
         const call = (supabase.rpc as unknown as (
           fn: string,
           args?: Record<string, unknown>,
         ) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>).bind(supabase);
-        const response = await call("laws_legal_act_search", {
+        const page = await call("law_catalog_list", {
+          p_tenant: ctx.tenantId,
+          p_query: "",
+          p_pinned: false,
+          p_limit: 5,
+          p_offset: 0,
+        });
+        if (page.error) {
+          return {
+            ok: false,
+            message: page.error.message ?? page.error.code ?? "Der zentrale Katalog ist nicht lesbar.",
+          };
+        }
+        const row = Array.isArray(page.data) && page.data[0] && typeof page.data[0] === "object"
+          ? page.data[0] as {
+              items?: Array<{
+                tenant_id?: string;
+                catalog_kind?: string;
+                legal_act_id?: string | null;
+                knowledge_count?: number;
+                open_count?: number;
+              }>;
+              total_count?: number;
+            }
+          : null;
+        const items = Array.isArray(row?.items) ? row.items : [];
+        const bounded = items.length <= 5;
+        const centralOnly = items.every(item => item.catalog_kind === "central");
+        const scoped = items.every(item => item.tenant_id === ctx.tenantId);
+        const hasLegalAct = items.every(item => typeof item.legal_act_id === "string");
+        const counts = items.every(item =>
+          Number.isFinite(Number(item.knowledge_count)) &&
+          Number.isFinite(Number(item.open_count)),
+        );
+        const empty = await call("law_catalog_list", {
           p_tenant: ctx.tenantId,
           p_query: "__selftest_kein_treffer__",
+          p_pinned: false,
           p_limit: 5,
+          p_offset: 0,
         });
-        const row = Array.isArray(response.data) && response.data[0]
-          ? response.data[0] as { items?: unknown; total_count?: number }
+        const emptyRow = Array.isArray(empty.data) && empty.data[0] && typeof empty.data[0] === "object"
+          ? empty.data[0] as { total_count?: number }
           : null;
-        const empty = Array.isArray(row?.items) ? row.items.length : -1;
+        const searchEmpty = Number(emptyRow?.total_count ?? -1) === 0;
+        const foreign = await call("law_catalog_list", {
+          p_tenant: crypto.randomUUID(),
+          p_query: "",
+          p_pinned: false,
+          p_limit: 5,
+          p_offset: 0,
+        });
+        const foreignDenied = foreign.error?.code === "42501";
+        const ok = !empty.error && bounded && centralOnly && scoped && hasLegalAct && counts && searchEmpty && foreignDenied;
         return {
-          ok: !response.error && row !== null && empty === 0,
-          message: !response.error
-            ? `Die öffentliche Auswahl ist erreichbar; die synthetische Suche liefert ${empty} Treffer.`
-            : response.error.message ?? response.error.code ?? "Die öffentliche Auswahl ist nicht erreichbar.",
+          ok,
+          message: ok
+            ? "Die Katalogliste liefert nur zentrale Rechtsakte des eigenen Büros, respektiert das Limit, zählt Wissensbezüge und weist fremde Mandanten ab."
+            : "Die zentrale Katalogliste entspricht nicht der Begrenzungs-, Zähl-, Such- oder Mandantenprüfung.",
           details: {
-            error: response.error?.code ?? null,
-            items: empty,
             totalCount: row?.total_count ?? null,
+            pageSize: items.length,
+            bounded,
+            centralOnly,
+            scoped,
+            hasLegalAct,
+            counts,
+            searchEmpty,
+            foreignDenied,
+            foreignError: foreign.error?.code ?? null,
           },
-        };
-      },
-    },
-    {
-      id: "catalog-scope-rules",
-      label: "Katalogbereiche und Anpinnen: reine Regeln",
-      kind: "logic",
-      run: async () => {
-        const checks = [
-          normalizeLawCatalogScope("all") === "all",
-          normalizeLawCatalogScope("pinned") === "pinned",
-          normalizeLawCatalogScope("central") === "central",
-          normalizeLawCatalogScope("tenant") === "tenant",
-          normalizeLawCatalogScope(null) === "all",
-          normalizeLawCatalogScope("unbekannt") === "all",
-        ];
-        return {
-          ok: checks.every(Boolean),
-          message: `${checks.filter(Boolean).length}/${checks.length} Regeln der Katalogbereiche bestanden.`,
-          details: checks,
         };
       },
     },
@@ -205,6 +146,7 @@ export const lawsCatalogScenario: TestScenario = {
       id: "central-catalog-selftest",
       label: "Zentrale Sichtbarkeit und Anpinnen prüfen",
       kind: "db",
+      critical: true,
       run: async ctx => {
         const call = (supabase.rpc as unknown as (
           fn: string,
@@ -230,7 +172,6 @@ export const lawsCatalogScenario: TestScenario = {
                 ok?: boolean;
                 skipped?: string;
                 message?: string;
-                mode?: string;
                 checks?: Record<string, boolean>;
                 unverified?: string[];
               })
@@ -240,7 +181,7 @@ export const lawsCatalogScenario: TestScenario = {
           skipped: result?.skipped,
           message:
             result?.ok === true
-              ? "Zentrale Vorschriften erscheinen ohne lokale Kopie, die Bereiche sind getrennt und die persönliche Markierung wurde zurückgerollt."
+              ? "Zentrale Vorschriften erscheinen ohne lokale Kopie, die Suche und das Anpinnen sind geprüft; die Markierung wurde zurückgerollt."
               : (result?.message ?? "Der zentrale Katalog-Selbsttest liefert kein Ergebnis."),
           details: {
             checks: result?.checks,
@@ -250,143 +191,86 @@ export const lawsCatalogScenario: TestScenario = {
       },
     },
     {
-      id: "catalog-lifecycle",
-      label: "Katalog anlegen, ändern, archivieren und wiederherstellen",
+      id: "legal-base-selftest",
+      label: "Einheitliche Gesetzesbasis prüfen",
       kind: "db",
       critical: true,
       run: async ctx => {
-        // Gebunden aufrufen: supabase.rpc ist eine Methode und greift auf this.rest zu.
-        const callSelftest = (supabase.rpc as unknown as (
-          fn: string,
-          args?: Record<string, unknown>,
-        ) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>).bind(supabase);
-        const response = await callSelftest("laws_selftest", { p_tenant: ctx.tenantId });
-        if (response.error) {
-          return {
-            ok: false,
-            message: response.error.message ?? response.error.code ?? "Server-Selbsttest nicht ausführbar",
-          };
-        }
-        const result = response.data && typeof response.data === "object" && !Array.isArray(response.data)
-          ? response.data as {
-              ok?: boolean;
-              skipped?: string;
-              message?: string;
-              mode?: string;
-              checks?: Record<string, boolean>;
-              unverified?: string[];
-            }
-          : null;
-        return {
-          ok: result?.ok === true,
-          skipped: result?.skipped,
-          message: result?.ok === true
-            ? result.skipped ?? "Anlage, Duplikat, URL-Prüfung, Revision, Archivierung und Wiederherstellung sind geprüft; die Daten wurden zurückgerollt."
-            : result?.message ?? "Der Server-Selbsttest liefert kein Ergebnis.",
-          details: result?.checks,
-        };
-      },
-    },
-    {
-      id: "tenant-read-scope",
-      label: "Lesen bleibt auf das eigene Büro begrenzt",
-      kind: "db",
-      run: async ctx => {
-        // Direkte Tabellenabfragen filtert der Client-Guard auf das aktive Büro;
-        // ein fremder Mandantenfilter endete deshalb schon im Browser
-        // (TENANT_SCOPE_CONFLICT) und der Server wurde nie gefragt. Die
-        // Serverentscheidung zeigt nur der Lesepfad `laws_list`: eigene p_tenant
-        // liefert Zeilen, eine fremde wird mit 42501 abgewiesen.
         const call = (supabase.rpc as unknown as (
           fn: string,
           args?: Record<string, unknown>,
         ) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>).bind(supabase);
-        const own = await supabase.from("laws").select("id,tenant_id").eq("tenant_id", ctx.tenantId);
-        const ownList = await call("laws_list", {
-          p_tenant: ctx.tenantId, p_query: "", p_archived: "all", p_limit: 5, p_offset: 0,
+        const response = await call("legal_base_selftest", {
+          p_tenant: ctx.tenantId,
         });
-        const foreignList = await call("laws_list", {
-          p_tenant: crypto.randomUUID(), p_query: "", p_archived: "all", p_limit: 5, p_offset: 0,
-        });
-        const ownRows = (own.data ?? []).filter(row => row.tenant_id === ctx.tenantId);
-        const ownItems = (ownList.data as Array<{ items?: unknown }> | null)?.[0]?.items;
-        const ownScoped = !own.error && ownRows.length === (own.data ?? []).length;
-        const ownListed = !ownList.error && Array.isArray(ownItems);
-        const foreignDenied = foreignList.error?.code === "42501";
-        const ok = ownScoped && ownListed && foreignDenied;
+        if (response.error) {
+          return {
+            ok: false,
+            message: response.error.message ?? response.error.code ?? "Der Selbsttest der Gesetzesbasis ist nicht ausführbar.",
+          };
+        }
+        const result =
+          response.data &&
+          typeof response.data === "object" &&
+          !Array.isArray(response.data)
+            ? (response.data as {
+                ok?: boolean;
+                skipped?: string;
+                message?: string;
+                checks?: Record<string, boolean>;
+                unverified?: string[];
+              })
+            : null;
         return {
-          ok,
-          message: ok
-            ? "Der Katalog liefert nur Einträge des eigenen Büros; ein fremder Mandant wird vom Server abgewiesen."
-            : "Die Lesetrennung des Katalogs entspricht nicht der Mandantenprüfung.",
+          ok: result?.ok === true,
+          skipped: result?.skipped,
+          message:
+            result?.ok === true
+              ? "Nur der zentrale Rechtsbestand liefert Gesetzestexte, Wissen bleibt im Büro und der lokale Schreibpfad fehlt; alle Prüfdaten wurden zurückgerollt."
+              : (result?.message ?? "Der Selbsttest der Gesetzesbasis liefert kein Ergebnis."),
           details: {
-            ownReadable: !own.error,
-            ownScoped,
-            ownListed,
-            foreignDenied,
-            ownError: own.error?.code ?? null,
-            foreignError: foreignList.error?.code ?? null,
-            // Die tatsächlichen Codes bleiben am Prüfpunkt sichtbar, damit ein
-            // Restfehler ohne neuen Lauf benannt werden kann.
-            errors: { own: own.error?.code ?? ownList.error?.code, foreign: foreignList.error?.code },
+            checks: result?.checks,
+            unverified: result?.unverified,
           },
         };
       },
     },
     {
-      id: "bounded-list-read",
-      label: "Begrenzte Katalogliste und Suche prüfen",
+      id: "no-local-law-api",
+      label: "Lokale Gesetzestabelle und Anlage-RPCs sind entfernt",
       kind: "db",
-      run: async ctx => {
+      run: async () => {
         const call = (supabase.rpc as unknown as (
           fn: string,
           args?: Record<string, unknown>,
         ) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>).bind(supabase);
-        const own = await call("laws_list", {
-          p_tenant: ctx.tenantId,
-          p_query: "",
-          p_archived: "all",
-          p_limit: 5,
-          p_offset: 0,
-        });
-        const row = Array.isArray(own.data) && own.data[0] && typeof own.data[0] === "object"
-          ? own.data[0] as { items?: Array<{ tenant_id?: string }>; total_count?: number }
-          : null;
-        const items = Array.isArray(row?.items) ? row.items : [];
-        const bounded = items.length <= 5;
-        const ownScoped = items.every(item => item.tenant_id === ctx.tenantId);
-        const search = await call("laws_list", {
-          p_tenant: ctx.tenantId,
-          p_query: "__selftest_kein_treffer__",
-          p_archived: "all",
-          p_limit: 5,
-          p_offset: 0,
-        });
-        const searchRow = Array.isArray(search.data) && search.data[0] && typeof search.data[0] === "object"
-          ? search.data[0] as { total_count?: number }
-          : null;
-        const searchEmpty = Number(searchRow?.total_count ?? -1) === 0;
-        const foreign = await call("laws_list", {
+        const removedRpc = await call("laws_create", {
           p_tenant: crypto.randomUUID(),
-          p_query: "",
-          p_archived: "all",
-          p_limit: 5,
-          p_offset: 0,
+          p_title: "Direkter Selbsttest",
+          p_short_title: "DIR",
+          p_jurisdiction: "land",
+          p_description: "",
         });
-        const foreignDenied = foreign.error?.code === "42501";
+        const removedList = await call("laws_list", {
+          p_tenant: crypto.randomUUID(),
+        });
+        const table = await supabase.from("laws" as never).select("id").limit(1);
+        const rpcGone = Boolean(removedRpc.error) && removedRpc.data === null;
+        const listGone = Boolean(removedList.error) && removedList.data === null;
+        const tableGone = Boolean(table.error);
+        const ok = rpcGone && listGone && tableGone;
         return {
-          ok: !own.error && bounded && ownScoped && searchEmpty && foreignDenied,
-          message: !own.error && bounded && ownScoped && searchEmpty && foreignDenied
-            ? "Die begrenzte Katalogliste liefert nur eigene Einträge, respektiert das Limit und weist fremde Mandanten ab."
-            : "Die begrenzte Katalogliste entspricht nicht der Mandanten- oder Suchprüfung.",
+          ok,
+          message: ok
+            ? "Die lokale Gesetzestabelle und die früheren Katalog-RPCs sind nicht mehr erreichbar; Büros können keinen eigenen Gesetzestext mehr einbringen."
+            : "Ein lokaler Gesetzes-Schreibpfad ist noch erreichbar; die Vereinheitlichung ist nicht vollständig.",
           details: {
-            ownError: own.error?.code ?? null,
-            totalCount: row?.total_count ?? null,
-            pageSize: items.length,
-            bounded,
-            ownScoped,
-            searchEmpty,
-            foreignDenied,
+            rpcGone,
+            listGone,
+            tableGone,
+            createError: removedRpc.error?.code ?? null,
+            listError: removedList.error?.code ?? null,
+            tableError: table.error?.code ?? null,
           },
         };
       },
