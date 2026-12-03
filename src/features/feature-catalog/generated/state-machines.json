@@ -5,7 +5,7 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/legacy/migrations",
-    "migrationCount": 1213,
+    "migrationCount": 1214,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
@@ -6910,6 +6910,7 @@
             "insert:supabase/migrations/20261202510000_decision_selftest_repair.sql",
             "insert:supabase/migrations/20261202680000_decision_server_rules_selftest_creator_deadline.sql",
             "insert:supabase/migrations/20261202730000_decision_server_rules_selftest_tenant_status.sql",
+            "insert:supabase/migrations/20261202910000_decision_lifecycle_notification_types_repair.sql",
             "write:supabase/legacy/migrations/20260209100455_1f1d79dc-a773-4379-82bd-99a16d806d49.sql",
             "write:supabase/legacy/migrations/20261128210000_decision_notification_tenant.sql",
             "write:supabase/migrations/20261202340000_decision_archive_retention_audit.sql",
@@ -7021,7 +7022,8 @@
             "supabase/migrations/20261202280000_decision_read_access_guards.sql",
             "supabase/migrations/20261202510000_decision_selftest_repair.sql",
             "supabase/migrations/20261202680000_decision_server_rules_selftest_creator_deadline.sql",
-            "supabase/migrations/20261202730000_decision_server_rules_selftest_tenant_status.sql"
+            "supabase/migrations/20261202730000_decision_server_rules_selftest_tenant_status.sql",
+            "supabase/migrations/20261202910000_decision_lifecycle_notification_types_repair.sql"
           ],
           "guards": []
         }

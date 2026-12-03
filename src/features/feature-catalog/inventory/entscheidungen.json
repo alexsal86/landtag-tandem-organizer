@@ -724,6 +724,7 @@
         "supabase/migrations/20261202620000_decision_email_dispatch_targeted_claim.sql",
         "supabase/migrations/20261202630000_decision_email_selftest_enqueued_types.sql",
         "supabase/migrations/20261202640000_decision_email_claim_token_selftest_targeted_claim.sql",
+        "supabase/migrations/20261202920000_decision_lifecycle_notification_types_repair.sql",
         "supabase/legacy/migrations/20261128304100_decision_notification_email_claim_token_selftest.sql",
         "supabase/legacy/migrations/20261128304400_decision_notification_email_expiry.sql",
         "supabase/legacy/migrations/20261128304500_decision_notification_email_expiry_selftest.sql",
