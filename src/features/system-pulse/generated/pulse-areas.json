@@ -2769,7 +2769,7 @@
         {
           "scenario": "laws-catalog",
           "title": "Gesetzeskatalog",
-          "description": "Prüft den mandantenbezogenen Gesetzeskatalog über die echten RPCs: Anlage mit serverseitiger Identität, bereinigte Felder und URL-Prüfung, Duplikatsperre je Büro, Revisionskonflikte, Archivierung und Wiederherstellung samt Kollisionsschutz. Dazu kommen die optionale Verknüpfung mit dem öffentlichen Rechtsbestand, die durchsuchbare Auswahl nach Titel, Abkürzung und Rechtsgebiet, explizite statt automatische Trefferübernahme, die begrenzte Katalogliste, die Lesetrennung nach Mandant und die gesperrten direkten Schreibpfade.",
+          "description": "Prüft den mandantenbezogenen Gesetzeskatalog über die echten RPCs: Anlage mit serverseitiger Identität, bereinigte Felder und URL-Prüfung, Duplikatsperre je Büro, Revisionskonflikte, Archivierung und Wiederherstellung samt Kollisionsschutz. Dazu kommen die optionale Verknüpfung mit dem öffentlichen Rechtsbestand, die durchsuchbare Auswahl nach Titel, Abkürzung und Rechtsgebiet, explizite statt automatische Trefferübernahme, die begrenzte Katalogliste, die Lesetrennung nach Mandant und die gesperrten direkten Schreibpfade. Zentrale veröffentlichte Vorschriften erscheinen automatisch ohne lokale Kopie; Anpinnen ist eine persönliche, mandantenbezogene Markierung.",
           "checks": [
             "laws_create übernimmt Titel, Kurzbezeichnung, Zuständigkeit, URL und Beschreibung bereinigt und setzt created_by/updated_by aus der Sitzung",
             "Eine aktive Kurzbezeichnung ist je Mandant eindeutig; Groß-/Kleinschreibung und Leerzeichen werden normalisiert (23505)",
@@ -2779,6 +2779,9 @@
             "Die Wiederherstellung wird bei belegter Kurzbezeichnung abgewiesen (23505); nach Freigabe gelingt sie",
             "Direkte INSERT-, UPDATE- und DELETE-Rechte auf laws sind für authenticated entzogen",
             "Die begrenzte Katalogliste liefert nur eigene Einträge, respektiert das Limit und weist fremde Mandanten ab",
+            "Veröffentlichte zentrale Vorschriften erscheinen im Bereich all, central und pinned automatisch, ohne eine laws-Kopie anzulegen; der Bereich tenant bleibt lokal",
+            "Anpinnen ist persönlich und mandantenbezogen; angepinnte Treffer stehen oben und das Lösen entfernt die Markierung",
+            "Ungültige Katalogbereiche werden serverseitig abgewiesen (22023)",
             "Der Gesetzesdialog bietet Baden-Württemberg, Bund, Europäische Union und Sonstige und weist leere Pflichtfelder sowie unsichere URLs vor dem RPC ab",
             "Die zentrale Auswahl durchsucht Titel, Kurzbezeichnung, amtliche Abkürzung und Rechtsgebiet; Treffer werden erst durch einen ausdrücklichen Klick übernommen",
             "Eine bereits anderweitig im Büro verknüpfte öffentliche Vorschrift wird als solche angezeigt und kann nicht erneut ausgewählt werden",
@@ -2788,7 +2791,8 @@
           "tables": [
             "laws",
             "legal_acts",
-            "law_legal_act_link_events"
+            "law_legal_act_link_events",
+            "law_catalog_pins"
           ],
           "features": [
             "knowledge.law-legal-act-link",
@@ -2806,6 +2810,14 @@
             {
               "id": "central-search-read",
               "label": "Öffentliche Auswahl ist über die RPC erreichbar"
+            },
+            {
+              "id": "catalog-scope-rules",
+              "label": "Katalogbereiche und Anpinnen: reine Regeln"
+            },
+            {
+              "id": "central-catalog-selftest",
+              "label": "Zentrale Sichtbarkeit und Anpinnen prüfen"
             },
             {
               "id": "catalog-lifecycle",

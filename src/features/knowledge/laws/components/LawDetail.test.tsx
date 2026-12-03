@@ -552,3 +552,29 @@ it("entfernt den Reiterparameter beim Zurückwechseln", () => {
   const params = state.setParams.mock.calls[0][0] as URLSearchParams;
   expect(params.has("reiter")).toBe(false);
 });
+
+it("zeigt eine zentrale Vorschrift ohne lokale Akte schreibgeschützt", () => {
+  state.law = lawState({ data: null });
+  state.legalAct = {
+    id: "legal-act-1",
+    title: "Landesbauordnung",
+    short_title: "LBO",
+    official_abbreviation: "LBauO",
+    jurisdiction: "land",
+    official_reference: "GBl. 2026, S. 1",
+    source_url: "https://example.test/lbauo",
+    description: "Bauordnungsrecht.",
+  };
+  render(<LawDetail lawId="legal-act-1" />);
+
+  expect(
+    screen.getByRole("heading", { name: "Landesbauordnung" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText(/stammt aus dem zentralen Rechtsbestand/),
+  ).toBeInTheDocument();
+  expect(screen.getByText("Gesetzestext-Panel")).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Bearbeiten" }),
+  ).not.toBeInTheDocument();
+});

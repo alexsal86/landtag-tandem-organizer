@@ -56,13 +56,35 @@ internen Kopfdaten. Ein amtlicher Link der internen Akte und die Quellen-URL der
 Fassung vorhanden, bleibt die Zuordnung dennoch bestehen; die Auswahl
 kennzeichnet diesen Zustand.
 
+## Automatische Sichtbarkeit und Anpinnen
+
+Veröffentlichte zentrale Vorschriften erscheinen im Reiter „Gesetze“
+automatisch in jedem Mandanten, ohne dass eine lokale `laws`-Zeile angelegt
+oder ein Import wiederholt werden muss. `laws_list` liest sie mit
+`catalog_kind = 'central'` dynamisch aus `legal_acts`, sofern mindestens eine
+veröffentlichte Fassung existiert und die Vorschrift nicht bereits über eine
+lokale Akte verknüpft ist. Der Bereich `tenant` bleibt ausschließlich lokal;
+`central`, `pinned` und `all` blenden den zentralen Bestand ein.
+
+Zentrale Treffer öffnen dieselbe Detailroute wie lokale Akten, werden dort aber
+schreibgeschützt über den Reader gelesen. Wissen, Vorgänge und Chronik bleiben
+der lokalen Akte vorbehalten. Ein Klick auf die Stecknadel setzt eine
+persönliche Markierung in `law_catalog_pins`; sie ist an Benutzer und Mandant
+gebunden, steht in der Liste oben und verändert weder `laws` noch `legal_acts`.
+Die RPC `law_catalog_pin_set` prüft Mandantenmitgliedschaft, Ziel und bei
+zentralen Vorschriften eine veröffentlichte Fassung.
+
 ## Prüfung
 
 - `scripts/test-laws-catalog.mjs` prüft mit PGlite und zwei Mandanten:
   optionale Zuordnung, Anlage/Änderung/Entfernen, Unique-Konflikt,
   Fremdschlüssel, Audit-Reihenfolge, Suche nach Titel/Abkürzung/Rechtsgebiet,
-  Sichtbarkeit der öffentlichen Daten und Nichtoffenlegung fremder Zuordnungen.
+  Sichtbarkeit der öffentlichen Daten, automatische zentrale Katalogtreffer
+  ohne lokale Kopie, Bereichstrennung, persönliche Pins und Nichtoffenlegung
+  fremder Zuordnungen.
 - Vitest prüft Such- und Zuordnungsregeln, Hooks sowie Dialog- und
   Detaildarstellung.
-- Das Szenario `laws-catalog` prüft die Auswahlregeln und die Erreichbarkeit
-  der Such-RPC. Die konkrete Zuordnung mit Audit wird im PGlite-Test geprüft.
+- Das Szenario `laws-catalog` prüft die Auswahlregeln, die Erreichbarkeit der
+  Such-RPC sowie die neue zentrale Sichtbarkeit und das Anpinnen über
+  `law_catalog_central_selftest`. Die konkrete Zuordnung mit Audit wird im
+  PGlite-Test geprüft.

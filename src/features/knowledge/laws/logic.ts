@@ -1,4 +1,8 @@
-import type { LawArchiveFilter, LegalActCandidate } from "./types";
+import type {
+  LawArchiveFilter,
+  LawCatalogScope,
+  LegalActCandidate,
+} from "./types";
 
 export type LawProvisionMode = "all" | "none" | "exact";
 export type LawKnowledgeStatus =
@@ -448,6 +452,15 @@ export function normalizeLawArchiveFilter(
   value?: string | null,
 ): LawArchiveFilter {
   return value === "archived" || value === "all" ? value : "active";
+}
+
+/** Katalogbereich: alle Treffer, nur Angepinntes, zentrale oder lokale Gesetze. */
+export function normalizeLawCatalogScope(
+  value?: string | null,
+): LawCatalogScope {
+  return value === "pinned" || value === "central" || value === "tenant"
+    ? value
+    : "all";
 }
 
 /** Nächster Offset oder null, wenn die letzte Seite das Ende erreicht hat. */

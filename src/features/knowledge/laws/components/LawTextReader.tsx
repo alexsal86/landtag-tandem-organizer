@@ -80,6 +80,7 @@ interface LawTextReaderProps {
   officialUrl: string | null;
   params: URLSearchParams;
   onParamsChange: (params: URLSearchParams) => void;
+  knowledgeEnabled?: boolean;
 }
 
 function TocItems({
@@ -273,6 +274,7 @@ export function LawTextReader({
   officialUrl,
   params,
   onParamsChange,
+  knowledgeEnabled = true,
 }: LawTextReaderProps) {
   const routerNavigate = useNavigate();
   const urlState = readLawTextUrl(params);
@@ -301,7 +303,9 @@ export function LawTextReader({
   const [actionNotice, setActionNotice] = useState("");
   const askButton = useRef<HTMLButtonElement>(null);
   const assignButton = useRef<HTMLButtonElement>(null);
-  const knowledgeCounts = useLawProvisionKnowledgeCounts(lawId);
+  const knowledgeCounts = useLawProvisionKnowledgeCounts(
+    knowledgeEnabled ? lawId : null,
+  );
   const countsByProvision = useMemo(
     () =>
       new Map<string, LawProvisionKnowledgeCount>(
@@ -1227,11 +1231,13 @@ export function LawTextReader({
                 </a>
               )}
 
-              <LawProvisionKnowledge
-                lawId={lawId}
-                provisionId={selectedProvision.provision_id}
-                versionId={version.id}
-              />
+              {knowledgeEnabled && (
+                <LawProvisionKnowledge
+                  lawId={lawId}
+                  provisionId={selectedProvision.provision_id}
+                  versionId={version.id}
+                />
+              )}
             </>
           )}
         </article>

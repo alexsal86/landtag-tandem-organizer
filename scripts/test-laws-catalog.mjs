@@ -104,12 +104,27 @@ try {
       short_title text NOT NULL,
       official_abbreviation text,
       official_reference text,
-      source_url text
+      source_url text,
+      description text NOT NULL DEFAULT '',
+      created_at timestamptz NOT NULL DEFAULT now(),
+      updated_at timestamptz NOT NULL DEFAULT now(),
+      revision integer NOT NULL DEFAULT 1
     );
     CREATE TABLE public.legal_act_versions (
       id uuid PRIMARY KEY,
       act_id uuid NOT NULL REFERENCES public.legal_acts(id),
       is_published boolean NOT NULL DEFAULT false
+    );
+    CREATE TABLE public.knowledge_questions (
+      id uuid PRIMARY KEY,
+      tenant_id uuid NOT NULL,
+      answered_at timestamptz,
+      archived_at timestamptz
+    );
+    CREATE TABLE public.knowledge_law_links (
+      tenant_id uuid NOT NULL,
+      law_id uuid NOT NULL,
+      question_id uuid NOT NULL
     );
     INSERT INTO public.legal_acts(id,jurisdiction,canonical_key,title,short_title,official_abbreviation,official_reference,source_url) VALUES
       ('${actA}','land','de-bw/landesbauordnung','Landesbauordnung','LBO','LBauO','GBl. 2026, S. 1','https://example.test/lbauo'),
@@ -117,8 +132,11 @@ try {
     INSERT INTO public.legal_act_versions(id,act_id,is_published) VALUES
       ('99999999-9999-4999-8999-999999999991','${actA}',true),
       ('99999999-9999-4999-8999-999999999992','${actB}',true);
+    GRANT SELECT ON public.legal_acts, public.legal_act_versions TO authenticated;
+    GRANT SELECT ON public.knowledge_questions, public.knowledge_law_links TO authenticated;
   `);
   await db.exec(await readFile(new URL('../supabase/migrations/20261202840000_laws_legal_act_link.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261202890000_law_catalog_central.sql', import.meta.url), 'utf8'));
 
   const columns = (await read(`
     SELECT column_name FROM information_schema.columns
@@ -469,7 +487,53 @@ try {
   const bobSelftest = (await read('SELECT public.laws_selftest($1) AS result', [officeB]))[0].result;
   assert.equal(bobSelftest.ok, true, JSON.stringify(bobSelftest));
 
-  console.log('Laws catalog passed: two-tenant RLS, grants, RPC identity, URL and field validation, duplicate protection, revisions, archive/restore, optional central legal-act link, search, audit trail and rollback selftest.');
+  await actor(alice);
+  const centralA = (await read("SELECT * FROM public.laws_list($1,'','all',50,0,'central')", [officeA]))[0];
+  const centralAItems = Array.isArray(centralA.items) ? centralA.items : [];
+  assert.ok(centralAItems.some(item => item.id === actA && item.catalog_kind === 'central'), 'Zentrale Vorschrift A erscheint ohne lokale Kopie');
+  assert.ok(centralAItems.some(item => item.id === actB && item.catalog_kind === 'central'), 'Zentrale Vorschrift B erscheint ohne lokale Kopie');
+  assert.equal((await read('SELECT count(*)::int AS n FROM public.laws WHERE tenant_id=$1 AND legal_act_id=$2', [officeA, actA]))[0].n, 0, 'Die zentrale Anzeige legt keine laws-Kopie an');
+
+  const tenantOnly = (await read("SELECT * FROM public.laws_list($1,'','all',50,0,'tenant')", [officeA]))[0];
+  assert.equal((Array.isArray(tenantOnly.items) ? tenantOnly.items : []).filter(item => item.catalog_kind === 'central').length, 0, 'Der lokale Bereich enthält keine zentralen Treffer');
+
+  const abbreviation = (await read("SELECT * FROM public.laws_list($1,'LBauO','all',50,0,'central')", [officeA]))[0];
+  assert.ok((Array.isArray(abbreviation.items) ? abbreviation.items : []).some(item => item.id === actA), 'Die zentrale Suche findet die amtliche Abkürzung');
+
+  assert.equal((await read("SELECT total_count FROM public.laws_list($1,'','archived',50,0,'central')", [officeA]))[0].total_count, 0, 'Archivfilter liefert keine zentralen Treffer');
+
+  await rejectsWith(
+    read("SELECT * FROM public.laws_list($1,'','all',50,0,'unbekannt')", [officeA]),
+    '22023',
+    'Ungültiger Katalogbereich wird abgewiesen',
+  );
+
+  await read('SELECT public.law_catalog_pin_set($1,NULL,$2,true)', [officeA, actA]);
+  const pinned = (await read("SELECT * FROM public.laws_list($1,'','all',50,0,'pinned')", [officeA]))[0];
+  const pinnedItems = Array.isArray(pinned.items) ? pinned.items : [];
+  assert.equal(pinnedItems.length, 1);
+  assert.equal(pinnedItems[0].id, actA);
+  assert.equal(pinnedItems[0].pinned, true);
+  const allPinned = (await read("SELECT * FROM public.laws_list($1,'','all',50,0,'all')", [officeA]))[0];
+  assert.equal((Array.isArray(allPinned.items) ? allPinned.items : [])[0].id, actA, 'Angepinntes steht oben');
+
+  await actor(clara);
+  const claraPinned = (await read("SELECT * FROM public.laws_list($1,'','all',50,0,'pinned')", [officeA]))[0];
+  assert.equal((Array.isArray(claraPinned.items) ? claraPinned.items : []).length, 0, 'Anpinnen ist persönlich und nicht mandantenweit');
+
+  await actor(alice);
+  await read('SELECT public.law_catalog_pin_set($1,NULL,$2,false)', [officeA, actA]);
+  const unpinned = (await read("SELECT * FROM public.laws_list($1,'','all',50,0,'pinned')", [officeA]))[0];
+  assert.equal((Array.isArray(unpinned.items) ? unpinned.items : []).length, 0, 'Lösen entfernt die Markierung');
+
+  const centralSelftest = (await read('SELECT public.law_catalog_central_selftest($1) AS result', [officeA]))[0].result;
+  assert.equal(centralSelftest.ok, true, JSON.stringify(centralSelftest));
+
+  await actor(bob);
+  const bobCentral = (await read("SELECT * FROM public.laws_list($1,'','all',50,0,'central')", [officeB]))[0];
+  assert.ok((Array.isArray(bobCentral.items) ? bobCentral.items : []).some(item => item.id === actA), 'Zentrale Vorschriften erscheinen in jedem Mandanten');
+
+  console.log('Laws catalog passed: two-tenant RLS, grants, RPC identity, URL and field validation, duplicate protection, revisions, archive/restore, optional central legal-act link, automatic central catalog visibility without copies, personal pins, search, audit trail and rollback selftest.');
 } catch (error) {
   console.error(error.message, error.code ?? '', error.query ?? '', error.stack);
   process.exitCode = 1;

@@ -2815,6 +2815,13 @@
       "area": "wissen"
     }
   ],
+  "law_catalog_pins": [
+    {
+      "id": "knowledge.laws-catalog",
+      "name": "Gesetzeskatalog und Rechtsgrundlagen",
+      "area": "wissen"
+    }
+  ],
   "law_legal_act_link_events": [
     {
       "id": "knowledge.law-legal-act-link",
@@ -2907,6 +2914,11 @@
       "area": "wissen"
     },
     {
+      "id": "knowledge.laws-catalog",
+      "name": "Gesetzeskatalog und Rechtsgrundlagen",
+      "area": "wissen"
+    },
+    {
       "id": "knowledge.legal-admin",
       "name": "Verwaltung des zentralen Rechtsdatenbestands und Import von Gesetzesfassungen",
       "area": "wissen"
@@ -2936,6 +2948,11 @@
     {
       "id": "knowledge.law-text-reader",
       "name": "Digitaler Gesetzestext und Gesetzesreader",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.laws-catalog",
+      "name": "Gesetzeskatalog und Rechtsgrundlagen",
       "area": "wissen"
     },
     {

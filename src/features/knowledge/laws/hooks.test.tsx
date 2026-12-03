@@ -83,6 +83,7 @@ it("requests a bounded law page with the active tenant, search and archive filte
       p_archived: "archived",
       p_limit: 50,
       p_offset: 0,
+      p_scope: "tenant",
     }),
   );
   expect(result.current.totalCount).toBe(1);

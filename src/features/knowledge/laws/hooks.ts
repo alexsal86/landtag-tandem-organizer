@@ -16,6 +16,7 @@ import {
   MAX_QUESTION_LAW_LINKS,
   nextLawOffset,
   normalizeLawArchiveFilter,
+  normalizeLawCatalogScope,
   normalizeLawKnowledgeStatus,
   normalizeLawProvision,
   normalizeLawProvisionMode,
@@ -33,6 +34,7 @@ import type {
   KnowledgeLawWriteRequest,
   Law,
   LawArchiveFilter,
+  LawCatalogScope,
   LawKnowledgeItem,
   LawKnowledgePage,
   LawListItem,
@@ -67,8 +69,16 @@ export const lawsListKey = (
   search: string,
   archived: LawArchiveFilter,
   pageSize: number,
+  scope: LawCatalogScope = "tenant",
 ) =>
-  [...lawsKey(userId, tenantId), "list", search, archived, pageSize] as const;
+  [
+    ...lawsKey(userId, tenantId),
+    "list",
+    search,
+    archived,
+    pageSize,
+    scope,
+  ] as const;
 
 export const lawKey = (
   userId: string | undefined,
@@ -155,6 +165,7 @@ export interface UseLawsOptions {
   search?: string;
   archived?: LawArchiveFilter;
   pageSize?: number;
+  scope?: LawCatalogScope;
 }
 
 /**
@@ -166,6 +177,9 @@ export function useLaws(options: UseLawsOptions = {}) {
   const requestedSearch = normalizeLawSearch(options.search ?? "");
   const [debouncedSearch, setDebouncedSearch] = useState(requestedSearch);
   const archived = normalizeLawArchiveFilter(options.archived);
+  const scope = options.scope
+    ? normalizeLawCatalogScope(options.scope)
+    : "tenant";
   const pageSize = clampLawPageSize(options.pageSize);
 
   useEffect(() => {
@@ -174,7 +188,14 @@ export function useLaws(options: UseLawsOptions = {}) {
   }, [requestedSearch]);
 
   const query = useInfiniteQuery({
-    queryKey: lawsListKey(userId, tenantId, debouncedSearch, archived, pageSize),
+    queryKey: lawsListKey(
+      userId,
+      tenantId,
+      debouncedSearch,
+      archived,
+      pageSize,
+      scope,
+    ),
     enabled: Boolean(userId && tenantId),
     initialPageParam: 0,
     getNextPageParam: (last: LawsPage) => last.next_offset ?? undefined,
@@ -188,6 +209,7 @@ export function useLaws(options: UseLawsOptions = {}) {
           p_archived: archived,
           p_limit: pageSize,
           p_offset: offset,
+          p_scope: scope,
         })
         .abortSignal(signal);
       if (error) throw new Error(error.message);
@@ -723,6 +745,35 @@ export function useLawMutations() {
         }
       }
       throw new Error("Unbekannte Gesetzesaktion.");
+    },
+    onSettled: () => invalidateLawRoots(client, userId, tenantId),
+  });
+}
+
+export interface LawPinInput {
+  lawId?: string | null;
+  legalActId?: string | null;
+  pinned: boolean;
+}
+
+/** Persönliche Katalogmarkierung; die RPC prüft Mandant und Ziel serverseitig. */
+export function useLawPin() {
+  const client = useQueryClient();
+  const { userId, tenantId } = useKnowledgeScope();
+  return useMutation({
+    mutationFn: async (input: LawPinInput) => {
+      if (!userId || !tenantId)
+        throw new Error("Bitte anmelden und ein Büro wählen.");
+      if (Boolean(input.lawId) === Boolean(input.legalActId))
+        throw new Error("Genau ein Katalogeintrag muss angegeben werden.");
+      const { data, error } = await supabase.rpc("law_catalog_pin_set", {
+        p_tenant: tenantId,
+        p_law: input.lawId ?? null,
+        p_legal_act: input.legalActId ?? null,
+        p_pinned: input.pinned,
+      });
+      if (error) throw new Error(error.message);
+      return data;
     },
     onSettled: () => invalidateLawRoots(client, userId, tenantId),
   });

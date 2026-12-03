@@ -12088,6 +12088,55 @@ export type Database = {
           },
         ]
       }
+      law_catalog_pins: {
+        Row: {
+          created_at: string
+          id: string
+          law_id: string | null
+          legal_act_id: string | null
+          tenant_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          law_id?: string | null
+          legal_act_id?: string | null
+          tenant_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          law_id?: string | null
+          legal_act_id?: string | null
+          tenant_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "law_catalog_pins_law_tenant_fkey"
+            columns: ["tenant_id", "law_id"]
+            isOneToOne: false
+            referencedRelation: "laws"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "law_catalog_pins_legal_act_id_fkey"
+            columns: ["legal_act_id"]
+            isOneToOne: false
+            referencedRelation: "legal_acts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "law_catalog_pins_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       laws: {
         Row: {
           archived_at: string | null
@@ -24614,12 +24663,26 @@ export type Database = {
           p_limit?: number
           p_offset?: number
           p_query?: string
+          p_scope?: string
           p_tenant: string
         }
         Returns: {
           items: Json
           total_count: number
         }[]
+      }
+      law_catalog_pin_set: {
+        Args: {
+          p_legal_act?: string | null
+          p_law?: string | null
+          p_pinned?: boolean
+          p_tenant: string
+        }
+        Returns: Json
+      }
+      law_catalog_central_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
       }
       laws_restore: {
         Args: { p_expected_revision: number; p_law: string }

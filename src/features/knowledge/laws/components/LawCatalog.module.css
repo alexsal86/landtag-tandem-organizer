@@ -109,6 +109,28 @@
   color: var(--knowledge-primary-text);
 }
 
+.pinnedBadge {
+  color: var(--knowledge-primary-text);
+  background: color-mix(in srgb, var(--knowledge-primary) 12%, transparent);
+}
+
+.pinnedIcon {
+  color: var(--knowledge-primary-text);
+}
+
+.centralHint {
+  flex: none;
+  margin: 0;
+  color: var(--knowledge-muted);
+  font-size: 12.5px;
+}
+
+.pinError {
+  margin: 8px 0 0;
+  color: var(--knowledge-warn);
+  font-size: 13px;
+}
+
 .meta {
   margin: 4px 0 0;
   color: var(--knowledge-muted);

@@ -86,6 +86,22 @@
   font-size: 13.5px;
 }
 
+.centralOnlyBadge {
+  color: var(--knowledge-primary-text);
+}
+
+.centralOnlyNotice {
+  max-width: 760px;
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--knowledge-line);
+  border-radius: 9px;
+  background: var(--knowledge-bg);
+  color: var(--knowledge-muted);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
 .centralAct {
   display: flex;
   align-items: flex-start;

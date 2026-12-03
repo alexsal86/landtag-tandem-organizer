@@ -4,6 +4,7 @@ import {
   Archive,
   Loader2,
   Pencil,
+  Pin,
   Plus,
   RotateCcw,
   Search,
@@ -11,18 +12,24 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useActionPermission } from "@/hooks/useActionPermission";
-import { useLaws } from "../hooks";
+import { useLawPin, useLaws } from "../hooks";
 import {
   lawDetailPath,
   lawJurisdictionLabel,
   normalizeLawArchiveFilter,
+  normalizeLawCatalogScope,
 } from "../logic";
-import type { LawArchiveFilter, LawListItem } from "../types";
+import type {
+  LawArchiveFilter,
+  LawCatalogScope,
+  LawListItem,
+} from "../types";
 import { LawEditDialog, type LawEditDialogMode } from "./LawEditDialog";
 import workspaceStyles from "../../components/KnowledgeWorkspace.module.css";
 import styles from "./LawCatalog.module.css";
 
 const ARCHIVE_PARAM = "gesetzbestand";
+const SCOPE_PARAM = "gesetzansicht";
 
 type CatalogDialog =
   | { mode: "create" }
@@ -43,7 +50,14 @@ export function LawCatalog() {
   const addButton = useRef<HTMLButtonElement>(null);
   const actionButton = useRef<HTMLButtonElement | null>(null);
   const archived = normalizeLawArchiveFilter(params.get(ARCHIVE_PARAM));
-  const list = useLaws({ search, archived, pageSize: 20 });
+  const scope = normalizeLawCatalogScope(params.get(SCOPE_PARAM));
+  const list = useLaws({
+    search,
+    archived: scope === "central" ? "active" : archived,
+    scope,
+    pageSize: 20,
+  });
+  const pin = useLawPin();
   const { allowed: canManage } = useActionPermission("knowledge.manage");
 
   const setArchived = (next: LawArchiveFilter) => {
@@ -51,6 +65,15 @@ export function LawCatalog() {
       const value = new URLSearchParams(previous);
       if (next === "active") value.delete(ARCHIVE_PARAM);
       else value.set(ARCHIVE_PARAM, next);
+      return value;
+    });
+  };
+
+  const setScope = (next: LawCatalogScope) => {
+    setParams((previous) => {
+      const value = new URLSearchParams(previous);
+      if (next === "all") value.delete(SCOPE_PARAM);
+      else value.set(SCOPE_PARAM, next);
       return value;
     });
   };
@@ -74,9 +97,10 @@ export function LawCatalog() {
     setDialog(null);
     if (mode === "create") {
       setSearch("");
-      // A newly created law is active; leave the archive view so it is
+      // A newly created law is active and local; leave filtered views so it is
       // immediately visible. "all" already includes it.
       if (archived === "archived") setArchived("active");
+      if (scope !== "all") setScope("all");
     }
   };
 
@@ -126,20 +150,43 @@ export function LawCatalog() {
 
       <div className={styles.toolbar}>
         <label className={workspaceStyles.filterLabel}>
-          <span className="sr-only">Bestand</span>
+          <span className="sr-only">Katalogbereich</span>
           <select
             className={workspaceStyles.select}
-            value={archived}
+            value={scope}
             onChange={(event) =>
-              setArchived(event.target.value as LawArchiveFilter)
+              setScope(event.target.value as LawCatalogScope)
             }
           >
-            <option value="active">Aktive Gesetze</option>
-            <option value="archived">Archivierte Gesetze</option>
             <option value="all">Alle Gesetze</option>
+            <option value="pinned">Angepinnt</option>
+            <option value="central">Zentrale Gesetze</option>
+            <option value="tenant">Eigene Gesetze</option>
           </select>
         </label>
+        {scope !== "central" && (
+          <label className={workspaceStyles.filterLabel}>
+            <span className="sr-only">Bestand</span>
+            <select
+              className={workspaceStyles.select}
+              value={archived}
+              onChange={(event) =>
+                setArchived(event.target.value as LawArchiveFilter)
+              }
+            >
+              <option value="active">Aktive Gesetze</option>
+              <option value="archived">Archivierte Gesetze</option>
+              <option value="all">Alle Gesetze</option>
+            </select>
+          </label>
+        )}
       </div>
+
+      {pin.isError && (
+        <p className={styles.pinError} role="alert">
+          Die Anpinn-Markierung konnte nicht gespeichert werden.
+        </p>
+      )}
 
       {!list.isPending && !list.isError && !list.debouncing && (
         <p className={workspaceStyles.count} role="status">
@@ -167,7 +214,9 @@ export function LawCatalog() {
         </p>
       ) : list.items.length > 0 ? (
         <ul className={styles.list} aria-label="Gesetze">
-          {list.items.map((law) => (
+          {list.items.map((law) => {
+            const isCentral = law.catalog_kind === "central";
+            return (
             <li key={law.id} id={`law-${law.id}`} className={styles.item}>
               <Link
                 className={styles.main}
@@ -181,12 +230,26 @@ export function LawCatalog() {
                   >
                     {law.short_title}
                   </span>
-                  {law.legal_act_id && (
+                  {isCentral ? (
+                    <span
+                      className={`${workspaceStyles.badge} ${styles.centralBadge}`}
+                      title="Aus dem zentralen Rechtsbestand; hier schreibgeschützt"
+                    >
+                      Zentral
+                    </span>
+                  ) : law.legal_act_id ? (
                     <span
                       className={`${workspaceStyles.badge} ${styles.centralBadge}`}
                       title="Mit einer öffentlichen Rechtsvorschrift verknüpft"
                     >
                       Zentraler Text
+                    </span>
+                  ) : null}
+                  {law.pinned && (
+                    <span
+                      className={`${workspaceStyles.badge} ${styles.pinnedBadge}`}
+                    >
+                      Angepinnt
                     </span>
                   )}
                   {law.archived_at && (
@@ -201,28 +264,56 @@ export function LawCatalog() {
                   Geltungsbereich: {lawJurisdictionLabel(law.jurisdiction)}
                 </p>
               </Link>
-              <div
-                className={styles.counts}
-                role="group"
-                aria-label={`Sichtbarer Wissensstand zu ${law.title}`}
-              >
-                <span>
-                  <strong>{law.knowledge_count}</strong>{" "}
-                  {entryLabel(law.knowledge_count)}
-                </span>
-                <span
-                  className={law.open_count > 0 ? styles.openCount : undefined}
-                >
-                  <strong>{law.open_count}</strong>{" "}
-                  {openLabel(law.open_count)}
-                </span>
-              </div>
-              {canManage && (
+              {isCentral ? (
+                <p className={styles.centralHint}>
+                  Zentraler Bestand · schreibgeschützt
+                </p>
+              ) : (
                 <div
-                  className={styles.rowActions}
+                  className={styles.counts}
                   role="group"
-                  aria-label={`Aktionen für ${law.title}`}
+                  aria-label={`Sichtbarer Wissensstand zu ${law.title}`}
                 >
+                  <span>
+                    <strong>{law.knowledge_count}</strong>{" "}
+                    {entryLabel(law.knowledge_count)}
+                  </span>
+                  <span
+                    className={law.open_count > 0 ? styles.openCount : undefined}
+                  >
+                    <strong>{law.open_count}</strong>{" "}
+                    {openLabel(law.open_count)}
+                  </span>
+                </div>
+              )}
+              <div
+                className={styles.rowActions}
+                role="group"
+                aria-label={`Aktionen für ${law.title}`}
+              >
+                <Button
+                  className={`${workspaceStyles.button} ${styles.actionButton}`}
+                  variant="ghost"
+                  aria-label={`${law.title} ${law.pinned ? "nicht mehr anpinnen" : "anpinnen"}`}
+                  aria-pressed={Boolean(law.pinned)}
+                  title={law.pinned ? "Anpinnen aufheben" : "Anpinnen"}
+                  disabled={pin.isPending}
+                  onClick={() =>
+                    pin.mutate({
+                      lawId: isCentral ? null : law.id,
+                      legalActId: isCentral ? law.id : null,
+                      pinned: !law.pinned,
+                    })
+                  }
+                >
+                  <Pin
+                    aria-hidden="true"
+                    className={`h-4 w-4 ${law.pinned ? styles.pinnedIcon : ""}`}
+                    fill={law.pinned ? "currentColor" : "none"}
+                  />
+                </Button>
+                {canManage && !isCentral && (
+                  <>
                   {law.archived_at ? (
                     <Button
                       className={`${workspaceStyles.button} ${styles.actionButton}`}
@@ -273,28 +364,42 @@ export function LawCatalog() {
                       </Button>
                     </>
                   )}
-                </div>
-              )}
+                  </>
+                )}
+              </div>
             </li>
-          ))}
+            );
+          })}
         </ul>
       ) : (
         <div className={workspaceStyles.emptyState}>
           <h2>
             {search
               ? "Keine passenden Gesetze gefunden"
-              : archived === "archived"
-                ? "Keine archivierten Gesetze"
-                : archived === "all"
-                  ? "Noch keine Gesetze im Katalog"
-                  : "Noch keine aktiven Gesetze"}
+              : scope === "pinned"
+                ? "Noch nichts angepinnt"
+                : scope === "central"
+                  ? "Keine zentralen Gesetze verfügbar"
+                  : scope === "tenant"
+                    ? "Noch keine eigenen Gesetze"
+                    : archived === "archived"
+                      ? "Keine archivierten Gesetze"
+                      : archived === "all"
+                        ? "Noch keine Gesetze im Katalog"
+                        : "Noch keine aktiven Gesetze"}
           </h2>
           <p className="mt-2 text-sm text-muted-foreground">
             {search
               ? "Versuche einen anderen Titel oder eine andere Abkürzung."
-              : archived === "archived"
-                ? "Archivierte Gesetze erscheinen hier, sobald sie archiviert wurden."
-                : "Lege die erste Rechtsgrundlage an, um Wissen später darauf zu beziehen."}
+              : scope === "pinned"
+                ? "Pinne ein Gesetz über das Stecknadel-Symbol an, damit es oben erscheint."
+                : scope === "central"
+                  ? "Sobald der Super-Admin eine zentrale Vorschrift veröffentlicht, erscheint sie hier automatisch."
+                  : scope === "tenant"
+                    ? "Lege eine eigene Rechtsgrundlage an oder verknüpfe eine zentrale Vorschrift."
+                    : archived === "archived"
+                      ? "Archivierte Gesetze erscheinen hier, sobald sie archiviert wurden."
+                      : "Lege die erste Rechtsgrundlage an, um Wissen später darauf zu beziehen."}
           </p>
         </div>
       )}

@@ -41,6 +41,7 @@ import {
   readLawChronologyFilters,
 } from "../chronology";
 import type { LawChronologyFilters } from "../chronology";
+import { CentralLawDetail } from "./CentralLawDetail";
 import { LawChronologyPanel } from "./LawChronologyPanel";
 import { LawEditDialog } from "./LawEditDialog";
 import { LawKnowledgeAssignDialog } from "./LawKnowledgeAssignDialog";
@@ -129,12 +130,28 @@ function LinkMeta({ item }: { item: LawKnowledgeItem }) {
 }
 
 export function LawDetail({ lawId }: { lawId: string }) {
+  const law = useLaw(lawId);
+  const centralAct = useLegalAct(law.data ? undefined : lawId);
+
+  if (!law.isPending && !law.isError && !law.data && centralAct.data) {
+    return <CentralLawDetail lawId={lawId} act={centralAct.data} />;
+  }
+
+  return <LocalLawDetail lawId={lawId} law={law} />;
+}
+
+function LocalLawDetail({
+  lawId,
+  law,
+}: {
+  lawId: string;
+  law: ReturnType<typeof useLaw>;
+}) {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const tab = normalizeLawDetailTab(params.get(LAW_DETAIL_TAB_PARAM));
   const proceedingFilters = readLawProceedingFilters(params);
   const chronologyFilters = readLawChronologyFilters(params);
-  const law = useLaw(lawId);
   const legalAct = useLegalAct(law.data?.legal_act_id);
   const { allowed: canManage } = useActionPermission("knowledge.manage");
   const { allowed: canWrite } = useActionPermission("knowledge.write");

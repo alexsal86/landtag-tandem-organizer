@@ -6,6 +6,7 @@ import {
   lawLinkedDraftPayload,
   legalActMatchLabel,
   legalActSuggestionQuery,
+  normalizeLawCatalogScope,
   validateLawDraft,
 } from "@/features/knowledge/laws/logic";
 import type { TestScenario } from "../types";
@@ -19,8 +20,8 @@ export const lawsCatalogScenario: TestScenario = {
   id: "laws-catalog",
   title: "Gesetzeskatalog",
   description:
-    "Prüft den mandantenbezogenen Gesetzeskatalog über die echten RPCs: Anlage mit serverseitiger Identität, bereinigte Felder und URL-Prüfung, Duplikatsperre je Büro, Revisionskonflikte, Archivierung und Wiederherstellung samt Kollisionsschutz. Dazu kommen die optionale Verknüpfung mit dem öffentlichen Rechtsbestand, die durchsuchbare Auswahl nach Titel, Abkürzung und Rechtsgebiet, explizite statt automatische Trefferübernahme, die begrenzte Katalogliste, die Lesetrennung nach Mandant und die gesperrten direkten Schreibpfade.",
-  touches: ["laws", "legal_acts", "law_legal_act_link_events"],
+    "Prüft den mandantenbezogenen Gesetzeskatalog über die echten RPCs: Anlage mit serverseitiger Identität, bereinigte Felder und URL-Prüfung, Duplikatsperre je Büro, Revisionskonflikte, Archivierung und Wiederherstellung samt Kollisionsschutz. Dazu kommen die optionale Verknüpfung mit dem öffentlichen Rechtsbestand, die durchsuchbare Auswahl nach Titel, Abkürzung und Rechtsgebiet, explizite statt automatische Trefferübernahme, die begrenzte Katalogliste, die Lesetrennung nach Mandant und die gesperrten direkten Schreibpfade. Zentrale veröffentlichte Vorschriften erscheinen automatisch ohne lokale Kopie; Anpinnen ist eine persönliche, mandantenbezogene Markierung.",
+  touches: ["laws", "legal_acts", "law_legal_act_link_events", "law_catalog_pins"],
   features: ["knowledge", "legislation", "permissions"],
   checks: [
     "laws_create übernimmt Titel, Kurzbezeichnung, Zuständigkeit, URL und Beschreibung bereinigt und setzt created_by/updated_by aus der Sitzung",
@@ -31,6 +32,9 @@ export const lawsCatalogScenario: TestScenario = {
     "Die Wiederherstellung wird bei belegter Kurzbezeichnung abgewiesen (23505); nach Freigabe gelingt sie",
     "Direkte INSERT-, UPDATE- und DELETE-Rechte auf laws sind für authenticated entzogen",
     "Die begrenzte Katalogliste liefert nur eigene Einträge, respektiert das Limit und weist fremde Mandanten ab",
+    "Veröffentlichte zentrale Vorschriften erscheinen im Bereich all, central und pinned automatisch, ohne eine laws-Kopie anzulegen; der Bereich tenant bleibt lokal",
+    "Anpinnen ist persönlich und mandantenbezogen; angepinnte Treffer stehen oben und das Lösen entfernt die Markierung",
+    "Ungültige Katalogbereiche werden serverseitig abgewiesen (22023)",
     "Der Gesetzesdialog bietet Baden-Württemberg, Bund, Europäische Union und Sonstige und weist leere Pflichtfelder sowie unsichere URLs vor dem RPC ab",
     "Die zentrale Auswahl durchsucht Titel, Kurzbezeichnung, amtliche Abkürzung und Rechtsgebiet; Treffer werden erst durch einen ausdrücklichen Klick übernommen",
     "Eine bereits anderweitig im Büro verknüpfte öffentliche Vorschrift wird als solche angezeigt und kann nicht erneut ausgewählt werden",
@@ -45,6 +49,10 @@ export const lawsCatalogScenario: TestScenario = {
     "Die tatsächliche Zuordnung, Dublettensperre und das Audit-Protokoll werden mit zwei Mandanten und echten Fremdschlüsseln im separaten PGlite-Datenbanktest scripts/test-laws-catalog.mjs geprüft. Der Server-Selbsttest prüft die Such-RPC und die Dialogregeln; er legt keine öffentlichen Rechtsvorschriften an.",
   ],
   writes: [
+    {
+      table: "law_catalog_pins",
+      columns: ["tenant_id", "user_id", "law_id", "legal_act_id", "created_at"],
+    },
     {
       table: "laws",
       columns: [
@@ -169,6 +177,74 @@ export const lawsCatalogScenario: TestScenario = {
             error: response.error?.code ?? null,
             items: empty,
             totalCount: row?.total_count ?? null,
+          },
+        };
+      },
+    },
+    {
+      id: "catalog-scope-rules",
+      label: "Katalogbereiche und Anpinnen: reine Regeln",
+      kind: "logic",
+      run: async () => {
+        const checks = [
+          normalizeLawCatalogScope("all") === "all",
+          normalizeLawCatalogScope("pinned") === "pinned",
+          normalizeLawCatalogScope("central") === "central",
+          normalizeLawCatalogScope("tenant") === "tenant",
+          normalizeLawCatalogScope(null) === "all",
+          normalizeLawCatalogScope("unbekannt") === "all",
+        ];
+        return {
+          ok: checks.every(Boolean),
+          message: `${checks.filter(Boolean).length}/${checks.length} Regeln der Katalogbereiche bestanden.`,
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "central-catalog-selftest",
+      label: "Zentrale Sichtbarkeit und Anpinnen prüfen",
+      kind: "db",
+      run: async ctx => {
+        const call = (supabase.rpc as unknown as (
+          fn: string,
+          args?: Record<string, unknown>,
+        ) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>).bind(supabase);
+        const response = await call("law_catalog_central_selftest", {
+          p_tenant: ctx.tenantId,
+        });
+        if (response.error) {
+          return {
+            ok: false,
+            message:
+              response.error.message ??
+              response.error.code ??
+              "Der zentrale Katalog-Selbsttest ist nicht ausführbar.",
+          };
+        }
+        const result =
+          response.data &&
+          typeof response.data === "object" &&
+          !Array.isArray(response.data)
+            ? (response.data as {
+                ok?: boolean;
+                skipped?: string;
+                message?: string;
+                mode?: string;
+                checks?: Record<string, boolean>;
+                unverified?: string[];
+              })
+            : null;
+        return {
+          ok: result?.ok === true,
+          skipped: result?.skipped,
+          message:
+            result?.ok === true
+              ? "Zentrale Vorschriften erscheinen ohne lokale Kopie, die Bereiche sind getrennt und die persönliche Markierung wurde zurückgerollt."
+              : (result?.message ?? "Der zentrale Katalog-Selbsttest liefert kein Ergebnis."),
+          details: {
+            checks: result?.checks,
+            unverified: result?.unverified,
           },
         };
       },

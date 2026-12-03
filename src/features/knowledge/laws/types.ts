@@ -2,9 +2,13 @@ import type { Database, Json } from "@/integrations/supabase/types";
 import type { KnowledgeSummary } from "../types";
 
 export type Law = Database["public"]["Tables"]["laws"]["Row"];
+export type LawCatalogKind = "tenant" | "central";
+export type LawCatalogScope = "all" | "pinned" | "central" | "tenant";
 export type LawListItem = Law & {
   knowledge_count: number;
   open_count: number;
+  catalog_kind?: LawCatalogKind;
+  pinned?: boolean;
 };
 export type LegalAct = Database["public"]["Tables"]["legal_acts"]["Row"];
 export type LegalActVersion =

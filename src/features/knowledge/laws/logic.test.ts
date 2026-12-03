@@ -21,6 +21,7 @@ import {
   MAX_LAW_SEARCH_LENGTH,
   nextLawOffset,
   normalizeLawArchiveFilter,
+  normalizeLawCatalogScope,
   normalizeLawKnowledgeStatus,
   normalizeLawProvisionMode,
   normalizeLawQuestionIds,
@@ -55,6 +56,15 @@ describe("law data layer rules", () => {
     expect(normalizeLawArchiveFilter("archived")).toBe("archived");
     expect(normalizeLawArchiveFilter("all")).toBe("all");
     expect(normalizeLawArchiveFilter("deleted")).toBe("active");
+  });
+
+  it("normalizes the catalog scope and falls back to all", () => {
+    expect(normalizeLawCatalogScope()).toBe("all");
+    expect(normalizeLawCatalogScope("all")).toBe("all");
+    expect(normalizeLawCatalogScope("pinned")).toBe("pinned");
+    expect(normalizeLawCatalogScope("central")).toBe("central");
+    expect(normalizeLawCatalogScope("tenant")).toBe("tenant");
+    expect(normalizeLawCatalogScope("unbekannt")).toBe("all");
   });
 
   it("only exposes a next offset while visible rows remain", () => {
