@@ -375,7 +375,6 @@ export const lawsLinksScenario: TestScenario = {
           p_limit: 5,
           p_offset: 0,
           p_provision_mode: "all",
-          p_provision: null,
           p_status: "",
         });
         const filtered = await call("law_knowledge_list", {
@@ -384,7 +383,6 @@ export const lawsLinksScenario: TestScenario = {
           p_limit: 5,
           p_offset: 0,
           p_provision_mode: "none",
-          p_provision: null,
           p_status: "open",
         });
         const row = Array.isArray(response.data) && response.data[0] && typeof response.data[0] === "object"

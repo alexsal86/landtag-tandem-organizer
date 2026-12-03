@@ -133,7 +133,7 @@ export const daySlipLifecycleScenario: TestScenario = {
         const client = await supabase.rpc("save_day_slip", {
           p_day_key: testDay(ctx.runId, 7),
           p_data: { html: "", plainText: "" } as unknown as Json,
-          p_base_revision: null,
+          p_base_revision: 0,
           p_tenant_id: foreignTenant,
         });
         const clientBlocked = client.error?.code === "TENANT_SCOPE_CONFLICT";

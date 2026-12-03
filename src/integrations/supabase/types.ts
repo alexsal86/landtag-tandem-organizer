@@ -11931,6 +11931,7 @@ export type Database = {
       legal_act_versions: {
         Row: {
           act_id: string
+          archived_at: string | null
           change_kind: string
           completeness: string
           content_hash: string
@@ -11966,6 +11967,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           act_id: string
+          archived_at?: string | null
           change_kind?: string
           completeness?: string
           content_hash: string
@@ -12000,6 +12002,7 @@ export type Database = {
         }
         Update: {
           act_id?: string
+          archived_at?: string | null
           change_kind?: string
           completeness?: string
           content_hash?: string
@@ -23144,9 +23147,9 @@ export type Database = {
         | {
             Args: {
               _decision_id: string
-              _description: string
+              _description: string | null
               _participant_ids: string[]
-              _response_deadline: string
+              _response_deadline: string | null
               _title: string
               _visible_to_all: boolean
             }
@@ -23155,9 +23158,9 @@ export type Database = {
         | {
             Args: {
               _decision_id: string
-              _description: string
+              _description: string | null
               _participant_ids: string[]
-              _response_deadline: string
+              _response_deadline: string | null
               _tenant_id: string
               _title: string
               _visible_to_all: boolean
@@ -26016,7 +26019,7 @@ export type Database = {
       respond_to_decision:
         | {
             Args: {
-              _comment?: string
+              _comment?: string | null
               _decision_id: string
               _response_type: string
             }
@@ -26024,7 +26027,7 @@ export type Database = {
           }
         | {
             Args: {
-              _comment: string
+              _comment: string | null
               _decision_id: string
               _response_type: string
               _tenant_id: string
@@ -26098,7 +26101,7 @@ export type Database = {
       }
       save_day_slip: {
         Args: {
-          p_base_revision: number
+          p_base_revision: number | null
           p_data: Json
           p_day_key: string
           p_tenant_id: string
@@ -26625,13 +26628,13 @@ export type Database = {
       }
       withdraw_decision_response:
         | {
-            Args: { _decision_id: string; _participant_id?: string }
+            Args: { _decision_id: string; _participant_id?: string | null }
             Returns: Json
           }
         | {
             Args: {
               _decision_id: string
-              _participant_id: string
+              _participant_id: string | null
               _tenant_id: string
             }
             Returns: Json

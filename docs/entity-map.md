@@ -2,7 +2,7 @@
 
 _Auto-generiert mit `npm run update:feature-catalog` aus den Fremdschlüsseln in `src/integrations/supabase/types.ts`. Nicht von Hand bearbeiten._
 
-394 Tabellen, 566 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
+394 Tabellen, 569 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
 
 ## Zentrale Tabellen
 
@@ -366,7 +366,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `task_decisions` | `meeting_id` |
 | `tasks` | `meeting_id` |
 
-### `knowledge_questions` — 11 eingehende Verweise
+### `knowledge_question_cards` — 11 eingehende Verweise
 
 | Von | Spalte |
 |---|---|
@@ -382,7 +382,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `knowledge_questions` | `tenant_id`, `merged_into` |
 | `law_provision_notes` | `tenant_id`, `question_id` |
 
-### `knowledge_question_cards` — 10 eingehende Verweise
+### `knowledge_question_summaries` — 11 eingehende Verweise
 
 | Von | Spalte |
 |---|---|
@@ -396,8 +396,9 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `knowledge_question_tags` | `tenant_id`, `question_id` |
 | `knowledge_question_topics` | `tenant_id`, `question_id` |
 | `knowledge_questions` | `tenant_id`, `merged_into` |
+| `law_provision_notes` | `tenant_id`, `question_id` |
 
-### `knowledge_question_summaries` — 10 eingehende Verweise
+### `knowledge_questions` — 11 eingehende Verweise
 
 | Von | Spalte |
 |---|---|
@@ -411,6 +412,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `knowledge_question_tags` | `tenant_id`, `question_id` |
 | `knowledge_question_topics` | `tenant_id`, `question_id` |
 | `knowledge_questions` | `tenant_id`, `merged_into` |
+| `law_provision_notes` | `tenant_id`, `question_id` |
 
 ### `case_items` — 9 eingehende Verweise
 
@@ -478,6 +480,18 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `election_history_mandates` | `period_id` |
 | `election_history_state_lists` | `period_id` |
 
+### `legal_acts` — 7 eingehende Verweise
+
+| Von | Spalte |
+|---|---|
+| `knowledge_law_links` | `legal_act_id` |
+| `law_catalog_pins` | `legal_act_id` |
+| `law_proceedings` | `legal_act_id` |
+| `law_provision_notes` | `act_id` |
+| `legal_act_versions` | `act_id` |
+| `legal_import_runs` | `act_id` |
+| `legal_provisions` | `act_id` |
+
 ### `appointment_polls` — 6 eingehende Verweise
 
 | Von | Spalte |
@@ -499,17 +513,6 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `election_district_notes` | `district_id` |
 | `election_representatives` | `district_id` |
 | `regions` | `election_district_id` |
-
-### `legal_acts` — 6 eingehende Verweise
-
-| Von | Spalte |
-|---|---|
-| `knowledge_law_links` | `legal_act_id` |
-| `law_catalog_pins` | `legal_act_id` |
-| `law_provision_notes` | `act_id` |
-| `legal_act_versions` | `act_id` |
-| `legal_import_runs` | `act_id` |
-| `legal_provisions` | `act_id` |
 
 ### `election_history_factions` — 5 eingehende Verweise
 
@@ -1043,8 +1046,11 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `law_catalog_pins` | `legal_act_id` | `legal_acts` |
 | `law_catalog_pins` | `tenant_id` | `tenants` |
 | `law_proceeding_events` | `tenant_id` | `tenants` |
+| `law_proceedings` | `legal_act_id` | `legal_acts` |
 | `law_proceedings` | `legislature`, `vorgangs_id` | `parlis_proceedings` |
 | `law_proceedings` | `tenant_id` | `tenants` |
+| `law_provision_notes` | `tenant_id`, `question_id` | `knowledge_question_cards` |
+| `law_provision_notes` | `tenant_id`, `question_id` | `knowledge_question_summaries` |
 | `law_provision_notes` | `tenant_id`, `question_id` | `knowledge_questions` |
 | `law_provision_notes` | `act_id`, `version_id` | `legal_act_versions` |
 | `law_provision_notes` | `act_id` | `legal_acts` |

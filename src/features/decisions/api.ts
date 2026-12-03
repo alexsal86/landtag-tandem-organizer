@@ -81,8 +81,8 @@ export async function loadDecisionPage(
   const { data, error } = await supabase.rpc("get_decision_page", {
     p_tenant_id: scopedTenantId,
     p_bucket: bucket,
-    p_search: search.trim() || null,
-    p_cursor: cursor,
+    p_search: search.trim() || undefined,
+    p_cursor: cursor ?? undefined,
     p_limit: limit,
   });
 

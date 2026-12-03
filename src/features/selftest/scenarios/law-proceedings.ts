@@ -359,9 +359,9 @@ export const lawProceedingsScenario: TestScenario = {
           p_tenant: string;
           p_law: string;
           p_kind?: string;
-          p_from?: string | null;
-          p_to?: string | null;
-          p_provision?: string | null;
+          p_from?: string;
+          p_to?: string;
+          p_provision?: string;
           p_limit?: number;
           p_offset?: number;
         }) =>
@@ -373,9 +373,6 @@ export const lawProceedingsScenario: TestScenario = {
           p_tenant: ctx.tenantId,
           p_law: lawId,
           p_kind: "all",
-          p_from: null,
-          p_to: null,
-          p_provision: null,
           p_limit: 2,
           p_offset: 0,
         });
@@ -396,9 +393,6 @@ export const lawProceedingsScenario: TestScenario = {
           p_tenant: ctx.tenantId,
           p_law: lawId,
           p_kind: "knowledge",
-          p_from: null,
-          p_to: null,
-          p_provision: null,
           p_limit: 50,
           p_offset: 0,
         });
