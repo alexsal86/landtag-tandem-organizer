@@ -182,6 +182,8 @@ export const importStatusLabel = (value: string): string => {
       return "Konflikt";
     case "failed":
       return "Fehlgeschlagen";
+    case "superseded":
+      return "Durch Purge ersetzt";
     default:
       return value || "Unbekannt";
   }

@@ -21,11 +21,104 @@ const mocks = vi.hoisted(() => {
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: mocks.supabase }));
 
-import { getAdminSources } from "../api";
+import { archiveAdminAct, getAdminActUsage, getAdminSources, purgeAdminAct, restoreAdminAct, unpublishAdminVersion } from "../api";
 
 describe("legal-admin api", () => {
   it("ruft supabase.rpc gebunden auf und verliert this.rest nicht", async () => {
     await expect(getAdminSources()).resolves.toEqual([]);
     expect(mocks.inner).toHaveBeenCalledWith("legal_corpus_admin_sources", {});
+  });
+
+  it("archiviert und stellt eine Akte revisionsgebunden wieder her", async () => {
+    mocks.inner.mockResolvedValueOnce({
+      data: {
+        id: "11111111-1111-4111-8111-111111111111",
+        archived_at: "2026-12-03T10:00:00Z",
+        archived_by: "33333333-3333-4333-8333-333333333333",
+        archive_reason: "Außer Kraft",
+        revision: 4,
+      },
+      error: null,
+    });
+
+    await expect(
+      archiveAdminAct("11111111-1111-4111-8111-111111111111", 3, "Außer Kraft"),
+    ).resolves.toMatchObject({
+      archive_reason: "Außer Kraft",
+      revision: 4,
+    });
+    expect(mocks.inner).toHaveBeenCalledWith("legal_corpus_admin_act_archive", {
+      p_act: "11111111-1111-4111-8111-111111111111",
+      p_revision: 3,
+      p_reason: "Außer Kraft",
+    });
+
+    mocks.inner.mockResolvedValueOnce({
+      data: {
+        id: "11111111-1111-4111-8111-111111111111",
+        archived_at: null,
+        archived_by: null,
+        archive_reason: null,
+        revision: 5,
+      },
+      error: null,
+    });
+    await expect(
+      restoreAdminAct("11111111-1111-4111-8111-111111111111", 4),
+    ).resolves.toMatchObject({ archived_at: null, revision: 5 });
+    expect(mocks.inner).toHaveBeenCalledWith("legal_corpus_admin_act_restore", {
+      p_act: "11111111-1111-4111-8111-111111111111",
+      p_revision: 4,
+    });
+  });
+
+  it("endgültiges Löschen ist eine eigene, bestätigungsgebundene Purge-RPC", async () => {
+    mocks.inner.mockResolvedValueOnce({
+      data: {
+        id: "11111111-1111-4111-8111-111111111111",
+        canonical_key: "land/test",
+        title: "Testgesetz",
+        versions: 1,
+        provisions: 1,
+        provision_versions: 1,
+        links_released: 1,
+        events_archived: 1,
+        questions: 1,
+        comments: 1,
+      },
+      error: null,
+    });
+
+    await expect(
+      purgeAdminAct("11111111-1111-4111-8111-111111111111", 5, true),
+    ).resolves.toMatchObject({ events_archived: 1, links_released: 1 });
+    expect(mocks.inner).toHaveBeenCalledWith("legal_corpus_admin_act_purge", {
+      p_act: "11111111-1111-4111-8111-111111111111",
+      p_revision: 5,
+      p_acknowledge_usage: true,
+    });
+  });
+
+  it("liest die Warnzähler und depubliziert revisionsgebunden", async () => {
+    mocks.inner.mockResolvedValueOnce({
+      data: { linked_laws: 1, links: 2, questions: 1, comments: 1 },
+      error: null,
+    });
+    await expect(getAdminActUsage("11111111-1111-4111-8111-111111111111")).resolves.toEqual({
+      linked_laws: 1,
+      links: 2,
+      questions: 1,
+      comments: 1,
+    });
+    expect(mocks.inner).toHaveBeenCalledWith("legal_corpus_admin_act_usage", {
+      p_act: "11111111-1111-4111-8111-111111111111",
+    });
+
+    mocks.inner.mockResolvedValueOnce({ data: { is_published: false }, error: null });
+    await unpublishAdminVersion("22222222-2222-4222-8222-222222222222", 4);
+    expect(mocks.inner).toHaveBeenCalledWith("legal_corpus_admin_version_unpublish", {
+      p_version: "22222222-2222-4222-8222-222222222222",
+      p_revision: 4,
+    });
   });
 });

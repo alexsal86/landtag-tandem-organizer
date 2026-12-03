@@ -7,10 +7,15 @@ import {
   getAdminOverview,
   getAdminSources,
   getAdminVersion,
+  getAdminActUsage,
+  archiveAdminAct,
+  restoreAdminAct,
+  purgeAdminAct,
   updateAdminAct,
   editAdminVersion,
   createAdminCorrection,
   publishAdminVersion,
+  unpublishAdminVersion,
   verifyAdminVersion,
 } from "./api";
 import type {
@@ -27,6 +32,7 @@ export const legalAdminKeys = {
   overview: [KEY, "overview"] as const,
   acts: (query: string, offset: number, limit: number) => [KEY, "acts", query, offset, limit] as const,
   act: (actId: string) => [KEY, "act", actId] as const,
+  actUsage: (actId: string) => [KEY, "act-usage", actId] as const,
   version: (versionId: string) => [KEY, "version", versionId] as const,
   imports: (filters: AdminImportFilters, offset: number, limit: number) =>
     [KEY, "imports", filters.from, filters.to, filters.source, filters.act, filters.status, offset, limit] as const,
@@ -79,6 +85,15 @@ export function useAdminAct(actId: string | null) {
   });
 }
 
+export function useAdminActUsage(actId: string | null) {
+  return useQuery({
+    queryKey: legalAdminKeys.actUsage(actId ?? ""),
+    queryFn: () => getAdminActUsage(actId as string),
+    enabled: Boolean(actId),
+    staleTime: 15_000,
+  });
+}
+
 export function useAdminVersion(versionId: string | null) {
   return useQuery({
     queryKey: legalAdminKeys.version(versionId ?? ""),
@@ -126,6 +141,42 @@ export function useVerifyAdminVersion() {
   });
 }
 
+export function useArchiveAdminAct() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { actId: string; revision: number; reason: string }) =>
+      archiveAdminAct(input.actId, input.revision, input.reason),
+    onSuccess: async () => {
+      await invalidateLegalAdmin(queryClient);
+      await invalidateLawCatalog(queryClient);
+    },
+  });
+}
+
+export function useRestoreAdminAct() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { actId: string; revision: number }) =>
+      restoreAdminAct(input.actId, input.revision),
+    onSuccess: async () => {
+      await invalidateLegalAdmin(queryClient);
+      await invalidateLawCatalog(queryClient);
+    },
+  });
+}
+
+export function usePurgeAdminAct() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { actId: string; revision: number; acknowledgeUsage: boolean }) =>
+      purgeAdminAct(input.actId, input.revision, input.acknowledgeUsage),
+    onSuccess: async () => {
+      await invalidateLegalAdmin(queryClient);
+      await invalidateLawCatalog(queryClient);
+    },
+  });
+}
+
 export function useUpdateAdminAct() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -158,5 +209,17 @@ export function usePublishAdminVersion() {
   return useMutation({
     mutationFn: (versionId: string) => publishAdminVersion(versionId),
     onSuccess: async () => invalidateLegalAdmin(queryClient),
+  });
+}
+
+export function useUnpublishAdminVersion() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { versionId: string; revision: number }) =>
+      unpublishAdminVersion(input.versionId, input.revision),
+    onSuccess: async () => {
+      await invalidateLegalAdmin(queryClient);
+      await invalidateLawCatalog(queryClient);
+    },
   });
 }

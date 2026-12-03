@@ -39,6 +39,9 @@ export interface TestStep {
   critical?: boolean;
   /** "logic" = prüft reine Regeln ohne Datenbank; Standard "db". */
   kind?: "db" | "logic" | "workflow";
+  /** Server-Prüfpunkte, die dieser Schritt erwartet (Schlüssel aus `checks`).
+   * Kommt später einer hinzu, gilt der letzte grüne Lauf als veraltet. */
+  expects?: string[];
   run: (ctx: TestContext) => Promise<StepResult>;
 }
 
@@ -87,4 +90,7 @@ export interface ScenarioRunState {
   cleanup: { status: StepStatus; message?: string; remaining?: CreatedRecord[]; storageRemaining?: StorageObject[] };
   /** Im Demo-Modus gefüllt: Deep-Links zu den erzeugten Datensätzen. */
   links?: Array<{ label: string; href: string }>;
+  /** Testumfang beim Start des Laufs, damit spätere Ergänzungen auffallen. */
+  definitionFingerprint?: string;
+  definitionComponents?: string[];
 }

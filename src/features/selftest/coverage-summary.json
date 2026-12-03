@@ -2,8 +2,8 @@
   "schemaVersion": 2,
   "source": "src/integrations/supabase/types.ts",
   "counts": {
-    "total": 394,
-    "scenario": 138,
+    "total": 395,
+    "scenario": 139,
     "deferred": 114,
     "excluded": 142,
     "missing": 0,
@@ -1840,7 +1840,8 @@
         "legal_import_runs",
         "legal_import_findings",
         "legal_sources",
-        "legal_source_documents"
+        "legal_source_documents",
+        "law_legal_act_link_event_archive"
       ],
       "features": [
         "knowledge",
@@ -4706,6 +4707,14 @@
       "status": "scenario",
       "scenarios": [
         "laws-catalog"
+      ],
+      "exception": null
+    },
+    {
+      "table": "law_legal_act_link_event_archive",
+      "status": "scenario",
+      "scenarios": [
+        "legal-corpus"
       ],
       "exception": null
     },

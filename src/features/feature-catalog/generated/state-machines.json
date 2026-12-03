@@ -5,7 +5,7 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/legacy/migrations",
-    "migrationCount": 1217,
+    "migrationCount": 1222,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
@@ -3896,6 +3896,10 @@
             "default:supabase/migrations/20261202810000_legal_corpus.sql",
             "insert:supabase/migrations/20261202820000_legal_corpus_selftest.sql",
             "insert:supabase/migrations/20261202910000_legal_editing.sql",
+            "insert:supabase/migrations/20261202940000_legal_act_delete.sql",
+            "insert:supabase/migrations/20261202950000_legal_act_unpublish.sql",
+            "insert:supabase/migrations/20261202960000_legal_act_archive.sql",
+            "insert:supabase/migrations/20261202970000_legal_act_purge.sql",
             "param:supabase/migrations/20261202910000_legal_editing.sql"
           ]
         },
@@ -3957,7 +3961,11 @@
           "sources": [
             "supabase/migrations/20261202810000_legal_corpus.sql",
             "supabase/migrations/20261202820000_legal_corpus_selftest.sql",
-            "supabase/migrations/20261202910000_legal_editing.sql"
+            "supabase/migrations/20261202910000_legal_editing.sql",
+            "supabase/migrations/20261202940000_legal_act_delete.sql",
+            "supabase/migrations/20261202950000_legal_act_unpublish.sql",
+            "supabase/migrations/20261202960000_legal_act_archive.sql",
+            "supabase/migrations/20261202970000_legal_act_purge.sql"
           ],
           "guards": []
         },
@@ -4058,6 +4066,10 @@
           "sources": [
             "default:supabase/migrations/20261202810000_legal_corpus.sql",
             "insert:supabase/migrations/20261202910000_legal_editing.sql",
+            "insert:supabase/migrations/20261202940000_legal_act_delete.sql",
+            "insert:supabase/migrations/20261202950000_legal_act_unpublish.sql",
+            "insert:supabase/migrations/20261202960000_legal_act_archive.sql",
+            "insert:supabase/migrations/20261202970000_legal_act_purge.sql",
             "write:supabase/migrations/20261202910000_legal_editing.sql",
             "param:supabase/migrations/20261202880000_legal_admin.sql"
           ]
@@ -4102,7 +4114,11 @@
           "param": null,
           "sources": [
             "supabase/migrations/20261202810000_legal_corpus.sql",
-            "supabase/migrations/20261202910000_legal_editing.sql"
+            "supabase/migrations/20261202910000_legal_editing.sql",
+            "supabase/migrations/20261202940000_legal_act_delete.sql",
+            "supabase/migrations/20261202950000_legal_act_unpublish.sql",
+            "supabase/migrations/20261202960000_legal_act_archive.sql",
+            "supabase/migrations/20261202970000_legal_act_purge.sql"
           ],
           "guards": []
         },
@@ -4194,21 +4210,45 @@
       "enumType": null,
       "states": [
         {
+          "value": "applied",
+          "sources": [
+            "check:supabase/migrations/20261202980000_legal_import_after_purge.sql",
+            "write:supabase/migrations/20261202980000_legal_import_after_purge.sql"
+          ]
+        },
+        {
           "value": "applying",
           "sources": [
+            "check:supabase/migrations/20261202980000_legal_import_after_purge.sql",
             "insert:supabase/migrations/20261202830000_legal_import.sql"
           ]
         },
         {
           "value": "conflict",
           "sources": [
+            "check:supabase/migrations/20261202980000_legal_import_after_purge.sql",
             "insert:supabase/migrations/20261202830000_legal_import.sql"
           ]
         },
         {
           "value": "failed",
           "sources": [
+            "check:supabase/migrations/20261202980000_legal_import_after_purge.sql",
             "insert:supabase/migrations/20261202830000_legal_import.sql"
+          ]
+        },
+        {
+          "value": "superseded",
+          "sources": [
+            "check:supabase/migrations/20261202980000_legal_import_after_purge.sql",
+            "write:supabase/migrations/20261202980000_legal_import_after_purge.sql"
+          ]
+        },
+        {
+          "value": "unchanged",
+          "sources": [
+            "check:supabase/migrations/20261202980000_legal_import_after_purge.sql",
+            "write:supabase/migrations/20261202980000_legal_import_after_purge.sql"
           ]
         }
       ],
@@ -4218,6 +4258,19 @@
         "failed"
       ],
       "transitions": [
+        {
+          "from": [
+            "applied",
+            "unchanged"
+          ],
+          "to": "superseded",
+          "kind": "write",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261202980000_legal_import_after_purge.sql"
+          ],
+          "guards": []
+        },
         {
           "from": null,
           "to": "applying",
@@ -4252,17 +4305,26 @@
       "guards": [],
       "reconciliation": null,
       "limitations": [
-        "Keine Enum- oder CHECK-Beschränkung belegt; die Zustandswerte stammen nur aus Schreibvorgängen und Triggern.",
         "Kein Trigger im Migrationsbestand gefunden; Übergänge sind nicht durch Trigger abgesichert."
       ],
       "findings": [
+        {
+          "kind": "unerreichbar",
+          "severity": "warn",
+          "states": [
+            "applied",
+            "unchanged"
+          ],
+          "message": "Zustände ohne belegten Eingang: weder Startzustand noch Ziel eines Übergangs."
+        },
         {
           "kind": "sackgasse",
           "severity": "info",
           "states": [
             "applying",
             "conflict",
-            "failed"
+            "failed",
+            "superseded"
           ],
           "message": "Zustände mit Eingang, aber ohne belegten ausgehenden Übergang (möglicher Endzustand)."
         }
@@ -4285,7 +4347,11 @@
           "sources": [
             "default:supabase/migrations/20261202810000_legal_corpus.sql",
             "insert:supabase/migrations/20261202820000_legal_corpus_selftest.sql",
-            "insert:supabase/migrations/20261202910000_legal_editing.sql"
+            "insert:supabase/migrations/20261202910000_legal_editing.sql",
+            "insert:supabase/migrations/20261202940000_legal_act_delete.sql",
+            "insert:supabase/migrations/20261202950000_legal_act_unpublish.sql",
+            "insert:supabase/migrations/20261202960000_legal_act_archive.sql",
+            "insert:supabase/migrations/20261202970000_legal_act_purge.sql"
           ]
         },
         {
@@ -4319,7 +4385,11 @@
           "sources": [
             "supabase/migrations/20261202810000_legal_corpus.sql",
             "supabase/migrations/20261202820000_legal_corpus_selftest.sql",
-            "supabase/migrations/20261202910000_legal_editing.sql"
+            "supabase/migrations/20261202910000_legal_editing.sql",
+            "supabase/migrations/20261202940000_legal_act_delete.sql",
+            "supabase/migrations/20261202950000_legal_act_unpublish.sql",
+            "supabase/migrations/20261202960000_legal_act_archive.sql",
+            "supabase/migrations/20261202970000_legal_act_purge.sql"
           ],
           "guards": []
         },
@@ -4364,6 +4434,10 @@
           "sources": [
             "default:supabase/migrations/20261202810000_legal_corpus.sql",
             "insert:supabase/migrations/20261202910000_legal_editing.sql",
+            "insert:supabase/migrations/20261202940000_legal_act_delete.sql",
+            "insert:supabase/migrations/20261202950000_legal_act_unpublish.sql",
+            "insert:supabase/migrations/20261202960000_legal_act_archive.sql",
+            "insert:supabase/migrations/20261202970000_legal_act_purge.sql",
             "write:supabase/migrations/20261202910000_legal_editing.sql"
           ]
         },
@@ -4386,7 +4460,11 @@
           "param": null,
           "sources": [
             "supabase/migrations/20261202810000_legal_corpus.sql",
-            "supabase/migrations/20261202910000_legal_editing.sql"
+            "supabase/migrations/20261202910000_legal_editing.sql",
+            "supabase/migrations/20261202940000_legal_act_delete.sql",
+            "supabase/migrations/20261202950000_legal_act_unpublish.sql",
+            "supabase/migrations/20261202960000_legal_act_archive.sql",
+            "supabase/migrations/20261202970000_legal_act_purge.sql"
           ],
           "guards": []
         },

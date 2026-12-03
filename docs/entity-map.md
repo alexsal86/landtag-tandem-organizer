@@ -2,13 +2,13 @@
 
 _Auto-generiert mit `npm run update:feature-catalog` aus den Fremdschlüsseln in `src/integrations/supabase/types.ts`. Nicht von Hand bearbeiten._
 
-394 Tabellen, 567 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
+395 Tabellen, 568 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
 
 ## Zentrale Tabellen
 
 Tabellen mit mindestens drei eingehenden Verweisen.
 
-### `tenants` — 164 eingehende Verweise
+### `tenants` — 165 eingehende Verweise
 
 | Von | Spalte |
 |---|---|
@@ -92,6 +92,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `knowledge_questions` | `tenant_id` |
 | `knowledge_tags` | `tenant_id` |
 | `law_catalog_pins` | `tenant_id` |
+| `law_legal_act_link_event_archive` | `tenant_id` |
 | `law_legal_act_link_events` | `tenant_id` |
 | `law_proceeding_events` | `tenant_id` |
 | `law_proceedings` | `tenant_id` |
@@ -1040,6 +1041,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `law_catalog_pins` | `tenant_id`, `law_id` | `laws` |
 | `law_catalog_pins` | `legal_act_id` | `legal_acts` |
 | `law_catalog_pins` | `tenant_id` | `tenants` |
+| `law_legal_act_link_event_archive` | `tenant_id` | `tenants` |
 | `law_legal_act_link_events` | `law_id` | `laws` |
 | `law_legal_act_link_events` | `legal_act_id` | `legal_acts` |
 | `law_legal_act_link_events` | `previous_legal_act_id` | `legal_acts` |

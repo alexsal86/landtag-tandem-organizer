@@ -44,6 +44,11 @@ Die Frontend-Prüfung ist damit nur eine Bedienhilfe, keine Sicherheitsgrenze.
 | `legal_corpus_admin_imports(...)` | filterbare, paginierte Importhistorie | Superadmin |
 | `legal_corpus_admin_sources()` | Datenquellenübersicht aus `legal_sources` | Superadmin |
 | `legal_corpus_admin_verify(p_version,p_status,p_note)` | fachliche Prüfung einer unveröffentlichten Fassung | Superadmin |
+| `legal_corpus_admin_act_archive(p_act,p_revision,p_reason)` | Archiviert eine Akte mit Begründung; blendet sie aus Katalog und Verknüpfungssuche aus, ohne Inhalte zu entfernen | Superadmin |
+| `legal_corpus_admin_act_restore(p_act,p_revision)` | Stellt eine archivierte Akte wieder her | Superadmin |
+| `legal_corpus_admin_act_purge(p_act,p_revision,p_acknowledge_usage)` | endgültiges Löschen ausschließlich für archivierte oder nie veröffentlichte Akten; bestehende Fragen, Anmerkungen und Verknüpfungen müssen bestätigt werden | Superadmin |
+| `legal_corpus_admin_act_usage(p_act)` | Zähler für verknüpfte Akten, Fragen und Anmerkungen einer Rechtsvorschrift | Superadmin |
+| `legal_corpus_admin_version_unpublish(p_version,p_revision)` | Depublizieren einer veröffentlichten Fassung ohne Inhaltsänderung | Superadmin |
 | `legal_corpus_import(...)` | vorhandene transaktionale Import-RPC | Superadmin |
 | `legal_act_version_publish(p_version)` | vorhandene Veröffentlichungs-RPC | Superadmin |
 
@@ -99,9 +104,32 @@ Zuständigkeit bleiben unveränderlich. Unveröffentlichte Fassungen und ihre
 Normtexte sind über `legal_corpus_admin_version_edit` bearbeitbar. Jede
 Änderung setzt die fachliche Prüfung zurück. Veröffentlichte Fassungen sind
 durch Trigger unveränderlich; für sie legt `legal_corpus_admin_correction_create`
-eine neue, unveröffentlichte Korrekturfassung mit Begründung an. Die
-Ausgangsfassung bleibt dabei unverändert und die Korrektur muss erneut geprüft
-und veröffentlicht werden.
+eine neue, unveröffentlichte Korrekturfassung mit Begründung an. Die Ausgangsfassung bleibt dabei unverändert und die Korrektur muss erneut geprüft
+und veröffentlicht werden. Veröffentlichte Fassungen können über
+`legal_corpus_admin_version_unpublish` wieder depubliziert werden; der Wortlaut
+bleibt unverändert, die Fassung wird erneut bearbeitbar und verschwindet aus dem
+öffentlichen Katalog. Eine Akte lässt sich in der Detailansicht auch dann
+archivieren, wenn Fassungen veröffentlicht sind. Dafür ist eine Begründung mit
+3–500 Zeichen erforderlich. `legal_corpus_admin_act_archive` setzt
+`archived_at`, `archived_by` und `archive_reason`; Katalog und Verknüpfungssuche
+blenden die Akte aus, bestehende lokale Verknüpfungen bleiben jedoch lesbar.
+Fassungen, Normidentitäten, Normfassungen, Fragen, Anmerkungen und das
+append-only-Verknüpfungsprotokoll werden nicht verändert. Während der
+Archivierung sind neue oder geänderte Fassungen gesperrt;
+`legal_corpus_admin_act_restore` hebt die Sperre und die Ausblendung wieder auf.
+Beide Vorgänge sind an die Aktenrevision gebunden. Endgültiges Löschen ist ein
+davon getrennter Purge: `legal_corpus_admin_act_purge` ist nur für archivierte
+oder nie veröffentlichte Akten zulässig. Eine veröffentlichte, nicht archivierte
+Akte muss zuerst archiviert werden. Ein dauerhafter `ever_published`-Marker
+verhindert, dass eine nur depublizierte Akte als "nie veröffentlicht" gilt. Bestehen verknüpfte Mandantenakten, Fragen
+oder Anmerkungen, liefert `legal_corpus_admin_act_usage` die Zähler und die
+Oberfläche verlangt eine zusätzliche Bestätigung. Der Purge entkoppelt lokale
+Gesetze, löst strukturierte Normbezüge, übernimmt die zugehörigen Zeilen des
+append-only-Verknüpfungsprotokolls vollständig in
+`law_legal_act_link_event_archive` und entfernt erst danach Akte, Fassungen und
+Normen. Fragen, Anmerkungen und lokale Akten bleiben erhalten. Die
+gespeicherte Ereignis-Historie bleibt für die aktive Büromitgliedschaft lesbar;
+neue Purge-Einträge werden weiterhin geschrieben.
 
 ### Import-Assistent
 
@@ -131,7 +159,10 @@ nicht auf einem geratenen Titel beruht.
 über einen Dialog abgesichert. `applyLegalImport` prüft Prüfsumme und
 Bestätigungen und ruft `legal_corpus_import` mit `dry_run=false` auf. Als
 Idempotenzschlüssel dient die Dokumentprüfsumme: Eine identische Wiederholung
-wird erkannt und legt keine Duplikate an. Die Fassung bleibt unveröffentlicht.
+wird erkannt und legt keine Duplikate an. Wurde die zugehörige Akte dagegen
+endgültig gelöscht, wird der frühere Importlauf als `superseded` markiert; der
+identische Quellstand kann anschließend erneut importiert werden, ohne dass der
+alte Lauf den neuen Import blockiert. Die Fassung bleibt unveröffentlicht.
 Für eine technische Korrektur einer noch unveröffentlichten Importfassung sind
 Art und Begründung anzugeben; veröffentlichte Fassungen lehnt die Datenbank ab.
 Nachträgliche Wortlautkorrekturen an einer veröffentlichten Fassung laufen über
@@ -153,7 +184,9 @@ Die Historie liest `legal_import_runs` und `legal_import_findings` über die
 bestehenden RPCs. Filter: Zeitraum, Quelle, Rechtsvorschrift (kanonischer
 Schlüssel) und Status. Jeder Lauf zeigt Datum, verantwortliche Person (sofern
 ein Profil vorhanden ist), Quelle, Akte, Fassung, Status, Zählwerte, Warnungen,
-Konflikte, Fehler und die Prüfsumme. Die Detailansicht listet alle Findungen.
+Konflikte, Fehler und die Prüfsumme. Ein durch einen Purge ersetzter Lauf
+erscheint als `superseded` und bleibt als Historie erhalten. Die Detailansicht
+listet alle Findungen.
 Die Tabellen sind append-only; die Oberfläche bietet keine Änderung oder
 Löschung an.
 
@@ -181,7 +214,17 @@ ersetzen. Gesperrte oder ungeklärte Quellen werden nicht automatisch abgerufen.
   Adapter prüfen Struktur, Größe und Format; XML ohne DTD/externe Entitäten.
 - Kein `dangerouslySetInnerHTML`; Gesetzeswortlaut wird als Text gerendert.
 - Veröffentlichte Fassungen und ihre Normfassungen sind durch Trigger gegen
-  Änderung und Löschung geschützt. Auch die Prüf-RPC lehnt sie ab.
+  Änderung und Löschung geschützt. Auch die Prüf- und Fassungs-RPC lehnen sie ab.
+- Das Archivieren einer Akte ist auch mit veröffentlichten Fassungen möglich,
+  verlangt eine Begründung und lässt alle Fassungen, Normen, Verknüpfungen,
+  Fragen, Anmerkungen und Protokolle unverändert. Während der Archivierung
+  blockiert ein Trigger neue oder geänderte Fassungen; die Akte selbst bleibt
+  lesbar und kann wiederhergestellt werden.
+- Endgültiges Löschen ist ein separater Purge und nur für archivierte oder nie
+  veröffentlichte Akten zulässig; die Archivierung löst ihn nicht aus. Er ist
+  revisionsgebunden, verlangt bei bestehenden Fragen, Anmerkungen oder
+  Verknüpfungen eine zusätzliche Bestätigung und archiviert die
+  Verknüpfungsereignisse vor dem Entfernen.
 - Die administrative Fassungsvorschau ist nur über die Superadmin-RPC
   erreichbar; der öffentliche Reader zeigt weiterhin nur veröffentlichte
   Fassungen.
@@ -201,10 +244,14 @@ Automatisiert geprüft:
 - `scripts/test-legal-admin.mjs` in PGlite: Kennzahlen, Suche inkl.
   Platzhalter-Escaping und Klemmung, Akte, Vorschau, Identitätsabgleich,
   Importhistorie und Filter, Datenquellen, Prüfung mit Prüfer/Zeitpunkt,
-  getrennte Veröffentlichung, Schutz veröffentlichter Fassungen,
-  Dry Run ohne Schreibzugriff, idempotente Wiederholung, Konflikt ohne
-  Überschreiben, ungültiges Dokument ohne Teildatensatz sowie Zugriffsschutz
-  für reguläre Nutzer und `anon`,
+  getrennte Veröffentlichung, Schutz veröffentlichter Fassungen, Archivieren und
+  Wiederherstellen auch veröffentlichter Akten mit erhaltenen Fassungen, Normen,
+  Verknüpfungen, Fragen und Protokollen, Ausblenden aus Katalog und Suche,
+  separater Purge nur für archivierte oder nie veröffentlichte Akten mit
+  Bestätigung und Ereignis-Archivierung, Schutz veröffentlichter nicht
+  archivierter Akten, Dry Run ohne Schreibzugriff, idempotente Wiederholung,
+  Konflikt ohne Überschreiben, ungültiges Dokument ohne Teildatensatz sowie
+  Zugriffsschutz für reguläre Nutzer und `anon`,
 - Selftest-Schritt `admin-access` im Szenario `legal-corpus` (Rolle,
   Dateiprüfung, synthetische Kennzeichnung, Bestätigungspflicht).
 

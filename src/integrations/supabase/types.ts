@@ -11572,6 +11572,60 @@ export type Database = {
           },
         ]
       }
+      law_legal_act_link_event_archive: {
+        Row: {
+          action: string
+          archive_reason: string
+          archived_at: string
+          archived_by: string | null
+          changed_at: string
+          changed_by: string | null
+          event_id: string
+          id: string
+          law_id: string
+          legal_act_id: string | null
+          previous_legal_act_id: string | null
+          tenant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          archive_reason: string
+          archived_at?: string
+          archived_by?: string | null
+          changed_at: string
+          changed_by?: string | null
+          event_id: string
+          id?: string
+          law_id: string
+          legal_act_id?: string | null
+          previous_legal_act_id?: string | null
+          tenant_id: string
+        }
+        Update: {
+          action?: string
+          archive_reason?: string
+          archived_at?: string
+          archived_by?: string | null
+          changed_at?: string
+          changed_by?: string | null
+          event_id?: string
+          id?: string
+          law_id?: string
+          legal_act_id?: string | null
+          previous_legal_act_id?: string | null
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "law_legal_act_link_event_archive_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       law_legal_act_link_events: {
         Row: {
           action: string
@@ -12066,6 +12120,10 @@ export type Database = {
           title: string
           updated_at: string
           updated_by: string | null
+          archived_at: string | null
+          archived_by: string | null
+          archive_reason: string | null
+          ever_published: boolean
         }
         ComputedFields: never
         Insert: {
@@ -12087,6 +12145,10 @@ export type Database = {
           title: string
           updated_at?: string
           updated_by?: string | null
+          archived_at?: string | null
+          archived_by?: string | null
+          archive_reason?: string | null
+          ever_published?: boolean
         }
         Update: {
           act_type?: string | null
@@ -12107,6 +12169,10 @@ export type Database = {
           title?: string
           updated_at?: string
           updated_by?: string | null
+          archived_at?: string | null
+          archived_by?: string | null
+          archive_reason?: string | null
+          ever_published?: boolean
         }
         Relationships: []
       }
@@ -25057,6 +25123,26 @@ export type Database = {
       }
       legal_act_version_read: { Args: { p_version: string }; Returns: Json }
       legal_corpus_admin_act: { Args: { p_act: string }; Returns: Json }
+      legal_corpus_admin_act_archive: {
+        Args: { p_act: string; p_reason: string; p_revision: number }
+        Returns: Json
+      }
+      legal_corpus_admin_act_restore: {
+        Args: { p_act: string; p_revision: number }
+        Returns: Json
+      }
+      legal_corpus_admin_act_purge: {
+        Args: { p_acknowledge_usage?: boolean; p_act: string; p_revision: number }
+        Returns: Json
+      }
+      legal_corpus_admin_act_usage: {
+        Args: { p_act: string }
+        Returns: Json
+      }
+      legal_corpus_admin_version_unpublish: {
+        Args: { p_revision: number; p_version: string }
+        Returns: Json
+      }
       legal_corpus_admin_act_update: {
         Args: {
           p_act: string
@@ -25128,6 +25214,18 @@ export type Database = {
       legal_corpus_can_write: {
         Args: Record<PropertyKey, never>
         Returns: boolean
+      }
+      legal_corpus_archive_selftest: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      legal_corpus_purge_selftest: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      legal_corpus_import_after_purge_selftest: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
       }
       legal_corpus_edit_selftest: {
         Args: Record<PropertyKey, never>

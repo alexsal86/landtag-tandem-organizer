@@ -3,6 +3,7 @@ import { CLEANABLE_STORAGE_BUCKETS, documentBucket } from "@/features/documents/
 import type { CreatedRecord, ScenarioRunState, StorageObject, TestContext, TestScenario } from "./types";
 import { recoverArtifacts } from "./artifacts";
 import { selftestDatabase } from "./database";
+import { definitionComponents, definitionFingerprint } from "./definition";
 import { describeError, errorFacts, stepFailure } from "./verify";
 
 export const SELFTEST_PREFIX = "[SELFTEST]";
@@ -166,6 +167,10 @@ export async function runScenario(scenario: TestScenario, options: RunOptions): 
     mode: options.keepData ? "demo" : "test", status: "running", startedAt: Date.now(),
     records: [], storageObjects: [], steps: scenario.steps.map(step => ({ step, status: "pending" })),
     cleanup: { status: "pending" },
+    // Testumfang beim Start festhalten: Ergänzen wir später Schritte oder
+    // Prüfpunkte, zeigt das Center den alten Lauf als „Neu zu testen“.
+    definitionFingerprint: definitionFingerprint(scenario),
+    definitionComponents: definitionComponents(scenario),
   };
   const emit = () => options.onUpdate({ ...state,
     steps: state.steps.map(s => ({ ...s })), cleanup: { ...state.cleanup },
