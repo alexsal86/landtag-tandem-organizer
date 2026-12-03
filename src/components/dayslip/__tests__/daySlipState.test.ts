@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { webcrypto } from "node:crypto";
-import { appendEntries, carryLines, collectCarryLines, completedArchiveDays, emptyDay, exportId, legacyExportId, normalizeStore, removeLineFromDay, restoreLineToDay, sourcePath } from "../daySlipState";
+import { appendEntries, attachLineToAppointment, carryLines, collectCarryLines, completedArchiveDays, emptyDay, exportId, legacyExportId, moveLineToDay, normalizeStore, removeLineFromDay, restoreLineToDay, sourcePath } from "../daySlipState";
 import { extractLinesFromHtml, isRuleLine, stripHtml, toParagraphHtml, toRuleHtml, type DaySlipStore } from "../dayslipTypes";
 
 const day = (id: string, text = id) => ({ html: toParagraphHtml({ id, text }), plainText: text });
@@ -125,5 +125,37 @@ describe("Tageszettel state", () => {
     expect(sourcePath({ type: "task", id: "task-1" })).toBe("/tasks?highlight=task-1");
     expect(sourcePath({ type: "note", id: "note-1" })).toBe("/notes?highlight=note-1");
     expect(sourcePath({ type: "case", id: "case-1" })).toBe("/mywork?tab=cases&caseItemId=case-1&highlight=case-1");
+  });
+
+  it("schiebt eine Zeile auf einen Tag, ohne sie zu doppeln oder frühere Tage zu verändern", () => {
+    const source = "2026-11-26";
+    const store: DaySlipStore = { [source]: day("moved", "Bericht prüfen") };
+    const next = moveLineToDay(store, source, "moved", "Bericht prüfen", undefined, "2026-11-27");
+    expect(extractLinesFromHtml(next["2026-11-27"].html).map(line => line.text)).toEqual(["Bericht prüfen"]);
+    expect(extractLinesFromHtml(next[source].html)).toHaveLength(1);
+    expect(next[source].carriedTo?.moved).toBe("2026-11-27");
+    // Ein zweites Schieben desselben Ziels ändert nichts (keine Dublette).
+    expect(moveLineToDay(next, source, "moved", "Bericht prüfen", undefined, "2026-11-27")).toBe(next);
+    // Frühere Tage bleiben ein Nachweis, abgeschlossene Tage und leere Zeilen ebenfalls.
+    expect(moveLineToDay(store, source, "moved", "Bericht prüfen", undefined, "2026-11-25")).toBe(store);
+    expect(moveLineToDay(store, source, "moved", "   ", undefined, "2026-11-27")).toBe(store);
+    const completed: DaySlipStore = { ...store, "2026-11-27": { ...day("done"), completedAt: "2026-11-27T17:00:00Z" } };
+    expect(moveLineToDay(completed, source, "moved", "Bericht prüfen", undefined, "2026-11-27")).toBe(completed);
+  });
+
+  it("hängt eine Zeile genau einmal an die Terminzeit und lässt Priorität und Formatierung stehen", () => {
+    const formatted = {
+      html: '<p data-line-id="appt"><strong>!! Wichtig</strong> Vorbereitung</p>',
+      plainText: "!! Wichtig Vorbereitung",
+    };
+    const attached = attachLineToAppointment(formatted, "appt", "14:30");
+    expect(extractLinesFromHtml(attached.html)[0].text).toBe("!! 14:30 Wichtig Vorbereitung");
+    expect(attached.html).toContain("<strong>!! 14:30 Wichtig</strong>");
+    expect(attached.plainText).toBe("!! 14:30 Wichtig Vorbereitung");
+    // Dieselbe Uhrzeit ändert nichts; eine andere ersetzt sie, statt sie zu doppeln.
+    expect(attachLineToAppointment(attached, "appt", "14:30")).toBe(attached);
+    expect(extractLinesFromHtml(attachLineToAppointment(attached, "appt", "09:05").html)[0].text)
+      .toBe("!! 09:05 Wichtig Vorbereitung");
+    expect(attachLineToAppointment(formatted, "fremd", "14:30")).toBe(formatted);
   });
 });

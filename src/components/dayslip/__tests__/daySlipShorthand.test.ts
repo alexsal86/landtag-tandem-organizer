@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { matchAssignee, parseDaySlipLine, parseDueDate, SHORTCUT_HELP } from "../daySlipShorthand";
+import { matchAssignee, nextWeekdayKey, parseAppointmentTime, parseDaySlipLine, parseDueDate, SHORTCUT_HELP } from "../daySlipShorthand";
 
 const users = [
   { id: "user-joschka", name: "Joschka Fischer" },
   { id: "user-mueller-1", name: "Müller" },
   { id: "user-mueller-2", name: "Müller" },
 ];
-const today = "2026-11-26";
+const today = "2026-11-26"; // Donnerstag
 
 describe("Tageszettel-Kürzel", () => {
   it("liest die Zielmarker am Zeilenanfang und entfernt sie aus dem Text", () => {
@@ -22,17 +22,46 @@ describe("Tageszettel-Kürzel", () => {
     expect(parseDaySlipLine("  Zwei  Leerzeichen  ", { todayKey: today }).text).toBe("Zwei  Leerzeichen");
   });
 
-  it("löst @Name exakt oder eindeutig per Vornamen auf und behält Unbekanntes im Text", () => {
+  it("schiebt eine Zeile mit @Wochentag oder @Datum auf einen Tag", () => {
+    expect(parseDaySlipLine("Bericht prüfen @Fr", { todayKey: today })).toMatchObject({
+      text: "Bericht prüfen", moveToDay: "2026-11-27",
+    });
+    expect(parseDaySlipLine("Bericht prüfen @Freitag", { todayKey: today }).moveToDay).toBe("2026-11-27");
+    // Heute ist Donnerstag: @Do schiebt eine Woche weiter, statt auf heute zu zeigen.
+    expect(parseDaySlipLine("Bericht prüfen @Do", { todayKey: today }).moveToDay).toBe("2026-12-03");
+    expect(parseDaySlipLine("Frist notieren @12.12.", { todayKey: today })).toMatchObject({ text: "Frist notieren", moveToDay: "2026-12-12" });
+    expect(parseDaySlipLine("Frist notieren @2027-01-04", { todayKey: today }).moveToDay).toBe("2027-01-04");
+    expect(parseDaySlipLine("Frist notieren @31.02.", { todayKey: today })).toMatchObject({ text: "Frist notieren @31.02." });
+    expect(nextWeekdayKey(today, 5)).toBe("2026-11-27");
+    expect(nextWeekdayKey(today, 4)).toBe("2026-12-03");
+  });
+
+  it("hängt eine Zeile mit Uhrzeit an einen Termin", () => {
+    expect(parseDaySlipLine("Vorbereitung Ausschuss 14:30", { todayKey: today })).toMatchObject({
+      text: "Vorbereitung Ausschuss", appointmentTime: "14:30",
+    });
+    expect(parseDaySlipLine("Kurz 9:05", { todayKey: today }).appointmentTime).toBe("09:05");
+    expect(parseDaySlipLine("Treffen 24:30", { todayKey: today })).toMatchObject({ text: "Treffen 24:30" });
+    expect(parseAppointmentTime("14:30")).toBe("14:30");
+    expect(parseAppointmentTime("14.30")).toBeUndefined();
+  });
+
+  it("delegiert eine Zeile an eine Person und lässt Mehrdeutiges im Text", () => {
+    expect(parseDaySlipLine("Rückruf @Joschka", { todayKey: today, users })).toMatchObject({
+      text: "Rückruf", person: { id: "user-joschka" },
+    });
     expect(parseDaySlipLine("+ Rückruf @Joschka", { todayKey: today, users })).toMatchObject({
       kind: "task", text: "Rückruf", person: { id: "user-joschka" },
     });
-    expect(parseDaySlipLine("+ Rückruf @Joschka Fischer", { todayKey: today, users }).person?.id).toBe("user-joschka");
-    expect(parseDaySlipLine("+ Termin @Müller", { todayKey: today, users })).toMatchObject({
-      text: "Termin @Müller", person: undefined,
-    });
-    expect(parseDaySlipLine("+ Termin @Unbekannt", { todayKey: today, users }).text).toBe("Termin @Unbekannt");
-    expect(parseDaySlipLine("+ Termin @Joschka", { todayKey: today }).text).toBe("Termin @Joschka");
+    expect(parseDaySlipLine("Termin @Müller", { todayKey: today, users })).toMatchObject({ text: "Termin @Müller", person: undefined });
+    expect(parseDaySlipLine("Termin @Unbekannt", { todayKey: today, users }).text).toBe("Termin @Unbekannt");
+    expect(parseDaySlipLine("Termin @Joschka", { todayKey: today }).text).toBe("Termin @Joschka");
     expect(matchAssignee("  joschka  ", users)?.id).toBe("user-joschka");
+  });
+
+  it("löst @Name exakt oder eindeutig per Vornamen auf und behält Unbekanntes im Text", () => {
+    expect(parseDaySlipLine("+ Rückruf @Joschka Fischer", { todayKey: today, users }).person?.id).toBe("user-joschka");
+    expect(matchAssignee("joschka f", users)?.id).toBe("user-joschka");
   });
 
   it("versteht Fälligkeiten als heute/morgen/+N, ISO und deutsches Datum mit Jahreslogik", () => {
@@ -54,16 +83,24 @@ describe("Tageszettel-Kürzel", () => {
       person: { id: "user-joschka", name: "Joschka Fischer" },
       dueDate: "2027-03-03",
     });
-    expect(parseDaySlipLine("~ Notiz @Joschka >morgen", { todayKey: today, users })).toMatchObject({
-      kind: "note", text: "Notiz @Joschka >morgen",
-    });
-    // Too many tokens for one line: only the first recognised person and date count, the rest stays text.
+    // Nur die erste Person und das erste Datum zählen; der Rest bleibt Text.
     expect(parseDaySlipLine("+ Termin @Joschka @Müller >1.12. >2.12.", { todayKey: today, users })).toMatchObject({
       text: "Termin @Müller >2.12.", person: { id: "user-joschka" }, dueDate: "2026-12-01",
     });
   });
 
+  it("nimmt je Zeile nur ein Ziel: @Fr gewinnt gegen einen Namen, die zweite Angabe bleibt Text", () => {
+    const weekdayWins = parseDaySlipLine("Bericht @Fr @Joschka", { todayKey: today, users });
+    expect(weekdayWins).toMatchObject({ text: "Bericht @Joschka", moveToDay: "2026-11-27" });
+    expect(weekdayWins.person).toBeUndefined();
+    const personWins = parseDaySlipLine("Bericht @Joschka 14:30", { todayKey: today, users });
+    expect(personWins).toMatchObject({ text: "Bericht 14:30", person: { id: "user-joschka" } });
+    expect(personWins.appointmentTime).toBeUndefined();
+  });
+
   it("beschreibt jedes Kürzel für den Hilfe-Tooltip", () => {
-    expect(SHORTCUT_HELP.map(entry => entry.marker)).toEqual(["+ Aufgabe", "~ Notiz", "? Entscheidung", "@Name", ">3.3."]);
+    expect(SHORTCUT_HELP.map(entry => entry.marker)).toEqual([
+      "+ Aufgabe", "~ Notiz", "? Entscheidung", "@Name", "@Fr / @12.12.", "14:30", ">3.3.",
+    ]);
   });
 });

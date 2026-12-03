@@ -18,6 +18,10 @@ type DayCloseOptions = {
   /** Strukturierte Abschlussübersicht; sie entscheidet, ob eine Bestätigung nötig ist. */
   overview: DaySlipCloseOverview;
   toggleResolveLine: (lineId: string, text: string, target: ResolveTarget, snoozeUntil?: string, taskOptions?: TaskOptions) => void;
+  /** Schiebt eine Zeile auf einen anderen Tag (`@Fr`, `@12.12.`). */
+  moveLineToDay: (lineId: string, text: string, targetDayKey: string) => boolean;
+  /** Hängt eine Zeile an den Termin um `time` (`14:30`). */
+  attachToAppointment: (lineId: string, text: string, time: string) => boolean;
   completeDay: () => Promise<boolean>;
   createFromLine: (lineId: string, text: string, target: "note" | "task", taskOptions?: TaskOptions) => Promise<boolean>;
   userId: string;
@@ -43,6 +47,8 @@ export function useDaySlipDayClose({
   todayData,
   overview,
   toggleResolveLine,
+  moveLineToDay,
+  attachToAppointment,
   completeDay,
   createFromLine,
   userId,
@@ -66,19 +72,36 @@ export function useDaySlipDayClose({
     return () => window.clearTimeout(timeout);
   }, [completionMessage]);
 
-  /** Typed line shortcuts prefill the existing triage; nothing is created without that step. */
+  /**
+   * Typed line shortcuts prefill the existing triage; nothing is created without that step.
+   * In-line directives act directly: `@Fr`/`@12.12.` push the line to that day, `14:30`
+   * hangs it on the appointment of that time, `@Name` delegates it (a task on her sheet).
+   */
   const applyLineShortcuts = useCallback(() => {
     if (!ready || isProcessing) return;
     const people = users.map(person => ({ id: person.id, name: person.display_name }));
+    let moved = 0;
+    let appointments = 0;
     for (const line of openLines) {
       const parsed = parseDaySlipLine(line.text, { todayKey, users: people });
-      if (!parsed.kind || !parsed.text) continue;
-      toggleResolveLine(line.id, parsed.text, parsed.kind, undefined, {
+      if (!parsed.text) continue;
+      if (parsed.moveToDay) {
+        if (moveLineToDay(line.id, parsed.text, parsed.moveToDay)) moved += 1;
+        continue;
+      }
+      if (parsed.appointmentTime) {
+        if (attachToAppointment(line.id, parsed.text, parsed.appointmentTime)) appointments += 1;
+        continue;
+      }
+      if (!parsed.kind && !parsed.person) continue;
+      toggleResolveLine(line.id, parsed.text, parsed.person ? "task" : parsed.kind ?? "task", undefined, {
         ...(parsed.person ? { assignedTo: parsed.person.id } : {}),
         ...(parsed.dueDate ? { dueDate: parsed.dueDate } : {}),
       });
     }
-  }, [isProcessing, openLines, ready, todayKey, toggleResolveLine, users]);
+    if (moved > 0) notify.info(moved === 1 ? "1 Zeile auf einen anderen Tag geschoben" : `${moved} Zeilen auf andere Tage geschoben`);
+    if (appointments > 0) notify.info(appointments === 1 ? "1 Zeile an einen Termin gehängt" : `${appointments} Zeilen an Termine gehängt`);
+  }, [attachToAppointment, isProcessing, moveLineToDay, openLines, ready, todayKey, toggleResolveLine, users]);
 
   const requestCompleteDay = useCallback(async () => {
     if (closingRef.current || isProcessing) return;

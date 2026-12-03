@@ -177,6 +177,46 @@ export function carryLines(store: DaySlipStore, today: string, lines: CarryLine[
   return next;
 }
 
+/**
+ * Schiebt eine Zeile auf einen anderen Tag: Dort steht sie als neue Zeile (mit Quelle),
+ * der Quelltag merkt sich die Übernahme in `carriedTo`. Zieltage sind nur künftige,
+ * nicht abgeschlossene Tage; frühere Tage sind ein schreibgeschützter Nachweis.
+ */
+export function moveLineToDay(
+  store: DaySlipStore,
+  sourceDayKey: string,
+  lineId: string,
+  text: string,
+  source: DaySlipSource | undefined,
+  targetDayKey: string,
+): DaySlipStore {
+  if (!isDayKey(targetDayKey) || targetDayKey <= sourceDayKey || !text.trim()) return store;
+  const sourceDay = store[sourceDayKey];
+  if (!sourceDay || sourceDay.carriedTo?.[lineId]) return store;
+  if (store[targetDayKey]?.completedAt) return store;
+  return carryLines(store, targetDayKey, [{ id: lineId, text, sourceDayKey, ...(source ? { source } : {}) }]);
+}
+
+/**
+ * Hängt eine Zeile an den Termin um `time`: Terminzeilen tragen ihre Uhrzeit am
+ * Zeilenanfang (dasselbe Format wie die Übernahme eines Termins), eine frühere
+ * Uhrzeit weicht der neuen. Prioritätszeichen bleiben davor stehen, damit `!`/`!!`
+ * ihre Bedeutung behalten, und die Formatierung der Zeile bleibt erhalten.
+ */
+export function attachLineToAppointment(day: DaySlipDayData, lineId: string, time: string): DaySlipDayData {
+  const doc = new DOMParser().parseFromString(day.html, "text/html");
+  const element = Array.from(doc.querySelectorAll("p")).find(paragraph => paragraph.dataset.lineId === lineId);
+  const first = element ? doc.createTreeWalker(element, NodeFilter.SHOW_TEXT).nextNode() as Text | null : null;
+  if (!first) return day;
+  const priority = first.data.match(/^(!!?)\s+/)?.[0] ?? "";
+  const rest = first.data.slice(priority.length).replace(/^\d{1,2}:\d{2}\s+/, "");
+  const next = `${priority}${time} ${rest}`;
+  if (next === first.data) return day;
+  first.data = next;
+  const html = doc.body.innerHTML;
+  return { ...day, html, plainText: extractLinesFromHtml(html).map(line => line.text).join("\n"), nodes: undefined };
+}
+
 /** Everything needed to put a deleted line back exactly where it was. */
 export type RemovedDaySlipLine = {
   lineId: string;

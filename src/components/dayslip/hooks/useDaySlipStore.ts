@@ -16,7 +16,7 @@ import {
   type ResolvedItem, type ResolveTarget, type TaskOptions, type DaySlipSettings,
   toDayKey, extractLinesFromHtml, templateForDayKey, weekdayOfDayKey,
 } from "../dayslipTypes";
-import { appendEntries, appendStructuredLines, carryLines, collectCarryLines, completedArchiveDays, decideDayStart, emptyDay, removeLineFromDay, restoreLineToDay, type RemovedDaySlipLine } from "../daySlipState";
+import { appendEntries, appendStructuredLines, attachLineToAppointment, carryLines, collectCarryLines, completedArchiveDays, decideDayStart, emptyDay, moveLineToDay as moveLineToDayInStore, removeLineFromDay, restoreLineToDay, type RemovedDaySlipLine } from "../daySlipState";
 import { DAY_SLIP_SCHEMA_VERSION, plainTextFromHtml } from "../daySlipDocument";
 import { createExportTarget, isExportTarget } from "../daySlipExport";
 import { collectLinkedIds, countLinkedIds, reconcileDaySlip, type DaySlipReconcileChanges } from "../daySlipReconcile";
@@ -57,7 +57,10 @@ export function useDaySlipStore(userId: string, tenantId: string) {
   const struckLineIds = todayData.struckLineIds ?? todayData.struckLines ?? [];
   const resolvedItems = todayData.resolved ?? [];
   const resolvedByLineId = new Map(resolvedItems.map(item => [item.lineId, item.target]));
-  const openLines = allLineEntries.filter(entry => !struckLineIds.includes(entry.id) && !resolvedByLineId.has(entry.id));
+  // Auf einen anderen Tag geschobene Zeilen sind dort; sie warten hier nicht mehr.
+  const carriedLineIds = todayData.carriedTo ?? {};
+  const openLines = allLineEntries.filter(entry => !struckLineIds.includes(entry.id)
+    && !resolvedByLineId.has(entry.id) && !carriedLineIds[entry.id]);
   const triageEntries = allLineEntries.filter(entry => openLines.includes(entry) || resolvedByLineId.has(entry.id));
   const carryEntries = useMemo(() => collectCarryLines(store, todayKey), [store, todayKey]);
   const archiveDays = completedArchiveDays(store, todayKey);
@@ -205,6 +208,24 @@ export function useDaySlipStore(userId: string, tenantId: string) {
 
   const updateTaskOptions = useCallback((lineId: string, taskOptions: TaskOptions) => {
     changeDay(day => ({ ...day, resolved: day.resolved?.map(item => item.lineId === lineId && !item.persisted ? { ...item, taskOptions } : item) }));
+  }, [changeDay]);
+
+  /** Schiebt genau eine Zeile auf einen künftigen Tag; `@Fr`/`@12.12.` nutzen diesen Weg. */
+  const moveLineToDay = useCallback((lineId: string, text: string, targetDayKey: string) => {
+    if (!ready || processing.current || storeRef.current[todayKey]?.completedAt) return false;
+    const day = storeRef.current[todayKey];
+    if (!day || day.carriedTo?.[lineId] || !text.trim()) return false;
+    const source = day.sources?.[lineId];
+    const next = moveLineToDayInStore(storeRef.current, todayKey, lineId, text, source, targetDayKey);
+    if (next === storeRef.current) return false;
+    setStore(next);
+    setEditorReloadToken(token => token + 1);
+    return true;
+  }, [ready, setStore, storeRef, todayKey]);
+
+  /** Hängt eine Zeile an den Termin um `time`; `14:30` nutzt diesen Weg. */
+  const attachToAppointment = useCallback((lineId: string, text: string, time: string) => {
+    return changeDay(day => attachLineToAppointment(day, lineId, time), true);
   }, [changeDay]);
 
   const carryOver = useCallback(() => {
@@ -519,7 +540,7 @@ export function useDaySlipStore(userId: string, tenantId: string) {
     weekPlan: settings.weekPlan, setWeekPlan, setMood,
     editorRef, editorReadyVersion, editorReloadToken, editorConfig,
     allLineEntries, struckLineIds, resolvedItems, resolvedByLineId, openLines, unresolvedCount: openLines.length, triageEntries, archiveDays,
-    carryEntries, carryOver, toggleStrike, appendLinesToToday, insertStructuredLines, deleteLine, restoreLine, toggleResolveLine, updateTaskOptions,
+    carryEntries, carryOver, moveLineToDay, attachToAppointment, toggleStrike, appendLinesToToday, insertStructuredLines, deleteLine, restoreLine, toggleResolveLine, updateTaskOptions,
     createFromLine, completeDay, reopenDay, onEditorChange, handleEditorReady,
     reconcileLinks, deadlineError,
   };

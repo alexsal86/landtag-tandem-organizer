@@ -5,7 +5,7 @@ export function DaySlipCommandHelp() {
     <>
       <div>
         <p className="font-semibold">Befehle im Tageszettel</p>
-        <p className="mt-1 text-xs text-muted-foreground">Am Zeilenanfang eingeben. Trennlinien mit Enter umwandeln.</p>
+        <p className="mt-1 text-xs text-muted-foreground">Am Zeilenanfang eingeben; @Tag, @Datum, Uhrzeit und @Name auch mitten in der Zeile. Trennlinien mit Enter umwandeln.</p>
       </div>
       <dl className="space-y-3 text-xs">
         <div>
