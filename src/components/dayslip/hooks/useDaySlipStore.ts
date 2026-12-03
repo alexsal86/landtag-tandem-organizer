@@ -16,7 +16,7 @@ import {
   type ResolvedItem, type ResolveTarget, type TaskOptions, type DaySlipSettings,
   toDayKey, extractLinesFromHtml, templateForDayKey, weekdayOfDayKey,
 } from "../dayslipTypes";
-import { appendEntries, appendStructuredLines, attachLineToAppointment, carryLines, collectCarryLines, completedArchiveDays, decideDayStart, emptyDay, moveLineToDay as moveLineToDayInStore, removeLineFromDay, restoreLineToDay, type RemovedDaySlipLine } from "../daySlipState";
+import { appendEntries, appendStructuredLines, attachLineToAppointment, carryLines, collectCarryLines, completedArchiveDays, decideDayStart, emptyDay, moveLineToDay as moveLineToDayInStore, removeLineFromDay, reopenDaySlip, restoreLineToDay, setLineChecked, type RemovedDaySlipLine } from "../daySlipState";
 import { DAY_SLIP_SCHEMA_VERSION, plainTextFromHtml } from "../daySlipDocument";
 import { createExportTarget, isExportTarget } from "../daySlipExport";
 import { collectLinkedIds, countLinkedIds, reconcileDaySlip, type DaySlipReconcileChanges } from "../daySlipReconcile";
@@ -104,16 +104,7 @@ export function useDaySlipStore(userId: string, tenantId: string, options?: DayS
         });
       });
     }
-    changeDay(day => {
-      const struck = new Set(day.struckLineIds ?? day.struckLines ?? []);
-      if (struck.has(lineId) === done) return day;
-      if (done) struck.add(lineId); else struck.delete(lineId);
-      const stamp = { ...(day.lineTimestamps?.[lineId] ?? { addedAt: new Date().toISOString() }) };
-      if (done) stamp.checkedAt ??= new Date().toISOString(); else delete stamp.checkedAt;
-      // Von Hand gesetzt oder gelöst: Der Abgleich nimmt dieses Häkchen nie zurück.
-      const auto = day.linkSyncedDone?.filter(id => id !== lineId);
-      return { ...day, struckLineIds: [...struck], linkSyncedDone: auto?.length ? auto : undefined, lineTimestamps: { ...day.lineTimestamps, [lineId]: stamp }, resolved: done ? day.resolved : day.resolved?.filter(item => item.lineId !== lineId || item.persisted) };
-    }, false, key);
+    changeDay(day => setLineChecked(day, lineId, done), false, key);
     const source = storeRef.current[key]?.sources?.[lineId];
     if (done && source?.type === "case" && source.nextActionLabel) {
       const expected = source.nextActionLabel;
@@ -149,6 +140,19 @@ export function useDaySlipStore(userId: string, tenantId: string, options?: DayS
     const source = day.sources?.[lineId];
     if (source?.type !== "task" || !source.completeTask) {
       setLineDone(lineId, !done);
+      // Nur ein rein lokales Häkchen lässt sich gefahrlos zurücknehmen; ein
+      // Vorgangsschritt wurde bereits in der Datenbank gelöst.
+      if (!done && !(source?.type === "case" && source.nextActionLabel)) {
+        // Ein paar Sekunden lang nehmen wir das Häkchen zurück, statt die Zeile
+        // versehentlich verschwinden zu lassen.
+        notify.undoable("Zeile abgehakt", {
+          description: "Rückgängig nimmt das Häkchen zurück.",
+          duration: 6000,
+          onUndo: () => setLineDone(lineId, false),
+          undoneMessage: "Häkchen zurückgenommen",
+          undoneDescription: "Die Zeile ist wieder offen.",
+        });
+      }
       return;
     }
     if (done) {
@@ -319,7 +323,7 @@ export function useDaySlipStore(userId: string, tenantId: string, options?: DayS
 
   const reopenDay = useCallback(async () => {
     if (processing.current) return;
-    setStore(prev => ({ ...prev, [todayKey]: { ...prev[todayKey], completedAt: undefined } }));
+    setStore(prev => ({ ...prev, [todayKey]: reopenDaySlip(prev[todayKey] ?? emptyDay()) }));
     setResolveMode(false);
     await flush();
   }, [todayKey, setStore, flush]);

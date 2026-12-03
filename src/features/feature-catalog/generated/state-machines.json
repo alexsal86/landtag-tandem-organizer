@@ -5,7 +5,7 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/legacy/migrations",
-    "migrationCount": 1202,
+    "migrationCount": 1203,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
@@ -1839,7 +1839,8 @@
             "write:supabase/legacy/migrations/20261128304400_decision_notification_email_expiry.sql",
             "write:supabase/legacy/migrations/20261128304600_decision_notification_email_membership.sql",
             "write:supabase/migrations/20261202140000_decision_outbox_hardening.sql",
-            "write:supabase/migrations/20261202620000_decision_email_dispatch_targeted_claim.sql"
+            "write:supabase/migrations/20261202620000_decision_email_dispatch_targeted_claim.sql",
+            "write:supabase/migrations/20261202800000_decision_outbox_selftest_real_decision.sql"
           ]
         },
         {
@@ -1927,7 +1928,8 @@
             "supabase/legacy/migrations/20261128304400_decision_notification_email_expiry.sql",
             "supabase/legacy/migrations/20261128304600_decision_notification_email_membership.sql",
             "supabase/migrations/20261202140000_decision_outbox_hardening.sql",
-            "supabase/migrations/20261202620000_decision_email_dispatch_targeted_claim.sql"
+            "supabase/migrations/20261202620000_decision_email_dispatch_targeted_claim.sql",
+            "supabase/migrations/20261202800000_decision_outbox_selftest_real_decision.sql"
           ],
           "guards": []
         },

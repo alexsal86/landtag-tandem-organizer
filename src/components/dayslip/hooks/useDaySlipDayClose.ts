@@ -28,6 +28,8 @@ type DayCloseOptions = {
   users: DayCloseUser[];
   /** Schließt den Zettel nach erfolgreichem Abschluss. */
   onClose: () => void;
+  /** Öffnet den Tag nach „Rückgängig“ wieder und zeigt den Zettel erneut. */
+  onReopen: () => void | Promise<void>;
 };
 
 export type DaySlipTaskDraft = { lineId: string; text: string; options: TaskOptions };
@@ -54,6 +56,7 @@ export function useDaySlipDayClose({
   userId,
   users,
   onClose,
+  onReopen,
 }: DayCloseOptions) {
   const [taskDraft, setTaskDraft] = useState<DaySlipTaskDraft | null>(null);
   const [completionMessage, setCompletionMessage] = useState<string | null>(null);
@@ -122,11 +125,20 @@ export function useDaySlipDayClose({
       setCompletionMessage("✅ Tag erfolgreich abgeschlossen");
       setShowCompletePulse(true);
       window.setTimeout(() => setShowCompletePulse(false), 800);
+      // Ein paar Sekunden lang lässt sich der Abschluss zurücknehmen, damit der
+      // Zettel nicht versehentlich geschlossen bleibt.
+      notify.undoable("Tag abgeschlossen", {
+        description: "Rückgängig öffnet den Tag wieder.",
+        duration: 8000,
+        onUndo: onReopen,
+        undoneMessage: "Tag wieder geöffnet",
+        undoneDescription: "Der Zettel ist wieder bearbeitbar.",
+      });
       onClose();
     } finally {
       closingRef.current = false;
     }
-  }, [acknowledged, applyLineShortcuts, completeDay, isProcessing, onClose, overview.requiresAcknowledgement, resolveMode, setResolveMode, unresolvedCount]);
+  }, [acknowledged, applyLineShortcuts, completeDay, isProcessing, onClose, onReopen, overview.requiresAcknowledgement, resolveMode, setResolveMode, unresolvedCount]);
 
   const startTask = useCallback((lineId: string, text: string) => {
     setTaskDraft({ lineId, text, options: { assignedTo: userId } });

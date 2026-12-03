@@ -64,7 +64,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `appointment-briefing-lifecycle` | Briefing-Lifecycle (vergeben → Aufgabe → vorlegen → freigeben) | 3 | 23 | — |
 | `case-item-lifecycle` | Vorgangs-Lifecycle (Am Zug → Schritt → Wiedervorlage → Entscheidung → Tageszettel → Abschluss) | 10 | 9 | — |
 | `daily-briefing-lifecycle` | Tages-Briefings (Vortag-Regel) | 1 | 0 | — |
-| `day-slip-lifecycle` | Tageszettel-Lifecycle (Links → Neuladen → Übernahme auf Folgetag) | 3 | 23 | — |
+| `day-slip-lifecycle` | Tageszettel-Lifecycle (Links → Neuladen → Übernahme auf Folgetag) | 3 | 24 | — |
 | `decision-lifecycle` | Entscheidungs-Lifecycle (active → open → archived) | 17 | 23 | — |
 | `event-planning-lifecycle` | Event-Planung (komplett: Termine, Speaker, Checkliste, Timeline) | 6 | 0 | — |
 | `letter-lifecycle` | Brief-Lifecycle (Entwurf → Prüfung → Freigabe → Archiv und Folgeaufgabe) | 6 | 5 | — |
@@ -207,6 +207,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `day-slip-lifecycle` | `mood-persisted` | Stimmung bleibt nach Speichern und Neuladen erhalten | db | — |
 | `day-slip-lifecycle` | `archive-after-reload` | Archiv trennt abgeschlossene und offene Tage nach dem Neuladen | db | — |
 | `day-slip-lifecycle` | `delete-undo` | Löschen mit Rückgängig erhält Reihenfolge und Verknüpfung | logic | — |
+| `day-slip-lifecycle` | `undo-after-actions` | Abhaken, Löschen und Abschließen lassen sich zurücknehmen | logic | — |
 | `day-slip-lifecycle` | `line-shortcuts` | Getippte Kürzel werden erkannt und aufgelöst | logic | — |
 | `day-slip-lifecycle` | `outline-rules` | Alt+↑/↓ verschiebt Zeilen, Tab rückt Unterpunkte ein | logic | — |
 | `day-slip-lifecycle` | `archive-status` | Archiv trennt erledigt von zugewiesen und bleibt durchsuchbar | logic | — |
@@ -484,11 +485,12 @@ Keine Prüfungen deklariert.
 16. Frühere Tage ohne Abschluss bleiben lesbar
 17. Snooze-Vorschläge ohne doppeltes Ziel
 18. Löschen mit Rückgängig
-19. Getippte Kürzel ohne Automatik
-20. Outliner: Alt+↑/↓ verschiebt Zeilen mit Unterpunkten, Tab rückt Unterpunkte ein, Shift+Tab aus
-21. Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn
-22. Volltextsuche über alle Tage mit Datums-, Status- und Entitätsfiltern und Zeilensprung
-23. Tagesabschluss bündelt Fristen, Zusagen, Aufgaben, Unzugeordnetes, Wiedervorlagen und verlangt eine Bestätigung für offene Vortage
+19. Abhaken und Tagesabschluss lassen sich zurücknehmen
+20. Getippte Kürzel ohne Automatik
+21. Outliner: Alt+↑/↓ verschiebt Zeilen mit Unterpunkten, Tab rückt Unterpunkte ein, Shift+Tab aus
+22. Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn
+23. Volltextsuche über alle Tage mit Datums-, Status- und Entitätsfiltern und Zeilensprung
+24. Tagesabschluss bündelt Fristen, Zusagen, Aufgaben, Unzugeordnetes, Wiedervorlagen und verlangt eine Bestätigung für offene Vortage
 
 ### `decision-lifecycle`
 

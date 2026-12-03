@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { supabase } from "@/integrations/supabase/client";
 import { GlobalDaySlipPanel } from "../GlobalDaySlipPanel";
 import { DAY_SLIP_APPEND_EVENT } from "@/lib/daySlipBridge";
+import { notify } from "@/lib/notify";
 import { toDayKey, toParagraphHtml } from "../dayslipTypes";
 import { shiftDayKey } from "../daySlipNavigation";
 import type { CalendarEvent } from "@/components/calendar/types";
@@ -198,6 +199,7 @@ describe("Tageszettel panel", () => {
   });
 
   it("restores a deleted line through the undo action", async () => {
+    const undoSpy = vi.spyOn(notify, "undoable");
     db.tables.set("day_slips", [{ user_id: "user-a", tenant_id: "tenant", day_key: today, data: { html: toParagraphHtml({ id: "a", text: "Disposable" }), plainText: "Disposable", recurringInjected: true } }]);
     render(view());
     await switchToFlatList();
@@ -205,11 +207,12 @@ describe("Tageszettel panel", () => {
     fireEvent.contextMenu(screen.getByRole("textbox").querySelector('[data-line-id="a"]')!);
     fireEvent.click(screen.getByText("Löschen"));
     await waitFor(() => expect(screen.getByRole("textbox")).not.toHaveTextContent("Disposable"));
-    // Das Panel meldet über notify.success, nicht über den bloßen Toast-Aufruf.
-    const [, options] = notifications.toast.success.mock.calls.at(-1)! as [unknown, { action: { label: string; onClick: () => void } }];
-    expect(options.action.label).toBe("Rückgängig");
-    act(() => options.action.onClick());
+    // Das Panel meldet über notify.undoable; dessen Toast trägt die Rückgängig-Handlung.
+    const undo = undoSpy.mock.calls.at(-1)!;
+    expect(undo[0]).toBe("Zeile gelöscht");
+    act(() => undo[1]?.onUndo?.());
     await waitFor(() => expect(screen.getByRole("textbox")).toHaveTextContent("Disposable"));
+    undoSpy.mockRestore();
   });
 
   it("marks the chosen triage target as pressed for assistive technology", async () => {

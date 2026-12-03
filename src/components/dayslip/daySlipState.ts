@@ -8,6 +8,34 @@ import {
 
 export const emptyDay = (): DaySlipDayData => ({ schemaVersion: DAY_SLIP_SCHEMA_VERSION, html: "", plainText: "", struckLineIds: [] });
 
+/**
+ * Setzt oder nimmt das Häkchen einer Zeile samt Zeitstempel. „Rückgängig“
+ * nimmt denselben Weg rückwärts, damit Haken und offene Zuordnung genau den
+ * Stand von vorher treffen.
+ */
+export function setLineChecked(day: DaySlipDayData, lineId: string, done: boolean): DaySlipDayData {
+  const struck = new Set(day.struckLineIds ?? day.struckLines ?? []);
+  if (struck.has(lineId) === done) return day;
+  if (done) struck.add(lineId); else struck.delete(lineId);
+  const stamp = { ...(day.lineTimestamps?.[lineId] ?? { addedAt: new Date().toISOString() }) };
+  if (done) stamp.checkedAt ??= new Date().toISOString(); else delete stamp.checkedAt;
+  // Von Hand gesetzt oder gelöst: Der Abgleich nimmt dieses Häkchen nie zurück.
+  const auto = day.linkSyncedDone?.filter(id => id !== lineId);
+  return {
+    ...day,
+    struckLineIds: [...struck],
+    linkSyncedDone: auto?.length ? auto : undefined,
+    lineTimestamps: { ...day.lineTimestamps, [lineId]: stamp },
+    resolved: done ? day.resolved : day.resolved?.filter(item => item.lineId !== lineId || item.persisted),
+  };
+}
+
+/** Öffnet einen abgeschlossenen Tag wieder; Inhalt, Haken und Zuordnungen bleiben erhalten. */
+export function reopenDaySlip(day: DaySlipDayData): DaySlipDayData {
+  if (!day.completedAt) return day;
+  return { ...day, completedAt: undefined };
+}
+
 /** Jeder Lesepfad (DB, Cache, Offline-Ablage, Altimport) läuft durch das kanonische Dokument. */
 export function normalizeStore(value: unknown): DaySlipStore {
   return normalizeDaySlipStore(value);
