@@ -4,7 +4,7 @@ _Auto-generiert mit `npm run update:selftest-coverage`._
 
 Quelle: `src/integrations/supabase/types.ts`. Die Angaben beschreiben deklarierte Prüfumfänge, keine erfolgreichen Testläufe und keine Code-Coverage.
 
-Von 393 Tabellen haben 137 ein registriertes Szenario; 0 sind noch nicht eingeordnet. 256 sind befristet ausgenommen, davon 114 als Ausbau offen und 142 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
+Von 394 Tabellen haben 138 ein registriertes Szenario; 0 sind noch nicht eingeordnet. 256 sind befristet ausgenommen, davon 114 als Ausbau offen und 142 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
 
 ## Szenarien
 
@@ -36,7 +36,7 @@ Von 393 Tabellen haben 137 ein registriertes Szenario; 0 sind noch nicht eingeor
 | `knowledge-lifecycle` | Wissen: Fragen, Antworten und manuelle Prüfung | knowledge_questions, knowledge_question_events, knowledge_qa_notification_deliveries |
 | `law-proceedings` | Vorgangszuordnungen zu Gesetzen | law_proceedings, law_proceeding_events, laws, parlis_proceedings, knowledge_questions, knowledge_law_links, knowledge_question_events |
 | `law-text-reader` | Digitaler Gesetzestext | legal_acts, legal_act_versions, legal_provisions, legal_provision_versions |
-| `laws-catalog` | Gesetzeskatalog | laws, legal_acts, law_legal_act_link_events |
+| `laws-catalog` | Gesetzeskatalog | laws, legal_acts, law_legal_act_link_events, law_catalog_pins |
 | `laws-links` | Gesetzeszuordnungen | knowledge_law_links, knowledge_questions, knowledge_question_events, knowledge_question_topics, laws, topics |
 | `legal-corpus` | Zentraler Rechtsbestand | legal_acts, legal_act_versions, legal_provisions, legal_provision_versions, legal_import_runs, legal_import_findings, legal_sources, legal_source_documents |
 | `legislative-memory` | Gesetzesgedächtnis: vollständiger Lebenszyklus | laws, knowledge_law_links, knowledge_questions, knowledge_question_events |
@@ -266,6 +266,7 @@ Von 393 Tabellen haben 137 ein registriertes Szenario; 0 sind noch nicht eingeor
 | `knowledge_question_topics` | Szenario vorhanden | laws-links, topic-linking |
 | `knowledge_questions` | Szenario vorhanden | knowledge-lifecycle, law-proceedings, laws-links, legislative-memory |
 | `knowledge_tags` | Ausstehend bis 2027-06-30 | — |
+| `law_catalog_pins` | Szenario vorhanden | laws-catalog |
 | `law_legal_act_link_events` | Szenario vorhanden | laws-catalog |
 | `law_proceeding_events` | Szenario vorhanden | law-proceedings |
 | `law_proceedings` | Szenario vorhanden | law-proceedings |
@@ -594,6 +595,7 @@ Diese Manifeste sind keine Messung ausgeführter Assertions.
 - law-proceedings: `law_proceedings`: tenant_id, law_id, legislature, vorgangs_id, relation_type, provision_reference, note, created_by, updated_by, created_at, updated_at, revision
 - law-proceedings: `law_proceeding_events`: tenant_id, link_id, law_id, legislature, vorgangs_id, relation_type, event_type, revision, actor_id, snapshot, created_at
 - law-proceedings: `laws`: tenant_id, title, short_title, jurisdiction, official_url, description, created_by, updated_by
+- laws-catalog: `law_catalog_pins`: tenant_id, user_id, law_id, legal_act_id, created_at
 - laws-catalog: `laws`: tenant_id, title, short_title, jurisdiction, official_url, description, legal_act_id, created_by, updated_by, created_at, updated_at, archived_at, archived_by, revision
 - laws-links: `knowledge_law_links`: tenant_id, law_id, question_id, provision_reference, legal_as_of, created_by, created_at, superseded_at, superseded_by_link_id, transferred_from_link_id
 - laws-links: `knowledge_questions`: tenant_id, title, description, assigned_to, created_by, updated_by, revision, metadata_revision, metadata_event, metadata_note, updated_at, answer_revision, review_status, archived_at, archive_reason, archived_by, merged_into, answer_text, answer_short, answered_by, answered_at

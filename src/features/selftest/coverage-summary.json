@@ -2,8 +2,8 @@
   "schemaVersion": 2,
   "source": "src/integrations/supabase/types.ts",
   "counts": {
-    "total": 393,
-    "scenario": 137,
+    "total": 394,
+    "scenario": 138,
     "deferred": 114,
     "excluded": 142,
     "missing": 0,
@@ -1688,7 +1688,8 @@
       "touches": [
         "laws",
         "legal_acts",
-        "law_legal_act_link_events"
+        "law_legal_act_link_events",
+        "law_catalog_pins"
       ],
       "features": [
         "knowledge",
@@ -1696,6 +1697,16 @@
         "permissions"
       ],
       "writes": [
+        {
+          "table": "law_catalog_pins",
+          "columns": [
+            "tenant_id",
+            "user_id",
+            "law_id",
+            "legal_act_id",
+            "created_at"
+          ]
+        },
         {
           "table": "laws",
           "columns": [
@@ -4689,6 +4700,14 @@
         "kind": "deferred",
         "expiresOn": "2027-06-30"
       }
+    },
+    {
+      "table": "law_catalog_pins",
+      "status": "scenario",
+      "scenarios": [
+        "laws-catalog"
+      ],
+      "exception": null
     },
     {
       "table": "law_legal_act_link_events",
