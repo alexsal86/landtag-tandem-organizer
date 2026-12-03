@@ -17,6 +17,10 @@ import { createExportTarget } from "@/components/dayslip/daySlipExport";
 import { openLineCount, openPastDays, resolveDayView, shiftDayKey, snoozePresets } from "@/components/dayslip/daySlipNavigation";
 import { nextWeekdayKey, parseDaySlipLine } from "@/components/dayslip/daySlipShorthand";
 import { applyOutlineAction, type DaySlipOutlineLine } from "@/components/dayslip/daySlipOutline";
+import { summarizeDaySlipSync } from "@/components/dayslip/daySlipSyncStatus";
+import { buildDaySlipWeekReview } from "@/components/dayslip/daySlipWeekReview";
+import { daySlipLineHistory } from "@/components/dayslip/daySlipLineHistory";
+import type { PendingWrite } from "@/components/dayslip/offline/changeQueue";
 import { archiveNeighbours, buildArchiveEntry, matchesArchiveQuery } from "@/components/dayslip/daySlipArchive";
 import { groupSearchHits, lineMatchesQuery, searchDayLines, searchLineStatus } from "@/components/dayslip/daySlipSearch";
 import { getDaySlipList, matchesDaySlipFilter } from "@/components/dayslip/daySlipListModel";
@@ -34,7 +38,7 @@ export const daySlipLifecycleScenario: TestScenario = {
   description: "Schreibt einen Tageszettel mit verlinkten Zeilen (Notiz, Aufgabe, Vorgang, Entscheidung), lädt ihn neu, prüft Vorlagen-, Wochenplan- und Routinenentscheidung, die Übernahme auf den Folgetag und den Export ohne Dublette. Prüft zudem den Abschluss einer übernommenen Originalaufgabe.",
   touches: ["day_slips", "tasks", "quick_notes"],
   features: ["dayslip"],
-  checks: ["Speichern und erneutes Laden", "Fremder Mandant wird beim Speichern abgewiesen", "Export-Ziele und lokaler Cache sind je Mandant getrennt", "Parallele Bearbeitung wird dreiseitig über stabile Zeilen-IDs zusammengeführt (Löschung, Formatierung, Reihenfolge, Wiedereröffnung, Metadaten)", "Zustandsabgleich verknüpfter Zeilen (erledigt, wieder geöffnet, Frist, gelöscht)", "Link-Erhalt bei Übernahme", "Keine doppelte Übernahme", "Abschluss der verknüpften Originalaufgabe", "Wochentag-Vorlage, Wochenplan und Routinen entscheiden einmal pro Tag; nur leere Zettel erhalten Vorlage und Plan", "Ausschuss-Termin im Kalender wählt die Ausschuss-Vorlage statt der Wochentag-Vorlage", "Archivierte Vorlagenentscheidung übersteht Speichern und Neuladen", "Export trifft dasselbe Ziel ohne Dublette (Aufgabe und Notiz)", "Schreiben in einen fremden Zettel wird verweigert, fremde Zettel bleiben unlesbar", "Stimmung übersteht Speichern und Neuladen", "Archiv trennt abgeschlossene und offene Tage nach dem Neuladen", "Frühere Tage ohne Abschluss bleiben lesbar", "Snooze-Vorschläge ohne doppeltes Ziel", "Löschen mit Rückgängig", "Abhaken und Tagesabschluss lassen sich zurücknehmen", "Getippte Kürzel ohne Automatik", "Outliner: Alt+↑/↓ verschiebt Zeilen mit Unterpunkten, Tab rückt Unterpunkte ein, Shift+Tab aus", "Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn", "Volltextsuche über alle Tage mit Datums-, Status- und Entitätsfiltern und Zeilensprung", "Tagesabschluss bündelt Fristen, Zusagen, Aufgaben, Unzugeordnetes, Wiedervorlagen und verlangt eine Bestätigung für offene Vortage"],
+  checks: ["Speichern und erneutes Laden", "Fremder Mandant wird beim Speichern abgewiesen", "Export-Ziele und lokaler Cache sind je Mandant getrennt", "Parallele Bearbeitung wird dreiseitig über stabile Zeilen-IDs zusammengeführt (Löschung, Formatierung, Reihenfolge, Wiedereröffnung, Metadaten)", "Zustandsabgleich verknüpfter Zeilen (erledigt, wieder geöffnet, Frist, gelöscht)", "Link-Erhalt bei Übernahme", "Keine doppelte Übernahme", "Abschluss der verknüpften Originalaufgabe", "Wochentag-Vorlage, Wochenplan und Routinen entscheiden einmal pro Tag; nur leere Zettel erhalten Vorlage und Plan", "Ausschuss-Termin im Kalender wählt die Ausschuss-Vorlage statt der Wochentag-Vorlage", "Archivierte Vorlagenentscheidung übersteht Speichern und Neuladen", "Export trifft dasselbe Ziel ohne Dublette (Aufgabe und Notiz)", "Schreiben in einen fremden Zettel wird verweigert, fremde Zettel bleiben unlesbar", "Stimmung übersteht Speichern und Neuladen", "Archiv trennt abgeschlossene und offene Tage nach dem Neuladen", "Frühere Tage ohne Abschluss bleiben lesbar", "Snooze-Vorschläge ohne doppeltes Ziel", "Löschen mit Rückgängig", "Abhaken und Tagesabschluss lassen sich zurücknehmen", "Offline: wartende Tage, Versuchsgrenze, Wochenrückblick, Zeilenverlauf und Wiedervorlage-Grund", "Getippte Kürzel ohne Automatik", "Outliner: Alt+↑/↓ verschiebt Zeilen mit Unterpunkten, Tab rückt Unterpunkte ein, Shift+Tab aus", "Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn", "Volltextsuche über alle Tage mit Datums-, Status- und Entitätsfiltern und Zeilensprung", "Tagesabschluss bündelt Fristen, Zusagen, Aufgaben, Unzugeordnetes, Wiedervorlagen und verlangt eine Bestätigung für offene Vortage"],
   limitations: [
     "Der Abschluss prüft die gespeicherte Originalaufgabe. Die Bedienung im Browser wird dabei nicht geprüft.",
     "Kürzel belegen die Zuordnung nur vor; erstellt wird erst mit dem Abschluss, und Mehrdeutiges bleibt Text.",
@@ -747,6 +751,47 @@ export const daySlipLifecycleScenario: TestScenario = {
         return failed.length
           ? { ok: false, message: `Fehler: ${failed.join(", ")}`, details: checks }
           : { ok: true, message: "Häkchen, Löschen und Abschluss lassen sich vollständig zurücknehmen.", details: checks };
+      },
+    },
+    {
+      id: "sync-transparency", label: "Sync-Zustand, Wochenrückblick und Zeilenverlauf sagen die Wahrheit", kind: "logic",
+      run: async () => {
+        const waiting: PendingWrite = { key: "2026-11-06", version: 2, enqueuedAt: 1, attempts: 1, lastError: "Netzfehler" };
+        const offline = summarizeDaySlipSync({ pending: [waiting], online: false, saveStatus: "saved" });
+        const capped = summarizeDaySlipSync({
+          pending: [{ ...waiting, attempts: MAX_AUTOMATIC_ATTEMPTS }],
+          online: true,
+          saveStatus: "error",
+        });
+        const day: DaySlipDayData = {
+          html: toParagraphHtml({ id: "a", text: "Erledigt" }) + toParagraphHtml({ id: "b", text: "Verschoben" }),
+          plainText: "Erledigt\nVerschoben",
+          struckLineIds: ["a"],
+          carriedTo: { b: "2026-11-07" },
+          dayMood: 4,
+          completedAt: "2026-11-06T18:00:00.000Z",
+          lineTimestamps: { a: { addedAt: "2026-11-06T08:00:00.000Z", checkedAt: "2026-11-06T09:00:00.000Z" } },
+          resolved: [{ lineId: "b", text: "Verschoben", target: "snoozed", snoozeUntil: "2026-11-10", snoozeNote: "wartet auf Antwort" }],
+        };
+        const review = buildDaySlipWeekReview({ "2026-11-06": day }, "2026-11-06");
+        const movedHistory = daySlipLineHistory(day, "b");
+        const checkedHistory = daySlipLineHistory(day, "a");
+        const checks = {
+          offlineHeisstOffline: offline.state === "offline" && offline.pendingCount === 1,
+          offlineNenntDenTag: offline.label.includes("1 Tag") && offline.details.length === 1,
+          versuchsgrenzeWirdFehler: capped.state === "error" && capped.failedCount === 1 && capped.label.includes("nicht übertragen"),
+          nichtUebertragenOhneAnzahl: !capped.label.includes("1 Tag warten"),
+          reviewZaehltTag: review.days === 1 && review.completedDays === 1 && review.lines === 2,
+          reviewTrenntErledigtUndOffen: review.done === 1 && review.snoozed === 1 && review.carried === 1,
+          reviewStimmung: review.moodAverage === 4,
+          verlaufZeigtHaken: checkedHistory.some(entry => entry.kind === "done"),
+          verlaufZeigtVerschiebung: movedHistory.some(entry => entry.text.includes("verschoben")),
+          verlaufZeigtWiedervorlageMitGrund: movedHistory.some(entry => entry.kind === "snoozed" && entry.text.includes("wartet auf Antwort")),
+        };
+        const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        return failed.length
+          ? { ok: false, message: `Fehler: ${failed.join(", ")}`, details: checks }
+          : { ok: true, message: "Sync-Anzeige, Wochenrückblick und Zeilenverlauf leiten ihren Zustand aus den gespeicherten Daten ab.", details: checks };
       },
     },
     {

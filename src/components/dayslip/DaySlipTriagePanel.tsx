@@ -78,6 +78,7 @@ export function DaySlipTriagePanel({
           <span className="text-[10px] text-muted-foreground">
             Erfasst {formatTimeStamp(stamp?.addedAt)} · Abgehakt {formatTimeStamp(stamp?.checkedAt)}
             {snoozeItem?.snoozeUntil && <> · Snooze bis {snoozeItem.snoozeUntil}</>}
+            {snoozeItem?.snoozeNote && <> · Grund: {snoozeItem.snoozeNote}</>}
           </span>
         </div>
         <fieldset disabled={isProcessing || !!resolution?.persisted} className="flex items-center gap-1 flex-shrink-0 disabled:opacity-60">
@@ -167,7 +168,7 @@ export function DaySlipTriagePanel({
               <ul className="space-y-1">
                 {[...overview.earlierFollowUps, ...overview.earlierOpen].slice(0, EARLIER_PREVIEW).map(item => (
                   <li key={`${item.dayKey}:${item.id}`} className="flex items-start justify-between gap-2">
-                    <span className="min-w-0 break-words">{item.text}</span>
+                    <span className="min-w-0 break-words">{item.text}{item.note ? <span className="block text-[10px] opacity-80">Grund: {item.note}</span> : null}</span>
                     <span className="shrink-0 text-[10px] opacity-80">{formatDate(item.dayKey).replace(/^\w+, /, "")}{item.snoozeUntil ? ` · fällig ${item.snoozeUntil}` : ""}</span>
                   </li>
                 ))}

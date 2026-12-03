@@ -17,12 +17,24 @@ import type { PendingWrite } from "./changeQueue";
  * als Fehler weitergereicht, statt einen nicht dauerhaften Stand vorzutäuschen.
  */
 
+export type DaySlipLinkStateSnapshot = Record<string, {
+  state: string;
+  dueDay?: string | null;
+  nextActionLabel?: string | null;
+  checkedAt: number;
+}>;
+
 export type OfflineSnapshot = {
   store: DaySlipStore;
   settings: DaySlipSettings;
   queue: PendingWrite[];
   /** Zuletzt bestätigte Serverrevision je Tag; ungespeicherte Tage tragen ihre Basis im Queue-Eintrag. */
   revisions?: Record<string, number>;
+  /**
+   * Letzter bekannter Stand verknüpfter Objekte samt Abgleichzeitpunkt. Offline nur
+   * zur Anzeige („Stand von …“) – nie Grundlage, um eine Verknüpfung zu lösen.
+   */
+  linkStates?: DaySlipLinkStateSnapshot;
   savedAt: number;
 };
 
@@ -131,7 +143,17 @@ const requestTarget = (request: unknown): IdbDatabase => (request as { result: I
 
 const emptySettings = (): DaySlipSettings => ({ recurringItems: [], dayTemplates: [], weekdayTemplates: {}, weekPlan: null });
 
-const emptySnapshot = (): OfflineSnapshot => ({ store: {}, settings: emptySettings(), queue: [], revisions: {}, savedAt: 0 });
+const emptySnapshot = (): OfflineSnapshot => ({ store: {}, settings: emptySettings(), queue: [], revisions: {}, linkStates: {}, savedAt: 0 });
+
+function normalizeLinkStates(value: unknown): DaySlipLinkStateSnapshot {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const entries = Object.entries(value as Record<string, unknown>).filter(([, entry]) => {
+    if (!entry || typeof entry !== "object") return false;
+    const checkedAt = Number((entry as { checkedAt?: unknown }).checkedAt);
+    return Number.isFinite(checkedAt) && checkedAt > 0;
+  });
+  return Object.fromEntries(entries) as DaySlipLinkStateSnapshot;
+}
 
 function normalizeRevisions(value: unknown): Record<string, number> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
@@ -151,27 +173,49 @@ function normalizeSnapshot(value: unknown): OfflineSnapshot | null {
     settings: (candidate.settings ?? emptySettings()) as DaySlipSettings,
     queue: Array.isArray(candidate.queue) ? candidate.queue.filter(entry => entry && typeof entry.key === "string") as PendingWrite[] : [],
     revisions: normalizeRevisions(candidate.revisions),
+    linkStates: normalizeLinkStates(candidate.linkStates),
     savedAt: typeof candidate.savedAt === "number" ? candidate.savedAt : 0,
   };
 }
 
 function createIndexedDbStore(db: IdbDatabase, key: string): DaySlipOfflineStore {
+  // Tippen erzeugt viele Schnappschüsse. Sie werden gebündelt und nacheinander
+  // geschrieben: Es läuft höchstens eine Transaktion, und der jeweils neueste Stand
+  // gewinnt, statt dass ältere Schreibvorgänge einen neueren überholen.
+  let chain: Promise<unknown> = Promise.resolve();
+  let latest: OfflineSnapshot | null = null;
+  const commit = (snapshot: OfflineSnapshot) => runTransaction(
+    db,
+    "readwrite",
+    store => store.put(snapshot, key),
+    "Tageszettel konnte nicht dauerhaft gespeichert werden.",
+  ).then(() => undefined);
+  const write = (snapshot: OfflineSnapshot): Promise<void> => {
+    latest = snapshot;
+    const run = chain.then(async () => {
+      const current = latest;
+      latest = null;
+      if (current) await commit(current);
+    });
+    chain = run.catch(() => undefined);
+    return run;
+  };
   return {
     backing: "indexeddb",
     read: () => runTransaction(db, "readonly", store => store.get(key), "IndexedDB konnte nicht gelesen werden.")
       .then(value => normalizeSnapshot(value)),
-    write: snapshot => runTransaction(
-      db,
-      "readwrite",
-      store => store.put(snapshot, key),
-      "Tageszettel konnte nicht dauerhaft gespeichert werden.",
-    ).then(() => undefined),
-    clear: () => runTransaction(
-      db,
-      "readwrite",
-      store => store.delete(key),
-      "Dauerhafte Tageszettel-Kopie konnte nicht gelöscht werden.",
-    ).then(() => undefined),
+    write,
+    clear: async () => {
+      // Ein noch wartender Schnappschuss darf die gerade gelöschte Kopie nicht wieder anlegen.
+      latest = null;
+      await chain.catch(() => undefined);
+      await runTransaction(
+        db,
+        "readwrite",
+        store => store.delete(key),
+        "Dauerhafte Tageszettel-Kopie konnte nicht gelöscht werden.",
+      );
+    },
   };
 }
 

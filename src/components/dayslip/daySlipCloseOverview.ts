@@ -24,6 +24,8 @@ export type DaySlipCloseLine = DaySlipLineEntry & {
 export type DaySlipCloseEarlierItem = DaySlipLineEntry & {
   dayKey: string;
   snoozeUntil?: string;
+  /** Grund der Wiedervorlage, falls beim Vertagen notiert. */
+  note?: string;
   source?: DaySlipSource;
 };
 
@@ -147,6 +149,7 @@ export function collectDueFollowUps(store: DaySlipStore, todayKey: string): DayS
         text: resolution.text,
         dayKey,
         ...(resolution.snoozeUntil ? { snoozeUntil: resolution.snoozeUntil } : {}),
+        ...(resolution.snoozeNote ? { note: resolution.snoozeNote } : {}),
         ...(day.sources?.[resolution.lineId] ? { source: day.sources[resolution.lineId] } : {}),
       });
     }

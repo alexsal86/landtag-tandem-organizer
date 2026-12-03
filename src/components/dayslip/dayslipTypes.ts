@@ -34,7 +34,7 @@ export interface DaySlipDayData {
 /** nextActionLabel: line mirrors a case's "next step"; striking it clears that step if still unchanged. */
 export type DaySlipSource = DaySlipLineSource;
 export type TaskOptions = { assignedTo?: string; dueDate?: string };
-export type ResolvedItem = { lineId: string; text: string; target: ResolveTarget; persisted?: boolean; entityId?: string; snoozeUntil?: string; taskOptions?: TaskOptions; error?: string };
+export type ResolvedItem = { lineId: string; text: string; target: ResolveTarget; persisted?: boolean; entityId?: string; snoozeUntil?: string; /** Freier Grund der Wiedervorlage; erscheint beim Fälligwerden und im Zeilenverlauf. */ snoozeNote?: string; taskOptions?: TaskOptions; error?: string };
 export type DaySlipStore = Record<string, DaySlipDayData>;
 export type DaySlipLineEntry = {
   id: string;

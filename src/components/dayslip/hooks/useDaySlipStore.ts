@@ -11,6 +11,7 @@ import { debugConsole } from "@/utils/debugConsole";
 import { DaySlipLineNode, $createDaySlipLineNode } from "@/components/lexical/DaySlipLineNode";
 import { LabeledHorizontalRuleNode } from "@/components/lexical/LabeledHorizontalRuleNode";
 import { useDaySlipPersistence } from "./useDaySlipPersistence";
+import type { DaySlipLinkStateSnapshot } from "../offline/offlineStore";
 import {
   type DaySlipDayData, type DaySlipLineEntry, type DaySlipSource,
   type ResolvedItem, type ResolveTarget, type TaskOptions, type DaySlipSettings,
@@ -38,7 +39,7 @@ export type DaySlipStoreOptions = {
 export function useDaySlipStore(userId: string, tenantId: string, options?: DaySlipStoreOptions) {
   const queryClient = useQueryClient();
   const persistence = useDaySlipPersistence(userId, tenantId);
-  const { store, storeRef, setStore, settings, setSettings, ready, flush, mergeVersion } = persistence;
+  const { store, storeRef, setStore, settings, setSettings, ready, flush, mergeVersion, saveLinkStates } = persistence;
   const [resolveMode, setResolveMode] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const processing = useRef(false);
@@ -205,7 +206,7 @@ export function useDaySlipStore(userId: string, tenantId: string, options?: DayS
     setEditorReloadToken(token => token + 1);
   }, [ready, setStore, storeRef, todayKey]);
 
-  const toggleResolveLine = useCallback((lineId: string, text: string, target: ResolveTarget, snoozeUntil?: string, taskOptions?: TaskOptions) => {
+  const toggleResolveLine = useCallback((lineId: string, text: string, target: ResolveTarget, snoozeUntil?: string, taskOptions?: TaskOptions, snoozeNote?: string) => {
     changeDay(day => {
       const existing = day.resolved?.find(item => item.lineId === lineId);
       if (existing?.persisted) return day;
@@ -214,7 +215,12 @@ export function useDaySlipStore(userId: string, tenantId: string, options?: DayS
       const struck = new Set(day.struckLineIds ?? day.struckLines ?? []);
       if (undo) struck.delete(lineId); else struck.add(lineId);
       const resolved = (day.resolved ?? []).filter(item => item.lineId !== lineId);
-      if (!undo) resolved.push({ lineId, text, target, snoozeUntil: target === "snoozed" ? snoozeUntil ?? toDayKey(tomorrow) : undefined, taskOptions });
+      if (!undo) resolved.push({
+        lineId, text, target,
+        snoozeUntil: target === "snoozed" ? snoozeUntil ?? toDayKey(tomorrow) : undefined,
+        snoozeNote: target === "snoozed" && snoozeNote?.trim() ? snoozeNote.trim() : undefined,
+        taskOptions,
+      });
       return { ...day, struckLineIds: [...struck], resolved };
     });
   }, [changeDay, todayKey]);
@@ -299,8 +305,11 @@ export function useDaySlipStore(userId: string, tenantId: string, options?: DayS
       }
     }
     if (!mounted.current) return false;
-    const saved = await flush();
-    return success && saved;
+    // Der Serverlauf entscheidet nicht mehr über den Abschluss: Die Tagesfassung steht
+    // in der dauerhaften Warteschlange. Offen bleiben darf nur eine fehlgeschlagene
+    // Zuordnung, die an der Zeile sichtbar ist.
+    await flush();
+    return success;
   }, [todayKey, storeRef, createResolvedItem, setStore, flush]);
 
   const completeDay = useCallback(async (): Promise<boolean> => {
@@ -314,10 +323,11 @@ export function useDaySlipStore(userId: string, tenantId: string, options?: DayS
     try {
       if (!await persistResolvedItems(key) || !mounted.current) return false;
       setStore(prev => ({ ...prev, [key]: { ...(prev[key] ?? emptyDay()), completedAt: new Date().toISOString() } }));
-      if (await flush()) return true;
-      // A failed completion write stays visibly open and retryable.
-      setStore(prev => ({ ...prev, [key]: { ...prev[key], completedAt: undefined } }));
-      return false;
+      // Offline-first: Der Abschluss ist eine lokale Entscheidung und bleibt bestehen.
+      // Die Fassung liegt in der Warteschlange und wird nach Verbindung übertragen;
+      // die Sync-Anzeige zeigt sie als wartend.
+      await flush();
+      return true;
     } finally { processing.current = false; if (mounted.current) setIsProcessing(false); }
   }, [ready, todayKey, storeRef, persistResolvedItems, setStore, flush]);
 
@@ -327,6 +337,37 @@ export function useDaySlipStore(userId: string, tenantId: string, options?: DayS
     setResolveMode(false);
     await flush();
   }, [todayKey, setStore, flush]);
+
+  /** Fehlgeschlagene Zuordnungen werden bei Verbindung erneut versucht – nur diese, nie bloß vorgemerkte. */
+  const retryingExports = useRef(false);
+  const retryFailedExports = useCallback(async () => {
+    if (!ready || processing.current || retryingExports.current || !navigator.onLine) return;
+    const keys = Object.keys(storeRef.current).filter(key =>
+      (storeRef.current[key]?.resolved ?? []).some(item => !item.persisted && !!item.error
+        && ["note", "task", "decision"].includes(item.target)));
+    if (!keys.length) return;
+    retryingExports.current = true;
+    processing.current = true;
+    try {
+      for (const key of keys) await persistResolvedItems(key);
+    } finally {
+      processing.current = false;
+      retryingExports.current = false;
+    }
+  }, [persistResolvedItems, ready, storeRef]);
+  useEffect(() => {
+    if (!ready) return;
+    const run = () => { void retryFailedExports(); };
+    run();
+    window.addEventListener("online", run);
+    window.addEventListener("focus", run);
+    const timer = setInterval(run, 60000);
+    return () => {
+      window.removeEventListener("online", run);
+      window.removeEventListener("focus", run);
+      clearInterval(timer);
+    };
+  }, [ready, retryFailedExports]);
 
   const createFromLine = useCallback(async (lineId: string, text: string, target: "note" | "task", taskOptions?: TaskOptions): Promise<boolean> => {
     if (!ready || processing.current || storeRef.current[todayKey]?.completedAt) return false;
@@ -453,6 +494,19 @@ export function useDaySlipStore(userId: string, tenantId: string, options?: DayS
         debugConsole.error("Verknüpfungen des Tageszettels konnten nicht abgeglichen werden", error);
         return null;
       }
+      // Letzten Stand für die Offline-Anzeige festhalten. Er dient nur der Information
+      // („Stand von …“) und löst nie eine Verknüpfung.
+      const linkCache: DaySlipLinkStateSnapshot = {};
+      const checkedAt = Date.now();
+      states.forEach((state, key) => {
+        linkCache[key] = {
+          state: state.state,
+          dueDay: state.dueDay ?? null,
+          nextActionLabel: state.nextActionLabel ?? null,
+          checkedAt,
+        };
+      });
+      if (Object.keys(linkCache).length) saveLinkStates(linkCache);
       const changedDays: string[] = [];
       const changes: DaySlipReconcileChanges = { checked: [], reopened: [], unlinked: [], relabeled: [], removed: [] };
       for (const key of Object.keys(storeRef.current)) {
@@ -464,7 +518,7 @@ export function useDaySlipStore(userId: string, tenantId: string, options?: DayS
         (Object.keys(changes) as Array<keyof DaySlipReconcileChanges>).forEach(name => changes[name].push(...preview.changes[name]));
       }
     return { changedDays, changes };
-  }, [changeDay, storeRef, todayKey]);
+  }, [changeDay, saveLinkStates, storeRef, todayKey]);
 
   // Läufe werden aneinandergereiht: Ein während eines Abgleichs ausgelöstes Ereignis wird
   // danach mit den dann aktuellen Daten nachgeholt, statt verloren zu gehen.

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ArrowLeft, ChevronLeft, ChevronRight, Ellipsis, ClipboardPen, Search, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ChevronLeft, ChevronRight, Cloud, CloudOff, CloudUpload, Ellipsis, ClipboardPen, Search, X } from "lucide-react";
 import { Anchor as PopoverAnchor } from "@radix-ui/react-popover";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
@@ -9,6 +9,7 @@ import { formatDate } from "./dayslipTypes";
 import type { DaySlipDayView, OpenPastDay } from "./daySlipNavigation";
 import type { SaveStatus } from "./hooks/useDaySlipPersistence";
 import { DaySlipCommandHelp } from "./DaySlipCommandHelp";
+import type { DaySlipSyncSummary } from "./daySlipSyncStatus";
 
 type DaySlipPanelHeaderProps = {
   dayView: DaySlipDayView;
@@ -16,6 +17,7 @@ type DaySlipPanelHeaderProps = {
   saveStatus: SaveStatus;
   saveError: string | null;
   deadlineError: string | null;
+  sync: DaySlipSyncSummary;
   appointments?: ReactNode;
   onRetrySave: () => void;
   onSelectDay: (key: string) => void;
@@ -35,6 +37,7 @@ export function DaySlipPanelHeader({
   saveStatus,
   saveError,
   deadlineError,
+  sync,
   appointments,
   onRetrySave,
   onSelectDay,
@@ -61,6 +64,10 @@ export function DaySlipPanelHeader({
     : saveStatus === "error" ? "bg-destructive"
     : saveError ? "bg-destructive"
     : saveStatus === "saved" ? "bg-green-700 dark:bg-green-500" : saveStatus === "saving" ? "bg-palette-amber" : "bg-muted-foreground";
+  const SyncIcon = sync.state === "offline" ? CloudOff
+    : sync.state === "error" ? AlertTriangle
+    : sync.state === "pending" || sync.state === "syncing" ? CloudUpload
+    : Cloud;
 
   return (
     <header className="shrink-0 border-b border-border/60 px-4 pb-1.5 pt-2">
@@ -119,6 +126,40 @@ export function DaySlipPanelHeader({
           </span>
         </div>
         <div className="flex items-center gap-2">
+          <Popover>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                aria-label={sync.label}
+                title={sync.details.length ? sync.details.join(" · ") : sync.label}
+                className={cn(
+                  "inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px]",
+                  sync.state === "error" && "border-destructive/40 bg-destructive/10 text-destructive",
+                  sync.state === "offline" && "border-palette-amber/40 bg-palette-amber/10 text-palette-amber",
+                  (sync.state === "pending" || sync.state === "syncing") && "border-border/60 bg-muted/40 text-muted-foreground",
+                  sync.state === "ok" && "border-transparent text-muted-foreground hover:bg-muted",
+                )}
+              >
+                <SyncIcon className="size-3" aria-hidden="true" />
+                <span>{sync.state === "ok" ? "Synchron"
+                  : sync.pendingCount > 0 ? `${sync.pendingCount} wartend`
+                  : sync.state === "offline" ? "Offline"
+                  : sync.state === "syncing" ? "Überträgt …"
+                  : "Nicht übertragen"}</span>
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="end" sideOffset={4} className="w-72 space-y-2 text-xs">
+              <p className="font-medium" role={sync.state === "error" ? "alert" : "status"}>{sync.label}</p>
+              {sync.details.length > 0 && (
+                <ul className="max-h-40 space-y-1 overflow-y-auto text-muted-foreground">
+                  {sync.details.map(detail => <li key={detail}>{detail}</li>)}
+                </ul>
+              )}
+              {sync.pendingCount > 0 && (
+                <button type="button" className="underline" onClick={onRetrySave}>Jetzt übertragen</button>
+              )}
+            </PopoverContent>
+          </Popover>
           {pastOpenDays.length > 0 && (
             <Popover>
               <PopoverTrigger asChild>
