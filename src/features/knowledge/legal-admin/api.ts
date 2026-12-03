@@ -9,7 +9,10 @@ import type {
 import type { LegalImportRpc } from "../legal-import/pipeline";
 import { identitySnapshotFromRpc } from "./logic";
 import type {
+  AdminActArchiveResult,
   AdminActDetail,
+  AdminActPurgeResult,
+  AdminActUsage,
   AdminActUpdateInput,
   AdminActsPage,
   AdminCorrectionInput,
@@ -182,6 +185,49 @@ export const applyAdminImport = async (
     { rpc: legalImportRpc, classify },
   );
 };
+
+export const getAdminActUsage = (actId: string): Promise<AdminActUsage> =>
+  call<AdminActUsage>("legal_corpus_admin_act_usage", { p_act: actId });
+
+export const archiveAdminAct = (
+  actId: string,
+  revision: number,
+  reason: string,
+): Promise<AdminActArchiveResult> =>
+  call("legal_corpus_admin_act_archive", {
+    p_act: actId,
+    p_revision: revision,
+    p_reason: reason,
+  });
+
+export const restoreAdminAct = (
+  actId: string,
+  revision: number,
+): Promise<AdminActArchiveResult> =>
+  call("legal_corpus_admin_act_restore", {
+    p_act: actId,
+    p_revision: revision,
+  });
+
+export const purgeAdminAct = (
+  actId: string,
+  revision: number,
+  acknowledgeUsage: boolean,
+): Promise<AdminActPurgeResult> =>
+  call("legal_corpus_admin_act_purge", {
+    p_act: actId,
+    p_revision: revision,
+    p_acknowledge_usage: acknowledgeUsage,
+  });
+
+export const unpublishAdminVersion = (
+  versionId: string,
+  revision: number,
+): Promise<unknown> =>
+  call("legal_corpus_admin_version_unpublish", {
+    p_version: versionId,
+    p_revision: revision,
+  });
 
 export const updateAdminAct = (input: AdminActUpdateInput): Promise<{ id: string; revision: number }> =>
   call("legal_corpus_admin_act_update", {

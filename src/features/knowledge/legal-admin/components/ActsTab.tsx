@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { AlertCircle, Search } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -156,6 +157,9 @@ export function ActsTab({ onOpenAct }: Props) {
                       </div>
                     </dl>
                     <div className="flex flex-wrap items-center gap-2">
+                      {act.archived_at ? (
+                        <Badge variant="secondary">Archiviert</Badge>
+                      ) : null}
                       <VerificationBadge status={act.latest_verification_status} />
                       <CompletenessBadge status={act.latest_completeness} />
                       <SyntheticBadge sourceKey={act.latest_source_key} />
