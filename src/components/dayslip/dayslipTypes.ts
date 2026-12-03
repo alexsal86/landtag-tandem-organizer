@@ -25,6 +25,8 @@ export interface DaySlipDayData {
    * bei jeder Übernahme mit und macht alte Punkte sichtbar („Noch aktuell?“).
    */
   carryCount?: Record<string, number>;
+  /** Dauerhafte Antwort auf „Noch aktuell?“ („Ja, bleibt“); gesetzt = an diesem Tag nicht erneut fragen. */
+  agePromptAnsweredAt?: string;
   completedAt?: string;
   recurringInjected?: boolean;
   weekPlanInjected?: boolean;

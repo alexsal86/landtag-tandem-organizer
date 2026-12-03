@@ -1,7 +1,9 @@
 import "@testing-library/jest-dom/vitest";
 import { act, render, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { $getRoot, $getSelection, $isRangeSelection, ParagraphNode, KEY_ARROW_DOWN_COMMAND, KEY_ENTER_COMMAND, KEY_TAB_COMMAND, type LexicalEditor, type TextNode } from "lexical";
+import { $getRoot, $getSelection, $isRangeSelection, ParagraphNode, KEY_ARROW_DOWN_COMMAND, KEY_ARROW_UP_COMMAND, KEY_ENTER_COMMAND, KEY_TAB_COMMAND, type LexicalEditor, type TextNode } from "lexical";
+import { HorizontalRuleNode } from "@lexical/react/LexicalHorizontalRuleNode";
+import { LabeledHorizontalRuleNode } from "@/components/lexical/LabeledHorizontalRuleNode";
 import { $generateHtmlFromNodes } from "@lexical/html";
 import { DaySlipLexicalEditor, type DaySlipEditorProps } from "../DaySlipLexicalEditor";
 import { $createDaySlipLineNode, DaySlipLineNode } from "@/components/lexical/DaySlipLineNode";
@@ -127,6 +129,32 @@ describe("Tageszettel editor", () => {
     });
     expect(order()).toEqual(["pm", "s2", "s1", "s1a"]);
     expect(view.container.querySelector('p[data-line-id="s1a"]')).toHaveAttribute("data-indent", "1");
+  });
+
+  it("behält Trennlinien samt ihrer Position beim Verschieben mit Alt+↑/↓", async () => {
+    let editor!: LexicalEditor;
+    const initial = props(value => { editor = value; });
+    const editorConfig = {
+      ...initial.editorConfig,
+      nodes: [DaySlipLineNode, HorizontalRuleNode, LabeledHorizontalRuleNode, { replace: ParagraphNode, with: () => $createDaySlipLineNode(), withKlass: DaySlipLineNode }],
+    };
+    const html = '<p data-line-id="a">A</p><hr><p data-line-id="b">B</p><div class="labeled-hr" data-label="Abschnitt"></div><p data-line-id="c">C</p>';
+    const view = render(<DaySlipLexicalEditor {...initial} editorConfig={editorConfig} initialHtml={html} />);
+    await waitFor(() => expect(view.getByRole("textbox")).toHaveTextContent("A"));
+    const kinds = () => editor.getEditorState().read(() => $getRoot().getChildren()
+      .map(node => node instanceof DaySlipLineNode ? node.getLineId() : node.getType()));
+    const move = async (rootIndex: number, command: typeof KEY_ARROW_DOWN_COMMAND) => act(async () => {
+      editor.update(() => { $getRoot().getChildren()[rootIndex].getFirstChildOrThrow<TextNode>().select(0, 0); }, { discrete: true });
+      editor.dispatchCommand(command, new KeyboardEvent("keydown", { key: command === KEY_ARROW_DOWN_COMMAND ? "ArrowDown" : "ArrowUp", altKey: true }));
+    });
+
+    // B wandert unter C; beide Trennlinien bleiben an ihren Indizes 1 und 3 stehen.
+    await move(2, KEY_ARROW_DOWN_COMMAND);
+    expect(kinds()).toEqual(["a", "horizontalrule", "c", "labeled-horizontal-rule", "b"]);
+    // C wandert wieder über A; die Trennlinien bleiben weiterhin an derselben Stelle.
+    await move(2, KEY_ARROW_UP_COMMAND);
+    expect(kinds()).toEqual(["c", "horizontalrule", "a", "labeled-horizontal-rule", "b"]);
+    expect(view.container.querySelectorAll("p")).toHaveLength(3);
   });
 
   it("retains an imported task link in both editor JSON and exported HTML", async () => {

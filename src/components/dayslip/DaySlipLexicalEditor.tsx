@@ -191,8 +191,14 @@ function DaySlipOutlinePlugin() {
       const reordered = ordered.some((node, position) => node !== nodes[position]);
       // Unterpunkte wandern mit ihrer Zeile; die Auswahl bleibt an der aktiven Zeile.
       if (reordered && ordered.every((node): node is DaySlipLineNode => Boolean(node))) {
+        // Nur die Zeilenplätze werden neu belegt. Trennlinien (und jeder andere
+        // Block) bleiben an ihrer bisherigen Position stehen, statt beim Neuaufbau
+        // aus Zeilenknoten verloren zu gehen.
+        let lineIndex = 0;
+        const children = $getRoot().getChildren().map(child =>
+          $isDaySlipLineNode(child) ? ordered[lineIndex++] as DaySlipLineNode : child);
         $getRoot().clear();
-        $getRoot().append(...ordered);
+        $getRoot().append(...children);
       }
       next.forEach(line => byId.get(line.id)?.setLevel(line.indent));
       // Beim Verschieben bleiben die Knoten samt Text erhalten; nur die Reihenfolge

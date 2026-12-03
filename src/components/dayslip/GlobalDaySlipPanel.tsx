@@ -33,7 +33,7 @@ import { DaySlipPanelHeader } from "./DaySlipPanelHeader";
 import { summarizeDaySlipSync } from "./daySlipSyncStatus";
 import { daySlipLineHistory } from "./daySlipLineHistory";
 import { buildDaySlipWeekReview } from "./daySlipWeekReview";
-import { STALE_CARRY_THRESHOLD, carriedTimes, staleCarryLines } from "./daySlipCarryAge";
+import { STALE_CARRY_THRESHOLD, carryAgesForDay, staleCarryAgeLines } from "./daySlipCarryAge";
 import { DaySlipSettingsView } from "./DaySlipSettingsView";
 import { DaySlipArchiveView } from "./DaySlipArchiveView";
 import { DaySlipWeekPlanning } from "./DaySlipWeekPlanning";
@@ -112,6 +112,15 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
   useEffect(() => { if (!open) setViewKey(ds.todayKey); }, [open, ds.todayKey]);
   const dayView = useMemo(() => resolveDayView(ds.store, ds.todayKey, viewKey), [ds.store, ds.todayKey, viewKey]);
   const viewDay = useMemo(() => ds.store[dayView.key] ?? emptyDay(), [ds.store, dayView.key]);
+  // Das Alter bestehender Zeilen steht schon beim Öffnen fest: aus gleichem Text
+  // an Vortagen bzw. der carriedTo-Kette, ohne auf drei neue Übernahmen zu warten.
+  // Heute wird nur einmal indiziert: Die Tagesansicht übernimmt das Ergebnis
+  // des heutigen Zettels, statt denselben Index ein zweites Mal zu bauen.
+  const todayCarryAges = useMemo(() => carryAgesForDay(ds.store, ds.todayKey), [ds.store, ds.todayKey]);
+  const viewCarryAges = useMemo(
+    () => dayView.key === ds.todayKey ? todayCarryAges : carryAgesForDay(ds.store, dayView.key),
+    [ds.store, dayView.key, ds.todayKey, todayCarryAges],
+  );
   useEffect(() => { setSourcePreview(null); }, [dayView.key, grouped, listFilter, open, showSettings, showArchive, showSearch]);
   const viewOpenCount = useMemo(() => openLineCount(viewDay), [viewDay]);
   // Planned lines the automatic start decision left out because today's slip had already begun.
@@ -124,7 +133,19 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
   const weekReview = useMemo(() => buildDaySlipWeekReview(ds.store, ds.todayKey), [ds.store, ds.todayKey]);
   // „Noch aktuell?“ wird je Tag einmal beantwortet, nicht bei jedem Render erneut gefragt.
   const [agePromptDay, setAgePromptDay] = useState<string | null>(null);
-  const staleLines = useMemo(() => staleCarryLines(ds.todayData), [ds.todayData]);
+  const staleLines = useMemo(() => staleCarryAgeLines(ds.todayData, todayCarryAges), [ds.todayData, todayCarryAges]);
+  // „Ja, bleibt“ gilt dauerhaft für diesen Tag; Rückgängig nimmt Antwort und Ausblenden zurück.
+  const answerAgePrompt = useCallback(() => {
+    if (!ds.acknowledgeAgePrompt()) return;
+    setAgePromptDay(ds.todayKey);
+    notify.undoable("„Noch aktuell?“ beantwortet", {
+      description: "Rückgängig fragt beim nächsten Öffnen wieder.",
+      duration: 6000,
+      onUndo: () => { ds.clearAgePromptAnswer(); setAgePromptDay(null); },
+      undoneMessage: "Antwort zurückgenommen",
+      undoneDescription: "„Noch aktuell?“ fragt beim nächsten Öffnen wieder.",
+    });
+  }, [ds.acknowledgeAgePrompt, ds.clearAgePromptAnswer, ds.todayKey]);
   const sync = useMemo(() => summarizeDaySlipSync({
     pending: ds.pending,
     online: ds.online,
@@ -290,26 +311,45 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
     return () => window.removeEventListener(DAY_SLIP_APPEND_EVENT, onAppend);
   }, [ds, showTodaySheet]);
 
-  // Done and priority live on the node; only the timestamp tooltip still needs the DOM.
-  const timestampSignature = JSON.stringify(viewDay.lineTimestamps ?? {});
-  const carrySignature = JSON.stringify(viewDay.carryCount ?? {});
+  // Done and priority live on the node; only the timestamp tooltip and the
+  // abgeleitete Altersmarke brauchen das DOM. Lexical baut die Zeilen beim
+  // Tippen und Neu-Rendern neu auf, deshalb beobachtet ein MutationObserver
+  // den Editor und setzt die Marke erneut, statt sich auf einen einmaligen Lauf
+  // zu verlassen. Beobachtet wird nur die Altersmarke, nicht der Quellpfeil.
   useEffect(() => {
-    if (!ds.editorRef.current) return;
+    const root = ds.editorRef.current?.getRootElement();
+    if (!root) return;
     const stamps = viewDay.lineTimestamps ?? {};
-    requestAnimationFrame(() => {
-      document.querySelectorAll<HTMLElement>(".day-slip-item").forEach((node) => {
+    let frame = 0;
+    const apply = () => {
+      frame = 0;
+      root.querySelectorAll<HTMLElement>(".day-slip-item").forEach((node) => {
         const id = node.dataset.lineId ?? "";
         const stamp = stamps[id];
         const timestamp = stamp ? `Erfasst: ${formatTimeStamp(stamp.addedAt)} · Abgehakt: ${formatTimeStamp(stamp.checkedAt)}` : "";
-        const carried = carriedTimes(viewDay, id);
-        const age = carried >= STALE_CARRY_THRESHOLD ? `${carried}× mitgenommen – noch aktuell?` : "";
+        const carryAge = viewCarryAges[id];
+        const carried = carryAge?.count ?? 0;
+        const derived = carryAge?.derived && carryAge.sinceDayKey ? ` – aus Vortagen abgeleitet (seit ${formatDate(carryAge.sinceDayKey)})` : "";
+        const age = carried >= STALE_CARRY_THRESHOLD ? `${carried}× mitgenommen${derived} – noch aktuell?` : "";
         node.title = [timestamp, age].filter(Boolean).join(" · ");
         // Nur Darstellung: Das Zeichen entsteht per CSS und wird nie Teil des HTML.
-        if (age) node.dataset.carryAge = String(carried);
-        else delete node.dataset.carryAge;
+        const value = age ? String(carried) : null;
+        if (node.dataset.carryAge !== (value ?? undefined)) {
+          if (value) node.dataset.carryAge = value;
+          else delete node.dataset.carryAge;
+        }
       });
-    });
-  }, [ds.editorRef, timestampSignature, carrySignature, viewDay.lineTimestamps, viewDay.carryCount, ds.editorReadyVersion]);
+    };
+    const schedule = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(apply);
+    };
+    apply();
+    const observer = new MutationObserver(schedule);
+    // Auch das Entfernen der Marke beim Neu-Rendern setzt sie wieder.
+    observer.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["data-carry-age"] });
+    return () => { observer.disconnect(); if (frame) cancelAnimationFrame(frame); };
+  }, [ds.editorRef, viewDay.lineTimestamps, viewCarryAges, ds.editorReadyVersion]);
 
   const handleEditorClick = useCallback((e: MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
@@ -465,17 +505,17 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
                   <button type="button" className="mt-1 underline" onClick={ds.clearMergeNotice}>Verstanden</button>
                 </div>
               )}
-              {staleLines.length > 0 && !ds.todayData.completedAt && !ds.resolveMode && agePromptDay !== ds.todayKey && (
+              {staleLines.length > 0 && !ds.todayData.completedAt && !ds.todayData.agePromptAnsweredAt && !ds.resolveMode && agePromptDay !== ds.todayKey && (
                 <div className="border-b border-palette-amber/40 bg-palette-amber/10 px-4 py-2 text-xs" role="status">
                   <p className="font-medium">
                     Noch aktuell? {staleLines.length === 1 ? "Eine Zeile wurde" : `${staleLines.length} Zeilen wurden`} schon {STALE_CARRY_THRESHOLD}× mitgenommen.
                   </p>
                   <ul className="mt-1 space-y-0.5 text-muted-foreground">
-                    {staleLines.slice(0, 3).map(line => <li key={line.id}>„{line.text}“ · {line.count}×</li>)}
+                    {staleLines.slice(0, 3).map(line => <li key={line.id}>„{line.text}“ · {line.count}×{line.derived && line.sinceDayKey ? ` · abgeleitet aus Vortagen seit ${formatDate(line.sinceDayKey)}` : ""}</li>)}
                     {staleLines.length > 3 && <li>… und {staleLines.length - 3} weitere</li>}
                   </ul>
                   <div className="mt-1 flex flex-wrap gap-2">
-                    <button type="button" className="rounded border border-palette-amber/50 px-2 py-0.5 hover:bg-palette-amber/20" onClick={() => setAgePromptDay(ds.todayKey)}>Ja, bleibt</button>
+                    <button type="button" className="rounded border border-palette-amber/50 px-2 py-0.5 hover:bg-palette-amber/20" onClick={answerAgePrompt}>Ja, bleibt</button>
                     <button type="button" className="rounded border border-border/60 px-2 py-0.5 hover:bg-muted" onClick={() => { setAgePromptDay(ds.todayKey); ds.setResolveMode(true); }}>Prüfen</button>
                   </div>
                 </div>
@@ -518,7 +558,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
                 filter={listFilter}
                 grouped={grouped}
                 readOnly={!canDropToDaySlip}
-                carryAges={ds.todayData.carryCount}
+                carryAges={todayCarryAges}
                 onOpenLine={id => { openFlatEditor(); jumpToLine(ds.todayKey, id, canDropToDaySlip); }}
                 onToggleDone={ds.toggleStrike}
                 onOpenSource={setSourcePreview}

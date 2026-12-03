@@ -271,6 +271,8 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
     if (!readyRef.current) return Promise.resolve(false);
     if (timer.current) clearTimeout(timer.current);
     if (!dirty.current.size && !settingsVersion.current) {
+      // Auch ohne Schreibvorgang gilt der aktuelle Warteschlangenstand sofort.
+      publishPending();
       if (active.current) { setSaveStatus("saved"); setSaveError(null); }
       return Promise.resolve(true);
     }
@@ -318,6 +320,8 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
             if (skipped > 0) {
               reportError(new Error(`${skipped === 1 ? "Ein Tag" : `${skipped} Tage`} konnten nicht übertragen werden. „Erneut versuchen“ startet einen neuen Lauf.`));
             }
+            // Aufgegebene oder übersprungene Fassungen stehen sofort mit Versuch und Fehler da.
+            publishPending();
             return false;
           }
           if (!syncWriteAllowedNow(userId, abortSignal)) return false;
@@ -327,6 +331,8 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
             // Bestätigte Fassung verlässt die dauerhafte Warteschlange.
             pendingWrites.current.delete(key);
           });
+          // Der Erfolg ist sofort sichtbar, nicht erst bei der nächsten Bearbeitung.
+          publishPending();
           persistOffline();
           const preferenceVersion = settingsVersion.current;
           if (preferenceVersion) {
@@ -339,6 +345,7 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
           try { cache(); } catch (error) { if (dirty.current.size || settingsVersion.current) throw error; }
         }
         retryCount.current = 0;
+        publishPending();
         if (active.current) { setSaveStatus("saved"); setSaveError(null); }
         return true;
       } catch (error) {
@@ -353,8 +360,11 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
           const base = entry ?? { key: attemptedKey, version, enqueuedAt: Date.now(), attempts: 0 };
           const message = error && typeof error === "object" && "message" in error ? String((error as { message: unknown }).message) : String(error);
           pendingWrites.current.set(attemptedKey, recordFailure([base], attemptedKey, version, message)[0]);
-          persistOffline();
+          // Versuchszähler und letzter Fehler gehen sofort in die Anzeige und den lokalen
+          // Spiegel; sonst stünde nach dem Fehlschlag weiterhin „wartend“ da.
+          cache();
         }
+        publishPending();
         reportError(error);
         // The local queue is retained for manual retry, reconnect and the next session.
         return false;
@@ -362,7 +372,7 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
     };
     saving.current = run();
     return saving.current;
-  }, [cache, persistOffline, reportError, userId, tenantId, saveDay]);
+  }, [cache, persistOffline, publishPending, reportError, userId, tenantId, saveDay]);
 
   const schedule = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);

@@ -1184,23 +1184,26 @@ html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast].toast-large 
 .day-slip-item[data-source-id] { padding-right: 1.75rem; }
 .day-slip-item[data-source-id]::after {
   content: "↗";
-  position: absolute; right: 0.25rem; top: 50%; transform: translateY(-50%);
-  width: 1.25rem; text-align: center; cursor: pointer;
+  position: absolute; right: 0.25rem; left: auto; top: 50%; transform: translateY(-50%);
+  width: 1.25rem; text-align: center; cursor: pointer; z-index: 1;
   color: hsl(var(--primary)); font-size: 0.8rem; border-radius: 0.25rem;
 }
 .day-slip-item[data-source-id]:hover::after { background: hsl(var(--muted)); }
 
-/* Tageszettel: mehrfach mitgenommene Zeilen tragen rechts ein dezentes Alterszeichen. */
-.day-slip-item { position: relative; }
+/* Tageszettel: mehrfach mitgenommene Zeilen tragen rechts ein dezentes Alterszeichen.
+   `position: relative` liefert bereits das Editor-Theme; hier nur die Marken, damit
+   der bestehende Quellpfeil denselben Bezugsrahmen behält. */
 .day-slip-item[data-carry-age] { padding-right: 2.5rem; }
 .day-slip-item[data-carry-age]::before {
   content: "↻ " attr(data-carry-age) "×";
-  position: absolute; right: 0.25rem; top: 50%; transform: translateY(-50%);
-  font-size: 0.65rem; line-height: 1; white-space: nowrap; pointer-events: none;
+  position: absolute; right: 0.25rem; left: auto; top: 50%; transform: translateY(-50%);
+  font-size: 0.65rem; line-height: 1; white-space: nowrap; pointer-events: none; z-index: 2;
   color: hsl(var(--muted-foreground) / 0.8);
 }
+/* Beide Marken stehen rechts nebeneinander: Quelle innen, Alter davor. */
 .day-slip-item[data-carry-age][data-source-id] { padding-right: 4rem; }
 .day-slip-item[data-carry-age][data-source-id]::before { right: 1.75rem; }
+.day-slip-item[data-carry-age][data-source-id]::after { right: 0.25rem; }
 
 
 /* Dashboard motion only changes composited properties. */

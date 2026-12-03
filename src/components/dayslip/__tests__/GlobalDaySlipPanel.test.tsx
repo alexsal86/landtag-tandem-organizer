@@ -56,6 +56,32 @@ function selectPanelOption(name: string) {
 }
 
 describe("Tageszettel panel", () => {
+  it("zeigt das aus Vortagen abgeleitete Alterszeichen schon beim Öffnen", async () => {
+    const text = "✅ Alte Anfrage ohne Zähler";
+    db.tables.set("day_slips", [-3, -2, -1, 0].map((offset, index) => ({
+      user_id: "user-a", tenant_id: "tenant", day_key: shiftDayKey(today, offset),
+      data: { html: toParagraphHtml({ id: `old-${index}`, text }), plainText: text },
+    })));
+    render(view());
+    await switchToFlatList();
+
+    // Drei Vortage genügen: Die Frage steht, bevor eine weitere Übernahme passiert.
+    expect(screen.getByText(/abgeleitet aus Vortagen seit/)).toBeInTheDocument();
+    // Eine verknüpfte Zeile trägt Quellpfeil und abgeleitetes Alterszeichen nebeneinander.
+    fireEvent(window, new CustomEvent(DAY_SLIP_APPEND_EVENT, { detail: {
+      text, source: { type: "task", id: "task-1" },
+    } }));
+    const line = await waitFor(() => {
+      const found = screen.getByRole("textbox").querySelector<HTMLElement>('.day-slip-item[data-source-id="task-1"]');
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    await waitFor(() => expect(line).toHaveAttribute("data-carry-age", "3"));
+    // Ein Neu-Rendern entfernt die Marke; der Observer setzt sie wieder.
+    line.removeAttribute("data-carry-age");
+    await waitFor(() => expect(line).toHaveAttribute("data-carry-age", "3"));
+  });
+
   it("filtert Zeilen mit Zählern und klappt die Gruppen einzeln ein", async () => {
     db.tables.set("day_slips", [{ user_id: "user-a", tenant_id: "tenant", day_key: today, data: {
       html: '<p data-line-id="hot">!! <strong>Rückruf</strong> <em>heute</em></p>' + toParagraphHtml({ id: "more", text: "Lesen" }),

@@ -739,7 +739,7 @@ Bekannte, nicht durch diesen Auftrag verursachte Fehlschläge:
 - `npm run test:selftest`: 136 von 137 Tests bestanden; der bestehende `runner.test.ts`-Cleanup-Test erwartet keine `press_releases`/`leave_requests`-Einträge aus `decision-lifecycle`.
 - `npm run typecheck:selftest` endet mit den bestehenden `Json`-Typfehlern in `history.ts`, `case-item-lifecycle.ts` und `day-slip-lifecycle.ts`; das neue Szenario und die Registry haben keine Typfehler.
 - `npm run typecheck:knowledge` endet mit dem bestehenden Fehler in `src/components/knowledge/hooks/useKnowledgeData.ts`; in `src/features/knowledge` und den neuen Dateien gibt es keine Typfehler.
-- `npm run check:supabase-rpc-types` meldet weiterhin die bestehenden fehlenden Typen `create_preparation_followup` und `get_latest_employee_meetings`; `legislative_memory_selftest` ist typisiert.
+- `npm run check:supabase-rpc-types` ist grün: `create_preparation_followup` und `get_latest_employee_meetings` sind mit `20261203140000_restore_preparation_and_employee_meeting_rpcs.sql` wieder in der aktiven Migration und in `types.ts` abgebildet; `legislative_memory_selftest` ist typisiert.
 - `npm run check:selftest-coverage` meldet bestehende veraltete Schema-/Coverage-Dateien und unzugeordnete Tabellen außerhalb dieses Auftrags; die Gesetzestabellen sind durch `laws-catalog`, `laws-links` und `legislative-memory` abgedeckt.
 
 Nicht ausgeführt: ein echter Lauf im angemeldeten Selbsttest-Center, ein Browser-Klicktest der Gesetzesakte, echte Mehrbenutzer-Gleichzeitigkeit sowie eine visuelle Prüfung von Mobile und Dark Mode. Die Vorschau antwortet ohne Anmeldung nur mit der Zugriffsschicht; ein belastbarer visueller Nachweis ist in dieser Umgebung nicht möglich.

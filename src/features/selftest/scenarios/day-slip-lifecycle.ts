@@ -20,7 +20,7 @@ import { applyOutlineAction, type DaySlipOutlineLine } from "@/components/daysli
 import { summarizeDaySlipSync } from "@/components/dayslip/daySlipSyncStatus";
 import { buildDaySlipWeekReview } from "@/components/dayslip/daySlipWeekReview";
 import { daySlipLineHistory } from "@/components/dayslip/daySlipLineHistory";
-import { STALE_CARRY_THRESHOLD, isStaleCarry, staleCarryLines } from "@/components/dayslip/daySlipCarryAge";
+import { STALE_CARRY_THRESHOLD, carryAgesForDay, isStaleCarry, staleCarryAgeLines, staleCarryLines } from "@/components/dayslip/daySlipCarryAge";
 import { shortcutPreview } from "@/components/dayslip/daySlipShortcutPreview";
 import type { PendingWrite } from "@/components/dayslip/offline/changeQueue";
 import { archiveNeighbours, buildArchiveEntry, matchesArchiveQuery } from "@/components/dayslip/daySlipArchive";
@@ -41,7 +41,7 @@ export const daySlipLifecycleScenario: TestScenario = {
   description: "Schreibt einen Tageszettel mit verlinkten Zeilen (Notiz, Aufgabe, Vorgang, Entscheidung), lädt ihn neu, prüft Vorlagen-, Wochenplan- und Routinenentscheidung, die Übernahme auf den Folgetag und den Export ohne Dublette. Prüft zudem den Abschluss einer übernommenen Originalaufgabe.",
   touches: ["day_slips", "tasks", "quick_notes"],
   features: ["dayslip"],
-  checks: ["Speichern und erneutes Laden", "Fremder Mandant wird beim Speichern abgewiesen", "Export-Ziele und lokaler Cache sind je Mandant getrennt", "Parallele Bearbeitung wird dreiseitig über stabile Zeilen-IDs zusammengeführt (Löschung, Formatierung, Reihenfolge, Wiedereröffnung, Metadaten)", "Zustandsabgleich verknüpfter Zeilen (erledigt, wieder geöffnet, Frist, gelöscht)", "Link-Erhalt bei Übernahme", "Keine doppelte Übernahme", "Abschluss der verknüpften Originalaufgabe", "Wochentag-Vorlage, Wochenplan und Routinen entscheiden einmal pro Tag; nur leere Zettel erhalten Vorlage und Plan", "Ausschuss-Vorlage aus den heutigen Terminarten (Kategorie, auch wiederkehrend)", "Archivierte Vorlagenentscheidung übersteht Speichern und Neuladen", "Export trifft dasselbe Ziel ohne Dublette (Aufgabe und Notiz)", "Schreiben in einen fremden Zettel wird verweigert, fremde Zettel bleiben unlesbar", "Stimmung übersteht Speichern und Neuladen", "Archiv trennt abgeschlossene und offene Tage nach dem Neuladen", "Frühere Tage ohne Abschluss bleiben lesbar", "Snooze-Vorschläge ohne doppeltes Ziel", "Löschen mit Rückgängig", "Abhaken und Tagesabschluss lassen sich zurücknehmen", "Offline: wartende Tage, Versuchsgrenze, Wochenrückblick, Zeilenverlauf und Wiedervorlage-Grund", "Alte Punkte: dritte Mitnahme, Alterszeichen, „Noch aktuell?“, Rückgängig und Zusammenführung", "Getippte Kürzel ohne Automatik", "Outliner: Alt+↑/↓ verschiebt Zeilen mit Unterpunkten, Tab rückt Unterpunkte ein, Shift+Tab aus", "Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn", "Volltextsuche über alle Tage mit Datums-, Status- und Entitätsfiltern und Zeilensprung", "Tagesabschluss bündelt Fristen, Zusagen, Aufgaben, Unzugeordnetes, Wiedervorlagen und verlangt eine Bestätigung für offene Vortage"],
+  checks: ["Speichern und erneutes Laden", "Fremder Mandant wird beim Speichern abgewiesen", "Export-Ziele und lokaler Cache sind je Mandant getrennt", "Parallele Bearbeitung wird dreiseitig über stabile Zeilen-IDs zusammengeführt (Löschung, Formatierung, Reihenfolge, Wiedereröffnung, Metadaten)", "Zustandsabgleich verknüpfter Zeilen (erledigt, wieder geöffnet, Frist, gelöscht)", "Link-Erhalt bei Übernahme", "Keine doppelte Übernahme", "Abschluss der verknüpften Originalaufgabe", "Wochentag-Vorlage, Wochenplan und Routinen entscheiden einmal pro Tag; nur leere Zettel erhalten Vorlage und Plan", "Ausschuss-Vorlage aus den heutigen Terminarten (Kategorie, auch wiederkehrend)", "Archivierte Vorlagenentscheidung übersteht Speichern und Neuladen", "Export trifft dasselbe Ziel ohne Dublette (Aufgabe und Notiz)", "Schreiben in einen fremden Zettel wird verweigert, fremde Zettel bleiben unlesbar", "Stimmung übersteht Speichern und Neuladen", "Archiv trennt abgeschlossene und offene Tage nach dem Neuladen", "Frühere Tage ohne Abschluss bleiben lesbar", "Snooze-Vorschläge ohne doppeltes Ziel", "Löschen mit Rückgängig", "Abhaken und Tagesabschluss lassen sich zurücknehmen", "Offline: wartende Tage, Versuchsgrenze, Wochenrückblick, Zeilenverlauf und Wiedervorlage-Grund", "Alte Punkte: Alter aus Vortagen abgeleitet, dritte Mitnahme, Alterszeichen, dauerhafte Antwort „Noch aktuell?“, Rückgängig und Zusammenführung", "Getippte Kürzel ohne Automatik", "Outliner: Alt+↑/↓ verschiebt Zeilen mit Unterpunkten, Tab rückt Unterpunkte ein, Shift+Tab aus", "Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn", "Volltextsuche über alle Tage mit Datums-, Status- und Entitätsfiltern und Zeilensprung", "Tagesabschluss bündelt Fristen, Zusagen, Aufgaben, Unzugeordnetes, Wiedervorlagen und verlangt eine Bestätigung für offene Vortage"],
   limitations: [
     "Der Abschluss prüft die gespeicherte Originalaufgabe. Die Bedienung im Browser wird dabei nicht geprüft.",
     "Kürzel belegen die Zuordnung nur vor; erstellt wird erst mit dem Abschluss, und Mehrdeutiges bleibt Text.",
@@ -837,9 +837,27 @@ export const daySlipLifecycleScenario: TestScenario = {
         }
         const sheet = store["2026-11-04"];
         const stale = staleCarryLines(sheet);
+        // Bestand von vor dem Zähler: derselbe offene Text an drei Vortagen reicht
+        // beim Öffnen für das Alterszeichen, ohne weitere Übernahme.
+        const oldText = "Alte Anfrage ohne Zähler";
+        const oldStore: DaySlipStore = {
+          "2026-11-10": { html: toParagraphHtml({ id: "old-1", text: oldText }), plainText: oldText },
+          "2026-11-11": { html: toParagraphHtml({ id: "old-2", text: oldText }), plainText: oldText },
+          "2026-11-12": { html: toParagraphHtml({ id: "old-3", text: oldText }), plainText: oldText },
+          "2026-11-13": { html: toParagraphHtml({ id: "old-4", text: oldText }), plainText: oldText },
+        };
+        const oldAges = carryAgesForDay(oldStore, "2026-11-13");
+        const oldStale = staleCarryAgeLines(oldStore["2026-11-13"], oldAges);
         const { day: without, removed } = removeLineFromDay(sheet, id);
         const restored = removed ? restoreLineToDay(without, removed) : without;
         const merged = mergeDaySlipsWithBase(sheet, sheet, { ...sheet, carryCount: undefined }).day;
+        // „Ja, bleibt“ hängt dauerhaft am Tag: Zusammenführung behält die Antwort,
+        // eine ausdrückliche Rücknahme bleibt zurückgenommen, Zeilen-Rückgängig verliert sie nicht.
+        const answered = { ...sheet, agePromptAnsweredAt: "2026-11-04T09:00:00.000Z" };
+        const answeredMerge = mergeDaySlipsWithBase(sheet, answered, { ...sheet, carryCount: undefined }).day;
+        const undoneMerge = mergeDaySlipsWithBase(answered, { ...sheet }, answered).day;
+        const undoTaken = removeLineFromDay(answered, id);
+        const restoredAnswered = undoTaken.removed ? restoreLineToDay(undoTaken.day, undoTaken.removed) : answered;
         const checks = {
           zaehlerReist: sheet.carryCount?.[id] === STALE_CARRY_THRESHOLD,
           schwelleIstDrei: STALE_CARRY_THRESHOLD === 3,
@@ -848,11 +866,18 @@ export const daySlipLifecycleScenario: TestScenario = {
           zeichenBleibtNachHaken: isStaleCarry({ ...sheet, struckLineIds: [id] }, id),
           rueckgaengigBehaeltAlter: restored.carryCount?.[id] === 3,
           mergeBehaeltAlter: Object.values(merged.carryCount ?? {}).includes(3),
+          antwortMerktTag: answered.agePromptAnsweredAt === "2026-11-04T09:00:00.000Z",
+          antwortUeberlebtMerge: answeredMerge.agePromptAnsweredAt === answered.agePromptAnsweredAt,
+          ruecknahmeUeberlebtMerge: undoneMerge.agePromptAnsweredAt === undefined,
+          antwortUeberlebtZeilenRueckgaengig: restoredAnswered.agePromptAnsweredAt === answered.agePromptAnsweredAt,
+          alterAusVortagen: oldAges["old-4"]?.count === 3 && oldAges["old-4"].derived === true,
+          alterNenntHerkunft: oldAges["old-4"]?.sinceDayKey === "2026-11-10" && oldAges["old-4"].evidence === "text",
+          alterLoestFrageAus: oldStale.length === 1 && oldStale[0].count === 3 && oldStale[0].derived === true,
         };
         const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
         return failed.length
           ? { ok: false, message: `Fehler: ${failed.join(", ")}`, details: checks }
-          : { ok: true, message: "Der Übernahme-Zähler reist mit, markiert ab der dritten Mitnahme und übersteht Rückgängig und Zusammenführung.", details: checks };
+          : { ok: true, message: "Der Übernahme-Zähler reist mit, markiert ab der dritten Mitnahme; „Ja, bleibt“ wird dauerhaft am Tag gemerkt und übersteht Zusammenführung und Rückgängig.", details: checks };
       },
     },
     {
