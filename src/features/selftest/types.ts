@@ -39,6 +39,9 @@ export interface TestStep {
   critical?: boolean;
   /** "logic" = prüft reine Regeln ohne Datenbank; Standard "db". */
   kind?: "db" | "logic" | "workflow";
+  /** Server-Prüfpunkte, die dieser Schritt erwartet (Schlüssel aus `checks`).
+   * Kommt später einer hinzu, gilt der letzte grüne Lauf als veraltet. */
+  expects?: string[];
   run: (ctx: TestContext) => Promise<StepResult>;
 }
 

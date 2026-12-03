@@ -1779,6 +1779,10 @@ export const decisionLifecycleScenario: TestScenario = {
     },
     {
       id: "outbox-hardening", label: "Outbox: Nachttrag, Doppelversand, Worker-Abbruch und Backoff", kind: "workflow",
+      expects: [
+        "missing_row_reconciled", "single_row_per_notification", "wrong_token_rejected",
+        "retry_deferred", "retry_exhausted_as_failed", "deleted_decision_skipped",
+      ],
       run: async (ctx) => {
         const response = await supabase.rpc("decision_outbox_hardening_selftest", { p_tenant: ctx.tenantId });
         if (response.error) return { ok: false, message: describeError(response.error) };
@@ -1855,6 +1859,10 @@ export const decisionLifecycleScenario: TestScenario = {
     },
     {
       id: "notification-single-path", label: "Benachrichtigungen: ein E-Mail-Pfad je Ereignis", kind: "workflow",
+      expects: [
+        "request_notification_created", "invitation_email_created", "no_duplicate_request_email",
+        "deadline_updated", "deadline_notification_created", "deadline_email_created",
+      ],
       run: async (ctx) => {
         const response = await supabase.rpc("decision_notification_single_path_selftest", { p_tenant: ctx.tenantId });
         if (response.error) return { ok: false, message: describeError(response.error) };
@@ -1874,6 +1882,10 @@ export const decisionLifecycleScenario: TestScenario = {
     },
     {
       id: "edit-transaction", label: "Bearbeiten als Transaktion: Teilnehmerwechsel und Votenschutz", kind: "workflow",
+      expects: [
+        "voter_removal_blocked", "atomic_rollback", "title_changed", "vote_preserved",
+        "single_removal_blocked", "delete_rolled_back",
+      ],
       run: async (ctx) => {
         const response = await supabase.rpc("edit_decision_selftest", { p_tenant: ctx.tenantId });
         if (response.error) return { ok: false, message: describeError(response.error) };
