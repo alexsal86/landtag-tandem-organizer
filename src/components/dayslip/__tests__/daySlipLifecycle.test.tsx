@@ -557,6 +557,24 @@ describe("Tageszettel lifecycle", () => {
     act(() => db.emit("quick_notes", { id: "n1", tenant_id: "tenant", is_archived: true }));
     expect(result.current.struckLineIds).toContain("line-1");
   });
+  it("veröffentlicht Versuchszähler und letzten Fehler sofort nach Fehlschlag und Erfolg", async () => {
+    db.tables.set("day_slips", [{ user_id: "user-a", tenant_id: "tenant", day_key: today(), data: day("Start") }]);
+    const { result } = await openStore();
+    act(() => { result.current.appendLinesToToday(["Neue Zeile"]); });
+
+    db.failures.set("day_slips:upsert", { message: "offline" });
+    await act(async () => { expect(await result.current.flush()).toBe(false); });
+    // Ohne eine weitere Bearbeitung steht der Fehlschlag schon in der Anzeige.
+    expect(result.current.pending).toEqual([
+      expect.objectContaining({ key: today(), attempts: 1, lastError: "offline" }),
+    ]);
+
+    db.failures.clear();
+    await act(async () => { expect(await result.current.retrySave()).toBe(true); });
+    // Und der Erfolg leert die Anzeige sofort.
+    expect(result.current.pending).toEqual([]);
+    expect(result.current.saveStatus).toBe("saved");
+  });
   it("merkt „Ja, bleibt“ dauerhaft am Tag und nimmt die Antwort mit Rückgängig zurück", async () => {
     db.tables.set("day_slips", [{ user_id: "user-a", tenant_id: "tenant", day_key: today(), data: day() }]);
     const first = await openStore();
