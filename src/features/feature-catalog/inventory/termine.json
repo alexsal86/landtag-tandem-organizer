@@ -965,6 +965,7 @@
           "get_authored_daily_briefing_read_status",
           "validate_daily_briefing_date",
           "save_day_slip",
+          "day_slip_tenant_guard_selftest",
           "search_day_slips",
           "set_appointment_briefing_depth"
         ],

@@ -1027,7 +1027,7 @@ Erzeugt Tagesbriefings und Tageszettel mit Terminen und Aufgaben, hält Lesebest
 - **Services:** —
 - **Hooks:** `src/features/briefings/hooks/useTodayBriefings.ts`, `src/features/briefings/hooks/useMarkBriefingRead.ts`, `src/features/briefings/hooks/useMyDraftBriefing.ts`, `src/features/briefings/hooks/useBriefingDayAppointments.ts`, `src/components/dayslip/hooks/useDaySlipStore.ts`, `src/components/dayslip/hooks/useDaySlipPersistence.ts`, `src/components/dayslip/hooks/useDaySlipSearch.ts`, `src/components/dayslip/hooks/useDaySlipLineJump.ts`, `src/components/dayslip/hooks/useDaySlipPanelChrome.ts`, `src/components/dayslip/hooks/useDaySlipArchiveView.ts`, `src/components/dayslip/hooks/useDaySlipSettingsForm.ts`, `src/components/dayslip/hooks/useDaySlipDayClose.ts`, `src/components/dayslip/hooks/useDaySlipLineContextMenu.ts`, `src/components/dayslip/hooks/useDaySlipDragDrop.ts`
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `can_view_daily_briefing_receipt`, `get_authored_daily_briefing_read_status`, `validate_daily_briefing_date`, `save_day_slip`, `search_day_slips`, `set_appointment_briefing_depth`
+- **Datenbankfunktionen:** `can_view_daily_briefing_receipt`, `get_authored_daily_briefing_read_status`, `validate_daily_briefing_date`, `save_day_slip`, `day_slip_tenant_guard_selftest`, `search_day_slips`, `set_appointment_briefing_depth`
 - **Tabellen:** `daily_briefings`, `daily_briefing_reads`, `day_slips`, `tasks`, `quick_notes`, `case_items`, `task_decisions`, `appointments`, `appointment_preparations`, `appointment_contacts`
 - **Abhängigkeiten:** —
 - **Selbsttests:** `daily-briefing-lifecycle`, `day-slip-lifecycle`
