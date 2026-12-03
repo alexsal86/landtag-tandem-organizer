@@ -5,7 +5,7 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/legacy/migrations",
-    "migrationCount": 1198,
+    "migrationCount": 1200,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
@@ -4158,6 +4158,7 @@
             "check:supabase/legacy/migrations/20261125130001_align_task_and_letter_status_values.sql",
             "insert:supabase/migrations/20261202060000_decision_follow_ups.sql",
             "insert:supabase/migrations/20261202750000_decision_follow_up_selftests_uuid_min.sql",
+            "insert:supabase/migrations/20261202770000_decision_follow_ups_selftest_typed_columns.sql",
             "write:supabase/migrations/20261202290000_decision_follow_up_retries.sql",
             "write:supabase/migrations/20261202750000_decision_follow_up_selftests_uuid_min.sql"
           ]
@@ -4224,7 +4225,8 @@
           "param": null,
           "sources": [
             "supabase/migrations/20261202060000_decision_follow_ups.sql",
-            "supabase/migrations/20261202750000_decision_follow_up_selftests_uuid_min.sql"
+            "supabase/migrations/20261202750000_decision_follow_up_selftests_uuid_min.sql",
+            "supabase/migrations/20261202770000_decision_follow_ups_selftest_typed_columns.sql"
           ],
           "guards": []
         },
@@ -6342,6 +6344,7 @@
             "insert:supabase/migrations/20261202680000_decision_server_rules_selftest_creator_deadline.sql",
             "insert:supabase/migrations/20261202730000_decision_server_rules_selftest_tenant_status.sql",
             "insert:supabase/migrations/20261202750000_decision_follow_up_selftests_uuid_min.sql",
+            "insert:supabase/migrations/20261202770000_decision_follow_ups_selftest_typed_columns.sql",
             "write:supabase/legacy/migrations/20260209100455_1f1d79dc-a773-4379-82bd-99a16d806d49.sql",
             "write:supabase/legacy/migrations/20261128210000_decision_notification_tenant.sql",
             "write:supabase/migrations/20261202340000_decision_archive_retention_audit.sql",
@@ -6446,7 +6449,8 @@
             "supabase/migrations/20261202340000_decision_archive_retention_audit.sql",
             "supabase/migrations/20261202680000_decision_server_rules_selftest_creator_deadline.sql",
             "supabase/migrations/20261202730000_decision_server_rules_selftest_tenant_status.sql",
-            "supabase/migrations/20261202750000_decision_follow_up_selftests_uuid_min.sql"
+            "supabase/migrations/20261202750000_decision_follow_up_selftests_uuid_min.sql",
+            "supabase/migrations/20261202770000_decision_follow_ups_selftest_typed_columns.sql"
           ],
           "guards": []
         },

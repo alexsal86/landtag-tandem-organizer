@@ -24497,6 +24497,10 @@ export type Database = {
         }
         Returns: Json
       }
+      day_slip_tenant_guard_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
       save_employee_hr_gdpr_declaration: {
         Args: { p_expected_version: string; p_tenant: string; p_text: string }
         Returns: string

@@ -120,16 +120,26 @@ export const daySlipLifecycleScenario: TestScenario = {
       id: "foreign-tenant-blocked", label: "Schreiben in einen fremden Mandanten wird serverseitig verweigert",
       run: async (ctx) => {
         const foreignTenant = crypto.randomUUID();
-        const { error } = await supabase.rpc("save_day_slip", {
+        // Der Client-Guard fängt fremde Mandantenargumente ab, bevor eine
+        // Anfrage den Server erreicht. Beide Grenzen werden geprüft: der Guard
+        // fail-closed und die Serverentscheidung in der Datenbank.
+        const client = await supabase.rpc("save_day_slip", {
           p_day_key: testDay(ctx.runId, 7),
           p_data: { html: "", plainText: "" } as unknown as Json,
           p_base_revision: null,
           p_tenant_id: foreignTenant,
         });
-        if (!error) return { ok: false, message: "Der fremde Mandant wurde angenommen." };
-        return error.code === "42501"
-          ? { ok: true, message: "Fremder Mandant abgewiesen (42501)." }
-          : { ok: false, message: `Unerwarteter Fehler statt Zugriffsverweigerung: ${describeError(error)}`, details: { code: error.code } };
+        const clientBlocked = client.error?.code === "TENANT_SCOPE_CONFLICT";
+        const { data, error } = await supabase.rpc("day_slip_tenant_guard_selftest", { p_tenant: ctx.tenantId });
+        if (error) return { ok: false, message: describeError(error) };
+        const report = data as { ok?: boolean; code?: string | null; message?: string } | null;
+        return {
+          ok: clientBlocked && report?.ok === true,
+          message: clientBlocked && report?.ok === true
+            ? "Der Client-Guard weist den fremden Mandanten ab, und auch der Server antwortet mit 42501."
+            : `Client-Guard: ${client.error?.code ?? "nicht ausgelöst"} · Server: ${report?.message ?? report?.code ?? "keine Antwort"}`,
+          details: { clientGuard: client.error?.code ?? null, serverCode: report?.code ?? null },
+        };
       },
     },
     {
