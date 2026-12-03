@@ -123,6 +123,8 @@ export function KnowledgeLawLinksPanel({
         <ul className={styles.lawLinks} aria-label="Bestehende Gesetzesbezüge">
           {items.map((link) => {
             const law = link.law;
+            const legalAct = link.legal_act;
+            const target = law ?? legalAct;
             const provisionLabel = knowledgeLawLinkLabel({
               provisionReference: link.provision_reference,
               legalProvisionId: link.legal_provision_id,
@@ -141,19 +143,24 @@ export function KnowledgeLawLinksPanel({
                 />
                 <div className={styles.lawLinkMain}>
                   <div className={styles.lawLinkTitle}>
-                    {law ? (
+                    {target ? (
                       <Link
                         className={styles.lawLinkLaw}
-                        to={lawDetailPath(law.id)}
+                        to={lawDetailPath(target.id)}
                       >
-                        {law.title}
+                        {target.title}
                       </Link>
                     ) : (
                       <span>Gesetz nicht verfügbar</span>
                     )}
-                    {law?.short_title && (
+                    {target?.short_title && (
                       <span className={`${styles.badge} ${styles.lawLinkBadge}`}>
-                        {law.short_title}
+                        {target.short_title}
+                      </span>
+                    )}
+                    {legalAct && (
+                      <span className={`${styles.badge} ${styles.lawLinkBadge}`}>
+                        Zentral
                       </span>
                     )}
                     {law?.archived_at && (
@@ -181,16 +188,16 @@ export function KnowledgeLawLinksPanel({
                       ? ` · Rechtsstand ${formatKnowledgeAsOfDate(link.legal_as_of)}`
                       : ""}
                   </p>
-                  {law && (
+                  {target && (
                     <Link
                       className={styles.lawLinkFile}
-                      to={lawDetailPath(law.id)}
+                      to={lawDetailPath(target.id)}
                     >
-                      Gesetzesakte öffnen
+                      {law ? "Gesetzesakte öffnen" : "Zentrales Gesetz öffnen"}
                     </Link>
                   )}
                 </div>
-                {editable && !link.superseded_at && (
+                {editable && !link.superseded_at && law && (
                   <div className={styles.lawLinkActions}>
                     <Button
                       className={`${styles.button} ${styles.compactAction}`}
@@ -198,7 +205,7 @@ export function KnowledgeLawLinksPanel({
                       size="sm"
                       disabled={write.isPending}
                       aria-label={`Gesetzesbezug ${
-                        law?.title ?? "Gesetz"
+                        target?.title ?? "Gesetz"
                       } bearbeiten`}
                       aria-haspopup="dialog"
                       title="Gesetzesbezug bearbeiten"

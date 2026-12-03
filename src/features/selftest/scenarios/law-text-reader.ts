@@ -15,6 +15,10 @@ import {
   searchLawTextProvisions,
 } from "@/features/knowledge/laws/reader";
 import {
+  buildLawSelectionExcerpt,
+  lawSelectionReference,
+} from "@/features/knowledge/laws/selection";
+import {
   compareLawTextDocuments,
   diffLawText,
 } from "@/features/knowledge/laws/compare";
@@ -98,6 +102,8 @@ export const lawTextReaderScenario: TestScenario = {
     "Die Read-RPC liefert für eine veröffentlichte Fassung denselben Fassungs-, Norm- und Vollständigkeitsvertrag wie der Reader",
     "Der Reader bietet für Akten ohne zentrale Fassung weiterhin den vorhandenen amtlichen Link",
     "Der Reader kennzeichnet die digitale Lesefassung ausdrücklich als nicht rechtsverbindlich gegenüber der amtlichen Verkündung",
+    "Eine Textmarkierung wird mit Paragraph und Absatz verknüpft und als Ausschnitt mit begrenztem Kontext vorher und nachher übernommen",
+    "Die Aktionskarte erscheint nach der Markierung inline unter dem Normtext, nicht als schwebendes Popup, und öffnet den vorhandenen Fragedialog",
     "Ein Stichtag wählt ausschließlich eine veröffentlichte Fassung, deren Gültigkeitsintervall den Tag enthält; sonst bleibt der Reader leer statt eine Ersatzfassung zu zeigen",
     "Bereits verkündete zukünftige Fassungen werden mit Verkündungs- und Geltungsdatum ausgewiesen",
     "Der Vergleich ordnet Normen ausschließlich über die bestätigte provision_id zu und behandelt gleichlautende Nummern ohne Identitätsnachweis als entfernt und neu",
@@ -168,6 +174,17 @@ export const lawTextReaderScenario: TestScenario = {
           legalVersionKindLabel("consolidated") === "Konsolidierte Lesefassung",
           legalCompletenessLabel("partial") === "Unvollständig",
           legalVerificationLabel("unverified") === "Ungeprüft",
+          lawSelectionReference("§ 7", "(2)") === "§ 7 Abs. 2",
+          lawSelectionReference("§ 7", "Abs. 2") === "§ 7 Abs. 2",
+          buildLawSelectionExcerpt({
+            text: "Die Schule fördert",
+            before: "vorheriger Text",
+            after: "nachfolgender Text",
+            provisionLabel: "§ 7",
+            paragraphLabel: "(2)",
+          })?.excerpt.includes(
+            "…vorheriger Text [Die Schule fördert] nachfolgender Text…",
+          ) === true,
         ];
         return {
           ok: checks.every(Boolean),

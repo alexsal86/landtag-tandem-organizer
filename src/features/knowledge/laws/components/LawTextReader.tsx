@@ -66,6 +66,10 @@ import { knowledgeQuestionPath } from "../../logic";
 import { AskQuestionDialog } from "../../components/AskQuestionDialog";
 import { LawProvisionKnowledge } from "./LawProvisionKnowledge";
 import { LawKnowledgeAssignDialog } from "./LawKnowledgeAssignDialog";
+import {
+  buildLawSelectionExcerpt,
+  type LawTextSelectionExcerpt,
+} from "../selection";
 import { LawTextComparison as LawTextComparisonView } from "./LawTextComparison";
 import workspaceStyles from "../../components/KnowledgeWorkspace.module.css";
 import styles from "./LawDetail.module.css";
@@ -81,6 +85,113 @@ interface LawTextReaderProps {
   params: URLSearchParams;
   onParamsChange: (params: URLSearchParams) => void;
   knowledgeEnabled?: boolean;
+  knowledgeScope?: "law" | "legal_act";
+}
+
+function treeContainsKey(node: LawTextTreeNode, key: string): boolean {
+  return (
+    node.provision.canonical_key === key ||
+    node.children.some((child) => treeContainsKey(child, key))
+  );
+}
+
+function TocItem({
+  node,
+  lawId,
+  versionId,
+  selectedKey,
+  depth,
+  counts,
+  onNavigate,
+}: {
+  node: LawTextTreeNode;
+  lawId: string;
+  versionId: string;
+  selectedKey: string | null;
+  depth: number;
+  counts: ReadonlyMap<string, LawProvisionKnowledgeCount>;
+  onNavigate: () => void;
+}) {
+  const provision = node.provision;
+  const hasChildren = node.children.length > 0;
+  const [expanded, setExpanded] = useState(
+    depth === 0 || Boolean(selectedKey && treeContainsKey(node, selectedKey)),
+  );
+  const selected = provision.canonical_key === selectedKey;
+  const count = counts.get(provision.provision_id);
+  const countLabel = lawProvisionKnowledgeCountLabel(count);
+  const title = provision.heading
+    ? `${provision.label} ${provision.heading}`
+    : provision.label;
+
+  useEffect(() => {
+    if (selectedKey && treeContainsKey(node, selectedKey)) {
+      setExpanded(true);
+    }
+  }, [node, selectedKey]);
+
+  return (
+    <li className={styles.tocItem}>
+      <div className={styles.tocNodeRow}>
+        {hasChildren ? (
+          <button
+            type="button"
+            className={styles.tocExpand}
+            aria-expanded={expanded}
+            aria-label={`${title} ${expanded ? "einklappen" : "ausklappen"}`}
+            onClick={() => setExpanded((open) => !open)}
+          >
+            {expanded ? (
+              <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" />
+            ) : (
+              <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" />
+            )}
+          </button>
+        ) : (
+          <span className={styles.tocExpandPlaceholder} aria-hidden="true" />
+        )}
+        <Link
+          className={`${styles.tocLink} ${selected ? styles.tocLinkSelected : ""}`}
+          to={lawTextPath(lawId, {
+            versionId,
+            normKey: provision.canonical_key,
+          })}
+          aria-current={selected ? "page" : undefined}
+          onClick={onNavigate}
+        >
+          <span className={styles.tocLabel}>{provision.label}</span>
+          {provision.heading && (
+            <span className={styles.tocHeading}>{provision.heading}</span>
+          )}
+          {countLabel && (
+            <span className={styles.tocCounts} aria-label={countLabel}>
+              {count && count.visible_count > 0 && (
+                <span className={styles.tocCount}>
+                  {count.visible_count} Wissen
+                </span>
+              )}
+              {count && count.open_count > 0 && (
+                <span className={`${styles.tocCount} ${styles.tocCountOpen}`}>
+                  {count.open_count} offen
+                </span>
+              )}
+            </span>
+          )}
+        </Link>
+      </div>
+      {hasChildren && expanded && (
+        <TocItems
+          nodes={node.children}
+          lawId={lawId}
+          versionId={versionId}
+          selectedKey={selectedKey}
+          depth={depth + 1}
+          counts={counts}
+          onNavigate={onNavigate}
+        />
+      )}
+    </li>
+  );
 }
 
 function TocItems({
@@ -102,55 +213,18 @@ function TocItems({
 }) {
   return (
     <ul className={styles.tocList} data-depth={depth}>
-      {nodes.map((node) => {
-        const provision = node.provision;
-        const selected = provision.canonical_key === selectedKey;
-        const count = counts.get(provision.provision_id);
-        const countLabel = lawProvisionKnowledgeCountLabel(count);
-        return (
-          <li key={provision.provision_id} className={styles.tocItem}>
-            <Link
-              className={`${styles.tocLink} ${selected ? styles.tocLinkSelected : ""}`}
-              to={lawTextPath(lawId, {
-                versionId,
-                normKey: provision.canonical_key,
-              })}
-              aria-current={selected ? "page" : undefined}
-              onClick={onNavigate}
-            >
-              <span className={styles.tocLabel}>{provision.label}</span>
-              {provision.heading && (
-                <span className={styles.tocHeading}>{provision.heading}</span>
-              )}
-              {countLabel && (
-                <span className={styles.tocCounts} aria-label={countLabel}>
-                  {count && count.visible_count > 0 && (
-                    <span className={styles.tocCount}>
-                      {count.visible_count} Wissen
-                    </span>
-                  )}
-                  {count && count.open_count > 0 && (
-                    <span className={`${styles.tocCount} ${styles.tocCountOpen}`}>
-                      {count.open_count} offen
-                    </span>
-                  )}
-                </span>
-              )}
-            </Link>
-            {node.children.length > 0 && (
-              <TocItems
-                nodes={node.children}
-                lawId={lawId}
-                versionId={versionId}
-                selectedKey={selectedKey}
-                depth={depth + 1}
-                counts={counts}
-                onNavigate={onNavigate}
-              />
-            )}
-          </li>
-        );
-      })}
+      {nodes.map((node) => (
+        <TocItem
+          key={node.provision.provision_id}
+          node={node}
+          lawId={lawId}
+          versionId={versionId}
+          selectedKey={selectedKey}
+          depth={depth}
+          counts={counts}
+          onNavigate={onNavigate}
+        />
+      ))}
     </ul>
   );
 }
@@ -269,6 +343,7 @@ export function LawTextReader({
   lawTitle,
   lawShortTitle = "",
   canWrite = false,
+  knowledgeScope = "law",
   legalActId,
   legalAct,
   officialUrl,
@@ -301,6 +376,11 @@ export function LawTextReader({
   const [asking, setAsking] = useState(false);
   const [assigning, setAssigning] = useState(false);
   const [actionNotice, setActionNotice] = useState("");
+  const [selectionExcerpt, setSelectionExcerpt] =
+    useState<LawTextSelectionExcerpt | null>(null);
+  const [selectionQuestion, setSelectionQuestion] =
+    useState<LawTextSelectionExcerpt | null>(null);
+  const normTextRef = useRef<HTMLDivElement>(null);
   const askButton = useRef<HTMLButtonElement>(null);
   const assignButton = useRef<HTMLButtonElement>(null);
   const knowledgeCounts = useLawProvisionKnowledgeCounts(
@@ -355,6 +435,44 @@ export function LawTextReader({
   const missingRequestedNorm = Boolean(
     urlState.normKey && !requestedProvision,
   );
+
+  const captureTextSelection = () => {
+    if (!canWrite || !knowledgeEnabled || !selectedProvision) return;
+    const root = normTextRef.current;
+    const browserSelection = window.getSelection();
+    if (!root || !browserSelection || browserSelection.isCollapsed) return;
+    if (browserSelection.rangeCount === 0) return;
+    const range = browserSelection.getRangeAt(0);
+    if (!root.contains(range.commonAncestorContainer)) return;
+
+    const text = browserSelection.toString().replace(/\s+/g, " ").trim();
+    if (!text) {
+      setSelectionExcerpt(null);
+      return;
+    }
+
+    const beforeRange = range.cloneRange();
+    beforeRange.selectNodeContents(root);
+    beforeRange.setEnd(range.startContainer, range.startOffset);
+    const afterRange = range.cloneRange();
+    afterRange.selectNodeContents(root);
+    afterRange.setStart(range.endContainer, range.endOffset);
+
+    const startElement =
+      range.startContainer instanceof Element
+        ? range.startContainer
+        : range.startContainer.parentElement;
+    const paragraphLabel = startElement?.closest("[data-paragraph-label]")
+      ?.getAttribute("data-paragraph-label") ?? null;
+    const excerpt = buildLawSelectionExcerpt({
+      text: text.slice(0, 4000),
+      before: beforeRange.toString(),
+      after: afterRange.toString(),
+      provisionLabel: selectedProvision.label,
+      paragraphLabel,
+    });
+    setSelectionExcerpt(excerpt);
+  };
   const searchMatches = useMemo(
     () => searchLawTextProvisions(flat, searchQuery),
     [flat, searchQuery],
@@ -372,6 +490,11 @@ export function LawTextReader({
   useEffect(() => {
     setCutoffInput(cutoffDate ?? "");
   }, [cutoffDate]);
+
+  useEffect(() => {
+    setSelectionExcerpt(null);
+    setSelectionQuestion(null);
+  }, [selectedProvision?.provision_id]);
 
   useEffect(() => {
     if (!urlState.normKey) return;
@@ -800,12 +923,16 @@ export function LawTextReader({
         </div>
         <div className={styles.metaCard}>
           <span className={styles.metaLabel}>Vollständigkeit</span>
-          <StatusBadge tone={doc.is_complete ? "ok" : "warning"}>
-            {legalCompletenessLabel(version.completeness, doc.is_complete)}
-          </StatusBadge>
+          {doc.is_complete ? (
+            <strong>Vollständig ausgewiesen</strong>
+          ) : (
+            <StatusBadge tone="warning">
+              {legalCompletenessLabel(version.completeness, false)}
+            </StatusBadge>
+          )}
           <span>
             {doc.is_complete
-              ? "Alle verfügbaren Normen sind als vollständig ausgewiesen."
+              ? "Alle verfügbaren Normen sind vorhanden."
               : "Die Datenlage ist ausdrücklich unvollständig."}
           </span>
         </div>
@@ -1120,15 +1247,6 @@ export function LawTextReader({
                       : ""}
                   </p>
                 </div>
-                <StatusBadge
-                  tone={
-                    selectedProvision.completeness === "complete"
-                      ? "ok"
-                      : "warning"
-                  }
-                >
-                  {legalCompletenessLabel(selectedProvision.completeness)}
-                </StatusBadge>
               </header>
 
               <div
@@ -1144,6 +1262,7 @@ export function LawTextReader({
                       variant="outline"
                       onClick={() => {
                         setActionNotice("");
+                        setSelectionQuestion(null);
                         setAsking(true);
                       }}
                     >
@@ -1185,28 +1304,58 @@ export function LawTextReader({
                 </p>
               )}
 
-              {selectedProvision.text_content?.trim() && (
-                <div className={styles.normText}>
-                  {selectedProvision.text_content}
-                </div>
-              )}
+              <div
+                ref={normTextRef}
+                className={styles.normTextBody}
+                onMouseUp={captureTextSelection}
+                onKeyUp={captureTextSelection}
+              >
+                {selectedProvision.text_content?.trim() && (
+                  <div className={styles.normText} data-norm-text>
+                    {selectedProvision.text_content}
+                  </div>
+                )}
 
-              {paragraphs.length > 0 && (
-                <ol className={styles.paragraphList}>
-                  {paragraphs.map((paragraph, index) => (
-                    <li
-                      key={`${paragraph.label}-${index}`}
-                      className={styles.paragraph}
-                    >
-                      {paragraph.label && (
-                        <span className={styles.paragraphLabel}>
-                          {paragraph.label}
-                        </span>
-                      )}
-                      <span>{paragraph.text}</span>
-                    </li>
-                  ))}
-                </ol>
+                {paragraphs.length > 0 && (
+                  <ol className={styles.paragraphList}>
+                    {paragraphs.map((paragraph, index) => (
+                      <li
+                        key={`${paragraph.label}-${index}`}
+                        className={styles.paragraph}
+                        data-paragraph-label={paragraph.label || undefined}
+                      >
+                        {paragraph.label && (
+                          <span className={styles.paragraphLabel}>
+                            {paragraph.label}
+                          </span>
+                        )}
+                        <span>{paragraph.text}</span>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </div>
+
+              {selectionExcerpt && (
+                <div className={styles.selectionAction} role="status">
+                  <div className={styles.selectionActionBody}>
+                    <strong>
+                      Markierter Text · {selectionExcerpt.provisionReference}
+                    </strong>
+                    <p>{selectionExcerpt.text}</p>
+                  </div>
+                  <Button
+                    className={workspaceStyles.button}
+                    type="button"
+                    onClick={() => {
+                      setSelectionQuestion(selectionExcerpt);
+                      setAsking(true);
+                    }}
+                  >
+                    <Plus aria-hidden="true" className="h-4 w-4" />
+                    Wissensfrage stellen
+                  </Button>
+                </div>
               )}
 
               {!hasNormText && (
@@ -1217,18 +1366,6 @@ export function LawTextReader({
                     Wähle eine untergeordnete Norm im Inhaltsverzeichnis.
                   </p>
                 </div>
-              )}
-
-              {selectedProvision.source_url && (
-                <a
-                  className={styles.normSource}
-                  href={selectedProvision.source_url}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                >
-                  Quelle dieser Norm öffnen
-                  <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
-                </a>
               )}
 
               {knowledgeEnabled && (
@@ -1248,19 +1385,29 @@ export function LawTextReader({
       {asking && actionContext && (
         <AskQuestionDialog
           initialQuestion=""
+          initialDescription={selectionQuestion?.excerpt ?? ""}
+          initialProvisionReference={
+            selectionQuestion?.provisionReference ?? ""
+          }
           lawContext={{
             id: lawId,
             title: lawTitle || act.title,
             shortTitle: lawShortTitle || legalAct?.short_title || "",
             legalProvisionId: actionContext.provisionId,
             legalProvisionVersionId: actionContext.provisionVersionId,
-            provisionLabel: actionContext.provisionLabel,
+            provisionLabel:
+              selectionQuestion?.provisionReference ??
+              actionContext.provisionLabel,
             versionLabel: actionContext.versionLabel,
             legalAsOf: actionContext.legalAsOf,
           }}
-          onClose={() => setAsking(false)}
+          onClose={() => {
+            setAsking(false);
+            setSelectionQuestion(null);
+          }}
           onCreated={(id) => {
             setAsking(false);
+            setSelectionQuestion(null);
             void knowledgeCounts.refetch();
             routerNavigate(knowledgeQuestionPath(id));
           }}
@@ -1282,6 +1429,9 @@ export function LawTextReader({
           initialLegalAsOf={actionContext.legalAsOf}
           initialProvisionLabel={actionContext.provisionLabel}
           initialVersionLabel={actionContext.versionLabel}
+          legalActId={
+            knowledgeScope === "legal_act" ? (legalActId ?? undefined) : undefined
+          }
           onClose={() => setAssigning(false)}
           onAssigned={(result: KnowledgeLawAssignResult) => {
             setAssigning(false);

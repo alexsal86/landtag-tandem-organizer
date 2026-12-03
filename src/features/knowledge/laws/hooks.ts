@@ -472,6 +472,7 @@ export function useLawKnowledgeExistingLinks(
   legalAsOf: string,
   legalProvisionId = "",
   legalProvisionVersionId = "",
+  legalActId = "",
 ) {
   const { userId, tenantId } = useKnowledgeScope();
   const ids = [...new Set(questionIds)].slice(0, MAX_LAW_ASSIGNMENTS).sort();
@@ -484,6 +485,7 @@ export function useLawKnowledgeExistingLinks(
       ...lawsKey(userId, tenantId),
       "existing-links",
       lawId,
+      legalActId,
       ids,
       provision,
       date,
@@ -497,7 +499,7 @@ export function useLawKnowledgeExistingLinks(
         .from("knowledge_law_links")
         .select("question_id")
         .eq("tenant_id", tenantId!)
-        .eq("law_id", lawId!)
+        .eq(legalActId ? "legal_act_id" : "law_id", legalActId || lawId!)
         .in("question_id", ids)
         .is("superseded_at", null);
       request = provision
@@ -653,7 +655,7 @@ export function useKnowledgeLawLinks(questionId: string | null | undefined) {
       const { data, error } = await supabase
         .from("knowledge_law_links")
         .select(
-          "id,tenant_id,law_id,question_id,provision_reference,legal_as_of,legal_provision_id,legal_provision_version_id,created_by,created_at,superseded_at,superseded_by_link_id,transferred_from_link_id,laws(id,title,short_title,archived_at,legal_act_id),legal_provisions(canonical_key,provision_type),legal_provision_versions(label,heading,legal_act_versions(version_label,valid_from,valid_to))",
+          "id,tenant_id,law_id,legal_act_id,question_id,provision_reference,legal_as_of,legal_provision_id,legal_provision_version_id,created_by,created_at,superseded_at,superseded_by_link_id,transferred_from_link_id,laws(id,title,short_title,archived_at,legal_act_id),legal_acts(id,title,short_title,official_abbreviation),legal_provisions(canonical_key,provision_type),legal_provision_versions(label,heading,legal_act_versions(version_label,valid_from,valid_to))",
         )
         .eq("tenant_id", tenantId!)
         .eq("question_id", questionId!)
@@ -664,6 +666,7 @@ export function useKnowledgeLawLinks(questionId: string | null | undefined) {
       if (error) throw new Error(error.message);
       type LinkRow = KnowledgeLawLink & {
         laws: KnowledgeLawLinkWithLaw["law"];
+        legal_acts: KnowledgeLawLinkWithLaw["legal_act"];
         legal_provisions: KnowledgeLawLinkWithLaw["legal_provision"];
         legal_provision_versions: KnowledgeLawLinkWithLaw["legal_provision_version"];
       };
@@ -671,12 +674,14 @@ export function useKnowledgeLawLinks(questionId: string | null | undefined) {
       return rows.map(
         ({
           laws,
+          legal_acts,
           legal_provisions,
           legal_provision_versions,
           ...link
         }): KnowledgeLawLinkWithLaw => ({
           ...link,
           law: laws ?? null,
+          legal_act: legal_acts ?? null,
           legal_provision: legal_provisions ?? null,
           legal_provision_version: legal_provision_versions ?? null,
         }),

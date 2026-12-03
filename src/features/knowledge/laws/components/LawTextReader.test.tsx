@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { AnchorHTMLAttributes, ReactNode } from "react";
 import type {
@@ -260,7 +260,8 @@ it("renders title, fassung, validity, official reference and the complete select
     screen.getByRole("link", { name: /Quelle öffnen/ }),
   ).toHaveAttribute("href", "https://example.test/version");
   expect(screen.getByText("Verifiziert")).toBeInTheDocument();
-  expect(screen.getAllByText("Vollständig").length).toBeGreaterThan(0);
+  expect(screen.getByText("Vollständig ausgewiesen")).toBeInTheDocument();
+  expect(screen.queryByText("Vollständig")).not.toBeInTheDocument();
   expect(screen.getByText(/Digitale Lesefassung, keine amtliche Verkündung/)).toBeInTheDocument();
   expect(screen.getByText("Diese Vorschrift gilt für das ganze Land.")).toBeInTheDocument();
   expect(screen.getByText("Erster Absatz mit Schulrecht.")).toBeInTheDocument();
@@ -269,6 +270,51 @@ it("renders title, fassung, validity, official reference and the complete select
     "href",
     expect.stringContaining("norm=de-bw%2Ftest%2Fparagraph-2"),
   );
+});
+
+it("bietet für eine Textmarkierung eine Wissensfrage mit Paragraph, Absatz und Kontext an", () => {
+  renderReader();
+  const target = screen.getByText("Erster Absatz mit Schulrecht.");
+  const range = {
+    commonAncestorContainer: target,
+    startContainer: target,
+    startOffset: 0,
+    endContainer: target,
+    endOffset: 8,
+    cloneRange: () => range,
+    selectNodeContents: () => undefined,
+    setEnd: () => undefined,
+    setStart: () => undefined,
+    toString: () => "Erster Absatz mit Schulrecht.",
+  };
+  const selectionSpy = vi.spyOn(window, "getSelection").mockReturnValue({
+    isCollapsed: false,
+    rangeCount: 1,
+    getRangeAt: () => range,
+    toString: () => "Erster Absatz mit Schulrecht.",
+  } as unknown as Selection);
+  fireEvent.mouseUp(target);
+
+  expect(
+    screen.getByText("Markierter Text · § 1 Abs. 1"),
+  ).toBeInTheDocument();
+  fireEvent.click(
+    within(screen.getByRole("status")).getByRole("button", {
+      name: "Wissensfrage stellen",
+    }),
+  );
+
+  expect(state.askProps).toMatchObject({
+    initialProvisionReference: "§ 1 Abs. 1",
+    initialDescription: expect.stringContaining(
+      "[Erster Absatz mit Schulrecht.]",
+    ),
+    lawContext: {
+      legalProvisionId: "prov-1",
+      provisionLabel: "§ 1 Abs. 1",
+    },
+  });
+  selectionSpy.mockRestore();
 });
 
 it("uses the shared URL state for the version selector and norm links", () => {
@@ -519,6 +565,58 @@ it("offers a collapsible table of contents for mobile navigation", () => {
     screen.getByRole("button", { name: /Inhaltsverzeichnis ausblenden/ }),
   ).toHaveAttribute("aria-expanded", "true");
   expect(screen.getByText("Teil 1")).toBeInTheDocument();
+});
+
+it("klappt Gesetzesteile und Untergliederungen im Inhaltsverzeichnis ein", () => {
+  const section = {
+    ...paragraph,
+    id: "pv-section",
+    provision_id: "prov-section",
+    parent_provision_id: "prov-root",
+    label: "Abschnitt 1",
+    heading: "Gemeinsame Bestimmungen",
+    text_content: "",
+    paragraphs: [],
+    canonical_key: "de-bw/test/abschnitt-1",
+    provision_type: "section",
+  } as LegalProvisionVersion;
+  const nestedParagraph = {
+    ...paragraph,
+    parent_provision_id: "prov-section",
+  } as LegalProvisionVersion;
+  state.version = versionState({
+    data: document({ provisions: [root, section, nestedParagraph] }),
+  });
+  renderReader({
+    params: new URLSearchParams(
+      "reiter=gesetzestext&fassung=version-1&norm=de-bw%2Ftest%2Fteil-1",
+    ),
+  });
+
+  const partToggle = screen.getByRole("button", {
+    name: /Teil 1.*einklappen/i,
+  });
+  expect(partToggle).toHaveAttribute("aria-expanded", "true");
+  fireEvent.click(partToggle);
+  expect(
+    screen.getByRole("button", { name: /Teil 1.*ausklappen/i }),
+  ).toHaveAttribute("aria-expanded", "false");
+  expect(
+    screen.queryByRole("button", { name: /Abschnitt 1/ }),
+  ).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: /Teil 1.*ausklappen/i }));
+  const sectionToggle = screen.getByRole("button", {
+    name: /Abschnitt 1.*ausklappen/i,
+  });
+  expect(sectionToggle).toHaveAttribute("aria-expanded", "false");
+  expect(screen.queryByRole("link", { name: /§ 1/ })).not.toBeInTheDocument();
+
+  fireEvent.click(sectionToggle);
+  expect(
+    screen.getByRole("button", { name: /Abschnitt 1.*einklappen/i }),
+  ).toHaveAttribute("aria-expanded", "true");
+  expect(screen.getByRole("link", { name: /§ 1/ })).toBeInTheDocument();
 });
 
 it("trennt sichtbares Fachwissen nach ausgewählter, anderer und fassungsloser Norm", () => {

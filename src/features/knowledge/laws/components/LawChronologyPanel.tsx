@@ -164,7 +164,7 @@ export function LawChronologyPanel({
   filters,
   onFiltersChange,
 }: {
-  law: Law;
+  law: Pick<Law, "id">;
   filters: LawChronologyFilters;
   onFiltersChange: (next: LawChronologyFilters) => void;
 }) {

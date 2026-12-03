@@ -2943,6 +2943,11 @@
   ],
   "legal_acts": [
     {
+      "id": "knowledge.law-chronicle",
+      "name": "Chronik der Gesetzesakte",
+      "area": "wissen"
+    },
+    {
       "id": "knowledge.law-legal-act-link",
       "name": "Verknüpfung interner Gesetzesakten mit öffentlichen Rechtsvorschriften",
       "area": "wissen"

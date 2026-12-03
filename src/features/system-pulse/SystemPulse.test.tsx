@@ -360,3 +360,28 @@ describe("SystemPulse: selftest_runs", () => {
     expect(screen.getAllByText(/Tabellen: contacts/).length).toBeGreaterThan(0);
   });
 });
+
+describe("SystemPulse: Testumfang", () => {
+  it("markiert einen grünen Lauf mit veraltetem Testumfang und nennt den Grund", async () => {
+    rpc.mockImplementation((name: string) => Promise.resolve(
+      name === "get_selftest_run_history"
+        ? { data: [], error: null }
+        : {
+            data: [{
+              scenario_id: "contact-lifecycle", scenario_title: "Kontakt-Lifecycle", status: "ok",
+              created_at: new Date().toISOString(), duration_ms: 500, failed_steps: 0, total_steps: 1,
+              keep_data: false, cleanup: { status: "ok" },
+              steps: [{ id: "create", label: "Anlegen", status: "ok" }],
+              definition_fingerprint: "alt",
+              definition_components: ["step:create", "stepchecks:create=deadline_updated"],
+            }],
+            error: null,
+          },
+    ));
+    renderPulse();
+
+    expect(await within(tile(/Kontakte/)).findByText("Testumfang geändert")).toBeInTheDocument();
+    fireEvent.click(tile(/Kontakte/));
+    expect(await screen.findByTestId("pulse-definition-change")).toHaveTextContent("Testumfang seit dem Lauf geändert");
+  });
+});

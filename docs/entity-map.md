@@ -2,7 +2,7 @@
 
 _Auto-generiert mit `npm run update:feature-catalog` aus den Fremdschlüsseln in `src/integrations/supabase/types.ts`. Nicht von Hand bearbeiten._
 
-395 Tabellen, 568 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
+395 Tabellen, 569 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
 
 ## Zentrale Tabellen
 
@@ -465,6 +465,19 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `event_planning_timeline_assignments` | `event_planning_id` |
 | `event_rsvps` | `event_planning_id` |
 
+### `legal_acts` — 8 eingehende Verweise
+
+| Von | Spalte |
+|---|---|
+| `knowledge_law_links` | `legal_act_id` |
+| `law_catalog_pins` | `legal_act_id` |
+| `law_legal_act_link_events` | `legal_act_id` |
+| `law_legal_act_link_events` | `previous_legal_act_id` |
+| `laws` | `legal_act_id` |
+| `legal_act_versions` | `act_id` |
+| `legal_import_runs` | `act_id` |
+| `legal_provisions` | `act_id` |
+
 ### `election_history_periods` — 7 eingehende Verweise
 
 | Von | Spalte |
@@ -476,18 +489,6 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `election_history_districts` | `period_id` |
 | `election_history_mandates` | `period_id` |
 | `election_history_state_lists` | `period_id` |
-
-### `legal_acts` — 7 eingehende Verweise
-
-| Von | Spalte |
-|---|---|
-| `law_catalog_pins` | `legal_act_id` |
-| `law_legal_act_link_events` | `legal_act_id` |
-| `law_legal_act_link_events` | `previous_legal_act_id` |
-| `laws` | `legal_act_id` |
-| `legal_act_versions` | `act_id` |
-| `legal_import_runs` | `act_id` |
-| `legal_provisions` | `act_id` |
 
 ### `appointment_polls` — 6 eingehende Verweise
 
@@ -1001,6 +1002,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `knowledge_law_links` | `tenant_id`, `question_id` | `knowledge_question_summaries` |
 | `knowledge_law_links` | `tenant_id`, `question_id` | `knowledge_questions` |
 | `knowledge_law_links` | `tenant_id`, `law_id` | `laws` |
+| `knowledge_law_links` | `legal_act_id` | `legal_acts` |
 | `knowledge_law_links` | `legal_provision_version_id` | `legal_provision_versions` |
 | `knowledge_law_links` | `legal_provision_id` | `legal_provisions` |
 | `knowledge_law_links` | `tenant_id` | `tenants` |
