@@ -293,7 +293,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `platform.notification-delivery-legacy-policy` — Frühere fachübergreifende Zustellrichtlinie (ersetzt) (entfernt)
 - `cases.legacy-routes` — Legacy-Vorgangsrouten (veraltet)
 
-## Funktionen mit Einschränkungen oder offenen Punkten (168)
+## Funktionen mit Einschränkungen oder offenen Punkten (169)
 
 ### `mywork.dashboard`
 
@@ -1162,12 +1162,21 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 ### `knowledge.legal-import`
 
-- Die Adapter und der serverseitige Abruf sind implementiert, aber nicht in eine Import-Verwaltungsoberfläche eingebunden; Auftrag 29 existiert im Repository nicht. Die Anzeige erfolgt über den separaten digitalen Reader.
+- Die Adapter und der serverseitige Abruf sind über die Verwaltungsoberfläche knowledge.legal-admin in den Import-Assistenten eingebunden.
 - Die mitgelieferten Beispieldaten sind ausschließlich synthetisch. Reale Quellen dürfen erst verwendet werden, wenn ihre Nutzungsrechte geklärt sind.
 - Die SHA-256-Prüfsumme des Dokuments wird vom Aufrufer berechnet; die Datenbank prüft Format und Eindeutigkeit, nicht die kryptografische Herkunft.
 - Veröffentlichte Fassungen werden nie still überschrieben. Eine spätere Korrektur muss als neue Fassung erfasst werden; eine technische In-Place-Korrektur ist nur vor der Veröffentlichung möglich.
 - Gleichzeitige Importläufe werden durch Transaktion und Eindeutigkeitsindizes geschützt; ein echter Mehrbenutzer-Lasttest ist nicht Teil dieses Schritts.
 - Am 3. Dezember 2026 bestanden 46 Adaptertests, der PGlite-Test der universellen Migration, die Knowledge- und Selftest-Typechecks sowie die Selftest-Abdeckung. Ein realer Quellenimport (auch GII), ein PDF-/OCR-Lauf mit echtem Gesetzblatt, ein Produktionslauf und ein Browser-Klicktest wurden nicht ausgeführt.
+
+### `knowledge.legal-admin`
+
+- Die Oberfläche ist ausschließlich für Plattform-Superadmins; die RPCs prüfen legal_corpus_can_write() zusätzlich serverseitig.
+- Der Datei-Assistent akzeptiert JSON und XML bis 15 MB. Weitere Adapterformate bleiben über die bestehende API erreichbar, sind aber nicht Teil dieses Assistenten.
+- Die Importvorschau kann neue, geänderte und unveränderte Normen nur dann einzeln ausweisen, wenn die Dry-Run-RPC diese Änderungen liefert; sonst werden nur Zählwerte und Konflikte angezeigt.
+- Eine Freigabe in der Oberfläche ersetzt keine Rechteklärung; gesperrte Quellen werden nicht automatisch abgerufen.
+- Es gibt keine automatische Quellenüberwachung, Veröffentlichung oder Neubewertung von Wissenseinträgen.
+- Am 3. Dezember 2026 bestanden 9 Unit-/Komponententests und der PGlite-Datenbanktest. Ein echter Produktivimport, ein realer Quellenabruf und ein Browser-Klicktest wurden nicht ausgeführt.
 
 ### `knowledge.law-text-reader`
 

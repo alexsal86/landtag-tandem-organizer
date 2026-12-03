@@ -24397,6 +24397,46 @@ export type Database = {
         }
         Returns: Json
       }
+      legal_corpus_admin_act: {
+        Args: { p_act: string }
+        Returns: Json
+      }
+      legal_corpus_admin_acts: {
+        Args: { p_query?: string; p_limit?: number; p_offset?: number }
+        Returns: Json
+      }
+      legal_corpus_admin_identity: {
+        Args: { p_canonical_key: string }
+        Returns: Json
+      }
+      legal_corpus_admin_imports: {
+        Args: {
+          p_from?: string | null
+          p_to?: string | null
+          p_source?: string | null
+          p_act?: string | null
+          p_status?: string | null
+          p_limit?: number
+          p_offset?: number
+        }
+        Returns: Json
+      }
+      legal_corpus_admin_overview: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      legal_corpus_admin_sources: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      legal_corpus_admin_verify: {
+        Args: { p_version: string; p_status: string; p_note?: string | null }
+        Returns: Json
+      }
+      legal_corpus_admin_version: {
+        Args: { p_version: string }
+        Returns: Json
+      }
       legal_corpus_can_write: { Args: Record<PropertyKey, never>; Returns: boolean }
       legal_corpus_import: {
         Args: {

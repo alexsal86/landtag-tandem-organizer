@@ -2907,6 +2907,11 @@
       "area": "wissen"
     },
     {
+      "id": "knowledge.legal-admin",
+      "name": "Verwaltung des zentralen Rechtsdatenbestands und Import von Gesetzesfassungen",
+      "area": "wissen"
+    },
+    {
       "id": "knowledge.legal-corpus",
       "name": "Zentraler Bestand öffentlicher Rechtsvorschriften",
       "area": "wissen"
@@ -2934,6 +2939,11 @@
       "area": "wissen"
     },
     {
+      "id": "knowledge.legal-admin",
+      "name": "Verwaltung des zentralen Rechtsdatenbestands und Import von Gesetzesfassungen",
+      "area": "wissen"
+    },
+    {
       "id": "knowledge.legal-corpus",
       "name": "Zentraler Bestand öffentlicher Rechtsvorschriften",
       "area": "wissen"
@@ -2946,12 +2956,22 @@
   ],
   "legal_import_findings": [
     {
+      "id": "knowledge.legal-admin",
+      "name": "Verwaltung des zentralen Rechtsdatenbestands und Import von Gesetzesfassungen",
+      "area": "wissen"
+    },
+    {
       "id": "knowledge.legal-import",
       "name": "Quellunabhängiger Import strukturierter Gesetzesfassungen",
       "area": "wissen"
     }
   ],
   "legal_import_runs": [
+    {
+      "id": "knowledge.legal-admin",
+      "name": "Verwaltung des zentralen Rechtsdatenbestands und Import von Gesetzesfassungen",
+      "area": "wissen"
+    },
     {
       "id": "knowledge.legal-import",
       "name": "Quellunabhängiger Import strukturierter Gesetzesfassungen",
@@ -2967,6 +2987,11 @@
     {
       "id": "knowledge.law-text-reader",
       "name": "Digitaler Gesetzestext und Gesetzesreader",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.legal-admin",
+      "name": "Verwaltung des zentralen Rechtsdatenbestands und Import von Gesetzesfassungen",
       "area": "wissen"
     },
     {
@@ -2992,6 +3017,11 @@
       "area": "wissen"
     },
     {
+      "id": "knowledge.legal-admin",
+      "name": "Verwaltung des zentralen Rechtsdatenbestands und Import von Gesetzesfassungen",
+      "area": "wissen"
+    },
+    {
       "id": "knowledge.legal-corpus",
       "name": "Zentraler Bestand öffentlicher Rechtsvorschriften",
       "area": "wissen"
@@ -3010,6 +3040,11 @@
     }
   ],
   "legal_sources": [
+    {
+      "id": "knowledge.legal-admin",
+      "name": "Verwaltung des zentralen Rechtsdatenbestands und Import von Gesetzesfassungen",
+      "area": "wissen"
+    },
     {
       "id": "knowledge.legal-import",
       "name": "Quellunabhängiger Import strukturierter Gesetzesfassungen",

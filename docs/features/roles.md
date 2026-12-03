@@ -878,7 +878,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.review` — Wissensantwort prüfen und freigeben
 - `knowledge.management` — Wissensverwaltung
 
-### `superadmin` — 34 Funktionen
+### `superadmin` — 35 Funktionen
 
 - `decisions.notification-metrics` — Wirkung der Entscheidungs-Meldungen messen
 - `appointments.debrief` — Nachbereitung und Büro-Feedback
@@ -914,6 +914,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `election.history.portraits` — Abgeordnetenporträts
 - `knowledge.legal-corpus` — Zentraler Bestand öffentlicher Rechtsvorschriften
 - `knowledge.legal-import` — Quellunabhängiger Import strukturierter Gesetzesfassungen
+- `knowledge.legal-admin` — Verwaltung des zentralen Rechtsdatenbestands und Import von Gesetzesfassungen
 
 ### `oeffentlich` — 6 Funktionen
 
@@ -1187,6 +1188,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `knowledge.law-proceedings` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `knowledge.law-text-reader` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `knowledge.laws-catalog` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
+| `knowledge.legal-admin` | `superadmin` |
 | `knowledge.legal-corpus` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`, `superadmin`, `system` |
 | `knowledge.legal-import` | `superadmin`, `system` |
 | `knowledge.management` | `bueroleitung`, `admin`, `mitarbeiter` |

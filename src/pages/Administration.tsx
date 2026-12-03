@@ -74,6 +74,7 @@ const SelftestView = lazy(() => import("@/features/selftest/components/SelftestV
 const TestDataView = lazy(() => import("@/features/test-data/TestDataView").then(module => ({ default: module.TestDataView })));
 const PerformanceDashboard = lazy(() => import("@/components/administration/PerformanceDashboard").then(module => ({ default: module.PerformanceDashboard })));
 const FeatureCatalogView = lazy(() => import("@/features/feature-catalog/FeatureCatalogView").then(module => ({ default: module.FeatureCatalogView })));
+const LegalCorpusAdmin = lazy(() => import("@/features/knowledge/legal-admin/LegalCorpusAdmin"));
 const SecurityCockpit = lazy(() => import("@/components/administration/SecurityCockpit").then(module => ({ default: module.SecurityCockpit })));
 const GdprRequestsManager = lazy(() => import("@/components/administration/GdprRequestsManager").then(module => ({ default: module.GdprRequestsManager })));
 const PromiseHintStatsReadout = lazy(() => import("@/features/appointments/briefing/PromiseHintStatsReadout").then(module => ({ default: module.PromiseHintStatsReadout })));
@@ -407,6 +408,9 @@ export default function Administration(): React.JSX.Element | null {
           );
         case "election-history": return <ElectionHistoryAdmin />;
         case "feature-catalog": return <FeatureCatalogView />;
+        case "legal-corpus":
+          if (!isSuperAdmin) return null;
+          return <LegalCorpusAdmin isSuperAdmin={isSuperAdmin} />;
         case "notification-effect": return <DecisionNotificationMetricsPanel />;
         case "ministry-history": return <MinistryHistoryView />;
         case "push-tests":

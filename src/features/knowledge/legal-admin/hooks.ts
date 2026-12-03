@@ -1,0 +1,119 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  getAdminAct,
+  getAdminActs,
+  getAdminImportDetail,
+  getAdminImports,
+  getAdminOverview,
+  getAdminSources,
+  getAdminVersion,
+  publishAdminVersion,
+  verifyAdminVersion,
+} from "./api";
+import type { AdminImportFilters } from "./types";
+
+const KEY = "legal-admin";
+
+export const legalAdminKeys = {
+  all: [KEY] as const,
+  overview: [KEY, "overview"] as const,
+  acts: (query: string, offset: number, limit: number) => [KEY, "acts", query, offset, limit] as const,
+  act: (actId: string) => [KEY, "act", actId] as const,
+  version: (versionId: string) => [KEY, "version", versionId] as const,
+  imports: (filters: AdminImportFilters, offset: number, limit: number) =>
+    [KEY, "imports", filters.from, filters.to, filters.source, filters.act, filters.status, offset, limit] as const,
+  importDetail: (runId: string) => [KEY, "import", runId] as const,
+  sources: [KEY, "sources"] as const,
+};
+
+const invalidateLegalAdmin = async (queryClient: ReturnType<typeof useQueryClient>): Promise<void> => {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: [KEY] }),
+    queryClient.invalidateQueries({ queryKey: ["legal-act-versions"] }),
+    queryClient.invalidateQueries({ queryKey: ["legal-act-version"] }),
+    queryClient.invalidateQueries({ queryKey: ["legal-act-search"] }),
+  ]);
+};
+
+export function useAdminOverview(enabled = true) {
+  return useQuery({
+    queryKey: legalAdminKeys.overview,
+    queryFn: getAdminOverview,
+    enabled,
+    staleTime: 30_000,
+  });
+}
+
+export function useAdminActs(query: string, offset: number, limit = 25, enabled = true) {
+  return useQuery({
+    queryKey: legalAdminKeys.acts(query, offset, limit),
+    queryFn: () => getAdminActs(query, limit, offset),
+    enabled,
+    placeholderData: (previous) => previous,
+    staleTime: 30_000,
+  });
+}
+
+export function useAdminAct(actId: string | null) {
+  return useQuery({
+    queryKey: legalAdminKeys.act(actId ?? ""),
+    queryFn: () => getAdminAct(actId as string),
+    enabled: Boolean(actId),
+    staleTime: 30_000,
+  });
+}
+
+export function useAdminVersion(versionId: string | null) {
+  return useQuery({
+    queryKey: legalAdminKeys.version(versionId ?? ""),
+    queryFn: () => getAdminVersion(versionId as string),
+    enabled: Boolean(versionId),
+    staleTime: 15_000,
+  });
+}
+
+export function useAdminImports(filters: AdminImportFilters, offset: number, limit = 25) {
+  return useQuery({
+    queryKey: legalAdminKeys.imports(filters, offset, limit),
+    queryFn: () => getAdminImports(filters, limit, offset),
+    placeholderData: (previous) => previous,
+    staleTime: 30_000,
+  });
+}
+
+export function useAdminImportDetail(runId: string | null) {
+  return useQuery({
+    queryKey: legalAdminKeys.importDetail(runId ?? ""),
+    queryFn: () => getAdminImportDetail(runId as string),
+    enabled: Boolean(runId),
+  });
+}
+
+export function useAdminSources(enabled = true) {
+  return useQuery({
+    queryKey: legalAdminKeys.sources,
+    queryFn: getAdminSources,
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+export function useVerifyAdminVersion() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: {
+      versionId: string;
+      status: "verified" | "disputed" | "rejected" | "unverified";
+      note: string | null;
+    }) => verifyAdminVersion(input.versionId, input.status, input.note),
+    onSuccess: async () => invalidateLegalAdmin(queryClient),
+  });
+}
+
+export function usePublishAdminVersion() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (versionId: string) => publishAdminVersion(versionId),
+    onSuccess: async () => invalidateLegalAdmin(queryClient),
+  });
+}

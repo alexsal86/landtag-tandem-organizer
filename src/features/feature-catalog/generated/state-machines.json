@@ -5,7 +5,7 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/legacy/migrations",
-    "migrationCount": 1210,
+    "migrationCount": 1211,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
@@ -3954,15 +3954,29 @@
       "enumType": null,
       "states": [
         {
+          "value": "disputed",
+          "sources": [
+            "param:supabase/migrations/20261202880000_legal_admin.sql"
+          ]
+        },
+        {
+          "value": "rejected",
+          "sources": [
+            "param:supabase/migrations/20261202880000_legal_admin.sql"
+          ]
+        },
+        {
           "value": "unverified",
           "sources": [
-            "default:supabase/migrations/20261202810000_legal_corpus.sql"
+            "default:supabase/migrations/20261202810000_legal_corpus.sql",
+            "param:supabase/migrations/20261202880000_legal_admin.sql"
           ]
         },
         {
           "value": "verified",
           "sources": [
-            "insert:supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+            "insert:supabase/migrations/20261202820000_legal_corpus_selftest.sql",
+            "param:supabase/migrations/20261202880000_legal_admin.sql"
           ]
         }
       ],
@@ -3971,6 +3985,26 @@
         "verified"
       ],
       "transitions": [
+        {
+          "from": null,
+          "to": "disputed",
+          "kind": "parametric",
+          "param": "p_status",
+          "sources": [
+            "supabase/migrations/20261202880000_legal_admin.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "rejected",
+          "kind": "parametric",
+          "param": "p_status",
+          "sources": [
+            "supabase/migrations/20261202880000_legal_admin.sql"
+          ],
+          "guards": []
+        },
         {
           "from": null,
           "to": "unverified",
@@ -3983,11 +4017,31 @@
         },
         {
           "from": null,
+          "to": "unverified",
+          "kind": "parametric",
+          "param": "p_status",
+          "sources": [
+            "supabase/migrations/20261202880000_legal_admin.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
           "to": "verified",
           "kind": "initial",
           "param": null,
           "sources": [
             "supabase/migrations/20261202820000_legal_corpus_selftest.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "verified",
+          "kind": "parametric",
+          "param": "p_status",
+          "sources": [
+            "supabase/migrations/20261202880000_legal_admin.sql"
           ],
           "guards": []
         }
@@ -4000,9 +4054,22 @@
       ],
       "findings": [
         {
+          "kind": "parametrisch",
+          "severity": "info",
+          "states": [
+            "disputed",
+            "rejected",
+            "unverified",
+            "verified"
+          ],
+          "message": "Zielwerte stammen aus Funktionsparametern (p_status); der Ausgangszustand ist im SQL nicht benannt."
+        },
+        {
           "kind": "sackgasse",
           "severity": "info",
           "states": [
+            "disputed",
+            "rejected",
             "unverified",
             "verified"
           ],

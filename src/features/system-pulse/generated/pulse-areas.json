@@ -2919,7 +2919,9 @@
             "Der Adapter-Selbsttest prüft Textimport, Sperrung nicht freigegebener Quellen und die Bestätigungspflicht ohne Netzzugriff",
             "Ein abweichender Text im selben Gültigkeitszeitraum wird als Konflikt abgewiesen und nicht überschrieben",
             "Technische Korrekturen ändern nur unveröffentlichte Importfassungen; veröffentlichte Fassungen bleiben gesperrt",
-            "Importläufe und Findungen werden protokolliert; direkte Schreibzugriffe auf das Protokoll sind gesperrt"
+            "Importläufe und Findungen werden protokolliert; direkte Schreibzugriffe auf das Protokoll sind gesperrt",
+            "Die Verwaltungs-RPCs liefern Kennzahlen und Akten nur an Superadmins; reguläre Nutzer erhalten 42501",
+            "Der Import-Assistent akzeptiert nur JSON/XML bis zur Größengrenze, verlangt alle Bestätigungscodes und kennzeichnet synthetische Daten"
           ],
           "tables": [
             "legal_acts",
@@ -2932,6 +2934,7 @@
             "legal_source_documents"
           ],
           "features": [
+            "knowledge.legal-admin",
             "knowledge.legal-corpus",
             "knowledge.legal-import"
           ],
@@ -2947,6 +2950,10 @@
             {
               "id": "universal-import",
               "label": "Adapter, Quellensperren und Bestätigungspflicht ohne Netzzugriff"
+            },
+            {
+              "id": "admin-access",
+              "label": "Verwaltungszugriff, Dateiprüfung und Bestätigungspflicht"
             },
             {
               "id": "read-contract",

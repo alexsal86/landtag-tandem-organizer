@@ -6,8 +6,8 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Kennzahlen
 
-- Funktionen: **24** in **9** Unterbereichen
-- implementiert: **24**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
+- Funktionen: **25** in **9** Unterbereichen
+- implementiert: **25**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
 - ohne zugeordneten Test: **5**
 - ohne Dokumentationsverweis: **10**
 
@@ -25,6 +25,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `knowledge.laws-catalog` Gesetzeskatalog und Rechtsgrundlagen | Gesetzeskatalog | fachlich | implementiert | UI | Selbsttest |
 | `knowledge.legal-import` Quellunabhängiger Import strukturierter Gesetzesfassungen | Gesetzeskatalog | fachlich | implementiert | systemseitig | Selbsttest |
 | `knowledge.law-legal-act-link` Verknüpfung interner Gesetzesakten mit öffentlichen Rechtsvorschriften | Gesetzeskatalog | fachlich | implementiert | UI | Selbsttest |
+| `knowledge.legal-admin` Verwaltung des zentralen Rechtsdatenbestands und Import von Gesetzesfassungen | Gesetzeskatalog | fachlich | implementiert | UI | Selbsttest |
 | `knowledge.legal-corpus` Zentraler Bestand öffentlicher Rechtsvorschriften | Gesetzeskatalog | fachlich | implementiert | systemseitig | Selbsttest |
 | `knowledge.law-proceedings` Zuordnung parlamentarischer Vorgänge zu Gesetzen | Gesetzeskatalog | fachlich | implementiert | UI | Selbsttest |
 | `knowledge.law-links` Zuordnung von Wissenseinträgen zu Gesetzen und Normen | Gesetzeskatalog | fachlich | implementiert | UI | Selbsttest |
@@ -70,7 +71,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `law-text-reader` | Digitaler Gesetzestext | 4 | 23 | — |
 | `laws-catalog` | Gesetzeskatalog | 3 | 13 | — |
 | `laws-links` | Gesetzeszuordnungen | 6 | 20 | — |
-| `legal-corpus` | Zentraler Rechtsbestand | 8 | 16 | — |
+| `legal-corpus` | Zentraler Rechtsbestand | 8 | 18 | — |
 | `legislative-memory` | Gesetzesgedächtnis: vollständiger Lebenszyklus | 4 | 12 | — |
 
 ## Selbsttest-Schritte
@@ -139,6 +140,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `legal-corpus` | `server-selftest` | Identitäten, Intervalle, Hierarchie und Veröffentlichungsschutz | db | — |
 | `legal-corpus` | `global-read` | Globaler Bestand ist für angemeldete Personen lesbar | db | — |
 | `legal-corpus` | `universal-import` | Adapter, Quellensperren und Bestätigungspflicht ohne Netzzugriff | logic | — |
+| `legal-corpus` | `admin-access` | Verwaltungszugriff, Dateiprüfung und Bestätigungspflicht | logic | — |
 | `legal-corpus` | `read-contract` | Read-RPC liefert für unbekannte Fassungen kein erfundenes Ergebnis | db | — |
 | `legislative-memory` | `navigation-and-deep-links` | Gesetzesakte und Wissensfrage bleiben direkt verlinkbar | logic | — |
 | `legislative-memory` | `complete-lifecycle` | Gesetz, Wissen, Antwort, Zuordnung, Archiv und Verlauf durchlaufen | db | — |
@@ -278,6 +280,8 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 14. Ein abweichender Text im selben Gültigkeitszeitraum wird als Konflikt abgewiesen und nicht überschrieben
 15. Technische Korrekturen ändern nur unveröffentlichte Importfassungen; veröffentlichte Fassungen bleiben gesperrt
 16. Importläufe und Findungen werden protokolliert; direkte Schreibzugriffe auf das Protokoll sind gesperrt
+17. Die Verwaltungs-RPCs liefern Kennzahlen und Akten nur an Superadmins; reguläre Nutzer erhalten 42501
+18. Der Import-Assistent akzeptiert nur JSON/XML bis zur Größengrenze, verlangt alle Bestätigungscodes und kennzeichnet synthetische Daten
 
 ### `legislative-memory`
 
@@ -972,12 +976,70 @@ Quellunabhängiger Import für Rechtsvorschriften: Das versionierte JSON-Format 
 
 **Bekannte Einschränkungen**
 
-- Die Adapter und der serverseitige Abruf sind implementiert, aber nicht in eine Import-Verwaltungsoberfläche eingebunden; Auftrag 29 existiert im Repository nicht. Die Anzeige erfolgt über den separaten digitalen Reader.
+- Die Adapter und der serverseitige Abruf sind über die Verwaltungsoberfläche knowledge.legal-admin in den Import-Assistenten eingebunden.
 - Die mitgelieferten Beispieldaten sind ausschließlich synthetisch. Reale Quellen dürfen erst verwendet werden, wenn ihre Nutzungsrechte geklärt sind.
 - Die SHA-256-Prüfsumme des Dokuments wird vom Aufrufer berechnet; die Datenbank prüft Format und Eindeutigkeit, nicht die kryptografische Herkunft.
 - Veröffentlichte Fassungen werden nie still überschrieben. Eine spätere Korrektur muss als neue Fassung erfasst werden; eine technische In-Place-Korrektur ist nur vor der Veröffentlichung möglich.
 - Gleichzeitige Importläufe werden durch Transaktion und Eindeutigkeitsindizes geschützt; ein echter Mehrbenutzer-Lasttest ist nicht Teil dieses Schritts.
 - Am 3. Dezember 2026 bestanden 46 Adaptertests, der PGlite-Test der universellen Migration, die Knowledge- und Selftest-Typechecks sowie die Selftest-Abdeckung. Ein realer Quellenimport (auch GII), ein PDF-/OCR-Lauf mit echtem Gesetzblatt, ein Produktionslauf und ein Browser-Klicktest wurden nicht ausgeführt.
+
+**Offene Prüfpunkte**
+
+- Keine.
+
+### `knowledge.legal-admin` — Verwaltung des zentralen Rechtsdatenbestands und Import von Gesetzesfassungen
+Superadmin-Verwaltung „Rechtsdatenbestand“ mit fünf Reitern: Übersicht, Rechtsvorschriften, Import, Importhistorie und Datenquellen. Die Übersicht zeigt serverseitig aggregierte Kennzahlen zu Akten, veröffentlichten, unveröffentlichten, historischen, zukünftigen und unvollständigen Fassungen sowie fehlgeschlagenen Importen, dazu die letzten Importe und offenen Fassungen. Die Aktenliste ist durchsuchbar und serverseitig paginiert; die Detailansicht zeigt alle Fassungen mit Gültigkeitszeitraum, Fundstelle, Quelle, Prüf- und Veröffentlichungsstatus und öffnet eine administrative Vorschau auch unveröffentlichter Fassungen über die bestehende Reader-Struktur. Der Import-Assistent prüft Dateityp und -größe, nutzt den vorhandenen Validator und die Adapterpipeline, führt einen Dry Run aus, verlangt ausdrückliche Bestätigung aller Hinweise und übernimmt transaktional und idempotent über legal_corpus_import; die Fassung bleibt unveröffentlicht. Ein separater Schritt dokumentiert fachliche Prüfung (Prüfer, Zeitpunkt, Notiz) und Veröffentlichung (Veröffentlicher, Zeitpunkt); veröffentlichte Fassungen bleiben unveränderlich. Die Importhistorie ist filterbar und unveränderlich, Datenquellen werden aus dem typisierten Register und legal_sources angezeigt. Synthetische Testdaten bleiben dauerhaft gekennzeichnet; eine Freigabe in der Oberfläche ersetzt keine Nutzungsrechte.
+
+- **Kategorie:** fachlich
+- **Implementierung:** implementiert
+- **Einbindung:** UI
+- **Testabdeckung:** Selbsttest
+- **Letztes Testergebnis:** bestanden (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Rollen:** `superadmin`
+- **Routen:** `/administration`
+- **Frontend-Komponenten:** `src/features/knowledge/legal-admin/LegalCorpusAdmin.tsx`, `src/features/knowledge/legal-admin/components/OverviewTab.tsx`, `src/features/knowledge/legal-admin/components/ActsTab.tsx`, `src/features/knowledge/legal-admin/components/ActDetail.tsx`, `src/features/knowledge/legal-admin/components/VersionPreview.tsx`, `src/features/knowledge/legal-admin/components/ImportWizard.tsx`, `src/features/knowledge/legal-admin/components/ImportHistoryTab.tsx`, `src/features/knowledge/legal-admin/components/SourcesTab.tsx`
+- **Services:** —
+- **Hooks:** `src/features/knowledge/legal-admin/hooks.ts`
+- **Edge Functions:** —
+- **Datenbankfunktionen:** `legal_corpus_admin_overview`, `legal_corpus_admin_acts`, `legal_corpus_admin_act`, `legal_corpus_admin_version`, `legal_corpus_admin_identity`, `legal_corpus_admin_imports`, `legal_corpus_admin_verify`, `legal_act_version_publish`, `legal_corpus_import`, `legal_corpus_import_read`, `legal_act_classify`, `legal_corpus_admin_sources`
+- **Tabellen:** `legal_acts`, `legal_act_versions`, `legal_provisions`, `legal_provision_versions`, `legal_import_runs`, `legal_import_findings`, `legal_sources`
+- **Abhängigkeiten:** `knowledge.legal-corpus`, `knowledge.legal-import`, `knowledge.law-text-reader`
+- **Selbsttests:** `legal-corpus`
+- **Unit-Tests:** `src/features/knowledge/legal-admin/__tests__/logic.test.ts`, `src/features/knowledge/legal-admin/__tests__/LegalCorpusAdmin.test.tsx`
+- **Integrationstests:** —
+- **Browser-Tests:** —
+- **Dokumentation:** `docs/legal-import-administration.md`
+
+**Nachweise im Quellcode**
+
+- supabase/migrations/20261202880000_legal_admin.sql
+- src/features/knowledge/legal-admin/LegalCorpusAdmin.tsx
+- src/features/knowledge/legal-admin/api.ts
+- src/features/knowledge/legal-admin/hooks.ts
+- src/features/knowledge/legal-admin/logic.ts
+- src/features/knowledge/legal-admin/components/OverviewTab.tsx
+- src/features/knowledge/legal-admin/components/ActsTab.tsx
+- src/features/knowledge/legal-admin/components/ActDetail.tsx
+- src/features/knowledge/legal-admin/components/VersionPreview.tsx
+- src/features/knowledge/legal-admin/components/ImportWizard.tsx
+- src/features/knowledge/legal-admin/components/ImportHistoryTab.tsx
+- src/features/knowledge/legal-admin/components/SourcesTab.tsx
+- src/features/knowledge/legal-admin/__tests__/logic.test.ts
+- src/features/knowledge/legal-admin/__tests__/LegalCorpusAdmin.test.tsx
+- scripts/test-legal-admin.mjs
+- src/features/selftest/scenarios/legal-corpus.ts
+- src/components/administration/AdminSidebar.tsx
+- src/pages/Administration.tsx
+- docs/legal-import-administration.md
+
+**Bekannte Einschränkungen**
+
+- Die Oberfläche ist ausschließlich für Plattform-Superadmins; die RPCs prüfen legal_corpus_can_write() zusätzlich serverseitig.
+- Der Datei-Assistent akzeptiert JSON und XML bis 15 MB. Weitere Adapterformate bleiben über die bestehende API erreichbar, sind aber nicht Teil dieses Assistenten.
+- Die Importvorschau kann neue, geänderte und unveränderte Normen nur dann einzeln ausweisen, wenn die Dry-Run-RPC diese Änderungen liefert; sonst werden nur Zählwerte und Konflikte angezeigt.
+- Eine Freigabe in der Oberfläche ersetzt keine Rechteklärung; gesperrte Quellen werden nicht automatisch abgerufen.
+- Es gibt keine automatische Quellenüberwachung, Veröffentlichung oder Neubewertung von Wissenseinträgen.
+- Am 3. Dezember 2026 bestanden 9 Unit-/Komponententests und der PGlite-Datenbanktest. Ein echter Produktivimport, ein realer Quellenabruf und ein Browser-Klicktest wurden nicht ausgeführt.
 
 **Offene Prüfpunkte**
 

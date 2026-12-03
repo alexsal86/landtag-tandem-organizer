@@ -284,6 +284,9 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `knowledge.collaboration` | `knowledge.answer` |
 | `knowledge.global-question` | `knowledge.ask` |
 | `knowledge.legal-import` | `knowledge.legal-corpus` |
+| `knowledge.legal-admin` | `knowledge.legal-corpus` |
+| `knowledge.legal-admin` | `knowledge.legal-import` |
+| `knowledge.legal-admin` | `knowledge.law-text-reader` |
 | `knowledge.law-text-reader` | `knowledge.legal-corpus` |
 | `knowledge.law-text-reader` | `knowledge.laws-catalog` |
 | `knowledge.law-legal-act-link` | `knowledge.laws-catalog` |

@@ -1,6 +1,11 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { TestScenario } from "../types";
 import { applyLegalImport, prepareLegalImport } from "@/features/knowledge/legal-import/adapters/flow";
+import {
+  confirmationHints,
+  isSyntheticLegalSource,
+  validateImportFile,
+} from "@/features/knowledge/legal-admin/logic";
 
 type RpcCall = (
   fn: string,
@@ -45,6 +50,8 @@ export const legalCorpusScenario: TestScenario = {
     "Ein abweichender Text im selben Gültigkeitszeitraum wird als Konflikt abgewiesen und nicht überschrieben",
     "Technische Korrekturen ändern nur unveröffentlichte Importfassungen; veröffentlichte Fassungen bleiben gesperrt",
     "Importläufe und Findungen werden protokolliert; direkte Schreibzugriffe auf das Protokoll sind gesperrt",
+    "Die Verwaltungs-RPCs liefern Kennzahlen und Akten nur an Superadmins; reguläre Nutzer erhalten 42501",
+    "Der Import-Assistent akzeptiert nur JSON/XML bis zur Größengrenze, verlangt alle Bestätigungscodes und kennzeichnet synthetische Daten",
   ],
   limitations: [
     "Der Server-Selbsttest läuft in einer Untertransaktion und rollt alle Prüfdaten zurück; es bleiben keine globalen Rechtsdaten zurück.",
@@ -245,6 +252,43 @@ export const legalCorpusScenario: TestScenario = {
             ? "Textimport erzeugt einen geprüften Entwurf ohne Schreibzugriff, gesperrte Quellen werden vor dem Abruf abgewiesen und die Übernahme verlangt eine Bestätigung."
             : "Adapter-Selbsttest nicht bestanden.",
           details: { draftCreated, dryRunOnly, sourceBlocked, confirmationRequired, blockedReason, calls },
+        };
+      },
+    },
+    {
+      id: "admin-access",
+      label: "Verwaltungszugriff, Dateiprüfung und Bestätigungspflicht",
+      kind: "logic",
+      run: async () => {
+        const call = (supabase.rpc as unknown as RpcCall).bind(supabase);
+        const overview = await call("legal_corpus_admin_overview");
+        const denied = overview.error?.code === "42501";
+        const readable = overview.error === null
+          && overview.data !== null
+          && typeof overview.data === "object"
+          && typeof (overview.data as { acts?: unknown }).acts === "number";
+        const jsonOk = validateImportFile({ name: "fassung.json", size: 1024 }).ok;
+        const xmlOk = validateImportFile({ name: "fassung.xml", size: 1024 }).ok;
+        const executableRejected = !validateImportFile({ name: "fassung.exe", size: 1024 }).ok;
+        const synthetic = isSyntheticLegalSource({ sourceKey: "synthetic/legal-corpus/v1" });
+        const confirmations = confirmationHints({
+          confirmationCodes: ["identity_uncertain"],
+          hints: [{
+            code: "identity_uncertain",
+            severity: "warning",
+            message: "Identität prüfen.",
+            requiresConfirmation: true,
+          }],
+        }).length === 1;
+        const ok = (denied || readable) && jsonOk && xmlOk && executableRejected && synthetic && confirmations;
+        return {
+          ok,
+          message: ok
+            ? denied
+              ? "Die Verwaltungs-RPC verweigert regulären Nutzern den Zugriff; Dateitypen, synthetische Kennzeichnung und Bestätigungspflicht sind geprüft."
+              : "Die Verwaltungs-RPC liefert Superadmins aggregierte Kennzahlen; Dateitypen, synthetische Kennzeichnung und Bestätigungspflicht sind geprüft."
+            : "Verwaltungs-Selbsttest nicht bestanden.",
+          details: { denied, readable, jsonOk, xmlOk, executableRejected, synthetic, confirmations, error: overview.error?.code ?? null },
         };
       },
     },
