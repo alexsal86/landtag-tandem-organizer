@@ -981,7 +981,7 @@
       "id": "admin.selftest-center",
       "subarea": "Qualität",
       "name": "Selbsttest-Center",
-      "description": "Führt registrierte Prüfszenarien gegen die Anwendung aus, protokolliert Läufe je Mandant, ordnet Fehler dem betroffenen Prüfpunkt mit Fehlercode, Details und Cleanup-Datensatz zu und räumt Testdaten auf.",
+      "description": "Führt registrierte Prüfszenarien gegen die Anwendung aus, protokolliert Läufe je Mandant, ordnet Fehler dem betroffenen Prüfpunkt mit Fehlercode, Details und Cleanup-Datensatz zu und räumt Testdaten auf. Jeder Lauf hält seinen Testumfang (Schritte und Prüfpunkte) fest; kommen Bestandteile hinzu oder entfallen sie, zeigt das Center den früheren Lauf grau als „Neu zu testen“ mit Begründung und letztem Ergebnis, statt ihn weiter als bestanden auszugeben.",
       "category": "administrativ",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
@@ -990,6 +990,7 @@
       "evidence": [
         "src/features/selftest/runner.ts",
         "src/features/selftest/registry.ts",
+        "src/features/selftest/definition.ts",
         "src/features/selftest/components"
       ],
       "routes": [
@@ -1019,6 +1020,7 @@
       "unitTests": [
         "src/features/selftest/runner.test.ts",
         "src/features/selftest/reports.test.ts",
+        "src/features/selftest/definition.test.ts",
         "src/features/selftest/verify.test.ts"
       ],
       "e2eTests": [

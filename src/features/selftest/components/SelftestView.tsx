@@ -16,6 +16,7 @@ import { downloadReports, needsCleanup, readReports, saveReport, toReport, type 
 import type { ScenarioRunState, StepStatus, TestScenario } from "../types";
 import coverage from "../coverage-summary.json";
 import { findLegacySelftestRecords } from "../artifacts";
+import { componentLabel, definitionChange, definitionChangeMessage } from "../definition";
 
 const labels: Record<ScenarioRunState["status"], string> = {
   idle: "Noch nicht geprüft", running: "Läuft", ok: "Bestanden", failed: "Fehlgeschlagen", cancelled: "Abgebrochen", blocked: "Voraussetzung fehlt",
@@ -181,12 +182,19 @@ export function SelftestView() {
       const live = runs[scenario.id];
       const state = live?.tenantId === tenantId && live.userId === userId ? live : scopedReports.find(r => r.scenarioId === scenario.id);
       const running = state?.status === "running" && busy;
+      // Ein früherer Lauf belegt den heutigen Testumfang nicht, wenn Schritte
+      // oder Prüfpunkte hinzugekommen sind. Dann gilt der Test als veraltet und
+      // muss neu ausgeführt werden, statt weiter grün zu erscheinen.
+      const change = state ? definitionChange(state, scenario) : null;
+      const outdated = change?.changed === true && state?.status !== "running";
       return <Card key={scenario.id} data-testid={`scenario-${scenario.id}`}>
         <CardHeader>
           <div className="flex flex-wrap justify-between gap-3">
             <div className="space-y-2"><CardTitle className="text-base">{scenario.title}</CardTitle>
               <div className="flex gap-2 flex-wrap"><Badge variant="outline">{pure(scenario) ? "Geschäftsregeln" : scenario.steps.some(s => s.kind === "workflow") ? "Fachablauf + Datenbank" : "Datenbank"}</Badge>
-                <Badge data-testid="scenario-result" variant={state?.status === "failed" || state?.status === "blocked" ? "destructive" : "secondary"}>{state ? state.status === "running" && !busy ? "Unterbrochener Lauf" : labels[state.status] : "Noch nicht geprüft"}</Badge>
+                {outdated
+                  ? <Badge data-testid="scenario-result" variant="outline" className="border-border bg-muted text-muted-foreground">Neu zu testen</Badge>
+                  : <Badge data-testid="scenario-result" variant={state?.status === "failed" || state?.status === "blocked" ? "destructive" : "secondary"}>{state ? state.status === "running" && !busy ? "Unterbrochener Lauf" : labels[state.status] : "Noch nicht geprüft"}</Badge>}
               </div>
               <CardDescription>{scenario.description}</CardDescription>
             </div>
@@ -198,6 +206,9 @@ export function SelftestView() {
           <p><strong>Geprüft:</strong> {(scenario.checks ?? ["Anlegen, Ändern und Rücklesen der im Szenario verwendeten Datensätze"]).join(" · ")}</p>
           <p className="text-muted-foreground"><strong>Grenzen:</strong> {(scenario.limitations ?? ["Keine vollständige Bedienprüfung der Oberfläche oder externer Dienste"]).join(" · ")}</p>
           {scenario.requiredRoles && <p>Benötigte Rolle: {scenario.requiredRoles.join(" oder ")}.</p>}
+          {outdated && change && <p data-testid="definition-change" className="rounded border border-border bg-muted/60 p-2 text-xs text-muted-foreground">
+            <strong className="text-foreground">Testumfang geändert</strong> seit dem letzten Lauf ({state ? labels[state.status] : "Noch nicht geprüft"}): {definitionChangeMessage(change, scenario)}. Bitte erneut ausführen, damit die neuen Bestandteile geprüft sind.
+          </p>}
           {state && <>
             <p className="text-xs text-muted-foreground">Lauf {state.runId} · {state.mode === "demo" ? "Demo" : "Test"} · {state.startedAt ? new Date(state.startedAt).toLocaleString("de-DE") : ""}</p>
             {state.message && <p className="text-destructive">{state.message}</p>}

@@ -87,4 +87,7 @@ export interface ScenarioRunState {
   cleanup: { status: StepStatus; message?: string; remaining?: CreatedRecord[]; storageRemaining?: StorageObject[] };
   /** Im Demo-Modus gefüllt: Deep-Links zu den erzeugten Datensätzen. */
   links?: Array<{ label: string; href: string }>;
+  /** Testumfang beim Start des Laufs, damit spätere Ergänzungen auffallen. */
+  definitionFingerprint?: string;
+  definitionComponents?: string[];
 }
