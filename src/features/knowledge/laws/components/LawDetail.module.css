@@ -90,41 +90,11 @@
   color: var(--knowledge-primary-text);
 }
 
-.centralHeader {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(250px, 330px);
-  align-items: start;
-}
-
-.centralOnlyAside {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  min-width: 0;
-  padding: 9px 11px;
-  border: 1px solid var(--knowledge-line);
-  border-radius: 9px;
-  background: var(--knowledge-soft);
+.archivedNotice {
+  margin: 10px 0 0;
   color: var(--knowledge-muted);
-}
-
-.centralOnlyAside > svg {
-  flex: none;
-  margin-top: 1px;
-  color: var(--knowledge-primary-text);
-}
-
-.centralOnlyNotice {
-  margin: 0;
-  color: var(--knowledge-muted);
-  font-size: 11.5px;
+  font-size: 13.5px;
   line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-
-.centralOnlyNotice strong {
-  color: var(--knowledge-ink);
-  font-weight: 600;
 }
 
 .centralAct {
@@ -1635,10 +1605,6 @@
 }
 
 @media (max-width: 900px) {
-  .centralHeader {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .versionSelect {
     flex-basis: auto;
     width: 100%;

@@ -180,8 +180,8 @@ it("zeigt die zentrale Vorschrift schreibgeschützt ohne lokale Akte", () => {
     screen.getByRole("link", { name: /Zentralen Gesetzestext öffnen/ }),
   ).toHaveAttribute("href", "https://example.test/lbauo");
   expect(
-    screen.getByText(/stammt aus dem zentralen Rechtsbestand/),
-  ).toBeInTheDocument();
+    screen.queryByText(/stammt aus dem zentralen Rechtsbestand/),
+  ).not.toBeInTheDocument();
   expect(
     screen.queryByRole("button", { name: "Bearbeiten" }),
   ).not.toBeInTheDocument();

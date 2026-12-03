@@ -7,7 +7,6 @@ import {
 import {
   ArrowLeft,
   ExternalLink,
-  Info,
   Link2,
   Plus,
 } from "lucide-react";
@@ -124,7 +123,7 @@ export function CentralLawDetail({
         Zurück zu den zentralen Gesetzen
       </Link>
 
-      <header className={`${styles.header} ${styles.centralHeader}`}>
+      <header className={styles.header}>
         <div className={styles.titleBlock}>
           <div className={styles.titleLine}>
             <h1 id="law-detail-heading" className={styles.title}>
@@ -160,6 +159,13 @@ export function CentralLawDetail({
               Kein amtlicher Gesetzestext hinterlegt.
             </p>
           )}
+          {archived && (
+            <p className={styles.archivedNotice}>
+              Diese Vorschrift ist archiviert. Sie bleibt mit ihren Fassungen
+              und den bestehenden Wissensbezügen lesbar, neue Wissensfragen und
+              Zuordnungen sind jedoch nicht mehr möglich.
+            </p>
+          )}
           {tab === "gesetzestext" && (
             <LawTextVersionControls
               legalActId={lawId}
@@ -169,17 +175,6 @@ export function CentralLawDetail({
             />
           )}
         </div>
-        <aside
-          className={styles.centralOnlyAside}
-          aria-label="Hinweis zum zentralen Rechtsbestand"
-        >
-          <Info aria-hidden="true" className="h-4 w-4" />
-          <p className={styles.centralOnlyNotice}>
-            {archived
-              ? "Diese Vorschrift ist archiviert. Sie bleibt mit ihren Fassungen und den bestehenden Wissensbezügen lesbar, neue Wissensfragen und Zuordnungen sind jedoch nicht mehr möglich."
-              : "Diese Vorschrift stammt aus dem zentralen Rechtsbestand: automatisch für alle Büros sichtbar und schreibgeschützt. Wissensfragen und Zuordnungen werden direkt am zentralen Rechtsakt gespeichert."}
-          </p>
-        </aside>
       </header>
 
       <div className={styles.centralActions}>
