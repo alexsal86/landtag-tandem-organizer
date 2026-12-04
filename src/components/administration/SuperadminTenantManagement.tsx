@@ -1,4 +1,4 @@
-import { FRAKTION_ROLES, isFraktionRole } from "../../../supabase/functions/_shared/tenant-roles";
+import { FRAKTION_ROLES, isFraktionRole, tenantUserRoles, tenantUserRole } from "../../../supabase/functions/_shared/tenant-roles";
 import { roleLabel } from "@/features/permissions/catalog";
 import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -83,6 +83,8 @@ export function SuperadminTenantManagement(): React.JSX.Element {
 
   // User filter
   const [selectedTenantFilter, setSelectedTenantFilter] = useState<string>("all");
+
+  const [activeTab, setActiveTab] = useState("tenants");
 
   // Create user form
   const [createUserDialogOpen, setCreateUserDialogOpen] = useState<boolean>(false);
@@ -217,8 +219,16 @@ export function SuperadminTenantManagement(): React.JSX.Element {
     }
   };
 
+  const newUserTenant = tenants.find(tenant => tenant.id === newUserTenantId);
+  const newUserRoles = tenantUserRoles(newUserTenant?.tenant_type);
+  const validNewUserRole = tenantUserRole(newUserTenant?.tenant_type, newUserRole);
+  const selectNewUserTenant = (tenantId: string): void => {
+    setNewUserTenantId(tenantId);
+    setNewUserRole(tenants.find(tenant => tenant.id === tenantId)?.tenant_type === "fraktion" ? "fraktionsverwaltung" : "mitarbeiter");
+  };
+
   const handleCreateUser = async (): Promise<void> => {
-    if (!newUserEmail.trim() || !newUserName.trim() || !newUserTenantId) {
+    if (!newUserEmail.trim() || !newUserName.trim() || !newUserTenant?.is_active || !validNewUserRole) {
       notify.error("Fehler", { description: "Alle Felder sind erforderlich"
 });
       return;
@@ -462,7 +472,7 @@ export function SuperadminTenantManagement(): React.JSX.Element {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <Tabs defaultValue="tenants" className="space-y-4">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
           <TabsList>
             <TabsTrigger value="tenants">Tenants</TabsTrigger>
             <TabsTrigger value="fraktion">Fraktion</TabsTrigger>
@@ -732,6 +742,7 @@ export function SuperadminTenantManagement(): React.JSX.Element {
               tenants={tenants}
               allUsers={allUsers}
               onChanged={() => { loadTenants(); loadAllUsers(); }}
+              onCreateUser={(tenantId) => { resetCreateUserForm(); selectNewUserTenant(tenantId); setActiveTab("create-user"); }}
               onCreateFraktion={() => { setWizardFixedType("fraktion"); setWizardOpen(true); }}
             />
           </TabsContent>
@@ -798,13 +809,13 @@ export function SuperadminTenantManagement(): React.JSX.Element {
                     </div>
                     <div className="grid gap-4 md:grid-cols-2">
                       <div className="space-y-2">
-                        <Label>Tenant *</Label>
-                        <Select value={newUserTenantId} onValueChange={setNewUserTenantId}>
-                          <SelectTrigger>
+                        <Label htmlFor="new-user-tenant">Mandant *</Label>
+                        <Select value={newUserTenantId} onValueChange={selectNewUserTenant}>
+                          <SelectTrigger id="new-user-tenant">
                             <SelectValue placeholder="Tenant auswählen" />
                           </SelectTrigger>
                           <SelectContent>
-                            {tenants.filter(t => t.tenant_type === "buero" && t.is_active).map(t => (
+                            {tenants.filter(t => t.is_active).map(t => (
                               <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
                             ))}
                           </SelectContent>
@@ -813,18 +824,18 @@ export function SuperadminTenantManagement(): React.JSX.Element {
                       <div className="space-y-2">
                         <Label>Rolle</Label>
                         <Select value={newUserRole} onValueChange={setNewUserRole}>
-                          <SelectTrigger>
+                          <SelectTrigger aria-label="Rolle des neuen Benutzers">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            {ROLE_OPTIONS.map(r => (
+                            {newUserRoles.map(r => (
                               <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
                             ))}
                           </SelectContent>
                         </Select>
                       </div>
                     </div>
-                    <Button onClick={handleCreateUser} disabled={!newUserEmail || !newUserName || !newUserTenantId}>
+                    <Button onClick={handleCreateUser} disabled={!newUserEmail.trim() || !newUserName.trim() || !newUserTenant?.is_active || !validNewUserRole}>
                       <UserPlus className="h-4 w-4 mr-2" />
                       Benutzer erstellen
                     </Button>

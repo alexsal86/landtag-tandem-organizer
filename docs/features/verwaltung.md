@@ -87,6 +87,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 
 | Szenario | Schritt | Bezeichnung | Art | letzter Lauf |
 |---|---|---|---|---|
+| `access-boundaries` | `tenant-user-role-type` | Benutzeranlage trennt Büro- und Fraktionsrollen | logic | — |
 | `access-boundaries` | `fraktion-decisions-release` | Fraktionsverfahren bleiben bis zur gesonderten Abnahme gesperrt | workflow | — |
 | `access-boundaries` | `fraktion-role-separation` | Fraktionsrollen geben keine Büroflags und keine Rechte in fremden Mandanten | workflow | — |
 | `access-boundaries` | `mywork-new-counts-boundary` | Neu-Zähler bleiben beim eigenen Konto im gewählten Büro | workflow | — |
@@ -1021,25 +1022,25 @@ Erzwingt eine optionale Fraktion je Installation und verwaltet zeitlich eindeuti
 - Keine.
 
 ### `admin.fraktion-roles` — Mandantengebundene Fraktionsrollen
-Verwendet vier lokale Fraktionsrollen mit aktionsbezogener Positivliste. Die Plattform vergibt initiale Mitgliedschaften. Fraktionsgeschäftsführer können bestehende, untergeordnete Mitgliedschaften bearbeiten.
+Verwendet vier lokale Fraktionsrollen mit aktionsbezogener Positivliste. Die Plattform vergibt initiale Mitgliedschaften. Fraktionsgeschäftsführer können bestehende, untergeordnete Mitgliedschaften bearbeiten. Die Plattform kann neue Konten direkt in einer aktiven Fraktion mit vier lokalen Rollen anlegen. Profil, Status, Mitgliedschaft und Audit entstehen atomar; globale Bürorollen bleiben ausgeschlossen.
 
 - **Kategorie:** administrativ
 - **Implementierung:** implementiert
 - **Einbindung:** rollenabhängig
 - **Testabdeckung:** Selbsttest
-- **Letztes Testergebnis:** unbekannt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Letztes Testergebnis:** bestanden (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `superadmin`, `fraktionsgeschaeftsfuehrer`, `parlamentarischer_berater`, `fraktionsverwaltung`, `fraktionsmitglied`
 - **Routen:** —
-- **Frontend-Komponenten:** `src/features/fraktion/FraktionWorkspace.tsx`
+- **Frontend-Komponenten:** `src/features/fraktion/FraktionWorkspace.tsx`, `src/components/administration/SuperadminTenantManagement.tsx`, `src/components/administration/superadminTenant/SuperadminFraktionManagement.tsx`
 - **Services:** —
 - **Hooks:** —
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `get_current_tenant_role`, `set_fraktion_membership`, `is_tenant_action_allowed`, `tenant_role_matches_type`, `active_tenant_role_internal`, `fraktion_action_roles`, `private.legacy_office_tenant`, `private.assert_office_routine_admin`, `private.unambiguous_office`, `private.prevent_profile_tenant_change`, `private.matches_office_request`, `private.decision_child_office_matches`, `list_office_profiles`
-- **Tabellen:** `user_tenant_memberships`, `profiles`, `action_permissions`
+- **Datenbankfunktionen:** `get_current_tenant_role`, `set_fraktion_membership`, `is_tenant_action_allowed`, `tenant_role_matches_type`, `active_tenant_role_internal`, `fraktion_action_roles`, `private.legacy_office_tenant`, `private.assert_office_routine_admin`, `private.unambiguous_office`, `private.prevent_profile_tenant_change`, `private.matches_office_request`, `private.decision_child_office_matches`, `list_office_profiles`, `provision_fraktion_user`
+- **Tabellen:** `user_tenant_memberships`, `profiles`, `action_permissions`, `user_status`
 - **Abhängigkeiten:** —
 - **Selbsttests:** `access-boundaries`
-- **Unit-Tests:** `src/hooks/useResolvedUserRole.test.tsx`
-- **Integrationstests:** `scripts/test-fraktion-roles.mjs`
+- **Unit-Tests:** `src/hooks/useResolvedUserRole.test.tsx`, `src/components/administration/SuperadminTenantManagement.test.tsx`, `src/features/selftest/scenarios/access-boundaries.test.ts`
+- **Integrationstests:** `scripts/test-fraktion-roles.mjs`, `scripts/test-tenant-provisioning.mjs`, `scripts/test-fraktion-user-provisioning.mjs`
 - **Browser-Tests:** —
 - **Dokumentation:** `docs/fraktion-permissions.md`
 
@@ -1050,10 +1051,16 @@ Verwendet vier lokale Fraktionsrollen mit aktionsbezogener Positivliste. Die Pla
 - supabase/migrations/20261204000200_scoped_tenant_roles.sql
 - supabase/migrations/20261204000500_office_access_audit.sql
 - supabase/migrations/20261204001100_office_request_context.sql
+- supabase/migrations/20261204006100_fraktion_user_provisioning.sql
+- supabase/functions/manage-tenant-user/index.ts
+- supabase/functions/_shared/tenant-roles.ts
+- src/components/administration/SuperadminTenantManagement.tsx
+- src/components/administration/superadminTenant/SuperadminFraktionManagement.tsx
 
 **Bekannte Einschränkungen**
 
-- Keine.
+- Auth-Kontoanlage und Datenbanktransaktion sind getrennt. Bei Datenbankfehler wird das neue Auth-Konto entfernt; scheitert auch die Auth-Bereinigung, muss die Plattform das protokollierte Restkonto prüfen.
+- Die reine Kontozuordnung gewährt keine automatischen action_permissions und schaltet Fraktionsverfahren nicht frei.
 
 **Offene Prüfpunkte**
 

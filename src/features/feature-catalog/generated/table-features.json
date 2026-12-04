@@ -6010,6 +6010,11 @@
   ],
   "user_status": [
     {
+      "id": "admin.fraktion-roles",
+      "name": "Mandantengebundene Fraktionsrollen",
+      "area": "verwaltung"
+    },
+    {
       "id": "admin.users-sessions",
       "name": "Benutzer, MFA und Sitzungen",
       "area": "verwaltung"

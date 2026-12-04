@@ -4643,6 +4643,10 @@
           ],
           "steps": [
             {
+              "id": "tenant-user-role-type",
+              "label": "Benutzeranlage trennt Büro- und Fraktionsrollen"
+            },
+            {
               "id": "fraktion-decisions-release",
               "label": "Fraktionsverfahren bleiben bis zur gesonderten Abnahme gesperrt"
             },

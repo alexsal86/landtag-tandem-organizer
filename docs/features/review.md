@@ -300,7 +300,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `cases.legacy-routes` — Legacy-Vorgangsrouten (veraltet)
 - `election.history.audit` — Wahlhistorien-Audit (entfernt)
 
-## Funktionen mit Einschränkungen oder offenen Punkten (183)
+## Funktionen mit Einschränkungen oder offenen Punkten (184)
 
 ### `mywork.dashboard`
 
@@ -1065,6 +1065,11 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Zuordnungen werden über die Datenbankschnittstelle verwaltet. Deaktivierung suspendiert die Wirksamkeit, begonnene Perioden bleiben historisch erhalten.
 - Im Wizard entstehen der Mandant und die Datenbank-Grundeinstellungen in einer Transaktion mit Auftrags-ID. Nach einem unterbrochenen Auth-Schritt wird das Konto über die Benutzerverwaltung geprüft.
 - Die Legacy-Kollaboration ist auf unterschiedliche aktive Büros begrenzt und trägt keine Fraktionsfreigaben.
+
+### `admin.fraktion-roles`
+
+- Auth-Kontoanlage und Datenbanktransaktion sind getrennt. Bei Datenbankfehler wird das neue Auth-Konto entfernt; scheitert auch die Auth-Bereinigung, muss die Plattform das protokollierte Restkonto prüfen.
+- Die reine Kontozuordnung gewährt keine automatischen action_permissions und schaltet Fraktionsverfahren nicht frei.
 
 ### `admin.users-sessions`
 

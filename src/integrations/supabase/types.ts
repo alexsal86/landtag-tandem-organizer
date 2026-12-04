@@ -27333,6 +27333,16 @@ export type Database = {
         Args: { _limit?: number; _tenant?: string }
         Returns: Json
       }
+      provision_fraktion_user: {
+        Args: {
+          p_actor_id: string
+          p_user_id: string
+          p_tenant_id: string
+          p_role: string
+          p_display_name: string
+        }
+        Returns: undefined
+      }
       provision_fraktion_tenant: {
         Args: {
           p_app_settings: Json

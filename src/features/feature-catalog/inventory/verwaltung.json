@@ -827,21 +827,28 @@
       "id": "admin.fraktion-roles",
       "subarea": "Mandanten",
       "name": "Mandantengebundene Fraktionsrollen",
-      "description": "Verwendet vier lokale Fraktionsrollen mit aktionsbezogener Positivliste. Die Plattform vergibt initiale Mitgliedschaften. Fraktionsgeschäftsführer können bestehende, untergeordnete Mitgliedschaften bearbeiten.",
+      "description": "Verwendet vier lokale Fraktionsrollen mit aktionsbezogener Positivliste. Die Plattform vergibt initiale Mitgliedschaften. Fraktionsgeschäftsführer können bestehende, untergeordnete Mitgliedschaften bearbeiten. Die Plattform kann neue Konten direkt in einer aktiven Fraktion mit vier lokalen Rollen anlegen. Profil, Status, Mitgliedschaft und Audit entstehen atomar; globale Bürorollen bleiben ausgeschlossen.",
       "category": "administrativ",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
       "coverage": "selftest",
-      "testResult": "unbekannt",
+      "testResult": "bestanden",
       "evidence": [
         "src/features/fraktion/FraktionWorkspace.tsx",
         "src/hooks/useResolvedUserRole.ts",
         "supabase/migrations/20261204000200_scoped_tenant_roles.sql",
         "supabase/migrations/20261204000500_office_access_audit.sql",
-        "supabase/migrations/20261204001100_office_request_context.sql"
+        "supabase/migrations/20261204001100_office_request_context.sql",
+        "supabase/migrations/20261204006100_fraktion_user_provisioning.sql",
+        "supabase/functions/manage-tenant-user/index.ts",
+        "supabase/functions/_shared/tenant-roles.ts",
+        "src/components/administration/SuperadminTenantManagement.tsx",
+        "src/components/administration/superadminTenant/SuperadminFraktionManagement.tsx"
       ],
       "components": [
-        "src/features/fraktion/FraktionWorkspace.tsx"
+        "src/features/fraktion/FraktionWorkspace.tsx",
+        "src/components/administration/SuperadminTenantManagement.tsx",
+        "src/components/administration/superadminTenant/SuperadminFraktionManagement.tsx"
       ],
       "rpcs": [
         "get_current_tenant_role",
@@ -856,21 +863,27 @@
         "private.prevent_profile_tenant_change",
         "private.matches_office_request",
         "private.decision_child_office_matches",
-        "list_office_profiles"
+        "list_office_profiles",
+        "provision_fraktion_user"
       ],
       "tables": [
         "user_tenant_memberships",
         "profiles",
-        "action_permissions"
+        "action_permissions",
+        "user_status"
       ],
       "scenarios": [
         "access-boundaries"
       ],
       "unitTests": [
-        "src/hooks/useResolvedUserRole.test.tsx"
+        "src/hooks/useResolvedUserRole.test.tsx",
+        "src/components/administration/SuperadminTenantManagement.test.tsx",
+        "src/features/selftest/scenarios/access-boundaries.test.ts"
       ],
       "integrationTests": [
-        "scripts/test-fraktion-roles.mjs"
+        "scripts/test-fraktion-roles.mjs",
+        "scripts/test-tenant-provisioning.mjs",
+        "scripts/test-fraktion-user-provisioning.mjs"
       ],
       "roles": [
         "superadmin",
@@ -881,6 +894,10 @@
       ],
       "docs": [
         "docs/fraktion-permissions.md"
+      ],
+      "limitations": [
+        "Auth-Kontoanlage und Datenbanktransaktion sind getrennt. Bei Datenbankfehler wird das neue Auth-Konto entfernt; scheitert auch die Auth-Bereinigung, muss die Plattform das protokollierte Restkonto prüfen.",
+        "Die reine Kontozuordnung gewährt keine automatischen action_permissions und schaltet Fraktionsverfahren nicht frei."
       ]
     },
     {
