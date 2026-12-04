@@ -29,6 +29,7 @@ import {
   lawKnowledgeKey,
   lawsKey,
   lawsListKey,
+  legalWatchlistKey,
   legalActVersionKey,
   legalActVersionsKey,
   useKnowledgeLawBulkAssign,
@@ -40,6 +41,7 @@ import {
   useLawPin,
   useLaws,
   useLegalAct,
+  useLegalWatch,
   useLegalActVersion,
   useLegalActVersions,
 } from "./hooks";
@@ -68,7 +70,7 @@ it("requests a bounded central catalog page with the active tenant and search", 
     defaultOptions: { queries: { retry: false } },
   });
   const { result, unmount } = renderHook(
-    () => useLaws({ search: "Bau", pinned: true, pageSize: 999 }),
+    () => useLaws({ search: "Bau", pinned: true, watched: true, pageSize: 999 }),
     { wrapper: wrapperFor(client) },
   );
 
@@ -79,6 +81,7 @@ it("requests a bounded central catalog page with the active tenant and search", 
       p_tenant: "office-a",
       p_query: "Bau",
       p_pinned: true,
+      p_watched: true,
       p_limit: 50,
       p_offset: 0,
     }),
@@ -86,7 +89,7 @@ it("requests a bounded central catalog page with the active tenant and search", 
   expect(result.current.totalCount).toBe(1);
   expect(
     client.getQueryData(
-      lawsListKey("user-a", "office-a", "Bau", true, 50),
+      lawsListKey("user-a", "office-a", "Bau", true, true, 50),
     ),
   ).toBeDefined();
   unmount();
@@ -492,6 +495,59 @@ it("pins a central legal act for the active tenant", async () => {
   expect(invalidate).toHaveBeenCalledWith({
     queryKey: lawsKey("user-a", "office-a"),
   });
+  unmount();
+  client.clear();
+});
+
+it("hält nach dem Beobachten Katalog und Beobachtungsliste aktuell", async () => {
+  state.rpc.mockImplementation(() =>
+    Promise.resolve({ data: { watching: true }, error: null }),
+  );
+  const client = new QueryClient();
+  const invalidate = vi.spyOn(client, "invalidateQueries");
+  const { result, unmount } = renderHook(() => useLegalWatch(), {
+    wrapper: wrapperFor(client),
+  });
+
+  await act(async () => {
+    await result.current.mutateAsync({
+      legalActId: "legal-act-1",
+      watching: true,
+    });
+  });
+
+  expect(state.rpc).toHaveBeenCalledWith("legal_watch_set", {
+    p_tenant: "office-a",
+    p_legal_act: "legal-act-1",
+    p_topic: undefined,
+    p_watch: true,
+  });
+  expect(invalidate).toHaveBeenCalledWith({
+    queryKey: legalWatchlistKey("user-a", "office-a"),
+  });
+  expect(invalidate).toHaveBeenCalledWith({
+    queryKey: [...lawsKey("user-a", "office-a"), "list"],
+  });
+  unmount();
+  client.clear();
+});
+
+it("lässt den Beobachtet-Parameter bei inaktivem Filter weg", async () => {
+  state.rpc.mockClear();
+  state.rpc.mockImplementation(() => ({
+    abortSignal: () =>
+      Promise.resolve({ data: [{ items: [], total_count: 0 }], error: null }),
+  }));
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const { unmount } = renderHook(() => useLaws(), {
+    wrapper: wrapperFor(client),
+  });
+
+  await waitFor(() => expect(state.rpc).toHaveBeenCalled());
+  const [, args] = state.rpc.mock.calls.at(-1)!;
+  expect(args).not.toHaveProperty("p_watched");
   unmount();
   client.clear();
 });

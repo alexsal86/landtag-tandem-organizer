@@ -117,6 +117,16 @@
   background: color-mix(in srgb, var(--knowledge-primary) 12%, transparent);
 }
 
+.watchedBadge {
+  border-style: dashed;
+  border-color: color-mix(
+    in srgb,
+    var(--knowledge-primary) 45%,
+    var(--knowledge-line)
+  );
+  color: var(--knowledge-primary-text);
+}
+
 .pinnedIcon {
   color: var(--knowledge-primary-text);
 }

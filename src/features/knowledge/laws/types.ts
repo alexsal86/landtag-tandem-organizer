@@ -71,6 +71,7 @@ export type LawListItem = Law & {
   knowledge_count: number;
   open_count: number;
   pinned: boolean;
+  watched: boolean;
 };
 
 export type KnowledgeLawLink =

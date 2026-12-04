@@ -36,6 +36,12 @@ const catalogPage = async (tenant, query = '', pinned = false, limit = 50, offse
 const pin = (tenant, actId, pinned) =>
   read('SELECT public.law_catalog_pin_set($1,$2,$3) AS result', [tenant, actId, pinned]);
 
+const watchedCatalogPage = async (tenant, limit = 50) =>
+  (await read(
+    'SELECT * FROM public.law_catalog_list($1,$2,$3,$4,$5,$6)',
+    [tenant, '', false, limit, 0, true],
+  ))[0];
+
 try {
   await actor(alice);
 
@@ -98,6 +104,48 @@ try {
   await actor(alice);
   await pin(officeA, actA.id, false);
   assert.equal((await catalogPage(officeA, '', true)).items.length, 0, 'Lösen entfernt die Markierung');
+
+  // 3b. Beobachtete Akten sind markiert und über den Filter erreichbar.
+  await read('SELECT public.legal_watch_set($1,$2,NULL,true) AS r', [officeA, actA.id]);
+  const watchedPage = await watchedCatalogPage(officeA);
+  assert.deepEqual(watchedPage.items.map(item => item.id), [actA.id]);
+  assert.equal(watchedPage.items[0].watched, true);
+  const markedPage = await catalogPage(officeA);
+  assert.equal(markedPage.items.find(item => item.id === actA.id).watched, true);
+  assert.equal(markedPage.items.find(item => item.id === actB.id).watched, false);
+  const watchedSearch = (await read(
+    'SELECT * FROM public.law_catalog_list($1,$2,$3,$4,$5,$6)',
+    [officeA, 'Landesbau', false, 50, 0, true],
+  ))[0];
+  assert.deepEqual(
+    watchedSearch.items.map(item => item.id),
+    [actA.id],
+    'Beobachtet-Filter und Titelsuche ergänzen sich',
+  );
+  await pin(officeA, actA.id, true);
+  const watchedPinned = (await read(
+    'SELECT * FROM public.law_catalog_list($1,$2,$3,$4,$5,$6)',
+    [officeA, '', true, 50, 0, true],
+  ))[0];
+  assert.deepEqual(
+    watchedPinned.items.map(item => item.id),
+    [actA.id],
+    'Beobachtet- und Angepinnt-Filter ergänzen sich',
+  );
+  await pin(officeA, actA.id, false);
+  await actor(clara);
+  assert.equal(
+    (await watchedCatalogPage(officeA)).items.length,
+    0,
+    'Beobachtungen sind persönlich',
+  );
+  await actor(alice);
+  await read('SELECT public.legal_watch_set($1,$2,NULL,false) AS r', [officeA, actA.id]);
+  assert.equal(
+    (await watchedCatalogPage(officeA)).items.length,
+    0,
+    'Beenden entfernt die Markierung',
+  );
 
   // 4. Wissen bleibt im Büro und zählt nur dort.
   const question = (await read(

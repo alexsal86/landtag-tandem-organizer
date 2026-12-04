@@ -87,6 +87,7 @@ export const lawsListKey = (
   tenantId: string | undefined,
   search: string,
   pinned: boolean,
+  watched: boolean,
   pageSize: number,
 ) =>
   [
@@ -94,6 +95,7 @@ export const lawsListKey = (
     "list",
     search,
     pinned,
+    watched,
     pageSize,
   ] as const;
 
@@ -212,6 +214,7 @@ export const lawProvisionKnowledgeKey = (
 export interface UseLawsOptions {
   search?: string;
   pinned?: boolean;
+  watched?: boolean;
   pageSize?: number;
 }
 
@@ -226,6 +229,7 @@ export function useLaws(options: UseLawsOptions = {}) {
   const requestedSearch = normalizeLawSearch(options.search ?? "");
   const [debouncedSearch, setDebouncedSearch] = useState(requestedSearch);
   const pinned = Boolean(options.pinned);
+  const watched = Boolean(options.watched);
   const pageSize = clampLawPageSize(options.pageSize);
 
   useEffect(() => {
@@ -239,6 +243,7 @@ export function useLaws(options: UseLawsOptions = {}) {
       tenantId,
       debouncedSearch,
       pinned,
+      watched,
       pageSize,
     ),
     enabled: Boolean(userId && tenantId),
@@ -252,6 +257,10 @@ export function useLaws(options: UseLawsOptions = {}) {
           p_tenant: tenantId!,
           p_query: debouncedSearch,
           p_pinned: pinned,
+          // Der Parameter wird nur bei aktivem Filter gesendet, damit ein
+          // bereits ausgeliefertes Frontend auch gegen eine Datenbank ohne
+          // die Beobachtungs-Erweiterung den Katalog weiter lesen kann.
+          ...(watched ? { p_watched: true } : {}),
           p_limit: pageSize,
           p_offset: offset,
         })
@@ -1526,8 +1535,13 @@ export function useLegalWatch() {
       return data;
     },
     onSettled: () => {
+      // Nur die eigene Beobachtungsliste und die Kataloglisten neu laden; die
+      // Detail-, Notiz- und Volltextabfragen bleiben unberührt.
       void client.invalidateQueries({
         queryKey: legalWatchlistKey(userId, tenantId),
+      });
+      void client.invalidateQueries({
+        queryKey: [...lawsKey(userId, tenantId), "list"],
       });
     },
   });

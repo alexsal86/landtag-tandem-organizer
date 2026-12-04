@@ -10,7 +10,33 @@ import type { LawFullTextSearchView } from "./LawFullTextSearch";
 import workspaceStyles from "../../components/KnowledgeWorkspace.module.css";
 import styles from "./LawCatalog.module.css";
 
-const PINNED_PARAM = "gesetzansicht";
+const FILTER_PARAM = "gesetzansicht";
+
+type CatalogFilter = "all" | "pinned" | "watched";
+
+function catalogFilterOf(value: string | null): CatalogFilter {
+  return value === "pinned" || value === "watched" ? value : "all";
+}
+
+const EMPTY_SEARCH_STATE = {
+  title: "Kein Gesetz mit passendem Titel",
+  hint: "Die Wortlautsuche oben kann trotzdem Normtreffer enthalten.",
+};
+
+const EMPTY_STATES: Record<CatalogFilter, { title: string; hint: string }> = {
+  all: {
+    title: "Noch keine Gesetze verfügbar",
+    hint: "Sobald der Super-Admin eine zentrale Vorschrift veröffentlicht, erscheint sie hier automatisch. Eigene Gesetzestexte werden nicht mehr angelegt.",
+  },
+  pinned: {
+    title: "Noch nichts angepinnt",
+    hint: "Pinne ein Gesetz über das Stecknadel-Symbol an, damit es oben erscheint.",
+  },
+  watched: {
+    title: "Noch keine Akte beobachtet",
+    hint: "Beobachten Sie eine Akte in ihrer Detailansicht über „Beobachten“, damit sie hier markiert erscheint und bei neuen Fassungen meldet.",
+  },
+};
 
 function entryLabel(count: number) {
   return count === 1 ? "Wissenseintrag" : "Wissenseinträge";
@@ -49,19 +75,27 @@ export function LawCatalog({
         : [...previous, lawId],
     );
   };
-  const pinnedOnly = params.get(PINNED_PARAM) === "pinned";
+  const catalogFilter = catalogFilterOf(params.get(FILTER_PARAM));
   const titleSearchActive = Boolean(searchQuery.trim());
-  const list = useLaws({ search: searchQuery, pinned: pinnedOnly, pageSize: 20 });
+  const list = useLaws({
+    search: searchQuery,
+    pinned: catalogFilter === "pinned",
+    watched: catalogFilter === "watched",
+    pageSize: 20,
+  });
   const pin = useLawPin();
 
-  const setPinnedOnly = (next: boolean) => {
+  const setCatalogFilter = (next: CatalogFilter) => {
     setParams((previous) => {
       const value = new URLSearchParams(previous);
-      if (next) value.set(PINNED_PARAM, "pinned");
-      else value.delete(PINNED_PARAM);
+      if (next === "all") value.delete(FILTER_PARAM);
+      else value.set(FILTER_PARAM, next);
       return value;
     });
   };
+  const emptyState = titleSearchActive
+    ? EMPTY_SEARCH_STATE
+    : EMPTY_STATES[catalogFilter];
 
   return (
     <section className={styles.catalog} aria-labelledby="law-catalog-heading">
@@ -91,13 +125,14 @@ export function LawCatalog({
           <span className="sr-only">Katalogbereich</span>
           <select
             className={workspaceStyles.select}
-            value={pinnedOnly ? "pinned" : "all"}
+            value={catalogFilter}
             onChange={(event) =>
-              setPinnedOnly(event.target.value === "pinned")
+              setCatalogFilter(catalogFilterOf(event.target.value))
             }
           >
             <option value="all">Alle Gesetze</option>
             <option value="pinned">Angepinnt</option>
+            <option value="watched">Beobachtet</option>
           </select>
         </label>
         <Link
@@ -168,6 +203,14 @@ export function LawCatalog({
                           className={`${workspaceStyles.badge} ${styles.pinnedBadge}`}
                         >
                           Angepinnt
+                        </span>
+                      )}
+                      {law.watched && (
+                        <span
+                          className={`${workspaceStyles.badge} ${styles.watchedBadge}`}
+                          title="Sie beobachten diese Akte; neue und zurückgezogene Fassungen werden gemeldet"
+                        >
+                          Beobachtet
                         </span>
                       )}
                     </div>
@@ -253,19 +296,9 @@ export function LawCatalog({
         </ul>
       ) : (
         <div className={workspaceStyles.emptyState}>
-          <h2>
-            {titleSearchActive
-              ? "Kein Gesetz mit passendem Titel"
-              : pinnedOnly
-                ? "Noch nichts angepinnt"
-                : "Noch keine Gesetze verfügbar"}
-          </h2>
+          <h2>{emptyState.title}</h2>
           <p className="mt-2 text-sm text-muted-foreground">
-            {titleSearchActive
-              ? "Die Wortlautsuche oben kann trotzdem Normtreffer enthalten."
-              : pinnedOnly
-                ? "Pinne ein Gesetz über das Stecknadel-Symbol an, damit es oben erscheint."
-                : "Sobald der Super-Admin eine zentrale Vorschrift veröffentlicht, erscheint sie hier automatisch. Eigene Gesetzestexte werden nicht mehr angelegt."}
+            {emptyState.hint}
           </p>
         </div>
       )}
