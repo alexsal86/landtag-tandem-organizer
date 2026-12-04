@@ -118,6 +118,30 @@ describe("Tageszettel-Liste", () => {
     expect(onAddLine).toHaveBeenCalledTimes(1);
   });
 
+  it("bietet in der verknüpften Gruppe kein neues Anlegen an", () => {
+    const entries = getDaySlipList(
+      [{ id: "line", text: "Aufgabe" }],
+      { line: { type: "task", id: "task-1" } },
+      new Set(),
+      new Set(),
+    );
+    render(<DaySlipList
+      entries={entries}
+      html={toParagraphHtml({ id: "line", text: "Aufgabe" })}
+      filter="all"
+      grouped
+      readOnly={false}
+      onOpenLine={vi.fn()}
+      onToggleDone={vi.fn()}
+      onOpenSource={vi.fn()}
+      onAddLine={vi.fn()}
+    />);
+
+    // Eine neue Zeile kann nicht verknüpft sein, deshalb fehlt der Einstieg hier.
+    expect(screen.queryByRole("button", { name: "Neue Zeile schreiben" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Vorschau: Aufgabe" })).toBeInTheDocument();
+  });
+
   it("hängt das neue Anlegen in der gruppierten Ansicht an jede Gruppe", () => {
     const entries = getDaySlipList([{ id: "line", text: "Bericht prüfen" }], {}, new Set(), new Set());
     const onAddLine = vi.fn();

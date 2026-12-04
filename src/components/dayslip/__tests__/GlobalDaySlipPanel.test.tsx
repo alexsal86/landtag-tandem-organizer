@@ -578,6 +578,22 @@ describe("Tageszettel panel", () => {
     await waitFor(() => expect(line).toHaveFocus());
   });
 
+  it("legt eine neue Zeile aus der gruppierten Liste an, ohne die Ansicht zu wechseln", async () => {
+    db.tables.set("day_slips", [{ user_id: "user-a", tenant_id: "tenant", day_key: today, data: {
+      html: toParagraphHtml({ id: "stay-line", text: "Rückruf" }),
+      plainText: "Rückruf",
+      recurringInjected: true,
+    } }]);
+    render(view());
+    fireEvent.click(await screen.findByRole("button", { name: "Neue Zeile schreiben" }));
+
+    // Der Editor erscheint nur für die neue Zeile; die gruppierte Ansicht bleibt gewählt.
+    await waitFor(() => expect(screen.getByRole("textbox")).toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: "Rückruf" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Gruppierte Liste anzeigen" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Flache Liste anzeigen" })).not.toBeInTheDocument();
+  });
+
   it("markiert nach dem Zurückkehren aus dem Editor die Ausgangszeile", async () => {
     db.tables.set("day_slips", [{ user_id: "user-a", tenant_id: "tenant", day_key: today, data: {
       html: toParagraphHtml({ id: "return-line", text: "Rückruf" }),

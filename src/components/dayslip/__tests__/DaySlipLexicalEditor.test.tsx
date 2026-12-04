@@ -79,6 +79,8 @@ describe("Tageszettel editor", () => {
       editor.dispatchCommand(SELECTION_CHANGE_COMMAND, undefined);
     });
     const button = await view.findByRole("button", { name: "Abhaken: Hello world" });
+    // Solange die letzte Zeile bearbeitet wird, steht darunter noch keine Anlegezeile.
+    await waitFor(() => expect(view.queryByRole("button", { name: "Neuen Punkt eintragen" })).not.toBeInTheDocument());
     expect(button).toHaveAttribute("data-day-slip-toggle-button", "true");
     expect(button).toHaveClass("size-7");
     expect(button.querySelector("svg")?.getAttribute("class")).toContain("lucide-x");

@@ -110,8 +110,11 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
   const recentLineRef = useRef<{ dayKey: string; lineId: string } | null>(null);
   const [grouped, setGrouped] = useState(true);
   const [listFilter, setListFilter] = useState<DaySlipFilter>("all");
+  // Anlegen aus der Liste: Der Editor erscheint kurz, die gewählte Ansicht bleibt.
+  const [addingLine, setAddingLine] = useState(false);
   const listEntries = getDaySlipList(ds.allLineEntries, ds.todayData.sources, new Set(ds.openLines.map(line => line.id)), new Set(ds.struckLineIds));
   const showLineList = !ds.resolveMode && (listFilter !== "all" || (grouped && listEntries.length > 0));
+  const listVisible = showLineList && !addingLine;
 
   const canDropToDaySlip = ds.ready && !ds.todayData.completedAt && !ds.isProcessing;
 
@@ -325,13 +328,17 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
   }, []);
 
   const toggleGroupedList = useCallback(() => {
-    const next = !grouped;
+    setAddingLine(false);
+    // Aus dem Editor bzw. der Anlegezeile führt der Knopf zurück in die Liste.
+    const next = !(listVisible && grouped);
     setGrouped(next);
     if (next) highlightRecentLine();
-  }, [grouped, highlightRecentLine]);
+  }, [grouped, highlightRecentLine, listVisible]);
 
   const addEditorLine = () => {
-    openFlatEditor();
+    // Die Ansicht bleibt: Der Editor erscheint nur für die neue Zeile und kehrt
+    // nach dem Bestätigen (Enter) zur gewählten Liste zurück.
+    setAddingLine(true);
     requestAnimationFrame(() => {
       const editor = ds.editorRef.current;
       if (!editor?.isEditable()) return;
@@ -670,10 +677,10 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
               {!ds.resolveMode && <DaySlipListToolbar
                 entries={listEntries}
                 filter={listFilter}
-                grouped={grouped}
-                onFilter={setListFilter}
+                grouped={listVisible && grouped}
+                onFilter={filter => { setListFilter(filter); setAddingLine(false); }}
                 onToggle={toggleGroupedList}
-                onAdd={canDropToDaySlip && showLineList ? addEditorLine : undefined}
+                onAdd={canDropToDaySlip && listVisible ? addEditorLine : undefined}
               />}
               {ds.lastMerge && (
                 <div className="border-b border-primary/30 bg-primary/5 px-4 py-2 text-xs" role="status">
@@ -700,7 +707,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
                 key={`editor-${ds.todayKey}`}
                 forceReloadToken={ds.editorReloadToken}
                 readOnly={!!ds.todayData.completedAt || ds.isProcessing}
-                hidden={showLineList || (ds.resolveMode && (ds.triageEntries.length > 0 || closeOverview.requiresAcknowledgement))}
+                hidden={listVisible || (ds.resolveMode && (ds.triageEntries.length > 0 || closeOverview.requiresAcknowledgement))}
                 initialHtml={ds.todayData.html}
                 initialNodes={ds.todayData.nodes}
                 dayKey={ds.todayKey}
@@ -711,12 +718,13 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
                 onEditorReady={ds.handleEditorReady}
                 onEditorClick={handleEditorClick}
                 onEditorContextMenu={handleEditorContextMenu}
-                onFocus={openFlatEditor}
+                onFocus={() => { if (!addingLine) openFlatEditor(); }}
                 onToggleLine={toggleLineFromKeyboard}
+                onLineCommit={() => setAddingLine(false)}
                 onDrop={dragDrop.handleDrop}
               />
 
-              {showLineList && <DaySlipList
+              {listVisible && <DaySlipList
                 entries={listEntries}
                 html={ds.todayData.html}
                 filter={listFilter}

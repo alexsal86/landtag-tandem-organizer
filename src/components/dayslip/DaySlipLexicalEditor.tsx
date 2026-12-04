@@ -148,7 +148,7 @@ function ActiveLinePlugin({ onChange }: { onChange: (lineId: string | null) => v
   return null;
 }
 
-function DaySlipEnterBehaviorPlugin({ onToggleLine }: { onToggleLine?: (lineId: string) => void }) {
+function DaySlipEnterBehaviorPlugin({ onToggleLine, onCommit }: { onToggleLine?: (lineId: string) => void; onCommit?: () => void }) {
   const [editor] = useLexicalComposerContext();
   useEffect(() => {
     return editor.registerCommand(KEY_ENTER_COMMAND, (event) => {
@@ -188,9 +188,11 @@ function DaySlipEnterBehaviorPlugin({ onToggleLine }: { onToggleLine?: (lineId: 
         // Keep Lexical's normal split/selection behavior when Enter is pressed in the middle of text.
         selection.insertParagraph();
       });
+      // Enter bestätigt die Zeile; das Anlegen aus der Liste kehrt danach zurück.
+      onCommit?.();
       return true;
     }, COMMAND_PRIORITY_CRITICAL);
-  }, [editor, onToggleLine]);
+  }, [editor, onToggleLine, onCommit]);
   return null;
 }
 
@@ -319,6 +321,8 @@ export interface DaySlipEditorProps {
   onDrop: (e: DragEvent<HTMLElement>) => void;
   /** Alt+Enter on the focused line (keyboard equivalent of the margin click). */
   onToggleLine?: (lineId: string) => void;
+  /** Eine Zeile wurde mit Enter bestätigt (Rückkehr aus dem Anlegen in der Liste). */
+  onLineCommit?: () => void;
   /** Legacy done state from day data, seeded into the nodes when the content has none. */
   doneLineIds?: string[];
   hidden?: boolean;
@@ -335,7 +339,7 @@ type EditorToggleButton = {
 };
 
 export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: DaySlipEditorProps) {
-  const { initialHtml, initialNodes, dayKey, forceReloadToken, resolveMode, editorConfig, onEditorChange, onEditorReady, onEditorClick, onEditorContextMenu, onDrop, onFocus, onToggleLine, doneLineIds, hidden, readOnly } = props;
+  const { initialHtml, initialNodes, dayKey, forceReloadToken, resolveMode, editorConfig, onEditorChange, onEditorReady, onEditorClick, onEditorContextMenu, onDrop, onFocus, onToggleLine, onLineCommit, doneLineIds, hidden, readOnly } = props;
   const [isFocused, setIsFocused] = useState(false);
   const [activeLineId, setActiveLineId] = useState<string | null>(null);
   const [hoverLineId, setHoverLineId] = useState<string | null>(null);
@@ -343,8 +347,9 @@ export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: Da
   // Die letzte leere Zeile ist der Platz für einen neuen Punkt und zeigt ihr
   // Plus samt Hinweis auch ohne Hover, damit die Aktion sichtbar bleibt.
   const [emptyLine, setEmptyLine] = useState<{ lineId: string; onlyLine: boolean } | null>(null);
-  // Steht unten bereits Text, erscheint die Anlegezeile direkt darunter.
-  const [newLineRow, setNewLineRow] = useState<{ top: number; left: number } | null>(null);
+  // Steht unten bereits Text, erscheint die Anlegezeile direkt darunter – aber
+  // erst, wenn die letzte Zeile nicht mehr bearbeitet wird.
+  const [newLineRow, setNewLineRow] = useState<{ top: number; left: number; lineId: string } | null>(null);
   const editorAreaRef = useRef<HTMLDivElement>(null);
   const localEditorRef = useRef<LexicalEditor | null>(null);
   const handleEditorReady = useCallback((editor: LexicalEditor) => {
@@ -375,7 +380,9 @@ export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: Da
         const rect = last.getBoundingClientRect();
         const top = rect.bottom - area.top + 20;
         const left = rect.left - area.left;
-        setNewLineRow(current => current && Math.abs(current.top - top) < 1 && Math.abs(current.left - left) < 1 ? current : { top, left });
+        const lineId = last.dataset.lineId ?? "";
+        setNewLineRow(current => current && current.lineId === lineId
+          && Math.abs(current.top - top) < 1 && Math.abs(current.left - left) < 1 ? current : { top, left, lineId });
       } else {
         setNewLineRow(null);
       }
@@ -476,7 +483,7 @@ export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: Da
         <EditorReadyPlugin onEditorReady={handleEditorReady} />
         <HistoryPlugin />
         <HorizontalRulePlugin />
-        <DaySlipEnterBehaviorPlugin onToggleLine={onToggleLine} />
+        <DaySlipEnterBehaviorPlugin onToggleLine={onToggleLine} onCommit={onLineCommit} />
         <FocusPlugin onFocusChange={handleFocusChange} />
         <InitialContentPlugin initialHtml={initialHtml} initialNodes={initialNodes} dayKey={dayKey} forceReloadToken={forceReloadToken} />
         <DoneSeedPlugin dayKey={dayKey} doneLineIds={doneLineIds} />
@@ -527,7 +534,7 @@ export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: Da
           Neuen Punkt eintragen
         </span>
       )}
-      {editable && newLineRow && (
+      {editable && newLineRow && newLineRow.lineId !== activeLineId && (
         <>
           <button
             type="button"

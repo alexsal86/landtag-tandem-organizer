@@ -155,7 +155,8 @@ export function DaySlipList({ entries, html, filter, grouped, readOnly, carryAge
                 {label} <span className="font-normal text-muted-foreground">{items.filter(entry => entry.open).length} offen</span>
               </summary>
               {renderEntries(items)}
-              {addLineRow}
+              {/* Eine neue Zeile kann nicht verknüpft sein, deshalb gibt es sie hier nicht. */}
+              {key === "linked" ? null : addLineRow}
             </details>
           );
         }) : (

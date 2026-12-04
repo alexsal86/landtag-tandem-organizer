@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { AlertTriangle, ArrowLeft, ChevronLeft, ChevronRight, CircleHelp, Cloud, CloudOff, CloudUpload, Ellipsis, ClipboardPen, Search, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ChevronLeft, ChevronRight, CircleHelp, Cloud, CloudOff, CloudUpload, Ellipsis, ClipboardPen, RefreshCw, Search, X } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -79,9 +79,12 @@ export function DaySlipPanelHeader({
     : saveStatus === "error" ? "bg-destructive"
     : saveError ? "bg-destructive"
     : saveStatus === "saved" ? "bg-green-700 dark:bg-green-500" : saveStatus === "saving" ? "bg-palette-amber" : "bg-muted-foreground";
+  // Die Wolke steht für den abgeglichenen Stand, ein eigenes Symbol für laufende
+  // Übertragungen, damit die Ikone den Zustand und nicht nur „Sync“ zeigt.
   const SyncIcon = sync.state === "offline" ? CloudOff
     : sync.state === "error" ? AlertTriangle
-    : sync.state === "pending" || sync.state === "syncing" ? CloudUpload
+    : sync.state === "syncing" ? RefreshCw
+    : sync.state === "pending" ? CloudUpload
     : Cloud;
   const commandHelpContent = (close: () => void) => (
     <PopoverContent aria-label="Befehle im Tageszettel" align="end" alignOffset={-26} sideOffset={12} collisionPadding={8} className="z-[60] max-h-[var(--radix-popover-content-available-height)] w-80 max-w-[calc(100vw-1rem)] space-y-3 overflow-y-auto rounded-xl text-sm">
@@ -109,6 +112,32 @@ export function DaySlipPanelHeader({
           <button type="button" className={iconButtonClass} onClick={onToggleSearch} aria-label="Suche anzeigen">
             <Search className="size-4" aria-hidden="true" />
           </button>
+          <Popover>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                aria-label={sync.label}
+                title={sync.details.length ? sync.details.join(" · ") : sync.label}
+                className={cn(iconButtonClass,
+                  sync.state === "error" && "text-destructive hover:text-destructive",
+                  sync.state === "offline" && "text-palette-amber hover:text-palette-amber",
+                )}
+              >
+                <SyncIcon className={cn("size-4", sync.state === "syncing" && "animate-spin")} aria-hidden="true" />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="end" sideOffset={4} className="w-72 space-y-2 text-xs">
+              <p className="font-medium" role={sync.state === "error" ? "alert" : "status"}>{sync.label}</p>
+              {sync.details.length > 0 && (
+                <ul className="max-h-40 space-y-1 overflow-y-auto text-muted-foreground">
+                  {sync.details.map(detail => <li key={detail}>{detail}</li>)}
+                </ul>
+              )}
+              {sync.pendingCount > 0 && (
+                <button type="button" className="underline" onClick={onRetrySave}>Jetzt übertragen</button>
+              )}
+            </PopoverContent>
+          </Popover>
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <button type="button" className={iconButtonClass} aria-label="Weitere Optionen">
@@ -142,40 +171,6 @@ export function DaySlipPanelHeader({
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <Popover>
-            <PopoverTrigger asChild>
-              <button
-                type="button"
-                aria-label={sync.label}
-                title={sync.details.length ? sync.details.join(" · ") : sync.label}
-                className={cn(
-                  "inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px]",
-                  sync.state === "error" && "border-destructive/40 bg-destructive/10 text-destructive",
-                  sync.state === "offline" && "border-palette-amber/40 bg-palette-amber/10 text-palette-amber",
-                  (sync.state === "pending" || sync.state === "syncing") && "border-border/60 bg-muted/40 text-muted-foreground",
-                  sync.state === "ok" && "border-transparent text-muted-foreground hover:bg-muted",
-                )}
-              >
-                <SyncIcon className="size-3" aria-hidden="true" />
-                <span>{sync.state === "ok" ? "Synchron"
-                  : sync.pendingCount > 0 ? `${sync.pendingCount} wartend`
-                  : sync.state === "offline" ? "Offline"
-                  : sync.state === "syncing" ? "Überträgt …"
-                  : "Nicht übertragen"}</span>
-              </button>
-            </PopoverTrigger>
-            <PopoverContent align="end" sideOffset={4} className="w-72 space-y-2 text-xs">
-              <p className="font-medium" role={sync.state === "error" ? "alert" : "status"}>{sync.label}</p>
-              {sync.details.length > 0 && (
-                <ul className="max-h-40 space-y-1 overflow-y-auto text-muted-foreground">
-                  {sync.details.map(detail => <li key={detail}>{detail}</li>)}
-                </ul>
-              )}
-              {sync.pendingCount > 0 && (
-                <button type="button" className="underline" onClick={onRetrySave}>Jetzt übertragen</button>
-              )}
-            </PopoverContent>
-          </Popover>
           {pastOpenDays.length > 0 && (
             <Popover>
               <PopoverTrigger asChild>
