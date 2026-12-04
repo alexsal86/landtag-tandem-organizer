@@ -2747,7 +2747,9 @@
             "Ein Fassungsbezug wird nur aus einer ausdrücklich gewählten oder der ersten veröffentlichten Fassung angeboten",
             "Wissensaktionen übernehmen Gesetz, dauerhafte Norm und konkrete Fassung in den vorhandenen Dialogen",
             "Nur eine abgeschlossene historische Fassung füllt den Rechtsstand vor; laufende und zukünftige Fassungen bleiben offen",
-            "Wissenszähler werden je Norm als sichtbare Einträge und offene Fragen formatiert und gebündelt geladen"
+            "Wissenszähler werden je Norm als sichtbare Einträge und offene Fragen formatiert und gebündelt geladen",
+            "Die bestandsweite Volltextsuche liefert Treffer mit Gesetz, Fassung und Normschlüssel für den Direktsprung",
+            "Server-Snippets werden an den Markern in normale und hervorgehobene Abschnitte geteilt; unpaarige Marker erscheinen nicht als Rohmarkup"
           ],
           "tables": [
             "legal_acts",
@@ -2756,12 +2758,17 @@
             "legal_provision_versions"
           ],
           "features": [
+            "knowledge.law-fulltext-search",
             "knowledge.law-text-reader"
           ],
           "steps": [
             {
               "id": "reader-rules",
               "label": "Reader: URL, Hierarchie, Suche und Fassungsauswahl"
+            },
+            {
+              "id": "fulltext-rules",
+              "label": "Bestandsweite Volltextsuche: Snippet, Pfad und Grenzen"
             },
             {
               "id": "comparison-rules",
@@ -2774,6 +2781,10 @@
             {
               "id": "published-version-read",
               "label": "Read-RPC einer veröffentlichten Fassung"
+            },
+            {
+              "id": "fulltext-search",
+              "label": "Volltextsuche gegen den veröffentlichten Bestand"
             }
           ]
         },

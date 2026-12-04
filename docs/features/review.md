@@ -294,7 +294,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `platform.notification-delivery-legacy-policy` — Frühere fachübergreifende Zustellrichtlinie (ersetzt) (entfernt)
 - `cases.legacy-routes` — Legacy-Vorgangsrouten (veraltet)
 
-## Funktionen mit Einschränkungen oder offenen Punkten (172)
+## Funktionen mit Einschränkungen oder offenen Punkten (173)
 
 ### `mywork.dashboard`
 
@@ -1189,7 +1189,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 ### `knowledge.law-text-reader`
 
 - Der Reader zeigt ausschließlich veröffentlichte Fassungen. Unveröffentlichte Entwürfe und historische Stände ohne veröffentlichte Fassung werden nicht als geltender Text dargestellt.
-- Die Suche läuft im Browser über die bereits geladene Fassung; sie ist keine Volltextsuche über alle Fassungen oder den gesamten Bestand.
+- Die Suche im Reader läuft im Browser über die bereits geladene Fassung. Die bestandsweite Volltextsuche über die heute geltende Fassung je Gesetz ist als eigene Funktion knowledge.law-fulltext-search umgesetzt.
 - Die Darstellung ist eine digitale Lesefassung. Rechtsverbindlich bleibt ausschließlich die amtliche Verkündung; die Ansicht ersetzt keine Rechtsprüfung.
 - Ein echter Browser-Klicktest und die Clipboard-API wurden nicht ausgeführt; URL-, Auswahl-, Vergleichs- und Darstellungsregeln sind über Komponenten- und Logiktests abgedeckt.
 - Am 3. Dezember 2026 bestanden 19 Reader-, 4 Aufgabendialog-, 9 Vergleichs- und 4 Vergleichskomponenten-Tests sowie der synthetische SchG-Pilot. Ein angemeldeter Browser- und ein Live-Selbsttest-Lauf wurden nicht ausgeführt.
@@ -1197,6 +1197,14 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Bei unvollständigen Fassungen bleiben fehlende Normen ausdrücklich unklar; der Vergleich konstruiert keine vollständige historische Fassung aus anderen Ständen.
 - Der Standardweg zum Anlegen ist die Seite /create-task mit Rich-Text, Mehrfachzuweisung, Themen und Verantwortungsmatrix; einen generischen Aufgabendialog gibt es nicht. Auch der Quick-Notes-Dialog für markierten Text ist eine eigene, kontextspezifische Variante. Der Markierungsdialog bleibt deshalb eine eigene Komponente und teilt sich mit dem Standardweg nur die Benachrichtigungsfunktion und die Aufgaben-RLS.
 - Während eines offenen Fassungsvergleichs bleiben die Fassungsdetails geöffnet; der Umschalter ist dann deaktiviert und als "für den Vergleich geöffnet" beschriftet, weil der Vergleich seine Fassungswahl in diesem Bereich braucht.
+
+### `knowledge.law-fulltext-search`
+
+- Durchsucht ausschließlich die heute geltende, sonst die jüngste veröffentlichte Fassung je Gesetz. Historische Fassungen und unveröffentlichte Entwürfe sind nicht Teil des Suchraums.
+- Es gibt keine Synonym-, Tippfehler- oder Rechtschreibkorrektur. Wortanfänge treffen Komposita, aber nicht beliebige Teilstücke mitten im Wort.
+- Die Suche liefert höchstens 50 Treffer pro Seite und zeigt im Katalog die ersten 20; ein Cursor oder eine unbegrenzte Trefferliste ist nicht implementiert.
+- Snippets stammen aus dem bereinigten Fließtext. Bei HTML-/XML-Normen werden Auszeichnungen entfernt, sodass die Hervorhebung keine Tags enthält.
+- Am 4. Dezember 2026 bestanden der PGlite-Test für Publish-Filter und Suche sowie die Logiktests. Ein Browser-Klicktest und ein Lauf gegen Produktionsdaten wurden nicht ausgeführt.
 
 ### `knowledge.laws-catalog`
 

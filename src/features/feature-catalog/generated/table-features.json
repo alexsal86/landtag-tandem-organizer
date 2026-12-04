@@ -2911,6 +2911,11 @@
       "area": "wissen"
     },
     {
+      "id": "knowledge.law-fulltext-search",
+      "name": "Serverseitige Volltextsuche im Gesetzeswortlaut",
+      "area": "wissen"
+    },
+    {
       "id": "knowledge.law-links",
       "name": "Zuordnung von Wissenseinträgen zu Gesetzen und Normen",
       "area": "wissen"
@@ -2955,6 +2960,11 @@
     {
       "id": "knowledge.law-faction-notes",
       "name": "Fraktionsweiter Fachvermerk an Normen",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.law-fulltext-search",
+      "name": "Serverseitige Volltextsuche im Gesetzeswortlaut",
       "area": "wissen"
     },
     {
@@ -3039,6 +3049,11 @@
   ],
   "legal_provision_versions": [
     {
+      "id": "knowledge.law-fulltext-search",
+      "name": "Serverseitige Volltextsuche im Gesetzeswortlaut",
+      "area": "wissen"
+    },
+    {
       "id": "knowledge.law-links",
       "name": "Zuordnung von Wissenseinträgen zu Gesetzen und Normen",
       "area": "wissen"
@@ -3073,6 +3088,11 @@
     {
       "id": "knowledge.law-faction-notes",
       "name": "Fraktionsweiter Fachvermerk an Normen",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.law-fulltext-search",
+      "name": "Serverseitige Volltextsuche im Gesetzeswortlaut",
       "area": "wissen"
     },
     {

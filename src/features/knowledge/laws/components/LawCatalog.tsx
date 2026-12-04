@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { useLawPin, useLaws } from "../hooks";
 import { lawDetailPath, lawJurisdictionLabel } from "../logic";
 import { LawCatalogKnowledge } from "./LawCatalogKnowledge";
+import { LawFullTextSearch } from "./LawFullTextSearch";
 import workspaceStyles from "../../components/KnowledgeWorkspace.module.css";
 import styles from "./LawCatalog.module.css";
 
@@ -79,6 +80,8 @@ export function LawCatalog() {
           />
         )}
       </div>
+
+      <LawFullTextSearch />
 
       <div className={styles.toolbar}>
         <label className={workspaceStyles.filterLabel}>

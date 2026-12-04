@@ -12,8 +12,11 @@ nicht verändert.
 - Der Bestand ist für angemeldete Personen global lesbar. Es gibt keine
   Mandantenfreigabe und keine Schreibrechte für reguläre Nutzer.
 - Der Reader listet nur veröffentlichte Fassungen (`is_published = true`).
-  Eine direkt per URL aufgerufene unveröffentlichte Fassung wird ausdrücklich
-  abgewiesen.
+  Die Lesepolicies lassen unveröffentlichte Fassungen und ihre Normtexte nicht
+  mehr zu; eine direkt per URL aufgerufene Entwurfs-ID liefert über
+  `legal_act_version_read` deshalb kein Dokument statt eines scheinbaren
+  Gesetzestexts. Die administrative Vorschau liest Entwürfe weiterhin über
+  eine eigene `SECURITY DEFINER`-RPC.
 - Fehlt die verknüpfte Vorschrift, ist keine Fassung veröffentlicht oder ist
   die im Link genannte Fassung nicht vorhanden, bleibt der amtliche Link der
   internen Akte sichtbar.
@@ -33,6 +36,14 @@ Der Reiterzustand liegt in der URL:
 - Das Inhaltsverzeichnis und die Suchtreffer verlinken direkt auf die Norm.
 - Der Reader zeigt einen kopierbaren Link auf die aktuell ausgewählte Fassung
   und Norm. Ungültige UUIDs oder Normschlüssel werden verworfen.
+
+## Bestandsweite Suche
+
+Die Suche im Inhaltsverzeichnis durchsucht ausschließlich die bereits
+geladene Fassung. Zusätzlich gibt es im Gesetzeskatalog und in der globalen
+Suche eine serverseitige Volltextsuche über die heute geltende Fassung jedes
+Gesetzes mit Treffer-Snippets und Direktsprung über `fassung` und `norm`.
+Details stehen in `docs/law-fulltext-search.md`.
 
 ## Anzeige
 

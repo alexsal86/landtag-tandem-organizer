@@ -6,8 +6,8 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Kennzahlen
 
-- Funktionen: **27** in **9** Unterbereichen
-- implementiert: **27**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
+- Funktionen: **28** in **9** Unterbereichen
+- implementiert: **28**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
 - ohne zugeordneten Test: **5**
 - ohne Dokumentationsverweis: **11**
 
@@ -26,6 +26,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `knowledge.law-faction-notes` Fraktionsweiter Fachvermerk an Normen | Gesetzeskatalog | fachlich | implementiert | rollenabhängig | Selbsttest |
 | `knowledge.law-provision-notes` Mandantenprivate Norm-Notizen | Gesetzeskatalog | fachlich | implementiert | UI | Selbsttest |
 | `knowledge.legal-import` Quellunabhängiger Import strukturierter Gesetzesfassungen | Gesetzeskatalog | fachlich | implementiert | systemseitig | Selbsttest |
+| `knowledge.law-fulltext-search` Serverseitige Volltextsuche im Gesetzeswortlaut | Gesetzeskatalog | fachlich | implementiert | UI | Selbsttest |
 | `knowledge.legal-admin` Verwaltung des zentralen Rechtsdatenbestands und Import von Gesetzesfassungen | Gesetzeskatalog | fachlich | implementiert | UI | Selbsttest |
 | `knowledge.legal-corpus` Zentraler Bestand öffentlicher Rechtsvorschriften | Gesetzeskatalog | fachlich | implementiert | systemseitig | Selbsttest |
 | `knowledge.laws-catalog` Zentraler Gesetzeskatalog und Rechtsgrundlagen | Gesetzeskatalog | fachlich | implementiert | UI | Selbsttest |
@@ -70,7 +71,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `access-boundaries` | Zugriffsschutz (Bürogrenzen und Entscheiderrolle) | 2 | 13 | — |
 | `knowledge-lifecycle` | Wissen: Fragen, Antworten und manuelle Prüfung | 3 | 7 | — |
 | `law-proceedings` | Vorgangszuordnungen zu Gesetzen | 7 | 22 | — |
-| `law-text-reader` | Digitaler Gesetzestext | 4 | 25 | — |
+| `law-text-reader` | Digitaler Gesetzestext | 4 | 27 | — |
 | `laws-catalog` | Gesetzeskatalog: zentraler Rechtsbestand | 8 | 13 | — |
 | `laws-links` | Gesetzeszuordnungen | 9 | 24 | — |
 | `legal-corpus` | Zentraler Rechtsbestand | 8 | 24 | — |
@@ -125,9 +126,11 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `law-proceedings` | `proceeding-targets` | Gebündelte Gesetzesbezüge für PARLIS-Vorgänge lesen | db | — |
 | `law-proceedings` | `proceeding-read` | Filterbare Vorgangsliste über law_proceeding_list lesen | db | — |
 | `law-text-reader` | `reader-rules` | Reader: URL, Hierarchie, Suche und Fassungsauswahl | logic | — |
+| `law-text-reader` | `fulltext-rules` | Bestandsweite Volltextsuche: Snippet, Pfad und Grenzen | logic | — |
 | `law-text-reader` | `comparison-rules` | Stichtag, Zukunftsfassungen und Änderungsvergleich | logic | — |
 | `law-text-reader` | `provision-knowledge-rules` | Strukturierte Normauswahl und Wissensgruppen | logic | — |
 | `law-text-reader` | `published-version-read` | Read-RPC einer veröffentlichten Fassung | db | — |
+| `law-text-reader` | `fulltext-search` | Volltextsuche gegen den veröffentlichten Bestand | db | — |
 | `laws-catalog` | `detail-rules` | Detailroute und Geltungsbereich | logic | — |
 | `laws-catalog` | `central-catalog-read` | Zentrale Katalogliste, Suche und Mandantengrenze lesen | db | — |
 | `laws-catalog` | `central-catalog-selftest` | Zentrale Sichtbarkeit und Anpinnen prüfen | db | — |
@@ -238,6 +241,8 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 23. Wissensaktionen übernehmen Gesetz, dauerhafte Norm und konkrete Fassung in den vorhandenen Dialogen
 24. Nur eine abgeschlossene historische Fassung füllt den Rechtsstand vor; laufende und zukünftige Fassungen bleiben offen
 25. Wissenszähler werden je Norm als sichtbare Einträge und offene Fragen formatiert und gebündelt geladen
+26. Die bestandsweite Volltextsuche liefert Treffer mit Gesetz, Fassung und Normschlüssel für den Direktsprung
+27. Server-Snippets werden an den Markern in normale und hervorgehobene Abschnitte geteilt; unpaarige Marker erscheinen nicht als Rohmarkup
 
 ### `laws-catalog`
 
@@ -1146,7 +1151,7 @@ Reiter „Gesetzestext“ in der Gesetzesakte mit einem digitalen Reader für ve
 **Bekannte Einschränkungen**
 
 - Der Reader zeigt ausschließlich veröffentlichte Fassungen. Unveröffentlichte Entwürfe und historische Stände ohne veröffentlichte Fassung werden nicht als geltender Text dargestellt.
-- Die Suche läuft im Browser über die bereits geladene Fassung; sie ist keine Volltextsuche über alle Fassungen oder den gesamten Bestand.
+- Die Suche im Reader läuft im Browser über die bereits geladene Fassung. Die bestandsweite Volltextsuche über die heute geltende Fassung je Gesetz ist als eigene Funktion knowledge.law-fulltext-search umgesetzt.
 - Die Darstellung ist eine digitale Lesefassung. Rechtsverbindlich bleibt ausschließlich die amtliche Verkündung; die Ansicht ersetzt keine Rechtsprüfung.
 - Ein echter Browser-Klicktest und die Clipboard-API wurden nicht ausgeführt; URL-, Auswahl-, Vergleichs- und Darstellungsregeln sind über Komponenten- und Logiktests abgedeckt.
 - Am 3. Dezember 2026 bestanden 19 Reader-, 4 Aufgabendialog-, 9 Vergleichs- und 4 Vergleichskomponenten-Tests sowie der synthetische SchG-Pilot. Ein angemeldeter Browser- und ein Live-Selbsttest-Lauf wurden nicht ausgeführt.
@@ -1154,6 +1159,55 @@ Reiter „Gesetzestext“ in der Gesetzesakte mit einem digitalen Reader für ve
 - Bei unvollständigen Fassungen bleiben fehlende Normen ausdrücklich unklar; der Vergleich konstruiert keine vollständige historische Fassung aus anderen Ständen.
 - Der Standardweg zum Anlegen ist die Seite /create-task mit Rich-Text, Mehrfachzuweisung, Themen und Verantwortungsmatrix; einen generischen Aufgabendialog gibt es nicht. Auch der Quick-Notes-Dialog für markierten Text ist eine eigene, kontextspezifische Variante. Der Markierungsdialog bleibt deshalb eine eigene Komponente und teilt sich mit dem Standardweg nur die Benachrichtigungsfunktion und die Aufgaben-RLS.
 - Während eines offenen Fassungsvergleichs bleiben die Fassungsdetails geöffnet; der Umschalter ist dann deaktiviert und als "für den Vergleich geöffnet" beschriftet, weil der Vergleich seine Fassungswahl in diesem Bereich braucht.
+
+**Offene Prüfpunkte**
+
+- Keine.
+
+### `knowledge.law-fulltext-search` — Serverseitige Volltextsuche im Gesetzeswortlaut
+Bestandsweite Suche im Wortlaut der heute geltenden veröffentlichten Fassung je Rechtsakt. Die RPC legal_fulltext_search wählt je Gesetz genau eine Fassung – die heute geltende, sonst die jüngste veröffentlichte – und durchsucht Bezeichnung, Überschrift, Wortlaut und strukturierte Absätze über einen deutschen tsvector mit GIN-Index. Wortanfänge treffen Komposita (Schul -> Schulgesetz). Jeder Treffer liefert Gesetz, Fassung, Normschlüssel, Bezeichnung, Überschrift und einen serverseitig erzeugten Kontextausschnitt; die Oberfläche hebt die Suchbegriffe über Marker hervor und verlinkt über fassung und norm direkt in den Reader. Unveröffentlichte Fassungen und Normtexte sind durch die Lesepolicies und zusätzlich in der RPC ausgeschlossen. Die Suche ist im Gesetzeskatalog und über die globale Suche erreichbar.
+
+- **Kategorie:** fachlich
+- **Implementierung:** implementiert
+- **Einbindung:** UI
+- **Testabdeckung:** Selbsttest
+- **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
+- **Routen:** —
+- **Frontend-Komponenten:** `src/features/knowledge/laws/components/LawFullTextSearch.tsx`, `src/features/knowledge/laws/components/LawCatalog.tsx`, `src/components/search/GlobalSearchCommand.tsx`
+- **Services:** —
+- **Hooks:** `src/features/knowledge/laws/hooks.ts`
+- **Edge Functions:** —
+- **Datenbankfunktionen:** `legal_fulltext_search`, `legal_search_plain_text`, `legal_search_paragraph_text`, `legal_search_vector`, `legal_act_version_read`
+- **Tabellen:** `legal_acts`, `legal_act_versions`, `legal_provisions`, `legal_provision_versions`
+- **Abhängigkeiten:** `knowledge.law-text-reader`, `knowledge.laws-catalog`
+- **Selbsttests:** `law-text-reader`
+- **Unit-Tests:** `src/features/knowledge/laws/fullTextSearch.test.ts`
+- **Integrationstests:** —
+- **Browser-Tests:** —
+- **Dokumentation:** `docs/law-fulltext-search.md`, `docs/law-text-reader.md`
+
+**Nachweise im Quellcode**
+
+- supabase/migrations/20261204001100_legal_published_read.sql
+- supabase/migrations/20261204001200_legal_fulltext_search.sql
+- scripts/test-legal-fulltext-search.mjs
+- src/features/knowledge/laws/fullTextSearch.ts
+- src/features/knowledge/laws/fullTextSearch.test.ts
+- src/features/knowledge/laws/hooks.ts
+- src/features/knowledge/laws/components/LawFullTextSearch.tsx
+- src/features/knowledge/laws/components/LawCatalog.tsx
+- src/components/search/GlobalSearchCommand.tsx
+- src/features/selftest/scenarios/law-text-reader.ts
+- src/integrations/supabase/types.ts
+
+**Bekannte Einschränkungen**
+
+- Durchsucht ausschließlich die heute geltende, sonst die jüngste veröffentlichte Fassung je Gesetz. Historische Fassungen und unveröffentlichte Entwürfe sind nicht Teil des Suchraums.
+- Es gibt keine Synonym-, Tippfehler- oder Rechtschreibkorrektur. Wortanfänge treffen Komposita, aber nicht beliebige Teilstücke mitten im Wort.
+- Die Suche liefert höchstens 50 Treffer pro Seite und zeigt im Katalog die ersten 20; ein Cursor oder eine unbegrenzte Trefferliste ist nicht implementiert.
+- Snippets stammen aus dem bereinigten Fließtext. Bei HTML-/XML-Normen werden Auszeichnungen entfernt, sodass die Hervorhebung keine Tags enthält.
+- Am 4. Dezember 2026 bestanden der PGlite-Test für Publish-Filter und Suche sowie die Logiktests. Ein Browser-Klicktest und ein Lauf gegen Produktionsdaten wurden nicht ausgeführt.
 
 **Offene Prüfpunkte**
 

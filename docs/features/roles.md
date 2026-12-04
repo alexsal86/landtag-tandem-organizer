@@ -6,7 +6,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 
 ## Funktionen je Rolle
 
-### `abgeordneter` — 231 Funktionen
+### `abgeordneter` — 232 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -233,6 +233,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.persons` — Wissenspersonen und Zuständigkeit
 - `knowledge.legal-corpus` — Zentraler Bestand öffentlicher Rechtsvorschriften
 - `knowledge.law-text-reader` — Digitaler Gesetzestext und Gesetzesreader
+- `knowledge.law-fulltext-search` — Serverseitige Volltextsuche im Gesetzeswortlaut
 - `knowledge.laws-catalog` — Zentraler Gesetzeskatalog und Rechtsgrundlagen
 - `knowledge.law-links` — Zuordnung von Wissenseinträgen zu Gesetzen und Normen
 - `knowledge.law-proceedings` — Zuordnung parlamentarischer Vorgänge zu zentralen Rechtsakten
@@ -240,7 +241,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.law-faction-notes` — Fraktionsweiter Fachvermerk an Normen
 - `knowledge.law-provision-notes` — Mandantenprivate Norm-Notizen
 
-### `bueroleitung` — 276 Funktionen
+### `bueroleitung` — 277 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -512,6 +513,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.management` — Wissensverwaltung
 - `knowledge.legal-corpus` — Zentraler Bestand öffentlicher Rechtsvorschriften
 - `knowledge.law-text-reader` — Digitaler Gesetzestext und Gesetzesreader
+- `knowledge.law-fulltext-search` — Serverseitige Volltextsuche im Gesetzeswortlaut
 - `knowledge.laws-catalog` — Zentraler Gesetzeskatalog und Rechtsgrundlagen
 - `knowledge.law-links` — Zuordnung von Wissenseinträgen zu Gesetzen und Normen
 - `knowledge.law-proceedings` — Zuordnung parlamentarischer Vorgänge zu zentralen Rechtsakten
@@ -519,7 +521,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.law-faction-notes` — Fraktionsweiter Fachvermerk an Normen
 - `knowledge.law-provision-notes` — Mandantenprivate Norm-Notizen
 
-### `mitarbeiter` — 237 Funktionen
+### `mitarbeiter` — 238 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -752,6 +754,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.management` — Wissensverwaltung
 - `knowledge.legal-corpus` — Zentraler Bestand öffentlicher Rechtsvorschriften
 - `knowledge.law-text-reader` — Digitaler Gesetzestext und Gesetzesreader
+- `knowledge.law-fulltext-search` — Serverseitige Volltextsuche im Gesetzeswortlaut
 - `knowledge.laws-catalog` — Zentraler Gesetzeskatalog und Rechtsgrundlagen
 - `knowledge.law-links` — Zuordnung von Wissenseinträgen zu Gesetzen und Normen
 - `knowledge.law-proceedings` — Zuordnung parlamentarischer Vorgänge zu zentralen Rechtsakten
@@ -759,7 +762,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.law-faction-notes` — Fraktionsweiter Fachvermerk an Normen
 - `knowledge.law-provision-notes` — Mandantenprivate Norm-Notizen
 
-### `praktikant` — 60 Funktionen
+### `praktikant` — 61 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -815,6 +818,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.ask` — Wissensfrage stellen
 - `knowledge.legal-corpus` — Zentraler Bestand öffentlicher Rechtsvorschriften
 - `knowledge.law-text-reader` — Digitaler Gesetzestext und Gesetzesreader
+- `knowledge.law-fulltext-search` — Serverseitige Volltextsuche im Gesetzeswortlaut
 - `knowledge.laws-catalog` — Zentraler Gesetzeskatalog und Rechtsgrundlagen
 - `knowledge.law-links` — Zuordnung von Wissenseinträgen zu Gesetzen und Normen
 - `knowledge.law-proceedings` — Zuordnung parlamentarischer Vorgänge zu zentralen Rechtsakten
@@ -1210,6 +1214,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `knowledge.global-question` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `knowledge.law-chronicle` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `knowledge.law-faction-notes` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`, `parlamentarischer_berater` |
+| `knowledge.law-fulltext-search` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `knowledge.law-links` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `knowledge.law-proceedings` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `knowledge.law-provision-notes` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |

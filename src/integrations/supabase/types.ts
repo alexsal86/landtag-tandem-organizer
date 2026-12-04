@@ -12326,6 +12326,7 @@ export type Database = {
           provenance: NonNullable<Json>
           provision_id: string
           revision: number
+          search_vector: unknown
           sort_order: number
           source_document_id: string | null
           source_key: string
@@ -25079,6 +25080,10 @@ export type Database = {
         }
       }
       legal_act_version_read: { Args: { p_version: string }; Returns: Json }
+      legal_fulltext_search: {
+        Args: { p_limit?: number; p_offset?: number; p_query: string }
+        Returns: Json
+      }
       legal_admin_provision_hash: {
         Args: { p_heading: string; p_label: string; p_text_content: string }
         Returns: string
@@ -25367,6 +25372,7 @@ export type Database = {
           provenance: NonNullable<Json>
           provision_id: string
           revision: number
+          search_vector: unknown
           sort_order: number
           source_document_id: string | null
           source_key: string

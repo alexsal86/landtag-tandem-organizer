@@ -32,6 +32,15 @@ import {
 } from "@/features/knowledge/laws/provisionPicker";
 import { knowledgeLawLinkLabel } from "@/features/knowledge/laws/logic";
 import {
+  lawFullTextActLabel,
+  lawFullTextHitPath,
+  lawFullTextHitTitle,
+  lawFullTextSnippetPlainText,
+  normalizeLawFullTextQuery,
+  parseLawFullTextSearchResponse,
+  splitLawFullTextSnippet,
+} from "@/features/knowledge/laws/fullTextSearch";
+import {
   lawProvisionActionContext,
   lawProvisionKnowledgeCountLabel,
 } from "@/features/knowledge/laws/provisionActions";
@@ -117,12 +126,15 @@ export const lawTextReaderScenario: TestScenario = {
     "Wissensaktionen übernehmen Gesetz, dauerhafte Norm und konkrete Fassung in den vorhandenen Dialogen",
     "Nur eine abgeschlossene historische Fassung füllt den Rechtsstand vor; laufende und zukünftige Fassungen bleiben offen",
     "Wissenszähler werden je Norm als sichtbare Einträge und offene Fragen formatiert und gebündelt geladen",
+    "Die bestandsweite Volltextsuche liefert Treffer mit Gesetz, Fassung und Normschlüssel für den Direktsprung",
+    "Server-Snippets werden an den Markern in normale und hervorgehobene Abschnitte geteilt; unpaarige Marker erscheinen nicht als Rohmarkup",
   ],
   limitations: [
     "Der Selbsttest prüft die Regeln und eine vorhandene veröffentlichte Fassung; er legt keine Rechtsakte oder Fassungen an.",
     "Gibt es im aktuellen Bestand keine veröffentlichte Fassung, wird die Read-RPC nicht ausgeführt und der Lauf bleibt als blockiert statt als bestanden ausgewiesen.",
     "Ein echter Browser-Klicktest, mobile Breakpoints und die Clipboard-API werden nicht geprüft; diese Darstellung ist nur über Komponententests abgedeckt.",
     "Der Selbsttest vergleicht synthetische Dokumente und liest höchstens eine reale Fassung; ein realer Zwei-Fassungs-Vergleich wird nicht gegen den Datenbestand ausgeführt.",
+    "Die Volltextsuche wird gegen den vorhandenen Bestand nur mit einem Begriff aus einer sichtbaren Norm aufgerufen. Gibt es keinen veröffentlichten Wortlaut, bleibt der Schritt ausdrücklich nicht ausgeführt; ein Ranking- oder Lasttest findet nicht statt.",
   ],
   steps: [
     {
@@ -189,6 +201,70 @@ export const lawTextReaderScenario: TestScenario = {
         return {
           ok: checks.every(Boolean),
           message: `${checks.filter(Boolean).length}/${checks.length} Reader-Regeln bestanden.`,
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "fulltext-rules",
+      label: "Bestandsweite Volltextsuche: Snippet, Pfad und Grenzen",
+      kind: "logic",
+      run: async () => {
+        const row = {
+          items: [
+            {
+              act_id: "act-1",
+              act_title: "Schulgesetz für Baden-Württemberg",
+              act_short_title: "SchG",
+              act_abbreviation: "SchG",
+              jurisdiction: "land",
+              version_id: "version-1",
+              version_label: "Lesefassung 2026",
+              valid_from: "2026-01-01",
+              valid_to: null,
+              provision_id: "provision-1",
+              canonical_key: "de-bw/schg/paragraph-1",
+              provision_type: "paragraph",
+              label: "§ 1",
+              heading: "Schulpflicht",
+              snippet: "Die [[[Schulpflicht]]] beginnt mit dem sechsten Lebensjahr.",
+            },
+          ],
+          total_count: 1,
+        };
+        const parsed = parseLawFullTextSearchResponse(row);
+        const parts = splitLawFullTextSnippet(row.items[0].snippet);
+        const path = lawFullTextHitPath({
+          actId: "act-1",
+          versionId: "version-1",
+          canonicalKey: "de-bw/schg/paragraph-1",
+        });
+        const checks = [
+          parsed.items.length === 1 && parsed.totalCount === 1,
+          parsed.items[0].canonicalKey === "de-bw/schg/paragraph-1",
+          parts.some(
+            (part) => part.highlighted && part.text === "Schulpflicht",
+          ),
+          lawFullTextSnippetPlainText(row.items[0].snippet) ===
+            "Die Schulpflicht beginnt mit dem sechsten Lebensjahr.",
+          splitLawFullTextSnippet("offen [[[Rest").every(
+            (part) => !part.highlighted && !part.text.includes("[[["),
+          ),
+          path.includes("reiter=gesetzestext") &&
+            path.includes("fassung=version-1") &&
+            path.includes("norm=de-bw%2Fschg%2Fparagraph-1"),
+          lawFullTextHitTitle({ label: "§ 1", heading: "Schulpflicht" }) ===
+            "§ 1 – Schulpflicht",
+          lawFullTextActLabel({
+            actTitle: "Schulgesetz für Baden-Württemberg",
+            actShortTitle: "SchG",
+          }) === "Schulgesetz für Baden-Württemberg (SchG)",
+          normalizeLawFullTextQuery("  Schul   pflicht  ") === "Schul pflicht",
+          parseLawFullTextSearchResponse({ items: [{}] }).items.length === 0,
+        ];
+        return {
+          ok: checks.every(Boolean),
+          message: `${checks.filter(Boolean).length}/${checks.length} Regeln der Volltextsuche bestanden.`,
           details: checks,
         };
       },
@@ -520,6 +596,95 @@ export const lawTextReaderScenario: TestScenario = {
             actId: result?.act?.id ?? null,
             provisionCount: result?.provisions?.length ?? null,
             isComplete: result?.is_complete ?? null,
+          },
+        };
+      },
+    },
+    {
+      id: "fulltext-search",
+      label: "Volltextsuche gegen den veröffentlichten Bestand",
+      kind: "db",
+      run: async () => {
+        const provisionResponse = await supabase
+          .from("legal_provision_versions")
+          .select("label,heading,text_content")
+          .order("updated_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (provisionResponse.error) {
+          return {
+            ok: false,
+            message:
+              provisionResponse.error.message ??
+              "Der veröffentlichte Wortlaut ist nicht lesbar.",
+          };
+        }
+        if (!provisionResponse.data) {
+          return {
+            ok: true,
+            skipped:
+              "Keine veröffentlichte Norm im aktuellen Bestand; die Volltextsuche wurde nicht aufgerufen.",
+            message:
+              "Ohne veröffentlichte Norm ist die bestandsweite Suche nicht gegen echte Daten prüfbar.",
+          };
+        }
+        const source = provisionResponse.data;
+        const term = `${source.heading ?? ""} ${source.text_content ?? ""}`
+          .split(/\s+/)
+          .map((word) => word.replace(/[^\p{L}\p{N}]/gu, ""))
+          .find((word) => word.length >= 5);
+        if (!term) {
+          return {
+            ok: true,
+            skipped:
+              "Der sichtbare Wortlaut enthält kein ausreichend langes Suchwort; die Volltextsuche wurde nicht aufgerufen.",
+            message: "Kein geeigneter Suchbegriff im Bestand gefunden.",
+          };
+        }
+        const call = (supabase.rpc as unknown as RpcCall).bind(supabase);
+        const response = await call("legal_fulltext_search", {
+          p_query: term,
+          p_limit: 5,
+          p_offset: 0,
+        });
+        if (response.error) {
+          return {
+            ok: false,
+            message:
+              response.error.message ??
+              response.error.code ??
+              "Die Volltextsuche ist nicht erreichbar.",
+          };
+        }
+        const result = parseLawFullTextSearchResponse(response.data);
+        const hit = result.items[0];
+        const path = hit ? lawFullTextHitPath(hit) : "";
+        const ok = Boolean(
+          hit &&
+            hit.actId &&
+            hit.versionId &&
+            hit.canonicalKey &&
+            lawFullTextHitTitle(hit).length > 0 &&
+            path.includes("reiter=gesetzestext") &&
+            path.includes("fassung=") &&
+            path.includes("norm="),
+        );
+        return {
+          ok,
+          message: ok
+            ? "Die Volltextsuche liefert mindestens einen Treffer mit Gesetz, Fassung, Normschlüssel und Direktsprung."
+            : "Die Volltextsuche liefert nicht den erwarteten Treffervertrag.",
+          details: {
+            term,
+            totalCount: result.totalCount,
+            hit: hit
+              ? {
+                  actId: hit.actId,
+                  versionId: hit.versionId,
+                  canonicalKey: hit.canonicalKey,
+                  label: hit.label,
+                }
+              : null,
           },
         };
       },

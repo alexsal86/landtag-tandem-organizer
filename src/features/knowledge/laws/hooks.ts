@@ -47,6 +47,11 @@ import type {
   LegalActVersionSummary,
 } from "./types";
 import { parseLegalActVersionDocument } from "./reader";
+import {
+  LAW_FULLTEXT_MIN_QUERY,
+  normalizeLawFullTextQuery,
+  parseLawFullTextSearchResponse,
+} from "./fullTextSearch";
 
 const LEGAL_ACT_SUMMARY_COLUMNS =
   "id,title,short_title,official_abbreviation,jurisdiction,official_reference,source_url,archived_at";
@@ -319,6 +324,49 @@ export function useLegalActVersion(
       return parseLegalActVersionDocument(data) as LegalActVersionDocument | null;
     },
   });
+}
+
+/**
+ * Durchsucht serverseitig den Wortlaut der heute geltenden veröffentlichten
+ * Fassung je Rechtsakt. Die Eingabe wird wie in der RPC begrenzt; die
+ * Treffer enthalten Fassungs- und Normschlüssel für den Direktsprung.
+ */
+export function useLawFullTextSearch(query: string, limit = 20) {
+  const { userId, tenantId } = useKnowledgeScope();
+  const normalized = normalizeLawFullTextQuery(query);
+  const [debounced, setDebounced] = useState(normalized);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebounced(normalized), 250);
+    return () => window.clearTimeout(timer);
+  }, [normalized]);
+
+  const enabled =
+    Boolean(userId && tenantId) &&
+    debounced.length >= LAW_FULLTEXT_MIN_QUERY;
+  const result = useQuery({
+    queryKey: [...lawsKey(userId, tenantId), "fulltext", debounced, limit],
+    enabled,
+    staleTime: 60_000,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase
+        .rpc("legal_fulltext_search", {
+          p_query: debounced,
+          p_limit: limit,
+          p_offset: 0,
+        })
+        .abortSignal(signal);
+      if (error) throw new Error(error.message);
+      return parseLawFullTextSearchResponse(data);
+    },
+  });
+
+  return {
+    ...result,
+    query: debounced,
+    debouncing: normalized !== debounced,
+    enabled,
+  };
 }
 
 export interface UseLawKnowledgeOptions {

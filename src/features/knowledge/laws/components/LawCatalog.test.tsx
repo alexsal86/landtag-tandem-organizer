@@ -41,6 +41,16 @@ vi.mock("../hooks", () => ({
     isPending: false,
     isError: false,
   }),
+  useLawFullTextSearch: () => ({
+    query: "",
+    debouncing: false,
+    enabled: false,
+    isPending: false,
+    isFetching: false,
+    isError: false,
+    data: { items: [], totalCount: 0 },
+    refetch: vi.fn(),
+  }),
   useLawKnowledge: () => ({
     items: state.knowledge,
     totalCount: state.knowledge.length,
