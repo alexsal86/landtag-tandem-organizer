@@ -1,7 +1,7 @@
 import "@testing-library/jest-dom/vitest";
-import { act, render, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { $getRoot, $getSelection, $isRangeSelection, createEditor, ParagraphNode, KEY_ARROW_DOWN_COMMAND, KEY_ARROW_UP_COMMAND, KEY_ENTER_COMMAND, KEY_TAB_COMMAND, type LexicalEditor, type TextNode } from "lexical";
+import { $getRoot, $getSelection, $isRangeSelection, createEditor, ParagraphNode, KEY_ARROW_DOWN_COMMAND, KEY_ARROW_UP_COMMAND, KEY_ENTER_COMMAND, KEY_TAB_COMMAND, SELECTION_CHANGE_COMMAND, type LexicalEditor, type TextNode } from "lexical";
 import { HorizontalRuleNode } from "@lexical/react/LexicalHorizontalRuleNode";
 import { LabeledHorizontalRuleNode } from "@/components/lexical/LabeledHorizontalRuleNode";
 import { $generateHtmlFromNodes } from "@lexical/html";
@@ -68,6 +68,23 @@ describe("Tageszettel editor", () => {
     });
     expect(onToggleLine).toHaveBeenCalledWith("original");
     expect(view.container.querySelectorAll("p")).toHaveLength(1);
+  });
+  it("macht das X der aktiven Zeile zu einem echten, fokussierbaren Button", async () => {
+    let editor!: LexicalEditor;
+    const onToggleLine = vi.fn();
+    const view = render(<DaySlipLexicalEditor {...props(value => { editor = value; })} onToggleLine={onToggleLine} />);
+    await waitFor(() => expect(view.getByRole("textbox")).toHaveTextContent("Hello world"));
+    await act(async () => {
+      editor.update(() => { $getRoot().getFirstChildOrThrow<DaySlipLineNode>().getFirstChildOrThrow<TextNode>().select(1, 1); }, { discrete: true });
+      editor.dispatchCommand(SELECTION_CHANGE_COMMAND, undefined);
+    });
+    const button = await view.findByRole("button", { name: "Abhaken: Hello world" });
+    expect(button).toHaveAttribute("data-day-slip-toggle-button", "true");
+    expect(button).toHaveClass("size-7");
+    button.focus();
+    expect(button).toHaveFocus();
+    fireEvent.click(button);
+    expect(onToggleLine).toHaveBeenCalledWith("original");
   });
 
   it("reads and exports the done state from the stored content", async () => {

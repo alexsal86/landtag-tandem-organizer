@@ -1185,13 +1185,10 @@ html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast].toast-large 
 .day-slip-item:focus-within .day-slip-toggle,
 .day-slip-toggle:focus-visible { opacity: 1; pointer-events: auto; }
 .day-slip-item[data-active] { padding-left: 1.75rem; }
-.day-slip-item[data-active]::before { opacity: 1; }
 
 @media (hover: none), (pointer: coarse) {
   .day-slip-toggle { opacity: 1; pointer-events: auto; }
   .day-slip-list-content .day-slip-item > button[data-day-slip-list-line] { padding-left: 1.75rem; }
-  .editor-input:not(.day-slip-list-content) .day-slip-item { padding-left: 1.75rem; }
-  .editor-input:not(.day-slip-list-content) .day-slip-item::before { opacity: 1; }
 }
 
 /* Tageszettel: verknüpfte Zeilen zeigen rechts ein Sprung-Symbol zum Objekt */

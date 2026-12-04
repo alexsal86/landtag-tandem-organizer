@@ -1,5 +1,6 @@
 import '@/styles/lexical-editor.css';
 import { memo, useCallback, useEffect, useRef, useState, type DragEvent, type MouseEvent } from "react";
+import { Check, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { debugConsole } from "@/utils/debugConsole";
 import { LexicalComposer } from "@lexical/react/LexicalComposer";
@@ -117,8 +118,8 @@ function LinePriorityPlugin() {
   return null;
 }
 
-/** Hält die aktive Editorzeile markiert, damit ihr X auch per Tastatur sichtbar wird. */
-function ActiveLinePlugin() {
+/** Hält die aktive Editorzeile markiert, damit ihr Button auch per Tastatur sichtbar wird. */
+function ActiveLinePlugin({ onChange }: { onChange: (lineId: string | null) => void }) {
   const [editor] = useLexicalComposerContext();
 
   useEffect(() => {
@@ -131,17 +132,18 @@ function ActiveLinePlugin() {
         const topLevel = selection.anchor.getNode().getTopLevelElement();
         if (topLevel instanceof DaySlipLineNode) activeLineId = topLevel.getLineId();
       }
-      root.querySelectorAll<HTMLElement>(".day-slip-item[data-line-id]").forEach(item => {
+      root.querySelectorAll<HTMLElement>("[data-line-id]").forEach(item => {
         if (item.dataset.lineId === activeLineId) item.dataset.active = "true";
         else delete item.dataset.active;
       });
+      onChange(activeLineId);
     };
     editor.getEditorState().read(apply);
     return editor.registerCommand(SELECTION_CHANGE_COMMAND, () => {
       editor.getEditorState().read(apply);
       return false;
     }, COMMAND_PRIORITY_LOW);
-  }, [editor]);
+  }, [editor, onChange]);
 
   return null;
 }
@@ -323,15 +325,74 @@ export interface DaySlipEditorProps {
   readOnly?: boolean;
 }
 
+type EditorToggleButton = {
+  lineId: string;
+  text: string;
+  done: boolean;
+  top: number;
+  left: number;
+};
+
 export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: DaySlipEditorProps) {
   const { initialHtml, initialNodes, dayKey, forceReloadToken, resolveMode, editorConfig, onEditorChange, onEditorReady, onEditorClick, onEditorContextMenu, onDrop, onFocus, onToggleLine, doneLineIds, hidden, readOnly } = props;
   const [isFocused, setIsFocused] = useState(false);
+  const [activeLineId, setActiveLineId] = useState<string | null>(null);
+  const [hoverLineId, setHoverLineId] = useState<string | null>(null);
+  const [toggleButton, setToggleButton] = useState<EditorToggleButton | null>(null);
+  const editorAreaRef = useRef<HTMLDivElement>(null);
   const handleFocusChange = useCallback((focused: boolean) => setIsFocused(focused), []);
+  const handleActiveLineChange = useCallback((lineId: string | null) => setActiveLineId(lineId), []);
   const editable = !resolveMode && !readOnly;
+  const toggleTarget = hoverLineId ?? activeLineId;
+
+  useEffect(() => {
+    const container = editorAreaRef.current;
+    if (!container || !toggleTarget || !editable) {
+      setToggleButton(null);
+      return;
+    }
+    const item = Array.from(container.querySelectorAll<HTMLElement>("[data-line-id]"))
+      .find(candidate => candidate.dataset.lineId === toggleTarget);
+    if (!item) {
+      setToggleButton(null);
+      return;
+    }
+    const measure = () => {
+      const area = container.getBoundingClientRect();
+      const line = item.getBoundingClientRect();
+      setToggleButton({
+        lineId: toggleTarget,
+        text: item.textContent?.trim() ?? toggleTarget,
+        done: item.dataset.done === "true",
+        top: line.top - area.top + line.height / 2,
+        left: line.left - area.left,
+      });
+    };
+    measure();
+    const resize = new ResizeObserver(measure);
+    resize.observe(container);
+    resize.observe(item);
+    container.addEventListener("scroll", measure, true);
+    window.addEventListener("resize", measure);
+    return () => {
+      resize.disconnect();
+      container.removeEventListener("scroll", measure, true);
+      window.removeEventListener("resize", measure);
+    };
+  }, [doneLineIds, editable, forceReloadToken, toggleTarget]);
 
   return (
     <div
+      ref={editorAreaRef}
       className={cn("relative flex min-h-0 flex-1 flex-col overflow-hidden border-b border-border/60", hidden && "hidden")}
+      onMouseMove={(event) => {
+        const target = event.target as HTMLElement | null;
+        if (target?.closest("[data-day-slip-toggle-button]")) return;
+        const item = target?.closest<HTMLElement>("[data-line-id]");
+        const lineId = item?.dataset.lineId ?? null;
+        setHoverLineId(current => current === lineId ? current : lineId);
+      }}
+      onMouseLeave={() => setHoverLineId(null)}
       hidden={hidden}
       onFocus={onFocus}
       onClick={onEditorClick}
@@ -362,9 +423,25 @@ export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: Da
         <InitialContentPlugin initialHtml={initialHtml} initialNodes={initialNodes} dayKey={dayKey} forceReloadToken={forceReloadToken} />
         <DoneSeedPlugin dayKey={dayKey} doneLineIds={doneLineIds} />
         <LinePriorityPlugin />
-        <ActiveLinePlugin />
+        <ActiveLinePlugin onChange={handleActiveLineChange} />
         <DaySlipOutlinePlugin />
       </LexicalComposer>
+      {editable && toggleButton && (
+        <button
+          type="button"
+          data-day-slip-toggle-button="true"
+          aria-label={`${toggleButton.done ? "Erneut öffnen" : "Abhaken"}: ${toggleButton.text}`}
+          className="absolute z-20 grid size-7 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          style={{ top: toggleButton.top, left: toggleButton.left }}
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            onToggleLine?.(toggleButton.lineId);
+          }}
+        >
+          {toggleButton.done ? <Check className="size-4" aria-hidden="true" /> : <X className="size-4" aria-hidden="true" />}
+        </button>
+      )}
     </div>
   );
 });
