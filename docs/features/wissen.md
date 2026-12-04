@@ -77,7 +77,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `knowledge-lifecycle` | Wissen: Fragen, Antworten und manuelle Prüfung | 3 | 7 | — |
 | `law-proceedings` | Vorgangszuordnungen zu Gesetzen | 7 | 22 | — |
 | `law-text-reader` | Digitaler Gesetzestext | 12 | 40 | — |
-| `laws-catalog` | Gesetzeskatalog: zentraler Rechtsbestand | 11 | 15 | — |
+| `laws-catalog` | Gesetzeskatalog: zentraler Rechtsbestand | 11 | 16 | — |
 | `laws-links` | Gesetzeszuordnungen | 9 | 24 | — |
 | `legal-corpus` | Zentraler Rechtsbestand | 11 | 28 | — |
 | `legislative-memory` | Gesetzesgedächtnis: vollständiger Lebenszyklus | 7 | 10 | — |
@@ -279,16 +279,17 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 3. Die Katalog-RPC begrenzt eine optionale Titelsuche und liefert bei einem synthetischen Begriff keine Treffer; die Oberfläche führt Titel und Wortlaut nicht mehr als getrennte Suchfelder
 4. Wissens- und Offen-Zähler zählen nur aktive Wissensbezüge des eigenen Büros
 5. Anpinnen ist eine persönliche, mandantenbezogene Markierung; angepinnte Akten stehen oben und das Lösen entfernt die Markierung
-6. Ein fremder Mandant wird von der Katalog-RPC mit 42501 abgewiesen
-7. Die frühere lokale Gesetzestabelle laws und die Anlage-/Änderungs-RPCs laws_create, laws_update, laws_archive und laws_restore existieren nicht mehr
-8. Die Detailroute bleibt direkt verlinkbar; der Geltungsbereich wird einheitlich beschriftet
-9. Der zentrale Katalog-Selbsttest und der Selbsttest der einheitlichen Gesetzesbasis laufen in einer Untertransaktion und rollen alle Prüfdaten zurück
-10. Die Wissensliste zum Gesetz sortiert nach der neuesten Frage bzw. Antwort; ein späteres updated_at verschiebt keinen Eintrag
-11. Norm-Notizen validieren Norm und Fassung serverseitig, sind nicht direkt beschreibbar und bleiben auf das eigene Büro beschränkt
-12. Der Fraktions-Fachvermerk validiert die dauerhafte Norm, ist nicht direkt beschreibbar und wird nur über die Fraktionsaktion für parlamentarische Berater gepflegt
-13. Die aggregierte Corpus-Nutzung liefert nur Zählwerte und Akten, keine Fragetexte, Notizinhalte oder Bürozuordnungen; Suchzahlen beziehen sich auf den angefragten Zeitraum
-14. Der Fraktions-Fachvermerk ist an die dauerhafte Norm gebunden, für verknüpfte Büros lesbar und nur für parlamentarische Berater über eine explizite Fraktionsaktion schreibbar
-15. Die Beobachtungsliste nimmt ausschließlich Akten und Themen an; eine Antwort mit Personen- oder Suchfeldern wird auf die freigegebenen Felder reduziert
+6. Beobachtete Akten tragen im Katalog eine persönliche Markierung und lassen sich über den Beobachtet-Filter auf die eigenen Beobachtungen einschränken
+7. Ein fremder Mandant wird von der Katalog-RPC mit 42501 abgewiesen
+8. Die frühere lokale Gesetzestabelle laws und die Anlage-/Änderungs-RPCs laws_create, laws_update, laws_archive und laws_restore existieren nicht mehr
+9. Die Detailroute bleibt direkt verlinkbar; der Geltungsbereich wird einheitlich beschriftet
+10. Der zentrale Katalog-Selbsttest und der Selbsttest der einheitlichen Gesetzesbasis laufen in einer Untertransaktion und rollen alle Prüfdaten zurück
+11. Die Wissensliste zum Gesetz sortiert nach der neuesten Frage bzw. Antwort; ein späteres updated_at verschiebt keinen Eintrag
+12. Norm-Notizen validieren Norm und Fassung serverseitig, sind nicht direkt beschreibbar und bleiben auf das eigene Büro beschränkt
+13. Der Fraktions-Fachvermerk validiert die dauerhafte Norm, ist nicht direkt beschreibbar und wird nur über die Fraktionsaktion für parlamentarische Berater gepflegt
+14. Die aggregierte Corpus-Nutzung liefert nur Zählwerte und Akten, keine Fragetexte, Notizinhalte oder Bürozuordnungen; Suchzahlen beziehen sich auf den angefragten Zeitraum
+15. Der Fraktions-Fachvermerk ist an die dauerhafte Norm gebunden, für verknüpfte Büros lesbar und nur für parlamentarische Berater über eine explizite Fraktionsaktion schreibbar
+16. Die Beobachtungsliste nimmt ausschließlich Akten und Themen an; eine Antwort mit Personen- oder Suchfeldern wird auf die freigegebenen Felder reduziert
 
 ### `laws-links`
 
@@ -1848,7 +1849,7 @@ Das Auswahlmenü im Gesetzesreader bietet neben Frage und Aufgabe jetzt Zitat ko
 - Keine.
 
 ### `knowledge.legal-watchlist` — Beobachtungsliste für Gesetzesakten und kuratierte Themen
-Persönliche Beobachtungsliste für den zentralen Rechtsbestand. Beobachtet werden ausschließlich einzelne veröffentlichte, nicht archivierte Akten und aktive Themen des eigenen Büros – keine Suchbegriffe, keine Schlagwortabos und keine Normen als eigenes Ziel. Bei Veröffentlichung einer neuen Fassung meldet der Datenbank-Trigger alle beobachtenden Personen der Akte und der Themen, denen die Akte bereits zugeordnet ist; wer Akte und Thema gleichzeitig beobachtet, erhält genau eine Meldung. Ein Rückzug meldet ohne Fassungsverweis und führt auf die Akte, eine Veröffentlichung führt auf die genaue neue Fassung. Die Meldung nutzt den bestehenden Typen-, Einstellungs- und Deep-Link-Mechanismus (neuer Typ legal_watch_update). Lesen darf jede Person nur ihre eigenen Zeilen; es gibt keine Follower-Zahlen, Empfängerlisten oder Verwaltungsauswertung, und die Oberfläche verwirft Personen-, Such- und Follower-Felder. Beim Zusammenführen von Themen werden Beobachtungen auf das Zielthema umgehängt.
+Persönliche Beobachtungsliste für den zentralen Rechtsbestand. Beobachtet werden ausschließlich einzelne veröffentlichte, nicht archivierte Akten und aktive Themen des eigenen Büros – keine Suchbegriffe, keine Schlagwortabos und keine Normen als eigenes Ziel. Bei Veröffentlichung einer neuen Fassung meldet der Datenbank-Trigger alle beobachtenden Personen der Akte und der Themen, denen die Akte bereits zugeordnet ist; wer Akte und Thema gleichzeitig beobachtet, erhält genau eine Meldung. Ein Rückzug meldet ohne Fassungsverweis und führt auf die Akte, eine Veröffentlichung führt auf die genaue neue Fassung. Die Meldung nutzt den bestehenden Typen-, Einstellungs- und Deep-Link-Mechanismus (neuer Typ legal_watch_update). Lesen darf jede Person nur ihre eigenen Zeilen; es gibt keine Follower-Zahlen, Empfängerlisten oder Verwaltungsauswertung, und die Oberfläche verwirft Personen-, Such- und Follower-Felder. Beim Zusammenführen von Themen werden Beobachtungen auf das Zielthema umgehängt. Beobachtete Akten sind zusätzlich im Gesetzeskatalog markiert und dort über den Filter „Beobachtet“ neben „Angepinnt“ erreichbar; die Markierung ist ebenfalls persönlich und mandantenbezogen.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -1857,27 +1858,29 @@ Persönliche Beobachtungsliste für den zentralen Rechtsbestand. Beobachtet werd
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
 - **Routen:** `/wissen/beobachtungen`
-- **Frontend-Komponenten:** `src/features/knowledge/laws/components/LegalWatchButton.tsx`, `src/features/knowledge/laws/components/LegalWatchlistPage.tsx`, `src/features/knowledge/laws/components/CentralLawDetail.tsx`
+- **Frontend-Komponenten:** `src/features/knowledge/laws/components/LegalWatchButton.tsx`, `src/features/knowledge/laws/components/LegalWatchlistPage.tsx`, `src/features/knowledge/laws/components/LawCatalog.tsx`, `src/features/knowledge/laws/components/CentralLawDetail.tsx`
 - **Services:** `src/features/knowledge/laws/watch.ts`
 - **Hooks:** `src/features/knowledge/laws/hooks.ts`
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `legal_watch_set`, `legal_watchlist_list`, `legal_watch_notify_version`, `move_legal_watchlist_after_topic_merge`
+- **Datenbankfunktionen:** `legal_watch_set`, `legal_watchlist_list`, `law_catalog_list`, `legal_watch_notify_version`, `move_legal_watchlist_after_topic_merge`
 - **Tabellen:** `legal_watchlist`, `legal_act_topics`, `legal_act_versions`, `legal_acts`, `topics`, `notifications`, `notification_types`
 - **Abhängigkeiten:** `knowledge.law-text-reader`
 - **Selbsttests:** `laws-catalog`
 - **Unit-Tests:** —
-- **Integrationstests:** `scripts/test-legal-watchlist.mjs`
+- **Integrationstests:** `scripts/test-legal-watchlist.mjs`, `scripts/test-laws-catalog.mjs`
 - **Browser-Tests:** —
 - **Dokumentation:** `docs/legal-watchlist.md`
 
 **Nachweise im Quellcode**
 
 - supabase/migrations/20261204003000_legal_watchlist.sql
+- supabase/migrations/20261204006000_law_catalog_watched.sql
 - supabase/functions/_shared/tenant-seed.ts
 - src/features/knowledge/laws/watch.ts
 - src/features/knowledge/laws/hooks.ts
 - src/features/knowledge/laws/components/LegalWatchButton.tsx
 - src/features/knowledge/laws/components/LegalWatchlistPage.tsx
+- src/features/knowledge/laws/components/LawCatalog.tsx
 - src/features/knowledge/laws/components/CentralLawDetail.tsx
 - src/utils/notificationDeepLinks.ts
 - src/features/selftest/scenarios/laws-catalog.ts

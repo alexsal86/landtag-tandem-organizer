@@ -15,7 +15,7 @@ export const lawsCatalogScenario: TestScenario = {
   id: "laws-catalog",
   title: "Gesetzeskatalog: zentraler Rechtsbestand",
   description:
-    "Prüft den vereinheitlichten Gesetzeskatalog über die echten RPCs: Es gibt nur noch den zentral bereitgestellten, veröffentlichten Rechtsbestand; ein Büro kann keinen eigenen Gesetzestext anlegen, muss aber auch nichts kopieren. Die Katalogliste liefert ausschließlich zentrale Akten mit mandantenbezogenen Wissens- und Offen-Zählern, Suche, Limit und persönlicher Anpinn-Markierung. Der Server-Selbsttest deckt Anpinnen, Suche, Mandantentrennung und die Wissenszähler ab; ein eigener Schritt belegt, dass die frühere lokale Gesetzestabelle und ihre Anlage-RPCs nicht mehr existieren.",
+    "Prüft den vereinheitlichten Gesetzeskatalog über die echten RPCs: Es gibt nur noch den zentral bereitgestellten, veröffentlichten Rechtsbestand; ein Büro kann keinen eigenen Gesetzestext anlegen, muss aber auch nichts kopieren. Die Katalogliste liefert ausschließlich zentrale Akten mit mandantenbezogenen Wissens- und Offen-Zählern, Suche, Limit sowie persönlicher Anpinn- und Beobachtungsmarkierung, die sich auch filtern lässt. Der Server-Selbsttest deckt Anpinnen, Suche, Mandantentrennung und die Wissenszähler ab; ein eigener Schritt belegt, dass die frühere lokale Gesetzestabelle und ihre Anlage-RPCs nicht mehr existieren.",
   touches: [
     "legal_acts",
     "legal_act_topics",
@@ -42,6 +42,7 @@ export const lawsCatalogScenario: TestScenario = {
     "Die Katalog-RPC begrenzt eine optionale Titelsuche und liefert bei einem synthetischen Begriff keine Treffer; die Oberfläche führt Titel und Wortlaut nicht mehr als getrennte Suchfelder",
     "Wissens- und Offen-Zähler zählen nur aktive Wissensbezüge des eigenen Büros",
     "Anpinnen ist eine persönliche, mandantenbezogene Markierung; angepinnte Akten stehen oben und das Lösen entfernt die Markierung",
+    "Beobachtete Akten tragen im Katalog eine persönliche Markierung und lassen sich über den Beobachtet-Filter auf die eigenen Beobachtungen einschränken",
     "Ein fremder Mandant wird von der Katalog-RPC mit 42501 abgewiesen",
     "Die frühere lokale Gesetzestabelle laws und die Anlage-/Änderungs-RPCs laws_create, laws_update, laws_archive und laws_restore existieren nicht mehr",
     "Die Detailroute bleibt direkt verlinkbar; der Geltungsbereich wird einheitlich beschriftet",
@@ -151,6 +152,7 @@ export const lawsCatalogScenario: TestScenario = {
                 legal_act_id?: string | null;
                 knowledge_count?: number;
                 open_count?: number;
+                watched?: unknown;
               }>;
               total_count?: number;
             }
@@ -183,12 +185,47 @@ export const lawsCatalogScenario: TestScenario = {
           p_offset: 0,
         });
         const foreignDenied = foreign.error?.code === "42501";
-        const ok = !empty.error && bounded && centralOnly && scoped && hasLegalAct && counts && searchEmpty && foreignDenied;
+        const watchedFiltered = await call("law_catalog_list", {
+          p_tenant: ctx.tenantId,
+          p_query: "",
+          p_pinned: false,
+          p_watched: true,
+          p_limit: 5,
+          p_offset: 0,
+        });
+        const watchedRow = Array.isArray(watchedFiltered.data) &&
+          watchedFiltered.data[0] &&
+          typeof watchedFiltered.data[0] === "object"
+          ? watchedFiltered.data[0] as {
+              items?: Array<{ watched?: unknown }>;
+              total_count?: number;
+            }
+          : null;
+        const watchedItems = Array.isArray(watchedRow?.items) ? watchedRow.items : [];
+        const watchedMarked = items.every(item => typeof item.watched === "boolean");
+        const onlyWatched = watchedItems.every(item => item.watched === true);
+        const watchedBounded = watchedItems.length <= 5;
+        const watchedNarrowed =
+          Number(watchedRow?.total_count ?? -1) <= Number(row?.total_count ?? -1);
+        const ok =
+          !empty.error &&
+          !watchedFiltered.error &&
+          bounded &&
+          centralOnly &&
+          scoped &&
+          hasLegalAct &&
+          counts &&
+          searchEmpty &&
+          foreignDenied &&
+          watchedMarked &&
+          onlyWatched &&
+          watchedBounded &&
+          watchedNarrowed;
         return {
           ok,
           message: ok
-            ? "Die Katalogliste liefert nur zentrale Rechtsakte des eigenen Büros, respektiert das Limit, zählt Wissensbezüge und weist fremde Mandanten ab."
-            : "Die zentrale Katalogliste entspricht nicht der Begrenzungs-, Zähl-, Such- oder Mandantenprüfung.",
+            ? "Die Katalogliste liefert nur zentrale Rechtsakte des eigenen Büros, respektiert das Limit, zählt Wissensbezüge, markiert eigene Beobachtungen, filtert auf sie und weist fremde Mandanten ab."
+            : "Die zentrale Katalogliste entspricht nicht der Begrenzungs-, Zähl-, Such-, Beobachtungs- oder Mandantenprüfung.",
           details: {
             totalCount: row?.total_count ?? null,
             pageSize: items.length,
@@ -200,6 +237,12 @@ export const lawsCatalogScenario: TestScenario = {
             searchEmpty,
             foreignDenied,
             foreignError: foreign.error?.code ?? null,
+            watchedMarked,
+            onlyWatched,
+            watchedBounded,
+            watchedNarrowed,
+            watchedCount: watchedRow?.total_count ?? null,
+            watchedError: watchedFiltered.error?.code ?? null,
           },
         };
       },

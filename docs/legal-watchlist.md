@@ -40,6 +40,20 @@ gibt keinen zweiten Versandweg.
 Themen melden nur neue Fassungen von Akten, die dem Thema **bereits**
 zugeordnet sind. Eine spätere Zuordnung löst keine Meldung aus.
 
+## Im Gesetzeskatalog
+
+Die Katalogliste (`law_catalog_list`, Migration
+`20261204006000_law_catalog_watched.sql`) liefert je Akte ein persönliches
+`watched`-Flag. Der Gesetzeskatalog zeigt beobachtete Akten mit der Markierung
+„Beobachtet“ und bietet neben „Angepinnt“ den Filter „Beobachtet“ an. Beide
+beziehen sich auf `auth.uid()` im gewählten Büro; fremde Beobachtungen sind
+weder sichtbar noch zählbar. Nach dem Beobachten oder Beenden werden Katalog
+und Beobachtungsliste gemeinsam neu geladen.
+
+Markiert und gefiltert werden **direkte Aktenbeobachtungen**. Eine
+Themenbeobachtung erscheint weiterhin nur auf der Beobachtungsseite; sie wird
+nicht als Beobachtung jeder zugeordneten Akte ausgegeben.
+
 ## Deep-Links
 
 - Veröffentlichung: `/wissen/gesetze/<akte>?reiter=gesetzestext&fassung=<fassung>`
