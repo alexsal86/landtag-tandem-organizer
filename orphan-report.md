@@ -7,9 +7,9 @@ Einstiegspunkt: `src/main.tsx`. Alias: `@/*` → `src/*`.
 
 | Kennzahl | Wert |
 |---|---:|
-| Geprüfte Dateien unter src/ | 2401 |
-| Von src/main.tsx aus erreicht | 1960 |
-| Testdateien/-infrastruktur (erwartet) | 418 |
+| Geprüfte Dateien unter src/ | 2418 |
+| Von src/main.tsx aus erreicht | 1973 |
+| Testdateien/-infrastruktur (erwartet) | 420 |
 | Produktionsdateien nur über Tests erreicht | 8 |
 | Nur über Skripte/e2e/Konfiguration referenziert | 5 |
 | Nur über Vite-Bundler-Alias (node_modules) | 2 |
@@ -54,6 +54,11 @@ Einstiegspunkt: `src/main.tsx`. Alias: `@/*` → `src/*`.
 - `src/types/speech-recognition.d.ts`
 - `src/types/supabase-auth.d.ts`
 - `src/vite-env.d.ts`
+
+## G. Katalogdaten (per Verzeichnis-Scan geladen, kein Import)
+
+- `src/features/feature-catalog/inventory/austausch.json`
+- `src/features/feature-catalog/inventory/fraktion.json`
 
 ## F. Nicht aufgelöste interne Importe
 

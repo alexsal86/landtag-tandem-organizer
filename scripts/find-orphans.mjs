@@ -240,6 +240,7 @@ const categories = {
   scriptsOnly: [],
   bundlerAlias: [],
   declarations: [],
+  catalogData: [],
   unreached: [],
 };
 
@@ -251,6 +252,10 @@ for (const file of unreached) {
     categories.scriptsOnly.push(rel);
   } else if (isDeclarationFile(file)) {
     categories.declarations.push(rel);
+  } else if (/^src\/features\/feature-catalog\/(inventory|generated)\//.test(rel)) {
+    // Katalogdaten werden per Verzeichnis-Scan geladen (build-feature-catalog.mjs),
+    // nicht über einen Import; sie sind keine verwaisten Codedateien.
+    categories.catalogData.push(rel);
   } else {
     categories.unreached.push(rel);
   }
@@ -324,6 +329,10 @@ function renderMarkdown() {
   lines.push("", "## E. Deklarationsdateien (.d.ts, ambient – kein Import nötig)", "");
   if (categories.declarations.length === 0) lines.push("_Keine._");
   for (const file of categories.declarations) lines.push(`- \`${file}\``);
+
+  lines.push("", "## G. Katalogdaten (per Verzeichnis-Scan geladen, kein Import)", "");
+  if (categories.catalogData.length === 0) lines.push("_Keine._");
+  for (const file of categories.catalogData) lines.push(`- \`${file}\``);
 
   if (unresolved.length > 0) {
     lines.push("", "## F. Nicht aufgelöste interne Importe", "");

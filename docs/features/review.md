@@ -279,24 +279,28 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `knowledge.law-topics` — Gesetzesthemen und Ministeriumsvorschläge
 - `knowledge.legal-usage` — Aggregierte Nutzung des Rechtsbestands inklusive Suche und Normaufrufen
 
-## Nicht nachweisbar eingebundene Funktionen (1)
+## Nicht nachweisbar eingebundene Funktionen (3)
 
 - `mobile.app` — Mobile App (Expo) (ohne-einbindung)
+- `drucksachen.view` — Drucksachen anzeigen (ohne-einbindung)
+- `election.history.audit` — Wahlhistorien-Audit (ohne-einbindung)
 
 ## Potenziell verwaiste oder unklare Funktionen (0)
 
 - Keine.
 
-## Deaktivierte, veraltete und entfernte Funktionen (6)
+## Deaktivierte, veraltete und entfernte Funktionen (8)
 
 - `platform.self-registration` — Öffentliche Selbstregistrierung (entfernt)
 - `tasks.classic-view` — Klassische Aufgabenansicht (nicht mehr angeboten) (veraltet)
 - `decisions.fraktion-procedures` — Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe (deaktiviert)
+- `drucksachen.view` — Drucksachen anzeigen (entfernt)
 - `events.legacy-rsvp` — Legacy-Einladungslinks (veraltet)
 - `platform.notification-delivery-legacy-policy` — Frühere fachübergreifende Zustellrichtlinie (ersetzt) (entfernt)
 - `cases.legacy-routes` — Legacy-Vorgangsrouten (veraltet)
+- `election.history.audit` — Wahlhistorien-Audit (entfernt)
 
-## Funktionen mit Einschränkungen oder offenen Punkten (182)
+## Funktionen mit Einschränkungen oder offenen Punkten (183)
 
 ### `mywork.dashboard`
 
@@ -887,6 +891,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 ### `drucksachen.view`
 
 - Eine eigene Drucksachen-Tabelle existiert in den generierten Typen nicht; die Anzeige arbeitet auf Dokumenten.
+- Drucksachen-/Protokoll-UI am 2026-12-04 entfernt, weil nie eingebunden; Parser für Protokoll-JSON verbleibt für Import und Selbsttests.
 - Fachlicher Umfang der Drucksachenansicht ist unklar; nur die Ansicht ist nachgewiesen.
 
 ### `topics.manage`
@@ -1167,6 +1172,10 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Schlägt das Vorabladen der nächsten Periode fehl, hält die Zeitreise an und nennt die betroffene Periode, statt sie zu überspringen.
 - Sehr große Grenzstände über dem Punktbudget sowie aktivierte Bewegungseinschränkung wechseln ohne Morph.
 - Wahlkreise mit neuem Namen und ohne gemeinsame Fläche (Reformen) blenden über, statt zu morphen.
+
+### `election.history.audit`
+
+- UI (ElectionHistoryAudit) am 2026-12-04 entfernt, weil nie eingebunden; Tabelle election_history_audit und RPC audit_election_history bleiben bestehen.
 
 ### `election.history.districts-geometry`
 
