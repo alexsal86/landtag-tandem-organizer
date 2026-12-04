@@ -159,13 +159,13 @@ describe("Tageszettel panel", () => {
     expect(help).toHaveTextContent("Kürzelhilfe öffnen (außer im Editor)");
   });
 
-  it("öffnet die Befehlshilfe aus dem Menü", async () => {
+  it("öffnet die Kürzelhilfe am ?-Button und schließt sie mit Escape", async () => {
     render(view());
     await waitFor(() => expect(screen.getByRole("textbox")).toBeInTheDocument());
 
-    selectPanelOption("Befehle");
+    fireEvent.click(screen.getByRole("button", { name: "Kürzelhilfe" }));
 
-    const help = screen.getByRole("dialog", { name: "Befehle im Tageszettel" });
+    const help = await screen.findByRole("dialog", { name: "Befehle im Tageszettel" });
     expect(help).toHaveTextContent("Trennlinie");
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     fireEvent.keyDown(help, { key: "Escape" });
@@ -700,8 +700,8 @@ describe("Tageszettel panel", () => {
   it("lässt den Zettel offen, wenn Escape nur die Befehlshilfe schließt", async () => {
     render(view());
     await waitFor(() => expect(screen.getByRole("textbox")).toBeInTheDocument());
-    selectPanelOption("Befehle");
-    const help = screen.getByRole("dialog", { name: "Befehle im Tageszettel" });
+    fireEvent.click(screen.getByRole("button", { name: "Kürzelhilfe" }));
+    const help = await screen.findByRole("dialog", { name: "Befehle im Tageszettel" });
 
     fireEvent.keyDown(help, { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: "Befehle im Tageszettel" })).not.toBeInTheDocument();
