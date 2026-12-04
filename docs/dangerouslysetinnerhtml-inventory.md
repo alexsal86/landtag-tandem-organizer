@@ -7,9 +7,7 @@ Stand 3. Dezember 2026
 | Datei | Zeile | Status |
 |---|---:|---|
 | `src/components/admin/TwoFactorSettings.tsx` | 313 | `sanitizeRichHtml(...)` |
-| `src/components/administration/MermaidRenderer.tsx` | 74 | `sanitizeRichHtml(...)` |
-| `src/components/drucksachen/ProtocolRawData.tsx` | 82 | `sanitizeRichHtml(...)` |
-| `src/components/drucksachen/ProtocolViewer.tsx` | 200 | `sanitizeRichHtml(...)` |
+| `src/components/admin/TwoFactorSettings.tsx` | 313 | `sanitizeRichHtml(...)` |
 | `src/components/emails/EmailComposer.tsx` | 202 | `sanitizeRichHtml(...)` |
 | `src/components/emails/EmailHistory.tsx` | 576 | `sanitizeRichHtml(...)` |
 | `src/components/letter-templates/TemplateGrid.tsx` | 65 | `sanitizeRichHtml(...)` |
