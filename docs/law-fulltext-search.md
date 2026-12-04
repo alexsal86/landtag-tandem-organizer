@@ -22,7 +22,7 @@ Suchraums; jede Norm erscheint dadurch höchstens einmal. Archivierte
 Rechtsakte werden ausgeblendet.
 
 Unveröffentlichte Fassungen sind zusätzlich durch die Lesepolicies
-ausgeschlossen (`20261204001100_legal_published_read.sql`): `authenticated`
+ausgeschlossen (`20261204001600_legal_published_read.sql`): `authenticated`
 sieht in `legal_act_versions` nur `is_published = true` und in
 `legal_provision_versions` nur Normen einer veröffentlichten Fassung. Die
 Read-RPC `legal_act_version_read` bleibt `SECURITY INVOKER` und liefert für

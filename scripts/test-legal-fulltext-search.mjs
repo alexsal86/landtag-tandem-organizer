@@ -20,13 +20,13 @@ import {
 
 await db.exec(
   await readFile(
-    new URL('../supabase/migrations/20261204001100_legal_published_read.sql', import.meta.url),
+    new URL('../supabase/migrations/20261204001600_legal_published_read.sql', import.meta.url),
     'utf8',
   ),
 );
 await db.exec(
   await readFile(
-    new URL('../supabase/migrations/20261204001200_legal_fulltext_search.sql', import.meta.url),
+    new URL('../supabase/migrations/20261204001700_legal_fulltext_search.sql', import.meta.url),
     'utf8',
   ),
 );

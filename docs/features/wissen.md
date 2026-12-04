@@ -1189,8 +1189,8 @@ Bestandsweite Suche im Wortlaut der heute geltenden veröffentlichten Fassung je
 
 **Nachweise im Quellcode**
 
-- supabase/migrations/20261204001100_legal_published_read.sql
-- supabase/migrations/20261204001200_legal_fulltext_search.sql
+- supabase/migrations/20261204001600_legal_published_read.sql
+- supabase/migrations/20261204001700_legal_fulltext_search.sql
 - scripts/test-legal-fulltext-search.mjs
 - src/features/knowledge/laws/fullTextSearch.ts
 - src/features/knowledge/laws/fullTextSearch.test.ts
