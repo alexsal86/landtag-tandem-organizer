@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { lawDetailPath, lawJurisdictionLabel } from "@/features/knowledge/laws/logic";
+import { parseLegalWatchlist } from "@/features/knowledge/laws/watch";
 import { suggestCurrentMinistries } from "@/features/parlis/ministryAdminModel";
 import type { TestScenario } from "../types";
 
@@ -20,13 +21,21 @@ export const lawsCatalogScenario: TestScenario = {
     "legal_act_topics",
     "legal_act_versions",
     "law_catalog_pins",
+    "legal_watchlist",
+    "notifications",
     "law_fraktion_notes",
     "law_provision_notes",
     "knowledge_law_links",
     "knowledge_questions",
     "knowledge_question_events",
   ],
-  features: ["knowledge", "legislation", "permissions", "knowledge.law-topics"],
+  features: [
+    "knowledge",
+    "legislation",
+    "permissions",
+    "knowledge.law-topics",
+    "knowledge.legal-watchlist",
+  ],
   checks: [
     "Ministeriumsvorschläge berücksichtigen nur die laufende Wahlperiode, gespeicherte Ressortzuordnungen und passende Gesetzesthemen",
     "Die Katalogliste liefert ausschließlich veröffentlichte zentrale Rechtsakte mit catalog_kind central und dem aktiven Büro als tenant_id",
@@ -42,6 +51,7 @@ export const lawsCatalogScenario: TestScenario = {
     "Der Fraktions-Fachvermerk validiert die dauerhafte Norm, ist nicht direkt beschreibbar und wird nur über die Fraktionsaktion für parlamentarische Berater gepflegt",
     "Die aggregierte Corpus-Nutzung liefert nur Zählwerte und Akten, keine Fragetexte, Notizinhalte oder Bürozuordnungen; Suchzahlen beziehen sich auf den angefragten Zeitraum",
     "Der Fraktions-Fachvermerk ist an die dauerhafte Norm gebunden, für verknüpfte Büros lesbar und nur für parlamentarische Berater über eine explizite Fraktionsaktion schreibbar",
+    "Die Beobachtungsliste nimmt ausschließlich Akten und Themen an; eine Antwort mit Personen- oder Suchfeldern wird auf die freigegebenen Felder reduziert",
   ],
   limitations: [
     "Der Server-Selbsttest läuft in einer Untertransaktion und rollt alle Prüfdaten zurück; es bleiben keine Markierungen zurück.",
@@ -478,6 +488,62 @@ export const lawsCatalogScenario: TestScenario = {
             listError: removedList.error?.code ?? null,
             tableError: table.error?.code ?? null,
           },
+        };
+      },
+    },
+    {
+      id: "legal-watchlist-targets",
+      label: "Beobachtungsliste bleibt auf Akten und Themen beschränkt",
+      kind: "logic",
+      run: async () => {
+        // Die Serverantwort wird feldgenau gelesen. Selbst wenn sie Personen-,
+        // Such- oder Follower-Felder enthielte, dürfen diese weder angezeigt
+        // noch weitergegeben werden.
+        const parsed = parseLegalWatchlist({
+          acts: [
+            {
+              legal_act_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              title: "Beobachtetes Gesetz",
+              short_title: "BeobG",
+              jurisdiction: "land",
+              published_version_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+              published_version_label: "Fassung 2026",
+              published_valid_from: "2026-01-01",
+              watched_at: "2026-01-02T00:00:00Z",
+              user_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+              search_term: "Mietrecht",
+              follower_count: 7,
+            },
+          ],
+          topics: [
+            {
+              topic_id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+              label: "Bildung",
+              act_count: 2,
+              watched_at: "2026-01-02T00:00:00Z",
+              user_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+            },
+          ],
+        });
+        const serialized = JSON.stringify(parsed);
+        const noPersons =
+          !serialized.includes("user_id") &&
+          !serialized.includes("cccccccc-cccc-4ccc-8ccc-cccccccccccc");
+        const noSearch =
+          !serialized.includes("Mietrecht") &&
+          !serialized.includes("search_term") &&
+          !serialized.includes("follower_count");
+        const ok =
+          parsed.acts.length === 1 &&
+          parsed.topics.length === 1 &&
+          noPersons &&
+          noSearch;
+        return {
+          ok,
+          message: ok
+            ? "Die Beobachtungsliste liest nur Akten- und Themenfelder; Personen-, Such- und Follower-Angaben werden verworfen."
+            : "Die Beobachtungsliste übernimmt Felder außerhalb von Akten und Themen.",
+          details: { parsed, noPersons, noSearch },
         };
       },
     },

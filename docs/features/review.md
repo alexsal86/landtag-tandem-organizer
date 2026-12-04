@@ -279,28 +279,24 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `knowledge.law-topics` — Gesetzesthemen und Ministeriumsvorschläge
 - `knowledge.legal-usage` — Aggregierte Nutzung des Rechtsbestands inklusive Suche und Normaufrufen
 
-## Nicht nachweisbar eingebundene Funktionen (3)
+## Nicht nachweisbar eingebundene Funktionen (1)
 
 - `mobile.app` — Mobile App (Expo) (ohne-einbindung)
-- `drucksachen.view` — Drucksachen anzeigen (ohne-einbindung)
-- `election.history.audit` — Wahlhistorien-Audit (ohne-einbindung)
 
 ## Potenziell verwaiste oder unklare Funktionen (0)
 
 - Keine.
 
-## Deaktivierte, veraltete und entfernte Funktionen (8)
+## Deaktivierte, veraltete und entfernte Funktionen (6)
 
 - `platform.self-registration` — Öffentliche Selbstregistrierung (entfernt)
 - `tasks.classic-view` — Klassische Aufgabenansicht (nicht mehr angeboten) (veraltet)
 - `decisions.fraktion-procedures` — Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe (deaktiviert)
-- `drucksachen.view` — Drucksachen anzeigen (entfernt)
 - `events.legacy-rsvp` — Legacy-Einladungslinks (veraltet)
 - `platform.notification-delivery-legacy-policy` — Frühere fachübergreifende Zustellrichtlinie (ersetzt) (entfernt)
 - `cases.legacy-routes` — Legacy-Vorgangsrouten (veraltet)
-- `election.history.audit` — Wahlhistorien-Audit (entfernt)
 
-## Funktionen mit Einschränkungen oder offenen Punkten (179)
+## Funktionen mit Einschränkungen oder offenen Punkten (182)
 
 ### `mywork.dashboard`
 
@@ -519,6 +515,13 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 - Die klassische Ansicht ist nur aus der Auswahl genommen, nicht gelöscht; ihre Komponenten bleiben im Baum, bis über das Entfernen entschieden ist.
 
+### `exchange.workspace`
+
+- Der PGlite-Lauf belegt die Datenbankregeln, aber nicht JWT, RLS und Realtime gegen eine echte Supabase-Instanz.
+- Die Oberfläche wurde noch nicht mit zwei echten Mandanten und einer echten Outbox durchgeklickt.
+- Die Empfängerfreigabe stützt sich auf eine beidseitig bestätigte tenant_collaborations-Zeile; die organisatorische Fraktion-Büro-Verknüpfung allein genügt nicht.
+- Der Widerruf löscht keine bereits wahrgenommenen Inhalte und keine Auditzeilen.
+
 ### `automation.routine-packages`
 
 - Der Fortschrittsdienst ist als Datenbankfunktion nachgewiesen; ein Szenario dafür existiert nicht.
@@ -712,6 +715,24 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - JWT-Isolation, Fassungsschutz, Stimmen und Folgeaktionen in einer echten isolierten Datenbank mit den späteren Migrationen ausführen.
 - Produktive Fraktionsoberfläche und mandantenbezogene Identitätsprojektionen abnehmen.
 
+### `fraktion.arbeitskreise`
+
+- Der PGlite-Test belegt die Datenbankregeln, nicht JWT, RLS und Realtime gegen eine echte Supabase-Instanz.
+- Die eingebundenen Ansichten für Aufgaben, Gesetzgebung und Wissen wurden nicht mit echten Fraktionsdaten im Browser durchgeklickt.
+- Arbeitskreise sind eigene Fraktionsstrukturen und erzeugen keine zusätzlichen Mandanten oder Bürorechte.
+- Themenzuordnungen sind arbeitskreisintern; sie verknüpfen keine Bürothemen und leiten daraus keine Lesezugriffe ab.
+- Jede schreibende Aktion prüft aktive Fraktionsmitgliedschaft, explizite action_permissions-Regel und den x-tenant-id-Kontext.
+
+### `fraktion.berater-werkbank`
+
+- Der PGlite-Test belegt die Datenbank- und Vertragsregeln, nicht JWT, RLS und Realtime gegen eine echte Supabase-Instanz.
+- Die eingebettete Gesetzes-, Dossier- und Entscheidungsansicht wurde nicht mit echten Fraktionsdaten im Browser durchgeklickt.
+- Die produktive Fraktionsfreigabe bleibt gesperrt; die Abnahme mit zwei echten Mandanten steht aus.
+- Positionen, Talking Points, Norm-Notizen, Markierungen, Fachvermerke, Suche und Entscheidungsergebnisse werden wiederverwendet und nicht in der Werkbank dupliziert.
+- Nur eine festgestellte, unveränderliche Fassung wird an das Fraktionsverfahren übergeben; die Verknüpfung prüft die exakte Übereinstimmung.
+- Interne Entwürfe und veröffentlichte Pakete sind getrennt; die Werkbankprojektion enthält keinen Pakettext.
+- Die Veröffentlichung ist erst nach der Beschlussfassung möglich und nutzt ausschließlich den bestehenden Austauschdienst.
+
 ### `redaktion.planner`
 
 - Der Selbsttest prüft die Sichtbarkeit der Löschaktion als Regel. Bestätigungsdialog und Datenbank-Löschrichtlinie werden dabei nicht ausgeführt.
@@ -866,7 +887,6 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 ### `drucksachen.view`
 
 - Eine eigene Drucksachen-Tabelle existiert in den generierten Typen nicht; die Anzeige arbeitet auf Dokumenten.
-- Drucksachen-/Protokoll-UI am 2026-12-04 entfernt, weil nie eingebunden; Parser für Protokoll-JSON verbleibt für Import und Selbsttests.
 - Fachlicher Umfang der Drucksachenansicht ist unklar; nur die Ansicht ist nachgewiesen.
 
 ### `topics.manage`
@@ -1148,10 +1168,6 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Sehr große Grenzstände über dem Punktbudget sowie aktivierte Bewegungseinschränkung wechseln ohne Morph.
 - Wahlkreise mit neuem Namen und ohne gemeinsame Fläche (Reformen) blenden über, statt zu morphen.
 
-### `election.history.audit`
-
-- UI (ElectionHistoryAudit) am 2026-12-04 entfernt, weil nie eingebunden; Tabelle election_history_audit und RPC audit_election_history bleiben bestehen.
-
 ### `election.history.districts-geometry`
 
 - Rekonstruierte Grenzstände sind ausdrücklich nicht als verifizierte historische Identität behandelt.
@@ -1326,6 +1342,14 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Die Benachrichtigung wird nur an aktive Büromitglieder zugestellt; Push- und E-Mail-Zustellung folgen den bestehenden Benachrichtigungseinstellungen.
 - Aufgabenbezüge listen nur Aufgaben, die die normalen Aufgabenrichtlinien sichtbar machen; der Reader ist keine zweite Aufgabenpflege.
 - Ein Browser-Klicktest von Clipboard, Auswahlmenü und Verlaufsdarstellung wurde nicht ausgeführt; geprüft sind Regeln, Komponenten- und Datenbankpfade.
+
+### `knowledge.legal-watchlist`
+
+- Beobachtet werden nur Akten und Themen; Suchbegriffe, Normen und einzelne Fassungen sind bewusst kein Ziel, um keine Personendaten oder Interessenprofile abzuleiten.
+- Themen melden nur neue Fassungen bereits zugeordneter Akten; eine spätere Themenzuordnung löst keine Meldung aus.
+- Ein Rückzug nennt keinen Fassungslink, weil die zurückgezogene Fassung nicht mehr öffentlich lesbar ist.
+- Die Meldungen verwenden die bestehenden Benachrichtigungseinstellungen; ein eigener Zustellweg oder Push-Kanal wurde nicht ergänzt.
+- Ein Browser-Klicktest von Schalter und Beobachtungsseite wurde nicht ausgeführt; RPC-Vertrag, RLS, Meldungsinhalte, Deduplizierung und Themen-Merge sind im PGlite-Test geprüft.
 
 ## Nicht zugeordnete Prüfkandidaten
 

@@ -47,6 +47,8 @@ export interface LawSearchBarProps {
   inputRef?: RefObject<HTMLInputElement | null>;
   fullTextPending?: boolean;
   fullTextDebouncing?: boolean;
+  /** Eingebettete Arbeitsflächen wählen den Rechtsakt, statt die Route zu wechseln. */
+  onOpenAct?: (actId: string) => void;
 }
 
 /**
@@ -62,6 +64,7 @@ export function LawSearchBar({
   inputRef,
   fullTextPending = false,
   fullTextDebouncing = false,
+  onOpenAct,
 }: LawSearchBarProps) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -140,7 +143,10 @@ export function LawSearchBar({
       normQuery && normLookup.items.length === 1 ? normLookup.items[0] : null;
     remember(normalized, normQuery ? "norm" : "suche", normLookup.items.length);
     close();
-    if (direct) navigate(legalNormHitPath(direct));
+    if (direct) {
+      if (onOpenAct) onOpenAct(direct.actId);
+      else navigate(legalNormHitPath(direct));
+    }
   };
 
   const activate = (entry: AssistEntry) => {
@@ -153,7 +159,8 @@ export function LawSearchBar({
     if (entry.type === "norm") {
       remember(entry.hit.query, "norm", 1);
       close();
-      navigate(legalNormHitPath(entry.hit));
+      if (onOpenAct) onOpenAct(entry.hit.actId);
+      else navigate(legalNormHitPath(entry.hit));
       return;
     }
     const suggestion = entry.suggestion;
@@ -161,13 +168,15 @@ export function LawSearchBar({
     if (path) {
       remember(suggestion.query, "norm", 1);
       close();
-      navigate(path);
+      if (onOpenAct && suggestion.actId) onOpenAct(suggestion.actId);
+      else navigate(path);
       return;
     }
     if (suggestion.kind === "act" && suggestion.actId) {
       remember(suggestion.query, "suche", 1);
       close();
-      navigate(lawDetailPath(suggestion.actId));
+      if (onOpenAct) onOpenAct(suggestion.actId);
+      else navigate(lawDetailPath(suggestion.actId));
       return;
     }
     // Begriffe übernehmen den redaktionellen Suchbegriff in die Suchzeile.

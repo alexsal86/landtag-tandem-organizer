@@ -11,6 +11,7 @@
         "cases",
         "tasks",
         "decisions",
+        "fraktion",
         "meetings",
         "day-slip",
         "notifications"
@@ -1542,6 +1543,80 @@
       ]
     },
     {
+      "id": "fraktion",
+      "title": "Fraktionsarbeitsplatz",
+      "primaryTags": [
+        "fraktion"
+      ],
+      "scenarioIds": [
+        "fraktion-arbeitskreise"
+      ],
+      "scenarios": [
+        "fraktion-arbeitskreise",
+        "fraktion-berater-werkbank"
+      ],
+      "tables": [
+        "fraktion_arbeitskreise",
+        "fraktion_berater_vorgaenge"
+      ],
+      "workflows": [
+        {
+          "scenario": "fraktion-arbeitskreise",
+          "title": "Arbeitskreise der Fraktion",
+          "description": "Prüft die Rollenobergrenzen, den genau einen Vorsitz und die getrennten Zuständigkeiten für Mitglieder, Themen und fachpolitische Sprecher. Die Datenbank-, Kontext- und Sperrregeln prüft scripts/test-fraktion-arbeitskreise.mjs in PGlite.",
+          "checks": [
+            "Alle vier Fraktionsrollen dürfen Arbeitskreise lesen; nur Geschäftsführung und parlamentarische Beratung dürfen sie verwalten.",
+            "Ein Arbeitskreis hat höchstens einen Vorsitz.",
+            "Fachpolitische Sprecher und Themenzuordnungen sind getrennte Zuständigkeiten.",
+            "Mitgliedschaften und Themen erzeugen keine Rechte an Entscheidungen, Aufgaben, Gesetzgebung oder Wissen."
+          ],
+          "tables": [
+            "fraktion_arbeitskreise",
+            "fraktion_arbeitskreis_themen",
+            "fraktion_arbeitskreis_mitglieder",
+            "fraktion_arbeitskreis_sprecher",
+            "fraktion_arbeitskreis_audit"
+          ],
+          "features": [
+            "fraktion.arbeitskreise"
+          ],
+          "steps": [
+            {
+              "id": "role-boundaries",
+              "label": "Rollen und Zuständigkeiten"
+            }
+          ]
+        },
+        {
+          "scenario": "fraktion-berater-werkbank",
+          "title": "Parlamentarische Berater-Werkbank",
+          "description": "Prüft den durchgängigen internen Vorgang: Analysebezug, festgestellte Antragsfassung, Bindung an die bestehende Entscheidungsengine und Veröffentlichung nur über den Austauschdienst. Die Datenbank-, Kontext- und Sperrregeln prüft scripts/test-fraktion-berater-werkbank.mjs in PGlite.",
+          "checks": [
+            "Alle Fraktionsrollen dürfen die Werkbank lesen; nur Geschäftsführung und parlamentarische Beratung führen den internen Arbeitsstand.",
+            "Ein Vorgang ist an ein Dossier derselben Fraktion und optional an einen zentralen Rechtsakt gebunden.",
+            "Nur eine festgestellte, unveränderliche Fassung kann an ein Fraktionsverfahren übergeben werden.",
+            "Der Verfahrensstart nutzt die bestehende Entscheidungsengine; die Werkbank berechnet keine Stimmen oder Ergebnisse.",
+            "Veröffentlicht wird ausschließlich eine Beschlusszusammenfassung über den Austauschdienst, und erst nach der Beschlussfassung.",
+            "Der veröffentlichte Pakettext ist nicht Teil der internen Werkbankprojektion."
+          ],
+          "tables": [
+            "fraktion_berater_vorgaenge",
+            "fraktion_berater_entwuerfe",
+            "fraktion_berater_audit"
+          ],
+          "features": [
+            "fraktion.berater-werkbank"
+          ],
+          "steps": [
+            {
+              "id": "workbench-boundaries",
+              "label": "Werkbankgrenzen"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "day-slip",
       "title": "Tageszettel",
       "primaryTags": [
@@ -1740,9 +1815,12 @@
       "primaryTags": [
         "decisions"
       ],
-      "scenarioIds": [],
+      "scenarioIds": [
+        "exchange-lifecycle"
+      ],
       "scenarios": [
-        "decision-lifecycle"
+        "decision-lifecycle",
+        "exchange-lifecycle"
       ],
       "tables": [
         "task_decisions"
@@ -2077,6 +2155,31 @@
             {
               "id": "nudge-open-decision",
               "label": "Offene Entscheidung anmahnen: Eintrag, Meldung und 24-Stunden-Sperre"
+            }
+          ]
+        },
+        {
+          "scenario": "exchange-lifecycle",
+          "title": "Kontrollierter Fraktion-Büro-Austausch",
+          "description": "Prüft Richtung, Paketarten, Feldgrenzen und die Metadaten-Sperrliste des Austauschdienstes. Die Datenbank-, RLS-, Realtime- und Outbox-Regeln prüft scripts/test-fraktion-exchange.mjs in PGlite.",
+          "checks": [
+            "Nur Fraktion→Büro und Büro→Fraktion sind zulässig; Büro→Büro wird abgewiesen.",
+            "Fraktionsmitteilungen und Beschlusszusammenfassungen gehen nur von der Fraktion aus; Bürorückmeldungen nur vom Büro.",
+            "Titel und Text sind begrenzt und dürfen keine Steuerzeichen außer Zeilenumbruch und Tabulator enthalten.",
+            "Metadaten akzeptieren nur die kurze Fachliste, keine Kontaktdaten, Anhänge oder internen Büroobjekte."
+          ],
+          "tables": [],
+          "features": [
+            "exchange.workspace"
+          ],
+          "steps": [
+            {
+              "id": "direction-and-types",
+              "label": "Richtung und Paketarten"
+            },
+            {
+              "id": "fields",
+              "label": "Titel, Text und Metadaten"
             }
           ]
         }
@@ -2851,13 +2954,16 @@
             "Norm-Notizen validieren Norm und Fassung serverseitig, sind nicht direkt beschreibbar und bleiben auf das eigene Büro beschränkt",
             "Der Fraktions-Fachvermerk validiert die dauerhafte Norm, ist nicht direkt beschreibbar und wird nur über die Fraktionsaktion für parlamentarische Berater gepflegt",
             "Die aggregierte Corpus-Nutzung liefert nur Zählwerte und Akten, keine Fragetexte, Notizinhalte oder Bürozuordnungen; Suchzahlen beziehen sich auf den angefragten Zeitraum",
-            "Der Fraktions-Fachvermerk ist an die dauerhafte Norm gebunden, für verknüpfte Büros lesbar und nur für parlamentarische Berater über eine explizite Fraktionsaktion schreibbar"
+            "Der Fraktions-Fachvermerk ist an die dauerhafte Norm gebunden, für verknüpfte Büros lesbar und nur für parlamentarische Berater über eine explizite Fraktionsaktion schreibbar",
+            "Die Beobachtungsliste nimmt ausschließlich Akten und Themen an; eine Antwort mit Personen- oder Suchfeldern wird auf die freigegebenen Felder reduziert"
           ],
           "tables": [
             "legal_acts",
             "legal_act_topics",
             "legal_act_versions",
             "law_catalog_pins",
+            "legal_watchlist",
+            "notifications",
             "law_fraktion_notes",
             "law_provision_notes",
             "knowledge_law_links",
@@ -2869,7 +2975,8 @@
             "knowledge.law-provision-notes",
             "knowledge.law-topics",
             "knowledge.laws-catalog",
-            "knowledge.legal-usage"
+            "knowledge.legal-usage",
+            "knowledge.legal-watchlist"
           ],
           "steps": [
             {
@@ -2907,6 +3014,10 @@
             {
               "id": "no-local-law-api",
               "label": "Lokale Gesetzestabelle und Anlage-RPCs sind entfernt"
+            },
+            {
+              "id": "legal-watchlist-targets",
+              "label": "Beobachtungsliste bleibt auf Akten und Themen beschränkt"
             }
           ]
         },

@@ -27,6 +27,10 @@ interface StandaloneDecisionCreatorProps {
   defaultDescription?: string;
   onCreatedWithId?: (decisionId: string) => void;
   decisionContexts?: DecisionContextSummary[];
+  initialProcedureKind?: "beschluss" | "mitzeichnung" | "fachliche_freigabe";
+  initialDraftVersion?: string;
+  initialDraftBody?: string;
+  lockDraft?: boolean;
 }
 
 const WIZARD_STEPS = [
@@ -87,6 +91,10 @@ export const StandaloneDecisionCreator = ({
   defaultDescription,
   onCreatedWithId,
   decisionContexts,
+  initialProcedureKind,
+  initialDraftVersion,
+  initialDraftBody,
+  lockDraft = false,
 }: StandaloneDecisionCreatorProps) => {
   const {
     isOpen,
@@ -127,7 +135,6 @@ export const StandaloneDecisionCreator = ({
     factionContexts,
     targetTenantId,
     setTargetTenantId,
-    targetContext,
     isFraktion,
     procedureKind,
     setProcedureKind,
@@ -146,6 +153,9 @@ export const StandaloneDecisionCreator = ({
     onDecisionCreated,
     onCreatedWithId,
     decisionContexts,
+    initialProcedureKind,
+    initialDraftVersion,
+    initialDraftBody,
   });
   const [step, setStep] = useState(1);
 
@@ -259,6 +269,7 @@ export const StandaloneDecisionCreator = ({
                       <label className="text-sm font-medium">Verfahrensart</label>
                       <Select
                         value={procedureKind}
+                        disabled={lockDraft}
                         onValueChange={(value) => setProcedureKind(value as typeof procedureKind)}
                       >
                         <SelectTrigger className="mt-1 bg-background">
@@ -278,22 +289,31 @@ export const StandaloneDecisionCreator = ({
                         onChange={(event) => setDraftVersion(event.target.value)}
                         placeholder="z. B. 1.0"
                         className="mt-1 bg-background"
+                        disabled={lockDraft}
                       />
                     </div>
                   </div>
                   <div>
                     <label className="text-sm font-medium">Verbindlicher Entwurfstext</label>
                     <div className="mt-1 rounded-md bg-background">
-                      <SimpleRichTextEditor
-                        initialContent={draftBody}
-                        onChange={setDraftBody}
-                        placeholder="Text der verbindlichen Entwurfsfassung"
-                        minHeight="100px"
-                      />
+                      {lockDraft ? (
+                        <div className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md border p-3 text-sm">
+                          {draftBody}
+                        </div>
+                      ) : (
+                        <SimpleRichTextEditor
+                          initialContent={draftBody}
+                          onChange={setDraftBody}
+                          placeholder="Text der verbindlichen Entwurfsfassung"
+                          minHeight="100px"
+                        />
+                      )}
                     </div>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Die Fassung wird unveränderlich gespeichert und ist für alle Teilnehmenden verbindlich.
+                    {lockDraft
+                      ? "Die in der Berater-Werkbank festgestellte Fassung wird unverändert an das Verfahren übergeben."
+                      : "Die Fassung wird unveränderlich gespeichert und ist für alle Teilnehmenden verbindlich."}
                   </p>
                 </div>
               )}

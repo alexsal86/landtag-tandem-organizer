@@ -1,5 +1,6 @@
 import { annotationDocumentPath } from "@/features/annotations/mentions";
 import { lawTextPath } from "@/features/knowledge/laws/reader";
+import { lawDetailPath } from "@/features/knowledge/laws/logic";
 import { buildAdminHref, buildCaseItemHref, buildQuickNoteHref, buildSearchHref } from "@/lib/appTargets";
 import { knowledgeQuestionPath } from '@/features/knowledge/logic';
 import { deputyActionTarget } from '@/features/decisions/deputyActionTargets';
@@ -67,6 +68,11 @@ export const buildDeepLinkPath = (notification: Notification): string => {
         path += `${path.includes('?') ? '&' : '?'}respond=1`;
       }
       return path;
+    }
+
+    case 'fraktion_exchange_received': {
+      const packageId = getNotificationDataId(data, 'exchange_package_id');
+      return packageId ? `/exchange?package=${encodeURIComponent(packageId)}` : '/exchange';
     }
 
     case 'appointment_created':
@@ -174,6 +180,20 @@ export const buildDeepLinkPath = (notification: Notification): string => {
 
     case 'topic_mention':
       return buildQuickNoteHref(getNotificationDataId(data, 'note_id', 'noteId'));
+
+    case 'legal_watch_update': {
+      // Beobachtete Akte oder beobachtetes Thema: Eine Veröffentlichung führt
+      // auf die genaue neue Fassung, ein Rückzug nur auf die Akte, weil es die
+      // Fassung nicht mehr öffentlich gibt.
+      const lawId = getNotificationDataId(data, 'legal_act_id', 'legalActId');
+      if (!lawId) return '/wissen?ansicht=gesetze';
+      const publishedVersion = data.watch_event === 'published'
+        ? getNotificationDataId(data, 'legal_act_version_id')
+        : null;
+      return publishedVersion
+        ? lawTextPath(lawId, { versionId: publishedVersion, normKey: null })
+        : lawDetailPath(lawId);
+    }
 
     case 'law_note_mention': {
       // Erwähnungen in gemeinsamen Norm-Notizen öffnen den Gesetzestext in der

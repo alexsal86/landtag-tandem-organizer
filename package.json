@@ -92,6 +92,7 @@
     "test:tenant-provisioning": "node scripts/test-tenant-provisioning.mjs",
     "test:fraktion-roles:db": "node scripts/test-fraktion-roles.mjs",
     "test:fraktion-decisions:db": "node scripts/test-fraktion-decisions.mjs",
+    "test:fraktion-arbeitskreise:db": "node scripts/test-fraktion-arbeitskreise.mjs",
     "test:tenant-foundation:db": "node scripts/test-tenant-foundation.mjs",
     "test:e2e": "npm --prefix e2e test --",
     "test:model-smoke": "node scripts/model-smoke-flows.mjs",
@@ -137,7 +138,8 @@
     "test:legal-base:migration:db": "node scripts/test-legal-base-migration.mjs",
     "postinstall": "node scripts/ensure-expo-query-string-compat.mjs",
     "test:law-annotations:db": "node scripts/test-law-annotations.mjs",
-    "test:legal-quality:db": "node scripts/test-legal-quality.mjs"
+    "test:legal-quality:db": "node scripts/test-legal-quality.mjs",
+    "test:legal-watchlist:db": "node scripts/test-legal-watchlist.mjs"
   },
   "dependencies": {
     "@eslint/js": "^10.0.1",

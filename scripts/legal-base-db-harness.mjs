@@ -188,7 +188,9 @@ export const rejectsWith = async (promise, code, label) => {
       id uuid, question_id uuid, file_name text, file_size bigint, state text
     );
     CREATE TABLE public.topics (
-      id uuid PRIMARY KEY, tenant_id uuid, label text NOT NULL
+      id uuid PRIMARY KEY, tenant_id uuid, label text NOT NULL,
+      is_active boolean NOT NULL DEFAULT true, merged_into uuid,
+      CONSTRAINT topics_tenant_id_id_key UNIQUE (tenant_id, id)
     );
     CREATE TABLE public.knowledge_question_topics (
       tenant_id uuid, question_id uuid, topic_id uuid
@@ -397,6 +399,8 @@ export const rejectsWith = async (promise, code, label) => {
       is_enabled boolean NOT NULL DEFAULT true,
       UNIQUE (user_id, notification_type_id)
     );
+    GRANT SELECT ON public.notifications, public.notification_types,
+      public.user_notification_settings TO authenticated;
 
     CREATE FUNCTION public.create_notification(
       user_id_param uuid,
@@ -627,6 +631,7 @@ export const rejectsWith = async (promise, code, label) => {
     );
   `);
 
+  await db.exec(await readFile(new URL('../supabase/migrations/20261204001800_legal_act_topics.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261204002100_legal_security_hardening.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261204002200_legal_fulltext_search_cursor.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261204002400_legal_search_assistance.sql', import.meta.url), 'utf8'));
@@ -634,3 +639,4 @@ export const rejectsWith = async (promise, code, label) => {
   await db.exec(await readFile(new URL('../supabase/migrations/20261204002600_law_notes_highlights.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261204002700_legal_quality_workflow.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261204002800_legal_search_window_stats.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261204003000_legal_watchlist.sql', import.meta.url), 'utf8'));

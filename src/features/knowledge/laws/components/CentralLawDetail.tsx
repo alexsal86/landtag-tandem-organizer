@@ -40,6 +40,7 @@ import { LawKnowledgeAssignDialog } from "./LawKnowledgeAssignDialog";
 import { LawKnowledgeOverview } from "./LawKnowledgeOverview";
 import { LawProceedingsPanel } from "./LawProceedingsPanel";
 import { LawTopicsPanel } from "./LawTopicsPanel";
+import { LegalWatchButton } from "./LegalWatchButton";
 import { LawTextReader } from "./LawTextReader";
 import { LawTextVersionControls } from "./LawTextVersionControls";
 import workspaceStyles from "../../components/KnowledgeWorkspace.module.css";
@@ -168,6 +169,9 @@ export function CentralLawDetail({
               Zuordnungen sind jedoch nicht mehr möglich.
             </p>
           )}
+          <div className="mt-3">
+            <LegalWatchButton legalActId={lawId} disabled={archived} />
+          </div>
           {tab === "gesetzestext" && (
             <LawTextVersionControls
               legalActId={lawId}

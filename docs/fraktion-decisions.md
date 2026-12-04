@@ -43,13 +43,34 @@ Die Folge-Migration `20261204002302` ergänzt nur diese Unterscheidung. Lesepfad
 
 ## Tests
 
-`scripts/test-fraktion-decisions.mjs` prüft die echten Migrationen `20261204001900`, `20261202010000`, `20261202040000`, `20261204002301`, `20261204002302` und `20261204002900` in einer isolierten PGlite-Datenbank:
+`scripts/test-fraktion-decisions.mjs` prüft die echten Migrationen `20261202300000`, `20261204001900`, `20261202010000`, `20261202040000`, `20261204002301`, `20261204002302` und `20261204002900` in einer isolierten PGlite-Datenbank:
 
 - **Positiv:** Freischaltung und konfigurierte Aktionen, Rollenrechte der vier Fraktionsrollen (Lesen, Verwalten, Mitzeichnen, Freigeben), Anlegen eines politischen Beschlusses mit zwei `fraktionsmitgliedern`, idempotente Wiederholung, SHA-256-Fassung, zentrale Lese- und Fähigkeitspfade, persönliche Stimme über den vorhandenen `respond_to_decision`-Pfad, Mitzeichnung, fachliche Freigabe, Erstellerantwort, Feststellung durch die Geschäftsführung sowie eine unveränderte Büroentscheidung über denselben Schreibpfad.
 - **Negativ:** fehlende Freischaltung, fremder `x-tenant-id`-Kontext, Creator als Teilnehmender, leere Teilnehmerliste, unbekannte Verfahrensart, politischer Beschluss mit parlamentarischer Beratung als Teilnehmende, typfremde Teilnahme (Fraktionsverwaltung bei Mitzeichnung, Fraktionsmitglied bei fachlicher Freigabe), Stimme ohne eigene Teilnehmerzeile, Fremdänderung der Erstellerantwort, Übertragung von Teilnahmen, direkter INSERT ohne Fassung, Löschen der Fassung, endgültiges Löschen der Entscheidung, Dienstkonto-Schreibpfad.
+- **Mitzeichnungsworkflow:** parlamentarische Beratung legt ein Verfahren an, beide Abgeordneten geben ihre persönliche Stimme über `respond_to_decision` ab, die Beratung darf den Beschluss über `decide_decision` nicht feststellen (42501), und die Geschäftsführung stellt ihn über denselben Pfad fest; Ergebnis, `decided_at` und Fassung werden geprüft.
+- **Mitgliedschaftsentzug:** nach Deaktivierung der Mitgliedschaft sind Fähigkeiten, Lesen, Fassung und persönliche Stimme gesperrt.
 - **Regression:** Büro-Entscheidungen bleiben unverändert les- und abstimmbar; nach Entzug der Freischaltung sind Fähigkeiten, Lesen und Fassungsabruf wieder gesperrt; die Freischalttabelle bleibt leer.
 
-Der Test lädt neben den Fraktionsmigrationen die vorhandenen Schreibpfade `20261202010000` und `20261202040000` und antwortet über `respond_to_decision`, nicht über eine vereinfachte Testfunktion. Er ersetzt weiterhin keine Sicherheitsabnahme gegen die vollständige Anwendung und keine realen JWT-, Storage- oder Realtime-Pfade.
+Der Test lädt neben den Fraktionsmigrationen die allgemeine Beschlussermittlung `20261202300000` in produktiver Reihenfolge sowie die vorhandenen Schreibpfade `20261202010000` und `20261202040000`. Er antwortet über `respond_to_decision` und stellt den Beschluss über `decide_decision` fest, nicht über vereinfachte Testfunktionen. Er ersetzt weiterhin keine Sicherheitsabnahme gegen die vollständige Anwendung und keine realen JWT-, Storage- oder Realtime-Pfade.
+
+### Abnahme vom 4. Dezember 2026
+
+Geprüfter Stand: `4b8705976` (Integration) plus die nicht produktiv freigegebenen Abnahmekorrekturen im Arbeitsbaum.
+
+| Prüfung | Ergebnis |
+| --- | --- |
+| Anlegen durch parlamentarische Beratung | bestanden (`create_fraktion_decision`) |
+| Persönliche Stimme zweier Abgeordneter | bestanden (`respond_to_decision`) |
+| Feststellung durch Beratung | abgewiesen (`42501`, `decide_decision`) |
+| Feststellung durch Geschäftsführung | bestanden (`decide_decision`, Ergebnis `accepted`) |
+| Mitgliedschaftsentzug | Fähigkeiten, Lesen, Fassung und Stimme gesperrt |
+| Verbindliche Entwurfsfassung und Löschsperre | bestanden |
+| Büro-Entscheidung als Regression | bestanden |
+| PGlite-Lauf | `node scripts/test-fraktion-decisions.mjs` |
+| Typecheck | `typecheck:baseline-global` und `typecheck:hooks-batch1` bestanden |
+| Fokussierte Vitest-Läufe | 79 Tests in Entscheidungen, Realtime und Benachrichtigungen bestanden |
+
+Nicht abgenommen: echte JWT-/RLS-/Supabase-Sitzung, Storage, Realtime-Zustellung, Browserlauf, Matrix-/E-Mail-Zustellung und Mehrverbindungs-Parallelität (`test-decision-concurrency.mjs` benötigt `DECISION_TEST_DATABASE_URL`). Die Freischaltsperre bleibt deshalb erhalten.
 
 ## Berechtigungen und Kontext
 
@@ -96,7 +117,7 @@ erweitern keine Schreibrechte.
 - Identische Ergebnissemantik für alle vorhandenen Beschlussregeln und frei konfigurierte Antwortoptionen.
 - Persönliche Antworten über Dienstkonten, Einladungs-Token und Matrix werden abgewiesen.
 - Folgeaktionen bleiben innerhalb ihres ausdrücklich autorisierten Mandanten. Fehler und Wiederholungen erzeugen keine doppelten Effekte.
-- Ablauf der Frist, Rollenentzug und Entzug einzelner Aktionsrechte wirken beim nächsten Serverzugriff.
-- Abnahme der Benutzeroberfläche mit mandantenbezogenen Cache-Schlüsseln und Entwurfsversion vor jeder Erklärung.
+- Ablauf der Frist, Rollenentzug und Entzug einzelner Aktionsrechte wirken beim nächsten Serverzugriff; die Oberfläche prüft Aktionsrechte online spätestens alle 30 Sekunden und offline gar nicht.
+- Abnahme der Benutzeroberfläche mit mandantenbezogenen Cache-Schlüsseln und Entwurfsversion vor jeder Erklärung. Offline-Wechsel und Mitgliedschaftsentzug dürfen keine Fraktionszeilen oder Aktionsrechte aus dem Cache anzeigen.
 
 Der bestehende Zugriffsschutz-Selbsttest enthält einen Schritt für die geschlossene Freischaltsperre. Er ersetzt die ausstehenden Abnahmefälle nicht.

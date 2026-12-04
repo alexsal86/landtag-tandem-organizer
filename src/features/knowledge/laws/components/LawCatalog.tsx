@@ -100,6 +100,12 @@ export function LawCatalog({
             <option value="pinned">Angepinnt</option>
           </select>
         </label>
+        <Link
+          className="text-sm underline underline-offset-4 hover:text-foreground"
+          to="/wissen/beobachtungen"
+        >
+          Beobachtungen
+        </Link>
       </div>
 
       {pin.isError && (
