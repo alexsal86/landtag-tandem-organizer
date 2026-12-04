@@ -103,14 +103,18 @@ export const STANDARD_PLANNING_TEMPLATES = [
   { name: "Veranstaltungsplanung", description: "Standard-Checkliste für eigene Veranstaltungen" },
 ];
 
-export function buildStandardAppSettings(tenantId: string, opts: { appName?: string; appSubtitle?: string }) {
+export function buildStandardAppSettingValues(opts: { appName?: string; appSubtitle?: string }) {
   return [
-    { tenant_id: tenantId, setting_key: "app_name", setting_value: opts.appName || "LandtagsOS" },
-    { tenant_id: tenantId, setting_key: "app_subtitle", setting_value: opts.appSubtitle || "Koordinationssystem" },
-    { tenant_id: tenantId, setting_key: "app_logo_url", setting_value: "" },
-    { tenant_id: tenantId, setting_key: "default_dashboard_cover_url", setting_value: "https://images.unsplash.com/photo-1518611012118-696072aa579a?w=1920" },
-    { tenant_id: tenantId, setting_key: "default_dashboard_cover_position", setting_value: "center" },
+    { setting_key: "app_name", setting_value: opts.appName || "LandtagsOS" },
+    { setting_key: "app_subtitle", setting_value: opts.appSubtitle || "Koordinationssystem" },
+    { setting_key: "app_logo_url", setting_value: "" },
+    { setting_key: "default_dashboard_cover_url", setting_value: "https://images.unsplash.com/photo-1518611012118-696072aa579a?w=1920" },
+    { setting_key: "default_dashboard_cover_position", setting_value: "center" },
   ];
+}
+
+export function buildStandardAppSettings(tenantId: string, opts: { appName?: string; appSubtitle?: string }) {
+  return buildStandardAppSettingValues(opts).map(setting => ({ tenant_id: tenantId, ...setting }));
 }
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -133,7 +137,7 @@ export interface SeedReport {
   errors: string[];
 }
 
-function emptyReport(): SeedReport {
+export function emptyReport(): SeedReport {
   return {
     app_settings: 0,
     case_file_types: 0,
@@ -149,6 +153,44 @@ function emptyReport(): SeedReport {
     vacation_checklist_templates: 0,
     errors: [],
   };
+}
+
+export async function collectOfficeSeed(
+  admin: Parameters<typeof cloneTenantData>[0],
+  tenantId: string,
+  mode: "standard" | "clone" | "empty",
+  sourceId: string | undefined,
+  options: Parameters<typeof seedStandardData>[2],
+) {
+  const batches: { table: string; rows: Record<string, unknown>[]; conflict?: string }[] = [];
+  const collector = {
+    from(table: string) {
+      return {
+        select: (columns: string) => admin.from(table).select(columns),
+        async insert(rows: Record<string, unknown>[]) {
+          batches.push({ table, rows });
+          return { error: null };
+        },
+        async upsert(rows: Record<string, unknown>[], { onConflict }: { onConflict: string }) {
+          batches.push({ table, rows, conflict: onConflict });
+          return { error: null };
+        },
+      };
+    },
+  };
+  if (mode === "standard") {
+    return { batches, report: await seedStandardData(collector, tenantId, options) };
+  }
+  await collector.from("app_settings").insert(buildStandardAppSettings(tenantId, options));
+  const report = mode === "clone" && sourceId
+    ? await cloneTenantData(collector, sourceId, tenantId, { createdBy: options.createdBy })
+    : emptyReport();
+  if (mode === "clone" && options.senderInfo) {
+    await collector.from("sender_information").insert([
+      buildDefaultSender(tenantId, { ...options.senderInfo, createdBy: options.createdBy }),
+    ]);
+  }
+  return { batches, report };
 }
 
 async function safeInsert(

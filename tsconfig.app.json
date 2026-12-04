@@ -28,6 +28,7 @@
     "target": "ES2022",
     "useDefineForClassFields": true
   },
+  "files": ["src/vite-env.d.ts", "src/types/speech-recognition.d.ts"],
   "include": [
     "src"
   ],

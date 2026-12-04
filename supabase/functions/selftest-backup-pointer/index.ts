@@ -60,7 +60,7 @@ Deno.serve(withSafeHandler("selftest-backup-pointer", async (req) => {
 
   // Bei critical: Superadmins benachrichtigen
   if (status === "critical") {
-    const { data: admins } = await admin.from("user_roles").select("user_id").eq("role", "abgeordneter");
+    const { data: admins } = await admin.from("superadmin_users").select("user_id");
     for (const a of admins ?? []) {
       await admin.rpc("create_notification", {
         user_id_param: a.user_id,

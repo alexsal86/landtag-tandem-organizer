@@ -1,19 +1,24 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
-import { execSync } from 'node:child_process';
 
 const repoRoot = process.cwd();
 const inventoryPath = path.join(repoRoot, 'docs/dangerouslysetinnerhtml-inventory.md');
 const inventory = fs.readFileSync(inventoryPath, 'utf8');
 
-const rgOutput = execSync('rg -n "dangerouslySetInnerHTML" src', { encoding: 'utf8' })
-  .split(/\r?\n/)
-  .filter(Boolean)
-  .map((line) => {
-    const [file, lineNo] = line.split(':');
-    return `${file}:${lineNo}`;
+function findHtmlSinks(directory) {
+  return fs.readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
+    if (entry.name.startsWith('.')) return [];
+    const file = path.join(directory, entry.name);
+    if (entry.isDirectory()) return findHtmlSinks(file);
+    if (!entry.isFile() || !/\.[cm]?[jt]sx?$/.test(entry.name)) return [];
+    return fs.readFileSync(file, 'utf8').split(/\r?\n/).flatMap((line, index) =>
+      line.includes('dangerouslySetInnerHTML') ? [`${file.split(path.sep).join('/')}:${index + 1}`] : [],
+    );
   });
+}
+
+const sourceEntries = findHtmlSinks('src');
 
 const docEntries = inventory
   .split(/\r?\n/)
@@ -26,10 +31,10 @@ const docEntries = inventory
   .filter(Boolean);
 
 const docSet = new Set(docEntries);
-const rgSet = new Set(rgOutput);
+const sourceSet = new Set(sourceEntries);
 
-const missingInDoc = rgOutput.filter((entry) => !docSet.has(entry));
-const staleInDoc = docEntries.filter((entry) => !rgSet.has(entry));
+const missingInDoc = sourceEntries.filter((entry) => !docSet.has(entry));
+const staleInDoc = docEntries.filter((entry) => !sourceSet.has(entry));
 
 if (missingInDoc.length || staleInDoc.length) {
   console.error('❌ dangerouslySetInnerHTML inventory drift detected.');
@@ -44,4 +49,4 @@ if (missingInDoc.length || staleInDoc.length) {
   process.exit(1);
 }
 
-console.log(`✅ dangerouslySetInnerHTML inventory is in sync (${rgOutput.length} occurrences checked).`);
+console.log(`✅ dangerouslySetInnerHTML inventory is in sync (${sourceEntries.length} occurrences checked).`);

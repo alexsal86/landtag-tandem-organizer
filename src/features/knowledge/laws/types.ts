@@ -1,15 +1,6 @@
 import type { Database, Json } from "@/integrations/supabase/types";
 import type { KnowledgeSummary } from "../types";
 
-export type Law = Database["public"]["Tables"]["laws"]["Row"];
-export type LawCatalogKind = "tenant" | "central";
-export type LawCatalogScope = "all" | "pinned" | "central" | "tenant";
-export type LawListItem = Law & {
-  knowledge_count: number;
-  open_count: number;
-  catalog_kind?: LawCatalogKind;
-  pinned?: boolean;
-};
 export type LegalAct = Database["public"]["Tables"]["legal_acts"]["Row"];
 export type LegalActVersion =
   Database["public"]["Tables"]["legal_act_versions"]["Row"];
@@ -54,27 +45,38 @@ export type LegalActSummary = Pick<
   | "jurisdiction"
   | "official_reference"
   | "source_url"
+  | "archived_at"
 >;
 
-export type LegalActCandidate = LegalActSummary & {
-  published_version_count: number;
-  linked_law_id: string | null;
-  linked_law_title: string | null;
-};
-
-export interface LegalActSearchPage {
-  items: LegalActCandidate[];
-  total_count: number;
+/**
+ * Ein Eintrag des zentralen Gesetzeskatalogs. Es gibt keinen lokalen
+ * Gesetzesbestand mehr; `id` ist immer die ID des veröffentlichten Rechtsakts.
+ */
+export interface Law {
+  id: string;
+  title: string;
+  short_title: string;
+  official_abbreviation: string | null;
+  jurisdiction: string;
+  official_url: string | null;
+  official_reference: string | null;
+  description: string;
+  catalog_kind: "central";
+  revision: number;
+  created_at: string;
+  updated_at: string;
 }
 
-export type LawLegalActLinkEvent =
-  Database["public"]["Tables"]["law_legal_act_link_events"]["Row"];
+export type LawListItem = Law & {
+  knowledge_count: number;
+  open_count: number;
+  pinned: boolean;
+};
+
 export type KnowledgeLawLink =
   Database["public"]["Tables"]["knowledge_law_links"]["Row"];
 
-export type LawArchiveFilter = "active" | "archived" | "all";
-
-export interface LawsPage {
+export interface LawCatalogPage {
   items: LawListItem[];
   total_count: number;
   next_offset: number | null;
@@ -82,8 +84,7 @@ export interface LawsPage {
 
 export interface LawKnowledgeLinkRef {
   id: string;
-  law_id: string | null;
-  legal_act_id?: string | null;
+  legal_act_id: string | null;
   provision_reference: string | null;
   legal_as_of: string | null;
   legal_provision_id: string | null;
@@ -118,6 +119,63 @@ export interface LawProvisionKnowledgeCount {
   open_count: number;
 }
 
+/** Mandantenprivate Notiz zu einer Norm; kein Eintrag der Wissenssuche. */
+export interface LawProvisionNote {
+  id: string;
+  provision_id: string;
+  version_id: string | null;
+  question_id: string | null;
+  body: string;
+  revision: number;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  author_name: string;
+  version_label: string | null;
+  question_title: string | null;
+  can_edit: boolean;
+}
+
+export interface LawProvisionNotesPage {
+  items: LawProvisionNote[];
+  total: number;
+}
+
+export interface LawProvisionNoteSaveInput {
+  noteId: string | null;
+  versionId: string | null;
+  questionId: string | null;
+  body: string;
+  expectedRevision: number | null;
+}
+
+/** Offizieller Fraktions-Fachvermerk zu einer dauerhaften Norm. */
+export interface LawFactionNote {
+  id: string;
+  faction_id: string;
+  act_id: string;
+  provision_id: string;
+  body: string;
+  revision: number;
+  created_at: string;
+  updated_at: string;
+  author_name: string;
+}
+
+export interface LawFactionNotePage {
+  faction_id: string | null;
+  faction_name: string | null;
+  can_write: boolean;
+  note: LawFactionNote | null;
+}
+
+export interface LawFactionNoteSaveInput {
+  lawId: string;
+  provisionId: string;
+  body: string;
+  expectedRevision: number | null;
+}
+
 export type LawKnowledgeItem = KnowledgeSummary & {
   links: LawKnowledgeLinkRef[];
 };
@@ -134,9 +192,6 @@ export interface LawKnowledgePage {
 }
 
 export interface KnowledgeLawLinkWithLaw extends KnowledgeLawLink {
-  law:
-    | Pick<Law, "id" | "title" | "short_title" | "archived_at" | "legal_act_id">
-    | null;
   legal_act: Pick<
     LegalActSummary,
     "id" | "title" | "short_title" | "official_abbreviation"
@@ -159,31 +214,14 @@ export interface KnowledgeLawLinkWithLaw extends KnowledgeLawLink {
 type FunctionArgs<Name extends keyof Database["public"]["Functions"]> =
   Database["public"]["Functions"][Name]["Args"];
 
-export type LawCreateInput = Omit<FunctionArgs<"laws_create">, "p_tenant">;
-export type LawCreateLinkedInput = Omit<
-  FunctionArgs<"laws_create_linked">,
-  "p_tenant"
->;
-export type LawUpdateInput = FunctionArgs<"laws_update">;
-export type LawUpdateLinkedInput = FunctionArgs<"laws_update_linked">;
-export type LawArchiveInput = FunctionArgs<"laws_archive">;
-export type LawRestoreInput = FunctionArgs<"laws_restore">;
-
-export type KnowledgeLawAssignInput = FunctionArgs<"knowledge_law_link_assign_many">;
+export type KnowledgeLawAssignInput =
+  FunctionArgs<"knowledge_law_link_assign_many">;
 
 export interface KnowledgeLawAssignResult {
   requested: number;
   assigned: string[];
   skipped: string[];
 }
-
-export type LawWriteRequest =
-  | { name: "laws_create"; args: LawCreateInput }
-  | { name: "laws_create_linked"; args: LawCreateLinkedInput }
-  | { name: "laws_update"; args: LawUpdateInput }
-  | { name: "laws_update_linked"; args: LawUpdateLinkedInput }
-  | { name: "laws_archive"; args: LawArchiveInput }
-  | { name: "laws_restore"; args: LawRestoreInput };
 
 export type KnowledgeLawWriteRequest =
   | {
@@ -199,7 +237,7 @@ export type KnowledgeLawWriteRequest =
       args: FunctionArgs<"knowledge_law_link_remove">;
     };
 
-export type LawListResultRow = {
+export type LawCatalogResultRow = {
   items: Json;
   total_count: number;
 };

@@ -5,12 +5,14 @@ import type { LawListItem } from "../types";
 
 const state = vi.hoisted(() => ({
   laws: [] as LawListItem[],
+  knowledge: [] as Array<{ id: string; title: string }>,
   setParams: vi.fn(),
   pin: vi.fn(),
 }));
 
 vi.mock("react-router-dom", () => ({
   useSearchParams: () => [new URLSearchParams(""), state.setParams],
+  useNavigate: () => vi.fn(),
   Link: ({
     to,
     children,
@@ -34,28 +36,37 @@ vi.mock("../hooks", () => ({
     refetch: vi.fn(),
     fetchNextPage: vi.fn(),
   }),
-  useLawMutations: () => ({
-    mutateAsync: vi.fn(),
-    isPending: false,
-  }),
   useLawPin: () => ({
     mutate: state.pin,
     isPending: false,
     isError: false,
   }),
-  useLegalActSearch: () => ({
-    items: [],
-    totalCount: 0,
+  useLawFullTextSearch: () => ({
+    query: "",
+    debouncing: false,
+    enabled: false,
+    isPending: false,
+    isFetching: false,
+    isError: false,
+    data: { items: [], totalCount: 0 },
+    refetch: vi.fn(),
+  }),
+  useLawKnowledge: () => ({
+    items: state.knowledge,
+    totalCount: state.knowledge.length,
     isPending: false,
     isError: false,
     isFetching: false,
-    debouncing: false,
+    hasNextPage: false,
+    refetch: vi.fn(),
+    fetchNextPage: vi.fn(),
   }),
-  useLegalAct: () => ({
-    data: null,
-    isPending: false,
-    isError: false,
-  }),
+}));
+
+vi.mock("../../components/KnowledgeQuestionRow", () => ({
+  KnowledgeQuestionRow: ({ question }: { question: { title: string } }) => (
+    <div>{question.title}</div>
+  ),
 }));
 
 vi.mock("@/hooks/useActionPermission", () => ({
@@ -67,73 +78,30 @@ import { LawCatalog } from "./LawCatalog";
 function makeLaw(overrides: Partial<LawListItem> = {}): LawListItem {
   return {
     id: "law-1",
-    tenant_id: "office-1",
     title: "Bauordnung",
     short_title: "BauO",
+    official_abbreviation: "BauO",
     jurisdiction: "land",
-    legal_act_id: null,
     official_url: null,
+    official_reference: null,
     description: "",
-    created_by: "user-1",
-    updated_by: "user-1",
+    revision: 4,
     created_at: "2026-01-01T10:00:00Z",
     updated_at: "2026-01-02T10:00:00Z",
-    archived_at: null,
-    archived_by: null,
-    revision: 4,
     knowledge_count: 2,
     open_count: 1,
+    catalog_kind: "central",
+    pinned: false,
     ...overrides,
   };
 }
 
 beforeEach(() => {
   state.laws = [makeLaw()];
+  state.knowledge = [];
   state.setParams.mockReset();
   state.pin.mockReset();
   HTMLElement.prototype.scrollIntoView = vi.fn();
-});
-
-it("öffnet die Bearbeitung aus der Gesetzeszeile", async () => {
-  render(<LawCatalog />);
-
-  fireEvent.click(
-    screen.getByRole("button", { name: "Bauordnung bearbeiten" }),
-  );
-
-  expect(await screen.findByRole("dialog")).toHaveTextContent(
-    "Gesetz bearbeiten",
-  );
-});
-
-it("bietet für archivierte Gesetze die Wiederherstellung statt Bearbeiten an", async () => {
-  state.laws = [
-    makeLaw({
-      archived_at: "2026-01-03T10:00:00Z",
-      archived_by: "user-1",
-    }),
-  ];
-  render(<LawCatalog />);
-
-  expect(
-    screen.queryByRole("button", { name: "Bauordnung bearbeiten" }),
-  ).not.toBeInTheDocument();
-  fireEvent.click(
-    screen.getByRole("button", { name: "Bauordnung wiederherstellen" }),
-  );
-
-  expect(await screen.findByRole("dialog")).toHaveTextContent(
-    "Gesetz wiederherstellen",
-  );
-});
-
-it("kennzeichnet eine zentral verknüpfte Akte in der Liste", () => {
-  state.laws = [
-    makeLaw({ legal_act_id: "11111111-1111-4111-8111-111111111111" }),
-  ];
-  render(<LawCatalog />);
-
-  expect(screen.getByText("Zentraler Text")).toBeInTheDocument();
 });
 
 it("verlinkt den Gesetzestitel auf die direkt erreichbare Detailansicht", () => {
@@ -144,48 +112,39 @@ it("verlinkt den Gesetzestitel auf die direkt erreichbare Detailansicht", () => 
   ).toHaveAttribute("href", "/wissen/gesetze/law-1");
 });
 
-it("öffnet die Archivierungsbestätigung aus der Gesetzeszeile", async () => {
-  render(<LawCatalog />);
-
-  fireEvent.click(
-    screen.getByRole("button", { name: "Bauordnung archivieren" }),
-  );
-
-  expect(await screen.findByRole("dialog")).toHaveTextContent(
-    "Gesetz archivieren",
-  );
-});
-
-it("zeigt zentrale Gesetze schreibgeschützt und pinnt sie ohne lokale Akte", () => {
-  state.laws = [
-    makeLaw({
-      id: "11111111-1111-4111-8111-111111111111",
-      catalog_kind: "central",
-      legal_act_id: null,
-      knowledge_count: 0,
-      open_count: 0,
-    }),
-  ];
+it("kennzeichnet jedes Gesetz als zentral und bietet keine lokale Bearbeitung an", () => {
   render(<LawCatalog />);
 
   expect(screen.getByText("Zentral")).toBeInTheDocument();
-  expect(
-    screen.getByText("Zentraler Bestand · schreibgeschützt"),
-  ).toBeInTheDocument();
   expect(
     screen.queryByRole("button", { name: "Bauordnung bearbeiten" }),
   ).not.toBeInTheDocument();
   expect(
     screen.queryByRole("button", { name: "Bauordnung archivieren" }),
   ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: /Gesetz hinzufügen/ }),
+  ).not.toBeInTheDocument();
+});
+
+it("zeigt den mandantenbezogenen Wissensstand zum zentralen Gesetz", () => {
+  render(<LawCatalog />);
+
+  expect(screen.getByText("2")).toBeInTheDocument();
+  expect(screen.getByText("Wissenseinträge")).toBeInTheDocument();
+  expect(screen.getByText("1")).toBeInTheDocument();
+  expect(screen.getByText("offene Frage")).toBeInTheDocument();
+});
+
+it("pinnt einen zentralen Rechtsakt über seine Rechtsakt-ID", () => {
+  render(<LawCatalog />);
 
   fireEvent.click(
     screen.getByRole("button", { name: "Bauordnung anpinnen" }),
   );
 
   expect(state.pin).toHaveBeenCalledWith({
-    lawId: null,
-    legalActId: "11111111-1111-4111-8111-111111111111",
+    legalActId: "law-1",
     pinned: true,
   });
 });
@@ -200,4 +159,38 @@ it("kennzeichnet angepinnte Gesetze in der Zeile", () => {
   expect(
     screen.getByRole("button", { name: "Bauordnung nicht mehr anpinnen" }),
   ).toHaveAttribute("aria-pressed", "true");
+});
+
+it("klappt die Fragen und Antworten über den Pfeil auf und wieder ein", () => {
+  state.knowledge = [
+    { id: "q-1", title: "Neueste Frage" },
+    { id: "q-2", title: "Ältere Frage" },
+  ];
+  render(<LawCatalog />);
+
+  expect(screen.queryByText("Neueste Frage")).not.toBeInTheDocument();
+  const show = screen.getByRole("button", {
+    name: "Fragen und Antworten zu Bauordnung anzeigen",
+  });
+  expect(show).toHaveAttribute("aria-expanded", "false");
+
+  fireEvent.click(show);
+
+  const rows = screen.getAllByText(/^(Neueste|Ältere) Frage$/);
+  expect(rows.map((row) => row.textContent)).toEqual([
+    "Neueste Frage",
+    "Ältere Frage",
+  ]);
+  expect(
+    screen.getByRole("button", {
+      name: "Fragen und Antworten zu Bauordnung ausblenden",
+    }),
+  ).toHaveAttribute("aria-expanded", "true");
+
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "Fragen und Antworten zu Bauordnung ausblenden",
+    }),
+  );
+  expect(screen.queryByText("Neueste Frage")).not.toBeInTheDocument();
 });

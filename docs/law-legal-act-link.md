@@ -1,3 +1,9 @@
+> **Hinweis (3. Dezember 2026):** Dieser Zuordnungsdialog und die lokalen
+> Gesetzesakten sind entfallen. Es gibt nur noch den zentralen Rechtsbestand;
+> Wissensbezüge, Vorgänge und Pins zeigen direkt auf `legal_acts`. Die
+> Migration `20261203920000_unified_legal_base.sql` hängt bestehende Bezüge um.
+> Die folgenden Abschnitte dokumentieren den früheren Stand.
+
 # Gesetzesakte und öffentliche Rechtsvorschrift
 
 Interne Gesetzesakten im mandantenbezogenen Katalog `laws` können optional auf

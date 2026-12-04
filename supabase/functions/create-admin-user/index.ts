@@ -1,3 +1,4 @@
+import { isOfficeRole } from "../_shared/tenant-roles.ts";
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.52.0';
@@ -48,21 +49,6 @@ serve(withSafeHandler("create-admin-user", async (req) => {
       throw new Error('Authentication failed');
     }
 
-    // Check if the current user is a super admin (abgeordneter role)
-    const { data: userRoles, error: roleError } = await supabaseAdmin
-      .from('user_roles')
-      .select('role')
-      .eq('user_id', user.id);
-
-    if (roleError) {
-      throw new Error('Failed to check user permissions');
-    }
-
-    const isAdmin = userRoles?.some(r => r.role === 'abgeordneter');
-    if (!isAdmin) {
-      throw new Error('Insufficient permissions. Only super admins can create users.');
-    }
-
     // Parse request body
     const { email, displayName, role, password, tenantId, employment } = await req.json();
 
@@ -81,12 +67,15 @@ serve(withSafeHandler("create-admin-user", async (req) => {
       Deno.env.get('SUPABASE_ANON_KEY') ?? '',
       { global: { headers: { Authorization: authHeader } }, auth: { persistSession: false } },
     );
+    const { data: callerRole, error: roleError } = await callerClient.rpc('get_current_tenant_role', { _tenant_id: tenantId });
+    if (roleError || callerRole !== 'abgeordneter') {
+      return new Response(JSON.stringify({ error: 'Keine Berechtigung im Zielbüro' }), {
+        status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    if (role != null && !isOfficeRole(role) && role !== 'none') throw new Error('Invalid office role');
     if (employment) {
       if (!tenantId || !employment.start || !employment.type) throw new Error('Employment and office are required');
-      const { data: allowed, error: permissionError } = await callerClient.rpc('is_tenant_config_admin', { _tenant_id: tenantId });
-      // Membership is checked independently; global roles do not grant cross-office access.
-      const { data: membership } = await supabaseAdmin.from('user_tenant_memberships').select('id').eq('tenant_id', tenantId).eq('user_id', user.id).eq('is_active', true).maybeSingle();
-      if (permissionError || !allowed || !membership) throw new Error('No access to selected office');
       if (!/^\d{4}-\d{2}-\d{2}$/.test(employment.start) || (employment.end && (!/^\d{4}-\d{2}-\d{2}$/.test(employment.end) || employment.end < employment.start))) throw new Error('Invalid employment dates');
     }
 
@@ -262,7 +251,7 @@ serve(withSafeHandler("create-admin-user", async (req) => {
 
     if (employment) {
       const { error: membershipError } = await supabaseAdmin.from('user_tenant_memberships').insert({
-        tenant_id: tenantId, user_id: newUser.user.id, role: role || 'mitarbeiter', is_active: true,
+        tenant_id: tenantId, user_id: newUser.user.id, role: isOfficeRole(role) ? role : 'mitarbeiter', is_active: true,
       });
       const lifecycleResult = membershipError ? { error: membershipError } : await callerClient.rpc('save_employee_lifecycle', {
         p_tenant: tenantId, p_user: newUser.user.id, p_type: employment.type,

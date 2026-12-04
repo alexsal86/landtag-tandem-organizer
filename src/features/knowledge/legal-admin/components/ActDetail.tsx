@@ -119,7 +119,10 @@ export function ActDetail({ actId, onBack, onPreview, onImport }: Props) {
   const canPurge = archived || (!published && !data.ever_published);
   const requiresAcknowledgement = Boolean(
     usageCounts &&
-      (usageCounts.linked_laws > 0 || usageCounts.questions > 0 || usageCounts.comments > 0),
+      (usageCounts.links > 0 ||
+        usageCounts.proceedings > 0 ||
+        usageCounts.questions > 0 ||
+        usageCounts.comments > 0),
   );
   const purgeBlocked = usage.isLoading || usage.isError || (requiresAcknowledgement && !acknowledgeUsage);
 
@@ -439,8 +442,10 @@ export function ActDetail({ actId, onBack, onPreview, onImport }: Props) {
             <div className="space-y-1 rounded-md border p-3 text-sm">
               <p className="font-medium">Bestehende Inhalte bleiben erhalten</p>
               <p className="text-muted-foreground">
-                {usageCounts.linked_laws}{" "}
-                {usageCounts.linked_laws === 1 ? "verknüpfte Akte" : "verknüpfte Akten"},{" "}
+                {usageCounts.links}{" "}
+                {usageCounts.links === 1 ? "Wissensbezug" : "Wissensbezüge"},{" "}
+                {usageCounts.proceedings}{" "}
+                {usageCounts.proceedings === 1 ? "Vorgangszuordnung" : "Vorgangszuordnungen"},{" "}
                 {usageCounts.questions} {usageCounts.questions === 1 ? "Frage" : "Fragen"} und{" "}
                 {usageCounts.comments} {usageCounts.comments === 1 ? "Anmerkung" : "Anmerkungen"}.
               </p>
@@ -570,20 +575,23 @@ export function ActDetail({ actId, onBack, onPreview, onImport }: Props) {
                   Rechtsvorschrift.
                 </p>
               ) : null}
-              {usageCounts.linked_laws > 0 ? (
+              {usageCounts.links > 0 || usageCounts.proceedings > 0 ? (
                 <p>
-                  {usageCounts.linked_laws}{" "}
-                  {usageCounts.linked_laws === 1 ? "verknüpfte Mandantenakte wird" : "verknüpfte Mandantenakten werden"}{" "}
-                  gelöst; die lokalen Akten und ihre Fragen bleiben erhalten.
+                  {usageCounts.links}{" "}
+                  {usageCounts.links === 1 ? "Wissensbezug" : "Wissensbezüge"} und{" "}
+                  {usageCounts.proceedings}{" "}
+                  {usageCounts.proceedings === 1 ? "Vorgangszuordnung wird" : "Vorgangszuordnungen werden"}{" "}
+                  gelöst; die Wissensfragen, Antworten und Anmerkungen der Büros bleiben
+                  erhalten.
                 </p>
               ) : null}
               {!requiresAcknowledgement ? (
                 <p>Keine Fragen, Anmerkungen oder Verknüpfungen zu dieser Rechtsvorschrift gefunden.</p>
               ) : (
                 <p className="text-xs text-muted-foreground">
-                  Fragen und Anmerkungen bleiben in ihren lokalen Gesetzesakten erhalten.
-                  Strukturierte Normbezüge werden gelöst; die betroffenen lokalen Gesetze verlieren
-                  den zentralen Gesetzestext.
+                  Fragen und Anmerkungen bleiben in ihren Büros erhalten. Strukturierte
+                  Normbezüge und Vorgangszuordnungen werden gelöst; Gesetzestexte gibt es
+                  ausschließlich im zentralen Rechtsbestand.
                 </p>
               )}
             </div>

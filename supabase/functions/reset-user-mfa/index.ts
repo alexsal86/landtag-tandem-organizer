@@ -30,7 +30,7 @@ serve(withSafeHandler("reset-user-mfa", async (req) => {
       }
     );
 
-    // Verify the requesting user is an admin
+    // This operation is account-wide and requires platform administration.
     const token = authHeader.replace('Bearer ', '');
     const { data: { user: requestingUser }, error: authError } = await supabaseAdmin.auth.getUser(token);
 
@@ -39,12 +39,12 @@ serve(withSafeHandler("reset-user-mfa", async (req) => {
     }
 
     // Check if user is admin
-    const { data: isAdmin, error: roleError } = await supabaseAdmin.rpc('is_admin', {
+    const { data: isAdmin, error: roleError } = await supabaseAdmin.rpc('is_superadmin', {
       _user_id: requestingUser.id
     });
 
     if (roleError || !isAdmin) {
-      throw new Error('Insufficient permissions - Admin role required');
+      throw new Error('Insufficient permissions - Platform administration required');
     }
 
     const { userId, reason } = await req.json();

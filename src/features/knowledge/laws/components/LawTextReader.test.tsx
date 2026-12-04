@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
   refetchCounts: vi.fn(),
   askProps: null as unknown,
   assignProps: null as unknown,
+  taskProps: null as unknown,
   navigate: vi.fn(),
   onParamsChange: vi.fn(),
 }));
@@ -64,6 +65,33 @@ vi.mock("../hooks", () => ({
       refetch: vi.fn(),
     };
   },
+  useLawProvisionNotes: () => ({
+    data: { items: [], total: 0 },
+    isPending: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
+  useKnowledgeQuestionOptions: () => ({ data: [] }),
+  useLawProvisionNoteMutations: () => ({
+    save: { mutateAsync: vi.fn(), isPending: false },
+    remove: { mutateAsync: vi.fn(), isPending: false },
+  }),
+  useLawFactionNote: () => ({
+    data: {
+      faction_id: null,
+      faction_name: null,
+      can_write: false,
+      note: null,
+    },
+    isPending: false,
+    isError: false,
+    isFetching: false,
+    refetch: vi.fn(),
+  }),
+  useLawFactionNoteMutations: () => ({
+    save: { mutateAsync: vi.fn(), isPending: false },
+    remove: { mutateAsync: vi.fn(), isPending: false },
+  }),
 }));
 
 vi.mock("../../components/AskQuestionDialog", () => ({
@@ -77,6 +105,13 @@ vi.mock("./LawKnowledgeAssignDialog", () => ({
   LawKnowledgeAssignDialog: (props: unknown) => {
     state.assignProps = props;
     return <div role="dialog" aria-label="Wissen zuordnen" />;
+  },
+}));
+
+vi.mock("./LawSelectionTaskDialog", () => ({
+  LawSelectionTaskDialog: (props: unknown) => {
+    state.taskProps = props;
+    return <div role="dialog" aria-label="Aufgabe aus Auswahl" />;
   },
 }));
 
@@ -203,6 +238,7 @@ function renderReader(overrides: {
   params?: URLSearchParams;
   legalAct?: LegalAct | null;
   canWrite?: boolean;
+  canCreateTask?: boolean;
 } = {}) {
   return render(
     <LawTextReader
@@ -210,6 +246,7 @@ function renderReader(overrides: {
       lawTitle="Schulgesetz Baden-Württemberg"
       lawShortTitle="SchulG BW"
       canWrite={overrides.canWrite ?? true}
+      canCreateTask={overrides.canCreateTask ?? true}
       legalActId={overrides.legalActId === undefined ? "act-1" : overrides.legalActId}
       legalAct={overrides.legalAct === undefined ? act : overrides.legalAct}
       officialUrl="https://example.test/internal-law"
@@ -219,62 +256,7 @@ function renderReader(overrides: {
   );
 }
 
-beforeEach(() => {
-  state.versions = versionsState();
-  state.version = versionState();
-  state.docs = {};
-  state.provisionKnowledge = [];
-  state.knowledgeCounts = [];
-  state.refetchCounts.mockReset();
-  state.askProps = null;
-  state.assignProps = null;
-  state.navigate.mockReset();
-  state.onParamsChange.mockReset();
-});
-
-it("shows a useful empty state with the existing official link when no central text is linked", () => {
-  renderReader({ legalActId: null, legalAct: null });
-
-  expect(
-    screen.getByRole("heading", {
-      name: "Noch kein zentraler Gesetzestext verknüpft",
-    }),
-  ).toBeInTheDocument();
-  expect(
-    screen.getByRole("link", { name: /Amtlichen Gesetzestext der Akte öffnen/ }),
-  ).toHaveAttribute("href", "https://example.test/internal-law");
-  expect(screen.queryByText("Digitaler Gesetzestext")).not.toBeInTheDocument();
-});
-
-it("renders title, fassung, validity, official reference and the complete selected norm", () => {
-  renderReader();
-
-  expect(
-    screen.getByRole("heading", { name: "Synthetisches Schulgesetz" }),
-  ).toBeInTheDocument();
-  expect(screen.getAllByText(/SynthSchG/).length).toBeGreaterThan(0);
-  expect(screen.getByLabelText("Ausgewählte Fassung")).toHaveValue("version-1");
-  expect(screen.getAllByText(/01\.01\.2026/).length).toBeGreaterThan(0);
-  expect(screen.getByText("GBl. 2025, S. 42")).toBeInTheDocument();
-  expect(
-    screen.getByRole("link", { name: /Quelle öffnen/ }),
-  ).toHaveAttribute("href", "https://example.test/version");
-  expect(screen.getByText("Verifiziert")).toBeInTheDocument();
-  expect(screen.getByText("Vollständig ausgewiesen")).toBeInTheDocument();
-  expect(screen.queryByText("Vollständig")).not.toBeInTheDocument();
-  expect(screen.getByText(/Digitale Lesefassung, keine amtliche Verkündung/)).toBeInTheDocument();
-  expect(screen.getByText("Diese Vorschrift gilt für das ganze Land.")).toBeInTheDocument();
-  expect(screen.getByText("Erster Absatz mit Schulrecht.")).toBeInTheDocument();
-  expect(screen.getByText("Zweiter Absatz.")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: /§ 2/ })).toHaveAttribute(
-    "href",
-    expect.stringContaining("norm=de-bw%2Ftest%2Fparagraph-2"),
-  );
-});
-
-it("bietet für eine Textmarkierung eine Wissensfrage mit Paragraph, Absatz und Kontext an", () => {
-  renderReader();
-  const target = screen.getByText("Erster Absatz mit Schulrecht.");
+function markText(target: HTMLElement) {
   const range = {
     commonAncestorContainer: target,
     startContainer: target,
@@ -293,17 +275,93 @@ it("bietet für eine Textmarkierung eine Wissensfrage mit Paragraph, Absatz und 
     getRangeAt: () => range,
     toString: () => "Erster Absatz mit Schulrecht.",
   } as unknown as Selection);
-  fireEvent.mouseUp(target);
+  fireEvent.mouseUp(target, { clientX: 240, clientY: 320 });
+  return selectionSpy;
+}
 
-  expect(
-    screen.getByText("Markierter Text · § 1 Abs. 1"),
-  ).toBeInTheDocument();
+function expandVersionDetails() {
   fireEvent.click(
-    within(screen.getByRole("status")).getByRole("button", {
-      name: "Wissensfrage stellen",
-    }),
+    screen.getByRole("button", { name: /Fassungsdetails anzeigen/ }),
+  );
+}
+
+beforeEach(() => {
+  state.versions = versionsState();
+  state.version = versionState();
+  state.docs = {};
+  state.provisionKnowledge = [];
+  state.knowledgeCounts = [];
+  state.refetchCounts.mockReset();
+  state.askProps = null;
+  state.assignProps = null;
+  state.taskProps = null;
+  state.navigate.mockReset();
+  state.onParamsChange.mockReset();
+});
+
+it("renders title, fassung, validity, official reference and the complete selected norm", () => {
+  renderReader();
+
+  const detailsToggle = screen.getByRole("button", {
+    name: /Fassungsdetails anzeigen/,
+  });
+  expect(detailsToggle).toHaveAttribute("aria-expanded", "false");
+  expect(screen.queryByText("GBl. 2025, S. 42")).not.toBeInTheDocument();
+  expect(
+    screen.queryByText(/Digitale Lesefassung, keine amtliche Verkündung/),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByText("Synthetischer Importdatensatz."),
+  ).not.toBeInTheDocument();
+
+  fireEvent.click(detailsToggle);
+  expect(
+    screen.getByRole("button", { name: /Fassungsdetails ausblenden/ }),
+  ).toHaveAttribute("aria-expanded", "true");
+
+  expect(screen.getAllByText(/01\.01\.2026/).length).toBeGreaterThan(0);
+  expect(screen.getByText("Paragraph")).toBeInTheDocument();
+  expect(screen.getByText("GBl. 2025, S. 42")).toBeInTheDocument();
+  expect(
+    screen.getByRole("link", { name: /Quelle öffnen/ }),
+  ).toHaveAttribute("href", "https://example.test/version");
+  expect(screen.getByText("Verifiziert")).toBeInTheDocument();
+  expect(screen.getByText("Vollständig ausgewiesen")).toBeInTheDocument();
+  expect(screen.queryByText("Vollständig")).not.toBeInTheDocument();
+  expect(screen.getByText("Diese Vorschrift gilt für das ganze Land.")).toBeInTheDocument();
+  expect(screen.getByText("Erster Absatz mit Schulrecht.")).toBeInTheDocument();
+  expect(screen.getByText("Zweiter Absatz.")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /§ 2/ })).toHaveAttribute(
+    "href",
+    expect.stringContaining("norm=de-bw%2Ftest%2Fparagraph-2"),
+  );
+});
+
+it("zeigt an einer Textmarkierung ein Popup mit Frage und Auftrag neben der Maus", () => {
+  renderReader();
+  const selectionSpy = markText(
+    screen.getByText("Erster Absatz mit Schulrecht."),
   );
 
+  const toolbar = screen.getByRole("toolbar", {
+    name: "Aktionen für den markierten Text",
+  });
+  expect(toolbar.getAttribute("style")).toContain("top: 330px");
+  expect(toolbar.getAttribute("style")).toContain("left: 250px");
+  const questionButton = within(toolbar).getByRole("button", {
+    name: "Frage stellen",
+  });
+  expect(
+    within(toolbar).getByRole("button", { name: "Auftrag erteilen" }),
+  ).toBeInTheDocument();
+
+  fireEvent.click(questionButton);
+
+  expect(
+    screen.queryByRole("toolbar", {
+      name: "Aktionen für den markierten Text",
+    }),
+  ).not.toBeInTheDocument();
   expect(state.askProps).toMatchObject({
     initialProvisionReference: "§ 1 Abs. 1",
     initialDescription: expect.stringContaining(
@@ -317,28 +375,28 @@ it("bietet für eine Textmarkierung eine Wissensfrage mit Paragraph, Absatz und 
   selectionSpy.mockRestore();
 });
 
-it("uses the shared URL state for the version selector and norm links", () => {
-  state.versions = versionsState({
-    data: [
-      version,
-      {
-        ...version,
-        id: "version-2",
-        version_label: "Historische Gesamtausgabe 2025",
-        valid_from: "2025-01-01",
-        valid_to: "2025-12-31",
-      },
-    ],
-  });
+it("übergibt eine Textmarkierung als vorbereitete Aufgabe", () => {
   renderReader();
+  const selectionSpy = markText(
+    screen.getByText("Erster Absatz mit Schulrecht."),
+  );
 
-  fireEvent.change(screen.getByLabelText("Ausgewählte Fassung"), {
-    target: { value: "version-2" },
+  fireEvent.click(screen.getByRole("button", { name: "Auftrag erteilen" }));
+
+  expect(state.taskProps).toMatchObject({
+    text: "Erster Absatz mit Schulrecht.",
+    provisionReference: "§ 1 Abs. 1",
+    lawTitle: "Schulgesetz Baden-Württemberg",
+    lawShortTitle: "SchulG BW",
   });
-  const params = state.onParamsChange.mock.calls[0][0] as URLSearchParams;
-  expect(params.get("reiter")).toBe("gesetzestext");
-  expect(params.get("fassung")).toBe("version-2");
-  expect(params.has("norm")).toBe(false);
+  expect((state.taskProps as { lawUrl: string }).lawUrl).toContain(
+    "norm=de-bw%2Ftest%2Fparagraph-1",
+  );
+  selectionSpy.mockRestore();
+});
+
+it("uses the shared URL state for norm links", () => {
+  renderReader();
 
   fireEvent.click(screen.getByRole("link", { name: /§ 2/ }));
   expect(screen.getByRole("link", { name: /§ 2/ })).toHaveAttribute(
@@ -389,6 +447,7 @@ it("marks incomplete and historical data clearly", () => {
       "reiter=gesetzestext&fassung=version-1&norm=de-bw%2Ftest%2Fparagraph-1",
     ),
   });
+  expandVersionDetails();
 
   expect(
     screen.getByText(/Diese Fassung ist historisch/),
@@ -458,33 +517,6 @@ it("warns when a norm from a shared link is not part of the selected fassung", (
   expect(screen.getByText("Diese Vorschrift gilt für das ganze Land.")).toBeInTheDocument();
 });
 
-it("selects a historical version by cutoff date without fallback reconstruction", () => {
-  const oldVersion = {
-    ...version,
-    id: "version-old",
-    version_label: "Lesefassung 2025",
-    valid_from: "2025-01-01",
-    valid_to: "2026-01-01",
-  } as LegalActVersion;
-  const newVersion = {
-    ...version,
-    id: "version-new",
-    version_label: "Lesefassung 2026",
-    valid_from: "2026-01-01",
-    valid_to: null,
-  } as LegalActVersion;
-  state.versions = versionsState({ data: [newVersion, oldVersion] });
-  renderReader();
-
-  fireEvent.change(screen.getByLabelText("Rechtsstand am Stichtag"), {
-    target: { value: "2025-06-01" },
-  });
-
-  const params = state.onParamsChange.mock.calls.at(-1)?.[0] as URLSearchParams;
-  expect(params.get("stichtag")).toBe("2025-06-01");
-  expect(params.get("fassung")).toBe("version-old");
-});
-
 it("shows promulgated future versions and can open them explicitly", () => {
   const futureVersion = {
     ...version,
@@ -543,6 +575,7 @@ it("opens a two-version comparison from explicitly loaded documents", () => {
     }),
   };
   renderReader();
+  expandVersionDetails();
 
   fireEvent.click(
     screen.getByRole("button", { name: "Fassungen vergleichen" }),
@@ -551,6 +584,12 @@ it("opens a two-version comparison from explicitly loaded documents", () => {
   expect(screen.getByText("Änderungsvergleich")).toBeInTheDocument();
   expect(screen.getAllByText("Inhaltlich geändert").length).toBeGreaterThan(0);
   expect(screen.getByText("allgemeinbildenden")).toBeInTheDocument();
+
+  const lockedDetails = screen.getByRole("button", {
+    name: "Fassungsdetails für den Vergleich geöffnet",
+  });
+  expect(lockedDetails).toBeDisabled();
+  expect(lockedDetails).toHaveAttribute("aria-expanded", "true");
 });
 
 it("offers a collapsible table of contents for mobile navigation", () => {
@@ -632,7 +671,6 @@ it("trennt sichtbares Fachwissen nach ausgewählter, anderer und fassungsloser N
       links: [
         {
           id: "link-selected",
-          law_id: "law-1",
           provision_reference: null,
           legal_as_of: null,
           legal_provision_id: "prov-1",
@@ -656,7 +694,6 @@ it("trennt sichtbares Fachwissen nach ausgewählter, anderer und fassungsloser N
       links: [
         {
           id: "link-other",
-          law_id: "law-1",
           provision_reference: null,
           legal_as_of: null,
           legal_provision_id: "prov-1",
@@ -680,7 +717,6 @@ it("trennt sichtbares Fachwissen nach ausgewählter, anderer und fassungsloser N
       links: [
         {
           id: "link-no-version",
-          law_id: "law-1",
           provision_reference: null,
           legal_as_of: null,
           legal_provision_id: "prov-1",
@@ -728,7 +764,7 @@ it("zeigt Wissenszähler und stellt eine Frage mit Norm und Fassung vor", () => 
     lawContext: {
       id: "law-1",
       legalProvisionId: "prov-1",
-      legalProvisionVersionId: "version-1",
+      legalProvisionVersionId: "pv-1",
       provisionLabel: "§ 1 – Anwendungsbereich",
       versionLabel: "Synthetische Gesamtausgabe 2026",
       legalAsOf: "",
@@ -754,7 +790,7 @@ it("füllt beim Lesen einer historischen Fassung den eindeutigen Rechtsstand vor
   expect(state.askProps).toMatchObject({
     lawContext: {
       legalAsOf: "2026-01-01",
-      legalProvisionVersionId: "version-1",
+      legalProvisionVersionId: "pv-1",
     },
   });
 });
@@ -776,7 +812,7 @@ it("ordnet bestehendes Wissen mit derselben Norm und Fassung vor", () => {
 
   expect(state.assignProps).toMatchObject({
     initialProvisionId: "prov-1",
-    initialProvisionVersionId: "version-1",
+    initialProvisionVersionId: "pv-1",
     initialLegalAsOf: "2026-01-01",
     initialProvisionLabel: "§ 1 – Anwendungsbereich",
   });

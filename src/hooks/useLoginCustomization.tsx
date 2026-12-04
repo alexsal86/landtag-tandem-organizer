@@ -62,9 +62,17 @@ export const useLoginCustomization = () => {
         .maybeSingle();
 
       if (customData) {
+        const value = customData.background_attribution;
+        const backgroundAttribution = value && typeof value === 'object' && !Array.isArray(value)
+          ? {
+              photographerName: typeof value.photographerName === 'string' ? value.photographerName : undefined,
+              photographerUrl: typeof value.photographerUrl === 'string' ? value.photographerUrl : undefined,
+            }
+          : null;
         setCustomization({
           ...DEFAULT_CUSTOMIZATION,
           ...customData,
+          background_attribution: backgroundAttribution,
           logo_url: customData.logo_url || logoFromSettings
         });
       } else {

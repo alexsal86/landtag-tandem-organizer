@@ -36,13 +36,11 @@ vi.mock("../laws/hooks", () => ({
         id: "law-1",
         title: "Schulgesetz Baden-Württemberg",
         short_title: "SchulG",
-        archived_at: null,
       },
       {
         id: "law-2",
         title: "Bauordnung",
         short_title: "BauO",
-        archived_at: null,
       },
     ],
     isPending: false,
@@ -66,7 +64,7 @@ function makeLink(overrides: Partial<KnowledgeLawLinkWithLaw> = {}) {
   return {
     id: "link-1",
     tenant_id: "office-1",
-    law_id: "law-1",
+    legal_act_id: "law-1",
     question_id: "question-1",
     provision_reference: "§ 23 Abs. 2",
     legal_as_of: "2026-01-01",
@@ -75,11 +73,11 @@ function makeLink(overrides: Partial<KnowledgeLawLinkWithLaw> = {}) {
     superseded_at: null,
     superseded_by_link_id: null,
     transferred_from_link_id: null,
-    law: {
+    legal_act: {
       id: "law-1",
       title: "Schulgesetz Baden-Württemberg",
       short_title: "SchulG",
-      archived_at: null,
+      official_abbreviation: "SchulG",
     },
     ...overrides,
   } as KnowledgeLawLinkWithLaw;
@@ -188,12 +186,12 @@ it("entfernt einen Gesetzesbezug und zeigt mehrere Bezüge an", async () => {
     makeLink(),
     makeLink({
       id: "link-2",
-      law_id: "law-2",
-      law: {
+      legal_act_id: "law-2",
+      legal_act: {
         id: "law-2",
         title: "Bauordnung",
         short_title: "BauO",
-        archived_at: null,
+        official_abbreviation: "BauO",
       },
     }),
   ];

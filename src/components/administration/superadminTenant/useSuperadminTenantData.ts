@@ -40,18 +40,19 @@ export function useSuperadminTenantData() {
   const loadTenants = useCallback(async (): Promise<void> => {
     try {
       setLoading(true);
-      let { data, error } = await supabase
+      const { data, error } = await supabase
         .from("tenants")
-        .select(`id, name, description, is_active, created_at, is_template`)
+        .select("id, name, description, is_active, created_at, is_template, tenant_type")
         .order("name");
 
-      if (error && /column .*is_template.* does not exist/i.test(error.message ?? "")) {
-        const fallback = await supabase
+      if (error?.code === "42703" && /is_template|tenant_type/.test(error.message)) {
+        const legacy = await supabase
           .from("tenants")
-          .select(`id, name, description, is_active, created_at`)
+          .select("*")
           .order("name");
-        data = fallback.data as typeof data;
-        error = fallback.error;
+        if (legacy.error) throw legacy.error;
+        setTenants((legacy.data ?? []).map(tenant => ({ ...tenant, tenant_type: tenant.tenant_type ?? "buero" })));
+        return;
       }
       if (error) throw error;
       setTenants(data || []);

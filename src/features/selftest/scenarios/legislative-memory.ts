@@ -7,6 +7,12 @@ import {
 } from "@/features/knowledge/laws/logic";
 import type { TestScenario } from "../types";
 
+type LooseInsertTable = {
+  insert: (row: Record<string, unknown>) => Promise<{ error: { code?: string; message?: string } | null }>;
+};
+const dbTable = (name: string) =>
+  supabase.from(name as never) as unknown as LooseInsertTable;
+
 /**
  * Der vollständige Gesetzesgedächtnis-Ablauf läuft im Server-Selbsttest, weil
  * direkte Tabellenschreibzugriffe für authenticated gesperrt sind und alle
@@ -16,27 +22,28 @@ export const legislativeMemoryScenario: TestScenario = {
   id: "legislative-memory",
   title: "Gesetzesgedächtnis: vollständiger Lebenszyklus",
   description:
-    "Prüft den durchgängigen Gesetzesgedächtnis-Ablauf über die echten RPCs: Gesetz anlegen und suchen, bestehendes Wissen mit Norm und Rechtsstand zuordnen, in der Gesetzesakte anzeigen, eine Frage direkt aus der Akte anlegen, dasselbe Wissen einem zweiten Gesetz zuordnen, die Antwort im Wissensmodul bearbeiten, die Änderung in der Akte nachvollziehen, die Zuordnung entfernen sowie das Gesetz archivieren und wiederherstellen. Enthalten sind Revisionskonflikte, Duplikate, offene Fragen, archivierte Gesetze und gesperrte direkte Schreibpfade.",
+    "Prüft den durchgängigen Gesetzesgedächtnis-Ablauf über die echten RPCs am zentralen Rechtsbestand: einen veröffentlichten Rechtsakt verwenden, bestehendes Wissen mit Norm und Rechtsstand zuordnen, die Zuordnung in der Akte und Chronik nachvollziehen, eine Frage direkt aus der Akte anlegen, dasselbe Wissen einem zweiten zentralen Rechtsakt zuordnen, die Antwort im Wissensmodul bearbeiten und die Zuordnung entfernen. Enthalten sind Revisionskonflikte, Duplikate, offene Fragen und gesperrte direkte Schreibpfade; lokale Gesetzesakten gibt es nicht mehr.",
   touches: [
-    "laws",
+    "legal_acts",
+    "legal_act_versions",
+    "legal_provisions",
+    "legal_provision_versions",
     "knowledge_law_links",
     "knowledge_questions",
     "knowledge_question_events",
   ],
   features: ["knowledge", "legislation", "permissions"],
   checks: [
-    "Gesetz wird über laws_create angelegt, getrimmt und mit Sitzungsidentität gespeichert",
-    "laws_list findet das angelegte Gesetz über Kurzbezeichnung und Suche",
-    "Bestehendes Wissen – beantwortet oder offen – wird mit Paragraph und Rechtsstand atomar zugeordnet",
-    "Die Gesetzesakte zeigt den Wissenseintrag samt Normverweis und konsistenten Zählern",
-    "Eine Wissensfrage wird direkt aus der Gesetzesakte atomar und offen mit Gesetzesbezug angelegt",
-    "Dasselbe Wissen wird einem zweiten Gesetz zugeordnet und in beiden Akten angezeigt",
+    "Ein veröffentlichter zentraler Rechtsakt wird über law_catalog_list gefunden; ein lokales Gesetz wird nicht angelegt",
+    "Bestehendes Wissen – beantwortet oder offen – wird mit Paragraph und Rechtsstand atomar am zentralen Rechtsakt zugeordnet",
+    "Die Akte und die Chronik zeigen den Wissenseintrag samt Normverweis und konsistenten Zählern",
+    "Eine Wissensfrage wird direkt aus der Akte atomar und offen mit Bezug auf den zentralen Rechtsakt angelegt",
+    "Dasselbe Wissen wird einem zweiten zentralen Rechtsakt zugeordnet und in beiden Akten angezeigt",
     "Die Antwort wird im ursprünglichen Wissensmodul bearbeitet; Revision und Verlauf bleiben erhalten",
-    "Die Gesetzesakte liest die aktualisierte Kurzantwort und Frage-Revision",
+    "Die Akte liest die aktualisierte Kurzantwort und Frage-Revision",
     "Eine Zuordnung wird entfernt; die andere bleibt erhalten und der frühere Stand bleibt im Verlauf",
-    "Doppelte Zuordnungen und archivierte Gesetze werden abgewiesen; offene Fragen erhalten Bezüge ohne Antwortrevision",
-    "Gesetz wird archiviert und mit erhaltener Zuordnung wiederhergestellt",
-    "Fremde Gesetze, fremde Mandanten und direkte Tabellenschreibzugriffe werden abgewiesen",
+    "Doppelte Zuordnungen und unbekannte Rechtsakte werden abgewiesen; offene Fragen erhalten Bezüge ohne Antwortrevision",
+    "Fremde Mandanten und direkte Tabellenschreibzugriffe werden abgewiesen; der lokale Gesetzes-Schreibpfad fehlt",
   ],
   limitations: [
     "Der Server-Selbsttest läuft in einer Untertransaktion und rollt alle Prüfdaten zurück; es bleiben keine Gesetze, Fragen oder Zuordnungen zurück.",
@@ -47,17 +54,9 @@ export const legislativeMemoryScenario: TestScenario = {
   ],
   writes: [
     {
-      table: "laws",
-      columns: [
-        "tenant_id", "title", "short_title", "jurisdiction", "official_url",
-        "description", "created_by", "updated_by", "created_at", "updated_at",
-        "archived_at", "archived_by", "revision",
-      ],
-    },
-    {
       table: "knowledge_law_links",
       columns: [
-        "tenant_id", "law_id", "question_id", "provision_reference",
+        "tenant_id", "legal_act_id", "question_id", "provision_reference",
         "legal_as_of", "created_by", "created_at",
       ],
     },
@@ -111,7 +110,7 @@ export const legislativeMemoryScenario: TestScenario = {
     },
     {
       id: "complete-lifecycle",
-      label: "Gesetz, Wissen, Antwort, Zuordnung, Archiv und Verlauf durchlaufen",
+      label: "Zentraler Rechtsakt, Wissen, Antwort, Zuordnung und Verlauf durchlaufen",
       kind: "db",
       critical: true,
       run: async ctx => {
@@ -153,17 +152,17 @@ export const legislativeMemoryScenario: TestScenario = {
     },
     {
       id: "access-boundaries",
-      label: "Fremde Gesetze und direkte Schreibpfade werden abgewiesen",
+      label: "Fremde Mandanten und direkte Schreibpfade werden abgewiesen",
       kind: "db",
       run: async ctx => {
         const call = (supabase.rpc as unknown as (
           fn: string,
           args?: Record<string, unknown>,
         ) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>).bind(supabase);
-        const foreignLaws = await call("laws_list", {
+        const foreignLaws = await call("law_catalog_list", {
           p_tenant: crypto.randomUUID(),
           p_query: "",
-          p_archived: "all",
+          p_pinned: false,
           p_limit: 5,
           p_offset: 0,
         });
@@ -173,17 +172,17 @@ export const legislativeMemoryScenario: TestScenario = {
           p_limit: 5,
           p_offset: 0,
         });
-        const directLaw = await supabase.from("laws").insert({
-          tenant_id: ctx.tenantId,
+        const directLaw = await dbTable("legal_acts").insert({
+          jurisdiction: "land",
+          canonical_key: `selftest.direkt.${ctx.runId.slice(0, 8)}`,
           title: "Direkter Selbsttest",
           short_title: `DIR-${ctx.runId.slice(0, 8)}`,
-          jurisdiction: "land",
           created_by: ctx.userId,
           updated_by: ctx.userId,
         });
         const directLink = await supabase.from("knowledge_law_links").insert({
           tenant_id: ctx.tenantId,
-          law_id: crypto.randomUUID(),
+          legal_act_id: crypto.randomUUID(),
           question_id: crypto.randomUUID(),
           created_by: ctx.userId,
         });

@@ -6,8 +6,8 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Kennzahlen
 
-- Funktionen: **29** in **12** Unterbereichen
-- implementiert: **28**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
+- Funktionen: **31** in **12** Unterbereichen
+- implementiert: **30**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
 - ohne zugeordneten Test: **10**
 - ohne Dokumentationsverweis: **12**
 
@@ -28,6 +28,8 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `admin.onboarding-login` Onboarding-Folien und Login-Anpassung | Konfiguration | administrativ | implementiert | rollenabhängig | kein Test |
 | `settings.personal-tabs` Persönliche Einstellungen | Konfiguration | fachlich | implementiert | UI | Unit-Test |
 | `admin.users-sessions` Benutzer, MFA und Sitzungen | Mandanten | administrativ | implementiert | rollenabhängig | Unit-Test |
+| `admin.fraktion-roles` Mandantengebundene Fraktionsrollen | Mandanten | administrativ | implementiert | rollenabhängig | Selbsttest |
+| `admin.tenant-topology` Mandantentypen und Fraktionszuordnungen | Mandanten | administrativ | implementiert | rollenabhängig | Selbsttest |
 | `admin.tenants` Mandantenverwaltung | Mandanten | administrativ | implementiert | rollenabhängig | Unit-Test |
 | `admin.feature-catalog` Funktionskatalog und Inventarisierung | Qualität | administrativ | implementiert | rollenabhängig | Unit-Test |
 | `admin.selftest-center` Selbsttest-Center | Qualität | administrativ | implementiert | rollenabhängig | Unit-Test |
@@ -62,17 +64,17 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Rollen
 
-`admin`, `bueroleitung`, `superadmin`, `abgeordneter`, `mitarbeiter`, `system`, `praktikant`
+`admin`, `bueroleitung`, `superadmin`, `abgeordneter`, `mitarbeiter`, `system`, `fraktionsgeschaeftsfuehrer`, `parlamentarischer_berater`, `fraktionsverwaltung`, `fraktionsmitglied`, `praktikant`
 
 ## Datenbanktabellen
 
-`action_permissions`, `appointment_categories`, `appointment_preparations`, `appointment_requests`, `appointments`, `audit_log_entries`, `bulk_action_audit`, `case_files`, `case_item_timeline`, `case_items`, `celebration_settings`, `contact_activities`, `contacts`, `data_lint_findings`, `document_categories`, `documents`, `edge_function_cache`, `email_templates`, `event_planning_checklist_items`, `event_planning_contacts`, `event_planning_dates`, `event_planning_speakers`, `event_plannings`, `expense_categories`, `expenses`, `field_permissions`, `gdpr_requests`, `information_blocks`, `letter_collaborators`, `letters`, `login_customization`, `meeting_agenda_items`, `meeting_participants`, `meetings`, `news_articles`, `notification_deliveries`, `notification_delivery_health`, `notifications`, `planning_templates`, `press_releases`, `profiles`, `push_subscriptions`, `quick_notes`, `security_audit_snapshots`, `selftest_runs`, `sender_information`, `social_content_channels`, `social_content_item_channels`, `social_content_items`, `social_content_variants`, `superadmin_users`, `system_health`, `task_categories`, `task_decision_participants`, `task_decision_responses`, `task_decisions`, `task_statuses`, `tasks`, `team_announcements`, `tenant_collaborations`, `tenant_feature_flags`, `tenant_onboarding_checklist_items`, `tenant_onboarding_slides`, `tenants`, `time_entries`, `todo_categories`, `topic_backlog`, `user_notification_privacy`, `user_onboarding_state`, `user_preferences`, `user_roles`, `user_sessions`, `user_status`, `user_tenant_memberships`, `v_rls_coverage`, `workflow_runs`
+`action_permissions`, `appointment_categories`, `appointment_preparations`, `appointment_requests`, `appointments`, `audit_log_entries`, `bulk_action_audit`, `case_files`, `case_item_timeline`, `case_items`, `celebration_settings`, `contact_activities`, `contacts`, `data_lint_findings`, `document_categories`, `documents`, `edge_function_cache`, `email_templates`, `event_planning_checklist_items`, `event_planning_contacts`, `event_planning_dates`, `event_planning_speakers`, `event_plannings`, `expense_categories`, `expenses`, `field_permissions`, `fraktion_buero_links`, `gdpr_requests`, `information_blocks`, `letter_collaborators`, `letters`, `login_customization`, `meeting_agenda_items`, `meeting_participants`, `meetings`, `news_articles`, `notification_deliveries`, `notification_delivery_health`, `notifications`, `planning_templates`, `press_releases`, `profiles`, `push_subscriptions`, `quick_notes`, `security_audit_snapshots`, `selftest_runs`, `sender_information`, `social_content_channels`, `social_content_item_channels`, `social_content_items`, `social_content_variants`, `superadmin_users`, `system_health`, `task_categories`, `task_decision_participants`, `task_decision_responses`, `task_decisions`, `task_statuses`, `tasks`, `team_announcements`, `tenant_collaborations`, `tenant_feature_flags`, `tenant_onboarding_checklist_items`, `tenant_onboarding_slides`, `tenants`, `time_entries`, `todo_categories`, `topic_backlog`, `user_notification_privacy`, `user_onboarding_state`, `user_preferences`, `user_roles`, `user_sessions`, `user_status`, `user_tenant_memberships`, `v_rls_coverage`, `workflow_runs`
 
 ## Selbsttest-Szenarien
 
 | Szenario | Titel | deklarierte Tabellen | deklarierte Prüfungen | letzter Lauf |
 |---|---|---:|---:|---|
-| `access-boundaries` | Zugriffsschutz (Bürogrenzen und Entscheiderrolle) | 1 | 11 | — |
+| `access-boundaries` | Zugriffsschutz (Bürogrenzen und Entscheiderrolle) | 2 | 13 | — |
 | `admin-controls` | Adminregeln: Feldschutz, Aktionen, Export, Rücknahme und Feeds | 0 | 4 | — |
 | `case-item-lifecycle` | Vorgangs-Lifecycle (Am Zug → Schritt → Wiedervorlage → Entscheidung → Tageszettel → Abschluss) | 10 | 9 | — |
 | `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | 6 | 26 | — |
@@ -85,6 +87,10 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 
 | Szenario | Schritt | Bezeichnung | Art | letzter Lauf |
 |---|---|---|---|---|
+| `access-boundaries` | `fraktion-role-separation` | Fraktionsrollen geben keine Büroflags und keine Rechte in fremden Mandanten | workflow | — |
+| `access-boundaries` | `mywork-new-counts-boundary` | Neu-Zähler bleiben beim eigenen Konto im gewählten Büro | workflow | — |
+| `access-boundaries` | `office-profile-projection` | Die Büro-Personenliste liefert die freigegebenen Profilfelder | workflow | — |
+| `access-boundaries` | `fraktion-tenant-topology` | Fraktionszuordnungen sind gültig und bleiben in der Plattformverwaltung | workflow | — |
 | `access-boundaries` | `edge-tenant-role-boundary` | Erhöhte Rechte gelten nur im ausgewählten Büro | logic | — |
 | `access-boundaries` | `active-tenant-query-guard` | Fachdatenabfragen bleiben im aktiven Büro | logic | — |
 | `access-boundaries` | `own-matrix-token-only` | Matrix-Zugangstoken: nur eigene Zeile lesbar, keine Spalte in profiles | workflow | — |
@@ -218,17 +224,19 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 
 ### `access-boundaries`
 
-1. Fachdatenabfragen werden zentral auf das aktive Büro begrenzt
-2. Schreibversuch mit fremder Büro-ID scheitert am Client-Schutz oder an RLS
-3. Unberechtigte Rolle darf nicht entscheiden
-4. Berechtigte Rolle darf ablehnen
-5. Matrix-Zugangstoken ist nur für die eigene user_id lesbar
-6. Gelesene Matrix-Zugangsdaten liegen nur in Büros mit aktiver Mitgliedschaft
-7. Ausscheiden meldet den Matrix-Zugang am Homeserver ab, entfernt erst danach die Zeile und wiederholt fehlgeschlagene Sperrungen
-8. Von allen Geräten abmelden widerruft über das JWT und meldet Erfolg erst nach Bestätigung
-9. Altbestand der Matrix-Tokens wird nicht mehr verwendet und kontrolliert widerrufen
-10. Die Verwaltung zählt den Altbestand zuerst im Trockenlauf, widerruft erst nach Bestätigung und meldet widerrufene, fehlgeschlagene und verbliebene Zeilen
-11. Von allen abmelden widerruft serverseitig und beendet danach sofort die lokale Sitzung
+1. Fraktionsaktionen sind im Büro und bei unbekannter Regel gesperrt
+2. Fraktionszuordnungen sind typgerecht, zeitlich eindeutig und der Plattformverwaltung vorbehalten
+3. Fachdatenabfragen werden zentral auf das aktive Büro begrenzt
+4. Schreibversuch mit fremder Büro-ID scheitert am Client-Schutz oder an RLS
+5. Unberechtigte Rolle darf nicht entscheiden
+6. Berechtigte Rolle darf ablehnen
+7. Matrix-Zugangstoken ist nur für die eigene user_id lesbar
+8. Gelesene Matrix-Zugangsdaten liegen nur in Büros mit aktiver Mitgliedschaft
+9. Ausscheiden meldet den Matrix-Zugang am Homeserver ab, entfernt erst danach die Zeile und wiederholt fehlgeschlagene Sperrungen
+10. Von allen Geräten abmelden widerruft über das JWT und meldet Erfolg erst nach Bestätigung
+11. Altbestand der Matrix-Tokens wird nicht mehr verwendet und kontrolliert widerrufen
+12. Die Verwaltung zählt den Altbestand zuerst im Trockenlauf, widerruft erst nach Bestätigung und meldet widerrufene, fehlgeschlagene und verbliebene Zeilen
+13. Von allen abmelden widerruft serverseitig und beendet danach sofort die lokale Sitzung
 
 ### `admin-controls`
 
@@ -522,7 +530,7 @@ Schaltet Funktionen je Mandant oder global über Flags und macht die Entscheidun
 - Die Menge der tatsächlich ausgewerteten Flags ist nicht zentral deklariert; UI-Flächen wurden nicht einzeln geprüft.
 
 ### `admin.action-permissions` — Aktionsberechtigungen
-Legt je Aktion fest, welche Rollen sie ausführen dürfen, und prüft sie in UI und Datenbank.
+Legt je Aktion fest, welche Rollen sie ausführen dürfen, und prüft sie in UI und Datenbank. Die Büromitgliedschaft und ihre Regel gelten auch für Plattformadministratoren. Unbekannte Aktionsschlüssel und fehlende Regeln werden abgelehnt. Die bisherigen Standards sind als explizite Regeln gespeichert.
 
 - **Kategorie:** sicherheit
 - **Implementierung:** implementiert
@@ -535,18 +543,20 @@ Legt je Aktion fest, welche Rollen sie ausführen dürfen, und prüft sie in UI 
 - **Services:** —
 - **Hooks:** `src/hooks/useActionPermission.ts`
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `is_action_allowed`, `is_tenant_action_allowed`, `enforce_configured_action`
+- **Datenbankfunktionen:** `is_action_allowed`, `is_tenant_action_allowed`, `enforce_configured_action`, `private.office_actions`, `private.seed_office_actions`
 - **Tabellen:** `action_permissions`
 - **Abhängigkeiten:** —
 - **Selbsttests:** `access-boundaries`
 - **Unit-Tests:** —
-- **Integrationstests:** —
+- **Integrationstests:** `scripts/test-fraktion-roles.mjs`
 - **Browser-Tests:** —
 - **Dokumentation:** —
 
 **Nachweise im Quellcode**
 
 - src/hooks/useActionPermission.ts
+- supabase/migrations/20261204000500_office_access_audit.sql
+- supabase/migrations/20261204001100_office_request_context.sql
 - src/features/selftest/scenarios/access-boundaries.ts
 
 **Bekannte Einschränkungen**
@@ -921,7 +931,7 @@ Zeigt Tabellen- und Datenbankgrößen sowie Betriebskennzahlen.
 - Keine.
 
 ### `admin.tenants` — Mandantenverwaltung
-Verwaltet Büros, Mitgliedschaften und Gesundheitskennzahlen; Superadmins legen neue Büros ausschließlich im Provisioning-Wizard an (Standard, Vorlage, leer) und sehen die offenen Übergabeschritte je Büro. Beim Entfernen aus einem Büro und beim Löschen eines Benutzers werden gespeicherte Matrix-Zugänge am Homeserver abgemeldet und erst danach entfernt. Die Aktion `revokeLegacyMatrixCredentials` widerruft zusätzlich den vor der Trennung von `profiles` gespeicherten Matrix-Altbestand (Standard ist ein Trockenlauf). Im Superadmin-Bereich steht dafür der Tab „Matrix-Altbestand“ (`LegacyMatrixRevocationCard`) bereit: Der Trockenlauf zeigt nur die Anzahl der belasteten Tokens, der echte Widerruf erscheint erst nach dieser Vorschau mit mindestens einem Kandidaten und einer ausdrücklichen Bestätigung und meldet danach widerrufene, fehlgeschlagene und verbliebene Zeilen samt fehlgeschlagenen Arbeitsbereichen.
+Verwaltet Abgeordnetenbüros, die optionale Fraktion, direkte Mitgliedschaften und Gesundheitskennzahlen. Der Provisioning-Wizard legt Büros mit Standardwerten, aus Vorlage oder leer an. Die Fraktion erhält Grundeinstellungen und kein automatisch angelegtes Bürokonto. Beim Entfernen aus einem Büro und beim Löschen eines Benutzers werden gespeicherte Matrix-Zugänge am Homeserver abgemeldet und erst danach entfernt. Die Aktion `revokeLegacyMatrixCredentials` widerruft zusätzlich den vor der Trennung von `profiles` gespeicherten Matrix-Altbestand (Standard ist ein Trockenlauf). Im Superadmin-Bereich steht dafür der Tab „Matrix-Altbestand“ (`LegacyMatrixRevocationCard`) bereit: Der Trockenlauf zeigt nur die Anzahl der belasteten Tokens, der echte Widerruf erscheint erst nach dieser Vorschau mit mindestens einem Kandidaten und einer ausdrücklichen Bestätigung und meldet danach widerrufene, fehlgeschlagene und verbliebene Zeilen samt fehlgeschlagenen Arbeitsbereichen.
 
 - **Kategorie:** administrativ
 - **Implementierung:** implementiert
@@ -964,6 +974,86 @@ Verwaltet Büros, Mitgliedschaften und Gesundheitskennzahlen; Superadmins legen 
 - Logo und Kalender stehen in der Mandantenzeile nicht als Kennzahl bereit und werden dort nicht bewertet.
 - Die Matrix-Sperrung beim Ausscheiden (manage-tenant-user → `_shared/matrixRevocation.ts`) ist als Regel im Selbsttest und Unit-Test geprüft, nicht gegen einen echten Homeserver. Schlägt die Abmeldung fehl, bleibt die Zugangszeile liegen und nur Audit-Protokoll und Antwort zeigen es; wiederholt wird sie erst beim nächsten Entfernen.
 - Der Widerruf des Matrix-Altbestands läuft nur auf ausdrückliche Admin-Anforderung (Standard: Trockenlauf) und ist weder zeitgesteuert noch wiederholend; ein bereits kopierter Token bleibt bis zur Abmeldung am Homeserver gültig. Der Oberflächenablauf ist als Regel geprüft (legacyMatrixRevocation.test.ts, Selbsttest-Schritt legacy-matrix-revocation-flow), nicht im Browser gegen einen echten Homeserver; Fehlschläge bleiben für einen erneuten Lauf liegen, ein automatischer Wiederholungsversuch fehlt.
+
+**Offene Prüfpunkte**
+
+- Keine.
+
+### `admin.tenant-topology` — Mandantentypen und Fraktionszuordnungen
+Erzwingt eine optionale Fraktion je Installation und verwaltet zeitlich eindeutige Organisationszuordnungen zwischen Fraktion und aktiven Büros. Die Zuordnung ist ausschließlich für die Plattformverwaltung sichtbar und begründet keine fachlichen Rechte.
+
+- **Kategorie:** administrativ
+- **Implementierung:** implementiert
+- **Einbindung:** rollenabhängig
+- **Testabdeckung:** Selbsttest
+- **Letztes Testergebnis:** unbekannt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Rollen:** `superadmin`
+- **Routen:** —
+- **Frontend-Komponenten:** —
+- **Services:** —
+- **Hooks:** —
+- **Edge Functions:** —
+- **Datenbankfunktionen:** `is_superadmin`, `provision_fraktion_tenant`, `provision_tenant_request`
+- **Tabellen:** `tenants`, `fraktion_buero_links`
+- **Abhängigkeiten:** —
+- **Selbsttests:** `access-boundaries`
+- **Unit-Tests:** —
+- **Integrationstests:** `scripts/test-tenant-foundation.mjs`, `scripts/test-tenant-provisioning.mjs`, `scripts/test-fraktion-roles.mjs`
+- **Browser-Tests:** —
+- **Dokumentation:** `docs/fraktion-architecture.md`
+
+**Nachweise im Quellcode**
+
+- supabase/migrations/20261204000000_fraktion_tenant_foundation.sql
+- supabase/migrations/20261204001200_retryable_tenant_provisioning.sql
+- src/components/administration/tenant-wizard/TenantProvisioningWizard.tsx
+- supabase/functions/manage-tenant-user/index.ts
+- src/features/selftest/scenarios/access-boundaries.ts
+
+**Bekannte Einschränkungen**
+
+- Zuordnungen werden über die Datenbankschnittstelle verwaltet. Deaktivierung suspendiert die Wirksamkeit, begonnene Perioden bleiben historisch erhalten.
+- Im Wizard entstehen der Mandant und die Datenbank-Grundeinstellungen in einer Transaktion mit Auftrags-ID. Nach einem unterbrochenen Auth-Schritt wird das Konto über die Benutzerverwaltung geprüft.
+- Die Legacy-Kollaboration ist auf unterschiedliche aktive Büros begrenzt und trägt keine Fraktionsfreigaben.
+
+**Offene Prüfpunkte**
+
+- Keine.
+
+### `admin.fraktion-roles` — Mandantengebundene Fraktionsrollen
+Verwendet vier lokale Fraktionsrollen mit aktionsbezogener Positivliste. Die Plattform vergibt initiale Mitgliedschaften. Fraktionsgeschäftsführer können bestehende, untergeordnete Mitgliedschaften bearbeiten.
+
+- **Kategorie:** administrativ
+- **Implementierung:** implementiert
+- **Einbindung:** rollenabhängig
+- **Testabdeckung:** Selbsttest
+- **Letztes Testergebnis:** unbekannt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Rollen:** `superadmin`, `fraktionsgeschaeftsfuehrer`, `parlamentarischer_berater`, `fraktionsverwaltung`, `fraktionsmitglied`
+- **Routen:** —
+- **Frontend-Komponenten:** `src/features/fraktion/FraktionWorkspace.tsx`
+- **Services:** —
+- **Hooks:** —
+- **Edge Functions:** —
+- **Datenbankfunktionen:** `get_current_tenant_role`, `set_fraktion_membership`, `is_tenant_action_allowed`, `tenant_role_matches_type`, `active_tenant_role_internal`, `fraktion_action_roles`, `private.legacy_office_tenant`, `private.assert_office_routine_admin`, `private.unambiguous_office`, `private.prevent_profile_tenant_change`, `private.matches_office_request`, `private.decision_child_office_matches`, `list_office_profiles`
+- **Tabellen:** `user_tenant_memberships`, `profiles`, `action_permissions`
+- **Abhängigkeiten:** —
+- **Selbsttests:** `access-boundaries`
+- **Unit-Tests:** `src/hooks/useResolvedUserRole.test.tsx`
+- **Integrationstests:** `scripts/test-fraktion-roles.mjs`
+- **Browser-Tests:** —
+- **Dokumentation:** `docs/fraktion-permissions.md`
+
+**Nachweise im Quellcode**
+
+- src/features/fraktion/FraktionWorkspace.tsx
+- src/hooks/useResolvedUserRole.ts
+- supabase/migrations/20261204000200_scoped_tenant_roles.sql
+- supabase/migrations/20261204000500_office_access_audit.sql
+- supabase/migrations/20261204001100_office_request_context.sql
+
+**Bekannte Einschränkungen**
+
+- Keine.
 
 **Offene Prüfpunkte**
 

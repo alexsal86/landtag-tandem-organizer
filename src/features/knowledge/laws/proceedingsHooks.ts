@@ -31,7 +31,7 @@ import type {
 } from "./proceedings";
 
 const EVENT_COLUMNS =
-  "id,tenant_id,link_id,law_id,legislature,vorgangs_id,relation_type,event_type,revision,actor_id,snapshot,created_at";
+  "id,tenant_id,link_id,legal_act_id,legislature,vorgangs_id,relation_type,event_type,revision,actor_id,snapshot,created_at";
 
 export const lawProceedingPageKey = (
   userId: string | undefined,
@@ -174,8 +174,8 @@ export function useLawProceedingPage(
         .rpc("law_proceeding_list", {
           p_tenant: tenantId!,
           p_law: lawId!,
-          p_legislature: legislature,
-          p_relation_type: relationType,
+          p_legislature: legislature ?? undefined,
+          p_relation_type: relationType ?? undefined,
           p_limit: pageSize,
           p_offset: offset,
         })
@@ -217,7 +217,7 @@ export function useLawProceedingHistory(lawId: string | null | undefined) {
         .from("law_proceeding_events")
         .select(EVENT_COLUMNS)
         .eq("tenant_id", tenantId!)
-        .eq("law_id", lawId!)
+        .eq("legal_act_id", lawId!)
         .order("created_at", { ascending: false })
         .order("id", { ascending: false })
         .limit(MAX_LAW_PROCEEDING_HISTORY)

@@ -1001,7 +1001,7 @@ Wertet Beschlüsse über alle konfigurierten Antwortoptionen aus, nicht nur übe
 - Keine.
 
 ### `decisions.security-boundaries` — Mandantengrenzen, RLS, RPC- und Storage-Rechte prüfen
-Zieht die Sicherheitsgrenzen der Entscheidungen nach: can_access_decision und user_can_access_task_decision verlangen eine aktive Mitgliedschaft im Mandanten der Entscheidung, bevor Ersteller, Teilnahme, Aufgabeninhaber oder visible_to_all zählen. Damit enden Kommentar-, Themen-, Reaktions-, Verlaufs-, Nudge- und Anhangs-Policies an der Mandantengrenze, und ehemalige Mitglieder verlieren den Zugriff. task_decisions-INSERT verlangt created_by = auth.uid(), Teilnehmer-Policies verlangen die Zugehörigkeit der eingetragenen Person zum Büro. Die Storage-Lesepolicy für decision-attachments folgt der Entscheidungs-Sichtbarkeit statt „alle aktiven Büromitglieder“. get_my_work_decisions prüft p_user_id gegen auth.uid() (Service-Role ausgenommen), ist für anon gesperrt, und die Entscheidungstabellen sowie der Token-Trigger verlieren ihre anon-Rechte. Öffentlich bleibt nur der tokenbasierte Einladungslink; respond_to_decision_with_token ist service-role-only. Auch die lesenden Token- und Matrix-Pfade (Antwortseite, Matrix-Status, Matrix-Versand) verlangen can_access_decision, bevor Entscheidungsdaten herausgehen; der Matrix-Status liefert nur Summen und ist service-role-only.
+Zieht die Sicherheitsgrenzen der Entscheidungen nach: can_access_decision und user_can_access_task_decision verlangen eine aktive Mitgliedschaft im Mandanten der Entscheidung, bevor Ersteller, Teilnahme, Aufgabeninhaber oder visible_to_all zählen. Damit enden Kommentar-, Themen-, Reaktions-, Verlaufs-, Nudge- und Anhangs-Policies an der Mandantengrenze, und ehemalige Mitglieder verlieren den Zugriff. task_decisions-INSERT verlangt created_by = auth.uid(), Teilnehmer-Policies verlangen die Zugehörigkeit der eingetragenen Person zum Büro. Nach dem Verknüpfen eines Storage-Anhangs gelten auch für die hochladende Person die aktuellen Entscheidungsrechte. get_my_work_decisions prüft p_user_id gegen auth.uid() (Service-Role ausgenommen), ist für anon gesperrt, und die Entscheidungstabellen sowie der Token-Trigger verlieren ihre anon-Rechte. Öffentlich bleibt nur der tokenbasierte Einladungslink; respond_to_decision_with_token ist service-role-only. Auch die lesenden Token- und Matrix-Pfade (Antwortseite, Matrix-Status, Matrix-Versand) verlangen can_access_decision, bevor Entscheidungsdaten herausgehen; der Matrix-Status liefert nur Summen und ist service-role-only.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -1014,7 +1014,7 @@ Zieht die Sicherheitsgrenzen der Entscheidungen nach: can_access_decision und us
 - **Services:** —
 - **Hooks:** —
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `can_access_decision`, `user_can_access_task_decision`, `get_my_work_decisions`, `get_decision_token_status`, `decision_security_boundaries_selftest`, `decision_read_access_selftest`
+- **Datenbankfunktionen:** `can_access_decision`, `private.decision_storage_allowed`, `user_can_access_task_decision`, `get_my_work_decisions`, `get_decision_token_status`, `decision_security_boundaries_selftest`, `decision_read_access_selftest`
 - **Tabellen:** `task_decisions`, `task_decision_participants`, `task_decision_attachments`, `task_decision_comments`, `task_decision_topics`
 - **Abhängigkeiten:** `decisions.typed-references`
 - **Selbsttests:** `decision-lifecycle`
@@ -1027,6 +1027,7 @@ Zieht die Sicherheitsgrenzen der Entscheidungen nach: can_access_decision und us
 
 - supabase/migrations/20261202160000_decision_security_boundaries.sql
 - supabase/migrations/20261202280000_decision_read_access_guards.sql
+- supabase/migrations/20261204001100_office_request_context.sql
 - docs/decision-security-boundaries.md
 - docs/decision-token-security.md
 

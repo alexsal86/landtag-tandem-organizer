@@ -4,12 +4,16 @@
  * liefert nur Entscheidungen zu diesen Schlüsseln.
  */
 
-export const PERMISSION_ROLES = [
-  { value: "abgeordneter", label: "Abgeordneter" },
-  { value: "bueroleitung", label: "Büroleitung" },
-  { value: "mitarbeiter", label: "Mitarbeiter" },
-  { value: "praktikant", label: "Praktikant" },
-] as const;
+import { OFFICE_ROLES, FRAKTION_ROLES, type FraktionRole } from "../../../supabase/functions/_shared/tenant-roles";
+
+export const PERMISSION_ROLES = OFFICE_ROLES;
+
+export const FRAKTION_ACTION_KEYS: Array<{ key: string; label: string; roles: readonly FraktionRole[] }> = [
+  { key: "fraktion.workspace.read", label: "Fraktionsarbeitsbereich öffnen", roles: FRAKTION_ROLES.map(role => role.value) },
+  { key: "fraktion.members.read", label: "Fraktionsmitgliedschaften einsehen", roles: ["fraktionsgeschaeftsfuehrer", "fraktionsverwaltung"] },
+  { key: "fraktion.members.manage", label: "Bestehende Fraktionsmitgliedschaften verwalten", roles: ["fraktionsgeschaeftsfuehrer"] },
+  { key: "fraktion.law-note.write", label: "Fraktions-Fachvermerk an einer Norm pflegen", roles: ["parlamentarischer_berater"] },
+];
 
 export type PermissionRole = (typeof PERMISSION_ROLES)[number]["value"];
 
@@ -61,7 +65,7 @@ export const ACTION_MODULE: Record<string, string | undefined> = {
 };
 
 export const ROLE_LABELS: Record<string, string> = Object.fromEntries(
-  PERMISSION_ROLES.map((role) => [role.value, role.label]),
+  [...PERMISSION_ROLES, ...FRAKTION_ROLES].map((role) => [role.value, role.label]),
 );
 
 export function roleLabel(role: string | null | undefined): string {

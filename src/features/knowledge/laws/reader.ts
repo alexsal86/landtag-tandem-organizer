@@ -412,6 +412,41 @@ export function legalVersionKindLabel(value: string): string {
   }
 }
 
+/**
+ * Die Normarten stammen als englische Schlüssel aus dem Importvertrag. In der
+ * Oberfläche erscheinen ausschließlich deutsche Bezeichnungen.
+ */
+export function legalProvisionTypeLabel(value: string): string {
+  switch (value) {
+    case "part":
+      return "Teil";
+    case "chapter":
+      return "Kapitel";
+    case "section":
+      return "Abschnitt";
+    case "subsection":
+      return "Unterabschnitt";
+    case "title":
+      return "Titel";
+    case "article":
+      return "Artikel";
+    case "paragraph":
+      return "Paragraph";
+    case "sentence":
+      return "Satz";
+    case "heading":
+      return "Überschrift";
+    case "annex":
+      return "Anlage";
+    case "preamble":
+      return "Präambel";
+    case "other":
+      return "Sonstige Norm";
+    default:
+      return "Norm";
+  }
+}
+
 export function legalVersionStatusLabel(value: string): string {
   switch (value) {
     case "in_force":

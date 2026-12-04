@@ -7,7 +7,6 @@ import {
 import {
   ArrowLeft,
   ExternalLink,
-  Info,
   Link2,
   Plus,
 } from "lucide-react";
@@ -19,9 +18,12 @@ import type {
 } from "../types";
 import {
   LAW_DETAIL_TAB_PARAM,
+  LAW_PROCEEDING_LEGISLATURE_PARAM,
+  LAW_PROCEEDING_RELATION_PARAM,
   normalizeLawDetailTab,
+  readLawProceedingFilters,
 } from "../proceedings";
-import type { LawDetailTab } from "../proceedings";
+import type { LawDetailTab, LawProceedingFilters } from "../proceedings";
 import {
   LAW_CHRONOLOGY_FROM_PARAM,
   LAW_CHRONOLOGY_KIND_PARAM,
@@ -36,7 +38,10 @@ import { AskQuestionDialog } from "../../components/AskQuestionDialog";
 import { LawChronologyPanel } from "./LawChronologyPanel";
 import { LawKnowledgeAssignDialog } from "./LawKnowledgeAssignDialog";
 import { LawKnowledgeOverview } from "./LawKnowledgeOverview";
+import { LawProceedingsPanel } from "./LawProceedingsPanel";
+import { LawTopicsPanel } from "./LawTopicsPanel";
 import { LawTextReader } from "./LawTextReader";
+import { LawTextVersionControls } from "./LawTextVersionControls";
 import workspaceStyles from "../../components/KnowledgeWorkspace.module.css";
 import styles from "./LawDetail.module.css";
 
@@ -60,7 +65,11 @@ export function CentralLawDetail({
     ? normalizeLawDetailTab(tabParam)
     : "gesetzestext";
   const chronologyFilters = readLawChronologyFilters(params);
+  const proceedingFilters = readLawProceedingFilters(params);
   const { allowed: canWrite } = useActionPermission("knowledge.write");
+  const { allowed: canCreateTask } = useActionPermission("tasks.create");
+  const archived = Boolean(act.archived_at);
+  const canContribute = canWrite && !archived;
   const [asking, setAsking] = useState(false);
   const [assigning, setAssigning] = useState(false);
   const [actionNotice, setActionNotice] = useState("");
@@ -70,6 +79,25 @@ export function CentralLawDetail({
   const changeTab = (next: LawDetailTab) => {
     const nextParams = new URLSearchParams(params);
     nextParams.set(LAW_DETAIL_TAB_PARAM, next);
+    setParams(nextParams);
+  };
+
+  const changeProceedingFilters = (next: LawProceedingFilters) => {
+    const nextParams = new URLSearchParams(params);
+    nextParams.set(LAW_DETAIL_TAB_PARAM, "vorgaenge");
+    if (next.legislature === null) {
+      nextParams.delete(LAW_PROCEEDING_LEGISLATURE_PARAM);
+    } else {
+      nextParams.set(
+        LAW_PROCEEDING_LEGISLATURE_PARAM,
+        String(next.legislature),
+      );
+    }
+    if (next.relationType === null) {
+      nextParams.delete(LAW_PROCEEDING_RELATION_PARAM);
+    } else {
+      nextParams.set(LAW_PROCEEDING_RELATION_PARAM, next.relationType);
+    }
     setParams(nextParams);
   };
 
@@ -91,13 +119,13 @@ export function CentralLawDetail({
     <section className={styles.detail} aria-label="Zentrales Gesetz">
       <Link
         className={styles.back}
-        to="/wissen?ansicht=gesetze&gesetzansicht=central"
+        to="/wissen?ansicht=gesetze"
       >
         <ArrowLeft aria-hidden="true" className="h-4 w-4" />
         Zurück zu den zentralen Gesetzen
       </Link>
 
-      <header className={`${styles.header} ${styles.centralHeader}`}>
+      <header className={styles.header}>
         <div className={styles.titleBlock}>
           <div className={styles.titleLine}>
             <h1 id="law-detail-heading" className={styles.title}>
@@ -133,22 +161,28 @@ export function CentralLawDetail({
               Kein amtlicher Gesetzestext hinterlegt.
             </p>
           )}
+          {archived && (
+            <p className={styles.archivedNotice}>
+              Diese Vorschrift ist archiviert. Sie bleibt mit ihren Fassungen
+              und den bestehenden Wissensbezügen lesbar, neue Wissensfragen und
+              Zuordnungen sind jedoch nicht mehr möglich.
+            </p>
+          )}
+          {tab === "gesetzestext" && (
+            <LawTextVersionControls
+              legalActId={lawId}
+              params={params}
+              onParamsChange={setParams}
+              className={styles.headerVersionControls}
+            />
+          )}
         </div>
-        <aside
-          className={styles.centralOnlyAside}
-          aria-label="Hinweis zum zentralen Rechtsbestand"
-        >
-          <Info aria-hidden="true" className="h-4 w-4" />
-          <p className={styles.centralOnlyNotice}>
-            Diese Vorschrift stammt aus dem zentralen Rechtsbestand: automatisch
-            für alle Büros sichtbar und schreibgeschützt. Wissensfragen und
-            Zuordnungen werden direkt am zentralen Rechtsakt gespeichert.
-          </p>
-        </aside>
       </header>
 
+      <LawTopicsPanel lawId={lawId} canWrite={canContribute} />
+
       <div className={styles.centralActions}>
-        {canWrite && (
+        {canContribute && (
           <>
             <Button
               ref={askButton}
@@ -211,6 +245,19 @@ export function CentralLawDetail({
         <button
           type="button"
           role="tab"
+          id="law-tab-vorgaenge"
+          className={`${styles.tab} ${tab === "vorgaenge" ? styles.tabActive : ""}`}
+          aria-selected={tab === "vorgaenge"}
+          aria-controls={
+            tab === "vorgaenge" ? "law-panel-vorgaenge" : undefined
+          }
+          onClick={() => changeTab("vorgaenge")}
+        >
+          Parlamentarische Vorgänge
+        </button>
+        <button
+          type="button"
+          role="tab"
           id="law-tab-chronik"
           className={`${styles.tab} ${tab === "chronik" ? styles.tabActive : ""}`}
           aria-selected={tab === "chronik"}
@@ -238,11 +285,25 @@ export function CentralLawDetail({
             officialUrl={act.source_url}
             params={params}
             onParamsChange={setParams}
-            canWrite={canWrite}
+            canWrite={canContribute}
+            canCreateTask={canCreateTask}
             knowledgeEnabled
-            knowledgeScope="legal_act"
           />
         </div>
+      )}
+
+      {tab === "vorgaenge" && (
+        <LawProceedingsPanel
+          law={{
+            id: act.id,
+            title: act.title,
+            short_title: abbreviation,
+            archived_at: act.archived_at,
+          }}
+          canWrite={canContribute}
+          filters={proceedingFilters}
+          onFiltersChange={changeProceedingFilters}
+        />
       )}
 
       {tab === "chronik" && (
@@ -275,8 +336,6 @@ export function CentralLawDetail({
             id: act.id,
             title: act.title,
             short_title: abbreviation,
-            legal_act_id: act.id,
-            archived_at: null,
           }}
           legalActId={act.id}
           onClose={() => setAssigning(false)}

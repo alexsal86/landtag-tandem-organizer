@@ -9,7 +9,7 @@ import { projectHistoricalDistricts } from '@/features/election-history/mapProje
 import { DistrictElectionHistory } from '@/features/election-history/DistrictElectionHistory';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/useAuth';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -79,13 +79,16 @@ export const ElectionDistrictsView = ({ sidebarHeader }: { sidebarHeader?: React
   // The first render takes the whole map view from the URL; later edits write back.
   const [initialUrlState] = useState(() => decodeMapViewState(searchParams));
   const urlParties = useRef(initialUrlState.parties);
-  const previousDistrictParam = useRef<string | null>(searchParams.get('wk'));
+  const previousDistrictParam = useRef<string | null | undefined>(undefined);
+  const currentSearchParams = useRef(searchParams);
+  useLayoutEffect(() => { currentSearchParams.current = searchParams; }, [searchParams]);
   const embed = searchParams.get('embed') === '1' || searchParams.get('embed') === 'true';
   const updateUrl = useCallback((mutate: (state: MapViewState) => MapViewState, replace = true) => {
-    setSearchParams(previous => {
-      const next = encodeMapViewState(previous, mutate(decodeMapViewState(previous)));
-      return next.toString() === previous.toString() ? previous : next;
-    }, { replace });
+    const previous = currentSearchParams.current;
+    const next = encodeMapViewState(previous, mutate(decodeMapViewState(previous)));
+    if (next.toString() === previous.toString()) return;
+    currentSearchParams.current = next;
+    setSearchParams(next, { replace });
   }, [setSearchParams]);
   const [viewMode, setViewMode] = useState<'karte' | 'kartogramm'>(initialUrlState.mode);
   const periodIndex = useElectionPeriods();
@@ -240,22 +243,20 @@ export const ElectionDistrictsView = ({ sidebarHeader }: { sidebarHeader?: React
   }, [periodParam, historyPeriodId]);
 
   useEffect(() => {
-    const changed = previousDistrictParam.current !== districtParam;
-    previousDistrictParam.current = districtParam;
+    if (previousDistrictParam.current === districtParam) return;
     if (!districtParam) {
-      if (changed && selectedDistrictRecord) {
-        setSelectedDistrict(null);
-        setFocusedDistrict(undefined);
-      }
+      previousDistrictParam.current = null;
+      setSelectedDistrict(null);
+      setFocusedDistrict(undefined);
       return;
     }
-    if (selectedDistrictRecord?.id === districtParam || districts.length === 0) return;
     const district = districts.find(d => d.id === districtParam || String(d.district_number) === districtParam);
     if (!district) return;
+    previousDistrictParam.current = districtParam;
     setSelectedDistrict(district);
     setSelectedHistoricalDistrict(district.id);
     setFocusedDistrict({ ...district });
-  }, [districtParam, districts, selectedDistrictRecord]);
+  }, [districtParam, districts]);
 
   const handleViewportChange = useCallback((viewport: MapViewport) => {
     updateUrl(state => ({ ...state, viewport }));
@@ -411,10 +412,10 @@ export const ElectionDistrictsView = ({ sidebarHeader }: { sidebarHeader?: React
   }
 
   return (
-    <div className="h-full min-h-0 flex flex-col overflow-hidden print:h-auto print:overflow-visible">
-      <div className="flex-1 flex flex-col md:flex-row min-h-0 print:block">
+    <div className="h-full min-h-0 flex flex-col overflow-y-auto md:overflow-hidden print:h-auto print:overflow-visible">
+      <div className="shrink-0 flex flex-col md:flex-1 md:flex-row min-h-0 print:block">
         {/* Map */}
-        <div className="flex-1 min-w-0 min-h-0 flex flex-col">
+        <div className="shrink-0 min-w-0 min-h-0 flex flex-col md:flex-1">
           {!embed && (
           <nav aria-label="Kartennavigation" className="relative z-[1100] flex shrink-0 flex-wrap items-center gap-x-6 gap-y-1 border-b bg-background px-3 py-1 print:hidden">
           <div className="min-w-0">
@@ -573,7 +574,7 @@ export const ElectionDistrictsView = ({ sidebarHeader }: { sidebarHeader?: React
 
         {/* Sidebar */}
         {!embed && (
-        <div ref={sidebarRef} id="district-sidebar" className="w-full md:w-96 md:shrink-0 min-h-0 border-t md:border-t-0 md:border-l bg-muted/30 overflow-y-auto overscroll-contain md:h-full p-4 space-y-4 print:hidden">
+        <div ref={sidebarRef} id="district-sidebar" className="w-full shrink-0 md:w-96 min-h-0 border-t md:border-t-0 md:border-l bg-muted/30 md:overflow-y-auto md:overscroll-contain md:h-full p-4 space-y-4 print:hidden">
           {sidebarHeader}
           <Card>
             <CardHeader>

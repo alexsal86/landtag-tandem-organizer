@@ -56,10 +56,15 @@ function loadModule(file, requireFor = () => ({})) {
 }
 
 const seed = loadModule('supabase/functions/_shared/tenant-seed.ts');
+const tenantRoles = loadModule('supabase/functions/_shared/tenant-roles.ts');
 
 /** Fake-Client, der Schreibzugriffe aufzeichnet und Spalten validiert. */
 function createFakeClient(options = {}) {
   const inserts = [];
+  const factionCalls = [];
+  const keyedCalls = [];
+  const receipts = new Map();
+  let authUserCreations = 0;
   const updates = [];
   const selects = [];
   const columnProblems = [];
@@ -103,15 +108,24 @@ function createFakeClient(options = {}) {
         return chain;
       },
       eq() { return chain; },
-      in() { return chain; },
+      in(column, values) {
+        if (table === 'tenants' && column === 'id') {
+          chain.tenantRows = values.map(id => ({ id, tenant_type: options.tenantTypes?.[id] ?? 'buero' }));
+        }
+        return chain;
+      },
       order() { return chain; },
       range() { return chain; },
       limit() { return chain; },
-      maybeSingle: async () => ({ data: options.platformRole ?? null, error: null }),
-      single: async () => ({ data: { id: options.newTenantId ?? NEW_TENANT }, error: null }),
+      maybeSingle: async () => ({ data: table === 'tenants' ? {
+        tenant_type: options.tenantType ?? 'buero', is_active: true,
+      } : null, error: null }),
+      single: async () => options.tenantError
+        ? { data: null, error: options.tenantError }
+        : { data: { id: options.newTenantId ?? NEW_TENANT }, error: null },
       then(resolve) {
         const sourceRows = options.sourceRows?.[table];
-        return Promise.resolve({ data: sourceRows ?? null, error: null }).then(resolve);
+        return Promise.resolve({ data: chain.tenantRows ?? sourceRows ?? null, error: null }).then(resolve);
       },
     };
     return chain;
@@ -119,21 +133,49 @@ function createFakeClient(options = {}) {
 
   const client = {
     from: builder,
+    rpc: async (name, args) => {
+      if (name === 'provision_tenant_request') {
+        keyedCalls.push(args);
+        const receipt = receipts.get(args.p_request_id);
+        if (receipt) return { data: { ...receipt, replayed: true }, error: null };
+        if (!args.p_batches) return { data: null, error: null };
+        if (options.tenantError) return { data: null, error: options.tenantError };
+        const seedCounts = {};
+        for (const batch of args.p_batches) {
+          validate(batch.table, batch.rows, { insert: true });
+          seedCounts[batch.table] = (seedCounts[batch.table] ?? 0) + batch.rows.length;
+        }
+        const saved = { tenant_id: args.p_request_id, seed_counts: seedCounts, replayed: false };
+        receipts.set(args.p_request_id, saved);
+        return { data: saved, error: null };
+      }
+      if (name === 'provision_fraktion_tenant') {
+        factionCalls.push(args);
+        return options.tenantError
+          ? { data: null, error: options.tenantError }
+          : { data: options.newTenantId ?? NEW_TENANT, error: null };
+      }
+      assert.equal(name, 'is_superadmin');
+      return { data: options.isSuperadmin ?? false, error: null };
+    },
     auth: {
       getUser: async () => ({
-        data: { user: { id: ADMIN_ID, email: 'admin@example.org' } },
+        data: { user: { id: ADMIN_ID, email: 'admin@example.org', app_metadata: { platform_roles: options.claimRoles } } },
         error: null,
       }),
       admin: {
-        createUser: async () =>
-          options.createUserError
+        createUser: async () => {
+          authUserCreations++;
+          return options.createUserError
             ? { data: { user: null }, error: { message: options.createUserError } }
-            : { data: { user: { id: 'new-user' } }, error: null },
+            : { data: { user: { id: 'new-user' } }, error: null };
+        },
       },
     },
   };
 
-  return { client, inserts, updates, selects, columnProblems };
+  return { client, inserts, updates, selects, columnProblems, factionCalls, keyedCalls,
+    authUserCreations: () => authUserCreations };
 }
 
 function loadHandler(client) {
@@ -146,8 +188,10 @@ function loadHandler(client) {
 
   loadModule('supabase/functions/manage-tenant-user/index.ts', (specifier) => {
     if (specifier.includes('tenant-seed')) return seed;
+    if (specifier.includes('tenant-roles')) return tenantRoles;
     if (specifier.includes('tenant-access')) return tenantAccess;
     if (specifier.includes('security')) return security;
+    if (specifier.includes('matrixRevocation')) return {};
     if (specifier.includes('http/server')) return platform;
     if (specifier.includes('supabase-js')) return { createClient: () => client };
     throw new Error(`Unerwarteter Import: ${specifier}`);
@@ -172,7 +216,7 @@ const rowsOf = (inserts, table) => inserts.filter((entry) => entry.table === tab
 async function run() {
   // ── Standard-Setup ─────────────────────────────────────────────────────────
   {
-    const fake = createFakeClient({ platformRole: { role: 'platform_admin' } });
+    const fake = createFakeClient({ isSuperadmin: true });
     const handler = loadHandler(fake.client);
     const { status, body } = await json(
       await call(handler, {
@@ -189,8 +233,12 @@ async function run() {
     assert.equal(status, 200);
     assert.equal(body.success, true);
     assert.equal(body.tenantId, NEW_TENANT);
+    assert.equal(body.tenantType, 'buero');
+    assert.equal(rowsOf(fake.inserts, 'tenants')[0].rows[0].tenant_type, 'buero');
     assert.equal(body.report.case_file_types, 8, 'acht Standard-Falltypen');
-    assert.equal(body.report.notification_types, 26, '26 Notification-Typen');
+    const notificationTypes = rowsOf(fake.inserts, 'notification_types')[0].rows;
+    assert.equal(body.report.notification_types, notificationTypes.length);
+    assert.ok(notificationTypes.some((row) => row.name === 'task_decision_request'));
     assert.equal(body.report.letter_occasions, 7, 'sieben Briefanlässe');
     assert.deepEqual(fake.columnProblems, [], fake.columnProblems.join(' | '));
 
@@ -249,7 +297,7 @@ async function run() {
   // ── Admin-Benutzer scheitert ───────────────────────────────────────────────
   {
     const fake = createFakeClient({
-      platformRole: { role: 'platform_admin' },
+      isSuperadmin: true,
       createUserError: 'User already registered',
     });
     const handler = loadHandler(fake.client);
@@ -288,7 +336,7 @@ async function run() {
       is_active: true,
     };
     const fake = createFakeClient({
-      platformRole: { role: 'platform_admin' },
+      isSuperadmin: true,
       sourceRows: {
         sender_information: [sourceSender],
         app_settings: [
@@ -352,7 +400,7 @@ async function run() {
   // ── Nachträgliches Klonen (cloneTenantData) ─────────────────────────────────
   {
     const fake = createFakeClient({
-      platformRole: { role: 'platform_admin' },
+      isSuperadmin: true,
       sourceRows: {
         sender_information: [
           { id: 's', tenant_id: SOURCE_TENANT, created_by: 'x', name: 'Quelle', organization: 'Y' },
@@ -383,7 +431,7 @@ async function run() {
 
   // ── Leeres Setup ───────────────────────────────────────────────────────────
   {
-    const fake = createFakeClient({ platformRole: { role: 'platform_admin' } });
+    const fake = createFakeClient({ isSuperadmin: true });
     const handler = loadHandler(fake.client);
     const { status, body } = await json(
       await call(handler, {
@@ -401,7 +449,7 @@ async function run() {
 
   // ── Kein Superadmin ────────────────────────────────────────────────────────
   {
-    const fake = createFakeClient({ platformRole: null });
+    const fake = createFakeClient({ isSuperadmin: false });
     const handler = loadHandler(fake.client);
     const { status, body } = await json(
       await call(handler, {
@@ -416,15 +464,113 @@ async function run() {
     assert.deepEqual(fake.inserts, [], 'keine Schreibzugriffe ohne Plattformrolle');
   }
 
+  {
+    const fake = createFakeClient({ isSuperadmin: true });
+    const { status, body } = await json(await call(loadHandler(fake.client), {
+      action: 'provisionTenant', name: 'Fraktion', tenantType: 'fraktion',
+    }));
+    assert.equal(status, 200);
+    assert.equal(body.tenantType, 'fraktion');
+    assert.equal(fake.factionCalls.length, 1);
+    assert.equal(fake.factionCalls[0].p_name, 'Fraktion');
+    assert.equal(fake.factionCalls[0].p_app_settings.length, 5);
+    assert.equal(rowsOf(fake.inserts, 'tenants').length, 0);
+    assert.equal(rowsOf(fake.inserts, 'app_settings').length, 0);
+    assert.equal(body.report.app_settings, 5);
+    for (const table of ['user_tenant_memberships', 'user_roles', 'sender_information', 'case_file_types', 'fraktion_buero_links']) {
+      assert.equal(rowsOf(fake.inserts, table).length, 0, table);
+    }
+    assert.deepEqual(fake.columnProblems, []);
+  }
+
+  for (const [options, input, expectedStatus] of [
+    [{ isSuperadmin: true }, { tenantType: 'faction' }, 400],
+    [{ claimRoles: ['platform_admin'] }, { tenantType: 'fraktion' }, 403],
+    [{ isSuperadmin: true }, { tenantType: 'fraktion', adminUser: { email: 'admin@example.org', displayName: 'Admin' } }, 400],
+    [{ isSuperadmin: true }, { tenantType: 'fraktion', seedMode: 'standard' }, 400],
+    [{ isSuperadmin: true }, { tenantType: 'fraktion', seedMode: 'clone', cloneFromTenantId: SOURCE_TENANT }, 400],
+    [{ isSuperadmin: true, tenantTypes: { [SOURCE_TENANT]: 'fraktion' } }, { seedMode: 'clone', cloneFromTenantId: SOURCE_TENANT }, 400],
+  ]) {
+    const fake = createFakeClient(options);
+    const { status } = await json(await call(loadHandler(fake.client), {
+      action: 'provisionTenant', name: 'Testmandant', ...input,
+    }));
+    assert.equal(status, expectedStatus);
+    assert.deepEqual(fake.inserts, []);
+  }
+
+  {
+    const fake = createFakeClient({ isSuperadmin: true, tenantError: { code: '23505' } });
+    const { status } = await json(await call(loadHandler(fake.client), {
+      action: 'provisionTenant', name: 'Zweite Fraktion', tenantType: 'fraktion',
+    }));
+    assert.equal(status, 409);
+    assert.deepEqual(fake.inserts, []);
+    assert.equal(fake.factionCalls.length, 1);
+  }
+
+  {
+    const fake = createFakeClient({ isSuperadmin: true, tenantError: { code: '23502', message: 'settings failure' } });
+    const { status, body } = await json(await call(loadHandler(fake.client), {
+      action: 'provisionTenant', name: 'Fraktion', tenantType: 'fraktion',
+    }));
+    assert.equal(status, 500);
+    assert.equal(body.success, false);
+    assert.deepEqual(fake.inserts, []);
+    assert.equal(fake.factionCalls.length, 1);
+  }
+
+  {
+    const fake = createFakeClient({ isSuperadmin: true });
+    const { status, body } = await json(await call(loadHandler(fake.client), {
+      action: 'createUser', email: 'buero@example.org', displayName: 'Büro', tenantId: NEW_TENANT, role: 'mitarbeiter',
+    }));
+    assert.equal(status, 200);
+    assert.equal(body.success, true);
+    assert.equal(rowsOf(fake.inserts, 'user_tenant_memberships').length, 1);
+  }
+
+  for (const action of ['assignTenant', 'updateRole', 'createUser']) {
+    const fake = createFakeClient({ isSuperadmin: true, tenantType: 'fraktion' });
+    const { status } = await json(await call(loadHandler(fake.client), {
+      action, userId: SOURCE_TENANT, tenantId: NEW_TENANT, role: 'abgeordneter',
+    }));
+    assert.equal(status, 403, action);
+    assert.deepEqual(fake.inserts, [], action);
+    assert.deepEqual(fake.updates, [], action);
+  }
+
+  {
+    const fake = createFakeClient({ isSuperadmin: true });
+    const handler = loadHandler(fake.client);
+    const input = {
+      action: 'provisionTenant', name: 'Wiederaufnehmbares Büro', requestId: NEW_TENANT,
+      adminUser: { email: 'admin@example.org', displayName: 'Büroleitung' },
+    };
+    const first = await json(await call(handler, input));
+    const replay = await json(await call(handler, input));
+    assert.equal(first.status, 200);
+    assert.equal(replay.status, 200);
+    assert.equal(replay.body.tenantId, first.body.tenantId);
+    assert.equal(first.body.report.app_settings, 5);
+    assert.equal(replay.body.report.app_settings, 5);
+    assert.ok(first.body.adminPassword);
+    assert.equal(replay.body.adminPassword, undefined);
+    assert.equal(fake.authUserCreations(), 1);
+    assert.equal(fake.keyedCalls.filter(args => args.p_batches).length, 1);
+    assert.equal(rowsOf(fake.inserts, 'tenants').length, 0);
+    assert.deepEqual(fake.columnProblems, []);
+  }
+
   // ── Der Spaltenprüfer selbst greift ────────────────────────────────────────
   {
-    const fake = createFakeClient({ platformRole: { role: 'platform_admin' } });
+    const fake = createFakeClient({ isSuperadmin: true });
     fake.client.from('sender_information').insert([{ tenant_id: NEW_TENANT, department: 'Alt' }]);
     assert.ok(
       fake.columnProblems.includes('sender_information: unbekanntes Feld department'),
       'erfundene Spalten werden erkannt',
     );
-    const missing = createFakeClient({ platformRole: { role: 'platform_admin' } });
+    const missing = createFakeClient({ isSuperadmin: true });
     missing.client.from('meeting_templates').insert([{ name: 'Ohne Eigentümer' }]);
     assert.ok(
       missing.columnProblems.some((entry) => entry.includes('Pflichtfeld user_id fehlt')),

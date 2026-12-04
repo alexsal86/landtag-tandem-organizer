@@ -203,7 +203,7 @@ export function MatrixClientProvider({ children }: MatrixClientProviderProps): R
           setCredentials({
             userId: profile.matrix_user_id,
             accessToken: credential?.access_token ?? '',
-            homeserverUrl: credential.homeserver_url || profile.matrix_homeserver_url || 'https://matrix.org',
+            homeserverUrl: credential?.homeserver_url || profile.matrix_homeserver_url || 'https://matrix.org',
             deviceId: storedDeviceId,
           });
           return;

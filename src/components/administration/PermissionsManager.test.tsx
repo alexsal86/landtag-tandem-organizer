@@ -50,11 +50,11 @@ describe("permission persistence", () => {
     render(<PermissionsManager />);
     await loaded();
     const control = kind === "module" ? screen.getAllByRole("switch")[0]
-      : kind === "action" ? screen.getAllByRole("button", { name: "mitarbeiter" })[0]
+      : kind === "action" ? screen.getAllByRole("button", { name: "Mitarbeiter" })[0]
       : screen.getAllByRole("switch", { name: "Lesen", exact: true })[0];
     fireEvent.click(control);
     await waitFor(() => expect(mock.notify).toHaveBeenCalled());
-    expect(control).toHaveAttribute(kind === "action" ? "aria-pressed" : "aria-checked", "true");
+    expect(control).toHaveAttribute(kind === "action" ? "aria-pressed" : "aria-checked", kind === "action" ? "false" : "true");
     expect(mock.write).toHaveBeenCalledOnce();
   });
 

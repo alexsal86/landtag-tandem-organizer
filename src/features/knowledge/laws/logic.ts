@@ -1,8 +1,4 @@
-import type {
-  LawArchiveFilter,
-  LawCatalogScope,
-  LegalActCandidate,
-} from "./types";
+import type { LawCatalogPage } from "./types";
 
 export type LawProvisionMode = "all" | "none" | "exact";
 export type LawKnowledgeStatus =
@@ -16,34 +12,16 @@ export const DEFAULT_LAW_PAGE_SIZE = 20;
 export const MAX_LAW_PAGE_SIZE = 50;
 export const MAX_LAW_SEARCH_LENGTH = 100;
 export const MAX_QUESTION_LAW_LINKS = 100;
-export const MAX_LAW_TITLE_LENGTH = 300;
-export const MAX_LAW_SHORT_TITLE_LENGTH = 120;
-export const MAX_LAW_DESCRIPTION_LENGTH = 2000;
-export const MAX_LAW_URL_LENGTH = 2048;
 export const MAX_LAW_LINK_PROVISION_LENGTH = 200;
 export const MAX_LAW_ASSIGNMENTS = 50;
 
-/**
- * Die Auswahl im Gesetzesdialog. `land` ist bewusst die
- * Baden-Württembergische Ebene; `kommune` bleibt nur für bestehende Einträge
- * wählbar, weil die Datenbank diesen Bestandswert weiterhin zulässt.
- */
-export const LAW_JURISDICTIONS = [
-  { value: "land", label: "Baden-Württemberg" },
-  { value: "bund", label: "Bund" },
-  { value: "eu", label: "Europäische Union" },
-  { value: "sonstige", label: "Sonstige" },
-] as const;
-
-export type LawJurisdiction = (typeof LAW_JURISDICTIONS)[number]["value"];
-
-const ALLOWED_JURISDICTIONS = new Set([
-  "bund",
-  "land",
-  "kommune",
-  "eu",
-  "sonstige",
-]);
+const JURISDICTION_LABELS: Record<string, string> = {
+  land: "Baden-Württemberg",
+  bund: "Bund",
+  kommune: "Kommunal",
+  eu: "Europäische Union",
+  sonstige: "Sonstige",
+};
 
 const HTTP_URL = /^https?:\/\/\S+$/i;
 const CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -56,11 +34,7 @@ export function hasControlCharacters(value: string): boolean {
 }
 
 export function lawJurisdictionLabel(value: string): string {
-  if (value === "kommune") return "Kommunal";
-  return (
-    LAW_JURISDICTIONS.find((jurisdiction) => jurisdiction.value === value)
-      ?.label ?? value
-  );
+  return JURISDICTION_LABELS[value] ?? value;
 }
 
 export const LAW_KNOWLEDGE_STATUS_LABELS: Record<
@@ -103,29 +77,6 @@ export function lawProvisionLabel(value?: string | null): string {
   return provision || "Allgemeiner Gesetzesbezug ohne Paragraph";
 }
 
-export interface LawDraft {
-  title: string;
-  shortTitle: string;
-  jurisdiction: string;
-  officialUrl: string;
-  description: string;
-  legalActId?: string | null;
-}
-
-export type LawDraftErrors = Partial<Record<keyof LawDraft, string>>;
-
-export interface LawDraftPayload {
-  p_title: string;
-  p_short_title: string;
-  p_jurisdiction: string;
-  p_official_url?: string;
-  p_description: string;
-}
-
-export interface LawLinkedDraftPayload extends LawDraftPayload {
-  p_legal_act: string | null;
-}
-
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -133,100 +84,6 @@ const UUID_PATTERN =
 export function normalizeLegalActId(value?: string | null): string | null {
   const normalized = (value ?? "").trim();
   return normalized || null;
-}
-
-/** Liefert einen Suchbegriff für Vorschläge, ohne damit automatisch zu verknüpfen. */
-export function legalActSuggestionQuery(
-  title: string,
-  shortTitle: string,
-): string {
-  const normalizedTitle = title.trim();
-  if (normalizedTitle.length >= 3) return normalizedTitle;
-  return shortTitle.trim();
-}
-
-/** Die Schaltfläche bleibt gesperrt, wenn eine andere Akte dieselbe Vorschrift nutzt. */
-export function isLegalActLinkedToOtherLaw(
-  candidate: LegalActCandidate,
-  currentLawId?: string | null,
-): boolean {
-  return Boolean(
-    candidate.linked_law_id && candidate.linked_law_id !== currentLawId,
-  );
-}
-
-/** Kurze, nachvollziehbare Begründung für einen Treffer im Auswahldialog. */
-export function legalActMatchLabel(
-  candidate: LegalActCandidate,
-  query: string,
-): string {
-  const normalized = query.trim().toLocaleLowerCase("de-DE");
-  if (!normalized) return "Durchsuche den öffentlichen Bestand";
-  if (candidate.short_title.toLocaleLowerCase("de-DE") === normalized) {
-    return "Kurzbezeichnung stimmt überein";
-  }
-  if (
-    (candidate.official_abbreviation ?? "").toLocaleLowerCase("de-DE") ===
-    normalized
-  ) {
-    return "Amtliche Abkürzung stimmt überein";
-  }
-  if (candidate.title.toLocaleLowerCase("de-DE").includes(normalized)) {
-    return "Titel enthält den Suchbegriff";
-  }
-  return "Treffer im Rechtsgebiet";
-}
-
-/**
- * Prüft die Dialogeingaben vor dem RPC. Die Meldungen erklären das Feld und
- * bleiben damit auch dann verständlich, wenn der Server eine Eingabe ablehnt.
- */
-export function validateLawDraft(draft: LawDraft): LawDraftErrors {
-  const errors: LawDraftErrors = {};
-  const title = draft.title.trim();
-  const shortTitle = draft.shortTitle.trim();
-  const jurisdiction = draft.jurisdiction.trim();
-  const officialUrl = draft.officialUrl.trim();
-  const description = draft.description.trim();
-
-  if (!title) {
-    errors.title = "Bitte einen vollständigen Gesetzestitel eingeben.";
-  } else if (Array.from(title).length > MAX_LAW_TITLE_LENGTH) {
-    errors.title = `Der Titel darf höchstens ${MAX_LAW_TITLE_LENGTH} Zeichen lang sein.`;
-  } else if (hasControlCharacters(title)) {
-    errors.title = "Der Titel enthält ungültige Steuerzeichen.";
-  }
-
-  if (!shortTitle) {
-    errors.shortTitle = "Bitte eine Abkürzung eingeben.";
-  } else if (Array.from(shortTitle).length > MAX_LAW_SHORT_TITLE_LENGTH) {
-    errors.shortTitle = `Die Abkürzung darf höchstens ${MAX_LAW_SHORT_TITLE_LENGTH} Zeichen lang sein.`;
-  } else if (hasControlCharacters(shortTitle)) {
-    errors.shortTitle = "Die Abkürzung enthält ungültige Steuerzeichen.";
-  }
-
-  if (!ALLOWED_JURISDICTIONS.has(jurisdiction)) {
-    errors.jurisdiction = "Bitte einen gültigen Geltungsbereich auswählen.";
-  }
-
-  if (officialUrl) {
-    if (officialUrl.length > MAX_LAW_URL_LENGTH) {
-      errors.officialUrl = `Der Link darf höchstens ${MAX_LAW_URL_LENGTH} Zeichen lang sein.`;
-    } else if (!HTTP_URL.test(officialUrl) || hasControlCharacters(officialUrl)) {
-      errors.officialUrl =
-        "Der Link muss mit http:// oder https:// beginnen und darf keine Leerzeichen enthalten.";
-    }
-  }
-
-  if (Array.from(description).length > MAX_LAW_DESCRIPTION_LENGTH) {
-    errors.description = `Die Beschreibung darf höchstens ${MAX_LAW_DESCRIPTION_LENGTH} Zeichen lang sein.`;
-  }
-
-  if (!isLegalActId(draft.legalActId)) {
-    errors.legalActId = "Bitte eine gültige öffentliche Rechtsvorschrift auswählen.";
-  }
-
-  return errors;
 }
 
 export interface KnowledgeLawLinkDraft {
@@ -323,7 +180,7 @@ export function knowledgeLawLinkPayload(
   return payload;
 }
 
-/** Direkter Einstieg in die Detailansicht einer Gesetzesakte. */
+/** Direkter Einstieg in die Detailansicht eines zentralen Rechtsakts. */
 export function lawDetailPath(lawId: string): string {
   return `/wissen/gesetze/${encodeURIComponent(lawId)}`;
 }
@@ -396,35 +253,6 @@ export function knowledgeLawLinkLabel(link: {
   return "Allgemeiner Gesetzesbezug ohne Paragraph";
 }
 
-/** Trimmt die Dialogwerte genau so, wie sie anschließend an die RPC gehen. */
-export function lawDraftPayload(draft: LawDraft): LawDraftPayload {
-  const payload: LawDraftPayload = {
-    p_title: draft.title.trim(),
-    p_short_title: draft.shortTitle.trim(),
-    p_jurisdiction: draft.jurisdiction.trim(),
-    p_description: draft.description.trim(),
-  };
-  const officialUrl = draft.officialUrl.trim();
-  if (officialUrl) payload.p_official_url = officialUrl;
-  return payload;
-}
-
-/** Payload für Anlage/Änderung mit expliziter zentraler Zuordnung. */
-export function lawLinkedDraftPayload(
-  draft: LawDraft,
-): LawLinkedDraftPayload {
-  return {
-    ...lawDraftPayload(draft),
-    p_legal_act: normalizeLegalActId(draft.legalActId),
-  };
-}
-
-/** Eine ungültige, nicht aus der Suche stammende ID wird vor dem RPC abgewiesen. */
-export function isLegalActId(value?: string | null): boolean {
-  const normalized = normalizeLegalActId(value);
-  return normalized === null || UUID_PATTERN.test(normalized);
-}
-
 /**
  * Normalisiert Sucheingaben, bevor sie als ILIKE-Muster an den Server gehen.
  * Kommas und Klammern würden die PostgREST-/Filter-Syntax zerlegen; Steuerzeichen
@@ -448,21 +276,6 @@ export function clampLawPageSize(value?: number): number {
   return Math.min(MAX_LAW_PAGE_SIZE, Math.max(1, Math.trunc(value!)));
 }
 
-export function normalizeLawArchiveFilter(
-  value?: string | null,
-): LawArchiveFilter {
-  return value === "archived" || value === "all" ? value : "active";
-}
-
-/** Katalogbereich: alle Treffer, nur Angepinntes, zentrale oder lokale Gesetze. */
-export function normalizeLawCatalogScope(
-  value?: string | null,
-): LawCatalogScope {
-  return value === "pinned" || value === "central" || value === "tenant"
-    ? value
-    : "all";
-}
-
 /** Nächster Offset oder null, wenn die letzte Seite das Ende erreicht hat. */
 export function nextLawOffset(
   offset: number,
@@ -475,3 +288,9 @@ export function nextLawOffset(
   if (safeReceived === 0 || safeOffset + safeReceived >= safeTotal) return null;
   return safeOffset + safeReceived;
 }
+
+export function isHttpUrl(value: string): boolean {
+  return HTTP_URL.test(value);
+}
+
+export type { LawCatalogPage };

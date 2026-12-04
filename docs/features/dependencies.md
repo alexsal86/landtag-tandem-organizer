@@ -289,8 +289,13 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `knowledge.legal-admin` | `knowledge.law-text-reader` |
 | `knowledge.law-text-reader` | `knowledge.legal-corpus` |
 | `knowledge.law-text-reader` | `knowledge.laws-catalog` |
-| `knowledge.law-legal-act-link` | `knowledge.laws-catalog` |
-| `knowledge.law-legal-act-link` | `knowledge.legal-corpus` |
+| `knowledge.law-text-reader` | `tasks.create` |
+| `knowledge.law-fulltext-search` | `knowledge.law-text-reader` |
+| `knowledge.law-fulltext-search` | `knowledge.laws-catalog` |
+| `knowledge.laws-catalog` | `knowledge.legal-corpus` |
+| `knowledge.law-topics` | `knowledge.laws-catalog` |
+| `knowledge.law-topics` | `parlis.ministry-topics` |
+| `knowledge.legal-usage` | `knowledge.legal-admin` |
 
 ## Bereichsübergänge
 
@@ -458,10 +463,15 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 ### wissen → aufgaben
 
 - knowledge.review → tasks.create
+- knowledge.law-text-reader → tasks.create
 
 ### wissen → organisation
 
 - knowledge.tags → topics.manage
+
+### wissen → vorgaenge
+
+- knowledge.law-topics → parlis.ministry-topics
 
 ## Gemeinsam genutzte Tabellen
 
@@ -495,11 +505,13 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `meeting_agenda_items` | organisation, termine, verwaltung |
 | `notification_deliveries` | entscheidungen, schnittstellen, verwaltung |
 | `notification_types` | arbeitsbereich, entscheidungen, vorgaenge |
+| `parlis_ministry_topics` | organisation, vorgaenge, wissen |
 | `push_subscriptions` | arbeitsbereich, schnittstellen, verwaltung |
 | `regions` | kontakte, mitarbeit, organisation |
 | `routine_package_runs` | aufgaben, automation, mitarbeit |
 | `routine_package_steps` | aufgaben, automation, mitarbeit |
 | `task_decision_participants` | aufgaben, entscheidungen, verwaltung |
+| `tenants` | organisation, verwaltung, wissen |
 | `topic_module_settings` | organisation, vorgaenge, wissen |
 | `appointment_categories` | termine, verwaltung |
 | `appointment_contacts` | arbeitsbereich, termine |
@@ -529,8 +541,8 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `gdpr_requests` | kontakte, verwaltung |
 | `knowledge_question_topics` | organisation, wissen |
 | `law_proceedings` | vorgaenge, wissen |
-| `laws` | vorgaenge, wissen |
 | `leave_requests` | entscheidungen, mitarbeit |
+| `legal_acts` | vorgaenge, wissen |
 | `letter_collaborators` | dokumente, verwaltung |
 | `map_layers` | kontakte, wahl |
 | `meeting_participants` | organisation, verwaltung |
@@ -539,8 +551,8 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `mobile_push_tokens` | arbeitsbereich, schnittstellen |
 | `news_articles` | kommunikation, verwaltung |
 | `notification_delivery_health` | entscheidungen, verwaltung |
+| `parlis_ministry_assignments` | vorgaenge, wissen |
 | `parlis_ministry_lines` | organisation, vorgaenge |
-| `parlis_ministry_topics` | organisation, vorgaenge |
 | `parlis_proceedings` | vorgaenge, wissen |
 | `party_associations` | kontakte, wahl |
 | `poll_participants` | termine, veranstaltungen |
@@ -559,7 +571,6 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `task_snoozes` | arbeitsbereich, aufgaben |
 | `task_statuses` | aufgaben, verwaltung |
 | `team_announcements` | kommunikation, verwaltung |
-| `tenants` | organisation, verwaltung |
 | `time_entries` | mitarbeit, verwaltung |
 | `topic_backlog` | kommunikation, verwaltung |
 | `user_notification_privacy` | arbeitsbereich, verwaltung |

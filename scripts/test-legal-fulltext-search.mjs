@@ -1,0 +1,231 @@
+// PGlite-Prüfung für die veröffentlichte Lesesicht und die serverseitige
+// Volltextsuche über die heute geltende Fassung je Rechtsakt.
+//
+// Der gemeinsame Harness spielt den vollständigen Rechtsdatenausschnitt ein;
+// anschließend werden genau die beiden neuen Migrationen unverändert
+// angewendet. Geprüft werden RLS, Read-RPC, Admin-Ausnahme, Suchvertrag,
+// Snippets, Direktsprung-Daten und Eingabegrenzen.
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import {
+  db,
+  read,
+  owner,
+  actor,
+  rejectsWith,
+  alice,
+  clara,
+  officeA,
+} from './legal-base-db-harness.mjs';
+
+await db.exec(
+  await readFile(
+    new URL('../supabase/migrations/20261204001600_legal_published_read.sql', import.meta.url),
+    'utf8',
+  ),
+);
+await db.exec(
+  await readFile(
+    new URL('../supabase/migrations/20261204001700_legal_fulltext_search.sql', import.meta.url),
+    'utf8',
+  ),
+);
+
+const createAct = async (title, shortTitle) => {
+  await owner();
+  return (await read(
+    'SELECT * FROM private.legal_selftest_create_act($1,$2,$3,$4)',
+    [officeA, title, shortTitle, 'land'],
+  ))[0];
+};
+
+const search = async (query, limit = 20, offset = 0) =>
+  (await read(
+    'SELECT * FROM public.legal_fulltext_search($1,$2,$3)',
+    [query, limit, offset],
+  ))[0];
+
+try {
+  const actA = await createAct('Suchgesetz Alpha', 'SuchA');
+  const actB = await createAct('Suchgesetz Beta', 'SuchB');
+
+  const publishedVersions = await read(`
+    SELECT v.id, v.act_id, v.is_published
+    FROM public.legal_act_versions v
+    ORDER BY v.act_id
+  `);
+  assert.equal(publishedVersions.length, 2);
+  assert.ok(publishedVersions.every((version) => version.is_published));
+
+  // 1. Unveröffentlichte Fassung über den echten Importweg anlegen.
+  await owner();
+  const draftPayload = (await read(
+    "SELECT public.legal_import_test_payload('de-bw/search-draft/2026', repeat('e',64), 'Entwurfstext nur intern.') AS payload",
+  ))[0].payload;
+  await actor(alice);
+  const importResult = (await read(
+    'SELECT public.legal_corpus_import($1::jsonb,$2,false,$3) AS result',
+    [draftPayload, 'e'.repeat(64), 'search-draft-import-key'],
+  ))[0].result;
+  assert.equal(importResult.status, 'create');
+
+  await owner();
+  const draft = (await read(`
+    SELECT v.id, v.is_published
+    FROM public.legal_act_versions v
+    JOIN public.legal_acts a ON a.id = v.act_id
+    WHERE a.canonical_key = 'de-bw/search-draft/2026'
+  `))[0];
+  assert.equal(draft.is_published, false);
+
+  // 2. RLS: angemeldete Person sieht nur veröffentlichte Fassungen und Normen.
+  await actor(clara);
+  assert.equal(
+    (await read('SELECT count(*)::int AS n FROM public.legal_act_versions'))[0].n,
+    2,
+    'Unveröffentlichte Fassung darf nicht in der Tabelle erscheinen',
+  );
+  assert.equal(
+    (await read('SELECT count(*)::int AS n FROM public.legal_act_versions WHERE id=$1', [draft.id]))[0].n,
+    0,
+    'Direkter Zugriff auf die Entwurfs-ID liefert keine Zeile',
+  );
+  assert.equal(
+    (await read('SELECT public.legal_act_version_read($1) AS result', [draft.id]))[0].result,
+    null,
+    'Read-RPC liefert für Entwürfe NULL statt Inhalt',
+  );
+  assert.equal(
+    (await read(`
+      SELECT count(*)::int AS n
+      FROM public.legal_provision_versions pv
+      JOIN public.legal_act_versions v ON v.id = pv.act_version_id
+      WHERE v.id = $1
+    `, [draft.id]))[0].n,
+    0,
+    'Normtexte eines Entwurfs sind nicht lesbar',
+  );
+  const visibleNorms = (await read('SELECT count(*)::int AS n FROM public.legal_provision_versions'))[0].n;
+  assert.equal(visibleNorms, 2, 'Nur die beiden veröffentlichten Normfassungen sind sichtbar');
+
+  // 3. Administrative Vorschau: eine SECURITY-DEFINER-Funktion (wie
+  // legal_corpus_admin_version) liest den Entwurf über dieselbe
+  // SECURITY-INVOKER-Read-RPC weiterhin. Der Test bildet nur diesen Aufruf
+  // nach, weil der Harness die Admin-Migration nicht einspielt.
+  await owner();
+  await db.exec(`
+    CREATE OR REPLACE FUNCTION public.legal_search_selftest_definer_read(p_version uuid)
+    RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$ SELECT public.legal_act_version_read(p_version) $$;
+    REVOKE ALL ON FUNCTION public.legal_search_selftest_definer_read(uuid) FROM PUBLIC, anon;
+    GRANT EXECUTE ON FUNCTION public.legal_search_selftest_definer_read(uuid) TO authenticated, service_role;
+  `);
+  await actor(alice);
+  const adminDraft = (await read(
+    'SELECT public.legal_search_selftest_definer_read($1) AS result',
+    [draft.id],
+  ))[0].result;
+  assert.equal(adminDraft.version.id, draft.id);
+  assert.equal(adminDraft.version.is_published, false);
+  assert.ok(Array.isArray(adminDraft.provisions) && adminDraft.provisions.length >= 1);
+
+  // 4. Suche: Treffer, Snippet, Fassungs- und Normschlüssel für den Sprung.
+  await actor(clara);
+  const hits = await search('Selbsttestnorm');
+  assert.equal(Number(hits.total_count), 2);
+  assert.equal(hits.items.length, 2);
+  const hit = hits.items.find((item) => item.act_id === actA.id) ?? hits.items[0];
+  assert.equal(typeof hit.act_title, 'string');
+  assert.equal(hit.act_short_title === 'SuchA' || hit.act_short_title === 'SuchB', true);
+  assert.equal(hit.canonical_key, 'selftest.paragraph-1');
+  assert.equal(hit.label, '§ 1');
+  assert.ok(hit.version_id);
+  assert.ok(hit.valid_from);
+  assert.match(hit.snippet, /Selbsttestnorm/);
+  assert.match(hit.snippet, /\[\[\[.*\]\]\]/s);
+  assert.ok(
+    publishedVersions.some(
+      (version) => version.id === hit.version_id && version.act_id === hit.act_id,
+    ),
+    'Treffer verweist auf die veröffentlichte Fassung desselben Akts',
+  );
+  const provisionRow = (await read(
+    'SELECT canonical_key FROM public.legal_provisions WHERE id=$1',
+    [hit.provision_id],
+  ))[0];
+  assert.equal(provisionRow.canonical_key, hit.canonical_key);
+
+  // 5. Prefix-Suche trifft Komposita/Wortanfänge.
+  assert.equal(Number((await search('Selbsttest')).total_count), 2);
+
+  // 6. Unveröffentlichter Wortlaut ist nicht auffindbar.
+  assert.equal(Number((await search('Entwurfstext')).total_count), 0);
+
+  // 7. Limit, Offset und leere Treffermenge.
+  const firstPage = await search('Selbsttestnorm', 1, 0);
+  assert.equal(firstPage.items.length, 1);
+  assert.equal(Number(firstPage.total_count), 2);
+  const secondPage = await search('Selbsttestnorm', 1, 1);
+  assert.equal(secondPage.items.length, 1);
+  assert.notEqual(firstPage.items[0].provision_id, secondPage.items[0].provision_id);
+  assert.equal(Number((await search('gibtesnicht')).total_count), 0);
+  assert.equal((await search('')).items.length, 0);
+
+  // 8. Eingabegrenzen werden serverseitig durchgesetzt.
+  await rejectsWith(
+    read('SELECT * FROM public.legal_fulltext_search($1)', ['a'.repeat(201)]),
+    '22023',
+    'Zu lange Suchanfrage',
+  );
+  await rejectsWith(
+    read('SELECT * FROM public.legal_fulltext_search($1)', ['Schule' + String.fromCharCode(7)]),
+    '22023',
+    'Steuerzeichen in der Suchanfrage',
+  );
+
+  // 9. Archivierte Akte verschwindet aus der Suche.
+  await actor(alice);
+  await read(
+    'SELECT public.legal_corpus_admin_act_archive($1,$2,$3)',
+    [actB.id, 1, 'Selbsttest-Archivierung für die Volltextsuche'],
+  );
+  await actor(clara);
+  const afterArchive = await search('Selbsttestnorm');
+  assert.equal(Number(afterArchive.total_count), 1);
+  assert.equal(afterArchive.items[0].act_id, actA.id);
+
+  // 10. Anonyme Clients haben keinen Zugriff.
+  await actor(null, 'anon');
+  await rejectsWith(
+    read('SELECT * FROM public.legal_fulltext_search($1)', ['Selbsttestnorm']),
+    '42501',
+    'Anon hat keine Volltextsuche',
+  );
+
+  // 11. Struktur: generierte Spalte und Indizes sind vorhanden.
+  await owner();
+  assert.equal(
+    (await read(`
+      SELECT count(*)::int AS n FROM information_schema.columns
+      WHERE table_schema='public' AND table_name='legal_provision_versions'
+        AND column_name='search_vector' AND is_generated='ALWAYS'
+    `))[0].n,
+    1,
+  );
+  for (const indexName of [
+    'legal_provision_versions_search_vector_idx',
+    'legal_act_versions_published_validity_idx',
+  ]) {
+    assert.equal(
+      (await read('SELECT count(*)::int AS n FROM pg_indexes WHERE schemaname=$1 AND indexname=$2', ['public', indexName]))[0].n,
+      1,
+      `${indexName} fehlt`,
+    );
+  }
+
+  console.log('Legal-Volltextsuche und Publish-Filter: alle Prüfungen bestanden.');
+} finally {
+  await owner();
+}

@@ -184,7 +184,7 @@ describe("Vorgangszuordnung: RPC-Nutzlast", () => {
   it("übernimmt bestehende Zeilen verlustfrei in das Formular", () => {
     expect(
       lawProceedingDraftFrom({
-        law_id: "law-1",
+        legal_act_id: "law-1",
         legislature: 18,
         vorgangs_id: "V-1",
         relation_type: "antrag",
@@ -265,7 +265,7 @@ describe("Vorgangszuordnung: Anzeige und Rückmeldung", () => {
   const item = {
     id: "link-1",
     tenant_id: "office-1",
-    law_id: "law-1",
+    legal_act_id: "law-1",
     legislature: 18,
     vorgangs_id: "V-1",
     relation_type: "antrag",
@@ -362,14 +362,14 @@ describe("Gesetzesbezüge in der PARLIS-Ansicht", () => {
   it("gruppiert Bezüge und baut den teilbaren Aktenpfad", () => {
     const link = {
       id: "link-1",
-      law_id: "law-1",
+      legal_act_id: "law-1",
       legislature: 18,
       vorgangs_id: "V-1",
       relation_type: "gesetzentwurf",
       provision_reference: "§ 7",
       note: "Intern",
       revision: 1,
-      law: {
+      legal_act: {
         id: "law-1",
         title: "Schulgesetz",
         short_title: "SchulG",

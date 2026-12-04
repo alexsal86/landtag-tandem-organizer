@@ -26,7 +26,6 @@ vi.mock("@/integrations/supabase/client", () => ({
 import { knowledgeKey } from "../hooks/useKnowledgeQuestions";
 import {
   knowledgeLawLinksKey,
-  lawKey,
   lawKnowledgeKey,
   lawsKey,
   lawsListKey,
@@ -36,12 +35,10 @@ import {
   useKnowledgeLawLinks,
   useKnowledgeLawMutations,
   useLawKnowledgeExistingLinks,
-  useLaw,
   useLawKnowledge,
-  useLawMutations,
+  useLawPin,
   useLaws,
   useLegalAct,
-  useLegalActSearch,
   useLegalActVersion,
   useLegalActVersions,
 } from "./hooks";
@@ -53,13 +50,13 @@ const wrapperFor = (client: QueryClient) =>
     );
   };
 
-it("requests a bounded law page with the active tenant, search and archive filter", async () => {
+it("requests a bounded central catalog page with the active tenant and search", async () => {
   state.rpc.mockImplementation(() => ({
     abortSignal: () =>
       Promise.resolve({
         data: [
           {
-            items: [{ id: "law-1", tenant_id: "office-a" }],
+            items: [{ id: "legal-act-1", tenant_id: "office-a" }],
             total_count: 1,
           },
         ],
@@ -70,100 +67,27 @@ it("requests a bounded law page with the active tenant, search and archive filte
     defaultOptions: { queries: { retry: false } },
   });
   const { result, unmount } = renderHook(
-    () => useLaws({ search: "Bau", archived: "archived", pageSize: 999 }),
+    () => useLaws({ search: "Bau", pinned: true, pageSize: 999 }),
     { wrapper: wrapperFor(client) },
   );
 
   await waitFor(() => expect(result.current.items).toHaveLength(1));
   expect(state.rpc).toHaveBeenCalledWith(
-    "laws_list",
+    "law_catalog_list",
     expect.objectContaining({
       p_tenant: "office-a",
       p_query: "Bau",
-      p_archived: "archived",
+      p_pinned: true,
       p_limit: 50,
       p_offset: 0,
-      p_scope: "tenant",
     }),
   );
   expect(result.current.totalCount).toBe(1);
   expect(
     client.getQueryData(
-      lawsListKey("user-a", "office-a", "Bau", "archived", 50),
+      lawsListKey("user-a", "office-a", "Bau", true, 50),
     ),
   ).toBeDefined();
-  unmount();
-  client.clear();
-});
-
-it("loads a single law only inside the active tenant scope", async () => {
-  const request = {
-    select: vi.fn(),
-    eq: vi.fn(),
-    abortSignal: vi.fn(),
-    maybeSingle: vi.fn(),
-  };
-  request.select.mockReturnValue(request);
-  request.eq.mockReturnValue(request);
-  request.abortSignal.mockReturnValue(request);
-  request.maybeSingle.mockResolvedValue({
-    data: { id: "law-1", tenant_id: "office-a" },
-    error: null,
-  });
-  state.from.mockReturnValue(request);
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  const { result, unmount } = renderHook(() => useLaw("law-1"), {
-    wrapper: wrapperFor(client),
-  });
-
-  await waitFor(() => expect(result.current.data?.id).toBe("law-1"));
-  expect(state.from).toHaveBeenCalledWith("laws");
-  expect(request.eq).toHaveBeenCalledWith("tenant_id", "office-a");
-  expect(request.eq).toHaveBeenCalledWith("id", "law-1");
-  expect(client.getQueryData(lawKey("user-a", "office-a", "law-1"))).toBeDefined();
-  unmount();
-  client.clear();
-});
-
-it("searches the public legal corpus with the active tenant and a bounded query", async () => {
-  state.rpc.mockImplementation(() => ({
-    abortSignal: () =>
-      Promise.resolve({
-        data: [
-          {
-            items: [
-              {
-                id: "legal-act-1",
-                title: "Landesbauordnung",
-                short_title: "LBO",
-                official_abbreviation: "LBauO",
-                jurisdiction: "land",
-                linked_law_id: null,
-              },
-            ],
-            total_count: 1,
-          },
-        ],
-        error: null,
-      }),
-  }));
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  const { result, unmount } = renderHook(
-    () => useLegalActSearch("Bau", { pageSize: 10 }),
-    { wrapper: wrapperFor(client) },
-  );
-
-  await waitFor(() => expect(result.current.items).toHaveLength(1));
-  expect(state.rpc).toHaveBeenCalledWith("laws_legal_act_search", {
-    p_tenant: "office-a",
-    p_query: "Bau",
-    p_limit: 10,
-  });
-  expect(result.current.items[0].short_title).toBe("LBO");
   unmount();
   client.clear();
 });
@@ -321,11 +245,11 @@ it("loads law links for one question with a hard limit", async () => {
     data: [
       {
         id: "link-1",
-        laws: {
-          id: "law-1",
+        legal_acts: {
+          id: "legal-act-1",
           title: "Bauordnung",
           short_title: "BauO",
-          archived_at: null,
+          official_abbreviation: "BauO",
         },
       },
     ],
@@ -341,7 +265,10 @@ it("loads law links for one question with a hard limit", async () => {
   );
 
   await waitFor(() => expect(result.current.data).toHaveLength(1));
-  expect(result.current.data?.[0].law?.short_title).toBe("BauO");
+  expect(result.current.data?.[0].legal_act?.short_title).toBe("BauO");
+  expect(request.select).toHaveBeenCalledWith(
+    expect.not.stringContaining("laws("),
+  );
   expect(state.from).toHaveBeenCalledWith("knowledge_law_links");
   expect(request.eq).toHaveBeenCalledWith("tenant_id", "office-a");
   expect(request.eq).toHaveBeenCalledWith("question_id", "question-1");
@@ -483,7 +410,7 @@ it("checks exact existing assignments for the visible candidates and optional no
   await waitFor(() => expect(result.current.data?.size).toBe(1));
   expect(result.current.data?.has("question-1")).toBe(true);
   expect(request.eq).toHaveBeenCalledWith("tenant_id", "office-a");
-  expect(request.eq).toHaveBeenCalledWith("law_id", "law-1");
+  expect(request.eq).toHaveBeenCalledWith("legal_act_id", "law-1");
   expect(request.eq).toHaveBeenCalledWith("provision_reference", "§ 23");
   expect(request.is).toHaveBeenCalledWith("legal_as_of", null);
   unmount();
@@ -537,127 +464,32 @@ it("assigns existing knowledge through the atomic bulk RPC", async () => {
   client.clear();
 });
 
-it("injects the active tenant into law creation and invalidates both roots", async () => {
-  state.rpc.mockImplementation(() => ({
-    single: () =>
-      Promise.resolve({ data: { id: "law-new" }, error: null }),
-  }));
-  const client = new QueryClient();
-  const invalidate = vi.spyOn(client, "invalidateQueries");
-  const { result, unmount } = renderHook(() => useLawMutations(), {
-    wrapper: wrapperFor(client),
-  });
-
-  await act(async () => {
-    await result.current.mutateAsync({
-      name: "laws_create",
-      args: {
-        p_title: "Bauordnung",
-        p_short_title: "BauO",
-        p_jurisdiction: "land",
-      },
-    });
-  });
-  expect(state.rpc).toHaveBeenCalledWith(
-    "laws_create",
-    expect.objectContaining({ p_tenant: "office-a", p_title: "Bauordnung" }),
+it("pins a central legal act for the active tenant", async () => {
+  state.rpc.mockImplementation(() =>
+    Promise.resolve({
+      data: { pinned: true, legal_act_id: "legal-act-1" },
+      error: null,
+    }),
   );
-  expect(invalidate).toHaveBeenCalledWith({
-    queryKey: lawsKey("user-a", "office-a"),
-  });
-  expect(invalidate).toHaveBeenCalledWith({
-    queryKey: knowledgeKey("user-a", "office-a"),
-  });
-  unmount();
-  client.clear();
-});
-
-it("creates and updates the central legal-act link through the linked RPCs", async () => {
-  state.rpc.mockImplementation(() => ({
-    single: () =>
-      Promise.resolve({
-        data: { id: "law-1", legal_act_id: "legal-act-1" },
-        error: null,
-      }),
-  }));
-  const client = new QueryClient();
-  const { result, unmount } = renderHook(() => useLawMutations(), {
-    wrapper: wrapperFor(client),
-  });
-
-  await act(async () => {
-    await result.current.mutateAsync({
-      name: "laws_create_linked",
-      args: {
-        p_title: "Bauordnung",
-        p_short_title: "BauO",
-        p_jurisdiction: "land",
-        p_legal_act: "legal-act-1",
-      },
-    });
-  });
-  expect(state.rpc).toHaveBeenCalledWith("laws_create_linked", {
-    p_title: "Bauordnung",
-    p_short_title: "BauO",
-    p_jurisdiction: "land",
-    p_legal_act: "legal-act-1",
-    p_tenant: "office-a",
-  });
-
-  await act(async () => {
-    await result.current.mutateAsync({
-      name: "laws_update_linked",
-      args: {
-        p_law: "law-1",
-        p_expected_revision: 4,
-        p_title: "Bauordnung",
-        p_short_title: "BauO",
-        p_jurisdiction: "land",
-        p_legal_act: null,
-      },
-    });
-  });
-  expect(state.rpc).toHaveBeenCalledWith("laws_update_linked", {
-    p_law: "law-1",
-    p_expected_revision: 4,
-    p_title: "Bauordnung",
-    p_short_title: "BauO",
-    p_jurisdiction: "land",
-    p_legal_act: null,
-  });
-  unmount();
-  client.clear();
-});
-
-it("restores an archived law through the revision-checked RPC", async () => {
-  state.rpc.mockImplementation(() => ({
-    single: () =>
-      Promise.resolve({
-        data: { id: "law-1", archived_at: null },
-        error: null,
-      }),
-  }));
   const client = new QueryClient();
   const invalidate = vi.spyOn(client, "invalidateQueries");
-  const { result, unmount } = renderHook(() => useLawMutations(), {
+  const { result, unmount } = renderHook(() => useLawPin(), {
     wrapper: wrapperFor(client),
   });
 
   await act(async () => {
     await result.current.mutateAsync({
-      name: "laws_restore",
-      args: { p_law: "law-1", p_expected_revision: 4 },
+      legalActId: "legal-act-1",
+      pinned: true,
     });
   });
-  expect(state.rpc).toHaveBeenCalledWith("laws_restore", {
-    p_law: "law-1",
-    p_expected_revision: 4,
+  expect(state.rpc).toHaveBeenCalledWith("law_catalog_pin_set", {
+    p_tenant: "office-a",
+    p_legal_act: "legal-act-1",
+    p_pinned: true,
   });
   expect(invalidate).toHaveBeenCalledWith({
     queryKey: lawsKey("user-a", "office-a"),
-  });
-  expect(invalidate).toHaveBeenCalledWith({
-    queryKey: knowledgeKey("user-a", "office-a"),
   });
   unmount();
   client.clear();

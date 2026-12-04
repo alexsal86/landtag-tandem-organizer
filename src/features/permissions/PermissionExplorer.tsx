@@ -1,3 +1,4 @@
+import { FRAKTION_ROLES, isFraktionRole, isOfficeRole } from "../../../supabase/functions/_shared/tenant-roles";
 import { useEffect, useMemo, useState } from "react";
 import type { JSX } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -20,6 +21,7 @@ import {
 import { AlertTriangle, CheckCircle2, Info, RefreshCw, ShieldCheck, XCircle } from "lucide-react";
 import {
   ACTION_KEYS,
+  FRAKTION_ACTION_KEYS,
   ACTION_MODULE,
   FEATURE_KEYS,
   FIELD_TARGETS,
@@ -41,6 +43,12 @@ const QUESTION: PermissionQuestion = {
   fields: FIELD_TARGETS.map((field) => ({ table: field.table, column: field.column })),
 };
 
+const FRAKTION_QUESTION: PermissionQuestion = {
+  actions: FRAKTION_ACTION_KEYS.map(action => action.key),
+  features: [],
+  fields: [],
+};
+
 const SOURCE_LABELS: Record<string, string> = {
   platform: "Plattform",
   membership: "Mitgliedschaft",
@@ -51,7 +59,7 @@ const SOURCE_LABELS: Record<string, string> = {
 };
 
 const FEATURE_LABELS = new Map(FEATURE_KEYS.map((feature) => [feature.key, feature.label]));
-const ACTION_LABELS = new Map(ACTION_KEYS.map((action) => [action.key, action.label]));
+const ACTION_LABELS = new Map([...ACTION_KEYS, ...FRAKTION_ACTION_KEYS].map((action) => [action.key, action.label]));
 const FIELD_LABELS = new Map(
   FIELD_TARGETS.map((field) => [`${field.table}.${field.column}`, field.label]),
 );
@@ -117,26 +125,31 @@ async function loadExplanation(
   userId: string,
   tenantId: string,
   simulateRole: string | null,
+  question: PermissionQuestion,
 ): Promise<PermissionExplanation> {
   const { data, error } = await supabase.rpc("explain_permissions", {
     _user_id: userId,
     _tenant_id: tenantId,
-    _actions: QUESTION.actions,
-    _features: QUESTION.features,
-    _fields: QUESTION.fields as unknown as Json,
+    _actions: question.actions,
+    _features: question.features,
+    _fields: question.fields as unknown as Json,
     _simulate_role: simulateRole,
   });
   if (error) throw error;
-  return parsePermissionExplanation(data, QUESTION);
+  return parsePermissionExplanation(data, question);
 }
 
 export function PermissionExplorer(): JSX.Element | null {
   const { user } = useAuth();
   const { currentTenant, loading: tenantLoading } = useTenant();
   const tenantId = currentTenant?.id;
+  const isFraktion = currentTenant?.tenant_type === "fraktion";
+  const question = isFraktion ? FRAKTION_QUESTION : QUESTION;
 
   const [selectedUserId, setSelectedUserId] = useState<string>("");
-  const [simulation, setSimulation] = useState<string>("actual");
+  const [selectedSimulation, setSimulation] = useState<string>("actual");
+  const validSimulation = isFraktion ? isFraktionRole(selectedSimulation) : isOfficeRole(selectedSimulation);
+  const simulation = validSimulation ? selectedSimulation : "actual";
 
   const membersQuery = useQuery({
     queryKey: ["permission-explorer-members", tenantId],
@@ -187,14 +200,14 @@ export function PermissionExplorer(): JSX.Element | null {
     queryKey: ["permission-explanation", tenantId, selectedUserId, "actual"],
     enabled: Boolean(tenantId && selectedUserId),
     staleTime: 0,
-    queryFn: () => loadExplanation(selectedUserId, tenantId!, null),
+    queryFn: () => loadExplanation(selectedUserId, tenantId!, null, question),
   });
 
   const simulatedQuery = useQuery({
     queryKey: ["permission-explanation", tenantId, selectedUserId, simulation],
     enabled: Boolean(tenantId && selectedUserId) && simulation !== "actual",
     staleTime: 0,
-    queryFn: () => loadExplanation(selectedUserId, tenantId!, simulation),
+    queryFn: () => loadExplanation(selectedUserId, tenantId!, simulation, question),
   });
 
   const explanation = actualQuery.data;
@@ -258,7 +271,7 @@ export function PermissionExplorer(): JSX.Element | null {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="actual">Tatsächliche Rolle</SelectItem>
-                {PERMISSION_ROLES.map((role) => (
+                {(isFraktion ? FRAKTION_ROLES : PERMISSION_ROLES).map((role) => (
                   <SelectItem key={role.value} value={role.value}>
                     Simulation: {role.label}
                   </SelectItem>

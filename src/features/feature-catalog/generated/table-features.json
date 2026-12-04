@@ -11,6 +11,11 @@
       "area": "verwaltung"
     },
     {
+      "id": "admin.fraktion-roles",
+      "name": "Mandantengebundene Fraktionsrollen",
+      "area": "verwaltung"
+    },
+    {
       "id": "admin.permissions-explorer",
       "name": "Rechte-Explorer und Rechteerklärung",
       "area": "verwaltung"
@@ -2497,6 +2502,13 @@
       "area": "kontakte"
     }
   ],
+  "fraktion_buero_links": [
+    {
+      "id": "admin.tenant-topology",
+      "name": "Mandantentypen und Fraktionszuordnungen",
+      "area": "verwaltung"
+    }
+  ],
   "funding_participants": [
     {
       "id": "contacts.fundings",
@@ -2637,7 +2649,12 @@
     },
     {
       "id": "knowledge.laws-catalog",
-      "name": "Gesetzeskatalog und Rechtsgrundlagen",
+      "name": "Zentraler Gesetzeskatalog und Rechtsgrundlagen",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.legal-usage",
+      "name": "Aggregierte Nutzung des Rechtsbestands",
       "area": "wissen"
     },
     {
@@ -2773,8 +2790,18 @@
       "area": "wissen"
     },
     {
+      "id": "knowledge.law-provision-notes",
+      "name": "Mandantenprivate Norm-Notizen",
+      "area": "wissen"
+    },
+    {
       "id": "knowledge.laws-catalog",
-      "name": "Gesetzeskatalog und Rechtsgrundlagen",
+      "name": "Zentraler Gesetzeskatalog und Rechtsgrundlagen",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.legal-usage",
+      "name": "Aggregierte Nutzung des Rechtsbestands",
       "area": "wissen"
     },
     {
@@ -2818,28 +2845,21 @@
   "law_catalog_pins": [
     {
       "id": "knowledge.laws-catalog",
-      "name": "Gesetzeskatalog und Rechtsgrundlagen",
+      "name": "Zentraler Gesetzeskatalog und Rechtsgrundlagen",
       "area": "wissen"
     }
   ],
-  "law_legal_act_link_event_archive": [
+  "law_fraktion_notes": [
     {
-      "id": "knowledge.legal-admin",
-      "name": "Verwaltung des zentralen Rechtsdatenbestands und Import von Gesetzesfassungen",
-      "area": "wissen"
-    }
-  ],
-  "law_legal_act_link_events": [
-    {
-      "id": "knowledge.law-legal-act-link",
-      "name": "Verknüpfung interner Gesetzesakten mit öffentlichen Rechtsvorschriften",
+      "id": "knowledge.law-faction-notes",
+      "name": "Fraktionsweiter Fachvermerk an Normen",
       "area": "wissen"
     }
   ],
   "law_proceeding_events": [
     {
       "id": "knowledge.law-proceedings",
-      "name": "Zuordnung parlamentarischer Vorgänge zu Gesetzen",
+      "name": "Zuordnung parlamentarischer Vorgänge zu zentralen Rechtsakten",
       "area": "wissen"
     }
   ],
@@ -2851,7 +2871,7 @@
     },
     {
       "id": "knowledge.law-proceedings",
-      "name": "Zuordnung parlamentarischer Vorgänge zu Gesetzen",
+      "name": "Zuordnung parlamentarischer Vorgänge zu zentralen Rechtsakten",
       "area": "wissen"
     },
     {
@@ -2860,41 +2880,16 @@
       "area": "vorgaenge"
     }
   ],
-  "laws": [
+  "law_provision_notes": [
     {
-      "id": "knowledge.law-chronicle",
-      "name": "Chronik der Gesetzesakte",
+      "id": "knowledge.law-provision-notes",
+      "name": "Mandantenprivate Norm-Notizen",
       "area": "wissen"
     },
     {
-      "id": "knowledge.law-legal-act-link",
-      "name": "Verknüpfung interner Gesetzesakten mit öffentlichen Rechtsvorschriften",
+      "id": "knowledge.legal-usage",
+      "name": "Aggregierte Nutzung des Rechtsbestands",
       "area": "wissen"
-    },
-    {
-      "id": "knowledge.law-links",
-      "name": "Zuordnung von Wissenseinträgen zu Gesetzen und Normen",
-      "area": "wissen"
-    },
-    {
-      "id": "knowledge.law-proceedings",
-      "name": "Zuordnung parlamentarischer Vorgänge zu Gesetzen",
-      "area": "wissen"
-    },
-    {
-      "id": "knowledge.laws-catalog",
-      "name": "Gesetzeskatalog und Rechtsgrundlagen",
-      "area": "wissen"
-    },
-    {
-      "id": "knowledge.search",
-      "name": "Wissenssuche",
-      "area": "wissen"
-    },
-    {
-      "id": "parlis.proceedings",
-      "name": "Parlamentarische Vorgänge auswerten",
-      "area": "vorgaenge"
     }
   ],
   "leave_requests": [
@@ -2909,10 +2904,32 @@
       "area": "mitarbeit"
     }
   ],
+  "legal_act_topics": [
+    {
+      "id": "knowledge.law-topics",
+      "name": "Gesetzesthemen und Ministeriumsvorschläge",
+      "area": "wissen"
+    }
+  ],
   "legal_act_versions": [
+    {
+      "id": "knowledge.law-chronicle",
+      "name": "Chronik der Gesetzesakte",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.law-fulltext-search",
+      "name": "Serverseitige Volltextsuche im Gesetzeswortlaut",
+      "area": "wissen"
+    },
     {
       "id": "knowledge.law-links",
       "name": "Zuordnung von Wissenseinträgen zu Gesetzen und Normen",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.law-provision-notes",
+      "name": "Mandantenprivate Norm-Notizen",
       "area": "wissen"
     },
     {
@@ -2922,7 +2939,7 @@
     },
     {
       "id": "knowledge.laws-catalog",
-      "name": "Gesetzeskatalog und Rechtsgrundlagen",
+      "name": "Zentraler Gesetzeskatalog und Rechtsgrundlagen",
       "area": "wissen"
     },
     {
@@ -2948,8 +2965,13 @@
       "area": "wissen"
     },
     {
-      "id": "knowledge.law-legal-act-link",
-      "name": "Verknüpfung interner Gesetzesakten mit öffentlichen Rechtsvorschriften",
+      "id": "knowledge.law-faction-notes",
+      "name": "Fraktionsweiter Fachvermerk an Normen",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.law-fulltext-search",
+      "name": "Serverseitige Volltextsuche im Gesetzeswortlaut",
       "area": "wissen"
     },
     {
@@ -2958,13 +2980,28 @@
       "area": "wissen"
     },
     {
+      "id": "knowledge.law-proceedings",
+      "name": "Zuordnung parlamentarischer Vorgänge zu zentralen Rechtsakten",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.law-provision-notes",
+      "name": "Mandantenprivate Norm-Notizen",
+      "area": "wissen"
+    },
+    {
       "id": "knowledge.law-text-reader",
       "name": "Digitaler Gesetzestext und Gesetzesreader",
       "area": "wissen"
     },
     {
+      "id": "knowledge.law-topics",
+      "name": "Gesetzesthemen und Ministeriumsvorschläge",
+      "area": "wissen"
+    },
+    {
       "id": "knowledge.laws-catalog",
-      "name": "Gesetzeskatalog und Rechtsgrundlagen",
+      "name": "Zentraler Gesetzeskatalog und Rechtsgrundlagen",
       "area": "wissen"
     },
     {
@@ -2981,6 +3018,21 @@
       "id": "knowledge.legal-import",
       "name": "Quellunabhängiger Import strukturierter Gesetzesfassungen",
       "area": "wissen"
+    },
+    {
+      "id": "knowledge.legal-usage",
+      "name": "Aggregierte Nutzung des Rechtsbestands",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.search",
+      "name": "Wissenssuche",
+      "area": "wissen"
+    },
+    {
+      "id": "parlis.proceedings",
+      "name": "Parlamentarische Vorgänge auswerten",
+      "area": "vorgaenge"
     }
   ],
   "legal_import_findings": [
@@ -3009,6 +3061,11 @@
   ],
   "legal_provision_versions": [
     {
+      "id": "knowledge.law-fulltext-search",
+      "name": "Serverseitige Volltextsuche im Gesetzeswortlaut",
+      "area": "wissen"
+    },
+    {
       "id": "knowledge.law-links",
       "name": "Zuordnung von Wissenseinträgen zu Gesetzen und Normen",
       "area": "wissen"
@@ -3036,8 +3093,28 @@
   ],
   "legal_provisions": [
     {
+      "id": "knowledge.law-chronicle",
+      "name": "Chronik der Gesetzesakte",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.law-faction-notes",
+      "name": "Fraktionsweiter Fachvermerk an Normen",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.law-fulltext-search",
+      "name": "Serverseitige Volltextsuche im Gesetzeswortlaut",
+      "area": "wissen"
+    },
+    {
       "id": "knowledge.law-links",
       "name": "Zuordnung von Wissenseinträgen zu Gesetzen und Normen",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.law-provision-notes",
+      "name": "Mandantenprivate Norm-Notizen",
       "area": "wissen"
     },
     {
@@ -3768,6 +3845,11 @@
   ],
   "parlis_ministry_assignments": [
     {
+      "id": "knowledge.law-topics",
+      "name": "Gesetzesthemen und Ministeriumsvorschläge",
+      "area": "wissen"
+    },
+    {
       "id": "parlis.ministry-topics",
       "name": "Ministerien und zentrale Themen zuordnen",
       "area": "vorgaenge"
@@ -3794,6 +3876,11 @@
   ],
   "parlis_ministry_topics": [
     {
+      "id": "knowledge.law-topics",
+      "name": "Gesetzesthemen und Ministeriumsvorschläge",
+      "area": "wissen"
+    },
+    {
       "id": "parlis.ministry-topics",
       "name": "Ministerien und zentrale Themen zuordnen",
       "area": "vorgaenge"
@@ -3812,7 +3899,7 @@
     },
     {
       "id": "knowledge.law-proceedings",
-      "name": "Zuordnung parlamentarischer Vorgänge zu Gesetzen",
+      "name": "Zuordnung parlamentarischer Vorgänge zu zentralen Rechtsakten",
       "area": "wissen"
     },
     {
@@ -3945,6 +4032,11 @@
     }
   ],
   "profiles": [
+    {
+      "id": "admin.fraktion-roles",
+      "name": "Mandantengebundene Fraktionsrollen",
+      "area": "verwaltung"
+    },
     {
       "id": "admin.roles",
       "name": "Benutzerrollen verwalten",
@@ -5074,6 +5166,11 @@
       "area": "schnittstellen"
     },
     {
+      "id": "knowledge.law-text-reader",
+      "name": "Digitaler Gesetzestext und Gesetzesreader",
+      "area": "wissen"
+    },
+    {
       "id": "knowledge.review",
       "name": "Wissensantwort prüfen und freigeben",
       "area": "wissen"
@@ -5321,9 +5418,19 @@
       "area": "verwaltung"
     },
     {
+      "id": "admin.tenant-topology",
+      "name": "Mandantentypen und Fraktionszuordnungen",
+      "area": "verwaltung"
+    },
+    {
       "id": "admin.tenants",
       "name": "Mandantenverwaltung",
       "area": "verwaltung"
+    },
+    {
+      "id": "knowledge.law-faction-notes",
+      "name": "Fraktionsweiter Fachvermerk an Normen",
+      "area": "wissen"
     },
     {
       "id": "topics.ministry-cloud",
@@ -5425,6 +5532,11 @@
       "id": "documents.upload-version",
       "name": "Dokument hochladen und versionieren",
       "area": "dokumente"
+    },
+    {
+      "id": "knowledge.law-topics",
+      "name": "Gesetzesthemen und Ministeriumsvorschläge",
+      "area": "wissen"
     },
     {
       "id": "knowledge.search",
@@ -5598,6 +5710,11 @@
     }
   ],
   "user_tenant_memberships": [
+    {
+      "id": "admin.fraktion-roles",
+      "name": "Mandantengebundene Fraktionsrollen",
+      "area": "verwaltung"
+    },
     {
       "id": "admin.roles",
       "name": "Benutzerrollen verwalten",

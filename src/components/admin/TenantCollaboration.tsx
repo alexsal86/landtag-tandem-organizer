@@ -75,6 +75,7 @@ export function TenantCollaboration() {
         .from("tenants")
         .select("id, name, description")
         .neq("id", currentTenant.id)
+        .eq("tenant_type", "buero")
         .eq("is_active", true);
 
       if (error) {

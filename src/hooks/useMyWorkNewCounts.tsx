@@ -2,6 +2,7 @@ import { useCallback, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
+import { useTenant } from './useTenant';
 import { STALE_TIME } from '@/lib/query-cache';
 import { debugConsole } from '@/utils/debugConsole';
 
@@ -70,13 +71,14 @@ const isMissingRpcError = (error: unknown): boolean => {
   const maybeError = error as { code?: string; message?: string };
   return (
     maybeError.code === 'PGRST202'
-    || (maybeError.message?.includes('get_my_work_new_counts') ?? false)
+    || maybeError.code === '42883'
   );
 };
 
-async function fetchNewCounts(userId: string, contexts?: ContextType[]): Promise<NewCounts | 'missing-rpc'> {
+async function fetchNewCounts(userId: string, tenantId: string, contexts?: ContextType[]): Promise<NewCounts | 'missing-rpc'> {
   const { data, error } = await supabase.rpc('get_my_work_new_counts', {
     p_user_id: userId,
+    p_tenant_id: tenantId,
     p_contexts: contexts && contexts.length > 0 ? (contexts as string[]) : undefined,
   });
 
@@ -101,30 +103,33 @@ async function fetchNewCounts(userId: string, contexts?: ContextType[]): Promise
 
 export function useMyWorkNewCounts(): MyWorkNewCountsResult {
   const { user } = useAuth();
+  const { currentTenant } = useTenant();
   const queryClient = useQueryClient();
   const userId = user?.id;
-  const queryKey = ['my-work-new-counts', userId] as const;
+  const tenantId = currentTenant?.tenant_type === 'buero' && currentTenant.is_active ? currentTenant.id : undefined;
+  const queryKey = ['my-work-new-counts', userId, tenantId] as const;
 
   const lastRefreshAtRef = useRef(0);
   const throttleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey,
-    enabled: !!userId,
+    enabled: !!userId && !!tenantId,
     staleTime: STALE_TIME.REALTIME,
     gcTime: STALE_TIME.LIST_WITH_REALTIME,
     queryFn: async () => {
-      const result = await fetchNewCounts(userId as string);
+      if (!userId || !tenantId) return DEFAULT_COUNTS;
+      const result = await fetchNewCounts(userId, tenantId);
       return result === 'missing-rpc' ? DEFAULT_COUNTS : result;
     },
   });
 
   const refreshCounts = useCallback(async (contexts?: ContextType[]) => {
-    if (!userId) return;
+    if (!userId || !tenantId) return;
 
     const run = async () => {
       try {
-        const result = await fetchNewCounts(userId, contexts);
+        const result = await fetchNewCounts(userId, tenantId, contexts);
         lastRefreshAtRef.current = Date.now();
         if (result === 'missing-rpc') {
           if (contexts && contexts.length > 0) {
@@ -175,10 +180,10 @@ export function useMyWorkNewCounts(): MyWorkNewCountsResult {
     }
 
     await run();
-  }, [userId, queryClient, queryKey]);
+  }, [userId, tenantId, queryClient, queryKey]);
 
   const markTabAsVisited = useCallback(async (context: ContextType) => {
-    if (!userId) return;
+    if (!userId || !tenantId) return;
 
     const now = new Date().toISOString();
     try {
@@ -186,9 +191,10 @@ export function useMyWorkNewCounts(): MyWorkNewCountsResult {
         .from('user_navigation_visits')
         .upsert({
           user_id: userId,
+          tenant_id: tenantId,
           navigation_context: context,
           last_visited_at: now,
-        }, { onConflict: 'user_id,navigation_context' });
+        }, { onConflict: 'user_id,navigation_context,tenant_id' });
 
       if (error) throw error;
 
@@ -202,13 +208,14 @@ export function useMyWorkNewCounts(): MyWorkNewCountsResult {
 
       localStorage.setItem('navigation_visit_sync', JSON.stringify({
         userId,
+        tenantId,
         context,
         timestamp: now,
       }));
     } catch (error) {
       debugConsole.error('Error marking tab as visited:', error);
     }
-  }, [userId, queryClient, queryKey]);
+  }, [userId, tenantId, queryClient, queryKey]);
 
   return {
     newCounts: data ?? DEFAULT_COUNTS,

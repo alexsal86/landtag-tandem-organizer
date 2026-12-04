@@ -112,9 +112,9 @@ bleibt unverändert, die Fassung wird erneut bearbeitbar und verschwindet aus de
 archivieren, wenn Fassungen veröffentlicht sind. Dafür ist eine Begründung mit
 3–500 Zeichen erforderlich. `legal_corpus_admin_act_archive` setzt
 `archived_at`, `archived_by` und `archive_reason`; Katalog und Verknüpfungssuche
-blenden die Akte aus, bestehende lokale Verknüpfungen bleiben jedoch lesbar.
-Fassungen, Normidentitäten, Normfassungen, Fragen, Anmerkungen und das
-append-only-Verknüpfungsprotokoll werden nicht verändert. Während der
+blenden die Akte aus, bestehende Wissensbezüge und Vorgangszuordnungen bleiben jedoch lesbar.
+Fassungen, Normidentitäten, Normfassungen, Fragen, Anmerkungen sowie
+Wissensbezüge und Vorgangszuordnungen werden nicht verändert. Während der
 Archivierung sind neue oder geänderte Fassungen gesperrt;
 `legal_corpus_admin_act_restore` hebt die Sperre und die Ausblendung wieder auf.
 Beide Vorgänge sind an die Aktenrevision gebunden. Endgültiges Löschen ist ein
@@ -123,13 +123,11 @@ oder nie veröffentlichte Akten zulässig. Eine veröffentlichte, nicht archivie
 Akte muss zuerst archiviert werden. Ein dauerhafter `ever_published`-Marker
 verhindert, dass eine nur depublizierte Akte als "nie veröffentlicht" gilt. Bestehen verknüpfte Mandantenakten, Fragen
 oder Anmerkungen, liefert `legal_corpus_admin_act_usage` die Zähler und die
-Oberfläche verlangt eine zusätzliche Bestätigung. Der Purge entkoppelt lokale
-Gesetze, löst strukturierte Normbezüge, übernimmt die zugehörigen Zeilen des
-append-only-Verknüpfungsprotokolls vollständig in
-`law_legal_act_link_event_archive` und entfernt erst danach Akte, Fassungen und
-Normen. Fragen, Anmerkungen und lokale Akten bleiben erhalten. Die
-gespeicherte Ereignis-Historie bleibt für die aktive Büromitgliedschaft lesbar;
-neue Purge-Einträge werden weiterhin geschrieben.
+Oberfläche verlangt eine zusätzliche Bestätigung. Der Purge entfernt
+Wissensbezüge und Vorgangszuordnungen, die auf die Akte zeigen, und löscht
+danach Akte, Fassungen und Normen. Fragen und Anmerkungen der Büros bleiben
+erhalten; eigene Gesetzesakten gibt es nicht mehr. Einen separaten Löschpfad
+neben dem Purge gibt es nicht.
 
 ### Import-Assistent
 
@@ -241,23 +239,19 @@ Automatisiert geprüft:
   Normhierarchie, Identitäts-Snapshot, Quellenzusammenführung, URL-/UUID-Prüfung),
 - `src/features/knowledge/legal-admin/__tests__/LegalCorpusAdmin.test.tsx`
   (Frontend-Zugriffsschutz, Kennzeichnung synthetischer Quellen),
-- `scripts/test-legal-admin.mjs` in PGlite: Kennzahlen, Suche inkl.
-  Platzhalter-Escaping und Klemmung, Akte, Vorschau, Identitätsabgleich,
-  Importhistorie und Filter, Datenquellen, Prüfung mit Prüfer/Zeitpunkt,
-  getrennte Veröffentlichung, Schutz veröffentlichter Fassungen, Archivieren und
-  Wiederherstellen auch veröffentlichter Akten mit erhaltenen Fassungen, Normen,
-  Verknüpfungen, Fragen und Protokollen, Ausblenden aus Katalog und Suche,
-  separater Purge nur für archivierte oder nie veröffentlichte Akten mit
-  Bestätigung und Ereignis-Archivierung, Schutz veröffentlichter nicht
-  archivierter Akten, Dry Run ohne Schreibzugriff, idempotente Wiederholung,
-  Konflikt ohne Überschreiben, ungültiges Dokument ohne Teildatensatz sowie
-  Zugriffsschutz für reguläre Nutzer und `anon`,
+- `scripts/test-legal-base-migration.mjs` in PGlite: Datenumzug von lokalen
+  Gesetzesakten auf den zentralen Rechtsakt, Umhängen und Deduplizieren von
+  Wissensbezügen und Pins, Erhalt von Fragen und Anmerkungen, Entfernen von
+  `laws` samt RPCs, Purge einer nie veröffentlichten und einer zuvor
+  veröffentlichten Akte (Archivieren, Depublizieren, Löschen), getrennte
+  Zähler für Büros und Fragen, Metadatenspur der betroffenen Fragen sowie
+  Service-Role-Aufruf ohne `auth.uid()`,
 - Selftest-Schritt `admin-access` im Szenario `legal-corpus` (Rolle,
   Dateiprüfung, synthetische Kennzeichnung, Bestätigungspflicht).
 
 Ausgeführte Prüfungen am 3. Dezember 2026:
 
-- `node scripts/test-legal-admin.mjs` – bestanden,
+- `node scripts/test-legal-base-migration.mjs` – bestanden,
 - `npx vitest run src/features/knowledge/legal-admin` – 10 Tests bestanden, darunter ein Regressionstest für den gebundenen `supabase.rpc`-Aufruf,
 - `npx tsc -p tsconfig.knowledge-strict.json --noEmit` – bestanden,
 - `npx tsc --noEmit` – bestanden,
@@ -291,7 +285,7 @@ Nicht ausgeführt:
 - `src/features/knowledge/legal-admin/api.ts`, `hooks.ts`, `logic.ts`, `types.ts`
 - `src/features/knowledge/legal-admin/components/`
 - `src/features/knowledge/legal-admin/__tests__/`
-- `scripts/test-legal-admin.mjs`
+- `scripts/test-legal-base-migration.mjs`
 - `src/features/selftest/scenarios/legal-corpus.ts`
 - `src/components/administration/AdminSidebar.tsx`
 - `src/pages/Administration.tsx`

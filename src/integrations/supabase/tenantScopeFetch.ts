@@ -16,6 +16,13 @@ const TENANT_ARGUMENTS = new Set([
   "p_tenant",
 ]);
 
+// PostgREST resolves these rows through a decision rather than a tenant_id column.
+const DECISION_CHILD_TABLES = new Set([
+  "task_decision_participants",
+  "task_decision_responses",
+  "task_decision_attachments",
+]);
+
 export class TenantScopeError extends Error {
   constructor(
     message: string,
@@ -90,8 +97,10 @@ const READ_ONLY_TENANT_RPCS = new Set([
   "knowledge_qa_list",
   // Prüft die Mitgliedschaft selbst und antwortet fremd nur mit 42501; der
   // Selbsttest soll die Serverentscheidung sehen, nicht den Client-Guard.
-  "laws_list",
   "law_knowledge_list",
+  // Der zentrale Katalog prüft die Mitgliedschaft selbst und antwortet fremd
+  // nur mit 42501; der Client-Guard darf diese Serverantwort nicht verdecken.
+  "law_catalog_list",
   "read_secured_contacts",
   "read_secured_letters",
   // Beide prüfen die aktive Mitgliedschaft selbst und antworten sonst nur mit
@@ -116,7 +125,10 @@ export function scopeTenantPayload(
 ): unknown {
   if (!scope || !payload || typeof payload !== "object") return payload;
   if (!isTenantScopedTable(table)) {
-    if (table.startsWith("rpc/") && !READ_ONLY_TENANT_RPCS.has(table.slice("rpc/".length))) {
+    // The platform assignment dialog explicitly targets a faction even when
+    // opened from an office. SQL validates both the actor and the target.
+    if (table.startsWith("rpc/") && table !== "rpc/set_fraktion_membership"
+      && !READ_ONLY_TENANT_RPCS.has(table.slice("rpc/".length))) {
       validateTenantArguments(payload as Record<string, unknown>, scope);
     }
     return payload;
@@ -185,6 +197,7 @@ export function createTenantScopeFetch(
     const method = (init.method ?? original?.method ?? "GET").toUpperCase();
     const table = url.pathname.slice("/rest/v1/".length);
     const guarded = isTenantScopedTable(table) || table.startsWith("rpc/");
+    const hasTenantContext = guarded || DECISION_CHILD_TABLES.has(table);
     const scope = getActiveTenantScope();
     const revision = getTenantScopeRevision();
     let rewrittenBody: string | undefined;
@@ -206,6 +219,7 @@ export function createTenantScopeFetch(
     }
 
     const headers = new Headers(init.headers ?? original?.headers);
+    if (hasTenantContext && scope) headers.set("x-tenant-id", scope.tenantId);
     let response: Response;
     if (original) {
       const request = rewrittenBody !== undefined
@@ -216,7 +230,7 @@ export function createTenantScopeFetch(
       response = await send(url, { ...init, headers, ...(rewrittenBody !== undefined ? { body: rewrittenBody } : {}) });
     }
 
-    if (guarded && revision !== getTenantScopeRevision()) {
+    if (hasTenantContext && revision !== getTenantScopeRevision()) {
       return errorResponse(new TenantScopeError(
         "Der Arbeitsbereich wurde während der Anfrage gewechselt.",
         "TENANT_SCOPE_CHANGED",

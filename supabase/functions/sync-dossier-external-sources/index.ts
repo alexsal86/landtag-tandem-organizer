@@ -118,14 +118,16 @@ serve(withSafeHandler("sync-dossier-external-sources", async (req) => {
     }
 
     // User calls are always scoped to one tenant the caller actively belongs to.
-    const { data: memberships } = await supabaseAdmin
-      .from("user_tenant_memberships")
-      .select("tenant_id")
-      .eq("user_id", authed.userId)
-      .eq("is_active", true);
-    const allowed = new Set((memberships ?? []).map((m: { tenant_id: string }) => m.tenant_id));
-    if (!tenantId && allowed.size === 1) tenantId = [...allowed][0];
-    if (!tenantId || !allowed.has(tenantId)) {
+    if (!tenantId) {
+      const { data: memberships } = await supabaseAdmin.from("user_tenant_memberships")
+        .select("tenant_id, tenant:tenants!inner(is_active)").eq("user_id", authed.userId)
+        .eq("is_active", true).eq("tenant.is_active", true).limit(2);
+      if (memberships?.length === 1) tenantId = memberships[0].tenant_id;
+    }
+    const { data: allowed } = tenantId
+      ? await supabaseAdmin.rpc("is_tenant_member", { _tenant_id: tenantId, _user_id: authed.userId })
+      : { data: false };
+    if (!tenantId || allowed !== true) {
       return new Response(JSON.stringify({ error: "Forbidden" }), {
         status: 403,
         headers: { "Content-Type": "application/json" },

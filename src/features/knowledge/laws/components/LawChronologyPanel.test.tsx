@@ -33,19 +33,13 @@ import { LawChronologyPanel } from "./LawChronologyPanel";
 
 const law = {
   id: "law-1",
-  tenant_id: "office-1",
   title: "Bauordnung",
   short_title: "BauO",
   jurisdiction: "land",
-  legal_act_id: null,
-  official_url: null,
   description: "",
-  created_by: "user-1",
-  updated_by: "user-1",
   created_at: "2026-01-01T10:00:00Z",
   updated_at: "2026-01-02T10:00:00Z",
   archived_at: null,
-  archived_by: null,
   revision: 1,
 } as Law;
 

@@ -118,6 +118,7 @@ it("shows the change overview, summary and highlighted side-by-side text", () =>
     screen.getByRole("heading", { name: /Lesefassung 2025.*Lesefassung 2026/ }),
   ).toBeInTheDocument();
   expect(screen.getAllByText("Inhaltlich geändert").length).toBeGreaterThan(0);
+  expect(screen.getByText("Paragraph")).toBeInTheDocument();
   expect(screen.getByText("allgemeinbildenden")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /§ 1/ })).toBeInTheDocument();
 });

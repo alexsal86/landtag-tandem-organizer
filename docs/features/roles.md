@@ -6,7 +6,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 
 ## Funktionen je Rolle
 
-### `abgeordneter` — 230 Funktionen
+### `abgeordneter` — 233 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -233,13 +233,16 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.persons` — Wissenspersonen und Zuständigkeit
 - `knowledge.legal-corpus` — Zentraler Bestand öffentlicher Rechtsvorschriften
 - `knowledge.law-text-reader` — Digitaler Gesetzestext und Gesetzesreader
-- `knowledge.laws-catalog` — Gesetzeskatalog und Rechtsgrundlagen
-- `knowledge.law-legal-act-link` — Verknüpfung interner Gesetzesakten mit öffentlichen Rechtsvorschriften
+- `knowledge.law-fulltext-search` — Serverseitige Volltextsuche im Gesetzeswortlaut
+- `knowledge.laws-catalog` — Zentraler Gesetzeskatalog und Rechtsgrundlagen
+- `knowledge.law-topics` — Gesetzesthemen und Ministeriumsvorschläge
 - `knowledge.law-links` — Zuordnung von Wissenseinträgen zu Gesetzen und Normen
-- `knowledge.law-proceedings` — Zuordnung parlamentarischer Vorgänge zu Gesetzen
+- `knowledge.law-proceedings` — Zuordnung parlamentarischer Vorgänge zu zentralen Rechtsakten
 - `knowledge.law-chronicle` — Chronik der Gesetzesakte
+- `knowledge.law-faction-notes` — Fraktionsweiter Fachvermerk an Normen
+- `knowledge.law-provision-notes` — Mandantenprivate Norm-Notizen
 
-### `bueroleitung` — 275 Funktionen
+### `bueroleitung` — 278 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -511,13 +514,16 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.management` — Wissensverwaltung
 - `knowledge.legal-corpus` — Zentraler Bestand öffentlicher Rechtsvorschriften
 - `knowledge.law-text-reader` — Digitaler Gesetzestext und Gesetzesreader
-- `knowledge.laws-catalog` — Gesetzeskatalog und Rechtsgrundlagen
-- `knowledge.law-legal-act-link` — Verknüpfung interner Gesetzesakten mit öffentlichen Rechtsvorschriften
+- `knowledge.law-fulltext-search` — Serverseitige Volltextsuche im Gesetzeswortlaut
+- `knowledge.laws-catalog` — Zentraler Gesetzeskatalog und Rechtsgrundlagen
+- `knowledge.law-topics` — Gesetzesthemen und Ministeriumsvorschläge
 - `knowledge.law-links` — Zuordnung von Wissenseinträgen zu Gesetzen und Normen
-- `knowledge.law-proceedings` — Zuordnung parlamentarischer Vorgänge zu Gesetzen
+- `knowledge.law-proceedings` — Zuordnung parlamentarischer Vorgänge zu zentralen Rechtsakten
 - `knowledge.law-chronicle` — Chronik der Gesetzesakte
+- `knowledge.law-faction-notes` — Fraktionsweiter Fachvermerk an Normen
+- `knowledge.law-provision-notes` — Mandantenprivate Norm-Notizen
 
-### `mitarbeiter` — 236 Funktionen
+### `mitarbeiter` — 239 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -750,13 +756,16 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.management` — Wissensverwaltung
 - `knowledge.legal-corpus` — Zentraler Bestand öffentlicher Rechtsvorschriften
 - `knowledge.law-text-reader` — Digitaler Gesetzestext und Gesetzesreader
-- `knowledge.laws-catalog` — Gesetzeskatalog und Rechtsgrundlagen
-- `knowledge.law-legal-act-link` — Verknüpfung interner Gesetzesakten mit öffentlichen Rechtsvorschriften
+- `knowledge.law-fulltext-search` — Serverseitige Volltextsuche im Gesetzeswortlaut
+- `knowledge.laws-catalog` — Zentraler Gesetzeskatalog und Rechtsgrundlagen
+- `knowledge.law-topics` — Gesetzesthemen und Ministeriumsvorschläge
 - `knowledge.law-links` — Zuordnung von Wissenseinträgen zu Gesetzen und Normen
-- `knowledge.law-proceedings` — Zuordnung parlamentarischer Vorgänge zu Gesetzen
+- `knowledge.law-proceedings` — Zuordnung parlamentarischer Vorgänge zu zentralen Rechtsakten
 - `knowledge.law-chronicle` — Chronik der Gesetzesakte
+- `knowledge.law-faction-notes` — Fraktionsweiter Fachvermerk an Normen
+- `knowledge.law-provision-notes` — Mandantenprivate Norm-Notizen
 
-### `praktikant` — 59 Funktionen
+### `praktikant` — 62 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -812,11 +821,14 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.ask` — Wissensfrage stellen
 - `knowledge.legal-corpus` — Zentraler Bestand öffentlicher Rechtsvorschriften
 - `knowledge.law-text-reader` — Digitaler Gesetzestext und Gesetzesreader
-- `knowledge.laws-catalog` — Gesetzeskatalog und Rechtsgrundlagen
-- `knowledge.law-legal-act-link` — Verknüpfung interner Gesetzesakten mit öffentlichen Rechtsvorschriften
+- `knowledge.law-fulltext-search` — Serverseitige Volltextsuche im Gesetzeswortlaut
+- `knowledge.laws-catalog` — Zentraler Gesetzeskatalog und Rechtsgrundlagen
+- `knowledge.law-topics` — Gesetzesthemen und Ministeriumsvorschläge
 - `knowledge.law-links` — Zuordnung von Wissenseinträgen zu Gesetzen und Normen
-- `knowledge.law-proceedings` — Zuordnung parlamentarischer Vorgänge zu Gesetzen
+- `knowledge.law-proceedings` — Zuordnung parlamentarischer Vorgänge zu zentralen Rechtsakten
 - `knowledge.law-chronicle` — Chronik der Gesetzesakte
+- `knowledge.law-faction-notes` — Fraktionsweiter Fachvermerk an Normen
+- `knowledge.law-provision-notes` — Mandantenprivate Norm-Notizen
 
 ### `admin` — 57 Funktionen
 
@@ -878,7 +890,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.review` — Wissensantwort prüfen und freigeben
 - `knowledge.management` — Wissensverwaltung
 
-### `superadmin` — 35 Funktionen
+### `superadmin` — 38 Funktionen
 
 - `decisions.notification-metrics` — Wirkung der Entscheidungs-Meldungen messen
 - `appointments.debrief` — Nachbereitung und Büro-Feedback
@@ -893,6 +905,8 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `admin.edge-function-security` — Edge-Function-Sicherheitsklassifikation
 - `admin.performance` — Performance- und Größen-Dashboard
 - `admin.tenants` — Mandantenverwaltung
+- `admin.tenant-topology` — Mandantentypen und Fraktionszuordnungen
+- `admin.fraktion-roles` — Mandantengebundene Fraktionsrollen
 - `admin.users-sessions` — Benutzer, MFA und Sitzungen
 - `admin.test-data` — Testdaten-Verwaltung
 - `admin.test-data-collaboration` — Testdaten für das Zusammenspiel Abgeordneter und Mitarbeiter
@@ -915,6 +929,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.legal-corpus` — Zentraler Bestand öffentlicher Rechtsvorschriften
 - `knowledge.legal-import` — Quellunabhängiger Import strukturierter Gesetzesfassungen
 - `knowledge.legal-admin` — Verwaltung des zentralen Rechtsdatenbestands und Import von Gesetzesfassungen
+- `knowledge.legal-usage` — Aggregierte Nutzung des Rechtsbestands
 
 ### `oeffentlich` — 6 Funktionen
 
@@ -968,6 +983,23 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.legal-corpus` — Zentraler Bestand öffentlicher Rechtsvorschriften
 - `knowledge.legal-import` — Quellunabhängiger Import strukturierter Gesetzesfassungen
 
+### `fraktionsgeschaeftsfuehrer` — 1 Funktionen
+
+- `admin.fraktion-roles` — Mandantengebundene Fraktionsrollen
+
+### `parlamentarischer_berater` — 2 Funktionen
+
+- `admin.fraktion-roles` — Mandantengebundene Fraktionsrollen
+- `knowledge.law-faction-notes` — Fraktionsweiter Fachvermerk an Normen
+
+### `fraktionsverwaltung` — 1 Funktionen
+
+- `admin.fraktion-roles` — Mandantengebundene Fraktionsrollen
+
+### `fraktionsmitglied` — 1 Funktionen
+
+- `admin.fraktion-roles` — Mandantengebundene Fraktionsrollen
+
 ## Rollen je Funktion
 
 | Funktion | Rollen |
@@ -982,6 +1014,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `admin.feature-catalog` | `superadmin` |
 | `admin.feature-flags` | `admin`, `superadmin` |
 | `admin.field-permissions` | `admin`, `bueroleitung` |
+| `admin.fraktion-roles` | `superadmin`, `fraktionsgeschaeftsfuehrer`, `parlamentarischer_berater`, `fraktionsverwaltung`, `fraktionsmitglied` |
 | `admin.gdpr` | `admin`, `superadmin` |
 | `admin.maintenance` | `system` |
 | `admin.onboarding-login` | `admin`, `bueroleitung`, `abgeordneter`, `mitarbeiter` |
@@ -992,6 +1025,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `admin.selftest-center` | `admin`, `bueroleitung`, `abgeordneter`, `mitarbeiter` |
 | `admin.system-pulse` | `admin`, `superadmin` |
 | `admin.templates-senders` | `admin`, `bueroleitung` |
+| `admin.tenant-topology` | `superadmin` |
 | `admin.tenants` | `superadmin`, `admin` |
 | `admin.test-data` | `admin`, `superadmin` |
 | `admin.test-data-collaboration` | `admin`, `superadmin` |
@@ -1183,14 +1217,18 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `knowledge.comments-follow` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `knowledge.global-question` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `knowledge.law-chronicle` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
-| `knowledge.law-legal-act-link` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
+| `knowledge.law-faction-notes` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`, `parlamentarischer_berater` |
+| `knowledge.law-fulltext-search` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `knowledge.law-links` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `knowledge.law-proceedings` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
+| `knowledge.law-provision-notes` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `knowledge.law-text-reader` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
+| `knowledge.law-topics` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `knowledge.laws-catalog` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `knowledge.legal-admin` | `superadmin` |
 | `knowledge.legal-corpus` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`, `superadmin`, `system` |
 | `knowledge.legal-import` | `superadmin`, `system` |
+| `knowledge.legal-usage` | `superadmin` |
 | `knowledge.management` | `bueroleitung`, `admin`, `mitarbeiter` |
 | `knowledge.permissions` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `knowledge.persons` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |

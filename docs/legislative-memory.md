@@ -1,3 +1,10 @@
+> **Umsetzungsstand 3. Dezember 2026:** Die mandantenbezogenen Gesetzesakten
+> (`public.laws`) sind entfallen. Es gibt nur noch den zentralen Rechtsbestand
+> (`legal_acts`); Büros stellen Wissensfragen direkt dazu, die im Büro bleiben.
+> Die Migration `20261203920000_unified_legal_base.sql` hängt bestehende Bezüge,
+> Vorgänge und Pins um. Die folgenden Abschnitte dokumentieren die Entstehung
+> und den früheren Stand.
+
 # Gesetzesgedächtnis – technische Spezifikation
 
 Stand: 2. Dezember 2026
@@ -789,7 +796,7 @@ Nicht ausgeführt: ein Browserpfad, ein Lauf im angemeldeten Selbsttest-Center, 
 Die Chronik ist der dritte Reiter der Gesetzesakte (`?reiter=chronik`) und führt zwei Informationsarten aus den bestehenden Daten zusammen, ohne eine eigene Timeline-Tabelle anzulegen:
 
 - **Öffentlich:** die dem Gesetz zugeordneten PARLIS-Vorgänge aus `law_proceedings` mit den unveränderten Kopfdaten aus `parlis_proceedings`.
-- **Intern:** die zugeordneten Wissenseinträge aus `knowledge_law_links`/`knowledge_questions` sowie ausgewählte fachlich relevante Ereignisse aus `knowledge_question_events` (`verified`, `review_requested`, `law_link_created`, `law_link_updated`). Nicht jede Metadatenänderung erscheint; Antwortänderungen sind bereits durch den Wissenseintrag selbst vertreten.
+- **Intern:** die zugeordneten Wissenseinträge aus `knowledge_law_links`/`knowledge_questions` sowie ausgewählte fachlich relevante Ereignisse aus `knowledge_question_events` (`verified`, `review_requested`, `law_link_updated`). Das bloße Anlegen eines Gesetzesbezugs erscheint nicht: Es belegt keine Rechtsentwicklung und erzeugte je verknüpfter Frage einen zusätzlichen Eintrag mit bloßem Erfassungsdatum; eine spätere Änderung des Bezugs (Norm, Rechtsstand) bleibt als Rechtsentwicklung sichtbar (Migration `20261204000700_law_chronology_without_link_created_events.sql`). Bei mehreren Bezügen derselben Frage zur selben Akte nennt ein `law_link_updated`-Ereignis bewusst keine Norm und keinen Rechtsstand, weil das Ereignis auf die Frage bezogen ist und keinen einzelnen Link identifiziert; eine womöglich falsche Norm wäre schlechter als keine (Migration `20261204001000_law_chronology_ambiguous_provision.sql`). Antwortänderungen sind bereits durch den Wissenseintrag selbst vertreten.
 
 Die Read-RPC `law_chronology(p_tenant, p_law, p_kind, p_from, p_to, p_provision, p_limit, p_offset)` aus `20261202490000_law_chronology.sql` vereinigt die Quellen per `UNION ALL`, prüft die aktive Büromitgliedschaft und das Gesetz des Mandanten (`42501`), validiert Art, Zeitraum und Paragraphenbezug (`22023`) und begrenzt `p_limit` auf 1–50. Sie liefert `items` und `total_count`; sortiert wird serverseitig absteigend nach Ereignisdatum (undeterminierte Einträge ans Ende), nicht nach dem Erfassungsdatum. Filter und Pagination laufen vollständig in der Datenbank.
 
@@ -923,6 +930,12 @@ Geprüft wurde der bestehende Stand aus zentralem Rechtsbestand, Import, Gesetze
 
 Die bestandenen Tests belegen Regeln, RLS-Grenzen, RPC-Verträge und die getestete Darstellungslogik. Sie belegen keinen vollständigen angemeldeten Geschäftsprozess, keine reale Rechtsquelle und keine juristische Richtigkeit der synthetischen Texte.
 
+### 8.12 Nachtrag: Aufklappbare Fragen im Gesetzeskatalog (3. Dezember 2026)
+
+- Jeder Treffer im Reiter „Gesetze“ hat rechts neben dem Anpinn-Symbol einen Pfeil. Er klappt die zugeordneten Fragen und Antworten des Gesetzes auf und wieder ein; `aria-expanded` und `aria-controls` beschreiben den Zustand, der Pfeil dreht sich, und die Abfrage startet erst beim Aufklappen.
+- Der Bereich nutzt dieselbe Read-RPC `law_knowledge_list` wie die Gesetzesakte. Sie sortiert nach der neuesten Frage bzw. der neuesten Antwort absteigend (späterer Zeitpunkt aus Anlage und Antwortstand, Migration `20261204000800_law_knowledge_newest_question_answer.sql`); reine Metadatenänderungen wie eine Zuweisung verschieben keinen Eintrag. „Mehr laden“ führt weitere Seiten in dieser Reihenfolge nach. Angezeigt werden nur die für das aktive Büro sichtbaren Einträge, ein Klick öffnet die Wissensfrage.
+- Geprüft am 4. Dezember 2026: `LawCatalog.test.tsx` (6 Tests, darunter Auf- und Einklappen mit Reihenfolge), `LawCatalogKnowledge.test.tsx` (4 Tests für Laden, Fehler, Leerzustand und Mehr-laden), `typecheck:knowledge`, `lint:knowledge`, `check:feature-catalog` und `npm run build`: **bestanden**. Ein angemeldeter Browser-Klicktest wurde nicht ausgeführt.
+
 ## 9. Abnahmekriterien
 
 | Nr. | Kriterium | Nachweis |
@@ -1010,3 +1023,14 @@ Spätere Aufträge dürfen nicht:
 - die Migrationsreihenfolge durch Änderungen an bereits angewendeten Migrationen umgehen.
 
 Der ursprüngliche Analyseauftrag endete ohne funktionale Änderungen. Die Umsetzungsaufträge vom 2. Dezember 2026 haben Datenbankgrundlage, Verknüpfung, Read-API, den Gesetzesreiter, die Verwaltungsoberfläche für Anlage, Bearbeitung, Archivierung und Wiederherstellung, die Gesetzesbezüge in der Wissensdetailansicht, die direkt verlinkbare Gesetzesdetailansicht sowie deren atomare Frage- und Sammelzuordnungsaktionen ergänzt. Das vollständige Selftest-Szenario `legislative-memory` und der zugehörige Server-Selbsttest sind implementiert und in der Registry erfasst. Der Gesetzesfilter der Wissensliste ist ebenfalls umgesetzt und wird über `knowledge_qa_law_filter_selftest` sowie den PGlite-Datenbanktest geprüft.
+
+## 13. Nachtrag vom 3. Dezember 2026: private Norm-Notizen und aggregierte Nutzung
+
+Die Migration `20261204000400_law_provision_notes.sql` ergänzt zwei getrennte Bausteine, ohne die vereinheitlichte Gesetzesbasis oder bestehende Migrationen zu verändern:
+
+- **Mandantenprivate Norm-Notizen:** `law_provision_notes` hängt an Büro, Rechtsakt, dauerhafter Norm und optional an einer Fassung sowie einer Wissensfrage. Die Tabelle ist für aktive Büromitglieder lesbar; direkte Schreibrechte gibt es nicht. Anlegen, Ändern und Löschen laufen über `law_provision_note_save` und `law_provision_note_delete`, Listen über `law_provision_notes_list`. Nur die verfassende Person darf ihre Notiz ändern oder löschen; eine veraltete Revision wird mit `40001` abgewiesen. Notizen erscheinen nicht in der Wissenssuche und werden nicht als Wissensbeitrag gezählt.
+- **Aggregierte Corpus-Nutzung:** `legal_corpus_admin_usage(p_days)` liefert ausschließlich Gesamtzahlen und Zählwerte je Akte: Fragen, offene und beantwortete Fragen, beteiligte Büros, letzte Nutzung sowie die Zahl der Norm-Notizen. Fragetexte, Notizinhalte, Autoren und einzelne Büro-IDs werden nicht ausgeliefert. Der Zugriff ist an `legal_corpus_can_write()` gebunden.
+
+Die Oberfläche zeigt die Notizen im digitalen Reader unter der ausgewählten Norm und die Nutzung als eigenen Reiter „Nutzung“ in der Superadmin-Verwaltung. Der Typen-Drift-Check `npm run check:supabase-type-drift` erzeugt die erwarteten Tabellen, Spalten und Funktionsargumente des Rechtsdatenbestands aus dem lokalen PGlite-Schema und vergleicht sie mit `src/integrations/supabase/types.ts`; Abweichungen brechen den Lauf ab.
+
+Grenzen: Der Drift-Check deckt bewusst den Rechtsdatenausschnitt ab, nicht das vollständige Schema aller Module; dafür wäre eine laufende Supabase-Instanz nötig. Die Notizoberfläche und der neue Verwaltungsreiter wurden nicht in einem angemeldeten Browser durchgeklickt. Die Datenbankregeln, die Mandantentrennung, der Revisionsschutz und die Aggregation sind im PGlite-Test `scripts/test-law-provision-notes.mjs` geprüft.

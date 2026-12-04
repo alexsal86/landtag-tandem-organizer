@@ -766,10 +766,10 @@ const SimpleLeafletMap: React.FC<LeafletKarlsruheMapProps> = ({
     if (hasRenderableBoundary(focusedDistrict.boundaries)) {
       const layer = L.geoJSON({ type: 'Feature', properties: {}, geometry: focusedDistrict.boundaries } as GeoJSON.Feature);
       const bounds = layer.getBounds();
-      if (bounds.isValid()) map.fitBounds(bounds, { padding: [32, 32], maxZoom: 11, animate: true, duration: 0.6 });
+      if (bounds.isValid()) map.fitBounds(bounds, { padding: [32, 32], maxZoom: 11, animate: false });
     } else if (focusedDistrict.center_coordinates) {
       const { lat, lng } = focusedDistrict.center_coordinates;
-      if (Number.isFinite(lat) && Number.isFinite(lng)) map.setView([lat, lng], 10, { animate: true });
+      if (Number.isFinite(lat) && Number.isFinite(lng)) map.setView([lat, lng], 10, { animate: false });
     }
   }, [focusedDistrict, mapReady]);
 

@@ -97,3 +97,42 @@ export function periodYears(period: ElectionPeriodRow | null | undefined): strin
   if (!period?.starts_on || !period.ends_on) return null;
   return `${period.starts_on.slice(0, 4)}–${period.ends_on.slice(0, 4)}`;
 }
+
+export type MinistryAssignment = { legislature: number; ressort: string; line_id: string | null };
+
+export function resolveMinistryLine(
+  override: Pick<MinistryAssignment, "line_id"> | undefined,
+  suggestedLine: string | null,
+) {
+  return override ? override.line_id : suggestedLine;
+}
+
+export interface MinistryMappings {
+  sources: MinistrySourceRow[];
+  assignments: MinistryAssignment[];
+  links: { line_id: string; topic_id: string }[];
+  suggestions: MinistrySuggestionRow[];
+  periods: ElectionPeriodRow[];
+}
+
+export function suggestCurrentMinistries(topicIds: string[], mappings: MinistryMappings) {
+  const { sources, assignments, links, suggestions, periods } = mappings;
+  const legislature = currentLegislature(periods, sources);
+  if (legislature === null) return { legislature, matches: [] };
+
+  const assignedTopics = new Set(topicIds);
+  const overrides = new Map(
+    assignments.filter(row => row.legislature === legislature).map(row => [row.ressort, row]),
+  );
+  const matches = ministriesForLegislature(legislature, sources, suggestions)
+    .flatMap(({ ressort, suggestedLine }) => {
+      const lineId = resolveMinistryLine(overrides.get(ressort), suggestedLine);
+      const matchingTopics = links
+        .filter(link => link.line_id === lineId && assignedTopics.has(link.topic_id))
+        .map(link => link.topic_id);
+      return matchingTopics.length ? [{ ressort, topicIds: matchingTopics }] : [];
+    })
+    .sort((a, b) => b.topicIds.length - a.topicIds.length);
+
+  return { legislature, matches };
+}

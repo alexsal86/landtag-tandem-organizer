@@ -28,17 +28,23 @@ export function lawProvisionLegalAsOf(
 
 export function lawProvisionActionContext(
   lawId: string,
-  provision: Pick<LegalProvisionVersion, "provision_id" | "label" | "heading">,
+  provision: Pick<
+    LegalProvisionVersion,
+    "id" | "provision_id" | "label" | "heading"
+  >,
   version: Pick<
     LegalActVersion,
-    "id" | "version_label" | "status" | "valid_from" | "valid_to"
+    "version_label" | "status" | "valid_from" | "valid_to"
   >,
 ): LawProvisionActionContext {
   const heading = provision.heading?.trim();
   return {
     lawId,
     provisionId: provision.provision_id,
-    provisionVersionId: version.id,
+    // Die konkrete Normfassung ist die Zeile aus legal_provision_versions.
+    // version.id ist nur die Gesamtfassung und wird vom Server nicht als
+    // Normfassungs-ID akzeptiert.
+    provisionVersionId: provision.id,
     provisionLabel: heading
       ? `${provision.label} – ${heading}`
       : provision.label,

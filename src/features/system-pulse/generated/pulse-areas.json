@@ -2549,7 +2549,6 @@
         "knowledge_law_links",
         "knowledge_questions",
         "law_proceedings",
-        "laws",
         "legal_acts"
       ],
       "workflows": [
@@ -2642,17 +2641,17 @@
         {
           "scenario": "law-proceedings",
           "title": "Vorgangszuordnungen zu Gesetzen",
-          "description": "Prüft die mandantenbezogene Zuordnung parlamentarischer PARLIS-Vorgänge zu Gesetzen über die echten RPCs: fachliche Beziehungstypen, getrimmte Angaben, Duplikatsperre je Gesetz/Vorgang/Einordnung, Revisionskonflikte, Änderung und Entfernen samt append-only-Verlauf, zusammengesetzte Fremdschlüssel, Archivierung ohne Verknüpfungsverlust sowie unveränderte PARLIS-Originaldaten. Dazu kommen Reiter- und Filterregeln der Gesetzesakte, die filterbare Vorgangsliste mit PARLIS-Kopfdaten, die gebündelten Gesetzesbezüge an der PARLIS-Liste samt Zuordnung mehrerer Gesetze, die chronologische Gesetzesakte aus öffentlichen Vorgängen und internem Wissen sowie die Lesetrennung nach Mandant.",
+          "description": "Prüft die mandantenbezogene Zuordnung parlamentarischer PARLIS-Vorgänge zu zentralen Rechtsakten über die echten RPCs: fachliche Beziehungstypen, getrimmte Angaben, Duplikatsperre je Rechtsakt/Vorgang/Einordnung, Revisionskonflikte, Änderung und Entfernen samt append-only-Verlauf, zusammengesetzte Fremdschlüssel sowie unveränderte PARLIS-Originaldaten. Dazu kommen Reiter- und Filterregeln der Akte, die filterbare Vorgangsliste mit PARLIS-Kopfdaten, die gebündelten Gesetzesbezüge an der PARLIS-Liste, die chronologische Akte aus öffentlichen Vorgängen und internem Wissen sowie die Lesetrennung nach Mandant. Rechtsakte werden ausschließlich zentral bereitgestellt; Büros legen keine eigenen Gesetze mehr an.",
           "checks": [
             "Die fachlichen Beziehungstypen Gesetzentwurf, Änderungsantrag, Parlamentarische Anfrage, Antrag, Stellungnahme, Umsetzung und Evaluation sowie Sonstiger Bezug sind vollständig und eindeutig",
             "Unbekannte Beziehungstypen und ungetrimmte PARLIS-IDs werden abgewiesen; die Vorgangs-ID wird nie normalisiert",
-            "law_proceeding_link_create prüft knowledge.write, den Mandanten des Gesetzes und die Existenz des Vorgangs in der angegebenen Wahlperiode",
-            "Ein Vorgang wird je Gesetz und Beziehungstyp nur einmal zugeordnet; unterschiedliche Einordnungen bleiben möglich",
+            "law_proceeding_link_create prüft knowledge.write, die Existenz des zentralen Rechtsakts und die Existenz des Vorgangs in der angegebenen Wahlperiode",
+            "Ein Vorgang wird je Rechtsakt und Beziehungstyp nur einmal zugeordnet; unterschiedliche Einordnungen bleiben möglich",
             "Normbezug und Notiz werden getrimmt und serverseitig in der Länge begrenzt",
             "law_proceeding_link_update und law_proceeding_link_remove prüfen die erwartete Revision und liefern bei Abweichung PT409",
             "Anlegen, Ändern und Entfernen schreiben einen append-only-Verlauf mit Akteur, Revision und Snapshot",
-            "Zusammengesetzte Fremdschlüssel halten Mandant und Gesetz sowie Wahlperiode und Vorgang konsistent",
-            "Archivierte Gesetze behalten alle Vorgangszuordnungen; neue Zuordnungen sind gesperrt, bestehende bleiben bearbeitbar",
+            "Zusammengesetzte Fremdschlüssel halten Mandant und Rechtsakt sowie Wahlperiode und Vorgang konsistent",
+            "Ein archivierter zentraler Rechtsakt behält alle Vorgangszuordnungen; neue Zuordnungen sind gesperrt",
             "PARLIS-Originaldaten werden weder kopiert noch verändert und bleiben für authenticated schreibgeschützt",
             "Direkte INSERT-, UPDATE- und DELETE-Rechte auf law_proceedings und law_proceeding_events sind für authenticated entzogen",
             "law_proceeding_list liefert nur Einträge des eigenen Büros, filtert nach Wahlperiode und Beziehungstyp und begrenzt die Seitengröße auf 1 bis 50",
@@ -2660,7 +2659,7 @@
             "Reiter und Filter der Gesetzesakte werden aus der URL gelesen; ungültige Werte werden verworfen und die Vorgänge erst beim Öffnen des Reiters geladen",
             "Die Zuordnung erfolgt ausschließlich durch eine ausdrückliche Auswahl im Dialog; es gibt keine automatische Zuordnung oder Übernahme von Regierungsantworten",
             "law_proceeding_targets liefert die Bezüge aller sichtbaren Vorgänge eines Blocks in einem Aufruf, nur für den eigenen Mandanten, mit höchstens 200 Zielen",
-            "Die PARLIS-Liste zeigt vorhandene Gesetzesbezüge kompakt und verlinkt in die gefilterte Gesetzesakte; die Aktion ordnet ein oder mehrere Gesetze mit gemeinsamer Einordnung zu",
+            "Die PARLIS-Liste zeigt vorhandene Rechtsaktbezüge kompakt und verlinkt in die gefilterte Akte; die Aktion ordnet einen oder mehrere zentrale Rechtsakte mit gemeinsamer Einordnung zu",
             "Der Reiter Chronik führt öffentliche PARLIS-Vorgänge, interne Wissenseinträge und ausgewählte Wissensereignisse aus den bestehenden Daten zusammen, ohne eine eigene Timeline-Tabelle anzulegen",
             "Chronikeinträge werden absteigend nach Ereignis- bzw. Dokumentationsdatum sortiert und nach Jahren gruppiert; Wahlperioden erscheinen nur aus expliziten PARLIS-Angaben und werden für internes Wissen nicht erfunden",
             "Ereignis-, Wissensstand-, Rechtsstand- und Erfassungsdatum bleiben getrennt; ein später erfasster historischer Sachverhalt wird nicht nach seinem Erfassungsdatum einsortiert",
@@ -2670,7 +2669,7 @@
           "tables": [
             "law_proceedings",
             "law_proceeding_events",
-            "laws",
+            "legal_acts",
             "parlis_proceedings",
             "knowledge_questions",
             "knowledge_law_links",
@@ -2748,7 +2747,9 @@
             "Ein Fassungsbezug wird nur aus einer ausdrücklich gewählten oder der ersten veröffentlichten Fassung angeboten",
             "Wissensaktionen übernehmen Gesetz, dauerhafte Norm und konkrete Fassung in den vorhandenen Dialogen",
             "Nur eine abgeschlossene historische Fassung füllt den Rechtsstand vor; laufende und zukünftige Fassungen bleiben offen",
-            "Wissenszähler werden je Norm als sichtbare Einträge und offene Fragen formatiert und gebündelt geladen"
+            "Wissenszähler werden je Norm als sichtbare Einträge und offene Fragen formatiert und gebündelt geladen",
+            "Die bestandsweite Volltextsuche liefert Treffer mit Gesetz, Fassung und Normschlüssel für den Direktsprung",
+            "Server-Snippets werden an den Markern in normale und hervorgehobene Abschnitte geteilt; unpaarige Marker erscheinen nicht als Rohmarkup"
           ],
           "tables": [
             "legal_acts",
@@ -2757,12 +2758,17 @@
             "legal_provision_versions"
           ],
           "features": [
+            "knowledge.law-fulltext-search",
             "knowledge.law-text-reader"
           ],
           "steps": [
             {
               "id": "reader-rules",
               "label": "Reader: URL, Hierarchie, Suche und Fassungsauswahl"
+            },
+            {
+              "id": "fulltext-rules",
+              "label": "Bestandsweite Volltextsuche: Snippet, Pfad und Grenzen"
             },
             {
               "id": "comparison-rules",
@@ -2775,73 +2781,87 @@
             {
               "id": "published-version-read",
               "label": "Read-RPC einer veröffentlichten Fassung"
+            },
+            {
+              "id": "fulltext-search",
+              "label": "Volltextsuche gegen den veröffentlichten Bestand"
             }
           ]
         },
         {
           "scenario": "laws-catalog",
-          "title": "Gesetzeskatalog",
-          "description": "Prüft den mandantenbezogenen Gesetzeskatalog über die echten RPCs: Anlage mit serverseitiger Identität, bereinigte Felder und URL-Prüfung, Duplikatsperre je Büro, Revisionskonflikte, Archivierung und Wiederherstellung samt Kollisionsschutz. Dazu kommen die optionale Verknüpfung mit dem öffentlichen Rechtsbestand, die durchsuchbare Auswahl nach Titel, Abkürzung und Rechtsgebiet, explizite statt automatische Trefferübernahme, die begrenzte Katalogliste, die Lesetrennung nach Mandant und die gesperrten direkten Schreibpfade. Zentrale veröffentlichte Vorschriften erscheinen automatisch ohne lokale Kopie; Anpinnen ist eine persönliche, mandantenbezogene Markierung.",
+          "title": "Gesetzeskatalog: zentraler Rechtsbestand",
+          "description": "Prüft den vereinheitlichten Gesetzeskatalog über die echten RPCs: Es gibt nur noch den zentral bereitgestellten, veröffentlichten Rechtsbestand; ein Büro kann keinen eigenen Gesetzestext anlegen, muss aber auch nichts kopieren. Die Katalogliste liefert ausschließlich zentrale Akten mit mandantenbezogenen Wissens- und Offen-Zählern, Suche, Limit und persönlicher Anpinn-Markierung. Der Server-Selbsttest deckt Anpinnen, Suche, Mandantentrennung und die Wissenszähler ab; ein eigener Schritt belegt, dass die frühere lokale Gesetzestabelle und ihre Anlage-RPCs nicht mehr existieren.",
           "checks": [
-            "laws_create übernimmt Titel, Kurzbezeichnung, Zuständigkeit, URL und Beschreibung bereinigt und setzt created_by/updated_by aus der Sitzung",
-            "Eine aktive Kurzbezeichnung ist je Mandant eindeutig; Groß-/Kleinschreibung und Leerzeichen werden normalisiert (23505)",
-            "Unsichere oder zu lange URLs, leere Titel und ungültige Zuständigkeiten werden abgewiesen (22023)",
-            "laws_update, laws_archive und laws_restore prüfen die erwartete Revision und liefern bei Abweichung PT409",
-            "Archivierte Einträge sind nicht änderbar und geben ihre Kurzbezeichnung für neue aktive Einträge frei",
-            "Die Wiederherstellung wird bei belegter Kurzbezeichnung abgewiesen (23505); nach Freigabe gelingt sie",
-            "Direkte INSERT-, UPDATE- und DELETE-Rechte auf laws sind für authenticated entzogen",
-            "Die begrenzte Katalogliste liefert nur eigene Einträge, respektiert das Limit und weist fremde Mandanten ab",
-            "Veröffentlichte zentrale Vorschriften erscheinen im Bereich all, central und pinned automatisch, ohne eine laws-Kopie anzulegen; der Bereich tenant bleibt lokal",
-            "Anpinnen ist persönlich und mandantenbezogen; angepinnte Treffer stehen oben und das Lösen entfernt die Markierung",
-            "Ungültige Katalogbereiche werden serverseitig abgewiesen (22023)",
-            "Der Gesetzesdialog bietet Baden-Württemberg, Bund, Europäische Union und Sonstige und weist leere Pflichtfelder sowie unsichere URLs vor dem RPC ab",
-            "Die zentrale Auswahl durchsucht Titel, Kurzbezeichnung, amtliche Abkürzung und Rechtsgebiet; Treffer werden erst durch einen ausdrücklichen Klick übernommen",
-            "Eine bereits anderweitig im Büro verknüpfte öffentliche Vorschrift wird als solche angezeigt und kann nicht erneut ausgewählt werden",
-            "Die Zuordnung bleibt optional; Gesetze ohne veröffentlichte zentrale Fassung bleiben vollständig verwendbar",
-            "Änderungen an der Zuordnung werden append-only protokolliert; Wissens- und PARLIS-Bezüge bleiben unberührt"
+            "Ministeriumsvorschläge berücksichtigen nur die laufende Wahlperiode, gespeicherte Ressortzuordnungen und passende Gesetzesthemen",
+            "Die Katalogliste liefert ausschließlich veröffentlichte zentrale Rechtsakte mit catalog_kind central und dem aktiven Büro als tenant_id",
+            "Die Suche nach Titel, Kurzbezeichnung und amtlicher Abkürzung ist begrenzt und liefert bei einem synthetischen Begriff keine Treffer",
+            "Wissens- und Offen-Zähler zählen nur aktive Wissensbezüge des eigenen Büros",
+            "Anpinnen ist eine persönliche, mandantenbezogene Markierung; angepinnte Akten stehen oben und das Lösen entfernt die Markierung",
+            "Ein fremder Mandant wird von der Katalog-RPC mit 42501 abgewiesen",
+            "Die frühere lokale Gesetzestabelle laws und die Anlage-/Änderungs-RPCs laws_create, laws_update, laws_archive und laws_restore existieren nicht mehr",
+            "Die Detailroute bleibt direkt verlinkbar; der Geltungsbereich wird einheitlich beschriftet",
+            "Der zentrale Katalog-Selbsttest und der Selbsttest der einheitlichen Gesetzesbasis laufen in einer Untertransaktion und rollen alle Prüfdaten zurück",
+            "Die Wissensliste zum Gesetz sortiert nach der neuesten Frage bzw. Antwort; ein späteres updated_at verschiebt keinen Eintrag",
+            "Norm-Notizen validieren Norm und Fassung serverseitig, sind nicht direkt beschreibbar und bleiben auf das eigene Büro beschränkt",
+            "Der Fraktions-Fachvermerk validiert die dauerhafte Norm, ist nicht direkt beschreibbar und wird nur über die Fraktionsaktion für parlamentarische Berater gepflegt",
+            "Die aggregierte Corpus-Nutzung liefert nur Zählwerte und Akten, keine Fragetexte, Notizinhalte oder Bürozuordnungen",
+            "Der Fraktions-Fachvermerk ist an die dauerhafte Norm gebunden, für verknüpfte Büros lesbar und nur für parlamentarische Berater über eine explizite Fraktionsaktion schreibbar"
           ],
           "tables": [
-            "laws",
             "legal_acts",
-            "law_legal_act_link_events",
-            "law_catalog_pins"
+            "legal_act_topics",
+            "legal_act_versions",
+            "law_catalog_pins",
+            "law_fraktion_notes",
+            "law_provision_notes",
+            "knowledge_law_links",
+            "knowledge_questions",
+            "knowledge_question_events"
           ],
           "features": [
-            "knowledge.law-legal-act-link",
-            "knowledge.laws-catalog"
+            "knowledge.law-faction-notes",
+            "knowledge.law-provision-notes",
+            "knowledge.law-topics",
+            "knowledge.laws-catalog",
+            "knowledge.legal-usage"
           ],
           "steps": [
             {
-              "id": "editor-rules",
-              "label": "Gesetzesdialog: Geltungsbereiche und Eingabeprüfung"
+              "id": "law-topic-ministry",
+              "label": "Zuständigkeit aus Gesetzesthemen der laufenden Wahlperiode vorschlagen"
             },
             {
-              "id": "central-selection-rules",
-              "label": "Zentrale Auswahl und Dublettenschutz im Dialog"
+              "id": "detail-rules",
+              "label": "Detailroute und Geltungsbereich"
             },
             {
-              "id": "central-search-read",
-              "label": "Öffentliche Auswahl ist über die RPC erreichbar"
-            },
-            {
-              "id": "catalog-scope-rules",
-              "label": "Katalogbereiche und Anpinnen: reine Regeln"
+              "id": "central-catalog-read",
+              "label": "Zentrale Katalogliste, Suche und Mandantengrenze lesen"
             },
             {
               "id": "central-catalog-selftest",
               "label": "Zentrale Sichtbarkeit und Anpinnen prüfen"
             },
             {
-              "id": "catalog-lifecycle",
-              "label": "Katalog anlegen, ändern, archivieren und wiederherstellen"
+              "id": "legal-base-selftest",
+              "label": "Einheitliche Gesetzesbasis prüfen"
             },
             {
-              "id": "tenant-read-scope",
-              "label": "Lesen bleibt auf das eigene Büro begrenzt"
+              "id": "knowledge-ordering-selftest",
+              "label": "Reihenfolge der Wissensliste prüfen"
             },
             {
-              "id": "bounded-list-read",
-              "label": "Begrenzte Katalogliste und Suche prüfen"
+              "id": "faction-note-contract",
+              "label": "Fraktions-Fachvermerk: Normbindung und Schreibschutz"
+            },
+            {
+              "id": "provision-notes-contract",
+              "label": "Private Norm-Notizen und aggregierte Nutzung"
+            },
+            {
+              "id": "no-local-law-api",
+              "label": "Lokale Gesetzestabelle und Anlage-RPCs sind entfernt"
             }
           ]
         },
@@ -2870,16 +2890,20 @@
             "Archivierung erhält alle Zuordnungen und sperrt nur neue Änderungen; das Wiederherstellen bringt sie unverändert zurück",
             "Mehr als 100 aktive Zuordnungen je Wissenseintrag werden in der Datenbank abgewiesen; ein Zusammenführen über dem Limit bricht vollständig ab",
             "Die Wissensliste filtert nach einem Gesetz, kombiniert Themen, Status und Zuständigkeit, durchsucht Gesetzestitel, Abkürzungen und Paragraphen und gewichtet Treffer im Wissensinhalt höher als reine Gesetzestreffer",
-            "Ein direkter Bezug zu einem zentralen Rechtsakt setzt legal_act_id und lässt law_id leer; die Datenbank erzwingt genau einen Scope",
-            "Die zentralen Wissensaktionen erkennen den Rechtsakt ohne lokale Aktenkopie und prüfen Norm, Fassung und Veröffentlichung gegen denselben Rechtsakt",
-            "Zentrale Wissensliste, Normzähler und Chronik liefern dieselben Wissensbezüge wie bei einer lokalen Akte, ohne eine laws-Kopie anzulegen"
+            "Ein Wissensbezug zeigt ausschließlich auf legal_act_id des zentralen Rechtsakts; ein lokaler Gesetzes-Scope existiert nicht mehr",
+            "Die zentralen Wissensaktionen prüfen Norm, Fassung und Veröffentlichung gegen denselben zentralen Rechtsakt",
+            "Zentrale Wissensliste, Normzähler und Chronik liefern die Wissensbezüge direkt am Rechtsakt, ohne lokale Aktenkopie",
+            "Es gibt keinen lokalen Gesetzes-Schreibpfad mehr; Büros legen nur noch Wissensbezüge an"
           ],
           "tables": [
             "knowledge_law_links",
             "knowledge_questions",
             "knowledge_question_events",
             "knowledge_question_topics",
-            "laws",
+            "legal_acts",
+            "legal_act_versions",
+            "legal_provisions",
+            "legal_provision_versions",
             "topics"
           ],
           "features": [
@@ -2918,7 +2942,7 @@
             },
             {
               "id": "law-knowledge-read",
-              "label": "Begrenzte Wissensliste und Aggregatzahlen je Gesetz prüfen"
+              "label": "Begrenzte Wissensliste und Aggregatzahlen je zentralem Rechtsakt prüfen"
             },
             {
               "id": "tenant-read-scope",
@@ -2964,8 +2988,7 @@
             "legal_import_runs",
             "legal_import_findings",
             "legal_sources",
-            "legal_source_documents",
-            "law_legal_act_link_event_archive"
+            "legal_source_documents"
           ],
           "features": [
             "knowledge.legal-admin",
@@ -3014,23 +3037,24 @@
         {
           "scenario": "legislative-memory",
           "title": "Gesetzesgedächtnis: vollständiger Lebenszyklus",
-          "description": "Prüft den durchgängigen Gesetzesgedächtnis-Ablauf über die echten RPCs: Gesetz anlegen und suchen, bestehendes Wissen mit Norm und Rechtsstand zuordnen, in der Gesetzesakte anzeigen, eine Frage direkt aus der Akte anlegen, dasselbe Wissen einem zweiten Gesetz zuordnen, die Antwort im Wissensmodul bearbeiten, die Änderung in der Akte nachvollziehen, die Zuordnung entfernen sowie das Gesetz archivieren und wiederherstellen. Enthalten sind Revisionskonflikte, Duplikate, offene Fragen, archivierte Gesetze und gesperrte direkte Schreibpfade.",
+          "description": "Prüft den durchgängigen Gesetzesgedächtnis-Ablauf über die echten RPCs am zentralen Rechtsbestand: einen veröffentlichten Rechtsakt verwenden, bestehendes Wissen mit Norm und Rechtsstand zuordnen, die Zuordnung in der Akte und Chronik nachvollziehen, eine Frage direkt aus der Akte anlegen, dasselbe Wissen einem zweiten zentralen Rechtsakt zuordnen, die Antwort im Wissensmodul bearbeiten und die Zuordnung entfernen. Enthalten sind Revisionskonflikte, Duplikate, offene Fragen und gesperrte direkte Schreibpfade; lokale Gesetzesakten gibt es nicht mehr.",
           "checks": [
-            "Gesetz wird über laws_create angelegt, getrimmt und mit Sitzungsidentität gespeichert",
-            "laws_list findet das angelegte Gesetz über Kurzbezeichnung und Suche",
-            "Bestehendes Wissen – beantwortet oder offen – wird mit Paragraph und Rechtsstand atomar zugeordnet",
-            "Die Gesetzesakte zeigt den Wissenseintrag samt Normverweis und konsistenten Zählern",
-            "Eine Wissensfrage wird direkt aus der Gesetzesakte atomar und offen mit Gesetzesbezug angelegt",
-            "Dasselbe Wissen wird einem zweiten Gesetz zugeordnet und in beiden Akten angezeigt",
+            "Ein veröffentlichter zentraler Rechtsakt wird über law_catalog_list gefunden; ein lokales Gesetz wird nicht angelegt",
+            "Bestehendes Wissen – beantwortet oder offen – wird mit Paragraph und Rechtsstand atomar am zentralen Rechtsakt zugeordnet",
+            "Die Akte und die Chronik zeigen den Wissenseintrag samt Normverweis und konsistenten Zählern",
+            "Eine Wissensfrage wird direkt aus der Akte atomar und offen mit Bezug auf den zentralen Rechtsakt angelegt",
+            "Dasselbe Wissen wird einem zweiten zentralen Rechtsakt zugeordnet und in beiden Akten angezeigt",
             "Die Antwort wird im ursprünglichen Wissensmodul bearbeitet; Revision und Verlauf bleiben erhalten",
-            "Die Gesetzesakte liest die aktualisierte Kurzantwort und Frage-Revision",
+            "Die Akte liest die aktualisierte Kurzantwort und Frage-Revision",
             "Eine Zuordnung wird entfernt; die andere bleibt erhalten und der frühere Stand bleibt im Verlauf",
-            "Doppelte Zuordnungen und archivierte Gesetze werden abgewiesen; offene Fragen erhalten Bezüge ohne Antwortrevision",
-            "Gesetz wird archiviert und mit erhaltener Zuordnung wiederhergestellt",
-            "Fremde Gesetze, fremde Mandanten und direkte Tabellenschreibzugriffe werden abgewiesen"
+            "Doppelte Zuordnungen und unbekannte Rechtsakte werden abgewiesen; offene Fragen erhalten Bezüge ohne Antwortrevision",
+            "Fremde Mandanten und direkte Tabellenschreibzugriffe werden abgewiesen; der lokale Gesetzes-Schreibpfad fehlt"
           ],
           "tables": [
-            "laws",
+            "legal_acts",
+            "legal_act_versions",
+            "legal_provisions",
+            "legal_provision_versions",
             "knowledge_law_links",
             "knowledge_questions",
             "knowledge_question_events"
@@ -3046,11 +3070,11 @@
             },
             {
               "id": "complete-lifecycle",
-              "label": "Gesetz, Wissen, Antwort, Zuordnung, Archiv und Verlauf durchlaufen"
+              "label": "Zentraler Rechtsakt, Wissen, Antwort, Zuordnung und Verlauf durchlaufen"
             },
             {
               "id": "access-boundaries",
-              "label": "Fremde Gesetze und direkte Schreibpfade werden abgewiesen"
+              "label": "Fremde Mandanten und direkte Schreibpfade werden abgewiesen"
             }
           ]
         }
@@ -4415,6 +4439,8 @@
           "title": "Zugriffsschutz (Bürogrenzen und Entscheiderrolle)",
           "description": "Prüft Schreibsperren mit der aktuellen Anmeldung und die Entscheidung einer Terminanfrage gemäß der tatsächlichen Rolle.",
           "checks": [
+            "Fraktionsaktionen sind im Büro und bei unbekannter Regel gesperrt",
+            "Fraktionszuordnungen sind typgerecht, zeitlich eindeutig und der Plattformverwaltung vorbehalten",
             "Fachdatenabfragen werden zentral auf das aktive Büro begrenzt",
             "Schreibversuch mit fremder Büro-ID scheitert am Client-Schutz oder an RLS",
             "Unberechtigte Rolle darf nicht entscheiden",
@@ -4428,15 +4454,35 @@
             "Von allen abmelden widerruft serverseitig und beendet danach sofort die lokale Sitzung"
           ],
           "tables": [
-            "appointment_requests"
+            "appointment_requests",
+            "fraktion_buero_links"
           ],
           "features": [
             "admin.access-boundaries",
             "admin.action-permissions",
+            "admin.fraktion-roles",
+            "admin.tenant-topology",
             "chat.messages",
-            "knowledge.permissions"
+            "knowledge.permissions",
+            "mywork.dashboard"
           ],
           "steps": [
+            {
+              "id": "fraktion-role-separation",
+              "label": "Fraktionsrollen geben keine Büroflags und keine Rechte in fremden Mandanten"
+            },
+            {
+              "id": "mywork-new-counts-boundary",
+              "label": "Neu-Zähler bleiben beim eigenen Konto im gewählten Büro"
+            },
+            {
+              "id": "office-profile-projection",
+              "label": "Die Büro-Personenliste liefert die freigegebenen Profilfelder"
+            },
+            {
+              "id": "fraktion-tenant-topology",
+              "label": "Fraktionszuordnungen sind gültig und bleiben in der Plattformverwaltung"
+            },
             {
               "id": "edge-tenant-role-boundary",
               "label": "Erhöhte Rechte gelten nur im ausgewählten Büro"

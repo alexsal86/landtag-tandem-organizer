@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useToast } from "@/components/ui/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import type { Enums } from "@/integrations/supabase/types";
 import { Building2, ChevronRight, ChevronLeft, Loader2, Copy, Check, Sparkles, AlertTriangle } from "lucide-react";
 import { notify } from "@/lib/notify";
 import { TenantHandoverChecklist } from "./TenantHandoverChecklist";
@@ -122,6 +123,9 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   templateTenants: TenantOption[];
+  fraktionExists: boolean;
+  /** Fester Mandantentyp: blendet die Typauswahl aus. */
+  fixedTenantType?: Enums<"tenant_type">;
   onCreated: () => void;
 }
 
@@ -136,13 +140,16 @@ interface ProvisionResult {
   steps?: Record<TenantStepKey, TenantStepState>;
 }
 
-export function TenantProvisioningWizard({ open, onOpenChange, templateTenants, onCreated }: Props): React.JSX.Element {
+export function TenantProvisioningWizard({ open, onOpenChange, templateTenants, fraktionExists, fixedTenantType, onCreated }: Props): React.JSX.Element {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [submitting, setSubmitting] = useState<boolean>(false);
+  const request = useRef<{ input: string; id: string } | null>(null);
   const [result, setResult] = useState<ProvisionResult | null>(null);
   const [passwordCopied, setPasswordCopied] = useState<boolean>(false);
 
   // Step 1
+  const [tenantType, setTenantType] = useState<Enums<"tenant_type">>(fixedTenantType ?? "buero");
+  useEffect(() => { if (open) setTenantType(fixedTenantType ?? "buero"); }, [open, fixedTenantType]);
   const [name, setName] = useState<string>("");
   const [description, setDescription] = useState<string>("");
   const [constituency, setConstituency] = useState<string>("");
@@ -171,6 +178,7 @@ export function TenantProvisioningWizard({ open, onOpenChange, templateTenants, 
     setSubmitting(false);
     setResult(null);
     setPasswordCopied(false);
+    setTenantType(fixedTenantType ?? "buero");
     setName("");
     setDescription("");
     setConstituency("");
@@ -200,7 +208,8 @@ export function TenantProvisioningWizard({ open, onOpenChange, templateTenants, 
     onOpenChange(next);
   };
 
-  const canNextFromStep1 = name.trim().length > 0;
+  const isFraktion = tenantType === "fraktion";
+  const canNextFromStep1 = name.trim().length > 0 && (!isFraktion || !fraktionExists);
   const canNextFromStep2 = seedMode !== "clone" || Boolean(cloneFromTenantId);
   const canSubmit =
     !createAdmin || (adminEmail.trim().length > 0 && adminName.trim().length > 0);
@@ -209,8 +218,10 @@ export function TenantProvisioningWizard({ open, onOpenChange, templateTenants, 
     setSubmitting(true);
     try {
       const settings = {
-        constituency: constituency.trim(),
-        constituency_number: constituencyNumber.trim(),
+        ...(!isFraktion && {
+          constituency: constituency.trim(),
+          constituency_number: constituencyNumber.trim(),
+        }),
         city: city.trim(),
         state: stateValue,
         party: party.trim(),
@@ -224,22 +235,28 @@ export function TenantProvisioningWizard({ open, onOpenChange, templateTenants, 
 
       const payload = {
         action: "provisionTenant",
+        tenantType,
         name: name.trim(),
         description: description.trim() || null,
         settings,
         appName: appName.trim() || "LandtagsOS",
         appSubtitle: appSubtitle.trim() || "Koordinationssystem",
-        seedMode,
-        cloneFromTenantId: seedMode === "clone" ? cloneFromTenantId : undefined,
-        adminUser: createAdmin
+        seedMode: isFraktion ? "empty" : seedMode,
+        cloneFromTenantId: !isFraktion && seedMode === "clone" ? cloneFromTenantId : undefined,
+        adminUser: !isFraktion && createAdmin
           ? { email: adminEmail.trim(), displayName: adminName.trim() }
           : undefined,
       };
 
+      const input = JSON.stringify(payload);
+      if (request.current?.input !== input) request.current = { input, id: crypto.randomUUID() };
       const { data, error } = await supabase.functions.invoke("manage-tenant-user", {
-        body: payload,
+        body: { ...payload, requestId: request.current.id },
       });
 
+      if (isFraktion && error && "context" in error && error.context instanceof Response && error.context.status === 409) {
+        throw new Error("In dieser Installation existiert bereits eine Fraktion.");
+      }
       if (error) throw error;
       if (!data?.success) throw new Error(data?.error || "Anlegen fehlgeschlagen");
 
@@ -252,7 +269,7 @@ export function TenantProvisioningWizard({ open, onOpenChange, templateTenants, 
         adminEmail: data.adminEmail,
         // Der Admin zählt nur, wenn das Passwort wirklich zurückkam; sonst
         // bleibt der erste Übergabeschritt sichtbar offen.
-        steps: buildTenantSteps({
+        steps: isFraktion ? undefined : buildTenantSteps({
           users: data.adminPassword ? 1 : 0,
           senderCount: report.sender_information ?? 0,
           // Ein neues Büro startet ohne Logo und ohne verbundenen Kalender.
@@ -261,7 +278,7 @@ export function TenantProvisioningWizard({ open, onOpenChange, templateTenants, 
         }),
       });
       setStep(4);
-      notify.success("Tenant angelegt", { description: `${name.trim()} ist startklar.`
+      notify.success("Tenant angelegt", { description: name.trim()
 });
     } catch (err) {
       notify.error("Fehler", {
@@ -299,13 +316,13 @@ export function TenantProvisioningWizard({ open, onOpenChange, templateTenants, 
           </DialogTitle>
           <DialogDescription>
             {result
-              ? "Der Tenant ist startklar. Übergebe das Passwort sicher an den neuen Admin."
-              : `Schritt ${step} von 3`}
+              ? result.adminPassword ? "Übergebe das Passwort sicher an den neuen Admin." : "Die angelegten Einstellungen stehen in der Übersicht."
+              : isFraktion ? "Stammdaten der Fraktion" : `Schritt ${step} von 3`}
           </DialogDescription>
         </DialogHeader>
 
         {/* Step indicator */}
-        {!result && (
+        {!result && !isFraktion && (
           <div className="flex items-center gap-2 text-xs">
             {[1, 2, 3].map((n) => (
               <div
@@ -322,9 +339,21 @@ export function TenantProvisioningWizard({ open, onOpenChange, templateTenants, 
         {step === 1 && (
           <div className="space-y-4 py-2">
             <div className="grid gap-4 md:grid-cols-2">
+              {!fixedTenantType && <div className="space-y-2 md:col-span-2">
+                <Label id="provision-tenant-type">Mandantentyp</Label>
+                <Select value={tenantType} onValueChange={(value) => setTenantType(value === "fraktion" ? "fraktion" : "buero")}>
+                  <SelectTrigger aria-labelledby="provision-tenant-type"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="buero">Abgeordnetenbüro</SelectItem>
+                    <SelectItem value="fraktion" disabled={fraktionExists}>
+                      {fraktionExists ? "Fraktion (bereits vorhanden)" : "Fraktion"}
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>}
               <div className="space-y-2 md:col-span-2">
                 <Label>Name *</Label>
-                <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="z.B. Büro Max Mustermann" />
+                <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={isFraktion ? "Name der Fraktion" : "z. B. Büro Max Mustermann"} />
               </div>
               <div className="space-y-2 md:col-span-2">
                 <Label>Beschreibung</Label>
@@ -335,14 +364,18 @@ export function TenantProvisioningWizard({ open, onOpenChange, templateTenants, 
                   placeholder="Kurze Beschreibung des Tenants"
                 />
               </div>
-              <div className="space-y-2">
-                <Label>Wahlkreis</Label>
-                <Input value={constituency} onChange={(e) => setConstituency(e.target.value)} placeholder="z.B. Karlsruhe-West" />
-              </div>
-              <div className="space-y-2">
-                <Label>WK-Nummer</Label>
-                <Input value={constituencyNumber} onChange={(e) => setConstituencyNumber(e.target.value)} placeholder="z.B. 27" />
-              </div>
+              {!isFraktion && (
+                <>
+                  <div className="space-y-2">
+                    <Label>Wahlkreis</Label>
+                    <Input value={constituency} onChange={(e) => setConstituency(e.target.value)} placeholder="z.B. Karlsruhe-West" />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>WK-Nummer</Label>
+                    <Input value={constituencyNumber} onChange={(e) => setConstituencyNumber(e.target.value)} placeholder="z.B. 27" />
+                  </div>
+                </>
+              )}
               <div className="space-y-2">
                 <Label>Stadt</Label>
                 <Input value={city} onChange={(e) => setCity(e.target.value)} />
@@ -404,7 +437,7 @@ export function TenantProvisioningWizard({ open, onOpenChange, templateTenants, 
                     Standard-Setup
                   </Label>
                   <p className="text-xs text-muted-foreground mt-1">
-                    Legt 8 Falltypen, 7 Briefanlässe, 26 Notification-Typen, 2 Meeting-Vorlagen,
+                    Legt 8 Falltypen, 7 Briefanlässe, Benachrichtigungstypen, 2 Meeting-Vorlagen,
                     1 Planungs-Vorlage, einen Standard-Absender und die App-Einstellungen an.
                     Dazu kommen automatisch 69 zentrale Themen mit Ressortverknüpfung und 10
                     Modul-Regeln der Themen-Steuerung.
@@ -507,7 +540,7 @@ export function TenantProvisioningWizard({ open, onOpenChange, templateTenants, 
             ) : (
               <div className="p-4 rounded-lg bg-palette-green/10 border border-palette-green/30">
                 <div className="font-medium text-palette-green">
-                  ✓ {result.tenantName} ist startklar
+                  ✓ {result.tenantName} wurde angelegt
                 </div>
                 <div className="text-xs text-muted-foreground mt-1 font-mono">
                   Tenant-ID: {result.tenantId}
@@ -567,7 +600,7 @@ export function TenantProvisioningWizard({ open, onOpenChange, templateTenants, 
                   "Abbrechen"
                 )}
               </Button>
-              {step < 3 ? (
+              {step < 3 && !isFraktion ? (
                 <Button
                   onClick={() => setStep((step + 1) as 2 | 3)}
                   disabled={(step === 1 && !canNextFromStep1) || (step === 2 && !canNextFromStep2)}
@@ -575,9 +608,9 @@ export function TenantProvisioningWizard({ open, onOpenChange, templateTenants, 
                   Weiter <ChevronRight className="h-4 w-4 ml-1" />
                 </Button>
               ) : (
-                <Button onClick={handleSubmit} disabled={!canSubmit || submitting}>
+                <Button onClick={handleSubmit} disabled={(isFraktion ? !canNextFromStep1 : !canSubmit) || submitting}>
                   {submitting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                  Tenant anlegen
+                  {isFraktion ? "Fraktion anlegen" : "Büro anlegen"}
                 </Button>
               )}
             </>

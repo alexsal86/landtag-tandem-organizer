@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -5,8 +6,8 @@ import { render, screen, waitFor } from "@testing-library/react";
 
 const fixtures = {
   tenants: {
-    a: { id: "tenant-a", name: "Tenant A" },
-    b: { id: "tenant-b", name: "Tenant B" },
+    a: { id: "tenant-a", name: "Tenant A", is_active: true },
+    b: { id: "tenant-b", name: "Tenant B", is_active: true },
   },
   users: {
     admin: { id: "user-admin" },
@@ -20,7 +21,7 @@ const fixtures = {
 
 const { authState, tenantState, queries } = vi.hoisted(() => ({
   authState: { user: { id: "user-admin" } as { id: string } | null },
-  tenantState: { currentTenant: { id: "tenant-a", name: "Tenant A" } as { id: string; name: string } | null },
+  tenantState: { currentTenant: { id: "tenant-a", name: "Tenant A", is_active: true } as { id: string; name: string; is_active: boolean } | null },
   queries: [] as Array<{ table: string; column: string; value: unknown }>,
 }));
 
@@ -52,17 +53,14 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
+    rpc: vi.fn(async () => ({
+      data: authState.user?.id === fixtures.users.admin.id ? fixtures.roles.admin : fixtures.roles.employee,
+      error: null,
+    })),
     from: vi.fn((table: string) => ({
       select: vi.fn(() => ({
         eq: vi.fn((column: string, value: unknown) => {
           queries.push({ table, column, value });
-
-          if (table === "user_roles" && column === "user_id") {
-            const role = authState.user?.id === fixtures.users.admin.id ? fixtures.roles.admin : fixtures.roles.employee;
-            return {
-              single: vi.fn(() => Promise.resolve({ data: { role }, error: null })),
-            };
-          }
 
           return {
             eq: vi.fn(() => Promise.resolve({ data: [], error: null })),
@@ -89,7 +87,7 @@ describe("AdminTimeTrackingView access", () => {
   it("hides and blocks admin actions for non-admin users", async () => {
     authState.user = fixtures.users.employee;
 
-    render(<MemoryRouter><AdminTimeTrackingView /></MemoryRouter>);
+    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><AdminTimeTrackingView /></MemoryRouter></QueryClientProvider>);
 
     await waitFor(() => {
       expect(screen.getByText("Dieser Bereich ist nur für Administratoren verfügbar.")).toBeInTheDocument();
@@ -102,7 +100,7 @@ describe("AdminTimeTrackingView access", () => {
     authState.user = fixtures.users.admin;
     tenantState.currentTenant = fixtures.tenants.b;
 
-    render(<MemoryRouter><AdminTimeTrackingView /></MemoryRouter>);
+    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><AdminTimeTrackingView /></MemoryRouter></QueryClientProvider>);
 
     await waitFor(() => {
       expect(queries).toEqual(

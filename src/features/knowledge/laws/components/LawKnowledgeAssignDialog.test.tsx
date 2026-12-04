@@ -56,11 +56,10 @@ vi.mock("../hooks", () => ({
 import { LawKnowledgeAssignDialog } from "./LawKnowledgeAssignDialog";
 
 const law = {
-  id: "law-1",
+  id: "act-1",
   title: "Schulgesetz Baden-Württemberg",
   short_title: "SchulG BW",
   archived_at: null,
-  legal_act_id: "act-1",
 } as Law;
 
 function candidate(id: string, title: string): KnowledgeSummary {
@@ -161,7 +160,7 @@ it("zeigt sichtbares Wissen, sperrt identische Zuordnungen und ordnet atomar zu"
 
   await waitFor(() =>
     expect(state.assign).toHaveBeenCalledWith({
-      p_law: "law-1",
+      p_law: "act-1",
       p_question_ids: ["question-new"],
       p_provision_reference: "§ 23 Abs. 2",
       p_legal_as_of: "2026-01-01",
@@ -189,7 +188,7 @@ it("sendet bei fehlenden optionalen Angaben nur Gesetz und Auswahl", async () =>
   fireEvent.click(submit);
   await waitFor(() =>
     expect(state.assign).toHaveBeenCalledWith({
-      p_law: "law-1",
+      p_law: "act-1",
       p_question_ids: ["question-new"],
     }),
   );
@@ -215,7 +214,7 @@ it("ordnet eine bestätigte dauerhafte Norm samt gewählter Fassung zu", async (
 
   await waitFor(() =>
     expect(state.assign).toHaveBeenCalledWith({
-      p_law: "law-1",
+      p_law: "act-1",
       p_question_ids: ["question-new"],
       p_legal_provision: "11111111-1111-4111-8111-111111111111",
       p_legal_provision_version: "22222222-2222-4222-8222-222222222222",
@@ -253,7 +252,7 @@ it("übernimmt Norm, Fassung und Rechtsstand aus dem Reader vorausgewählt", asy
 
   await waitFor(() =>
     expect(state.assign).toHaveBeenCalledWith({
-      p_law: "law-1",
+      p_law: "act-1",
       p_question_ids: ["question-new"],
       p_legal_as_of: "2026-01-01",
       p_legal_provision: "11111111-1111-4111-8111-111111111111",

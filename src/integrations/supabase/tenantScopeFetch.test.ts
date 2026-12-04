@@ -47,10 +47,29 @@ describe("active tenant transport boundary", () => {
   it("adds a missing active-tenant filter to direct table reads", async () => {
     setActiveTenantScope(scope);
     const send = vi.fn<typeof fetch>().mockResolvedValue(json([]));
-    await createTenantScopeFetch(base, send)(`${base}/rest/v1/tasks?select=id,title`);
+    await createTenantScopeFetch(base, send)(`${base}/rest/v1/tasks?select=id,title`, {
+      headers: { "x-tenant-id": "tenant-b" },
+    });
     const url = new URL(String(send.mock.calls[0][0]));
     expect(url.searchParams.get("tenant_id")).toBe("eq.tenant-a");
     expect(url.searchParams.get("select")).toBe("id,title");
+    expect(new Headers(send.mock.calls[0][1]?.headers).get("x-tenant-id")).toBe("tenant-a");
+  });
+
+  it("passes the office context to decision children without adding a tenant_id column", async () => {
+    setActiveTenantScope(scope);
+    const send = vi.fn<typeof fetch>().mockResolvedValue(json([]));
+    const scopedFetch = createTenantScopeFetch(base, send);
+    const body = JSON.stringify({ decision_id: "decision-1", user_id: "user-2" });
+    await scopedFetch(`${base}/rest/v1/task_decision_participants`, { method: "POST", body });
+    await scopedFetch(`${base}/rest/v1/task_decision_responses?decision_id=eq.decision-1`);
+    await scopedFetch(`${base}/rest/v1/task_decision_attachments?decision_id=eq.decision-1`);
+
+    for (const [url, options] of send.mock.calls) {
+      expect(new Headers(options?.headers).get("x-tenant-id")).toBe(scope.tenantId);
+      expect(new URL(String(url)).searchParams.has("tenant_id")).toBe(false);
+    }
+    expect(send.mock.calls[0][1]?.body).toBe(body);
   });
 
   it("intersects IN filters with the active tenant and rejects foreign filters", async () => {
@@ -140,11 +159,11 @@ describe("active tenant transport boundary", () => {
     expect(send).toHaveBeenCalled();
   });
 
-  it("lets the laws catalog list probe another tenant", async () => {
+  it("lets the central law catalog probe another tenant", async () => {
     setActiveTenantScope(scope);
     const send = vi.fn<typeof fetch>().mockResolvedValue(json({ code: "42501", message: "Keine Leseberechtigung" }));
-    const response = await createTenantScopeFetch(base, send)(`${base}/rest/v1/rpc/laws_list`, {
-      method: "POST", body: JSON.stringify({ p_tenant: "tenant-b", p_query: "", p_archived: "all", p_limit: 5, p_offset: 0 }),
+    const response = await createTenantScopeFetch(base, send)(`${base}/rest/v1/rpc/law_catalog_list`, {
+      method: "POST", body: JSON.stringify({ p_tenant: "tenant-b", p_query: "", p_pinned: false, p_limit: 5, p_offset: 0 }),
     });
     expect(send).toHaveBeenCalled();
     expect(await errorCode(response)).toBe("42501");

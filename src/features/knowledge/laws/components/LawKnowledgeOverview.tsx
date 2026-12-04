@@ -92,8 +92,8 @@ function LinkMeta({ item }: { item: LawKnowledgeItem }) {
 }
 
 /**
- * Wissensübersicht eines Gesetzes. Die Abfrage arbeitet für lokale Akten und
- * zentrale Rechtsakte mit derselben, serverseitig gefilterten Liste.
+ * Wissensübersicht eines zentralen Rechtsakts. Die Abfrage liefert nur die
+ * Wissenseinträge des aktiven Büros; der Rechtsakt selbst ist schreibgeschützt.
  */
 export function LawKnowledgeOverview({ lawId }: { lawId: string }) {
   const navigate = useNavigate();

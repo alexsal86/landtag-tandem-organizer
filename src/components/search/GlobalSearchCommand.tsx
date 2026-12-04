@@ -28,10 +28,19 @@ import {
   FileSignature,
   Vote,
   CalendarPlus,
-  Briefcase
+  Briefcase,
+  BookOpen
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { buildOrIlikeFilter } from "./postgrestSearch";
+import {
+  lawFullTextActLabel,
+  lawFullTextHitPath,
+  lawFullTextHitTitle,
+  lawFullTextSnippetPlainText,
+  normalizeLawFullTextQuery,
+  parseLawFullTextSearchResponse,
+} from "@/features/knowledge/laws/fullTextSearch";
 import { buildSearchHref } from "@/lib/appTargets";
 import { STALE_TIME } from "@/lib/query-cache";
 import { useTenant } from "@/hooks/useTenant";
@@ -69,7 +78,7 @@ const clearRecentSearches = () => {
   localStorage.removeItem(RECENT_SEARCHES_KEY);
 };
 
-type FilterScope = "all" | "contacts" | "appointments" | "tasks" | "documents";
+type FilterScope = "all" | "contacts" | "appointments" | "tasks" | "documents" | "laws";
 
 const FILTER_SCOPES: { value: FilterScope; label: string }[] = [
   { value: "all", label: "Alle Bereiche" },
@@ -77,6 +86,7 @@ const FILTER_SCOPES: { value: FilterScope; label: string }[] = [
   { value: "appointments", label: "Termine" },
   { value: "tasks", label: "Aufgaben" },
   { value: "documents", label: "Dokumente" },
+  { value: "laws", label: "Gesetzeswortlaut" },
 ];
 
 /** Alle Suchabfragen teilen sich diesen Schlüssel-Präfix. */
@@ -482,6 +492,31 @@ export function GlobalSearchCommand() {
     enabled: searchEnabled,
   });
 
+  // Der Gesetzeswortlaut ist global und nicht mandantenbezogen. Gesucht wird
+  // serverseitig in der heute geltenden veröffentlichten Fassung je Gesetz;
+  // der Treffer trägt Fassung und Normschlüssel für den Direktsprung.
+  const {
+    data: lawFullText,
+    isLoading: lawFullTextLoading,
+    error: lawFullTextError,
+  } = useQuery({
+    queryKey: ['global-search-law-fulltext', debouncedQuery, user?.id],
+    staleTime: STALE_TIME.LIST,
+    gcTime: STALE_TIME.LIST * 2,
+    queryFn: async () => {
+      const query = normalizeLawFullTextQuery(debouncedQuery);
+      if (query.length < 2) return parseLawFullTextSearchResponse(null);
+      const { data, error } = await supabase.rpc("legal_fulltext_search", {
+        p_query: query,
+        p_limit: 5,
+        p_offset: 0,
+      });
+      if (error) throw error;
+      return parseLawFullTextSearchResponse(data);
+    },
+    enabled: searchEnabled && (filters.scope === "all" || filters.scope === "laws"),
+  });
+
   const {
     data: plannings,
     isLoading: planningsLoading,
@@ -517,7 +552,7 @@ export function GlobalSearchCommand() {
   // Track search analytics only when all queries have settled and the debounced query is stable
   const isStillSearching = contactsLoading || appointmentsLoading || tasksLoading ||
     documentsLoading || lettersLoading || protocolsLoading || caseFilesLoading ||
-    archivedTasksLoading || decisionsLoading || planningsLoading;
+    archivedTasksLoading || decisionsLoading || planningsLoading || lawFullTextLoading;
 
   // Fehlgeschlagene Quellen werden sichtbar gemacht, statt als "keine Treffer"
   // durchzugehen. Andere Bereiche zeigen ihre Ergebnisse weiterhin an.
@@ -532,6 +567,7 @@ export function GlobalSearchCommand() {
     archivedTasksError,
     decisionsError,
     planningsError,
+    lawFullTextError,
   ].filter((error): error is Error => Boolean(error));
 
   const counts = useMemo(() => ({
@@ -547,8 +583,9 @@ export function GlobalSearchCommand() {
     archived_decisions: archivedDecisions.length,
     plannings: activePlannings.length,
     archived_plannings: archivedPlannings.length,
+    laws: lawFullText?.items.length ?? 0,
   }), [contacts, appointments, tasks, documents, letters, protocols, caseFiles, archivedTasks,
-    activeDecisions, archivedDecisions, activePlannings, archivedPlannings]);
+    activeDecisions, archivedDecisions, activePlannings, archivedPlannings, lawFullText]);
   const lastTracked = useRef<string | null>(null);
   useEffect(() => {
     if (!open) {
@@ -907,6 +944,29 @@ export function GlobalSearchCommand() {
                         ({doc.category})
                       </span>
                     )}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
+
+            {(showsUnscopedTypes || filters.scope === "laws") && lawFullText && lawFullText.items.length > 0 && (
+              <CommandGroup heading="Gesetzeswortlaut">
+                {lawFullText.items.map((hit) => (
+                  <CommandItem
+                    key={`law-${hit.versionId}-${hit.provisionId}`}
+                    value={`law-${hit.versionId}-${hit.provisionId}`}
+                    onSelect={() => runCommand(() => navigate(lawFullTextHitPath(hit)))}
+                  >
+                    <BookOpen className="mr-2 shrink-0" aria-hidden="true" />
+                    <span className="min-w-0 break-words">
+                      <span className="block">{lawFullTextHitTitle(hit)}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {lawFullTextActLabel(hit)} · {hit.versionLabel}
+                      </span>
+                      <span className="block text-xs text-muted-foreground">
+                        {lawFullTextSnippetPlainText(hit.snippet)}
+                      </span>
+                    </span>
                   </CommandItem>
                 ))}
               </CommandGroup>

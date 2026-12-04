@@ -4,7 +4,7 @@ import type {
   LawTextComparison as LawTextComparisonModel,
   LawTextComparisonEntry,
 } from "../compare";
-import { legalVersionPeriodLabel } from "../reader";
+import { legalProvisionTypeLabel, legalVersionPeriodLabel } from "../reader";
 import styles from "./LawDetail.module.css";
 
 interface LawTextComparisonProps {
@@ -230,8 +230,11 @@ export function LawTextComparison({
                   <header className={styles.compareDetailHeader}>
                     <div>
                       <p className={styles.normType}>
-                        {selected.next?.provision_type ??
-                          selected.previous?.provision_type}
+                        {legalProvisionTypeLabel(
+                          selected.next?.provision_type ??
+                            selected.previous?.provision_type ??
+                            "",
+                        )}
                       </p>
                       <h3>{entryTitle(selected)}</h3>
                     </div>

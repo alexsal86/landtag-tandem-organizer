@@ -61,6 +61,9 @@ zunächst ohne `apply_migrations` und ohne `new_database` starten.
 
 Jeder Push auf `main` prüft die Zielhistorie, führt einen Dry Run aus und
 spielt bei Erfolg alle ausstehenden Migrationen in das verknüpfte Projekt ein.
+Die RPC-Wiederherstellung `20261203140000` darf nachträglich eingespielt werden,
+wenn spätere Versionen bereits registriert sind. Für andere ältere Lücken bricht
+die Prüfung ab.
 Die Option `new_database` steht nur beim manuellen Start zur Verfügung.
 Ein manueller Lauf bleibt standardmäßig ein Dry Run.
 

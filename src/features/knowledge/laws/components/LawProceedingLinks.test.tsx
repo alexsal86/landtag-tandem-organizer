@@ -7,14 +7,14 @@ import { LawProceedingLinks } from "./LawProceedingLinks";
 
 const link: LawProceedingTargetLink = {
   id: "link-1",
-  law_id: "law-1",
+  legal_act_id: "law-1",
   legislature: 18,
   vorgangs_id: "V-1",
   relation_type: "gesetzentwurf",
   provision_reference: "Art. 1",
   note: "Nur intern",
   revision: 1,
-  law: {
+  legal_act: {
     id: "law-1",
     title: "Schulgesetz Baden-Württemberg",
     short_title: "SchulG BW",
@@ -70,7 +70,7 @@ it("zeigt Gesetz, Einordnung, Norm und interne Anmerkung kompakt", () => {
 
 it("markiert archivierte Gesetze und erlaubt den Sprung in die Akte", () => {
   renderLinks({
-    links: [{ ...link, law: { ...link.law, archived_at: "2026-01-01" } }],
+    links: [{ ...link, legal_act: { ...link.legal_act, archived_at: "2026-01-01" } }],
   });
   expect(screen.getByText("archiviert")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: /SchulG BW/ })).toBeInTheDocument();
