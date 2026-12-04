@@ -296,6 +296,7 @@ export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: Da
   const { initialHtml, initialNodes, dayKey, forceReloadToken, resolveMode, editorConfig, onEditorChange, onEditorReady, onEditorClick, onEditorContextMenu, onDrop, onFocus, onToggleLine, doneLineIds, hidden, readOnly } = props;
   const [isFocused, setIsFocused] = useState(false);
   const handleFocusChange = useCallback((focused: boolean) => setIsFocused(focused), []);
+  const editable = !resolveMode && !readOnly;
 
   return (
     <div
@@ -307,8 +308,8 @@ export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: Da
       onDragOver={(event) => event.preventDefault()}
       onDrop={onDrop}
     >
-      <LexicalComposer initialConfig={editorConfig}>
-        <EditorEditablePlugin editable={!resolveMode && !readOnly} />
+      <LexicalComposer initialConfig={{ ...editorConfig, editable }}>
+        <EditorEditablePlugin editable={editable} />
         <DaySlipPages>
           <RichTextPlugin
             contentEditable={<ContentEditable aria-keyshortcuts="Alt+Enter Alt+ArrowUp Alt+ArrowDown Tab Shift+Tab" className="editor-input min-h-full flex-1 p-4 text-sm focus:outline-none" />}

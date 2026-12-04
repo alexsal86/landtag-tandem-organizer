@@ -298,7 +298,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 ### `mywork.dashboard`
 
-- Der Zugriffsschutz der Neu-Zähler prüft eigenes Konto und explizites Büro. Die Navigation merkt sich Besuchszeiten derzeit kontoweit.
+- Der Zugriffsschutz der Neu-Zähler prüft eigenes Konto und explizites Büro. Navigation und Neu-Zähler verwenden Besuchszeiten je Konto und Büro.
 
 ### `mywork.office-preparation-list`
 
@@ -1019,7 +1019,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 ### `admin.tenant-topology`
 
 - Zuordnungen werden über die Datenbankschnittstelle verwaltet. Deaktivierung suspendiert die Wirksamkeit, begonnene Perioden bleiben historisch erhalten.
-- Die Fraktion und ihre Grundeinstellungen entstehen in einer Transaktion. Für Standard- und Klon-Büros bleibt der mehrstufige Wiederanlauf offen.
+- Im Wizard entstehen der Mandant und die Datenbank-Grundeinstellungen in einer Transaktion mit Auftrags-ID. Nach einem unterbrochenen Auth-Schritt wird das Konto über die Benutzerverwaltung geprüft.
 - Die Legacy-Kollaboration ist auf unterschiedliche aktive Büros begrenzt und trägt keine Fraktionsfreigaben.
 
 ### `admin.users-sessions`

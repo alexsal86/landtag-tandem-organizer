@@ -83,7 +83,7 @@
         "docs/my-work-architecture.md"
       ],
       "reviewPoints": [
-        "Der Zugriffsschutz der Neu-Zähler prüft eigenes Konto und explizites Büro. Die Navigation merkt sich Besuchszeiten derzeit kontoweit."
+        "Der Zugriffsschutz der Neu-Zähler prüft eigenes Konto und explizites Büro. Navigation und Neu-Zähler verwenden Besuchszeiten je Konto und Büro."
       ]
     },
     {

@@ -2,11 +2,12 @@ import { render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
+import type { LawProceedingTargetLink } from "@/features/knowledge/laws/proceedings";
 
 const state = vi.hoisted(() => ({
   calls: 0,
   targets: [] as unknown[],
-  byTarget: new Map<string, unknown[]>(),
+  byTarget: new Map<string, LawProceedingTargetLink[]>(),
 }));
 
 vi.mock("./page", () => ({
@@ -99,14 +100,14 @@ beforeEach(() => {
       [
         {
           id: "link-1",
-          law_id: "law-1",
+          legal_act_id: "law-1",
           legislature: 18,
           vorgangs_id: "V-1",
           relation_type: "gesetzentwurf",
           provision_reference: "Art. 1",
           note: "Intern",
           revision: 1,
-          law: {
+          legal_act: {
             id: "law-1",
             title: "Schulgesetz Baden-Württemberg",
             short_title: "SchulG BW",

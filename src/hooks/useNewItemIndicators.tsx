@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
+import { useTenant } from './useTenant';
 import { debugConsole } from '@/utils/debugConsole';
 
 interface NewItemIndicators {
@@ -19,11 +20,14 @@ export interface NewItemIndicatorsHook {
 
 export const useNewItemIndicators = (context: string): NewItemIndicatorsHook => {
   const { user } = useAuth();
+  const { currentTenant } = useTenant();
+  const tenantId = currentTenant?.id;
   const [indicators, setIndicators] = useState<NewItemIndicators>({});
-  const [lastVisited, setLastVisited] = useState<Date | null>(null);
+  const [lastVisit, setLastVisit] = useState<{ tenantId: string; userId: string; context: string; time: Date } | null>(null);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || !tenantId) return;
+    let active = true;
 
     const loadLastVisited = async () => {
       try {
@@ -31,6 +35,7 @@ export const useNewItemIndicators = (context: string): NewItemIndicatorsHook => 
           .from('user_navigation_visits')
           .select('last_visited_at')
           .eq('user_id', user.id)
+          .eq('tenant_id', tenantId)
           .eq('navigation_context', context)
           .maybeSingle();
 
@@ -39,14 +44,15 @@ export const useNewItemIndicators = (context: string): NewItemIndicatorsHook => 
           return;
         }
 
-        setLastVisited(data ? new Date(data.last_visited_at) : null);
+        if (active) setLastVisit(data ? { tenantId, userId: user.id, context, time: new Date(data.last_visited_at) } : null);
       } catch (error) {
         debugConsole.error('Error in loadLastVisited:', error);
       }
     };
 
     loadLastVisited();
-  }, [user, context]);
+    return () => { active = false; };
+  }, [user, tenantId, context]);
 
   const markItemAsViewed = (itemId: string) => {
     setIndicators(prev => {
@@ -57,12 +63,12 @@ export const useNewItemIndicators = (context: string): NewItemIndicatorsHook => 
   };
 
   const isItemNew = (itemId: string, createdAt: string | Date): boolean => {
-    if (!lastVisited) {
+    if (!lastVisit || lastVisit.userId !== user?.id || lastVisit.tenantId !== tenantId || lastVisit.context !== context) {
       return true;
     }
     
     const itemCreatedAt = new Date(createdAt);
-    return itemCreatedAt > lastVisited;
+    return itemCreatedAt > lastVisit.time;
   };
 
   const clearAllIndicators = () => {
@@ -71,11 +77,11 @@ export const useNewItemIndicators = (context: string): NewItemIndicatorsHook => 
 
   useEffect(() => {
     const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === 'navigation_visit_sync' && e.newValue && user) {
+      if (e.key === 'navigation_visit_sync' && e.newValue && user && tenantId) {
         try {
           const data = JSON.parse(e.newValue);
-          if (data.userId === user.id && data.context === context) {
-            setLastVisited(new Date(data.timestamp));
+          if (data.userId === user.id && data.tenantId === tenantId && data.context === context) {
+            setLastVisit({ tenantId, userId: user.id, context, time: new Date(data.timestamp) });
             clearAllIndicators();
           }
         } catch (error) {
@@ -88,7 +94,7 @@ export const useNewItemIndicators = (context: string): NewItemIndicatorsHook => 
     return () => {
       window.removeEventListener('storage', handleStorageChange);
     };
-  }, [user, context]);
+  }, [user, tenantId, context]);
 
   return {
     indicators,

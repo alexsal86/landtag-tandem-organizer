@@ -7,6 +7,8 @@ const sql = file => readFile(new URL('../supabase/migrations/' + file, import.me
 const baseline = await sql('20261130110000_live_schema_baseline.sql');
 const legacy = await sql('20261204000300_legacy_office_role_boundaries.sql');
 const audit = await sql('20261204000500_office_access_audit.sql');
+const officeContext = await sql('20261204001100_office_request_context.sql');
+const retryableProvisioning = await sql('20261204001200_retryable_tenant_provisioning.sql');
 const uuid = n => '02100000-1000-4000-8000-' + String(n).padStart(12, '0');
 const [officeA, officeB, faction, managing, advising, secretary, member, platform, outsider] =
   [1, 2, 3, 10, 11, 12, 13, 14, 15].map(uuid);
@@ -40,15 +42,20 @@ try {
   await db.exec(`
     create schema auth;
     create schema private;
+    create schema storage;
     create role anon;
     create role authenticated;
     create role service_role bypassrls;
     grant usage on schema public, auth to anon, authenticated, service_role;
+    grant usage on schema private to authenticated, service_role;
+    grant usage on schema storage to authenticated;
     create function auth.uid() returns uuid language sql stable as $$
-      select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
+      select coalesce(nullif(current_setting('request.jwt.claim.sub', true), ''),
+        nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')::uuid
     $$;
     create function auth.role() returns text language sql stable as $$
-      select current_setting('request.jwt.claim.role', true)
+      select coalesce(nullif(current_setting('request.jwt.claim.role', true), ''),
+        nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role')
     $$;
     create type public.app_role as enum ('abgeordneter','bueroleitung','mitarbeiter','praktikant');
     create type public.tenant_type as enum ('buero','fraktion');
@@ -78,12 +85,22 @@ try {
     create table public.facts (id uuid, tenant_id uuid, usage_count integer, last_used_at timestamptz);
     create table public.tasks (id uuid primary key, tenant_id uuid not null, title text,
       assigned_to text, user_id uuid, status text default 'open', created_at timestamptz default now());
-    create table public.task_decisions (id uuid primary key, tenant_id uuid not null, created_by uuid, status text default 'open');
+    create table public.task_decisions (id uuid primary key, tenant_id uuid not null, created_by uuid,
+      status text default 'open', visible_to_all boolean default false);
     create table public.field_permissions (role public.app_role not null, tenant_id uuid, table_name text,
       column_name text, can_read boolean, can_write boolean, read_mode text);
     create table public.user_navigation_visits (user_id uuid, navigation_context text, last_visited_at timestamptz);
+    create unique index idx_user_navigation_visits_unique on public.user_navigation_visits(user_id,navigation_context);
     create table public.task_decision_participants (id uuid, decision_id uuid, user_id uuid, invited_at timestamptz default now());
-    create table public.task_decision_responses (participant_id uuid, created_at timestamptz default now());
+    create table public.task_decision_responses (decision_id uuid not null, participant_id uuid not null, created_at timestamptz default now());
+    create table public.task_decision_attachments (decision_id uuid, file_path text);
+    create table storage.objects (bucket_id text, name text);
+    alter table storage.objects enable row level security;
+    grant all on storage.objects to authenticated;
+    create policy "Decision members read attachments of accessible decisions" on storage.objects for select using (true);
+    create policy "Authenticated users can upload decision attachments" on storage.objects for insert with check (true);
+    create policy "Users can update their own decision attachments" on storage.objects for update using (true);
+    create policy "Users can delete their own decision attachments" on storage.objects for delete using (true);
     create table public.meetings (id uuid, tenant_id uuid, user_id uuid, created_at timestamptz default now(), status text default 'open');
     create table public.meeting_participants (meeting_id uuid, user_id uuid, created_at timestamptz default now());
     create table public.case_files (tenant_id uuid, user_id uuid, created_at timestamptz default now());
@@ -93,12 +110,14 @@ try {
     create table public.notifications (tenant_id uuid, user_id uuid, is_read boolean default false, navigation_context text, created_at timestamptz default now());
     create table public.appointment_feedback (tenant_id uuid, feedback_status text default 'completed', completed_at timestamptz default now());
     create table public.contacts (id uuid, tenant_id uuid, email text);
-    create table public.profiles (id uuid, tenant_id uuid, user_id uuid, display_name text);
+    create table public.profiles (id uuid, tenant_id uuid, user_id uuid, display_name text, badge_color text, avatar_url text);
+    create table public.letters (id uuid, tenant_id uuid, user_id uuid, content text);
+    create table public.bulk_action_audit (tenant_id uuid, actor_id uuid);
     create table public.tenant_collaborations (tenant_a_id uuid not null, tenant_b_id uuid not null);
     create table public.audit_log_entries (tenant_id uuid, user_id uuid, action text, payload jsonb);
     alter table public.task_decisions enable row level security;
     create policy task_decisions_insert_policy on public.task_decisions for insert with check (created_by = auth.uid());
-    ${['is_superadmin', 'is_tenant_action_allowed', 'get_my_work_new_counts',
+    ${['is_superadmin', 'is_tenant_action_allowed', 'get_my_work_new_counts', 'get_unread_notification_counts', 'user_belongs_to_tenant',
       'field_row_visible', 'field_read_rule', 'enforce_configured_field_writes', 'read_secured_contacts'].map(originalFunction).join('\n')}
     create function public.is_admin_of(employee uuid) returns boolean language sql as $$ select false $$;
     alter table public.tenants enable row level security;
@@ -108,6 +127,17 @@ try {
     alter table public.tasks enable row level security;
     alter table public.profiles enable row level security;
     alter table public.contacts enable row level security;
+    alter table public.letters enable row level security;
+    alter table public.case_files enable row level security;
+    alter table public.case_items enable row level security;
+    alter table public.bulk_action_audit enable row level security;
+    alter table public.user_navigation_visits enable row level security;
+    alter table public.task_decision_participants enable row level security;
+    alter table public.task_decision_responses enable row level security;
+    alter table public.task_decision_attachments enable row level security;
+    create policy fixture_participants on public.task_decision_participants for select using (true);
+    create policy fixture_responses on public.task_decision_responses for select using (true);
+    create policy fixture_attachments on public.task_decision_attachments using (true) with check (true);
     alter table public.tenant_collaborations enable row level security;
     ${['Superadmin can view all profiles', 'Users can insert their own profile', 'Users can update their own profile',
       'configured_contact_reads', 'Tenant admins can manage collaborations',
@@ -152,6 +182,8 @@ try {
   await db.exec(await sql('20261204000200_scoped_tenant_roles.sql'));
   await db.exec(`
     ${originalPolicy('Users can view tenants they belong to')}
+    ${originalPolicy('Users can manage their own navigation visits')}
+    ${originalPolicy('bulk_audit_select')}
     create policy fixture_decisions on public.task_decisions for select using (public.is_tenant_member(tenant_id, auth.uid()));
   `);
   await db.exec(legacy);
@@ -520,7 +552,97 @@ try {
   assert.equal(await scalar('select public.get_current_tenant_role($1)', [officeA]), 'praktikant');
   await as(null, 'anon');
   await reject(setRole(faction, member, 'fraktionsmitglied'), '42501');
-  console.log('Fraktionsrollen: Matrix, Büroleitungsgrenzen, Profil-RLS, Neu-Zähler, transaktionale Provisionierung und Fraktions-Fachvermerk geprüft.');
+
+  await db.exec('reset role');
+  await query('update public.user_tenant_memberships set is_active=true where user_id=$1 and tenant_id=$2', [advising, officeA]);
+  await query('insert into public.user_navigation_visits (user_id,navigation_context,last_visited_at) values ($1,$3,now()),($2,$3,now())',
+    [managing, advising, 'mywork_tasks']);
+  await query('update public.profiles set display_name=$1 where user_id=$2', ['Name in B', advising]);
+  await query('insert into public.bulk_action_audit values ($1,$2)', [officeA, managing]);
+  await query('insert into public.task_decisions (id,tenant_id,created_by) values ($1,$2,$3)', [uuid(55), officeB, advising]);
+  await query('insert into public.task_decision_participants (id,decision_id,user_id) values ($1,$2,$3)', [uuid(56), uuid(55), advising]);
+  await query('insert into public.task_decision_responses (participant_id,decision_id) values ($1,$2),($1,$3)',
+    [uuid(56), uuid(55), uuid(33)]);
+  const uploaded = advising + '/linked-synthetic.pdf';
+  const draft = advising + '/staging-synthetic.pdf';
+  await query("insert into storage.objects values ('decision-attachments',$1),('decision-attachments',$2)", [uploaded, draft]);
+  await query('insert into public.task_decision_attachments values ($1,$2)', [uuid(55), uploaded]);
+  await db.exec(officeContext);
+  assert.equal(await scalar('select tenant_id from public.user_navigation_visits where user_id=$1', [managing]), officeA);
+  assert.equal(await scalar('select tenant_id from public.user_navigation_visits where user_id=$1', [advising]), null);
+  await as(advising);
+  const request = async (tenantId, path = '/tasks') => {
+    await scalar("select set_config('request.method', 'GET', false)");
+    await scalar("select set_config('request.path', $1, false)", [path]);
+    await scalar("select set_config('request.headers', $1, false)", [JSON.stringify(tenantId ? { 'x-tenant-id': tenantId } : {})]);
+  };
+  await request(officeA);
+  assert.deepEqual(await query('select title from public.tasks where tenant_id=$1', [officeB]), []);
+  await reject(query('insert into public.tasks (id,tenant_id,title) values ($1,$2,$3)', [uuid(57), officeB, 'fremd']), '42501');
+  assert.deepEqual(await query('select * from public.task_decision_responses'), []);
+  assert.deepEqual(await query('select * from public.task_decision_attachments'), []);
+  assert.deepEqual(await query('delete from public.task_decision_attachments where decision_id=$1 returning file_path', [uuid(55)]), []);
+  assert.equal(await scalar('select public.can_access_decision($1,$2)', [uuid(55), advising]), false);
+  assert.deepEqual(await query('select display_name from public.list_office_profiles($1,array[$2::uuid])', [officeA, advising]),
+    [{ display_name: 'Name in B' }]);
+  await reject(query('select * from public.list_office_profiles($1)', [officeB]), '42501');
+  await request(officeA, '/rpc/has_active_tenant_role');
+  assert.equal(await scalar("select public.has_active_tenant_role($1,$2,array['praktikant'])", [managing, officeA]), false);
+  assert.equal(await scalar("select public.has_active_tenant_role($1,$2,array['mitarbeiter'])", [advising, officeA]), true);
+  await request(officeA, '/rpc/has_role');
+  assert.equal(await scalar("select public.has_role($1,'praktikant')", [managing]), false);
+  await as(managing);
+  assert.equal(await scalar("select public.has_role($1,'praktikant')", [managing]), true);
+  await as(advising);
+  assert.equal(await action(advising, officeB, 'tenant.invite_user'), false);
+  await query("insert into public.user_navigation_visits (tenant_id,user_id,navigation_context,last_visited_at) values ($1,$2,'mywork_tasks',now())", [officeA, advising]);
+  await reject(query("insert into public.user_navigation_visits (tenant_id,user_id,navigation_context,last_visited_at) values ($1,$2,'mywork_tasks',now())", [officeB, advising]), '42501');
+  assert.deepEqual(await counts(advising, officeA, ['mywork_tasks']), { tasks: 0 });
+  await request(officeB);
+  assert.deepEqual(await counts(advising, officeB, ['mywork_tasks']), { tasks: 1 });
+  assert.equal((await query('select * from public.task_decision_responses')).length, 1);
+  assert.deepEqual(await query('select file_path from public.task_decision_attachments'), [{ file_path: uploaded }]);
+  assert.equal(await scalar('select public.can_access_decision($1,$2)', [uuid(55), advising]), true);
+  assert.equal((await query('select name from storage.objects where name=$1', [uploaded])).length, 1);
+  await request(null);
+  assert.deepEqual(await query('select title from public.tasks'), []);
+  await as(platform);
+  await request(officeA);
+  assert.deepEqual(await query('select * from public.bulk_action_audit'), []);
+  await as(null, 'service_role');
+  await query("delete from public.action_permissions where tenant_id=$1 and action_key='tenant.invite_user'", [officeA]);
+  await as(advising);
+  await request(officeA);
+  assert.equal(await action(advising, officeA, 'tenant.invite_user'), false);
+
+  await db.exec('reset role');
+  await db.exec(retryableProvisioning);
+  await as(advising);
+  const keyedProvision = (key, input, batches = null, actor = platform) => scalar(
+    'select public.provision_tenant_request($1,$2,$3::jsonb,$4::jsonb)',
+    [key, actor, JSON.stringify(input), batches === null ? null : JSON.stringify(batches)]);
+  const input = { name: 'Wiederaufnehmbares Büro', tenant_type: 'buero' };
+  await reject(keyedProvision(uuid(80), input), '42501');
+  await as(null, 'service_role');
+  assert.equal(await keyedProvision(uuid(80), input), null);
+  const stagedSettings = { table: 'app_settings', rows: [{ setting_key: 'app_name', setting_value: 'Test' }] };
+  await reject(keyedProvision(uuid(80), input, [stagedSettings, { table: 'app_settings', rows: [{}] }]), '23502');
+  assert.equal(await scalar('select count(*) from public.tenants where id=$1', [uuid(80)]), 0);
+  assert.equal(await scalar('select count(*) from public.app_settings where tenant_id=$1', [uuid(80)]), 0);
+  const firstProvision = await keyedProvision(uuid(80), input, [stagedSettings]);
+  assert.deepEqual(firstProvision, { tenant_id: uuid(80), seed_counts: { app_settings: 1 }, replayed: false });
+  assert.deepEqual(await keyedProvision(uuid(80), input), { ...firstProvision, replayed: true });
+  assert.deepEqual(await keyedProvision(uuid(80), input, [stagedSettings, stagedSettings]), { ...firstProvision, replayed: true });
+  assert.equal(await scalar('select count(*) from public.app_settings where tenant_id=$1', [uuid(80)]), 1);
+  await reject(keyedProvision(uuid(80), { ...input, name: 'Geänderte Eingabe' }), '22023');
+  await reject(keyedProvision(uuid(81), input, [stagedSettings], outsider), '22023');
+  await reject(keyedProvision(uuid(81), input, [{ table: 'profiles', rows: [{ user_id: outsider }] }]), '22023');
+  await query('update public.user_tenant_memberships set is_active=false where user_id=$1 and tenant_id=$2', [advising, officeB]);
+  await as(advising);
+  await scalar("select set_config('request.method', '', false)");
+  assert.deepEqual(await query('select name from storage.objects order by name'), [{ name: draft }]);
+  assert.deepEqual(await query('delete from storage.objects where name=$1 returning name', [uploaded]), []);
+  console.log('Fraktionsrollen, Fraktions-Fachvermerke, Büro-Request-Kontext, Profilprojektion, Besuchszeiten und Provisionierungs-Wiederanlauf geprüft.');
 } catch (error) {
   console.error(error.stack, error.code);
   process.exitCode = 1;

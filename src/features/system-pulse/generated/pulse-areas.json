@@ -4458,6 +4458,10 @@
               "label": "Neu-Zähler bleiben beim eigenen Konto im gewählten Büro"
             },
             {
+              "id": "office-profile-projection",
+              "label": "Die Büro-Personenliste liefert die freigegebenen Profilfelder"
+            },
+            {
               "id": "fraktion-tenant-topology",
               "label": "Fraktionszuordnungen sind gültig und bleiben in der Plattformverwaltung"
             },

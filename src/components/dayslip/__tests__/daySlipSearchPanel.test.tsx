@@ -60,8 +60,11 @@ describe("Tageszettel-Suche im Panel", () => {
     const jump = await screen.findByRole("button", { name: "Zur Zeile springen: Ausschuss Beschluss" });
     fireEvent.click(jump);
 
-    await waitFor(() => expect(screen.getByRole("textbox")).toHaveTextContent("Ausschuss Beschluss"));
-    expect(screen.getByRole("textbox")).toHaveAttribute("contenteditable", "false");
+    await waitFor(() => {
+      const editor = screen.getByRole("textbox");
+      expect(editor).toHaveTextContent("Ausschuss Beschluss");
+      expect(editor).toHaveAttribute("contenteditable", "false");
+    });
     const line = document.querySelector('[data-line-id="old-line"]')!;
     expect(line).not.toBeNull();
     await waitFor(() => expect(line.className).toContain("ring-2"));

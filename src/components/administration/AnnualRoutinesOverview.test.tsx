@@ -3,7 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AnnualRoutinesOverview } from './AnnualRoutinesOverview';
 import type { AutomationRuleRecordView } from './automationShared';
 const mock = vi.hoisted(() => ({ data: [] as unknown[], error: null as Error | null, navigate: vi.fn() }));
-vi.mock('@tanstack/react-query', () => ({ useQuery: () => ({ data: mock.data, isLoading: false, error: mock.error, refetch: vi.fn() }) }));
+vi.mock('@tanstack/react-query', async importOriginal => ({
+  ...await importOriginal<typeof import('@tanstack/react-query')>(),
+  useQuery: () => ({ data: mock.data, isLoading: false, error: mock.error, refetch: vi.fn() }),
+}));
 vi.mock('@/hooks/useTenant', () => ({ useTenant: () => ({ currentTenant: { id:'office' } }) }));
 vi.mock('react-router-dom', () => ({ useNavigate: () => mock.navigate }));
 const rule = (id: string, month: string, system = false): AutomationRuleRecordView => ({ id,name:id,description:null,module:'tasks',trigger_type:'manual',trigger_config:{schedule_kind:'annual',month,day:'1',hour:'9'},actions:[{type:'run_annual_routine',payload:{system_function:system?'execute_reset_vacation_days':''}}],conditions:{all:[]},enabled:true,updated_at:'2026-01-01' });

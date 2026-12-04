@@ -67,6 +67,22 @@ export const accessBoundariesScenario: TestScenario = {
       },
     },
     {
+      id: "office-profile-projection", label: "Die Büro-Personenliste liefert die freigegebenen Profilfelder", kind: "workflow",
+      run: async (ctx) => {
+        const [own, outsider] = await Promise.all([
+          supabase.rpc("list_office_profiles", { p_tenant_id: ctx.tenantId, p_user_ids: [ctx.userId] }),
+          supabase.rpc("list_office_profiles", { p_tenant_id: ctx.tenantId, p_user_ids: [crypto.randomUUID()] }),
+        ]);
+        if (own.error || outsider.error) return { ok: false, message: describeError(own.error ?? outsider.error) };
+        const fields = ["user_id", "display_name", "avatar_url", "badge_color"];
+        const projected = own.data?.[0];
+        const ok = own.data?.length === 1 && projected?.user_id === ctx.userId
+          && Object.keys(projected).every(key => fields.includes(key))
+          && outsider.data?.length === 0;
+        return { ok, message: ok ? "Eigenes aktives Mitglied mit freigegebenen Profilfeldern gefunden." : "Die Büro-Personenliste verletzt ihren Projektionsvertrag." };
+      },
+    },
+    {
       id: "fraktion-tenant-topology", label: "Fraktionszuordnungen sind gültig und bleiben in der Plattformverwaltung", kind: "workflow",
       run: async (ctx) => {
         const [platform, tenants, links, activeLinks] = await Promise.all([

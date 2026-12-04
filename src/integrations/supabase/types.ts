@@ -20760,6 +20760,7 @@ export type Database = {
           id: string
           last_visited_at: string
           navigation_context: string
+          tenant_id: string | null
           updated_at: string
           user_id: string
         }
@@ -20769,6 +20770,7 @@ export type Database = {
           id?: string
           last_visited_at?: string
           navigation_context: string
+          tenant_id?: string | null
           updated_at?: string
           user_id: string
         }
@@ -20777,10 +20779,19 @@ export type Database = {
           id?: string
           last_visited_at?: string
           navigation_context?: string
+          tenant_id?: string | null
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "user_navigation_visits_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       user_notification_privacy: {
         Row: {
@@ -23839,10 +23850,9 @@ export type Database = {
           total_bytes: number
         }[]
       }
-      get_unread_notification_counts: {
-        Args: { p_user_id: string }
-        Returns: Json
-      }
+      get_unread_notification_counts:
+        | { Args: { p_user_id: string }; Returns: Json }
+        | { Args: { p_tenant_id: string; p_user_id: string }; Returns: Json }
       get_user_messages: {
         Args: { user_id_param: string }
         Returns: {
@@ -25485,6 +25495,15 @@ export type Database = {
         Args: { _deputy_view?: boolean; _tenant: string }
         Returns: Json
       }
+      list_office_profiles: {
+        Args: { p_tenant_id: string; p_user_ids?: string[] }
+        Returns: {
+          avatar_url: string | null
+          badge_color: string | null
+          display_name: string | null
+          user_id: string
+        }[]
+      }
       list_private_calendar_appointments: {
         Args: { p_from: string; p_tenant_id: string; p_to: string }
         Returns: {
@@ -25773,6 +25792,10 @@ export type Database = {
       prune_quick_note_versions: {
         Args: { p_days?: number; p_keep?: number; p_limit?: number }
         Returns: number
+      }
+      provision_tenant_request: {
+        Args: { p_actor_id: string; p_batches?: Json; p_input: Json; p_request_id: string }
+        Returns: Json
       }
       purge_case_item_timeline: {
         Args: { p_case_item_ids: string[] }

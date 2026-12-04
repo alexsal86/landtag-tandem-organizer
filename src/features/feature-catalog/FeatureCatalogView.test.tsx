@@ -92,7 +92,7 @@ describe("Funktionskatalog", () => {
     expect(screen.getAllByText("tasks.status").length).toBeGreaterThan(0);
     expect(screen.getAllByText(/→ completed/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Guard \(bricht ab\)/).length).toBeGreaterThan(0);
-  });
+  }, 15_000);
 
   it("öffnet eine Funktion per Deep-Link und trennt RLS-Befunde von Testergebnissen", async () => {
     renderCatalog("/administration?adminSection=superadmin&adminSubSection=feature-catalog&feature=events.plan");

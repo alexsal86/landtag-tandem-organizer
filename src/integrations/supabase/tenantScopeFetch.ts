@@ -16,6 +16,13 @@ const TENANT_ARGUMENTS = new Set([
   "p_tenant",
 ]);
 
+// PostgREST resolves these rows through a decision rather than a tenant_id column.
+const DECISION_CHILD_TABLES = new Set([
+  "task_decision_participants",
+  "task_decision_responses",
+  "task_decision_attachments",
+]);
+
 export class TenantScopeError extends Error {
   constructor(
     message: string,
@@ -190,6 +197,7 @@ export function createTenantScopeFetch(
     const method = (init.method ?? original?.method ?? "GET").toUpperCase();
     const table = url.pathname.slice("/rest/v1/".length);
     const guarded = isTenantScopedTable(table) || table.startsWith("rpc/");
+    const hasTenantContext = guarded || DECISION_CHILD_TABLES.has(table);
     const scope = getActiveTenantScope();
     const revision = getTenantScopeRevision();
     let rewrittenBody: string | undefined;
@@ -211,6 +219,7 @@ export function createTenantScopeFetch(
     }
 
     const headers = new Headers(init.headers ?? original?.headers);
+    if (hasTenantContext && scope) headers.set("x-tenant-id", scope.tenantId);
     let response: Response;
     if (original) {
       const request = rewrittenBody !== undefined
@@ -221,7 +230,7 @@ export function createTenantScopeFetch(
       response = await send(url, { ...init, headers, ...(rewrittenBody !== undefined ? { body: rewrittenBody } : {}) });
     }
 
-    if (guarded && revision !== getTenantScopeRevision()) {
+    if (hasTenantContext && revision !== getTenantScopeRevision()) {
       return errorResponse(new TenantScopeError(
         "Der Arbeitsbereich wurde während der Anfrage gewechselt.",
         "TENANT_SCOPE_CHANGED",

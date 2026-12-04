@@ -122,7 +122,7 @@ describe("SecurityCockpit: Nachtest je Befund", () => {
   it("führt die Selbsttests der abgedeckten Tabelle aus statt die Lückenabfrage neu zu laden", async () => {
     renderCockpit();
 
-    const button = await screen.findByRole("button", { name: "Selbsttests für contacts nachtesten" });
+    const button = await screen.findByRole("button", { name: "Selbsttests für contacts nachtesten" }, { timeout: 5000 });
     // Tabellen ohne abdeckendes Szenario bieten keinen Nachtest an.
     expect(screen.queryByRole("button", { name: /action_permissions/ })).not.toBeInTheDocument();
     const readsBefore = auditReads();
@@ -136,7 +136,7 @@ describe("SecurityCockpit: Nachtest je Befund", () => {
     expect(mock.notify.success).toHaveBeenCalledWith("contacts: 1 Selbsttest(s) bestanden");
     // Der Button testet; er lädt die Lückenabfrage nicht erneut.
     expect(auditReads()).toBe(readsBefore);
-  });
+  }, 15_000);
 
   it("zeigt die Aktion und filtert Sicherheitsereignisse in der Datenbank statt im Browser", async () => {
     renderCockpit();

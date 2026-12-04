@@ -62,6 +62,9 @@ const tenantRoles = loadModule('supabase/functions/_shared/tenant-roles.ts');
 function createFakeClient(options = {}) {
   const inserts = [];
   const factionCalls = [];
+  const keyedCalls = [];
+  const receipts = new Map();
+  let authUserCreations = 0;
   const updates = [];
   const selects = [];
   const columnProblems = [];
@@ -131,6 +134,21 @@ function createFakeClient(options = {}) {
   const client = {
     from: builder,
     rpc: async (name, args) => {
+      if (name === 'provision_tenant_request') {
+        keyedCalls.push(args);
+        const receipt = receipts.get(args.p_request_id);
+        if (receipt) return { data: { ...receipt, replayed: true }, error: null };
+        if (!args.p_batches) return { data: null, error: null };
+        if (options.tenantError) return { data: null, error: options.tenantError };
+        const seedCounts = {};
+        for (const batch of args.p_batches) {
+          validate(batch.table, batch.rows, { insert: true });
+          seedCounts[batch.table] = (seedCounts[batch.table] ?? 0) + batch.rows.length;
+        }
+        const saved = { tenant_id: args.p_request_id, seed_counts: seedCounts, replayed: false };
+        receipts.set(args.p_request_id, saved);
+        return { data: saved, error: null };
+      }
       if (name === 'provision_fraktion_tenant') {
         factionCalls.push(args);
         return options.tenantError
@@ -146,15 +164,18 @@ function createFakeClient(options = {}) {
         error: null,
       }),
       admin: {
-        createUser: async () =>
-          options.createUserError
+        createUser: async () => {
+          authUserCreations++;
+          return options.createUserError
             ? { data: { user: null }, error: { message: options.createUserError } }
-            : { data: { user: { id: 'new-user' } }, error: null },
+            : { data: { user: { id: 'new-user' } }, error: null };
+        },
       },
     },
   };
 
-  return { client, inserts, updates, selects, columnProblems, factionCalls };
+  return { client, inserts, updates, selects, columnProblems, factionCalls, keyedCalls,
+    authUserCreations: () => authUserCreations };
 }
 
 function loadHandler(client) {
@@ -517,6 +538,28 @@ async function run() {
     assert.equal(status, 403, action);
     assert.deepEqual(fake.inserts, [], action);
     assert.deepEqual(fake.updates, [], action);
+  }
+
+  {
+    const fake = createFakeClient({ isSuperadmin: true });
+    const handler = loadHandler(fake.client);
+    const input = {
+      action: 'provisionTenant', name: 'Wiederaufnehmbares Büro', requestId: NEW_TENANT,
+      adminUser: { email: 'admin@example.org', displayName: 'Büroleitung' },
+    };
+    const first = await json(await call(handler, input));
+    const replay = await json(await call(handler, input));
+    assert.equal(first.status, 200);
+    assert.equal(replay.status, 200);
+    assert.equal(replay.body.tenantId, first.body.tenantId);
+    assert.equal(first.body.report.app_settings, 5);
+    assert.equal(replay.body.report.app_settings, 5);
+    assert.ok(first.body.adminPassword);
+    assert.equal(replay.body.adminPassword, undefined);
+    assert.equal(fake.authUserCreations(), 1);
+    assert.equal(fake.keyedCalls.filter(args => args.p_batches).length, 1);
+    assert.equal(rowsOf(fake.inserts, 'tenants').length, 0);
+    assert.deepEqual(fake.columnProblems, []);
   }
 
   // ── Der Spaltenprüfer selbst greift ────────────────────────────────────────

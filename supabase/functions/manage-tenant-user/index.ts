@@ -13,6 +13,8 @@ import {
   buildStandardAppSettingValues,
   buildDefaultSender,
   countSeededDefaults,
+  collectOfficeSeed,
+  emptyReport,
   type SeedReport,
 } from "../_shared/tenant-seed.ts";
 class HttpError extends Error {
@@ -614,6 +616,7 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
           seedMode = tenantType === 'fraktion' ? 'empty' : 'standard',
           cloneFromTenantId,
           adminUser,
+          requestId,
         } = body as {
           name?: string;
           tenantType?: string;
@@ -624,6 +627,7 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
           seedMode?: 'standard' | 'clone' | 'empty';
           cloneFromTenantId?: string;
           adminUser?: { email: string; displayName: string };
+          requestId?: string;
         };
 
         if (!name || !name.trim()) {
@@ -631,6 +635,9 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
         }
         if (tenantType !== 'buero' && tenantType !== 'fraktion') {
           throw new HttpError(400, 'Ungültiger Mandantentyp');
+        }
+        if (seedMode !== 'standard' && seedMode !== 'clone' && seedMode !== 'empty') {
+          throw new HttpError(400, 'Ungültiger Modus für die Grundeinstellungen');
         }
         if (tenantType === 'fraktion') {
           if (seedMode !== 'empty' || adminUser || cloneFromTenantId) {
@@ -641,7 +648,7 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
           if (!cloneFromTenantId) {
             throw new HttpError(400, 'cloneFromTenantId is required when seedMode = clone');
           }
-          await assertOfficeCloneTenants(supabaseAdmin, [cloneFromTenantId]);
+          if (!requestId) await assertOfficeCloneTenants(supabaseAdmin, [cloneFromTenantId]);
         }
 
         const tenantValues = {
@@ -652,7 +659,50 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
         const factionSettings = tenantType === 'fraktion'
           ? buildStandardAppSettingValues({ appName, appSubtitle })
           : null;
-        const { data: tenantId, error: tenantError } = factionSettings
+        let receipt: { tenant_id: string; seed_counts: Partial<SeedReport>; replayed: boolean } | null = null;
+        if (requestId) {
+          if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(requestId)) {
+            throw new HttpError(400, 'Ungültige Auftrags-ID');
+          }
+          const args = {
+            p_request_id: requestId,
+            p_actor_id: user.id,
+            p_input: {
+              ...tenantValues, tenant_type: tenantType, seedMode, cloneFromTenantId,
+              appName, appSubtitle, adminUser, app_settings: factionSettings,
+            },
+          };
+          const read = await supabaseAdmin.rpc('provision_tenant_request', args);
+          if (read.error) throw new HttpError(read.error.code === '22023' ? 409 : 500, 'Der Provisionierungsauftrag konnte nicht wiederaufgenommen werden');
+          receipt = read.data;
+          if (!receipt) {
+            if (seedMode === 'clone' && cloneFromTenantId) await assertOfficeCloneTenants(supabaseAdmin, [cloneFromTenantId]);
+            const text = (value: unknown) => typeof value === 'string' ? value : undefined;
+            const staged = factionSettings ? { batches: [], report: emptyReport() }
+              : await collectOfficeSeed(supabaseAdmin, requestId, seedMode, cloneFromTenantId, {
+                appName, appSubtitle, createdBy: user.id,
+                senderInfo: {
+                  name: text(settings?.constituency) || name.trim(),
+                  party: text(settings?.party),
+                  city: text(settings?.city),
+                },
+              });
+            if (staged.report.errors.length) {
+              throw new HttpError(500, 'Die Bürovorlage konnte nicht vollständig gelesen werden');
+            }
+            const write = await supabaseAdmin.rpc('provision_tenant_request', { ...args, p_batches: staged.batches });
+            if (write.error?.code === '23505' && tenantType === 'fraktion') {
+              throw new HttpError(409, 'In dieser Installation existiert bereits eine Fraktion');
+            }
+            if (write.error || !write.data) {
+              console.error('Tenant provisioning transaction failed:', write.error?.code);
+              throw new HttpError(write.error?.code === '22023' ? 409 : 500, 'Der Provisionierungsauftrag konnte nicht abgeschlossen werden');
+            }
+            receipt = write.data;
+          }
+        }
+
+        const { data: tenantId, error: tenantError } = receipt ? { data: receipt.tenant_id, error: null } : factionSettings
           ? await supabaseAdmin.rpc('provision_fraktion_tenant', {
             p_name: tenantValues.name,
             p_description: tenantValues.description,
@@ -678,7 +728,9 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
 
         // 2) Seed default data
         let report: SeedReport;
-        if (seedMode === 'clone' && cloneFromTenantId) {
+        if (receipt) {
+          report = { ...emptyReport(), ...receipt.seed_counts };
+        } else if (seedMode === 'clone' && cloneFromTenantId) {
           // Insert the standard app_settings first so the cloned ones can override.
           await supabaseAdmin
             .from('app_settings')
@@ -764,7 +816,9 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
         // 4) Optional admin user
         let adminPassword: string | undefined;
         let adminEmail: string | undefined;
-        if (adminUser?.email && adminUser?.displayName) {
+        if (receipt?.replayed && adminUser?.email) {
+          report.errors.push('Das Büro wurde bereits angelegt. Prüfen Sie die Administrator-Zuweisung und nutzen Sie bei Bedarf die Benutzerverwaltung.');
+        } else if (adminUser?.email && adminUser?.displayName) {
           adminPassword = generatePassword();
           adminEmail = adminUser.email;
 
@@ -808,7 +862,7 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
           }
         }
 
-        await logAdminAction(
+        if (!receipt?.replayed) await logAdminAction(
           supabaseAdmin,
           user.id,
           user.email,

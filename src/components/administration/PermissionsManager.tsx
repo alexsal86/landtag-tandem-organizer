@@ -106,7 +106,7 @@ export function PermissionsManager() {
   );
 
   const toggleActionRole = (actionKey: string, role: AppRole) => {
-    const current = actions.get(actionKey) ?? (isFraktion ? [] : ALL_ROLES);
+    const current = actions.get(actionKey) ?? [];
     const nextRoles = current.includes(role) ? current.filter(r => r !== role) : [...current, role];
     return save(
       () => supabase.from("action_permissions").upsert(
@@ -183,7 +183,7 @@ export function PermissionsManager() {
 
               <TabsContent value="actions" className="space-y-3 pt-4">
                 {(isFraktion ? FRAKTION_ACTION_KEYS : ACTION_KEYS.map(action => ({ ...action, roles: ALL_ROLES }))).map((a) => {
-                  const allowed = actions.get(a.key) ?? (isFraktion ? [] : ALL_ROLES);
+                  const allowed = actions.get(a.key) ?? [];
                   return (
                     <div key={a.key} className="border rounded-md p-3">
                       <div className="flex items-baseline justify-between mb-2">

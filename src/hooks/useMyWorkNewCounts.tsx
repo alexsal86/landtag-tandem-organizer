@@ -191,9 +191,10 @@ export function useMyWorkNewCounts(): MyWorkNewCountsResult {
         .from('user_navigation_visits')
         .upsert({
           user_id: userId,
+          tenant_id: tenantId,
           navigation_context: context,
           last_visited_at: now,
-        }, { onConflict: 'user_id,navigation_context' });
+        }, { onConflict: 'user_id,navigation_context,tenant_id' });
 
       if (error) throw error;
 
@@ -207,6 +208,7 @@ export function useMyWorkNewCounts(): MyWorkNewCountsResult {
 
       localStorage.setItem('navigation_visit_sync', JSON.stringify({
         userId,
+        tenantId,
         context,
         timestamp: now,
       }));

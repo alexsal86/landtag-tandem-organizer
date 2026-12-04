@@ -84,6 +84,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 |---|---|---|---|---|
 | `access-boundaries` | `fraktion-role-separation` | Fraktionsrollen geben keine Büroflags und keine Rechte in fremden Mandanten | workflow | — |
 | `access-boundaries` | `mywork-new-counts-boundary` | Neu-Zähler bleiben beim eigenen Konto im gewählten Büro | workflow | — |
+| `access-boundaries` | `office-profile-projection` | Die Büro-Personenliste liefert die freigegebenen Profilfelder | workflow | — |
 | `access-boundaries` | `fraktion-tenant-topology` | Fraktionszuordnungen sind gültig und bleiben in der Plattformverwaltung | workflow | — |
 | `access-boundaries` | `edge-tenant-role-boundary` | Erhöhte Rechte gelten nur im ausgewählten Büro | logic | — |
 | `access-boundaries` | `active-tenant-query-guard` | Fachdatenabfragen bleiben im aktiven Büro | logic | — |
@@ -677,6 +678,7 @@ Durchsucht Fragen, Kurzantworten und Langantworten mit gepflegtem Suchindex und 
 - src/features/knowledge/components/KnowledgeQuestionRow.tsx
 - src/features/knowledge/hooks/useKnowledgeQuestions.ts
 - supabase/migrations/20261202450000_knowledge_qa_list_law_filter.sql
+- supabase/migrations/20261204001300_stabilize_knowledge_law_filter_selftest.sql
 - src/features/knowledge/components/KnowledgeWorkspace.tsx
 - src/features/knowledge/components/KnowledgeLawFilter.tsx
 - src/features/knowledge/logic.ts

@@ -162,10 +162,10 @@ export async function loadDecisionPage(
     ...(participantsData?.map((participant: Record<string, any>) => participant.user_id) || []),
     ...formatted.map((decision) => decision.created_by),
   ])];
-  const { data: profiles } = await supabase
-    .from("profiles")
-    .select("user_id, display_name, badge_color, avatar_url")
-    .in("user_id", allUserIds);
+  const { data: profiles } = await supabase.rpc("list_office_profiles", {
+    p_tenant_id: scopedTenantId,
+    p_user_ids: allUserIds,
+  });
 
   const topicsByDecision = new Map<string, string[]>();
   topicsData?.forEach((topic: Record<string, any>) => {

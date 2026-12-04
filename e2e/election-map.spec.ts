@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
 
 // Synthetic records and identity only; no live service receives test requests.
-test.use({ viewport: { width: 1400, height: 1000 }, serviceWorkers: 'block' });
+test.use({ viewport: { width: 1400, height: 1000 }, serviceWorkers: 'block', actionTimeout: 10_000 });
 test('BW polygons, independent layers, search, data gaps and mobile sidebar', async ({ page, context }) => {
   const user = { id: '33333333-3333-4333-8333-333333333333', email: 'map@example.test', aud: 'authenticated', role: 'authenticated', app_metadata: { provider: 'email' }, user_metadata: { display_name: 'Map Test' } };
-  const tenant = { id: '11111111-1111-4111-8111-111111111111', name: 'Testbüro', settings: {}, is_active: true, created_at: '2026-01-01T00:00:00Z' };
+  const tenant = { id: '11111111-1111-4111-8111-111111111111', name: 'Testbüro', tenant_type: 'buero', settings: {}, is_active: true, created_at: '2026-01-01T00:00:00Z' };
   const boundary = { type: 'Polygon', coordinates: [[[8.5, 48.5], [9, 48.5], [9, 49], [8.5, 49], [8.5, 48.5]]] };
   const base = { region: 'BW', district_type: 'wahlkreis', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z', population: 100000, area_km2: 100 };
   const districts = [
@@ -24,6 +24,7 @@ test('BW polygons, independent layers, search, data gaps and mobile sidebar', as
     const single = route.request().headers()['accept']?.includes('object+json');
     let data: unknown = single ? null : [];
     if (path.endsWith('/auth/v1/user')) data = user;
+    else if (path.endsWith('/rpc/get_current_tenant_role')) data = 'abgeordneter';
     else if (path.endsWith('/election_districts')) {
       if (url.searchParams.has('id')) {
         expect(url.searchParams.get('select')).toContain('boundaries');
@@ -49,9 +50,9 @@ test('BW polygons, independent layers, search, data gaps and mobile sidebar', as
   }, { user });
 
   await page.goto('/karten');
-  const search = page.getByRole('searchbox', { name: 'Wahlkreis suchen' });
+  const search = page.getByRole('combobox', { name: 'Wahlkreis suchen' });
   await expect(search).toBeVisible();
-  const polygons = page.locator('.leaflet-overlay-pane path');
+  const polygons = page.locator('.leaflet-overlay-pane path[fill-opacity]:not([fill-opacity="0"])');
   const markers = page.locator('.custom-district-marker');
   await expect(polygons).toHaveCount(1);
   await expect(markers).toHaveCount(2);
@@ -65,11 +66,12 @@ test('BW polygons, independent layers, search, data gaps and mobile sidebar', as
   await expect(page.locator('.leaflet-tooltip')).toContainText('Test Person');
 
   const initialMarkerWidth = await markers.first().locator('div').evaluate(el => el.getBoundingClientRect().width);
-  await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
+  await page.getByRole('button', { name: 'Vergrößern', exact: true }).click();
   await expect.poll(() => markers.first().locator('div').evaluate(el => el.getBoundingClientRect().width)).toBeGreaterThan(initialMarkerWidth);
 
   await page.getByLabel('Farbige Flächen', { exact: true }).uncheck();
   await expect(polygons).toHaveCount(0);
+  await expect(page.locator('.leaflet-overlay-pane path[fill-opacity="0"]')).toHaveCount(1);
   await expect(markers).toHaveCount(2);
   await page.getByLabel('Nummernkreise', { exact: true }).uncheck();
   await expect(markers).toHaveCount(0);
@@ -89,11 +91,11 @@ test('BW polygons, independent layers, search, data gaps and mobile sidebar', as
   await search.fill(' unbekannt ');
   await expect(page.getByRole('status').filter({ hasText: '0 Treffer' })).toBeVisible();
   await search.fill('1');
-  await expect(page.locator('#district-search-results button')).toHaveCount(1);
+  await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(1);
   await search.press('Enter');
   await expect(page.locator('#district-sidebar')).toContainText('Stuttgart I');
   await search.fill('geislingen');
-  await page.getByRole('button', { name: 'WK 11: Geislingen', exact: true }).click();
+  await page.getByRole('option', { name: 'WK 11: Geislingen', exact: true }).click();
   await expect(page.locator('#district-sidebar')).toContainText('Für dieses Gebiet fehlen nutzbare Grenzdaten.');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect.poll(async () => {
@@ -109,13 +111,13 @@ test('BW polygons, independent layers, search, data gaps and mobile sidebar', as
   await expect(polygons).toHaveCount(2);
   await expect(markers).toHaveCount(3);
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.locator('#district-sidebar')).toBeHidden();
   await expect(search).toBeVisible();
-  await page.getByRole('button', { name: 'Ebenen & Infos' }).click();
-  await expect(page.getByLabel('Farbige Flächen', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Optionen schließen' }).click();
-  await expect(page.locator('#district-sidebar')).toBeHidden();
+  const sidebar = page.locator('#district-sidebar');
+  await expect(sidebar.getByRole('heading', { name: 'Ebenen', exact: true })).toBeVisible();
+  await expect(sidebar.getByLabel('Farbige Flächen', { exact: true })).toBeChecked();
   const mapBox = await page.locator('.leaflet-container').boundingBox();
+  const sidebarBox = await sidebar.boundingBox();
+  expect(sidebarBox!.y).toBeGreaterThanOrEqual(mapBox!.y + mapBox!.height - 1);
   expect(mapBox!.width).toBeGreaterThan(300);
   expect(mapBox!.x + mapBox!.width).toBeLessThanOrEqual(391);
   expect(errors).toEqual([]);

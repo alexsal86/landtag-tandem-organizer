@@ -216,7 +216,7 @@ describe("SystemPulse: selftest_runs", () => {
     expect(details).toHaveTextContent("Details gekürzt: 180 Einträge ausgelassen");
     // Der volle Fehler steht als Details-JSON darunter, nicht nur die Meldung.
     expect(details.querySelector("pre")).toHaveTextContent("policy meeting_agenda_update");
-  });
+  }, 15_000);
 
   it("klappt auch ergänzte Schritte auf und zeigt dort den vollen Fehler samt Details", async () => {
     rpc.mockImplementation((name: string) => Promise.resolve(

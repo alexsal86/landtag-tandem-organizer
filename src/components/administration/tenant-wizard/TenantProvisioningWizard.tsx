@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -143,6 +143,7 @@ interface ProvisionResult {
 export function TenantProvisioningWizard({ open, onOpenChange, templateTenants, fraktionExists, fixedTenantType, onCreated }: Props): React.JSX.Element {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [submitting, setSubmitting] = useState<boolean>(false);
+  const request = useRef<{ input: string; id: string } | null>(null);
   const [result, setResult] = useState<ProvisionResult | null>(null);
   const [passwordCopied, setPasswordCopied] = useState<boolean>(false);
 
@@ -247,11 +248,13 @@ export function TenantProvisioningWizard({ open, onOpenChange, templateTenants, 
           : undefined,
       };
 
+      const input = JSON.stringify(payload);
+      if (request.current?.input !== input) request.current = { input, id: crypto.randomUUID() };
       const { data, error } = await supabase.functions.invoke("manage-tenant-user", {
-        body: payload,
+        body: { ...payload, requestId: request.current.id },
       });
 
-      if (error && "context" in error && error.context instanceof Response && error.context.status === 409) {
+      if (isFraktion && error && "context" in error && error.context instanceof Response && error.context.status === 409) {
         throw new Error("In dieser Installation existiert bereits eine Fraktion.");
       }
       if (error) throw error;

@@ -2,13 +2,13 @@
 
 _Auto-generiert mit `npm run update:feature-catalog` aus den Fremdschlüsseln in `src/integrations/supabase/types.ts`. Nicht von Hand bearbeiten._
 
-395 Tabellen, 572 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
+395 Tabellen, 573 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
 
 ## Zentrale Tabellen
 
 Tabellen mit mindestens drei eingehenden Verweisen.
 
-### `tenants` — 166 eingehende Verweise
+### `tenants` — 167 eingehende Verweise
 
 | Von | Spalte |
 |---|---|
@@ -172,6 +172,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `topic_catalog_links` | `tenant_id` |
 | `topic_module_settings` | `tenant_id` |
 | `topics` | `tenant_id` |
+| `user_navigation_visits` | `tenant_id` |
 | `user_onboarding_state` | `tenant_id` |
 | `user_planning_preferences` | `tenant_id` |
 | `user_preferences` | `tenant_id` |
@@ -1287,6 +1288,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `topic_module_settings` | `tenant_id` | `tenants` |
 | `topics` | `tenant_id` | `tenants` |
 | `topics` | `merged_into` | `topics` |
+| `user_navigation_visits` | `tenant_id` | `tenants` |
 | `user_notification_settings` | `notification_type_id` | `notification_types` |
 | `user_onboarding_state` | `tenant_id` | `tenants` |
 | `user_planning_preferences` | `tenant_id` | `tenants` |

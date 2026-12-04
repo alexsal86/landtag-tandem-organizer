@@ -31,6 +31,7 @@ type NavigationSyncPayload = {
   context?: string;
   timestamp?: string;
   userId?: string;
+  tenantId?: string;
 };
 
 type NavigationStorageEvent =
@@ -100,7 +101,7 @@ const QUERY_KEY = 'navigation-notification-counts';
 const fetchNavigationCounts = async (userId: string, tenantId: string): Promise<NavigationCounts> => {
   // Use RPC to get aggregated counts instead of fetching all notification rows
   const { data: rpcCounts, error: rpcError } = await supabase
-    .rpc('get_unread_notification_counts', { p_user_id: userId });
+    .rpc('get_unread_notification_counts', { p_user_id: userId, p_tenant_id: tenantId });
 
   if (rpcError) {
     debugConsole.error('Error loading navigation counts via RPC:', rpcError);
@@ -184,10 +185,11 @@ export const useNavigationNotifications = ({ observe = true } = {}): NavigationN
         .upsert(
           {
             user_id: user.id,
+            tenant_id: tenantId,
             navigation_context: context,
             last_visited_at: now.toISOString(),
           },
-          { onConflict: 'user_id,navigation_context' },
+          { onConflict: 'user_id,navigation_context,tenant_id' },
         );
 
       if (visitError) {
@@ -211,6 +213,7 @@ export const useNavigationNotifications = ({ observe = true } = {}): NavigationN
         context,
         timestamp: now.toISOString(),
         userId: user.id,
+        tenantId,
       });
 
       localStorage.setItem('navigation_visit_sync', syncPayload);
@@ -234,10 +237,10 @@ export const useNavigationNotifications = ({ observe = true } = {}): NavigationN
 
   // Realtime + event listeners for invalidation
   useEffect(() => {
-    if (!user || !observe) return;
+    if (!user || !tenantId || !observe) return;
 
     let debounceTimer: ReturnType<typeof setTimeout> | null = null;
-    const channelName = `navigation_visits_only_${user.id}_${crypto.randomUUID()}`;
+    const channelName = `navigation_visits_${tenantId}_${user.id}_${crypto.randomUUID()}`;
     const debouncedInvalidate = (): void => {
       if (debounceTimer) clearTimeout(debounceTimer);
       debounceTimer = setTimeout(invalidateCounts, 1000);
@@ -255,7 +258,7 @@ export const useNavigationNotifications = ({ observe = true } = {}): NavigationN
           event: '*',
           schema: 'public',
           table: 'user_navigation_visits',
-          filter: `user_id=eq.${user.id}`,
+          filter: `tenant_id=eq.${tenantId}`,
         },
         (payload: NavigationVisitRealtimePayload): void => {
           const visitEvent = mapNavigationVisitRealtimeEvent(payload);
@@ -274,7 +277,7 @@ export const useNavigationNotifications = ({ observe = true } = {}): NavigationN
       void supabase.removeChannel(channel);
       window.removeEventListener('notifications-changed', handleNotificationUpdate);
     };
-  }, [invalidateCounts, user, observe]);
+  }, [invalidateCounts, user, tenantId, observe]);
 
   // Cross-tab sync
   useEffect(() => {
@@ -285,7 +288,7 @@ export const useNavigationNotifications = ({ observe = true } = {}): NavigationN
 
       if (storageEvent.type === 'navigation-visit-sync') {
         const payload = storageEvent.payload;
-        if (payload.userId !== user.id || !payload.context || !payload.timestamp) return;
+        if (payload.userId !== user.id || payload.tenantId !== tenantId || !payload.context || !payload.timestamp) return;
 
         queryClient.setQueryData<NavigationCounts>(
           [QUERY_KEY, userId, tenantId],

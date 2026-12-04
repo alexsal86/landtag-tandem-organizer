@@ -1,40 +1,32 @@
 # `dangerouslySetInnerHTML` Inventory
 
-Stand: 2026-03-11
+Stand 3. Dezember 2026
 
-Ziel: Vollständige Inventarisierung aller `dangerouslySetInnerHTML`-Vorkommen im Frontend und Kennzeichnung des Sanitizer-Status.
-
-## Ergebnis (21 Fundstellen)
-
-Abfragebasis:
-
-```bash
-rg -n "dangerouslySetInnerHTML" src
-```
+`npm run check:dangerouslysetinnerhtml-inventory` gleicht die Fundstellen in Frontend-JavaScript und -TypeScript mit diesem Inventar ab.
 
 | Datei | Zeile | Status |
 |---|---:|---|
-| `src/components/TwoFactorSettings.tsx` | 317 | `sanitizeRichHtml(...)` |
-| `src/components/emails/EmailComposer.tsx` | 197 | `sanitizeRichHtml(...)` |
-| `src/components/emails/EmailHistory.tsx` | 503 | `sanitizeRichHtml(...)` |
-| `src/components/my-work/CaseItemDetailPanel.tsx` | 506 | `entry.safeNoteHtml` (vor-sanitisiert, manuell prüfen) |
-| `src/components/drucksachen/ProtocolViewer.tsx` | 190 | `sanitizeRichHtml(...)` |
-| `src/components/drucksachen/ProtocolRawData.tsx` | 78 | `sanitizeRichHtml(...)` |
+| `src/components/admin/TwoFactorSettings.tsx` | 313 | `sanitizeRichHtml(...)` |
 | `src/components/administration/MermaidRenderer.tsx` | 74 | `sanitizeRichHtml(...)` |
-| `src/components/ui/chart.tsx` | 79 | Inline-`<style>` aus interner Konfiguration |
+| `src/components/drucksachen/ProtocolRawData.tsx` | 82 | `sanitizeRichHtml(...)` |
+| `src/components/drucksachen/ProtocolViewer.tsx` | 200 | `sanitizeRichHtml(...)` |
+| `src/components/emails/EmailComposer.tsx` | 202 | `sanitizeRichHtml(...)` |
+| `src/components/emails/EmailHistory.tsx` | 576 | `sanitizeRichHtml(...)` |
+| `src/components/letter-templates/TemplateGrid.tsx` | 65 | `sanitizeRichHtml(...)` |
+| `src/components/letters/ArchivedLetterDetails.tsx` | 233 | `sanitizeRichHtml(...)` |
+| `src/components/letters/DIN5008LetterLayout.tsx` | 531 | `sanitizeRichHtml(...)` |
+| `src/components/letters/DIN5008LetterLayout.tsx` | 613 | `sanitizeRichHtml(...)` |
+| `src/components/letters/DIN5008LetterLayout.tsx` | 671 | `sanitizeRichHtml(...)` |
+| `src/components/letters/DIN5008LetterLayout.tsx` | 744 | `sanitizeCss(...)` |
+| `src/components/letters/LetterEditorCanvas.tsx` | 416 | `sanitizeRichHtml(...)` |
+| `src/components/my-work/CaseItemDetailPanel.tsx` | 457 | `entry.safeNoteHtml` aus der sanitisierten Anzeigeprojektion |
+| `src/components/my-work/MyWorkDashboardAppointments.tsx` | 604 | `sanitizeRichHtml(...)` |
+| `src/components/shared/NoteCard.tsx` | 361 | `sanitizeRichHtml(...)` vor dem Rendern der Checkliste |
+| `src/components/task-decisions/DecisionAttachmentPreviewDialog.tsx` | 137 | `sanitizeRichHtml(...)` |
+| `src/components/task-decisions/DecisionAttachmentPreviewDialog.tsx` | 176 | `sanitizeRichHtml(...)` |
 | `src/components/ui/RichTextDisplay.tsx` | 37 | `sanitizeRichHtml(...)` |
-| `src/components/dashboard/DashboardAppointments.tsx` | 81 | `sanitizeRichHtml(...)` |
-| `src/components/shared/NoteCard.tsx` | 121 | `sanitizeRichHtml(...)` |
-| `src/components/shared/NoteCard.tsx` | 132 | `sanitizeRichHtml(...)` |
-| `src/components/letters/ArchivedLetterDetails.tsx` | 255 | `sanitizeRichHtml(...)` |
-| `src/components/letters/LetterEditorCanvas.tsx` | 442 | `sanitizeRichHtml(...)` |
-| `src/components/letters/DIN5008LetterLayout.tsx` | 605 | `sanitizeRichHtml(...)` |
-| `src/components/letters/DIN5008LetterLayout.tsx` | 751 | `sanitizeRichHtml(...)` |
-| `src/components/letters/DIN5008LetterLayout.tsx` | 833 | `sanitizeRichHtml(...)` |
-| `src/components/letters/DIN5008LetterLayout.tsx` | 910 | `sanitizeCss(...)` |
-| `src/components/letter-templates/TemplateGrid.tsx` | 50 | `sanitizeRichHtml(...)` |
-| `src/components/task-decisions/DecisionAttachmentPreviewDialog.tsx` | 138 | `sanitizeRichHtml(...)` |
-| `src/components/task-decisions/DecisionAttachmentPreviewDialog.tsx` | 177 | `sanitizeRichHtml(...)` |
+| `src/components/ui/chart.tsx` | 79 | Inline-Styles aus interner Konfiguration |
+| `src/utils/__tests__/htmlSanitizer.test.ts` | 73 | Name einer Testsuite |
 
 ## Regression-Absicherung
 
