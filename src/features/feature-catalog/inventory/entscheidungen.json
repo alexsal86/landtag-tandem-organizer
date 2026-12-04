@@ -1754,7 +1754,7 @@
         "src/components/task-decisions/hooks/useDecisionOverviewData.ts",
         "src/components/task-decisions/StandaloneDecisionCreator.tsx",
         "src/components/task-decisions/TaskDecisionResponse.tsx",
-        "supabase/migrations/20261204002303_fraktion_decision_personal_projection.sql",
+        "supabase/migrations/20261204002900_fraktion_decision_personal_projection.sql",
         "scripts/test-fraktion-decisions.mjs",
         "docs/decision-tenant-scope.md"
       ],
@@ -1901,7 +1901,7 @@
         "supabase/migrations/20261204001900_fraktion_decision_procedures.sql",
         "supabase/migrations/20261204002301_fraktion_decision_completion.sql",
         "supabase/migrations/20261204002302_fraktion_decision_vote_rights.sql",
-        "supabase/migrations/20261204002303_fraktion_decision_personal_projection.sql",
+        "supabase/migrations/20261204002900_fraktion_decision_personal_projection.sql",
         "supabase/migrations/20261202010000_decision_single_vote_write_path.sql",
         "supabase/migrations/20261202040000_decision_server_side_rules.sql",
         "src/features/decisions/api.ts",

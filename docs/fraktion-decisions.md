@@ -43,7 +43,7 @@ Die Folge-Migration `20261204002302` ergänzt nur diese Unterscheidung. Lesepfad
 
 ## Tests
 
-`scripts/test-fraktion-decisions.mjs` prüft die echten Migrationen `20261204001900`, `20261202010000`, `20261202040000`, `20261204002301`, `20261204002302` und `20261204002303` in einer isolierten PGlite-Datenbank:
+`scripts/test-fraktion-decisions.mjs` prüft die echten Migrationen `20261204001900`, `20261202010000`, `20261202040000`, `20261204002301`, `20261204002302` und `20261204002900` in einer isolierten PGlite-Datenbank:
 
 - **Positiv:** Freischaltung und konfigurierte Aktionen, Rollenrechte der vier Fraktionsrollen (Lesen, Verwalten, Mitzeichnen, Freigeben), Anlegen eines politischen Beschlusses mit zwei `fraktionsmitgliedern`, idempotente Wiederholung, SHA-256-Fassung, zentrale Lese- und Fähigkeitspfade, persönliche Stimme über den vorhandenen `respond_to_decision`-Pfad, Mitzeichnung, fachliche Freigabe, Erstellerantwort, Feststellung durch die Geschäftsführung sowie eine unveränderte Büroentscheidung über denselben Schreibpfad.
 - **Negativ:** fehlende Freischaltung, fremder `x-tenant-id`-Kontext, Creator als Teilnehmender, leere Teilnehmerliste, unbekannte Verfahrensart, politischer Beschluss mit parlamentarischer Beratung als Teilnehmende, typfremde Teilnahme (Fraktionsverwaltung bei Mitzeichnung, Fraktionsmitglied bei fachlicher Freigabe), Stimme ohne eigene Teilnehmerzeile, Fremdänderung der Erstellerantwort, Übertragung von Teilnahmen, direkter INSERT ohne Fassung, Löschen der Fassung, endgültiges Löschen der Entscheidung, Dienstkonto-Schreibpfad.
@@ -82,7 +82,7 @@ Die vorhandenen Folgeaktionspfade bleiben zuständig. Ein Fraktionsverfahren kan
 
 Die bestehende Oberfläche nutzt die zentralen Funktionen in `src/features/decisions/api.ts` und lädt persönliche Fraktionsentscheidungen parallel zum aktiven Büro. Die Karten zeigen Herkunft, Verfahrensart, verbindliche Fassung und persönliche Stimmberechtigung; die persönliche Stimme läuft über denselben `respond_to_decision`-Pfad. Parlamentarische Beratung kann Mitzeichnungen im vorhandenen Erstellerdialog anlegen. Fraktionsdaten werden nur online und nur bei `read=true` geladen; eine produktive Freischaltung und ein vollständiger Browserlauf mit mehreren Fraktionskontexten sind noch nicht abgenommen.
 
-`20261204002303` ergänzt die mandantenspezifische Profilprojektion
+`20261204002900` ergänzt die mandantenspezifische Profilprojektion
 `list_decision_profiles` und die gebündelte Fassungsprojektion
 `get_fraktion_decision_versions`. Beide prüfen die persönliche
 Fraktionsmitgliedschaft und den ausdrücklichen `x-tenant-id`-Kontext; sie

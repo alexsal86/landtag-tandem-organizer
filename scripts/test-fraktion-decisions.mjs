@@ -329,7 +329,7 @@ try {
   await db.exec(await migration('20261202040000_decision_server_side_rules.sql'));
   await db.exec(await migration('20261204002301_fraktion_decision_completion.sql'));
   await db.exec(await migration('20261204002302_fraktion_decision_vote_rights.sql'));
-  await db.exec(await migration('20261204002303_fraktion_decision_personal_projection.sql'));
+  await db.exec(await migration('20261204002900_fraktion_decision_personal_projection.sql'));
 
   // Ausgangsdaten: zwei Fraktionen, ein Büro und persönliche Mitgliedschaften.
   await q("insert into public.tenants (id,tenant_type) values ($1,'buero'),($2,'fraktion'),($3,'fraktion')",
