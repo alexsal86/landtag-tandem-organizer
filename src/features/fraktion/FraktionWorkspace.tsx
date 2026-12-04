@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import {
   ArrowLeftRight,
   BookOpen,
+  FileCheck2,
   Gavel,
   LayoutDashboard,
   ListTodo,
@@ -29,8 +30,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { FRAKTION_ROLES, isFraktionRole } from "../../../supabase/functions/_shared/tenant-roles";
 import { ArbeitskreisWorkspace } from "./ArbeitskreisWorkspace";
 import { BeraterWerkbank } from "./BeraterWerkbank";
+import { FachvermerkWorkspace } from "./FachvermerkWorkspace";
+import { FraktionStartseite } from "./startseite/FraktionStartseite";
 
-type WorkspaceTab = "uebersicht" | "berater" | "arbeitskreise" | "entscheidungen" | "aufgaben" | "gesetzgebung" | "wissen" | "mitgliedschaften";
+type WorkspaceTab = "uebersicht" | "berater" | "arbeitskreise" | "fachvermerke" | "entscheidungen" | "aufgaben" | "gesetzgebung" | "wissen" | "mitgliedschaften";
 
 function AccessNotice({ children }: { children: string }) {
   return <p role="status" className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">{children}</p>;
@@ -49,6 +52,7 @@ export function FraktionWorkspace() {
   const knowledge = useActionPermission("fraktion.knowledge.read");
   const exchange = useActionPermission("fraktion.exchange.read");
   const berater = useActionPermission("fraktion.berater.read");
+  const fachvermerke = useActionPermission("fraktion.fachvermerke.read");
   const [tab, setTab] = useState<WorkspaceTab>("uebersicht");
   const tenantId = currentTenant?.id;
 
@@ -93,6 +97,11 @@ export function FraktionWorkspace() {
             <TabsTrigger value="berater"><NotebookPen className="mr-1.5 h-4 w-4" /> Berater-Werkbank</TabsTrigger>
           )}
           <TabsTrigger value="arbeitskreise"><UsersRound className="mr-1.5 h-4 w-4" /> Arbeitskreise</TabsTrigger>
+          {fachvermerke.allowed && (
+            <TabsTrigger value="fachvermerke">
+              <FileCheck2 className="mr-1.5 h-4 w-4" /> Fachvermerke
+            </TabsTrigger>
+          )}
           {decisions.allowed && (
             <TabsTrigger value="entscheidungen"><Gavel className="mr-1.5 h-4 w-4" /> Entscheidungen</TabsTrigger>
           )}
@@ -111,41 +120,7 @@ export function FraktionWorkspace() {
         </TabsList>
 
         <TabsContent value="uebersicht" className="mt-0">
-          <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-label="Fraktionsübersicht">
-            <OverviewCard title="Berater-Werkbank" description="Durchgängiger Vorgang von Rechts- und Dossieranalyse über Antragsentwurf und Mitzeichnung bis zur Veröffentlichung.">
-              {berater.allowed
-                ? <Button size="sm" variant="outline" onClick={() => setTab("berater")}>Werkbank öffnen</Button>
-                : <p className="text-sm text-muted-foreground">Keine Freigabe für die Berater-Werkbank.</p>}
-            </OverviewCard>
-            <OverviewCard title="Arbeitskreise" description="Gremien, Vorsitz, Sprecher und Themenzuordnungen.">
-              <Button size="sm" variant="outline" onClick={() => setTab("arbeitskreise")}>Arbeitskreise öffnen</Button>
-            </OverviewCard>
-            <OverviewCard title="Entscheidungen" description="Persönliche Fraktionskontexte und die bestehende Entscheidungsengine.">
-              {decisions.allowed
-                ? <Button size="sm" variant="outline" onClick={() => setTab("entscheidungen")}>Entscheidungen öffnen</Button>
-                : <p className="text-sm text-muted-foreground">Keine Freigabe für Entscheidungen.</p>}
-            </OverviewCard>
-            <OverviewCard title="Aufgaben" description="Eigene und zugewiesene Arbeit im Fraktionskontext.">
-              {tasks.allowed
-                ? <Button size="sm" variant="outline" onClick={() => setTab("aufgaben")}>Aufgaben öffnen</Button>
-                : <p className="text-sm text-muted-foreground">Keine Freigabe für Aufgaben.</p>}
-            </OverviewCard>
-            <OverviewCard title="Gesetzgebung" description="Zentraler Rechtsbestand, Fassungen und Fraktions-Fachvermerke.">
-              {laws.allowed
-                ? <Button size="sm" variant="outline" onClick={() => setTab("gesetzgebung")}>Gesetzeskatalog öffnen</Button>
-                : <p className="text-sm text-muted-foreground">Keine Freigabe für Gesetzgebung.</p>}
-            </OverviewCard>
-            <OverviewCard title="Wissen" description="Bestehende Wissensansicht für Fragen, Antworten und Quellen.">
-              {knowledge.allowed
-                ? <Button size="sm" variant="outline" onClick={() => setTab("wissen")}>Wissen öffnen</Button>
-                : <p className="text-sm text-muted-foreground">Keine Freigabe für Wissen.</p>}
-            </OverviewCard>
-            <OverviewCard title="Mitgliedschaften" description="Fraktionsrollen einsehen und – soweit freigegeben – verwalten.">
-              {membersRead.allowed
-                ? <Button size="sm" variant="outline" onClick={() => setTab("mitgliedschaften")}>Mitgliedschaften öffnen</Button>
-                : <p className="text-sm text-muted-foreground">Keine Einsicht in Mitgliedschaften.</p>}
-            </OverviewCard>
-          </section>
+          <FraktionStartseite onOpenTab={(ziel) => setTab(ziel)} />
         </TabsContent>
 
         <TabsContent value="berater" className="mt-0">
@@ -157,6 +132,12 @@ export function FraktionWorkspace() {
         <TabsContent value="arbeitskreise" className="mt-0">
           <ArbeitskreisWorkspace />
         </TabsContent>
+
+        {fachvermerke.allowed && (
+          <TabsContent value="fachvermerke" className="mt-0">
+            <FachvermerkWorkspace />
+          </TabsContent>
+        )}
 
         <TabsContent value="entscheidungen" className="mt-0">
           {decisions.allowed
@@ -195,26 +176,6 @@ export function FraktionWorkspace() {
 
       <PlatformAdministrationLink userId={user?.id} />
     </main>
-  );
-}
-
-function OverviewCard({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description: string;
-  children: ReactNode;
-}) {
-  return (
-    <article className="flex flex-col justify-between gap-4 rounded-lg border p-4">
-      <div>
-        <h2 className="font-semibold">{title}</h2>
-        <p className="mt-1 text-sm text-muted-foreground">{description}</p>
-      </div>
-      <div>{children}</div>
-    </article>
   );
 }
 

@@ -117,6 +117,16 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `fraktion.arbeitskreise` | `tasks.create` |
 | `fraktion.arbeitskreise` | `knowledge.ask` |
 | `fraktion.arbeitskreise` | `knowledge.legal-corpus` |
+| `fraktion.arbeitskreise` | `knowledge.legal-watchlist` |
+| `fraktion.arbeitskreise` | `parlis.proceedings` |
+| `fraktion.arbeitskreise` | `dossiers.manage` |
+| `fraktion.startseite` | `fraktion.arbeitskreise` |
+| `fraktion.startseite` | `fraktion.berater-werkbank` |
+| `fraktion.fachvermerke` | `knowledge.legal-corpus` |
+| `fraktion.fachvermerke` | `knowledge.ask` |
+| `fraktion.fachvermerke` | `dossiers.manage` |
+| `fraktion.fachvermerke` | `decisions.vote` |
+| `fraktion.fachvermerke` | `tasks.create` |
 | `fraktion.berater-werkbank` | `admin.fraktion-roles` |
 | `fraktion.berater-werkbank` | `decisions.fraktion-procedures` |
 | `fraktion.berater-werkbank` | `decisions.vote` |
@@ -378,28 +388,39 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 ### fraktion → entscheidungen
 
 - fraktion.arbeitskreise → decisions.vote
+- fraktion.fachvermerke → decisions.vote
 - fraktion.berater-werkbank → decisions.fraktion-procedures
 - fraktion.berater-werkbank → decisions.vote
 
 ### fraktion → aufgaben
 
 - fraktion.arbeitskreise → tasks.create
+- fraktion.fachvermerke → tasks.create
 
 ### fraktion → wissen
 
 - fraktion.arbeitskreise → knowledge.ask
 - fraktion.arbeitskreise → knowledge.legal-corpus
+- fraktion.arbeitskreise → knowledge.legal-watchlist
+- fraktion.fachvermerke → knowledge.legal-corpus
+- fraktion.fachvermerke → knowledge.ask
 - fraktion.berater-werkbank → knowledge.legal-corpus
 - fraktion.berater-werkbank → knowledge.law-text-reader
 - fraktion.berater-werkbank → knowledge.law-faction-notes
 
+### fraktion → vorgaenge
+
+- fraktion.arbeitskreise → parlis.proceedings
+- fraktion.berater-werkbank → parlis.proceedings
+
+### fraktion → organisation
+
+- fraktion.arbeitskreise → dossiers.manage
+- fraktion.fachvermerke → dossiers.manage
+
 ### fraktion → austausch
 
 - fraktion.berater-werkbank → exchange.workspace
-
-### fraktion → vorgaenge
-
-- fraktion.berater-werkbank → parlis.proceedings
 
 ### kommunikation → schnittstellen
 
@@ -541,12 +562,12 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `appointments` | arbeitsbereich, entscheidungen, schnittstellen, termine, verwaltung, vorgaenge |
 | `email_logs` | dokumente, entscheidungen, kommunikation, schnittstellen, termine, veranstaltungen |
 | `letters` | arbeitsbereich, dokumente, entscheidungen, schnittstellen, verwaltung, vorgaenge |
+| `task_decisions` | aufgaben, entscheidungen, fraktion, termine, verwaltung, vorgaenge |
 | `topics` | dokumente, kontakte, mitarbeit, organisation, vorgaenge, wissen |
 | `contacts` | arbeitsbereich, dokumente, kontakte, schnittstellen, verwaltung |
 | `documents` | aufgaben, dokumente, organisation, verwaltung, vorgaenge |
 | `press_releases` | arbeitsbereich, entscheidungen, kommunikation, schnittstellen, verwaltung |
 | `profiles` | arbeitsbereich, aufgaben, entscheidungen, verwaltung, wissen |
-| `task_decisions` | aufgaben, entscheidungen, termine, verwaltung, vorgaenge |
 | `appointment_preparations` | arbeitsbereich, schnittstellen, termine, verwaltung |
 | `audit_log_entries` | entscheidungen, kontakte, verwaltung, vorgaenge |
 | `meetings` | entscheidungen, organisation, termine, verwaltung |

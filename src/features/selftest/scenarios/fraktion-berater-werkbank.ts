@@ -13,63 +13,101 @@ const actionRoles: Record<string, string[]> = {
   ],
 };
 
+type Verfahrensart = "fachliche_freigabe" | "mitzeichnung" | "beschluss";
+type Entscheidung = "offen" | "angenommen" | "abgelehnt" | "unentschieden";
+
+const ebeneFor = (art: Verfahrensart) => (art === "fachliche_freigabe" ? "administrativ" : "politisch");
+const startRequiresFixedLatestDraft = (draftStatus: string | null) => draftStatus === "festgelegt";
+const politicalDecisionRequiresApproval = (art: Verfahrensart, approvedForDraft: boolean) =>
+  art !== "beschluss" || approvedForDraft;
+const roundBindsDraft = (
+  round: { entwurf_id: string; entwurf_hash: string },
+  draft: { id: string; content_hash: string },
+) => round.entwurf_id === draft.id && round.entwurf_hash === draft.content_hash;
+const workLocked = (state: { openRound: boolean; published: boolean; politicalAccepted: boolean }) =>
+  state.openRound || state.published || state.politicalAccepted;
+const revisionAllowed = (outcome: Entscheidung | null) =>
+  outcome === "abgelehnt" || outcome === "unentschieden";
+const publicationRequiresPolitical = (ebene: "administrativ" | "politisch") => ebene === "politisch";
+const publicationUsesStoredOutcome = (stored: string, clientSupplied: string) => stored === clientSupplied;
+const publicationNeedsConfirmedText = (body: string, confirmed: boolean) =>
+  confirmed && body.trim().length > 0;
+const normalizedRecipients = (ids: string[], self: string) =>
+  [...new Set(ids)].filter((id) => id !== self);
+
 export const fraktionBeraterWerkbankScenario: TestScenario = {
   id: "fraktion-berater-werkbank",
   title: "Parlamentarische Berater-Werkbank",
   description:
-    "Prüft den durchgängigen internen Vorgang: Analysebezug, festgestellte Antragsfassung, Bindung an die bestehende Entscheidungsengine und Veröffentlichung nur über den Austauschdienst. Die Datenbank-, Kontext- und Sperrregeln prüft scripts/test-fraktion-berater-werkbank.mjs in PGlite.",
+    "Prüft das parlamentarische Vorgangsmanagement: mehrere Runden innerhalb eines Vorgangs, Bindung jeder Entscheidung an ihre festgestellte Fassung, administrative Freigaben gegenüber politischen Beschlüssen, Überarbeitung nach Ablehnung sowie die Veröffentlichung des festgestellten Ergebnisses an mehrere Empfänger über den Austauschdienst. Die Datenbank-, Kontext- und Sperrregeln prüft scripts/test-fraktion-berater-werkbank.mjs in PGlite.",
   touches: [
     "fraktion_berater_vorgaenge",
     "fraktion_berater_entwuerfe",
+    "fraktion_berater_runden",
+    "fraktion_berater_veroeffentlichungen",
     "fraktion_berater_audit",
   ],
   features: ["fraktion", "permissions", "decisions", "exchange"],
   checks: [
-    "Alle Fraktionsrollen dürfen die Werkbank lesen; nur Geschäftsführung und parlamentarische Beratung führen den internen Arbeitsstand.",
+    "Alle Fraktionsrollen dürfen die Werkbank lesen; nur Geschäftsführung und parlamentarische Beratung führen den internen Arbeitsstand und die Runden.",
     "Ein Vorgang ist an ein Dossier derselben Fraktion und optional an einen zentralen Rechtsakt gebunden.",
-    "Nur eine festgestellte, unveränderliche Fassung kann an ein Fraktionsverfahren übergeben werden.",
-    "Der Verfahrensstart nutzt die bestehende Entscheidungsengine; die Werkbank berechnet keine Stimmen oder Ergebnisse.",
-    "Veröffentlicht wird ausschließlich eine Beschlusszusammenfassung über den Austauschdienst, und erst nach der Beschlussfassung.",
-    "Der veröffentlichte Pakettext ist nicht Teil der internen Werkbankprojektion.",
+    "Nur eine festgestellte, unveränderliche Fassung eröffnet eine Runde; jede Runde bleibt dauerhaft an Fassung, Version und Inhalt gebunden.",
+    "Mehrere Runden sind nacheinander möglich; eine laufende Runde sperrt den Arbeitsstand, eine abgelehnte Runde eröffnet die Überarbeitung.",
+    "Fachliche Freigaben sind administrativ; Mitzeichnung und Beschluss sind politisch. Ein politischer Beschluss setzt eine angenommene fachliche Freigabe derselben Fassung voraus.",
+    "Die bestehende Entscheidungsengine bleibt allein maßgeblich; die Werkbank übernimmt deren festgestelltes Ergebnis in die Runde.",
+    "Veröffentlicht wird nur das festgestellte Ergebnis der letzten politischen Runde, an ausdrücklich ausgewählte Empfänger, mit ausdrücklich bestätigtem Text.",
+    "Interne Entwürfe werden nie automatisch zum Veröffentlichungstext; die Werkbankprojektion enthält keinen Pakettext.",
   ],
   limitations: [
-    "Dieses Szenario prüft reine Vertragsregeln. Aktive Mitgliedschaft, action_permissions, Request-Kontext, Fassungsschutz und die Veröffentlichungssperre belegt der PGlite-Lauf.",
+    "Dieses Szenario prüft reine Vertragsregeln. Aktive Mitgliedschaft, action_permissions, Request-Kontext, Fassungsschutz, Rundenbindung und die Veröffentlichungssperren belegt der PGlite-Lauf.",
     "Die echte Entscheidungsengine und der Austauschdienst werden im PGlite-Test nur über ihre vorhandenen Vertragspunkte geprüft; ein Browser-Klicktest mit JWT und zwei Mandanten steht aus.",
   ],
   steps: [
     {
       id: "workbench-boundaries",
-      label: "Werkbankgrenzen",
+      label: "Werkbank- und Rundengrenzen",
       kind: "logic",
       run: async () => {
         const readRoles = actionRoles["fraktion.berater.read"];
         const manageRoles = actionRoles["fraktion.berater.manage"];
-        const allRead = ["fraktionsgeschaeftsfuehrer", "parlamentarischer_berater", "fraktionsverwaltung", "fraktionsmitglied"]
-          .every((role) => readRoles.includes(role));
-        const memberCannotManage = !manageRoles.includes("fraktionsmitglied");
-        const administrationCannotManage = !manageRoles.includes("fraktionsverwaltung");
-        const advisorCanManage = manageRoles.includes("parlamentarischer_berater");
-        const decisionRequiresLockedDraft = (draftStatus: string | null) => draftStatus === "festgelegt";
-        const publishRequiresDecision = (decidedAt: string | null) => Boolean(decidedAt);
-        const publishedProjectionKeepsPackageBody = (item: Record<string, unknown>) =>
-          !Object.prototype.hasOwnProperty.call(item, "body")
-          && !Object.prototype.hasOwnProperty.call(item, "package_body");
+        const draftV3 = { id: "draft-3", content_hash: "hash-c" };
+        const roundTwo = { entwurf_id: "draft-3", entwurf_hash: "hash-c" };
+        const otherRound = { entwurf_id: "draft-2", entwurf_hash: "hash-b" };
+        const successfulRecipients = normalizedRecipients(["office-a", "office-b", "office-a"], "faction");
+
         const checks = {
-          allRead,
-          memberCannotManage,
-          administrationCannotManage,
-          advisorCanManage,
-          draftWithoutLockRejected: !decisionRequiresLockedDraft("entwurf"),
-          lockedDraftAccepted: decisionRequiresLockedDraft("festgelegt"),
-          publicationBeforeDecisionRejected: !publishRequiresDecision(null),
-          publicationAfterDecisionAllowed: publishRequiresDecision("2026-12-04T12:00:00Z"),
-          internalProjectionSeparated: publishedProjectionKeepsPackageBody({ draft: "intern", package_id: "paket" }),
+          allRead: ["fraktionsgeschaeftsfuehrer", "parlamentarischer_berater", "fraktionsverwaltung", "fraktionsmitglied"]
+            .every((role) => readRoles.includes(role)),
+          memberCannotManage: !manageRoles.includes("fraktionsmitglied"),
+          administrationCannotManage: !manageRoles.includes("fraktionsverwaltung"),
+          advisorCanManage: manageRoles.includes("parlamentarischer_berater"),
+          draftWithoutLockRejected: !startRequiresFixedLatestDraft("entwurf"),
+          fixedDraftAccepted: startRequiresFixedLatestDraft("festgelegt"),
+          politicalDecisionWithoutApprovalRejected: !politicalDecisionRequiresApproval("beschluss", false),
+          politicalDecisionWithApprovalAccepted: politicalDecisionRequiresApproval("beschluss", true),
+          cosignNeedsNoPriorApproval: politicalDecisionRequiresApproval("mitzeichnung", false),
+          administrativeReleaseIsNotPolitical: ebeneFor("fachliche_freigabe") === "administrativ"
+            && ebeneFor("mitzeichnung") === "politisch"
+            && ebeneFor("beschluss") === "politisch",
+          roundBindsItsOwnDraft: roundBindsDraft(roundTwo, draftV3) && !roundBindsDraft(otherRound, draftV3),
+          openRoundLocksWork: workLocked({ openRound: true, published: false, politicalAccepted: false }),
+          rejectedRoundAllowsRevision: revisionAllowed("abgelehnt") && revisionAllowed("unentschieden"),
+          acceptedRoundClosesWithoutPublication: workLocked({ openRound: false, published: false, politicalAccepted: true }),
+          publicationRequiresPoliticalRound: publicationRequiresPolitical("politisch")
+            && !publicationRequiresPolitical("administrativ"),
+          publicationOutcomeComesFromEngine: publicationUsesStoredOutcome("Angenommen · 10 Ja · 2 Nein", "Angenommen · 10 Ja · 2 Nein")
+            && !publicationUsesStoredOutcome("Angenommen", "Abgelehnt"),
+          publicationNeedsConfirmedText: publicationNeedsConfirmedText("Freigegebener Text", true)
+            && !publicationNeedsConfirmedText("", true)
+            && !publicationNeedsConfirmedText("Freigegebener Text", false),
+          recipientsAreExplicitAndUnique: successfulRecipients.length === 2,
         };
+        const ok = Object.values(checks).every(Boolean);
         return {
-          ok: Object.values(checks).every(Boolean),
-          message: Object.values(checks).every(Boolean)
-            ? "Werkbankgrenzen und Trennung interner/veröffentlichter Inhalte greifen."
-            : "Eine Werkbankgrenze ist verletzt.",
+          ok,
+          message: ok
+            ? "Rundenbindung, administrative/politische Trennung, Überarbeitung und Mehrfachempfänger greifen."
+            : "Eine Vorgangsmanagement-Regel ist verletzt.",
           details: checks,
         };
       },

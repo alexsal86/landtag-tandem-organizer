@@ -5,12 +5,12 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/legacy/migrations",
-    "migrationCount": 1260,
+    "migrationCount": 1263,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
   },
-  "machineCount": 69,
+  "machineCount": 70,
   "anomalies": [],
   "machines": [
     {
@@ -3119,13 +3119,15 @@
           "value": "entwurf",
           "sources": [
             "default:supabase/migrations/20261204005000_fraktion_berater_werkbank.sql",
-            "insert:supabase/migrations/20261204005000_fraktion_berater_werkbank.sql"
+            "insert:supabase/migrations/20261204005000_fraktion_berater_werkbank.sql",
+            "insert:supabase/migrations/20261204006000_fraktion_berater_vorgangsmanagement.sql"
           ]
         },
         {
           "value": "festgelegt",
           "sources": [
-            "write:supabase/migrations/20261204005000_fraktion_berater_werkbank.sql"
+            "write:supabase/migrations/20261204005000_fraktion_berater_werkbank.sql",
+            "write:supabase/migrations/20261204006000_fraktion_berater_vorgangsmanagement.sql"
           ]
         }
       ],
@@ -3139,7 +3141,8 @@
           "kind": "initial",
           "param": null,
           "sources": [
-            "supabase/migrations/20261204005000_fraktion_berater_werkbank.sql"
+            "supabase/migrations/20261204005000_fraktion_berater_werkbank.sql",
+            "supabase/migrations/20261204006000_fraktion_berater_vorgangsmanagement.sql"
           ],
           "guards": []
         },
@@ -3149,7 +3152,8 @@
           "kind": "write",
           "param": null,
           "sources": [
-            "supabase/migrations/20261204005000_fraktion_berater_werkbank.sql"
+            "supabase/migrations/20261204005000_fraktion_berater_werkbank.sql",
+            "supabase/migrations/20261204006000_fraktion_berater_vorgangsmanagement.sql"
           ],
           "guards": []
         }
@@ -3316,6 +3320,89 @@
           "severity": "info",
           "states": [
             "revoked"
+          ],
+          "message": "Schreibvorgänge ohne belegten Ausgangszustand; die Kante bleibt gerichtet, aber ohne Quelle."
+        }
+      ]
+    },
+    {
+      "id": "fraktion_fachvermerke.status",
+      "table": "fraktion_fachvermerke",
+      "column": "status",
+      "enumType": null,
+      "states": [
+        {
+          "value": "archiviert",
+          "sources": [
+            "write:supabase/migrations/20261204008000_fraktion_fachvermerke.sql"
+          ]
+        },
+        {
+          "value": "entwurf",
+          "sources": [
+            "default:supabase/migrations/20261204008000_fraktion_fachvermerke.sql",
+            "write:supabase/migrations/20261204008000_fraktion_fachvermerke.sql"
+          ]
+        }
+      ],
+      "initialStates": [
+        "entwurf"
+      ],
+      "transitions": [
+        {
+          "from": null,
+          "to": "archiviert",
+          "kind": "write",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261204008000_fraktion_fachvermerke.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "entwurf",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261204008000_fraktion_fachvermerke.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "entwurf",
+          "kind": "write",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261204008000_fraktion_fachvermerke.sql"
+          ],
+          "guards": []
+        }
+      ],
+      "guards": [],
+      "reconciliation": null,
+      "limitations": [
+        "Keine Enum- oder CHECK-Beschränkung belegt; die Zustandswerte stammen nur aus Schreibvorgängen und Triggern.",
+        "Kein Trigger im Migrationsbestand gefunden; Übergänge sind nicht durch Trigger abgesichert.",
+        "Übergänge ohne belegten Ausgangszustand sind mit \"from\": null gekennzeichnet."
+      ],
+      "findings": [
+        {
+          "kind": "sackgasse",
+          "severity": "info",
+          "states": [
+            "archiviert",
+            "entwurf"
+          ],
+          "message": "Zustände mit Eingang, aber ohne belegten ausgehenden Übergang (möglicher Endzustand)."
+        },
+        {
+          "kind": "unbelegter-start",
+          "severity": "info",
+          "states": [
+            "archiviert",
+            "entwurf"
           ],
           "message": "Schreibvorgänge ohne belegten Ausgangszustand; die Kante bleibt gerichtet, aber ohne Quelle."
         }

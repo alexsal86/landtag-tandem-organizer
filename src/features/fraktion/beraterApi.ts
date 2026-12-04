@@ -4,11 +4,16 @@ export type BeraterStatus =
   | "analyse"
   | "entwurf"
   | "festgestellt"
+  | "freigabe"
   | "mitzeichnung"
   | "beschluss"
-  | "freigabe"
   | "beschlossen"
+  | "ueberarbeitung"
   | "veroeffentlicht";
+
+export type BeraterVerfahrensart = "beschluss" | "mitzeichnung" | "fachliche_freigabe";
+export type BeraterEbene = "administrativ" | "politisch";
+export type BeraterEntscheidung = "offen" | "angenommen" | "abgelehnt" | "unentschieden";
 
 export type BeraterDraft = {
   id: string;
@@ -16,6 +21,45 @@ export type BeraterDraft = {
   text: string;
   status: "entwurf" | "festgelegt";
   content_hash: string;
+  created_at: string;
+};
+
+export type BeraterDecisionResult = {
+  outcome?: string;
+  accept?: number;
+  reject?: number;
+  neutral?: number;
+  answered?: number;
+  participants?: number;
+  winner?: { key: string; label: string } | null;
+  options?: { key: string; label: string; count?: number }[];
+};
+
+export type BeraterRunde = {
+  id: string;
+  runde: number;
+  verfahrensart: BeraterVerfahrensart;
+  ebene: BeraterEbene;
+  entwurf_id: string;
+  entwurf_version: number;
+  entwurf_hash: string;
+  decision_id: string;
+  decision_status: string | null;
+  decision_result: BeraterDecisionResult | null;
+  entscheidung: BeraterEntscheidung;
+  decided_at: string | null;
+  created_at: string;
+};
+
+export type BeraterVeroeffentlichung = {
+  id: string;
+  package_id: string;
+  recipient_tenant_id: string;
+  recipient_name: string;
+  package_status: "published" | "revoked" | null;
+  published_at: string | null;
+  runde: number;
+  decision_id: string;
   created_at: string;
 };
 
@@ -31,7 +75,7 @@ export type BeraterVorgang = {
   rechtsakt_abkuerzung: string | null;
   parlis_referenz: string | null;
   decision_id: string | null;
-  verfahrensart: "beschluss" | "mitzeichnung" | "fachliche_freigabe" | null;
+  verfahrensart: BeraterVerfahrensart | null;
   decision_status: string | null;
   decided_at: string | null;
   package_id: string | null;
@@ -40,9 +84,28 @@ export type BeraterVorgang = {
   recipient_tenant_id: string | null;
   draft_count: number;
   draft: BeraterDraft | null;
+  festgelegt: BeraterDraft | null;
+  fassungen: BeraterDraft[];
+  runden: BeraterRunde[];
+  veroeffentlichungen: BeraterVeroeffentlichung[];
+  entscheidung: BeraterEntscheidung | null;
   status: BeraterStatus;
   created_at: string;
   updated_at: string;
+};
+
+export type BeraterPublicationResult = {
+  vorgang_id: string;
+  runde: number;
+  entscheidung: BeraterEntscheidung;
+  decision_outcome: string;
+  decision_date: string;
+  packages: {
+    package_id: string;
+    recipient_tenant_id: string;
+    status: "published" | "revoked";
+    published_at: string | null;
+  }[];
 };
 
 function fail(error: { message: string } | null): never {
@@ -114,12 +177,16 @@ export async function lockBeraterEntwurf(
   return data as unknown as BeraterDraft;
 }
 
-export async function linkBeraterDecision(
+/**
+ * Verknüpft die von der bestehenden Entscheidungsengine angelegte Entscheidung
+ * als nächste Runde. Die Bindung an die festgestellte Fassung prüft der Server.
+ */
+export async function startBeraterRunde(
   tenantId: string,
   vorgangId: string,
   decisionId: string,
-): Promise<void> {
-  const { error } = await supabase
+): Promise<BeraterRunde> {
+  const { data, error } = await supabase
     .rpc("fraktion_berater_entscheidung_verknuepfen", {
       _tenant_id: tenantId,
       _vorgang_id: vorgangId,
@@ -127,31 +194,36 @@ export async function linkBeraterDecision(
     })
     .setHeader("x-tenant-id", tenantId);
   if (error) fail(error);
+  return data as unknown as BeraterRunde;
 }
 
+/**
+ * Veröffentlicht das festgestellte Ergebnis der letzten politischen Runde an
+ * mehrere ausdrücklich ausgewählte Büros. Ergebnis, Beschlussdatum und
+ * Fassungsbindung stammen aus der Datenbank; der Text muss ausdrücklich
+ * bestätigt werden und wird nie aus dem internen Entwurf übernommen.
+ */
 export async function publishBeraterVorgang(
   tenantId: string,
   input: {
     vorgangId: string;
-    recipientTenantId: string;
+    recipientTenantIds: string[];
     titel: string;
     body: string;
-    decisionOutcome: string;
-    decisionDate: string;
+    textBestaetigt: boolean;
   },
-) {
+): Promise<BeraterPublicationResult> {
   const { data, error } = await supabase
     .rpc("fraktion_berater_veroeffentlichen", {
       _tenant_id: tenantId,
       _vorgang_id: input.vorgangId,
-      _recipient_tenant_id: input.recipientTenantId,
+      _recipient_tenant_ids: input.recipientTenantIds,
       _titel: input.titel,
       _body: input.body,
-      _decision_outcome: input.decisionOutcome,
-      _decision_date: input.decisionDate,
+      _text_bestaetigt: input.textBestaetigt,
       _idempotency_key: crypto.randomUUID(),
     })
     .setHeader("x-tenant-id", tenantId);
   if (error) fail(error);
-  return data as unknown as { id: string; status: string; published_at: string };
+  return data as unknown as BeraterPublicationResult;
 }

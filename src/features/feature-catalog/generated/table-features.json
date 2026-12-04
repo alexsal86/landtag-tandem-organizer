@@ -2509,6 +2509,13 @@
       "area": "fraktion"
     }
   ],
+  "fraktion_arbeitskreis_fristen": [
+    {
+      "id": "fraktion.arbeitskreise",
+      "name": "Arbeitskreise und parlamentarische Zuständigkeiten",
+      "area": "fraktion"
+    }
+  ],
   "fraktion_arbeitskreis_mitglieder": [
     {
       "id": "fraktion.arbeitskreise",
@@ -2530,10 +2537,36 @@
       "area": "fraktion"
     }
   ],
+  "fraktion_arbeitskreis_verknuepfungen": [
+    {
+      "id": "fraktion.arbeitskreise",
+      "name": "Arbeitskreise und parlamentarische Zuständigkeiten",
+      "area": "fraktion"
+    }
+  ],
+  "fraktion_arbeitskreis_wiedervorlagen": [
+    {
+      "id": "fraktion.arbeitskreise",
+      "name": "Arbeitskreise und parlamentarische Zuständigkeiten",
+      "area": "fraktion"
+    }
+  ],
+  "fraktion_arbeitskreis_zustaendigkeiten": [
+    {
+      "id": "fraktion.arbeitskreise",
+      "name": "Arbeitskreise und parlamentarische Zuständigkeiten",
+      "area": "fraktion"
+    }
+  ],
   "fraktion_arbeitskreise": [
     {
       "id": "fraktion.arbeitskreise",
       "name": "Arbeitskreise und parlamentarische Zuständigkeiten",
+      "area": "fraktion"
+    },
+    {
+      "id": "fraktion.startseite",
+      "name": "Rollenabhängige operative Fraktionsstartseite",
       "area": "fraktion"
     }
   ],
@@ -2551,10 +2584,29 @@
       "area": "fraktion"
     }
   ],
+  "fraktion_berater_runden": [
+    {
+      "id": "fraktion.berater-werkbank",
+      "name": "Parlamentarische Berater-Werkbank",
+      "area": "fraktion"
+    }
+  ],
+  "fraktion_berater_veroeffentlichungen": [
+    {
+      "id": "fraktion.berater-werkbank",
+      "name": "Parlamentarische Berater-Werkbank",
+      "area": "fraktion"
+    }
+  ],
   "fraktion_berater_vorgaenge": [
     {
       "id": "fraktion.berater-werkbank",
       "name": "Parlamentarische Berater-Werkbank",
+      "area": "fraktion"
+    },
+    {
+      "id": "fraktion.startseite",
+      "name": "Rollenabhängige operative Fraktionsstartseite",
       "area": "fraktion"
     }
   ],
@@ -2584,6 +2636,48 @@
       "id": "exchange.workspace",
       "name": "Kontrollierter Austauschdienst",
       "area": "austausch"
+    }
+  ],
+  "fraktion_fachvermerk_freigaben": [
+    {
+      "id": "fraktion.fachvermerke",
+      "name": "Strukturierte parlamentarische Fachvermerke",
+      "area": "fraktion"
+    }
+  ],
+  "fraktion_fachvermerk_pruefungen": [
+    {
+      "id": "fraktion.fachvermerke",
+      "name": "Strukturierte parlamentarische Fachvermerke",
+      "area": "fraktion"
+    }
+  ],
+  "fraktion_fachvermerk_quellen": [
+    {
+      "id": "fraktion.fachvermerke",
+      "name": "Strukturierte parlamentarische Fachvermerke",
+      "area": "fraktion"
+    }
+  ],
+  "fraktion_fachvermerk_uebernahmen": [
+    {
+      "id": "fraktion.fachvermerke",
+      "name": "Strukturierte parlamentarische Fachvermerke",
+      "area": "fraktion"
+    }
+  ],
+  "fraktion_fachvermerk_versionen": [
+    {
+      "id": "fraktion.fachvermerke",
+      "name": "Strukturierte parlamentarische Fachvermerke",
+      "area": "fraktion"
+    }
+  ],
+  "fraktion_fachvermerke": [
+    {
+      "id": "fraktion.fachvermerke",
+      "name": "Strukturierte parlamentarische Fachvermerke",
+      "area": "fraktion"
     }
   ],
   "funding_participants": [
@@ -5280,6 +5374,11 @@
       "id": "decisions.typed-references",
       "name": "Typisierte Verknüpfungen zu Briefen und Terminen",
       "area": "entscheidungen"
+    },
+    {
+      "id": "fraktion.startseite",
+      "name": "Rollenabhängige operative Fraktionsstartseite",
+      "area": "fraktion"
     },
     {
       "id": "tasks.link-decision",

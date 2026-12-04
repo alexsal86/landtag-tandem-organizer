@@ -4,7 +4,7 @@ _Auto-generiert mit `npm run update:selftest-coverage`._
 
 Quelle: `src/integrations/supabase/types.ts`. Die Angaben beschreiben deklarierte Prüfumfänge, keine erfolgreichen Testläufe und keine Code-Coverage.
 
-Von 419 Tabellen haben 160 ein registriertes Szenario; 0 sind noch nicht eingeordnet. 259 sind befristet ausgenommen, davon 117 als Ausbau offen und 142 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
+Von 431 Tabellen haben 172 ein registriertes Szenario; 0 sind noch nicht eingeordnet. 259 sind befristet ausgenommen, davon 117 als Ausbau offen und 142 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
 
 ## Szenarien
 
@@ -33,8 +33,10 @@ Von 419 Tabellen haben 160 ein registriertes Szenario; 0 sind noch nicht eingeor
 | `employee-protection` | Mitarbeiterschutz: Protokollsperre, Belastungsgrenzen und Vorbereitung | Keine (reine Regeln) |
 | `event-planning-lifecycle` | Event-Planung (komplett: Termine, Speaker, Checkliste, Timeline) | event_plannings, event_planning_dates, event_planning_speakers, event_planning_contacts, event_planning_checklist_items, event_planning_timeline_assignments |
 | `exchange-lifecycle` | Kontrollierter Fraktion-Büro-Austausch | Keine (reine Regeln) |
-| `fraktion-arbeitskreise` | Arbeitskreise der Fraktion | fraktion_arbeitskreise, fraktion_arbeitskreis_themen, fraktion_arbeitskreis_mitglieder, fraktion_arbeitskreis_sprecher, fraktion_arbeitskreis_audit |
-| `fraktion-berater-werkbank` | Parlamentarische Berater-Werkbank | fraktion_berater_vorgaenge, fraktion_berater_entwuerfe, fraktion_berater_audit |
+| `fraktion-arbeitskreise` | Arbeitskreise der Fraktion | fraktion_arbeitskreise, fraktion_arbeitskreis_themen, fraktion_arbeitskreis_mitglieder, fraktion_arbeitskreis_sprecher, fraktion_arbeitskreis_verknuepfungen, fraktion_arbeitskreis_zustaendigkeiten, fraktion_arbeitskreis_fristen, fraktion_arbeitskreis_wiedervorlagen, fraktion_arbeitskreis_audit |
+| `fraktion-berater-werkbank` | Parlamentarische Berater-Werkbank | fraktion_berater_vorgaenge, fraktion_berater_entwuerfe, fraktion_berater_runden, fraktion_berater_veroeffentlichungen, fraktion_berater_audit |
+| `fraktion-fachvermerke` | Strukturierte Fachvermerke der Fraktion | fraktion_fachvermerke, fraktion_fachvermerk_versionen, fraktion_fachvermerk_quellen, fraktion_fachvermerk_pruefungen, fraktion_fachvermerk_freigaben, fraktion_fachvermerk_uebernahmen |
+| `fraktion-startseite` | Rollenabhängige operative Fraktionsstartseite | task_decisions, fraktion_arbeitskreise, task_decision_participants |
 | `jour-fixe-platform-integration` | Jour Fixe: Plattformquellen & Stafetten-Abschluss | meetings, meeting_agenda_items, tasks, task_decisions |
 | `knowledge-lifecycle` | Wissen: Fragen, Antworten und manuelle Prüfung | knowledge_questions, knowledge_question_events, knowledge_qa_notification_deliveries |
 | `law-proceedings` | Vorgangszuordnungen zu Gesetzen | law_proceedings, law_proceeding_events, legal_acts, parlis_proceedings, knowledge_questions, knowledge_law_links, knowledge_question_events |
@@ -245,17 +247,29 @@ Von 419 Tabellen haben 160 ein registriertes Szenario; 0 sind noch nicht eingeor
 | `facts` | Ausstehend bis 2027-06-30 | — |
 | `field_permissions` | Ausstehend bis 2027-06-30 | — |
 | `fraktion_arbeitskreis_audit` | Szenario vorhanden | fraktion-arbeitskreise |
+| `fraktion_arbeitskreis_fristen` | Szenario vorhanden | fraktion-arbeitskreise |
 | `fraktion_arbeitskreis_mitglieder` | Szenario vorhanden | fraktion-arbeitskreise |
 | `fraktion_arbeitskreis_sprecher` | Szenario vorhanden | fraktion-arbeitskreise |
 | `fraktion_arbeitskreis_themen` | Szenario vorhanden | fraktion-arbeitskreise |
-| `fraktion_arbeitskreise` | Szenario vorhanden | fraktion-arbeitskreise |
+| `fraktion_arbeitskreis_verknuepfungen` | Szenario vorhanden | fraktion-arbeitskreise |
+| `fraktion_arbeitskreis_wiedervorlagen` | Szenario vorhanden | fraktion-arbeitskreise |
+| `fraktion_arbeitskreis_zustaendigkeiten` | Szenario vorhanden | fraktion-arbeitskreise |
+| `fraktion_arbeitskreise` | Szenario vorhanden | fraktion-arbeitskreise, fraktion-startseite |
 | `fraktion_berater_audit` | Szenario vorhanden | fraktion-berater-werkbank |
 | `fraktion_berater_entwuerfe` | Szenario vorhanden | fraktion-berater-werkbank |
+| `fraktion_berater_runden` | Szenario vorhanden | fraktion-berater-werkbank |
+| `fraktion_berater_veroeffentlichungen` | Szenario vorhanden | fraktion-berater-werkbank |
 | `fraktion_berater_vorgaenge` | Szenario vorhanden | fraktion-berater-werkbank |
 | `fraktion_buero_links` | Szenario vorhanden | access-boundaries |
 | `fraktion_exchange_audit` | Ausstehend bis 2027-06-30 | — |
 | `fraktion_exchange_deliveries` | Ausstehend bis 2027-06-30 | — |
 | `fraktion_exchange_packages` | Ausstehend bis 2027-06-30 | — |
+| `fraktion_fachvermerk_freigaben` | Szenario vorhanden | fraktion-fachvermerke |
+| `fraktion_fachvermerk_pruefungen` | Szenario vorhanden | fraktion-fachvermerke |
+| `fraktion_fachvermerk_quellen` | Szenario vorhanden | fraktion-fachvermerke |
+| `fraktion_fachvermerk_uebernahmen` | Szenario vorhanden | fraktion-fachvermerke |
+| `fraktion_fachvermerk_versionen` | Szenario vorhanden | fraktion-fachvermerke |
+| `fraktion_fachvermerke` | Szenario vorhanden | fraktion-fachvermerke |
 | `funding_participants` | Szenario vorhanden | contact-relations |
 | `fundings` | Szenario vorhanden | contact-relations |
 | `gdpr_requests` | Szenario vorhanden | contact-relations |
@@ -425,12 +439,12 @@ Von 419 Tabellen haben 160 ein registriertes Szenario; 0 sind noch nicht eingeor
 | `task_decision_attachments` | Szenario vorhanden | decision-lifecycle |
 | `task_decision_comment_reactions` | Szenario vorhanden | decision-lifecycle |
 | `task_decision_comments` | Szenario vorhanden | decision-lifecycle |
-| `task_decision_participants` | Szenario vorhanden | case-item-lifecycle, decision-lifecycle, quick-note-lifecycle, task-lifecycle |
+| `task_decision_participants` | Szenario vorhanden | case-item-lifecycle, decision-lifecycle, fraktion-startseite, quick-note-lifecycle, task-lifecycle |
 | `task_decision_response_history` | Szenario vorhanden | decision-lifecycle |
 | `task_decision_responses` | Szenario vorhanden | case-item-lifecycle, decision-lifecycle, task-lifecycle |
 | `task_decision_topics` | Ausgenommen bis 2027-06-30 | — |
 | `task_decision_vote_effects` | Szenario vorhanden | decision-lifecycle |
-| `task_decisions` | Szenario vorhanden | case-item-lifecycle, decision-lifecycle, jour-fixe-platform-integration, quick-note-lifecycle, task-lifecycle |
+| `task_decisions` | Szenario vorhanden | case-item-lifecycle, decision-lifecycle, fraktion-startseite, jour-fixe-platform-integration, quick-note-lifecycle, task-lifecycle |
 | `task_documents` | Szenario vorhanden | task-lifecycle |
 | `task_snoozes` | Szenario vorhanden | task-stafette-lifecycle |
 | `task_statuses` | Szenario vorhanden | task-lifecycle |

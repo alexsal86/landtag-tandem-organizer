@@ -120,6 +120,8 @@ Die Spalten zählen **zugeordnete** Prüfungen, nicht bestandene Läufe. „Erge
 | `decisions.outbox-hardening` | entscheidungen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | ja |
 | `fraktion.arbeitskreise` | fraktion | fachlich | implementiert | rollenabhängig | Selbsttest | bestanden | 1 | 0 | 1 | 0 | ja |
 | `fraktion.berater-werkbank` | fraktion | fachlich | implementiert | rollenabhängig | Selbsttest | bestanden | 1 | 0 | 1 | 0 | ja |
+| `fraktion.fachvermerke` | fraktion | fachlich | implementiert | rollenabhängig | Selbsttest | bestanden | 1 | 0 | 1 | 0 | ja |
+| `fraktion.startseite` | fraktion | fachlich | implementiert | rollenabhängig | Selbsttest | bestanden | 1 | 0 | 0 | 0 | ja |
 | `chat.messages` | kommunikation | fachlich | implementiert | UI | Selbsttest | bestanden | 1 | 0 | 0 | 0 | ja |
 | `chat.matrix-bot` | kommunikation | integration | implementiert | systemseitig | kein Test | nicht-ausgefuehrt | 0 | 0 | 0 | 0 | nein |
 | `chat.team-announcements` | kommunikation | fachlich | implementiert | UI | kein Test | nicht-ausgefuehrt | 0 | 0 | 0 | 0 | nein |

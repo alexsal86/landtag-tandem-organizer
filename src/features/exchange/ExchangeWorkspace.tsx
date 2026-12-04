@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useActionPermission } from "@/hooks/useActionPermission";
 import { useTenant } from "@/hooks/useTenant";
+import { FreigegebeneFachvermerke } from "./FreigegebeneFachvermerke";
 import {
   getExchangeAudit, getExchangePackage, listExchangePackages, listExchangePartners,
   publishExchangePackage, revokeExchangePackage,
@@ -337,6 +338,8 @@ export function ExchangeWorkspace() {
           </section>
         </div>
       )}
+
+      {!isFaction && tenantId && <FreigegebeneFachvermerke tenantId={tenantId} />}
     </main>
   );
 }
