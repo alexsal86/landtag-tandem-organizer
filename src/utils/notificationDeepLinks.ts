@@ -70,6 +70,11 @@ export const buildDeepLinkPath = (notification: Notification): string => {
       return path;
     }
 
+    case 'fraktion_exchange_received': {
+      const packageId = getNotificationDataId(data, 'exchange_package_id');
+      return packageId ? `/exchange?package=${encodeURIComponent(packageId)}` : '/exchange';
+    }
+
     case 'appointment_created':
     case 'appointment_updated':
       return buildHighlightPath('/calendar', getNotificationDataId(data, 'appointment_id', 'appointmentId'));

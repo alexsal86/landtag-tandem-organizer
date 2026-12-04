@@ -1,7 +1,7 @@
 import {
   NotebookTabs, Newspaper, MessageSquare, Calendar, CheckSquare, Briefcase,
   Users, MapPin, Database, CalendarPlus, Vote, FileText, Calculator, StickyNote, Tags,
-  Shield, Settings, type LucideIcon,
+  Shield, Settings, ArrowLeftRight, type LucideIcon,
 } from "lucide-react";
 import { MODULE_ROUTES } from "@/lib/tenant-modules";
 import type { ResolvedUserRole } from "@/hooks/useResolvedUserRole";
@@ -50,6 +50,7 @@ export const navigationSections: {
       create: { label: "Neue Aufgabe", route: "/tasks?action=create-task" } },
     { id: "decisions", label: "Entscheidungen", route: "/decisions", icon: Vote, iconName: "Vote", keywords: "Abstimmung Beschluss",
       create: { label: "Neue Entscheidung", route: "/decisions?action=create-decision" } },
+    { id: "exchange", label: "Austausch", route: "/exchange", icon: ArrowLeftRight, iconName: "ArrowLeftRight", keywords: "Fraktion Büro Mitteilung Rückmeldung" },
     { id: "meetings", label: "Jour fixe", route: "/meetings", icon: Calendar, iconName: "Calendar", keywords: "Sitzung Besprechung Protokoll" },
     { id: "eventplanning", label: "Planungen", route: "/eventplanning", icon: CalendarPlus, iconName: "CalendarPlus", keywords: "Veranstaltung Termin Event",
       create: { label: "Neue Planung", route: "/eventplanning?action=create-eventplanning", keywords: "Veranstaltung Termin" } },

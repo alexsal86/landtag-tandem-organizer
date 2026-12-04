@@ -11,11 +11,24 @@ Die Matrix definiert die Obergrenze und die initial gespeicherten Regeln. Die Pl
 | `fraktion.workspace.read` – Arbeitsbereich öffnen | Ja | Ja | Ja | Ja |
 | `fraktion.members.read` – Fraktionsmitgliedschaften einsehen | Ja | — | Ja | — |
 | `fraktion.members.manage` – bestehende untergeordnete Mitgliedschaften ändern, deaktivieren oder reaktivieren | Ja | — | — | — |
+| `fraktion.berater.read` – interne Berater-Werkbank und Vorgangsstand lesen | Ja | Ja | Ja | Ja |
+| `fraktion.berater.manage` – Vorgänge, Entwurfsfassungen und Verfahrensverknüpfung führen | Ja | Ja | — | — |
+| `fraktion.arbeitskreise.read` – Arbeitskreise, Mitglieder und Themen lesen | Ja | Ja | Ja | Ja |
+| `fraktion.arbeitskreise.manage` – Arbeitskreise anlegen, ändern und löschen | Ja | Ja | — | — |
+| `fraktion.arbeitskreise.members` – Vorsitz, Mitgliedschaften und parlamentarische Berater zuordnen | Ja | Ja | — | — |
+| `fraktion.arbeitskreise.topics` – Themen und fachpolitische Sprecher pflegen | Ja | Ja | — | — |
+| `fraktion.tasks.read` – bestehende Aufgabenansicht im Fraktionskontext öffnen | Ja | Ja | Ja | Ja |
+| `fraktion.law.read` – bestehenden Gesetzeskatalog im Fraktionskontext öffnen | Ja | Ja | Ja | Ja |
+| `fraktion.knowledge.read` – bestehende Wissensansicht im Fraktionskontext öffnen | Ja | Ja | Ja | Ja |
 | `fraktion.law-note.write` – offiziellen Fraktions-Fachvermerk an einer Norm hinterlegen, ändern oder entfernen | — | Ja | — | — |
 
 Für die Plattform gibt es einen getrennten Verwaltungsweg über `set_fraktion_membership`. Er erlaubt die Zuweisung vorhandener Konten und der Geschäftsführung. Die Geschäftsführung kann keine neuen Mitglieder hinzufügen, keine Geschäftsführung vergeben oder ändern und die eigene Mitgliedschaft nicht bearbeiten. Die Plattformrolle allein gilt bei Fachaktionsprüfungen der Fraktion nicht als Mitgliedschaft. Der Arbeitsbereich zeigt Mitgliedschaftsdaten ohne Zugriff auf personenbezogene Büroprofile.
 
 Der Fraktions-Fachvermerk ist eine eigene Ebene neben den mandantenprivaten Büro-Notizen. Er hängt an der dauerhaften Norm, nicht an einer einzelnen Fassung, und wird serverseitig aus dem aktuellen Mandanten und der aktiven Büro-Verknüpfung aufgelöst. Lesen dürfen aktive Mitglieder der Fraktion und alle aktiven Mitglieder der aktuell verknüpften Büros. Schreiben, Ändern und Entfernen darf nur `parlamentarischer_berater` über `fraktion.law-note.write`; pro Fraktion und Norm existiert genau ein offizieller Vermerk. Direkte Tabellenzugriffe sind gesperrt, und der Vermerk erscheint nicht in der Wissenssuche. Die Ausnahme und ihre Empfängergrenze stehen in der [Fraktionsarchitektur](fraktion-architecture.md#ausnahme-für-fraktions-fachvermerke).
+
+Die Berater-Werkbank orchestriert vorhandene Fachfunktionen. `fraktion.berater.read` öffnet den internen Vorgangsstand; `fraktion.berater.manage` führt Vorgang, Entwurfsfassungen und die Verknüpfung mit einem bereits angelegten Fraktionsverfahren. Der Verfahrensstart selbst bleibt an `fraktion.decisions.manage`, die Veröffentlichung an `fraktion.exchange.publish` gebunden. Die Werkbank speichert keine Positionen, Talking Points, Norm-Notizen oder Entscheidungsergebnisse und veröffentlicht nur eine getrennte Beschlusszusammenfassung über den bestehenden Austauschdienst. Details stehen in [Berater-Werkbank](fraktion-berater-werkbank.md).
+
+Arbeitskreise vergeben keine Fachrechte an den eingebundenen Ansichten. `fraktion.tasks.read`, `fraktion.law.read` und `fraktion.knowledge.read` öffnen ausschließlich die bestehenden Ansichten; Schreibrechte innerhalb dieser Ansichten bleiben eigene Aktionen. Ein Arbeitskreisvorsitz, eine Sprecherzuordnung oder eine Beraterrolle erzeugt keine dieser Aktionen. Die Arbeitskreisverwaltung prüft zusätzlich den aktiven Mandanten, die explizite `action_permissions`-Zeile und den `x-tenant-id`-Kontext. Details stehen in [Arbeitskreise](fraktion-arbeitskreise.md).
 
 Weitere Fachaktionen, etwa Veröffentlichung, fachliche Entscheidung oder Abstimmung, benötigen einen eigenen Aktionseintrag, eine Objektprüfung und einen freigegebenen Serverpfad. Die Rollenbezeichnung allein schaltet sie nicht frei.
 

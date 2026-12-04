@@ -53,6 +53,12 @@ Kontexte aus den aktiven `user_tenant_memberships` ab:
 - Ein Realtime-Kanal auf der eigenen Mitgliedschaftszeile invalidiert die
   Kontexte und die Entscheidungs-Caches bei Mitgliedschaftsentzug oder
   Rollenwechsel.
+- Ein Offline-Wechsel entfernt Fraktionskontexte sofort aus den geladenen
+  Kontexten, auch wenn ihr letzter Serverzustand noch im Cache liegt. Der
+  Mitgliedschaftskanal wird offline nicht neu abonniert.
+- Aktionsrechte werden online spätestens nach 30 Sekunden und bei Fensterfokus
+  neu geprüft. Offline liefert `useActionPermission` niemals `allowed=true`
+  aus einem früheren Cache; der zugehörige Query ist offline deaktiviert.
 
 `useMyWorkDecisionsData`, `useTodayPriorityDecisions` und
 `useDecisionOverviewData` laden Büro und Fraktionen parallel und führen die
@@ -155,6 +161,11 @@ gewählten Mandanten entspricht.
   `tenant_id=eq.<tenant>`.
 - Kommentar-Reaktionen verwenden einen Kanal pro Mandant und Entscheidung und
   filtern auf die sichtbaren Kommentar-IDs.
+- `usePersonalDecisionContexts` prüft die Fraktionsfähigkeiten zusätzlich alle
+  30 Sekunden, damit ein entzogener Aktionspfad oder eine entzogene Freigabe
+  ohne Mitgliedschaftsänderung nicht dauerhaft sichtbar bleibt.
+- `useActionPermission` ist offline gesperrt und prüft online im selben
+  30-Sekunden-Takt.
 
 ## Selbsttest
 
@@ -164,6 +175,32 @@ gewählten Mandanten entspricht.
 2. die neuen Signaturen ausführbar sind,
 3. ein fremder Mandant bei `get_my_work_decisions` und
    `get_decision_follow_up_failures` mit `42501` abgewiesen wird.
+
+## Abnahme vom 4. Dezember 2026
+
+Geprüfter Stand: `4b8705976` plus die Abnahmekorrekturen im Arbeitsbaum.
+
+- **Offline-Wechsel:** `usePersonalDecisionContexts` blendet Fraktionskontexte
+  aus, sobald `offline` eintritt; ein zwischengespeicherter Fraktionskontext
+  bleibt nicht sichtbar. Test: `src/features/decisions/usePersonalDecisionContexts.test.tsx`.
+- **Offline-Aktionsrecht:** `useActionPermission` liefert offline `allowed=false`,
+  auch wenn der Query-Cache zuvor `true` gespeichert hatte. Test:
+  `src/hooks/useActionPermission.test.tsx`.
+- **Direkter Fraktionseinstieg:** ohne Büromitgliedschaft und ohne
+  Büro-`currentTenant` wird der Fraktionskontext allein aus der aktiven
+  Fraktionsmitgliedschaft geladen. Test im selben Hook-Test.
+- **Mitgliedschaftsentzug:** der erweiterte PGlite-Test deaktiviert die
+  Mitgliedschaft und prüft, dass Fähigkeiten, Lesen, Fassung und persönliche
+  Stimme gesperrt sind.
+- **Mitzeichnung bis Feststellung:** der PGlite-Test führt Anlage, zwei
+  persönliche Stimmen, verweigerte Feststellung durch die Beratung und
+  Feststellung durch die Geschäftsführung über `decide_decision` aus.
+- **Fokussierte Läufe:** 79 Vitest-Tests für Entscheidungen, Realtime,
+  Deep Links und Benachrichtigungen bestanden; `api`, `deputyActionTargets`,
+  `useDecisionChildRealtime` und die Toast-/Benachrichtigungstests sind grün.
+- **Nicht ausgeführt:** echte Supabase-/JWT-/RLS-/Realtime-/Storage-Abnahme,
+  Browserlauf, Matrix-/E-Mail-Zustellung und der echte Mehrverbindungstest
+  (`test-decision-concurrency.mjs` benötigt `DECISION_TEST_DATABASE_URL`).
 
 ## Grenzen
 

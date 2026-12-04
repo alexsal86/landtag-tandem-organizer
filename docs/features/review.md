@@ -296,7 +296,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `platform.notification-delivery-legacy-policy` — Frühere fachübergreifende Zustellrichtlinie (ersetzt) (entfernt)
 - `cases.legacy-routes` — Legacy-Vorgangsrouten (veraltet)
 
-## Funktionen mit Einschränkungen oder offenen Punkten (179)
+## Funktionen mit Einschränkungen oder offenen Punkten (182)
 
 ### `mywork.dashboard`
 
@@ -515,6 +515,13 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 - Die klassische Ansicht ist nur aus der Auswahl genommen, nicht gelöscht; ihre Komponenten bleiben im Baum, bis über das Entfernen entschieden ist.
 
+### `exchange.workspace`
+
+- Der PGlite-Lauf belegt die Datenbankregeln, aber nicht JWT, RLS und Realtime gegen eine echte Supabase-Instanz.
+- Die Oberfläche wurde noch nicht mit zwei echten Mandanten und einer echten Outbox durchgeklickt.
+- Die Empfängerfreigabe stützt sich auf eine beidseitig bestätigte tenant_collaborations-Zeile; die organisatorische Fraktion-Büro-Verknüpfung allein genügt nicht.
+- Der Widerruf löscht keine bereits wahrgenommenen Inhalte und keine Auditzeilen.
+
 ### `automation.routine-packages`
 
 - Der Fortschrittsdienst ist als Datenbankfunktion nachgewiesen; ein Szenario dafür existiert nicht.
@@ -707,6 +714,24 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Vor Freischaltung die Sicherheitsabnahme in docs/fraktion-decisions.md vollständig nachweisen.
 - JWT-Isolation, Fassungsschutz, Stimmen und Folgeaktionen in einer echten isolierten Datenbank mit den späteren Migrationen ausführen.
 - Produktive Fraktionsoberfläche und mandantenbezogene Identitätsprojektionen abnehmen.
+
+### `fraktion.arbeitskreise`
+
+- Der PGlite-Test belegt die Datenbankregeln, nicht JWT, RLS und Realtime gegen eine echte Supabase-Instanz.
+- Die eingebundenen Ansichten für Aufgaben, Gesetzgebung und Wissen wurden nicht mit echten Fraktionsdaten im Browser durchgeklickt.
+- Arbeitskreise sind eigene Fraktionsstrukturen und erzeugen keine zusätzlichen Mandanten oder Bürorechte.
+- Themenzuordnungen sind arbeitskreisintern; sie verknüpfen keine Bürothemen und leiten daraus keine Lesezugriffe ab.
+- Jede schreibende Aktion prüft aktive Fraktionsmitgliedschaft, explizite action_permissions-Regel und den x-tenant-id-Kontext.
+
+### `fraktion.berater-werkbank`
+
+- Der PGlite-Test belegt die Datenbank- und Vertragsregeln, nicht JWT, RLS und Realtime gegen eine echte Supabase-Instanz.
+- Die eingebettete Gesetzes-, Dossier- und Entscheidungsansicht wurde nicht mit echten Fraktionsdaten im Browser durchgeklickt.
+- Die produktive Fraktionsfreigabe bleibt gesperrt; die Abnahme mit zwei echten Mandanten steht aus.
+- Positionen, Talking Points, Norm-Notizen, Markierungen, Fachvermerke, Suche und Entscheidungsergebnisse werden wiederverwendet und nicht in der Werkbank dupliziert.
+- Nur eine festgestellte, unveränderliche Fassung wird an das Fraktionsverfahren übergeben; die Verknüpfung prüft die exakte Übereinstimmung.
+- Interne Entwürfe und veröffentlichte Pakete sind getrennt; die Werkbankprojektion enthält keinen Pakettext.
+- Die Veröffentlichung ist erst nach der Beschlussfassung möglich und nutzt ausschließlich den bestehenden Austauschdienst.
 
 ### `redaktion.planner`
 

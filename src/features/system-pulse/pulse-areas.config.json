@@ -3,7 +3,7 @@
     {
       "id": "operations",
       "title": "Vorgangs- & Mandatsbetrieb",
-      "areas": ["contacts", "cases", "tasks", "decisions", "meetings", "day-slip", "notifications"]
+      "areas": ["contacts", "cases", "tasks", "decisions", "fraktion", "meetings", "day-slip", "notifications"]
     },
     {
       "id": "representation",
@@ -58,6 +58,12 @@
       "primaryTags": ["tasks", "quick-notes"]
     },
     {
+      "id": "fraktion",
+      "title": "Fraktionsarbeitsplatz",
+      "primaryTags": ["fraktion"],
+      "scenarioIds": ["fraktion-arbeitskreise"]
+    },
+    {
       "id": "day-slip",
       "title": "Tageszettel",
       "primaryTags": ["dayslip"]
@@ -65,7 +71,8 @@
     {
       "id": "decisions",
       "title": "Entscheidungen",
-      "primaryTags": ["decisions"]
+      "primaryTags": ["decisions"],
+      "scenarioIds": ["exchange-lifecycle"]
     },
     {
       "id": "meetings",

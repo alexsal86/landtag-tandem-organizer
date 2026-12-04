@@ -38,6 +38,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `tasks.nudge` | `tasks.create` |
 | `tasks.nudge` | `tasks.ball-owner` |
 | `tasks.annual` | `tasks.create` |
+| `exchange.workspace` | `admin.permissions-explorer` |
 | `automation.conditions` | `automation.rules` |
 | `automation.rule-validation` | `automation.rules` |
 | `automation.rule-validation` | `automation.conditions` |
@@ -111,6 +112,19 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `decisions.tenant-scope` | `decisions.follow-ups` |
 | `decisions.search-pagination` | `decisions.tenant-scope` |
 | `decisions.search-pagination` | `decisions.archive` |
+| `fraktion.arbeitskreise` | `admin.fraktion-roles` |
+| `fraktion.arbeitskreise` | `decisions.vote` |
+| `fraktion.arbeitskreise` | `tasks.create` |
+| `fraktion.arbeitskreise` | `knowledge.ask` |
+| `fraktion.arbeitskreise` | `knowledge.legal-corpus` |
+| `fraktion.berater-werkbank` | `admin.fraktion-roles` |
+| `fraktion.berater-werkbank` | `decisions.fraktion-procedures` |
+| `fraktion.berater-werkbank` | `decisions.vote` |
+| `fraktion.berater-werkbank` | `exchange.workspace` |
+| `fraktion.berater-werkbank` | `knowledge.legal-corpus` |
+| `fraktion.berater-werkbank` | `knowledge.law-text-reader` |
+| `fraktion.berater-werkbank` | `knowledge.law-faction-notes` |
+| `fraktion.berater-werkbank` | `parlis.proceedings` |
 | `redaktion.planner` | `redaktion.themenspeicher` |
 | `redaktion.approval` | `redaktion.planner` |
 | `redaktion.assets-campaigns` | `redaktion.planner` |
@@ -324,6 +338,10 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 
 - tasks.link-document → documents.upload-version
 
+### austausch → verwaltung
+
+- exchange.workspace → admin.permissions-explorer
+
 ### automation → aufgaben
 
 - automation.annual-routines → tasks.annual
@@ -351,6 +369,37 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 ### entscheidungen → schnittstellen
 
 - decisions.email → integration.email
+
+### fraktion → verwaltung
+
+- fraktion.arbeitskreise → admin.fraktion-roles
+- fraktion.berater-werkbank → admin.fraktion-roles
+
+### fraktion → entscheidungen
+
+- fraktion.arbeitskreise → decisions.vote
+- fraktion.berater-werkbank → decisions.fraktion-procedures
+- fraktion.berater-werkbank → decisions.vote
+
+### fraktion → aufgaben
+
+- fraktion.arbeitskreise → tasks.create
+
+### fraktion → wissen
+
+- fraktion.arbeitskreise → knowledge.ask
+- fraktion.arbeitskreise → knowledge.legal-corpus
+- fraktion.berater-werkbank → knowledge.legal-corpus
+- fraktion.berater-werkbank → knowledge.law-text-reader
+- fraktion.berater-werkbank → knowledge.law-faction-notes
+
+### fraktion → austausch
+
+- fraktion.berater-werkbank → exchange.workspace
+
+### fraktion → vorgaenge
+
+- fraktion.berater-werkbank → parlis.proceedings
 
 ### kommunikation → schnittstellen
 
@@ -487,8 +536,8 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | Tabelle | Bereiche |
 |---|---|
 | `tasks` | arbeitsbereich, aufgaben, automation, dokumente, entscheidungen, mitarbeit, organisation, schnittstellen, termine, verwaltung, vorgaenge, wissen |
+| `notifications` | arbeitsbereich, aufgaben, austausch, entscheidungen, schnittstellen, termine, verwaltung, vorgaenge, wissen |
 | `case_items` | arbeitsbereich, automation, entscheidungen, mitarbeit, organisation, termine, verwaltung, vorgaenge |
-| `notifications` | arbeitsbereich, aufgaben, entscheidungen, schnittstellen, termine, verwaltung, vorgaenge, wissen |
 | `appointments` | arbeitsbereich, entscheidungen, schnittstellen, termine, verwaltung, vorgaenge |
 | `email_logs` | dokumente, entscheidungen, kommunikation, schnittstellen, termine, veranstaltungen |
 | `letters` | arbeitsbereich, dokumente, entscheidungen, schnittstellen, verwaltung, vorgaenge |
@@ -501,6 +550,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `appointment_preparations` | arbeitsbereich, schnittstellen, termine, verwaltung |
 | `audit_log_entries` | entscheidungen, kontakte, verwaltung, vorgaenge |
 | `meetings` | entscheidungen, organisation, termine, verwaltung |
+| `notification_deliveries` | austausch, entscheidungen, schnittstellen, verwaltung |
 | `notification_types` | arbeitsbereich, entscheidungen, vorgaenge, wissen |
 | `quick_notes` | arbeitsbereich, schnittstellen, termine, verwaltung |
 | `sender_information` | arbeitsbereich, dokumente, termine, verwaltung |
@@ -513,7 +563,6 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `case_item_timeline` | aufgaben, verwaltung, vorgaenge |
 | `external_events` | arbeitsbereich, schnittstellen, termine |
 | `meeting_agenda_items` | organisation, termine, verwaltung |
-| `notification_deliveries` | entscheidungen, schnittstellen, verwaltung |
 | `parlis_ministry_topics` | organisation, vorgaenge, wissen |
 | `push_subscriptions` | arbeitsbereich, schnittstellen, verwaltung |
 | `regions` | kontakte, mitarbeit, organisation |
@@ -580,6 +629,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `task_snoozes` | arbeitsbereich, aufgaben |
 | `task_statuses` | aufgaben, verwaltung |
 | `team_announcements` | kommunikation, verwaltung |
+| `tenant_collaborations` | austausch, verwaltung |
 | `time_entries` | mitarbeit, verwaltung |
 | `topic_backlog` | kommunikation, verwaltung |
 | `user_notification_privacy` | arbeitsbereich, verwaltung |
@@ -684,6 +734,8 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 - `dokumente` — Dokumente, Briefe & Annotationen
 - `entscheidungen` — Entscheidungen
 - `schnittstellen` — Externe Schnittstellen
+- `austausch` — Fachlicher Austausch
+- `fraktion` — Fraktionsarbeitsplatz
 - `organisation` — Jour fixe, Dossiers & Themen
 - `kontakte` — Kontakte & Netzwerk
 - `arbeitsbereich` — Meine Arbeit & Benachrichtigungen

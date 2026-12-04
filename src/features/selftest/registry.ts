@@ -45,6 +45,9 @@ import { jourFixePlatformIntegrationScenario } from './scenarios/jour-fixe-platf
 import { socialContentLifecycleScenario } from './scenarios/social-content-lifecycle';
 import { notificationInboxScenario } from './scenarios/notification-inbox';
 import { testDataLifecycleScenario } from './scenarios/test-data-lifecycle';
+import { exchangeLifecycleScenario } from './scenarios/exchange-lifecycle';
+import { fraktionArbeitskreiseScenario } from './scenarios/fraktion-arbeitskreise';
+import { fraktionBeraterWerkbankScenario } from './scenarios/fraktion-berater-werkbank';
 
 export const SELFTEST_SCENARIOS: TestScenario[] = [
   onboardingHrScenario,
@@ -93,4 +96,7 @@ export const SELFTEST_SCENARIOS: TestScenario[] = [
   socialContentLifecycleScenario,
   notificationInboxScenario,
   testDataLifecycleScenario,
+  exchangeLifecycleScenario,
+  fraktionArbeitskreiseScenario,
+  fraktionBeraterWerkbankScenario,
 ];

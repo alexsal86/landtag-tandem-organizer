@@ -1,0 +1,171 @@
+{
+  "area": {
+    "id": "fraktion",
+    "title": "Fraktionsarbeitsplatz",
+    "purpose": "Rollenabhängiger parlamentarischer Arbeitsplatz mit Berater-Werkbank, Arbeitskreisen, Entscheidungen, Aufgaben, Gesetzgebung und Wissen im Fraktionsmandanten."
+  },
+  "features": [
+    {
+      "id": "fraktion.arbeitskreise",
+      "subarea": "Arbeitskreise",
+      "name": "Arbeitskreise und parlamentarische Zuständigkeiten",
+      "description": "Verwaltet Arbeitskreise mit Mitgliedschaften, genau einem Vorsitz, fachpolitischen Sprechern je Thema, parlamentarischen Beratern und Themenzuordnungen. Der Fraktionsarbeitsplatz bindet die bestehenden Ansichten für Entscheidungen, Aufgaben, Gesetzgebung und Wissen nur über ausdrücklich konfigurierte Fraktionsaktionen ein.",
+      "category": "fachlich",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "rollenabhaengig",
+      "coverage": "selftest",
+      "testResult": "bestanden",
+      "evidence": [
+        "supabase/migrations/20261204004000_fraktion_arbeitskreise.sql",
+        "scripts/test-fraktion-arbeitskreise.mjs",
+        "src/features/fraktion/FraktionWorkspace.tsx",
+        "src/features/fraktion/ArbeitskreisWorkspace.tsx",
+        "src/features/fraktion/api.ts"
+      ],
+      "routes": [],
+      "components": [
+        "src/features/fraktion/FraktionWorkspace.tsx",
+        "src/features/fraktion/ArbeitskreisWorkspace.tsx"
+      ],
+      "services": [
+        "src/features/fraktion/api.ts"
+      ],
+      "rpcs": [
+        "fraktion_arbeitskreis_overview",
+        "fraktion_arbeitskreis_save",
+        "fraktion_arbeitskreis_delete",
+        "fraktion_arbeitskreis_thema_save",
+        "fraktion_arbeitskreis_thema_delete",
+        "fraktion_arbeitskreis_mitglied_set",
+        "fraktion_arbeitskreis_sprecher_set",
+        "private.fraktion_workspace_allowed",
+        "private.fraktion_workspace_audit"
+      ],
+      "tables": [
+        "fraktion_arbeitskreise",
+        "fraktion_arbeitskreis_themen",
+        "fraktion_arbeitskreis_mitglieder",
+        "fraktion_arbeitskreis_sprecher",
+        "fraktion_arbeitskreis_audit"
+      ],
+      "roles": [
+        "fraktionsgeschaeftsfuehrer",
+        "parlamentarischer_berater",
+        "fraktionsverwaltung",
+        "fraktionsmitglied"
+      ],
+      "dependsOn": [
+        "admin.fraktion-roles",
+        "decisions.vote",
+        "tasks.create",
+        "knowledge.ask",
+        "knowledge.legal-corpus"
+      ],
+      "scenarios": [
+        "fraktion-arbeitskreise"
+      ],
+      "integrationTests": [
+        "scripts/test-fraktion-arbeitskreise.mjs"
+      ],
+      "docs": [
+        "docs/fraktion-arbeitskreise.md",
+        "docs/fraktion-permissions.md"
+      ],
+      "limitations": [
+        "Der PGlite-Test belegt die Datenbankregeln, nicht JWT, RLS und Realtime gegen eine echte Supabase-Instanz.",
+        "Die eingebundenen Ansichten für Aufgaben, Gesetzgebung und Wissen wurden nicht mit echten Fraktionsdaten im Browser durchgeklickt."
+      ],
+      "reviewPoints": [
+        "Arbeitskreise sind eigene Fraktionsstrukturen und erzeugen keine zusätzlichen Mandanten oder Bürorechte.",
+        "Themenzuordnungen sind arbeitskreisintern; sie verknüpfen keine Bürothemen und leiten daraus keine Lesezugriffe ab.",
+        "Jede schreibende Aktion prüft aktive Fraktionsmitgliedschaft, explizite action_permissions-Regel und den x-tenant-id-Kontext."
+      ]
+    },
+    {
+      "id": "fraktion.berater-werkbank",
+      "subarea": "Berater-Werkbank",
+      "name": "Parlamentarische Berater-Werkbank",
+      "description": "Verbindet die bestehenden Funktionen für zentrale Gesetze, intelligente Suche, Volltext, Norm-Notizen, persönliche Markierungen, Fraktions-Fachvermerke, PARLIS, Themenzuordnungen, Dossiers, Positionsversionen und Talking Points zu einem internen Vorgang. Der Vorgang führt eine versionierte Antragsfassung, übergibt die festgestellte Fassung an die bestehende Mitzeichnungs- und Entscheidungsengine und veröffentlicht erst nach der Beschlussfassung eine getrennte Beschlusszusammenfassung über den Austauschdienst.",
+      "category": "fachlich",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "rollenabhaengig",
+      "coverage": "selftest",
+      "testResult": "bestanden",
+      "evidence": [
+        "supabase/migrations/20261204005000_fraktion_berater_werkbank.sql",
+        "scripts/test-fraktion-berater-werkbank.mjs",
+        "src/features/fraktion/BeraterWerkbank.tsx",
+        "src/features/fraktion/beraterApi.ts",
+        "src/features/fraktion/FraktionWorkspace.tsx"
+      ],
+      "routes": [],
+      "components": [
+        "src/features/fraktion/BeraterWerkbank.tsx",
+        "src/features/fraktion/FraktionWorkspace.tsx",
+        "src/features/dossiers/components/DossierDetailView.tsx",
+        "src/features/knowledge/laws/components/LawDetail.tsx",
+        "src/components/task-decisions/StandaloneDecisionCreator.tsx"
+      ],
+      "services": [
+        "src/features/fraktion/beraterApi.ts",
+        "src/features/decisions/api.ts",
+        "src/features/exchange/api.ts"
+      ],
+      "rpcs": [
+        "fraktion_berater_overview",
+        "fraktion_berater_save",
+        "fraktion_berater_entwurf_save",
+        "fraktion_berater_entwurf_feststellen",
+        "fraktion_berater_entscheidung_verknuepfen",
+        "fraktion_berater_veroeffentlichen",
+        "private.fraktion_berater_audit",
+        "create_fraktion_decision",
+        "publish_fraktion_exchange_package"
+      ],
+      "tables": [
+        "fraktion_berater_vorgaenge",
+        "fraktion_berater_entwuerfe",
+        "fraktion_berater_audit"
+      ],
+      "roles": [
+        "fraktionsgeschaeftsfuehrer",
+        "parlamentarischer_berater",
+        "fraktionsverwaltung",
+        "fraktionsmitglied"
+      ],
+      "dependsOn": [
+        "admin.fraktion-roles",
+        "decisions.fraktion-procedures",
+        "decisions.vote",
+        "exchange.workspace",
+        "knowledge.legal-corpus",
+        "knowledge.law-text-reader",
+        "knowledge.law-faction-notes",
+        "parlis.proceedings"
+      ],
+      "scenarios": [
+        "fraktion-berater-werkbank"
+      ],
+      "integrationTests": [
+        "scripts/test-fraktion-berater-werkbank.mjs"
+      ],
+      "docs": [
+        "docs/fraktion-berater-werkbank.md",
+        "docs/fraktion-permissions.md",
+        "docs/fraktion-decisions.md",
+        "docs/fraktion-architecture.md"
+      ],
+      "limitations": [
+        "Der PGlite-Test belegt die Datenbank- und Vertragsregeln, nicht JWT, RLS und Realtime gegen eine echte Supabase-Instanz.",
+        "Die eingebettete Gesetzes-, Dossier- und Entscheidungsansicht wurde nicht mit echten Fraktionsdaten im Browser durchgeklickt.",
+        "Die produktive Fraktionsfreigabe bleibt gesperrt; die Abnahme mit zwei echten Mandanten steht aus."
+      ],
+      "reviewPoints": [
+        "Positionen, Talking Points, Norm-Notizen, Markierungen, Fachvermerke, Suche und Entscheidungsergebnisse werden wiederverwendet und nicht in der Werkbank dupliziert.",
+        "Nur eine festgestellte, unveränderliche Fassung wird an das Fraktionsverfahren übergeben; die Verknüpfung prüft die exakte Übereinstimmung.",
+        "Interne Entwürfe und veröffentlichte Pakete sind getrennt; die Werkbankprojektion enthält keinen Pakettext.",
+        "Die Veröffentlichung ist erst nach der Beschlussfassung möglich und nutzt ausschließlich den bestehenden Austauschdienst."
+      ]
+    }
+  ]
+}

@@ -72,6 +72,9 @@ export function usePersonalDecisionContexts() {
     queryKey: ["personal-decision-contexts", user?.id, currentTenant?.id, factionIds],
     enabled: !!user?.id && isOnline && factionIds.length > 0,
     staleTime: FACTION_CONTEXT_STALE_MS,
+    // Ein entzogener Aktionspfad oder eine beendete Freigabe wird auch ohne
+    // Mitgliedschaftsänderung spätestens nach dieser Frist unsichtbar.
+    refetchInterval: isOnline ? FACTION_CONTEXT_STALE_MS : false,
     refetchOnWindowFocus: true,
     queryFn: async (): Promise<DecisionContextSummary[]> => {
       const results = await Promise.all(factionMemberships.map(async (membership): Promise<DecisionContextSummary | null> => {
@@ -108,7 +111,7 @@ export function usePersonalDecisionContexts() {
   // Mitgliedschaftsentzug und Rollenwechsel müssen ohne globalen Mandanten-
   // wechsel wirken. Der Kanal ist auf die eigene Mitgliedschaftszeile gefiltert.
   useEffect(() => {
-    if (!user?.id) return;
+    if (!user?.id || !isOnline) return;
     const channel = supabase
       .channel(`personal-decision-contexts-${user.id}`)
       .on(
@@ -126,7 +129,7 @@ export function usePersonalDecisionContexts() {
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [queryClient, user?.id]);
+  }, [isOnline, queryClient, user?.id]);
 
   const contexts = useMemo(() => {
     const seen = new Set<string>();

@@ -6,7 +6,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 
 ## Funktionen je Rolle
 
-### `abgeordneter` — 236 Funktionen
+### `abgeordneter` — 237 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -44,6 +44,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `tasks.search-filter` — Aufgaben suchen, filtern und sortieren
 - `tasks.nudge` — Aufgabe anmahnen und Erinnerungen versenden
 - `tasks.classic-view` — Klassische Aufgabenansicht (nicht mehr angeboten)
+- `exchange.workspace` — Kontrollierter Austauschdienst
 - `documents.list` — Dokumentenliste und Suche
 - `documents.details` — Dokumentdetails und Verknüpfungen
 - `documents.upload-version` — Dokument hochladen und versionieren
@@ -245,7 +246,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.law-annotations` — Textmarker, private Notizen, Erwähnungen und Aufgabenbezüge am Gesetzestext
 - `knowledge.legal-watchlist` — Beobachtungsliste für Gesetzesakten und kuratierte Themen
 
-### `bueroleitung` — 281 Funktionen
+### `bueroleitung` — 282 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -286,6 +287,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `tasks.nudge` — Aufgabe anmahnen und Erinnerungen versenden
 - `tasks.annual` — Jahresaufgaben und Jahresabschluss
 - `tasks.classic-view` — Klassische Aufgabenansicht (nicht mehr angeboten)
+- `exchange.workspace` — Kontrollierter Austauschdienst
 - `automation.rules` — Automatisierungsregel verwalten
 - `automation.rule-validation` — Regelvalidierung im Editor
 - `automation.rule-versions` — Regelversionen und Import/Export
@@ -529,7 +531,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.law-annotations` — Textmarker, private Notizen, Erwähnungen und Aufgabenbezüge am Gesetzestext
 - `knowledge.legal-watchlist` — Beobachtungsliste für Gesetzesakten und kuratierte Themen
 
-### `mitarbeiter` — 242 Funktionen
+### `mitarbeiter` — 243 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -569,6 +571,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `tasks.search-filter` — Aufgaben suchen, filtern und sortieren
 - `tasks.nudge` — Aufgabe anmahnen und Erinnerungen versenden
 - `tasks.classic-view` — Klassische Aufgabenansicht (nicht mehr angeboten)
+- `exchange.workspace` — Kontrollierter Austauschdienst
 - `documents.list` — Dokumentenliste und Suche
 - `documents.details` — Dokumentdetails und Verknüpfungen
 - `documents.upload-version` — Dokument hochladen und versionieren
@@ -774,7 +777,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.law-annotations` — Textmarker, private Notizen, Erwähnungen und Aufgabenbezüge am Gesetzestext
 - `knowledge.legal-watchlist` — Beobachtungsliste für Gesetzesakten und kuratierte Themen
 
-### `praktikant` — 65 Funktionen
+### `praktikant` — 66 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -807,6 +810,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `tasks.batch-select` — Mehrfachauswahl für Sammelaktionen
 - `tasks.search-filter` — Aufgaben suchen, filtern und sortieren
 - `tasks.classic-view` — Klassische Aufgabenansicht (nicht mehr angeboten)
+- `exchange.workspace` — Kontrollierter Austauschdienst
 - `documents.list` — Dokumentenliste und Suche
 - `documents.details` — Dokumentdetails und Verknüpfungen
 - `documents.upload-version` — Dokument hochladen und versionieren
@@ -996,29 +1000,41 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.legal-corpus` — Zentraler Bestand öffentlicher Rechtsvorschriften
 - `knowledge.legal-import` — Quellunabhängiger Import strukturierter Gesetzesfassungen
 
-### `fraktionsgeschaeftsfuehrer` — 3 Funktionen
+### `fraktionsgeschaeftsfuehrer` — 6 Funktionen
 
+- `exchange.workspace` — Kontrollierter Austauschdienst
 - `decisions.tenant-scope` — Explizite Mandantenauswahl für Entscheidungen
 - `decisions.fraktion-procedures` — Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe
+- `fraktion.arbeitskreise` — Arbeitskreise und parlamentarische Zuständigkeiten
+- `fraktion.berater-werkbank` — Parlamentarische Berater-Werkbank
 - `admin.fraktion-roles` — Mandantengebundene Fraktionsrollen
 
-### `parlamentarischer_berater` — 4 Funktionen
+### `parlamentarischer_berater` — 7 Funktionen
 
+- `exchange.workspace` — Kontrollierter Austauschdienst
 - `decisions.tenant-scope` — Explizite Mandantenauswahl für Entscheidungen
 - `decisions.fraktion-procedures` — Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe
+- `fraktion.arbeitskreise` — Arbeitskreise und parlamentarische Zuständigkeiten
+- `fraktion.berater-werkbank` — Parlamentarische Berater-Werkbank
 - `admin.fraktion-roles` — Mandantengebundene Fraktionsrollen
 - `knowledge.law-faction-notes` — Fraktionsweiter Fachvermerk an Normen
 
-### `fraktionsverwaltung` — 3 Funktionen
+### `fraktionsverwaltung` — 6 Funktionen
 
+- `exchange.workspace` — Kontrollierter Austauschdienst
 - `decisions.tenant-scope` — Explizite Mandantenauswahl für Entscheidungen
 - `decisions.fraktion-procedures` — Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe
+- `fraktion.arbeitskreise` — Arbeitskreise und parlamentarische Zuständigkeiten
+- `fraktion.berater-werkbank` — Parlamentarische Berater-Werkbank
 - `admin.fraktion-roles` — Mandantengebundene Fraktionsrollen
 
-### `fraktionsmitglied` — 3 Funktionen
+### `fraktionsmitglied` — 6 Funktionen
 
+- `exchange.workspace` — Kontrollierter Austauschdienst
 - `decisions.tenant-scope` — Explizite Mandantenauswahl für Entscheidungen
 - `decisions.fraktion-procedures` — Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe
+- `fraktion.arbeitskreise` — Arbeitskreise und parlamentarische Zuständigkeiten
+- `fraktion.berater-werkbank` — Parlamentarische Berater-Werkbank
 - `admin.fraktion-roles` — Mandantengebundene Fraktionsrollen
 
 ## Rollen je Funktion
@@ -1218,7 +1234,10 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `events.plan` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `events.rsvp-public` | `oeffentlich` |
 | `events.speakers-documents` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
+| `exchange.workspace` | `fraktionsgeschaeftsfuehrer`, `parlamentarischer_berater`, `fraktionsverwaltung`, `fraktionsmitglied`, `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `facts.manage` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
+| `fraktion.arbeitskreise` | `fraktionsgeschaeftsfuehrer`, `parlamentarischer_berater`, `fraktionsverwaltung`, `fraktionsmitglied` |
+| `fraktion.berater-werkbank` | `fraktionsgeschaeftsfuehrer`, `parlamentarischer_berater`, `fraktionsverwaltung`, `fraktionsmitglied` |
 | `hr.offboarding` | `bueroleitung`, `admin`, `mitarbeiter` |
 | `hr.onboarding` | `bueroleitung`, `admin`, `mitarbeiter` |
 | `hr.templates` | `admin`, `bueroleitung` |

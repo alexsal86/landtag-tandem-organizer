@@ -2502,11 +2502,88 @@
       "area": "kontakte"
     }
   ],
+  "fraktion_arbeitskreis_audit": [
+    {
+      "id": "fraktion.arbeitskreise",
+      "name": "Arbeitskreise und parlamentarische Zuständigkeiten",
+      "area": "fraktion"
+    }
+  ],
+  "fraktion_arbeitskreis_mitglieder": [
+    {
+      "id": "fraktion.arbeitskreise",
+      "name": "Arbeitskreise und parlamentarische Zuständigkeiten",
+      "area": "fraktion"
+    }
+  ],
+  "fraktion_arbeitskreis_sprecher": [
+    {
+      "id": "fraktion.arbeitskreise",
+      "name": "Arbeitskreise und parlamentarische Zuständigkeiten",
+      "area": "fraktion"
+    }
+  ],
+  "fraktion_arbeitskreis_themen": [
+    {
+      "id": "fraktion.arbeitskreise",
+      "name": "Arbeitskreise und parlamentarische Zuständigkeiten",
+      "area": "fraktion"
+    }
+  ],
+  "fraktion_arbeitskreise": [
+    {
+      "id": "fraktion.arbeitskreise",
+      "name": "Arbeitskreise und parlamentarische Zuständigkeiten",
+      "area": "fraktion"
+    }
+  ],
+  "fraktion_berater_audit": [
+    {
+      "id": "fraktion.berater-werkbank",
+      "name": "Parlamentarische Berater-Werkbank",
+      "area": "fraktion"
+    }
+  ],
+  "fraktion_berater_entwuerfe": [
+    {
+      "id": "fraktion.berater-werkbank",
+      "name": "Parlamentarische Berater-Werkbank",
+      "area": "fraktion"
+    }
+  ],
+  "fraktion_berater_vorgaenge": [
+    {
+      "id": "fraktion.berater-werkbank",
+      "name": "Parlamentarische Berater-Werkbank",
+      "area": "fraktion"
+    }
+  ],
   "fraktion_buero_links": [
     {
       "id": "admin.tenant-topology",
       "name": "Mandantentypen und Fraktionszuordnungen",
       "area": "verwaltung"
+    }
+  ],
+  "fraktion_exchange_audit": [
+    {
+      "id": "exchange.workspace",
+      "name": "Kontrollierter Austauschdienst",
+      "area": "austausch"
+    }
+  ],
+  "fraktion_exchange_deliveries": [
+    {
+      "id": "exchange.workspace",
+      "name": "Kontrollierter Austauschdienst",
+      "area": "austausch"
+    }
+  ],
+  "fraktion_exchange_packages": [
+    {
+      "id": "exchange.workspace",
+      "name": "Kontrollierter Austauschdienst",
+      "area": "austausch"
     }
   ],
   "funding_participants": [
@@ -3820,6 +3897,11 @@
       "area": "entscheidungen"
     },
     {
+      "id": "exchange.workspace",
+      "name": "Kontrollierter Austauschdienst",
+      "area": "austausch"
+    },
+    {
       "id": "integration.push",
       "name": "Push-Benachrichtigungen",
       "area": "schnittstellen"
@@ -3976,6 +4058,11 @@
       "id": "decisions.result-summary",
       "name": "Aggregierte Antwortzahlen im Ergebnis",
       "area": "entscheidungen"
+    },
+    {
+      "id": "exchange.workspace",
+      "name": "Kontrollierter Austauschdienst",
+      "area": "austausch"
     },
     {
       "id": "integration.push",
@@ -5585,6 +5672,11 @@
       "id": "admin.tenants",
       "name": "Mandantenverwaltung",
       "area": "verwaltung"
+    },
+    {
+      "id": "exchange.workspace",
+      "name": "Kontrollierter Austauschdienst",
+      "area": "austausch"
     }
   ],
   "tenant_feature_flags": [
