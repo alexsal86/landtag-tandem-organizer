@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import {
   buildLawSelectionExcerpt,
+  lawSelectionActionsAvailable,
   lawSelectionReference,
 } from "./selection";
 
@@ -24,6 +25,28 @@ it("nimmt markierten Text mit begrenztem Kontext vorher und nachher auf", () => 
   expect(excerpt?.excerpt).toContain("[Die Schule fördert]");
   expect(excerpt?.excerpt.startsWith("…")).toBe(true);
   expect(excerpt?.excerpt.endsWith("…")).toBe(true);
+});
+
+it("zeigt das Markierungsmenü bei Aufgaben- oder Wissensberechtigung", () => {
+  expect(
+    lawSelectionActionsAvailable({ canWrite: true, canCreateTask: false }),
+  ).toBe(true);
+  expect(
+    lawSelectionActionsAvailable({ canWrite: false, canCreateTask: true }),
+  ).toBe(true);
+  expect(
+    lawSelectionActionsAvailable({
+      canWrite: false,
+      canCreateTask: false,
+    }),
+  ).toBe(false);
+  expect(
+    lawSelectionActionsAvailable({
+      canWrite: true,
+      canCreateTask: false,
+      knowledgeEnabled: false,
+    }),
+  ).toBe(false);
 });
 
 it("erzeugt ohne markierten Text keinen Bezug", () => {

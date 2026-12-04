@@ -8,6 +8,7 @@ const baseline = await sql('20261130110000_live_schema_baseline.sql');
 const legacy = await sql('20261204000300_legacy_office_role_boundaries.sql');
 const audit = await sql('20261204000500_office_access_audit.sql');
 const officeContext = await sql('20261204001100_office_request_context.sql');
+const lawSelectionTaskPermission = await sql('20261204002300_law_selection_task_permission.sql');
 const retryableProvisioning = await sql('20261204001200_retryable_tenant_provisioning.sql');
 const uuid = n => '02100000-1000-4000-8000-' + String(n).padStart(12, '0');
 const [officeA, officeB, faction, managing, advising, secretary, member, platform, outsider] =
@@ -237,6 +238,7 @@ try {
   await query("insert into public.tasks (id,tenant_id,title) values ($1,$2,'Fraktionsobjekt')", [uuid(30), faction]);
   await query(membership, [platform, officeA, 'praktikant']);
   await query("insert into public.action_permissions values ($1,'contact.delete',array['bueroleitung']::public.app_role[])", [officeA]);
+  await query("insert into public.action_permissions values ($1,'tasks.create',array['bueroleitung']::public.app_role[])", [officeA]);
 
   await as(platform);
   assert.equal(await action(platform, officeA, 'contact.delete'), false);
@@ -568,6 +570,28 @@ try {
   await query("insert into storage.objects values ('decision-attachments',$1),('decision-attachments',$2)", [uploaded, draft]);
   await query('insert into public.task_decision_attachments values ($1,$2)', [uuid(55), uploaded]);
   await db.exec(officeContext);
+  await db.exec(lawSelectionTaskPermission);
+  await as(managing);
+  assert.equal(
+    await action(managing, officeA, 'tasks.create'),
+    false,
+    'Eine ausdrücklich eingeschränkte tasks.create-Regel bleibt nach der Migration erhalten',
+  );
+  await as(advising);
+  assert.equal(
+    await action(advising, officeB, 'tasks.create'),
+    true,
+    'Büro-Abgeordneter erhält die Standardfreigabe für Aufgaben aus einer Gesetzesmarkierung',
+  );
+  const freshOffice = uuid(85);
+  await db.exec('reset role');
+  await query("insert into public.tenants (id,tenant_type) values ($1,'buero')", [freshOffice]);
+  assert.equal(
+    await scalar("select count(*) from public.action_permissions where tenant_id=$1 and action_key='tasks.create'", [freshOffice]),
+    1,
+    'Neu angelegte Büros erhalten tasks.create über den Seed-Trigger',
+  );
+  await db.exec('reset role');
   assert.equal(await scalar('select tenant_id from public.user_navigation_visits where user_id=$1', [managing]), officeA);
   assert.equal(await scalar('select tenant_id from public.user_navigation_visits where user_id=$1', [advising]), null);
   await as(advising);
@@ -627,6 +651,11 @@ try {
   await reject(factionPage(faction), '42501');
   await reject(saveFactionNote(officeA, 'Falscher Anfragekontext'), '42501');
   await request(faction);
+  assert.equal(
+    await action(advising, faction, 'tasks.create'),
+    false,
+    'Fraktionsmandanten erhalten keine Büro-Aufgabenaktion',
+  );
   assert.equal((await factionPage(faction)).note.author_name, 'Name in B');
   assert.equal(Object.hasOwn((await factionPage(faction)).note, 'created_by'), false);
   await as(outsider);

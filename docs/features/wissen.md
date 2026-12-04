@@ -69,10 +69,10 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 | Szenario | Titel | deklarierte Tabellen | deklarierte Prüfungen | letzter Lauf |
 |---|---|---:|---:|---|
-| `access-boundaries` | Zugriffsschutz (Bürogrenzen und Entscheiderrolle) | 2 | 13 | — |
+| `access-boundaries` | Zugriffsschutz (Bürogrenzen und Entscheiderrolle) | 2 | 14 | — |
 | `knowledge-lifecycle` | Wissen: Fragen, Antworten und manuelle Prüfung | 3 | 7 | — |
 | `law-proceedings` | Vorgangszuordnungen zu Gesetzen | 7 | 22 | — |
-| `law-text-reader` | Digitaler Gesetzestext | 4 | 27 | — |
+| `law-text-reader` | Digitaler Gesetzestext | 4 | 28 | — |
 | `laws-catalog` | Gesetzeskatalog: zentraler Rechtsbestand | 9 | 14 | — |
 | `laws-links` | Gesetzeszuordnungen | 9 | 24 | — |
 | `legal-corpus` | Zentraler Rechtsbestand | 8 | 24 | — |
@@ -169,18 +169,19 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 ### `access-boundaries`
 
 1. Fraktionsaktionen sind im Büro und bei unbekannter Regel gesperrt
-2. Fraktionszuordnungen sind typgerecht, zeitlich eindeutig und der Plattformverwaltung vorbehalten
-3. Fachdatenabfragen werden zentral auf das aktive Büro begrenzt
-4. Schreibversuch mit fremder Büro-ID scheitert am Client-Schutz oder an RLS
-5. Unberechtigte Rolle darf nicht entscheiden
-6. Berechtigte Rolle darf ablehnen
-7. Matrix-Zugangstoken ist nur für die eigene user_id lesbar
-8. Gelesene Matrix-Zugangsdaten liegen nur in Büros mit aktiver Mitgliedschaft
-9. Ausscheiden meldet den Matrix-Zugang am Homeserver ab, entfernt erst danach die Zeile und wiederholt fehlgeschlagene Sperrungen
-10. Von allen Geräten abmelden widerruft über das JWT und meldet Erfolg erst nach Bestätigung
-11. Altbestand der Matrix-Tokens wird nicht mehr verwendet und kontrolliert widerrufen
-12. Die Verwaltung zählt den Altbestand zuerst im Trockenlauf, widerruft erst nach Bestätigung und meldet widerrufene, fehlgeschlagene und verbliebene Zeilen
-13. Von allen abmelden widerruft serverseitig und beendet danach sofort die lokale Sitzung
+2. Fraktionsmandanten bleibt die Aufgabenfreigabe verwehrt; im Büro gilt die jeweilige Berechtigungsregel
+3. Fraktionszuordnungen sind typgerecht, zeitlich eindeutig und der Plattformverwaltung vorbehalten
+4. Fachdatenabfragen werden zentral auf das aktive Büro begrenzt
+5. Schreibversuch mit fremder Büro-ID scheitert am Client-Schutz oder an RLS
+6. Unberechtigte Rolle darf nicht entscheiden
+7. Berechtigte Rolle darf ablehnen
+8. Matrix-Zugangstoken ist nur für die eigene user_id lesbar
+9. Gelesene Matrix-Zugangsdaten liegen nur in Büros mit aktiver Mitgliedschaft
+10. Ausscheiden meldet den Matrix-Zugang am Homeserver ab, entfernt erst danach die Zeile und wiederholt fehlgeschlagene Sperrungen
+11. Von allen Geräten abmelden widerruft über das JWT und meldet Erfolg erst nach Bestätigung
+12. Altbestand der Matrix-Tokens wird nicht mehr verwendet und kontrolliert widerrufen
+13. Die Verwaltung zählt den Altbestand zuerst im Trockenlauf, widerruft erst nach Bestätigung und meldet widerrufene, fehlgeschlagene und verbliebene Zeilen
+14. Von allen abmelden widerruft serverseitig und beendet danach sofort die lokale Sitzung
 
 ### `knowledge-lifecycle`
 
@@ -230,22 +231,23 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 9. Der Reader bietet für Akten ohne zentrale Fassung weiterhin den vorhandenen amtlichen Link
 10. Der Reader kennzeichnet die digitale Lesefassung ausdrücklich als nicht rechtsverbindlich gegenüber der amtlichen Verkündung
 11. Eine Textmarkierung wird mit Paragraph und Absatz verknüpft und als Ausschnitt mit begrenztem Kontext vorher und nachher übernommen
-12. Die Aktionskarte erscheint nach der Markierung inline unter dem Normtext, nicht als schwebendes Popup, und öffnet den vorhandenen Fragedialog
-13. Ein Stichtag wählt ausschließlich eine veröffentlichte Fassung, deren Gültigkeitsintervall den Tag enthält; sonst bleibt der Reader leer statt eine Ersatzfassung zu zeigen
-14. Bereits verkündete zukünftige Fassungen werden mit Verkündungs- und Geltungsdatum ausgewiesen
-15. Der Vergleich ordnet Normen ausschließlich über die bestätigte provision_id zu und behandelt gleichlautende Nummern ohne Identitätsnachweis als entfernt und neu
-16. Inhaltliche Änderungen, Einfügungen, Aufhebungen, Umnummerierungen, reine Formatänderungen und unklare Datenlagen werden getrennt ausgewiesen
-17. Textunterschiede werden wortgenau mit Unicode-, Absatznummern- und Sonderzeichenbehandlung hervorgehoben
-18. Bei unvollständigen Fassungen wird das Fehlen einer Norm nicht als Einfügung oder Aufhebung dargestellt
-19. Die Vergleichslogik verändert die übergebenen Originalfassungen nicht
-20. Die Normauswahl verwendet den hierarchischen Normbaum und die dauerhafte provision_id, nie eine Nummer oder ein Label als Identität
-21. Sichtbares Fachwissen wird nach ausgewählter Fassung, anderen Fassungen und ohne Fassungsbezug getrennt, ohne Gruppen zu erfinden
-22. Ein Fassungsbezug wird nur aus einer ausdrücklich gewählten oder der ersten veröffentlichten Fassung angeboten
-23. Wissensaktionen übernehmen Gesetz, dauerhafte Norm und konkrete Fassung in den vorhandenen Dialogen
-24. Nur eine abgeschlossene historische Fassung füllt den Rechtsstand vor; laufende und zukünftige Fassungen bleiben offen
-25. Wissenszähler werden je Norm als sichtbare Einträge und offene Fragen formatiert und gebündelt geladen
-26. Die bestandsweite Volltextsuche liefert Treffer mit Gesetz, Fassung und Normschlüssel für den Direktsprung
-27. Server-Snippets werden an den Markern in normale und hervorgehobene Abschnitte geteilt; unpaarige Marker erscheinen nicht als Rohmarkup
+12. Die Aktionskarte erscheint nach der Markierung direkt neben der Auswahl und bietet Frage und Aufgabe getrennt nach ihren Berechtigungen an
+13. Die Aufgabenaktion hängt nur an tasks.create und bleibt damit unabhängig von knowledge.write verfügbar
+14. Ein Stichtag wählt ausschließlich eine veröffentlichte Fassung, deren Gültigkeitsintervall den Tag enthält; sonst bleibt der Reader leer statt eine Ersatzfassung zu zeigen
+15. Bereits verkündete zukünftige Fassungen werden mit Verkündungs- und Geltungsdatum ausgewiesen
+16. Der Vergleich ordnet Normen ausschließlich über die bestätigte provision_id zu und behandelt gleichlautende Nummern ohne Identitätsnachweis als entfernt und neu
+17. Inhaltliche Änderungen, Einfügungen, Aufhebungen, Umnummerierungen, reine Formatänderungen und unklare Datenlagen werden getrennt ausgewiesen
+18. Textunterschiede werden wortgenau mit Unicode-, Absatznummern- und Sonderzeichenbehandlung hervorgehoben
+19. Bei unvollständigen Fassungen wird das Fehlen einer Norm nicht als Einfügung oder Aufhebung dargestellt
+20. Die Vergleichslogik verändert die übergebenen Originalfassungen nicht
+21. Die Normauswahl verwendet den hierarchischen Normbaum und die dauerhafte provision_id, nie eine Nummer oder ein Label als Identität
+22. Sichtbares Fachwissen wird nach ausgewählter Fassung, anderen Fassungen und ohne Fassungsbezug getrennt, ohne Gruppen zu erfinden
+23. Ein Fassungsbezug wird nur aus einer ausdrücklich gewählten oder der ersten veröffentlichten Fassung angeboten
+24. Wissensaktionen übernehmen Gesetz, dauerhafte Norm und konkrete Fassung in den vorhandenen Dialogen
+25. Nur eine abgeschlossene historische Fassung füllt den Rechtsstand vor; laufende und zukünftige Fassungen bleiben offen
+26. Wissenszähler werden je Norm als sichtbare Einträge und offene Fragen formatiert und gebündelt geladen
+27. Die bestandsweite Volltextsuche liefert Treffer mit Gesetz, Fassung und Normschlüssel für den Direktsprung
+28. Server-Snippets werden an den Markern in normale und hervorgehobene Abschnitte geteilt; unpaarige Marker erscheinen nicht als Rohmarkup
 
 ### `laws-catalog`
 
@@ -1095,7 +1097,7 @@ Superadmin-Verwaltung „Rechtsdatenbestand“ mit sechs Reitern: Übersicht, Re
 - Keine.
 
 ### `knowledge.law-text-reader` — Digitaler Gesetzestext und Gesetzesreader
-Reiter „Gesetzestext“ in der Gesetzesakte mit einem digitalen Reader für veröffentlichte Fassungen aus dem zentralen Rechtsbestand. Der Reader zeigt Gesetzestitel, Abkürzung, ausgewählte Fassung, Gültigkeitszeitraum, amtliche Fundstelle, Quellenlink, Verifizierungs- und Vollständigkeitsstatus. Ein hierarchisches Inhaltsverzeichnis mit Paragraphen und Artikeln steht links, der vollständige verfügbare Wortlaut der ausgewählten Norm im Hauptbereich; auf mobilen Breiten ist das Inhaltsverzeichnis einklappbar. Die Suche durchsucht Bezeichnung, Überschrift, Wortlaut und Absätze der geladenen Fassung. Links auf Gesetz, Fassung und Norm werden über URL-Parameter direkt teilbar. Die Ansicht trennt die digital gespeicherte Lesefassung ausdrücklich von der rechtsverbindlichen amtlichen Verkündung. Unter dem Normtext erscheint das für die Person sichtbare Fachwissen zur ausgewählten Norm, serverseitig gruppiert nach Beiträgen zur ausgewählten Fassung, zu anderen Fassungen derselben dauerhaften Norm und ohne eindeutigen Fassungsbezug; die Gruppen zeigen nur vorhandene Beiträge und verlinken in die bestehende Wissensansicht. Je Norm zeigen gebündelte Zähler die sichtbaren Wissenseinträge und offenen Fragen im Inhaltsverzeichnis, ohne eine Abfrage pro Eintrag. An der ausgewählten Norm stehen für knowledge.write „Wissensfrage stellen“ und „Bestehendes Wissen zuordnen“ bereit; beide Dialoge übernehmen Gesetzesakte, dauerhafte Normidentität und konkrete Fassung. Bei einer abgeschlossenen historischen Fassung wird zusätzlich deren Gültigkeitsbeginn als Rechtsstand vorausgefüllt, bei laufenden oder zukünftigen Fassungen bleibt das Feld offen. Die Frage wird zusammen mit ihrer Normverknüpfung atomar angelegt, sodass ein ungültiger Norm- oder Fassungsbezug auch die Frage zurückrollt. „Zugeordnetes Wissen öffnen“ springt zum vorhandenen Wissensbereich unter dem Normtext; eine zweite Notiz- oder Kommentardatenbank entsteht nicht. Fehlt eine veröffentlichte oder im Link referenzierte historische Fassung, wird dies mit einem eigenen Empty State und dem weiterhin vorhandenen amtlichen Link der Akte angezeigt; unvollständige Daten werden nicht als vollständig dargestellt. Über einen Stichtag lässt sich die an diesem Tag gültige veröffentlichte Fassung wählen; bereits verkündete zukünftige Fassungen werden mit Verkündungs- und Geltungsdatum angezeigt. Zwei explizit gewählte Fassungen lassen sich mit einer Übersicht aller geänderten Normen und einer spaltengenauen Gegenüberstellung vergleichen. Der Vergleich ordnet Normen ausschließlich über die bestätigte provision_id zu, weist inhaltliche Änderungen, Einfügungen, Aufhebungen, Umnummerierungen, reine Formatänderungen und unklare Datenlagen getrennt aus und hebt hinzugefügte, entfernte und geänderte Textstellen wortgenau hervor. Bei unvollständigen Fassungen wird das Fehlen einer Norm nicht als Einfügung oder Aufhebung ausgegeben; gespeicherte Originaltexte werden nie verändert. Bei zentralen veröffentlichten Rechtsakten stehen dieselben Wissensaktionen und dieselbe Markierungsaktion zur Verfügung. Nach einer Textmarkierung im Normtext erscheint direkt neben der Maus ein schwebendes Aktionsmenü mit „Frage stellen“ (knowledge.write) und, bei tasks.create, „Auftrag erteilen“; Escape, ein Klick außerhalb oder Scrollen blendet es aus. „Frage stellen“ übernimmt markierten Text, Paragraph und Absatz sowie begrenzten Kontext vor und nach der Markierung in den vorhandenen Fragedialog; der markierte Text wird auf 4000 Zeichen, der Kontext auf je 220 Zeichen begrenzt. „Auftrag erteilen“ öffnet einen vorbereiteten Aufgabendialog mit Titel, Zitat, Quelle aus Gesetz und Norm, direktem Link, optionaler Zuständigkeit und Frist und legt die Aufgabe im aktiven Mandanten an. Eine zugewiesene Person erhält dieselbe task_shared-Benachrichtigung wie bei einer über /create-task angelegten Aufgabe. Die Normart wird in der Oberfläche deutsch angezeigt (Teil, Kapitel, Abschnitt, Unterabschnitt, Titel, Artikel, Paragraph, Satz, Überschrift, Anlage, Präambel, Sonstige Norm); die englischen Importschlüssel erscheinen nicht im Reader.
+Reiter „Gesetzestext“ in der Gesetzesakte mit einem digitalen Reader für veröffentlichte Fassungen aus dem zentralen Rechtsbestand. Der Reader zeigt Gesetzestitel, Abkürzung, ausgewählte Fassung, Gültigkeitszeitraum, amtliche Fundstelle, Quellenlink, Verifizierungs- und Vollständigkeitsstatus. Ein hierarchisches Inhaltsverzeichnis mit Paragraphen und Artikeln steht links, der vollständige verfügbare Wortlaut der ausgewählten Norm im Hauptbereich; auf mobilen Breiten ist das Inhaltsverzeichnis einklappbar. Die Suche durchsucht Bezeichnung, Überschrift, Wortlaut und Absätze der geladenen Fassung. Links auf Gesetz, Fassung und Norm werden über URL-Parameter direkt teilbar. Die Ansicht trennt die digital gespeicherte Lesefassung ausdrücklich von der rechtsverbindlichen amtlichen Verkündung. Unter dem Normtext erscheint das für die Person sichtbare Fachwissen zur ausgewählten Norm, serverseitig gruppiert nach Beiträgen zur ausgewählten Fassung, zu anderen Fassungen derselben dauerhaften Norm und ohne eindeutigen Fassungsbezug; die Gruppen zeigen nur vorhandene Beiträge und verlinken in die bestehende Wissensansicht. Je Norm zeigen gebündelte Zähler die sichtbaren Wissenseinträge und offenen Fragen im Inhaltsverzeichnis, ohne eine Abfrage pro Eintrag. An der ausgewählten Norm stehen für knowledge.write „Wissensfrage stellen“ und „Bestehendes Wissen zuordnen“ bereit; beide Dialoge übernehmen Gesetzesakte, dauerhafte Normidentität und konkrete Fassung. Bei einer abgeschlossenen historischen Fassung wird zusätzlich deren Gültigkeitsbeginn als Rechtsstand vorausgefüllt, bei laufenden oder zukünftigen Fassungen bleibt das Feld offen. Die Frage wird zusammen mit ihrer Normverknüpfung atomar angelegt, sodass ein ungültiger Norm- oder Fassungsbezug auch die Frage zurückrollt. „Zugeordnetes Wissen öffnen“ springt zum vorhandenen Wissensbereich unter dem Normtext; eine zweite Notiz- oder Kommentardatenbank entsteht nicht. Fehlt eine veröffentlichte oder im Link referenzierte historische Fassung, wird dies mit einem eigenen Empty State und dem weiterhin vorhandenen amtlichen Link der Akte angezeigt; unvollständige Daten werden nicht als vollständig dargestellt. Über einen Stichtag lässt sich die an diesem Tag gültige veröffentlichte Fassung wählen; bereits verkündete zukünftige Fassungen werden mit Verkündungs- und Geltungsdatum angezeigt. Zwei explizit gewählte Fassungen lassen sich mit einer Übersicht aller geänderten Normen und einer spaltengenauen Gegenüberstellung vergleichen. Der Vergleich ordnet Normen ausschließlich über die bestätigte provision_id zu, weist inhaltliche Änderungen, Einfügungen, Aufhebungen, Umnummerierungen, reine Formatänderungen und unklare Datenlagen getrennt aus und hebt hinzugefügte, entfernte und geänderte Textstellen wortgenau hervor. Bei unvollständigen Fassungen wird das Fehlen einer Norm nicht als Einfügung oder Aufhebung ausgegeben; gespeicherte Originaltexte werden nie verändert. Bei zentralen veröffentlichten Rechtsakten stehen dieselben Wissensaktionen und dieselbe Markierungsaktion zur Verfügung. Nach einer Textmarkierung im Normtext erscheint direkt neben der Maus ein schwebendes Aktionsmenü mit „Frage stellen“ (knowledge.write) und, bei tasks.create, „Aufgabe erstellen“; Escape, ein Klick außerhalb oder Scrollen blendet es aus. „Frage stellen“ übernimmt markierten Text, Paragraph und Absatz sowie begrenzten Kontext vor und nach der Markierung in den vorhandenen Fragedialog; der markierte Text wird auf 4000 Zeichen, der Kontext auf je 220 Zeichen begrenzt. „Aufgabe erstellen“ öffnet einen vorbereiteten Aufgabendialog mit Titel, Zitat, Quelle aus Gesetz und Norm, direktem Link, optionaler Zuständigkeit und Frist und legt die Aufgabe im aktiven Mandanten an. Eine zugewiesene Person erhält dieselbe task_shared-Benachrichtigung wie bei einer über /create-task angelegten Aufgabe. Die Normart wird in der Oberfläche deutsch angezeigt (Teil, Kapitel, Abschnitt, Unterabschnitt, Titel, Artikel, Paragraph, Satz, Überschrift, Anlage, Präambel, Sonstige Norm); die englischen Importschlüssel erscheinen nicht im Reader.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -1151,6 +1153,8 @@ Reiter „Gesetzestext“ in der Gesetzesakte mit einem digitalen Reader für ve
 - docs/law-text-reader.md
 - supabase/migrations/20261203910000_central_law_knowledge.sql
 - supabase/migrations/20261204002100_legal_security_hardening.sql
+- supabase/migrations/20261204002300_law_selection_task_permission.sql
+- scripts/test-fraktion-roles.mjs
 - scripts/test-legal-security-hardening.mjs
 - docs/legal-security-hardening.md
 - src/features/knowledge/laws/selection.ts
@@ -1165,7 +1169,7 @@ Reiter „Gesetzestext“ in der Gesetzesakte mit einem digitalen Reader für ve
 - Die Suche im Reader läuft im Browser über die bereits geladene Fassung. Die bestandsweite Volltextsuche über die heute geltende Fassung je Gesetz ist als eigene Funktion knowledge.law-fulltext-search umgesetzt.
 - Die Darstellung ist eine digitale Lesefassung. Rechtsverbindlich bleibt ausschließlich die amtliche Verkündung; die Ansicht ersetzt keine Rechtsprüfung.
 - Ein echter Browser-Klicktest und die Clipboard-API wurden nicht ausgeführt; URL-, Auswahl-, Vergleichs- und Darstellungsregeln sind über Komponenten- und Logiktests abgedeckt.
-- Am 3. Dezember 2026 bestanden 19 Reader-, 4 Aufgabendialog-, 9 Vergleichs- und 4 Vergleichskomponenten-Tests sowie der synthetische SchG-Pilot. Ein angemeldeter Browser- und ein Live-Selbsttest-Lauf wurden nicht ausgeführt.
+- Am 4. Dezember 2026 bestanden 21 Reader-, 4 Aufgabendialog-, 9 Vergleichs- und 4 Vergleichskomponenten-Tests sowie der synthetische SchG-Pilot. Die Standardfreigabe von tasks.create für Büro-Mandanten, der Erhalt ausdrücklicher Einschränkungen und die Verweigerung für Fraktionsmandanten sind im PGlite-Test der Rollen- und Request-Grenzen abgedeckt. Ein angemeldeter Browser- und ein Live-Selbsttest-Lauf wurden nicht ausgeführt.
 - Der Vergleich ist ein Text- und Strukturvergleich der veröffentlichten Fassungen. Er ersetzt keine juristische Bewertung und leitet keine Normidentität aus gleichen Nummern oder Überschriften ab.
 - Bei unvollständigen Fassungen bleiben fehlende Normen ausdrücklich unklar; der Vergleich konstruiert keine vollständige historische Fassung aus anderen Ständen.
 - Der Standardweg zum Anlegen ist die Seite /create-task mit Rich-Text, Mehrfachzuweisung, Themen und Verantwortungsmatrix; einen generischen Aufgabendialog gibt es nicht. Auch der Quick-Notes-Dialog für markierten Text ist eine eigene, kontextspezifische Variante. Der Markierungsdialog bleibt deshalb eine eigene Komponente und teilt sich mit dem Standardweg nur die Benachrichtigungsfunktion und die Aufgaben-RLS.

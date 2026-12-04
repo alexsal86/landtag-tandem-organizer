@@ -61,7 +61,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 | Szenario | Titel | deklarierte Tabellen | deklarierte Prüfungen | letzter Lauf |
 |---|---|---:|---:|---|
-| `access-boundaries` | Zugriffsschutz (Bürogrenzen und Entscheiderrolle) | 2 | 13 | — |
+| `access-boundaries` | Zugriffsschutz (Bürogrenzen und Entscheiderrolle) | 2 | 14 | — |
 | `appointment-briefing-lifecycle` | Briefing-Lifecycle (vergeben → Aufgabe → vorlegen → freigeben) | 3 | 23 | — |
 | `case-item-lifecycle` | Vorgangs-Lifecycle (Am Zug → Schritt → Wiedervorlage → Entscheidung → Tageszettel → Abschluss) | 10 | 9 | — |
 | `daily-briefing-lifecycle` | Tages-Briefings (Vortag-Regel) | 1 | 0 | — |
@@ -450,18 +450,19 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 ### `access-boundaries`
 
 1. Fraktionsaktionen sind im Büro und bei unbekannter Regel gesperrt
-2. Fraktionszuordnungen sind typgerecht, zeitlich eindeutig und der Plattformverwaltung vorbehalten
-3. Fachdatenabfragen werden zentral auf das aktive Büro begrenzt
-4. Schreibversuch mit fremder Büro-ID scheitert am Client-Schutz oder an RLS
-5. Unberechtigte Rolle darf nicht entscheiden
-6. Berechtigte Rolle darf ablehnen
-7. Matrix-Zugangstoken ist nur für die eigene user_id lesbar
-8. Gelesene Matrix-Zugangsdaten liegen nur in Büros mit aktiver Mitgliedschaft
-9. Ausscheiden meldet den Matrix-Zugang am Homeserver ab, entfernt erst danach die Zeile und wiederholt fehlgeschlagene Sperrungen
-10. Von allen Geräten abmelden widerruft über das JWT und meldet Erfolg erst nach Bestätigung
-11. Altbestand der Matrix-Tokens wird nicht mehr verwendet und kontrolliert widerrufen
-12. Die Verwaltung zählt den Altbestand zuerst im Trockenlauf, widerruft erst nach Bestätigung und meldet widerrufene, fehlgeschlagene und verbliebene Zeilen
-13. Von allen abmelden widerruft serverseitig und beendet danach sofort die lokale Sitzung
+2. Fraktionsmandanten bleibt die Aufgabenfreigabe verwehrt; im Büro gilt die jeweilige Berechtigungsregel
+3. Fraktionszuordnungen sind typgerecht, zeitlich eindeutig und der Plattformverwaltung vorbehalten
+4. Fachdatenabfragen werden zentral auf das aktive Büro begrenzt
+5. Schreibversuch mit fremder Büro-ID scheitert am Client-Schutz oder an RLS
+6. Unberechtigte Rolle darf nicht entscheiden
+7. Berechtigte Rolle darf ablehnen
+8. Matrix-Zugangstoken ist nur für die eigene user_id lesbar
+9. Gelesene Matrix-Zugangsdaten liegen nur in Büros mit aktiver Mitgliedschaft
+10. Ausscheiden meldet den Matrix-Zugang am Homeserver ab, entfernt erst danach die Zeile und wiederholt fehlgeschlagene Sperrungen
+11. Von allen Geräten abmelden widerruft über das JWT und meldet Erfolg erst nach Bestätigung
+12. Altbestand der Matrix-Tokens wird nicht mehr verwendet und kontrolliert widerrufen
+13. Die Verwaltung zählt den Altbestand zuerst im Trockenlauf, widerruft erst nach Bestätigung und meldet widerrufene, fehlgeschlagene und verbliebene Zeilen
+14. Von allen abmelden widerruft serverseitig und beendet danach sofort die lokale Sitzung
 
 ### `appointment-briefing-lifecycle`
 

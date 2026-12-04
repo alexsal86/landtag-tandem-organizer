@@ -256,7 +256,10 @@ function renderReader(overrides: {
   );
 }
 
-function markText(target: HTMLElement) {
+function markText(
+  target: HTMLElement,
+  pointer: { clientX: number; clientY: number } = { clientX: 240, clientY: 320 },
+) {
   const range = {
     commonAncestorContainer: target,
     startContainer: target,
@@ -275,7 +278,7 @@ function markText(target: HTMLElement) {
     getRangeAt: () => range,
     toString: () => "Erster Absatz mit Schulrecht.",
   } as unknown as Selection);
-  fireEvent.mouseUp(target, { clientX: 240, clientY: 320 });
+  fireEvent.mouseUp(target, pointer);
   return selectionSpy;
 }
 
@@ -337,7 +340,7 @@ it("renders title, fassung, validity, official reference and the complete select
   );
 });
 
-it("zeigt an einer Textmarkierung ein Popup mit Frage und Auftrag neben der Maus", () => {
+it("zeigt an einer Textmarkierung ein Popup mit Frage und Aufgabe neben der Maus", () => {
   renderReader();
   const selectionSpy = markText(
     screen.getByText("Erster Absatz mit Schulrecht."),
@@ -352,7 +355,7 @@ it("zeigt an einer Textmarkierung ein Popup mit Frage und Auftrag neben der Maus
     name: "Frage stellen",
   });
   expect(
-    within(toolbar).getByRole("button", { name: "Auftrag erteilen" }),
+    within(toolbar).getByRole("button", { name: "Aufgabe erstellen" }),
   ).toBeInTheDocument();
 
   fireEvent.click(questionButton);
@@ -375,13 +378,29 @@ it("zeigt an einer Textmarkierung ein Popup mit Frage und Auftrag neben der Maus
   selectionSpy.mockRestore();
 });
 
+it("hält das Markierungsmenü mit beiden Aktionen am rechten Fensterrand im Viewport", () => {
+  renderReader();
+  const selectionSpy = markText(
+    screen.getByText("Erster Absatz mit Schulrecht."),
+    { clientX: 1000, clientY: 320 },
+  );
+
+  const toolbar = screen.getByRole("toolbar", {
+    name: "Aktionen für den markierten Text",
+  });
+  expect(toolbar.getAttribute("style")).toContain(
+    `left: ${window.innerWidth - 280}px`,
+  );
+  selectionSpy.mockRestore();
+});
+
 it("übergibt eine Textmarkierung als vorbereitete Aufgabe", () => {
   renderReader();
   const selectionSpy = markText(
     screen.getByText("Erster Absatz mit Schulrecht."),
   );
 
-  fireEvent.click(screen.getByRole("button", { name: "Auftrag erteilen" }));
+  fireEvent.click(screen.getByRole("button", { name: "Aufgabe erstellen" }));
 
   expect(state.taskProps).toMatchObject({
     text: "Erster Absatz mit Schulrecht.",
@@ -392,6 +411,42 @@ it("übergibt eine Textmarkierung als vorbereitete Aufgabe", () => {
   expect((state.taskProps as { lawUrl: string }).lawUrl).toContain(
     "norm=de-bw%2Ftest%2Fparagraph-1",
   );
+  selectionSpy.mockRestore();
+});
+
+it("zeigt die Aufgabenaktion auch ohne knowledge.write", () => {
+  renderReader({ canWrite: false, canCreateTask: true });
+  const selectionSpy = markText(
+    screen.getByText("Erster Absatz mit Schulrecht."),
+  );
+
+  const toolbar = screen.getByRole("toolbar", {
+    name: "Aktionen für den markierten Text",
+  });
+  expect(
+    within(toolbar).queryByRole("button", { name: "Frage stellen" }),
+  ).not.toBeInTheDocument();
+  expect(
+    within(toolbar).getByRole("button", { name: "Aufgabe erstellen" }),
+  ).toBeInTheDocument();
+  selectionSpy.mockRestore();
+});
+
+it("blendet die Aufgabenaktion ohne tasks.create aus, lässt die Frage aber stehen", () => {
+  renderReader({ canCreateTask: false });
+  const selectionSpy = markText(
+    screen.getByText("Erster Absatz mit Schulrecht."),
+  );
+
+  const toolbar = screen.getByRole("toolbar", {
+    name: "Aktionen für den markierten Text",
+  });
+  expect(
+    within(toolbar).getByRole("button", { name: "Frage stellen" }),
+  ).toBeInTheDocument();
+  expect(
+    within(toolbar).queryByRole("button", { name: "Aufgabe erstellen" }),
+  ).not.toBeInTheDocument();
   selectionSpy.mockRestore();
 });
 

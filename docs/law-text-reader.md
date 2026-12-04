@@ -191,7 +191,7 @@ direkt neben der Maus ein schwebendes Aktionsmenü mit zwei Aktionen:
   Paragraph und Absatz sowie begrenzten Kontext vor und nach der Markierung in
   den vorhandenen Fragedialog. Der markierte Text ist auf 4000 Zeichen, der
   Kontext auf je 220 Zeichen begrenzt.
-- **Auftrag erteilen** (nur mit `tasks.create`) öffnet einen vorbereiteten
+- **Aufgabe erstellen** (nur mit `tasks.create`) öffnet einen vorbereiteten
   Aufgabendialog. Titel und Beschreibung enthalten den markierten Ausschnitt,
   Gesetz und Norm sowie den direkt teilbaren Link; Zuständigkeit und Frist
   sind optional und die Aufgabe wird im aktiven Mandanten angelegt. Eine
@@ -204,7 +204,11 @@ Mehrfachzuweisung, Themen und Verantwortungsmatrix; einen generischen
 Aufgabendialog gibt es nicht. Auch der Quick-Notes-Dialog für markierten Text
 ist eine eigene, kontextspezifische Variante. Reader und Standardweg teilen
 sich deshalb nur die Benachrichtigungsfunktion `notifyTaskShared` und die
-Aufgaben-RLS.
+Aufgaben-RLS. Die Aktion `tasks.create` wird mit
+`20261204002300_law_selection_task_permission.sql` für Büro-Mandanten mit
+allen aktiven Bürorollen freigegeben; eine ausdrücklich eingeschränkte
+Berechtigungsregel bleibt erhalten. Ohne `tasks.create` erscheint die
+Aufgabenaktion nicht, die Wissensfrage bleibt bei `knowledge.write` verfügbar.
 
 Escape, ein Klick außerhalb des Menüs oder Scrollen blendet es aus. Es gibt
 keine zweite Aufgaben- oder Wissensdatenbank: Frage und Aufgabe landen in den

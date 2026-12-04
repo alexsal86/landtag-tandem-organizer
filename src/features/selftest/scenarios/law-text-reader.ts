@@ -16,6 +16,7 @@ import {
 } from "@/features/knowledge/laws/reader";
 import {
   buildLawSelectionExcerpt,
+  lawSelectionActionsAvailable,
   lawSelectionReference,
 } from "@/features/knowledge/laws/selection";
 import {
@@ -113,7 +114,8 @@ export const lawTextReaderScenario: TestScenario = {
     "Der Reader bietet für Akten ohne zentrale Fassung weiterhin den vorhandenen amtlichen Link",
     "Der Reader kennzeichnet die digitale Lesefassung ausdrücklich als nicht rechtsverbindlich gegenüber der amtlichen Verkündung",
     "Eine Textmarkierung wird mit Paragraph und Absatz verknüpft und als Ausschnitt mit begrenztem Kontext vorher und nachher übernommen",
-    "Die Aktionskarte erscheint nach der Markierung inline unter dem Normtext, nicht als schwebendes Popup, und öffnet den vorhandenen Fragedialog",
+    "Die Aktionskarte erscheint nach der Markierung direkt neben der Auswahl und bietet Frage und Aufgabe getrennt nach ihren Berechtigungen an",
+    "Die Aufgabenaktion hängt nur an tasks.create und bleibt damit unabhängig von knowledge.write verfügbar",
     "Ein Stichtag wählt ausschließlich eine veröffentlichte Fassung, deren Gültigkeitsintervall den Tag enthält; sonst bleibt der Reader leer statt eine Ersatzfassung zu zeigen",
     "Bereits verkündete zukünftige Fassungen werden mit Verkündungs- und Geltungsdatum ausgewiesen",
     "Der Vergleich ordnet Normen ausschließlich über die bestätigte provision_id zu und behandelt gleichlautende Nummern ohne Identitätsnachweis als entfernt und neu",
@@ -189,6 +191,18 @@ export const lawTextReaderScenario: TestScenario = {
           legalVerificationLabel("unverified") === "Ungeprüft",
           lawSelectionReference("§ 7", "(2)") === "§ 7 Abs. 2",
           lawSelectionReference("§ 7", "Abs. 2") === "§ 7 Abs. 2",
+          lawSelectionActionsAvailable({
+            canWrite: true,
+            canCreateTask: false,
+          }),
+          lawSelectionActionsAvailable({
+            canWrite: false,
+            canCreateTask: true,
+          }),
+          !lawSelectionActionsAvailable({
+            canWrite: false,
+            canCreateTask: false,
+          }),
           buildLawSelectionExcerpt({
             text: "Die Schule fördert",
             before: "vorheriger Text",
