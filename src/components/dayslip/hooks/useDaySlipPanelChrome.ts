@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useDaySlipLayout } from "../DaySlipLayout";
 
 export type DaySlipPanelView = "default" | "settings" | "archive" | "search";
@@ -23,6 +23,12 @@ export function useDaySlipPanelChrome() {
   const [view, setView] = useState<DaySlipPanelView>("default");
   const [contentTransitioning, setContentTransitioning] = useState(false);
   const [closing, setClosing] = useState(false);
+  const [openRequest, setOpenRequest] = useState(0);
+  // Fokus geht beim ausdrücklichen Öffnen in die erste Zeile und beim Schließen
+  // zurück an den Auslöser; ein wiederhergestellter Zettel bleibt ohne Fokus.
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const openRef = useRef(open);
 
   useEffect(() => {
     try {
@@ -36,6 +42,20 @@ export function useDaySlipPanelChrome() {
     setDockVisible?.(open);
     return () => setDockVisible?.(false);
   }, [open, setDockVisible]);
+
+  useEffect(() => {
+    openRef.current = open;
+  }, [open]);
+
+  const wasOpenRef = useRef(open);
+  useEffect(() => {
+    if (wasOpenRef.current && !open) {
+      wasOpenRef.current = open;
+      const frame = requestAnimationFrame(() => triggerRef.current?.focus());
+      return () => cancelAnimationFrame(frame);
+    }
+    wasOpenRef.current = open;
+  }, [open]);
 
   // On small screens the panel covers the page, so the page behind it must not scroll.
   useEffect(() => {
@@ -53,16 +73,22 @@ export function useDaySlipPanelChrome() {
     };
   }, [open]);
 
+  const openPanel = useCallback(() => {
+    setOpenRequest(request => request + 1);
+    setOpen(true);
+  }, []);
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.altKey && event.key.toLowerCase() === "j") {
         event.preventDefault();
-        setOpen(previous => !previous);
+        if (openRef.current) setOpen(false);
+        else openPanel();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [openPanel]);
 
   const switchView = useCallback((next: DaySlipPanelView) => {
     setContentTransitioning(true);
@@ -88,6 +114,11 @@ export function useDaySlipPanelChrome() {
     docked,
     open,
     setOpen,
+    /** Stößt ein ausdrückliches Öffnen an, das die erste Zeile fokussiert. */
+    openRequest,
+    openPanel,
+    triggerRef,
+    panelRef,
     view,
     showSettings: view === "settings",
     showArchive: view === "archive",

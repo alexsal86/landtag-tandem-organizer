@@ -1,6 +1,6 @@
 import { DaySlipSourcePreview, type DaySlipPreviewTarget } from "./DaySlipSourcePreview";
 import { DaySlipAppointments } from "./DaySlipAppointments";
-import { useCallback, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { endOfDay, startOfDay } from "date-fns";
 import { useQueryClient } from "@tanstack/react-query";
@@ -70,7 +70,10 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
   const storeOptions = useMemo(() => ({ calendarAppointmentTypes }), [calendarAppointmentTypes]);
   const ds = useDaySlipStore(userId, tenantId, storeOptions);
   const chrome = useDaySlipPanelChrome();
-  const { open, setOpen, docked, layout, showSettings, showArchive, showSearch, switchView, contentTransitioning, closing, closePanel } = chrome;
+  const { open, setOpen, docked, layout, showSettings, showArchive, showSearch, switchView, contentTransitioning, closing, closePanel, openRequest, openPanel, triggerRef, panelRef } = chrome;
+  // Das schwebende Panel deckt den Inhalt ab und verhält sich wie ein Dialog;
+  // das angedockte Panel bleibt ein Bereich neben dem Inhalt.
+  const asDialog = !docked && !layout?.desktop;
 
   // Ein Ausschuss-Termin im Kalender wählt die Ausschuss-Vorlage statt der Wochentag-Vorlage.
   // Es zählen nur Termintyp und Kategorie-Bezeichnung, nicht der freie Titel. Ist die
@@ -177,6 +180,44 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
     if (ds.isProcessing) return;
     closePanel(ds.flush, () => ds.setResolveMode(false));
   }, [closePanel, ds]);
+
+  // Escape schließt den Zettel selbst. Ein offener Dialog, ein Menü oder ein
+  // Popover schließt zuerst sich selbst und lässt den Zettel offen.
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const panel = panelRef.current;
+      const overlay = Array.from(document.querySelectorAll('[role="dialog"], [role="menu"], [data-radix-popper-content-wrapper]'))
+        .some(node => !panel?.contains(node));
+      if (!overlay) animateClosePanel();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open, panelRef, animateClosePanel]);
+
+  // Beim ausdrücklichen Öffnen steht der Cursor in der ersten Zeile; ein beim
+  // Laden wiederhergestellter Zettel stiehlt keinen Fokus.
+  const focusedOpenRequestRef = useRef(0);
+  useEffect(() => {
+    if (!open || openRequest === 0 || focusedOpenRequestRef.current === openRequest) return;
+    if (!ds.ready || !dayView.isToday || showSettings || showArchive || showSearch || ds.resolveMode) return;
+    focusedOpenRequestRef.current = openRequest;
+    const frame = requestAnimationFrame(() => {
+      const editor = ds.editorRef.current;
+      if (!editor?.isEditable()) return;
+      // Lexical setzt beim Focus nur die Auswahl; das DOM-Fokusziel wird
+      // deshalb ausdrücklich gesetzt und die Auswahl im selben Update platziert.
+      editor.getRootElement()?.focus({ preventScroll: true });
+      editor.update(() => {
+        const first = $getRoot().getFirstChild();
+        if (first) first.selectStart();
+        else $getRoot().selectStart();
+      }, { discrete: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open, openRequest, ds.ready, ds.editorRef, ds.resolveMode, dayView.isToday, showSettings, showArchive, showSearch]);
 
   const dragDrop = useDaySlipDragDrop({
     canDrop: canDropToDaySlip,
@@ -398,6 +439,9 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
       {open && (
         <DaySlipSurface>
         <aside
+          ref={panelRef}
+          role={asDialog ? "dialog" : undefined}
+          aria-modal={asDialog ? true : undefined}
           aria-label="Tageszettel"
           className={cn(
             "flex flex-col border border-border/60 bg-background/95 backdrop-blur transition-[opacity,transform] duration-300 ease-out",
@@ -435,6 +479,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
             pastOpenDays={pastOpenDays}
             saveStatus={ds.saveStatus}
             saveError={ds.saveError}
+            serverSynced={ds.serverSynced}
             deadlineError={ds.deadlineError}
             sync={sync}
             appointments={ds.ready && dayView.isToday && !showSettings && !showArchive && !showSearch
@@ -457,7 +502,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
             onClose={() => setSourcePreview(null)}
           />}
           {!ds.ready ? <div className="flex-1 p-4 text-sm text-muted-foreground">{ds.saveStatus === "error" ? "Deine lokalen Einträge bleiben erhalten. Bitte versuche das Laden erneut." : "Deine Einträge werden geladen …"}</div> : showSettings ? (
-            <DaySlipSettingsView todayKey={ds.todayKey} form={settings} dayTemplateInjected={!!ds.todayData.dayTemplateInjected} transitioning={contentTransitioning} />
+            <DaySlipSettingsView todayKey={ds.todayKey} form={settings} dayTemplateInjected={!!ds.todayData.dayTemplateInjected} transitioning={contentTransitioning} disabled={!ds.serverSynced} onRetry={() => void ds.retrySave()} />
           ) : showArchive ? (
             <DaySlipArchiveView archive={archive} transitioning={contentTransitioning} />
           ) : showSearch ? (
@@ -625,7 +670,8 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
         isDragging={dragDrop.isDragging}
         isOverButton={dragDrop.isOverButton}
         showCompletePulse={dayClose.showCompletePulse}
-        onToggle={() => setOpen(previous => !previous)}
+        buttonRef={triggerRef}
+        onToggle={open ? animateClosePanel : openPanel}
         onDragOver={dragDrop.handleButtonDragOver}
         onDragLeave={dragDrop.handleButtonDragLeave}
         onDrop={dragDrop.handleButtonDrop}

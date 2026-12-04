@@ -15,6 +15,8 @@ type DaySlipPanelHeaderProps = {
   dayView: DaySlipDayView;
   pastOpenDays: OpenPastDay[];
   saveStatus: SaveStatus;
+  /** Ob der Serverstand in dieser Sitzung erfolgreich geladen wurde. */
+  serverSynced: boolean;
   saveError: string | null;
   deadlineError: string | null;
   sync: DaySlipSyncSummary;
@@ -35,6 +37,7 @@ export function DaySlipPanelHeader({
   dayView,
   pastOpenDays,
   saveStatus,
+  serverSynced,
   saveError,
   deadlineError,
   sync,
@@ -55,8 +58,8 @@ export function DaySlipPanelHeader({
   const dockLabel = docked ? "Schwebend anzeigen" : "Rechts andocken";
   const dockHint = layout && !layout.canDock ? `Andocken erst ab ${layout.minDockWidth} px Fensterbreite` : undefined;
   const syncStatus = saveStatus === "loading" ? "Tageszettel wird geladen …"
-    : saveStatus === "error" ? "Speichern fehlgeschlagen"
-    : saveError ? "Serverabgleich ausstehend"
+    : saveError && !serverSynced ? "Serverabgleich ausstehend"
+    : saveError || saveStatus === "error" ? "Speichern fehlgeschlagen"
     : saveStatus === "saving" ? "Speichert …"
     : "Gespeichert";
   const statusLabel = dayView.isToday ? syncStatus : dayView.completedAt ? "Abgeschlossen" : "Nicht abgeschlossen";

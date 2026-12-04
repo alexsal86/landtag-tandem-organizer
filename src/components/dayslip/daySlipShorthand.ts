@@ -137,7 +137,8 @@ function parseDirective(
     const weekday = WEEKDAYS[value.toLocaleLowerCase("de-DE")];
     if (weekday !== undefined) return { moveToDay: nextWeekdayKey(options.todayKey, weekday) };
     const day = parseDueDate(value, options.todayKey);
-    if (day) return { moveToDay: day };
+    // Auf den eigenen Tag schieben wäre ein stiller No-Op: Die Zeile bleibt hier.
+    if (day && day > options.todayKey) return { moveToDay: day };
     const person = matchAssignee(value, options.users ?? []);
     return person ? { person } : null;
   }

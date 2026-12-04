@@ -1,4 +1,4 @@
-import type { DragEvent } from "react";
+import type { DragEvent, RefObject } from "react";
 import { Check, ClipboardPen, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -10,6 +10,8 @@ type DaySlipPanelTriggerProps = {
   isDragging: boolean;
   isOverButton: boolean;
   showCompletePulse: boolean;
+  /** Auslöser; bekommt nach dem Schließen des Panels den Fokus zurück. */
+  buttonRef?: RefObject<HTMLButtonElement | null>;
   onToggle: () => void;
   onDragOver: (event: DragEvent<HTMLButtonElement>) => void;
   onDragLeave: (event: DragEvent<HTMLButtonElement>) => void;
@@ -25,6 +27,7 @@ export function DaySlipPanelTrigger({
   isDragging,
   isOverButton,
   showCompletePulse,
+  buttonRef,
   onToggle,
   onDragOver,
   onDragLeave,
@@ -33,7 +36,7 @@ export function DaySlipPanelTrigger({
   if (docked && open) return null;
   const accepting = isDragging && canDrop;
   return (
-    <button type="button" tabIndex={open ? -1 : undefined} aria-hidden={open || undefined} className={cn(
+    <button ref={buttonRef} type="button" tabIndex={open ? -1 : undefined} aria-hidden={open || undefined} className={cn(
       open && "dayslip-trigger-hidden pointer-events-none",
       "fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full border shadow-lg backdrop-blur transition-[transform,opacity,background-color,box-shadow] duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
       accepting

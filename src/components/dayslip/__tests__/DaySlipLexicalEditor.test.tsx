@@ -1,7 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { act, render, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { $getRoot, $getSelection, $isRangeSelection, ParagraphNode, KEY_ARROW_DOWN_COMMAND, KEY_ARROW_UP_COMMAND, KEY_ENTER_COMMAND, KEY_TAB_COMMAND, type LexicalEditor, type TextNode } from "lexical";
+import { $getRoot, $getSelection, $isRangeSelection, createEditor, ParagraphNode, KEY_ARROW_DOWN_COMMAND, KEY_ARROW_UP_COMMAND, KEY_ENTER_COMMAND, KEY_TAB_COMMAND, type LexicalEditor, type TextNode } from "lexical";
 import { HorizontalRuleNode } from "@lexical/react/LexicalHorizontalRuleNode";
 import { LabeledHorizontalRuleNode } from "@/components/lexical/LabeledHorizontalRuleNode";
 import { $generateHtmlFromNodes } from "@lexical/html";
@@ -129,6 +129,18 @@ describe("Tageszettel editor", () => {
     });
     expect(order()).toEqual(["pm", "s2", "s1", "s1a"]);
     expect(view.container.querySelector('p[data-line-id="s1a"]')).toHaveAttribute("data-indent", "1");
+  });
+
+  it("exports a labeled separator as text and never creates markup from its label", () => {
+    const label = '<img src=x onerror="globalThis.__daySlipXss = true">';
+    const editor = createEditor({ namespace: "labeled-rule-test", nodes: [LabeledHorizontalRuleNode], onError: error => { throw error; } });
+    let element!: HTMLElement;
+    editor.update(() => {
+      element = new LabeledHorizontalRuleNode(label).exportDOM().element as HTMLElement;
+    }, { discrete: true });
+    expect(element.querySelector("img")).toBeNull();
+    expect(element.querySelector("span")).toHaveTextContent(label);
+    expect(element.getAttribute("data-label")).toBe(label);
   });
 
   it("behält Trennlinien samt ihrer Position beim Verschieben mit Alt+↑/↓", async () => {

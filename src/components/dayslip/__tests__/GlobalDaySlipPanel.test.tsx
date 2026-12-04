@@ -369,6 +369,10 @@ describe("Tageszettel panel", () => {
     db.failures.clear();
     fireEvent.click(screen.getByRole("button", { name: "Erneut versuchen" }));
     await waitFor(() => expect(screen.queryByText("Network unavailable")).not.toBeInTheDocument());
+
+    // Nach erfolgreichem Abgleich ist die Einstellungsoberfläche wieder bedienbar.
+    selectPanelOption("Einstellungen");
+    expect(await screen.findByLabelText("Neuer wiederkehrender Punkt")).toBeEnabled();
   });
   it("lädt ältere Archivtage erst auf Anforderung nach", async () => {
     const older = shiftDayKey(today, -70);
@@ -450,5 +454,41 @@ describe("Tageszettel panel", () => {
     fireEvent.click(screen.getByLabelText("Geprüft – ohne Übernahme abschließen"));
     fireEvent.click(screen.getByRole("button", { name: /Tag abschließen/ }));
     await waitFor(() => expect(db.tables.get("day_slips")!.find(row => row.day_key === today)!.data.completedAt).toEqual(expect.any(String)));
+  });
+
+  it("fokussiert beim ausdrücklichen Öffnen die erste Zeile und gibt den Fokus an den Auslöser zurück", async () => {
+    localStorage.setItem("day-slip-panel-open", "false");
+    // Ein leerer Tag: Der leere Editor ist sichtbar, nicht die gruppierte Liste.
+    render(view());
+    const trigger = await screen.findByRole("button", { name: "Tageszettel öffnen (Strg+Alt+J)" });
+
+    fireEvent.click(trigger);
+    const editor = await screen.findByRole("textbox");
+    await waitFor(() => expect(editor).toHaveFocus());
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("textbox")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Tageszettel öffnen (Strg+Alt+J)" })).toHaveFocus());
+  });
+
+  it("behandelt das schwebende Panel als Dialog und schließt es mit Escape", async () => {
+    render(view());
+    const panel = await screen.findByRole("dialog", { name: "Tageszettel" });
+    expect(panel).toHaveAttribute("aria-modal", "true");
+    await waitFor(() => expect(screen.getByRole("textbox")).toBeInTheDocument());
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Tageszettel" })).not.toBeInTheDocument());
+  });
+
+  it("lässt den Zettel offen, wenn Escape nur die Befehlshilfe schließt", async () => {
+    render(view());
+    await waitFor(() => expect(screen.getByRole("textbox")).toBeInTheDocument());
+    selectPanelOption("Befehle");
+    const help = screen.getByRole("dialog", { name: "Befehle im Tageszettel" });
+
+    fireEvent.keyDown(help, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Befehle im Tageszettel" })).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox")).toBeInTheDocument();
   });
 });

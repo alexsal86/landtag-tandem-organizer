@@ -70,7 +70,16 @@ export class LabeledHorizontalRuleNode extends DecoratorNode<JSX.Element> {
     const element = document.createElement("div");
     element.className = "labeled-hr";
     element.setAttribute("data-label", this.__label);
-    element.innerHTML = `<hr style="flex:1;border-top:1px solid currentColor;opacity:0.3"/><span style="font-size:0.75rem;opacity:0.6;white-space:nowrap">${this.__label}</span><hr style="flex:1;border-top:1px solid currentColor;opacity:0.3"/>`;
+    // Das Label kommt aus Nutzereingaben, Vorlagen und gespeichertem JSON. Es wird
+    // als Text eingesetzt, nie als HTML: Ein Label wie `<img onerror=…>` bleibt Text.
+    const left = document.createElement("hr");
+    left.style.cssText = "flex:1;border-top:1px solid currentColor;opacity:0.3";
+    const label = document.createElement("span");
+    label.style.cssText = "font-size:0.75rem;opacity:0.6;white-space:nowrap";
+    label.textContent = this.__label;
+    const right = document.createElement("hr");
+    right.style.cssText = left.style.cssText;
+    element.append(left, label, right);
     return { element };
   }
 

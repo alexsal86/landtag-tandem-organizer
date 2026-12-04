@@ -101,6 +101,11 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
   // Ob das Arbeitsfenster in dieser Sitzung erfolgreich geladen wurde. Nur dann ist
   // das Fehlen einer Revision ein belastbarer Hinweis auf eine wirklich neue Zeile.
   const windowKnown = useRef(false);
+  // Ob der Serverstand in dieser Sitzung erfolgreich geladen wurde. Der lokale
+  // Cache kann auch ohne Server bereit sein; dann muss „Erneut versuchen“ laden,
+  // nicht den unvollständigen lokalen Stand speichern.
+  const serverLoaded = useRef(false);
+  const [serverSynced, setServerSynced] = useState(false);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("loading");
   const [saveError, setSaveError] = useState<string | null>(null);
   const active = useRef(true);
@@ -336,6 +341,16 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
           persistOffline();
           const preferenceVersion = settingsVersion.current;
           if (preferenceVersion) {
+            // Ohne bekannten Serverstand würden Einstellungen auf gut Glück das
+            // vollständige Objekt überschreiben. Bis zum erfolgreichen Abgleich
+            // bleibt die Einstellungsoberfläche gesperrt und der Stand wartet.
+            if (!serverLoaded.current) {
+              if (active.current) {
+                setSaveError("Einstellungen warten auf den Serverabgleich. Bitte zuerst erneut verbinden.");
+                setSaveStatus("error");
+              }
+              return false;
+            }
             const { error } = await supabase.from("user_preferences").upsert({ user_id: userId, tenant_id: tenantId, key: "dayslip_settings_v3", value: settingsRef.current as unknown as NonNullable<Json>, updated_at: new Date().toISOString() }, { onConflict: "user_id,tenant_id,key" }).abortSignal(abortSignal);
             if (error) throw error;
             if (settingsVersion.current === preferenceVersion) settingsVersion.current = 0;
@@ -421,6 +436,9 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
   }, [cache, schedule, reportError]);
 
   const setSettings = useCallback((action: SetStateAction<DaySlipSettings>) => {
+    // Einstellungen sind nur mit bekanntem Serverstand bearbeitbar; die
+    // Oberfläche ist bis zum erfolgreichen Abgleich gesperrt.
+    if (!serverLoaded.current) return;
     const prev = settingsRef.current;
     const next = typeof action === "function" ? action(prev) : action;
     if (next === prev) return;
@@ -513,18 +531,23 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
           };
           settingsRef.current = next; renderSettings(next);
         }
+        serverLoaded.current = true;
+        if (active.current) setServerSynced(true);
         readyRef.current = true;
         setReady(true);
         cache();
         setSaveStatus(dirty.current.size || settingsVersion.current ? "saving" : "saved");
       } catch (error) {
         // Offline-Start: Der Serverabgleich fehlt, aber der Zettel ist lokal da und
-        // bearbeitbar. Ein späterer Verbindungsaufbau holt den Abgleich nach.
+        // bearbeitbar. Der Fehler bleibt sichtbar; „Erneut versuchen“ lädt zuerst
+        // den Serverstand nach und speichert nicht den unvollständigen lokalen Stand.
+        serverLoaded.current = false;
+        if (active.current) setServerSynced(false);
         reportError(error);
         if (!readyRef.current) {
           readyRef.current = true;
           setReady(true);
-          if (active.current) setSaveStatus(dirty.current.size ? "saving" : "saved");
+          if (active.current) setSaveStatus("error");
         }
       }
       finally { if (token === loadToken.current) loading.current = null; }
@@ -558,6 +581,8 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
       setLinkStatesAt(null);
       publishPending();
       windowKnown.current = false;
+      serverLoaded.current = false;
+      setServerSynced(false);
       readyRef.current = false;
       setReady(false);
       setMergeVersion(0);
@@ -579,16 +604,23 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
 
   useEffect(() => {
     if (saveStatus !== "error" || !ready || retryCount.current >= 3) return;
-    const retry = setTimeout(() => { retryCount.current++; void flush(); }, 2000 * 2 ** retryCount.current);
+    const retry = setTimeout(() => {
+      retryCount.current++;
+      if (!serverLoaded.current) void load(); else void flush();
+    }, 2000 * 2 ** retryCount.current);
     return () => clearTimeout(retry);
-  }, [saveStatus, ready, flush]);
+  }, [saveStatus, ready, flush, load]);
 
   useEffect(() => {
-    const retry = () => { retryCount.current = 0; if (readyRef.current) void flush(); else void load(); };
+    const retry = () => {
+      retryCount.current = 0;
+      if (!serverLoaded.current || !readyRef.current) void load();
+      else void flush();
+    };
     const leave = () => { try { cache(); } catch { /* Reported on the preceding write. */ } void flush(); };
     const visibility = () => { if (document.visibilityState === "hidden") leave(); };
     // Rückkehr ins Fenster ist der häufigste Moment, in dem das Netz wieder da ist.
-    const focus = () => { if (readyRef.current) void flush(); };
+    const focus = () => { if (!serverLoaded.current) void load(); else if (readyRef.current) void flush(); };
     window.addEventListener("online", retry);
     window.addEventListener("focus", focus);
     window.addEventListener("pagehide", leave);
@@ -598,7 +630,12 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
 
   const retrySave = useCallback(async () => {
     retryCount.current = 0;
-    if (!readyRef.current) await load();
+    if (!serverLoaded.current) {
+      await load();
+      // Ein erneuter Ladefehler ist kein Speicherversuch: sonst würde der leere
+      // lokale Stand als Erfolg gemeldet und der Serverstand bliebe unbekannt.
+      if (!serverLoaded.current) return false;
+    }
     return flush(undefined, { force: true });
   }, [load, flush]);
 
@@ -685,7 +722,7 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
     flush: signal => flush(signal),
   }), [userId, tenantId, flush]);
   return {
-    store, storeRef, setStore, settings, setSettings, ready, saveStatus, saveError,
+    store, storeRef, setStore, settings, setSettings, ready, serverSynced, saveStatus, saveError,
     flush, retrySave, mergeVersion, archiveLoading, archiveHasMore, loadArchivePage, loadArchiveDay,
     online, pending, linkStatesAt, saveLinkStates, lastMerge, clearMergeNotice,
   };

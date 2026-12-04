@@ -24,6 +24,12 @@ describe("Kürzel-Vorschau vor dem Abschluss", () => {
     });
   });
 
+  it("zeigt keine Verschiebung auf den heutigen oder einen vergangenen Tag an", () => {
+    expect(shortcutPreview("Bericht @heute", { todayKey })).toBeUndefined();
+    expect(shortcutPreview("Bericht @3.12.", { todayKey })).toBeUndefined();
+    expect(shortcutPreview("Bericht @25.11.2026", { todayKey })).toBeUndefined();
+  });
+
   it("zeigt keine Vorschau für Aufgabe, Delegation oder reine Telefonnummern", () => {
     expect(shortcutPreview("+ Rückruf", { todayKey })).toBeUndefined();
     expect(shortcutPreview("Rückruf @Joschka", { todayKey, users: [{ id: "u1", name: "Joschka" }] })).toBeUndefined();

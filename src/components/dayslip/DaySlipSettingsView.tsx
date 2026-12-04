@@ -13,13 +13,25 @@ type DaySlipSettingsViewProps = {
   dayTemplateInjected: boolean;
   transitioning: boolean;
   todayKey: string;
+  /** Sperrt Schreibzugriffe, solange der Serverstand unbekannt ist. */
+  disabled?: boolean;
+  /** Lädt den Serverstand nach; ohne ihn wäre die Sperre eine Sackgasse. */
+  onRetry?: () => void;
 };
 
 /** Einstellungen: wiederkehrende Punkte, Wochenroutine und Tagesvorlagen. */
-export function DaySlipSettingsView({ form, dayTemplateInjected, transitioning, todayKey }: DaySlipSettingsViewProps) {
+export function DaySlipSettingsView({ form, dayTemplateInjected, transitioning, todayKey, disabled = false, onRetry }: DaySlipSettingsViewProps) {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const today = weekdayKey(new Date(`${todayKey}T12:00:00`));
   return (
+    <>
+      {disabled && (
+        <div role="status" className="mx-4 mt-4 rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-xs text-amber-800 dark:text-amber-300">
+          <p>Einstellungen sind gesperrt, bis der Serverabgleich wieder steht. Deine Tageszettel bleiben lokal bearbeitbar.</p>
+          {onRetry && <button type="button" className="mt-1 underline" onClick={onRetry}>Erneut versuchen</button>}
+        </div>
+      )}
+    <fieldset disabled={disabled} className="contents">
     <div className={`flex-1 space-y-4 overflow-y-auto p-4 transition-all duration-300 ease-out ${transitioning ? "opacity-0 translate-y-1" : "opacity-100 translate-y-0"}`}>
       <div><p className="text-sm font-medium">Einstellungen</p><p className="text-xs text-muted-foreground">Wiederkehrende Punkte verwalten</p></div>
       {form.hasLegacy && !form.legacyImported && <button className="rounded border px-3 py-2 text-xs" onClick={() => form.setShowLegacy(true)}>Kontoungebundene Altkopie prüfen</button>}
@@ -124,5 +136,7 @@ export function DaySlipSettingsView({ form, dayTemplateInjected, transitioning, 
         </div>
       </div>
     </div>
+    </fieldset>
+    </>
   );
 }

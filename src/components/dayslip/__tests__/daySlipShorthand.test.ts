@@ -36,6 +36,13 @@ describe("Tageszettel-Kürzel", () => {
     expect(nextWeekdayKey(today, 4)).toBe("2026-12-03");
   });
 
+  it("verschiebt eine Zeile nicht still auf den eigenen Tag", () => {
+    expect(parseDaySlipLine("Bericht @heute", { todayKey: today })).toEqual({ text: "Bericht @heute", person: undefined, dueDate: undefined });
+    expect(parseDaySlipLine("Bericht @26.11.", { todayKey: today })).toEqual({ text: "Bericht @26.11.", person: undefined, dueDate: undefined });
+    // Ein ausdrücklich vergangenes Datum wird ebenfalls nicht verschoben; die Zeile bleibt Text.
+    expect(parseDaySlipLine("Bericht @25.11.2026", { todayKey: today }).text).toBe("Bericht @25.11.2026");
+  });
+
   it("hängt eine Zeile mit Uhrzeit an einen Termin", () => {
     expect(parseDaySlipLine("Vorbereitung Ausschuss 14:30", { todayKey: today })).toMatchObject({
       text: "Vorbereitung Ausschuss", appointmentTime: "14:30",
