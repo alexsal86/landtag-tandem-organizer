@@ -36,9 +36,18 @@ export function LawFactionNote({
   provisionId: string;
 }) {
   const noteQuery = useLawFactionNote(lawId, provisionId);
+  return <ScopedFactionNote key={noteQuery.scopeKey} lawId={lawId} provisionId={provisionId} noteQuery={noteQuery} />;
+}
+
+function ScopedFactionNote({ lawId, provisionId, noteQuery }: {
+  lawId: string;
+  provisionId: string;
+  noteQuery: ReturnType<typeof useLawFactionNote>;
+}) {
   const { save, remove } = useLawFactionNoteMutations();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
+  const [draftRevision, setDraftRevision] = useState<number | null>(null);
   const [error, setError] = useState("");
 
   const note: LawFactionNoteRecord | null = noteQuery.data?.note ?? null;
@@ -47,6 +56,7 @@ export function LawFactionNote({
 
   const startEdit = () => {
     setDraft(note?.body ?? "");
+    setDraftRevision(note?.revision ?? null);
     setEditing(true);
     setError("");
   };
@@ -70,7 +80,7 @@ export function LawFactionNote({
         lawId,
         provisionId,
         body,
-        expectedRevision: note?.revision ?? null,
+        expectedRevision: editing ? draftRevision : null,
       });
       cancelEdit();
     } catch (cause) {

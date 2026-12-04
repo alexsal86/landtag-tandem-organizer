@@ -680,10 +680,14 @@ export function useLawFactionNote(
   provisionId: string | null | undefined,
 ) {
   const { userId, tenantId } = useKnowledgeScope();
-  return useQuery({
-    queryKey: lawFactionNoteKey(userId, tenantId, lawId, provisionId),
+  const key = lawFactionNoteKey(userId, tenantId, lawId, provisionId);
+  const query = useQuery({
+    queryKey: key,
     enabled: Boolean(userId && tenantId && lawId && provisionId),
-    staleTime: 30_000,
+    gcTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: "always",
+    refetchInterval: 15_000,
     queryFn: async ({ signal }) => {
       const { data, error } = await supabase
         .rpc("law_fraktion_note_get", {
@@ -702,6 +706,11 @@ export function useLawFactionNote(
       } satisfies LawFactionNotePage;
     },
   });
+  return {
+    ...query,
+    scopeKey: JSON.stringify(key),
+    data: query.isFetchedAfterMount && query.isSuccess && userId && tenantId ? query.data : undefined,
+  };
 }
 
 /** Pflegt den offiziellen Fraktions-Fachvermerk; die Fraktion bleibt serverseitig. */

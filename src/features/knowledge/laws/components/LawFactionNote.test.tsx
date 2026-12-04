@@ -4,6 +4,7 @@ import type { LawFactionNotePage } from "../types";
 
 const state = vi.hoisted(() => ({
   page: null as LawFactionNotePage | null,
+  scopeKey: "user-1/office-a",
   isPending: false,
   isError: false,
   refetch: vi.fn(),
@@ -16,6 +17,7 @@ const state = vi.hoisted(() => ({
 vi.mock("../hooks", () => ({
   useLawFactionNote: () => ({
     data: state.page,
+    scopeKey: state.scopeKey,
     isPending: state.isPending,
     isError: state.isError,
     isFetching: false,
@@ -38,7 +40,6 @@ const note = {
     "Achtung: § 8 Abs. 2 wird im kommenden Haushaltsbegleitgesetz geändert; " +
     "Streitpunkt: Kita-Finanzierung; Fraktionslinie: Ablehnung der Deckelung.",
   revision: 3,
-  created_by: "adviser-1",
   created_at: "2026-12-01T09:00:00Z",
   updated_at: "2026-12-02T10:30:00Z",
   author_name: "Beraterin Beispiel",
@@ -54,6 +55,7 @@ const page = (overrides: Partial<LawFactionNotePage> = {}): LawFactionNotePage =
 
 beforeEach(() => {
   state.page = null;
+  state.scopeKey = "user-1/office-a";
   state.isPending = false;
   state.isError = false;
   state.refetch.mockReset();
@@ -151,4 +153,26 @@ it("speichert eine Änderung mit der geladenen Revision und entfernt den Vermerk
       provisionId: "prov-1",
     }),
   );
+});
+
+it("verwirft den Entwurf beim Wechsel in ein anderes Büro", () => {
+  state.page = page({ note, can_write: true });
+  const view = render(<LawFactionNote lawId="act-1" provisionId="prov-1" />);
+  fireEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Entwurf aus Büro A" } });
+
+  state.scopeKey = "user-1/office-b";
+  view.rerender(<LawFactionNote lawId="act-1" provisionId="prov-1" />);
+  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+});
+
+it("behält beim Speichern die beim Öffnen bestätigte Revision", () => {
+  state.page = page({ note, can_write: true });
+  state.save.mockResolvedValue({});
+  const view = render(<LawFactionNote lawId="act-1" provisionId="prov-1" />);
+  fireEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
+  state.page = page({ note: { ...note, revision: 4 }, can_write: true });
+  view.rerender(<LawFactionNote lawId="act-1" provisionId="prov-1" />);
+  fireEvent.click(screen.getByRole("button", { name: "Vermerk speichern" }));
+  expect(state.save).toHaveBeenCalledWith(expect.objectContaining({ expectedRevision: 3 }));
 });

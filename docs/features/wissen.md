@@ -1495,6 +1495,7 @@ Offizieller Fraktions-Fachvermerk direkt unter dem Normtext, getrennt von den ma
 **Nachweise im Quellcode**
 
 - supabase/migrations/20261204000600_law_fraktion_notes.sql
+- supabase/migrations/20261204001400_scope_law_fraktion_notes.sql
 - src/features/knowledge/laws/components/LawFactionNote.tsx
 - src/features/knowledge/laws/components/LawTextReader.tsx
 - src/features/knowledge/laws/hooks.ts

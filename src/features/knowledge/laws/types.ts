@@ -157,7 +157,6 @@ export interface LawFactionNote {
   provision_id: string;
   body: string;
   revision: number;
-  created_by: string;
   created_at: string;
   updated_at: string;
   author_name: string;

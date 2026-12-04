@@ -616,6 +616,51 @@ try {
   assert.equal(await action(advising, officeA, 'tenant.invite_user'), false);
 
   await db.exec('reset role');
+  await db.exec(await sql('20261204001400_scope_law_fraktion_notes.sql'));
+  await query('update public.tenants set is_active=true where id=$1', [faction]);
+  await query(membership, [outsider, officeA, 'mitarbeiter']);
+  await query('insert into public.tasks (id,tenant_id,title) values ($1,$2,$3)', [uuid(84), faction, 'Fraktionsintern']);
+  await as(advising);
+  await request(officeB);
+  await saveFactionNote(officeB, 'Vermerk im bestätigten Anfragekontext');
+  await reject(factionPage(officeA), '42501');
+  await reject(factionPage(faction), '42501');
+  await reject(saveFactionNote(officeA, 'Falscher Anfragekontext'), '42501');
+  await request(faction);
+  assert.equal((await factionPage(faction)).note.author_name, 'Name in B');
+  assert.equal(Object.hasOwn((await factionPage(faction)).note, 'created_by'), false);
+  await as(outsider);
+  await request(officeA);
+  assert.equal((await factionPage(officeA)).note.body, 'Vermerk im bestätigten Anfragekontext');
+  await reject(query('select * from public.law_fraktion_notes'), '42501');
+  assert.equal(await scalar('select public.get_current_tenant_role($1)', [faction]), null);
+  assert.equal(await action(outsider, faction, 'fraktion.workspace.read'), false);
+  assert.deepEqual(await query('select title from public.tasks where tenant_id=$1', [faction]), []);
+  await request(faction);
+  assert.deepEqual(await query('select title from public.tasks where tenant_id=$1', [faction]), []);
+  await as(platform);
+  await request(officeA);
+  await reject(factionPage(officeA), '42501');
+  await db.exec('reset role');
+  await query('update public.fraktion_buero_links set valid_until=statement_timestamp() where buero_tenant_id=$1', [officeA]);
+  await as(outsider);
+  await request(officeA);
+  assert.equal((await factionPage(officeA)).note, null);
+  await db.exec('reset role');
+  await db.exec(`
+    alter table public.app_settings enable row level security;
+    ${originalPolicy("Superadmin can manage global settings")}
+  `);
+  await db.exec(await sql('20261204001500_scope_platform_app_settings.sql'));
+  await query("insert into public.app_settings values ($1,'app_name','Name'),($1,'private_office_setting','Intern'),(null,'platform_setting','Plattform')", [officeA]);
+  await as(platform);
+  assert.deepEqual(await query('select setting_key from public.app_settings order by setting_key'), [
+    { setting_key: 'app_name' }, { setting_key: 'platform_setting' },
+  ]);
+  assert.equal(await scalar("update public.app_settings set setting_value='Neuer Name' where tenant_id=$1 and setting_key='app_name' returning setting_value", [officeA]), 'Neuer Name');
+  assert.deepEqual(await query("update public.app_settings set setting_value='Fremd' where tenant_id=$1 and setting_key='private_office_setting' returning setting_value", [officeA]), []);
+  await reject(query("insert into public.app_settings values ($1,'private_setting','Fremd')", [officeB]), '42501');
+  await db.exec('reset role');
   await db.exec(retryableProvisioning);
   await as(advising);
   const keyedProvision = (key, input, batches = null, actor = platform) => scalar(

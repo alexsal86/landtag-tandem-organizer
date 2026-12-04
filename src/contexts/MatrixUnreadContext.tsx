@@ -88,7 +88,7 @@ export function MatrixUnreadProvider({ children }: { children: ReactNode }) {
         setCredentials({
           scope,
           accessToken: credential?.access_token ?? '',
-          homeserverUrl: credential.homeserver_url || 'https://matrix.org',
+          homeserverUrl: credential?.homeserver_url || 'https://matrix.org',
         });
       } else {
         setCredentials(null);
