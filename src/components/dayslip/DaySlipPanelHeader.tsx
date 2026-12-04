@@ -160,11 +160,15 @@ export function DaySlipPanelHeader({
         </div>
       </div>
       <div className="mt-0.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-        <div className="flex min-w-0 items-center gap-1">
-          {/* Die Chevrons beginnen auf derselben Vertikalen wie das Tageszettel-Icon im Titel. */}
-          <button type="button" className={cn(iconButtonClass, "-ml-1 size-6")} disabled={!dayView.canGoPrevious} onClick={() => { if (dayView.previousKey) onSelectDay(dayView.previousKey); }} aria-label="Vorheriger Tageszettel" title="Vorheriger gespeicherter Tag"><ChevronLeft className="size-4" aria-hidden="true" /></button>
-          <button type="button" className={cn(iconButtonClass, "size-6")} disabled={!dayView.canGoNext} onClick={() => { if (dayView.nextKey) onSelectDay(dayView.nextKey); }} aria-label="Nächster Tageszettel" title="Nächster gespeicherter Tag"><ChevronRight className="size-4" aria-hidden="true" /></button>
+        {/* Der Tag beginnt auf derselben Vertikalen wie der Titeltext: Icon (18 px) plus
+            dessen Abstand (10 px). Die Tages-Chevrons stehen zusammengerückt dahinter,
+            statt den Tag nach rechts zu schieben. */}
+        <div className="flex min-w-0 items-center gap-1 pl-[28px]">
           <time dateTime={dayView.key} className="text-xs text-muted-foreground">{formatDate(dayView.key)}</time>
+          <span className="flex shrink-0 items-center gap-0.5">
+            <button type="button" className={cn(iconButtonClass, "size-6")} disabled={!dayView.canGoPrevious} onClick={() => { if (dayView.previousKey) onSelectDay(dayView.previousKey); }} aria-label="Vorheriger Tageszettel" title="Vorheriger gespeicherter Tag"><ChevronLeft className="size-4" aria-hidden="true" /></button>
+            <button type="button" className={cn(iconButtonClass, "size-6")} disabled={!dayView.canGoNext} onClick={() => { if (dayView.nextKey) onSelectDay(dayView.nextKey); }} aria-label="Nächster Tageszettel" title="Nächster gespeicherter Tag"><ChevronRight className="size-4" aria-hidden="true" /></button>
+          </span>
           <span className="ml-1 inline-flex shrink-0 items-center" role={dayView.isToday ? "status" : undefined} title={statusLabel}>
             <span className={cn("size-2 rounded-full", statusColor)} aria-hidden="true" />
             <span className="sr-only">{statusLabel}</span>
