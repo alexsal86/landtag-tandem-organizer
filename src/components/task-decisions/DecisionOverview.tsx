@@ -34,6 +34,7 @@ export const DecisionOverview = () => {
   const { isHighlighted, highlightRef } = useNotificationHighlight();
   const {
     decisions,
+    contexts,
     loadDecisionRequests,
     loadMoreOpen,
     loadMoreArchived,
@@ -67,6 +68,9 @@ export const DecisionOverview = () => {
 
   // Core hooks
   const refresh = (userId: string) => loadDecisionRequests(userId);
+  const selectedDecision = selectedDecisionId
+    ? decisions.find((decision) => decision.id === selectedDecisionId) ?? null
+    : null;
 
   const actions = useDecisionActions({ user, currentTenant, onRefresh: refresh });
 
@@ -253,6 +257,7 @@ export const DecisionOverview = () => {
           onDecisionCreated={() => user?.id && loadDecisionRequests(user.id)}
           isOpen={isCreateDialogOpen}
           onOpenChange={setIsCreateDialogOpen}
+          decisionContexts={contexts}
         />
       </div>
 
@@ -412,6 +417,8 @@ export const DecisionOverview = () => {
           if (deletingDecisionId) actions.deleteDecision(deletingDecisionId);
           setDeletingDecisionId(null);
         }}
+        contextTenantId={selectedDecision?.tenant_id}
+        canManageSelectedDecision={selectedDecision?.tenant_type !== "fraktion"}
       />
     </div>
   );

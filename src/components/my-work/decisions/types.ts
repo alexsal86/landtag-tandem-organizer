@@ -13,6 +13,13 @@ export interface MyWorkDecision {
   title: string;
   description: string | null;
   response_deadline: string | null;
+  tenant_id?: string;
+  tenant_name?: string;
+  tenant_type?: "buero" | "fraktion";
+  can_vote?: boolean;
+  procedure_kind?: "beschluss" | "mitzeichnung" | "fachliche_freigabe";
+  draft_version?: string;
+  draft_hash?: string;
   letter_id?: string | null;
   appointment_id?: string | null;
   appointment_request_title?: string | null;
@@ -68,6 +75,7 @@ export interface SidebarOpenQuestion {
   id: string;
   decisionId: string;
   decisionTitle: string;
+  tenantId?: string;
   participantName: string | null;
   participantBadgeColor: string | null;
   participantAvatarUrl: string | null;
@@ -80,6 +88,7 @@ export interface SidebarNewComment {
   id: string;
   decisionId: string;
   decisionTitle: string;
+  tenantId?: string;
   participantName: string | null;
   participantBadgeColor: string | null;
   participantAvatarUrl: string | null;

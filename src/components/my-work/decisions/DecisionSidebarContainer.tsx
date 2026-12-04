@@ -3,6 +3,7 @@ import { MyWorkDecisionSidebar } from "./MyWorkDecisionSidebar";
 
 interface DecisionSidebarContainerProps {
   isCreateOpen: boolean;
+  decisionContexts?: import("@/features/decisions/api").DecisionContextSummary[];
   discussionComments?: SidebarDiscussionComment[];
   newComments: SidebarNewComment[];
   onCreateOpenChange: (open: boolean) => void;

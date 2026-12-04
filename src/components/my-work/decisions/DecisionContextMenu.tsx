@@ -164,11 +164,13 @@ export function DecisionContextMenu({
 
           {isCreator && <ContextMenuSeparator />}
 
-          {/* 5. Jour Fixe – available for ALL tenant members */}
-          <ContextMenuItem onClick={() => onAddToJourFixe(decision.id)}>
-            <CalendarDays className="h-4 w-4 mr-2" />
-            Zum Jour Fixe hinzufügen
-          </ContextMenuItem>
+          {/* 5. Jour Fixe ist ein Büroweg und gilt nicht für Fraktionsverfahren. */}
+          {decision.tenant_type !== "fraktion" && (
+            <ContextMenuItem onClick={() => onAddToJourFixe(decision.id)}>
+              <CalendarDays className="h-4 w-4 mr-2" />
+              Zum Jour Fixe hinzufügen
+            </ContextMenuItem>
+          )}
 
           {/* 6. Priority */}
           {isCreator && (

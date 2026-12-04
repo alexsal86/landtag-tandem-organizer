@@ -30,6 +30,8 @@ interface DecisionDialogsProps {
   deletingDecisionId: string | null;
   setDeletingDecisionId: (value: string | null) => void;
   onDeleteDecision: () => void;
+  contextTenantId?: string | null;
+  canManageSelectedDecision?: boolean;
 }
 
 export const DecisionDialogs = ({
@@ -56,6 +58,8 @@ export const DecisionDialogs = ({
   deletingDecisionId,
   setDeletingDecisionId,
   onDeleteDecision,
+  contextTenantId,
+  canManageSelectedDecision = true,
 }: DecisionDialogsProps) => (
   <>
     {selectedDecisionId && (
@@ -66,6 +70,8 @@ export const DecisionDialogs = ({
         onArchived={onArchived}
         highlightCommentId={highlightCommentId}
         highlightResponseId={highlightResponseId}
+        contextTenantId={contextTenantId ?? undefined}
+        canManage={canManageSelectedDecision}
       />
     )}
 

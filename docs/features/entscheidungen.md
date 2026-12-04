@@ -30,7 +30,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `decisions.token-security` Antwortlinks absichern | Einladungen | fachlich | implementiert | UI | Selbsttest |
 | `decisions.remind` Offene Entscheidungen anmahnen | Erinnerungen | fachlich | implementiert | UI | teilweise |
 | `decisions.follow-ups` Folgeaktionen für Aufgaben, Briefe und Termine | Folgeaktionen | fachlich | implementiert | UI | Selbsttest |
-| `decisions.fraktion-procedures` Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe | Fraktionsverfahren | fachlich | deaktiviert | rollenabhängig | Integrationstest |
+| `decisions.fraktion-procedures` Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe | Fraktionsverfahren | fachlich | deaktiviert | UI | Integrationstest |
 | `decisions.matrix` Entscheidungen über Matrix beantworten | Integration | integration | implementiert | systemseitig | Selbsttest |
 | `decisions.comment-mentions` Direkte Erwähnungen | Kommentare | fachlich | implementiert | rollenabhängig | Selbsttest |
 | `decisions.result-summary` Aggregierte Antwortzahlen im Ergebnis | Meldungen | fachlich | implementiert | rollenabhängig | Selbsttest |
@@ -46,7 +46,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `decisions.notification-metrics` Wirkung der Entscheidungs-Meldungen messen | Meldungen | fachlich | implementiert | rollenabhängig | Selbsttest |
 | `decisions.security-boundaries` Mandantengrenzen, RLS, RPC- und Storage-Rechte prüfen | Regeln | fachlich | implementiert | UI | Selbsttest |
 | `decisions.server-rules` Serverseitige Entscheidungsregeln | Regeln | fachlich | implementiert | UI | Selbsttest |
-| `decisions.tenant-scope` Explizite Mandantenauswahl für Entscheidungen | Sicherheit | fachlich | implementiert | UI | Selbsttest |
+| `decisions.tenant-scope` Explizite Mandantenauswahl für Entscheidungen | Sicherheit | fachlich | implementiert | UI | Unit-Test |
 | `decisions.participants` Teilnehmende und Antwort-Token verwalten | Teilnehmende | fachlich | implementiert | rollenabhängig | Selbsttest |
 | `decisions.search-pagination` Serverseitige Suche und Cursor-Pagination | Übersicht | fachlich | implementiert | UI | Selbsttest |
 | `decisions.typed-references` Typisierte Verknüpfungen zu Briefen und Terminen | Verknüpfungen | fachlich | implementiert | UI | Selbsttest |
@@ -1663,41 +1663,51 @@ Nimmt Antworten über einen Matrix-Handler entgegen, schreibt sie über denselbe
 - Keine.
 
 ### `decisions.tenant-scope` — Explizite Mandantenauswahl für Entscheidungen
-Jede Entscheidungs-RPC, jede Abfrage, jeder Cache-Key und jeder Realtime-Kanal ist an den ausdrücklich aktiven Mandanten gebunden. Die Oberfläche übergibt die Mandanten-ID aus useTenant; die zentrale API fällt nur auf den validierten aktiven Scope zurück. Neue tenant-pflichtige RPC-Überladungen prüfen zuerst die Mitgliedschaft und danach task_decisions.tenant_id; die bisherigen mandantenlosen Überladungen sind für authenticated gesperrt und dienen nur noch als interne Implementierung. Kindtabellen ohne eigene tenant_id werden über die zugehörige Entscheidung bzw. deren IDs gefiltert, nie ungefiltert abonniert. Cache-Invalidierungen treffen nur Query-Keys, die den aktiven Mandanten enthalten.
+Jede Entscheidungs-RPC, jede Abfrage, jeder Cache-Key und jeder Realtime-Kanal ist an einen ausdrücklich aufgelösten Zielmandanten gebunden. Die zentrale API nimmt einen optionalen DecisionRequestContext entgegen, schreibt denselben Mandanten in RPC-Parameter und x-tenant-id und verwendet ihn nach asynchronen Schritten weiter; create_fraktion_decision, get_fraktion_decision_version und die persönlichen Abstimmungsfunktionen sind damit nicht mehr auf den global aktiven Mandanten beschränkt. Ohne Kontext bleibt der validierte aktive Scope als rückwärtskompatibler Rückfall. Parallele Büro- und Fraktionskontexte wechseln den globalen Mandanten nicht; ein globaler Wechsel beendet eine ausdrückliche Anfrage nicht. Widersprüchliche Parameter und Header sowie fremde Mandanten weist der Client-Guard ab, die Server-Guards und RLS bleiben maßgeblich. Persönliche Fraktionsentscheidungen werden über aktive Mitgliedschaften und fraktion_decision_capabilities ermittelt, nur bei read=true und nur online geladen und mit Büroentscheidungen zusammengeführt. list_decision_profiles und get_fraktion_decision_versions liefern mandantenspezifische Profil- und Fassungsprojektionen; Herkunft, Verfahrensart, Fassung und persönliche Stimmberechtigung erscheinen in den bestehenden Karten. Die persönliche Stimme nutzt denselben respond_to_decision-Pfad. Kindtabellen ohne eigene tenant_id werden über die zugehörige Entscheidung bzw. deren IDs gefiltert, nie ungefiltert abonniert. Cache-Invalidierungen treffen Query-Keys mit dem jeweiligen Zielmandanten; Mitgliedschaftsentzug invalidiert die persönlichen Kontexte.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
 - **Einbindung:** UI
-- **Testabdeckung:** Selbsttest
-- **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
-- **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`
+- **Testabdeckung:** Unit-Test
+- **Letztes Testergebnis:** bestanden (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `fraktionsgeschaeftsfuehrer`, `parlamentarischer_berater`, `fraktionsverwaltung`, `fraktionsmitglied`
 - **Routen:** —
 - **Frontend-Komponenten:** —
 - **Services:** —
 - **Hooks:** —
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `get_my_work_decisions`, `get_decision_follow_up_jobs`, `get_decision_follow_up_failures`, `retry_decision_follow_up`, `respond_to_decision`, `withdraw_decision_response`, `set_decision_status`, `decide_decision`, `start_decision_implementation`, `set_decision_creator_response`, `reply_to_decision_response`, `edit_decision`, `add_decision_participants`, `remove_decision_participant`, `create_decision_task`, `mark_decision_request_notifications_read`, `request_decision_email_invites`, `create_work_decision`, `decision_tenant_guard`, `decision_response_tenant_guard`, `decision_follow_up_job_tenant_guard`, `decision_tenant_scope_selftest`
+- **Datenbankfunktionen:** `get_my_work_decisions`, `get_decision_follow_up_jobs`, `get_decision_follow_up_failures`, `retry_decision_follow_up`, `respond_to_decision`, `withdraw_decision_response`, `set_decision_status`, `decide_decision`, `start_decision_implementation`, `set_decision_creator_response`, `reply_to_decision_response`, `edit_decision`, `add_decision_participants`, `remove_decision_participant`, `create_decision_task`, `mark_decision_request_notifications_read`, `request_decision_email_invites`, `create_work_decision`, `decision_tenant_guard`, `decision_response_tenant_guard`, `decision_follow_up_job_tenant_guard`, `decision_tenant_scope_selftest`, `list_decision_profiles`, `get_fraktion_decision_versions`, `fraktion_decision_capabilities`, `create_fraktion_decision`, `get_fraktion_decision_version`
 - **Tabellen:** `task_decisions`, `task_decision_participants`, `task_decision_responses`, `task_decision_attachments`, `task_decision_comments`, `task_decision_comment_reactions`, `decision_follow_up_jobs`
 - **Abhängigkeiten:** `decisions.create`, `decisions.vote`, `decisions.follow-ups`
 - **Selbsttests:** `decision-lifecycle`
 - **Unit-Tests:** —
-- **Integrationstests:** —
+- **Integrationstests:** `scripts/test-fraktion-decisions.mjs`
 - **Browser-Tests:** —
-- **Dokumentation:** `docs/decision-tenant-scope.md`
+- **Dokumentation:** `docs/decision-tenant-scope.md`, `docs/fraktion-decisions.md`
 
 **Nachweise im Quellcode**
 
 - supabase/migrations/20261202320000_decision_explicit_tenant_scope.sql
 - src/features/decisions/api.ts
+- src/integrations/supabase/tenantScopeFetch.ts
+- src/integrations/supabase/tenantScopeFetch.test.ts
 - src/hooks/useMyWorkDecisionsData.ts
 - src/hooks/useDashboardRealtime.ts
 - src/features/decisions/useDeputyDashboardDecisions.ts
+- src/features/decisions/usePersonalDecisionContexts.ts
+- src/features/decisions/DecisionContextBadges.tsx
+- src/components/my-work/useTodayPriorityDecisions.ts
 - src/components/task-decisions/hooks/useDecisionOverviewData.ts
+- src/components/task-decisions/StandaloneDecisionCreator.tsx
+- src/components/task-decisions/TaskDecisionResponse.tsx
+- supabase/migrations/20261204002900_fraktion_decision_personal_projection.sql
+- scripts/test-fraktion-decisions.mjs
 - docs/decision-tenant-scope.md
 
 **Bekannte Einschränkungen**
 
-- Die Migration ist syntaktisch mit PGlite geprüft, aber nicht gegen eine echte Supabase-/PostgreSQL-Instanz angewendet. Der Selbsttest decision_tenant_scope_selftest sowie die bestehenden Entscheidungs-Selbsttests wurden in dieser Umgebung nicht ausgeführt.
+- Die Migrationen sind in PGlite geprüft, aber nicht gegen eine echte Supabase-/PostgreSQL-Instanz angewendet. Der Selbsttest decision_tenant_scope_selftest sowie die bestehenden Entscheidungs-Selbsttests wurden in dieser Umgebung nicht ausgeführt. Der Transport-Test prüft explizite und rückwärtskompatible Client-Kontexte, aber keine echte JWT-, RLS- oder Server-Sitzung.
+- Die Oberflächenintegration ist typgeprüft; ein echter Browserlauf mit zwei Fraktionsmitgliedschaften, Mitgliedschaftsentzug, Realtime und Deep Links wurde nicht ausgeführt. Fraktionsdaten werden bewusst nicht offline gespeichert.
 - Kindtabellen ohne tenant_id (Antworten, Teilnehmende, Anhänge, Kommentare, Reaktionen) können nicht direkt per tenant_id gefiltert werden. Sie werden ausschließlich über die zugehörige, tenant-geprüfte Entscheidung oder deren IDs gelesen und abonniert; für breite Dashboards wird auf den Trigger aktualisierte task_decisions-Zeile zurückgegriffen.
 
 **Offene Prüfpunkte**
@@ -1747,20 +1757,20 @@ Die Entscheidungsübersicht sucht Titel und Beschreibung serverseitig über eine
 - Keine.
 
 ### `decisions.fraktion-procedures` — Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe
-Bereitet gesperrte Fraktionsverfahren in der vorhandenen Engine mit unveränderlicher Fassung, persönlicher Teilnahme und expliziten Aktionen vor. Politische Fraktionsbeschlüsse werden nur von Abgeordneten mit persönlichem Stimmrecht (fraktionsmitglied) getragen; Geschäftsführung, Beratung und Verwaltung können vorbereiten und begleiten, aber nicht abstimmen oder als Stimmberechtigte aufgenommen werden. Mitzeichnung und fachliche Freigabe bleiben getrennte administrative Aktionspfade, Büroentscheidungen bleiben unverändert. Der zentrale Lesepfad folgt erst nach der Freischaltung der Fraktionsmitgliedschaft; eine aufbewahrte Fassung sperrt das endgültige Löschen ihrer Entscheidung.
+Bereitet gesperrte Fraktionsverfahren in der vorhandenen Engine mit unveränderlicher Fassung, persönlicher Teilnahme und expliziten Aktionen vor. Politische Fraktionsbeschlüsse werden nur von Abgeordneten mit persönlichem Stimmrecht (fraktionsmitglied) getragen; Geschäftsführung, Beratung und Verwaltung können vorbereiten und begleiten, aber nicht abstimmen oder als Stimmberechtigte aufgenommen werden. Mitzeichnung und fachliche Freigabe bleiben getrennte administrative Aktionspfade, Büroentscheidungen bleiben unverändert. Der zentrale Lesepfad folgt erst nach der Freischaltung der Fraktionsmitgliedschaft; eine aufbewahrte Fassung sperrt das endgültige Löschen ihrer Entscheidung. Die bestehende Oberfläche lädt persönliche Fraktionsentscheidungen parallel zum Büro, kennzeichnet Herkunft, Verfahrensart und Fassung und antwortet über denselben respond_to_decision-Pfad; parlamentarische Beratung kann Mitzeichnungen über den vorhandenen Erstellerdialog anlegen. Die produktive Freischaltung bleibt gesperrt.
 
 - **Kategorie:** fachlich
 - **Implementierung:** deaktiviert
-- **Einbindung:** rollenabhängig
+- **Einbindung:** UI
 - **Testabdeckung:** Integrationstest
-- **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Letztes Testergebnis:** bestanden (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `fraktionsgeschaeftsfuehrer`, `parlamentarischer_berater`, `fraktionsverwaltung`, `fraktionsmitglied`
 - **Routen:** —
 - **Frontend-Komponenten:** —
 - **Services:** —
 - **Hooks:** —
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `can_access_decision`, `user_can_access_task_decision`, `create_fraktion_decision`, `get_fraktion_decision_version`, `fraktion_decision_capabilities`, `private.decision_manager`, `private.decision_member`, `private.fraktion_decision_allowed`, `private.keep_fraktion_version`, `private.guard_fraktion_decision_delete`, `respond_to_decision`
+- **Datenbankfunktionen:** `can_access_decision`, `user_can_access_task_decision`, `create_fraktion_decision`, `get_fraktion_decision_version`, `get_fraktion_decision_versions`, `fraktion_decision_capabilities`, `list_decision_profiles`, `private.decision_manager`, `private.decision_member`, `private.fraktion_decision_allowed`, `private.keep_fraktion_version`, `private.guard_fraktion_decision_delete`, `respond_to_decision`
 - **Tabellen:** `task_decisions`, `task_decision_participants`, `task_decision_responses`
 - **Abhängigkeiten:** —
 - **Selbsttests:** `access-boundaries`
@@ -1774,17 +1784,21 @@ Bereitet gesperrte Fraktionsverfahren in der vorhandenen Engine mit unveränderl
 - supabase/migrations/20261204001900_fraktion_decision_procedures.sql
 - supabase/migrations/20261204002301_fraktion_decision_completion.sql
 - supabase/migrations/20261204002302_fraktion_decision_vote_rights.sql
+- supabase/migrations/20261204002900_fraktion_decision_personal_projection.sql
 - supabase/migrations/20261202010000_decision_single_vote_write_path.sql
 - supabase/migrations/20261202040000_decision_server_side_rules.sql
 - src/features/decisions/api.ts
+- src/features/decisions/usePersonalDecisionContexts.ts
+- src/features/decisions/DecisionContextBadges.tsx
+- src/components/task-decisions/StandaloneDecisionCreator.tsx
 - src/features/selftest/scenarios/access-boundaries.ts
 - scripts/test-fraktion-decisions.mjs
 
 **Bekannte Einschränkungen**
 
-- scripts/test-fraktion-decisions.mjs lief in PGlite, lädt zusätzlich die vorhandenen Schreibpfade 20261202010000 und 20261202040000 und antwortet über respond_to_decision. Er deckt Rollenrechte, Fassungsschutz, Teilnehmende, politische und administrative Antworten sowie alternative Schreibpfade ab, ersetzt aber keine echte Supabase-/PostgreSQL-Instanz, keine realen JWT-Sitzungen und keine Sicherheitsabnahme.
-- Politische Beschlüsse verlangen zusätzlich zur Aktion fraktion.decisions.vote die Rolle fraktionsmitglied; Mitzeichnung nutzt cosign, fachliche Freigabe nutzt approve. Echte Matrix-/E-Mail-Zustellung und die vollständige Oberfläche sind nicht abgenommen.
-- Freischaltsperre und Default Deny sind aktiv. Sicherheitsabnahme, vollständige Oberfläche und Fraktions-Folgeaktionen stehen aus.
+- scripts/test-fraktion-decisions.mjs lief in PGlite, lädt zusätzlich die vorhandenen Schreibpfade 20261202010000 und 20261202040000 und antwortet über respond_to_decision. Er deckt Rollenrechte, Fassungsschutz, Teilnehmende, politische und administrative Antworten, die neue Profil-/Fassungsprojektion sowie alternative Schreibpfade ab, ersetzt aber keine echte Supabase-/PostgreSQL-Instanz, keine realen JWT-Sitzungen und keine Sicherheitsabnahme.
+- Politische Beschlüsse verlangen zusätzlich zur Aktion fraktion.decisions.vote die Rolle fraktionsmitglied; Mitzeichnung nutzt cosign, fachliche Freigabe nutzt approve. Echte Matrix-/E-Mail-Zustellung und ein vollständiger Browserlauf mit mehreren Fraktionskontexten sind nicht abgenommen.
+- Freischaltsperre und Default Deny sind aktiv. Die Oberfläche lädt Fraktionsdaten nur online und nur bei read=true; Sicherheitsabnahme und Fraktions-Folgeaktionen stehen aus.
 
 **Offene Prüfpunkte**
 

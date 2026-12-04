@@ -26347,6 +26347,24 @@ export type Database = {
           user_id: string
         }[]
       }
+      list_decision_profiles: {
+        Args: { p_tenant_id: string; p_user_ids?: string[] }
+        Returns: {
+          avatar_url: string | null
+          badge_color: string | null
+          display_name: string | null
+          user_id: string
+        }[]
+      }
+      get_fraktion_decision_versions: {
+        Args: { p_tenant_id: string; p_decision_ids?: string[] }
+        Returns: {
+          content_hash: string
+          decision_id: string
+          draft_version: Json
+          procedure_kind: string
+        }[]
+      }
       list_private_calendar_appointments: {
         Args: { p_from: string; p_tenant_id: string; p_to: string }
         Returns: {

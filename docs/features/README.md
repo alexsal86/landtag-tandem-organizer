@@ -18,14 +18,14 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | Prüfkandidaten (offene Punkte) | 59 |
 | Funktionen mit Selbsttest | 202 |
 | Funktionen mit Unit-Test | 108 |
-| Funktionen mit Integrationstest | 22 |
+| Funktionen mit Integrationstest | 23 |
 | Funktionen mit Browser-Test | 4 |
 | Funktionen mit Security-Test | 1 |
 | Funktionen ohne zugeordneten Test | 82 |
 | Funktionen ohne Dokumentationsverweis | 180 |
 | Funktionen mit bekannten Einschränkungen | 154 |
 | Nicht nachweisbar eingebundene Funktionen | 1 |
-| Technische Zuordnungen | 2144 |
+| Technische Zuordnungen | 2151 |
 
 ## Funktionsbereiche
 
@@ -75,9 +75,9 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 
 | Einbindung | Funktionen |
 |---|---:|
-| UI | 170 |
+| UI | 171 |
 | systemseitig | 42 |
-| rollenabhängig | 112 |
+| rollenabhängig | 111 |
 | Feature Flag | 1 |
 | ohne Einbindung | 1 |
 | ungeprüft | 0 |
@@ -87,8 +87,8 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 
 | Abdeckung | Funktionen |
 |---|---:|
-| Selbsttest | 176 |
-| Unit-Test | 48 |
+| Selbsttest | 175 |
+| Unit-Test | 49 |
 | Integrationstest | 6 |
 | Browser-Test | 0 |
 | Security-Test | 1 |

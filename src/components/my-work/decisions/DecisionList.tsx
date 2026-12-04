@@ -79,7 +79,7 @@ export function DecisionList({
         <div key={decision.id} className="w-full">
           <DecisionContextMenu
             decision={decision}
-            isCreator={decision.isCreator}
+            isCreator={decision.isCreator && decision.tenant_type !== "fraktion"}
             tenantUsers={tenantUsers}
             existingParticipantIds={(decision.participants || []).map(
               (participant) => participant.user_id,

@@ -81,19 +81,33 @@ function acquireSubscription(key: string, tenantId: string): SubscriptionEntry {
   return entry;
 }
 
-/** Shares one realtime channel and one invalidation scheduler per user and office. */
-export function useDashboardRealtime(userId?: string, tenantId?: string) {
+/**
+ * Shares one realtime channel and one invalidation scheduler per user and
+ * tenant. Mehrere Mandanten werden parallel abonniert, ohne den global aktiven
+ * Büromandanten zu wechseln; jede Subscription invalidiert nur ihre eigenen
+ * Query-Keys.
+ */
+export function useDashboardRealtime(userId?: string, tenantId?: string | string[]) {
+  const tenantIds = [...new Set((Array.isArray(tenantId) ? tenantId : tenantId ? [tenantId] : []).filter(Boolean))].sort();
+  const tenantKey = tenantIds.join("|");
+
   useEffect(() => {
-    if (!userId || !tenantId) return;
-    const key = `${userId}:${tenantId}`;
-    const entry = acquireSubscription(key, tenantId);
+    if (!userId || tenantIds.length === 0) return;
+    const entries = tenantIds.map((id) => ({
+      key: `${userId}:${id}`,
+      entry: acquireSubscription(`${userId}:${id}`, id),
+    }));
 
     return () => {
-      entry.references -= 1;
-      if (entry.references > 0) return;
-      if (entry.timer) clearTimeout(entry.timer);
-      subscriptions.delete(key);
-      void supabase.removeChannel(entry.channel);
+      for (const { key, entry } of entries) {
+        entry.references -= 1;
+        if (entry.references > 0) continue;
+        if (entry.timer) clearTimeout(entry.timer);
+        subscriptions.delete(key);
+        void supabase.removeChannel(entry.channel);
+      }
     };
-  }, [userId, tenantId]);
+  // tenantKey ist die stabile, sortierte Identität der Mandantenliste.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, tenantKey]);
 }

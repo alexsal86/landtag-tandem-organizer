@@ -37,6 +37,7 @@ export function useDecisionActions({
     responseId: string,
     responseText?: string,
     mode: "creator_response" | "participant_followup" = "creator_response",
+    tenantId?: string,
   ) => {
     const text = responseText || creatorResponses[responseId];
     if (!text?.trim()) return;
@@ -46,10 +47,11 @@ export function useDecisionActions({
     try {
       // Ersteller-Antwort und Rückfrage laufen über die serverseitigen
       // Antwortfunktionen; Rollen- und Teilnehmerprüfung liegen dort.
+      const context = tenantId ? { tenantId } : undefined;
       if (mode === "creator_response") {
-        await setDecisionCreatorResponse(responseId, text.trim());
+        await setDecisionCreatorResponse(responseId, text.trim(), context);
       } else {
-        await replyToDecisionResponse(responseId, text.trim());
+        await replyToDecisionResponse(responseId, text.trim(), context);
       }
 
       notify.success("Erfolgreich", {
