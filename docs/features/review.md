@@ -287,15 +287,16 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 - Keine.
 
-## Deaktivierte, veraltete und entfernte Funktionen (5)
+## Deaktivierte, veraltete und entfernte Funktionen (6)
 
 - `platform.self-registration` — Öffentliche Selbstregistrierung (entfernt)
 - `tasks.classic-view` — Klassische Aufgabenansicht (nicht mehr angeboten) (veraltet)
+- `decisions.fraktion-procedures` — Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe (deaktiviert)
 - `events.legacy-rsvp` — Legacy-Einladungslinks (veraltet)
 - `platform.notification-delivery-legacy-policy` — Frühere fachübergreifende Zustellrichtlinie (ersetzt) (entfernt)
 - `cases.legacy-routes` — Legacy-Vorgangsrouten (veraltet)
 
-## Funktionen mit Einschränkungen oder offenen Punkten (174)
+## Funktionen mit Einschränkungen oder offenen Punkten (175)
 
 ### `mywork.dashboard`
 
@@ -696,6 +697,14 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 - Die Migration ist syntaktisch mit PGlite geprüft, aber nicht gegen eine echte Supabase-/PostgreSQL-Instanz angewendet. Der Szenarioschritt search-cursor wurde in dieser Umgebung nicht ausgeführt.
 - Die Tab-Zähler zeigen weiterhin die geladenen Seiten; für Kategorien außerhalb der ersten offenen Seite kann ein Zähler daher vor dem Nachladen unvollständig sein.
+
+### `decisions.fraktion-procedures`
+
+- Auf Nutzerwunsch keine Tests ausgeführt.
+- Freischaltsperre und Default Deny sind aktiv. Sicherheitsabnahme, vollständige Oberfläche und Fraktions-Folgeaktionen stehen aus.
+- Vor Freischaltung die Sicherheitsabnahme in docs/fraktion-decisions.md vollständig nachweisen.
+- JWT-Isolation, Fassungsschutz, Stimmen und Folgeaktionen in einer isolierten Datenbank ausführen.
+- Produktive Fraktionsoberfläche und mandantenbezogene Identitätsprojektionen abnehmen.
 
 ### `redaktion.planner`
 

@@ -21,6 +21,24 @@ export const accessBoundariesScenario: TestScenario = {
   limitations: ["Getestet wird die aktuelle Rolle. Für die vollständige Rollenmatrix mit beiden Testkonten ausführen.", "Lesetrennung zweier existierender Büros erfordert eine separate Testumgebung mit zwei Konten."],
   steps: [
     {
+      id: "fraktion-decisions-release",
+      label: "Fraktionsverfahren bleiben bis zur gesonderten Abnahme gesperrt",
+      kind: "workflow",
+      run: async (ctx) => {
+        const { data, error } = await supabase.rpc("fraktion_decision_capabilities", { p_tenant_id: ctx.tenantId });
+        if (error) return { ok: false, message: describeError(error) };
+        if (!data || typeof data !== "object" || Array.isArray(data)) {
+          return { ok: false, message: "Die serverseitige Freischaltsperre lieferte keinen gültigen Status." };
+        }
+        const keys = ["read", "manage", "vote", "cosign", "approve", "finalize"];
+        return {
+          ok: keys.every(key => data[key] === false),
+          message: "Freischaltstatus aller sechs Fraktionsaktionen geprüft. Der Sicherheitsnachweis bleibt separat erforderlich.",
+        };
+      },
+    },
+
+    {
       id: "fraktion-role-separation", label: "Fraktionsrollen geben keine Büroflags und keine Rechte in fremden Mandanten", kind: "workflow",
       run: async (ctx) => {
         const [own, unknown, unknownOffice, officeGate] = await Promise.all([

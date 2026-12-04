@@ -983,21 +983,25 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.legal-corpus` — Zentraler Bestand öffentlicher Rechtsvorschriften
 - `knowledge.legal-import` — Quellunabhängiger Import strukturierter Gesetzesfassungen
 
-### `fraktionsgeschaeftsfuehrer` — 1 Funktionen
+### `fraktionsgeschaeftsfuehrer` — 2 Funktionen
 
+- `decisions.fraktion-procedures` — Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe
 - `admin.fraktion-roles` — Mandantengebundene Fraktionsrollen
 
-### `parlamentarischer_berater` — 2 Funktionen
+### `parlamentarischer_berater` — 3 Funktionen
 
+- `decisions.fraktion-procedures` — Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe
 - `admin.fraktion-roles` — Mandantengebundene Fraktionsrollen
 - `knowledge.law-faction-notes` — Fraktionsweiter Fachvermerk an Normen
 
-### `fraktionsverwaltung` — 1 Funktionen
+### `fraktionsverwaltung` — 2 Funktionen
 
+- `decisions.fraktion-procedures` — Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe
 - `admin.fraktion-roles` — Mandantengebundene Fraktionsrollen
 
-### `fraktionsmitglied` — 1 Funktionen
+### `fraktionsmitglied` — 2 Funktionen
 
+- `decisions.fraktion-procedures` — Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe
 - `admin.fraktion-roles` — Mandantengebundene Fraktionsrollen
 
 ## Rollen je Funktion
@@ -1125,6 +1129,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `decisions.edit-transaction` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.email` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.follow-ups` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
+| `decisions.fraktion-procedures` | `fraktionsgeschaeftsfuehrer`, `parlamentarischer_berater`, `fraktionsverwaltung`, `fraktionsmitglied` |
 | `decisions.inbox-hygiene` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.lifecycle-audit` | `admin`, `bueroleitung`, `system` |
 | `decisions.matrix` | `system`, `abgeordneter` |

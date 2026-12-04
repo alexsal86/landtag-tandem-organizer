@@ -1629,7 +1629,7 @@
       "id": "decisions.token-security",
       "subarea": "Einladungen",
       "name": "Antwortlinks absichern",
-      "description":         "Prüft den Teilnehmer-Token der E-Mail- und Matrix-Antwort serverseitig: begrenzte Laufzeit (Standard 30 Tage), Widerruf und Neuaustellung durch Ersteller oder Büroleitung, Sperre nach zehn Fehlversuchen und Prüfung der aktuellen Büromitgliedschaft bei jedem Zugriff. Alle Fehlerfälle melden denselben Text; die Antwortseite liest Entscheidung und Optionen nur noch über die token-geprüfte Funktion. Der lesende Matrix-Status nutzt denselben Token- und Zugriffspfad und liefert nur Summen; beide Lesepfade verlangen can_access_decision.",
+      "description": "Prüft den Teilnehmer-Token der E-Mail- und Matrix-Antwort serverseitig: begrenzte Laufzeit (Standard 30 Tage), Widerruf und Neuaustellung durch Ersteller oder Büroleitung, Sperre nach zehn Fehlversuchen und Prüfung der aktuellen Büromitgliedschaft bei jedem Zugriff. Alle Fehlerfälle melden denselben Text; die Antwortseite liest Entscheidung und Optionen nur noch über die token-geprüfte Funktion. Der lesende Matrix-Status nutzt denselben Token- und Zugriffspfad und liefert nur Summen; beide Lesepfade verlangen can_access_decision.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -1862,6 +1862,57 @@
       "dependsOn": [
         "decisions.tenant-scope",
         "decisions.archive"
+      ]
+    },
+    {
+      "id": "decisions.fraktion-procedures",
+      "subarea": "Fraktionsverfahren",
+      "name": "Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe",
+      "description": "Bereitet gesperrte Fraktionsverfahren in der vorhandenen Engine mit unveränderlicher Fassung, persönlicher Teilnahme und expliziten Aktionen vor.",
+      "category": "fachlich",
+      "implementationStatus": "deaktiviert",
+      "integrationStatus": "rollenabhaengig",
+      "coverage": "selftest",
+      "testResult": "nicht-ausgefuehrt",
+      "evidence": [
+        "supabase/migrations/20261204001900_fraktion_decision_procedures.sql",
+        "src/features/decisions/api.ts",
+        "src/features/selftest/scenarios/access-boundaries.ts"
+      ],
+      "rpcs": [
+        "create_fraktion_decision",
+        "get_fraktion_decision_version",
+        "fraktion_decision_capabilities",
+        "private.decision_manager",
+        "private.decision_member",
+        "private.fraktion_decision_allowed",
+        "private.keep_fraktion_version"
+      ],
+      "tables": [
+        "task_decisions",
+        "task_decision_participants",
+        "task_decision_responses"
+      ],
+      "roles": [
+        "fraktionsgeschaeftsfuehrer",
+        "parlamentarischer_berater",
+        "fraktionsverwaltung",
+        "fraktionsmitglied"
+      ],
+      "scenarios": [
+        "access-boundaries"
+      ],
+      "docs": [
+        "docs/fraktion-decisions.md"
+      ],
+      "limitations": [
+        "Auf Nutzerwunsch keine Tests ausgeführt.",
+        "Freischaltsperre und Default Deny sind aktiv. Sicherheitsabnahme, vollständige Oberfläche und Fraktions-Folgeaktionen stehen aus."
+      ],
+      "reviewPoints": [
+        "Vor Freischaltung die Sicherheitsabnahme in docs/fraktion-decisions.md vollständig nachweisen.",
+        "JWT-Isolation, Fassungsschutz, Stimmen und Folgeaktionen in einer isolierten Datenbank ausführen.",
+        "Produktive Fraktionsoberfläche und mandantenbezogene Identitätsprojektionen abnehmen."
       ]
     }
   ]
