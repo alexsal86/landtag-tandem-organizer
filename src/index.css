@@ -1179,16 +1179,24 @@ html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast].toast-large 
   border: 1px solid hsl(var(--palette-amber) / 0.4);
 }
 
-/* Tageszettel: Abhaken bleibt ohne Hover per Tastatur und auf Touch erreichbar. */
-.day-slip-toggle { opacity: 0; pointer-events: none; }
+/* Tageszettel: Abhaken bleibt ohne Hover per Tastatur und auf Touch erreichbar.
+   Das X blendet sich erst ein, wenn der Titel nach innen gerückt ist, damit
+   beide nicht übereinander liegen. Leere Zeilen zeigen ihr Plus dauerhaft. */
+.day-slip-toggle { opacity: 0; pointer-events: none; transition: opacity 120ms ease-out; }
+.day-slip-toggle[data-empty="true"] { opacity: 1; pointer-events: auto; }
 .day-slip-item:hover .day-slip-toggle,
 .day-slip-item:focus-within .day-slip-toggle,
-.day-slip-toggle:focus-visible { opacity: 1; pointer-events: auto; }
+.day-slip-toggle:focus-visible { opacity: 1; pointer-events: auto; transition-delay: 150ms; }
 .day-slip-item[data-active] { padding-left: 1.625rem; }
+
+/* Das X im Editor erscheint erst nach dem Text; der Button wird je Zeile neu
+   eingehängt, damit auch ein Zeilenwechsel nicht über den Text rutscht. */
+@keyframes day-slip-toggle-in { from { opacity: 0; } to { opacity: 1; } }
+[data-day-slip-toggle-button] { animation: day-slip-toggle-in 120ms ease-out 150ms both; }
 
 /* In der gruppierten Ansicht bleibt nur die Zeile unter dem Zeiger bedienbar. */
 @media (hover: hover) and (pointer: fine) {
-  .day-slip-list-content details:hover .day-slip-item:not(:hover):not(:focus-within) .day-slip-toggle { opacity: 0; pointer-events: none; }
+  .day-slip-list-content details:hover .day-slip-item:not(:hover):not(:focus-within) .day-slip-toggle:not([data-empty="true"]) { opacity: 0; pointer-events: none; }
 }
 
 @media (hover: none), (pointer: coarse) {

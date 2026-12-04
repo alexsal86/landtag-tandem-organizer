@@ -1,5 +1,5 @@
 import { createElement, useMemo, type ReactNode } from "react";
-import { ArrowUpRight, Check, ChevronDown, List, ListTree, Plus, RotateCcw } from "lucide-react";
+import { ArrowUpRight, Check, ChevronDown, List, ListTree, Plus, RotateCcw, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DAY_SLIP_FILTERS, DAY_SLIP_GROUPS, matchesDaySlipFilter, type DaySlipFilter, type DaySlipListEntry } from "./daySlipListModel";
 import type { DaySlipPreviewTarget } from "./DaySlipSourcePreview";
@@ -38,11 +38,12 @@ export function DaySlipListToolbar({ entries, filter, grouped, onFilter, onToggl
   );
 }
 
-// Die Zeilenmarke ist zugleich Neu-Zeile und Abhaken: leer ein Plus, beim
-// Schreiben dreht es sich zum X. Erledigte Zeilen zeigen weiterhin den Haken.
+// Die Zeilenmarke ist zugleich Neu-Zeile und Abhaken: leere Zeilen tragen ein
+// Plus, bestehende zeigen sofort das X (ohne Drehübergang), erledigte den Haken.
 function DaySlipToggleIcon({ done, empty }: { done: boolean; empty: boolean }) {
   if (done) return <Check className="size-[18px]" aria-hidden="true" />;
-  return <Plus className={cn("size-[18px] transition-transform duration-200", !empty && "rotate-45")} aria-hidden="true" />;
+  if (empty) return <Plus className="size-[18px]" aria-hidden="true" />;
+  return <X className="size-[18px]" aria-hidden="true" />;
 }
 
 // Render the editor's inline text formats without carrying over stored DOM attributes.
@@ -105,8 +106,8 @@ export function DaySlipList({ entries, html, filter, grouped, readOnly, carryAge
           : "";
         const empty = !text.trim();
         return (
-        <li key={id} data-done={done} data-priority={priority} className={cn("day-slip-item group/line relative mb-1.5 flex min-h-11 items-center gap-1 pl-1.5", source ? "pr-11" : "pr-1")}>
-          {!readOnly && <button type="button" aria-label={empty ? "Neue Zeile schreiben" : `${done ? "Erneut öffnen" : "Abhaken"}: ${text}`} className="day-slip-toggle absolute left-0 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:bg-muted" onClick={() => empty ? onOpenLine(id) : onToggleDone(id)}>
+        <li key={id} data-done={done} data-priority={priority} className={cn("day-slip-item group/line relative mb-0.5 flex min-h-9 items-center gap-1 pl-1.5", source ? "pr-11" : "pr-1")}>
+          {!readOnly && <button type="button" data-empty={empty ? "true" : undefined} aria-label={empty ? "Neue Zeile schreiben" : `${done ? "Erneut öffnen" : "Abhaken"}: ${text}`} className="day-slip-toggle absolute left-0 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:bg-muted" onClick={() => empty ? onOpenLine(id) : onToggleDone(id)}>
             <DaySlipToggleIcon done={done} empty={empty} />
           </button>}
           <button type="button" data-day-slip-list-line="true" data-line-id={id} className={cn("min-w-0 flex-1 text-left whitespace-pre-wrap [overflow-wrap:anywhere] transition-[padding] duration-150", !readOnly && "group-hover/line:pl-[26px] group-focus-within/line:pl-[26px]")} onClick={() => onOpenLine(id)}>{contentById.get(id) ?? text}</button>
@@ -145,11 +146,12 @@ export function DaySlipList({ entries, html, filter, grouped, readOnly, carryAge
         }) : renderEntries(visible)}
         {!readOnly && onAddLine && (
           <ul>
-            <li className="day-slip-item group/line relative mb-1.5 flex min-h-11 items-center gap-1 pl-1.5 pr-1">
-              <button type="button" aria-label="Neue Zeile schreiben" title="Neue Zeile" className="absolute left-0 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:bg-muted" onClick={onAddLine}>
+            <li className="day-slip-item group/line relative mb-0.5 flex min-h-9 items-center gap-1 pl-1.5 pr-1">
+              <button type="button" aria-label="Neue Zeile schreiben" title="Neuen Punkt eintragen" className="absolute left-0 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:bg-muted" onClick={onAddLine}>
                 <Plus className="size-[18px]" aria-hidden="true" />
               </button>
-              <button type="button" className="min-w-0 flex-1 text-left text-sm italic text-muted-foreground transition-[padding] duration-150 group-hover/line:pl-[26px] group-focus-within/line:pl-[26px]" onClick={onAddLine}>Neue Zeile</button>
+              {/* Der Hinweis steht neben dem Plus und verschwindet mit dem Öffnen des Editors. */}
+              <button type="button" className="min-w-0 flex-1 pl-[26px] text-left text-sm italic text-muted-foreground/70" onClick={onAddLine}>Neuen Punkt eintragen</button>
             </li>
           </ul>
         )}

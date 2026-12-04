@@ -59,9 +59,10 @@ describe("Tageszettel-Liste", () => {
     const row = check.closest("li");
     // Die Zeile beginnt links mit kleinem Abstand; das X erscheint nur bei Hover
     // oder Tastaturfokus und schiebt ausschließlich den Titel etwas nach innen.
-    expect(row).toHaveClass("min-h-11", "pl-1.5", "pr-11");
+    expect(row).toHaveClass("min-h-9", "pl-1.5", "pr-11");
     expect(check).toHaveClass("day-slip-toggle", "size-7");
-    expect(check.querySelector("svg")).toHaveClass("rotate-45");
+    // Bestehende Punkte zeigen sofort das X, ohne Drehübergang.
+    expect(check.querySelector("svg")?.getAttribute("class")).toContain("lucide-x");
     expect(preview).toHaveClass("size-10");
     expect(line).toHaveClass("group-hover/line:pl-[26px]");
     expect(check).not.toHaveClass("before:absolute");
@@ -90,7 +91,7 @@ describe("Tageszettel-Liste", () => {
 
     const check = screen.getByRole("button", { name: `Abhaken: ${text}` });
     const row = check.closest("li");
-    expect(row).toHaveClass("min-h-11", "pl-1.5", "pr-1");
+    expect(row).toHaveClass("min-h-9", "pl-1.5", "pr-1");
     expect(check).toHaveClass("day-slip-toggle", "size-7");
     expect(check).not.toHaveClass("before:absolute");
   });

@@ -1,6 +1,6 @@
 import '@/styles/lexical-editor.css';
 import { memo, useCallback, useEffect, useRef, useState, type DragEvent, type MouseEvent } from "react";
-import { Check, Plus } from "lucide-react";
+import { Check, Plus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { debugConsole } from "@/utils/debugConsole";
 import { LexicalComposer } from "@lexical/react/LexicalComposer";
@@ -340,11 +340,19 @@ export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: Da
   const [activeLineId, setActiveLineId] = useState<string | null>(null);
   const [hoverLineId, setHoverLineId] = useState<string | null>(null);
   const [toggleButton, setToggleButton] = useState<EditorToggleButton | null>(null);
+  // Die letzte leere Zeile ist der Platz für einen neuen Punkt und zeigt ihr
+  // Plus samt Hinweis auch ohne Hover, damit die Aktion sichtbar bleibt.
+  const [emptyLine, setEmptyLine] = useState<{ lineId: string; onlyLine: boolean } | null>(null);
   const editorAreaRef = useRef<HTMLDivElement>(null);
+  const localEditorRef = useRef<LexicalEditor | null>(null);
+  const handleEditorReady = useCallback((editor: LexicalEditor) => {
+    localEditorRef.current = editor;
+    onEditorReady(editor);
+  }, [onEditorReady]);
   const handleFocusChange = useCallback((focused: boolean) => setIsFocused(focused), []);
   const handleActiveLineChange = useCallback((lineId: string | null) => setActiveLineId(lineId), []);
   const editable = !resolveMode && !readOnly;
-  const toggleTarget = hoverLineId ?? activeLineId;
+  const toggleTarget = hoverLineId ?? activeLineId ?? (emptyLine && !emptyLine.onlyLine ? emptyLine.lineId : null);
 
   useEffect(() => {
     const container = editorAreaRef.current;
@@ -388,6 +396,26 @@ export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: Da
     };
   }, [doneLineIds, editable, forceReloadToken, toggleTarget]);
 
+  useEffect(() => {
+    const root = editorAreaRef.current?.querySelector<HTMLElement>('[contenteditable="true"]');
+    if (!root || !editable) {
+      setEmptyLine(null);
+      return;
+    }
+    const update = () => {
+      const lines = Array.from(root.querySelectorAll<HTMLElement>("[data-line-id]"));
+      const last = lines[lines.length - 1];
+      const next = last && !(last.textContent ?? "").trim()
+        ? { lineId: last.dataset.lineId ?? "", onlyLine: lines.length === 1 }
+        : null;
+      setEmptyLine(current => current?.lineId === next?.lineId && current?.onlyLine === next?.onlyLine ? current : next);
+    };
+    update();
+    const observer = new MutationObserver(update);
+    observer.observe(root, { childList: true, subtree: true, characterData: true });
+    return () => observer.disconnect();
+  }, [editable, dayKey, forceReloadToken]);
+
   return (
     <div
       ref={editorAreaRef}
@@ -422,7 +450,7 @@ export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: Da
           {!resolveMode && !readOnly && <FloatingTextFormatToolbar />}
         </DaySlipPages>
         <OnChangePlugin onChange={onEditorChange} ignoreSelectionChange />
-        <EditorReadyPlugin onEditorReady={onEditorReady} />
+        <EditorReadyPlugin onEditorReady={handleEditorReady} />
         <HistoryPlugin />
         <HorizontalRulePlugin />
         <DaySlipEnterBehaviorPlugin onToggleLine={onToggleLine} />
@@ -435,8 +463,10 @@ export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: Da
       </LexicalComposer>
       {editable && toggleButton && (
         <button
+          key={toggleButton.lineId}
           type="button"
           data-day-slip-toggle-button="true"
+          data-empty={toggleButton.empty ? "true" : undefined}
           aria-label={toggleButton.empty ? "Neue Zeile schreiben" : `${toggleButton.done ? "Erneut öffnen" : "Abhaken"}: ${toggleButton.text}`}
           className="absolute z-20 grid size-7 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           style={{ top: toggleButton.top, left: toggleButton.left }}
@@ -444,7 +474,15 @@ export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: Da
             event.preventDefault();
             event.stopPropagation();
             if (toggleButton.empty) {
-              editorAreaRef.current?.querySelector<HTMLElement>('[contenteditable="true"]')?.focus();
+              const editor = localEditorRef.current;
+              if (!editor) return;
+              editor.focus(() => editor.update(() => {
+                const line = $getRoot().getChildren().find(
+                  (child): child is DaySlipLineNode => $isDaySlipLineNode(child) && child.getLineId() === toggleButton.lineId,
+                );
+                if (line) line.selectEnd();
+                else $getRoot().selectEnd();
+              }, { discrete: true }));
               return;
             }
             onToggleLine?.(toggleButton.lineId);
@@ -452,8 +490,19 @@ export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: Da
         >
           {toggleButton.done
             ? <Check className="size-[18px]" aria-hidden="true" />
-            : <Plus className={cn("size-[18px] transition-transform duration-200", !toggleButton.empty && "rotate-45")} aria-hidden="true" />}
+            : toggleButton.empty
+              ? <Plus className="size-[18px]" aria-hidden="true" />
+              : <X className="size-[18px]" aria-hidden="true" />}
         </button>
+      )}
+      {editable && toggleButton?.empty && !emptyLine?.onlyLine && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute z-10 -translate-y-1/2 select-none whitespace-nowrap text-sm italic text-muted-foreground/70"
+          style={{ top: toggleButton.top, left: toggleButton.left + 26 }}
+        >
+          Neuen Punkt eintragen
+        </span>
       )}
     </div>
   );

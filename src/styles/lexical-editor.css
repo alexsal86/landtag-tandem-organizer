@@ -71,7 +71,7 @@
 }
 
 .day-slip-list-content li.day-slip-item {
-  @apply mb-1.5;
+  @apply mb-0.5;
 }
 
 /* Unterpunkte: mit Tab eingerückt, mit Shift+Tab wieder ausgerückt (data-indent). */
