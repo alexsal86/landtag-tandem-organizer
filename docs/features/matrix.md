@@ -96,7 +96,7 @@ Die Spalten zählen **zugeordnete** Prüfungen, nicht bestandene Läufe. „Erge
 | `decisions.token-security` | entscheidungen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | ja |
 | `decisions.remind` | entscheidungen | fachlich | implementiert | UI | teilweise | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | nein |
 | `decisions.follow-ups` | entscheidungen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 2 | 0 | 1 | 0 | ja |
-| `decisions.fraktion-procedures` | entscheidungen | fachlich | deaktiviert | rollenabhängig | Integrationstest | nicht-ausgefuehrt | 1 | 0 | 1 | 0 | ja |
+| `decisions.fraktion-procedures` | entscheidungen | fachlich | deaktiviert | UI | Integrationstest | bestanden | 1 | 0 | 1 | 0 | ja |
 | `decisions.matrix` | entscheidungen | integration | implementiert | systemseitig | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | ja |
 | `decisions.comment-mentions` | entscheidungen | fachlich | implementiert | rollenabhängig | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | ja |
 | `decisions.result-summary` | entscheidungen | fachlich | implementiert | rollenabhängig | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | ja |
@@ -112,7 +112,7 @@ Die Spalten zählen **zugeordnete** Prüfungen, nicht bestandene Läufe. „Erge
 | `decisions.notification-metrics` | entscheidungen | fachlich | implementiert | rollenabhängig | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | ja |
 | `decisions.security-boundaries` | entscheidungen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | ja |
 | `decisions.server-rules` | entscheidungen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | ja |
-| `decisions.tenant-scope` | entscheidungen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | ja |
+| `decisions.tenant-scope` | entscheidungen | fachlich | implementiert | UI | Unit-Test | bestanden | 1 | 0 | 1 | 0 | ja |
 | `decisions.participants` | entscheidungen | fachlich | implementiert | rollenabhängig | Selbsttest | nicht-ausgefuehrt | 1 | 1 | 0 | 0 | ja |
 | `decisions.search-pagination` | entscheidungen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | ja |
 | `decisions.typed-references` | entscheidungen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | ja |
@@ -313,9 +313,12 @@ Die Spalten zählen **zugeordnete** Prüfungen, nicht bestandene Läufe. „Erge
 | `knowledge.law-text-reader` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 12 | 0 | 0 | ja |
 | `knowledge.law-faction-notes` | wissen | fachlich | implementiert | rollenabhängig | Selbsttest | nicht-ausgefuehrt | 1 | 1 | 1 | 0 | ja |
 | `knowledge.law-topics` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 1 | 0 | nein |
+| `knowledge.legal-quality` | wissen | administrativ | implementiert | rollenabhängig | Selbsttest | nicht-ausgefuehrt | 1 | 2 | 1 | 0 | ja |
 | `knowledge.law-provision-notes` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | ja |
+| `knowledge.law-search-assist` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 3 | 0 | 0 | ja |
 | `knowledge.legal-import` | wissen | fachlich | implementiert | systemseitig | Selbsttest | nicht-ausgefuehrt | 1 | 7 | 0 | 0 | ja |
-| `knowledge.law-fulltext-search` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 3 | 0 | 0 | ja |
+| `knowledge.law-fulltext-search` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 5 | 0 | 0 | ja |
+| `knowledge.law-annotations` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 3 | 0 | 0 | ja |
 | `knowledge.legal-admin` | wissen | fachlich | implementiert | UI | Selbsttest | bestanden | 1 | 3 | 1 | 0 | ja |
 | `knowledge.legal-corpus` | wissen | fachlich | implementiert | systemseitig | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | ja |
 | `knowledge.laws-catalog` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 2 | 8 | 0 | 0 | ja |

@@ -27,6 +27,10 @@ import type {
 import type {
   KnowledgeLawAssignInput,
   KnowledgeLawAssignResult,
+  LawPrivateNote,
+  LawProvisionNoteHistoryEntry,
+  LawProvisionTask,
+  LawTextHighlight,
   KnowledgeLawLink,
   KnowledgeLawLinkWithLaw,
   KnowledgeLawWriteRequest,
@@ -54,6 +58,19 @@ import {
   parseLawFullTextSearchResponse,
 } from "./fullTextSearch";
 import type { LawFullTextResult } from "./fullTextSearch";
+import {
+  LEGAL_SEARCH_HISTORY_LIMIT,
+  LEGAL_SEARCH_SUGGESTION_LIMIT,
+  normalizeLegalSearchQuery,
+  parseLegalNormHits,
+  parseLegalNormQuery,
+  parseLegalSearchHistory,
+  parseLegalSearchSuggestions,
+} from "./search";
+import type {
+  LegalNormHit,
+  LegalSearchSuggestion,
+} from "./search";
 
 const LEGAL_ACT_SUMMARY_COLUMNS =
   "id,title,short_title,official_abbreviation,jurisdiction,official_reference,source_url,archived_at";
@@ -406,7 +423,214 @@ export function useLawFullTextSearch(
     enabled,
     items,
     totalCount: pages[0]?.totalCount ?? 0,
+    /** Die RPC meldet ausdrücklich, ob sie fehlertolerant gesucht hat. */
+    fuzzy: pages[0]?.fuzzy ?? false,
   };
+}
+
+export const legalNormLookupKey = (
+  userId: string | undefined,
+  tenantId: string | undefined,
+  query: string,
+) => [...lawsKey(userId, tenantId), "norm-lookup", query] as const;
+
+export const legalSearchSuggestionsKey = (
+  userId: string | undefined,
+  tenantId: string | undefined,
+  query: string,
+) => [...lawsKey(userId, tenantId), "search-suggestions", query] as const;
+
+export const legalSearchHistoryKey = (
+  userId: string | undefined,
+  tenantId: string | undefined,
+) => [...lawsKey(userId, tenantId), "search-history"] as const;
+
+export interface UseLegalNormLookupOptions {
+  /** Zusätzliche Freigabe, z. B. nur im Reiter „Gesetze“. */
+  enabled?: boolean;
+}
+
+/**
+ * Löst eine ausdrückliche Normangabe serverseitig gegen die geltende Fassung
+ * auf. Die Erkennung läuft lokal; die RPC prüft Gesetz, Norm und Absatz und
+ * liefert die Daten für den Direktsprung. Freie Suchbegriffe lösen keine
+ * Anfrage aus.
+ */
+export function useLegalNormLookup(
+  query: string,
+  options: UseLegalNormLookupOptions = {},
+) {
+  const { userId, tenantId } = useKnowledgeScope();
+  const normalized = normalizeLegalSearchQuery(query);
+  const norm = parseLegalNormQuery(normalized);
+  const result = useQuery({
+    queryKey: legalNormLookupKey(userId, tenantId, normalized),
+    enabled: Boolean(userId && tenantId && norm && (options.enabled ?? true)),
+    staleTime: 60_000,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase
+        .rpc("legal_norm_lookup", {
+          p_query: normalized,
+          p_limit: 10,
+        })
+        .abortSignal(signal);
+      if (error) throw new Error(error.message);
+      return parseLegalNormHits(data);
+    },
+  });
+  return {
+    ...result,
+    norm,
+    items: (result.data ?? []) as LegalNormHit[],
+  };
+}
+
+export interface UseLegalSearchSuggestionsOptions {
+  enabled?: boolean;
+  debounceMs?: number;
+  limit?: number;
+}
+
+/**
+ * Liefert Autovervollständigung für Gesetze, aufgelöste Normen und
+ * juristische Begriffe. Die Eingabe wird leicht entprellt, damit nicht jede
+ * Tastaturbewegung eine Anfrage auslöst; die RPC begrenzt Länge und Anzahl.
+ */
+export function useLegalSearchSuggestions(
+  query: string,
+  options: UseLegalSearchSuggestionsOptions = {},
+) {
+  const { userId, tenantId } = useKnowledgeScope();
+  const normalized = normalizeLegalSearchQuery(query);
+  const [debounced, setDebounced] = useState(normalized);
+  const debounceMs = Math.max(options.debounceMs ?? 200, 0);
+  const effectiveQuery = debounceMs === 0 ? normalized : debounced;
+
+  useEffect(() => {
+    if (debounceMs === 0) return;
+    const timer = window.setTimeout(() => setDebounced(normalized), debounceMs);
+    return () => window.clearTimeout(timer);
+  }, [normalized, debounceMs]);
+
+  const enabled =
+    Boolean(userId && tenantId) &&
+    effectiveQuery.length >= 2 &&
+    (options.enabled ?? true);
+  const result = useQuery({
+    queryKey: legalSearchSuggestionsKey(userId, tenantId, effectiveQuery),
+    enabled,
+    staleTime: 60_000,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase
+        .rpc("legal_search_suggest", {
+          p_query: effectiveQuery,
+          p_limit: options.limit ?? LEGAL_SEARCH_SUGGESTION_LIMIT,
+        })
+        .abortSignal(signal);
+      if (error) throw new Error(error.message);
+      return parseLegalSearchSuggestions(data);
+    },
+  });
+  return {
+    ...result,
+    query: effectiveQuery,
+    items: (result.data ?? []) as LegalSearchSuggestion[],
+    debouncing: debounceMs > 0 && normalized !== debounced,
+  };
+}
+
+export interface UseLegalSearchHistoryOptions {
+  enabled?: boolean;
+}
+
+/** Persönliche Suchhistorie des aktiven Büros; ausschließlich eigene Zeilen. */
+export function useLegalSearchHistory(
+  options: UseLegalSearchHistoryOptions = {},
+) {
+  const { userId, tenantId } = useKnowledgeScope();
+  return useQuery({
+    queryKey: legalSearchHistoryKey(userId, tenantId),
+    enabled: Boolean(userId && tenantId && (options.enabled ?? true)),
+    staleTime: 30_000,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase
+        .rpc("legal_search_history_list", {
+          p_tenant: tenantId!,
+          p_limit: LEGAL_SEARCH_HISTORY_LIMIT,
+        })
+        .abortSignal(signal);
+      if (error) throw new Error(error.message);
+      return parseLegalSearchHistory(data);
+    },
+  });
+}
+
+export interface LegalSearchHistoryInput {
+  query: string;
+  kind?: "suche" | "norm";
+  resultCount?: number;
+}
+
+/**
+ * Schreiben, Entfernen und Leeren der Suchhistorie. Alle drei RPCs prüfen die
+ * Bürozugehörigkeit serverseitig; der Client übergibt nur die Anfrage.
+ */
+export function useLegalSearchHistoryMutations() {
+  const client = useQueryClient();
+  const { userId, tenantId } = useKnowledgeScope();
+  const invalidate = () => {
+    void client.invalidateQueries({
+      queryKey: legalSearchHistoryKey(userId, tenantId),
+    });
+  };
+  const record = useMutation({
+    mutationFn: async (input: LegalSearchHistoryInput) => {
+      if (!userId || !tenantId) {
+        throw new Error("Bitte anmelden und ein Büro wählen.");
+      }
+      const query = normalizeLegalSearchQuery(input.query);
+      if (query.length < 2) return null;
+      const { data, error } = await supabase.rpc("legal_search_history_record", {
+        p_tenant: tenantId,
+        p_query: query,
+        p_kind: input.kind ?? "suche",
+        p_result_count: input.resultCount ?? 0,
+      });
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    onSuccess: (data) => {
+      if (data) invalidate();
+    },
+  });
+  const remove = useMutation({
+    mutationFn: async (historyId: string) => {
+      if (!userId || !tenantId) {
+        throw new Error("Bitte anmelden und ein Büro wählen.");
+      }
+      const { data, error } = await supabase.rpc("legal_search_history_delete", {
+        p_tenant: tenantId,
+        p_history: historyId,
+      });
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    onSuccess: invalidate,
+  });
+  const clear = useMutation({
+    mutationFn: async () => {
+      if (!userId || !tenantId) {
+        throw new Error("Bitte anmelden und ein Büro wählen.");
+      }
+      const { data, error } = await supabase.rpc("legal_search_history_clear", {
+        p_tenant: tenantId,
+      });
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    onSuccess: invalidate,
+  });
+  return { record, remove, clear };
 }
 
 export interface UseLawKnowledgeOptions {
@@ -689,6 +913,7 @@ export function useLawProvisionNoteMutations() {
         p_version: input.data.versionId ?? undefined,
         p_question: input.data.questionId ?? undefined,
         p_body: input.data.body,
+        p_paragraph: input.data.paragraphLabel ?? undefined,
         p_note: input.data.noteId ?? undefined,
         p_expected_revision: input.data.expectedRevision ?? undefined,
       });
@@ -959,5 +1184,323 @@ export function useKnowledgeLawMutations() {
       throw new Error("Unbekannte Gesetzesverknüpfung.");
     },
     onSettled: () => invalidateLawRoots(client, userId, tenantId),
+  });
+}
+
+// Persönliche Markierungen, private Notizen, Notizhistorie und Aufgabenbezüge.
+// Alle Abfragen sind auf das aktive Büro und die eigene Person begrenzt; die
+// RPCs prüfen dieselbe Grenze erneut.
+
+export const lawTextHighlightsKey = (
+  userId: string | undefined,
+  tenantId: string | undefined,
+  lawId: string | null | undefined,
+  provisionId: string | null | undefined,
+  versionId: string | null | undefined,
+) =>
+  [
+    ...lawsKey(userId, tenantId),
+    "text-highlights",
+    lawId,
+    provisionId,
+    versionId,
+  ] as const;
+
+export const lawPrivateNotesKey = (
+  userId: string | undefined,
+  tenantId: string | undefined,
+  lawId: string | null | undefined,
+  provisionId: string | null | undefined,
+) =>
+  [...lawsKey(userId, tenantId), "private-notes", lawId, provisionId] as const;
+
+export const lawProvisionNoteHistoryKey = (
+  userId: string | undefined,
+  tenantId: string | undefined,
+  noteId: string | null | undefined,
+) => [...lawsKey(userId, tenantId), "note-history", noteId] as const;
+
+export const lawProvisionTasksKey = (
+  userId: string | undefined,
+  tenantId: string | undefined,
+  lawId: string | null | undefined,
+  provisionId: string | null | undefined,
+) => [...lawsKey(userId, tenantId), "provision-tasks", lawId, provisionId] as const;
+
+function readItems<T>(value: unknown): T[] {
+  if (!value || typeof value !== "object") return [];
+  const items = (value as { items?: unknown }).items;
+  return Array.isArray(items) ? (items as T[]) : [];
+}
+
+/** Eigene Textmarker der Norm; fremde Markierungen liefert die RPC nie. */
+export function useLawTextHighlights(
+  lawId: string | null | undefined,
+  provisionId: string | null | undefined,
+  versionId: string | null | undefined,
+) {
+  const { userId, tenantId } = useKnowledgeScope();
+  return useQuery({
+    queryKey: lawTextHighlightsKey(userId, tenantId, lawId, provisionId, versionId),
+    enabled: Boolean(userId && tenantId && lawId && provisionId),
+    staleTime: 30_000,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase
+        .rpc("law_text_highlights_list", {
+          p_tenant: tenantId!,
+          p_act: lawId!,
+          p_provision: provisionId!,
+          p_version: versionId ?? undefined,
+        })
+        .abortSignal(signal);
+      if (error) throw new Error(error.message);
+      return readItems<LawTextHighlight>(data);
+    },
+  });
+}
+
+export interface LawHighlightSaveInput {
+  lawId: string;
+  provisionId: string;
+  versionId: string;
+  quote: string;
+  paragraphLabel?: string | null;
+  contextBefore?: string | null;
+  contextAfter?: string | null;
+}
+
+export function useLawTextHighlightMutations() {
+  const client = useQueryClient();
+  const { userId, tenantId } = useKnowledgeScope();
+  const invalidate = () => {
+    void client.invalidateQueries({ queryKey: lawsKey(userId, tenantId) });
+  };
+  const save = useMutation({
+    mutationFn: async (input: LawHighlightSaveInput) => {
+      if (!userId || !tenantId) {
+        throw new Error("Bitte anmelden und ein Büro wählen.");
+      }
+      const { data, error } = await supabase.rpc("law_text_highlight_save", {
+        p_tenant: tenantId,
+        p_act: input.lawId,
+        p_provision: input.provisionId,
+        p_version: input.versionId,
+        p_quote: input.quote,
+        p_paragraph: input.paragraphLabel ?? undefined,
+        p_before: input.contextBefore ?? undefined,
+        p_after: input.contextAfter ?? undefined,
+      });
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    onSuccess: invalidate,
+  });
+  const remove = useMutation({
+    mutationFn: async (highlightId: string) => {
+      if (!userId || !tenantId) {
+        throw new Error("Bitte anmelden und ein Büro wählen.");
+      }
+      const { data, error } = await supabase.rpc("law_text_highlight_delete", {
+        p_tenant: tenantId,
+        p_highlight: highlightId,
+      });
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    onSuccess: invalidate,
+  });
+  const carry = useMutation({
+    mutationFn: async (input: { highlightId: string; targetVersionId: string }) => {
+      if (!userId || !tenantId) {
+        throw new Error("Bitte anmelden und ein Büro wählen.");
+      }
+      const { data, error } = await supabase.rpc("law_text_highlight_carry", {
+        p_tenant: tenantId,
+        p_highlight: input.highlightId,
+        p_target_version: input.targetVersionId,
+      });
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    onSuccess: invalidate,
+  });
+  return { save, remove, carry };
+}
+
+/** Private Notizen zur Norm; Sichtbarkeit ausschließlich beim eigenen Konto. */
+export function useLawPrivateNotes(
+  lawId: string | null | undefined,
+  provisionId: string | null | undefined,
+  versionId: string | null | undefined,
+) {
+  const { userId, tenantId } = useKnowledgeScope();
+  return useQuery({
+    queryKey: lawPrivateNotesKey(userId, tenantId, lawId, provisionId),
+    enabled: Boolean(userId && tenantId && lawId && provisionId),
+    staleTime: 30_000,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase
+        .rpc("law_private_notes_list", {
+          p_tenant: tenantId!,
+          p_act: lawId!,
+          p_provision: provisionId!,
+          p_version: versionId ?? undefined,
+        })
+        .abortSignal(signal);
+      if (error) throw new Error(error.message);
+      return readItems<LawPrivateNote>(data);
+    },
+  });
+}
+
+export interface LawPrivateNoteSaveInput {
+  lawId: string;
+  provisionId: string;
+  body: string;
+  versionId?: string | null;
+  paragraphLabel?: string | null;
+  highlightId?: string | null;
+  noteId?: string | null;
+  expectedRevision?: number | null;
+}
+
+export function useLawPrivateNoteMutations() {
+  const client = useQueryClient();
+  const { userId, tenantId } = useKnowledgeScope();
+  const invalidate = () => {
+    void client.invalidateQueries({ queryKey: lawsKey(userId, tenantId) });
+  };
+  const save = useMutation({
+    mutationFn: async (input: LawPrivateNoteSaveInput) => {
+      if (!userId || !tenantId) {
+        throw new Error("Bitte anmelden und ein Büro wählen.");
+      }
+      const { data, error } = await supabase.rpc("law_private_note_save", {
+        p_tenant: tenantId,
+        p_act: input.lawId,
+        p_provision: input.provisionId,
+        p_body: input.body,
+        p_version: input.versionId ?? undefined,
+        p_paragraph: input.paragraphLabel ?? undefined,
+        p_highlight: input.highlightId ?? undefined,
+        p_note: input.noteId ?? undefined,
+        p_expected_revision: input.expectedRevision ?? undefined,
+      });
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    onSuccess: invalidate,
+  });
+  const remove = useMutation({
+    mutationFn: async (noteId: string) => {
+      if (!userId || !tenantId) {
+        throw new Error("Bitte anmelden und ein Büro wählen.");
+      }
+      const { data, error } = await supabase.rpc("law_private_note_delete", {
+        p_tenant: tenantId,
+        p_note: noteId,
+      });
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    onSuccess: invalidate,
+  });
+  const carry = useMutation({
+    mutationFn: async (input: { noteId: string; targetVersionId: string }) => {
+      if (!userId || !tenantId) {
+        throw new Error("Bitte anmelden und ein Büro wählen.");
+      }
+      const { data, error } = await supabase.rpc("law_private_note_carry", {
+        p_tenant: tenantId,
+        p_note: input.noteId,
+        p_target_version: input.targetVersionId,
+      });
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    onSuccess: invalidate,
+  });
+  return { save, remove, carry };
+}
+
+/** Änderungshistorie einer gemeinsamen Büronotiz; nur lesend. */
+export function useLawProvisionNoteHistory(
+  noteId: string | null | undefined,
+  enabled = true,
+) {
+  const { userId, tenantId } = useKnowledgeScope();
+  return useQuery({
+    queryKey: lawProvisionNoteHistoryKey(userId, tenantId, noteId),
+    enabled: Boolean(userId && tenantId && noteId && enabled),
+    staleTime: 15_000,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase
+        .rpc("law_provision_note_history_list", {
+          p_tenant: tenantId!,
+          p_note: noteId!,
+          p_limit: 20,
+        })
+        .abortSignal(signal);
+      if (error) throw new Error(error.message);
+      return readItems<LawProvisionNoteHistoryEntry>(data);
+    },
+  });
+}
+
+/** Bestehende normbezogene Aufgaben; die Aufgabenrichtlinien gelten weiter. */
+export function useLawProvisionTasks(
+  lawId: string | null | undefined,
+  provisionId: string | null | undefined,
+  enabled = true,
+) {
+  const { userId, tenantId } = useKnowledgeScope();
+  return useQuery({
+    queryKey: lawProvisionTasksKey(userId, tenantId, lawId, provisionId),
+    enabled: Boolean(userId && tenantId && lawId && provisionId && enabled),
+    staleTime: 30_000,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase
+        .rpc("law_provision_tasks_list", {
+          p_tenant: tenantId!,
+          p_act: lawId!,
+          p_provision: provisionId!,
+          p_limit: 20,
+        })
+        .abortSignal(signal);
+      if (error) throw new Error(error.message);
+      return readItems<LawProvisionTask>(data);
+    },
+  });
+}
+
+/** Verknüpft eine neu erstellte Aufgabe mit Gesetz, Norm und Fassung. */
+export function useLawTaskLink() {
+  const client = useQueryClient();
+  const { userId, tenantId } = useKnowledgeScope();
+  return useMutation({
+    mutationFn: async (input: {
+      taskId: string;
+      lawId: string;
+      provisionId: string;
+      versionId?: string | null;
+      paragraphLabel?: string | null;
+    }) => {
+      if (!userId || !tenantId) {
+        throw new Error("Bitte anmelden und ein Büro wählen.");
+      }
+      const { data, error } = await supabase.rpc("law_task_link_create", {
+        p_tenant: tenantId,
+        p_task: input.taskId,
+        p_act: input.lawId,
+        p_provision: input.provisionId,
+        p_version: input.versionId ?? undefined,
+        p_paragraph: input.paragraphLabel ?? undefined,
+      });
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: lawsKey(userId, tenantId) });
+    },
   });
 }

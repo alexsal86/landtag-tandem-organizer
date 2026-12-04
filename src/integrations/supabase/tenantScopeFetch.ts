@@ -151,6 +151,27 @@ export function scopeTenantPayload(
   return payload;
 }
 
+/**
+ * Ein ausdrückliches x-tenant-id bindet genau diese Anfrage an den Zielmandanten.
+ * Ohne Header bleibt der validierte aktive Scope samt Wechselprüfung bestehen.
+ */
+function requestScope(headers: Headers): {
+  scope: ActiveTenantScope | null;
+  explicitlyScoped: boolean;
+  revision: number | null;
+} {
+  const active = getActiveTenantScope();
+  const requested = headers.get("x-tenant-id")?.trim();
+  if (!requested) {
+    return { scope: active, explicitlyScoped: false, revision: getTenantScopeRevision() };
+  }
+  return {
+    scope: { userId: active?.userId ?? "", tenantId: requested },
+    explicitlyScoped: true,
+    revision: null,
+  };
+}
+
 function errorResponse(error: TenantScopeError): Response {
   return new Response(JSON.stringify({
     message: error.message,
@@ -174,9 +195,8 @@ export function createTenantScopeFetch(
     const base = new URL(baseUrl);
     if (url.origin !== base.origin) return send(input, init);
     if (url.pathname.startsWith("/functions/v1/")) {
-      const scope = getActiveTenantScope();
-      const revision = getTenantScopeRevision();
       const headers = new Headers(init.headers ?? original?.headers);
+      const { scope, explicitlyScoped, revision } = requestScope(headers);
       // Only deployed endpoints with tenant-header CORS support receive this header.
       const scopedEndpoints = new Set([
         "archive-letter", "geocode-contact-address", "batch-geocode-contacts",
@@ -185,9 +205,11 @@ export function createTenantScopeFetch(
         "test-rss-feed", "run-automation-rule", "matrix-decision-handler",
         "send-event-invitation", "send-appointment-invitation", "manage-tenant-user",
       ]);
-      if (scope && scopedEndpoints.has(url.pathname.split("/").pop() ?? "")) headers.set("x-tenant-id", scope.tenantId);
+      if (scope && !explicitlyScoped && scopedEndpoints.has(url.pathname.split("/").pop() ?? "")) {
+        headers.set("x-tenant-id", scope.tenantId);
+      }
       const response = await send(input, { ...init, headers });
-      if (revision !== getTenantScopeRevision()) return errorResponse(new TenantScopeError(
+      if (revision !== null && revision !== getTenantScopeRevision()) return errorResponse(new TenantScopeError(
         "Der Arbeitsbereich wurde während der Anfrage gewechselt.", "TENANT_SCOPE_CHANGED", 409,
       ));
       return response;
@@ -198,8 +220,8 @@ export function createTenantScopeFetch(
     const table = url.pathname.slice("/rest/v1/".length);
     const guarded = isTenantScopedTable(table) || table.startsWith("rpc/");
     const hasTenantContext = guarded || DECISION_CHILD_TABLES.has(table);
-    const scope = getActiveTenantScope();
-    const revision = getTenantScopeRevision();
+    const headers = new Headers(init.headers ?? original?.headers);
+    const { scope, revision } = requestScope(headers);
     let rewrittenBody: string | undefined;
 
     try {
@@ -218,7 +240,6 @@ export function createTenantScopeFetch(
       return errorResponse(new TenantScopeError("Ungültige Schreibdaten.", "TENANT_SCOPE_INVALID", 400));
     }
 
-    const headers = new Headers(init.headers ?? original?.headers);
     if (hasTenantContext && scope) headers.set("x-tenant-id", scope.tenantId);
     let response: Response;
     if (original) {
@@ -230,7 +251,7 @@ export function createTenantScopeFetch(
       response = await send(url, { ...init, headers, ...(rewrittenBody !== undefined ? { body: rewrittenBody } : {}) });
     }
 
-    if (hasTenantContext && revision !== getTenantScopeRevision()) {
+    if (hasTenantContext && revision !== null && revision !== getTenantScopeRevision()) {
       return errorResponse(new TenantScopeError(
         "Der Arbeitsbereich wurde während der Anfrage gewechselt.",
         "TENANT_SCOPE_CHANGED",

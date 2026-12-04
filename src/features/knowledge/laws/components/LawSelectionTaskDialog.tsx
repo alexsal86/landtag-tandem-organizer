@@ -25,6 +25,8 @@ interface LawSelectionTaskDialogProps {
   lawTitle: string;
   lawShortTitle?: string;
   lawUrl: string;
+  /** Strukturierter Normbezug; der Aufrufer prüft Berechtigung und Ziel. */
+  linkTask?: (taskId: string) => Promise<unknown>;
   onClose: () => void;
   onCreated?: () => void;
 }
@@ -40,6 +42,7 @@ export function LawSelectionTaskDialog({
   lawTitle,
   lawShortTitle = "",
   lawUrl,
+  linkTask,
   onClose,
   onCreated,
 }: LawSelectionTaskDialogProps) {
@@ -94,6 +97,15 @@ export function LawSelectionTaskDialog({
         .select("id, title")
         .single();
       if (error) throw error;
+      if (linkTask) {
+        // Der strukturierte Normbezug ergänzt den Text der Aufgabe; die
+        // Aufgabe selbst bleibt allein im Aufgabenbereich pflegbar.
+        try {
+          await linkTask(createdTask.id);
+        } catch (linkError) {
+          debugConsole.error("Error linking task to norm:", linkError);
+        }
+      }
       if (assignee && assignee !== user.id) {
         await notifyTaskShared({
           recipientUserId: assignee,

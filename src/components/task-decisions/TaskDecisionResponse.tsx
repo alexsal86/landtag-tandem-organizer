@@ -13,7 +13,7 @@ import { RichTextDisplay } from "@/components/ui/RichTextDisplay";
 import { ResponseOption, getColorClasses, getDefaultOptions } from "@/lib/decisionTemplates";
 import { notify } from "@/lib/notify";
 import { getDecisionRecommendationStyle } from "./recommendationStyle";
-import { markDecisionNotificationsRead, respondToDecision } from "@/features/decisions/api";
+import { markDecisionNotificationsRead, respondToDecision, type DecisionRequestContext } from "@/features/decisions/api";
 import { useTenant } from "@/hooks/useTenant";
 
 interface ResponseSubmitMeta {
@@ -31,6 +31,8 @@ interface TaskDecisionResponseProps {
   disabled?: boolean;
   showCreatorResponse?: boolean;
   renderActions?: (submit: (responseType: string, comment?: string) => Promise<void>, busy: boolean) => React.ReactNode;
+  /** Zielkontext; fehlt er, bleibt der aktive Büromandant der Rückfall. */
+  context?: DecisionRequestContext;
 }
 
 interface ResponseData {
@@ -87,9 +89,10 @@ export const TaskDecisionResponse = ({
   disabled = false,
   showCreatorResponse = true,
   renderActions,
+  context,
 }: TaskDecisionResponseProps) => {
   const { currentTenant } = useTenant();
-  const tenantId = currentTenant?.id;
+  const tenantId = context?.tenantId || currentTenant?.id;
   const [isQuestionDialogOpen, setIsQuestionDialogOpen] = useState(false);
   const [questionComment, setQuestionComment] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -135,6 +138,7 @@ export const TaskDecisionResponse = ({
         .select('response_options')
         .eq('id', decisionId)
         .eq('tenant_id', tenantId)
+        .setHeader('x-tenant-id', tenantId)
         .maybeSingle();
 
       if (error) {
@@ -150,6 +154,7 @@ export const TaskDecisionResponse = ({
   };
 
   const loadCurrentResponse = async () => {
+    if (!tenantId) return;
     try {
       const { data, error } = await supabase
         .from('task_decision_responses')
@@ -159,6 +164,7 @@ export const TaskDecisionResponse = ({
         .is('parent_response_id', null)
         .order('created_at', { ascending: false })
         .limit(1)
+        .setHeader('x-tenant-id', tenantId!)
         .maybeSingle();
 
       if (error) throw error;
@@ -185,15 +191,16 @@ export const TaskDecisionResponse = ({
       // die Datenbank, und eine bestehende Antwort wird dort aktualisiert statt
       // dupliziert. Abschluss- und Kommentar-Meldungen entstehen per Trigger.
       const trimmedComment = comment?.trim();
+      const requestContext = tenantId ? { tenantId } : undefined;
       try {
-        await respondToDecision(decisionId, responseType, trimmedComment || undefined);
+        await respondToDecision(decisionId, responseType, trimmedComment || undefined, requestContext);
       } catch (error) {
         debugConsole.error('Error submitting response:', error);
         throw new Error(error instanceof Error ? error.message : 'Antwort konnte nicht gespeichert werden.');
       }
 
       // Nur die Anfrage-Meldung dieser Entscheidung als gelesen markieren.
-      await markDecisionNotificationsRead(decisionId);
+      await markDecisionNotificationsRead(decisionId, requestContext);
 
       // Brief- und Terminfolgen (Freigabe, Rückgabe, Terminanlage) wendet die
       // Datenbank nach dem Speichern der Antwort selbst an – für alle Kanäle

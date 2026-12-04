@@ -64,6 +64,8 @@ const MyWorkDecisionCardInner = ({ decision, isHighlighted, highlightRef, onOpen
   const [resolvedDeputyName, setResolvedDeputyName] = useState<string | null>(null);
   const responseRefreshTimeoutRef = useRef<number | null>(null);
   const { currentTenant } = useTenant();
+  const decisionTenantId = decision.tenant_id ?? currentTenant?.id;
+  const decisionContext = decisionTenantId ? { tenantId: decisionTenantId } : undefined;
 
   const { appointmentLink, appointmentRequestNarrative, displayDescription, isAppointmentRequest, isRequestedStartValid, plainDescription, requestedStart, requestedTitle, summary, summaryItems, targetDeputy, winningResponse } = useDecisionCardDerivedData(decision);
 
@@ -195,7 +197,12 @@ const MyWorkDecisionCardInner = ({ decision, isHighlighted, highlightRef, onOpen
       if (!existingResponse) throw new Error("Keine Rückmeldung gefunden, die ergänzt werden kann.");
       // Die Begründung ist eine Änderung der eigenen Antwort und läuft über
       // denselben serverseitigen Weg wie die Abstimmung selbst.
-      await respondToDecision(decision.id, existingResponse.response_type, commentDraft.trim());
+      await respondToDecision(
+        decision.id,
+        existingResponse.response_type,
+        commentDraft.trim(),
+        decisionContext,
+      );
       notify.success("Begründung gespeichert", { description: "Deine Begründung wurde als Rückmeldung zur Entscheidung gespeichert." 
 });
       clearResponseRefreshTimeout();
@@ -314,6 +321,7 @@ const MyWorkDecisionCardInner = ({ decision, isHighlighted, highlightRef, onOpen
                 setCommentDraft={setCommentDraft}
                 showCommentEditor={showCommentEditor}
                 showCommentPrompt={showCommentPrompt}
+                contextTenantId={decisionTenantId}
               />
 
               <div className="border-t border-border/70 pt-3 text-xs text-muted-foreground space-y-2">

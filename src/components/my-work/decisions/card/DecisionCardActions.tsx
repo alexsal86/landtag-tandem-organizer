@@ -18,12 +18,13 @@ interface DecisionCardActionsProps {
   setCommentDraft: (value: string) => void;
   showCommentEditor: boolean;
   showCommentPrompt: boolean;
+  contextTenantId?: string;
 }
 
-export function DecisionCardActions({ commentEditorKey, decision, handleCompleteImmediately, handleOpenJustificationEditor, handleSubmitJustification, isSubmittingComment, onResponseSubmitted, promptColorClasses, sanitizedCommentDraft, setCommentDraft, showCommentEditor, showCommentPrompt }: DecisionCardActionsProps) {
+export function DecisionCardActions({ commentEditorKey, decision, handleCompleteImmediately, handleOpenJustificationEditor, handleSubmitJustification, isSubmittingComment, onResponseSubmitted, promptColorClasses, sanitizedCommentDraft, setCommentDraft, showCommentEditor, showCommentPrompt, contextTenantId }: DecisionCardActionsProps) {
   return (
     <>
-      {decision.isParticipant && decision.participant_id && (
+      {decision.isParticipant && decision.participant_id && decision.can_vote !== false && (
         <TaskDecisionResponse
           decisionId={decision.id}
           participantId={decision.participant_id || ""}
@@ -33,6 +34,7 @@ export function DecisionCardActions({ commentEditorKey, decision, handleComplete
           layout="decision-panel"
           disabled={!decision.isParticipant || !decision.participant_id}
           showCreatorResponse={false}
+          context={contextTenantId ? { tenantId: contextTenantId } : undefined}
         />
       )}
 

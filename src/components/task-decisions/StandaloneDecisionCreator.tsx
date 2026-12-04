@@ -6,7 +6,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import SimpleRichTextEditor from "@/components/ui/SimpleRichTextEditor";
 import { MultiSelect } from "@/components/ui/multi-select-simple";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Vote, Mail, Plus, MessageSquare, Globe, Star, Loader2, Check, ChevronLeft, ChevronRight } from "lucide-react";
+import { Vote, Mail, Plus, MessageSquare, Globe, Star, Loader2, Check, ChevronLeft, ChevronRight, Landmark, FileSignature } from "lucide-react";
 import { DecisionFileUpload } from "./DecisionFileUpload";
 import { TopicSelector } from "@/components/topics/TopicSelector";
 import { ResponseOptionsEditor } from "./ResponseOptionsEditor";
@@ -14,6 +14,7 @@ import { ResponseOptionsPreview } from "./ResponseOptionsPreview";
 import { DecisionRuleEditor } from "./DecisionRuleEditor";
 import { DECISION_TEMPLATES } from "@/lib/decisionTemplates";
 import { useDecisionCreator } from "./hooks/useDecisionCreator";
+import type { DecisionContextSummary } from "@/features/decisions/api";
 
 interface StandaloneDecisionCreatorProps {
   onDecisionCreated: () => void;
@@ -25,6 +26,7 @@ interface StandaloneDecisionCreatorProps {
   defaultTitle?: string;
   defaultDescription?: string;
   onCreatedWithId?: (decisionId: string) => void;
+  decisionContexts?: DecisionContextSummary[];
 }
 
 const WIZARD_STEPS = [
@@ -84,6 +86,7 @@ export const StandaloneDecisionCreator = ({
   defaultTitle,
   defaultDescription,
   onCreatedWithId,
+  decisionContexts,
 }: StandaloneDecisionCreatorProps) => {
   const {
     isOpen,
@@ -121,6 +124,17 @@ export const StandaloneDecisionCreator = ({
     customOptions,
     setCustomOptions,
     currentOptions,
+    factionContexts,
+    targetTenantId,
+    setTargetTenantId,
+    targetContext,
+    isFraktion,
+    procedureKind,
+    setProcedureKind,
+    draftVersion,
+    setDraftVersion,
+    draftBody,
+    setDraftBody,
   } = useDecisionCreator({
     taskId: undefined,
     caseItemId,
@@ -131,13 +145,15 @@ export const StandaloneDecisionCreator = ({
     initialDescription: defaultDescription,
     onDecisionCreated,
     onCreatedWithId,
+    decisionContexts,
   });
   const [step, setStep] = useState(1);
 
   const recommendedOption = currentOptions.find((option) => option.recommended);
   const canGoToNextStep = useMemo(() => {
     if (step === 1) {
-      return Boolean(title.trim());
+      return Boolean(title.trim())
+        && (!isFraktion || Boolean(draftVersion.trim() && draftBody.trim()));
     }
 
     if (step === 2) {
@@ -145,7 +161,7 @@ export const StandaloneDecisionCreator = ({
     }
 
     return true;
-  }, [currentOptions.length, step, title]);
+  }, [currentOptions.length, draftBody, draftVersion, isFraktion, step, title]);
 
   useEffect(() => {
     if (isOpen) {
@@ -206,6 +222,82 @@ export const StandaloneDecisionCreator = ({
 
           {step === 1 && (
             <div className="space-y-4">
+              {factionContexts.length > 0 && (
+                <div className="rounded-md border bg-muted/30 p-3">
+                  <label className="text-sm font-medium flex items-center gap-1.5">
+                    <Landmark className="h-4 w-4" />
+                    Arbeitsbereich
+                  </label>
+                  <Select value={targetTenantId} onValueChange={setTargetTenantId}>
+                    <SelectTrigger className="mt-1 bg-background">
+                      <SelectValue placeholder="Arbeitsbereich wählen" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(decisionContexts ?? [])
+                        .filter((context) => context.tenantType === "buero" || context.canManage)
+                        .map((context) => (
+                          <SelectItem key={context.tenantId} value={context.tenantId}>
+                            {context.tenantType === "fraktion" ? "Fraktion" : "Büro"} · {context.tenantName}
+                          </SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Der globale Büromandant wird dabei nicht gewechselt.
+                  </p>
+                </div>
+              )}
+
+              {isFraktion && (
+                <div className="space-y-3 rounded-md border border-palette-purple/30 bg-palette-purple/5 p-3">
+                  <div className="flex items-center gap-1.5 text-sm font-semibold">
+                    <FileSignature className="h-4 w-4 text-palette-purple" />
+                    Fraktionsverfahren
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="text-sm font-medium">Verfahrensart</label>
+                      <Select
+                        value={procedureKind}
+                        onValueChange={(value) => setProcedureKind(value as typeof procedureKind)}
+                      >
+                        <SelectTrigger className="mt-1 bg-background">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="mitzeichnung">Mitzeichnung</SelectItem>
+                          <SelectItem value="beschluss">Beschluss</SelectItem>
+                          <SelectItem value="fachliche_freigabe">Fachliche Freigabe</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium">Entwurfsfassung</label>
+                      <Input
+                        value={draftVersion}
+                        onChange={(event) => setDraftVersion(event.target.value)}
+                        placeholder="z. B. 1.0"
+                        className="mt-1 bg-background"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium">Verbindlicher Entwurfstext</label>
+                    <div className="mt-1 rounded-md bg-background">
+                      <SimpleRichTextEditor
+                        initialContent={draftBody}
+                        onChange={setDraftBody}
+                        placeholder="Text der verbindlichen Entwurfsfassung"
+                        minHeight="100px"
+                      />
+                    </div>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Die Fassung wird unveränderlich gespeichert und ist für alle Teilnehmenden verbindlich.
+                  </p>
+                </div>
+              )}
+
               <div>
                 <label className="text-sm font-medium">Titel</label>
                 <Input
@@ -232,17 +324,19 @@ export const StandaloneDecisionCreator = ({
                 />
               </div>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="flex items-center space-x-2 rounded-md border p-3">
-                  <Checkbox
-                    id="visible-to-all"
-                    checked={visibleToAll}
-                    onCheckedChange={(checked) => setVisibleToAll(checked === true)}
-                  />
-                  <label htmlFor="visible-to-all" className="text-sm font-medium flex items-center">
-                    <Globe className="h-4 w-4 mr-1" />
-                    Öffentlich (für alle sichtbar)
-                  </label>
-                </div>
+                {!isFraktion && (
+                  <div className="flex items-center space-x-2 rounded-md border p-3">
+                    <Checkbox
+                      id="visible-to-all"
+                      checked={visibleToAll}
+                      onCheckedChange={(checked) => setVisibleToAll(checked === true)}
+                    />
+                    <label htmlFor="visible-to-all" className="text-sm font-medium flex items-center">
+                      <Globe className="h-4 w-4 mr-1" />
+                      Öffentlich (für alle sichtbar)
+                    </label>
+                  </div>
+                )}
                 <div className="flex items-center space-x-2 rounded-md border p-3">
                   <Checkbox
                     id="priority"
@@ -342,7 +436,10 @@ export const StandaloneDecisionCreator = ({
             <div className="space-y-4">
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <div>
-                  <label className="text-sm font-medium">Benutzer auswählen{!visibleToAll && ' (mindestens einer erforderlich)'}</label>
+                  <label className="text-sm font-medium">
+                    {isFraktion ? "Fraktionsmitglieder auswählen" : "Benutzer auswählen"}
+                    {(!visibleToAll || isFraktion) && ' (mindestens einer erforderlich)'}
+                  </label>
                   {profilesLoaded ? (
                     <MultiSelect
                       options={userOptions}
@@ -356,6 +453,7 @@ export const StandaloneDecisionCreator = ({
                     </div>
                   )}
                 </div>
+                {!isFraktion && (
                 <div className="space-y-3 rounded-md border p-4">
                   <div className="flex items-center space-x-2">
                     <Checkbox
@@ -380,8 +478,10 @@ export const StandaloneDecisionCreator = ({
                     </label>
                   </div>
                 </div>
+                )}
               </div>
 
+              {!isFraktion && (
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-[70%_30%]">
                 <div>
                   <label className="text-sm font-medium">Dateien anhängen (optional)</label>
@@ -402,6 +502,7 @@ export const StandaloneDecisionCreator = ({
                   />
                 </div>
               </div>
+              )}
             </div>
           )}
         </div>

@@ -40,7 +40,7 @@ export const lawsCatalogScenario: TestScenario = {
     "Die Wissensliste zum Gesetz sortiert nach der neuesten Frage bzw. Antwort; ein späteres updated_at verschiebt keinen Eintrag",
     "Norm-Notizen validieren Norm und Fassung serverseitig, sind nicht direkt beschreibbar und bleiben auf das eigene Büro beschränkt",
     "Der Fraktions-Fachvermerk validiert die dauerhafte Norm, ist nicht direkt beschreibbar und wird nur über die Fraktionsaktion für parlamentarische Berater gepflegt",
-    "Die aggregierte Corpus-Nutzung liefert nur Zählwerte und Akten, keine Fragetexte, Notizinhalte oder Bürozuordnungen",
+    "Die aggregierte Corpus-Nutzung liefert nur Zählwerte und Akten, keine Fragetexte, Notizinhalte oder Bürozuordnungen; Suchzahlen beziehen sich auf den angefragten Zeitraum",
     "Der Fraktions-Fachvermerk ist an die dauerhafte Norm gebunden, für verknüpfte Büros lesbar und nur für parlamentarische Berater über eine explizite Fraktionsaktion schreibbar",
   ],
   limitations: [
@@ -417,6 +417,9 @@ export const lawsCatalogScenario: TestScenario = {
           (Boolean(usageRow?.totals) &&
             Number.isFinite(Number(usageRow?.totals?.questions)) &&
             Number.isFinite(Number(usageRow?.totals?.notes)) &&
+            Number.isFinite(Number(usageRow?.totals?.searches)) &&
+            Number.isFinite(Number(usageRow?.totals?.failed_searches)) &&
+            Number((usageRow as { window_days?: number } | null)?.window_days) === 30 &&
             !JSON.stringify(usageRow).includes("tenant_id") &&
             !JSON.stringify(usageRow).includes("question_title") &&
             !JSON.stringify(usageRow).includes("author_name"));

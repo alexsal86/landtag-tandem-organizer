@@ -20,11 +20,8 @@ import { KnowledgeDetailPanel } from "./KnowledgeDetailPanel";
 import { LawCatalog } from "../laws/components/LawCatalog";
 import { LawDetail } from "../laws/components/LawDetail";
 import { useLawFullTextSearch } from "../laws/hooks";
-import {
-  LAW_FULLTEXT_MAX_QUERY,
-  LAW_FULLTEXT_MIN_QUERY,
-  lawFullTextQuestionTitle,
-} from "../laws/fullTextSearch";
+import { lawFullTextQuestionTitle } from "../laws/fullTextSearch";
+import { LawSearchBar } from "../laws/components/LawSearchBar";
 import { KnowledgeLawFilter } from "./KnowledgeLawFilter";
 
 export function KnowledgeWorkspace() {
@@ -186,36 +183,13 @@ function KnowledgeWorkspaceContent() {
           </div>
         )}
         {lawsActive && !lawId && (
-          <div className={styles.search}>
-            <Search className={styles.searchIcon} />
-            <Input
-              ref={lawSearchInput}
-              className={styles.searchInput}
-              aria-label="Gesetzeswortlaut durchsuchen"
-              aria-describedby={
-                lawSearch.trim().length === 1
-                  ? "law-search-min-hint"
-                  : undefined
-              }
-              placeholder="Im Wortlaut suchen (mind. 2 Zeichen) …"
-              maxLength={LAW_FULLTEXT_MAX_QUERY}
-              value={lawSearch}
-              onChange={(event) => setLawSearch(event.target.value)}
-            />
-            {(lawFullText.isFetching ||
-              (lawFullText.debouncing &&
-                lawSearch.trim().length >= LAW_FULLTEXT_MIN_QUERY)) && (
-              <Loader2
-                aria-label="Volltextsuche läuft"
-                className={`${styles.searchPending} animate-spin`}
-              />
-            )}
-          </div>
-        )}
-        {lawsActive && !lawId && lawSearch.trim().length === 1 && (
-          <p id="law-search-min-hint" className={styles.searchHint} role="status">
-            Mindestens 2 Zeichen eingeben.
-          </p>
+          <LawSearchBar
+            query={lawSearch}
+            onQueryChange={setLawSearch}
+            inputRef={lawSearchInput}
+            fullTextPending={lawFullText.isFetching}
+            fullTextDebouncing={lawFullText.debouncing}
+          />
         )}
         {!lawsActive && showTopicFilter && filters.topic && (
           <Button

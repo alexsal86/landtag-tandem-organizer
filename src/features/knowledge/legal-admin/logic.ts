@@ -12,6 +12,8 @@ export const LEGAL_ADMIN_TABS = [
   "overview",
   "acts",
   "import",
+  "quality",
+  "conflicts",
   "history",
   "usage",
   "sources",
@@ -223,6 +225,62 @@ export const usageClassLabel = (value: string): string => {
       return "Gesperrt";
     default:
       return value || "Unbekannt";
+  }
+};
+
+export const conflictKindLabel = (value: string | null | undefined): string => {
+  switch (value) {
+    case "duplicate":
+      return "Doppelte Fassung";
+    case "contradiction":
+      return "Widersprüchliche Fassungen";
+    case "incomplete":
+      return "Unvollständige Fassung";
+    default:
+      return "Unbekannter Konflikt";
+  }
+};
+
+export const conflictStatusLabel = (value: string | null | undefined): string => {
+  switch (value) {
+    case "open":
+      return "Offen";
+    case "in_review":
+      return "In Prüfung";
+    case "resolved":
+      return "Geklärt";
+    case "dismissed":
+      return "Verworfen";
+    default:
+      return value || "Unbekannt";
+  }
+};
+
+export const conflictEventLabel = (value: string | null | undefined): string => {
+  switch (value) {
+    case "opened":
+      return "Prüffall eröffnet";
+    case "status_changed":
+      return "Status geändert";
+    case "assigned":
+      return "Übernommen";
+    case "note":
+      return "Begründung ergänzt";
+    default:
+      return value || "Ereignis";
+  }
+};
+
+export const qualityUpdateReasonLabel = (value: string | null | undefined): string => {
+  switch (value) {
+    case "no_current_version":
+      return "Keine geltende veröffentlichte Fassung";
+    case "newer_unpublished":
+      return "Neuere unveröffentlichte Fassung vorhanden";
+    case "outdated":
+      return "Seit über zwölf Monaten nicht aktualisiert";
+    default:
+      return "Aktualisierung prüfen";
   }
 };
 

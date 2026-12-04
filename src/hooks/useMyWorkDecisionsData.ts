@@ -12,6 +12,11 @@ import { useAuth } from "@/hooks/useAuth";
 import { useTenant } from "@/hooks/useTenant";
 import { useDashboardRealtime } from "@/hooks/useDashboardRealtime";
 import { useDecisionChildRealtime } from "@/features/decisions/useDecisionChildRealtime";
+import {
+  loadFraktionDecisionVersions,
+  type DecisionContextSummary,
+} from "@/features/decisions/api";
+import { usePersonalDecisionContexts } from "@/features/decisions/usePersonalDecisionContexts";
 
 const isEmailFile = (name: string) => /\.(eml|msg)$/i.test(name);
 
@@ -62,15 +67,21 @@ type RpcDecision = {
 type RpcProfile = { user_id: string; display_name: string | null; badge_color: string | null; avatar_url: string | null };
 type RpcResult = { decisions: RpcDecision[]; profiles: RpcProfile[] };
 
-async function fetchMyWorkDecisions(userId: string, tenantId: string): Promise<MyWorkDecision[]> {
-  const { data: rpcData, error: rpcError } = await supabase.rpc("get_my_work_decisions", {
-    p_user_id: userId,
-    p_tenant_id: tenantId,
-  });
+async function fetchMyWorkDecisions(
+  userId: string,
+  context: DecisionContextSummary,
+): Promise<MyWorkDecision[]> {
+  const { data: rpcData, error: rpcError } = await supabase
+    .rpc("get_my_work_decisions", {
+      p_user_id: userId,
+      p_tenant_id: context.tenantId,
+    })
+    .setHeader("x-tenant-id", context.tenantId);
   if (rpcError) throw rpcError;
 
   debugConsole.log("[useMyWorkDecisionsData] RPC ok", {
     userId,
+    tenant: context.tenantName,
     rawCount: Array.isArray((rpcData as unknown as RpcResult | null)?.decisions)
       ? (rpcData as unknown as RpcResult).decisions.length
       : 0,
@@ -92,6 +103,10 @@ async function fetchMyWorkDecisions(userId: string, tenantId: string): Promise<M
       title: item.title,
       description: item.description,
       response_deadline: item.response_deadline,
+      tenant_id: context.tenantId,
+      tenant_name: context.tenantName,
+      tenant_type: context.tenantType,
+      can_vote: context.tenantType === "fraktion" ? context.canVote : undefined,
       status: item.status,
       created_at: item.created_at,
       created_by: item.created_by,
@@ -159,6 +174,21 @@ async function fetchMyWorkDecisions(userId: string, tenantId: string): Promise<M
     }
   }
 
+  if (context.tenantType === "fraktion" && allDecisionsMap.size > 0) {
+    const versions = await loadFraktionDecisionVersions(
+      Array.from(allDecisionsMap.keys()),
+      { tenantId: context.tenantId },
+    );
+    const versionsById = new Map(versions.map((version) => [version.decisionId, version]));
+    allDecisionsMap.forEach((decision, id) => {
+      const version = versionsById.get(id);
+      if (!version) return;
+      decision.procedure_kind = version.kind;
+      decision.draft_version = version.draftVersion;
+      decision.draft_hash = version.contentHash;
+    });
+  }
+
   return Array.from(allDecisionsMap.values()).sort((a, b) => {
     const priorityDifference = (b.priority ?? 0) - (a.priority ?? 0);
     if (priorityDifference !== 0) return priorityDifference;
@@ -179,34 +209,50 @@ async function fetchMyWorkDecisions(userId: string, tenantId: string): Promise<M
 export function useMyWorkDecisionsData(userId?: string) {
   const { user } = useAuth();
   const { currentTenant } = useTenant();
-  const queryKey = ["my-work-decisions", currentTenant?.id, userId] as const;
+  const personalContexts = usePersonalDecisionContexts();
+  const contexts = personalContexts.contexts;
+  // Jeder Zielmandant steht als eigenes Query-Key-Segment, damit die
+  // mandantenbezogene Realtime-Invalidierung auch Fraktionskontexte trifft.
+  const contextTenantIds = contexts.map((context) => context.tenantId).sort();
+  const queryKey = ["my-work-decisions", currentTenant?.id, userId, ...contextTenantIds] as const;
   const reportedErrorRef = useRef<unknown>(null);
   const query = useQuery({
     queryKey,
-    queryFn: () => fetchMyWorkDecisions(userId!, currentTenant!.id),
-    enabled: !!userId && !!currentTenant?.id,
+    queryFn: async () => {
+      const pages = await Promise.all(contexts.map((context) => fetchMyWorkDecisions(userId!, context)));
+      const merged = new Map<string, MyWorkDecision>();
+      for (const page of pages) {
+        for (const decision of page) merged.set(decision.id, decision);
+      }
+      return Array.from(merged.values()).sort((a, b) => {
+        const priorityDifference = (b.priority ?? 0) - (a.priority ?? 0);
+        if (priorityDifference !== 0) return priorityDifference;
+        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      });
+    },
+    enabled: !!userId && contexts.length > 0,
     staleTime: STALE_TIME.LIST_WITH_REALTIME,
     gcTime: 15 * 60_000,
     refetchOnWindowFocus: false,
     refetchInterval: false,
   });
 
-  useDashboardRealtime(user?.id, currentTenant?.id);
+  useDashboardRealtime(user?.id, contexts.map((context) => context.tenantId));
 
   const decisions = query.data ?? [];
   // Antworten, Teilnehmende und Anhänge haben keine tenant_id und lösen keine
   // zuverlässige Änderung an task_decisions aus; deshalb gezielt auf die
-  // geladenen Entscheidungs-IDs hören.
+  // geladenen Entscheidungs-IDs in allen persönlichen Kontexten hören.
   const decisionIds = useMemo(() => decisions.map((decision) => decision.id), [decisions]);
   const refreshDecisionsFromChildren = useCallback(() => {
     void queryClient.invalidateQueries({
-      predicate: (cached) => cached.queryKey[0] === "my-work-decisions" && cached.queryKey.includes(currentTenant?.id),
+      predicate: (cached) => cached.queryKey[0] === "my-work-decisions",
     });
-  }, [currentTenant?.id]);
+  }, []);
   useDecisionChildRealtime({
-    tenantId: currentTenant?.id,
+    tenantIds: contextTenantIds,
     decisionIds,
-    enabled: !!userId,
+    enabled: !!userId && contextTenantIds.length > 0,
     onChange: refreshDecisionsFromChildren,
   });
 
@@ -225,18 +271,19 @@ export function useMyWorkDecisionsData(userId?: string) {
   }, [queryKey]);
 
   const loadDecisions = useCallback(async (_options?: LoadDecisionsOptions) => {
-    if (!userId || !currentTenant?.id) return;
+    if (!userId || contexts.length === 0) return;
     await queryClient.refetchQueries({ queryKey, exact: true });
-  }, [currentTenant?.id, queryKey, userId]);
+  }, [contexts.length, queryKey, userId]);
 
   const error = query.error instanceof Error ? query.error.message : query.error ? String(query.error) : null;
 
   return {
     data: decisions,
     decisions,
+    contexts,
     setDecisions,
-    isLoading: query.isLoading,
-    loading: query.isLoading,
+    isLoading: query.isLoading || personalContexts.isLoading,
+    loading: query.isLoading || personalContexts.isLoading,
     error,
     refetch: loadDecisions,
     loadDecisions,

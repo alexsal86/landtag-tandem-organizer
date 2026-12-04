@@ -5,12 +5,12 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/legacy/migrations",
-    "migrationCount": 1250,
+    "migrationCount": 1256,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
   },
-  "machineCount": 65,
+  "machineCount": 66,
   "anomalies": [],
   "machines": [
     {
@@ -4212,6 +4212,124 @@
       ]
     },
     {
+      "id": "legal_import_conflicts.status",
+      "table": "legal_import_conflicts",
+      "column": "status",
+      "enumType": null,
+      "states": [
+        {
+          "value": "dismissed",
+          "sources": [
+            "param:supabase/migrations/20261204002700_legal_quality_workflow.sql"
+          ]
+        },
+        {
+          "value": "in_review",
+          "sources": [
+            "param:supabase/migrations/20261204002700_legal_quality_workflow.sql"
+          ]
+        },
+        {
+          "value": "open",
+          "sources": [
+            "default:supabase/migrations/20261204002700_legal_quality_workflow.sql",
+            "param:supabase/migrations/20261204002700_legal_quality_workflow.sql"
+          ]
+        },
+        {
+          "value": "resolved",
+          "sources": [
+            "param:supabase/migrations/20261204002700_legal_quality_workflow.sql"
+          ]
+        }
+      ],
+      "initialStates": [
+        "open"
+      ],
+      "transitions": [
+        {
+          "from": null,
+          "to": "dismissed",
+          "kind": "parametric",
+          "param": "v_status",
+          "sources": [
+            "supabase/migrations/20261204002700_legal_quality_workflow.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "in_review",
+          "kind": "parametric",
+          "param": "v_status",
+          "sources": [
+            "supabase/migrations/20261204002700_legal_quality_workflow.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "open",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261204002700_legal_quality_workflow.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "open",
+          "kind": "parametric",
+          "param": "v_status",
+          "sources": [
+            "supabase/migrations/20261204002700_legal_quality_workflow.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "resolved",
+          "kind": "parametric",
+          "param": "v_status",
+          "sources": [
+            "supabase/migrations/20261204002700_legal_quality_workflow.sql"
+          ],
+          "guards": []
+        }
+      ],
+      "guards": [],
+      "reconciliation": null,
+      "limitations": [
+        "Keine Enum- oder CHECK-Beschränkung belegt; die Zustandswerte stammen nur aus Schreibvorgängen und Triggern.",
+        "Kein Trigger im Migrationsbestand gefunden; Übergänge sind nicht durch Trigger abgesichert."
+      ],
+      "findings": [
+        {
+          "kind": "parametrisch",
+          "severity": "info",
+          "states": [
+            "dismissed",
+            "in_review",
+            "open",
+            "resolved"
+          ],
+          "message": "Zielwerte stammen aus Funktionsparametern (v_status); der Ausgangszustand ist im SQL nicht benannt."
+        },
+        {
+          "kind": "sackgasse",
+          "severity": "info",
+          "states": [
+            "dismissed",
+            "in_review",
+            "open",
+            "resolved"
+          ],
+          "message": "Zustände mit Eingang, aber ohne belegten ausgehenden Übergang (möglicher Endzustand)."
+        }
+      ]
+    },
+    {
       "id": "legal_import_runs.status",
       "table": "legal_import_runs",
       "column": "status",
@@ -8349,6 +8467,16 @@
     {
       "table": "event_planning_action_logs",
       "column": "execution_status",
+      "reason": "keine belegten Zustandswerte"
+    },
+    {
+      "table": "legal_import_conflict_events",
+      "column": "from_status",
+      "reason": "keine belegten Zustandswerte"
+    },
+    {
+      "table": "legal_import_conflict_events",
+      "column": "to_status",
       "reason": "keine belegten Zustandswerte"
     },
     {

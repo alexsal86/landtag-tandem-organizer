@@ -85,6 +85,26 @@ vi.mock("../laws/hooks", () => ({
     refetch: vi.fn(),
     fetchNextPage: vi.fn(),
   }),
+  useLegalNormLookup: () => ({
+    items: [],
+    data: [],
+    isFetching: false,
+    isError: false,
+    norm: null,
+  }),
+  useLegalSearchSuggestions: () => ({
+    items: [],
+    data: [],
+    isFetching: false,
+    isError: false,
+    debouncing: false,
+  }),
+  useLegalSearchHistory: () => ({ data: [], isError: false }),
+  useLegalSearchHistoryMutations: () => ({
+    record: { mutate: vi.fn(), isError: false },
+    remove: { mutate: vi.fn(), isPending: false, isError: false },
+    clear: { mutate: vi.fn(), isPending: false, isError: false },
+  }),
 }));
 
 vi.mock("./AskQuestionDialog", () => ({
@@ -108,8 +128,8 @@ function renderWorkspace() {
 it("stellt die Wortlautsuche über die Reiter und entfernt die Katalogsuche", () => {
   renderWorkspace();
 
-  const search = screen.getByRole("textbox", {
-    name: "Gesetzeswortlaut durchsuchen",
+  const search = screen.getByRole("combobox", {
+    name: "Gesetzeswortlaut oder Norm durchsuchen",
   });
   const tabs = screen.getByRole("navigation", { name: "Wissensansichten" });
 
@@ -119,13 +139,20 @@ it("stellt die Wortlautsuche über die Reiter und entfernt die Katalogsuche", ()
   expect(
     screen.queryByRole("textbox", { name: "Gesetze durchsuchen" }),
   ).not.toBeInTheDocument();
-  expect(screen.getAllByRole("textbox")).toHaveLength(1);
+  expect(
+    screen.getAllByRole("combobox", {
+      name: "Gesetzeswortlaut oder Norm durchsuchen",
+    }),
+  ).toHaveLength(1);
+  expect(document.querySelectorAll('[aria-autocomplete="list"]')).toHaveLength(
+    1,
+  );
 });
 
 it("erklärt bei einem einzelnen Zeichen die Mindestlänge", () => {
   renderWorkspace();
-  const search = screen.getByRole("textbox", {
-    name: "Gesetzeswortlaut durchsuchen",
+  const search = screen.getByRole("combobox", {
+    name: "Gesetzeswortlaut oder Norm durchsuchen",
   });
 
   fireEvent.change(search, { target: { value: "S" } });
@@ -136,8 +163,8 @@ it("erklärt bei einem einzelnen Zeichen die Mindestlänge", () => {
 
 it("fokussiert die Wortlautsuche mit der Tastenkombination /", () => {
   renderWorkspace();
-  const search = screen.getByRole("textbox", {
-    name: "Gesetzeswortlaut durchsuchen",
+  const search = screen.getByRole("combobox", {
+    name: "Gesetzeswortlaut oder Norm durchsuchen",
   });
 
   expect(search).not.toHaveFocus();
@@ -158,7 +185,9 @@ it("öffnet die Frage aus der Wortlautsuche vorausgefüllt", () => {
   renderWorkspace();
 
   fireEvent.change(
-    screen.getByRole("textbox", { name: "Gesetzeswortlaut durchsuchen" }),
+    screen.getByRole("combobox", {
+      name: "Gesetzeswortlaut oder Norm durchsuchen",
+    }),
     { target: { value: "Schul" } },
   );
   expect(state.lawSearch).toBe("Schul");

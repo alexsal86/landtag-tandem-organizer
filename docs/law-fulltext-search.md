@@ -93,7 +93,15 @@ Jeder Treffer enthält:
 - `act_id`, `act_title`, `act_short_title`, `act_abbreviation`, `jurisdiction`,
 - `version_id`, `version_label`, `valid_from`, `valid_to`,
 - `provision_id`, `canonical_key`, `provision_type`, `label`, `heading`,
-- `snippet` mit den Markern `[[[` und `]]]`.
+- `snippet` mit den Markern `[[[` und `]]]`,
+- `fuzzy`, das meldet, ob die Treffer aus dem fehlertoleranten Rückfall
+  stammen.
+
+Bleibt die exakte Suche ohne Treffer, prüft dieselbe RPC Suchwörter ab vier
+Zeichen über `word_similarity` auf dem gefalteten Klartext und meldet
+`fuzzy = true`. Synonyme und gebräuchliche Abkürzungen erweitern die Anfrage;
+Details, Cursorverhalten und Grenzen stehen in
+[`docs/law-search.md`](./law-search.md).
 
 Die Oberfläche teilt das Snippet an den Markern und rendert normales Markup;
 `dangerouslySetInnerHTML` wird nicht verwendet. Der Link baut denselben Pfad wie
@@ -140,7 +148,10 @@ zurückgeben.
 
 ## Grenzen
 
-- Keine Synonym-, Tippfehler- oder Rechtschreibkorrektur.
+- Tippfehler-Toleranz greift nur, wenn die exakte Suche keinen einzigen
+  Treffer liefert; ein exakter Treffer irgendwo im Bestand schaltet den
+  Rückfall aus. Synonyme sind eine kleine redaktionelle Liste
+  (`docs/law-search.md`), keine juristische Vollständigkeit.
 - Keine Suche über historische Fassungen.
 - Höchstens 50 Treffer pro RPC-Seite; der Katalog lädt 20, die globale Suche 5
   pro Schritt. Weitere Seiten laufen ausschließlich über `next_cursor`.

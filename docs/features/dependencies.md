@@ -292,10 +292,17 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `knowledge.law-text-reader` | `tasks.create` |
 | `knowledge.law-fulltext-search` | `knowledge.law-text-reader` |
 | `knowledge.law-fulltext-search` | `knowledge.laws-catalog` |
+| `knowledge.law-search-assist` | `knowledge.law-fulltext-search` |
+| `knowledge.law-search-assist` | `knowledge.laws-catalog` |
 | `knowledge.laws-catalog` | `knowledge.legal-corpus` |
 | `knowledge.law-topics` | `knowledge.laws-catalog` |
 | `knowledge.law-topics` | `parlis.ministry-topics` |
 | `knowledge.legal-usage` | `knowledge.legal-admin` |
+| `knowledge.legal-quality` | `knowledge.legal-import` |
+| `knowledge.legal-quality` | `knowledge.legal-admin` |
+| `knowledge.law-annotations` | `knowledge.law-text-reader` |
+| `knowledge.law-annotations` | `knowledge.law-provision-notes` |
+| `knowledge.law-annotations` | `tasks.create` |
 
 ## Bereichsübergänge
 
@@ -464,6 +471,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 
 - knowledge.review → tasks.create
 - knowledge.law-text-reader → tasks.create
+- knowledge.law-annotations → tasks.create
 
 ### wissen → organisation
 

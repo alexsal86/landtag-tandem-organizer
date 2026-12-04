@@ -2654,7 +2654,7 @@
     },
     {
       "id": "knowledge.legal-usage",
-      "name": "Aggregierte Nutzung des Rechtsbestands",
+      "name": "Aggregierte Nutzung des Rechtsbestands inklusive Suche und Normaufrufen",
       "area": "wissen"
     },
     {
@@ -2801,7 +2801,7 @@
     },
     {
       "id": "knowledge.legal-usage",
-      "name": "Aggregierte Nutzung des Rechtsbestands",
+      "name": "Aggregierte Nutzung des Rechtsbestands inklusive Suche und Normaufrufen",
       "area": "wissen"
     },
     {
@@ -2861,6 +2861,13 @@
       "area": "wissen"
     }
   ],
+  "law_private_notes": [
+    {
+      "id": "knowledge.law-annotations",
+      "name": "Textmarker, private Notizen, Erwähnungen und Aufgabenbezüge am Gesetzestext",
+      "area": "wissen"
+    }
+  ],
   "law_proceeding_events": [
     {
       "id": "knowledge.law-proceedings",
@@ -2885,7 +2892,26 @@
       "area": "vorgaenge"
     }
   ],
+  "law_provision_note_events": [
+    {
+      "id": "knowledge.law-annotations",
+      "name": "Textmarker, private Notizen, Erwähnungen und Aufgabenbezüge am Gesetzestext",
+      "area": "wissen"
+    }
+  ],
+  "law_provision_note_mentions": [
+    {
+      "id": "knowledge.law-annotations",
+      "name": "Textmarker, private Notizen, Erwähnungen und Aufgabenbezüge am Gesetzestext",
+      "area": "wissen"
+    }
+  ],
   "law_provision_notes": [
+    {
+      "id": "knowledge.law-annotations",
+      "name": "Textmarker, private Notizen, Erwähnungen und Aufgabenbezüge am Gesetzestext",
+      "area": "wissen"
+    },
     {
       "id": "knowledge.law-provision-notes",
       "name": "Mandantenprivate Norm-Notizen",
@@ -2898,7 +2924,21 @@
     },
     {
       "id": "knowledge.legal-usage",
-      "name": "Aggregierte Nutzung des Rechtsbestands",
+      "name": "Aggregierte Nutzung des Rechtsbestands inklusive Suche und Normaufrufen",
+      "area": "wissen"
+    }
+  ],
+  "law_task_links": [
+    {
+      "id": "knowledge.law-annotations",
+      "name": "Textmarker, private Notizen, Erwähnungen und Aufgabenbezüge am Gesetzestext",
+      "area": "wissen"
+    }
+  ],
+  "law_text_highlights": [
+    {
+      "id": "knowledge.law-annotations",
+      "name": "Textmarker, private Notizen, Erwähnungen und Aufgabenbezüge am Gesetzestext",
       "area": "wissen"
     }
   ],
@@ -2943,6 +2983,11 @@
       "area": "wissen"
     },
     {
+      "id": "knowledge.law-search-assist",
+      "name": "Normensuche, Suchvorschläge, Synonyme und Suchhistorie",
+      "area": "wissen"
+    },
+    {
       "id": "knowledge.law-text-reader",
       "name": "Digitaler Gesetzestext und Gesetzesreader",
       "area": "wissen"
@@ -2965,6 +3010,11 @@
     {
       "id": "knowledge.legal-import",
       "name": "Quellunabhängiger Import strukturierter Gesetzesfassungen",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.legal-quality",
+      "name": "Importprüfung, Konfliktworkflow und Qualitätsdashboard",
       "area": "wissen"
     }
   ],
@@ -3000,6 +3050,11 @@
       "area": "wissen"
     },
     {
+      "id": "knowledge.law-search-assist",
+      "name": "Normensuche, Suchvorschläge, Synonyme und Suchhistorie",
+      "area": "wissen"
+    },
+    {
       "id": "knowledge.law-text-reader",
       "name": "Digitaler Gesetzestext und Gesetzesreader",
       "area": "wissen"
@@ -3031,7 +3086,7 @@
     },
     {
       "id": "knowledge.legal-usage",
-      "name": "Aggregierte Nutzung des Rechtsbestands",
+      "name": "Aggregierte Nutzung des Rechtsbestands inklusive Suche und Normaufrufen",
       "area": "wissen"
     },
     {
@@ -3043,6 +3098,20 @@
       "id": "parlis.proceedings",
       "name": "Parlamentarische Vorgänge auswerten",
       "area": "vorgaenge"
+    }
+  ],
+  "legal_import_conflict_events": [
+    {
+      "id": "knowledge.legal-quality",
+      "name": "Importprüfung, Konfliktworkflow und Qualitätsdashboard",
+      "area": "wissen"
+    }
+  ],
+  "legal_import_conflicts": [
+    {
+      "id": "knowledge.legal-quality",
+      "name": "Importprüfung, Konfliktworkflow und Qualitätsdashboard",
+      "area": "wissen"
     }
   ],
   "legal_import_findings": [
@@ -3067,9 +3136,26 @@
       "id": "knowledge.legal-import",
       "name": "Quellunabhängiger Import strukturierter Gesetzesfassungen",
       "area": "wissen"
+    },
+    {
+      "id": "knowledge.legal-quality",
+      "name": "Importprüfung, Konfliktworkflow und Qualitätsdashboard",
+      "area": "wissen"
+    }
+  ],
+  "legal_norm_daily_views": [
+    {
+      "id": "knowledge.legal-usage",
+      "name": "Aggregierte Nutzung des Rechtsbestands inklusive Suche und Normaufrufen",
+      "area": "wissen"
     }
   ],
   "legal_provision_versions": [
+    {
+      "id": "knowledge.law-annotations",
+      "name": "Textmarker, private Notizen, Erwähnungen und Aufgabenbezüge am Gesetzestext",
+      "area": "wissen"
+    },
     {
       "id": "knowledge.law-fulltext-search",
       "name": "Serverseitige Volltextsuche im Gesetzeswortlaut",
@@ -3078,6 +3164,11 @@
     {
       "id": "knowledge.law-links",
       "name": "Zuordnung von Wissenseinträgen zu Gesetzen und Normen",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.law-search-assist",
+      "name": "Normensuche, Suchvorschläge, Synonyme und Suchhistorie",
       "area": "wissen"
     },
     {
@@ -3099,9 +3190,19 @@
       "id": "knowledge.legal-import",
       "name": "Quellunabhängiger Import strukturierter Gesetzesfassungen",
       "area": "wissen"
+    },
+    {
+      "id": "knowledge.legal-quality",
+      "name": "Importprüfung, Konfliktworkflow und Qualitätsdashboard",
+      "area": "wissen"
     }
   ],
   "legal_provisions": [
+    {
+      "id": "knowledge.law-annotations",
+      "name": "Textmarker, private Notizen, Erwähnungen und Aufgabenbezüge am Gesetzestext",
+      "area": "wissen"
+    },
     {
       "id": "knowledge.law-chronicle",
       "name": "Chronik der Gesetzesakte",
@@ -3128,6 +3229,11 @@
       "area": "wissen"
     },
     {
+      "id": "knowledge.law-search-assist",
+      "name": "Normensuche, Suchvorschläge, Synonyme und Suchhistorie",
+      "area": "wissen"
+    },
+    {
       "id": "knowledge.law-text-reader",
       "name": "Digitaler Gesetzestext und Gesetzesreader",
       "area": "wissen"
@@ -3145,6 +3251,42 @@
     {
       "id": "knowledge.legal-import",
       "name": "Quellunabhängiger Import strukturierter Gesetzesfassungen",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.legal-quality",
+      "name": "Importprüfung, Konfliktworkflow und Qualitätsdashboard",
+      "area": "wissen"
+    }
+  ],
+  "legal_search_daily_stats": [
+    {
+      "id": "knowledge.legal-usage",
+      "name": "Aggregierte Nutzung des Rechtsbestands inklusive Suche und Normaufrufen",
+      "area": "wissen"
+    }
+  ],
+  "legal_search_history": [
+    {
+      "id": "knowledge.law-search-assist",
+      "name": "Normensuche, Suchvorschläge, Synonyme und Suchhistorie",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.legal-usage",
+      "name": "Aggregierte Nutzung des Rechtsbestands inklusive Suche und Normaufrufen",
+      "area": "wissen"
+    }
+  ],
+  "legal_search_synonyms": [
+    {
+      "id": "knowledge.law-fulltext-search",
+      "name": "Serverseitige Volltextsuche im Gesetzeswortlaut",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.law-search-assist",
+      "name": "Normensuche, Suchvorschläge, Synonyme und Suchhistorie",
       "area": "wissen"
     }
   ],
@@ -3812,6 +3954,11 @@
       "id": "integration.push",
       "name": "Push-Benachrichtigungen",
       "area": "schnittstellen"
+    },
+    {
+      "id": "knowledge.law-annotations",
+      "name": "Textmarker, private Notizen, Erwähnungen und Aufgabenbezüge am Gesetzestext",
+      "area": "wissen"
     },
     {
       "id": "knowledge.review",
@@ -5189,6 +5336,11 @@
       "id": "integration.ai-suggestions",
       "name": "KI-Vorschläge für Vorbereitung und Eingang",
       "area": "schnittstellen"
+    },
+    {
+      "id": "knowledge.law-annotations",
+      "name": "Textmarker, private Notizen, Erwähnungen und Aufgabenbezüge am Gesetzestext",
+      "area": "wissen"
     },
     {
       "id": "knowledge.law-text-reader",

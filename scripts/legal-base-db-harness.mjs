@@ -11,8 +11,9 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { PGlite } from '../tests/database/node_modules/@electric-sql/pglite/dist/index.js';
+import { pg_trgm } from '../tests/database/node_modules/@electric-sql/pglite/dist/contrib/pg_trgm.js';
 
-export const db = new PGlite();
+export const db = new PGlite({ extensions: { pg_trgm } });
 export const officeA = '11111111-1111-4111-8111-111111111111';
 export const officeB = '22222222-2222-4222-8222-222222222222';
 export const alice = '33333333-3333-4333-8333-333333333333';
@@ -48,6 +49,9 @@ export const rejectsWith = async (promise, code, label) => {
     CREATE ROLE service_role;
     CREATE SCHEMA auth;
     GRANT USAGE ON SCHEMA public, auth TO authenticated, anon;
+    CREATE SCHEMA extensions;
+    CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA extensions;
+    CREATE TABLE auth.users (id uuid PRIMARY KEY);
 
     CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE
       AS $$ SELECT nullif(current_setting('test.actor',true),'')::uuid $$;
@@ -61,6 +65,7 @@ export const rejectsWith = async (promise, code, label) => {
       tenant_id uuid NOT NULL,
       display_name text
     );
+    GRANT SELECT ON public.profiles TO authenticated;
     CREATE TABLE public.user_tenant_memberships (
       tenant_id uuid NOT NULL,
       user_id uuid NOT NULL,
@@ -326,6 +331,8 @@ export const rejectsWith = async (promise, code, label) => {
     GRANT SELECT ON public.knowledge_questions TO authenticated;
 
     INSERT INTO public.tenants VALUES ('${officeA}'), ('${officeB}');
+    INSERT INTO auth.users (id) VALUES
+      ('${alice}'), ('${clara}'), ('${inactive}'), ('${bob}');
     INSERT INTO public.user_tenant_memberships VALUES
       ('${officeA}', '${alice}', 'bueroleitung', true),
       ('${officeA}', '${clara}', 'mitarbeiter', true),
@@ -336,6 +343,93 @@ export const rejectsWith = async (promise, code, label) => {
       ('${officeA}', 'knowledge.manage', ARRAY['abgeordneter','bueroleitung']::public.app_role[]),
       ('${officeB}', 'knowledge.write', ARRAY['mitarbeiter']::public.app_role[]),
       ('${officeB}', 'knowledge.manage', ARRAY['mitarbeiter']::public.app_role[]);
+
+    CREATE FUNCTION public.is_tenant_member(p_tenant uuid, p_user uuid)
+    RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp' AS $$
+      SELECT EXISTS (
+        SELECT 1 FROM public.user_tenant_memberships
+        WHERE tenant_id = p_tenant AND user_id = p_user AND is_active
+      );
+    $$;
+
+    CREATE TABLE public.tasks (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      tenant_id uuid NOT NULL,
+      user_id uuid NOT NULL,
+      assigned_to uuid,
+      title text NOT NULL,
+      status text NOT NULL DEFAULT 'todo',
+      priority text NOT NULL DEFAULT 'medium',
+      due_date timestamp with time zone,
+      created_at timestamp with time zone NOT NULL DEFAULT now()
+    );
+    ALTER TABLE public.tasks ENABLE ROW LEVEL SECURITY;
+    CREATE POLICY tasks_read ON public.tasks
+      FOR SELECT TO authenticated USING (public.knowledge_qa_can_access(tenant_id));
+    GRANT SELECT ON public.tasks TO authenticated;
+
+    CREATE TABLE public.notification_types (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      tenant_id uuid NOT NULL,
+      name text NOT NULL,
+      label text NOT NULL,
+      description text,
+      category text,
+      is_active boolean NOT NULL DEFAULT true,
+      created_at timestamp with time zone NOT NULL DEFAULT now(),
+      UNIQUE (tenant_id, name)
+    );
+    CREATE TABLE public.notifications (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      tenant_id uuid NOT NULL,
+      user_id uuid NOT NULL,
+      notification_type_id uuid NOT NULL,
+      title text NOT NULL,
+      message text,
+      data jsonb,
+      priority text NOT NULL DEFAULT 'medium',
+      created_at timestamp with time zone NOT NULL DEFAULT now()
+    );
+    CREATE TABLE public.user_notification_settings (
+      user_id uuid NOT NULL,
+      notification_type_id uuid NOT NULL,
+      is_enabled boolean NOT NULL DEFAULT true,
+      UNIQUE (user_id, notification_type_id)
+    );
+
+    CREATE FUNCTION public.create_notification(
+      user_id_param uuid,
+      type_name text,
+      title_param text,
+      message_param text,
+      data_param jsonb DEFAULT NULL,
+      priority_param text DEFAULT 'medium',
+      tenant_id_param uuid DEFAULT NULL
+    ) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp' AS $$
+    DECLARE
+      v_type uuid;
+      v_id uuid;
+    BEGIN
+      IF NOT public.is_tenant_member(tenant_id_param, user_id_param) THEN
+        RETURN NULL;
+      END IF;
+      SELECT id INTO v_type FROM public.notification_types
+      WHERE tenant_id = tenant_id_param AND name = type_name AND is_active;
+      IF v_type IS NULL THEN RETURN NULL; END IF;
+      SELECT id INTO v_id FROM public.notifications
+      WHERE tenant_id = tenant_id_param AND user_id = user_id_param
+        AND notification_type_id = v_type AND data = data_param
+        AND created_at > now() - interval '1 minute';
+      IF FOUND THEN RETURN v_id; END IF;
+      INSERT INTO public.notifications
+        (tenant_id, user_id, notification_type_id, title, message, data, priority)
+      VALUES
+        (tenant_id_param, user_id_param, v_type, title_param, message_param, data_param, priority_param)
+      RETURNING id INTO v_id;
+      RETURN v_id;
+    END $$;
   `);
 
   await db.exec(await readFile(new URL('../supabase/migrations/20261202360000_laws_catalog.sql', import.meta.url), 'utf8'));
@@ -535,3 +629,8 @@ export const rejectsWith = async (promise, code, label) => {
 
   await db.exec(await readFile(new URL('../supabase/migrations/20261204002100_legal_security_hardening.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261204002200_legal_fulltext_search_cursor.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261204002400_legal_search_assistance.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261204002500_legal_search_fuzzy.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261204002600_law_notes_highlights.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261204002700_legal_quality_workflow.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261204002800_legal_search_window_stats.sql', import.meta.url), 'utf8'));

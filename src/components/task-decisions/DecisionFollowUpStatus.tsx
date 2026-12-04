@@ -13,6 +13,7 @@ import {
   type DecisionFollowUpJob,
   type DecisionFollowUpJobStatus,
   type DecisionFollowUpKind,
+  type DecisionRequestContext,
 } from "@/features/decisions/api";
 
 const KIND_LABELS: Record<DecisionFollowUpKind, string> = {
@@ -29,6 +30,7 @@ const STATUS_LABELS: Record<Exclude<DecisionFollowUpJobStatus, "succeeded">, str
 
 interface DecisionFollowUpStatusProps {
   decisionId: string;
+  context?: DecisionRequestContext;
 }
 
 /**
@@ -36,17 +38,17 @@ interface DecisionFollowUpStatusProps {
  * Die Datenbank führt die Wiederholung selbst aus; hier werden nur Aufträge,
  * Fehlertext, Versuche und der manuelle Neustart angeboten.
  */
-export function DecisionFollowUpStatus({ decisionId }: DecisionFollowUpStatusProps) {
+export function DecisionFollowUpStatus({ decisionId, context }: DecisionFollowUpStatusProps) {
   const [jobs, setJobs] = useState<DecisionFollowUpJob[]>([]);
   const [retryingId, setRetryingId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      setJobs(await loadDecisionFollowUpJobs(decisionId));
+      setJobs(await loadDecisionFollowUpJobs(decisionId, context));
     } catch (error) {
       debugConsole.error("Error loading decision follow-up jobs:", error);
     }
-  }, [decisionId]);
+  }, [context?.tenantId, decisionId]);
 
   useEffect(() => {
     void load();
@@ -60,7 +62,7 @@ export function DecisionFollowUpStatus({ decisionId }: DecisionFollowUpStatusPro
   const handleRetry = async (jobId: string) => {
     setRetryingId(jobId);
     try {
-      const result = await retryDecisionFollowUp(jobId);
+      const result = await retryDecisionFollowUp(jobId, context);
       if (result.status === "succeeded") {
         notify.success("Folgeaktion ausgeführt", {
           description: "Die Wiederholung war erfolgreich.",

@@ -146,8 +146,11 @@ const OFFICIAL_REFERENCE =
   /(?:Fundstelle|Verkündet|Verkündung|Veröffentlicht|Published)\s*:?\s*([^\n]{3,300})/i;
 const PROMULGATED = /(?:Verkündet|Ausgefertigt|Beschlossen|Gesetz vom|Verordnung vom|Richtlinie vom)\s*(?:am)?\s*([^\n;]{4,80})/i;
 const VALID_FROM =
-  /(?:Inkrafttreten|In Kraft getreten|Gültig ab|Gilt ab|Anwendbar ab|Effective|Entry into force)\s*(?:am)?\s*:?\s*([^\n;]{4,80})/i;
-const VALID_TO = /(?:Außerkrafttreten|Gültig bis|Gilt bis|Tritt außer Kraft|Repealed|Expires)\s*(?:am)?\s*:?\s*([^\n;]{4,80})/i;
+  /(?:Inkrafttreten|In Kraft getreten|In Kraft seit|Gültig ab|Gilt ab|Anwendbar ab|Effective|Entry into force)\s*(?:am)?\s*:?\s*([^\n;]{4,80})/i;
+const VALID_TO =
+  /(?:Außerkrafttreten|Außer Kraft seit|Nicht mehr in Kraft|Gültig bis|Gilt bis|Tritt außer Kraft|Repealed|Expires)\s*(?:am)?\s*:?\s*([^\n;]{4,80})/i;
+const VERSION_LABEL =
+  /(?:Fassung|Lesefassung)\s+(?:vom|v\.)\s*([^\n;]{4,60})/i;
 const GLIEDERUNGSNUMMER = /(?:Gliederungsnummer|Gliederungs-Nr\.|Schlüsselnummer)\s*:?\s*([0-9A-Za-z./-]{1,80})/i;
 const ELI = /\b(eli\/[a-z0-9/._:-]{4,300})/i;
 const URN = /\b(urn:nbn:[a-z0-9:._-]{4,200})/i;
@@ -190,6 +193,10 @@ export const detectMetadata = (
   if (validTo && !metadata.validTo) {
     const date = parseGermanDate(validTo);
     if (date) metadata.validTo = date;
+  }
+  const versionLabel = head.match(VERSION_LABEL)?.[1]?.replace(/\s+/g, " ").trim();
+  if (versionLabel && !metadata.versionLabel) {
+    metadata.versionLabel = `Fassung vom ${versionLabel}`.slice(0, 200);
   }
   const gliederung = head.match(GLIEDERUNGSNUMMER)?.[1];
   if (gliederung) metadata.gliederungsnummer = metadata.gliederungsnummer ?? gliederung.slice(0, 80);

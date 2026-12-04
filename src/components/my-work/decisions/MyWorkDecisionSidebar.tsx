@@ -16,12 +16,13 @@ import { SidebarDiscussionComment } from "./types";
 import { formatDistanceToNow } from "date-fns";
 import { de } from "date-fns/locale";
 import { notify } from "@/lib/notify";
-import { replyToDecisionResponse, setDecisionCreatorResponse } from "@/features/decisions/api";
+import { replyToDecisionResponse, setDecisionCreatorResponse, type DecisionContextSummary } from "@/features/decisions/api";
 
 interface OpenQuestion {
   id: string;
   decisionId: string;
   decisionTitle: string;
+  tenantId?: string;
   participantName: string | null;
   participantBadgeColor: string | null;
   participantAvatarUrl: string | null;
@@ -33,6 +34,7 @@ interface NewComment {
   id: string;
   decisionId: string;
   decisionTitle: string;
+  tenantId?: string;
   participantName: string | null;
   participantBadgeColor: string | null;
   participantAvatarUrl: string | null;
@@ -44,6 +46,7 @@ interface NewComment {
 
 interface MyWorkDecisionSidebarProps {
   isCreateOpen: boolean;
+  decisionContexts?: DecisionContextSummary[];
   openQuestions: OpenQuestion[];
   newComments: NewComment[];
   pendingDirectReplies: NewComment[];
@@ -78,6 +81,7 @@ const getInitials = (name: string | null) => {
 
 export function MyWorkDecisionSidebar({
   isCreateOpen,
+  decisionContexts,
   openQuestions,
   newComments,
   pendingDirectReplies,
@@ -111,7 +115,11 @@ export function MyWorkDecisionSidebar({
     setVisibleActivityCount(ACTIVITY_BATCH_SIZE);
   }, [activityDatasetKey]);
 
-  const handleSendResponse = async (responseId: string, mode: 'creator_response' | 'participant_followup') => {
+  const handleSendResponse = async (
+    responseId: string,
+    mode: 'creator_response' | 'participant_followup',
+    tenantId?: string,
+  ) => {
     if (!responseText.trim()) return;
     setIsLoading(true);
     
@@ -119,10 +127,11 @@ export function MyWorkDecisionSidebar({
       // Beide Wege laufen über serverseitige Funktionen: die Ersteller-Antwort
       // prüft set_decision_creator_response, Rückfrage und deren Änderung
       // prüft reply_to_decision_response (eigene Rückfrage, Teilnehmerrolle).
+      const context = tenantId ? { tenantId } : undefined;
       if (mode === 'creator_response') {
-        await setDecisionCreatorResponse(responseId, responseText.trim());
+        await setDecisionCreatorResponse(responseId, responseText.trim(), context);
       } else {
-        await replyToDecisionResponse(responseId, responseText.trim());
+        await replyToDecisionResponse(responseId, responseText.trim(), context);
       }
       
       notify.success("Antwort gesendet");
@@ -144,7 +153,12 @@ export function MyWorkDecisionSidebar({
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
           <Input placeholder="Suchen..." value={searchQuery} onChange={(event) => onSearchChange(event.target.value)} className="pl-8 h-8 text-xs" />
         </div>
-        <StandaloneDecisionCreator isOpen={isCreateOpen} onOpenChange={onCreateOpenChange} onDecisionCreated={onDecisionCreated} />
+        <StandaloneDecisionCreator
+          isOpen={isCreateOpen}
+          onOpenChange={onCreateOpenChange}
+          onDecisionCreated={onDecisionCreated}
+          decisionContexts={decisionContexts}
+        />
         <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={onOpenDefaultParticipants} title="Standard-Teilnehmer">
           <Settings2 className="h-3.5 w-3.5" />
         </Button>
@@ -292,7 +306,7 @@ export function MyWorkDecisionSidebar({
                             <div className="flex gap-1.5">
                               <Button
                                 size="sm"
-                                onClick={() => handleSendResponse(reply.participantFollowupId || reply.id, 'participant_followup')}
+                                onClick={() => handleSendResponse(reply.participantFollowupId || reply.id, 'participant_followup', reply.tenantId)}
                                 disabled={isLoading || !responseText.trim()}
                                 className="text-[10px] h-6"
                               >
@@ -385,7 +399,7 @@ export function MyWorkDecisionSidebar({
                             <div className="flex gap-1.5">
                               <Button
                                 size="sm"
-                                onClick={() => handleSendResponse(c.id, 'creator_response')}
+                                onClick={() => handleSendResponse(c.id, 'creator_response', c.tenantId)}
                                 disabled={isLoading || !responseText.trim()}
                                 className="text-[10px] h-6"
                               >

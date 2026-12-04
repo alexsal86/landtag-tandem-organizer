@@ -43,7 +43,10 @@ export function MyWorkDecisionsTab() {
   const [highlightResponseId, setHighlightResponseId] = useState<string | null>(null);
   const [defaultParticipantsOpen, setDefaultParticipantsOpen] = useState(false);
   const { users: tenantUsers } = useTenantUsers();
-  const { decisions, setDecisions, loading, error, loadDecisions } = useMyWorkDecisionsData(user?.id);
+  const { decisions, contexts, setDecisions, loading, error, loadDecisions } = useMyWorkDecisionsData(user?.id);
+  const selectedDecision = selectedDecisionId
+    ? decisions.find((decision) => decision.id === selectedDecisionId) ?? null
+    : null;
   const { isHighlighted, highlightRef } = useNotificationHighlight();
   const { scheduleRefresh: scheduleDecisionsRefresh } = useDecisionRefreshScheduler(() =>
     loadDecisions({ silent: true }),
@@ -164,7 +167,12 @@ export function MyWorkDecisionsTab() {
                   <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                   <Input placeholder="Suchen..." value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} className="pl-8 h-8 text-xs" />
                 </div>
-                <StandaloneDecisionCreator isOpen={state.isCreateOpen} onOpenChange={actions.setCreateOpen} onDecisionCreated={actions.handleDecisionCreated} />
+                <StandaloneDecisionCreator
+                  isOpen={state.isCreateOpen}
+                  onOpenChange={actions.setCreateOpen}
+                  onDecisionCreated={actions.handleDecisionCreated}
+                  decisionContexts={contexts}
+                />
               </div>
               {decisions.length === 0 && !loading && !error && (
                 <div className="mt-3 rounded-md border border-dashed p-3 text-xs text-muted-foreground">
@@ -207,6 +215,7 @@ export function MyWorkDecisionsTab() {
               newComments={sidebarData.newComments}
               onCreateOpenChange={actions.setCreateOpen}
               onDecisionCreated={actions.handleDecisionCreated}
+              decisionContexts={contexts}
               onOpenDefaultParticipants={() => setDefaultParticipantsOpen(true)}
               onSearchChange={setSearchQuery}
               pendingDirectReplies={sidebarData.pendingDirectReplies}
@@ -257,6 +266,8 @@ export function MyWorkDecisionsTab() {
           decisionId ? actions.openEdit(decisionId) : actions.closeEdit()
         }
         updateDecisionTabSettings={updateDecisionTabSettings}
+        contextTenantId={selectedDecision?.tenant_id}
+        canManageSelectedDecision={selectedDecision?.tenant_type !== "fraktion"}
       />
     </>
   );

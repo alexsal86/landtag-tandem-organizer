@@ -5,6 +5,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { Archive, CheckCircle, ClipboardList, Edit, Globe, MoreVertical, Star, Trash2 } from "lucide-react";
 import { MyWorkDecision, getResponseSummary } from "../types";
 import { getDecisionStatus } from "../utils";
+import { DecisionContextBadges } from "@/features/decisions/DecisionContextBadges";
 
 interface DecisionCardHeaderProps {
   archivingDecisionId?: string | null;
@@ -42,9 +43,17 @@ export function DecisionCardHeader({ archivingDecisionId, creatingTaskId, decisi
           <TooltipProvider><Tooltip><TooltipTrigger asChild><Globe className="h-4 w-4 text-muted-foreground" /></TooltipTrigger><TooltipContent><p>Öffentlich</p></TooltipContent></Tooltip></TooltipProvider>
         )}
         {decision.hasResponded && decision.isParticipant && <CheckCircle className="h-4 w-4 text-palette-green" />}
+        <DecisionContextBadges
+          tenantType={decision.tenant_type}
+          tenantName={decision.tenant_name}
+          procedureKind={decision.procedure_kind}
+          draftVersion={decision.draft_version}
+          draftHash={decision.draft_hash}
+          canVote={decision.can_vote}
+        />
       </div>
 
-      {decision.isCreator && (
+      {decision.isCreator && decision.tenant_type !== "fraktion" && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild onClick={(event) => event.stopPropagation()}>
             <Button variant="ghost" size="sm" className="h-7 w-7 p-0"><MoreVertical className="h-4 w-4" /></Button>

@@ -199,14 +199,154 @@ export type AdminUsageTotals = {
   answered_questions: number;
   offices: number;
   notes: number;
+  searches: number;
+  failed_searches: number;
+  norm_views: number;
 };
 
-/** Ausschließlich aggregierte Kennzahlen; keine Inhalte oder Bürozuordnung. */
+export type AdminUsageQueryRow = {
+  query: string;
+  uses: number;
+  offices: number;
+};
+
+export type AdminUsageProvisionRow = {
+  provision_id: string;
+  act_id: string;
+  act_title: string;
+  act_short_title: string;
+  canonical_key: string;
+  label: string;
+  heading: string | null;
+  views: number;
+  last_viewed: string | null;
+};
+
+/**
+ * Ausschließlich aggregierte Kennzahlen; keine Inhalte, Konten oder
+ * Bürozuordnungen. Suchbegriffe erscheinen erst ab zwei beteiligten Büros,
+ * Normaufrufe ab drei Aufrufen im Zeitraum.
+ */
 export type AdminUsage = {
   window_days: number;
   since: string;
   totals: AdminUsageTotals;
   acts: AdminUsageAct[];
+  top_queries: AdminUsageQueryRow[];
+  failed_queries: AdminUsageQueryRow[];
+  top_provisions: AdminUsageProvisionRow[];
+};
+
+export type AdminConflictKind = "duplicate" | "contradiction" | "incomplete";
+export type AdminConflictStatus = "open" | "in_review" | "resolved" | "dismissed";
+
+export type AdminConflictEvent = {
+  id: string;
+  event: string;
+  from_status: string | null;
+  to_status: string | null;
+  note: string | null;
+  actor: string | null;
+  created_at: string;
+};
+
+export type AdminConflict = {
+  id: string;
+  kind: AdminConflictKind;
+  severity: "info" | "warning" | "error";
+  status: AdminConflictStatus;
+  act_id: string;
+  act_title: string;
+  act_short_title: string;
+  canonical_key: string;
+  version_id: string;
+  version_label: string;
+  version_kind: string;
+  valid_from: string;
+  valid_to: string | null;
+  candidate_version_id: string | null;
+  candidate_version_label: string | null;
+  run_id: string | null;
+  title: string;
+  summary: string;
+  details: unknown;
+  assigned_to: string | null;
+  assignee_name: string | null;
+  resolution_note: string | null;
+  resolved_at: string | null;
+  created_at: string;
+  updated_at: string;
+  revision: number;
+  events: AdminConflictEvent[];
+};
+
+export type AdminConflictsPage = {
+  total: number;
+  limit: number;
+  offset: number;
+  items: AdminConflict[];
+};
+
+export type AdminConflictScan = {
+  created: number;
+  open: number;
+  in_review: number;
+  duplicate: number;
+  contradiction: number;
+  incomplete: number;
+};
+
+export type AdminQualityVersionRow = {
+  version_id: string;
+  act_id: string;
+  act_title: string;
+  act_short_title: string;
+  canonical_key: string;
+  version_label: string;
+  valid_from: string;
+  valid_to: string | null;
+  source_key: string;
+  is_published: boolean;
+  imported_at: string;
+  version_kind?: string;
+  status?: string;
+  completeness?: string;
+  provision_count?: number;
+  official_reference?: string | null;
+  verification_status?: string;
+};
+
+export type AdminQualityUpdateRow = {
+  act_id: string;
+  act_title: string;
+  act_short_title: string;
+  canonical_key: string;
+  version_id: string | null;
+  valid_from: string | null;
+  valid_to: string | null;
+  reason: "no_current_version" | "newer_unpublished" | "outdated";
+  newer_unpublished: boolean;
+  no_current_version: boolean;
+  outdated: boolean;
+};
+
+export type AdminQualityDashboard = {
+  generated_at: string;
+  window_days: number;
+  since: string;
+  counts: {
+    acts: number;
+    missing_sources: number;
+    incomplete_versions: number;
+    unverified_imports: number;
+    update_needed: number;
+    open_conflicts: number;
+    failed_imports: number;
+  };
+  missing_sources: AdminQualityVersionRow[];
+  incomplete_versions: AdminQualityVersionRow[];
+  unverified_imports: AdminQualityVersionRow[];
+  update_needed: AdminQualityUpdateRow[];
 };
 
 export type AdminActArchiveResult = {

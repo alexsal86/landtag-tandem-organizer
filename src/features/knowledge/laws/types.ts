@@ -124,6 +124,7 @@ export interface LawProvisionNote {
   id: string;
   provision_id: string;
   version_id: string | null;
+  paragraph_label: string | null;
   question_id: string | null;
   body: string;
   revision: number;
@@ -146,8 +147,81 @@ export interface LawProvisionNoteSaveInput {
   noteId: string | null;
   versionId: string | null;
   questionId: string | null;
+  paragraphLabel?: string | null;
   body: string;
   expectedRevision: number | null;
+}
+
+/** Persönliche, fassungsgebundene Textmarkierung. */
+export interface LawTextHighlight {
+  id: string;
+  quote: string;
+  context_before: string;
+  context_after: string;
+  paragraph_label: string | null;
+  version_id: string;
+  version_label: string | null;
+  version_valid_from: string | null;
+  is_other_version: boolean;
+  created_at: string;
+}
+
+export interface LawTextHighlightsPage {
+  items: LawTextHighlight[];
+  total: number;
+}
+
+/** Persönliche Norm-Notiz; nur für die verfassende Person sichtbar. */
+export interface LawPrivateNote {
+  id: string;
+  body: string;
+  revision: number;
+  paragraph_label: string | null;
+  version_id: string | null;
+  version_label: string | null;
+  is_other_version: boolean;
+  highlight_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LawPrivateNotesPage {
+  items: LawPrivateNote[];
+  total: number;
+}
+
+export interface LawProvisionNoteHistoryEntry {
+  id: string;
+  event: "created" | "updated" | "deleted";
+  body: string;
+  revision: number;
+  paragraph_label: string | null;
+  actor_name: string;
+  created_at: string;
+}
+
+export interface LawProvisionNoteHistoryPage {
+  items: LawProvisionNoteHistoryEntry[];
+  total: number;
+}
+
+/** Aufgabe, die an derselben Norm hängt wie der geöffnete Gesetzestext. */
+export interface LawProvisionTask {
+  link_id: string;
+  task_id: string;
+  title: string;
+  status: string;
+  priority: string | null;
+  due_date: string | null;
+  assigned_to: string | null;
+  assignee_name: string;
+  paragraph_label: string | null;
+  is_done: boolean;
+}
+
+export interface LawProvisionTasksPage {
+  items: LawProvisionTask[];
+  total: number;
 }
 
 /** Offizieller Fraktions-Fachvermerk zu einer dauerhaften Norm. */

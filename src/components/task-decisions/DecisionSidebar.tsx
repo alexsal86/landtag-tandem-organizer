@@ -19,6 +19,7 @@ interface OpenQuestion {
   id: string;
   decisionId: string;
   decisionTitle: string;
+  tenantId?: string;
   participantName: string | null;
   participantBadgeColor: string | null;
   participantUserId: string;
@@ -32,6 +33,7 @@ interface NewComment {
   id: string;
   decisionId: string;
   decisionTitle: string;
+  tenantId?: string;
   participantName: string | null;
   participantBadgeColor: string | null;
   participantUserId: string;
@@ -96,14 +98,14 @@ export function DecisionSidebar({
     setVisibleActivityCount(ACTIVITY_BATCH_SIZE);
   }, [activityDatasetKey]);
 
-  const handleSendResponse = async (responseId: string) => {
+  const handleSendResponse = async (responseId: string, tenantId?: string) => {
     if (!responseText.trim()) return;
     setIsLoading(true);
     
     try {
       // Antworten des Erstellers prüft und schreibt serverseitig nur
       // set_decision_creator_response; Rollen- und Mandantenprüfung liegen dort.
-      await setDecisionCreatorResponse(responseId, responseText.trim());
+      await setDecisionCreatorResponse(responseId, responseText.trim(), tenantId ? { tenantId } : undefined);
       
       notify.success("Antwort gesendet");
       setResponseText("");
@@ -205,7 +207,7 @@ export function DecisionSidebar({
                               <div className="flex gap-2">
                                 <Button 
                                   size="sm" 
-                                  onClick={() => handleSendResponse(question.id)}
+                                  onClick={() => handleSendResponse(question.id, question.tenantId)}
                                   disabled={isLoading || !responseText.trim()}
                                   className="text-xs"
                                 >
@@ -359,7 +361,7 @@ export function DecisionSidebar({
                               <div className="flex gap-2">
                                 <Button 
                                   size="sm" 
-                                  onClick={() => handleSendResponse(comment.id)}
+                                  onClick={() => handleSendResponse(comment.id, comment.tenantId)}
                                   disabled={isLoading || !responseText.trim()}
                                   className="text-xs"
                                 >

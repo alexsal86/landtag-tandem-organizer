@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { getActiveTenantScope } from "@/integrations/supabase/tenantScope";
 import { debugConsole } from "@/utils/debugConsole";
+import type { Database } from "@/integrations/supabase/types";
 import type { DecisionProfile, DecisionRequest } from "./model";
 
 /**
@@ -11,17 +12,79 @@ import type { DecisionProfile, DecisionRequest } from "./model";
  * eigenen Supabase-Abfragen oder Status-/Antwortregeln mehr.
  */
 
-/** Jeder Entscheidungsaufruf braucht den ausdrücklich aktiven Mandanten. */
-function requireActiveTenantId(): string {
-  const tenantId = getActiveTenantScope()?.tenantId;
+/**
+ * Ausdrücklicher Zielkontext einer Entscheidungsanfrage. Er erlaubt mehrere
+ * Büro- und Fraktionskontexte parallel, ohne den global aktiven Mandanten zu
+ * wechseln. Fehlt er, bleibt der validierte aktive Scope als Rückfall für
+ * bestehende Aufrufer erhalten.
+ */
+export interface DecisionRequestContext {
+  tenantId: string;
+}
+
+export type DecisionTenantType = "buero" | "fraktion";
+
+/**
+ * Anzeige- und Berechtigungskontext eines persönlichen Arbeitsbereichs.
+ * Der Mandant bleibt der einzige Anfragekontext; Name, Art und Capabilities
+ * kommen aus der persönlichen Mitgliedschaft bzw. der serverseitigen
+ * Fraktionsfreigabe und wechseln den global aktiven Büromandanten nicht.
+ */
+export interface DecisionContextSummary extends DecisionRequestContext {
+  tenantName: string;
+  tenantType: DecisionTenantType;
+  canVote: boolean;
+  canCosign: boolean;
+  canManage: boolean;
+}
+
+export interface FraktionDecisionVersionSummary {
+  decisionId: string;
+  kind: "beschluss" | "mitzeichnung" | "fachliche_freigabe";
+  draftVersion: string;
+  contentHash: string;
+}
+
+/** Löst den Zielmandanten genau einmal pro Anfrage auf. */
+export function resolveDecisionTenant(
+  context?: DecisionRequestContext | null,
+  fallbackTenantId?: string | null,
+): string {
+  const tenantId = context?.tenantId?.trim()
+    || fallbackTenantId?.trim()
+    || getActiveTenantScope()?.tenantId;
   if (!tenantId) throw new Error("Kein Mandant ausgewählt.");
   return tenantId;
+}
+
+/** Query-Keys desselben Aufrufs tragen denselben Zielmandanten. */
+export function decisionQueryKey(
+  context: DecisionRequestContext | null | undefined,
+  fallbackTenantId: string | null | undefined,
+  prefix: string,
+  ...parts: readonly unknown[]
+): readonly unknown[] {
+  return [prefix, resolveDecisionTenant(context, fallbackTenantId), ...parts];
+}
+
+/** RPC-Parameter und x-tenant-id kommen aus demselben Zielkontext. */
+function decisionRpc<FnName extends keyof Database["public"]["Functions"]>(
+  name: FnName,
+  args: Database["public"]["Functions"][FnName]["Args"],
+  tenantId: string,
+) {
+  return supabase.rpc(name, args).setHeader("x-tenant-id", tenantId);
 }
 
 export type DecisionPageBucket = "open" | "archived";
 
 export interface DecisionPageOptions {
+  /** Rückwärtskompatibler direkter Zielmandant. */
   tenantId?: string;
+  /** Bevorzugter ausdrücklicher Request-Kontext. */
+  context?: DecisionRequestContext;
+  /** Anzeige- und Berechtigungsdaten des Zielkontexts. */
+  contextInfo?: DecisionContextSummary;
   bucket: DecisionPageBucket;
   search?: string;
   cursor?: string | null;
@@ -75,16 +138,20 @@ type DecisionPageRpcResult = {
  * die Oberfläche hält nur den zurückgegebenen Cursor.
  */
 export async function loadDecisionPage(
-  { tenantId, bucket, search = "", cursor = null, limit = 50 }: DecisionPageOptions,
+  { tenantId, context, contextInfo, bucket, search = "", cursor = null, limit = 50 }: DecisionPageOptions,
 ): Promise<DecisionPage> {
-  const scopedTenantId = tenantId ?? requireActiveTenantId();
-  const { data, error } = await supabase.rpc("get_decision_page", {
+  // Einmal auflösen; alle folgenden asynchronen Schritte bleiben bei diesem Ziel.
+  const scopedTenantId = resolveDecisionTenant(context, tenantId);
+  const targetContext = contextInfo && contextInfo.tenantId === scopedTenantId
+    ? contextInfo
+    : undefined;
+  const { data, error } = await decisionRpc("get_decision_page", {
     p_tenant_id: scopedTenantId,
     p_bucket: bucket,
     p_search: search.trim() || undefined,
     p_cursor: cursor ?? undefined,
     p_limit: limit,
-  });
+  }, scopedTenantId);
 
   if (error) throw error;
 
@@ -92,6 +159,10 @@ export async function loadDecisionPage(
 
   const formatted = (page.items ?? []).map((item): DecisionRequest => ({
     id: item.id,
+    tenant_id: scopedTenantId,
+    tenant_name: targetContext?.tenantName,
+    tenant_type: targetContext?.tenantType,
+    can_vote: targetContext?.tenantType === "fraktion" ? targetContext.canVote : undefined,
     task_id: item.task_id,
     title: item.title,
     description: item.description,
@@ -147,12 +218,14 @@ export async function loadDecisionPage(
             updated_at
           )
         `)
-        .in("decision_id", decisionIds),
+        .in("decision_id", decisionIds)
+        .setHeader("x-tenant-id", scopedTenantId),
       supabase
         .from("task_decision_topics")
         .select("decision_id, topic_id")
         .eq("tenant_id", scopedTenantId)
-        .in("decision_id", decisionIds),
+        .in("decision_id", decisionIds)
+        .setHeader("x-tenant-id", scopedTenantId),
     ]);
 
   if (participantsError) throw participantsError;
@@ -162,10 +235,11 @@ export async function loadDecisionPage(
     ...(participantsData?.map((participant: Record<string, any>) => participant.user_id) || []),
     ...formatted.map((decision) => decision.created_by),
   ])];
-  const { data: profiles } = await supabase.rpc("list_office_profiles", {
+  const { data: profiles, error: profilesError } = await decisionRpc("list_decision_profiles", {
     p_tenant_id: scopedTenantId,
     p_user_ids: allUserIds,
-  });
+  }, scopedTenantId);
+  if (profilesError) throw profilesError;
 
   const topicsByDecision = new Map<string, string[]>();
   topicsData?.forEach((topic: Record<string, any>) => {
@@ -214,6 +288,24 @@ export async function loadDecisionPage(
     };
   });
 
+  // Die verbindliche Fassung wird nur für Fraktionskontexte und nur für die
+  // bereits zugriffsgeprüften Seitenzeilen projektioniert. Büroentscheidungen
+  // behalten ihre bisherigen Karten und laden keine Fassungsdaten.
+  if (targetContext?.tenantType === "fraktion" && formatted.length > 0) {
+    const versions = await loadFraktionDecisionVersions(
+      formatted.map((decision) => decision.id),
+      targetContext,
+    );
+    const versionMap = new Map(versions.map((version) => [version.decisionId, version]));
+    formatted.forEach((decision) => {
+      const version = versionMap.get(decision.id);
+      if (!version) return;
+      decision.procedure_kind = version.kind;
+      decision.draft_version = version.draftVersion;
+      decision.draft_hash = version.contentHash;
+    });
+  }
+
   return {
     decisions: formatted,
     nextCursor: page.next_cursor ?? null,
@@ -221,81 +313,125 @@ export async function loadDecisionPage(
   };
 }
 
-export async function markDecisionNotificationsRead(decisionId: string): Promise<void> {
-  const { error } = await supabase.rpc("mark_decision_request_notifications_read", {
+export async function markDecisionNotificationsRead(
+  decisionId: string,
+  context?: DecisionRequestContext,
+): Promise<void> {
+  const tenantId = resolveDecisionTenant(context);
+  const { error } = await decisionRpc("mark_decision_request_notifications_read", {
     _decision_id: decisionId,
-    _tenant_id: requireActiveTenantId(),
-  });
+    _tenant_id: tenantId,
+  }, tenantId);
   if (error) throw error;
 }
 
-export async function respondToDecision(decisionId: string, responseType: string, comment?: string | null): Promise<void> {
-  const { error } = await supabase.rpc("respond_to_decision", {
+export async function respondToDecision(
+  decisionId: string,
+  responseType: string,
+  comment?: string | null,
+  context?: DecisionRequestContext,
+): Promise<void> {
+  const tenantId = resolveDecisionTenant(context);
+  const { error } = await decisionRpc("respond_to_decision", {
     _decision_id: decisionId,
     _response_type: responseType,
     _comment: comment ?? null,
-    _tenant_id: requireActiveTenantId(),
-  });
+    _tenant_id: tenantId,
+  }, tenantId);
   if (error) throw error;
 }
 
-export async function withdrawDecisionVote(decisionId: string, participantId?: string | null): Promise<void> {
-  const { error } = await supabase.rpc("withdraw_decision_response", {
+export async function withdrawDecisionVote(
+  decisionId: string,
+  participantId?: string | null,
+  context?: DecisionRequestContext,
+): Promise<void> {
+  const tenantId = resolveDecisionTenant(context);
+  const { error } = await decisionRpc("withdraw_decision_response", {
     _decision_id: decisionId,
     _participant_id: participantId ?? null,
-    _tenant_id: requireActiveTenantId(),
-  });
+    _tenant_id: tenantId,
+  }, tenantId);
   if (error) throw error;
 }
 
-export async function setDecisionStatus(decisionId: string, status: string): Promise<void> {
-  const { error } = await supabase.rpc("set_decision_status", {
+export async function setDecisionStatus(
+  decisionId: string,
+  status: string,
+  context?: DecisionRequestContext,
+): Promise<void> {
+  const tenantId = resolveDecisionTenant(context);
+  const { error } = await decisionRpc("set_decision_status", {
     _decision_id: decisionId,
     _status: status,
-    _tenant_id: requireActiveTenantId(),
-  });
+    _tenant_id: tenantId,
+  }, tenantId);
   if (error) throw error;
 }
 
-export async function archiveDecision(decisionId: string): Promise<void> {
-  await setDecisionStatus(decisionId, "archived");
+export async function archiveDecision(
+  decisionId: string,
+  context?: DecisionRequestContext,
+): Promise<void> {
+  await setDecisionStatus(decisionId, "archived", context);
 }
 
-export async function restoreDecision(decisionId: string): Promise<void> {
-  await setDecisionStatus(decisionId, "active");
+export async function restoreDecision(
+  decisionId: string,
+  context?: DecisionRequestContext,
+): Promise<void> {
+  await setDecisionStatus(decisionId, "active", context);
 }
 
-export async function decideDecision(decisionId: string): Promise<void> {
-  const { error } = await supabase.rpc("decide_decision", {
+export async function decideDecision(
+  decisionId: string,
+  context?: DecisionRequestContext,
+): Promise<void> {
+  const tenantId = resolveDecisionTenant(context);
+  const { error } = await decisionRpc("decide_decision", {
     _decision_id: decisionId,
-    _tenant_id: requireActiveTenantId(),
-  });
+    _tenant_id: tenantId,
+  }, tenantId);
   if (error) throw error;
 }
 
-export async function startDecisionImplementation(decisionId: string): Promise<void> {
-  const { error } = await supabase.rpc("start_decision_implementation", {
+export async function startDecisionImplementation(
+  decisionId: string,
+  context?: DecisionRequestContext,
+): Promise<void> {
+  const tenantId = resolveDecisionTenant(context);
+  const { error } = await decisionRpc("start_decision_implementation", {
     _decision_id: decisionId,
-    _tenant_id: requireActiveTenantId(),
-  });
+    _tenant_id: tenantId,
+  }, tenantId);
   if (error) throw error;
 }
 
-export async function setDecisionCreatorResponse(responseId: string, response: string): Promise<void> {
-  const { error } = await supabase.rpc("set_decision_creator_response", {
+export async function setDecisionCreatorResponse(
+  responseId: string,
+  response: string,
+  context?: DecisionRequestContext,
+): Promise<void> {
+  const tenantId = resolveDecisionTenant(context);
+  const { error } = await decisionRpc("set_decision_creator_response", {
     _response_id: responseId,
     _response: response,
-    _tenant_id: requireActiveTenantId(),
-  });
+    _tenant_id: tenantId,
+  }, tenantId);
   if (error) throw error;
 }
 
-export async function replyToDecisionResponse(responseId: string, comment: string): Promise<void> {
-  const { error } = await supabase.rpc("reply_to_decision_response", {
+export async function replyToDecisionResponse(
+  responseId: string,
+  comment: string,
+  context?: DecisionRequestContext,
+): Promise<void> {
+  const tenantId = resolveDecisionTenant(context);
+  const { error } = await decisionRpc("reply_to_decision_response", {
     _response_id: responseId,
     _comment: comment,
-    _tenant_id: requireActiveTenantId(),
-  });
+    _tenant_id: tenantId,
+  }, tenantId);
   if (error) throw error;
 }
 
@@ -308,61 +444,87 @@ export interface EditDecisionInput {
   participantUserIds: string[];
 }
 
-export async function editDecision(input: EditDecisionInput): Promise<void> {
-  const { error } = await supabase.rpc("edit_decision", {
+export async function editDecision(
+  input: EditDecisionInput,
+  context?: DecisionRequestContext,
+): Promise<void> {
+  const tenantId = resolveDecisionTenant(context);
+  const { error } = await decisionRpc("edit_decision", {
     _decision_id: input.decisionId,
     _title: input.title,
     _description: input.description,
     _response_deadline: input.responseDeadline,
     _visible_to_all: input.visibleToAll,
     _participant_ids: input.participantUserIds,
-    _tenant_id: requireActiveTenantId(),
-  });
+    _tenant_id: tenantId,
+  }, tenantId);
   if (error) throw error;
 }
 
-export async function addDecisionParticipants(decisionId: string, userIds: string[]): Promise<number> {
-  const { data, error } = await supabase.rpc("add_decision_participants", {
+export async function addDecisionParticipants(
+  decisionId: string,
+  userIds: string[],
+  context?: DecisionRequestContext,
+): Promise<number> {
+  const tenantId = resolveDecisionTenant(context);
+  const { data, error } = await decisionRpc("add_decision_participants", {
     _decision_id: decisionId,
     _user_ids: userIds,
-    _tenant_id: requireActiveTenantId(),
-  });
+    _tenant_id: tenantId,
+  }, tenantId);
   if (error) throw error;
   return (data as { added_count?: number } | null)?.added_count ?? 0;
 }
 
-export async function removeDecisionParticipant(decisionId: string, userId: string): Promise<void> {
-  const { error } = await supabase.rpc("remove_decision_participant", {
+export async function removeDecisionParticipant(
+  decisionId: string,
+  userId: string,
+  context?: DecisionRequestContext,
+): Promise<void> {
+  const tenantId = resolveDecisionTenant(context);
+  const { error } = await decisionRpc("remove_decision_participant", {
     _decision_id: decisionId,
     _user_id: userId,
-    _tenant_id: requireActiveTenantId(),
-  });
+    _tenant_id: tenantId,
+  }, tenantId);
   if (error) throw error;
 }
 
-export async function createDecisionTask(decisionId: string): Promise<void> {
-  const { error } = await supabase.rpc("create_decision_task", {
+export async function createDecisionTask(
+  decisionId: string,
+  context?: DecisionRequestContext,
+): Promise<void> {
+  const tenantId = resolveDecisionTenant(context);
+  const { error } = await decisionRpc("create_decision_task", {
     _decision_id: decisionId,
-    _tenant_id: requireActiveTenantId(),
-  });
+    _tenant_id: tenantId,
+  }, tenantId);
   if (error) throw error;
 }
 
-export async function deleteDecision(decisionId: string): Promise<void> {
+export async function deleteDecision(
+  decisionId: string,
+  context?: DecisionRequestContext,
+): Promise<void> {
   // Löschregel, Rollenprüfung, Audit und Kaskade liegen vollständig im RPC.
-  const { error } = await supabase.rpc("delete_decision", {
+  const tenantId = resolveDecisionTenant(context);
+  const { error } = await decisionRpc("delete_decision", {
     _decision_id: decisionId,
-    _tenant_id: requireActiveTenantId(),
-  });
+    _tenant_id: tenantId,
+  }, tenantId);
   if (error) throw error;
 }
 
 /** Nimmt eine soeben angelegte, unbeantwortete Entscheidung zurück. */
-export async function discardDecisionDraft(decisionId: string): Promise<void> {
-  const { error } = await supabase.rpc("discard_decision_draft", {
+export async function discardDecisionDraft(
+  decisionId: string,
+  context?: DecisionRequestContext,
+): Promise<void> {
+  const tenantId = resolveDecisionTenant(context);
+  const { error } = await decisionRpc("discard_decision_draft", {
     _decision_id: decisionId,
-    _tenant_id: requireActiveTenantId(),
-  });
+    _tenant_id: tenantId,
+  }, tenantId);
   if (error) throw error;
 }
 
@@ -375,12 +537,18 @@ export interface DecisionFieldPatch {
 }
 
 /** Direkte Feldpflege (Frist, Sichtbarkeit, Priorität, Jour fixe). */
-export async function updateDecisionFields(decisionId: string, patch: DecisionFieldPatch): Promise<void> {
+export async function updateDecisionFields(
+  decisionId: string,
+  patch: DecisionFieldPatch,
+  context?: DecisionRequestContext,
+): Promise<void> {
+  const tenantId = resolveDecisionTenant(context);
   const { error } = await supabase
     .from("task_decisions")
     .update(patch as never)
     .eq("id", decisionId)
-    .eq("tenant_id", requireActiveTenantId());
+    .eq("tenant_id", tenantId)
+    .setHeader("x-tenant-id", tenantId);
   if (error) throw error;
 }
 
@@ -409,21 +577,29 @@ export interface DecisionFollowUpRetryResult {
 }
 
 /** Liest die Wiederholungsaufträge einer sichtbaren Entscheidung. */
-export async function loadDecisionFollowUpJobs(decisionId: string): Promise<DecisionFollowUpJob[]> {
-  const { data, error } = await supabase.rpc("get_decision_follow_up_jobs", {
+export async function loadDecisionFollowUpJobs(
+  decisionId: string,
+  context?: DecisionRequestContext,
+): Promise<DecisionFollowUpJob[]> {
+  const tenantId = resolveDecisionTenant(context);
+  const { data, error } = await decisionRpc("get_decision_follow_up_jobs", {
     _decision_id: decisionId,
-    _tenant_id: requireActiveTenantId(),
-  });
+    _tenant_id: tenantId,
+  }, tenantId);
   if (error) throw error;
   return (data as DecisionFollowUpJob[] | null) ?? [];
 }
 
 /** Startet einen fehlgeschlagenen Auftrag neu (Ersteller oder Büroleitung). */
-export async function retryDecisionFollowUp(jobId: string): Promise<DecisionFollowUpRetryResult> {
-  const { data, error } = await supabase.rpc("retry_decision_follow_up", {
+export async function retryDecisionFollowUp(
+  jobId: string,
+  context?: DecisionRequestContext,
+): Promise<DecisionFollowUpRetryResult> {
+  const tenantId = resolveDecisionTenant(context);
+  const { data, error } = await decisionRpc("retry_decision_follow_up", {
     _job_id: jobId,
-    _tenant_id: requireActiveTenantId(),
-  });
+    _tenant_id: tenantId,
+  }, tenantId);
   if (error) throw error;
   return (data as DecisionFollowUpRetryResult | null) ?? { ok: false, status: "failed" };
 }
@@ -446,10 +622,11 @@ export async function createFraktionDecision(input: {
   responseOptions: NonNullable<DecisionRequest["response_options"]>;
   decisionRule: NonNullable<DecisionRequest["decision_rule"]>;
   responseDeadline?: string;
-}): Promise<unknown> {
-  const { data, error } = await supabase.rpc("create_fraktion_decision", {
+}, context?: DecisionRequestContext): Promise<unknown> {
+  const tenantId = resolveDecisionTenant(context);
+  const { data, error } = await decisionRpc("create_fraktion_decision", {
     p_id: input.id,
-    p_tenant_id: requireActiveTenantId(),
+    p_tenant_id: tenantId,
     p_kind: input.kind,
     p_draft: { ...input.draft },
     p_data: {
@@ -460,16 +637,78 @@ export async function createFraktionDecision(input: {
       response_deadline: input.responseDeadline ?? null,
     },
     p_participants: input.participantIds,
-  });
+  }, tenantId);
   if (error) throw error;
   return data;
 }
 
-export async function loadFraktionDecisionVersion(decisionId: string): Promise<unknown> {
-  const { data, error } = await supabase.rpc("get_fraktion_decision_version", {
+export async function loadFraktionDecisionVersion(
+  decisionId: string,
+  context?: DecisionRequestContext,
+): Promise<FraktionDecisionVersionSummary | null> {
+  const tenantId = resolveDecisionTenant(context);
+  const { data, error } = await decisionRpc("get_fraktion_decision_version", {
     p_decision_id: decisionId,
-    p_tenant_id: requireActiveTenantId(),
-  });
+    p_tenant_id: tenantId,
+  }, tenantId);
   if (error) throw error;
-  return data;
+  return normalizeFraktionDecisionVersion(decisionId, data);
+}
+
+/**
+ * Lädt die verbindlichen Fassungen einer Seite in einem Mandanten. Die
+ * Serverseite prüft Freigabe und Zugriff pro Entscheidung; die Oberfläche
+ * erhält nur Verfahrensart, Fassungsbezeichnung und Prüfsumme.
+ */
+export async function loadFraktionDecisionVersions(
+  decisionIds: string[],
+  context?: DecisionRequestContext,
+): Promise<FraktionDecisionVersionSummary[]> {
+  if (decisionIds.length === 0) return [];
+  const tenantId = resolveDecisionTenant(context);
+  const { data, error } = await decisionRpc("get_fraktion_decision_versions", {
+    p_tenant_id: tenantId,
+    p_decision_ids: [...new Set(decisionIds)],
+  }, tenantId);
+  if (error) throw error;
+
+  return ((data ?? []) as Array<{
+    decision_id: string;
+    procedure_kind: string;
+    draft_version: unknown;
+    content_hash: string;
+  }>).flatMap((row) => {
+    if (!["beschluss", "mitzeichnung", "fachliche_freigabe"].includes(row.procedure_kind)) return [];
+    return [{
+      decisionId: row.decision_id,
+      kind: row.procedure_kind as FraktionDecisionVersionSummary["kind"],
+      draftVersion: draftVersionLabel(row.draft_version),
+      contentHash: row.content_hash,
+    }];
+  });
+}
+
+function draftVersionLabel(value: unknown): string {
+  if (value && typeof value === "object" && "version" in value) {
+    const version = (value as { version?: unknown }).version;
+    if (typeof version === "string" && version.trim()) return version.trim();
+  }
+  return "1";
+}
+
+function normalizeFraktionDecisionVersion(
+  decisionId: string,
+  value: unknown,
+): FraktionDecisionVersionSummary | null {
+  if (!value || typeof value !== "object") return null;
+  const row = value as { kind?: unknown; draft?: unknown; hash?: unknown };
+  if (typeof row.kind !== "string" || !["beschluss", "mitzeichnung", "fachliche_freigabe"].includes(row.kind)) {
+    return null;
+  }
+  return {
+    decisionId,
+    kind: row.kind as FraktionDecisionVersionSummary["kind"],
+    draftVersion: draftVersionLabel(row.draft),
+    contentHash: typeof row.hash === "string" ? row.hash : "",
+  };
 }
