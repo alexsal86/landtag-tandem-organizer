@@ -175,6 +175,44 @@ describe("Tageszettel-Liste", () => {
     expect(linked.queryByText("Neuen Punkt eintragen")).not.toBeInTheDocument();
   });
 
+  it("zeigt am Chip den Friststatus und fängt den leeren Verknüpft-Filter auf", () => {
+    const linked = getDaySlipList(
+      [{ id: "line", text: "Aufgabe" }],
+      { line: { type: "task", id: "task-1" } },
+      new Set(),
+      new Set(),
+    );
+    const view = render(<DaySlipList
+      entries={linked}
+      html={toParagraphHtml({ id: "line", text: "Aufgabe" })}
+      filter="all"
+      grouped={false}
+      readOnly={false}
+      chipStatuses={{ line: "overdue" }}
+      onOpenLine={vi.fn()}
+      onToggleDone={vi.fn()}
+      onOpenSource={vi.fn()}
+    />);
+    const chip = view.getByRole("button", { name: "Vorschau: Aufgabe – überfällig" });
+    expect(chip).toHaveAttribute("data-chip-status", "overdue");
+    view.unmount();
+
+    const none = getDaySlipList([{ id: "line", text: "Aufgabe" }], {}, new Set(), new Set());
+    const empty = render(<DaySlipList
+      entries={none}
+      html={toParagraphHtml({ id: "line", text: "Aufgabe" })}
+      filter="linked"
+      grouped={false}
+      readOnly={false}
+      onOpenLine={vi.fn()}
+      onToggleDone={vi.fn()}
+      onOpenSource={vi.fn()}
+      onAddLine={vi.fn()}
+    />);
+    expect(empty.getByText(/Keine verknüpften Punkte/)).toBeInTheDocument();
+    expect(empty.queryByRole("button", { name: "Neue Zeile schreiben" })).not.toBeInTheDocument();
+  });
+
   it("blendet den Plus-Button der Werkzeugleiste unter „Verknüpft“ aus", () => {
     const entries = getDaySlipList([{ id: "line", text: "Aufgabe" }], {}, new Set(["line"]), new Set());
     const toolbar = (filter: "all" | "urgent" | "linked" | "open") => render(<DaySlipListToolbar

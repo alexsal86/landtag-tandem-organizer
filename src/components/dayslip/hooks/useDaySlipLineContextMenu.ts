@@ -25,6 +25,8 @@ type LineContextMenuOptions = {
   createFromLine: (lineId: string, text: string, target: "note" | "task", taskOptions?: TaskOptions) => Promise<boolean>;
   toggleStrike: (lineId: string) => void;
   toggleResolveLine: (lineId: string, text: string, target: ResolveTarget, snoozeUntil?: string, taskOptions?: TaskOptions, snoozeNote?: string) => void;
+  /** Legt direkt unter der Zeile eine leere Zeile an. */
+  insertLineBelow: (lineId: string) => void;
   /** Öffnet den Dialog „Als Aufgabe erstellen“ für diese Zeile. */
   startTask: (lineId: string, text: string) => void;
   /** Verlauf der Zeile aus den vorhandenen Tagesdaten. */
@@ -43,6 +45,7 @@ export function useDaySlipLineContextMenu({
   createFromLine,
   toggleStrike,
   toggleResolveLine,
+  insertLineBelow,
   startTask,
   historyFor,
 }: LineContextMenuOptions) {
@@ -107,6 +110,13 @@ export function useDaySlipLineContextMenu({
     setMenu(null);
   }, [menu, startTask]);
 
+  const insertBelow = useCallback(() => {
+    if (!menu) return;
+    const lineId = menu.lineId;
+    setMenu(null);
+    insertLineBelow(lineId);
+  }, [insertLineBelow, menu]);
+
   const saveAsNote = useCallback(async () => {
     if (!menu) return;
     if (await createFromLine(menu.lineId, menu.text, "note")) {
@@ -168,6 +178,7 @@ export function useDaySlipLineContextMenu({
     openSource,
     completeLinkedTask,
     createTask,
+    insertBelow,
     saveAsNote,
     snooze,
     snoozeOpen,

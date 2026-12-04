@@ -201,8 +201,10 @@ describe("Tageszettel panel", () => {
     expect(screen.getByRole("textbox").textContent).not.toContain("💼");
     const line = screen.getByRole("textbox").querySelector('[data-source-type="case"]');
     expect(line).toHaveAttribute("data-source-id", "case-1");
-    expect(line).toHaveAttribute("data-source-name", "Vorgang");
-    fireEvent.click(line!, { clientX: 0 });
+    // Der Chip ist ein echter Button und öffnet die Vorschau direkt an sich.
+    const chip = await screen.findByRole("button", { name: "Vorschau: Vorgang: Bürgeranfrage | Schritt: Antwort nachhalten" });
+    expect(chip).toHaveTextContent("Vorgang");
+    fireEvent.click(chip);
     expect(window.location.pathname).toBe("/");
     expect(screen.getByRole("dialog", { name: "Vorschau der Verknüpfung" })).toHaveTextContent("Vorgang:");
     expect(await screen.findByText("Vorgang: Anfrage zum Radweg")).toBeVisible();
@@ -579,6 +581,25 @@ describe("Tageszettel panel", () => {
     fireEvent.keyDown(first, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("menu", { name: "Zeilenbefehle" })).not.toBeInTheDocument());
     await waitFor(() => expect(line).toHaveFocus());
+  });
+
+  it("fügt über das Zeilenmenü eine neue Zeile direkt darunter ein", async () => {
+    db.tables.set("day_slips", [{ user_id: "user-a", tenant_id: "tenant", day_key: today, data: {
+      html: toParagraphHtml({ id: "a", text: "Erster Punkt" }) + toParagraphHtml({ id: "b", text: "Zweiter Punkt" }),
+      plainText: "Erster Punkt\nZweiter Punkt",
+      recurringInjected: true,
+    } }]);
+    render(view());
+    await switchToFlatList();
+    await waitFor(() => expect(screen.getByRole("textbox")).toHaveTextContent("Erster Punkt"));
+    const first = screen.getByRole("textbox").querySelector<HTMLElement>('[data-line-id="a"]');
+    fireEvent.contextMenu(first!);
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Neue Zeile darunter" }));
+
+    await waitFor(() => expect(screen.getByRole("textbox").querySelectorAll("p")).toHaveLength(3));
+    const ids = Array.from(screen.getByRole("textbox").querySelectorAll<HTMLElement>("p")).map(node => node.dataset.lineId);
+    expect(ids[0]).toBe("a");
+    expect(ids[2]).toBe("b");
   });
 
   it("legt eine neue Zeile aus der gruppierten Liste an, ohne die Ansicht zu wechseln", async () => {

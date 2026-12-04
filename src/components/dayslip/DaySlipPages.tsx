@@ -48,7 +48,7 @@ export function DaySlipPages({ children }: { children: ReactNode }) {
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div ref={viewportRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain [overflow-wrap:anywhere]">
+      <div ref={viewportRef} data-day-slip-viewport="true" className="min-h-0 flex-1 overflow-y-auto overscroll-contain [overflow-wrap:anywhere]">
         <div ref={contentRef} className="relative flex min-h-full flex-col">{children}</div>
       </div>
       {remaining > 0 && (

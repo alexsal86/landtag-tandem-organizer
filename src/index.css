@@ -1204,26 +1204,19 @@ html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast].toast-large 
   .day-slip-list-content .day-slip-item > button[data-day-slip-list-line] { padding-left: 1.625rem; }
 }
 
-/* Tageszettel: verknüpfte Zeilen zeigen rechts ein Sprung-Symbol zum Objekt */
-/* Workflow-Chips an verknüpften Punkten: dunkle Schrift, dunkler Rand und Pfeil
-   auf der hellen Variante derselben Farbe. Die vier Typen liefern die Standardfarben;
-   `data-source-color`/`data-workflow-color` setzt die Superadmin-Auswahl darüber. */
-[data-source-type="task"] { --wf-chip-text: #1d4ed8; --wf-chip-border: #1d4ed8; --wf-chip-bg: hsl(var(--palette-blue) / 0.12); }
-[data-source-type="note"] { --wf-chip-text: #b45309; --wf-chip-border: #b45309; --wf-chip-bg: hsl(var(--palette-amber) / 0.14); }
-[data-source-type="case"] { --wf-chip-text: #0f766e; --wf-chip-border: #0f766e; --wf-chip-bg: hsl(var(--palette-teal) / 0.14); }
-[data-source-type="decision"] { --wf-chip-text: #7e22ce; --wf-chip-border: #7e22ce; --wf-chip-bg: hsl(var(--palette-purple) / 0.12); }
-
-[data-workflow-color="blue"], [data-source-color="blue"] { --wf-chip-text: #1d4ed8; --wf-chip-border: #1d4ed8; --wf-chip-bg: hsl(var(--palette-blue) / 0.12); }
-[data-workflow-color="purple"], [data-source-color="purple"] { --wf-chip-text: #7e22ce; --wf-chip-border: #7e22ce; --wf-chip-bg: hsl(var(--palette-purple) / 0.12); }
-[data-workflow-color="teal"], [data-source-color="teal"] { --wf-chip-text: #0f766e; --wf-chip-border: #0f766e; --wf-chip-bg: hsl(var(--palette-teal) / 0.14); }
-[data-workflow-color="green"], [data-source-color="green"] { --wf-chip-text: #15803d; --wf-chip-border: #15803d; --wf-chip-bg: hsl(var(--palette-green) / 0.14); }
-[data-workflow-color="amber"], [data-source-color="amber"] { --wf-chip-text: #b45309; --wf-chip-border: #b45309; --wf-chip-bg: hsl(var(--palette-amber) / 0.14); }
-[data-workflow-color="orange"], [data-source-color="orange"] { --wf-chip-text: #c2410c; --wf-chip-border: #c2410c; --wf-chip-bg: hsl(var(--palette-orange) / 0.14); }
-[data-workflow-color="red"], [data-source-color="red"] { --wf-chip-text: #b91c1c; --wf-chip-border: #b91c1c; --wf-chip-bg: hsl(var(--palette-red) / 0.12); }
-[data-workflow-color="rose"], [data-source-color="rose"] { --wf-chip-text: #be123c; --wf-chip-border: #be123c; --wf-chip-bg: hsl(var(--palette-rose) / 0.12); }
-[data-workflow-color="yellow"], [data-source-color="yellow"] { --wf-chip-text: #a16207; --wf-chip-border: #a16207; --wf-chip-bg: hsl(var(--palette-yellow) / 0.16); }
-[data-workflow-color="lime"], [data-source-color="lime"] { --wf-chip-text: #4d7c0f; --wf-chip-border: #4d7c0f; --wf-chip-bg: hsl(var(--palette-lime) / 0.14); }
-[data-workflow-color="gray"], [data-source-color="gray"] { --wf-chip-text: #374151; --wf-chip-border: #374151; --wf-chip-bg: hsl(220 9% 46% / 0.12); }
+/* Workflow-Chips: dunkle Schrift, dunkler Rand und Pfeil auf der hellen
+   Variante derselben Farbe; die Farbe kommt aus der Superadmin-Auswahl. */
+[data-workflow-color="blue"] { --wf-chip-text: #1d4ed8; --wf-chip-border: #1d4ed8; --wf-chip-bg: hsl(var(--palette-blue) / 0.12); }
+[data-workflow-color="purple"] { --wf-chip-text: #7e22ce; --wf-chip-border: #7e22ce; --wf-chip-bg: hsl(var(--palette-purple) / 0.12); }
+[data-workflow-color="teal"] { --wf-chip-text: #0f766e; --wf-chip-border: #0f766e; --wf-chip-bg: hsl(var(--palette-teal) / 0.14); }
+[data-workflow-color="green"] { --wf-chip-text: #15803d; --wf-chip-border: #15803d; --wf-chip-bg: hsl(var(--palette-green) / 0.14); }
+[data-workflow-color="amber"] { --wf-chip-text: #b45309; --wf-chip-border: #b45309; --wf-chip-bg: hsl(var(--palette-amber) / 0.14); }
+[data-workflow-color="orange"] { --wf-chip-text: #c2410c; --wf-chip-border: #c2410c; --wf-chip-bg: hsl(var(--palette-orange) / 0.14); }
+[data-workflow-color="red"] { --wf-chip-text: #b91c1c; --wf-chip-border: #b91c1c; --wf-chip-bg: hsl(var(--palette-red) / 0.12); }
+[data-workflow-color="rose"] { --wf-chip-text: #be123c; --wf-chip-border: #be123c; --wf-chip-bg: hsl(var(--palette-rose) / 0.12); }
+[data-workflow-color="yellow"] { --wf-chip-text: #a16207; --wf-chip-border: #a16207; --wf-chip-bg: hsl(var(--palette-yellow) / 0.16); }
+[data-workflow-color="lime"] { --wf-chip-text: #4d7c0f; --wf-chip-border: #4d7c0f; --wf-chip-bg: hsl(var(--palette-lime) / 0.14); }
+[data-workflow-color="gray"] { --wf-chip-text: #374151; --wf-chip-border: #374151; --wf-chip-bg: hsl(220 9% 46% / 0.12); }
 
 .workflow-chip {
   border: 1px solid var(--wf-chip-border, #1d4ed8);
@@ -1233,18 +1226,8 @@ html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast].toast-large 
   white-space: nowrap;
 }
 
+/* Platz für den Chip-Button rechts; er liegt als echtes Element über der Zeile. */
 .day-slip-item[data-source-id] { padding-right: 7.75rem; }
-.day-slip-item[data-source-id]::after {
-  content: attr(data-source-name) "  ↗";
-  position: absolute; right: 0.25rem; left: auto; top: 50%; transform: translateY(-50%);
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 7rem; height: 1.5rem; padding: 0 0.4rem;
-  border: 1px solid var(--wf-chip-border, #1d4ed8);
-  background: var(--wf-chip-bg, hsl(var(--palette-blue) / 0.12));
-  color: var(--wf-chip-text, #1d4ed8);
-  border-radius: 0.375rem; font-size: 0.65rem; font-weight: 600; line-height: 1;
-  white-space: nowrap; pointer-events: none; z-index: 1;
-}
 
 /* Tageszettel: mehrfach mitgenommene Zeilen tragen rechts ein dezentes Alterszeichen.
    `position: relative` liefert bereits das Editor-Theme; hier nur die Marken, damit
@@ -1258,8 +1241,7 @@ html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast].toast-large 
 }
 /* Beide Marken stehen rechts nebeneinander: Chip innen, Alter davor. */
 .day-slip-item[data-carry-age][data-source-id] { padding-right: 9.75rem; }
-.day-slip-item[data-carry-age][data-source-id]::before { right: 7.5rem; }
-.day-slip-item[data-carry-age][data-source-id]::after { right: 0.25rem; }
+.day-slip-item[data-carry-age][data-source-id]::before { right: 7.75rem; }
 
 
 /* Dashboard motion only changes composited properties. */

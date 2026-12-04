@@ -33,6 +33,28 @@ export function getDaySlipList(
 
 export type DaySlipListEntry = ReturnType<typeof getDaySlipList>[number];
 
+export type DaySlipListPrefs = { filter: DaySlipFilter; grouped: boolean };
+
+/**
+ * Zuletzt gewählter Filter und Ansicht, pro Nutzer gespeichert. Beschädigte oder
+ * unbekannte Werte fallen einzeln auf den Standard zurück (Alle, gruppiert).
+ */
+export function parseDaySlipListPrefs(raw: string | null | undefined): DaySlipListPrefs {
+  const fallback: DaySlipListPrefs = { filter: "all", grouped: true };
+  if (!raw) return fallback;
+  try {
+    const value = JSON.parse(raw) as { filter?: unknown; grouped?: unknown } | null;
+    const filter = DAY_SLIP_FILTERS.find(([key]) => key === value?.filter)?.[0] ?? fallback.filter;
+    return { filter, grouped: typeof value?.grouped === "boolean" ? value.grouped : fallback.grouped };
+  } catch {
+    return fallback;
+  }
+}
+
+export function serializeDaySlipListPrefs(prefs: DaySlipListPrefs): string {
+  return JSON.stringify(prefs);
+}
+
 export function matchesDaySlipFilter(entry: DaySlipListEntry, filter: DaySlipFilter) {
   switch (filter) {
     case "urgent": return !!entry.priority;

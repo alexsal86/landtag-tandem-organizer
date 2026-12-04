@@ -7,7 +7,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { fetchTodayAppointmentTypes, getDateRange } from "@/components/calendar/hooks/useCalendarData";
 import type { CalendarEvent } from "@/components/calendar/types";
 import { $getRoot } from "lexical";
-import { $createDaySlipLineNode, readSourceFromDataset } from "@/components/lexical/DaySlipLineNode";
+import { $createDaySlipLineNode, $isDaySlipLineNode } from "@/components/lexical/DaySlipLineNode";
+import { linkKey } from "./daySlipReconcile";
+import { daySlipChipStatus, type DaySlipChipStatus } from "./daySlipChipStatus";
 import { DAY_SLIP_APPEND_EVENT, type DaySlipAppendDetail } from "@/lib/daySlipBridge";
 import { useWorkflowColors } from "@/features/workflow-colors/useWorkflowColors";
 import { useAuth } from "@/hooks/useAuth";
@@ -46,9 +48,27 @@ import { DaySlipTaskDialog } from "./DaySlipTaskDialog";
 import { DaySlipLegacyDialog } from "./DaySlipLegacyDialog";
 import { DaySlipPanelTrigger } from "./DaySlipPanelTrigger";
 import { DaySlipList, DaySlipListToolbar } from "./DaySlipList";
-import { getDaySlipList, type DaySlipFilter } from "./daySlipListModel";
+import { getDaySlipList, parseDaySlipListPrefs, serializeDaySlipListPrefs, type DaySlipFilter, type DaySlipListPrefs } from "./daySlipListModel";
 import { DaySlipLexicalEditor } from "./DaySlipLexicalEditor";
 import { appointmentTypeLabels, formatDate, formatTimeStamp, isRuleLine } from "./dayslipTypes";
+
+const listPrefsKey = (userId: string, tenantId: string) => `day-slip-list-prefs:${userId}:${tenantId}`;
+
+function readListPrefs(userId: string, tenantId: string): DaySlipListPrefs {
+  try {
+    return parseDaySlipListPrefs(window.localStorage.getItem(listPrefsKey(userId, tenantId)));
+  } catch {
+    return parseDaySlipListPrefs(null);
+  }
+}
+
+function writeListPrefs(userId: string, tenantId: string, prefs: DaySlipListPrefs) {
+  try {
+    window.localStorage.setItem(listPrefsKey(userId, tenantId), serializeDaySlipListPrefs(prefs));
+  } catch {
+    // Privater Modus oder voller Speicher: Die Ansicht bleibt trotzdem bedienbar.
+  }
+}
 
 function DaySlipSurface({ children }: { children: ReactNode }) {
   const layout = useDaySlipLayout();
@@ -110,8 +130,11 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
 
   const [sourcePreview, setSourcePreview] = useState<DaySlipPreviewTarget | null>(null);
   const recentLineRef = useRef<{ dayKey: string; lineId: string } | null>(null);
-  const [grouped, setGrouped] = useState(true);
-  const [listFilter, setListFilter] = useState<DaySlipFilter>("all");
+  const listPrefs = useMemo(() => readListPrefs(userId, tenantId), [userId, tenantId]);
+  // Filter und Ansicht überleben das Schließen, ohne dass ein interner Ansichtswechsel
+  // (Öffnen einer Zeile) die gemerkte Wahl überschreibt.
+  const [grouped, setGrouped] = useState(listPrefs.grouped);
+  const [listFilter, setListFilter] = useState<DaySlipFilter>(listPrefs.filter);
   // Anlegen aus der Liste: Der Editor erscheint kurz, die gewählte Ansicht bleibt.
   const [addingLine, setAddingLine] = useState(false);
   const listEntries = getDaySlipList(ds.allLineEntries, ds.todayData.sources, new Set(ds.openLines.map(line => line.id)), new Set(ds.struckLineIds));
@@ -126,6 +149,22 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
   useEffect(() => { if (!open) setViewKey(ds.todayKey); }, [open, ds.todayKey]);
   const dayView = useMemo(() => resolveDayView(ds.store, ds.todayKey, viewKey), [ds.store, ds.todayKey, viewKey]);
   const viewDay = useMemo(() => ds.store[dayView.key] ?? emptyDay(), [ds.store, dayView.key]);
+  // Status je Chip: erledigt, überfällig oder heute fällig – aus dem letzten Abgleich.
+  const chipStatuses = useMemo(() => {
+    const statuses: Record<string, DaySlipChipStatus> = {};
+    const struck = new Set(viewDay.struckLineIds ?? []);
+    for (const [lineId, source] of Object.entries(viewDay.sources ?? {})) {
+      const linked = ds.linkedStates.get(linkKey(source.type, source.id));
+      statuses[lineId] = daySlipChipStatus({
+        done: struck.has(lineId),
+        state: linked?.state,
+        dueDay: linked?.dueDay,
+        todayKey: ds.todayKey,
+      });
+    }
+    return statuses;
+    // Nicht am ganzen Tag hängen: Tippen ändert nur den Inhalt, nicht die Chip-Stände.
+  }, [ds.linkedStates, ds.todayKey, viewDay.sources, viewDay.struckLineIds]);
   // Das Alter bestehender Zeilen steht schon beim Öffnen fest: aus gleichem Text
   // an Vortagen bzw. der carriedTo-Kette, ohne auf drei neue Übernahmen zu warten.
   // Heute wird nur einmal indiziert: Die Tagesansicht übernimmt das Ergebnis
@@ -283,6 +322,28 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
     },
   });
 
+  const openFlatEditor = useCallback(() => {
+    setGrouped(false);
+    setListFilter("all");
+  }, []);
+
+  /** Legt direkt unter der gewählten Zeile eine leere Zeile an und setzt den Cursor dorthin. */
+  const insertLineBelow = useCallback((lineId: string) => {
+    if (!canDropToDaySlip) return;
+    openFlatEditor();
+    requestAnimationFrame(() => {
+      const editor = ds.editorRef.current;
+      if (!editor?.isEditable()) return;
+      editor.focus(() => editor.update(() => {
+        const current = $getRoot().getChildren().find(node => $isDaySlipLineNode(node) && node.getLineId() === lineId);
+        if (!current) return;
+        const line = $createDaySlipLineNode();
+        current.insertAfter(line);
+        line.selectStart();
+      }, { discrete: true }));
+    });
+  }, [canDropToDaySlip, ds.editorRef, openFlatEditor]);
+
   const contextMenu = useDaySlipLineContextMenu({
     sources: ds.todayData.sources,
     struckLineIds: ds.struckLineIds,
@@ -291,6 +352,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
     createFromLine: ds.createFromLine,
     toggleStrike: ds.toggleStrike,
     toggleResolveLine: ds.toggleResolveLine,
+    insertLineBelow,
     startTask: dayClose.startTask,
     historyFor: lineId => daySlipLineHistory(ds.todayData, lineId),
   });
@@ -324,18 +386,14 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
     jumpToLine(target.dayKey, target.lineId);
   }, [dayView.key, jumpToLine]);
 
-  const openFlatEditor = useCallback(() => {
-    setGrouped(false);
-    setListFilter("all");
-  }, []);
-
   const toggleGroupedList = useCallback(() => {
     setAddingLine(false);
     // Aus dem Editor bzw. der Anlegezeile führt der Knopf zurück in die Liste.
     const next = !(listVisible && grouped);
     setGrouped(next);
+    writeListPrefs(userId, tenantId, { filter: listFilter, grouped: next });
     if (next) highlightRecentLine();
-  }, [grouped, highlightRecentLine, listVisible]);
+  }, [grouped, highlightRecentLine, listFilter, listVisible, tenantId, userId]);
 
   const addEditorLine = () => {
     // Die Ansicht bleibt: Der Editor erscheint nur für die neue Zeile und kehrt
@@ -442,13 +500,6 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
           if (value) node.dataset.carryAge = value;
           else delete node.dataset.carryAge;
         }
-        // Die Chip-Farbe kommt aus der Superadmin-Wahl; ohne Verknüpfung gibt es keinen Chip.
-        const source = viewDay.sources?.[id] ?? readSourceFromDataset(node.dataset);
-        const color = source ? workflowColors[source.type] : undefined;
-        if (node.dataset.sourceColor !== color) {
-          if (color) node.dataset.sourceColor = color;
-          else delete node.dataset.sourceColor;
-        }
       });
     };
     const schedule = () => {
@@ -458,9 +509,9 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
     apply();
     const observer = new MutationObserver(schedule);
     // Auch das Entfernen der Marke beim Neu-Rendern setzt sie wieder.
-    observer.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["data-carry-age", "data-source-color"] });
+    observer.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["data-carry-age"] });
     return () => { observer.disconnect(); if (frame) cancelAnimationFrame(frame); };
-  }, [ds.editorRef, viewDay.lineTimestamps, viewDay.sources, viewCarryAges, workflowColors, ds.editorReadyVersion]);
+  }, [ds.editorRef, viewDay.lineTimestamps, viewCarryAges, ds.editorReadyVersion]);
 
   const handleEditorClick = useCallback((e: MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
@@ -469,19 +520,13 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
     const lineId = item.dataset.lineId;
     if (lineId) recentLineRef.current = { dayKey: dayView.key, lineId };
     const rect = item.getBoundingClientRect();
-    const source = viewDay.sources?.[item.dataset.lineId ?? ""] ?? readSourceFromDataset(item.dataset);
-    // Der Typ-Chip rechts ist rund 7 rem breit und öffnet die Quellvorschau.
-    if (source && rect.right - e.clientX <= 124) {
-      e.preventDefault();
-      setSourcePreview({ source, text: item.textContent?.trim() ?? "", anchor: item });
-      return;
-    }
+    // Die Quellvorschau öffnet der echte Chip-Button; hier bleibt nur die linke Hakenzone.
     if (!dayView.isToday || ds.todayData.completedAt || ds.isProcessing || e.clientX - rect.left > 24) return;
     const lineText = (item.textContent ?? "").trim();
     if (!lineText || isRuleLine(lineText)) return;
     if (!lineId) return;
     ds.toggleStrike(lineId);
-  }, [ds, dayView.isToday, dayView.key, viewDay.sources]);
+  }, [ds, dayView.isToday, dayView.key]);
 
   // Der schwebende Zettel ist ein Dialog mit aria-modal; Tab und Shift+Tab
   // bleiben deshalb im Panel. Escape behält seine bisherige Ebene (Dialoge und
@@ -688,7 +733,11 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
                 entries={listEntries}
                 filter={listFilter}
                 grouped={listVisible && grouped}
-                onFilter={filter => { setListFilter(filter); setAddingLine(false); }}
+                onFilter={filter => {
+                  setListFilter(filter);
+                  setAddingLine(false);
+                  writeListPrefs(userId, tenantId, { filter, grouped });
+                }}
                 onToggle={toggleGroupedList}
                 onAdd={canDropToDaySlip && listVisible ? addEditorLine : undefined}
               />}
@@ -728,6 +777,9 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
                 onEditorReady={ds.handleEditorReady}
                 onEditorClick={handleEditorClick}
                 onEditorContextMenu={handleEditorContextMenu}
+                onOpenSource={setSourcePreview}
+                chipStatuses={chipStatuses}
+                workflowColors={workflowColors}
                 onFocus={() => { if (!addingLine) openFlatEditor(); }}
                 onToggleLine={toggleLineFromKeyboard}
                 onLineCommit={() => setAddingLine(false)}
@@ -742,6 +794,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
                 readOnly={!canDropToDaySlip}
                 carryAges={todayCarryAges}
                 workflowColors={workflowColors}
+                chipStatuses={chipStatuses}
                 onOpenLine={id => { rememberLine(ds.todayKey, id); openFlatEditor(); jumpToLine(ds.todayKey, id, canDropToDaySlip); }}
                 onToggleDone={ds.toggleStrike}
                 onOpenSource={setSourcePreview}

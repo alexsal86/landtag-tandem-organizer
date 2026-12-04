@@ -21,7 +21,7 @@ import { appendEntries, appendStructuredLines, attachLineToAppointment, carryLin
 import { DAY_SLIP_SCHEMA_VERSION, plainTextFromHtml } from "../daySlipDocument";
 import { applyLocalUndo, localUndoBetween } from "../daySlipLocalUndo";
 import { createExportTarget, isExportTarget } from "../daySlipExport";
-import { collectLinkedIds, countLinkedIds, reconcileDaySlip, type DaySlipReconcileChanges } from "../daySlipReconcile";
+import { collectLinkedIds, countLinkedIds, reconcileDaySlip, type DaySlipReconcileChanges, type LinkedEntityStates } from "../daySlipReconcile";
 import { loadLinkedStates } from "../daySlipLinkStates";
 import { linkedEntityStatus } from "../daySlipLinkStatus";
 import { caseStepReleased } from "../daySlipWriteGuard";
@@ -43,6 +43,8 @@ export function useDaySlipStore(userId: string, tenantId: string, options?: DayS
   const { store, storeRef, setStore, settings, setSettings, ready, flush, mergeVersion, saveLinkStates } = persistence;
   const [resolveMode, setResolveMode] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  // Letzter geladener Serverstand der verknüpften Objekte, für Status im Chip.
+  const [linkedStates, setLinkedStates] = useState<LinkedEntityStates>(new Map());
   const processing = useRef(false);
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -549,6 +551,7 @@ export function useDaySlipStore(userId: string, tenantId: string, options?: DayS
         debugConsole.error("Verknüpfungen des Tageszettels konnten nicht abgeglichen werden", error);
         return null;
       }
+      setLinkedStates(states);
       // Letzten Stand für die Offline-Anzeige festhalten. Er dient nur der Information
       // („Stand von …“) und löst nie eine Verknüpfung.
       const linkCache: DaySlipLinkStateSnapshot = {};
@@ -674,6 +677,6 @@ export function useDaySlipStore(userId: string, tenantId: string, options?: DayS
     allLineEntries, struckLineIds, resolvedItems, resolvedByLineId, openLines, unresolvedCount: openLines.length, triageEntries, archiveDays,
     carryEntries, carryOver, carryOverDay, moveLineToDay, attachToAppointment, toggleStrike, appendLinesToToday, insertStructuredLines, deleteLine, restoreLine, toggleResolveLine, updateTaskOptions,
     createFromLine, completeDay, reopenDay, onEditorChange, handleEditorReady,
-    reconcileLinks, deadlineError,
+    reconcileLinks, deadlineError, linkedStates,
   };
 }

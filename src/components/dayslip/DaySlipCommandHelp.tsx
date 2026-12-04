@@ -12,6 +12,7 @@ export function DaySlipCommandHelp() {
         <div className="flex items-baseline justify-between gap-2 text-xs"><code className="shrink-0 rounded border bg-background px-1.5 py-0.5">?</code><span className="text-right text-[11px] text-muted-foreground">Kürzelhilfe öffnen (außer im Editor)</span></div>
         <div className="flex items-baseline justify-between gap-2 text-xs"><code className="shrink-0 rounded border bg-background px-1.5 py-0.5">Tab</code><span className="text-right text-[11px] text-muted-foreground">Fokus im schwebenden Panel halten</span></div>
         <div className="flex items-baseline justify-between gap-2 text-xs"><code className="shrink-0 rounded border bg-background px-1.5 py-0.5">Esc</code><span className="text-right text-[11px] text-muted-foreground">Eine Ebene zurück</span></div>
+        <div className="flex items-baseline justify-between gap-2 text-xs"><code className="shrink-0 rounded border bg-background px-1.5 py-0.5">Strg+Enter</code><span className="text-right text-[11px] text-muted-foreground">Neue Zeile direkt darunter</span></div>
       </div>
       <div className="space-y-1.5 border-b pb-2">
         <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Kürzel in der Zeile</p>
@@ -46,6 +47,7 @@ export function DaySlipCommandHelp() {
       <div className="border-t pt-2 text-xs text-muted-foreground">
         <p>Zeile abhaken: links an den Rand klicken oder <code>Alt+Enter</code> in der Zeile drücken.</p>
         <p>Zeile verschieben: <code>Alt+↑</code>/<code>Alt+↓</code> · Unterpunkt einrücken: <code>Tab</code> · ausrücken: <code>Shift+Tab</code></p>
+        <p>Neue Zeile darunter: <code>Strg/⌘+Enter</code> oder im Zeilenmenü (<code>Shift+F10</code>) „Neue Zeile darunter“.</p>
       </div>
       <p className="text-xs text-muted-foreground">Text markieren, um die Formatierungsleiste zu öffnen.</p>
     </>

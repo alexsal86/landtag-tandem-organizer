@@ -1,6 +1,6 @@
 import '@/styles/lexical-editor.css';
 import { memo, useCallback, useEffect, useRef, useState, type DragEvent, type MouseEvent } from "react";
-import { Check, Plus, X } from "lucide-react";
+import { ArrowUpRight, Check, Plus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { debugConsole } from "@/utils/debugConsole";
 import { LexicalComposer } from "@lexical/react/LexicalComposer";
@@ -33,7 +33,11 @@ import { $createHorizontalRuleNode } from "@lexical/react/LexicalHorizontalRuleN
 import { BLUR_COMMAND, FOCUS_COMMAND } from "lexical";
 import { $generateNodesFromDOM } from "@lexical/html";
 import FloatingTextFormatToolbar from "@/components/lexical/FloatingTextFormatToolbar";
-import { $createDaySlipLineNode, $isDaySlipLineNode, DaySlipLineNode, daySlipLinePriority } from "@/components/lexical/DaySlipLineNode";
+import { $createDaySlipLineNode, $isDaySlipLineNode, DaySlipLineNode, daySlipLinePriority, readSourceFromDataset, type DaySlipLineSource } from "@/components/lexical/DaySlipLineNode";
+import { DEFAULT_WORKFLOW_COLORS, WORKFLOW_TYPE_LABELS, type WorkflowColor, type WorkflowType } from "@/features/workflow-colors/workflowColors";
+import { DAY_SLIP_CHIP_STATUS_LABELS, type DaySlipChipStatus } from "./daySlipChipStatus";
+import { DaySlipStatusIcon } from "./DaySlipStatusIcon";
+import type { DaySlipPreviewTarget } from "./DaySlipSourcePreview";
 import { $createLabeledHorizontalRuleNode } from "@/components/lexical/LabeledHorizontalRuleNode";
 import { parseRuleLine } from "./dayslipTypes";
 import { applyOutlineAction, type DaySlipOutlineAction, type DaySlipOutlineLine } from "./daySlipOutline";
@@ -165,6 +169,19 @@ function DaySlipEnterBehaviorPlugin({ onToggleLine, onCommit }: { onToggleLine?:
         if (topLevel instanceof DaySlipLineNode) lineId = topLevel.getLineId();
       });
       if (!hasRangeSelection) return false;
+      // Strg/⌘+Enter legt direkt darunter eine neue Zeile an, ohne die Zeile zu teilen.
+      if (event?.ctrlKey || event?.metaKey) {
+        event.preventDefault();
+        editor.update(() => {
+          const selection = $getSelection();
+          if (!$isRangeSelection(selection)) return;
+          const topLevel = selection.anchor.getNode().getTopLevelElementOrThrow();
+          const line = $createDaySlipLineNode();
+          topLevel.insertAfter(line);
+          line.selectStart();
+        }, { discrete: true });
+        return true;
+      }
       // Alt+Enter checks the active line off from the keyboard, mirroring the left margin click.
       if (event?.altKey) {
         event.preventDefault();
@@ -321,6 +338,12 @@ export interface DaySlipEditorProps {
   onDrop: (e: DragEvent<HTMLElement>) => void;
   /** Alt+Enter on the focused line (keyboard equivalent of the margin click). */
   onToggleLine?: (lineId: string) => void;
+  /** Öffnet die Quellvorschau über den echten Chip-Button der Zeile. */
+  onOpenSource?: (target: DaySlipPreviewTarget) => void;
+  /** Frist-/Erledigt-Status je Zeile für den Chip. */
+  chipStatuses?: Record<string, DaySlipChipStatus>;
+  /** Farben der Typ-Chips; ohne Angabe gelten die Standardfarben. */
+  workflowColors?: Record<WorkflowType, WorkflowColor>;
   /** Eine Zeile wurde mit Enter bestätigt (Rückkehr aus dem Anlegen in der Liste). */
   onLineCommit?: () => void;
   /** Legacy done state from day data, seeded into the nodes when the content has none. */
@@ -338,10 +361,29 @@ type EditorToggleButton = {
   left: number;
 };
 
+/** Ein echter Chip-Button je verknüpfter Zeile; Position wird am Zeilenkasten gemessen. */
+type EditorSourceChip = {
+  lineId: string;
+  text: string;
+  top: number;
+  source: DaySlipLineSource;
+  color: WorkflowColor;
+  status: DaySlipChipStatus;
+};
+
+function sameEditorSourceChips(current: EditorSourceChip[], next: EditorSourceChip[]) {
+  return current.length === next.length && current.every((chip, index) => {
+    const other = next[index];
+    return !!other && chip.lineId === other.lineId && chip.text === other.text
+      && chip.color === other.color && chip.status === other.status
+      && Math.abs(chip.top - other.top) < 1;
+  });
+}
+
 const APPEND_ROW_HEIGHT = 28;
 
 export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: DaySlipEditorProps) {
-  const { initialHtml, initialNodes, dayKey, forceReloadToken, resolveMode, editorConfig, onEditorChange, onEditorReady, onEditorClick, onEditorContextMenu, onDrop, onFocus, onToggleLine, onLineCommit, doneLineIds, hidden, readOnly } = props;
+  const { initialHtml, initialNodes, dayKey, forceReloadToken, resolveMode, editorConfig, onEditorChange, onEditorReady, onEditorClick, onEditorContextMenu, onDrop, onFocus, onToggleLine, onOpenSource, chipStatuses, workflowColors = DEFAULT_WORKFLOW_COLORS, onLineCommit, doneLineIds, hidden, readOnly } = props;
   const [isFocused, setIsFocused] = useState(false);
   const [activeLineId, setActiveLineId] = useState<string | null>(null);
   const [hoverLineId, setHoverLineId] = useState<string | null>(null);
@@ -352,6 +394,7 @@ export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: Da
   // Steht unten bereits Text, erscheint die Anlegezeile direkt darunter – aber
   // erst, wenn die letzte Zeile nicht mehr bearbeitet wird.
   const [newLineRow, setNewLineRow] = useState<{ top: number; left: number; lineId: string } | null>(null);
+  const [sourceChips, setSourceChips] = useState<EditorSourceChip[]>([]);
   const editorAreaRef = useRef<HTMLDivElement>(null);
   const localEditorRef = useRef<LexicalEditor | null>(null);
   const handleEditorReady = useCallback((editor: LexicalEditor) => {
@@ -401,6 +444,17 @@ export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: Da
         const fits = area.height <= 0 || top + APPEND_ROW_HEIGHT / 2 <= limit;
         if (!fits) {
           setNewLineRow(null);
+          // Die letzte sichtbare Zeile wurde gerade verlassen und die Anlegezeile
+          // liegt knapp unter dem Rand: so weit nachziehen, dass sie wieder sichtbar
+          // ist – statt sie unbemerkt verschwinden zu lassen.
+          const viewport = container.querySelector<HTMLElement>("[data-day-slip-viewport]");
+          const deficit = top + APPEND_ROW_HEIGHT / 2 - limit;
+          const nearBottom = rect.bottom > area.top && rect.bottom <= area.bottom + 4;
+          const canScroll = !!viewport && viewport.scrollTop + viewport.clientHeight < viewport.scrollHeight - 1;
+          if (viewport && canScroll && nearBottom && deficit > 0 && deficit <= 48
+            && activeLineId !== (last.dataset.lineId ?? null)) {
+            viewport.scrollBy({ top: deficit + 8, behavior: "auto" });
+          }
         } else {
           const left = rect.left - area.left;
           const lineId = last.dataset.lineId ?? "";
@@ -451,7 +505,56 @@ export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: Da
       container.removeEventListener("scroll", measure, true);
       window.removeEventListener("resize", measure);
     };
-  }, [doneLineIds, editable, forceReloadToken, toggleTarget]);
+  }, [activeLineId, doneLineIds, editable, forceReloadToken, toggleTarget]);
+
+  // Verknüpfte Zeilen tragen den Typ-Chip als echten Button: fokussierbar, mit
+  // exakter Trefferfläche und ohne feste 124-px-Klickzone im Editor.
+  useEffect(() => {
+    const container = editorAreaRef.current;
+    if (!container || !onOpenSource || hidden) {
+      setSourceChips([]);
+      return;
+    }
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      const area = container.getBoundingClientRect();
+      const next: EditorSourceChip[] = [];
+      container.querySelectorAll<HTMLElement>("[data-line-id]").forEach(item => {
+        const source = readSourceFromDataset(item.dataset);
+        if (!source) return;
+        const rect = item.getBoundingClientRect();
+        const top = rect.top - area.top + rect.height / 2;
+        // Nur sichtbare Zeilen als Button einhängen; der Inhalt bleibt unverändert.
+        if (area.height > 0 && (top < -APPEND_ROW_HEIGHT || top > area.height + APPEND_ROW_HEIGHT)) return;
+        const lineId = item.dataset.lineId ?? "";
+        next.push({
+          lineId,
+          text: (item.textContent ?? "").trim(),
+          top,
+          source,
+          color: workflowColors[source.type],
+          status: chipStatuses?.[lineId] ?? null,
+        });
+      });
+      setSourceChips(current => sameEditorSourceChips(current, next) ? current : next);
+    };
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(measure); };
+    measure();
+    const resize = new ResizeObserver(schedule);
+    resize.observe(container);
+    const mutation = new MutationObserver(schedule);
+    mutation.observe(container, { childList: true, subtree: true, characterData: true });
+    container.addEventListener("scroll", schedule, true);
+    window.addEventListener("resize", schedule);
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      resize.disconnect();
+      mutation.disconnect();
+      container.removeEventListener("scroll", schedule, true);
+      window.removeEventListener("resize", schedule);
+    };
+  }, [chipStatuses, hidden, onOpenSource, workflowColors]);
 
   /** Legt eine neue Zeile unter der letzten an und setzt den Cursor dorthin. */
   const appendLine = useCallback(() => {
@@ -493,7 +596,7 @@ export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: Da
         <EditorEditablePlugin editable={editable} />
         <DaySlipPages>
           <RichTextPlugin
-            contentEditable={<ContentEditable aria-keyshortcuts="Alt+Enter Alt+ArrowUp Alt+ArrowDown Tab Shift+Tab" className="editor-input day-slip-editor-content min-h-full flex-1 text-sm focus:outline-none" />}
+            contentEditable={          <ContentEditable aria-keyshortcuts="Alt+Enter Alt+ArrowUp Alt+ArrowDown Tab Shift+Tab Control+Enter Meta+Enter" className="editor-input day-slip-editor-content min-h-full flex-1 text-sm focus:outline-none" />}
             placeholder={
               <div className={`pointer-events-none absolute left-1.5 top-4 whitespace-pre-line text-base italic text-muted-foreground transition-opacity duration-200 ${isFocused ? "opacity-0" : "opacity-100"}`}>
                 {"Was steht heute an? Einfach drauflos schreiben …\n\n— Rückruf Joschka\n— Pressemitteilung Schulgesetz abstimmen\n— Unterlagen Ausschusssitzung"}
@@ -558,6 +661,34 @@ export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: Da
           Neuen Punkt eintragen
         </span>
       )}
+      {onOpenSource && sourceChips.map(chip => {
+        const label = WORKFLOW_TYPE_LABELS[chip.source.type];
+        const statusLabel = chip.status ? DAY_SLIP_CHIP_STATUS_LABELS[chip.status] : null;
+        return (
+          <button
+            key={chip.lineId}
+            type="button"
+            data-day-slip-source-chip={chip.lineId}
+            data-chip-status={chip.status ?? undefined}
+            data-workflow-color={chip.color}
+            aria-label={`Vorschau: ${chip.text}${statusLabel ? ` – ${statusLabel}` : ""}`}
+            aria-haspopup="dialog"
+            title={`${label} öffnen${statusLabel ? ` · ${statusLabel}` : ""}`}
+            className="workflow-chip absolute right-0.5 z-20 inline-flex h-6 -translate-y-1/2 items-center gap-1 rounded-md px-1.5 text-[11px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            style={{ top: chip.top }}
+            onMouseDown={event => event.preventDefault()}
+            onClick={event => {
+              event.preventDefault();
+              event.stopPropagation();
+              onOpenSource({ source: chip.source, text: chip.text, anchor: event.currentTarget });
+            }}
+          >
+            {label}
+            <DaySlipStatusIcon status={chip.status} />
+            <ArrowUpRight className="size-3" aria-hidden="true" />
+          </button>
+        );
+      })}
       {editable && newLineRow && newLineRow.lineId !== activeLineId && (
         <>
           <button

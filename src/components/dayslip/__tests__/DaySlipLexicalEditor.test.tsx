@@ -90,6 +90,40 @@ describe("Tageszettel editor", () => {
     expect(onToggleLine).toHaveBeenCalledWith("original");
   });
 
+  it("zeigt für verknüpfte Zeilen einen fokussierbaren Chip mit Status", async () => {
+    const onOpenSource = vi.fn();
+    const view = render(<DaySlipLexicalEditor {...props(() => { /* editor not needed */ })}
+      initialHtml='<p data-line-id="linked" data-source-id="task-1" data-source-type="task">Bericht</p>'
+      onOpenSource={onOpenSource}
+      chipStatuses={{ linked: "overdue" }}
+    />);
+    await waitFor(() => expect(view.getByRole("textbox")).toHaveTextContent("Bericht"));
+
+    const chip = await view.findByRole("button", { name: "Vorschau: Bericht – überfällig" });
+    expect(chip).toHaveTextContent("Aufgabe");
+    expect(chip).toHaveAttribute("data-chip-status", "overdue");
+    fireEvent.click(chip);
+    expect(onOpenSource).toHaveBeenCalledWith(expect.objectContaining({
+      text: "Bericht",
+      source: expect.objectContaining({ type: "task", id: "task-1" }),
+    }));
+  });
+
+  it("legt mit Strg+Enter eine Zeile darunter an, ohne zu teilen", async () => {
+    let editor!: LexicalEditor;
+    const view = render(<DaySlipLexicalEditor {...props(value => { editor = value; })}
+      initialHtml='<p data-line-id="a">Erste</p><p data-line-id="b">Zweite</p>'
+    />);
+    await waitFor(() => expect(view.getByRole("textbox")).toHaveTextContent("Erste"));
+    await act(async () => {
+      editor.update(() => { $getRoot().getChildren()[0].getFirstChildOrThrow<TextNode>().select(2, 2); }, { discrete: true });
+      editor.dispatchCommand(KEY_ENTER_COMMAND, new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true }));
+    });
+    const paragraphs = Array.from(view.container.querySelectorAll("p"));
+    expect(paragraphs.map(node => node.textContent)).toEqual(["Erste", "", "Zweite"]);
+    expect(paragraphs[1].dataset.lineId).not.toBe("a");
+  });
+
   it("bietet unter vorhandenem Text eine neue Zeile mit Hinweis an", async () => {
     const view = render(<DaySlipLexicalEditor {...props(() => { /* editor not needed */ })} />);
     await waitFor(() => expect(view.getByRole("textbox")).toHaveTextContent("Hello world"));

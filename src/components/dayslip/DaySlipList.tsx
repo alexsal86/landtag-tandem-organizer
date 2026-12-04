@@ -3,6 +3,8 @@ import { ArrowUpRight, Check, ChevronDown, List, ListTree, Plus, RotateCcw, X } 
 import { cn } from "@/lib/utils";
 import { DAY_SLIP_FILTERS, DAY_SLIP_GROUPS, matchesDaySlipFilter, type DaySlipFilter, type DaySlipListEntry } from "./daySlipListModel";
 import { DEFAULT_WORKFLOW_COLORS, WORKFLOW_TYPE_LABELS, type WorkflowColor, type WorkflowType } from "@/features/workflow-colors/workflowColors";
+import { DAY_SLIP_CHIP_STATUS_LABELS, type DaySlipChipStatus } from "./daySlipChipStatus";
+import { DaySlipStatusIcon } from "./DaySlipStatusIcon";
 import type { DaySlipPreviewTarget } from "./DaySlipSourcePreview";
 import { DaySlipPages } from "./DaySlipPages";
 import { STALE_CARRY_THRESHOLD, type CarryAge } from "./daySlipCarryAge";
@@ -78,7 +80,7 @@ function renderLineContent(nodes: NodeListOf<ChildNode>): ReactNode {
   });
 }
 
-export function DaySlipList({ entries, html, filter, grouped, readOnly, carryAges, workflowColors = DEFAULT_WORKFLOW_COLORS, onOpenLine, onToggleDone, onOpenSource, onAddLine }: {
+export function DaySlipList({ entries, html, filter, grouped, readOnly, carryAges, workflowColors = DEFAULT_WORKFLOW_COLORS, chipStatuses, onOpenLine, onToggleDone, onOpenSource, onAddLine }: {
   entries: DaySlipListEntry[];
   filter: DaySlipFilter;
   grouped: boolean;
@@ -86,6 +88,8 @@ export function DaySlipList({ entries, html, filter, grouped, readOnly, carryAge
   readOnly: boolean;
   /** Farben der Typ-Chips; ohne Angabe gelten die Standardfarben. */
   workflowColors?: Record<WorkflowType, WorkflowColor>;
+  /** Frist-/Erledigt-Status je Zeile für den Chip. */
+  chipStatuses?: Record<string, DaySlipChipStatus>;
   /** Übernahme-Zähler je Zeile; ab der dritten Mitnahme erscheint das Alterszeichen. */
   carryAges?: Record<string, CarryAge>;
   onOpenLine: (id: string) => void;
@@ -103,6 +107,8 @@ export function DaySlipList({ entries, html, filter, grouped, readOnly, carryAge
   const renderEntries = (items: DaySlipListEntry[]) => (
     <ul>
       {items.map(({ id, text, done, priority, source }) => {
+        const chipStatus = chipStatuses?.[id] ?? null;
+        const statusLabel = chipStatus ? DAY_SLIP_CHIP_STATUS_LABELS[chipStatus] : null;
         const carryAge = carryAges?.[id];
         const carried = carryAge?.count ?? 0;
         const derivedNote = carryAge?.derived && carryAge.sinceDayKey
@@ -128,14 +134,16 @@ export function DaySlipList({ entries, html, filter, grouped, readOnly, carryAge
           {source && (
             <button
               type="button"
-              aria-label={`Vorschau: ${text}`}
+              aria-label={`Vorschau: ${text}${statusLabel ? ` – ${statusLabel}` : ""}`}
               aria-haspopup="dialog"
               data-workflow-color={workflowColors[source.type]}
-              title={`${WORKFLOW_TYPE_LABELS[source.type]} öffnen`}
+              data-chip-status={chipStatus ?? undefined}
+              title={`${WORKFLOW_TYPE_LABELS[source.type]} öffnen${statusLabel ? ` · ${statusLabel}` : ""}`}
               className="workflow-chip absolute right-0.5 top-1/2 inline-flex h-6 -translate-y-1/2 items-center gap-1 rounded-md px-1.5 text-[11px]"
               onClick={event => onOpenSource({ source, text, anchor: event.currentTarget })}
             >
               {WORKFLOW_TYPE_LABELS[source.type]}
+              <DaySlipStatusIcon status={chipStatus} />
               <ArrowUpRight className="size-3" aria-hidden="true" />
             </button>
           )}
@@ -159,6 +167,10 @@ export function DaySlipList({ entries, html, filter, grouped, readOnly, carryAge
     </ul>
   ) : null;
 
+  const emptyText = filter === "linked"
+    ? "Keine verknüpften Punkte. Verknüpfe eine Aufgabe über + Aufgabe im Editor."
+    : "Keine passenden Zeilen.";
+
   return (
     <DaySlipPages>
       <div className="editor-input day-slip-list-content flex-1">
@@ -178,13 +190,13 @@ export function DaySlipList({ entries, html, filter, grouped, readOnly, carryAge
           );
         }) : (
           <>
-            {visible.length === 0 ? <p className="py-2 text-sm text-muted-foreground">Keine passenden Zeilen.</p> : renderEntries(visible)}
+            {visible.length === 0 ? <p className="py-2 text-sm text-muted-foreground">{emptyText}</p> : renderEntries(visible)}
             {addLineRow}
           </>
         )}
         {grouped && visible.length === 0 && (
           <>
-            <p className="py-2 text-sm text-muted-foreground">Keine passenden Zeilen.</p>
+            <p className="py-2 text-sm text-muted-foreground">{emptyText}</p>
             {addLineRow}
           </>
         )}

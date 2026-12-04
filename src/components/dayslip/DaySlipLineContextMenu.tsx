@@ -35,6 +35,7 @@ export function DaySlipLineContextMenu({ contextMenu }: DaySlipLineContextMenuPr
             <button role="menuitem" className="flex w-full rounded px-2 py-1 text-left text-sm hover:bg-accent" onClick={contextMenu.completeLinkedTask}>Aufgabe erledigen</button>
           )}
           <button role="menuitem" className="flex w-full rounded px-2 py-1 text-left text-sm hover:bg-accent" onClick={contextMenu.createTask}>Als Aufgabe erstellen</button>
+          <button role="menuitem" className="flex w-full rounded px-2 py-1 text-left text-sm hover:bg-accent" onClick={contextMenu.insertBelow}>Neue Zeile darunter</button>
           <button role="menuitem" className="flex w-full rounded px-2 py-1 text-left text-sm hover:bg-accent" onClick={() => { void contextMenu.saveAsNote(); }}>Als Notiz speichern</button>
           {contextMenu.snoozeOpen ? (
             <div className="space-y-1 p-1">

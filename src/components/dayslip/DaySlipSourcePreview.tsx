@@ -59,17 +59,8 @@ export function DaySlipSourcePreview({ target, tenantId, userId, onClose }: {
   onClose: () => void;
 }) {
   const { source, anchor, text } = target;
-  const virtualRef = useMemo(() => ({
-    current: {
-      getBoundingClientRect: () => {
-        const rect = anchor.getBoundingClientRect();
-        // In the editor the type chip occupies the rightmost part of the row.
-        return anchor.classList.contains("day-slip-item")
-          ? new DOMRect(rect.right - 124, rect.top, 120, rect.height)
-          : rect;
-      },
-    },
-  }), [anchor]);
+  // Der Chip ist ein echtes Element; die Vorschau hängt direkt daran.
+  const virtualRef = useMemo(() => ({ current: anchor }), [anchor]);
   const preview = useQuery({
     queryKey: ["day-slip-source-preview", tenantId, userId, source.type, source.id],
     queryFn: () => loadPreview(source, tenantId, userId),
