@@ -22,6 +22,10 @@ const state = vi.hoisted(() => ({
   onParamsChange: vi.fn(),
 }));
 
+vi.mock("@/hooks/useTenantProfiles", () => ({
+  useTenantProfiles: () => ({ data: [], isLoading: false, error: null }),
+}));
+
 vi.mock("react-router-dom", () => ({
   useNavigate: () => state.navigate,
   Link: ({
@@ -92,6 +96,40 @@ vi.mock("../hooks", () => ({
     save: { mutateAsync: vi.fn(), isPending: false },
     remove: { mutateAsync: vi.fn(), isPending: false },
   }),
+  useLawTextHighlights: () => ({
+    data: [],
+    isPending: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
+  useLawTextHighlightMutations: () => ({
+    save: { mutateAsync: vi.fn(), isPending: false },
+    remove: { mutateAsync: vi.fn(), isPending: false },
+    carry: { mutateAsync: vi.fn(), isPending: false },
+  }),
+  useLawPrivateNotes: () => ({
+    data: [],
+    isPending: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
+  useLawPrivateNoteMutations: () => ({
+    save: { mutateAsync: vi.fn(), isPending: false },
+    remove: { mutateAsync: vi.fn(), isPending: false },
+    carry: { mutateAsync: vi.fn(), isPending: false },
+  }),
+  useLawProvisionTasks: () => ({
+    data: [],
+    isPending: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
+  useLawProvisionNoteHistory: () => ({
+    data: [],
+    isPending: false,
+    isError: false,
+  }),
+  useLawTaskLink: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
 vi.mock("../../components/AskQuestionDialog", () => ({

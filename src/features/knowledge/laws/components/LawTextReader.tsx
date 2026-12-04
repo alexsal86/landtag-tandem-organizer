@@ -8,24 +8,31 @@ import {
   type ReactNode,
 } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
 import {
   ArrowLeftRight,
   BookOpen,
   ChevronDown,
   ChevronRight,
+  Copy,
   ExternalLink,
   FileWarning,
+  Highlighter,
   Link2,
   ListTodo,
   Loader2,
+  NotebookPen,
   Plus,
   Search,
+  Share2,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   useLawProvisionKnowledgeCounts,
+  useLawTaskLink,
+  useLawTextHighlightMutations,
   useLegalActVersion,
   useLegalActVersions,
 } from "../hooks";
@@ -70,6 +77,8 @@ import {
 import { knowledgeQuestionPath } from "../../logic";
 import { AskQuestionDialog } from "../../components/AskQuestionDialog";
 import { LawFactionNote } from "./LawFactionNote";
+import { LawPersonalAnnotations } from "./LawPersonalAnnotations";
+import { LawSelectionNoteDialog } from "./LawSelectionNoteDialog";
 import { LawSelectionTaskDialog } from "./LawSelectionTaskDialog";
 import { LawProvisionKnowledge } from "./LawProvisionKnowledge";
 import { LawKnowledgeAssignDialog } from "./LawKnowledgeAssignDialog";
@@ -78,6 +87,12 @@ import {
   lawSelectionActionsAvailable,
   type LawTextSelectionExcerpt,
 } from "../selection";
+import {
+  lawParagraphAnchorId,
+  lawQuoteCopyText,
+  validateLawHighlightInput,
+} from "../annotations";
+import { notify } from "@/lib/notify";
 import { LawTextComparison as LawTextComparisonView } from "./LawTextComparison";
 import workspaceStyles from "../../components/KnowledgeWorkspace.module.css";
 import styles from "./LawDetail.module.css";
@@ -386,6 +401,10 @@ export function LawTextReader({
   } | null>(null);
   const [taskExcerpt, setTaskExcerpt] =
     useState<LawTextSelectionExcerpt | null>(null);
+  const [noteExcerpt, setNoteExcerpt] =
+    useState<LawTextSelectionExcerpt | null>(null);
+  const highlightMutations = useLawTextHighlightMutations();
+  const taskLink = useLawTaskLink();
   const normTextRef = useRef<HTMLDivElement>(null);
   const selectionMenuRef = useRef<HTMLDivElement>(null);
   const askButton = useRef<HTMLButtonElement>(null);
@@ -432,6 +451,23 @@ export function LawTextReader({
   );
   const requestedProvision = findLawTextProvision(flat, urlState.normKey);
   const selectedProvision = requestedProvision ?? defaultProvision;
+  const recordedNormViewRef = useRef<string | null>(null);
+
+  // Anonymer Tageszähler für gezielt geöffnete Normen (Deep-Link, Suche,
+  // Inhaltsverzeichnis). Es werden weder Konto noch Büro oder Sitzung
+  // gespeichert; Fehler dürfen das Lesen nie beeinträchtigen.
+  useEffect(() => {
+    const provisionId = requestedProvision?.provision_id;
+    if (!provisionId) return;
+    const key = `${provisionId}:${activeVersionId ?? ""}`;
+    if (recordedNormViewRef.current === key) return;
+    recordedNormViewRef.current = key;
+    void supabase
+      .rpc("legal_norm_view_record", { p_provision: provisionId })
+      .then(({ error }) => {
+        if (error) recordedNormViewRef.current = null;
+      });
+  }, [requestedProvision?.provision_id, activeVersionId]);
   const actionContext =
     selectedProvision && version
       ? lawProvisionActionContext(lawId, selectedProvision, version)
@@ -531,6 +567,54 @@ export function LawTextReader({
       ? sharePath
       : new URL(sharePath, window.location.origin).toString();
 
+  const copyText = async (value: string, message: string) => {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("keine Zwischenablage");
+      await navigator.clipboard.writeText(value);
+      notify.success(message);
+    } catch {
+      notify.error("Kopieren war nicht möglich. Bitte den Text manuell markieren.");
+    }
+  };
+
+  // Teilbare Fundstelle: Fassung und Norm stecken im Pfad, der Absatz im Anker.
+  const shareUrlForParagraph = (paragraph: string | null) => {
+    const anchor = lawParagraphAnchorId(paragraph);
+    return anchor ? `${shareUrl.split("#")[0]}#${anchor}` : shareUrl;
+  };
+
+  const saveHighlight = async (
+    excerpt: LawTextSelectionExcerpt,
+    paragraph: string | null,
+  ) => {
+    if (!version || !selectedProvision) return;
+    const problem = validateLawHighlightInput({
+      quote: excerpt.text,
+      paragraphLabel: paragraph,
+    });
+    if (problem) {
+      notify.error(problem);
+      return;
+    }
+    try {
+      await highlightMutations.save.mutateAsync({
+        lawId,
+        provisionId: selectedProvision.provision_id,
+        versionId: version.id,
+        quote: excerpt.text,
+        paragraphLabel: paragraph,
+      });
+      notify.success("Markierung gespeichert");
+      setActionNotice("Markierung zur Fassung gespeichert.");
+    } catch (cause) {
+      notify.error(
+        cause instanceof Error
+          ? cause.message
+          : "Die Markierung konnte nicht gespeichert werden.",
+      );
+    }
+  };
+
   useEffect(() => {
     // Ein Fassungswechsel in der Titelbox beendet einen offenen Vergleich,
     // dessen ausgewählte Dokumente sonst nicht mehr zur Anzeige passen.
@@ -545,6 +629,7 @@ export function LawTextReader({
     setSelectionQuestion(null);
     setSelectionMenu(null);
     setTaskExcerpt(null);
+    setNoteExcerpt(null);
   }, [selectedProvision?.provision_id]);
 
   useEffect(() => {
@@ -1266,6 +1351,7 @@ export function LawTextReader({
                     {paragraphs.map((paragraph, index) => (
                       <li
                         key={`${paragraph.label}-${index}`}
+                        id={lawParagraphAnchorId(paragraph.label) ?? undefined}
                         className={styles.paragraph}
                         data-paragraph-label={paragraph.label || undefined}
                       >
@@ -1307,6 +1393,14 @@ export function LawTextReader({
                   canWrite={canWrite}
                 />
               )}
+
+              <LawPersonalAnnotations
+                key={`${selectedProvision.provision_id}-${version.id}`}
+                lawId={lawId}
+                provisionId={selectedProvision.provision_id}
+                versionId={version.id}
+                versionLabel={version.version_label}
+              />
             </>
           )}
         </article>
@@ -1322,6 +1416,63 @@ export function LawTextReader({
           role="toolbar"
           aria-label="Aktionen für den markierten Text"
         >
+          <button
+            type="button"
+            className={styles.selectionMenuButton}
+            onClick={() => {
+              void copyText(
+                lawQuoteCopyText({
+                  quote: selectionExcerpt.text,
+                  lawTitle: lawTitle || act.title,
+                  provisionReference: selectionExcerpt.provisionReference,
+                  versionLabel: version?.version_label ?? null,
+                  url: shareUrlForParagraph(selectionExcerpt.paragraphLabel),
+                }),
+                "Zitat mit Fundstelle kopiert",
+              );
+              setSelectionMenu(null);
+            }}
+          >
+            <Copy aria-hidden="true" className="h-4 w-4" />
+            Zitat kopieren
+          </button>
+          <button
+            type="button"
+            className={styles.selectionMenuButton}
+            disabled={highlightMutations.save.isPending}
+            onClick={() => {
+              void saveHighlight(selectionExcerpt, selectionExcerpt.paragraphLabel);
+              setSelectionMenu(null);
+            }}
+          >
+            <Highlighter aria-hidden="true" className="h-4 w-4" />
+            Markierung speichern
+          </button>
+          <button
+            type="button"
+            className={styles.selectionMenuButton}
+            onClick={() => {
+              setNoteExcerpt(selectionExcerpt);
+              setSelectionMenu(null);
+            }}
+          >
+            <NotebookPen aria-hidden="true" className="h-4 w-4" />
+            Notiz erstellen
+          </button>
+          <button
+            type="button"
+            className={styles.selectionMenuButton}
+            onClick={() => {
+              void copyText(
+                shareUrlForParagraph(selectionExcerpt.paragraphLabel),
+                "Fundstelle kopiert",
+              );
+              setSelectionMenu(null);
+            }}
+          >
+            <Share2 aria-hidden="true" className="h-4 w-4" />
+            Fundstelle teilen
+          </button>
           {canWrite && knowledgeEnabled && (
             <button
               type="button"
@@ -1352,13 +1503,39 @@ export function LawTextReader({
         </div>
       )}
 
+      {noteExcerpt && selectedProvision && version && (
+        <LawSelectionNoteDialog
+          lawId={lawId}
+          provisionId={selectedProvision.provision_id}
+          versionId={version.id}
+          paragraphLabel={noteExcerpt.paragraphLabel}
+          quote={noteExcerpt.text}
+          provisionReference={noteExcerpt.provisionReference}
+          canWriteShared={canWrite && knowledgeEnabled}
+          onClose={() => setNoteExcerpt(null)}
+          onCreated={(message) => setActionNotice(message)}
+        />
+      )}
+
       {taskExcerpt && actionContext && (
         <LawSelectionTaskDialog
           text={taskExcerpt.text}
           provisionReference={taskExcerpt.provisionReference}
           lawTitle={lawTitle || act.title}
           lawShortTitle={lawShortTitle || legalAct?.short_title || ""}
-          lawUrl={shareUrl}
+          lawUrl={shareUrlForParagraph(taskExcerpt.paragraphLabel)}
+          linkTask={
+            selectedProvision && version
+              ? (taskId) =>
+                  taskLink.mutateAsync({
+                    taskId,
+                    lawId,
+                    provisionId: selectedProvision.provision_id,
+                    versionId: version.id,
+                    paragraphLabel: taskExcerpt.paragraphLabel,
+                  })
+              : undefined
+          }
           onClose={() => setTaskExcerpt(null)}
           onCreated={() =>
             setActionNotice("Aufgabe aus der Markierung erstellt.")

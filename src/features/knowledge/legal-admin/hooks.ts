@@ -6,6 +6,10 @@ import {
   getAdminImports,
   getAdminOverview,
   getAdminUsage,
+  getAdminQuality,
+  getAdminConflicts,
+  scanAdminConflicts,
+  updateAdminConflict,
   getAdminSources,
   getAdminVersion,
   getAdminActUsage,
@@ -21,6 +25,7 @@ import {
 } from "./api";
 import type {
   AdminActUpdateInput,
+  AdminConflictStatus,
   AdminCorrectionInput,
   AdminImportFilters,
   AdminVersionEditInput,
@@ -40,6 +45,9 @@ export const legalAdminKeys = {
   importDetail: (runId: string) => [KEY, "import", runId] as const,
   sources: [KEY, "sources"] as const,
   usage: (days: number) => [KEY, "usage", days] as const,
+  quality: (days: number) => [KEY, "quality", days] as const,
+  conflicts: (status: AdminConflictStatus | null, offset: number, limit: number) =>
+    [KEY, "conflicts", status, offset, limit] as const,
 };
 
 const invalidateLegalAdmin = async (queryClient: ReturnType<typeof useQueryClient>): Promise<void> => {
@@ -65,6 +73,50 @@ export function useAdminUsage(days: number, enabled = true) {
     queryFn: () => getAdminUsage(days),
     enabled,
     staleTime: 30_000,
+  });
+}
+
+export function useAdminQuality(days: number, enabled = true) {
+  return useQuery({
+    queryKey: legalAdminKeys.quality(days),
+    queryFn: () => getAdminQuality(days),
+    enabled,
+    staleTime: 30_000,
+  });
+}
+
+export function useAdminConflicts(
+  status: AdminConflictStatus | null,
+  offset: number,
+  limit = 25,
+) {
+  return useQuery({
+    queryKey: legalAdminKeys.conflicts(status, offset, limit),
+    queryFn: () => getAdminConflicts(status, limit, offset),
+    placeholderData: (previous) => previous,
+    staleTime: 15_000,
+  });
+}
+
+export function useScanAdminConflicts() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => scanAdminConflicts(),
+    onSuccess: async () => invalidateLegalAdmin(queryClient),
+  });
+}
+
+export function useUpdateAdminConflict() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: {
+      conflictId: string;
+      status: AdminConflictStatus;
+      note?: string | null;
+      assignee?: string | null;
+      expectedRevision: number;
+    }) => updateAdminConflict(input),
+    onSuccess: async () => invalidateLegalAdmin(queryClient),
   });
 }
 

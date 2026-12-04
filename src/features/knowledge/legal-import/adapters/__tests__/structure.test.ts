@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { detectStructuralLine, normalizeStructure, splitParagraphs } from "../structure/normalize";
+import { detectMetadata } from "../structure/metadata";
 import type { ExtractedBlock } from "../types";
 
 const options = {
@@ -146,5 +147,20 @@ describe("structure normalization", () => {
       { label: "(1)", text: "Eins." },
       { label: "(2)", text: "Zwei. 3. Kein neuer Absatz." },
     ]);
+  });
+});
+
+describe("metadata detection", () => {
+  it("erkennt Fassungsbezeichnung und alternative Gültigkeitsformulierungen", () => {
+    const { metadata, hints } = detectMetadata([
+      block("Schulgesetz (SchG)", "title"),
+      block("Fassung vom 1. Januar 2026"),
+      block("In Kraft seit dem 1. Februar 2026"),
+      block("Außer Kraft seit dem 31. Dezember 2030"),
+    ]);
+    expect(metadata.versionLabel).toBe("Fassung vom 1. Januar 2026");
+    expect(metadata.validFrom).toBe("2026-02-01");
+    expect(metadata.validTo).toBe("2030-12-31");
+    expect(hints.some((hint) => hint.code === "valid_from_missing")).toBe(false);
   });
 });

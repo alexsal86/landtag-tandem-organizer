@@ -38,7 +38,12 @@ import type {
   LegalImportPreparation,
 } from "../../legal-import/adapters/types";
 import type { LegalImportResult } from "../../legal-import/pipeline";
-import { applyAdminImport, prepareAdminImport } from "../api";
+import {
+  analyzeImportPreview,
+  importPreviewPhaseLabel,
+  importPreviewSeverityLabel,
+} from "../../legal-import/preview";
+import { applyAdminImport, prepareAdminImport, scanAdminConflicts } from "../api";
 import {
   ADMIN_IMPORT_MAX_BYTES,
   confirmationHints,
@@ -85,6 +90,27 @@ export function ImportWizard({ onOpenVersion }: Props) {
     [preparation],
   );
   const allAcknowledged = confirmationItems.every((hint) => acknowledged.includes(hint.code));
+  const analysis = useMemo(
+    () =>
+      preparation
+        ? analyzeImportPreview({
+            document: preparation.document,
+            outline: preparation.outline,
+            annotations: preparation.annotations,
+            identity: preparation.identity,
+            status: preparation.status,
+          })
+        : null,
+    [preparation],
+  );
+  const previewFindings = useMemo(() => {
+    if (!analysis) return [];
+    return [
+      ...analysis.structure.findings.map((finding) => ({ ...finding, area: "Normstruktur" })),
+      ...analysis.version.findings.map((finding) => ({ ...finding, area: "Fassungsdaten" })),
+      ...analysis.deviations.map((finding) => ({ ...finding, area: "Abweichung" })),
+    ];
+  }, [analysis]);
   const preview = preparation?.preview as LegalImportResult | null | undefined;
   const appliedResult = applyResult?.result as LegalImportResult | undefined;
   const appliedActId = appliedResult?.act?.id ?? null;
@@ -165,6 +191,11 @@ export function ImportWizard({ onOpenVersion }: Props) {
       setStep(4);
       await queryClient.invalidateQueries({ queryKey: ["legal-admin"] });
       await queryClient.invalidateQueries({ queryKey: ["legal-act-versions"] });
+      // Neue Fassungen können sofort einen Prüffall auslösen; ein Fehler des
+      // Scans darf die erfolgreiche Übernahme nicht als fehlgeschlagen zeigen.
+      void scanAdminConflicts()
+        .then(() => queryClient.invalidateQueries({ queryKey: ["legal-admin"] }))
+        .catch(() => undefined);
     } catch (applyError) {
       setError(
         applyError instanceof Error ? applyError.message : "Die Übernahme ist fehlgeschlagen.",
@@ -418,6 +449,80 @@ export function ImportWizard({ onOpenVersion }: Props) {
               </div>
             </dl>
 
+            {analysis ? (
+              <div className="space-y-3 rounded-md border p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm font-medium">Prüfbericht zur Erkennung</p>
+                  <Badge variant={analysis.blocking ? "destructive" : "secondary"}>
+                    {analysis.blocking ? "Übernahme blockiert" : "Fachlich prüfbar"}
+                  </Badge>
+                </div>
+                <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
+                  <div>
+                    <dt className="text-muted-foreground">Erkannte Normen</dt>
+                    <dd className="tabular-nums">{analysis.structure.provisions}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Paragraphen / Artikel</dt>
+                    <dd className="tabular-nums">
+                      {analysis.structure.paragraphs} / {analysis.structure.articles}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Gliederungsebenen</dt>
+                    <dd className="tabular-nums">{analysis.structure.maxDepth}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Rechtsstand</dt>
+                    <dd>{importPreviewPhaseLabel(analysis.version.phase)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Gültig ab / bis</dt>
+                    <dd>
+                      {analysis.version.validFrom ?? "nicht erkannt"}
+                      {analysis.version.validTo ? ` bis ${analysis.version.validTo}` : ""}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Verkündet / Fassung</dt>
+                    <dd>
+                      {analysis.version.promulgatedOn ?? "nicht erkannt"}
+                      {analysis.version.versionLabel ? ` · ${analysis.version.versionLabel}` : ""}
+                    </dd>
+                  </div>
+                </dl>
+                <p className="text-xs text-muted-foreground">
+                  {analysis.structure.excludedAnnotations} Begleittext
+                  {analysis.structure.excludedAnnotations === 1 ? "" : "e"} (Inhaltsverzeichnis,
+                  Begründung, Redaktion) wurden vom Gesetzeswortlaut getrennt und nicht als Norm
+                  übernommen.
+                </p>
+                {previewFindings.length > 0 ? (
+                  <ul className="space-y-2">
+                    {previewFindings.map((finding, index) => (
+                      <li
+                        key={`${finding.code}-${index}`}
+                        className="rounded-md border p-2 text-sm"
+                      >
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge variant={hintVariant(finding.severity)}>
+                            {importPreviewSeverityLabel(finding.severity)}
+                          </Badge>
+                          <span className="text-xs text-muted-foreground">{finding.area}</span>
+                          <span className="font-mono text-xs">{finding.code}</span>
+                        </div>
+                        <p className="mt-1">{finding.message}</p>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    Keine Auffälligkeiten in Normstruktur und Fassungsdaten erkannt.
+                  </p>
+                )}
+              </div>
+            ) : null}
+
             {preview?.changes && preview.changes.length > 0 ? (
               <div>
                 <p className="text-sm font-medium">Änderungen</p>
@@ -533,7 +638,12 @@ export function ImportWizard({ onOpenVersion }: Props) {
               </Button>
               <Button
                 onClick={() => setConfirmOpen(true)}
-                disabled={!allAcknowledged || busy || changeKind === "technical_correction" && correctionReason.trim().length === 0}
+                disabled={
+                  !allAcknowledged ||
+                  busy ||
+                  Boolean(analysis?.blocking) ||
+                  changeKind === "technical_correction" && correctionReason.trim().length === 0
+                }
               >
                 Import verbindlich übernehmen
               </Button>

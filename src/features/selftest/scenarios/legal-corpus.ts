@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { TestScenario } from "../types";
 import { applyLegalImport, prepareLegalImport } from "@/features/knowledge/legal-import/adapters/flow";
+import { analyzeImportPreview } from "@/features/knowledge/legal-import/preview";
 import {
   confirmationHints,
   isSyntheticLegalSource,
@@ -29,6 +30,9 @@ export const legalCorpusScenario: TestScenario = {
     "legal_provision_versions",
     "legal_import_runs",
     "legal_import_findings",
+    "legal_import_conflicts",
+    "legal_import_conflict_events",
+    "legal_norm_daily_views",
     "legal_sources",
     "legal_source_documents",
   ],
@@ -58,6 +62,10 @@ export const legalCorpusScenario: TestScenario = {
     "Importläufe und Findungen werden protokolliert; direkte Schreibzugriffe auf das Protokoll sind gesperrt",
     "Die Verwaltungs-RPCs liefern Kennzahlen und Akten nur an Superadmins; reguläre Nutzer erhalten 42501",
     "Der Import-Assistent akzeptiert nur JSON/XML bis zur Größengrenze, verlangt alle Bestätigungscodes und kennzeichnet synthetische Daten",
+    "Die Importvorschau weist Normstruktur, Fassungsdaten und Abweichungen getrennt aus; fehlende Normen oder Intervalle blockieren die Übernahme",
+    "Importkonflikte werden aus dem Bestand abgeleitet, bleiben nach einer Entscheidung geschlossen und sind nur über den begründeten Prüfworkflow änderbar",
+    "Das Qualitätsdashboard und die Konflikte-RPCs liefern nur Superadmins Daten; reguläre Nutzer erhalten 42501",
+    "Die Nutzungsstatistik ergänzt Suchanfragen, erfolglose Suchen und anonyme Normaufrufe, ohne Konten, Büros oder einzelne Suchverläufe auszugeben",
   ],
   limitations: [
     "Der Server-Selbsttest läuft in einer Untertransaktion und rollt alle Prüfdaten zurück; es bleiben keine globalen Rechtsdaten zurück.",
@@ -465,6 +473,78 @@ export const legalCorpusScenario: TestScenario = {
               : "Die Verwaltungs-RPC liefert Superadmins aggregierte Kennzahlen; Dateitypen, synthetische Kennzeichnung und Bestätigungspflicht sind geprüft."
             : "Verwaltungs-Selbsttest nicht bestanden.",
           details: { denied, readable, jsonOk, xmlOk, executableRejected, synthetic, confirmations, error: overview.error?.code ?? null },
+        };
+      },
+    },
+    {
+      id: "import-preview-analysis",
+      label: "Importvorschau weist Struktur, Fassungsdaten und Abweichungen aus",
+      kind: "logic",
+      run: async () => {
+        const analysis = analyzeImportPreview({
+          document: null,
+          outline: [
+            { label: "§ 1", heading: "Zweck", type: "paragraph", depth: 1, page: null },
+            { label: "§ 3", heading: "Geltung", type: "paragraph", depth: 1, page: null },
+          ],
+          annotations: [{ kind: "toc", text: "Inhalt", page: 1 }],
+          identity: null,
+          status: "ready",
+          today: "2026-03-01",
+        });
+        const gap = analysis.structure.findings.some((finding) => finding.code === "numbering_gap");
+        const unreadable = analysis.deviations.some((finding) => finding.code === "identity_unchecked");
+        const counts = analysis.structure.provisions === 2 && analysis.structure.paragraphs === 2;
+        const notBlocking = analysis.blocking === false;
+        const ok = gap && unreadable && counts && notBlocking;
+        return {
+          ok,
+          message: ok
+            ? "Die Vorschau kennzeichnet die Nummernlücke und die fehlende Dublettenprüfung, ohne eine Übernahme zu blockieren."
+            : "Die Importvorschau hat Struktur oder Abweichungen nicht wie erwartet ausgewiesen.",
+          details: { gap, unreadable, counts, notBlocking },
+        };
+      },
+    },
+    {
+      id: "quality-workflow",
+      label: "Qualitätsdashboard, Konfliktworkflow und anonyme Nutzungszähler",
+      kind: "logic",
+      run: async () => {
+        const call = (supabase.rpc as unknown as RpcCall).bind(supabase);
+        const quality = await call("legal_corpus_quality_dashboard", { p_days: 365 });
+        const conflicts = await call("legal_import_conflicts_list", {
+          p_status: "open",
+          p_limit: 10,
+          p_offset: 0,
+        });
+        const denied =
+          quality.error?.code === "42501" && conflicts.error?.code === "42501";
+        const qualityShape =
+          quality.error === null
+          && typeof quality.data === "object"
+          && quality.data !== null
+          && typeof (quality.data as { counts?: unknown }).counts === "object";
+        const conflictShape =
+          conflicts.error === null
+          && typeof conflicts.data === "object"
+          && conflicts.data !== null
+          && Array.isArray((conflicts.data as { items?: unknown }).items);
+        const ok = denied || (qualityShape && conflictShape);
+        return {
+          ok,
+          message: ok
+            ? denied
+              ? "Qualitätsdashboard und Konfliktliste verweigern regulären Nutzern den Zugriff."
+              : "Qualitätsdashboard und Konfliktliste liefern die erwarteten Kennzahlen und Prüffälle."
+            : "Qualitäts- oder Konfliktabfrage lieferte ein unerwartetes Ergebnis.",
+          details: {
+            denied,
+            qualityShape,
+            conflictShape,
+            qualityError: quality.error?.code ?? null,
+            conflictError: conflicts.error?.code ?? null,
+          },
         };
       },
     },

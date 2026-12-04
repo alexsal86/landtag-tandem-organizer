@@ -2756,16 +2756,38 @@
             "Nur eine abgeschlossene historische Fassung füllt den Rechtsstand vor; laufende und zukünftige Fassungen bleiben offen",
             "Wissenszähler werden je Norm als sichtbare Einträge und offene Fragen formatiert und gebündelt geladen",
             "Die bestandsweite Volltextsuche liefert Treffer mit Gesetz, Fassung und Normschlüssel für den Direktsprung",
-            "Server-Snippets werden an den Markern in normale und hervorgehobene Abschnitte geteilt; unpaarige Marker erscheinen nicht als Rohmarkup"
+            "Server-Snippets werden an den Markern in normale und hervorgehobene Abschnitte geteilt; unpaarige Marker erscheinen nicht als Rohmarkup",
+            "Eine ausdrückliche Normangabe wird lokal in Art, Nummer, Absatz und Gesetz zerlegt und als solche angezeigt",
+            "Suchvorschläge und Normtreffer werden nur mit vollständigen Sprungdaten gelesen; unvollständige Einträge entfallen",
+            "Ein eindeutiger Normtreffer springt mit der Eingabetaste direkt in die geltende Fassung",
+            "Der persönliche Suchverlauf speichert, listet und entfernt eigene Anfragen und führt Schreibvarianten zusammen",
+            "Die Tastaturnavigation bleibt im Bereich der vorhandenen Vorschläge und läuft am Rand um",
+            "Das Auswahlmenü bietet Zitat kopieren, Markierung speichern, Notiz erstellen und Fundstelle teilen",
+            "Markierungen und fassungsgebundene Notizen tragen ihre Fassung; frühere Fassungen werden ausdrücklich gekennzeichnet",
+            "Eine Übernahme auf eine andere Fassung geschieht nur auf ausdrücklichen Klick und nur bei weiterhin vorhandenem Wortlaut",
+            "Private Notizen sind vom Bürobestand getrennt und nur für die eigene Person abrufbar",
+            "Erwähnungen in gemeinsamen Notizen werden als Token gespeichert, auf Namen reduziert angezeigt und nur an aktive Büromitglieder benachrichtigt",
+            "Gemeinsame Notizen führen eine append-only Änderungshistorie mit Wortlaut, Person und Zeitpunkt",
+            "Normbezogene Aufgaben werden am Gesetzestext nach den normalen Aufgabenrichtlinien gelistet"
           ],
           "tables": [
             "legal_acts",
             "legal_act_versions",
             "legal_provisions",
-            "legal_provision_versions"
+            "legal_provision_versions",
+            "legal_search_history",
+            "legal_search_daily_stats",
+            "legal_search_synonyms",
+            "law_text_highlights",
+            "law_private_notes",
+            "law_provision_note_events",
+            "law_provision_note_mentions",
+            "law_task_links"
           ],
           "features": [
+            "knowledge.law-annotations",
             "knowledge.law-fulltext-search",
+            "knowledge.law-search-assist",
             "knowledge.law-text-reader"
           ],
           "steps": [
@@ -2792,6 +2814,22 @@
             {
               "id": "fulltext-search",
               "label": "Volltextsuche gegen den veröffentlichten Bestand"
+            },
+            {
+              "id": "search-assist-rules",
+              "label": "Normensuche, Vorschläge und Suchhistorie: Regeln"
+            },
+            {
+              "id": "search-assist-db",
+              "label": "Suchvorschläge und persönliche Historie gegen den Bestand"
+            },
+            {
+              "id": "annotation-rules",
+              "label": "Markierungen, Notizen, Erwähnungen und Aufgabenbezüge"
+            },
+            {
+              "id": "annotations-db",
+              "label": "Gesetzesnotizen: Markierung und private Notiz an einer veröffentlichten Fassung"
             }
           ]
         },
@@ -2812,7 +2850,7 @@
             "Die Wissensliste zum Gesetz sortiert nach der neuesten Frage bzw. Antwort; ein späteres updated_at verschiebt keinen Eintrag",
             "Norm-Notizen validieren Norm und Fassung serverseitig, sind nicht direkt beschreibbar und bleiben auf das eigene Büro beschränkt",
             "Der Fraktions-Fachvermerk validiert die dauerhafte Norm, ist nicht direkt beschreibbar und wird nur über die Fraktionsaktion für parlamentarische Berater gepflegt",
-            "Die aggregierte Corpus-Nutzung liefert nur Zählwerte und Akten, keine Fragetexte, Notizinhalte oder Bürozuordnungen",
+            "Die aggregierte Corpus-Nutzung liefert nur Zählwerte und Akten, keine Fragetexte, Notizinhalte oder Bürozuordnungen; Suchzahlen beziehen sich auf den angefragten Zeitraum",
             "Der Fraktions-Fachvermerk ist an die dauerhafte Norm gebunden, für verknüpfte Büros lesbar und nur für parlamentarische Berater über eine explizite Fraktionsaktion schreibbar"
           ],
           "tables": [
@@ -2985,7 +3023,11 @@
             "Technische Korrekturen ändern nur unveröffentlichte Importfassungen; veröffentlichte Fassungen bleiben gesperrt",
             "Importläufe und Findungen werden protokolliert; direkte Schreibzugriffe auf das Protokoll sind gesperrt",
             "Die Verwaltungs-RPCs liefern Kennzahlen und Akten nur an Superadmins; reguläre Nutzer erhalten 42501",
-            "Der Import-Assistent akzeptiert nur JSON/XML bis zur Größengrenze, verlangt alle Bestätigungscodes und kennzeichnet synthetische Daten"
+            "Der Import-Assistent akzeptiert nur JSON/XML bis zur Größengrenze, verlangt alle Bestätigungscodes und kennzeichnet synthetische Daten",
+            "Die Importvorschau weist Normstruktur, Fassungsdaten und Abweichungen getrennt aus; fehlende Normen oder Intervalle blockieren die Übernahme",
+            "Importkonflikte werden aus dem Bestand abgeleitet, bleiben nach einer Entscheidung geschlossen und sind nur über den begründeten Prüfworkflow änderbar",
+            "Das Qualitätsdashboard und die Konflikte-RPCs liefern nur Superadmins Daten; reguläre Nutzer erhalten 42501",
+            "Die Nutzungsstatistik ergänzt Suchanfragen, erfolglose Suchen und anonyme Normaufrufe, ohne Konten, Büros oder einzelne Suchverläufe auszugeben"
           ],
           "tables": [
             "legal_acts",
@@ -2994,13 +3036,17 @@
             "legal_provision_versions",
             "legal_import_runs",
             "legal_import_findings",
+            "legal_import_conflicts",
+            "legal_import_conflict_events",
+            "legal_norm_daily_views",
             "legal_sources",
             "legal_source_documents"
           ],
           "features": [
             "knowledge.legal-admin",
             "knowledge.legal-corpus",
-            "knowledge.legal-import"
+            "knowledge.legal-import",
+            "knowledge.legal-quality"
           ],
           "steps": [
             {
@@ -3034,6 +3080,14 @@
             {
               "id": "admin-access",
               "label": "Verwaltungszugriff, Dateiprüfung und Bestätigungspflicht"
+            },
+            {
+              "id": "import-preview-analysis",
+              "label": "Importvorschau weist Struktur, Fassungsdaten und Abweichungen aus"
+            },
+            {
+              "id": "quality-workflow",
+              "label": "Qualitätsdashboard, Konfliktworkflow und anonyme Nutzungszähler"
             },
             {
               "id": "read-contract",

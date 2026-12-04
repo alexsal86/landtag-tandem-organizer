@@ -21,6 +21,8 @@ export interface LawTextSelectionExcerpt {
   text: string;
   excerpt: string;
   provisionReference: string;
+  /** Gespeichertes Absatzlabel, z. B. „(2)“, ohne Positionsraten. */
+  paragraphLabel: string | null;
 }
 
 function compact(value: string): string {
@@ -73,5 +75,6 @@ export function buildLawSelectionExcerpt({
       .filter(Boolean)
       .join(" "),
     provisionReference: lawSelectionReference(provisionLabel, paragraphLabel),
+    paragraphLabel: compact(paragraphLabel ?? "") || null,
   };
 }

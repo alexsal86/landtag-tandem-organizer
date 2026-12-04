@@ -33,6 +33,16 @@ import {
 } from "@/features/knowledge/laws/provisionPicker";
 import { knowledgeLawLinkLabel } from "@/features/knowledge/laws/logic";
 import {
+  legalNormQueryLabel,
+  legalSearchHistoryKey,
+  legalSearchSuggestionPath,
+  parseLegalNormHits,
+  parseLegalNormQuery,
+  parseLegalSearchHistory,
+  parseLegalSearchSuggestions,
+  stepLegalSearchIndex,
+} from "@/features/knowledge/laws/search";
+import {
   lawFullTextActLabel,
   lawFullTextHitPath,
   lawFullTextHitTitle,
@@ -46,6 +56,19 @@ import {
   lawProvisionActionContext,
   lawProvisionKnowledgeCountLabel,
 } from "@/features/knowledge/laws/provisionActions";
+import {
+  appendLawNoteMention,
+  lawNoteHistoryEventLabel,
+  lawNoteMentionIds,
+  lawNoteMentionToken,
+  lawParagraphAnchorId,
+  lawParagraphLabel,
+  lawQuoteCopyText,
+  lawVersionBadgeLabel,
+  plainLawNoteBody,
+  sortLawProvisionTasks,
+  validateLawHighlightInput,
+} from "@/features/knowledge/laws/annotations";
 import type {
   LegalAct,
   LegalActVersion,
@@ -100,6 +123,14 @@ export const lawTextReaderScenario: TestScenario = {
     "legal_act_versions",
     "legal_provisions",
     "legal_provision_versions",
+    "legal_search_history",
+    "legal_search_daily_stats",
+    "legal_search_synonyms",
+    "law_text_highlights",
+    "law_private_notes",
+    "law_provision_note_events",
+    "law_provision_note_mentions",
+    "law_task_links",
   ],
   features: ["knowledge", "legislation", "permissions"],
   checks: [
@@ -131,6 +162,18 @@ export const lawTextReaderScenario: TestScenario = {
     "Wissenszähler werden je Norm als sichtbare Einträge und offene Fragen formatiert und gebündelt geladen",
     "Die bestandsweite Volltextsuche liefert Treffer mit Gesetz, Fassung und Normschlüssel für den Direktsprung",
     "Server-Snippets werden an den Markern in normale und hervorgehobene Abschnitte geteilt; unpaarige Marker erscheinen nicht als Rohmarkup",
+    "Eine ausdrückliche Normangabe wird lokal in Art, Nummer, Absatz und Gesetz zerlegt und als solche angezeigt",
+    "Suchvorschläge und Normtreffer werden nur mit vollständigen Sprungdaten gelesen; unvollständige Einträge entfallen",
+    "Ein eindeutiger Normtreffer springt mit der Eingabetaste direkt in die geltende Fassung",
+    "Der persönliche Suchverlauf speichert, listet und entfernt eigene Anfragen und führt Schreibvarianten zusammen",
+    "Die Tastaturnavigation bleibt im Bereich der vorhandenen Vorschläge und läuft am Rand um",
+    "Das Auswahlmenü bietet Zitat kopieren, Markierung speichern, Notiz erstellen und Fundstelle teilen",
+    "Markierungen und fassungsgebundene Notizen tragen ihre Fassung; frühere Fassungen werden ausdrücklich gekennzeichnet",
+    "Eine Übernahme auf eine andere Fassung geschieht nur auf ausdrücklichen Klick und nur bei weiterhin vorhandenem Wortlaut",
+    "Private Notizen sind vom Bürobestand getrennt und nur für die eigene Person abrufbar",
+    "Erwähnungen in gemeinsamen Notizen werden als Token gespeichert, auf Namen reduziert angezeigt und nur an aktive Büromitglieder benachrichtigt",
+    "Gemeinsame Notizen führen eine append-only Änderungshistorie mit Wortlaut, Person und Zeitpunkt",
+    "Normbezogene Aufgaben werden am Gesetzestext nach den normalen Aufgabenrichtlinien gelistet",
   ],
   limitations: [
     "Der Selbsttest prüft die Regeln und eine vorhandene veröffentlichte Fassung; er legt keine Rechtsakte oder Fassungen an.",
@@ -138,6 +181,10 @@ export const lawTextReaderScenario: TestScenario = {
     "Ein echter Browser-Klicktest, mobile Breakpoints und die Clipboard-API werden nicht geprüft; diese Darstellung ist nur über Komponententests abgedeckt.",
     "Der Selbsttest vergleicht synthetische Dokumente und liest höchstens eine reale Fassung; ein realer Zwei-Fassungs-Vergleich wird nicht gegen den Datenbestand ausgeführt.",
     "Die Volltextsuche wird gegen den vorhandenen Bestand nur mit einem Begriff aus einer sichtbaren Norm aufgerufen. Gibt es keinen veröffentlichten Wortlaut, bleibt der Schritt ausdrücklich nicht ausgeführt; ein Ranking- oder Lasttest findet nicht statt.",
+    "Synonyme, Tippfehler-Toleranz und Vorschläge werden über die RPC und reine Regeln geprüft; ein echter Browser-Klicktest der Vorschlagsliste und ein Lasttest über einen großen Bestand stehen aus.",
+    "Der Historien-Schritt legt genau eine eigene Verlaufszeile an und entfernt sie wieder; fremde Verläufe und die Verläufe anderer Personen werden nicht angefasst.",
+    "Clipboard, Auswahlmenü-Gesten und die Darstellung des Verlaufs werden nicht im Browser geprüft; abgedeckt sind Regeln, Komponenten und die RPC-Verträge.",
+    "Fassungsübergreifende Übernahme und Erwähnungszustellung brauchen zwei Fassungen bzw. zwei Konten; im Selbsttest wird nur der Vertrag, nicht die Zustellung geprüft.",
   ],
   steps: [
     {
@@ -767,6 +814,479 @@ export const lawTextReaderScenario: TestScenario = {
                   label: secondHit.label,
                 }
               : null,
+          },
+        };
+      },
+    },
+    {
+      id: "search-assist-rules",
+      label: "Normensuche, Vorschläge und Suchhistorie: Regeln",
+      kind: "logic",
+      run: async () => {
+        const paragraph = parseLegalNormQuery("§ 90 SchG");
+        const article = parseLegalNormQuery("Art. 12 GG");
+        const absatz = parseLegalNormQuery("§ 7 Abs. 2");
+        const spelled = parseLegalNormQuery("Artikel 12a Absatz 3 GG");
+        const suggestions = parseLegalSearchSuggestions({
+          items: [
+            {
+              kind: "norm",
+              label: "§ 90",
+              heading: "Schulpflicht",
+              detail: "Schulgesetz · Lesefassung 2026",
+              query: "§ 90 SchG",
+              score: 1,
+              act_id: "act-1",
+              act_title: "Schulgesetz",
+              version_id: "version-1",
+              version_label: "Lesefassung 2026",
+              provision_id: "provision-1",
+              canonical_key: "de-bw/schg/paragraph-90",
+              absatz: "2",
+              absatz_available: true,
+            },
+            { kind: "unknown", label: "Nicht anzeigen" },
+          ],
+        });
+        const history = parseLegalSearchHistory({
+          items: [
+            {
+              id: "history-1",
+              query: "§ 90 SchG",
+              kind: "norm",
+              result_count: 1,
+              use_count: 2,
+              last_used_at: "2026-12-04T10:00:00Z",
+            },
+            { id: "history-2" },
+          ],
+        });
+        const hits = parseLegalNormHits([
+          {
+            kind: "norm",
+            label: "§ 1",
+            act_id: "act-1",
+            version_id: "version-1",
+            provision_id: "provision-1",
+            canonical_key: "de-bw/schg/paragraph-1",
+            absatz: "2",
+            absatz_available: true,
+          },
+          { kind: "norm", label: "Ohne Sprungdaten" },
+        ]);
+        const checks = [
+          paragraph?.kind === "paragraph" &&
+            paragraph.number === "90" &&
+            paragraph.actQuery === "SchG",
+          article?.kind === "article" &&
+            article.number === "12" &&
+            article.actQuery === "GG",
+          absatz?.absatz === "2" && absatz?.actQuery === "",
+          absatz ? legalNormQueryLabel(absatz) === "§ 7 Abs. 2" : false,
+          spelled?.number === "12a" && spelled?.absatz === "3",
+          parseLegalNormQuery("par. 5")?.kind === "paragraph",
+          parseLegalNormQuery("Schulgesetz") === null,
+          suggestions.length === 1 && suggestions[0]?.kind === "norm",
+          suggestions[0]?.absatzAvailable === true,
+          Boolean(suggestions[0]) &&
+            legalSearchSuggestionPath(suggestions[0]!)?.includes("norm=") === true,
+          Boolean(suggestions[0]) &&
+            legalSearchSuggestionPath({ ...suggestions[0]!, versionId: null }) === null,
+          history.length === 1 && history[0]?.kind === "norm",
+          hits.length === 1 && hits[0]?.canonicalKey === "de-bw/schg/paragraph-1",
+          legalSearchHistoryKey("Schüler") === legalSearchHistoryKey("  schueler  "),
+          stepLegalSearchIndex(-1, 1, 3) === 0,
+          stepLegalSearchIndex(2, 1, 3) === 0,
+          stepLegalSearchIndex(0, -1, 3) === 2,
+          stepLegalSearchIndex(0, 1, 0) === -1,
+        ];
+        return {
+          ok: checks.every(Boolean),
+          message: `${checks.filter(Boolean).length}/${checks.length} Regeln zu Normensuche, Vorschlägen und Verlauf bestanden.`,
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "search-assist-db",
+      label: "Suchvorschläge und persönliche Historie gegen den Bestand",
+      kind: "db",
+      run: async (ctx) => {
+        const call = (supabase.rpc as unknown as RpcCall).bind(supabase);
+        const published = await supabase
+          .from("legal_act_versions")
+          .select("id")
+          .eq("is_published", true)
+          .limit(1)
+          .maybeSingle();
+        if (published.error) {
+          return {
+            ok: false,
+            message:
+              published.error.message ??
+              "Veröffentlichte Fassungen sind nicht lesbar.",
+          };
+        }
+        if (!published.data) {
+          return {
+            ok: true,
+            skipped:
+              "Kein veröffentlichter Bestand; Suchvorschläge und Historie wurden nicht aufgerufen.",
+            message:
+              "Ohne veröffentlichte Fassung ist die Suchhilfe nicht gegen echte Daten prüfbar.",
+          };
+        }
+
+        const suggestionResponse = await call("legal_search_suggest", {
+          p_query: "SchG",
+          p_limit: 5,
+        });
+        if (suggestionResponse.error) {
+          return {
+            ok: false,
+            message:
+              suggestionResponse.error.message ??
+              "Die Suchvorschläge sind nicht erreichbar.",
+          };
+        }
+        const suggestions = parseLegalSearchSuggestions(suggestionResponse.data);
+
+        const normResponse = await call("legal_norm_lookup", {
+          p_query: "§ 1",
+          p_limit: 3,
+        });
+        if (normResponse.error) {
+          return {
+            ok: false,
+            message:
+              normResponse.error.message ??
+              "Die Normensuche ist nicht erreichbar.",
+          };
+        }
+        const normHits = parseLegalNormHits(normResponse.data);
+
+        const marker = "Selbsttest Suchhilfe";
+        const recordResponse = await call("legal_search_history_record", {
+          p_tenant: ctx.tenantId,
+          p_query: marker,
+          p_kind: "norm",
+          p_result_count: normHits.length,
+        });
+        if (recordResponse.error) {
+          return {
+            ok: false,
+            message:
+              recordResponse.error.message ??
+              "Die Suchhistorie konnte nicht geschrieben werden.",
+          };
+        }
+        const historyId =
+          recordResponse.data &&
+          typeof recordResponse.data === "object" &&
+          !Array.isArray(recordResponse.data) &&
+          typeof (recordResponse.data as { id?: unknown }).id === "string"
+            ? ((recordResponse.data as { id: string }).id)
+            : null;
+
+        const listResponse = await call("legal_search_history_list", {
+          p_tenant: ctx.tenantId,
+          p_limit: 20,
+        });
+        const entries = listResponse.error
+          ? []
+          : parseLegalSearchHistory(listResponse.data);
+        const found = Boolean(
+          historyId && entries.some((entry) => entry.id === historyId),
+        );
+
+        let deleted = false;
+        if (historyId) {
+          const deleteResponse = await call("legal_search_history_delete", {
+            p_tenant: ctx.tenantId,
+            p_history: historyId,
+          });
+          deleted =
+            !deleteResponse.error &&
+            Boolean(
+              deleteResponse.data &&
+                typeof deleteResponse.data === "object" &&
+                !Array.isArray(deleteResponse.data) &&
+                (deleteResponse.data as { deleted?: unknown }).deleted === true,
+            );
+        }
+
+        const afterResponse = await call("legal_search_history_list", {
+          p_tenant: ctx.tenantId,
+          p_limit: 20,
+        });
+        const removed = Boolean(
+          historyId &&
+            !afterResponse.error &&
+            !parseLegalSearchHistory(afterResponse.data).some(
+              (entry) => entry.id === historyId,
+            ),
+        );
+        const ok =
+          Array.isArray(suggestions) &&
+          normHits.every(
+            (hit) => Boolean(hit.actId && hit.versionId && hit.canonicalKey),
+          ) &&
+          Boolean(historyId) &&
+          found &&
+          deleted &&
+          removed;
+        return {
+          ok,
+          message: ok
+            ? "Suchvorschläge und Normtreffer liefern vollständige Sprungdaten; die eigene Verlaufszeile wurde gespeichert, gelistet und wieder entfernt."
+            : "Suchvorschläge oder Suchhistorie liefern nicht den erwarteten Vertrag.",
+          details: {
+            suggestions: suggestions.length,
+            normHits: normHits.length,
+            historyRecorded: Boolean(historyId),
+            historyListed: found,
+            historyDeleted: deleted,
+            historyRemoved: removed,
+          },
+        };
+      },
+    },
+
+    {
+      id: "annotation-rules",
+      label: "Markierungen, Notizen, Erwähnungen und Aufgabenbezüge",
+      kind: "logic",
+      run: async () => {
+        const mentionUser = "11111111-1111-4111-8111-111111111111";
+        const token = lawNoteMentionToken("Anna Muster", mentionUser);
+        const quoteText = lawQuoteCopyText({
+          quote: "  Der   Satz  ",
+          lawTitle: "Schulgesetz",
+          provisionReference: "§ 1 Abs. 2",
+          versionLabel: "2024",
+          url: "https://example.test/gesetz?fassung=1",
+        });
+        const tasks = sortLawProvisionTasks([
+          {
+            link_id: "done",
+            task_id: "t3",
+            title: "Erledigt",
+            status: "completed",
+            priority: "medium",
+            due_date: "2026-01-01",
+            assigned_to: null,
+            assignee_name: "",
+            paragraph_label: null,
+            is_done: true,
+          },
+          {
+            link_id: "soon",
+            task_id: "t1",
+            title: "Bald",
+            status: "todo",
+            priority: "high",
+            due_date: "2026-02-01",
+            assigned_to: null,
+            assignee_name: "",
+            paragraph_label: null,
+            is_done: false,
+          },
+          {
+            link_id: "later",
+            task_id: "t2",
+            title: "Später",
+            status: "todo",
+            priority: "low",
+            due_date: "2026-03-01",
+            assigned_to: null,
+            assignee_name: "",
+            paragraph_label: null,
+            is_done: false,
+          },
+        ]).map((task) => task.link_id);
+        const checks = [
+          validateLawHighlightInput({ quote: "Satz", paragraphLabel: "2" }) === null,
+          validateLawHighlightInput({ quote: "  " }) !== null,
+          lawParagraphLabel("(2)") === "Abs. 2",
+          lawParagraphAnchorId("(2)") === "law-abs-2",
+          lawVersionBadgeLabel({
+            version_label: "2020",
+            version_valid_from: "2020-01-01",
+            is_other_version: true,
+          }).includes("2020"),
+          lawVersionBadgeLabel({
+            version_label: "2020",
+            version_valid_from: "2020-01-01",
+            is_other_version: false,
+          }) === "",
+          quoteText.startsWith("„Der Satz“") && quoteText.includes("Fassung 2024"),
+          lawNoteMentionIds(`Hinweis ${token}`).includes(mentionUser),
+          plainLawNoteBody(`Hinweis ${token}`) === "Hinweis @Anna Muster",
+          appendLawNoteMention("Text", { name: "Anna Muster", userId: mentionUser })
+            === `Text ${token} `,
+          appendLawNoteMention(`Text ${token}`, {
+            name: "Anna Muster",
+            userId: mentionUser,
+          }) === `Text ${token}`,
+          lawNoteHistoryEventLabel("created") === "Angelegt",
+          lawNoteHistoryEventLabel("deleted") === "Gelöscht",
+          tasks.join(",") === "soon,later,done",
+        ];
+        const failed = checks.filter((value) => !value).length;
+        return {
+          ok: failed === 0,
+          message:
+            failed === 0
+              ? "Zitatformat, Absatz- und Fassungslabels, Erwähnungstoken, Historienbezeichnungen und Aufgabensortierung entsprechen dem Vertrag."
+              : `${failed} Regelprüfungen für Markierungen und Notizen sind fehlgeschlagen.`,
+          details: { checks: checks.length, failed },
+        };
+      },
+    },
+    {
+      id: "annotations-db",
+      label: "Gesetzesnotizen: Markierung und private Notiz an einer veröffentlichten Fassung",
+      kind: "db",
+      run: async (ctx) => {
+        const call = (supabase.rpc as unknown as RpcCall).bind(supabase);
+        const versionResponse = await supabase
+          .from("legal_act_versions")
+          .select("id,act_id")
+          .eq("is_published", true)
+          .order("valid_from", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (versionResponse.error) {
+          return {
+            ok: false,
+            message:
+              versionResponse.error.message ??
+              "Veröffentlichte Fassungen sind nicht lesbar.",
+          };
+        }
+        if (!versionResponse.data?.id) {
+          return {
+            ok: true,
+            skipped:
+              "Keine veröffentlichte Fassung im Bestand; Markierung und private Notiz wurden nicht angelegt.",
+            message: "Ohne veröffentlichte Fassung ist der Notizpfad nicht prüfbar.",
+          };
+        }
+        const versionId = versionResponse.data.id;
+        const actId = versionResponse.data.act_id;
+        const read = await call("legal_act_version_read", { p_version: versionId });
+        const doc = read.data as
+          | {
+              provisions?: Array<{
+                provision_id?: string;
+                text_content?: string | null;
+                paragraphs?: Array<{ label?: string; text?: string }>;
+              }>;
+            }
+          | null;
+        const provision = (doc?.provisions ?? []).find(
+          (entry) =>
+            (entry.text_content ?? "").trim().length >= 12 ||
+            (entry.paragraphs ?? []).some((p) => (p.text ?? "").trim().length >= 12),
+        );
+        if (read.error || !provision?.provision_id) {
+          return {
+            ok: false,
+            message: "Eine passende Norm der veröffentlichten Fassung fehlt.",
+          };
+        }
+        const paragraph = (provision.paragraphs ?? []).find(
+          (p) => (p.text ?? "").trim().length >= 12,
+        );
+        const quote = ((paragraph?.text ?? provision.text_content) ?? "")
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, 160);
+        const paragraphLabel = paragraph?.label?.trim() || null;
+        const tenant = ctx.tenantId;
+
+        const savedHighlight = await call("law_text_highlight_save", {
+          p_tenant: tenant,
+          p_act: actId,
+          p_provision: provision.provision_id,
+          p_version: versionId,
+          p_quote: quote,
+          p_paragraph: paragraphLabel ?? undefined,
+        });
+        const highlightId =
+          savedHighlight.data &&
+          typeof savedHighlight.data === "object" &&
+          !Array.isArray(savedHighlight.data) &&
+          typeof (savedHighlight.data as { id?: unknown }).id === "string"
+            ? (savedHighlight.data as { id: string }).id
+            : null;
+        const highlightList = await call("law_text_highlights_list", {
+          p_tenant: tenant,
+          p_act: actId,
+          p_provision: provision.provision_id,
+          p_version: versionId,
+        });
+        const listed = Boolean(
+          highlightId &&
+            JSON.stringify(highlightList.data ?? null).includes(highlightId),
+        );
+
+        const savedNote = await call("law_private_note_save", {
+          p_tenant: tenant,
+          p_act: actId,
+          p_provision: provision.provision_id,
+          p_body: "Selbsttestnotiz zur Norm.",
+          p_version: versionId,
+          p_paragraph: paragraphLabel ?? undefined,
+          p_highlight: highlightId ?? undefined,
+        });
+        const noteId =
+          savedNote.data &&
+          typeof savedNote.data === "object" &&
+          !Array.isArray(savedNote.data) &&
+          typeof (savedNote.data as { id?: unknown }).id === "string"
+            ? (savedNote.data as { id: string }).id
+            : null;
+        const noteList = await call("law_private_notes_list", {
+          p_tenant: tenant,
+          p_act: actId,
+          p_provision: provision.provision_id,
+          p_version: versionId,
+        });
+        const noteListed = Boolean(
+          noteId && JSON.stringify(noteList.data ?? null).includes(noteId),
+        );
+
+        const deletedNote = noteId
+          ? await call("law_private_note_delete", { p_tenant: tenant, p_note: noteId })
+          : null;
+        const deletedHighlight = highlightId
+          ? await call("law_text_highlight_delete", {
+              p_tenant: tenant,
+              p_highlight: highlightId,
+            })
+          : null;
+
+        const ok =
+          Boolean(highlightId) &&
+          listed &&
+          !highlightList.error &&
+          Boolean(noteId) &&
+          noteListed &&
+          !noteList.error &&
+          deletedNote?.data === true &&
+          deletedHighlight?.data === true;
+        return {
+          ok,
+          message: ok
+            ? "Markierung und private Notiz wurden fassungsgebunden gespeichert, gelesen und wieder entfernt."
+            : "Markierung oder private Notiz liefert nicht den erwarteten Vertrag.",
+          details: {
+            highlightSaved: Boolean(highlightId),
+            highlightListed: listed,
+            noteSaved: Boolean(noteId),
+            noteListed,
+            cleanedUp: Boolean(deletedNote?.data && deletedHighlight?.data),
           },
         };
       },

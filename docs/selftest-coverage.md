@@ -4,7 +4,7 @@ _Auto-generiert mit `npm run update:selftest-coverage`._
 
 Quelle: `src/integrations/supabase/types.ts`. Die Angaben beschreiben deklarierte Prüfumfänge, keine erfolgreichen Testläufe und keine Code-Coverage.
 
-Von 396 Tabellen haben 140 ein registriertes Szenario; 0 sind noch nicht eingeordnet. 256 sind befristet ausgenommen, davon 114 als Ausbau offen und 142 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
+Von 407 Tabellen haben 151 ein registriertes Szenario; 0 sind noch nicht eingeordnet. 256 sind befristet ausgenommen, davon 114 als Ausbau offen und 142 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
 
 ## Szenarien
 
@@ -35,10 +35,10 @@ Von 396 Tabellen haben 140 ein registriertes Szenario; 0 sind noch nicht eingeor
 | `jour-fixe-platform-integration` | Jour Fixe: Plattformquellen & Stafetten-Abschluss | meetings, meeting_agenda_items, tasks, task_decisions |
 | `knowledge-lifecycle` | Wissen: Fragen, Antworten und manuelle Prüfung | knowledge_questions, knowledge_question_events, knowledge_qa_notification_deliveries |
 | `law-proceedings` | Vorgangszuordnungen zu Gesetzen | law_proceedings, law_proceeding_events, legal_acts, parlis_proceedings, knowledge_questions, knowledge_law_links, knowledge_question_events |
-| `law-text-reader` | Digitaler Gesetzestext | legal_acts, legal_act_versions, legal_provisions, legal_provision_versions |
+| `law-text-reader` | Digitaler Gesetzestext | legal_acts, legal_act_versions, legal_provisions, legal_provision_versions, legal_search_history, legal_search_daily_stats, legal_search_synonyms, law_text_highlights, law_private_notes, law_provision_note_events, law_provision_note_mentions, law_task_links |
 | `laws-catalog` | Gesetzeskatalog: zentraler Rechtsbestand | legal_acts, legal_act_topics, legal_act_versions, law_catalog_pins, law_fraktion_notes, law_provision_notes, knowledge_law_links, knowledge_questions, knowledge_question_events |
 | `laws-links` | Gesetzeszuordnungen | knowledge_law_links, knowledge_questions, knowledge_question_events, knowledge_question_topics, legal_acts, legal_act_versions, legal_provisions, legal_provision_versions, topics |
-| `legal-corpus` | Zentraler Rechtsbestand | legal_acts, legal_act_versions, legal_provisions, legal_provision_versions, legal_import_runs, legal_import_findings, legal_sources, legal_source_documents |
+| `legal-corpus` | Zentraler Rechtsbestand | legal_acts, legal_act_versions, legal_provisions, legal_provision_versions, legal_import_runs, legal_import_findings, legal_import_conflicts, legal_import_conflict_events, legal_norm_daily_views, legal_sources, legal_source_documents |
 | `legislative-memory` | Gesetzesgedächtnis: vollständiger Lebenszyklus | legal_acts, legal_act_versions, legal_provisions, legal_provision_versions, knowledge_law_links, knowledge_questions, knowledge_question_events |
 | `letter-lifecycle` | Brief-Lifecycle (Entwurf → Prüfung → Freigabe → Archiv und Folgeaufgabe) | letters, letter_attachments, letter_collaborators, letter_comments, documents, tasks |
 | `meeting-lifecycle` | Meeting-Lifecycle (vollständig + Field-Verifikation) | meetings, meeting_templates, meeting_protocol_details, meeting_protocol_addenda, meeting_agenda_items, meeting_agenda_documents, meeting_participants, appointments, tasks |
@@ -269,18 +269,29 @@ Von 396 Tabellen haben 140 ein registriertes Szenario; 0 sind noch nicht eingeor
 | `knowledge_tags` | Ausstehend bis 2027-06-30 | — |
 | `law_catalog_pins` | Szenario vorhanden | laws-catalog |
 | `law_fraktion_notes` | Szenario vorhanden | laws-catalog |
+| `law_private_notes` | Szenario vorhanden | law-text-reader |
 | `law_proceeding_events` | Szenario vorhanden | law-proceedings |
 | `law_proceedings` | Szenario vorhanden | law-proceedings |
+| `law_provision_note_events` | Szenario vorhanden | law-text-reader |
+| `law_provision_note_mentions` | Szenario vorhanden | law-text-reader |
 | `law_provision_notes` | Szenario vorhanden | laws-catalog |
+| `law_task_links` | Szenario vorhanden | law-text-reader |
+| `law_text_highlights` | Szenario vorhanden | law-text-reader |
 | `leave_requests` | Ausstehend bis 2027-03-31 | — |
 | `leave_return_tasks` | Ausgenommen bis 2027-06-30 | — |
 | `legal_act_topics` | Szenario vorhanden | laws-catalog |
 | `legal_act_versions` | Szenario vorhanden | law-text-reader, laws-catalog, laws-links, legal-corpus, legislative-memory |
 | `legal_acts` | Szenario vorhanden | law-proceedings, law-text-reader, laws-catalog, laws-links, legal-corpus, legislative-memory |
+| `legal_import_conflict_events` | Szenario vorhanden | legal-corpus |
+| `legal_import_conflicts` | Szenario vorhanden | legal-corpus |
 | `legal_import_findings` | Szenario vorhanden | legal-corpus |
 | `legal_import_runs` | Szenario vorhanden | legal-corpus |
+| `legal_norm_daily_views` | Szenario vorhanden | legal-corpus |
 | `legal_provision_versions` | Szenario vorhanden | law-text-reader, laws-links, legal-corpus, legislative-memory |
 | `legal_provisions` | Szenario vorhanden | law-text-reader, laws-links, legal-corpus, legislative-memory |
+| `legal_search_daily_stats` | Szenario vorhanden | law-text-reader |
+| `legal_search_history` | Szenario vorhanden | law-text-reader |
+| `legal_search_synonyms` | Szenario vorhanden | law-text-reader |
 | `legal_source_documents` | Szenario vorhanden | legal-corpus |
 | `legal_sources` | Szenario vorhanden | legal-corpus |
 | `letter_archive_settings` | Ausgenommen bis 2027-06-30 | — |

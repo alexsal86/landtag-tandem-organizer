@@ -31,6 +31,12 @@ export interface LawFullTextResult {
   totalCount: number;
   /** Opaker Cursor der RPC für die nächste Seite; null auf der letzten Seite. */
   nextCursor: string | null;
+  /**
+   * True, wenn die exakte Suche leer blieb und die RPC fehlertolerant
+   * ähnliche Schreibweisen geliefert hat. Der Hinweis ist Teil des
+   * Ergebnisvertrags, nicht nur der Darstellung.
+   */
+  fuzzy: boolean;
 }
 
 export interface LawFullTextSnippetPart {
@@ -42,6 +48,7 @@ export const EMPTY_LAW_FULLTEXT_RESULT: LawFullTextResult = {
   items: [],
   totalCount: 0,
   nextCursor: null,
+  fuzzy: false,
 };
 
 /** Begrenzt und normalisiert die Eingabe wie die serverseitige RPC. */
@@ -149,6 +156,7 @@ export function parseLawFullTextSearchResponse(
     items,
     totalCount: Number.isFinite(total) ? Math.max(total, items.length) : items.length,
     nextCursor,
+    fuzzy: row.fuzzy === true,
   };
 }
 

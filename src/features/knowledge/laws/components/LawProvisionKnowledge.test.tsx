@@ -39,6 +39,15 @@ vi.mock("../hooks", () => ({
     save: { mutateAsync: vi.fn(), isPending: false },
     remove: { mutateAsync: vi.fn(), isPending: false },
   }),
+  useLawProvisionNoteHistory: () => ({
+    data: [],
+    isPending: false,
+    isError: false,
+  }),
+}));
+
+vi.mock("@/hooks/useTenantProfiles", () => ({
+  useTenantProfiles: () => ({ data: [], isLoading: false, error: null }),
 }));
 
 import { LawProvisionKnowledge } from "./LawProvisionKnowledge";

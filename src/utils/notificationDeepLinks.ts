@@ -1,4 +1,5 @@
 import { annotationDocumentPath } from "@/features/annotations/mentions";
+import { lawTextPath } from "@/features/knowledge/laws/reader";
 import { buildAdminHref, buildCaseItemHref, buildQuickNoteHref, buildSearchHref } from "@/lib/appTargets";
 import { knowledgeQuestionPath } from '@/features/knowledge/logic';
 import { deputyActionTarget } from '@/features/decisions/deputyActionTargets';
@@ -173,6 +174,18 @@ export const buildDeepLinkPath = (notification: Notification): string => {
 
     case 'topic_mention':
       return buildQuickNoteHref(getNotificationDataId(data, 'note_id', 'noteId'));
+
+    case 'law_note_mention': {
+      // Erwähnungen in gemeinsamen Norm-Notizen öffnen den Gesetzestext in der
+      // Fassung, in der der Vermerk entstanden ist. Die Notiz selbst bleibt
+      // Teil der internen Notizen dieser Norm.
+      const lawId = getNotificationDataId(data, 'law_id', 'legal_act_id');
+      if (!lawId) return '/wissen?tab=gesetze';
+      return lawTextPath(lawId, {
+        versionId: getNotificationDataId(data, 'version_id'),
+        normKey: null,
+      });
+    }
 
     case 'appointment_feedback': {
       if (data.office_debrief_question === true) return '/mywork?tab=dashboard';

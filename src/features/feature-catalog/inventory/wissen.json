@@ -1128,7 +1128,7 @@
       "id": "knowledge.law-fulltext-search",
       "subarea": "Gesetzeskatalog",
       "name": "Serverseitige Volltextsuche im Gesetzeswortlaut",
-      "description": "Bestandsweite Suche im Wortlaut der heute geltenden veröffentlichten Fassung je Rechtsakt. Die RPC legal_fulltext_search wählt je Gesetz genau eine Fassung – die heute geltende, sonst die jüngste veröffentlichte – und durchsucht Bezeichnung, Überschrift, Wortlaut und strukturierte Absätze über einen deutschen tsvector mit GIN-Index. Wortanfänge treffen Komposita (Schul -> Schulgesetz). Jeder Treffer liefert Gesetz, Fassung, Normschlüssel, Bezeichnung, Überschrift und einen serverseitig erzeugten Kontextausschnitt; die Oberfläche hebt die Suchbegriffe über Marker hervor und verlinkt über fassung und norm direkt in den Reader. Die RPC paginiert über einen opaken Cursor aus Rank und stabilen Tie-Breakern; Katalog und globale Suche laden Folgeseiten über „Weitere Treffer laden“ nach. Unveröffentlichte Fassungen und Normtexte sind durch die Lesepolicies und zusätzlich in der RPC ausgeschlossen. Die Suchzeile liegt als einzige Suche über den Reitern der Wissensansicht; ein separates Titelsuchfeld gibt es nicht mehr. Derselbe Begriff filtert die Katalogliste nach Titel, Kurzbezeichnung und amtlicher Abkürzung und liefert im Trefferbereich die Normtreffer. Bei knowledge.write bietet die Trefferanzeige am Ende „‚Suchbegriff‘ als Frage stellen“ an und öffnet den vorhandenen Fragedialog mit vorausgefülltem Titel; erst dessen Absenden legt die Frage an. Ein Gesetzesbezug wird nicht automatisch gesetzt, weil die Suche bestandsweit ist.",
+      "description": "Bestandsweite Suche im Wortlaut der heute geltenden veröffentlichten Fassung je Rechtsakt. Die RPC legal_fulltext_search wählt je Gesetz genau eine Fassung – die heute geltende, sonst die jüngste veröffentlichte – und durchsucht Bezeichnung, Überschrift, Wortlaut und strukturierte Absätze über einen deutschen tsvector mit GIN-Index. Wortanfänge treffen Komposita (Schul -> Schulgesetz). Jeder Treffer liefert Gesetz, Fassung, Normschlüssel, Bezeichnung, Überschrift und einen serverseitig erzeugten Kontextausschnitt; die Oberfläche hebt die Suchbegriffe über Marker hervor und verlinkt über fassung und norm direkt in den Reader. Die RPC paginiert über einen opaken Cursor aus Rank und stabilen Tie-Breakern; Katalog und globale Suche laden Folgeseiten über „Weitere Treffer laden“ nach. Unveröffentlichte Fassungen und Normtexte sind durch die Lesepolicies und zusätzlich in der RPC ausgeschlossen. Die Suchzeile liegt als einzige Suche über den Reitern der Wissensansicht; ein separates Titelsuchfeld gibt es nicht mehr. Derselbe Begriff filtert die Katalogliste nach Titel, Kurzbezeichnung und amtlicher Abkürzung und liefert im Trefferbereich die Normtreffer. Titelsuche und Wortlautsuche erkennen Rechtschreibvarianten (ä/ae, ß/ss) und Tippfehler; bleibt die exakte Wortsuche ohne Treffer, sucht dieselbe RPC fehlertolerant über Wortähnlichkeit und meldet das im Feld fuzzy. Redaktionelle Synonyme und gebräuchliche Abkürzungen erweitern die Anfrage. Die Suchzeile bietet zusätzlich Normtreffer, Autovervollständigung und die persönliche Suchhistorie (knowledge.law-search-assist). Bei knowledge.write bietet die Trefferanzeige am Ende „‚Suchbegriff‘ als Frage stellen“ an und öffnet den vorhandenen Fragedialog mit vorausgefülltem Titel; erst dessen Absenden legt die Frage an. Ein Gesetzesbezug wird nicht automatisch gesetzt, weil die Suche bestandsweit ist.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -1140,6 +1140,7 @@
         "supabase/migrations/20261204001700_legal_fulltext_search.sql",
         "supabase/migrations/20261204002100_legal_security_hardening.sql",
         "supabase/migrations/20261204002200_legal_fulltext_search_cursor.sql",
+        "supabase/migrations/20261204002500_legal_search_fuzzy.sql",
         "scripts/test-legal-fulltext-search.mjs",
         "scripts/test-legal-security-hardening.mjs",
         "src/features/knowledge/laws/fullTextSearch.ts",
@@ -1157,17 +1158,20 @@
         "legal_search_plain_text",
         "legal_search_paragraph_text",
         "legal_search_vector",
+        "legal_search_fold",
         "legal_act_version_read"
       ],
       "tables": [
         "legal_acts",
         "legal_act_versions",
         "legal_provisions",
-        "legal_provision_versions"
+        "legal_provision_versions",
+        "legal_search_synonyms"
       ],
       "components": [
         "src/features/knowledge/laws/components/LawFullTextSearch.tsx",
         "src/features/knowledge/laws/components/LawCatalog.tsx",
+        "src/features/knowledge/laws/components/LawSearchBar.tsx",
         "src/features/knowledge/components/KnowledgeWorkspace.tsx",
         "src/components/search/GlobalSearchCommand.tsx"
       ],
@@ -1177,6 +1181,8 @@
       "unitTests": [
         "src/features/knowledge/laws/fullTextSearch.test.ts",
         "src/features/knowledge/laws/components/LawFullTextSearch.test.tsx",
+        "src/features/knowledge/laws/search.test.ts",
+        "src/features/knowledge/laws/components/LawSearchBar.test.tsx",
         "src/features/knowledge/components/KnowledgeWorkspace.test.tsx"
       ],
       "roles": [
@@ -1198,11 +1204,95 @@
       ],
       "limitations": [
         "Durchsucht ausschließlich die heute geltende, sonst die jüngste veröffentlichte Fassung je Gesetz. Historische Fassungen und unveröffentlichte Entwürfe sind nicht Teil des Suchraums.",
-        "Es gibt keine Synonym-, Tippfehler- oder Rechtschreibkorrektur. Wortanfänge treffen Komposita, aber nicht beliebige Teilstücke mitten im Wort.",
+        "Tippfehler-Toleranz greift nur, wenn die exakte Suche keinen einzigen Treffer liefert. Sie prüft Wörter ab vier Zeichen über Wortähnlichkeit; ein exakter Treffer irgendwo im Bestand schaltet den Rückfall aus. Wortanfänge treffen Komposita, aber keine beliebigen Teilstücke mitten im Wort.",
+        "Synonyme sind eine kleine redaktionelle Liste und keine juristische Vollständigkeit; ergänzt werden häufige Begriffe und alternative Abkürzungen, nicht jeder Fachbegriff.",
         "Die Suche liefert höchstens 50 Treffer pro RPC-Seite; der Katalog lädt 20, die globale Suche 5 pro Schritt. Folgeseiten laufen über einen opaken Cursor, nicht über einen Offset. Eine unbegrenzte Trefferliste wird bewusst nicht auf einmal geladen.",
         "Snippets stammen aus dem bereinigten Fließtext. Bei HTML-/XML-Normen werden Auszeichnungen entfernt, sodass die Hervorhebung keine Tags enthält.",
         "Eine aus der Suche initiierte Frage ist eine allgemeine Wissensfrage ohne automatischen Gesetzes- oder Normbezug, weil die Wortlautsuche bestandsweit ist. Ein Gesetzesbezug kann anschließend über die vorhandenen Zuordnungswege gesetzt werden. Titeltreffer erscheinen in der Katalogliste, nicht als Normtreffer im Wortlautbereich.",
         "Die Cursor-, RPC- und Komponententests wurden am 4. Dezember 2026 in dieser Umgebung ausgeführt und waren grün; ein importierter Laufnachweis, ein Browser-Klicktest und ein Lauf gegen Produktionsdaten fehlen."
+      ]
+    },
+    {
+      "id": "knowledge.law-search-assist",
+      "subarea": "Gesetzeskatalog",
+      "name": "Normensuche, Suchvorschläge, Synonyme und Suchhistorie",
+      "description": "Die Suchzeile im Reiter „Gesetze“ unterstützt ausdrückliche Normangaben wie „§ 90 SchG“, „Art. 12 GG“ und „§ 7 Abs. 2“. Die Eingabe wird lokal in Art, Nummer, Absatz und Gesetz zerlegt; die RPC legal_norm_lookup löst sie gegen die heute geltende, sonst die jüngste veröffentlichte Fassung je Rechtsakt auf und liefert Gesetz, Fassung, Normschlüssel und Absatz-Verfügbarkeit für den Direktsprung. Eine eindeutige Normangabe öffnet mit der Eingabetaste sofort den Reader; mehrdeutige Angaben erscheinen als Trefferliste. Autovervollständigung über legal_search_suggest schlägt Gesetze (Titel, Kurzbezeichnung, amtliche Abkürzung), aufgelöste Normen und juristische Begriffe vor; die Liste ist per Pfeiltasten, Home/End über den Umlauf, Eingabetaste und Escape bedienbar. Redaktionelle juristische Synonyme, alternative Gesetzesbezeichnungen und gebräuchliche Abkürzungen werden in legal_search_synonyms gepflegt, erweitern die Wortlautsuche und erscheinen als Begriffs-Vorschläge. Eine persönliche Suchhistorie je Konto und Büro speichert ausgeführte Anfragen mit Verwendungshäufigkeit, listet sie erneut ausführbar, entfernt einzelne Einträge und lässt sich vollständig leeren; Schreibzugriffe laufen ausschließlich über tenant-geprüfte RPCs, die Historie ist auf 20 Anfragen begrenzt. Tippfehler und Rechtschreibvarianten erkennt zusätzlich die Katalogsuche; die bestandsweite Wortlautsuche fällt bei null exakten Treffern auf fehlertolerante Wortähnlichkeit zurück.",
+      "category": "fachlich",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "ui",
+      "coverage": "selftest",
+      "testResult": "nicht-ausgefuehrt",
+      "routes": [
+        "/wissen"
+      ],
+      "evidence": [
+        "supabase/migrations/20261204002400_legal_search_assistance.sql",
+        "supabase/migrations/20261204002500_legal_search_fuzzy.sql",
+        "src/features/knowledge/laws/search.ts",
+        "src/features/knowledge/laws/search.test.ts",
+        "src/features/knowledge/laws/hooks.ts",
+        "src/features/knowledge/laws/components/LawSearchBar.tsx",
+        "src/features/knowledge/laws/components/LawSearchBar.module.css",
+        "src/features/knowledge/laws/components/LawSearchBar.test.tsx",
+        "src/features/knowledge/components/KnowledgeWorkspace.tsx",
+        "src/features/selftest/scenarios/law-text-reader.ts",
+        "src/integrations/supabase/types.ts",
+        "docs/law-search.md"
+      ],
+      "rpcs": [
+        "legal_norm_lookup",
+        "legal_search_suggest",
+        "legal_search_parse_norm",
+        "legal_search_norm_number",
+        "legal_search_fold",
+        "legal_search_history_record",
+        "legal_search_history_list",
+        "legal_search_history_delete",
+        "legal_search_history_clear"
+      ],
+      "tables": [
+        "legal_acts",
+        "legal_act_versions",
+        "legal_provisions",
+        "legal_provision_versions",
+        "legal_search_history",
+        "legal_search_synonyms"
+      ],
+      "components": [
+        "src/features/knowledge/laws/components/LawSearchBar.tsx",
+        "src/features/knowledge/components/KnowledgeWorkspace.tsx"
+      ],
+      "hooks": [
+        "src/features/knowledge/laws/hooks.ts"
+      ],
+      "unitTests": [
+        "src/features/knowledge/laws/search.test.ts",
+        "src/features/knowledge/laws/components/LawSearchBar.test.tsx",
+        "src/features/knowledge/components/KnowledgeWorkspace.test.tsx"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter",
+        "praktikant"
+      ],
+      "scenarios": [
+        "law-text-reader"
+      ],
+      "docs": [
+        "docs/law-search.md",
+        "docs/law-fulltext-search.md"
+      ],
+      "dependsOn": [
+        "knowledge.law-fulltext-search",
+        "knowledge.laws-catalog"
+      ],
+      "limitations": [
+        "Die Normensuche löst nur die heute geltende, sonst die jüngste veröffentlichte Fassung auf; historische Fassungen und Entwürfe sind nicht Teil der direkten Normtreffer.",
+        "Der Absatz wird nur ausgewiesen, wenn er in den strukturierten Absätzen der Norm vorkommt; der Reader springt auf die Norm, nicht auf eine einzelne Absatzzeile.",
+        "Synonyme sind eine kleine redaktionelle Liste. Sie erweitern die Suche, ersetzen aber keine juristische Prüfung und keine amtliche Bezeichnung.",
+        "Die Suchhistorie ist persönlich und bürogebunden; sie wird nicht zwischen Personen geteilt und ist auf 20 Anfragen begrenzt.",
+        "Ein Browser-Klicktest der Vorschlagsliste und ein Lasttest gegen einen großen Bestand wurden nicht ausgeführt; geprüft sind reine Regeln, Komponenten- und Datenbanktests."
       ]
     },
     {
@@ -1800,21 +1890,25 @@
     {
       "id": "knowledge.legal-usage",
       "subarea": "Gesetzeskatalog",
-      "name": "Aggregierte Nutzung des Rechtsbestands",
-      "description": "Superadmin-Auswertung der tatsächlichen Verwendung des zentralen Rechtsbestands über einen wählbaren Zeitraum. Ausgegeben werden nur Gesamtzahlen und je Akte die Zahl der Fragen, offenen und beantworteten Fragen, beteiligten Büros und der letzten Nutzung; die Liste lässt sich nach Nutzung, Offenheit oder Aktenname sortieren. Fragetexte, Notizinhalte, Autoren und einzelne Bürozuordnungen werden nicht ausgeliefert.",
+      "name": "Aggregierte Nutzung des Rechtsbestands inklusive Suche und Normaufrufen",
+      "description": "Superadmin-Auswertung der tatsächlichen Verwendung des zentralen Rechtsbestands über einen wählbaren Zeitraum. Ausgegeben werden nur Gesamtzahlen und je Akte die Zahl der Fragen, offenen und beantworteten Fragen, beteiligten Büros und der letzten Nutzung; ergänzend zählt die Auswertung Suchanfragen und erfolglose Suchen tagesgenau im gewählten Zeitraum sowie anonyme Normaufrufe. Häufige Suchbegriffe und erfolglose Suchen erscheinen nur, wenn sie in mindestens zwei Büros vorkamen; Normaufrufe erst ab drei Aufrufen im Zeitraum. Fragetexte, Notizinhalte, Konten, Autoren und einzelne Bürozuordnungen werden nicht ausgeliefert.",
       "category": "administrativ",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
       "coverage": "selftest",
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
-        "supabase/migrations/20261204000400_law_provision_notes.sql",
-        "src/features/knowledge/legal-admin/components/UsageTab.tsx",
+        "scripts/test-law-provision-notes.mjs",
+        "scripts/test-legal-quality.mjs",
+        "src/features/knowledge/laws/components/LawTextReader.tsx",
         "src/features/knowledge/legal-admin/api.ts",
+        "src/features/knowledge/legal-admin/components/UsageTab.tsx",
         "src/features/knowledge/legal-admin/hooks.ts",
         "src/features/knowledge/legal-admin/types.ts",
-        "scripts/test-law-provision-notes.mjs",
-        "src/features/selftest/scenarios/laws-catalog.ts"
+        "src/features/selftest/scenarios/laws-catalog.ts",
+        "supabase/migrations/20261204000400_law_provision_notes.sql",
+        "supabase/migrations/20261204002700_legal_quality_workflow.sql",
+        "supabase/migrations/20261204002800_legal_search_window_stats.sql"
       ],
       "components": [
         "src/features/knowledge/legal-admin/components/UsageTab.tsx"
@@ -1823,13 +1917,17 @@
         "src/features/knowledge/legal-admin/hooks.ts"
       ],
       "rpcs": [
-        "legal_corpus_admin_usage"
+        "legal_corpus_admin_usage",
+        "legal_norm_view_record"
       ],
       "tables": [
         "knowledge_law_links",
         "knowledge_questions",
         "law_provision_notes",
-        "legal_acts"
+        "legal_acts",
+        "legal_norm_daily_views",
+        "legal_search_daily_stats",
+        "legal_search_history"
       ],
       "roles": [
         "superadmin"
@@ -1841,8 +1939,186 @@
         "knowledge.legal-admin"
       ],
       "limitations": [
-        "Die Auswertung zählt Wissensverknüpfungen und Notizen; sie misst keine Leseaufrufe oder Verweildauer.",
-        "Ein Browser-Klicktest der neuen Registerkarte wurde nicht ausgeführt; RPC-Vertrag und Aggregation sind im PGlite-Test geprüft."
+        "Die Auswertung zählt Wissensverknüpfungen, Notizen, Suchanfragen und gezielt geöffnete Normen; Scroll-Lesen ohne Normbezug und Verweildauer werden nicht gemessen.",
+        "Suchbegriffe und erfolglose Suchen erscheinen erst ab zwei beteiligten Büros, Normaufrufe ab drei Aufrufen; kleinere Gruppen bleiben bewusst unsichtbar.",
+        "Suchzahlen vor dem Ausrollen stammen aus der einmaligen Altbestandsübernahme und sind auf den letzten Nutzungstag datiert; neue Aufrufe zählen tagesgenau.",
+        "Ein Browser-Klicktest der Registerkarte wurde nicht ausgeführt; RPC-Vertrag, Aggregation und Mindestgruppengrößen sind im PGlite-Test geprüft."
+      ]
+    },
+    {
+      "id": "knowledge.legal-quality",
+      "subarea": "Gesetzeskatalog",
+      "name": "Importprüfung, Konfliktworkflow und Qualitätsdashboard",
+      "description": "Vor der Übernahme zeigt der Import-Assistent einen Prüfbericht aus dem Entwurf: erkannte Normen, Paragraphen, Artikel und Gliederungsebenen, ausgeschlossene Begleittexte, Fassungsdaten (Rechtsstand, Gültigkeitszeitraum, Verkündung, Vollständigkeit) sowie Abweichungen zum vorhandenen Bestand. Fehlende Normen oder ungültige Intervalle blockieren die Übernahme; Nummernlücken, doppelte Bezeichnungen, fehlende Quellen und Dubletten werden ausgewiesen. Ein serverseitiger Prüflauf leitet doppelte, widersprüchliche und unvollständige Fassungen aus dem Bestand ab. Jeder Prüffall hat einen Status (offen, in Prüfung, geklärt, verworfen), eine zuständige Person, eine verpflichtende Begründung bei Klärung oder Verwerfung, Revisionsschutz und einen append-only Verlauf; ein erneuter Scan öffnet bereits entschiedene Fälle nicht wieder. Das Qualitätsdashboard bündelt fehlende Quellen, unvollständige Fassungen, ungeprüfte Importe, Aktualisierungsbedarf, offene Prüffälle und fehlgeschlagene Importe serverseitig. Alle Kennzahlen und Prüffälle sind nur für Plattform-Superadmins lesbar.",
+      "category": "administrativ",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "rollenabhaengig",
+      "coverage": "selftest",
+      "testResult": "nicht-ausgefuehrt",
+      "evidence": [
+        "supabase/migrations/20261204002700_legal_quality_workflow.sql",
+        "src/features/knowledge/legal-import/preview.ts",
+        "src/features/knowledge/legal-import/preview.test.ts",
+        "src/features/knowledge/legal-admin/components/QualityTab.tsx",
+        "src/features/knowledge/legal-admin/components/ConflictsTab.tsx",
+        "src/features/knowledge/legal-admin/components/ImportWizard.tsx",
+        "scripts/test-legal-quality.mjs",
+        "src/features/selftest/scenarios/legal-corpus.ts",
+        "docs/legal-import-quality.md"
+      ],
+      "components": [
+        "src/features/knowledge/legal-admin/components/QualityTab.tsx",
+        "src/features/knowledge/legal-admin/components/ConflictsTab.tsx",
+        "src/features/knowledge/legal-admin/components/ImportWizard.tsx"
+      ],
+      "hooks": [
+        "src/features/knowledge/legal-admin/hooks.ts"
+      ],
+      "services": [
+        "src/features/knowledge/legal-import/preview.ts"
+      ],
+      "rpcs": [
+        "legal_corpus_quality_dashboard",
+        "legal_import_conflicts_scan",
+        "legal_import_conflicts_list",
+        "legal_import_conflict_update",
+        "private.legal_import_conflict_track"
+      ],
+      "tables": [
+        "legal_import_conflicts",
+        "legal_import_conflict_events",
+        "legal_import_runs",
+        "legal_act_versions",
+        "legal_provisions",
+        "legal_provision_versions"
+      ],
+      "roles": [
+        "superadmin"
+      ],
+      "scenarios": [
+        "legal-corpus"
+      ],
+      "unitTests": [
+        "src/features/knowledge/legal-import/preview.test.ts",
+        "src/features/knowledge/legal-import/adapters/__tests__/structure.test.ts"
+      ],
+      "integrationTests": [
+        "scripts/test-legal-quality.mjs"
+      ],
+      "docs": [
+        "docs/legal-import-quality.md"
+      ],
+      "dependsOn": [
+        "knowledge.legal-import",
+        "knowledge.legal-admin"
+      ],
+      "limitations": [
+        "Der Prüflauf leitet Fälle nur aus dem gespeicherten Bestand ab; ein fachliches Urteil über die Richtigkeit einer Fassung ersetzt er nicht.",
+        "Doppelte Fassungen werden über Fassungsart und Gültigkeitsbeginn erkannt, Widersprüche über überlappende veröffentlichte Gültigkeit; rein inhaltliche Abweichungen ohne Datumsbezug bleiben der fachlichen Prüfung vorbehalten.",
+        "Der Browser-Klicktest von Qualitäts- und Konflikteseite wurde nicht ausgeführt; RPC-Vertrag, Statuswechsel, Revisionsschutz und Verlauf sind im PGlite-Test geprüft."
+      ]
+    },
+    {
+      "id": "knowledge.law-annotations",
+      "subarea": "Gesetzeskatalog",
+      "name": "Textmarker, private Notizen, Erwähnungen und Aufgabenbezüge am Gesetzestext",
+      "description": "Das Auswahlmenü im Gesetzesreader bietet neben Frage und Aufgabe jetzt Zitat kopieren (mit Gesetz, Norm, Fassung und Link), Markierung speichern, Notiz erstellen und Fundstelle teilen (mit Absatz-Anker). Persönliche Textmarker und private Norm-Notizen werden je Konto und Büro gespeichert und sind ausschließlich für die verfassende Person sichtbar; beide tragen die Fassung, in der sie entstanden sind, und optional einen Absatzbezug aus den strukturierten Absätzen. Anmerkungen aus früheren Fassungen werden ausdrücklich gekennzeichnet; eine Übernahme auf die geöffnete Fassung geschieht nur auf ausdrücklichen Klick und nur, wenn der markierte Wortlaut dort noch vorkommt (gefilterte Wortlautprüfung). Die gemeinsamen Büronotizen erhalten einen Absatzbezug, @Erwähnungen im Format @[Name](Konto-ID) und eine append-only Änderungshistorie mit Wortlaut, Person und Zeitpunkt. Erwähnungen werden serverseitig aus dem Notiztext abgeleitet, auf aktive Büromitglieder beschränkt und lösen über create_notification eine Benachrichtigung aus, die den Gesetzestext in der betroffenen Fassung öffnet. Aufgaben aus einer Textmarkierung werden mit Gesetz, Norm, Fassung und Absatz strukturiert verknüpft; bestehende normbezogene Aufgaben erscheinen direkt unter dem Normtext und bleiben allein im Aufgabenbereich pflegbar.",
+      "category": "fachlich",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "ui",
+      "coverage": "selftest",
+      "testResult": "nicht-ausgefuehrt",
+      "routes": [
+        "/wissen"
+      ],
+      "evidence": [
+        "supabase/migrations/20261204002600_law_notes_highlights.sql",
+        "src/features/knowledge/laws/annotations.ts",
+        "src/features/knowledge/laws/annotations.test.ts",
+        "src/features/knowledge/laws/selection.ts",
+        "src/features/knowledge/laws/hooks.ts",
+        "src/features/knowledge/laws/components/LawTextReader.tsx",
+        "src/features/knowledge/laws/components/LawPersonalAnnotations.tsx",
+        "src/features/knowledge/laws/components/LawPersonalAnnotations.module.css",
+        "src/features/knowledge/laws/components/LawSelectionNoteDialog.tsx",
+        "src/features/knowledge/laws/components/LawSelectionTaskDialog.tsx",
+        "src/features/knowledge/laws/components/LawProvisionKnowledge.tsx",
+        "src/utils/notificationDeepLinks.ts",
+        "src/features/selftest/scenarios/law-text-reader.ts",
+        "src/integrations/supabase/types.ts",
+        "docs/law-notes.md"
+      ],
+      "rpcs": [
+        "law_text_highlight_save",
+        "law_text_highlights_list",
+        "law_text_highlight_delete",
+        "law_text_highlight_carry",
+        "law_private_note_save",
+        "law_private_notes_list",
+        "law_private_note_delete",
+        "law_private_note_carry",
+        "law_provision_note_save",
+        "law_provision_notes_list",
+        "law_provision_note_history_list",
+        "law_task_link_create",
+        "law_provision_tasks_list",
+        "law_provision_text_present",
+        "private.law_provision_note_track",
+        "private.law_annotation_guard",
+        "private.law_provision_note_save_internal"
+      ],
+      "tables": [
+        "law_text_highlights",
+        "law_private_notes",
+        "law_provision_notes",
+        "law_provision_note_events",
+        "law_provision_note_mentions",
+        "law_task_links",
+        "legal_provisions",
+        "legal_provision_versions",
+        "tasks",
+        "notifications"
+      ],
+      "components": [
+        "src/features/knowledge/laws/components/LawTextReader.tsx",
+        "src/features/knowledge/laws/components/LawPersonalAnnotations.tsx",
+        "src/features/knowledge/laws/components/LawSelectionNoteDialog.tsx",
+        "src/features/knowledge/laws/components/LawSelectionTaskDialog.tsx",
+        "src/features/knowledge/laws/components/LawProvisionKnowledge.tsx"
+      ],
+      "hooks": [
+        "src/features/knowledge/laws/hooks.ts"
+      ],
+      "unitTests": [
+        "src/features/knowledge/laws/annotations.test.ts",
+        "src/features/knowledge/laws/components/LawTextReader.test.tsx",
+        "src/features/knowledge/laws/components/LawProvisionKnowledge.test.tsx"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter",
+        "praktikant"
+      ],
+      "scenarios": [
+        "law-text-reader"
+      ],
+      "docs": [
+        "docs/law-notes.md",
+        "docs/law-search.md"
+      ],
+      "dependsOn": [
+        "knowledge.law-text-reader",
+        "knowledge.law-provision-notes",
+        "tasks.create"
+      ],
+      "limitations": [
+        "Markierungen werden als eigenständige Liste unter dem Normtext geführt und nicht als farbige Inline-Hervorhebung in den Fließtext gerendert.",
+        "Die Übernahme auf eine andere Fassung prüft nur, ob der markierte Wortlaut dort noch vorkommt; eine inhaltliche Bewertung der Änderung findet nicht statt.",
+        "Erwähnungen werden als @[Name](Konto-ID) eingefügt und serverseitig ausgewertet; eine Vorschlagsliste beim Tippen von @ gibt es nicht.",
+        "Die Benachrichtigung wird nur an aktive Büromitglieder zugestellt; Push- und E-Mail-Zustellung folgen den bestehenden Benachrichtigungseinstellungen.",
+        "Aufgabenbezüge listen nur Aufgaben, die die normalen Aufgabenrichtlinien sichtbar machen; der Reader ist keine zweite Aufgabenpflege.",
+        "Ein Browser-Klicktest von Clipboard, Auswahlmenü und Verlaufsdarstellung wurde nicht ausgeführt; geprüft sind Regeln, Komponenten- und Datenbankpfade."
       ]
     }
   ]

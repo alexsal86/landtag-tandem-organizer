@@ -16,6 +16,9 @@ import type {
   AdminActUpdateInput,
   AdminUsage,
   AdminActsPage,
+  AdminConflictScan,
+  AdminConflictsPage,
+  AdminConflictStatus,
   AdminCorrectionInput,
   AdminImportDetail,
   AdminImportFilters,
@@ -23,6 +26,7 @@ import type {
   AdminIdentityResult,
   AdminOverview,
   AdminProvision,
+  AdminQualityDashboard,
   AdminSourceRow,
   AdminVersionDocument,
   AdminVersionEditInput,
@@ -54,6 +58,38 @@ export const getAdminOverview = (): Promise<AdminOverview> =>
 
 export const getAdminUsage = (days: number): Promise<AdminUsage> =>
   call<AdminUsage>("legal_corpus_admin_usage", { p_days: days });
+
+export const getAdminQuality = (days: number): Promise<AdminQualityDashboard> =>
+  call<AdminQualityDashboard>("legal_corpus_quality_dashboard", { p_days: days });
+
+export const scanAdminConflicts = (): Promise<AdminConflictScan> =>
+  call<AdminConflictScan>("legal_import_conflicts_scan");
+
+export const getAdminConflicts = (
+  status: AdminConflictStatus | null,
+  limit: number,
+  offset: number,
+): Promise<AdminConflictsPage> =>
+  call<AdminConflictsPage>("legal_import_conflicts_list", {
+    p_status: status,
+    p_limit: limit,
+    p_offset: offset,
+  });
+
+export const updateAdminConflict = (input: {
+  conflictId: string;
+  status: AdminConflictStatus;
+  note?: string | null;
+  assignee?: string | null;
+  expectedRevision: number;
+}): Promise<{ id: string; status: string; revision: number }> =>
+  call<{ id: string; status: string; revision: number }>("legal_import_conflict_update", {
+    p_conflict: input.conflictId,
+    p_status: input.status,
+    p_note: input.note ?? null,
+    p_assignee: input.assignee ?? null,
+    p_expected_revision: input.expectedRevision,
+  });
 
 export const getAdminActs = (query: string, limit: number, offset: number): Promise<AdminActsPage> =>
   call<AdminActsPage>("legal_corpus_admin_acts", {

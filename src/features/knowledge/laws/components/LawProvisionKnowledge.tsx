@@ -1,14 +1,22 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { BookOpen, FileText, Loader2, NotebookPen, Trash2 } from "lucide-react";
+import { BookOpen, FileText, History, Loader2, NotebookPen, Trash2 } from "lucide-react";
+import { useTenantProfiles } from "@/hooks/useTenantProfiles";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
   useKnowledgeQuestionOptions,
   useLawProvisionKnowledge,
+  useLawProvisionNoteHistory,
   useLawProvisionNoteMutations,
   useLawProvisionNotes,
 } from "../hooks";
+import {
+  appendLawNoteMention,
+  lawNoteHistoryEventLabel,
+  lawParagraphLabel,
+  plainLawNoteBody,
+} from "../annotations";
 import {
   groupLawProvisionKnowledge,
   lawProvisionKnowledgeRelationDescription,
@@ -117,17 +125,35 @@ function ProvisionNotes({
 }) {
   const notes = useLawProvisionNotes(lawId, provisionId);
   const questions = useKnowledgeQuestionOptions(canWrite);
+  const profiles = useTenantProfiles();
   const { save, remove } = useLawProvisionNoteMutations();
   const [draft, setDraft] = useState("");
   const [questionId, setQuestionId] = useState("");
+  const [mentionId, setMentionId] = useState("");
+  const [historyNote, setHistoryNote] = useState<string | null>(null);
   const [editing, setEditing] = useState<LawProvisionNote | null>(null);
   const [error, setError] = useState("");
 
   const reset = () => {
     setDraft("");
     setQuestionId("");
+    setMentionId("");
     setEditing(null);
     setError("");
+  };
+
+  const insertMention = () => {
+    const profile = (profiles.data ?? []).find(
+      (candidate) => candidate.user_id === mentionId,
+    );
+    if (!profile) return;
+    setDraft((current) =>
+      appendLawNoteMention(current, {
+        name: profile.display_name || "Person",
+        userId: profile.user_id,
+      }),
+    );
+    setMentionId("");
   };
 
   const startEdit = (note: LawProvisionNote) => {
@@ -153,6 +179,7 @@ function ProvisionNotes({
           noteId: editing?.id ?? null,
           versionId: editing ? editing.version_id : (versionId ?? null),
           questionId: questionId || null,
+          paragraphLabel: editing?.paragraph_label ?? null,
           body,
           expectedRevision: editing?.revision ?? null,
         },
@@ -236,11 +263,16 @@ function ProvisionNotes({
         <ul className={styles.provisionNoteList}>
           {notes.data?.items.map((note) => (
             <li key={note.id} className={styles.provisionNoteItem}>
-              <p className={styles.provisionNoteBody}>{note.body}</p>
+              <p className={styles.provisionNoteBody}>
+                {plainLawNoteBody(note.body)}
+              </p>
               <p className={styles.provisionNoteMeta}>
                 {note.author_name} · {noteDate(note.created_at)}
                 {note.updated_at !== note.created_at
                   ? ` · geändert ${noteDate(note.updated_at)}`
+                  : ""}
+                {note.paragraph_label
+                  ? ` · ${lawParagraphLabel(note.paragraph_label)}`
                   : ""}
                 {note.version_label
                   ? ` · Fassung ${note.version_label}`
@@ -269,6 +301,19 @@ function ProvisionNotes({
                       Bearbeiten
                     </Button>
                   ) : null}
+                  <Button
+                    className={workspaceStyles.button}
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-expanded={historyNote === note.id}
+                    onClick={() =>
+                      setHistoryNote(historyNote === note.id ? null : note.id)
+                    }
+                  >
+                    <History aria-hidden="true" className="mr-1 h-3.5 w-3.5" />
+                    Verlauf
+                  </Button>
                   {note.can_delete ? (
                     <Button
                       className={workspaceStyles.button}
@@ -284,6 +329,9 @@ function ProvisionNotes({
                   ) : null}
                 </div>
               ) : null}
+              <ProvisionNoteHistory
+                noteId={historyNote === note.id ? note.id : null}
+              />
             </li>
           ))}
         </ul>
@@ -302,6 +350,46 @@ function ProvisionNotes({
             placeholder="Interner Hinweis, Auslegung oder offene Prüfung – nur für Ihr Büro."
             onChange={(event) => setDraft(event.target.value)}
           />
+          {canWrite ? (
+            <div className={styles.provisionNoteFormRow}>
+              <label
+                className={styles.provisionNoteLabel}
+                htmlFor="law-provision-note-mention"
+              >
+                Person erwähnen
+              </label>
+              <div className="flex gap-2">
+                <select
+                  id="law-provision-note-mention"
+                  className={workspaceStyles.select}
+                  value={mentionId}
+                  onChange={(event) => setMentionId(event.target.value)}
+                  disabled={profiles.isLoading}
+                >
+                  <option value="">Person wählen …</option>
+                  {(profiles.data ?? []).map((profile) => (
+                    <option key={profile.user_id} value={profile.user_id}>
+                      {profile.display_name || profile.user_id}
+                    </option>
+                  ))}
+                </select>
+                <Button
+                  className={workspaceStyles.button}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={!mentionId}
+                  onClick={insertMention}
+                >
+                  Einfügen
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Erwähnte Personen erhalten eine Benachrichtigung, sofern sie
+                aktive Mitglieder dieses Büros sind.
+              </p>
+            </div>
+          ) : null}
           <div className={styles.provisionNoteFormRow}>
             <label
               className={styles.provisionNoteLabel}
@@ -492,5 +580,50 @@ export function LawProvisionKnowledge({
         )}
       </section>
     </>
+  );
+}
+
+/**
+ * Nachvollziehbare Änderungshistorie einer gemeinsamen Büronotiz. Die Einträge
+ * sind append-only und werden serverseitig vom Notiz-Trigger geschrieben;
+ * gelöschte Notizen bleiben mit ihrem letzten Wortlaut sichtbar.
+ */
+function ProvisionNoteHistory({ noteId }: { noteId: string | null }) {
+  const history = useLawProvisionNoteHistory(noteId, Boolean(noteId));
+  if (!noteId) return null;
+
+  return (
+    <div className={styles.provisionNoteHistory} aria-label="Änderungshistorie der Notiz">
+      <h4 className={styles.provisionNoteHistoryTitle}>Änderungshistorie</h4>
+      {history.isPending ? (
+        <p className={styles.provisionNoteMeta}>Verlauf wird geladen …</p>
+      ) : history.isError ? (
+        <p className={styles.provisionNoteError} role="alert">
+          Der Verlauf konnte nicht geladen werden.
+        </p>
+      ) : (history.data ?? []).length === 0 ? (
+        <p className={styles.provisionNoteMeta}>Noch keine Historieneinträge.</p>
+      ) : (
+        <ol className={styles.provisionNoteHistoryList}>
+          {(history.data ?? []).map((entry) => (
+            <li key={entry.id} className={styles.provisionNoteHistoryItem}>
+              <p className={styles.provisionNoteMeta}>
+                <strong>{lawNoteHistoryEventLabel(entry.event)}</strong>
+                {" · "}
+                {entry.actor_name}
+                {" · "}
+                {noteDate(entry.created_at)}
+                {entry.paragraph_label
+                  ? ` · ${lawParagraphLabel(entry.paragraph_label)}`
+                  : ""}
+              </p>
+              <p className={styles.provisionNoteBody}>
+                {plainLawNoteBody(entry.body)}
+              </p>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
   );
 }

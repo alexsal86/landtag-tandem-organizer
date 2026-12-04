@@ -14,9 +14,11 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ActDetail } from "./components/ActDetail";
 import { ActsTab } from "./components/ActsTab";
+import { ConflictsTab } from "./components/ConflictsTab";
 import { ImportHistoryTab } from "./components/ImportHistoryTab";
 import { ImportWizard } from "./components/ImportWizard";
 import { OverviewTab } from "./components/OverviewTab";
+import { QualityTab } from "./components/QualityTab";
 import { SourcesTab } from "./components/SourcesTab";
 import { UsageTab } from "./components/UsageTab";
 import { VersionPreview } from "./components/VersionPreview";
@@ -111,10 +113,12 @@ export function LegalCorpusAdmin({ isSuperAdmin }: Props) {
       </Alert>
 
       <Tabs value={tab} onValueChange={(value) => openTab(normalizeAdminTab(value))}>
-        <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-6">
+        <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-4 lg:grid-cols-8">
           <TabsTrigger value="overview">Übersicht</TabsTrigger>
           <TabsTrigger value="acts">Rechtsvorschriften</TabsTrigger>
           <TabsTrigger value="import">Import</TabsTrigger>
+          <TabsTrigger value="quality">Qualität</TabsTrigger>
+          <TabsTrigger value="conflicts">Konflikte</TabsTrigger>
           <TabsTrigger value="history">Importhistorie</TabsTrigger>
           <TabsTrigger value="usage">Nutzung</TabsTrigger>
           <TabsTrigger value="sources">Datenquellen</TabsTrigger>
@@ -144,6 +148,18 @@ export function LegalCorpusAdmin({ isSuperAdmin }: Props) {
 
         <TabsContent value="import" className="mt-4">
           <ImportWizard onOpenVersion={openVersion} />
+        </TabsContent>
+
+        <TabsContent value="quality" className="mt-4">
+          <QualityTab
+            onOpenAct={openAct}
+            onOpenVersion={openVersion}
+            onOpenConflicts={() => openTab("conflicts")}
+          />
+        </TabsContent>
+
+        <TabsContent value="conflicts" className="mt-4">
+          <ConflictsTab onOpenAct={openAct} onOpenVersion={openVersion} />
         </TabsContent>
 
         <TabsContent value="history" className="mt-4">

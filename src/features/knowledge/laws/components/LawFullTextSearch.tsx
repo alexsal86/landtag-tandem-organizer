@@ -15,6 +15,8 @@ export interface LawFullTextSearchView {
   query: string;
   debouncing: boolean;
   enabled: boolean;
+  /** RPC hat ohne exakte Treffer fehlertolerant gesucht. */
+  fuzzy?: boolean;
   isPending: boolean;
   isFetching: boolean;
   isError: boolean;
@@ -85,6 +87,11 @@ export function LawFullTextSearch({
       ) : search.items.length > 0 ? (
         <>
           {errorNotice}
+          {search.fuzzy && (
+            <p className={styles.state} role="status">
+              Keine exakten Treffer. Es werden ähnliche Schreibweisen angezeigt.
+            </p>
+          )}
           <p className={styles.count} role="status">
             {search.totalCount} Treffer
             {search.totalCount > search.items.length
