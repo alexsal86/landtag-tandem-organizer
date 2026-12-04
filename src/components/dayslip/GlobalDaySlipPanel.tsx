@@ -686,18 +686,6 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
                   </div>
                 </div>
               )}
-              {!ds.todayData.completedAt && <DaySlipWeekPlanning
-                key={`week-${ds.todayKey}`}
-                recurringItems={ds.recurringItems}
-                weekPlan={ds.weekPlan}
-                onChangePlan={ds.setWeekPlan}
-                missingPlanLines={missingPlanLines}
-                onAppendMissing={() => ds.appendLinesToToday(missingPlanLines)}
-                carryEntries={ds.carryEntries}
-                onCarryOver={ds.carryOver}
-                review={weekReview}
-              />}
-
               <DaySlipLexicalEditor
                 key={`editor-${ds.todayKey}`}
                 forceReloadToken={ds.editorReloadToken}
@@ -756,9 +744,19 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
                 {ds.resolvedItems.filter(item => item.error).map(item => <p key={item.lineId} role="alert" className="mt-1 text-destructive">{item.text}: {item.error}</p>)}
                 {!ds.todayData.completedAt && <button className="mt-1 underline" onClick={() => { dayClose.applyLineShortcuts(); ds.setResolveMode(true); }}>Zuordnung prüfen</button>}
               </div>}
+              {!ds.todayData.completedAt && <DaySlipWeekPlanning
+                key={`week-${ds.todayKey}`}
+                recurringItems={ds.recurringItems}
+                weekPlan={ds.weekPlan}
+                onChangePlan={ds.setWeekPlan}
+                missingPlanLines={missingPlanLines}
+                onAppendMissing={() => ds.appendLinesToToday(missingPlanLines)}
+                carryEntries={ds.carryEntries}
+                onCarryOver={ds.carryOver}
+                review={weekReview}
+              />}
+
               <DaySlipDayFooter
-                store={ds.store}
-                todayKey={ds.todayKey}
                 completedAt={ds.todayData.completedAt}
                 dayMood={ds.todayData.dayMood}
                 resolveMode={ds.resolveMode}

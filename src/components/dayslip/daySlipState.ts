@@ -381,24 +381,6 @@ async function derivedExportId(version: string, parts: string[]): Promise<string
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-export type MoodTrendPoint = {
-  dayKey: string;
-  weekday: string;
-  mood: 1 | 2 | 3 | 4 | 5 | null;
-};
-
-/** Last `days` calendar days ending today, oldest first; missing moods stay gaps, never zeros. */
-export function moodTrend(store: DaySlipStore, todayKey: string, days = 14): MoodTrendPoint[] {
-  const base = new Date(`${todayKey}T12:00:00`);
-  const weekday = new Intl.DateTimeFormat("de-DE", { weekday: "short" });
-  return Array.from({ length: days }, (_, index) => {
-    const date = new Date(base);
-    date.setDate(base.getDate() - (days - 1 - index));
-    const dayKey = toDayKey(date);
-    return { dayKey, weekday: weekday.format(date), mood: store[dayKey]?.dayMood ?? null };
-  });
-}
-
 /** Saving a working day is not the same as explicitly completing it. */
 export function completedArchiveDays(store: DaySlipStore, today: string): string[] {
   return Object.keys(store).filter((key) => key <= today && typeof store[key].completedAt === "string"

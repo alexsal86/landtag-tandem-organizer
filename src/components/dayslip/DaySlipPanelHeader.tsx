@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { AlertTriangle, ArrowLeft, ChevronLeft, ChevronRight, CircleHelp, Cloud, CloudOff, CloudUpload, Ellipsis, ClipboardPen, Search, X } from "lucide-react";
-import { Anchor as PopoverAnchor } from "@radix-ui/react-popover";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -54,7 +53,6 @@ export function DaySlipPanelHeader({
   const layout = useDaySlipLayout();
   const docked = !!(layout?.docked && layout.host);
 
-  const [commandsOpen, setCommandsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const dockLabel = docked ? "Schwebend anzeigen" : "Rechts andocken";
   const dockHint = layout && !layout.canDock ? `Andocken erst ab ${layout.minDockWidth} px Fensterbreite` : undefined;
@@ -111,33 +109,22 @@ export function DaySlipPanelHeader({
           <button type="button" className={iconButtonClass} onClick={onToggleSearch} aria-label="Suche anzeigen">
             <Search className="size-4" aria-hidden="true" />
           </button>
-          <Popover open={commandsOpen} onOpenChange={setCommandsOpen}>
-            <DropdownMenu modal={false}>
-              <PopoverAnchor asChild>
-                <DropdownMenuTrigger asChild>
-                  <button type="button" className={iconButtonClass} aria-label="Weitere Optionen">
-                    <Ellipsis className="size-[18px]" aria-hidden="true" />
-                  </button>
-                </DropdownMenuTrigger>
-              </PopoverAnchor>
-              <DropdownMenuContent
-                onCloseAutoFocus={event => {
-                  // The command popover owns focus after selecting its menu item.
-                  if (commandsOpen) event.preventDefault();
-                }}
-                align="end" alignOffset={-26} sideOffset={12} collisionPadding={8} className="z-[60] w-[180px] rounded-xl bg-background p-1 shadow-xl">
-                <DropdownMenuItem className={menuItemClass} onSelect={onToggleArchive}>Archiv</DropdownMenuItem>
-                <DropdownMenuItem className={menuItemClass} onSelect={onToggleSettings}>Einstellungen</DropdownMenuItem>
-                <DropdownMenuItem className={menuItemClass} onSelect={() => setCommandsOpen(true)}>Befehle</DropdownMenuItem>
-                {layout?.desktop && (
-                  <DropdownMenuItem className={menuItemClass} disabled={!layout.canDock} onSelect={() => layout.setDocked(!docked)}>
-                    <span>{dockLabel}{dockHint && <span className="block text-xs">{dockHint}</span>}</span>
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-            {commandHelpContent(() => setCommandsOpen(false))}
-          </Popover>
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <button type="button" className={iconButtonClass} aria-label="Weitere Optionen">
+                <Ellipsis className="size-[18px]" aria-hidden="true" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" alignOffset={-26} sideOffset={12} collisionPadding={8} className="z-[60] w-[180px] rounded-xl bg-background p-1 shadow-xl">
+              <DropdownMenuItem className={menuItemClass} onSelect={onToggleArchive}>Archiv</DropdownMenuItem>
+              <DropdownMenuItem className={menuItemClass} onSelect={onToggleSettings}>Einstellungen</DropdownMenuItem>
+              {layout?.desktop && (
+                <DropdownMenuItem className={menuItemClass} disabled={!layout.canDock} onSelect={() => layout.setDocked(!docked)}>
+                  <span>{dockLabel}{dockHint && <span className="block text-xs">{dockHint}</span>}</span>
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
           <button type="button" className={iconButtonClass} onClick={onClose} aria-label="Panel schließen">
             <X className="size-4" aria-hidden="true" />
           </button>

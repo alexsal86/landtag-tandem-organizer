@@ -20,7 +20,7 @@ import {
 type SettingsFormOptions = {
   store: DaySlipStore;
   setStore: Dispatch<SetStateAction<DaySlipStore>>;
-  flush: () => Promise<boolean>;
+  flush: (signal?: AbortSignal, options?: { force?: boolean }) => Promise<boolean>;
   insertStructuredLines: (lines: string[]) => void;
   recurringItems: RecurringTemplate[];
   setRecurringItems: (action: SetStateAction<RecurringTemplate[]>) => void;
@@ -175,7 +175,9 @@ export function useDaySlipSettingsForm({
     if (plan.settings.recurringItems !== recurringItems) setRecurringItems(plan.settings.recurringItems);
     if (plan.settings.dayTemplates !== dayTemplates) setDayTemplates(plan.settings.dayTemplates);
     // Erst nach bestätigter Speicherung verschwindet die kontoungebundene Kopie.
-    if (!await flush()) {
+    // Ein ausdrücklicher Import startet auch nach erschöpften automatischen Versuchen
+    // einen neuen Lauf, statt die alten Tage als „wartend“ liegen zu lassen.
+    if (!await flush(undefined, { force: true })) {
       notify.error("Die Übernahme konnte nicht gespeichert werden. Die kontoungebundene Altkopie bleibt erhalten; bitte erneut versuchen.");
       return;
     }

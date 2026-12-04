@@ -281,7 +281,10 @@ export function useDaySlipStore(userId: string, tenantId: string, options?: DayS
     setStore(next);
     setEditorReloadToken(token => token + 1);
     offerLocalUndo("Zeilen übernommen", "Rückgängig entfernt nur unveränderte, übernommene Zeilen; bearbeitete bleiben stehen.", before, next);
-  }, [offerLocalUndo, ready, setStore, storeRef, todayKey]);
+    // Alte Punkte werden sofort übertragen; ein früherer Fehlversuch wird dabei
+    // ausdrücklich erneut versucht, statt als „wartend“ liegen zu bleiben.
+    void flush(undefined, { force: true });
+  }, [flush, offerLocalUndo, ready, setStore, storeRef, todayKey]);
 
   const createResolvedItem = useCallback(async (item: ResolvedItem, key: string) => {
     if (!isExportTarget(item.target)) return;
