@@ -117,4 +117,27 @@ describe("Tageszettel-Liste", () => {
     fireEvent.click(add);
     expect(onAddLine).toHaveBeenCalledTimes(1);
   });
+
+  it("hängt das neue Anlegen in der gruppierten Ansicht an jede Gruppe", () => {
+    const entries = getDaySlipList([{ id: "line", text: "Bericht prüfen" }], {}, new Set(), new Set());
+    const onAddLine = vi.fn();
+    render(<DaySlipList
+      entries={entries}
+      html={toParagraphHtml({ id: "line", text: "Bericht prüfen" })}
+      filter="all"
+      grouped
+      readOnly={false}
+      onOpenLine={vi.fn()}
+      onToggleDone={vi.fn()}
+      onOpenSource={vi.fn()}
+      onAddLine={onAddLine}
+    />);
+
+    // Eine Gruppe mit einer Zeile trägt genau eine Anlegezeile, nicht zusätzlich eine am Ende.
+    const adds = screen.getAllByRole("button", { name: "Neue Zeile schreiben" });
+    expect(adds).toHaveLength(1);
+    expect(screen.getByText("Neuen Punkt eintragen")).toBeInTheDocument();
+    fireEvent.click(adds[0]);
+    expect(onAddLine).toHaveBeenCalledTimes(1);
+  });
 });

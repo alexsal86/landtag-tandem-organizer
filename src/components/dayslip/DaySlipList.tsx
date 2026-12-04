@@ -128,10 +128,24 @@ export function DaySlipList({ entries, html, filter, grouped, readOnly, carryAge
     </ul>
   );
 
+  // Dieselbe Zeile schließt die flache Liste ab und steht in der gruppierten
+  // Ansicht unter jeder Gruppe, damit neues Anlegen überall gleich aussieht.
+  const addLineRow = !readOnly && onAddLine ? (
+    <ul>
+      <li className="day-slip-item group/line relative mb-0.5 flex min-h-9 items-center gap-1 pl-1.5 pr-1">
+        <button type="button" aria-label="Neue Zeile schreiben" title="Neuen Punkt eintragen" className="absolute left-0 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:bg-muted" onClick={onAddLine}>
+          <Plus className="size-[18px]" aria-hidden="true" />
+        </button>
+        {/* Der Hinweis steht neben dem Plus und verschwindet mit dem Öffnen des Editors. */}
+        <button type="button" className="min-w-0 flex-1 pl-[26px] text-left text-sm italic text-muted-foreground/70" onClick={onAddLine}>Neuen Punkt eintragen</button>
+      </li>
+    </ul>
+  ) : null;
+
   return (
     <DaySlipPages>
       <div className="editor-input day-slip-list-content flex-1">
-        {visible.length === 0 ? <p className="py-2 text-sm text-muted-foreground">Keine passenden Zeilen.</p> : grouped ? DAY_SLIP_GROUPS.map(([key, label]) => {
+        {grouped ? DAY_SLIP_GROUPS.map(([key, label]) => {
           const items = visible.filter(entry => entry.group === key);
           if (!items.length) return null;
           return (
@@ -141,19 +155,20 @@ export function DaySlipList({ entries, html, filter, grouped, readOnly, carryAge
                 {label} <span className="font-normal text-muted-foreground">{items.filter(entry => entry.open).length} offen</span>
               </summary>
               {renderEntries(items)}
+              {addLineRow}
             </details>
           );
-        }) : renderEntries(visible)}
-        {!readOnly && onAddLine && (
-          <ul>
-            <li className="day-slip-item group/line relative mb-0.5 flex min-h-9 items-center gap-1 pl-1.5 pr-1">
-              <button type="button" aria-label="Neue Zeile schreiben" title="Neuen Punkt eintragen" className="absolute left-0 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:bg-muted" onClick={onAddLine}>
-                <Plus className="size-[18px]" aria-hidden="true" />
-              </button>
-              {/* Der Hinweis steht neben dem Plus und verschwindet mit dem Öffnen des Editors. */}
-              <button type="button" className="min-w-0 flex-1 pl-[26px] text-left text-sm italic text-muted-foreground/70" onClick={onAddLine}>Neuen Punkt eintragen</button>
-            </li>
-          </ul>
+        }) : (
+          <>
+            {visible.length === 0 ? <p className="py-2 text-sm text-muted-foreground">Keine passenden Zeilen.</p> : renderEntries(visible)}
+            {addLineRow}
+          </>
+        )}
+        {grouped && visible.length === 0 && (
+          <>
+            <p className="py-2 text-sm text-muted-foreground">Keine passenden Zeilen.</p>
+            {addLineRow}
+          </>
         )}
       </div>
     </DaySlipPages>
