@@ -25,7 +25,9 @@
 
 /* Tageszettel: Text beginnt links; die Einrückung beim Bearbeiten ist nur der Titel. */
 .editor-input.day-slip-editor-content {
-  @apply py-4 pl-1.5 pr-4;
+  /* Unten Platz zum Scrollen, damit die Anlegezeile unter der letzten Zeile
+     sichtbar werden kann, statt am Seitenende abgeschnitten zu werden. */
+  @apply py-4 pb-10 pl-1.5 pr-4;
 }
 
 /* Placeholder styling */

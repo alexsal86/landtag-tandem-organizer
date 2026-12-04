@@ -338,6 +338,8 @@ type EditorToggleButton = {
   left: number;
 };
 
+const APPEND_ROW_HEIGHT = 28;
+
 export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: DaySlipEditorProps) {
   const { initialHtml, initialNodes, dayKey, forceReloadToken, resolveMode, editorConfig, onEditorChange, onEditorReady, onEditorClick, onEditorContextMenu, onDrop, onFocus, onToggleLine, onLineCommit, doneLineIds, hidden, readOnly } = props;
   const [isFocused, setIsFocused] = useState(false);
@@ -378,11 +380,33 @@ export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: Da
       // letzte Zeile trägt Plus und Hinweis selbst.
       if (last && lastText) {
         const rect = last.getBoundingClientRect();
-        const top = rect.bottom - area.top + 20;
-        const left = rect.left - area.left;
-        const lineId = last.dataset.lineId ?? "";
-        setNewLineRow(current => current && current.lineId === lineId
-          && Math.abs(current.top - top) < 1 && Math.abs(current.left - left) < 1 ? current : { top, left, lineId });
+        const computed = window.getComputedStyle(last);
+        const parsedLineHeight = Number.parseFloat(computed.lineHeight);
+        // Ohne brauchbare Zeilenhöhe bleibt die gemessene Zeilenbox der Anker.
+        const lineBox = Number.isFinite(parsedLineHeight) && parsedLineHeight > 0
+          ? parsedLineHeight
+          : Math.min(rect.height || APPEND_ROW_HEIGHT, APPEND_ROW_HEIGHT);
+        // Der sichtbare Abstand über der Anlegezeile folgt dem Absatzabstand der
+        // Zeilen und wächst mit der Zeilenhöhe, statt bei 20 px stehen zu bleiben.
+        const spacing = Math.max(
+          Number.parseFloat(computed.marginBottom) || 0,
+          Number.parseFloat(computed.marginTop) || 0,
+          lineBox * 0.4,
+        );
+        const top = rect.bottom - area.top + spacing + APPEND_ROW_HEIGHT / 2;
+        const hint = container.querySelector<HTMLElement>("[data-day-slip-more-lines]");
+        // Hinweis „weitere Zeilen“ und Seitenende bilden die Unterkante: lieber
+        // ausblenden als hineinragen oder halb abgeschnitten stehen bleiben.
+        const limit = hint ? hint.getBoundingClientRect().top - area.top - 4 : area.height - 4;
+        const fits = area.height <= 0 || top + APPEND_ROW_HEIGHT / 2 <= limit;
+        if (!fits) {
+          setNewLineRow(null);
+        } else {
+          const left = rect.left - area.left;
+          const lineId = last.dataset.lineId ?? "";
+          setNewLineRow(current => current && current.lineId === lineId
+            && Math.abs(current.top - top) < 1 && Math.abs(current.left - left) < 1 ? current : { top, left, lineId });
+        }
       } else {
         setNewLineRow(null);
       }

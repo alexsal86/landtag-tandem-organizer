@@ -52,7 +52,7 @@ export function DaySlipPages({ children }: { children: ReactNode }) {
         <div ref={contentRef} className="relative flex min-h-full flex-col">{children}</div>
       </div>
       {remaining > 0 && (
-        <button type="button" onClick={turn} className="absolute bottom-2 left-1/2 z-10 inline-flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full border border-border bg-background px-3 py-1 text-xs text-muted-foreground shadow-md hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <button type="button" data-day-slip-more-lines="true" onClick={turn} className="absolute bottom-2 left-1/2 z-10 inline-flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full border border-border bg-background px-3 py-1 text-xs text-muted-foreground shadow-md hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <ArrowDown className="size-3" aria-hidden="true" />
           {remaining} {remaining === 1 ? "weitere Zeile" : "weitere Zeilen"}
         </button>
