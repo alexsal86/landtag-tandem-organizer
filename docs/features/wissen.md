@@ -1875,7 +1875,7 @@ Persönliche Beobachtungsliste für den zentralen Rechtsbestand. Beobachtet werd
 **Nachweise im Quellcode**
 
 - supabase/migrations/20261204003000_legal_watchlist.sql
-- supabase/migrations/20261204003100_law_catalog_watched.sql
+- supabase/migrations/20261204006000_law_catalog_watched.sql
 - supabase/functions/_shared/tenant-seed.ts
 - src/features/knowledge/laws/watch.ts
 - src/features/knowledge/laws/hooks.ts

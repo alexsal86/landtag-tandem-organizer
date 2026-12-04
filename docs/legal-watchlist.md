@@ -43,7 +43,7 @@ zugeordnet sind. Eine spätere Zuordnung löst keine Meldung aus.
 ## Im Gesetzeskatalog
 
 Die Katalogliste (`law_catalog_list`, Migration
-`20261204003100_law_catalog_watched.sql`) liefert je Akte ein persönliches
+`20261204006000_law_catalog_watched.sql`) liefert je Akte ein persönliches
 `watched`-Flag. Der Gesetzeskatalog zeigt beobachtete Akten mit der Markierung
 „Beobachtet“ und bietet neben „Angepinnt“ den Filter „Beobachtet“ an. Beide
 beziehen sich auf `auth.uid()` im gewählten Büro; fremde Beobachtungen sind
