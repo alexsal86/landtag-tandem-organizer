@@ -21,6 +21,8 @@ export const lawsCatalogScenario: TestScenario = {
     "law_fraktion_notes",
     "law_provision_notes",
     "knowledge_law_links",
+    "knowledge_questions",
+    "knowledge_question_events",
   ],
   features: ["knowledge", "legislation", "permissions"],
   checks: [
@@ -32,6 +34,7 @@ export const lawsCatalogScenario: TestScenario = {
     "Die frühere lokale Gesetzestabelle laws und die Anlage-/Änderungs-RPCs laws_create, laws_update, laws_archive und laws_restore existieren nicht mehr",
     "Die Detailroute bleibt direkt verlinkbar; der Geltungsbereich wird einheitlich beschriftet",
     "Der zentrale Katalog-Selbsttest und der Selbsttest der einheitlichen Gesetzesbasis laufen in einer Untertransaktion und rollen alle Prüfdaten zurück",
+    "Die Wissensliste zum Gesetz sortiert nach der neuesten Frage bzw. Antwort; ein späteres updated_at verschiebt keinen Eintrag",
     "Norm-Notizen validieren Norm und Fassung serverseitig, sind nicht direkt beschreibbar und bleiben auf das eigene Büro beschränkt",
     "Der Fraktions-Fachvermerk validiert die dauerhafte Norm, ist nicht direkt beschreibbar und wird nur über die Fraktionsaktion für parlamentarische Berater gepflegt",
     "Die aggregierte Corpus-Nutzung liefert nur Zählwerte und Akten, keine Fragetexte, Notizinhalte oder Bürozuordnungen",
@@ -239,6 +242,51 @@ export const lawsCatalogScenario: TestScenario = {
             result?.ok === true
               ? "Nur der zentrale Rechtsbestand liefert Gesetzestexte, Wissen bleibt im Büro und der lokale Schreibpfad fehlt; alle Prüfdaten wurden zurückgerollt."
               : (result?.message ?? "Der Selbsttest der Gesetzesbasis liefert kein Ergebnis."),
+          details: {
+            checks: result?.checks,
+            unverified: result?.unverified,
+          },
+        };
+      },
+    },
+    {
+      id: "knowledge-ordering-selftest",
+      label: "Reihenfolge der Wissensliste prüfen",
+      kind: "db",
+      run: async ctx => {
+        const call = (supabase.rpc as unknown as (
+          fn: string,
+          args?: Record<string, unknown>,
+        ) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>).bind(supabase);
+        const response = await call("law_knowledge_ordering_selftest", {
+          p_tenant: ctx.tenantId,
+        });
+        if (response.error) {
+          return {
+            ok: false,
+            message:
+              response.error.message ??
+              response.error.code ??
+              "Der Sortier-Selbsttest der Wissensliste ist nicht ausführbar.",
+          };
+        }
+        const result =
+          response.data && typeof response.data === "object" && !Array.isArray(response.data)
+            ? (response.data as {
+                ok?: boolean;
+                skipped?: string;
+                message?: string;
+                checks?: Record<string, boolean>;
+                unverified?: string[];
+              })
+            : null;
+        return {
+          ok: result?.ok === true,
+          skipped: result?.skipped,
+          message:
+            result?.ok === true
+              ? "Die Wissensliste führt die neueste Frage bzw. Antwort zuerst; ein späteres updated_at verschiebt keinen Eintrag. Alle Prüfdaten wurden zurückgerollt."
+              : (result?.message ?? "Der Sortier-Selbsttest liefert kein Ergebnis."),
           details: {
             checks: result?.checks,
             unverified: result?.unverified,

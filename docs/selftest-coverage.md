@@ -36,7 +36,7 @@ Von 395 Tabellen haben 139 ein registriertes Szenario; 0 sind noch nicht eingeor
 | `knowledge-lifecycle` | Wissen: Fragen, Antworten und manuelle Prüfung | knowledge_questions, knowledge_question_events, knowledge_qa_notification_deliveries |
 | `law-proceedings` | Vorgangszuordnungen zu Gesetzen | law_proceedings, law_proceeding_events, legal_acts, parlis_proceedings, knowledge_questions, knowledge_law_links, knowledge_question_events |
 | `law-text-reader` | Digitaler Gesetzestext | legal_acts, legal_act_versions, legal_provisions, legal_provision_versions |
-| `laws-catalog` | Gesetzeskatalog: zentraler Rechtsbestand | legal_acts, legal_act_versions, law_catalog_pins, law_fraktion_notes, law_provision_notes, knowledge_law_links |
+| `laws-catalog` | Gesetzeskatalog: zentraler Rechtsbestand | legal_acts, legal_act_versions, law_catalog_pins, law_fraktion_notes, law_provision_notes, knowledge_law_links, knowledge_questions, knowledge_question_events |
 | `laws-links` | Gesetzeszuordnungen | knowledge_law_links, knowledge_questions, knowledge_question_events, knowledge_question_topics, legal_acts, legal_act_versions, legal_provisions, legal_provision_versions, topics |
 | `legal-corpus` | Zentraler Rechtsbestand | legal_acts, legal_act_versions, legal_provisions, legal_provision_versions, legal_import_runs, legal_import_findings, legal_sources, legal_source_documents |
 | `legislative-memory` | Gesetzesgedächtnis: vollständiger Lebenszyklus | legal_acts, legal_act_versions, legal_provisions, legal_provision_versions, knowledge_law_links, knowledge_questions, knowledge_question_events |
@@ -259,13 +259,13 @@ Von 395 Tabellen haben 139 ein registriertes Szenario; 0 sind noch nicht eingeor
 | `knowledge_qa_notification_deliveries` | Szenario vorhanden | knowledge-lifecycle |
 | `knowledge_question_attachments` | Ausstehend bis 2027-06-30 | — |
 | `knowledge_question_comments` | Ausstehend bis 2027-06-30 | — |
-| `knowledge_question_events` | Szenario vorhanden | knowledge-lifecycle, law-proceedings, laws-links, legislative-memory |
+| `knowledge_question_events` | Szenario vorhanden | knowledge-lifecycle, law-proceedings, laws-catalog, laws-links, legislative-memory |
 | `knowledge_question_followers` | Ausstehend bis 2027-06-30 | — |
 | `knowledge_question_outdated_reports` | Ausstehend bis 2027-06-30 | — |
 | `knowledge_question_sources` | Ausstehend bis 2027-06-30 | — |
 | `knowledge_question_tags` | Ausstehend bis 2027-06-30 | — |
 | `knowledge_question_topics` | Szenario vorhanden | laws-links, topic-linking |
-| `knowledge_questions` | Szenario vorhanden | knowledge-lifecycle, law-proceedings, laws-links, legislative-memory |
+| `knowledge_questions` | Szenario vorhanden | knowledge-lifecycle, law-proceedings, laws-catalog, laws-links, legislative-memory |
 | `knowledge_tags` | Ausstehend bis 2027-06-30 | — |
 | `law_catalog_pins` | Szenario vorhanden | laws-catalog |
 | `law_fraktion_notes` | Szenario vorhanden | laws-catalog |

@@ -199,6 +199,15 @@ try {
   const knowledgeOnly = await chronology(officeA, act, 'knowledge');
   assert.equal(Number(knowledgeOnly.total_count), 1);
   assert.equal(knowledgeOnly.items[0].legal_as_of, '2026-02-01');
+  const ordering = (await read(
+    'SELECT public.law_knowledge_ordering_selftest($1) AS result',
+    [officeA],
+  ))[0].result;
+  assert.equal(ordering.ok, true, 'Der Sortier-Selbsttest ist erfolgreich');
+  assert.equal(ordering.checks.newestAnswerFirst, true);
+  assert.equal(ordering.checks.newestQuestionOrAnswerFirst, true);
+  assert.equal(ordering.checks.updatedAtIgnored, true);
+
   const byProvision = await chronology(officeA, act, 'all', null, null, 'Art. 1');
   assert.ok(Number(byProvision.total_count) >= 1);
   assert.ok(byProvision.items.every(item =>

@@ -95,22 +95,15 @@ export function LawSelectionTaskDialog({
         .single();
       if (error) throw error;
       if (assignee && assignee !== user.id) {
-        try {
-          await notifyTaskShared({
-            recipientUserId: assignee,
-            senderName:
-              profiles.find((profile) => profile.user_id === user.id)
-                ?.display_name ?? null,
-            itemTitle: createdTask.title,
-            itemId: createdTask.id,
-            tenantId: currentTenant.id,
-          });
-        } catch (notificationError) {
-          debugConsole.error(
-            "Error notifying law selection task assignee:",
-            notificationError,
-          );
-        }
+        await notifyTaskShared({
+          recipientUserId: assignee,
+          senderName:
+            profiles.find((profile) => profile.user_id === user.id)
+              ?.display_name ?? null,
+          itemTitle: createdTask.title,
+          itemId: createdTask.id,
+          tenantId: currentTenant.id,
+        });
       }
       notify.success("Aufgabe erstellt");
       onCreated?.();

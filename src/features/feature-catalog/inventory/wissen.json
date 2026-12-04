@@ -1113,7 +1113,7 @@
       "id": "knowledge.laws-catalog",
       "subarea": "Gesetzeskatalog",
       "name": "Zentraler Gesetzeskatalog und Rechtsgrundlagen",
-      "description": "Einheitlicher, ausschließlich vom Super-Admin bereitgestellter Rechtsbestand. Es gibt keine mandantenbezogenen Gesetzesakten mehr: Ein Büro kann keinen eigenen Gesetzestext anlegen oder ändern und muss deshalb auch nichts kopieren, sondern greift auf die veröffentlichten zentralen Rechtsakte zu. Der Reiter „Gesetze“ zeigt den zentralen Katalog mit Suche nach Titel, Kurzbezeichnung und amtlicher Abkürzung, mandantenbezogenen Wissens- und Offen-Zählern sowie einer persönlichen Anpinn-Markierung. Ein Pfeil klappt je Gesetz die zugeordneten Fragen und Antworten auf; sortiert wird nach der neuesten Frage bzw. der neuesten Antwort, nicht nach reinen Metadatenänderungen (Migration 20261204000800). Jeder Treffer öffnet eine direkt verlinkbare Detailansicht mit Kopfdaten, amtlichem Link, Fachwissen, Gesetzestext und Chronik; Abgeordnete können dort Wissensfragen stellen und bestehendes Wissen zuordnen. Fragen und Antworten bleiben ausschließlich im Büro in knowledge_questions und werden nicht mit anderen Mandanten geteilt. Die Bereitstellung erfolgt weiterhin über den Super-Admin im Rechtsdatenbestand.",
+      "description": "Einheitlicher, ausschließlich vom Super-Admin bereitgestellter Rechtsbestand. Es gibt keine mandantenbezogenen Gesetzesakten mehr: Ein Büro kann keinen eigenen Gesetzestext anlegen oder ändern und muss deshalb auch nichts kopieren, sondern greift auf die veröffentlichten zentralen Rechtsakte zu. Der Reiter „Gesetze“ zeigt den zentralen Katalog mit Suche nach Titel, Kurzbezeichnung und amtlicher Abkürzung, mandantenbezogenen Wissens- und Offen-Zählern sowie einer persönlichen Anpinn-Markierung. Ein Pfeil klappt je Gesetz die zugeordneten Fragen und Antworten auf; sortiert wird nach der neuesten Frage bzw. der neuesten Antwort, nicht nach reinen Metadatenänderungen. Jeder Treffer öffnet eine direkt verlinkbare Detailansicht mit Kopfdaten, amtlichem Link, Fachwissen, Gesetzestext und Chronik; Abgeordnete können dort Wissensfragen stellen und bestehendes Wissen zuordnen. Fragen und Antworten bleiben ausschließlich im Büro in knowledge_questions und werden nicht mit anderen Mandanten geteilt. Die Bereitstellung erfolgt weiterhin über den Super-Admin im Rechtsdatenbestand.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -1145,7 +1145,8 @@
         "scripts/test-laws-catalog.mjs",
         "src/integrations/supabase/types.ts",
         "src/features/knowledge/laws/components/LawKnowledgeOverview.tsx",
-        "supabase/migrations/20261204000800_law_knowledge_newest_question_answer.sql"
+        "supabase/migrations/20261204000800_law_knowledge_newest_question_answer.sql",
+        "supabase/migrations/20261204000900_law_knowledge_ordering_selftest.sql"
       ],
       "rpcs": [
         "law_catalog_list",
@@ -1157,7 +1158,8 @@
         "knowledge_law_link_assign_many",
         "knowledge_law_detail_actions_selftest",
         "legislative_memory_selftest",
-        "private.legal_selftest_create_act"
+        "private.legal_selftest_create_act",
+        "law_knowledge_ordering_selftest"
       ],
       "tables": [
         "legal_acts",

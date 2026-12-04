@@ -1682,7 +1682,9 @@
         "law_catalog_pins",
         "law_fraktion_notes",
         "law_provision_notes",
-        "knowledge_law_links"
+        "knowledge_law_links",
+        "knowledge_questions",
+        "knowledge_question_events"
       ],
       "features": [
         "knowledge",
@@ -4588,6 +4590,7 @@
       "scenarios": [
         "knowledge-lifecycle",
         "law-proceedings",
+        "laws-catalog",
         "laws-links",
         "legislative-memory"
       ],
@@ -4644,6 +4647,7 @@
       "scenarios": [
         "knowledge-lifecycle",
         "law-proceedings",
+        "laws-catalog",
         "laws-links",
         "legislative-memory"
       ],

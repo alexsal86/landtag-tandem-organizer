@@ -496,3 +496,4 @@ export const rejectsWith = async (promise, code, label) => {
   await db.exec(await readFile(new URL('../supabase/migrations/20261204000400_law_provision_notes.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261204000700_law_chronology_without_link_created_events.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261204000800_law_knowledge_newest_question_answer.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261204000900_law_knowledge_ordering_selftest.sql', import.meta.url), 'utf8'));
