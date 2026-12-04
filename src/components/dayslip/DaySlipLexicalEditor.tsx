@@ -392,7 +392,7 @@ export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: Da
   const [toggleButton, setToggleButton] = useState<EditorToggleButton | null>(null);
   // Die letzte leere Zeile ist der Platz für einen neuen Punkt und zeigt ihr
   // Plus samt Hinweis auch ohne Hover, damit die Aktion sichtbar bleibt.
-  const [emptyLine, setEmptyLine] = useState<{ lineId: string; onlyLine: boolean } | null>(null);
+  const [emptyLine, setEmptyLine] = useState<{ lineId: string; onlyLine: boolean; top: number; left: number } | null>(null);
   // Steht unten bereits Text, erscheint die Anlegezeile direkt darunter – aber
   // erst, wenn die letzte Zeile nicht mehr bearbeitet wird.
   const [newLineRow, setNewLineRow] = useState<{ top: number; left: number; lineId: string } | null>(null);
@@ -467,8 +467,17 @@ export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: Da
         setNewLineRow(null);
       }
 
-      const nextEmpty = last && !lastText ? { lineId: last.dataset.lineId ?? "", onlyLine: items.length === 1 } : null;
-      setEmptyLine(current => current?.lineId === nextEmpty?.lineId && current?.onlyLine === nextEmpty?.onlyLine ? current : nextEmpty);
+      const emptyRect = last && !lastText ? last.getBoundingClientRect() : null;
+      const nextEmpty = last && !lastText && emptyRect ? {
+        lineId: last.dataset.lineId ?? "",
+        onlyLine: items.length === 1,
+        top: emptyRect.top - area.top + emptyRect.height / 2,
+        left: emptyRect.left - area.left,
+      } : null;
+      setEmptyLine(current => current && nextEmpty && current.lineId === nextEmpty.lineId
+        && current.onlyLine === nextEmpty.onlyLine
+        && Math.abs(current.top - nextEmpty.top) < 1 && Math.abs(current.left - nextEmpty.left) < 1
+        ? current : nextEmpty);
 
       if (!toggleTarget) {
         setToggleButton(null);
@@ -561,6 +570,17 @@ export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: Da
       window.removeEventListener("resize", schedule);
     };
   }, [chipStatuses, hidden, onOpenSource, workflowColors]);
+
+  // Solange der Zeiger in der Zeile oder auf ihrem X steht, bleibt der Titel
+  // eingerückt. Erst wenn die Zeile verlassen wird, rückt er wieder nach links.
+  useEffect(() => {
+    const container = editorAreaRef.current;
+    if (!container) return;
+    container.querySelectorAll<HTMLElement>("[data-line-id]").forEach(item => {
+      if (hoverLineId && item.dataset.lineId === hoverLineId) item.dataset.hover = "true";
+      else delete item.dataset.hover;
+    });
+  }, [hoverLineId]);
 
   /** Legt eine neue Zeile unter der letzten an und setzt den Cursor dorthin. */
   const appendLine = useCallback(() => {
@@ -658,14 +678,15 @@ export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: Da
               : <X className="size-[18px]" aria-hidden="true" />}
         </button>
       )}
-      {editable && toggleButton?.empty && !emptyLine?.onlyLine && (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute z-10 -translate-y-1/2 select-none whitespace-nowrap text-sm italic text-muted-foreground/70"
-          style={{ top: toggleButton.top, left: toggleButton.left + 26 }}
+      {editable && emptyLine && !emptyLine.onlyLine && (
+        <button
+          type="button"
+          className="absolute z-10 -translate-y-1/2 whitespace-nowrap rounded px-1 text-left text-sm italic text-muted-foreground/70 hover:bg-muted/60 hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          style={{ top: emptyLine.top, left: emptyLine.left + 26 }}
+          onClick={(event) => { event.preventDefault(); event.stopPropagation(); appendLine(); }}
         >
           Neuen Punkt eintragen
-        </span>
+        </button>
       )}
       {onOpenSource && sourceChips.map(chip => {
         const label = WORKFLOW_TYPE_LABELS[chip.source.type];
