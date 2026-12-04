@@ -8,7 +8,8 @@ import { fetchTodayAppointmentTypes, getDateRange } from "@/components/calendar/
 import type { CalendarEvent } from "@/components/calendar/types";
 import { $getRoot } from "lexical";
 import { $createDaySlipLineNode, readSourceFromDataset } from "@/components/lexical/DaySlipLineNode";
-import { DAY_SLIP_APPEND_EVENT, withDaySlipSourceIcon, type DaySlipAppendDetail } from "@/lib/daySlipBridge";
+import { DAY_SLIP_APPEND_EVENT, type DaySlipAppendDetail } from "@/lib/daySlipBridge";
+import { useWorkflowColors } from "@/features/workflow-colors/useWorkflowColors";
 import { useAuth } from "@/hooks/useAuth";
 import { useTenant } from "@/hooks/useTenant";
 import { useTenantUsers } from "@/hooks/useTenantUsers";
@@ -63,6 +64,7 @@ export function GlobalDaySlipPanel() {
 }
 
 function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }) {
+  const workflowColors = useWorkflowColors();
   const navigate = useNavigate();
   const { users: tenantUsers } = useTenantUsers();
   const queryClient = useQueryClient();
@@ -404,7 +406,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
       const text = detail?.text?.trim();
       if (!text) return;
       if (ds.todayData.completedAt || !ds.ready || ds.isProcessing) { notify.info("Bitte den Tageszettel zuerst öffnen und den Tag gegebenenfalls wieder öffnen."); return; }
-      const added = ds.appendLinesToToday([withDaySlipSourceIcon(text, detail.source)], detail.source);
+      const added = ds.appendLinesToToday([text], detail.source);
       if (detail.showSheet) showTodaySheet();
       if (added) notify.success("Auf den Tageszettel gesetzt");
       else notify.info("Steht bereits auf dem Tageszettel");
@@ -440,6 +442,13 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
           if (value) node.dataset.carryAge = value;
           else delete node.dataset.carryAge;
         }
+        // Die Chip-Farbe kommt aus der Superadmin-Wahl; ohne Verknüpfung gibt es keinen Chip.
+        const source = viewDay.sources?.[id] ?? readSourceFromDataset(node.dataset);
+        const color = source ? workflowColors[source.type] : undefined;
+        if (node.dataset.sourceColor !== color) {
+          if (color) node.dataset.sourceColor = color;
+          else delete node.dataset.sourceColor;
+        }
       });
     };
     const schedule = () => {
@@ -449,9 +458,9 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
     apply();
     const observer = new MutationObserver(schedule);
     // Auch das Entfernen der Marke beim Neu-Rendern setzt sie wieder.
-    observer.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["data-carry-age"] });
+    observer.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["data-carry-age", "data-source-color"] });
     return () => { observer.disconnect(); if (frame) cancelAnimationFrame(frame); };
-  }, [ds.editorRef, viewDay.lineTimestamps, viewCarryAges, ds.editorReadyVersion]);
+  }, [ds.editorRef, viewDay.lineTimestamps, viewDay.sources, viewCarryAges, workflowColors, ds.editorReadyVersion]);
 
   const handleEditorClick = useCallback((e: MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
@@ -461,7 +470,8 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
     if (lineId) recentLineRef.current = { dayKey: dayView.key, lineId };
     const rect = item.getBoundingClientRect();
     const source = viewDay.sources?.[item.dataset.lineId ?? ""] ?? readSourceFromDataset(item.dataset);
-    if (source && rect.right - e.clientX <= 28) {
+    // Der Typ-Chip rechts ist rund 7 rem breit und öffnet die Quellvorschau.
+    if (source && rect.right - e.clientX <= 124) {
       e.preventDefault();
       setSourcePreview({ source, text: item.textContent?.trim() ?? "", anchor: item });
       return;
@@ -731,6 +741,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
                 grouped={grouped}
                 readOnly={!canDropToDaySlip}
                 carryAges={todayCarryAges}
+                workflowColors={workflowColors}
                 onOpenLine={id => { rememberLine(ds.todayKey, id); openFlatEditor(); jumpToLine(ds.todayKey, id, canDropToDaySlip); }}
                 onToggleDone={ds.toggleStrike}
                 onOpenSource={setSourcePreview}

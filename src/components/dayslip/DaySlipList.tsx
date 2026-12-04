@@ -2,6 +2,7 @@ import { createElement, useMemo, type ReactNode } from "react";
 import { ArrowUpRight, Check, ChevronDown, List, ListTree, Plus, RotateCcw, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DAY_SLIP_FILTERS, DAY_SLIP_GROUPS, matchesDaySlipFilter, type DaySlipFilter, type DaySlipListEntry } from "./daySlipListModel";
+import { DEFAULT_WORKFLOW_COLORS, WORKFLOW_TYPE_LABELS, type WorkflowColor, type WorkflowType } from "@/features/workflow-colors/workflowColors";
 import type { DaySlipPreviewTarget } from "./DaySlipSourcePreview";
 import { DaySlipPages } from "./DaySlipPages";
 import { STALE_CARRY_THRESHOLD, type CarryAge } from "./daySlipCarryAge";
@@ -76,12 +77,14 @@ function renderLineContent(nodes: NodeListOf<ChildNode>): ReactNode {
   });
 }
 
-export function DaySlipList({ entries, html, filter, grouped, readOnly, carryAges, onOpenLine, onToggleDone, onOpenSource, onAddLine }: {
+export function DaySlipList({ entries, html, filter, grouped, readOnly, carryAges, workflowColors = DEFAULT_WORKFLOW_COLORS, onOpenLine, onToggleDone, onOpenSource, onAddLine }: {
   entries: DaySlipListEntry[];
   filter: DaySlipFilter;
   grouped: boolean;
   html: string;
   readOnly: boolean;
+  /** Farben der Typ-Chips; ohne Angabe gelten die Standardfarben. */
+  workflowColors?: Record<WorkflowType, WorkflowColor>;
   /** Übernahme-Zähler je Zeile; ab der dritten Mitnahme erscheint das Alterszeichen. */
   carryAges?: Record<string, CarryAge>;
   onOpenLine: (id: string) => void;
@@ -106,7 +109,7 @@ export function DaySlipList({ entries, html, filter, grouped, readOnly, carryAge
           : "";
         const empty = !text.trim();
         return (
-        <li key={id} data-done={done} data-priority={priority} className={cn("day-slip-item group/line relative mb-0.5 flex min-h-9 items-center gap-1 pl-1.5", source ? "pr-11" : "pr-1")}>
+        <li key={id} data-done={done} data-priority={priority} className={cn("day-slip-item group/line relative mb-0.5 flex min-h-9 items-center gap-1 pl-1.5", source ? "pr-[7.75rem]" : "pr-1")}>
           {!readOnly && <button type="button" data-empty={empty ? "true" : undefined} aria-label={empty ? "Neue Zeile schreiben" : `${done ? "Erneut öffnen" : "Abhaken"}: ${text}`} className="day-slip-toggle absolute left-0 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:bg-muted" onClick={() => empty ? onOpenLine(id) : onToggleDone(id)}>
             <DaySlipToggleIcon done={done} empty={empty} />
           </button>}
@@ -121,7 +124,20 @@ export function DaySlipList({ entries, html, filter, grouped, readOnly, carryAge
               <RotateCcw className="size-2.5" aria-hidden="true" />{carried}×
             </span>
           )}
-          {source && <button type="button" aria-label={`Vorschau: ${text}`} className="absolute right-0.5 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded text-primary hover:bg-muted" aria-haspopup="dialog" onClick={event => onOpenSource({ source, text, anchor: event.currentTarget })}><ArrowUpRight className="size-4" aria-hidden="true" /></button>}
+          {source && (
+            <button
+              type="button"
+              aria-label={`Vorschau: ${text}`}
+              aria-haspopup="dialog"
+              data-workflow-color={workflowColors[source.type]}
+              title={`${WORKFLOW_TYPE_LABELS[source.type]} öffnen`}
+              className="workflow-chip absolute right-0.5 top-1/2 inline-flex h-6 -translate-y-1/2 items-center gap-1 rounded-md px-1.5 text-[11px]"
+              onClick={event => onOpenSource({ source, text, anchor: event.currentTarget })}
+            >
+              {WORKFLOW_TYPE_LABELS[source.type]}
+              <ArrowUpRight className="size-3" aria-hidden="true" />
+            </button>
+          )}
         </li>
         );
       })}

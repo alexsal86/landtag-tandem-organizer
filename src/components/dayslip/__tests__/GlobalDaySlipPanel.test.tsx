@@ -185,7 +185,7 @@ describe("Tageszettel panel", () => {
     await waitFor(() => expect(screen.getByRole("textbox")).toHaveTextContent("Account B content"));
     expect(screen.getByRole("textbox")).not.toHaveTextContent("Account A content");
   });
-  it("shows the icon on an appended case and links to the highlighted My Work case", async () => {
+  it("shows the type chip on an appended case and links to the highlighted My Work case", async () => {
     db.tables.set("case_items", [{
       id: "case-1", tenant_id: "tenant", subject: "Anfrage zum Radweg", status: "neu", next_action_label: "Antwort nachhalten",
     }]);
@@ -196,9 +196,12 @@ describe("Tageszettel panel", () => {
     fireEvent(window, new CustomEvent(DAY_SLIP_APPEND_EVENT, { detail: {
       text: "Vorgang: Bürgeranfrage | Schritt: Antwort nachhalten", source: { type: "case", id: "case-1", nextActionLabel: "Antwort nachhalten" },
     } }));
-    await waitFor(() => expect(screen.getByRole("textbox")).toHaveTextContent("💼 Vorgang: Bürgeranfrage | Schritt: Antwort nachhalten"));
+    // Kein Typ-Emoji mehr vor dem Titel; den Typ zeigt der Chip rechts.
+    await waitFor(() => expect(screen.getByRole("textbox")).toHaveTextContent("Vorgang: Bürgeranfrage | Schritt: Antwort nachhalten"));
+    expect(screen.getByRole("textbox").textContent).not.toContain("💼");
     const line = screen.getByRole("textbox").querySelector('[data-source-type="case"]');
     expect(line).toHaveAttribute("data-source-id", "case-1");
+    expect(line).toHaveAttribute("data-source-name", "Vorgang");
     fireEvent.click(line!, { clientX: 0 });
     expect(window.location.pathname).toBe("/");
     expect(screen.getByRole("dialog", { name: "Vorschau der Verknüpfung" })).toHaveTextContent("Vorgang:");

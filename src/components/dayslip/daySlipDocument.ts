@@ -95,6 +95,19 @@ function syncNodesDone(nodes: string, done: Set<string>, lineIds: Set<string>): 
 }
 
 /**
+ * Früher stand vor verknüpften Titeln ein Typ-Emoji. Der Chip rechts ersetzt es;
+ * beim Normalisieren wird es aus bestehenden Zeilen entfernt (nur bei Verknüpfung,
+ * damit selbst getippte Zeichen unangetastet bleiben).
+ */
+function stripLegacySourceIcon(paragraph: HTMLElement): void {
+  const walker = paragraph.ownerDocument.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT);
+  const first = walker.nextNode() as Text | null;
+  if (!first?.data) return;
+  const match = first.data.match(/^\s*(?:✅|📝|💼|🗳️|📋)\s*/u);
+  if (match) first.data = first.data.slice(match[0].length);
+}
+
+/**
  * Bringt einen beliebigen gespeicherten Tag (Fassung 1 oder 2, aus DB, Cache, Offline-Ablage
  * oder Altimport) in die kanonische Form. Gibt `null` zurück, wenn der Eintrag kein Tag ist.
  */
@@ -136,6 +149,7 @@ export function normalizeDaySlipDay(value: unknown): DaySlipDayData | null {
     const id = paragraph.dataset.lineId ?? "";
     if (struckLineIds.includes(id)) paragraph.dataset.done = "true";
     else delete paragraph.dataset.done;
+    if (paragraph.dataset.sourceId) stripLegacySourceIcon(paragraph);
   });
   const html2 = canonicalDoc.body.innerHTML;
 

@@ -58,6 +58,7 @@ const OnboardingSlidesManager = lazy(() => import("@/components/administration/O
 const DashboardHintSettings = lazy(() => import("@/components/administration/DashboardHintSettings").then(module => ({ default: module.DashboardHintSettings })));
 const DashboardGreetingsSettings = lazy(() => import("@/components/administration/DashboardGreetingsSettings").then(module => ({ default: module.DashboardGreetingsSettings })));
 const StakeholderNetworkTagSettings = lazy(() => import("@/components/administration/StakeholderNetworkTagSettings").then(module => ({ default: module.StakeholderNetworkTagSettings })));
+const WorkflowColorSettings = lazy(() => import("@/components/administration/WorkflowColorSettings").then(module => ({ default: module.WorkflowColorSettings })));
 const DataLintDashboard = lazy(() => import("@/components/administration/DataLintDashboard").then(module => ({ default: module.DataLintDashboard })));
 const DuplicateScanDashboard = lazy(() => import("@/components/administration/DuplicateScanDashboard").then(module => ({ default: module.DuplicateScanDashboard })));
 const BulkActionAuditViewer = lazy(() => import("@/components/administration/BulkActionAuditViewer").then(module => ({ default: module.BulkActionAuditViewer })));
@@ -450,6 +451,7 @@ export default function Administration(): React.JSX.Element | null {
         case "login": return <LoginCustomization />;
         case "dashboard-hints": return <DashboardHintSettings />;
         case "motivational-messages": return <DashboardGreetingsSettings />;
+        case "workflow-colors": return <WorkflowColorSettings />;
         default: return null;
       }
     }

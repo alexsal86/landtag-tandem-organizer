@@ -59,11 +59,14 @@ describe("Tageszettel-Liste", () => {
     const row = check.closest("li");
     // Die Zeile beginnt links mit kleinem Abstand; das X erscheint nur bei Hover
     // oder Tastaturfokus und schiebt ausschließlich den Titel etwas nach innen.
-    expect(row).toHaveClass("min-h-9", "pl-1.5", "pr-11");
+    expect(row).toHaveClass("min-h-9", "pl-1.5", "pr-[7.75rem]");
     expect(check).toHaveClass("day-slip-toggle", "size-7");
     // Bestehende Punkte zeigen sofort das X, ohne Drehübergang.
     expect(check.querySelector("svg")?.getAttribute("class")).toContain("lucide-x");
-    expect(preview).toHaveClass("size-10");
+    // Der Sprung steckt jetzt in einem farbigen Typ-Chip statt in einem Pfeil.
+    expect(preview).toHaveClass("workflow-chip", "h-6");
+    expect(preview).toHaveTextContent("Aufgabe");
+    expect(preview.querySelector("svg")).not.toBeNull();
     expect(line).toHaveClass("group-hover/line:pl-[26px]");
     expect(check).not.toHaveClass("before:absolute");
     expect(preview).not.toHaveClass("after:absolute");

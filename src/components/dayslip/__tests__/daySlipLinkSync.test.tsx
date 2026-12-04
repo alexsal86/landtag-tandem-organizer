@@ -121,9 +121,9 @@ describe("Verpasste Realtime-Ereignisse", () => {
     const data = hook.result.current.todayData;
     // Erledigung: Aufgabe und Entscheidung sind abgehakt.
     expect(hook.result.current.struckLineIds).toEqual(expect.arrayContaining(["line-task", "line-decision"]));
-    // Löschung: Verknüpfung gelöst, Text bleibt stehen.
+    // Löschung: Verknüpfung gelöst, Text bleibt stehen (ohne Typ-Emoji).
     expect(data.sources?.["line-note"]).toBeUndefined();
-    expect(data.plainText).toContain("📝 Notiz");
+    expect(data.plainText).toContain("Notiz");
     // Friständerung: nur die eigene Erinnerungszeile verschwindet.
     expect(data.sources?.["line-case"]).toBeUndefined();
     expect(data.plainText).not.toContain("Vorgang");

@@ -189,6 +189,7 @@ export const adminMenuItems: AdminMenuItem[] = [
       { id: "login", label: "Login-Anpassung", icon: Settings },
       { id: "dashboard-hints", label: "Dashboard-Hinweise", icon: PanelTop },
       { id: "motivational-messages", label: "Dashboard-Begrüßungen", icon: PanelTop },
+      { id: "workflow-colors", label: "Workflow-Farben", icon: Palette },
     ],
   },
   { id: "finance", label: "Kosten & Budget", icon: CreditCard, children: [

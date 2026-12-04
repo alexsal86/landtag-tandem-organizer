@@ -63,9 +63,9 @@ export function DaySlipSourcePreview({ target, tenantId, userId, onClose }: {
     current: {
       getBoundingClientRect: () => {
         const rect = anchor.getBoundingClientRect();
-        // In the editor the arrow occupies the rightmost part of the row.
+        // In the editor the type chip occupies the rightmost part of the row.
         return anchor.classList.contains("day-slip-item")
-          ? new DOMRect(rect.right - 28, rect.top, 24, rect.height)
+          ? new DOMRect(rect.right - 124, rect.top, 120, rect.height)
           : rect;
       },
     },

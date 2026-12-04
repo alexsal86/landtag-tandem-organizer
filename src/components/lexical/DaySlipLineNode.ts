@@ -9,6 +9,7 @@ import {
   type SerializedParagraphNode,
   type Spread,
 } from "lexical";
+import { WORKFLOW_TYPE_LABELS } from "@/features/workflow-colors/workflowColors";
 
 export type DaySlipLinePriority = "high" | "normal";
 
@@ -56,9 +57,11 @@ export function readSourceFromDataset(ds: DOMStringMap): DaySlipLineSource | und
 
 export function writeSourceToDataset(ds: DOMStringMap, source: DaySlipLineSource | undefined): void {
   delete ds.linkedTaskId; delete ds.sourceType; delete ds.sourceId; delete ds.sourceLabel; delete ds.completeTask;
-  delete ds.reminderDay; delete ds.reminderText;
+  delete ds.reminderDay; delete ds.reminderText; delete ds.sourceName;
   if (!source) return;
   ds.sourceType = source.type; ds.sourceId = source.id;
+  // Der Chip rechts zeigt den Typ als Text; das frühere Emoji vor dem Titel entfällt.
+  ds.sourceName = WORKFLOW_TYPE_LABELS[source.type];
   if (source.nextActionLabel) ds.sourceLabel = source.nextActionLabel;
   if (source.completeTask) ds.completeTask = "true";
   if (source.reminderDay) ds.reminderDay = source.reminderDay;
