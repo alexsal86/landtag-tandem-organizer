@@ -343,6 +343,8 @@ export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: Da
   // Die letzte leere Zeile ist der Platz für einen neuen Punkt und zeigt ihr
   // Plus samt Hinweis auch ohne Hover, damit die Aktion sichtbar bleibt.
   const [emptyLine, setEmptyLine] = useState<{ lineId: string; onlyLine: boolean } | null>(null);
+  // Steht unten bereits Text, erscheint die Anlegezeile direkt darunter.
+  const [newLineRow, setNewLineRow] = useState<{ top: number; left: number } | null>(null);
   const editorAreaRef = useRef<HTMLDivElement>(null);
   const localEditorRef = useRef<LexicalEditor | null>(null);
   const handleEditorReady = useCallback((editor: LexicalEditor) => {
@@ -356,36 +358,60 @@ export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: Da
 
   useEffect(() => {
     const container = editorAreaRef.current;
-    if (!container || !toggleTarget || !editable) {
+    if (!container || !editable) {
       setToggleButton(null);
-      return;
-    }
-    const item = Array.from(container.querySelectorAll<HTMLElement>("[data-line-id]"))
-      .find(candidate => candidate.dataset.lineId === toggleTarget);
-    if (!item) {
-      setToggleButton(null);
+      setNewLineRow(null);
       return;
     }
     const measure = () => {
       const area = container.getBoundingClientRect();
+      const items = Array.from(container.querySelectorAll<HTMLElement>("[data-line-id]"));
+      const last = items[items.length - 1];
+      const lastText = last?.textContent?.trim() ?? "";
+
+      // Unter vorhandenem Text bleibt die Anlegezeile sichtbar; eine leere
+      // letzte Zeile trägt Plus und Hinweis selbst.
+      if (last && lastText) {
+        const rect = last.getBoundingClientRect();
+        const top = rect.bottom - area.top + 20;
+        const left = rect.left - area.left;
+        setNewLineRow(current => current && Math.abs(current.top - top) < 1 && Math.abs(current.left - left) < 1 ? current : { top, left });
+      } else {
+        setNewLineRow(null);
+      }
+
+      const nextEmpty = last && !lastText ? { lineId: last.dataset.lineId ?? "", onlyLine: items.length === 1 } : null;
+      setEmptyLine(current => current?.lineId === nextEmpty?.lineId && current?.onlyLine === nextEmpty?.onlyLine ? current : nextEmpty);
+
+      if (!toggleTarget) {
+        setToggleButton(null);
+        return;
+      }
+      const item = items.find(candidate => candidate.dataset.lineId === toggleTarget);
+      if (!item) {
+        setToggleButton(null);
+        return;
+      }
       const line = item.getBoundingClientRect();
       const text = item.textContent?.trim() ?? toggleTarget;
-      setToggleButton({
+      const next = {
         lineId: toggleTarget,
         text,
         empty: !text,
         done: item.dataset.done === "true",
         top: line.top - area.top + line.height / 2,
         left: line.left - area.left,
-      });
+      };
+      setToggleButton(current => current && current.lineId === next.lineId && current.text === next.text
+        && current.empty === next.empty && current.done === next.done
+        && Math.abs(current.top - next.top) < 1 && Math.abs(current.left - next.left) < 1 ? current : next);
     };
     measure();
     const resize = new ResizeObserver(measure);
     resize.observe(container);
-    resize.observe(item);
-    // Beim Tippen dreht sich das Plus zum X, sobald die Zeile Inhalt bekommt.
+    // Zeilenwechsel, Länge und Tippen verändern die letzte Zeile und die aktive Marke.
     const mutation = new MutationObserver(measure);
-    mutation.observe(item, { childList: true, subtree: true, characterData: true });
+    mutation.observe(container, { childList: true, subtree: true, characterData: true });
     container.addEventListener("scroll", measure, true);
     window.addEventListener("resize", measure);
     return () => {
@@ -396,25 +422,22 @@ export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: Da
     };
   }, [doneLineIds, editable, forceReloadToken, toggleTarget]);
 
-  useEffect(() => {
-    const root = editorAreaRef.current?.querySelector<HTMLElement>('[contenteditable="true"]');
-    if (!root || !editable) {
-      setEmptyLine(null);
-      return;
-    }
-    const update = () => {
-      const lines = Array.from(root.querySelectorAll<HTMLElement>("[data-line-id]"));
-      const last = lines[lines.length - 1];
-      const next = last && !(last.textContent ?? "").trim()
-        ? { lineId: last.dataset.lineId ?? "", onlyLine: lines.length === 1 }
-        : null;
-      setEmptyLine(current => current?.lineId === next?.lineId && current?.onlyLine === next?.onlyLine ? current : next);
-    };
-    update();
-    const observer = new MutationObserver(update);
-    observer.observe(root, { childList: true, subtree: true, characterData: true });
-    return () => observer.disconnect();
-  }, [editable, dayKey, forceReloadToken]);
+  /** Legt eine neue Zeile unter der letzten an und setzt den Cursor dorthin. */
+  const appendLine = useCallback(() => {
+    const editor = localEditorRef.current;
+    if (!editor) return;
+    editor.focus(() => editor.update(() => {
+      const last = $getRoot().getLastChild();
+      if (last && $isDaySlipLineNode(last) && !last.getTextContent().trim()) {
+        last.selectEnd();
+        return;
+      }
+      const line = $createDaySlipLineNode();
+      if (last) last.insertAfter(line);
+      else $getRoot().append(line);
+      line.selectStart();
+    }, { discrete: true }));
+  }, []);
 
   return (
     <div
@@ -503,6 +526,29 @@ export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: Da
         >
           Neuen Punkt eintragen
         </span>
+      )}
+      {editable && newLineRow && (
+        <>
+          <button
+            type="button"
+            data-day-slip-append-line="true"
+            aria-label="Neue Zeile schreiben"
+            title="Neuen Punkt eintragen"
+            className="absolute z-20 grid size-7 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            style={{ top: newLineRow.top, left: newLineRow.left }}
+            onClick={(event) => { event.preventDefault(); event.stopPropagation(); appendLine(); }}
+          >
+            <Plus className="size-[18px]" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="absolute z-10 -translate-y-1/2 whitespace-nowrap rounded px-1 text-left text-sm italic text-muted-foreground/70 hover:bg-muted/60 hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            style={{ top: newLineRow.top, left: newLineRow.left + 26 }}
+            onClick={(event) => { event.preventDefault(); event.stopPropagation(); appendLine(); }}
+          >
+            Neuen Punkt eintragen
+          </button>
+        </>
       )}
     </div>
   );

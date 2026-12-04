@@ -88,6 +88,19 @@ describe("Tageszettel editor", () => {
     expect(onToggleLine).toHaveBeenCalledWith("original");
   });
 
+  it("bietet unter vorhandenem Text eine neue Zeile mit Hinweis an", async () => {
+    const view = render(<DaySlipLexicalEditor {...props(() => { /* editor not needed */ })} />);
+    await waitFor(() => expect(view.getByRole("textbox")).toHaveTextContent("Hello world"));
+
+    // Die letzte Zeile trägt Text; die Anlegezeile steht trotzdem darunter.
+    fireEvent.click(await view.findByRole("button", { name: "Neuen Punkt eintragen" }));
+
+    await waitFor(() => expect(view.container.querySelectorAll("p")).toHaveLength(2));
+    const paragraphs = Array.from(view.container.querySelectorAll("p"));
+    expect(paragraphs[0]).toHaveTextContent("Hello world");
+    expect(paragraphs[1].textContent).toBe("");
+  });
+
   it("reads and exports the done state from the stored content", async () => {
     let editor!: LexicalEditor;
     const view = render(<DaySlipLexicalEditor {...props(value => { editor = value; })} initialHtml='<p data-line-id="done" data-done="true">Checked</p>' />);
