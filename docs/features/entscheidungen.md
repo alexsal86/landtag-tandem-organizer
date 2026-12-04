@@ -30,7 +30,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `decisions.token-security` Antwortlinks absichern | Einladungen | fachlich | implementiert | UI | Selbsttest |
 | `decisions.remind` Offene Entscheidungen anmahnen | Erinnerungen | fachlich | implementiert | UI | teilweise |
 | `decisions.follow-ups` Folgeaktionen für Aufgaben, Briefe und Termine | Folgeaktionen | fachlich | implementiert | UI | Selbsttest |
-| `decisions.fraktion-procedures` Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe | Fraktionsverfahren | fachlich | deaktiviert | rollenabhängig | Selbsttest |
+| `decisions.fraktion-procedures` Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe | Fraktionsverfahren | fachlich | deaktiviert | rollenabhängig | Integrationstest |
 | `decisions.matrix` Entscheidungen über Matrix beantworten | Integration | integration | implementiert | systemseitig | Selbsttest |
 | `decisions.comment-mentions` Direkte Erwähnungen | Kommentare | fachlich | implementiert | rollenabhängig | Selbsttest |
 | `decisions.result-summary` Aggregierte Antwortzahlen im Ergebnis | Meldungen | fachlich | implementiert | rollenabhängig | Selbsttest |
@@ -1747,12 +1747,12 @@ Die Entscheidungsübersicht sucht Titel und Beschreibung serverseitig über eine
 - Keine.
 
 ### `decisions.fraktion-procedures` — Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe
-Bereitet gesperrte Fraktionsverfahren in der vorhandenen Engine mit unveränderlicher Fassung, persönlicher Teilnahme und expliziten Aktionen vor.
+Bereitet gesperrte Fraktionsverfahren in der vorhandenen Engine mit unveränderlicher Fassung, persönlicher Teilnahme und expliziten Aktionen vor. Der zentrale Lesepfad folgt erst nach der Freischaltung der Fraktionsmitgliedschaft; eine aufbewahrte Fassung sperrt das endgültige Löschen ihrer Entscheidung.
 
 - **Kategorie:** fachlich
 - **Implementierung:** deaktiviert
 - **Einbindung:** rollenabhängig
-- **Testabdeckung:** Selbsttest
+- **Testabdeckung:** Integrationstest
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `fraktionsgeschaeftsfuehrer`, `parlamentarischer_berater`, `fraktionsverwaltung`, `fraktionsmitglied`
 - **Routen:** —
@@ -1760,30 +1760,32 @@ Bereitet gesperrte Fraktionsverfahren in der vorhandenen Engine mit unveränderl
 - **Services:** —
 - **Hooks:** —
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `create_fraktion_decision`, `get_fraktion_decision_version`, `fraktion_decision_capabilities`, `private.decision_manager`, `private.decision_member`, `private.fraktion_decision_allowed`, `private.keep_fraktion_version`
+- **Datenbankfunktionen:** `can_access_decision`, `user_can_access_task_decision`, `create_fraktion_decision`, `get_fraktion_decision_version`, `fraktion_decision_capabilities`, `private.decision_manager`, `private.decision_member`, `private.fraktion_decision_allowed`, `private.keep_fraktion_version`, `private.guard_fraktion_decision_delete`
 - **Tabellen:** `task_decisions`, `task_decision_participants`, `task_decision_responses`
 - **Abhängigkeiten:** —
 - **Selbsttests:** `access-boundaries`
 - **Unit-Tests:** —
-- **Integrationstests:** —
+- **Integrationstests:** `scripts/test-fraktion-decisions.mjs`
 - **Browser-Tests:** —
 - **Dokumentation:** `docs/fraktion-decisions.md`
 
 **Nachweise im Quellcode**
 
 - supabase/migrations/20261204001900_fraktion_decision_procedures.sql
+- supabase/migrations/20261204002301_fraktion_decision_completion.sql
 - src/features/decisions/api.ts
 - src/features/selftest/scenarios/access-boundaries.ts
+- scripts/test-fraktion-decisions.mjs
 
 **Bekannte Einschränkungen**
 
-- Auf Nutzerwunsch keine Tests ausgeführt.
+- scripts/test-fraktion-decisions.mjs lief in PGlite und deckt Rollenrechte, Fassungsschutz, Teilnehmende, Antworten, Fristen und alternative Schreibpfade ab. Er ersetzt keine echte Supabase-/PostgreSQL-Instanz, keine realen JWT-Sitzungen und keine Sicherheitsabnahme.
 - Freischaltsperre und Default Deny sind aktiv. Sicherheitsabnahme, vollständige Oberfläche und Fraktions-Folgeaktionen stehen aus.
 
 **Offene Prüfpunkte**
 
 - Vor Freischaltung die Sicherheitsabnahme in docs/fraktion-decisions.md vollständig nachweisen.
-- JWT-Isolation, Fassungsschutz, Stimmen und Folgeaktionen in einer isolierten Datenbank ausführen.
+- JWT-Isolation, Fassungsschutz, Stimmen und Folgeaktionen in einer echten isolierten Datenbank mit den späteren Migrationen ausführen.
 - Produktive Fraktionsoberfläche und mandantenbezogene Identitätsprojektionen abnehmen.
 
 ## Regeln
