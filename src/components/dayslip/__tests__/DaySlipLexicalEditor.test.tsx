@@ -137,6 +137,29 @@ describe("Tageszettel editor", () => {
     expect(paragraphs[1].textContent).toBe("");
   });
 
+  it("lässt den Anlegehinweis beim Hover über einen bestehenden Punkt stehen", async () => {
+    const view = render(<DaySlipLexicalEditor {...props(() => { /* editor not needed */ })}
+      initialHtml='<p data-line-id="above">Erste</p><p data-line-id="last"></p>'
+    />);
+    await waitFor(() => expect(view.getByRole("textbox")).toHaveTextContent("Erste"));
+
+    // Die letzte Zeile ist leer und trägt den Hinweis neben ihrem Plus.
+    const hint = await view.findByRole("button", { name: "Neuen Punkt eintragen" });
+    expect(hint).toBeInTheDocument();
+    const top = hint.style.top;
+    const left = hint.style.left;
+    const above = view.container.querySelector<HTMLElement>('p[data-line-id="above"]')!;
+
+    // Der Zeiger steht auf einem bestehenden Punkt: die Zeile rückt ein, der
+    // Hinweis auf die leere Zeile bleibt an seinem Platz sichtbar.
+    fireEvent.mouseMove(above);
+    await waitFor(() => expect(above).toHaveAttribute("data-hover", "true"));
+    const stillVisible = view.getByRole("button", { name: "Neuen Punkt eintragen" });
+    expect(stillVisible).toBeInTheDocument();
+    expect(stillVisible.style.top).toBe(top);
+    expect(stillVisible.style.left).toBe(left);
+  });
+
   it("reads and exports the done state from the stored content", async () => {
     let editor!: LexicalEditor;
     const view = render(<DaySlipLexicalEditor {...props(value => { editor = value; })} initialHtml='<p data-line-id="done" data-done="true">Checked</p>' />);

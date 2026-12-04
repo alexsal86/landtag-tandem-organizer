@@ -660,7 +660,9 @@ export function useDaySlipStore(userId: string, tenantId: string, options?: DayS
   const editorConfig = useMemo(() => ({
     namespace: "DaySlipEditor",
     theme: {
-      paragraph: "day-slip-item group relative mb-1.5 pl-1.5 transition-[padding] duration-150 hover:pl-[26px]",
+      // Das Einrücken übernimmt `[data-hover]` in index.css mit der Einrückung
+      // des Unterpunkts; eine Tailwind-Hover-Regel würde sie überschreiben.
+      paragraph: "day-slip-item group relative mb-1.5 pl-1.5 transition-[padding] duration-150",
       text: { bold: "font-bold", italic: "italic", underline: "underline", strikethrough: "line-through" },
       horizontalRule: "my-4 border-border/80",
     },

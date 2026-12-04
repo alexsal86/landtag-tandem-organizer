@@ -1187,10 +1187,12 @@ html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast].toast-large 
 .day-slip-item:hover .day-slip-toggle,
 .day-slip-item:focus-within .day-slip-toggle,
 .day-slip-toggle:focus-visible { opacity: 1; pointer-events: auto; transition-delay: 150ms; }
-.day-slip-item[data-active] { padding-left: 1.625rem; }
+/* Einrückung von Unterpunkten (--day-slip-indent) bleibt erhalten; der Titel
+   rückt nur um die Breite des X-Buttons nach innen. */
+.day-slip-item[data-active] { padding-left: calc(var(--day-slip-indent, 0.375rem) + 1.25rem); }
 /* Auch solange der Zeiger in der Zeile oder auf ihrem X steht, rückt der Titel
    nicht unter den Button; erst beim Verlassen der Zeile geht er wieder nach links. */
-.day-slip-editor-content .day-slip-item[data-hover] { padding-left: 1.625rem; }
+.day-slip-editor-content .day-slip-item[data-hover] { padding-left: calc(var(--day-slip-indent, 0.375rem) + 1.25rem); }
 
 /* Das X im Editor erscheint erst nach dem Text; der Button wird je Zeile neu
    eingehängt, damit auch ein Zeilenwechsel nicht über den Text rutscht. */
