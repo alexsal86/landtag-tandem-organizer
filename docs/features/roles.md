@@ -992,24 +992,28 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.legal-corpus` — Zentraler Bestand öffentlicher Rechtsvorschriften
 - `knowledge.legal-import` — Quellunabhängiger Import strukturierter Gesetzesfassungen
 
-### `fraktionsgeschaeftsfuehrer` — 2 Funktionen
+### `fraktionsgeschaeftsfuehrer` — 3 Funktionen
 
+- `decisions.tenant-scope` — Explizite Mandantenauswahl für Entscheidungen
 - `decisions.fraktion-procedures` — Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe
 - `admin.fraktion-roles` — Mandantengebundene Fraktionsrollen
 
-### `parlamentarischer_berater` — 3 Funktionen
+### `parlamentarischer_berater` — 4 Funktionen
 
+- `decisions.tenant-scope` — Explizite Mandantenauswahl für Entscheidungen
 - `decisions.fraktion-procedures` — Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe
 - `admin.fraktion-roles` — Mandantengebundene Fraktionsrollen
 - `knowledge.law-faction-notes` — Fraktionsweiter Fachvermerk an Normen
 
-### `fraktionsverwaltung` — 2 Funktionen
+### `fraktionsverwaltung` — 3 Funktionen
 
+- `decisions.tenant-scope` — Explizite Mandantenauswahl für Entscheidungen
 - `decisions.fraktion-procedures` — Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe
 - `admin.fraktion-roles` — Mandantengebundene Fraktionsrollen
 
-### `fraktionsmitglied` — 2 Funktionen
+### `fraktionsmitglied` — 3 Funktionen
 
+- `decisions.tenant-scope` — Explizite Mandantenauswahl für Entscheidungen
 - `decisions.fraktion-procedures` — Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe
 - `admin.fraktion-roles` — Mandantengebundene Fraktionsrollen
 
@@ -1155,7 +1159,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `decisions.search-pagination` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.security-boundaries` | `bueroleitung`, `mitarbeiter`, `abgeordneter` |
 | `decisions.server-rules` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
-| `decisions.tenant-scope` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
+| `decisions.tenant-scope` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `fraktionsgeschaeftsfuehrer`, `parlamentarischer_berater`, `fraktionsverwaltung`, `fraktionsmitglied` |
 | `decisions.token-security` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.typed-references` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.vote` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |

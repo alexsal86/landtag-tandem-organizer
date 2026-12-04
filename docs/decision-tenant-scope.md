@@ -3,18 +3,64 @@
 ## Ziel
 
 Eine Entscheidungs-ID allein reicht nicht aus, um einen Mandanten auszuwählen.
-Jeder Entscheidungsaufruf trägt deshalb den aktiven Mandanten ausdrücklich mit:
+Jeder Entscheidungsaufruf trägt seinen Zielmandanten ausdrücklich mit:
 
 - die Oberfläche liest ihn aus `useTenant().currentTenant`,
-- die zentrale API `src/features/decisions/api.ts` verwendet den validierten
-  aktiven Scope (`setActiveTenantScope`) nur als Rückfall,
-- jede RPC prüft die Mitgliedschaft im gewählten Mandanten und danach
-  `task_decisions.tenant_id`,
-- jede direkte Abfrage filtert `task_decisions` zusätzlich nach `tenant_id`.
+- die zentrale API `src/features/decisions/api.ts` nimmt einen optionalen
+  `DecisionRequestContext` entgegen und löst ihn **einmal am Aufrufbeginn** auf,
+- `loadDecisionPage` bevorzugt den Request-Kontext, akzeptiert den bisherigen
+  direkten `tenantId` weiter und fällt nur ohne beides auf den validierten
+  aktiven Scope (`setActiveTenantScope`) zurück,
+- jede RPC schreibt denselben Mandanten in ihre Parameter (`_tenant_id` bzw.
+  `p_tenant_id`) **und** in `x-tenant-id`,
+- jede direkte Abfrage filtert `task_decisions` nach `tenant_id` und setzt
+  denselben Header; Kindabfragen ohne eigene `tenant_id` erhalten ihn ebenfalls,
+- asynchrone Folgeschritte verwenden den vor dem ersten `await` aufgelösten
+  Mandanten weiter und lesen nicht erneut den globalen Scope.
 
 Der Mandantenwechsel leert den QueryClient und setzt den aktiven Scope neu.
 Dadurch können keine Antworten aus dem vorherigen Mandanten in einem neuen
 Kontext weiterverwendet werden.
+
+## Parallele Request-Kontexte
+
+Ein ausdrücklicher `DecisionRequestContext` erlaubt mehrere Büro- und
+Fraktionskontexte parallel, ohne den global aktiven Mandanten zu wechseln:
+
+- Die API setzt RPC-Parameter und `x-tenant-id` gemeinsam aus demselben Ziel.
+- Der Fetch-Guard verwendet bei vorhandenem `x-tenant-id` genau diesen
+  Zielmandanten für URL-Filter, Schreibdaten und Kindtabellen.
+- Ein globaler Mandantenwechsel beendet eine ausdrückliche Anfrage nicht mit
+  `TENANT_SCOPE_CHANGED`; ihre Antwort bleibt an den Zielmandanten gebunden.
+- Ohne ausdrücklichen Header bleibt das bisherige Verhalten mit aktivem Scope
+  und Wechselprüfung unverändert.
+- Widersprechen sich Header und RPC-Parameter, antwortet der Guard mit
+  `TENANT_SCOPE_CONFLICT`; die Server-Guards und RLS bleiben maßgeblich.
+- `decisionQueryKey` hängt denselben Zielmandanten an einen Query-Key an.
+
+## Persönliche Fraktionskontexte
+
+`src/features/decisions/usePersonalDecisionContexts.ts` leitet die persönlichen
+Kontexte aus den aktiven `user_tenant_memberships` ab:
+
+- Das aktive Büro bleibt der globale `currentTenant`. Seine organisatorische
+  Zuordnung wird nicht verändert.
+- Jede aktive Fraktionsmitgliedschaft wird mit
+  `fraktion_decision_capabilities` geprüft. Nur `read=true` erzeugt einen
+  Kontext; die Freischaltsperre bleibt damit unverändert wirksam.
+- Fraktionskontexte werden nur online geladen. Es gibt keine
+  Offline-Speicherung und keinen localStorage-Cache für Fraktionsdaten.
+- Ein Realtime-Kanal auf der eigenen Mitgliedschaftszeile invalidiert die
+  Kontexte und die Entscheidungs-Caches bei Mitgliedschaftsentzug oder
+  Rollenwechsel.
+
+`useMyWorkDecisionsData`, `useTodayPriorityDecisions` und
+`useDecisionOverviewData` laden Büro und Fraktionen parallel und führen die
+Ergebnisse über die jeweilige Entscheidungs-ID zusammen. Jede Entscheidung
+trägt ihren Zielmandanten, den Herkunftsnamen, die Verfahrensart, die
+verbindliche Fassung und die persönliche Stimmberechtigung. Die bestehenden
+Karten und Priorisierungsregeln bleiben zuständig; es gibt keine zweite
+Entscheidungsengine.
 
 ## RPC-Verträge
 
@@ -41,8 +87,14 @@ tenant-pflichtige Überladungen:
 | `mark_decision_request_notifications_read` | `_tenant_id` |
 | `request_decision_email_invites` | `_tenant_id` |
 | `create_work_decision` | `p_tenant_id` |
+| `create_fraktion_decision` | `p_tenant_id` |
+| `get_fraktion_decision_version` | `p_tenant_id` |
+| `get_fraktion_decision_versions` | `p_tenant_id`, `p_decision_ids` |
+| `list_decision_profiles` | `p_tenant_id`, `p_user_ids` |
+| `list_office_profiles` | `p_tenant_id` |
 
-Die Prüfungen liegen in `decision_tenant_guard`,
+Die API bindet diese Parameter mit `x-tenant-id` an denselben aufgelösten
+Zielmandanten. Die Prüfungen liegen in `decision_tenant_guard`,
 `decision_response_tenant_guard` und
 `decision_follow_up_job_tenant_guard`. Die bisherigen mandantenlosen
 Überladungen bleiben als interne Implementierung erhalten, sind aber für
@@ -86,14 +138,16 @@ gewählten Mandanten entspricht.
 ## Cache und Realtime
 
 - Query-Keys enthalten den Mandanten, zum Beispiel
-  `["my-work-decisions", tenantId, userId]`,
-  `["today-priority-decisions", tenantId, userId, ids]` und
+  `["my-work-decisions", tenantId, userId, ...zielMandanten]`,
+  `["today-priority-decisions", ...zielMandanten, userId, ids]` und
   `["dashboard-deadlines", userId, tenantId]`.
-- `useDashboardRealtime` invalidiert nur Query-Keys, die den aktiven Mandanten
-  enthalten (`queryKey.includes(tenantId)`), und setzt auf jeder Subscription
+- `useDashboardRealtime` akzeptiert eine Liste von Zielmandanten, invalidiert
+  nur Query-Keys, die den jeweiligen Mandanten enthalten
+  (`queryKey.includes(tenantId)`), und setzt auf jeder Subscription
   `filter: tenant_id=eq.<tenant>`.
 - `useDecisionOverviewData` und `useDeputyDashboardDecisions` tragen den
-  Mandanten im Kanalnamen und im Filter.
+  Mandanten im Kanalnamen und im Filter; die Übersicht hält je persönlichem
+  Kontext einen eigenen Cursor.
 - `useDecisionOverviewData`, `useMyWorkDecisionsData` und
   `useDeputyDashboardDecisions` invalidieren ihre Entscheidungs-Caches
   gedebounced, wenn sich eine der geladenen Kindzeilen ändert.
@@ -113,7 +167,9 @@ gewählten Mandanten entspricht.
 
 ## Grenzen
 
-Die Migration wurde in dieser Umgebung nur syntaktisch mit PGlite geprüft,
+Die Migrationen wurden in PGlite geprüft,
 nicht gegen eine echte Supabase-/PostgreSQL-Instanz angewendet. Die
 Selbsttests und der echte Mehrverbindungstest benötigen eine Datenbank mit
-allen Migrationen (`DECISION_TEST_DATABASE_URL`).
+allen Migrationen (`DECISION_TEST_DATABASE_URL`). Ein Browserlauf mit zwei Fraktionsmitgliedschaften,
+Realtime und Deep Links wurde nicht ausgeführt; die Fraktionsdaten sind
+bewusst online-only.

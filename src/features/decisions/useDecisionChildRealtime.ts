@@ -95,6 +95,8 @@ function releaseSubscription(key: string, listener: ListenerEntry) {
 
 interface UseDecisionChildRealtimeOptions {
   tenantId?: string;
+  /** Mehrere persönliche Kontexte parallel; jeder erhält einen eigenen Kanal. */
+  tenantIds?: string[];
   decisionIds: string[];
   enabled?: boolean;
   onChange: () => void;
@@ -114,21 +116,31 @@ interface UseDecisionChildRealtimeOptions {
  */
 export function useDecisionChildRealtime({
   tenantId,
+  tenantIds,
   decisionIds,
   enabled = true,
   onChange,
 }: UseDecisionChildRealtimeOptions): void {
   const filter = decisionChildRealtimeFilter(decisionIds);
+  const scopedTenantIds = [...new Set([
+    ...(tenantIds ?? []),
+    ...(tenantId ? [tenantId] : []),
+  ].filter(Boolean))].sort();
+  const tenantKey = scopedTenantIds.join("|");
 
   useEffect(() => {
-    if (!enabled || !tenantId || !filter) return;
+    if (!enabled || !filter || scopedTenantIds.length === 0) return;
 
     const listener: ListenerEntry = { onChange, timer: null };
-    const key = acquireSubscription(tenantId, filter, listener);
+    const keys = scopedTenantIds.map((id) => acquireSubscription(id, filter, listener));
 
     return () => {
       if (listener.timer) clearTimeout(listener.timer);
-      releaseSubscription(key, listener);
+      // acquireSubscription zählt pro Mandant; beim Freigeben müssen alle
+      // Referenzen dieses Listeners wieder abgezogen werden.
+      for (const key of keys) releaseSubscription(key, listener);
     };
-  }, [enabled, filter, onChange, tenantId]);
+  // tenantKey ist die stabile, sortierte Identität der Mandantenliste.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, filter, onChange, tenantKey]);
 }

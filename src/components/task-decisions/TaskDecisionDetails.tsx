@@ -39,9 +39,10 @@ import { notify } from "@/lib/notify";
 import { useTenant } from "@/hooks/useTenant";
 import { archiveDecision as archiveDecisionRequest, markDecisionNotificationsRead, replyToDecisionResponse, setDecisionCreatorResponse } from "@/features/decisions/api";
 
-export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, highlightCommentId = null, highlightResponseId = null }: TaskDecisionDetailsProps) => {
+export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, highlightCommentId = null, highlightResponseId = null, contextTenantId, canManage = true }: TaskDecisionDetailsProps) => {
   const { currentTenant } = useTenant();
-  const tenantId = currentTenant?.id;
+  const tenantId = contextTenantId || currentTenant?.id;
+  const requestContext = tenantId ? { tenantId } : undefined;
   const [decision, setDecision] = useState<DecisionDetailsState | null>(null);
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
@@ -72,7 +73,7 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
 
   useEffect(() => {
     if (!decisionId || !isOpen || !tenantId) return;
-    void markDecisionNotificationsRead(decisionId);
+    void markDecisionNotificationsRead(decisionId, requestContext);
   }, [decisionId, isOpen, tenantId]);
 
   useEffect(() => {
@@ -120,6 +121,7 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
         `)
         .eq('id', decisionId)
         .eq('tenant_id', tenantId)
+        .setHeader('x-tenant-id', tenantId)
         .maybeSingle();
 
       if (decisionError) throw decisionError;
@@ -137,7 +139,8 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
         .from('task_decision_topics')
         .select('topic_id')
         .eq('tenant_id', tenantId)
-        .eq('decision_id', decisionId);
+        .eq('decision_id', decisionId)
+        .setHeader('x-tenant-id', tenantId);
       
       const topicIds = topicsData?.map((t: Record<string, any>) => t.topic_id) || [];
 
@@ -158,7 +161,8 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
             participant_id
           )
         `)
-        .eq('decision_id', decisionId);
+        .eq('decision_id', decisionId)
+        .setHeader('x-tenant-id', tenantId);
 
       if (participantsError) throw participantsError;
 
@@ -168,9 +172,8 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
         decisionData.created_by,
       ])];
       const { data: profiles, error: profilesError } = await supabase
-        .from('profiles')
-        .select('user_id, display_name, badge_color, avatar_url')
-        .in('user_id', userIds);
+        .rpc('list_decision_profiles', { p_tenant_id: tenantId, p_user_ids: userIds })
+        .setHeader('x-tenant-id', tenantId);
 
       if (profilesError) throw profilesError;
 
@@ -180,6 +183,7 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
         .from('task_decision_comments')
         .select('id, content, created_at, updated_at, parent_id, user_id')
         .eq('decision_id', decisionId)
+        .setHeader('x-tenant-id', tenantId)
         .order('created_at', { ascending: true });
 
       if (commentsError) throw commentsError;
@@ -299,7 +303,7 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
     setIsLoading(true);
     try {
       // Nur der Ersteller darf hier antworten; die Prüfung liegt serverseitig.
-      await setDecisionCreatorResponse(responseId, responseText.trim());
+      await setDecisionCreatorResponse(responseId, responseText.trim(), requestContext);
 
       notify.success("Erfolgreich", {
         description: "Antwort wurde gesendet."
@@ -323,7 +327,7 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
     
     setIsLoading(true);
     try {
-      await replyToDecisionResponse(parentResponseId, replyText.trim());
+      await replyToDecisionResponse(parentResponseId, replyText.trim(), requestContext);
 
       notify.success("Erfolgreich", { description: "Antwort wurde gesendet." 
 });
@@ -352,7 +356,8 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
           user_id: currentUserId,
           parent_id: parentId,
           content: commentContent.trim(),
-        }]);
+        }])
+        .setHeader('x-tenant-id', tenantId!);
 
       if (error) throw error;
 
@@ -389,7 +394,8 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
         .from('task_decision_comments')
         .update({ content: content.trim() })
         .eq('id', commentId)
-        .eq('user_id', currentUserId);
+        .eq('user_id', currentUserId)
+        .setHeader('x-tenant-id', tenantId!);
 
       if (error) throw error;
 
@@ -412,7 +418,8 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
           .from('task_decision_comments')
           .update({ content: DELETED_COMMENT_TEXT })
           .eq('id', commentId)
-          .eq('user_id', currentUserId);
+          .eq('user_id', currentUserId)
+          .setHeader('x-tenant-id', tenantId!);
 
         if (error) throw error;
       } else {
@@ -420,7 +427,8 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
           .from('task_decision_comments')
           .delete()
           .eq('id', commentId)
-          .eq('user_id', currentUserId);
+          .eq('user_id', currentUserId)
+          .setHeader('x-tenant-id', tenantId!);
 
         if (error) throw error;
       }
@@ -442,7 +450,7 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
     try {
       // Statuswechsel prüft die Datenbank (Ersteller/Büroleitung, zulässiger
       // Übergang) und setzt die Archivierungsfelder selbst.
-      await archiveDecisionRequest(decision.id);
+      await archiveDecisionRequest(decision.id, requestContext);
 
       // Erfolg melden BEVOR optionale Operationen laufen
       notify.success("Erfolgreich", {
@@ -471,7 +479,8 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
         .from('task_decisions')
         .update({ meeting_id: meetingId, pending_for_jour_fixe: false })
         .eq('id', decision.id)
-        .eq('tenant_id', tenantId!);
+        .eq('tenant_id', tenantId!)
+        .setHeader('x-tenant-id', tenantId!);
       if (error) throw error;
       setDecision((prev) => prev ? { ...prev, meeting_id: meetingId, pending_for_jour_fixe: false } : prev);
       notify.success("Zugeordnet", { description: "Entscheidung wurde dem Jour Fixe zugeordnet." 
@@ -491,7 +500,8 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
         .from('task_decisions')
         .update({ pending_for_jour_fixe: true, meeting_id: null })
         .eq('id', decision.id)
-        .eq('tenant_id', tenantId!);
+        .eq('tenant_id', tenantId!)
+        .setHeader('x-tenant-id', tenantId!);
       if (error) throw error;
       setDecision((prev) => prev ? { ...prev, meeting_id: null, pending_for_jour_fixe: true } : prev);
       notify.success("Vorgemerkt", { description: "Entscheidung wurde für den nächsten Jour Fixe vorgemerkt." 
@@ -672,16 +682,18 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
           <div className="flex items-center justify-between">
             <DialogTitle>{decision.title}</DialogTitle>
             <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setMeetingSelectorOpen(true)}
-                disabled={isLoading}
-              >
-                <CalendarDays className="h-4 w-4 mr-2" />
-                Zum Jour Fixe hinzufügen
-              </Button>
-              {isCreator && (
+              {canManage && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setMeetingSelectorOpen(true)}
+                  disabled={isLoading}
+                >
+                  <CalendarDays className="h-4 w-4 mr-2" />
+                  Zum Jour Fixe hinzufügen
+                </Button>
+              )}
+              {isCreator && canManage && (
                 <>
                   <Button
                     variant="outline"
@@ -732,7 +744,7 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
           )}
         </DialogHeader>
 
-        <DecisionFollowUpStatus decisionId={decision.id} />
+        <DecisionFollowUpStatus decisionId={decision.id} context={requestContext} />
 
         <div className="space-y-4">
           <div className={cn("grid gap-4", currentUserParticipant ? "md:grid-cols-2" : "grid-cols-1")}>
@@ -807,6 +819,7 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
                   onResponseSubmitted={loadDecisionDetails}
                   hasResponded={currentUserParticipant.responses && currentUserParticipant.responses.length > 0}
                   creatorId={decision.created_by}
+                  context={requestContext}
                 />
               </CardContent>
             </Card>

@@ -17,14 +17,24 @@ async function errorCode(response: Response): Promise<string> {
 describe("active tenant transport boundary", () => {
   beforeEach(() => setActiveTenantScope(null));
 
-  it("passes the active office to Edge Functions without leaking it to other origins", async () => {
+  it("uses the active office for Edge Functions when no explicit target is sent", async () => {
     setActiveTenantScope(scope);
     const send = vi.fn<typeof fetch>().mockResolvedValue(json({}));
     const scopedFetch = createTenantScopeFetch(base, send);
-    await scopedFetch(`${base}/functions/v1/send-document-email`, { method: "POST", headers: { "x-tenant-id": "tenant-b" }, body: "{}" });
+    await scopedFetch(`${base}/functions/v1/send-document-email`, { method: "POST", body: "{}" });
     expect(new Headers(send.mock.calls[0][1]?.headers).get("x-tenant-id")).toBe("tenant-a");
     await scopedFetch("https://other.example/functions/v1/test");
     expect(send.mock.calls[1][1]?.headers).toBeUndefined();
+  });
+
+  it("keeps an explicit decision target for Edge Functions", async () => {
+    setActiveTenantScope(scope);
+    const send = vi.fn<typeof fetch>().mockResolvedValue(json({}));
+    const scopedFetch = createTenantScopeFetch(base, send);
+    await scopedFetch(`${base}/functions/v1/send-decision-email`, {
+      method: "POST", headers: { "x-tenant-id": "tenant-b" }, body: "{}",
+    });
+    expect(new Headers(send.mock.calls[0][1]?.headers).get("x-tenant-id")).toBe("tenant-b");
   });
 
   it("rejects a late function response after switching offices", async () => {
@@ -44,16 +54,16 @@ describe("active tenant transport boundary", () => {
     expect(new Headers(send.mock.calls[0][1]?.headers).has("x-tenant-id")).toBe(false);
   });
 
-  it("adds a missing active-tenant filter to direct table reads", async () => {
+  it("scopes a direct table read to its explicit request target", async () => {
     setActiveTenantScope(scope);
     const send = vi.fn<typeof fetch>().mockResolvedValue(json([]));
     await createTenantScopeFetch(base, send)(`${base}/rest/v1/tasks?select=id,title`, {
       headers: { "x-tenant-id": "tenant-b" },
     });
     const url = new URL(String(send.mock.calls[0][0]));
-    expect(url.searchParams.get("tenant_id")).toBe("eq.tenant-a");
+    expect(url.searchParams.get("tenant_id")).toBe("eq.tenant-b");
     expect(url.searchParams.get("select")).toBe("id,title");
-    expect(new Headers(send.mock.calls[0][1]?.headers).get("x-tenant-id")).toBe("tenant-a");
+    expect(new Headers(send.mock.calls[0][1]?.headers).get("x-tenant-id")).toBe("tenant-b");
   });
 
   it("passes the office context to decision children without adding a tenant_id column", async () => {
@@ -119,7 +129,19 @@ describe("active tenant transport boundary", () => {
     expect(JSON.parse(String(send.mock.calls[0][1]?.body))).toMatchObject({ tenant_id: null });
   });
 
-  it("rejects foreign tenant RPC arguments", async () => {
+  it("rejects tenant RPC parameters that conflict with the explicit target", async () => {
+    setActiveTenantScope(scope);
+    const send = vi.fn<typeof fetch>().mockResolvedValue(json([]));
+    const response = await createTenantScopeFetch(base, send)(`${base}/rest/v1/rpc/example`, {
+      method: "POST",
+      headers: { "x-tenant-id": "tenant-b" },
+      body: JSON.stringify({ _tenant_id: "tenant-a" }),
+    });
+    expect(response.status).toBe(403);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("rejects foreign tenant RPC arguments without an explicit target", async () => {
     setActiveTenantScope(scope);
     const send = vi.fn<typeof fetch>().mockResolvedValue(json([]));
     const response = await createTenantScopeFetch(base, send)(`${base}/rest/v1/rpc/example`, {
@@ -187,7 +209,23 @@ describe("active tenant transport boundary", () => {
     expect(url.searchParams.get("tenant_id")).toBeNull();
   });
 
-  it("discards a response that arrives after a tenant switch", async () => {
+  it("keeps the explicit decision target while the global tenant changes", async () => {
+    setActiveTenantScope(scope);
+    let resolveResponse: ((response: Response) => void) | undefined;
+    const send = vi.fn<typeof fetch>().mockReturnValue(new Promise<Response>((resolve) => { resolveResponse = resolve; }));
+    const pending = createTenantScopeFetch(base, send)(`${base}/rest/v1/rpc/get_decision_page`, {
+      method: "POST",
+      headers: { "x-tenant-id": "tenant-b" },
+      body: JSON.stringify({ p_bucket: "open" }),
+    });
+    setActiveTenantScope({ ...scope, tenantId: "tenant-a-new" });
+    resolveResponse?.(json([{ id: "target-row" }]));
+    const response = await pending;
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual([{ id: "target-row" }]);
+  });
+
+  it("discards a response without explicit target that arrives after a tenant switch", async () => {
     setActiveTenantScope(scope);
     let resolveResponse: ((response: Response) => void) | undefined;
     const send = vi.fn<typeof fetch>().mockReturnValue(new Promise<Response>((resolve) => { resolveResponse = resolve; }));

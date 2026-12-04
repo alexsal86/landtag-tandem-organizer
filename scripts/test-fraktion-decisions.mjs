@@ -127,6 +127,9 @@ try {
       role text not null, is_active boolean not null default true,
       primary key (user_id, tenant_id)
     );
+    create table public.profiles (
+      user_id uuid primary key, display_name text, avatar_url text, badge_color text
+    );
     create table public.action_permissions (
       tenant_id uuid not null, action_key text not null,
       allowed_roles public.app_role[] not null, primary key (tenant_id, action_key)
@@ -326,6 +329,7 @@ try {
   await db.exec(await migration('20261202040000_decision_server_side_rules.sql'));
   await db.exec(await migration('20261204002301_fraktion_decision_completion.sql'));
   await db.exec(await migration('20261204002302_fraktion_decision_vote_rights.sql'));
+  await db.exec(await migration('20261204002303_fraktion_decision_personal_projection.sql'));
 
   // Ausgangsdaten: zwei Fraktionen, ein Büro und persönliche Mitgliedschaften.
   await q("insert into public.tenants (id,tenant_type) values ($1,'buero'),($2,'fraktion'),($3,'fraktion')",
@@ -433,6 +437,31 @@ try {
   assert.equal(await scalar('select public.can_access_decision($1,$2)', [decisionId, advising]), false);
   assert.equal(await scalar('select public.user_can_access_task_decision($1,$2)', [decisionId, member2]), true);
   assert.equal(await scalar('select public.can_access_decision($1,$2)', [decisionId, outsider]), false);
+  assert.equal(
+    await scalar('select count(*) from public.list_decision_profiles($1,$2::uuid[])', [faction, [member, member2]]),
+    2,
+    'Die Fraktionsprojektion liefert nur die angefragten persönlichen Mitglieder',
+  );
+  assert.equal(
+    await scalar('select count(*) from public.list_decision_profiles($1,$2::uuid[])', [faction, [outsider]]),
+    0,
+    'Die Fraktionsprojektion liefert keine Personen ohne Mitgliedschaft',
+  );
+  const versionProjection = await scalar(
+    'select jsonb_agg(to_jsonb(v)) from public.get_fraktion_decision_versions($1,$2::uuid[]) v',
+    [faction, [decisionId]],
+  );
+  assert.equal(versionProjection[0].procedure_kind, 'beschluss');
+  assert.equal(versionProjection[0].draft_version.version, 'v1');
+  assert.equal(versionProjection[0].content_hash, contentHash);
+  await as(outsider);
+  await request(faction);
+  await rejects(
+    q('select * from public.list_decision_profiles($1,$2::uuid[])', [faction, [member]]),
+    '42501', 'Fremde sehen keine Fraktionsprofile',
+  );
+  await as(member);
+  await request(faction);
   await request(office);
   await rejects(
     q('select public.get_fraktion_decision_version($1,$2)', [decisionId, faction]),

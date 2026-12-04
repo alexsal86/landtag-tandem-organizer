@@ -65,4 +65,8 @@ export interface TaskDecisionDetailsProps {
   onArchived?: () => void;
   highlightCommentId?: string | null;
   highlightResponseId?: string | null;
+  /** Zielmandant der geöffneten Entscheidung; nie der global aktive Büromandant bei Fraktionen. */
+  contextTenantId?: string;
+  /** Fraktionsverfahren sind lesend und persönlich abstimmbar; die Fassung bleibt unveränderlich. */
+  canManage?: boolean;
 }

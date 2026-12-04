@@ -31,12 +31,14 @@ interface DecisionDialogsProps {
   selectedDecisionId: string | null;
   setEditingDecisionId: (decisionId: string | null) => void;
   updateDecisionTabSettings: (value: { order: DecisionTabId[]; hiddenTabs: DecisionTabId[] }) => Promise<boolean>;
+  contextTenantId?: string | null;
+  canManageSelectedDecision?: boolean;
 }
 
-export function DecisionDialogs({ commentsDecisionId, commentsDecisionTitle, decisionTabOrder, defaultParticipantsOpen, deletingDecisionId, editingDecisionId, hiddenDecisionTabs, highlightCommentId, highlightResponseId, isDetailsOpen, meetingSelectorOpen, onCloseComments, onCloseDetails, onCommentsAdded, onDeleteConfirm, onDeleteDialogOpenChange, onMeetingOpenChange, onMeetingSelected, onOpenChangeDefaultParticipants, onSelectNextJourFixe, onUpdated, selectedDecisionId, setEditingDecisionId, updateDecisionTabSettings }: DecisionDialogsProps) {
+export function DecisionDialogs({ commentsDecisionId, commentsDecisionTitle, decisionTabOrder, defaultParticipantsOpen, deletingDecisionId, editingDecisionId, hiddenDecisionTabs, highlightCommentId, highlightResponseId, isDetailsOpen, meetingSelectorOpen, onCloseComments, onCloseDetails, onCommentsAdded, onDeleteConfirm, onDeleteDialogOpenChange, onMeetingOpenChange, onMeetingSelected, onOpenChangeDefaultParticipants, onSelectNextJourFixe, onUpdated, selectedDecisionId, setEditingDecisionId, updateDecisionTabSettings, contextTenantId, canManageSelectedDecision = true }: DecisionDialogsProps) {
   return (
     <>
-      {selectedDecisionId && <TaskDecisionDetails decisionId={selectedDecisionId} isOpen={isDetailsOpen} onClose={onCloseDetails} onArchived={onUpdated} highlightCommentId={highlightCommentId} highlightResponseId={highlightResponseId} />}
+      {selectedDecisionId && <TaskDecisionDetails decisionId={selectedDecisionId} isOpen={isDetailsOpen} onClose={onCloseDetails} onArchived={onUpdated} highlightCommentId={highlightCommentId} highlightResponseId={highlightResponseId} contextTenantId={contextTenantId ?? undefined} canManage={canManageSelectedDecision} />}
       {editingDecisionId && <DecisionEditDialog decisionId={editingDecisionId} isOpen={true} onClose={() => setEditingDecisionId(null)} onUpdated={onUpdated} />}
       {commentsDecisionId && <DecisionComments decisionId={commentsDecisionId} decisionTitle={commentsDecisionTitle} isOpen={!!commentsDecisionId} onClose={onCloseComments} onCommentAdded={onCommentsAdded} />}
       <DefaultParticipantsDialog open={defaultParticipantsOpen} onOpenChange={onOpenChangeDefaultParticipants} decisionTabSettings={{ order: decisionTabOrder, hiddenTabs: hiddenDecisionTabs, onSave: updateDecisionTabSettings }} />

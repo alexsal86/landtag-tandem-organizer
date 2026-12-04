@@ -26,6 +26,7 @@ interface DecisionForSidebar {
   id: string;
   title: string;
   description?: string | null;
+  tenant_id?: string;
   status: string;
   created_at: string;
   isCreator: boolean;
@@ -107,6 +108,7 @@ export function useDecisionSidebarData(decisions: DecisionForSidebar[], currentU
       id: string;
       decisionId: string;
       decisionTitle: string;
+      tenantId?: string;
       participantName: string | null;
       participantBadgeColor: string | null;
       participantUserId: string;
@@ -120,6 +122,7 @@ export function useDecisionSidebarData(decisions: DecisionForSidebar[], currentU
       id: string;
       decisionId: string;
       decisionTitle: string;
+      tenantId?: string;
       participantName: string | null;
       participantBadgeColor: string | null;
       participantUserId: string;
@@ -133,6 +136,7 @@ export function useDecisionSidebarData(decisions: DecisionForSidebar[], currentU
       id: string;
       decisionId: string;
       decisionTitle: string;
+      tenantId?: string;
       participantName: string | null;
       participantBadgeColor: string | null;
       participantUserId: string;
@@ -159,6 +163,7 @@ export function useDecisionSidebarData(decisions: DecisionForSidebar[], currentU
             id: latestResponse.id,
             decisionId: decision.id,
             decisionTitle: decision.title,
+            tenantId: decision.tenant_id,
             participantName: participant.profile?.display_name || null,
             participantBadgeColor: participant.profile?.badge_color || null,
             participantUserId: participant.user_id,
@@ -184,6 +189,7 @@ export function useDecisionSidebarData(decisions: DecisionForSidebar[], currentU
               id: latestResponse.id,
               decisionId: decision.id,
               decisionTitle: decision.title,
+              tenantId: decision.tenant_id,
               participantName: participant.profile?.display_name || null,
               participantBadgeColor: participant.profile?.badge_color || null,
               participantUserId: participant.user_id,
@@ -213,6 +219,7 @@ export function useDecisionSidebarData(decisions: DecisionForSidebar[], currentU
             id: latestResponse.id,
             decisionId: decision.id,
             decisionTitle: decision.title,
+            tenantId: decision.tenant_id,
             participantName: decision.creator?.display_name || null,
             participantBadgeColor: decision.creator?.badge_color || null,
             participantUserId: decision.creator?.user_id || "",

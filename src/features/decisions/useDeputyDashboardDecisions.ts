@@ -5,6 +5,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useTenant } from "@/hooks/useTenant";
 import type { Database } from "@/integrations/supabase/types";
 import { useDecisionChildRealtime } from "./useDecisionChildRealtime";
+import { decisionQueryKey, type DecisionRequestContext } from "./api";
 
 /** Bestehender Abgeordneten-Pfad: Entscheidungen ohne Antwort, mit `_decision_ids`. */
 export type DeputyDashboardDecision = Database["public"]["Functions"]["get_deputy_dashboard_decisions"]["Returns"][number];
@@ -15,15 +16,20 @@ export type DeputyDashboardEntry = Database["public"]["Functions"]["get_deputy_d
  * Entscheidungen für das Abgeordneten-Dashboard. `decisionIds` grenzt gezielt ein;
  * die Rückgabe bleibt die unveränderte Entscheidungsliste.
  */
-export function useDeputyDashboardDecisions(decisionIds?: string[]) {
+export function useDeputyDashboardDecisions(
+  decisionIds?: string[],
+  context?: DecisionRequestContext,
+) {
   const { user } = useAuth();
   const { currentTenant } = useTenant();
-  const tenantId = currentTenant?.id;
+  const tenantId = context?.tenantId?.trim() || currentTenant?.id;
   const qc = useQueryClient();
   const subscriptionId = useId();
   const enabled = !!user?.id && !!tenantId && (!decisionIds || decisionIds.length > 0);
   const query = useQuery<DeputyDashboardDecision[]>({
-    queryKey: ["deputy-dashboard-decisions", tenantId, user?.id, decisionIds ?? null],
+    queryKey: tenantId
+      ? decisionQueryKey(context, tenantId, "deputy-dashboard-decisions", user?.id, decisionIds ?? null)
+      : ["deputy-dashboard-decisions", tenantId, user?.id, decisionIds ?? null],
     enabled,
     // Kein Polling: der Realtime-Channel unten invalidiert bei jeder Änderung an Nudges,
     // Antworten und Entscheidungen dieses Mandanten.

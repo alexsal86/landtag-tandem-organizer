@@ -390,6 +390,17 @@ export interface DecisionBase {
   created_by: string;
   created_at: string;
   status: string;
+  /** Zielmandant der Entscheidung; bei persönlichen Fraktionsverfahren nicht der aktive Büromandant. */
+  tenant_id?: string;
+  tenant_name?: string;
+  tenant_type?: "buero" | "fraktion";
+  /** Persönliche Stimmberechtigung im Zielkontext (nur Fraktionsverfahren). */
+  can_vote?: boolean;
+  /** Verfahrensart der bestehenden Fraktionsoberfläche. */
+  procedure_kind?: "beschluss" | "mitzeichnung" | "fachliche_freigabe";
+  /** Verbindliche Entwurfsfassung, nur lesend projiziert. */
+  draft_version?: string;
+  draft_hash?: string;
   phase?: string | null;
   decided_at?: string | null;
   implementation_started_at?: string | null;

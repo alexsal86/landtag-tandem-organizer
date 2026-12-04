@@ -690,7 +690,8 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 ### `decisions.tenant-scope`
 
-- Die Migration ist syntaktisch mit PGlite geprüft, aber nicht gegen eine echte Supabase-/PostgreSQL-Instanz angewendet. Der Selbsttest decision_tenant_scope_selftest sowie die bestehenden Entscheidungs-Selbsttests wurden in dieser Umgebung nicht ausgeführt.
+- Die Migrationen sind in PGlite geprüft, aber nicht gegen eine echte Supabase-/PostgreSQL-Instanz angewendet. Der Selbsttest decision_tenant_scope_selftest sowie die bestehenden Entscheidungs-Selbsttests wurden in dieser Umgebung nicht ausgeführt. Der Transport-Test prüft explizite und rückwärtskompatible Client-Kontexte, aber keine echte JWT-, RLS- oder Server-Sitzung.
+- Die Oberflächenintegration ist typgeprüft; ein echter Browserlauf mit zwei Fraktionsmitgliedschaften, Mitgliedschaftsentzug, Realtime und Deep Links wurde nicht ausgeführt. Fraktionsdaten werden bewusst nicht offline gespeichert.
 - Kindtabellen ohne tenant_id (Antworten, Teilnehmende, Anhänge, Kommentare, Reaktionen) können nicht direkt per tenant_id gefiltert werden. Sie werden ausschließlich über die zugehörige, tenant-geprüfte Entscheidung oder deren IDs gelesen und abonniert; für breite Dashboards wird auf den Trigger aktualisierte task_decisions-Zeile zurückgegriffen.
 
 ### `decisions.search-pagination`
@@ -700,9 +701,9 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 ### `decisions.fraktion-procedures`
 
-- scripts/test-fraktion-decisions.mjs lief in PGlite, lädt zusätzlich die vorhandenen Schreibpfade 20261202010000 und 20261202040000 und antwortet über respond_to_decision. Er deckt Rollenrechte, Fassungsschutz, Teilnehmende, politische und administrative Antworten sowie alternative Schreibpfade ab, ersetzt aber keine echte Supabase-/PostgreSQL-Instanz, keine realen JWT-Sitzungen und keine Sicherheitsabnahme.
-- Politische Beschlüsse verlangen zusätzlich zur Aktion fraktion.decisions.vote die Rolle fraktionsmitglied; Mitzeichnung nutzt cosign, fachliche Freigabe nutzt approve. Echte Matrix-/E-Mail-Zustellung und die vollständige Oberfläche sind nicht abgenommen.
-- Freischaltsperre und Default Deny sind aktiv. Sicherheitsabnahme, vollständige Oberfläche und Fraktions-Folgeaktionen stehen aus.
+- scripts/test-fraktion-decisions.mjs lief in PGlite, lädt zusätzlich die vorhandenen Schreibpfade 20261202010000 und 20261202040000 und antwortet über respond_to_decision. Er deckt Rollenrechte, Fassungsschutz, Teilnehmende, politische und administrative Antworten, die neue Profil-/Fassungsprojektion sowie alternative Schreibpfade ab, ersetzt aber keine echte Supabase-/PostgreSQL-Instanz, keine realen JWT-Sitzungen und keine Sicherheitsabnahme.
+- Politische Beschlüsse verlangen zusätzlich zur Aktion fraktion.decisions.vote die Rolle fraktionsmitglied; Mitzeichnung nutzt cosign, fachliche Freigabe nutzt approve. Echte Matrix-/E-Mail-Zustellung und ein vollständiger Browserlauf mit mehreren Fraktionskontexten sind nicht abgenommen.
+- Freischaltsperre und Default Deny sind aktiv. Die Oberfläche lädt Fraktionsdaten nur online und nur bei read=true; Sicherheitsabnahme und Fraktions-Folgeaktionen stehen aus.
 - Vor Freischaltung die Sicherheitsabnahme in docs/fraktion-decisions.md vollständig nachweisen.
 - JWT-Isolation, Fassungsschutz, Stimmen und Folgeaktionen in einer echten isolierten Datenbank mit den späteren Migrationen ausführen.
 - Produktive Fraktionsoberfläche und mandantenbezogene Identitätsprojektionen abnehmen.

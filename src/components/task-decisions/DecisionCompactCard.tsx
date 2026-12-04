@@ -35,6 +35,7 @@ import { TaskDecisionResponse } from "./TaskDecisionResponse";
 import { TruncatedDescription } from "./TruncatedDescription";
 import { getAvatarParticipants, getBorderColor, getResponseSummary } from "./utils/decisionOverview";
 import { decisionOutcomeMeta, resolveDecisionOutcome } from "@/features/decisions/model";
+import { DecisionContextBadges } from "@/features/decisions/DecisionContextBadges";
 import type { DecisionRequest } from "./utils/decisionOverview";
 
 interface AttachmentFile {
@@ -66,6 +67,7 @@ interface DecisionCompactCardProps {
     responseId: string,
     text?: string,
     mode?: "creator_response" | "participant_followup",
+    tenantId?: string,
   ) => Promise<void>;
 }
 
@@ -161,9 +163,17 @@ export function DecisionCompactCard({
             {decision.hasResponded && decision.isParticipant && (
               <CheckCircle className="h-4 w-4 text-palette-green" />
             )}
+            <DecisionContextBadges
+              tenantType={decision.tenant_type}
+              tenantName={decision.tenant_name}
+              procedureKind={decision.procedure_kind}
+              draftVersion={decision.draft_version}
+              draftHash={decision.draft_hash}
+              canVote={decision.can_vote}
+            />
           </div>
 
-          {decision.isCreator ? (
+          {decision.isCreator && decision.tenant_type !== "fraktion" ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
                 <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
@@ -372,13 +382,14 @@ export function DecisionCompactCard({
         {decision.participants && decision.participants.length > 0 && (
           <div className="flex items-start justify-between gap-4 mt-4">
             <div className="flex-1 min-w-0 max-w-3xl" onClick={(e) => e.stopPropagation()}>
-              {decision.isParticipant && decision.participant_id && !decision.hasResponded && (
+              {decision.isParticipant && decision.participant_id && !decision.hasResponded && decision.can_vote !== false && (
                 <TaskDecisionResponse
                   decisionId={decision.id}
                   participantId={decision.participant_id}
                   onResponseSubmitted={onResponseSubmitted}
                   hasResponded={decision.hasResponded}
                   creatorId={decision.created_by}
+                  context={decision.tenant_id ? { tenantId: decision.tenant_id } : undefined}
                 />
               )}
             </div>
@@ -409,7 +420,7 @@ export function DecisionCompactCard({
                 }
               : undefined
           }
-          onReply={({ responseId, text, mode }) => onSendCreatorResponse(responseId, text, mode)}
+          onReply={({ responseId, text, mode }) => onSendCreatorResponse(responseId, text, mode, decision.tenant_id)}
         />
       </CardContent>
     </Card>

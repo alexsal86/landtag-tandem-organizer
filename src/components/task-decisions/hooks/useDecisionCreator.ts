@@ -14,7 +14,12 @@ import {
 import type { DecisionParticipantProfile } from "../types/domain";
 import { notify } from "@/lib/notify";
 import { DEFAULT_DECISION_RULE, normalizeDecisionRule, type DecisionRule } from "@/features/decisions/model";
-import { discardDecisionDraft } from "@/features/decisions/api";
+import {
+  createFraktionDecision,
+  discardDecisionDraft,
+  type DecisionContextSummary,
+  type FraktionDecisionKind,
+} from "@/features/decisions/api";
 
 type Profile = Pick<DecisionParticipantProfile, "user_id" | "display_name">;
 
@@ -50,6 +55,8 @@ interface UseDecisionCreatorParams {
   initialDescription?: string;
   onDecisionCreated: () => void;
   onCreatedWithId?: (decisionId: string) => void;
+  /** Persönliche Arbeitsbereiche für die bestehende Erstellungsoberfläche. */
+  decisionContexts?: DecisionContextSummary[];
 }
 
 export const useDecisionCreator = ({
@@ -62,9 +69,23 @@ export const useDecisionCreator = ({
   initialDescription,
   onDecisionCreated,
   onCreatedWithId,
+  decisionContexts,
 }: UseDecisionCreatorParams) => {
   const { currentTenant } = useTenant();
   const tenantId = currentTenant?.id;
+  const factionContexts = useMemo(
+    () => (decisionContexts ?? []).filter((context) => context.tenantType === "fraktion" && context.canManage),
+    [decisionContexts],
+  );
+  const [targetTenantId, setTargetTenantIdState] = useState(tenantId ?? "");
+  const targetContext = useMemo(
+    () => (decisionContexts ?? []).find((context) => context.tenantId === targetTenantId) ?? null,
+    [decisionContexts, targetTenantId],
+  );
+  const isFraktion = targetContext?.tenantType === "fraktion";
+  const [procedureKind, setProcedureKind] = useState<FraktionDecisionKind>("mitzeichnung");
+  const [draftVersion, setDraftVersion] = useState("1");
+  const [draftBody, setDraftBody] = useState("");
   const creationId = useRef(crypto.randomUUID());
   const [internalOpen, setInternalOpen] = useState(false);
   const isControlled = externalOpen !== undefined;
@@ -118,10 +139,18 @@ export const useDecisionCreator = ({
     if (isOpen) {
       setTitle(initialTitle || "");
       setDescription(initialDescription || "");
+      setTargetTenantIdState(tenantId ?? "");
     } else {
       setProfilesLoaded(false);
     }
-  }, [isOpen, initialTitle, initialDescription]);
+  }, [isOpen, initialTitle, initialDescription, tenantId]);
+
+  const setTargetTenantId = useCallback((nextTenantId: string) => {
+    setTargetTenantIdState(nextTenantId);
+    setProfilesLoaded(false);
+    setProfiles([]);
+    setSelectedUsers([]);
+  }, []);
 
   const handleTemplateChange = useCallback((templateId: string) => {
     setSelectedTemplateId(templateId);
@@ -135,15 +164,33 @@ export const useDecisionCreator = ({
 
   const loadProfiles = useCallback(async () => {
     try {
-      if (!tenantId) return;
+      const resolvedTenantId = targetTenantId || tenantId;
+      if (!resolvedTenantId) return;
       const { data: userData } = await supabase.auth.getUser();
       if (!userData.user) return;
+
+      if (targetContext?.tenantType === "fraktion") {
+        const { data, error } = await supabase
+          .rpc("list_decision_profiles", { p_tenant_id: resolvedTenantId })
+          .setHeader("x-tenant-id", resolvedTenantId);
+        if (error) throw error;
+        const profiles = (data ?? []).filter((profile) => profile.user_id !== userData.user.id);
+        setProfiles(profiles);
+        // Die Auswahl bleibt bewusst leer: Je nach Verfahrensart sind nur
+        // bestimmte Fraktionsrollen stimm- bzw. mitzeichnungsberechtigt. Die
+        // serverseitigen Guards bleiben maßgeblich, statt pauschal alle
+        // Mitglieder vorzuwählen.
+        setSelectedUsers([]);
+        setProfilesLoaded(true);
+        return;
+      }
 
       const { data: memberships, error: membershipError } = await supabase
         .from("user_tenant_memberships")
         .select("user_id")
-        .eq("tenant_id", tenantId)
-        .eq("is_active", true);
+        .eq("tenant_id", resolvedTenantId)
+        .eq("is_active", true)
+        .setHeader("x-tenant-id", resolvedTenantId);
       if (membershipError) throw membershipError;
 
       const memberIds = [...new Set((memberships ?? []).map(({ user_id }) => user_id))];
@@ -155,13 +202,14 @@ export const useDecisionCreator = ({
       }
 
       const { data, error } = await supabase
-        .from("profiles")
-        .select("user_id, display_name")
-        .in("user_id", memberIds)
-        .order("display_name");
+        .rpc("list_decision_profiles", {
+          p_tenant_id: resolvedTenantId,
+          p_user_ids: memberIds,
+        })
+        .setHeader("x-tenant-id", resolvedTenantId);
 
       if (error) throw error;
-      setProfiles(data ?? []);
+      setProfiles((data ?? []).map(({ user_id, display_name }) => ({ user_id, display_name })));
       const tenantUserIds = new Set((data ?? []).map(({ user_id }) => user_id));
 
       let defaultIds: string[] = [];
@@ -198,8 +246,8 @@ export const useDecisionCreator = ({
       }
 
       const { data: deputyIds, error: deputyError } = await supabase.rpc("list_task_deputy_ids", {
-        p_tenant_id: tenantId,
-      });
+        p_tenant_id: resolvedTenantId,
+      }).setHeader("x-tenant-id", resolvedTenantId);
       if (deputyError) throw deputyError;
       setSelectedUsers((deputyIds ?? []).filter((id) => tenantUserIds.has(id) && id !== userData.user.id));
 
@@ -210,13 +258,13 @@ export const useDecisionCreator = ({
       notify.error("Benutzer konnten nicht geladen werden");
       setProfilesLoaded(true);
     }
-  }, [tenantId]);
+  }, [targetContext?.tenantType, targetTenantId, tenantId]);
 
   useEffect(() => {
     if (isOpen && !profilesLoaded) {
       void loadProfiles();
     }
-  }, [isOpen, profilesLoaded, loadProfiles]);
+  }, [isOpen, profilesLoaded, loadProfiles, targetTenantId]);
 
   const resetForm = useCallback(() => {
     setTitle("");
@@ -231,6 +279,9 @@ export const useDecisionCreator = ({
     setVisibleToAll(true);
     setPriority(false);
     setDecisionRule({ ...DEFAULT_DECISION_RULE });
+    setProcedureKind("mitzeichnung");
+    setDraftVersion("1");
+    setDraftBody("");
     setSelectedTemplateId(DEFAULT_TEMPLATE_ID);
     const resetTemplate = getTemplateById(DEFAULT_TEMPLATE_ID);
     setCustomOptions(resetTemplate ? resetTemplate.options.map((option) => ({ ...option })) : []);
@@ -265,15 +316,55 @@ export const useDecisionCreator = ({
         throw new Error("User not authenticated");
       }
 
-      const tenantData = currentTenant;
-      if (!tenantData) throw new Error("Kein Büro ausgewählt");
+      const resolvedTenantId = targetTenantId || currentTenant?.id;
+      if (!resolvedTenantId) throw new Error("Kein Arbeitsbereich ausgewählt");
       const profileIds = new Set(profiles.map(({ user_id }) => user_id));
       const validSelectedUsers = selectedUsers.filter((userId) => profileIds.has(userId));
 
-      if (!visibleToAll && validSelectedUsers.length === 0) {
+      if ((isFraktion || !visibleToAll) && validSelectedUsers.length === 0) {
         notify.error("Fehler", {
-          description: "Bitte wählen Sie mindestens einen Benutzer aus Ihrem Tenant aus oder machen Sie die Entscheidung öffentlich."
+          description: isFraktion
+            ? "Bitte wählen Sie mindestens eine Person für das Fraktionsverfahren aus."
+            : "Bitte wählen Sie mindestens einen Benutzer aus oder machen Sie die Entscheidung öffentlich."
 });
+        return;
+      }
+
+      if (isFraktion) {
+        if (!draftVersion.trim() || !draftBody.trim()) {
+          notify.error("Fehler", {
+            description: "Verfahrensart, Entwurfsfassung und Entwurfstext sind für ein Fraktionsverfahren erforderlich."
+          });
+          return;
+        }
+
+        const created = await createFraktionDecision({
+          id: creationId.current,
+          kind: procedureKind,
+          draft: {
+            version: draftVersion.trim(),
+            body: draftBody.trim(),
+          },
+          title: title.trim(),
+          description: description.trim() || undefined,
+          participantIds: validSelectedUsers,
+          responseOptions: JSON.parse(JSON.stringify(currentOptions)),
+          decisionRule: normalizeDecisionRule(decisionRule),
+          responseDeadline: responseDeadline ? new Date(responseDeadline).toISOString() : undefined,
+        }, { tenantId: resolvedTenantId });
+        const createdDecision = created as { id?: string } | null;
+
+        notify.success("Fraktionsverfahren erstellt", {
+          description: procedureKind === "mitzeichnung"
+            ? "Die Mitzeichnung liegt jetzt bei den ausgewählten Fraktionsmitgliedern."
+            : "Das Fraktionsverfahren wurde mit verbindlicher Entwurfsfassung angelegt."
+        });
+
+        resetForm();
+        handleOpenChange(false);
+        creationId.current = crypto.randomUUID();
+        onDecisionCreated();
+        if (onCreatedWithId && createdDecision?.id) onCreatedWithId(createdDecision.id);
         return;
       }
 
@@ -285,7 +376,7 @@ export const useDecisionCreator = ({
         description: description.trim() || null,
         response_deadline: responseDeadline ? new Date(responseDeadline).toISOString() : null,
         created_by: userData.user.id,
-        tenant_id: tenantData.id,
+        tenant_id: resolvedTenantId,
         visible_to_all: visibleToAll,
         response_options: JSON.parse(JSON.stringify(currentOptions)),
         decision_rule: normalizeDecisionRule(decisionRule),
@@ -294,8 +385,8 @@ export const useDecisionCreator = ({
 
       const { data: decisionJson, error: decisionError } = await supabase.rpc("create_work_decision", {
         p_id: creationId.current, p_data: insertData, p_participants: validSelectedUsers,
-        p_tenant_id: tenantData.id, p_note_id: undefined,
-      });
+        p_tenant_id: resolvedTenantId, p_note_id: undefined,
+      }).setHeader("x-tenant-id", resolvedTenantId);
       const decision = decisionJson as unknown as { id: string };
 
       if (decisionError) {
@@ -384,7 +475,8 @@ export const useDecisionCreator = ({
       if (sendByEmail) {
         try {
           const { data: released, error: inviteError } = await supabase
-            .rpc("request_decision_email_invites", { _decision_id: decision.id, _tenant_id: tenantData.id });
+            .rpc("request_decision_email_invites", { _decision_id: decision.id, _tenant_id: resolvedTenantId })
+            .setHeader("x-tenant-id", resolvedTenantId);
 
           if (inviteError || released !== true) {
             debugConsole.error("Einladungsversand konnte nicht freigegeben werden:", inviteError);
@@ -429,6 +521,11 @@ export const useDecisionCreator = ({
     }
   }, [
     currentTenant,
+    isFraktion,
+    procedureKind,
+    draftBody,
+    draftVersion,
+    targetTenantId,
     caseItemId,
     caseFileId,
     currentOptions,
@@ -468,6 +565,17 @@ export const useDecisionCreator = ({
   return {
     isOpen,
     isControlled,
+    factionContexts,
+    targetTenantId,
+    setTargetTenantId,
+    targetContext,
+    isFraktion,
+    procedureKind,
+    setProcedureKind,
+    draftVersion,
+    setDraftVersion,
+    draftBody,
+    setDraftBody,
     handleOpenChange,
     loadProfiles,
     handleSubmit,
