@@ -43,9 +43,9 @@ Die Migration `20261204001900` ergänzt sechs ausdrücklich zu konfigurierende A
 | --- | --- |
 | `fraktion.decisions.read` | Geschäftsführung, parlamentarische Beratung, Verwaltung, Mitglied |
 | `fraktion.decisions.manage` | Geschäftsführung, parlamentarische Beratung |
-| `fraktion.decisions.vote` | Geschäftsführung, parlamentarische Beratung, Verwaltung, Mitglied |
+| `fraktion.decisions.vote` | Aktion für alle vier; politische Stimme nur `fraktionsmitglied` |
 | `fraktion.decisions.cosign` | Geschäftsführung, parlamentarische Beratung, Mitglied |
 | `fraktion.decisions.approve` | Parlamentarische Beratung |
 | `fraktion.decisions.finalize` | Geschäftsführung |
 
-Es werden keine Standardfreigaben gespeichert. Die persönliche Teilnahme verlangt zusätzlich eine aktuelle Mitgliedschaft im Fraktionsmandanten und den passenden serverseitigen Anfragekontext. Die organisatorische Bürozuordnung und das Leserecht für Fraktions-Fachvermerke tragen keine dieser Aktionen ein.
+Es werden keine Standardfreigaben gespeichert. Die persönliche Teilnahme verlangt zusätzlich eine aktuelle Mitgliedschaft im Fraktionsmandanten und den passenden serverseitigen Anfragekontext. Die organisatorische Bürozuordnung und das Leserecht für Fraktions-Fachvermerke tragen keine dieser Aktionen ein. Bei einem politischen `beschluss` ist `fraktion.decisions.vote` außerdem nur mit der Rolle `fraktionsmitglied` wirksam; Teilnehmende und persönliche Stimmen werden serverseitig entsprechend geprüft. Mitzeichnung und fachliche Freigabe bleiben eigene Aktionspfade.
