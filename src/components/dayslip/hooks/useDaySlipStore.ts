@@ -637,7 +637,7 @@ export function useDaySlipStore(userId: string, tenantId: string, options?: DayS
   const editorConfig = useMemo(() => ({
     namespace: "DaySlipEditor",
     theme: {
-      paragraph: "day-slip-item group relative mb-1.5 pl-6 before:absolute before:left-1 before:top-1/2 before:-translate-y-1/2 before:content-['–'] before:text-muted-foreground before:opacity-0 before:cursor-pointer before:select-none before:rounded before:px-0.5 before:border before:border-transparent before:transition-colors transition-all duration-200 [&.has-text]:before:opacity-100 hover:before:border-border/70 hover:before:bg-muted/40 hover:before:shadow-sm",
+      paragraph: "day-slip-item group relative mb-1.5 pl-1.5 transition-[padding] duration-150 hover:pl-7 before:pointer-events-none before:absolute before:left-0 before:top-1/2 before:-translate-y-1/2 before:content-['×'] before:text-sm before:text-muted-foreground before:opacity-0 before:transition-opacity hover:before:opacity-100",
       text: { bold: "font-bold", italic: "italic", underline: "underline", strikethrough: "line-through" },
       horizontalRule: "my-4 border-border/80",
     },

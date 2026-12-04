@@ -1178,7 +1178,6 @@ html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast].toast-large 
   background-color: hsl(var(--palette-amber) / 0.1);
   border: 1px solid hsl(var(--palette-amber) / 0.4);
 }
-.day-slip-item:has([data-lexical-text])::before { opacity: 1; }
 
 /* Tageszettel: verknüpfte Zeilen zeigen rechts ein Sprung-Symbol zum Objekt */
 .day-slip-item[data-source-id] { padding-right: 1.75rem; }

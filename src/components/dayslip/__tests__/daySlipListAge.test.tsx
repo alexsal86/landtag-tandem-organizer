@@ -34,7 +34,7 @@ describe("Tageszettel-Liste", () => {
     expect(row).toContainElement(screen.getByRole("button", { name: `Vorschau: ${text}` }));
   });
 
-  it("gibt Abhaken und Quellvorschau eigene 40-Pixel-Flächen ohne Textüberdeckung", () => {
+  it("zeigt das Abhaken erst beim Hovern und verschiebt nur den Titel", () => {
     const text = "Bericht prüfen";
     const entries = getDaySlipList(
       [{ id: "line", text }],
@@ -57,11 +57,12 @@ describe("Tageszettel-Liste", () => {
     const preview = screen.getByRole("button", { name: `Vorschau: ${text}` });
     const line = screen.getByRole("button", { name: text });
     const row = check.closest("li");
-    // Eigene 40-px-Ziele in den Seitenspalten, die Zeile reserviert 44 px Höhe
-    // und seitlichen Platz. Keine Pseudo-Fläche ragt in Text oder Nachbarzeile.
-    expect(row).toHaveClass("min-h-11", "pl-11", "pr-11");
-    expect(check).toHaveClass("size-10");
+    // Die Zeile beginnt links mit kleinem Abstand; das X erscheint nur bei Hover
+    // oder Tastaturfokus und schiebt ausschließlich den Titel etwas nach innen.
+    expect(row).toHaveClass("min-h-11", "pl-1.5", "pr-11");
+    expect(check).toHaveClass("size-7", "opacity-0", "group-hover:opacity-100");
     expect(preview).toHaveClass("size-10");
+    expect(line).toHaveClass("group-hover:pl-7");
     expect(check).not.toHaveClass("before:absolute");
     expect(preview).not.toHaveClass("after:absolute");
     expect(row).toContainElement(line);
@@ -88,8 +89,8 @@ describe("Tageszettel-Liste", () => {
 
     const check = screen.getByRole("button", { name: `Abhaken: ${text}` });
     const row = check.closest("li");
-    expect(row).toHaveClass("min-h-11", "pl-11", "pr-1");
-    expect(check).toHaveClass("size-10");
+    expect(row).toHaveClass("min-h-11", "pl-1.5", "pr-1");
+    expect(check).toHaveClass("size-7", "opacity-0");
     expect(check).not.toHaveClass("before:absolute");
     expect(screen.queryByRole("button", { name: `Vorschau: ${text}` })).not.toBeInTheDocument();
   });

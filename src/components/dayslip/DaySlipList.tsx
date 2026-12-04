@@ -1,5 +1,5 @@
 import { createElement, useMemo, type ReactNode } from "react";
-import { ArrowUpRight, Check, ChevronDown, List, ListTree, Plus, RotateCcw } from "lucide-react";
+import { ArrowUpRight, Check, ChevronDown, List, ListTree, Plus, RotateCcw, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DAY_SLIP_FILTERS, DAY_SLIP_GROUPS, matchesDaySlipFilter, type DaySlipFilter, type DaySlipListEntry } from "./daySlipListModel";
 import type { DaySlipPreviewTarget } from "./DaySlipSourcePreview";
@@ -96,11 +96,11 @@ export function DaySlipList({ entries, html, filter, grouped, readOnly, carryAge
           ? ` · aus Vortagen abgeleitet (seit ${formatDate(carryAge.sinceDayKey)})`
           : "";
         return (
-        <li key={id} data-done={done} data-priority={priority} className={cn("day-slip-item relative mb-1.5 flex min-h-11 items-center gap-1 pl-11", source ? "pr-11" : "pr-1")}>
-          {!readOnly && <button type="button" aria-label={`${done ? "Erneut öffnen" : "Abhaken"}: ${text}`} className="absolute left-0.5 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:bg-muted" onClick={() => onToggleDone(id)}>
-            {done ? <Check className="size-4" aria-hidden="true" /> : <span aria-hidden="true">–</span>}
+        <li key={id} data-done={done} data-priority={priority} className={cn("day-slip-item group relative mb-1.5 flex min-h-11 items-center gap-1 pl-1.5", source ? "pr-11" : "pr-1")}>
+          {!readOnly && <button type="button" aria-label={`${done ? "Erneut öffnen" : "Abhaken"}: ${text}`} className="pointer-events-none absolute left-0 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-muted focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100" onClick={() => onToggleDone(id)}>
+            {done ? <Check className="size-4" aria-hidden="true" /> : <X className="size-4" aria-hidden="true" />}
           </button>}
-          <button type="button" data-day-slip-list-line="true" data-line-id={id} className="min-w-0 flex-1 text-left whitespace-pre-wrap [overflow-wrap:anywhere]" onClick={() => onOpenLine(id)}>{contentById.get(id) ?? text}</button>
+          <button type="button" data-day-slip-list-line="true" data-line-id={id} className={cn("min-w-0 flex-1 text-left whitespace-pre-wrap [overflow-wrap:anywhere] transition-[padding] duration-150", !readOnly && "group-hover:pl-7 group-focus-within:pl-7")} onClick={() => onOpenLine(id)}>{contentById.get(id) ?? text}</button>
           {carried >= STALE_CARRY_THRESHOLD && (
             <span
               className="mt-0.5 inline-flex shrink-0 items-center gap-0.5 rounded border border-border/60 px-1 py-0.5 text-[10px] text-muted-foreground"

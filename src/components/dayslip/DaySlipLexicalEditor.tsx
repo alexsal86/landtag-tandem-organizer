@@ -312,9 +312,9 @@ export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: Da
         <EditorEditablePlugin editable={editable} />
         <DaySlipPages>
           <RichTextPlugin
-            contentEditable={<ContentEditable aria-keyshortcuts="Alt+Enter Alt+ArrowUp Alt+ArrowDown Tab Shift+Tab" className="editor-input min-h-full flex-1 p-4 text-sm focus:outline-none" />}
+            contentEditable={<ContentEditable aria-keyshortcuts="Alt+Enter Alt+ArrowUp Alt+ArrowDown Tab Shift+Tab" className="editor-input day-slip-editor-content min-h-full flex-1 text-sm focus:outline-none" />}
             placeholder={
-              <div className={`pointer-events-none absolute left-4 top-4 whitespace-pre-line text-base italic text-muted-foreground transition-opacity duration-200 ${isFocused ? "opacity-0" : "opacity-100"}`}>
+              <div className={`pointer-events-none absolute left-1.5 top-4 whitespace-pre-line text-base italic text-muted-foreground transition-opacity duration-200 ${isFocused ? "opacity-0" : "opacity-100"}`}>
                 {"Was steht heute an? Einfach drauflos schreiben …\n\n— Rückruf Joschka\n— Pressemitteilung Schulgesetz abstimmen\n— Unterlagen Ausschusssitzung"}
               </div>
             }
