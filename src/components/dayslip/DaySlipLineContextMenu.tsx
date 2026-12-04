@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { ExternalLink, History } from "lucide-react";
 import type { useDaySlipLineContextMenu } from "./hooks/useDaySlipLineContextMenu";
 
@@ -5,23 +6,36 @@ type DaySlipLineContextMenuProps = {
   contextMenu: ReturnType<typeof useDaySlipLineContextMenu>;
 };
 
-/** Kontextmenü einer Zeile an der Mausposition. */
+/** Kontextmenü einer Zeile an der Mausposition oder per Shift+F10. */
 export function DaySlipLineContextMenu({ contextMenu }: DaySlipLineContextMenuProps) {
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!contextMenu.menu?.keyboard) return;
+    const frame = requestAnimationFrame(() => {
+      menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [contextMenu.menu]);
+
   return (
     <>
       {contextMenu.menu && (
         <div
+          ref={menuRef}
+          role="menu"
+          aria-label="Zeilenbefehle"
           className="fixed z-[70] min-w-44 rounded-md border border-border bg-popover p-1 shadow-xl"
           style={{ left: contextMenu.menu.x, top: contextMenu.menu.y }}
           onClick={event => event.stopPropagation()}
           onMouseDown={event => event.stopPropagation()}
         >
-          {contextMenu.source && <button className="flex w-full items-center gap-1 rounded px-2 py-1 text-left text-sm hover:bg-accent" onClick={contextMenu.openSource}><ExternalLink className="h-3 w-3" />Original öffnen</button>}
+          {contextMenu.source && <button role="menuitem" className="flex w-full items-center gap-1 rounded px-2 py-1 text-left text-sm hover:bg-accent" onClick={contextMenu.openSource}><ExternalLink className="h-3 w-3" />Original öffnen</button>}
           {contextMenu.canCompleteLinkedTask && (
-            <button className="flex w-full rounded px-2 py-1 text-left text-sm hover:bg-accent" onClick={contextMenu.completeLinkedTask}>Aufgabe erledigen</button>
+            <button role="menuitem" className="flex w-full rounded px-2 py-1 text-left text-sm hover:bg-accent" onClick={contextMenu.completeLinkedTask}>Aufgabe erledigen</button>
           )}
-          <button className="flex w-full rounded px-2 py-1 text-left text-sm hover:bg-accent" onClick={contextMenu.createTask}>Als Aufgabe erstellen</button>
-          <button className="flex w-full rounded px-2 py-1 text-left text-sm hover:bg-accent" onClick={() => { void contextMenu.saveAsNote(); }}>Als Notiz speichern</button>
+          <button role="menuitem" className="flex w-full rounded px-2 py-1 text-left text-sm hover:bg-accent" onClick={contextMenu.createTask}>Als Aufgabe erstellen</button>
+          <button role="menuitem" className="flex w-full rounded px-2 py-1 text-left text-sm hover:bg-accent" onClick={() => { void contextMenu.saveAsNote(); }}>Als Notiz speichern</button>
           {contextMenu.snoozeOpen ? (
             <div className="space-y-1 p-1">
               <input
@@ -42,10 +56,10 @@ export function DaySlipLineContextMenu({ contextMenu }: DaySlipLineContextMenuPr
               </div>
             </div>
           ) : (
-            <button className="flex w-full rounded px-2 py-1 text-left text-sm hover:bg-accent" onClick={contextMenu.snooze}>Snoozen</button>
+            <button role="menuitem" className="flex w-full rounded px-2 py-1 text-left text-sm hover:bg-accent" onClick={contextMenu.snooze}>Snoozen</button>
           )}
-          <button className="flex w-full items-center gap-1 rounded px-2 py-1 text-left text-sm hover:bg-accent" onClick={contextMenu.showHistory}><History className="h-3 w-3" />Verlauf anzeigen</button>
-          <button className="flex w-full rounded px-2 py-1 text-left text-sm text-destructive hover:bg-destructive/10" onClick={contextMenu.remove}>Löschen</button>
+          <button role="menuitem" className="flex w-full items-center gap-1 rounded px-2 py-1 text-left text-sm hover:bg-accent" onClick={contextMenu.showHistory}><History className="h-3 w-3" />Verlauf anzeigen</button>
+          <button role="menuitem" className="flex w-full rounded px-2 py-1 text-left text-sm text-destructive hover:bg-destructive/10" onClick={contextMenu.remove}>Löschen</button>
         </div>
       )}
 

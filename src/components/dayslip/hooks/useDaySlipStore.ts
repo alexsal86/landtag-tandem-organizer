@@ -13,12 +13,13 @@ import { LabeledHorizontalRuleNode } from "@/components/lexical/LabeledHorizonta
 import { useDaySlipPersistence } from "./useDaySlipPersistence";
 import type { DaySlipLinkStateSnapshot } from "../offline/offlineStore";
 import {
-  type DaySlipDayData, type DaySlipLineEntry, type DaySlipSource,
+  type DaySlipDayData, type DaySlipLineEntry, type DaySlipSource, type DaySlipStore,
   type ResolvedItem, type ResolveTarget, type TaskOptions, type DaySlipSettings,
   toDayKey, extractLinesFromHtml, templateForDayKey, weekdayOfDayKey,
 } from "../dayslipTypes";
 import { appendEntries, appendStructuredLines, attachLineToAppointment, carryLines, collectCarryLines, completedArchiveDays, decideDayStart, emptyDay, moveLineToDay as moveLineToDayInStore, removeLineFromDay, reopenDaySlip, restoreLineToDay, setLineChecked, type RemovedDaySlipLine } from "../daySlipState";
 import { DAY_SLIP_SCHEMA_VERSION, plainTextFromHtml } from "../daySlipDocument";
+import { applyLocalUndo, localUndoBetween } from "../daySlipLocalUndo";
 import { createExportTarget, isExportTarget } from "../daySlipExport";
 import { collectLinkedIds, countLinkedIds, reconcileDaySlip, type DaySlipReconcileChanges } from "../daySlipReconcile";
 import { loadLinkedStates } from "../daySlipLinkStates";
@@ -85,6 +86,29 @@ export function useDaySlipStore(userId: string, tenantId: string, options?: DayS
     if (content) setEditorReloadToken(token => token + 1);
     return true;
   }, [ready, setStore, storeRef, todayKey]);
+
+  /**
+   * Bietet lokales Rückgängig für eine gerade ausgeführte lokale Übernahme.
+   * Zurückgenommen wird nur, solange die betroffenen Zeilen unverändert sind;
+   * Tagesabschluss und serverseitige Vorgänge bleiben davon unberührt.
+   */
+  const offerLocalUndo = useCallback((message: string, description: string, before: DaySlipStore, after: DaySlipStore) => {
+    const undo = localUndoBetween(before, after);
+    if (!undo) return;
+    notify.undoable(message, {
+      description,
+      duration: 8000,
+      onUndo: () => {
+        const restored = applyLocalUndo(storeRef.current, undo);
+        if (!restored) throw new Error("Die Zeilen wurden inzwischen geändert; ein Rückgängig wäre nicht mehr eindeutig.");
+        setStore(restored);
+        setEditorReloadToken(token => token + 1);
+      },
+      undoneMessage: "Übernahme zurückgenommen",
+      undoneDescription: "Die unveränderten Zeilen wurden entfernt.",
+      undoFailedMessage: "Übernahme konnte nicht zurückgenommen werden",
+    });
+  }, [setStore, storeRef]);
 
   const setSetting = useCallback(<K extends keyof DaySlipSettings>(key: K, action: SetStateAction<DaySlipSettings[K]>) => {
     if (!ready) return;
@@ -235,12 +259,14 @@ export function useDaySlipStore(userId: string, tenantId: string, options?: DayS
     const day = storeRef.current[todayKey];
     if (!day || day.carriedTo?.[lineId] || !text.trim()) return false;
     const source = day.sources?.[lineId];
-    const next = moveLineToDayInStore(storeRef.current, todayKey, lineId, text, source, targetDayKey);
-    if (next === storeRef.current) return false;
+    const before = storeRef.current;
+    const next = moveLineToDayInStore(before, todayKey, lineId, text, source, targetDayKey);
+    if (next === before) return false;
     setStore(next);
     setEditorReloadToken(token => token + 1);
+    offerLocalUndo("Zeile verschoben", "Rückgängig schiebt nur eine unveränderte Zeile zurück.", before, next);
     return true;
-  }, [ready, setStore, storeRef, todayKey]);
+  }, [offerLocalUndo, ready, setStore, storeRef, todayKey]);
 
   /** Hängt eine Zeile an den Termin um `time`; `14:30` nutzt diesen Weg. */
   const attachToAppointment = useCallback((lineId: string, text: string, time: string) => {
@@ -249,9 +275,13 @@ export function useDaySlipStore(userId: string, tenantId: string, options?: DayS
 
   const carryOver = useCallback(() => {
     if (!ready || processing.current || storeRef.current[todayKey]?.completedAt) return;
-    setStore(prev => carryLines(prev, todayKey, collectCarryLines(prev, todayKey)));
+    const before = storeRef.current;
+    const next = carryLines(before, todayKey, collectCarryLines(before, todayKey));
+    if (next === before) return;
+    setStore(next);
     setEditorReloadToken(token => token + 1);
-  }, [ready, setStore, storeRef, todayKey]);
+    offerLocalUndo("Zeilen übernommen", "Rückgängig entfernt nur unveränderte, übernommene Zeilen; bearbeitete bleiben stehen.", before, next);
+  }, [offerLocalUndo, ready, setStore, storeRef, todayKey]);
 
   const createResolvedItem = useCallback(async (item: ResolvedItem, key: string) => {
     if (!isExportTarget(item.target)) return;
@@ -426,8 +456,10 @@ export function useDaySlipStore(userId: string, tenantId: string, options?: DayS
     const pending = !todayData.dayTemplateInjected || !todayData.recurringInjected || (!todayData.weekPlanInjected && planned.length > 0);
     if (!pending) return;
     // Repeated inside the update so a parallel edit between render and update cannot add lines to a started slip.
-    changeDay(day => decideDayStart(day, { templateLines, recurringLines: recurring, weekPlanLines: planned }).day, true);
-  }, [ready, todayData.completedAt, todayData.recurringInjected, todayData.weekPlanInjected, todayData.dayTemplateInjected, settings.recurringItems, settings.weekPlan, settings.dayTemplates, settings.weekdayTemplates, todayKey, changeDay, options, calendarAppointmentTypes]);
+    const before = storeRef.current;
+    if (!changeDay(day => decideDayStart(day, { templateLines, recurringLines: recurring, weekPlanLines: planned }).day, true)) return;
+    offerLocalUndo("Automatisch übernommen", "Rückgängig entfernt nur unveränderte, automatisch übernommene Zeilen; die Entscheidung für heute bleibt bestehen.", before, storeRef.current);
+  }, [ready, todayData.completedAt, todayData.recurringInjected, todayData.weekPlanInjected, todayData.dayTemplateInjected, settings.recurringItems, settings.weekPlan, settings.dayTemplates, settings.weekdayTemplates, todayKey, changeDay, offerLocalUndo, storeRef, options, calendarAppointmentTypes]);
 
   // Refresh deadlines after reconnect/focus and periodically, including deadlines added later in the day.
   const [deadlineRefresh, setDeadlineRefresh] = useState(0);

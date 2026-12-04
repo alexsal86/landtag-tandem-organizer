@@ -14,11 +14,14 @@ type LineJumpTarget = { dayKey: string; lineId: string; edit: boolean };
  */
 export function useDaySlipLineJump({
   editorRef,
+  containerRef,
   editorReadyVersion,
   activeDayKey,
   enabled,
 }: {
   editorRef: RefObject<LexicalEditor | null>;
+  /** Panelbereich, damit das Highlight auch eine sichtbare Listenzeile findet. */
+  containerRef?: RefObject<HTMLElement | null>;
   editorReadyVersion: number;
   activeDayKey: string;
   enabled: boolean;
@@ -37,8 +40,13 @@ export function useDaySlipLineJump({
 
     const attempt = () => {
       const editor = editorRef.current;
-      const root = editor?.getRootElement();
-      const element = Array.from(root?.querySelectorAll<HTMLElement>("[data-line-id]") ?? []).find(line => line.dataset.lineId === target.lineId);
+      const scope = containerRef?.current ?? editor?.getRootElement();
+      // Der Editor bleibt beim Wechsel in die Liste versteckt im DOM. Deshalb
+      // zählt nur die sichtbare Zeile, egal ob im Editor oder in der Liste.
+      const element = Array.from(scope?.querySelectorAll<HTMLElement>("[data-line-id]") ?? []).find(line =>
+        line.dataset.lineId === target.lineId &&
+        !line.closest('[hidden], [aria-hidden="true"], details:not([open])'),
+      );
       if (!element) {
         if (attempts++ < 25) timer = setTimeout(attempt, 60);
         return;
@@ -72,7 +80,7 @@ export function useDaySlipLineJump({
 
     timer = setTimeout(attempt, 0);
     return () => clearTimeout(timer);
-  }, [activeDayKey, editorReadyVersion, editorRef, enabled, target]);
+  }, [activeDayKey, containerRef, editorReadyVersion, editorRef, enabled, target]);
 
   return { jumpTo, pending: target };
 }

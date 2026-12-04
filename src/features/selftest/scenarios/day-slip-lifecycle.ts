@@ -15,6 +15,7 @@ import { archivePageHasMore, pruneDaySlipStore } from "@/components/dayslip/dayS
 import { daySlipCacheKey } from "@/components/dayslip/hooks/useDaySlipPersistence";
 import { createExportTarget } from "@/components/dayslip/daySlipExport";
 import { openLineCount, openPastDays, resolveDayView, shiftDayKey, snoozePresets } from "@/components/dayslip/daySlipNavigation";
+import { applyLocalUndo, localUndoBetween } from "@/components/dayslip/daySlipLocalUndo";
 import { nextWeekdayKey, parseDaySlipLine } from "@/components/dayslip/daySlipShorthand";
 import { applyOutlineAction, type DaySlipOutlineLine } from "@/components/dayslip/daySlipOutline";
 import { summarizeDaySlipSync } from "@/components/dayslip/daySlipSyncStatus";
@@ -38,10 +39,12 @@ import { testDay } from "../fixtures";
 export const daySlipLifecycleScenario: TestScenario = {
   id: "day-slip-lifecycle",
   title: "Tageszettel-Lifecycle (Links → Neuladen → Übernahme auf Folgetag)",
-  description: "Schreibt einen Tageszettel mit verlinkten Zeilen (Notiz, Aufgabe, Vorgang, Entscheidung), lädt ihn neu, prüft Vorlagen-, Wochenplan- und Routinenentscheidung, die Übernahme auf den Folgetag und den Export ohne Dublette. Prüft zudem den Abschluss einer übernommenen Originalaufgabe.",
+  description: "Schreibt einen Tageszettel mit verlinkten Zeilen (Notiz, Aufgabe, Vorgang, Entscheidung), lädt ihn neu, prüft Vorlagen-, Wochenplan- und Routinenentscheidung, die Übernahme auf den Folgetag und den Export ohne Dublette. Prüft zudem den Abschluss einer übernommenen Originalaufgabe und das begrenzte lokale Rückgängig.",
   touches: ["day_slips", "tasks", "quick_notes"],
   features: ["dayslip"],
-  checks: ["Speichern und erneutes Laden", "Fremder Mandant wird beim Speichern abgewiesen", "Export-Ziele und lokaler Cache sind je Mandant getrennt", "Parallele Bearbeitung wird dreiseitig über stabile Zeilen-IDs zusammengeführt (Löschung, Formatierung, Reihenfolge, Wiedereröffnung, Metadaten)", "Zustandsabgleich verknüpfter Zeilen (erledigt, wieder geöffnet, Frist, gelöscht)", "Link-Erhalt bei Übernahme", "Keine doppelte Übernahme", "Abschluss der verknüpften Originalaufgabe", "Wochentag-Vorlage, Wochenplan und Routinen entscheiden einmal pro Tag; nur leere Zettel erhalten Vorlage und Plan", "Ausschuss-Vorlage aus den heutigen Terminarten (Kategorie, auch wiederkehrend)", "Archivierte Vorlagenentscheidung übersteht Speichern und Neuladen", "Export trifft dasselbe Ziel ohne Dublette (Aufgabe und Notiz)", "Schreiben in einen fremden Zettel wird verweigert, fremde Zettel bleiben unlesbar", "Stimmung übersteht Speichern und Neuladen", "Archiv trennt abgeschlossene und offene Tage nach dem Neuladen", "Frühere Tage ohne Abschluss bleiben lesbar", "Snooze-Vorschläge ohne doppeltes Ziel", "Löschen mit Rückgängig", "Abhaken und Tagesabschluss lassen sich zurücknehmen", "Offline: wartende Tage, Versuchsgrenze, Wochenrückblick, Zeilenverlauf und Wiedervorlage-Grund", "Alte Punkte: Alter aus Vortagen abgeleitet, dritte Mitnahme, Alterszeichen, dauerhafte Antwort „Noch aktuell?“, Rückgängig und Zusammenführung", "Getippte Kürzel ohne Automatik", "Outliner: Alt+↑/↓ verschiebt Zeilen mit Unterpunkten, Tab rückt Unterpunkte ein, Shift+Tab aus", "Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn", "Volltextsuche über alle Tage mit Datums-, Status- und Entitätsfiltern und Zeilensprung", "Tagesabschluss bündelt Fristen, Zusagen, Aufgaben, Unzugeordnetes, Wiedervorlagen und verlangt eine Bestätigung für offene Vortage"],
+  checks: ["Speichern und erneutes Laden", "Fremder Mandant wird beim Speichern abgewiesen", "Export-Ziele und lokaler Cache sind je Mandant getrennt", "Parallele Bearbeitung wird dreiseitig über stabile Zeilen-IDs zusammengeführt (Löschung, Formatierung, Reihenfolge, Wiedereröffnung, Metadaten)", "Zustandsabgleich verknüpfter Zeilen (erledigt, wieder geöffnet, Frist, gelöscht)", "Link-Erhalt bei Übernahme", "Keine doppelte Übernahme", "Abschluss der verknüpften Originalaufgabe", "Wochentag-Vorlage, Wochenplan und Routinen entscheiden einmal pro Tag; nur leere Zettel erhalten Vorlage und Plan", "Ausschuss-Vorlage aus den heutigen Terminarten (Kategorie, auch wiederkehrend)", "Archivierte Vorlagenentscheidung übersteht Speichern und Neuladen", "Export trifft dasselbe Ziel ohne Dublette (Aufgabe und Notiz)", "Schreiben in einen fremden Zettel wird verweigert, fremde Zettel bleiben unlesbar", "Stimmung übersteht Speichern und Neuladen", "Archiv trennt abgeschlossene und offene Tage nach dem Neuladen", "Frühere Tage ohne Abschluss bleiben lesbar", "Snooze-Vorschläge ohne doppeltes Ziel",         "Löschen mit Rückgängig",
+        "Abhaken und Tagesabschluss lassen sich zurücknehmen",
+        "Lokales Rückgängig nimmt nur unveränderte Übernahme, Vorlage und Verschiebung zurück; bearbeitete Zeile bleibt", "Offline: wartende Tage, Versuchsgrenze, Wochenrückblick, Zeilenverlauf und Wiedervorlage-Grund", "Alte Punkte: Alter aus Vortagen abgeleitet, dritte Mitnahme, Alterszeichen, dauerhafte Antwort „Noch aktuell?“, Rückgängig und Zusammenführung", "Getippte Kürzel ohne Automatik", "Outliner: Alt+↑/↓ verschiebt Zeilen mit Unterpunkten, Tab rückt Unterpunkte ein, Shift+Tab aus", "Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn", "Volltextsuche über alle Tage mit Datums-, Status- und Entitätsfiltern und Zeilensprung", "Tagesabschluss bündelt Fristen, Zusagen, Aufgaben, Unzugeordnetes, Wiedervorlagen und verlangt eine Bestätigung für offene Vortage"],
   limitations: [
     "Der Abschluss prüft die gespeicherte Originalaufgabe. Die Bedienung im Browser wird dabei nicht geprüft.",
     "Kürzel belegen die Zuordnung nur vor; erstellt wird erst mit dem Abschluss, und Mehrdeutiges bleibt Text.",
@@ -407,6 +410,67 @@ export const daySlipLifecycleScenario: TestScenario = {
         return failed.length
           ? { ok: false, message: `Zustandsabgleich weicht ab: ${failed.join(", ")}.`, details: checks }
           : { ok: true, message: "Erledigung hakt ab, Wiedereröffnung nimmt nur automatische Häkchen zurück, Löschung löst die Verknüpfung, Fristwechsel räumt nur die eigene Erinnerung, ein fremder Schritt wird gelöst.", details: checks };
+      },
+    },
+    {
+      id: "local-undo", label: "Lokales Rückgängig: Übernahme, Vorlage und Verschiebung nur unverändert, bearbeitete Zeile bleibt", kind: "logic",
+      run: async () => {
+        const today = toDayKey(new Date());
+        const yesterday = shiftDayKey(today, -1);
+        const targetDay = shiftDayKey(today, 3);
+        const empty = (): DaySlipDayData => ({ html: "", plainText: "" });
+        const withLine = (id: string, text: string): DaySlipDayData => appendEntries(empty(), [{ id, text }]);
+        const texts = (day: DaySlipDayData | undefined) => extractLinesFromHtml(day?.html ?? "").map(line => line.text);
+
+        // Unveränderte Übernahme: Zeile und Vermerk am Vortag gehen zusammen zurück.
+        const carryBefore: DaySlipStore = {
+          [yesterday]: withLine("carry", "Alter Punkt"),
+          [today]: empty(),
+        };
+        const carryAfter = carryLines(carryBefore, today, [{ id: "carry", text: "Alter Punkt", sourceDayKey: yesterday }]);
+        const carryUndo = localUndoBetween(carryBefore, carryAfter);
+        const carryRestored = carryUndo ? applyLocalUndo(carryAfter, carryUndo) : null;
+
+        // Automatische Vorlage: Die Zeile geht zurück, die Entscheidung für heute bleibt.
+        const templateBefore: DaySlipStore = { [today]: empty() };
+        const templateDecision = decideDayStart(templateBefore[today], {
+          templateLines: ["Plenartag"], recurringLines: [], weekPlanLines: [],
+        });
+        const templateAfter: DaySlipStore = { [today]: templateDecision.day };
+        const templateUndo = localUndoBetween(templateBefore, templateAfter);
+        const templateRestored = templateUndo ? applyLocalUndo(templateAfter, templateUndo) : null;
+
+        // Unveränderte Verschiebung: Zeile und Zieltag kehren an ihren Platz zurück.
+        const moveBefore: DaySlipStore = { [today]: withLine("move", "Bericht") };
+        const moveAfter = moveLineToDay(moveBefore, today, "move", "Bericht", undefined, targetDay);
+        const moveUndo = localUndoBetween(moveBefore, moveAfter);
+        const moveRestored = moveUndo ? applyLocalUndo(moveAfter, moveUndo) : null;
+
+        // Eine bearbeitete Zeile bleibt stehen; der ganze Vorgang wird nicht halb zurückgenommen.
+        const editedAfter: DaySlipStore = {
+          ...carryAfter,
+          [today]: { ...carryAfter[today], html: toParagraphHtml({ id: "carry", text: "Alter Punkt geändert" }), plainText: "Alter Punkt geändert" },
+        };
+        const editedRestored = carryUndo ? applyLocalUndo(editedAfter, carryUndo) : null;
+
+        const checks = {
+          uebernahmeZurueck: carryRestored !== null
+            && texts(carryRestored[today]).length === 0
+            && carryRestored[yesterday].carriedTo === undefined,
+          vorlageZurueck: templateRestored !== null
+            && texts(templateRestored[today]).length === 0
+            && templateRestored[today].dayTemplateInjected === true,
+          verschiebungZurueck: moveRestored !== null
+            && texts(moveRestored[today]).join() === "Bericht"
+            && moveRestored[today].carriedTo === undefined
+            && texts(moveRestored[targetDay]).length === 0,
+          bearbeitetBleibt: editedRestored === null
+            && texts(editedAfter[today]).join() === "Alter Punkt geändert",
+        };
+        const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        return failed.length
+          ? { ok: false, message: `Lokales Rückgängig weicht ab: ${failed.join(", ")}.`, details: checks }
+          : { ok: true, message: "Unveränderte Übernahme, automatische Vorlage und Verschiebung werden zurückgenommen; eine bearbeitete Zeile bleibt stehen.", details: checks };
       },
     },
     {

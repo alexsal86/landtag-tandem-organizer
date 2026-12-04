@@ -65,7 +65,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `appointment-briefing-lifecycle` | Briefing-Lifecycle (vergeben → Aufgabe → vorlegen → freigeben) | 3 | 23 | — |
 | `case-item-lifecycle` | Vorgangs-Lifecycle (Am Zug → Schritt → Wiedervorlage → Entscheidung → Tageszettel → Abschluss) | 10 | 9 | — |
 | `daily-briefing-lifecycle` | Tages-Briefings (Vortag-Regel) | 1 | 0 | — |
-| `day-slip-lifecycle` | Tageszettel-Lifecycle (Links → Neuladen → Übernahme auf Folgetag) | 3 | 26 | — |
+| `day-slip-lifecycle` | Tageszettel-Lifecycle (Links → Neuladen → Übernahme auf Folgetag) | 3 | 27 | — |
 | `decision-lifecycle` | Entscheidungs-Lifecycle (active → open → archived) | 17 | 23 | — |
 | `event-planning-lifecycle` | Event-Planung (komplett: Termine, Speaker, Checkliste, Timeline) | 6 | 0 | — |
 | `letter-lifecycle` | Brief-Lifecycle (Entwurf → Prüfung → Freigabe → Archiv und Folgeaufgabe) | 6 | 5 | — |
@@ -214,6 +214,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `day-slip-lifecycle` | `merge-three-way` | Dreiseitige Zusammenführung: Löschung, Formatierung, Reihenfolge, Wiedereröffnung und Metadaten | logic | — |
 | `day-slip-lifecycle` | `template-flag-persisted` | Vorlagenentscheidung bleibt nach Speichern und Neuladen erhalten | db | — |
 | `day-slip-lifecycle` | `link-state-reconcile` | Verknüpfte Zeilen folgen Erledigung, Wiedereröffnung, Frist und Löschung | logic | — |
+| `day-slip-lifecycle` | `local-undo` | Lokales Rückgängig: Übernahme, Vorlage und Verschiebung nur unverändert, bearbeitete Zeile bleibt | logic | — |
 | `day-slip-lifecycle` | `template-from-appointment` | Ausschuss-Vorlage zählt nur die Terminkategorie, nie den Titel | logic | — |
 | `day-slip-lifecycle` | `start-injection-once` | Vorlage, Wochenplan und Routinen entscheiden einmal pro Tag | logic | — |
 | `day-slip-lifecycle` | `week-plan-manual-adoption` | Fehlende Wochenplan-Zeilen bleiben sichtbar und lassen sich nachtragen | logic | — |
@@ -524,13 +525,14 @@ Keine Prüfungen deklariert.
 17. Snooze-Vorschläge ohne doppeltes Ziel
 18. Löschen mit Rückgängig
 19. Abhaken und Tagesabschluss lassen sich zurücknehmen
-20. Offline: wartende Tage, Versuchsgrenze, Wochenrückblick, Zeilenverlauf und Wiedervorlage-Grund
-21. Alte Punkte: Alter aus Vortagen abgeleitet, dritte Mitnahme, Alterszeichen, dauerhafte Antwort „Noch aktuell?“, Rückgängig und Zusammenführung
-22. Getippte Kürzel ohne Automatik
-23. Outliner: Alt+↑/↓ verschiebt Zeilen mit Unterpunkten, Tab rückt Unterpunkte ein, Shift+Tab aus
-24. Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn
-25. Volltextsuche über alle Tage mit Datums-, Status- und Entitätsfiltern und Zeilensprung
-26. Tagesabschluss bündelt Fristen, Zusagen, Aufgaben, Unzugeordnetes, Wiedervorlagen und verlangt eine Bestätigung für offene Vortage
+20. Lokales Rückgängig nimmt nur unveränderte Übernahme, Vorlage und Verschiebung zurück; bearbeitete Zeile bleibt
+21. Offline: wartende Tage, Versuchsgrenze, Wochenrückblick, Zeilenverlauf und Wiedervorlage-Grund
+22. Alte Punkte: Alter aus Vortagen abgeleitet, dritte Mitnahme, Alterszeichen, dauerhafte Antwort „Noch aktuell?“, Rückgängig und Zusammenführung
+23. Getippte Kürzel ohne Automatik
+24. Outliner: Alt+↑/↓ verschiebt Zeilen mit Unterpunkten, Tab rückt Unterpunkte ein, Shift+Tab aus
+25. Archiv: erledigt/zugewiesen/offen, Suche, Datumsnachbarn
+26. Volltextsuche über alle Tage mit Datums-, Status- und Entitätsfiltern und Zeilensprung
+27. Tagesabschluss bündelt Fristen, Zusagen, Aufgaben, Unzugeordnetes, Wiedervorlagen und verlangt eine Bestätigung für offene Vortage
 
 ### `decision-lifecycle`
 

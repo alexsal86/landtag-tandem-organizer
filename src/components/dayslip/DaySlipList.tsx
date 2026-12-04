@@ -96,11 +96,11 @@ export function DaySlipList({ entries, html, filter, grouped, readOnly, carryAge
           ? ` · aus Vortagen abgeleitet (seit ${formatDate(carryAge.sinceDayKey)})`
           : "";
         return (
-        <li key={id} data-done={done} data-priority={priority} className="day-slip-item relative mb-1.5 flex items-start gap-1 pl-6">
-          {!readOnly && <button type="button" aria-label={`${done ? "Erneut öffnen" : "Abhaken"}: ${text}`} className="absolute left-1 top-1/2 grid size-4 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:bg-muted" onClick={() => onToggleDone(id)}>
-            {done ? <Check className="size-3" aria-hidden="true" /> : <span aria-hidden="true">–</span>}
+        <li key={id} data-done={done} data-priority={priority} className={cn("day-slip-item relative mb-1.5 flex min-h-11 items-center gap-1 pl-11", source ? "pr-11" : "pr-1")}>
+          {!readOnly && <button type="button" aria-label={`${done ? "Erneut öffnen" : "Abhaken"}: ${text}`} className="absolute left-0.5 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:bg-muted" onClick={() => onToggleDone(id)}>
+            {done ? <Check className="size-4" aria-hidden="true" /> : <span aria-hidden="true">–</span>}
           </button>}
-          <button type="button" className="min-w-0 flex-1 text-left whitespace-pre-wrap [overflow-wrap:anywhere]" onClick={() => onOpenLine(id)}>{contentById.get(id) ?? text}</button>
+          <button type="button" data-day-slip-list-line="true" data-line-id={id} className="min-w-0 flex-1 text-left whitespace-pre-wrap [overflow-wrap:anywhere]" onClick={() => onOpenLine(id)}>{contentById.get(id) ?? text}</button>
           {carried >= STALE_CARRY_THRESHOLD && (
             <span
               className="mt-0.5 inline-flex shrink-0 items-center gap-0.5 rounded border border-border/60 px-1 py-0.5 text-[10px] text-muted-foreground"
@@ -111,7 +111,7 @@ export function DaySlipList({ entries, html, filter, grouped, readOnly, carryAge
               <RotateCcw className="size-2.5" aria-hidden="true" />{carried}×
             </span>
           )}
-          {source && <button type="button" aria-label={`Vorschau: ${text}`} className="shrink-0 rounded p-0.5 text-primary hover:bg-muted" aria-haspopup="dialog" onClick={event => onOpenSource({ source, text, anchor: event.currentTarget })}><ArrowUpRight className="size-4" aria-hidden="true" /></button>}
+          {source && <button type="button" aria-label={`Vorschau: ${text}`} className="absolute right-0.5 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded text-primary hover:bg-muted" aria-haspopup="dialog" onClick={event => onOpenSource({ source, text, anchor: event.currentTarget })}><ArrowUpRight className="size-4" aria-hidden="true" /></button>}
         </li>
         );
       })}

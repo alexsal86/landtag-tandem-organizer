@@ -1,6 +1,6 @@
 import { DaySlipSourcePreview, type DaySlipPreviewTarget } from "./DaySlipSourcePreview";
 import { DaySlipAppointments } from "./DaySlipAppointments";
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { endOfDay, startOfDay } from "date-fns";
 import { useQueryClient } from "@tanstack/react-query";
@@ -69,6 +69,11 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
   const [calendarAppointmentTypes, setCalendarAppointmentTypes] = useState<string[] | undefined>(undefined);
   const storeOptions = useMemo(() => ({ calendarAppointmentTypes }), [calendarAppointmentTypes]);
   const ds = useDaySlipStore(userId, tenantId, storeOptions);
+  const {
+    acknowledgeAgePrompt,
+    clearAgePromptAnswer,
+    todayKey: answerAgeTodayKey,
+  } = ds;
   const chrome = useDaySlipPanelChrome();
   const { open, setOpen, docked, layout, showSettings, showArchive, showSearch, switchView, contentTransitioning, closing, closePanel, openRequest, openPanel, triggerRef, panelRef } = chrome;
   // Das schwebende Panel deckt den Inhalt ab und verhält sich wie ein Dialog;
@@ -102,6 +107,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
   }, [ds.ready, ds.todayKey, tenantId, queryClient]);
 
   const [sourcePreview, setSourcePreview] = useState<DaySlipPreviewTarget | null>(null);
+  const recentLineRef = useRef<{ dayKey: string; lineId: string } | null>(null);
   const [grouped, setGrouped] = useState(true);
   const [listFilter, setListFilter] = useState<DaySlipFilter>("all");
   const listEntries = getDaySlipList(ds.allLineEntries, ds.todayData.sources, new Set(ds.openLines.map(line => line.id)), new Set(ds.struckLineIds));
@@ -126,6 +132,15 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
   );
   useEffect(() => { setSourcePreview(null); }, [dayView.key, grouped, listFilter, open, showSettings, showArchive, showSearch]);
   const viewOpenCount = useMemo(() => openLineCount(viewDay), [viewDay]);
+  const rememberLine = useCallback((dayKey: string, lineId: string) => {
+    recentLineRef.current = { dayKey, lineId };
+  }, []);
+  const rememberFocusedLine = useCallback((event: ReactFocusEvent<HTMLElement>) => {
+    const target = event.target instanceof HTMLElement ? event.target : null;
+    const line = target?.closest<HTMLElement>("[data-line-id]");
+    if (!line?.dataset.lineId) return;
+    rememberLine(line.dataset.dayKey ?? dayView.key, line.dataset.lineId);
+  }, [dayView.key, rememberLine]);
   // Planned lines the automatic start decision left out because today's slip had already begun.
   const missingPlanLines = useMemo(() => {
     if (!ds.weekPlan?.applied || !ds.todayData.weekPlanInjected) return [];
@@ -139,16 +154,16 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
   const staleLines = useMemo(() => staleCarryAgeLines(ds.todayData, todayCarryAges), [ds.todayData, todayCarryAges]);
   // „Ja, bleibt“ gilt dauerhaft für diesen Tag; Rückgängig nimmt Antwort und Ausblenden zurück.
   const answerAgePrompt = useCallback(() => {
-    if (!ds.acknowledgeAgePrompt()) return;
-    setAgePromptDay(ds.todayKey);
+    if (!acknowledgeAgePrompt()) return;
+    setAgePromptDay(answerAgeTodayKey);
     notify.undoable("„Noch aktuell?“ beantwortet", {
       description: "Rückgängig fragt beim nächsten Öffnen wieder.",
       duration: 6000,
-      onUndo: () => { ds.clearAgePromptAnswer(); setAgePromptDay(null); },
+      onUndo: () => { clearAgePromptAnswer(); setAgePromptDay(null); },
       undoneMessage: "Antwort zurückgenommen",
       undoneDescription: "„Noch aktuell?“ fragt beim nächsten Öffnen wieder.",
     });
-  }, [ds.acknowledgeAgePrompt, ds.clearAgePromptAnswer, ds.todayKey]);
+  }, [acknowledgeAgePrompt, clearAgePromptAnswer, answerAgeTodayKey]);
   const sync = useMemo(() => summarizeDaySlipSync({
     pending: ds.pending,
     online: ds.online,
@@ -198,13 +213,22 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
   }, [open, panelRef, animateClosePanel]);
 
   // Beim ausdrücklichen Öffnen steht der Cursor in der ersten Zeile; ein beim
-  // Laden wiederhergestellter Zettel stiehlt keinen Fokus.
+  // Laden wiederhergestellter Zettel stiehlt keinen Fokus. Bei vorhandenen
+  // Zeilen verdeckt die gruppierte Liste den Editor: Dann bekommt die erste
+  // sichtbare Listenzeile den Fokus, nicht der verborgene Editor.
   const focusedOpenRequestRef = useRef(0);
   useEffect(() => {
     if (!open || openRequest === 0 || focusedOpenRequestRef.current === openRequest) return;
     if (!ds.ready || !dayView.isToday || showSettings || showArchive || showSearch || ds.resolveMode) return;
     focusedOpenRequestRef.current = openRequest;
     const frame = requestAnimationFrame(() => {
+      if (showLineList) {
+        const firstVisible = Array.from(
+          panelRef.current?.querySelectorAll<HTMLElement>("[data-day-slip-list-line]") ?? [],
+        ).find(node => !node.closest("details:not([open])"));
+        firstVisible?.focus({ preventScroll: true });
+        return;
+      }
       const editor = ds.editorRef.current;
       if (!editor?.isEditable()) return;
       // Lexical setzt beim Focus nur die Auswahl; das DOM-Fokusziel wird
@@ -217,7 +241,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
       }, { discrete: true });
     });
     return () => cancelAnimationFrame(frame);
-  }, [open, openRequest, ds.ready, ds.editorRef, ds.resolveMode, dayView.isToday, showSettings, showArchive, showSearch]);
+  }, [open, openRequest, ds.ready, ds.editorRef, ds.resolveMode, dayView.isToday, showSettings, showArchive, showSearch, showLineList, panelRef]);
 
   const dragDrop = useDaySlipDragDrop({
     canDrop: canDropToDaySlip,
@@ -281,15 +305,30 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
   const search = useDaySlipSearch({ tenantId, ready: ds.ready, store: ds.store, online: ds.online });
   const { jumpTo: jumpToLine } = useDaySlipLineJump({
     editorRef: ds.editorRef,
+    containerRef: panelRef,
     editorReadyVersion: ds.editorReadyVersion,
     activeDayKey: dayView.key,
     enabled: open && !showSettings && !showArchive && !showSearch,
   });
 
+  // Beim Zurückkehren aus Editor, Suche oder Triage wird die zuletzt
+  // fokussierte Zeile mit dem vorhandenen Sprung-Highlight kurz markiert.
+  const highlightRecentLine = useCallback(() => {
+    const target = recentLineRef.current;
+    if (!target || target.dayKey !== dayView.key) return;
+    jumpToLine(target.dayKey, target.lineId);
+  }, [dayView.key, jumpToLine]);
+
   const openFlatEditor = useCallback(() => {
     setGrouped(false);
     setListFilter("all");
   }, []);
+
+  const toggleGroupedList = useCallback(() => {
+    const next = !grouped;
+    setGrouped(next);
+    if (next) highlightRecentLine();
+  }, [grouped, highlightRecentLine]);
 
   const addEditorLine = () => {
     openFlatEditor();
@@ -307,6 +346,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
 
   /** Öffnet den Treffer-Tag (lädt ihn bei Bedarf nach) und springt zu seiner Zeile. */
   const openSearchHit = useCallback(async (hit: DaySlipSearchHit) => {
+    recentLineRef.current = { dayKey: hit.dayKey, lineId: hit.lineId };
     if (!ds.store[hit.dayKey] && !await ds.loadArchiveDay(hit.dayKey)) {
       notify.error(`Der Tageszettel vom ${formatDate(hit.dayKey)} konnte nicht geladen werden.`);
       return;
@@ -321,6 +361,20 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
   const openSearchEntity = useCallback((entity: DaySlipSearchEntity) => {
     navigate(sourcePath({ type: entity.type, id: entity.id }));
   }, [navigate]);
+
+  const toggleSearchView = useCallback(() => {
+    const closing = showSearch;
+    switchView(showSearch ? "default" : "search");
+    if (closing) highlightRecentLine();
+  }, [highlightRecentLine, showSearch, switchView]);
+
+  const returnToSheet = useCallback(() => {
+    const fromSearchOrTriage = showSearch || ds.resolveMode;
+    switchView("default");
+    ds.setResolveMode(false);
+    if (!showSettings && !showArchive && !showSearch) switchToToday();
+    if (fromSearchOrTriage) highlightRecentLine();
+  }, [ds, highlightRecentLine, showArchive, showSearch, showSettings, switchToToday, switchView]);
 
   const settings = useDaySlipSettingsForm({
     store: ds.store,
@@ -396,6 +450,8 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
     const target = e.target as HTMLElement;
     const item = target.closest(".day-slip-item") as HTMLElement | null;
     if (!item) return;
+    const lineId = item.dataset.lineId;
+    if (lineId) recentLineRef.current = { dayKey: dayView.key, lineId };
     const rect = item.getBoundingClientRect();
     const source = viewDay.sources?.[item.dataset.lineId ?? ""] ?? readSourceFromDataset(item.dataset);
     if (source && rect.right - e.clientX <= 28) {
@@ -406,10 +462,73 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
     if (!dayView.isToday || ds.todayData.completedAt || ds.isProcessing || e.clientX - rect.left > 24) return;
     const lineText = (item.textContent ?? "").trim();
     if (!lineText || isRuleLine(lineText)) return;
-    const lineId = item.dataset.lineId;
     if (!lineId) return;
     ds.toggleStrike(lineId);
-  }, [ds, dayView.isToday, viewDay.sources]);
+  }, [ds, dayView.isToday, dayView.key, viewDay.sources]);
+
+  // Der schwebende Zettel ist ein Dialog mit aria-modal; Tab und Shift+Tab
+  // bleiben deshalb im Panel. Escape behält seine bisherige Ebene (Dialoge und
+  // Popover zuerst, danach der Zettel selbst).
+  const trapDialogFocus = useCallback((event: ReactKeyboardEvent<HTMLElement>) => {
+    if (!asDialog || event.key !== "Tab") return;
+    const panel = panelRef.current;
+    if (!panel) return;
+    const focusables = Array.from(panel.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [contenteditable="true"], [tabindex]:not([tabindex="-1"])',
+    )).filter(node =>
+      !node.closest('[hidden], [aria-hidden="true"], details:not([open])') &&
+      !(node as HTMLButtonElement).disabled,
+    );
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    const active = document.activeElement;
+    if (!event.shiftKey && active === last) {
+      event.preventDefault();
+      first.focus({ preventScroll: true });
+    } else if (event.shiftKey && active === first) {
+      event.preventDefault();
+      last.focus({ preventScroll: true });
+    }
+  }, [asDialog, panelRef]);
+
+  // Shift+F10 öffnet das vorhandene Zeilenmenü an der fokussierten Zeile –
+  // sowohl in der Liste als auch im Editor. Escape führt über den Hook zurück.
+  const openFocusedLineContextMenu = useCallback((event: ReactKeyboardEvent<HTMLElement>) => {
+    if (event.key !== "F10" || !event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (!dayView.isToday || ds.todayData.completedAt || ds.isProcessing) return;
+    const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (!active || !panelRef.current?.contains(active)) return;
+
+    let line: HTMLElement | null = null;
+    if (active.matches("[data-day-slip-list-line]")) {
+      line = active;
+    } else if (active === ds.editorRef.current?.getRootElement()) {
+      const anchor = window.getSelection()?.anchorNode;
+      const node = anchor instanceof Element ? anchor : anchor?.parentElement;
+      line = node?.closest(".day-slip-item") ?? null;
+    }
+    const lineId = line?.dataset.lineId;
+    const text = line?.textContent?.trim() ?? "";
+    if (!line || !lineId || !text || isRuleLine(text)) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    const rect = line.getBoundingClientRect();
+    openLineContextMenu({
+      x: rect.left,
+      y: rect.bottom,
+      lineId,
+      text,
+      keyboard: true,
+      returnFocusTo: active,
+    });
+  }, [openLineContextMenu, ds.editorRef, ds.todayData.completedAt, ds.isProcessing, dayView.isToday, panelRef]);
+
+  const handlePanelKeyDown = useCallback((event: ReactKeyboardEvent<HTMLElement>) => {
+    trapDialogFocus(event);
+    if (!event.defaultPrevented) openFocusedLineContextMenu(event);
+  }, [trapDialogFocus, openFocusedLineContextMenu]);
 
   const handleEditorContextMenu = useCallback((e: MouseEvent<HTMLDivElement>) => {
     if (!dayView.isToday || ds.todayData.completedAt || ds.isProcessing) return;
@@ -454,6 +573,8 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
           )}
           onDragOver={(event) => event.preventDefault()}
           onDrop={dragDrop.handleDrop}
+          onFocusCapture={rememberFocusedLine}
+          onKeyDown={handlePanelKeyDown}
         >
           {docked && layout && <div
             role="separator"
@@ -488,10 +609,10 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
             onRetrySave={() => void ds.retrySave()}
             onSelectDay={setViewKey}
             onToday={switchToToday}
-            onToggleSearch={() => switchView(showSearch ? "default" : "search")}
+            onToggleSearch={toggleSearchView}
             onToggleSettings={() => switchView(showSettings ? "default" : "settings")}
             onToggleArchive={() => switchView(showArchive ? "default" : "archive")}
-            onBackToSheet={showSettings || showArchive || showSearch || ds.resolveMode || !dayView.isToday ? () => { switchView("default"); ds.setResolveMode(false); if (!showSettings && !showArchive && !showSearch) switchToToday(); } : undefined}
+            onBackToSheet={showSettings || showArchive || showSearch || ds.resolveMode || !dayView.isToday ? returnToSheet : undefined}
             onClose={animateClosePanel}
           />
           {sourcePreview && sourcePreview.anchor.isConnected && <DaySlipSourcePreview
@@ -541,7 +662,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
                 filter={listFilter}
                 grouped={grouped}
                 onFilter={setListFilter}
-                onToggle={() => setGrouped(value => !value)}
+                onToggle={toggleGroupedList}
                 onAdd={canDropToDaySlip && showLineList ? addEditorLine : undefined}
               />}
               {ds.lastMerge && (
@@ -604,7 +725,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
                 grouped={grouped}
                 readOnly={!canDropToDaySlip}
                 carryAges={todayCarryAges}
-                onOpenLine={id => { openFlatEditor(); jumpToLine(ds.todayKey, id, canDropToDaySlip); }}
+                onOpenLine={id => { rememberLine(ds.todayKey, id); openFlatEditor(); jumpToLine(ds.todayKey, id, canDropToDaySlip); }}
                 onToggleDone={ds.toggleStrike}
                 onOpenSource={setSourcePreview}
               />}
@@ -624,7 +745,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
                 acknowledged={dayClose.acknowledged}
                 onAcknowledge={dayClose.setAcknowledged}
                 onCarryOver={ds.carryOver}
-                onDismiss={() => ds.setResolveMode(false)}
+                onDismiss={() => { ds.setResolveMode(false); highlightRecentLine(); }}
                 onAssign={ds.toggleResolveLine}
                 onUpdateTaskOptions={ds.updateTaskOptions}
                 onOpenSource={source => navigate(sourcePath(source))}

@@ -10,6 +10,7 @@ import { useDaySlipStore } from "../hooks/useDaySlipStore";
 import { useDaySlipDayClose } from "../hooks/useDaySlipDayClose";
 import { useDaySlipLineContextMenu } from "../hooks/useDaySlipLineContextMenu";
 import { toDayKey, toParagraphHtml, type DaySlipDayData } from "../dayslipTypes";
+import { shiftDayKey } from "../daySlipNavigation";
 import type { DaySlipCloseOverview } from "../daySlipCloseOverview";
 import type { createBackend } from "./backend";
 
@@ -96,6 +97,60 @@ describe("Rückgängig auf dem Tageszettel", () => {
     const options = undoable.mock.calls.at(-1)?.[1];
     act(() => options?.onUndo?.());
     expect(restoreLine).toHaveBeenCalledWith(removed);
+  });
+
+  it("nimmt eine unveränderte Übernahme über die Meldung zurück", async () => {
+    const before = shiftDayKey(today(), -1);
+    db.tables.set("day_slips", [{
+      user_id: "user-a", tenant_id: "tenant", day_key: before,
+      data: { html: toParagraphHtml({ id: "old", text: "Alter Punkt" }), plainText: "Alter Punkt" },
+    }]);
+    const { result } = await openStore();
+
+    act(() => result.current.carryOver());
+    expect(result.current.todayData.html).toContain("Alter Punkt");
+    expect(undoable).toHaveBeenCalledWith("Zeilen übernommen", expect.objectContaining({ duration: 8000 }));
+
+    const options = undoable.mock.calls.at(-1)?.[1];
+    await act(async () => { await options?.onUndo?.(); });
+    expect(result.current.todayData.html).not.toContain("Alter Punkt");
+    expect(result.current.store[before]?.carriedTo?.old).toBeUndefined();
+  });
+
+  it("nimmt eine unveränderte Verschiebung über die Meldung zurück", async () => {
+    const target = shiftDayKey(today(), 1);
+    db.tables.set("day_slips", [{
+      user_id: "user-a", tenant_id: "tenant", day_key: today(),
+      data: { html: toParagraphHtml({ id: "move", text: "Bericht" }), plainText: "Bericht" },
+    }]);
+    const { result } = await openStore();
+
+    act(() => { expect(result.current.moveLineToDay("move", "Bericht", target)).toBe(true); });
+    expect(result.current.store[target].html).toContain("Bericht");
+    expect(undoable).toHaveBeenCalledWith("Zeile verschoben", expect.anything());
+
+    const options = undoable.mock.calls.at(-1)?.[1];
+    await act(async () => { await options?.onUndo?.(); });
+    expect(result.current.store[target].html).not.toContain("Bericht");
+    expect(result.current.todayData.html).toContain("Bericht");
+    expect(result.current.todayData.carriedTo).toBeUndefined();
+  });
+
+  it("nimmt unveränderte automatische Vorlagen zurück und behält die Tagesentscheidung", async () => {
+    db.tables.set("user_preferences", [{
+      user_id: "user-a", tenant_id: "tenant", key: "dayslip_settings_v3",
+      value: { recurringItems: [{ id: "r", text: "Postfach leeren", weekday: "all" }] },
+    }]);
+    const { result } = await openStore();
+
+    await waitFor(() => expect(result.current.todayData.html).toContain("Postfach leeren"));
+    const options = undoable.mock.calls.find(call => call[0] === "Automatisch übernommen")?.[1];
+    expect(options).toBeDefined();
+
+    await act(async () => { await options?.onUndo?.(); });
+    expect(result.current.todayData.html).not.toContain("Postfach leeren");
+    // Die Entscheidung für heute bleibt: Der Effekt fügt die Vorlage nicht erneut ein.
+    expect(result.current.todayData.recurringInjected).toBe(true);
   });
 
   it("öffnet einen abgeschlossenen Tag über die Meldung wieder", async () => {

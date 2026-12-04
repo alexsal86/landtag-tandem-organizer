@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Clock3, ExternalLink, FolderArchive, ListTodo, NotebookPen, Scale } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -11,6 +11,12 @@ import { shortcutPreview } from "./daySlipShortcutPreview";
 
 const SECTIONS: DaySlipCloseSection[] = ["deadlines", "promises", "tasks", "unassigned"];
 const EARLIER_PREVIEW = 6;
+/** Nur diese Ziele lassen sich per Tastatur wählen; Snooze und Archiv brauchen ihre Angaben. */
+const KEYBOARD_TARGETS = [
+  { target: "note", label: "Notiz" },
+  { target: "task", label: "Aufgabe" },
+  { target: "decision", label: "Entscheidung" },
+] as const;
 
 type DaySlipTriagePanelProps = {
   overview: DaySlipCloseOverview;
@@ -71,7 +77,104 @@ export function DaySlipTriagePanel({
     return map;
   }, [overview, resolvedByLineId, todayKey, users]);
 
-  const renderLine = (entry: DaySlipLineEntry & { assignee?: string; due?: string }) => {
+  // Tastatur-Triage: ↑/↓ wandert durch die offenen Einträge, ←/→ wählt das Ziel.
+  // Enter weist genau diesem Eintrag das gewählte Ziel zu; Escape geht eine Ebene
+  // zurück (Ziel → Liste → Zettel). Es gibt bewusst keine Sammelzuweisung und kein
+  // automatisches Abarbeiten: Jede Zeile braucht ihre eigene, bewusste Aktion.
+  const lineRefs = useRef(new Map<string, HTMLDivElement>());
+  const [focusedId, setFocusedId] = useState<string | null>(null);
+  const [keyboardTarget, setKeyboardTarget] = useState<ResolveTarget | null>(null);
+  const targetLabel = KEYBOARD_TARGETS.find(entry => entry.target === keyboardTarget)?.label;
+  const keyboardLines = useMemo(() => [
+    ...SECTIONS.flatMap(section => overview[section]),
+    ...overview.followUps,
+  ].filter(line => !resolvedByLineId.has(line.id)), [overview, resolvedByLineId]);
+
+  // Der erste offene Eintrag bekommt den Tastaturfokus, damit die Triage ohne
+  // Maus bedienbar ist. Spätere Listenänderungen stehlen keinen Fokus; nach
+  // einer Zuweisung setzt ihn der Enter-Zweig gezielt auf den nächsten Eintrag.
+  useEffect(() => {
+    const first = keyboardLines[0];
+    if (!first) return;
+    const frame = requestAnimationFrame(() => lineRefs.current.get(first.id)?.focus());
+    return () => cancelAnimationFrame(frame);
+    // Nur beim Öffnen der Triage; spätere Änderungen der Liste stehlen keinen Fokus.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const moveFocus = (direction: 1 | -1) => {
+    if (!keyboardLines.length) return;
+    const current = keyboardLines.findIndex(line => line.id === focusedId);
+    const index = current < 0
+      ? 0
+      : (current + direction + keyboardLines.length) % keyboardLines.length;
+    const next = keyboardLines[index];
+    if (next) lineRefs.current.get(next.id)?.focus();
+  };
+
+  const chooseTarget = (direction: 1 | -1) => {
+    const current = KEYBOARD_TARGETS.findIndex(entry => entry.target === keyboardTarget);
+    const index = current < 0
+      ? direction > 0 ? 0 : KEYBOARD_TARGETS.length - 1
+      : (current + direction + KEYBOARD_TARGETS.length) % KEYBOARD_TARGETS.length;
+    setKeyboardTarget(KEYBOARD_TARGETS[index].target);
+  };
+
+  const handleTriaged = (event: KeyboardEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement;
+    const line = target.closest("[data-triage-line]");
+    if (!line) return;
+
+    // Escape gilt auch auf einem Ziel-Button: erst das gewählte Ziel, dann die
+    // Triage. Es darf nicht bis zum Schließen der ganzen Tageszettel-Leiste
+    // durchlaufen; nur Eingabefelder und Popover behalten ihre eigenen Tasten.
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      if (keyboardTarget) setKeyboardTarget(null);
+      else onDismiss();
+      return;
+    }
+
+    // Eingabefelder und Popover behalten ihre übrigen Tasten; die Triage greift
+    // nur in ihrer Liste.
+    if (target.closest("button, a, input, textarea, select, [role=\"menu\"], [data-radix-popper-content-wrapper]")) return;
+
+    if (event.key === "Home" || event.key === "End") {
+      event.preventDefault();
+      event.stopPropagation();
+      const destination = event.key === "Home" ? keyboardLines[0] : keyboardLines[keyboardLines.length - 1];
+      if (destination) lineRefs.current.get(destination.id)?.focus();
+      return;
+    }
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      event.stopPropagation();
+      moveFocus(event.key === "ArrowDown" ? 1 : -1);
+      return;
+    }
+    if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+      event.preventDefault();
+      event.stopPropagation();
+      chooseTarget(event.key === "ArrowRight" ? 1 : -1);
+      return;
+    }
+    if (event.key === "Enter") {
+      const line = keyboardLines.find(entry => entry.id === focusedId);
+      if (!line || !keyboardTarget) return;
+      event.preventDefault();
+      event.stopPropagation();
+      // Genau eine Zeile, kein stilles Abarbeiten der Liste. Danach bleibt die
+      // Tastatur im Fluss: Der nächste offene Eintrag bekommt den Fokus, das
+      // gewählte Ziel bleibt bestehen und wird nicht automatisch zugewiesen.
+      const index = keyboardLines.findIndex(entry => entry.id === line.id);
+      const next = keyboardLines[index + 1] ?? keyboardLines[index - 1];
+      onAssign(line.id, line.text, keyboardTarget);
+      if (next) requestAnimationFrame(() => lineRefs.current.get(next.id)?.focus());
+    }
+  };
+
+  const renderLine = (entry: DaySlipLineEntry & { assignee?: string; due?: string }, keyboard = false) => {
     const { id, text } = entry;
     const activeTarget = resolvedByLineId.get(id);
     const buttonClass = (target: string) => `rounded p-1 transition-colors ${activeTarget === target ? "bg-palette-green/20 text-palette-green ring-1 ring-palette-green dark:ring-palette-green/50" : "hover:bg-muted"}`;
@@ -83,7 +186,25 @@ export function DaySlipTriagePanel({
     const source = sources?.[id];
     const preview = previews.get(id);
     return (
-      <div key={id} className={cn("flex items-center justify-between gap-2 rounded-md border border-border/60 px-2 py-1.5 text-sm", isHighPriority && "bg-priority-high/10 border-priority-high/40", isPriority && "bg-palette-amber/10 border-palette-amber/40")}>
+      <div
+        key={id}
+        ref={node => {
+          if (!keyboard) return;
+          if (node) lineRefs.current.set(id, node);
+          else lineRefs.current.delete(id);
+        }}
+        data-triage-line={keyboard ? "true" : undefined}
+        data-line-id={keyboard ? id : undefined}
+        tabIndex={keyboard ? 0 : undefined}
+        aria-label={keyboard ? `Eintrag: ${text}` : undefined}
+        onFocus={keyboard ? () => setFocusedId(id) : undefined}
+        className={cn(
+          "flex items-center justify-between gap-2 rounded-md border border-border/60 px-2 py-1.5 text-sm",
+          keyboard && "focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background",
+          isHighPriority && "bg-priority-high/10 border-priority-high/40",
+          isPriority && "bg-palette-amber/10 border-palette-amber/40",
+        )}
+      >
         <div className="flex flex-1 flex-col">
           <span className="flex min-w-0 items-center gap-1.5">
             <span className="line-clamp-1">{text}</span>
@@ -141,13 +262,13 @@ export function DaySlipTriagePanel({
     return (
       <section key={section} aria-label={`${CLOSE_SECTION_LABELS[section]} (${lines.length})`} className="space-y-1">
         <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{CLOSE_SECTION_LABELS[section]} · {lines.length}</p>
-        {lines.map(line => renderLine(line))}
+        {lines.map(line => renderLine(line, true))}
       </section>
     );
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden border-b border-border/60">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden border-b border-border/60" onKeyDown={handleTriaged}>
       <div className="border-b border-border/60 bg-muted/30 px-4 py-3">
         <div className="flex items-start justify-between gap-2">
           <p className="text-sm font-medium">
@@ -162,6 +283,9 @@ export function DaySlipTriagePanel({
           </p>
         )}
         {previews.size > 0 && <p className="mt-1 text-[10px] text-muted-foreground">Kürzel wirken beim Abschluss: → nennt den Ziel-Tag oder den Termin.</p>}
+        <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground" aria-live="polite">
+          Tastatur: ↑/↓ Eintrag · ←/→ Ziel: <span className={cn("font-medium", targetLabel ? "text-foreground" : "text-muted-foreground")}>{targetLabel ?? "noch keines"}</span> · Enter zuweisen · Esc zurück
+        </p>
       </div>
 
       <DaySlipPages>
@@ -218,7 +342,7 @@ export function DaySlipTriagePanel({
           {overview.followUps.length > 0 && (
             <section aria-label={`Wiedervorlagen (${overview.followUps.length})`} className="space-y-1">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Wiedervorlagen · {overview.followUps.length}</p>
-              {overview.followUps.map(line => renderLine(line))}
+              {overview.followUps.map(line => renderLine(line, true))}
             </section>
           )}
 

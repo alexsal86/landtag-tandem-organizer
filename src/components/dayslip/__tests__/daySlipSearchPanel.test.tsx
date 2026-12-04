@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { BrowserRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -68,6 +68,24 @@ describe("Tageszettel-Suche im Panel", () => {
     const line = document.querySelector('[data-line-id="old-line"]')!;
     expect(line).not.toBeNull();
     await waitFor(() => expect(line.className).toContain("ring-2"));
+  });
+
+  it("markiert nach dem Schließen der Suche die Ausgangszeile", async () => {
+    db.tables.set("day_slips", [{
+      user_id: "user-a", tenant_id: "tenant", day_key: today,
+      data: { html: toParagraphHtml({ id: "search-return", text: "Ausschuss Beschluss" }), plainText: "Ausschuss Beschluss", recurringInjected: true },
+    }]);
+    render(view());
+    await screen.findByRole("button", { name: "Ausschuss Beschluss" });
+    fireEvent.click(screen.getByRole("button", { name: "Suche anzeigen" }));
+    fireEvent.change(await screen.findByLabelText("Tageszettel durchsuchen"), { target: { value: "aussch" } });
+    const hit = await screen.findByRole("button", { name: "Zur Zeile springen: Ausschuss Beschluss" });
+    act(() => hit.focus());
+
+    // Die Suche schließen, ohne den Treffer zu öffnen: Die Ausgangszeile wird markiert.
+    fireEvent.click(screen.getByRole("button", { name: "Suche anzeigen" }));
+    const returned = await screen.findByRole("button", { name: "Ausschuss Beschluss" });
+    await waitFor(() => expect(returned.className).toContain("ring-2"));
   });
 
   it("filtert Treffer nach Zeitraum, Status und Entität", async () => {

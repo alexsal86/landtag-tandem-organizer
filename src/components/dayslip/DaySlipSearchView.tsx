@@ -98,7 +98,7 @@ export function DaySlipSearchView({ search, transitioning, onOpenHit, onOpenEnti
           </div>
           <ul className="space-y-1">
             {group.hits.map(hit => (
-              <li key={`${hit.dayKey}:${hit.lineId}`} className="flex items-start justify-between gap-2 rounded border border-border/40 px-2 py-1.5">
+              <li key={`${hit.dayKey}:${hit.lineId}`} data-line-id={hit.lineId} data-day-key={hit.dayKey} className="flex items-start justify-between gap-2 rounded border border-border/40 px-2 py-1.5">
                 <button type="button" className="min-w-0 flex-1 text-left" onClick={() => onOpenHit(hit)}>
                   <span className="block break-words text-sm">
                     {highlightSearchText(hit.text, search.query).map((segment, index) =>

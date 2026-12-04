@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from "react";
-import { AlertTriangle, ArrowLeft, ChevronLeft, ChevronRight, Cloud, CloudOff, CloudUpload, Ellipsis, ClipboardPen, Search, X } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { AlertTriangle, ArrowLeft, ChevronLeft, ChevronRight, CircleHelp, Cloud, CloudOff, CloudUpload, Ellipsis, ClipboardPen, Search, X } from "lucide-react";
 import { Anchor as PopoverAnchor } from "@radix-ui/react-popover";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
@@ -55,8 +55,22 @@ export function DaySlipPanelHeader({
   const docked = !!(layout?.docked && layout.host);
 
   const [commandsOpen, setCommandsOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const dockLabel = docked ? "Schwebend anzeigen" : "Rechts andocken";
   const dockHint = layout && !layout.canDock ? `Andocken erst ab ${layout.minDockWidth} px Fensterbreite` : undefined;
+  // `?` erreicht die Kürzelhilfe auch ohne Maus, aber nicht beim Tippen im
+  // Editor oder in einem Eingabefeld. Die sichtbare Legende erklärt den Rest.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "?" || event.repeat || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (target?.closest('input, textarea, select, [contenteditable], [role="textbox"], [role="menu"], [data-radix-popper-content-wrapper]')) return;
+      event.preventDefault();
+      setHelpOpen(true);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
   const syncStatus = saveStatus === "loading" ? "Tageszettel wird geladen …"
     : saveError && !serverSynced ? "Serverabgleich ausstehend"
     : saveError || saveStatus === "error" ? "Speichern fehlgeschlagen"
@@ -71,6 +85,12 @@ export function DaySlipPanelHeader({
     : sync.state === "error" ? AlertTriangle
     : sync.state === "pending" || sync.state === "syncing" ? CloudUpload
     : Cloud;
+  const commandHelpContent = (close: () => void) => (
+    <PopoverContent aria-label="Befehle im Tageszettel" align="end" alignOffset={-26} sideOffset={12} collisionPadding={8} className="z-[60] max-h-[var(--radix-popover-content-available-height)] w-80 max-w-[calc(100vw-1rem)] space-y-3 overflow-y-auto rounded-xl text-sm">
+      <button type="button" className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground" onClick={() => { close(); onBackToSheet?.(); }}><ArrowLeft className="size-3.5" />Zurück zum Zettel</button>
+      <DaySlipCommandHelp />
+    </PopoverContent>
+  );
 
   return (
     <header className="shrink-0 border-b border-border/60 px-4 pb-1.5 pt-2">
@@ -80,6 +100,14 @@ export function DaySlipPanelHeader({
           Tageszettel
         </h2>
         <div className="flex items-center gap-0.5">
+          <Popover open={helpOpen} onOpenChange={setHelpOpen}>
+            <PopoverTrigger asChild>
+              <button type="button" className={iconButtonClass} aria-label="Kürzelhilfe">
+                <CircleHelp className="size-4" aria-hidden="true" />
+              </button>
+            </PopoverTrigger>
+            {commandHelpContent(() => setHelpOpen(false))}
+          </Popover>
           <button type="button" className={iconButtonClass} onClick={onToggleSearch} aria-label="Suche anzeigen">
             <Search className="size-4" aria-hidden="true" />
           </button>
@@ -108,10 +136,7 @@ export function DaySlipPanelHeader({
                 )}
               </DropdownMenuContent>
             </DropdownMenu>
-            <PopoverContent aria-label="Befehle im Tageszettel" align="end" alignOffset={-26} sideOffset={12} collisionPadding={8} className="z-[60] max-h-[var(--radix-popover-content-available-height)] w-80 max-w-[calc(100vw-1rem)] space-y-3 overflow-y-auto rounded-xl text-sm">
-              <button type="button" className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground" onClick={() => { setCommandsOpen(false); onBackToSheet?.(); }}><ArrowLeft className="size-3.5" />Zurück zum Zettel</button>
-              <DaySlipCommandHelp />
-            </PopoverContent>
+            {commandHelpContent(() => setCommandsOpen(false))}
           </Popover>
           <button type="button" className={iconButtonClass} onClick={onClose} aria-label="Panel schließen">
             <X className="size-4" aria-hidden="true" />

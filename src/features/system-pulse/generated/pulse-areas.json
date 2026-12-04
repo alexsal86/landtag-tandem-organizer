@@ -1558,7 +1558,7 @@
         {
           "scenario": "day-slip-lifecycle",
           "title": "Tageszettel-Lifecycle (Links → Neuladen → Übernahme auf Folgetag)",
-          "description": "Schreibt einen Tageszettel mit verlinkten Zeilen (Notiz, Aufgabe, Vorgang, Entscheidung), lädt ihn neu, prüft Vorlagen-, Wochenplan- und Routinenentscheidung, die Übernahme auf den Folgetag und den Export ohne Dublette. Prüft zudem den Abschluss einer übernommenen Originalaufgabe.",
+          "description": "Schreibt einen Tageszettel mit verlinkten Zeilen (Notiz, Aufgabe, Vorgang, Entscheidung), lädt ihn neu, prüft Vorlagen-, Wochenplan- und Routinenentscheidung, die Übernahme auf den Folgetag und den Export ohne Dublette. Prüft zudem den Abschluss einer übernommenen Originalaufgabe und das begrenzte lokale Rückgängig.",
           "checks": [
             "Speichern und erneutes Laden",
             "Fremder Mandant wird beim Speichern abgewiesen",
@@ -1579,6 +1579,7 @@
             "Snooze-Vorschläge ohne doppeltes Ziel",
             "Löschen mit Rückgängig",
             "Abhaken und Tagesabschluss lassen sich zurücknehmen",
+            "Lokales Rückgängig nimmt nur unveränderte Übernahme, Vorlage und Verschiebung zurück; bearbeitete Zeile bleibt",
             "Offline: wartende Tage, Versuchsgrenze, Wochenrückblick, Zeilenverlauf und Wiedervorlage-Grund",
             "Alte Punkte: Alter aus Vortagen abgeleitet, dritte Mitnahme, Alterszeichen, dauerhafte Antwort „Noch aktuell?“, Rückgängig und Zusammenführung",
             "Getippte Kürzel ohne Automatik",
@@ -1640,6 +1641,10 @@
             {
               "id": "link-state-reconcile",
               "label": "Verknüpfte Zeilen folgen Erledigung, Wiedereröffnung, Frist und Löschung"
+            },
+            {
+              "id": "local-undo",
+              "label": "Lokales Rückgängig: Übernahme, Vorlage und Verschiebung nur unverändert, bearbeitete Zeile bleibt"
             },
             {
               "id": "template-from-appointment",

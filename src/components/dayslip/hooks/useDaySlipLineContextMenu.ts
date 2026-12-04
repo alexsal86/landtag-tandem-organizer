@@ -6,7 +6,16 @@ import type { RemovedDaySlipLine } from "../daySlipState";
 import type { DaySlipLineHistoryEntry } from "../daySlipLineHistory";
 import type { DaySlipSource, ResolveTarget, TaskOptions } from "../dayslipTypes";
 
-export type DaySlipContextMenuTarget = { x: number; y: number; lineId: string; text: string };
+export type DaySlipContextMenuTarget = {
+  x: number;
+  y: number;
+  lineId: string;
+  text: string;
+  /** Per Tastatur geöffnet: erster Eintrag bekommt den Fokus. */
+  keyboard?: boolean;
+  /** Fokusziel, zu dem Escape zurückführt. */
+  returnFocusTo?: HTMLElement;
+};
 
 type LineContextMenuOptions = {
   sources?: Record<string, DaySlipSource>;
@@ -55,6 +64,26 @@ export function useDaySlipLineContextMenu({
 
   const open = useCallback((target: DaySlipContextMenuTarget) => setMenu(target), []);
   const close = useCallback(() => setMenu(null), []);
+
+  // Escape schließt nur das Menü und gibt den Fokus an die Zeile zurück,
+  // statt zusätzlich das schwebende Panel oder die Hilfe zu schließen.
+  useEffect(() => {
+    if (!menu) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      const returnFocusTo = menu.returnFocusTo;
+      setSnoozeOpen(false);
+      setSnoozeNote("");
+      setMenu(null);
+      requestAnimationFrame(() => {
+        if (returnFocusTo?.isConnected) returnFocusTo.focus({ preventScroll: true });
+      });
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => document.removeEventListener("keydown", onKeyDown, true);
+  }, [menu]);
 
   const source = menu ? sources?.[menu.lineId] : undefined;
   const canCompleteLinkedTask = !!source?.completeTask && !!menu && !struckLineIds.includes(menu.lineId);

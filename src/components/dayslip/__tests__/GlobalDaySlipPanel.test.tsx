@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { BrowserRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -119,6 +119,44 @@ describe("Tageszettel panel", () => {
     expect(screen.getByRole("button", { name: "Ganztägig Sitzung" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Ganztägig Teamrunde" }));
     expect(await screen.findByRole("button", { name: "Teamrunde" })).toBeInTheDocument();
+  });
+
+  it("zeigt die Kürzel über ein sichtbares ? und verankert sie am ?-Button", async () => {
+    render(view());
+    await waitFor(() => expect(screen.getByRole("textbox")).toBeInTheDocument());
+
+    const helpButton = screen.getByRole("button", { name: "Kürzelhilfe" });
+    fireEvent.click(helpButton);
+    const help = await screen.findByRole("dialog", { name: "Befehle im Tageszettel" });
+    // Die geöffnete Hilfe gehört zum ?-Button, nicht zum Menü-Trigger.
+    expect(helpButton).toHaveAttribute("aria-controls", help.id);
+    expect(helpButton).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: "Weitere Optionen" })).toHaveAttribute("aria-expanded", "false");
+    expect(help).toHaveTextContent("+ Aufgabe");
+    expect(help).toHaveTextContent("~ Notiz");
+    expect(help).toHaveTextContent("? Entscheidung");
+    expect(help).toHaveTextContent("@Name");
+    expect(help).toHaveTextContent(">3.3.");
+    expect(help).toHaveTextContent("14:30");
+    expect(help).toHaveTextContent("Im Panel");
+    expect(help).toHaveTextContent("Kürzelhilfe öffnen");
+  });
+
+  it("öffnet die Kürzelhilfe mit ? außerhalb des Editors", async () => {
+    render(view());
+    const editor = await screen.findByRole("textbox");
+    act(() => editor.focus());
+
+    // Im Editor bleibt ? Text und öffnet keine Hilfe.
+    fireEvent.keyDown(editor, { key: "?", shiftKey: true });
+    expect(screen.queryByRole("dialog", { name: "Befehle im Tageszettel" })).not.toBeInTheDocument();
+
+    const options = screen.getByRole("button", { name: "Weitere Optionen" });
+    act(() => options.focus());
+    fireEvent.keyDown(options, { key: "?", shiftKey: true });
+    const help = await screen.findByRole("dialog", { name: "Befehle im Tageszettel" });
+    expect(help).toHaveTextContent("Im Panel");
+    expect(help).toHaveTextContent("Kürzelhilfe öffnen (außer im Editor)");
   });
 
   it("öffnet die Befehlshilfe aus dem Menü", async () => {
@@ -471,6 +509,22 @@ describe("Tageszettel panel", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Tageszettel öffnen (Strg+Alt+J)" })).toHaveFocus());
   });
 
+  it("fokussiert bei vorhandenen Zeilen die erste sichtbare Listenzeile", async () => {
+    localStorage.setItem("day-slip-panel-open", "false");
+    db.tables.set("day_slips", [{ user_id: "user-a", tenant_id: "tenant", day_key: today, data: {
+      html: toParagraphHtml({ id: "first", text: "Erste Listenzeile" }),
+      plainText: "Erste Listenzeile",
+      recurringInjected: true,
+    } }]);
+    render(view());
+    fireEvent.click(await screen.findByRole("button", { name: "Tageszettel öffnen (Strg+Alt+J)" }));
+
+    // Die gruppierte Liste verdeckt den Editor; der Fokus gehört der sichtbaren Zeile.
+    const firstLine = await screen.findByRole("button", { name: "Erste Listenzeile" });
+    await waitFor(() => expect(firstLine).toHaveFocus());
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  });
+
   it("behandelt das schwebende Panel als Dialog und schließt es mit Escape", async () => {
     render(view());
     const panel = await screen.findByRole("dialog", { name: "Tageszettel" });
@@ -479,6 +533,168 @@ describe("Tageszettel panel", () => {
 
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Tageszettel" })).not.toBeInTheDocument());
+  });
+
+  it("fängt Tab im schwebenden Dialog und lässt Escape weiterhin schließen", async () => {
+    render(view());
+    const panel = await screen.findByRole("dialog", { name: "Tageszettel" });
+    await waitFor(() => expect(screen.getByRole("textbox")).toBeInTheDocument());
+    const buttons = within(panel).getAllByRole("button");
+    const first = buttons[0];
+    const last = buttons[buttons.length - 1];
+
+    last.focus();
+    fireEvent.keyDown(last, { key: "Tab" });
+    expect(first).toHaveFocus();
+    fireEvent.keyDown(first, { key: "Tab", shiftKey: true });
+    expect(last).toHaveFocus();
+
+    // Die Fokusfalle ändert Escape nicht; der Zettel schließt weiterhin.
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Tageszettel" })).not.toBeInTheDocument());
+  });
+
+  it("öffnet das Zeilenmenü mit Shift+F10 und gibt den Fokus mit Escape zurück", async () => {
+    db.tables.set("day_slips", [{ user_id: "user-a", tenant_id: "tenant", day_key: today, data: {
+      html: toParagraphHtml({ id: "menu-line", text: "Rückruf" }),
+      plainText: "Rückruf",
+      recurringInjected: true,
+    } }]);
+    render(view());
+    // Die gruppierte Liste zeigt die Zeile; sie muss nicht erst flach geklappt werden.
+    const line = await screen.findByRole("button", { name: "Rückruf" });
+    act(() => line.focus());
+
+    // Das vorhandene Menü öffnet an der fokussierten Zeile; die erste Aktion
+    // bekommt den Fokus, ohne dass eine neue Aktion hinzukommt.
+    fireEvent.keyDown(line, { key: "F10", shiftKey: true });
+    const menu = await screen.findByRole("menu", { name: "Zeilenbefehle" });
+    const first = within(menu).getAllByRole("menuitem")[0];
+    await waitFor(() => expect(first).toHaveFocus());
+    expect(first).toHaveTextContent("Als Aufgabe erstellen");
+
+    fireEvent.keyDown(first, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("menu", { name: "Zeilenbefehle" })).not.toBeInTheDocument());
+    await waitFor(() => expect(line).toHaveFocus());
+  });
+
+  it("markiert nach dem Zurückkehren aus dem Editor die Ausgangszeile", async () => {
+    db.tables.set("day_slips", [{ user_id: "user-a", tenant_id: "tenant", day_key: today, data: {
+      html: toParagraphHtml({ id: "return-line", text: "Rückruf" }),
+      plainText: "Rückruf",
+      recurringInjected: true,
+    } }]);
+    render(view());
+    const listLine = await screen.findByRole("button", { name: "Rückruf" });
+    fireEvent.click(listLine);
+    await waitFor(() => expect(screen.getByRole("textbox")).toHaveTextContent("Rückruf"));
+
+    // Zurück in die gruppierte Liste: die Ausgangszeile wird kurz markiert.
+    fireEvent.click(screen.getByRole("button", { name: "Gruppierte Liste anzeigen" }));
+    const returned = await screen.findByRole("button", { name: "Rückruf" });
+    await waitFor(() => expect(returned.className).toContain("ring-2"));
+  });
+
+  it("markiert nach dem Zurückkehren aus der Triage die Ausgangszeile", async () => {
+    db.tables.set("day_slips", [{ user_id: "user-a", tenant_id: "tenant", day_key: today, data: {
+      html: toParagraphHtml({ id: "triage-return", text: "Rückruf" }),
+      plainText: "Rückruf",
+      recurringInjected: true,
+    } }]);
+    render(view());
+    await screen.findByRole("button", { name: "Rückruf" });
+    fireEvent.click(screen.getByRole("button", { name: /Tag abschließen/ }));
+    const triageLine = await screen.findByLabelText("Eintrag: Rückruf");
+    await waitFor(() => expect(triageLine).toHaveFocus());
+
+    fireEvent.keyDown(triageLine, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByLabelText("Eintrag: Rückruf")).not.toBeInTheDocument());
+    const returned = screen.getByRole("button", { name: "Rückruf" });
+    await waitFor(() => expect(returned.className).toContain("ring-2"));
+  });
+
+  it("öffnet das Zeilenmenü mit Shift+F10 auch für die fokussierte Editorzeile", async () => {
+    db.tables.set("day_slips", [{ user_id: "user-a", tenant_id: "tenant", day_key: today, data: {
+      html: toParagraphHtml({ id: "editor-line", text: "Rückruf" }),
+      plainText: "Rückruf",
+      recurringInjected: true,
+    } }]);
+    render(view());
+    // Zuerst die gruppierte Liste abwarten, dann flach klappen: Nur dort ist
+    // der Editor mit der Zeile sichtbar und die Auswahl kann gesetzt werden.
+    await screen.findByRole("button", { name: "Rückruf" });
+    await switchToFlatList();
+    const editor = await screen.findByRole("textbox");
+    await waitFor(() => expect(editor).toHaveTextContent("Rückruf"));
+    const item = editor.querySelector<HTMLElement>('.day-slip-item[data-line-id="editor-line"]');
+    expect(item).not.toBeNull();
+
+    act(() => editor.focus());
+    const range = document.createRange();
+    range.selectNodeContents(item!);
+    window.getSelection()?.removeAllRanges();
+    window.getSelection()?.addRange(range);
+    fireEvent.keyDown(editor, { key: "F10", shiftKey: true });
+
+    const menu = await screen.findByRole("menu", { name: "Zeilenbefehle" });
+    await waitFor(() => expect(within(menu).getAllByRole("menuitem")[0]).toHaveFocus());
+    fireEvent.keyDown(within(menu).getAllByRole("menuitem")[0], { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("menu", { name: "Zeilenbefehle" })).not.toBeInTheDocument());
+    await waitFor(() => expect(editor).toHaveFocus());
+  });
+
+  it("hält den Tastaturfokus nach einer Triage-Zuweisung beim nächsten Eintrag", async () => {
+    db.tables.set("day_slips", [{ user_id: "user-a", tenant_id: "tenant", day_key: today, data: {
+      html: toParagraphHtml({ id: "first", text: "Erster Punkt" }) + toParagraphHtml({ id: "second", text: "Zweiter Punkt" }),
+      plainText: "Erster Punkt\nZweiter Punkt",
+      recurringInjected: true,
+    } }]);
+    render(view());
+    await switchToFlatList();
+    await waitFor(() => expect(screen.getByRole("textbox")).toHaveTextContent("Erster Punkt"));
+    fireEvent.click(screen.getByRole("button", { name: /Tag abschließen/ }));
+
+    const first = screen.getByLabelText("Eintrag: Erster Punkt");
+    await waitFor(() => expect(first).toHaveFocus());
+    fireEvent.keyDown(first, { key: "ArrowRight" });
+    fireEvent.keyDown(first, { key: "Enter" });
+
+    // Die zugewiesene Zeile verlässt die Tastaturliste; der nächste Eintrag
+    // übernimmt den Fokus, und das gewählte Ziel bleibt ausgewählt.
+    const second = screen.getByLabelText("Eintrag: Zweiter Punkt");
+    await waitFor(() => expect(second).toHaveFocus());
+    expect(screen.queryByLabelText("Eintrag: Erster Punkt")).not.toBeInTheDocument();
+    fireEvent.keyDown(second, { key: "Enter" });
+    await waitFor(() => expect(screen.queryByLabelText("Eintrag: Zweiter Punkt")).not.toBeInTheDocument());
+    expect(screen.getAllByText("Zur Erstellung vorgemerkt")).toHaveLength(2);
+  });
+
+  it("lässt Escape auf einem Triage-Ziel-Button nur eine Ebene zurückgehen", async () => {
+    db.tables.set("day_slips", [{ user_id: "user-a", tenant_id: "tenant", day_key: today, data: {
+      html: toParagraphHtml({ id: "triage", text: "Bericht prüfen" }),
+      plainText: "Bericht prüfen",
+      recurringInjected: true,
+    } }]);
+    render(view());
+    await switchToFlatList();
+    await waitFor(() => expect(screen.getByRole("textbox")).toHaveTextContent("Bericht prüfen"));
+    fireEvent.click(screen.getByRole("button", { name: /Tag abschließen/ }));
+
+    const row = screen.getByLabelText("Eintrag: Bericht prüfen");
+    await waitFor(() => expect(row).toHaveFocus());
+    fireEvent.keyDown(row, { key: "ArrowRight" });
+    const target = screen.getByRole("button", { name: "Als Notiz" });
+    act(() => target.focus());
+
+    // Erste Ebene: Ziel löschen, Triage und Leiste bleiben offen.
+    fireEvent.keyDown(target, { key: "Escape" });
+    expect(screen.getByText(/noch keines/)).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Tageszettel" })).toBeInTheDocument();
+
+    // Zweite Ebene: Triage schließen, die Tageszettel-Leiste bleibt offen.
+    fireEvent.keyDown(target, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByLabelText("Eintrag: Bericht prüfen")).not.toBeInTheDocument());
+    expect(screen.getByRole("dialog", { name: "Tageszettel" })).toBeInTheDocument();
   });
 
   it("lässt den Zettel offen, wenn Escape nur die Befehlshilfe schließt", async () => {
