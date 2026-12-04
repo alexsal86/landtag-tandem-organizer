@@ -22672,6 +22672,18 @@ export type Database = {
         }
         Returns: string
       }
+      fraktion_decision_capabilities: {
+        Args: { p_tenant_id: string }
+        Returns: Json
+      }
+      create_fraktion_decision: {
+        Args: { p_id: string; p_tenant_id: string; p_kind: string; p_draft: Json; p_data: Json; p_participants: string[] }
+        Returns: Json
+      }
+      get_fraktion_decision_version: {
+        Args: { p_decision_id: string; p_tenant_id: string }
+        Returns: Json
+      }
       create_work_decision:
         | {
             Args: {

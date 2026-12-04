@@ -33,3 +33,19 @@ Weitere Fachaktionen, etwa Veröffentlichung, fachliche Entscheidung oder Abstim
 `npm run test:fraktion-roles:db` spielt die Rollenmigrationen in eine Testdatenbank mit Büro A, Büro B und Fraktion ein. Geprüft werden rollenverschiedene Doppelmitgliedschaften, Altrollen, gefälschte Personen- und Mandantenparameter, direkter Schreibzugriff, unzulässige Matrixregeln, fehlende Regeln, Sperren nach Entzug und Deaktivierung sowie die getrennte Plattformzuweisung. Derselbe Lauf prüft den Fraktions-Fachvermerk: Lesbarkeit in beiden verknüpften Büros, Schreibsperre für Geschäftsführung und Verwaltung, Revisionsschutz, Ende einer Büro-Verknüpfung und die Sperre direkter Tabellenschreibzugriffe.
 
 [Architektur](fraktion-architecture.md) · [Datenbanktests](../scripts/test-fraktion-roles.mjs)
+
+
+## Vorbereitete Entscheidungsverfahren
+
+Die Migration `20261204001900` ergänzt sechs ausdrücklich zu konfigurierende Aktionen. Die Freischaltsperre bleibt geschlossen. Die [Verfahrensbeschreibung](fraktion-decisions.md) enthält Rollenmatrix, Fassungsschutz, Servergrenzen und die noch erforderliche Sicherheitsabnahme.
+
+| Aktion | Konfigurierbare Fraktionsrollen |
+| --- | --- |
+| `fraktion.decisions.read` | Geschäftsführung, parlamentarische Beratung, Verwaltung, Mitglied |
+| `fraktion.decisions.manage` | Geschäftsführung, parlamentarische Beratung |
+| `fraktion.decisions.vote` | Geschäftsführung, parlamentarische Beratung, Verwaltung, Mitglied |
+| `fraktion.decisions.cosign` | Geschäftsführung, parlamentarische Beratung, Mitglied |
+| `fraktion.decisions.approve` | Parlamentarische Beratung |
+| `fraktion.decisions.finalize` | Geschäftsführung |
+
+Es werden keine Standardfreigaben gespeichert. Die persönliche Teilnahme verlangt zusätzlich eine aktuelle Mitgliedschaft im Fraktionsmandanten und den passenden serverseitigen Anfragekontext. Die organisatorische Bürozuordnung und das Leserecht für Fraktions-Fachvermerke tragen keine dieser Aktionen ein.

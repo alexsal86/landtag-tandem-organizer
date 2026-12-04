@@ -6,8 +6,8 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Kennzahlen
 
-- Funktionen: **35** in **17** Unterbereichen
-- implementiert: **35**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
+- Funktionen: **36** in **18** Unterbereichen
+- implementiert: **35**, teilweise: **0**, deaktiviert: **1**, potenziell verwaist: **0**
 - ohne zugeordneten Test: **1**
 - ohne Dokumentationsverweis: **5**
 
@@ -30,6 +30,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `decisions.token-security` Antwortlinks absichern | Einladungen | fachlich | implementiert | UI | Selbsttest |
 | `decisions.remind` Offene Entscheidungen anmahnen | Erinnerungen | fachlich | implementiert | UI | teilweise |
 | `decisions.follow-ups` Folgeaktionen für Aufgaben, Briefe und Termine | Folgeaktionen | fachlich | implementiert | UI | Selbsttest |
+| `decisions.fraktion-procedures` Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe | Fraktionsverfahren | fachlich | deaktiviert | rollenabhängig | Selbsttest |
 | `decisions.matrix` Entscheidungen über Matrix beantworten | Integration | integration | implementiert | systemseitig | Selbsttest |
 | `decisions.comment-mentions` Direkte Erwähnungen | Kommentare | fachlich | implementiert | rollenabhängig | Selbsttest |
 | `decisions.result-summary` Aggregierte Antwortzahlen im Ergebnis | Meldungen | fachlich | implementiert | rollenabhängig | Selbsttest |
@@ -70,10 +71,11 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 - Integration
 - Sicherheit
 - Übersicht
+- Fraktionsverfahren
 
 ## Rollen
 
-`abgeordneter`, `bueroleitung`, `mitarbeiter`, `oeffentlich`, `superadmin`, `admin`, `system`
+`abgeordneter`, `bueroleitung`, `mitarbeiter`, `oeffentlich`, `superadmin`, `admin`, `system`, `fraktionsgeschaeftsfuehrer`, `parlamentarischer_berater`, `fraktionsverwaltung`, `fraktionsmitglied`
 
 ## Datenbanktabellen
 
@@ -83,6 +85,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 | Szenario | Titel | deklarierte Tabellen | deklarierte Prüfungen | letzter Lauf |
 |---|---|---:|---:|---|
+| `access-boundaries` | Zugriffsschutz (Bürogrenzen und Entscheiderrolle) | 2 | 13 | — |
 | `decision-lifecycle` | Entscheidungs-Lifecycle (active → open → archived) | 17 | 23 | — |
 | `letter-lifecycle` | Brief-Lifecycle (Entwurf → Prüfung → Freigabe → Archiv und Folgeaufgabe) | 6 | 5 | — |
 | `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | 6 | 26 | — |
@@ -94,6 +97,26 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 
 | Szenario | Schritt | Bezeichnung | Art | letzter Lauf |
 |---|---|---|---|---|
+| `access-boundaries` | `fraktion-decisions-release` | Fraktionsverfahren bleiben bis zur gesonderten Abnahme gesperrt | workflow | — |
+| `access-boundaries` | `fraktion-role-separation` | Fraktionsrollen geben keine Büroflags und keine Rechte in fremden Mandanten | workflow | — |
+| `access-boundaries` | `mywork-new-counts-boundary` | Neu-Zähler bleiben beim eigenen Konto im gewählten Büro | workflow | — |
+| `access-boundaries` | `office-profile-projection` | Die Büro-Personenliste liefert die freigegebenen Profilfelder | workflow | — |
+| `access-boundaries` | `fraktion-tenant-topology` | Fraktionszuordnungen sind gültig und bleiben in der Plattformverwaltung | workflow | — |
+| `access-boundaries` | `edge-tenant-role-boundary` | Erhöhte Rechte gelten nur im ausgewählten Büro | logic | — |
+| `access-boundaries` | `active-tenant-query-guard` | Fachdatenabfragen bleiben im aktiven Büro | logic | — |
+| `access-boundaries` | `own-matrix-token-only` | Matrix-Zugangstoken: nur eigene Zeile lesbar, keine Spalte in profiles | workflow | — |
+| `access-boundaries` | `matrix-offboarding-revocation` | Ausscheiden sperrt Matrix-Zugänge am Homeserver | logic | — |
+| `access-boundaries` | `legacy-matrix-token-revocation` | Altbestand der Matrix-Tokens: nicht verwenden, kontrolliert widerrufen | logic | — |
+| `access-boundaries` | `legacy-matrix-revocation-flow` | Altbestand in der Verwaltung: erst Trockenlauf, dann bestätigter Widerruf mit Ergebnis | logic | — |
+| `access-boundaries` | `global-signout-contract` | Von allen Geräten abmelden: JWT-Widerruf, Erfolg erst nach Bestätigung | logic | — |
+| `access-boundaries` | `global-signout-local-completion` | Von allen abmelden: Widerruf zuerst, dann die eigene Sitzung beenden | logic | — |
+| `access-boundaries` | `admin-sort-guard` | Konfigurationssortierung: Rollenprüfung und Tabellen-Whitelist | workflow | — |
+| `access-boundaries` | `calendar-schedule` | Kalenderplan: Minuten, Sommerzeit und Wiederholungsstunde | workflow | — |
+| `access-boundaries` | `office-default-template` | Meeting-Standardvorlage ist pro Büro eindeutig | workflow | — |
+| `access-boundaries` | `admin-role-guard` | Globale Rollenänderung: Plattformrecht und gültige Rolle erforderlich | workflow | — |
+| `access-boundaries` | `foreign-tenant` | Schreiben mit nicht zugehöriger Büro-ID wird verweigert | workflow | — |
+| `access-boundaries` | `create-request` | Eigene Testanfrage für Rollenprüfung anlegen | db | — |
+| `access-boundaries` | `role-decision` | Entscheidungsfunktion respektiert die aktuelle Rolle | workflow | — |
 | `decision-lifecycle` | `dashboard-nudges` | Anstupsen: zehn Sekunden und 24-Stunden-Sperre | logic | — |
 | `decision-lifecycle` | `dashboard-voting` | Dashboard: nur eigene ausstehende Abstimmungen, keine eigenen Anfragen | logic | — |
 | `decision-lifecycle` | `create` | Entscheidung anlegen (active) | db | — |
@@ -226,6 +249,22 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `task-lifecycle` | `tenant-boundary` | Aufgabe lässt sich keinem fremden Büro zuordnen | workflow | — |
 
 ## Deklarierter Prüfumfang
+
+### `access-boundaries`
+
+1. Fraktionsaktionen sind im Büro und bei unbekannter Regel gesperrt
+2. Fraktionszuordnungen sind typgerecht, zeitlich eindeutig und der Plattformverwaltung vorbehalten
+3. Fachdatenabfragen werden zentral auf das aktive Büro begrenzt
+4. Schreibversuch mit fremder Büro-ID scheitert am Client-Schutz oder an RLS
+5. Unberechtigte Rolle darf nicht entscheiden
+6. Berechtigte Rolle darf ablehnen
+7. Matrix-Zugangstoken ist nur für die eigene user_id lesbar
+8. Gelesene Matrix-Zugangsdaten liegen nur in Büros mit aktiver Mitgliedschaft
+9. Ausscheiden meldet den Matrix-Zugang am Homeserver ab, entfernt erst danach die Zeile und wiederholt fehlgeschlagene Sperrungen
+10. Von allen Geräten abmelden widerruft über das JWT und meldet Erfolg erst nach Bestätigung
+11. Altbestand der Matrix-Tokens wird nicht mehr verwendet und kontrolliert widerrufen
+12. Die Verwaltung zählt den Altbestand zuerst im Trockenlauf, widerruft erst nach Bestätigung und meldet widerrufene, fehlgeschlagene und verbliebene Zeilen
+13. Von allen abmelden widerruft serverseitig und beendet danach sofort die lokale Sitzung
 
 ### `decision-lifecycle`
 
@@ -1705,6 +1744,46 @@ Die Entscheidungsübersicht sucht Titel und Beschreibung serverseitig über eine
 **Offene Prüfpunkte**
 
 - Keine.
+
+### `decisions.fraktion-procedures` — Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe
+Bereitet gesperrte Fraktionsverfahren in der vorhandenen Engine mit unveränderlicher Fassung, persönlicher Teilnahme und expliziten Aktionen vor.
+
+- **Kategorie:** fachlich
+- **Implementierung:** deaktiviert
+- **Einbindung:** rollenabhängig
+- **Testabdeckung:** Selbsttest
+- **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Rollen:** `fraktionsgeschaeftsfuehrer`, `parlamentarischer_berater`, `fraktionsverwaltung`, `fraktionsmitglied`
+- **Routen:** —
+- **Frontend-Komponenten:** —
+- **Services:** —
+- **Hooks:** —
+- **Edge Functions:** —
+- **Datenbankfunktionen:** `create_fraktion_decision`, `get_fraktion_decision_version`, `fraktion_decision_capabilities`, `private.decision_manager`, `private.decision_member`, `private.fraktion_decision_allowed`, `private.keep_fraktion_version`
+- **Tabellen:** `task_decisions`, `task_decision_participants`, `task_decision_responses`
+- **Abhängigkeiten:** —
+- **Selbsttests:** `access-boundaries`
+- **Unit-Tests:** —
+- **Integrationstests:** —
+- **Browser-Tests:** —
+- **Dokumentation:** `docs/fraktion-decisions.md`
+
+**Nachweise im Quellcode**
+
+- supabase/migrations/20261204001900_fraktion_decision_procedures.sql
+- src/features/decisions/api.ts
+- src/features/selftest/scenarios/access-boundaries.ts
+
+**Bekannte Einschränkungen**
+
+- Auf Nutzerwunsch keine Tests ausgeführt.
+- Freischaltsperre und Default Deny sind aktiv. Sicherheitsabnahme, vollständige Oberfläche und Fraktions-Folgeaktionen stehen aus.
+
+**Offene Prüfpunkte**
+
+- Vor Freischaltung die Sicherheitsabnahme in docs/fraktion-decisions.md vollständig nachweisen.
+- JWT-Isolation, Fassungsschutz, Stimmen und Folgeaktionen in einer isolierten Datenbank ausführen.
+- Produktive Fraktionsoberfläche und mandantenbezogene Identitätsprojektionen abnehmen.
 
 ## Regeln
 

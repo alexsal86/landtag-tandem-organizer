@@ -427,3 +427,49 @@ export async function retryDecisionFollowUp(jobId: string): Promise<DecisionFoll
   if (error) throw error;
   return (data as DecisionFollowUpRetryResult | null) ?? { ok: false, status: "failed" };
 }
+
+/** Prepared faction procedures remain server-gated until isolated security acceptance. */
+export type FraktionDecisionKind = "beschluss" | "mitzeichnung" | "fachliche_freigabe";
+
+export interface FraktionDecisionDraft {
+  version: string;
+  body: string;
+}
+
+export async function createFraktionDecision(input: {
+  id: string;
+  kind: FraktionDecisionKind;
+  draft: FraktionDecisionDraft;
+  title: string;
+  description?: string;
+  participantIds: string[];
+  responseOptions: NonNullable<DecisionRequest["response_options"]>;
+  decisionRule: NonNullable<DecisionRequest["decision_rule"]>;
+  responseDeadline?: string;
+}): Promise<unknown> {
+  const { data, error } = await supabase.rpc("create_fraktion_decision", {
+    p_id: input.id,
+    p_tenant_id: requireActiveTenantId(),
+    p_kind: input.kind,
+    p_draft: { ...input.draft },
+    p_data: {
+      title: input.title,
+      description: input.description ?? null,
+      response_options: input.responseOptions.map(option => ({ ...option })),
+      decision_rule: { ...input.decisionRule },
+      response_deadline: input.responseDeadline ?? null,
+    },
+    p_participants: input.participantIds,
+  });
+  if (error) throw error;
+  return data;
+}
+
+export async function loadFraktionDecisionVersion(decisionId: string): Promise<unknown> {
+  const { data, error } = await supabase.rpc("get_fraktion_decision_version", {
+    p_decision_id: decisionId,
+    p_tenant_id: requireActiveTenantId(),
+  });
+  if (error) throw error;
+  return data;
+}

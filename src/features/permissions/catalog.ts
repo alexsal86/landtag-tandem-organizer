@@ -13,6 +13,12 @@ export const FRAKTION_ACTION_KEYS: Array<{ key: string; label: string; roles: re
   { key: "fraktion.members.read", label: "Fraktionsmitgliedschaften einsehen", roles: ["fraktionsgeschaeftsfuehrer", "fraktionsverwaltung"] },
   { key: "fraktion.members.manage", label: "Bestehende Fraktionsmitgliedschaften verwalten", roles: ["fraktionsgeschaeftsfuehrer"] },
   { key: "fraktion.law-note.write", label: "Fraktions-Fachvermerk an einer Norm pflegen", roles: ["parlamentarischer_berater"] },
+  { key: "fraktion.decisions.read", label: "Fraktionsverfahren lesen", roles: ["fraktionsgeschaeftsfuehrer", "parlamentarischer_berater", "fraktionsverwaltung", "fraktionsmitglied"] },
+  { key: "fraktion.decisions.manage", label: "Fraktionsverfahren vorbereiten", roles: ["fraktionsgeschaeftsfuehrer", "parlamentarischer_berater"] },
+  { key: "fraktion.decisions.vote", label: "Persönliche Fraktionsstimme abgeben", roles: ["fraktionsgeschaeftsfuehrer", "parlamentarischer_berater", "fraktionsverwaltung", "fraktionsmitglied"] },
+  { key: "fraktion.decisions.cosign", label: "Unveränderliche Fassung mitzeichnen", roles: ["fraktionsgeschaeftsfuehrer", "parlamentarischer_berater", "fraktionsmitglied"] },
+  { key: "fraktion.decisions.approve", label: "Fassung fachlich freigeben", roles: ["parlamentarischer_berater"] },
+  { key: "fraktion.decisions.finalize", label: "Fraktionsbeschluss feststellen", roles: ["fraktionsgeschaeftsfuehrer"] },
 ];
 
 export type PermissionRole = (typeof PERMISSION_ROLES)[number]["value"];

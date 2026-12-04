@@ -4463,10 +4463,15 @@
             "admin.fraktion-roles",
             "admin.tenant-topology",
             "chat.messages",
+            "decisions.fraktion-procedures",
             "knowledge.permissions",
             "mywork.dashboard"
           ],
           "steps": [
+            {
+              "id": "fraktion-decisions-release",
+              "label": "Fraktionsverfahren bleiben bis zur gesonderten Abnahme gesperrt"
+            },
             {
               "id": "fraktion-role-separation",
               "label": "Fraktionsrollen geben keine Büroflags und keine Rechte in fremden Mandanten"
