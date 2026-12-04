@@ -2,8 +2,8 @@
   "schemaVersion": 2,
   "source": "src/integrations/supabase/types.ts",
   "counts": {
-    "total": 395,
-    "scenario": 139,
+    "total": 396,
+    "scenario": 140,
     "deferred": 114,
     "excluded": 142,
     "missing": 0,
@@ -1678,6 +1678,7 @@
       "title": "Gesetzeskatalog: zentraler Rechtsbestand",
       "touches": [
         "legal_acts",
+        "legal_act_topics",
         "legal_act_versions",
         "law_catalog_pins",
         "law_fraktion_notes",
@@ -1689,7 +1690,8 @@
       "features": [
         "knowledge",
         "legislation",
-        "permissions"
+        "permissions",
+        "knowledge.law-topics"
       ],
       "writes": [
         {
@@ -4719,6 +4721,14 @@
         "kind": "excluded",
         "expiresOn": "2027-06-30"
       }
+    },
+    {
+      "table": "legal_act_topics",
+      "status": "scenario",
+      "scenarios": [
+        "laws-catalog"
+      ],
+      "exception": null
     },
     {
       "table": "legal_act_versions",

@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { lawDetailPath, lawJurisdictionLabel } from "@/features/knowledge/laws/logic";
+import { suggestCurrentMinistries } from "@/features/parlis/ministryAdminModel";
 import type { TestScenario } from "../types";
 
 /**
@@ -16,6 +17,7 @@ export const lawsCatalogScenario: TestScenario = {
     "Prüft den vereinheitlichten Gesetzeskatalog über die echten RPCs: Es gibt nur noch den zentral bereitgestellten, veröffentlichten Rechtsbestand; ein Büro kann keinen eigenen Gesetzestext anlegen, muss aber auch nichts kopieren. Die Katalogliste liefert ausschließlich zentrale Akten mit mandantenbezogenen Wissens- und Offen-Zählern, Suche, Limit und persönlicher Anpinn-Markierung. Der Server-Selbsttest deckt Anpinnen, Suche, Mandantentrennung und die Wissenszähler ab; ein eigener Schritt belegt, dass die frühere lokale Gesetzestabelle und ihre Anlage-RPCs nicht mehr existieren.",
   touches: [
     "legal_acts",
+    "legal_act_topics",
     "legal_act_versions",
     "law_catalog_pins",
     "law_fraktion_notes",
@@ -24,8 +26,9 @@ export const lawsCatalogScenario: TestScenario = {
     "knowledge_questions",
     "knowledge_question_events",
   ],
-  features: ["knowledge", "legislation", "permissions"],
+  features: ["knowledge", "legislation", "permissions", "knowledge.law-topics"],
   checks: [
+    "Ministeriumsvorschläge berücksichtigen nur die laufende Wahlperiode, gespeicherte Ressortzuordnungen und passende Gesetzesthemen",
     "Die Katalogliste liefert ausschließlich veröffentlichte zentrale Rechtsakte mit catalog_kind central und dem aktiven Büro als tenant_id",
     "Die Suche nach Titel, Kurzbezeichnung und amtlicher Abkürzung ist begrenzt und liefert bei einem synthetischen Begriff keine Treffer",
     "Wissens- und Offen-Zähler zählen nur aktive Wissensbezüge des eigenen Büros",
@@ -53,6 +56,41 @@ export const lawsCatalogScenario: TestScenario = {
     },
   ],
   steps: [
+    {
+      id: "law-topic-ministry",
+      label: "Zuständigkeit aus Gesetzesthemen der laufenden Wahlperiode vorschlagen",
+      kind: "logic",
+      run: async () => {
+        const { legislature, matches } = suggestCurrentMinistries(["bau", "wohnen"], {
+          periods: [{ number: 18, starts_on: null, ends_on: null, is_current: true }],
+          sources: [
+            { legislature: 17, ressort: "Früheres Bauministerium", requests: 9, suggested_line: "bau" },
+            { legislature: 18, ressort: "Ministerium A", requests: 1, suggested_line: "verkehr" },
+            { legislature: 18, ressort: "Ministerium B", requests: 1, suggested_line: "bau" },
+          ],
+          suggestions: [{ legislature: 18, ressort: "Ministerium C", line_id: "wohnen" }],
+          assignments: [
+            { legislature: 18, ressort: "Ministerium A", line_id: "bau" },
+            { legislature: 18, ressort: "Ministerium B", line_id: null },
+          ],
+          links: [
+            { line_id: "bau", topic_id: "bau" },
+            { line_id: "bau", topic_id: "wohnen" },
+            { line_id: "wohnen", topic_id: "wohnen" },
+          ],
+        });
+        return {
+          ok: legislature === 18
+            && matches.length === 2
+            && matches[0]?.ressort === "Ministerium A"
+            && matches[0].topicIds.length === 2
+            && matches[1]?.ressort === "Ministerium C"
+            && matches[1].topicIds.join() === "wohnen",
+          message: "Vorschläge prüfen Wahlperiode, gespeicherte Zuordnungen und die passenden Themen je Ministerium.",
+          details: matches,
+        };
+      },
+    },
     {
       id: "detail-rules",
       label: "Detailroute und Geltungsbereich",

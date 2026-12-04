@@ -39,6 +39,7 @@ import { LawChronologyPanel } from "./LawChronologyPanel";
 import { LawKnowledgeAssignDialog } from "./LawKnowledgeAssignDialog";
 import { LawKnowledgeOverview } from "./LawKnowledgeOverview";
 import { LawProceedingsPanel } from "./LawProceedingsPanel";
+import { LawTopicsPanel } from "./LawTopicsPanel";
 import { LawTextReader } from "./LawTextReader";
 import { LawTextVersionControls } from "./LawTextVersionControls";
 import workspaceStyles from "../../components/KnowledgeWorkspace.module.css";
@@ -177,6 +178,8 @@ export function CentralLawDetail({
           )}
         </div>
       </header>
+
+      <LawTopicsPanel lawId={lawId} canWrite={canContribute} />
 
       <div className={styles.centralActions}>
         {canContribute && (

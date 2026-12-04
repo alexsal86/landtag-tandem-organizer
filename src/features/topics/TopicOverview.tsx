@@ -6,6 +6,7 @@ import { PersonMark } from "@/features/responsibilities/AssignmentPicker";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { lawDetailPath } from "@/features/knowledge/laws/logic";
 import { useTopics } from "@/hooks/useTopics";
 import { useTenant } from "@/hooks/useTenant";
 import { TopicSelector } from "@/components/topics/TopicSelector";
@@ -22,6 +23,7 @@ import {
   FileText,
   Inbox,
   Lightbulb,
+  Scale,
   Users,
 } from "lucide-react";
 
@@ -43,7 +45,7 @@ async function loadGroups(
   topicLabel: string,
   tenantId: string,
 ): Promise<Group[]> {
-  const [cf, ct, dt, at, tt] = await Promise.all([
+  const [cf, ct, dt, at, tt, laws] = await Promise.all([
     supabase
       .from("case_file_topics")
       .select("case_file_id")
@@ -61,6 +63,12 @@ async function loadGroups(
       .select("appointment_id")
       .eq("topic_id", topicId),
     supabase.from("task_topics").select("task_id").eq("topic_id", topicId),
+    supabase.from("legal_act_topics")
+      .select("legal_acts!inner(id,title,official_abbreviation)")
+      .eq("tenant_id", tenantId)
+      .eq("topic_id", topicId)
+      .order("title", { referencedTable: "legal_acts" })
+      .limit(50),
   ]);
   const cfIds = ids(cf.data, "case_file_id");
   const ctIds = ids(ct.data, "contact_id");
@@ -190,6 +198,17 @@ async function loadGroups(
         id: s(r.id),
         label: s(r.title),
         href: `/wissen?frage=${s(r.id)}`,
+      })),
+    },
+    {
+      key: "laws",
+      title: "Gesetze",
+      icon: Scale,
+      items: (laws.data ?? []).map(({ legal_acts: act }) => ({
+        id: act.id,
+        label: act.title,
+        meta: act.official_abbreviation ?? undefined,
+        href: lawDetailPath(act.id),
       })),
     },
     {

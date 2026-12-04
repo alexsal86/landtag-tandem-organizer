@@ -2793,6 +2793,7 @@
           "title": "Gesetzeskatalog: zentraler Rechtsbestand",
           "description": "Prüft den vereinheitlichten Gesetzeskatalog über die echten RPCs: Es gibt nur noch den zentral bereitgestellten, veröffentlichten Rechtsbestand; ein Büro kann keinen eigenen Gesetzestext anlegen, muss aber auch nichts kopieren. Die Katalogliste liefert ausschließlich zentrale Akten mit mandantenbezogenen Wissens- und Offen-Zählern, Suche, Limit und persönlicher Anpinn-Markierung. Der Server-Selbsttest deckt Anpinnen, Suche, Mandantentrennung und die Wissenszähler ab; ein eigener Schritt belegt, dass die frühere lokale Gesetzestabelle und ihre Anlage-RPCs nicht mehr existieren.",
           "checks": [
+            "Ministeriumsvorschläge berücksichtigen nur die laufende Wahlperiode, gespeicherte Ressortzuordnungen und passende Gesetzesthemen",
             "Die Katalogliste liefert ausschließlich veröffentlichte zentrale Rechtsakte mit catalog_kind central und dem aktiven Büro als tenant_id",
             "Die Suche nach Titel, Kurzbezeichnung und amtlicher Abkürzung ist begrenzt und liefert bei einem synthetischen Begriff keine Treffer",
             "Wissens- und Offen-Zähler zählen nur aktive Wissensbezüge des eigenen Büros",
@@ -2809,6 +2810,7 @@
           ],
           "tables": [
             "legal_acts",
+            "legal_act_topics",
             "legal_act_versions",
             "law_catalog_pins",
             "law_fraktion_notes",
@@ -2820,10 +2822,15 @@
           "features": [
             "knowledge.law-faction-notes",
             "knowledge.law-provision-notes",
+            "knowledge.law-topics",
             "knowledge.laws-catalog",
             "knowledge.legal-usage"
           ],
           "steps": [
+            {
+              "id": "law-topic-ministry",
+              "label": "Zuständigkeit aus Gesetzesthemen der laufenden Wahlperiode vorschlagen"
+            },
             {
               "id": "detail-rules",
               "label": "Detailroute und Geltungsbereich"

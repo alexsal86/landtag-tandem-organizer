@@ -141,6 +141,8 @@ vi.mock("./LawProceedingsPanel", () => ({
   },
 }));
 
+vi.mock("./LawTopicsPanel", () => ({ LawTopicsPanel: () => null }));
+
 import { LawDetail } from "./LawDetail";
 
 const act = {

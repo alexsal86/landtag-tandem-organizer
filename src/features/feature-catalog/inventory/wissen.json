@@ -1288,6 +1288,61 @@
       ]
     },
     {
+      "id": "knowledge.law-topics",
+      "subarea": "Gesetzeskatalog",
+      "name": "Gesetzesthemen und Ministeriumsvorschläge",
+      "description": "Im eigenen Arbeitsbereich können Personen mit Wissens-Schreibrecht veröffentlichte Gesetze mit Portalthemen verknüpfen. Die Themenübersicht verlinkt auf die zugeordneten Gesetze. Die Gesetzesakte zeigt Vorschläge aus den Ressortlinien der laufenden Wahlperiode und nennt die jeweils passenden Themen.",
+      "category": "fachlich",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "ui",
+      "coverage": "selftest",
+      "testResult": "nicht-ausgefuehrt",
+      "routes": [
+        "/wissen/gesetze/:lawId"
+      ],
+      "evidence": [
+        "supabase/migrations/20261204001800_legal_act_topics.sql",
+        "src/features/knowledge/laws/components/LawTopicsPanel.tsx",
+        "src/features/topics/TopicOverview.tsx",
+        "src/features/parlis/ministryMappings.ts",
+        "src/features/parlis/ministryAdminModel.ts",
+        "src/features/selftest/scenarios/laws-catalog.ts"
+      ],
+      "tables": [
+        "legal_act_topics",
+        "legal_acts",
+        "topics",
+        "parlis_ministry_topics",
+        "parlis_ministry_assignments"
+      ],
+      "components": [
+        "src/features/knowledge/laws/components/LawTopicsPanel.tsx",
+        "src/features/topics/TopicOverview.tsx"
+      ],
+      "rpcs": [
+        "move_legal_act_topics_after_merge"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter",
+        "praktikant"
+      ],
+      "scenarios": [
+        "laws-catalog"
+      ],
+      "integrationTests": [
+        "scripts/test-law-topics.mjs"
+      ],
+      "dependsOn": [
+        "knowledge.laws-catalog",
+        "parlis.ministry-topics"
+      ],
+      "limitations": [
+        "Die Vorschläge basieren auf der Themenüberschneidung und sind keine amtliche Zuständigkeitsauskunft."
+      ]
+    },
+    {
       "id": "knowledge.law-links",
       "subarea": "Gesetzeskatalog",
       "name": "Zuordnung von Wissenseinträgen zu Gesetzen und Normen",

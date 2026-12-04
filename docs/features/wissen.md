@@ -6,10 +6,10 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Kennzahlen
 
-- Funktionen: **28** in **9** Unterbereichen
-- implementiert: **28**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
+- Funktionen: **29** in **9** Unterbereichen
+- implementiert: **29**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
 - ohne zugeordneten Test: **5**
-- ohne Dokumentationsverweis: **11**
+- ohne Dokumentationsverweis: **12**
 
 ## Funktionen
 
@@ -24,6 +24,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `knowledge.law-chronicle` Chronik der Gesetzesakte | Gesetzeskatalog | fachlich | implementiert | UI | Selbsttest |
 | `knowledge.law-text-reader` Digitaler Gesetzestext und Gesetzesreader | Gesetzeskatalog | fachlich | implementiert | UI | Selbsttest |
 | `knowledge.law-faction-notes` Fraktionsweiter Fachvermerk an Normen | Gesetzeskatalog | fachlich | implementiert | rollenabhängig | Selbsttest |
+| `knowledge.law-topics` Gesetzesthemen und Ministeriumsvorschläge | Gesetzeskatalog | fachlich | implementiert | UI | Selbsttest |
 | `knowledge.law-provision-notes` Mandantenprivate Norm-Notizen | Gesetzeskatalog | fachlich | implementiert | UI | Selbsttest |
 | `knowledge.legal-import` Quellunabhängiger Import strukturierter Gesetzesfassungen | Gesetzeskatalog | fachlich | implementiert | systemseitig | Selbsttest |
 | `knowledge.law-fulltext-search` Serverseitige Volltextsuche im Gesetzeswortlaut | Gesetzeskatalog | fachlich | implementiert | UI | Selbsttest |
@@ -62,7 +63,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Datenbanktabellen
 
-`knowledge_document_collaborators`, `knowledge_document_permissions`, `knowledge_document_snapshots`, `knowledge_document_topics`, `knowledge_document_versions`, `knowledge_documents`, `knowledge_law_links`, `knowledge_qa_notification_deliveries`, `knowledge_question_attachments`, `knowledge_question_comments`, `knowledge_question_events`, `knowledge_question_followers`, `knowledge_question_outdated_reports`, `knowledge_question_sources`, `knowledge_question_summaries`, `knowledge_question_tags`, `knowledge_question_topics`, `knowledge_questions`, `knowledge_tags`, `law_catalog_pins`, `law_fraktion_notes`, `law_proceeding_events`, `law_proceedings`, `law_provision_notes`, `legal_act_versions`, `legal_acts`, `legal_import_findings`, `legal_import_runs`, `legal_provision_versions`, `legal_provisions`, `legal_source_documents`, `legal_sources`, `notifications`, `parlis_proceedings`, `profiles`, `tasks`, `tenants`, `topic_module_settings`, `topics`
+`knowledge_document_collaborators`, `knowledge_document_permissions`, `knowledge_document_snapshots`, `knowledge_document_topics`, `knowledge_document_versions`, `knowledge_documents`, `knowledge_law_links`, `knowledge_qa_notification_deliveries`, `knowledge_question_attachments`, `knowledge_question_comments`, `knowledge_question_events`, `knowledge_question_followers`, `knowledge_question_outdated_reports`, `knowledge_question_sources`, `knowledge_question_summaries`, `knowledge_question_tags`, `knowledge_question_topics`, `knowledge_questions`, `knowledge_tags`, `law_catalog_pins`, `law_fraktion_notes`, `law_proceeding_events`, `law_proceedings`, `law_provision_notes`, `legal_act_topics`, `legal_act_versions`, `legal_acts`, `legal_import_findings`, `legal_import_runs`, `legal_provision_versions`, `legal_provisions`, `legal_source_documents`, `legal_sources`, `notifications`, `parlis_ministry_assignments`, `parlis_ministry_topics`, `parlis_proceedings`, `profiles`, `tasks`, `tenants`, `topic_module_settings`, `topics`
 
 ## Selbsttest-Szenarien
 
@@ -72,7 +73,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `knowledge-lifecycle` | Wissen: Fragen, Antworten und manuelle Prüfung | 3 | 7 | — |
 | `law-proceedings` | Vorgangszuordnungen zu Gesetzen | 7 | 22 | — |
 | `law-text-reader` | Digitaler Gesetzestext | 4 | 27 | — |
-| `laws-catalog` | Gesetzeskatalog: zentraler Rechtsbestand | 8 | 13 | — |
+| `laws-catalog` | Gesetzeskatalog: zentraler Rechtsbestand | 9 | 14 | — |
 | `laws-links` | Gesetzeszuordnungen | 9 | 24 | — |
 | `legal-corpus` | Zentraler Rechtsbestand | 8 | 24 | — |
 | `legislative-memory` | Gesetzesgedächtnis: vollständiger Lebenszyklus | 7 | 10 | — |
@@ -131,6 +132,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `law-text-reader` | `provision-knowledge-rules` | Strukturierte Normauswahl und Wissensgruppen | logic | — |
 | `law-text-reader` | `published-version-read` | Read-RPC einer veröffentlichten Fassung | db | — |
 | `law-text-reader` | `fulltext-search` | Volltextsuche gegen den veröffentlichten Bestand | db | — |
+| `laws-catalog` | `law-topic-ministry` | Zuständigkeit aus Gesetzesthemen der laufenden Wahlperiode vorschlagen | logic | — |
 | `laws-catalog` | `detail-rules` | Detailroute und Geltungsbereich | logic | — |
 | `laws-catalog` | `central-catalog-read` | Zentrale Katalogliste, Suche und Mandantengrenze lesen | db | — |
 | `laws-catalog` | `central-catalog-selftest` | Zentrale Sichtbarkeit und Anpinnen prüfen | db | — |
@@ -246,19 +248,20 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 
 ### `laws-catalog`
 
-1. Die Katalogliste liefert ausschließlich veröffentlichte zentrale Rechtsakte mit catalog_kind central und dem aktiven Büro als tenant_id
-2. Die Suche nach Titel, Kurzbezeichnung und amtlicher Abkürzung ist begrenzt und liefert bei einem synthetischen Begriff keine Treffer
-3. Wissens- und Offen-Zähler zählen nur aktive Wissensbezüge des eigenen Büros
-4. Anpinnen ist eine persönliche, mandantenbezogene Markierung; angepinnte Akten stehen oben und das Lösen entfernt die Markierung
-5. Ein fremder Mandant wird von der Katalog-RPC mit 42501 abgewiesen
-6. Die frühere lokale Gesetzestabelle laws und die Anlage-/Änderungs-RPCs laws_create, laws_update, laws_archive und laws_restore existieren nicht mehr
-7. Die Detailroute bleibt direkt verlinkbar; der Geltungsbereich wird einheitlich beschriftet
-8. Der zentrale Katalog-Selbsttest und der Selbsttest der einheitlichen Gesetzesbasis laufen in einer Untertransaktion und rollen alle Prüfdaten zurück
-9. Die Wissensliste zum Gesetz sortiert nach der neuesten Frage bzw. Antwort; ein späteres updated_at verschiebt keinen Eintrag
-10. Norm-Notizen validieren Norm und Fassung serverseitig, sind nicht direkt beschreibbar und bleiben auf das eigene Büro beschränkt
-11. Der Fraktions-Fachvermerk validiert die dauerhafte Norm, ist nicht direkt beschreibbar und wird nur über die Fraktionsaktion für parlamentarische Berater gepflegt
-12. Die aggregierte Corpus-Nutzung liefert nur Zählwerte und Akten, keine Fragetexte, Notizinhalte oder Bürozuordnungen
-13. Der Fraktions-Fachvermerk ist an die dauerhafte Norm gebunden, für verknüpfte Büros lesbar und nur für parlamentarische Berater über eine explizite Fraktionsaktion schreibbar
+1. Ministeriumsvorschläge berücksichtigen nur die laufende Wahlperiode, gespeicherte Ressortzuordnungen und passende Gesetzesthemen
+2. Die Katalogliste liefert ausschließlich veröffentlichte zentrale Rechtsakte mit catalog_kind central und dem aktiven Büro als tenant_id
+3. Die Suche nach Titel, Kurzbezeichnung und amtlicher Abkürzung ist begrenzt und liefert bei einem synthetischen Begriff keine Treffer
+4. Wissens- und Offen-Zähler zählen nur aktive Wissensbezüge des eigenen Büros
+5. Anpinnen ist eine persönliche, mandantenbezogene Markierung; angepinnte Akten stehen oben und das Lösen entfernt die Markierung
+6. Ein fremder Mandant wird von der Katalog-RPC mit 42501 abgewiesen
+7. Die frühere lokale Gesetzestabelle laws und die Anlage-/Änderungs-RPCs laws_create, laws_update, laws_archive und laws_restore existieren nicht mehr
+8. Die Detailroute bleibt direkt verlinkbar; der Geltungsbereich wird einheitlich beschriftet
+9. Der zentrale Katalog-Selbsttest und der Selbsttest der einheitlichen Gesetzesbasis laufen in einer Untertransaktion und rollen alle Prüfdaten zurück
+10. Die Wissensliste zum Gesetz sortiert nach der neuesten Frage bzw. Antwort; ein späteres updated_at verschiebt keinen Eintrag
+11. Norm-Notizen validieren Norm und Fassung serverseitig, sind nicht direkt beschreibbar und bleiben auf das eigene Büro beschränkt
+12. Der Fraktions-Fachvermerk validiert die dauerhafte Norm, ist nicht direkt beschreibbar und wird nur über die Fraktionsaktion für parlamentarische Berater gepflegt
+13. Die aggregierte Corpus-Nutzung liefert nur Zählwerte und Akten, keine Fragetexte, Notizinhalte oder Bürozuordnungen
+14. Der Fraktions-Fachvermerk ist an die dauerhafte Norm gebunden, für verknüpfte Büros lesbar und nur für parlamentarische Berater über eine explizite Fraktionsaktion schreibbar
 
 ### `laws-links`
 
@@ -1271,6 +1274,46 @@ Einheitlicher, ausschließlich vom Super-Admin bereitgestellter Rechtsbestand. E
 - Fragen, Antworten und Zuordnungen bleiben mandantenbezogen; der zentrale Rechtsakt selbst ist für alle Büros gleich und schreibgeschützt.
 - Direkte Tabellenschreibzugriffe sind gesperrt; Wissensbezüge laufen ausschließlich über die RPCs.
 - Ein angemeldeter Browser-Klicktest wurde für diese Umstellung nicht ausgeführt; die Datenbank- und Komponentenprüfungen ersetzen ihn nicht.
+
+**Offene Prüfpunkte**
+
+- Keine.
+
+### `knowledge.law-topics` — Gesetzesthemen und Ministeriumsvorschläge
+Im eigenen Arbeitsbereich können Personen mit Wissens-Schreibrecht veröffentlichte Gesetze mit Portalthemen verknüpfen. Die Themenübersicht verlinkt auf die zugeordneten Gesetze. Die Gesetzesakte zeigt Vorschläge aus den Ressortlinien der laufenden Wahlperiode und nennt die jeweils passenden Themen.
+
+- **Kategorie:** fachlich
+- **Implementierung:** implementiert
+- **Einbindung:** UI
+- **Testabdeckung:** Selbsttest
+- **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
+- **Routen:** `/wissen/gesetze/:lawId`
+- **Frontend-Komponenten:** `src/features/knowledge/laws/components/LawTopicsPanel.tsx`, `src/features/topics/TopicOverview.tsx`
+- **Services:** —
+- **Hooks:** —
+- **Edge Functions:** —
+- **Datenbankfunktionen:** `move_legal_act_topics_after_merge`
+- **Tabellen:** `legal_act_topics`, `legal_acts`, `topics`, `parlis_ministry_topics`, `parlis_ministry_assignments`
+- **Abhängigkeiten:** `knowledge.laws-catalog`, `parlis.ministry-topics`
+- **Selbsttests:** `laws-catalog`
+- **Unit-Tests:** —
+- **Integrationstests:** `scripts/test-law-topics.mjs`
+- **Browser-Tests:** —
+- **Dokumentation:** —
+
+**Nachweise im Quellcode**
+
+- supabase/migrations/20261204001800_legal_act_topics.sql
+- src/features/knowledge/laws/components/LawTopicsPanel.tsx
+- src/features/topics/TopicOverview.tsx
+- src/features/parlis/ministryMappings.ts
+- src/features/parlis/ministryAdminModel.ts
+- src/features/selftest/scenarios/laws-catalog.ts
+
+**Bekannte Einschränkungen**
+
+- Die Vorschläge basieren auf der Themenüberschneidung und sind keine amtliche Zuständigkeitsauskunft.
 
 **Offene Prüfpunkte**
 

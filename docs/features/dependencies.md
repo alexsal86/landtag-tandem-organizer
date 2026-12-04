@@ -293,6 +293,8 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `knowledge.law-fulltext-search` | `knowledge.law-text-reader` |
 | `knowledge.law-fulltext-search` | `knowledge.laws-catalog` |
 | `knowledge.laws-catalog` | `knowledge.legal-corpus` |
+| `knowledge.law-topics` | `knowledge.laws-catalog` |
+| `knowledge.law-topics` | `parlis.ministry-topics` |
 | `knowledge.legal-usage` | `knowledge.legal-admin` |
 
 ## Bereichsübergänge
@@ -467,6 +469,10 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 
 - knowledge.tags → topics.manage
 
+### wissen → vorgaenge
+
+- knowledge.law-topics → parlis.ministry-topics
+
 ## Gemeinsam genutzte Tabellen
 
 | Tabelle | Bereiche |
@@ -499,6 +505,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `meeting_agenda_items` | organisation, termine, verwaltung |
 | `notification_deliveries` | entscheidungen, schnittstellen, verwaltung |
 | `notification_types` | arbeitsbereich, entscheidungen, vorgaenge |
+| `parlis_ministry_topics` | organisation, vorgaenge, wissen |
 | `push_subscriptions` | arbeitsbereich, schnittstellen, verwaltung |
 | `regions` | kontakte, mitarbeit, organisation |
 | `routine_package_runs` | aufgaben, automation, mitarbeit |
@@ -544,8 +551,8 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `mobile_push_tokens` | arbeitsbereich, schnittstellen |
 | `news_articles` | kommunikation, verwaltung |
 | `notification_delivery_health` | entscheidungen, verwaltung |
+| `parlis_ministry_assignments` | vorgaenge, wissen |
 | `parlis_ministry_lines` | organisation, vorgaenge |
-| `parlis_ministry_topics` | organisation, vorgaenge |
 | `parlis_proceedings` | vorgaenge, wissen |
 | `party_associations` | kontakte, wahl |
 | `poll_participants` | termine, veranstaltungen |

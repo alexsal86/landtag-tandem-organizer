@@ -12107,6 +12107,46 @@ export type Database = {
           },
         ]
       }
+      legal_act_topics: {
+        Row: {
+          legal_act_id: string
+          tenant_id: string
+          topic_id: string
+        }
+        Insert: {
+          legal_act_id: string
+          tenant_id: string
+          topic_id: string
+        }
+        Update: {
+          legal_act_id?: string
+          tenant_id?: string
+          topic_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "legal_act_topics_legal_act_id_fkey"
+            columns: ["legal_act_id"]
+            isOneToOne: false
+            referencedRelation: "legal_acts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "legal_act_topics_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "legal_act_topics_tenant_id_topic_id_fkey"
+            columns: ["tenant_id", "topic_id"]
+            isOneToOne: false
+            referencedRelation: "topics"
+            referencedColumns: ["tenant_id", "id"]
+          },
+        ]
+      }
       legal_acts: {
         Row: {
           act_type: string | null

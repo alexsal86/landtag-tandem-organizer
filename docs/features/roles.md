@@ -6,7 +6,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 
 ## Funktionen je Rolle
 
-### `abgeordneter` — 232 Funktionen
+### `abgeordneter` — 233 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -235,13 +235,14 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.law-text-reader` — Digitaler Gesetzestext und Gesetzesreader
 - `knowledge.law-fulltext-search` — Serverseitige Volltextsuche im Gesetzeswortlaut
 - `knowledge.laws-catalog` — Zentraler Gesetzeskatalog und Rechtsgrundlagen
+- `knowledge.law-topics` — Gesetzesthemen und Ministeriumsvorschläge
 - `knowledge.law-links` — Zuordnung von Wissenseinträgen zu Gesetzen und Normen
 - `knowledge.law-proceedings` — Zuordnung parlamentarischer Vorgänge zu zentralen Rechtsakten
 - `knowledge.law-chronicle` — Chronik der Gesetzesakte
 - `knowledge.law-faction-notes` — Fraktionsweiter Fachvermerk an Normen
 - `knowledge.law-provision-notes` — Mandantenprivate Norm-Notizen
 
-### `bueroleitung` — 277 Funktionen
+### `bueroleitung` — 278 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -515,13 +516,14 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.law-text-reader` — Digitaler Gesetzestext und Gesetzesreader
 - `knowledge.law-fulltext-search` — Serverseitige Volltextsuche im Gesetzeswortlaut
 - `knowledge.laws-catalog` — Zentraler Gesetzeskatalog und Rechtsgrundlagen
+- `knowledge.law-topics` — Gesetzesthemen und Ministeriumsvorschläge
 - `knowledge.law-links` — Zuordnung von Wissenseinträgen zu Gesetzen und Normen
 - `knowledge.law-proceedings` — Zuordnung parlamentarischer Vorgänge zu zentralen Rechtsakten
 - `knowledge.law-chronicle` — Chronik der Gesetzesakte
 - `knowledge.law-faction-notes` — Fraktionsweiter Fachvermerk an Normen
 - `knowledge.law-provision-notes` — Mandantenprivate Norm-Notizen
 
-### `mitarbeiter` — 238 Funktionen
+### `mitarbeiter` — 239 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -756,13 +758,14 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.law-text-reader` — Digitaler Gesetzestext und Gesetzesreader
 - `knowledge.law-fulltext-search` — Serverseitige Volltextsuche im Gesetzeswortlaut
 - `knowledge.laws-catalog` — Zentraler Gesetzeskatalog und Rechtsgrundlagen
+- `knowledge.law-topics` — Gesetzesthemen und Ministeriumsvorschläge
 - `knowledge.law-links` — Zuordnung von Wissenseinträgen zu Gesetzen und Normen
 - `knowledge.law-proceedings` — Zuordnung parlamentarischer Vorgänge zu zentralen Rechtsakten
 - `knowledge.law-chronicle` — Chronik der Gesetzesakte
 - `knowledge.law-faction-notes` — Fraktionsweiter Fachvermerk an Normen
 - `knowledge.law-provision-notes` — Mandantenprivate Norm-Notizen
 
-### `praktikant` — 61 Funktionen
+### `praktikant` — 62 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -820,6 +823,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.law-text-reader` — Digitaler Gesetzestext und Gesetzesreader
 - `knowledge.law-fulltext-search` — Serverseitige Volltextsuche im Gesetzeswortlaut
 - `knowledge.laws-catalog` — Zentraler Gesetzeskatalog und Rechtsgrundlagen
+- `knowledge.law-topics` — Gesetzesthemen und Ministeriumsvorschläge
 - `knowledge.law-links` — Zuordnung von Wissenseinträgen zu Gesetzen und Normen
 - `knowledge.law-proceedings` — Zuordnung parlamentarischer Vorgänge zu zentralen Rechtsakten
 - `knowledge.law-chronicle` — Chronik der Gesetzesakte
@@ -1219,6 +1223,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `knowledge.law-proceedings` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `knowledge.law-provision-notes` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `knowledge.law-text-reader` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
+| `knowledge.law-topics` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `knowledge.laws-catalog` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `knowledge.legal-admin` | `superadmin` |
 | `knowledge.legal-corpus` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`, `superadmin`, `system` |

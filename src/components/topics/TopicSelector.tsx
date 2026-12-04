@@ -24,6 +24,7 @@ interface TopicSelectorProps {
   module?: TopicModule;
   maxTopics?: number;
   disabled?: boolean;
+  allowCreate?: boolean;
 }
 
 const getIconComponent = (iconName: string, className?: string) => {
@@ -40,6 +41,7 @@ export const TopicSelector: React.FC<TopicSelectorProps> = ({
   module,
   maxTopics,
   disabled = false,
+  allowCreate = true,
 }) => {
   const { topics, loading, quickCreateTopic } = useTopics();
   const rule = useTopicModuleSettings(module ?? null);
@@ -59,6 +61,8 @@ export const TopicSelector: React.FC<TopicSelectorProps> = ({
     hasAdminAccess,
   );
   const canCreate =
+    allowCreate &&
+    !disabled &&
     trimmed.length >= 2 &&
     trimmed.length <= 40 &&
     !exactMatch &&
@@ -78,6 +82,7 @@ export const TopicSelector: React.FC<TopicSelectorProps> = ({
   const selectedTopics = topics.filter(t => selectedTopicIds.includes(t.id));
 
   const toggleTopic = (topicId: string) => {
+    if (disabled) return;
     if (selectedTopicIds.includes(topicId)) {
       onTopicsChange(selectedTopicIds.filter(id => id !== topicId));
     } else if (canAddMore) {
@@ -115,6 +120,9 @@ export const TopicSelector: React.FC<TopicSelectorProps> = ({
               {getIconComponent(topic.icon ?? '')}
               <span className="text-xs">{topic.label}</span>
               <button
+                type="button"
+                disabled={disabled}
+                aria-label={`Thema ${topic.label} entfernen`}
                 onClick={(e) => removeTopic(topic.id, e)}
                 className="ml-1 hover:bg-muted rounded-full p-0.5"
               >
@@ -147,7 +155,7 @@ export const TopicSelector: React.FC<TopicSelectorProps> = ({
         </PopoverTrigger>
         <PopoverContent className="w-64 p-0" align="start">
           <Command>
-            <CommandInput placeholder="Thema suchen oder anlegen..." value={search} onValueChange={setSearch} />
+            <CommandInput placeholder={allowCreate ? "Thema suchen oder anlegen..." : "Thema suchen..."} value={search} onValueChange={setSearch} />
             <CommandList>
               {!canCreate && <CommandEmpty>Keine Themen gefunden.</CommandEmpty>}
               <CommandGroup>
@@ -155,6 +163,7 @@ export const TopicSelector: React.FC<TopicSelectorProps> = ({
                   <CommandItem
                     key={topic.id}
                     value={topic.label}
+                    disabled={disabled}
                     onSelect={() => toggleTopic(topic.id)}
                     className="gap-2 cursor-pointer"
                   >

@@ -2904,6 +2904,13 @@
       "area": "mitarbeit"
     }
   ],
+  "legal_act_topics": [
+    {
+      "id": "knowledge.law-topics",
+      "name": "Gesetzesthemen und Ministeriumsvorschläge",
+      "area": "wissen"
+    }
+  ],
   "legal_act_versions": [
     {
       "id": "knowledge.law-chronicle",
@@ -2985,6 +2992,11 @@
     {
       "id": "knowledge.law-text-reader",
       "name": "Digitaler Gesetzestext und Gesetzesreader",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.law-topics",
+      "name": "Gesetzesthemen und Ministeriumsvorschläge",
       "area": "wissen"
     },
     {
@@ -3833,6 +3845,11 @@
   ],
   "parlis_ministry_assignments": [
     {
+      "id": "knowledge.law-topics",
+      "name": "Gesetzesthemen und Ministeriumsvorschläge",
+      "area": "wissen"
+    },
+    {
       "id": "parlis.ministry-topics",
       "name": "Ministerien und zentrale Themen zuordnen",
       "area": "vorgaenge"
@@ -3858,6 +3875,11 @@
     }
   ],
   "parlis_ministry_topics": [
+    {
+      "id": "knowledge.law-topics",
+      "name": "Gesetzesthemen und Ministeriumsvorschläge",
+      "area": "wissen"
+    },
     {
       "id": "parlis.ministry-topics",
       "name": "Ministerien und zentrale Themen zuordnen",
@@ -5510,6 +5532,11 @@
       "id": "documents.upload-version",
       "name": "Dokument hochladen und versionieren",
       "area": "dokumente"
+    },
+    {
+      "id": "knowledge.law-topics",
+      "name": "Gesetzesthemen und Ministeriumsvorschläge",
+      "area": "wissen"
     },
     {
       "id": "knowledge.search",

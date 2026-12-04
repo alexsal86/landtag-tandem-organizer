@@ -7,44 +7,22 @@ import { supabase } from "@/integrations/supabase/client";
 import { number } from "./documents";
 import {
   currentLegislature, knownLegislatures, ministriesForLegislature, periodYears,
-  type ElectionPeriodRow, type MinistrySourceRow, type MinistrySuggestionRow,
+  resolveMinistryLine,
 } from "./ministryAdminModel";
+import { readMinistryMappings, ministryMappingsKey } from "./ministryMappings";
 
-// Die Zeilentypen stehen hier ausdrücklich: der Query-Wrapper liefert die
-// Antworten ohne generische Bindung, sonst bleibt `data` unknown und jede
-// Ableitung daraus (Wahlperioden, Zuordnungen) verliert ihren Typ.
-type MinistryLine = { id: string; label: string };
-type MinistryAssignment = { legislature: number; ressort: string; line_id: string | null };
-type MinistryLink = { line_id: string; topic_id: string };
-type MinistryTopic = { id: string; label: string; is_active: boolean };
-type MinistryData = {
-  sources: MinistrySourceRow[]; lines: MinistryLine[]; assignments: MinistryAssignment[];
-  links: MinistryLink[]; topics: MinistryTopic[]; suggestions: MinistrySuggestionRow[];
-  periods: ElectionPeriodRow[];
-};
-
-async function readMinistries(tenantId: string, signal: AbortSignal): Promise<MinistryData> {
-  const [sources, lines, assignments, links, topics, suggestions, periods] = await Promise.all([
-    supabase.rpc("get_parlis_ministry_sources").abortSignal(signal),
+async function readMinistryEditor(tenantId: string, signal: AbortSignal): Promise<{
+  lines: { id: string; label: string }[];
+  topics: { id: string; label: string; is_active: boolean }[];
+}> {
+  const [lines, topics] = await Promise.all([
     supabase.from("parlis_ministry_lines").select("id,label").order("label").abortSignal(signal),
-    supabase.from("parlis_ministry_assignments").select("legislature,ressort,line_id").eq("tenant_id", tenantId).abortSignal(signal),
-    supabase.from("parlis_ministry_topics").select("line_id,topic_id").eq("tenant_id", tenantId).abortSignal(signal),
     supabase.from("topics").select("id,label,is_active").eq("tenant_id", tenantId)
       .is("merged_into", null).order("label").abortSignal(signal),
-    supabase.from("parlis_ministry_suggestions").select("legislature,ressort,line_id").abortSignal(signal),
-    supabase.from("election_history_periods").select("number,starts_on,ends_on,is_current")
-      .order("number", { ascending: false }).abortSignal(signal),
   ]);
-  for (const response of [sources, lines, assignments, links, topics, suggestions]) if (response.error) throw response.error;
-  // Die Wahlperioden sind nur eine Orientierung. Ohne Leserecht bleibt die
-  // höchste in PARLIS belegte Wahlperiode die laufende.
-  return {
-    sources: (sources.data ?? []) as MinistrySourceRow[], lines: (lines.data ?? []) as MinistryLine[],
-    assignments: (assignments.data ?? []) as MinistryAssignment[], links: (links.data ?? []) as MinistryLink[],
-    topics: (topics.data ?? []) as MinistryTopic[],
-    suggestions: (suggestions.data ?? []) as MinistrySuggestionRow[],
-    periods: (periods.error ? [] : periods.data ?? []) as ElectionPeriodRow[],
-  };
+  if (lines.error) throw lines.error;
+  if (topics.error) throw topics.error;
+  return { lines: lines.data ?? [], topics: topics.data ?? [] };
 }
 
 type Change =
@@ -65,7 +43,9 @@ function sourceUrl(legislature: number, ressort: string) {
 export default function MinistryAdmin({ tenantId }: { tenantId: string }) {
   const client = useQueryClient();
   const queryKey = ["parlis-ministry-administration", tenantId];
-  const query = useQuery({ queryKey, queryFn: ({ signal }) => readMinistries(tenantId, signal) });
+  const mappingKey = ministryMappingsKey(tenantId);
+  const query = useQuery({ queryKey: mappingKey, queryFn: ({ signal }) => readMinistryMappings(tenantId, signal) });
+  const editor = useQuery({ queryKey, queryFn: ({ signal }) => readMinistryEditor(tenantId, signal) });
   const mutation = useMutation({
     mutationFn: async (change: Change) => {
       switch (change.kind) {
@@ -89,17 +69,18 @@ export default function MinistryAdmin({ tenantId }: { tenantId: string }) {
         }
       }
     },
-    onSuccess: () => client.invalidateQueries({ queryKey }),
+    onSuccess: () => client.invalidateQueries({ queryKey: mappingKey }),
   });
   const [topicSelections, setTopicSelections] = useState<Record<string, string>>({});
 
-  if (query.isPending) return <p role="status">Ministerien werden geladen …</p>;
-  if (query.isError) return <div role="alert" className="space-y-2">
+  if (query.isPending || editor.isPending) return <p role="status">Ministerien werden geladen …</p>;
+  if (query.isError || editor.isError) return <div role="alert" className="space-y-2">
     <p>Ministerien und Themen konnten nicht geladen werden.</p>
-    <Button variant="outline" onClick={() => void query.refetch()}>Erneut laden</Button>
+    <Button variant="outline" onClick={() => void Promise.all([query.refetch(), editor.refetch()])}>Erneut laden</Button>
   </div>;
 
-  const { sources, lines, assignments, links, topics, suggestions, periods } = query.data;
+  const { sources, assignments, links, suggestions, periods } = query.data;
+  const { lines, topics } = editor.data;
   const saved = new Map(assignments.map(assignment => [sourceKey(assignment.legislature, assignment.ressort), assignment]));
   const current = currentLegislature(periods, sources);
   const currentNumber = current ?? 0;
@@ -110,7 +91,7 @@ export default function MinistryAdmin({ tenantId }: { tenantId: string }) {
 
   function lineOf(legislature: number, ressort: string, suggestedLine: string | null) {
     const override = saved.get(sourceKey(legislature, ressort));
-    return override ? override.line_id : suggestedLine;
+    return resolveMinistryLine(override, suggestedLine);
   }
 
   const usedLines = lines.filter(line =>
@@ -118,7 +99,7 @@ export default function MinistryAdmin({ tenantId }: { tenantId: string }) {
 
   function renderMinistry(legislature: number, ressort: string, requests: number, suggestedLine: string | null) {
     const override = saved.get(sourceKey(legislature, ressort));
-    const lineId = override ? override.line_id : suggestedLine;
+    const lineId = resolveMinistryLine(override, suggestedLine);
     const status = override ? (lineId ? "Gespeichert" : "Offen gelassen")
       : lineId ? "Vorschlag" : "Ohne Vorschlag";
     return <li key={sourceKey(legislature, ressort)} className="min-w-0 space-y-2 rounded-md border p-3">
@@ -160,7 +141,8 @@ export default function MinistryAdmin({ tenantId }: { tenantId: string }) {
       <h2 className="text-2xl font-semibold">Ministerien und Themen</h2>
       <p className="max-w-3xl text-sm text-muted-foreground">
         Ordnet die Ministerien der laufenden Wahlperiode den Ressortlinien dieses Arbeitsbereichs zu und pflegt je Ressortlinie
-        die zentralen Themen. Frühere Wahlperioden bleiben als Zuordnungsarchiv erreichbar; die Namens- und Ministerhistorie
+        die zentralen Themen. Die Zuordnungen bilden die Grundlage für Ministeriumsvorschläge in den Gesetzesakten.
+        Frühere Wahlperioden bleiben als Zuordnungsarchiv erreichbar; die Namens- und Ministerhistorie
         steht im Super-Admin-Bereich.
       </p>
     </header>
