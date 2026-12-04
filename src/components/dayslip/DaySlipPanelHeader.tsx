@@ -94,7 +94,7 @@ export function DaySlipPanelHeader({
   );
 
   return (
-    <header className="shrink-0 border-b border-border/60 px-4 pb-1.5 pt-2">
+    <header className="shrink-0 border-b border-border/60 px-4 pb-1.5 pt-3">
       <div className="flex items-center justify-between gap-2">
         <h2 className="flex min-w-0 items-center gap-2.5 text-lg font-semibold">
           <ClipboardPen className="size-[18px] shrink-0" aria-hidden="true" />
@@ -161,14 +161,14 @@ export function DaySlipPanelHeader({
       </div>
       <div className="mt-0.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         {/* Der Tag beginnt auf derselben Vertikalen wie der Titeltext: Icon (18 px) plus
-            dessen Abstand (10 px). Die Tages-Chevrons stehen zusammengerückt dahinter,
-            statt den Tag nach rechts zu schieben. */}
-        <div className="flex min-w-0 items-center gap-1 pl-[28px]">
-          <time dateTime={dayView.key} className="text-xs text-muted-foreground">{formatDate(dayView.key)}</time>
-          <span className="flex shrink-0 items-center gap-0.5">
-            <button type="button" className={cn(iconButtonClass, "size-6")} disabled={!dayView.canGoPrevious} onClick={() => { if (dayView.previousKey) onSelectDay(dayView.previousKey); }} aria-label="Vorheriger Tageszettel" title="Vorheriger gespeicherter Tag"><ChevronLeft className="size-4" aria-hidden="true" /></button>
-            <button type="button" className={cn(iconButtonClass, "size-6")} disabled={!dayView.canGoNext} onClick={() => { if (dayView.nextKey) onSelectDay(dayView.nextKey); }} aria-label="Nächster Tageszettel" title="Nächster gespeicherter Tag"><ChevronRight className="size-4" aria-hidden="true" /></button>
+            dessen Abstand (10 px). Die kleinen Tages-Chevrons stehen davor und enden
+            vor dem Datum, statt es nach rechts zu schieben. */}
+        <div className="flex min-w-0 items-center gap-1">
+          <span className="ml-[28px] flex shrink-0 items-center gap-0.5">
+            <button type="button" className={cn(iconButtonClass, "size-5")} disabled={!dayView.canGoPrevious} onClick={() => { if (dayView.previousKey) onSelectDay(dayView.previousKey); }} aria-label="Vorheriger Tageszettel" title="Vorheriger gespeicherter Tag"><ChevronLeft className="size-3.5" aria-hidden="true" /></button>
+            <button type="button" className={cn(iconButtonClass, "size-5")} disabled={!dayView.canGoNext} onClick={() => { if (dayView.nextKey) onSelectDay(dayView.nextKey); }} aria-label="Nächster Tageszettel" title="Nächster gespeicherter Tag"><ChevronRight className="size-3.5" aria-hidden="true" /></button>
           </span>
+          <time dateTime={dayView.key} className="text-xs text-muted-foreground">{formatDate(dayView.key)}</time>
           <span className="ml-1 inline-flex shrink-0 items-center" role={dayView.isToday ? "status" : undefined} title={statusLabel}>
             <span className={cn("size-2 rounded-full", statusColor)} aria-hidden="true" />
             <span className="sr-only">{statusLabel}</span>
