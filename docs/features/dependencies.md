@@ -303,6 +303,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `knowledge.law-annotations` | `knowledge.law-text-reader` |
 | `knowledge.law-annotations` | `knowledge.law-provision-notes` |
 | `knowledge.law-annotations` | `tasks.create` |
+| `knowledge.legal-watchlist` | `knowledge.law-text-reader` |
 
 ## Bereichsübergänge
 
@@ -500,6 +501,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `appointment_preparations` | arbeitsbereich, schnittstellen, termine, verwaltung |
 | `audit_log_entries` | entscheidungen, kontakte, verwaltung, vorgaenge |
 | `meetings` | entscheidungen, organisation, termine, verwaltung |
+| `notification_types` | arbeitsbereich, entscheidungen, vorgaenge, wissen |
 | `quick_notes` | arbeitsbereich, schnittstellen, termine, verwaltung |
 | `sender_information` | arbeitsbereich, dokumente, termine, verwaltung |
 | `social_content_items` | arbeitsbereich, entscheidungen, kommunikation, verwaltung |
@@ -512,7 +514,6 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `external_events` | arbeitsbereich, schnittstellen, termine |
 | `meeting_agenda_items` | organisation, termine, verwaltung |
 | `notification_deliveries` | entscheidungen, schnittstellen, verwaltung |
-| `notification_types` | arbeitsbereich, entscheidungen, vorgaenge |
 | `parlis_ministry_topics` | organisation, vorgaenge, wissen |
 | `push_subscriptions` | arbeitsbereich, schnittstellen, verwaltung |
 | `regions` | kontakte, mitarbeit, organisation |

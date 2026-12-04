@@ -296,7 +296,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `platform.notification-delivery-legacy-policy` — Frühere fachübergreifende Zustellrichtlinie (ersetzt) (entfernt)
 - `cases.legacy-routes` — Legacy-Vorgangsrouten (veraltet)
 
-## Funktionen mit Einschränkungen oder offenen Punkten (178)
+## Funktionen mit Einschränkungen oder offenen Punkten (179)
 
 ### `mywork.dashboard`
 
@@ -1316,6 +1316,14 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Die Benachrichtigung wird nur an aktive Büromitglieder zugestellt; Push- und E-Mail-Zustellung folgen den bestehenden Benachrichtigungseinstellungen.
 - Aufgabenbezüge listen nur Aufgaben, die die normalen Aufgabenrichtlinien sichtbar machen; der Reader ist keine zweite Aufgabenpflege.
 - Ein Browser-Klicktest von Clipboard, Auswahlmenü und Verlaufsdarstellung wurde nicht ausgeführt; geprüft sind Regeln, Komponenten- und Datenbankpfade.
+
+### `knowledge.legal-watchlist`
+
+- Beobachtet werden nur Akten und Themen; Suchbegriffe, Normen und einzelne Fassungen sind bewusst kein Ziel, um keine Personendaten oder Interessenprofile abzuleiten.
+- Themen melden nur neue Fassungen bereits zugeordneter Akten; eine spätere Themenzuordnung löst keine Meldung aus.
+- Ein Rückzug nennt keinen Fassungslink, weil die zurückgezogene Fassung nicht mehr öffentlich lesbar ist.
+- Die Meldungen verwenden die bestehenden Benachrichtigungseinstellungen; ein eigener Zustellweg oder Push-Kanal wurde nicht ergänzt.
+- Ein Browser-Klicktest von Schalter und Beobachtungsseite wurde nicht ausgeführt; RPC-Vertrag, RLS, Meldungsinhalte, Deduplizierung und Themen-Merge sind im PGlite-Test geprüft.
 
 ## Nicht zugeordnete Prüfkandidaten
 

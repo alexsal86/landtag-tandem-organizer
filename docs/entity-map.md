@@ -2,13 +2,13 @@
 
 _Auto-generiert mit `npm run update:feature-catalog` aus den Fremdschlüsseln in `src/integrations/supabase/types.ts`. Nicht von Hand bearbeiten._
 
-407 Tabellen, 598 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
+408 Tabellen, 600 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
 
 ## Zentrale Tabellen
 
 Tabellen mit mindestens drei eingehenden Verweisen.
 
-### `tenants` — 174 eingehende Verweise
+### `tenants` — 175 eingehende Verweise
 
 | Von | Spalte |
 |---|---|
@@ -105,6 +105,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `law_text_highlights` | `tenant_id` |
 | `legal_act_topics` | `tenant_id` |
 | `legal_search_history` | `tenant_id` |
+| `legal_watchlist` | `tenant_id` |
 | `letter_occasions` | `tenant_id` |
 | `letter_template_settings` | `tenant_id` |
 | `login_customization` | `tenant_id` |
@@ -325,6 +326,25 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `starred_appointments` | `appointment_id` |
 | `task_decisions` | `appointment_id` |
 
+### `legal_acts` — 14 eingehende Verweise
+
+| Von | Spalte |
+|---|---|
+| `knowledge_law_links` | `legal_act_id` |
+| `law_catalog_pins` | `legal_act_id` |
+| `law_fraktion_notes` | `act_id` |
+| `law_private_notes` | `act_id` |
+| `law_proceedings` | `legal_act_id` |
+| `law_provision_notes` | `act_id` |
+| `law_task_links` | `act_id` |
+| `law_text_highlights` | `act_id` |
+| `legal_act_topics` | `legal_act_id` |
+| `legal_act_versions` | `act_id` |
+| `legal_import_conflicts` | `act_id` |
+| `legal_import_runs` | `act_id` |
+| `legal_provisions` | `act_id` |
+| `legal_watchlist` | `legal_act_id` |
+
 ### `contacts` — 13 eingehende Verweise
 
 | Von | Spalte |
@@ -342,24 +362,6 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `document_contacts` | `contact_id` |
 | `facts` | `contact_id` |
 | `funding_participants` | `contact_id` |
-
-### `legal_acts` — 13 eingehende Verweise
-
-| Von | Spalte |
-|---|---|
-| `knowledge_law_links` | `legal_act_id` |
-| `law_catalog_pins` | `legal_act_id` |
-| `law_fraktion_notes` | `act_id` |
-| `law_private_notes` | `act_id` |
-| `law_proceedings` | `legal_act_id` |
-| `law_provision_notes` | `act_id` |
-| `law_task_links` | `act_id` |
-| `law_text_highlights` | `act_id` |
-| `legal_act_topics` | `legal_act_id` |
-| `legal_act_versions` | `act_id` |
-| `legal_import_conflicts` | `act_id` |
-| `legal_import_runs` | `act_id` |
-| `legal_provisions` | `act_id` |
 
 ### `election_analysis_years` — 12 eingehende Verweise
 
@@ -1121,6 +1123,8 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `legal_provisions` | `act_id` | `legal_acts` |
 | `legal_search_history` | `tenant_id` | `tenants` |
 | `legal_source_documents` | `source_key` | `legal_sources` |
+| `legal_watchlist` | `legal_act_id` | `legal_acts` |
+| `legal_watchlist` | `tenant_id` | `tenants` |
 | `letter_collaborators` | `letter_id` | `letters` |
 | `letter_comments` | `parent_comment_id` | `letter_comments` |
 | `letter_comments` | `letter_id` | `letters` |

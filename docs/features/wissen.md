@@ -6,8 +6,8 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Kennzahlen
 
-- Funktionen: **32** in **9** Unterbereichen
-- implementiert: **32**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
+- Funktionen: **33** in **9** Unterbereichen
+- implementiert: **33**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
 - ohne zugeordneten Test: **5**
 - ohne Dokumentationsverweis: **12**
 
@@ -21,6 +21,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `knowledge.global-question` Globale Wissensfrage aus jedem Bereich | Fragen | fachlich | implementiert | UI | teilweise |
 | `knowledge.ask` Wissensfrage stellen | Fragen | fachlich | implementiert | UI | Selbsttest |
 | `knowledge.legal-usage` Aggregierte Nutzung des Rechtsbestands inklusive Suche und Normaufrufen | Gesetzeskatalog | administrativ | implementiert | rollenabhängig | Selbsttest |
+| `knowledge.legal-watchlist` Beobachtungsliste für Gesetzesakten und kuratierte Themen | Gesetzeskatalog | fachlich | implementiert | UI | Selbsttest |
 | `knowledge.law-chronicle` Chronik der Gesetzesakte | Gesetzeskatalog | fachlich | implementiert | UI | Selbsttest |
 | `knowledge.law-text-reader` Digitaler Gesetzestext und Gesetzesreader | Gesetzeskatalog | fachlich | implementiert | UI | Selbsttest |
 | `knowledge.law-faction-notes` Fraktionsweiter Fachvermerk an Normen | Gesetzeskatalog | fachlich | implementiert | rollenabhängig | Selbsttest |
@@ -66,7 +67,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Datenbanktabellen
 
-`knowledge_document_collaborators`, `knowledge_document_permissions`, `knowledge_document_snapshots`, `knowledge_document_topics`, `knowledge_document_versions`, `knowledge_documents`, `knowledge_law_links`, `knowledge_qa_notification_deliveries`, `knowledge_question_attachments`, `knowledge_question_comments`, `knowledge_question_events`, `knowledge_question_followers`, `knowledge_question_outdated_reports`, `knowledge_question_sources`, `knowledge_question_summaries`, `knowledge_question_tags`, `knowledge_question_topics`, `knowledge_questions`, `knowledge_tags`, `law_catalog_pins`, `law_fraktion_notes`, `law_private_notes`, `law_proceeding_events`, `law_proceedings`, `law_provision_note_events`, `law_provision_note_mentions`, `law_provision_notes`, `law_task_links`, `law_text_highlights`, `legal_act_topics`, `legal_act_versions`, `legal_acts`, `legal_import_conflict_events`, `legal_import_conflicts`, `legal_import_findings`, `legal_import_runs`, `legal_norm_daily_views`, `legal_provision_versions`, `legal_provisions`, `legal_search_daily_stats`, `legal_search_history`, `legal_search_synonyms`, `legal_source_documents`, `legal_sources`, `notifications`, `parlis_ministry_assignments`, `parlis_ministry_topics`, `parlis_proceedings`, `profiles`, `tasks`, `tenants`, `topic_module_settings`, `topics`
+`knowledge_document_collaborators`, `knowledge_document_permissions`, `knowledge_document_snapshots`, `knowledge_document_topics`, `knowledge_document_versions`, `knowledge_documents`, `knowledge_law_links`, `knowledge_qa_notification_deliveries`, `knowledge_question_attachments`, `knowledge_question_comments`, `knowledge_question_events`, `knowledge_question_followers`, `knowledge_question_outdated_reports`, `knowledge_question_sources`, `knowledge_question_summaries`, `knowledge_question_tags`, `knowledge_question_topics`, `knowledge_questions`, `knowledge_tags`, `law_catalog_pins`, `law_fraktion_notes`, `law_private_notes`, `law_proceeding_events`, `law_proceedings`, `law_provision_note_events`, `law_provision_note_mentions`, `law_provision_notes`, `law_task_links`, `law_text_highlights`, `legal_act_topics`, `legal_act_versions`, `legal_acts`, `legal_import_conflict_events`, `legal_import_conflicts`, `legal_import_findings`, `legal_import_runs`, `legal_norm_daily_views`, `legal_provision_versions`, `legal_provisions`, `legal_search_daily_stats`, `legal_search_history`, `legal_search_synonyms`, `legal_source_documents`, `legal_sources`, `legal_watchlist`, `notification_types`, `notifications`, `parlis_ministry_assignments`, `parlis_ministry_topics`, `parlis_proceedings`, `profiles`, `tasks`, `tenants`, `topic_module_settings`, `topics`
 
 ## Selbsttest-Szenarien
 
@@ -76,7 +77,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `knowledge-lifecycle` | Wissen: Fragen, Antworten und manuelle Prüfung | 3 | 7 | — |
 | `law-proceedings` | Vorgangszuordnungen zu Gesetzen | 7 | 22 | — |
 | `law-text-reader` | Digitaler Gesetzestext | 12 | 40 | — |
-| `laws-catalog` | Gesetzeskatalog: zentraler Rechtsbestand | 9 | 14 | — |
+| `laws-catalog` | Gesetzeskatalog: zentraler Rechtsbestand | 11 | 15 | — |
 | `laws-links` | Gesetzeszuordnungen | 9 | 24 | — |
 | `legal-corpus` | Zentraler Rechtsbestand | 11 | 28 | — |
 | `legislative-memory` | Gesetzesgedächtnis: vollständiger Lebenszyklus | 7 | 10 | — |
@@ -149,6 +150,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `laws-catalog` | `faction-note-contract` | Fraktions-Fachvermerk: Normbindung und Schreibschutz | db | — |
 | `laws-catalog` | `provision-notes-contract` | Private Norm-Notizen und aggregierte Nutzung | db | — |
 | `laws-catalog` | `no-local-law-api` | Lokale Gesetzestabelle und Anlage-RPCs sind entfernt | db | — |
+| `laws-catalog` | `legal-watchlist-targets` | Beobachtungsliste bleibt auf Akten und Themen beschränkt | logic | — |
 | `laws-links` | `editor-rules` | Gesetzesbezug-Dialog: Gesetz, Norm und bewusster Rechtsstand | logic | — |
 | `laws-links` | `law-detail-rules` | Gesetzesdetail: URL, Normfilter und Statusfilter | logic | — |
 | `laws-links` | `law-detail-actions` | Gesetzesdetail: Frage atomar anlegen und bestehendes Wissen sammeln | logic | — |
@@ -286,6 +288,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 12. Der Fraktions-Fachvermerk validiert die dauerhafte Norm, ist nicht direkt beschreibbar und wird nur über die Fraktionsaktion für parlamentarische Berater gepflegt
 13. Die aggregierte Corpus-Nutzung liefert nur Zählwerte und Akten, keine Fragetexte, Notizinhalte oder Bürozuordnungen; Suchzahlen beziehen sich auf den angefragten Zeitraum
 14. Der Fraktions-Fachvermerk ist an die dauerhafte Norm gebunden, für verknüpfte Büros lesbar und nur für parlamentarische Berater über eine explizite Fraktionsaktion schreibbar
+15. Die Beobachtungsliste nimmt ausschließlich Akten und Themen an; eine Antwort mit Personen- oder Suchfeldern wird auf die freigegebenen Felder reduziert
 
 ### `laws-links`
 
@@ -1840,6 +1843,56 @@ Das Auswahlmenü im Gesetzesreader bietet neben Frage und Aufgabe jetzt Zitat ko
 - Die Benachrichtigung wird nur an aktive Büromitglieder zugestellt; Push- und E-Mail-Zustellung folgen den bestehenden Benachrichtigungseinstellungen.
 - Aufgabenbezüge listen nur Aufgaben, die die normalen Aufgabenrichtlinien sichtbar machen; der Reader ist keine zweite Aufgabenpflege.
 - Ein Browser-Klicktest von Clipboard, Auswahlmenü und Verlaufsdarstellung wurde nicht ausgeführt; geprüft sind Regeln, Komponenten- und Datenbankpfade.
+
+**Offene Prüfpunkte**
+
+- Keine.
+
+### `knowledge.legal-watchlist` — Beobachtungsliste für Gesetzesakten und kuratierte Themen
+Persönliche Beobachtungsliste für den zentralen Rechtsbestand. Beobachtet werden ausschließlich einzelne veröffentlichte, nicht archivierte Akten und aktive Themen des eigenen Büros – keine Suchbegriffe, keine Schlagwortabos und keine Normen als eigenes Ziel. Bei Veröffentlichung einer neuen Fassung meldet der Datenbank-Trigger alle beobachtenden Personen der Akte und der Themen, denen die Akte bereits zugeordnet ist; wer Akte und Thema gleichzeitig beobachtet, erhält genau eine Meldung. Ein Rückzug meldet ohne Fassungsverweis und führt auf die Akte, eine Veröffentlichung führt auf die genaue neue Fassung. Die Meldung nutzt den bestehenden Typen-, Einstellungs- und Deep-Link-Mechanismus (neuer Typ legal_watch_update). Lesen darf jede Person nur ihre eigenen Zeilen; es gibt keine Follower-Zahlen, Empfängerlisten oder Verwaltungsauswertung, und die Oberfläche verwirft Personen-, Such- und Follower-Felder. Beim Zusammenführen von Themen werden Beobachtungen auf das Zielthema umgehängt.
+
+- **Kategorie:** fachlich
+- **Implementierung:** implementiert
+- **Einbindung:** UI
+- **Testabdeckung:** Selbsttest
+- **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
+- **Routen:** `/wissen/beobachtungen`
+- **Frontend-Komponenten:** `src/features/knowledge/laws/components/LegalWatchButton.tsx`, `src/features/knowledge/laws/components/LegalWatchlistPage.tsx`, `src/features/knowledge/laws/components/CentralLawDetail.tsx`
+- **Services:** `src/features/knowledge/laws/watch.ts`
+- **Hooks:** `src/features/knowledge/laws/hooks.ts`
+- **Edge Functions:** —
+- **Datenbankfunktionen:** `legal_watch_set`, `legal_watchlist_list`, `legal_watch_notify_version`, `move_legal_watchlist_after_topic_merge`
+- **Tabellen:** `legal_watchlist`, `legal_act_topics`, `legal_act_versions`, `legal_acts`, `topics`, `notifications`, `notification_types`
+- **Abhängigkeiten:** `knowledge.law-text-reader`
+- **Selbsttests:** `laws-catalog`
+- **Unit-Tests:** —
+- **Integrationstests:** `scripts/test-legal-watchlist.mjs`
+- **Browser-Tests:** —
+- **Dokumentation:** `docs/legal-watchlist.md`
+
+**Nachweise im Quellcode**
+
+- supabase/migrations/20261204002900_legal_watchlist.sql
+- supabase/functions/_shared/tenant-seed.ts
+- src/features/knowledge/laws/watch.ts
+- src/features/knowledge/laws/hooks.ts
+- src/features/knowledge/laws/components/LegalWatchButton.tsx
+- src/features/knowledge/laws/components/LegalWatchlistPage.tsx
+- src/features/knowledge/laws/components/CentralLawDetail.tsx
+- src/utils/notificationDeepLinks.ts
+- src/features/selftest/scenarios/laws-catalog.ts
+- src/integrations/supabase/tenantScopedTables.ts
+- src/integrations/supabase/types.ts
+- docs/legal-watchlist.md
+
+**Bekannte Einschränkungen**
+
+- Beobachtet werden nur Akten und Themen; Suchbegriffe, Normen und einzelne Fassungen sind bewusst kein Ziel, um keine Personendaten oder Interessenprofile abzuleiten.
+- Themen melden nur neue Fassungen bereits zugeordneter Akten; eine spätere Themenzuordnung löst keine Meldung aus.
+- Ein Rückzug nennt keinen Fassungslink, weil die zurückgezogene Fassung nicht mehr öffentlich lesbar ist.
+- Die Meldungen verwenden die bestehenden Benachrichtigungseinstellungen; ein eigener Zustellweg oder Push-Kanal wurde nicht ergänzt.
+- Ein Browser-Klicktest von Schalter und Beobachtungsseite wurde nicht ausgeführt; RPC-Vertrag, RLS, Meldungsinhalte, Deduplizierung und Themen-Merge sind im PGlite-Test geprüft.
 
 **Offene Prüfpunkte**
 

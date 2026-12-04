@@ -6,7 +6,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 
 ## Funktionen je Rolle
 
-### `abgeordneter` — 235 Funktionen
+### `abgeordneter` — 236 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -243,8 +243,9 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.law-faction-notes` — Fraktionsweiter Fachvermerk an Normen
 - `knowledge.law-provision-notes` — Mandantenprivate Norm-Notizen
 - `knowledge.law-annotations` — Textmarker, private Notizen, Erwähnungen und Aufgabenbezüge am Gesetzestext
+- `knowledge.legal-watchlist` — Beobachtungsliste für Gesetzesakten und kuratierte Themen
 
-### `bueroleitung` — 280 Funktionen
+### `bueroleitung` — 281 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -526,8 +527,9 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.law-faction-notes` — Fraktionsweiter Fachvermerk an Normen
 - `knowledge.law-provision-notes` — Mandantenprivate Norm-Notizen
 - `knowledge.law-annotations` — Textmarker, private Notizen, Erwähnungen und Aufgabenbezüge am Gesetzestext
+- `knowledge.legal-watchlist` — Beobachtungsliste für Gesetzesakten und kuratierte Themen
 
-### `mitarbeiter` — 241 Funktionen
+### `mitarbeiter` — 242 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -770,8 +772,9 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.law-faction-notes` — Fraktionsweiter Fachvermerk an Normen
 - `knowledge.law-provision-notes` — Mandantenprivate Norm-Notizen
 - `knowledge.law-annotations` — Textmarker, private Notizen, Erwähnungen und Aufgabenbezüge am Gesetzestext
+- `knowledge.legal-watchlist` — Beobachtungsliste für Gesetzesakten und kuratierte Themen
 
-### `praktikant` — 64 Funktionen
+### `praktikant` — 65 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -837,6 +840,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.law-faction-notes` — Fraktionsweiter Fachvermerk an Normen
 - `knowledge.law-provision-notes` — Mandantenprivate Norm-Notizen
 - `knowledge.law-annotations` — Textmarker, private Notizen, Erwähnungen und Aufgabenbezüge am Gesetzestext
+- `knowledge.legal-watchlist` — Beobachtungsliste für Gesetzesakten und kuratierte Themen
 
 ### `admin` — 57 Funktionen
 
@@ -1246,6 +1250,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `knowledge.legal-import` | `superadmin`, `system` |
 | `knowledge.legal-quality` | `superadmin` |
 | `knowledge.legal-usage` | `superadmin` |
+| `knowledge.legal-watchlist` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `knowledge.management` | `bueroleitung`, `admin`, `mitarbeiter` |
 | `knowledge.permissions` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `knowledge.persons` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |

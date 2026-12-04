@@ -4,7 +4,7 @@ _Auto-generiert mit `npm run update:selftest-coverage`._
 
 Quelle: `src/integrations/supabase/types.ts`. Die Angaben beschreiben deklarierte Prüfumfänge, keine erfolgreichen Testläufe und keine Code-Coverage.
 
-Von 407 Tabellen haben 151 ein registriertes Szenario; 0 sind noch nicht eingeordnet. 256 sind befristet ausgenommen, davon 114 als Ausbau offen und 142 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
+Von 408 Tabellen haben 152 ein registriertes Szenario; 0 sind noch nicht eingeordnet. 256 sind befristet ausgenommen, davon 114 als Ausbau offen und 142 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
 
 ## Szenarien
 
@@ -36,7 +36,7 @@ Von 407 Tabellen haben 151 ein registriertes Szenario; 0 sind noch nicht eingeor
 | `knowledge-lifecycle` | Wissen: Fragen, Antworten und manuelle Prüfung | knowledge_questions, knowledge_question_events, knowledge_qa_notification_deliveries |
 | `law-proceedings` | Vorgangszuordnungen zu Gesetzen | law_proceedings, law_proceeding_events, legal_acts, parlis_proceedings, knowledge_questions, knowledge_law_links, knowledge_question_events |
 | `law-text-reader` | Digitaler Gesetzestext | legal_acts, legal_act_versions, legal_provisions, legal_provision_versions, legal_search_history, legal_search_daily_stats, legal_search_synonyms, law_text_highlights, law_private_notes, law_provision_note_events, law_provision_note_mentions, law_task_links |
-| `laws-catalog` | Gesetzeskatalog: zentraler Rechtsbestand | legal_acts, legal_act_topics, legal_act_versions, law_catalog_pins, law_fraktion_notes, law_provision_notes, knowledge_law_links, knowledge_questions, knowledge_question_events |
+| `laws-catalog` | Gesetzeskatalog: zentraler Rechtsbestand | legal_acts, legal_act_topics, legal_act_versions, law_catalog_pins, legal_watchlist, notifications, law_fraktion_notes, law_provision_notes, knowledge_law_links, knowledge_questions, knowledge_question_events |
 | `laws-links` | Gesetzeszuordnungen | knowledge_law_links, knowledge_questions, knowledge_question_events, knowledge_question_topics, legal_acts, legal_act_versions, legal_provisions, legal_provision_versions, topics |
 | `legal-corpus` | Zentraler Rechtsbestand | legal_acts, legal_act_versions, legal_provisions, legal_provision_versions, legal_import_runs, legal_import_findings, legal_import_conflicts, legal_import_conflict_events, legal_norm_daily_views, legal_sources, legal_source_documents |
 | `legislative-memory` | Gesetzesgedächtnis: vollständiger Lebenszyklus | legal_acts, legal_act_versions, legal_provisions, legal_provision_versions, knowledge_law_links, knowledge_questions, knowledge_question_events |
@@ -294,6 +294,7 @@ Von 407 Tabellen haben 151 ein registriertes Szenario; 0 sind noch nicht eingeor
 | `legal_search_synonyms` | Szenario vorhanden | law-text-reader |
 | `legal_source_documents` | Szenario vorhanden | legal-corpus |
 | `legal_sources` | Szenario vorhanden | legal-corpus |
+| `legal_watchlist` | Szenario vorhanden | laws-catalog |
 | `letter_archive_settings` | Ausgenommen bis 2027-06-30 | — |
 | `letter_attachments` | Szenario vorhanden | letter-lifecycle |
 | `letter_collaborators` | Szenario vorhanden | letter-lifecycle |
@@ -340,7 +341,7 @@ Von 407 Tabellen haben 151 ein registriertes Szenario; 0 sind noch nicht eingeor
 | `notification_deliveries` | Szenario vorhanden | notification-inbox |
 | `notification_navigation_mapping` | Ausgenommen bis 2027-06-30 | — |
 | `notification_types` | Szenario vorhanden | onboarding-hr |
-| `notifications` | Szenario vorhanden | decision-lifecycle, notification-inbox, onboarding-hr, social-content-lifecycle |
+| `notifications` | Szenario vorhanden | decision-lifecycle, laws-catalog, notification-inbox, onboarding-hr, social-content-lifecycle |
 | `office_debrief_state` | Ausstehend bis 2027-03-31 | — |
 | `parliament_protocols` | Ausstehend bis 2027-03-31 | — |
 | `parlis_deputy_mandates` | Ausstehend bis 2027-06-30 | — |

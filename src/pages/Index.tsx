@@ -17,6 +17,7 @@ const DocumentsView = lazyWithRetry(() => import("@/features/documents/component
 const TopicOverview = lazyWithRetry(() => import("@/features/topics/TopicOverview").then(m => ({ default: m.TopicOverview })));
 const KnowledgeBaseView = lazyWithRetry(() => import("@/features/knowledge/components/KnowledgeBaseView"));
 const KnowledgeWorkspace = lazyWithRetry(() => import("@/features/knowledge").then(m => ({ default: m.KnowledgeWorkspace })));
+const LegalWatchlistPage = lazyWithRetry(() => import("@/features/knowledge/laws/components/LegalWatchlistPage").then(m => ({ default: m.LegalWatchlistPage })));
 const SettingsView = lazyWithRetry(() => import("@/components/admin/SettingsView").then(m => ({ default: m.SettingsView })));
 const MeetingsView = lazyWithRetry(() => import("@/features/meetings").then(m => ({ default: m.MeetingsView })));
 const EventPlanningView = lazyWithRetry(() => import("@/features/event-planning/components/EventPlanningView").then(m => ({ default: m.EventPlanningView })));
@@ -219,6 +220,9 @@ const Index = (): React.JSX.Element => {
       case "themen":
         return withSectionBoundary('Themen', <TopicOverview />);
       case "wissen":
+        if (location.pathname === "/wissen/beobachtungen") {
+          return withSectionBoundary('Beobachtungen', <LegalWatchlistPage />);
+        }
         if (subId === "fakten") {
           return withSectionBoundary('Fakten-Bibliothek', <FactsLibraryView />);
         }
