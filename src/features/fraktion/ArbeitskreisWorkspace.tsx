@@ -19,7 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { useTasksData } from "@/components/tasks/hooks/useTasksData";
+import { useFraktionTaskOptions } from "./useFraktionTaskOptions";
 import { loadDecisionPage } from "@/features/decisions/api";
 import { LawSearchBar } from "@/features/knowledge/laws/components/LawSearchBar";
 import { roleLabel } from "@/features/permissions/catalog";
@@ -1031,7 +1031,7 @@ export function ArbeitskreisWorkspace() {
     enabled: Boolean(tenantId && read.allowed && links.allowed),
     queryFn: () => loadDecisionPage({ tenantId, bucket: "open", limit: 50 }),
   });
-  const tasks = useTasksData({ enabled: Boolean(tenantId && read.allowed && links.allowed) });
+  const aufgabenOptionen = useFraktionTaskOptions(tenantId, Boolean(tenantId && read.allowed && links.allowed));
 
   const zielListen: ZielListen = {
     dossiers: (dossiers.data ?? []).map((dossier) => ({ id: dossier.id, label: dossier.title })),
@@ -1043,7 +1043,7 @@ export function ArbeitskreisWorkspace() {
       id: decision.id,
       label: decision.title,
     })),
-    aufgaben: tasks.tasks.map((task) => ({ id: task.id, label: task.title })),
+    aufgaben: (aufgabenOptionen.data ?? []).map((task) => ({ id: task.id, label: task.title })),
   };
 
   const circles = overview.data?.arbeitskreise ?? [];

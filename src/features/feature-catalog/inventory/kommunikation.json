@@ -56,7 +56,9 @@
       "docs": [
         "docs/emoji-reactions-dod-v1.md"
       ],
-      "dependsOn": ["redaktion.themenspeicher"],
+      "dependsOn": [
+        "redaktion.themenspeicher"
+      ],
       "scenarios": [
         "social-content-lifecycle"
       ],
@@ -112,7 +114,9 @@
         "bueroleitung",
         "mitarbeiter"
       ],
-      "dependsOn": ["redaktion.planner"],
+      "dependsOn": [
+        "redaktion.planner"
+      ],
       "scenarios": [
         "social-content-lifecycle"
       ],
@@ -150,7 +154,9 @@
         "bueroleitung",
         "mitarbeiter"
       ],
-      "dependsOn": ["redaktion.planner"]
+      "dependsOn": [
+        "redaktion.planner"
+      ]
     },
     {
       "id": "redaktion.themenspeicher",
@@ -229,7 +235,9 @@
         "mitarbeiter",
         "system"
       ],
-      "dependsOn": ["redaktion.planner"],
+      "dependsOn": [
+        "redaktion.planner"
+      ],
       "limitations": [
         "Anlegen und Notiz stehen im Kalender immer sichtbar und mindestens 44 px groß; die Bedienung auf Touchgeräten, die Tastaturführung und der Versand der Erinnerungen werden nicht über die Oberfläche geprüft."
       ]
@@ -296,7 +304,9 @@
       "docs": [
         "docs/ghost-rsvp-widget"
       ],
-      "dependsOn": ["press.releases"]
+      "dependsOn": [
+        "press.releases"
+      ]
     },
     {
       "id": "news.articles",
@@ -359,7 +369,10 @@
         "bueroleitung",
         "mitarbeiter"
       ],
-      "dependsOn": ["news.articles", "integration.email"]
+      "dependsOn": [
+        "news.articles",
+        "integration.email"
+      ]
     },
     {
       "id": "chat.messages",
@@ -373,7 +386,6 @@
       "testResult": "bestanden",
       "evidence": [
         "src/components/chat/MatrixChatView.tsx",
-        "src/hooks/useMatrixClient.tsx",
         "src/contexts/matrix/MatrixClientProvider.tsx",
         "src/contexts/MatrixUnreadContext.tsx",
         "src/components/chat/MatrixLoginForm.tsx",
@@ -405,10 +417,7 @@
         "src/components/chat/ChatMessages.tsx",
         "src/components/chat/RoomList.tsx"
       ],
-      "hooks": [
-        "src/hooks/useMatrixClient.tsx",
-        "src/hooks/useMessagesRealtime.tsx"
-      ],
+      "hooks": [],
       "tables": [
         "messages",
         "message_recipients",
@@ -451,7 +460,7 @@
         "Ob ein belasteter Token tatsächlich abgerufen wurde, lässt sich nicht feststellen; die Markierung unterstellt die nicht ausschließbare Offenlegung für alle vor der Trennung gespeicherten Tokens.",
         "Die Sicherungsprüfung belegt den Serverzustand (Secret Storage, lesbare Geheimnisse, vertrauenswürdige Schlüsselsicherung), nicht den Aufbewahrungsort der Kopie: Ob der Nutzer den Schlüssel wirklich sicher abgelegt hat, bleibt seine Angabe.",
         "Ein echter Wiederherstellungstest auf einem zweiten Gerät läuft nicht automatisiert; geprüft sind die Regeln mit erfundenen CryptoApi-Antworten (Selbsttest-Schritt recovery-key-backup-verification, Unit-Test).",
-    "Die serverseitige Entwertung beim Abmelden ist als Zeitlimit-, Erfolgs- und Fehlerregel geprüft (Selbsttest-Schritt matrix-server-revocation, matrixServerRevocation.test.ts); der echte Aufruf von revoke-matrix-session gegen einen Homeserver ist nicht automatisiert getestet. Ohne erreichbaren Homeserver bleibt die Zugangszeile liegen und der Schritt im Abmeldebericht offen."
+        "Die serverseitige Entwertung beim Abmelden ist als Zeitlimit-, Erfolgs- und Fehlerregel geprüft (Selbsttest-Schritt matrix-server-revocation, matrixServerRevocation.test.ts); der echte Aufruf von revoke-matrix-session gegen einen Homeserver ist nicht automatisiert getestet. Ohne erreichbaren Homeserver bleibt die Zugangszeile liegen und der Schritt im Abmeldebericht offen."
       ]
     },
     {
@@ -468,7 +477,9 @@
         "supabase/functions/send-news-matrix/index.ts",
         "src/components/admin/MatrixSettings.tsx"
       ],
-      "routes": ["/settings?tab=kommunikation"],
+      "routes": [
+        "/settings?tab=kommunikation"
+      ],
       "components": [
         "src/components/admin/MatrixSettings.tsx"
       ],
@@ -487,7 +498,9 @@
       "docs": [
         "docs/matrix-chatbot-integration.md"
       ],
-      "dependsOn": ["news.articles"]
+      "dependsOn": [
+        "news.articles"
+      ]
     },
     {
       "id": "chat.matrix-bot",
@@ -520,7 +533,9 @@
       "reviewPoints": [
         "Der Bot-Handler ist JWT-geschützt, aber der fachliche Befehlsraum ist nicht dokumentiert."
       ],
-      "dependsOn": ["chat.messages"]
+      "dependsOn": [
+        "chat.messages"
+      ]
     },
     {
       "id": "chat.team-announcements",
@@ -547,7 +562,9 @@
         "bueroleitung",
         "mitarbeiter"
       ],
-      "dependsOn": ["chat.messages"]
+      "dependsOn": [
+        "chat.messages"
+      ]
     },
     {
       "id": "widget.matrix-website",

@@ -39,8 +39,6 @@
     "src/components/appointment-preparations/AppointmentPreparationChecklistTab.tsx",
     "src/components/appointment-preparations/AppointmentPreparationDataTab.tsx",
     "src/components/event-planning/EventPlanningDetailView.tsx",
-    "src/components/event-planning/EventPlanningTable.tsx",
-    "src/components/event-planning/AppointmentPreparationTable.tsx",
     "src/components/event-planning/ChecklistSection.tsx",
     "src/components/event-planning/PlanningTimelineSection.tsx",
     "src/components/event-planning/types.ts",

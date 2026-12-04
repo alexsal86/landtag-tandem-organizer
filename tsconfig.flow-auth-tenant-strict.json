@@ -12,6 +12,5 @@
     "src/components/administration/SuperadminTenantManagement.tsx",
     "src/pages/Administration.tsx",
     "src/pages/Index.tsx",
-    "src/hooks/useFeatureFlag.tsx"
   ]
 }

@@ -22,7 +22,7 @@ const werkbank = await readFile(
   'utf8',
 );
 const vorgangsmanagement = await readFile(
-  new URL('../supabase/migrations/20261204006000_fraktion_berater_vorgangsmanagement.sql', import.meta.url),
+  new URL('../supabase/migrations/20261204009000_fraktion_berater_vorgangsmanagement.sql', import.meta.url),
   'utf8',
 );
 

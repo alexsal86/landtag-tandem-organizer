@@ -353,7 +353,7 @@ Erstellt eine Entscheidung mit Optionen, Frist, Teilnehmenden, Anhängen und Bez
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`
 - **Routen:** `/decisions`
-- **Frontend-Komponenten:** `src/pages/Decisions.tsx`, `src/components/task-decisions`
+- **Frontend-Komponenten:** `src/components/task-decisions`
 - **Services:** —
 - **Hooks:** `src/hooks/useMyWorkDecisionsData.ts`, `src/hooks/useDefaultDecisionSettings.ts`
 - **Edge Functions:** `send-decision-email`, `dispatch-decision-invitations`
@@ -368,7 +368,6 @@ Erstellt eine Entscheidung mit Optionen, Frist, Teilnehmenden, Anhängen und Bez
 
 **Nachweise im Quellcode**
 
-- src/pages/Decisions.tsx
 - src/features/selftest/scenarios/decision-lifecycle.ts
 - supabase/legacy/migrations/20261128210000_decision_notification_tenant.sql
 - supabase/legacy/migrations/20261128213000_decision_notification_trigger_safety.sql
@@ -536,7 +535,6 @@ Ersetzt die Textmarker in Entscheidungsbeschreibungen durch typisierte Spalten: 
 **Nachweise im Quellcode**
 
 - supabase/migrations/20261202070000_decision_typed_references.sql
-- src/hooks/useAppointmentRequest.ts
 - src/utils/letterWorkflowActions.ts
 - docs/decision-typed-references.md
 
@@ -614,7 +612,6 @@ Prüft Fristen, zulässige Statusübergänge und die Stabilität der Antwortopti
 
 - supabase/migrations/20261202040000_decision_server_side_rules.sql
 - src/components/task-decisions/TaskDecisionDetails.tsx
-- src/components/task-decisions/TaskDecisionStatus.tsx
 - src/components/task-decisions/hooks/useDecisionActions.ts
 - src/components/my-work/decisions/hooks/useDecisionActions.ts
 - src/hooks/useDeadlineActions.ts
@@ -720,7 +717,7 @@ Ermöglicht Kommentare zu Entscheidungen, Antworten auf Kommentare und Emoji-Rea
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`
 - **Routen:** —
-- **Frontend-Komponenten:** `src/components/shared/DecisionResponseSummary.tsx`, `src/components/task-decisions/TaskDecisionDetails.tsx`, `src/components/task-decisions/DecisionSidebar.tsx`, `src/components/my-work/decisions/MyWorkDecisionSidebar.tsx`
+- **Frontend-Komponenten:** `src/components/task-decisions/TaskDecisionDetails.tsx`, `src/components/task-decisions/DecisionSidebar.tsx`, `src/components/my-work/decisions/MyWorkDecisionSidebar.tsx`
 - **Services:** —
 - **Hooks:** `src/hooks/useDecisionComments.ts`, `src/components/my-work/useTodayPriorityQuestionMentions.ts`
 - **Edge Functions:** —
@@ -738,7 +735,6 @@ Ermöglicht Kommentare zu Entscheidungen, Antworten auf Kommentare und Emoji-Rea
 - src/hooks/useDecisionComments.ts
 - src/features/decisions/todayQuestions.ts
 - src/features/decisions/todayQuestions.test.ts
-- src/components/shared/DecisionResponseSummary.tsx
 - src/components/task-decisions/TaskDecisionDetails.tsx
 - src/components/task-decisions/DecisionSidebar.tsx
 - src/components/my-work/decisions/MyWorkDecisionSidebar.tsx

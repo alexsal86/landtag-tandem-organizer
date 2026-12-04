@@ -3029,13 +3029,14 @@
         {
           "scenario": "laws-catalog",
           "title": "Gesetzeskatalog: zentraler Rechtsbestand",
-          "description": "Prüft den vereinheitlichten Gesetzeskatalog über die echten RPCs: Es gibt nur noch den zentral bereitgestellten, veröffentlichten Rechtsbestand; ein Büro kann keinen eigenen Gesetzestext anlegen, muss aber auch nichts kopieren. Die Katalogliste liefert ausschließlich zentrale Akten mit mandantenbezogenen Wissens- und Offen-Zählern, Suche, Limit und persönlicher Anpinn-Markierung. Der Server-Selbsttest deckt Anpinnen, Suche, Mandantentrennung und die Wissenszähler ab; ein eigener Schritt belegt, dass die frühere lokale Gesetzestabelle und ihre Anlage-RPCs nicht mehr existieren.",
+          "description": "Prüft den vereinheitlichten Gesetzeskatalog über die echten RPCs: Es gibt nur noch den zentral bereitgestellten, veröffentlichten Rechtsbestand; ein Büro kann keinen eigenen Gesetzestext anlegen, muss aber auch nichts kopieren. Die Katalogliste liefert ausschließlich zentrale Akten mit mandantenbezogenen Wissens- und Offen-Zählern, Suche, Limit sowie persönlicher Anpinn- und Beobachtungsmarkierung, die sich auch filtern lässt. Der Server-Selbsttest deckt Anpinnen, Suche, Mandantentrennung und die Wissenszähler ab; ein eigener Schritt belegt, dass die frühere lokale Gesetzestabelle und ihre Anlage-RPCs nicht mehr existieren.",
           "checks": [
             "Ministeriumsvorschläge berücksichtigen nur die laufende Wahlperiode, gespeicherte Ressortzuordnungen und passende Gesetzesthemen",
             "Die Katalogliste liefert ausschließlich veröffentlichte zentrale Rechtsakte mit catalog_kind central und dem aktiven Büro als tenant_id",
             "Die Katalog-RPC begrenzt eine optionale Titelsuche und liefert bei einem synthetischen Begriff keine Treffer; die Oberfläche führt Titel und Wortlaut nicht mehr als getrennte Suchfelder",
             "Wissens- und Offen-Zähler zählen nur aktive Wissensbezüge des eigenen Büros",
             "Anpinnen ist eine persönliche, mandantenbezogene Markierung; angepinnte Akten stehen oben und das Lösen entfernt die Markierung",
+            "Beobachtete Akten tragen im Katalog eine persönliche Markierung und lassen sich über den Beobachtet-Filter auf die eigenen Beobachtungen einschränken",
             "Ein fremder Mandant wird von der Katalog-RPC mit 42501 abgewiesen",
             "Die frühere lokale Gesetzestabelle laws und die Anlage-/Änderungs-RPCs laws_create, laws_update, laws_archive und laws_restore existieren nicht mehr",
             "Die Detailroute bleibt direkt verlinkbar; der Geltungsbereich wird einheitlich beschriftet",

@@ -116,12 +116,10 @@
       "coverage": "selftest",
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
-        "src/features/tasks/components/TaskDetailSidebar.tsx",
-        "src/features/tasks/components/TasksView.tsx"
+        "src/features/tasks/components/TaskDetailSidebar.tsx"
       ],
       "components": [
-        "src/features/tasks/components/TaskDetailSidebar.tsx",
-        "src/components/tasks/TaskDialogs.tsx"
+        "src/features/tasks/components/TaskDetailSidebar.tsx"
       ],
       "tables": [
         "tasks",
@@ -155,8 +153,7 @@
       "coverage": "selftest",
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
-        "src/features/tasks/stafette.ts",
-        "src/features/tasks/components/TasksView.tsx"
+        "src/features/tasks/stafette.ts"
       ],
       "services": [
         "src/features/tasks/stafette.ts"
@@ -184,7 +181,9 @@
       "docs": [
         "docs/my-work-architecture.md"
       ],
-      "dependsOn": ["tasks.create"]
+      "dependsOn": [
+        "tasks.create"
+      ]
     },
     {
       "id": "tasks.assign",
@@ -232,7 +231,10 @@
       "reviewPoints": [
         "Die Regel, wer wem zuweisen darf, liegt teils in RLS und teils im Code; sie ist hier nicht vollständig rekonstruiert."
       ],
-      "dependsOn": ["tasks.create", "tasks.ball-owner"]
+      "dependsOn": [
+        "tasks.create",
+        "tasks.ball-owner"
+      ]
     },
     {
       "id": "tasks.handover-stafette",
@@ -281,7 +283,10 @@
         "docs/my-work-architecture.md",
         "docs/workflow-consistency.md"
       ],
-      "dependsOn": ["tasks.ball-owner", "tasks.create"]
+      "dependsOn": [
+        "tasks.ball-owner",
+        "tasks.create"
+      ]
     },
     {
       "id": "tasks.ball-owner",
@@ -327,7 +332,9 @@
       "rpcs": [
         "validate_task_ball_owner"
       ],
-      "dependsOn": ["tasks.create"]
+      "dependsOn": [
+        "tasks.create"
+      ]
     },
     {
       "id": "tasks.deadline",
@@ -342,13 +349,11 @@
       "evidence": [
         "src/hooks/useDashboardDeadlines.ts",
         "src/components/dashboard/DeadlineReviewDialog.tsx",
-        "src/components/dashboard/TasksSummary.tsx",
         "src/utils/deadlineFormatting.ts",
         "src/features/selftest/scenarios/task-lifecycle.ts"
       ],
       "components": [
-        "src/components/dashboard/DeadlineReviewDialog.tsx",
-        "src/components/dashboard/TasksSummary.tsx"
+        "src/components/dashboard/DeadlineReviewDialog.tsx"
       ],
       "hooks": [
         "src/hooks/useDashboardDeadlines.ts",
@@ -373,7 +378,9 @@
       "limitations": [
         "Der Step prüft Gruppierung und Verwerfen/Rückgängig; Widget-Darstellung und der stündliche Erinnerungsversand werden nicht ausgelöst."
       ],
-      "dependsOn": ["tasks.create"]
+      "dependsOn": [
+        "tasks.create"
+      ]
     },
     {
       "id": "tasks.snooze",
@@ -391,8 +398,7 @@
         "src/features/selftest/scenarios/task-stafette-lifecycle.ts"
       ],
       "components": [
-        "src/components/dashboard/DeadlineSnoozeButton.tsx",
-        "src/components/notifications/SnoozeManagementSidebar.tsx"
+        "src/components/dashboard/DeadlineSnoozeButton.tsx"
       ],
       "hooks": [
         "src/hooks/useSnoozeDeadline.ts"
@@ -419,7 +425,9 @@
       "reviewPoints": [
         "Ob Rückstellungen fachlich als Wiedervorlage oder nur als Anzeige-Unterdrückung gelten, ist im Code nicht abschließend dokumentiert."
       ],
-      "dependsOn": ["tasks.create"]
+      "dependsOn": [
+        "tasks.create"
+      ]
     },
     {
       "id": "tasks.subtasks",
@@ -460,7 +468,9 @@
       "limitations": [
         "Der Step prüft die Aufgaben-basierten Unteraufgaben (parent_task_id); die ältere Tabelle subtasks wird von der Oberfläche nicht gelesen."
       ],
-      "dependsOn": ["tasks.create"]
+      "dependsOn": [
+        "tasks.create"
+      ]
     },
     {
       "id": "tasks.link-decision",
@@ -504,7 +514,10 @@
         "docs/task-decision-reactions-rollout.md",
         "docs/my-work-decisions-button-flowchart.md"
       ],
-      "dependsOn": ["tasks.create", "decisions.create"]
+      "dependsOn": [
+        "tasks.create",
+        "decisions.create"
+      ]
     },
     {
       "id": "tasks.link-case",
@@ -582,7 +595,10 @@
       "limitations": [
         "Der Selbsttest prüft die Datenbank-Verknüpfung, nicht den Upload in den Storage-Bucket."
       ],
-      "dependsOn": ["tasks.create", "documents.upload-version"]
+      "dependsOn": [
+        "tasks.create",
+        "documents.upload-version"
+      ]
     },
     {
       "id": "tasks.recurring",
@@ -625,7 +641,9 @@
       "limitations": [
         "Der Selbsttest löst den Trigger über einen Statuswechsel aus und vergleicht die Folgeffrist mit der reinen Regel; die Anzeige im Browser ist nicht geprüft."
       ],
-      "dependsOn": ["tasks.create"]
+      "dependsOn": [
+        "tasks.create"
+      ]
     },
     {
       "id": "tasks.templates",
@@ -659,7 +677,9 @@
       "unitTests": [
         "src/features/tasks/templates.test.ts"
       ],
-      "dependsOn": ["tasks.create"]
+      "dependsOn": [
+        "tasks.create"
+      ]
     },
     {
       "id": "tasks.archive",
@@ -673,15 +693,13 @@
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
         "src/features/tasks/components/TaskArchiveView.tsx",
-        "src/features/tasks/components/TaskArchiveModal.tsx",
         "src/features/selftest/scenarios/task-stafette-lifecycle.ts"
       ],
       "routes": [
         "/tasks/archive"
       ],
       "components": [
-        "src/features/tasks/components/TaskArchiveView.tsx",
-        "src/features/tasks/components/TaskArchiveModal.tsx"
+        "src/features/tasks/components/TaskArchiveView.tsx"
       ],
       "rpcs": [
         "archive_completed_task",
@@ -711,7 +729,10 @@
       "docs": [
         "docs/my-work-architecture.md"
       ],
-      "dependsOn": ["tasks.create", "tasks.complete"]
+      "dependsOn": [
+        "tasks.create",
+        "tasks.complete"
+      ]
     },
     {
       "id": "tasks.batch-select",
@@ -756,12 +777,9 @@
       "coverage": "keine",
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
-        "src/features/tasks/components/TasksView.tsx",
         "src/hooks/useMyWorkTasksData.ts"
       ],
-      "components": [
-        "src/features/tasks/components/TasksView.tsx"
-      ],
+      "components": [],
       "hooks": [
         "src/hooks/useMyWorkTasksData.ts",
         "src/hooks/useTaskStatuses.ts",
@@ -781,7 +799,9 @@
       "reviewPoints": [
         "Die Filterlogik liegt in der Ansicht; eine eigene getestete Regeldatei existiert nicht."
       ],
-      "dependsOn": ["tasks.create"],
+      "dependsOn": [
+        "tasks.create"
+      ],
       "limitations": [
         "Kein Selbsttest: Filter- und Sortierlogik liegen in der Ansicht; eine eigene getestete Regeldatei fehlt."
       ]
@@ -831,7 +851,10 @@
       "reviewPoints": [
         "Der Cron-Versand ist nicht in dieser Umgebung ausgeführt worden."
       ],
-      "dependsOn": ["tasks.create", "tasks.ball-owner"]
+      "dependsOn": [
+        "tasks.create",
+        "tasks.ball-owner"
+      ]
     },
     {
       "id": "tasks.annual",
@@ -876,7 +899,9 @@
       "docs": [
         "docs/automation-no-code-umsetzung.md"
       ],
-      "dependsOn": ["tasks.create"]
+      "dependsOn": [
+        "tasks.create"
+      ]
     },
     {
       "id": "tasks.classic-view",

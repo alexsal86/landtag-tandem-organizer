@@ -127,7 +127,7 @@ Verwaltet Arbeitskreise mit Mitgliedschaften, genau einem Vorsitz, fachpolitisch
 **Nachweise im Quellcode**
 
 - supabase/migrations/20261204004000_fraktion_arbeitskreise.sql
-- supabase/migrations/20261204007000_fraktion_arbeitskreis_verknuepfungen.sql
+- supabase/migrations/20261204009100_fraktion_arbeitskreis_verknuepfungen.sql
 - scripts/test-fraktion-arbeitskreise.mjs
 - src/features/fraktion/FraktionWorkspace.tsx
 - src/features/fraktion/ArbeitskreisWorkspace.tsx
@@ -216,7 +216,7 @@ Führt Fachvermerke in sechs getrennten Arten: Normkommentare, interne Bewertung
 
 **Nachweise im Quellcode**
 
-- supabase/migrations/20261204008000_fraktion_fachvermerke.sql
+- supabase/migrations/20261204009200_fraktion_fachvermerke.sql
 - scripts/test-fraktion-fachvermerke.mjs
 - src/features/fraktion/FachvermerkWorkspace.tsx
 - src/features/fraktion/fachvermerkApi.ts
@@ -264,7 +264,7 @@ Verbindet die bestehenden Funktionen für zentrale Gesetze, intelligente Suche, 
 **Nachweise im Quellcode**
 
 - supabase/migrations/20261204005000_fraktion_berater_werkbank.sql
-- supabase/migrations/20261204006000_fraktion_berater_vorgangsmanagement.sql
+- supabase/migrations/20261204009000_fraktion_berater_vorgangsmanagement.sql
 - scripts/test-fraktion-berater-werkbank.mjs
 - src/features/fraktion/BeraterWerkbank.tsx
 - src/features/fraktion/beraterApi.ts

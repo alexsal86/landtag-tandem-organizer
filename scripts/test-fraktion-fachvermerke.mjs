@@ -15,7 +15,7 @@ const migrationBase = await readFile(
   'utf8',
 );
 const migration = await readFile(
-  new URL('../supabase/migrations/20261204008000_fraktion_fachvermerke.sql', import.meta.url),
+  new URL('../supabase/migrations/20261204009200_fraktion_fachvermerke.sql', import.meta.url),
   'utf8',
 );
 const q = async (text, values = []) => (await db.query(text, values)).rows;

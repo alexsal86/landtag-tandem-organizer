@@ -27,12 +27,9 @@
       ],
       "components": [
         "src/features/meetings/components/MeetingsView.tsx",
-        "src/components/meetings/MeetingCreateDialog.tsx",
-        "src/components/meetings/MeetingParticipantsManager.tsx"
+        "src/components/meetings/MeetingCreateDialog.tsx"
       ],
-      "hooks": [
-        "src/hooks/useMeetingParticipants.tsx"
-      ],
+      "hooks": [],
       "edgeFunctions": [
         "check-meeting-reminders"
       ],
@@ -86,7 +83,9 @@
       "scenarios": [
         "meeting-lifecycle"
       ],
-      "dependsOn": ["meetings.jour-fixe"]
+      "dependsOn": [
+        "meetings.jour-fixe"
+      ]
     },
     {
       "id": "meetings.protocol",
@@ -123,7 +122,10 @@
       "scenarios": [
         "meeting-lifecycle"
       ],
-      "dependsOn": ["meetings.agenda", "tasks.create"]
+      "dependsOn": [
+        "meetings.agenda",
+        "tasks.create"
+      ]
     },
     {
       "id": "meetings.decisions",
@@ -163,7 +165,10 @@
       "scenarios": [
         "meeting-lifecycle"
       ],
-      "dependsOn": ["meetings.agenda", "decisions.create"]
+      "dependsOn": [
+        "meetings.agenda",
+        "decisions.create"
+      ]
     },
     {
       "id": "meetings.archive",
@@ -197,7 +202,10 @@
       "scenarios": [
         "meeting-lifecycle"
       ],
-      "dependsOn": ["meetings.protocol", "tasks.create"]
+      "dependsOn": [
+        "meetings.protocol",
+        "tasks.create"
+      ]
     },
     {
       "id": "meetings.templates",
@@ -226,7 +234,9 @@
         "admin",
         "bueroleitung"
       ],
-      "dependsOn": ["meetings.agenda"]
+      "dependsOn": [
+        "meetings.agenda"
+      ]
     },
     {
       "id": "meetings.zombie-points",
@@ -255,7 +265,9 @@
       "reviewPoints": [
         "Für zombiePoints.ts ist keine Testdatei vorhanden."
       ],
-      "dependsOn": ["meetings.agenda"],
+      "dependsOn": [
+        "meetings.agenda"
+      ],
       "scenarios": [
         "jour-fixe-platform-integration",
         "meeting-lifecycle"
@@ -330,7 +342,9 @@
         "bueroleitung",
         "mitarbeiter"
       ],
-      "dependsOn": ["dossiers.manage"]
+      "dependsOn": [
+        "dossiers.manage"
+      ]
     },
     {
       "id": "dossiers.links-stakeholders",
@@ -363,7 +377,10 @@
         "bueroleitung",
         "mitarbeiter"
       ],
-      "dependsOn": ["dossiers.manage", "contacts.create"]
+      "dependsOn": [
+        "dossiers.manage",
+        "contacts.create"
+      ]
     },
     {
       "id": "dossiers.talking-points",
@@ -395,7 +412,9 @@
         "bueroleitung",
         "mitarbeiter"
       ],
-      "dependsOn": ["dossiers.manage"]
+      "dependsOn": [
+        "dossiers.manage"
+      ]
     },
     {
       "id": "dossiers.capture-radar",
@@ -426,7 +445,9 @@
         "bueroleitung",
         "mitarbeiter"
       ],
-      "dependsOn": ["dossiers.manage"]
+      "dependsOn": [
+        "dossiers.manage"
+      ]
     },
     {
       "id": "dossiers.sources",
@@ -461,7 +482,9 @@
         "mitarbeiter",
         "system"
       ],
-      "dependsOn": ["dossiers.manage"]
+      "dependsOn": [
+        "dossiers.manage"
+      ]
     },
     {
       "id": "dossiers.search",
@@ -488,7 +511,9 @@
         "bueroleitung",
         "mitarbeiter"
       ],
-      "dependsOn": ["dossiers.manage"]
+      "dependsOn": [
+        "dossiers.manage"
+      ]
     },
     {
       "id": "drucksachen.view",
@@ -496,17 +521,14 @@
       "name": "Drucksachen anzeigen",
       "description": "Listet parlamentarische Drucksachen mit Bezug zu Themen und Dokumenten.",
       "category": "fachlich",
-      "implementationStatus": "teilweise",
-      "integrationStatus": "ui",
+      "implementationStatus": "entfernt",
+      "integrationStatus": "ohne-einbindung",
       "coverage": "keine",
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
-        "src/features/drucksachen/components/DrucksachenView.tsx",
-        "src/components/drucksachen"
+        "src/utils/jsonProtocolParser.ts"
       ],
-      "components": [
-        "src/features/drucksachen/components/DrucksachenView.tsx"
-      ],
+      "components": [],
       "tables": [
         "documents"
       ],
@@ -516,7 +538,8 @@
         "mitarbeiter"
       ],
       "limitations": [
-        "Eine eigene Drucksachen-Tabelle existiert in den generierten Typen nicht; die Anzeige arbeitet auf Dokumenten."
+        "Eine eigene Drucksachen-Tabelle existiert in den generierten Typen nicht; die Anzeige arbeitet auf Dokumenten.",
+        "Drucksachen-/Protokoll-UI am 2026-12-04 entfernt, weil nie eingebunden; Parser für Protokoll-JSON verbleibt für Import und Selbsttests."
       ],
       "reviewPoints": [
         "Fachlicher Umfang der Drucksachenansicht ist unklar; nur die Ansicht ist nachgewiesen."
@@ -616,7 +639,10 @@
       "docs": [
         "docs/entity-map.md"
       ],
-      "dependsOn": ["topics.manage", "responsibilities.matrix"],
+      "dependsOn": [
+        "topics.manage",
+        "responsibilities.matrix"
+      ],
       "scenarios": [
         "topic-linking"
       ],

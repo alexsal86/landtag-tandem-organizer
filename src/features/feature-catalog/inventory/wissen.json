@@ -563,15 +563,12 @@
       "coverage": "keine",
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
-        "supabase/functions/knowledge-collaboration/index.ts",
-        "src/hooks/useYjsCollaboration.tsx"
+        "supabase/functions/knowledge-collaboration/index.ts"
       ],
       "edgeFunctions": [
         "knowledge-collaboration"
       ],
-      "hooks": [
-        "src/hooks/useYjsCollaboration.tsx"
-      ],
+      "hooks": [],
       "tables": [
         "knowledge_documents",
         "knowledge_document_collaborators"
@@ -2125,7 +2122,7 @@
       "id": "knowledge.legal-watchlist",
       "subarea": "Gesetzeskatalog",
       "name": "Beobachtungsliste für Gesetzesakten und kuratierte Themen",
-      "description": "Persönliche Beobachtungsliste für den zentralen Rechtsbestand. Beobachtet werden ausschließlich einzelne veröffentlichte, nicht archivierte Akten und aktive Themen des eigenen Büros – keine Suchbegriffe, keine Schlagwortabos und keine Normen als eigenes Ziel. Bei Veröffentlichung einer neuen Fassung meldet der Datenbank-Trigger alle beobachtenden Personen der Akte und der Themen, denen die Akte bereits zugeordnet ist; wer Akte und Thema gleichzeitig beobachtet, erhält genau eine Meldung. Ein Rückzug meldet ohne Fassungsverweis und führt auf die Akte, eine Veröffentlichung führt auf die genaue neue Fassung. Die Meldung nutzt den bestehenden Typen-, Einstellungs- und Deep-Link-Mechanismus (neuer Typ legal_watch_update). Lesen darf jede Person nur ihre eigenen Zeilen; es gibt keine Follower-Zahlen, Empfängerlisten oder Verwaltungsauswertung, und die Oberfläche verwirft Personen-, Such- und Follower-Felder. Beim Zusammenführen von Themen werden Beobachtungen auf das Zielthema umgehängt.",
+      "description": "Persönliche Beobachtungsliste für den zentralen Rechtsbestand. Beobachtet werden ausschließlich einzelne veröffentlichte, nicht archivierte Akten und aktive Themen des eigenen Büros – keine Suchbegriffe, keine Schlagwortabos und keine Normen als eigenes Ziel. Bei Veröffentlichung einer neuen Fassung meldet der Datenbank-Trigger alle beobachtenden Personen der Akte und der Themen, denen die Akte bereits zugeordnet ist; wer Akte und Thema gleichzeitig beobachtet, erhält genau eine Meldung. Ein Rückzug meldet ohne Fassungsverweis und führt auf die Akte, eine Veröffentlichung führt auf die genaue neue Fassung. Die Meldung nutzt den bestehenden Typen-, Einstellungs- und Deep-Link-Mechanismus (neuer Typ legal_watch_update). Lesen darf jede Person nur ihre eigenen Zeilen; es gibt keine Follower-Zahlen, Empfängerlisten oder Verwaltungsauswertung, und die Oberfläche verwirft Personen-, Such- und Follower-Felder. Beim Zusammenführen von Themen werden Beobachtungen auf das Zielthema umgehängt. Beobachtete Akten sind zusätzlich im Gesetzeskatalog markiert und dort über den Filter „Beobachtet“ neben „Angepinnt“ erreichbar; die Markierung ist ebenfalls persönlich und mandantenbezogen.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -2136,11 +2133,13 @@
       ],
       "evidence": [
         "supabase/migrations/20261204003000_legal_watchlist.sql",
+        "supabase/migrations/20261204006000_law_catalog_watched.sql",
         "supabase/functions/_shared/tenant-seed.ts",
         "src/features/knowledge/laws/watch.ts",
         "src/features/knowledge/laws/hooks.ts",
         "src/features/knowledge/laws/components/LegalWatchButton.tsx",
         "src/features/knowledge/laws/components/LegalWatchlistPage.tsx",
+        "src/features/knowledge/laws/components/LawCatalog.tsx",
         "src/features/knowledge/laws/components/CentralLawDetail.tsx",
         "src/utils/notificationDeepLinks.ts",
         "src/features/selftest/scenarios/laws-catalog.ts",
@@ -2151,6 +2150,7 @@
       "components": [
         "src/features/knowledge/laws/components/LegalWatchButton.tsx",
         "src/features/knowledge/laws/components/LegalWatchlistPage.tsx",
+        "src/features/knowledge/laws/components/LawCatalog.tsx",
         "src/features/knowledge/laws/components/CentralLawDetail.tsx"
       ],
       "hooks": [
@@ -2162,6 +2162,7 @@
       "rpcs": [
         "legal_watch_set",
         "legal_watchlist_list",
+        "law_catalog_list",
         "legal_watch_notify_version",
         "move_legal_watchlist_after_topic_merge"
       ],
@@ -2184,7 +2185,8 @@
         "laws-catalog"
       ],
       "integrationTests": [
-        "scripts/test-legal-watchlist.mjs"
+        "scripts/test-legal-watchlist.mjs",
+        "scripts/test-laws-catalog.mjs"
       ],
       "docs": [
         "docs/legal-watchlist.md"

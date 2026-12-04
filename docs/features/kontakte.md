@@ -177,7 +177,7 @@ Legt Personen und Organisationen mit Stammdaten, Kategorien, Themen und Zuordnun
 - **Routen:** `/contacts/:id/edit`
 - **Frontend-Komponenten:** `src/pages/EditContact.tsx`, `src/features/contacts/components/ContactEditForm.tsx`
 - **Services:** —
-- **Hooks:** `src/hooks/useFieldPermission.ts`
+- **Hooks:** —
 - **Edge Functions:** —
 - **Datenbankfunktionen:** `log_contact_edit_activity`, `audit_contact_field_updates`, `handle_contact_birthday_change`, `update_contact_usage`
 - **Tabellen:** `contacts`, `contact_activities`, `audit_log_entries`, `field_permissions`
@@ -211,7 +211,7 @@ Zeigt Stammdaten, Aktivitäten, Dokumente, Finanzierungen, Themen, Vorgänge und
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
 - **Routen:** `/contacts/:id`
-- **Frontend-Komponenten:** `src/pages/ContactDetail.tsx`, `src/features/contacts/components/ContactDetailPanel.tsx`, `src/components/contacts/ContactInfoTab.tsx`, `src/components/contacts/ActivityTimeline.tsx`
+- **Frontend-Komponenten:** `src/pages/ContactDetail.tsx`, `src/components/contacts/ActivityTimeline.tsx`
 - **Services:** —
 - **Hooks:** —
 - **Edge Functions:** —
@@ -227,7 +227,6 @@ Zeigt Stammdaten, Aktivitäten, Dokumente, Finanzierungen, Themen, Vorgänge und
 **Nachweise im Quellcode**
 
 - src/pages/ContactDetail.tsx
-- src/features/contacts/components/ContactDetailPanel.tsx
 
 **Bekannte Einschränkungen**
 
@@ -439,7 +438,7 @@ Erstellt und bearbeitet Verteilerlisten, ordnet Mitglieder zu und wandelt Stakeh
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`
 - **Routen:** `/contacts?tab=distributionlists`
-- **Frontend-Komponenten:** `src/pages/CreateDistributionList.tsx`, `src/pages/EditDistributionList.tsx`, `src/features/contacts/components/DistributionListForm.tsx`, `src/components/contacts/DistributionListsTab.tsx`
+- **Frontend-Komponenten:** `src/features/contacts/components/DistributionListForm.tsx`, `src/components/contacts/DistributionListsTab.tsx`
 - **Services:** —
 - **Hooks:** —
 - **Edge Functions:** —
@@ -454,8 +453,6 @@ Erstellt und bearbeitet Verteilerlisten, ordnet Mitglieder zu und wandelt Stakeh
 
 **Nachweise im Quellcode**
 
-- src/pages/CreateDistributionList.tsx
-- src/pages/EditDistributionList.tsx
 - src/features/contacts/components/DistributionListForm.tsx
 
 **Bekannte Einschränkungen**
@@ -478,7 +475,7 @@ Zeigt Stakeholder auf Karten, verwaltet Kartenflags mit Flag-Typ und Koordinaten
 - **Routen:** `/contacts/netzwerk`, `/contacts/stakeholder`
 - **Frontend-Komponenten:** `src/features/contacts/components/StakeholderView.tsx`, `src/components/contacts/StakeholderNetworkPage.tsx`, `src/components/dashboard/StakeholderNetworkWidget.tsx`
 - **Services:** —
-- **Hooks:** `src/hooks/useMapFlags.tsx`, `src/hooks/useMapLayers.ts`, `src/hooks/useMapFlagStakeholders.tsx`
+- **Hooks:** `src/hooks/useMapFlags.tsx`, `src/hooks/useMapLayers.ts`
 - **Edge Functions:** —
 - **Datenbankfunktionen:** —
 - **Tabellen:** `map_flags`, `map_flag_topics`, `map_flag_types`, `map_layers`, `contacts`
@@ -550,7 +547,7 @@ Zeigt Datenschutzhinweise, berechnet Aufbewahrungsfristen, verwaltet DSGVO-Lösc
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `admin`, `bueroleitung`, `mitarbeiter`
 - **Routen:** —
-- **Frontend-Komponenten:** `src/features/contacts/privacy/ContactPrivacyCard.tsx`
+- **Frontend-Komponenten:** —
 - **Services:** `src/features/contacts/privacy/retention.ts`, `src/features/contacts/privacy/gdprApproval.ts`
 - **Hooks:** —
 - **Edge Functions:** —
@@ -565,7 +562,6 @@ Zeigt Datenschutzhinweise, berechnet Aufbewahrungsfristen, verwaltet DSGVO-Lösc
 
 **Nachweise im Quellcode**
 
-- src/features/contacts/privacy/ContactPrivacyCard.tsx
 - src/features/contacts/privacy/retention.ts
 - src/features/contacts/privacy/gdprApproval.ts
 
@@ -623,7 +619,7 @@ Protokolliert Anrufe, E-Mails, Treffen und Notizen am Kontakt und zeigt sie im V
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
 - **Routen:** —
-- **Frontend-Komponenten:** `src/components/contacts/ActivityTimeline.tsx`, `src/components/my-work/CallNoteQuickCapture.tsx`, `src/components/my-work/EmailQuickCapture.tsx`
+- **Frontend-Komponenten:** `src/components/contacts/ActivityTimeline.tsx`
 - **Services:** —
 - **Hooks:** —
 - **Edge Functions:** —
@@ -639,7 +635,6 @@ Protokolliert Anrufe, E-Mails, Treffen und Notizen am Kontakt und zeigt sie im V
 **Nachweise im Quellcode**
 
 - src/components/contacts/ActivityTimeline.tsx
-- src/components/my-work/CallNoteQuickCapture.tsx
 
 **Bekannte Einschränkungen**
 
@@ -695,7 +690,7 @@ Erfasst Finanzierungen, beteiligte Kontakte und Budgetbezüge.
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`
 - **Routen:** —
-- **Frontend-Komponenten:** `src/components/contacts/FundingDialog.tsx`, `src/components/contacts/ContactFundingsList.tsx`
+- **Frontend-Komponenten:** `src/components/contacts/ContactFundingsList.tsx`
 - **Services:** —
 - **Hooks:** `src/hooks/useContactFundings.tsx`
 - **Edge Functions:** —
@@ -711,7 +706,6 @@ Erfasst Finanzierungen, beteiligte Kontakte und Budgetbezüge.
 **Nachweise im Quellcode**
 
 - src/hooks/useContactFundings.tsx
-- src/components/contacts/FundingDialog.tsx
 
 **Bekannte Einschränkungen**
 

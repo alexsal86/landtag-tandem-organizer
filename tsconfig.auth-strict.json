@@ -6,6 +6,5 @@
   "include": [
     "src/hooks/useAuth.tsx",
     "src/hooks/useTenant.tsx",
-    "src/hooks/useFeatureFlag.tsx"
   ]
 }

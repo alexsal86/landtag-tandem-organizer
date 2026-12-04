@@ -9,10 +9,12 @@ const state = vi.hoisted(() => ({
   setParams: vi.fn(),
   pin: vi.fn(),
   lawSearch: "",
+  params: "",
+  lawOptions: {} as { pinned?: boolean; watched?: boolean },
 }));
 
 vi.mock("react-router-dom", () => ({
-  useSearchParams: () => [new URLSearchParams(""), state.setParams],
+  useSearchParams: () => [new URLSearchParams(state.params), state.setParams],
   useNavigate: () => vi.fn(),
   Link: ({
     to,
@@ -26,8 +28,16 @@ vi.mock("react-router-dom", () => ({
 }));
 
 vi.mock("../hooks", () => ({
-  useLaws: (options?: { search?: string }) => {
+  useLaws: (options?: {
+    search?: string;
+    pinned?: boolean;
+    watched?: boolean;
+  }) => {
     state.lawSearch = options?.search ?? "";
+    state.lawOptions = {
+      pinned: options?.pinned,
+      watched: options?.watched,
+    };
     return {
       items: state.laws,
       totalCount: state.laws.length,
@@ -96,6 +106,7 @@ function makeLaw(overrides: Partial<LawListItem> = {}): LawListItem {
     open_count: 1,
     catalog_kind: "central",
     pinned: false,
+    watched: false,
     ...overrides,
   };
 }
@@ -106,6 +117,8 @@ beforeEach(() => {
   state.setParams.mockReset();
   state.pin.mockReset();
   state.lawSearch = "";
+  state.params = "";
+  state.lawOptions = {};
   HTMLElement.prototype.scrollIntoView = vi.fn();
 });
 
@@ -170,6 +183,38 @@ it("kennzeichnet angepinnte Gesetze in der Zeile", () => {
   expect(
     screen.getByRole("button", { name: "Bauordnung nicht mehr anpinnen" }),
   ).toHaveAttribute("aria-pressed", "true");
+});
+
+it("kennzeichnet beobachtete Gesetze in der Zeile", () => {
+  state.laws = [makeLaw({ watched: true })];
+  render(<LawCatalog />);
+
+  expect(
+    screen.getByText("Beobachtet", { selector: "span" }),
+  ).toBeInTheDocument();
+});
+
+it("bietet Beobachtet als Katalogfilter neben Angepinnt an", () => {
+  render(<LawCatalog />);
+
+  const select = screen.getByRole("combobox", { name: "Katalogbereich" });
+  expect(screen.getByRole("option", { name: "Angepinnt" })).toBeInTheDocument();
+  expect(screen.getByRole("option", { name: "Beobachtet" })).toBeInTheDocument();
+
+  fireEvent.change(select, { target: { value: "watched" } });
+
+  expect(state.setParams).toHaveBeenCalledTimes(1);
+  const update = state.setParams.mock.calls[0][0] as (
+    previous: URLSearchParams,
+  ) => URLSearchParams;
+  expect(update(new URLSearchParams("")).get("gesetzansicht")).toBe("watched");
+});
+
+it("fragt bei aktivem Beobachtet-Filter nur beobachtete Akten ab", () => {
+  state.params = "gesetzansicht=watched";
+  render(<LawCatalog />);
+
+  expect(state.lawOptions).toMatchObject({ pinned: false, watched: true });
 });
 
 it("klappt die Fragen und Antworten über den Pfeil auf und wieder ein", () => {

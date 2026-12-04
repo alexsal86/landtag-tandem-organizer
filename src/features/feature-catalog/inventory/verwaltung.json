@@ -188,14 +188,12 @@
       "coverage": "selftest",
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
-        "src/components/administration/PermissionsManager.tsx",
-        "src/hooks/useFieldPermission.ts"
+        "src/components/administration/PermissionsManager.tsx"
       ],
       "components": [
         "src/components/administration/PermissionsManager.tsx"
       ],
       "hooks": [
-        "src/hooks/useFieldPermission.ts",
         "src/hooks/useActionPermission.ts"
       ],
       "rpcs": [
@@ -232,11 +230,9 @@
       "coverage": "keine",
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
-        "src/hooks/useFeatureFlag.tsx",
         "src/hooks/useTenantFeatureFlag.ts"
       ],
       "hooks": [
-        "src/hooks/useFeatureFlag.tsx",
         "src/hooks/useTenantFeatureFlag.ts"
       ],
       "rpcs": [
@@ -870,7 +866,9 @@
       "scenarios": [
         "access-boundaries"
       ],
-      "unitTests": ["src/hooks/useResolvedUserRole.test.tsx"],
+      "unitTests": [
+        "src/hooks/useResolvedUserRole.test.tsx"
+      ],
       "integrationTests": [
         "scripts/test-fraktion-roles.mjs"
       ],
@@ -1082,8 +1080,7 @@
       "components": [
         "src/components/administration/PlanningTemplateManager.tsx",
         "src/components/administration/PressTemplateManager.tsx",
-        "src/components/administration/PressOccasionManager.tsx",
-        "src/components/administration/InformationBlockManager.tsx"
+        "src/components/administration/PressOccasionManager.tsx"
       ],
       "routes": [
         "/administration?adminSection=templates&adminSubSection=sender-information"

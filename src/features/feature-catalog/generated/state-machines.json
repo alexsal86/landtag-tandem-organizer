@@ -5,7 +5,7 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/legacy/migrations",
-    "migrationCount": 1263,
+    "migrationCount": 1264,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
@@ -176,10 +176,6 @@
         "onlyInCode": [],
         "onlyInArtifact": [],
         "clientValues": [
-          {
-            "value": "completed",
-            "source": "src/components/dashboard/DashboardAppointmentList.tsx"
-          },
           {
             "value": "completed",
             "source": "src/pages/BriefingLivePage.tsx"
@@ -937,19 +933,7 @@
           ]
         }
       ],
-      "reconciliation": {
-        "source": null,
-        "label": null,
-        "valuesNotInDatabase": [],
-        "onlyInCode": [],
-        "onlyInArtifact": [],
-        "clientValues": [
-          {
-            "value": "completed",
-            "source": "src/components/widgets/CallLogWidget.tsx"
-          }
-        ]
-      },
+      "reconciliation": null,
       "limitations": [
         "Nur beobachtende oder synchronisierende Trigger, keine Guard-Funktion mit RAISE EXCEPTION.",
         "Übergänge ohne belegten Ausgangszustand sind mit \"from\": null gekennzeichnet."
@@ -3120,14 +3104,14 @@
           "sources": [
             "default:supabase/migrations/20261204005000_fraktion_berater_werkbank.sql",
             "insert:supabase/migrations/20261204005000_fraktion_berater_werkbank.sql",
-            "insert:supabase/migrations/20261204006000_fraktion_berater_vorgangsmanagement.sql"
+            "insert:supabase/migrations/20261204009000_fraktion_berater_vorgangsmanagement.sql"
           ]
         },
         {
           "value": "festgelegt",
           "sources": [
             "write:supabase/migrations/20261204005000_fraktion_berater_werkbank.sql",
-            "write:supabase/migrations/20261204006000_fraktion_berater_vorgangsmanagement.sql"
+            "write:supabase/migrations/20261204009000_fraktion_berater_vorgangsmanagement.sql"
           ]
         }
       ],
@@ -3142,7 +3126,7 @@
           "param": null,
           "sources": [
             "supabase/migrations/20261204005000_fraktion_berater_werkbank.sql",
-            "supabase/migrations/20261204006000_fraktion_berater_vorgangsmanagement.sql"
+            "supabase/migrations/20261204009000_fraktion_berater_vorgangsmanagement.sql"
           ],
           "guards": []
         },
@@ -3153,7 +3137,7 @@
           "param": null,
           "sources": [
             "supabase/migrations/20261204005000_fraktion_berater_werkbank.sql",
-            "supabase/migrations/20261204006000_fraktion_berater_vorgangsmanagement.sql"
+            "supabase/migrations/20261204009000_fraktion_berater_vorgangsmanagement.sql"
           ],
           "guards": []
         }
@@ -3334,14 +3318,14 @@
         {
           "value": "archiviert",
           "sources": [
-            "write:supabase/migrations/20261204008000_fraktion_fachvermerke.sql"
+            "write:supabase/migrations/20261204009200_fraktion_fachvermerke.sql"
           ]
         },
         {
           "value": "entwurf",
           "sources": [
-            "default:supabase/migrations/20261204008000_fraktion_fachvermerke.sql",
-            "write:supabase/migrations/20261204008000_fraktion_fachvermerke.sql"
+            "default:supabase/migrations/20261204009200_fraktion_fachvermerke.sql",
+            "write:supabase/migrations/20261204009200_fraktion_fachvermerke.sql"
           ]
         }
       ],
@@ -3355,7 +3339,7 @@
           "kind": "write",
           "param": null,
           "sources": [
-            "supabase/migrations/20261204008000_fraktion_fachvermerke.sql"
+            "supabase/migrations/20261204009200_fraktion_fachvermerke.sql"
           ],
           "guards": []
         },
@@ -3365,7 +3349,7 @@
           "kind": "initial",
           "param": null,
           "sources": [
-            "supabase/migrations/20261204008000_fraktion_fachvermerke.sql"
+            "supabase/migrations/20261204009200_fraktion_fachvermerke.sql"
           ],
           "guards": []
         },
@@ -3375,7 +3359,7 @@
           "kind": "write",
           "param": null,
           "sources": [
-            "supabase/migrations/20261204008000_fraktion_fachvermerke.sql"
+            "supabase/migrations/20261204009200_fraktion_fachvermerke.sql"
           ],
           "guards": []
         }
@@ -6668,19 +6652,7 @@
         }
       ],
       "guards": [],
-      "reconciliation": {
-        "source": null,
-        "label": null,
-        "valuesNotInDatabase": [],
-        "onlyInCode": [],
-        "onlyInArtifact": [],
-        "clientValues": [
-          {
-            "value": "uploaded",
-            "source": "src/components/drucksachen/ProtocolsList.tsx"
-          }
-        ]
-      },
+      "reconciliation": null,
       "limitations": [
         "Kein Trigger im Migrationsbestand gefunden; Übergänge sind nicht durch Trigger abgesichert."
       ],
@@ -8494,15 +8466,7 @@
         "clientValues": [
           {
             "value": "completed",
-            "source": "src/components/widgets/CallLogWidget.tsx"
-          },
-          {
-            "value": "completed",
             "source": "src/features/cases/files/hooks/useCaseFileDetails.tsx"
-          },
-          {
-            "value": "todo",
-            "source": "src/features/tasks/components/TaskArchiveModal.tsx"
           }
         ]
       },

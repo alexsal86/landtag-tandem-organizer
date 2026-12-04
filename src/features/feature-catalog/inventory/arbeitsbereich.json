@@ -17,7 +17,6 @@
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
         "src/features/dashboard/components/MyWorkView.tsx",
-        "src/features/dashboard/components/BlackBoard.tsx",
         "src/components/my-work/MyWorkDashboardTab.tsx",
         "src/hooks/useDashboardData.ts",
         "src/hooks/useMyWorkNewCounts.tsx",
@@ -148,8 +147,8 @@
       "evidence": [
         "src/components/my-work/TodayPrioritiesCard.tsx",
         "src/components/my-work/todayPriorities.ts",
-      "src/components/dayslip/daySlipReconcile.ts",
-      "src/components/dayslip/daySlipLinkStates.ts",
+        "src/components/dayslip/daySlipReconcile.ts",
+        "src/components/dayslip/daySlipLinkStates.ts",
         "src/features/event-planning/todaySteps.ts",
         "src/features/redaktion/todaySteps.ts",
         "src/features/redaktion/todayPriorityPlan.ts",
@@ -427,14 +426,14 @@
         "src/features/notifications/toastError.test.ts",
         "src/features/notifications/toastSeverity.ts",
         "src/features/notifications/toastActions.ts",
-    "src/features/notifications/toastQuickActions.ts",
-    "src/features/notifications/ToastQuickActions.tsx",
-    "src/features/notifications/PresentationShield.tsx",
+        "src/features/notifications/toastQuickActions.ts",
+        "src/features/notifications/ToastQuickActions.tsx",
+        "src/features/notifications/PresentationShield.tsx",
         "src/hooks/useDeadlineActions.ts",
         "src/features/notifications/toastDuration.ts",
         "src/features/notifications/toastGrouping.ts",
-    "src/features/notifications/notificationBurst.ts",
-    "src/features/notifications/missedNotifications.ts",
+        "src/features/notifications/notificationBurst.ts",
+        "src/features/notifications/missedNotifications.ts",
         "src/components/ui/sonner.tsx",
         "src/features/notifications/notificationToast.ts",
         "src/features/notifications/toastDelivery.ts",
@@ -462,7 +461,6 @@
         "supabase/migrations/20261201150000_protocol_viewable_quick_action.sql",
         "supabase/functions/_shared/pushPrivacy.ts",
         "supabase/functions/send-push-notification/index.ts",
-        "src/hooks/useContactTopics.tsx",
         "src/hooks/useAppointmentTopics.tsx",
         "src/hooks/useKnowledgeDocumentTopics.tsx",
         "src/hooks/useOnboardingChecklist.ts",
@@ -477,8 +475,7 @@
       "components": [
         "src/pages/NotificationsPage.tsx",
         "src/components/notifications/NotificationCenter.tsx",
-        "src/components/notifications/NotificationBell.tsx",
-        "src/components/notifications/NotificationDot.tsx"
+        "src/components/notifications/NotificationBell.tsx"
       ],
       "hooks": [
         "src/hooks/useNotifications.tsx",
@@ -546,8 +543,7 @@
         "src/features/notifications/pushDeviceBinding.test.ts"
       ],
       "components": [
-        "src/components/notifications/NotificationSettings.tsx",
-        "src/components/notifications/SnoozeManagementSidebar.tsx"
+        "src/components/notifications/NotificationSettings.tsx"
       ],
       "hooks": [
         "src/hooks/useNotificationDisplayPreferences.ts",

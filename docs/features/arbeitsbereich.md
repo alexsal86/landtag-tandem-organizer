@@ -670,7 +670,6 @@ Aggregiert Fristen, Termine, Aufgaben, Entscheidungen und Jour-fixe-Hinweise auf
 **Nachweise im Quellcode**
 
 - src/features/dashboard/components/MyWorkView.tsx
-- src/features/dashboard/components/BlackBoard.tsx
 - src/components/my-work/MyWorkDashboardTab.tsx
 - src/hooks/useDashboardData.ts
 - src/hooks/useMyWorkNewCounts.tsx
@@ -932,7 +931,7 @@ Zeigt In-App-Benachrichtigungen, ungelesene Zähler und Deep-Links in den auslö
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
 - **Routen:** `/notifications`
-- **Frontend-Komponenten:** `src/pages/NotificationsPage.tsx`, `src/components/notifications/NotificationCenter.tsx`, `src/components/notifications/NotificationBell.tsx`, `src/components/notifications/NotificationDot.tsx`
+- **Frontend-Komponenten:** `src/pages/NotificationsPage.tsx`, `src/components/notifications/NotificationCenter.tsx`, `src/components/notifications/NotificationBell.tsx`
 - **Services:** —
 - **Hooks:** `src/hooks/useNotifications.tsx`, `src/hooks/useNavigationNotifications.tsx`, `src/hooks/useNewItemIndicators.tsx`, `src/hooks/useNotificationHighlight.tsx`
 - **Edge Functions:** —
@@ -996,7 +995,6 @@ Zeigt In-App-Benachrichtigungen, ungelesene Zähler und Deep-Links in den auslö
 - supabase/migrations/20261201150000_protocol_viewable_quick_action.sql
 - supabase/functions/_shared/pushPrivacy.ts
 - supabase/functions/send-push-notification/index.ts
-- src/hooks/useContactTopics.tsx
 - src/hooks/useAppointmentTopics.tsx
 - src/hooks/useKnowledgeDocumentTopics.tsx
 - src/hooks/useOnboardingChecklist.ts
@@ -1024,7 +1022,7 @@ Steuert Anzeige- und Versandpräferenzen je Benachrichtigungstyp, den Vertraulic
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
 - **Routen:** —
-- **Frontend-Komponenten:** `src/components/notifications/NotificationSettings.tsx`, `src/components/notifications/SnoozeManagementSidebar.tsx`
+- **Frontend-Komponenten:** `src/components/notifications/NotificationSettings.tsx`
 - **Services:** —
 - **Hooks:** `src/hooks/useNotificationDisplayPreferences.ts`, `src/hooks/useNotificationPrivacyMode.ts`, `src/hooks/useSnoozeDeadline.ts`
 - **Edge Functions:** —

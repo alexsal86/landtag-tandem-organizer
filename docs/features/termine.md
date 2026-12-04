@@ -385,7 +385,7 @@ Stellt Termine in Monats-, Wochen- und Tagesansicht dar, inklusive Quellen, Koll
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
 - **Routen:** `/calendar`
-- **Frontend-Komponenten:** `src/features/calendar/components/CalendarView.tsx`, `src/components/calendar/EnhancedCalendar.tsx`, `src/components/calendar/MonthView.tsx`, `src/components/calendar/WeekView.tsx`, `src/components/calendar/DayView.tsx`
+- **Frontend-Komponenten:** `src/features/calendar/components/CalendarView.tsx`
 - **Services:** —
 - **Hooks:** —
 - **Edge Functions:** —
@@ -401,7 +401,6 @@ Stellt Termine in Monats-, Wochen- und Tagesansicht dar, inklusive Quellen, Koll
 **Nachweise im Quellcode**
 
 - src/features/calendar/components/CalendarView.tsx
-- src/components/calendar/EnhancedCalendar.tsx
 - src/features/selftest/scenarios/appointment-lifecycle.ts
 
 **Bekannte Einschränkungen**
@@ -999,7 +998,7 @@ Füllt die Jour-fixe-Agende aus Vorgängen, Aufgaben, Geburtstagen und weiteren 
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`
 - **Routen:** —
-- **Frontend-Komponenten:** `src/components/meetings/PlatformAgendaSection.tsx`, `src/components/meetings/PendingJourFixeCaseItems.tsx`, `src/components/meetings/PendingJourFixeNotes.tsx`
+- **Frontend-Komponenten:** `src/components/meetings/PlatformAgendaSection.tsx`
 - **Services:** —
 - **Hooks:** `src/hooks/useMyWorkJourFixeMeetings.ts`, `src/hooks/useMyWorkJourFixeSystemData.ts`
 - **Edge Functions:** —

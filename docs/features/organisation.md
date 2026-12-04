@@ -7,7 +7,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 ## Kennzahlen
 
 - Funktionen: **19** in **5** Unterbereichen
-- implementiert: **18**, teilweise: **1**, deaktiviert: **0**, potenziell verwaist: **0**
+- implementiert: **18**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
 - ohne zugeordneten Test: **10**
 - ohne Dokumentationsverweis: **16**
 
@@ -22,7 +22,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `dossiers.search` Globale Dossier-Suche | Dossiers | fachlich | implementiert | UI | kein Test |
 | `dossiers.capture-radar` Schnellerfassung und Mein Radar | Dossiers | fachlich | implementiert | UI | kein Test |
 | `dossiers.talking-points` Talking Points und Positionsversionen | Dossiers | fachlich | implementiert | UI | kein Test |
-| `drucksachen.view` Drucksachen anzeigen | Drucksachen | fachlich | teilweise | UI | kein Test |
+| `drucksachen.view` Drucksachen anzeigen | Drucksachen | fachlich | entfernt | ohne Einbindung | kein Test |
 | `facts.manage` Fakten und Argumente pflegen | Fakten | fachlich | implementiert | UI | kein Test |
 | `meetings.agenda` Agenda führen | Jour fixe | fachlich | implementiert | UI | Selbsttest |
 | `meetings.jour-fixe` Jour-fixe-Sitzung planen und durchführen | Jour fixe | fachlich | implementiert | rollenabhängig | Selbsttest |
@@ -152,9 +152,9 @@ Legt Sitzungen mit Teilnehmenden, Agenda und Vorlagen an, lädt ein und führt d
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`
 - **Routen:** `/meetings`
-- **Frontend-Komponenten:** `src/features/meetings/components/MeetingsView.tsx`, `src/components/meetings/MeetingCreateDialog.tsx`, `src/components/meetings/MeetingParticipantsManager.tsx`
+- **Frontend-Komponenten:** `src/features/meetings/components/MeetingsView.tsx`, `src/components/meetings/MeetingCreateDialog.tsx`
 - **Services:** —
-- **Hooks:** `src/hooks/useMeetingParticipants.tsx`
+- **Hooks:** —
 - **Edge Functions:** `check-meeting-reminders`
 - **Datenbankfunktionen:** —
 - **Tabellen:** `meetings`, `meeting_participants`, `meeting_templates`
@@ -648,13 +648,13 @@ Durchsucht Dossier-Einträge und Dossiers zentral und öffnet Treffer im Kontext
 Listet parlamentarische Drucksachen mit Bezug zu Themen und Dokumenten.
 
 - **Kategorie:** fachlich
-- **Implementierung:** teilweise
-- **Einbindung:** UI
+- **Implementierung:** entfernt
+- **Einbindung:** ohne Einbindung
 - **Testabdeckung:** kein Test
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`
 - **Routen:** —
-- **Frontend-Komponenten:** `src/features/drucksachen/components/DrucksachenView.tsx`
+- **Frontend-Komponenten:** —
 - **Services:** —
 - **Hooks:** —
 - **Edge Functions:** —
@@ -669,12 +669,12 @@ Listet parlamentarische Drucksachen mit Bezug zu Themen und Dokumenten.
 
 **Nachweise im Quellcode**
 
-- src/features/drucksachen/components/DrucksachenView.tsx
-- src/components/drucksachen
+- src/utils/jsonProtocolParser.ts
 
 **Bekannte Einschränkungen**
 
 - Eine eigene Drucksachen-Tabelle existiert in den generierten Typen nicht; die Anzeige arbeitet auf Dokumenten.
+- Drucksachen-/Protokoll-UI am 2026-12-04 entfernt, weil nie eingebunden; Parser für Protokoll-JSON verbleibt für Import und Selbsttests.
 
 **Offene Prüfpunkte**
 

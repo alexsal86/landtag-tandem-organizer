@@ -7,7 +7,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 ## Kennzahlen
 
 - Funktionen: **23** in **4** Unterbereichen
-- implementiert: **23**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
+- implementiert: **22**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
 - ohne zugeordneten Test: **12**
 - ohne Dokumentationsverweis: **15**
 
@@ -24,7 +24,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `election.seat-distribution` Sitzverteilung und Hemizykel | Analyse | fachlich | implementiert | UI | kein Test |
 | `election.analysis` Wahlanalyse durchführen | Analyse | fachlich | implementiert | rollenabhängig | Selbsttest |
 | `election.turnout` Wahlbeteiligung | Analyse | fachlich | implementiert | UI | kein Test |
-| `election.history.audit` Wahlhistorien-Audit | Datenqualität | sicherheit | implementiert | rollenabhängig | kein Test |
+| `election.history.audit` Wahlhistorien-Audit | Datenqualität | sicherheit | entfernt | ohne Einbindung | kein Test |
 | `election.history.quality` Wahlhistorien-Datenqualität | Datenqualität | fachlich | implementiert | rollenabhängig | Selbsttest |
 | `election.history.portraits` Abgeordnetenporträts | Wahlhistorie | integration | implementiert | rollenabhängig | Selbsttest |
 | `election.history.assembly` Historien-Assemblierung | Wahlhistorie | automatisiert | implementiert | systemseitig | kein Test |
@@ -560,7 +560,7 @@ Pflegt Legislaturperioden mit Sitzzahlen, Parteien-Snapshots und Veröffentlichu
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `superadmin`, `abgeordneter`, `bueroleitung`
 - **Routen:** `/daten?tab=wahlhistorie`
-- **Frontend-Komponenten:** `src/features/election-history/ElectionHistoryAdmin.tsx`, `src/features/election-history/PeriodSeatSummary.tsx`, `src/features/election-history/ElectionPeriodPreview.tsx`
+- **Frontend-Komponenten:** `src/features/election-history/ElectionHistoryAdmin.tsx`, `src/features/election-history/PeriodSeatSummary.tsx`
 - **Services:** —
 - **Hooks:** `src/features/election-history/useElectionHistory.ts`
 - **Edge Functions:** —
@@ -806,13 +806,13 @@ Prüft Datenqualität und Quellenabgleich, zeigt Befunde paginiert und lädt nur
 Protokolliert Änderungen an historischen Daten und zeigt Audit-Einträge.
 
 - **Kategorie:** sicherheit
-- **Implementierung:** implementiert
-- **Einbindung:** rollenabhängig
+- **Implementierung:** entfernt
+- **Einbindung:** ohne Einbindung
 - **Testabdeckung:** kein Test
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `superadmin`
 - **Routen:** —
-- **Frontend-Komponenten:** `src/features/election-history/ElectionHistoryAudit.tsx`
+- **Frontend-Komponenten:** —
 - **Services:** —
 - **Hooks:** —
 - **Edge Functions:** —
@@ -827,11 +827,11 @@ Protokolliert Änderungen an historischen Daten und zeigt Audit-Einträge.
 
 **Nachweise im Quellcode**
 
-- src/features/election-history/ElectionHistoryAudit.tsx
+- supabase/legacy/migrations/20261114090000_central_election_history.sql
 
 **Bekannte Einschränkungen**
 
-- Keine.
+- UI (ElectionHistoryAudit) am 2026-12-04 entfernt, weil nie eingebunden; Tabelle election_history_audit und RPC audit_election_history bleiben bestehen.
 
 **Offene Prüfpunkte**
 
@@ -882,7 +882,7 @@ Ordnet historische Wahlkreise zu, zeigt Grenzverläufe und kennzeichnet Rekonstr
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `superadmin`, `abgeordneter`, `bueroleitung`
 - **Routen:** —
-- **Frontend-Komponenten:** `src/features/election-history/DistrictBoundaryMap.tsx`, `src/features/election-history/DistrictBoundarySection.tsx`, `src/features/election-history/HistoricalGeometryNotice.tsx`
+- **Frontend-Komponenten:** `src/features/election-history/DistrictBoundaryMap.tsx`, `src/features/election-history/HistoricalGeometryNotice.tsx`
 - **Services:** `src/features/election-history/historicalDistrictNames.ts`, `src/features/election-history/mapProjection.ts`
 - **Hooks:** —
 - **Edge Functions:** —

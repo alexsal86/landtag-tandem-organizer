@@ -5,7 +5,6 @@
   },
   "include": [
     "src/hooks/useNotifications.tsx",
-    "src/hooks/useMessagesRealtime.tsx",
     "src/hooks/useNavigationNotifications.tsx"
   ]
 }

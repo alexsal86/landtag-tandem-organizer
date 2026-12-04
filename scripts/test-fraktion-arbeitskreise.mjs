@@ -14,7 +14,7 @@ const migration = await readFile(
   'utf8',
 );
 const migrationLinks = await readFile(
-  new URL('../supabase/migrations/20261204007000_fraktion_arbeitskreis_verknuepfungen.sql', import.meta.url),
+  new URL('../supabase/migrations/20261204009100_fraktion_arbeitskreis_verknuepfungen.sql', import.meta.url),
   'utf8',
 );
 const q = async (text, values = []) => (await db.query(text, values)).rows;

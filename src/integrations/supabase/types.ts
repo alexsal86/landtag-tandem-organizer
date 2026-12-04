@@ -26857,6 +26857,7 @@ export type Database = {
           p_pinned?: boolean
           p_query?: string
           p_tenant: string
+          p_watched?: boolean
         }
         Returns: {
           items: Json

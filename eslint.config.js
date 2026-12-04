@@ -43,7 +43,6 @@ const cleanedExplicitAnyErrorScopes = {
 
 const hardenedExplicitAnyErrorFiles = [
   'src/services/headerRenderer.ts',
-  'src/utils/letterPDFGenerator.ts',
   'src/utils/geoJsonLoader.ts',
   'src/pages/Auth.tsx',
   'src/pages/DecisionResponse.tsx',
@@ -61,7 +60,6 @@ const hardenedExplicitAnyErrorFiles = [
   'src/features/cases/files/components/tabs/CaseFileAppointmentsTab.tsx',
   'src/features/cases/files/components/tabs/CaseFileTasksTab.tsx',
   'src/components/CalendarView.tsx',
-  'src/components/widgets/QuickNotesWidget.tsx',
   'src/components/letters/types.ts',
   'src/components/LettersView.tsx',
   'src/contexts/MatrixClientContext.tsx',
