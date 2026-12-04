@@ -38,7 +38,10 @@ Der Reiterzustand liegt in der URL:
 
 - Titel und amtliche Abkürzung stammen aus dem öffentlichen Rechtsakt.
 - Fassungsart, Fassungsbezeichnung, Gültigkeitszeitraum und Status werden
-  getrennt angezeigt. Die Standardfassung ist die heute geltende; fehlt eine
+  getrennt angezeigt. Die Normart erscheint auf Deutsch (Teil, Kapitel,
+  Abschnitt, Unterabschnitt, Titel, Artikel, Paragraph, Satz, Überschrift,
+  Anlage, Präambel, Sonstige Norm); die englischen Importschlüssel werden
+  nicht angezeigt. Die Standardfassung ist die heute geltende; fehlt eine
   solche, wird die jüngste veröffentlichte Fassung verwendet.
 - Amtliche Fundstelle und Verkündungsdatum stehen getrennt vom Quellenlink der
   digitalen Fassung.
@@ -48,8 +51,10 @@ Der Reiterzustand liegt in der URL:
 - Eine historische Fassung wird als solche gekennzeichnet. Eine fehlende
   historische Fassung wird nicht durch eine andere Fassung ersetzt, ohne dass
   der Unterschied sichtbar wird.
-- Ein prominenter Hinweis stellt klar: Die Anzeige ist eine digitale
-  Lesefassung; rechtsverbindlich ist die amtliche Verkündung.
+- Fassungsdaten und der Einstieg in den Fassungsvergleich liegen in einem
+  eingeklappten Bereich „Fassungsdetails“; der Normtext beginnt direkt unter den
+  Reitern. Die Anzeige bleibt eine digitale Lesefassung; rechtsverbindlich ist
+  die amtliche Verkündung.
 
 ## Historie, Stichtag und zukünftige Fassungen
 
@@ -157,6 +162,33 @@ Die Zähler im Inhaltsverzeichnis kommen aus einer einzigen gebündelten Abfrage
 nicht archivierte Wissenseinträge und davon die offenen Fragen je dauerhafter
 `provision_id`; es gibt keine Abfrage pro Norm. Die Zählung ist unabhängig von
 der ausgewählten Fassung und wird nach einer Zuordnung aktualisiert.
+
+## Markierungen im Normtext
+
+Wird Text mit der Maus oder per Tastatur im Normtext markiert, erscheint
+direkt neben der Maus ein schwebendes Aktionsmenü mit zwei Aktionen:
+
+- **Frage stellen** (nur mit `knowledge.write`) übernimmt den markierten Text,
+  Paragraph und Absatz sowie begrenzten Kontext vor und nach der Markierung in
+  den vorhandenen Fragedialog. Der markierte Text ist auf 4000 Zeichen, der
+  Kontext auf je 220 Zeichen begrenzt.
+- **Auftrag erteilen** (nur mit `tasks.create`) öffnet einen vorbereiteten
+  Aufgabendialog. Titel und Beschreibung enthalten den markierten Ausschnitt,
+  Gesetz und Norm sowie den direkt teilbaren Link; Zuständigkeit und Frist
+  sind optional und die Aufgabe wird im aktiven Mandanten angelegt. Eine
+  zugewiesene Person erhält danach dieselbe `task_shared`-Benachrichtigung wie
+  bei einer Aufgabe, die über die Seite `/create-task` angelegt wurde.
+
+Der Dialog bleibt eine eigene, auf die Markierung zugeschnittene Komponente.
+Der Standardweg zum Anlegen ist die Seite `/create-task` mit Rich-Text,
+Mehrfachzuweisung, Themen und Verantwortungsmatrix; einen wiederverwendbaren
+Aufgabendialog gibt es nicht. Reader und Standardweg teilen sich deshalb nur
+die Benachrichtigungsfunktion `notifyTaskShared` und die Aufgaben-RLS.
+
+Escape, ein Klick außerhalb des Menüs oder Scrollen blendet es aus. Es gibt
+keine zweite Aufgaben- oder Wissensdatenbank: Frage und Aufgabe landen in den
+bestehenden Bereichen. Ohne eine der beiden Berechtigungen bleibt die
+Markierung wirkungslos.
 
 ## Abgrenzung
 

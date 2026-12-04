@@ -15,6 +15,7 @@ import {
   lawTextVersionAtDate,
   legalCompletenessLabel,
   legalDateLabel,
+  legalProvisionTypeLabel,
   legalVersionKindLabel,
   legalVersionPeriodLabel,
   legalVersionStatusLabel,
@@ -278,6 +279,11 @@ describe("law text reader rules", () => {
       "Amtliche Verkündung",
     );
     expect(legalVersionStatusLabel("in_force")).toBe("In Kraft");
+    expect(legalProvisionTypeLabel("part")).toBe("Teil");
+    expect(legalProvisionTypeLabel("section")).toBe("Abschnitt");
+    expect(legalProvisionTypeLabel("subsection")).toBe("Unterabschnitt");
+    expect(legalProvisionTypeLabel("heading")).toBe("Überschrift");
+    expect(legalProvisionTypeLabel("unbekannt")).toBe("Norm");
     expect(legalCompletenessLabel("partial")).toBe("Unvollständig");
     expect(legalCompletenessLabel("partial", true)).toBe("Vollständig");
     expect(legalCompletenessLabel("complete", false)).toBe("Unvollständig");

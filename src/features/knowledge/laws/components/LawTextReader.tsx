@@ -1,19 +1,25 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+} from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowLeftRight,
   BookOpen,
-  Check,
   ChevronDown,
   ChevronRight,
-  Clipboard,
   ExternalLink,
   FileWarning,
   Link2,
+  ListTodo,
   Loader2,
   Plus,
   Search,
-  ShieldCheck,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -40,6 +46,7 @@ import {
   lawTextVersionAtDate,
   legalCompletenessLabel,
   legalDateLabel,
+  legalProvisionTypeLabel,
   legalVersionKindLabel,
   legalVersionOptionLabel,
   legalVersionPeriodLabel,
@@ -63,6 +70,7 @@ import {
 import { knowledgeQuestionPath } from "../../logic";
 import { AskQuestionDialog } from "../../components/AskQuestionDialog";
 import { LawFactionNote } from "./LawFactionNote";
+import { LawSelectionTaskDialog } from "./LawSelectionTaskDialog";
 import { LawProvisionKnowledge } from "./LawProvisionKnowledge";
 import { LawKnowledgeAssignDialog } from "./LawKnowledgeAssignDialog";
 import {
@@ -78,6 +86,7 @@ interface LawTextReaderProps {
   lawTitle: string;
   lawShortTitle?: string;
   canWrite?: boolean;
+  canCreateTask?: boolean;
   legalActId: string | null;
   legalAct: LegalActSummary | null;
   officialUrl: string | null;
@@ -333,6 +342,7 @@ export function LawTextReader({
   lawTitle,
   lawShortTitle = "",
   canWrite = false,
+  canCreateTask = false,
   legalActId,
   legalAct,
   officialUrl,
@@ -355,8 +365,9 @@ export function LawTextReader({
   const versionDoc = useLegalActVersion(activeVersionId);
   const [searchQuery, setSearchQuery] = useState("");
   const [tocOpen, setTocOpen] = useState(false);
-  const [copyNotice, setCopyNotice] = useState("");
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [comparisonOpen, setComparisonOpen] = useState(false);
+  const showVersionDetails = detailsOpen || comparisonOpen;
   const [compareLeftId, setCompareLeftId] = useState<string | null>(null);
   const [compareRightId, setCompareRightId] = useState<string | null>(null);
   const [selectedCompareProvisionId, setSelectedCompareProvisionId] =
@@ -368,7 +379,14 @@ export function LawTextReader({
     useState<LawTextSelectionExcerpt | null>(null);
   const [selectionQuestion, setSelectionQuestion] =
     useState<LawTextSelectionExcerpt | null>(null);
+  const [selectionMenu, setSelectionMenu] = useState<{
+    top: number;
+    left: number;
+  } | null>(null);
+  const [taskExcerpt, setTaskExcerpt] =
+    useState<LawTextSelectionExcerpt | null>(null);
   const normTextRef = useRef<HTMLDivElement>(null);
+  const selectionMenuRef = useRef<HTMLDivElement>(null);
   const askButton = useRef<HTMLButtonElement>(null);
   const assignButton = useRef<HTMLButtonElement>(null);
   const knowledgeCounts = useLawProvisionKnowledgeCounts(
@@ -424,8 +442,13 @@ export function LawTextReader({
     urlState.normKey && !requestedProvision,
   );
 
-  const captureTextSelection = () => {
-    if (!canWrite || !knowledgeEnabled || !selectedProvision) return;
+  const captureTextSelection = (
+    event:
+      | ReactMouseEvent<HTMLDivElement>
+      | ReactKeyboardEvent<HTMLDivElement>,
+  ) => {
+    if (!canCreateTask && (!canWrite || !knowledgeEnabled)) return;
+    if (!selectedProvision) return;
     const root = normTextRef.current;
     const browserSelection = window.getSelection();
     if (!root || !browserSelection || browserSelection.isCollapsed) return;
@@ -436,6 +459,7 @@ export function LawTextReader({
     const text = browserSelection.toString().replace(/\s+/g, " ").trim();
     if (!text) {
       setSelectionExcerpt(null);
+      setSelectionMenu(null);
       return;
     }
 
@@ -459,7 +483,30 @@ export function LawTextReader({
       provisionLabel: selectedProvision.label,
       paragraphLabel,
     });
+    if (!excerpt) {
+      setSelectionExcerpt(null);
+      setSelectionMenu(null);
+      return;
+    }
     setSelectionExcerpt(excerpt);
+    const rect =
+      typeof range.getBoundingClientRect === "function"
+        ? range.getBoundingClientRect()
+        : null;
+    const pointer =
+      "clientX" in event && (event.clientX || event.clientY)
+        ? { x: event.clientX, y: event.clientY }
+        : rect
+          ? { x: rect.left + rect.width / 2, y: rect.bottom }
+          : null;
+    if (!pointer) {
+      setSelectionMenu(null);
+      return;
+    }
+    setSelectionMenu({
+      top: Math.max(8, Math.min(pointer.y + 10, window.innerHeight - 48)),
+      left: Math.max(8, Math.min(pointer.x + 10, window.innerWidth - 220)),
+    });
   };
   const searchMatches = useMemo(
     () => searchLawTextProvisions(flat, searchQuery),
@@ -487,7 +534,32 @@ export function LawTextReader({
   useEffect(() => {
     setSelectionExcerpt(null);
     setSelectionQuestion(null);
+    setSelectionMenu(null);
+    setTaskExcerpt(null);
   }, [selectedProvision?.provision_id]);
+
+  useEffect(() => {
+    if (!selectionMenu) return;
+    const closeOnOutside = (event: MouseEvent) => {
+      if (selectionMenuRef.current?.contains(event.target as Node)) return;
+      setSelectionMenu(null);
+      setSelectionExcerpt(null);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setSelectionMenu(null);
+      setSelectionExcerpt(null);
+    };
+    const closeOnScroll = () => setSelectionMenu(null);
+    document.addEventListener("mousedown", closeOnOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    window.addEventListener("scroll", closeOnScroll, true);
+    return () => {
+      document.removeEventListener("mousedown", closeOnOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+      window.removeEventListener("scroll", closeOnScroll, true);
+    };
+  }, [selectionMenu]);
 
   useEffect(() => {
     if (!urlState.normKey) return;
@@ -533,15 +605,6 @@ export function LawTextReader({
     setCompareLeftId(null);
     setCompareRightId(null);
     setSelectedCompareProvisionId(null);
-  };
-
-  const copyShareLink = async () => {
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      setCopyNotice("Link kopiert.");
-    } catch {
-      setCopyNotice("Link konnte nicht kopiert werden.");
-    }
   };
 
   const openProvisionKnowledge = () => {
@@ -713,8 +776,6 @@ export function LawTextReader({
   const sourceUrl = version.source_url ?? act.source_url;
   const current = isLawTextVersionCurrent(version);
   const isHistorical = !current && version.status !== "future";
-  const isOfficialPromulgation =
-    version.version_kind === "official_promulgation";
   const versionOptions = [...(versions.data ?? [])];
   if (
     !versionOptions.some((option) => option.id === version.id)
@@ -752,156 +813,161 @@ export function LawTextReader({
         </div>
       )}
 
-      <div className={styles.legalNotice}>
-        <ShieldCheck aria-hidden="true" className="h-5 w-5" />
-        <div>
-          <strong>
-            {isOfficialPromulgation
-              ? "Digital gespeicherte amtliche Verkündung."
-              : "Digitale Lesefassung, keine amtliche Verkündung."}
-          </strong>{" "}
-          {isOfficialPromulgation
-            ? "Maßgeblich bleibt die Verkündung in der angegebenen amtlichen Fundstelle. Die digitale Speicherung ersetzt keine Rechtsprüfung."
-            : "Rechtsverbindlich ist ausschließlich die amtliche Verkündung in der angegebenen Fundstelle. Die hier gespeicherte Fassung dient der Orientierung und ersetzt keine Rechtsprüfung."}
-        </div>
-      </div>
-
-      <div className={styles.metaGrid} aria-label="Fassungsdaten">
-        <div className={styles.metaCard}>
-          <span className={styles.metaLabel}>Fassungsart</span>
-          <strong>{legalVersionKindLabel(version.version_kind)}</strong>
-          <span>{version.version_label}</span>
-        </div>
-        <div className={styles.metaCard}>
-          <span className={styles.metaLabel}>Gültigkeitszeitraum</span>
-          <strong>{legalVersionPeriodLabel(version)}</strong>
-          <span>{legalVersionStatusLabel(version.status)}</span>
-        </div>
-        <div className={styles.metaCard}>
-          <span className={styles.metaLabel}>Amtliche Fundstelle</span>
-          <strong>{officialReference || "nicht hinterlegt"}</strong>
-          <span>
-            Verkündet am {legalDateLabel(version.promulgated_on)}
-          </span>
-        </div>
-        <div className={styles.metaCard}>
-          <span className={styles.metaLabel}>Quelle</span>
-          {sourceUrl ? (
-            <a
-              className={styles.externalLink}
-              href={sourceUrl}
-              target="_blank"
-              rel="noreferrer noopener"
-            >
-              Quelle öffnen
-              <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
-            </a>
-          ) : (
-            <strong>Kein Quellenlink hinterlegt</strong>
-          )}
-          {version.source_document_id && (
-            <span>Dokument: {version.source_document_id}</span>
-          )}
-        </div>
-        <div className={styles.metaCard}>
-          <span className={styles.metaLabel}>Verifizierung</span>
-          <StatusBadge
-            tone={version.verification_status === "verified" ? "ok" : "warning"}
-          >
-            {legalVerificationLabel(version.verification_status)}
-          </StatusBadge>
-          <span>
-            {version.verified_at
-              ? `Geprüft am ${legalDateLabel(version.verified_at)}`
-              : "Noch keine Verifizierung hinterlegt"}
-          </span>
-        </div>
-        <div className={styles.metaCard}>
-          <span className={styles.metaLabel}>Vollständigkeit</span>
-          {doc.is_complete ? (
-            <strong>Vollständig ausgewiesen</strong>
-          ) : (
-            <StatusBadge tone="warning">
-              {legalCompletenessLabel(version.completeness, false)}
-            </StatusBadge>
-          )}
-          <span>
-            {doc.is_complete
-              ? "Alle verfügbaren Normen sind vorhanden."
-              : "Die Datenlage ist ausdrücklich unvollständig."}
-          </span>
-        </div>
-      </div>
-
-      <div className={styles.compareOpenBar}>
-        {!comparisonOpen ? (
-          <>
-            <p>
-              Zwei veröffentlichte Fassungen ausdrücklich auswählen und
-              Normänderungen mit hervorgehobenen Textstellen vergleichen.
-            </p>
-            <Button
-              className={workspaceStyles.button}
-              type="button"
-              variant="outline"
-              disabled={versionOptions.length < 2}
-              onClick={openComparison}
-            >
-              <ArrowLeftRight aria-hidden="true" className="h-4 w-4" />
-              Fassungen vergleichen
-            </Button>
-          </>
+      <button
+        type="button"
+        className={styles.detailsToggle}
+        aria-expanded={showVersionDetails}
+        aria-controls="law-text-details"
+        onClick={() => setDetailsOpen((open) => !open)}
+      >
+        {showVersionDetails ? (
+          <ChevronDown aria-hidden="true" className="h-4 w-4" />
         ) : (
-          <div className={styles.compareControls}>
-            <label className={styles.compareField} htmlFor="law-text-compare-left">
-              <span>Fassung A</span>
-              <select
-                id="law-text-compare-left"
-                className={workspaceStyles.select}
-                value={compareLeftId ?? ""}
-                onChange={(event) => {
-                  setCompareLeftId(event.target.value || null);
-                  setSelectedCompareProvisionId(null);
-                }}
+          <ChevronRight aria-hidden="true" className="h-4 w-4" />
+        )}
+        Fassungsdetails {showVersionDetails ? "ausblenden" : "anzeigen"}
+      </button>
+
+      {showVersionDetails && (
+        <div id="law-text-details" className={styles.detailsPanel}>
+          <div className={styles.metaGrid} aria-label="Fassungsdaten">
+            <div className={styles.metaCard}>
+              <span className={styles.metaLabel}>Fassungsart</span>
+              <strong>{legalVersionKindLabel(version.version_kind)}</strong>
+              <span>{version.version_label}</span>
+            </div>
+            <div className={styles.metaCard}>
+              <span className={styles.metaLabel}>Gültigkeitszeitraum</span>
+              <strong>{legalVersionPeriodLabel(version)}</strong>
+              <span>{legalVersionStatusLabel(version.status)}</span>
+            </div>
+            <div className={styles.metaCard}>
+              <span className={styles.metaLabel}>Amtliche Fundstelle</span>
+              <strong>{officialReference || "nicht hinterlegt"}</strong>
+              <span>
+                Verkündet am {legalDateLabel(version.promulgated_on)}
+              </span>
+            </div>
+            <div className={styles.metaCard}>
+              <span className={styles.metaLabel}>Quelle</span>
+              {sourceUrl ? (
+                <a
+                  className={styles.externalLink}
+                  href={sourceUrl}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                >
+                  Quelle öffnen
+                  <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
+                </a>
+              ) : (
+                <strong>Kein Quellenlink hinterlegt</strong>
+              )}
+              {version.source_document_id && (
+                <span>Dokument: {version.source_document_id}</span>
+              )}
+            </div>
+            <div className={styles.metaCard}>
+              <span className={styles.metaLabel}>Verifizierung</span>
+              <StatusBadge
+                tone={version.verification_status === "verified" ? "ok" : "warning"}
               >
-                {versionOptions.map((option) => (
-                  <option key={option.id} value={option.id}>
-                    {legalVersionOptionLabel(option)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className={styles.compareField} htmlFor="law-text-compare-right">
-              <span>Fassung B</span>
-              <select
-                id="law-text-compare-right"
-                className={workspaceStyles.select}
-                value={compareRightId ?? ""}
-                onChange={(event) => {
-                  setCompareRightId(event.target.value || null);
-                  setSelectedCompareProvisionId(null);
-                }}
-              >
-                {versionOptions.map((option) => (
-                  <option key={option.id} value={option.id}>
-                    {legalVersionOptionLabel(option)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className={styles.compareFieldActions}>
-              <Button
-                className={workspaceStyles.button}
-                type="button"
-                variant="outline"
-                onClick={closeComparison}
-              >
-                Vergleich schließen
-              </Button>
+                {legalVerificationLabel(version.verification_status)}
+              </StatusBadge>
+              <span>
+                {version.verified_at
+                  ? `Geprüft am ${legalDateLabel(version.verified_at)}`
+                  : "Noch keine Verifizierung hinterlegt"}
+              </span>
+            </div>
+            <div className={styles.metaCard}>
+              <span className={styles.metaLabel}>Vollständigkeit</span>
+              {doc.is_complete ? (
+                <strong>Vollständig ausgewiesen</strong>
+              ) : (
+                <StatusBadge tone="warning">
+                  {legalCompletenessLabel(version.completeness, false)}
+                </StatusBadge>
+              )}
+              <span>
+                {doc.is_complete
+                  ? "Alle verfügbaren Normen sind vorhanden."
+                  : "Die Datenlage ist ausdrücklich unvollständig."}
+              </span>
             </div>
           </div>
-        )}
-      </div>
+
+          <div className={styles.compareOpenBar}>
+            {!comparisonOpen ? (
+              <>
+                <p>
+                  Zwei veröffentlichte Fassungen ausdrücklich auswählen und
+                  Normänderungen mit hervorgehobenen Textstellen vergleichen.
+                </p>
+                <Button
+                  className={workspaceStyles.button}
+                  type="button"
+                  variant="outline"
+                  disabled={versionOptions.length < 2}
+                  onClick={openComparison}
+                >
+                  <ArrowLeftRight aria-hidden="true" className="h-4 w-4" />
+                  Fassungen vergleichen
+                </Button>
+              </>
+            ) : (
+              <div className={styles.compareControls}>
+                <label className={styles.compareField} htmlFor="law-text-compare-left">
+                  <span>Fassung A</span>
+                  <select
+                    id="law-text-compare-left"
+                    className={workspaceStyles.select}
+                    value={compareLeftId ?? ""}
+                    onChange={(event) => {
+                      setCompareLeftId(event.target.value || null);
+                      setSelectedCompareProvisionId(null);
+                    }}
+                  >
+                    {versionOptions.map((option) => (
+                      <option key={option.id} value={option.id}>
+                        {legalVersionOptionLabel(option)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className={styles.compareField} htmlFor="law-text-compare-right">
+                  <span>Fassung B</span>
+                  <select
+                    id="law-text-compare-right"
+                    className={workspaceStyles.select}
+                    value={compareRightId ?? ""}
+                    onChange={(event) => {
+                      setCompareRightId(event.target.value || null);
+                      setSelectedCompareProvisionId(null);
+                    }}
+                  >
+                    {versionOptions.map((option) => (
+                      <option key={option.id} value={option.id}>
+                        {legalVersionOptionLabel(option)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className={styles.compareFieldActions}>
+                  <Button
+                    className={workspaceStyles.button}
+                    type="button"
+                    variant="outline"
+                    onClick={closeComparison}
+                  >
+                    Vergleich schließen
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       <div className={styles.noticeStack}>
         {isHistorical && (
@@ -931,39 +997,6 @@ export function LawTextReader({
             angezeigt.
           </p>
         )}
-        {version.notes && (
-          <p className={styles.infoNotice}>{version.notes}</p>
-        )}
-        <div className={styles.shareRow}>
-          <label htmlFor="law-text-share-link">Direkt teilbarer Link</label>
-          <div className={styles.shareControls}>
-            <Input
-              id="law-text-share-link"
-              readOnly
-              value={shareUrl}
-              aria-label="Teilbarer Link zu Gesetz, Fassung und Norm"
-              onFocus={(event) => event.target.select()}
-            />
-            <Button
-              className={workspaceStyles.button}
-              variant="outline"
-              type="button"
-              onClick={() => void copyShareLink()}
-            >
-              {copyNotice === "Link kopiert." ? (
-                <Check aria-hidden="true" className="h-4 w-4" />
-              ) : (
-                <Clipboard aria-hidden="true" className="h-4 w-4" />
-              )}
-              Link kopieren
-            </Button>
-          </div>
-          {copyNotice && (
-            <span className={styles.copyNotice} role="status">
-              {copyNotice}
-            </span>
-          )}
-        </div>
       </div>
 
       {comparisonOpen ? (
@@ -1127,7 +1160,7 @@ export function LawTextReader({
               <header className={styles.normHeader}>
                 <div>
                   <p className={styles.normType}>
-                    {selectedProvision.provision_type}
+                    {legalProvisionTypeLabel(selectedProvision.provision_type)}
                   </p>
                   <h3 id="law-text-selected-norm">
                     {lawTextProvisionTitle(selectedProvision)}
@@ -1239,28 +1272,6 @@ export function LawTextReader({
                 />
               )}
 
-              {selectionExcerpt && (
-                <div className={styles.selectionAction} role="status">
-                  <div className={styles.selectionActionBody}>
-                    <strong>
-                      Markierter Text · {selectionExcerpt.provisionReference}
-                    </strong>
-                    <p>{selectionExcerpt.text}</p>
-                  </div>
-                  <Button
-                    className={workspaceStyles.button}
-                    type="button"
-                    onClick={() => {
-                      setSelectionQuestion(selectionExcerpt);
-                      setAsking(true);
-                    }}
-                  >
-                    <Plus aria-hidden="true" className="h-4 w-4" />
-                    Wissensfrage stellen
-                  </Button>
-                </div>
-              )}
-
               {!hasNormText && (
                 <div className={styles.textEmpty}>
                   <BookOpen aria-hidden="true" className="h-5 w-5" />
@@ -1284,6 +1295,58 @@ export function LawTextReader({
         </article>
       </div>
         </>
+      )}
+
+      {selectionExcerpt && selectionMenu && (
+        <div
+          ref={selectionMenuRef}
+          className={styles.selectionMenu}
+          style={{ top: selectionMenu.top, left: selectionMenu.left }}
+          role="toolbar"
+          aria-label="Aktionen für den markierten Text"
+        >
+          {canWrite && knowledgeEnabled && (
+            <button
+              type="button"
+              className={styles.selectionMenuButton}
+              onClick={() => {
+                setSelectionQuestion(selectionExcerpt);
+                setSelectionMenu(null);
+                setAsking(true);
+              }}
+            >
+              <Plus aria-hidden="true" className="h-4 w-4" />
+              Frage stellen
+            </button>
+          )}
+          {canCreateTask && (
+            <button
+              type="button"
+              className={styles.selectionMenuButton}
+              onClick={() => {
+                setTaskExcerpt(selectionExcerpt);
+                setSelectionMenu(null);
+              }}
+            >
+              <ListTodo aria-hidden="true" className="h-4 w-4" />
+              Auftrag erteilen
+            </button>
+          )}
+        </div>
+      )}
+
+      {taskExcerpt && actionContext && (
+        <LawSelectionTaskDialog
+          text={taskExcerpt.text}
+          provisionReference={taskExcerpt.provisionReference}
+          lawTitle={lawTitle || act.title}
+          lawShortTitle={lawShortTitle || legalAct?.short_title || ""}
+          lawUrl={shareUrl}
+          onClose={() => setTaskExcerpt(null)}
+          onCreated={() =>
+            setActionNotice("Aufgabe aus der Markierung erstellt.")
+          }
+        />
       )}
 
       {asking && actionContext && (

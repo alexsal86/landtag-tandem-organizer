@@ -147,12 +147,40 @@ try {
   assert.deepEqual(events.map(row => row.event_type), ['created', 'updated']);
 
   // 5. Chronik verbindet Wissen und Vorgänge.
-  await read(
+  const question = (await read(
     'SELECT * FROM public.knowledge_qa_create_question_with_law($1,$2,$3,$4,$5,$6,$7)',
     [officeA, 'Chronikfrage', '', null, act.id, 'Art. 1', '2026-01-15'],
+  ))[0];
+  const questionLink = (await read(
+    'SELECT id FROM public.knowledge_law_links WHERE question_id=$1 AND legal_act_id=$2 AND superseded_at IS NULL',
+    [question.id, act.id],
+  ))[0];
+  const questionRevision = (await read(
+    'SELECT revision FROM public.knowledge_questions WHERE id=$1',
+    [question.id],
+  ))[0].revision;
+  await read(
+    'SELECT public.knowledge_law_link_update($1,$2,$3,$4,$5)',
+    [questionLink.id, questionRevision, act.id, 'Art. 1', '2026-02-01'],
   );
   let chronik = await chronology(officeA, act);
-  assert.ok(Number(chronik.total_count) >= 3);
+  assert.equal(
+    Number(chronik.total_count),
+    4,
+    'Zwei Vorgänge, ein Wissenseintrag und die Änderung des Gesetzesbezugs',
+  );
+  assert.ok(
+    chronik.items.every(item => item.event_type !== 'law_link_created'),
+    'Die Chronik zeigt keinen Eintrag zum Anlegen des Gesetzesbezugs',
+  );
+  const linkUpdates = chronik.items.filter(
+    item => item.event_type === 'law_link_updated',
+  );
+  assert.equal(linkUpdates.length, 1, 'Die Chronik zeigt die Änderung des Gesetzesbezugs');
+  assert.equal(linkUpdates[0].kind, 'event');
+  const eventsOnly = await chronology(officeA, act, 'event');
+  assert.equal(Number(eventsOnly.total_count), 1);
+  assert.ok(eventsOnly.items.every(item => item.kind === 'event'));
   assert.ok(chronik.items.some(item => item.kind === 'knowledge'));
   assert.ok(chronik.items.some(item => item.kind === 'proceeding'));
   assert.ok(chronik.items.every(item =>
@@ -161,7 +189,7 @@ try {
   assert.ok(proceedingsOnly.items.every(item => item.kind === 'proceeding'));
   const knowledgeOnly = await chronology(officeA, act, 'knowledge');
   assert.equal(Number(knowledgeOnly.total_count), 1);
-  assert.equal(knowledgeOnly.items[0].legal_as_of, '2026-01-15');
+  assert.equal(knowledgeOnly.items[0].legal_as_of, '2026-02-01');
   const byProvision = await chronology(officeA, act, 'all', null, null, 'Art. 1');
   assert.ok(Number(byProvision.total_count) >= 1);
   assert.ok(byProvision.items.every(item =>

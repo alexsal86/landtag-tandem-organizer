@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Loader2, Pin, Search } from "lucide-react";
+import { ChevronDown, Loader2, Pin, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLawPin, useLaws } from "../hooks";
 import { lawDetailPath, lawJurisdictionLabel } from "../logic";
+import { LawCatalogKnowledge } from "./LawCatalogKnowledge";
 import workspaceStyles from "../../components/KnowledgeWorkspace.module.css";
 import styles from "./LawCatalog.module.css";
 
@@ -26,6 +27,14 @@ function openLabel(count: number) {
 export function LawCatalog() {
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState("");
+  const [expanded, setExpanded] = useState<string[]>([]);
+  const toggleExpanded = (lawId: string) => {
+    setExpanded((previous) =>
+      previous.includes(lawId)
+        ? previous.filter((id) => id !== lawId)
+        : [...previous, lawId],
+    );
+  };
   const pinnedOnly = params.get(PINNED_PARAM) === "pinned";
   const list = useLaws({ search, pinned: pinnedOnly, pageSize: 20 });
   const pin = useLawPin();
@@ -119,86 +128,116 @@ export function LawCatalog() {
         </p>
       ) : list.items.length > 0 ? (
         <ul className={styles.list} aria-label="Gesetze">
-          {list.items.map((law) => (
-            <li key={law.id} id={`law-${law.id}`} className={styles.item}>
-              <Link
-                className={styles.main}
-                to={lawDetailPath(law.id)}
-                aria-label={`${law.title} öffnen`}
-              >
-                <div className={styles.titleLine}>
-                  <h3 className={styles.title}>{law.title}</h3>
-                  <span
-                    className={`${workspaceStyles.badge} ${styles.shortTitle}`}
+          {list.items.map((law) => {
+            const isOpen = expanded.includes(law.id);
+            return (
+              <li key={law.id} id={`law-${law.id}`} className={styles.entry}>
+                <div className={styles.item}>
+                  <Link
+                    className={styles.main}
+                    to={lawDetailPath(law.id)}
+                    aria-label={`${law.title} öffnen`}
                   >
-                    {law.short_title}
-                  </span>
-                  <span
-                    className={`${workspaceStyles.badge} ${styles.centralBadge}`}
-                    title="Aus dem zentralen Rechtsbestand; hier schreibgeschützt"
+                    <div className={styles.titleLine}>
+                      <h3 className={styles.title}>{law.title}</h3>
+                      <span
+                        className={`${workspaceStyles.badge} ${styles.shortTitle}`}
+                      >
+                        {law.short_title}
+                      </span>
+                      <span
+                        className={`${workspaceStyles.badge} ${styles.centralBadge}`}
+                        title="Aus dem zentralen Rechtsbestand; hier schreibgeschützt"
+                      >
+                        Zentral
+                      </span>
+                      {law.pinned && (
+                        <span
+                          className={`${workspaceStyles.badge} ${styles.pinnedBadge}`}
+                        >
+                          Angepinnt
+                        </span>
+                      )}
+                    </div>
+                    <p className={styles.meta}>
+                      Geltungsbereich: {lawJurisdictionLabel(law.jurisdiction)}
+                      {law.official_abbreviation
+                        ? ` · ${law.official_abbreviation}`
+                        : ""}
+                    </p>
+                  </Link>
+                  <div
+                    className={styles.counts}
+                    role="group"
+                    aria-label={`Sichtbarer Wissensstand zu ${law.title}`}
                   >
-                    Zentral
-                  </span>
-                  {law.pinned && (
-                    <span
-                      className={`${workspaceStyles.badge} ${styles.pinnedBadge}`}
-                    >
-                      Angepinnt
+                    <span>
+                      <strong>{law.knowledge_count}</strong>{" "}
+                      {entryLabel(law.knowledge_count)}
                     </span>
-                  )}
+                    <span
+                      className={
+                        law.open_count > 0 ? styles.openCount : undefined
+                      }
+                    >
+                      <strong>{law.open_count}</strong> {openLabel(law.open_count)}
+                    </span>
+                  </div>
+                  <div
+                    className={styles.rowActions}
+                    role="group"
+                    aria-label={`Aktionen für ${law.title}`}
+                  >
+                    <Button
+                      className={`${workspaceStyles.button} ${styles.actionButton}`}
+                      variant="ghost"
+                      aria-label={
+                        isOpen
+                          ? `Fragen und Antworten zu ${law.title} ausblenden`
+                          : `Fragen und Antworten zu ${law.title} anzeigen`
+                      }
+                      aria-expanded={isOpen}
+                      aria-controls={`law-knowledge-${law.id}`}
+                      title={
+                        isOpen
+                          ? "Fragen und Antworten ausblenden"
+                          : "Fragen und Antworten anzeigen"
+                      }
+                      onClick={() => toggleExpanded(law.id)}
+                    >
+                      <ChevronDown
+                        aria-hidden="true"
+                        className={`h-4 w-4 ${isOpen ? styles.chevronOpen : ""}`}
+                      />
+                    </Button>
+                    <Button
+                      className={`${workspaceStyles.button} ${styles.actionButton}`}
+                      variant="ghost"
+                      aria-label={`${law.title} ${law.pinned ? "nicht mehr anpinnen" : "anpinnen"}`}
+                      aria-pressed={law.pinned}
+                      title={law.pinned ? "Anpinnen aufheben" : "Anpinnen"}
+                      disabled={pin.isPending}
+                      onClick={() =>
+                        pin.mutate({
+                          legalActId: law.id,
+                          pinned: !law.pinned,
+                        })
+                      }
+                    >
+                      <Pin
+                        aria-hidden="true"
+                        className={`h-4 w-4 ${law.pinned ? styles.pinnedIcon : ""}`}
+                        fill={law.pinned ? "currentColor" : "none"}
+                      />
+                    </Button>
+                  </div>
                 </div>
-                <p className={styles.meta}>
-                  Geltungsbereich: {lawJurisdictionLabel(law.jurisdiction)}
-                  {law.official_abbreviation
-                    ? ` · ${law.official_abbreviation}`
-                    : ""}
-                </p>
-              </Link>
-              <div
-                className={styles.counts}
-                role="group"
-                aria-label={`Sichtbarer Wissensstand zu ${law.title}`}
-              >
-                <span>
-                  <strong>{law.knowledge_count}</strong>{" "}
-                  {entryLabel(law.knowledge_count)}
-                </span>
-                <span
-                  className={
-                    law.open_count > 0 ? styles.openCount : undefined
-                  }
-                >
-                  <strong>{law.open_count}</strong> {openLabel(law.open_count)}
-                </span>
-              </div>
-              <div
-                className={styles.rowActions}
-                role="group"
-                aria-label={`Aktionen für ${law.title}`}
-              >
-                <Button
-                  className={`${workspaceStyles.button} ${styles.actionButton}`}
-                  variant="ghost"
-                  aria-label={`${law.title} ${law.pinned ? "nicht mehr anpinnen" : "anpinnen"}`}
-                  aria-pressed={law.pinned}
-                  title={law.pinned ? "Anpinnen aufheben" : "Anpinnen"}
-                  disabled={pin.isPending}
-                  onClick={() =>
-                    pin.mutate({
-                      legalActId: law.id,
-                      pinned: !law.pinned,
-                    })
-                  }
-                >
-                  <Pin
-                    aria-hidden="true"
-                    className={`h-4 w-4 ${law.pinned ? styles.pinnedIcon : ""}`}
-                    fill={law.pinned ? "currentColor" : "none"}
-                  />
-                </Button>
-              </div>
-            </li>
-          ))}
+                {isOpen && (
+                  <LawCatalogKnowledge lawId={law.id} title={law.title} />
+                )}
+              </li>
+            );
+          })}
         </ul>
       ) : (
         <div className={workspaceStyles.emptyState}>

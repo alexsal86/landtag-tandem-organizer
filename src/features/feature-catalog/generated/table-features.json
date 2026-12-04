@@ -5124,6 +5124,11 @@
       "area": "schnittstellen"
     },
     {
+      "id": "knowledge.law-text-reader",
+      "name": "Digitaler Gesetzestext und Gesetzesreader",
+      "area": "wissen"
+    },
+    {
       "id": "knowledge.review",
       "name": "Wissensantwort prüfen und freigeben",
       "area": "wissen"

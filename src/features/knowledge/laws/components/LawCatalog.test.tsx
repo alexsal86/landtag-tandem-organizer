@@ -5,12 +5,14 @@ import type { LawListItem } from "../types";
 
 const state = vi.hoisted(() => ({
   laws: [] as LawListItem[],
+  knowledge: [] as Array<{ id: string; title: string }>,
   setParams: vi.fn(),
   pin: vi.fn(),
 }));
 
 vi.mock("react-router-dom", () => ({
   useSearchParams: () => [new URLSearchParams(""), state.setParams],
+  useNavigate: () => vi.fn(),
   Link: ({
     to,
     children,
@@ -39,6 +41,22 @@ vi.mock("../hooks", () => ({
     isPending: false,
     isError: false,
   }),
+  useLawKnowledge: () => ({
+    items: state.knowledge,
+    totalCount: state.knowledge.length,
+    isPending: false,
+    isError: false,
+    isFetching: false,
+    hasNextPage: false,
+    refetch: vi.fn(),
+    fetchNextPage: vi.fn(),
+  }),
+}));
+
+vi.mock("../../components/KnowledgeQuestionRow", () => ({
+  KnowledgeQuestionRow: ({ question }: { question: { title: string } }) => (
+    <div>{question.title}</div>
+  ),
 }));
 
 vi.mock("@/hooks/useActionPermission", () => ({
@@ -70,6 +88,7 @@ function makeLaw(overrides: Partial<LawListItem> = {}): LawListItem {
 
 beforeEach(() => {
   state.laws = [makeLaw()];
+  state.knowledge = [];
   state.setParams.mockReset();
   state.pin.mockReset();
   HTMLElement.prototype.scrollIntoView = vi.fn();
@@ -130,4 +149,38 @@ it("kennzeichnet angepinnte Gesetze in der Zeile", () => {
   expect(
     screen.getByRole("button", { name: "Bauordnung nicht mehr anpinnen" }),
   ).toHaveAttribute("aria-pressed", "true");
+});
+
+it("klappt die Fragen und Antworten über den Pfeil auf und wieder ein", () => {
+  state.knowledge = [
+    { id: "q-1", title: "Neueste Frage" },
+    { id: "q-2", title: "Ältere Frage" },
+  ];
+  render(<LawCatalog />);
+
+  expect(screen.queryByText("Neueste Frage")).not.toBeInTheDocument();
+  const show = screen.getByRole("button", {
+    name: "Fragen und Antworten zu Bauordnung anzeigen",
+  });
+  expect(show).toHaveAttribute("aria-expanded", "false");
+
+  fireEvent.click(show);
+
+  const rows = screen.getAllByText(/^(Neueste|Ältere) Frage$/);
+  expect(rows.map((row) => row.textContent)).toEqual([
+    "Neueste Frage",
+    "Ältere Frage",
+  ]);
+  expect(
+    screen.getByRole("button", {
+      name: "Fragen und Antworten zu Bauordnung ausblenden",
+    }),
+  ).toHaveAttribute("aria-expanded", "true");
+
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "Fragen und Antworten zu Bauordnung ausblenden",
+    }),
+  );
+  expect(screen.queryByText("Neueste Frage")).not.toBeInTheDocument();
 });

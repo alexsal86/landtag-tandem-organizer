@@ -995,7 +995,7 @@
       "id": "knowledge.law-text-reader",
       "subarea": "Gesetzeskatalog",
       "name": "Digitaler Gesetzestext und Gesetzesreader",
-      "description": "Reiter „Gesetzestext“ in der Gesetzesakte mit einem digitalen Reader für veröffentlichte Fassungen aus dem zentralen Rechtsbestand. Der Reader zeigt Gesetzestitel, Abkürzung, ausgewählte Fassung, Gültigkeitszeitraum, amtliche Fundstelle, Quellenlink, Verifizierungs- und Vollständigkeitsstatus. Ein hierarchisches Inhaltsverzeichnis mit Paragraphen und Artikeln steht links, der vollständige verfügbare Wortlaut der ausgewählten Norm im Hauptbereich; auf mobilen Breiten ist das Inhaltsverzeichnis einklappbar. Die Suche durchsucht Bezeichnung, Überschrift, Wortlaut und Absätze der geladenen Fassung. Links auf Gesetz, Fassung und Norm werden über URL-Parameter direkt teilbar. Die Ansicht trennt die digital gespeicherte Lesefassung ausdrücklich von der rechtsverbindlichen amtlichen Verkündung. Unter dem Normtext erscheint das für die Person sichtbare Fachwissen zur ausgewählten Norm, serverseitig gruppiert nach Beiträgen zur ausgewählten Fassung, zu anderen Fassungen derselben dauerhaften Norm und ohne eindeutigen Fassungsbezug; die Gruppen zeigen nur vorhandene Beiträge und verlinken in die bestehende Wissensansicht. Je Norm zeigen gebündelte Zähler die sichtbaren Wissenseinträge und offenen Fragen im Inhaltsverzeichnis, ohne eine Abfrage pro Eintrag. An der ausgewählten Norm stehen für knowledge.write „Wissensfrage stellen“ und „Bestehendes Wissen zuordnen“ bereit; beide Dialoge übernehmen Gesetzesakte, dauerhafte Normidentität und konkrete Fassung. Bei einer abgeschlossenen historischen Fassung wird zusätzlich deren Gültigkeitsbeginn als Rechtsstand vorausgefüllt, bei laufenden oder zukünftigen Fassungen bleibt das Feld offen. Die Frage wird zusammen mit ihrer Normverknüpfung atomar angelegt, sodass ein ungültiger Norm- oder Fassungsbezug auch die Frage zurückrollt. „Zugeordnetes Wissen öffnen“ springt zum vorhandenen Wissensbereich unter dem Normtext; eine zweite Notiz- oder Kommentardatenbank entsteht nicht. Fehlt eine veröffentlichte oder im Link referenzierte historische Fassung, wird dies mit einem eigenen Empty State und dem weiterhin vorhandenen amtlichen Link der Akte angezeigt; unvollständige Daten werden nicht als vollständig dargestellt. Über einen Stichtag lässt sich die an diesem Tag gültige veröffentlichte Fassung wählen; bereits verkündete zukünftige Fassungen werden mit Verkündungs- und Geltungsdatum angezeigt. Zwei explizit gewählte Fassungen lassen sich mit einer Übersicht aller geänderten Normen und einer spaltengenauen Gegenüberstellung vergleichen. Der Vergleich ordnet Normen ausschließlich über die bestätigte provision_id zu, weist inhaltliche Änderungen, Einfügungen, Aufhebungen, Umnummerierungen, reine Formatänderungen und unklare Datenlagen getrennt aus und hebt hinzugefügte, entfernte und geänderte Textstellen wortgenau hervor. Bei unvollständigen Fassungen wird das Fehlen einer Norm nicht als Einfügung oder Aufhebung ausgegeben; gespeicherte Originaltexte werden nie verändert. Bei zentralen veröffentlichten Rechtsakten stehen dieselben Wissensaktionen und dieselbe Inline-Markierungsaktion zur Verfügung. Nach einer Textmarkierung im Normtext erscheint unter dem Normtext eine kleine Inline-Karte mit „Wissensfrage stellen“, nicht ein schwebendes Popup. Die Aktion übernimmt den markierten Text, Paragraph und Absatz sowie begrenzten Kontext vor und nach der Markierung in den vorhandenen Fragedialog; der markierte Text wird auf 4000 Zeichen, der Kontext auf je 220 Zeichen begrenzt.",
+      "description": "Reiter „Gesetzestext“ in der Gesetzesakte mit einem digitalen Reader für veröffentlichte Fassungen aus dem zentralen Rechtsbestand. Der Reader zeigt Gesetzestitel, Abkürzung, ausgewählte Fassung, Gültigkeitszeitraum, amtliche Fundstelle, Quellenlink, Verifizierungs- und Vollständigkeitsstatus. Ein hierarchisches Inhaltsverzeichnis mit Paragraphen und Artikeln steht links, der vollständige verfügbare Wortlaut der ausgewählten Norm im Hauptbereich; auf mobilen Breiten ist das Inhaltsverzeichnis einklappbar. Die Suche durchsucht Bezeichnung, Überschrift, Wortlaut und Absätze der geladenen Fassung. Links auf Gesetz, Fassung und Norm werden über URL-Parameter direkt teilbar. Die Ansicht trennt die digital gespeicherte Lesefassung ausdrücklich von der rechtsverbindlichen amtlichen Verkündung. Unter dem Normtext erscheint das für die Person sichtbare Fachwissen zur ausgewählten Norm, serverseitig gruppiert nach Beiträgen zur ausgewählten Fassung, zu anderen Fassungen derselben dauerhaften Norm und ohne eindeutigen Fassungsbezug; die Gruppen zeigen nur vorhandene Beiträge und verlinken in die bestehende Wissensansicht. Je Norm zeigen gebündelte Zähler die sichtbaren Wissenseinträge und offenen Fragen im Inhaltsverzeichnis, ohne eine Abfrage pro Eintrag. An der ausgewählten Norm stehen für knowledge.write „Wissensfrage stellen“ und „Bestehendes Wissen zuordnen“ bereit; beide Dialoge übernehmen Gesetzesakte, dauerhafte Normidentität und konkrete Fassung. Bei einer abgeschlossenen historischen Fassung wird zusätzlich deren Gültigkeitsbeginn als Rechtsstand vorausgefüllt, bei laufenden oder zukünftigen Fassungen bleibt das Feld offen. Die Frage wird zusammen mit ihrer Normverknüpfung atomar angelegt, sodass ein ungültiger Norm- oder Fassungsbezug auch die Frage zurückrollt. „Zugeordnetes Wissen öffnen“ springt zum vorhandenen Wissensbereich unter dem Normtext; eine zweite Notiz- oder Kommentardatenbank entsteht nicht. Fehlt eine veröffentlichte oder im Link referenzierte historische Fassung, wird dies mit einem eigenen Empty State und dem weiterhin vorhandenen amtlichen Link der Akte angezeigt; unvollständige Daten werden nicht als vollständig dargestellt. Über einen Stichtag lässt sich die an diesem Tag gültige veröffentlichte Fassung wählen; bereits verkündete zukünftige Fassungen werden mit Verkündungs- und Geltungsdatum angezeigt. Zwei explizit gewählte Fassungen lassen sich mit einer Übersicht aller geänderten Normen und einer spaltengenauen Gegenüberstellung vergleichen. Der Vergleich ordnet Normen ausschließlich über die bestätigte provision_id zu, weist inhaltliche Änderungen, Einfügungen, Aufhebungen, Umnummerierungen, reine Formatänderungen und unklare Datenlagen getrennt aus und hebt hinzugefügte, entfernte und geänderte Textstellen wortgenau hervor. Bei unvollständigen Fassungen wird das Fehlen einer Norm nicht als Einfügung oder Aufhebung ausgegeben; gespeicherte Originaltexte werden nie verändert. Bei zentralen veröffentlichten Rechtsakten stehen dieselben Wissensaktionen und dieselbe Markierungsaktion zur Verfügung. Nach einer Textmarkierung im Normtext erscheint direkt neben der Maus ein schwebendes Aktionsmenü mit „Frage stellen“ (knowledge.write) und, bei tasks.create, „Auftrag erteilen“; Escape, ein Klick außerhalb oder Scrollen blendet es aus. „Frage stellen“ übernimmt markierten Text, Paragraph und Absatz sowie begrenzten Kontext vor und nach der Markierung in den vorhandenen Fragedialog; der markierte Text wird auf 4000 Zeichen, der Kontext auf je 220 Zeichen begrenzt. „Auftrag erteilen“ öffnet einen vorbereiteten Aufgabendialog mit Titel, Zitat, Quelle aus Gesetz und Norm, direktem Link, optionaler Zuständigkeit und Frist und legt die Aufgabe im aktiven Mandanten an. Eine zugewiesene Person erhält dieselbe task_shared-Benachrichtigung wie bei einer über /create-task angelegten Aufgabe. Die Normart wird in der Oberfläche deutsch angezeigt (Teil, Kapitel, Abschnitt, Unterabschnitt, Titel, Artikel, Paragraph, Satz, Überschrift, Anlage, Präambel, Sonstige Norm); die englischen Importschlüssel erscheinen nicht im Reader.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -1037,7 +1037,9 @@
         "docs/law-text-reader.md",
         "supabase/migrations/20261203910000_central_law_knowledge.sql",
         "src/features/knowledge/laws/selection.ts",
-        "src/features/knowledge/laws/selection.test.ts"
+        "src/features/knowledge/laws/selection.test.ts",
+        "src/features/knowledge/laws/components/LawSelectionTaskDialog.tsx",
+        "src/features/knowledge/laws/components/LawSelectionTaskDialog.test.tsx"
       ],
       "rpcs": [
         "legal_act_version_read",
@@ -1051,13 +1053,15 @@
         "legal_act_versions",
         "legal_provisions",
         "legal_provision_versions",
-        "knowledge_law_links"
+        "knowledge_law_links",
+        "tasks"
       ],
       "components": [
         "src/features/knowledge/laws/components/LawTextReader.tsx",
         "src/features/knowledge/laws/components/LawTextComparison.tsx",
         "src/features/knowledge/laws/components/LawProvisionKnowledge.tsx",
-        "src/features/knowledge/laws/components/LawDetail.tsx"
+        "src/features/knowledge/laws/components/LawDetail.tsx",
+        "src/features/knowledge/laws/components/LawSelectionTaskDialog.tsx"
       ],
       "hooks": [
         "src/features/knowledge/laws/hooks.ts"
@@ -1073,7 +1077,8 @@
         "src/features/knowledge/legal-import/schgPilot.test.ts",
         "src/features/knowledge/laws/components/LawDetail.test.tsx",
         "src/features/knowledge/laws/hooks.test.tsx",
-        "src/features/knowledge/laws/selection.test.ts"
+        "src/features/knowledge/laws/selection.test.ts",
+        "src/features/knowledge/laws/components/LawSelectionTaskDialog.test.tsx"
       ],
       "roles": [
         "abgeordneter",
@@ -1089,23 +1094,25 @@
       ],
       "dependsOn": [
         "knowledge.legal-corpus",
-        "knowledge.laws-catalog"
+        "knowledge.laws-catalog",
+        "tasks.create"
       ],
       "limitations": [
         "Der Reader zeigt ausschließlich veröffentlichte Fassungen. Unveröffentlichte Entwürfe und historische Stände ohne veröffentlichte Fassung werden nicht als geltender Text dargestellt.",
         "Die Suche läuft im Browser über die bereits geladene Fassung; sie ist keine Volltextsuche über alle Fassungen oder den gesamten Bestand.",
         "Die Darstellung ist eine digitale Lesefassung. Rechtsverbindlich bleibt ausschließlich die amtliche Verkündung; die Ansicht ersetzt keine Rechtsprüfung.",
         "Ein echter Browser-Klicktest und die Clipboard-API wurden nicht ausgeführt; URL-, Auswahl-, Vergleichs- und Darstellungsregeln sind über Komponenten- und Logiktests abgedeckt.",
-        "Am 3. Dezember 2026 bestanden 18 Reader-, 9 Vergleichs- und 4 Vergleichskomponenten-Tests sowie der synthetische SchG-Pilot. Ein angemeldeter Browser- und ein Live-Selbsttest-Lauf wurden nicht ausgeführt.",
+        "Am 3. Dezember 2026 bestanden 19 Reader-, 4 Aufgabendialog-, 9 Vergleichs- und 4 Vergleichskomponenten-Tests sowie der synthetische SchG-Pilot. Ein angemeldeter Browser- und ein Live-Selbsttest-Lauf wurden nicht ausgeführt.",
         "Der Vergleich ist ein Text- und Strukturvergleich der veröffentlichten Fassungen. Er ersetzt keine juristische Bewertung und leitet keine Normidentität aus gleichen Nummern oder Überschriften ab.",
-        "Bei unvollständigen Fassungen bleiben fehlende Normen ausdrücklich unklar; der Vergleich konstruiert keine vollständige historische Fassung aus anderen Ständen."
+        "Bei unvollständigen Fassungen bleiben fehlende Normen ausdrücklich unklar; der Vergleich konstruiert keine vollständige historische Fassung aus anderen Ständen.",
+        "Der Standardweg zum Anlegen ist die Seite /create-task mit Rich-Text, Mehrfachzuweisung, Themen und Verantwortungsmatrix; einen wiederverwendbaren Aufgabendialog gibt es nicht. Der Markierungsdialog bleibt deshalb eine eigene Komponente und teilt sich mit dem Standardweg nur die Benachrichtigungsfunktion und die Aufgaben-RLS."
       ]
     },
     {
       "id": "knowledge.laws-catalog",
       "subarea": "Gesetzeskatalog",
       "name": "Zentraler Gesetzeskatalog und Rechtsgrundlagen",
-      "description": "Einheitlicher, ausschließlich vom Super-Admin bereitgestellter Rechtsbestand. Es gibt keine mandantenbezogenen Gesetzesakten mehr: Ein Büro kann keinen eigenen Gesetzestext anlegen oder ändern und muss deshalb auch nichts kopieren, sondern greift auf die veröffentlichten zentralen Rechtsakte zu. Der Reiter „Gesetze“ zeigt den zentralen Katalog mit Suche nach Titel, Kurzbezeichnung und amtlicher Abkürzung, mandantenbezogenen Wissens- und Offen-Zählern sowie einer persönlichen Anpinn-Markierung. Jeder Treffer öffnet eine direkt verlinkbare Detailansicht mit Kopfdaten, amtlichem Link, Fachwissen, Gesetzestext und Chronik; Abgeordnete können dort Wissensfragen stellen und bestehendes Wissen zuordnen. Fragen und Antworten bleiben ausschließlich im Büro in knowledge_questions und werden nicht mit anderen Mandanten geteilt. Die Bereitstellung erfolgt weiterhin über den Super-Admin im Rechtsdatenbestand.",
+      "description": "Einheitlicher, ausschließlich vom Super-Admin bereitgestellter Rechtsbestand. Es gibt keine mandantenbezogenen Gesetzesakten mehr: Ein Büro kann keinen eigenen Gesetzestext anlegen oder ändern und muss deshalb auch nichts kopieren, sondern greift auf die veröffentlichten zentralen Rechtsakte zu. Der Reiter „Gesetze“ zeigt den zentralen Katalog mit Suche nach Titel, Kurzbezeichnung und amtlicher Abkürzung, mandantenbezogenen Wissens- und Offen-Zählern sowie einer persönlichen Anpinn-Markierung. Ein Pfeil klappt je Gesetz die zugeordneten Fragen und Antworten auf; die neueste Frage bzw. Antwort steht oben. Jeder Treffer öffnet eine direkt verlinkbare Detailansicht mit Kopfdaten, amtlichem Link, Fachwissen, Gesetzestext und Chronik; Abgeordnete können dort Wissensfragen stellen und bestehendes Wissen zuordnen. Fragen und Antworten bleiben ausschließlich im Büro in knowledge_questions und werden nicht mit anderen Mandanten geteilt. Die Bereitstellung erfolgt weiterhin über den Super-Admin im Rechtsdatenbestand.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -1159,6 +1166,7 @@
       ],
       "components": [
         "src/features/knowledge/laws/components/LawCatalog.tsx",
+        "src/features/knowledge/laws/components/LawCatalogKnowledge.tsx",
         "src/features/knowledge/laws/components/LawDetail.tsx",
         "src/features/knowledge/laws/components/CentralLawDetail.tsx",
         "src/features/knowledge/laws/components/LawKnowledgeAssignDialog.tsx"
@@ -1425,7 +1433,7 @@
       "id": "knowledge.law-chronicle",
       "subarea": "Gesetzeskatalog",
       "name": "Chronik der Gesetzesakte",
-      "description": "Dritter Reiter der Gesetzesakte, der die zugeordneten öffentlichen PARLIS-Vorgänge, die zugeordneten internen Wissenseinträge und ausgewählte fachlich relevante Wissensereignisse (Prüfung, Prüfanforderung, Gesetzesbezug) aus den bestehenden Tabellen und Historien zusammenführt. Es gibt keine redundante Timeline-Tabelle: Die begrenzte Read-RPC law_chronology vereinigt die Quellen serverseitig, prüft die aktive Büromitgliedschaft, filtert nach Informationsart, Zeitraum und Paragraphenbezug und liefert eine nach Ereignisdatum absteigend sortierte Seite. Die Oberfläche gruppiert nach Jahren, zeigt Wahlperioden nur aus expliziten PARLIS-Angaben, unterscheidet öffentliche Dokumente und internes Wissen über Badge, Farbe und Quellenlink und trennt Ereignis-, Wissensstand-, Rechtsstand- und technisches Erfassungsdatum. Interne Einträge erhalten nie allein aus ihrem Erfassungsdatum eine Wahlperiode. Seit der Vereinheitlichung hängen Wissensbezüge und PARLIS-Vorgänge direkt am zentralen Rechtsakt; die Chronik führt beide Quellen ohne lokale Aktenkopie zusammen.",
+      "description": "Dritter Reiter der Gesetzesakte, der die zugeordneten öffentlichen PARLIS-Vorgänge, die zugeordneten internen Wissenseinträge und ausgewählte fachlich relevante Wissensereignisse (Prüfung, Prüfanforderung, Änderung eines Gesetzesbezugs). Das Anlegen eines Gesetzesbezugs erscheint nicht; es belegt keine Rechtsentwicklung und erzeugte je verknüpfter Frage einen zusätzlichen Eintrag mit bloßem Erfassungsdatum. aus den bestehenden Tabellen und Historien zusammenführt. Es gibt keine redundante Timeline-Tabelle: Die begrenzte Read-RPC law_chronology vereinigt die Quellen serverseitig, prüft die aktive Büromitgliedschaft, filtert nach Informationsart, Zeitraum und Paragraphenbezug und liefert eine nach Ereignisdatum absteigend sortierte Seite. Die Oberfläche gruppiert nach Jahren, zeigt Wahlperioden nur aus expliziten PARLIS-Angaben, unterscheidet öffentliche Dokumente und internes Wissen über Badge, Farbe und Quellenlink und trennt Ereignis-, Wissensstand-, Rechtsstand- und technisches Erfassungsdatum. Interne Einträge erhalten nie allein aus ihrem Erfassungsdatum eine Wahlperiode. Seit der Vereinheitlichung hängen Wissensbezüge und PARLIS-Vorgänge direkt am zentralen Rechtsakt; die Chronik führt beide Quellen ohne lokale Aktenkopie zusammen.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -1442,7 +1450,8 @@
         "scripts/test-law-proceedings.mjs",
         "src/integrations/supabase/types.ts",
         "supabase/migrations/20261203910000_central_law_knowledge.sql",
-        "src/features/knowledge/laws/components/CentralLawDetail.tsx"
+        "src/features/knowledge/laws/components/CentralLawDetail.tsx",
+        "supabase/migrations/20261204000700_law_chronology_without_link_created_events.sql"
       ],
       "rpcs": [
         "law_chronology"
@@ -1481,7 +1490,7 @@
       "limitations": [
         "Die Chronik ist eine Leseansicht; sie legt keine Ereignisse an und verändert keine Quellobjekte.",
         "Für internes Wissen existiert kein separates historisches Ereignisdatum. Die Chronik nutzt das Dokumentationsdatum der Antwort und weist Wissensstand, Rechtsstand und Erfassungsdatum getrennt aus; eine Wahlperiode wird daraus nicht abgeleitet.",
-        "Wissensereignisse sind auf Prüfung, Prüfanforderung sowie Anlage und Änderung eines Gesetzesbezugs begrenzt; jede Metadatenänderung würde die Chronik überladen.",
+        "Wissensereignisse sind auf Prüfung, Prüfanforderung und die Änderung eines Gesetzesbezugs begrenzt; das Anlegen eines Gesetzesbezugs erscheint nicht in der Chronik. Jede weitere Metadatenänderung würde die Chronik überladen.",
         "Ein Browserpfad und die visuelle Darstellung werden nicht automatisiert geprüft; die Regeln, der Hook und die Komponente sind durch Vitest abgedeckt.",
         "Am 2. Dezember 2026 wurde die Chronik über zwei Wahlperioden (17 und 18) im PGlite-Test geprüft; die PGlite- und Vitest-Prüfungen bestanden. Ein angemeldeter Browserlauf und ein Lauf im Selbsttest-Center wurden nicht ausgeführt und gelten nicht als bestandener Geschäftsprozess.",
         "Die Chronik ist an den zentralen Rechtsakt gebunden; lokale Gesetzesakten mit eigenen PARLIS-Verknüpfungen gibt es nicht mehr."

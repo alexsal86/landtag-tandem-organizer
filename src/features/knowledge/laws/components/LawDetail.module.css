@@ -995,7 +995,7 @@
 
 .versionSelect {
   display: flex;
-  flex: 0 1 340px;
+  flex: none;
   min-width: 220px;
   flex-direction: column;
   gap: 3px;
@@ -1008,25 +1008,33 @@
   min-height: 38px;
 }
 
-.legalNotice {
+.detailsToggle {
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin-top: 10px;
-  padding: 9px 11px;
+  width: 100%;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 12px;
   border: 1px solid var(--knowledge-line);
-  border-left: 3px solid var(--knowledge-primary);
-  border-radius: 0 9px 9px 0;
-  background: var(--knowledge-soft);
+  border-radius: 8px;
+  background: var(--knowledge-surface);
   color: var(--knowledge-ink);
+  font: inherit;
   font-size: 13px;
-  line-height: 1.55;
+  text-align: left;
+  cursor: pointer;
 }
 
-.legalNotice > svg {
-  flex: none;
-  margin-top: 1px;
-  color: var(--knowledge-primary-text);
+.detailsToggle:hover {
+  background: var(--knowledge-soft);
+}
+
+.detailsToggle:focus-visible {
+  outline: 2px solid var(--knowledge-primary-text);
+  outline-offset: 2px;
+}
+
+.detailsPanel {
+  margin-top: 10px;
 }
 
 .metaGrid {
@@ -1113,41 +1121,6 @@
   border: 1px solid var(--knowledge-line);
   background: var(--knowledge-soft);
   color: var(--knowledge-ink);
-}
-
-.shareRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  padding: 9px 12px;
-  border: 1px solid var(--knowledge-line);
-  border-radius: 8px;
-  background: var(--knowledge-bg);
-}
-
-.shareRow > label {
-  flex: none;
-  color: var(--knowledge-muted);
-  font-size: 12px;
-}
-
-.shareControls {
-  display: flex;
-  flex: 1 1 430px;
-  min-width: 0;
-  gap: 7px;
-}
-
-.shareControls input {
-  min-width: 0;
-  font-size: 12px;
-}
-
-.copyNotice {
-  width: 100%;
-  color: var(--knowledge-ok);
-  font-size: 11.5px;
 }
 
 .tocToggle {
@@ -1315,7 +1288,6 @@
 
 .tocLinkSelected {
   background: var(--knowledge-soft);
-  box-shadow: inset 2px 0 0 var(--knowledge-primary-text);
   font-weight: 600;
 }
 
@@ -1417,42 +1389,41 @@
   min-width: 0;
 }
 
-.selectionAction {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 12px;
-  padding: 10px 12px;
-  border: 1px solid color-mix(in srgb, var(--knowledge-primary) 28%, var(--knowledge-line));
+.selectionMenu {
+  position: fixed;
+  z-index: 40;
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--knowledge-line);
   border-radius: 9px;
+  background: var(--knowledge-surface);
+  box-shadow: 0 8px 24px rgb(15 23 42 / 0.16);
+}
+
+.selectionMenuButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--knowledge-ink);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.selectionMenuButton:hover {
   background: var(--knowledge-soft);
 }
 
-.selectionActionBody {
-  min-width: 0;
-}
-
-.selectionActionBody strong {
-  color: var(--knowledge-ink);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.selectionActionBody p {
-  display: -webkit-box;
-  margin: 3px 0 0;
-  overflow: hidden;
-  color: var(--knowledge-muted);
-  font-size: 12px;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-}
-
-.selectionAction button {
-  flex: none;
+.selectionMenuButton:focus-visible {
+  outline: 2px solid var(--knowledge-primary-text);
+  outline-offset: 1px;
 }
 
 .normText {
@@ -1638,23 +1609,8 @@
     padding-top: 14px;
   }
 
-  .selectionAction {
-    flex-direction: column;
-  }
-
   .metaGrid {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .shareControls {
-    flex-direction: column;
-    flex-basis: auto;
-    width: 100%;
-  }
-
-  .shareControls input,
-  .shareControls button {
-    width: 100%;
   }
 
   .textPanel {

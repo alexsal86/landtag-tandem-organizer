@@ -66,6 +66,7 @@ export function CentralLawDetail({
   const chronologyFilters = readLawChronologyFilters(params);
   const proceedingFilters = readLawProceedingFilters(params);
   const { allowed: canWrite } = useActionPermission("knowledge.write");
+  const { allowed: canCreateTask } = useActionPermission("tasks.create");
   const archived = Boolean(act.archived_at);
   const canContribute = canWrite && !archived;
   const [asking, setAsking] = useState(false);
@@ -282,6 +283,7 @@ export function CentralLawDetail({
             params={params}
             onParamsChange={setParams}
             canWrite={canContribute}
+            canCreateTask={canCreateTask}
             knowledgeEnabled
           />
         </div>

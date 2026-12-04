@@ -289,6 +289,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `knowledge.legal-admin` | `knowledge.law-text-reader` |
 | `knowledge.law-text-reader` | `knowledge.legal-corpus` |
 | `knowledge.law-text-reader` | `knowledge.laws-catalog` |
+| `knowledge.law-text-reader` | `tasks.create` |
 | `knowledge.laws-catalog` | `knowledge.legal-corpus` |
 | `knowledge.legal-usage` | `knowledge.legal-admin` |
 
@@ -458,6 +459,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 ### wissen → aufgaben
 
 - knowledge.review → tasks.create
+- knowledge.law-text-reader → tasks.create
 
 ### wissen → organisation
 

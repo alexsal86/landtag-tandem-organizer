@@ -796,7 +796,7 @@ Nicht ausgeführt: ein Browserpfad, ein Lauf im angemeldeten Selbsttest-Center, 
 Die Chronik ist der dritte Reiter der Gesetzesakte (`?reiter=chronik`) und führt zwei Informationsarten aus den bestehenden Daten zusammen, ohne eine eigene Timeline-Tabelle anzulegen:
 
 - **Öffentlich:** die dem Gesetz zugeordneten PARLIS-Vorgänge aus `law_proceedings` mit den unveränderten Kopfdaten aus `parlis_proceedings`.
-- **Intern:** die zugeordneten Wissenseinträge aus `knowledge_law_links`/`knowledge_questions` sowie ausgewählte fachlich relevante Ereignisse aus `knowledge_question_events` (`verified`, `review_requested`, `law_link_created`, `law_link_updated`). Nicht jede Metadatenänderung erscheint; Antwortänderungen sind bereits durch den Wissenseintrag selbst vertreten.
+- **Intern:** die zugeordneten Wissenseinträge aus `knowledge_law_links`/`knowledge_questions` sowie ausgewählte fachlich relevante Ereignisse aus `knowledge_question_events` (`verified`, `review_requested`, `law_link_updated`). Das bloße Anlegen eines Gesetzesbezugs erscheint nicht: Es belegt keine Rechtsentwicklung und erzeugte je verknüpfter Frage einen zusätzlichen Eintrag mit bloßem Erfassungsdatum; eine spätere Änderung des Bezugs (Norm, Rechtsstand) bleibt als Rechtsentwicklung sichtbar (Migration `20261204000700_law_chronology_without_link_created_events.sql`). Antwortänderungen sind bereits durch den Wissenseintrag selbst vertreten.
 
 Die Read-RPC `law_chronology(p_tenant, p_law, p_kind, p_from, p_to, p_provision, p_limit, p_offset)` aus `20261202490000_law_chronology.sql` vereinigt die Quellen per `UNION ALL`, prüft die aktive Büromitgliedschaft und das Gesetz des Mandanten (`42501`), validiert Art, Zeitraum und Paragraphenbezug (`22023`) und begrenzt `p_limit` auf 1–50. Sie liefert `items` und `total_count`; sortiert wird serverseitig absteigend nach Ereignisdatum (undeterminierte Einträge ans Ende), nicht nach dem Erfassungsdatum. Filter und Pagination laufen vollständig in der Datenbank.
 
@@ -929,6 +929,12 @@ Geprüft wurde der bestehende Stand aus zentralem Rechtsbestand, Import, Gesetze
 - **Automatische Wissensneubewertung und KI:** nicht implementiert und nicht geprüft, weil ausdrücklich nicht Teil des Auftrags.
 
 Die bestandenen Tests belegen Regeln, RLS-Grenzen, RPC-Verträge und die getestete Darstellungslogik. Sie belegen keinen vollständigen angemeldeten Geschäftsprozess, keine reale Rechtsquelle und keine juristische Richtigkeit der synthetischen Texte.
+
+### 8.12 Nachtrag: Aufklappbare Fragen im Gesetzeskatalog (3. Dezember 2026)
+
+- Jeder Treffer im Reiter „Gesetze“ hat rechts neben dem Anpinn-Symbol einen Pfeil. Er klappt die zugeordneten Fragen und Antworten des Gesetzes auf und wieder ein; `aria-expanded` und `aria-controls` beschreiben den Zustand, der Pfeil dreht sich, und die Abfrage startet erst beim Aufklappen.
+- Der Bereich nutzt dieselbe Read-RPC `law_knowledge_list` wie die Gesetzesakte. Sie sortiert nach der letzten Frage- oder Antwortänderung absteigend (`updated_at DESC`); „Mehr laden“ führt weitere Seiten in dieser Reihenfolge nach. Angezeigt werden nur die für das aktive Büro sichtbaren Einträge, ein Klick öffnet die Wissensfrage.
+- Geprüft am 3. Dezember 2026: `LawCatalog.test.tsx` (6 Tests, darunter Auf- und Einklappen mit Reihenfolge), `typecheck:knowledge`, `lint:knowledge`, `check:feature-catalog` und `npm run build`: **bestanden**. Ein angemeldeter Browser-Klicktest wurde nicht ausgeführt.
 
 ## 9. Abnahmekriterien
 
