@@ -204,6 +204,46 @@ try {
   const byTitle = await qaPage(officeA, 'Landesbauordnung', 'open', act);
   assert.equal(Number(byTitle.total_count), 3, 'Gesetzestitel wird durchsucht');
 
+  // Die Liste sortiert nach der neuesten Frage bzw. Antwort. Reine
+  // Metadatenänderungen (z. B. updated_at) verschieben keinen Eintrag.
+  await owner();
+  await read(
+    "UPDATE public.knowledge_questions SET created_at='2026-01-01T10:00:00Z', answered_at='2026-01-10T10:00:00Z', answer_updated_at='2026-01-10T10:00:00Z', updated_at='2026-06-01T10:00:00Z', revision=revision+1 WHERE id=$1",
+    [q2.id],
+  );
+  await read(
+    "UPDATE public.knowledge_questions SET created_at='2026-02-01T10:00:00Z', answered_at=NULL, answer_updated_at=NULL, updated_at='2026-03-01T10:00:00Z', revision=revision+1 WHERE id=$1",
+    [q3.id],
+  );
+  await read(
+    "UPDATE public.knowledge_questions SET created_at='2025-12-01T10:00:00Z', answered_at=NULL, answer_updated_at=NULL, updated_at='2026-01-01T10:00:00Z', revision=revision+1 WHERE id=$1",
+    [question.id],
+  );
+  await actor(alice);
+  let ordered = await lawKnowledge(officeA, act);
+  assert.deepEqual(
+    ordered.items.map(item => item.id),
+    [q3.id, q2.id, question.id],
+    'Neueste Frage zuerst, nicht die zuletzt geänderte Metadatenzeile',
+  );
+
+  await owner();
+  await read(
+    "UPDATE public.knowledge_questions SET answered_at='2026-04-01T10:00:00Z', answer_updated_at='2026-04-01T10:00:00Z', revision=revision+1 WHERE id=$1",
+    [q2.id],
+  );
+  await read(
+    "UPDATE public.knowledge_questions SET updated_at='2026-05-01T10:00:00Z', revision=revision+1 WHERE id=$1",
+    [q3.id],
+  );
+  await actor(alice);
+  ordered = await lawKnowledge(officeA, act);
+  assert.deepEqual(
+    ordered.items.map(item => item.id),
+    [q2.id, q3.id, question.id],
+    'Neueste Antwort zuerst, obwohl ein anderer Eintrag später bearbeitet wurde',
+  );
+
   await actor(bob);
   await rejectsWith(
     lawKnowledge(officeA, act),

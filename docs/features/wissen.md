@@ -1148,14 +1148,15 @@ Reiter „Gesetzestext“ in der Gesetzesakte mit einem digitalen Reader für ve
 - Am 3. Dezember 2026 bestanden 19 Reader-, 4 Aufgabendialog-, 9 Vergleichs- und 4 Vergleichskomponenten-Tests sowie der synthetische SchG-Pilot. Ein angemeldeter Browser- und ein Live-Selbsttest-Lauf wurden nicht ausgeführt.
 - Der Vergleich ist ein Text- und Strukturvergleich der veröffentlichten Fassungen. Er ersetzt keine juristische Bewertung und leitet keine Normidentität aus gleichen Nummern oder Überschriften ab.
 - Bei unvollständigen Fassungen bleiben fehlende Normen ausdrücklich unklar; der Vergleich konstruiert keine vollständige historische Fassung aus anderen Ständen.
-- Der Standardweg zum Anlegen ist die Seite /create-task mit Rich-Text, Mehrfachzuweisung, Themen und Verantwortungsmatrix; einen wiederverwendbaren Aufgabendialog gibt es nicht. Der Markierungsdialog bleibt deshalb eine eigene Komponente und teilt sich mit dem Standardweg nur die Benachrichtigungsfunktion und die Aufgaben-RLS.
+- Der Standardweg zum Anlegen ist die Seite /create-task mit Rich-Text, Mehrfachzuweisung, Themen und Verantwortungsmatrix; einen generischen Aufgabendialog gibt es nicht. Auch der Quick-Notes-Dialog für markierten Text ist eine eigene, kontextspezifische Variante. Der Markierungsdialog bleibt deshalb eine eigene Komponente und teilt sich mit dem Standardweg nur die Benachrichtigungsfunktion und die Aufgaben-RLS.
+- Während eines offenen Fassungsvergleichs bleiben die Fassungsdetails geöffnet; der Umschalter ist dann deaktiviert und als "für den Vergleich geöffnet" beschriftet, weil der Vergleich seine Fassungswahl in diesem Bereich braucht.
 
 **Offene Prüfpunkte**
 
 - Keine.
 
 ### `knowledge.laws-catalog` — Zentraler Gesetzeskatalog und Rechtsgrundlagen
-Einheitlicher, ausschließlich vom Super-Admin bereitgestellter Rechtsbestand. Es gibt keine mandantenbezogenen Gesetzesakten mehr: Ein Büro kann keinen eigenen Gesetzestext anlegen oder ändern und muss deshalb auch nichts kopieren, sondern greift auf die veröffentlichten zentralen Rechtsakte zu. Der Reiter „Gesetze“ zeigt den zentralen Katalog mit Suche nach Titel, Kurzbezeichnung und amtlicher Abkürzung, mandantenbezogenen Wissens- und Offen-Zählern sowie einer persönlichen Anpinn-Markierung. Ein Pfeil klappt je Gesetz die zugeordneten Fragen und Antworten auf; die neueste Frage bzw. Antwort steht oben. Jeder Treffer öffnet eine direkt verlinkbare Detailansicht mit Kopfdaten, amtlichem Link, Fachwissen, Gesetzestext und Chronik; Abgeordnete können dort Wissensfragen stellen und bestehendes Wissen zuordnen. Fragen und Antworten bleiben ausschließlich im Büro in knowledge_questions und werden nicht mit anderen Mandanten geteilt. Die Bereitstellung erfolgt weiterhin über den Super-Admin im Rechtsdatenbestand.
+Einheitlicher, ausschließlich vom Super-Admin bereitgestellter Rechtsbestand. Es gibt keine mandantenbezogenen Gesetzesakten mehr: Ein Büro kann keinen eigenen Gesetzestext anlegen oder ändern und muss deshalb auch nichts kopieren, sondern greift auf die veröffentlichten zentralen Rechtsakte zu. Der Reiter „Gesetze“ zeigt den zentralen Katalog mit Suche nach Titel, Kurzbezeichnung und amtlicher Abkürzung, mandantenbezogenen Wissens- und Offen-Zählern sowie einer persönlichen Anpinn-Markierung. Ein Pfeil klappt je Gesetz die zugeordneten Fragen und Antworten auf; sortiert wird nach der neuesten Frage bzw. der neuesten Antwort, nicht nach reinen Metadatenänderungen (Migration 20261204000800). Jeder Treffer öffnet eine direkt verlinkbare Detailansicht mit Kopfdaten, amtlichem Link, Fachwissen, Gesetzestext und Chronik; Abgeordnete können dort Wissensfragen stellen und bestehendes Wissen zuordnen. Fragen und Antworten bleiben ausschließlich im Büro in knowledge_questions und werden nicht mit anderen Mandanten geteilt. Die Bereitstellung erfolgt weiterhin über den Super-Admin im Rechtsdatenbestand.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -1172,7 +1173,7 @@ Einheitlicher, ausschließlich vom Super-Admin bereitgestellter Rechtsbestand. E
 - **Tabellen:** `legal_acts`, `legal_act_versions`, `law_catalog_pins`, `knowledge_law_links`, `knowledge_questions`
 - **Abhängigkeiten:** `knowledge.legal-corpus`
 - **Selbsttests:** `laws-catalog`, `legislative-memory`
-- **Unit-Tests:** `src/features/knowledge/laws/logic.test.ts`, `src/features/knowledge/laws/hooks.test.tsx`, `src/features/knowledge/laws/components/LawDetail.test.tsx`, `src/features/knowledge/laws/components/LawCatalog.test.tsx`, `src/features/knowledge/laws/components/LawKnowledgeAssignDialog.test.tsx`, `src/features/selftest/scenarios/legislative-memory.test.ts`
+- **Unit-Tests:** `src/features/knowledge/laws/logic.test.ts`, `src/features/knowledge/laws/hooks.test.tsx`, `src/features/knowledge/laws/components/LawDetail.test.tsx`, `src/features/knowledge/laws/components/LawCatalog.test.tsx`, `src/features/knowledge/laws/components/LawKnowledgeAssignDialog.test.tsx`, `src/features/selftest/scenarios/legislative-memory.test.ts`, `src/features/knowledge/laws/components/LawCatalogKnowledge.test.tsx`
 - **Integrationstests:** —
 - **Browser-Tests:** —
 - **Dokumentation:** `docs/legislative-memory.md`
@@ -1200,6 +1201,7 @@ Einheitlicher, ausschließlich vom Super-Admin bereitgestellter Rechtsbestand. E
 - scripts/test-laws-catalog.mjs
 - src/integrations/supabase/types.ts
 - src/features/knowledge/laws/components/LawKnowledgeOverview.tsx
+- supabase/migrations/20261204000800_law_knowledge_newest_question_answer.sql
 
 **Bekannte Einschränkungen**
 
@@ -1401,6 +1403,7 @@ Dritter Reiter der Gesetzesakte, der die zugeordneten öffentlichen PARLIS-Vorg�
 - Ein Browserpfad und die visuelle Darstellung werden nicht automatisiert geprüft; die Regeln, der Hook und die Komponente sind durch Vitest abgedeckt.
 - Am 2. Dezember 2026 wurde die Chronik über zwei Wahlperioden (17 und 18) im PGlite-Test geprüft; die PGlite- und Vitest-Prüfungen bestanden. Ein angemeldeter Browserlauf und ein Lauf im Selbsttest-Center wurden nicht ausgeführt und gelten nicht als bestandener Geschäftsprozess.
 - Die Chronik ist an den zentralen Rechtsakt gebunden; lokale Gesetzesakten mit eigenen PARLIS-Verknüpfungen gibt es nicht mehr.
+- Bei mehreren Gesetzesbezügen derselben Frage zur selben Akte nennt ein law_link_updated-Ereignis die Norm des ersten Bezugs. Das Ereignis ist auf die Frage bezogen und identifiziert keinen einzelnen Link; eine eindeutige Zuordnung wäre nur mit einem zusätzlichen Linkbezug im Ereignis möglich.
 
 **Offene Prüfpunkte**
 

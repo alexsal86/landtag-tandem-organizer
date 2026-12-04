@@ -159,6 +159,15 @@ try {
     'SELECT revision FROM public.knowledge_questions WHERE id=$1',
     [question.id],
   ))[0].revision;
+  const createdEvents = (await read(
+    "SELECT count(*)::int AS n FROM public.knowledge_question_events WHERE question_id=$1 AND event_type='law_link_created'",
+    [question.id],
+  ))[0].n;
+  assert.equal(
+    createdEvents,
+    1,
+    'Das Anlegen erzeugt ein Ereignis, das die Chronik ausblendet',
+  );
   await read(
     'SELECT public.knowledge_law_link_update($1,$2,$3,$4,$5)',
     [questionLink.id, questionRevision, act.id, 'Art. 1', '2026-02-01'],
@@ -194,6 +203,37 @@ try {
   assert.ok(Number(byProvision.total_count) >= 1);
   assert.ok(byProvision.items.every(item =>
     `${item.provision_reference ?? ''}`.includes('Art. 1')));
+
+  // Ereignisse zu einer anderen Akte erscheinen nicht in dieser Chronik.
+  await owner();
+  const otherAct = (await read(
+    'SELECT * FROM private.legal_selftest_create_act($1,$2,$3)',
+    [officeA, 'Zweites Gesetz', 'ZWEI'],
+  ))[0];
+  await actor(alice);
+  const otherQuestion = (await read(
+    'SELECT * FROM public.knowledge_qa_create_question_with_law($1,$2,$3,$4,$5,$6,$7)',
+    [officeA, 'Andere Frage', '', null, otherAct.id, 'Art. 9', '2026-03-01'],
+  ))[0];
+  const otherLink = (await read(
+    'SELECT id FROM public.knowledge_law_links WHERE question_id=$1 AND legal_act_id=$2 AND superseded_at IS NULL',
+    [otherQuestion.id, otherAct.id],
+  ))[0];
+  const otherRevision = (await read(
+    'SELECT revision FROM public.knowledge_questions WHERE id=$1',
+    [otherQuestion.id],
+  ))[0].revision;
+  await read(
+    'SELECT public.knowledge_law_link_update($1,$2,$3,$4,$5)',
+    [otherLink.id, otherRevision, otherAct.id, 'Art. 9', '2026-03-15'],
+  );
+  const afterOtherAct = await chronology(officeA, act);
+  assert.equal(
+    Number(afterOtherAct.total_count),
+    4,
+    'Änderungen an einer anderen Akte erscheinen nicht in dieser Chronik',
+  );
+  assert.ok(afterOtherAct.items.every(item => item.title !== 'Andere Frage'));
 
   // 6. Mandantengrenzen für Lesen und Schreiben.
   await actor(bob);

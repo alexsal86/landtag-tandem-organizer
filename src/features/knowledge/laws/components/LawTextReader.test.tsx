@@ -584,6 +584,12 @@ it("opens a two-version comparison from explicitly loaded documents", () => {
   expect(screen.getByText("Änderungsvergleich")).toBeInTheDocument();
   expect(screen.getAllByText("Inhaltlich geändert").length).toBeGreaterThan(0);
   expect(screen.getByText("allgemeinbildenden")).toBeInTheDocument();
+
+  const lockedDetails = screen.getByRole("button", {
+    name: "Fassungsdetails für den Vergleich geöffnet",
+  });
+  expect(lockedDetails).toBeDisabled();
+  expect(lockedDetails).toHaveAttribute("aria-expanded", "true");
 });
 
 it("offers a collapsible table of contents for mobile navigation", () => {

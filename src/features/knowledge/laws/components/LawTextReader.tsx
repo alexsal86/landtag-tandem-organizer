@@ -818,6 +818,12 @@ export function LawTextReader({
         className={styles.detailsToggle}
         aria-expanded={showVersionDetails}
         aria-controls="law-text-details"
+        disabled={comparisonOpen}
+        title={
+          comparisonOpen
+            ? "Während des Vergleichs bleiben die Fassungsdetails geöffnet."
+            : undefined
+        }
         onClick={() => setDetailsOpen((open) => !open)}
       >
         {showVersionDetails ? (
@@ -825,7 +831,9 @@ export function LawTextReader({
         ) : (
           <ChevronRight aria-hidden="true" className="h-4 w-4" />
         )}
-        Fassungsdetails {showVersionDetails ? "ausblenden" : "anzeigen"}
+        {comparisonOpen
+          ? "Fassungsdetails für den Vergleich geöffnet"
+          : `Fassungsdetails ${showVersionDetails ? "ausblenden" : "anzeigen"}`}
       </button>
 
       {showVersionDetails && (

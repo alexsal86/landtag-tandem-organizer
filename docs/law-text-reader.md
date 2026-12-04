@@ -53,8 +53,10 @@ Der Reiterzustand liegt in der URL:
   der Unterschied sichtbar wird.
 - Fassungsdaten und der Einstieg in den Fassungsvergleich liegen in einem
   eingeklappten Bereich „Fassungsdetails“; der Normtext beginnt direkt unter den
-  Reitern. Die Anzeige bleibt eine digitale Lesefassung; rechtsverbindlich ist
-  die amtliche Verkündung.
+  Reitern. Während eines offenen Fassungsvergleichs bleibt der Bereich geöffnet und
+  der Umschalter deaktiviert, weil der Vergleich seine Fassungswahl dort braucht.
+  Die Anzeige bleibt eine digitale Lesefassung; rechtsverbindlich ist die amtliche
+  Verkündung.
 
 ## Historie, Stichtag und zukünftige Fassungen
 
@@ -181,9 +183,11 @@ direkt neben der Maus ein schwebendes Aktionsmenü mit zwei Aktionen:
 
 Der Dialog bleibt eine eigene, auf die Markierung zugeschnittene Komponente.
 Der Standardweg zum Anlegen ist die Seite `/create-task` mit Rich-Text,
-Mehrfachzuweisung, Themen und Verantwortungsmatrix; einen wiederverwendbaren
-Aufgabendialog gibt es nicht. Reader und Standardweg teilen sich deshalb nur
-die Benachrichtigungsfunktion `notifyTaskShared` und die Aufgaben-RLS.
+Mehrfachzuweisung, Themen und Verantwortungsmatrix; einen generischen
+Aufgabendialog gibt es nicht. Auch der Quick-Notes-Dialog für markierten Text
+ist eine eigene, kontextspezifische Variante. Reader und Standardweg teilen
+sich deshalb nur die Benachrichtigungsfunktion `notifyTaskShared` und die
+Aufgaben-RLS.
 
 Escape, ein Klick außerhalb des Menüs oder Scrollen blendet es aus. Es gibt
 keine zweite Aufgaben- oder Wissensdatenbank: Frage und Aufgabe landen in den

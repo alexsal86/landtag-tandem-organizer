@@ -1024,8 +1024,13 @@
   cursor: pointer;
 }
 
-.detailsToggle:hover {
+.detailsToggle:hover:not(:disabled) {
   background: var(--knowledge-soft);
+}
+
+.detailsToggle:disabled {
+  cursor: default;
+  color: var(--knowledge-muted);
 }
 
 .detailsToggle:focus-visible {
