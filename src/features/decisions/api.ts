@@ -335,6 +335,7 @@ export async function respondToDecision(
   const { error } = await decisionRpc("respond_to_decision", {
     _decision_id: decisionId,
     _response_type: responseType,
+    // @ts-expect-error Generated RPC types omit SQL NULL for the optional comment.
     _comment: comment ?? null,
     _tenant_id: tenantId,
   }, tenantId);
@@ -349,6 +350,7 @@ export async function withdrawDecisionVote(
   const tenantId = resolveDecisionTenant(context);
   const { error } = await decisionRpc("withdraw_decision_response", {
     _decision_id: decisionId,
+    // @ts-expect-error SQL NULL selects the caller's participant; generated types omit it.
     _participant_id: participantId ?? null,
     _tenant_id: tenantId,
   }, tenantId);
@@ -452,7 +454,9 @@ export async function editDecision(
   const { error } = await decisionRpc("edit_decision", {
     _decision_id: input.decisionId,
     _title: input.title,
+    // @ts-expect-error The SQL edit RPC accepts NULL to clear the description.
     _description: input.description,
+    // @ts-expect-error The SQL edit RPC accepts NULL to clear the deadline.
     _response_deadline: input.responseDeadline,
     _visible_to_all: input.visibleToAll,
     _participant_ids: input.participantUserIds,

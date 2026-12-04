@@ -44,6 +44,7 @@ export function useFraktionStartseite() {
     queryKey: ["fraktion-startseite-register", tenantId, user?.id],
     enabled: Boolean(tenantId && user?.id && decisionsPerm.allowed),
     queryFn: async (): Promise<RegisterEintrag[]> => {
+      if (!tenantId) throw new Error("Kein Mandant ausgewählt.");
       const page = await loadDecisionPage({ tenantId, bucket: "open", limit: 50 });
       const versions = await loadFraktionDecisionVersions(
         page.decisions.map((decision) => decision.id),
@@ -55,11 +56,11 @@ export function useFraktionStartseite() {
         title: decision.title,
         status: decision.status,
         procedure_kind: kinds.get(decision.id),
-        response_deadline: decision.response_deadline,
-        isParticipant: decision.isParticipant,
-        hasResponded: decision.hasResponded,
+        response_deadline: decision.response_deadline ?? null,
+        isParticipant: decision.isParticipant ?? false,
+        hasResponded: decision.hasResponded ?? false,
         priority: decision.priority,
-        task: decision.task,
+        task: decision.task ?? null,
         decided_at: decision.decided_at,
         followUpPending: decision.followUpPending,
         followUpFailed: decision.followUpFailed,
