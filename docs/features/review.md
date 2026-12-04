@@ -523,7 +523,11 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 - Der PGlite-Lauf belegt die Datenbankregeln, aber nicht JWT, RLS und Realtime gegen eine echte Supabase-Instanz.
 - Die Oberfläche wurde noch nicht mit zwei echten Mandanten und einer echten Outbox durchgeklickt.
-- Die Empfängerfreigabe stützt sich auf eine beidseitig bestätigte tenant_collaborations-Zeile; die organisatorische Fraktion-Büro-Verknüpfung allein genügt nicht.
+- Der Modullauf prüft Aktionen, Seeds und die Einbindung im Fraktionsarbeitsplatz; er führt die Module nicht mit echten Mandantendaten im Browser aus.
+- Die aktive organisatorische Zuordnung fraktion_buero_links ist die einzige Beziehungsquelle; eine zusätzliche beidseitig bestätigte tenant_collaborations-Zeile ist nicht erforderlich.
+- Zuordnungsbeginn, Zuordnungsende, Deaktivierung und erneute Zuordnung werden live geprüft; das Ende sperrt ausstehende Zustellungen.
+- Die Zuordnung erzeugt keine Mitgliedschaft, kein Stimmrecht und keinen Zugriff auf interne Mandantendaten; alle lokalen Rollen-, Aktions- und Request-Kontextprüfungen bleiben.
+- Bürorückmeldungen bleiben freiwillig und werden weiterhin nur mit office.exchange.respond und ausdrücklicher Antwortbeziehung veröffentlicht.
 - Der Widerruf löscht keine bereits wahrgenommenen Inhalte und keine Auditzeilen.
 
 ### `automation.routine-packages`

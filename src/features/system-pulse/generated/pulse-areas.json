@@ -2251,12 +2251,14 @@
         {
           "scenario": "exchange-lifecycle",
           "title": "Kontrollierter Fraktion-Büro-Austausch",
-          "description": "Prüft Richtung, Paketarten, Feldgrenzen und die Metadaten-Sperrliste des Austauschdienstes. Die Datenbank-, RLS-, Realtime- und Outbox-Regeln prüft scripts/test-fraktion-exchange.mjs in PGlite.",
+          "description": "Prüft Richtung, Paketarten, Feldgrenzen, die Metadaten-Sperrliste und das Zeitfenster der organisatorischen Fraktion-Büro-Zuordnung. Die Datenbank-, RLS-, Realtime- und Outbox-Regeln prüft scripts/test-fraktion-exchange.mjs in PGlite.",
           "checks": [
             "Nur Fraktion→Büro und Büro→Fraktion sind zulässig; Büro→Büro wird abgewiesen.",
             "Fraktionsmitteilungen und Beschlusszusammenfassungen gehen nur von der Fraktion aus; Bürorückmeldungen nur vom Büro.",
             "Titel und Text sind begrenzt und dürfen keine Steuerzeichen außer Zeilenumbruch und Tabulator enthalten.",
-            "Metadaten akzeptieren nur die kurze Fachliste, keine Kontaktdaten, Anhänge oder internen Büroobjekte."
+            "Metadaten akzeptieren nur die kurze Fachliste, keine Kontaktdaten, Anhänge oder internen Büroobjekte.",
+            "Der Austausch verlangt nur eine im aktuellen Zeitfenster wirksame organisatorische Zuordnung, keine zusätzliche beidseitig bestätigte Beziehung.",
+            "Vor dem Zuordnungsbeginn und nach dem Zuordnungsende ist der Austausch gesperrt; eine erneute Zuordnung öffnet ein neues Zeitfenster."
           ],
           "tables": [],
           "features": [
@@ -2266,6 +2268,10 @@
             {
               "id": "direction-and-types",
               "label": "Richtung und Paketarten"
+            },
+            {
+              "id": "assignment-window",
+              "label": "Zeitfenster der Zuordnung"
             },
             {
               "id": "fields",

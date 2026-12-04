@@ -16,6 +16,35 @@ export function exchangeDirectionAllowed(source: ExchangeTenantType, recipient: 
     || (source === "buero" && recipient === "fraktion");
 }
 
+/**
+ * Einzige organisatorische Beziehungsquelle: eine im aktuellen Zeitfenster
+ * wirksame Fraktion-Büro-Zuordnung. Eine zusätzliche beidseitig bestätigte
+ * Beziehung ist nicht erforderlich.
+ */
+export type ExchangeAssignment = {
+  fraktion_tenant_id: string;
+  buero_tenant_id: string;
+  valid_from: string;
+  valid_until: string | null;
+};
+
+export function exchangeAssignmentActive(
+  assignments: ExchangeAssignment[],
+  fraktionTenantId: string,
+  bueroTenantId: string,
+  at: string,
+) {
+  const now = Date.parse(at);
+  if (!fraktionTenantId || !bueroTenantId || fraktionTenantId === bueroTenantId) return false;
+  return assignments.some((assignment) => {
+    const start = Date.parse(assignment.valid_from);
+    const end = assignment.valid_until ? Date.parse(assignment.valid_until) : Number.POSITIVE_INFINITY;
+    return assignment.fraktion_tenant_id === fraktionTenantId
+      && assignment.buero_tenant_id === bueroTenantId
+      && start <= now && now < end;
+  });
+}
+
 export function exchangeTextValid(value: string, max: number) {
   const text = value.trim();
   return text.length > 0 && text.length <= max && !/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(value);

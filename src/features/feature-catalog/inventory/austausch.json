@@ -9,7 +9,7 @@
       "id": "exchange.workspace",
       "subarea": "Fraktion & Büro",
       "name": "Kontrollierter Austauschdienst",
-      "description": "Veröffentlicht unveränderliche Pakete nur zwischen einer Fraktion und einem ausdrücklich bestätigten Büro, liefert eine Outbox-Zustellung, ermöglicht Korrekturfassungen und sperrt nach Widerruf Lesen, Suche und ausstehende Zustellung.",
+      "description": "Veröffentlicht unveränderliche Pakete nur zwischen einer Fraktion und einem Büro, solange die organisatorische Zuordnung fraktion_buero_links im aktuellen Zeitfenster wirksam ist. Eine zusätzliche beidseitig bestätigte tenant_collaborations-Zeile ist nicht erforderlich. Die Zuordnung erzeugt weder Mitgliedschaft noch Stimmrecht oder Zugriff auf interne Mandantendaten. Liefert eine Outbox-Zustellung, ermöglicht Korrekturfassungen und sperrt nach Zuordnungsende oder Widerruf Lesen, Suche und ausstehende Zustellung. Aufgaben-, Dossier-, Gesetzgebungs- und Wissensmodule des Fraktionsmandanten bleiben über ihre lokalen Aktionen nutzbar.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
@@ -45,15 +45,18 @@
         "private.exchange_action_allowed",
         "private.exchange_collaboration",
         "private.exchange_member",
-        "private.exchange_request_matches"
+        "private.exchange_request_matches",
+        "private.expire_exchange_assignments",
+        "private.expire_exchange_assignment_on_end",
+        "private.expire_exchange_assignments_on_tenant"
       ],
       "tables": [
         "fraktion_exchange_packages",
         "fraktion_exchange_deliveries",
         "fraktion_exchange_audit",
-        "tenant_collaborations",
         "notifications",
-        "notification_deliveries"
+        "notification_deliveries",
+        "fraktion_buero_links"
       ],
       "roles": [
         "fraktionsgeschaeftsfuehrer",
@@ -66,18 +69,27 @@
         "praktikant"
       ],
       "dependsOn": [
-        "admin.permissions-explorer"
+        "admin.permissions-explorer",
+        "fraktion.arbeitskreise"
       ],
       "docs": [
         "docs/fraktion-exchange.md"
       ],
       "limitations": [
         "Der PGlite-Lauf belegt die Datenbankregeln, aber nicht JWT, RLS und Realtime gegen eine echte Supabase-Instanz.",
-        "Die Oberfläche wurde noch nicht mit zwei echten Mandanten und einer echten Outbox durchgeklickt."
+        "Die Oberfläche wurde noch nicht mit zwei echten Mandanten und einer echten Outbox durchgeklickt.",
+        "Der Modullauf prüft Aktionen, Seeds und die Einbindung im Fraktionsarbeitsplatz; er führt die Module nicht mit echten Mandantendaten im Browser aus."
       ],
       "reviewPoints": [
-        "Die Empfängerfreigabe stützt sich auf eine beidseitig bestätigte tenant_collaborations-Zeile; die organisatorische Fraktion-Büro-Verknüpfung allein genügt nicht.",
+        "Die aktive organisatorische Zuordnung fraktion_buero_links ist die einzige Beziehungsquelle; eine zusätzliche beidseitig bestätigte tenant_collaborations-Zeile ist nicht erforderlich.",
+        "Zuordnungsbeginn, Zuordnungsende, Deaktivierung und erneute Zuordnung werden live geprüft; das Ende sperrt ausstehende Zustellungen.",
+        "Die Zuordnung erzeugt keine Mitgliedschaft, kein Stimmrecht und keinen Zugriff auf interne Mandantendaten; alle lokalen Rollen-, Aktions- und Request-Kontextprüfungen bleiben.",
+        "Bürorückmeldungen bleiben freiwillig und werden weiterhin nur mit office.exchange.respond und ausdrücklicher Antwortbeziehung veröffentlicht.",
         "Der Widerruf löscht keine bereits wahrgenommenen Inhalte und keine Auditzeilen."
+      ],
+      "integrationTests": [
+        "scripts/test-fraktion-exchange.mjs",
+        "scripts/test-fraktion-modules.mjs"
       ]
     }
   ]
