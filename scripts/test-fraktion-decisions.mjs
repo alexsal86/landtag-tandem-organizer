@@ -1,18 +1,25 @@
 // Isolierter PGlite-Test der vorbereiteten Fraktionsentscheidungsengine.
 //
-// Geprüft werden die echten Migrationen 20261204001900 und
-// 20261204002301 gegen ein minimales, aber echtes PostgreSQL-Schema:
+// Geprüft werden die echten Migrationen 20261204001900,
+// 20261202010000, 20261202040000, 20261204002301 und 20261204002302
+// gegen ein minimales, aber echtes PostgreSQL-Schema:
 //
 //  * Rollenrechte der sechs Fraktionsaktionen (Default Deny, Freischaltsperre),
 //  * unveränderliche Entwurfsfassung und aufbewahrte Löschsperre,
 //  * Teilnehmerverwaltung und typgerechte Teilnahme,
 //  * eingefrorene Antwortoptionen, Beschlussregel, Frist und Sichtbarkeit,
-//  * persönliche Stimme, Mitzeichnung und fachliche Freigabe,
-//  * alternative Schreibpfade (direkte INSERTs/UPDATEs/DELETEs, service_role).
+//  * persönliche Stimme über den vorhandenen respond_to_decision-Pfad,
+//  * Mitzeichnung und fachliche Freigabe als getrennte Aktionspfade,
+//  * politischer Beschluss nur für fraktionsmitglied mit persönlichem Stimmrecht,
+//  * unveränderte Büroentscheidungen und alternative Schreibpfade.
+//
+// Die neue Migration ergänzt nur private.fraktion_decision_allowed; die
+// vorhandenen Teilnehmer- und Stimmguards nutzen diese Prüfung bereits.
 //
 // Der Test ersetzt keine Sicherheitsabnahme gegen eine echte
-// Supabase-/PostgreSQL-Instanz. Er belegt nur die Datenbankregeln der
-// Migrationen in einer isolierten Instanz.
+// Supabase-/PostgreSQL-Instanz. Er belegt die Datenbankregeln der
+// Migrationen in einer isolierten Instanz und nutzt für positive Antworten
+// den tatsächlichen Schreibpfad der bestehenden Entscheidungsengine.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { PGlite } from '../tests/database/node_modules/@electric-sql/pglite/dist/index.js';
@@ -30,6 +37,7 @@ const managing = uuid(10);
 const advising = uuid(11);
 const secretary = uuid(12);
 const member = uuid(13);
+const member2 = uuid(15);
 const outsider = uuid(14);
 
 async function as(user, role = 'authenticated') {
@@ -314,7 +322,10 @@ try {
   `);
 
   await db.exec(await migration('20261204001900_fraktion_decision_procedures.sql'));
+  await db.exec(await migration('20261202010000_decision_single_vote_write_path.sql'));
+  await db.exec(await migration('20261202040000_decision_server_side_rules.sql'));
   await db.exec(await migration('20261204002301_fraktion_decision_completion.sql'));
+  await db.exec(await migration('20261204002302_fraktion_decision_vote_rights.sql'));
 
   // Ausgangsdaten: zwei Fraktionen, ein Büro und persönliche Mitgliedschaften.
   await q("insert into public.tenants (id,tenant_type) values ($1,'buero'),($2,'fraktion'),($3,'fraktion')",
@@ -323,6 +334,7 @@ try {
   await q(member_, [advising, faction, 'parlamentarischer_berater']);
   await q(member_, [secretary, faction, 'fraktionsverwaltung']);
   await q(member_, [member, faction, 'fraktionsmitglied']);
+  await q(member_, [member2, faction, 'fraktionsmitglied']);
   await q(member_, [managing, factionWithoutRelease, 'fraktionsgeschaeftsfuehrer']);
   await q(member_, [managing, office, 'bueroleitung']);
   await q(member_, [advising, office, 'mitarbeiter']);
@@ -356,23 +368,23 @@ try {
     return scalar('select public.fraktion_decision_capabilities($1)', [faction]);
   };
   assert.deepEqual(await capabilities(managing), {
-    read: true, manage: true, vote: true, cosign: true, approve: false, finalize: true,
-  });
+    read: true, manage: true, vote: false, cosign: true, approve: false, finalize: true,
+  }, 'Geschäftsführung stimmt nicht persönlich ab');
   assert.deepEqual(await capabilities(advising), {
-    read: true, manage: true, vote: true, cosign: true, approve: true, finalize: false,
-  });
+    read: true, manage: true, vote: false, cosign: true, approve: true, finalize: false,
+  }, 'Parlamentarische Beratung stimmt nicht persönlich ab');
   assert.deepEqual(await capabilities(secretary), {
-    read: true, manage: false, vote: true, cosign: false, approve: false, finalize: false,
-  });
+    read: true, manage: false, vote: false, cosign: false, approve: false, finalize: false,
+  }, 'Fraktionsverwaltung stimmt nicht persönlich ab');
   assert.deepEqual(await capabilities(member), {
     read: true, manage: false, vote: true, cosign: true, approve: false, finalize: false,
-  });
+  }, 'Fraktionsmitglied trägt die persönliche Stimme');
 
   // 4. Positiver Beschluss: Entwurfsfassung, Hash, Teilnehmende, Entscheidung.
   await as(managing);
   await request(faction);
   const decisionId = uuid(101);
-  const created = (await create(decisionId, faction, 'beschluss', draftData(), [advising, member])())[0].decision;
+  const created = (await create(decisionId, faction, 'beschluss', draftData(), [member, member2])())[0].decision;
   assert.equal(created.id, decisionId);
   assert.equal(created.tenant_id, faction);
   assert.equal(created.created_by, managing);
@@ -391,7 +403,7 @@ try {
   // Wiederholter identischer Aufruf ist idempotent.
   await as(managing);
   await request(faction);
-  const replayed = (await create(decisionId, faction, 'beschluss', draftData(), [member, advising])())[0].decision;
+  const replayed = (await create(decisionId, faction, 'beschluss', draftData(), [member2, member])())[0].decision;
   assert.equal(replayed.id, decisionId);
   await db.exec('reset role');
   assert.equal(await scalar('select count(*) from private.fraktion_decision_versions'), 1);
@@ -399,7 +411,7 @@ try {
   await as(managing);
   await request(faction);
   await rejects(
-    create(decisionId, faction, 'beschluss', draftData('Anderer Titel'), [advising, member])(),
+    create(decisionId, faction, 'beschluss', draftData('Anderer Titel'), [member2, member])(),
     '40001', 'Abweichender Wiederholungsauftrag',
   );
 
@@ -407,7 +419,7 @@ try {
   await db.exec('reset role');
   const contentHash = await scalar(
     'select content_hash from private.fraktion_decision_versions where decision_id=$1', [decisionId]);
-  await as(advising);
+  await as(member);
   await request(faction);
   assert.deepEqual(
     await scalar('select public.get_fraktion_decision_version($1,$2)', [decisionId, faction]),
@@ -417,8 +429,9 @@ try {
       hash: contentHash,
     },
   );
-  assert.equal(await scalar('select public.can_access_decision($1,$2)', [decisionId, advising]), true);
-  assert.equal(await scalar('select public.user_can_access_task_decision($1,$2)', [decisionId, member]), true);
+  assert.equal(await scalar('select public.can_access_decision($1,$2)', [decisionId, member]), true);
+  assert.equal(await scalar('select public.can_access_decision($1,$2)', [decisionId, advising]), false);
+  assert.equal(await scalar('select public.user_can_access_task_decision($1,$2)', [decisionId, member2]), true);
   assert.equal(await scalar('select public.can_access_decision($1,$2)', [decisionId, outsider]), false);
   await request(office);
   await rejects(
@@ -431,10 +444,16 @@ try {
   await as(managing);
   await request(faction);
   const officeDecision = uuid(102);
-  await q('insert into public.task_decisions (id,tenant_id,title,created_by,status) values ($1,$2,$3,$4,$5)',
+  await q("insert into public.task_decisions (id,tenant_id,title,created_by,status,response_options) values ($1,$2,$3,$4,$5,'[{\"key\":\"ja\"},{\"key\":\"nein\"}]'::jsonb)",
     [officeDecision, office, 'Büroentscheidung', advising, 'open']);
+  await q('insert into public.task_decision_participants (decision_id,user_id) values ($1,$2)',
+    [officeDecision, managing]);
   assert.equal(await scalar('select public.can_access_decision($1,$2)', [officeDecision, advising]), true);
   assert.equal(await scalar('select public.can_access_decision($1,$2)', [officeDecision, outsider]), false);
+  await as(managing);
+  await request(office);
+  const officeVote = (await q('select public.respond_to_decision($1,$2) as result', [officeDecision, 'ja']))[0].result;
+  assert.equal(officeVote.response_type, 'ja', 'Büroentscheidungen antworten unverändert über den vorhandenen Schreibpfad');
 
   // 6. Negativfälle: Rollen, Mandant, Teilnehmende und Entwurf.
   await as(secretary);
@@ -465,6 +484,10 @@ try {
   await rejects(
     create(uuid(108), faction, 'sammelbeschluss', draftData(), [advising])(),
     '22023', 'Unbekannte Verfahrensart',
+  );
+  await rejects(
+    create(uuid(109), faction, 'beschluss', draftData(), [advising, member])(),
+    '42501', 'Politischer Beschluss mit nicht stimmberechtigter Beratung',
   );
 
 
@@ -504,70 +527,63 @@ try {
     'Die verbindliche Entwurfsfassung bleibt unverändert',
   );
 
-  // 9. Beschlussermittlung bleibt der Freigabe der Geschäftsführung vorbehalten.
+  // 9. Persönliche Stimme über den vorhandenen Schreibpfad der Engine.
+  const participant = async (decision, user) => scalar(
+    'select id from public.task_decision_participants where decision_id=$1 and user_id=$2', [decision, user]);
+  await as(member);
+  await request(faction);
+  const politicalVote = (await q('select public.respond_to_decision($1,$2) as result', [decisionId, 'ja']))[0].result;
+  assert.equal(politicalVote.response_type, 'ja', 'Die persönliche Stimme speichert die gewählte Option');
+  assert.equal(politicalVote.source, 'app', 'Die Stimme kommt aus dem angemeldeten Weg');
+  assert.equal(politicalVote.created, true, 'Die erste persönliche Stimme legt die Antwort an');
+  assert.equal(
+    await scalar('select response_type from public.task_decision_responses where decision_id=$1 and participant_id=$2',
+      [decisionId, await participant(decisionId, member)]),
+    'ja',
+    'Der vorhandene Schreibpfad schreibt die Teilnehmerzeile der stimmenden Person',
+  );
   await as(advising);
   await request(faction);
   await rejects(
-    q("update public.task_decisions set decided_at=now(),status='active' where id=$1", [decisionId]),
+    q('select public.respond_to_decision($1,$2)', [decisionId, 'ja']),
+    '42501', 'Politische Stimme ohne Teilnehmerzeile',
+  );
+
+  // Mitzeichnung und fachliche Freigabe bleiben administrative Aktionspfade
+  // und laufen über denselben vorhandenen Schreibpfad.
+  await as(member);
+  await request(faction);
+  const cosignVote = (await q('select public.respond_to_decision($1,$2) as result', [cosignId, 'ja']))[0].result;
+  assert.equal(cosignVote.response_type, 'ja', 'Mitzeichnung nutzt denselben vorhandenen Schreibpfad');
+  await as(advising);
+  await request(faction);
+  const approvalVote = (await q('select public.respond_to_decision($1,$2) as result', [approvalId, 'ja']))[0].result;
+  assert.equal(approvalVote.response_type, 'ja', 'Fachliche Freigabe nutzt denselben vorhandenen Schreibpfad');
+
+  // 10. Beschlussermittlung bleibt der Freigabe der Geschäftsführung vorbehalten.
+  await as(advising);
+  await request(faction);
+  await rejects(
+    q("update public.task_decisions set decided_at=now() where id=$1", [decisionId]),
     '42501', 'Parlamentarische Beratung darf den Beschluss nicht feststellen',
   );
   await as(managing);
   await request(faction);
-  await q("update public.task_decisions set decided_at=now(),status='active' where id=$1", [decisionId]);
+  await q("update public.task_decisions set decided_at=now() where id=$1", [decisionId]);
   assert.notEqual(await scalar('select decided_at from public.task_decisions where id=$1', [decisionId]), null);
 
-  // 10. Persönliche Stimme: eigene Teilnehmerzeile, eigenes Konto, passende Aktion.
-  const participant = async user => scalar(
-    'select id from public.task_decision_participants where decision_id=$1 and user_id=$2', [decisionId, user]);
-  await as(advising);
-  await request(faction);
-  await q(
-    "insert into public.task_decision_responses (decision_id,participant_id,response_type) values ($1,$2,'yes')",
-    [decisionId, await participant(advising)],
-  );
-  await as(member);
-  await request(faction);
-  await rejects(
-    q("insert into public.task_decision_responses (decision_id,participant_id,response_type) values ($1,$2,'nein')",
-      [decisionId, await participant(advising)]),
-    '42501', 'Stimme für eine andere Person',
-  );
-  await as(secretary);
-  await request(faction);
-  await rejects(
-    q("insert into public.task_decision_responses (decision_id,participant_id,response_type) values ($1,$2,'ja')",
-      [decisionId, await participant(advising)]),
-    '42501', 'Stimme ohne eigene Teilnehmerzeile',
-  );
-
-  // Mitzeichnung wertet die vorhandenen Antwortoptionen aus; die Stimme folgt
-  // dem Cosign-Recht, nicht dem allgemeinen Stimmrecht.
-  await as(member);
-  await request(faction);
-  await q(
-    "insert into public.task_decision_responses (decision_id,participant_id,response_type) values ($1,$2,'yes')",
-    [cosignId, await scalar('select id from public.task_decision_participants where decision_id=$1 and user_id=$2', [cosignId, member])],
-  );
-  await as(secretary);
-  await request(faction);
-  await rejects(
-    q("insert into public.task_decision_responses (decision_id,participant_id,response_type) values ($1,$2,'yes')",
-      [cosignId, await scalar('select id from public.task_decision_participants where decision_id=$1 and user_id=$2', [cosignId, member])]),
-    '42501', 'Mitzeichnung ohne persönliche Teilnahme',
-  );
-
   // 11. Erstellerantwort nur durch den Ersteller, Threads nur durch Teilnehmende.
-  const adviserResponse = await scalar(
-    "select id from public.task_decision_responses where decision_id=$1 and participant_id=$2", [decisionId, await participant(advising)]);
-  await as(advising);
+  const memberResponse = await scalar(
+    "select id from public.task_decision_responses where decision_id=$1 and participant_id=$2", [decisionId, await participant(decisionId, member)]);
+  await as(member);
   await request(faction);
   await rejects(
-    q("update public.task_decision_responses set creator_response='ja' where id=$1", [adviserResponse]),
+    q("update public.task_decision_responses set creator_response='ja' where id=$1", [memberResponse]),
     '42501', 'Nicht-Ersteller darf die Erstellerantwort nicht setzen',
   );
   await as(managing);
   await request(faction);
-  await q("update public.task_decision_responses set creator_response='ja' where id=$1", [adviserResponse]);
+  await q("update public.task_decision_responses set creator_response='ja' where id=$1", [memberResponse]);
 
   // 12. Teilnehmerverwaltung: nur Geschäftsführung/Beratung, nie Übertragung.
   await as(secretary);
@@ -580,7 +596,7 @@ try {
   await request(faction);
   await rejects(
     q('update public.task_decision_participants set user_id=$1 where decision_id=$2 and user_id=$3',
-      [member, decisionId, advising]),
+      [member, decisionId, member2]),
     '42501', 'Teilnahmen sind nicht übertragbar',
   );
 

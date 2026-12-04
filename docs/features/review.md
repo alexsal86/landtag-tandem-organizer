@@ -700,7 +700,8 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 ### `decisions.fraktion-procedures`
 
-- scripts/test-fraktion-decisions.mjs lief in PGlite und deckt Rollenrechte, Fassungsschutz, Teilnehmende, Antworten, Fristen und alternative Schreibpfade ab. Er ersetzt keine echte Supabase-/PostgreSQL-Instanz, keine realen JWT-Sitzungen und keine Sicherheitsabnahme.
+- scripts/test-fraktion-decisions.mjs lief in PGlite, lädt zusätzlich die vorhandenen Schreibpfade 20261202010000 und 20261202040000 und antwortet über respond_to_decision. Er deckt Rollenrechte, Fassungsschutz, Teilnehmende, politische und administrative Antworten sowie alternative Schreibpfade ab, ersetzt aber keine echte Supabase-/PostgreSQL-Instanz, keine realen JWT-Sitzungen und keine Sicherheitsabnahme.
+- Politische Beschlüsse verlangen zusätzlich zur Aktion fraktion.decisions.vote die Rolle fraktionsmitglied; Mitzeichnung nutzt cosign, fachliche Freigabe nutzt approve. Echte Matrix-/E-Mail-Zustellung und die vollständige Oberfläche sind nicht abgenommen.
 - Freischaltsperre und Default Deny sind aktiv. Sicherheitsabnahme, vollständige Oberfläche und Fraktions-Folgeaktionen stehen aus.
 - Vor Freischaltung die Sicherheitsabnahme in docs/fraktion-decisions.md vollständig nachweisen.
 - JWT-Isolation, Fassungsschutz, Stimmen und Folgeaktionen in einer echten isolierten Datenbank mit den späteren Migrationen ausführen.

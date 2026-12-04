@@ -1747,7 +1747,7 @@ Die Entscheidungsübersicht sucht Titel und Beschreibung serverseitig über eine
 - Keine.
 
 ### `decisions.fraktion-procedures` — Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe
-Bereitet gesperrte Fraktionsverfahren in der vorhandenen Engine mit unveränderlicher Fassung, persönlicher Teilnahme und expliziten Aktionen vor. Der zentrale Lesepfad folgt erst nach der Freischaltung der Fraktionsmitgliedschaft; eine aufbewahrte Fassung sperrt das endgültige Löschen ihrer Entscheidung.
+Bereitet gesperrte Fraktionsverfahren in der vorhandenen Engine mit unveränderlicher Fassung, persönlicher Teilnahme und expliziten Aktionen vor. Politische Fraktionsbeschlüsse werden nur von Abgeordneten mit persönlichem Stimmrecht (fraktionsmitglied) getragen; Geschäftsführung, Beratung und Verwaltung können vorbereiten und begleiten, aber nicht abstimmen oder als Stimmberechtigte aufgenommen werden. Mitzeichnung und fachliche Freigabe bleiben getrennte administrative Aktionspfade, Büroentscheidungen bleiben unverändert. Der zentrale Lesepfad folgt erst nach der Freischaltung der Fraktionsmitgliedschaft; eine aufbewahrte Fassung sperrt das endgültige Löschen ihrer Entscheidung.
 
 - **Kategorie:** fachlich
 - **Implementierung:** deaktiviert
@@ -1760,7 +1760,7 @@ Bereitet gesperrte Fraktionsverfahren in der vorhandenen Engine mit unveränderl
 - **Services:** —
 - **Hooks:** —
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `can_access_decision`, `user_can_access_task_decision`, `create_fraktion_decision`, `get_fraktion_decision_version`, `fraktion_decision_capabilities`, `private.decision_manager`, `private.decision_member`, `private.fraktion_decision_allowed`, `private.keep_fraktion_version`, `private.guard_fraktion_decision_delete`
+- **Datenbankfunktionen:** `can_access_decision`, `user_can_access_task_decision`, `create_fraktion_decision`, `get_fraktion_decision_version`, `fraktion_decision_capabilities`, `private.decision_manager`, `private.decision_member`, `private.fraktion_decision_allowed`, `private.keep_fraktion_version`, `private.guard_fraktion_decision_delete`, `respond_to_decision`
 - **Tabellen:** `task_decisions`, `task_decision_participants`, `task_decision_responses`
 - **Abhängigkeiten:** —
 - **Selbsttests:** `access-boundaries`
@@ -1773,13 +1773,17 @@ Bereitet gesperrte Fraktionsverfahren in der vorhandenen Engine mit unveränderl
 
 - supabase/migrations/20261204001900_fraktion_decision_procedures.sql
 - supabase/migrations/20261204002301_fraktion_decision_completion.sql
+- supabase/migrations/20261204002302_fraktion_decision_vote_rights.sql
+- supabase/migrations/20261202010000_decision_single_vote_write_path.sql
+- supabase/migrations/20261202040000_decision_server_side_rules.sql
 - src/features/decisions/api.ts
 - src/features/selftest/scenarios/access-boundaries.ts
 - scripts/test-fraktion-decisions.mjs
 
 **Bekannte Einschränkungen**
 
-- scripts/test-fraktion-decisions.mjs lief in PGlite und deckt Rollenrechte, Fassungsschutz, Teilnehmende, Antworten, Fristen und alternative Schreibpfade ab. Er ersetzt keine echte Supabase-/PostgreSQL-Instanz, keine realen JWT-Sitzungen und keine Sicherheitsabnahme.
+- scripts/test-fraktion-decisions.mjs lief in PGlite, lädt zusätzlich die vorhandenen Schreibpfade 20261202010000 und 20261202040000 und antwortet über respond_to_decision. Er deckt Rollenrechte, Fassungsschutz, Teilnehmende, politische und administrative Antworten sowie alternative Schreibpfade ab, ersetzt aber keine echte Supabase-/PostgreSQL-Instanz, keine realen JWT-Sitzungen und keine Sicherheitsabnahme.
+- Politische Beschlüsse verlangen zusätzlich zur Aktion fraktion.decisions.vote die Rolle fraktionsmitglied; Mitzeichnung nutzt cosign, fachliche Freigabe nutzt approve. Echte Matrix-/E-Mail-Zustellung und die vollständige Oberfläche sind nicht abgenommen.
 - Freischaltsperre und Default Deny sind aktiv. Sicherheitsabnahme, vollständige Oberfläche und Fraktions-Folgeaktionen stehen aus.
 
 **Offene Prüfpunkte**

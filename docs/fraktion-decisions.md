@@ -22,15 +22,34 @@ Die Migration `20261204002301` ändert ausschließlich die vorbereitete Engine, 
 - Alle Entscheidungs-RPCs behalten den ausdrücklichen Mandantenparameter aus `20261202320000`; die mandantenlosen Überladungen bleiben für `authenticated` gesperrt. Der Mandantenwechsel leert den Query-Client und setzt den aktiven Scope neu, sodass keine Antwort, Fassung oder Teilnehmerzeile aus dem vorherigen Mandanten weiterverwendet wird. Bei HTTP-Aufrufen muss `x-tenant-id` dem gewählten Fraktionsmandanten entsprechen.
 - Es gibt weiterhin keine Standardfreigabe: `private.fraktion_decision_release` bleibt leer, `action_permissions` erhält keinen Fraktionsstandard, und alle sechs Aktionen bleiben ohne ausdrücklich konfigurierte Regel gesperrt.
 
+## Politische und administrative Verfahren
+
+`beschluss` ist die politische Entscheidung der Fraktion. Sie wird von Abgeordneten mit persönlichem Stimmrecht getragen:
+
+- Teilnehmende eines politischen Beschlusses müssen aktive `fraktionsmitglieder` sein. Geschäftsführung, parlamentarische Beratung und Fraktionsverwaltung können das Verfahren vorbereiten, verwalten und begleiten, aber weder als Stimmberechtigte aufgenommen werden noch eine persönliche Stimme abgeben.
+- Die konfigurierte Aktion `fraktion.decisions.vote` bleibt eine notwendige Aktionsprüfung, ist für den politischen Beschluss aber nicht ausreichend. Zusätzlich gilt die Rolle `fraktionsmitglied`.
+- Die persönliche Stimme verlangt die eigene authentifizierte Teilnehmerzeile. Dienstkonten, Tokenwege und Stellvertretungen können keine persönliche Abgeordnetenstimme abgeben; die vorhandene Prüfung bleibt zuständig.
+- Der Ersteller kann nicht Teilnehmender seines eigenen politischen Beschlusses werden, auch nicht über die Teilnehmerverwaltung.
+
+`mitzeichnung` und `fachliche_freigabe` sind administrative Verfahrensarten und bleiben getrennt:
+
+- `mitzeichnung` nutzt `fraktion.decisions.cosign` und die vorhandenen Antwortoptionen.
+- `fachliche_freigabe` nutzt `fraktion.decisions.approve`.
+- Für beide gelten die vorhandenen Teilnehmer- und Aktionsprüfungen aus `20261204001900` unverändert.
+
+Büroentscheidungen bleiben unberührt. Sie besitzen keine Fraktionsfassung und laufen weiterhin ausschließlich über die bestehenden Büroregeln und den vorhandenen Schreibpfad.
+
+Die Folge-Migration `20261204002302` ergänzt nur diese Unterscheidung. Lesepfad, unveränderliche Fassung und Löschsperre aus `20261204002301` werden nicht wiederholt.
+
 ## Tests
 
-`scripts/test-fraktion-decisions.mjs` prüft die echten Migrationen `20261204001900` und `20261204002301` in einer isolierten PGlite-Datenbank:
+`scripts/test-fraktion-decisions.mjs` prüft die echten Migrationen `20261204001900`, `20261202010000`, `20261202040000`, `20261204002301` und `20261204002302` in einer isolierten PGlite-Datenbank:
 
-- **Positiv:** Freischaltung und konfigurierte Aktionen, Rollenrechte aller vier Fraktionsrollen, Anlegen eines Beschlusses, idempotente Wiederholung, SHA-256-Fassung, zentrale Lese- und Fähigkeitspfade, persönliche Stimme, Mitzeichnung, fachliche Freigabe, Erstellerantwort, Feststellung durch die Geschäftsführung.
-- **Negativ:** fehlende Freischaltung, fremder `x-tenant-id`-Kontext, Creator als Teilnehmender, leere Teilnehmerliste, unbekannte Verfahrensart, typfremde Teilnahme (Fraktionsverwaltung bei Mitzeichnung, Fraktionsmitglied bei fachlicher Freigabe), fremde Stimme, Stimme ohne eigene Teilnehmerzeile, Fremdänderung der Erstellerantwort, Übertragung von Teilnahmen, direkter INSERT ohne Fassung, Löschen der Fassung, endgültiges Löschen der Entscheidung, Dienstkonto-Schreibpfad.
-- **Regression:** Büro-Entscheidungen bleiben unverändert lesbar; nach Entzug der Freischaltung sind Fähigkeiten, Lesen und Fassungsabruf wieder gesperrt; die Freischalttabelle bleibt leer.
+- **Positiv:** Freischaltung und konfigurierte Aktionen, Rollenrechte der vier Fraktionsrollen (Lesen, Verwalten, Mitzeichnen, Freigeben), Anlegen eines politischen Beschlusses mit zwei `fraktionsmitgliedern`, idempotente Wiederholung, SHA-256-Fassung, zentrale Lese- und Fähigkeitspfade, persönliche Stimme über den vorhandenen `respond_to_decision`-Pfad, Mitzeichnung, fachliche Freigabe, Erstellerantwort, Feststellung durch die Geschäftsführung sowie eine unveränderte Büroentscheidung über denselben Schreibpfad.
+- **Negativ:** fehlende Freischaltung, fremder `x-tenant-id`-Kontext, Creator als Teilnehmender, leere Teilnehmerliste, unbekannte Verfahrensart, politischer Beschluss mit parlamentarischer Beratung als Teilnehmende, typfremde Teilnahme (Fraktionsverwaltung bei Mitzeichnung, Fraktionsmitglied bei fachlicher Freigabe), Stimme ohne eigene Teilnehmerzeile, Fremdänderung der Erstellerantwort, Übertragung von Teilnahmen, direkter INSERT ohne Fassung, Löschen der Fassung, endgültiges Löschen der Entscheidung, Dienstkonto-Schreibpfad.
+- **Regression:** Büro-Entscheidungen bleiben unverändert les- und abstimmbar; nach Entzug der Freischaltung sind Fähigkeiten, Lesen und Fassungsabruf wieder gesperrt; die Freischalttabelle bleibt leer.
 
-Der Test läuft gegen ein minimales Schema mit den vorhandenen Entscheidungsschnittstellen. Er ersetzt keine Sicherheitsabnahme gegen die vollständige Anwendung und keine realen JWT-, Storage- oder Realtime-Pfade.
+Der Test lädt neben den Fraktionsmigrationen die vorhandenen Schreibpfade `20261202010000` und `20261202040000` und antwortet über `respond_to_decision`, nicht über eine vereinfachte Testfunktion. Er ersetzt weiterhin keine Sicherheitsabnahme gegen die vollständige Anwendung und keine realen JWT-, Storage- oder Realtime-Pfade.
 
 ## Berechtigungen und Kontext
 
@@ -38,12 +57,12 @@ Der Test läuft gegen ein minimales Schema mit den vorhandenen Entscheidungsschn
 | --- | --- |
 | `fraktion.decisions.read` | Alle vier Fraktionsrollen |
 | `fraktion.decisions.manage` | Geschäftsführung und parlamentarische Beratung |
-| `fraktion.decisions.vote` | Alle vier Fraktionsrollen |
+| `fraktion.decisions.vote` | Aktion für alle vier Fraktionsrollen; politische Stimme nur `fraktionsmitglied` |
 | `fraktion.decisions.cosign` | Geschäftsführung, parlamentarische Beratung und Fraktionsmitglied |
 | `fraktion.decisions.approve` | Parlamentarische Beratung |
 | `fraktion.decisions.finalize` | Geschäftsführung |
 
-Diese Rollenlisten begrenzen die konfigurierbaren Aktionsregeln. Sie gewähren allein keine Aktion. Objektregeln wie Ersteller, Teilnahme und Sichtbarkeit gelten zusätzlich.
+Diese Rollenlisten begrenzen die konfigurierbaren Aktionsregeln. Sie gewähren allein keine Aktion. Objektregeln wie Ersteller, Teilnahme und Sichtbarkeit gelten zusätzlich. Bei einem politischen `beschluss` ist die Aktion `fraktion.decisions.vote` außerdem nur zusammen mit der Rolle `fraktionsmitglied` wirksam; Mitzeichnung und fachliche Freigabe bleiben eigene Aktionspfade.
 
 Bei HTTP-Aufrufen muss `x-tenant-id` exakt dem gewählten Fraktionsmandanten entsprechen. Die bestehenden Bürohelfer und `matches_office_request` bleiben der Bürostandard. Nur die ausdrücklich aufgeführten Entscheidungsfunktionen verwenden den erweiterten Mitgliedschaftshelfer. Die organisatorische Bürozuordnung und das Lesemuster der Fachvermerke gewähren keine Entscheidungsrechte.
 
