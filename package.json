@@ -138,7 +138,8 @@
     "test:legal-base:migration:db": "node scripts/test-legal-base-migration.mjs",
     "postinstall": "node scripts/ensure-expo-query-string-compat.mjs",
     "test:law-annotations:db": "node scripts/test-law-annotations.mjs",
-    "test:legal-quality:db": "node scripts/test-legal-quality.mjs"
+    "test:legal-quality:db": "node scripts/test-legal-quality.mjs",
+    "test:legal-watchlist:db": "node scripts/test-legal-watchlist.mjs"
   },
   "dependencies": {
     "@eslint/js": "^10.0.1",

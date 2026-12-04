@@ -154,7 +154,7 @@ try {
     end $$;
   `);
 
-  await db.exec(await migration('20261204003000_fraktion_exchange.sql'));
+  await db.exec(await migration('20261204003100_fraktion_exchange.sql'));
 
   await db.exec(`
     insert into auth.users values

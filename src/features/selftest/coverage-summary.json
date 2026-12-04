@@ -2,8 +2,8 @@
   "schemaVersion": 2,
   "source": "src/integrations/supabase/types.ts",
   "counts": {
-    "total": 418,
-    "scenario": 159,
+    "total": 419,
+    "scenario": 160,
     "deferred": 117,
     "excluded": 142,
     "missing": 0,
@@ -1743,6 +1743,8 @@
         "legal_act_topics",
         "legal_act_versions",
         "law_catalog_pins",
+        "legal_watchlist",
+        "notifications",
         "law_fraktion_notes",
         "law_provision_notes",
         "knowledge_law_links",
@@ -1753,7 +1755,8 @@
         "knowledge",
         "legislation",
         "permissions",
-        "knowledge.law-topics"
+        "knowledge.law-topics",
+        "knowledge.legal-watchlist"
       ],
       "writes": [
         {
@@ -5054,6 +5057,14 @@
       "exception": null
     },
     {
+      "table": "legal_watchlist",
+      "status": "scenario",
+      "scenarios": [
+        "laws-catalog"
+      ],
+      "exception": null
+    },
+    {
       "table": "letter_archive_settings",
       "status": "excluded",
       "scenarios": [],
@@ -5459,6 +5470,7 @@
       "status": "scenario",
       "scenarios": [
         "decision-lifecycle",
+        "laws-catalog",
         "notification-inbox",
         "onboarding-hr",
         "social-content-lifecycle"

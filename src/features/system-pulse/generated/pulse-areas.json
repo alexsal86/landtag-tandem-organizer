@@ -2954,13 +2954,16 @@
             "Norm-Notizen validieren Norm und Fassung serverseitig, sind nicht direkt beschreibbar und bleiben auf das eigene Büro beschränkt",
             "Der Fraktions-Fachvermerk validiert die dauerhafte Norm, ist nicht direkt beschreibbar und wird nur über die Fraktionsaktion für parlamentarische Berater gepflegt",
             "Die aggregierte Corpus-Nutzung liefert nur Zählwerte und Akten, keine Fragetexte, Notizinhalte oder Bürozuordnungen; Suchzahlen beziehen sich auf den angefragten Zeitraum",
-            "Der Fraktions-Fachvermerk ist an die dauerhafte Norm gebunden, für verknüpfte Büros lesbar und nur für parlamentarische Berater über eine explizite Fraktionsaktion schreibbar"
+            "Der Fraktions-Fachvermerk ist an die dauerhafte Norm gebunden, für verknüpfte Büros lesbar und nur für parlamentarische Berater über eine explizite Fraktionsaktion schreibbar",
+            "Die Beobachtungsliste nimmt ausschließlich Akten und Themen an; eine Antwort mit Personen- oder Suchfeldern wird auf die freigegebenen Felder reduziert"
           ],
           "tables": [
             "legal_acts",
             "legal_act_topics",
             "legal_act_versions",
             "law_catalog_pins",
+            "legal_watchlist",
+            "notifications",
             "law_fraktion_notes",
             "law_provision_notes",
             "knowledge_law_links",
@@ -2972,7 +2975,8 @@
             "knowledge.law-provision-notes",
             "knowledge.law-topics",
             "knowledge.laws-catalog",
-            "knowledge.legal-usage"
+            "knowledge.legal-usage",
+            "knowledge.legal-watchlist"
           ],
           "steps": [
             {
@@ -3010,6 +3014,10 @@
             {
               "id": "no-local-law-api",
               "label": "Lokale Gesetzestabelle und Anlage-RPCs sind entfernt"
+            },
+            {
+              "id": "legal-watchlist-targets",
+              "label": "Beobachtungsliste bleibt auf Akten und Themen beschränkt"
             }
           ]
         },

@@ -3036,6 +3036,11 @@
       "id": "knowledge.law-topics",
       "name": "Gesetzesthemen und Ministeriumsvorschläge",
       "area": "wissen"
+    },
+    {
+      "id": "knowledge.legal-watchlist",
+      "name": "Beobachtungsliste für Gesetzesakten und kuratierte Themen",
+      "area": "wissen"
     }
   ],
   "legal_act_versions": [
@@ -3092,6 +3097,11 @@
     {
       "id": "knowledge.legal-quality",
       "name": "Importprüfung, Konfliktworkflow und Qualitätsdashboard",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.legal-watchlist",
+      "name": "Beobachtungsliste für Gesetzesakten und kuratierte Themen",
       "area": "wissen"
     }
   ],
@@ -3164,6 +3174,11 @@
     {
       "id": "knowledge.legal-usage",
       "name": "Aggregierte Nutzung des Rechtsbestands inklusive Suche und Normaufrufen",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.legal-watchlist",
+      "name": "Beobachtungsliste für Gesetzesakten und kuratierte Themen",
       "area": "wissen"
     },
     {
@@ -3383,6 +3398,13 @@
     {
       "id": "knowledge.legal-import",
       "name": "Quellunabhängiger Import strukturierter Gesetzesfassungen",
+      "area": "wissen"
+    }
+  ],
+  "legal_watchlist": [
+    {
+      "id": "knowledge.legal-watchlist",
+      "name": "Beobachtungsliste für Gesetzesakten und kuratierte Themen",
       "area": "wissen"
     }
   ],
@@ -3951,6 +3973,11 @@
       "area": "entscheidungen"
     },
     {
+      "id": "knowledge.legal-watchlist",
+      "name": "Beobachtungsliste für Gesetzesakten und kuratierte Themen",
+      "area": "wissen"
+    },
+    {
       "id": "notifications.inbox",
       "name": "Benachrichtigungen lesen und als gelesen markieren",
       "area": "arbeitsbereich"
@@ -4045,6 +4072,11 @@
     {
       "id": "knowledge.law-annotations",
       "name": "Textmarker, private Notizen, Erwähnungen und Aufgabenbezüge am Gesetzestext",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.legal-watchlist",
+      "name": "Beobachtungsliste für Gesetzesakten und kuratierte Themen",
       "area": "wissen"
     },
     {
@@ -5805,6 +5837,11 @@
     {
       "id": "knowledge.law-topics",
       "name": "Gesetzesthemen und Ministeriumsvorschläge",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.legal-watchlist",
+      "name": "Beobachtungsliste für Gesetzesakten und kuratierte Themen",
       "area": "wissen"
     },
     {

@@ -78,6 +78,7 @@ export const STANDARD_NOTIFICATION_TYPES = [
   { name: "social_post_reminder", label: "Social Post – Veröffentlichung steht an", category: "editorial" },
   { name: "social_post_approved", label: "Social Post – Freigegeben", category: "editorial" },
   { name: "social_post_approval_reopened", label: "Social Post – Freigabe erneut nötig", category: "editorial" },
+  { name: "legal_watch_update", label: "Beobachtete Gesetzesakte", category: "knowledge" },
 ];
 
 // Kanonische Briefanlässe – wortgleich mit DEFAULT_OCCASIONS in

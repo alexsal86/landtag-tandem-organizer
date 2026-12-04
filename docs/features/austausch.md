@@ -80,7 +80,7 @@ Veröffentlicht unveränderliche Pakete nur zwischen einer Fraktion und einem au
 
 **Nachweise im Quellcode**
 
-- supabase/migrations/20261204003000_fraktion_exchange.sql
+- supabase/migrations/20261204003100_fraktion_exchange.sql
 - scripts/test-fraktion-exchange.mjs
 - src/features/exchange/ExchangeWorkspace.tsx
 - src/features/exchange/api.ts

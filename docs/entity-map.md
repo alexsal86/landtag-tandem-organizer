@@ -2,13 +2,13 @@
 
 _Auto-generiert mit `npm run update:feature-catalog` aus den Fremdschlüsseln in `src/integrations/supabase/types.ts`. Nicht von Hand bearbeiten._
 
-418 Tabellen, 615 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
+419 Tabellen, 617 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
 
 ## Zentrale Tabellen
 
 Tabellen mit mindestens drei eingehenden Verweisen.
 
-### `tenants` — 182 eingehende Verweise
+### `tenants` — 183 eingehende Verweise
 
 | Von | Spalte |
 |---|---|
@@ -113,6 +113,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `law_text_highlights` | `tenant_id` |
 | `legal_act_topics` | `tenant_id` |
 | `legal_search_history` | `tenant_id` |
+| `legal_watchlist` | `tenant_id` |
 | `letter_occasions` | `tenant_id` |
 | `letter_template_settings` | `tenant_id` |
 | `login_customization` | `tenant_id` |
@@ -333,7 +334,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `starred_appointments` | `appointment_id` |
 | `task_decisions` | `appointment_id` |
 
-### `legal_acts` — 14 eingehende Verweise
+### `legal_acts` — 15 eingehende Verweise
 
 | Von | Spalte |
 |---|---|
@@ -351,6 +352,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `legal_import_conflicts` | `act_id` |
 | `legal_import_runs` | `act_id` |
 | `legal_provisions` | `act_id` |
+| `legal_watchlist` | `legal_act_id` |
 
 ### `contacts` — 13 eingehende Verweise
 
@@ -1148,6 +1150,8 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `legal_provisions` | `act_id` | `legal_acts` |
 | `legal_search_history` | `tenant_id` | `tenants` |
 | `legal_source_documents` | `source_key` | `legal_sources` |
+| `legal_watchlist` | `legal_act_id` | `legal_acts` |
+| `legal_watchlist` | `tenant_id` | `tenants` |
 | `letter_collaborators` | `letter_id` | `letters` |
 | `letter_comments` | `parent_comment_id` | `letter_comments` |
 | `letter_comments` | `letter_id` | `letters` |

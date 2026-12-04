@@ -51,6 +51,7 @@ import type {
   LegalActVersionSummary,
 } from "./types";
 import { parseLegalActVersionDocument } from "./reader";
+import { parseLegalWatchlist } from "./watch";
 import {
   LAW_FULLTEXT_MIN_QUERY,
   LAW_FULLTEXT_PAGE_SIZE,
@@ -1474,6 +1475,64 @@ export function useLawProvisionTasks(
 }
 
 /** Verknüpft eine neu erstellte Aufgabe mit Gesetz, Norm und Fassung. */
+export const legalWatchlistKey = (
+  userId: string | undefined,
+  tenantId: string | undefined,
+) => [...lawsKey(userId, tenantId), "watchlist"] as const;
+
+/**
+ * Eigene Beobachtungen im aktiven Büro. Die RPC liefert ausschließlich Akten
+ * und Themen; die Antwort wird zusätzlich feldgenau geprüft, damit weder
+ * Suchbegriffe noch Personenkennungen in die Oberfläche gelangen.
+ */
+export function useLegalWatchlist() {
+  const { userId, tenantId } = useKnowledgeScope();
+  return useQuery({
+    queryKey: legalWatchlistKey(userId, tenantId),
+    enabled: Boolean(userId && tenantId),
+    staleTime: 30_000,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase
+        .rpc("legal_watchlist_list", { p_tenant: tenantId! })
+        .abortSignal(signal);
+      if (error) throw new Error(error.message);
+      return parseLegalWatchlist(data);
+    },
+  });
+}
+
+export interface LegalWatchInput {
+  legalActId?: string;
+  topicId?: string;
+  watching: boolean;
+}
+
+/** Setzt oder löst die eigene Beobachtung; die RPC prüft Büro und Ziel. */
+export function useLegalWatch() {
+  const client = useQueryClient();
+  const { userId, tenantId } = useKnowledgeScope();
+  return useMutation({
+    mutationFn: async (input: LegalWatchInput) => {
+      if (!userId || !tenantId) {
+        throw new Error("Bitte anmelden und ein Büro wählen.");
+      }
+      const { data, error } = await supabase.rpc("legal_watch_set", {
+        p_tenant: tenantId,
+        p_legal_act: input.legalActId ?? undefined,
+        p_topic: input.topicId ?? undefined,
+        p_watch: input.watching,
+      });
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    onSettled: () => {
+      void client.invalidateQueries({
+        queryKey: legalWatchlistKey(userId, tenantId),
+      });
+    },
+  });
+}
+
 export function useLawTaskLink() {
   const client = useQueryClient();
   const { userId, tenantId } = useKnowledgeScope();

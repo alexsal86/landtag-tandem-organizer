@@ -12924,6 +12924,49 @@ export type Database = {
         }
         Relationships: []
       }
+      legal_watchlist: {
+        Row: {
+          created_at: string
+          id: string
+          legal_act_id: string | null
+          tenant_id: string
+          topic_id: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          legal_act_id?: string | null
+          tenant_id: string
+          topic_id?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          legal_act_id?: string | null
+          tenant_id?: string
+          topic_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "legal_watchlist_legal_act_id_fkey"
+            columns: ["legal_act_id"]
+            isOneToOne: false
+            referencedRelation: "legal_acts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "legal_watchlist_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       letter_archive_settings: {
         Row: {
           auto_archive_days: number | null
@@ -26558,6 +26601,16 @@ export type Database = {
         Args: { p_limit?: number; p_query: string }
         Returns: Json
       }
+      legal_watch_set: {
+        Args: {
+          p_legal_act?: string | null
+          p_tenant: string
+          p_topic?: string | null
+          p_watch?: boolean
+        }
+        Returns: Json
+      }
+      legal_watchlist_list: { Args: { p_tenant: string }; Returns: Json }
       legal_admin_provision_hash: {
         Args: { p_heading: string; p_label: string; p_text_content: string }
         Returns: string

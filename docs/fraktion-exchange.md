@@ -1,6 +1,6 @@
 # Kontrollierter Austausch zwischen Fraktion und Büros
 
-Stand: 2026-12-04 · Migration `20261204003000_fraktion_exchange.sql`
+Stand: 2026-12-04 · Migration `20261204003100_fraktion_exchange.sql`
 
 Der Austauschdienst überträgt freigegebene, versionierte Pakete zwischen einer
 Fraktion und einem Büro. Er ersetzt keine der vorhandenen Fraktion-Büro-Fachwege

@@ -2120,6 +2120,85 @@
         "Aufgabenbezüge listen nur Aufgaben, die die normalen Aufgabenrichtlinien sichtbar machen; der Reader ist keine zweite Aufgabenpflege.",
         "Ein Browser-Klicktest von Clipboard, Auswahlmenü und Verlaufsdarstellung wurde nicht ausgeführt; geprüft sind Regeln, Komponenten- und Datenbankpfade."
       ]
+    },
+    {
+      "id": "knowledge.legal-watchlist",
+      "subarea": "Gesetzeskatalog",
+      "name": "Beobachtungsliste für Gesetzesakten und kuratierte Themen",
+      "description": "Persönliche Beobachtungsliste für den zentralen Rechtsbestand. Beobachtet werden ausschließlich einzelne veröffentlichte, nicht archivierte Akten und aktive Themen des eigenen Büros – keine Suchbegriffe, keine Schlagwortabos und keine Normen als eigenes Ziel. Bei Veröffentlichung einer neuen Fassung meldet der Datenbank-Trigger alle beobachtenden Personen der Akte und der Themen, denen die Akte bereits zugeordnet ist; wer Akte und Thema gleichzeitig beobachtet, erhält genau eine Meldung. Ein Rückzug meldet ohne Fassungsverweis und führt auf die Akte, eine Veröffentlichung führt auf die genaue neue Fassung. Die Meldung nutzt den bestehenden Typen-, Einstellungs- und Deep-Link-Mechanismus (neuer Typ legal_watch_update). Lesen darf jede Person nur ihre eigenen Zeilen; es gibt keine Follower-Zahlen, Empfängerlisten oder Verwaltungsauswertung, und die Oberfläche verwirft Personen-, Such- und Follower-Felder. Beim Zusammenführen von Themen werden Beobachtungen auf das Zielthema umgehängt.",
+      "category": "fachlich",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "ui",
+      "coverage": "selftest",
+      "testResult": "nicht-ausgefuehrt",
+      "routes": [
+        "/wissen/beobachtungen"
+      ],
+      "evidence": [
+        "supabase/migrations/20261204003000_legal_watchlist.sql",
+        "supabase/functions/_shared/tenant-seed.ts",
+        "src/features/knowledge/laws/watch.ts",
+        "src/features/knowledge/laws/hooks.ts",
+        "src/features/knowledge/laws/components/LegalWatchButton.tsx",
+        "src/features/knowledge/laws/components/LegalWatchlistPage.tsx",
+        "src/features/knowledge/laws/components/CentralLawDetail.tsx",
+        "src/utils/notificationDeepLinks.ts",
+        "src/features/selftest/scenarios/laws-catalog.ts",
+        "src/integrations/supabase/tenantScopedTables.ts",
+        "src/integrations/supabase/types.ts",
+        "docs/legal-watchlist.md"
+      ],
+      "components": [
+        "src/features/knowledge/laws/components/LegalWatchButton.tsx",
+        "src/features/knowledge/laws/components/LegalWatchlistPage.tsx",
+        "src/features/knowledge/laws/components/CentralLawDetail.tsx"
+      ],
+      "hooks": [
+        "src/features/knowledge/laws/hooks.ts"
+      ],
+      "services": [
+        "src/features/knowledge/laws/watch.ts"
+      ],
+      "rpcs": [
+        "legal_watch_set",
+        "legal_watchlist_list",
+        "legal_watch_notify_version",
+        "move_legal_watchlist_after_topic_merge"
+      ],
+      "tables": [
+        "legal_watchlist",
+        "legal_act_topics",
+        "legal_act_versions",
+        "legal_acts",
+        "topics",
+        "notifications",
+        "notification_types"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter",
+        "praktikant"
+      ],
+      "scenarios": [
+        "laws-catalog"
+      ],
+      "integrationTests": [
+        "scripts/test-legal-watchlist.mjs"
+      ],
+      "docs": [
+        "docs/legal-watchlist.md"
+      ],
+      "dependsOn": [
+        "knowledge.law-text-reader"
+      ],
+      "limitations": [
+        "Beobachtet werden nur Akten und Themen; Suchbegriffe, Normen und einzelne Fassungen sind bewusst kein Ziel, um keine Personendaten oder Interessenprofile abzuleiten.",
+        "Themen melden nur neue Fassungen bereits zugeordneter Akten; eine spätere Themenzuordnung löst keine Meldung aus.",
+        "Ein Rückzug nennt keinen Fassungslink, weil die zurückgezogene Fassung nicht mehr öffentlich lesbar ist.",
+        "Die Meldungen verwenden die bestehenden Benachrichtigungseinstellungen; ein eigener Zustellweg oder Push-Kanal wurde nicht ergänzt.",
+        "Ein Browser-Klicktest von Schalter und Beobachtungsseite wurde nicht ausgeführt; RPC-Vertrag, RLS, Meldungsinhalte, Deduplizierung und Themen-Merge sind im PGlite-Test geprüft."
+      ]
     }
   ]
 }
