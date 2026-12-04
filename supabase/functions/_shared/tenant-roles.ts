@@ -37,3 +37,17 @@ export function officeRoleFlags(role: OfficeRole | null) {
     isBueroleitungClaim: isBueroleitung,
   };
 }
+
+/** The selected tenant controls account provisioning; never borrow an office role. */
+export function tenantUserRoles(tenantType: unknown) {
+  return tenantType === "fraktion" ? FRAKTION_ROLES : tenantType === "buero" ? OFFICE_ROLES : [];
+}
+
+export function tenantUserRole(tenantType: unknown, role: unknown): OfficeRole | FraktionRole | null {
+  if (tenantType === "fraktion") return isFraktionRole(role) ? role : null;
+  if (tenantType === "buero") {
+    if (role == null || role === "none") return "mitarbeiter";
+    return isOfficeRole(role) ? role : null;
+  }
+  return null;
+}

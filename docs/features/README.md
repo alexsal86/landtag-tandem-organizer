@@ -23,9 +23,9 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | Funktionen mit Security-Test | 1 |
 | Funktionen ohne zugeordneten Test | 82 |
 | Funktionen ohne Dokumentationsverweis | 180 |
-| Funktionen mit bekannten Einschränkungen | 160 |
+| Funktionen mit bekannten Einschränkungen | 161 |
 | Nicht nachweisbar eingebundene Funktionen | 3 |
-| Technische Zuordnungen | 2202 |
+| Technische Zuordnungen | 2205 |
 
 ## Funktionsbereiche
 

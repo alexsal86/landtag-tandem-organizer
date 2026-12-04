@@ -3,7 +3,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.52.0';
 
 import { withSafeHandler } from "../_shared/security.ts";
 import { requireTenantAccess } from "../_shared/tenant-access.ts";
-import { isOfficeRole } from "../_shared/tenant-roles.ts";
+import { isOfficeRole, tenantUserRole } from "../_shared/tenant-roles.ts";
 import { revokeLegacyExposedMatrixAccess, revokeMatrixAccessForUser, type LegacyRevocationReport, type MatrixCredentialRow, type MatrixRevocationReport } from "../_shared/matrixRevocation.ts";
 import {
   seedStandardData,
@@ -204,12 +204,15 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
     };
 
     const { action } = body;
+    let createUserTenantType: string | null = null;
     if (['createUser', 'assignTenant', 'removeTenantMembership', 'deleteUser', 'updateRole'].includes(action) && body.tenantId && isPlatformAdmin) {
       const { data: target, error } = await supabaseAdmin.from('tenants')
         .select('tenant_type, is_active').eq('id', body.tenantId).maybeSingle();
-      if (error || target?.tenant_type !== 'buero' || !target.is_active) {
-        throw new HttpError(403, 'Diese Aktion erfordert ein aktives Abgeordnetenbüro');
+      const validTargetType = target?.tenant_type === 'buero' || (action === 'createUser' && target?.tenant_type === 'fraktion');
+      if (error || !validTargetType || !target?.is_active) {
+        throw new HttpError(403, action === 'createUser' ? 'Benutzeranlage erfordert einen aktiven Mandanten' : 'Diese Aktion erfordert ein aktives Abgeordnetenbüro');
       }
+      if (action === 'createUser') createUserTenantType = target.tenant_type;
     }
     console.log(`Action requested: ${action}`);
 
@@ -281,18 +284,16 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
       case 'createUser': {
         // Superadmin only
         if (!isPlatformAdmin) {
-          throw new Error('Only superadmin can create users');
+          throw new HttpError(403, 'Only superadmin can create users');
         }
 
         const { email, displayName, role, tenantId } = body;
-        if (!email || !displayName || !tenantId) {
+        if (typeof email !== 'string' || !email.trim() || typeof displayName !== 'string' || !displayName.trim() || !tenantId) {
           throw new Error('Email, displayName, and tenantId are required');
         }
 
-        if (role != null && !isOfficeRole(role) && role !== 'none') {
-          throw new HttpError(400, 'Ungültige Bürorolle');
-        }
-        const membershipRole = isOfficeRole(role) ? role : 'mitarbeiter';
+        const membershipRole = tenantUserRole(createUserTenantType, role);
+        if (!membershipRole) throw new HttpError(400, 'Ungültige Rolle für den gewählten Mandantentyp');
         const password = generatePassword();
 
         // Create user in auth
@@ -308,40 +309,55 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
           throw new Error(`Failed to create user: ${createError.message}`);
         }
 
-        // Create profile with tenant_id (required by NOT NULL constraint)
-        const { error: profileError } = await supabaseAdmin.from('profiles').insert({
-          user_id: newUser.user.id,
-          display_name: displayName,
-          tenant_id: tenantId
-        });
-        if (profileError) console.error('Profile creation error:', profileError);
-
-        // Create tenant membership
-        const { error: membershipError } = await supabaseAdmin.from('user_tenant_memberships').insert({
-          user_id: newUser.user.id,
-          tenant_id: tenantId,
-          role: membershipRole,
-          is_active: true
-        });
-        if (membershipError) console.error('Membership creation error:', membershipError);
-
-        // Assign role in user_roles table
-        if (role && role !== 'none') {
-          const { error: roleError } = await supabaseAdmin.from('user_roles').insert({
+        if (createUserTenantType === 'fraktion') {
+          try {
+            const { error: provisioningError } = await supabaseAdmin.rpc('provision_fraktion_user', {
+              p_actor_id: user.id, p_user_id: newUser.user.id, p_tenant_id: tenantId,
+              p_role: membershipRole, p_display_name: displayName.trim(),
+            });
+            if (provisioningError) throw provisioningError;
+          } catch {
+            const cleanup = await supabaseAdmin.auth.admin.deleteUser(newUser.user.id);
+            if (cleanup.error) console.error('Fraktionskonto konnte nach Provisionierungsfehler nicht entfernt werden:', newUser.user.id);
+            throw new HttpError(500, 'Fraktionskonto konnte nicht vollständig angelegt werden. Bitte erneut versuchen.');
+          }
+        } else {
+          // Create profile with tenant_id (required by NOT NULL constraint)
+          const { error: profileError } = await supabaseAdmin.from('profiles').insert({
             user_id: newUser.user.id,
-            role: role
+            display_name: displayName,
+            tenant_id: tenantId
           });
-          if (roleError) console.error('Role assignment error:', roleError);
-        }
+          if (profileError) console.error('Profile creation error:', profileError);
 
-        // Create user status
-        const { error: statusError } = await supabaseAdmin.from('user_status').insert({
-          user_id: newUser.user.id,
-          status_type: 'online',
-          notifications_enabled: true,
-          tenant_id: tenantId
-        });
-        if (statusError) console.error('Status creation error:', statusError);
+          // Create tenant membership
+          const { error: membershipError } = await supabaseAdmin.from('user_tenant_memberships').insert({
+            user_id: newUser.user.id,
+            tenant_id: tenantId,
+            role: membershipRole,
+            is_active: true
+          });
+          if (membershipError) console.error('Membership creation error:', membershipError);
+
+          // Assign role in user_roles table
+          if (role && role !== 'none') {
+            const { error: roleError } = await supabaseAdmin.from('user_roles').insert({
+              user_id: newUser.user.id,
+              role: role
+            });
+            if (roleError) console.error('Role assignment error:', roleError);
+          }
+
+          // Create user status
+          const { error: statusError } = await supabaseAdmin.from('user_status').insert({
+            user_id: newUser.user.id,
+            status_type: 'online',
+            notifications_enabled: true,
+            tenant_id: tenantId
+          });
+          if (statusError) console.error('Status creation error:', statusError);
+
+        }
 
         console.log('Tenant user created successfully');
         await logAdminAction(

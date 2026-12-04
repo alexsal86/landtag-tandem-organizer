@@ -18,13 +18,14 @@ interface Props {
   allUsers: UserWithTenants[];
   onChanged: () => void;
   onCreateFraktion: () => void;
+  onCreateUser: (tenantId: string) => void;
 }
 
 interface BueroLink { id: string; buero_tenant_id: string; valid_from: string }
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : "Aktion fehlgeschlagen");
 
-export function SuperadminFraktionManagement({ tenants, allUsers, onChanged, onCreateFraktion }: Props) {
+export function SuperadminFraktionManagement({ tenants, allUsers, onChanged, onCreateFraktion, onCreateUser }: Props) {
   const fraktion = tenants.find((t) => t.tenant_type === "fraktion") ?? null;
   const bueros = tenants.filter((t) => t.tenant_type === "buero");
   const [name, setName] = useState("");
@@ -140,7 +141,8 @@ export function SuperadminFraktionManagement({ tenants, allUsers, onChanged, onC
       <Card>
         <CardHeader>
           <CardTitle>Fraktions-Personal & Rollen</CardTitle>
-          <CardDescription>Neue Konten legst du unter „Neuer Benutzer" an und ordnest sie hier zu.</CardDescription>
+          <CardDescription>Neue Konten erhalten direkt eine Rolle in dieser Fraktion. Bestehende Konten können unten zugeordnet werden.</CardDescription>
+          <Button className="w-fit" disabled={!fraktion.is_active} onClick={() => onCreateUser(fraktion.id)}><Plus className="mr-2 h-4 w-4" />Fraktionsbenutzer erstellen</Button>
         </CardHeader>
         <CardContent className="space-y-4">
           {FRAKTION_ROLES.map((r) => {

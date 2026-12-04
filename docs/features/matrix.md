@@ -244,7 +244,7 @@ Die Spalten zählen **zugeordnete** Prüfungen, nicht bestandene Läufe. „Erge
 | `admin.onboarding-login` | verwaltung | administrativ | implementiert | rollenabhängig | kein Test | nicht-ausgefuehrt | 0 | 0 | 0 | 0 | nein |
 | `settings.personal-tabs` | verwaltung | fachlich | implementiert | UI | Unit-Test | nicht-ausgefuehrt | 0 | 1 | 0 | 0 | nein |
 | `admin.users-sessions` | verwaltung | administrativ | implementiert | rollenabhängig | Unit-Test | unbekannt | 0 | 2 | 0 | 0 | ja |
-| `admin.fraktion-roles` | verwaltung | administrativ | implementiert | rollenabhängig | Selbsttest | unbekannt | 1 | 1 | 1 | 0 | ja |
+| `admin.fraktion-roles` | verwaltung | administrativ | implementiert | rollenabhängig | Selbsttest | bestanden | 1 | 3 | 3 | 0 | ja |
 | `admin.tenant-topology` | verwaltung | administrativ | implementiert | rollenabhängig | Selbsttest | unbekannt | 1 | 0 | 3 | 0 | ja |
 | `admin.tenants` | verwaltung | administrativ | implementiert | rollenabhängig | Unit-Test | unbekannt | 0 | 2 | 1 | 0 | ja |
 | `admin.feature-catalog` | verwaltung | administrativ | implementiert | rollenabhängig | Unit-Test | unbekannt | 0 | 7 | 0 | 0 | ja |

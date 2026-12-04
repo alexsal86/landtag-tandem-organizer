@@ -1,5 +1,5 @@
 import type { Tables } from "@/integrations/supabase/types";
-import { FRAKTION_ROLES, isOfficeRole, officeRoleFlags } from "../../../../supabase/functions/_shared/tenant-roles";
+import { FRAKTION_ROLES, isOfficeRole, officeRoleFlags, tenantUserRoles, tenantUserRole } from "../../../../supabase/functions/_shared/tenant-roles";
 import { supabase } from "@/integrations/supabase/client";
 import { canDecide } from "@/features/appointment-requests/logic";
 import { scopeTenantUrl } from "@/integrations/supabase/tenantScopeFetch";
@@ -20,6 +20,18 @@ export const accessBoundariesScenario: TestScenario = {
   checks: ["Fraktionsaktionen sind im Büro und bei unbekannter Regel gesperrt", "Fraktionsmandanten bleibt die Aufgabenfreigabe verwehrt; im Büro gilt die jeweilige Berechtigungsregel", "Fraktionszuordnungen sind typgerecht, zeitlich eindeutig und der Plattformverwaltung vorbehalten", "Fachdatenabfragen werden zentral auf das aktive Büro begrenzt", "Schreibversuch mit fremder Büro-ID scheitert am Client-Schutz oder an RLS", "Unberechtigte Rolle darf nicht entscheiden", "Berechtigte Rolle darf ablehnen", "Matrix-Zugangstoken ist nur für die eigene user_id lesbar", "Gelesene Matrix-Zugangsdaten liegen nur in Büros mit aktiver Mitgliedschaft", "Ausscheiden meldet den Matrix-Zugang am Homeserver ab, entfernt erst danach die Zeile und wiederholt fehlgeschlagene Sperrungen", "Von allen Geräten abmelden widerruft über das JWT und meldet Erfolg erst nach Bestätigung",         "Altbestand der Matrix-Tokens wird nicht mehr verwendet und kontrolliert widerrufen",         "Die Verwaltung zählt den Altbestand zuerst im Trockenlauf, widerruft erst nach Bestätigung und meldet widerrufene, fehlgeschlagene und verbliebene Zeilen", "Von allen abmelden widerruft serverseitig und beendet danach sofort die lokale Sitzung"],
   limitations: ["Getestet wird die aktuelle Rolle. Für die vollständige Rollenmatrix mit beiden Testkonten ausführen.", "Lesetrennung zweier existierender Büros erfordert eine separate Testumgebung mit zwei Konten."],
   steps: [
+    {
+      id: "tenant-user-role-type", label: "Benutzeranlage trennt Büro- und Fraktionsrollen", kind: "logic",
+      run: async () => {
+        const valid = FRAKTION_ROLES.every(({ value }) => tenantUserRole("fraktion",value) === value && tenantUserRole("buero",value) === null)
+          && tenantUserRoles("buero").every(({ value }) => tenantUserRole("fraktion",value) === null)
+          && tenantUserRoles("fraktion").length === 4
+          && tenantUserRole("fraktion",null) === null && tenantUserRole("fraktion","none") === null
+          && tenantUserRole("unknown","mitarbeiter") === null
+          && tenantUserRole("buero",null) === "mitarbeiter";
+        return {ok: valid, message: "Der Zielmandant bestimmt die zulässigen Rollen; Fraktionskonten erhalten keinen Büro-Fallback."};
+      },
+    },
     {
       id: "fraktion-decisions-release",
       label: "Fraktionsverfahren bleiben bis zur gesonderten Abnahme gesperrt",

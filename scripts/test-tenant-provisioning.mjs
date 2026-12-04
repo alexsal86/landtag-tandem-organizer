@@ -62,6 +62,8 @@ const tenantRoles = loadModule('supabase/functions/_shared/tenant-roles.ts');
 function createFakeClient(options = {}) {
   const inserts = [];
   const factionCalls = [];
+  const factionUserCalls = [];
+  const deletedAuthUsers = [];
   const keyedCalls = [];
   const receipts = new Map();
   let authUserCreations = 0;
@@ -118,7 +120,7 @@ function createFakeClient(options = {}) {
       range() { return chain; },
       limit() { return chain; },
       maybeSingle: async () => ({ data: table === 'tenants' ? {
-        tenant_type: options.tenantType ?? 'buero', is_active: true,
+        tenant_type: options.tenantType ?? 'buero', is_active: options.tenantActive ?? true,
       } : null, error: null }),
       single: async () => options.tenantError
         ? { data: null, error: options.tenantError }
@@ -149,6 +151,10 @@ function createFakeClient(options = {}) {
         receipts.set(args.p_request_id, saved);
         return { data: saved, error: null };
       }
+      if (name === 'provision_fraktion_user') {
+        factionUserCalls.push(args);
+        return { data: null, error: options.factionUserError ?? null };
+      }
       if (name === 'provision_fraktion_tenant') {
         factionCalls.push(args);
         return options.tenantError
@@ -164,6 +170,7 @@ function createFakeClient(options = {}) {
         error: null,
       }),
       admin: {
+        deleteUser: async id => { deletedAuthUsers.push(id); return {error: null}; },
         createUser: async () => {
           authUserCreations++;
           return options.createUserError
@@ -174,7 +181,7 @@ function createFakeClient(options = {}) {
     },
   };
 
-  return { client, inserts, updates, selects, columnProblems, factionCalls, keyedCalls,
+  return { client, inserts, updates, selects, columnProblems, factionCalls, factionUserCalls, deletedAuthUsers, keyedCalls,
     authUserCreations: () => authUserCreations };
 }
 
@@ -530,7 +537,44 @@ async function run() {
     assert.equal(rowsOf(fake.inserts, 'user_tenant_memberships').length, 1);
   }
 
-  for (const action of ['assignTenant', 'updateRole', 'createUser']) {
+  for (const {value: role} of tenantRoles.FRAKTION_ROLES) {
+    const fake = createFakeClient({isSuperadmin: true, tenantType: 'fraktion'});
+    const result = await json(await call(loadHandler(fake.client), {
+      action: 'createUser', email: 'fraktion@example.org', displayName: 'Fraktion Test', tenantId: NEW_TENANT, role,
+    }));
+    assert.equal(result.status, 200);
+    assert.equal(result.body.success, true);
+    assert.equal(fake.factionUserCalls.length, 1);
+    assert.equal(fake.factionUserCalls[0].p_role, role);
+    assert.equal(fake.factionUserCalls[0].p_actor_id, ADMIN_ID);
+    assert.equal(fake.factionUserCalls[0].p_tenant_id, NEW_TENANT);
+    assert.equal(rowsOf(fake.inserts, 'user_roles').length, 0);
+    assert.equal(rowsOf(fake.inserts, 'user_tenant_memberships').length, 0, 'RPC owns atomic faction writes');
+  }
+  for (const [options, role, expected] of [
+    [{tenantType: 'fraktion'}, 'mitarbeiter', 400],
+    [{tenantType: 'fraktion'}, 'none', 400],
+    [{tenantType: 'fraktion'}, undefined, 400],
+    [{tenantType: 'buero'}, 'fraktionsverwaltung', 400],
+    [{tenantType: 'fraktion', tenantActive: false}, 'fraktionsverwaltung', 403],
+    [{tenantType: 'other'}, 'fraktionsverwaltung', 403],
+  ]) {
+    const fake = createFakeClient({isSuperadmin: true, ...options});
+    const result = await json(await call(loadHandler(fake.client), {action:'createUser', email:'test@example.org', displayName:'Test', tenantId:NEW_TENANT, role}));
+    assert.equal(result.status,expected);
+    assert.equal(fake.authUserCreations(),0);
+    assert.equal(fake.factionUserCalls.length,0);
+  }
+  {
+    const fake = createFakeClient({isSuperadmin:true,tenantType:'fraktion',factionUserError:{message:'transaction failed'}});
+    const result=await json(await call(loadHandler(fake.client),{action:'createUser',email:'test@example.org',displayName:'Test',tenantId:NEW_TENANT,role:'fraktionsverwaltung'}));
+    assert.equal(result.status,500);
+    assert.deepEqual(fake.deletedAuthUsers,['new-user']);
+    assert.equal(result.body.success,false);
+    assert.equal(result.body.user,undefined);
+  }
+
+  for (const action of ['assignTenant', 'updateRole']) {
     const fake = createFakeClient({ isSuperadmin: true, tenantType: 'fraktion' });
     const { status } = await json(await call(loadHandler(fake.client), {
       action, userId: SOURCE_TENANT, tenantId: NEW_TENANT, role: 'abgeordneter',
