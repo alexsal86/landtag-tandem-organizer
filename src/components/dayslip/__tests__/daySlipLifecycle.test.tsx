@@ -517,6 +517,22 @@ describe("Tageszettel lifecycle", () => {
     expect(old.data).toMatchObject({ carriedTo: { "line-1": today() } });
     expect(result.current.carryEntries).toHaveLength(0);
   });
+  it("übernimmt aus der Vortagsansicht nur die offenen Punkte dieses Tages", async () => {
+    const older = shiftDayKey(today(), -2);
+    const newer = shiftDayKey(today(), -1);
+    db.tables.set("day_slips", [
+      { user_id: "user-a", tenant_id: "tenant", day_key: older, data: day("Ältere offene Arbeit") },
+      { user_id: "user-a", tenant_id: "tenant", day_key: newer, data: day("Neuere offene Arbeit") },
+    ]);
+    const { result } = await openStore();
+    expect(result.current.carryEntries).toHaveLength(2);
+    act(() => { expect(result.current.carryOverDay(newer)).toBe(true); });
+    const carried = extractLinesFromHtml(result.current.todayData.html).map(line => line.text);
+    expect(carried).toContain("Neuere offene Arbeit");
+    expect(carried).not.toContain("Ältere offene Arbeit");
+    // Der übernommene Vortag verlässt die Liste, der andere bleibt offen.
+    expect(result.current.carryEntries.map(entry => entry.text)).toEqual(["Ältere offene Arbeit"]);
+  });
   it("uses the inserted deadline line ID and keeps repeated completion events checked", async () => {
     // Die Frist muss heute liegen; ohne Fälligkeit liefert die Abfrage sie zu Recht nicht.
     db.tables.set("tasks", [{ id: "deadline-task", title: "Due today", tenant_id: "tenant", user_id: "user-a", status: "open", due_date: `${today()}T14:00:00Z` }]);

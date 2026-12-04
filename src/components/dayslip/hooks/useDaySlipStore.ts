@@ -286,6 +286,26 @@ export function useDaySlipStore(userId: string, tenantId: string, options?: DayS
     void flush(undefined, { force: true });
   }, [flush, offerLocalUndo, ready, setStore, storeRef, todayKey]);
 
+  /**
+   * Übernimmt nur die offenen bzw. fälligen Punkte eines einzelnen Vortags in
+   * heute. So lässt sich die Vortagsansicht abschließen, ohne Arbeit aus
+   * anderen Tagen mitzunehmen; der Vortag merkt sich die Übernahme.
+   */
+  const carryOverDay = useCallback((dayKey: string): boolean => {
+    if (!ready || processing.current || storeRef.current[todayKey]?.completedAt) return false;
+    if (dayKey >= todayKey || !storeRef.current[dayKey]) return false;
+    const before = storeRef.current;
+    const lines = collectCarryLines(before, todayKey).filter(line => line.sourceDayKey === dayKey);
+    if (!lines.length) return false;
+    const next = carryLines(before, todayKey, lines);
+    if (next === before) return false;
+    setStore(next);
+    setEditorReloadToken(token => token + 1);
+    offerLocalUndo("Zeilen übernommen", "Rückgängig entfernt nur unveränderte, übernommene Zeilen; bearbeitete bleiben stehen.", before, next);
+    void flush(undefined, { force: true });
+    return true;
+  }, [flush, offerLocalUndo, ready, setStore, storeRef, todayKey]);
+
   const createResolvedItem = useCallback(async (item: ResolvedItem, key: string) => {
     if (!isExportTarget(item.target)) return;
     return createExportTarget({
@@ -652,7 +672,7 @@ export function useDaySlipStore(userId: string, tenantId: string, options?: DayS
     weekPlan: settings.weekPlan, setWeekPlan, setMood, acknowledgeAgePrompt, clearAgePromptAnswer,
     editorRef, editorReadyVersion, editorReloadToken, editorConfig,
     allLineEntries, struckLineIds, resolvedItems, resolvedByLineId, openLines, unresolvedCount: openLines.length, triageEntries, archiveDays,
-    carryEntries, carryOver, moveLineToDay, attachToAppointment, toggleStrike, appendLinesToToday, insertStructuredLines, deleteLine, restoreLine, toggleResolveLine, updateTaskOptions,
+    carryEntries, carryOver, carryOverDay, moveLineToDay, attachToAppointment, toggleStrike, appendLinesToToday, insertStructuredLines, deleteLine, restoreLine, toggleResolveLine, updateTaskOptions,
     createFromLine, completeDay, reopenDay, onEditorChange, handleEditorReady,
     reconcileLinks, deadlineError,
   };

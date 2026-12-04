@@ -636,6 +636,16 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
                   : <>Nicht abgeschlossen. {viewOpenCount > 0
                     ? `${viewOpenCount} offene ${viewOpenCount === 1 ? "Punkt wird" : "Punkte werden"} dir heute zur Übernahme angeboten.`
                     : "Alle Punkte sind abgehakt oder zugewiesen."}</>}
+                {!dayView.completedAt && viewOpenCount > 0 && canDropToDaySlip && (
+                  <button
+                    type="button"
+                    className="mt-1 rounded border border-palette-amber/50 px-2 py-0.5 hover:bg-palette-amber/20"
+                    title="Legt die offenen und fälligen Zeilen dieses Tages auf den heutigen Zettel"
+                    onClick={() => { if (ds.carryOverDay(dayView.key)) showTodaySheet(); }}
+                  >
+                    Offene Punkte in heute übernehmen
+                  </button>
+                )}
               </div>
               <DaySlipLexicalEditor
                 key={`editor-view-${dayView.key}`}
