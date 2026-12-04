@@ -154,6 +154,16 @@ try {
     returns boolean language sql stable security definer set search_path = pg_catalog as $$
       select coalesce(public.active_tenant_role_internal(auth.uid(), _tenant) = 'fraktionsgeschaeftsfuehrer', false)
     $$;
+    create function public.decision_response_label(_key text)
+    returns text language sql immutable as $$
+      select case _key
+        when 'yes' then 'Ja'
+        when 'no' then 'Nein'
+        when 'question' then 'Rückfrage'
+        when 'comment' then 'Rückmeldung'
+        else _key
+      end
+    $$;
     create function private.unambiguous_office(_user uuid)
     returns uuid language sql stable as $$ select null::uuid $$;
     create function private.matches_office_request(_tenant uuid)
@@ -230,7 +240,7 @@ try {
       status text not null default 'open', phase text, priority integer,
       decided_at timestamptz, implementation_started_at timestamptz,
       archived_at timestamptz, archived_by uuid, decision_result jsonb,
-      created_at timestamptz not null default now()
+      created_at timestamptz not null default now(), updated_at timestamptz
     );
     create table public.task_decision_participants (
       id uuid primary key default gen_random_uuid(),
@@ -243,6 +253,10 @@ try {
       participant_id uuid not null references public.task_decision_participants(id),
       response_type text, comment text, parent_response_id uuid, creator_response text,
       created_at timestamptz not null default now(), updated_at timestamptz
+    );
+    create table public.quick_notes (
+      id uuid primary key, user_id uuid, tenant_id uuid, decision_id uuid,
+      deleted_at timestamptz
     );
 
     create function public.can_access_decision(p_decision_id uuid, p_user_id uuid)
@@ -324,6 +338,9 @@ try {
     grant all on all tables in schema public to authenticated, service_role;
   `);
 
+  // Reihenfolge wie in der Produktion: Die allgemeine Beschlussermittlung
+  // entsteht vor der Fraktionserweiterung; letztere ersetzt die Freigabeprüfung.
+  await db.exec(await migration('20261202300000_decision_outcome_rules.sql'));
   await db.exec(await migration('20261204001900_fraktion_decision_procedures.sql'));
   await db.exec(await migration('20261202010000_decision_single_vote_write_path.sql'));
   await db.exec(await migration('20261202040000_decision_server_side_rules.sql'));
@@ -563,6 +580,10 @@ try {
   await request(faction);
   const politicalVote = (await q('select public.respond_to_decision($1,$2) as result', [decisionId, 'ja']))[0].result;
   assert.equal(politicalVote.response_type, 'ja', 'Die persönliche Stimme speichert die gewählte Option');
+  await as(member2);
+  await request(faction);
+  const secondVote = (await q('select public.respond_to_decision($1,$2) as result', [decisionId, 'ja']))[0].result;
+  assert.equal(secondVote.response_type, 'ja', 'Auch die zweite persönliche Stimme kommt aus Meine Arbeit');
   assert.equal(politicalVote.source, 'app', 'Die Stimme kommt aus dem angemeldeten Weg');
   assert.equal(politicalVote.created, true, 'Die erste persönliche Stimme legt die Antwort an');
   assert.equal(
@@ -593,13 +614,16 @@ try {
   await as(advising);
   await request(faction);
   await rejects(
-    q("update public.task_decisions set decided_at=now() where id=$1", [decisionId]),
+    q('select public.decide_decision($1)', [decisionId]),
     '42501', 'Parlamentarische Beratung darf den Beschluss nicht feststellen',
   );
   await as(managing);
   await request(faction);
-  await q("update public.task_decisions set decided_at=now() where id=$1", [decisionId]);
+  const finalized = (await q('select public.decide_decision($1) as result', [decisionId]))[0].result;
+  assert.equal(finalized.changed, true, 'Die Geschäftsführung stellt den Beschluss über den echten Pfad fest');
+  assert.equal(finalized.result.outcome, 'accepted', 'Die Auswertung folgt den persönlichen Stimmen');
   assert.notEqual(await scalar('select decided_at from public.task_decisions where id=$1', [decisionId]), null);
+  assert.equal(await scalar("select decision_result->>'outcome' from public.task_decisions where id=$1", [decisionId]), 'accepted');
 
   // 11. Erstellerantwort nur durch den Ersteller, Threads nur durch Teilnehmende.
   const memberResponse = await scalar(
@@ -629,6 +653,26 @@ try {
     '42501', 'Teilnahmen sind nicht übertragbar',
   );
 
+  // 12b. Mitgliedschaftsentzug: Lesen, Stimme und Fassung sind sofort gesperrt.
+  await db.exec('reset role');
+  await q('update public.user_tenant_memberships set is_active=false where user_id=$1 and tenant_id=$2',
+    [member, faction]);
+  await as(member);
+  await request(faction);
+  await rejects(
+    q('select public.fraktion_decision_capabilities($1)', [faction]),
+    '42501', 'Mitgliedschaftsentzug sperrt alle Fraktionsaktionen',
+  );
+  assert.equal(await scalar('select public.can_access_decision($1,$2)', [decisionId, member]), false,
+    'Mitgliedschaftsentzug verbirgt die Entscheidung');
+  await rejects(
+    q('select public.get_fraktion_decision_version($1,$2)', [decisionId, faction]),
+    '42501', 'Mitgliedschaftsentzug sperrt die verbindliche Fassung',
+  );
+  await rejects(
+    q('select public.respond_to_decision($1,$2)', [decisionId, 'ja']),
+    '42501', 'Mitgliedschaftsentzug sperrt die persönliche Stimme',
+  );
   // 13. Alternative Schreibpfade: direkte INSERTs ohne Fassung, Löschen der Fassung.
   await rejects(
     q("insert into public.task_decisions (id,tenant_id,title,created_by,status) values ($1,$2,'Direkt',$3,'open')",

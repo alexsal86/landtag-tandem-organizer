@@ -55,6 +55,7 @@ describe('buildDeepLinkPath', () => {
 
   it('verlinkt serverseitig erzeugte Seed-Typen auf ihr Zielobjekt', () => {
     const seedCases: Array<[string, Record<string, string>, string]> = [
+      ['fraktion_exchange_received', { exchange_package_id: 'pkg-7' }, '/exchange?package=pkg-7'],
       ['appointment_created', { appointment_id: 'appt-7' }, '/calendar?highlight=appt-7'],
       ['poll_invitation', { poll_id: 'poll-2' }, '/calendar?highlight=poll-2'],
       ['meeting_invitation', { meeting_id: 'meet-3' }, '/meetings?highlight=meet-3'],

@@ -1,0 +1,84 @@
+{
+  "area": {
+    "id": "austausch",
+    "title": "Fachlicher Austausch",
+    "purpose": "Freigegebene, versionierte Fraktionsmitteilungen, Beschlusszusammenfassungen und freiwillige Bürorückmeldungen mit expliziten Empfängerfreigaben, Widerruf und Audit."
+  },
+  "features": [
+    {
+      "id": "exchange.workspace",
+      "subarea": "Fraktion & Büro",
+      "name": "Kontrollierter Austauschdienst",
+      "description": "Veröffentlicht unveränderliche Pakete nur zwischen einer Fraktion und einem ausdrücklich bestätigten Büro, liefert eine Outbox-Zustellung, ermöglicht Korrekturfassungen und sperrt nach Widerruf Lesen, Suche und ausstehende Zustellung.",
+      "category": "fachlich",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "rollenabhaengig",
+      "coverage": "selftest",
+      "testResult": "bestanden",
+      "evidence": [
+        "supabase/migrations/20261204003000_fraktion_exchange.sql",
+        "scripts/test-fraktion-exchange.mjs",
+        "src/features/exchange/ExchangeWorkspace.tsx",
+        "src/features/exchange/api.ts"
+      ],
+      "scenarios": [
+        "exchange-lifecycle"
+      ],
+      "routes": [
+        "/exchange"
+      ],
+      "components": [
+        "src/features/exchange/ExchangeWorkspace.tsx"
+      ],
+      "services": [
+        "src/features/exchange/api.ts"
+      ],
+      "rpcs": [
+        "publish_fraktion_exchange_package",
+        "revoke_fraktion_exchange_package",
+        "list_fraktion_exchange_packages",
+        "list_fraktion_exchange_partners",
+        "get_fraktion_exchange_package",
+        "get_fraktion_exchange_audit",
+        "can_read_fraktion_exchange_package",
+        "private.block_exchange_package_delete",
+        "private.exchange_action_allowed",
+        "private.exchange_collaboration",
+        "private.exchange_member",
+        "private.exchange_request_matches"
+      ],
+      "tables": [
+        "fraktion_exchange_packages",
+        "fraktion_exchange_deliveries",
+        "fraktion_exchange_audit",
+        "tenant_collaborations",
+        "notifications",
+        "notification_deliveries"
+      ],
+      "roles": [
+        "fraktionsgeschaeftsfuehrer",
+        "parlamentarischer_berater",
+        "fraktionsverwaltung",
+        "fraktionsmitglied",
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter",
+        "praktikant"
+      ],
+      "dependsOn": [
+        "admin.permissions-explorer"
+      ],
+      "docs": [
+        "docs/fraktion-exchange.md"
+      ],
+      "limitations": [
+        "Der PGlite-Lauf belegt die Datenbankregeln, aber nicht JWT, RLS und Realtime gegen eine echte Supabase-Instanz.",
+        "Die Oberfläche wurde noch nicht mit zwei echten Mandanten und einer echten Outbox durchgeklickt."
+      ],
+      "reviewPoints": [
+        "Die Empfängerfreigabe stützt sich auf eine beidseitig bestätigte tenant_collaborations-Zeile; die organisatorische Fraktion-Büro-Verknüpfung allein genügt nicht.",
+        "Der Widerruf löscht keine bereits wahrgenommenen Inhalte und keine Auditzeilen."
+      ]
+    }
+  ]
+}

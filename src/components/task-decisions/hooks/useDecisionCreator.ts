@@ -5,7 +5,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { useDecisionAttachmentUpload } from "@/hooks/useDecisionAttachmentUpload";
 import type { EmailMetadata } from "@/utils/emlParser";
 import { saveDecisionTopics } from "@/hooks/useDecisionTopics";
-import { toast } from "@/hooks/use-toast";
 import {
   DEFAULT_TEMPLATE_ID,
   ResponseOption,
@@ -57,6 +56,10 @@ interface UseDecisionCreatorParams {
   onCreatedWithId?: (decisionId: string) => void;
   /** Persönliche Arbeitsbereiche für die bestehende Erstellungsoberfläche. */
   decisionContexts?: DecisionContextSummary[];
+  /** Vorbelegte, bereits festgestellte Fassung aus einer Werkbank. */
+  initialProcedureKind?: FraktionDecisionKind;
+  initialDraftVersion?: string;
+  initialDraftBody?: string;
 }
 
 export const useDecisionCreator = ({
@@ -70,6 +73,9 @@ export const useDecisionCreator = ({
   onDecisionCreated,
   onCreatedWithId,
   decisionContexts,
+  initialProcedureKind,
+  initialDraftVersion,
+  initialDraftBody,
 }: UseDecisionCreatorParams) => {
   const { currentTenant } = useTenant();
   const tenantId = currentTenant?.id;
@@ -140,10 +146,21 @@ export const useDecisionCreator = ({
       setTitle(initialTitle || "");
       setDescription(initialDescription || "");
       setTargetTenantIdState(tenantId ?? "");
+      if (initialProcedureKind) setProcedureKind(initialProcedureKind);
+      if (initialDraftVersion !== undefined) setDraftVersion(initialDraftVersion);
+      if (initialDraftBody !== undefined) setDraftBody(initialDraftBody);
     } else {
       setProfilesLoaded(false);
     }
-  }, [isOpen, initialTitle, initialDescription, tenantId]);
+  }, [
+    isOpen,
+    initialTitle,
+    initialDescription,
+    initialProcedureKind,
+    initialDraftVersion,
+    initialDraftBody,
+    tenantId,
+  ]);
 
   const setTargetTenantId = useCallback((nextTenantId: string) => {
     setTargetTenantIdState(nextTenantId);
@@ -546,7 +563,6 @@ export const useDecisionCreator = ({
     sendViaMatrix,
     taskId,
     title,
-    toast,
     uploadDecisionAttachments,
     visibleToAll,
   ]);

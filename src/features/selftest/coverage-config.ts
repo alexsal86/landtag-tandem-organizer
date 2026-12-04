@@ -24,6 +24,16 @@ export interface CoverageExceptionGroup {
 
 export const COVERAGE_EXCEPTIONS: CoverageExceptionGroup[] = [
   {
+    kind: "deferred",
+    reason: "Austauschpakete sind absichtlich unveränderlich und nicht löschbar; ein UI-Selbsttest könnte seine Prüfdaten nicht sauber zurückrollen. Die Datenbankregeln prüft scripts/test-fraktion-exchange.mjs in PGlite.",
+    expiresOn: "2027-06-30",
+    tables: [
+      "fraktion_exchange_packages",
+      "fraktion_exchange_deliveries",
+      "fraktion_exchange_audit",
+    ],
+  },
+  {
     kind: "excluded",
     reason: "Zugangsdaten-Speicher je Benutzer; die Zeilentrennung prüft der Schritt own-matrix-token-only in access-boundaries, ein schreibender Selbsttest würde echte Zugangsdaten überschreiben.",
     expiresOn: "2027-06-30",

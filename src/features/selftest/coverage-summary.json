@@ -2,14 +2,24 @@
   "schemaVersion": 2,
   "source": "src/integrations/supabase/types.ts",
   "counts": {
-    "total": 407,
-    "scenario": 151,
-    "deferred": 114,
+    "total": 418,
+    "scenario": 159,
+    "deferred": 117,
     "excluded": 142,
     "missing": 0,
-    "exceptions": 256
+    "exceptions": 259
   },
   "exceptionGroups": [
+    {
+      "kind": "deferred",
+      "reason": "Austauschpakete sind absichtlich unveränderlich und nicht löschbar; ein UI-Selbsttest könnte seine Prüfdaten nicht sauber zurückrollen. Die Datenbankregeln prüft scripts/test-fraktion-exchange.mjs in PGlite.",
+      "expiresOn": "2027-06-30",
+      "tables": [
+        "fraktion_exchange_packages",
+        "fraktion_exchange_deliveries",
+        "fraktion_exchange_audit"
+      ]
+    },
     {
       "kind": "excluded",
       "reason": "Zugangsdaten-Speicher je Benutzer; die Zeilentrennung prüft der Schritt own-matrix-token-only in access-boundaries, ein schreibender Selbsttest würde echte Zugangsdaten überschreiben.",
@@ -1518,6 +1528,50 @@
           ]
         }
       ],
+      "registered": true
+    },
+    {
+      "id": "exchange-lifecycle",
+      "title": "Kontrollierter Fraktion-Büro-Austausch",
+      "touches": [],
+      "features": [
+        "exchange"
+      ],
+      "writes": [],
+      "registered": true
+    },
+    {
+      "id": "fraktion-arbeitskreise",
+      "title": "Arbeitskreise der Fraktion",
+      "touches": [
+        "fraktion_arbeitskreise",
+        "fraktion_arbeitskreis_themen",
+        "fraktion_arbeitskreis_mitglieder",
+        "fraktion_arbeitskreis_sprecher",
+        "fraktion_arbeitskreis_audit"
+      ],
+      "features": [
+        "fraktion",
+        "permissions"
+      ],
+      "writes": [],
+      "registered": true
+    },
+    {
+      "id": "fraktion-berater-werkbank",
+      "title": "Parlamentarische Berater-Werkbank",
+      "touches": [
+        "fraktion_berater_vorgaenge",
+        "fraktion_berater_entwuerfe",
+        "fraktion_berater_audit"
+      ],
+      "features": [
+        "fraktion",
+        "permissions",
+        "decisions",
+        "exchange"
+      ],
+      "writes": [],
       "registered": true
     },
     {
@@ -4439,12 +4493,103 @@
       }
     },
     {
+      "table": "fraktion_arbeitskreis_audit",
+      "status": "scenario",
+      "scenarios": [
+        "fraktion-arbeitskreise"
+      ],
+      "exception": null
+    },
+    {
+      "table": "fraktion_arbeitskreis_mitglieder",
+      "status": "scenario",
+      "scenarios": [
+        "fraktion-arbeitskreise"
+      ],
+      "exception": null
+    },
+    {
+      "table": "fraktion_arbeitskreis_sprecher",
+      "status": "scenario",
+      "scenarios": [
+        "fraktion-arbeitskreise"
+      ],
+      "exception": null
+    },
+    {
+      "table": "fraktion_arbeitskreis_themen",
+      "status": "scenario",
+      "scenarios": [
+        "fraktion-arbeitskreise"
+      ],
+      "exception": null
+    },
+    {
+      "table": "fraktion_arbeitskreise",
+      "status": "scenario",
+      "scenarios": [
+        "fraktion-arbeitskreise"
+      ],
+      "exception": null
+    },
+    {
+      "table": "fraktion_berater_audit",
+      "status": "scenario",
+      "scenarios": [
+        "fraktion-berater-werkbank"
+      ],
+      "exception": null
+    },
+    {
+      "table": "fraktion_berater_entwuerfe",
+      "status": "scenario",
+      "scenarios": [
+        "fraktion-berater-werkbank"
+      ],
+      "exception": null
+    },
+    {
+      "table": "fraktion_berater_vorgaenge",
+      "status": "scenario",
+      "scenarios": [
+        "fraktion-berater-werkbank"
+      ],
+      "exception": null
+    },
+    {
       "table": "fraktion_buero_links",
       "status": "scenario",
       "scenarios": [
         "access-boundaries"
       ],
       "exception": null
+    },
+    {
+      "table": "fraktion_exchange_audit",
+      "status": "deferred",
+      "scenarios": [],
+      "exception": {
+        "kind": "deferred",
+        "expiresOn": "2027-06-30"
+      }
+    },
+    {
+      "table": "fraktion_exchange_deliveries",
+      "status": "deferred",
+      "scenarios": [],
+      "exception": {
+        "kind": "deferred",
+        "expiresOn": "2027-06-30"
+      }
+    },
+    {
+      "table": "fraktion_exchange_packages",
+      "status": "deferred",
+      "scenarios": [],
+      "exception": {
+        "kind": "deferred",
+        "expiresOn": "2027-06-30"
+      }
     },
     {
       "table": "funding_participants",

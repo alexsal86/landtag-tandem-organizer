@@ -41,6 +41,7 @@ const LetterDetail = lazyWithRetry(() => import("@/pages/LetterDetail"));
 const EmployeeMeetingDetail = lazyWithRetry(() => import("@/pages/EmployeeMeetingDetail"));
 const AppointmentPreparationDetail = lazyWithRetry(() => import("@/pages/AppointmentPreparationDetail"));
 const BriefingLivePage = lazyWithRetry(() => import("@/pages/BriefingLivePage"));
+const ExchangeWorkspace = lazyWithRetry(() => import("@/features/exchange/ExchangeWorkspace").then(m => ({ default: m.ExchangeWorkspace })));
 const SelftestView = lazyWithRetry(() => import("@/features/selftest/components/SelftestView").then(m => ({ default: m.SelftestView })));
 const CreateAppointmentDialog = lazyWithRetry(() => import("@/features/appointments/components/CreateAppointmentDialog").then(m => ({ default: m.CreateAppointmentDialog })));
 const GlobalQuickActionHandler = lazyWithRetry(() => import("@/components/layout/GlobalQuickActionHandler").then(m => ({ default: m.GlobalQuickActionHandler })));
@@ -157,6 +158,9 @@ const Index = (): React.JSX.Element => {
 
   /** Wraps a section component with its own ErrorBoundary for isolated crash recovery */
   if (currentTenant?.tenant_type === "fraktion") {
+    if (activeSection === "exchange") {
+      return <React.Suspense fallback={<Loader2 className="animate-spin" />}><ExchangeWorkspace /></React.Suspense>;
+    }
     return activeSection === "administration"
       ? <React.Suspense fallback={<Loader2 className="animate-spin" />}><Administration /></React.Suspense>
       : <FraktionWorkspace key={currentTenant.id} />;
@@ -187,6 +191,8 @@ const Index = (): React.JSX.Element => {
         return withSectionBoundary('Aufgaben', <div className="min-h-[calc(100vh-8rem)] p-6"><TasksWorkspace /></div>);
       case "decisions":
         return withSectionBoundary('Entscheidungen', <DecisionOverview />);
+      case "exchange":
+        return withSectionBoundary('Austausch', <ExchangeWorkspace />);
       case "time":
         return withSectionBoundary('Zeiterfassung', <TimeTrackingView />);
       case "meetings":

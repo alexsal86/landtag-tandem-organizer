@@ -4,7 +4,7 @@ _Auto-generiert mit `npm run update:selftest-coverage`._
 
 Quelle: `src/integrations/supabase/types.ts`. Die Angaben beschreiben deklarierte Prüfumfänge, keine erfolgreichen Testläufe und keine Code-Coverage.
 
-Von 407 Tabellen haben 151 ein registriertes Szenario; 0 sind noch nicht eingeordnet. 256 sind befristet ausgenommen, davon 114 als Ausbau offen und 142 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
+Von 418 Tabellen haben 159 ein registriertes Szenario; 0 sind noch nicht eingeordnet. 259 sind befristet ausgenommen, davon 117 als Ausbau offen und 142 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
 
 ## Szenarien
 
@@ -32,6 +32,9 @@ Von 407 Tabellen haben 151 ein registriertes Szenario; 0 sind noch nicht eingeor
 | `employee-meetings` | Mitarbeitergespräche (Anfrage → Termin → Vorbereitung → Freigabe/Sperre) | employee_meeting_requests, employee_meetings, employee_meeting_private_notes, employee_meeting_action_items, employee_meeting_audit |
 | `employee-protection` | Mitarbeiterschutz: Protokollsperre, Belastungsgrenzen und Vorbereitung | Keine (reine Regeln) |
 | `event-planning-lifecycle` | Event-Planung (komplett: Termine, Speaker, Checkliste, Timeline) | event_plannings, event_planning_dates, event_planning_speakers, event_planning_contacts, event_planning_checklist_items, event_planning_timeline_assignments |
+| `exchange-lifecycle` | Kontrollierter Fraktion-Büro-Austausch | Keine (reine Regeln) |
+| `fraktion-arbeitskreise` | Arbeitskreise der Fraktion | fraktion_arbeitskreise, fraktion_arbeitskreis_themen, fraktion_arbeitskreis_mitglieder, fraktion_arbeitskreis_sprecher, fraktion_arbeitskreis_audit |
+| `fraktion-berater-werkbank` | Parlamentarische Berater-Werkbank | fraktion_berater_vorgaenge, fraktion_berater_entwuerfe, fraktion_berater_audit |
 | `jour-fixe-platform-integration` | Jour Fixe: Plattformquellen & Stafetten-Abschluss | meetings, meeting_agenda_items, tasks, task_decisions |
 | `knowledge-lifecycle` | Wissen: Fragen, Antworten und manuelle Prüfung | knowledge_questions, knowledge_question_events, knowledge_qa_notification_deliveries |
 | `law-proceedings` | Vorgangszuordnungen zu Gesetzen | law_proceedings, law_proceeding_events, legal_acts, parlis_proceedings, knowledge_questions, knowledge_law_links, knowledge_question_events |
@@ -241,7 +244,18 @@ Von 407 Tabellen haben 151 ein registriertes Szenario; 0 sind noch nicht eingeor
 | `external_events` | Ausstehend bis 2027-06-30 | — |
 | `facts` | Ausstehend bis 2027-06-30 | — |
 | `field_permissions` | Ausstehend bis 2027-06-30 | — |
+| `fraktion_arbeitskreis_audit` | Szenario vorhanden | fraktion-arbeitskreise |
+| `fraktion_arbeitskreis_mitglieder` | Szenario vorhanden | fraktion-arbeitskreise |
+| `fraktion_arbeitskreis_sprecher` | Szenario vorhanden | fraktion-arbeitskreise |
+| `fraktion_arbeitskreis_themen` | Szenario vorhanden | fraktion-arbeitskreise |
+| `fraktion_arbeitskreise` | Szenario vorhanden | fraktion-arbeitskreise |
+| `fraktion_berater_audit` | Szenario vorhanden | fraktion-berater-werkbank |
+| `fraktion_berater_entwuerfe` | Szenario vorhanden | fraktion-berater-werkbank |
+| `fraktion_berater_vorgaenge` | Szenario vorhanden | fraktion-berater-werkbank |
 | `fraktion_buero_links` | Szenario vorhanden | access-boundaries |
+| `fraktion_exchange_audit` | Ausstehend bis 2027-06-30 | — |
+| `fraktion_exchange_deliveries` | Ausstehend bis 2027-06-30 | — |
+| `fraktion_exchange_packages` | Ausstehend bis 2027-06-30 | — |
 | `funding_participants` | Szenario vorhanden | contact-relations |
 | `fundings` | Szenario vorhanden | contact-relations |
 | `gdpr_requests` | Szenario vorhanden | contact-relations |
@@ -475,6 +489,7 @@ Jede Ausnahme verlangt eine Begründung und ein Ablaufdatum. Abgelaufene, unbegr
 
 | Art | Gültig bis | Umfang | Begründung |
 |---|---|---|---|
+| Ausstehend | 2027-06-30 | `fraktion_exchange_packages`, `fraktion_exchange_deliveries`, `fraktion_exchange_audit` | Austauschpakete sind absichtlich unveränderlich und nicht löschbar; ein UI-Selbsttest könnte seine Prüfdaten nicht sauber zurückrollen. Die Datenbankregeln prüft scripts/test-fraktion-exchange.mjs in PGlite. |
 | Ausgenommen | 2027-06-30 | `matrix_credentials` | Zugangsdaten-Speicher je Benutzer; die Zeilentrennung prüft der Schritt own-matrix-token-only in access-boundaries, ein schreibender Selbsttest würde echte Zugangsdaten überschreiben. |
 | Ausgenommen | 2027-06-30 | `appointment_feedback_drafts` | Persönlicher Entwurfsstand einer Person; geprüft wird der abgeschlossene Fachdatensatz, nicht der nur für die verfassende Person sichtbare Zwischenstand. |
 | Ausgenommen | 2027-06-30 | 24 Tabellen | Technische Infrastruktur-, Push-, Cache- oder Protokolltabelle ohne eigenen fachlichen Workflow; geprüft wird die auslösende Funktion. |
