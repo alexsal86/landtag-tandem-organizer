@@ -30,7 +30,8 @@ export function DaySlipListToolbar({ entries, filter, grouped, onFilter, onToggl
         ))}
       </div>
       <div className="flex shrink-0 items-center gap-0.5">
-        {onAdd && <button type="button" aria-label="Neue Zeile" title="Neue Zeile" className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" onClick={onAdd}><Plus className="size-4" aria-hidden="true" /></button>}
+        {/* Eine neue Zeile ist nie verknüpft und fiele unter „Verknüpft“ sofort heraus. */}
+        {onAdd && filter !== "linked" && <button type="button" aria-label="Neue Zeile" title="Neue Zeile" className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" onClick={onAdd}><Plus className="size-4" aria-hidden="true" /></button>}
         <button type="button" aria-label={viewLabel} title={viewLabel} className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" onClick={onToggle}>
           {grouped ? <List className="size-4" aria-hidden="true" /> : <ListTree className="size-4" aria-hidden="true" />}
         </button>
@@ -146,7 +147,7 @@ export function DaySlipList({ entries, html, filter, grouped, readOnly, carryAge
 
   // Dieselbe Zeile schließt die flache Liste ab und steht in der gruppierten
   // Ansicht unter jeder Gruppe, damit neues Anlegen überall gleich aussieht.
-  const addLineRow = !readOnly && onAddLine ? (
+  const addLineRow = !readOnly && onAddLine && filter !== "linked" ? (
     <ul>
       <li className="day-slip-item group/line relative mb-0.5 flex min-h-9 items-center gap-1 pl-1.5 pr-1">
         <button type="button" aria-label="Neue Zeile schreiben" title="Neuen Punkt eintragen" className="absolute left-0 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:bg-muted" onClick={onAddLine}>

@@ -1,7 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { DaySlipList } from "../DaySlipList";
+import { DaySlipList, DaySlipListToolbar } from "../DaySlipList";
 import { getDaySlipList } from "../daySlipListModel";
 import { toParagraphHtml } from "../dayslipTypes";
 
@@ -143,6 +143,56 @@ describe("Tageszettel-Liste", () => {
     // Eine neue Zeile kann nicht verknüpft sein, deshalb fehlt der Einstieg hier.
     expect(screen.queryByRole("button", { name: "Neue Zeile schreiben" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Vorschau: Aufgabe" })).toBeInTheDocument();
+  });
+
+  it("blendet die Anlegezeile unter „Verknüpft“ aus und lässt Alle, Dringend und Offen unberührt", () => {
+    const entries = getDaySlipList(
+      [{ id: "line", text: "Aufgabe" }],
+      { line: { type: "task", id: "task-1" } },
+      new Set(["line"]),
+      new Set(),
+    );
+    const list = (filter: "all" | "urgent" | "linked" | "open") => render(<DaySlipList
+      entries={entries}
+      html={toParagraphHtml({ id: "line", text: "Aufgabe" })}
+      filter={filter}
+      grouped={false}
+      readOnly={false}
+      onOpenLine={vi.fn()}
+      onToggleDone={vi.fn()}
+      onOpenSource={vi.fn()}
+      onAddLine={vi.fn()}
+    />);
+
+    for (const filter of ["all", "urgent", "open"] as const) {
+      const view = list(filter);
+      expect(view.getByRole("button", { name: "Neue Zeile schreiben" })).toBeInTheDocument();
+      view.unmount();
+    }
+    const linked = list("linked");
+    // Die neue Zeile wäre unverknüpft und würde sofort wieder aus der Ansicht fallen.
+    expect(linked.queryByRole("button", { name: "Neue Zeile schreiben" })).not.toBeInTheDocument();
+    expect(linked.queryByText("Neuen Punkt eintragen")).not.toBeInTheDocument();
+  });
+
+  it("blendet den Plus-Button der Werkzeugleiste unter „Verknüpft“ aus", () => {
+    const entries = getDaySlipList([{ id: "line", text: "Aufgabe" }], {}, new Set(["line"]), new Set());
+    const toolbar = (filter: "all" | "urgent" | "linked" | "open") => render(<DaySlipListToolbar
+      entries={entries}
+      filter={filter}
+      grouped={false}
+      onFilter={vi.fn()}
+      onToggle={vi.fn()}
+      onAdd={vi.fn()}
+    />);
+
+    for (const filter of ["all", "urgent", "open"] as const) {
+      const view = toolbar(filter);
+      expect(view.getByRole("button", { name: "Neue Zeile" })).toBeInTheDocument();
+      view.unmount();
+    }
+    const linked = toolbar("linked");
+    expect(linked.queryByRole("button", { name: "Neue Zeile" })).not.toBeInTheDocument();
   });
 
   it("hängt das neue Anlegen in der gruppierten Ansicht an jede Gruppe", () => {
