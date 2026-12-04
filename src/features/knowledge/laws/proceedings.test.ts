@@ -4,6 +4,7 @@ import {
   chunkLawProceedingTargets,
   clampLawProceedingPageSize,
   describeLawProceedingRelation,
+  lawProceedingActionLink,
   lawProceedingTargetKey,
   lawProceedingTargetLabel,
   lawProceedingTargetLawPath,
@@ -325,7 +326,15 @@ describe("Vorgangszuordnung: Anzeige und Rückmeldung", () => {
     expect(
       lawProceedingAssignmentError("Keine Schreibberechtigung für Gesetzeszuordnungen."),
     ).toContain("keine Berechtigung");
+    expect(
+      lawProceedingAssignmentError(
+        "Die Vorgangszuordnung wurde inzwischen geändert.",
+      ),
+    ).toContain("inzwischen geändert");
     expect(lawProceedingAssignmentError("")).toContain("nicht zugeordnet");
+    expect(
+      lawProceedingAssignmentError("", "Die Zuordnung konnte nicht entfernt werden."),
+    ).toContain("nicht entfernt");
   });
 });
 
@@ -387,5 +396,40 @@ describe("Gesetzesbezüge in der PARLIS-Ansicht", () => {
     expect(lawProceedingTargetLawPath(link)).toBe(
       "/wissen/gesetze/law-1?reiter=vorgaenge&wahlperiode=18&beziehung=gesetzentwurf#vorgang-link-1",
     );
+  });
+
+  it("reicht Vorgangskontext und Revision an die Pflegeaktion weiter", () => {
+    const link = {
+      id: "link-1",
+      legal_act_id: "law-1",
+      legislature: 18,
+      vorgangs_id: "V-1",
+      relation_type: "gesetzentwurf",
+      provision_reference: "§ 7",
+      note: "Intern",
+      revision: 4,
+      legal_act: {
+        id: "law-1",
+        title: "Schulgesetz",
+        short_title: "SchulG",
+        archived_at: null,
+      },
+    };
+    const action = lawProceedingActionLink(link, {
+      titel: "Gesetzentwurf Schulgesetz",
+      drucksache: "18/1",
+    });
+
+    expect(action).toMatchObject({
+      id: "link-1",
+      revision: 4,
+      relation_type: "gesetzentwurf",
+      proceeding: {
+        titel: "Gesetzentwurf Schulgesetz",
+        drucksache: "18/1",
+      },
+      legal_act: link.legal_act,
+    });
+    expect(action).not.toBe(link);
   });
 });

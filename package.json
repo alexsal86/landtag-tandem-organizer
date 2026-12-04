@@ -128,6 +128,7 @@
     "test:laws:db": "node scripts/test-laws-catalog.mjs",
     "test:legal-corpus:db": "node scripts/test-legal-corpus.mjs",
     "test:legal-fulltext:db": "node scripts/test-legal-fulltext-search.mjs",
+    "test:legal-security:db": "node scripts/test-legal-security-hardening.mjs",
     "test:law-links:db": "node scripts/test-knowledge-law-links.mjs",
     "test:law-proceedings:db": "node scripts/test-law-proceedings.mjs",
     "test:legal-universal-import:db": "node scripts/test-legal-universal-import.mjs",

@@ -2854,6 +2854,11 @@
       "id": "knowledge.law-faction-notes",
       "name": "Fraktionsweiter Fachvermerk an Normen",
       "area": "wissen"
+    },
+    {
+      "id": "knowledge.legal-admin",
+      "name": "Verwaltung des zentralen Rechtsdatenbestands und Import von Gesetzesfassungen",
+      "area": "wissen"
     }
   ],
   "law_proceeding_events": [
@@ -2884,6 +2889,11 @@
     {
       "id": "knowledge.law-provision-notes",
       "name": "Mandantenprivate Norm-Notizen",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.legal-admin",
+      "name": "Verwaltung des zentralen Rechtsdatenbestands und Import von Gesetzesfassungen",
       "area": "wissen"
     },
     {

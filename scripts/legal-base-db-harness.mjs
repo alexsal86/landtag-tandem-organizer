@@ -499,3 +499,39 @@ export const rejectsWith = async (promise, code, label) => {
   await db.exec(await readFile(new URL('../supabase/migrations/20261204000900_law_knowledge_ordering_selftest.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261204001000_law_chronology_ambiguous_provision.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261204001300_stabilize_knowledge_law_filter_selftest.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261204001600_legal_published_read.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261204001700_legal_fulltext_search.sql', import.meta.url), 'utf8'));
+
+  // Der Fraktionsvermerk gehört zum optionalen Fraktionsmodul. Der Harness
+  // simuliert hier nur die Tabelle für Zähler und Purge-Kaskade; die echten
+  // RPCs und Sichtbarkeitsregeln prüft test-fraktion-roles.mjs mit Migration
+  // 20261204000600_law_fraktion_notes.sql.
+  await db.exec(`
+    -- Anmerkungen zu Wissensfragen werden nur für den Purge-Zähler simuliert.
+    CREATE TABLE public.knowledge_question_comments (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      tenant_id uuid NOT NULL,
+      question_id uuid NOT NULL,
+      body text NOT NULL DEFAULT '',
+      created_by uuid,
+      created_at timestamp with time zone NOT NULL DEFAULT now()
+    );
+
+    CREATE TABLE public.law_fraktion_notes (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      fraktion_tenant_id uuid NOT NULL,
+      act_id uuid NOT NULL REFERENCES public.legal_acts(id) ON DELETE CASCADE,
+      provision_id uuid NOT NULL,
+      body text NOT NULL,
+      created_by uuid NOT NULL,
+      created_at timestamp with time zone NOT NULL DEFAULT now(),
+      updated_by uuid NOT NULL,
+      updated_at timestamp with time zone NOT NULL DEFAULT now(),
+      revision integer NOT NULL DEFAULT 1,
+      CONSTRAINT law_fraktion_notes_one_per_norm
+        UNIQUE (fraktion_tenant_id, act_id, provision_id)
+    );
+  `);
+
+  await db.exec(await readFile(new URL('../supabase/migrations/20261204002100_legal_security_hardening.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261204002200_legal_fulltext_search_cursor.sql', import.meta.url), 'utf8'));

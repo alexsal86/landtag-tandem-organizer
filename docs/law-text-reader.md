@@ -13,10 +13,16 @@ nicht verändert.
   Mandantenfreigabe und keine Schreibrechte für reguläre Nutzer.
 - Der Reader listet nur veröffentlichte Fassungen (`is_published = true`).
   Die Lesepolicies lassen unveröffentlichte Fassungen und ihre Normtexte nicht
-  mehr zu; eine direkt per URL aufgerufene Entwurfs-ID liefert über
-  `legal_act_version_read` deshalb kein Dokument statt eines scheinbaren
-  Gesetzestexts. Die administrative Vorschau liest Entwürfe weiterhin über
-  eine eigene `SECURITY DEFINER`-RPC.
+  mehr zu; `legal_act_version_read` prüft den Publish-Status seit
+  `20261204002100_legal_security_hardening.sql` zusätzlich ausdrücklich und
+  liefert auch aus einem Definer-Kontext ohne Adminrechte `NULL`. Eine direkt
+  per URL aufgerufene Entwurfs-ID erzeugt deshalb kein scheinbares
+  Dokument. Die administrative Vorschau liest Entwürfe weiterhin über eine
+  eigene `SECURITY DEFINER`-RPC.
+- Ein Wissensbezug mit Rechtsstand (`legal_as_of`) ist nur zulässig, wenn der
+  Tag im halboffenen Gültigkeitsintervall der gewählten Normfassung liegt;
+  der Austrittstag selbst gehört nicht mehr dazu. Das prüft der Server beim
+  Anlegen und Ändern des Bezugs.
 - Fehlt die verknüpfte Vorschrift, ist keine Fassung veröffentlicht oder ist
   die im Link genannte Fassung nicht vorhanden, bleibt der amtliche Link der
   internen Akte sichtbar.

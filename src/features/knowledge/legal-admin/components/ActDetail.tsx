@@ -115,6 +115,9 @@ export function ActDetail({ actId, onBack, onPreview, onImport }: Props) {
   const published = data.versions.some((version) => version.is_published);
   const archived = Boolean(data.archived_at);
   const usageCounts = usage.data;
+  const deletedNoteCount = usageCounts
+    ? usageCounts.provision_notes + usageCounts.faction_notes
+    : 0;
   const reasonValid = archiveReason.trim().length >= 3 && archiveReason.trim().length <= 500;
   const canPurge = archived || (!published && !data.ever_published);
   const requiresAcknowledgement = Boolean(
@@ -122,7 +125,9 @@ export function ActDetail({ actId, onBack, onPreview, onImport }: Props) {
       (usageCounts.links > 0 ||
         usageCounts.proceedings > 0 ||
         usageCounts.questions > 0 ||
-        usageCounts.comments > 0),
+        usageCounts.comments > 0 ||
+        usageCounts.provision_notes > 0 ||
+        usageCounts.faction_notes > 0),
   );
   const purgeBlocked = usage.isLoading || usage.isError || (requiresAcknowledgement && !acknowledgeUsage);
 
@@ -540,9 +545,10 @@ export function ActDetail({ actId, onBack, onPreview, onImport }: Props) {
             <AlertDialogDescription>
               {data.title} wird mit {data.versions.length}{" "}
               {data.versions.length === 1 ? "Fassung" : "Fassungen"} und allen zugehörigen Normen
-              endgültig aus dem zentralen Rechtsbestand entfernt. Dieser Purge ist nur für
-              archivierte oder nie veröffentlichte Akten zulässig und kann nicht rückgängig
-              gemacht werden.
+              endgültig aus dem zentralen Rechtsbestand entfernt. Private Norm-Notizen und
+              Fraktionsvermerke zu diesen Normen werden dabei ebenfalls endgültig gelöscht.
+              Dieser Purge ist nur für archivierte oder nie veröffentlichte Akten zulässig und
+              kann nicht rückgängig gemacht werden.
             </AlertDialogDescription>
           </AlertDialogHeader>
 
@@ -585,12 +591,41 @@ export function ActDetail({ actId, onBack, onPreview, onImport }: Props) {
                   erhalten.
                 </p>
               ) : null}
+              {usageCounts.provision_notes > 0 || usageCounts.faction_notes > 0 ? (
+                <p>
+                  {usageCounts.provision_notes > 0 ? (
+                    <>
+                      {usageCounts.provision_notes}{" "}
+                      {usageCounts.provision_notes === 1
+                        ? "private Norm-Notiz"
+                        : "private Norm-Notizen"}
+                    </>
+                  ) : null}
+                  {usageCounts.provision_notes > 0 && usageCounts.faction_notes > 0
+                    ? " und "
+                    : null}
+                  {usageCounts.faction_notes > 0 ? (
+                    <>
+                      {usageCounts.faction_notes}{" "}
+                      {usageCounts.faction_notes === 1
+                        ? "Fraktionsvermerk"
+                        : "Fraktionsvermerke"}
+                    </>
+                  ) : null}{" "}
+                  {deletedNoteCount === 1 ? "wird" : "werden"} mit der Akte
+                  endgültig gelöscht.
+                </p>
+              ) : null}
               {!requiresAcknowledgement ? (
-                <p>Keine Fragen, Anmerkungen oder Verknüpfungen zu dieser Rechtsvorschrift gefunden.</p>
+                <p>
+                  Keine Fragen, Anmerkungen, Notizen, Fraktionsvermerke oder Verknüpfungen zu
+                  dieser Rechtsvorschrift gefunden.
+                </p>
               ) : (
                 <p className="text-xs text-muted-foreground">
                   Fragen und Anmerkungen bleiben in ihren Büros erhalten. Strukturierte
-                  Normbezüge und Vorgangszuordnungen werden gelöst; Gesetzestexte gibt es
+                  Normbezüge und Vorgangszuordnungen werden gelöst; private Norm-Notizen und
+                  Fraktionsvermerke werden mit der Akte endgültig gelöscht. Gesetzestexte gibt es
                   ausschließlich im zentralen Rechtsbestand.
                 </p>
               )}
@@ -611,7 +646,8 @@ export function ActDetail({ actId, onBack, onPreview, onImport }: Props) {
               />
               <label htmlFor="purge-acknowledge-usage" className="text-sm leading-tight">
                 Ich habe die Warnung gelesen und will die Rechtsvorschrift trotz bestehender
-                Verknüpfungen, Fragen oder Anmerkungen endgültig löschen.
+                Verknüpfungen, Fragen, Anmerkungen, Notizen oder Fraktionsvermerke endgültig
+                löschen.
               </label>
             </div>
           ) : null}

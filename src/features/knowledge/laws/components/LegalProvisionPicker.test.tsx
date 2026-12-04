@@ -159,7 +159,7 @@ it("zeigt die Normhierarchie und sendet ausschließlich explizit gewählte IDs",
   expect(
     screen.getByRole("option", { name: "— § 1a – Untergliederung" }),
   ).toBeInTheDocument();
-  expect(screen.getByLabelText("Konkrete Normfassung (optional)")).toBeDisabled();
+  expect(screen.getByLabelText("Konkrete Normfassung (bei Rechtsstand erforderlich)")).toBeDisabled();
 
   fireEvent.change(provisionSelect, { target: { value: "prov-1" } });
   expect(onChange).toHaveBeenCalledWith({
@@ -168,7 +168,7 @@ it("zeigt die Normhierarchie und sendet ausschließlich explizit gewählte IDs",
   });
 
   fireEvent.change(
-    screen.getByLabelText("Konkrete Normfassung (optional)"),
+    screen.getByLabelText("Konkrete Normfassung (bei Rechtsstand erforderlich)"),
     { target: { value: "version-1" } },
   );
   expect(onChange).toHaveBeenLastCalledWith({

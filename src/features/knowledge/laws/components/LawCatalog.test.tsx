@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   knowledge: [] as Array<{ id: string; title: string }>,
   setParams: vi.fn(),
   pin: vi.fn(),
+  lawSearch: "",
 }));
 
 vi.mock("react-router-dom", () => ({
@@ -25,17 +26,20 @@ vi.mock("react-router-dom", () => ({
 }));
 
 vi.mock("../hooks", () => ({
-  useLaws: () => ({
-    items: state.laws,
-    totalCount: state.laws.length,
-    isPending: false,
-    isError: false,
-    isFetching: false,
-    debouncing: false,
-    hasNextPage: false,
-    refetch: vi.fn(),
-    fetchNextPage: vi.fn(),
-  }),
+  useLaws: (options?: { search?: string }) => {
+    state.lawSearch = options?.search ?? "";
+    return {
+      items: state.laws,
+      totalCount: state.laws.length,
+      isPending: false,
+      isError: false,
+      isFetching: false,
+      debouncing: false,
+      hasNextPage: false,
+      refetch: vi.fn(),
+      fetchNextPage: vi.fn(),
+    };
+  },
   useLawPin: () => ({
     mutate: state.pin,
     isPending: false,
@@ -101,6 +105,7 @@ beforeEach(() => {
   state.knowledge = [];
   state.setParams.mockReset();
   state.pin.mockReset();
+  state.lawSearch = "";
   HTMLElement.prototype.scrollIntoView = vi.fn();
 });
 
@@ -110,6 +115,12 @@ it("verlinkt den Gesetzestitel auf die direkt erreichbare Detailansicht", () => 
   expect(
     screen.getByRole("link", { name: "Bauordnung öffnen" }),
   ).toHaveAttribute("href", "/wissen/gesetze/law-1");
+});
+
+it("nutzt die gemeinsame Suchzeile auch für die Titelsuche", () => {
+  render(<LawCatalog searchQuery="Bauordnung" />);
+
+  expect(state.lawSearch).toBe("Bauordnung");
 });
 
 it("kennzeichnet jedes Gesetz als zentral und bietet keine lokale Bearbeitung an", () => {

@@ -46,8 +46,8 @@ Die Frontend-Prüfung ist damit nur eine Bedienhilfe, keine Sicherheitsgrenze.
 | `legal_corpus_admin_verify(p_version,p_status,p_note)` | fachliche Prüfung einer unveröffentlichten Fassung | Superadmin |
 | `legal_corpus_admin_act_archive(p_act,p_revision,p_reason)` | Archiviert eine Akte mit Begründung; blendet sie aus Katalog und Verknüpfungssuche aus, ohne Inhalte zu entfernen | Superadmin |
 | `legal_corpus_admin_act_restore(p_act,p_revision)` | Stellt eine archivierte Akte wieder her | Superadmin |
-| `legal_corpus_admin_act_purge(p_act,p_revision,p_acknowledge_usage)` | endgültiges Löschen ausschließlich für archivierte oder nie veröffentlichte Akten; bestehende Fragen, Anmerkungen und Verknüpfungen müssen bestätigt werden | Superadmin |
-| `legal_corpus_admin_act_usage(p_act)` | Zähler für verknüpfte Akten, Fragen und Anmerkungen einer Rechtsvorschrift | Superadmin |
+| `legal_corpus_admin_act_purge(p_act,p_revision,p_acknowledge_usage)` | endgültiges Löschen ausschließlich für archivierte oder nie veröffentlichte Akten; bestehende Fragen, Anmerkungen, Notizen, Fraktionsvermerke und Verknüpfungen müssen bestätigt werden | Superadmin |
+| `legal_corpus_admin_act_usage(p_act)` | Zähler für verknüpfte Akten, Fragen, Anmerkungen, private Norm-Notizen und Fraktionsvermerke einer Rechtsvorschrift | Superadmin |
 | `legal_corpus_admin_version_unpublish(p_version,p_revision)` | Depublizieren einer veröffentlichten Fassung ohne Inhaltsänderung | Superadmin |
 | `legal_corpus_import(...)` | vorhandene transaktionale Import-RPC | Superadmin |
 | `legal_act_version_publish(p_version)` | vorhandene Veröffentlichungs-RPC | Superadmin |
@@ -121,13 +121,15 @@ Beide Vorgänge sind an die Aktenrevision gebunden. Endgültiges Löschen ist ei
 davon getrennter Purge: `legal_corpus_admin_act_purge` ist nur für archivierte
 oder nie veröffentlichte Akten zulässig. Eine veröffentlichte, nicht archivierte
 Akte muss zuerst archiviert werden. Ein dauerhafter `ever_published`-Marker
-verhindert, dass eine nur depublizierte Akte als "nie veröffentlicht" gilt. Bestehen verknüpfte Mandantenakten, Fragen
-oder Anmerkungen, liefert `legal_corpus_admin_act_usage` die Zähler und die
-Oberfläche verlangt eine zusätzliche Bestätigung. Der Purge entfernt
-Wissensbezüge und Vorgangszuordnungen, die auf die Akte zeigen, und löscht
-danach Akte, Fassungen und Normen. Fragen und Anmerkungen der Büros bleiben
-erhalten; eigene Gesetzesakten gibt es nicht mehr. Einen separaten Löschpfad
-neben dem Purge gibt es nicht.
+verhindert, dass eine nur depublizierte Akte als "nie veröffentlicht" gilt. Bestehen verknüpfte Mandantenakten, Fragen,
+Anmerkungen, private Norm-Notizen oder Fraktionsvermerke, liefert
+`legal_corpus_admin_act_usage` die Zähler und die Oberfläche verlangt eine
+zusätzliche Bestätigung. Der Purge entfernt Wissensbezüge und
+Vorgangszuordnungen, die auf die Akte zeigen, und löscht danach Akte, Fassungen
+und Normen. Private Norm-Notizen und Fraktionsvermerke werden über ihre
+Fremdschlüssel kaskadierend mitgelöscht; Fragen und Anmerkungen der Büros
+bleiben erhalten. Eigene Gesetzesakten gibt es nicht mehr. Einen separaten
+Löschpfad neben dem Purge gibt es nicht.
 
 ### Import-Assistent
 
@@ -220,9 +222,10 @@ ersetzen. Gesperrte oder ungeklärte Quellen werden nicht automatisch abgerufen.
   lesbar und kann wiederhergestellt werden.
 - Endgültiges Löschen ist ein separater Purge und nur für archivierte oder nie
   veröffentlichte Akten zulässig; die Archivierung löst ihn nicht aus. Er ist
-  revisionsgebunden, verlangt bei bestehenden Fragen, Anmerkungen oder
-  Verknüpfungen eine zusätzliche Bestätigung und archiviert die
-  Verknüpfungsereignisse vor dem Entfernen.
+  revisionsgebunden, verlangt bei bestehenden Fragen, Anmerkungen, Notizen,
+  Fraktionsvermerken oder Verknüpfungen eine zusätzliche Bestätigung und
+  archiviert die Verknüpfungsereignisse vor dem Entfernen. Private Norm-Notizen
+  und Fraktionsvermerke werden mit der Akte endgültig gelöscht.
 - Die administrative Fassungsvorschau ist nur über die Superadmin-RPC
   erreichbar; der öffentliche Reader zeigt weiterhin nur veröffentlichte
   Fassungen.
@@ -246,12 +249,18 @@ Automatisiert geprüft:
   veröffentlichten Akte (Archivieren, Depublizieren, Löschen), getrennte
   Zähler für Büros und Fragen, Metadatenspur der betroffenen Fragen sowie
   Service-Role-Aufruf ohne `auth.uid()`,
+- `scripts/test-legal-security-hardening.mjs` in PGlite: Entwurfsschutz in RLS
+  und Read-RPC, Rechtsstand im halboffenen Gültigkeitsintervall sowie
+  Purge-Zähler und Kaskadenlöschung für private Norm-Notizen und
+  Fraktionsvermerke,
 - Selftest-Schritt `admin-access` im Szenario `legal-corpus` (Rolle,
   Dateiprüfung, synthetische Kennzeichnung, Bestätigungspflicht).
 
-Ausgeführte Prüfungen am 3. Dezember 2026:
+Ausgeführte Prüfungen am 4. Dezember 2026:
 
+- `node scripts/test-legal-security-hardening.mjs` – bestanden,
 - `node scripts/test-legal-base-migration.mjs` – bestanden,
+- `node scripts/test-legal-fulltext-search.mjs` – bestanden,
 - `npx vitest run src/features/knowledge/legal-admin` – 10 Tests bestanden, darunter ein Regressionstest für den gebundenen `supabase.rpc`-Aufruf,
 - `npx tsc -p tsconfig.knowledge-strict.json --noEmit` – bestanden,
 - `npx tsc --noEmit` – bestanden,
@@ -285,7 +294,10 @@ Nicht ausgeführt:
 - `src/features/knowledge/legal-admin/api.ts`, `hooks.ts`, `logic.ts`, `types.ts`
 - `src/features/knowledge/legal-admin/components/`
 - `src/features/knowledge/legal-admin/__tests__/`
+- `supabase/migrations/20261204002100_legal_security_hardening.sql`
 - `scripts/test-legal-base-migration.mjs`
+- `scripts/test-legal-security-hardening.mjs`
+- `docs/legal-security-hardening.md`
 - `src/features/selftest/scenarios/legal-corpus.ts`
 - `src/components/administration/AdminSidebar.tsx`
 - `src/pages/Administration.tsx`

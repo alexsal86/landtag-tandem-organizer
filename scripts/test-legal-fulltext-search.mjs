@@ -1,12 +1,11 @@
 // PGlite-Prüfung für die veröffentlichte Lesesicht und die serverseitige
 // Volltextsuche über die heute geltende Fassung je Rechtsakt.
 //
-// Der gemeinsame Harness spielt den vollständigen Rechtsdatenausschnitt ein;
-// anschließend werden genau die beiden neuen Migrationen unverändert
-// angewendet. Geprüft werden RLS, Read-RPC, Admin-Ausnahme, Suchvertrag,
-// Snippets, Direktsprung-Daten und Eingabegrenzen.
+// Der gemeinsame Harness spielt den vollständigen Rechtsdatenausschnitt samt
+// Publish-Filter und Volltextsuche ein. Geprüft werden RLS, Read-RPC,
+// Admin-Ausnahme, Suchvertrag, Snippets, Direktsprung-Daten und
+// Eingabegrenzen.
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import {
   db,
   read,
@@ -18,19 +17,6 @@ import {
   officeA,
 } from './legal-base-db-harness.mjs';
 
-await db.exec(
-  await readFile(
-    new URL('../supabase/migrations/20261204001600_legal_published_read.sql', import.meta.url),
-    'utf8',
-  ),
-);
-await db.exec(
-  await readFile(
-    new URL('../supabase/migrations/20261204001700_legal_fulltext_search.sql', import.meta.url),
-    'utf8',
-  ),
-);
-
 const createAct = async (title, shortTitle) => {
   await owner();
   return (await read(
@@ -39,10 +25,10 @@ const createAct = async (title, shortTitle) => {
   ))[0];
 };
 
-const search = async (query, limit = 20, offset = 0) =>
+const search = async (query, limit = 20, cursor = null) =>
   (await read(
     'SELECT * FROM public.legal_fulltext_search($1,$2,$3)',
-    [query, limit, offset],
+    [query, limit, cursor],
   ))[0];
 
 try {
@@ -131,6 +117,18 @@ try {
   assert.equal(adminDraft.version.is_published, false);
   assert.ok(Array.isArray(adminDraft.provisions) && adminDraft.provisions.length >= 1);
 
+  // 3b. Der ausdrückliche Guard der Read-RPC greift auch im Definer-Kontext:
+  // ohne Superadmin-Rechte bleibt der Entwurf NULL, obwohl RLS umgangen wird.
+  await actor(clara);
+  assert.equal(
+    (await read(
+      'SELECT public.legal_search_selftest_definer_read($1) AS result',
+      [draft.id],
+    ))[0].result,
+    null,
+    'Definer-Aufruf ohne Adminrechte liefert den Entwurf nicht',
+  );
+
   // 4. Suche: Treffer, Snippet, Fassungs- und Normschlüssel für den Sprung.
   await actor(clara);
   const hits = await search('Selbsttestnorm');
@@ -163,15 +161,32 @@ try {
   // 6. Unveröffentlichter Wortlaut ist nicht auffindbar.
   assert.equal(Number((await search('Entwurfstext')).total_count), 0);
 
-  // 7. Limit, Offset und leere Treffermenge.
-  const firstPage = await search('Selbsttestnorm', 1, 0);
+  // 7. Cursor-Pagination, stabile Reihenfolge und leere Treffermenge.
+  const firstPage = await search('Selbsttestnorm', 1);
   assert.equal(firstPage.items.length, 1);
   assert.equal(Number(firstPage.total_count), 2);
-  const secondPage = await search('Selbsttestnorm', 1, 1);
+  assert.equal(typeof firstPage.next_cursor, 'string');
+  const repeatedFirstPage = await search('Selbsttestnorm', 1);
+  assert.equal(
+    repeatedFirstPage.items[0].provision_id,
+    firstPage.items[0].provision_id,
+    'Die erste Seite muss bei gleicher Sortierung stabil bleiben',
+  );
+  const secondPage = await search('Selbsttestnorm', 1, firstPage.next_cursor);
   assert.equal(secondPage.items.length, 1);
+  assert.equal(secondPage.next_cursor, null);
   assert.notEqual(firstPage.items[0].provision_id, secondPage.items[0].provision_id);
+  assert.ok(
+    firstPage.items[0].act_id < secondPage.items[0].act_id,
+    'Bei gleichem Rank sortiert die RPC nach act_id aufsteigend',
+  );
   assert.equal(Number((await search('gibtesnicht')).total_count), 0);
   assert.equal((await search('')).items.length, 0);
+  const clampedMinimum = await search('Selbsttestnorm', 0);
+  assert.equal(clampedMinimum.items.length, 1, 'p_limit wird auf mindestens 1 begrenzt');
+  const clampedMaximum = await search('Selbsttestnorm', 999);
+  assert.equal(clampedMaximum.items.length, 2, 'p_limit wird auf höchstens 50 begrenzt');
+  assert.equal(clampedMaximum.next_cursor, null, 'Die letzte Seite liefert keinen Cursor');
 
   // 8. Eingabegrenzen werden serverseitig durchgesetzt.
   await rejectsWith(
@@ -183,6 +198,59 @@ try {
     read('SELECT * FROM public.legal_fulltext_search($1)', ['Schule' + String.fromCharCode(7)]),
     '22023',
     'Steuerzeichen in der Suchanfrage',
+  );
+  await rejectsWith(
+    read('SELECT * FROM public.legal_fulltext_search($1,$2,$3)', [
+      'Selbsttestnorm',
+      1,
+      'kein-gueltiger-cursor',
+    ]),
+    '22023',
+    'Ungültiger Volltextsuche-Cursor',
+  );
+  const forgedCursor = Buffer.from(JSON.stringify({
+    v: 1,
+    q: 'Selbsttestnorm',
+    rank: 'NaN',
+    act_id: firstPage.items[0].act_id,
+    sort_order: 0,
+    provision_id: firstPage.items[0].provision_id,
+  })).toString('base64');
+  await rejectsWith(
+    read('SELECT * FROM public.legal_fulltext_search($1,$2,$3)', [
+      'Selbsttestnorm',
+      1,
+      forgedCursor,
+    ]),
+    '22023',
+    'Cursor mit nicht-endlichem Rank',
+  );
+  const forgedHighRank = Buffer.from(JSON.stringify({
+    v: 1,
+    q: 'Selbsttestnorm',
+    rank: 1e308,
+    act_id: firstPage.items[0].act_id,
+    sort_order: 0,
+    provision_id: firstPage.items[0].provision_id,
+  })).toString('base64');
+  await rejectsWith(
+    read('SELECT * FROM public.legal_fulltext_search($1,$2,$3)', [
+      'Selbsttestnorm',
+      1,
+      forgedHighRank,
+    ]),
+    '22023',
+    'Cursor mit unplausiblem Rank',
+  );
+  const otherQueryPage = await search('Selbsttest', 1);
+  await rejectsWith(
+    read('SELECT * FROM public.legal_fulltext_search($1,$2,$3)', [
+      'Selbsttestnorm',
+      1,
+      otherQueryPage.next_cursor,
+    ]),
+    '22023',
+    'Cursor einer anderen Suche',
   );
 
   // 9. Archivierte Akte verschwindet aus der Suche.
@@ -196,7 +264,39 @@ try {
   assert.equal(Number(afterArchive.total_count), 1);
   assert.equal(afterArchive.items[0].act_id, actA.id);
 
-  // 10. Anonyme Clients haben keinen Zugriff.
+  // 10. Eine echte Drei-Seiten-Sequenz: vier weitere Akten ergeben zusammen
+  // fünf Treffer; p_limit = 2 muss 2/2/1 mit fünf eindeutigen IDs liefern.
+  for (let index = 0; index < 4; index += 1) {
+    await createAct(`Dreiseitengesetz ${index}`, `Drei${index}`);
+  }
+  await actor(clara);
+  const threePageIds = [];
+  let threePageCursor = null;
+  let threePageCount = 0;
+  do {
+    const page = await search('Selbsttestnorm', 2, threePageCursor);
+    threePageIds.push(...page.items.map((item) => item.provision_id));
+    threePageCursor = page.next_cursor;
+    threePageCount += 1;
+    assert.ok(threePageCount <= 4, 'Drei-Seiten-Test darf nicht in einer Schleife hängen');
+  } while (threePageCursor);
+  assert.equal(threePageCount, 3);
+  assert.equal(threePageIds.length, 5);
+  assert.equal(new Set(threePageIds).size, 5);
+  assert.equal(threePageCursor, null);
+
+  // 11. Die Obergrenze der RPC wird tatsächlich geklemmt: 51 weitere Akten
+  // ergeben 56 Treffer, p_limit = 999 darf trotzdem nur 50 liefern.
+  for (let index = 0; index < 51; index += 1) {
+    await createAct(`Limitgesetz ${index}`, `Limit${index}`);
+  }
+  await actor(clara);
+  const boundedPage = await search('Selbsttestnorm', 999);
+  assert.equal(boundedPage.items.length, 50, 'p_limit wird auf 50 begrenzt');
+  assert.equal(Number(boundedPage.total_count), 56);
+  assert.equal(typeof boundedPage.next_cursor, 'string');
+
+  // 12. Anonyme Clients haben keinen Zugriff.
   await actor(null, 'anon');
   await rejectsWith(
     read('SELECT * FROM public.legal_fulltext_search($1)', ['Selbsttestnorm']),
@@ -204,7 +304,7 @@ try {
     'Anon hat keine Volltextsuche',
   );
 
-  // 11. Struktur: generierte Spalte und Indizes sind vorhanden.
+  // 13. Struktur: generierte Spalte und Indizes sind vorhanden.
   await owner();
   assert.equal(
     (await read(`

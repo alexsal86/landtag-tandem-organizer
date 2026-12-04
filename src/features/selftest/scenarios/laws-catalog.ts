@@ -30,7 +30,7 @@ export const lawsCatalogScenario: TestScenario = {
   checks: [
     "Ministeriumsvorschläge berücksichtigen nur die laufende Wahlperiode, gespeicherte Ressortzuordnungen und passende Gesetzesthemen",
     "Die Katalogliste liefert ausschließlich veröffentlichte zentrale Rechtsakte mit catalog_kind central und dem aktiven Büro als tenant_id",
-    "Die Suche nach Titel, Kurzbezeichnung und amtlicher Abkürzung ist begrenzt und liefert bei einem synthetischen Begriff keine Treffer",
+    "Die Katalog-RPC begrenzt eine optionale Titelsuche und liefert bei einem synthetischen Begriff keine Treffer; die Oberfläche führt Titel und Wortlaut nicht mehr als getrennte Suchfelder",
     "Wissens- und Offen-Zähler zählen nur aktive Wissensbezüge des eigenen Büros",
     "Anpinnen ist eine persönliche, mandantenbezogene Markierung; angepinnte Akten stehen oben und das Lösen entfernt die Markierung",
     "Ein fremder Mandant wird von der Katalog-RPC mit 42501 abgewiesen",
@@ -113,7 +113,7 @@ export const lawsCatalogScenario: TestScenario = {
     },
     {
       id: "central-catalog-read",
-      label: "Zentrale Katalogliste, Suche und Mandantengrenze lesen",
+      label: "Zentrale Katalogliste, optionale Titelsuche und Mandantengrenze lesen",
       kind: "db",
       run: async ctx => {
         const call = (supabase.rpc as unknown as (

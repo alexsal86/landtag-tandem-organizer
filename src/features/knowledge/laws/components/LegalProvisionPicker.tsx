@@ -172,7 +172,7 @@ export function LegalProvisionPicker({
       )}
 
       <Label htmlFor={`${idPrefix}-version`} className="mt-3">
-        Konkrete Normfassung (optional)
+        Konkrete Normfassung (bei Rechtsstand erforderlich)
       </Label>
       <select
         id={`${idPrefix}-version`}
@@ -187,7 +187,7 @@ export function LegalProvisionPicker({
         }
       >
         <option value="">
-          Dauerhafte Norm, keine konkrete Fassung
+          Dauerhafte Norm, keine konkrete Fassung (nur ohne Rechtsstand)
         </option>
         {optionsMissingVersion && (
           <option value={versionId}>

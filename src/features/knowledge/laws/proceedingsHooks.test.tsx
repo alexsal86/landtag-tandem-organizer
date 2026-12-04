@@ -228,6 +228,84 @@ it("creates, updates and removes proceedings through the RPCs", async () => {
   client.clear();
 });
 
+it("refetches visible law links after update and remove through root invalidation", async () => {
+  let targetLinks = [
+    {
+      id: "link-1",
+      legal_act_id: "law-1",
+      legislature: 18,
+      vorgangs_id: "V-1",
+      relation_type: "antrag",
+      provision_reference: null,
+      note: null,
+      revision: 1,
+      legal_act: {
+        id: "law-1",
+        title: "Schulgesetz",
+        short_title: "SchulG",
+        archived_at: null,
+      },
+    },
+  ];
+  state.rpc.mockImplementation((name: string) => {
+    if (name === "law_proceeding_targets") {
+      return {
+        abortSignal: () =>
+          Promise.resolve({ data: targetLinks, error: null }),
+      };
+    }
+    return {
+      single: () => Promise.resolve({ data: { id: "link-1" }, error: null }),
+      error: null,
+    };
+  });
+  const client = queryClient();
+  const { result } = renderHook(
+    () => ({
+      targets: useLawProceedingTargets([
+        { legislature: 18, vorgangs_id: "V-1" },
+      ]),
+      mutations: useLawProceedingMutations(),
+    }),
+    { wrapper: wrapperFor(client) },
+  );
+
+  await waitFor(() =>
+    expect(result.current.targets.byTarget.get("18:V-1")?.[0].revision).toBe(
+      1,
+    ),
+  );
+
+  targetLinks = [{ ...targetLinks[0], revision: 2 }];
+  await act(async () => {
+    await result.current.mutations.mutateAsync({
+      name: "law_proceeding_link_update",
+      args: {
+        p_link: "link-1",
+        p_expected_revision: 1,
+        p_relation_type: "antrag",
+      },
+    });
+  });
+  await waitFor(() =>
+    expect(result.current.targets.byTarget.get("18:V-1")?.[0].revision).toBe(
+      2,
+    ),
+  );
+
+  targetLinks = [];
+  await act(async () => {
+    await result.current.mutations.mutateAsync({
+      name: "law_proceeding_link_remove",
+      args: { p_link: "link-1", p_expected_revision: 2 },
+    });
+  });
+  await waitFor(() =>
+    expect(result.current.targets.byTarget.get("18:V-1")).toBeUndefined(),
+  );
+  client.clear();
+});
+
 it("loads the law links of visible proceedings in blocks, not per card", async () => {
   state.rpc.mockImplementation(
     (name: string, args: Record<string, unknown>) => ({

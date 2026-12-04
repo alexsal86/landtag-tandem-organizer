@@ -175,6 +175,8 @@ export type AdminActUsage = {
   questions: number;
   comments: number;
   proceedings: number;
+  provision_notes: number;
+  faction_notes: number;
 };
 
 export type AdminUsageAct = {
@@ -223,9 +225,11 @@ export type AdminActPurgeResult = {
   provisions: number;
   provision_versions: number;
   links_released: number;
-  events_archived: number;
   questions: number;
   comments: number;
+  proceedings: number;
+  provision_notes: number;
+  faction_notes: number;
 };
 
 export type AdminActUpdateInput = {

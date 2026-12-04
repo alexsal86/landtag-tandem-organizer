@@ -38,9 +38,8 @@ import {
   lawFullTextHitPath,
   lawFullTextHitTitle,
   lawFullTextSnippetPlainText,
-  normalizeLawFullTextQuery,
-  parseLawFullTextSearchResponse,
 } from "@/features/knowledge/laws/fullTextSearch";
+import { useLawFullTextSearch } from "@/features/knowledge/laws/hooks";
 import { buildSearchHref } from "@/lib/appTargets";
 import { STALE_TIME } from "@/lib/query-cache";
 import { useTenant } from "@/hooks/useTenant";
@@ -495,27 +494,14 @@ export function GlobalSearchCommand() {
   // Der Gesetzeswortlaut ist global und nicht mandantenbezogen. Gesucht wird
   // serverseitig in der heute geltenden veröffentlichten Fassung je Gesetz;
   // der Treffer trägt Fassung und Normschlüssel für den Direktsprung.
-  const {
-    data: lawFullText,
-    isLoading: lawFullTextLoading,
-    error: lawFullTextError,
-  } = useQuery({
-    queryKey: ['global-search-law-fulltext', debouncedQuery, user?.id],
-    staleTime: STALE_TIME.LIST,
-    gcTime: STALE_TIME.LIST * 2,
-    queryFn: async () => {
-      const query = normalizeLawFullTextQuery(debouncedQuery);
-      if (query.length < 2) return parseLawFullTextSearchResponse(null);
-      const { data, error } = await supabase.rpc("legal_fulltext_search", {
-        p_query: query,
-        p_limit: 5,
-        p_offset: 0,
-      });
-      if (error) throw error;
-      return parseLawFullTextSearchResponse(data);
-    },
+  const lawFullText = useLawFullTextSearch(debouncedQuery, {
+    pageSize: 5,
+    debounceMs: 0,
+    queryKeyPrefix: ["global-search-law-fulltext"],
     enabled: searchEnabled && (filters.scope === "all" || filters.scope === "laws"),
   });
+  const lawFullTextLoading = lawFullText.isFetching;
+  const lawFullTextError = lawFullText.error;
 
   const {
     data: plannings,
@@ -583,7 +569,7 @@ export function GlobalSearchCommand() {
     archived_decisions: archivedDecisions.length,
     plannings: activePlannings.length,
     archived_plannings: archivedPlannings.length,
-    laws: lawFullText?.items.length ?? 0,
+    laws: lawFullText.items.length,
   }), [contacts, appointments, tasks, documents, letters, protocols, caseFiles, archivedTasks,
     activeDecisions, archivedDecisions, activePlannings, archivedPlannings, lawFullText]);
   const lastTracked = useRef<string | null>(null);
@@ -650,7 +636,10 @@ export function GlobalSearchCommand() {
   ) : null;
   const hasActionResults = globalActions.length > 0 || contextualActions.length > 0;
   const showContent = searchEnabled && searchQuery.trim() === debouncedQuery;
-  const isSearching = searchQuery.trim() !== debouncedQuery || fetchingSearchQueries > 0;
+  const isSearching =
+    searchQuery.trim() !== debouncedQuery ||
+    fetchingSearchQueries > 0 ||
+    lawFullTextLoading;
 
   return (
     <CommandDialog open={open} onOpenChange={setOpen} title="Globale Suche" inputLabel="Suchen oder Befehl" shouldFilter={false}
@@ -949,7 +938,7 @@ export function GlobalSearchCommand() {
               </CommandGroup>
             )}
 
-            {(showsUnscopedTypes || filters.scope === "laws") && lawFullText && lawFullText.items.length > 0 && (
+            {(showsUnscopedTypes || filters.scope === "laws") && lawFullText.items.length > 0 && (
               <CommandGroup heading="Gesetzeswortlaut">
                 {lawFullText.items.map((hit) => (
                   <CommandItem
@@ -969,6 +958,23 @@ export function GlobalSearchCommand() {
                     </span>
                   </CommandItem>
                 ))}
+                {lawFullText.hasNextPage && (
+                  <CommandItem
+                    value="law-fulltext-load-more"
+                    disabled={lawFullText.isFetchingNextPage}
+                    onSelect={() => void lawFullText.fetchNextPage()}
+                  >
+                    <RefreshCw
+                      className={`mr-2 h-4 w-4 shrink-0 ${lawFullText.isFetchingNextPage ? "animate-spin" : ""}`}
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {lawFullText.isFetchingNextPage
+                        ? "Weitere Gesetzeswortlaut-Treffer werden geladen …"
+                        : `Weitere Treffer laden (${Math.max(lawFullText.totalCount - lawFullText.items.length, 0)})`}
+                    </span>
+                  </CommandItem>
+                )}
               </CommandGroup>
             )}
 

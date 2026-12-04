@@ -286,7 +286,13 @@ export function lawProceedingCardProceeding(
  * Übersetzt Servermeldungen in eine verständliche Rückmeldung. Die
  * Datenbank bleibt die Quelle der Prüfung; hier wird nur die Anzeige erklärt.
  */
-export function lawProceedingAssignmentError(message: string): string {
+export function lawProceedingAssignmentError(
+  message: string,
+  fallback = "Der Vorgang konnte nicht zugeordnet werden.",
+): string {
+  if (/inzwischen geändert/i.test(message)) {
+    return "Die Vorgangszuordnung wurde inzwischen geändert. Bitte die Liste neu laden und erneut versuchen.";
+  }
   if (/bereits mit diesem Beziehungstyp/i.test(message)) {
     return "Dieser Vorgang ist dem Gesetz mit dieser fachlichen Einordnung bereits zugeordnet.";
   }
@@ -297,7 +303,7 @@ export function lawProceedingAssignmentError(message: string): string {
     return "Archivierte Gesetze erhalten keine neuen Vorgangszuordnungen.";
   }
   if (/Keine Schreibberechtigung/i.test(message)) {
-    return "Du hast keine Berechtigung, parlamentarische Vorgänge zuzuordnen.";
+    return "Du hast keine Berechtigung, Vorgangszuordnungen zu ändern.";
   }
   if (/Gesetz nicht verfügbar/i.test(message)) {
     return "Das Gesetz ist nicht mehr verfügbar.";
@@ -305,7 +311,7 @@ export function lawProceedingAssignmentError(message: string): string {
   if (/Unbekannter Beziehungstyp/i.test(message)) {
     return "Bitte eine gültige fachliche Einordnung auswählen.";
   }
-  return message.trim() || "Der Vorgang konnte nicht zugeordnet werden.";
+  return message.trim() || fallback;
 }
 
 export interface LawProceedingDraft {
@@ -495,6 +501,27 @@ export interface LawProceedingTargetLink {
   legal_act: LawProceedingTargetLawRef;
 }
 
+/**
+ * Schmale Sicht auf einen Gesetzesbezug für Bearbeiten/Entfernen. Die
+ * PARLIS-Ansicht hat die Vorgangsdaten bereits am Dokument; der
+ * Gesetzesakten-Dialog braucht dafür keinen vollständigen Listeneintrag.
+ */
+export interface LawProceedingActionLink
+  extends Pick<
+    LawProceeding,
+    | "id"
+    | "legal_act_id"
+    | "legislature"
+    | "vorgangs_id"
+    | "relation_type"
+    | "provision_reference"
+    | "note"
+    | "revision"
+  > {
+  proceeding: Pick<LawProceedingParlisRef, "titel" | "drucksache">;
+  legal_act?: LawProceedingTargetLawRef;
+}
+
 /** Der RPC akzeptiert höchstens 200 Vorgänge pro Aufruf. */
 export const MAX_LAW_PROCEEDING_TARGETS = 200;
 export const LAW_PROCEEDING_TARGET_CHUNK_SIZE = 100;
@@ -564,6 +591,25 @@ export function lawProceedingTargetsMap(
     else map.set(key, [link]);
   }
   return map;
+}
+
+/**
+ * Ergänzt einen PARLIS-Gesetzesbezug um den Vorgangskontext, den die
+ * Bearbeiten-/Entfernen-Dialoge anzeigen. Identität und Revision bleiben
+ * unverändert; PARLIS-Titel und Drucksache werden nur für die Anzeige
+ * weitergereicht und nicht gespeichert.
+ */
+export function lawProceedingActionLink(
+  link: LawProceedingTargetLink,
+  proceeding: Pick<LawProceedingParlisRef, "titel" | "drucksache">,
+): LawProceedingActionLink {
+  return {
+    ...link,
+    proceeding: {
+      titel: proceeding.titel,
+      drucksache: proceeding.drucksache,
+    },
+  };
 }
 
 /**

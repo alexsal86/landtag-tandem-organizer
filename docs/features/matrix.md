@@ -274,7 +274,7 @@ Die Spalten zählen **zugeordnete** Prüfungen, nicht bestandene Läufe. „Erge
 | `parlis.initiative-rankings` | vorgaenge | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | nein |
 | `parlis.ministry-topics` | vorgaenge | fachlich | implementiert | rollenabhängig | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | nein |
 | `parlis.ministry-history` | vorgaenge | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 1 | 0 | 0 | nein |
-| `parlis.proceedings` | vorgaenge | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 3 | 0 | 0 | nein |
+| `parlis.proceedings` | vorgaenge | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 2 | 5 | 0 | 0 | nein |
 | `cases.triage` | vorgaenge | fachlich | implementiert | UI | Unit-Test | unbekannt | 0 | 1 | 0 | 0 | ja |
 | `cases.handover` | vorgaenge | fachlich | implementiert | rollenabhängig | Selbsttest | nicht-ausgefuehrt | 2 | 1 | 0 | 0 | ja |
 | `cases.link-letter` | vorgaenge | fachlich | implementiert | UI | Unit-Test | unbekannt | 0 | 1 | 0 | 0 | nein |
@@ -315,11 +315,11 @@ Die Spalten zählen **zugeordnete** Prüfungen, nicht bestandene Läufe. „Erge
 | `knowledge.law-topics` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 1 | 0 | nein |
 | `knowledge.law-provision-notes` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | ja |
 | `knowledge.legal-import` | wissen | fachlich | implementiert | systemseitig | Selbsttest | nicht-ausgefuehrt | 1 | 7 | 0 | 0 | ja |
-| `knowledge.law-fulltext-search` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 1 | 0 | 0 | ja |
-| `knowledge.legal-admin` | wissen | fachlich | implementiert | UI | Selbsttest | bestanden | 1 | 3 | 0 | 0 | ja |
+| `knowledge.law-fulltext-search` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 3 | 0 | 0 | ja |
+| `knowledge.legal-admin` | wissen | fachlich | implementiert | UI | Selbsttest | bestanden | 1 | 3 | 1 | 0 | ja |
 | `knowledge.legal-corpus` | wissen | fachlich | implementiert | systemseitig | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | ja |
-| `knowledge.laws-catalog` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 2 | 7 | 0 | 0 | ja |
-| `knowledge.law-proceedings` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 8 | 0 | 0 | ja |
+| `knowledge.laws-catalog` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 2 | 8 | 0 | 0 | ja |
+| `knowledge.law-proceedings` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 10 | 1 | 0 | ja |
 | `knowledge.law-links` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 2 | 12 | 0 | 0 | ja |
 | `knowledge.validity` | wissen | automatisiert | implementiert | systemseitig | Unit-Test | unbekannt | 0 | 1 | 0 | 0 | ja |
 | `knowledge.versions` | wissen | fachlich | implementiert | UI | kein Test | nicht-ausgefuehrt | 0 | 0 | 0 | 0 | nein |

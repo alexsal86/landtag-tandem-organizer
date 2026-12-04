@@ -26,22 +26,27 @@ function renderLinks(
   overrides: Partial<ComponentProps<typeof LawProceedingLinks>> = {},
 ) {
   const onAssign = vi.fn();
+  const onEdit = vi.fn();
+  const onRemove = vi.fn();
   const onRetry = vi.fn();
   render(
     <MemoryRouter>
       <LawProceedingLinks
         proceedingTitle="Gesetzentwurf Schulgesetz"
+        proceedingDrucksache="18/1"
         links={[link]}
         isPending={false}
         isError={false}
         canWrite
         onAssign={onAssign}
+        onEdit={onEdit}
+        onRemove={onRemove}
         onRetry={onRetry}
         {...overrides}
       />
     </MemoryRouter>,
   );
-  return { onAssign, onRetry };
+  return { onAssign, onEdit, onRemove, onRetry };
 }
 
 it("zeigt Gesetz, Einordnung, Norm und interne Anmerkung kompakt", () => {
@@ -86,10 +91,41 @@ it("öffnet die Zuordnung mit Schreibrecht", () => {
   expect(onAssign).toHaveBeenCalled();
 });
 
-it("blendet die Zuordnung ohne Schreibrecht aus", () => {
+it("öffnet Bearbeiten und Entfernen für einen Gesetzesbezug", () => {
+  const { onEdit, onRemove } = renderLinks();
+  const edit = screen.getByRole("button", {
+    name: "Gesetzesbezug SchulG BW (Gesetzentwurf, 18/1) bearbeiten",
+  });
+  fireEvent.click(edit);
+  expect(onEdit).toHaveBeenCalledWith(
+    expect.objectContaining({
+      id: "link-1",
+      revision: 1,
+      proceeding: { titel: "Gesetzentwurf Schulgesetz", drucksache: "18/1" },
+    }),
+    edit,
+  );
+
+  const remove = screen.getByRole("button", {
+    name: "Gesetzesbezug SchulG BW (Gesetzentwurf, 18/1) entfernen",
+  });
+  fireEvent.click(remove);
+  expect(onRemove).toHaveBeenCalledWith(
+    expect.objectContaining({ id: "link-1", revision: 1 }),
+    remove,
+  );
+});
+
+it("blendet Zuordnung, Bearbeiten und Entfernen ohne Schreibrecht aus", () => {
   renderLinks({ canWrite: false });
   expect(
     screen.queryByRole("button", { name: /Gesetz zuordnen:/ }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: /bearbeiten$/ }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: /entfernen$/ }),
   ).not.toBeInTheDocument();
 });
 

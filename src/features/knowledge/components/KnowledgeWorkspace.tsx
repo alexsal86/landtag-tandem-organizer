@@ -19,6 +19,12 @@ import { KnowledgeQuestionRow } from "./KnowledgeQuestionRow";
 import { KnowledgeDetailPanel } from "./KnowledgeDetailPanel";
 import { LawCatalog } from "../laws/components/LawCatalog";
 import { LawDetail } from "../laws/components/LawDetail";
+import { useLawFullTextSearch } from "../laws/hooks";
+import {
+  LAW_FULLTEXT_MAX_QUERY,
+  LAW_FULLTEXT_MIN_QUERY,
+  lawFullTextQuestionTitle,
+} from "../laws/fullTextSearch";
 import { KnowledgeLawFilter } from "./KnowledgeLawFilter";
 
 export function KnowledgeWorkspace() {
@@ -38,6 +44,9 @@ function KnowledgeWorkspaceContent() {
   const { view, area, filters } = knowledgeUrlState(params);
   const lawsActive = area === "laws" || Boolean(lawId);
   const searchInput = useRef<HTMLInputElement>(null);
+  const lawSearchInput = useRef<HTMLInputElement>(null);
+  const askButton = useRef<HTMLButtonElement>(null);
+  const lawAskFromHeader = useRef(false);
   const returnFocus = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
     const focusSearch = (event: KeyboardEvent) => {
@@ -49,7 +58,6 @@ function KnowledgeWorkspaceContent() {
         event.altKey ||
         event.defaultPrevented ||
         params.get("frage") ||
-        area === "laws" ||
         lawId
       )
         return;
@@ -61,13 +69,16 @@ function KnowledgeWorkspaceContent() {
       )
         return;
       event.preventDefault();
-      searchInput.current?.focus();
+      if (lawsActive) lawSearchInput.current?.focus();
+      else searchInput.current?.focus();
     };
     document.addEventListener("keydown", focusSearch);
     return () => document.removeEventListener("keydown", focusSearch);
-  }, [area, lawId, params]);
+  }, [area, lawId, lawsActive, params]);
   const [search, setSearch] = useState("");
+  const [lawSearch, setLawSearch] = useState("");
   const [asking, setAsking] = useState<string | null>(null);
+  const [lawAsking, setLawAsking] = useState<string | null>(null);
   const questionId = params.get("frage");
   const topicRule = useTopicModuleSettings("knowledge_questions");
   const showTopicFilter = topicRule.isEnabled && topicRule.showFilter;
@@ -103,6 +114,9 @@ function KnowledgeWorkspaceContent() {
   const { allowed: canWrite } = useActionPermission("knowledge.write");
   const { allowed: canManage } = useActionPermission("knowledge.manage");
   const { allowed: canVerify } = useActionPermission("knowledge.verify");
+  const lawFullText = useLawFullTextSearch(lawSearch, {
+    enabled: lawsActive && !lawId,
+  });
   const navigateView = (next: KnowledgeView | "laws") => {
     const value = new URLSearchParams(params);
     value.delete("frage");
@@ -130,10 +144,18 @@ function KnowledgeWorkspaceContent() {
               Fragen stellen. Wissen miteinander teilen.
             </p>
           </div>
-          {canWrite && !lawsActive && (
+          {canWrite && (!lawsActive || !lawId) && (
             <Button
+              ref={askButton}
               className={`${styles.button} ${styles.primaryButton}`}
-              onClick={() => setAsking("")}
+              onClick={() => {
+                if (lawsActive) {
+                  lawAskFromHeader.current = true;
+                  setLawAsking(lawFullTextQuestionTitle(lawSearch));
+                } else {
+                  setAsking("");
+                }
+              }}
             >
               <Plus className="mr-2 h-4 w-4" />
               Frage stellen
@@ -162,6 +184,38 @@ function KnowledgeWorkspaceContent() {
               />
             )}
           </div>
+        )}
+        {lawsActive && !lawId && (
+          <div className={styles.search}>
+            <Search className={styles.searchIcon} />
+            <Input
+              ref={lawSearchInput}
+              className={styles.searchInput}
+              aria-label="Gesetzeswortlaut durchsuchen"
+              aria-describedby={
+                lawSearch.trim().length === 1
+                  ? "law-search-min-hint"
+                  : undefined
+              }
+              placeholder="Im Wortlaut suchen (mind. 2 Zeichen) …"
+              maxLength={LAW_FULLTEXT_MAX_QUERY}
+              value={lawSearch}
+              onChange={(event) => setLawSearch(event.target.value)}
+            />
+            {(lawFullText.isFetching ||
+              (lawFullText.debouncing &&
+                lawSearch.trim().length >= LAW_FULLTEXT_MIN_QUERY)) && (
+              <Loader2
+                aria-label="Volltextsuche läuft"
+                className={`${styles.searchPending} animate-spin`}
+              />
+            )}
+          </div>
+        )}
+        {lawsActive && !lawId && lawSearch.trim().length === 1 && (
+          <p id="law-search-min-hint" className={styles.searchHint} role="status">
+            Mindestens 2 Zeichen eingeben.
+          </p>
         )}
         {!lawsActive && showTopicFilter && filters.topic && (
           <Button
@@ -231,7 +285,19 @@ function KnowledgeWorkspaceContent() {
           })}
         </nav>
         {lawsActive ? (
-          lawId ? <LawDetail key={lawId} lawId={lawId} /> : <LawCatalog />
+          lawId ? (
+            <LawDetail key={lawId} lawId={lawId} />
+          ) : (
+            <LawCatalog
+              searchQuery={lawFullText.query}
+              fullTextSearch={lawFullText}
+              canAskQuestion={canWrite}
+              onAskQuestion={(query) => {
+                lawAskFromHeader.current = false;
+                setLawAsking(lawFullTextQuestionTitle(query));
+              }}
+            />
+          )
         ) : (
           <>
             <div className={styles.filters} aria-label="Wissen filtern">
@@ -424,6 +490,21 @@ function KnowledgeWorkspaceContent() {
               setAsking(null);
               setSearch("");
               setParams({ ansicht: "open", frage: id });
+            }}
+          />
+        )}
+        {lawsActive && !lawId && lawAsking !== null && (
+          <AskQuestionDialog
+            initialQuestion={lawAsking}
+            onClose={() => setLawAsking(null)}
+            onCreated={(id) => {
+              setLawAsking(null);
+              setLawSearch("");
+              setParams({ ansicht: "open", frage: id });
+            }}
+            onReturnFocus={() => {
+              if (lawAskFromHeader.current) askButton.current?.focus();
+              else lawSearchInput.current?.focus();
             }}
           />
         )}

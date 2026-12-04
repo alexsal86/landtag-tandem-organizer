@@ -18,14 +18,14 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | Prüfkandidaten (offene Punkte) | 59 |
 | Funktionen mit Selbsttest | 198 |
 | Funktionen mit Unit-Test | 105 |
-| Funktionen mit Integrationstest | 17 |
+| Funktionen mit Integrationstest | 19 |
 | Funktionen mit Browser-Test | 4 |
 | Funktionen mit Security-Test | 1 |
 | Funktionen ohne zugeordneten Test | 82 |
 | Funktionen ohne Dokumentationsverweis | 180 |
 | Funktionen mit bekannten Einschränkungen | 150 |
 | Nicht nachweisbar eingebundene Funktionen | 1 |
-| Technische Zuordnungen | 2073 |
+| Technische Zuordnungen | 2080 |
 
 ## Funktionsbereiche
 

@@ -35,6 +35,7 @@ import {
   lawFullTextActLabel,
   lawFullTextHitPath,
   lawFullTextHitTitle,
+  lawFullTextQuestionTitle,
   lawFullTextSnippetPlainText,
   normalizeLawFullTextQuery,
   parseLawFullTextSearchResponse,
@@ -260,6 +261,8 @@ export const lawTextReaderScenario: TestScenario = {
             actShortTitle: "SchG",
           }) === "Schulgesetz für Baden-Württemberg (SchG)",
           normalizeLawFullTextQuery("  Schul   pflicht  ") === "Schul pflicht",
+          lawFullTextQuestionTitle("  Schul   pflicht  ") === "Schul pflicht",
+          lawFullTextQuestionTitle(" S ") === "",
           parseLawFullTextSearchResponse({ items: [{}] }).items.length === 0,
         ];
         return {
@@ -644,8 +647,8 @@ export const lawTextReaderScenario: TestScenario = {
         const call = (supabase.rpc as unknown as RpcCall).bind(supabase);
         const response = await call("legal_fulltext_search", {
           p_query: term,
-          p_limit: 5,
-          p_offset: 0,
+          p_limit: 1,
+          p_cursor: null,
         });
         if (response.error) {
           return {
@@ -658,31 +661,96 @@ export const lawTextReaderScenario: TestScenario = {
         }
         const result = parseLawFullTextSearchResponse(response.data);
         const hit = result.items[0];
-        const path = hit ? lawFullTextHitPath(hit) : "";
+        if (!hit) {
+          return {
+            ok: false,
+            message: "Die Volltextsuche liefert nicht den erwarteten Treffervertrag.",
+            details: { term, totalCount: result.totalCount },
+          };
+        }
+
+        // Bei mehr als einem Treffer muss die zweite Seite über den Cursor
+        // ohne Duplikat fortsetzen. Das prüft den echten RPC-Vertrag, nicht
+        // nur die Darstellung der ersten Seite.
+        let secondHit = null as typeof hit | null;
+        let paginationChecked = false;
+        if (result.totalCount > result.items.length) {
+          paginationChecked = true;
+          if (!result.nextCursor) {
+            return {
+              ok: false,
+              message: "Die Volltextsuche meldet weitere Treffer, liefert aber keinen Cursor.",
+              details: { term, totalCount: result.totalCount },
+            };
+          }
+          const secondResponse = await call("legal_fulltext_search", {
+            p_query: term,
+            p_limit: 1,
+            p_cursor: result.nextCursor,
+          });
+          if (secondResponse.error) {
+            return {
+              ok: false,
+              message:
+                secondResponse.error.message ??
+                secondResponse.error.code ??
+                "Die zweite Seite der Volltextsuche ist nicht erreichbar.",
+            };
+          }
+          const secondResult = parseLawFullTextSearchResponse(secondResponse.data);
+          secondHit = secondResult.items[0] ?? null;
+          if (!secondHit || secondHit.provisionId === hit.provisionId) {
+            return {
+              ok: false,
+              message: "Die Cursor-Folgeseite liefert keinen neuen Treffer.",
+              details: {
+                term,
+                totalCount: result.totalCount,
+                firstProvision: hit.provisionId,
+                secondProvision: secondHit?.provisionId ?? null,
+              },
+            };
+          }
+        }
+        const path = lawFullTextHitPath(hit);
+        const secondPath = secondHit ? lawFullTextHitPath(secondHit) : "";
         const ok = Boolean(
-          hit &&
-            hit.actId &&
+          hit.actId &&
             hit.versionId &&
             hit.canonicalKey &&
             lawFullTextHitTitle(hit).length > 0 &&
             path.includes("reiter=gesetzestext") &&
             path.includes("fassung=") &&
-            path.includes("norm="),
+            path.includes("norm=") &&
+            (!secondHit ||
+              (secondHit.actId &&
+                secondHit.versionId &&
+                secondHit.canonicalKey &&
+                secondPath.includes("reiter=gesetzestext"))),
         );
         return {
           ok,
           message: ok
-            ? "Die Volltextsuche liefert mindestens einen Treffer mit Gesetz, Fassung, Normschlüssel und Direktsprung."
+            ? paginationChecked
+              ? "Die Volltextsuche liefert Treffer mit Direktsprung und setzt die zweite Seite über den Cursor ohne Duplikat fort."
+              : "Die Volltextsuche liefert einen Treffer mit Gesetz, Fassung, Normschlüssel und Direktsprung."
             : "Die Volltextsuche liefert nicht den erwarteten Treffervertrag.",
           details: {
             term,
             totalCount: result.totalCount,
-            hit: hit
+            paginationChecked,
+            hit: {
+              actId: hit.actId,
+              versionId: hit.versionId,
+              canonicalKey: hit.canonicalKey,
+              label: hit.label,
+            },
+            secondHit: secondHit
               ? {
-                  actId: hit.actId,
-                  versionId: hit.versionId,
-                  canonicalKey: hit.canonicalKey,
-                  label: hit.label,
+                  actId: secondHit.actId,
+                  versionId: secondHit.versionId,
+                  canonicalKey: secondHit.canonicalKey,
+                  label: secondHit.label,
                 }
               : null,
           },

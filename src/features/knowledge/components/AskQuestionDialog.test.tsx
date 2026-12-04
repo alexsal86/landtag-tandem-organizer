@@ -114,6 +114,34 @@ it("behält den bisherigen Fragepfad ohne Gesetzeskontext bei", async () => {
   );
 });
 
+it("übernimmt einen vorausgefüllten Suchbegriff und legt die Frage erst nach Bestätigung an", async () => {
+  render(
+    <AskQuestionDialog
+      initialQuestion="Schulpflicht"
+      onClose={state.onClose}
+      onCreated={state.onCreated}
+    />,
+  );
+
+  expect(screen.getByLabelText("Frage")).toHaveValue("Schulpflicht");
+  expect(state.mutateAsync).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole("button", { name: "Frage stellen" }));
+
+  await waitFor(() =>
+    expect(state.mutateAsync).toHaveBeenCalledWith({
+      name: "knowledge_qa_create_question",
+      args: {
+        p_tenant: "office-1",
+        p_title: "Schulpflicht",
+        p_description: "",
+        p_assigned_to: undefined,
+      },
+    }),
+  );
+  expect(state.onCreated).toHaveBeenCalledWith("question-1");
+});
+
 it("übernimmt den eindeutigen Rechtsstand einer historischen Fassung vorausgefüllt", async () => {
   render(
     <AskQuestionDialog

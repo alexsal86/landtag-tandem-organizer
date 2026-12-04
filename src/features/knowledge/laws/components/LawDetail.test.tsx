@@ -309,6 +309,22 @@ it("liest Vorgangs- und Chronikfilter aus einem teilbaren Link", () => {
   });
 });
 
+it("hält bestehende Vorgangszuordnungen bei archivierter Akte bearbeitbar", () => {
+  state.act = { ...act, archived_at: "2026-01-01T00:00:00Z" };
+  state.params = new URLSearchParams("reiter=vorgaenge");
+  render(<LawDetail lawId="legal-act-1" />);
+
+  expect(state.proceedingPanel).toEqual(
+    expect.objectContaining({
+      canWrite: true,
+      law: expect.objectContaining({
+        id: "legal-act-1",
+        archived_at: "2026-01-01T00:00:00Z",
+      }),
+    }),
+  );
+});
+
 it("schreibt gültige Vorgangsfilter in die URL und verwirft ungültige", () => {
   state.params = new URLSearchParams(
     "reiter=vorgaenge&wahlperiode=0&beziehung=erfunden",

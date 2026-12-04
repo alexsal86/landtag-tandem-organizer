@@ -1,89 +1,98 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Loader2, Search } from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { useLawFullTextSearch } from "../hooks";
+import { MessageCircleQuestion } from "lucide-react";
+import type { LawFullTextHit } from "../fullTextSearch";
 import {
   lawFullTextActLabel,
   lawFullTextHitPath,
   lawFullTextHitTitle,
-  LAW_FULLTEXT_MAX_QUERY,
   LAW_FULLTEXT_MIN_QUERY,
   splitLawFullTextSnippet,
 } from "../fullTextSearch";
 import styles from "./LawFullTextSearch.module.css";
 
+/** Schmale Sicht auf den Suchzustand; der Hook bleibt in der Wissensansicht. */
+export interface LawFullTextSearchView {
+  query: string;
+  debouncing: boolean;
+  enabled: boolean;
+  isPending: boolean;
+  isFetching: boolean;
+  isError: boolean;
+  items: LawFullTextHit[];
+  totalCount: number;
+  hasNextPage: boolean;
+  isFetchingNextPage: boolean;
+  fetchNextPage: () => unknown;
+  refetch: () => unknown;
+}
+
+export interface LawFullTextSearchProps {
+  search: LawFullTextSearchView;
+  canAsk?: boolean;
+  onAskQuestion?: (query: string) => void;
+}
+
 /**
- * Bestandsweite Suche im Wortlaut der heute geltenden veröffentlichten Fassung
- * je Gesetz. Die Treffer verlinken direkt auf Gesetz, Fassung und Norm.
+ * Treffer der bestandsweiten Wortlautsuche. Die Suchzeile selbst lebt in der
+ * Wissensansicht über den Reitern; diese Komponente zeigt nur noch Ergebnis,
+ * Ladezustand und die Frage-Aktion unter dem Gesetze-Reiter.
  */
-export function LawFullTextSearch() {
-  const [query, setQuery] = useState("");
-  const search = useLawFullTextSearch(query);
-  const cleanQuery = search.query;
-  const active = cleanQuery.length >= LAW_FULLTEXT_MIN_QUERY;
-  const pending = search.debouncing || (search.enabled && search.isFetching);
+export function LawFullTextSearch({
+  search,
+  canAsk = false,
+  onAskQuestion,
+}: LawFullTextSearchProps) {
+  const active = search.query.length >= LAW_FULLTEXT_MIN_QUERY;
+  const pending =
+    (search.debouncing &&
+      search.query.length >= LAW_FULLTEXT_MIN_QUERY) ||
+    (search.enabled &&
+      (search.isPending || search.isFetching) &&
+      search.items.length === 0);
+  const errorNotice = search.isError ? (
+    <div className={styles.error} role="alert">
+      <p>Die Volltextsuche konnte nicht ausgeführt werden.</p>
+      <button
+        type="button"
+        className={styles.retry}
+        onClick={() => void search.refetch()}
+      >
+        Erneut versuchen
+      </button>
+    </div>
+  ) : null;
+
+  // Solange debounced noch den alten Begriff hält, keine alten Treffer unter
+  // dem neuen Suchbegriff anzeigen.
+  if (!active && !pending) return null;
+
+  const showAskAction =
+    active &&
+    !pending &&
+    canAsk &&
+    Boolean(onAskQuestion) &&
+    Boolean(search.query.trim());
 
   return (
-    <section className={styles.search} aria-labelledby="law-fulltext-heading">
-      <div className={styles.headingRow}>
-        <h3 id="law-fulltext-heading" className={styles.heading}>
-          Im Wortlaut suchen
-        </h3>
-        <p className={styles.hint}>
-          Durchsucht die heute geltende veröffentlichte Fassung jedes Gesetzes.
-        </p>
-      </div>
-
-      <label className={styles.field} htmlFor="law-fulltext-input">
-        <span className="sr-only">Gesetzeswortlaut durchsuchen</span>
-        <Search aria-hidden="true" className={styles.icon} />
-        <Input
-          id="law-fulltext-input"
-          className={styles.input}
-          placeholder="Begriff im Gesetzeswortlaut suchen …"
-          maxLength={LAW_FULLTEXT_MAX_QUERY}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-        {pending && (
-          <Loader2
-            aria-label="Volltextsuche läuft"
-            className={styles.pending}
-          />
-        )}
-      </label>
-
-      {!active ? (
-        <p className={styles.state}>
-          Mindestens {LAW_FULLTEXT_MIN_QUERY} Zeichen eingeben. Gesucht wird in
-          Bezeichnung, Überschrift und Wortlaut der geltenden Fassung.
-        </p>
-      ) : search.isError ? (
-        <div className={styles.error} role="alert">
-          <p>Die Volltextsuche konnte nicht ausgeführt werden.</p>
-          <button
-            type="button"
-            className={styles.retry}
-            onClick={() => void search.refetch()}
-          >
-            Erneut versuchen
-          </button>
-        </div>
-      ) : search.isPending || search.debouncing ? (
+    <section
+      className={styles.resultsPanel}
+      aria-label="Treffer im Gesetzeswortlaut"
+    >
+      {pending ? (
         <p className={styles.state} role="status">
           Wortlaut wird durchsucht …
         </p>
-      ) : search.data && search.data.items.length > 0 ? (
+      ) : search.items.length > 0 ? (
         <>
+          {errorNotice}
           <p className={styles.count} role="status">
-            {search.data.totalCount} Treffer
-            {search.data.totalCount > search.data.items.length
-              ? ` · die ersten ${search.data.items.length} werden angezeigt`
+            {search.totalCount} Treffer
+            {search.totalCount > search.items.length
+              ? ` · ${search.items.length} von ${search.totalCount} geladen`
               : ""}
           </p>
-          <ul className={styles.results} aria-label="Treffer im Gesetzeswortlaut">
-            {search.data.items.map((hit) => (
+          <ul className={styles.results}>
+            {search.items.map((hit) => (
               <li key={`${hit.versionId}-${hit.provisionId}`}>
                 <Link
                   className={styles.result}
@@ -115,12 +124,38 @@ export function LawFullTextSearch() {
               </li>
             ))}
           </ul>
+          {search.hasNextPage && (
+            <button
+              type="button"
+              className={styles.more}
+              onClick={() => void search.fetchNextPage()}
+              disabled={search.isFetchingNextPage}
+              aria-busy={search.isFetchingNextPage}
+            >
+              {search.isFetchingNextPage
+                ? "Weitere Treffer werden geladen …"
+                : `Weitere Treffer laden (${Math.max(search.totalCount - search.items.length, 0)})`}
+            </button>
+          )}
         </>
+      ) : search.isError ? (
+        errorNotice
       ) : (
         <p className={styles.state} role="status">
           Keine Treffer im geltenden Wortlaut. Andere Schreibweise oder einen
           kürzeren Begriff versuchen.
         </p>
+      )}
+
+      {showAskAction && onAskQuestion && (
+        <button
+          type="button"
+          className={styles.ask}
+          onClick={() => onAskQuestion(search.query)}
+        >
+          <MessageCircleQuestion aria-hidden="true" className={styles.askIcon} />
+          „{search.query}“ als Frage stellen
+        </button>
       )}
     </section>
   );

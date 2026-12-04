@@ -82,16 +82,18 @@ describe("legal-admin api", () => {
         provisions: 1,
         provision_versions: 1,
         links_released: 1,
-        events_archived: 1,
         questions: 1,
         comments: 1,
+        proceedings: 0,
+        provision_notes: 2,
+        faction_notes: 1,
       },
       error: null,
     });
 
     await expect(
       purgeAdminAct("11111111-1111-4111-8111-111111111111", 5, true),
-    ).resolves.toMatchObject({ events_archived: 1, links_released: 1 });
+    ).resolves.toMatchObject({ provision_notes: 2, faction_notes: 1, links_released: 1 });
     expect(mocks.inner).toHaveBeenCalledWith("legal_corpus_admin_act_purge", {
       p_act: "11111111-1111-4111-8111-111111111111",
       p_revision: 5,
@@ -101,7 +103,15 @@ describe("legal-admin api", () => {
 
   it("liest die Warnzähler und depubliziert revisionsgebunden", async () => {
     mocks.inner.mockResolvedValueOnce({
-      data: { links: 2, tenants: 1, questions: 1, comments: 1, proceedings: 1 },
+      data: {
+        links: 2,
+        tenants: 1,
+        questions: 1,
+        comments: 1,
+        proceedings: 1,
+        provision_notes: 2,
+        faction_notes: 1,
+      },
       error: null,
     });
     await expect(getAdminActUsage("11111111-1111-4111-8111-111111111111")).resolves.toEqual({
@@ -110,6 +120,8 @@ describe("legal-admin api", () => {
       proceedings: 1,
       questions: 1,
       comments: 1,
+      provision_notes: 2,
+      faction_notes: 1,
     });
     expect(mocks.inner).toHaveBeenCalledWith("legal_corpus_admin_act_usage", {
       p_act: "11111111-1111-4111-8111-111111111111",

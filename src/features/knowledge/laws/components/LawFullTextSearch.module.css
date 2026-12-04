@@ -1,65 +1,40 @@
-.search {
+.resultsPanel {
   display: grid;
   gap: 10px;
   margin: 0 0 18px;
-  padding: 14px;
-  border: 1px solid var(--knowledge-line);
-  border-radius: 12px;
-  background: var(--knowledge-bg);
+  padding-bottom: 4px;
 }
 
-.headingRow {
-  display: grid;
-  gap: 3px;
+.ask {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 0;
+  border: 0;
+  background: none;
+  color: var(--knowledge-primary-text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
 }
 
-.heading {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.4;
+.ask:hover {
+  color: var(--knowledge-primary);
 }
 
-.hint {
-  margin: 0;
-  color: var(--knowledge-muted);
-  font-size: 12.5px;
+.ask:focus-visible {
+  outline: 2px solid var(--knowledge-primary);
+  outline-offset: 2px;
 }
 
-.field {
-  position: relative;
-  display: block;
-}
-
-.input {
-  padding-left: 36px;
-  padding-right: 36px;
-}
-
-.icon {
-  position: absolute;
-  top: 11px;
-  left: 12px;
+.askIcon {
+  flex: none;
   width: 16px;
   height: 16px;
-  color: var(--knowledge-muted);
-  pointer-events: none;
-}
-
-.pending {
-  position: absolute;
-  top: 11px;
-  right: 12px;
-  width: 16px;
-  height: 16px;
-  color: var(--knowledge-muted);
-  animation: lawFullTextSpin 1s linear infinite;
-}
-
-@keyframes lawFullTextSpin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 .count {
@@ -161,8 +136,26 @@
   color: inherit;
 }
 
+.more {
+  justify-self: start;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--knowledge-primary-text);
+  font: inherit;
+  font-size: 12.5px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.more:disabled {
+  color: var(--knowledge-muted);
+  cursor: progress;
+  text-decoration: none;
+}
+
 @media (max-width: 640px) {
-  .search {
-    padding: 12px;
+  .resultsPanel {
+    padding-bottom: 2px;
   }
 }

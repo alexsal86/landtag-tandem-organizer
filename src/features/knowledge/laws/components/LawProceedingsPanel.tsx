@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { Loader2, Plus } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DocumentCard } from "@/features/parlis/DocumentCard";
 import "@/features/parlis/parlis.css";
@@ -12,8 +12,13 @@ import {
   hasLawProceedingFilters,
   normalizeLawProceedingRelationFilter,
 } from "../proceedings";
-import type { LawProceedingFilters } from "../proceedings";
+import type {
+  LawProceedingFilters,
+  LawProceedingListItem,
+} from "../proceedings";
 import { LawProceedingAssignDialog } from "./LawProceedingAssignDialog";
+import { LawProceedingEditDialog } from "./LawProceedingEditDialog";
+import { LawProceedingRemoveDialog } from "./LawProceedingRemoveDialog";
 import workspaceStyles from "../../components/KnowledgeWorkspace.module.css";
 import styles from "./LawDetail.module.css";
 
@@ -42,9 +47,31 @@ export function LawProceedingsPanel({
     pageSize: 20,
   });
   const [assigning, setAssigning] = useState(false);
+  const [editing, setEditing] = useState<LawProceedingListItem | null>(null);
+  const [removing, setRemoving] = useState<LawProceedingListItem | null>(null);
   const [notice, setNotice] = useState("");
-  const assignButton = useRef<HTMLButtonElement>(null);
+  const [restoreActionFocus, setRestoreActionFocus] = useState(false);
+  const assignTrigger = useRef<HTMLButtonElement>(null);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const removeButton = useRef<HTMLButtonElement>(null);
+  const noticeRef = useRef<HTMLParagraphElement>(null);
   const filtered = hasLawProceedingFilters(filters);
+
+  useEffect(() => {
+    if (!restoreActionFocus || editing || removing || assigning) return;
+    noticeRef.current?.focus();
+    setRestoreActionFocus(false);
+  }, [restoreActionFocus, editing, removing, assigning]);
+
+  const reloadAfterConflict = () => {
+    setEditing(null);
+    setRemoving(null);
+    setNotice(
+      "Die Vorgangszuordnung wurde inzwischen geändert. Die Liste wurde neu geladen; bitte die Aktion erneut öffnen.",
+    );
+    setRestoreActionFocus(true);
+    void page.refetch();
+  };
 
   const legislatureOptions = page.legislatureCounts.map(
     (entry) => entry.legislature,
@@ -123,9 +150,9 @@ export function LawProceedingsPanel({
         </div>
         {canWrite && !law.archived_at && (
           <Button
-            ref={assignButton}
             className={`${workspaceStyles.button} ${styles.editButton}`}
-            onClick={() => {
+            onClick={(event) => {
+              assignTrigger.current = event.currentTarget;
               setNotice("");
               setAssigning(true);
             }}
@@ -137,7 +164,12 @@ export function LawProceedingsPanel({
       </div>
 
       {notice && (
-        <p className={styles.actionNotice} role="status">
+        <p
+          ref={noticeRef}
+          className={styles.actionNotice}
+          role="status"
+          tabIndex={-1}
+        >
           {notice}
         </p>
       )}
@@ -173,35 +205,70 @@ export function LawProceedingsPanel({
         </p>
       ) : page.items.length > 0 ? (
         <ul className={styles.proceedingList}>
-          {page.items.map((item) => (
-            <li
-              className={styles.proceedingItem}
-              id={`vorgang-${item.id}`}
-              key={item.id}
-            >
-              <div className={styles.proceedingMeta}>
-                <span className={workspaceStyles.badge}>
-                  {lawProceedingRelationLabel(item.relation_type)}
-                </span>
-                <span className={styles.proceedingPeriod}>
-                  {lawProceedingLegislatureLabel(item.legislature)}
-                </span>
-                {item.provision_reference && (
-                  <span className={styles.provisionBadge}>
-                    {item.provision_reference}
+          {page.items.map((item) => {
+            const actionLabel = `${item.proceeding.drucksache || item.vorgangs_id} (${lawProceedingLegislatureLabel(
+              item.legislature,
+            )})`;
+            return (
+              <li
+                className={styles.proceedingItem}
+                id={`vorgang-${item.id}`}
+                key={item.id}
+              >
+                <div className={styles.proceedingMeta}>
+                  <span className={workspaceStyles.badge}>
+                    {lawProceedingRelationLabel(item.relation_type)}
                   </span>
+                  <span className={styles.proceedingPeriod}>
+                    {lawProceedingLegislatureLabel(item.legislature)}
+                  </span>
+                  {item.provision_reference && (
+                    <span className={styles.provisionBadge}>
+                      {item.provision_reference}
+                    </span>
+                  )}
+                </div>
+                <div className="parlis-page">
+                  <DocumentCard row={lawProceedingCardProceeding(item)} />
+                </div>
+                {item.note && (
+                  <p className={styles.proceedingNote}>
+                    <strong>Interne Anmerkung:</strong> {item.note}
+                  </p>
                 )}
-              </div>
-              <div className="parlis-page">
-                <DocumentCard row={lawProceedingCardProceeding(item)} />
-              </div>
-              {item.note && (
-                <p className={styles.proceedingNote}>
-                  <strong>Interne Anmerkung:</strong> {item.note}
-                </p>
-              )}
-            </li>
-          ))}
+                {canWrite && (
+                  <div className={styles.proceedingActions}>
+                    <Button
+                      className={`${workspaceStyles.button} ${workspaceStyles.ghostButton}`}
+                      variant="outline"
+                      aria-label={`Vorgangszuordnung ${actionLabel} bearbeiten`}
+                      onClick={(event) => {
+                        editButton.current = event.currentTarget;
+                        setNotice("");
+                        setEditing(item);
+                      }}
+                    >
+                      <Pencil aria-hidden="true" className="h-4 w-4" />
+                      Bearbeiten
+                    </Button>
+                    <Button
+                      className={`${workspaceStyles.button} ${workspaceStyles.ghostButton}`}
+                      variant="outline"
+                      aria-label={`Vorgangszuordnung ${actionLabel} entfernen`}
+                      onClick={(event) => {
+                        removeButton.current = event.currentTarget;
+                        setNotice("");
+                        setRemoving(item);
+                      }}
+                    >
+                      <Trash2 aria-hidden="true" className="h-4 w-4" />
+                      Entfernen
+                    </Button>
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ul>
       ) : (
         <div className={styles.emptyState}>
@@ -230,7 +297,8 @@ export function LawProceedingsPanel({
             <Button
               className={`${workspaceStyles.button} ${styles.resetButton}`}
               variant="outline"
-              onClick={() => {
+              onClick={(event) => {
+                assignTrigger.current = event.currentTarget;
                 setNotice("");
                 setAssigning(true);
               }}
@@ -256,6 +324,36 @@ export function LawProceedingsPanel({
         </div>
       )}
 
+      {editing && (
+        <LawProceedingEditDialog
+          law={law}
+          link={editing}
+          onClose={() => setEditing(null)}
+          onUpdated={() => {
+            setEditing(null);
+            setNotice("Die Vorgangszuordnung wurde aktualisiert.");
+            setRestoreActionFocus(true);
+          }}
+          onConflict={reloadAfterConflict}
+          onReturnFocus={() => editButton.current?.focus()}
+        />
+      )}
+
+      {removing && (
+        <LawProceedingRemoveDialog
+          law={law}
+          link={removing}
+          onClose={() => setRemoving(null)}
+          onRemoved={() => {
+            setRemoving(null);
+            setNotice("Die Vorgangszuordnung wurde entfernt.");
+            setRestoreActionFocus(true);
+          }}
+          onConflict={reloadAfterConflict}
+          onReturnFocus={() => removeButton.current?.focus()}
+        />
+      )}
+
       {assigning && (
         <LawProceedingAssignDialog
           law={law}
@@ -266,8 +364,9 @@ export function LawProceedingsPanel({
             setNotice(
               "Der parlamentarische Vorgang wurde dem Gesetz zugeordnet.",
             );
+            setRestoreActionFocus(true);
           }}
-          onReturnFocus={() => assignButton.current?.focus()}
+          onReturnFocus={() => assignTrigger.current?.focus()}
         />
       )}
     </div>

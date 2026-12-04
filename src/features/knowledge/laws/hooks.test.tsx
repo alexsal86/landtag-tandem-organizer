@@ -36,6 +36,7 @@ import {
   useKnowledgeLawMutations,
   useLawKnowledgeExistingLinks,
   useLawKnowledge,
+  useLawFullTextSearch,
   useLawPin,
   useLaws,
   useLegalAct,
@@ -491,6 +492,128 @@ it("pins a central legal act for the active tenant", async () => {
   expect(invalidate).toHaveBeenCalledWith({
     queryKey: lawsKey("user-a", "office-a"),
   });
+  unmount();
+  client.clear();
+});
+
+it("lädt die nächste Volltextseite über den opaken Cursor statt über einen Offset", async () => {
+  const makeHit = (provisionId: string, label: string) => ({
+    act_id: "act-1",
+    act_title: "Schulgesetz",
+    act_short_title: "SchG",
+    act_abbreviation: "SchG",
+    jurisdiction: "land",
+    version_id: "version-1",
+    version_label: "Lesefassung 2026",
+    valid_from: "2026-01-01",
+    valid_to: null,
+    provision_id: provisionId,
+    canonical_key: `paragraph-${label}`,
+    provision_type: "paragraph",
+    label,
+    heading: "Schulpflicht",
+    snippet: "Die [[[Schulpflicht]]] beginnt.",
+  });
+  state.rpc.mockImplementation((fn: string, args: Record<string, unknown>) => {
+    if (fn !== "legal_fulltext_search") {
+      return Promise.resolve({ data: null, error: null });
+    }
+    const page = args.p_cursor
+      ? { items: [makeHit("prov-2", "§ 2")], total_count: 2, next_cursor: null }
+      : { items: [makeHit("prov-1", "§ 1")], total_count: 2, next_cursor: "cursor-1" };
+    return {
+      abortSignal: () => Promise.resolve({ data: [page], error: null }),
+    };
+  });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const { result, unmount } = renderHook(
+    () => useLawFullTextSearch("Schul", { pageSize: 5 }),
+    { wrapper: wrapperFor(client) },
+  );
+
+  await waitFor(() => expect(result.current.items).toHaveLength(1));
+  expect(state.rpc).toHaveBeenCalledWith("legal_fulltext_search", {
+    p_query: "Schul",
+    p_limit: 5,
+    p_cursor: null,
+  });
+  expect(result.current.hasNextPage).toBe(true);
+
+  await act(async () => {
+    await result.current.fetchNextPage();
+  });
+
+  await waitFor(() => expect(result.current.items).toHaveLength(2));
+  expect(state.rpc).toHaveBeenLastCalledWith("legal_fulltext_search", {
+    p_query: "Schul",
+    p_limit: 5,
+    p_cursor: "cursor-1",
+  });
+  expect(result.current.items.map((hit) => hit.provisionId)).toEqual(["prov-1", "prov-2"]);
+  expect(result.current.hasNextPage).toBe(false);
+  unmount();
+  client.clear();
+});
+
+it("setzt bei einer neuen Volltextsuche den alten Cursor zurück", async () => {
+  const makeHit = (provisionId: string, actTitle: string, label: string) => ({
+    act_id: actTitle === "Bauordnung" ? "act-2" : "act-1",
+    act_title: actTitle,
+    act_short_title: actTitle,
+    act_abbreviation: actTitle,
+    jurisdiction: "land",
+    version_id: "version-1",
+    version_label: "Lesefassung 2026",
+    valid_from: "2026-01-01",
+    valid_to: null,
+    provision_id: provisionId,
+    canonical_key: `paragraph-${label}`,
+    provision_type: "paragraph",
+    label,
+    heading: "Anwendungsbereich",
+    snippet: `Die [[[${label}]]] gilt.`,
+  });
+  state.rpc.mockImplementation((fn: string, args: Record<string, unknown>) => {
+    if (fn !== "legal_fulltext_search") {
+      return Promise.resolve({ data: null, error: null });
+    }
+    const page = args.p_query === "Bau"
+      ? { items: [makeHit("prov-bau", "Bauordnung", "§ 1")], total_count: 1, next_cursor: null }
+      : args.p_cursor === "schul-2"
+        ? { items: [makeHit("prov-2", "Schulgesetz", "§ 2")], total_count: 2, next_cursor: null }
+        : { items: [makeHit("prov-1", "Schulgesetz", "§ 1")], total_count: 2, next_cursor: "schul-2" };
+    return {
+      abortSignal: () => Promise.resolve({ data: [page], error: null }),
+    };
+  });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const { result, rerender, unmount } = renderHook(
+    ({ query }: { query: string }) =>
+      useLawFullTextSearch(query, { pageSize: 5, debounceMs: 0 }),
+    { initialProps: { query: "Schul" }, wrapper: wrapperFor(client) },
+  );
+
+  await waitFor(() => expect(result.current.items).toHaveLength(1));
+  await act(async () => {
+    await result.current.fetchNextPage();
+  });
+  await waitFor(() => expect(result.current.items).toHaveLength(2));
+
+  rerender({ query: "Bau" });
+
+  await waitFor(() =>
+    expect(result.current.items.map((hit) => hit.actTitle)).toEqual(["Bauordnung"]),
+  );
+  expect(state.rpc).toHaveBeenLastCalledWith("legal_fulltext_search", {
+    p_query: "Bau",
+    p_limit: 5,
+    p_cursor: null,
+  });
+  expect(result.current.hasNextPage).toBe(false);
   unmount();
   client.clear();
 });

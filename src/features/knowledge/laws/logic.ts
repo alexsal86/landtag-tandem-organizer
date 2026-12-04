@@ -155,6 +155,10 @@ export function validateKnowledgeLawLinkDraft(
     errors.legalAsOf =
       "Bitte ein gültiges Datum im Format JJJJ-MM-TT eingeben.";
   }
+  if (legalAsOf && legalProvisionId && !legalProvisionVersionId) {
+    errors.legalProvisionVersionId =
+      "Für einen Rechtsstand muss eine konkrete Normfassung gewählt sein.";
+  }
 
   return errors;
 }

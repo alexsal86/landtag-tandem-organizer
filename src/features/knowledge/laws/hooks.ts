@@ -49,9 +49,11 @@ import type {
 import { parseLegalActVersionDocument } from "./reader";
 import {
   LAW_FULLTEXT_MIN_QUERY,
+  LAW_FULLTEXT_PAGE_SIZE,
   normalizeLawFullTextQuery,
   parseLawFullTextSearchResponse,
 } from "./fullTextSearch";
+import type { LawFullTextResult } from "./fullTextSearch";
 
 const LEGAL_ACT_SUMMARY_COLUMNS =
   "id,title,short_title,official_abbreviation,jurisdiction,official_reference,source_url,archived_at";
@@ -326,46 +328,84 @@ export function useLegalActVersion(
   });
 }
 
+export interface UseLawFullTextSearchOptions {
+  /** Seitengröße der RPC; wird wie dort auf 1–50 begrenzt. */
+  pageSize?: number;
+  /** Zusätzliche Freigabe, z. B. nur bei geöffneter globaler Suche. */
+  enabled?: boolean;
+  /**
+   * Debounce in Millisekunden. Die globale Suche hat bereits einen eigenen
+   * Debounce und setzt deshalb 0, damit kein zweites, versetztes Fenster mit
+   * alten Treffern entsteht.
+   */
+  debounceMs?: number;
+  /** Eigenes Cache-Präfix, damit die globale Suche ihren Retry-Predicate behält. */
+  queryKeyPrefix?: readonly unknown[];
+}
+
 /**
  * Durchsucht serverseitig den Wortlaut der heute geltenden veröffentlichten
  * Fassung je Rechtsakt. Die Eingabe wird wie in der RPC begrenzt; die
- * Treffer enthalten Fassungs- und Normschlüssel für den Direktsprung.
+ * Treffer enthalten Fassungs- und Normschlüssel für den Direktsprung. Folgen
+ * Seiten laufen über den opaken Cursor der RPC, nicht über einen Offset.
  */
-export function useLawFullTextSearch(query: string, limit = 20) {
+export function useLawFullTextSearch(
+  query: string,
+  options: UseLawFullTextSearchOptions = {},
+) {
   const { userId, tenantId } = useKnowledgeScope();
   const normalized = normalizeLawFullTextQuery(query);
   const [debounced, setDebounced] = useState(normalized);
+  const debounceMs = Math.max(options.debounceMs ?? 250, 0);
+  const effectiveQuery = debounceMs === 0 ? normalized : debounced;
+  const pageSize = Math.min(Math.max(options.pageSize ?? LAW_FULLTEXT_PAGE_SIZE, 1), 50);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setDebounced(normalized), 250);
+    if (debounceMs === 0) return;
+    const timer = window.setTimeout(() => setDebounced(normalized), debounceMs);
     return () => window.clearTimeout(timer);
-  }, [normalized]);
+  }, [normalized, debounceMs]);
 
   const enabled =
     Boolean(userId && tenantId) &&
-    debounced.length >= LAW_FULLTEXT_MIN_QUERY;
-  const result = useQuery({
-    queryKey: [...lawsKey(userId, tenantId), "fulltext", debounced, limit],
+    effectiveQuery.length >= LAW_FULLTEXT_MIN_QUERY &&
+    (options.enabled ?? true);
+  const result = useInfiniteQuery({
+    queryKey: [
+      ...(options.queryKeyPrefix ?? lawsKey(userId, tenantId)),
+      "fulltext",
+      // Ein eigenes Präfix ersetzt den Standard-Key; der Scope bleibt trotzdem
+      // Bestandteil des Keys, damit Mandanten nie denselben Cache teilen.
+      ...(options.queryKeyPrefix ? [userId, tenantId] : []),
+      effectiveQuery,
+      pageSize,
+    ],
     enabled,
+    initialPageParam: null as string | null,
+    getNextPageParam: (last: LawFullTextResult) => last.nextCursor ?? undefined,
     staleTime: 60_000,
-    queryFn: async ({ signal }) => {
+    queryFn: async ({ signal, pageParam }) => {
       const { data, error } = await supabase
         .rpc("legal_fulltext_search", {
-          p_query: debounced,
-          p_limit: limit,
-          p_offset: 0,
+          p_query: effectiveQuery,
+          p_limit: pageSize,
+          p_cursor: pageParam ?? null,
         })
         .abortSignal(signal);
       if (error) throw new Error(error.message);
       return parseLawFullTextSearchResponse(data);
     },
   });
+  const pages = result.data?.pages ?? [];
+  const items = pages.flatMap((page) => page.items);
 
   return {
     ...result,
-    query: debounced,
-    debouncing: normalized !== debounced,
+    query: effectiveQuery,
+    debouncing: debounceMs > 0 && normalized !== debounced,
     enabled,
+    items,
+    totalCount: pages[0]?.totalCount ?? 0,
   };
 }
 

@@ -266,6 +266,11 @@ export function KnowledgeLawLinkDialog({
               }}
             />
           )}
+          {errors.legalProvisionVersionId && (
+            <p className="text-sm text-destructive">
+              {errors.legalProvisionVersionId}
+            </p>
+          )}
 
           <div className={workspaceStyles.formField}>
             <Label htmlFor={FIELD_IDS.provisionReference}>

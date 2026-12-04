@@ -300,7 +300,7 @@ export function CentralLawDetail({
             short_title: abbreviation,
             archived_at: act.archived_at,
           }}
-          canWrite={canContribute}
+          canWrite={canWrite}
           filters={proceedingFilters}
           onFiltersChange={changeProceedingFilters}
         />

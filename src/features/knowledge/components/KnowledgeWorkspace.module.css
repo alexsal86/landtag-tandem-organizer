@@ -85,6 +85,7 @@
 .theme .button svg { margin: 0; }
 
 .search { position: relative; margin: 24px 0 16px; }
+.searchHint { margin: -8px 2px 14px; color: var(--knowledge-muted); font-size: 12.5px; }
 .searchIcon { position: absolute; left: 15px; top: 16px; width: 20px; height: 20px; color: var(--knowledge-muted); }
 .searchPending { position: absolute; right: 15px; top: 16px; width: 20px; height: 20px; color: var(--knowledge-muted); }
 .theme .searchInput {

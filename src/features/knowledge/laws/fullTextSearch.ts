@@ -29,6 +29,8 @@ export interface LawFullTextHit {
 export interface LawFullTextResult {
   items: LawFullTextHit[];
   totalCount: number;
+  /** Opaker Cursor der RPC für die nächste Seite; null auf der letzten Seite. */
+  nextCursor: string | null;
 }
 
 export interface LawFullTextSnippetPart {
@@ -39,6 +41,7 @@ export interface LawFullTextSnippetPart {
 export const EMPTY_LAW_FULLTEXT_RESULT: LawFullTextResult = {
   items: [],
   totalCount: 0,
+  nextCursor: null,
 };
 
 /** Begrenzt und normalisiert die Eingabe wie die serverseitige RPC. */
@@ -47,6 +50,16 @@ export function normalizeLawFullTextQuery(value: string): string {
     .replace(WHITESPACE, " ")
     .trim()
     .slice(0, LAW_FULLTEXT_MAX_QUERY);
+}
+
+/**
+ * Titel für eine aus der Wortlautsuche initiierte Frage. Unter der
+ * Mindestlänge bleibt der Dialog leer, statt eine nicht absendbare Frage
+ * vorzubelegen.
+ */
+export function lawFullTextQuestionTitle(value: string): string {
+  const normalized = normalizeLawFullTextQuery(value);
+  return normalized.length >= LAW_FULLTEXT_MIN_QUERY ? normalized : "";
 }
 
 /** Ersetzt Steuerzeichen ohne Kontrollbereich-Regex (Lint-Regel). */
@@ -128,9 +141,14 @@ export function parseLawFullTextSearchResponse(
     .map(parseHit)
     .filter((hit): hit is LawFullTextHit => hit !== null);
   const total = Number(row.total_count);
+  const nextCursor =
+    typeof row.next_cursor === "string" && row.next_cursor.trim()
+      ? row.next_cursor
+      : null;
   return {
     items,
     totalCount: Number.isFinite(total) ? Math.max(total, items.length) : items.length,
+    nextCursor,
   };
 }
 

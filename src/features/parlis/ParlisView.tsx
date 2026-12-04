@@ -6,10 +6,13 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useActionPermission } from "@/hooks/useActionPermission";
 import { LawProceedingLinks } from "@/features/knowledge/laws/components/LawProceedingLinks";
+import { LawProceedingEditDialog } from "@/features/knowledge/laws/components/LawProceedingEditDialog";
+import { LawProceedingRemoveDialog } from "@/features/knowledge/laws/components/LawProceedingRemoveDialog";
 import { LawProceedingLawAssignDialog } from "@/features/knowledge/laws/components/LawProceedingLawAssignDialog";
 import type { LawProceedingLawAssignResult } from "@/features/knowledge/laws/components/LawProceedingLawAssignDialog";
 import { useLawProceedingTargets } from "@/features/knowledge/laws/proceedingsHooks";
 import { lawProceedingTargetKey } from "@/features/knowledge/laws/proceedings";
+import type { LawProceedingActionLink } from "@/features/knowledge/laws/proceedings";
 import type { Proceeding } from "./documents";
 import { InitiativeRankings } from "./InitiativeRankings";
 import { TopicFilter } from "./TopicFilter";
@@ -42,6 +45,11 @@ export default function ParlisView() {
   }} />;
 }
 
+type LawLinkAction = {
+  kind: "edit" | "remove";
+  link: LawProceedingActionLink;
+};
+
 function ProceedingsForLegislature({ legislature, changeLegislature }: {
   legislature: number;
   changeLegislature: (value: string) => void;
@@ -58,7 +66,14 @@ function ProceedingsForLegislature({ legislature, changeLegislature }: {
   const [analysisOpen, setAnalysisOpen] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [assignRow, setAssignRow] = useState<Proceeding | null>(null);
+  const [lawLinkAction, setLawLinkAction] = useState<LawLinkAction | null>(
+    null,
+  );
   const [assignNotice, setAssignNotice] = useState("");
+  const [restoreActionFocus, setRestoreActionFocus] = useState(false);
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+  const linkActionTrigger = useRef<HTMLButtonElement | null>(null);
+  const linkActionSettled = useRef(false);
   const loadMore = useRef<HTMLButtonElement>(null);
   const lawAssignment = useActionPermission("knowledge.write");
 
@@ -66,6 +81,12 @@ function ProceedingsForLegislature({ legislature, changeLegislature }: {
     const timer = window.setTimeout(() => setSearchText(search.trim()), 250);
     return () => window.clearTimeout(timer);
   }, [search]);
+
+  useEffect(() => {
+    if (!restoreActionFocus || lawLinkAction) return;
+    noticeRef.current?.focus();
+    setRestoreActionFocus(false);
+  }, [restoreActionFocus, lawLinkAction]);
 
   const args = {
     period: legislature,
@@ -144,6 +165,30 @@ function ProceedingsForLegislature({ legislature, changeLegislature }: {
     return `${created} ${result.failed.length} nicht zugeordnet: ${result.failed
       .map(failure => `${failure.law} (${failure.message})`)
       .join("; ")}`;
+  }
+
+  function lawLinkShortTitle(link: LawProceedingActionLink): string {
+    return link.legal_act?.short_title || link.legal_act?.title || "Gesetz";
+  }
+
+  function openLawLinkAction(
+    kind: LawLinkAction["kind"],
+    link: LawProceedingActionLink,
+    trigger: HTMLButtonElement,
+  ) {
+    linkActionTrigger.current = trigger;
+    linkActionSettled.current = false;
+    setAssignNotice("");
+    setLawLinkAction({ kind, link });
+  }
+
+  function reloadAfterLawLinkConflict() {
+    linkActionSettled.current = true;
+    setLawLinkAction(null);
+    setAssignNotice(
+      "Die Vorgangszuordnung wurde inzwischen geändert. Die Liste wurde neu geladen; bitte die Aktion erneut öffnen.",
+    );
+    setRestoreActionFocus(true);
   }
 
   function clearDeputy() {
@@ -274,13 +319,23 @@ function ProceedingsForLegislature({ legislature, changeLegislature }: {
               {documentCount(first.count ?? 0)} <span>von {number.format(first.total ?? 0)}</span>
               {selected !== null && <span> · {groupLabel(selected, dimension)}</span>}
             </h2>
-            {assignNotice && <p className="parlis-law-notice" role="status">{assignNotice}</p>}
+            {assignNotice && (
+              <p
+                ref={noticeRef}
+                className="parlis-law-notice"
+                role="status"
+                tabIndex={-1}
+              >
+                {assignNotice}
+              </p>
+            )}
             {!rows.length && <p className="parlis-empty">Keine Vorgänge gefunden.</p>}
             {rows.length > 0 && <ul className="parlis-card-list">
               {rows.map(row => <li key={row.vorgangs_id}>
                 <DocumentCard row={row} />
                 <LawProceedingLinks
                   proceedingTitle={row.titel || row.vorgangs_id}
+                  proceedingDrucksache={row.drucksache}
                   links={linksFor(row)}
                   isPending={proceedingLinks.isPending}
                   isError={proceedingLinks.isError}
@@ -289,6 +344,12 @@ function ProceedingsForLegislature({ legislature, changeLegislature }: {
                     setAssignNotice("");
                     setAssignRow(row);
                   }}
+                  onEdit={(link, trigger) =>
+                    openLawLinkAction("edit", link, trigger)
+                  }
+                  onRemove={(link, trigger) =>
+                    openLawLinkAction("remove", link, trigger)
+                  }
                   onRetry={() => void proceedingLinks.refetch()}
                 />
               </li>)}
@@ -302,6 +363,44 @@ function ProceedingsForLegislature({ legislature, changeLegislature }: {
             )}
           </>}
         </section>
+        {lawLinkAction?.kind === "edit" && (
+          <LawProceedingEditDialog
+            law={{ short_title: lawLinkShortTitle(lawLinkAction.link) }}
+            link={lawLinkAction.link}
+            onClose={() => setLawLinkAction(null)}
+            onUpdated={() => {
+              linkActionSettled.current = true;
+              setLawLinkAction(null);
+              setAssignNotice("Der Gesetzesbezug wurde aktualisiert.");
+              setRestoreActionFocus(true);
+            }}
+            onConflict={reloadAfterLawLinkConflict}
+            onReturnFocus={() => {
+              if (!linkActionSettled.current) {
+                linkActionTrigger.current?.focus();
+              }
+            }}
+          />
+        )}
+        {lawLinkAction?.kind === "remove" && (
+          <LawProceedingRemoveDialog
+            law={{ short_title: lawLinkShortTitle(lawLinkAction.link) }}
+            link={lawLinkAction.link}
+            onClose={() => setLawLinkAction(null)}
+            onRemoved={() => {
+              linkActionSettled.current = true;
+              setLawLinkAction(null);
+              setAssignNotice("Der Gesetzesbezug wurde entfernt.");
+              setRestoreActionFocus(true);
+            }}
+            onConflict={reloadAfterLawLinkConflict}
+            onReturnFocus={() => {
+              if (!linkActionSettled.current) {
+                linkActionTrigger.current?.focus();
+              }
+            }}
+          />
+        )}
         {assignRow && (
           <LawProceedingLawAssignDialog
             legislature={legislature}

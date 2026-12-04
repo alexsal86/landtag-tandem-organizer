@@ -468,7 +468,7 @@ export const socialContentLifecycleScenario: TestScenario = {
         // task_assignees müssen die aufgelöste Login-ID tragen.
         const assignees = task
           ? await supabase.from("task_assignees").select("user_id").eq("task_id", task.id)
-          : { data: [], error: null };
+          : { data: [] as { user_id: string }[], error: null };
         if (assignees.error) return { ok: false, message: `Aufgabenzuordnung lesen: ${describeError(assignees.error)}` };
 
         const notifications = await supabase.from("notifications")

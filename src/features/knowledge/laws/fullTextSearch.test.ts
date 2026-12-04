@@ -4,6 +4,7 @@ import {
   lawFullTextActLabel,
   lawFullTextHitPath,
   lawFullTextHitTitle,
+  lawFullTextQuestionTitle,
   lawFullTextSnippetPlainText,
   normalizeLawFullTextQuery,
   parseLawFullTextSearchResponse,
@@ -33,8 +34,10 @@ describe("law fulltext response", () => {
     const result = parseLawFullTextSearchResponse({
       items: [hit],
       total_count: 7,
+      next_cursor: "cursor-1",
     });
     expect(result.totalCount).toBe(7);
+    expect(result.nextCursor).toBe("cursor-1");
     expect(result.items).toHaveLength(1);
     expect(result.items[0]).toMatchObject({
       actId: "act-1",
@@ -47,10 +50,24 @@ describe("law fulltext response", () => {
 
   it("akzeptiert die PostgREST-Arrayform", () => {
     const result = parseLawFullTextSearchResponse([
-      { items: [hit], total_count: 1 },
+      { items: [hit], total_count: 1, next_cursor: null },
     ]);
     expect(result.items).toHaveLength(1);
     expect(result.totalCount).toBe(1);
+    expect(result.nextCursor).toBeNull();
+  });
+
+  it("behandelt einen fehlenden oder leeren Cursor als letzte Seite", () => {
+    expect(
+      parseLawFullTextSearchResponse({ items: [hit], total_count: 1 }).nextCursor,
+    ).toBeNull();
+    expect(
+      parseLawFullTextSearchResponse({
+        items: [hit],
+        total_count: 1,
+        next_cursor: "   ",
+      }).nextCursor,
+    ).toBeNull();
   });
 
   it("verwirft unbekannte Formen und unvollständige Treffer", () => {
@@ -105,6 +122,16 @@ describe("law fulltext query and links", () => {
       LAW_FULLTEXT_MAX_QUERY,
     );
     expect(normalizeLawFullTextQuery("Schule\u0007")).toBe("Schule");
+  });
+
+  it("leitet den Frage-Titel erst ab der Mindestlänge ab", () => {
+    expect(lawFullTextQuestionTitle("  Schul   pflicht  ")).toBe(
+      "Schul pflicht",
+    );
+    expect(lawFullTextQuestionTitle(" S ")).toBe("");
+    expect(lawFullTextQuestionTitle("a".repeat(300))).toHaveLength(
+      LAW_FULLTEXT_MAX_QUERY,
+    );
   });
 
   it("baut den Direktsprung mit Fassung und Normschlüssel", () => {

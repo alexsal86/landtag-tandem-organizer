@@ -244,7 +244,9 @@ function ProvisionNotes({
                   : ""}
                 {note.version_label
                   ? ` · Fassung ${note.version_label}`
-                  : " · ohne Fassungsbezug"}
+                  : note.version_id
+                    ? " · Fassung nicht mehr veröffentlicht"
+                    : " · ohne Fassungsbezug"}
               </p>
               {note.question_id && note.question_title ? (
                 <Link
@@ -254,28 +256,32 @@ function ProvisionNotes({
                   Bezug: {note.question_title}
                 </Link>
               ) : null}
-              {note.can_edit ? (
+              {note.can_edit || note.can_delete ? (
                 <div className={styles.provisionNoteActions}>
-                  <Button
-                    className={workspaceStyles.button}
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => startEdit(note)}
-                  >
-                    Bearbeiten
-                  </Button>
-                  <Button
-                    className={workspaceStyles.button}
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={remove.isPending}
-                    onClick={() => void deleteNote(note)}
-                  >
-                    <Trash2 aria-hidden="true" className="mr-1 h-3.5 w-3.5" />
-                    Löschen
-                  </Button>
+                  {note.can_edit ? (
+                    <Button
+                      className={workspaceStyles.button}
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => startEdit(note)}
+                    >
+                      Bearbeiten
+                    </Button>
+                  ) : null}
+                  {note.can_delete ? (
+                    <Button
+                      className={workspaceStyles.button}
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={remove.isPending}
+                      onClick={() => void deleteNote(note)}
+                    >
+                      <Trash2 aria-hidden="true" className="mr-1 h-3.5 w-3.5" />
+                      Löschen
+                    </Button>
+                  ) : null}
                 </div>
               ) : null}
             </li>

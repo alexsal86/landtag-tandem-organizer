@@ -2664,7 +2664,7 @@
             "Reiter und Filter der Gesetzesakte werden aus der URL gelesen; ungültige Werte werden verworfen und die Vorgänge erst beim Öffnen des Reiters geladen",
             "Die Zuordnung erfolgt ausschließlich durch eine ausdrückliche Auswahl im Dialog; es gibt keine automatische Zuordnung oder Übernahme von Regierungsantworten",
             "law_proceeding_targets liefert die Bezüge aller sichtbaren Vorgänge eines Blocks in einem Aufruf, nur für den eigenen Mandanten, mit höchstens 200 Zielen",
-            "Die PARLIS-Liste zeigt vorhandene Rechtsaktbezüge kompakt und verlinkt in die gefilterte Akte; die Aktion ordnet einen oder mehrere zentrale Rechtsakte mit gemeinsamer Einordnung zu",
+            "Die PARLIS-Liste zeigt vorhandene Rechtsaktbezüge kompakt, verlinkt in die gefilterte Akte und bietet Bearbeiten und Entfernen direkt am Bezug an; die Zuordnungsaktion ordnet einen oder mehrere zentrale Rechtsakte mit gemeinsamer Einordnung zu",
             "Der Reiter Chronik führt öffentliche PARLIS-Vorgänge, interne Wissenseinträge und ausgewählte Wissensereignisse aus den bestehenden Daten zusammen, ohne eine eigene Timeline-Tabelle anzulegen",
             "Chronikeinträge werden absteigend nach Ereignis- bzw. Dokumentationsdatum sortiert und nach Jahren gruppiert; Wahlperioden erscheinen nur aus expliziten PARLIS-Angaben und werden für internes Wissen nicht erfunden",
             "Ereignis-, Wissensstand-, Rechtsstand- und Erfassungsdatum bleiben getrennt; ein später erfasster historischer Sachverhalt wird nicht nach seinem Erfassungsdatum einsortiert",
@@ -2682,7 +2682,8 @@
           ],
           "features": [
             "knowledge.law-chronicle",
-            "knowledge.law-proceedings"
+            "knowledge.law-proceedings",
+            "parlis.proceedings"
           ],
           "steps": [
             {
@@ -2695,7 +2696,7 @@
             },
             {
               "id": "parlis-law-assign",
-              "label": "Gebündelte Gesetzesbezüge und Zuordnung aus PARLIS"
+              "label": "Gebündelte Gesetzesbezüge, Pflege und Zuordnung aus PARLIS"
             },
             {
               "id": "chronology-rules",
@@ -2800,7 +2801,7 @@
           "checks": [
             "Ministeriumsvorschläge berücksichtigen nur die laufende Wahlperiode, gespeicherte Ressortzuordnungen und passende Gesetzesthemen",
             "Die Katalogliste liefert ausschließlich veröffentlichte zentrale Rechtsakte mit catalog_kind central und dem aktiven Büro als tenant_id",
-            "Die Suche nach Titel, Kurzbezeichnung und amtlicher Abkürzung ist begrenzt und liefert bei einem synthetischen Begriff keine Treffer",
+            "Die Katalog-RPC begrenzt eine optionale Titelsuche und liefert bei einem synthetischen Begriff keine Treffer; die Oberfläche führt Titel und Wortlaut nicht mehr als getrennte Suchfelder",
             "Wissens- und Offen-Zähler zählen nur aktive Wissensbezüge des eigenen Büros",
             "Anpinnen ist eine persönliche, mandantenbezogene Markierung; angepinnte Akten stehen oben und das Lösen entfernt die Markierung",
             "Ein fremder Mandant wird von der Katalog-RPC mit 42501 abgewiesen",
@@ -2842,7 +2843,7 @@
             },
             {
               "id": "central-catalog-read",
-              "label": "Zentrale Katalogliste, Suche und Mandantengrenze lesen"
+              "label": "Zentrale Katalogliste, optionale Titelsuche und Mandantengrenze lesen"
             },
             {
               "id": "central-catalog-selftest",

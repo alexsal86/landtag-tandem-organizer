@@ -29,6 +29,11 @@
     },
     {
       "kind": "rpc",
+      "key": "law_provision_notes_guard_published_version",
+      "reason": "Triggerfunktion auf law_provision_notes; sie verhindert Notizen an unveröffentlichten Fassungen und ist kein aufrufbarer Endpunkt. Geprüft in scripts/test-legal-security-hardening.mjs."
+    },
+    {
+      "kind": "rpc",
       "key": "private.law_fraktion_note_context",
       "reason": "Interner Resolver für den Fraktions-Fachvermerk; löst Fraktion, verknüpftes Büro und Schreibrolle serverseitig auf. Kein öffentlicher Endpunkt, sondern ausschließlich von den drei Fach-RPCs aufgerufen."
     }

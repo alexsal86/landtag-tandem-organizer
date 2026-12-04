@@ -207,7 +207,7 @@ it("ordnet eine bestätigte dauerhafte Norm samt gewählter Fassung zu", async (
   fireEvent.change(screen.getByLabelText("Norm (optional)"), {
     target: { value: "11111111-1111-4111-8111-111111111111" },
   });
-  fireEvent.change(screen.getByLabelText("Konkrete Normfassung (optional)"), {
+  fireEvent.change(screen.getByLabelText("Konkrete Normfassung (bei Rechtsstand erforderlich)"), {
     target: { value: "22222222-2222-4222-8222-222222222222" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Zuordnen" }));
@@ -240,7 +240,7 @@ it("übernimmt Norm, Fassung und Rechtsstand aus dem Reader vorausgewählt", asy
     screen.getByLabelText("Norm (optional)"),
   ).toHaveValue("11111111-1111-4111-8111-111111111111");
   expect(
-    screen.getByLabelText("Konkrete Normfassung (optional)"),
+    screen.getByLabelText("Konkrete Normfassung (bei Rechtsstand erforderlich)"),
   ).toHaveValue("22222222-2222-4222-8222-222222222222");
   expect(screen.getByLabelText("Rechtsstand (optional)")).toHaveValue(
     "2026-01-01",

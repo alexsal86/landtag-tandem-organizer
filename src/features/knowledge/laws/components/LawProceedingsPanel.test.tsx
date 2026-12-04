@@ -28,6 +28,60 @@ vi.mock("@/features/parlis/DocumentCard", () => ({
   ),
 }));
 
+vi.mock("./LawProceedingEditDialog", () => ({
+  LawProceedingEditDialog: ({
+            link,
+        onUpdated,
+        onConflict,
+        onClose,
+      }: {
+        link: { proceeding: { drucksache: string } };
+        onUpdated: (updated: unknown) => void;
+        onConflict: () => void;
+        onClose: () => void;
+      }) => (
+        <div role="dialog">
+          Bearbeitungsdialog für {link.proceeding.drucksache}
+          <button type="button" onClick={() => onUpdated({})}>
+            Änderung abschließen
+          </button>
+          <button type="button" onClick={onConflict}>
+            Bearbeitungskonflikt melden
+          </button>
+          <button type="button" onClick={onClose}>
+            Bearbeiten abbrechen
+          </button>
+        </div>
+      ),
+}));
+
+vi.mock("./LawProceedingRemoveDialog", () => ({
+  LawProceedingRemoveDialog: ({
+            link,
+        onRemoved,
+        onConflict,
+        onClose,
+      }: {
+        link: { proceeding: { drucksache: string } };
+        onRemoved: () => void;
+        onConflict: () => void;
+        onClose: () => void;
+      }) => (
+        <div role="dialog">
+          Entfernungsdialog für {link.proceeding.drucksache}
+          <button type="button" onClick={onRemoved}>
+            Entfernung abschließen
+          </button>
+          <button type="button" onClick={onConflict}>
+            Entfernungskonflikt melden
+          </button>
+          <button type="button" onClick={onClose}>
+            Entfernen abbrechen
+          </button>
+        </div>
+      ),
+}));
+
 vi.mock("./LawProceedingAssignDialog", () => ({
   LawProceedingAssignDialog: ({
     law,
@@ -228,12 +282,83 @@ it("öffnet den Zuordnungsdialog nur mit Schreibrecht und meldet Erfolg", () => 
   ).toBeInTheDocument();
 });
 
-it("blendet die Aktion ohne Schreibrecht oder bei archiviertem Gesetz aus", () => {
+it("öffnet Bearbeiten und Entfernen und meldet beide Erfolge", () => {
+  renderPanel();
+
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "Vorgangszuordnung 18/1 (18. Wahlperiode) bearbeiten",
+    }),
+  );
+  expect(screen.getByRole("dialog")).toHaveTextContent(
+    "Bearbeitungsdialog für 18/1",
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "Änderung abschließen" }),
+  );
+  expect(
+    screen.getByText("Die Vorgangszuordnung wurde aktualisiert."),
+  ).toBeInTheDocument();
+
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "Vorgangszuordnung 18/1 (18. Wahlperiode) entfernen",
+    }),
+  );
+  expect(screen.getByRole("dialog")).toHaveTextContent(
+    "Entfernungsdialog für 18/1",
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "Entfernung abschließen" }),
+  );
+  expect(
+    screen.getByText("Die Vorgangszuordnung wurde entfernt."),
+  ).toBeInTheDocument();
+});
+
+it("schließt bei einem Revisionskonflikt und lädt die Liste neu", () => {
+  const refetch = vi.fn();
+  state.page = pageState({ refetch });
+  renderPanel();
+
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "Vorgangszuordnung 18/1 (18. Wahlperiode) bearbeiten",
+    }),
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "Bearbeitungskonflikt melden" }),
+  );
+  expect(refetch).toHaveBeenCalled();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(
+    screen.getByText(/inzwischen geändert/),
+  ).toHaveTextContent("Die Liste wurde neu geladen");
+
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "Vorgangszuordnung 18/1 (18. Wahlperiode) entfernen",
+    }),
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "Entfernungskonflikt melden" }),
+  );
+  expect(refetch).toHaveBeenCalledTimes(2);
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+it("blendet Aktionen ohne Schreibrecht aus und hält sie bei archiviertem Gesetz verfügbar", () => {
   const { unmount } = renderPanel({ canWrite: false });
   expect(
     screen.queryByRole("button", {
       name: "Parlamentarischen Vorgang zuordnen",
     }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: /bearbeiten$/ }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: /entfernen$/ }),
   ).not.toBeInTheDocument();
   unmount();
 
@@ -250,6 +375,16 @@ it("blendet die Aktion ohne Schreibrecht oder bei archiviertem Gesetz aus", () =
       name: "Parlamentarischen Vorgang zuordnen",
     }),
   ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("button", {
+      name: "Vorgangszuordnung 18/1 (18. Wahlperiode) bearbeiten",
+    }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", {
+      name: "Vorgangszuordnung 18/1 (18. Wahlperiode) entfernen",
+    }),
+  ).toBeInTheDocument();
 });
 
 it("zeigt einen ladenden und einen fehlerhaften Zustand", () => {

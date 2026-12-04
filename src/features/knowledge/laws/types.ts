@@ -134,6 +134,7 @@ export interface LawProvisionNote {
   version_label: string | null;
   question_title: string | null;
   can_edit: boolean;
+  can_delete: boolean;
 }
 
 export interface LawProvisionNotesPage {

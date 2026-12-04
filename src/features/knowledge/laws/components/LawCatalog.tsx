@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ChevronDown, Loader2, Pin, Search } from "lucide-react";
+import { ChevronDown, Pin } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { useLawPin, useLaws } from "../hooks";
 import { lawDetailPath, lawJurisdictionLabel } from "../logic";
 import { LawCatalogKnowledge } from "./LawCatalogKnowledge";
 import { LawFullTextSearch } from "./LawFullTextSearch";
+import type { LawFullTextSearchView } from "./LawFullTextSearch";
 import workspaceStyles from "../../components/KnowledgeWorkspace.module.css";
 import styles from "./LawCatalog.module.css";
 
@@ -20,14 +20,27 @@ function openLabel(count: number) {
   return count === 1 ? "offene Frage" : "offene Fragen";
 }
 
+export interface LawCatalogProps {
+  /** Entprellter Begriff der gemeinsamen Suchzeile; filtert auch die Titelliste. */
+  searchQuery?: string;
+  fullTextSearch?: LawFullTextSearchView;
+  canAskQuestion?: boolean;
+  onAskQuestion?: (query: string) => void;
+}
+
 /**
  * Der Gesetzeskatalog zeigt ausschließlich den zentral vom Super-Admin
  * bereitgestellten Rechtsbestand. Büros legen keine eigenen Gesetzestexte an;
- * sie pinnen Einträge und verknüpfen ihr Wissen damit.
+ * sie pinnen Einträge und verknüpfen ihr Wissen damit. Die Suchzeile der
+ * bestandsweiten Wortlautsuche lebt in der Wissensansicht über den Reitern.
  */
-export function LawCatalog() {
+export function LawCatalog({
+  searchQuery = "",
+  fullTextSearch,
+  canAskQuestion = false,
+  onAskQuestion,
+}: LawCatalogProps = {}) {
   const [params, setParams] = useSearchParams();
-  const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState<string[]>([]);
   const toggleExpanded = (lawId: string) => {
     setExpanded((previous) =>
@@ -37,7 +50,8 @@ export function LawCatalog() {
     );
   };
   const pinnedOnly = params.get(PINNED_PARAM) === "pinned";
-  const list = useLaws({ search, pinned: pinnedOnly, pageSize: 20 });
+  const titleSearchActive = Boolean(searchQuery.trim());
+  const list = useLaws({ search: searchQuery, pinned: pinnedOnly, pageSize: 20 });
   const pin = useLawPin();
 
   const setPinnedOnly = (next: boolean) => {
@@ -57,31 +71,20 @@ export function LawCatalog() {
             Gesetzeskatalog
           </h2>
           <p className={styles.description}>
-            Der zentral bereitgestellte Rechtsbestand. Wissensfragen dazu
-            bleiben im Büro und werden dort beantwortet.
+            Der zentral bereitgestellte Rechtsbestand. Die Suchzeile oben
+            durchsucht Gesetzestitel und Wortlaut; Wissensfragen dazu bleiben im
+            Büro und werden dort beantwortet.
           </p>
         </div>
       </div>
 
-      <div className={workspaceStyles.search}>
-        <Search className={workspaceStyles.searchIcon} />
-        <Input
-          className={workspaceStyles.searchInput}
-          aria-label="Gesetze durchsuchen"
-          placeholder="Gesetz oder Abkürzung suchen …"
-          maxLength={100}
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
+      {fullTextSearch && (
+        <LawFullTextSearch
+          search={fullTextSearch}
+          canAsk={canAskQuestion}
+          onAskQuestion={onAskQuestion}
         />
-        {(list.isFetching || list.debouncing) && (
-          <Loader2
-            aria-label="Suche läuft"
-            className={`${workspaceStyles.searchPending} animate-spin`}
-          />
-        )}
-      </div>
-
-      <LawFullTextSearch />
+      )}
 
       <div className={styles.toolbar}>
         <label className={workspaceStyles.filterLabel}>
@@ -127,7 +130,7 @@ export function LawCatalog() {
         </div>
       ) : list.isPending || list.debouncing ? (
         <p className={styles.loading} role="status">
-          {search ? "Gesetze werden gesucht …" : "Gesetze werden geladen …"}
+          Gesetze werden geladen …
         </p>
       ) : list.items.length > 0 ? (
         <ul className={styles.list} aria-label="Gesetze">
@@ -245,15 +248,15 @@ export function LawCatalog() {
       ) : (
         <div className={workspaceStyles.emptyState}>
           <h2>
-            {search
-              ? "Keine passenden Gesetze gefunden"
+            {titleSearchActive
+              ? "Kein Gesetz mit passendem Titel"
               : pinnedOnly
                 ? "Noch nichts angepinnt"
                 : "Noch keine Gesetze verfügbar"}
           </h2>
           <p className="mt-2 text-sm text-muted-foreground">
-            {search
-              ? "Versuche einen anderen Titel oder eine andere Abkürzung."
+            {titleSearchActive
+              ? "Die Wortlautsuche oben kann trotzdem Normtreffer enthalten."
               : pinnedOnly
                 ? "Pinne ein Gesetz über das Stecknadel-Symbol an, damit es oben erscheint."
                 : "Sobald der Super-Admin eine zentrale Vorschrift veröffentlicht, erscheint sie hier automatisch. Eigene Gesetzestexte werden nicht mehr angelegt."}

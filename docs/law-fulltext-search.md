@@ -5,7 +5,9 @@ die heute gelten. Sie ergänzt die Suche innerhalb einer bereits geöffneten
 Fassung im Reader (`docs/law-text-reader.md`) und ist an zwei Stellen
 erreichbar:
 
-- im Gesetzeskatalog unter `/wissen/gesetze` als Bereich „Im Wortlaut suchen“,
+- in der Wissensansicht unter `/wissen?ansicht=gesetze` als einzige Suchzeile
+  über den Reitern; ein separates Titelsuchfeld entfällt, derselbe Begriff
+  filtert aber die Katalogliste nach Titel, Kurzbezeichnung und Abkürzung,
 - in der globalen Suche über `Strg/Cmd + K` als eigener Bereich
   „Gesetzeswortlaut“.
 
@@ -25,18 +27,27 @@ Unveröffentlichte Fassungen sind zusätzlich durch die Lesepolicies
 ausgeschlossen (`20261204001600_legal_published_read.sql`): `authenticated`
 sieht in `legal_act_versions` nur `is_published = true` und in
 `legal_provision_versions` nur Normen einer veröffentlichten Fassung. Die
-Read-RPC `legal_act_version_read` bleibt `SECURITY INVOKER` und liefert für
-einen Entwurf deshalb `NULL`. Die administrative Vorschau
-(`legal_corpus_admin_version`) läuft als `SECURITY DEFINER` und liest Entwürfe
-weiterhin; sie ist der einzige vorgesehene Zugriff auf unveröffentlichte Texte.
+Read-RPC `legal_act_version_read` bleibt `SECURITY INVOKER` und prüft den
+Publish-Status seit `20261204002100_legal_security_hardening.sql` zusätzlich
+ausdrücklich (`is_published OR legal_corpus_can_write()`); sie liefert für
+einen Entwurf deshalb auch dann `NULL`, wenn sie aus einer
+`SECURITY DEFINER`-Funktion ohne Adminrechte aufgerufen wird. Die
+administrative Vorschau (`legal_corpus_admin_version`) läuft als
+`SECURITY DEFINER` und liest Entwürfe weiterhin; sie ist der einzige
+vorgesehene Zugriff auf unveröffentlichte Texte.
 
 ## Suche und Ranking
 
-`legal_fulltext_search(p_query, p_limit, p_offset)` prüft die Eingabe
+`legal_fulltext_search(p_query, p_limit, p_cursor)` prüft die Eingabe
 (hochstens 200 Zeichen, keine Steuerzeichen) und bildet aus den Lexemen der
 Anfrage eine Prefix-Abfrage. Dadurch trifft `Schul` auch `Schulgesetz`.
 Bleiben nur Stoppwörter übrig, wird `websearch_to_tsquery` verwendet; ein
 leeres Ergebnis ist dann korrekt.
+
+Die RPC liefert eine Zeile mit `items`, `total_count` und `next_cursor`.
+`total_count` zählt alle Treffer der Suche, nicht nur die aktuelle Seite.
+`next_cursor` ist `null` auf der letzten Seite; andernfalls wird er
+unverändert an die nächste Anfrage übergeben.
 
 Der Suchvektor ist eine generierte Spalte auf
 `legal_provision_versions`:
@@ -49,8 +60,31 @@ Der Suchvektor ist eine generierte Spalte auf
 | strukturierte Absätze (`paragraphs`) | D |
 
 Ein GIN-Index beschleunigt die Suche. Das Ranking verwendet `ts_rank_cd` mit
-deterministischem Tiebreak (Gesetz, Position, Norm-ID), damit Pagination stabil
-bleibt.
+deterministischem Tiebreak: `rank DESC, act_id ASC, sort_order ASC,
+provision_id ASC`. Rank allein ist nicht eindeutig; die drei Tie-Breaker machen
+die Reihenfolge auch bei gleichem Rank stabil.
+
+## Cursor statt Offset
+
+Die Seite liest `p_limit + 1` Zeilen. Die zusätzliche Zeile wird nicht
+ausgeliefert, sondern setzt nur `next_cursor`. Der Cursor wird aus der zuletzt
+ausgelieferten Zeile gebildet, nicht aus der ersten, und enthält
+
+- eine Cursor-Version,
+- den an die RPC übergebenen, serverseitig nur getrimmten Suchbegriff,
+- `rank`, `act_id`, `sort_order` und `provision_id` der letzten Zeile.
+
+Die Folgeseite setzt mit den Werten dieser Zeile fort:
+`rank < cursor.rank`, bei Gleichstand `act_id > cursor.act_id`, dann
+`sort_order >`, dann `provision_id >`. Dadurch entstehen weder Duplikate noch
+Lücken durch einen verschobenen Offset. Ein Cursor aus einer anderen Suche oder
+ein beschädigter Cursor wird mit `22023` abgewiesen; ein Cursor mit anderer
+Version ebenfalls.
+
+`p_limit` ist serverseitig auf 1–50 begrenzt. Der Katalog verwendet 20 Treffer
+pro Seite, die globale Suche 5; beide laden bei Bedarf über denselben Cursor
+weiter. Eine neue Suche setzt die Seitenliste zurück, weil Suchbegriff und
+Seitengröße Teil des Query-Keys sind.
 
 ## Treffer und Direktsprung
 
@@ -71,11 +105,45 @@ der Reader:
 
 Damit öffnet der Klick genau die durchsuchte Fassung und die gefundene Norm.
 
+## Oberfläche und Selbsttest
+
+`useLawFullTextSearch` ist eine `useInfiniteQuery` mit dem Cursor als
+`pageParam`. Die Wissensansicht zeigt die Suchzeile über den Reitern; dieselbe
+Zeile filtert die Katalogliste nach Titel, Kurzbezeichnung und Abkürzung. Die
+Normtreffer erscheinen getrennt davon im Reiter „Gesetze“. Der Katalog zeigt
+die geladene Trefferzahl und einen Button „Weitere Treffer laden“; die globale Suche bietet
+dieselbe Fortsetzung als Befehlseintrag im Bereich „Gesetzeswortlaut“. Beide
+hängen neue Seiten an und behalten die bisherigen Treffer. Ein Suchwechsel
+startet eine neue Abfrage ohne alten Cursor. Solange die entprellte Abfrage
+noch den alten Begriff hält, werden keine alten Treffer unter dem neuen
+Suchbegriff angezeigt.
+
+Bei `knowledge.write` bietet die Trefferanzeige am Ende „‚Suchbegriff‘ als
+Frage stellen“ an, auch wenn es keine Treffer gibt. Die Aktion öffnet den
+vorhandenen Fragedialog mit dem Suchbegriff als vorausgefülltem Titel; die
+Frage wird erst mit dessen Absenden angelegt. Der Kopfbereich der
+Wissensansicht bietet dieselbe Aktion auch ohne Suchbegriff an. Ein
+Gesetzesbezug wird dabei nicht automatisch gesetzt, weil die Suche
+bestandsweit ist. Titeltreffer erscheinen in der Katalogliste, nicht als
+Normtreffer im Wortlautbereich.
+
+`npm run test:legal-fulltext:db` prüft in einer isolierten PGlite-Instanz
+die erste und zweite Seite mit `p_limit = 1`, eine echte Drei-Seiten-Sequenz
+(2/2/1 aus fünf Treffern), die stabile Wiederholung der ersten Seite, den
+fehlenden Cursor auf der letzten Seite, ungültige, fremde und unplausible
+Cursor (NaN, Infinity, negative oder über 1 liegende Ranks) sowie die
+tatsächliche 50er-Obergrenze anhand von 56 Treffern. Der
+Szenarioschritt `fulltext-search` im Selbsttest prüft
+denselben Cursor-Vertrag gegen den sichtbaren Bestand: Liefert die erste Seite
+bei `p_limit = 1` einen Cursor, muss die zweite Seite eine andere Norm
+zurückgeben.
+
 ## Grenzen
 
 - Keine Synonym-, Tippfehler- oder Rechtschreibkorrektur.
 - Keine Suche über historische Fassungen.
-- Höchstens 50 Treffer pro RPC-Aufruf; der Katalog zeigt die ersten 20.
+- Höchstens 50 Treffer pro RPC-Seite; der Katalog lädt 20, die globale Suche 5
+  pro Schritt. Weitere Seiten laufen ausschließlich über `next_cursor`.
 - Snippets stammen aus dem bereinigten Fließtext; bei `html`/`xml` werden
   Auszeichnungen entfernt.
 - Die Suche ersetzt keine juristische Prüfung; rechtsverbindlich bleibt die

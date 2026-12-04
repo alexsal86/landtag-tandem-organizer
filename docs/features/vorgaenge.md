@@ -64,6 +64,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `case-file-lifecycle` | Fallakte mit Folgetabellen (Container) im Unterschied zum Vorgang | 17 | 10 | — |
 | `case-item-lifecycle` | Vorgangs-Lifecycle (Am Zug → Schritt → Wiedervorlage → Entscheidung → Tageszettel → Abschluss) | 10 | 9 | — |
 | `decision-lifecycle` | Entscheidungs-Lifecycle (active → open → archived) | 17 | 23 | — |
+| `law-proceedings` | Vorgangszuordnungen zu Gesetzen | 7 | 22 | — |
 | `parlis` | Parlamentarische Vorgänge | 0 | 15 | — |
 
 ## Selbsttest-Schritte
@@ -190,6 +191,15 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `decision-lifecycle` | `edit-transaction` | Bearbeiten als Transaktion: Teilnehmerwechsel und Votenschutz | workflow | — |
 | `decision-lifecycle` | `typed-references` | Typisierte Verknüpfungen: Brief- und Terminbezug ohne Textmarker | workflow | — |
 | `decision-lifecycle` | `nudge-open-decision` | Offene Entscheidung anmahnen: Eintrag, Meldung und 24-Stunden-Sperre | workflow | — |
+| `law-proceedings` | `relation-rules` | Beziehungstypen, Eingabeprüfung und RPC-Nutzlast | logic | — |
+| `law-proceedings` | `law-detail-tabs` | Reiter, URL-Filter und Zuordnungsrückmeldung | logic | — |
+| `law-proceedings` | `parlis-law-assign` | Gebündelte Gesetzesbezüge, Pflege und Zuordnung aus PARLIS | logic | — |
+| `law-proceedings` | `chronology-rules` | Chronik: Gruppierung, Datumsarten und Filterregeln | logic | — |
+| `law-proceedings` | `chronology-read` | Chronik lesen, filtern und Mandantengrenze prüfen | db | — |
+| `law-proceedings` | `proceedings-lifecycle` | Zuordnen, ändern, entfernen, archivieren und Verlauf prüfen | db | — |
+| `law-proceedings` | `tenant-read-scope` | Lesen bleibt auf das eigene Büro begrenzt; direkte Schreibpfade sind gesperrt | db | — |
+| `law-proceedings` | `proceeding-targets` | Gebündelte Gesetzesbezüge für PARLIS-Vorgänge lesen | db | — |
+| `law-proceedings` | `proceeding-read` | Filterbare Vorgangsliste über law_proceeding_list lesen | db | — |
 | `parlis` | `parlis-ministry-current-period` | Administration führt nur die Ministerien der laufenden Wahlperiode | logic | — |
 | `parlis` | `parlis-ministry-history-timeline` | Zeitleiste trennt Umbenennung und Amtswechsel und meldet Datumsprobleme | logic | — |
 | `parlis` | `parlis-ministry-history` | Namensgeschichte der Ministerien belegt und den Ressortlinien zugeordnet | logic | — |
@@ -259,6 +269,31 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 21. Die Wirkungsansicht sortiert Abschaltungen nach Quote, erkennt Push-Lücken und stellt Trigger-Alarme nach oben
 22. Der Tagesüberblick nennt offene Rückfragen einer eigenen Entscheidung samt Alter der ältesten
 23. Teilnehmer-Insert stellt genau eine Einladungs-Versandzeile ein, die der Worker übernimmt und verbucht
+
+### `law-proceedings`
+
+1. Die fachlichen Beziehungstypen Gesetzentwurf, Änderungsantrag, Parlamentarische Anfrage, Antrag, Stellungnahme, Umsetzung und Evaluation sowie Sonstiger Bezug sind vollständig und eindeutig
+2. Unbekannte Beziehungstypen und ungetrimmte PARLIS-IDs werden abgewiesen; die Vorgangs-ID wird nie normalisiert
+3. law_proceeding_link_create prüft knowledge.write, die Existenz des zentralen Rechtsakts und die Existenz des Vorgangs in der angegebenen Wahlperiode
+4. Ein Vorgang wird je Rechtsakt und Beziehungstyp nur einmal zugeordnet; unterschiedliche Einordnungen bleiben möglich
+5. Normbezug und Notiz werden getrimmt und serverseitig in der Länge begrenzt
+6. law_proceeding_link_update und law_proceeding_link_remove prüfen die erwartete Revision und liefern bei Abweichung PT409
+7. Anlegen, Ändern und Entfernen schreiben einen append-only-Verlauf mit Akteur, Revision und Snapshot
+8. Zusammengesetzte Fremdschlüssel halten Mandant und Rechtsakt sowie Wahlperiode und Vorgang konsistent
+9. Ein archivierter zentraler Rechtsakt behält alle Vorgangszuordnungen; neue Zuordnungen sind gesperrt
+10. PARLIS-Originaldaten werden weder kopiert noch verändert und bleiben für authenticated schreibgeschützt
+11. Direkte INSERT-, UPDATE- und DELETE-Rechte auf law_proceedings und law_proceeding_events sind für authenticated entzogen
+12. law_proceeding_list liefert nur Einträge des eigenen Büros, filtert nach Wahlperiode und Beziehungstyp und begrenzt die Seitengröße auf 1 bis 50
+13. Die Liste liefert unveränderte PARLIS-Kopfdaten, nur Landtag-Dokument-URLs und die Gesamtzahlen für Pagination und Filter
+14. Reiter und Filter der Gesetzesakte werden aus der URL gelesen; ungültige Werte werden verworfen und die Vorgänge erst beim Öffnen des Reiters geladen
+15. Die Zuordnung erfolgt ausschließlich durch eine ausdrückliche Auswahl im Dialog; es gibt keine automatische Zuordnung oder Übernahme von Regierungsantworten
+16. law_proceeding_targets liefert die Bezüge aller sichtbaren Vorgänge eines Blocks in einem Aufruf, nur für den eigenen Mandanten, mit höchstens 200 Zielen
+17. Die PARLIS-Liste zeigt vorhandene Rechtsaktbezüge kompakt, verlinkt in die gefilterte Akte und bietet Bearbeiten und Entfernen direkt am Bezug an; die Zuordnungsaktion ordnet einen oder mehrere zentrale Rechtsakte mit gemeinsamer Einordnung zu
+18. Der Reiter Chronik führt öffentliche PARLIS-Vorgänge, interne Wissenseinträge und ausgewählte Wissensereignisse aus den bestehenden Daten zusammen, ohne eine eigene Timeline-Tabelle anzulegen
+19. Chronikeinträge werden absteigend nach Ereignis- bzw. Dokumentationsdatum sortiert und nach Jahren gruppiert; Wahlperioden erscheinen nur aus expliziten PARLIS-Angaben und werden für internes Wissen nicht erfunden
+20. Ereignis-, Wissensstand-, Rechtsstand- und Erfassungsdatum bleiben getrennt; ein später erfasster historischer Sachverhalt wird nicht nach seinem Erfassungsdatum einsortiert
+21. Die Chronik filtert serverseitig nach Informationsart, Zeitraum und Paragraphenbezug, begrenzt die Seitengröße auf 1 bis 50 und prüft die Leseberechtigung des Mandanten
+22. Öffentliche Dokumente und internes Wissen sind in der Oberfläche über Badge, Farbe und Quellenlink eindeutig unterscheidbar; Originaldokumente und Wissenseinträge sind direkt verlinkt
 
 ### `parlis`
 
@@ -1082,7 +1117,7 @@ Zeigt für die 17. Wahlperiode vorab berechnete Ranglisten für Abgeordnete, Fra
 - Keine.
 
 ### `parlis.proceedings` — Parlamentarische Vorgänge auswerten
-Lädt die Vorgänge der Wahlperioden 9 bis 18 des Landtags Baden-Württemberg aus der Datenbank, gruppiert sie nach Datum und Merkmalen, verlinkt die Originaldokumente und verbindet namentlich zugeordnete Urheber über Mandate mit ihren Abgeordnetenprofilen. Lädt Dokumentenkarten beim Scrollen seitenweise mit serverseitiger Suche und Filterung, Schlagwortvorschläge bei Eingabe. Zeigt das Datum direkt auf der Dokumentkarte und bietet Suche, Sortierung und Filter nach Typ, Fraktion, Zeitraum und Schlagwort. Abgeordnetenprofile zeigen bis zu fünf persönlich zugeordnete Anträge der ausgewählten Wahlperiode und für die 17. Wahlperiode gespeicherte Zähler je Vorgangstyp mit gefilterten Links. Geprüfte PARLIS-Namensvarianten lösen auf bestehende Mandate auf; Urheberlinks verwenden den vollständigen Namen aus der Quelle und Parteikürzel werden farblich markiert. Für Kleine und Große Anfragen sowie Anträge ergänzt der Batch-Extraktor die Unterzeichner aus dem Originaldokument (semikolongetrennt in signers, ohne Haupteinbringer), aufgelöst nur gegen Abgeordnete der laufenden Wahlperiode; mehrdeutige Nachnamen bleiben unverknüpft, gedrehte Seiten werden ausgewiesen. Frage, Begründung, Antwort und Unterzeichner liegen nicht in der Datenbank, sondern als JSON je Vorgang unter public/parlis und werden erst beim Öffnen eines Vorgangs nachgeladen. Tabellen werden als Zeilen und Zellen übernommen und an ihrer Stelle im Text als Tabelle dargestellt, statt als Zahlenfluss zu erscheinen. An jeder Dokumentkarte werden die internen Gesetzesbezüge des eigenen Büros kompakt angezeigt; berechtigte Nutzer können ein oder mehrere Gesetze aus dem eigenen Katalog mit fachlicher Einordnung, optionaler Paragraphenreferenz und Anmerkung zuordnen und in die gefilterte Gesetzesakte wechseln. Die Bezüge werden für alle sichtbaren Vorgänge gebündelt geladen, nicht je Karte; die öffentlichen PARLIS-Daten bleiben unverändert.
+Lädt die Vorgänge der Wahlperioden 9 bis 18 des Landtags Baden-Württemberg aus der Datenbank, gruppiert sie nach Datum und Merkmalen, verlinkt die Originaldokumente und verbindet namentlich zugeordnete Urheber über Mandate mit ihren Abgeordnetenprofilen. Lädt Dokumentenkarten beim Scrollen seitenweise mit serverseitiger Suche und Filterung, Schlagwortvorschläge bei Eingabe. Zeigt das Datum direkt auf der Dokumentkarte und bietet Suche, Sortierung und Filter nach Typ, Fraktion, Zeitraum und Schlagwort. Abgeordnetenprofile zeigen bis zu fünf persönlich zugeordnete Anträge der ausgewählten Wahlperiode und für die 17. Wahlperiode gespeicherte Zähler je Vorgangstyp mit gefilterten Links. Geprüfte PARLIS-Namensvarianten lösen auf bestehende Mandate auf; Urheberlinks verwenden den vollständigen Namen aus der Quelle und Parteikürzel werden farblich markiert. Für Kleine und Große Anfragen sowie Anträge ergänzt der Batch-Extraktor die Unterzeichner aus dem Originaldokument (semikolongetrennt in signers, ohne Haupteinbringer), aufgelöst nur gegen Abgeordnete der laufenden Wahlperiode; mehrdeutige Nachnamen bleiben unverknüpft, gedrehte Seiten werden ausgewiesen. Frage, Begründung, Antwort und Unterzeichner liegen nicht in der Datenbank, sondern als JSON je Vorgang unter public/parlis und werden erst beim Öffnen eines Vorgangs nachgeladen. Tabellen werden als Zeilen und Zellen übernommen und an ihrer Stelle im Text als Tabelle dargestellt, statt als Zahlenfluss zu erscheinen. An jeder Dokumentkarte werden die internen Gesetzesbezüge des eigenen Büros kompakt angezeigt; berechtigte Nutzer können ein oder mehrere Gesetze aus dem eigenen Katalog mit fachlicher Einordnung, optionaler Paragraphenreferenz und Anmerkung zuordnen und in die gefilterte Gesetzesakte wechseln. Bestehende Bezüge lassen sich direkt an der Karte über „Bearbeiten“ und „Entfernen“ pflegen; die vorhandenen revisionssicheren Dialoge übernehmen Vorgangstitel und Drucksache aus der PARLIS-Karte. Die Bezüge werden für alle sichtbaren Vorgänge gebündelt geladen, nicht je Karte; die öffentlichen PARLIS-Daten bleiben unverändert.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -1091,15 +1126,15 @@ Lädt die Vorgänge der Wahlperioden 9 bis 18 des Landtags Baden-Württemberg au
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** Keine besondere Rolle deklariert
 - **Routen:** `/daten`
-- **Frontend-Komponenten:** `src/components/admin/DataView.tsx`, `src/features/parlis/ParlisView.tsx`, `src/features/parlis/DocumentCard.tsx`, `src/features/parlis/TopicFilter.tsx`, `src/features/parlis/DeputyMotions.tsx`, `src/features/parlis/DeputyActivity.tsx`, `src/features/parlis/ProceedingDetails.tsx`, `src/features/parlis/details.ts`, `src/features/election-analysis/DeputyDirectory.tsx`, `src/features/knowledge/laws/components/LawProceedingLinks.tsx`, `src/features/knowledge/laws/components/LawProceedingLawAssignDialog.tsx`
+- **Frontend-Komponenten:** `src/components/admin/DataView.tsx`, `src/features/parlis/ParlisView.tsx`, `src/features/parlis/DocumentCard.tsx`, `src/features/parlis/TopicFilter.tsx`, `src/features/parlis/DeputyMotions.tsx`, `src/features/parlis/DeputyActivity.tsx`, `src/features/parlis/ProceedingDetails.tsx`, `src/features/parlis/details.ts`, `src/features/election-analysis/DeputyDirectory.tsx`, `src/features/knowledge/laws/components/LawProceedingLinks.tsx`, `src/features/knowledge/laws/components/LawProceedingEditDialog.tsx`, `src/features/knowledge/laws/components/LawProceedingRemoveDialog.tsx`, `src/features/knowledge/laws/components/LawProceedingLawAssignDialog.tsx`
 - **Services:** —
 - **Hooks:** —
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `parlis_page`, `parlis_filter_options`, `parlis_topic_suggestions`, `get_parlis_deputy_motions`, `get_parlis_wp17_deputy_activity`, `law_proceeding_targets`, `law_proceeding_link_create`
+- **Datenbankfunktionen:** `parlis_page`, `parlis_filter_options`, `parlis_topic_suggestions`, `get_parlis_deputy_motions`, `get_parlis_wp17_deputy_activity`, `law_proceeding_targets`, `law_proceeding_link_create`, `law_proceeding_link_update`, `law_proceeding_link_remove`
 - **Tabellen:** `parlis_proceedings`, `parlis_deputy_mandates`, `election_history_mandates`, `law_proceedings`, `legal_acts`
 - **Abhängigkeiten:** —
-- **Selbsttests:** `parlis`
-- **Unit-Tests:** `src/features/parlis/ParlisView.test.tsx`, `src/features/knowledge/laws/components/LawProceedingLinks.test.tsx`, `src/features/knowledge/laws/components/LawProceedingLawAssignDialog.test.tsx`
+- **Selbsttests:** `parlis`, `law-proceedings`
+- **Unit-Tests:** `src/features/parlis/ParlisView.test.tsx`, `src/features/knowledge/laws/components/LawProceedingLinks.test.tsx`, `src/features/knowledge/laws/components/LawProceedingEditDialog.test.tsx`, `src/features/knowledge/laws/components/LawProceedingRemoveDialog.test.tsx`, `src/features/knowledge/laws/components/LawProceedingLawAssignDialog.test.tsx`
 - **Integrationstests:** —
 - **Browser-Tests:** —
 - **Dokumentation:** —
@@ -1138,8 +1173,8 @@ Lädt die Vorgänge der Wahlperioden 9 bis 18 des Landtags Baden-Württemberg au
 **Bekannte Einschränkungen**
 
 - Interne Gesetzesbezüge und Anmerkungen sind nur für aktive Mitglieder des jeweiligen Büros sichtbar; öffentliche PARLIS-Daten und Originaldokumente bleiben unverändert.
-- Die PARLIS-Ansicht legt Zuordnungen an und zeigt bestehende Bezüge; Bearbeiten und Entfernen erfolgen derzeit nicht dort.
-- Ein Browserpfad für die Zuordnung aus PARLIS wird nicht automatisiert geprüft.
+- Die PARLIS-Ansicht legt Zuordnungen an und zeigt bestehende Bezüge; Bearbeiten und Entfernen sind direkt am Bezug möglich und nutzen dieselben revisionssicheren RPCs wie der Reiter „Parlamentarische Vorgänge“ der Gesetzesakte.
+- Ein Browserpfad für Zuordnung, Bearbeiten und Entfernen aus PARLIS wird nicht automatisiert geprüft; die Komponenten- und Integrationstests decken die Dialoge, Berechtigung und den Revisionskonflikt ab.
 
 **Offene Prüfpunkte**
 

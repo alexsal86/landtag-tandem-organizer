@@ -727,6 +727,13 @@
   min-width: 0;
 }
 
+.proceedingActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
 .proceedingItem :global(.parlis-page) {
   margin: 0;
   padding: 0;

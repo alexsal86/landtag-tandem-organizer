@@ -77,6 +77,13 @@ describe("law data layer rules", () => {
       validateKnowledgeLawLinkDraft({ ...draft, legalAsOf: "2026-02-30" })
         .legalAsOf,
     ).toMatch(/gültiges Datum/);
+    expect(
+      validateKnowledgeLawLinkDraft({
+        ...draft,
+        legalAsOf: "2026-01-01",
+        legalProvisionId: "11111111-1111-4111-8111-111111111111",
+      }).legalProvisionVersionId,
+    ).toMatch(/Rechtsstand muss eine konkrete Normfassung/);
   });
 
   it("deduplicates and bounds the existing-knowledge assignment payload", () => {

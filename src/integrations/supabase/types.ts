@@ -25133,7 +25133,7 @@ export type Database = {
       }
       legal_act_version_read: { Args: { p_version: string }; Returns: Json }
       legal_fulltext_search: {
-        Args: { p_limit?: number; p_offset?: number; p_query: string }
+        Args: { p_cursor?: string | null; p_limit?: number; p_query: string }
         Returns: Json
       }
       legal_admin_provision_hash: {

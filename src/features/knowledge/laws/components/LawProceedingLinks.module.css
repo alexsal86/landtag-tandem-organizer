@@ -107,6 +107,19 @@
   color: #92400e;
 }
 
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+  margin: 2px 0 0 19px;
+}
+
+.action {
+  min-height: 1.75rem;
+  padding: 0 8px;
+  font-size: 0.75rem;
+}
+
 .meta {
   display: flex;
   gap: 4px;
@@ -137,6 +150,14 @@
 
   .assign {
     min-height: 44px;
+  }
+
+  .actions {
+    margin-left: 0;
+  }
+
+  .action {
+    min-height: 2.25rem;
   }
 
   .meta {

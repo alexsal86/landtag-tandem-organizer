@@ -4,6 +4,7 @@ import {
   chunkLawProceedingTargets,
   clampLawProceedingPageSize,
   hasLawProceedingFilters,
+  lawProceedingActionLink,
   lawProceedingTargetKey,
   lawProceedingAssignmentError,
   lawProceedingCreatePayload,
@@ -83,7 +84,7 @@ export const lawProceedingsScenario: TestScenario = {
     "Reiter und Filter der Gesetzesakte werden aus der URL gelesen; ungültige Werte werden verworfen und die Vorgänge erst beim Öffnen des Reiters geladen",
     "Die Zuordnung erfolgt ausschließlich durch eine ausdrückliche Auswahl im Dialog; es gibt keine automatische Zuordnung oder Übernahme von Regierungsantworten",
     "law_proceeding_targets liefert die Bezüge aller sichtbaren Vorgänge eines Blocks in einem Aufruf, nur für den eigenen Mandanten, mit höchstens 200 Zielen",
-    "Die PARLIS-Liste zeigt vorhandene Rechtsaktbezüge kompakt und verlinkt in die gefilterte Akte; die Aktion ordnet einen oder mehrere zentrale Rechtsakte mit gemeinsamer Einordnung zu",
+    "Die PARLIS-Liste zeigt vorhandene Rechtsaktbezüge kompakt, verlinkt in die gefilterte Akte und bietet Bearbeiten und Entfernen direkt am Bezug an; die Zuordnungsaktion ordnet einen oder mehrere zentrale Rechtsakte mit gemeinsamer Einordnung zu",
     "Der Reiter Chronik führt öffentliche PARLIS-Vorgänge, interne Wissenseinträge und ausgewählte Wissensereignisse aus den bestehenden Daten zusammen, ohne eine eigene Timeline-Tabelle anzulegen",
     "Chronikeinträge werden absteigend nach Ereignis- bzw. Dokumentationsdatum sortiert und nach Jahren gruppiert; Wahlperioden erscheinen nur aus expliziten PARLIS-Angaben und werden für internes Wissen nicht erfunden",
     "Ereignis-, Wissensstand-, Rechtsstand- und Erfassungsdatum bleiben getrennt; ein später erfasster historischer Sachverhalt wird nicht nach seinem Erfassungsdatum einsortiert",
@@ -206,7 +207,7 @@ export const lawProceedingsScenario: TestScenario = {
     },
     {
       id: "parlis-law-assign",
-      label: "Gebündelte Gesetzesbezüge und Zuordnung aus PARLIS",
+      label: "Gebündelte Gesetzesbezüge, Pflege und Zuordnung aus PARLIS",
       kind: "logic",
       run: async () => {
         const targets = [
@@ -221,11 +222,34 @@ export const lawProceedingsScenario: TestScenario = {
           })),
         );
         const normalized = normalizeLawProceedingTargets(targets);
+        const action = lawProceedingActionLink(
+          {
+            id: "link-1",
+            legal_act_id: "law-1",
+            legislature: 18,
+            vorgangs_id: "V-1",
+            relation_type: "gesetzentwurf",
+            provision_reference: "Art. 1",
+            note: "Intern",
+            revision: 4,
+            legal_act: {
+              id: "law-1",
+              title: "Schulgesetz",
+              short_title: "SchulG",
+              archived_at: null,
+            },
+          },
+          { titel: "Gesetzentwurf Schulgesetz", drucksache: "18/1" },
+        );
         const checks = [
           normalized.length === 2,
           normalized[0].vorgangs_id === "V-1",
           chunks.length === 3 && chunks[0].length === 100 && chunks[2].length === 5,
           lawProceedingTargetKey(18, "V-1") === "18:V-1",
+          action.id === "link-1" && action.revision === 4,
+          action.proceeding.titel === "Gesetzentwurf Schulgesetz",
+          action.proceeding.drucksache === "18/1",
+          action.legal_act?.short_title === "SchulG",
         ];
         return {
           ok: checks.every(Boolean),
