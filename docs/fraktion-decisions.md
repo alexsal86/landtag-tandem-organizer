@@ -2,11 +2,35 @@
 
 Die Migration `20261204001900` bereitet Beschlüsse, Mitzeichnungen und fachliche Freigaben vor. Die neue Funktion `create_fraktion_decision` legt eine unveränderliche Entwurfsfassung ab und ruft anschließend den vorhandenen `create_work_decision` auf. Teilnehmende, Antworten, Antwortoptionen, Fristen, Beschlussregeln, Phasen und Abschluss verwenden die bestehenden Entscheidungstabellen und zentralen RPCs.
 
+Die Folge-Migration `20261204002301` vervollständigt die Vorbereitung: Sie schließt den zentralen Lesepfad an die Fraktionsmitgliedschaft an und sperrt das endgültige Löschen einer Entscheidung mit aufbewahrter Fassung. Die vorbereitete Migration bleibt unverändert, weil sie bereits auf main liegt und über den Deploy-Workflow angewendet worden sein kann.
+
 ## Freischaltung
 
 Die private Tabelle `fraktion_decision_release` ist leer. API-Konten, Plattformkonten und `service_role` haben keine Tabellenrechte. Eine Freischaltung erfordert eine gesondert geprüfte Migration mit mandantengenauem Eintrag, Zeitpunkt und Abnahmenachweis. Zusätzlich muss jede benötigte Aktion ausdrücklich in `action_permissions` konfiguriert werden. Die Migration trägt keine Standardfreigaben ein.
 
-Der Push auf main kann die Vorbereitungsmigration über den bestehenden Deploy-Workflow installieren. Die produktive fachliche Freischaltung bleibt gesperrt. Auf ausdrücklichen Wunsch wurden keine Tests ausgeführt. Die Implementierung besitzt damit keinen Laufzeit- oder Sicherheitsabnahmenachweis.
+Der Push auf main kann die Vorbereitungsmigration über den bestehenden Deploy-Workflow installieren. Die produktive fachliche Freischaltung bleibt gesperrt.
+
+Der PGlite-Isolationstest `scripts/test-fraktion-decisions.mjs` wurde ausgeführt und prüft die Datenbankregeln ohne Freischaltung. Er ist kein Laufzeit- oder Sicherheitsabnahmenachweis: Reale JWT-Sitzungen, eine echte Supabase-/PostgreSQL-Instanz, Storage, Realtime und die Oberfläche bleiben ausstehend.
+
+## Vervollständigung
+
+Die Migration `20261204002301` ändert ausschließlich die vorbereitete Engine, nicht die Freischaltsperre:
+
+- `can_access_decision` und `user_can_access_task_decision` verwenden den erweiterten Mitgliedschaftshelfer. Erst damit greift `fraktion_decision_read` nach einer Freischaltung auch für Fraktionsmitglieder. Ohne diese Ergänzung wären Lesen, Anhänge, Kommentare und Reaktionen trotz erlaubter Aktionen leer, weil `can_access_decision` weiterhin `is_tenant_member` und damit nur Büros prüft.
+- Eine aufbewahrte Fassung blockiert das endgültige Löschen ihrer Entscheidung ausdrücklich mit `42501`. Der aufschiebbare Fremdschlüssel hätte das Löschen erst beim Commit mit `23503` und ohne verständliche Meldung scheitern lassen. Der Trigger gilt für `delete_decision`, `service_role` und direkte `DELETE`s; die RLS-Sperre bleibt die erste Verteidigungslinie.
+- Die Ergänzung ist idempotent und läuft nach `20261204001900` sowie nach den zwischenzeitlichen Migrationen `20261204002100`, `20261204002200` und `20261204002300` (Gesetzesmarkierung). Die Tageszettel-Entwicklung bleibt unberührt.
+- Alle Entscheidungs-RPCs behalten den ausdrücklichen Mandantenparameter aus `20261202320000`; die mandantenlosen Überladungen bleiben für `authenticated` gesperrt. Der Mandantenwechsel leert den Query-Client und setzt den aktiven Scope neu, sodass keine Antwort, Fassung oder Teilnehmerzeile aus dem vorherigen Mandanten weiterverwendet wird. Bei HTTP-Aufrufen muss `x-tenant-id` dem gewählten Fraktionsmandanten entsprechen.
+- Es gibt weiterhin keine Standardfreigabe: `private.fraktion_decision_release` bleibt leer, `action_permissions` erhält keinen Fraktionsstandard, und alle sechs Aktionen bleiben ohne ausdrücklich konfigurierte Regel gesperrt.
+
+## Tests
+
+`scripts/test-fraktion-decisions.mjs` prüft die echten Migrationen `20261204001900` und `20261204002301` in einer isolierten PGlite-Datenbank:
+
+- **Positiv:** Freischaltung und konfigurierte Aktionen, Rollenrechte aller vier Fraktionsrollen, Anlegen eines Beschlusses, idempotente Wiederholung, SHA-256-Fassung, zentrale Lese- und Fähigkeitspfade, persönliche Stimme, Mitzeichnung, fachliche Freigabe, Erstellerantwort, Feststellung durch die Geschäftsführung.
+- **Negativ:** fehlende Freischaltung, fremder `x-tenant-id`-Kontext, Creator als Teilnehmender, leere Teilnehmerliste, unbekannte Verfahrensart, typfremde Teilnahme (Fraktionsverwaltung bei Mitzeichnung, Fraktionsmitglied bei fachlicher Freigabe), fremde Stimme, Stimme ohne eigene Teilnehmerzeile, Fremdänderung der Erstellerantwort, Übertragung von Teilnahmen, direkter INSERT ohne Fassung, Löschen der Fassung, endgültiges Löschen der Entscheidung, Dienstkonto-Schreibpfad.
+- **Regression:** Büro-Entscheidungen bleiben unverändert lesbar; nach Entzug der Freischaltung sind Fähigkeiten, Lesen und Fassungsabruf wieder gesperrt; die Freischalttabelle bleibt leer.
+
+Der Test läuft gegen ein minimales Schema mit den vorhandenen Entscheidungsschnittstellen. Er ersetzt keine Sicherheitsabnahme gegen die vollständige Anwendung und keine realen JWT-, Storage- oder Realtime-Pfade.
 
 ## Berechtigungen und Kontext
 

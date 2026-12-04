@@ -700,10 +700,10 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 ### `decisions.fraktion-procedures`
 
-- Auf Nutzerwunsch keine Tests ausgeführt.
+- scripts/test-fraktion-decisions.mjs lief in PGlite und deckt Rollenrechte, Fassungsschutz, Teilnehmende, Antworten, Fristen und alternative Schreibpfade ab. Er ersetzt keine echte Supabase-/PostgreSQL-Instanz, keine realen JWT-Sitzungen und keine Sicherheitsabnahme.
 - Freischaltsperre und Default Deny sind aktiv. Sicherheitsabnahme, vollständige Oberfläche und Fraktions-Folgeaktionen stehen aus.
 - Vor Freischaltung die Sicherheitsabnahme in docs/fraktion-decisions.md vollständig nachweisen.
-- JWT-Isolation, Fassungsschutz, Stimmen und Folgeaktionen in einer isolierten Datenbank ausführen.
+- JWT-Isolation, Fassungsschutz, Stimmen und Folgeaktionen in einer echten isolierten Datenbank mit den späteren Migrationen ausführen.
 - Produktive Fraktionsoberfläche und mandantenbezogene Identitätsprojektionen abnehmen.
 
 ### `redaktion.planner`
